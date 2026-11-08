@@ -1392,6 +1392,7 @@ fn hero_clan(world: &mut World, member: i32, level: i32) -> i32 {
     world.clans.insert(
         clan_id,
         Clan {
+            mercenaries: Default::default(),
             exp: 0,
             rank: 0,
             vars: Default::default(),

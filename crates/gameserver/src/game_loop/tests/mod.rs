@@ -79,6 +79,7 @@ mod bypass_validation_tests;
 mod bypass_verb_case_tests;
 mod captcha_tests;
 mod castle_treasury_tests;
+mod castle_war_tests;
 mod champion_tests;
 mod character_config_tests;
 mod chase_parity_tests;
@@ -426,6 +427,7 @@ fn auth_login_body(name: &str, key: SessionKey) -> Vec<u8> {
 /// look at, plus the castle id one test moves.
 fn test_clan(id: i32, leader_id: i32) -> Clan {
     Clan {
+        mercenaries: Default::default(),
         exp: 0,
         rank: 0,
         vars: Default::default(),
@@ -729,6 +731,7 @@ fn own_castle(world: &mut World, castle_id: i32) {
     world.clans.insert(
         clan_id,
         Clan {
+            mercenaries: Default::default(),
             exp: 0,
             rank: 0,
             vars: Default::default(),
@@ -2957,6 +2960,7 @@ fn castle_row(id: i32, name: &str) -> model::castle::Castle {
         siege_time_registration_end: 0,
         siege_date: 0,
         treasury: 0,
+        temp_treasury: 0,
     }
 }
 

@@ -100,6 +100,7 @@ const OTHER_HALL: i32 = 22;
 
 fn mk_clan(id: i32, level: i32) -> Clan {
     Clan {
+        mercenaries: Default::default(),
         exp: 0,
         rank: 0,
         vars: Default::default(),

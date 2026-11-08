@@ -744,3 +744,17 @@ pub const EX_OLYMPIAD_MATCH_MAKING: u16 = 0x17A;
 pub const EX_OLYMPIAD_MATCH_MAKING_CANCEL: u16 = 0x17B;
 /// `OlympiadUI`.
 pub const EX_OLYMPIAD_UI: u16 = 0x1A3;
+/// `ExPledgeMercenaryRecruitInfoSet`.
+pub const EX_PLEDGE_MERCENARY_RECRUIT_INFO_SET: u16 = 0x189;
+/// `ExMercenaryCastleWarCastleSiegeInfo`.
+pub const EX_MERCENARY_CASTLEWAR_CASTLE_INFO: u16 = 0x18A;
+/// `ExMercenaryCastleWarCastleSiegeHudInfo`.
+pub const EX_MERCENARY_CASTLEWAR_CASTLE_SIEGE_INFO: u16 = 0x18B;
+/// `ExMercenaryCastleWarCastleSiegeAttackerList`.
+pub const EX_MERCENARY_CASTLEWAR_CASTLE_SIEGE_ATTACKER_LIST: u16 = 0x18C;
+/// `ExMercenaryCastleWarCastleSiegeDefenderList`.
+pub const EX_MERCENARY_CASTLEWAR_CASTLE_SIEGE_DEFENDER_LIST: u16 = 0x18D;
+/// `ExPledgeMercenaryMemberList`.
+pub const EX_PLEDGE_MERCENARY_MEMBER_LIST: u16 = 0x18E;
+/// `ExPledgeMercenaryMemberJoin`.
+pub const EX_PLEDGE_MERCENARY_MEMBER_JOIN: u16 = 0x18F;

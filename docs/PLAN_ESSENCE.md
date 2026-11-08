@@ -6204,7 +6204,29 @@ re-runs the census line it closes):
      - The record's previous season is the base class's top EOM row (now
        with its losses), ranked among all classes, as Java's query reads.
      - SKIP(census): the per-IP olympiad dualbox limit, off on the dist.
-   - Next: 3y, the castle war mercenaries (0x189-0x18F).
+   - 3y. Done (E13.3y, 2026-11-08): the castle war mercenaries
+     (`game_loop::siege::castle_war`).
+     - 0x189-0x18F: the recruiting flag and reward share, the castle,
+       siege HUD, attacker, defender and member windows, and joining or
+       leaving under a `***-NNN` alias.
+     - A mercenary takes the hiring clan while hired (Java swaps `_clan`),
+       shows the alias in UserInfo and ExCharInfo with no title, cannot
+       chat, and neither side of the hire auto-attacks the other. The
+       hire survives a relog (`updateMercenary`).
+     - `clan_mercenary` loads with the clans; the alias counter is Java's
+       static one. `castle.dynamicTreasury` loads as the temporary
+       treasury.
+     - The siege end mails the winner's mercenaries their share and every
+       side lets its mercenaries go; `saveSiegeClan` releases a
+       registering clan's members.
+     - `RequestJoinSiege` now answers with the side's list, refuses a
+       clanless sender, and keeps a recruiting clan with mercenaries
+       registered, as Essence does.
+     - Quirks kept: leaving without a hire clears the clan; the member
+       list marks every row as the viewer's; offline releases wipe every
+       character's `isMercenary`.
+   - Next: 3z, the PvP book list (0x190) and the castle war observer
+     (0x199).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

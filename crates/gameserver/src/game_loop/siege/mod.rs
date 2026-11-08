@@ -16,6 +16,7 @@
 
 mod battlefield;
 mod capture;
+pub(crate) mod castle_war;
 pub(crate) mod combat_flag;
 mod doors;
 pub(crate) mod fort_capture;
@@ -382,6 +383,7 @@ pub(crate) fn end_siege(world: &mut World, castle_id: i32) {
                 reset_castle_ticket_count(world, castle_id);
                 record_castle_taken_for_nobles(world, owner_id, castle_id);
             }
+            castle_war::pay_mercenaries(world, castle_id, owner_id);
             update_clans_reputation(world, first_owner, Some(owner_id));
         }
         None => {
@@ -394,6 +396,8 @@ pub(crate) fn end_siege(world: &mut World, castle_id: i32) {
         }
     }
 
+    // The side loops: every clan stops recruiting and lets its mercenaries go.
+    castle_war::release_sides(world, castle_id);
     // `teleportPlayer(NotOwner, TOWN)` — clear the battlefield at the end too.
     teleport_non_owners(world, castle_id);
     // `_castle.spawnDoor()` — restore the gates to full HP + closed.

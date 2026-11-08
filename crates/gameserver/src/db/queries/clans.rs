@@ -85,7 +85,22 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<crate::model::cla
                 .collect(),
             ..Default::default()
         };
+        // `Clan.restoreMercenary`.
+        let mercenaries = entity::clan_mercenary::Entity::find()
+            .filter(entity::clan_mercenary::Column::ClanId.eq(clan_id))
+            .all(db)
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .map(|r| crate::model::clan::MercenaryPledge {
+                player_id: r.player_id,
+                name: r.player_name,
+                class_id: r.classid,
+                clan_id,
+            })
+            .collect();
         out.push(crate::model::clan::Clan {
+            mercenaries,
             vars,
             id: clan_id,
             name: row.clan_name.clone().unwrap_or_default(),

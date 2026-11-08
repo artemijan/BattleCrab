@@ -22,6 +22,7 @@ const OTHER_CASTLE: i32 = 2;
 
 fn mk_clan(id: i32, level: i32, castle_id: i32, ally_id: i32) -> Clan {
     Clan {
+        mercenaries: Default::default(),
         exp: 0,
         rank: 0,
         vars: Default::default(),
@@ -285,8 +286,8 @@ fn sent_opcode(rx: &mut UnboundedReceiver<bytes::Bytes>, opcode: u8) -> bool {
 }
 
 /// **A clan leader registers through the packet** — the whole point of the
-/// slice: `RequestJoinSiege` lands the clan on the siege and the refreshed
-/// `SiegeInfo` window (0xC9) goes back.
+/// slice: `RequestJoinSiege` lands the clan on the siege and the attacker
+/// mercenary list goes back (Essence leaves `SiegeInfo` to the new packets).
 #[test]
 fn a_leader_registers_through_the_packet() {
     let (mut world, mut rx) = world_with_leader();
@@ -299,8 +300,8 @@ fn a_leader_registers_through_the_packet() {
         "registered as attacker"
     );
     assert!(
-        sent_opcode(&mut rx, 0xC9),
-        "the SiegeInfo window was sent back"
+        find_ex_opcode(&mut rx, 0x23A).is_some(),
+        "the attacker list was sent back"
     );
 }
 

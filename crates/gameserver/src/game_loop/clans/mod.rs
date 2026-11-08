@@ -298,6 +298,7 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
         }
     };
     let clan = Clan {
+        mercenaries: Default::default(),
         exp: 0,
         rank: 0,
         vars: Default::default(),

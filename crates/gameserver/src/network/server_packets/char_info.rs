@@ -147,6 +147,12 @@ pub fn ex_char_info(
         })
         .filter(|id| !visuals.contains(id));
     let ave_count = visuals.len() + usize::from(team_ave.is_some());
+    // A castle war mercenary shows the alias and no title.
+    let title = if v.mercenary_name.is_some() {
+        ""
+    } else {
+        p.title.as_str()
+    };
 
     // Sized up front: ExCharInfo is the biggest packet the server broadcasts,
     // and a crowded region sends one per observer.
@@ -155,9 +161,7 @@ pub fn ex_char_info(
     w.write_i16(opcodes::EX_CHAR_INFO);
 
     // CachedParameters, its length counting itself.
-    w.write_i16(
-        (417 + p.title.encode_utf16().count() * 2 + cubics.len() * 2 + ave_count * 2) as i16,
-    );
+    w.write_i16((417 + title.encode_utf16().count() * 2 + cubics.len() * 2 + ave_count * 2) as i16);
     w.write_i32(p.object_id);
     w.write_i16(p.race as i16);
     w.write_u8(p.is_female as u8);
@@ -208,7 +212,7 @@ pub fn ex_char_info(
     w.write_i32(v.visual_hair());
     w.write_i32(v.visual_hair_color());
     w.write_i32(v.visual_face());
-    w.write_sized_string(&p.title);
+    w.write_sized_string(title);
     // Java reads these through `PlayerAppearance.getVisible*`, which blanks the
     // whole pledge identity while a cursed weapon is held.
     w.write_i32(p.visible_clan_id());
@@ -304,7 +308,7 @@ pub fn ex_char_info(
     w.write_i32(0); // subAgathionList
 
     // RealtimeParameters, its length counting itself.
-    w.write_i16((32 + p.name.encode_utf16().count() * 2) as i16);
+    w.write_i16((32 + v.shown_name().encode_utf16().count() * 2) as i16);
     w.write_u8(0); // cCreateOrUpdate
     w.write_u8(0); // cShowSpawnEvent
     // On a vehicle, the seat and the vehicle's id.
@@ -315,7 +319,7 @@ pub fn ex_char_info(
     w.write_i32(y);
     w.write_i32(z);
     w.write_i32(vehicle_id);
-    w.write_sized_string(&p.name);
+    w.write_sized_string(v.shown_name());
     w.write_u8(state.alike_dead as u8); // Java !isInOlympiadMode() && isAlikeDead()
     w.write_u8((crate::model::class_names::level(p.class_id) + 1) as u8); // Vanguard mount
     w.write_i32(0); // nlastDeadStatus

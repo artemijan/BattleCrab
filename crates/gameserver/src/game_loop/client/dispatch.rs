@@ -716,6 +716,27 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_NOTIFY_EXIT_BEAUTYSHOP => {
             crate::game_loop::character::beauty::handle_exit(world, client_id)
         }
+        exop::EX_PLEDGE_MERCENARY_RECRUIT_INFO_SET => {
+            crate::game_loop::siege::castle_war::handle_recruit_info_set(world, client_id, ex_body)
+        }
+        exop::EX_MERCENARY_CASTLEWAR_CASTLE_INFO => {
+            crate::game_loop::siege::castle_war::handle_castle_info(world, client_id, ex_body)
+        }
+        exop::EX_MERCENARY_CASTLEWAR_CASTLE_SIEGE_INFO => {
+            crate::game_loop::siege::castle_war::handle_siege_hud_info(world, client_id, ex_body)
+        }
+        exop::EX_MERCENARY_CASTLEWAR_CASTLE_SIEGE_ATTACKER_LIST => {
+            crate::game_loop::siege::castle_war::handle_attacker_list(world, client_id, ex_body)
+        }
+        exop::EX_MERCENARY_CASTLEWAR_CASTLE_SIEGE_DEFENDER_LIST => {
+            crate::game_loop::siege::castle_war::handle_defender_list(world, client_id, ex_body)
+        }
+        exop::EX_PLEDGE_MERCENARY_MEMBER_LIST => {
+            crate::game_loop::siege::castle_war::handle_member_list(world, client_id, ex_body)
+        }
+        exop::EX_PLEDGE_MERCENARY_MEMBER_JOIN => {
+            crate::game_loop::siege::castle_war::handle_member_join(world, client_id, ex_body)
+        }
         exop::EX_OLYMPIAD_MATCH_MAKING => {
             crate::game_loop::olympiad::match_making::handle_match_making(world, client_id)
         }

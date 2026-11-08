@@ -460,6 +460,7 @@ fn admin_give_clan_skills_command_grants_targeted_clan() {
     world.clans.insert(
         clan_id,
         Clan {
+            mercenaries: Default::default(),
             exp: 0,
             rank: 0,
             vars: Default::default(),

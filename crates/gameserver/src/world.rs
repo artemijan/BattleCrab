@@ -562,6 +562,9 @@ pub struct World {
     /// alongside the garrison when the siege starts (Java
     /// `SiegeGuardManager._droppedTickets`).
     pub mercenaries: HashMap<i32, Vec<crate::model::siege::Mercenary>>,
+    /// Java's static `Clan._mercenaryId`: the number the next castle war
+    /// mercenary alias takes, shared by every clan.
+    pub mercenary_next_id: i32,
 
     /// The Grand Olympiad (G25): period state, the noble registry, and the two
     /// registration queues (Java `Olympiad` + `OlympiadManager`).
@@ -991,6 +994,7 @@ impl World {
             siege_guards: HashMap::new(),
             buy_list_stock: HashMap::new(),
             mercenaries: HashMap::new(),
+            mercenary_next_id: 1,
             zone_debug_items: Vec::new(),
             olympiad: crate::model::olympiad::OlympiadState::default(),
             bot_reports: crate::game_loop::moderation::bot_report::BotReportTable::default(),

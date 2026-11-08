@@ -11,6 +11,7 @@ use super::*;
 fn pledge_class_table_matches_calculate_pledge_class() {
     use crate::model::clan::Clan;
     let mut clan = Clan {
+        mercenaries: Default::default(),
         exp: 0,
         rank: 0,
         vars: Default::default(),
@@ -140,6 +141,7 @@ fn clan_advent_aura_tracks_leader_online_state() {
     world.clans.insert(
         clan_id,
         Clan {
+            mercenaries: Default::default(),
             exp: 0,
             rank: 0,
             vars: Default::default(),
@@ -232,6 +234,7 @@ fn the_profession_change_listener_honours_javas_leader_gate() {
     world.clans.insert(
         clan_id,
         Clan {
+            mercenaries: Default::default(),
             exp: 0,
             rank: 0,
             vars: Default::default(),

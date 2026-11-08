@@ -182,6 +182,20 @@ pub(super) async fn update_castle_treasury(db: &DatabaseConnection, castle_id: i
     .await;
 }
 
+pub(super) async fn update_castle_dynamic_treasury(
+    db: &DatabaseConnection,
+    castle_id: i32,
+    amount: i64,
+) {
+    set_castle_col(
+        db,
+        castle_id,
+        entity::castle::Column::DynamicTreasury,
+        amount.into(),
+    )
+    .await;
+}
+
 pub(super) async fn insert_fort_siege_clan(db: &DatabaseConnection, fort_id: i32, clan_id: i32) {
     warn_err(
         entity::fortsiege_clans::Entity::insert(entity::fortsiege_clans::ActiveModel {

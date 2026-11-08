@@ -47,6 +47,7 @@ fn land(world: &mut World, skill: &Skill, caster: i32, target: i32) {
 /// The bare minimum clan these tests read: an id and a castle.
 fn clan_owning(id: i32, castle_id: i32) -> Clan {
     Clan {
+        mercenaries: Default::default(),
         exp: 0,
         rank: 0,
         vars: Default::default(),

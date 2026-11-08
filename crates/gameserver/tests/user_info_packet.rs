@@ -35,6 +35,7 @@ async fn user_info_test() {
         team: 0,
         on_event: false,
         registered_on_event: false,
+        clan_og: None,
         on_solo_event: false,
         hennas_by_index: Default::default(),
         shortcuts_by_index: Default::default(),
@@ -213,6 +214,7 @@ async fn user_info_test() {
         spirits: None,
         rank_crown: 0,
         vehicle: None,
+        mercenary_name: None,
     };
     let gd = GameData::load_from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../dist/game/"));
     let cfg = CharacterConfig::default();

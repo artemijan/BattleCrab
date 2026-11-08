@@ -32,8 +32,7 @@
 //!   (`CreatureSay.runImpl`). A cycle of GMs snooping each other recurses
 //!   forever in Java; the port stops at a GM already in the chain.
 //!
-//! Not ported yet: the castle-war mercenary
-//! silence (batch 7), the Olympiad hidden names and transformation names that
+//! Not ported yet: the Olympiad hidden names and transformation names that
 //! `getVisibleName` returns, and mentoring's whisper bit (batch 6).
 
 use crate::enums::ChatType;
@@ -132,8 +131,10 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     };
 
-    // `player.isMercenary()` returns here; the castle-war mercenaries are
-    // PLAN E13 batch 7, and nobody is one until then.
+    // A castle war mercenary cannot chat.
+    if crate::game_loop::siege::castle_war::is_mercenary(world, sender_oid) {
+        return;
+    }
 
     // "sending empty text. Possible packet hack!": ActionFailed and a
     // disconnect.

@@ -806,7 +806,13 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32, body: &[u8])
         &mut bundle.daily_missions,
         commons::util::now_millis(),
     );
-    let view = bundle.view();
+    let mut view = bundle.view();
+    view.mercenary_name = crate::game_loop::siege::castle_war::shown_mercenary_name_with(
+        world,
+        bundle.player.object_id,
+        &bundle.player.name,
+        &bundle.variables,
+    );
     let player = &bundle.player;
     let name = player.name.clone();
     let data = &world.data;
@@ -1282,6 +1288,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32, body: &[u8])
     // `EnterWorld.notifySponsorOrApprentice` — tell the other half of an
     // academy mentorship that their partner is on.
     crate::game_loop::clans::academy::notify_partner_on_login(world, object_id);
+    // `updateMercenary`: a castle war mercenary takes the hiring clan again.
+    crate::game_loop::siege::castle_war::on_enter_world(world, object_id);
     // Re-apply Olympiad hero status to a crowned character.
     crate::game_loop::olympiad::on_enter_world(world, object_id);
     // `EnterWorld`: `player.updatePvpTitleAndColor(false)` — a returning player

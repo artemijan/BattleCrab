@@ -214,6 +214,7 @@ pub(crate) async fn load_castles(db: &DatabaseConnection) -> Vec<crate::model::c
             siege_time_registration_end: r.reg_time_end,
             siege_date: r.siege_date,
             treasury: r.treasury,
+            temp_treasury: r.dynamic_treasury,
         })
         .collect()
 }

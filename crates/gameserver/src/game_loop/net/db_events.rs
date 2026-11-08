@@ -661,6 +661,7 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
                 recruit_applicants.iter().len()
             );
             world.clans = clans.into_iter().map(|c| (c.id, c)).collect();
+            crate::game_loop::siege::castle_war::restore_next_id(world);
             // `RankManager` starts after `ClanTable`.
             crate::game_loop::upkeep::ranking::start(world);
             crate::game_loop::clans::reward::init_announced_levels(world);

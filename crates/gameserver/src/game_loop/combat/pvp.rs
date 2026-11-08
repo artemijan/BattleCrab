@@ -197,6 +197,11 @@ pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target
     {
         return false;
     }
+    // The castle war mercenary arm: a mercenary spares the clan that hired
+    // them and its other mercenaries, and that clan spares its mercenaries.
+    if crate::game_loop::siege::castle_war::refuses_attack(world, attacker_oid, target_oid) {
+        return false;
+    }
     // Arena: both in a PVP zone → freely attackable (Java's `isInsideZone(PVP)`
     // pair check).
     if in_pvp_zone(world, attacker_oid) && in_pvp_zone(world, target_oid) {

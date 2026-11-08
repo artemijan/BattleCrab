@@ -761,3 +761,40 @@ pub(super) async fn store_clan_warehouse(
         );
     }
 }
+
+pub(super) async fn insert_clan_mercenary(
+    db: &DatabaseConnection,
+    player_id: i32,
+    clan_id: i32,
+    name: String,
+    class_id: i32,
+) {
+    warn_err(
+        entity::clan_mercenary::Entity::insert(entity::clan_mercenary::ActiveModel {
+            player_id: Set(player_id),
+            clan_id: Set(clan_id),
+            player_name: Set(name),
+            classid: Set(class_id),
+        })
+        .exec(db)
+        .await,
+    );
+}
+
+pub(super) async fn delete_clan_mercenary_by_player(db: &DatabaseConnection, player_id: i32) {
+    warn_err(
+        entity::clan_mercenary::Entity::delete_many()
+            .filter(entity::clan_mercenary::Column::PlayerId.eq(player_id))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn delete_clan_mercenary_by_clan(db: &DatabaseConnection, clan_id: i32) {
+    warn_err(
+        entity::clan_mercenary::Entity::delete_many()
+            .filter(entity::clan_mercenary::Column::ClanId.eq(clan_id))
+            .exec(db)
+            .await,
+    );
+}

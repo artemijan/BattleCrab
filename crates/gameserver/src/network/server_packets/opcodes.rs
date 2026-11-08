@@ -854,3 +854,13 @@ pub const EX_UPGRADE_SYSTEM_NORMAL_RESULT: i16 = 0x207;
 pub const EX_OLYMPIAD_RECORD: i16 = 0x1FE;
 /// `ExOlympiadMatchMakingResult`.
 pub const EX_OLYMPIAD_MATCH_MAKING_RESULT: i16 = 0x224;
+/// `MercenaryCastleWarCastleInfo`.
+pub const EX_MERCENARY_CASTLEWAR_CASTLE_INFO: i16 = 0x237;
+/// `MercenaryCastleWarCastleSiegeInfo`.
+pub const EX_MERCENARY_CASTLEWAR_CASTLE_SIEGE_INFO: i16 = 0x239;
+/// `MercenaryCastleWarCastleSiegeAttackerList`.
+pub const EX_MERCENARY_CASTLEWAR_CASTLE_SIEGE_ATTACKER_LIST: i16 = 0x23A;
+/// `MercenaryCastleWarCastleSiegeDefenderList`.
+pub const EX_MERCENARY_CASTLEWAR_CASTLE_SIEGE_DEFENDER_LIST: i16 = 0x23B;
+/// `MercenaryPledgeMemberList`.
+pub const EX_PLEDGE_MERCENARY_MEMBER_LIST: i16 = 0x23C;

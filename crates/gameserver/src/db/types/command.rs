@@ -348,6 +348,26 @@ pub enum DbCommand {
         castle_id: i32,
         treasury: i64,
     },
+    /// `Castle.updateTempTreasure` — `castle.dynamicTreasury`.
+    UpdateCastleDynamicTreasury {
+        castle_id: i32,
+        amount: i64,
+    },
+    /// `Clan.createMercenary` — a `clan_mercenary` row.
+    InsertClanMercenary {
+        player_id: i32,
+        clan_id: i32,
+        name: String,
+        class_id: i32,
+    },
+    /// `Clan.removeMercenaryByPlayerId`.
+    DeleteClanMercenaryByPlayer {
+        player_id: i32,
+    },
+    /// `Clan.removeMercenaryByClanId`'s table half.
+    DeleteClanMercenaryByClan {
+        clan_id: i32,
+    },
     /// `FortSiege.saveSiegeClan` — a `fortsiege_clans` row.
     InsertFortSiegeClan {
         fort_id: i32,

@@ -19,6 +19,7 @@ mod balthus;
 mod beauty;
 mod black_coupon;
 mod captcha;
+mod castle_war;
 mod char_info;
 mod chat;
 mod clan;
@@ -126,6 +127,12 @@ pub use beauty::{
 };
 pub use black_coupon::{ex_item_restore_open, item_restore_list, item_restore_result};
 pub use captcha::{receive_bot_captcha_image, receive_bot_captcha_result};
+pub use castle_war::{
+    CastleWarCastleInfo, CastleWarClanRow, MercenaryMemberRow, mercenary_castle_war_castle_info,
+    mercenary_castle_war_castle_siege_attacker_list,
+    mercenary_castle_war_castle_siege_defender_list, mercenary_castle_war_castle_siege_info,
+    mercenary_pledge_member_list,
+};
 pub use char_info::{
     CharInfoState, FakePlayerInfoState, delete_object, ex_char_info, ex_vote_system_info,
     fake_player_info,

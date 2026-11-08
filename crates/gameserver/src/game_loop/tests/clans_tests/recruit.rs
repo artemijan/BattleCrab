@@ -22,6 +22,7 @@ fn clan_entry_queries() {
     world.clans.insert(
         clan_id,
         Clan {
+            mercenaries: Default::default(),
             exp: 0,
             rank: 0,
             vars: Default::default(),

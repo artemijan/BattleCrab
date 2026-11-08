@@ -100,9 +100,14 @@ fn send_register_outcome(world: &World, client_id: u32, castle_id: i32, outcome:
     }
 }
 
-/// `RequestJoinSiege` (0xAD): a `CS_MANAGE_SIEGE` clan leader registers as
-/// attacker/defender (`isJoining==1`) or cancels (`isJoining==0`) for a castle
-/// siege, then gets the refreshed `SiegeInfo` window (Java `listRegisterClan`).
+/// `RequestJoinSiege` (0xAD): a `CS_MANAGE_SIEGE` member registers their clan
+/// as attacker/defender (`isJoining==1`) or cancels (`isJoining==0`) for a
+/// castle siege, then gets the side's mercenary list (Essence leaves
+/// `listRegisterClan` to the new packets).
+///
+/// Java quirks kept: the privilege is checked before the clan, so a clanless
+/// sender is told they are not authorized; a clan recruiting mercenaries
+/// that has hired any cannot cancel, and is answered nothing.
 pub(crate) fn handle_request_join_siege(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -118,17 +123,16 @@ pub(crate) fn handle_request_join_siege(world: &mut World, client_id: u32, body:
     let Some((clan_id, privs)) = clans::clan_and_privs(world, player) else {
         return;
     };
-    if clan_id == 0 {
-        return;
-    }
-
-    // `hasClanPrivilege(CS_MANAGE_SIEGE)`.
-    let authorized = world
-        .clans
-        .get(&clan_id)
-        .is_some_and(|c| c.has_privilege(player, privs, crate::model::clan::CS_MANAGE_SIEGE));
+    // `hasAccess(CASTLE_SIEGE)`.
+    let authorized = match world.clans.get(&clan_id) {
+        Some(c) => c.has_privilege(player, privs, crate::model::clan::CS_MANAGE_SIEGE),
+        None => privs & crate::model::clan::CS_MANAGE_SIEGE != 0,
+    };
     if !authorized {
         send_sm_to(world, client_id, sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT);
+        return;
+    }
+    if clan_id == 0 {
         return;
     }
     // Unknown castle → ignore (Java's `castle != null`).
@@ -145,7 +149,6 @@ pub(crate) fn handle_request_join_siege(world: &mut World, client_id: u32, body:
             .map(|c| c.dissolving_expiry_time)
             .unwrap_or(0);
         if now < grace {
-            // Java refuses before even reaching `checkIfCanRegister`.
             send_sm_to(
                 world,
                 client_id,
@@ -156,10 +159,16 @@ pub(crate) fn handle_request_join_siege(world: &mut World, client_id: u32, body:
         let outcome = register(world, castle_id, clan_id, is_attacker == 1, now);
         send_register_outcome(world, client_id, castle_id, outcome);
     } else {
+        if super::castle_war::recruiting_with_mercenaries(world, clan_id) {
+            return;
+        }
         remove_registration(world, castle_id, clan_id);
     }
-
-    send_siege_info(world, client_id, castle_id, clan_id, player, now);
+    if is_attacker == 1 {
+        super::castle_war::send_attacker_list(world, player, castle_id);
+    } else {
+        super::castle_war::send_defender_list(world, player, castle_id);
+    }
 }
 
 /// Java `Siege.listRegisterClan(player)` — the same window, opened by talking

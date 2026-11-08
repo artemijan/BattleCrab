@@ -200,6 +200,7 @@ fn a_defender_is_spared_by_its_own_castles_trap() {
     world.clans.insert(
         clan_id,
         Clan {
+            mercenaries: Default::default(),
             exp: 0,
             rank: 0,
             vars: Default::default(),

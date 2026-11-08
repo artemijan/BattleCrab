@@ -108,7 +108,7 @@ pub fn user_info(
         inventory,
         ..
     } = v;
-    let name_units = p.name.encode_utf16().count() as i32;
+    let name_units = v.shown_name().encode_utf16().count() as i32;
     let title_units = p.title.encode_utf16().count() as i32;
 
     // Java `calcBlockSize`: 5 header bytes + every block's length, where
@@ -143,7 +143,7 @@ pub fn user_info(
 
     // BASIC_INFO (+ name*2)
     w.write_i16((UserInfoType::BasicInfo.block_length() + name_units * 2) as i16);
-    w.write_sized_string(&p.name);
+    w.write_sized_string(v.shown_name());
     w.write_u8(p.is_gm(data) as u8); // isGM — enables the client's `//command` bar
     w.write_u8(p.race as u8);
     w.write_u8(p.is_female as u8);

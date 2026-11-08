@@ -286,6 +286,9 @@ pub struct Player {
     /// event but the fight hasn't teleported them in yet (TvT registration
     /// window, G28). Blocks registering for a second event. Transient.
     pub registered_on_event: bool,
+    /// Java `Player._clanOg`: the clan a castle war mercenary had before
+    /// they were hired, set back when they leave. Transient.
+    pub clan_og: Option<i32>,
     /// Java `Player._isOnSoloEvent` — the event is every player for
     /// themselves (Deathmatch), so a shared team colour makes no one an ally.
     /// Transient.
@@ -946,9 +949,19 @@ pub struct PlayerView<'a> {
     /// block writes the vehicle id, and ExCharInfo writes the seat for the
     /// position.
     pub vehicle: Option<&'a crate::model::boat::InVehicle>,
+    /// `isMercenary() ? getMercenaryName() : null`: the castle war
+    /// mercenary alias UserInfo and ExCharInfo show for the name (ExCharInfo
+    /// then shows no title). Resolved by [`Self::of_world`].
+    pub mercenary_name: Option<String>,
 }
 
 impl<'a> PlayerView<'a> {
+    /// The name UserInfo and ExCharInfo write: the mercenary alias, else
+    /// the character's own.
+    pub fn shown_name(&self) -> &str {
+        self.mercenary_name.as_deref().unwrap_or(&self.p.name)
+    }
+
     /// `Player.getVisualHair`: the beauty shop's hair style, else the
     /// character's own.
     pub fn visual_hair(&self) -> i32 {
@@ -995,6 +1008,7 @@ impl<'a> PlayerView<'a> {
             spirits: objects.get_component::<components::player::ElementalSpirits>(&object_id),
             rank_crown: 0,
             vehicle: objects.get_component::<crate::model::boat::InVehicle>(&object_id),
+            mercenary_name: None,
         })
     }
 
@@ -1024,6 +1038,8 @@ impl<'a> PlayerView<'a> {
             v.afk_animation = if v.p.clan_leader { 100 } else { 101 };
         }
         v.rank_crown = world.char_ranking.crown(object_id);
+        v.mercenary_name =
+            crate::game_loop::siege::castle_war::shown_mercenary_name(world, object_id);
         Some(v)
     }
 }
@@ -1053,6 +1069,7 @@ impl PlayerData {
             spirits: Some(&self.elemental_spirits),
             rank_crown: 0,
             vehicle: None,
+            mercenary_name: None,
         }
     }
 }

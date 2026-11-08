@@ -17,6 +17,7 @@ fn clan_warehouse_withdrawal_is_leader_only_at_the_shipped_setting() {
     world.clans.insert(
         clan_id,
         Clan {
+            mercenaries: Default::default(),
             exp: 0,
             rank: 0,
             vars: Default::default(),
@@ -101,6 +102,7 @@ fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
     world.clans.insert(
         clan_id,
         Clan {
+            mercenaries: Default::default(),
             exp: 0,
             rank: 0,
             vars: Default::default(),

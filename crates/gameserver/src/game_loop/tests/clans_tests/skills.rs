@@ -52,6 +52,7 @@ fn give_clan_skills_grants_gates_and_persists() {
     world.clans.insert(
         clan_id,
         Clan {
+            mercenaries: Default::default(),
             exp: 0,
             rank: 0,
             vars: Default::default(),
@@ -412,6 +413,7 @@ fn clan_skills_move_max_hp_mp_cp() {
     world.clans.insert(
         clan_id,
         Clan {
+            mercenaries: Default::default(),
             exp: 0,
             rank: 0,
             vars: Default::default(),
@@ -481,6 +483,7 @@ fn siege_skills_granted_to_level5_clan_leader_only() {
     world.clans.insert(
         clan_id,
         Clan {
+            mercenaries: Default::default(),
             exp: 0,
             rank: 0,
             vars: Default::default(),
@@ -586,6 +589,7 @@ fn clan_skills_reapply_on_member_login() {
     world.clans.insert(
         clan_id,
         Clan {
+            mercenaries: Default::default(),
             exp: 0,
             rank: 0,
             vars: Default::default(),

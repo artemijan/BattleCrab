@@ -221,6 +221,8 @@ pub(crate) fn save_siege_clan(
     if world.clans.get(&clan_id).is_some_and(|c| c.castle_id > 0) {
         return;
     }
+    // The clan's members stop being castle war mercenaries.
+    super::castle_war::release_members(world, clan_id);
     let (attackers, defenders) = side_counts(world, castle_id);
     let full = if kind == SiegeClanType::Attacker {
         attackers >= ATTACKER_MAX_CLANS

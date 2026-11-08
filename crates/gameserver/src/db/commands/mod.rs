@@ -344,6 +344,21 @@ pub(crate) async fn run(
                 castle_id,
                 treasury,
             } => residences::update_castle_treasury(&db, castle_id, treasury).await,
+            DbCommand::UpdateCastleDynamicTreasury { castle_id, amount } => {
+                residences::update_castle_dynamic_treasury(&db, castle_id, amount).await
+            }
+            DbCommand::InsertClanMercenary {
+                player_id,
+                clan_id,
+                name,
+                class_id,
+            } => clans::insert_clan_mercenary(&db, player_id, clan_id, name, class_id).await,
+            DbCommand::DeleteClanMercenaryByPlayer { player_id } => {
+                clans::delete_clan_mercenary_by_player(&db, player_id).await
+            }
+            DbCommand::DeleteClanMercenaryByClan { clan_id } => {
+                clans::delete_clan_mercenary_by_clan(&db, clan_id).await
+            }
             DbCommand::InsertFortSiegeClan { fort_id, clan_id } => {
                 residences::insert_fort_siege_clan(&db, fort_id, clan_id).await
             }

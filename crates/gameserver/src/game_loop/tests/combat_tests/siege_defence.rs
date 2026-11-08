@@ -375,6 +375,7 @@ fn siege_attacker_hq_flag_is_respawn_point_and_destructible() {
     world.clans.insert(
         700,
         Clan {
+            mercenaries: Default::default(),
             exp: 0,
             rank: 0,
             vars: Default::default(),
@@ -482,6 +483,7 @@ fn attacker_clan(world: &mut World, player_oid: i32) {
     world.clans.insert(
         700,
         Clan {
+            mercenaries: Default::default(),
             exp: 0,
             rank: 0,
             vars: Default::default(),

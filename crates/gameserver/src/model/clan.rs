@@ -112,6 +112,19 @@ pub struct Clan {
     /// Java `Clan._vars` (`clan_variables`) and the clan reward's last
     /// announced levels.
     pub vars: ClanVariables,
+    /// Java `Clan._mercenaries` (`clan_mercenary`): the castle war
+    /// mercenaries the clan hired, in insertion order (Java's map is keyed
+    /// by player id).
+    pub mercenaries: Vec<MercenaryPledge>,
+}
+
+/// Java `MercenaryPledgeHolder`: a hired mercenary's alias and class.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MercenaryPledge {
+    pub player_id: i32,
+    pub name: String,
+    pub class_id: i32,
+    pub clan_id: i32,
 }
 
 /// Java `ClanVariables` plus `Clan._lastMembersOnlineBonus`/
@@ -610,6 +623,7 @@ mod pledge_class_tests {
 
     fn clan_at(level: i32, leader: i32, members: Vec<(i32, i32)>) -> Clan {
         Clan {
+            mercenaries: Default::default(),
             exp: 0,
             rank: 0,
             vars: Default::default(),
