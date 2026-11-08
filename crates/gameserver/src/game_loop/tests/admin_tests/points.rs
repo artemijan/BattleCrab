@@ -115,3 +115,58 @@ fn a_missing_points_menu_throws() {
         ]
     );
 }
+
+/// Both handlers' `getTarget` is `target.asPlayer()`: a targeted summon
+/// resolves to its owner. And `actualCommand.equals(...)` is case-sensitive,
+/// so a mixed-case command (routed here by the case-insensitive lookup) does
+/// nothing.
+#[test]
+fn a_targeted_summon_means_its_owner() {
+    use crate::model::components::summons::ServitorOf;
+    let (mut world, mut rx) = points_world();
+    let mut owner_rx = ingame_player_access(&mut world, 2, 7991, 0);
+    add_test_npc(&mut world, 7992, 12077, "Pet", 5, 0, 0, 0);
+    world.objects.add_components(
+        &7992,
+        ServitorOf {
+            owner_object_id: 7991,
+            reference_skill: 0,
+            expires_at_tick: u64::MAX,
+            life_time_secs: 0,
+            following: false,
+            defending: false,
+            consume_item_id: 0,
+            consume_item_count: 0,
+            next_consume_tick: u64::MAX,
+        },
+    );
+    crate::game_loop::combat::target::set_target(&mut world, 1, 7990, Some(7992));
+    drain(&mut rx);
+    drain(&mut owner_rx);
+
+    let owner_pc = |world: &World| {
+        world
+            .objects
+            .get_component::<Player>(&7991)
+            .unwrap()
+            .pccafe_points
+    };
+    let owner_name = world
+        .objects
+        .get_component::<Player>(&7991)
+        .unwrap()
+        .name
+        .clone();
+    crate::game_loop::admin::use_admin_command(&mut world, 1, "admin_pccafepoints set 50", false);
+    assert_eq!(owner_pc(&world), 50);
+    assert_eq!(pc(&world), 0);
+    assert!(texts(&drain(&mut rx)).contains(&format!(
+        "You set 50 PC Cafe point(s) to player {owner_name}"
+    )));
+
+    crate::game_loop::admin::use_admin_command(&mut world, 1, "admin_PcCafePoints set 70", false);
+    assert_eq!(owner_pc(&world), 50);
+    assert!(drain(&mut rx).is_empty());
+    crate::game_loop::admin::use_admin_command(&mut world, 1, "admin_PrimePoints set 70", false);
+    assert!(drain(&mut rx).is_empty());
+}

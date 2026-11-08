@@ -788,11 +788,6 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
     true
 }
 
-/// EditChar target = the current target if it's a player, else the GM.
-pub(super) fn target_player(world: &World, object_id: i32) -> i32 {
-    target::current_player(world, object_id).unwrap_or(object_id)
-}
-
 // ---------------------------------------------------------------------------
 // Quick box
 //

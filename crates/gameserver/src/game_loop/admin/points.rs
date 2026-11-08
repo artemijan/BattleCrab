@@ -10,7 +10,7 @@ use crate::model::Player;
 use crate::network::server_packets;
 use crate::world::World;
 
-use super::{menu::send_admin_htm, send_message, send_sys_message, target_player};
+use super::{menu::send_admin_htm, send_message, send_sys_message};
 use crate::game_loop::helpers::player_name_or_empty;
 
 /// `Config.PC_CAFE_MAX_POINTS` — the stored-value ceiling, read from
@@ -35,9 +35,14 @@ fn max_points(world: &World) -> i32 {
 /// `PC_CAFE_MAX_POINTS`), and a sum past `Integer.MAX_VALUE` wraps and does
 /// the same.
 pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    // `actualCommand.equals("admin_pccafepoints")` — case-sensitive, unlike
+    // the handler lookup that routed it here.
+    if full.split(' ').find(|t| !t.is_empty()) != Some("admin_pccafepoints") {
+        return;
+    }
     let mut st = full.split(' ').filter(|t| !t.is_empty()).skip(1);
     if let Some(action) = st.next() {
-        let target = target_player(world, object_id);
+        let target = points_target(world, object_id);
         // Java: no value token after the action → `return false` (no menu, no
         // message); a present-but-non-numeric value → menu + "Invalid Value!".
         let Some(value_tok) = st.next() else { return };
@@ -155,6 +160,25 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
     show_pccafe_menu(world, client_id, object_id, full);
 }
 
+/// Both handlers' `getTarget`: `target.asPlayer()`, else the GM. A player is
+/// itself and a summon (servitor or pet) its owner; anything else is the GM.
+///
+/// Gap: Java's `EffectPoint` and `Decoy` also answer `asPlayer()` with their
+/// owner. The port's totems and decoys carry `SummonerRef`, but so do
+/// script-summoned NPCs, which Java answers with null, so they fall back to
+/// the GM here.
+fn points_target(world: &World, gm_oid: i32) -> i32 {
+    crate::game_loop::combat::target::current(world, gm_oid)
+        .and_then(|t| {
+            if world.objects.has_component::<Player>(&t) {
+                Some(t)
+            } else {
+                crate::game_loop::servitor::owner_of(world, t)
+            }
+        })
+        .unwrap_or(gm_oid)
+}
+
 /// The players `rewardOnline` walks: `World.getPlayers()` for no range, else
 /// `World.getVisibleObjectsInRange(gm, Player.class, range)` (the 3×3
 /// regions, same instance, 3D distance, the GM left out). Java's
@@ -214,9 +238,13 @@ fn reward_online_pccafe(world: &mut World, gm_oid: i32, value: i32, range: i32) 
 /// 0. `increase` and `decrease` use Java's `int` arithmetic like
 /// [`admin_pccafepoints`], with `Integer.MAX_VALUE` as the ceiling.
 pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    // `actualCommand.equals("admin_primepoints")`, as above.
+    if full.split(' ').find(|t| !t.is_empty()) != Some("admin_primepoints") {
+        return;
+    }
     let mut st = full.split(' ').filter(|t| !t.is_empty()).skip(1);
     if let Some(action) = st.next() {
-        let target = target_player(world, object_id);
+        let target = points_target(world, object_id);
         // Java: no value token → `return false` (no menu); non-numeric → menu +
         // "Invalid Value!".
         let Some(value_tok) = st.next() else { return };
@@ -339,7 +367,7 @@ fn reward_online_prime(world: &mut World, gm_oid: i32, value: i32, range: i32) -
 /// `showMenuHtml`: `primepoints.htm` for the current target. Returns whether
 /// it went out; a missing page is `setHtml`'s exception instead.
 fn show_primepoints_menu(world: &World, client_id: u32, object_id: i32, full: &str) -> bool {
-    let target = target_player(world, object_id);
+    let target = points_target(world, object_id);
     let points = format_amount(prime_of(world, target) as i64);
     let name = player_name_or_empty(world, target);
     send_admin_htm(
@@ -382,7 +410,7 @@ fn set_prime(world: &mut World, target: i32, value: i32) {
 /// `showMenuHtml`: `pccafe.htm` for the current target. Returns whether it
 /// went out; a missing page is `setHtml`'s exception instead.
 fn show_pccafe_menu(world: &World, client_id: u32, object_id: i32, full: &str) -> bool {
-    let target = target_player(world, object_id);
+    let target = points_target(world, object_id);
     let points = format_amount(points_of(world, target) as i64);
     let name = player_name_or_empty(world, target);
     send_admin_htm(

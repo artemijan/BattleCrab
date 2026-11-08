@@ -5495,7 +5495,17 @@ re-runs the census line it closes):
        `helpers::in_zone`, and the glob import is gone. Gap: the respawn time
        is formatted in UTC, as everywhere in the port (Java uses
        `ZoneId.systemDefault()`).
-     - Next: 2d-35, the re-audits continued (`points` next).
+     - 2d-35. Done (E13.2d-35, 2026-11-08): the `AdminPcCafePoints` /
+       `AdminPrimePoints` re-audit. Both `getTarget`s are
+       `target.asPlayer()`, so a targeted servitor or pet now means its
+       owner, not the GM. Both check `actualCommand.equals(...)`
+       case-sensitively, so a mixed-case command routed in by the
+       case-insensitive lookup does nothing. The rest already matched. The
+       now-unused `admin::target_player` is gone. Gap: an `EffectPoint`/
+       `Decoy` target also answers `asPlayer()` with its owner in Java, but
+       the port's `SummonerRef` also marks script-summoned NPCs (null in
+       Java), so those targets fall back to the GM.
+     - Next: 2d-36, the re-audits continued (`events` next).
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to
