@@ -16,6 +16,7 @@ pub(crate) mod map_region;
 pub(crate) mod observation;
 pub(crate) mod position;
 pub(crate) mod sayune;
+pub(crate) mod shuttles;
 pub(crate) mod teleport_list;
 pub(crate) mod timed_hunting;
 pub(crate) mod visibility;

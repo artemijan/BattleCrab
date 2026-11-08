@@ -457,7 +457,7 @@ pub(crate) fn disembark(world: &mut World, player: i32, boat_oid: i32, exit: (i3
     if iv.boat_object_id != boat_oid {
         return;
     }
-    if boat_state(world, boat_oid).is_some_and(|(_, _, _, moving)| moving) {
+    if boat_state(world, boat_oid).is_none_or(|(_, _, _, moving)| moving) {
         return;
     }
     world.objects.remove_component::<boat::InVehicle>(&player);
@@ -487,7 +487,7 @@ pub(crate) fn move_in_vehicle(
     else {
         return;
     };
-    if iv.boat_object_id != boat_oid {
+    if iv.boat_object_id != boat_oid || boat_state(world, boat_oid).is_none() {
         return;
     }
 
@@ -519,6 +519,14 @@ pub(crate) fn move_in_vehicle(
     }
     let mov = sp::move_to_location_in_vehicle(player, boat_oid, dest, origin);
     broadcast::broadcast_including_self(world, player, &mov);
+}
+
+/// `isInBoat`: the player's vehicle is a boat, not a shuttle.
+pub(crate) fn is_in_boat(world: &World, player: i32) -> bool {
+    world
+        .objects
+        .get_component::<boat::InVehicle>(&player)
+        .is_some_and(|v| world.objects.has_component::<boat::Boat>(&v.boat_object_id))
 }
 
 /// A boat's `(x, y, z, moving)`, if the object is a boat.

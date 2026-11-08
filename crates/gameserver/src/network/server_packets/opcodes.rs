@@ -772,3 +772,15 @@ pub const EX_CHANGE_ATTRIBUTE_INFO: i16 = 0x117;
 pub const EX_CHANGE_ATTRIBUTE_OK: i16 = 0x118;
 /// `ExChangeAttributeFail`.
 pub const EX_CHANGE_ATTRIBUTE_FAIL: i16 = 0x119;
+/// `ExShuttleInfo`.
+pub const EX_SHUTTLE_INFO: i16 = 0xCE;
+/// `ExShuttleGetOn`.
+pub const EX_GETON_SHUTTLE: i16 = 0xCF;
+/// `ExShuttleGetOff`.
+pub const EX_GETOFF_SHUTTLE: i16 = 0xD0;
+/// `ExShuttleMove`.
+pub const EX_SHUTTLE_MOVE: i16 = 0xD1;
+/// `ExMoveToLocationInShuttle`.
+pub const EX_MOVE_TO_LOCATION_IN_SHUTTLE: i16 = 0xD2;
+/// `ExStopMoveInShuttle`.
+pub const EX_STOP_MOVE_LOCATION_IN_SHUTTLE: i16 = 0xD3;

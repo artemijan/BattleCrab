@@ -387,6 +387,10 @@ pub(crate) fn teleport_player(world: &mut World, player_oid: i32, x: i32, y: i32
     if world.objects.get_component::<Player>(&player_oid).is_none() {
         return;
     }
+    // `Player.teleToLocation`: off any vehicle first (`setVehicle(null)`).
+    world
+        .objects
+        .remove_component::<crate::model::boat::InVehicle>(&player_oid);
     // Java grounds the z on the geodata (`GeoEngine.getHeight`, non-flying)
     // and then lifts it "a bit" (`z += 5`).
     let z = world.geo.get_height(x, y, z) + 5;

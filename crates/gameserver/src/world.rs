@@ -370,6 +370,9 @@ pub struct World {
     /// Java `FenceData._fences`: the fences the data knows, which a reload
     /// empties without taking them out of the world.
     pub fences: BTreeSet<i32>,
+    /// `ShuttleData._shuttleInstances`: the spawned shuttles' object ids, in
+    /// spawn order.
+    pub shuttles: Vec<i32>,
     /// Next transient NPC object id (see `model::npc::FIRST_NPC_OBJECT_ID`).
     pub next_npc_object_id: i32,
     /// Persistent object-id block `[start, end)` reserved from the DB
@@ -936,6 +939,7 @@ impl World {
             static_regions: HashMap::new(),
             fence_regions: HashMap::new(),
             fences: BTreeSet::new(),
+            shuttles: Vec::new(),
             next_npc_object_id: crate::game_loop::npc::FIRST_NPC_OBJECT_ID,
             id_pool: 0..0,
             login: LoginState::new(link),

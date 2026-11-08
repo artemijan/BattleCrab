@@ -66,9 +66,7 @@ fn busy_for_enchant(world: &World, object_id: i32) -> bool {
         || world
             .objects
             .has_component::<crate::model::components::combat::Casting>(&object_id)
-        || world
-            .objects
-            .has_component::<crate::model::boat::InVehicle>(&object_id)
+        || crate::game_loop::space::boats::is_in_boat(world, object_id)
         || world
             .objects
             .has_component::<crate::model::components::commerce::PrivateStore>(&object_id)

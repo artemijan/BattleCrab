@@ -146,6 +146,15 @@ pub enum ScheduledTask {
     DespawnNpc {
         npc_oid: i32,
     },
+    /// Shuttles: the next step of `ShuttleEngine`'s cycle
+    /// (`game_loop::space::shuttles`). A no-op once the shuttle is gone.
+    ShuttleEngine {
+        object_id: i32,
+    },
+    /// Shuttles: the leg under way ends at its route point.
+    ShuttleArrive {
+        object_id: i32,
+    },
     /// Boats (G24.5): the ferry reached its current waypoint — snap there,
     /// broadcast its position, and set sail for the next one.
     BoatArrive {

@@ -113,9 +113,8 @@ pub struct CharInfoState {
 /// Port of `serverpackets/ExCharInfo` — how this player appears on *other*
 /// players' clients (the counterpart of `UserInfo` for the owner): a
 /// "cached parameters" block and a "realtime parameters" block, each behind
-/// its own length. The vehicle branch and the GM-sees-invisible variant are
-/// skipped (no boats here; hidden GMs are suppressed wholesale by the
-/// callers). `visuals` is the creature's live abnormal-visual client-id list
+/// its own length. The GM-sees-invisible variant is skipped (hidden GMs are
+/// suppressed wholesale by the callers). `visuals` is the creature's live abnormal-visual client-id list
 /// (`game_loop::abnormal::visual_effects`), passed in rather than read off the
 /// view because `PlayerView` carries no `Buffs`; `state` carries the
 /// manager-sourced fields ([`CharInfoState`]).
@@ -308,10 +307,14 @@ pub fn ex_char_info(
     w.write_i16((32 + p.name.encode_utf16().count() * 2) as i16);
     w.write_u8(0); // cCreateOrUpdate
     w.write_u8(0); // cShowSpawnEvent
-    w.write_i32(pos.x);
-    w.write_i32(pos.y);
-    w.write_i32(pos.z);
-    w.write_i32(0); // vehicle object id
+    // On a vehicle, the seat and the vehicle's id.
+    let (x, y, z, vehicle_id) = v.vehicle.map_or((pos.x, pos.y, pos.z, 0), |iv| {
+        (iv.seat_x, iv.seat_y, iv.seat_z, iv.boat_object_id)
+    });
+    w.write_i32(x);
+    w.write_i32(y);
+    w.write_i32(z);
+    w.write_i32(vehicle_id);
     w.write_sized_string(&p.name);
     w.write_u8(state.alike_dead as u8); // Java !isInOlympiadMode() && isAlikeDead()
     w.write_u8((crate::model::class_names::level(p.class_id) + 1) as u8); // Vanguard mount

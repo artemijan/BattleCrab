@@ -68,9 +68,7 @@ fn riding(world: &World, oid: i32) -> bool {
         .objects
         .get_component::<Player>(&oid)
         .is_some_and(Player::is_mounted)
-        || world
-            .objects
-            .has_component::<crate::model::boat::InVehicle>(&oid)
+        || crate::game_loop::space::boats::is_in_boat(world, oid)
 }
 
 fn player_flag(world: &World, oid: i32, f: impl Fn(&Player) -> bool) -> bool {

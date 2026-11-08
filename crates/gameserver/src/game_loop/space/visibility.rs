@@ -426,6 +426,11 @@ pub(crate) fn on_enter_world(world: &World, client_id: u32, object_id: i32) {
         }
         crate::game_loop::space::fences::send_info(world, my_session, fence_id);
     }
+    for shuttle_id in crate::game_loop::space::shuttles::visible_from(world, my_region) {
+        if crate::game_loop::helpers::instance_of(world, shuttle_id) == my_instance {
+            crate::game_loop::space::shuttles::send_info(world, my_session, shuttle_id);
+        }
+    }
     for item_id in world.ground_items_visible_from(my_region) {
         if crate::game_loop::helpers::instance_of(world, item_id) != my_instance {
             continue;
@@ -619,6 +624,24 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
             };
             if !regions_adjacent(new, r.0) {
                 cs.send(server_packets::delete_object(fence_id));
+            }
+        }
+        for shuttle_id in crate::game_loop::space::shuttles::visible_from(world, new) {
+            let Some(r) = world.objects.get_component::<RegionCell>(&shuttle_id) else {
+                continue;
+            };
+            if !regions_adjacent(old, r.0)
+                && crate::game_loop::helpers::instance_of(world, shuttle_id) == my_instance
+            {
+                crate::game_loop::space::shuttles::send_info(world, cs, shuttle_id);
+            }
+        }
+        for shuttle_id in crate::game_loop::space::shuttles::visible_from(world, old) {
+            let Some(r) = world.objects.get_component::<RegionCell>(&shuttle_id) else {
+                continue;
+            };
+            if !regions_adjacent(new, r.0) {
+                cs.send(server_packets::delete_object(shuttle_id));
             }
         }
         // Ground-item deltas, same shape (SpawnItem in / DeleteObject out).

@@ -255,7 +255,7 @@ pub fn user_info(
     w.write_i32(pos.x);
     w.write_i32(pos.y);
     w.write_i32(pos.z);
-    w.write_i32(0); // vehicle object id
+    w.write_i32(v.vehicle.map_or(0, |iv| iv.boat_object_id));
 
     // SPEED — sent divided by the move multiplier (Java `_runSpd = round(
     // getRunSpeed() / _moveMultiplier)`); the client multiplies it back.

@@ -39,6 +39,7 @@ pub mod quest;
 pub mod ranking;
 pub mod shared_teleport;
 pub mod shortcut;
+pub mod shuttle;
 pub mod siege;
 pub mod skill;
 pub mod spawn_table;
@@ -941,6 +942,10 @@ pub struct PlayerView<'a> {
     /// The ranking crown, 1 for the server's first and 2 for a race's first
     /// (`RankManager`). Resolved by [`Self::of_world`].
     pub rank_crown: i32,
+    /// `getVehicle()` with `getInVehiclePosition()`: UserInfo's POSITION
+    /// block writes the vehicle id, and ExCharInfo writes the seat for the
+    /// position.
+    pub vehicle: Option<&'a crate::model::boat::InVehicle>,
 }
 
 impl<'a> PlayerView<'a> {
@@ -969,6 +974,7 @@ impl<'a> PlayerView<'a> {
             afk_animation: 0,
             spirits: objects.get_component::<components::player::ElementalSpirits>(&object_id),
             rank_crown: 0,
+            vehicle: objects.get_component::<crate::model::boat::InVehicle>(&object_id),
         })
     }
 
@@ -1026,6 +1032,7 @@ impl PlayerData {
             afk_animation: 0,
             spirits: Some(&self.elemental_spirits),
             rank_crown: 0,
+            vehicle: None,
         }
     }
 }

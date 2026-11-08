@@ -568,7 +568,10 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, fu
             world.data.armor_sets = data::armor_set_data::ArmorSetData::load_from(&root);
             "Armor sets data"
         }
-        "shuttle" => "Shuttle data",
+        "shuttle" => {
+            crate::game_loop::space::shuttles::reload(world);
+            "Shuttle data"
+        }
         "siegeschedule" => {
             world.data.siege_schedule = data::siege_data::load_siege_schedule(&root);
             "Siege Schedule data"

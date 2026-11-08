@@ -6029,7 +6029,25 @@ re-runs the census line it closes):
        (0x35) are ported as Java runs them with no airship: the first sends
        `ActionFailed` (or, for a zero-length walk, nothing, because Java
        throws), and the second returns.
-   - Next: 3n, the Magmeld shuttles (`ShuttleData`, `ShuttleEngine`, 0x7F–0x82).
+   - 3n. Done (E13.3n, 2026-11-08): the shuttles (`game_loop::space::shuttles`).
+     - `ShuttleData.xml` spawns its three shuttles (two Magmeld, one Cruma)
+       at boot, and `//reload shuttle` deletes and respawns them.
+       `ShuttleEngine` runs its six-step cycle: the world doors, the stops'
+       door states and `ExShuttleInfo`, then each route.
+     - A vehicle flies, so a vertical leg takes |dz| over speed 350. Only
+       a path's first point broadcasts `ExShuttleMove`. The path's end runs
+       the engine again 10 ms later.
+     - Requests 0x7F–0x82 (get on, get off, walk, stop) are ported as Java
+       runs them. That includes the get-on seat quirk and the stop answer
+       with the packet's boat id.
+     - Shuttles are sent on view and region change. UserInfo carries the
+       vehicle id, and ExCharInfo carries the seat and the vehicle id.
+     - ValidatePosition skips riders, and a teleport takes a rider off.
+     - The boat-only checks (`isInBoat`) now need a boat. These are
+       get-off, walk, stop, skill enchant and couple action.
+     - Not ported: riders follow the shuttle only at leg ends, the stuck
+       monitor, and a walk's seat on a player who is on no vehicle.
+   - Next: 3o, the BR product requests (0x89–0x8D, 0xB6).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

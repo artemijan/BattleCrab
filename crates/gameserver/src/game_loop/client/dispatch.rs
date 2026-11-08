@@ -704,6 +704,18 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_MOVE_TO_LOCATION_IN_AIRSHIP => {
             crate::game_loop::space::boats::handle_move_in_airship(world, client_id, ex_body)
         }
+        exop::EX_GETON_SHUTTLE => {
+            crate::game_loop::space::shuttles::handle_get_on(world, client_id, ex_body)
+        }
+        exop::EX_GETOFF_SHUTTLE => {
+            crate::game_loop::space::shuttles::handle_get_off(world, client_id, ex_body)
+        }
+        exop::EX_MOVE_TO_LOCATION_IN_SHUTTLE => {
+            crate::game_loop::space::shuttles::handle_move_in_shuttle(world, client_id, ex_body)
+        }
+        exop::EX_CAN_NOT_MOVE_ANYMORE_IN_SHUTTLE => {
+            crate::game_loop::space::shuttles::handle_cannot_move_anymore(world, client_id, ex_body)
+        }
         exop::EX_MOVE_TO_LOCATION_AIRSHIP => {
             crate::game_loop::space::boats::handle_move_airship(world, client_id, ex_body)
         }

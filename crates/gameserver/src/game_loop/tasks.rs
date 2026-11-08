@@ -289,6 +289,12 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::DespawnNpc { npc_oid } => {
                 npc::despawn_npc_by_oid(world, npc_oid);
             }
+            ScheduledTask::ShuttleEngine { object_id } => {
+                super::space::shuttles::run_engine(world, object_id);
+            }
+            ScheduledTask::ShuttleArrive { object_id } => {
+                super::space::shuttles::handle_arrive(world, object_id);
+            }
             ScheduledTask::BoatArrive { boat_object_id } => {
                 boats::handle_arrive(world, boat_object_id);
             }

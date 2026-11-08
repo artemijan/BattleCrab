@@ -636,3 +636,11 @@ pub const EX_CHANGE_ATTRIBUTE_CANCEL: u16 = 0xB5;
 pub const EX_MOVE_TO_LOCATION_IN_AIRSHIP: u16 = 0x20;
 /// `MoveToLocationAirShip`.
 pub const EX_MOVE_TO_LOCATION_AIRSHIP: u16 = 0x35;
+/// `RequestShuttleGetOn`.
+pub const EX_GETON_SHUTTLE: u16 = 0x7F;
+/// `RequestShuttleGetOff`.
+pub const EX_GETOFF_SHUTTLE: u16 = 0x80;
+/// `MoveToLocationInShuttle`.
+pub const EX_MOVE_TO_LOCATION_IN_SHUTTLE: u16 = 0x81;
+/// `CannotMoveAnymoreInShuttle`.
+pub const EX_CAN_NOT_MOVE_ANYMORE_IN_SHUTTLE: u16 = 0x82;

@@ -79,6 +79,7 @@ pub mod route_data;
 pub mod sayune_data;
 pub mod scheme_buffer;
 pub mod sell_buff_data;
+pub mod shuttle_data;
 pub mod siege_data;
 pub mod skill_data;
 pub mod skill_enchant_data;

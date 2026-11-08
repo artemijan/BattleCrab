@@ -74,6 +74,7 @@ mod residence;
 mod revenge;
 mod secret_shop;
 mod shortcut;
+mod shuttle;
 mod siege;
 mod skill;
 mod status;
@@ -357,6 +358,10 @@ pub use secret_shop::{
 pub use shortcut::{
     ex_activate_auto_shortcut, ex_auto_play_do_macro, ex_auto_play_setting_send, send_all_macros,
     send_macro_list, shortcut_init, shortcut_register,
+};
+pub use shuttle::{
+    ex_move_to_location_in_shuttle, ex_shuttle_get_off, ex_shuttle_get_on, ex_shuttle_info,
+    ex_shuttle_move, ex_stop_move_in_shuttle,
 };
 pub use siege::{
     AttackerEntry, DefenderEntry, siege_attacker_list, siege_defender_list, siege_info,
