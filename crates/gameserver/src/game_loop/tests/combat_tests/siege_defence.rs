@@ -361,6 +361,8 @@ fn siege_attacker_hq_flag_is_respawn_point_and_destructible() {
     use model::clan::{Clan, ClanMember};
     use model::siege::{Siege, SiegeClanType};
     let (mut world, _db_rx, _link_rx) = combat_test_world();
+    // Restarts land with Java's random offset; this checks the destination.
+    world.cfg.character.offset_on_teleport_enabled = false;
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
     // `BuildCampSkillCondition`'s HQ patch — the camp may only go up in one.
     insert_hq_zone(&mut world, 3, -1000, 1000, -1000, 1000);

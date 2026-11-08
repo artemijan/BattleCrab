@@ -457,12 +457,7 @@ fn banish_foreigners(world: &mut World) {
         })
         .collect();
     for oid in inside {
-        let pick = if world.cfg.character.random_respawn_in_town {
-            world.roll(64) as usize
-        } else {
-            0
-        };
-        crate::game_loop::death::teleport_to_town(world, oid, pick);
+        crate::game_loop::death::teleport_to_town(world, oid);
     }
 }
 

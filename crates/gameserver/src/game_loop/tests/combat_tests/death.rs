@@ -262,6 +262,8 @@ fn decaying_mob_sends_target_unselected_to_all_holders() {
 #[test]
 fn player_death_penalty_and_revive_to_village() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
+    // Escapes land with Java's random offset; this checks the destination.
+    world.cfg.character.offset_on_teleport_enabled = false;
     // One town region covering the fight location, respawn at (1000, 1000).
     with_town_at(&mut world, 0, (1000, 1000, 7));
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -681,3 +683,65 @@ fn plunder_sweeps_a_live_mob_once() {
 }
 
 // --- G24 sweep: siege sides ------------------------------------------------
+
+/// A dead player at the origin tile's town, offset off.
+fn restart_world() -> World {
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    world.cfg.character.offset_on_teleport_enabled = false;
+    world.data.map_region =
+        crate::data::MapRegionData::from_regions(vec![crate::data::map_region::MapRegion {
+            name: "test_town".into(),
+            respawn_points: vec![(1000, 1000, 0)],
+            chaotic_points: vec![(2000, 2000, 0)],
+            tiles: vec![(20, 18)],
+            ..Default::default()
+        }]);
+    let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    world
+        .objects
+        .get_component_mut::<Vitals>(&3001)
+        .unwrap()
+        .dead = true;
+    world
+}
+
+fn pos3(world: &World) -> (i32, i32) {
+    let p = world.objects.get_component::<Position>(&3001).unwrap();
+    (p.x, p.y)
+}
+
+/// **`getTeleToLocation(TOWN)` sends a karma player to the chaotic points**,
+/// and a lawful one to the ordinary ones.
+#[test]
+fn to_village_picks_the_chaotic_points_for_karma() {
+    let mut world = restart_world();
+    handle_request_restart_point(&mut world, 1, &restart_to(0));
+    assert_eq!(pos3(&world), (1000, 1000));
+    let mut world = restart_world();
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .reputation = -10;
+    handle_request_restart_point(&mut world, 1, &restart_to(0));
+    assert_eq!(pos3(&world), (2000, 2000));
+}
+
+/// **A type the player can't use does nothing**, and a jailed player goes
+/// to jail whatever was asked.
+#[test]
+fn restart_types_follow_port_player() {
+    for point_type in [1, 2, 3, 4, 6, 7] {
+        let mut world = restart_world();
+        handle_request_restart_point(&mut world, 1, &restart_to(point_type));
+        assert_eq!(pos3(&world), (0, 0), "type {point_type} stays");
+    }
+    let mut world = restart_world();
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .jailed = true;
+    handle_request_restart_point(&mut world, 1, &restart_to(0));
+    assert_eq!(pos3(&world), (-114356, -249645));
+}

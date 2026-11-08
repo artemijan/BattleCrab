@@ -644,9 +644,8 @@ fn siege_info_offers_the_hour_list_when_open() {
 
 /// **The client only sends a `RequestRestartPoint` for a button it was told
 /// exists.** Every flag in the `Die` packet was a hard-coded 0, which made
-/// `clanhall_restart_location` and `siege_restart_location` — both fully
-/// implemented — unreachable in play: a defender could never pick "to castle",
-/// an attacker never "to siege HQ".
+/// the clan hall, castle and siege HQ restarts unreachable in play: a
+/// defender could never pick "to castle", an attacker never "to siege HQ".
 #[test]
 fn the_death_window_offers_the_siege_restart_buttons() {
     use crate::game_loop::combat::death::die_options;

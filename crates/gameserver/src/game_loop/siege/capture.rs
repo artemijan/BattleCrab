@@ -317,7 +317,7 @@ fn respawn_siege_towers(world: &mut World, castle_id: i32) {
 /// no respawn entry falls back to Human as the port does elsewhere.
 pub(super) fn teleport_all_to_town(world: &mut World, targets: Vec<i32>) {
     for oid in targets {
-        crate::game_loop::death::teleport_to_town(world, oid, 0);
+        crate::game_loop::death::teleport_to_town(world, oid);
     }
 }
 

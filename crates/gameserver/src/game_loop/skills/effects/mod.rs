@@ -19,7 +19,6 @@
 
 use crate::game_loop::helpers::client_for_player;
 use crate::game_loop::moderation::bot_report;
-use crate::game_loop::space::position::maybe_position;
 use crate::model::components::skills::Buffs;
 use crate::model::components::stats::{BaseStats, CombatStats, StatModifiers, Vitals};
 use crate::model::formulas;
@@ -1556,103 +1555,46 @@ fn set_skill(world: &mut World, player_oid: i32, skill_id: i32, skill_level: i32
     refresh_skill_list(world, player_oid);
 }
 
-/// `MapRegionManager.getTeleToLocation(player, where)` for the destinations
-/// [`SkillEffect::Escape`] can name.
-///
-/// The structure is Java's, and the important part of it is that the residence
-/// branches **fall through**: `getTeleToLocation` only returns early when it
-/// resolves a residence, so a Scroll of Escape: Castle used by a clanless
-/// player is not a wasted scroll — it is a town escape. Only the *blessed*
-/// scrolls refuse, and they refuse in their `OpHome` condition before the
-/// effect ever runs.
+/// `Escape.instant`: in Essence's Training Zone (instance template 228)
+/// back to the instance's enter location, else
+/// `teleToLocation(escapeType, null)`, `getTeleToLocation` with the random
+/// offset. The residence branches fall through to the town, so a Scroll of
+/// Escape: Castle used by a clanless player is a town escape. Only the
+/// blessed scrolls refuse, in their `OpHome` condition.
 fn escape_to(world: &mut World, player_oid: i32, dest: crate::model::skill::effects::EscapeDest) {
+    use crate::data::instance_data::EnterType;
+    use crate::game_loop::space::map_region::{TeleportWhereType, tele_to_location};
     use crate::model::skill::effects::EscapeDest;
 
-    if let Some((x, y, z)) = match dest {
-        EscapeDest::Town => None,
-        EscapeDest::ClanHall => clan_hall_escape(world, player_oid),
-        EscapeDest::Castle => castle_escape(world, player_oid),
-    } {
-        crate::game_loop::death::teleport_player(world, player_oid, x, y, z);
-        return;
-    }
-
-    // `TeleportWhereType.TOWN`: the enclosing map region's respawn, a random
-    // point when `RandomRespawnInTownEnabled`.
-    // The position check is `teleport_to_town`'s too, but bailing here keeps a
-    // positionless caster from consuming a roll off the world RNG.
-    if maybe_position(world, player_oid).is_none() {
-        return;
-    }
-    let pick = if world.cfg.character.random_respawn_in_town {
-        world.roll(64) as usize
-    } else {
-        0
-    };
-    crate::game_loop::death::teleport_to_town(world, player_oid, pick);
-}
-
-/// `ClanHallData.getClanHallByClan(clan).getOwnerLocation()` — the hall's
-/// `<ownerRestartPoint>`. `None` (→ town) when the player has no clan or the
-/// clan holds no hall.
-fn clan_hall_escape(world: &World, player_oid: i32) -> Option<(i32, i32, i32)> {
-    let clan_id = world
-        .objects
-        .get_component::<crate::model::Player>(&player_oid)?
-        .clan_id;
-    if clan_id == 0 {
-        return None;
-    }
-    world
-        .clan_halls
-        .values()
-        .find(|h| h.owner_id == clan_id)
-        .map(|h| h.owner_restart)
-}
-
-/// `CastleManager.getCastleByOwner(clan)`, falling back to "standing on the
-/// ground of a castle my clan is *defending* in a live siege" — Java accepts
-/// both. The point itself is the residence zone's `getSpawnLoc()`, or
-/// `getChaoticSpawnLoc()` for a player with negative reputation.
-fn castle_escape(world: &mut World, player_oid: i32) -> Option<(i32, i32, i32)> {
-    use crate::model::siege::SiegeClanType;
-
-    let (clan_id, reputation) = world
-        .objects
-        .get_component::<crate::model::Player>(&player_oid)
-        .map(|p| (p.clan_id, p.reputation))?;
-    if clan_id == 0 {
-        return None;
-    }
-    let owned = world
-        .clans
-        .get(&clan_id)
-        .map(|c| c.castle_id)
-        .filter(|id| *id > 0);
-    let castle_id = match owned {
-        Some(id) => id,
-        None => {
-            // Not the owner: only a defender standing on castle ground during
-            // a live siege qualifies.
-            let pos = world
-                .objects
-                .get_component::<crate::model::components::space::Position>(&player_oid)?;
-            let id = world.data.zone_data.siege_castle_at(pos.x, pos.y, pos.z)?;
-            let siege = world.sieges.get(&id)?;
-            let defending = siege.in_progress
-                && siege.clans.iter().any(|c| {
-                    c.clan_id == clan_id
-                        && matches!(c.kind, SiegeClanType::Owner | SiegeClanType::Defender)
-                });
-            defending.then_some(id)?
+    let instance_id = crate::game_loop::helpers::instance_of(world, player_oid);
+    let template = world
+        .instances
+        .get(instance_id)
+        .and_then(|i| world.data.instance_templates.get(i.template_id))
+        .filter(|t| t.id == 228)
+        .map(|t| (t.enter_type, t.enter_locations.clone()));
+    if let Some((enter_type, locations)) = template {
+        let loc = match enter_type {
+            EnterType::Fixed => locations.first().copied(),
+            EnterType::Random => {
+                let n = locations.len() as i32;
+                (n > 0).then(|| locations[world.roll(n) as usize])
+            }
+            EnterType::None => None,
+        };
+        if let Some((x, y, z)) = loc {
+            crate::game_loop::death::teleport_player(world, player_oid, x, y, z);
         }
+        return;
+    }
+    let where_ = match dest {
+        EscapeDest::Town => TeleportWhereType::Town,
+        EscapeDest::ClanHall => TeleportWhereType::ClanHall,
+        EscapeDest::Castle => TeleportWhereType::Castle,
     };
-    let pick = world.roll(64) as usize;
-    world
-        .data
-        .castle_restart_points
-        .get(&castle_id)?
-        .pick(reputation < 0, pick)
+    if let Some((x, y, z)) = tele_to_location(world, player_oid, where_) {
+        crate::game_loop::death::teleport_player_scattered(world, player_oid, x, y, z);
+    }
 }
 
 /// The recursion terminates: the servitor is an NPC, so the re-applied cast

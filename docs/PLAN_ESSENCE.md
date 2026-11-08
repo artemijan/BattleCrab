@@ -5329,10 +5329,33 @@ re-runs the census line it closes):
        - Gap for the commerce audit: `MultiSellChoose` doesn't re-check
          the list's NPC, object id, instance and distance, or apply the GM
          exception.
-     - Next: 2d-26, `MapRegionData` and `getTeleToLocation` against Java.
-       `AdminZone` prints them, and the port has only the town half (no
-       chaotic, other or banish points, banned races or town names). Then
-       2d-27, `AdminZone`.
+     - 2d-26. Done (E13.2d-26, 2026-11-08): `MapRegionData` and
+       `getTeleToLocation`, ahead of `AdminZone`, which prints them.
+       - The regions carry Java's town name and all four respawn lists
+         (ordinary, other, chaotic, banish) and the `<banned>` redirects.
+         The getters are Java's: `getNearestTownRespawn`,
+         `getNearestKarmaRespawn` (with the flying fallback region),
+         `getRestartRegion*`, `getMapRegionLocId`, `getClosestTownName`,
+         `getSpawnLocByRegionName` and `getMapRegionTown`. Every respawn
+         list is picked at random under `RandomRespawnInTownEnabled`, else
+         its first point.
+       - `game_loop::space::map_region::tele_to_location` is
+         `getTeleToLocation`: clan hall, castle (owned, or defended here),
+         siege flag, then the timed zone exit, karma respawn, a siege
+         participant's castle "other" point, instance exit, faction base
+         and the town. `teleport_to_town` is `teleToLocation(TOWN)`, with
+         the random offset.
+       - `RequestRestartPoint.portPlayer` is Java's: jail forcing type 27,
+         no move for a type the player can't use, types 6 and 7 inert, the
+         paid resurrection carried into type 25, and the random offset.
+         Escape is `teleToLocation(type, null)` plus the Training Zone
+         entrance. `/loc`, shout and trade chat, and the castle gatekeeper
+         shout use `getMapRegionLocId`.
+       - Gaps found on the way: `RequestRestartPoint` type 5 (GM and
+         feather revive) isn't ported. The instance exit model knows only
+         `FIXED` and `ORIGIN`, not `RANDOM`, `TOWN` or `NONE`. Both are for
+         the instance and death audits.
+     - Next: 2d-27, `AdminZone`.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

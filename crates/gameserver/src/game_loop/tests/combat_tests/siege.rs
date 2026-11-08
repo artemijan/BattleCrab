@@ -174,6 +174,8 @@ fn siege_defender_respawns_at_castle_on_to_castle() {
     use model::clan::{Clan, ClanMember};
     use model::siege::Siege;
     let (mut world, _db_rx, _link_rx) = combat_test_world();
+    // Restarts land with Java's random offset; this checks the destination.
+    world.cfg.character.offset_on_teleport_enabled = false;
     // Town fallback: one region covering the death spot, respawn at (1000, 1000).
     with_town_at(&mut world, 0, (1000, 1000, 7));
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
@@ -244,7 +246,9 @@ fn siege_defender_respawns_at_castle_on_to_castle() {
         "defender respawns inside the castle (z +5)"
     );
 
-    // "To village" → the ordinary town respawn (siege role doesn't hijack it).
+    // "To village" is `getTeleToLocation(TOWN)`, which sends a siege
+    // participant to the castle zone's `getOtherSpawnLoc()`: with no other
+    // points declared, the spawn list.
     world
         .objects
         .get_component_mut::<Vitals>(&3001)
@@ -255,8 +259,8 @@ fn siege_defender_respawns_at_castle_on_to_castle() {
     let pos = world.objects.get_component::<Position>(&3001).unwrap();
     assert_eq!(
         (pos.x, pos.y, pos.z),
-        (1000, 1000, 12),
-        "to-village goes to town, not the castle"
+        (500, 600, 105),
+        "to-village sends a participant to the castle's other point"
     );
 }
 

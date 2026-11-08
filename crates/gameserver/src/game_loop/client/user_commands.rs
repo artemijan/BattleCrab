@@ -101,22 +101,32 @@ pub(crate) fn handle_bypass_user_cmd(world: &mut World, client_id: u32, body: &[
     }
 }
 
-/// Port of `usercommandhandlers/Loc.java`: the map region's `locId` is itself
-/// the "Current location: $s1 / $s2 / $s3 (near …)" system-message id.
-/// Simplifications: no `RespawnZone` redirect (zone type unported), and the
-/// three coordinate params are always attached — every `locId` this dist's
+/// Port of `usercommandhandlers/Loc.java`: the region's `locId` is itself
+/// the "Current location: … (near …)" system-message id. Inside a
+/// `RespawnZone` it is the restart region the zone names for a Human
+/// (`getAllRespawnPoints().get(Race.HUMAN)`), whatever the player's race.
+/// The three coordinates are always attached: every `locId` this dist's
 /// mapregion files reference is a 3-param location message (Java checks
 /// `getParamCount() == 3` against its message table, which isn't ported).
 fn loc(world: &World, client_id: u32, object_id: i32) {
     let Some(pos) = world.objects.get_component::<Position>(&object_id) else {
         return;
     };
-    let loc_id = world
-        .data
-        .map_region
-        .region_at(pos.x, pos.y)
-        .map(|r| r.loc_id)
-        .unwrap_or(0);
+    let regions = &world.data.map_region;
+    let loc_id = match regions.respawn_zone_at(pos.x, pos.y, pos.z) {
+        Some(zone) => {
+            let race = world
+                .objects
+                .get_component::<crate::model::Player>(&object_id)
+                .and_then(|p| crate::enums::Race::from_ordinal(p.race));
+            let point = zone
+                .race_points
+                .get(&crate::enums::Race::Human)
+                .map(String::as_str);
+            regions.restart_region_loc_id(point, race.or(Some(crate::enums::Race::Human)))
+        }
+        None => regions.loc_id_at(pos.x, pos.y),
+    };
     let packet = if loc_id > 0 {
         server_packets::system_message_with(
             loc_id as i16,

@@ -12,6 +12,7 @@ pub(crate) mod effect_zones;
 pub(crate) mod falling;
 pub(crate) mod fences;
 pub(crate) mod instances;
+pub(crate) mod map_region;
 pub(crate) mod observation;
 pub(crate) mod position;
 pub(crate) mod sayune;

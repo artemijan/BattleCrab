@@ -132,11 +132,7 @@ pub(crate) fn handle_castle_mass_teleport(world: &mut World, npc_oid: i32) {
     // player in the gatekeeper's map region hears it, whether or not they can
     // see the NPC. Same bucket rule as the SHOUT chat path: two off-map
     // players share Java's `0` region.
-    let from_region = world
-        .data
-        .map_region
-        .region_at(x, y)
-        .map(|r| r.name.clone());
+    let from_region = world.data.map_region.loc_id_at(x, y);
     for cs in world.clients.values() {
         let ClientSession::InGame(s) = cs else {
             continue;
@@ -145,11 +141,7 @@ pub(crate) fn handle_castle_mass_teleport(world: &mut World, npc_oid: i32) {
             .objects
             .get_component::<crate::model::components::space::Position>(&s.player_object_id());
         let Some(p) = other_pos else { continue };
-        let other_region = world
-            .data
-            .map_region
-            .region_at(p.x, p.y)
-            .map(|r| r.name.clone());
+        let other_region = world.data.map_region.loc_id_at(p.x, p.y);
         if from_region == other_region {
             cs.send(say.clone());
         }

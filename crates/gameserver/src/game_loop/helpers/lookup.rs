@@ -360,7 +360,7 @@ pub(crate) fn player_race(world: &World, object_id: i32) -> Option<crate::enums:
 }
 
 /// [`player_race`] with the port's established Human fallback, for the callers
-/// that need a race to index a table (`MapRegion::town_respawn`) and have no
+/// that need a race to index a table and have no
 /// meaningful branch for "no race" — Java's `getRace()` cannot fail there.
 pub(crate) fn player_race_or_human(world: &World, object_id: i32) -> crate::enums::Race {
     player_race(world, object_id).unwrap_or(crate::enums::Race::Human)

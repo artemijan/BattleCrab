@@ -86,6 +86,8 @@ fn pos_of(world: &World, oid: i32) -> (i32, i32) {
 #[test]
 fn clan_hall_escape_lands_at_the_owned_halls_restart_point() {
     let (mut world, ..) = cast_test_world();
+    // Restarts land with Java's random offset; this checks the destination.
+    world.cfg.character.offset_on_teleport_enabled = false;
     with_town(&mut world);
     let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
     world
@@ -118,6 +120,8 @@ fn clan_hall_escape_lands_at_the_owned_halls_restart_point() {
 #[test]
 fn clan_hall_escape_falls_through_to_town_without_a_hall() {
     let (mut world, ..) = cast_test_world();
+    // Restarts land with Java's random offset; this checks the destination.
+    world.cfg.character.offset_on_teleport_enabled = false;
     with_town(&mut world);
     let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
 
@@ -137,6 +141,8 @@ fn clan_hall_escape_falls_through_to_town_without_a_hall() {
 fn castle_escape_honours_ownership_and_reputation() {
     for (reputation, expect) in [(0, (700, 800)), (-5, (900, 1000))] {
         let (mut world, ..) = cast_test_world();
+        // Restarts land with Java's random offset; this checks the destination.
+        world.cfg.character.offset_on_teleport_enabled = false;
         with_town(&mut world);
         let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
         {
@@ -173,6 +179,8 @@ fn castle_escape_honours_ownership_and_reputation() {
 #[test]
 fn castle_escape_falls_through_to_town_without_a_castle() {
     let (mut world, ..) = cast_test_world();
+    // Restarts land with Java's random offset; this checks the destination.
+    world.cfg.character.offset_on_teleport_enabled = false;
     with_town(&mut world);
     let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
 

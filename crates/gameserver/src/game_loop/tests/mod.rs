@@ -2397,6 +2397,7 @@ fn with_town_at(world: &mut World, loc_id: i32, respawn: (i32, i32, i32)) {
             bbs: 0,
             respawn_points: vec![respawn],
             tiles: vec![(20, 18)], // the tile containing (0,0)
+            ..Default::default()
         }]);
 }
 

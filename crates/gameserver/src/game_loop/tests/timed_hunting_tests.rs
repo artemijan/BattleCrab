@@ -243,6 +243,8 @@ fn walking_in_without_time_sends_the_player_to_town() {
 #[test]
 fn a_death_inside_offers_only_the_restart_place_and_restarts_at_the_entrance() {
     let (mut world, mut rx) = world_at(GIRAN);
+    // Restarts land with Java's random offset; this checks the destination.
+    world.cfg.character.offset_on_teleport_enabled = false;
     enter_isle(&mut world, &mut rx);
     crate::game_loop::combat::death::player_do_die(&mut world, PLAYER, 0);
     assert!(crate::game_loop::combat::death::die_options(&world, PLAYER).timed_hunting);

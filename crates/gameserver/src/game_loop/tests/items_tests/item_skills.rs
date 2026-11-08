@@ -141,6 +141,8 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
     use crate::model::skill::effects::SkillEffect;
 
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    // Escapes land with Java's random offset; this checks the destination.
+    world.cfg.character.offset_on_teleport_enabled = false;
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     with_town(&mut world);
     world.data.skill_data.insert_for_test(Skill {

@@ -1076,6 +1076,8 @@ fn a_manager_serves_its_item_buylist() {
 /// = the EXP_RESTORE function level to buy (0 = none).
 fn respawn_at_hall(restore_level: i32, exp: i64, lost: i64) -> (i64, i64, (i32, i32, i32)) {
     let (mut world, _db, _l) = combat_test_world();
+    // Restarts land with Java's random offset; this checks the destination.
+    world.cfg.character.offset_on_teleport_enabled = false;
     world.clan_halls = load_clan_halls(DIST);
     world.data.residence_functions = ResidenceFunctionData::load_from(DIST);
     world.clan_halls.get_mut(&ONYX).unwrap().owner_id = 42;

@@ -460,8 +460,7 @@ fn map_region_loc_id(world: &World, oid: i32) -> i32 {
     world
         .objects
         .get_component::<Position>(&oid)
-        .and_then(|pos| world.data.map_region.region_at(pos.x, pos.y))
-        .map_or(0, |r| r.loc_id)
+        .map_or(0, |pos| world.data.map_region.loc_id_at(pos.x, pos.y))
 }
 
 fn online_players(world: &World) -> Vec<i32> {

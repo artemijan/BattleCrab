@@ -85,7 +85,7 @@ fn send_exit(world: &mut World, oid: i32, zone_id: i32) {
 fn to_town(world: &mut World, oid: i32) {
     match current_zone(world, oid).and_then(|z| z.exit_location) {
         Some((x, y, z)) => crate::game_loop::death::teleport_player(world, oid, x, y, z),
-        None => crate::game_loop::death::teleport_to_town(world, oid, 0),
+        None => crate::game_loop::death::teleport_to_town(world, oid),
     }
 }
 
@@ -327,7 +327,7 @@ pub(crate) fn handle_leave(world: &mut World, client_id: u32) {
         None if helpers::instance_of(world, oid) != 0 => {
             crate::game_loop::space::instances::exit(world, oid)
         }
-        None => crate::game_loop::death::teleport_to_town(world, oid, 0),
+        None => crate::game_loop::death::teleport_to_town(world, oid),
     }
     world.scheduler.schedule(
         world.tick + EXIT_DELAY_TICKS,
@@ -484,9 +484,16 @@ pub(crate) fn relocate_on_select(world: &World, bundle: &mut crate::model::Playe
     let race =
         crate::enums::Race::from_ordinal(bundle.player.race).unwrap_or(crate::enums::Race::Human);
     let p = bundle.position;
-    let dest = zone
-        .exit_location
-        .or_else(|| world.data.map_region.town_respawn(p.x, p.y, p.z, race, 0));
+    // `getTeleToLocation(cha, TOWN)` on a character not yet in the world:
+    // its nearest town, first point (the random pick and the clan, karma and
+    // instance arms need the live player).
+    let dest = zone.exit_location.or_else(|| {
+        world
+            .data
+            .map_region
+            .nearest_town_spawn(p.x, p.y, p.z, Some(race))
+            .and_then(|l| l.first().copied())
+    });
     if let Some((x, y, z)) = dest {
         bundle.position.x = x;
         bundle.position.y = y;
