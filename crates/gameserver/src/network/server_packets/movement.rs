@@ -315,6 +315,22 @@ pub fn ex_server_primitive(
     z: i32,
     lines: &[(u32, (i32, i32, i32), (i32, i32, i32))],
 ) -> Vec<u8> {
+    ex_server_primitive_shapes(name, (x, y, z), &[], lines)
+}
+
+/// One `ExServerPrimitive` point: name, RGB colour, whether the name takes
+/// the colour, and where.
+pub type PrimitivePoint<'a> = (&'a str, u32, bool, (i32, i32, i32));
+
+/// `ExServerPrimitive` with points as well as lines: Java writes every point
+/// (type 1) before the lines (type 2). Lines are unnamed and uncoloured-name,
+/// as every `addLine(Color, …)` call leaves them.
+pub fn ex_server_primitive_shapes(
+    name: &str,
+    (x, y, z): (i32, i32, i32),
+    points: &[PrimitivePoint<'_>],
+    lines: &[(u32, (i32, i32, i32), (i32, i32, i32))],
+) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EX);
     w.write_i16(opcodes::EX_SERVER_PRIMITIVE);
@@ -324,13 +340,25 @@ pub fn ex_server_primitive(
     w.write_i32(z);
     w.write_i32(65535); // display range/angle (Java constant)
     w.write_i32(65535);
-    w.write_i32(lines.len() as i32);
-    for &(rgb, (x1, y1, z1), (x2, y2, z2)) in lines {
-        w.write_u8(2); // type: line
-        w.write_string(""); // per-line name (unused)
+    w.write_i32((points.len() + lines.len()) as i32);
+    let rgb_of = |w: &mut PacketWriter, rgb: u32| {
         w.write_i32(((rgb >> 16) & 0xFF) as i32);
         w.write_i32(((rgb >> 8) & 0xFF) as i32);
         w.write_i32((rgb & 0xFF) as i32);
+    };
+    for &(point_name, rgb, name_colored, (px, py, pz)) in points {
+        w.write_u8(1); // type: point
+        w.write_string(point_name);
+        rgb_of(&mut w, rgb);
+        w.write_i32(i32::from(name_colored));
+        w.write_i32(px);
+        w.write_i32(py);
+        w.write_i32(pz);
+    }
+    for &(rgb, (x1, y1, z1), (x2, y2, z2)) in lines {
+        w.write_u8(2); // type: line
+        w.write_string(""); // per-line name (unused)
+        rgb_of(&mut w, rgb);
         w.write_i32(0); // name colored
         w.write_i32(x1);
         w.write_i32(y1);

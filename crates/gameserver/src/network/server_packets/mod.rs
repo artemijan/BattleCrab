@@ -255,11 +255,12 @@ pub use monster_drop_list::{
     MONSTER_DROP_TAB_DROP, MONSTER_DROP_TAB_SPOIL, MonsterDropRow, ex_monster_drop_list,
 };
 pub use movement::{
-    SAYUNE_MULTI_WAY_LOC, SAYUNE_ONE_WAY_LOC, SAYUNE_START_LOC, action_failed, change_move_type,
-    ex_fly_move, ex_fly_move_broadcast, ex_notify_fly_move_start, ex_server_primitive,
-    ex_teleport_to_location_activate, fly_to_location, fly_to_location_timed, move_to_location,
-    move_to_pawn, observation_mode, observation_return, ride, start_rotation, stop_move,
-    stop_rotation, teleport_to_location, validate_location,
+    PrimitivePoint, SAYUNE_MULTI_WAY_LOC, SAYUNE_ONE_WAY_LOC, SAYUNE_START_LOC, action_failed,
+    change_move_type, ex_fly_move, ex_fly_move_broadcast, ex_notify_fly_move_start,
+    ex_server_primitive, ex_server_primitive_shapes, ex_teleport_to_location_activate,
+    fly_to_location, fly_to_location_timed, move_to_location, move_to_pawn, observation_mode,
+    observation_return, ride, start_rotation, stop_move, stop_rotation, teleport_to_location,
+    validate_location,
 };
 pub use multisell::{NO_ATTRIBUTES, ex_multi_sell_result, multi_sell_list};
 pub use npc::{

@@ -135,6 +135,11 @@ fn has_other_dialog(world: &World, client_id: u32) -> bool {
     match world.clients.get(&client_id) {
         Some(crate::session::ClientSession::InGame(s)) => {
             s.has_admin_confirm()
+                || world
+                    .objects
+                    .has_component::<crate::model::components::player::ZoneSavePending>(
+                        &s.player_object_id(),
+                    )
                 || crate::game_loop::character::wedding::state(world, s.player_object_id())
                     .engage_dialog
                 || world

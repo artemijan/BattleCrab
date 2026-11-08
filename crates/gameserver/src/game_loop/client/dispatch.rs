@@ -1938,6 +1938,18 @@ fn dispatch_dlg_answer(world: &mut World, client_id: u32, body: &[u8]) {
                 answer.answer,
             )
         });
+    // `//zone_build_save`'s "Do you wish to save the zone?", claimed by the
+    // pending `ADMIN_SAVE_ZONE` action (Java checks it after `USER_ENGAGE`).
+    let claimed = claimed
+        || oid.is_some_and(|oid| {
+            crate::game_loop::admin::zone_build::handle_save_answer(
+                world,
+                client_id,
+                oid,
+                answer.message_id,
+                answer.answer,
+            )
+        });
     // `SevenSignsDungeons`' catacombs offer, an `S1_3` like the admin
     // confirmation; it leaves the answer to the admin command while one is
     // pending.

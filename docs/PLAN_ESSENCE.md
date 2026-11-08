@@ -5645,8 +5645,19 @@ re-runs the census line it closes):
        the first free stadium. Gap: the bout is the port's own match
        ceremony; Java's `OlympiadGameNonClassed` and stadium tasks arrive
        with batch 7's olympiad match-making.
-     - Next: 2d-46, the missing handlers continued (`AdminZoneBuild`, then
-       `AdminRegions` with 2f).
+     - 2d-46. Done (E13.2d-46, 2026-11-08): `AdminZoneBuild` and
+       `ZoneBuildManager`. A new `ZONE_POINT` tele mode turns each click
+       into a recorded point ("Point saved [Location] …", the drawing, the
+       page, ActionFailed); `ExServerPrimitive` gained points (written
+       before the lines). Delete down to one point clears the list; the
+       clear blanks each `ZoneBuilderN` drawing with a green point at
+       `(0, 0, -32768)`. `//zone_build_save` raises `ADMIN_SAVE_ZONE`
+       (claimed in `DlgAnswer` after `USER_ENGAGE`, and one of the Seven
+       Signs offer's "other dialogs"); yes writes
+       `data/zones/<name>-<millis>.xml` (`ScriptZone`, `NPoly`, first z
+       ∓ 1000) and runs `//zone_build_clear`; a failed write reports
+       Java's `FileNotFoundException` text.
+     - Next: 2d-47, `AdminRegions` together with 2f (3D world regions).
    - 2f. 3D world regions: `RegionCell` and `npc_regions` keyed by
      `(x >> 11, y >> 11, calculateRegionZ(z))`, `regions_adjacent` over the
      3×3×3 block with Java's grid-edge clipping, so the knownlists and

@@ -798,3 +798,147 @@ fn olympiad_points_follow_java() {
     assert!(out[0].starts_with("Player Player:P7802[7802] "), "{out:?}");
     assert!(world.olympiad.matches.is_empty());
 }
+
+#[test]
+fn zone_builder_follows_java() {
+    use crate::enums::AdminTeleportType;
+    use crate::model::components::player::{ZoneBuildPoints, ZoneSavePending};
+    let (mut world, mut gm_rx, _user) = setup();
+    // A private root: the save writes `data/zones/<name>-<millis>.xml` there.
+    let root = std::env::temp_dir().join(format!("zone_build_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("data/html/admin")).unwrap();
+    std::fs::copy(
+        format!("{}data/html/admin/zone_builder.htm", crate::data::DIST_GAME),
+        root.join("data/html/admin/zone_builder.htm"),
+    )
+    .unwrap();
+    world.data.root = format!("{}/", root.display());
+    let html =
+        |rx: &mut UnboundedReceiver<bytes::Bytes>| last_admin_html(&drain(rx)).unwrap_or_default();
+    let click = |world: &mut World, at: (i32, i32, i32)| {
+        crate::game_loop::space::position::handle_move_to_location(
+            world,
+            1,
+            &move_body(at, (0, 0, 0), 1),
+        );
+    };
+    let points = |world: &World| {
+        world
+            .objects
+            .get_component::<ZoneBuildPoints>(&7801)
+            .map(|z| z.0.clone())
+    };
+
+    gm(&mut world, "admin_zone_build");
+    assert!(html(&mut gm_rx).contains("value=\"Enable Draw\""));
+    gm(&mut world, "admin_zone_build x");
+    assert!(drain(&mut gm_rx).is_empty());
+    gm(&mut world, "admin_zone_build_toggle");
+    let out = drain(&mut gm_rx);
+    assert_eq!(
+        texts(&out),
+        vec!["Draw zone active. Click on point to record."]
+    );
+    assert!(
+        last_admin_html(&out)
+            .unwrap()
+            .contains("value=\"Disable Draw\"")
+    );
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Player>(&7801)
+            .unwrap()
+            .tele_mode,
+        AdminTeleportType::ZonePoint
+    );
+    // A click is a point, not a walk.
+    click(&mut world, (100, 200, -300));
+    let out = drain(&mut gm_rx);
+    assert!(
+        texts(&out)
+            .contains(&"Point saved [Location] X: 100 Y: 200 Z: -300 Heading: 0".to_string())
+    );
+    assert!(
+        last_admin_html(&out)
+            .unwrap()
+            .contains("<tr><td width=20>0</td><td width=120>X: 100 Y: 200 Z: -300</td>")
+    );
+    assert!(
+        out.iter()
+            .any(|p| p[0] == server_packets::opcodes::ACTION_FAIL)
+    );
+    assert!(!world.objects.has_component::<Movement>(&7801));
+    click(&mut world, (110, 210, -300));
+    click(&mut world, (120, 220, -300));
+    drain(&mut gm_rx);
+    assert_eq!(points(&world).unwrap().len(), 3);
+    // Delete: a bad index does nothing; down to one point clears all.
+    gm(&mut world, "admin_zone_build_delete x");
+    gm(&mut world, "admin_zone_build_delete 7");
+    assert_eq!(points(&world).unwrap().len(), 3);
+    gm(&mut world, "admin_zone_build_delete 1");
+    assert_eq!(
+        points(&world).unwrap(),
+        vec![(100, 200, -300), (120, 220, -300)]
+    );
+    gm(&mut world, "admin_zone_build_delete 0");
+    assert_eq!(points(&world), None);
+    drain(&mut gm_rx);
+
+    // Save: "no" drops the action; "yes" writes the file and clears.
+    click(&mut world, (100, 200, -300));
+    click(&mut world, (110, 210, -300));
+    gm(&mut world, "admin_zone_build_save");
+    assert!(world.objects.has_component::<ZoneSavePending>(&7801));
+    let dlg = |world: &mut World, answer: i32| {
+        crate::game_loop::client::dispatch::on_packet(
+            world,
+            1,
+            [
+                vec![cop::DLG_ANSWER],
+                dlg_answer_body(server_packets::S1_3_MESSAGE_ID, answer, 0),
+            ]
+            .concat(),
+        );
+    };
+    dlg(&mut world, 0);
+    assert!(!world.objects.has_component::<ZoneSavePending>(&7801));
+    assert_eq!(points(&world).unwrap().len(), 2);
+    drain(&mut gm_rx);
+    // No `data/zones` yet: Java's `FileNotFoundException` message.
+    gm(&mut world, "admin_zone_build_save");
+    dlg(&mut world, 1);
+    let out = texts(&drain(&mut gm_rx));
+    assert!(
+        out.iter()
+            .any(|t| t.starts_with("Failed to save zone: data/zones/P7801-")
+                && t.ends_with(".xml (No such file or directory)")),
+        "{out:?}"
+    );
+    std::fs::create_dir_all(root.join("data/zones")).unwrap();
+    gm(&mut world, "admin_zone_build_save");
+    dlg(&mut world, 1);
+    let out = texts(&drain(&mut gm_rx));
+    assert!(
+        out.iter()
+            .any(|t| t.starts_with("Zone saved at data/zones/P7801-")),
+        "{out:?}"
+    );
+    assert_eq!(points(&world), None);
+    let file = std::fs::read_dir(root.join("data/zones"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let xml = std::fs::read_to_string(file).unwrap();
+    assert!(xml.contains("type=\"ScriptZone\" shape=\"NPoly\" minZ=\"-1300\" maxZ=\"700\">"));
+    assert!(xml.contains("\t\t<node X=\"100\" Y=\"200\" />\n\t\t<node X=\"110\" Y=\"210\" />\n"));
+    // Nothing recorded: the message, no file.
+    gm(&mut world, "admin_zone_build_save");
+    dlg(&mut world, 1);
+    assert!(texts(&drain(&mut gm_rx)).contains(&"No path entries to save.".to_string()));
+    let _ = std::fs::remove_dir_all(&root);
+}

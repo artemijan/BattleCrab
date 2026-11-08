@@ -70,6 +70,7 @@ pub(crate) mod transforms;
 pub(crate) mod vitals;
 mod world_cmds;
 mod zone;
+pub(crate) mod zone_build;
 
 // The command bodies and the small enums the dispatch table names live in the
 // modules above; glob them in so `dispatch` reads as one flat routing table.
@@ -452,6 +453,13 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_addolypoints"
         | "admin_removeolypoints"
         | "admin_setolypoints" => olympiad::admin_olympiad(world, client_id, object_id, full),
+        "admin_zone_build"
+        | "admin_zone_build_save"
+        | "admin_zone_build_delete"
+        | "admin_zone_build_toggle"
+        | "admin_zone_build_clear" => {
+            zone_build::admin_zone_build(world, client_id, object_id, full)
+        }
         "admin_goto" => goto::admin_goto(world, client_id, object_id, full),
         "admin_help" => help::admin_help(world, client_id, full),
         "admin_commands" => help::admin_commands(world, client_id, full),

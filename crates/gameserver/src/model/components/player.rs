@@ -822,6 +822,16 @@ pub struct AdvancedHeadquarter;
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SiegeFlagQuiet(pub u64);
 
+/// `ZoneBuildManager.PLAYER_LOCATIONS`: the points a GM has recorded with
+/// the zone builder. Java keys the map by the `Player` object, so the list
+/// is gone with the character — as this component is.
+#[derive(Component, Debug, Clone, Default, PartialEq, Eq)]
+pub struct ZoneBuildPoints(pub Vec<(i32, i32, i32)>);
+
+/// `PlayerAction.ADMIN_SAVE_ZONE`: the "save the zone?" dialog is open.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ZoneSavePending;
+
 /// `PlayerVariables.DEATH_POINT_COUNT` and its four siblings: each class
 /// line's point pool, written by `Player.deleteMe` for the line's own pool
 /// and read back by `EnterWorld`.

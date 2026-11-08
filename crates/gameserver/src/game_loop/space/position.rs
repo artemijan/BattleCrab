@@ -386,6 +386,10 @@ fn take_admin_tele_mode(
             broadcast::broadcast_including_self(world, object_id, &launched);
             helpers::send_action_failed(world, client_id);
         }
+        crate::enums::AdminTeleportType::ZonePoint => {
+            crate::game_loop::admin::zone_build::add_point(world, client_id, object_id, dest);
+            helpers::send_action_failed(world, client_id);
+        }
     }
     true
 }
