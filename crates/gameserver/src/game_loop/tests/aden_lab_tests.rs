@@ -303,3 +303,96 @@ fn the_window_reads() {
     assert!(has_sm(&out, sm_ids::THE_FUNCTION_IS_UNAVAILABLE));
     assert!(aden_lab::rows(&world, PLAYER).is_empty());
 }
+
+/// `AdminAdenLab`: whole-line `equalsIgnoreCase` for the plain commands,
+/// `setmax`'s two-part split and `Byte.parseByte`, the maxed-out refusal, and
+/// `reset` wiping the progress and its skills before the illegal-action kick.
+#[test]
+fn the_admin_commands_follow_java() {
+    let (mut world, mut rx) = lab_world();
+    aden_lab::on_enter_world(&mut world, PLAYER);
+    let mut gm_rx = ingame_player_access(&mut world, 2, 4202, 100);
+    drain(&mut rx);
+    let gm = |world: &mut World, cmd: &str| {
+        crate::game_loop::admin::use_admin_command(world, 2, cmd, false);
+    };
+    let texts = |rx: &mut UnboundedReceiver<bytes::Bytes>| -> Vec<String> {
+        drain(rx)
+            .iter()
+            .filter_map(|p| system_message_text(p))
+            .collect()
+    };
+
+    gm(&mut world, "admin_adenlab_setmax 1");
+    assert_eq!(
+        texts(&mut gm_rx),
+        vec!["You need to have selected a player."]
+    );
+    world.objects.add_components(
+        &4202,
+        crate::model::components::combat::TargetRef(Some(PLAYER)),
+    );
+    drain(&mut gm_rx);
+
+    gm(&mut world, "admin_adenlab_setmax");
+    assert_eq!(
+        texts(&mut gm_rx),
+        vec![
+            "Aden Lab `setMax` admin command usage: //adenlab_setmax [BOSS_ID]",
+            " Example: //adenlab_setmax 1"
+        ]
+    );
+    gm(&mut world, "admin_adenlab_setmax x");
+    assert_eq!(
+        texts(&mut gm_rx),
+        vec![
+            "Exception during execution of  'admin_adenlab_setmax x': java.lang.NumberFormatException: For input string: \"x\""
+        ]
+    );
+    gm(&mut world, "admin_adenlab_setmax 200");
+    assert_eq!(
+        texts(&mut gm_rx),
+        vec![
+            "Exception during execution of  'admin_adenlab_setmax 200': java.lang.NumberFormatException: Value out of range. Value:\"200\" Radix:10"
+        ]
+    );
+
+    gm(&mut world, "admin_adenlab_setmax 1");
+    assert!(texts(&mut gm_rx).is_empty());
+    assert_eq!(lab(&world).unlocked_page[&BOSS], 25);
+    assert_eq!(lab(&world).transcend_level[&BOSS], 3);
+    assert_eq!(lab(&world).confirmed[&BOSS][&16][&1], 50);
+    assert_eq!(option_skill(&world, 85726), Some(3));
+    assert!(ex_body(&drain(&mut rx), opcodes::EX_ADENLAB_BOSS_INFO).is_some());
+    gm(&mut world, "admin_adenlab_setmax 1");
+    assert_eq!(
+        texts(&mut gm_rx),
+        vec!["Your target's Aden Lab progression is already maxed out."]
+    );
+
+    // Anything after a plain command's name: not `equalsIgnoreCase`.
+    gm(&mut world, "admin_adenlab_reset 5");
+    assert_eq!(lab(&world).unlocked_page[&BOSS], 25);
+
+    gm(&mut world, "admin_adenlab_reset");
+    assert_eq!(lab(&world).unlocked_page[&BOSS], 1);
+    assert_eq!(lab(&world).transcend_level[&BOSS], 0);
+    assert!(lab(&world).confirmed.is_empty());
+    assert_eq!(option_skill(&world, 85726), None);
+    assert_eq!(
+        option_skill(&world, 85701),
+        None,
+        "the page-1 skill goes too"
+    );
+    assert_eq!(lab_cp(&world), 0);
+    let out = drain(&mut rx);
+    assert!(ex_body(&out, opcodes::EX_ADENLAB_BOSS_INFO).is_some());
+    assert!(
+        out.iter()
+            .filter_map(|p| system_message_text(p))
+            .any(|t| t == "You will be kicked for illegal action, GM informed.")
+    );
+
+    gm(&mut world, "admin_adenlab_reload");
+    assert!(texts(&mut gm_rx).contains(&"Reloading Aden Laboratory data...".to_string()));
+}

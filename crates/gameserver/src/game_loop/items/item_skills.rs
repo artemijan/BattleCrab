@@ -265,7 +265,13 @@ fn add_skill(world: &mut World, oid: i32, skill_id: i32, level: i32) {
 /// `cancel_effect` is set or it is a toggle or a passive. The stored form
 /// (`store`, a passive here) also drops its shortcuts unless the player is
 /// transformed or holds a cursed weapon.
-fn remove_skill(world: &mut World, oid: i32, skill_id: i32, store: bool, cancel_effect: bool) {
+pub(crate) fn remove_skill(
+    world: &mut World,
+    oid: i32,
+    skill_id: i32,
+    store: bool,
+    cancel_effect: bool,
+) {
     let mut level = world
         .objects
         .get_component_mut::<OptionSkills>(&oid)
@@ -780,7 +786,7 @@ fn remove_skills_from_owner(world: &mut World, oid: i32, item_id: i32) {
 /// `PlayerInventory.applyItemSkills`: `giveSkillsToOwner` for every worn
 /// item and every bag rune, then the worn items' soul crystal and agathion
 /// grants again.
-fn apply_item_skills(world: &mut World, oid: i32) {
+pub(crate) fn apply_item_skills(world: &mut World, oid: i32) {
     let items: Vec<(i32, i32)> = world
         .objects
         .get_component::<Inventory>(&oid)

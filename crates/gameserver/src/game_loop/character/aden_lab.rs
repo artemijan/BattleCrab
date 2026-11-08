@@ -823,3 +823,108 @@ pub(crate) fn handle_transcendent_enchant(world: &mut World, client_id: u32, bod
         sp::ex_aden_lab_transcend_enchant(boss_id, result == 1),
     );
 }
+
+/// `AdenLaboratoryManager.deletePlayerSkills(player, bossId)`: every skill any
+/// stage of the boss's pages names is removed if the player knows it, at
+/// whatever level — `removeSkill(skill)`, stored, its effects cancelled.
+fn delete_player_skills(world: &mut World, oid: i32, boss_id: i32) {
+    let Some(pages) = world
+        .data
+        .aden_lab
+        .bosses()
+        .find(|(b, _)| *b == boss_id)
+        .map(|(_, p)| p)
+    else {
+        return;
+    };
+    let skills: Vec<i32> = pages
+        .values()
+        .flat_map(|page| page.options.values())
+        .flat_map(|levels| levels.values())
+        .flatten()
+        .flat_map(|stage| stage.skills.iter().map(|&(id, _)| id))
+        .collect();
+    for skill_id in skills {
+        crate::game_loop::items::item_skills::remove_skill(world, oid, skill_id, true, true);
+    }
+}
+
+/// The boss's `ExAdenLabBossInfo` for `oid`.
+fn send_boss_info(world: &World, oid: i32, boss_id: i32) {
+    let Some(lab) = lab(world, oid) else {
+        return;
+    };
+    let special = lab.confirmed.get(&boss_id).cloned().unwrap_or_default();
+    let packet = sp::ex_aden_lab_boss_info(
+        boss_id,
+        unlocked_page(lab, boss_id),
+        transcend_level(lab, boss_id),
+        &special,
+    );
+    crate::game_loop::helpers::send_to_player(world, oid, packet);
+}
+
+/// `inventory.applyItemSkills()` and `getStat().recalculateStats(true)`,
+/// the two closing steps of both admin edits.
+fn reapply_and_recalculate(world: &mut World, oid: i32) {
+    crate::game_loop::items::item_skills::apply_item_skills(world, oid);
+    crate::game_loop::helpers::recalculate_player_stats_and_vitals(world, oid);
+}
+
+/// `AdminAdenLab`'s `//adenlab_reset` body. Per boss in the data: page 1,
+/// no opened cards, both option maps cleared (whole, on the first boss),
+/// transcend level 0, the boss's skills removed and its `ExAdenLabBossInfo`
+/// sent. Then the stored rows are deleted, the combat power recalculated,
+/// the item skills re-applied, and the player kicked as an illegal action.
+///
+/// The row delete is the save that the kick's logout runs, which writes the
+/// reset state over the rows Java has just deleted; a boss no longer in the
+/// data keeps its row here, where Java's `DELETE` drops it.
+pub(crate) fn admin_reset(world: &mut World, oid: i32) {
+    let bosses: Vec<i32> = world.data.aden_lab.bosses().map(|(b, _)| b).collect();
+    for boss_id in bosses {
+        if let Some(lab) = lab_mut(world, oid) {
+            lab.unlocked_page.insert(boss_id, 1);
+            lab.opened_cards.insert(boss_id, 0);
+            lab.drawn.clear();
+            lab.confirmed.clear();
+            lab.transcend_level.insert(boss_id, 0);
+        }
+        delete_player_skills(world, oid, boss_id);
+        send_boss_info(world, oid, boss_id);
+    }
+    calculate_combat_power(world, oid);
+    reapply_and_recalculate(world, oid);
+    crate::game_loop::moderation::punishment::handle_illegal_player_action(
+        world,
+        oid,
+        "Your Aden Lab progression has been reset by an admin.",
+        crate::model::punishment::IllegalActionPunishment::Kick,
+    );
+}
+
+/// `AdminAdenLab`'s `//adenlab_setmax <boss>` body, after its maxed-out
+/// check: page 25, transcend level 3, no opened cards, and Java's fixed
+/// option string merged into the confirmed options. The string is boss 1's
+/// (`"1,16,1,50;1,5,1,20;…"`), whatever boss was named — kept.
+pub(crate) fn admin_set_max(world: &mut World, oid: i32, boss_id: i32) -> bool {
+    let Some(lab) = lab_mut(world, oid) else {
+        return false;
+    };
+    if unlocked_page(lab, boss_id) >= 25 && transcend_level(lab, boss_id) >= 3 {
+        return false;
+    }
+    lab.unlocked_page.insert(boss_id, 25);
+    lab.transcend_level.insert(boss_id, 3);
+    for (boss, pages) in
+        options_from_string(Some("1,16,1,50;1,5,1,20;1,21,1,50;1,21,2,50;1,10,1,50"))
+    {
+        lab.confirmed.entry(boss).or_default().extend(pages);
+    }
+    lab.opened_cards.insert(boss_id, 0);
+    check_player_skills(world, oid);
+    calculate_combat_power(world, oid);
+    reapply_and_recalculate(world, oid);
+    send_boss_info(world, oid, boss_id);
+    true
+}

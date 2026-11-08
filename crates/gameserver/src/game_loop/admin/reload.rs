@@ -142,7 +142,7 @@ const RELOAD_COMMANDS: &[(&str, &str)] = &[
 ];
 
 /// Java `AdminData.broadcastMessageToGMs`: `sendMessage` to every GM.
-fn broadcast_message_to_gms(world: &World, text: &str) {
+pub(super) fn broadcast_message_to_gms(world: &World, text: &str) {
     for (client_id, oid) in world.in_game_clients() {
         if helpers::is_gm(world, oid) {
             send_message(world, client_id, text);
@@ -188,9 +188,10 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, fu
             world.data.action_data = data::ActionData::load_from(&root);
             "Action data"
         }
+        // `AdenLaboratoryData.reload()` is `load()`, which never reads
+        // `AdenLabEnabled` — only the boot call is gated on it.
         "adenlab" => {
-            world.data.aden_lab =
-                data::aden_lab_data::AdenLabData::load_from(&root, cfg.aden_laboratory.enabled);
+            world.data.aden_lab = data::aden_lab_data::AdenLabData::load_from(&root, true);
             "Aden Laboratory data"
         }
         "agathion" => {

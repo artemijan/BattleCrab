@@ -22,6 +22,7 @@ use crate::network::server_packets::{self, sm_ids};
 use crate::session::ClientSession;
 use crate::world::World;
 
+mod aden_lab;
 mod buffs;
 mod castle;
 mod char_menu;
@@ -665,6 +666,10 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_dw"
         | "admin_geoedit"
         | "admin_ge" => geo_editor::admin_geodata(world, client_id, object_id, full),
+        "admin_adenlab"
+        | "admin_adenlab_reset"
+        | "admin_adenlab_setmax"
+        | "admin_adenlab_reload" => aden_lab::admin_adenlab(world, client_id, object_id, full),
         "admin_forge" => pforge::admin_forge(world, client_id, full),
         "admin_forge_values" => pforge::admin_forge_values(world, client_id, full),
         "admin_forge_send" => pforge::admin_forge_send(world, client_id, object_id, full),

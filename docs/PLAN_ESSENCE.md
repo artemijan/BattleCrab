@@ -5527,7 +5527,27 @@ re-runs the census line it closes):
        `EntityStore::len` was added for it. Gap: Java's map also holds
        inventory items, which are not world objects here, so the table size,
        and with it the pick, can differ on a populated server.
-     - Next: 2d-38, the missing handlers (`AdminAdenLab` first).
+     - 2d-38. Done (E13.2d-38, 2026-11-08): `AdminAdenLab`, new. The
+       plain commands match the whole line with `equalsIgnoreCase`, so
+       anything after the name does nothing, and `//adenlab` is Java's
+       empty `TODO`. `//adenlab_reload` loads the data whatever
+       `AdenLabEnabled` says (Java's `reload()` is an ungated `load()`), and
+       `//reload adenlab` now does the same. `//adenlab_reset` needs a player
+       target. It resets every boss (page 1, no cards, both option maps
+       cleared, transcend 0), removes each boss's stage skills
+       (`removeSkill`, stored, effects cancelled), sends its
+       `ExAdenLabBossInfo`, recalculates the combat power, re-applies item
+       skills, recalculates stats, and kicks the player as an illegal action.
+       `//adenlab_setmax <boss>` wants exactly two single-space parts, with
+       `Byte.parseByte` errors on the handler line. It sets page 25 and
+       transcend 3, and merges Java's fixed boss-1 option string whatever
+       boss is named (kept), or refuses as "already maxed out". The
+       manager's `remove_skill`/`apply_item_skills` and the reload's
+       `broadcast_message_to_gms` were widened for it. Gap: the reset's
+       `DELETE FROM aden_laboratory` is left to the kick's save, which writes
+       the reset rows over it, so a row for a boss no longer in the data
+       stays.
+     - Next: 2d-39, the missing handlers continued (`AdminAugment`).
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to
