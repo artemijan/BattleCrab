@@ -6,6 +6,7 @@ pub(crate) mod armor_sets;
 pub(crate) mod augment;
 pub(crate) mod blessing;
 mod conditions;
+pub(crate) mod crystallize;
 pub(crate) mod cursed_weapon;
 pub mod enchant;
 pub(crate) mod ensoul;
@@ -36,8 +37,8 @@ use etc_item::use_etc_item;
 pub(crate) use etc_item::{auto_use_item, use_item_handler};
 
 pub(crate) use handlers::{
-    handle_request_crystallize_item, handle_request_destroy_item, handle_request_item_list,
-    handle_request_save_inventory_order, handle_request_un_equip_item, handle_use_item,
+    handle_request_destroy_item, handle_request_item_list, handle_request_save_inventory_order,
+    handle_request_un_equip_item, handle_use_item,
 };
 pub(crate) use shots::{
     active_ruby, active_sapphire, auto_shots, handle_request_auto_soul_shot, recharge_shots,

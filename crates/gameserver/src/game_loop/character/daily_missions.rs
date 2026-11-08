@@ -579,7 +579,7 @@ fn obtained_points(world: &World, client_id: u32, count: i64) {
     helpers::send_sm_to_client(
         world,
         client_id,
-        sm_ids::YOU_HAVE_OBTAINED_S2_S1,
+        sm_ids::YOU_HAVE_OBTAINED_S1_X_S2,
         &[
             SmParam::ItemName(MISSION_LEVEL_POINTS),
             SmParam::Long(i64::from(count as i32)),

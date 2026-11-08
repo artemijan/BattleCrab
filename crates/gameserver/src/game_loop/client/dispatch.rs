@@ -141,7 +141,9 @@ pub(crate) fn on_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
             crate::game_loop::items::handle_request_destroy_item(world, client_id, body)
         }
         cop::REQUEST_CRYSTALLIZE_ITEM => {
-            crate::game_loop::items::handle_request_crystallize_item(world, client_id, body)
+            crate::game_loop::items::crystallize::handle_request_crystallize_item(
+                world, client_id, body,
+            )
         }
         cop::REQUEST_DROP_ITEM => ground_items::handle_request_drop_item(world, client_id, body),
         cop::REQUEST_PACKAGE_SENDABLE_ITEM_LIST => {
@@ -688,6 +690,19 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         ),
         exop::EX_TARGET => {
             crate::game_loop::combat::target::handle_target_action_menu(world, client_id, ex_body)
+        }
+        exop::EX_WITHDRAW_PREMIUM_ITEM => {
+            crate::game_loop::character::premium_items::handle_withdraw_premium_item(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_REQUEST_CRYSTALITEM_INFO => {
+            crate::game_loop::items::crystallize::handle_crystallize_estimate(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_REQUEST_CRYSTALITEM_CANCEL => {
+            crate::game_loop::items::crystallize::handle_crystallize_cancel(world, client_id)
         }
         exop::EX_PCCAFE_COUPON_USE => {
             let code = commons::network::PacketReader::new(ex_body).read_string();

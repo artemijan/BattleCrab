@@ -55,6 +55,12 @@ pub const EX_DIVIDE_ADENA_START: u16 = 0xE9;
 pub const EX_DIVIDE_ADENA_CANCEL: u16 = 0xEA;
 /// `RequestDivideAdena`.
 pub const EX_DIVIDE_ADENA: u16 = 0xEB;
+/// `RequestWithDrawPremiumItem`.
+pub const EX_WITHDRAW_PREMIUM_ITEM: u16 = 0x4F;
+/// `RequestCrystallizeEstimate`.
+pub const EX_REQUEST_CRYSTALITEM_INFO: u16 = 0x91;
+/// `RequestCrystallizeItemCancel`.
+pub const EX_REQUEST_CRYSTALITEM_CANCEL: u16 = 0x92;
 /// `RequestTargetActionMenu`.
 pub const EX_TARGET: u16 = 0x100;
 /// `RequestPCCafeCouponUse` — logged only.

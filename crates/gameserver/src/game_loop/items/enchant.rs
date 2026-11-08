@@ -587,16 +587,8 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
     let (scroll_oid, support_oid) = (q.scroll_oid, q.support_oid);
 
     // `isProcessingTransaction() || isInStoreMode()`.
-    let busy = world
-        .objects
-        .get_component::<crate::model::Player>(&player)
-        .is_some_and(|p| p.store_type != 0)
-        || world
-            .objects
-            .has_component::<crate::model::components::social::PendingRequest>(&player)
-        || world
-            .objects
-            .has_component::<crate::model::components::commerce::Trade>(&player);
+    let busy = crate::game_loop::helpers::is_in_store_mode(world, player)
+        || crate::game_loop::helpers::is_processing_transaction(world, player);
     if busy {
         send_sm_bare_to_client(
             world,
@@ -954,14 +946,14 @@ fn apply_failure(
             send_sm_to_client(
                 world,
                 client_id,
-                sm_ids::THE_EQUIPMENT_S1_S2_HAS_BEEN_REMOVED,
+                sm_ids::S1_S2_UNEQUIPPED,
                 &[SmParam::Int(current), SmParam::ItemName(item_id)],
             );
         } else {
             send_sm_to_client(
                 world,
                 client_id,
-                sm_ids::S1_HAS_BEEN_UNEQUIPPED,
+                sm_ids::S1_UNEQUIPPED,
                 &[SmParam::ItemName(item_id)],
             );
         }
@@ -1028,7 +1020,7 @@ fn apply_failure(
         send_sm_to_client(
             world,
             client_id,
-            sm_ids::YOU_HAVE_OBTAINED_S2_S1,
+            sm_ids::YOU_HAVE_OBTAINED_S1_X_S2,
             &[
                 SmParam::ItemName(crystal_id),
                 SmParam::Long(i64::from(count)),

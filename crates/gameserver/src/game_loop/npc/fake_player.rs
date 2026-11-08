@@ -715,7 +715,7 @@ pub(crate) fn on_killed(world: &mut World, npc_oid: i32, killer_oid: i32) {
             helpers::send_sm_to_player(
                 world,
                 player,
-                server_packets::sm_ids::YOU_HAVE_OBTAINED_S2_S1,
+                server_packets::sm_ids::YOU_HAVE_OBTAINED_S1_X_S2,
                 &[
                     server_packets::SmParam::ItemName(item_id),
                     server_packets::SmParam::Long(amount),

@@ -340,7 +340,7 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
     let packets = drain(&mut rx);
     let obtained_two = ids_after_opcode(&packets, server_packets::opcodes::SYSTEM_MESSAGE)
         .into_iter()
-        .any(|id| id == server_packets::sm_ids::YOU_HAVE_OBTAINED_S2_S1);
+        .any(|id| id == server_packets::sm_ids::YOU_HAVE_OBTAINED_S1_X_S2);
     assert!(obtained_two, "message reports the pair as a count-2 grant");
 
     // Equipping one instance must not touch (or vanish) the other.
@@ -623,7 +623,7 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
     assert!(
         ids_after_opcode(&packets, server_packets::opcodes::SYSTEM_MESSAGE)
             .into_iter()
-            .any(|id| id == server_packets::sm_ids::YOU_HAVE_OBTAINED_S2_S1),
+            .any(|id| id == server_packets::sm_ids::YOU_HAVE_OBTAINED_S1_X_S2),
         "reward message sent"
     );
 }

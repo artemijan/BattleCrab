@@ -35,10 +35,6 @@ const UNWRITTEN_TABLES: &[(&str, &str)] = &[
         "a pet's own skill cooldowns; pets persist, their reuses do not",
     ),
     (
-        "character_premium_items",
-        "premium item delivery is post-Interlude",
-    ),
-    (
         "character_tpbookmark",
         "teleport bookmarks — the handler is null in this build (row 15)",
     ),

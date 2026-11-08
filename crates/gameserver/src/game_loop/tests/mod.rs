@@ -909,6 +909,7 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         macros: vec![],
         friends: vec![],
         contacts: vec![],
+        premium_items: vec![],
         quests: Default::default(),
         skill_reuses: vec![],
         item_reuses: vec![],

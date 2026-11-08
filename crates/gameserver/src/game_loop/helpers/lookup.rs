@@ -103,6 +103,17 @@ pub(crate) fn is_in_store_mode(world: &World, object_id: i32) -> bool {
         .is_some_and(|p| p.store_type != 0)
 }
 
+/// Java `Player.isProcessingTransaction()`: a request waits on either side
+/// (`getActiveRequester`, `_requestExpireTime`) or a trade is open.
+pub(crate) fn is_processing_transaction(world: &World, object_id: i32) -> bool {
+    world
+        .objects
+        .has_component::<model::components::social::PendingRequest>(&object_id)
+        || world
+            .objects
+            .has_component::<model::components::commerce::Trade>(&object_id)
+}
+
 /// Read-modify-write one object's [`AdminFlags`](model::components::player::AdminFlags),
 /// creating the component from its all-false default when absent.
 ///

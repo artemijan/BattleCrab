@@ -469,6 +469,14 @@ pub(crate) async fn run(
                 char_id,
                 contact_id,
             } => social::add_contact(&db, char_id, contact_id).await,
+            DbCommand::UpdatePremiumItem {
+                char_id,
+                item_num,
+                count,
+            } => social::update_premium_item(&db, char_id, item_num, count).await,
+            DbCommand::DeletePremiumItem { char_id, item_num } => {
+                social::delete_premium_item(&db, char_id, item_num).await
+            }
             DbCommand::RemoveContact {
                 char_id,
                 contact_id,

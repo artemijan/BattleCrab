@@ -18,6 +18,10 @@ pub mod sm_ids {
     // `canManipulateWithItemId` refusals.
     pub const THE_ITEM_CANNOT_BE_DROPPED_2: i16 = 2065;
     pub const THIS_ITEM_CANNOT_BE_CRYSTALLIZED: i16 = 2171;
+    pub const YOU_MAY_NOT_CRYSTALLIZE_THIS_ITEM_YOUR_CRYSTALLIZATION_SKILL_LEVEL_IS_TOO_LOW: i16 =
+        562;
+    pub const S1_HAS_BEEN_CRYSTALLIZED: i16 = 1258;
+    pub const ANGEL_NEVIT_S_DESCENT_BONUS_TIME_S1: i16 = 3277;
     // `ClassChangeManager.canCheckAction` refusals.
     pub const YOU_CAN_CHANGE_THE_CLASS_ONLY_IN_A_PEACEFUL_ZONE: i16 = 5236;
     pub const NOT_AVAILABLE_IN_COMBAT: i16 = 13363;
@@ -39,9 +43,9 @@ pub mod sm_ids {
     pub const YOU_ARE_NOT_ALLOWED_TO_DISMOUNT_IN_THIS_LOCATION: i16 = 1385;
     pub const YOU_MAY_ONLY_RIDE_A_WYVERN_WHILE_YOU_ARE_RIDING_A_STRIDER: i16 = 1249;
     /// `$s1 has been unequipped.` — the mount disarm.
-    pub const S1_HAS_BEEN_UNEQUIPPED: i16 = 417;
+    pub const S1_UNEQUIPPED: i16 = 417;
     /// `The equipment, +$s1 $s2, has been removed.` — enchanted variant.
-    pub const THE_EQUIPMENT_S1_S2_HAS_BEEN_REMOVED: i16 = 1064;
+    pub const S1_S2_UNEQUIPPED: i16 = 1064;
     pub const YOU_MAY_CREATE_UP_TO_48_MACROS: i16 = 797;
     pub const INVALID_MACRO_REFER_TO_THE_HELP_FILE_FOR_INSTRUCTIONS: i16 = 810;
     pub const MACRO_DESCRIPTIONS_MAY_CONTAIN_UP_TO_32_CHARACTERS: i16 = 837;
@@ -273,7 +277,7 @@ pub mod sm_ids {
     pub const ACQUIRED_S1_S2: i16 = 371;
     pub const YOU_NEED_S2_S1_S: i16 = 2961;
     pub const YOU_HAVE_OBTAINED_S1_ADENA: i16 = 28;
-    pub const YOU_HAVE_OBTAINED_S2_S1: i16 = 29;
+    pub const YOU_HAVE_OBTAINED_S1_X_S2: i16 = 29;
     pub const YOU_HAVE_OBTAINED_S1: i16 = 30;
     /// "You have obtained a +$s1 $s2." — the enchant-carrying grant message
     /// (`Restoration`/`RestorationRandom` when the created item is enchanted).
@@ -415,6 +419,10 @@ pub mod sm_ids {
     pub const S1_IS_NOT_AVAILABLE_REUSE: i16 = 48;
     pub const INVALID_TARGET: i16 = 109;
     pub const THAT_NAME_CANNOT_BE_USED: i16 = 752;
+    pub const YOU_CANNOT_GET_THE_SPECIAL_ITEM_AS_YOUR_INVENTORY_IS_FILLED_FOR_MORE_THAN_95: i16 =
+        2333;
+    pub const THERE_ARE_NO_MORE_DIMENSIONAL_ITEMS_TO_BE_FOUND: i16 = 2335;
+    pub const ITEMS_FROM_GAME_ASSISTANTS_CANNOT_BE_EXCHANGED: i16 = 2376;
     pub const INCORRECT_NAME_PLEASE_TRY_AGAIN: i16 = 204;
     /// Spoil / Sweeper (`Spoil`/`Sweeper` effects, `ConditionPlayerCanSweep`).
     pub const SWEEPER_FAILED_TARGET_NOT_SPOILED: i16 = 343;
@@ -1436,13 +1444,13 @@ pub fn system_message(sm: &commons::system_messages::SystemMessage) -> Vec<u8> {
 }
 
 /// The "You have obtained …" pair every plain item grant sends, keyed on the
-/// count: `YOU_HAVE_OBTAINED_S2_S1` for a stack, `YOU_HAVE_OBTAINED_S1` for a
+/// count: `YOU_HAVE_OBTAINED_S1_X_S2` for a stack, `YOU_HAVE_OBTAINED_S1` for a
 /// single item. (Adena and single enchanted items have their own messages —
 /// callers with those cases branch before falling back to this.)
 pub fn obtained_item_sm(item_id: i32, count: i64) -> Vec<u8> {
     if count > 1 {
         system_message_with(
-            sm_ids::YOU_HAVE_OBTAINED_S2_S1,
+            sm_ids::YOU_HAVE_OBTAINED_S1_X_S2,
             &[SmParam::ItemName(item_id), SmParam::Long(count)],
         )
     } else {

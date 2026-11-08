@@ -217,8 +217,8 @@ impl CrystalType {
     }
 
     /// `CrystalType.getCrystalItemId()` — the crystal item the grade yields on
-    /// crystallization (`Crystal (D-grade)` 1458 … `S-grade` 1462). `None` for
-    /// un-crystallizable grades (NONE and R+, which the ported set doesn't use).
+    /// crystallization (`Crystal (D-grade)` 1458 … `S-grade` 1462, `R-grade`
+    /// 17371). `None` for NONE and EVENT, whose id is 0.
     pub fn crystal_item_id(self) -> Option<i32> {
         Some(match self {
             CrystalType::D => 1458,
@@ -226,14 +226,24 @@ impl CrystalType {
             CrystalType::B => 1460,
             CrystalType::A => 1461,
             CrystalType::S | CrystalType::S80 | CrystalType::S84 => 1462,
-            _ => return None,
+            CrystalType::R | CrystalType::R95 | CrystalType::R99 => 17371,
+            CrystalType::None | CrystalType::Event => return None,
         })
     }
 
-    /// The minimum `CRYSTALLIZE` (skill 248) level needed to crystallize this
-    /// grade (Java's `RequestCrystallizeItem` per-grade gate): D→1 … S→5.
+    /// The minimum `CRYSTALLIZE` (skill 248) level the crystallize requests'
+    /// switch on `getCrystalTypePlus()` asks for: D→1 … S→5, R→6. NONE and
+    /// EVENT have no case, so 0.
     pub fn required_crystallize_level(self) -> i32 {
-        self.plus().level().min(5)
+        match self.plus() {
+            CrystalType::D => 1,
+            CrystalType::C => 2,
+            CrystalType::B => 3,
+            CrystalType::A => 4,
+            CrystalType::S => 5,
+            CrystalType::R => 6,
+            _ => 0,
+        }
     }
 
     /// `<set name="crystal_type" val="..."/>` → variant (Java

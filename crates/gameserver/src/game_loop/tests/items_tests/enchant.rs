@@ -124,7 +124,7 @@ fn enchant_scroll_success_and_failure() {
     );
     assert!(has_sm(
         &drain(&mut rx),
-        server_packets::sm_ids::YOU_HAVE_OBTAINED_S2_S1
+        server_packets::sm_ids::YOU_HAVE_OBTAINED_S1_X_S2
     ));
     assert_eq!(inv.count_of(955), 3, "second scroll consumed");
 }

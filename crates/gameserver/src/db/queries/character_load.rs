@@ -162,6 +162,7 @@ async fn char_data_of(
         let macros = load_macros(db, object_id).await;
         let friends = load_friends(db, object_id).await;
         let contacts = load_contacts(db, object_id, &row.char_name).await;
+        let premium_items = load_premium_items(db, object_id).await;
         let quests = load_quests(db, object_id).await;
         let skill_reuses = load_skill_reuses(db, object_id, active_index).await;
         let item_reuses = load_item_reuses(db, object_id).await;
@@ -266,6 +267,7 @@ async fn char_data_of(
             macros,
             friends,
             contacts,
+            premium_items,
             quests,
             skill_reuses,
             item_reuses,
@@ -908,6 +910,21 @@ async fn load_contacts(db: &DatabaseConnection, owner_id: i32, owner_name: &str)
         .into_iter()
         .map(|row| row.char_name)
         .filter(|name| name != owner_name)
+        .collect()
+}
+
+/// `Player.loadPremiumItemList`.
+async fn load_premium_items(
+    db: &DatabaseConnection,
+    owner_id: i32,
+) -> Vec<(i32, i32, i64, String)> {
+    entity::character_premium_items::Entity::find()
+        .filter(entity::character_premium_items::Column::CharId.eq(owner_id))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| (r.item_num, r.item_id, r.item_count, r.item_sender))
         .collect()
 }
 

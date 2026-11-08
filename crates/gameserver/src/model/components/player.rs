@@ -20,6 +20,24 @@ pub struct PlayerVariables(pub HashMap<String, String>);
 #[derive(Component, Debug, Clone, Default)]
 pub struct AccountVariables(pub HashMap<String, String>);
 
+/// Java `PremiumItem`: one `character_premium_items` row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PremiumItem {
+    pub item_id: i32,
+    pub count: i64,
+    pub sender: String,
+}
+
+/// Java `Player._premiumItems` (a `ConcurrentSkipListMap`, so by item number).
+/// Rows reach the table from outside the server; it only spends them.
+#[derive(Component, Debug, Clone, Default)]
+pub struct PremiumItems(pub std::collections::BTreeMap<i32, PremiumItem>);
+
+/// Java `Player._inCrystallize`: the crystallize estimate window is open
+/// (`game_loop::items::crystallize`). Transient.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct InCrystallize;
+
 /// `PlayerCollectionData`: one item registered into a collection slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CollectionEntry {

@@ -512,6 +512,17 @@ pub enum DbCommand {
         char_id: i32,
         contact_id: i32,
     },
+    /// `Player.updatePremiumItem`.
+    UpdatePremiumItem {
+        char_id: i32,
+        item_num: i32,
+        count: i64,
+    },
+    /// `Player.deletePremiumItem`.
+    DeletePremiumItem {
+        char_id: i32,
+        item_num: i32,
+    },
     /// `ContactList.remove`'s `DELETE FROM character_contacts`.
     RemoveContact {
         char_id: i32,

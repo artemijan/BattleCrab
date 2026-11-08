@@ -230,7 +230,7 @@ fn a_sale_and_its_payout() {
         result_of(&ex_bodies(&out, opcodes::EX_WORLD_EXCHANGE_BUY_ITEM)[0]),
         (listed.object_id, 4, 1)
     );
-    assert!(has_sm(&out, sm_ids::YOU_HAVE_OBTAINED_S2_S1));
+    assert!(has_sm(&out, sm_ids::YOU_HAVE_OBTAINED_S1_X_S2));
     assert_eq!(ex_bodies(&out, 0x20A).len(), 1, "the coin count");
 
     let sold = f.world.world_exchange.listings[&id].clone();

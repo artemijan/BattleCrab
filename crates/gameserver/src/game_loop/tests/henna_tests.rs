@@ -247,7 +247,7 @@ fn remove_henna_reverts_and_refunds() {
     assert!(has_sm(&out, server_packets::sm_ids::PATTERN_WAS_DELETED));
     assert!(has_sm(
         &out,
-        server_packets::sm_ids::YOU_HAVE_OBTAINED_S2_S1
+        server_packets::sm_ids::YOU_HAVE_OBTAINED_S1_X_S2
     ));
     assert_eq!(
         new_henna_result(&out, server_packets::opcodes::EX_NEW_HENNA_UNEQUIP),

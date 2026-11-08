@@ -748,3 +748,9 @@ pub const EX_DIVIDE_ADENA_START: i16 = 0x15E;
 pub const EX_DIVIDE_ADENA_CANCEL: i16 = 0x15F;
 /// `ExDivideAdenaDone`.
 pub const EX_DIVIDE_ADENA_DONE: i16 = 0x160;
+/// `ExGetCrystalizingEstimation` (`EX_RESPONSE_CRYSTALITEM_INFO`).
+pub const EX_RESPONSE_CRYSTALITEM_INFO: i16 = 0xE4;
+/// `ExNotifyPremiumItem` — "premium items are waiting".
+pub const EX_NOTIFY_PREMIUM_ITEM: i16 = 0x86;
+/// `ExGetPremiumItemList`.
+pub const EX_PREMIUM_ITEM_LIST: i16 = 0x87;

@@ -90,12 +90,7 @@ pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_item_i
 /// `isProcessingTransaction() || isInStoreMode()`.
 fn trading_or_in_store(world: &World, player: i32) -> bool {
     crate::game_loop::helpers::is_in_store_mode(world, player)
-        || world
-            .objects
-            .has_component::<crate::model::components::social::PendingRequest>(&player)
-        || world
-            .objects
-            .has_component::<crate::model::components::commerce::Trade>(&player)
+        || crate::game_loop::helpers::is_processing_transaction(world, player)
 }
 
 /// The item's blessed state, `None` when the bag does not hold it.

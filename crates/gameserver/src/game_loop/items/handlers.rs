@@ -6,7 +6,6 @@ use super::unequip_if_worn;
 use super::use_equipable_item;
 use super::{cursed_weapon_blocks_equip, hand_slot_blocked};
 use crate::game_loop::character::inventory;
-use crate::game_loop::character::inventory::add_inventory_item;
 use crate::game_loop::helpers::send_action_failed;
 use crate::model::inventory::Inventory;
 use crate::network::client_packets as cp;
@@ -345,128 +344,6 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
     // `drain_item_audit` turns it into a record on the next tick. Recording it
     // here as well would double-count exactly the destroys people look at most.
     inventory::send_inventory_update(world, object_id, vec![change]);
-}
-
-/// The `Crystallize` common skill (`CommonSkill.CRYSTALLIZE`).
-const CRYSTALLIZE_SKILL_ID: i32 = 248;
-
-/// Port of `clientpackets/RequestCrystallizeItem.runImpl` (narrowed): destroy a
-/// crystallizable item and yield its grade's crystals. Gated on the player's
-/// `Crystallize` (248) skill level vs the item grade (D→1 … S→5). With no
-/// `ItemCrystallizationData`, Java's fallback is `crystalCount` of the grade's
-/// crystal at 100% — that's what we award. Hero/augment guards skipped; the
-/// shadow-item one is enforced.
-pub(crate) fn handle_request_crystallize_item(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(pkt) = cp::items::RequestDestroyItem::read(body) else {
-        return;
-    }; // same layout (objectId, count)
-    let Some(player_oid) = world.player_oid(client_id) else {
-        return;
-    };
-    // Java: `_count <= 0` is a punish ("[RequestCrystallizeItem] count <= 0!").
-    if pkt.count <= 0 {
-        crate::game_loop::moderation::punishment::illegal_action(
-            world,
-            player_oid,
-            &format!(
-                "[RequestCrystallizeItem] count <= 0! ban! oid: {} owner: {player_oid}",
-                pkt.object_id
-            ),
-        );
-        return;
-    }
-    // Locate the item + its crystallization facts.
-    let Some((item_id, held, is_stackable)) = world
-        .objects
-        .get_component::<Inventory>(&player_oid)
-        .and_then(|inv| {
-            inv.by_object_id(pkt.object_id)
-                // Java's first guard: `itemToRemove.isShadowItem() ||
-                // isTimeLimitedItem()` → plain `ActionFailed`, no message.
-                // Without it a coupon-bought shadow weapon could be melted
-                // into free D-grade crystals the minute it was handed over.
-                .filter(|it| !crate::game_loop::items::item_mana::is_shadow_item(it.mana_left))
-                .map(|it| (it.item_id, it.count))
-        })
-        .map(|(id, cnt)| {
-            (
-                id,
-                cnt,
-                world
-                    .data
-                    .item_data
-                    .get(id)
-                    .map(|t| t.is_stackable)
-                    .unwrap_or(false),
-            )
-        })
-    else {
-        return;
-    };
-    if !inventory::can_manipulate(world, player_oid, item_id) {
-        crate::game_loop::helpers::send_sm_bare_to_client(
-            world,
-            client_id,
-            sm_ids::THIS_ITEM_CANNOT_BE_CRYSTALLIZED,
-        );
-        return;
-    }
-    let Some(t) = world.data.item_data.get(item_id) else {
-        return;
-    };
-    let (Some(crystal_item), crystal_count) = (t.crystal_type.crystal_item_id(), t.crystal_count)
-    else {
-        crate::game_loop::helpers::send_message(
-            world,
-            client_id,
-            "This item cannot be crystallized.",
-        );
-        return;
-    };
-    if crystal_count <= 0 {
-        crate::game_loop::helpers::send_message(
-            world,
-            client_id,
-            "This item cannot be crystallized.",
-        );
-        return;
-    }
-    let required = t.crystal_type.required_crystallize_level();
-    let skill_level = world
-        .objects
-        .get_component::<crate::model::components::skills::SkillBook>(&player_oid)
-        .and_then(|b| b.0.get(&CRYSTALLIZE_SKILL_ID).copied())
-        .unwrap_or(0);
-    if skill_level < required {
-        crate::game_loop::helpers::send_message(
-            world,
-            client_id,
-            "Your crystallization skill level is too low.",
-        );
-        return;
-    }
-    if !is_stackable && pkt.count > 1 {
-        return;
-    }
-    let count = pkt.count.min(held);
-
-    // Unequip first if worn, then destroy, then award the crystals.
-    unequip_if_worn(world, client_id, player_oid, pkt.object_id);
-    let Some(removed) =
-        inventory::remove_inventory_item_change(world, player_oid, pkt.object_id, count)
-    else {
-        return;
-    };
-    let total = crystal_count as i64 * count;
-    add_inventory_item(world, player_oid, crystal_item, total);
-    // InventoryUpdate: the destroyed item + the crystal stack (as a modify).
-    let mut changes = vec![removed];
-    if let Some(inv) = world.objects.get_component::<Inventory>(&player_oid)
-        && let Some(stack) = inv.first_of_item(crystal_item)
-    {
-        changes.push(crate::model::inventory::ItemChange::Modified(*stack));
-    }
-    inventory::send_inventory_update(world, player_oid, changes);
 }
 
 /// Port of `clientpackets/RequestSaveInventoryOrder.runImpl`: persist the

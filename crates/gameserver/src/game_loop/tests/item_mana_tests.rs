@@ -214,12 +214,16 @@ fn a_shadow_weapon_cannot_be_crystallized() {
         &PLAYER_OID,
         SkillBook(std::collections::HashMap::from([(248, 5)])),
     );
+    // Past the estimate gate too.
+    world
+        .objects
+        .add_components(&PLAYER_OID, crate::model::components::player::InCrystallize);
     drain(&mut rx);
 
     let mut w = PacketWriter::new();
     w.write_i32(item_oid);
     w.write_i64(1);
-    items::handle_request_crystallize_item(&mut world, 1, &w.into_bytes());
+    items::crystallize::handle_request_crystallize_item(&mut world, 1, &w.into_bytes());
 
     assert_eq!(
         item_count(&world, PLAYER_OID, SHADOW_WEAPON),

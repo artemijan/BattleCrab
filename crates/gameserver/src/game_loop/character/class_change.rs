@@ -181,14 +181,14 @@ pub(crate) fn disarm_unusable_equipment(world: &mut World, oid: i32) {
             helpers::send_sm_to_client(
                 world,
                 client_id,
-                sm_ids::THE_EQUIPMENT_S1_S2_HAS_BEEN_REMOVED,
+                sm_ids::S1_S2_UNEQUIPPED,
                 &[SmParam::Int(enchant), SmParam::ItemName(item_id)],
             );
         } else {
             helpers::send_sm_to_client(
                 world,
                 client_id,
-                sm_ids::S1_HAS_BEEN_UNEQUIPPED,
+                sm_ids::S1_UNEQUIPPED,
                 &[SmParam::ItemName(item_id)],
             );
         }

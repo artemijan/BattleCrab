@@ -749,5 +749,5 @@ fn disarm_unusable_equipment_takes_off_what_the_class_cannot_hold() {
 
     let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
     assert!(inv.paperdoll_slot_of(777_002).is_none());
-    assert!(has_sm(&drain(&mut rx), sm_ids::S1_HAS_BEEN_UNEQUIPPED));
+    assert!(has_sm(&drain(&mut rx), sm_ids::S1_UNEQUIPPED));
 }

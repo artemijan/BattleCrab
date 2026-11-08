@@ -189,7 +189,7 @@ pub use enchant::{
     changed_enchant_target_item_probability_list, choose_inventory_item, enchant_result,
     ex_bless_option_cancel, ex_bless_option_enchant, ex_bless_option_prob_list,
     ex_bless_option_put_item, ex_changed_enchant_target_item_prob_list,
-    ex_enchant_challenge_point_info, ex_open_bless_option_scroll,
+    ex_enchant_challenge_point_info, ex_get_crystalizing_estimation, ex_open_bless_option_scroll,
     ex_put_enchant_scroll_item_result, ex_put_enchant_support_item_result,
     ex_put_enchant_target_item_result, ex_remove_enchant_support_item_result,
     ex_reset_enchant_challenge_point, ex_set_enchant_challenge_point,
@@ -407,8 +407,8 @@ pub use vip::{
     VipInfo, ex_br_new_icon_cash_btn_wnd, receive_vip_info, receive_vip_lucky_game_info,
 };
 pub use warehouse::{
-    WH_TYPE_CLAN, WH_TYPE_PRIVATE, package_sendable_list, package_to_list, warehouse_deposit_list,
-    warehouse_withdrawal_list,
+    WH_TYPE_CLAN, WH_TYPE_PRIVATE, ex_get_premium_item_list, ex_notify_premium_item,
+    package_sendable_list, package_to_list, warehouse_deposit_list, warehouse_withdrawal_list,
 };
 pub use world_exchange::{
     ex_br_version, world_exchange_average_price, world_exchange_buy_item, world_exchange_item_list,

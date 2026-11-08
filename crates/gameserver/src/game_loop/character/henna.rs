@@ -428,7 +428,7 @@ fn remove_henna(world: &mut World, oid: i32, slot: i32, restore_dye: bool) -> bo
         send_sm_to_client(
             world,
             client_id,
-            sm_ids::YOU_HAVE_OBTAINED_S2_S1,
+            sm_ids::YOU_HAVE_OBTAINED_S1_X_S2,
             &[
                 SmParam::ItemName(henna.dye_item_id),
                 SmParam::Long(henna.cancel_count),

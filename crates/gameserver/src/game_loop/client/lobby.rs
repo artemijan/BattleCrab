@@ -1284,6 +1284,18 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32, body: &[u8])
     crate::game_loop::moderation::punishment::on_enter_world(world, client_id, object_id);
     // Unread-mail badge + the "you have mail" notice (G30).
     crate::game_loop::mail::on_enter_world(world, object_id);
+    // Then `if (!getPremiumItemList().isEmpty()) ExNotifyPremiumItem`.
+    if world
+        .objects
+        .get_component::<crate::model::components::player::PremiumItems>(&object_id)
+        .is_some_and(|p| !p.0.is_empty())
+    {
+        crate::game_loop::helpers::send_to_player(
+            world,
+            object_id,
+            crate::network::server_packets::ex_notify_premium_item(),
+        );
+    }
     // The faction's map, colors and welcome.
     crate::game_loop::character::faction::on_enter_world(world, object_id);
     // `EnterWorld`'s wedding checks.

@@ -862,7 +862,7 @@ pub(crate) fn pay_kill_reward(world: &mut World, killer_oid: i32, victim_oid: i3
         send_sm_to_player(
             world,
             killer_oid,
-            server_packets::sm_ids::YOU_HAVE_OBTAINED_S2_S1,
+            server_packets::sm_ids::YOU_HAVE_OBTAINED_S1_X_S2,
             &[
                 server_packets::SmParam::ItemName(item_id),
                 server_packets::SmParam::Long(amount),

@@ -195,8 +195,7 @@ fn mounting_disarms_the_weapon_and_cursed_refuses() {
     assert!(
         pkts.iter()
             .any(|pk| pk[0] == server_packets::opcodes::SYSTEM_MESSAGE
-                && i16::from_le_bytes(pk[1..3].try_into().unwrap())
-                    == sm_ids::S1_HAS_BEEN_UNEQUIPPED),
+                && i16::from_le_bytes(pk[1..3].try_into().unwrap()) == sm_ids::S1_UNEQUIPPED),
         "the unequip SM reaches the rider"
     );
     assert!(

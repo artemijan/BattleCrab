@@ -306,7 +306,7 @@ fn check_item_restriction_strips_what_stopped_qualifying() {
 
     assert!(!is_equipped(&world, ITEM_OID), "stripped");
     assert!(
-        has_system_message(&drain(&mut rx), sm_ids::S1_HAS_BEEN_UNEQUIPPED),
+        has_system_message(&drain(&mut rx), sm_ids::S1_UNEQUIPPED),
         "the unenchanted removal line"
     );
 }
@@ -330,11 +330,8 @@ fn a_stripped_enchanted_item_gets_the_enchant_wording() {
     items::check_item_restriction(&mut world, PLAYER);
     let pkts = drain(&mut rx);
     assert!(!is_equipped(&world, ITEM_OID));
-    assert!(has_system_message(
-        &pkts,
-        sm_ids::THE_EQUIPMENT_S1_S2_HAS_BEEN_REMOVED
-    ));
-    assert!(!has_system_message(&pkts, sm_ids::S1_HAS_BEEN_UNEQUIPPED));
+    assert!(has_system_message(&pkts, sm_ids::S1_S2_UNEQUIPPED));
+    assert!(!has_system_message(&pkts, sm_ids::S1_UNEQUIPPED));
 }
 
 /// Java `return`s out of the whole sweep when a **cloak** comes off, and says
@@ -362,7 +359,7 @@ fn a_failing_cloak_ends_the_sweep_with_its_own_message() {
         sm_ids::YOUR_CLOAK_HAS_BEEN_UNEQUIPPED_BECAUSE_YOUR_ARMOR_SET_IS_NO_LONGER_COMPLETE
     ));
     assert!(
-        !has_system_message(&pkts, sm_ids::S1_HAS_BEEN_UNEQUIPPED),
+        !has_system_message(&pkts, sm_ids::S1_UNEQUIPPED),
         "the cloak arm returns instead of falling through to the generic line"
     );
 }

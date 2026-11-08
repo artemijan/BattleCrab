@@ -633,7 +633,7 @@ pub(crate) fn handle_buy_item(world: &mut World, client_id: u32, body: &[u8]) {
         }
     } else {
         (
-            sm_ids::YOU_HAVE_OBTAINED_S2_S1,
+            sm_ids::YOU_HAVE_OBTAINED_S1_X_S2,
             vec![
                 SmParam::ItemName(received.item_id),
                 SmParam::Long(received.count),

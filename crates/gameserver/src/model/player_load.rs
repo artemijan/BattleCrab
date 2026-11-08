@@ -225,7 +225,7 @@ impl PlayerData {
                 self.hunt_pass,
                 self.prisoner,
                 self.item_reuses,
-                self.contacts,
+                (self.contacts, self.premium_items),
             ),
         );
         world.index_player(object_id, region);
@@ -800,6 +800,21 @@ impl Player {
             reuses: Reuses::default(),
             item_reuses: components::skills::ItemReuses::default(),
             contacts: components::social::Contacts(c.contacts.clone()),
+            premium_items: components::player::PremiumItems(
+                c.premium_items
+                    .iter()
+                    .map(|(num, item_id, count, sender)| {
+                        (
+                            *num,
+                            components::player::PremiumItem {
+                                item_id: *item_id,
+                                count: *count,
+                                sender: sender.clone(),
+                            },
+                        )
+                    })
+                    .collect(),
+            ),
             // Likewise filled by the select path, via `restore_buffs`.
             pending_buffs: Vec::new(),
             pending_transmogs: c.transmogs.clone(),

@@ -5888,13 +5888,36 @@ re-runs the census line it closes):
          new `GameAssistant.ini` config.
      - `RequestMultisellList` (0x1A1) opens the list with no npc and type 4.
        `separate_and_send_typed` carries `MultiSellList`'s type byte.
-   - Next: 3h, crystallization. Port `ItemCrystallizationData`, then:
-     - `RequestCrystallizeEstimate` (0x91) and `RequestCrystallizeItemCancel`
-       (0x92), with `isInCrystallize`;
-     - the full `RequestCrystallizeItem`: the estimate gate, chance rewards,
-       Java's messages and order.
-
-     Also: premium items (0x4F, `character_premium_items`).
+   - 3h. Done (E13.3h, 2026-11-08): crystallization and premium items.
+     - `game_loop::items::crystallize` ports `RequestCrystallizeEstimate`
+       (0x91), `RequestCrystallizeItemCancel` (0x92) and the full
+       `RequestCrystallizeItem`, with `InCrystallize` as
+       `Player._inCrystallize`. Only an estimated item can be crystallized,
+       which the old narrowed handler ignored.
+       - The two requests keep Java's different check orders and answers.
+       - The dist's `CrystallizableItems.xml` has no templates or items, so
+         every reward is the grade crystal at 100% times the enchant-aware
+         `getCrystalCount()`.
+       - The crystals go in with no `InventoryUpdate`, as
+         `Inventory.addItem` does.
+       - `CrystalType` now gives R grades crystal 17371 and needs Crystallize
+         level 6 for them, as Java does; EVENT has no gate.
+       - SMs 29, 417 and 1064 are renamed to Java's names.
+     - Premium items:
+       - `character_premium_items` rows are loaded into `PremiumItems`, which
+         keeps Java's skip-list order;
+       - enter-world sends `ExNotifyPremiumItem` when the list isn't empty;
+       - `RequestWithDrawPremiumItem` (0x4F) runs Java's checks (owner and
+         empty-list punishments, weight/90%, busy), gives the item, then
+         updates or deletes the row;
+       - the census no longer lists the table.
+     - `helpers::is_processing_transaction` replaces the blessing and enchant
+       copies.
+   - Next: 3i, the party and clan stragglers:
+     - `ExRequestInviteParty` (0x221);
+     - party room announce (0x2D4) and history (0x11E);
+     - clan crest presets (0x267/0x268);
+     - the status bonus (0x194/0x195).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

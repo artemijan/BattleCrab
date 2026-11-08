@@ -239,3 +239,16 @@ pub fn ex_bless_option_prob_list(scroll_id: i32, item_id: i32) -> Vec<u8> {
     w.write_i32(0);
     w.into_bytes()
 }
+
+/// `ExGetCrystalizingEstimation` — the crystallize window's rewards: id,
+/// count, and the chance in thousandths of a percent (`(int) (chance * 1000)`).
+pub fn ex_get_crystalizing_estimation(rewards: &[(i32, f64, i64)]) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_RESPONSE_CRYSTALITEM_INFO);
+    w.write_i32(rewards.len() as i32);
+    for &(id, chance, count) in rewards {
+        w.write_i32(id);
+        w.write_i64(count);
+        w.write_i32((chance * 1000.0) as i32);
+    }
+    w.into_bytes()
+}

@@ -6,7 +6,7 @@
 
 use commons::network::PacketWriter;
 
-use super::opcodes;
+use super::{ex, opcodes};
 use crate::data::item_data::template::ItemTemplate;
 use crate::model::inventory::ItemInstance;
 use crate::network::enter_world::write_item_entry;
@@ -114,6 +114,26 @@ pub fn package_sendable_list(
         w.write_i32(recipient_object_id);
         w.write_i64(adena);
         w.write_i32(items.len() as i32);
+    }
+    w.into_bytes()
+}
+
+/// `ExNotifyPremiumItem` — no body.
+pub fn ex_notify_premium_item() -> Vec<u8> {
+    ex(opcodes::EX_NOTIFY_PREMIUM_ITEM).into_bytes()
+}
+
+/// `ExGetPremiumItemList`: per row the item number (as a long), item id,
+/// count, an unknown 0 and the sender.
+pub fn ex_get_premium_item_list(items: &[(i32, i32, i64, &str)]) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PREMIUM_ITEM_LIST);
+    w.write_i32(items.len() as i32);
+    for &(num, item_id, count, sender) in items {
+        w.write_i64(i64::from(num));
+        w.write_i32(item_id);
+        w.write_i64(count);
+        w.write_i32(0);
+        w.write_string(sender);
     }
     w.into_bytes()
 }

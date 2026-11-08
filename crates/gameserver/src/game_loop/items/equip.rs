@@ -740,14 +740,17 @@ pub(crate) fn disarmor_exit(world: &mut World, target: i32, slot: i64) {
 
 /// `S1_S2_EQUIPPED`/`S1_EQUIPPED` or `S1_S2_UNEQUIPPED`/`S1_UNEQUIPPED`,
 /// the enchanted form for a `+N` item.
-fn send_equip_line(world: &mut World, client_id: u32, item_id: i32, enchant: i32, equipped: bool) {
+pub(super) fn send_equip_line(
+    world: &mut World,
+    client_id: u32,
+    item_id: i32,
+    enchant: i32,
+    equipped: bool,
+) {
     let (enchanted_sm, plain_sm) = if equipped {
         (sm_ids::EQUIPPED_S1_S2, sm_ids::YOU_HAVE_EQUIPPED_YOUR_S1)
     } else {
-        (
-            sm_ids::THE_EQUIPMENT_S1_S2_HAS_BEEN_REMOVED,
-            sm_ids::S1_HAS_BEEN_UNEQUIPPED,
-        )
+        (sm_ids::S1_S2_UNEQUIPPED, sm_ids::S1_UNEQUIPPED)
     };
     if enchant > 0 {
         crate::game_loop::helpers::send_sm_to_client(

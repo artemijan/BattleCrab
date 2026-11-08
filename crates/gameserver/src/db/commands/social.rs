@@ -487,3 +487,34 @@ pub(super) async fn update_friend_memo(
             .await,
     );
 }
+
+/// `Player.updatePremiumItem`: `UPDATE character_premium_items SET itemCount`.
+pub(super) async fn update_premium_item(
+    db: &DatabaseConnection,
+    char_id: i32,
+    item_num: i32,
+    count: i64,
+) {
+    warn_err(
+        entity::character_premium_items::Entity::update_many()
+            .col_expr(
+                entity::character_premium_items::Column::ItemCount,
+                count.into(),
+            )
+            .filter(entity::character_premium_items::Column::CharId.eq(char_id))
+            .filter(entity::character_premium_items::Column::ItemNum.eq(item_num))
+            .exec(db)
+            .await,
+    );
+}
+
+/// `Player.deletePremiumItem`.
+pub(super) async fn delete_premium_item(db: &DatabaseConnection, char_id: i32, item_num: i32) {
+    warn_err(
+        entity::character_premium_items::Entity::delete_many()
+            .filter(entity::character_premium_items::Column::CharId.eq(char_id))
+            .filter(entity::character_premium_items::Column::ItemNum.eq(item_num))
+            .exec(db)
+            .await,
+    );
+}
