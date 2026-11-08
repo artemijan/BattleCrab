@@ -451,6 +451,9 @@ pub(crate) async fn run(
             DbCommand::RemoveNobleStats { char_id } => {
                 olympiad::remove_noble_stats(&db, char_id).await
             }
+            DbCommand::SaveHeroMessage { char_id, message } => {
+                olympiad::save_hero_message(&db, char_id, message).await
+            }
             DbCommand::SaveHeroDiary {
                 char_id,
                 time,

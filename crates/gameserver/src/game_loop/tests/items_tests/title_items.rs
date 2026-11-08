@@ -142,3 +142,47 @@ fn a_missing_item_or_colour_does_nothing() {
     assert_eq!(title_of(&world), before);
     assert_eq!(count(&world, TITLE_ITEM), 1);
 }
+
+fn color_request(color_num: i32, title: &str, item_id: i32) -> Vec<u8> {
+    let mut w = commons::network::PacketWriter::new();
+    w.write_i32(color_num);
+    w.write_string(title);
+    w.write_i32(item_id);
+    w.into_bytes()
+}
+
+/// `RequestChangeNicknameColor` spends a title item for `COLORS[colorNum]`
+/// of the first ten; ten and up, or a non-title item, does nothing.
+#[test]
+fn the_old_colour_window_sets_the_title_and_colour() {
+    use crate::game_loop::items::nickname_emote::handle_change_nickname_color;
+    let (mut world, _rx) = world_with(&[(TITLE_ITEM, 2), (CALCULATOR, 1)]);
+    handle_change_nickname_color(&mut world, 1, &color_request(10, "Ten", TITLE_ITEM));
+    handle_change_nickname_color(&mut world, 1, &color_request(1, "Calc", CALCULATOR));
+    assert_eq!(count(&world, TITLE_ITEM), 2);
+    assert_eq!(count(&world, CALCULATOR), 1);
+    assert_ne!(title_of(&world).0, "Calc");
+
+    handle_change_nickname_color(&mut world, 1, &color_request(3, "Lilac", TITLE_ITEM));
+    assert_eq!(title_of(&world), ("Lilac".into(), 0xFA9AEE));
+    assert_eq!(count(&world, TITLE_ITEM), 1);
+}
+
+/// `RequestResetNickname` clears the title back to the default colour and
+/// tells onlookers with `NicknameChanged`.
+#[test]
+fn the_reset_clears_the_title_and_colour() {
+    let (mut world, mut rx) = world_with(&[(TITLE_ITEM, 1)]);
+    crate::game_loop::items::nickname_emote::handle_change_nickname_color(
+        &mut world,
+        1,
+        &color_request(0, "Pink", TITLE_ITEM),
+    );
+    drain(&mut rx);
+    crate::game_loop::items::nickname_emote::handle_reset_nickname(&mut world, 1);
+    assert_eq!(title_of(&world), (String::new(), 0xFFFF77));
+    assert!(has_opcode(
+        &drain(&mut rx),
+        server_packets::opcodes::NICK_NAME_CHANGED
+    ));
+}

@@ -5768,9 +5768,22 @@ re-runs the census line it closes):
      to Java's `YOU_DO_NOT_HAVE_A_GUARDIAN`; 584, 591 and 695 are added. No
      pet template has a display id, so `ExPetInfo`'s name block never fires
      for a pet. Main requests left: 0.
-   - Next: 3c, the first Ex stragglers from the census: hero words (0x05),
-     fish ranking (0x18), nickname color/reset (0x4C/0x4D), boss record
-     (0x3D), agit info (0x3B) and `RequestExChangeName` (0x38).
+   - 3c. Done (E13.3c, 2026-11-08): the first Ex stragglers.
+     - `RequestWriteHeroWords` (0x05): a hero's words, up to 300 units, are
+       kept in memory, and `Hero.shutdown` saves every hero's in the
+       shutdown flush after the Olympiad save.
+     - `RequestChangeNicknameColor` (0x4C): the first ten colours, the
+       title item spent.
+     - `RequestResetNickname` (0x4D): title cleared, colour back to
+       0xFFFF77. It goes out through the new `broadcast_title_info`, which
+       replaces the two copies in clan ranks and admin `//settitle`.
+     - `RequestAllAgitInfo` (0x3B): Java's `STATIC_PACKET`, built at the
+       first request and resent unchanged after that.
+     - Fish ranking (0x18), boss record (0x3D) and change name (0x38) only
+       log in Java, so they are claimed silently.
+   - Next: 3d, seed phase (0x60), post item fee (0x6D), couple action
+     (0x7A), event top rankers (0x7B), quest npc log (0x7D) and the post
+     contact list (0x84–0x87).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

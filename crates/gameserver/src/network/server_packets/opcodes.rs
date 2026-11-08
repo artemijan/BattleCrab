@@ -261,6 +261,8 @@ pub const EX_CASTLE_STATE: i16 = 0x130;
 /// `ExPremiumManagerShowHtml` — the Game Assistant's side window.
 pub const EX_PREMIUM_MANAGER_SHOW_HTML: i16 = 0x21C;
 pub const EX_SHOW_FORTRESS_INFO: i16 = 0x15;
+/// `ExShowAgitInfo` — every clan hall and its owner.
+pub const EX_SHOW_AGIT_INFO: i16 = 0x16;
 pub const EX_SHOW_SEED_INFO: i16 = 0x23;
 pub const EX_SHOW_CROP_INFO: i16 = 0x24;
 pub const EX_SHOW_MANOR_DEFAULT_INFO: i16 = 0x25;

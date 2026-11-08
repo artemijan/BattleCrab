@@ -186,6 +186,23 @@ pub(crate) fn toggle_hair_accessory(world: &mut World, effector: i32, effected: 
     );
 }
 
+/// `Player.broadcastTitleInfo`: the wearer's `UserInfo` (Java's `CLAN`
+/// block; the port sends the whole packet) and a `NicknameChanged` to
+/// everyone who can see them, the wearer included.
+pub(crate) fn broadcast_title_info(world: &mut World, object_id: i32) {
+    broadcast_user_info(world, object_id);
+    let title = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .map(|p| p.title.clone())
+        .unwrap_or_default();
+    broadcast::broadcast_including_self(
+        world,
+        object_id,
+        &server_packets::nickname_changed(object_id, &title),
+    );
+}
+
 /// `Player.broadcastUserInfo()` — fresh `UserInfo` to self, and Java's
 /// **coalesced** `CharInfo` to everyone who can see them:
 /// `broadcastCharInfo` never sends inline, it schedules

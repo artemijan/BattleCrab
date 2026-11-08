@@ -104,6 +104,8 @@ pub(super) fn shutdown_flush(world: &mut World) {
     crate::game_loop::grand_boss::store_me(world);
     // `Olympiad.saveOlympiadStatus` — the period row + every noble's points.
     olympiad::save_all(world);
+    // `Hero.shutdown()`: the heroes' words.
+    olympiad::store_hero_messages(world);
     // `Shutdown` → `CursedWeaponsManager.saveData()`: every live weapon's row.
     // Only `activate`/`increaseKills` write it during play, so without this the
     // kill tally and the time already burned off a wielded weapon are lost on

@@ -61,6 +61,29 @@ pub fn ex_show_castle_info(world: &World) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `ExShowAgitInfo` (0xFE:0x16): per hall in `ClanHallData`'s map order, the
+/// residence id, the owner clan's name and leader's name ("" unowned), and
+/// the hall type's client value. Java dereferences the owner's clan without
+/// a check (a missing one throws in the static initialiser); "" is written.
+pub fn ex_show_agit_info(world: &World) -> Vec<u8> {
+    let order = crate::data::pet_data::java_hash_order(world.clan_halls.keys().copied().collect());
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_SHOW_AGIT_INFO);
+    w.write_i32(order.len() as i32);
+    for id in order {
+        let hall = &world.clan_halls[&id];
+        let owner = (hall.owner_id > 0)
+            .then(|| world.clans.get(&hall.owner_id))
+            .flatten();
+        w.write_i32(id);
+        w.write_string(owner.map_or("", |c| c.name.as_str()));
+        w.write_string(owner.map_or("", |c| c.leader_name()));
+        w.write_i32(hall.hall_type.client_val());
+    }
+    w.into_bytes()
+}
+
 /// Port of `serverpackets/ExShowFortressInfo` — per fort: id, owner clan
 /// name, siege-in-progress int, owned-time seconds.
 pub fn ex_show_fortress_info() -> Vec<u8> {

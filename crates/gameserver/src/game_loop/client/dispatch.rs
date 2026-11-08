@@ -931,6 +931,22 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
                 world, client_id, ex_body,
             );
         }
+        exop::EX_WRITE_HERO_WORDS => {
+            crate::game_loop::olympiad::handle_write_hero_words(world, client_id, ex_body)
+        }
+        exop::EX_SHOW_AGIT_INFO => {
+            crate::game_loop::clans::hall_auction::handle_all_agit_info(world, client_id)
+        }
+        exop::EX_CHANGE_NICKNAME_COLOR => {
+            crate::game_loop::items::nickname_emote::handle_change_nickname_color(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_REQUEST_RESET_NICKNAME => {
+            crate::game_loop::items::nickname_emote::handle_reset_nickname(world, client_id)
+        }
+        // Handlers that only log in Java.
+        exop::EX_FISH_RANKING | exop::EX_CHANGE_NAME | exop::EX_GET_BOSS_RECORD => {}
         // Essence's null-handler IN_GAME reports: consumed silently.
         exop::EX_BLOCK_PACKET_FOR_AD
         | exop::EX_NET_LATENCY

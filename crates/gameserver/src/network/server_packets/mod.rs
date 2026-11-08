@@ -332,7 +332,9 @@ pub use relics::{
     ex_relics_list, ex_relics_point_info, ex_relics_summon_list, ex_relics_summon_result,
     ex_relics_update_list, ex_relics_upgrade, relics_prob_list,
 };
-pub use residence::{ex_castle_state, ex_show_castle_info, ex_show_fortress_info};
+pub use residence::{
+    ex_castle_state, ex_show_agit_info, ex_show_castle_info, ex_show_fortress_info,
+};
 pub use revenge::{
     ex_pvpbook_share_revenge_killer_location, ex_pvpbook_share_revenge_list,
     ex_pvpbook_share_revenge_new_revenge_info,

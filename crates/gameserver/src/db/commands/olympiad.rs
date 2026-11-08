@@ -146,6 +146,16 @@ pub(super) async fn claim_hero(db: &DatabaseConnection, char_id: i32) {
     );
 }
 
+pub(super) async fn save_hero_message(db: &DatabaseConnection, char_id: i32, message: String) {
+    warn_err(
+        entity::heroes::Entity::update_many()
+            .col_expr(entity::heroes::Column::Message, message.into())
+            .filter(entity::heroes::Column::CharId.eq(char_id))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn remove_noble_stats(db: &DatabaseConnection, char_id: i32) {
     warn_err(
         entity::olympiad_nobles::Entity::delete_many()

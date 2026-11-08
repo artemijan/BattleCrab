@@ -10,6 +10,11 @@
 //!   only the plain items have already said the title changed.
 //! - The 17th colour is a black dummy entry, reachable like the rest.
 //! - The title is taken as sent: no length or character check.
+//!
+//! `RequestChangeNicknameColor` (0xD0:0x4C), the older window, indexes the
+//! first ten of the same colours at `colorNum` (its own `COLORS` is those
+//! ten), and `RequestResetNickname` (0xD0:0x4D) clears the title and puts
+//! back the default colour, free.
 
 use crate::game_loop::character::inventory;
 use crate::model::Player;
@@ -122,4 +127,61 @@ pub(crate) fn handle_change_nickname_emote(world: &mut World, client_id: u32, bo
             sm_ids::YOUR_TITLE_HAS_BEEN_CHANGED,
         );
     }
+}
+
+/// `RequestChangeNicknameColor`: `colorNum`, `title`, `itemId`. The item is
+/// spent (with its message) before the title and colour change.
+pub(crate) fn handle_change_nickname_color(world: &mut World, client_id: u32, body: &[u8]) {
+    let mut r = PacketReader::new(body);
+    let (Some(color_num), Some(title), Some(item_id)) =
+        (r.read_i32(), r.read_string(), r.read_i32())
+    else {
+        return;
+    };
+    let Some(oid) = world.player_oid(client_id) else {
+        return;
+    };
+    let Some(&color) = usize::try_from(color_num)
+        .ok()
+        .and_then(|i| COLORS[..10].get(i))
+    else {
+        return;
+    };
+    let Some(item_oid) = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&oid)
+        .and_then(|inv| inv.first_of_item(item_id))
+        .map(|it| it.object_id)
+    else {
+        return;
+    };
+    let is_title_item = world.data.item_data.get(item_id).is_some_and(|t| {
+        t.kind == crate::data::item_data::kinds::ItemKind::Etc
+            && t.handler == crate::data::item_data::kinds::ItemHandler::NicknameColor
+    });
+    if !is_title_item
+        || inventory::destroy_item_with_message(world, client_id, oid, item_oid, 1).is_none()
+    {
+        return;
+    }
+    if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
+        p.title = title;
+        p.title_color = color;
+    }
+    crate::game_loop::character::player_info::broadcast_user_info(world, oid);
+}
+
+/// `Appearance`'s default title colour.
+const DEFAULT_TITLE_COLOR: i32 = 0xFFFF77;
+
+/// `RequestResetNickname`: no body.
+pub(crate) fn handle_reset_nickname(world: &mut World, client_id: u32) {
+    let Some(oid) = world.player_oid(client_id) else {
+        return;
+    };
+    if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
+        p.title_color = DEFAULT_TITLE_COLOR;
+        p.title.clear();
+    }
+    crate::game_loop::character::player_info::broadcast_title_info(world, oid);
 }

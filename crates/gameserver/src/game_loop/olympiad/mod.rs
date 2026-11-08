@@ -360,8 +360,8 @@ mod registration;
 mod season;
 
 pub(crate) use heroes::{
-    apply_heroes_loaded, claim_hero, compute_heroes, on_enter_world, send_hero_list,
-    show_hero_diary,
+    apply_heroes_loaded, claim_hero, compute_heroes, handle_write_hero_words, on_enter_world,
+    send_hero_list, show_hero_diary, store_hero_messages,
 };
 use matches::is_online;
 #[cfg(test)]

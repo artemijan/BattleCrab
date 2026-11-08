@@ -144,6 +144,39 @@ pub(crate) fn compute_heroes(world: &World) -> Vec<(i32, i32)> {
     heroes
 }
 
+/// `RequestWriteHeroWords` (0xD0:0x05): a hero's words, at most 300 UTF-16
+/// units, kept in memory (`Hero.setHeroMessage`) until the shutdown save.
+/// Java's map takes any hero; here they land on the hero's `hero_info`
+/// entry, which every crowned hero has.
+pub(crate) fn handle_write_hero_words(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(words) = commons::network::PacketReader::new(body).read_string() else {
+        return;
+    };
+    let Some(oid) = world.player_oid(client_id) else {
+        return;
+    };
+    let is_hero = world
+        .objects
+        .get_component::<Player>(&oid)
+        .is_some_and(|p| p.is_hero);
+    if !is_hero || words.encode_utf16().count() > 300 {
+        return;
+    }
+    if let Some(info) = world.olympiad.hero_info.get_mut(&oid) {
+        info.message = words;
+    }
+}
+
+/// `Hero.shutdown`: `saveHeroMessage` for every hero's words.
+pub(crate) fn store_hero_messages(world: &World) {
+    for (&char_id, info) in &world.olympiad.hero_info {
+        let _ = world.db.send(DbCommand::SaveHeroMessage {
+            char_id,
+            message: info.message.clone(),
+        });
+    }
+}
+
 /// Java `Hero.showHeroDiary` (`_diary?class=<classId>&page=<n>`): render the
 /// paginated notable-deeds log of the hero holding `classId`. Java builds the
 /// window with no npc (`new NpcHtmlMessage()`) and with `disableValidation`.

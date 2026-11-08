@@ -7,6 +7,20 @@ pub const REQUEST_PROCURE_CROP_LIST: u16 = 0x02;
 pub const REQUEST_SET_SEED: u16 = 0x03;
 /// `RequestSetCrop` — the manor owner submits the next-period crop setup.
 pub const REQUEST_SET_CROP: u16 = 0x04;
+/// `RequestWriteHeroWords` — a hero's words for the diary window.
+pub const EX_WRITE_HERO_WORDS: u16 = 0x05;
+/// `RequestExFishRanking` — Java only logs it.
+pub const EX_FISH_RANKING: u16 = 0x18;
+/// `RequestExChangeName` — Java only logs it.
+pub const EX_CHANGE_NAME: u16 = 0x38;
+/// `RequestAllAgitInfo` — the clan hall list.
+pub const EX_SHOW_AGIT_INFO: u16 = 0x3B;
+/// `RequestGetBossRecord` — Java only logs it ("unused packet").
+pub const EX_GET_BOSS_RECORD: u16 = 0x3D;
+/// `RequestChangeNicknameColor` — the older title-colour window's answer.
+pub const EX_CHANGE_NICKNAME_COLOR: u16 = 0x4C;
+/// `RequestResetNickname` — clear the title and its colour.
+pub const EX_REQUEST_RESET_NICKNAME: u16 = 0x4D;
 pub const REQUEST_KEY_MAPPING: u16 = 0x21;
 /// `RequestExRqItemLink` — a reader clicked a shift-clicked item link in a
 /// chat line; the body is that item's object id. Answered with

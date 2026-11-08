@@ -965,12 +965,7 @@ pub(super) fn admin_settitle(world: &mut World, client_id: u32, object_id: i32, 
         p.title = title.clone();
     }
     send_message_to_player(world, player, "Your title has been changed by a GM");
-    crate::game_loop::character::player_info::broadcast_user_info(world, player);
-    crate::game_loop::net::broadcast::broadcast_including_self(
-        world,
-        player,
-        &crate::network::server_packets::nickname_changed(player, &title),
-    );
+    crate::game_loop::character::player_info::broadcast_title_info(world, player);
 }
 
 /// `//changename <name>` — refused when any character, online or not, has

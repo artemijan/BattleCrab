@@ -1609,3 +1609,51 @@ fn start_points_and_weekly_cap_follow_the_config() {
         "and it is the caller's number, not a constant"
     );
 }
+
+/// `RequestWriteHeroWords`: a hero's words (300 units at most) replace
+/// theirs in memory; a non-hero's are ignored. The shutdown save writes
+/// every hero's.
+#[test]
+fn a_hero_writes_words_saved_at_shutdown() {
+    let (mut world, _tx, mut db, _l) = test_world();
+    for id in [500, 501] {
+        world.olympiad.hero_info.insert(
+            id,
+            model::olympiad::HeroInfo {
+                name: format!("Hero{id}"),
+                message: "old".into(),
+                clan_id: 0,
+            },
+        );
+    }
+    let _rx = ingame_player(&mut world, 1, 500, 0, 0, 0);
+    let _rx2 = ingame_player(&mut world, 2, 501, 0, 0, 0);
+    world
+        .objects
+        .get_component_mut::<Player>(&500)
+        .unwrap()
+        .is_hero = true;
+    let words = |s: &str| {
+        let mut w = commons::network::PacketWriter::new();
+        w.write_string(s);
+        w.into_bytes()
+    };
+    crate::game_loop::olympiad::handle_write_hero_words(&mut world, 1, &words(&"x".repeat(301)));
+    assert_eq!(world.olympiad.hero_info[&500].message, "old");
+    crate::game_loop::olympiad::handle_write_hero_words(&mut world, 1, &words("For Aden"));
+    crate::game_loop::olympiad::handle_write_hero_words(&mut world, 2, &words("Not a hero"));
+    assert_eq!(world.olympiad.hero_info[&500].message, "For Aden");
+    assert_eq!(world.olympiad.hero_info[&501].message, "old");
+
+    drain_db(&mut db);
+    crate::game_loop::olympiad::store_hero_messages(&world);
+    let mut saved: Vec<(i32, String)> = drain_db(&mut db)
+        .into_iter()
+        .filter_map(|c| match c {
+            db::DbCommand::SaveHeroMessage { char_id, message } => Some((char_id, message)),
+            _ => None,
+        })
+        .collect();
+    saved.sort();
+    assert_eq!(saved, vec![(500, "For Aden".into()), (501, "old".into())]);
+}

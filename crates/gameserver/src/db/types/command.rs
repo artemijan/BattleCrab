@@ -490,6 +490,11 @@ pub enum DbCommand {
     SnapshotOlympiadEom,
     /// `Hero.setDiaryData` — append a `heroes_diary` row (a noble's notable
     /// action, e.g. `ACTION_CASTLE_TAKEN`).
+    /// `Hero.saveHeroMessage`: `UPDATE heroes SET message=? WHERE charId=?`.
+    SaveHeroMessage {
+        char_id: i32,
+        message: String,
+    },
     SaveHeroDiary {
         char_id: i32,
         time: i64,

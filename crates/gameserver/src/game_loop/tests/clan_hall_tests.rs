@@ -1250,3 +1250,50 @@ fn the_bid_form_shows_clan_adena() {
         "the hall id is baked into the bypass"
     );
 }
+
+/// `RequestAllAgitInfo`: per hall the id, owner clan name and leader name
+/// ("" unowned) and type; the first packet is kept, so an owner changed
+/// afterwards is not shown (Java's `STATIC_PACKET`).
+#[test]
+fn the_agit_info_is_built_once() {
+    let (mut world, ..) = test_world();
+    world.clan_halls.insert(22, hall(22, 0, (0, 0, 0)));
+    let mut owned = hall(21, 7, (0, 0, 0));
+    owned.hall_type = ClanHallType::Siegeable;
+    world.clan_halls.insert(21, owned);
+    world.clans.insert(7, test_clan(7, 0));
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    drain(&mut rx);
+
+    crate::game_loop::clans::hall_auction::handle_all_agit_info(&mut world, 1);
+    let first = drain(&mut rx)
+        .into_iter()
+        .find(|p| {
+            p[0] == server_packets::opcodes::EX
+                && i16::from_le_bytes([p[1], p[2]]) == server_packets::opcodes::EX_SHOW_AGIT_INFO
+        })
+        .expect("ExShowAgitInfo");
+    let mut r = commons::network::PacketReader::new(&first[3..]);
+    assert_eq!(r.read_i32(), Some(2));
+    let rows: Vec<(i32, String, String, i32)> = (0..2)
+        .map(|_| {
+            (
+                r.read_i32().unwrap(),
+                r.read_string().unwrap(),
+                r.read_string().unwrap(),
+                r.read_i32().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        vec![
+            (21, "Clan7".into(), String::new(), 1),
+            (22, String::new(), String::new(), 0)
+        ]
+    );
+
+    world.clan_halls.get_mut(&22).unwrap().owner_id = 7;
+    crate::game_loop::clans::hall_auction::handle_all_agit_info(&mut world, 1);
+    assert_eq!(drain(&mut rx).last(), Some(&first), "the same packet");
+}

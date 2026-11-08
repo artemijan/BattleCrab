@@ -502,6 +502,9 @@ pub struct World {
     /// `GameData` with ownership overlaid at boot (`DbEvent::ClanHallsLoaded`
     /// from the `clanhall` table).
     pub clan_halls: HashMap<i32, crate::model::clan_hall::ClanHall>,
+    /// `ExShowAgitInfo.STATIC_PACKET`: built at the first `RequestAllAgitInfo`
+    /// and sent as is from then on (see `clan_hall::agit_info`).
+    pub agit_info_packet: Option<Vec<u8>>,
 
     /// Live clan-hall auction bids (Java `ClanHallAuction._bidders`), keyed by
     /// `hall_id → clan_id → bid`. Loaded from `clanhall_auctions_bidders`.
@@ -961,6 +964,7 @@ impl World {
             sieges: HashMap::new(),
             manor: crate::model::manor::ManorState::default(),
             clan_halls: HashMap::new(),
+            agit_info_packet: None,
             clan_hall_bids: HashMap::new(),
             clan_hall_functions: HashMap::new(),
             castle_functions: HashMap::new(),
