@@ -2107,6 +2107,37 @@ impl PetInventory {
     }
 }
 
+/// One `item_restore` row (Java `ItemPenaltyHolder`): an item a death put
+/// in the penalty bag, who killed (-1 for a monster) and when.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemPenaltyHolder {
+    pub item_object_id: i32,
+    pub killer_object_id: i32,
+    /// `getDateLost().getTime()`.
+    pub date_lost_ms: i64,
+}
+
+/// The penalty bag (Java `ItemPenalty` / `ItemLocation.PENALTY`) and the
+/// player's `_itemPenaltyList` over it. Persisted in the player's `items`
+/// rows (`loc="PENALTY"`) and `item_restore`.
+#[derive(Debug, Clone, Default, bevy_ecs::component::Component)]
+pub struct PenaltyItems {
+    pub items: Inventory,
+    pub list: Vec<ItemPenaltyHolder>,
+}
+
+impl PenaltyItems {
+    /// Serialize the bag to `items` rows with `loc="PENALTY"`.
+    pub fn to_rows(&self) -> Vec<ItemRow> {
+        let mut rows = self.items.to_rows();
+        for r in &mut rows {
+            r.loc = "PENALTY".to_string();
+            r.loc_data = 0;
+        }
+        rows
+    }
+}
+
 /// The character's freight (Java `PlayerFreight` / `ItemLocation.FREIGHT`) —
 /// the account-package warehouse other characters send items *to*. Like
 /// [`Warehouse`] it's a flat, per-owner container persisted in the player's

@@ -23,6 +23,7 @@ pub(crate) mod item_mana;
 pub(crate) mod item_reuse;
 pub(crate) mod item_skills;
 pub(crate) mod nickname_emote;
+pub(crate) mod penalty_items;
 mod shots;
 
 pub(crate) use conditions::{check_condition, check_item_restriction, is_condition_attached};

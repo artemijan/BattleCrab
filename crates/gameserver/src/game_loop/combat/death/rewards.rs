@@ -1259,7 +1259,11 @@ pub(crate) fn give_item(world: &mut World, player_oid: i32, item_id: i32, count:
 // XP/SP gain and level-ups (`PlayableStat.addExp` / `PlayerStat.addLevel`)
 // ---------------------------------------------------------------------------
 
-/// `Player.onDieDropItem` — scatter part of the victim's inventory.
+/// `Player.onDieDropItem` — part of the victim's inventory goes into their
+/// penalty bag (`addPenaltyItem`, see `items::penalty_items`), each with an
+/// `ExPenaltyItemDrop` at a spot up to 25 off. Nothing lands on the ground.
+/// The limit is checked after each item, as Java does, so a limit of 0
+/// still takes one.
 ///
 /// Two rate sets, per Java:
 /// * a **playable** killer only triggers drops when the victim is a PK past
@@ -1392,12 +1396,15 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
         return;
     };
 
+    // `killer.isNpc() ? -1 : killer.getObjectId()`.
+    let killer_object_id = if crate::game_loop::combat::is_npc_oid(killer_oid) {
+        -1
+    } else {
+        killer_oid
+    };
     let mut dropped = 0;
     let mut dropped_equipped = false;
-    for (obj_id, item_id, count, enchant, mana_left, dropable) in candidates {
-        if limit > 0 && dropped >= limit {
-            break;
-        }
+    for (obj_id, item_id, _count, _enchant, mana_left, dropable) in candidates {
         let Some(t) = world.data.item_data.get(item_id) else {
             continue;
         };
@@ -1472,28 +1479,30 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
         if equipped {
             crate::game_loop::stats::options::remove_item_options(world, victim_oid, obj_id);
         }
-        if let Some(inv) = world
-            .objects
-            .get_component_mut::<crate::model::inventory::Inventory>(&victim_oid)
-        {
-            inv.remove_item(item_id, count);
-        }
-        crate::game_loop::items::ground_items::spawn_ground_item(
+        // `ExPenaltyItemDrop` at a spot up to 25 off, then the item goes into
+        // the penalty bag rather than onto the ground.
+        let x = pos.x + world.roll(50) - 25;
+        let y = pos.y + world.roll(50) - 25;
+        crate::game_loop::net::broadcast::broadcast_from(
             world,
-            item_id,
-            count,
-            enchant,
-            pos.x,
-            pos.y,
-            pos.z,
             victim_oid,
-            crate::game_loop::items::ground_items::DropSource::Player,
+            &crate::network::server_packets::ex_penalty_item_drop(x, y, pos.z + 20, item_id),
+        );
+        crate::game_loop::items::penalty_items::add_penalty_item(
+            world,
+            victim_oid,
+            obj_id,
+            killer_object_id,
         );
         dropped += 1;
+        if dropped >= limit {
+            break;
+        }
     }
     if dropped > 0
         && let Some(client_id) = client_for_player(world, victim_oid)
     {
+        crate::game_loop::items::penalty_items::send_info(world, client_id, victim_oid);
         crate::game_loop::character::inventory::send_inventory_item_list(world, victim_oid);
         // Anything that came off the paperdoll needs the client's own equip
         // snapshot resent, or the corpse keeps rendering gear it just scattered

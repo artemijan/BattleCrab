@@ -225,7 +225,7 @@ impl PlayerData {
                 self.hunt_pass,
                 self.prisoner,
                 self.item_reuses,
-                (self.contacts, self.premium_items),
+                (self.contacts, self.premium_items, self.penalty_items),
             ),
         );
         world.index_player(object_id, region);
@@ -268,6 +268,8 @@ impl Player {
             .partition(|r| r.loc == "WAREHOUSE");
         let (freight_rows, rest): (Vec<_>, Vec<_>) =
             rest.into_iter().partition(|r| r.loc == "FREIGHT");
+        let (penalty_rows, rest): (Vec<_>, Vec<_>) =
+            rest.into_iter().partition(|r| r.loc == "PENALTY");
         // Pet-held items (Java `ItemLocation.PET`) are stored against the
         // *player's* owner id, so they arrive in the same batch.
         let (pet_rows, inv_rows): (Vec<_>, Vec<_>) = rest
@@ -275,6 +277,18 @@ impl Player {
             .partition(|r| r.loc == "PET" || r.loc == "PET_EQUIP");
         let warehouse = inventory::Warehouse::from_rows(&wh_rows);
         let freight = inventory::Freight::from_rows(&freight_rows);
+        let penalty_items = inventory::PenaltyItems {
+            items: Inventory::from_rows(&penalty_rows),
+            list: c
+                .item_restore
+                .iter()
+                .map(|r| inventory::ItemPenaltyHolder {
+                    item_object_id: r.object_id,
+                    killer_object_id: r.killer_obj,
+                    date_lost_ms: game_loop::items::penalty_items::parse_date_lost(&r.date_lost),
+                })
+                .collect(),
+        };
         let pet_inventory = inventory::PetInventory::from_rows(&pet_rows);
 
         // Built early so equipped gear feeds every finalizer below — max HP/MP
@@ -687,6 +701,7 @@ impl Player {
             inventory,
             warehouse,
             freight,
+            penalty_items,
             skills,
             skill_enchants,
             henna,

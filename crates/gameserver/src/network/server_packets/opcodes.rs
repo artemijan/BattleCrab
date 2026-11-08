@@ -870,3 +870,11 @@ pub const EX_PVPBOOK_LIST: i16 = 0x23D;
 pub const EX_PK_PENALTY_LIST: i16 = 0x27E;
 /// `ExPkPenaltyListOnlyLoc`.
 pub const EX_PK_PENALTY_LIST_ONLY_LOC: i16 = 0x27F;
+/// `ExPenaltyItemDrop`.
+pub const EX_PENALTY_ITEM_DROP: i16 = 0x2A1;
+/// `ExPenaltyItemList`.
+pub const EX_PENALTY_ITEM_LIST: i16 = 0x2A2;
+/// `ExPenaltyItemRestore`.
+pub const EX_PENALTY_ITEM_RESTORE: i16 = 0x2A3;
+/// `ExPenaltyItemInfo`.
+pub const EX_PENALTY_ITEM_INFO: i16 = 0x2A9;

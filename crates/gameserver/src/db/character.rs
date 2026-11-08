@@ -160,6 +160,8 @@ pub struct CharData {
     pub hunt_pass: Option<crate::db::HuntPassRow>,
     /// The `prisoners` row, if any (Java `PrisonManager.loadPrisonerFromDB`).
     pub prisoner: Option<crate::db::PrisonerRow>,
+    /// `item_restore` rows (Java `restoreItemPenaltyList`), in table order.
+    pub item_restore: Vec<crate::db::ItemRestoreRow>,
     pub access_level: i32,
     pub noble: bool,
     /// `character_subclasses` rows for this character (class index 1..N).

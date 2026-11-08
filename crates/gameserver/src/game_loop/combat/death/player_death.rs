@@ -148,8 +148,8 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     } else if crate::game_loop::siege::combat_flag::on_holder_death(world, player_oid) {
         // A Combat Flag holder loses the flag instead.
     } else {
-        // `onDieDropItem` — a PK (or anyone a monster killed) can scatter part
-        // of their inventory on the ground. Runs before the XP penalty.
+        // `onDieDropItem` — a PK (or anyone a monster killed) can lose part of
+        // their inventory to the penalty bag. Runs before the XP penalty.
         on_die_drop_item(world, player_oid, killer_oid);
     }
 

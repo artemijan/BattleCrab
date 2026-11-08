@@ -119,6 +119,10 @@ pub struct FeatureConfig {
     /// `PkPenaltyMinimumCount` — a character joins the list above this many
     /// PKs.
     pub pk_penalty_list_minimum_count: i32,
+    /// `PkPenaltyRestoreAdenaCost` — a penalty item's adena price.
+    pub item_penalty_restore_adena: i32,
+    /// `PkPenaltyRestoreLCoinCost` — its L-Coin price.
+    pub item_penalty_restore_lcoin: i32,
 }
 
 /// `FeatureConfig`'s `GiranDayEffect` / `GiranNightEffect` switch.
@@ -186,6 +190,8 @@ impl Default for FeatureConfig {
             giran_night_effect: 1,
             pk_penalty_list: false,
             pk_penalty_list_minimum_count: 9,
+            item_penalty_restore_adena: 100,
+            item_penalty_restore_lcoin: 100,
             fortress_blood_oath_count: 1,
             fortress_update_frequency: 360,
             fortress_max_own_time: 168,
@@ -351,6 +357,10 @@ impl FeatureConfig {
             pk_penalty_list: p.get_bool("PkPenaltyList", d.pk_penalty_list),
             pk_penalty_list_minimum_count: p
                 .get_int("PkPenaltyMinimumCount", d.pk_penalty_list_minimum_count),
+            item_penalty_restore_adena: p
+                .get_int("PkPenaltyRestoreAdenaCost", d.item_penalty_restore_adena),
+            item_penalty_restore_lcoin: p
+                .get_int("PkPenaltyRestoreLCoinCost", d.item_penalty_restore_lcoin),
         }
     }
 }

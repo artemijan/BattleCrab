@@ -57,6 +57,20 @@ pub(crate) fn send_system_mail_with_items(
     mail_type: crate::model::mail::MailType,
     items: &[(i32, i64)],
 ) -> bool {
+    send_mail_with_items_from(world, -1, receiver, subject, text, mail_type, items)
+}
+
+/// As [`send_system_mail_with_items`], from `sender` (Java's five-argument
+/// `MailMessage` with a real sender id; -1 is the system's).
+pub(crate) fn send_mail_with_items_from(
+    world: &mut World,
+    sender: i32,
+    receiver: i32,
+    subject: String,
+    text: String,
+    mail_type: crate::model::mail::MailType,
+    items: &[(i32, i64)],
+) -> bool {
     let Some(message_id) = world.alloc_object_id() else {
         return false;
     };
@@ -68,6 +82,7 @@ pub(crate) fn send_system_mail_with_items(
         mail_type,
         commons::util::now_millis(),
     );
+    msg.sender_id = sender;
     msg.has_attachments = true;
     world.mail.insert(msg);
     for &(item_id, count) in items {

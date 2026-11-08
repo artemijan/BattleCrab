@@ -6242,7 +6242,17 @@ re-runs the census line it closes):
        empty on this dist (`PkPenaltyList = False`).
      - Found unported on the way: the `KarmaCount` effect and the death's
        "Karma reduction tempfix" in `Player.doDie`.
-   - Next: 3ab, the penalty items (0x1EA, 0x1EB).
+   - 3ab. Done (E13.3ab, 2026-11-09): the penalty items.
+     - The death drop no longer reaches the ground: `onDieDropItem` moves
+       each item into the penalty bag (`ItemPenalty`, `loc="PENALTY"`) with
+       an `ExPenaltyItemDrop` broadcast, an `item_restore` row and
+       `ExPenaltyItemInfo`; the limit is checked after each item.
+     - 0x1EA lists the bag newest first; 0x1EB buys an item back for
+       `PkPenaltyRestoreAdenaCost` adena or `PkPenaltyRestoreLCoinCost` L-Coin
+       and mails the price to a player killer.
+     - Java's 30-entry push-out (owner 0 on the item, the row kept), the
+       stack merge and the day-only `dateLost` are kept.
+   - Next: 3ac, the user watcher (0x1EC-0x1EE).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

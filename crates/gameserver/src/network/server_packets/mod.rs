@@ -66,6 +66,7 @@ mod orc_fortress;
 mod party;
 mod party_room;
 mod payback;
+mod penalty_items;
 mod pet_window;
 mod pk_penalty;
 mod player_trade;
@@ -327,6 +328,10 @@ pub use party_room::{
     list_party_waiting, party_room_info,
 };
 pub use payback::{PaybackRow, payback_give_reward, payback_list, payback_ui_launcher};
+pub use penalty_items::{
+    PenaltyItemRow, ex_penalty_item_drop, ex_penalty_item_info, ex_penalty_item_list,
+    ex_penalty_item_restore,
+};
 pub use pet_window::{
     ex_acquire_pet_skill_result, ex_pet_skill_list, result_pet_extract_system,
     show_pet_extract_system,

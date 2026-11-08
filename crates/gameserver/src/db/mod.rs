@@ -70,11 +70,12 @@ pub use types::rows::{
     AchievementBoxRow, AdenLabRow, AnnouncementRow, BirthdayDay, BirthdayMatch, BlackCouponRow,
     CharRankRow, ClanDungeonRankingRow, ClanHallBidRow, ClanHallRow, ClanRankRow, CursedWeaponRow,
     CustomMailRow, DailyMissionRow, FreightItemRow, FriendDetailRow, GachaHistoryRow,
-    GroundItemRow, HeroRankRow, HeroRow, HuntPassRow, ItemReuseRow, ItemTransactionRow, MableRow,
-    MailRow, ManorProcureRow, ManorProductionRow, OlyPlace, OlyRankRow, OlympiadEomRow,
-    OlympiadNobleRow, PetRankRow, PetRow, PrisonerRow, PurgeRow, PvpRankRow, RandomCraftRow,
-    RankingRows, RelicCollectionRow, RelicRow, ResidenceFunctionRow, RevengePlayer, RevengeRow,
-    SiegeClanRow, SkillBuffRow, SkillReuseRow, SpiritRow, SummonRow, WorldExchangeRow,
+    GroundItemRow, HeroRankRow, HeroRow, HuntPassRow, ItemRestoreRow, ItemReuseRow,
+    ItemTransactionRow, MableRow, MailRow, ManorProcureRow, ManorProductionRow, OlyPlace,
+    OlyRankRow, OlympiadEomRow, OlympiadNobleRow, PetRankRow, PetRow, PrisonerRow, PurgeRow,
+    PvpRankRow, RandomCraftRow, RankingRows, RelicCollectionRow, RelicRow, ResidenceFunctionRow,
+    RevengePlayer, RevengeRow, SiegeClanRow, SkillBuffRow, SkillReuseRow, SpiritRow, SummonRow,
+    WorldExchangeRow,
 };
 pub use types::save::{NewCharacter, NewItem, NewShortcut, PlayerSaveData, PlayerSnapshot};
 pub use types::{CmdTx, CreateResult};

@@ -897,6 +897,7 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         achievement_box: None,
         hunt_pass: None,
         prisoner: None,
+        item_restore: Vec::new(),
         access_level: 0,
         noble: false,
         subclasses: Vec::new(),

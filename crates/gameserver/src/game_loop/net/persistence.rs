@@ -193,6 +193,12 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
     {
         items.extend(fr.to_rows());
     }
+    if let Some(pen) = world
+        .objects
+        .get_component::<crate::model::inventory::PenaltyItems>(&object_id)
+    {
+        items.extend(pen.to_rows());
+    }
     // Pet-held items persist against the player (Java `PetInventory.getOwnerId`
     // returns the *owner's* id), so they join the same reconciled set.
     if let Some(pi) = world

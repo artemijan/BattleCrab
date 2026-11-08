@@ -785,6 +785,18 @@ pub(crate) async fn run(
             DbCommand::StoreOfflineWarehouseItems { owner_id, items } => {
                 commerce::store_offline_warehouse_items(&db, owner_id, items).await
             }
+            DbCommand::InsertItemRestore {
+                owner_id,
+                object_id,
+                date_lost,
+                killer_obj,
+            } => {
+                commerce::insert_item_restore(&db, owner_id, object_id, date_lost, killer_obj).await
+            }
+            DbCommand::DeleteItemRestore { object_id } => {
+                commerce::delete_item_restore(&db, object_id).await
+            }
+            DbCommand::OrphanItem { object_id } => commerce::orphan_item(&db, object_id).await,
             DbCommand::StoreMailItems {
                 message_id,
                 owner_id,

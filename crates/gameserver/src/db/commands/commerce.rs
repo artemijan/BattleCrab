@@ -905,3 +905,44 @@ pub(super) async fn delete_item_row(db: &DatabaseConnection, object_id: i32) {
             .await,
     );
 }
+
+/// `Player.addPenaltyItem`'s row.
+pub(super) async fn insert_item_restore(
+    db: &DatabaseConnection,
+    owner_id: i32,
+    object_id: i32,
+    date_lost: String,
+    killer_obj: i32,
+) {
+    warn_err(
+        entity::item_restore::Entity::insert(entity::item_restore::ActiveModel {
+            owner_id: Set(owner_id),
+            object_id: Set(object_id),
+            date_lost: Set(date_lost),
+            killer_obj: Set(killer_obj),
+        })
+        .exec_without_returning(db)
+        .await,
+    );
+}
+
+/// `Player.removePenaltyItem`: every row of the object id.
+pub(super) async fn delete_item_restore(db: &DatabaseConnection, object_id: i32) {
+    warn_err(
+        entity::item_restore::Entity::delete_many()
+            .filter(entity::item_restore::Column::ObjectId.eq(object_id))
+            .exec(db)
+            .await,
+    );
+}
+
+/// `setOwnerId(0)` + `updateDatabase(true)` on one item row.
+pub(super) async fn orphan_item(db: &DatabaseConnection, object_id: i32) {
+    warn_err(
+        entity::items::Entity::update_many()
+            .col_expr(entity::items::Column::OwnerId, 0.into())
+            .filter(entity::items::Column::ObjectId.eq(object_id))
+            .exec(db)
+            .await,
+    );
+}

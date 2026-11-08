@@ -158,6 +158,7 @@ async fn char_data_of(
         let achievement_box = load_achievement_box(db, object_id).await;
         let hunt_pass = load_hunt_pass(db, account).await;
         let prisoner = load_prisoner(db, object_id).await;
+        let item_restore = load_item_restore(db, object_id).await;
         let shortcuts_by_index = load_shortcuts(db, object_id).await;
         let macros = load_macros(db, object_id).await;
         let friends = load_friends(db, object_id).await;
@@ -232,6 +233,7 @@ async fn char_data_of(
             achievement_box,
             hunt_pass,
             prisoner,
+            item_restore,
             access_level: row.accesslevel.unwrap_or(0),
             noble: row.nobless == 1,
             subclasses,
@@ -558,6 +560,26 @@ async fn load_hunt_pass(db: &DatabaseConnection, account: &str) -> Option<crate:
         sayha_used: r.sayha_points_used,
         reward_alert: r.unclaimed_reward != 0,
     })
+}
+
+/// `restoreItemPenaltyList`: `SELECT * FROM item_restore WHERE ownerId=?`,
+/// no order, so the table's own.
+async fn load_item_restore(
+    db: &DatabaseConnection,
+    owner_id: i32,
+) -> Vec<crate::db::ItemRestoreRow> {
+    entity::item_restore::Entity::find()
+        .filter(entity::item_restore::Column::OwnerId.eq(owner_id))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| crate::db::ItemRestoreRow {
+            object_id: r.object_id,
+            killer_obj: r.killer_obj,
+            date_lost: r.date_lost,
+        })
+        .collect()
 }
 
 /// `PrisonManager.loadPrisonerFromDB`'s row.

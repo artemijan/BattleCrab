@@ -324,6 +324,7 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
                         .into_iter()
                         .chain(b.warehouse.to_rows())
                         .chain(b.freight.to_rows())
+                        .chain(b.penalty_items.to_rows())
                         .chain(b.pet_inventory.to_rows())
                         .collect(),
                     skills: b

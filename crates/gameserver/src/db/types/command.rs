@@ -903,6 +903,22 @@ pub enum DbCommand {
         owner_id: i32,
         items: Vec<ItemRow>,
     },
+    /// `Player.addPenaltyItem`'s `INSERT INTO item_restore`.
+    InsertItemRestore {
+        owner_id: i32,
+        object_id: i32,
+        date_lost: String,
+        killer_obj: i32,
+    },
+    /// `Player.removePenaltyItem`'s `DELETE FROM item_restore WHERE objectId=?`.
+    DeleteItemRestore {
+        object_id: i32,
+    },
+    /// `item.setOwnerId(0); item.updateDatabase(true)`: the oldest penalty
+    /// item, pushed out of a full list, left in the table with no owner.
+    OrphanItem {
+        object_id: i32,
+    },
     /// Replace the `loc = 'MAIL'` item rows of one message (delete-then-insert,
     /// the house style for a whole container).
     StoreMailItems {

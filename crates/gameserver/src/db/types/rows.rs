@@ -140,6 +140,15 @@ pub struct HuntPassRow {
     pub reward_alert: bool,
 }
 
+/// An `item_restore` row (Java `ItemPenaltyHolder`'s table).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ItemRestoreRow {
+    pub object_id: i32,
+    pub killer_obj: i32,
+    /// `dateLost`, as the DATETIME text.
+    pub date_lost: String,
+}
+
 /// A `prisoners` row (Java `PrisonManager`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct PrisonerRow {

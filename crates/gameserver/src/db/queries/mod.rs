@@ -58,14 +58,15 @@ pub(crate) const VISUAL_ID_VAR: &str = "visualId";
 pub(crate) const VISUAL_STONE_VAR: &str = "visualAppearanceStoneId";
 
 /// The `items` locations a character's load reads and its save rewrites:
-/// the inventory, the warehouse, freight and the pet's bag. Java restores
+/// the inventory, the warehouse, freight, the penalty bag and the pet's bag. Java restores
 /// each container by its own location; rows a character owns elsewhere
 /// (mail attachments, world exchange listings) belong to those systems.
-pub(crate) const CHARACTER_ITEM_LOCS: [&str; 6] = [
+pub(crate) const CHARACTER_ITEM_LOCS: [&str; 7] = [
     "INVENTORY",
     "PAPERDOLL",
     "WAREHOUSE",
     "FREIGHT",
+    "PENALTY",
     "PET",
     "PET_EQUIP",
 ];

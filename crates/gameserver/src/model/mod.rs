@@ -816,6 +816,8 @@ pub struct PlayerData {
     pub inventory: Inventory,
     pub warehouse: inventory::Warehouse,
     pub freight: inventory::Freight,
+    /// The penalty bag and its `item_restore` list.
+    pub penalty_items: inventory::PenaltyItems,
     pub skills: SkillBook,
     /// Enchant sub-levels per skill id (`character_skills.skill_sub_level`).
     pub skill_enchants: components::skills::SkillEnchants,
