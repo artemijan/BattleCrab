@@ -142,3 +142,55 @@ pub fn ex_list_party_matching_waiting_room(total: usize, players: &[WaitingPlaye
     }
     w.into_bytes()
 }
+
+/// `ExPartyRoomAnnounce`'s room, as its leader advertises it.
+pub struct RoomAnnounceView<'a> {
+    pub leader_name: &'a str,
+    pub title: &'a str,
+    pub server_id: i32,
+    pub room_id: i32,
+    pub min_level: i32,
+    pub max_level: i32,
+    pub member_count: i32,
+    pub pledge_class: i32,
+    pub castle_id: i32,
+    pub chat_background: i32,
+}
+
+/// `ExPartyRoomAnnounce`: the bare id when the sender has no room.
+pub fn ex_party_room_announce(room: Option<&RoomAnnounceView>) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_PARTY_ROOM_ANNOUNCE);
+    let Some(r) = room else {
+        return w.into_bytes();
+    };
+    w.write_sized_string(r.leader_name);
+    w.write_sized_string(r.title);
+    w.write_i32(r.server_id); // nWorldID
+    w.write_i32(r.server_id); // nMasterServerID
+    w.write_i32(r.room_id);
+    w.write_i32(r.min_level);
+    w.write_i32(r.max_level);
+    w.write_i32(r.member_count);
+    w.write_i32(r.pledge_class);
+    w.write_i32(r.castle_id);
+    w.write_i32(0); // cEventEmblemID
+    w.write_i32(r.chat_background);
+    w.into_bytes()
+}
+
+/// `ExRequestPartyMatchingHistory`: (title, leader) per entry.
+pub fn ex_party_matching_room_history<'a>(
+    history: impl ExactSizeIterator<Item = &'a (String, String)>,
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_PARTY_MATCHING_ROOM_HISTORY);
+    w.write_i32(history.len() as i32);
+    for (title, leader) in history {
+        w.write_string(title);
+        w.write_string(leader);
+    }
+    w.into_bytes()
+}

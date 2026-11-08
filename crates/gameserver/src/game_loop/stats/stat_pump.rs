@@ -34,6 +34,7 @@ pub(crate) fn run(world: &mut World, object_id: i32) {
         .remove_component::<StatPumpPending>(&object_id);
     crate::game_loop::character::combat_power::refresh(world, object_id);
     crate::game_loop::character::magic_lamp::on_stats_recomputed(world, object_id);
+    crate::game_loop::character::status_bonus::on_stats_recomputed(world, object_id);
     crate::game_loop::skills::effects::pump_stat_triggers(world, object_id);
     // `PlayerStat.onRecalculateStats`' tail.
     if crate::game_loop::skills::effects::has_any_abnormal(

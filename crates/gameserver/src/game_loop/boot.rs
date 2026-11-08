@@ -38,6 +38,10 @@ pub(super) fn boot(world: &mut World) {
     bot_report::schedule_initial_points_reset(world);
     restart::schedule_server_restart(world);
     crate::game_loop::upkeep::shutdown::start_precautionary(world);
+    // Java `GameServer`: `PartyMatchingHistoryTable.getInstance()`.
+    let _ = world
+        .db
+        .send(crate::db::DbCommand::LoadPartyMatchingHistory);
     // Grand bosses spawn once their data lands — the `grandboss_data` table
     // arrives asynchronously as `DbEvent::GrandBossesLoaded`, so the boss
     // scripts' `on_grand_bosses_loaded` runs from that handler, not here
@@ -129,4 +133,9 @@ pub(super) fn shutdown_flush(world: &mut World) {
     crate::game_loop::events::black_coupon::store_me(world);
     // `Shutdown` → `PrisonManager.savePrisoners()`.
     crate::game_loop::character::prison::store_on_shutdown(world);
+    // `Shutdown` → `PartyMatchingHistoryTable.storeMe()`.
+    let rows = world.matching_rooms.history.iter().cloned().collect();
+    let _ = world
+        .db
+        .send(crate::db::DbCommand::StorePartyMatchingHistory { rows });
 }

@@ -138,6 +138,11 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             );
             world.store_history = rows;
         }
+        DbEvent::PartyMatchingHistoryLoaded { rows } => {
+            for (title, leader) in rows {
+                world.matching_rooms.add_room_history(title, leader);
+            }
+        }
         DbEvent::GachaHistoryLoaded { rows } => {
             crate::game_loop::events::unique_gacha::on_history_loaded(world, rows);
         }

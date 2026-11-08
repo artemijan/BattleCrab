@@ -291,3 +291,39 @@ fn the_large_clan_crest_is_mirrored_onto_online_members() {
         "the member now carries the large crest"
     );
 }
+
+/// `RequestSetPledgeCrestPreset`/`RequestGetPledgeCrestPreset`: a level-3
+/// clan's leader sets or clears a preset emblem; the get echoes its ids.
+#[test]
+fn pledge_crest_presets_set_clear_and_echo() {
+    let (mut world, _db_rx, _link_rx) = quest_test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let _b_rx = ingame_player(&mut world, 2, 3003, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001, 3003]);
+    let body = |kind: i32, emblem: i32| pledge_crest_query_body(kind, emblem);
+
+    clans::handle_set_pledge_crest_preset(&mut world, 1, &body(1, 7));
+    assert_eq!(world.clans[&5000].crest_id, 0, "below level 3");
+    world.clans.get_mut(&5000).unwrap().level = 3;
+    clans::handle_set_pledge_crest_preset(&mut world, 2, &body(1, 7));
+    assert_eq!(world.clans[&5000].crest_id, 0, "only the leader");
+    clans::handle_set_pledge_crest_preset(&mut world, 1, &body(1, 7));
+    assert_eq!(world.clans[&5000].crest_id, 7);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Player>(&3003)
+            .unwrap()
+            .clan_crest_id,
+        7
+    );
+    clans::handle_set_pledge_crest_preset(&mut world, 1, &body(0, 0));
+    assert_eq!(world.clans[&5000].crest_id, 0);
+
+    drain(&mut a_rx);
+    clans::handle_get_pledge_crest_preset(&world, 1, &body(5000, 9));
+    assert_eq!(
+        drain(&mut a_rx),
+        vec![server_packets::get_pledge_crest_preset(5000, 9)]
+    );
+}

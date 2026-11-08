@@ -1106,6 +1106,11 @@ pub mod sm_ids {
     pub const YOU_ARE_NOT_IN_THE_GLOBAL_SUPPORT_CHAT: i16 = 745;
     /// `Say2`'s olympiad gate — every channel, no GM exemption.
     pub const YOU_CANNOT_CHAT_WHILE_PARTICIPATING_IN_THE_OLYMPIAD: i16 = 4172;
+    /// `RequestNewInvitePartyInquiry`'s chat-ban answer.
+    pub const YOU_ARE_NOT_ALLOWED_TO_CHAT_WITH_A_CONTACT_WHILE_A_CHATTING_BLOCK_IS_IMPOSED: i16 =
+        1354;
+    /// `RequestNewInvitePartyInquiry`'s observer answer.
+    pub const YOU_CANNOT_CHAT_WHILE_IN_THE_SPECTATOR_MODE: i16 = 932;
     // World chat (`handlers/chathandlers/ChatWorld`). The quota line's text
     // names 18:30 while this server resets at 06:30 UTC — that string is the
     // client's, not a claim the port makes; see `game_loop::social::chat::world_chat`.

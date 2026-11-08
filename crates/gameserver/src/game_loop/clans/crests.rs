@@ -66,6 +66,66 @@ fn refresh_clan_crest_on_members(world: &mut World, clan_id: i32) {
     }
 }
 
+/// `Clan.changeClanCrest`: the old crest's bitmap dropped, the new id set and
+/// written, every online member's UserInfo rebroadcast.
+fn change_clan_crest(world: &mut World, clan_id: i32, crest_id: i32) {
+    let old = world.clans.get(&clan_id).map_or(0, |c| c.crest_id);
+    if old != 0 {
+        remove_crest(world, old);
+    }
+    if let Some(c) = world.clans.get_mut(&clan_id) {
+        c.crest_id = crest_id;
+    }
+    let _ = world
+        .db
+        .send(DbCommand::UpdateClanCrest { clan_id, crest_id });
+    refresh_clan_crest_on_members(world, clan_id);
+}
+
+/// `RequestSetPledgeCrestPreset` (0xD0:0x267): a level-3 clan's leader picks
+/// one of the client's preset emblems (type 1) or clears it (type 0). The
+/// emblem id goes in as the crest id, with no bitmap behind it; the old
+/// crest's bitmap is dropped as for any change.
+pub(crate) fn handle_set_pledge_crest_preset(world: &mut World, client_id: u32, body: &[u8]) {
+    let mut r = PacketReader::new(body);
+    let (Some(emblem_type), Some(emblem)) = (r.read_i32(), r.read_i32()) else {
+        return;
+    };
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let Some((clan_id, _, _)) = clan_membership(world, player) else {
+        return;
+    };
+    let Some(clan) = world.clans.get(&clan_id) else {
+        return;
+    };
+    if clan.level < 3 || clan.leader_id != player {
+        return;
+    }
+    match emblem_type {
+        0 => change_clan_crest(world, clan_id, 0),
+        1 => change_clan_crest(world, clan_id, emblem),
+        _ => {}
+    }
+}
+
+/// `RequestGetPledgeCrestPreset` (0xD0:0x268): the ids are echoed back.
+pub(crate) fn handle_get_pledge_crest_preset(world: &World, client_id: u32, body: &[u8]) {
+    let mut r = PacketReader::new(body);
+    let (Some(clan_id), Some(emblem_id)) = (r.read_i32(), r.read_i32()) else {
+        return;
+    };
+    if world.player_oid(client_id).is_none() {
+        return;
+    }
+    send_to_client(
+        world,
+        client_id,
+        crate::network::server_packets::get_pledge_crest_preset(clan_id, emblem_id),
+    );
+}
+
 fn read_crest_data(r: &mut PacketReader, length: i32) -> Option<Vec<u8>> {
     if length > 0 {
         r.read_bytes(length as usize).map(|d| d.to_vec())
@@ -128,16 +188,7 @@ pub(crate) fn handle_request_set_pledge_crest(world: &mut World, client_id: u32,
     };
     if data.is_empty() {
         if clan.crest_id != 0 {
-            let old = clan.crest_id;
-            remove_crest(world, old);
-            if let Some(c) = world.clans.get_mut(&clan_id) {
-                c.crest_id = 0;
-            }
-            let _ = world.db.send(DbCommand::UpdateClanCrest {
-                clan_id,
-                crest_id: 0,
-            });
-            refresh_clan_crest_on_members(world, clan_id);
+            change_clan_crest(world, clan_id, 0);
             send_sm_with(world, player, sm_ids::THE_CLAN_MARK_HAS_BEEN_DELETED, &[]);
         }
         return;
@@ -152,13 +203,7 @@ pub(crate) fn handle_request_set_pledge_crest(world: &mut World, client_id: u32,
         return;
     }
     let crest_id = create_crest(world, &data, clan::CREST_TYPE_PLEDGE);
-    if let Some(c) = world.clans.get_mut(&clan_id) {
-        c.crest_id = crest_id;
-    }
-    let _ = world
-        .db
-        .send(DbCommand::UpdateClanCrest { clan_id, crest_id });
-    refresh_clan_crest_on_members(world, clan_id);
+    change_clan_crest(world, clan_id, crest_id);
     send_sm_with(
         world,
         player,

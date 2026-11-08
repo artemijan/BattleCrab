@@ -51,10 +51,6 @@ const UNWRITTEN_TABLES: &[(&str, &str)] = &[
         "olympiad_fights",
         "per-match history rows; the port keeps no fight log",
     ),
-    (
-        "party_matching_history",
-        "party-matching history is post-Interlude",
-    ),
     ("posts", "BBS forums — as above"),
     ("topic", "BBS forums — as above"),
 ];

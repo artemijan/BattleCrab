@@ -1282,6 +1282,9 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32, body: &[u8])
     pvp::update_pvp_title_and_color(world, object_id, false);
     // Re-apply / lift jail (Java `JailHandler.onPlayerLogin`, G31).
     crate::game_loop::moderation::punishment::on_enter_world(world, client_id, object_id);
+    // `calculateStatIncreaseSkills`, which Java asks for right after the
+    // burst's `EtcStatusUpdate`; the pass runs a second out either way.
+    crate::game_loop::character::status_bonus::calculate_stat_increase_skills(world, object_id);
     // Unread-mail badge + the "you have mail" notice (G30).
     crate::game_loop::mail::on_enter_world(world, object_id);
     // Then `if (!getPremiumItemList().isEmpty()) ExNotifyPremiumItem`.

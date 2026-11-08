@@ -507,3 +507,102 @@ fn the_elixir_handler_counts_and_caps() {
     items::handle_use_item(&mut world, CID, &use_item_body(9103));
     assert_eq!(elixirs(&world), 6, "ELIXIR_USAGE_LIMIT raises it");
 }
+
+/// `ExSetStatusBonus`/`ExResetStatusBonus` and the stat-increase skills.
+#[test]
+fn status_bonus_points_move_base_stats_and_stat_skills() {
+    use crate::game_loop::character::status_bonus;
+    use crate::model::components::player::{ELIXIRS_AVAILABLE, PlayerVariables};
+    use crate::model::components::skills::OptionSkills;
+    use crate::model::components::stats::BaseStats;
+    use crate::model::skill::target::OperateType;
+    let (mut world, mut rx) = world();
+    for level in 1..=3 {
+        world.data.skill_data.insert_for_test(Skill {
+            id: 45191,
+            level,
+            operate_type: OperateType::Passive,
+            ..Default::default()
+        });
+    }
+    world
+        .objects
+        .add_components(&PLAYER, PlayerVariables::default());
+    let body = |str_: i16| {
+        let mut w = PacketWriter::new();
+        for v in [0, 0, str_, 0, 0, 0, 0, 0] {
+            w.write_i16(v);
+        }
+        w.into_bytes()
+    };
+    let str_of = |w: &World| w.objects.get_component::<BaseStats>(&PLAYER).unwrap().str_;
+    let skill = |w: &World| {
+        w.objects
+            .get_component::<OptionSkills>(&PLAYER)
+            .and_then(|o| o.0.get(&45191).copied())
+    };
+    let base = str_of(&world);
+
+    status_bonus::handle_set_status_bonus(&mut world, CID, &body(1));
+    assert_eq!(str_of(&world), base, "under level 76 there are no points");
+
+    set_level(&mut world, PLAYER, 76);
+    status_bonus::handle_set_status_bonus(&mut world, CID, &body(2));
+    assert_eq!(str_of(&world), base, "one point at 76");
+    status_bonus::handle_set_status_bonus(&mut world, CID, &body(1));
+    assert_eq!(str_of(&world), base + 1);
+    status_bonus::handle_set_status_bonus(&mut world, CID, &body(1));
+    assert_eq!(
+        str_of(&world),
+        base + 2,
+        "STAT_POINTS is never written, so the allowance comes back"
+    );
+
+    world
+        .objects
+        .get_component_mut::<PlayerVariables>(&PLAYER)
+        .unwrap()
+        .set_int(ELIXIRS_AVAILABLE, 100);
+    let to_sixty = (60 - str_of(&world)) as i16;
+    status_bonus::handle_set_status_bonus(&mut world, CID, &body(to_sixty));
+    assert_eq!(str_of(&world), 60);
+    advance_ticks(&mut world, crate::scheduler::ms_to_ticks(1000));
+    assert_eq!(skill(&world), Some(1), "STR 60 is the first tier");
+    status_bonus::handle_set_status_bonus(&mut world, CID, &body(30));
+    advance_ticks(&mut world, crate::scheduler::ms_to_ticks(1000));
+    assert_eq!(skill(&world), Some(3), "STR 90 is the third");
+
+    drain(&mut rx);
+    status_bonus::handle_reset_status_bonus(&mut world, CID);
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::NOT_ENOUGH_MONEY_TO_USE_THE_FUNCTION
+    ));
+    give_item(
+        &mut world,
+        PLAYER,
+        9201,
+        crate::data::item_data::ADENA_ID,
+        10_000_000,
+    );
+    give_item(
+        &mut world,
+        PLAYER,
+        9202,
+        crate::data::item_data::LCOIN_ID,
+        700,
+    );
+    status_bonus::handle_reset_status_bonus(&mut world, CID);
+    assert_eq!(str_of(&world), base);
+    assert_eq!(
+        crate::game_loop::character::inventory::count_of(
+            &world,
+            PLAYER,
+            crate::data::item_data::LCOIN_ID
+        ),
+        0,
+        "over 25 points costs 700 L-Coin"
+    );
+    advance_ticks(&mut world, crate::scheduler::ms_to_ticks(1000));
+    assert_eq!(skill(&world), None);
+}

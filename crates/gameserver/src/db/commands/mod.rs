@@ -857,6 +857,13 @@ pub(crate) async fn run(
                 let _ = event_tx.send(DbEvent::GachaHistoryLoaded { rows });
             }
             DbCommand::StoreGachaHistory { rows } => commerce::store_gacha_history(&db, rows).await,
+            DbCommand::LoadPartyMatchingHistory => {
+                let rows = super::load_party_matching_history(&db).await;
+                let _ = event_tx.send(DbEvent::PartyMatchingHistoryLoaded { rows });
+            }
+            DbCommand::StorePartyMatchingHistory { rows } => {
+                social::store_party_matching_history(&db, rows).await
+            }
             DbCommand::DeleteItemsByItemId { item_id } => {
                 commerce::delete_items_by_item_id(&db, item_id).await
             }

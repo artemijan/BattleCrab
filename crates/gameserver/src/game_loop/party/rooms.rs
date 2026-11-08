@@ -281,6 +281,12 @@ pub(crate) fn handle_request_party_match_list(world: &mut World, client_id: u32,
             );
             world.matching_rooms.remove_from_waiting_list(player);
             set_in_room_flag(world, player, true);
+            let leader_name = crate::game_loop::helpers::player_name_or_empty(world, player);
+            let title = world
+                .matching_rooms
+                .get(room_id)
+                .map_or_else(String::new, |r| r.title.clone());
+            world.matching_rooms.add_room_history(title, leader_name);
             broadcast_user_info(world, player);
 
             // Java's `onRoomCreation`: the room list, then the "created" SM.
@@ -794,4 +800,77 @@ pub(crate) fn on_party_invite_accepted(world: &mut World, requestor: i32, joiner
         return;
     };
     add_member(world, room_id, joiner);
+}
+
+/// `PlayerVariables.ACTIVE_CHARACTER_STYLE + CHAT_BACKGROUND`.
+const CHAT_BACKGROUND_STYLE: &str = "ACTIVE_CHARACTER_STYLE_CHAT_BACKGROUND";
+
+/// `RequestPartyMatchingAnnounce` (0xD0:0x2D4): the sender's room advertised
+/// to every online player who does not block them, the sender included. With
+/// no room the packet goes out bare, as Java's `writeImpl` returns early.
+pub(crate) fn handle_party_matching_announce(world: &mut World, client_id: u32) {
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let room = world.matching_rooms.room_of(player).map(|r| {
+        let leader = r.leader;
+        let (pledge_class, clan_id) = world
+            .objects
+            .get_component::<Player>(&leader)
+            .map_or((0, 0), |p| (i32::from(p.pledge_class), p.clan_id));
+        (
+            player_name_or_empty(world, leader),
+            r.title.clone(),
+            r.id,
+            r.min_level,
+            r.max_level,
+            r.member_count(),
+            pledge_class,
+            world.clans.get(&clan_id).map_or(0, |c| c.castle_id),
+            crate::game_loop::helpers::player_var_int(world, leader, CHAT_BACKGROUND_STYLE, 0),
+        )
+    });
+    let view = room.as_ref().map(
+        |(
+            leader_name,
+            title,
+            room_id,
+            min_level,
+            max_level,
+            members,
+            pledge_class,
+            castle_id,
+            bg,
+        )| {
+            server_packets::RoomAnnounceView {
+                leader_name,
+                title,
+                server_id: world.login.server_id.unwrap_or_default(),
+                room_id: *room_id,
+                min_level: *min_level,
+                max_level: *max_level,
+                member_count: *members,
+                pledge_class: *pledge_class,
+                castle_id: *castle_id,
+                chat_background: *bg,
+            }
+        },
+    );
+    let packet = server_packets::ex_party_room_announce(view.as_ref());
+    for oid in crate::game_loop::social::chat::online_players(world) {
+        if !crate::game_loop::social::chat::block_list::is_blocked(world, oid, player) {
+            send(world, oid, packet.clone());
+        }
+    }
+}
+
+/// `RequestPartyMatchingHistory` (0xD0:0x11E): the last rooms' titles and
+/// leaders.
+pub(crate) fn handle_party_matching_history(world: &mut World, client_id: u32) {
+    if world.player_oid(client_id).is_none() {
+        return;
+    }
+    let packet =
+        server_packets::ex_party_matching_room_history(world.matching_rooms.history.iter());
+    crate::game_loop::helpers::send_to_client(world, client_id, packet);
 }

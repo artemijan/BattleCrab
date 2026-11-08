@@ -894,3 +894,14 @@ pub fn ex_enemy_kill_log(
     }
     w.into_bytes()
 }
+
+/// `GetPledgeCrestPreset`: the clan and emblem ids the client asked about.
+pub fn get_pledge_crest_preset(clan_id: i32, emblem_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_GET_PLEDGE_CREST_PRESET);
+    w.write_i32(1);
+    w.write_i32(clan_id);
+    w.write_i32(emblem_id);
+    w.into_bytes()
+}

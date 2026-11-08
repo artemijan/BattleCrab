@@ -187,6 +187,21 @@ pub(crate) async fn load_item_transactions(
 /// LIMIT 110`, over every character (Java's quirk: the oldest 110 rolls of
 /// the whole server, not each character's latest). A null column reads 0,
 /// as `ResultSet.getInt` does.
+/// `PartyMatchingHistoryTable`'s `ORDER BY id DESC LIMIT 100`.
+pub(crate) async fn load_party_matching_history(db: &DatabaseConnection) -> Vec<(String, String)> {
+    use entity::party_matching_history::{Column, Entity};
+    use models::sea_orm::{QueryOrder, QuerySelect};
+    Entity::find()
+        .order_by_desc(Column::Id)
+        .limit(100)
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| (r.title.unwrap_or_default(), r.leader.unwrap_or_default()))
+        .collect()
+}
+
 pub(crate) async fn load_gacha_history(
     db: &DatabaseConnection,
 ) -> Vec<super::super::GachaHistoryRow> {

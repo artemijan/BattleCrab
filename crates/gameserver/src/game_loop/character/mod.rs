@@ -34,6 +34,7 @@ pub(in crate::game_loop) mod reco;
 pub(crate) mod relics;
 pub(crate) mod revenge;
 pub(in crate::game_loop) mod sit_stand;
+pub(crate) mod status_bonus;
 pub(crate) mod subclass;
 pub(crate) mod subjugation;
 pub(crate) mod training_camp;

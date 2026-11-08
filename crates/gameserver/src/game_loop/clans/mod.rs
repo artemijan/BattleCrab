@@ -69,9 +69,10 @@ pub(crate) use clan_skills::{
 #[cfg(test)]
 pub(crate) use clan_skills::{give_residential_skills, remove_residential_skills};
 pub(crate) use crests::{
-    handle_request_ally_crest, handle_request_ex_pledge_crest_large,
-    handle_request_ex_set_pledge_crest_large, handle_request_pledge_crest,
-    handle_request_set_ally_crest, handle_request_set_pledge_crest,
+    handle_get_pledge_crest_preset, handle_request_ally_crest,
+    handle_request_ex_pledge_crest_large, handle_request_ex_set_pledge_crest_large,
+    handle_request_pledge_crest, handle_request_set_ally_crest, handle_request_set_pledge_crest,
+    handle_set_pledge_crest_preset,
 };
 pub(crate) use membership::{
     add_clan_member, handle_clan_ask_join_by_name, handle_clan_dissolve_task, handle_dissolve_clan,

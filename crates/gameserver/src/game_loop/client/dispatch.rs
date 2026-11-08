@@ -722,6 +722,31 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_OPEN_HTML => {
             crate::game_loop::character::pc_cafe::handle_open_html(world, client_id, ex_body)
         }
+        exop::EX_PARTY_MATCHING_ROOM_HISTORY => {
+            crate::game_loop::party::rooms::handle_party_matching_history(world, client_id)
+        }
+        exop::EX_PARTY_ROOM_ANNOUNCE => {
+            crate::game_loop::party::rooms::handle_party_matching_announce(world, client_id)
+        }
+        exop::EX_REQUEST_INVITE_PARTY => {
+            crate::game_loop::party::invite::handle_new_invite_party_inquiry(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_SET_PLEDGE_CREST_PRESET => {
+            crate::game_loop::clans::handle_set_pledge_crest_preset(world, client_id, ex_body)
+        }
+        exop::EX_GET_PLEDGE_CREST_PRESET => {
+            crate::game_loop::clans::handle_get_pledge_crest_preset(world, client_id, ex_body)
+        }
+        exop::EX_SET_STATUS_BONUS => {
+            crate::game_loop::character::status_bonus::handle_set_status_bonus(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_RESET_STATUS_BONUS => {
+            crate::game_loop::character::status_bonus::handle_reset_status_bonus(world, client_id)
+        }
         exop::EX_MULTI_SELL_LIST => {
             crate::game_loop::commerce::multisell::handle_multisell_list(world, client_id, ex_body)
         }

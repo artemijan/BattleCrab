@@ -478,6 +478,17 @@ pub struct WeightPenalty {
 #[derive(Component, Debug, Clone, Copy, Default)]
 pub struct StatPumpPending;
 
+/// `Player._statIncreaseSkillTask`: a stat-increase skill pass is on its way
+/// (`game_loop::character::status_bonus`).
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct StatIncreaseSkillPending;
+
+/// The final STR, INT, DEX, WIT, CON and MEN the last stat refold left, so a
+/// refold that moves one of them asks for a stat-increase skill pass, as
+/// Java's `broadcastModifiedStats` does on a changed `STAT_*`.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct StatIncreaseSeen(pub [i32; 6]);
+
 /// Which `CombatPowerHolder` counter an equipped item was added to. Java
 /// picks it on each add and each remove from the item as it stands then, so
 /// an item ensouled or blessed while worn leaves from a different counter

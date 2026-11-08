@@ -297,7 +297,13 @@ impl Player {
         // `UserInfo` already carries them; `compose_base_stats` is the same
         // sum for every later recompute.
         let sets = game_loop::items::armor_sets::set_stat_sums_for(&data.armor_sets, &inventory);
-        let mut base_stats = crate::model::stat_finalize::compose_base_stats_from(&t, &hs, &sets);
+        let variables = components::player::PlayerVariables(c.variables.iter().cloned().collect());
+        let mut base_stats = crate::model::stat_finalize::compose_base_stats_from(
+            &t,
+            &hs,
+            &sets,
+            crate::model::stat_finalize::stat_points(&variables),
+        );
         // No buffs are active at load; the enter-world clan-skill / passive
         // pass recomputes these through `recompute_max_vitals` once buffs land.
         let no_mods = StatModifiers::default();
@@ -684,7 +690,7 @@ impl Player {
             skill_enchants,
             henna,
             recipe_book,
-            variables: components::player::PlayerVariables(c.variables.iter().cloned().collect()),
+            variables,
             pets: components::summons::PlayerPets(
                 c.pets
                     .iter()

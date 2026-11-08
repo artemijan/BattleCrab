@@ -726,6 +726,12 @@ pub(crate) fn create_cc_room(world: &mut World, leader: i32, party_id: u32) {
     );
     world.matching_rooms.remove_from_waiting_list(leader);
     super::rooms::set_in_room_flag(world, leader, true);
+    let leader_name = crate::game_loop::helpers::player_name_or_empty(world, leader);
+    let title = world
+        .matching_rooms
+        .get(room_id)
+        .map_or_else(String::new, |r| r.title.clone());
+    world.matching_rooms.add_room_history(title, leader_name);
     crate::game_loop::character::player_info::broadcast_user_info(world, leader);
     // `onRoomCreation` (SM 3000) + `notifyNewMember`'s new-player half.
     send_sm(

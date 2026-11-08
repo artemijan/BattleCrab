@@ -1003,6 +1003,15 @@ pub enum DbCommand {
     /// `character_gacha_history` by `receive_time`, across every character.
     /// Replies with [`super::event::DbEvent::GachaHistoryLoaded`].
     LoadGachaHistory,
+    /// `PartyMatchingHistoryTable`'s restore: the newest 100 rows, newest
+    /// first. Replies with
+    /// [`super::event::DbEvent::PartyMatchingHistoryLoaded`].
+    LoadPartyMatchingHistory,
+    /// `PartyMatchingHistoryTable.storeMe`: every row deleted, then the
+    /// history inserted as (title, leader) in order.
+    StorePartyMatchingHistory {
+        rows: Vec<(String, String)>,
+    },
     /// `UniqueGachaManager.storeGachaHistory`: the entries not stored yet,
     /// each inserted; one hitting the primary key is logged.
     StoreGachaHistory {

@@ -158,6 +158,8 @@ pub enum DbEvent {
     ItemTransactionsLoaded {
         rows: Vec<crate::db::ItemTransactionRow>,
     },
+    /// The reply to [`super::command::DbCommand::LoadPartyMatchingHistory`].
+    PartyMatchingHistoryLoaded { rows: Vec<(String, String)> },
     /// The reply to [`super::command::DbCommand::LoadGachaHistory`].
     GachaHistoryLoaded {
         rows: Vec<crate::db::GachaHistoryRow>,

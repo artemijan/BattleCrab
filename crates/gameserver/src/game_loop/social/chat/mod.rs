@@ -463,7 +463,7 @@ fn map_region_loc_id(world: &World, oid: i32) -> i32 {
         .map_or(0, |pos| world.data.map_region.loc_id_at(pos.x, pos.y))
 }
 
-fn online_players(world: &World) -> Vec<i32> {
+pub(crate) fn online_players(world: &World) -> Vec<i32> {
     world
         .clients
         .values()

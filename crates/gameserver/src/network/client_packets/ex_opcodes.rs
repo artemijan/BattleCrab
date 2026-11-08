@@ -71,6 +71,20 @@ pub const EX_CREATE_PLEDGE: u16 = 0x14F;
 pub const EX_INTERACT_MODIFY: u16 = 0x161;
 /// `ExOpenHtml`.
 pub const EX_OPEN_HTML: u16 = 0x166;
+/// `RequestPartyMatchingHistory`.
+pub const EX_PARTY_MATCHING_ROOM_HISTORY: u16 = 0x11E;
+/// `RequestNewInvitePartyInquiry`.
+pub const EX_REQUEST_INVITE_PARTY: u16 = 0x221;
+/// `RequestSetPledgeCrestPreset`.
+pub const EX_SET_PLEDGE_CREST_PRESET: u16 = 0x267;
+/// `RequestGetPledgeCrestPreset`.
+pub const EX_GET_PLEDGE_CREST_PRESET: u16 = 0x268;
+/// `RequestPartyMatchingAnnounce`.
+pub const EX_PARTY_ROOM_ANNOUNCE: u16 = 0x2D4;
+/// `ExSetStatusBonus`.
+pub const EX_SET_STATUS_BONUS: u16 = 0x194;
+/// `ExResetStatusBonus`.
+pub const EX_RESET_STATUS_BONUS: u16 = 0x195;
 /// `RequestMultisellList`.
 pub const EX_MULTI_SELL_LIST: u16 = 0x1A1;
 /// `ExSaveItemAnnounceSetting`.

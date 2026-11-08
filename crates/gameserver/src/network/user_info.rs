@@ -11,7 +11,7 @@ use commons::network::PacketWriter;
 
 use crate::data::GameData;
 use crate::enums::UserInfoType;
-use crate::model::components::player::{ELIXIRS_AVAILABLE, STAT_POINT_KEYS};
+use crate::model::components::player::ELIXIRS_AVAILABLE;
 use crate::model::inventory::PaperdollSlot;
 use crate::model::stat_finalize::finalize;
 use crate::model::stats::Stat;
@@ -412,7 +412,10 @@ pub fn user_info(
     // STAT_POINTS — the usable points (one per level past 75, plus the
     // elixirs), then the points spent per stat, twice.
     let var = |key| v.variables.map_or(0, |vars| vars.get_int(key, 0));
-    let spent = STAT_POINT_KEYS.map(var);
+    let spent = v
+        .variables
+        .map(crate::model::stat_finalize::stat_points)
+        .unwrap_or_default();
     let elixirs = var(ELIXIRS_AVAILABLE);
     w.write_i16(UserInfoType::StatPoints.block_length() as i16);
     w.write_i16(if p.level < 76 {

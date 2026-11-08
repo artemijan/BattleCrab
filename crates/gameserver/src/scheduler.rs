@@ -355,6 +355,13 @@ pub enum ScheduledTask {
     StatPump {
         object_id: i32,
     },
+    /// `Player.calculateStatIncreaseSkills`' 1 s task. One at a time per
+    /// player: [`StatIncreaseSkillPending`] marks one in flight.
+    ///
+    /// [`StatIncreaseSkillPending`]: crate::model::components::stats::StatIncreaseSkillPending
+    StatIncreaseSkills {
+        object_id: i32,
+    },
     /// `Player._onlineTimeUpdateTask`: a minute of clan online time. `seq`
     /// must match the player's `online_time_seq` or the firing is stale.
     ClanOnlineTime {

@@ -518,3 +518,24 @@ pub(super) async fn delete_premium_item(db: &DatabaseConnection, char_id: i32, i
             .await,
     );
 }
+
+/// `PartyMatchingHistoryTable.storeMe`: the table emptied, then each entry
+/// inserted in the history's order.
+pub(super) async fn store_party_matching_history(
+    db: &DatabaseConnection,
+    rows: Vec<(String, String)>,
+) {
+    use entity::party_matching_history::{ActiveModel, Entity};
+    warn_err(Entity::delete_many().exec(db).await);
+    for (title, leader) in rows {
+        warn_err(
+            Entity::insert(ActiveModel {
+                title: Set(Some(title)),
+                leader: Set(Some(leader)),
+                ..Default::default()
+            })
+            .exec(db)
+            .await,
+        );
+    }
+}

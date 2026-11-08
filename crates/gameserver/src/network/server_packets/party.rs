@@ -310,3 +310,31 @@ pub fn ex_divide_adena_done(
     w.write_string(distributor);
     w.into_bytes()
 }
+
+/// `ExRequestNewInvitePartyInquiry`'s fields.
+pub struct InvitePartyInquiryView<'a> {
+    pub name: &'a str,
+    pub req_type: u8,
+    pub say_type: u8,
+    pub rank_grade: u8,
+    /// Written as a byte, as Java's `writeByte(int)` truncates it.
+    pub castle_id: i32,
+    pub busy: bool,
+    pub object_id: i32,
+}
+
+/// `ExRequestNewInvitePartyInquiry`: a "looking for a party" line.
+pub fn ex_request_new_invite_party_inquiry(v: &InvitePartyInquiryView) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_REQUEST_INVITE_PARTY);
+    w.write_sized_string(v.name);
+    w.write_u8(v.req_type);
+    w.write_u8(v.say_type);
+    w.write_u8(v.rank_grade);
+    w.write_u8(v.castle_id as u8);
+    w.write_u8(u8::from(v.busy));
+    w.write_i32(0); // chat background
+    w.write_i32(v.object_id);
+    w.into_bytes()
+}

@@ -754,3 +754,11 @@ pub const EX_RESPONSE_CRYSTALITEM_INFO: i16 = 0xE4;
 pub const EX_NOTIFY_PREMIUM_ITEM: i16 = 0x86;
 /// `ExGetPremiumItemList`.
 pub const EX_PREMIUM_ITEM_LIST: i16 = 0x87;
+/// `ExPartyMatchingRoomHistory` (`EX_PARTY_MATCHING_ROOM_HISTORY`).
+pub const EX_PARTY_MATCHING_ROOM_HISTORY: i16 = 0x1A8;
+/// `ExRequestNewInvitePartyInquiry` (`EX_REQUEST_INVITE_PARTY`).
+pub const EX_REQUEST_INVITE_PARTY: i16 = 0x2DF;
+/// `GetPledgeCrestPreset`.
+pub const EX_GET_PLEDGE_CREST_PRESET: i16 = 0x335;
+/// `ExPartyRoomAnnounce`.
+pub const EX_PARTY_ROOM_ANNOUNCE: i16 = 0x3BE;

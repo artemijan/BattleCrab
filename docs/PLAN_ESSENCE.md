@@ -5913,11 +5913,32 @@ re-runs the census line it closes):
        - the census no longer lists the table.
      - `helpers::is_processing_transaction` replaces the blessing and enchant
        copies.
-   - Next: 3i, the party and clan stragglers:
-     - `ExRequestInviteParty` (0x221);
-     - party room announce (0x2D4) and history (0x11E);
-     - clan crest presets (0x267/0x268);
-     - the status bonus (0x194/0x195).
+   - 3i. Done (E13.3i, 2026-11-08): the party and clan stragglers and the
+     status bonus.
+     - `game_loop::character::status_bonus` ports `ExSetStatusBonus` (0x194),
+       `ExResetStatusBonus` (0x195) and `calculateStatIncreaseSkills`.
+       - `compose_base_stats` now adds the `STAT_STR` … `STAT_MEN` points, as
+         `BaseStatFinalizer` does; before, spent points moved nothing.
+       - Nothing writes `STAT_POINTS`, so each request may spend the whole
+         allowance again, as in Java.
+       - Skills 45191–45196 follow the final stats in a 1 s pass. A refold
+         that moves a base stat asks for one from the stat pump; EnterWorld
+         and both requests ask too.
+     - `RequestPartyMatchingHistory` (0x11E), `RequestPartyMatchingAnnounce`
+       (0x2D4) and `PartyMatchingHistoryTable`: the last 100 rooms, loaded at
+       boot newest first and appended (each restart reverses the order, as
+       in Java), stored at shutdown. The census no longer lists the table.
+     - `RequestNewInvitePartyInquiry` (0x221): Java's checks; only general,
+       shout, clan and trade go out, and an unranked player is sent as
+       grade 2.
+     - `RequestSet/GetPledgeCrestPreset` (0x267/0x268). `Clan.changeClanCrest`
+       is now one function, so replacing a crest also drops the old bitmap,
+       which the crest set used to skip.
+   - Next: 3j, the party room packets' leftover Interlude scoping
+     (`server_packets::party_room`): the instance-time blocks of
+     `ExPartyRoomMember` and `ExListPartyMatchingWaitingRoom`, and
+     `ListPartyWaiting`'s two trailing counts, to Essence's layout. Then the
+     attribute change and cancel group (0x23, 0x32, 0xB3–0xB5).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

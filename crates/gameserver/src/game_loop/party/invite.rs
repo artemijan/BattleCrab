@@ -12,6 +12,7 @@ use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_action_failed;
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::helpers::send_to_player;
+use crate::model::Player;
 use crate::model::components::social::PartyRef;
 use crate::model::components::social::PendingRequest;
 use crate::model::components::social::RequestKind;
@@ -505,5 +506,131 @@ pub(crate) fn handle_request_answer_join_party(world: &mut World, client_id: u32
 
     if let Some(party) = world.parties.get_mut(&party_id) {
         party.pending_invitation = false;
+    }
+}
+
+/// `RequestNewInvitePartyInquiry` (0xD0:0x221): a "looking for a party" (type
+/// 0) or "looking for a channel" (type 1) line on a chat channel.
+///
+/// As Java writes it: the read maps only 0, 1, 3, 4 and 8 to a channel, and
+/// party (3) then fails the channel test, so only general, shout, clan and
+/// trade go out; its alliance branch can never be reached. The ten-second
+/// gate is the mail flood protector's. An unranked player (rank 0) passes
+/// `rank <= 30` and is sent as grade 2.
+pub(crate) fn handle_new_invite_party_inquiry(world: &mut World, client_id: u32, body: &[u8]) {
+    use crate::game_loop::helpers;
+    let mut r = commons::network::PacketReader::new(body);
+    let (Some(req_type), Some(say_type)) = (r.read_u8(), r.read_u8()) else {
+        return;
+    };
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    if crate::game_loop::moderation::punishment::is_chat_banned(world, player) {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_ARE_NOT_ALLOWED_TO_CHAT_WITH_A_CONTACT_WHILE_A_CHATTING_BLOCK_IS_IMPOSED,
+        );
+        return;
+    }
+    if !crate::game_loop::client::flood::gate(
+        world,
+        client_id,
+        crate::config::flood_protector::FloodAction::SendMail,
+    ) {
+        return;
+    }
+    if world.cfg.general.jail_disable_chat
+        && world
+            .objects
+            .get_component::<Player>(&player)
+            .is_some_and(|p| p.jailed && !p.is_gm(&world.data))
+    {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::CHATTING_IS_CURRENTLY_PROHIBITED);
+        return;
+    }
+    if crate::game_loop::olympiad::in_match(world, player) {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_CANNOT_CHAT_WHILE_PARTICIPATING_IN_THE_OLYMPIAD,
+        );
+        return;
+    }
+    // GENERAL, SHOUT, CLAN, TRADE.
+    if !matches!(say_type, 0 | 1 | 4 | 8) {
+        return;
+    }
+    let party = world
+        .objects
+        .get_component::<PartyRef>(&player)
+        .map(|r| r.0);
+    match req_type {
+        0 if party.is_some() => return,
+        1 if party.is_none_or(|id| {
+            !world.parties.get(&id).is_some_and(|p| p.is_leader(player))
+                || super::command_channel::cc_id_of_party(world, id).is_some()
+        }) =>
+        {
+            return;
+        }
+        _ => {}
+    }
+    let observing = crate::game_loop::space::observation::is_observing(world, player)
+        || crate::game_loop::olympiad::is_observing(world, player);
+    if say_type != 4 && observing {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_CANNOT_CHAT_WHILE_IN_THE_SPECTATOR_MODE,
+        );
+        return;
+    }
+    let clan_id = world
+        .objects
+        .get_component::<Player>(&player)
+        .map_or(0, |p| p.clan_id);
+    if say_type == 4 && !world.clans.contains_key(&clan_id) {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_ARE_NOT_IN_A_CLAN);
+        return;
+    }
+    let rank = world.char_ranking.global_rank(player);
+    let name = player_name_or_empty(world, player);
+    let busy = crate::game_loop::space::timed_hunting::in_timed_hunting_zone(world, player)
+        || crate::game_loop::combat::pvp::is_in_siege(world, player)
+        || world
+            .objects
+            .get_component::<Player>(&player)
+            .is_some_and(|p| p.registered_on_event);
+    let packet = server_packets::ex_request_new_invite_party_inquiry(
+        &server_packets::InvitePartyInquiryView {
+            name: &name,
+            req_type,
+            say_type,
+            rank_grade: match rank {
+                1 => 1,
+                ..=30 => 2,
+                31..=100 => 3,
+                _ => 0,
+            },
+            castle_id: world.clans.get(&clan_id).map_or(0, |c| c.castle_id),
+            busy,
+            object_id: player,
+        },
+    );
+    match say_type {
+        1 | 8 => world.broadcast_to_all_online(&packet),
+        0 => {
+            send_to_player(world, player, packet.clone());
+            for oid in helpers::visible_players_in_range(
+                world,
+                player,
+                world.cfg.character.alt_party_range,
+            ) {
+                send_to_player(world, oid, packet.clone());
+            }
+        }
+        _ => crate::game_loop::clans::broadcast_to_clan(world, clan_id, &packet),
     }
 }
