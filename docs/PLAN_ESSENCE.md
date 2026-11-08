@@ -6014,7 +6014,22 @@ re-runs the census line it closes):
        needs comes only from the `EnchantAttribute` handler, and no item uses
        it.
      - `SmParam::ElementName` (`TYPE_ELEMENT_NAME`, 9).
-   - Next: 3m, shuttles (0x7F–0x82) and airships (0x20, 0x35).
+   - 3m. Done (E13.3m, 2026-11-08): the Interlude ferries are gone.
+     - The Essence dist has no `vehicles/*` scripts, so nothing calls
+       `BoatManager.getNewBoat` and no boat ever sails. The port had spawned
+       the four Interlude ferries (Talking–Gludin, Giran–Talking, the
+       Innadril tour, Rune–Primeval) at boot, with their shouts and fares.
+       They are removed.
+     - The boat engine stays, since it is Java's `Boat` and the vehicle
+       packets reach it. `spawn_boat` is `getNewBoat` and now carries its
+       `AllowBoat` gate. Only tests register routes.
+     - Airships are inert the same way. `AirShipManager` builds none, since
+       no script calls `getNewAirShip` and no clan airship row can be
+       written. `MoveToLocationInAirShip` (0x20) and `MoveToLocationAirShip`
+       (0x35) are ported as Java runs them with no airship: the first sends
+       `ActionFailed` (or, for a zero-length walk, nothing, because Java
+       throws), and the second returns.
+   - Next: 3n, the Magmeld shuttles (`ShuttleData`, `ShuttleEngine`, 0x7F–0x82).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

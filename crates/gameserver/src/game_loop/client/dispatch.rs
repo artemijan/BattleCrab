@@ -701,6 +701,12 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
                 world, client_id, ex_body,
             )
         }
+        exop::EX_MOVE_TO_LOCATION_IN_AIRSHIP => {
+            crate::game_loop::space::boats::handle_move_in_airship(world, client_id, ex_body)
+        }
+        exop::EX_MOVE_TO_LOCATION_AIRSHIP => {
+            crate::game_loop::space::boats::handle_move_airship(world, client_id, ex_body)
+        }
         exop::EX_REQUEST_BASE_ATTRIBUTE_CANCEL => {
             crate::game_loop::items::attribute::handle_remove_item_attribute(
                 world, client_id, ex_body,

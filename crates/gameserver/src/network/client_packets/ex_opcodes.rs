@@ -632,3 +632,7 @@ pub const EX_CHANGE_ATTRIBUTE_ITEM: u16 = 0xB3;
 pub const EX_REQUEST_CHANGE_ATTRIBUTE: u16 = 0xB4;
 /// `RequestChangeAttributeCancel`.
 pub const EX_CHANGE_ATTRIBUTE_CANCEL: u16 = 0xB5;
+/// `MoveToLocationInAirShip`.
+pub const EX_MOVE_TO_LOCATION_IN_AIRSHIP: u16 = 0x20;
+/// `MoveToLocationAirShip`.
+pub const EX_MOVE_TO_LOCATION_AIRSHIP: u16 = 0x35;

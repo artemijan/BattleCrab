@@ -388,8 +388,8 @@ pub struct World {
     pub starting_adena: i64,
     /// Static game data (templates, experience table, …).
     pub data: GameData,
-    /// Ferry route definitions (waypoints + dock schedules), registered by
-    /// `boats::spawn_boats` at boot (tests register synthetic routes). `Boat`
+    /// Ferry route definitions (waypoints + dock schedules). The dist has
+    /// none; only tests register routes. `Boat`
     /// components and boat scheduler tasks refer to these by `RouteId`.
     pub boat_routes: crate::model::boat::BoatRoutes,
     /// Geodata queries (LOS, walkability, heights). Constructed empty

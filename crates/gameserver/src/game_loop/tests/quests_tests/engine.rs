@@ -485,7 +485,7 @@ fn ferry_ride_board_travel_disembark() {
 
     let (mut world, _db, _l) = quest_test_world();
     let route = world.boat_routes.register(ride_route);
-    let boat = crate::game_loop::space::boats::spawn_boat(&mut world, route);
+    let boat = crate::game_loop::space::boats::spawn_boat(&mut world, route).unwrap();
     let _rx = ingame_player(&mut world, 1, 3001, 1000, 1000, -3600); // standing on dock A
 
     let ppos = |w: &World| -> (i32, i32) {

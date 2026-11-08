@@ -1,23 +1,21 @@
-//! Boat ferry engine (G24.5) — Java `model/actor/instance/Boat` +
-//! `data/scripts/vehicles/*`. A ferry spawns and sails its route, snapping to
-//! each waypoint and broadcasting `VehicleDeparture` (a move order the client
-//! interpolates) / `VehicleInfo` (its authoritative position). At a dock it
-//! anchors for a dwell — a staged schedule (`DockSchedule`) of `CreatureSay`
-//! announcements ending in departure — during which players can board/disembark
-//! and ride along. All four Interlude ferries (`BoatTalkingGludin`,
-//! `BoatGiranTalking`, `BoatInnadrilTour`, `BoatRunePrimeval`) run with their
-//! real announced cadences (the three point-to-point routes anchor 10 minutes;
-//! Rune↔Primeval anchors 3). On departure each harbor collects the boat-ticket
-//! fare (`payForRide`): riders holding the ticket have one consumed, ticketless
-//! stowaways are told so and put ashore. Riders can walk around on deck
-//! (`MoveToLocationInVehicle`), staying at their relative seat as the boat sails.
-//! While under way it shouts the retail "the ferry will arrive in ~N minutes"
-//! announcements (`DockSchedule.voyage`, scheduled at departure).
+//! The boat engine: Java's `Boat`, `BoatManager.getNewBoat` and the parts
+//! of the `vehicles/*` scripts a route needs. A ferry spawns and sails its
+//! route, snapping to each waypoint and broadcasting `VehicleDeparture` (a
+//! move order the client interpolates) and `VehicleInfo` (its position). At a
+//! dock it anchors for a dwell: a staged schedule (`DockSchedule`) of
+//! `CreatureSay` announcements ending in departure, while players board,
+//! disembark and ride along. On departure the harbor collects its fare
+//! (`payForRide`): a rider with the ticket has one taken, and a stowaway is
+//! told so and put ashore. Riders walk on deck (`MoveToLocationInVehicle`)
+//! and keep their seat as the boat sails. Under way it shouts its "arriving in
+//! ~N minutes" lines (`DockSchedule.voyage`).
 //!
-//! SKIP(census): the busy-dock delay messages (`dockBusy`/`BUSY_*`) are
-//! omitted — this dist runs one boat per route, so a harbor is never occupied
-//! by another vehicle and Java's `dockBusy` branch is unreachable. Revive only
-//! if a second boat ever shares a dock.
+//! The Essence dist has no `vehicles/*` scripts, so nothing calls
+//! `getNewBoat` and no boat ever exists. The four Interlude ferries this
+//! engine used to sail are gone; only tests register routes.
+//!
+//! SKIP(census): the busy-dock delay messages (`dockBusy`/`BUSY_*`) are not
+//! ported. They need a second boat sharing a dock, and no route exists.
 
 use crate::enums::ChatType;
 use crate::game_loop::character::inventory::send_inventory_update;
@@ -34,361 +32,27 @@ use crate::game_loop::helpers::send_sm_bare_to_player;
 use crate::game_loop::net::broadcast;
 use crate::scheduler::ms_to_ticks;
 
-fn vp(x: i32, y: i32, z: i32, move_speed: i32, rotation_speed: i32) -> boat::VehiclePathPoint {
-    boat::VehiclePathPoint {
-        x,
-        y,
-        z,
-        move_speed,
-        rotation_speed,
-        dock: false,
-        schedule: None,
-    }
-}
-
-/// A harbor waypoint with a staged departure-announcement schedule, by index
-/// into the route's `schedules`. (Every harbor on the four Interlude ferries
-/// has one; a dock without a schedule would fall back to a silent `DWELL_MS`
-/// dwell.)
-fn dka(
-    x: i32,
-    y: i32,
-    z: i32,
-    move_speed: i32,
-    rotation_speed: i32,
-    schedule: u16,
-) -> boat::VehiclePathPoint {
-    boat::VehiclePathPoint {
-        x,
-        y,
-        z,
-        move_speed,
-        rotation_speed,
-        dock: true,
-        schedule: Some(schedule),
-    }
-}
-
-/// Fallback dwell for a harbor with no announcement schedule. Every Interlude
-/// ferry dock has one, so this only applies to synthetic/test routes.
+/// Fallback dwell for a harbor with no announcement schedule.
 const DWELL_MS: u64 = 60_000;
 
 /// The `CreatureSay` sender id every ferry uses for its announcements (Java
 /// passes `801` to every `new CreatureSay(ChatType.BOAT, 801, …)`).
 const BOAT_CHAR_ID: i32 = 801;
 
-/// One dwell stage: shout `messages`, then wait `then_ms`.
-fn stage(messages: &[u32], then_ms: u64) -> boat::DwellStage {
-    boat::DwellStage {
-        messages: messages.to_vec(),
-        then_ms,
-    }
-}
-
-/// A literal shout table in owned `DockSchedule.voyage` form.
-fn shouts(list: &[(u64, &[u32])]) -> Vec<(u64, Vec<u32>)> {
-    list.iter()
-        .map(|&(delay, ids)| (delay, ids.to_vec()))
-        .collect()
-}
-
-/// The standard 10-minute harbor dwell shared by the Talking/Gludin/Giran
-/// ferries (Java `case` cadence 5 min → 4 min → 40 s → 20 s): the "arrived"
-/// lines, then the 5-minute / 1-minute / "leaving soon" warnings, then the
-/// "leaving now" shout after which the ferry departs.
-fn ten_minute_dwell(
-    fare: boat::Fare,
-    voyage: &[(u64, &[u32])],
-    arrival: &[u32],
-    leave_5min: &[u32],
-    leave_1min: &[u32],
-    leaving_soon: &[u32],
-    leaving_now: &[u32],
-) -> boat::DockSchedule {
-    boat::DockSchedule {
-        char_id: BOAT_CHAR_ID,
-        fare,
-        voyage: shouts(voyage),
-        stages: vec![
-            stage(arrival, 300_000),
-            stage(leave_5min, 240_000),
-            stage(leave_1min, 40_000),
-            stage(leaving_soon, 20_000),
-            stage(leaving_now, 0),
-        ],
-    }
-}
-
-/// The 3-minute dwell of the Rune ↔ Primeval ferry (Java `BoatRunePrimeval`):
-/// the "arrived" lines, then after 3 minutes the "now departing" shout + depart.
-fn three_minute_dwell(fare: boat::Fare, arrival: &[u32], leaving: &[u32]) -> boat::DockSchedule {
-    boat::DockSchedule {
-        char_id: BOAT_CHAR_ID,
-        fare,
-        voyage: Vec::new(), // Rune↔Primeval makes no in-transit announcements
-        stages: vec![stage(arrival, 180_000), stage(leaving, 0)],
-    }
-}
-
-/// A boat-ticket fare (`payForRide(itemId, 1, oustX, oustY, oustZ)`).
-const fn fare(ticket_item_id: i32, oust_x: i32, oust_y: i32, oust_z: i32) -> boat::Fare {
-    boat::Fare {
-        ticket_item_id,
-        oust_x,
-        oust_y,
-        oust_z,
-    }
-}
-
-// In-transit "arriving in ~N minutes" shouts, `(delay_from_departure, [ids])`.
-const V_TALKING_TO_GLUDIN: &[(u64, &[u32])] =
-    &[(300_000, &[1159]), (600_000, &[1160]), (840_000, &[1161])];
-const V_GLUDIN_TO_TALKING: &[(u64, &[u32])] =
-    &[(150_000, &[1191]), (450_000, &[1192]), (690_000, &[1193])];
-const V_GIRAN_TO_TALKING: &[(u64, &[u32])] = &[
-    (0, &[1162]),
-    (250_000, &[1163]),
-    (550_000, &[1164]),
-    (790_000, &[1165]),
-];
-const V_TALKING_TO_GIRAN: &[(u64, &[u32])] = &[
-    (200_000, &[1166]),
-    (500_000, &[1167]),
-    (800_000, &[1168]),
-    (1_100_000, &[1169]),
-    (1_340_000, &[1170]),
-];
-const V_INNADRIL_TOUR: &[(u64, &[u32])] = &[
-    (650_000, &[1171]),
-    (950_000, &[1172]),
-    (1_250_000, &[1173]),
-    (1_550_000, &[1174]),
-    (1_790_000, &[1175]),
-];
-
-/// The Talking Island ↔ Gludin ferry (Java `BoatTalkingGludin`), all legs
-/// flattened into one cycle: Talking → Gludin dock → Gludin → Talking dock.
-/// 983 = "make haste to board".
-fn talking_gludin() -> boat::RouteDef {
-    let gludin = ten_minute_dwell(
-        fare(1075, -90015, 150422, -3610),
-        V_GLUDIN_TO_TALKING,
-        &[986, 987],
-        &[988],
-        &[989, 983],
-        &[990],
-        &[991],
-    ); // leaves for Talking
-    let talking = ten_minute_dwell(
-        fare(1074, -96777, 258970, -3623),
-        V_TALKING_TO_GLUDIN,
-        &[979, 980],
-        &[981],
-        &[982, 983],
-        &[984],
-        &[985],
-    ); // leaves for Gludin
-    boat::RouteDef {
-        waypoints: vec![
-            vp(-121385, 261660, -3610, 180, 800),
-            vp(-127694, 253312, -3610, 200, 800),
-            vp(-129274, 237060, -3610, 250, 800),
-            vp(-114688, 139040, -3610, 200, 800),
-            vp(-109663, 135704, -3610, 180, 800),
-            vp(-102151, 135704, -3610, 180, 800),
-            vp(-96686, 140595, -3610, 180, 800),
-            vp(-95686, 147718, -3610, 180, 800),
-            vp(-95686, 148718, -3610, 180, 800),
-            vp(-95686, 149718, -3610, 150, 800),
-            dka(-95686, 150514, -3610, 150, 800, 0), // Gludin dock
-            vp(-95686, 155514, -3610, 180, 800),
-            vp(-95686, 185514, -3610, 250, 800),
-            vp(-60136, 238816, -3610, 200, 800),
-            vp(-60520, 259609, -3610, 180, 1800),
-            vp(-65344, 261460, -3610, 180, 1800),
-            vp(-83344, 261560, -3610, 180, 1800),
-            vp(-88344, 261660, -3610, 180, 1800),
-            vp(-92344, 261660, -3610, 150, 1800),
-            vp(-94242, 261659, -3610, 150, 1800),
-            dka(-96622, 261660, -3610, 150, 1800, 1), // Talking dock
-        ],
-        schedules: vec![gludin, talking],
-    }
-}
-
-/// Giran <-> Talking Island ferry (`BoatGiranTalking`) — no "make haste" line.
-fn giran_talking() -> boat::RouteDef {
-    let talking = ten_minute_dwell(
-        fare(3945, -96777, 258970, -3623),
-        V_TALKING_TO_GIRAN,
-        &[979, 993],
-        &[994],
-        &[995],
-        &[996],
-        &[997],
-    ); // leaves for Giran
-    let giran = ten_minute_dwell(
-        fare(3946, 46763, 187041, -3451),
-        V_GIRAN_TO_TALKING,
-        &[992, 987],
-        &[988],
-        &[989],
-        &[990],
-        &[991],
-    ); // leaves for Talking
-    boat::RouteDef {
-        waypoints: vec![
-            vp(51914, 189023, -3610, 150, 800),
-            vp(60567, 189789, -3610, 150, 800),
-            vp(63732, 197457, -3610, 200, 800),
-            vp(63732, 219946, -3610, 250, 800),
-            vp(62008, 222240, -3610, 250, 1200),
-            vp(56115, 226791, -3610, 250, 1200),
-            vp(40384, 226432, -3610, 300, 800),
-            vp(37760, 226432, -3610, 300, 800),
-            vp(27153, 226791, -3610, 300, 800),
-            vp(12672, 227535, -3610, 300, 800),
-            vp(-1808, 228280, -3610, 300, 800),
-            vp(-22165, 230542, -3610, 300, 800),
-            vp(-42523, 235205, -3610, 300, 800),
-            vp(-68451, 259560, -3610, 250, 800),
-            vp(-70848, 261696, -3610, 200, 800),
-            vp(-83344, 261610, -3610, 200, 800),
-            vp(-88344, 261660, -3610, 180, 800),
-            vp(-92344, 261660, -3610, 180, 800),
-            vp(-94242, 261659, -3610, 150, 800),
-            dka(-96622, 261660, -3610, 150, 800, 0), // Talking dock (→ Giran)
-            vp(-113925, 261660, -3610, 150, 800),
-            vp(-126107, 249116, -3610, 180, 800),
-            vp(-126107, 234499, -3610, 180, 800),
-            vp(-126107, 219882, -3610, 180, 800),
-            vp(-109414, 204914, -3610, 180, 800),
-            vp(-92807, 204914, -3610, 180, 800),
-            vp(-80425, 216450, -3610, 250, 800),
-            vp(-68043, 227987, -3610, 250, 800),
-            vp(-63744, 231168, -3610, 250, 800),
-            vp(-60844, 231369, -3610, 250, 1800),
-            vp(-44915, 231369, -3610, 200, 800),
-            vp(-28986, 231369, -3610, 200, 800),
-            vp(8233, 207624, -3610, 200, 800),
-            vp(21470, 201503, -3610, 180, 800),
-            vp(40058, 195383, -3610, 180, 800),
-            vp(43022, 193793, -3610, 150, 800),
-            vp(45986, 192203, -3610, 150, 800),
-            dka(48950, 190613, -3610, 150, 800, 1), // Giran dock (→ Talking)
-        ],
-        schedules: vec![talking, giran],
-    }
-}
-
-/// Innadril scenic tour (`BoatInnadrilTour`) — a single-harbor loop, free
-/// passage (ticket id 0).
-fn innadril_tour() -> boat::RouteDef {
-    let innadril = ten_minute_dwell(
-        fare(0, 107092, 219098, -3952),
-        V_INNADRIL_TOUR,
-        &[998],
-        &[999],
-        &[1000],
-        &[1001],
-        &[1002],
-    );
-    boat::RouteDef {
-        waypoints: vec![
-            vp(105129, 226240, -3610, 150, 800),
-            vp(90604, 238797, -3610, 150, 800),
-            vp(74853, 237943, -3610, 150, 800),
-            vp(68207, 235399, -3610, 150, 800),
-            vp(63226, 230487, -3610, 150, 800),
-            vp(61843, 224797, -3610, 150, 800),
-            vp(61822, 203066, -3610, 150, 800),
-            vp(59051, 197685, -3610, 150, 800),
-            vp(54048, 195298, -3610, 150, 800),
-            vp(41609, 195687, -3610, 150, 800),
-            vp(35821, 200284, -3610, 150, 800),
-            vp(35567, 205265, -3610, 150, 800),
-            vp(35617, 222471, -3610, 150, 800),
-            vp(37932, 226588, -3610, 150, 800),
-            vp(42932, 229394, -3610, 150, 800),
-            vp(74324, 245231, -3610, 150, 800),
-            vp(81872, 250314, -3610, 150, 800),
-            vp(101692, 249882, -3610, 150, 800),
-            vp(107907, 256073, -3610, 150, 800),
-            vp(112317, 257133, -3610, 150, 800),
-            vp(126273, 255313, -3610, 150, 800),
-            vp(128067, 250961, -3610, 150, 800),
-            vp(128520, 238249, -3610, 150, 800),
-            vp(126428, 235072, -3610, 150, 800),
-            vp(121843, 234656, -3610, 150, 800),
-            vp(120096, 234268, -3610, 150, 800),
-            vp(118572, 233046, -3610, 150, 800),
-            vp(117671, 228951, -3610, 150, 800),
-            vp(115936, 226540, -3610, 150, 800),
-            vp(113628, 226240, -3610, 150, 800),
-            vp(111300, 226240, -3610, 150, 800),
-            dka(111264, 226240, -3610, 150, 800, 0), // Innadril dock
-        ],
-        schedules: vec![innadril],
-    }
-}
-
-/// Rune <-> Primeval Isle ferry (`BoatRunePrimeval`). 1620 = "Welcome to Rune
-/// Harbor".
-fn rune_primeval() -> boat::RouteDef {
-    let primeval = three_minute_dwell(fare(8924, 10447, -24982, -3664), &[1988, 1991], &[1990]); // leaves for Rune
-    let rune = three_minute_dwell(fare(8925, 34513, -38009, -3640), &[1620, 1989], &[1992]); // leaves for Primeval
-    boat::RouteDef {
-        waypoints: vec![
-            vp(32750, -39300, -3610, 180, 800),
-            vp(27440, -39328, -3610, 250, 1000),
-            vp(19616, -39360, -3610, 270, 1000),
-            vp(3840, -38528, -3610, 270, 1000),
-            vp(1664, -37120, -3610, 270, 1000),
-            vp(896, -34560, -3610, 180, 1800),
-            vp(832, -31104, -3610, 180, 180),
-            vp(2240, -29132, -3610, 150, 1800),
-            vp(4160, -27828, -3610, 150, 1800),
-            vp(5888, -27279, -3610, 150, 1800),
-            vp(7000, -27279, -3610, 150, 1800),
-            dka(10342, -27279, -3610, 150, 1800, 0), // Primeval dock (→ Rune)
-            vp(15528, -27279, -3610, 180, 800),
-            vp(22304, -29664, -3610, 290, 800),
-            vp(33824, -26880, -3610, 290, 800),
-            vp(38848, -21792, -3610, 240, 1200),
-            vp(43424, -22080, -3610, 180, 1800),
-            vp(44320, -25152, -3610, 180, 1800),
-            vp(40576, -31616, -3610, 250, 800),
-            vp(36819, -35315, -3610, 220, 800),
-            dka(34381, -37680, -3610, 220, 800, 1), // Rune dock (→ Primeval)
-        ],
-        schedules: vec![primeval, rune],
-    }
-}
-
-/// `BoatManager.load` — spawn the four Interlude ferries at boot and set them
-/// on their routes.
-pub(crate) fn spawn_boats(world: &mut World) {
-    // `BoatManager.load()` opens with `if (!Config.ALLOW_BOAT) return;` — the
-    // docks are never registered, so with it off no boat exists at all rather
-    // than existing and standing still.
+/// `BoatManager.getNewBoat` plus the script's first `executePath`: spawn one
+/// ferry docked at its last waypoint and set it sailing, returning the boat's
+/// object id. `None` with `AllowBoat` off, as Java returns `null`.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "Java's getNewBoat has no caller in the Essence dist"
+    )
+)]
+pub(crate) fn spawn_boat(world: &mut World, route: boat::RouteId) -> Option<i32> {
     if !world.cfg.general.allow_boat {
-        tracing::info!("BoatManager: disabled by AllowBoat.");
-        return;
+        return None;
     }
-    for def in [
-        talking_gludin(),
-        giran_talking(),
-        innadril_tour(),
-        rune_primeval(),
-    ] {
-        let route = world.boat_routes.register(def);
-        spawn_boat(world, route);
-    }
-}
-
-/// Spawn one ferry docked at its last waypoint and set it sailing; returns the
-/// boat's object id.
-pub(crate) fn spawn_boat(world: &mut World, route: boat::RouteId) -> i32 {
     let oid = world.next_npc_object_id;
     world.next_npc_object_id += 1;
     // Start at the last waypoint. If it's a harbor, anchor there (leg points at
@@ -424,7 +88,7 @@ pub(crate) fn spawn_boat(world: &mut World, route: boat::RouteId) -> i32 {
     } else {
         move_to_next(world, oid);
     }
-    oid
+    Some(oid)
 }
 
 /// The waypoint the ferry is currently sailing toward (or anchored at).
@@ -918,4 +582,41 @@ pub(crate) fn handle_move_in_vehicle(world: &mut World, client_id: u32, body: &[
         return;
     }
     move_in_vehicle(world, player, boat_oid, (tx, ty, tz), (ox, oy, oz));
+}
+
+/// `MoveToLocationInAirShip` (0xD0:0x20): a walk on an airship's deck. No
+/// airship exists in this dist (see the module doc), so every request ends
+/// before the walk.
+/// - A target equal to the origin answers `StopMoveInVehicle` from the
+///   player's in-vehicle position. That position is null for anyone who has
+///   never been aboard, which is everyone, so the packet throws as it is
+///   written and nothing arrives.
+/// - Every other request ends in `ActionFailed`: the bow, sitting and
+///   movement checks and the "not on an airship" check all send it.
+pub(crate) fn handle_move_in_airship(world: &mut World, client_id: u32, body: &[u8]) {
+    let mut r = commons::network::PacketReader::new(body);
+    let mut v = [0i32; 7];
+    for x in &mut v {
+        let Some(read) = r.read_i32() else {
+            return;
+        };
+        *x = read;
+    }
+    if world.player_oid(client_id).is_none() {
+        return;
+    }
+    if v[1..4] == v[4..7] {
+        return;
+    }
+    crate::game_loop::helpers::send_action_failed(world, client_id);
+}
+
+/// `MoveToLocationAirShip` (0xD0:0x35): a captain's steering command. With no
+/// airship, `isInAirShip()` is always false and the request returns.
+pub(crate) fn handle_move_airship(world: &mut World, client_id: u32, body: &[u8]) {
+    let mut r = commons::network::PacketReader::new(body);
+    if r.read_i32().is_none() || r.read_i32().is_none() {
+        return;
+    }
+    let _ = world.player_oid(client_id);
 }

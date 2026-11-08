@@ -8,7 +8,6 @@ use super::manor;
 use super::moderation::bot_report;
 use super::net;
 use super::olympiad;
-use super::space::boats;
 use super::upkeep::daily_tasks;
 use super::upkeep::restart;
 use crate::game_loop::items::ground_items;
@@ -46,7 +45,6 @@ pub(super) fn boot(world: &mut World) {
     // arrives asynchronously as `DbEvent::GrandBossesLoaded`, so the boss
     // scripts' `on_grand_bosses_loaded` runs from that handler, not here
     // where `world.grand_bosses` is still empty.
-    boats::spawn_boats(world);
     // Script-owned area NPCs (Toma is not in the spawn data — his script
     // places and relocates him).
     area::spawn_at_boot(world);

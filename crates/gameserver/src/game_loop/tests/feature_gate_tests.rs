@@ -82,26 +82,39 @@ fn allow_discard_item_off_refuses_the_drop_unless_gm() {
     }
 }
 
-/// `AllowBoat` (**True**) gates `BoatManager.load()`, so with it off no boat is
-/// registered at all — the ferries do not exist rather than existing and
-/// standing still.
+/// `AllowBoat` (**True**) gates `BoatManager.getNewBoat`: with it off no
+/// boat is made, with it on the route's ferry spawns.
 #[test]
-fn allow_boat_off_registers_no_ferries() {
+fn allow_boat_off_makes_no_boat() {
+    use crate::model::boat::{RouteDef, VehiclePathPoint};
+    let route = |world: &mut World| {
+        let point = |x| VehiclePathPoint {
+            x,
+            y: 0,
+            z: 0,
+            move_speed: 300,
+            rotation_speed: 0,
+            dock: false,
+            schedule: None,
+        };
+        world.boat_routes.register(RouteDef {
+            waypoints: vec![point(0), point(1000)],
+            schedules: Vec::new(),
+        })
+    };
     let (mut world, _rx) = gated_world();
     world.cfg.general.allow_boat = false;
-    crate::game_loop::space::boats::spawn_boats(&mut world);
+    let id = route(&mut world);
     assert_eq!(
-        world.objects.count::<Boat>(),
-        0,
-        "no boat exists with AllowBoat off"
+        crate::game_loop::space::boats::spawn_boat(&mut world, id),
+        None
     );
+    assert_eq!(world.objects.count::<Boat>(), 0);
 
     let (mut world, _rx) = gated_world();
-    crate::game_loop::space::boats::spawn_boats(&mut world);
-    assert!(
-        world.objects.count::<Boat>() > 0,
-        "…and the ferries are back with it on"
-    );
+    let id = route(&mut world);
+    assert!(crate::game_loop::space::boats::spawn_boat(&mut world, id).is_some());
+    assert_eq!(world.objects.count::<Boat>(), 1);
 }
 
 /// `AllowRefund` (**True**) has two Java sites, and only testing one would
