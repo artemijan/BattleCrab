@@ -59,7 +59,8 @@ fn heal_on_other_restores_hp_with_formula() {
 }
 
 /// The `Buy <listId>` bypass opens the buy window: the BUY tab (type 0,
-/// list id + adena + both products) and the SELL tab (type 1).
+/// list id + adena + both products), the SELL tab (type 1) and the castle
+/// tax tab (type 3), as `Merchant.showBuyWindow` sends them.
 #[test]
 fn buy_bypass_opens_buy_and_sell_tabs() {
     let (mut world, _db_rx, mut rx) = shop_world();
@@ -69,7 +70,7 @@ fn buy_bypass_opens_buy_and_sell_tabs() {
         .iter()
         .filter(|p| is_ex(p, crate::network::trade::EX_BUY_SELL_LIST))
         .collect();
-    assert_eq!(tabs.len(), 2, "buy + sell tab");
+    assert_eq!(tabs.len(), 3, "buy, sell and tax tabs");
     // BUY tab: type 0, money 1000, list id 3, then the product table.
     let buy = tabs[0];
     assert_eq!(i32::from_le_bytes(buy[3..7].try_into().unwrap()), 0);
@@ -77,6 +78,7 @@ fn buy_bypass_opens_buy_and_sell_tabs() {
     assert_eq!(i32::from_le_bytes(buy[15..19].try_into().unwrap()), 3);
     // SELL tab leads with type 1.
     assert_eq!(i32::from_le_bytes(tabs[1][3..7].try_into().unwrap()), 1);
+    assert_eq!(i32::from_le_bytes(tabs[2][3..7].try_into().unwrap()), 3);
 
     // A non-merchant NPC refuses the same bypass.
     add_test_npc(&mut world, NPC_OID + 1, 30002, "Folk", 5, 120, 0, 0);

@@ -88,7 +88,6 @@ use mounts::*;
 use pledge::*;
 use points::*;
 use premium::*;
-use quests::*;
 use skills::*;
 use spawn::*;
 use transforms::*;
@@ -606,8 +605,14 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_zones" | "admin_zone_check" => admin_zones(world, client_id, object_id),
         "admin_zone_visual" => admin_zone_visual(world, client_id, object_id, &args),
         "admin_zone_visual_clear" => admin_zone_visual_clear(world, client_id),
-        "admin_buy" => admin_buy(world, client_id, object_id, &args),
-        "admin_gmshop" => show_admin_html(world, client_id, "gmshops.htm"),
+        "admin_buy" => admin_buy(world, client_id, object_id, full),
+        // `command.equals("admin_gmshop")`: any argument and nothing shows.
+        "admin_gmshop" if full == "admin_gmshop" => {
+            show_admin_html(world, client_id, "gmshops.htm")
+        }
+        "admin_gmshop" => {}
+        "admin_multisell" => admin_multisell(world, client_id, object_id, full, false),
+        "admin_exc_multisell" => admin_multisell(world, client_id, object_id, full, true),
         // AdminPledge — the Game panel's "Clan Related" buttons (create / info /
         // setlevel / dismiss / rep), plus AdminClan's pending-leader listing.
         "admin_pledge" => admin_pledge(world, client_id, object_id, &args),
@@ -756,14 +761,15 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // `AdminShowQuests`' `//charquestmenu` edits a **player's** quest
         // states, `AdminQuest`'s `//show_quests` lists the scripts registered
         // on the current **target**.
-        "admin_charquestmenu" => admin_charquestmenu(world, client_id, object_id, &args),
+        "admin_charquestmenu" | "admin_setcharquest" => {
+            quests::admin_show_quests(world, client_id, object_id, full)
+        }
         "admin_quest_reload"
         | "admin_script_load"
         | "admin_script_unload"
         | "admin_script_dir"
         | "admin_show_quests"
         | "admin_quest_info" => quest_scripts::admin_quest(world, client_id, object_id, full),
-        "admin_setcharquest" => admin_setcharquest(world, client_id, &args),
         // Tail polish: tradeoff / cond overrides / quest info / clan halls /
         // reload.
         "admin_tradeoff" => admin_tradeoff(world, client_id, object_id, full),

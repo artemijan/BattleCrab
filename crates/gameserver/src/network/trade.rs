@@ -11,6 +11,26 @@ use crate::model::inventory::{Inventory, ItemInstance};
 const EX: u8 = 0xFE;
 pub const EX_BUY_SELL_LIST: i16 = 0xBB;
 
+/// `ExBuySellList.CASTLES`: the residences the tax tab reports (Giran,
+/// Goddard, Aden), in Java's order.
+pub const TAX_CASTLES: [i32; 3] = [3, 7, 5];
+
+/// `ExBuySellList()`, type 3 (`BUY_SELL_LIST_TAX`): each castle of
+/// [`TAX_CASTLES`] with its buy-tax percent (`percent`, 0 for a castle that
+/// doesn't exist, where Java catches the `NullPointerException`).
+pub fn ex_buy_sell_list_tax(percent: impl Fn(i32) -> i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(EX);
+    w.write_i16(EX_BUY_SELL_LIST);
+    w.write_i32(3);
+    w.write_i32(TAX_CASTLES.len() as i32);
+    for id in TAX_CASTLES {
+        w.write_i32(id);
+        w.write_i32(percent(id));
+    }
+    w.into_bytes()
+}
+
 /// Port of `serverpackets/BuyList` — the buy tab. Product entries reuse the
 /// `AbstractItemPacket.writeItem` layout with `ItemInfo(Product)`'s fixed
 /// fields (object id 0, count 0 = unlimited, nothing enchanted/equipped).

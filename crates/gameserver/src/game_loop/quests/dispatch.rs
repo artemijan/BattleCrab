@@ -1065,3 +1065,17 @@ pub(crate) fn notify_event(
         EventCall::Bypass(bypass) => script.event_bypass(&mut ctx, bypass),
     })
 }
+
+/// `player.getQuestState(script.getName())` worked from outside a script
+/// callback (the admin quest editor): `f` runs on the script's context for
+/// `player`, with no NPC.
+pub(crate) fn with_player_quest<R>(
+    world: &mut World,
+    player: i32,
+    script: Arc<dyn QuestScript>,
+    f: impl FnOnce(&mut QuestCtx<'_>) -> R,
+) -> R {
+    let client_id = helpers::client_for_player(world, player).unwrap_or(0);
+    let mut ctx = QuestCtx::new(world, client_id, player, 0, script);
+    f(&mut ctx)
+}

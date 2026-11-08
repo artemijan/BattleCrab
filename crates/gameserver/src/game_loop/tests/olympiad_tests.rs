@@ -954,7 +954,7 @@ fn equipment_reward_opens_the_multisell() {
             ingredient_multiplier: 1.0,
             product_multiplier: 1.0,
             entries: Vec::new(),
-            npcs_allowed: None,
+            npcs_allowed: Some([-1].into()),
         });
     add_test_npc(&mut world, 700, 31688, "Folk", 70, 0, 0, 0);
     let mut rx = ingame_player(&mut world, 1, 100, 0, 0, 0);

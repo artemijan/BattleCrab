@@ -575,7 +575,7 @@ fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
             }],
             stackable: false,
         }],
-        npcs_allowed: None,
+        npcs_allowed: Some([-1].into()),
     });
     // An *unpaired* row: the removal takes the by-item-id branch and so picks
     // the worn instance, which is the only copy.

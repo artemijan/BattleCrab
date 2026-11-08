@@ -258,12 +258,26 @@ pub(crate) fn show_buy_window_taxed(
             world.cfg.transmog.enabled,
         ),
     );
+    send_current_tax(world, client_id);
     // Java `Merchant.showBuyWindow` calls `setInventoryBlockingStatus(true)`
     // just before these sends. It runs after them here only because `list`
     // borrows `world.data` — and the ordering is unobservable, since the flag
     // gates the client's *next* packet, which cannot arrive until this handler
     // has returned.
     inventory::block_inventory(world, player);
+}
+
+/// The third `ExBuySellList` of a buy window, `new ExBuySellList()`: the
+/// current buy tax of the castles the client shows.
+pub(crate) fn send_current_tax(world: &World, client_id: u32) {
+    let packet = trade::ex_buy_sell_list_tax(|id| {
+        crate::game_loop::siege::treasury::tax_percent(
+            world,
+            id,
+            crate::game_loop::siege::treasury::TaxType::Buy,
+        )
+    });
+    helpers::send_to_client(world, client_id, packet);
 }
 
 /// Port of `clientpackets/RequestBuyItem.runImpl`, minus the karma gate and

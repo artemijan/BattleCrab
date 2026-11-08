@@ -10,8 +10,8 @@
 //! those siblings stay on the not-implemented path.
 
 use crate::data::zone_data::ZoneKind;
+use crate::game_loop::helpers::send_sys_message;
 use crate::game_loop::helpers::send_to_client;
-use crate::game_loop::helpers::{nth_arg, send_sys_message};
 use crate::game_loop::npc::doors;
 use crate::game_loop::space::position::maybe_position;
 use crate::model::components::space::ZoneFlags;
@@ -230,15 +230,25 @@ fn border_points(form: &crate::data::spawn_data::ZoneForm, out: &mut Vec<(i32, i
     }
 }
 
-/// `AdminShop`'s `//buy <buyListId>` — open a buy window for a merchant buy-list
-/// (admin path skips the npc-allowed check Java also bypasses).
-pub(super) fn admin_buy(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(list_id) = nth_arg::<i32>(args, 0) else {
+/// `AdminShop`'s `//buy <buyListId>` — `handleBuyRequest(command.substring(10))`.
+///
+/// Kept from Java: the bare `//buy` is the substring's
+/// `IndexOutOfBoundsException`, "Please specify buylist."; an id that doesn't
+/// parse is logged and looked up as `-1`; a missing list is only an
+/// `ActionFailed`. The window is a merchant's, untaxed and with no NPC check:
+/// the buy tab, the sell tab and the castle tax tab.
+pub(super) fn admin_buy(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    let Some(arg) = full.get(10..) else {
         send_sys_message(world, client_id, "Please specify buylist.");
         return;
     };
+    let list_id = arg.parse::<i32>().unwrap_or_else(|_| {
+        tracing::warn!("admin buylist failed:{arg}");
+        -1
+    });
     let Some(list) = world.data.buy_lists.get(list_id) else {
-        send_sys_message(world, client_id, &format!("Buylist {list_id} not found."));
+        tracing::warn!("no buylist with id:{list_id}");
+        crate::game_loop::helpers::send_action_failed(world, client_id);
         return;
     };
     let refund_items = crate::game_loop::commerce::shop::refund_items_of(world, object_id);
@@ -248,7 +258,6 @@ pub(super) fn admin_buy(world: &mut World, client_id: u32, object_id: i32, args:
     else {
         return;
     };
-    // Java `AdminShop`: `new BuyList(buyList, activeChar, 0)` — no castle tax.
     send_to_client(
         world,
         client_id,
@@ -272,6 +281,33 @@ pub(super) fn admin_buy(world: &mut World, client_id: u32, object_id: i32, args:
             crate::game_loop::servitor::active_pet_collar(world, object_id),
             world.cfg.transmog.enabled,
         ),
+    );
+    crate::game_loop::commerce::shop::send_current_tax(world, client_id);
+}
+
+/// `AdminShop`'s `//multisell <id>` and `//exc_multisell <id>`:
+/// `parseInt(command.substring(16 or 20).trim())`, both failures "Please
+/// specify multisell list ID.", then the npc-less `separateAndSend`
+/// (`inventoryOnly` for the exchange list).
+pub(super) fn admin_multisell(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    full: &str,
+    inventory_only: bool,
+) {
+    let from = if inventory_only { 20 } else { 16 };
+    let Some(list_id) = full.get(from..).and_then(|s| s.trim().parse::<i32>().ok()) else {
+        send_sys_message(world, client_id, "Please specify multisell list ID.");
+        return;
+    };
+    crate::game_loop::commerce::multisell::separate_and_send(
+        world,
+        client_id,
+        object_id,
+        None,
+        list_id,
+        inventory_only,
     );
 }
 
@@ -364,7 +400,8 @@ pub(super) fn admin_server_shutdown(
 
 /// `AdminShutdown.sendHtmlForm`: `shutdown.htm` with the players in the
 /// world (offline traders included), the memory in use (the process's
-/// resident set for the JVM's used heap) and the game time as `h:mm a`.
+/// resident set for the JVM's used heap) and the game time as `h:mm a`,
+/// through `setFile` (a missing page is its "My Text is missing").
 fn shutdown_form(world: &World, client_id: u32) {
     let t = crate::game_loop::upkeep::game_time::game_time_minutes();
     let (h, m) = (t / 60, t % 60);
@@ -373,7 +410,7 @@ fn shutdown_form(world: &World, client_id: u32) {
         if h % 12 == 0 { 12 } else { h % 12 },
         if h < 12 { "AM" } else { "PM" }
     );
-    super::menu::show_admin_html_replace(
+    super::menu::send_admin_file(
         world,
         client_id,
         "shutdown.htm",

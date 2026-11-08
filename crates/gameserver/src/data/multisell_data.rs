@@ -79,16 +79,12 @@ pub struct MultisellList {
 }
 
 impl MultisellList {
-    /// `MultisellListHolder.isNpcAllowed`.
+    /// `MultisellListHolder.isNpcAllowed`: false for a list with no `<npcs>`
+    /// at all.
     pub fn is_npc_allowed(&self, npc_id: i32) -> bool {
         self.npcs_allowed
             .as_ref()
-            .is_none_or(|s| s.contains(&npc_id))
-    }
-
-    /// `MultisellListHolder.isNpcOnly` — true when a `<npcs>` allow-list exists.
-    pub fn is_npc_only(&self) -> bool {
-        self.npcs_allowed.is_some()
+            .is_some_and(|s| s.contains(&npc_id))
     }
 
     /// `PreparedMultisellListHolder.getIngredientCount` for the no-npc/no-tax
@@ -411,7 +407,6 @@ mod tests {
         // 600026.xml (custom CB belt shop): 33 adena→belt entries, npc -1.
         let belts = data.get(600026).expect("cb belt list 600026");
         assert_eq!(belts.entries.len(), 33);
-        assert!(belts.is_npc_only(), "the <npcs> tag makes it npc-only");
         assert!(belts.is_npc_allowed(-1), "the CB sentinel -1 is allowed");
         assert!(!belts.is_npc_allowed(30001), "an arbitrary merchant is not");
         let first = &belts.entries[0];

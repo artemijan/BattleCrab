@@ -17,6 +17,8 @@ mod moderation;
 mod points;
 mod quest_scripts;
 mod reload;
+mod shop;
+mod show_quests;
 mod shutdown;
 mod skills;
 mod spawn;

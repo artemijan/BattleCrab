@@ -5308,7 +5308,31 @@ re-runs the census line it closes):
          unused crests and `CursedWeaponsManager.controlPlayers` aren't
          ported, at boot or on reload. They belong with those managers'
          audits.
-     - Next: 2d-25, `AdminShop`, `AdminShowQuests` and `AdminShutdown`.
+     - 2d-25. Done (E13.2d-25, 2026-11-08): `AdminShop`, `AdminShowQuests`
+       and `AdminShutdown`.
+       - `//buy` parses `substring(10)`. A bad id is looked up as -1, and a
+         missing list only sends `ActionFailed`. The window is three
+         `ExBuySellList`s: buy, sell and the castle tax tab (type 3, Giran,
+         Goddard, Aden). The merchant's `showBuyWindow` now sends the tax
+         tab as well. `//gmshop` is `equals`. `//multisell` and
+         `//exc_multisell` are new.
+       - `separateAndSend`'s gate is Essence's. `isNpcAllowed` is false
+         for a list with no `<npcs>`, and there is no `isNpcOnly`. A GM
+         opening a restricted list gets Java's notice and the list.
+       - `//charquestmenu` and `//setcharquest` are one handler, rebuilt on
+         Java's `split(" ")`, its target rules and its sequential mode
+         `if`s. `CREATE` takes a quest number. `COMPLETED` throws without
+         its fifth word. `CC` is unreachable, as in Java. Every edit ends
+         with an empty `sendMessage` and the quest's editor. The lists
+         read the live quest states, the ones a flush would write.
+       - The shutdown form uses `setFile`'s missing-page text.
+       - Gap for the commerce audit: `MultiSellChoose` doesn't re-check
+         the list's NPC, object id, instance and distance, or apply the GM
+         exception.
+     - Next: 2d-26, `MapRegionData` and `getTeleToLocation` against Java.
+       `AdminZone` prints them, and the port has only the town half (no
+       chaotic, other or banish points, banned races or town names). Then
+       2d-27, `AdminZone`.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

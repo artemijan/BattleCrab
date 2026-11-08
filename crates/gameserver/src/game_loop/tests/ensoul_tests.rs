@@ -484,7 +484,7 @@ fn upgrade_list(world: &mut World, product: i32) {
             }],
             stackable: false,
         }],
-        npcs_allowed: None,
+        npcs_allowed: Some([-1].into()),
     });
 }
 
