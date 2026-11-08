@@ -50,6 +50,15 @@ pub fn key_packet_server_type(server_list_type: i32) -> u8 {
 }
 
 /// Port of `serverpackets/LoginFail`. `LoginFail.LOGIN_SUCCESS` = `(-1, 0)`.
+/// Port of `serverpackets/NetPing`: the game time (in-game minutes of the
+/// day), which is what `RequestNetPing` answers with.
+pub fn net_ping(game_time: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::NET_PING);
+    w.write_i32(game_time);
+    w.into_bytes()
+}
+
 pub fn login_fail(success: i32, reason: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::LOGIN_FAIL);

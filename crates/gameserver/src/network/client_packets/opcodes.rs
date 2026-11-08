@@ -155,6 +155,18 @@ pub const REQUEST_SET_ALLY_CREST: u8 = 0x91;
 pub const REQUEST_ALLY_CREST: u8 = 0x92;
 pub const REQUEST_STOP_PLEDGE_WAR: u8 = 0x05;
 pub const REQUEST_SURRENDER_PLEDGE_WAR: u8 = 0x07;
+/// The three war-request replies: answers to a `StartPledgeWar` /
+/// `StopPledgeWar` / `SurrenderPledgeWar` ask no Essence path sends.
+pub const REPLY_START_PLEDGE_WAR: u8 = 0x04;
+pub const REPLY_STOP_PLEDGE_WAR: u8 = 0x06;
+pub const REPLY_SURRENDER_PLEDGE_WAR: u8 = 0x08;
+/// `MoveWithDelta`, `RequestPledgeExtendedInfo`, `GameGuardReply`: read and
+/// dropped (Java's `runImpl` is empty or sets a flag nothing reads).
+pub const MOVE_WITH_DELTA: u8 = 0x52;
+pub const REQUEST_PLEDGE_EXTENDED_INFO: u8 = 0x66;
+pub const GAME_GUARD_REPLY: u8 = 0xCB;
+/// `RequestNetPing` — answered with `NetPing` (the game time).
+pub const REQUEST_NET_PING: u8 = 0xB1;
 /// `RequestPledgeMemberList` — the clan window's roster tab, re-requested.
 /// Empty body.
 pub const REQUEST_PLEDGE_MEMBER_LIST: u8 = 0x4D;

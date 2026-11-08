@@ -1604,3 +1604,32 @@ fn random_spawns_jitter_only_ordinary_monsters() {
         "disabled → nothing moves"
     );
 }
+
+/// `RequestNetPing` answers with `NetPing` carrying the game time; the empty
+/// stragglers (`MoveWithDelta`, `RequestPledgeExtendedInfo`,
+/// `GameGuardReply`) answer nothing and raise no probe.
+#[test]
+fn net_ping_answers_and_the_empty_requests_stay_quiet() {
+    let (mut world, ..) = test_world();
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    drain(&mut rx);
+    on_packet(&mut world, 1, vec![cop::REQUEST_NET_PING]);
+    let out = drain(&mut rx);
+    assert_eq!(out.len(), 1);
+    assert_eq!(out[0][0], server_packets::opcodes::NET_PING);
+    let t = i32::from_le_bytes(out[0][1..5].try_into().unwrap());
+    assert!((0..1440).contains(&t), "minutes of the in-game day");
+
+    on_packet(
+        &mut world,
+        1,
+        [vec![cop::MOVE_WITH_DELTA], vec![0; 12]].concat(),
+    );
+    on_packet(&mut world, 1, vec![cop::REQUEST_PLEDGE_EXTENDED_INFO, 0, 0]);
+    on_packet(
+        &mut world,
+        1,
+        [vec![cop::GAME_GUARD_REPLY], vec![0; 12]].concat(),
+    );
+    assert!(drain(&mut rx).is_empty());
+}

@@ -769,3 +769,134 @@ pub(crate) fn clan_war_on_kill(world: &mut World, killer_oid: i32, victim_oid: i
 }
 
 // --- G18 slice 5: alliances ------------------------------------------------
+
+/// The `(String, int)` body the three replies share; Java ignores the
+/// string except to log it in the surrender reply.
+fn read_reply(body: &[u8]) -> Option<(String, i32)> {
+    let mut r = PacketReader::new(body);
+    Some((r.read_string()?, r.read_i32()?))
+}
+
+/// `RequestReplyStartPledgeWar` (0x04). Java acts on whatever the player's
+/// active requester is, though no Essence path opens a war ask: a yes with
+/// both clans set accepts a BLOOD_DECLARATION war of the requestor's clan
+/// against the player's. With no such war Java's `getWarWith` is null and
+/// `getState()` throws, so the request is not cleared.
+pub(crate) fn handle_reply_start_pledge_war(world: &mut World, client_id: u32, body: &[u8]) {
+    use crate::game_loop::party::invite;
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let Some((_, answer)) = read_reply(body) else {
+        return;
+    };
+    let Some(requestor) = invite::active_requester(world, player) else {
+        return;
+    };
+    if answer == 1 {
+        let attacked = clan_of_or_zero(world, player);
+        let attacker = clan_of_or_zero(world, requestor);
+        if attacked != 0 && attacker != 0 {
+            let Some(state) = war_between(world, attacker, attacked).map(|w| w.state) else {
+                return;
+            };
+            if state == ClanWarState::BloodDeclaration {
+                mutual_clan_war_accepted(world, attacker, attacked);
+                if let Some(w) = war_between(world, attacker, attacked).cloned() {
+                    store_war(world, &w);
+                }
+            }
+        }
+    } else {
+        crate::game_loop::helpers::send_sm_bare_to_player(
+            world,
+            requestor,
+            sm_ids::THE_S1_CLAN_DID_NOT_RESPOND_WAR_PROCLAMATION_HAS_BEEN_REFUSED_2,
+        );
+    }
+    invite::drop_active_request(world, player);
+}
+
+/// `RequestReplyStopPledgeWar` (0x06): a yes ends the war between the two
+/// clans (`deleteClanWars`), a no tells the requestor it was denied.
+pub(crate) fn handle_reply_stop_pledge_war(world: &mut World, client_id: u32, body: &[u8]) {
+    use crate::game_loop::party::invite;
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let Some((_, answer)) = read_reply(body) else {
+        return;
+    };
+    let Some(requestor) = invite::active_requester(world, player) else {
+        return;
+    };
+    if answer == 1 {
+        let (a, b) = (
+            clan_of_or_zero(world, requestor),
+            clan_of_or_zero(world, player),
+        );
+        delete_clan_wars(world, a, b);
+    } else {
+        crate::game_loop::helpers::send_sm_bare_to_player(
+            world,
+            requestor,
+            sm_ids::REQUEST_TO_END_WAR_HAS_BEEN_DENIED,
+        );
+    }
+    invite::drop_active_request(world, player);
+}
+
+/// `RequestReplySurrenderPledgeWar` (0x08): a yes ends the war, a no is only
+/// logged. Java then calls `player.onTransactionRequest(requestor)` rather
+/// than clearing anything: the player becomes the requestor of a fresh
+/// request of the same kind, which the requestor now has to answer.
+pub(crate) fn handle_reply_surrender_pledge_war(world: &mut World, client_id: u32, body: &[u8]) {
+    use crate::game_loop::party::invite;
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let Some((name, answer)) = read_reply(body) else {
+        return;
+    };
+    let Some(requestor) = invite::active_requester(world, player) else {
+        return;
+    };
+    if answer == 1 {
+        let (a, b) = (
+            clan_of_or_zero(world, requestor),
+            clan_of_or_zero(world, player),
+        );
+        delete_clan_wars(world, a, b);
+    } else {
+        tracing::info!(
+            "RequestReplySurrenderPledgeWar: Missing implementation for answer: {answer} and name: {name}!"
+        );
+    }
+    let kind = world
+        .objects
+        .get_component::<crate::model::components::social::PendingRequest>(&player)
+        .map(|r| r.kind);
+    match kind {
+        Some(kind) => {
+            invite::clear_linked_request(world, player);
+            invite::install_request(
+                world,
+                player,
+                requestor,
+                kind,
+                crate::game_loop::party::REQUEST_TIMEOUT_TICKS,
+            );
+        }
+        // A trade request: `onTransactionRequest` makes the player the one
+        // waiting on the requestor's answer.
+        None => {
+            world
+                .objects
+                .remove_component::<crate::model::components::commerce::PendingTrade>(&player);
+            world.objects.add_components(
+                &requestor,
+                crate::model::components::commerce::PendingTrade { from: player },
+            );
+        }
+    }
+}

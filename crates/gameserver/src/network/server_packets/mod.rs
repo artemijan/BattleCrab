@@ -230,8 +230,8 @@ pub use limit_shop::{
 pub use lobby::{
     CharSelectCtx, char_create_fail, char_create_ok, char_delete_fail, char_delete_success,
     char_selected, char_selection_info, ex_is_char_name_creatable, key_packet,
-    key_packet_server_type, leave_world, login_fail, login_success, new_character_success,
-    restart_response,
+    key_packet_server_type, leave_world, login_fail, login_success, net_ping,
+    new_character_success, restart_response,
 };
 pub use lucky_game::{ex_betting_lucky_game_result, ex_start_lucky_game};
 pub use mable_game::{

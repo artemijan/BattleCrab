@@ -494,7 +494,10 @@ pub(crate) fn handle_request_auto_soul_shot(world: &mut World, client_id: u32, e
         .objects
         .get_component::<crate::model::Player>(&oid)
         .is_some_and(|p| p.store_type != 0);
-    if in_store || has_active_requester(world, oid) || is_dead(world, oid) {
+    if in_store
+        || crate::game_loop::party::invite::active_requester(world, oid).is_some()
+        || is_dead(world, oid)
+    {
         return;
     }
     let count = world
@@ -626,18 +629,6 @@ pub(crate) fn handle_request_auto_soul_shot(world: &mut World, client_id: u32, e
         }
         _ => {}
     }
-}
-
-/// `Player.getActiveRequester() != null`: the answering side of a pending
-/// request, or a trade in progress.
-fn has_active_requester(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<crate::model::components::social::PendingRequest>(&oid)
-        .is_some_and(|r| r.answerer)
-        || world
-            .objects
-            .has_component::<crate::model::components::commerce::PendingTrade>(&oid)
 }
 
 /// `Player.rechargeShots(physical, magic, fish)`: run the handler of every

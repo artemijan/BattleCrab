@@ -5727,7 +5727,7 @@ re-runs the census line it closes):
        henna reset. Java's offline-only filter is dropped as for the other
        resets. `ExtractableItems` opens a `RESET_ITEMS` box without
        spending it; inert on this dist, where 49782 is an `ItemSkills` box.
-     - 2e is complete. Next: 3. Still missing from `onReset`:
+     - 2e is complete. Still missing from `onReset`:
        `resetMonsterArenaWeekly`, `resetDailyPouchExtract` (batch 5) and
        `resetDailyPrimeShopData` (batch 8).
 3. The main-opcode requests and the root `clientpackets` stragglers (pledge
@@ -5736,6 +5736,28 @@ re-runs the census line it closes):
    `ExSaveItemAnnounceSetting` and `ClientSettings`, with the
    `ExItemAnnounce`/`ExRelicsAnnounce` names they hide ("Someone") and the
    `ru` client's name form.
+   - The request census (2026-11-08, Java's two packet enums against the
+     dispatch and `connection.rs`): 9 main and 142 ex requests with a Java
+     handler had no arm. `ProtocolVersion` was a false hit (the connection
+     answers it before the dispatch).
+   - 3a. Done (E13.3a, 2026-11-08): the main stragglers. The three
+     war-request replies act on Java's active requester (a pending request
+     on the answering side, or a trade request; `party::invite::
+     active_requester`, which also replaces the shots module's copy), though
+     no Essence path opens a war ask. Start: a yes with both clans set
+     accepts a BLOOD_DECLARATION war (`mutualClanWarAccepted` + store), and
+     with no war at all Java throws before clearing the request; a no sends
+     626 with no parameter. Stop: a yes ends the war, a no sends 228.
+     Surrender: a yes ends the war, a no is logged, and the request is
+     turned round (`onTransactionRequest(requestor)`) instead of cleared.
+     `RequestNetPing` answers `NetPing` (0xD9) with the in-game minutes.
+     `MoveWithDelta`, `RequestPledgeExtendedInfo` and `GameGuardReply`
+     (its flag is never read, and no `GameGuardQuery` is ever sent) are
+     claimed and do nothing. Main requests left: 1.
+   - Next: 3b, `RequestChangePetName` with the pet's own name, which the
+     port does not keep: Java's pet name is null until set (not the
+     template's, as `sync_pet_row` assumed), lives in `pets.name`, flips the
+     collar's `custom_type2`, and shows in the pet packets.
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

@@ -10,6 +10,8 @@ pub const SET_SUMMON_REMAIN_TIME: u8 = 0xD1;
 pub const NPC_HTML_MESSAGE: u8 = 0x19;
 pub const CHARACTER_SELECTION_INFO: u8 = 0x09;
 pub const LOGIN_FAIL: u8 = 0x0A;
+/// `NetPing` — the answer to `RequestNetPing`.
+pub const NET_PING: u8 = 0xD9;
 pub const CHAR_SELECTED: u8 = 0x0B;
 pub const NEW_CHARACTER_SUCCESS: u8 = 0x0D;
 pub const CHAR_CREATE_SUCCESS: u8 = 0x0F;

@@ -67,6 +67,39 @@ pub(crate) fn install_request(
     );
 }
 
+/// Java `Player.getActiveRequester()`: whoever asked this player something
+/// still unanswered — a pending request on the answering side, or a trade
+/// request.
+pub(crate) fn active_requester(world: &World, object_id: i32) -> Option<i32> {
+    world
+        .objects
+        .get_component::<PendingRequest>(&object_id)
+        .filter(|r| r.answerer)
+        .map(|r| r.other)
+        .or_else(|| {
+            world
+                .objects
+                .get_component::<crate::model::components::commerce::PendingTrade>(&object_id)
+                .map(|t| t.from)
+        })
+}
+
+/// `setActiveRequester(null)` on the answerer, then the requestor's
+/// `onTransactionResponse()`: the linked request goes from both sides and a
+/// pending trade request from the answerer.
+pub(crate) fn drop_active_request(world: &mut World, object_id: i32) {
+    if world
+        .objects
+        .get_component::<PendingRequest>(&object_id)
+        .is_some_and(|r| r.answerer)
+    {
+        clear_linked_request(world, object_id);
+    }
+    world
+        .objects
+        .remove_component::<crate::model::components::commerce::PendingTrade>(&object_id);
+}
+
 /// Drop one side's request slot; returns the removed request.
 pub(super) fn take_request(world: &mut World, object_id: i32) -> Option<PendingRequest> {
     let req = world

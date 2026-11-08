@@ -388,3 +388,82 @@ fn a_mutual_war_kill_tells_the_whole_clans() {
         .get_int(PVP_STREAK, 0);
     assert_eq!(streak, 2);
 }
+
+fn reply_body(answer: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_string("Clan5000");
+    w.write_i32(answer);
+    w.into_bytes()
+}
+
+/// The three war replies act on the player's active requester (here a
+/// pending trade request): a refused start tells the requestor, an accepted
+/// one on a BLOOD_DECLARATION war stores it and clears the request; with no
+/// war the request stays (Java throws first). A yes to stop ends the war;
+/// the surrender reply swaps the request round instead of clearing it.
+#[test]
+fn the_war_replies_answer_the_active_requester() {
+    use crate::model::components::commerce::PendingTrade;
+    let (mut world, mut db_rx, _link_rx) = quest_test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let _b_rx = ingame_player(&mut world, 2, 3003, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001]);
+    install_clan(&mut world, 5001, &[3003]);
+    let ask = |w: &mut World| w.objects.add_components(&3003, PendingTrade { from: 3001 });
+    let pending = |w: &World| w.objects.has_component::<PendingTrade>(&3003);
+
+    // No requester: nothing.
+    clans::handle_reply_start_pledge_war(&mut world, 2, &reply_body(0));
+    assert!(drain(&mut a_rx).is_empty());
+
+    ask(&mut world);
+    clans::handle_reply_start_pledge_war(&mut world, 2, &reply_body(0));
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
+            &server_packets::sm_ids::THE_S1_CLAN_DID_NOT_RESPOND_WAR_PROCLAMATION_HAS_BEEN_REFUSED_2
+        )
+    );
+    assert!(!pending(&world), "cleared");
+
+    ask(&mut world);
+    clans::handle_reply_start_pledge_war(&mut world, 2, &reply_body(1));
+    assert!(pending(&world), "no war: Java throws before clearing");
+
+    for id in [5000, 5001] {
+        world.clans.get_mut(&id).unwrap().level = 3;
+        pad_clan(&mut world, id, 15);
+    }
+    clans::handle_request_start_pledge_war(&mut world, 1, &name_body("Clan5001"));
+    drain_db(&mut db_rx);
+    clans::handle_reply_start_pledge_war(&mut world, 2, &reply_body(1));
+    assert!(!pending(&world));
+    assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
+        c,
+        db::DbCommand::SaveClanWar {
+            attacker: 5000,
+            attacked: 5001,
+            ..
+        }
+    )));
+
+    ask(&mut world);
+    clans::handle_reply_surrender_pledge_war(&mut world, 2, &reply_body(0));
+    assert!(
+        clans::war_between(&world, 5000, 5001).is_some(),
+        "a no is only logged"
+    );
+    assert!(!pending(&world));
+    assert_eq!(
+        world
+            .objects
+            .get_component::<PendingTrade>(&3001)
+            .map(|t| t.from),
+        Some(3003),
+        "the requestor now waits on the player"
+    );
+
+    ask(&mut world);
+    clans::handle_reply_stop_pledge_war(&mut world, 2, &reply_body(1));
+    assert!(clans::war_between(&world, 5000, 5001).is_none());
+    assert!(!pending(&world));
+}

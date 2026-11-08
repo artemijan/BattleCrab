@@ -431,6 +431,15 @@ pub(crate) fn on_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
         cop::REQUEST_SURRENDER_PLEDGE_WAR => {
             crate::game_loop::clans::handle_request_surrender_pledge_war(world, client_id, body)
         }
+        cop::REPLY_START_PLEDGE_WAR => {
+            crate::game_loop::clans::handle_reply_start_pledge_war(world, client_id, body)
+        }
+        cop::REPLY_STOP_PLEDGE_WAR => {
+            crate::game_loop::clans::handle_reply_stop_pledge_war(world, client_id, body)
+        }
+        cop::REPLY_SURRENDER_PLEDGE_WAR => {
+            crate::game_loop::clans::handle_reply_surrender_pledge_war(world, client_id, body)
+        }
         cop::REQUEST_PLEDGE_MEMBER_LIST => {
             crate::game_loop::clans::handle_request_pledge_member_list(world, client_id)
         }
@@ -608,11 +617,26 @@ pub(crate) fn on_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
         }
         // Essence's null handlers.
         cop::HENNA_EQUIP | cop::HENNA_UNEQUIP => {}
+        // `MoveWithDelta` ("TODO this") and `RequestPledgeExtendedInfo` run
+        // nothing; `GameGuardReply` sets `gameGuardOk`, which nothing reads
+        // (and no `GameGuardQuery` is ever sent).
+        cop::MOVE_WITH_DELTA | cop::REQUEST_PLEDGE_EXTENDED_INFO | cop::GAME_GUARD_REPLY => {}
+        cop::REQUEST_NET_PING => {
+            if world.player_oid(client_id).is_some() {
+                crate::game_loop::helpers::send_to_client(
+                    world,
+                    client_id,
+                    server_packets::net_ping(
+                        crate::game_loop::upkeep::game_time::game_time_minutes(),
+                    ),
+                );
+            }
+        }
         cop::LOGOUT => handle_logout(world, client_id),
         cop::REQUEST_RESTART => handle_request_restart(world, client_id),
         cop::EX_PACKET => on_ex_packet(world, client_id, body),
-        // No arm claims it. Every opcode this chronicle defines has one, so
-        // this is a client sending something else — bounded and warned rather
+        // No arm claims it: an opcode Java has no handler for (or one still
+        // unported — `RequestChangePetName`), so a client sending something else — bounded and warned rather
         // than logged per packet at `error!`, see `probes`.
         _ => report_probe(world, client_id, Probe::Opcode(opcode, body)),
     }

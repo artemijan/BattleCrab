@@ -104,6 +104,7 @@ pub(crate) use sub_pledge::{
 pub(crate) use wars::war_between;
 pub(crate) use wars::{
     at_war_between, clan_is_at_war, clan_war_on_kill, delete_clan_wars, handle_clan_war_timeout,
+    handle_reply_start_pledge_war, handle_reply_stop_pledge_war, handle_reply_surrender_pledge_war,
     handle_request_pledge_war_list, handle_request_start_pledge_war,
     handle_request_stop_pledge_war, handle_request_surrender_pledge_war, mutual_war_between,
     rearm_clan_wars_at_boot, war_relation_bits,

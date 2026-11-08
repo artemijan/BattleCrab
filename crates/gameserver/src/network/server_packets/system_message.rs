@@ -786,6 +786,9 @@ pub mod sm_ids {
     pub const S1_WILL_BE_AVAILABLE_AGAIN_IN_S2_H_S3_MIN_S4_SEC: i16 = 2305;
     // Clan membership lifecycle (G18 slice 1)
     pub const YOU_CANNOT_ASK_YOURSELF_TO_APPLY_TO_A_CLAN: i16 = 4;
+    pub const REQUEST_TO_END_WAR_HAS_BEEN_DENIED: i16 = 228;
+    /// "The $s1 clan did not respond…" — Java sends it with no parameter.
+    pub const THE_S1_CLAN_DID_NOT_RESPOND_WAR_PROCLAMATION_HAS_BEEN_REFUSED_2: i16 = 626;
     pub const S1_IS_ALREADY_A_MEMBER_OF_ANOTHER_CLAN: i16 = 10;
     pub const CLAN_MEMBER_S1_HAS_BEEN_EXPELLED: i16 = 191;
     // Clan academy (G18.6) — the join/priv refusals already live below.
