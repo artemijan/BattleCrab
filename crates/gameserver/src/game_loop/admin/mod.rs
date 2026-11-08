@@ -664,9 +664,9 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_dw"
         | "admin_geoedit"
         | "admin_ge" => geo_editor::admin_geodata(world, client_id, object_id, full),
-        "admin_forge" => pforge::admin_forge(world, client_id),
-        "admin_forge_values" => pforge::admin_forge_values(world, client_id, &args),
-        "admin_forge_send" => pforge::admin_forge_send(world, client_id, object_id, &args),
+        "admin_forge" => pforge::admin_forge(world, client_id, full),
+        "admin_forge_values" => pforge::admin_forge_values(world, client_id, full),
+        "admin_forge_send" => pforge::admin_forge_send(world, client_id, object_id, full),
         "admin_geomap_missing_htmls" => {
             missing_htmls::admin_geomap_missing_htmls(world, client_id, object_id)
         }

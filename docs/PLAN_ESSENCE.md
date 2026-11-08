@@ -5466,7 +5466,25 @@ re-runs the census line it closes):
          disappearance and drops the row, as Java's `endOfLife` does there.
        - `admin::cursed_weapons` no longer re-exports `now_millis`.
        - Gap: `CursedWeapon.activate`'s mounted branch isn't ported.
-     - Next: 2d-33, the re-audits continued (`pforge` first).
+     - 2d-33. Done (E13.2d-33, 2026-11-08): the `AdminPForge` re-audit.
+       Dispatch is on the raw command (`equals("admin_forge")`, and the other
+       two only with the trailing space, so a bare `//forge_values` is a
+       no-op and one with only the space shows usage without "Invalid op
+       codes!"). `sc`/`sb` collect parts and decode at write time with
+       `Integer.decode` and then truncate, so a bad operand sends nothing yet
+       shows the values page with no message. `cs` writes with
+       `Byte`/`Short.decode` into a 32767-byte buffer and then always throws
+       into the usage, with "Not enough values!" first only when the tokens
+       run out; the port's invented `cs` message is gone. A null format adds
+       nothing to the bypass. The `;` split drops trailing empties. `$tboid`
+       stays literal without a playable target, the target coordinates give
+       0 without a target, and `$ttitle` reads an NPC's title. The
+       `Long.decode` family now rejects a sign after the prefix, and
+       `Double.parseDouble` takes Java's spellings and suffixes. The local
+       `name_of` copy gave way to `maybe_object_name`. Gaps: a hex-float
+       `f` operand and a `BigInteger` wider than i128 are refused, and the
+       current boat is untracked, so `$boid` is 0.
+     - Next: 2d-34, the re-audits continued (`grand_boss` next).
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

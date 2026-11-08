@@ -5,20 +5,38 @@
 //! It exists to test a client's reaction to a packet the server would not
 //! normally produce, so its whole point is to emit bytes no other code path
 //! can. That makes it the one admin tool with no game behaviour to match —
-//! only a wire format.
+//! only a wire format and Java's control flow, both followed exactly:
 //!
-//! Three commands: `//forge` opens `pforge/main.htm`; `//forge_values` builds
-//! the per-operand editor page from a format string; `//forge_send` assembles
-//! and dispatches.
+//! - **Dispatch is on the raw command.** `//forge` acts only on exactly
+//!   `admin_forge`; the other two only on `startsWith("admin_forge_values ")` /
+//!   `"admin_forge_send "` — trailing space included, so a bare
+//!   `//forge_values` does nothing at all, and one with only the space shows
+//!   the usage *without* "Invalid op codes!".
+//! - **`sc`/`sb` parse late.** Java's handler only collects `(type, string)`
+//!   parts; `AdminForgePacket.writeImpl` decodes them when the packet is
+//!   written (`Integer.decode` for `c`/`h`/`d`, then truncated to the width).
+//!   An operand that will not decode throws inside the network write, so
+//!   nothing goes out — but the handler has already moved on and shows the
+//!   values page as if it had, with no message. Kept.
+//! - **`cs` always ends in the usage.** Its branch writes into a `ByteBuffer`
+//!   with the narrow decoders (`Byte`/`Short.decode`) and then throws
+//!   `UnsupportedOperationException("Not implemented yet!")` — the real body
+//!   is commented out upstream, forging *inbound* packets was never shipped.
+//!   Every `cs` therefore lands in the handler's `catch`: usage and main
+//!   page, preceded by "Not enough values!" only when the tokens run out
+//!   before an earlier write fails.
+//! - **`$tboid` resolves only for a playable target**; with any other target,
+//!   or none, the literal `$tboid` is written (and fails to decode as a
+//!   number). The target-coordinate tokens give `0` without a target.
+//!   `$boid`/`$tboid` are boat ids: the port does not track a player's
+//!   current boat, so both give Java's no-boat answer, `0`.
 //!
-//! **`cs` (client→server) refuses, exactly as Java does.** Java's branch is
-//! `throw new UnsupportedOperationException("Not implemented yet!")` with the
-//! real body commented out above it — forging *inbound* packets was never
-//! shipped upstream. It is refused here for that reason and not because the
-//! port deferred it; without this note the refusal reads as a porting gap and
-//! invites someone to "finish" a feature that does not exist.
+//! Two decoder bounds: `BigInteger` (`b`/`x`) is held in `i128`, and
+//! `Double.parseDouble`'s hexadecimal-float form (`0x1p3`) is not read — both
+//! refuse like any other unparseable operand rather than write wrong bytes.
 
 use crate::game_loop::helpers::send_to_client;
+use crate::game_loop::helpers::{is_playable, maybe_object_name};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
 use crate::world::World;
@@ -31,13 +49,14 @@ use super::{menu, send_sys_message};
 /// opcode / ex-opcode / ex-ex-opcode shape.
 ///
 /// Java returns `i > 0` when a token will not parse, i.e. a non-numeric
-/// *first* opcode is invalid but a later one merely ends the list. Kept.
+/// *first* opcode is invalid but a later one passes validation (and then
+/// fails at write time). Kept.
 fn validate_opcodes(opcodes: &[String]) -> bool {
     if opcodes.is_empty() || opcodes.len() > 3 {
         return false;
     }
     for (i, op) in opcodes.iter().enumerate() {
-        let Some(v) = decode_i64(op) else {
+        let Some(v) = decode(op, i64::MIN as i128, i64::MAX as i128) else {
             return i > 0;
         };
         if v < 0 {
@@ -55,23 +74,62 @@ fn validate_opcodes(opcodes: &[String]) -> bool {
     true
 }
 
-/// `Long.decode` — accepts decimal, `0x`/`#` hex and a leading `0` for octal,
-/// with an optional sign. The forge's inputs are hand-typed opcodes, which are
-/// conventionally written in hex.
-fn decode_i64(s: &str) -> Option<i64> {
-    let s = s.trim();
+/// `Byte`/`Short`/`Integer`/`Long.decode` — an optional sign, then `0x`/`0X`/
+/// `#` hex, a leading `0` for octal, or decimal; no second sign after the
+/// prefix. `None` outside `[min, max]`, which is the narrower decoders'
+/// "Value out of range" — so `Byte.decode("200")` fails where
+/// `Integer.decode("200")` does not.
+fn decode(s: &str, min: i128, max: i128) -> Option<i128> {
     let (neg, s) = match s.strip_prefix('-') {
         Some(rest) => (true, rest),
         None => (false, s.strip_prefix('+').unwrap_or(s)),
     };
-    let v = if let Some(h) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
-        i64::from_str_radix(h, 16).ok()?
+    let (radix, digits) = if let Some(h) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
+        (16, h)
     } else if let Some(h) = s.strip_prefix('#') {
-        i64::from_str_radix(h, 16).ok()?
+        (16, h)
     } else if s.len() > 1 && s.starts_with('0') {
-        i64::from_str_radix(&s[1..], 8).ok()?
+        (8, &s[1..])
     } else {
-        s.parse::<i64>().ok()?
+        (10, s)
+    };
+    if digits.starts_with(['-', '+']) {
+        return None;
+    }
+    let magnitude = u64::from_str_radix(digits, radix).ok()? as i128;
+    let v = if neg { -magnitude } else { magnitude };
+    (min..=max).contains(&v).then_some(v)
+}
+
+fn decode_int(s: &str) -> Option<i32> {
+    decode(s, i32::MIN as i128, i32::MAX as i128).map(|v| v as i32)
+}
+
+fn decode_long(s: &str) -> Option<i64> {
+    decode(s, i64::MIN as i128, i64::MAX as i128).map(|v| v as i64)
+}
+
+/// `Double.parseDouble`: surrounding whitespace, a sign, `NaN`/`Infinity`
+/// spelled exactly so, and an optional `f`/`F`/`d`/`D` suffix. Rust's own
+/// spellings (`inf`, `nan`) are not Java's and are refused.
+fn parse_double(s: &str) -> Option<f64> {
+    let s = s.trim();
+    let (neg, body) = match s.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, s.strip_prefix('+').unwrap_or(s)),
+    };
+    let v = match body {
+        "NaN" => f64::NAN,
+        "Infinity" => f64::INFINITY,
+        _ => {
+            let body = body.strip_suffix(['f', 'F', 'd', 'D']).unwrap_or(body);
+            if !body.starts_with(|c: char| c.is_ascii_digit() || c == '.')
+                || body.contains(['x', 'X'])
+            {
+                return None;
+            }
+            body.parse::<f64>().ok()?
+        }
     };
     Some(if neg { -v } else { v })
 }
@@ -91,62 +149,50 @@ fn validate_method(method: &str) -> bool {
     matches!(method, "sc" | "sb" | "cs")
 }
 
-/// Java's `write`/`AdminForgePacket.writeImpl`: append one operand of the
-/// given type. Returns `false` when the value will not parse as that type,
-/// which aborts the whole send (Java throws and falls into its catch).
+/// `AdminForgePacket.generate`: append one part. `false` when the value will
+/// not decode, which in Java throws out of `writeImpl` and drops the packet.
+/// `c`/`h`/`d` all go through `Integer.decode` and are then truncated to the
+/// width — `c 0x1FF` writes `0xFF`.
 fn write_operand(w: &mut PacketWriter, ty: char, value: &str) -> bool {
     match ty.to_ascii_lowercase() {
-        'c' => match decode_i64(value) {
-            Some(v) => {
-                w.write_u8(v as u8);
-                true
-            }
-            None => false,
-        },
-        'h' => match decode_i64(value) {
-            Some(v) => {
-                w.write_i16(v as i16);
-                true
-            }
-            None => false,
-        },
-        'd' => match decode_i64(value) {
-            Some(v) => {
-                w.write_i32(v as i32);
-                true
-            }
-            None => false,
-        },
-        'q' => match decode_i64(value) {
-            Some(v) => {
-                w.write_i64(v);
-                true
-            }
-            None => false,
-        },
-        'f' => match value.parse::<f64>() {
-            Ok(v) => {
-                w.write_f64(v);
-                true
-            }
-            Err(_) => false,
-        },
+        'c' => decode_int(value).map(|v| w.write_u8(v as u8)).is_some(),
+        'h' => decode_int(value).map(|v| w.write_i16(v as i16)).is_some(),
+        'd' => decode_int(value).map(|v| w.write_i32(v)).is_some(),
+        'q' => decode_long(value).map(|v| w.write_i64(v)).is_some(),
+        'f' => parse_double(value).map(|v| w.write_f64(v)).is_some(),
         // `writeString` — UTF-16LE with a null terminator, which is what
         // `write_string` already emits.
         's' => {
             w.write_string(value);
             true
         }
-        // `new BigInteger(string).toByteArray()` — a decimal bignum written as
-        // big-endian two's-complement bytes. Java takes the decimal string, so
-        // the forge's "array" operand is a number, not a hex blob.
-        'b' | 'x' => match big_integer_bytes(value) {
-            Some(bytes) => {
-                w.write_bytes(&bytes);
-                true
-            }
-            None => false,
-        },
+        'b' | 'x' => big_integer_bytes(value)
+            .map(|bytes| w.write_bytes(&bytes))
+            .is_some(),
+        _ => false,
+    }
+}
+
+/// The `cs` branch's `write` into a 32767-byte `ByteBuffer`: the same types
+/// with the narrow decoders (`Byte.decode` for `c`, `Short.decode` for `h`),
+/// and a `BufferOverflowException` past the capacity. Only *whether* it
+/// throws matters — the bytes never leave the buffer.
+fn cs_write(len: &mut usize, ty: char, value: &str) -> bool {
+    let n = match ty.to_ascii_lowercase() {
+        'c' => decode(value, i8::MIN as i128, i8::MAX as i128).map(|_| 1),
+        'h' => decode(value, i16::MIN as i128, i16::MAX as i128).map(|_| 2),
+        'd' => decode_int(value).map(|_| 4),
+        'q' => decode_long(value).map(|_| 8),
+        'f' => parse_double(value).map(|_| 8),
+        's' => Some(2 * (value.encode_utf16().count() + 1)),
+        'b' | 'x' => big_integer_bytes(value).map(|b| b.len()),
+        _ => None,
+    };
+    match n {
+        Some(n) if *len + n <= 32_767 => {
+            *len += n;
+            true
+        }
         _ => false,
     }
 }
@@ -159,7 +205,7 @@ fn write_operand(w: &mut PacketWriter, ty: char, value: &str) -> bool {
 /// number wider than that gets the same refusal as any other unparseable
 /// operand rather than a silently truncated packet.
 fn big_integer_bytes(value: &str) -> Option<Vec<u8>> {
-    let v: i128 = value.trim().parse().ok()?;
+    let v: i128 = value.parse().ok()?;
     if v == 0 {
         return Some(vec![0]);
     }
@@ -180,127 +226,105 @@ fn big_integer_bytes(value: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// The `$name` substitutions Java resolves before writing an operand: the
-/// GM's own state, and their target's.
-///
-/// `$boid`/`$tboid` are boat object ids. Boats exist in this port (G24.5) but
-/// a player's *current* boat is not tracked, so both resolve to Java's
-/// no-boat answer, `0` — the same value a GM standing on land would get.
-fn substitute(world: &World, gm_oid: i32, token: &str) -> Option<String> {
-    let pos = |oid: i32| maybe_position(world, oid);
-    let target = || -> Option<i32> {
-        crate::game_loop::combat::target::current(world, gm_oid).filter(|&t| t != 0)
+/// `Creature.getTitle()` — a player's title, an NPC's set title or its
+/// template's; `None` for a non-creature.
+fn creature_title(world: &World, oid: i32) -> Option<String> {
+    if let Some(p) = world.objects.get_component::<crate::model::Player>(&oid) {
+        return Some(p.title.clone());
+    }
+    let npc = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&oid)?;
+    Some(match &npc.title_override {
+        Some(t) => t.clone(),
+        None => world
+            .data
+            .npc_data
+            .get(npc.npc_id)
+            .map(|t| t.title.clone())
+            .unwrap_or_default(),
+    })
+}
+
+/// The `$name` substitutions Java's switch resolves before each operand is
+/// written: the GM's own state, and their target's. Anything else is the
+/// value as typed.
+fn substitute(world: &World, gm_oid: i32, token: &str) -> String {
+    let target = crate::game_loop::combat::target::current(world, gm_oid).filter(|&t| t != 0);
+    let pos_or_0 = |oid: Option<i32>, f: fn(&crate::model::components::space::Position) -> i32| {
+        oid.and_then(|o| maybe_position(world, o))
+            .map_or(0, |p| f(&p))
+            .to_string()
     };
-    let name_of = |oid: i32| {
-        world
-            .objects
-            .get_component::<crate::model::Player>(&oid)
-            .map(|p| p.name.clone())
-            .or_else(|| {
-                world
-                    .objects
-                    .get_component::<crate::model::npc::Npc>(&oid)
-                    .and_then(|n| world.data.npc_data.get(n.npc_id))
-                    .map(|t| t.name.clone())
-            })
-    };
-    let s = match token {
+    match token {
         "$oid" => gm_oid.to_string(),
-        "$boid" | "$tboid" => "0".to_string(),
-        "$title" => world
-            .objects
-            .get_component::<crate::model::Player>(&gm_oid)
-            .map(|p| p.title.clone())
+        "$boid" => "0".to_string(),
+        "$title" => creature_title(world, gm_oid).unwrap_or_default(),
+        "$name" => maybe_object_name(world, gm_oid).unwrap_or_default(),
+        "$x" => pos_or_0(Some(gm_oid), |p| p.x),
+        "$y" => pos_or_0(Some(gm_oid), |p| p.y),
+        "$z" => pos_or_0(Some(gm_oid), |p| p.z),
+        "$heading" => pos_or_0(Some(gm_oid), |p| p.heading),
+        "$toid" => target.unwrap_or(0).to_string(),
+        "$tboid" if target.is_some_and(|t| is_playable(world, t)) => "0".to_string(),
+        "$ttitle" => target
+            .and_then(|t| creature_title(world, t))
             .unwrap_or_default(),
-        "$name" => name_of(gm_oid).unwrap_or_default(),
-        "$x" => pos(gm_oid)?.x.to_string(),
-        "$y" => pos(gm_oid)?.y.to_string(),
-        "$z" => pos(gm_oid)?.z.to_string(),
-        "$heading" => pos(gm_oid)?.heading.to_string(),
-        "$toid" => target().unwrap_or(0).to_string(),
-        "$tname" => target().and_then(name_of).unwrap_or_default(),
-        "$ttitle" => target()
-            .and_then(|t| {
-                world
-                    .objects
-                    .get_component::<crate::model::Player>(&t)
-                    .map(|p| p.title.clone())
-            })
+        "$tname" => target
+            .and_then(|t| maybe_object_name(world, t))
             .unwrap_or_default(),
-        "$tx" => pos(target()?)?.x.to_string(),
-        "$ty" => pos(target()?)?.y.to_string(),
-        "$tz" => pos(target()?)?.z.to_string(),
-        "$theading" => pos(target()?)?.heading.to_string(),
-        _ => return None,
-    };
-    Some(s)
+        "$tx" => pos_or_0(target, |p| p.x),
+        "$ty" => pos_or_0(target, |p| p.y),
+        "$tz" => pos_or_0(target, |p| p.z),
+        "$theading" => pos_or_0(target, |p| p.heading),
+        _ => token.to_string(),
+    }
 }
 
-/// Assemble the packet body: the opcodes (typed by position) then each operand.
-/// `None` when any piece will not parse, which is Java falling into its catch
-/// and re-showing the usage.
-fn build_packet(
-    world: &World,
-    gm_oid: i32,
-    opcodes: &[String],
-    format: &str,
-    values: &[String],
-) -> Option<Vec<u8>> {
-    let mut w = PacketWriter::new();
-    for (i, op) in opcodes.iter().enumerate() {
-        let ty = match i {
-            0 => 'c',
-            1 => 'h',
-            _ => 'd',
-        };
-        if !write_operand(&mut w, ty, op) {
-            return None;
-        }
+/// `//forge` — the main page, on exactly `admin_forge`.
+pub(super) fn admin_forge(world: &mut World, client_id: u32, full: &str) {
+    if full == "admin_forge" {
+        show_main_page(world, client_id);
     }
-    for (i, ty) in format.chars().enumerate() {
-        // "Not enough values!"
-        let raw = values.get(i)?;
-        let resolved = substitute(world, gm_oid, raw).unwrap_or_else(|| raw.clone());
-        if !write_operand(&mut w, ty, &resolved) {
-            return None;
-        }
-    }
-    Some(w.into_bytes())
 }
 
-/// `//forge` — the main page.
-pub(super) fn admin_forge(world: &mut World, client_id: u32) {
+fn show_main_page(world: &mut World, client_id: u32) {
     menu::show_admin_html(world, client_id, "pforge/main.htm");
 }
 
 /// `//forge_values <op1[ op2[ op3]]> ;[ format]` — build the editor page.
 ///
-/// Java's tokenizer reads opcodes until a bare `;`, then optionally a format.
-/// The page it renders carries a `%send_bypass%` that calls `//forge_send`
-/// back with `$v0…$vN` placeholders the client fills from the input boxes.
-pub(super) fn admin_forge_values(world: &mut World, client_id: u32, args: &[&str]) {
-    let mut opcodes: Vec<String> = Vec::new();
-    let mut rest = args.iter();
-    for tok in rest.by_ref() {
-        if *tok == ";" {
-            break;
-        }
-        opcodes.push((*tok).to_string());
+/// Java's `getOpCodes` reads opcodes until a bare `;`, then optionally a
+/// format. The page carries a `%send_bypass%` that calls `//forge_send` back
+/// with `$v0…$vN` placeholders the client fills from the input boxes.
+pub(super) fn admin_forge_values(world: &mut World, client_id: u32, full: &str) {
+    let Some(rest) = full.strip_prefix("admin_forge_values ") else {
+        return;
+    };
+    let mut st = rest.split_whitespace().peekable();
+    if st.peek().is_none() {
+        show_values_usage(world, client_id);
+        return;
     }
+    let opcodes: Vec<String> = st
+        .by_ref()
+        .take_while(|t| *t != ";")
+        .map(str::to_string)
+        .collect();
     if !validate_opcodes(&opcodes) {
         send_sys_message(world, client_id, "Invalid op codes!");
         show_values_usage(world, client_id);
         return;
     }
-    let format = rest.next().map(|f| (*f).to_string());
-    if let Some(f) = &format
+    let format = st.next();
+    if let Some(f) = format
         && !validate_format(f)
     {
         send_sys_message(world, client_id, "Format invalid!");
         show_values_usage(world, client_id);
         return;
     }
-    show_values_page(world, client_id, &opcodes, format.as_deref());
+    show_values_page(world, client_id, &opcodes, format);
 }
 
 fn show_values_usage(world: &mut World, client_id: u32) {
@@ -309,20 +333,23 @@ fn show_values_usage(world: &mut World, client_id: u32) {
         client_id,
         "Usage: //forge_values opcode1[ opcode2[ opcode3]] ;[ format]",
     );
-    admin_forge(world, client_id);
+    show_main_page(world, client_id);
 }
 
+/// `showSendUsage(activeChar, null, null)` — every caller passes null opcodes,
+/// so it is always the main page.
 fn show_send_usage(world: &mut World, client_id: u32) {
     send_sys_message(
         world,
         client_id,
         "Usage: //forge_send sc|sb|cs opcode1[;opcode2[;opcode3]][ format value1 ... valueN] ",
     );
-    admin_forge(world, client_id);
+    show_main_page(world, client_id);
 }
 
 /// `showValuesPage`: one editor row per format char, and a bypass that carries
-/// the opcodes, the format and a `$vN` placeholder per operand.
+/// the opcodes, the format and a `$vN` placeholder per operand. A null format
+/// adds nothing to the bypass, not even the space.
 fn show_values_page(world: &mut World, client_id: u32, opcodes: &[String], format: Option<&str>) {
     let opformat = match opcodes.len() {
         3 => "chd",
@@ -364,9 +391,22 @@ fn show_values_page(world: &mut World, client_id: u32, opcodes: &[String], forma
     );
 }
 
+/// `String.split(";")`: trailing empty strings are dropped, inner ones kept.
+fn java_split_semicolon(s: &str) -> Vec<String> {
+    let mut parts: Vec<String> = s.split(';').map(str::to_string).collect();
+    while parts.last().is_some_and(String::is_empty) {
+        parts.pop();
+    }
+    parts
+}
+
 /// `//forge_send sc|sb|cs <op1[;op2[;op3]]> [format v1 … vN]`.
-pub(super) fn admin_forge_send(world: &mut World, client_id: u32, gm_oid: i32, args: &[&str]) {
-    let Some(method) = args.first() else {
+pub(super) fn admin_forge_send(world: &mut World, client_id: u32, gm_oid: i32, full: &str) {
+    let Some(rest) = full.strip_prefix("admin_forge_send ") else {
+        return;
+    };
+    let mut st = rest.split_whitespace();
+    let Some(method) = st.next() else {
         show_send_usage(world, client_id);
         return;
     };
@@ -375,53 +415,78 @@ pub(super) fn admin_forge_send(world: &mut World, client_id: u32, gm_oid: i32, a
         show_send_usage(world, client_id);
         return;
     }
-    let Some(op_arg) = args.get(1) else {
+    // A missing opcode token is `nextToken`'s NoSuchElementException → catch.
+    let Some(op_arg) = st.next() else {
         show_send_usage(world, client_id);
         return;
     };
-    let opcodes: Vec<String> = op_arg.split(';').map(str::to_string).collect();
+    let opcodes = java_split_semicolon(op_arg);
     if !validate_opcodes(&opcodes) {
         send_sys_message(world, client_id, "Invalid op codes!");
         show_send_usage(world, client_id);
         return;
     }
-    let format = args.get(2).map(|f| (*f).to_string()).unwrap_or_default();
-    if !validate_format(&format) {
+    let format = st.next();
+    if let Some(f) = format
+        && !validate_format(f)
+    {
         send_sys_message(world, client_id, "Format invalid!");
         show_send_usage(world, client_id);
         return;
     }
-    let values: Vec<String> = args.iter().skip(3).map(|v| (*v).to_string()).collect();
 
-    // Java: the `cs` body is commented out and the live path throws
-    // `UnsupportedOperationException("Not implemented yet!")`. Forging an
-    // *inbound* packet was never shipped upstream, so this refuses for the
-    // same reason rather than as a port deferral.
-    if *method == "cs" {
-        send_sys_message(
-            world,
-            client_id,
-            "Method 'cs' (client->server) is not implemented — it is unimplemented in Java too.",
-        );
-        show_values_page(world, client_id, &opcodes, Some(&format));
-        return;
+    let cs = method == "cs";
+    let mut parts: Vec<(char, String)> = Vec::new();
+    let mut cs_len = 0usize;
+    for (i, op) in opcodes.iter().enumerate() {
+        let ty = match i {
+            0 => 'c',
+            1 => 'h',
+            _ => 'd',
+        };
+        if cs {
+            if !cs_write(&mut cs_len, ty, op) {
+                show_send_usage(world, client_id);
+                return;
+            }
+        } else {
+            parts.push((ty, op.clone()));
+        }
+    }
+    for ty in format.unwrap_or("").chars() {
+        let Some(raw) = st.next() else {
+            send_sys_message(world, client_id, "Not enough values!");
+            show_send_usage(world, client_id);
+            return;
+        };
+        let value = substitute(world, gm_oid, raw);
+        if cs {
+            if !cs_write(&mut cs_len, ty, &value) {
+                show_send_usage(world, client_id);
+                return;
+            }
+        } else {
+            parts.push((ty, value));
+        }
     }
 
-    let Some(bytes) = build_packet(world, gm_oid, &opcodes, &format, &values) else {
-        send_sys_message(world, client_id, "Not enough values!");
+    if cs {
+        // `throw new UnsupportedOperationException("Not implemented yet!")`.
         show_send_usage(world, client_id);
         return;
-    };
-
-    match *method {
-        "sc" => {
-            send_to_client(world, client_id, bytes);
-        }
-        // `broadcastPacket` — everyone who can see the GM, the GM included.
-        "sb" => broadcast::broadcast_including_self(world, gm_oid, &bytes),
-        _ => unreachable!("validate_method"),
     }
-    show_values_page(world, client_id, &opcodes, Some(&format));
+    let mut w = PacketWriter::new();
+    let written = parts.iter().all(|(ty, v)| write_operand(&mut w, *ty, v));
+    if written {
+        let bytes = w.into_bytes();
+        if method == "sc" {
+            send_to_client(world, client_id, bytes);
+        } else {
+            // `broadcastPacket` — everyone who can see the GM, the GM included.
+            broadcast::broadcast_including_self(world, gm_oid, &bytes);
+        }
+    }
+    show_values_page(world, client_id, &opcodes, format);
 }
 
 #[cfg(test)]
@@ -454,12 +519,17 @@ mod tests {
     /// `Long.decode`'s radix prefixes — opcodes are conventionally hex.
     #[test]
     fn opcodes_decode_hex_octal_and_decimal() {
-        assert_eq!(decode_i64("0x2F"), Some(47));
-        assert_eq!(decode_i64("#2F"), Some(47));
-        assert_eq!(decode_i64("047"), Some(39)); // octal
-        assert_eq!(decode_i64("47"), Some(47));
-        assert_eq!(decode_i64("-0x10"), Some(-16));
-        assert_eq!(decode_i64("nonsense"), None);
+        assert_eq!(decode_long("0x2F"), Some(47));
+        assert_eq!(decode_long("#2F"), Some(47));
+        assert_eq!(decode_long("047"), Some(39)); // octal
+        assert_eq!(decode_long("47"), Some(47));
+        assert_eq!(decode_long("-0x10"), Some(-16));
+        assert_eq!(decode_long("nonsense"), None);
+        assert_eq!(decode_long("0x-5"), None, "sign after the prefix");
+        assert_eq!(decode_long("--5"), None);
+        assert_eq!(decode_int("2147483648"), None, "Integer.decode overflows");
+        assert_eq!(decode_int("-2147483648"), Some(i32::MIN));
+        assert_eq!(decode(" 1", 0, 9), None, "decode does not trim");
     }
 
     /// Every format char writes the width the client expects, little-endian.
@@ -494,15 +564,36 @@ mod tests {
         assert_eq!(big_integer_bytes("256"), Some(vec![0x01, 0x00]));
     }
 
-    /// A format char with no value left is Java's "Not enough values!", not a
-    /// short packet quietly put on the wire.
+    /// `c`/`h`/`d` are `Integer.decode` then truncated; `cs`'s buffer uses the
+    /// narrow decoders instead.
     #[test]
-    fn a_missing_value_aborts_the_whole_packet() {
-        let (world, ..) = crate::game_loop::tests::admin_world();
-        assert!(build_packet(&world, 1, &["0x2F".into()], "dd", &["1".into()]).is_none());
-        assert!(
-            build_packet(&world, 1, &["0x2F".into()], "dd", &["1".into(), "2".into()]).is_some()
-        );
+    fn widths_truncate_but_cs_decoders_are_narrow() {
+        let mut w = PacketWriter::new();
+        assert!(write_operand(&mut w, 'c', "0x1FF"));
+        assert_eq!(w.into_bytes(), vec![0xFF]);
+        let mut len = 0;
+        assert!(!cs_write(&mut len, 'c', "200"), "Byte.decode");
+        assert!(cs_write(&mut len, 'c', "127"));
+        assert!(!cs_write(&mut len, 'h', "40000"), "Short.decode");
+        assert_eq!(len, 1);
+    }
+
+    #[test]
+    fn doubles_parse_as_java_does() {
+        assert_eq!(parse_double("1.5"), Some(1.5));
+        assert_eq!(parse_double("1.5f"), Some(1.5));
+        assert_eq!(parse_double(".5"), Some(0.5));
+        assert_eq!(parse_double("-Infinity"), Some(f64::NEG_INFINITY));
+        assert!(parse_double("NaN").is_some_and(f64::is_nan));
+        assert_eq!(parse_double("inf"), None);
+        assert_eq!(parse_double("nan"), None);
+    }
+
+    #[test]
+    fn semicolon_split_drops_trailing_empties() {
+        assert_eq!(java_split_semicolon("1;2;"), vec!["1", "2"]);
+        assert_eq!(java_split_semicolon("1;;2"), vec!["1", "", "2"]);
+        assert!(java_split_semicolon(";;").is_empty());
     }
 
     #[test]

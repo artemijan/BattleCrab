@@ -367,3 +367,69 @@ fn debug_switches() {
     );
     world.debug_packets = false;
 }
+
+/// `AdminPForge` on Java's control flow: the raw-command dispatch, late
+/// decoding for `sc` (a bad operand sends nothing yet still shows the values
+/// page), the substitutions' no-target answers, and `cs` always ending in the
+/// usage.
+#[test]
+fn pforge_follows_java() {
+    let (mut world, mut gm_rx, _user) = setup();
+    let usage_send =
+        "Usage: //forge_send sc|sb|cs opcode1[;opcode2[;opcode3]][ format value1 ... valueN] ";
+    let usage_values = "Usage: //forge_values opcode1[ opcode2[ opcode3]] ;[ format]";
+
+    // `equals("admin_forge")` / `startsWith("admin_forge_values ")`.
+    gm(&mut world, "admin_forge x");
+    gm(&mut world, "admin_forge_values");
+    gm(&mut world, "admin_forge_send");
+    assert!(drain(&mut gm_rx).is_empty());
+    gm(&mut world, "admin_forge");
+    assert!(has_admin_html(&drain(&mut gm_rx)));
+
+    // Only the space: usage, no "Invalid op codes!".
+    gm(&mut world, "admin_forge_values ");
+    let pkts = drain(&mut gm_rx);
+    assert_eq!(texts(&pkts), vec![usage_values]);
+    assert!(has_admin_html(&pkts));
+
+    // A null format adds nothing to the bypass.
+    gm(&mut world, "admin_forge_values 0x2F 1");
+    let html = last_admin_html(&drain(&mut gm_rx)).unwrap();
+    assert!(html.contains("0x2F;1\""), "{html}");
+    gm(&mut world, "admin_forge_values 0x2F ; dd");
+    let html = last_admin_html(&drain(&mut gm_rx)).unwrap();
+    assert!(html.contains("0x2F dd $v0 $v1"), "{html}");
+
+    // `sc` with no target: `$toid` and `$tx` are both 0.
+    gm(&mut world, "admin_forge_send sc 0x2F dd $toid $tx");
+    let pkts = drain(&mut gm_rx);
+    assert!(pkts.contains(&vec![0x2F, 0, 0, 0, 0, 0, 0, 0, 0]));
+    assert!(has_admin_html(&pkts));
+    assert!(texts(&pkts).is_empty());
+
+    // An operand that will not decode: nothing sent, the page still shown.
+    gm(&mut world, "admin_forge_send sc 0x2F d $tboid");
+    let pkts = drain(&mut gm_rx);
+    assert!(!pkts.iter().any(|p| p[0] == 0x2F));
+    assert!(has_admin_html(&pkts));
+    assert!(texts(&pkts).is_empty());
+
+    gm(&mut world, "admin_forge_send sc 0x2F dd 1");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec!["Not enough values!", usage_send]
+    );
+
+    // `cs` throws "Not implemented yet!" into the catch: usage alone…
+    gm(&mut world, "admin_forge_send cs 0x2F d 1");
+    assert_eq!(texts(&drain(&mut gm_rx)), vec![usage_send]);
+    // …after the narrow `Byte.decode` of the opcode, before the operands.
+    gm(&mut world, "admin_forge_send cs 200 d");
+    assert_eq!(texts(&drain(&mut gm_rx)), vec![usage_send]);
+    gm(&mut world, "admin_forge_send cs 0x2F d");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec!["Not enough values!", usage_send]
+    );
+}
