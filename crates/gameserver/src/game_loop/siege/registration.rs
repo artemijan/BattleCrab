@@ -203,6 +203,33 @@ pub(crate) fn register(
     } else {
         SiegeClanType::DefenderPending
     };
+    save_siege_clan(world, castle_id, clan_id, kind);
+    RegisterOutcome::Approved
+}
+
+/// Java `saveSiegeClan(clan, typeId, false)`: silently nothing for a clan
+/// that owns a castle or a side already full, else the row and the roster.
+///
+/// Port gap: Java also strips the clan's members of their mercenary status
+/// first; the port has no player mercenaries.
+pub(crate) fn save_siege_clan(
+    world: &mut World,
+    castle_id: i32,
+    clan_id: i32,
+    kind: SiegeClanType,
+) {
+    if world.clans.get(&clan_id).is_some_and(|c| c.castle_id > 0) {
+        return;
+    }
+    let (attackers, defenders) = side_counts(world, castle_id);
+    let full = if kind == SiegeClanType::Attacker {
+        attackers >= ATTACKER_MAX_CLANS
+    } else {
+        defenders >= DEFENDER_MAX_CLANS
+    };
+    if full {
+        return;
+    }
     if let Some(siege) = world.sieges.get_mut(&castle_id) {
         siege.add_clan(clan_id, kind);
     }
@@ -211,7 +238,6 @@ pub(crate) fn register(
         clan_id,
         kind: kind.as_db(),
     });
-    RegisterOutcome::Approved
 }
 
 /// Java `approveSiegeDefenderClan`: the owner promotes a pending defender to a

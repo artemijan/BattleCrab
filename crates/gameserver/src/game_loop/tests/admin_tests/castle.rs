@@ -382,7 +382,7 @@ fn admin_castlemanage_siege_registration_and_state() {
         },
     );
     let mut rx = ingame_player_access(&mut world, 1, 8101, 100);
-    let _t = ingame_player_access(&mut world, 2, 8102, 0);
+    let mut target_rx = ingame_player_access(&mut world, 2, 8102, 0);
     world
         .objects
         .get_component_mut::<Player>(&8102)
@@ -419,7 +419,9 @@ fn admin_castlemanage_siege_registration_and_state() {
         "persisted attacker"
     );
 
-    // addAttacker again → already requested.
+    // addAttacker again → already requested, told to the target (Java's
+    // `registerAttacker(target, true)` answers its player).
+    drain(&mut target_rx);
     on_packet(
         &mut world,
         1,
@@ -430,9 +432,17 @@ fn admin_castlemanage_siege_registration_and_state() {
         .concat(),
     );
     assert!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_HAVE_ALREADY_REQUESTED_A_CASTLE_SIEGE),
+        ids_after_opcode(
+            &drain(&mut target_rx),
+            server_packets::opcodes::SYSTEM_MESSAGE
+        )
+        .contains(&server_packets::sm_ids::YOU_HAVE_ALREADY_REQUESTED_A_CASTLE_SIEGE),
         "duplicate registration refused"
+    );
+    assert!(
+        !ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::YOU_HAVE_ALREADY_REQUESTED_A_CASTLE_SIEGE),
+        "not to the GM"
     );
 
     // startSiege → in progress + "siege has started" announced to everyone.
@@ -840,4 +850,42 @@ fn clanhall_follows_java() {
             .collect::<Vec<_>>(),
         vec!["Exception during execution of  'admin_clanhall id=21 action=cancelFunc': java.lang.NumberFormatException: Cannot parse null string: null".to_string()]
     );
+}
+
+/// `AdminCastle`'s two throws: digits past `int` are `parseInt`'s
+/// `NumberFormatException`, and a side word `CastleSide` lacks is
+/// `Enum.valueOf`'s `IllegalArgumentException`, which skips the castle page.
+#[test]
+fn castlemanage_throws_as_java_does() {
+    use model::components::combat::TargetRef;
+    let (mut world, ..) = admin_world();
+    world.castles = vec![castle_row(3, "Giran")];
+    let mut gm_rx = ingame_player_access(&mut world, 1, 8201, 100);
+    let _t = ingame_player_access(&mut world, 2, 8202, 0);
+    seed_clan(&mut world, 710, 8202, &[8202]);
+    world.objects.add_components(&8201, TargetRef(Some(8202)));
+    drain(&mut gm_rx);
+    let texts = |pkts: &[Vec<u8>]| -> Vec<String> {
+        pkts.iter().filter_map(|p| system_message_text(p)).collect()
+    };
+
+    on_packet(&mut world, 1, build_admin("castlemanage 99999999999"));
+    let t = texts(&drain(&mut gm_rx));
+    assert!(
+        t.len() == 1 && t[0].contains("NumberFormatException: For input string: \"99999999999\""),
+        "{t:?}"
+    );
+
+    on_packet(&mut world, 1, build_admin("castlemanage 3 setOwner purple"));
+    let pkts = drain(&mut gm_rx);
+    let t = texts(&pkts);
+    assert!(
+        t.len() == 1
+            && t[0].contains(
+                "No enum constant org.l2jmobius.gameserver.mechanics.siege.CastleSide.PURPLE"
+            ),
+        "{t:?}"
+    );
+    assert!(!has_admin_html(&pkts));
+    assert_eq!(world.clans.get(&710).unwrap().castle_id, 0);
 }

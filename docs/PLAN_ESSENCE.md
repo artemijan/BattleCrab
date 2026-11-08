@@ -5432,7 +5432,22 @@ re-runs the census line it closes):
        - Deviation: the status is read live from the store; Java caches it
          on the `Player` at login with an expire task, and `addPremiumTime`
          flags only the first online character of the account.
-     - Next: 2d-31, the re-audits continued (`castle` first).
+     - 2d-31. Done (E13.2d-31, 2026-11-08): the `AdminCastle` re-audit.
+       - `showRegWindow` is `listRegisterClan` alone: the `SiegeInfo` window,
+         without the port's roster line.
+       - `addAttacker`/`addDeffender` are `register…(target, force)`: the
+         refusals ("owned by NPC", already requested) go to the target,
+         and Java's `saveSiegeClan` (now `siege::save_siege_clan`, shared
+         with `register`) skips a castle-owning clan or a full side
+         silently. `removeAttacker`/`removeDeffender` are
+         `removeSiegeClan(Clan)`: nothing for the castle's own owner.
+       - Java's throws: an id past `int` is the `NumberFormatException`
+         line, and a side word `CastleSide` lacks is `Enum.valueOf`'s
+         `IllegalArgumentException`, with no castle page.
+       - Gaps for the siege audit: `saveSiegeClan`'s mercenary reset (no
+         player mercenaries here), Gludio's level 3–4 rule, and the port's
+         extra "registration over" step in `checkIfCanRegister`.
+     - Next: 2d-32, the re-audits continued (`cursed_weapons` first).
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

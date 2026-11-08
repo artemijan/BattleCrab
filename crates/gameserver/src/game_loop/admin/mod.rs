@@ -65,7 +65,6 @@ mod zone;
 
 // The command bodies and the small enums the dispatch table names live in the
 // modules above; glob them in so `dispatch` reads as one flat routing table.
-use castle::*;
 use character::*;
 use cursed_weapons::*;
 use editchar::*;
@@ -297,7 +296,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         }
         "admin_serverinfo" => admin_serverinfo(world, client_id, full),
         // `AdminManor` — the manor status page (`game_menu.htm`'s "Manor info").
-        "admin_manor" => admin_manor(world, client_id),
+        "admin_manor" => castle::admin_manor(world, client_id),
         "admin_instance"
         | "admin_instances"
         | "admin_instancelist"
@@ -631,7 +630,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_sethero" => admin_sethero(world, client_id, object_id),
         "admin_givehero" => admin_givehero(world, client_id, object_id),
         // AdminCastle — the Game panel's "Castle" button (siege actions deferred).
-        "admin_castlemanage" => admin_castlemanage(world, client_id, object_id, &args),
+        "admin_castlemanage" => castle::admin_castlemanage(world, client_id, object_id, full),
         // AdminVitality (player vitality points).
         "admin_set_vitality" => admin_vitality(world, client_id, object_id, "set", &args),
         "admin_full_vitality" => admin_vitality(world, client_id, object_id, "full", &args),

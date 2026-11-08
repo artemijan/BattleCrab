@@ -62,12 +62,13 @@ use doors::{despawn_siege_npcs, spawn_castle_doors, teleport_non_owners};
 pub(crate) use packets::{
     handle_request_confirm_siege_waiting_list, handle_request_join_siege,
     handle_request_set_castle_siege_time, handle_request_siege_attacker_list,
-    handle_request_siege_defender_list, list_register_clan, send_siege_info,
+    handle_request_siege_defender_list, list_register_clan,
 };
 #[cfg(test)]
 pub(crate) use registration::check_can_register;
 pub(crate) use registration::{
     RegisterOutcome, approve_defender, is_registration_over, register, remove_registration,
+    save_siege_clan,
 };
 #[cfg(test)]
 pub(crate) use schedule::run_auto_task;

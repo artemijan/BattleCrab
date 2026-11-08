@@ -18,16 +18,17 @@ use crate::network::server_packets::sm_ids;
 use crate::world::World;
 
 /// Resolve the `<castleId[1-9] | castleName>` argument to an index into
-/// `world.castles` (Java: digit → `getCastleById`, else `getCastle(name)`).
-fn resolve(world: &World, param: &str) -> Option<usize> {
-    if param.chars().all(|c| c.is_ascii_digit()) {
-        let id: i32 = param.parse().ok()?;
-        world.castles.iter().position(|c| c.id == id)
+/// `world.castles` (Java: digits → `getCastleById(parseInt)`, else
+/// `getCastle(name)`). `Err` carries the digits `parseInt` can't hold.
+fn resolve<'a>(world: &World, param: &'a str) -> Result<Option<usize>, &'a str> {
+    if !param.is_empty() && param.chars().all(|c| c.is_ascii_digit()) {
+        let id: i32 = param.parse().map_err(|_| param)?;
+        Ok(world.castles.iter().position(|c| c.id == id))
     } else {
-        world
+        Ok(world
             .castles
             .iter()
-            .position(|c| c.name.eq_ignore_ascii_case(param))
+            .position(|c| c.name.eq_ignore_ascii_case(param)))
     }
 }
 
@@ -53,17 +54,17 @@ fn clanned_target(world: &World, gm_object_id: i32) -> Option<i32> {
 
 /// `//castlemanage` — no arg opens the roster; `<id|name>` shows one castle's
 /// page; `<id|name> <action> …` runs an action.
-pub(super) fn admin_castlemanage(
-    world: &mut World,
-    client_id: u32,
-    gm_object_id: i32,
-    args: &[&str],
-) {
+pub(super) fn admin_castlemanage(world: &mut World, client_id: u32, gm_object_id: i32, full: &str) {
+    let args: Vec<&str> = full.split(' ').filter(|t| !t.is_empty()).skip(1).collect();
     let Some(param) = args.first() else {
         super::menu::show_admin_html(world, client_id, "castlemanage.htm");
         return;
     };
-    let Some(idx) = resolve(world, param) else {
+    let idx = match resolve(world, param) {
+        Ok(idx) => idx,
+        Err(token) => return super::handler_nfe(world, client_id, full, token),
+    };
+    let Some(idx) = idx else {
         helpers::send_sys_message(
             world,
             client_id,
@@ -73,7 +74,15 @@ pub(super) fn admin_castlemanage(
     };
     match args.get(1) {
         None => show_castle_menu(world, client_id, idx),
-        Some(&action) => castle_action(world, client_id, gm_object_id, idx, action, &args[2..]),
+        Some(&action) => castle_action(
+            world,
+            client_id,
+            gm_object_id,
+            full,
+            idx,
+            action,
+            &args[2..],
+        ),
     }
 }
 
@@ -102,20 +111,21 @@ fn castle_action(
     world: &mut World,
     client_id: u32,
     gm_object_id: i32,
+    full: &str,
     idx: usize,
     action: &str,
     rest: &[&str],
 ) {
     match action {
         "switchSide" => switch_side(world, client_id, idx),
-        "setOwner" => set_owner(world, client_id, gm_object_id, idx, rest),
+        "setOwner" => set_owner(world, client_id, gm_object_id, full, idx, rest),
         "takeCastle" => take_castle(world, client_id, idx),
         // --- Siege registration + state (AdminCastle's siege actions) ---
-        "showRegWindow" => show_reg_window(world, client_id, idx),
+        "showRegWindow" => show_reg_window(world, client_id, gm_object_id, idx),
         "addAttacker" => siege_register(world, client_id, gm_object_id, idx, true),
         "addDeffender" => siege_register(world, client_id, gm_object_id, idx, false),
         // Java quirk: removeAttacker strips the *GM's own* clan, removeDeffender
-        // the target's (both go through `removeSiegeClan`, gated on a clanned
+        // the target's (both through `removeSiegeClan`, gated on a clanned
         // target).
         "removeAttacker" => siege_remove(world, client_id, gm_object_id, idx, true),
         "removeDeffender" => siege_remove(world, client_id, gm_object_id, idx, false),
@@ -153,7 +163,14 @@ fn switch_side(world: &mut World, client_id: u32, idx: usize) {
 /// Java `setOwner`: give the castle to the targeted clanned player's clan (on a
 /// chosen side) — ownership + side, the residential skills, and the crest
 /// reset.
-fn set_owner(world: &mut World, client_id: u32, gm_object_id: i32, idx: usize, rest: &[&str]) {
+fn set_owner(
+    world: &mut World,
+    client_id: u32,
+    gm_object_id: i32,
+    full: &str,
+    idx: usize,
+    rest: &[&str],
+) {
     let castle_id = world.castles[idx].id;
     let Some(target) = clanned_target(world, gm_object_id) else {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
@@ -179,9 +196,22 @@ fn set_owner(world: &mut World, client_id: u32, gm_object_id: i32, idx: usize, r
         show_castle_menu(world, client_id, idx);
         return;
     }
-    let Some(side) = rest.first().and_then(|s| CastleSide::from_string(s)) else {
+    let Some(token) = rest.first() else {
         helpers::send_sys_message(world, client_id, "Invalid parameters!!");
         show_castle_menu(world, client_id, idx);
+        return;
+    };
+    // `Enum.valueOf` throws out of the handler for any other word.
+    let Some(side) = CastleSide::from_string(token) else {
+        super::handler_exception(
+            world,
+            client_id,
+            full,
+            &format!(
+                "java.lang.IllegalArgumentException: No enum constant org.l2jmobius.gameserver.mechanics.siege.CastleSide.{}",
+                token.to_uppercase()
+            ),
+        );
         return;
     };
     // castle.setSide(side) + castle.setOwner(clan).
@@ -234,49 +264,17 @@ fn take_castle(world: &mut World, client_id: u32, idx: usize) {
     show_castle_menu(world, client_id, idx);
 }
 
-/// `(player object id, clan id)` of the GM behind `client_id` — the pair the
-/// siege windows want together, since a registration is keyed by clan but
-/// addressed to the player asking. `(0, 0)` when the client is not in game.
-fn player_and_clan_of_client(world: &World, client_id: u32) -> (i32, i32) {
-    match world.clients.get(&client_id) {
-        Some(crate::session::ClientSession::InGame(s)) => {
-            let oid = s.player_object_id();
-            (oid, clan_of_or_zero(world, oid))
-        }
-        _ => (0, 0),
-    }
-}
-
-/// `showRegWindow` → Java `Siege.listRegisterClan`: the real `SiegeInfo` window
-/// (which the castle Siege Manager already serves to players), followed by the
-/// roster summary the GM panel wants — `SiegeInfo` shows the castle's schedule
-/// and owner, not who is registered.
-fn show_reg_window(world: &mut World, client_id: u32, idx: usize) {
+/// `showRegWindow` → `Siege.listRegisterClan(gm)`: the `SiegeInfo` window.
+fn show_reg_window(world: &mut World, client_id: u32, gm_object_id: i32, idx: usize) {
     let castle_id = world.castles[idx].id;
-    let gm = player_and_clan_of_client(world, client_id);
-    super::super::siege::send_siege_info(
-        world,
-        client_id,
-        castle_id,
-        gm.1,
-        gm.0,
-        commons::util::now_millis(),
-    );
-    let name = world.castles[idx].name.clone();
-    let summary = world
-        .sieges
-        .get(&castle_id)
-        .map(|s| s.summary())
-        .unwrap_or_default();
-    helpers::send_sys_message(
-        world,
-        client_id,
-        &format!("Siege registration for {name}: {summary}"),
-    );
+    super::super::siege::list_register_clan(world, client_id, gm_object_id, castle_id);
 }
 
 /// `addAttacker`/`addDeffender` → `registerAttacker`/`registerDefender(target,
-/// force=true)`. Both require a clanned target (Java `checkTarget`).
+/// force = true)`, behind a clanned target (`checkTarget`). The refusals go
+/// to the target, not the GM: a defender for an NPC-held castle, and a clan
+/// already registered. `saveSiegeClan` then skips a castle-owning clan or a
+/// full side silently.
 fn siege_register(
     world: &mut World,
     client_id: u32,
@@ -290,32 +288,27 @@ fn siege_register(
     };
     let castle_id = world.castles[idx].id;
     let clan_id = clan_of_or_zero(world, target);
-
-    // registerDefender: only when the castle has an owner.
     if !attacker && owner_clan(world, castle_id).is_none() {
         let name = world.castles[idx].name.clone();
-        helpers::send_message(
-            world,
-            client_id,
-            &format!("You cannot register as a defender because {name} is owned by NPC."),
-        );
+        if let Some(cid) = helpers::client_for_player(world, target) {
+            helpers::send_message(
+                world,
+                cid,
+                &format!("You cannot register as a defender because {name} is owned by NPC."),
+            );
+        }
         return;
     }
-    // force: already registered → "you have already requested a castle siege".
     if world
         .sieges
         .get(&castle_id)
         .is_some_and(|s| s.is_registered(clan_id))
     {
-        helpers::send_sm_bare_to_client(
+        helpers::send_sm_bare_to_player(
             world,
-            client_id,
+            target,
             sm_ids::YOU_HAVE_ALREADY_REQUESTED_A_CASTLE_SIEGE,
         );
-        return;
-    }
-    // saveSiegeClan: a clan that already owns a castle can't register (silent).
-    if world.clans.get(&clan_id).is_some_and(|c| c.castle_id > 0) {
         return;
     }
     let kind = if attacker {
@@ -323,38 +316,29 @@ fn siege_register(
     } else {
         SiegeClanType::DefenderPending
     };
-    if let Some(siege) = world.sieges.get_mut(&castle_id) {
-        siege.add_clan(clan_id, kind);
-    }
-    let _ = world.db.send(DbCommand::SaveSiegeClan {
-        castle_id,
-        clan_id,
-        kind: kind.as_db(),
-    });
+    crate::game_loop::siege::save_siege_clan(world, castle_id, clan_id, kind);
 }
 
-/// `removeAttacker`/`removeDeffender` → `removeSiegeClan`. Requires a clanned
-/// target; `attacker` removes the GM's *own* clan, else the target's (Java quirk).
+/// `removeAttacker`/`removeDeffender` → `removeSiegeClan(Clan)`, behind a
+/// clanned target. `removeAttacker` passes the GM's own clan, `removeDeffender`
+/// the target's (Java's quirk). Nothing for no clan, the castle's own owner
+/// or a clan not registered here.
 fn siege_remove(world: &mut World, client_id: u32, gm_object_id: i32, idx: usize, attacker: bool) {
     let Some(target) = clanned_target(world, gm_object_id) else {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     };
     let castle_id = world.castles[idx].id;
-    let clan_id = if attacker {
-        clan_of_or_zero(world, gm_object_id)
-    } else {
-        clan_of_or_zero(world, target)
-    };
-    if clan_id <= 0 {
-        return; // Java `removeSiegeClan(clanId <= 0)` → no-op.
+    let clan_id = clan_of_or_zero(world, if attacker { gm_object_id } else { target });
+    if clan_id <= 0
+        || world
+            .clans
+            .get(&clan_id)
+            .is_some_and(|c| c.castle_id == castle_id)
+    {
+        return;
     }
-    if let Some(siege) = world.sieges.get_mut(&castle_id) {
-        siege.remove_clan(clan_id);
-    }
-    let _ = world
-        .db
-        .send(DbCommand::RemoveSiegeClan { castle_id, clan_id });
+    crate::game_loop::siege::remove_registration(world, castle_id, clan_id);
 }
 
 /// `startSiege` → `Siege.startSiege` (needs a registered attacker); the lifecycle
