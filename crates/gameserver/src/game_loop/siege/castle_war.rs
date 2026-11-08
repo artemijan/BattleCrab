@@ -717,3 +717,61 @@ pub(crate) fn handle_member_join(world: &mut World, client_id: u32, body: &[u8])
     send_attacker_list(world, oid, castle_id);
     send_defender_list(world, oid, castle_id);
 }
+
+/// `ExCastleWarObserverStart`: watch a running siege from the place of a
+/// player on its field.
+///
+/// Java takes `findAny()` of the siege zone's players, the first of its
+/// `ConcurrentHashMap` in hash order; here the first in Java's `HashMap`
+/// order of the players found.
+pub(crate) fn handle_observer_start(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(castle_id) = read_i32(body) else {
+        return;
+    };
+    let Some(oid) = world.player_oid(client_id) else {
+        return;
+    };
+    if crate::game_loop::servitor::servitor_of(world, oid).is_some()
+        || crate::game_loop::servitor::pet_of(world, oid).is_some()
+    {
+        send_sm_bare_to_player(
+            world,
+            oid,
+            sm_ids::YOU_MAY_NOT_OBSERVE_A_SIEGE_WITH_A_SERVITOR_SUMMONED,
+        );
+        return;
+    }
+    if world
+        .objects
+        .get_component::<Player>(&oid)
+        .is_some_and(|p| p.on_event)
+    {
+        crate::game_loop::helpers::send_message(world, client_id, "Cannot use while on an event.");
+        return;
+    }
+    if !castle_exists(world, castle_id)
+        || !world.sieges.get(&castle_id).is_some_and(|s| s.in_progress)
+    {
+        return;
+    }
+    let Some(zone) =
+        world.data.zone_data.zones.iter().find(|z| {
+            z.kind == crate::data::zone_data::ZoneKind::Siege && z.castle_id == castle_id
+        })
+    else {
+        return;
+    };
+    let inside: Vec<i32> = world
+        .in_game_player_oids()
+        .filter(|&p| crate::game_loop::helpers::in_zone(world, p, zone))
+        .collect();
+    let Some(&random) = crate::data::pet_data::java_hash_insertion_order(inside).first() else {
+        return;
+    };
+    let Some(pos) = crate::game_loop::space::position::maybe_position(world, random) else {
+        return;
+    };
+    crate::game_loop::space::observation::enter_observer_mode(
+        world, client_id, oid, pos.x, pos.y, pos.z,
+    );
+}

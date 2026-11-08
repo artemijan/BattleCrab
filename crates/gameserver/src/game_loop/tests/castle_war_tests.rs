@@ -437,3 +437,36 @@ fn an_unknown_castle_answers_zeros_or_nothing() {
     );
     assert!(find_ex_opcode(&mut rx, 0x237).is_some());
 }
+
+/// The observer start watches a running siege from a player on its field;
+/// a summon or a quiet castle stops it.
+#[test]
+fn the_observer_watches_from_a_player_on_the_field() {
+    let (mut world, mut rx, _db, _l) = setup();
+    insert_siege_zone(&mut world, CASTLE, 50, 150, -50, 50);
+    let body = CASTLE.to_le_bytes();
+    send(&mut world, exop::EX_CASTLEWAR_OBSERVER_START, &body);
+    assert!(!crate::game_loop::space::observation::is_observing(
+        &world, P
+    ));
+
+    world.sieges.get_mut(&CASTLE).unwrap().in_progress = true;
+    send(&mut world, exop::EX_CASTLEWAR_OBSERVER_START, &body);
+    assert!(crate::game_loop::space::observation::is_observing(
+        &world, P
+    ));
+    let pos = crate::game_loop::space::position::maybe_position(&world, P).unwrap();
+    assert_eq!((pos.x, pos.y), (100, 0));
+    drain(&mut rx);
+}
+
+/// `ExPvpBookList` answers Java's placeholder list.
+#[test]
+fn the_pvp_book_list_is_java_s_placeholder() {
+    let (mut world, mut rx, _db, _l) = setup();
+    world.forced_now_millis = Some(1_000_000);
+    send(&mut world, exop::EX_PVPBOOK_LIST, &[]);
+    let pkt = find_ex_opcode(&mut rx, 0x23D).unwrap();
+    assert_eq!(&pkt[3..15], &[4, 0, 0, 0, 5, 0, 0, 0, 1, 0, 0, 0]);
+    assert_eq!(&pkt[pkt.len() - 5..], &[0xE8, 0x03, 0, 0, 1]);
+}

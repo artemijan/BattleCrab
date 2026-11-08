@@ -557,3 +557,10 @@ fn save_to_history(
         share_time: now,
     });
 }
+
+/// `ExPvpBookList`: Java answers its placeholder `PvpBookList`, one made-up
+/// killer killed now, whatever the player's history.
+pub(crate) fn handle_pvp_book_list(world: &mut World, client_id: u32) {
+    let now_secs = (world.now_millis() / 1000) as i32;
+    helpers::send_to_client(world, client_id, sp::pvp_book_list(now_secs));
+}

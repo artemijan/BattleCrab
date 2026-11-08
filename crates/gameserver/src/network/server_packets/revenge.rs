@@ -62,3 +62,19 @@ pub fn ex_pvpbook_share_revenge_new_revenge_info(kind: i32, victim: &str, killer
     w.write_sized_string(killer);
     w.into_bytes()
 }
+
+/// `PvpBookList`: Java's placeholder, the same made-up killer every time.
+pub fn pvp_book_list(now_secs: i32) -> Vec<u8> {
+    let mut w = header(opcodes::EX_PVPBOOK_LIST);
+    w.write_i32(4); // show killer's location count
+    w.write_i32(5); // teleport count
+    w.write_i32(1); // killer count
+    w.write_sized_string("killer0");
+    w.write_sized_string("clanKiller0");
+    w.write_i32(15); // level
+    w.write_i32(2); // race
+    w.write_i32(10); // class
+    w.write_i32(now_secs); // kill time
+    w.write_u8(1); // online
+    w.into_bytes()
+}

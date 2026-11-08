@@ -758,3 +758,7 @@ pub const EX_MERCENARY_CASTLEWAR_CASTLE_SIEGE_DEFENDER_LIST: u16 = 0x18D;
 pub const EX_PLEDGE_MERCENARY_MEMBER_LIST: u16 = 0x18E;
 /// `ExPledgeMercenaryMemberJoin`.
 pub const EX_PLEDGE_MERCENARY_MEMBER_JOIN: u16 = 0x18F;
+/// `ExPvpBookList`.
+pub const EX_PVPBOOK_LIST: u16 = 0x190;
+/// `ExCastleWarObserverStart`.
+pub const EX_CASTLEWAR_OBSERVER_START: u16 = 0x199;

@@ -716,6 +716,12 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_NOTIFY_EXIT_BEAUTYSHOP => {
             crate::game_loop::character::beauty::handle_exit(world, client_id)
         }
+        exop::EX_PVPBOOK_LIST => {
+            crate::game_loop::character::revenge::handle_pvp_book_list(world, client_id)
+        }
+        exop::EX_CASTLEWAR_OBSERVER_START => {
+            crate::game_loop::siege::castle_war::handle_observer_start(world, client_id, ex_body)
+        }
         exop::EX_PLEDGE_MERCENARY_RECRUIT_INFO_SET => {
             crate::game_loop::siege::castle_war::handle_recruit_info_set(world, client_id, ex_body)
         }

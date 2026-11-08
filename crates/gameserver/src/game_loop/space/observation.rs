@@ -165,7 +165,14 @@ fn do_observe(
 ///
 /// SKIP(census): Java's `stopEffects(AbnormalType.HIDE)` — the port has no HIDE
 /// abnormal (no skill on this dist grants it), so there is nothing to stop.
-fn enter_observer_mode(world: &mut World, client_id: u32, player_oid: i32, x: i32, y: i32, z: i32) {
+pub(crate) fn enter_observer_mode(
+    world: &mut World,
+    client_id: u32,
+    player_oid: i32,
+    x: i32,
+    y: i32,
+    z: i32,
+) {
     // `setLastLocation()` — where `leaveObserverMode` puts them back.
     let Some(here) = maybe_position(world, player_oid) else {
         return;

@@ -6225,8 +6225,15 @@ re-runs the census line it closes):
      - Quirks kept: leaving without a hire clears the clan; the member
        list marks every row as the viewer's; offline releases wipe every
        character's `isMercenary`.
-   - Next: 3z, the PvP book list (0x190) and the castle war observer
-     (0x199).
+   - 3z. Done (E13.3z, 2026-11-09): the PvP book list and the castle war
+     observer.
+     - 0x190 answers Java's placeholder `PvpBookList`: one made-up killer,
+       killed now.
+     - 0x199 puts the player in observer mode at a player on a running
+       siege's field (the Broadcasting Tower's `enterObserverMode`),
+       refusing a summoner and an event player as Java does.
+     - 0x191 and 0x192 have no handler in Java.
+   - Next: 3aa, the PK penalty list (0x1C2, 0x1C3).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

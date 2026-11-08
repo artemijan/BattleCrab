@@ -384,7 +384,7 @@ pub use residence::{
 };
 pub use revenge::{
     ex_pvpbook_share_revenge_killer_location, ex_pvpbook_share_revenge_list,
-    ex_pvpbook_share_revenge_new_revenge_info,
+    ex_pvpbook_share_revenge_new_revenge_info, pvp_book_list,
 };
 pub use secondary_auth::{
     PASSWORD_ACK_SUCCESS, PASSWORD_ACK_WRONG_PATTERN, PASSWORD_CHECK_NEW, PASSWORD_CHECK_OK,
