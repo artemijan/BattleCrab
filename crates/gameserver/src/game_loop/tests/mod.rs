@@ -190,6 +190,7 @@ mod object_click_tests;
 mod observation_tests;
 mod offline_play_tests;
 mod offline_trade_tests;
+mod olympiad_match_making_tests;
 mod olympiad_tests;
 mod onhit_tests;
 mod orc_fortress_tests;

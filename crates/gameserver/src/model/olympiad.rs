@@ -83,7 +83,7 @@ pub const CLASSED_PARTICIPANTS: usize = 20;
 pub const NONCLASSED_PARTICIPANTS: usize = 20;
 /// Registration closes this long before the competition window ends (Java
 /// `getMillisToCompEnd() < 1_200_000`, i.e. 20 minutes).
-pub const REG_CLOSE_BEFORE_END_MS: u64 = 1_200_000;
+pub const REG_CLOSE_BEFORE_END_MS: i64 = 1_200_000;
 
 /// The Grand Olympiad Manager NPC (`ai/others/OlyManager` `MANAGER`).
 pub const OLYMPIAD_MANAGER_NPC: i32 = 31688;
@@ -99,9 +99,6 @@ pub struct OlympiadState {
     pub current_cycle: i32,
     /// Whether the daily competition window is open (Java `_inCompPeriod`).
     pub in_comp_period: bool,
-    /// The game tick at which the current competition window closes; the
-    /// "registration closed" gate compares against it.
-    pub comp_end_tick: u64,
     /// Wall-clock start and end of the current or next competition window
     /// (Java `_compStart` / `_compEnd`), shown on `//checkolympiad`. Zero
     /// until the first window is scheduled.

@@ -519,6 +519,7 @@ pub struct OlympiadEomRow {
     pub points: i32,
     pub comp_done: i32,
     pub comp_won: i32,
+    pub comp_lost: i32,
 }
 
 /// One `heroes` row (`played = 1`) — a currently-crowned hero.

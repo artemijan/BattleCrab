@@ -300,8 +300,8 @@ pub use npc::{
     summon_info,
 };
 pub use olympiad::{
-    HeroListRow, OlympiadMatchRow, ex_hero_list, ex_olympiad_info, ex_olympiad_match_list,
-    ex_olympiad_mode,
+    HeroListRow, OlympiadMatchRow, OlympiadRecord, ex_hero_list, ex_olympiad_info,
+    ex_olympiad_match_list, ex_olympiad_match_making_result, ex_olympiad_mode, ex_olympiad_record,
 };
 pub use orc_fortress::ex_aden_fortress_siege_hud_info;
 pub use party::{

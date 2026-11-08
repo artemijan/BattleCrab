@@ -234,6 +234,7 @@ fn snapshot_eom(world: &mut World) {
             points: n.points,
             comp_done: n.comp_done,
             comp_won: n.comp_won,
+            comp_lost: n.comp_lost,
         })
         .collect();
     let _ = world.db.send(DbCommand::SnapshotOlympiadEom);

@@ -850,3 +850,7 @@ pub const EX_RAID_BOSS_SPAWN_INFO: i16 = 0x1BC;
 pub const EX_UPGRADE_SYSTEM_RESULT: i16 = 0x1D1;
 /// `ExUpgradeSystemNormalResult`.
 pub const EX_UPGRADE_SYSTEM_NORMAL_RESULT: i16 = 0x207;
+/// `ExOlympiadRecord`.
+pub const EX_OLYMPIAD_RECORD: i16 = 0x1FE;
+/// `ExOlympiadMatchMakingResult`.
+pub const EX_OLYMPIAD_MATCH_MAKING_RESULT: i16 = 0x224;

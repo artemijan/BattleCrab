@@ -716,6 +716,17 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_NOTIFY_EXIT_BEAUTYSHOP => {
             crate::game_loop::character::beauty::handle_exit(world, client_id)
         }
+        exop::EX_OLYMPIAD_MATCH_MAKING => {
+            crate::game_loop::olympiad::match_making::handle_match_making(world, client_id)
+        }
+        exop::EX_OLYMPIAD_MATCH_MAKING_CANCEL => {
+            crate::game_loop::olympiad::match_making::handle_match_making_cancel(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_OLYMPIAD_UI => {
+            crate::game_loop::olympiad::match_making::handle_ui(world, client_id)
+        }
         exop::EX_UPGRADE_SYSTEM_REQUEST => {
             crate::game_loop::items::equipment_upgrade::handle_upgrade(world, client_id, ex_body)
         }

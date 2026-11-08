@@ -84,6 +84,7 @@ async fn load_olympiad_eom(db: &DatabaseConnection) -> Vec<OlympiadEomRow> {
             points: r.olympiad_points,
             comp_done: r.competitions_done,
             comp_won: r.competitions_won,
+            comp_lost: r.competitions_lost,
         })
         .collect()
 }

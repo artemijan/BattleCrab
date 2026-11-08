@@ -1,5 +1,5 @@
 //! Grand Olympiad (G25) slice 1: noble registration into the 1v1 waiting list
-//! and its eligibility/timing gates.
+//! and its timing gates.
 
 use super::*;
 
@@ -34,7 +34,7 @@ fn make_noble(
 /// Open the competition window with plenty of time left to register.
 fn open_games(world: &mut World) {
     world.olympiad.in_comp_period = true;
-    world.olympiad.comp_end_tick = world.tick + 100_000; // ~2.7h at 100ms/tick
+    world.olympiad.comp_end_ms = world.now_millis() + 10_000_000;
 }
 
 #[test]
@@ -65,7 +65,7 @@ fn noble_registers_for_the_1v1_list() {
     assert!(
         got_sm(
             &drain(&mut rx),
-            server_packets::sm_ids::YOU_ARE_CURRENTLY_REGISTERED_FOR_A_1V1_CLASS_IRRELEVANT_MATCH
+            server_packets::sm_ids::YOU_HAVE_REGISTERED_IN_THE_WORLD_OLYMPIAD
         ),
         "confirmation message sent"
     );
@@ -85,34 +85,28 @@ fn registration_gates_reject_the_ineligible() {
     ));
     assert!(got_sm(
         &drain(&mut rx),
-        sm_ids::THE_OLYMPIAD_GAMES_ARE_NOT_CURRENTLY_IN_PROGRESS
+        sm_ids::THE_OLYMPIAD_IS_NOT_HELD_RIGHT_NOW
     ));
 
     open_games(&mut world);
 
-    // Under level 55 → does-not-meet-conditions.
+    // Essence's registerNoble has no class or level gate: the match-making
+    // request checks those before it calls in.
     world
         .objects
         .get_component_mut::<Player>(&100)
         .unwrap()
-        .level = 54;
-    assert!(!crate::game_loop::olympiad::register(
+        .level = 1;
+    assert!(crate::game_loop::olympiad::register(
         &mut world,
         100,
         CompetitionType::NonClassed
     ));
-    assert!(got_sm(
-        &drain(&mut rx),
-        sm_ids::CHARACTER_C1_DOES_NOT_MEET_THE_OLYMPIAD_CONDITIONS
-    ));
-    world
-        .objects
-        .get_component_mut::<Player>(&100)
-        .unwrap()
-        .level = 55;
+    world.olympiad.remove_registration(100);
+    let _ = drain(&mut rx);
 
     // Registration window closed (<20 min to comp end).
-    world.olympiad.comp_end_tick = world.tick + 10; // 1 s left
+    world.olympiad.comp_end_ms = world.now_millis() + 1000; // 1 s left
     assert!(!crate::game_loop::olympiad::register(
         &mut world,
         100,
@@ -120,7 +114,7 @@ fn registration_gates_reject_the_ineligible() {
     ));
     assert!(got_sm(
         &drain(&mut rx),
-        sm_ids::PARTICIPATION_REQUESTS_ARE_NO_LONGER_BEING_ACCEPTED
+        sm_ids::GAME_PARTICIPATION_REQUEST_MUST_BE_FILED_NOT_EARLIER_THAN_10_MIN_AFTER_THE_GAME_ENDS
     ));
     open_games(&mut world);
 
@@ -136,7 +130,7 @@ fn registration_gates_reject_the_ineligible() {
     ));
     assert!(got_sm(
         &drain(&mut rx),
-        sm_ids::THE_MAXIMUM_MATCHES_YOU_CAN_PARTICIPATE_IN_1_WEEK_IS_30
+        sm_ids::THE_MAXIMUM_NUMBER_OF_MATCHES_YOU_CAN_PARTICIPATE_IN_1_WEEK_IS_25
     ));
 }
 
@@ -160,7 +154,7 @@ fn double_registration_is_rejected() {
     ));
     assert!(got_sm(
         &drain(&mut rx),
-        sm_ids::C1_IS_ALREADY_REGISTERED_ON_THE_WAITING_LIST_FOR_THE_ALL_CLASS_BATTLE
+        sm_ids::C1_IS_ALREADY_REGISTERED_FOR_ALL_CLASS_BATTLES
     ));
 }
 
@@ -230,7 +224,7 @@ fn oly_manager_dialog_registers_via_bypass() {
     );
     assert!(got_sm(
         &drain(&mut rx),
-        sm_ids::YOU_ARE_CURRENTLY_REGISTERED_FOR_A_1V1_CLASS_IRRELEVANT_MATCH
+        sm_ids::YOU_HAVE_REGISTERED_IN_THE_WORLD_OLYMPIAD
     ));
 
     // The unregister button removes the player.
@@ -1044,7 +1038,7 @@ fn point_exchange_refused_when_inventory_over_80_percent() {
     );
     assert!(got_sm(
         &drain(&mut rx),
-        server_packets::sm_ids::UNABLE_TO_PROCESS_UNTIL_INVENTORY_UNDER_80_PERCENT
+        server_packets::sm_ids::UNABLE_TO_PROCESS_THIS_REQUEST_UNTIL_YOUR_INVENTORY_S_WEIGHT_AND_SLOT_COUNT_ARE_LESS_THAN_80_PERCENT_OF_CAPACITY
     ));
 }
 

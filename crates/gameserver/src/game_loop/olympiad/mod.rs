@@ -199,9 +199,10 @@ fn schedule_next_comp_start(world: &mut World, now: i64) {
 /// the close when there is that much window left.
 fn open_comp_window(world: &mut World, now: i64, end_ms: i64) {
     world.olympiad.in_comp_period = true;
-    world.olympiad.comp_end_tick = fire_at(world, end_ms - now);
+    let comp_end_tick = fire_at(world, end_ms - now);
+    world.olympiad.comp_end_ms = end_ms;
     world.broadcast_to_all_online(&server_packets::ex_olympiad_info(
-        true,
+        1,
         remaining_seconds(world),
     ));
     world.broadcast_to_all_online(&server_packets::system_message_with(
@@ -223,22 +224,22 @@ fn open_comp_window(world: &mut World, now: i64, end_ms: i64) {
     }
     world
         .scheduler
-        .schedule(world.olympiad.comp_end_tick, ScheduledTask::OlympiadCompEnd);
+        .schedule(comp_end_tick, ScheduledTask::OlympiadCompEnd);
 }
 
-/// `Olympiad.getRemainingTime()`: whole seconds until the window closes.
-fn remaining_seconds(world: &World) -> i32 {
-    let ticks = world.olympiad.comp_end_tick as i64 - world.tick as i64;
-    (ticks * crate::game_loop::TICK.as_millis() as i64 / 1000) as i32
+/// `Olympiad.getRemainingTime()`: whole seconds until the current or next
+/// window closes.
+pub(crate) fn remaining_seconds(world: &World) -> i32 {
+    (registration::millis_to_comp_end(world) / 1000) as i32
 }
 
 /// `EnterWorld`'s `ExOlympiadInfo`: open with the time left while the
 /// competition window is, else closed with 0.
 pub(crate) fn info_packet(world: &World) -> Vec<u8> {
     if world.cfg.olympiad.enabled && world.olympiad.in_comp_period {
-        server_packets::ex_olympiad_info(true, remaining_seconds(world))
+        server_packets::ex_olympiad_info(1, remaining_seconds(world))
     } else {
-        server_packets::ex_olympiad_info(false, 0)
+        server_packets::ex_olympiad_info(0, 0)
     }
 }
 
@@ -276,7 +277,7 @@ pub(crate) fn handle_comp_end(world: &mut World) {
     }
     world.olympiad.in_comp_period = false;
     world.broadcast_to_all_online(&server_packets::ex_olympiad_info(
-        false,
+        0,
         remaining_seconds(world),
     ));
     world.broadcast_to_all_online(&server_packets::system_message_with(
@@ -354,6 +355,7 @@ pub(crate) fn handle_weekly_change(world: &mut World) {
 }
 
 mod heroes;
+pub(crate) mod match_making;
 pub(crate) mod matches;
 mod observer;
 mod registration;

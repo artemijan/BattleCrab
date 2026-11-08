@@ -642,7 +642,7 @@ fn olympiad_stat(world: &World, client_id: u32, object_id: i32) {
         send_sm(
             world,
             client_id,
-            sm_ids::THE_OLYMPIAD_GAMES_ARE_NOT_CURRENTLY_IN_PROGRESS,
+            sm_ids::THE_OLYMPIAD_IS_NOT_HELD_RIGHT_NOW,
             &[],
         );
         return;

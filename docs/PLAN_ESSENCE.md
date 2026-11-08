@@ -6189,7 +6189,22 @@ re-runs the census line it closes):
      - Quirks kept: the normal upgrade destroys whatever item it was sent
        and always answers success; the soul crystal options move up a
        slot; the attribute carry skips items with their own.
-   - Next: 3x, olympiad match making (0x17A, 0x17B, 0x1A3).
+   - 3x. Done (E13.3x, 2026-11-08): olympiad match making
+     (`game_loop::olympiad::match_making`).
+     - 0x17A registers through the Olympiad window: the prison, event,
+       zone and window-end gates, then the 4th class at 75 and the 80%
+       inventory, answered with the result, `ExOlympiadInfo` state 2 and
+       `ExOlympiadRecord`. 0x17B leaves the list; 0x1A3 sends the record.
+     - `registerNoble` / `unRegisterNoble` now run as Essence's: no class
+       gate on register, the gate order and messages of the Essence
+       manager, the event check after the noble record. The olympiad SM
+       names are Java's.
+     - The window's remaining time and the registration close read the
+       wall-clock `_compEnd`, as Java does; `comp_end_tick` is gone.
+     - The record's previous season is the base class's top EOM row (now
+       with its losses), ranked among all classes, as Java's query reads.
+     - SKIP(census): the per-IP olympiad dualbox limit, off on the dist.
+   - Next: 3y, the castle war mercenaries (0x189-0x18F).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

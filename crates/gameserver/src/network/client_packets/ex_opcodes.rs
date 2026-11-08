@@ -738,3 +738,9 @@ pub const EX_RAID_SERVER_INFO: u16 = 0x12C;
 pub const EX_UPGRADE_SYSTEM_REQUEST: u16 = 0x138;
 /// `ExUpgradeSystemNormalRequest`.
 pub const EX_UPGRADE_SYSTEM_NORMAL_REQUEST: u16 = 0x163;
+/// `OlympiadMatchMaking`.
+pub const EX_OLYMPIAD_MATCH_MAKING: u16 = 0x17A;
+/// `OlympiadMatchMakingCancel`.
+pub const EX_OLYMPIAD_MATCH_MAKING_CANCEL: u16 = 0x17B;
+/// `OlympiadUI`.
+pub const EX_OLYMPIAD_UI: u16 = 0x1A3;
