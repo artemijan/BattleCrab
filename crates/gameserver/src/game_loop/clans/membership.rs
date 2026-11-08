@@ -777,7 +777,10 @@ pub(crate) fn handle_dissolve_clan(world: &mut World, client_id: u32, player_oid
         );
         return;
     }
-    if clan.castle_id != 0 {
+    if clan.castle_id != 0
+        || super::hideout_of(world, clan_id) != 0
+        || crate::game_loop::siege::orc_fortress::fort_id_of_clan(world, clan_id) != 0
+    {
         // Java folds castle/clan-hall/fort ownership into SM 266.
         send_sm(
             world,
@@ -786,7 +789,11 @@ pub(crate) fn handle_dissolve_clan(world: &mut World, client_id: u32, player_oid
         );
         return;
     }
-    if world.sieges.values().any(|s| s.is_registered(clan_id)) {
+    // Every castle's registrations, then every fortress's
+    // (`FortSiegeManager.checkIsRegistered`, a `fortsiege_clans` row).
+    if world.sieges.values().any(|s| s.is_registered(clan_id))
+        || crate::game_loop::siege::orc_fortress::is_registered(world, clan_id)
+    {
         send_sm(
             world,
             client_id,

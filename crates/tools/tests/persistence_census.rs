@@ -54,10 +54,6 @@ const UNWRITTEN_TABLES: &[(&str, &str)] = &[
         "the Orc Fortress's battle upgrades no door",
     ),
     (
-        "fortsiege_clans",
-        "no clan registers for the Orc Fortress, Essence's one fortress",
-    ),
-    (
         "forums",
         "the BBS forum tables; this dist's board is the custom one",
     ),

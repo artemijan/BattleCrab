@@ -628,6 +628,10 @@ pub mod sm_ids {
     /// "The fortress battle has begun."
     pub const THE_FORTRESS_BATTLE_HAS_BEGUN: i16 = 13148;
     pub const C1_HAS_ACQUIRED_THE_FLAG: i16 = 2168;
+    /// "A fortress is under attack!"
+    pub const A_FORTRESS_IS_UNDER_ATTACK: i16 = 2087;
+    /// "Your clan has been registered to $s1's fortress battle."
+    pub const YOUR_CLAN_HAS_BEEN_REGISTERED_TO_S1_S_FORTRESS_BATTLE: i16 = 2169;
     pub const THE_FORTRESS_BATTLE_OF_S1_HAS_FINISHED: i16 = 2183;
     pub const S1_IS_VICTORIOUS_IN_THE_FORTRESS_BATTLE_OF_S2: i16 = 2184;
     pub const THE_REBEL_ARMY_RECAPTURED_THE_FORTRESS: i16 = 2276;

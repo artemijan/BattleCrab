@@ -40,6 +40,7 @@ mod events;
 mod fence;
 mod fight_calculator;
 pub(crate) mod flags;
+mod fort_siege;
 mod geo_editor;
 mod gm_util;
 mod grand_boss;
@@ -677,6 +678,15 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
             camera::admin_camera(world, client_id, object_id, full)
         }
         "admin_augment" => augment::admin_augment(world, client_id, object_id, full),
+        "admin_fortsiege"
+        | "admin_add_fortattacker"
+        | "admin_list_fortsiege_clans"
+        | "admin_clear_fortsiege_list"
+        | "admin_spawn_fortdoors"
+        | "admin_endfortsiege"
+        | "admin_startfortsiege"
+        | "admin_setfort"
+        | "admin_removefort" => fort_siege::admin_fortsiege(world, client_id, object_id, full),
         "admin_fight_calculator" | "admin_fight_calculator_show" | "admin_fcs" => {
             fight_calculator::admin_fight_calculator(world, client_id, object_id, full)
         }

@@ -488,9 +488,12 @@ pub enum ScheduledTask {
         seq: u64,
     },
     /// `FortSiege.ScheduleStartSiegeTask(time)`: the Orc Fortress countdown
-    /// step for `time` seconds left.
+    /// step for `time` seconds left. `handle` is non-zero for the one step
+    /// `_siegeStartTask` holds, which a cancel drops; the chained steps each
+    /// step schedules are 0 and cannot be cancelled, as in Java.
     OrcFortressCountdown {
         time: i32,
+        handle: u64,
     },
     /// `ScheduleGregSentrySpawnTask`, 20 minutes into the battle.
     OrcFortressGregSpawn {

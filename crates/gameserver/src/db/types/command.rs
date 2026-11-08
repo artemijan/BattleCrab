@@ -348,6 +348,17 @@ pub enum DbCommand {
         castle_id: i32,
         treasury: i64,
     },
+    /// `FortSiege.saveSiegeClan` — a `fortsiege_clans` row.
+    InsertFortSiegeClan {
+        fort_id: i32,
+        clan_id: i32,
+    },
+    /// `FortSiege.clearSiegeClan` — every `fortsiege_clans` row of the
+    /// fortress, then (with `owner` non-zero) every row of its owner.
+    ClearFortSiegeClans {
+        fort_id: i32,
+        owner: i32,
+    },
     /// `FortSiege.saveSiegeDate` — `fort.siegeDate`.
     UpdateFortSiegeDate {
         fort_id: i32,

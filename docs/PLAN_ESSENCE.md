@@ -5588,7 +5588,24 @@ re-runs the census line it closes):
        via the new `regen::npc_regen`, split out of the NPC regen tick.
        Gaps: a door has no attack speed in the port; the picker sizes the
        table as a `HashMap`.
-     - Next: 2d-42, the missing handlers continued (`AdminFortSiege`).
+     - 2d-42. Done (E13.2d-42, 2026-11-08): `AdminFortSiege`, new, with
+       Java's fortress attacker list under it. `Fort` gained `attackers`
+       (`_attackerClans`), `registered` (the `fortsiege_clans` rows, loaded
+       at boot, written by `InsertFortSiegeClan` / `ClearFortSiegeClans`;
+       the census entry is gone) and the `_siegeStartTask` handle. The
+       attackers reach `announceToPlayer`, `updatePlayerSiegeStateFlags`
+       (side 1), `EnterWorld`, the end's `teleportPlayer(Attacker, TOWN)`
+       and `clearSiegeClan`, and `startAutoTask`; a registered clan cannot
+       dissolve, and the dissolve's ownership check now covers clan halls
+       and the fortress too. The handler: uncaught id parse, the list for a
+       missing/unknown id, the "registered" message even for a refused
+       duplicate row, `resetDoors` closing then opening every battlefield
+       door. Gap: the fortress HQ (`BuildCamp` / siege golem on the
+       fortress, Die's and the restart's HQ option) — next.
+     - Next: 2d-43, the fortress headquarters (`BuildCampSkillCondition`,
+       `CanSummonSiegeGolem`, `OpCheckFlag`/`OpInSiege` on the fortress,
+       `FortSiege` flags in `Die` and `RequestRestartPoint`), then the
+       missing handlers continued (`AdminGoto`).
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

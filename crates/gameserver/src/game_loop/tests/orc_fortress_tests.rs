@@ -83,7 +83,7 @@ fn countdowns(world: &World) -> Vec<(u64, i32)> {
         .pending_for_test()
         .into_iter()
         .filter_map(|(tick, t)| match t {
-            ScheduledTask::OrcFortressCountdown { time } => Some((tick, time)),
+            ScheduledTask::OrcFortressCountdown { time, .. } => Some((tick, time)),
             _ => None,
         })
         .collect()
@@ -161,20 +161,20 @@ fn the_countdown_reaches_the_owner_clan_and_the_hud_everyone() {
         .unwrap()
         .clan_id = CLAN;
     world.orc_fortress.as_mut().unwrap().owner_clan_id = CLAN;
-    orc_fortress::handle_countdown(&mut world, 1200);
+    orc_fortress::handle_countdown(&mut world, 1200, 0);
     assert!(fort(&world).in_preparation);
     let out = drain(&mut rx);
     assert!(has_sm(&out, sm_ids::THE_FORTRESS_BATTLE_STARTS_IN_S1_MIN));
     assert_eq!(huds(&out).len(), 1);
     assert_eq!(countdowns(&world)[0].1, 600);
-    orc_fortress::handle_countdown(&mut world, 30);
+    orc_fortress::handle_countdown(&mut world, 30, 0);
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::THE_FORTRESS_BATTLE_STARTS_IN_S1_SEC
     ));
     // Not the owner's: nothing but the HUD.
     world.orc_fortress.as_mut().unwrap().owner_clan_id = 0;
-    orc_fortress::handle_countdown(&mut world, 600);
+    orc_fortress::handle_countdown(&mut world, 600, 0);
     assert!(drain(&mut rx).is_empty());
 }
 
@@ -183,7 +183,7 @@ fn the_battle_fills_the_fortress_and_makes_it_a_combat_zone() {
     let (mut world, mut rx) = fort_world();
     move_to(&mut world, FIELD);
     assert!(!crate::game_loop::combat::pvp::in_pvp_zone(&world, PLAYER));
-    orc_fortress::handle_countdown(&mut world, 0);
+    orc_fortress::handle_countdown(&mut world, 0, 0);
     assert!(fort(&world).in_progress);
     assert!(!fort(&world).in_preparation);
     assert_eq!(fort(&world).siege_date, 0);
@@ -318,4 +318,183 @@ fn off_the_battle_is_never_set() {
     assert_eq!(fort(&world).siege_date, 0);
     assert!(countdowns(&world).is_empty());
     assert_eq!(preparation_npcs(&mut world), 0);
+}
+
+#[test]
+fn the_admin_fortress_menu_follows_java() {
+    const GM: i32 = 4602;
+    const CLAN: i32 = 78;
+    let (mut world, mut rx) = fort_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
+    let mut gm_rx = ingame_player_access(&mut world, 2, GM, 100);
+    drain(&mut gm_rx);
+    let gm = |world: &mut World, cmd: &str| {
+        crate::game_loop::admin::use_admin_command(world, 2, cmd, false);
+    };
+    let page = |rx: &mut UnboundedReceiver<bytes::Bytes>| {
+        let out = drain(rx);
+        let pkt = out
+            .iter()
+            .rev()
+            .find(|p| p[0] == opcodes::NPC_HTML_MESSAGE)
+            .cloned()
+            .unwrap_or_default();
+        let mut r = PacketReader::new(pkt.get(1..).unwrap_or_default());
+        r.read_i32();
+        (r.read_string().unwrap_or_default(), out)
+    };
+
+    gm(&mut world, "admin_fortsiege");
+    assert!(page(&mut gm_rx).0.contains(
+        "<td fixwidth=90><a action=\"bypass -h admin_fortsiege 122\">OrcFortess id: 122</a></td>"
+    ));
+    // An unknown id is the list too, and skips the action.
+    gm(&mut world, "admin_startfortsiege 5");
+    assert!(page(&mut gm_rx).0.contains("admin_fortsiege 122"));
+    assert!(!fort(&world).in_progress);
+    gm(&mut world, "admin_fortsiege x");
+    assert_eq!(
+        drain(&mut gm_rx)
+            .iter()
+            .filter_map(|p| system_message_text(p))
+            .collect::<Vec<_>>(),
+        [
+            "Exception during execution of  'admin_fortsiege x': java.lang.NumberFormatException: For input string: \"x\""
+        ]
+    );
+
+    // No player targeted.
+    gm(&mut world, "admin_add_fortattacker 122");
+    let (html, out) = page(&mut gm_rx);
+    assert!(has_sm(&out, sm_ids::THAT_IS_AN_INCORRECT_TARGET));
+    assert!(html.contains("Fort: OrcFortess"));
+    world.objects.add_components(
+        &GM,
+        crate::model::components::combat::TargetRef(Some(PLAYER)),
+    );
+    // A clanless target is told of the failure.
+    gm(&mut world, "admin_add_fortattacker 122");
+    assert_eq!(
+        drain(&mut rx)
+            .iter()
+            .filter_map(|p| system_message_text(p))
+            .collect::<Vec<_>>(),
+        ["During registering error occurred!"]
+    );
+
+    let mut clan = test_clan(CLAN, PLAYER);
+    clan.members.push(clan_member(PLAYER, "P"));
+    world.clans.insert(CLAN, clan);
+    world
+        .objects
+        .get_component_mut::<Player>(&PLAYER)
+        .unwrap()
+        .clan_id = CLAN;
+    world
+        .objects
+        .get_component_mut::<Player>(&PLAYER)
+        .unwrap()
+        .clan_leader = true;
+    let before = commons::util::now_millis();
+    gm(&mut world, "admin_add_fortattacker 122");
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::YOUR_CLAN_HAS_BEEN_REGISTERED_TO_S1_S_FORTRESS_BATTLE
+    ));
+    assert_eq!(fort(&world).registered, [CLAN]);
+    assert_eq!(fort(&world).attackers, [CLAN]);
+    // The first attacker starts the auto task: the date an hour on, and the
+    // 3600 step's preparation NPCs.
+    assert_ne!(fort(&world).start_task, 0);
+    assert!(fort(&world).siege_date >= before + 3_600_000);
+    assert!(preparation_npcs(&mut world) > 0);
+    // Again: the row is refused, the player is still told "registered".
+    gm(&mut world, "admin_add_fortattacker 122");
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::YOUR_CLAN_HAS_BEEN_REGISTERED_TO_S1_S_FORTRESS_BATTLE
+    ));
+    assert_eq!(fort(&world).attackers, [CLAN]);
+    // A registered clan cannot be dissolved.
+    crate::game_loop::clans::handle_dissolve_clan(&mut world, 1, PLAYER);
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::YOU_CANNOT_DISSOLVE_A_CLAN_DURING_A_SIEGE
+    ));
+
+    // The start takes the attackers from the rows; they are siege side 1.
+    gm(&mut world, "admin_startfortsiege 122");
+    assert!(fort(&world).in_progress);
+    assert_eq!(fort(&world).start_task, 0);
+    let state = |world: &World| {
+        let p = world.objects.get_component::<Player>(&PLAYER).unwrap();
+        (p.siege_state, p.siege_side)
+    };
+    assert_eq!(state(&world), (1, ORC_FORTRESS));
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::THE_FORTRESS_BATTLE_HAS_BEGUN
+    ));
+    // The end sends attackers on the field to town and clears the list.
+    move_to(&mut world, FIELD);
+    gm(&mut world, "admin_endfortsiege 122");
+    assert!(!fort(&world).in_progress);
+    assert_ne!(
+        crate::game_loop::space::position::pos_of(&world, PLAYER).unwrap(),
+        FIELD
+    );
+    assert!(fort(&world).registered.is_empty());
+    assert!(fort(&world).attackers.is_empty());
+    assert_eq!(state(&world), (0, 0));
+
+    gm(&mut world, "admin_setfort 122");
+    assert_eq!(orc_fortress::owner_clan_id(&world), CLAN);
+    gm(&mut world, "admin_removefort 122");
+    assert_eq!(orc_fortress::owner_clan_id(&world), 0);
+    drain(&mut gm_rx);
+    gm(&mut world, "admin_removefort 122");
+    gm(&mut world, "admin_list_fortsiege_clans 122");
+    assert_eq!(
+        drain(&mut gm_rx)
+            .iter()
+            .filter_map(|p| system_message_text(p))
+            .collect::<Vec<_>>(),
+        ["Unable to remove fort", "Not implemented yet."]
+    );
+    // Every battlefield door comes back at full HP (and, with a door grid,
+    // open); the outer gate is off the battlefield and is not the
+    // fortress's.
+    crate::model::door::spawn_doors(&mut world);
+    let door_of = |world: &mut World, id: i32| {
+        let mut found = 0;
+        world
+            .objects
+            .for_each_mut::<&crate::model::door::Door>(|d| {
+                if d.door_id == id {
+                    found = d.object_id;
+                }
+            });
+        found
+    };
+    let (inner, gate) = (door_of(&mut world, 23170004), door_of(&mut world, 23170012));
+    for oid in [inner, gate] {
+        world
+            .objects
+            .get_component_mut::<crate::model::door::Door>(&oid)
+            .unwrap()
+            .current_hp = 1;
+    }
+    gm(&mut world, "admin_spawn_fortdoors 122");
+    let hp = |world: &World, oid: i32| {
+        world
+            .objects
+            .get_component::<crate::model::door::Door>(&oid)
+            .unwrap()
+            .current_hp
+    };
+    assert_eq!(
+        hp(&world, inner),
+        world.data.door_data.get(23170004).unwrap().hp_max
+    );
+    assert_eq!(hp(&world, gate), 1);
 }

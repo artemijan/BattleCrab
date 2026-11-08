@@ -182,6 +182,34 @@ pub(super) async fn update_castle_treasury(db: &DatabaseConnection, castle_id: i
     .await;
 }
 
+pub(super) async fn insert_fort_siege_clan(db: &DatabaseConnection, fort_id: i32, clan_id: i32) {
+    warn_err(
+        entity::fortsiege_clans::Entity::insert(entity::fortsiege_clans::ActiveModel {
+            fort_id: Set(fort_id),
+            clan_id: Set(clan_id),
+        })
+        .exec(db)
+        .await,
+    );
+}
+
+pub(super) async fn clear_fort_siege_clans(db: &DatabaseConnection, fort_id: i32, owner: i32) {
+    warn_err(
+        entity::fortsiege_clans::Entity::delete_many()
+            .filter(entity::fortsiege_clans::Column::FortId.eq(fort_id))
+            .exec(db)
+            .await,
+    );
+    if owner != 0 {
+        warn_err(
+            entity::fortsiege_clans::Entity::delete_many()
+                .filter(entity::fortsiege_clans::Column::ClanId.eq(owner))
+                .exec(db)
+                .await,
+        );
+    }
+}
+
 pub(super) async fn update_fort_siege_date(db: &DatabaseConnection, fort_id: i32, siege_date: i64) {
     warn_err(
         entity::fort::Entity::update_many()

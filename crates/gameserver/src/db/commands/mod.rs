@@ -344,6 +344,12 @@ pub(crate) async fn run(
                 castle_id,
                 treasury,
             } => residences::update_castle_treasury(&db, castle_id, treasury).await,
+            DbCommand::InsertFortSiegeClan { fort_id, clan_id } => {
+                residences::insert_fort_siege_clan(&db, fort_id, clan_id).await
+            }
+            DbCommand::ClearFortSiegeClans { fort_id, owner } => {
+                residences::clear_fort_siege_clans(&db, fort_id, owner).await
+            }
             DbCommand::UpdateFortSiegeDate {
                 fort_id,
                 siege_date,

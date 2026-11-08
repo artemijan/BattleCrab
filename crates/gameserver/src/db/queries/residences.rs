@@ -164,6 +164,13 @@ pub(crate) async fn load_residence_functions(db: &DatabaseConnection) -> Vec<Res
 }
 /// `FortManager.loadInstances` → `Fort.load`: every `fort` row.
 pub(crate) async fn load_forts(db: &DatabaseConnection) -> Vec<crate::model::fort::Fort> {
+    // `fortsiege_clans` in primary-key order, as InnoDB hands it back.
+    let rows = entity::fortsiege_clans::Entity::find()
+        .order_by_asc(entity::fortsiege_clans::Column::FortId)
+        .order_by_asc(entity::fortsiege_clans::Column::ClanId)
+        .all(db)
+        .await
+        .unwrap_or_default();
     entity::fort::Entity::find()
         .order_by_asc(entity::fort::Column::Id)
         .all(db)
@@ -176,6 +183,11 @@ pub(crate) async fn load_forts(db: &DatabaseConnection) -> Vec<crate::model::for
             owner_clan_id: r.owner.max(0),
             siege_date: r.siege_date,
             last_owned_time: r.last_owned_time,
+            registered: rows
+                .iter()
+                .filter(|c| c.fort_id == r.id)
+                .map(|c| c.clan_id)
+                .collect(),
             ..Default::default()
         })
         .collect()

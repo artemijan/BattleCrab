@@ -32,4 +32,15 @@ pub struct Fort {
     /// Each Combat Flag's `GREG_SPAWN` item variable, the Greg group it came
     /// from, by the flag's object id on the ground or in a bag.
     pub flag_groups: std::collections::HashMap<i32, String>,
+    /// `FortSiege._attackerClans`: the clan ids, in the order added. Filled
+    /// from [`Self::registered`] only by the siege's start (`loadSiegeClan`).
+    pub attackers: Vec<i32>,
+    /// This fortress's `fortsiege_clans` rows, as the table holds them —
+    /// what `loadSiegeClan` and `FortSiegeManager.checkIsRegistered` read.
+    pub registered: Vec<i32>,
+    /// `FortSiege._siegeStartTask`: 0 for null, else the handle of the task
+    /// it holds (see `ScheduledTask::OrcFortressCountdown`).
+    pub start_task: u64,
+    /// The last handle given out.
+    pub start_task_handles: u64,
 }

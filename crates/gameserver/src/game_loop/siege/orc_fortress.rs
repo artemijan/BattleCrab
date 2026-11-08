@@ -16,7 +16,14 @@
 //!   the next day's, so the fortress fights once per server start.
 //! - The preparation NPCs spawn at the load, whatever the time left.
 //! - The countdown messages and the start's go to the participating clans
-//!   only: the owner's (no clan can register for this fortress).
+//!   only: the attackers' and the owner's. Only `//add_fortattacker`
+//!   registers an attacker; the rows load into the list at the start alone
+//!   (`loadSiegeClan`), and the end clears both.
+//! - `_siegeStartTask` holds only the first step of a countdown, so a
+//!   cancel (the start, `clearSiegeClan`) stops nothing already chained; a
+//!   held step not yet run is dropped.
+//! - `startAutoTask` on this fortress runs a 3600 step, which only spawns
+//!   the preparation NPCs and logs an unknown siege time.
 //! - The HUD's clock is the epoch millis cast to `int`, then divided: a
 //!   wrapped value.
 //! - The Greg message goes out over the fortress area even when the battle
@@ -63,6 +70,8 @@ const SIEGE_LENGTH_MS: i64 = 30 * 60_000;
 const GREG_DELAY_MS: i64 = 20 * 60_000;
 /// `FortSiege.ini` `SuspiciousMerchantRespawnDelay`, minutes.
 const SUSPICIOUS_MERCHANT_RESPAWN_DELAY: i64 = 180;
+/// `FortSiege.ini` `AttackerMaxClans`.
+const ATTACKER_MAX_CLANS: usize = 500;
 
 /// `FortManager.loadInstances`: the fortress's row, then its siege's
 /// `checkAutoTask`.
@@ -78,12 +87,40 @@ pub(crate) fn check_auto_task(world: &mut World, now: i64) {
     let Some(fort) = world.orc_fortress.as_ref() else {
         return;
     };
+    if fort.start_task != 0 {
+        return;
+    }
     if !world.cfg.orc_fortress.enabled {
-        // The generic fortress's branch: a date gone by is cleared, and with
-        // no clan registered nothing is set.
-        if fort.siege_date - now < 0 {
+        // The generic fortress's branch: a date gone by clears the date and
+        // the registrations; otherwise the registered clans load, and with
+        // any the countdown is set at the step the time left reaches.
+        let delay = fort.siege_date - now;
+        if delay < 0 {
             save_siege_date(world, 0);
+            clear_siege_clan(world, now);
+            return;
         }
+        load_siege_clan(world);
+        if world
+            .orc_fortress
+            .as_ref()
+            .is_none_or(|f| f.attackers.is_empty())
+        {
+            return;
+        }
+        // Over an hour holds a 3600 step, which the 600 step then replaces
+        // in `_siegeStartTask` — the 3600 one still runs.
+        if delay > 3_600_000 {
+            schedule_countdown(world, 3600, delay - 3_600_000, 0);
+        }
+        let (time, at) = match delay {
+            d if d > 600_000 => (600, d - 600_000),
+            d if d > 300_000 => (300, d - 300_000),
+            d if d > 60_000 => (60, d - 60_000),
+            _ => (60, 0),
+        };
+        let handle = new_start_task(world);
+        schedule_countdown(world, time, at, handle);
         return;
     }
     let cfg = &world.cfg.orc_fortress;
@@ -95,7 +132,116 @@ pub(crate) fn check_auto_task(world: &mut World, now: i64) {
         date += crate::game_loop::time::MILLIS_PER_DAY;
     }
     save_siege_date(world, date);
+    // The held task runs at once and schedules the rest, so a cancel finds
+    // it already done.
+    new_start_task(world);
     run_start_task(world, 0, date - now, now);
+}
+
+/// A fresh `_siegeStartTask` handle, now held.
+fn new_start_task(world: &mut World) -> u64 {
+    let Some(f) = world.orc_fortress.as_mut() else {
+        return 0;
+    };
+    f.start_task_handles += 1;
+    f.start_task = f.start_task_handles;
+    f.start_task
+}
+
+/// `_siegeStartTask.cancel(true); _siegeStartTask = null`.
+fn cancel_start_task(world: &mut World) {
+    if let Some(f) = world.orc_fortress.as_mut() {
+        f.start_task = 0;
+    }
+}
+
+/// `FortSiege.loadSiegeClan`: the attackers become the table's rows.
+fn load_siege_clan(world: &mut World) {
+    if let Some(f) = world.orc_fortress.as_mut() {
+        f.attackers = f.registered.clone();
+    }
+}
+
+/// `FortSiege.startAutoTask(setTime)`.
+pub(crate) fn start_auto_task(world: &mut World, set_time: bool, now: i64) {
+    if world
+        .orc_fortress
+        .as_ref()
+        .is_none_or(|f| f.start_task != 0)
+    {
+        return;
+    }
+    if set_time {
+        // `setSiegeDateTime(false)`: an hour from now.
+        save_siege_date(world, now + 60 * crate::game_loop::time::MILLIS_PER_MINUTE);
+    }
+    let owner = owner_clan_id(world);
+    if owner != 0 {
+        let pkt = sp::system_message_with(sm_ids::A_FORTRESS_IS_UNDER_ATTACK, &[]);
+        for oid in crate::game_loop::clans::online_members(world, owner) {
+            crate::game_loop::helpers::send_to_player(world, oid, pkt.clone());
+        }
+    }
+    // `ScheduleStartSiegeTask(3600)` at no delay: for this fortress a 3600
+    // step only spawns the preparation NPCs and logs an unknown time.
+    new_start_task(world);
+    run_start_task(world, 3600, 0, now);
+}
+
+/// `FortSiege.addAttacker(player, checkConditions = false)`: 0 for a
+/// clanless player, else 4 — even when the row was not written.
+pub(crate) fn add_attacker(world: &mut World, clan_id: i32, now: i64) -> i32 {
+    if clan_id == 0 {
+        return 0;
+    }
+    let Some(fort) = world.orc_fortress.as_mut() else {
+        return 0;
+    };
+    // `saveSiegeClan`: under `AttackerMaxClans`, and only a new row — the
+    // table's key refuses a second, and the refusal skips the list.
+    if fort.attackers.len() < ATTACKER_MAX_CLANS && !fort.registered.contains(&clan_id) {
+        fort.registered.push(clan_id);
+        fort.attackers.push(clan_id);
+        let _ = world.db.send(DbCommand::InsertFortSiegeClan {
+            fort_id: ORC_FORTRESS,
+            clan_id,
+        });
+    }
+    if world
+        .orc_fortress
+        .as_ref()
+        .is_some_and(|f| f.attackers.len() == 1)
+    {
+        start_auto_task(world, true, now);
+    }
+    4
+}
+
+/// `FortSiege.clearSiegeClan`.
+pub(crate) fn clear_siege_clan(world: &mut World, now: i64) {
+    let owner = owner_clan_id(world);
+    let _ = world.db.send(DbCommand::ClearFortSiegeClans {
+        fort_id: ORC_FORTRESS,
+        owner,
+    });
+    if let Some(f) = world.orc_fortress.as_mut() {
+        f.registered.clear();
+        f.attackers.clear();
+    }
+    if in_progress(world) {
+        end_siege(world, now);
+    }
+    cancel_start_task(world);
+}
+
+/// `FortSiegeManager.checkIsRegistered(clan, fortId)`: a `fortsiege_clans`
+/// row.
+pub(crate) fn is_registered(world: &World, clan_id: i32) -> bool {
+    clan_id != 0
+        && world
+            .orc_fortress
+            .as_ref()
+            .is_some_and(|f| f.registered.contains(&clan_id))
 }
 
 /// `saveSiegeDate`, with the date it saves.
@@ -114,15 +260,23 @@ fn hud_clock(now: i64) -> i32 {
     (now as i32) / 1000
 }
 
-fn schedule_countdown(world: &mut World, time: i32, delay_ms: i64) {
+fn schedule_countdown(world: &mut World, time: i32, delay_ms: i64, handle: u64) {
     world.scheduler.schedule(
         world.tick + ms_to_ticks(delay_ms.max(0)),
-        ScheduledTask::OrcFortressCountdown { time },
+        ScheduledTask::OrcFortressCountdown { time, handle },
     );
 }
 
-/// A countdown step firing.
-pub(crate) fn handle_countdown(world: &mut World, time: i32) {
+/// A countdown step firing; a held step cancelled since is dropped.
+pub(crate) fn handle_countdown(world: &mut World, time: i32, handle: u64) {
+    if handle != 0
+        && world
+            .orc_fortress
+            .as_ref()
+            .is_none_or(|f| f.start_task != handle)
+    {
+        return;
+    }
     run_start_task(world, time, 0, commons::util::now_millis());
 }
 
@@ -163,7 +317,7 @@ fn run_start_task(world: &mut World, time: i32, initial_delay: i64, now: i64) {
             ));
             next
         };
-        schedule_countdown(world, next, initial_delay - i64::from(next) * 1000);
+        schedule_countdown(world, next, initial_delay - i64::from(next) * 1000, 0);
         return;
     }
     let starts_in = |id, n| sp::system_message_with(id, &[SmParam::Int(n)]);
@@ -180,45 +334,45 @@ fn run_start_task(world: &mut World, time: i32, initial_delay: i64, now: i64) {
                 hud_clock(now),
                 1200,
             ));
-            schedule_countdown(world, 600, 600_000);
+            schedule_countdown(world, 600, 600_000, 0);
         }
         600 => {
             announce_to_player(
                 world,
                 &starts_in(sm_ids::THE_FORTRESS_BATTLE_STARTS_IN_S1_MIN, 10),
             );
-            schedule_countdown(world, 300, 300_000);
+            schedule_countdown(world, 300, 300_000, 0);
         }
         300 => {
             announce_to_player(
                 world,
                 &starts_in(sm_ids::THE_FORTRESS_BATTLE_STARTS_IN_S1_MIN, 5),
             );
-            schedule_countdown(world, 60, 240_000);
+            schedule_countdown(world, 60, 240_000, 0);
         }
         60 => {
             announce_to_player(
                 world,
                 &starts_in(sm_ids::THE_FORTRESS_BATTLE_STARTS_IN_S1_MIN, 1),
             );
-            schedule_countdown(world, 30, 30_000);
+            schedule_countdown(world, 30, 30_000, 0);
         }
         30 => {
             announce_to_player(
                 world,
                 &starts_in(sm_ids::THE_FORTRESS_BATTLE_STARTS_IN_S1_SEC, 30),
             );
-            schedule_countdown(world, 10, 20_000);
+            schedule_countdown(world, 10, 20_000, 0);
         }
         10 => {
             announce_to_player(
                 world,
                 &starts_in(sm_ids::THE_FORTRESS_BATTLE_STARTS_IN_S1_SEC, 10),
             );
-            schedule_countdown(world, 5, 5_000);
+            schedule_countdown(world, 5, 5_000, 0);
         }
-        5 => schedule_countdown(world, 1, 4_000),
-        1 => schedule_countdown(world, 0, 1_000),
+        5 => schedule_countdown(world, 1, 4_000, 0),
+        1 => schedule_countdown(world, 0, 1_000, 0),
         0 => {
             set_in_preparation(world, false);
             start_siege(world, now);
@@ -233,16 +387,27 @@ fn set_in_preparation(world: &mut World, value: bool) {
     }
 }
 
-/// `announceToPlayer`: the attacking clans' and the owner's online members.
-/// No clan can register for this fortress, so it is the owner's.
+/// `announceToPlayer`: the attacking clans' online members, then the
+/// owner's. Only `//add_fortattacker` registers a clan for this fortress.
 pub(crate) fn announce_to_player(world: &World, pkt: &[u8]) {
-    let owner = owner_clan_id(world);
-    if owner == 0 {
-        return;
+    for clan_id in participants(world) {
+        for oid in crate::game_loop::clans::online_members(world, clan_id) {
+            crate::game_loop::helpers::send_to_player(world, oid, pkt.to_vec());
+        }
     }
-    for oid in crate::game_loop::clans::online_members(world, owner) {
-        crate::game_loop::helpers::send_to_player(world, oid, pkt.to_vec());
+}
+
+/// The attackers, in their order, then the owner (if any) — the clans
+/// `announceToPlayer` and `updatePlayerSiegeStateFlags` walk.
+fn participants(world: &World) -> Vec<i32> {
+    let Some(fort) = world.orc_fortress.as_ref() else {
+        return Vec::new();
+    };
+    let mut clans = fort.attackers.clone();
+    if fort.owner_clan_id != 0 {
+        clans.push(fort.owner_clan_id);
     }
+    clans
 }
 
 /// `Fort.getOwnerClan().getId()`, 0 for none.
@@ -282,26 +447,28 @@ pub(crate) fn in_active_zone_of(world: &World, oid: i32) -> bool {
         .is_some_and(|p| in_active_zone(world, p.x, p.y, p.z))
 }
 
-/// `updatePlayerSiegeStateFlags`: the owner's online members are the
-/// defenders.
+/// `updatePlayerSiegeStateFlags`: the attackers' online members take siege
+/// state 1, the owner's (the defenders) 2; a clear resets both.
 pub(crate) fn update_player_siege_state_flags(world: &mut World, clear: bool) {
     let owner = owner_clan_id(world);
-    if owner == 0 {
-        return;
-    }
-    let members = crate::game_loop::clans::online_members(world, owner);
-    for &oid in &members {
-        if let Some(p) = world
-            .objects
-            .get_component_mut::<crate::model::Player>(&oid)
-        {
-            p.siege_state = if clear { 0 } else { 2 };
-            p.siege_side = if clear { 0 } else { ORC_FORTRESS };
+    for clan_id in participants(world) {
+        // A clan both attacking and owning is walked twice, as in Java; the
+        // owner's pass is the last.
+        let state = if clan_id == owner { 2 } else { 1 };
+        let members = crate::game_loop::clans::online_members(world, clan_id);
+        for &oid in &members {
+            if let Some(p) = world
+                .objects
+                .get_component_mut::<crate::model::Player>(&oid)
+            {
+                p.siege_state = if clear { 0 } else { state };
+                p.siege_side = if clear { 0 } else { ORC_FORTRESS };
+            }
         }
-    }
-    for oid in members {
-        crate::game_loop::character::player_info::broadcast_user_info(world, oid);
-        crate::game_loop::combat::pvp::broadcast_siege_relation(world, oid);
+        for oid in members {
+            crate::game_loop::character::player_info::broadcast_user_info(world, oid);
+            crate::game_loop::combat::pvp::broadcast_siege_relation(world, oid);
+        }
     }
 }
 
@@ -313,7 +480,12 @@ pub(crate) fn start_siege(world: &mut World, now: i64) {
     if fort.in_progress {
         return;
     }
+    // A held start task is cancelled (`despawnSuspiciousMerchant` has no
+    // merchant here) and dropped.
+    fort.start_task = 0;
     fort.in_progress = true;
+    // `loadSiegeClan`.
+    fort.attackers = fort.registered.clone();
     fort.flag_count = 0;
     fort.seq += 1;
     fort.siege_end = now + SIEGE_LENGTH_MS;
@@ -418,10 +590,12 @@ pub(crate) fn end_siege(world: &mut World, now: i64) {
         f.in_progress = false;
         f.preparation_spawned = false;
     }
+    teleport_attackers_to_town(world);
     update_player_siege_state_flags(world, true);
     banish_foreigners(world);
     crate::game_loop::space::zones::refresh_siege_zone_for_all(world);
     save_siege_date(world, 0);
+    clear_siege_clan(world, now);
     crate::game_loop::npc::doors::close_door_by_id(world, GATE);
     spawn_named(world, OWNER_NPCS, None);
     // `setSiegeDateTime(true)`.
@@ -432,6 +606,40 @@ pub(crate) fn end_siege(world: &mut World, now: i64) {
     tracing::info!("FortSiege: Siege of Orc Fortress fort finished.");
     // `announceEndToPlayers`.
     world.broadcast_to_all_online(&sp::ex_aden_fortress_siege_hud_info(ORC_FORTRESS, 0, 0, 0));
+}
+
+/// `teleportPlayer(Attacker, TOWN)`: the attackers' online members in the
+/// siege (`isInSiege`: on the battlefield), GMs and the jailed aside.
+fn teleport_attackers_to_town(world: &mut World) {
+    let attackers = world
+        .orc_fortress
+        .as_ref()
+        .map(|f| f.attackers.clone())
+        .unwrap_or_default();
+    let mut players = Vec::new();
+    for clan_id in attackers {
+        for oid in crate::game_loop::clans::online_members(world, clan_id) {
+            let on_field = world
+                .objects
+                .get_component::<crate::model::components::space::Position>(&oid)
+                .is_some_and(|p| {
+                    world
+                        .data
+                        .zone_data
+                        .in_fort_siege_zone(ORC_FORTRESS, p.x, p.y, p.z)
+                });
+            let exempt = world
+                .objects
+                .get_component::<crate::model::Player>(&oid)
+                .is_some_and(|p| p.is_gm(&world.data) || p.jailed);
+            if on_field && !exempt {
+                players.push(oid);
+            }
+        }
+    }
+    for oid in players {
+        crate::game_loop::death::teleport_to_town(world, oid);
+    }
 }
 
 /// `SiegeZone.banishForeigners(ownerId)`: everyone on the battlefield not of
@@ -468,14 +676,22 @@ pub(crate) fn on_enter_world(world: &mut World, oid: i32, now: i64) {
     let Some(fort) = world.orc_fortress.clone() else {
         return;
     };
+    let clan_id = crate::game_loop::clans::clan_of_or_zero(world, oid);
+    // `checkIsAttacker` first, then `checkIsDefender`.
+    let state = if fort.attackers.contains(&clan_id) && clan_id != 0 {
+        1
+    } else if fort.owner_clan_id != 0 && clan_id == fort.owner_clan_id {
+        2
+    } else {
+        0
+    };
     if fort.in_progress
-        && fort.owner_clan_id != 0
-        && crate::game_loop::clans::clan_of_or_zero(world, oid) == fort.owner_clan_id
+        && state != 0
         && let Some(p) = world
             .objects
             .get_component_mut::<crate::model::Player>(&oid)
     {
-        p.siege_state = 2;
+        p.siege_state = state;
         p.siege_side = ORC_FORTRESS;
         crate::game_loop::character::player_info::broadcast_user_info(world, oid);
     }
@@ -568,4 +784,50 @@ fn groups_named(
         }
     }
     out
+}
+
+/// `Fort.resetDoors`: every door on the fortress's battlefield is closed if
+/// open and then opened if closed — so it ends open — revived, and brought
+/// back to full HP. No door upgrade is ever stored here.
+pub(crate) fn reset_doors(world: &mut World) {
+    use crate::model::door::Door;
+    let mut doors: Vec<i32> = Vec::new();
+    world
+        .objects
+        .for_each_mut::<&Door>(|d| doors.push(d.object_id));
+    doors.retain(|oid| {
+        world
+            .objects
+            .get_component::<crate::model::components::space::Position>(oid)
+            .is_some_and(|p| {
+                world
+                    .data
+                    .zone_data
+                    .in_fort_siege_zone(ORC_FORTRESS, p.x, p.y, p.z)
+            })
+    });
+    doors.sort_unstable();
+    for oid in doors {
+        let Some(door_id) = world.objects.get_component::<Door>(&oid).map(|d| d.door_id) else {
+            continue;
+        };
+        if world.geo.doors.is_open(door_id) {
+            crate::game_loop::npc::doors::close_door(world, oid);
+        }
+        if !world.geo.doors.is_open(door_id) {
+            crate::game_loop::npc::doors::open_door(world, oid);
+        }
+        let max_hp = world.data.door_data.get(door_id).map_or(1, |t| t.hp_max);
+        let restored = world
+            .objects
+            .get_component_mut::<Door>(&oid)
+            .is_some_and(|d| {
+                let low = d.current_hp < max_hp;
+                d.current_hp = max_hp;
+                low
+            });
+        if restored {
+            crate::game_loop::npc::doors::broadcast_status(world, oid);
+        }
+    }
 }

@@ -414,8 +414,8 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::TimedHuntingMinute { player_oid, seq } => {
                 crate::game_loop::space::timed_hunting::handle_minute(world, player_oid, seq);
             }
-            ScheduledTask::OrcFortressCountdown { time } => {
-                crate::game_loop::siege::orc_fortress::handle_countdown(world, time);
+            ScheduledTask::OrcFortressCountdown { time, handle } => {
+                crate::game_loop::siege::orc_fortress::handle_countdown(world, time, handle);
             }
             ScheduledTask::OrcFortressGregSpawn { seq } => {
                 crate::game_loop::siege::orc_fortress::handle_greg_spawn(world, seq);
