@@ -5622,7 +5622,20 @@ re-runs the census line it closes):
        (`Z_REGION_SIZE`, `calculateRegionZ`), visibility the 3×3×3 block —
        where the port's `region_of` / `regions_adjacent` are 2D. Scheduled
        as 2f below.
-     - Next: 2d-44, the missing handlers continued (`AdminGoto`).
+     - 2d-44. Done (E13.2d-44, 2026-11-08): `AdminGoto` and `AdminHelp`.
+       `//goto`: the `LOCATIONS` table (the second `jail` wins), then an
+       online player other than the GM (their heading, the GM's own
+       instance), then `//list_positions <name> 1`; every `"admin_goto "`
+       in the lowercased command is cut, so a bare `//goto` is the npc
+       search, not the usage line. `//help` is an `equals`; `//commands`
+       (5 a page, `AdminCommands.xml` order and descriptions, now kept by
+       `AdminData`) and `//instancezones` (10 a page, every
+       `InstanceNames.xml` row in file order) parse `page=` only when the
+       command contains `page`, else page 1 — the second page, as
+       `PageBuilder` counts from 0. Gap: Java's runtime-added rights for
+       unlisted commands would join the `//commands` list; the port grants
+       without adding them.
+     - Next: 2d-45, the missing handlers continued (`AdminOlympiad`).
    - 2f. 3D world regions: `RegionCell` and `npc_regions` keyed by
      `(x >> 11, y >> 11, calculateRegionZ(z))`, `regions_adjacent` over the
      3×3×3 block with Java's grid-edge clipping, so the knownlists and

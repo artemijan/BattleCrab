@@ -80,12 +80,16 @@ pub struct AdminCommandAccessRight {
     /// Required access level (Java default 7 when the attribute is absent).
     pub access_level: i32,
     pub require_confirm: bool,
+    /// `description` (Java default `""`), listed by `//commands`.
+    pub description: String,
 }
 
 #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct AdminData {
     access_levels: HashMap<i32, AccessLevel>,
     command_rights: HashMap<String, AdminCommandAccessRight>,
+    /// The `command_rights` keys in file order (Java's `LinkedHashMap`).
+    command_order: Vec<String>,
     highest_level: i32,
     /// The level-0 "User" fallback, handed out by [`AdminData::access_level`]
     /// when a lookup misses (mirrors Java handing back a fresh `AccessLevel()`).
@@ -198,14 +202,16 @@ impl AdminData {
             // while the bypass/`//` bar that triggers them may use any case.
             // Lookups (`has_command`/`has_access`/`require_confirm`) match the
             // already-lowercased incoming command word.
-            self.command_rights.insert(
-                command.to_ascii_lowercase(),
-                AdminCommandAccessRight {
-                    command,
-                    access_level,
-                    require_confirm,
-                },
-            );
+            let key = command.to_ascii_lowercase();
+            let right = AdminCommandAccessRight {
+                command,
+                access_level,
+                require_confirm,
+                description: attr("description").unwrap_or_default(),
+            };
+            if self.command_rights.insert(key.clone(), right).is_none() {
+                self.command_order.push(key);
+            }
         }
     }
 
@@ -252,6 +258,15 @@ impl AdminData {
     /// registered). The "known command" set for dispatch.
     pub fn has_command(&self, command: &str) -> bool {
         self.command_rights.contains_key(command)
+    }
+
+    /// Java `getAdminCommandAccessRights()`: every right in file order. The
+    /// rights Java adds at runtime for undefined commands are not listed,
+    /// since [`AdminData::has_access`] grants without that insert.
+    pub fn command_rights(&self) -> impl Iterator<Item = &AdminCommandAccessRight> {
+        self.command_order
+            .iter()
+            .filter_map(|k| self.command_rights.get(k))
     }
 
     /// Java `AdminData.requireConfirm` — undefined commands do not confirm.

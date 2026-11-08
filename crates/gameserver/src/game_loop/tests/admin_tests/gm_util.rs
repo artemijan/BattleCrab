@@ -635,3 +635,78 @@ fn fight_calculator_follows_java() {
     );
     assert!(page.contains("action=\"bypass -h admin_fight_calculator_show\""));
 }
+
+#[test]
+fn goto_and_help_follow_java() {
+    use crate::model::components::space::Position;
+    let (mut world, mut gm_rx, _user) = setup();
+    let pos = |world: &World, oid: i32| *world.objects.get_component::<Position>(&oid).unwrap();
+    // A bare `//goto` keeps "admin_goto" and goes to `//list_positions`.
+    gm(&mut world, "admin_goto  ");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec!["Usage: //goto <area name, player name, npc name or npc id>"]
+    );
+    // Lowercased, spaces dropped; the second "jail" wins.
+    gm(&mut world, "admin_goto Jail");
+    let p = pos(&world, 7801);
+    assert_eq!((p.x, p.y), (80151, -15445));
+    assert!(texts(&drain(&mut gm_rx)).contains(&"You have been teleported.".to_string()));
+    gm(&mut world, "admin_goto Giran Harbor");
+    let p = pos(&world, 7801);
+    assert_eq!((p.x, p.y), (47938, 186864));
+    drain(&mut gm_rx);
+    // A player, with the player's heading.
+    if let Some(p) = world.objects.get_component_mut::<Position>(&7802) {
+        (p.x, p.y, p.heading) = (1000, 2000, 777);
+    }
+    gm(&mut world, "admin_goto p7802");
+    let p = pos(&world, 7801);
+    assert_eq!((p.x, p.y, p.heading), (1000, 2000, 777));
+    assert!(texts(&drain(&mut gm_rx)).contains(&"You have been teleported.".to_string()));
+    // Naming yourself is the npc search.
+    gm(&mut world, "admin_goto P7801");
+    assert_eq!((pos(&world, 7801).x, pos(&world, 7801).y), (1000, 2000));
+    assert!(!texts(&drain(&mut gm_rx)).contains(&"You have been teleported.".to_string()));
+
+    let html =
+        |rx: &mut UnboundedReceiver<bytes::Bytes>| last_admin_html(&drain(rx)).unwrap_or_default();
+    gm(&mut world, "admin_help");
+    assert!(html(&mut gm_rx).contains("<html"));
+    gm(&mut world, "admin_help x");
+    assert!(drain(&mut gm_rx).is_empty());
+    // No `page`: page 1, the second five, in file order.
+    gm(&mut world, "admin_commands");
+    let page = html(&mut gm_rx);
+    assert!(page.contains(
+        "<tr><td height=40 width=400><font color=\"LEVEL\">//admin5</font></td><td height=40 width=400>Open mods panel.</td></tr>"
+    ));
+    assert!(
+        page.contains("//gmlistoff<")
+            && !page.contains("//admin4<")
+            && !page.contains("//silence<")
+    );
+    assert!(page.contains("Page: 2/") && page.contains("bypass -h admin_commands page=0"));
+    gm(&mut world, "admin_commands page=0");
+    let page = html(&mut gm_rx);
+    assert!(page.contains("//admin<") && page.contains("//admin4<") && !page.contains("//admin5<"));
+    gm(&mut world, "admin_commands page=x");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec![
+            "Exception during execution of  'admin_commands page=x': java.lang.NumberFormatException: For input string: \"x\""
+        ]
+    );
+    // Past the last page: the last one.
+    gm(&mut world, "admin_commands page=9999");
+    assert!(html(&mut gm_rx).contains("<font color=\"LEVEL\">//"));
+
+    world.data.instance_templates =
+        crate::data::instance_data::InstanceData::load_from(crate::data::DIST_GAME);
+    gm(&mut world, "admin_instancezones page=0");
+    let page = html(&mut gm_rx);
+    assert!(page.contains("<tr><td width=30 align=left>147</td><td width=200>Olympiad</td></tr>"));
+    assert!(page.contains("<td width=30 align=left>184</td>") && !page.contains(">186<"));
+    gm(&mut world, "admin_instancezones");
+    assert!(html(&mut gm_rx).contains("<td width=30 align=left>186</td>"));
+}

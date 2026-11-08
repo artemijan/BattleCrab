@@ -222,6 +222,9 @@ pub struct InstanceData {
     by_id: HashMap<i32, InstanceTemplate>,
     /// `data/InstanceNames.xml` (Java `InstanceManager._instanceNames`).
     names: HashMap<i32, String>,
+    /// `_instanceTemplateNames`: every `InstanceNames.xml` entry in file
+    /// order, repeats included, listed by `//instancezones`.
+    template_names: Vec<(i32, String)>,
 }
 
 impl InstanceData {
@@ -241,12 +244,14 @@ impl InstanceData {
         // Java reads `InstanceNames.xml` first: a template without a `name`
         // takes its entry there, and a repeated id keeps the first template.
         let mut names = HashMap::new();
+        let mut template_names = Vec::new();
         if let Ok(content) = std::fs::read_to_string(format!("{root}{INSTANCE_NAMES_FILE}")) {
             for event in xml::events(&content) {
                 if let Event::Start(e) | Event::Empty(e) = event
                     && e.name().as_ref() == "instance"
                     && let (Some(id), Some(name)) = (attr_i32(&e, "id"), attr_str(&e, "name"))
                 {
+                    template_names.push((id, name.clone()));
                     names.insert(id, name);
                 }
             }
@@ -266,12 +271,21 @@ impl InstanceData {
             by_id.insert(t.id, t);
         }
         info!("InstanceData: Loaded {} instance templates.", by_id.len());
-        Self { by_id, names }
+        Self {
+            by_id,
+            names,
+            template_names,
+        }
     }
 
     /// `InstanceManager.getInstanceName(templateId)`.
     pub fn instance_name(&self, template_id: i32) -> Option<&str> {
         self.names.get(&template_id).map(String::as_str)
+    }
+
+    /// `InstanceManager.getInstanceTemplateNames()`.
+    pub fn template_names(&self) -> &[(i32, String)] {
+        &self.template_names
     }
 
     pub fn empty() -> Self {

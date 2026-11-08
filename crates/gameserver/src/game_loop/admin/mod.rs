@@ -43,8 +43,10 @@ pub(crate) mod flags;
 mod fort_siege;
 mod geo_editor;
 mod gm_util;
+mod goto;
 mod grand_boss;
 mod guard;
+mod help;
 pub(crate) mod hero;
 mod instance;
 mod items;
@@ -445,6 +447,10 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_top_spawn_count"
         | "admin_circlespawn" => spawn::admin_spawn(world, client_id, object_id, full),
         // PC-cafe loyalty points (target player or self) + the pccafe.htm menu.
+        "admin_goto" => goto::admin_goto(world, client_id, object_id, full),
+        "admin_help" => help::admin_help(world, client_id, full),
+        "admin_commands" => help::admin_commands(world, client_id, full),
+        "admin_instancezones" => help::admin_instancezones(world, client_id, full),
         "admin_pccafepoints" => admin_pccafepoints(world, client_id, object_id, full),
         // Prime (NCoin) points — account-scoped — + the primepoints.htm menu.
         "admin_primepoints" => admin_primepoints(world, client_id, object_id, full),
