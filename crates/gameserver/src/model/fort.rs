@@ -38,6 +38,9 @@ pub struct Fort {
     /// This fortress's `fortsiege_clans` rows, as the table holds them —
     /// what `loadSiegeClan` and `FortSiegeManager.checkIsRegistered` read.
     pub registered: Vec<i32>,
+    /// The attackers' headquarters, `(clan_id, flag oid)` (each attacking
+    /// `SiegeClan`'s flags). A flag whose clan left the list stays standing.
+    pub flags: Vec<(i32, i32)>,
     /// `FortSiege._siegeStartTask`: 0 for null, else the handle of the task
     /// it holds (see `ScheduledTask::OrcFortressCountdown`).
     pub start_task: u64,

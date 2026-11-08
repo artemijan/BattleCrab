@@ -80,12 +80,12 @@ pub enum ZoneKind {
     /// battlefield, a combat zone only while its siege runs. Queried by
     /// geometry (`in_fort_siege_zone`), so it claims no bit.
     FortSiege,
-    /// Java `HqZone` → `ZoneId.HQ` (`castle_hq.xml`): the marked-out patches of
-    /// a castle's battlefield where an attacking clan may plant its
-    /// headquarters. `BuildCampSkillCondition` refuses the cast anywhere else,
-    /// so without these a base camp could go up in the middle of the courtyard.
-    /// Its `<stat name="castleId">` is held in [`Zone::castle_id`]; queried by
-    /// geometry (`hq_castle_at`), so it claims no membership bit.
+    /// Java `HqZone` → `ZoneId.HQ` (`castle_hq.xml`, `fortress_hq.xml`,
+    /// `territory_war_hq.xml`): the marked-out patches of a battlefield where
+    /// an attacking clan may plant its headquarters. `BuildCampSkillCondition`
+    /// refuses the cast anywhere else. Java's `HqZone` drops the residence id
+    /// it is given, so any patch serves any siege; queried by geometry
+    /// (`in_hq_zone`), so it claims no membership bit.
     Hq,
     /// Java `TaxZone` (`tax.xml`): the territory whose merchant trade feeds a
     /// castle's treasury. Its `<stat name="domainId">` is the castle id, held in
@@ -422,10 +422,14 @@ impl ZoneData {
             // purchases pay tax into `domainId`'s castle treasury.
             ("tax.xml", ZoneKind::Tax),
             // `castle_hq.xml` is uniformly `HqZone` — the patches of each
-            // battlefield where an attacker may plant its headquarters.
-            // (`fortress_hq.xml` and `territory_war_hq.xml` are the fort-siege
-            // and territory-war siblings, neither of which exists here.)
+            // battlefield where an attacker may plant its headquarters — and
+            // so are its fort-siege and territory-war siblings. Java loads all
+            // three and `HqZone` ignores the residence they name, so any patch
+            // is `ZoneId.HQ` (the Orc Fortress's battlefield lies in fort
+            // 117's).
             ("castle_hq.xml", ZoneKind::Hq),
+            ("fortress_hq.xml", ZoneKind::Hq),
+            ("territory_war_hq.xml", ZoneKind::Hq),
             // `castle_hall.xml` is uniformly `CastleZone` (9 of them, one per
             // castle) — `ZoneId.CASTLE`, which `Creature.moveToLocation` reads
             // as the exception to its water branch. Its `<spawn>` list is the
@@ -733,10 +737,8 @@ impl ZoneData {
 
     /// Java `isInsideZone(ZoneId.HQ)` — the castle whose headquarters area
     /// covers this point, if any (`BuildCampSkillCondition`'s last gate).
-    pub fn hq_castle_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
-        self.zones_at(x, y, z)
-            .find(|zn| zn.kind == ZoneKind::Hq)
-            .map(|zn| zn.castle_id)
+    pub fn in_hq_zone(&self, x: i32, y: i32, z: i32) -> bool {
+        self.zones_at(x, y, z).any(|zn| zn.kind == ZoneKind::Hq)
     }
 
     /// Java `isInsideZone(ZoneId.NO_ITEM_DROP)` — a `ConditionZone` declaring
@@ -1120,7 +1122,9 @@ mod tests {
         // 190, Effect 218 → 225, ClanHall 48 → 57, Peace 134 → 108, Fishing
         // 13 → 21, NoSummonFriend 27 → 32, NoRestart 47 → 48, Damage 35 → 36.
         // 1460 → 1544: `sayune_zones.xml`'s 84 `SayuneZone`s.
-        assert_eq!(data.zones.len(), 1544);
+        // 1544 → 1584: `fortress_hq.xml`'s 21 and `territory_war_hq.xml`'s
+        // 19 `HqZone`s.
+        assert_eq!(data.zones.len(), 1584);
         let count = |k: ZoneKind| data.zones.iter().filter(|z| z.kind == k).count();
         assert_eq!(count(ZoneKind::MotherTree), 6);
         assert_eq!(count(ZoneKind::NoStore), 18);
@@ -1367,11 +1371,10 @@ impl Zone {
 mod hq_zone_tests {
     use super::*;
 
-    /// `castle_hq.xml` loads: the marked headquarters patches an attacker must
-    /// stand in to plant a base camp. The file was never in the load list, so
-    /// the gate that reads it had nothing to find.
+    /// The three HQ files load: the marked headquarters patches an attacker
+    /// must stand in to plant a base camp, whichever residence they name.
     #[test]
-    fn dist_castle_hq_zones_load_with_their_castle_ids() {
+    fn dist_hq_zones_load() {
         const DIST: &str = crate::data::DIST_GAME;
         let data = ZoneData::load_from(DIST);
         let hq: Vec<&Zone> = data
@@ -1379,14 +1382,11 @@ mod hq_zone_tests {
             .iter()
             .filter(|z| z.kind == ZoneKind::Hq)
             .collect();
-        assert_eq!(hq.len(), 19, "every HQ patch in castle_hq.xml");
-        assert!(
-            hq.iter().all(|z| z.castle_id > 0),
-            "each names the castle it belongs to"
-        );
-        // Gludio (1) owns the first two patches; one of its nodes is inside.
-        assert_eq!(data.hq_castle_at(-18000, 115000, 0), Some(1));
+        assert_eq!(hq.len(), 59, "every HQ patch of the three files");
+        // A Gludio castle patch, and the Orc Fortress's battlefield.
+        assert!(data.in_hq_zone(-18000, 115000, 0));
+        assert!(data.in_hq_zone(111000, -15500, -1000));
         // A point far outside every patch is in none.
-        assert_eq!(data.hq_castle_at(0, 0, 0), None);
+        assert!(!data.in_hq_zone(0, 0, 0));
     }
 }

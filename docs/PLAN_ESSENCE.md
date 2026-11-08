@@ -5602,10 +5602,31 @@ re-runs the census line it closes):
        duplicate row, `resetDoors` closing then opening every battlefield
        door. Gap: the fortress HQ (`BuildCamp` / siege golem on the
        fortress, Die's and the restart's HQ option) — next.
-     - Next: 2d-43, the fortress headquarters (`BuildCampSkillCondition`,
-       `CanSummonSiegeGolem`, `OpCheckFlag`/`OpInSiege` on the fortress,
-       `FortSiege` flags in `Die` and `RequestRestartPoint`), then the
-       missing handlers continued (`AdminGoto`).
+     - 2d-43. Done (E13.2d-43, 2026-11-08): the fortress headquarters.
+       `fortress_hq.xml` and `territory_war_hq.xml` load as `HqZone`s too,
+       and `ZoneId.HQ` is any patch (`in_hq_zone`) — Java's `HqZone` drops
+       the residence id, so the castle check's same-castle narrowing is
+       gone. `BuildCamp` / `CanSummonSiegeGolem` (`siege_deployable`) and
+       `place_siege_flag` take the fortress after the castles: battle
+       running, clan listed, `MaxFlags` 1. `Fort.flags` feeds
+       `attackable_siege_flag`, `killed_siege_flag`, the SIEGEFLAG
+       teleport, `Die`'s outpost button and restart 4; `Die` gained the
+       fortress button (owner, or the defender on the field) — restart 3
+       stays a no-op, as Java's throws on the missing residence zone. The
+       end's `removeFlags` deletes the listed attackers' flags only, so a
+       flag whose clan was cleared mid-battle stands on. New for castles
+       and the fortress alike: `SiegeFlag.reduceCurrentHp`'s "Siege Camp
+       is under attack." to the clan, then 20 s of quiet.
+     - Found on the way (AdminRegions): Essence's `World` is a **3D**
+       region grid — 2048-unit cells and sixteen 2000-unit Z layers
+       (`Z_REGION_SIZE`, `calculateRegionZ`), visibility the 3×3×3 block —
+       where the port's `region_of` / `regions_adjacent` are 2D. Scheduled
+       as 2f below.
+     - Next: 2d-44, the missing handlers continued (`AdminGoto`).
+   - 2f. 3D world regions: `RegionCell` and `npc_regions` keyed by
+     `(x >> 11, y >> 11, calculateRegionZ(z))`, `regions_adjacent` over the
+     3×3×3 block with Java's grid-edge clipping, so the knownlists and
+     every region broadcast see only the neighbouring Z layers.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

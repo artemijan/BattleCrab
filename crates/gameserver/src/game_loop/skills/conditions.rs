@@ -1142,12 +1142,12 @@ fn siege_deployable(world: &World, caster: i32) -> bool {
     // for the residence the caster stands in, then requires that residence's
     // siege to be running with the caster's clan on the **attacker** side.
     // Here the standing-in-a-residence half is the `SiegeZone` the caster is
-    // inside, which carries the `castle_id` the siege is keyed by. Forts have
-    // no port, so only the castle leg exists.
+    // inside, which carries the `castle_id` the siege is keyed by; the
+    // fortress's is its own battlefield, and its attackers are its list.
     let Some(pos) = maybe_position(world, caster) else {
         return false;
     };
-    world
+    let in_castle_siege = world
         .data
         .zone_data
         .zones_at(pos.x, pos.y, pos.z)
@@ -1160,7 +1160,13 @@ fn siege_deployable(world: &World, caster: i32) -> bool {
                             && c.kind == crate::model::siege::SiegeClanType::Attacker
                     })
             })
-        })
+        });
+    in_castle_siege
+        || (crate::game_loop::siege::orc_fortress::in_active_zone(world, pos.x, pos.y, pos.z)
+            && world
+                .orc_fortress
+                .as_ref()
+                .is_some_and(|f| f.attackers.contains(&p.clan_id)))
 }
 
 /// `isInsideZone(ZoneId.SIEGE)` — the flag a siege zone hands out only while

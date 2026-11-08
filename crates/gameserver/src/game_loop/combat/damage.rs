@@ -613,6 +613,8 @@ pub(crate) fn npc_receive_damage(
     } else {
         damage
     };
+    // `SiegeFlag.reduceCurrentHp`'s warning to the flag's clan.
+    crate::game_loop::siege::on_siege_flag_damaged(world, npc_oid);
     let level = world
         .objects
         .get_component::<Npc>(&npc_oid)?

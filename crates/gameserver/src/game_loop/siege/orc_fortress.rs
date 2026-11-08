@@ -234,6 +234,22 @@ pub(crate) fn clear_siege_clan(world: &mut World, now: i64) {
     cancel_start_task(world);
 }
 
+/// `FortManager.getFort(player)` with its siege running and `getFlag(clan)`:
+/// the attacking clan's headquarters, when `oid` stands on the battlefield.
+pub(crate) fn flag_here(world: &World, oid: i32, clan_id: i32) -> Option<i32> {
+    if !in_active_zone_of(world, oid) {
+        return None;
+    }
+    let fort = world.orc_fortress.as_ref()?;
+    if !fort.attackers.contains(&clan_id) {
+        return None;
+    }
+    fort.flags
+        .iter()
+        .find(|&&(c, _)| c == clan_id)
+        .map(|&(_, oid)| oid)
+}
+
 /// `FortSiegeManager.checkIsRegistered(clan, fortId)`: a `fortsiege_clans`
 /// row.
 pub(crate) fn is_registered(world: &World, clan_id: i32) -> bool {
@@ -590,6 +606,7 @@ pub(crate) fn end_siege(world: &mut World, now: i64) {
         f.in_progress = false;
         f.preparation_spawned = false;
     }
+    remove_flags(world);
     teleport_attackers_to_town(world);
     update_player_siege_state_flags(world, true);
     banish_foreigners(world);
@@ -606,6 +623,24 @@ pub(crate) fn end_siege(world: &mut World, now: i64) {
     tracing::info!("FortSiege: Siege of Orc Fortress fort finished.");
     // `announceEndToPlayers`.
     world.broadcast_to_all_online(&sp::ex_aden_fortress_siege_hud_info(ORC_FORTRESS, 0, 0, 0));
+}
+
+/// `removeFlags` / `unSpawnFlags`: every listed attacker's headquarters is
+/// deleted. A flag whose clan is no longer listed stays.
+fn remove_flags(world: &mut World) {
+    let Some(f) = world.orc_fortress.as_mut() else {
+        return;
+    };
+    let attackers = f.attackers.clone();
+    let (gone, kept): (Vec<_>, Vec<_>) = f
+        .flags
+        .iter()
+        .copied()
+        .partition(|(c, _)| attackers.contains(c));
+    f.flags = kept;
+    for (_, oid) in gone {
+        crate::game_loop::npc::despawn_npc_by_oid(world, oid);
+    }
 }
 
 /// `teleportPlayer(Attacker, TOWN)`: the attackers' online members in the

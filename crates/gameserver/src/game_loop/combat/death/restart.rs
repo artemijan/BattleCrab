@@ -119,17 +119,25 @@ pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, bo
             loc
         }
         3 => {
+            // An owner's request reaches `getTeleToLocation(FORTRESS)`, which
+            // throws on the Orc Fortress's missing residence zone: no move
+            // either way.
             tracing::warn!("RestartPoint: object {object_id} to fortress without one.");
             return;
         }
         4 => {
-            let flag = castle_here.zip(clan).and_then(|(castle_id, c)| {
-                let siege = world.sieges.get(&castle_id)?;
-                let attacker = siege.clans.iter().any(|sc| {
-                    sc.clan_id == c && sc.kind == crate::model::siege::SiegeClanType::Attacker
-                });
-                attacker.then(|| siege.flag_of(c)).flatten()
-            });
+            let flag = match castle_here {
+                Some(castle_id) => clan.and_then(|c| {
+                    let siege = world.sieges.get(&castle_id)?;
+                    let attacker = siege.clans.iter().any(|sc| {
+                        sc.clan_id == c && sc.kind == crate::model::siege::SiegeClanType::Attacker
+                    });
+                    attacker.then(|| siege.flag_of(c)).flatten()
+                }),
+                None => clan.and_then(|c| {
+                    crate::game_loop::siege::orc_fortress::flag_here(world, object_id, c)
+                }),
+            };
             if flag.is_none() {
                 tracing::warn!("RestartPoint: object {object_id} to siege HQ without one.");
                 return;
@@ -191,16 +199,31 @@ pub(crate) fn die_options(world: &World, player_oid: i32) -> server_packets::Die
     };
     opts.to_clan_hall = world.clan_halls.values().any(|h| h.owner_id == clan_id);
     opts.to_castle = world.clans.get(&clan_id).is_some_and(|c| c.castle_id > 0);
+    opts.to_fortress = crate::game_loop::siege::orc_fortress::fort_id_of_clan(world, clan_id) > 0;
 
-    // The siege half needs the corpse to be standing on a battlefield.
-    let Some(castle_id) = world
+    // The siege half needs the corpse to be standing on a battlefield: a
+    // castle's under way, else the fortress's.
+    let castle = world
         .objects
         .get_component::<Position>(&player_oid)
         .and_then(|p| world.data.zone_data.siege_castle_at(p.x, p.y, p.z))
-    else {
-        return opts;
-    };
-    let Some(siege) = world.sieges.get(&castle_id).filter(|s| s.in_progress) else {
+        .and_then(|id| {
+            world
+                .sieges
+                .get(&id)
+                .filter(|s| s.in_progress)
+                .map(|s| (id, s))
+        });
+    let Some((castle_id, siege)) = castle else {
+        if crate::game_loop::siege::orc_fortress::in_active_zone_of(world, player_oid)
+            && let Some(fort) = world.orc_fortress.as_ref()
+        {
+            let attacker = fort.attackers.contains(&clan_id);
+            // `isInFortDefense = (siegeClan == null) && checkIsDefender(clan)`.
+            let in_fort_defence = !attacker && fort.owner_clan_id == clan_id;
+            opts.to_fortress |= in_fort_defence;
+            opts.to_outpost = attacker && fort.flags.iter().any(|&(c, _)| c == clan_id);
+        }
         return opts;
     };
     let role = siege

@@ -187,10 +187,15 @@ pub(crate) fn tele_to_location(
                 }
             }
             TeleportWhereType::SiegeFlag => {
-                if let Some(castle_id) = castle_at(world, oid)
-                    && let Some(siege) = world.sieges.get(&castle_id)
-                    && siege.in_progress
-                    && let Some(flag) = siege.flag_of(clan_id)
+                if let Some(castle_id) = castle_at(world, oid) {
+                    if let Some(siege) = world.sieges.get(&castle_id)
+                        && siege.in_progress
+                        && let Some(flag) = siege.flag_of(clan_id)
+                    {
+                        return crate::game_loop::space::position::pos_of(world, flag);
+                    }
+                } else if let Some(flag) =
+                    crate::game_loop::siege::orc_fortress::flag_here(world, oid, clan_id)
                 {
                     return crate::game_loop::space::position::pos_of(world, flag);
                 }

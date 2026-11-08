@@ -93,6 +93,8 @@ pub struct DieOptions {
     pub to_clan_hall: bool,
     /// `(clan != null && clan.getCastleId() > 0) || isInCastleDefense`.
     pub to_castle: bool,
+    /// `(clan != null && clan.getFortId() > 0) || isInFortDefense`.
+    pub to_fortress: bool,
     /// `siegeClan != null && !isInCastleDefense && !siegeClan.getFlag().isEmpty()`
     /// — an attacker with a base camp still standing.
     pub to_outpost: bool,
@@ -128,11 +130,11 @@ impl Default for DiePayment {
 /// Port of `serverpackets/Die` — broadcast on any creature's death.
 ///
 /// Essence folds the buttons into one long: 1 (to village, always), +2 clan
-/// hall, +4 castle, +8 fortress, +16 outpost, +32 feather. The fortress and
-/// feather bits stay clear: forts are not ported, and neither are the
-/// fixed-resurrection access right and the self-resurrection items. Timed
-/// hunting zones, which replace the mask with their restart place, are not
-/// ported either. The feather delay is 0 for the same reason.
+/// hall, +4 castle, +8 fortress, +16 outpost, +32 feather. The feather bit
+/// stays clear: the fixed-resurrection access right and the
+/// self-resurrection items are not ported, and the feather delay is 0 for
+/// the same reason. A timed hunting zone replaces the mask with its restart
+/// place.
 pub fn die(object_id: i32, opts: DieOptions) -> Vec<u8> {
     let mut flags: i64 = 1;
     if opts.to_clan_hall {
@@ -140,6 +142,9 @@ pub fn die(object_id: i32, opts: DieOptions) -> Vec<u8> {
     }
     if opts.to_castle {
         flags += 4;
+    }
+    if opts.to_fortress {
+        flags += 8;
     }
     if opts.to_outpost {
         flags += 16; // siege HQ / base camp

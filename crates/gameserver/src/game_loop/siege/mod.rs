@@ -46,7 +46,7 @@ use battlefield::spawn_siege_npcs;
 pub(crate) use battlefield::{
     active_siege_castle_at, active_siege_guard_castle, attackable_siege_flag,
     attackable_siege_guard, attackable_siege_tower, is_siege_defender, killed_control_tower,
-    killed_siege_flag, place_siege_flag,
+    killed_siege_flag, on_siege_flag_damaged, place_siege_flag,
 };
 #[cfg(test)]
 pub(crate) use capture::BLOOD_ALLIANCE_REWARD;

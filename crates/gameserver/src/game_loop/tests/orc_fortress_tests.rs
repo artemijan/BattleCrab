@@ -498,3 +498,86 @@ fn the_admin_fortress_menu_follows_java() {
     );
     assert_eq!(hp(&world, gate), 1);
 }
+
+#[test]
+fn an_attacker_plants_a_headquarters_on_the_fortress() {
+    const CLAN: i32 = 79;
+    let (mut world, mut rx) = fort_world();
+    let mut clan = test_clan(CLAN, PLAYER);
+    clan.members.push(clan_member(PLAYER, "P"));
+    world.clans.insert(CLAN, clan);
+    {
+        let p = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+        p.clan_id = CLAN;
+        p.clan_leader = true;
+    }
+    world.orc_fortress.as_mut().unwrap().registered = vec![CLAN];
+    move_to(&mut world, FIELD);
+    // Not before the battle.
+    assert!(!crate::game_loop::siege::place_siege_flag(
+        &mut world, PLAYER, false
+    ));
+    orc_fortress::start_siege(&mut world, at(10, 54));
+    drain(&mut rx);
+    // The battlefield lies in an HQ patch (fort 117's, which Java's
+    // `HqZone` does not tell apart).
+    assert!(crate::game_loop::siege::place_siege_flag(
+        &mut world, PLAYER, false
+    ));
+    let flag = fort(&world).flags[0];
+    assert_eq!(flag.0, CLAN);
+    // One flag a clan.
+    assert!(!crate::game_loop::siege::place_siege_flag(
+        &mut world, PLAYER, false
+    ));
+    assert!(crate::game_loop::siege::attackable_siege_flag(
+        &world, flag.1
+    ));
+
+    // The corpse is offered the outpost, not the fortress.
+    let opts = crate::game_loop::death::die_options(&world, PLAYER);
+    assert!(opts.to_outpost);
+    assert!(!opts.to_fortress);
+
+    // The camp warns its clan once in 20 seconds.
+    drain(&mut rx);
+    crate::game_loop::siege::on_siege_flag_damaged(&mut world, flag.1);
+    crate::game_loop::siege::on_siege_flag_damaged(&mut world, flag.1);
+    let out = drain(&mut rx);
+    assert_eq!(
+        out.iter()
+            .filter(|p| p[0] == opcodes::SYSTEM_MESSAGE
+                && sm_id(p) == sm_ids::SIEGE_CAMP_IS_UNDER_ATTACK)
+            .count(),
+        1
+    );
+
+    // To the HQ: the dead player lands by the flag.
+    move_to(&mut world, (FIELD.0 + 2000, FIELD.1, FIELD.2));
+    world
+        .objects
+        .get_component_mut::<crate::model::components::stats::Vitals>(&PLAYER)
+        .unwrap()
+        .dead = true;
+    crate::game_loop::death::handle_request_restart_point(&mut world, 1, &4i32.to_le_bytes());
+    let pos = crate::game_loop::space::position::pos_of(&world, PLAYER).unwrap();
+    let at_flag = crate::game_loop::space::position::pos_of(&world, flag.1).unwrap();
+    assert!(
+        (pos.0 - at_flag.0).abs() < 300 && (pos.1 - at_flag.1).abs() < 300,
+        "{pos:?} vs {at_flag:?}"
+    );
+
+    // The owner, on the field, is offered the fortress.
+    world.orc_fortress.as_mut().unwrap().attackers.clear();
+    world.orc_fortress.as_mut().unwrap().owner_clan_id = CLAN;
+    let opts = crate::game_loop::death::die_options(&world, PLAYER);
+    assert!(opts.to_fortress);
+    assert!(!opts.to_outpost);
+
+    // The end deletes listed attackers' flags only.
+    world.orc_fortress.as_mut().unwrap().owner_clan_id = 0;
+    world.orc_fortress.as_mut().unwrap().attackers = vec![CLAN];
+    orc_fortress::end_siege(&mut world, at(11, 24));
+    assert!(fort(&world).flags.is_empty());
+    assert!(!world.objects.has_component::<Npc>(&flag.1));
+}

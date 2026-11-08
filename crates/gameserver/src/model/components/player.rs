@@ -817,6 +817,11 @@ pub struct OlympiadObserver {
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AdvancedHeadquarter;
 
+/// `SiegeFlag._canTalk` off: the tick its 20-second silence after a "Siege
+/// Camp is under attack" warning ends.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SiegeFlagQuiet(pub u64);
+
 /// `PlayerVariables.DEATH_POINT_COUNT` and its four siblings: each class
 /// line's point pool, written by `Player.deleteMe` for the line's own pool
 /// and read back by `EnterWorld`.
