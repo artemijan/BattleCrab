@@ -384,7 +384,9 @@ fn party_invite_timeout_drops_embryo_party() {
     assert!(world.parties.is_empty(), "unanswered embryo party dropped");
 }
 
-/// Leaving a 2-member party disbands it (SM 203 + window clear on both).
+/// Leaving a 2-member party disbands it: SM 203 to both, then Java's walk
+/// clears the leader's window and tells the last member the leader left; the
+/// last member's own turn finds the list already cleared.
 #[test]
 fn party_withdrawal_two_members_disbands() {
     let (mut world, ..) = test_world();
@@ -395,17 +397,26 @@ fn party_withdrawal_two_members_disbands() {
     drain(&mut b_rx);
 
     on_packet(&mut world, 2, vec![cop::REQUEST_WITH_DRAWAL_PARTY]);
-    for rx in [&mut a_rx, &mut b_rx] {
-        let pkts = drain(rx);
+    let (a, b) = (drain(&mut a_rx), drain(&mut b_rx));
+    for pkts in [&a, &b] {
         assert!(
-            ids_after_opcode(&pkts, server_packets::opcodes::SYSTEM_MESSAGE)
+            ids_after_opcode(pkts, server_packets::opcodes::SYSTEM_MESSAGE)
                 .contains(&server_packets::sm_ids::THE_PARTY_HAS_DISPERSED)
         );
-        assert!(has_opcode(
-            &pkts,
-            server_packets::opcodes::PARTY_SMALL_WINDOW_DELETE_ALL
-        ));
     }
+    assert!(has_opcode(
+        &a,
+        server_packets::opcodes::PARTY_SMALL_WINDOW_DELETE_ALL
+    ));
+    assert!(!has_opcode(
+        &b,
+        server_packets::opcodes::PARTY_SMALL_WINDOW_DELETE_ALL
+    ));
+    assert!(has_opcode(
+        &b,
+        server_packets::opcodes::PARTY_SMALL_WINDOW_DELETE
+    ));
+    assert_eq!((world.party_count, world.party_member_count), (0, 0));
     assert!(world.parties.is_empty());
     assert!(!world.objects.has_component::<PartyRef>(&3001));
     assert!(!world.objects.has_component::<PartyRef>(&3002));
@@ -2144,4 +2155,53 @@ fn create_pledge_open_html_and_multisell_list() {
         ex_request(exop::EX_MULTI_SELL_LIST, &123_456_789i32.to_le_bytes()),
     );
     assert!(drain(&mut rx).is_empty());
+}
+
+/// `World._partyNumber`/`_memberInPartyNumber` through real invites: the
+/// leader is never counted, a disband takes N − 1 off, and a declined first
+/// invite disbands the embryo, taking off a member it never counted.
+#[test]
+fn party_counts_follow_java() {
+    let (mut world, ..) = test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let _b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
+    let _c_rx = ingame_player(&mut world, 3, 3003, 200, 0, 0);
+    let invite = |world: &mut World, from: u32, name: &str| {
+        on_packet(
+            world,
+            from,
+            [vec![cop::REQUEST_JOIN_PARTY], join_party_body(name, 0)].concat(),
+        );
+    };
+    let answer = |world: &mut World, who: u32, v: i32| {
+        on_packet(
+            world,
+            who,
+            [vec![cop::REQUEST_ANSWER_JOIN_PARTY], int_body(v)].concat(),
+        );
+    };
+    let counts = |w: &World| (w.party_count, w.party_member_count);
+
+    invite(&mut world, 1, "P3002");
+    assert_eq!(counts(&world), (1, 0), "the party exists from the invite");
+    answer(&mut world, 2, 1);
+    assert_eq!(counts(&world), (1, 1));
+    invite(&mut world, 1, "P3003");
+    answer(&mut world, 3, 1);
+    assert_eq!(counts(&world), (1, 2));
+    on_packet(&mut world, 3, vec![cop::REQUEST_WITH_DRAWAL_PARTY]);
+    assert_eq!(counts(&world), (1, 1));
+    on_packet(&mut world, 2, vec![cop::REQUEST_WITH_DRAWAL_PARTY]);
+    assert_eq!(counts(&world), (0, 0));
+
+    drain(&mut a_rx);
+    invite(&mut world, 1, "P3002");
+    answer(&mut world, 2, 0);
+    assert_eq!(counts(&world), (0, -1));
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::THE_PARTY_HAS_DISPERSED),
+        "the declined embryo is disbanded"
+    );
+    assert!(world.parties.is_empty());
 }

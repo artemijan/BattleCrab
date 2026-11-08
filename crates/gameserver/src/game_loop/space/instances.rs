@@ -317,6 +317,32 @@ pub(crate) fn delete_instance_time(world: &mut World, player: i32, template_id: 
     world.instances.remove_reenter_penalty(player, template_id);
 }
 
+/// `InstanceManager.getAllInstanceTimes(player)` without its delete of the
+/// expired rows, for the `&World` packet builders: the live penalties in
+/// Java's map order. The expired ones go at the next mutating read.
+pub(crate) fn live_instance_times(world: &World, player: i32) -> Vec<(i32, i64)> {
+    let now = commons::util::now_millis();
+    world
+        .instances
+        .reenter_penalties(player)
+        .into_iter()
+        .filter(|&(_, time)| time > now)
+        .collect()
+}
+
+/// `InstanceManager.getPlayerInstance(player, false).getTemplateId()`, as the
+/// matching and inzone packets write it: the template of the instance that
+/// lets `player` in, -1 for none or a template below 0.
+pub(crate) fn allowed_instance_template(world: &World, player: i32) -> i32 {
+    world
+        .instances
+        .allowed_instance_of(player)
+        .and_then(|id| world.instances.get(id))
+        .map(|i| i.template_id)
+        .filter(|&id| id >= 0)
+        .unwrap_or(-1)
+}
+
 /// `InstanceManager.getAllInstanceTimes(player)`: the live penalties, after
 /// deleting the expired ones, in Java's map order.
 pub(crate) fn all_instance_times(world: &mut World, player: i32) -> Vec<(i32, i64)> {

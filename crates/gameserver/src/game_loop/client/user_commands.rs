@@ -356,15 +356,8 @@ fn clan_wars_list(world: &World, client_id: u32, object_id: i32, command_id: i32
 /// re-entry penalty, in seconds left. `RequestInzoneWaitingTime` (0xD0:0xBD)
 /// sends the same with its `hide` byte (`readByte() == 0`).
 pub(crate) fn send_inzone_waiting(world: &mut World, client_id: u32, object_id: i32, hide: bool) {
-    // Java `InstanceManager.getPlayerInstance(player, false).getTemplateId()`;
-    // -1 when the player is in the overworld.
-    let instance_id = helpers::instance_of(world, object_id);
-    let template_id = world
-        .instances
-        .get(instance_id)
-        .map(|i| i.template_id)
-        .filter(|&id| id >= 0)
-        .unwrap_or(-1);
+    let template_id =
+        crate::game_loop::space::instances::allowed_instance_template(world, object_id);
     let now = commons::util::now_millis();
     let times: Vec<(i32, i32)> =
         crate::game_loop::space::instances::all_instance_times(world, object_id)

@@ -515,12 +515,7 @@ pub(crate) fn restore_offline_players(
                         let Some(rule) = crate::model::party::LootRule::from_id(kind) else {
                             break;
                         };
-                        let id = world.next_party_id;
-                        world.next_party_id += 1;
-                        let seq = world.next_request_seq();
-                        world
-                            .parties
-                            .insert(id, crate::model::party::Party::new(leader, rule, seq));
+                        let id = crate::game_loop::party::create_party(world, leader, rule);
                         party_id = Some(id);
                         id
                     }

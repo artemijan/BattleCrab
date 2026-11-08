@@ -122,6 +122,11 @@ fn parse_waiting_list(p: &[u8]) -> (i32, Vec<String>) {
         names.push(r.read_string().unwrap());
         r.read_i32().unwrap(); // class
         r.read_i32().unwrap(); // level
+        r.read_i32().unwrap(); // current instance template
+        for _ in 0..r.read_i32().unwrap() {
+            r.read_i32().unwrap(); // instance template
+            r.read_i32().unwrap(); // seconds left
+        }
     }
     (total, names)
 }
@@ -144,6 +149,10 @@ fn parse_room_members(p: &[u8]) -> (i32, Vec<(i32, i32)>) {
         r.read_i32().unwrap(); // level
         r.read_i32().unwrap(); // location
         let mtype = r.read_i32().unwrap();
+        for _ in 0..r.read_i32().unwrap() {
+            r.read_i32().unwrap(); // instance template
+            r.read_i32().unwrap(); // seconds left
+        }
         members.push((oid, mtype));
     }
     (recipient_type, members)
@@ -443,17 +452,18 @@ fn browsing_the_waiting_list_filters_by_level_class_and_name() {
     );
     assert_eq!(parse_waiting_list(&drain(&mut a_rx)[0]).1, vec!["P3001"]);
 
-    // Name query is case-insensitive on both sides (Java only lowercases the
-    // name, so an upper-case query never matched there).
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_LIST_PARTY_MATCHING_WAITING_ROOM,
-            &waiting_list_body(1, 1, 80, &[], Some("P3002")),
-        ),
-    );
-    assert_eq!(parse_waiting_list(&drain(&mut a_rx)[0]).1, vec!["P3002"]);
+    // Java lowercases the name but not the query: a capital never matches.
+    for (query, expected) in [("P3002", vec![]), ("p3002", vec!["P3002"])] {
+        on_packet(
+            &mut world,
+            1,
+            ex_packet(
+                cp::ex_opcodes::REQUEST_LIST_PARTY_MATCHING_WAITING_ROOM,
+                &waiting_list_body(1, 1, 80, &[], Some(query)),
+            ),
+        );
+        assert_eq!(parse_waiting_list(&drain(&mut a_rx)[0]).1, expected);
+    }
 }
 
 // ---------------------------------------------------------------------------

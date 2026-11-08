@@ -969,16 +969,10 @@ fn group_team(world: &mut World, team: &[i32]) {
     let mut current_party: Option<u32> = None;
     for (i, &member) in team.iter().enumerate() {
         if i % PARTY_MEMBER_COUNT == 0 {
-            let party_id = world.next_party_id;
-            world.next_party_id += 1;
-            let seq = world.next_request_seq();
-            world.parties.insert(
-                party_id,
-                crate::model::party::Party::new(
-                    member,
-                    crate::model::party::LootRule::FindersKeepers,
-                    seq,
-                ),
+            let party_id = crate::game_loop::party::create_party(
+                world,
+                member,
+                crate::model::party::LootRule::FindersKeepers,
             );
             world.objects.add_components(
                 &member,

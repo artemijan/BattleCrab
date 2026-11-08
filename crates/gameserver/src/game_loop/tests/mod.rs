@@ -2421,6 +2421,10 @@ fn make_party(world: &mut World, members: &[i32], rule: LootRule) -> u32 {
     for &m in members {
         world.objects.add_components(&m, PartyRef(id));
     }
+    // As the invites would have counted it: the party, every member but the
+    // leader.
+    world.party_count += 1;
+    world.party_member_count += members.len() as i32 - 1;
     id
 }
 

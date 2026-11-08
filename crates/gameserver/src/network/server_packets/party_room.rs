@@ -3,11 +3,9 @@
 //! `ExClosePartyRoom` (0xFE 0x09), `ExAskJoinPartyRoom` (0xFE 0x35) and
 //! `ExListPartyMatchingWaitingRoom` (0xFE 0x36).
 //!
-//! Interlude scoping (see PLAN_G30_MAIL_PARTY_MATCHING.md): the instance-time
-//! sub-blocks Java appends inside `ExPartyRoomMember` /
-//! `ExListPartyMatchingWaitingRoom`, and the two trailing party-count ints of
-//! `ListPartyWaiting` (its own source marks them `// Helios`), are **not**
-//! written — an Interlude client desyncs on them.
+//! `ExPartyRoomMember` and `ExListPartyMatchingWaitingRoom` carry each
+//! player's instance re-entry times, (template id, seconds left);
+//! `ListPartyWaiting` ends with the world's party and party-member counts.
 
 use commons::network::PacketWriter;
 
@@ -27,6 +25,8 @@ pub struct RoomMemberView {
     pub location: i32,
     /// `MatchingMemberType` ordinal for this member.
     pub member_type: i32,
+    /// `getAllInstanceTimes`: (template id, seconds left).
+    pub instance_times: Vec<(i32, i32)>,
 }
 
 /// One room row of the room-list packet.
@@ -47,11 +47,29 @@ pub struct WaitingPlayerView {
     pub name: String,
     pub class_id: i32,
     pub level: i32,
+    /// `getPlayerInstance(player, false)`'s template, -1 for none.
+    pub instance_template_id: i32,
+    /// `getAllInstanceTimes`: (template id, seconds left).
+    pub instance_times: Vec<(i32, i32)>,
+}
+
+fn write_instance_times(w: &mut PacketWriter, times: &[(i32, i32)]) {
+    w.write_i32(times.len() as i32);
+    for &(id, secs) in times {
+        w.write_i32(id);
+        w.write_i32(secs);
+    }
 }
 
 /// `ListPartyWaiting` (0x9C) — the room browser. `total` is the unpaged match
-/// count; `rooms` is the current page.
-pub fn list_party_waiting(total: usize, rooms: &[RoomListView]) -> Vec<u8> {
+/// count; `rooms` is the current page; then `World.getPartyCount()` and
+/// `getPartyMemberCount()`.
+pub fn list_party_waiting(
+    total: usize,
+    rooms: &[RoomListView],
+    party_count: i32,
+    party_member_count: i32,
+) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::LIST_PARTY_WAITING);
     w.write_i32(total as i32);
@@ -70,6 +88,8 @@ pub fn list_party_waiting(total: usize, rooms: &[RoomListView]) -> Vec<u8> {
             w.write_string(name);
         }
     }
+    w.write_i32(party_count);
+    w.write_i32(party_member_count);
     w.into_bytes()
 }
 
@@ -96,15 +116,12 @@ pub fn party_room_info(
     w.into_bytes()
 }
 
-/// `ExPartyRoomMember` (0xFE 0x08) — the full member list. `recipient_type` is
-/// the `MatchingMemberType` of the player this copy is being sent to.
-///
-/// Java builds the packet from the *removed* player when a member leaves, so
-/// every recipient is told the leaver's type; the port passes the recipient's
-/// own type, which is what the field means.
-pub fn ex_party_room_member(recipient_type: i32, members: &[RoomMemberView]) -> Vec<u8> {
+/// `ExPartyRoomMember` (0xFE 0x08) — the full member list, headed by the
+/// `MatchingMemberType` of the player Java built it for: the recipient, or
+/// on a removal the player removed.
+pub fn ex_party_room_member(member_type: i32, members: &[RoomMemberView]) -> Vec<u8> {
     let mut w = ex(opcodes::EX_PARTY_ROOM_MEMBER);
-    w.write_i32(recipient_type);
+    w.write_i32(member_type);
     w.write_i32(members.len() as i32);
     for m in members {
         w.write_i32(m.object_id);
@@ -113,6 +130,7 @@ pub fn ex_party_room_member(recipient_type: i32, members: &[RoomMemberView]) -> 
         w.write_i32(m.level);
         w.write_i32(m.location);
         w.write_i32(m.member_type);
+        write_instance_times(&mut w, &m.instance_times);
     }
     w.into_bytes()
 }
@@ -139,6 +157,8 @@ pub fn ex_list_party_matching_waiting_room(total: usize, players: &[WaitingPlaye
         w.write_string(&p.name);
         w.write_i32(p.class_id);
         w.write_i32(p.level);
+        w.write_i32(p.instance_template_id);
+        write_instance_times(&mut w, &p.instance_times);
     }
     w.into_bytes()
 }
@@ -159,9 +179,7 @@ pub struct RoomAnnounceView<'a> {
 
 /// `ExPartyRoomAnnounce`: the bare id when the sender has no room.
 pub fn ex_party_room_announce(room: Option<&RoomAnnounceView>) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_PARTY_ROOM_ANNOUNCE);
+    let mut w = ex(opcodes::EX_PARTY_ROOM_ANNOUNCE);
     let Some(r) = room else {
         return w.into_bytes();
     };
@@ -184,9 +202,7 @@ pub fn ex_party_room_announce(room: Option<&RoomAnnounceView>) -> Vec<u8> {
 pub fn ex_party_matching_room_history<'a>(
     history: impl ExactSizeIterator<Item = &'a (String, String)>,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_PARTY_MATCHING_ROOM_HISTORY);
+    let mut w = ex(opcodes::EX_PARTY_MATCHING_ROOM_HISTORY);
     w.write_i32(history.len() as i32);
     for (title, leader) in history {
         w.write_string(title);

@@ -18,7 +18,6 @@ use crate::model::components::social::PendingRequest;
 use crate::model::components::social::RequestKind;
 /// Install a linked request on both sides + its timeout tasks.
 use crate::model::party::LootRule;
-use crate::model::party::Party;
 use crate::network::client_packets as cp;
 use crate::network::server_packets;
 use crate::network::server_packets::SmParam;
@@ -154,6 +153,34 @@ pub(super) fn drop_party_if_unborn(world: &mut World, party_id: u32) {
     if unborn {
         world.parties.remove(&party_id);
     }
+}
+
+/// A declined invite's one-member party: Java's
+/// `removePartyMember(requestor, NONE)`. The leader quitting disbands it
+/// (SM 203, the window cleared, both counts taken down, the leader's never
+/// having been counted); with `AltLeavePartyLeader` on it is a plain removal,
+/// which takes the member count down and leaves the party itself to the
+/// garbage collector, still counted.
+fn decline_unborn(world: &mut World, party_id: u32, requestor: i32) {
+    if world
+        .parties
+        .get(&party_id)
+        .is_none_or(|p| p.members.len() != 1 || !p.contains(requestor))
+    {
+        return;
+    }
+    if !world.cfg.character.alt_leave_party_leader {
+        super::membership::disband_party(world, party_id);
+        return;
+    }
+    world.party_member_count -= 1;
+    send_to_player(
+        world,
+        requestor,
+        server_packets::party_small_window_delete_all(),
+    );
+    super::apply_tactical_signs(world, party_id, requestor, true);
+    world.parties.remove(&party_id);
 }
 
 // ---------------------------------------------------------------------------
@@ -366,13 +393,11 @@ pub(crate) fn handle_request_join_party(world: &mut World, client_id: u32, body:
             let Some(rule) = LootRule::from_id(pkt.loot_rule_id) else {
                 return;
             };
-            let party_id = world.next_party_id;
-            world.next_party_id += 1;
-            let seq = world.next_request_seq();
-            let mut party = Party::new(requestor, rule, seq);
-            party.pending_invitation = true;
-            party.pending_invite_expiry_tick = world.tick + REQUEST_TIMEOUT_TICKS;
-            world.parties.insert(party_id, party);
+            let party_id = super::create_party(world, requestor, rule);
+            if let Some(party) = world.parties.get_mut(&party_id) {
+                party.pending_invitation = true;
+                party.pending_invite_expiry_tick = world.tick + REQUEST_TIMEOUT_TICKS;
+            }
             install_request(
                 world,
                 requestor,
@@ -500,8 +525,9 @@ pub(crate) fn handle_request_answer_join_party(world: &mut World, client_id: u32
                 &[SmParam::PlayerName(player_name_or_empty(world, player))],
             );
         }
-        // A declined first invite dissolves the embryo party.
-        drop_party_if_unborn(world, party_id);
+        // `if (party.getMemberCount() == 1) party.removePartyMember(requestor,
+        // NONE)`: with `AltLeavePartyLeader` off that disbands it.
+        decline_unborn(world, party_id, requestor);
     }
 
     if let Some(party) = world.parties.get_mut(&party_id) {

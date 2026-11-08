@@ -40,6 +40,9 @@ pub(crate) fn add_party_member(world: &mut World, party_id: u32, new_member: i32
         party.members.push(new_member);
         first_add
     };
+    // `World.incrementPartyMember()`, at the end of Java's `addPartyMember`;
+    // nothing between reads it.
+    world.party_member_count += 1;
     world
         .objects
         .add_components(&new_member, PartyRef(party_id));
@@ -114,13 +117,13 @@ pub(crate) fn add_party_member(world: &mut World, party_id: u32, new_member: i32
 // Leave / oust / disband / leader change
 // ---------------------------------------------------------------------------
 
-/// `PartyMessageType`.
+/// `PartyMessageType`, less `NONE`, which only Java's disband walk and a
+/// declined invite pass (`disband_party`, `invite::decline_unborn`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LeaveType {
     Left,
     Expelled,
     Disconnected,
-    None,
 }
 
 pub(crate) fn handle_request_withdrawal_party(world: &mut World, client_id: u32) {
@@ -263,8 +266,7 @@ pub(crate) fn remove_party_member(
     let two_left = party.members.len() == 2;
     let leader_quit = was_leader
         && !world.cfg.character.alt_leave_party_leader
-        && leave_type != LeaveType::Disconnected
-        && leave_type != LeaveType::None;
+        && leave_type != LeaveType::Disconnected;
     if two_left || leader_quit {
         disband_party(world, party_id);
         return;
@@ -273,6 +275,7 @@ pub(crate) fn remove_party_member(
     {
         let party = world.parties.get_mut(&party_id).expect("checked");
         party.members.retain(|&m| m != leaver);
+        world.party_member_count -= 1;
         if party.loot_change.is_some() {
             // Member change voids the vote (answers count against a stale
             // member set otherwise).
@@ -309,7 +312,6 @@ pub(crate) fn remove_party_member(
             );
             broadcast_to_party(world, party_id, &sm, None);
         }
-        LeaveType::None => {}
     }
 
     send_to_player(
@@ -335,10 +337,15 @@ pub(crate) fn remove_party_member(
     }
 }
 
-/// `Party.disbandParty` — SM 203 to everyone, all windows cleared, party
-/// gone. (Java re-enters `removePartyMember` per member with `_disbanding`
-/// set; the observable packets are the dissolve SM + each member's
-/// `PartySmallWindowDeleteAll`, which this sends directly.)
+/// `Party.disbandParty`: SM 203 to every member, then `removePartyMember`
+/// with `_disbanding` set for each, in member order.
+///
+/// As Java's walk over the member snapshot goes: each one removed gets
+/// `PartySmallWindowDeleteAll` and the rest a `PartySmallWindowDelete` for
+/// them, and is counted off `_memberInPartyNumber`. When one member is left,
+/// the size-1 branch unlinks them and clears the list, so the last member's
+/// own turn finds nothing: no window packet, no count. A party of N members
+/// thus takes N − 1 off the count, as many as its invites put on.
 pub(crate) fn disband_party(world: &mut World, party_id: u32) {
     // A collapsing party takes its command channel down with it when it is
     // the CC leader's party, or just detaches otherwise (Java
@@ -348,19 +355,39 @@ pub(crate) fn disband_party(world: &mut World, party_id: u32) {
         return;
     };
     party.seq = party.seq.wrapping_add(1); // kill outstanding tasks
-    let members = party.members.clone();
+    let snapshot = party.members.clone();
     let sm = server_packets::system_message_with(sm_ids::THE_PARTY_HAS_DISPERSED, &[]);
-    for &m in &members {
-        // Java reaches this through `removePartyMember` per member, so every
-        // one of them gets the sign wipe; done here for the same reason the
-        // dissolve SM is.
-        super::apply_tactical_signs(world, party_id, m, true);
-        world.objects.remove_component::<PartyRef>(&m);
+    for &m in &snapshot {
         send_to_player(world, m, sm.clone());
-        send_to_player(world, m, server_packets::party_small_window_delete_all());
     }
+    for &m in &snapshot {
+        let Some(party) = world.parties.get_mut(&party_id) else {
+            break;
+        };
+        if !party.contains(m) {
+            continue;
+        }
+        party.members.retain(|&x| x != m);
+        let remaining = party.members.clone();
+        world.party_member_count -= 1;
+        send_to_player(world, m, server_packets::party_small_window_delete_all());
+        world.objects.remove_component::<PartyRef>(&m);
+        let delete = server_packets::party_small_window_delete(m, &player_name_or_empty(world, m));
+        for &r in &remaining {
+            send_to_player(world, r, delete.clone());
+        }
+        if let [last] = remaining[..] {
+            super::apply_tactical_signs(world, party_id, last, true);
+            world.objects.remove_component::<PartyRef>(&last);
+            if let Some(party) = world.parties.get_mut(&party_id) {
+                party.members.clear();
+            }
+        }
+        super::apply_tactical_signs(world, party_id, m, true);
+    }
+    world.party_count -= 1;
     world.parties.remove(&party_id);
-    for &m in &members {
+    for &m in &snapshot {
         broadcast_user_info(world, m);
     }
 }

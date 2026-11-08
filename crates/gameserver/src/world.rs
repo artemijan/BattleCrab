@@ -669,6 +669,13 @@ pub struct World {
     /// exist through member references; an id-keyed map is the Rust shape).
     pub parties: HashMap<u32, crate::model::party::Party>,
     pub next_party_id: u32,
+    /// `World._partyNumber`: +1 per `new Party`, −1 per `disbandParty`. A
+    /// party Java leaves to the garbage collector (an invite that timed out)
+    /// is never taken off, as in Java.
+    pub party_count: i32,
+    /// `World._memberInPartyNumber`: +1 per `addPartyMember` (never the
+    /// founding leader), −1 per member `removePartyMember` takes out.
+    pub party_member_count: i32,
     /// Live command channels (Java `CommandChannel` objects, also
     /// registry-less there — linked from each `Party`).
     pub command_channels: HashMap<u32, crate::model::command_channel::CommandChannel>,
@@ -1002,6 +1009,8 @@ impl World {
             cb_last_bypass: HashMap::new(),
             parties: HashMap::new(),
             next_party_id: 1,
+            party_count: 0,
+            party_member_count: 0,
             command_channels: HashMap::new(),
             daily_mission_recent: HashSet::new(),
             next_command_channel_id: 1,

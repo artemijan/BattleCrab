@@ -33,6 +33,23 @@ const LOOT_CHANGE_TIMEOUT_TICKS: u64 = 15 * 10;
 // ---------------------------------------------------------------------------
 
 /// `World.getPlayer(name)` — case-insensitive scan over in-game players.
+/// `new Party(leader, distributionType)`: a party of its leader alone,
+/// counted in `World._partyNumber`. The leader is not linked to it here.
+pub(crate) fn create_party(
+    world: &mut World,
+    leader: i32,
+    rule: crate::model::party::LootRule,
+) -> u32 {
+    let party_id = world.next_party_id;
+    world.next_party_id += 1;
+    let seq = world.next_request_seq();
+    world
+        .parties
+        .insert(party_id, crate::model::party::Party::new(leader, rule, seq));
+    world.party_count += 1;
+    party_id
+}
+
 pub(crate) fn find_player_by_name(world: &World, name: &str) -> Option<(u32, i32)> {
     world.in_game_clients().find(|&(_, oid)| {
         world

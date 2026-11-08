@@ -70,6 +70,15 @@ fn member_type(world: &World, room_id: i32, object_id: i32) -> MatchingMemberTyp
     }
 }
 
+/// `getAllInstanceTimes` as the packets write it: (template id, seconds left).
+fn instance_times(world: &World, oid: i32) -> Vec<(i32, i32)> {
+    let now = commons::util::now_millis();
+    crate::game_loop::space::instances::live_instance_times(world, oid)
+        .into_iter()
+        .map(|(id, time)| (id, ((time - now) / 1000) as i32))
+        .collect()
+}
+
 fn member_views(world: &World, room_id: i32) -> Vec<RoomMemberView> {
     let Some(room) = world.matching_rooms.get(room_id) else {
         return Vec::new();
@@ -85,6 +94,7 @@ fn member_views(world: &World, room_id: i32) -> Vec<RoomMemberView> {
                 level: p.level,
                 location: location_of(world, oid),
                 member_type: member_type(world, room_id, oid).id(),
+                instance_times: instance_times(world, oid),
             })
         })
         .collect()
@@ -101,21 +111,6 @@ fn room_info_packet(world: &World, room_id: i32) -> Option<Vec<u8>> {
         location_of(world, room.leader),
         &room.title,
     ))
-}
-
-/// Re-send the member list to everyone in the room. Each recipient gets their
-/// **own** member type in the header (Java sends one packet built from a single
-/// player to everybody).
-fn broadcast_member_list(world: &World, room_id: i32) {
-    let Some(room) = world.matching_rooms.get(room_id) else {
-        return;
-    };
-    let views = member_views(world, room_id);
-    for oid in room.all_members() {
-        let pkt =
-            server_packets::ex_party_room_member(member_type(world, room_id, oid).id(), &views);
-        send(world, oid, pkt);
-    }
 }
 
 fn broadcast_room_info(world: &World, room_id: i32) {
@@ -247,7 +242,12 @@ fn send_room_list(world: &World, player: i32, filter: RoomLevelFilter, location:
     send(
         world,
         player,
-        server_packets::list_party_waiting(total, &rows),
+        server_packets::list_party_waiting(
+            total,
+            &rows,
+            world.party_count,
+            world.party_member_count,
+        ),
     );
 }
 
@@ -269,33 +269,43 @@ pub(crate) fn handle_request_party_match_list(world: &mut World, client_id: u32,
         // the player has no room it dereferences null, so the port just drops
         // the packet.
         None if pkt.room_id <= 0 => {
-            let title = sanitize_title(&pkt.title);
             let room_id = world.matching_rooms.create_room(
                 RoomKind::Party,
-                title,
+                pkt.title.clone(),
                 pkt.loot_type,
                 pkt.min_level,
                 pkt.max_level,
-                pkt.max_members.max(1),
+                pkt.max_members,
                 player,
             );
+            // The constructor's `addMember(leader)`: off the waiting list, the
+            // room window (`notifyNewMember`), the UserInfo.
             world.matching_rooms.remove_from_waiting_list(player);
+            if let Some(info) = room_info_packet(world, room_id) {
+                send(world, player, info);
+            }
+            let views = member_views(world, room_id);
+            send(
+                world,
+                player,
+                server_packets::ex_party_room_member(
+                    member_type(world, room_id, player).id(),
+                    &views,
+                ),
+            );
             set_in_room_flag(world, player, true);
+            broadcast_user_info(world, player);
             let leader_name = crate::game_loop::helpers::player_name_or_empty(world, player);
             let title = world
                 .matching_rooms
                 .get(room_id)
                 .map_or_else(String::new, |r| r.title.clone());
-            world.matching_rooms.add_room_history(title, leader_name);
+            // `onRoomCreation`: the UserInfo again, the room list, the SM;
+            // then the history.
             broadcast_user_info(world, player);
-
-            // Java's `onRoomCreation`: the room list, then the "created" SM.
             send_room_list(world, player, RoomLevelFilter::All, -1, 1);
-            if let Some(info) = room_info_packet(world, room_id) {
-                send(world, player, info);
-            }
-            broadcast_member_list(world, room_id);
             send_sm(world, player, sm_ids::YOU_HAVE_CREATED_A_PARTY_ROOM, &[]);
+            world.matching_rooms.add_room_history(title, leader_name);
         }
         None => {}
         // Edit — leader only, and only their own (party) room id; MPCC rooms
@@ -312,17 +322,12 @@ pub(crate) fn handle_request_party_match_list(world: &mut World, client_id: u32,
                 room.loot = pkt.loot_type;
                 room.min_level = pkt.min_level;
                 room.max_level = pkt.max_level;
-                room.max_members = pkt.max_members.max(1);
-                room.title = sanitize_title(&pkt.title);
+                room.max_members = pkt.max_members;
+                room.title = pkt.title.clone();
             }
             broadcast_room_info(world, room_id);
         }
     }
-}
-
-/// The client's room-title box is 21 chars (`party_matching_history.title`).
-fn sanitize_title(raw: &str) -> String {
-    raw.chars().take(21).collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -348,7 +353,7 @@ pub(crate) fn handle_list_waiting_room(world: &mut World, client_id: u32, body: 
         return;
     };
 
-    let query = pkt.query.unwrap_or_default().to_lowercase();
+    let query = pkt.query.unwrap_or_default();
     let matches: Vec<i32> = world
         .matching_rooms
         .waiting_list()
@@ -362,8 +367,7 @@ pub(crate) fn handle_list_waiting_room(world: &mut World, client_id: u32, body: 
                 && p.level <= pkt.max_level
                 && (pkt.class_ids.is_empty() || pkt.class_ids.contains(&p.class_id))
                 // Java lowercases the *name* but not the query it compares
-                // against, so a mixed-case search never matches; the port
-                // lowercases both.
+                // against, so a query with a capital never matches.
                 && (query.is_empty() || p.name.to_lowercase().contains(&query))
         })
         .collect();
@@ -380,6 +384,10 @@ pub(crate) fn handle_list_waiting_room(world: &mut World, client_id: u32, body: 
                 name: p.name.clone(),
                 class_id: p.class_id,
                 level: p.level,
+                instance_template_id: crate::game_loop::space::instances::allowed_instance_template(
+                    world, oid,
+                ),
+                instance_times: instance_times(world, oid),
             })
         })
         .collect();
@@ -479,8 +487,7 @@ fn add_member_party(world: &mut World, room_id: i32, player: i32) -> bool {
 /// Java `PartyMatchingRoom.notifyRemovedMember` (the party flavor). `kicked`
 /// selects the ousted-vs-left message pair.
 fn remove_member_party(world: &mut World, room_id: i32, player: i32, kicked: bool) {
-    let Some((leader_changed, room_deleted)) = world.matching_rooms.remove_member(room_id, player)
-    else {
+    let Some((_, room_deleted)) = world.matching_rooms.remove_member(room_id, player) else {
         return;
     };
     set_in_room_flag(world, player, false);
@@ -497,13 +504,15 @@ fn remove_member_party(world: &mut World, room_id: i32, player: i32, kicked: boo
             .unwrap_or_default();
         let views = member_views(world, room_id);
         let info = room_info_packet(world, room_id);
+        // `new ExPartyRoomMember(player, this)`: every copy is headed by the
+        // removed player's type.
+        let pkt =
+            server_packets::ex_party_room_member(member_type(world, room_id, player).id(), &views);
         for oid in members {
             if let Some(info) = info.clone() {
                 send(world, oid, info);
             }
-            let pkt =
-                server_packets::ex_party_room_member(member_type(world, room_id, oid).id(), &views);
-            send(world, oid, pkt);
+            send(world, oid, pkt.clone());
             send_sm(
                 world,
                 oid,
@@ -514,16 +523,13 @@ fn remove_member_party(world: &mut World, room_id: i32, player: i32, kicked: boo
                 },
                 &[SmParam::Text(name.clone())],
             );
-            // Java sends this unconditionally; it is only true when the leader
-            // actually changed.
-            if leader_changed {
-                send_sm(
-                    world,
-                    oid,
-                    sm_ids::THE_LEADER_OF_THE_PARTY_ROOM_HAS_CHANGED,
-                    &[],
-                );
-            }
+            // Java sends this on every removal, the leader changed or not.
+            send_sm(
+                world,
+                oid,
+                sm_ids::THE_LEADER_OF_THE_PARTY_ROOM_HAS_CHANGED,
+                &[],
+            );
         }
     }
 

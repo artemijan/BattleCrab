@@ -5934,11 +5934,37 @@ re-runs the census line it closes):
      - `RequestSet/GetPledgeCrestPreset` (0x267/0x268). `Clan.changeClanCrest`
        is now one function, so replacing a crest also drops the old bitmap,
        which the crest set used to skip.
-   - Next: 3j, the party room packets' leftover Interlude scoping
-     (`server_packets::party_room`): the instance-time blocks of
-     `ExPartyRoomMember` and `ExListPartyMatchingWaitingRoom`, and
-     `ListPartyWaiting`'s two trailing counts, to Essence's layout. Then the
-     attribute change and cancel group (0x23, 0x32, 0xB3–0xB5).
+   - 3j. Done (E13.3j, 2026-11-08): the party room packets and the party
+     counts, as Java writes them.
+     - Packets: `ExPartyRoomMember` and `ExListPartyMatchingWaitingRoom`
+       carry the instance re-entry times (the list also the allowed
+       instance's template); `ListPartyWaiting` ends with
+       `World.getPartyCount()`/`getPartyMemberCount()`.
+     - The counts: `World.party_count`/`party_member_count`, with
+       `party::create_party` replacing three copies of the party set-up.
+       - The leader is never counted, and Java's disband walk takes N − 1 off.
+       - `disband_party` now follows that walk: the last member gets a
+         `PartySmallWindowDelete`, not the `DeleteAll` the port sent.
+       - A declined first invite runs `removePartyMember(requestor, NONE)`:
+         SM 203 and the count drifting below zero, as in Java.
+       - `LeaveType::None` is gone.
+     - Rooms:
+       - a removal's `ExPartyRoomMember` is headed by the leaver's type;
+       - "the leader has changed" goes out on every removal;
+       - creation follows the constructor's order (room window, two
+         UserInfos, the list, the SM);
+       - titles and max members are taken raw (the port cut titles to 21
+         and clamped members to 1);
+       - the waiting-list search lowercases only the name.
+     - `space::instances::allowed_instance_template` is
+       `getPlayerInstance(player, false)`. The inzone window now uses it;
+       it had read the current instance.
+     - Left as it is: Java keeps the room leader in its member set and
+       picks a new leader from that set's hash order. It also leaves a
+       leader outside the level band out of their own room. The port's
+       registry holds the leader apart.
+   - Next: 3k, the attribute change and cancel group (0x23, 0x32,
+     0xB3–0xB5).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,
