@@ -5505,7 +5505,15 @@ re-runs the census line it closes):
        `Decoy` target also answers `asPlayer()` with its owner in Java, but
        the port's `SummonerRef` also marks script-summoned NPCs (null in
        Java), so those targets fall back to the GM.
-     - Next: 2d-36, the re-audits continued (`events` next).
+     - 2d-36. Done (E13.2d-36, 2026-11-08): the `AdminEvents` re-audit.
+       `contains("_menu")` and the arm `startsWith`s run on the whole line,
+       so a name carrying `_menu` shows the menu too. A name that finds a
+       non-`Event` script fails the `(Event)` cast into the arm's usage
+       line; the stop arm's line reads `//event_start`, Java's copy-paste,
+       kept. Gap: the menu lists events in registry order, while Java walks
+       `ScriptManager._scripts` (a `ConcurrentHashMap` over every loaded
+       script), whose order depends on the full script count.
+     - Next: 2d-37, the re-audits continued (`missing_htmls` next).
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

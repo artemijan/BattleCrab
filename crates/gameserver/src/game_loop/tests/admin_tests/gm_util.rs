@@ -433,3 +433,42 @@ fn pforge_follows_java() {
         vec!["Not enough values!", usage_send]
     );
 }
+
+/// `AdminEvents`: `_menu` and the arm are tested on the whole line, and a
+/// script that is not an `Event` fails the cast into each arm's usage —
+/// the stop arm's naming `//event_start`, as Java's does.
+#[test]
+fn events_follow_java() {
+    let (mut world, mut gm_rx, _user) = setup();
+    let Some(quest) = world.quests.all().into_iter().find(|s| !s.is_event()) else {
+        panic!("a non-event script is registered");
+    };
+    let q = quest.name().to_string();
+
+    gm(&mut world, &format!("admin_event_start {q}"));
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec!["Usage: //event_start <eventname>"]
+    );
+    gm(&mut world, &format!("admin_event_stop {q}"));
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec!["Usage: //event_start <eventname>"]
+    );
+    gm(&mut world, &format!("admin_event_bypass {q} x"));
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec!["Usage: //event_bypass <eventname> <bypass>"]
+    );
+    // The menu arm never casts.
+    gm(&mut world, &format!("admin_event_menu {q}"));
+    let pkts = drain(&mut gm_rx);
+    assert!(has_admin_html(&pkts));
+    assert!(texts(&pkts).is_empty());
+
+    // `contains("_menu")` on the whole line: the name carries it.
+    gm(&mut world, "admin_event_stop Nothing_menu");
+    let pkts = drain(&mut gm_rx);
+    assert!(has_admin_html(&pkts));
+    assert!(texts(&pkts).is_empty());
+}

@@ -306,7 +306,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_event_start_menu"
         | "admin_event_stop"
         | "admin_event_stop_menu"
-        | "admin_event_bypass" => events::admin_event(world, client_id, object_id, command, &args),
+        | "admin_event_bypass" => events::admin_event(world, client_id, object_id, full),
         "admin_heal" => admin_heal(world, client_id, object_id, full),
         "admin_kill" | "admin_kill_monster" => admin_kill(world, client_id, object_id, full),
         "admin_res" | "admin_res_monster" => admin_res(world, client_id, object_id, full),
