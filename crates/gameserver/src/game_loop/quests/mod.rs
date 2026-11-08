@@ -357,6 +357,16 @@ pub trait QuestScript: Send + Sync {
     }
 }
 
+/// Java `quest/QuestType`: how a quest was finished, as
+/// `OnPlayerQuestComplete` reports it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum QuestType {
+    OneTime,
+    Repeatable,
+    /// Only `exitQuest(QuestType.DAILY)`, which no Essence script calls.
+    Daily,
+}
+
 mod ctx;
 mod ctx_ai;
 mod ctx_instance;

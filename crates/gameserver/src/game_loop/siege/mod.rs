@@ -151,6 +151,23 @@ pub(crate) fn start_siege(world: &mut World, castle_id: i32) {
     // registered clan learns which side they are on.
     update_player_siege_state_flags(world, castle_id, false);
 
+    // `OnCastleSiegeStart`: the siege daily mission, attackers then defenders.
+    let clan_ids: Vec<i32> = world
+        .sieges
+        .get(&castle_id)
+        .map(|siege| {
+            let side = |want: u8| {
+                siege
+                    .clans
+                    .iter()
+                    .filter(move |c| siege.side_of(c.clan_id) == want)
+                    .map(|c| c.clan_id)
+            };
+            side(1).chain(side(2)).collect()
+        })
+        .unwrap_or_default();
+    crate::game_loop::character::daily_missions::on_castle_siege_start(world, &clan_ids);
+
     // The control-tower consequences are both live now: the guardian-tower
     // resurrection refusal (`death::siege_resurrect_refusal`) and the mass
     // gatekeeper's 8-minute evacuation delay once the towers are gone.

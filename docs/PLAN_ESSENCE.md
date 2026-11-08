@@ -5683,6 +5683,19 @@ re-runs the census line it closes):
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to
      port.
+     - 2e-1. Done (E13.2e-1, 2026-11-08): `boss` (a raid in an instance:
+       the killer, or every command-channel/party member within
+       `AltPartyRange`, no level check), `fishing` (a won reel-in that
+       spent its bait), `purge` (each subjugation gacha reward), `quest`
+       (only a `QuestType.DAILY` exit, which no Essence script makes; the
+       quest-complete event now carries the type), `siege` (a starting
+       castle siege sets the online members of its attacker then defender
+       clans `AVAILABLE` outright, a completed entry included; no
+       promotion on progress). Fixed on the way: a won reel-in whose bait
+       has no catch table stays a win, as Java only logs it.
+     - Next: 2e-2, `useitem` — it needs each item handler's `onItemUse`
+       result, which `use_etc_item` does not return yet (the same result
+       gates Java's item reuse stamp and the auto-use task's event).
 3. The main-opcode requests and the root `clientpackets` stragglers (pledge
    war replies, nickname colour/emote, contacts, post fee, fortress info,
    pledge create/ask-join, seed phase, hero words, …). Also

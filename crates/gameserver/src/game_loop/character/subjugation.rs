@@ -216,6 +216,7 @@ pub(crate) fn handle_gacha(world: &mut World, client_id: u32, body: &[u8]) {
             if world.roll_f64() * (max_bound - rate) < chance {
                 *rewards.entry(item_id).or_default() += 1;
                 inventory::give_item_with_earned_message(world, client_id, oid, item_id, 1);
+                crate::game_loop::character::daily_missions::on_purge_reward(world, oid);
                 break;
             }
             rate += chance;

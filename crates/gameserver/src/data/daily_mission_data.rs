@@ -41,6 +41,26 @@ pub enum MissionHandler {
     Spirit,
     JoinClan,
     EnchantHenna,
+    /// A raid boss killed inside an instance.
+    Boss,
+    /// A won catch; `minLevel`, `maxLevel` bound the player.
+    Fishing {
+        min_level: i32,
+        max_level: i32,
+    },
+    /// Each subjugation gacha reward; `minLevel`, `maxLevel`.
+    Purge {
+        min_level: i32,
+        max_level: i32,
+    },
+    /// A quest finished as `QuestType.DAILY`.
+    Quest,
+    /// Opens for the online members of every clan in a starting castle
+    /// siege; `minLevel`, `maxLevel`.
+    Siege {
+        min_level: i32,
+        max_level: i32,
+    },
 }
 
 /// Java `DailyMissionDataHolder`.
@@ -228,6 +248,20 @@ fn build_handler(name: &str, params: &HashMap<String, String>) -> Option<Mission
         "spirit" => MissionHandler::Spirit,
         "joinclan" => MissionHandler::JoinClan,
         "enchanthenna" => MissionHandler::EnchantHenna,
+        "boss" => MissionHandler::Boss,
+        "fishing" => MissionHandler::Fishing {
+            min_level: param_i32(params, "minLevel", 0),
+            max_level: param_i32(params, "maxLevel", i32::MAX),
+        },
+        "purge" => MissionHandler::Purge {
+            min_level: param_i32(params, "minLevel", 0),
+            max_level: param_i32(params, "maxLevel", i32::MAX),
+        },
+        "quest" => MissionHandler::Quest,
+        "siege" => MissionHandler::Siege {
+            min_level: param_i32(params, "minLevel", 0),
+            max_level: param_i32(params, "maxLevel", i32::MAX),
+        },
         _ => return None,
     })
 }

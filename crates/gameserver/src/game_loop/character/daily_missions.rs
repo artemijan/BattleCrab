@@ -270,7 +270,15 @@ pub(crate) fn on_kill(world: &mut World, killer: i32, npc_oid: i32, npc_id: i32)
     }
     let monster_level = helpers::level_of(world, npc_oid).unwrap_or(0);
     let player_level = helpers::level_of(world, killer).unwrap_or(0);
+    let raid_in_instance = world.data.npc_data.get(npc_id).is_some_and(|t| t.is_raid())
+        && helpers::instance_of(world, npc_oid) > 0;
     for m in missions(world) {
+        if m.handler == Some(MissionHandler::Boss) {
+            if raid_in_instance {
+                on_boss_kill(world, killer, npc_oid, &m);
+            }
+            continue;
+        }
         let Some(MissionHandler::Monster {
             min_level,
             max_level,
@@ -303,6 +311,103 @@ pub(crate) fn on_kill(world: &mut World, killer: i32, npc_oid: i32, npc_id: i32)
                 }
             }
             None => count_one(world, killer, &m),
+        }
+    }
+}
+
+/// `BossDailyMissionHandler.onAttackableKill`: a raid boss killed inside an
+/// instance counts for the killer, or for every member of their command
+/// channel (else party) within `AltPartyRange` of it — no level check.
+fn on_boss_kill(world: &mut World, killer: i32, npc_oid: i32, m: &DailyMission) {
+    match crate::game_loop::party::command_channel::party_id_of(world, killer) {
+        Some(party) => {
+            let range = f64::from(world.cfg.character.alt_party_range);
+            for member in
+                crate::game_loop::party::command_channel::cc_or_party_members(world, party)
+            {
+                if crate::geo::distance::within_3d(world, member, npc_oid, range) {
+                    count_one(world, member, m);
+                }
+            }
+        }
+        None => count_one(world, killer, m),
+    }
+}
+
+/// The level window the fishing, purge and siege handlers share.
+fn level_in(world: &World, oid: i32, min_level: i32, max_level: i32) -> bool {
+    let level = helpers::level_of(world, oid).unwrap_or(0);
+    level >= min_level && level <= max_level
+}
+
+/// `FishingDailyMissionHandler.onPlayerFishing`: a won reel-in that spent
+/// its bait, within the level window.
+pub(crate) fn on_fishing(world: &mut World, oid: i32, win: bool) {
+    for m in missions(world) {
+        let Some(MissionHandler::Fishing {
+            min_level,
+            max_level,
+        }) = m.handler
+        else {
+            continue;
+        };
+        if level_in(world, oid, min_level, max_level) && win {
+            count_one(world, oid, &m);
+        }
+    }
+}
+
+/// `PurgeRewardDailyMissionHandler.onItemPurgeReward`: one count per
+/// subjugation gacha reward, within the level window.
+pub(crate) fn on_purge_reward(world: &mut World, oid: i32) {
+    for m in missions(world) {
+        let Some(MissionHandler::Purge {
+            min_level,
+            max_level,
+        }) = m.handler
+        else {
+            continue;
+        };
+        if level_in(world, oid, min_level, max_level) {
+            count_one(world, oid, &m);
+        }
+    }
+}
+
+/// `QuestDailyMissionHandler.onQuestComplete`: only a `DAILY` exit counts.
+pub(crate) fn on_quest_complete(
+    world: &mut World,
+    oid: i32,
+    kind: crate::game_loop::quests::QuestType,
+) {
+    if kind != crate::game_loop::quests::QuestType::Daily {
+        return;
+    }
+    for m in missions(world) {
+        if m.handler == Some(MissionHandler::Quest) {
+            count_one(world, oid, &m);
+        }
+    }
+}
+
+/// `SiegeDailyMissionHandler.onSiegeStart`: the online members of each
+/// attacker, then defender, clan within the level window are set
+/// `AVAILABLE` outright — even an entry already `COMPLETED`.
+pub(crate) fn on_castle_siege_start(world: &mut World, clan_ids: &[i32]) {
+    for m in missions(world) {
+        let Some(MissionHandler::Siege {
+            min_level,
+            max_level,
+        }) = m.handler
+        else {
+            continue;
+        };
+        for &clan_id in clan_ids {
+            for oid in crate::game_loop::clans::clan_skills::online_members(world, clan_id) {
+                if level_in(world, oid, min_level, max_level) {
+                    entry_mut(world, oid, m.id).status = AVAILABLE;
+                }
+            }
         }
     }
 }
@@ -390,7 +495,11 @@ fn is_available(world: &mut World, oid: i32, m: &DailyMission) -> bool {
         Some(
             MissionHandler::Monster { .. }
             | MissionHandler::Olympiad { .. }
-            | MissionHandler::EnchantHenna,
+            | MissionHandler::EnchantHenna
+            | MissionHandler::Boss
+            | MissionHandler::Fishing { .. }
+            | MissionHandler::Purge { .. }
+            | MissionHandler::Quest,
         ) => e.progress >= m.required_completions,
         Some(MissionHandler::Level {
             min_level,

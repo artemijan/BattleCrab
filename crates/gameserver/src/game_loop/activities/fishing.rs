@@ -285,7 +285,7 @@ fn reel_in(world: &mut World, player: i32, win: bool, consume_bait: bool) {
         return;
     }
 
-    let mut reason = if win { REASON_WIN } else { REASON_LOSE };
+    let reason = if win { REASON_WIN } else { REASON_LOSE };
     if win {
         // Roll the bait's catch table.
         let roll = world.roll(100);
@@ -349,9 +349,16 @@ fn reel_in(world: &mut World, player: i32, win: bool, consume_bait: bool) {
                 p.uncharge_shot(crate::model::ShotType::FishSoulshots);
             }
             items::recharge_shots(world, player, false, false, true);
-        } else {
-            reason = REASON_LOSE;
         }
+        // An empty catch table is only Java's "Could not find fishing
+        // rewards" warning: the reel-in stays a win.
+    }
+    if consume_bait {
+        crate::game_loop::character::daily_missions::on_fishing(
+            world,
+            player,
+            reason == REASON_WIN,
+        );
     }
     broadcast_end(world, player, reason);
 }

@@ -364,7 +364,12 @@ impl<'w> QuestCtx<'w> {
         if play_exit_quest {
             self.play_sound(quest_sounds::FINISH);
         }
-        super::dispatch::notify_quest_complete(self.world, self.player, self.quest_id());
+        let kind = if repeatable {
+            super::QuestType::Repeatable
+        } else {
+            super::QuestType::OneTime
+        };
+        super::dispatch::notify_quest_complete(self.world, self.player, self.quest_id(), kind);
     }
 
     /// The private `exitQuest(repeatable)` past its not-started return.

@@ -903,13 +903,20 @@ pub(crate) fn notify_quest_accept(world: &mut World, player: i32, quest_id: i32)
 /// `ON_PLAYER_QUEST_COMPLETE`, from `QuestState.exitQuest(repeatable,
 /// playExitQuest)`. Java notifies asynchronously; here it runs right after
 /// the exit.
-pub(crate) fn notify_quest_complete(world: &mut World, player: i32, quest_id: i32) {
+pub(crate) fn notify_quest_complete(
+    world: &mut World,
+    player: i32,
+    quest_id: i32,
+    kind: super::QuestType,
+) {
     let client_id = helpers::client_for_player(world, player).unwrap_or(0);
     let registry = world.quests.clone();
     for script in registry.global_event_quests() {
         let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
         script.on_quest_complete(&mut ctx, quest_id);
     }
+    // `QuestDailyMissionHandler`, on `Containers.Players()`.
+    crate::game_loop::character::daily_missions::on_quest_complete(world, player, kind);
 }
 
 /// `ON_PLAYER_PROFESSION_CHANGE` (`Player.setClassTemplate`).

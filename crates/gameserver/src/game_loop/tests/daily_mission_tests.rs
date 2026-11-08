@@ -507,3 +507,134 @@ fn the_level_jump_costs_1000_l_coins() {
         0
     );
 }
+
+/// `boss`: a raid boss in an instance counts for every party member in
+/// range, whatever their level; one outside an instance does not count.
+#[test]
+fn an_instanced_raid_kill_counts_for_the_party_in_range() {
+    let boss = mission(2101, MissionHandler::Boss, 1, true);
+    let (mut world, _rx) = world(vec![boss]);
+    const RAID: i32 = 22_002;
+    const RAID_OID: i32 = 0x7200_0002;
+    add_test_npc(&mut world, RAID_OID, RAID, "RaidBoss", 80, 100, 0, 0);
+    let _rx2 = ingame_player(&mut world, 2, PLAYER + 1, 100, 0, 0);
+    set_level_class(&mut world, PLAYER + 1, 1, 0);
+    let _rx3 = ingame_player(&mut world, 3, PLAYER + 2, 9000, 0, 0);
+    make_party(
+        &mut world,
+        &[PLAYER, PLAYER + 1, PLAYER + 2],
+        LootRule::FindersKeepers,
+    );
+    let progress = |world: &World, oid: i32| {
+        world
+            .objects
+            .get_component::<DailyMissions>(&oid)
+            .and_then(|d| d.0.get(&2101))
+            .map(|e| (e.status, e.progress))
+    };
+    daily_missions::on_kill(&mut world, PLAYER, RAID_OID, RAID);
+    assert_eq!(progress(&world, PLAYER), None, "not in an instance");
+    world
+        .objects
+        .add_components(&RAID_OID, crate::model::components::space::InstanceId(7));
+    daily_missions::on_kill(&mut world, PLAYER, RAID_OID, RAID);
+    assert_eq!(
+        progress(&world, PLAYER),
+        Some((daily_missions::AVAILABLE, 1))
+    );
+    assert_eq!(
+        progress(&world, PLAYER + 1),
+        Some((daily_missions::AVAILABLE, 1))
+    );
+    assert_eq!(progress(&world, PLAYER + 2), None, "out of range");
+    // A common monster in the instance is no boss.
+    let (mut world2, _rx) = self::world(vec![mission(2101, MissionHandler::Boss, 1, true)]);
+    world2
+        .objects
+        .add_components(&MOB_OID, crate::model::components::space::InstanceId(7));
+    daily_missions::on_kill(&mut world2, PLAYER, MOB_OID, MOB);
+    assert_eq!(progress(&world2, PLAYER), None);
+}
+
+/// `fishing` and `purge`: each counts within the level window; fishing only
+/// on a win.
+#[test]
+fn fishing_and_purge_rewards_count_in_the_level_window() {
+    let fish = mission(
+        2102,
+        MissionHandler::Fishing {
+            min_level: 20,
+            max_level: 40,
+        },
+        2,
+        true,
+    );
+    let purge = mission(
+        2103,
+        MissionHandler::Purge {
+            min_level: 31,
+            max_level: i32::MAX,
+        },
+        1,
+        true,
+    );
+    let (mut world, _rx) = world(vec![fish, purge]);
+    daily_missions::on_fishing(&mut world, PLAYER, false);
+    assert_eq!(entry(&world, 2102), None, "a lost fish");
+    daily_missions::on_fishing(&mut world, PLAYER, true);
+    daily_missions::on_fishing(&mut world, PLAYER, true);
+    assert_eq!(entry(&world, 2102), Some((daily_missions::AVAILABLE, 2)));
+    // Level 30 is under the purge window.
+    daily_missions::on_purge_reward(&mut world, PLAYER);
+    assert_eq!(entry(&world, 2103), None);
+    set_level_class(&mut world, PLAYER, 31, 0);
+    daily_missions::on_purge_reward(&mut world, PLAYER);
+    assert_eq!(entry(&world, 2103), Some((daily_missions::AVAILABLE, 1)));
+}
+
+/// `quest`: only a `DAILY` exit counts.
+#[test]
+fn only_a_daily_quest_exit_counts() {
+    let (mut world, _rx) = world(vec![mission(2104, MissionHandler::Quest, 1, true)]);
+    use crate::game_loop::quests::QuestType;
+    daily_missions::on_quest_complete(&mut world, PLAYER, QuestType::OneTime);
+    daily_missions::on_quest_complete(&mut world, PLAYER, QuestType::Repeatable);
+    assert_eq!(entry(&world, 2104), None);
+    daily_missions::on_quest_complete(&mut world, PLAYER, QuestType::Daily);
+    assert_eq!(entry(&world, 2104), Some((daily_missions::AVAILABLE, 1)));
+}
+
+/// `siege`: a starting siege opens the mission outright for the online
+/// members of its clans in the level window, a completed entry included,
+/// and its `isAvailable` never promotes on progress.
+#[test]
+fn a_starting_siege_opens_the_mission_for_its_clans() {
+    let siege = mission(
+        2105,
+        MissionHandler::Siege {
+            min_level: 0,
+            max_level: i32::MAX,
+        },
+        1,
+        true,
+    );
+    let (mut world, mut rx) = world(vec![siege]);
+    let mut clan = test_clan(77, PLAYER);
+    clan.members.push(clan_member(PLAYER, "P"));
+    world.clans.insert(77, clan);
+    daily_missions::on_castle_siege_start(&mut world, &[78]);
+    assert_eq!(entry(&world, 2105), None);
+    daily_missions::on_castle_siege_start(&mut world, &[77]);
+    assert_eq!(entry(&world, 2105), Some((daily_missions::AVAILABLE, 0)));
+    claim(&mut world, 2105);
+    drain(&mut rx);
+    assert_eq!(
+        entry(&world, 2105).map(|e| e.0),
+        Some(daily_missions::COMPLETED)
+    );
+    daily_missions::on_castle_siege_start(&mut world, &[77]);
+    assert_eq!(
+        entry(&world, 2105).map(|e| e.0),
+        Some(daily_missions::AVAILABLE)
+    );
+}
