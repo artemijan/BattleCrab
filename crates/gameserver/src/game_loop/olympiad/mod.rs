@@ -39,7 +39,7 @@ const REGISTRATION_END_LEAD_MS: i64 = 600_000;
 const MANUAL_START_DELAY_MS: i64 = 10;
 /// Stadiums available for concurrent matches (Java one `OlympiadGameTask` per
 /// `OlympiadStadiumZone`; `zones/olympiad_stadium.xml` defines four).
-const NUM_ARENAS: usize = 4;
+pub(crate) const NUM_ARENAS: usize = 4;
 
 /// Java's `LIMIT 10` on every class-leaderboard query. The page has fifteen
 /// rows; the rest are blanked.

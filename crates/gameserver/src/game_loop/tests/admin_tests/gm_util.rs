@@ -710,3 +710,91 @@ fn goto_and_help_follow_java() {
     gm(&mut world, "admin_instancezones");
     assert!(html(&mut gm_rx).contains("<td width=30 align=left>186</td>"));
 }
+
+#[test]
+fn olympiad_points_follow_java() {
+    use crate::model::components::combat::TargetRef;
+    let (mut world, mut gm_rx, _user) = setup();
+    let points = |world: &World| world.olympiad.nobles.get(&7802).map(|n| n.points);
+    gm(&mut world, "admin_addolypoints 5");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec![
+            "Usage: target a player and write the amount of points you would like to add.",
+            "Example: //addolypoints 10",
+            "However, keep in mind that you can't have less than 0 or more than 1000 points.",
+        ]
+    );
+    let gm_oid = 7801;
+    world.objects.add_components(&gm_oid, TargetRef(Some(7802)));
+    gm(&mut world, "admin_addolypoints");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec![
+            "Exception during execution of  'admin_addolypoints': java.util.NoSuchElementException"
+        ]
+    );
+    gm(&mut world, "admin_addolypoints -5");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec!["Syntax: //addolypoints <points>"]
+    );
+    gm(&mut world, "admin_addolypoints 5");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec!["This player is not noblesse!"]
+    );
+    world
+        .objects
+        .get_component_mut::<Player>(&7802)
+        .unwrap()
+        .is_noble = true;
+    // Removing needs a record; adding makes one (start points + the value).
+    gm(&mut world, "admin_removeolypoints 5");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec!["This player hasn't played on Olympiad yet!"]
+    );
+    let start = world.cfg.olympiad.start_points;
+    // `Integer.decode`: "010" is octal 8.
+    gm(&mut world, "admin_addolypoints 010");
+    assert_eq!(points(&world), Some(start + 8));
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec![format!(
+            "Player P7802 now has {} Olympiad points.",
+            start + 8
+        )]
+    );
+    gm(&mut world, "admin_addolypoints 2000");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec!["You can't set more than 1000 or less than 0 Olympiad points!"]
+    );
+    gm(&mut world, "admin_removeolypoints 9999");
+    assert_eq!(points(&world), Some(0));
+    drain(&mut gm_rx);
+    // `//setolypoints` subtracts and never refuses.
+    gm(&mut world, "admin_setolypoints 30");
+    assert_eq!(points(&world), Some(-30));
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec!["Player P7802 now has -30 Olympiad points."]
+    );
+
+    // `//olympiad_game`: the checks print `Player.toString()`.
+    gm(&mut world, "admin_olympiad_game");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec!["Syntax: //olympiad_game <player name>"]
+    );
+    gm(&mut world, "admin_olympiad_game nobody");
+    assert!(has_sm(&drain(&mut gm_rx), 50));
+    gm(&mut world, "admin_olympiad_game p7801");
+    assert!(has_sm(&drain(&mut gm_rx), 51));
+    gm(&mut world, "admin_olympiad_game P7802");
+    let out = texts(&drain(&mut gm_rx));
+    assert_eq!(out.len(), 1);
+    assert!(out[0].starts_with("Player Player:P7802[7802] "), "{out:?}");
+    assert!(world.olympiad.matches.is_empty());
+}

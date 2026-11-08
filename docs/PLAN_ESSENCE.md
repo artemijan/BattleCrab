@@ -5635,7 +5635,18 @@ re-runs the census line it closes):
        `PageBuilder` counts from 0. Gap: Java's runtime-added rights for
        unlisted commands would join the `//commands` list; the port grants
        without adding them.
-     - Next: 2d-45, the missing handlers continued (`AdminOlympiad`).
+     - 2d-45. Done (E13.2d-45, 2026-11-08): `AdminOlympiad`. The points
+       commands on the targeted noble: `isNumeric` then `Integer.decode`
+       (octal `010`, a sign is the syntax line, no token the uncaught
+       `NoSuchElementException`); add clamps at 0 and refuses past 1000,
+       remove needs a record, set *subtracts* and its range check never
+       holds; `getNoblePoints` creates the record. `//olympiad_game` runs
+       the `checkplayer` gates (printing `Player:<name>[<id>]`) and takes
+       the first free stadium. Gap: the bout is the port's own match
+       ceremony; Java's `OlympiadGameNonClassed` and stadium tasks arrive
+       with batch 7's olympiad match-making.
+     - Next: 2d-46, the missing handlers continued (`AdminZoneBuild`, then
+       `AdminRegions` with 2f).
    - 2f. 3D world regions: `RegionCell` and `npc_regions` keyed by
      `(x >> 11, y >> 11, calculateRegionZ(z))`, `regions_adjacent` over the
      3×3×3 block with Java's grid-edge clipping, so the knownlists and

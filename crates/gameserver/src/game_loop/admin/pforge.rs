@@ -101,7 +101,7 @@ fn decode(s: &str, min: i128, max: i128) -> Option<i128> {
     (min..=max).contains(&v).then_some(v)
 }
 
-fn decode_int(s: &str) -> Option<i32> {
+pub(super) fn decode_int(s: &str) -> Option<i32> {
     decode(s, i32::MIN as i128, i32::MAX as i128).map(|v| v as i32)
 }
 

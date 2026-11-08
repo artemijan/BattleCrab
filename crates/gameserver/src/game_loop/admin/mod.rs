@@ -55,6 +55,7 @@ pub(crate) mod missing_htmls;
 pub(crate) mod moderation;
 pub(crate) mod mounts;
 pub(crate) mod npc_info;
+mod olympiad;
 mod pforge;
 mod pledge;
 mod points;
@@ -447,6 +448,10 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_top_spawn_count"
         | "admin_circlespawn" => spawn::admin_spawn(world, client_id, object_id, full),
         // PC-cafe loyalty points (target player or self) + the pccafe.htm menu.
+        "admin_olympiad_game"
+        | "admin_addolypoints"
+        | "admin_removeolypoints"
+        | "admin_setolypoints" => olympiad::admin_olympiad(world, client_id, object_id, full),
         "admin_goto" => goto::admin_goto(world, client_id, object_id, full),
         "admin_help" => help::admin_help(world, client_id, full),
         "admin_commands" => help::admin_commands(world, client_id, full),
