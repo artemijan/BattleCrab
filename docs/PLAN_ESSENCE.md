@@ -5547,7 +5547,19 @@ re-runs the census line it closes):
        `DELETE FROM aden_laboratory` is left to the kick's save, which writes
        the reset rows over it, so a row for a boss no longer in the data
        stays.
-     - Next: 2d-39, the missing handlers continued (`AdminAugment`).
+     - 2d-39. Done (E13.2d-39, 2026-11-08): `AdminAugment`, new.
+       `trim().split(" ")` with fewer than four parts gives the usage line.
+       The target is the GM's, or the GM; a non-player target gets
+       `INVALID_TARGET`. The item is the first worn one with that id in
+       slot order, and the item and option ids have Java's three lookup
+       lines. The slot is compared as a string and only an option id above
+       0 picks its branch; anything else falls to option 3 with none, so an
+       augmented item loses its third option and an unaugmented one gets an
+       empty variation. An unknown option id is no option, and the mineral
+       is 0. No bonus moves: Java's `removeAugmentation` then
+       `setAugmentation` leaves the old options' effects on a worn item and
+       applies none of the new. The item list is sent.
+     - Next: 2d-40, the missing handlers continued (`AdminCamera`).
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

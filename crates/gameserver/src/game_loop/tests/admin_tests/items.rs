@@ -388,3 +388,64 @@ mod against_java {
         assert_eq!(held(&world, 8608, 1), 0);
     }
 }
+
+/// `AdminAugment`: the usage and lookup lines, an unknown option becoming no
+/// option, the string-compared slot, and a bad slot clearing the third
+/// option of an augmented item.
+#[test]
+fn augment_follows_java() {
+    use model::inventory::PaperdollSlot;
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.data.options = crate::data::option_data::OptionData::load_from(crate::data::DIST_GAME);
+    let mut gm_rx = ingame_player_access(&mut world, 1, 8101, 100);
+    let weapon = item_row(50000, 1, 1, PaperdollSlot::RHand);
+    world
+        .objects
+        .add_components(&8101, Inventory::from_rows(&[weapon]));
+    drain(&mut gm_rx);
+    let gm = |world: &mut World, cmd: &str| {
+        crate::game_loop::admin::use_admin_command(world, 1, cmd, false);
+    };
+    let texts = |rx: &mut UnboundedReceiver<bytes::Bytes>| -> Vec<String> {
+        drain(rx)
+            .iter()
+            .filter_map(|p| system_message_text(p))
+            .collect()
+    };
+    let opts = |world: &World| {
+        world
+            .objects
+            .get_component::<Inventory>(&8101)
+            .unwrap()
+            .by_object_id(50000)
+            .unwrap()
+            .augment_options()
+    };
+
+    gm(&mut world, "admin_augment 1 1");
+    assert_eq!(
+        texts(&mut gm_rx),
+        vec!["Usage: //augment <item id> <augment slot> <option id>"]
+    );
+    gm(&mut world, "admin_augment x 1 1");
+    assert_eq!(texts(&mut gm_rx), vec!["No item with id x"]);
+    gm(&mut world, "admin_augment 2 1 1");
+    assert_eq!(texts(&mut gm_rx), vec!["No equipped item with id 2"]);
+    gm(&mut world, "admin_augment 1 1 y");
+    assert_eq!(texts(&mut gm_rx), vec!["No option with id y"]);
+
+    gm(&mut world, "admin_augment 1 2 2");
+    assert_eq!(opts(&world), [0, 2, 0]);
+    assert!(!drain(&mut gm_rx).is_empty(), "the item list goes out");
+    gm(&mut world, "admin_augment 1 3 3");
+    assert_eq!(opts(&world), [0, 2, 3]);
+    gm(&mut world, "admin_augment 1 1 1");
+    assert_eq!(opts(&world), [1, 2, 3]);
+    // An unknown option id is no option.
+    gm(&mut world, "admin_augment 1 1 999999999");
+    assert_eq!(opts(&world), [0, 2, 3]);
+    // A slot that is not "1"/"2"/"3" falls to option 3 with nothing.
+    gm(&mut world, "admin_augment 1 01 1");
+    assert_eq!(opts(&world), [0, 2, 0]);
+}
