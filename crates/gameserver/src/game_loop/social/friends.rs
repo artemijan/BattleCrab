@@ -347,6 +347,23 @@ pub(crate) fn handle_request_friend_invite(world: &mut World, client_id: u32, bo
         );
         return;
     }
+    if world.olympiad.is_in_competition(player) || world.olympiad.is_in_competition(friend) {
+        send_sm_to_player(
+            world,
+            player,
+            sm_ids::A_USER_CURRENTLY_PARTICIPATING_IN_THE_OLYMPIAD_CANNOT_SEND_PARTY_AND_FRIEND_INVITATIONS,
+            &[],
+        );
+        return;
+    }
+    if crate::game_loop::events::arena::is_on_event(world, player) {
+        send_message(
+            world,
+            client_id,
+            "You cannot request friendship while participating in an event.",
+        );
+        return;
+    }
     // Java `RequestFriendInvite` checks **both** lists, in this order and
     // *before* the already-a-friend test, with deliberately different answers:
     // being blocked *by* the target is a literal line that does not name them,
@@ -385,6 +402,16 @@ pub(crate) fn handle_request_friend_invite(world: &mut World, client_id: u32, bo
             player,
             sm_ids::C1_IS_ON_ANOTHER_TASK_PLEASE_TRY_AGAIN_LATER,
             &[SmParam::Text(name.clone())],
+        );
+        return;
+    }
+
+    if crate::game_loop::character::client_settings::refuses_friend_invite(world, friend, player) {
+        send_sm_to_player(
+            world,
+            player,
+            sm_ids::PREFERENCES_IS_CONFIGURED_TO_REFUSE_FRIEND_REQUESTS_AND_THE_FRIEND_INVITATION_OF_C1_IS_AUTOMATICALLY_REJECTED,
+            &[SmParam::PlayerName(player_name_or_empty(world, friend))],
         );
         return;
     }

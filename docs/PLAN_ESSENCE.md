@@ -5845,10 +5845,56 @@ re-runs the census line it closes):
        object becomes the target; another visible object is left alone; an
        unseen one gets `ActionFailed`. `is_targetable` is split out of
        `handle_action`.
-   - Next: 3g, the small singletons: PC café coupon (0x19), premium items
-     (0x4F), crystallize estimate/cancel (0x91/0x92), create pledge (0x14F),
-     interact modify (0x161), open html (0x166), multisell list (0x1A1) and
-     the item announce setting (0x1A2).
+   - 3g. Done (E13.3g, 2026-11-08): `ClientSettings` and the singletons.
+     - `game_loop::character::client_settings` ports Java's `ClientSettings`
+       over the `CLIENT_SETTINGS` variable. The variable is stored as
+       `HashMap.toString()` in Java's bucket order and parsed back the way
+       Java splits it.
+       - `ExInteractModify` (0x161) sets the party or friend invite filters.
+       - `ExSaveItemAnnounceSetting` (0x1A2) stores
+         `ANNOUNCE_DISABLED = byte == 1` and echoes it. Enter-world sends the
+         stored flag.
+       - `ExItemAnnounce` and `ExRelicsAnnounce` name a hidden announcer
+         "Someone" (or "Некто" for `ru`).
+       - `RequestJoinParty` keeps the invite's loot rule as the
+         contribution type before anything else, refused or not.
+         `JoinParty` writes that type, plus two zero ints when it is
+         non-zero.
+     - `RequestJoinParty`'s guards now follow Java's order (`refuse_invite`):
+       - offline play;
+       - the party bans;
+       - the event checks (new `AllowPartyInSameEvent`);
+       - in another party;
+       - blocked;
+       - self;
+       - the preferences (sends both SMs);
+       - cursed weapon;
+       - jail;
+       - olympiad, where any participant refuses because one match's two
+         players are always on opposite sides;
+       - busy requestor, busy target (153, before SM 105);
+       - not the leader.
+
+       The branches' own repeats of these checks are gone. SM 3168 is
+       renamed to Java's name.
+     - `RequestFriendInvite` gains the olympiad and event checks and the
+       preferences check.
+     - `RequestPCCafeCouponUse` (0x19) only logs, as Java does.
+     - `RequestCreatePledge` (0x14F) checks `ClanNameTemplate` against the
+       whole name (752) and then calls `create_clan`.
+     - `ExOpenHtml` (0x166):
+       - type 1 sends `pccafe.htm` when PC café is on;
+       - type 5 sends the merchant's page in the premium window, under the
+         new `GameAssistant.ini` config.
+     - `RequestMultisellList` (0x1A1) opens the list with no npc and type 4.
+       `separate_and_send_typed` carries `MultiSellList`'s type byte.
+   - Next: 3h, crystallization. Port `ItemCrystallizationData`, then:
+     - `RequestCrystallizeEstimate` (0x91) and `RequestCrystallizeItemCancel`
+       (0x92), with `isInCrystallize`;
+     - the full `RequestCrystallizeItem`: the estimate gate, chance rewards,
+       Java's messages and order.
+
+     Also: premium items (0x4F, `character_premium_items`).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

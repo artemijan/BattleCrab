@@ -725,7 +725,7 @@ pub(crate) fn handle_craft(world: &mut World, client_id: u32, body: &[u8]) {
         }
         accumulated[k] = sum;
     }
-    let name = helpers::player_name_or_empty(world, oid);
+    let name = crate::game_loop::character::client_settings::announce_name(world, oid);
     let mut rewards = Vec::new();
     for _ in 0..amount {
         let chance = (world.roll_f64() * 100.0) as f32;

@@ -536,11 +536,7 @@ pub(crate) fn exchange(world: &mut World, player: i32, now: i64) {
             ),
         );
         if reward.grade == TOP_GRADE {
-            let name = world
-                .objects
-                .get_component::<Player>(&player)
-                .map(|p| p.name.clone())
-                .unwrap_or_default();
+            let name = crate::game_loop::character::client_settings::announce_name(world, player);
             world.broadcast_to_all_online(&sp::ex_item_announce(
                 sp::ITEM_ANNOUNCE_EVENT_PARTICIPATE,
                 &name,

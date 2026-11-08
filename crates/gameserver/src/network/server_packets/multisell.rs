@@ -42,6 +42,7 @@ pub fn multi_sell_list(
     index: usize,
     items: &ItemData,
     tax_rate: f64,
+    list_type: u8,
 ) -> Vec<u8> {
     let total = rows.len();
     let remaining = total.saturating_sub(index);
@@ -52,7 +53,7 @@ pub fn multi_sell_list(
     w.write_u8(opcodes::MULTI_SELL_LIST);
     w.write_u8(0); // Helios
     w.write_i32(list.list_id);
-    w.write_u8(0); // list type: 0 everywhere but one Essence-only script
+    w.write_u8(list_type);
     w.write_i32(1 + (index / PAGE_SIZE) as i32); // page, from 1
     w.write_i32(finished as i32);
     w.write_i32(PAGE_SIZE as i32);

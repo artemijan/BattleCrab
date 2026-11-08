@@ -888,7 +888,7 @@ fn apply_success(
         crate::game_loop::net::broadcast::broadcast_including_self(world, player, &sm);
         world.broadcast_to_all_online(&sp::ex_item_announce(
             sp::ITEM_ANNOUNCE_ENCHANT,
-            &name,
+            &crate::game_loop::character::client_settings::announce_name(world, player),
             item_id,
             new_level,
         ));

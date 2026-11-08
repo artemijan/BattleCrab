@@ -673,7 +673,7 @@ fn send_collection_update(world: &mut World, client_id: u32, oid: i32, relic_id:
 fn handle_relic(world: &mut World, client_id: u32, oid: i32, relic_id: i32, level: i32) {
     let cfg = &world.cfg.relic_system;
     if cfg.summon_announce && !cfg.announce_only_a_b_grade {
-        let name = crate::game_loop::helpers::player_name_or_empty(world, oid);
+        let name = crate::game_loop::character::client_settings::announce_name(world, oid);
         world.broadcast_to_all_online(&sp::ex_relics_announce(&name, relic_id));
     }
     if relics_of(world, oid).is_some_and(|r| !is_relic_registered(r, relic_id, level)) {
@@ -1018,7 +1018,7 @@ pub(crate) fn handle_combination(world: &mut World, client_id: u32, body: &[u8])
         } else {
             fail_ids.push(relic_id);
         }
-        let name = crate::game_loop::helpers::player_name_or_empty(world, oid);
+        let name = crate::game_loop::character::client_settings::announce_name(world, oid);
         send_to_client(world, client_id, sp::ex_relics_announce(&name, relic_id));
         let pity = player_var_int(world, oid, &pity_key, 0);
         if pity < sp::RELIC_EXCHANGE_MAX_POINTS {
@@ -1160,7 +1160,7 @@ pub(crate) fn handle_confirm_combination(world: &mut World, client_id: u32, body
         if relics_of(world, oid).is_some_and(|r| !is_relic_registered(r, relic_id, relic.level)) {
             send_collection_update(world, client_id, oid, relic_id, relic.level);
         }
-        let name = crate::game_loop::helpers::player_name_or_empty(world, oid);
+        let name = crate::game_loop::character::client_settings::announce_name(world, oid);
         send_to_client(world, client_id, sp::ex_relics_announce(&name, relic_id));
     }
     send_to_client(

@@ -689,6 +689,32 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_TARGET => {
             crate::game_loop::combat::target::handle_target_action_menu(world, client_id, ex_body)
         }
+        exop::EX_PCCAFE_COUPON_USE => {
+            let code = commons::network::PacketReader::new(ex_body).read_string();
+            tracing::info!(
+                "C5: RequestPCCafeCouponUse: S: {}",
+                code.unwrap_or_default()
+            );
+        }
+        exop::EX_CREATE_PLEDGE => {
+            crate::game_loop::clans::handle_create_pledge(world, client_id, ex_body)
+        }
+        exop::EX_INTERACT_MODIFY => {
+            crate::game_loop::character::client_settings::handle_interact_modify(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_OPEN_HTML => {
+            crate::game_loop::character::pc_cafe::handle_open_html(world, client_id, ex_body)
+        }
+        exop::EX_MULTI_SELL_LIST => {
+            crate::game_loop::commerce::multisell::handle_multisell_list(world, client_id, ex_body)
+        }
+        exop::EX_SAVE_ITEM_ANNOUNCE_SETTING => {
+            crate::game_loop::character::client_settings::handle_save_item_announce_setting(
+                world, client_id, ex_body,
+            )
+        }
         exop::REQUEST_CHARACTER_NAME_CREATABLE => {
             lobby::handle_request_character_name_creatable(world, client_id, ex_body)
         }

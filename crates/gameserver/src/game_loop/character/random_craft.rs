@@ -45,7 +45,7 @@ use crate::data::item_data::{ADENA_ID, LCOIN_ID};
 use crate::data::random_craft_data::RandomCraftDeck;
 use crate::db::RandomCraftRow;
 use crate::game_loop::character::inventory;
-use crate::game_loop::helpers::{self, send_sm_to_player, send_to_client, send_to_player};
+use crate::game_loop::helpers::{send_sm_to_player, send_to_client, send_to_player};
 use crate::model::components::commerce::EnchantRequest;
 use crate::model::components::player::{RandomCraft, RandomCraftSlot};
 use crate::network::server_packets::{self as sp, SmParam, sm_ids};
@@ -332,7 +332,7 @@ pub(crate) fn handle_make(world: &mut World, client_id: u32, _body: &[u8]) {
     if made.count > 0 {
         inventory::give_reward(world, client_id, oid, made.item_id, made.count);
         if world.data.random_craft.is_announce(made.item_id) {
-            let name = helpers::player_name_or_empty(world, oid);
+            let name = crate::game_loop::character::client_settings::announce_name(world, oid);
             world.broadcast_to_all_online(&sp::ex_item_announce(
                 sp::ITEM_ANNOUNCE_RANDOM_CRAFT,
                 &name,

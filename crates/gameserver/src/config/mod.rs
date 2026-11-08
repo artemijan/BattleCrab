@@ -20,6 +20,7 @@ pub mod custom_pvp;
 pub mod dualbox;
 pub mod feature;
 pub mod flood_protector;
+pub mod game_assistant;
 pub mod general;
 pub mod geoengine;
 pub mod hexid;
@@ -68,6 +69,7 @@ pub use custom_pvp::{
 pub use dualbox::DualboxConfig;
 pub use feature::FeatureConfig;
 pub use flood_protector::FloodProtectorsConfig;
+pub use game_assistant::GameAssistantConfig;
 pub use general::GeneralConfig;
 pub use geoengine::GeoEngineConfig;
 pub use hexid::HexId;
@@ -188,6 +190,8 @@ pub struct CombatConfig {
     pub relic_system: RelicSystemConfig,
     /// `HuntPass.ini` — the Season Pass.
     pub hunt_pass: HuntPassConfig,
+    /// `GameAssistant.ini` — `ExOpenHtml`'s merchant page.
+    pub game_assistant: GameAssistantConfig,
     /// `Custom/VipSystem.ini` — the VIP tiers.
     pub vip: VipSystemConfig,
     /// `MagicLamp.ini` — the magic lamp.
@@ -261,6 +265,7 @@ pub struct Config {
     pub resurrect_by_payment: ResurrectByPaymentConfig,
     pub relic_system: RelicSystemConfig,
     pub hunt_pass: HuntPassConfig,
+    pub game_assistant: GameAssistantConfig,
     pub vip: VipSystemConfig,
     pub magic_lamp: MagicLampConfig,
     pub training_camp: TrainingCampConfig,
@@ -372,6 +377,7 @@ impl Config {
         let resurrect_by_payment = ResurrectByPaymentConfig::load_from(root);
         let relic_system = RelicSystemConfig::load_from(root);
         let hunt_pass = HuntPassConfig::load_from(root);
+        let game_assistant = GameAssistantConfig::load_from(root);
         let vip = VipSystemConfig::load_from(root);
         let magic_lamp = MagicLampConfig::load_from(root);
         let training_camp = TrainingCampConfig::load_from(root);
@@ -430,6 +436,7 @@ impl Config {
             resurrect_by_payment,
             relic_system,
             hunt_pass,
+            game_assistant,
             vip,
             magic_lamp,
             training_camp,
@@ -501,6 +508,7 @@ impl Config {
             resurrect_by_payment: self.resurrect_by_payment.clone(),
             relic_system: self.relic_system.clone(),
             hunt_pass: self.hunt_pass.clone(),
+            game_assistant: self.game_assistant.clone(),
             vip: self.vip.clone(),
             magic_lamp: self.magic_lamp.clone(),
             training_camp: self.training_camp.clone(),

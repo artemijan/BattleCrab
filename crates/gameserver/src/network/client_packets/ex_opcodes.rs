@@ -57,6 +57,18 @@ pub const EX_DIVIDE_ADENA_CANCEL: u16 = 0xEA;
 pub const EX_DIVIDE_ADENA: u16 = 0xEB;
 /// `RequestTargetActionMenu`.
 pub const EX_TARGET: u16 = 0x100;
+/// `RequestPCCafeCouponUse` — logged only.
+pub const EX_PCCAFE_COUPON_USE: u16 = 0x19;
+/// `RequestCreatePledge`.
+pub const EX_CREATE_PLEDGE: u16 = 0x14F;
+/// `ExInteractModify` — the party/friend invite preferences.
+pub const EX_INTERACT_MODIFY: u16 = 0x161;
+/// `ExOpenHtml`.
+pub const EX_OPEN_HTML: u16 = 0x166;
+/// `RequestMultisellList`.
+pub const EX_MULTI_SELL_LIST: u16 = 0x1A1;
+/// `ExSaveItemAnnounceSetting`.
+pub const EX_SAVE_ITEM_ANNOUNCE_SETTING: u16 = 0x1A2;
 pub const REQUEST_KEY_MAPPING: u16 = 0x21;
 /// `RequestExRqItemLink` — a reader clicked a shift-clicked item link in a
 /// chat line; the body is that item's object id. Answered with

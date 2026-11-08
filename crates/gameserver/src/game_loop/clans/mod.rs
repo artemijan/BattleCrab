@@ -190,6 +190,27 @@ pub(crate) fn handle_create_clan(world: &mut World, client_id: u32, player_oid: 
     create_clan(world, player_oid, &name);
 }
 
+/// `RequestCreatePledge` (0xD0:0x14F): `name`; an empty one is ignored, one
+/// not matching `ClanNameTemplate` (whole-string) refused with 752.
+pub(crate) fn handle_create_pledge(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(name) = commons::network::PacketReader::new(body).read_string() else {
+        return;
+    };
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    if name.is_empty() {
+        return;
+    }
+    let valid = regex::Regex::new(&format!("^(?:{})$", world.cfg.server.clan_name_template))
+        .is_ok_and(|re| re.is_match(&name));
+    if !valid {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::THAT_NAME_CANNOT_BE_USED);
+        return;
+    }
+    create_clan(world, player, &name);
+}
+
 /// Core `ClanTable.createClan(leader, name)`: the guards in Java's order, then
 /// the insert + the pledge windows sent to the leader's own client. Returns the
 /// new clan id, or `None` on any guarded failure (the matching sysmsg has

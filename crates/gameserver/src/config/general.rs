@@ -568,6 +568,9 @@ pub struct GeneralConfig {
     /// `AltManorApproveMin` (minute, dist 30).
     pub alt_manor_approve_min: i32,
 
+    /// `AllowPartyInSameEvent` (dist and Java default `True`): an event
+    /// participant may invite one of the same event, instance and team.
+    pub allow_party_in_same_event: bool,
     /// `AllowMail`: whether the mail/post system is available (G30). Dist and
     /// Java default both `True`.
     pub allow_mail: bool,
@@ -849,6 +852,7 @@ impl GeneralConfig {
             alt_manor_maintenance_min: p.get_int("AltManorMaintenanceMin", 6),
             alt_manor_approve_time: p.get_int("AltManorApproveTime", 4),
             alt_manor_approve_min: p.get_int("AltManorApproveMin", 30),
+            allow_party_in_same_event: p.get_bool("AllowPartyInSameEvent", true),
             allow_mail: p.get_bool("AllowMail", true),
             allow_attachments: p.get_bool("AllowAttachments", true),
             allow_race: p.get_bool("AllowRace", d.allow_race),

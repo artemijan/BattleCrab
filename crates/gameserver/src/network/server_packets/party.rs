@@ -70,14 +70,19 @@ pub fn ask_join_party(requestor_name: &str, loot_rule_id: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `serverpackets/JoinParty` — the answer echoed to the requestor. The
-/// trailing int is a field Java labels "Find me!" and does not identify;
-/// written 0 there too.
-pub fn join_party(response: i32) -> Vec<u8> {
+/// `serverpackets/JoinParty` — the answer echoed to the requestor, with the
+/// requestor's `ClientSettings` party contribution type; a non-zero type adds
+/// two ints Java labels "Find me!" and writes 0.
+pub fn join_party(response: i32, contribution_type: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::JOIN_PARTY);
     w.write_i32(response);
-    w.write_i32(0);
+    w.write_i32(contribution_type);
+    if contribution_type != 0 {
+        // Java's two unknown zeros.
+        w.write_i32(0);
+        w.write_i32(0);
+    }
     w.into_bytes()
 }
 

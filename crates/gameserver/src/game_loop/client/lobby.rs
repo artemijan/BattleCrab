@@ -1031,8 +1031,17 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32, body: &[u8])
     for kind in 0..4 {
         session.send(ew::ex_auto_soul_shot(0, true, kind));
     }
-    // The client settings that would disable it are not ported.
-    session.send(ew::ex_item_announce_setting(false));
+    {
+        use crate::game_loop::character::client_settings;
+        let raw = bundle
+            .variables
+            .0
+            .get(client_settings::CLIENT_SETTINGS_VAR)
+            .map_or("", String::as_str);
+        session.send(ew::ex_item_announce_setting(
+            client_settings::parse(raw).announce_disabled,
+        ));
+    }
     for category in crate::game_loop::character::collections::INFO_CATEGORIES {
         session.send(crate::game_loop::character::collections::info_packet(
             world,

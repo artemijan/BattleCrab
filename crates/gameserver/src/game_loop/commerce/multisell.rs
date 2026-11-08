@@ -55,6 +55,40 @@ pub(crate) fn separate_and_send(
     list_id: i32,
     inventory_only: bool,
 ) {
+    separate_and_send_typed(
+        world,
+        client_id,
+        player,
+        npc_oid,
+        list_id,
+        inventory_only,
+        0,
+    );
+}
+
+/// `RequestMultisellList` (0xD0:0x1A1): `listId`, opened with no npc and
+/// list type 4.
+pub(crate) fn handle_multisell_list(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(list_id) = commons::network::PacketReader::new(body).read_i32() else {
+        return;
+    };
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    separate_and_send_typed(world, client_id, player, None, list_id, false, 4);
+}
+
+/// The seven-argument `separateAndSend`: `list_type` is `MultiSellList`'s
+/// type byte (4 from `RequestMultisellList`, 0 everywhere else).
+pub(crate) fn separate_and_send_typed(
+    world: &mut World,
+    client_id: u32,
+    player: i32,
+    npc_oid: Option<i32>,
+    list_id: i32,
+    inventory_only: bool,
+    list_type: u8,
+) {
     let npc_id = npc_oid.map(|oid| {
         world
             .objects
@@ -107,7 +141,14 @@ pub(crate) fn separate_and_send(
     };
 
     let infos = item_infos(world, player, list, &rows);
-    let pages = build_pages(list, &rows, &infos, &world.data.item_data, tax_rate);
+    let pages = build_pages(
+        list,
+        &rows,
+        &infos,
+        &world.data.item_data,
+        tax_rate,
+        list_type,
+    );
     for page in pages {
         send_to_client(world, client_id, page);
     }
@@ -203,12 +244,13 @@ fn build_pages(
     infos: &[Option<ItemInstance>],
     items: &crate::data::item_data::ItemData,
     tax_rate: f64,
+    list_type: u8,
 ) -> Vec<Vec<u8>> {
     let mut pages = Vec::new();
     let mut index = 0;
     loop {
         pages.push(sp::multi_sell_list(
-            list, rows, infos, index, items, tax_rate,
+            list, rows, infos, index, items, tax_rate, list_type,
         ));
         index += PAGE_SIZE;
         if index >= rows.len() {

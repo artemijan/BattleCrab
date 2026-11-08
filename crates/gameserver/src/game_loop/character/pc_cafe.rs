@@ -280,3 +280,43 @@ pub(crate) fn give_point(world: &mut World, player_object_id: i32, exp: f64) {
 pub(crate) fn on_enter_world(world: &mut World, player_object_id: i32) {
     run(world, player_object_id);
 }
+
+/// `ExOpenHtml` (0xD0:0x166): `type`. 1 opens `data/html/pccafe.htm` with
+/// PC café points on; 5 opens the Dimensional Merchant's page in the premium
+/// window with `GameAssistantEnabled`. Any other type, or a switch that is
+/// off, does nothing.
+pub(crate) fn handle_open_html(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(&kind) = body.first() else {
+        return;
+    };
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let root = world.data.root.clone();
+    match kind {
+        1 if world.cfg.premium.pc_cafe_enabled => {
+            let path = "data/html/pccafe.htm";
+            let html = crate::data::htm_cache::read_htm_for(world, player, format!("{root}{path}"))
+                .unwrap_or_else(|| {
+                    format!("<html><body>My text is missing:<br>{path}</body></html>")
+                });
+            send_to_player(world, player, server_packets::npc_html_message(0, &html));
+        }
+        5 if world.cfg.game_assistant.enabled => {
+            // `HtmCache.getHtm`: null for a missing file, written as "".
+            let html = crate::data::htm_cache::read_htm_for(
+                world,
+                player,
+                format!("{root}data/scripts/ai/others/GameAssistant/32478.html"),
+            )
+            .unwrap_or_default();
+            send_to_player(
+                world,
+                player,
+                server_packets::ex_premium_manager_show_html(&html),
+            );
+        }
+        1 | 5 => {}
+        _ => tracing::warn!("Unknown ExOpenHtml type ({kind})"),
+    }
+}
