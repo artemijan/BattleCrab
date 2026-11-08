@@ -61,14 +61,6 @@ impl EnchantedPiece {
     }
 }
 
-/// Java `WeaponType.isRanged()`: bows, crossbows and Essence's pistols.
-fn is_ranged(t: WeaponType) -> bool {
-    matches!(
-        t,
-        WeaponType::Bow | WeaponType::Crossbow | WeaponType::TwoHandCrossbow | WeaponType::Pistols
-    )
-}
-
 /// `IStatFunction.calcEnchantDefBonus` (P.Def): S `7e + 14x`, A `4e + 5x`,
 /// every other grade `e + 3x`, with `x = max(0, e − 3)`.
 pub fn enchant_p_def_bonus(crystal: CrystalType, enchant: i32) -> f64 {
@@ -128,7 +120,7 @@ pub fn enchant_m_atk_bonus(piece: &EnchantedPiece) -> f64 {
 pub fn enchant_p_atk_bonus(piece: &EnchantedPiece) -> f64 {
     let e = piece.enchant as f64;
     let over = piece.over();
-    let ranged = is_ranged(piece.weapon_type);
+    let ranged = piece.weapon_type.is_ranged();
     let two_handed = piece.two_handed();
     match piece.crystal.plus() {
         CrystalType::S => {

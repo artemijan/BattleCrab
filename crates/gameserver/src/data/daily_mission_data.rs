@@ -61,6 +61,13 @@ pub enum MissionHandler {
         min_level: i32,
         max_level: i32,
     },
+    /// An item whose handler's `onItemUse` returned true; `minLevel`,
+    /// `maxLevel`, `itemIds` (an empty list never counts). No row uses it.
+    UseItem {
+        min_level: i32,
+        max_level: i32,
+        item_ids: Vec<i32>,
+    },
 }
 
 /// Java `DailyMissionDataHolder`.
@@ -262,6 +269,25 @@ fn build_handler(name: &str, params: &HashMap<String, String>) -> Option<Mission
             min_level: param_i32(params, "minLevel", 0),
             max_level: param_i32(params, "maxLevel", i32::MAX),
         },
+        "useitem" => {
+            let mut item_ids: Vec<i32> = Vec::new();
+            for id in params
+                .get("itemIds")
+                .map(String::as_str)
+                .unwrap_or("")
+                .split(',')
+                .filter_map(|s| s.trim().parse().ok())
+            {
+                if !item_ids.contains(&id) {
+                    item_ids.push(id);
+                }
+            }
+            MissionHandler::UseItem {
+                min_level: param_i32(params, "minLevel", 0),
+                max_level: param_i32(params, "maxLevel", i32::MAX),
+                item_ids,
+            }
+        }
         _ => return None,
     })
 }

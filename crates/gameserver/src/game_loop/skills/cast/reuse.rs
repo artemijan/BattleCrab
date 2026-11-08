@@ -52,7 +52,7 @@ pub(crate) fn check_skill_reuse(
             send_sm_and_action_failed(
                 world,
                 client_id,
-                sm_ids::S2_HOURS_S3_MINUTES_S4_SECONDS_REMAINING_FOR_REUSE,
+                sm_ids::S1_WILL_BE_AVAILABLE_AGAIN_IN_S2_H_S3_MIN_S4_SEC,
                 &[
                     name_param,
                     SmParam::Int(hours),
@@ -64,14 +64,14 @@ pub(crate) fn check_skill_reuse(
             send_sm_and_action_failed(
                 world,
                 client_id,
-                sm_ids::S2_MINUTES_S3_SECONDS_REMAINING_FOR_REUSE,
+                sm_ids::S1_WILL_BE_AVAILABLE_AGAIN_IN_S2_MIN_S3_SEC,
                 &[name_param, SmParam::Int(minutes), SmParam::Int(seconds)],
             );
         } else {
             send_sm_and_action_failed(
                 world,
                 client_id,
-                sm_ids::S2_SECONDS_REMAINING_FOR_REUSE,
+                sm_ids::S1_WILL_BE_AVAILABLE_AGAIN_IN_S2_SEC_2,
                 &[name_param, SmParam::Int(seconds)],
             );
         }

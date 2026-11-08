@@ -832,13 +832,18 @@ pub(crate) fn handle_summon_close_ui(world: &mut World, client_id: u32) {
 
 /// `handlers/items/RelicSummonCoupon`: the coupon used from the bag. It
 /// neither stores nor lists the relics; the logout stores them.
-pub(crate) fn use_summon_coupon(world: &mut World, client_id: u32, oid: i32, item_oid: i32) {
+pub(crate) fn use_summon_coupon(
+    world: &mut World,
+    client_id: u32,
+    oid: i32,
+    item_oid: i32,
+) -> bool {
     if world
         .objects
         .has_component::<crate::model::components::combat::Casting>(&oid)
         || world.objects.has_component::<RelicSummonRequest>(&oid)
     {
-        return;
+        return false;
     }
     // The limit is 100 here whatever `RelicUnconfirmedListLimit` says.
     if account_var_int(world, oid, UNCONFIRMED_RELICS_COUNT, 0) == 100 {
@@ -847,7 +852,7 @@ pub(crate) fn use_summon_coupon(world: &mut World, client_id: u32, oid: i32, ite
             client_id,
             sm_ids::SUMMON_COMPOUND_IS_UNAVAILABLE_AS_YOU_HAVE_MORE_THAN_100_UNCONFIRMED_DOLLS,
         );
-        return;
+        return false;
     }
     let coupon = inventory::item_id_of(world, oid, item_oid)
         .and_then(|item_id| world.data.relic_coupons.get(item_id).cloned());
@@ -855,11 +860,11 @@ pub(crate) fn use_summon_coupon(world: &mut World, client_id: u32, oid: i32, ite
         inventory::destroy_item_with_message(world, client_id, oid, item_oid, 1).is_some()
     }) else {
         send_sm_bare_to_client(world, client_id, sm_ids::FAILURE_ALL_ITEMS_HAVE_DISAPPEARED);
-        return;
+        return false;
     };
     world.objects.add_components(&oid, RelicSummonRequest);
     let Some(obtained) = relics_from_coupon(world, &coupon) else {
-        return;
+        return false;
     };
     if obtained.is_empty() {
         send_sm_bare_to_client(
@@ -867,7 +872,7 @@ pub(crate) fn use_summon_coupon(world: &mut World, client_id: u32, oid: i32, ite
             client_id,
             sm_ids::AN_ERROR_HAS_OCCURRED_PLEASE_TRY_AGAIN_LATER,
         );
-        return;
+        return false;
     }
     for &relic_id in &obtained {
         acquire_relic(world, client_id, oid, relic_id);
@@ -875,6 +880,7 @@ pub(crate) fn use_summon_coupon(world: &mut World, client_id: u32, oid: i32, ite
     if let Some(p) = sp::ex_relics_summon_result(coupon.item_id, &obtained) {
         send_to_client(world, client_id, p);
     }
+    true
 }
 
 /// A weighted pick over the relics of a grade by their compound chance

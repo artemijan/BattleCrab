@@ -49,15 +49,6 @@ pub(crate) fn equipped_weapon_type(world: &World, object_id: i32) -> Option<Weap
     Some(world.data.item_data.weapon_type(rhand))
 }
 
-/// Java `WeaponType.isRanged()` — bows and crossbows in all their variants,
-/// and pistols.
-pub(crate) fn is_ranged(t: WeaponType) -> bool {
-    matches!(
-        t,
-        WeaponType::Bow | WeaponType::Crossbow | WeaponType::TwoHandCrossbow | WeaponType::Pistols
-    )
-}
-
 fn is_crossbow(t: WeaponType) -> bool {
     matches!(t, WeaponType::Crossbow | WeaponType::TwoHandCrossbow)
 }
@@ -337,5 +328,5 @@ fn reuse_time_ms(world: &World, object_id: i32) -> i32 {
 /// and no `baseAttackType` is modelled, so that branch is always melee — the
 /// player-attacker case, which is the one the shield bonus is about, is exact.
 pub(crate) fn attacker_is_ranged(world: &World, object_id: i32) -> bool {
-    equipped_weapon_type(world, object_id).is_some_and(is_ranged)
+    equipped_weapon_type(world, object_id).is_some_and(WeaponType::is_ranged)
 }

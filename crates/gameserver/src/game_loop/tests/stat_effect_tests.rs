@@ -192,6 +192,8 @@ fn drinking_a_potion_item_carries_the_bonus() {
             item_skills: vec![(9604, 1)],
             typed_skills: Vec::new(),
             equip_reuse_delay_ms: 0,
+            reuse_delay: 0,
+            shared_reuse_group: 0,
             etc_item_type: etc,
             ..Default::default()
         });
@@ -464,6 +466,8 @@ fn the_elixir_handler_counts_and_caps() {
         item_skills: vec![(9608, 1)],
         typed_skills: Vec::new(),
         equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         etc_item_type: EtcItemType::Elixir,
         ..Default::default()
     });

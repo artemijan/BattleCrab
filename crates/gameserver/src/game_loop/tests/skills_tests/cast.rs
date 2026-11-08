@@ -50,7 +50,7 @@ fn esc_aborts_cast_and_stale_tasks_noop() {
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
     assert_eq!(
         sm_id(&a_rx.try_recv().unwrap()),
-        server_packets::sm_ids::S2_SECONDS_REMAINING_FOR_REUSE
+        server_packets::sm_ids::S1_WILL_BE_AVAILABLE_AGAIN_IN_S2_SEC_2
     );
     drain(&mut a_rx);
     world.tick += 60;

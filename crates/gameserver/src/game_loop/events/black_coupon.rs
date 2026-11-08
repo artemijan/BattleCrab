@@ -437,6 +437,7 @@ pub(crate) fn handle_restore(world: &mut World, client_id: u32, body: &[u8]) {
 }
 
 /// `handlers/items/BlackCoupon`: open the restore window.
-pub(crate) fn use_coupon(world: &mut World, client_id: u32, item_id: i32) {
+pub(crate) fn use_coupon(world: &mut World, client_id: u32, item_id: i32) -> bool {
     helpers::send_to_client(world, client_id, sp::ex_item_restore_open(item_id));
+    true
 }

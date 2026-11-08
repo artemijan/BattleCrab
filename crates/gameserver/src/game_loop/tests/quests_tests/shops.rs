@@ -322,6 +322,8 @@ fn request_sell_item_pays_adena() {
             item_skills: Vec::new(),
             typed_skills: Vec::new(),
             equip_reuse_delay_ms: 0,
+            reuse_delay: 0,
+            shared_reuse_group: 0,
             etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
             enchant_enabled: false,
             enchant_limit: 0,

@@ -54,12 +54,12 @@ use crate::world::World;
 /// `BlessingScrolls.onItemUse` for a player: refused while casting or while
 /// an item request (an enchant window) is open; otherwise the request is
 /// added (an open one is kept) and the window opened for `scroll_item_id`.
-pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_item_id: i32) {
+pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_item_id: i32) -> bool {
     if world
         .objects
         .has_component::<crate::model::components::combat::Casting>(&player)
     {
-        return;
+        return false;
     }
     if world.objects.has_component::<EnchantRequest>(&player) {
         send_sm_bare_to_client(
@@ -67,7 +67,7 @@ pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_item_i
             client_id,
             sm_ids::ANOTHER_ENCHANTMENT_IS_IN_PROGRESS_PLEASE_COMPLETE_THE_PREVIOUS_TASK_THEN_TRY_AGAIN,
         );
-        return;
+        return false;
     }
     if !world.objects.has_component::<BlessingRequest>(&player) {
         world.objects.add_components(
@@ -84,6 +84,7 @@ pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_item_i
         client_id,
         sp::ex_open_bless_option_scroll(scroll_item_id, chance),
     );
+    true
 }
 
 /// `isProcessingTransaction() || isInStoreMode()`.

@@ -235,6 +235,12 @@ impl HennaPotentials {
 #[derive(Component, Debug, Clone, Default)]
 pub struct Reuses(pub HashMap<i32, crate::model::SkillReuse>);
 
+/// Java `Creature._reuseTimeStampsItems`: item reuse stamps keyed by the
+/// item's object id. Persisted through `character_item_reuse_save`
+/// (`storeItemReuseDelay` / `restoreItemReuse`).
+#[derive(Component, Debug, Clone, Default)]
+pub struct ItemReuses(pub HashMap<i32, crate::model::ItemReuse>);
+
 /// Java `Player._lastSkillUsed`, by id — the one thing its only reader
 /// (`CallSkillOnEnemyDeath`) asks of it. Written by `Skill.activateSkill` for
 /// a player's non-continuous, non-debuff, non-passive skills.

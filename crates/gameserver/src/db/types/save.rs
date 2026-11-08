@@ -2,7 +2,7 @@
 //! starting rows, and the full player snapshot the autosave flushes.
 
 use super::super::ItemRow;
-use super::rows::{DailyMissionRow, PetRow, SkillBuffRow, SkillReuseRow, SummonRow};
+use super::rows::{DailyMissionRow, ItemReuseRow, PetRow, SkillBuffRow, SkillReuseRow, SummonRow};
 
 /// A starting item, already slot-resolved by the game thread (see
 /// `game_loop::handle_character_create`) so the DB thread just persists rows.
@@ -240,6 +240,10 @@ pub struct PlayerSaveData {
     /// Live skill reuse cooldowns (`Reuses` component) as `character_skills_save`
     /// rows — empty when `StoreSkillCooltime` is off. See [`SkillReuseRow`].
     pub skill_reuses: Vec<SkillReuseRow>,
+    /// Live item reuse stamps (`ItemReuses`) as `character_item_reuse_save`
+    /// rows (Java `storeItemReuseDelay`: every stamp still running, no config
+    /// gate).
+    pub item_reuses: Vec<ItemReuseRow>,
     /// Active buffs (`Buffs` component) as `character_skills_save` rows —
     /// empty when `StoreSkillCooltime` is off. See [`SkillBuffRow`].
     pub skill_buffs: Vec<SkillBuffRow>,

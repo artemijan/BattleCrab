@@ -116,6 +116,7 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
         macros: c.macros.clone(),
         quests: c.quests.clone(),
         skill_reuses: c.skill_reuses.clone(),
+        item_reuses: c.item_reuses.clone(),
         skill_buffs: c.skill_buffs.clone(),
     }
 }
@@ -1066,6 +1067,14 @@ async fn skill_reuse_cooldowns_persist() {
             systime_ms: now - 5_000,
         },
     ];
+    // `character_item_reuse_save` rides the same flush; its load keeps every
+    // row (the restore applies the floor).
+    save.item_reuses = vec![db::ItemReuseRow {
+        item_id: 4625,
+        item_obj_id: 9001,
+        reuse_delay: 5_000,
+        systime_ms: now + 3_000,
+    }];
     cmd_tx
         .send(DbCommand::StorePlayer {
             save: Box::new(save),
@@ -1093,6 +1102,15 @@ async fn skill_reuse_cooldowns_persist() {
                 r[0].systime_ms >= now + 120_000 - 5_000,
                 "future systime preserved"
             );
+            assert_eq!(
+                chars[0].item_reuses,
+                vec![db::ItemReuseRow {
+                    item_id: 4625,
+                    item_obj_id: 9001,
+                    reuse_delay: 5_000,
+                    systime_ms: now + 3_000,
+                }]
+            );
         }
         _ => panic!("expected CharactersLoaded"),
     }
@@ -1110,7 +1128,10 @@ async fn skill_reuse_cooldowns_persist() {
         })
         .unwrap();
     match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => assert!(chars[0].skill_reuses.is_empty()),
+        DbEvent::CharactersLoaded { chars, .. } => {
+            assert!(chars[0].skill_reuses.is_empty());
+            assert!(chars[0].item_reuses.is_empty());
+        }
         _ => panic!("expected CharactersLoaded"),
     }
 

@@ -23,6 +23,13 @@ pub(crate) fn spawn_stored(
         crate::game_loop::social::lang::resolve(&world.cfg.multilingual, char.language.as_deref())
             .0;
     bundle.restore_reuses(char, world.tick, commons::util::now_millis());
+    crate::game_loop::items::item_reuse::restore(
+        &world.data,
+        &mut bundle,
+        &char.item_reuses,
+        world.tick,
+        commons::util::now_millis(),
+    );
     bundle.restore_buffs(char);
     prepare(&mut bundle);
     let pending_buffs = std::mem::take(&mut bundle.pending_buffs);
@@ -261,6 +268,12 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
             .objects
             .get_component::<crate::model::components::skills::Reuses>(&object_id),
     );
+    let item_reuses = crate::game_loop::items::item_reuse::rows_to_save(
+        world,
+        world
+            .objects
+            .get_component::<crate::model::components::skills::ItemReuses>(&object_id),
+    );
     let skill_buffs = buffs_to_save(
         world,
         world
@@ -423,6 +436,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         macros,
         quests,
         skill_reuses,
+        item_reuses,
         skill_buffs,
     })
 }

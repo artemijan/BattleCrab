@@ -458,23 +458,28 @@ pub(crate) fn reward_attribute_exp(
 
 /// `handlers/items/AddSpiritExp`: each spirit's two exp items give it 9300,
 /// out of battle and below the full last level, for one of the item.
-pub(crate) fn use_add_spirit_exp(world: &mut World, client_id: u32, oid: i32, item_oid: i32) {
+pub(crate) fn use_add_spirit_exp(
+    world: &mut World,
+    client_id: u32,
+    oid: i32,
+    item_oid: i32,
+) -> bool {
     let Some(item_id) = inventory::item_id_of(world, oid, item_oid) else {
-        return;
+        return false;
     };
     let spirit_type = match item_id {
         91999 | 91035 => WATER,
         92000 | 91036 => FIRE,
         92001 | 91037 => WIND,
         92002 | 91038 => EARTH,
-        _ => return,
+        _ => return false,
     };
     let Some(s) = spirits_of(world, oid).get(spirit_type).copied() else {
-        return;
+        return false;
     };
     if crate::game_loop::combat::has_attack_stance(world, oid) {
         send_sm_bare_to_client(world, client_id, sm_ids::UNABLE_TO_ABSORB_DURING_BATTLE);
-        return;
+        return false;
     }
     if is_full(world, &s) {
         send_sm_bare_to_client(
@@ -482,10 +487,11 @@ pub(crate) fn use_add_spirit_exp(world: &mut World, client_id: u32, oid: i32, it
             client_id,
             sm_ids::YOU_HAVE_REACHED_THE_MAXIMUM_LEVEL_AND_CANNOT_ABSORB_ANY_FURTHER,
         );
-        return;
+        return false;
     }
     inventory::destroy_item_with_message(world, client_id, oid, item_oid, 1);
     add_experience(world, oid, spirit_type, 9300);
+    true
 }
 
 /// `ExElementalSpiritAbsorbInfo` (`c unk, c type`): the absorb window.

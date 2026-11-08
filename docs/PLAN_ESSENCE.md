@@ -5693,9 +5693,32 @@ re-runs the census line it closes):
        clans `AVAILABLE` outright, a completed entry included; no
        promotion on progress). Fixed on the way: a won reel-in whose bait
        has no catch table stays a win, as Java only logs it.
-     - Next: 2e-2, `useitem` — it needs each item handler's `onItemUse`
-       result, which `use_etc_item` does not return yet (the same result
-       gates Java's item reuse stamp and the auto-use task's event).
+     - 2e-2. Done (E13.2e-2, 2026-11-08): `useitem` and Java's item reuse.
+       Every ported item handler now answers Java's `onItemUse` bool
+       (true only at its end; `PetFood` true for a player whatever
+       `useFood` did; `ExtractableItems` true on an empty roll). A true
+       answer stamps the item's `reuse_delay` (new template fields
+       `reuse_delay` / `shared_reuse_group`; a ranged weapon with none gets
+       Weapon's 1500), sends `ExUseSharedGroupItem` for a group above 0 and
+       fires `useitem` (level window, a non-empty `itemIds` holding the
+       item). `UseItem` refuses inside the item's own stamp, then its
+       group's, with `reuseData`'s 2305/2304/1914 lines and the gauge,
+       ahead of the equip guards. The reuse ids 2303–2305 take Java's
+       names. Stamps (`ItemReuses`, keyed by object id) persist in
+       `character_item_reuse_save` (no longer a census exclusion): stored
+       when still running, restored by item id from the bag then the
+       warehouse past Java's 10 ms floor, with no login packet (Java's
+       restore sends to a client not yet attached). The rows are not
+       deleted on load, because the port loads them with the character
+       list; the next store rewrites them. The pet window stamps the owner
+       and checks the pet, as Java does. `WeaponType::is_ranged` replaces
+       two copies.
+     - Next: 2e-3, the auto-use task's item legs (`AutoUseTaskManager`:
+       the item, potion and pet-potion uses go through the handler, skip
+       on the item's own stamp only, stamp on success, and the first two
+       fire `OnItemUse`), and the daily-reset steps the port lacks:
+       `resetDailyItems` (`RESET_ITEMS` 49782, its reuse rows and stamps),
+       `resetDailySkills` (`RESET_SKILLS` 39199).
 3. The main-opcode requests and the root `clientpackets` stragglers (pledge
    war replies, nickname colour/emote, contacts, post fee, fortress info,
    pledge create/ask-join, seed phase, hero words, …). Also

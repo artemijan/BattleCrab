@@ -1034,6 +1034,24 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         .exec(&tx)
         .await?;
     }
+    // `storeItemReuseDelay`: delete every row, then insert the live stamps.
+    entity::character_item_reuse_save::Entity::delete_many()
+        .filter(entity::character_item_reuse_save::Column::CharId.eq(char_id))
+        .exec(&tx)
+        .await?;
+    for r in &s.item_reuses {
+        entity::character_item_reuse_save::Entity::insert(
+            entity::character_item_reuse_save::ActiveModel {
+                char_id: Set(char_id),
+                item_id: Set(r.item_id),
+                item_obj_id: Set(r.item_obj_id),
+                reuse_delay: Set(r.reuse_delay),
+                systime: Set(r.systime_ms),
+            },
+        )
+        .exec(&tx)
+        .await?;
+    }
     let buff_rows = s.skill_buffs.len() as i32;
     for (i, r) in s.skill_reuses.iter().enumerate() {
         entity::character_skills_save::Entity::insert(entity::character_skills_save::ActiveModel {

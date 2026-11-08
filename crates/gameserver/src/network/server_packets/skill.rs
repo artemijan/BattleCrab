@@ -147,6 +147,23 @@ pub fn ex_magic_skill_use_ground(object_id: i32, skill_id: i32, at: (i32, i32, i
     w.into_bytes()
 }
 
+/// Port of `serverpackets/ExUseSharedGroupItem`: the item, its shared reuse
+/// group, and the remaining and total reuse in whole seconds (Java divides
+/// the ms values by 1000 in its constructor).
+pub fn ex_use_shared_group_item(
+    item_id: i32,
+    group: i32,
+    remaining_ms: i64,
+    total_ms: i32,
+) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_USE_SHARED_GROUP_ITEM);
+    w.write_i32(item_id);
+    w.write_i32(group);
+    w.write_i32((remaining_ms / 1000) as i32);
+    w.write_i32(total_ms / 1000);
+    w.into_bytes()
+}
+
 /// Port of `serverpackets/ExAcquireSkillInfo` — the class-skill learn detail
 /// (`RequestAcquireSkillInfo`, CLASS): the id (Java's
 /// `getReplacementSkill(id)`), level, SP, minimum level, dual-class level,

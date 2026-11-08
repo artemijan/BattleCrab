@@ -69,6 +69,11 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
     {
         return;
     }
+    // "If the item has reuse time and it has not passed": the item's own
+    // stamp, then its shared group's, ahead of every equip guard.
+    if crate::game_loop::items::item_reuse::blocks_use(world, client_id, object_id, pkt.object_id) {
+        return;
+    }
     // `FortSiegeManager.isCombat(_itemId)`, then `isCombatFlagEquipped()`:
     // the Combat Flag is never put on or taken off here, and its holder
     // changes no equipment. No message.

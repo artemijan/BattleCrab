@@ -433,6 +433,18 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
             &[],
         );
     }
+    // `onItemUse` answered true: Java stamps the **owner**, while its reuse
+    // gate above reads the pet's own (always empty) map.
+    let reuse_delay = template.as_ref().map_or(0, |t| t.reuse_delay);
+    if reuse_delay > 0 {
+        crate::game_loop::items::item_reuse::add_stamp(
+            world,
+            owner,
+            object_id,
+            item_id,
+            reuse_delay,
+        );
+    }
     send_pet_item_list(world, owner);
     send_pet_info(world, owner, pet_oid, PetInfoKind::Default);
 }

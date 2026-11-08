@@ -545,6 +545,15 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
     // Java `restoreEffects` (skill-reuse half): re-arm persisted cooldowns off
     // the current game tick before the bundle enters the world.
     bundle.restore_reuses(&chr, world.tick, commons::util::now_millis());
+    // `restoreItemReuse`, which `Player.load` runs right after the inventory
+    // and warehouse restores.
+    crate::game_loop::items::item_reuse::restore(
+        &world.data,
+        &mut bundle,
+        &chr.item_reuses,
+        world.tick,
+        commons::util::now_millis(),
+    );
     // The buff half only rides along on the bundle here: a buff can't be applied
     // to a character that isn't in the world yet, so enter-world does it.
     bundle.restore_buffs(&chr);

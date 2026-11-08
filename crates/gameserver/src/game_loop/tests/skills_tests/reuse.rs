@@ -207,7 +207,7 @@ fn cast_enemy_nuke_deals_damage_and_enforces_reuse() {
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
     assert_eq!(
         sm_id(&a_rx.try_recv().unwrap()),
-        server_packets::sm_ids::S2_SECONDS_REMAINING_FOR_REUSE
+        server_packets::sm_ids::S1_WILL_BE_AVAILABLE_AGAIN_IN_S2_SEC_2
     );
     assert_eq!(
         a_rx.try_recv().unwrap()[0],

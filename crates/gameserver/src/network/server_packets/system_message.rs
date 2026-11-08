@@ -779,9 +779,11 @@ pub mod sm_ids {
     pub const C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2: i16 = 2262;
     pub const ARCANE_SHIELD_S1_DECREASED_YOUR_MP_INSTEAD_OF_HP: i16 = 3255;
     pub const MP_BECAME_0_AND_THE_ARCANE_SHIELD_IS_DISAPPEARING: i16 = 3256;
-    pub const S2_SECONDS_REMAINING_FOR_REUSE: i16 = 2303;
-    pub const S2_MINUTES_S3_SECONDS_REMAINING_FOR_REUSE: i16 = 2304;
-    pub const S2_HOURS_S3_MINUTES_S4_SECONDS_REMAINING_FOR_REUSE: i16 = 2305;
+    /// 1914 — `UseItem.reuseData`'s seconds-only line (skills use 2303).
+    pub const S1_WILL_BE_AVAILABLE_AGAIN_IN_S2_SEC: i16 = 1914;
+    pub const S1_WILL_BE_AVAILABLE_AGAIN_IN_S2_SEC_2: i16 = 2303;
+    pub const S1_WILL_BE_AVAILABLE_AGAIN_IN_S2_MIN_S3_SEC: i16 = 2304;
+    pub const S1_WILL_BE_AVAILABLE_AGAIN_IN_S2_H_S3_MIN_S4_SEC: i16 = 2305;
     // Clan membership lifecycle (G18 slice 1)
     pub const YOU_CANNOT_ASK_YOURSELF_TO_APPLY_TO_A_CLAN: i16 = 4;
     pub const S1_IS_ALREADY_A_MEMBER_OF_ANOTHER_CLAN: i16 = 10;

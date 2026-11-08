@@ -170,6 +170,18 @@ pub struct SkillReuse {
     pub total_ms: i32,
 }
 
+/// Java `TimeStamp(Item, reuse, systime)` — one item's reuse stamp.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemReuse {
+    pub item_id: i32,
+    /// `item.getSharedReuseGroup()` at stamp time.
+    pub group: i32,
+    /// Full reuse in ms (`getReuse()`).
+    pub total_ms: i32,
+    /// Absolute tick the reuse ends at (Java's `_stamp`).
+    pub until_tick: u64,
+}
+
 /// Java `SubClassHolder` — one subclass slot's saved progress.
 /// A pending resurrection proposal (Java's `_revive*` fields).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -848,6 +860,9 @@ pub struct PlayerData {
     /// Live skill-reuse cooldowns. Empty out of `from_char`; the real select
     /// path fills it from the DB via [`PlayerData::restore_reuses`].
     pub reuses: Reuses,
+    /// Live item reuse stamps; filled on select by
+    /// `items::item_reuse::restore`.
+    pub item_reuses: components::skills::ItemReuses,
     /// Persisted buffs waiting to be re-applied. Unlike every other field here
     /// this is *not* a component: a buff can only be applied to a character
     /// that is already in the world (it drives stats, the expiry scheduler and

@@ -267,7 +267,7 @@ fn do_door_swing(world: &mut World, attacker_oid: i32, door_oid: i32) {
         0.0,
         // Doors are hit with whatever is in hand; the weapon mod still
         // applies, so a bow batters a gate on 154 like it does anything else.
-        super::ranged::is_ranged(
+        crate::data::item_data::kinds::WeaponType::is_ranged(
             super::ranged::equipped_weapon_type(world, attacker_oid).unwrap_or_default(),
         ),
         // A door is not a creature: it carries no traits, no elements and no

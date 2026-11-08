@@ -46,9 +46,9 @@ pub(crate) fn use_ticket(
     object_id: i32,
     item_object_id: i32,
     item_id: i32,
-) {
+) -> bool {
     let Some(pos) = position::maybe_position(world, object_id) else {
-        return;
+        return false;
     };
     // `CastleManager.getCastle(player)` — which castle's grounds is this?
     let castle_id = world.data.zone_data.siege_castle_at(pos.x, pos.y, pos.z);
@@ -73,7 +73,7 @@ pub(crate) fn use_ticket(
             sm_ids::YOU_DO_NOT_HAVE_THE_AUTHORITY_TO_POSITION_MERCENARIES,
             &[],
         );
-        return;
+        return false;
     }
     let castle_id = castle_id.unwrap_or(0);
 
@@ -91,7 +91,7 @@ pub(crate) fn use_ticket(
             sm_ids::MERCENARIES_CANNOT_BE_POSITIONED_HERE,
             &[],
         );
-        return;
+        return false;
     };
     if world.sieges.get(&castle_id).is_some_and(|s| s.in_progress) {
         send_sm_and_action_failed(
@@ -100,7 +100,7 @@ pub(crate) fn use_ticket(
             sm_ids::THIS_MERCENARY_CANNOT_BE_POSITIONED_ANYMORE,
             &[],
         );
-        return;
+        return false;
     }
     if too_close_to_another_ticket(world, pos.x, pos.y, pos.z) {
         send_sm_and_action_failed(
@@ -109,7 +109,7 @@ pub(crate) fn use_ticket(
             sm_ids::POSITIONING_CANNOT_BE_DONE_HERE_BECAUSE_THE_DISTANCE_BETWEEN_MERCENARIES_IS_TOO_SHORT,
             &[],
         );
-        return;
+        return false;
     }
     if at_npc_limit(world, castle_id, item_id, holder.max_npc_amount) {
         send_sm_and_action_failed(
@@ -118,7 +118,7 @@ pub(crate) fn use_ticket(
             sm_ids::THIS_MERCENARY_CANNOT_BE_POSITIONED_ANYMORE,
             &[],
         );
-        return;
+        return false;
     }
 
     // `player.addAction(PlayerAction.MERCENARY_CONFIRM)` + the prompt. The
@@ -137,6 +137,7 @@ pub(crate) fn use_ticket(
             0,
         ),
     );
+    true
 }
 
 /// `MercTicket.onPlayerDlgAnswer` — the confirmation came back.

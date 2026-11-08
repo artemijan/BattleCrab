@@ -30,11 +30,6 @@ use std::path::Path;
 const UNWRITTEN_TABLES: &[(&str, &str)] = &[
     ("airships", "Gracia airships — off-chronicle"),
     ("character_contacts", "the contact list is post-Interlude"),
-    (
-        "character_item_reuse_save",
-        "item reuse rides the skill-reuse map here and persists through \
-         character_skills_save; Java keeps a second, item-keyed table",
-    ),
     ("character_mentees", "mentoring is post-Interlude"),
     (
         "character_pet_skills_save",

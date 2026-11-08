@@ -374,6 +374,27 @@ pub(crate) fn on_purge_reward(world: &mut World, oid: i32) {
     }
 }
 
+/// `UseItemDailyMissionHandler.onItemUse`: the level window, then a
+/// non-empty `itemIds` holding the used item.
+pub(crate) fn on_item_use(world: &mut World, oid: i32, item_id: i32) {
+    for m in missions(world) {
+        let Some(MissionHandler::UseItem {
+            min_level,
+            max_level,
+            ref item_ids,
+        }) = m.handler
+        else {
+            continue;
+        };
+        if level_in(world, oid, min_level, max_level)
+            && !item_ids.is_empty()
+            && item_ids.contains(&item_id)
+        {
+            count_one(world, oid, &m);
+        }
+    }
+}
+
 /// `QuestDailyMissionHandler.onQuestComplete`: only a `DAILY` exit counts.
 pub(crate) fn on_quest_complete(
     world: &mut World,
@@ -499,7 +520,8 @@ fn is_available(world: &mut World, oid: i32, m: &DailyMission) -> bool {
             | MissionHandler::Boss
             | MissionHandler::Fishing { .. }
             | MissionHandler::Purge { .. }
-            | MissionHandler::Quest,
+            | MissionHandler::Quest
+            | MissionHandler::UseItem { .. },
         ) => e.progress >= m.required_completions,
         Some(MissionHandler::Level {
             min_level,

@@ -212,17 +212,17 @@ fn extract_tier(skills: &[SkillRef]) -> u8 {
 ///
 /// Java walks the variable map in its hash order; the history here is listed
 /// by class id, with the current class last as Java appends it.
-pub(crate) fn use_coupon(world: &mut World, oid: i32, item_id: i32) {
+pub(crate) fn use_coupon(world: &mut World, oid: i32, item_id: i32) -> bool {
     if !can_check_action(world, oid) {
         send_fail(world, oid);
-        return;
+        return false;
     }
     let Some(current) = world
         .objects
         .get_component::<Player>(&oid)
         .map(|p| p.class_id)
     else {
-        return;
+        return false;
     };
 
     let mut history: Vec<(i32, Vec<SkillRef>)> = vars(world, oid)
@@ -280,6 +280,7 @@ pub(crate) fn use_coupon(world: &mut World, oid: i32, item_id: i32) {
             extract_type,
         ),
     );
+    true
 }
 
 /// `ExClassChange` (0x2CB), as `PlayerClassChange.onClassChangeRequest`

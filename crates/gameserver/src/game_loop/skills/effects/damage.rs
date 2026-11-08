@@ -1009,7 +1009,7 @@ pub(crate) fn physical_attack(
                 // `weaponMod` is **70 with a `+pAtk+power` bonus term** for a
                 // ranged weapon, 77 for melee — the difference between an
                 // archer's skill and a swordsman's.
-                let ranged = crate::game_loop::combat::ranged::is_ranged(
+                let ranged = crate::data::item_data::kinds::WeaponType::is_ranged(
                     crate::game_loop::combat::ranged::equipped_weapon_type(world, caster_oid)
                         .unwrap_or_default(),
                 );

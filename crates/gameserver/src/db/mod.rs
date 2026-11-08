@@ -70,7 +70,7 @@ pub use types::rows::{
     AchievementBoxRow, AdenLabRow, AnnouncementRow, BirthdayDay, BirthdayMatch, BlackCouponRow,
     CharRankRow, ClanDungeonRankingRow, ClanHallBidRow, ClanHallRow, ClanRankRow, CursedWeaponRow,
     CustomMailRow, DailyMissionRow, FreightItemRow, GachaHistoryRow, GroundItemRow, HeroRankRow,
-    HeroRow, HuntPassRow, ItemTransactionRow, MableRow, MailRow, ManorProcureRow,
+    HeroRow, HuntPassRow, ItemReuseRow, ItemTransactionRow, MableRow, MailRow, ManorProcureRow,
     ManorProductionRow, OlyPlace, OlyRankRow, OlympiadEomRow, OlympiadNobleRow, PetRankRow, PetRow,
     PrisonerRow, PurgeRow, PvpRankRow, RandomCraftRow, RankingRows, RelicCollectionRow, RelicRow,
     ResidenceFunctionRow, RevengePlayer, RevengeRow, SiegeClanRow, SkillBuffRow, SkillReuseRow,

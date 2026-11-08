@@ -224,6 +224,7 @@ impl PlayerData {
                 self.achievement_box,
                 self.hunt_pass,
                 self.prisoner,
+                self.item_reuses,
             ),
         );
         world.index_player(object_id, region);
@@ -796,6 +797,7 @@ impl Player {
             // Filled by the select path via `restore_reuses` (needs the game
             // tick); empty here keeps the many test callers unchanged.
             reuses: Reuses::default(),
+            item_reuses: components::skills::ItemReuses::default(),
             // Likewise filled by the select path, via `restore_buffs`.
             pending_buffs: Vec::new(),
             pending_transmogs: c.transmogs.clone(),

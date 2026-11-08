@@ -121,12 +121,12 @@ fn item_facts(world: &World, player: i32, object_id: i32) -> Option<(i32, i32)> 
 /// `EnchantScrolls.useItem`: open the enchant window for a scroll — add the
 /// request and send `ChooseInventoryItem`. Blocked if another enchant is
 /// already in progress. (Called from `items::use_etc_item`.)
-pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_object_id: i32) {
+pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_object_id: i32) -> bool {
     if world.objects.has_component::<EnchantRequest>(&player) {
-        return;
+        return false;
     }
     let Some((scroll_item_id, _)) = item_facts(world, player, scroll_object_id) else {
-        return;
+        return false;
     };
     world.objects.add_components(
         &player,
@@ -138,6 +138,7 @@ pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_object
         },
     );
     send(world, client_id, sp::choose_inventory_item(scroll_item_id));
+    true
 }
 
 /// `RequestExAddEnchantScrollItem`: the client reports the scroll it wants
@@ -1124,7 +1125,7 @@ pub(crate) fn use_points_coupon(
     player: i32,
     item_object_id: i32,
     item_id: i32,
-) {
+) -> bool {
     let (points, group_id) = match item_id {
         97125 => (50, 1), // Rare Accessory Challenge Points +50
         97126 => (50, 2), // Talisman Challenge Points +50
@@ -1132,7 +1133,7 @@ pub(crate) fn use_points_coupon(
         97276 => (20, 1), // Rare Accessory Challenge Points +20
         97277 => (20, 2), // Talisman Challenge Points +20
         97278 => (20, 3), // Special Equipment Challenge Points +20
-        _ => return,
+        _ => return false,
     };
     let max = world.data.enchant_challenge.max_points;
     let held = world
@@ -1145,7 +1146,7 @@ pub(crate) fn use_points_coupon(
             player,
             "The points of this coupon exceed the limit.",
         );
-        return;
+        return false;
     }
     if let Some(change) = super::destroy_item_by_object_id(world, player, item_object_id, 1) {
         crate::game_loop::character::inventory::send_inventory_update(world, player, vec![change]);
@@ -1155,6 +1156,7 @@ pub(crate) fn use_points_coupon(
         *held = (*held + points).min(max);
     }
     send_challenge_info(world, client_id, player);
+    true
 }
 
 /// `initializeChallengePoints`: per held group, its points and the six

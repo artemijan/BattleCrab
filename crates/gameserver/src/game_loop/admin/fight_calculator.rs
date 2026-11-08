@@ -132,7 +132,7 @@ fn simulate(
         dmg: 0.0,
     };
     let position = crate::model::movement::get_position(a.x, a.y, t.x, t.y, t.heading);
-    let ranged = combat::ranged::is_ranged(
+    let ranged = crate::data::item_data::kinds::WeaponType::is_ranged(
         combat::ranged::equipped_weapon_type(world, a_oid).unwrap_or_default(),
     );
     for _ in 0..10_000 {

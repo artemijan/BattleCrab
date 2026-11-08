@@ -288,7 +288,7 @@ fn absorb_damage_to_hp(
         return;
     }
     // "Do not absorb if weapon is ranged" — a bow drains nothing.
-    if super::ranged::is_ranged(
+    if crate::data::item_data::kinds::WeaponType::is_ranged(
         super::ranged::equipped_weapon_type(world, attacker).unwrap_or_default(),
     ) {
         return;

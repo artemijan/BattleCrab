@@ -197,6 +197,16 @@ pub struct PetRow {
     pub skills: Vec<(i32, i32)>,
 }
 
+/// One `character_item_reuse_save` row (Java `storeItemReuseDelay`):
+/// `systime_ms` is the absolute wall-clock end (`TimeStamp.getStamp()`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemReuseRow {
+    pub item_id: i32,
+    pub item_obj_id: i32,
+    pub reuse_delay: i32,
+    pub systime_ms: i64,
+}
+
 /// One `character_skills_save` reuse row (Java `Player.storeEffect`'s
 /// `restore_type = 1` half). `systime_ms` is the **absolute** wall-clock end
 /// time (Java `TimeStamp.getStamp()`), so cooldowns decay by real elapsed time

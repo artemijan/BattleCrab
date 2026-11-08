@@ -78,7 +78,7 @@ fn swing(world: &mut World, attacker_oid: i32, target_oid: i32) {
     // archer shoots freely, as in Java (the whole block is `isPlayer()`-gated
     // apart from the reuse timer).
     let weapon_type = super::ranged::equipped_weapon_type(world, attacker_oid).unwrap_or_default();
-    if super::ranged::is_ranged(weapon_type)
+    if crate::data::item_data::kinds::WeaponType::is_ranged(weapon_type)
         && world
             .objects
             .has_component::<crate::model::Player>(&attacker_oid)
@@ -165,7 +165,7 @@ fn swing(world: &mut World, attacker_oid: i32, target_oid: i32) {
         let (crit, damage, shield) = if miss {
             (false, 0, formulas::physical::SHIELD_NONE)
         } else {
-            let ranged = super::ranged::is_ranged(weapon_type);
+            let ranged = crate::data::item_data::kinds::WeaponType::is_ranged(weapon_type);
             let shield = roll_shield_use(world, target_oid, &target, position, ranged);
             let crit = roll_auto_attack_crit(
                 world,

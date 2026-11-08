@@ -506,7 +506,7 @@ fn nudge(world: &mut World, player_oid: i32, creature: i32) {
         return;
     };
     let ranged = crate::game_loop::combat::ranged::equipped_weapon_type(world, player_oid)
-        .is_some_and(crate::game_loop::combat::ranged::is_ranged);
+        .is_some_and(crate::data::item_data::kinds::WeaponType::is_ranged);
     let radius = |oid: i32| {
         world
             .objects

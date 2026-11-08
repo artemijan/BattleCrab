@@ -19,29 +19,29 @@ use tracing::warn;
 
 /// The `EtcItem` branch of `UseItem.runImpl` (Java:
 /// `ItemHandler.getInstance().getHandler(etcItem)`). Dispatches on
-/// `ItemTemplate.handler`; only `ExtractableItems` (pack/box items) is
-/// implemented so far. Anything else is consumed as a no-op, matching Java's
-/// "Unmanaged Item handler" branch (logged, no visible effect to the player).
+/// `ItemTemplate.handler`, each arm answering Java's `onItemUse` bool; an item
+/// with no handler is Java's "Unmanaged Item handler" leg (nothing happens).
+/// A true answer starts the item's reuse and fires `OnItemUse` (the `useitem`
+/// daily mission).
 pub(super) fn use_etc_item(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) {
-    let handler = {
+    let (handler, item_id, reuse_delay, shared_reuse_group) = {
         let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
             return;
         };
         let Some(item) = inventory.by_object_id(item_object_id) else {
             return;
         };
-        world
-            .data
-            .item_data
-            .get(item.item_id)
-            .map(|t| t.handler)
-            .unwrap_or_default()
+        let t = world.data.item_data.get(item.item_id);
+        (
+            t.map(|t| t.handler).unwrap_or_default(),
+            item.item_id,
+            t.map_or(0, |t| t.reuse_delay),
+            t.map_or(0, |t| t.shared_reuse_group),
+        )
     };
-    match handler {
+    let used = match handler {
         ItemHandler::ExtractableItems => extract_item(world, client_id, object_id, item_object_id),
-        ItemHandler::ItemSkills => {
-            use_item_skills(world, client_id, object_id, item_object_id);
-        }
+        ItemHandler::ItemSkills => use_item_skills(world, client_id, object_id, item_object_id),
         ItemHandler::Elixir => use_elixir(world, client_id, object_id, item_object_id),
         ItemHandler::Seed => use_seed_item(world, client_id, object_id, item_object_id),
         ItemHandler::SoulShots
@@ -50,19 +50,11 @@ pub(super) fn use_etc_item(world: &mut World, client_id: u32, object_id: i32, it
         | ItemHandler::BlessedSpiritShot
         | ItemHandler::BeastSoulShot
         | ItemHandler::BeastSpiritShot
-        | ItemHandler::FishShots => {
-            if let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) {
-                use_shot_item(world, object_id, item_id, handler);
-            }
-        }
+        | ItemHandler::FishShots => use_shot_item(world, object_id, item_id, handler),
         ItemHandler::EnchantScrolls => {
             crate::game_loop::items::enchant::open(world, client_id, object_id, item_object_id)
         }
-        ItemHandler::BlessingScrolls => {
-            if let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) {
-                super::blessing::open(world, client_id, object_id, item_id);
-            }
-        }
+        ItemHandler::BlessingScrolls => super::blessing::open(world, client_id, object_id, item_id),
         ItemHandler::Recipes => crate::game_loop::commerce::crafting::learn_recipe(
             world,
             client_id,
@@ -74,28 +66,21 @@ pub(super) fn use_etc_item(world: &mut World, client_id: u32, object_id: i32, it
         // `PetItemHolder`, so the delegation is not a shortcut: it is where the
         // summon effect gets the item it needs.
         ItemHandler::SummonItems => {
-            if summon_item_allowed(world, client_id, object_id) {
-                use_item_skills(world, client_id, object_id, item_object_id);
-            }
+            summon_item_allowed(world, client_id, object_id)
+                && use_item_skills(world, client_id, object_id, item_object_id)
         }
         ItemHandler::Book => read_book(world, client_id, object_id, item_object_id),
         ItemHandler::RollingDice => roll_dice(world, client_id, object_id, item_object_id),
         ItemHandler::PetFood => feed_mount(world, client_id, object_id, item_object_id),
-        ItemHandler::MercTicket => {
-            if let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) {
-                crate::game_loop::siege::use_mercenary_ticket(
-                    world,
-                    client_id,
-                    object_id,
-                    item_object_id,
-                    item_id,
-                );
-            }
-        }
+        ItemHandler::MercTicket => crate::game_loop::siege::use_mercenary_ticket(
+            world,
+            client_id,
+            object_id,
+            item_object_id,
+            item_id,
+        ),
         ItemHandler::ClassChangeCoupon => {
-            if let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) {
-                crate::game_loop::character::class_coupon::use_coupon(world, object_id, item_id);
-            }
+            crate::game_loop::character::class_coupon::use_coupon(world, object_id, item_id)
         }
         ItemHandler::AddSpiritExp => {
             crate::game_loop::character::elemental_spirits::use_add_spirit_exp(
@@ -112,37 +97,43 @@ pub(super) fn use_etc_item(world: &mut World, client_id: u32, object_id: i32, it
             item_object_id,
         ),
         ItemHandler::BlackCoupon => {
-            if let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) {
-                crate::game_loop::events::black_coupon::use_coupon(world, client_id, item_id);
-            }
+            crate::game_loop::events::black_coupon::use_coupon(world, client_id, item_id)
         }
         // `Calculator` / `NicknameColor`: a window, nothing spent.
         ItemHandler::Calculator => {
-            if let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) {
-                crate::game_loop::helpers::send_to_client(
-                    world,
-                    client_id,
-                    crate::network::server_packets::show_calculator(item_id),
-                );
-            }
+            crate::game_loop::helpers::send_to_client(
+                world,
+                client_id,
+                crate::network::server_packets::show_calculator(item_id),
+            );
+            true
         }
-        ItemHandler::NicknameColor => {
-            if let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) {
-                super::nickname_emote::open(world, client_id, item_id);
-            }
+        ItemHandler::NicknameColor => super::nickname_emote::open(world, client_id, item_id),
+        ItemHandler::ChallengePointsCoupon => crate::game_loop::items::enchant::use_points_coupon(
+            world,
+            client_id,
+            object_id,
+            item_object_id,
+            item_id,
+        ),
+        // No handler: Java's "Unmanaged Item handler" leg never calls one.
+        ItemHandler::None => false,
+    };
+    // `handler.onItemUse(...)` returned true: the item's reuse starts (the
+    // skill's own reuse is the cast's business), then `OnItemUse` fires.
+    if used {
+        if reuse_delay > 0 {
+            super::item_reuse::add_stamp(world, object_id, item_object_id, item_id, reuse_delay);
+            super::item_reuse::send_shared_group_update(
+                world,
+                client_id,
+                item_id,
+                shared_reuse_group,
+                reuse_delay as i64,
+                reuse_delay,
+            );
         }
-        ItemHandler::ChallengePointsCoupon => {
-            if let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) {
-                crate::game_loop::items::enchant::use_points_coupon(
-                    world,
-                    client_id,
-                    object_id,
-                    item_object_id,
-                    item_id,
-                );
-            }
-        }
-        ItemHandler::None => {}
+        crate::game_loop::character::daily_missions::on_item_use(world, object_id, item_id);
     }
 }
 
@@ -200,9 +191,9 @@ fn summon_item_allowed(world: &mut World, client_id: u32, object_id: i32) -> boo
 ///
 /// The book is **not** consumed, and Java answers with `ActionFailed` after the
 /// page so the client stops waiting on the use.
-fn read_book(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) {
+fn read_book(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) -> bool {
     let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) else {
-        return;
+        return false;
     };
     let path = format!("{}data/html/help/{item_id}.htm", world.data.root);
     // Java's missing-file branch says so in the window rather than staying
@@ -216,14 +207,15 @@ fn read_book(world: &mut World, client_id: u32, object_id: i32, item_object_id: 
         server_packets::npc_html_message_item(0, item_id, &html),
     );
     helpers::send_action_failed(world, client_id);
+    true
 }
 
 /// `handlers/itemhandlers/RollingDice` — roll 1–6 and land the die in front of
 /// the roller.
-fn roll_dice(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) {
+fn roll_dice(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) -> bool {
     use crate::network::server_packets::sm_ids;
     let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) else {
-        return;
+        return false;
     };
     // Java's `rollDice` returns 0 when the flood protector refuses, and the
     // caller turns that into the "try again later" message.
@@ -237,7 +229,7 @@ fn roll_dice(world: &mut World, client_id: u32, object_id: i32, item_object_id: 
             client_id,
             sm_ids::YOU_MAY_NOT_THROW_THE_DICE_AT_THIS_TIME_TRY_AGAIN_LATER,
         );
-        return;
+        return false;
     }
     // `Rnd.get(1, 6)`.
     let number = world.roll(6) + 1;
@@ -245,7 +237,7 @@ fn roll_dice(world: &mut World, client_id: u32, object_id: i32, item_object_id: 
     // "Retail dice position land calculation": 40 units along the heading,
     // then geo-validated so the die cannot land through a wall.
     let Some(pos) = maybe_position(world, object_id) else {
-        return;
+        return false;
     };
     let radian = (pos.heading as f64) * (360.0 / 65536.0) * std::f64::consts::PI / 180.0;
     let course = std::f64::consts::PI;
@@ -281,6 +273,7 @@ fn roll_dice(world: &mut World, client_id: u32, object_id: i32, item_object_id: 
     {
         crate::game_loop::party::broadcast_to_party(world, party, &sm, Some(object_id));
     }
+    true
 }
 
 /// `handlers/itemhandlers/PetFood`'s **player** branch: a mounted rider eating
@@ -289,10 +282,10 @@ fn roll_dice(world: &mut World, client_id: u32, object_id: i32, item_object_id: 
 /// The pet-eats-from-its-own-bag branch is a different packet entirely
 /// (`RequestPetUseItem` → `servitor::handle_pet_use_item`), which was ported
 /// with G29; only this half was missing.
-fn feed_mount(world: &mut World, _client_id: u32, object_id: i32, item_object_id: i32) {
+fn feed_mount(world: &mut World, _client_id: u32, object_id: i32, item_object_id: i32) -> bool {
     use crate::network::server_packets::sm_ids;
     let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) else {
-        return;
+        return false;
     };
     let mount_npc_id = world
         .objects
@@ -314,12 +307,13 @@ fn feed_mount(world: &mut World, _client_id: u32, object_id: i32, item_object_id
             sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS,
             &[SmParam::ItemName(item_id)],
         );
-        return;
+        // `onItemUse` ignores `useFood`'s answer: a player always gets true.
+        return true;
     }
     // `player.destroyItem("Consume", objectId, 1, null, false)`.
     let changes = destroy_item_by_id(world, object_id, item_id, 1);
     if changes.is_empty() {
-        return;
+        return true;
     }
     inventory::send_inventory_update(world, object_id, changes);
     for (skill_id, skill_level) in item_skills(world, item_id) {
@@ -327,6 +321,7 @@ fn feed_mount(world: &mut World, _client_id: u32, object_id: i32, item_object_id
             skills::effects::apply_skill_effects(world, object_id, object_id, &skill);
         }
     }
+    true
 }
 
 /// Port of `handlers/itemhandlers/ItemSkillsTemplate.useItem` (potions, buff
@@ -365,16 +360,16 @@ fn feed_mount(world: &mut World, _client_id: u32, object_id: i32, item_object_id
 ///
 /// The sow-location gate (`seed.getCastleId() == target.getTaxCastle()`) is
 /// honored, `THIS_SEED_MAY_NOT_BE_SOWN_HERE` included.
-fn use_seed_item(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) {
+fn use_seed_item(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) -> bool {
     use crate::model::npc::Npc;
     use crate::network::server_packets::sm_ids;
 
     if !world.cfg.general.allow_manor {
-        return;
+        return false;
     }
     let item_id = inventory::item_id_of(world, object_id, item_object_id);
     let Some(item_id) = item_id else {
-        return;
+        return false;
     };
     let send = |world: &World, sm: i16| {
         helpers::send_to_client(
@@ -389,7 +384,7 @@ fn use_seed_item(world: &mut World, client_id: u32, object_id: i32, item_object_
         .filter(|oid| crate::game_loop::combat::is_npc_oid(*oid))
     else {
         send(world, sm_ids::INVALID_TARGET);
-        return;
+        return false;
     };
     // Must be a live, `canBeSown` monster that isn't already seeded.
     let can_be_sown = npc::npc_template(world, target_oid).is_some_and(|t| t.can_be_sown);
@@ -406,21 +401,21 @@ fn use_seed_item(world: &mut World, client_id: u32, object_id: i32, item_object_
     if !can_be_sown || dead {
         // Java: THE_TARGET_IS_UNAVAILABLE_FOR_SEEDING / INVALID_TARGET.
         send(world, sm_ids::INVALID_TARGET);
-        return;
+        return false;
     }
     if already_seeded {
         helpers::send_action_failed(world, client_id);
-        return;
+        return false;
     }
     // The seed must be in the catalogue (Java `getSeed(itemId)`)…
     let Some(seed_castle) = world.data.manor.seed_by_id(item_id).map(|s| s.castle_id) else {
-        return;
+        return false;
     };
     // …and it may only be sown inside its own castle's territory (Java
     // `(taxCastle == null) || (seed.getCastleId() != taxCastle.getResidenceId())`).
     if crate::game_loop::siege::treasury::npc_tax_castle(world, target_oid) != Some(seed_castle) {
         send(world, sm_ids::THIS_SEED_MAY_NOT_BE_SOWN_HERE);
-        return;
+        return false;
     }
 
     // Flag the mob (Java `setSeeded(seed, player)` — sets seed + seeder, not the
@@ -431,6 +426,7 @@ fn use_seed_item(world: &mut World, client_id: u32, object_id: i32, item_object_
     }
     // Cast the item's Sow skill (consumes the seed, applies the `Sow` effect).
     use_item_skills(world, client_id, object_id, item_object_id);
+    true
 }
 
 /// Drink/consume one carried item by object id, on the player's own behalf —
@@ -571,7 +567,7 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
 /// counts one more `ELIXIRS_AVAILABLE`, reports the new total and rebroadcasts
 /// the user info. (Java's "not for a guardian" refusal cannot arise: an
 /// etc-item use always arrives from the player's own inventory.)
-fn use_elixir(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) {
+fn use_elixir(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) -> bool {
     use crate::model::components::player::ELIXIRS_AVAILABLE;
     use crate::network::server_packets::{SmParam, sm_ids};
     let effect_bonus = crate::game_loop::helpers::stat_value(
@@ -587,7 +583,7 @@ fn use_elixir(world: &mut World, client_id: u32, object_id: i32, item_object_id:
     let level = crate::game_loop::helpers::level_of(world, object_id).unwrap_or(0);
     if level < 76 || elixirs_available >= 5 + effect_bonus {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_ELIXIR_IS_UNAVAILABLE);
-        return;
+        return false;
     }
     if use_item_skills(world, client_id, object_id, item_object_id) {
         if let Some(vars) = world
@@ -603,7 +599,9 @@ fn use_elixir(world: &mut World, client_id: u32, object_id: i32, item_object_id:
             &[SmParam::Int(elixirs_available + 1)],
         );
         crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
+        return true;
     }
+    false
 }
 
 /// Port of `ItemSkillsTemplate.checkConsume`: whether the *item handler* is
@@ -653,16 +651,16 @@ fn destroy_used_item(world: &mut World, object_id: i32, item_object_id: i32) {
 /// can't hang the single-threaded game loop the way it could a Java
 /// per-client thread. Per-entry enchant rolls are skipped (later milestone;
 /// nothing currently loaded needs them).
-fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) {
+fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) -> bool {
     let (capsules, count_min, count_max) = {
         let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
-            return;
+            return false;
         };
         let Some(item) = inventory.by_object_id(item_object_id) else {
-            return;
+            return false;
         };
         let Some(template) = world.data.item_data.get(item.item_id) else {
-            return;
+            return false;
         };
         (
             template.capsuled_items.clone(),
@@ -671,7 +669,7 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
         )
     };
     if capsules.is_empty() {
-        return;
+        return false;
     }
 
     // Port of `Player.isInventoryUnder80(false)`, the gate
@@ -687,7 +685,7 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
             client_id,
             server_packets::system_message_with(sm_ids::YOUR_INVENTORY_IS_FULL, &[]),
         );
-        return;
+        return false;
     }
 
     destroy_used_item(world, object_id, item_object_id);
@@ -722,7 +720,7 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
             client_id,
             server_packets::system_message_with(sm_ids::THERE_WAS_NOTHING_FOUND_INSIDE, &[]),
         );
-        return;
+        return true;
     }
 
     for (item_id, amount) in granted {
@@ -739,4 +737,5 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
         );
         inventory::send_inventory_update(world, object_id, changes);
     }
+    true
 }

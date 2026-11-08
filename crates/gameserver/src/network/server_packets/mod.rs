@@ -350,8 +350,9 @@ pub use siege::{
 };
 pub use skill::{
     acquire_skill_done, acquire_skill_info, ex_acquirable_skill_list_by_class,
-    ex_acquire_skill_info, ex_magic_skill_use_ground, ex_spawn_emitter, magic_skill_canceld,
-    magic_skill_launched, magic_skill_use, setup_gauge, setup_gauge_range, skill_cool_time,
+    ex_acquire_skill_info, ex_magic_skill_use_ground, ex_spawn_emitter, ex_use_shared_group_item,
+    magic_skill_canceld, magic_skill_launched, magic_skill_use, setup_gauge, setup_gauge_range,
+    skill_cool_time,
 };
 pub use status::{
     ex_item_score, ex_regen_max, relation_changed, status_update, status_update_type,

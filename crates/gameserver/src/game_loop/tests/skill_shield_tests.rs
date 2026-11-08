@@ -65,6 +65,8 @@ pub(super) fn gear(item_id: i32, kind: ItemKind, body_part: i64) -> ItemTemplate
         item_skills: Vec::new(),
         typed_skills: Vec::new(),
         equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         etc_item_type: EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
@@ -221,7 +223,7 @@ fn a_bow_switches_the_skill_to_the_ranged_formula() {
         );
     }
     assert!(
-        crate::game_loop::combat::ranged::is_ranged(
+        crate::data::item_data::kinds::WeaponType::is_ranged(
             crate::game_loop::combat::ranged::equipped_weapon_type(&world, CASTER)
                 .unwrap_or_default()
         ),

@@ -6,6 +6,7 @@ use super::super::DailyMissionRow;
 use super::super::DbEvent;
 use super::super::EventTx;
 use super::super::FriendInfo;
+use super::super::ItemReuseRow;
 use super::super::ItemRow;
 use super::super::PetRow;
 use super::super::SkillBuffRow;
@@ -162,6 +163,7 @@ async fn char_data_of(
         let friends = load_friends(db, object_id).await;
         let quests = load_quests(db, object_id).await;
         let skill_reuses = load_skill_reuses(db, object_id, active_index).await;
+        let item_reuses = load_item_reuses(db, object_id).await;
         let skill_buffs = load_skill_buffs(db, object_id, active_index).await;
         let (rec_have, rec_left) = load_reco_bonus(db, object_id).await;
         CharData {
@@ -264,6 +266,7 @@ async fn char_data_of(
             friends,
             quests,
             skill_reuses,
+            item_reuses,
             skill_buffs,
         }
     }
@@ -745,6 +748,26 @@ async fn load_skill_reuses(
         })
         .collect()
 }
+/// A character's `character_item_reuse_save` rows (Java `restoreItemReuse`'s
+/// select). Java deletes them right after the restore; here the rows are
+/// loaded with the whole character list, before the character is chosen, so
+/// they stay until the next store rewrites them.
+async fn load_item_reuses(db: &DatabaseConnection, owner_id: i32) -> Vec<ItemReuseRow> {
+    entity::character_item_reuse_save::Entity::find()
+        .filter(entity::character_item_reuse_save::Column::CharId.eq(owner_id))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|row| ItemReuseRow {
+            item_id: row.item_id,
+            item_obj_id: row.item_obj_id,
+            reuse_delay: row.reuse_delay,
+            systime_ms: row.systime,
+        })
+        .collect()
+}
+
 /// A character's `character_skills_save` **buff** rows for the **active** class
 /// index (Java `restoreEffects`, `restore_type = 0` half), in `buff_index`
 /// order so the buff bar comes back in the order it was stored.

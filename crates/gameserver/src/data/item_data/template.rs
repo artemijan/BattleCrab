@@ -215,6 +215,12 @@ pub struct ItemTemplate {
     /// `<set name="equip_reuse_delay">` (Java `_equipReuseDelay`, seconds ×
     /// 1000): the lock a worn item's active skills start under.
     pub equip_reuse_delay_ms: i32,
+    /// `<set name="reuse_delay">` (Java `_reuseDelay`, ms): the item's own
+    /// reuse after a successful use.
+    pub reuse_delay: i32,
+    /// `<set name="shared_reuse_group">` (Java `_sharedReuseGroup`): items
+    /// of one group share their reuse.
+    pub shared_reuse_group: i32,
     /// `<set name="etcitem_type">`, narrowed to enchant classification.
     pub etc_item_type: EtcItemType,
     /// `<set name="enchant_enabled">` (Java `_enchantable`) — whether this item

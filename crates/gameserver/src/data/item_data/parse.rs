@@ -221,6 +221,14 @@ pub(super) fn parse_file(
                     if let Some(wt) = attrs.get("weapon_type").map(|s| WeaponType::from_name(s))
                         && wt != WeaponType::None
                     {
+                        // `Weapon`'s constructor: a ranged weapon with no
+                        // `reuse_delay` gets 1500.
+                        if wt.is_ranged()
+                            && let Some(t) = out.get_mut(&item_id)
+                            && t.reuse_delay == 0
+                        {
+                            t.reuse_delay = 1500;
+                        }
                         weapon_out.insert(item_id, wt);
                     }
                     // `Weapon._soulShotCount`/`_spiritShotCount` — only weapons
@@ -426,6 +434,14 @@ fn make_template(
             .and_then(|v| v.parse::<i32>().ok())
             .unwrap_or(0)
             .wrapping_mul(1000),
+        reuse_delay: attrs
+            .get("reuse_delay")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0),
+        shared_reuse_group: attrs
+            .get("shared_reuse_group")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0),
         etc_item_type: EtcItemType::from_name(attrs.get("etcitem_type").map(|s| s.as_str())),
         enchant_enabled: attrs
             .get("enchant_enabled")

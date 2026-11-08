@@ -111,6 +111,18 @@ impl WeaponType {
         }
     }
 
+    /// Java `WeaponType.isRanged()`: bows, crossbows in both variants and
+    /// Essence's pistols.
+    pub fn is_ranged(self) -> bool {
+        matches!(
+            self,
+            WeaponType::Bow
+                | WeaponType::Crossbow
+                | WeaponType::TwoHandCrossbow
+                | WeaponType::Pistols
+        )
+    }
+
     /// `<set name="weapon_type"/>` / `<weaponType><item>..</item>` value →
     /// variant (Java `WeaponType.valueOf`). Unknown/`ETC` → `None`.
     pub fn from_name(name: &str) -> Self {

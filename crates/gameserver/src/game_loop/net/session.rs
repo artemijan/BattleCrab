@@ -360,6 +360,10 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
                     macros: b.macros.entries.clone(),
                     quests: b.quests.0.clone(),
                     skill_reuses: reuses_to_save(world, Some(&b.reuses)),
+                    item_reuses: crate::game_loop::items::item_reuse::rows_to_save(
+                        world,
+                        Some(&b.item_reuses),
+                    ),
                     // This character never spawned, so its buffs were never
                     // applied — they're still the untouched rows the select path
                     // loaded. Write them straight back: running them through

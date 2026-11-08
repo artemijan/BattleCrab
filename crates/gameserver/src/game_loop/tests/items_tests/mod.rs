@@ -5,6 +5,7 @@ mod enchant;
 mod equip;
 mod granting;
 mod ground;
+mod item_reuse;
 mod item_skills;
 mod lists;
 mod session;

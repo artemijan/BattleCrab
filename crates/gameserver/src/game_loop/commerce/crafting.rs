@@ -147,26 +147,31 @@ fn book_ids(world: &World, oid: i32, is_dwarven: bool) -> Vec<i32> {
 /// Port of `handlers/itemhandlers/Recipes.useItem`: register the recipe the
 /// used item teaches (craft-ability / level / limit / duplicate gates), consume
 /// the item on success.
-pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) {
+pub(crate) fn learn_recipe(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    item_object_id: i32,
+) -> bool {
     let send = |world: &World, msg: i16, params: &[SmParam]| {
         send_to_client(world, client_id, sp::system_message_with(msg, params));
     };
 
     if !world.cfg.character.crafting_enabled {
-        return;
+        return false;
     }
 
     let item_id = {
         let Some(inv) = world.objects.get_component::<Inventory>(&object_id) else {
-            return;
+            return false;
         };
         let Some(item) = inv.by_object_id(item_object_id) else {
-            return;
+            return false;
         };
         item.item_id
     };
     let Some(recipe) = world.data.recipes.by_recipe_item_id(item_id).cloned() else {
-        return;
+        return false;
     };
 
     // Already registered?
@@ -176,7 +181,7 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
         .is_some_and(|b| b.contains(recipe.id))
     {
         send(world, sm_ids::THAT_RECIPE_IS_ALREADY_REGISTERED, &[]);
-        return;
+        return false;
     }
 
     let craft_level = craft_skill_level(world, object_id, recipe.is_dwarven);
@@ -216,7 +221,7 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
             sm_ids::THE_RECIPE_CANNOT_BE_REGISTERED_YOU_DO_NOT_HAVE_THE_ABILITY_TO_CREATE_ITEMS,
             &[],
         );
-        return;
+        return false;
     }
     if recipe.level > craft_level {
         send(
@@ -224,7 +229,7 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
             sm_ids::YOUR_CREATE_ITEM_LEVEL_IS_TOO_LOW_TO_REGISTER_THIS_RECIPE,
             &[],
         );
-        return;
+        return false;
     }
     if book_len as i32 >= limit {
         send(
@@ -232,7 +237,7 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
             sm_ids::UP_TO_S1_RECIPES_CAN_BE_REGISTERED,
             &[SmParam::Int(limit)],
         );
-        return;
+        return false;
     }
 
     // Register (memory-first; persists on the next flush).
@@ -266,6 +271,7 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
         sm_ids::S1_HAS_BEEN_ADDED,
         &[SmParam::ItemName(item_id)],
     );
+    true
 }
 
 // --- self-craft ------------------------------------------------------------
