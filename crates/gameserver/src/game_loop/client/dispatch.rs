@@ -716,6 +716,23 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_NOTIFY_EXIT_BEAUTYSHOP => {
             crate::game_loop::character::beauty::handle_exit(world, client_id)
         }
+        exop::EX_ENCHANT_ONE => {
+            crate::game_loop::items::compound::handle_push_one(world, client_id, ex_body)
+        }
+        exop::EX_ENCHANT_ONE_REMOVE => {
+            crate::game_loop::items::compound::handle_remove_one(world, client_id, ex_body)
+        }
+        exop::EX_ENCHANT_TWO => {
+            crate::game_loop::items::compound::handle_push_two(world, client_id, ex_body)
+        }
+        exop::EX_ENCHANT_TWO_REMOVE => {
+            crate::game_loop::items::compound::handle_remove_two(world, client_id, ex_body)
+        }
+        exop::EX_ENCHANT_CLOSE => crate::game_loop::items::compound::handle_close(world, client_id),
+        exop::EX_ENCHANT_TRY => crate::game_loop::items::compound::handle_try(world, client_id),
+        exop::EX_ENCHANT_RETRY_TO_PUT_ITEMS => {
+            crate::game_loop::items::compound::handle_retry(world, client_id, ex_body)
+        }
         exop::EX_TRY_TO_PUT_SHAPE_SHIFTING_TARGET_ITEM => {
             crate::game_loop::items::appearance::handle_put_target(world, client_id, ex_body)
         }

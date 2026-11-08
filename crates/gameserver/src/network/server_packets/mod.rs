@@ -28,6 +28,7 @@ mod combat;
 mod command_channel;
 mod commission;
 mod community_board;
+mod compound;
 mod cross_event;
 mod daily_mission;
 mod damage_meter;
@@ -176,6 +177,7 @@ pub use command_channel::{
 };
 pub use commission::ex_close_commission;
 pub use community_board::{radar_control, show_board, show_board_hide};
+pub use compound::{ex_compound_answer, ex_enchant_fail, ex_enchant_success, ex_enchant_two_ok};
 pub use cross_event::{
     CrossEventInfo, ex_cross_event_data, ex_cross_event_info, ex_cross_event_normal_reward,
     ex_cross_event_rare_reward, ex_cross_event_reset,
@@ -245,8 +247,8 @@ pub use item_attribute::{
 };
 pub use letter_collector::ex_letter_collector_ui;
 pub use limit_shop::{
-    ITEM_ANNOUNCE_ENCHANT, ITEM_ANNOUNCE_EVENT_PARTICIPATE, ITEM_ANNOUNCE_RANDOM_CRAFT,
-    ITEM_ANNOUNCE_SPECIAL_CREATION, LimitCraftRow, ex_item_announce,
+    ITEM_ANNOUNCE_COMPOUND, ITEM_ANNOUNCE_ENCHANT, ITEM_ANNOUNCE_EVENT_PARTICIPATE,
+    ITEM_ANNOUNCE_RANDOM_CRAFT, ITEM_ANNOUNCE_SPECIAL_CREATION, LimitCraftRow, ex_item_announce,
     ex_purchase_limit_craft_item_list, ex_purchase_limit_shop_item_list_new,
     ex_purchase_limit_shop_item_result,
 };

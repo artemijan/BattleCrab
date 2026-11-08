@@ -816,3 +816,27 @@ pub const EX_RESPONSE_BEAUTY_LIST: i16 = 0x138;
 pub const EX_RESPONSE_BEAUTY_REGIST_RESET: i16 = 0x139;
 /// `ExBeautyItemList`.
 pub const EX_BEAUTY_ITEM_LIST: i16 = 0x17C;
+/// `ExEnchantOneOK`.
+pub const EX_ENCHANT_ONE_OK: i16 = 0x16B;
+/// `ExEnchantOneFail`.
+pub const EX_ENCHANT_ONE_FAIL: i16 = 0x16C;
+/// `ExEnchantOneRemoveOK`.
+pub const EX_ENCHANT_ONE_REMOVE_OK: i16 = 0x16D;
+/// `ExEnchantOneRemoveFail`.
+pub const EX_ENCHANT_ONE_REMOVE_FAIL: i16 = 0x16E;
+/// `ExEnchantTwoOK`.
+pub const EX_ENCHANT_TWO_OK: i16 = 0x16F;
+/// `ExEnchantTwoFail`.
+pub const EX_ENCHANT_TWO_FAIL: i16 = 0x170;
+/// `ExEnchantTwoRemoveOK`.
+pub const EX_ENCHANT_TWO_REMOVE_OK: i16 = 0x171;
+/// `ExEnchantTwoRemoveFail`.
+pub const EX_ENCHANT_TWO_REMOVE_FAIL: i16 = 0x172;
+/// `ExEnchantSucess`.
+pub const EX_ENCHANT_SUCCESS: i16 = 0x173;
+/// `ExEnchantFail`.
+pub const EX_ENCHANT_FAIL: i16 = 0x174;
+/// `ExEnchantRetryToPutItemOk`.
+pub const EX_ENCHANT_RETRY_TO_PUT_ITEMS_OK: i16 = 0x175;
+/// `ExEnchantRetryToPutItemFail`.
+pub const EX_ENCHANT_RETRY_TO_PUT_ITEMS_FAIL: i16 = 0x176;

@@ -137,6 +137,9 @@ pub const ITEM_ANNOUNCE_SPECIAL_CREATION: u8 = 3;
 /// `ExItemAnnounce.EVENT_PARTICIPATE`: "obtained from the secret shop".
 pub const ITEM_ANNOUNCE_EVENT_PARTICIPATE: u8 = 5;
 
+/// `ExItemAnnounce.COMPOUND`: "obtained from compound".
+pub const ITEM_ANNOUNCE_COMPOUND: u8 = 8;
+
 /// `ExItemAnnounce` (0xFE:0x201): the server-wide line for a rare item.
 pub fn ex_item_announce(kind: u8, name: &str, item_id: i32, enchant: i32) -> Vec<u8> {
     let mut w = ex(opcodes::EX_ITEM_ANNOUNCE);

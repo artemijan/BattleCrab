@@ -93,6 +93,7 @@ mod combat_tests;
 mod command_channel_tests;
 mod commission_tests;
 mod community_board_tests;
+mod compound_tests;
 mod confuse_tests;
 mod crafting_tests;
 mod crit_damage_tests;
@@ -1031,6 +1032,7 @@ async fn character_create_inserts_into_real_schema() {
         prime_shop: Default::default(),
         appearance: Default::default(),
         beauty_shop: Default::default(),
+        combination_items: Default::default(),
         secondary_auth: Default::default(),
         npc_ai_skills: Default::default(),
         spawn_data: crate::data::SpawnData::empty(),

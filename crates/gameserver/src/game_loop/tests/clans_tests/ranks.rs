@@ -365,7 +365,7 @@ fn clan_level_up_ladder() {
     assert_eq!(adena_of(&world, 3001), 50_000, "150k adena consumed");
     let a_pkts = drain(&mut a_rx);
     let a_sms = ids_after_opcode(&a_pkts, server_packets::opcodes::SYSTEM_MESSAGE);
-    assert!(a_sms.contains(&server_packets::sm_ids::S1_ADENA_DISAPPEARED));
+    assert!(a_sms.contains(&server_packets::sm_ids::YOU_HAVE_SPENT_S1_ADENA));
     assert!(a_sms.contains(&server_packets::sm_ids::YOUR_SP_HAS_DECREASED_BY_S1));
     assert!(a_sms.contains(&server_packets::sm_ids::YOUR_CLAN_S_LEVEL_HAS_INCREASED));
     assert!(

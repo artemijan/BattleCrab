@@ -706,3 +706,17 @@ pub const EX_REQUEST_REGIST_BEAUTY: u16 = 0xCE;
 pub const EX_REQUEST_RESET_BEAUTY: u16 = 0xD0;
 /// `NotifyExitBeautyShop`.
 pub const EX_NOTIFY_EXIT_BEAUTYSHOP: u16 = 0xE4;
+/// `RequestNewEnchantPushOne`.
+pub const EX_ENCHANT_ONE: u16 = 0xF6;
+/// `RequestNewEnchantRemoveOne`.
+pub const EX_ENCHANT_ONE_REMOVE: u16 = 0xF7;
+/// `RequestNewEnchantPushTwo`.
+pub const EX_ENCHANT_TWO: u16 = 0xF8;
+/// `RequestNewEnchantRemoveTwo`.
+pub const EX_ENCHANT_TWO_REMOVE: u16 = 0xF9;
+/// `RequestNewEnchantClose`.
+pub const EX_ENCHANT_CLOSE: u16 = 0xFA;
+/// `RequestNewEnchantTry`.
+pub const EX_ENCHANT_TRY: u16 = 0xFB;
+/// `RequestNewEnchantRetryToPutItems`.
+pub const EX_ENCHANT_RETRY_TO_PUT_ITEMS: u16 = 0xFC;

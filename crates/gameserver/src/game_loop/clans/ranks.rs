@@ -103,7 +103,7 @@ pub(crate) fn handle_increase_clan_level(world: &mut World, client_id: u32, play
         helpers::send_sm_to_player(
             world,
             player_oid,
-            sm_ids::S1_ADENA_DISAPPEARED,
+            sm_ids::YOU_HAVE_SPENT_S1_ADENA,
             &[SmParam::Long(item_count)],
         );
     } else {

@@ -335,7 +335,7 @@ pub(crate) fn handle_request_buy_seed(world: &mut World, client_id: u32, body: &
         send_sm_to_client(
             world,
             client_id,
-            sm_ids::S1_ADENA_DISAPPEARED,
+            sm_ids::YOU_HAVE_SPENT_S1_ADENA,
             &[SmParam::Long(total_price)],
         );
     }

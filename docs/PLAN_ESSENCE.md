@@ -6140,7 +6140,21 @@ re-runs the census line it closes):
      - Quirks kept: the colour is always charged and set even with no hair;
        every change failure answers with the face list; a race without data
        sends nothing where Java throws.
-   - Next: 3u, new enchant (0xF6–0xFC).
+   - 3u. Done (E13.3u, 2026-11-08): the compound window
+     (`game_loop::items::compound`, `data::combination_items_data`).
+     - `CombinationItems.xml` loads in file order (1891 pairs). Requests
+       0xF6–0xFC put the two items in and take them out, close, try and
+       retry. The try rolls the pair's chance, gives the success or failure
+       reward, then takes both items and the commission.
+     - `CompoundRequest` is an item request: `hasItemRequest` and Sayune's
+       `hasRequests` see it. `//reload combination` re-reads the file. SM
+       672 takes its Java name, `YOU_HAVE_SPENT_S1_ADENA`.
+     - Quirks kept: the removes, second push and try answer their busy
+       checks with `ExEnchantOneFail`; a refused second item stays in the
+       request; the reward comes before the takes, and `ExEnchantSucess`
+       answers a failure too.
+     - SKIP(census): the announce leg, as no dist pair announces.
+   - Next: 3v, alchemy (0x102).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

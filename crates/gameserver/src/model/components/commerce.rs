@@ -143,6 +143,18 @@ pub struct ShapeShiftRequest {
     pub extract_oid: i32,
 }
 
+/// An open compound window (Java `CompoundRequest`, an item request). Added
+/// by `RequestNewEnchantPushOne` or `RequestNewEnchantRetryToPutItems`,
+/// removed by the close, a removal that empties it, a refusal or the try.
+/// Object ids, `0` for none.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct CompoundRequest {
+    pub item_one: i32,
+    pub item_two: i32,
+    /// `_isProcessing`, set by the try.
+    pub processing: bool,
+}
+
 /// Java `BlessingItemRequest`: a blessing scroll's window is open. Not an
 /// item request (`isItemRequest` is false), so nothing else checks it.
 #[derive(Component, Debug, Clone, Copy, Default)]

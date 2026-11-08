@@ -14,7 +14,7 @@
 //! a value the `npc` case ignores.
 //!
 //! The types with no data in this port — `characterstyles`,
-//! `combination`, `crystalizable`, `dynamicexprate`, `elementalattribute`,
+//! `crystalizable`, `dynamicexprate`, `elementalattribute`,
 //! `equipmentupgrade`, `petskill`, `raiddropannounce` — and the master handlers
 //! (`effect`, `handler`, compiled in) only answer. `enchant` re-reads the
 //! enchant item data and groups; the item options aren't loaded here.
@@ -259,7 +259,14 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, fu
                 data::collection_data::CollectionData::load_from(&root, &world.data.item_data);
             "Collection data"
         }
-        "combination" => "Combination data",
+        "combination" => {
+            world.data.combination_items =
+                data::combination_items_data::CombinationItemsData::load_from(
+                    &root,
+                    &world.data.item_data,
+                );
+            "Combination data"
+        }
         "config" => {
             world.cfg = crate::config::Config::load_from(&root).combat();
             "Configs"

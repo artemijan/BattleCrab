@@ -195,7 +195,10 @@ fn equip_henna_changes_stats_and_consumes() {
         &out,
         crate::network::user_info::OPCODE_USER_INFO
     ));
-    assert!(has_sm(&out, server_packets::sm_ids::S1_ADENA_DISAPPEARED));
+    assert!(has_sm(
+        &out,
+        server_packets::sm_ids::YOU_HAVE_SPENT_S1_ADENA
+    ));
 }
 
 /// Naming L-Coin as the cost item charges the L-Coin fee instead of adena,

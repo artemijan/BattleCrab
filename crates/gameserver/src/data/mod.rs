@@ -21,6 +21,7 @@ pub mod class_change_data;
 pub mod class_list_data;
 pub(crate) mod client_string_ids;
 pub mod collection_data;
+pub mod combination_items_data;
 pub mod cubic_data;
 pub mod cursed_weapon_data;
 pub mod daily_mission_data;
@@ -314,6 +315,8 @@ pub struct GameData {
     pub appearance: appearance_data::AppearanceData,
     /// The beauty shop — see [`beauty_shop_data`].
     pub beauty_shop: beauty_shop_data::BeautyShopData,
+    /// The compound pairs — see [`combination_items_data`].
+    pub combination_items: combination_items_data::CombinationItemsData,
     /// The second password settings — see [`secondary_auth_data`].
     pub secondary_auth: secondary_auth_data::SecondaryAuthData,
     /// Per-template AI skill buckets — see [`NpcAiSkillIndex`].
@@ -586,6 +589,8 @@ impl GameData {
         let prime_shop = prime_shop_data::PrimeShopData::load_from(file_path, &item_data);
         let appearance = appearance_data::AppearanceData::load_from(file_path, &item_data);
         let beauty_shop = beauty_shop_data::BeautyShopData::load_from(file_path);
+        let combination_items =
+            combination_items_data::CombinationItemsData::load_from(file_path, &item_data);
         let collections = collection_data::CollectionData::load_from(file_path, &item_data);
         let relics = relic_data::RelicData::load_from(file_path, relic_system_enabled);
         let relic_coupons =
@@ -635,6 +640,7 @@ impl GameData {
             prime_shop,
             appearance,
             beauty_shop,
+            combination_items,
             secondary_auth: secondary_auth_data::SecondaryAuthData::load_from(file_path),
             npc_ai_skills,
             spawn_data: SpawnData::load_from(file_path),
@@ -757,6 +763,7 @@ impl GameData {
             prime_shop: Default::default(),
             appearance: Default::default(),
             beauty_shop: Default::default(),
+            combination_items: Default::default(),
             secondary_auth: Default::default(),
             npc_ai_skills: NpcAiSkillIndex::default(),
             spawn_data: SpawnData::empty(),

@@ -607,7 +607,7 @@ pub(crate) fn destroy_item_by_item_id(
                 send_sm_to_client(
                     world,
                     client_id,
-                    sm_ids::S1_ADENA_DISAPPEARED,
+                    sm_ids::YOU_HAVE_SPENT_S1_ADENA,
                     &[SmParam::Long(count)],
                 );
             }
