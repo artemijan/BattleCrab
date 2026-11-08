@@ -24,6 +24,7 @@ mod class_change;
 mod collection;
 mod combat;
 mod command_channel;
+mod commission;
 mod community_board;
 mod cross_event;
 mod daily_mission;
@@ -160,6 +161,7 @@ pub use command_channel::{
     ex_mpcc_party_info_update, ex_mpcc_partymaster_list, ex_mpcc_room_info, ex_mpcc_room_member,
     ex_mpcc_show_party_member_info, ex_multi_party_command_channel_info, ex_open_mpcc,
 };
+pub use commission::ex_close_commission;
 pub use community_board::{radar_control, show_board, show_board_hide};
 pub use cross_event::{
     CrossEventInfo, ex_cross_event_data, ex_cross_event_info, ex_cross_event_normal_reward,

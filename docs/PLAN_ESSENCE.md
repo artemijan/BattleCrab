@@ -6069,7 +6069,16 @@ re-runs the census line it closes):
        - `getBirthdays` is always 0;
        - the day check ANDs the day number with the mask.
      - `Player.setPrimePoints` moved from `//primepoints` to the module.
-   - Next: 3p, commission (0x9B–0xA3).
+   - 3p. Done (E13.3p, 2026-11-08): the commission requests
+     (`game_loop::commerce::commission`).
+     - `isPlayerAllowedToInteract` needs a `CommissionManager` NPC, and the
+       dist has none. So requests 0x9B–0xA3 answer `ExCloseCommission`,
+       except the cancel (0x9E), which does nothing.
+     - The register request first logs and returns for a bad discount or
+       duration type, or a missing voucher or extension item.
+     - SKIP(census): the rest of `ItemCommissionManager` (listing,
+       register, buy, delete, expiry, boot load) cannot run.
+   - Next: 3q, the 2nd password (0xA9–0xAB).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

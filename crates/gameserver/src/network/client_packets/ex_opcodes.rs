@@ -656,3 +656,21 @@ pub const EX_BR_BUY_PRODUCT_REQ: u16 = 0x8C;
 pub const EX_BR_RECENT_PRODUCT_REQ: u16 = 0x8D;
 /// `RequestBRPresentBuyProduct`.
 pub const EX_BR_BUY_PRODUCT_GIFT_REQ: u16 = 0xB6;
+/// `RequestCommissionRegistrableItemList`.
+pub const EX_REQUEST_COMMISSION_ITEM_LIST: u16 = 0x9B;
+/// `RequestCommissionInfo`.
+pub const EX_REQUEST_COMMISSION_INFO: u16 = 0x9C;
+/// `RequestCommissionRegister`.
+pub const EX_REQUEST_COMMISSION_REGISTER: u16 = 0x9D;
+/// `RequestCommissionCancel`.
+pub const EX_REQUEST_COMMISSION_CANCEL: u16 = 0x9E;
+/// `RequestCommissionDelete`.
+pub const EX_REQUEST_COMMISSION_DELETE: u16 = 0x9F;
+/// `RequestCommissionList`.
+pub const EX_REQUEST_COMMISSION_SEARCH: u16 = 0xA0;
+/// `RequestCommissionBuyInfo`.
+pub const EX_REQUEST_COMMISSION_BUY_INFO: u16 = 0xA1;
+/// `RequestCommissionBuyItem`.
+pub const EX_REQUEST_COMMISSION_BUY_ITEM: u16 = 0xA2;
+/// `RequestCommissionRegisteredItem`.
+pub const EX_REQUEST_COMMISSION_REGISTERED_ITEM: u16 = 0xA3;

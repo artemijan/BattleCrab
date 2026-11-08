@@ -790,3 +790,5 @@ pub const EX_SHUTTLE_MOVE: i16 = 0xD1;
 pub const EX_MOVE_TO_LOCATION_IN_SHUTTLE: i16 = 0xD2;
 /// `ExStopMoveInShuttle`.
 pub const EX_STOP_MOVE_LOCATION_IN_SHUTTLE: i16 = 0xD3;
+/// `ExCloseCommission`.
+pub const EX_CLOSE_COMMISSION: i16 = 0x115;

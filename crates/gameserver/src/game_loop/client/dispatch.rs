@@ -704,6 +704,32 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_MOVE_TO_LOCATION_IN_AIRSHIP => {
             crate::game_loop::space::boats::handle_move_in_airship(world, client_id, ex_body)
         }
+        exop::EX_REQUEST_COMMISSION_ITEM_LIST | exop::EX_REQUEST_COMMISSION_REGISTERED_ITEM => {
+            crate::game_loop::commerce::commission::handle_closed_request(
+                world, client_id, ex_body, 0,
+            )
+        }
+        exop::EX_REQUEST_COMMISSION_INFO => {
+            crate::game_loop::commerce::commission::handle_closed_request(
+                world, client_id, ex_body, 4,
+            )
+        }
+        exop::EX_REQUEST_COMMISSION_DELETE
+        | exop::EX_REQUEST_COMMISSION_BUY_INFO
+        | exop::EX_REQUEST_COMMISSION_BUY_ITEM => {
+            crate::game_loop::commerce::commission::handle_closed_request(
+                world, client_id, ex_body, 8,
+            )
+        }
+        exop::EX_REQUEST_COMMISSION_REGISTER => {
+            crate::game_loop::commerce::commission::handle_register(world, client_id, ex_body)
+        }
+        exop::EX_REQUEST_COMMISSION_CANCEL => {
+            crate::game_loop::commerce::commission::handle_cancel(world, client_id)
+        }
+        exop::EX_REQUEST_COMMISSION_SEARCH => {
+            crate::game_loop::commerce::commission::handle_list(world, client_id, ex_body)
+        }
         exop::EX_BR_GAME_POINT_REQ => {
             crate::game_loop::commerce::prime_shop::handle_game_point(world, client_id)
         }

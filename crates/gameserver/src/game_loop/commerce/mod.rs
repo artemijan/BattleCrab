@@ -6,6 +6,7 @@
 //! Inventory mechanics themselves (add, drop, equip, enchant) belong to
 //! [`crate::game_loop::items`]; this module is about the exchange around them.
 
+pub(crate) mod commission;
 pub(in crate::game_loop) mod crafting;
 pub(crate) mod limit_shop;
 pub(crate) mod multisell;
