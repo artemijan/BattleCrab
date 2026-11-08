@@ -144,6 +144,8 @@ pub const FRIEND_ADD_REQUEST_RESULT: u8 = 0x55;
 pub const FRIEND_REMOVE: u8 = 0x57;
 pub const FRIEND_STATUS: u8 = 0x59;
 pub const L2_FRIEND_LIST: u8 = 0x75;
+/// `FriendList` — the mail window's friend roster (class before level).
+pub const FRIEND_LIST: u8 = 0x58;
 pub const L2_FRIEND_SAY: u8 = 0x78;
 pub const FRIEND_ADD_REQUEST: u8 = 0x83;
 pub const PLAY_SOUND: u8 = 0x9E;
@@ -265,6 +267,10 @@ pub const EX_SHOW_FORTRESS_INFO: i16 = 0x15;
 pub const EX_SHOW_AGIT_INFO: i16 = 0x16;
 /// `ExAskCoupleAction` — "X asks you for a couple action".
 pub const EX_ASK_COUPLE_ACTION: i16 = 0xBF;
+/// `ExShowContactList` — the mail window's favourite names.
+pub const EX_SHOW_POST_FRIEND: i16 = 0xD7;
+/// `ExConfirmAddingContact`, sent under `EX_AGITAUCTION_CMD` as Java does.
+pub const EX_AGITAUCTION_CMD: i16 = 0xD5;
 /// `ExShowSeedMapInfo` — the Gracia seeds' states on the map.
 pub const EX_SHOW_SEED_MAP_INFO: i16 = 0xA2;
 /// `ExPostItemFee` — the fee for the items being attached to a letter.

@@ -1699,3 +1699,114 @@ fn seed_map_post_fee_rankers_and_quest_log() {
     );
     assert!(drain(&mut rx).is_empty());
 }
+
+/// The contact list: add (exact, self, unknown, case-blind duplicate),
+/// show, remove (exact name only), and the 0x58 friend list.
+#[test]
+fn the_contact_list_adds_shows_and_removes() {
+    use crate::game_loop::social::contacts;
+    use crate::model::components::social::Contacts;
+    use crate::network::server_packets::sm_ids;
+    let (mut world, _tx, mut db, _l) = test_world();
+    world.cfg.general.allow_mail = true;
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    world.char_ids_by_name.insert("bob".into(), 4002);
+    world.char_ids_by_name.insert("cara".into(), 4003);
+    drain(&mut rx);
+    drain_db(&mut db);
+    let name = |s: &str| {
+        let mut w = commons::network::PacketWriter::new();
+        w.write_string(s);
+        w.into_bytes()
+    };
+    let own = world
+        .objects
+        .get_component::<Player>(&3001)
+        .unwrap()
+        .name
+        .clone();
+    let confirm = |pkts: &[Vec<u8>]| -> Option<i32> {
+        pkts.iter()
+            .find(|p| {
+                p[0] == server_packets::opcodes::EX
+                    && i16::from_le_bytes([p[1], p[2]])
+                        == server_packets::opcodes::EX_AGITAUCTION_CMD
+            })
+            .map(|p| i32::from_le_bytes(p[p.len() - 4..].try_into().unwrap()))
+    };
+
+    contacts::handle_add_contact(&mut world, 1, &name("Bob"));
+    let out = drain(&mut rx);
+    assert!(has_sm(
+        &out,
+        sm_ids::S1_IS_ADDED_TO_YOUR_FAVORITE_CONTACTS_LIST
+    ));
+    assert_eq!(confirm(&out), Some(1));
+    assert!(drain_db(&mut db).iter().any(|c| matches!(
+        c,
+        db::DbCommand::AddContact {
+            char_id: 3001,
+            contact_id: 4002
+        }
+    )));
+
+    for (n, sm) in [
+        (
+            "Bob",
+            sm_ids::THE_CHARACTER_IS_ALREADY_IN_YOUR_FAVORITE_CONTACTS_LIST,
+        ),
+        (
+            "BOB",
+            sm_ids::THE_CHARACTER_IS_ALREADY_IN_YOUR_FAVORITE_CONTACTS_LIST,
+        ),
+        (own.as_str(), sm_ids::YOU_CANNOT_ADD_YOURSELF),
+        ("Nobody", sm_ids::S1_NOT_FOUND_PLEASE_TRY_ANOTHER_NAME),
+    ] {
+        contacts::handle_add_contact(&mut world, 1, &name(n));
+        let out = drain(&mut rx);
+        assert!(has_sm(&out, sm), "{n}");
+        assert_eq!(confirm(&out), Some(0), "{n}");
+    }
+    contacts::handle_add_contact(&mut world, 1, &name("Cara"));
+    drain(&mut rx);
+
+    contacts::handle_show_contact_list(&mut world, 1);
+    let out = drain(&mut rx);
+    let mut r = commons::network::PacketReader::new(&out[0][3..]);
+    assert_eq!(r.read_i32(), Some(2));
+    // "Bob" and "Cara" hash to buckets 4 and 2 of 16: Cara first.
+    assert_eq!(
+        (r.read_string().unwrap(), r.read_string().unwrap()),
+        ("Cara".into(), "Bob".into())
+    );
+
+    contacts::handle_delete_contact(&mut world, 1, &name("bob"));
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::THE_NAME_IS_NOT_CURRENTLY_REGISTERED
+    ));
+    contacts::handle_delete_contact(&mut world, 1, &name("Bob"));
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::S1_IS_REMOVED_FROM_YOUR_FAVORITE_CONTACTS_LIST
+    ));
+    assert_eq!(
+        world.objects.get_component::<Contacts>(&3001).unwrap().0,
+        vec!["Cara".to_string()]
+    );
+    assert!(drain_db(&mut db).iter().any(|c| matches!(
+        c,
+        db::DbCommand::RemoveContact {
+            char_id: 3001,
+            contact_id: 4002
+        }
+    )));
+
+    crate::game_loop::social::friends::handle_friend_list_extended(&mut world, 1);
+    let out = drain(&mut rx);
+    assert_eq!(out[0][0], server_packets::opcodes::FRIEND_LIST);
+
+    world.cfg.general.allow_mail = false;
+    contacts::handle_show_contact_list(&mut world, 1);
+    assert!(drain(&mut rx).is_empty());
+}

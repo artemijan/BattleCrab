@@ -491,6 +491,16 @@ pub enum DbCommand {
     /// `Hero.setDiaryData` — append a `heroes_diary` row (a noble's notable
     /// action, e.g. `ACTION_CASTLE_TAKEN`).
     /// `Hero.saveHeroMessage`: `UPDATE heroes SET message=? WHERE charId=?`.
+    /// `ContactList.add`'s `REPLACE INTO character_contacts`.
+    AddContact {
+        char_id: i32,
+        contact_id: i32,
+    },
+    /// `ContactList.remove`'s `DELETE FROM character_contacts`.
+    RemoveContact {
+        char_id: i32,
+        contact_id: i32,
+    },
     SaveHeroMessage {
         char_id: i32,
         message: String,

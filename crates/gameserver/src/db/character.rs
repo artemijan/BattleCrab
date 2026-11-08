@@ -205,6 +205,8 @@ pub struct CharData {
     /// `character_friends` joined with each friend's character row
     /// (`relation = 0`).
     pub friends: Vec<FriendInfo>,
+    /// `ContactList.restore`'s names (`character_contacts`).
+    pub contacts: Vec<String>,
     /// `character_quests` rows grouped by quest name (Java
     /// `Quest.playerEnter`); only quests with a `<state>` row count.
     pub quests: std::collections::HashMap<String, crate::model::quest::QuestState>,

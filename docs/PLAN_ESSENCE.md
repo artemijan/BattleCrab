@@ -5800,10 +5800,23 @@ re-runs the census line it closes):
        the list is empty.
      - `ai_idle` is split out of `can_make_social_action` for the couple
        check.
-   - Next: 3e, the post contact list (0x84–0x87): `ContactList` restore,
-     add/remove with their checks and `character_contacts` rows,
-     `ExShowContactList`, `ExConfirmAddingContact`, and
-     `RequestExFriendListExtended`'s `FriendList`.
+   - 3e. Done (E13.3e, 2026-11-08): the mail window's contacts.
+     - `ContactList` is restored at load from `character_contacts`. It skips
+       missing characters, the owner, and the owner's own name, and lives in
+       the `Contacts` component.
+     - Add (0x84) runs Java's checks in order: exact duplicate, self, 100
+       cap, name lookup, then the case-blind duplicate. It writes the
+       `REPLACE` row, confirms with `ExConfirmAddingContact` (sent under
+       `EX_AGITAUCTION_CMD`'s id, as Java does), and keeps the name as typed.
+     - Remove (0x85) needs the exact name.
+     - Show (0x86) lists the names in `ConcurrentHashMap` `String.hashCode`
+       bucket order.
+     - `RequestExFriendListExtended` (0x87) sends the 0x58 `FriendList`,
+       class before level.
+     - All four are gated on `AllowMail`.
+   - Next: 3f, friend detail info and the friend/block memos (0x97–0x99),
+     `RequestClanAskJoinByName` (0xBC), inzone waiting time (0xBD), divide
+     adena (0xE9–0xEB) and the target action menu (0x100).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

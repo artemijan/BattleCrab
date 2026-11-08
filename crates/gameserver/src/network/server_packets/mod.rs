@@ -202,8 +202,9 @@ pub use ensoul::{
 pub use equipment_upgrade::ex_show_upgrade_system;
 pub use fishing::{ex_auto_fish_available, ex_fishing_end, ex_fishing_start, ex_user_info_fishing};
 pub use friend::{
-    FriendEntry, block_list, friend_add_request, friend_add_request_result, friend_remove,
-    friend_status, friend_status_mode, l2_friend_list, l2_friend_say,
+    FriendEntry, block_list, ex_confirm_adding_contact, ex_show_contact_list, friend_add_request,
+    friend_add_request_result, friend_list, friend_remove, friend_status, friend_status_mode,
+    l2_friend_list, l2_friend_say,
 };
 pub use games::{ex_cursed_weapon_list, ex_cursed_weapon_location, mon_race_info};
 pub use gm_view::{

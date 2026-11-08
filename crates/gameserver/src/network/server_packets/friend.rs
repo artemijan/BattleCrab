@@ -116,3 +116,43 @@ pub fn l2_friend_say(sender: &str, receiver: &str, message: &str) -> Vec<u8> {
     w.write_string(message);
     w.into_bytes()
 }
+
+/// `serverpackets/friend/FriendList` (0x58): `RequestExFriendListExtended`'s
+/// roster — like `L2FriendList` but class before level and no trailer.
+pub fn friend_list(entries: &[FriendEntry]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::FRIEND_LIST);
+    w.write_i32(entries.len() as i32);
+    for e in entries {
+        w.write_i32(e.char_id);
+        w.write_string(&e.name);
+        w.write_i32(e.online as i32);
+        w.write_i32(if e.online { e.char_id } else { 0 });
+        w.write_i32(e.class_id);
+        w.write_i32(e.level);
+    }
+    w.into_bytes()
+}
+
+/// `ExShowContactList` (0xFE:0xD7): the names.
+pub fn ex_show_contact_list(names: &[String]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_SHOW_POST_FRIEND);
+    w.write_i32(names.len() as i32);
+    for n in names {
+        w.write_string(n);
+    }
+    w.into_bytes()
+}
+
+/// `ExConfirmAddingContact` (0xFE:0xD5, Java's `EX_AGITAUCTION_CMD` id):
+/// the name and whether it was added.
+pub fn ex_confirm_adding_contact(name: &str, added: bool) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_AGITAUCTION_CMD);
+    w.write_string(name);
+    w.write_i32(added as i32);
+    w.into_bytes()
+}

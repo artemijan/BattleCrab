@@ -38,6 +38,11 @@ pub enum RequestKind {
     FakePlayer,
 }
 
+/// Java `ContactList._contacts`: the mail window's favourite names, at most
+/// 100, restored at load.
+#[derive(Component, Debug, Clone, Default)]
+pub struct Contacts(pub Vec<String>);
+
 /// Java `Player._multiSocialAction` / `_multiSocialTarget`: the couple
 /// social this player asked `partner` for, until the answer clears it (only
 /// the answer does, so an unanswered ask stays).

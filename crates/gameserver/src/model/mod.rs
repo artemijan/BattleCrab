@@ -863,6 +863,7 @@ pub struct PlayerData {
     /// Live item reuse stamps; filled on select by
     /// `items::item_reuse::restore`.
     pub item_reuses: components::skills::ItemReuses,
+    pub contacts: components::social::Contacts,
     /// Persisted buffs waiting to be re-applied. Unlike every other field here
     /// this is *not* a component: a buff can only be applied to a character
     /// that is already in the world (it drives stats, the expiry scheduler and

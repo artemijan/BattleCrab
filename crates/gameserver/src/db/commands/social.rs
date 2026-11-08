@@ -398,3 +398,35 @@ pub(super) async fn delete_couple(db: &DatabaseConnection, id: i32) {
             .await,
     );
 }
+
+/// `ContactList.add`: `REPLACE INTO character_contacts` — the row has no
+/// other column, so an existing one is kept as is.
+pub(super) async fn add_contact(db: &DatabaseConnection, char_id: i32, contact_id: i32) {
+    warn_err(
+        entity::character_contacts::Entity::insert(entity::character_contacts::ActiveModel {
+            char_id: Set(char_id),
+            contact_id: Set(contact_id),
+        })
+        .on_conflict(
+            OnConflict::columns([
+                entity::character_contacts::Column::CharId,
+                entity::character_contacts::Column::ContactId,
+            ])
+            .do_nothing()
+            .to_owned(),
+        )
+        .exec_without_returning(db)
+        .await,
+    );
+}
+
+/// `ContactList.remove`.
+pub(super) async fn remove_contact(db: &DatabaseConnection, char_id: i32, contact_id: i32) {
+    warn_err(
+        entity::character_contacts::Entity::delete_many()
+            .filter(entity::character_contacts::Column::CharId.eq(char_id))
+            .filter(entity::character_contacts::Column::ContactId.eq(contact_id))
+            .exec(db)
+            .await,
+    );
+}

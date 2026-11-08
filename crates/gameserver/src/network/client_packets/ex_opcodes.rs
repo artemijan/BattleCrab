@@ -31,6 +31,14 @@ pub const EX_POST_ITEM_FEE: u16 = 0x6D;
 pub const EX_BR_LOAD_EVENT_TOP_RANKERS_REQ: u16 = 0x7B;
 /// `RequestAddExpandQuestAlarm` — a quest's kill counters.
 pub const EX_QUEST_NPC_LOG_LIST: u16 = 0x7D;
+/// `RequestExAddContactToContactList`.
+pub const EX_ADD_POST_FRIEND: u16 = 0x84;
+/// `RequestExDeleteContactFromContactList`.
+pub const EX_DELETE_POST_FRIEND: u16 = 0x85;
+/// `RequestExShowContactList`.
+pub const EX_SHOW_POST_FRIEND: u16 = 0x86;
+/// `RequestExFriendListExtended`.
+pub const EX_FRIEND_LIST_FOR_POSTBOX: u16 = 0x87;
 pub const REQUEST_KEY_MAPPING: u16 = 0x21;
 /// `RequestExRqItemLink` — a reader clicked a shift-clicked item link in a
 /// chat line; the body is that item's object id. Answered with

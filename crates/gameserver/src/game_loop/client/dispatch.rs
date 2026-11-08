@@ -966,6 +966,18 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
                 world, client_id, ex_body,
             )
         }
+        exop::EX_ADD_POST_FRIEND => {
+            crate::game_loop::social::contacts::handle_add_contact(world, client_id, ex_body)
+        }
+        exop::EX_DELETE_POST_FRIEND => {
+            crate::game_loop::social::contacts::handle_delete_contact(world, client_id, ex_body)
+        }
+        exop::EX_SHOW_POST_FRIEND => {
+            crate::game_loop::social::contacts::handle_show_contact_list(world, client_id)
+        }
+        exop::EX_FRIEND_LIST_FOR_POSTBOX => {
+            crate::game_loop::social::friends::handle_friend_list_extended(world, client_id)
+        }
         exop::EX_SHOW_AGIT_INFO => {
             crate::game_loop::clans::hall_auction::handle_all_agit_info(world, client_id)
         }

@@ -161,6 +161,7 @@ async fn char_data_of(
         let shortcuts_by_index = load_shortcuts(db, object_id).await;
         let macros = load_macros(db, object_id).await;
         let friends = load_friends(db, object_id).await;
+        let contacts = load_contacts(db, object_id, &row.char_name).await;
         let quests = load_quests(db, object_id).await;
         let skill_reuses = load_skill_reuses(db, object_id, active_index).await;
         let item_reuses = load_item_reuses(db, object_id).await;
@@ -264,6 +265,7 @@ async fn char_data_of(
             shortcuts_by_index,
             macros,
             friends,
+            contacts,
             quests,
             skill_reuses,
             item_reuses,
@@ -885,6 +887,30 @@ async fn load_friends(db: &DatabaseConnection, owner_id: i32) -> Vec<FriendInfo>
         })
         .collect()
 }
+/// `ContactList.restore`: each `character_contacts` row's name
+/// (`CharInfoTable.getNameById`), skipping a character that is gone, one
+/// with the owner's own name, and the owner.
+async fn load_contacts(db: &DatabaseConnection, owner_id: i32, owner_name: &str) -> Vec<String> {
+    let ids: Vec<i32> = entity::character_contacts::Entity::find()
+        .filter(entity::character_contacts::Column::CharId.eq(owner_id))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|row| row.contact_id)
+        .filter(|&id| id != owner_id)
+        .collect();
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    characters_by_id(db, ids)
+        .await
+        .into_iter()
+        .map(|row| row.char_name)
+        .filter(|name| name != owner_name)
+        .collect()
+}
+
 /// A character's `character_quests` rows grouped by quest name (Java
 /// `Quest.playerEnter`): the `<state>` rows define which quests exist, the
 /// remaining rows fill each one's variable map. Vars for a quest without a

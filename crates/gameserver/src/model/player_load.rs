@@ -225,6 +225,7 @@ impl PlayerData {
                 self.hunt_pass,
                 self.prisoner,
                 self.item_reuses,
+                self.contacts,
             ),
         );
         world.index_player(object_id, region);
@@ -798,6 +799,7 @@ impl Player {
             // tick); empty here keeps the many test callers unchanged.
             reuses: Reuses::default(),
             item_reuses: components::skills::ItemReuses::default(),
+            contacts: components::social::Contacts(c.contacts.clone()),
             // Likewise filled by the select path, via `restore_buffs`.
             pending_buffs: Vec::new(),
             pending_transmogs: c.transmogs.clone(),

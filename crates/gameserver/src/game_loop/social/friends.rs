@@ -59,6 +59,26 @@ pub(crate) fn l2_friend_list_packet(world: &World, friends: &Friends) -> Vec<u8>
     server_packets::l2_friend_list(&entries)
 }
 
+/// `RequestExFriendListExtended` (0xD0:0x87): the 0x58 `FriendList`, with
+/// `AllowMail` on.
+pub(crate) fn handle_friend_list_extended(world: &mut World, client_id: u32) {
+    if !world.cfg.general.allow_mail {
+        return;
+    }
+    let Some(oid) = world.player_oid(client_id) else {
+        return;
+    };
+    let Some(friends) = world.objects.get_component::<Friends>(&oid) else {
+        return;
+    };
+    let entries: Vec<FriendEntry> = friends.0.iter().map(|f| entry_of(world, f)).collect();
+    crate::game_loop::helpers::send_to_client(
+        world,
+        client_id,
+        server_packets::friend_list(&entries),
+    );
+}
+
 // ---------------------------------------------------------------------------
 // Enter / leave world notifications
 // ---------------------------------------------------------------------------
