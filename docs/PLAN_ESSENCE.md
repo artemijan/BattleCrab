@@ -5559,7 +5559,18 @@ re-runs the census line it closes):
        is 0. No bonus moves: Java's `removeAugmentation` then
        `setAugmentation` leaves the old options' effects on a worn item and
        applies none of the new. The item list is sent.
-     - Next: 2d-40, the missing handlers continued (`AdminCamera`).
+     - 2d-40. Done (E13.2d-40, 2026-11-08): `AdminCamera`, new.
+       A missing or non-creature target gets `YOUR_TARGET_CANNOT_BE_FOUND`
+       before anything is read. The part counts are Java's exact
+       `split(" ")` lengths: 12 for `//cam` (ten values read, so the twelfth
+       part is required and ignored), 10 for `//camex`, 12 for `//cam3`. A
+       non-`int` value raises the handler's exception line. `//cam` uses the
+       11-argument `SpecialCamera` constructor, which swaps range and
+       duration, so the range typed goes out as the duration; `//camex` uses
+       the talker constructor, whose duration goes out as 0. The admin
+       copies of Java's `split` (quests, the recall, Aden Lab's, pforge's
+       `;` split) gave way to `commons::util::java_split`.
+     - Next: 2d-41, the missing handlers continued (`AdminElement`).
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

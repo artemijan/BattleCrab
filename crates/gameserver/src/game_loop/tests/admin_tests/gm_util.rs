@@ -472,3 +472,60 @@ fn events_follow_java() {
     assert!(has_admin_html(&pkts));
     assert!(texts(&pkts).is_empty());
 }
+
+/// `AdminCamera`: the creature-target gate, the exact part counts, the
+/// `//cam` range/duration swap and `//camex`'s zero duration.
+#[test]
+fn camera_follows_java() {
+    let (mut world, mut gm_rx, _user) = setup();
+    let ints = |pkt: &[u8]| -> Vec<i32> {
+        pkt[1..]
+            .chunks(4)
+            .map(|c| i32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+            .collect()
+    };
+    let camera =
+        |rx: &mut UnboundedReceiver<bytes::Bytes>| drain(rx).into_iter().find(|p| p[0] == 0xD6);
+
+    gm(&mut world, "admin_cam 1 2 3 4 5 6 7 8 9 10 11");
+    assert_eq!(
+        drain(&mut gm_rx)
+            .iter()
+            .filter(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE)
+            .count(),
+        1,
+        "YOUR_TARGET_CANNOT_BE_FOUND"
+    );
+    world.objects.add_components(
+        &7801,
+        crate::model::components::combat::TargetRef(Some(7802)),
+    );
+
+    gm(&mut world, "admin_cam 1 2 3 4 5 6 7 8 9 10");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec![
+            "Usage: //cam force angle1 angle2 time range duration relYaw relPitch isWide relAngle"
+        ]
+    );
+    gm(&mut world, "admin_cam 1 2 3 4 5 6 7 8 9 x 11");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec![
+            "Exception during execution of  'admin_cam 1 2 3 4 5 6 7 8 9 x 11': java.lang.NumberFormatException: For input string: \"x\""
+        ]
+    );
+    // The twelfth part is required but never read.
+    gm(&mut world, "admin_cam 1 2 3 4 5 6 7 8 9 10 junk");
+    let pkt = camera(&mut gm_rx).expect("SpecialCamera");
+    // range 5 goes out as the duration.
+    assert_eq!(ints(&pkt), vec![7802, 1, 2, 3, 4, 5, 7, 8, 9, 10, 0]);
+
+    gm(&mut world, "admin_camex 1 2 3 4 5 6 7 8 9");
+    let pkt = camera(&mut gm_rx).expect("SpecialCamera");
+    assert_eq!(ints(&pkt), vec![7802, 1, 2, 3, 4, 0, 6, 7, 8, 9, 0]);
+
+    gm(&mut world, "admin_cam3 1 2 3 4 5 6 7 8 9 10 11");
+    let pkt = camera(&mut gm_rx).expect("SpecialCamera");
+    assert_eq!(ints(&pkt), vec![7802, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11]);
+}

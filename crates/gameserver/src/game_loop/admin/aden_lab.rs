@@ -42,7 +42,7 @@ pub(super) fn admin_adenlab(world: &mut World, client_id: u32, gm: i32, full: &s
             send_message(world, client_id, "You need to have selected a player.");
             return;
         };
-        let parts: Vec<&str> = java_split_space(full);
+        let parts: Vec<&str> = commons::util::java_split(full, " ");
         if parts.len() != 2 {
             send_message(
                 world,
@@ -78,14 +78,4 @@ pub(super) fn admin_adenlab(world: &mut World, client_id: u32, gm: i32, full: &s
             );
         }
     }
-}
-
-/// `String.split(" ")`: empty strings between doubled spaces kept, trailing
-/// ones dropped.
-fn java_split_space(s: &str) -> Vec<&str> {
-    let mut parts: Vec<&str> = s.split(' ').collect();
-    while parts.last().is_some_and(|p| p.is_empty()) {
-        parts.pop();
-    }
-    parts
 }

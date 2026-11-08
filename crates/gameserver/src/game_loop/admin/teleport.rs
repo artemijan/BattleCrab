@@ -280,10 +280,7 @@ fn teleport_coords(world: &mut World, object_id: i32, full: &str) -> bool {
 /// `admin_recall `: `command.split(" ")` must give exactly two parts. Java's
 /// `split` drops trailing empty strings but keeps the inner ones.
 fn recall(world: &mut World, client_id: u32, object_id: i32, full: &str) {
-    let mut param: Vec<&str> = full.split(' ').collect();
-    while param.last().is_some_and(|p| p.is_empty()) {
-        param.pop();
-    }
+    let param = commons::util::java_split(full, " ");
     if param.len() != 2 {
         send_sys_message(world, client_id, "Usage: //recall <playername>");
         return;

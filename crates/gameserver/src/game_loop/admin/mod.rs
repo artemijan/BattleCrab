@@ -25,6 +25,7 @@ use crate::world::World;
 mod aden_lab;
 mod augment;
 mod buffs;
+mod camera;
 mod castle;
 mod char_menu;
 mod character;
@@ -671,6 +672,9 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_adenlab_reset"
         | "admin_adenlab_setmax"
         | "admin_adenlab_reload" => aden_lab::admin_adenlab(world, client_id, object_id, full),
+        "admin_cam" | "admin_camex" | "admin_cam3" => {
+            camera::admin_camera(world, client_id, object_id, full)
+        }
         "admin_augment" => augment::admin_augment(world, client_id, object_id, full),
         "admin_forge" => pforge::admin_forge(world, client_id, full),
         "admin_forge_values" => pforge::admin_forge_values(world, client_id, full),

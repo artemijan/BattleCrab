@@ -391,15 +391,6 @@ fn show_values_page(world: &mut World, client_id: u32, opcodes: &[String], forma
     );
 }
 
-/// `String.split(";")`: trailing empty strings are dropped, inner ones kept.
-fn java_split_semicolon(s: &str) -> Vec<String> {
-    let mut parts: Vec<String> = s.split(';').map(str::to_string).collect();
-    while parts.last().is_some_and(String::is_empty) {
-        parts.pop();
-    }
-    parts
-}
-
 /// `//forge_send sc|sb|cs <op1[;op2[;op3]]> [format v1 … vN]`.
 pub(super) fn admin_forge_send(world: &mut World, client_id: u32, gm_oid: i32, full: &str) {
     let Some(rest) = full.strip_prefix("admin_forge_send ") else {
@@ -420,7 +411,10 @@ pub(super) fn admin_forge_send(world: &mut World, client_id: u32, gm_oid: i32, f
         show_send_usage(world, client_id);
         return;
     };
-    let opcodes = java_split_semicolon(op_arg);
+    let opcodes: Vec<String> = commons::util::java_split(op_arg, ";")
+        .into_iter()
+        .map(str::to_string)
+        .collect();
     if !validate_opcodes(&opcodes) {
         send_sys_message(world, client_id, "Invalid op codes!");
         show_send_usage(world, client_id);
@@ -587,13 +581,6 @@ mod tests {
         assert!(parse_double("NaN").is_some_and(f64::is_nan));
         assert_eq!(parse_double("inf"), None);
         assert_eq!(parse_double("nan"), None);
-    }
-
-    #[test]
-    fn semicolon_split_drops_trailing_empties() {
-        assert_eq!(java_split_semicolon("1;2;"), vec!["1", "2"]);
-        assert_eq!(java_split_semicolon("1;;2"), vec!["1", "", "2"]);
-        assert!(java_split_semicolon(";;").is_empty());
     }
 
     #[test]

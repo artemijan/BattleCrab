@@ -50,17 +50,8 @@ enum Menu {
     Custom(String),
 }
 
-/// Java `command.split(" ")`: trailing empty strings dropped, inner ones kept.
-fn java_split(full: &str) -> Vec<&str> {
-    let mut params: Vec<&str> = full.split(' ').collect();
-    while params.len() > 1 && params.last() == Some(&"") {
-        params.pop();
-    }
-    params
-}
-
 pub(super) fn admin_show_quests(world: &mut World, client_id: u32, object_id: i32, full: &str) {
-    let params = java_split(full);
+    let params = commons::util::java_split(full, " ");
     let mut menu = None;
     let target = if params.len() > 1 {
         if params.len() > 2 {
