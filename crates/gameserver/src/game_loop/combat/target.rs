@@ -349,6 +349,59 @@ pub(super) fn is_targeting(world: &World, object_id: i32, other_object_id: i32) 
     current(world, object_id) == Some(other_object_id)
 }
 
+/// Java `obj.isTargetable()`: an NPC or door template's `targetable="false"`
+/// (their constructors' `setTargetable`), the runtime `setTargetable(false)`
+/// flag, and the `UNTARGETABLE` effect (`Creature.isTargetable`).
+fn is_targetable(world: &World, object_id: i32) -> bool {
+    !(npc_template(world, object_id).is_some_and(|t| !t.targetable)
+        || world
+            .objects
+            .get_component::<model::door::Door>(&object_id)
+            .and_then(|d| world.data.door_data.get(d.door_id))
+            .is_some_and(|t| !t.targetable)
+        || world
+            .objects
+            .get_component::<components::player::AdminFlags>(&object_id)
+            .is_some_and(|f| f.untargetable)
+        || crate::game_loop::abnormal::is_untargetable(world, object_id))
+}
+
+/// `RequestTargetActionMenu` (0xD0:0x100): `objectId`, an unread short. The
+/// object is looked for among the player's visible ones (the surrounding
+/// regions, same instance, any kind); one that is targetable and
+/// auto-attackable becomes the target, any other found one is left alone
+/// without an `ActionFailed`. The flood refusal's `ActionFailed` is sent at
+/// the dispatch gate.
+pub(crate) fn handle_target_action_menu(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(object_id) = commons::network::PacketReader::new(body).read_i32() else {
+        return;
+    };
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    if crate::game_loop::abnormal::is_targeting_disabled(world, player) {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+    let visible = object_id != player
+        && helpers::instance_of(world, object_id) == helpers::instance_of(world, player)
+        && crate::game_loop::space::position::region_cell_of(world, player).is_some_and(|r| {
+            world.players_visible_from(r).any(|o| o == object_id)
+                || world.npcs_visible_from(r).contains(&object_id)
+                || world.doors_visible_from(r).contains(&object_id)
+                || world.ground_items_visible_from(r).contains(&object_id)
+                || world.fences_visible_from(r).contains(&object_id)
+                || world.statics_visible_from(r).contains(&object_id)
+        });
+    if !visible {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+    if is_targetable(world, object_id) && is_auto_attackable(world, player, object_id) {
+        set_target(world, client_id, player, Some(object_id));
+    }
+}
+
 pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::combat::Action::read(body) else {
         return;
@@ -386,17 +439,7 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
     // `setTargetable`), the runtime `setTargetable(false)` flag, and the
     // `UNTARGETABLE` effect on the clicked object; `TARGETING_DISABLED` on
     // the clicker.
-    let untargetable = npc_template(world, pkt.object_id).is_some_and(|t| !t.targetable)
-        || world
-            .objects
-            .get_component::<model::door::Door>(&pkt.object_id)
-            .and_then(|d| world.data.door_data.get(d.door_id))
-            .is_some_and(|t| !t.targetable)
-        || world
-            .objects
-            .get_component::<components::player::AdminFlags>(&pkt.object_id)
-            .is_some_and(|f| f.untargetable)
-        || crate::game_loop::abnormal::is_untargetable(world, pkt.object_id)
+    let untargetable = !is_targetable(world, pkt.object_id)
         || crate::game_loop::abnormal::is_targeting_disabled(world, object_id);
     // "Players can't interact with objects in the other instances."
     let other_instance =

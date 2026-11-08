@@ -402,7 +402,7 @@ fn clan_invite_guards_decline_and_accept() {
     clans::handle_request_join_pledge(&mut world, 1, &invite_body(9999, 0));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_HAVE_INVITED_THE_WRONG_TARGET)
+            .contains(&server_packets::sm_ids::THE_TARGET_CANNOT_BE_INVITED)
     );
 
     // Self-invite.
@@ -1016,4 +1016,38 @@ fn pledge_info_reports_residences_and_war() {
     r.read_string().unwrap();
     r.read_i32().unwrap(); // ally crest
     assert_eq!(r.read_i32().unwrap(), 1, "at war");
+}
+
+/// `RequestClanAskJoinByName`: the named online player gets the ask; an
+/// unknown name is the wrong target; a clanless asker is ignored.
+#[test]
+fn clan_invite_by_name() {
+    let (mut world, _db_rx, _link_rx) = quest_test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
+    let mut c_rx = ingame_player(&mut world, 3, 3003, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001]);
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+    let body = |n: &str| {
+        let mut b = name_body(n);
+        b.extend(0i32.to_le_bytes());
+        b
+    };
+
+    clans::handle_clan_ask_join_by_name(&mut world, 1, &body("Nobody"));
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::THE_TARGET_CANNOT_BE_INVITED)
+    );
+    clans::handle_clan_ask_join_by_name(&mut world, 3, &body("P3002"));
+    assert!(drain(&mut c_rx).is_empty());
+    assert!(drain(&mut b_rx).is_empty());
+
+    clans::handle_clan_ask_join_by_name(&mut world, 1, &body("P3002"));
+    assert!(
+        drain(&mut b_rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::ASK_JOIN_PLEDGE)
+    );
 }

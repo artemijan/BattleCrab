@@ -663,3 +663,138 @@ fn same_command_channel_members_cannot_attack_each_other() {
         "turning the key off restores the attack"
     );
 }
+
+fn ex_sub(p: &[u8]) -> Option<i16> {
+    (p[0] == opcodes::EX).then(|| i16::from_le_bytes([p[1], p[2]]))
+}
+
+/// Adena distribution over a command channel: the leader gates, a second
+/// start's silence, a wrong-object divide and a short purse cancelling for
+/// everyone, the split (to every member, rounding kept by the leader), and
+/// the cancel byte.
+#[test]
+fn adena_distribution_over_a_channel() {
+    use crate::game_loop::party::adena_distribution as ad;
+    use crate::model::components::social::AdenaDistribution;
+    let (mut world, ..) = test_world();
+    let mut rxs = two_parties(&mut world);
+    form_channel(&mut world);
+    inventory::add_inventory_item(&mut world, 3001, 57, 1000);
+    for rx in &mut rxs {
+        drain(rx);
+    }
+    let divide = |obj: i32, count: i64| {
+        let mut b = obj.to_le_bytes().to_vec();
+        b.extend(count.to_le_bytes());
+        b
+    };
+    let adena_obj = inventory::carried_item(&world, 3001, 57).unwrap();
+
+    ad::handle_divide_adena_start(&mut world, 3);
+    assert!(has_sm(
+        &drain(&mut rxs[2]),
+        sm_ids::YOU_CANNOT_PROCEED_AS_YOU_ARE_NOT_AN_ALLIANCE_LEADER_OR_PARTY_LEADER
+    ));
+
+    ad::handle_divide_adena_start(&mut world, 1);
+    let out = drain(&mut rxs[0]);
+    assert!(has_sm(&out, sm_ids::ADENA_DISTRIBUTION_HAS_STARTED));
+    assert!(
+        out.iter()
+            .any(|p| ex_sub(p) == Some(opcodes::EX_DIVIDE_ADENA_START))
+    );
+    for (i, oid) in [3002, 3003, 3004].into_iter().enumerate() {
+        assert!(has_sm(
+            &drain(&mut rxs[i + 1]),
+            sm_ids::ADENA_DISTRIBUTION_HAS_STARTED
+        ));
+        assert_eq!(
+            world
+                .objects
+                .get_component::<AdenaDistribution>(&oid)
+                .map(|r| (r.distributor, r.adena_count)),
+            Some((3001, 1000))
+        );
+    }
+    ad::handle_divide_adena_start(&mut world, 1);
+    assert!(drain(&mut rxs[0]).is_empty(), "already open: silent");
+
+    // A member's divide, then a wrong adena object: cancelled for all.
+    ad::handle_divide_adena(&mut world, 2, &divide(adena_obj, 400));
+    for rx in &mut rxs {
+        let out = drain(rx);
+        assert!(has_sm(&out, sm_ids::ADENA_DISTRIBUTION_HAS_BEEN_CANCELLED));
+        assert!(
+            out.iter()
+                .any(|p| ex_sub(p) == Some(opcodes::EX_DIVIDE_ADENA_CANCEL))
+        );
+    }
+    assert!(!world.objects.has_component::<AdenaDistribution>(&3004));
+    ad::handle_divide_adena_start(&mut world, 1);
+    ad::handle_divide_adena(&mut world, 1, &divide(adena_obj + 1, 400));
+    assert!(has_sm(
+        &drain(&mut rxs[3]),
+        sm_ids::ADENA_DISTRIBUTION_HAS_BEEN_CANCELLED
+    ));
+
+    // More than the purse.
+    ad::handle_divide_adena_start(&mut world, 1);
+    drain(&mut rxs[0]);
+    ad::handle_divide_adena(&mut world, 1, &divide(adena_obj, 1001));
+    assert!(has_sm(
+        &drain(&mut rxs[0]),
+        sm_ids::DISTRIBUTION_CANNOT_PROCEED_AS_THERE_IS_INSUFFICIENT_ADENA_FOR_DISTRIBUTION
+    ));
+
+    // The cancel byte acts on 0 only.
+    ad::handle_divide_adena_start(&mut world, 1);
+    for rx in &mut rxs {
+        drain(rx);
+    }
+    ad::handle_divide_adena_cancel(&mut world, 4, &[1]);
+    assert!(world.objects.has_component::<AdenaDistribution>(&3004));
+    ad::handle_divide_adena_cancel(&mut world, 4, &[0]);
+    assert!(!world.objects.has_component::<AdenaDistribution>(&3001));
+    for rx in &mut rxs {
+        drain(rx);
+    }
+
+    // 999 over four: 249 each, the leader keeps the rest.
+    ad::handle_divide_adena_start(&mut world, 1);
+    for rx in &mut rxs {
+        drain(rx);
+    }
+    ad::handle_divide_adena(&mut world, 1, &divide(adena_obj, 999));
+    assert_eq!(adena_of(&world, 3001), 1000 - 996 + 249);
+    for (i, oid) in [3001, 3002, 3003, 3004].into_iter().enumerate() {
+        if oid != 3001 {
+            assert_eq!(adena_of(&world, oid), 249);
+        }
+        let out = drain(&mut rxs[i]);
+        let done = out
+            .iter()
+            .find(|p| ex_sub(p) == Some(opcodes::EX_DIVIDE_ADENA_DONE))
+            .expect("done");
+        let mut r = commons::network::PacketReader::new(&done[3..]);
+        assert_eq!(
+            (
+                r.read_u8(),
+                r.read_u8(),
+                r.read_i32(),
+                r.read_i64(),
+                r.read_i64(),
+                r.read_string().as_deref()
+            ),
+            (
+                Some(u8::from(oid == 3001)),
+                Some(u8::from(oid == 3001)),
+                Some(4),
+                Some(249),
+                Some(999),
+                Some("P3001")
+            ),
+            "{oid}"
+        );
+        assert!(!world.objects.has_component::<AdenaDistribution>(&oid));
+    }
+}

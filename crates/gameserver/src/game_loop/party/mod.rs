@@ -114,6 +114,7 @@ pub(crate) fn broadcast_to_party(
     }
 }
 
+pub(crate) mod adena_distribution;
 pub(crate) mod command_channel;
 pub(crate) mod invite;
 mod loot;

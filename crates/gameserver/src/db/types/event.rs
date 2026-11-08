@@ -106,6 +106,16 @@ pub enum DbEvent {
     /// The reply to [`super::command::DbCommand::LoadOlympiadMyRanking`]:
     /// the noble's place this cycle and last, and its `heroes` row's
     /// `(count, legend_count)`.
+    /// The reply to [`super::command::DbCommand::LoadFriendDetail`]: the
+    /// friend's `(level, classid, clanid, create_date)` if the row exists,
+    /// and the memo row (`Some(None)` for a `NULL` memo, `None` for no row).
+    FriendDetailLoaded {
+        client_id: u32,
+        friend_id: i32,
+        name: String,
+        row: Option<(i32, i32, i32, String)>,
+        memo: Option<Option<String>>,
+    },
     /// The reply to [`super::command::DbCommand::CheckPetName`].
     PetNameChecked {
         client_id: u32,

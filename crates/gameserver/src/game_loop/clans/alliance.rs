@@ -357,7 +357,7 @@ fn check_ally_join_condition(world: &World, requestor_oid: i32, target_oid: i32)
         send_sm_with(
             world,
             requestor_oid,
-            sm_ids::YOU_HAVE_INVITED_THE_WRONG_TARGET,
+            sm_ids::THE_TARGET_CANNOT_BE_INVITED,
             &[],
         );
         return false;
@@ -487,12 +487,7 @@ pub(crate) fn handle_request_join_ally(world: &mut World, client_id: u32, body: 
     };
     if helpers::client_for_player(world, target_oid).is_none() {
         // Essence's THE_TARGET_CANNOT_BE_INVITED, the same id 152.
-        send_sm_with(
-            world,
-            player,
-            sm_ids::YOU_HAVE_INVITED_THE_WRONG_TARGET,
-            &[],
-        );
+        send_sm_with(world, player, sm_ids::THE_TARGET_CANNOT_BE_INVITED, &[]);
         return;
     }
     let clan_id = clan_of_or_zero(world, player);

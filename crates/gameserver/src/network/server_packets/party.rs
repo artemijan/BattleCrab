@@ -252,17 +252,56 @@ pub fn ex_tactical_sign(target: i32, token_id: i32) -> Vec<u8> {
 /// `ExInzoneWaiting` — the `/instancezone` re-enter window: the template id of
 /// the instance the player is standing in (`-1` for the overworld) and one
 /// `(templateId, secondsLeft)` pair per instance still on cooldown. Java's
-/// leading byte is `!hide`, and the command always passes `hide = false`.
-pub fn ex_inzone_waiting(current_template_id: i32, reuse: &[(i32, i32)]) -> Vec<u8> {
+/// leading byte is `!hide`; the `/instancezone` command passes `false`,
+/// `RequestInzoneWaitingTime` (0xD0:0xBD) its own flag.
+pub fn ex_inzone_waiting(current_template_id: i32, reuse: &[(i32, i32)], hide: bool) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EX);
     w.write_i16(opcodes::EX_INZONE_WAITING_INFO);
-    w.write_u8(1); // !hide
+    w.write_u8(u8::from(!hide));
     w.write_i32(current_template_id);
     w.write_i32(reuse.len() as i32);
     for (template_id, seconds) in reuse {
         w.write_i32(*template_id);
         w.write_i32(*seconds);
     }
+    w.into_bytes()
+}
+
+/// `ExDivideAdenaStart` — opens the distribution window.
+pub fn ex_divide_adena_start() -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_DIVIDE_ADENA_START);
+    w.into_bytes()
+}
+
+/// `ExDivideAdenaCancel` — closes it; Java's byte is an unknown 0.
+pub fn ex_divide_adena_cancel() -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_DIVIDE_ADENA_CANCEL);
+    w.write_u8(0);
+    w.into_bytes()
+}
+
+/// `ExDivideAdenaDone` — one member's share.
+pub fn ex_divide_adena_done(
+    is_party_leader: bool,
+    is_cc_leader: bool,
+    adena_count: i64,
+    share: i64,
+    member_count: i32,
+    distributor: &str,
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_DIVIDE_ADENA_DONE);
+    w.write_u8(u8::from(is_party_leader));
+    w.write_u8(u8::from(is_cc_leader));
+    w.write_i32(member_count);
+    w.write_i64(share);
+    w.write_i64(adena_count);
+    w.write_string(distributor);
     w.into_bytes()
 }

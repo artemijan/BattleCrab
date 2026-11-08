@@ -207,12 +207,7 @@ pub(crate) fn handle_request_join_party(world: &mut World, client_id: u32, body:
         return;
     }
     if target == requestor {
-        send_sm_to_player(
-            world,
-            requestor,
-            sm_ids::YOU_HAVE_INVITED_THE_WRONG_TARGET,
-            &[],
-        );
+        send_sm_to_player(world, requestor, sm_ids::THE_TARGET_CANNOT_BE_INVITED, &[]);
         return;
     }
     // Party-ban gate (Java `RequestJoinParty`, G31): a party-banned requestor

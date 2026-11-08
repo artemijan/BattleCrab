@@ -412,3 +412,33 @@ fn forced_attack_never_reaches_an_artefact() {
     handle_attack_request(&mut world, 2, &attack_request_body(NPC_OID));
     assert!(!world.objects.has_component::<Intent>(&3002));
 }
+
+/// `RequestTargetActionMenu`: a visible auto-attackable monster becomes the
+/// target; a visible peaceful player is left alone without `ActionFailed`;
+/// an object out of sight answers `ActionFailed`.
+#[test]
+fn the_target_action_menu_selects_only_attackable_objects() {
+    use crate::network::client_packets::ex_opcodes as exop;
+    let (mut world, ..) = test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let _b_rx = ingame_player(&mut world, 2, 3002, 50, 0, 0);
+    add_test_npc(&mut world, 9001, 20001, "Monster", 3, 100, 0, 0);
+    drain(&mut a_rx);
+    let menu = |oid: i32| {
+        let mut b = oid.to_le_bytes().to_vec();
+        b.extend(0i16.to_le_bytes());
+        ex_packet(exop::EX_TARGET, &b)
+    };
+    let failed = |pkts: &[Vec<u8>]| pkts.iter().any(|p| *p == server_packets::action_failed());
+
+    on_packet(&mut world, 1, menu(3002));
+    assert!(!failed(&drain(&mut a_rx)));
+    assert_eq!(game_loop::combat::target::current(&world, 3001), None);
+
+    on_packet(&mut world, 1, menu(77_777));
+    assert!(failed(&drain(&mut a_rx)));
+
+    on_packet(&mut world, 1, menu(9001));
+    drain(&mut a_rx);
+    assert_eq!(game_loop::combat::target::current(&world, 3001), Some(9001));
+}

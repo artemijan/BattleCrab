@@ -74,8 +74,8 @@ pub(crate) use crests::{
     handle_request_set_ally_crest, handle_request_set_pledge_crest,
 };
 pub(crate) use membership::{
-    add_clan_member, handle_clan_dissolve_task, handle_dissolve_clan, handle_recover_clan,
-    handle_request_answer_join_pledge, handle_request_join_pledge,
+    add_clan_member, handle_clan_ask_join_by_name, handle_clan_dissolve_task, handle_dissolve_clan,
+    handle_recover_clan, handle_request_answer_join_pledge, handle_request_join_pledge,
     handle_request_oust_pledge_member, handle_request_withdrawal_pledge, remove_clan_member,
     schedule_clan_dissolve,
 };

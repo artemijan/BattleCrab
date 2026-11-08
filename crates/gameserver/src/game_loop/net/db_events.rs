@@ -462,6 +462,17 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         DbEvent::CharacterRankingLoaded { lists } => {
             crate::game_loop::upkeep::ranking::on_loaded(world, *lists);
         }
+        DbEvent::FriendDetailLoaded {
+            client_id,
+            friend_id,
+            name,
+            row,
+            memo,
+        } => {
+            crate::game_loop::social::friends::on_friend_detail_loaded(
+                world, client_id, friend_id, name, row, memo,
+            );
+        }
         DbEvent::PetNameChecked {
             client_id,
             pet_oid,

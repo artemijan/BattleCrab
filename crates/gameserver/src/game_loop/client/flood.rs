@@ -232,7 +232,7 @@ pub fn action_for_ex_opcode(sub: u16) -> Option<FloodAction> {
         | exop::REQUEST_REFUND_ITEM
         | exop::REQUEST_REJECT_POST_ATTACHMENT => FloodAction::Transaction,
 
-        exop::REQUEST_EX_ENCHANT_SKILL => FloodAction::PlayerAction,
+        exop::REQUEST_EX_ENCHANT_SKILL | exop::EX_TARGET => FloodAction::PlayerAction,
         exop::REQUEST_INFO_ITEM_AUCTION => FloodAction::ItemAuction,
         exop::REQUEST_SEND_POST => FloodAction::SendMail,
 

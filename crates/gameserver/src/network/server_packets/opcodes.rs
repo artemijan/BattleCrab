@@ -269,6 +269,8 @@ pub const EX_SHOW_AGIT_INFO: i16 = 0x16;
 pub const EX_ASK_COUPLE_ACTION: i16 = 0xBF;
 /// `ExShowContactList` — the mail window's favourite names.
 pub const EX_SHOW_POST_FRIEND: i16 = 0xD7;
+/// `ExFriendDetailInfo` — one friend's card.
+pub const EX_FRIEND_DETAIL_INFO: i16 = 0xEF;
 /// `ExConfirmAddingContact`, sent under `EX_AGITAUCTION_CMD` as Java does.
 pub const EX_AGITAUCTION_CMD: i16 = 0xD5;
 /// `ExShowSeedMapInfo` — the Gracia seeds' states on the map.
@@ -740,3 +742,9 @@ pub const EX_PAYBACK_LIST: i16 = 0x21E;
 pub const EX_PAYBACK_GIVE_REWARD: i16 = 0x21F;
 /// `PaybackUILauncher`.
 pub const EX_PAYBACK_UI_LAUNCHER: i16 = 0x220;
+/// `ExDivideAdenaStart`.
+pub const EX_DIVIDE_ADENA_START: i16 = 0x15E;
+/// `ExDivideAdenaCancel`.
+pub const EX_DIVIDE_ADENA_CANCEL: i16 = 0x15F;
+/// `ExDivideAdenaDone`.
+pub const EX_DIVIDE_ADENA_DONE: i16 = 0x160;

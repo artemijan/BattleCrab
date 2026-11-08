@@ -659,9 +659,36 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
     if let Some(action) = flood::action_for_ex_opcode(sub)
         && !flood::gate(world, client_id, action)
     {
+        // `RequestTargetActionMenu` answers its refusal with `ActionFailed`.
+        if sub == exop::EX_TARGET {
+            crate::game_loop::helpers::send_action_failed(world, client_id);
+        }
         return;
     }
     match sub {
+        exop::EX_JOIN_PLEDGE_BY_NAME => {
+            crate::game_loop::clans::handle_clan_ask_join_by_name(world, client_id, ex_body)
+        }
+        exop::EX_INZONE_WAITING_TIME => {
+            // `_hide = readByte() == 0`.
+            if let (Some(&flag), Some(oid)) = (ex_body.first(), world.player_oid(client_id)) {
+                super::user_commands::send_inzone_waiting(world, client_id, oid, flag == 0);
+            }
+        }
+        exop::EX_DIVIDE_ADENA_START => {
+            crate::game_loop::party::adena_distribution::handle_divide_adena_start(world, client_id)
+        }
+        exop::EX_DIVIDE_ADENA_CANCEL => {
+            crate::game_loop::party::adena_distribution::handle_divide_adena_cancel(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_DIVIDE_ADENA => crate::game_loop::party::adena_distribution::handle_divide_adena(
+            world, client_id, ex_body,
+        ),
+        exop::EX_TARGET => {
+            crate::game_loop::combat::target::handle_target_action_menu(world, client_id, ex_body)
+        }
         exop::REQUEST_CHARACTER_NAME_CREATABLE => {
             lobby::handle_request_character_name_creatable(world, client_id, ex_body)
         }
@@ -974,6 +1001,12 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         }
         exop::EX_SHOW_POST_FRIEND => {
             crate::game_loop::social::contacts::handle_show_contact_list(world, client_id)
+        }
+        exop::EX_FRIEND_DETAIL_INFO => {
+            crate::game_loop::social::friends::handle_friend_detail_info(world, client_id, ex_body)
+        }
+        exop::EX_UPDATE_FRIEND_MEMO | exop::EX_UPDATE_BLOCK_MEMO => {
+            crate::game_loop::social::friends::handle_update_friend_memo(world, client_id, ex_body)
         }
         exop::EX_FRIEND_LIST_FOR_POSTBOX => {
             crate::game_loop::social::friends::handle_friend_list_extended(world, client_id)

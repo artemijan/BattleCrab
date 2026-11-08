@@ -1810,3 +1810,123 @@ fn the_contact_list_adds_shows_and_removes() {
     contacts::handle_show_contact_list(&mut world, 1);
     assert!(drain(&mut rx).is_empty());
 }
+
+/// The friend card: an online friend's live data with the stored memo, the
+/// memo update (tags stripped into the cache, a bypass link cached empty), an
+/// offline friend from the row, and an unknown name's silence. Plus the
+/// inzone window's hide byte.
+#[test]
+fn friend_card_memos_and_inzone_hide() {
+    use crate::game_loop::social::friends;
+    use crate::network::client_packets::ex_opcodes as exop;
+    let (mut world, _tx, mut db, _l) = test_world();
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let _b = ingame_player(&mut world, 2, 3002, 0, 0, 0);
+    world.char_ids_by_name.insert("p3002".into(), 3002);
+    drain(&mut rx);
+    drain_db(&mut db);
+    let strs = |v: &[&str]| {
+        let mut w = commons::network::PacketWriter::new();
+        for s in v {
+            w.write_string(s);
+        }
+        w.into_bytes()
+    };
+    // (online, friend id, level, month, day, memo)
+    let card = |pkts: &[Vec<u8>]| {
+        let p = &pkts[0];
+        let mut r = commons::network::PacketReader::new(&p[3..]);
+        assert_eq!(r.read_i32(), Some(3001));
+        r.read_string();
+        let online = r.read_i32().unwrap();
+        let id = r.read_i32().unwrap();
+        let level = r.read_i16().unwrap();
+        r.read_i16();
+        r.read_i32();
+        r.read_i32();
+        r.read_string();
+        r.read_i32();
+        r.read_i32();
+        r.read_string();
+        let (m, d) = (r.read_u8().unwrap(), r.read_u8().unwrap());
+        assert_eq!(r.read_i32(), Some(-1));
+        (online, id, level, m, d, r.read_string().unwrap())
+    };
+    world
+        .objects
+        .get_component_mut::<Player>(&3002)
+        .unwrap()
+        .create_date = "2021-11-05".into();
+
+    friends::handle_friend_detail_info(&mut world, 1, &strs(&["P3002"]));
+    assert!(drain_db(&mut db).iter().any(|c| matches!(
+        c,
+        db::DbCommand::LoadFriendDetail {
+            owner_id: 3001,
+            friend_id: 3002,
+            ..
+        }
+    )));
+    friends::on_friend_detail_loaded(
+        &mut world,
+        1,
+        3002,
+        "P3002".into(),
+        None,
+        Some(Some("old".into())),
+    );
+    let (online, id, _, m, d, memo) = card(&drain(&mut rx));
+    assert_eq!((online, id, m, d, memo.as_str()), (1, 3002, 11, 5, "old"));
+
+    friends::handle_update_friend_memo(&mut world, 1, &strs(&["P3002", "<b>hi</b>"]));
+    assert!(drain_db(&mut db).iter().any(|c| matches!(
+        c,
+        db::DbCommand::UpdateFriendMemo { owner_id: 3001, friend_id: 3002, memo } if memo == "<b>hi</b>"
+    )));
+    friends::on_friend_detail_loaded(
+        &mut world,
+        1,
+        3002,
+        "P3002".into(),
+        None,
+        Some(Some("old".into())),
+    );
+    assert_eq!(card(&drain(&mut rx)).5, "hi");
+
+    on_packet(
+        &mut world,
+        1,
+        ex_request(
+            exop::EX_UPDATE_BLOCK_MEMO,
+            &strs(&["P3002", "<a action=\"bypass x\">"]),
+        ),
+    );
+    friends::on_friend_detail_loaded(&mut world, 1, 3002, "P3002".into(), None, None);
+    assert_eq!(card(&drain(&mut rx)).5, "");
+
+    friends::on_friend_detail_loaded(
+        &mut world,
+        1,
+        4009,
+        "Gone".into(),
+        Some((52, 10, 0, "2020-03-07".into())),
+        None,
+    );
+    assert_eq!(card(&drain(&mut rx)), (0, 4009, 52, 3, 7, String::new()));
+    friends::on_friend_detail_loaded(&mut world, 1, -1, "Nobody".into(), None, None);
+    assert!(drain(&mut rx).is_empty());
+
+    for (flag, shown) in [(0u8, 0u8), (1, 1)] {
+        on_packet(
+            &mut world,
+            1,
+            ex_request(exop::EX_INZONE_WAITING_TIME, &[flag]),
+        );
+        let out = drain(&mut rx);
+        assert_eq!(
+            i16::from_le_bytes([out[0][1], out[0][2]]),
+            server_packets::opcodes::EX_INZONE_WAITING_INFO
+        );
+        assert_eq!(out[0][3], shown, "hide = byte == 0");
+    }
+}

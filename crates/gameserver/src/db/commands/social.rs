@@ -430,3 +430,60 @@ pub(super) async fn remove_contact(db: &DatabaseConnection, char_id: i32, contac
             .await,
     );
 }
+
+/// `ExFriendDetailInfo`'s `CharInfoTable` reads (`getLevelById`,
+/// `getClassIdById`, `getClanIdById`, `getCharacterCreationDate`) and
+/// `getFriendMemo`'s `SELECT memo FROM character_friends`.
+pub(super) async fn load_friend_detail(
+    db: &DatabaseConnection,
+    event_tx: &EventTx,
+    (client_id, owner_id, friend_id): (u32, i32, i32),
+    name: String,
+) {
+    let row = entity::characters::Entity::find_by_id(friend_id)
+        .one(db)
+        .await
+        .ok()
+        .flatten()
+        .map(|c| {
+            (
+                c.level.unwrap_or(0),
+                c.classid.unwrap_or(0),
+                c.clanid.unwrap_or(0),
+                c.create_date,
+            )
+        });
+    let memo = entity::character_friends::Entity::find()
+        .filter(entity::character_friends::Column::CharId.eq(owner_id))
+        .filter(entity::character_friends::Column::FriendId.eq(friend_id))
+        .one(db)
+        .await
+        .ok()
+        .flatten()
+        .map(|f| f.memo);
+    let _ = event_tx.send(DbEvent::FriendDetailLoaded {
+        client_id,
+        friend_id,
+        name,
+        row,
+        memo,
+    });
+}
+
+/// `Player.updateFriendMemo`'s write: the memo as sent (the cache gets the
+/// cleaned one).
+pub(super) async fn update_friend_memo(
+    db: &DatabaseConnection,
+    owner_id: i32,
+    friend_id: i32,
+    memo: String,
+) {
+    warn_err(
+        entity::character_friends::Entity::update_many()
+            .col_expr(entity::character_friends::Column::Memo, Some(memo).into())
+            .filter(entity::character_friends::Column::CharId.eq(owner_id))
+            .filter(entity::character_friends::Column::FriendId.eq(friend_id))
+            .exec(db)
+            .await,
+    );
+}

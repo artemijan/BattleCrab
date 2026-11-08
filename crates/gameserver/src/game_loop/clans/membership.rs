@@ -69,7 +69,7 @@ fn check_clan_join_condition(
         send_sm_with(
             world,
             requestor_oid,
-            sm_ids::YOU_HAVE_INVITED_THE_WRONG_TARGET,
+            sm_ids::THE_TARGET_CANNOT_BE_INVITED,
             &[],
         );
         return false;
@@ -210,14 +210,40 @@ pub(crate) fn handle_request_join_pledge(world: &mut World, client_id: u32, body
     }
     // Java resolves the target through `World.getPlayer(objectId)` (online only).
     if client_for_player(world, target_oid).is_none() {
-        send_sm_with(
-            world,
-            player,
-            sm_ids::YOU_HAVE_INVITED_THE_WRONG_TARGET,
-            &[],
-        );
+        send_sm_with(world, player, sm_ids::THE_TARGET_CANNOT_BE_INVITED, &[]);
         return;
     }
+    invite_to_pledge(world, player, clan_id, target_oid, pledge_type);
+}
+
+/// `RequestClanAskJoinByName` (0xD0:0xBC): `name`, `pledgeType`. Unlike the
+/// by-target request there is no fake player branch and no separate
+/// "not online" message: an unknown name is `checkClanJoinCondition`'s
+/// null target (152, after the privilege check).
+pub(crate) fn handle_clan_ask_join_by_name(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let mut r = PacketReader::new(body);
+    let (Some(name), Some(pledge_type)) = (r.read_string(), r.read_i32()) else {
+        return;
+    };
+    let clan_id = clan_of_or_zero(world, player);
+    if clan_id == 0 {
+        return;
+    }
+    let target_oid = crate::game_loop::social::chat::player_by_name(world, &name).unwrap_or(-1);
+    invite_to_pledge(world, player, clan_id, target_oid, pledge_type);
+}
+
+/// The shared tail: `checkClanJoinCondition`, `setRequest`, `AskJoinPledge`.
+fn invite_to_pledge(
+    world: &mut World,
+    player: i32,
+    clan_id: i32,
+    target_oid: i32,
+    pledge_type: i32,
+) {
     if !check_clan_join_condition(world, player, target_oid, pledge_type) {
         return;
     }

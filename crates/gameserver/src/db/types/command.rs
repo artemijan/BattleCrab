@@ -491,6 +491,22 @@ pub enum DbCommand {
     /// `Hero.setDiaryData` — append a `heroes_diary` row (a noble's notable
     /// action, e.g. `ACTION_CASTLE_TAKEN`).
     /// `Hero.saveHeroMessage`: `UPDATE heroes SET message=? WHERE charId=?`.
+    /// `ExFriendDetailInfo`'s reads: the friend's `characters` row (level,
+    /// class, clan, create date) and the owner's `character_friends.memo`
+    /// for them. Replies with
+    /// [`super::event::DbEvent::FriendDetailLoaded`].
+    LoadFriendDetail {
+        client_id: u32,
+        owner_id: i32,
+        friend_id: i32,
+        name: String,
+    },
+    /// `Player.updateFriendMemo`'s `UPDATE character_friends SET memo=?`.
+    UpdateFriendMemo {
+        owner_id: i32,
+        friend_id: i32,
+        memo: String,
+    },
     /// `ContactList.add`'s `REPLACE INTO character_contacts`.
     AddContact {
         char_id: i32,

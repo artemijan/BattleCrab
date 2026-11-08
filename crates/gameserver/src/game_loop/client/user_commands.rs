@@ -75,7 +75,7 @@ pub(crate) fn handle_bypass_user_cmd(world: &mut World, client_id: u32, body: &[
         USER_CMD_CLAN_WAR_ATTACK | USER_CMD_CLAN_WAR_UNDER_ATTACK => {
             clan_wars_list(world, client_id, object_id, command_id)
         }
-        USER_CMD_INSTANCE_ZONE => instance_zone(world, client_id, object_id),
+        USER_CMD_INSTANCE_ZONE => send_inzone_waiting(world, client_id, object_id, false),
         USER_CMD_CHANNEL_DELETE => channel_delete(world, client_id, object_id),
         USER_CMD_CHANNEL_LEAVE => channel_leave(world, client_id, object_id),
         USER_CMD_CHANNEL_INFO => channel_info(world, client_id, object_id),
@@ -353,8 +353,9 @@ fn clan_wars_list(world: &World, client_id: u32, object_id: i32, command_id: i32
 
 /// Port of `usercommandhandlers/InstanceZone.java` — `ExInzoneWaiting`, the
 /// instance re-enter window: the current instance's template and every live
-/// re-entry penalty, in seconds left.
-fn instance_zone(world: &mut World, client_id: u32, object_id: i32) {
+/// re-entry penalty, in seconds left. `RequestInzoneWaitingTime` (0xD0:0xBD)
+/// sends the same with its `hide` byte (`readByte() == 0`).
+pub(crate) fn send_inzone_waiting(world: &mut World, client_id: u32, object_id: i32, hide: bool) {
     // Java `InstanceManager.getPlayerInstance(player, false).getTemplateId()`;
     // -1 when the player is in the overworld.
     let instance_id = helpers::instance_of(world, object_id);
@@ -373,7 +374,7 @@ fn instance_zone(world: &mut World, client_id: u32, object_id: i32) {
     helpers::send_to_client(
         world,
         client_id,
-        server_packets::ex_inzone_waiting(template_id, &times),
+        server_packets::ex_inzone_waiting(template_id, &times, hide),
     );
 }
 

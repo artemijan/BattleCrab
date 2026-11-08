@@ -136,3 +136,14 @@ pub struct Quests(pub HashMap<String, crate::model::quest::QuestState>);
 /// cancelling (Java's `QuestTimer.cancel`). Not persisted, like Java.
 #[derive(Component, Debug, Clone, Default)]
 pub struct QuestTimerSeqs(pub HashMap<(&'static str, String), u64>);
+
+/// Java `AdenaDistributionRequest`, one per participant: who opened the
+/// window, the members it opened for, and the distributor's adena instance
+/// and count at the time. No timeout is ever scheduled for it.
+#[derive(Component, Debug, Clone, PartialEq, Eq)]
+pub struct AdenaDistribution {
+    pub distributor: i32,
+    pub players: Vec<i32>,
+    pub adena_object_id: i32,
+    pub adena_count: i64,
+}

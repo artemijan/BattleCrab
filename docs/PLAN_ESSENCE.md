@@ -5814,9 +5814,41 @@ re-runs the census line it closes):
      - `RequestExFriendListExtended` (0x87) sends the 0x58 `FriendList`,
        class before level.
      - All four are gated on `AllowMail`.
-   - Next: 3f, friend detail info and the friend/block memos (0x97–0x99),
-     `RequestClanAskJoinByName` (0xBC), inzone waiting time (0xBD), divide
-     adena (0xE9–0xEB) and the target action menu (0x100).
+   - 3f. Done (E13.3f, 2026-11-08): friend card, join by name, inzone,
+     divide adena, target menu.
+     - `RequestFriendDetailInfo` (0x97) sends `ExFriendDetailInfo`. It uses
+       an online player's live data, otherwise one `LoadFriendDetail` read of
+       the row. The memo cache (`World.friend_memos`) is checked first.
+       Online means a client, not an offline trader, and not offline play.
+       An unknown name sends nothing, because Java's write throws.
+     - `RequestUpdateFriendMemo` (0x98) and `RequestBlockMemo` (0x99) both
+       update the friend memo, as Java does:
+       - a memo over 50 units is not stored, but the card is still sent;
+       - tags are stripped in the cache;
+       - a memo naming both "action" and "bypass" is cached empty.
+     - `RequestClanAskJoinByName` (0xBC) shares `invite_to_pledge` with
+       `RequestJoinPledge`. SM 152 is renamed `THE_TARGET_CANNOT_BE_INVITED`.
+     - `RequestInzoneWaitingTime` (0xBD) sends the `/instancezone` window
+       with Java's `hide = byte == 0`. The `InstanceZoneInfo` action is
+       registered in Java but no ActionData row reaches it.
+     - Divide adena (0xE9–0xEB) adds the `AdenaDistribution` component. The
+       module doc lists Java's quirks:
+       - a second start returns silently;
+       - a divide from a non-distributor cancels for everyone;
+       - the split goes to the current members;
+       - only a shrunk member list cancels;
+       - the cancel acts on byte 0;
+       - there is no timeout.
+     - `RequestTargetActionMenu` (0x100) is a PlayerAction flood row; the
+       refusal sends `ActionFailed` at the gate. The object is looked up in
+       the region neighbourhood. A visible, targetable, auto-attackable
+       object becomes the target; another visible object is left alone; an
+       unseen one gets `ActionFailed`. `is_targetable` is split out of
+       `handle_action`.
+   - Next: 3g, the small singletons: PC café coupon (0x19), premium items
+     (0x4F), crystallize estimate/cancel (0x91/0x92), create pledge (0x14F),
+     interact modify (0x161), open html (0x166), multisell list (0x1A1) and
+     the item announce setting (0x1A2).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

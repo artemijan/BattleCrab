@@ -451,6 +451,20 @@ pub(crate) async fn run(
             DbCommand::RemoveNobleStats { char_id } => {
                 olympiad::remove_noble_stats(&db, char_id).await
             }
+            DbCommand::LoadFriendDetail {
+                client_id,
+                owner_id,
+                friend_id,
+                name,
+            } => {
+                social::load_friend_detail(&db, &event_tx, (client_id, owner_id, friend_id), name)
+                    .await
+            }
+            DbCommand::UpdateFriendMemo {
+                owner_id,
+                friend_id,
+                memo,
+            } => social::update_friend_memo(&db, owner_id, friend_id, memo).await,
             DbCommand::AddContact {
                 char_id,
                 contact_id,

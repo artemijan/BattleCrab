@@ -80,6 +80,183 @@ pub(crate) fn handle_friend_list_extended(world: &mut World, client_id: u32) {
 }
 
 // ---------------------------------------------------------------------------
+// The friend card (`ExFriendDetailInfo`) and its memo
+// ---------------------------------------------------------------------------
+//
+// Java reads `CharInfoTable`, which answers a stored character from its
+// caches or the database on the spot. Here the card waits on one
+// `LoadFriendDetail` read of the friend's row and memo row; the memo cache
+// (`World.friend_memos`, Java's `_memos`) is consulted first, as Java does,
+// so a memo set on someone who is no friend (an `UPDATE` of no row) still
+// shows from the cache until a restart. An unknown name's card is never
+// sent: Java's creation date is `null` there and the write throws.
+
+/// `RequestFriendDetailInfo` (0xD0:0x97): `name`.
+pub(crate) fn handle_friend_detail_info(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(name) = commons::network::PacketReader::new(body).read_string() else {
+        return;
+    };
+    request_friend_detail(world, client_id, name);
+}
+
+fn request_friend_detail(world: &mut World, client_id: u32, name: String) {
+    let Some(owner_id) = world.player_oid(client_id) else {
+        return;
+    };
+    let friend_id = crate::game_loop::social::chat::player_by_name(world, &name)
+        .or_else(|| crate::game_loop::mail::char_id_by_name(world, &name))
+        .unwrap_or(-1);
+    let _ = world.db.send(crate::db::DbCommand::LoadFriendDetail {
+        client_id,
+        owner_id,
+        friend_id,
+        name,
+    });
+}
+
+/// `RequestUpdateFriendMemo` / `RequestBlockMemo`: `name`, `memo`. Over 50
+/// units nothing is stored, but the card is still sent.
+pub(crate) fn handle_update_friend_memo(world: &mut World, client_id: u32, body: &[u8]) {
+    let mut r = commons::network::PacketReader::new(body);
+    let (Some(name), Some(memo)) = (r.read_string(), r.read_string()) else {
+        return;
+    };
+    let Some(owner_id) = world.player_oid(client_id) else {
+        return;
+    };
+    if memo.encode_utf16().count() <= 50 {
+        let friend_id = crate::game_loop::mail::char_id_by_name(world, &name).unwrap_or(-1);
+        let _ = world.db.send(crate::db::DbCommand::UpdateFriendMemo {
+            owner_id,
+            friend_id,
+            memo: memo.clone(),
+        });
+        set_friend_memo(world, owner_id, friend_id, &memo);
+    }
+    request_friend_detail(world, client_id, name);
+}
+
+/// `CharInfoTable.setFriendMemo`: a memo naming both "action" and "bypass"
+/// is cached empty, any other with its tags stripped.
+fn set_friend_memo(world: &mut World, owner_id: i32, friend_id: i32, memo: &str) {
+    static TAGS: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new("<.*?>").expect("tag pattern"));
+    let lower = memo.to_lowercase();
+    let text = if lower.contains("action") && lower.contains("bypass") {
+        String::new()
+    } else {
+        TAGS.replace_all(memo, "").into_owned()
+    };
+    world
+        .friend_memos
+        .entry(owner_id)
+        .or_default()
+        .insert(friend_id, text);
+}
+
+/// `CharInfoTable.getFriendMemo`: the cached memo, else the row's (cached,
+/// `NULL` as ""), else "" cached for next time.
+fn friend_memo(
+    world: &mut World,
+    owner_id: i32,
+    friend_id: i32,
+    row: Option<Option<String>>,
+) -> String {
+    let memos = world.friend_memos.entry(owner_id).or_default();
+    if let Some(m) = memos.get(&friend_id) {
+        return m.clone();
+    }
+    let memo = row.flatten().unwrap_or_default();
+    memos.insert(friend_id, memo.clone());
+    memo
+}
+
+/// `createDate`'s month and day from `YYYY-MM-DD`.
+fn month_day(date: &str) -> Option<(u8, u8)> {
+    let mut parts = date.split('-').skip(1);
+    Some((
+        parts.next()?.parse().ok()?,
+        parts.next()?.get(..2)?.parse().ok()?,
+    ))
+}
+
+/// The rest of `new ExFriendDetailInfo(player, name)` once the read answers.
+pub(crate) fn on_friend_detail_loaded(
+    world: &mut World,
+    client_id: u32,
+    friend_id: i32,
+    name: String,
+    row: Option<(i32, i32, i32, String)>,
+    memo_row: Option<Option<String>>,
+) {
+    let Some(owner_id) = world.player_oid(client_id) else {
+        return;
+    };
+    let clan_view = |world: &World, clan_id: i32| {
+        world.clans.get(&clan_id).map_or_else(
+            || (0, 0, String::new(), 0, 0, String::new()),
+            |c| {
+                (
+                    c.id,
+                    c.crest_id,
+                    c.name.clone(),
+                    c.ally_id,
+                    c.ally_crest_id,
+                    c.ally_name.clone(),
+                )
+            },
+        )
+    };
+    let live = crate::game_loop::social::chat::player_by_name(world, &name).and_then(|oid| {
+        let p = world.objects.get_component::<Player>(&oid)?;
+        // `isOnlineInt() == 1`: a client, not detached or restored offline.
+        let online = client_for_player(world, oid).is_some()
+            && !world.offline_traders.contains_key(&oid)
+            && p.offline_play.is_none();
+        Some((
+            oid,
+            p.level,
+            p.class_id,
+            p.clan_id,
+            p.create_date.clone(),
+            online,
+        ))
+    });
+    let (friend_id, level, class_id, clan_id, create_date, online) = match live {
+        Some(l) => l,
+        None => {
+            let Some((level, class_id, clan_id, date)) = row else {
+                return;
+            };
+            (friend_id, level, class_id, clan_id, date, false)
+        }
+    };
+    let Some(created) = month_day(&create_date) else {
+        return;
+    };
+    let (clan_id, clan_crest_id, clan_name, ally_id, ally_crest_id, ally_name) =
+        clan_view(world, clan_id);
+    let memo = friend_memo(world, owner_id, friend_id, memo_row);
+    let pkt = server_packets::ex_friend_detail_info(&server_packets::FriendDetail {
+        owner_id,
+        name,
+        online,
+        friend_id,
+        level,
+        class_id,
+        clan_id,
+        clan_crest_id,
+        clan_name,
+        ally_id,
+        ally_crest_id,
+        ally_name,
+        created,
+        memo,
+    });
+    crate::game_loop::helpers::send_to_client(world, client_id, pkt);
+}
+
+// ---------------------------------------------------------------------------
 // Enter / leave world notifications
 // ---------------------------------------------------------------------------
 

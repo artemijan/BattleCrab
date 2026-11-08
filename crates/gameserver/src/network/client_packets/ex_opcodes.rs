@@ -39,6 +39,24 @@ pub const EX_DELETE_POST_FRIEND: u16 = 0x85;
 pub const EX_SHOW_POST_FRIEND: u16 = 0x86;
 /// `RequestExFriendListExtended`.
 pub const EX_FRIEND_LIST_FOR_POSTBOX: u16 = 0x87;
+/// `RequestFriendDetailInfo`.
+pub const EX_FRIEND_DETAIL_INFO: u16 = 0x97;
+/// `RequestUpdateFriendMemo`.
+pub const EX_UPDATE_FRIEND_MEMO: u16 = 0x98;
+/// `RequestBlockMemo` — Java runs the friend memo update.
+pub const EX_UPDATE_BLOCK_MEMO: u16 = 0x99;
+/// `RequestClanAskJoinByName`.
+pub const EX_JOIN_PLEDGE_BY_NAME: u16 = 0xBC;
+/// `RequestInzoneWaitingTime` — `0` hides the window.
+pub const EX_INZONE_WAITING_TIME: u16 = 0xBD;
+/// `RequestDivideAdenaStart`.
+pub const EX_DIVIDE_ADENA_START: u16 = 0xE9;
+/// `RequestDivideAdenaCancel`.
+pub const EX_DIVIDE_ADENA_CANCEL: u16 = 0xEA;
+/// `RequestDivideAdena`.
+pub const EX_DIVIDE_ADENA: u16 = 0xEB;
+/// `RequestTargetActionMenu`.
+pub const EX_TARGET: u16 = 0x100;
 pub const REQUEST_KEY_MAPPING: u16 = 0x21;
 /// `RequestExRqItemLink` — a reader clicked a shift-clicked item link in a
 /// chat line; the body is that item's object id. Answered with
