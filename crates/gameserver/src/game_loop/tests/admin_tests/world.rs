@@ -1394,3 +1394,70 @@ fn admin_login_follows_java() {
         ]
     );
 }
+
+/// Java's five clauses: only types keeping `Npc.getHtmlPath` fall back to
+/// `npcdefault.htm`; the `Merchant` subclasses are judged by `merchant/`;
+/// the village masters, `FriendlyNpc` and `SchemeBuffer` are never reported.
+/// `//next_missing_html` takes the first offender in `_allObjects` bucket
+/// order, not the lowest npc id.
+#[test]
+fn missing_htmls_follow_javas_class_clauses_and_map_order() {
+    let (mut world, ..) = admin_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
+    add_test_npc(&mut world, 7020, 90531, "Teleporter", 20, 100, 0, 0);
+    add_test_npc(
+        &mut world,
+        7021,
+        90532,
+        "VillageMasterFighter",
+        20,
+        100,
+        0,
+        0,
+    );
+    add_test_npc(&mut world, 7022, 90533, "FriendlyNpc", 20, 100, 0, 0);
+    add_test_npc(&mut world, 7023, 90534, "SchemeBuffer", 20, 100, 0, 0);
+    add_test_npc(&mut world, 7024, 90535, "PetManager", 20, 100, 0, 0);
+    let found: Vec<i32> = admin::missing_htmls::scan_for_test(&mut world, None)
+        .into_iter()
+        .map(|(id, ..)| id)
+        .collect();
+    assert!(
+        found.contains(&90531) && found.contains(&90535),
+        "{found:?}"
+    );
+    for never in [90532, 90533, 90534] {
+        assert!(!found.contains(&never), "{never}: {found:?}");
+    }
+
+    // Object 4096 sits in bucket 0 and 4097 in bucket 1 for any table up to
+    // 4096 slots, so the higher npc id on 4096 is visited first.
+    let (mut world, ..) = admin_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
+    let mut gm_rx = ingame_player_access(&mut world, 1, 7801, 100);
+    add_test_npc(&mut world, 4097, 90541, "Folk", 20, 3000, 0, 0);
+    add_test_npc(&mut world, 4096, 90542, "Folk", 20, 6000, 0, 0);
+    drain(&mut gm_rx);
+    crate::game_loop::admin::use_admin_command(&mut world, 1, "admin_next_missing_html", false);
+    let texts: Vec<String> = drain(&mut gm_rx)
+        .iter()
+        .filter_map(|p| system_message_text(p))
+        .collect();
+    assert_eq!(texts, vec!["NPC 90542 does not have a default html."]);
+    let x = world.objects.get_component::<Position>(&7801).unwrap().x;
+    assert_eq!(x, 6000);
+
+    // The reports still sort by id.
+    crate::game_loop::admin::use_admin_command(&mut world, 1, "admin_world_missing_htmls", false);
+    let texts: Vec<String> = drain(&mut gm_rx)
+        .iter()
+        .filter_map(|p| system_message_text(p))
+        .collect();
+    let pos = |id: i32| {
+        texts
+            .iter()
+            .position(|t| t == &format!("NPC {id} does not have a default html."))
+            .unwrap()
+    };
+    assert!(pos(90541) < pos(90542));
+}

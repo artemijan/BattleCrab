@@ -5513,7 +5513,21 @@ re-runs the census line it closes):
        kept. Gap: the menu lists events in registry order, while Java walks
        `ScriptManager._scripts` (a `ConcurrentHashMap` over every loaded
        script), whose order depends on the full script count.
-     - Next: 2d-37, the re-audits continued (`missing_htmls` next).
+     - 2d-37. Done (E13.2d-37, 2026-11-08): the `AdminMissingHtmls`
+       re-audit, the last of the existing handlers. Java's test has five
+       clauses. Only a type keeping `Npc.getHtmlPath` can land on
+       `npcdefault.htm`; `Fisherman`, `Warehouse` and `Guard` are checked in
+       their own directories. Every other `Merchant`, including
+       `Teleporter`, `PetManager`, `FortManager` and `FortLogistics`, is
+       judged by `merchant/<id>.htm`, Java's quirk, kept. The village
+       masters, `FriendlyNpc` and `SchemeBuffer` are never reported (the port
+       had read each type's own directory). `//next_missing_html` takes the
+       first offender in `_allObjects` order (a `ConcurrentHashMap` bucket
+       order sized by the object count) instead of the lowest npc id.
+       `EntityStore::len` was added for it. Gap: Java's map also holds
+       inventory items, which are not world objects here, so the table size,
+       and with it the pick, can differ on a populated server.
+     - Next: 2d-38, the missing handlers (`AdminAdenLab` first).
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to
