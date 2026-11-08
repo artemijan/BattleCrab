@@ -15,7 +15,7 @@
 //!
 //! The types with no data in this port — `characterstyles`,
 //! `crystalizable`, `dynamicexprate`, `elementalattribute`,
-//! `equipmentupgrade`, `petskill`, `raiddropannounce` — and the master handlers
+//! `petskill`, `raiddropannounce` — and the master handlers
 //! (`effect`, `handler`, compiled in) only answer. `enchant` re-reads the
 //! enchant item data and groups; the item options aren't loaded here.
 //!
@@ -331,7 +331,21 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, fu
             world.data.ensoul = data::EnsoulData::load_from(&root);
             "Ensoul data"
         }
-        "equipmentupgrade" => "Equipment Upgrade data",
+        "equipmentupgrade" => {
+            world.data.equipment_upgrade =
+                data::equipment_upgrade_data::EquipmentUpgradeData::load_from(
+                    &root,
+                    &world.data.item_data,
+                );
+            // `EquipmentUpgradeNormalData.reload` fails every open window
+            // first.
+            world.broadcast_to_all_online(
+                &crate::network::server_packets::ex_upgrade_system_normal_result_fail(),
+            );
+            world.data.equipment_upgrade_normal =
+                data::equipment_upgrade_normal_data::EquipmentUpgradeNormalData::load_from(&root);
+            "Equipment Upgrade data"
+        }
         "experience" => {
             world.data.experience = data::ExperienceData::load_from_with(&root, max_player_level);
             "Experience data"

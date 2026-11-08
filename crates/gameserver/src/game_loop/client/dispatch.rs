@@ -716,6 +716,14 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_NOTIFY_EXIT_BEAUTYSHOP => {
             crate::game_loop::character::beauty::handle_exit(world, client_id)
         }
+        exop::EX_UPGRADE_SYSTEM_REQUEST => {
+            crate::game_loop::items::equipment_upgrade::handle_upgrade(world, client_id, ex_body)
+        }
+        exop::EX_UPGRADE_SYSTEM_NORMAL_REQUEST => {
+            crate::game_loop::items::equipment_upgrade::handle_normal_upgrade(
+                world, client_id, ex_body,
+            )
+        }
         exop::EX_ENCHANT_ONE => {
             crate::game_loop::items::compound::handle_push_one(world, client_id, ex_body)
         }

@@ -554,6 +554,12 @@ pub enum ScheduledTask {
         player_oid: i32,
         npc_oid: i32,
     },
+    /// `RequestUpgradeSystemResult`'s `ExUpgradeSystemResult`, half a second
+    /// after the upgrade.
+    UpgradeSystemResult {
+        player_oid: i32,
+        object_id: i32,
+    },
     /// `ExTimedHuntingZoneLeave`'s exit packet, 3 s after the teleport out.
     TimedHuntingExit {
         player_oid: i32,

@@ -629,18 +629,27 @@ pub(crate) fn destroy_item_by_item_id(
 }
 
 /// `player.addItem(ItemProcessType.REWARD, id, count, player, true)`: the
-/// item, its "You have obtained" line and the `InventoryUpdate`.
-pub(crate) fn give_reward(world: &mut World, client_id: u32, oid: i32, item_id: i32, count: i64) {
+/// item, its "You have obtained" line and the `InventoryUpdate`. Returns
+/// the object ids it touched (Java's returned `Item` is the last).
+pub(crate) fn give_reward(
+    world: &mut World,
+    client_id: u32,
+    oid: i32,
+    item_id: i32,
+    count: i64,
+) -> Vec<i32> {
     let Some(changes) = add_inventory_item_changes(world, oid, item_id, count) else {
         tracing::warn!("item reward: object-id pool exhausted, dropping {item_id}x{count}");
-        return;
+        return Vec::new();
     };
+    let oids = changes.iter().map(|c| c.instance().object_id).collect();
     crate::game_loop::helpers::send_to_client(
         world,
         client_id,
         crate::network::server_packets::obtained_item_sm(item_id, count),
     );
     send_inventory_update(world, oid, changes);
+    oids
 }
 
 /// Java `Player.destroyItem(…, item, count, …, sendMessage = true)`: its own

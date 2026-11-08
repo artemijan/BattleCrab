@@ -14,6 +14,7 @@ pub(crate) mod cursed_weapon;
 pub mod enchant;
 pub(crate) mod ensoul;
 mod equip;
+pub(crate) mod equipment_upgrade;
 mod etc_item;
 pub(crate) mod ground_items;
 mod handlers;

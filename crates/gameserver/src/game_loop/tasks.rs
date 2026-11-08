@@ -461,6 +461,14 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             } => {
                 crate::game_loop::social::lang::resend_npc_info(world, player_oid, npc_oid);
             }
+            ScheduledTask::UpgradeSystemResult {
+                player_oid,
+                object_id,
+            } => {
+                crate::game_loop::items::equipment_upgrade::send_upgrade_result(
+                    world, player_oid, object_id,
+                );
+            }
             ScheduledTask::TimedHuntingExit {
                 player_oid,
                 zone_id,

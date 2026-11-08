@@ -36,6 +36,8 @@ pub mod enchant_data;
 pub mod enchant_hp_bonus;
 pub mod enchant_skill_groups;
 pub mod ensoul_data;
+pub mod equipment_upgrade_data;
+pub mod equipment_upgrade_normal_data;
 pub mod experience;
 pub mod experience_loss_data;
 pub mod fake_player_data;
@@ -317,6 +319,11 @@ pub struct GameData {
     pub beauty_shop: beauty_shop_data::BeautyShopData,
     /// The compound pairs — see [`combination_items_data`].
     pub combination_items: combination_items_data::CombinationItemsData,
+    /// The upgrade window's recipes — see [`equipment_upgrade_data`].
+    pub equipment_upgrade: equipment_upgrade_data::EquipmentUpgradeData,
+    /// The normal upgrade window's recipes — see
+    /// [`equipment_upgrade_normal_data`].
+    pub equipment_upgrade_normal: equipment_upgrade_normal_data::EquipmentUpgradeNormalData,
     /// The second password settings — see [`secondary_auth_data`].
     pub secondary_auth: secondary_auth_data::SecondaryAuthData,
     /// Per-template AI skill buckets — see [`NpcAiSkillIndex`].
@@ -591,6 +598,10 @@ impl GameData {
         let beauty_shop = beauty_shop_data::BeautyShopData::load_from(file_path);
         let combination_items =
             combination_items_data::CombinationItemsData::load_from(file_path, &item_data);
+        let equipment_upgrade =
+            equipment_upgrade_data::EquipmentUpgradeData::load_from(file_path, &item_data);
+        let equipment_upgrade_normal =
+            equipment_upgrade_normal_data::EquipmentUpgradeNormalData::load_from(file_path);
         let collections = collection_data::CollectionData::load_from(file_path, &item_data);
         let relics = relic_data::RelicData::load_from(file_path, relic_system_enabled);
         let relic_coupons =
@@ -641,6 +652,8 @@ impl GameData {
             appearance,
             beauty_shop,
             combination_items,
+            equipment_upgrade,
+            equipment_upgrade_normal,
             secondary_auth: secondary_auth_data::SecondaryAuthData::load_from(file_path),
             npc_ai_skills,
             spawn_data: SpawnData::load_from(file_path),
@@ -764,6 +777,8 @@ impl GameData {
             appearance: Default::default(),
             beauty_shop: Default::default(),
             combination_items: Default::default(),
+            equipment_upgrade: Default::default(),
+            equipment_upgrade_normal: Default::default(),
             secondary_auth: Default::default(),
             npc_ai_skills: NpcAiSkillIndex::default(),
             spawn_data: SpawnData::empty(),

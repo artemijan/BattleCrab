@@ -1033,6 +1033,8 @@ async fn character_create_inserts_into_real_schema() {
         appearance: Default::default(),
         beauty_shop: Default::default(),
         combination_items: Default::default(),
+        equipment_upgrade: Default::default(),
+        equipment_upgrade_normal: Default::default(),
         secondary_auth: Default::default(),
         npc_ai_skills: Default::default(),
         spawn_data: crate::data::SpawnData::empty(),

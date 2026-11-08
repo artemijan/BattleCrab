@@ -570,7 +570,9 @@ fn give_rewards(world: &mut World, client_id: u32, oid: i32, m: &DailyMission) {
                 mission_level::store(world, oid);
                 obtained_points(world, client_id, count);
             }
-            _ => inventory::give_reward(world, client_id, oid, item_id, count),
+            _ => {
+                inventory::give_reward(world, client_id, oid, item_id, count);
+            }
         }
     }
 }

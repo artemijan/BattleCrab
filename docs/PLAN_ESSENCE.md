@@ -6172,7 +6172,24 @@ re-runs the census line it closes):
        and would throw for one (no skill 17943 in the dist).
      - SKIP(census): the fortress packets' commander legs, as
        `FortSiege.ini` lists no Orc Fortress commanders.
-   - Next: 3w, upgrade system (0x138, 0x163).
+   - 3w. Done (E13.3w, 2026-11-08): the upgrade windows
+     (`game_loop::items::equipment_upgrade`, `data::equipment_upgrade_data`,
+     `data::equipment_upgrade_normal_data`).
+     - `EquipmentUpgradeData.xml` (74 recipes) and
+       `EquipmentUpgradeNormalData.xml` (1140) load as Java reads them.
+       `//reload equipmentupgrade` re-reads both, failing every open normal
+       window first.
+     - 0x138 upgrades Ferris's window: the item at its enchant, materials
+       and adena to the result, carrying the augmentation, attributes,
+       soul crystal options and look; the answer comes 500 ms after the
+       item list.
+     - 0x163 runs the normal upgrade as Java does, though nothing opens its
+       window: the commission, the chance, the bonus roll, the failure
+       items.
+     - Quirks kept: the normal upgrade destroys whatever item it was sent
+       and always answers success; the soul crystal options move up a
+       slot; the attribute carry skips items with their own.
+   - Next: 3x, olympiad match making (0x17A, 0x17B, 0x1A3).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

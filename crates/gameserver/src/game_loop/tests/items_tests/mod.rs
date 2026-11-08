@@ -4,6 +4,7 @@ mod blessing;
 mod combat_power;
 mod enchant;
 mod equip;
+mod equipment_upgrade;
 mod granting;
 mod ground;
 mod item_reuse;

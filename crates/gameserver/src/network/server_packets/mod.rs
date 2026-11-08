@@ -219,7 +219,10 @@ pub use ensoul::{
     ex_ensoul_extraction_result, ex_ensoul_result, ex_show_ensoul_extraction_window,
     ex_show_ensoul_window,
 };
-pub use equipment_upgrade::ex_show_upgrade_system;
+pub use equipment_upgrade::{
+    UpgradeResultItem, ex_show_upgrade_system, ex_upgrade_system_normal_result,
+    ex_upgrade_system_normal_result_fail, ex_upgrade_system_result,
+};
 pub use fishing::{ex_auto_fish_available, ex_fishing_end, ex_fishing_start, ex_user_info_fishing};
 pub use friend::{
     FriendDetail, FriendEntry, block_list, ex_confirm_adding_contact, ex_friend_detail_info,

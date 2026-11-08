@@ -734,3 +734,7 @@ pub const EX_BLOCK_DETAIL_INFO: u16 = 0x129;
 pub const EX_RAID_BOSS_SPAWN_INFO: u16 = 0x12B;
 /// `RequestRaidServerInfo`.
 pub const EX_RAID_SERVER_INFO: u16 = 0x12C;
+/// `RequestUpgradeSystemResult`.
+pub const EX_UPGRADE_SYSTEM_REQUEST: u16 = 0x138;
+/// `ExUpgradeSystemNormalRequest`.
+pub const EX_UPGRADE_SYSTEM_NORMAL_REQUEST: u16 = 0x163;

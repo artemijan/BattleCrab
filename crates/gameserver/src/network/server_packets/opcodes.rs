@@ -846,3 +846,7 @@ pub const EX_SHOW_FORTRESS_SIEGE_INFO: i16 = 0x17;
 pub const EX_SHOW_FORTRESS_MAP_INFO: i16 = 0x7E;
 /// `ExRaidBossSpawnInfo`.
 pub const EX_RAID_BOSS_SPAWN_INFO: i16 = 0x1BC;
+/// `ExUpgradeSystemResult`.
+pub const EX_UPGRADE_SYSTEM_RESULT: i16 = 0x1D1;
+/// `ExUpgradeSystemNormalResult`.
+pub const EX_UPGRADE_SYSTEM_NORMAL_RESULT: i16 = 0x207;
