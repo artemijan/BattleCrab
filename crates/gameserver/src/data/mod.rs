@@ -70,6 +70,7 @@ pub mod pet_extract_data;
 pub mod pet_type_data;
 pub mod player_template;
 pub mod pledge_skill_tree;
+pub mod prime_shop_data;
 pub mod random_craft_data;
 pub mod recipe_data;
 pub mod relic_coupon_data;
@@ -304,6 +305,8 @@ pub struct GameData {
     pub class_list: class_list_data::ClassListData,
     /// The L-Coin store, special craft and clan shop — see [`limit_shop_data`].
     pub limit_shop: limit_shop_data::LimitShopData,
+    /// The prime shop — see [`prime_shop_data`].
+    pub prime_shop: prime_shop_data::PrimeShopData,
     /// Per-template AI skill buckets — see [`NpcAiSkillIndex`].
     pub npc_ai_skills: NpcAiSkillIndex,
     pub spawn_data: SpawnData,
@@ -571,6 +574,7 @@ impl GameData {
             skill_enchant.add_replaced(old_id, new_id);
         }
         let limit_shop = limit_shop_data::LimitShopData::load_from(file_path, &item_data);
+        let prime_shop = prime_shop_data::PrimeShopData::load_from(file_path, &item_data);
         let collections = collection_data::CollectionData::load_from(file_path, &item_data);
         let relics = relic_data::RelicData::load_from(file_path, relic_system_enabled);
         let relic_coupons =
@@ -617,6 +621,7 @@ impl GameData {
             ),
             class_list: class_list_data::ClassListData::load_from(file_path),
             limit_shop,
+            prime_shop,
             npc_ai_skills,
             spawn_data: SpawnData::load_from(file_path),
             hit_condition_bonus: HitConditionBonusData::load_from(file_path),
@@ -735,6 +740,7 @@ impl GameData {
             timed_hunting_zones: Default::default(),
             class_list: Default::default(),
             limit_shop: Default::default(),
+            prime_shop: Default::default(),
             npc_ai_skills: NpcAiSkillIndex::default(),
             spawn_data: SpawnData::empty(),
             hit_condition_bonus: HitConditionBonusData::default(),

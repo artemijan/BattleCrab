@@ -6047,7 +6047,29 @@ re-runs the census line it closes):
        get-off, walk, stop, skill enchant and couple action.
      - Not ported: riders follow the shuttle only at leg ends, the stuck
        monitor, and a walk's seat on a player who is on no vehicle.
-   - Next: 3o, the BR product requests (0x89–0x8D, 0xB6).
+   - 3o. Done (E13.3o, 2026-11-08): the prime shop (`game_loop::commerce::prime_shop`).
+     - `PrimeShop.xml` loads as Java parses it (`data::prime_shop_data`).
+       That is nothing unless the list is enabled, and the dist's is not.
+       An unknown item ends the parse. `//reload primeshop` re-reads it.
+     - Requests 0x89–0x8D and 0xB6 are ported (game points, product list,
+       product info, buy, recent list, gift). They answer with
+       `ExBRGamePoint`, `ExBRProductList`, `ExBRProductInfo` and
+       `ExBRBuyProduct`, which moved here from the limit shop module.
+     - A purchase checks things in Java's order: count, level, birthdays,
+       day, sale window, account limits, VIP tier and gift, weight and room.
+       It then pays in prime points (feeding VIP points when
+       `PrimeAffectPoints` is set), adena or hero coins.
+     - A gift mails the items to a character found by name
+       (`send_system_mail_with_items`).
+     - The daily reset clears the products' daily counters.
+     - Quirks kept as written:
+       - a gift of a missing product, or of a VIP gift, never frees the
+         `PrimeShopRequest`;
+       - the gift checks the sender's inventory;
+       - `getBirthdays` is always 0;
+       - the day check ANDs the day number with the mask.
+     - `Player.setPrimePoints` moved from `//primepoints` to the module.
+   - Next: 3p, commission (0x9B–0xA3).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

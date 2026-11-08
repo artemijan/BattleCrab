@@ -704,6 +704,26 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_MOVE_TO_LOCATION_IN_AIRSHIP => {
             crate::game_loop::space::boats::handle_move_in_airship(world, client_id, ex_body)
         }
+        exop::EX_BR_GAME_POINT_REQ => {
+            crate::game_loop::commerce::prime_shop::handle_game_point(world, client_id)
+        }
+        exop::EX_BR_PRODUCT_LIST_REQ => {
+            crate::game_loop::commerce::prime_shop::handle_product_list(world, client_id, ex_body)
+        }
+        exop::EX_BR_PRODUCT_INFO_REQ => {
+            crate::game_loop::commerce::prime_shop::handle_product_info(world, client_id, ex_body)
+        }
+        exop::EX_BR_BUY_PRODUCT_REQ => {
+            crate::game_loop::commerce::prime_shop::handle_buy_product(world, client_id, ex_body)
+        }
+        exop::EX_BR_RECENT_PRODUCT_REQ => {
+            crate::game_loop::commerce::prime_shop::handle_recent_product_list(world, client_id)
+        }
+        exop::EX_BR_BUY_PRODUCT_GIFT_REQ => {
+            crate::game_loop::commerce::prime_shop::handle_present_buy_product(
+                world, client_id, ex_body,
+            )
+        }
         exop::EX_GETON_SHUTTLE => {
             crate::game_loop::space::shuttles::handle_get_on(world, client_id, ex_body)
         }

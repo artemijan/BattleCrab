@@ -5,7 +5,7 @@
 //! fires `OnDailyReset` (the birthday mail), then reschedules itself 24 h out.
 //!
 //! Not ported yet, because their systems are not: the Monster Arena weekly
-//! reset, the pouch-extract and prime-shop daily resets.
+//! reset and the pouch-extract daily reset.
 //!
 //! The port computes 06:30 in **UTC** (not server-local like Java's `Calendar`),
 //! so "Wednesday" here is UTC-Wednesday — consistent with the reco reset this
@@ -102,6 +102,7 @@ pub(crate) fn run_reset(world: &mut World, weekly: bool, monthly: bool) {
     reset_daily_items(world);
     crate::game_loop::space::timed_hunting::reset(world, false);
     crate::game_loop::character::daily_missions::reset(world);
+    crate::game_loop::commerce::prime_shop::reset_daily(world);
     crate::game_loop::commerce::limit_shop::reset(
         world,
         crate::game_loop::commerce::limit_shop::LCOIN_SHOP_PRODUCT_DAILY_COUNT,

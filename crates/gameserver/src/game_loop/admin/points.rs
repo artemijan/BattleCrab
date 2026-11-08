@@ -255,10 +255,10 @@ pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i3
             return;
         };
         let name = player_name_or_empty(world, target);
-        let cur = prime_of(world, target);
+        let cur = crate::game_loop::commerce::prime_shop::prime_points(world, target);
         match action {
             "set" => {
-                set_prime(world, target, value);
+                crate::game_loop::commerce::prime_shop::set_prime_points(world, target, value);
                 announce(
                     world,
                     client_id,
@@ -282,7 +282,7 @@ pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i3
                 if new_count < 0 {
                     new_count = i32::MAX;
                 }
-                set_prime(world, target, new_count);
+                crate::game_loop::commerce::prime_shop::set_prime_points(world, target, new_count);
                 announce(
                     world,
                     client_id,
@@ -303,7 +303,7 @@ pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i3
                     return;
                 }
                 let new_count = cur.wrapping_sub(value).max(0);
-                set_prime(world, target, new_count);
+                crate::game_loop::commerce::prime_shop::set_prime_points(world, target, new_count);
                 announce(
                     world,
                     client_id,
@@ -345,7 +345,7 @@ pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i3
 fn reward_online_prime(world: &mut World, gm_oid: i32, value: i32, range: i32) -> i32 {
     let mut count = 0;
     for t in reward_targets(world, gm_oid, range) {
-        let cur = prime_of(world, t);
+        let cur = crate::game_loop::commerce::prime_shop::prime_points(world, t);
         if cur == i32::MAX {
             continue;
         }
@@ -353,7 +353,7 @@ fn reward_online_prime(world: &mut World, gm_oid: i32, value: i32, range: i32) -
         if new_count < 0 {
             new_count = i32::MAX;
         }
-        set_prime(world, t, new_count);
+        crate::game_loop::commerce::prime_shop::set_prime_points(world, t, new_count);
         send_player_message(
             world,
             t,
@@ -368,7 +368,8 @@ fn reward_online_prime(world: &mut World, gm_oid: i32, value: i32, range: i32) -
 /// it went out; a missing page is `setHtml`'s exception instead.
 fn show_primepoints_menu(world: &World, client_id: u32, object_id: i32, full: &str) -> bool {
     let target = points_target(world, object_id);
-    let points = format_amount(prime_of(world, target) as i64);
+    let points =
+        format_amount(crate::game_loop::commerce::prime_shop::prime_points(world, target) as i64);
     let name = player_name_or_empty(world, target);
     send_admin_htm(
         world,
@@ -378,33 +379,6 @@ fn show_primepoints_menu(world: &World, client_id: u32, object_id: i32, full: &s
         "primepoints.htm",
         &[("points", points), ("targetName", name)],
     )
-}
-
-fn prime_of(world: &World, target: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Player>(&target)
-        .map_or(0, |p| p.prime_points)
-}
-
-/// Java `Player.setPrimePoints` — store `max(value, 0)` on the account var,
-/// with immediate write-through to `account_gsdata` (Java `storeMe`).
-fn set_prime(world: &mut World, target: i32, value: i32) {
-    let value = value.max(0);
-    let Some(account) = ({
-        let p = world.objects.get_component_mut::<Player>(&target);
-        p.map(|p| {
-            p.prime_points = value;
-            p.account.clone()
-        })
-    }) else {
-        return;
-    };
-    let _ = world.db.send(crate::db::DbCommand::StoreAccountVar {
-        account_name: account,
-        var: "PRIME_POINTS".to_string(),
-        value: value.to_string(),
-    });
 }
 
 /// `showMenuHtml`: `pccafe.htm` for the current target. Returns whether it

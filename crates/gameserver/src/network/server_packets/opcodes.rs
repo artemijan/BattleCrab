@@ -521,6 +521,12 @@ pub const EX_PURCHASE_LIMIT_SHOP_ITEM_BUY: i16 = 0x209;
 pub const EX_PURCHASE_LIMIT_SHOP_ITEM_LIST_NEW: i16 = 0x254;
 pub const EX_PURCHASE_LIMIT_CRAFT_ITEM_LIST: i16 = 0x3BD;
 pub const EX_BR_BUY_PRODUCT_ACK: i16 = 0xDC;
+/// `ExBRGamePoint`.
+pub const EX_BR_NOTIFY_GAME_POINT: i16 = 0xD9;
+/// `ExBRProductList`.
+pub const EX_BR_PRODUCT_LIST_ACK: i16 = 0xDA;
+/// `ExBRProductInfo`.
+pub const EX_BR_PRODUCT_INFO_ACK: i16 = 0xDB;
 pub const EX_ITEM_ANNOUNCE: i16 = 0x201;
 /// The collection window.
 pub const EX_COLLECTION_INFO: i16 = 0x291;

@@ -492,7 +492,11 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, fu
                 data::PlayerTemplateData::load_from_with(&root, world.data.experience.max_level);
             "Player Template data"
         }
-        "primeshop" => "Prime Shop data",
+        "primeshop" => {
+            world.data.prime_shop =
+                data::prime_shop_data::PrimeShopData::load_from(&root, &world.data.item_data);
+            "Prime Shop data"
+        }
         "quest" => {
             match st.next() {
                 Some(value) if !value.chars().all(|c| c.is_ascii_digit()) => {

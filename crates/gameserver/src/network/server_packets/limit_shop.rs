@@ -147,15 +147,3 @@ pub fn ex_item_announce(kind: u8, name: &str, item_id: i32, enchant: i32) -> Vec
     w.write_i32(0); // chest item id
     w.into_bytes()
 }
-
-/// `ExBrProductReplyType.INVENTORY_OVERFLOW`.
-pub const BR_REPLY_INVENTORY_OVERFLOW: i32 = -4;
-/// `ExBrProductReplyType.INVALID_USER_STATE`.
-pub const BR_REPLY_INVALID_USER_STATE: i32 = -11;
-
-/// `ExBRBuyProduct` (0xFE:0xDC).
-pub fn ex_br_buy_product(reply: i32) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_BR_BUY_PRODUCT_ACK);
-    w.write_i32(reply);
-    w.into_bytes()
-}

@@ -644,3 +644,15 @@ pub const EX_GETOFF_SHUTTLE: u16 = 0x80;
 pub const EX_MOVE_TO_LOCATION_IN_SHUTTLE: u16 = 0x81;
 /// `CannotMoveAnymoreInShuttle`.
 pub const EX_CAN_NOT_MOVE_ANYMORE_IN_SHUTTLE: u16 = 0x82;
+/// `RequestBRGamePoint`.
+pub const EX_BR_GAME_POINT_REQ: u16 = 0x89;
+/// `RequestBRProductList`.
+pub const EX_BR_PRODUCT_LIST_REQ: u16 = 0x8A;
+/// `RequestBRProductInfo`.
+pub const EX_BR_PRODUCT_INFO_REQ: u16 = 0x8B;
+/// `RequestBRBuyProduct`.
+pub const EX_BR_BUY_PRODUCT_REQ: u16 = 0x8C;
+/// `RequestBRRecentProductList`.
+pub const EX_BR_RECENT_PRODUCT_REQ: u16 = 0x8D;
+/// `RequestBRPresentBuyProduct`.
+pub const EX_BR_BUY_PRODUCT_GIFT_REQ: u16 = 0xB6;

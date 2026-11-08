@@ -200,6 +200,7 @@ mod petition_tests;
 mod player_actions_tests;
 mod player_click_tests;
 mod premium_rates_tests;
+mod prime_shop_tests;
 mod prison_tests;
 mod punishment_tests;
 mod pvp_kill_tests;
@@ -1021,6 +1022,7 @@ async fn character_create_inserts_into_real_schema() {
         timed_hunting_zones: Default::default(),
         class_list: Default::default(),
         limit_shop: Default::default(),
+        prime_shop: Default::default(),
         npc_ai_skills: Default::default(),
         spawn_data: crate::data::SpawnData::empty(),
         hit_condition_bonus: crate::data::HitConditionBonusData::default(),

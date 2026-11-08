@@ -42,7 +42,20 @@ pub(crate) fn send_system_mail_with_item(
     subject: String,
     text: String,
     mail_type: crate::model::mail::MailType,
-    (item_id, count): (i32, i64),
+    item: (i32, i64),
+) -> bool {
+    send_system_mail_with_items(world, receiver, subject, text, mail_type, &[item])
+}
+
+/// As [`send_system_mail_with_item`], with each of `items` added to the
+/// attachments in turn (`addItem` per item).
+pub(crate) fn send_system_mail_with_items(
+    world: &mut World,
+    receiver: i32,
+    subject: String,
+    text: String,
+    mail_type: crate::model::mail::MailType,
+    items: &[(i32, i64)],
 ) -> bool {
     let Some(message_id) = world.alloc_object_id() else {
         return false;
@@ -57,16 +70,18 @@ pub(crate) fn send_system_mail_with_item(
     );
     msg.has_attachments = true;
     world.mail.insert(msg);
-    let Some(object_id) = world.alloc_object_id() else {
-        return false;
-    };
-    let catalog = &world.data.item_data;
-    world
-        .mail
-        .attachments
-        .entry(message_id)
-        .or_default()
-        .insert_instance(catalog, object_id, item_id, count, 0, -1);
+    for &(item_id, count) in items {
+        let Some(object_id) = world.alloc_object_id() else {
+            return false;
+        };
+        let catalog = &world.data.item_data;
+        world
+            .mail
+            .attachments
+            .entry(message_id)
+            .or_default()
+            .insert_instance(catalog, object_id, item_id, count, 0, -1);
+    }
     persist_message(world, message_id);
     persist_attachments(world, message_id);
     send_to_player(
