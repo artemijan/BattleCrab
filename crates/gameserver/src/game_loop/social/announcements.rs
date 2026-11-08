@@ -650,12 +650,16 @@ fn list(world: &World, client_id: u32, full: &str, page_token: Option<&str>) {
     }
     let all: Vec<&Announcement> = world.announcements.entries.values().collect();
     let pages = all.len().div_ceil(PER_PAGE) as i32;
+    // `PageBuilder`: the page floored at 0, clamped past the end only after
+    // the strip is drawn.
+    let page = page.max(0);
     let pager = if pages > 1 {
-        crate::game_loop::admin::spawn::next_prev_pager(BYPASS, page, pages, " page=")
+        crate::game_loop::admin::spawn::next_prev_pager(BYPASS, page, pages - 1)
     } else {
         String::new()
     };
-    let start = (page.max(0) as usize).saturating_mul(PER_PAGE);
+    let current = if page > pages { pages - 1 } else { page };
+    let start = (PER_PAGE as i32 * current).max(0) as usize;
     let button = |action: &str, value: &str| {
         format!(
             "<td width=60><button action=\"{action}\" value=\"{value}\" width=\"60\" height=\"21\" back=\"L2UI_CT1.Button_DF_Down\" fore=\"L2UI_CT1.Button_DF\"></td>"

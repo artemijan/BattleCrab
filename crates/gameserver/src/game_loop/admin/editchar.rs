@@ -424,7 +424,7 @@ fn list_characters(world: &mut World, client_id: u32, page: i32) {
     let pages = count / PER_PAGE + i32::from(count % PER_PAGE > 0);
     let mut current = page.max(0);
     let pager = if pages > 1 {
-        next_prev_pager("bypass -h admin_show_characters", current, pages - 1)
+        super::spawn::next_prev_pager("bypass -h admin_show_characters", current, pages - 1)
     } else {
         String::new()
     };
@@ -451,37 +451,6 @@ fn list_characters(world: &mut World, client_id: u32, page: i32) {
         "charlist.htm",
         &[("pages", pages_html), ("players", players)],
     );
-}
-
-/// `NextPrevPageHandler.apply` with `BypassParserFormatter` and
-/// `ButtonsStyle`. `pages` is the last page's index; an `is_enabled` of
-/// `true` draws the label as plain text.
-fn next_prev_pager(bypass: &str, current: i32, pages: i32) -> String {
-    let button = |page: i32, name: &str, text: bool| {
-        if text {
-            format!("<td>{name}</td>")
-        } else {
-            format!(
-                "<td><button action=\"{bypass} page={page}\" value=\"{name}\" width=\"40\" height=\"15\" back=\"L2UI_CT1.Button_DF_Down\" fore=\"L2UI_CT1.Button_DF\"></td>"
-            )
-        }
-    };
-    const SEP: &str = "<td align=center> | </td>";
-    let mut sb = String::new();
-    sb.push_str(&button(0, "<<", current - 1 < 0));
-    sb.push_str(SEP);
-    sb.push_str(&button(current - 1, "<", current <= 0));
-    sb.push_str(SEP);
-    sb.push_str(&format!(
-        "<td align=\"center\">Page: {}/{}</td>",
-        current + 1,
-        pages + 1
-    ));
-    sb.push_str(SEP);
-    sb.push_str(&button(current + 1, ">", current >= pages));
-    sb.push_str(SEP);
-    sb.push_str(&button(pages, ">>", current + 1 > pages));
-    sb
 }
 
 /// `//find_character <name>`: a case-blind substring match, stopping after

@@ -34,8 +34,10 @@ fn admin_serverinfo_runs_for_gm() {
     assert!(html.contains(&slots), "one player in the slots");
 }
 
-/// `//instancelist id=<t>` (G27) serves the real detail html with the live
-/// instances of that template, each carrying teleport/destroy bypasses.
+/// `//instancelist id=<t>` is still the template list (Java reads only
+/// `page=`); `//instanceteleport <id>` moves the GM to the enter location and
+/// draws the detail page, with the eject time defaulting to
+/// `EjectDeadPlayerTime`.
 #[test]
 fn admin_instance_detail_lists_live_instances() {
     use crate::data::instance_data::{ExitType, InstanceTemplate};
@@ -52,6 +54,8 @@ fn admin_instance_detail_lists_live_instances() {
             max_worlds: -1,
             duration_min: 30,
             empty_destroy_min: 5,
+            eject_min: None,
+            remove_buff: Default::default(),
             enter_type: crate::data::instance_data::EnterType::Fixed,
             enter_locations: vec![(100, 200, 300)],
             conditions: Vec::new(),
@@ -75,21 +79,36 @@ fn admin_instance_detail_lists_live_instances() {
         .concat(),
     );
 
-    let pkts = drain(&mut rx);
-    let html = pkts
-        .iter()
-        .find(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)
-        .expect("NpcHtmlMessage");
-    let mut r = commons::network::PacketReader::new(&html[1..]);
-    r.read_i32().unwrap();
-    let content = r.read_string().unwrap();
+    let html_of = |pkts: &[Vec<u8>]| {
+        let html = pkts
+            .iter()
+            .find(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)
+            .expect("NpcHtmlMessage");
+        let mut r = commons::network::PacketReader::new(&html[1..]);
+        r.read_i32().unwrap();
+        r.read_string().unwrap()
+    };
+    let list = html_of(&drain(&mut rx));
+    assert!(list.contains("Test Arena (900)"), "{list}");
+    assert!(list.contains("admin_instancelist id=900"));
     assert!(
-        !content.contains("My text is missing"),
-        "the real detail htm was served"
+        !list.contains("admin_instanceteleport"),
+        "not the detail page"
     );
+
+    on_packet(
+        &mut world,
+        1,
+        [
+            vec![cop::SEND_BYPASS_BUILD_CMD],
+            build_cmd_body(&format!("instanceteleport {iid}")),
+        ]
+        .concat(),
+    );
+    let content = html_of(&drain(&mut rx));
     assert!(
-        content.contains("Test Arena (900)"),
-        "template name + id shown"
+        !content.contains("My Text is missing"),
+        "the real detail htm was served"
     );
     assert!(
         content.contains(&format!("admin_instanceteleport {iid}")),
@@ -99,6 +118,10 @@ fn admin_instance_detail_lists_live_instances() {
         content.contains(&format!("admin_instancedestroy {iid}")),
         "a Destroy button targets the live instance"
     );
+    assert!(content.contains("5 minutes") && content.contains("1 minutes"));
+    assert_eq!(crate::game_loop::helpers::instance_of(&world, 6440), iid);
+    let pos = crate::game_loop::space::position::pos_of(&world, 6440);
+    assert_eq!(pos, Some((100, 200, 305)), "teleToLocation lifts Z by 5");
 }
 
 /// `//instancecreate <t>` builds the instance and moves the GM into it (Alone).
@@ -116,6 +139,8 @@ fn admin_instancecreate_enters_the_gm() {
             max_worlds: -1,
             duration_min: -1,
             empty_destroy_min: 0,
+            eject_min: None,
+            remove_buff: Default::default(),
             enter_type: crate::data::instance_data::EnterType::Fixed,
             enter_locations: vec![(1000, 2000, 300)],
             conditions: Vec::new(),
@@ -813,6 +838,8 @@ fn admin_instancedestroy_warns_the_players_inside() {
             max_worlds: -1,
             duration_min: 60,
             empty_destroy_min: 5,
+            eject_min: None,
+            remove_buff: Default::default(),
             enter_type: crate::data::instance_data::EnterType::Fixed,
             enter_locations: vec![(100, 200, 300)],
             conditions: Vec::new(),

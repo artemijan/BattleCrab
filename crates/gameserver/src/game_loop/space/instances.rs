@@ -595,12 +595,40 @@ pub(crate) fn enter_at(
     world
         .objects
         .add_components(&player, InstanceId(instance_id));
+    remove_player_buff(world, instance_id, player);
     notify_instance(world, InstanceEvent::Enter, instance_id, player);
     if instance_of(world, player) != instance_id {
         return;
     }
     if let Some(loc) = loc {
         crate::game_loop::death::teleport_player(world, player, loc.0, loc.1, loc.2);
+    }
+}
+
+/// `InstanceTemplate.removePlayerBuff`, run by `onInstanceChange` as the
+/// player enters: the player, their servitors and pet. `ALL` is
+/// `stopAllEffectsExceptThoseThatLastThroughDeath`.
+///
+/// Port gap: the `WHITELIST`/`BLACKLIST` sweep needs `isIrreplaceableBuff`,
+/// which the skill table folds into `stay_after_death`, so those two types
+/// remove nothing. No Essence instance uses them.
+fn remove_player_buff(world: &mut World, instance_id: i32, player: i32) {
+    let Some(kind) = world
+        .instances
+        .get(instance_id)
+        .and_then(|inst| world.data.instance_templates.get(inst.template_id))
+        .map(|t| t.remove_buff.clone())
+    else {
+        return;
+    };
+    if kind != crate::data::instance_data::RemoveBuffType::All {
+        return;
+    }
+    let mut affected = vec![player];
+    affected.extend(crate::game_loop::servitor::all_servitors(world, player));
+    affected.extend(crate::game_loop::servitor::pet::pet_of(world, player));
+    for oid in affected {
+        crate::game_loop::death::player_death::stop_all_effects_except_those_that_last_through_death(world, oid);
     }
 }
 
@@ -865,17 +893,24 @@ fn despawn_instance_door(world: &mut World, instance_id: i32, door_oid: i32) {
 /// why nothing has to be cancelled when the player is raised, teleported out,
 /// or logs off.
 ///
-/// `EjectDeadPlayerTime` is the **default** for `InstanceTemplate.ejectTime`;
-/// Java lets a template override it with `<ejectTime>`, and no instance on this
-/// dist does, so the configured value is the only one in play. `0` disables the
-/// eject, matching Java's `> 0` guard.
+/// The time is the template's `<time eject>` (Valakas' Temple's 5), else
+/// `EjectDeadPlayerTime`. `0` disables the eject, as Java's `> 0` guard does,
+/// and a player on an event is never armed.
 pub(crate) fn arm_eject_on_death(world: &mut World, player: i32) {
     let instance_id = instance_of(world, player);
     if instance_id == 0 {
         return;
     }
-    let minutes = world.cfg.general.eject_dead_player_time_min;
-    if minutes <= 0 {
+    let default_min = world.cfg.general.eject_dead_player_time_min;
+    let Some(minutes) = world
+        .instances
+        .get(instance_id)
+        .and_then(|inst| world.data.instance_templates.get(inst.template_id))
+        .map(|t| t.eject_time(default_min))
+    else {
+        return;
+    };
+    if crate::game_loop::events::arena::is_on_event(world, player) || minutes <= 0 {
         return;
     }
     crate::game_loop::helpers::send_sm_to_player(

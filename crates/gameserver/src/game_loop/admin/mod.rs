@@ -82,7 +82,6 @@ pub(crate) use flags::apply_gm_startup;
 // (`game_loop::items::cursed_weapon`) grants a skill outside any GM command.
 pub(crate) use skills::refresh_skill_list;
 
-use instance::*;
 use items::*;
 use moderation::*;
 use mounts::*;
@@ -301,17 +300,12 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_serverinfo" => admin_serverinfo(world, client_id, full),
         // `AdminManor` — the manor status page (`game_menu.htm`'s "Manor info").
         "admin_manor" => admin_manor(world, client_id),
-        // Instances (G27) — the `AdminInstance` panel: overview, template list /
-        // detail, and create / teleport / destroy.
-        "admin_instance" | "admin_instances" => admin_instance_panel(world, client_id),
-        // Note: the overview page's "Show me all templates" button fires
-        // `admin_listinstances`, which retail's AdminCommands.xml never
-        // registers — so that button is inert in retail too; only
-        // `admin_instancelist` (or typing `//instancelist`) reaches the list.
-        "admin_instancelist" => admin_instance_list(world, client_id, &args),
-        "admin_instancecreate" => admin_instance_create(world, client_id, object_id, &args),
-        "admin_instanceteleport" => admin_instance_teleport(world, client_id, object_id, &args),
-        "admin_instancedestroy" => admin_instance_destroy(world, client_id, &args),
+        "admin_instance"
+        | "admin_instances"
+        | "admin_instancelist"
+        | "admin_instancecreate"
+        | "admin_instanceteleport"
+        | "admin_instancedestroy" => instance::admin_instance(world, client_id, object_id, full),
         "admin_event_menu"
         | "admin_event_start"
         | "admin_event_start_menu"
@@ -584,8 +578,10 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // `AdminLogin`'s Server Management Menu — the page the `//server_*`
         // buttons sit on.
         // `AdminInstanceZone` — the per-character reuse view and its clear.
-        "admin_instancezone" => admin_instancezone(world, client_id, object_id, &args),
-        "admin_instancezone_clear" => admin_instancezone_clear(world, client_id, object_id, &args),
+        "admin_instancezone" => instance::admin_instancezone(world, client_id, object_id, &args),
+        "admin_instancezone_clear" => {
+            instance::admin_instancezone_clear(world, client_id, object_id, &args)
+        }
         // `AdminMenu`, one chain over the raw command.
         // `AdminMenu.showMainPage`, on an exact `equals`.
         "admin_char_manage"

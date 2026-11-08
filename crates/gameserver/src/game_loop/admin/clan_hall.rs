@@ -170,7 +170,11 @@ fn send_list(world: &mut World, client_id: u32, page: i32) {
         .collect();
     halls.sort_by_key(|&(id, _)| id);
     let pages = halls.len().div_ceil(PER_PAGE) as i32;
-    let start = (page.max(0) as usize).saturating_mul(PER_PAGE);
+    // `PageBuilder`: the page floored at 0, clamped past the end only after
+    // the strip is drawn.
+    let page = page.max(0);
+    let current = if page > pages { pages - 1 } else { page };
+    let start = (PER_PAGE as i32 * current).max(0) as usize;
     let mut body = String::new();
     for &(id, owned) in halls.iter().skip(start).take(PER_PAGE) {
         let status = if owned {
@@ -189,11 +193,14 @@ fn send_list(world: &mut World, client_id: u32, page: i32) {
              </table><br>"
         ));
     }
+    // The strip only past one page, its table whenever there is a page.
+    let strip = if pages > 1 {
+        super::spawn::next_prev_pager("bypass -h admin_clanhall", page, pages - 1)
+    } else {
+        String::new()
+    };
     let pager = if pages > 0 {
-        format!(
-            "<center><table width=\"100%\" cellspacing=0><tr>{}</tr></table></center>",
-            super::spawn::next_prev_pager("bypass -h admin_clanhall", page, pages, " page=")
-        )
+        format!("<center><table width=\"100%\" cellspacing=0><tr>{strip}</tr></table></center>")
     } else {
         String::new()
     };

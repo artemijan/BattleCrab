@@ -958,52 +958,39 @@ pub(super) fn default_pager(bypass: &str, current: i32, pages: i32) -> String {
     s
 }
 
-/// `NextPrevPageHandler` + `ButtonsStyle` — the
-/// `First | Prev | Page: x/y | Next | Last` strip.
+/// `NextPrevPageHandler.apply` with `BypassParserFormatter` (`" page=" +
+/// page`) and `ButtonsStyle`, the `<< | < | Page: x/y | > | >>` strip every
+/// paged list here uses. `pages` is what `PageBuilder` hands the handler, the
+/// page count minus one; a disabled arrow is its label as plain text.
 ///
-/// `page_prefix` is Java's `IBypassFormatter`: `DefaultFormatter` appends
-/// `" " + page`, while the scan list reads a `page=<n>` bypass param.
-///
-/// **Two deliberate deviations from Java, because its pager renders broken on
-/// this client:**
-///   * Java labels the arrows `<<`/`<`/`>`/`>>`, and a *disabled* arrow is
-///     emitted as bare text (`<td><<</td>`). The client parses that `<` as the
-///     start of a tag and the strip falls apart, which is exactly how the
-///     first page renders (both left arrows disabled). Word labels avoid the
-///     escaping question entirely — no dist html has an angle bracket in a
-///     button label, so there is no known-good escaping to copy.
-///   * Java prints `pages + 1` as the total and points `>>` at index `pages`,
-///     one past the last real page — so a 3-page list reads "Page: 1/4" and
-///     the last click lands on an empty page. The count and the target are
-///     the real ones here.
-pub(crate) fn next_prev_pager(bypass: &str, current: i32, pages: i32, page_prefix: &str) -> String {
-    let last = (pages - 1).max(0);
-    let button = |target: i32, label: &str, disabled: bool| -> String {
-        if disabled {
-            format!("<td align=center>{label}</td>")
+/// Kept from Java: the total reads `pages + 1`, and `>>` is disabled only
+/// past the last page, so on the last page it still points at it.
+pub(crate) fn next_prev_pager(bypass: &str, current: i32, pages: i32) -> String {
+    let button = |page: i32, name: &str, text: bool| {
+        if text {
+            format!("<td>{name}</td>")
         } else {
             format!(
-                "<td><button action=\"{bypass}{page_prefix}{target}\" value=\"{label}\" \
-                 width=\"40\" height=\"15\" back=\"L2UI_CT1.Button_DF\" fore=\"L2UI_CT1.Button_DF\"></td>"
+                "<td><button action=\"{bypass} page={page}\" value=\"{name}\" width=\"40\" height=\"15\" back=\"L2UI_CT1.Button_DF_Down\" fore=\"L2UI_CT1.Button_DF\"></td>"
             )
         }
     };
     const SEP: &str = "<td align=center> | </td>";
-    let mut s = String::new();
-    s.push_str(&button(0, "First", current <= 0));
-    s.push_str(SEP);
-    s.push_str(&button(current - 1, "Prev", current <= 0));
-    s.push_str(SEP);
-    s.push_str(&format!(
+    let mut sb = String::new();
+    sb.push_str(&button(0, "<<", current - 1 < 0));
+    sb.push_str(SEP);
+    sb.push_str(&button(current - 1, "<", current <= 0));
+    sb.push_str(SEP);
+    sb.push_str(&format!(
         "<td align=\"center\">Page: {}/{}</td>",
         current + 1,
-        pages.max(1)
+        pages + 1
     ));
-    s.push_str(SEP);
-    s.push_str(&button(current + 1, "Next", current >= last));
-    s.push_str(SEP);
-    s.push_str(&button(last, "Last", current >= last));
-    s
+    sb.push_str(SEP);
+    sb.push_str(&button(current + 1, ">", current >= pages));
+    sb.push_str(SEP);
+    sb.push_str(&button(pages, ">>", current + 1 > pages));
+    sb
 }
 
 /// Java `AdminScan.parseInt`/`parseString`: the first `name=` followed by at
@@ -1145,7 +1132,7 @@ fn scan_list(world: &mut World, client_id: u32, object_id: i32, full: &str) {
     let pages =
         (count / SCAN_PAGE_SIZE + usize::from(!count.is_multiple_of(SCAN_PAGE_SIZE))) as i32;
     let pager = if pages > 1 {
-        next_prev_pager("bypass -h admin_scan", page, pages, " page=")
+        next_prev_pager("bypass -h admin_scan", page, pages - 1)
     } else {
         String::new()
     };

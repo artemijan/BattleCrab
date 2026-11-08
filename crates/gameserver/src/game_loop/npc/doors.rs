@@ -69,9 +69,6 @@ pub(crate) fn broadcast_status(world: &World, door_oid: i32) {
     );
 }
 
-/// `Door.openMe()`: no-op when already open; otherwise flip, broadcast, and
-/// arm the auto-close (script-triggered doors with a `closeTime` shut
-/// themselves — BY_TIME doors are driven by their cycle task instead).
 /// The object id of the **shared-grid** door carrying `door_id`.
 ///
 /// Door object ids are allocated dynamically, so this scans the door regions.
@@ -118,6 +115,9 @@ pub(crate) fn set_door_by_id(world: &mut World, door_id: i32, open: bool) {
     }
 }
 
+/// `Door.openMe()`: no-op when already open; otherwise flip, broadcast, and
+/// arm the auto-close (script-triggered doors with a `closeTime` shut
+/// themselves — BY_TIME doors are driven by their cycle task instead).
 pub(crate) fn open_door(world: &mut World, door_oid: i32) {
     let Some((door_id, seq)) = world.objects.get_component_mut::<Door>(&door_oid).map(|d| {
         d.auto_close_seq += 1;
@@ -253,22 +253,4 @@ pub(crate) fn handle_door_timer_toggle(world: &mut World, door_oid: i32) {
             door_object_id: door_oid,
         },
     );
-}
-
-/// Convenience for scripts/systems: open or close a door by its template id
-/// (Java `DoorData.getDoor(id).openMe()` call sites).
-#[allow(dead_code)]
-pub(crate) fn open_close_by_door_id(world: &mut World, door_id: i32, open: bool) {
-    let mut door_oid = None;
-    world.objects.for_each_mut::<&Door>(|d| {
-        if d.door_id == door_id {
-            door_oid = Some(d.object_id);
-        }
-    });
-    let Some(oid) = door_oid else { return };
-    if open {
-        open_door(world, oid);
-    } else {
-        close_door(world, oid);
-    }
 }

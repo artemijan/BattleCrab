@@ -391,9 +391,14 @@ fn scan_paginates_at_fifteen_rows() {
     );
     let html = scan_html(&drain(&mut gm_rx));
     assert_eq!(html.matches("admin_move_to").count(), 15, "{html}");
-    assert!(html.contains("Page: 1/"), "pager rendered: {html}");
+    assert!(html.contains("Page: 1/2"), "pager rendered: {html}");
+    // `NextPrevPageHandler`: the disabled arrows are their bare labels.
     assert!(
-        html.contains("admin_scan page=1"),
+        html.contains("<td><<</td><td align=center> | </td><td><</td>"),
+        "{html}"
+    );
+    assert!(
+        html.contains("action=\"bypass -h admin_scan page=1\" value=\">\""),
         "next-page bypass: {html}"
     );
 

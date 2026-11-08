@@ -1,13 +1,7 @@
-//! World-feature commands — `AdminDoorControl` (open/close doors),
-//! `AdminZone`/`AdminZones` (zone inspection), `AdminShop` (`//buy`/`//gmshop`),
-//! `AdminClan`'s `//clan_info`, `AdminGeodata`'s read-only queries and
-//! `AdminPathNode`'s `//path_find`. The geodata *editor* half lives in
-//! [`super::geo_editor`].
-//!
-//! `AdminFence` needs a spawnable-fence runtime the server has not ported;
-//! quest-script reload / clan leadership ops / pledge editing likewise need
-//! systems (script engine, clan mutation) that are only partially present, so
-//! those siblings stay on the not-implemented path.
+//! World-side admin handlers: `AdminDoorControl` (`//open`, `//close`,
+//! `//openall`, `//closeall`; `//showdoors` draws in [`super::debug_draw`]),
+//! `AdminShop`'s `//buy` and `//multisell`, `AdminPathNode`'s `//path_find`,
+//! `AdminShutdown` and `AdminLogin`.
 
 use crate::game_loop::helpers::send_sys_message;
 use crate::game_loop::helpers::send_to_client;
@@ -18,7 +12,6 @@ use crate::model::door::Door;
 use crate::network::trade;
 use crate::world::World;
 
-/// `Inventory.ADENA_ID` — Java's zone visualiser drops adena as its marker.
 use crate::game_loop::combat::target;
 
 /// `AdminDoorControl.onCommand`. Java wraps the whole body in a `catch`
@@ -29,15 +22,26 @@ use crate::game_loop::combat::target;
 pub(super) fn admin_door_control(world: &mut World, client_id: u32, gm: i32, full: &str) {
     if let Some(rest) = full.strip_prefix("admin_open ") {
         if let Ok(door_id) = rest.parse::<i32>() {
-            doors::open_close_by_door_id(world, door_id, true);
+            doors::open_door_by_id(world, door_id);
         }
     } else if let Some(rest) = full.strip_prefix("admin_close ") {
         if let Ok(door_id) = rest.parse::<i32>() {
-            doors::open_close_by_door_id(world, door_id, false);
+            doors::close_door_by_id(world, door_id);
         }
     } else if full == "admin_closeall" || full == "admin_openall" {
         let open = full == "admin_openall";
-        let door_oids: Vec<i32> = world.door_regions.values().flatten().copied().collect();
+        // `DoorData.getDoors()`: the world's doors, not the instance copies.
+        let door_oids: Vec<i32> = world
+            .door_regions
+            .values()
+            .flatten()
+            .copied()
+            .filter(|oid| {
+                !world
+                    .objects
+                    .has_component::<crate::model::components::space::InstanceDoorOpen>(oid)
+            })
+            .collect();
         for oid in door_oids {
             toggle(world, oid, open);
         }

@@ -43,6 +43,8 @@ fn register_coliseum_template(world: &mut World) {
             max_worlds: -1,
             duration_min: -1,
             empty_destroy_min: 0,
+            eject_min: None,
+            remove_buff: Default::default(),
             enter_type: crate::data::instance_data::EnterType::None,
             enter_locations: Vec::new(),
             conditions: Vec::new(),

@@ -407,21 +407,6 @@ fn currency_count(world: &World, oid: i32) -> i64 {
     inventory::count_of(world, oid, world.unique_gacha.currency_item_id)
 }
 
-/// `HashMap<Integer, Long>`'s iteration order: by bucket, then insertion.
-fn java_map_order(entries: &[(i32, i64)]) -> Vec<(i32, i64)> {
-    let mut cap = 16usize;
-    while entries.len() > cap * 3 / 4 {
-        cap *= 2;
-    }
-    let bucket = |k: i32| {
-        let h = k as u32;
-        ((h ^ (h >> 16)) as usize) & (cap - 1)
-    };
-    let mut out = entries.to_vec();
-    out.sort_by_key(|&(k, _)| bucket(k));
-    out
-}
-
 /// `ExUniqueGachaOpen`: `(fullInfo, openMode)`.
 pub(crate) fn handle_open(world: &mut World, client_id: u32, body: &[u8]) {
     let mut r = PacketReader::new(body);
@@ -461,7 +446,13 @@ pub(crate) fn handle_open_at(
     } else {
         Vec::new()
     };
-    let costs = java_map_order(&g.game_costs);
+    // `HashMap<Integer, Long>`'s iteration order: by bucket, then insertion.
+    let costs: Vec<(i32, i64)> = crate::data::pet_data::java_hash_insertion_order(
+        g.game_costs.iter().map(|&(k, _)| k).collect(),
+    )
+    .into_iter()
+    .filter_map(|k| g.game_costs.iter().find(|&&(id, _)| id == k).copied())
+    .collect();
     let pkt = sp::unique_gacha_open(&sp::GachaOpenView {
         open_mode,
         full_info,

@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use crate::data::xml;
 use crate::data::xml::{attr_i32_trimmed as attr_i32, attr_str};
 use quick_xml::events::{BytesStart, Event};
-use tracing::info;
+use tracing::{info, warn};
 
 const INSTANCE_DIR: &str = "data/instances";
 const INSTANCE_NAMES_FILE: &str = "data/InstanceNames.xml";
@@ -163,12 +163,18 @@ pub struct InstanceTemplate {
     /// `maxWorlds` — concurrent copies allowed, or -1 for unlimited.
     pub max_worlds: i32,
     /// `<time duration>` — how long the instance stays up, in minutes. Java's
-    /// default is -1, never ending; 0 destroys it at once.
+    /// default is -1, never ending, and `setDuration` keeps it for anything
+    /// not positive.
     pub duration_min: i32,
     /// `<time empty>` — how many minutes an emptied instance lingers before
     /// teardown (Java `TimeUnit.MINUTES`). -1 (the default) never destroys it
     /// for being empty.
     pub empty_destroy_min: i32,
+    /// `<time eject>` — minutes a corpse may lie inside before it is expelled;
+    /// `None` (absent or negative) is `EjectDeadPlayerTime`.
+    pub eject_min: Option<i32>,
+    /// `<removeBuffs>`, applied as a player enters.
+    pub remove_buff: RemoveBuffType,
     /// `<enter type>` and its `<location>`s.
     pub enter_type: EnterType,
     pub enter_locations: Vec<(i32, i32, i32)>,
@@ -179,7 +185,22 @@ pub struct InstanceTemplate {
     pub reenter: Reenter,
 }
 
+/// `InstanceRemoveBuffType` with its `<skill id>` exceptions.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum RemoveBuffType {
+    #[default]
+    None,
+    All,
+    Whitelist(Vec<i32>),
+    Blacklist(Vec<i32>),
+}
+
 impl InstanceTemplate {
+    /// `getEjectTime`: the template's, else `EjectDeadPlayerTime`.
+    pub fn eject_time(&self, default_min: i32) -> i32 {
+        self.eject_min.unwrap_or(default_min)
+    }
+
     /// `InstanceTemplate.getEnterLocation`: the first location, or a random
     /// one (`roll(n)` picks the index).
     pub fn enter_location(&self, roll: impl FnOnce(i32) -> i32) -> Option<(i32, i32, i32)> {
@@ -209,15 +230,16 @@ impl InstanceData {
     }
 
     pub fn load_from(root: &str) -> Self {
-        let mut by_id = HashMap::new();
+        let mut templates = Vec::new();
         for path in crate::data::xml::xml_files_under(format!("{root}{INSTANCE_DIR}")) {
             if let Ok(content) = std::fs::read_to_string(&path)
                 && let Some(t) = parse(&content)
             {
-                by_id.insert(t.id, t);
+                templates.push(t);
             }
         }
-        info!("InstanceData: Loaded {} instance templates.", by_id.len());
+        // Java reads `InstanceNames.xml` first: a template without a `name`
+        // takes its entry there, and a repeated id keeps the first template.
         let mut names = HashMap::new();
         if let Ok(content) = std::fs::read_to_string(format!("{root}{INSTANCE_NAMES_FILE}")) {
             for event in xml::events(&content) {
@@ -229,6 +251,21 @@ impl InstanceData {
                 }
             }
         }
+        let mut by_id = HashMap::new();
+        for mut t in templates {
+            if by_id.contains_key(&t.id) {
+                warn!(
+                    "InstanceData: Instance template with ID {} already exists",
+                    t.id
+                );
+                continue;
+            }
+            if t.name.is_none() {
+                t.name = names.get(&t.id).filter(|n| !n.is_empty()).cloned();
+            }
+            by_id.insert(t.id, t);
+        }
+        info!("InstanceData: Loaded {} instance templates.", by_id.len());
         Self { by_id, names }
     }
 
@@ -270,6 +307,9 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
     let mut max_worlds = -1;
     let mut duration_min = -1;
     let mut empty_destroy_min = -1;
+    let mut eject_min = None;
+    let mut remove_buff = RemoveBuffType::None;
+    let mut in_remove_buffs = false;
     let mut enter_type = EnterType::None;
     let mut enter_locations = Vec::new();
     let mut exit = ExitType::Origin;
@@ -294,6 +334,9 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
                         max_worlds: &mut max_worlds,
                         duration_min: &mut duration_min,
                         empty_destroy_min: &mut empty_destroy_min,
+                        eject_min: &mut eject_min,
+                        remove_buff: &mut remove_buff,
+                        in_remove_buffs: &mut in_remove_buffs,
                         enter_type: &mut enter_type,
                         enter_locations: &mut enter_locations,
                         exit: &mut exit,
@@ -310,6 +353,7 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
             }
             Event::End(e) => match e.name().as_ref() {
                 "condition" => in_condition = false,
+                "removeBuffs" => in_remove_buffs = false,
                 "enter" => in_enter = false,
                 "exit" => in_exit = false,
                 "territory" => finish_territory(&mut territory, &mut group),
@@ -329,6 +373,8 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
         max_worlds,
         duration_min,
         empty_destroy_min,
+        eject_min,
+        remove_buff,
         enter_type,
         enter_locations,
         exit,
@@ -346,6 +392,9 @@ struct Parsed<'a> {
     max_worlds: &'a mut i32,
     duration_min: &'a mut i32,
     empty_destroy_min: &'a mut i32,
+    eject_min: &'a mut Option<i32>,
+    remove_buff: &'a mut RemoveBuffType,
+    in_remove_buffs: &'a mut bool,
     enter_type: &'a mut EnterType,
     enter_locations: &'a mut Vec<(i32, i32, i32)>,
     exit: &'a mut ExitType,
@@ -367,10 +416,32 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
             *p.max_worlds = attr_i32(e, "maxWorlds").unwrap_or(-1);
         }
         "time" => {
-            *p.duration_min = attr_i32(e, "duration").unwrap_or(-1);
-            // `setEmptyDestroyTime` ignores a negative value.
+            // `setDuration` keeps only a positive value, `setEmptyDestroyTime`
+            // and `setEjectTime` anything not negative.
+            if let Some(duration) = attr_i32(e, "duration").filter(|&v| v > 0) {
+                *p.duration_min = duration;
+            }
             if let Some(empty) = attr_i32(e, "empty").filter(|&v| v >= 0) {
                 *p.empty_destroy_min = empty;
+            }
+            if let Some(eject) = attr_i32(e, "eject").filter(|&v| v >= 0) {
+                *p.eject_min = Some(eject);
+            }
+        }
+        "removeBuffs" => {
+            *p.in_remove_buffs = true;
+            *p.remove_buff = match attr_str(e, "type").as_deref() {
+                Some("ALL") => RemoveBuffType::All,
+                Some("WHITELIST") => RemoveBuffType::Whitelist(Vec::new()),
+                Some("BLACKLIST") => RemoveBuffType::Blacklist(Vec::new()),
+                _ => RemoveBuffType::None,
+            };
+        }
+        "skill" if *p.in_remove_buffs => {
+            if let (Some(id), RemoveBuffType::Whitelist(ids) | RemoveBuffType::Blacklist(ids)) =
+                (attr_i32(e, "id"), &mut *p.remove_buff)
+            {
+                ids.push(id);
             }
         }
         "enter" => {
@@ -564,6 +635,21 @@ mod tests {
             tz.reenter.calculate(monday_6 + 3_600_000),
             monday_6 + 88_200_000
         );
+    }
+
+    /// Dwelling of Spirits has no `name` and takes `InstanceNames.xml`'s; it
+    /// strips every buff on entry. Valakas' Temple ejects a corpse after 5
+    /// minutes; the Training Zone keeps `EjectDeadPlayerTime`.
+    #[test]
+    fn names_eject_times_and_buff_removal_load() {
+        let data = InstanceData::load_from(ROOT);
+        let dwelling = data.get(214).expect("dwelling of spirits");
+        assert_eq!(dwelling.name.as_deref(), Some("Dwelling of Spirits"));
+        assert_eq!(dwelling.remove_buff, RemoveBuffType::All);
+        assert_eq!(data.get(230).expect("valakas temple").eject_time(1), 5);
+        let tz = data.get(228).expect("training zone");
+        assert_eq!(tz.eject_time(1), 1);
+        assert_eq!(tz.remove_buff, RemoveBuffType::None);
     }
 
     #[test]

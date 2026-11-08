@@ -5374,7 +5374,35 @@ re-runs the census line it closes):
          `PeaceZone` and `JailZone`, and `NO_SUMMON_FRIEND` misses
          `JailZone`, `SiegeZone` and `ResidenceTeleportZone`. `DANGER_AREA`
          is every `EffectZone` here, where Java needs `showDangerIcon`.
-     - Next: 2d-28, the re-audits (`world_cmds` first).
+     - 2d-28. Done (E13.2d-28, 2026-11-08): the `world_cmds` and
+       `AdminInstance` re-audits.
+       - `world_cmds`: `//open <id>`/`//close <id>` and `//openall`/
+         `//closeall` reach only the world's doors (`DoorData`), never an
+         instance's copies. The rest already matched Java.
+       - `AdminInstance` is one handler on the lower-cased command word.
+         `//instancelist` is always the list, four a page with Java's strip,
+         and its `id=` buttons redraw it. Create, teleport and destroy are
+         silent on a bad id. Create draws the enter location once and moves
+         the enter group (a command channel's members, else the party, else
+         the GM) only when there is one. The detail page shows the template's
+         eject time, `removeBuffs` and the empty time through `toMinutes`.
+       - Instance templates take Java's rules: a positive duration only, the
+         `InstanceNames.xml` name when the XML has none, the first of a
+         repeated id, `<time eject>` over `EjectDeadPlayerTime` (Valakas'
+         Temple's 5), and `<removeBuffs type="ALL"/>` stripping the player,
+         servitors and pet on entry (Dwelling of Spirits, Leona's Dungeon).
+         A player on an event is never armed for the eject.
+       - One `NextPrevPageHandler` (`admin::spawn::next_prev_pager`), now
+         Java's (`<<`/`<`/`>`/`>>`, the `pages + 1` total), replacing
+         editchar's copy and the port's relabelled one. The clan hall,
+         announcement and instance lists floor and clamp the page as
+         `PageBuilder` does. `unique_gacha`'s HashMap-order copy is gone, in
+         favour of `pet_data::java_hash_insertion_order`.
+       - Gaps: `WHITELIST`/`BLACKLIST` buff removal needs `isIrreplaceableBuff`,
+         which the skill table folds into `stay_after_death` (no Essence
+         instance uses them). A second death re-arms the eject without
+         cancelling the first task.
+     - Next: 2d-29, the re-audits continued (`pledge` first).
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

@@ -241,20 +241,29 @@ fn stop_effects_on_death(world: &mut World, player_oid: i32) {
     // stop that one effect, keep the rest.
     let sparing = effect_flag::NOBLESS_BLESSING | effect_flag::RESURRECTION_SPECIAL;
     let blessed = crate::game_loop::abnormal::flags_of(world, player_oid) & sparing != 0;
-    crate::game_loop::skills::effects::expire_buffs_where(world, player_oid, |world, buff| {
+    if !blessed {
+        stop_all_effects_except_those_that_last_through_death(world, player_oid);
+        return;
+    }
+    // `stopEffects(EffectFlag.NOBLESS_BLESSING)` /
+    // `stopEffects(EffectFlag.RESURRECTION_SPECIAL)` — that effect and nothing
+    // else.
+    crate::game_loop::skills::effects::expire_buffs_where(world, player_oid, |_, buff| {
+        !buff.passive && buff.effect_flags & sparing != 0
+    });
+}
+
+/// `Creature.stopAllEffectsExceptThoseThatLastThroughDeath`: every active
+/// effect whose skill isn't `<stayAfterDeath>` (passives are skipped, as
+/// above).
+pub(crate) fn stop_all_effects_except_those_that_last_through_death(world: &mut World, oid: i32) {
+    crate::game_loop::skills::effects::expire_buffs_where(world, oid, |world, buff| {
         !buff.passive
-            && if blessed {
-                // `stopEffects(EffectFlag.NOBLESS_BLESSING)` /
-                // `stopEffects(EffectFlag.RESURRECTION_SPECIAL)` — that effect
-                // and nothing else.
-                buff.effect_flags & sparing != 0
-            } else {
-                !world
-                    .data
-                    .skill_data
-                    .get(buff.skill_id, buff.skill_level)
-                    .is_some_and(|s| s.stay_after_death)
-            }
+            && !world
+                .data
+                .skill_data
+                .get(buff.skill_id, buff.skill_level)
+                .is_some_and(|s| s.stay_after_death)
     });
 }
 
