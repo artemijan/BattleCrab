@@ -506,6 +506,18 @@ impl NpcData {
             .find(|t| t.name.eq_ignore_ascii_case(name))
     }
 
+    /// Java `NpcData.getAllOfLevel(level)` — every template of exactly
+    /// `level`, in the `ConcurrentHashMap<Integer, NpcTemplate>` walk order
+    /// (by bucket over the whole table, ascending id standing in for file
+    /// order within one).
+    pub fn all_of_level(&self, level: i32) -> Vec<&NpcTemplate> {
+        let ids = crate::data::pet_data::java_hash_order(self.by_id.keys().copied().collect());
+        ids.into_iter()
+            .filter_map(|id| self.by_id.get(&id))
+            .filter(|t| t.level == level)
+            .collect()
+    }
+
     /// Java `NpcData.getAllMonstersOfLevel(level)` — templates of exactly
     /// `level` whose type is `Monster` (Java `isType`, case-insensitive). Sorted
     /// by id so the admin spawn-by-level menu's `Next` pagination is stable

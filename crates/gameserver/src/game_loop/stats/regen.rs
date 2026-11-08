@@ -418,6 +418,59 @@ pub(crate) fn player_regen(world: &World, object_id: i32) -> Option<(f64, f64, f
     ))
 }
 
+/// `getStat().getValue(REGENERATE_HP_RATE)` / `REGENERATE_MP_RATE` for an
+/// NPC — what one regen tick adds. `None` for an unknown template.
+pub(crate) fn npc_regen(world: &World, oid: i32, npc_id: i32) -> Option<(f64, f64)> {
+    use crate::model::npc::Npc;
+    let t = world.data.npc_data.get(npc_id)?;
+    let is_raid = matches!(t.type_name.as_str(), "RaidBoss" | "GrandBoss");
+    let (mut hp_mul, mp_mul) = if is_raid {
+        (
+            world.cfg.npc.raid_hp_regen_multiplier,
+            world.cfg.npc.raid_mp_regen_multiplier,
+        )
+    } else {
+        (
+            world.cfg.npc.hp_regen_multiplier,
+            world.cfg.npc.mp_regen_multiplier,
+        )
+    };
+    // `RegenHPFinalizer`: `baseValue *= CHAMPION_HP_REGEN` right after the
+    // raid/normal multiplier and before everything else. There is no
+    // champion **MP** regen key — Java's `RegenMPFinalizer` has no champion
+    // arm at all, so `mp_mul` is deliberately left alone.
+    if world.cfg.champion.enable
+        && world
+            .objects
+            .get_component::<Npc>(&oid)
+            .is_some_and(|n| n.champion)
+    {
+        hp_mul *= world.cfg.champion.hp_regen;
+    }
+    // Java `RegenHPFinalizer`/`RegenMPFinalizer` pet branch: a pet regens
+    // from its **per-level pet row**, under its own multipliers — the same
+    // "substitute the base, keep the pipeline" shape as every other pet
+    // stat (slice 13). Read live here because regen re-reads the template
+    // each tick rather than caching onto a component.
+    let pet_row = world
+        .objects
+        .get_component::<crate::model::components::summons::PetOf>(&oid)
+        .and_then(|p| {
+            world
+                .data
+                .pet_data
+                .get(npc_id)
+                .and_then(|pt| pt.levels.get(&p.level))
+        });
+    Some(match pet_row {
+        Some(row) => (
+            row.regen_hp * world.cfg.npc.pet_hp_regen_multiplier,
+            row.regen_mp * world.cfg.npc.pet_mp_regen_multiplier,
+        ),
+        None => (t.base_hp_reg * hp_mul, t.base_mp_reg * mp_mul),
+    })
+}
+
 /// `CreatureStatus.doRegeneration` for NPCs — the half that was never ported.
 /// 14855 templates on this dist declare an `hpRegen` (only 58 are zero), and
 /// none of it did anything: a wounded mob stayed wounded until it despawned,
@@ -444,54 +497,8 @@ pub(crate) fn run_npc_regen_tick(world: &mut World) {
     });
 
     for (oid, npc_id) in wounded {
-        let Some(t) = world.data.npc_data.get(npc_id) else {
+        let Some((hp_regen, mp_regen)) = npc_regen(world, oid, npc_id) else {
             continue;
-        };
-        let is_raid = matches!(t.type_name.as_str(), "RaidBoss" | "GrandBoss");
-        let (mut hp_mul, mp_mul) = if is_raid {
-            (
-                world.cfg.npc.raid_hp_regen_multiplier,
-                world.cfg.npc.raid_mp_regen_multiplier,
-            )
-        } else {
-            (
-                world.cfg.npc.hp_regen_multiplier,
-                world.cfg.npc.mp_regen_multiplier,
-            )
-        };
-        // `RegenHPFinalizer`: `baseValue *= CHAMPION_HP_REGEN` right after the
-        // raid/normal multiplier and before everything else. There is no
-        // champion **MP** regen key — Java's `RegenMPFinalizer` has no champion
-        // arm at all, so `mp_mul` is deliberately left alone.
-        if world.cfg.champion.enable
-            && world
-                .objects
-                .get_component::<Npc>(&oid)
-                .is_some_and(|n| n.champion)
-        {
-            hp_mul *= world.cfg.champion.hp_regen;
-        }
-        // Java `RegenHPFinalizer`/`RegenMPFinalizer` pet branch: a pet regens
-        // from its **per-level pet row**, under its own multipliers — the same
-        // "substitute the base, keep the pipeline" shape as every other pet
-        // stat (slice 13). Read live here because regen re-reads the template
-        // each tick rather than caching onto a component.
-        let pet_row = world
-            .objects
-            .get_component::<crate::model::components::summons::PetOf>(&oid)
-            .and_then(|p| {
-                world
-                    .data
-                    .pet_data
-                    .get(npc_id)
-                    .and_then(|pt| pt.levels.get(&p.level))
-            });
-        let (hp_regen, mp_regen) = match pet_row {
-            Some(row) => (
-                row.regen_hp * world.cfg.npc.pet_hp_regen_multiplier,
-                row.regen_mp * world.cfg.npc.pet_mp_regen_multiplier,
-            ),
-            None => (t.base_hp_reg * hp_mul, t.base_mp_reg * mp_mul),
         };
 
         // Scoped so the mutable borrow ends before the broadcast reads the

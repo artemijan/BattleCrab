@@ -1344,7 +1344,6 @@ pub(crate) fn stationary_pawn(pos: components::space::Position) -> Combatant {
         accuracy: 0,
         evasion: 0,
         p_atk_spd: 0,
-        random_dmg: 0,
         atk_range: 0,
         shield_def: 0.0,
         shield_rate: 0.0,

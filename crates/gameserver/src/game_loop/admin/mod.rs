@@ -38,6 +38,7 @@ mod editchar;
 pub(crate) mod effects;
 mod events;
 mod fence;
+mod fight_calculator;
 pub(crate) mod flags;
 mod geo_editor;
 mod gm_util;
@@ -676,6 +677,9 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
             camera::admin_camera(world, client_id, object_id, full)
         }
         "admin_augment" => augment::admin_augment(world, client_id, object_id, full),
+        "admin_fight_calculator" | "admin_fight_calculator_show" | "admin_fcs" => {
+            fight_calculator::admin_fight_calculator(world, client_id, object_id, full)
+        }
         "admin_forge" => pforge::admin_forge(world, client_id, full),
         "admin_forge_values" => pforge::admin_forge_values(world, client_id, full),
         "admin_forge_send" => pforge::admin_forge_send(world, client_id, object_id, full),

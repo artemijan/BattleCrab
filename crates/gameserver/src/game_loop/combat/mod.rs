@@ -37,7 +37,7 @@ use crate::world::World;
 
 use crate::game_loop::helpers::stat_mul;
 
-mod attack;
+pub(in crate::game_loop) mod attack;
 pub(crate) mod charged;
 mod damage;
 pub(crate) mod damage_message;
@@ -113,7 +113,6 @@ pub(crate) struct Combatant {
     pub accuracy: i32,
     pub evasion: i32,
     pub p_atk_spd: i32,
-    pub random_dmg: i32,
     pub atk_range: i32,
     /// Shield block defence (`getShldDef`, added to pDef on a normal block) —
     /// 0 when no shield is equipped in the left hand.
@@ -161,7 +160,6 @@ pub(crate) fn combatant(world: &World, object_id: i32) -> Option<Combatant> {
             accuracy: 0,
             evasion: 0,
             p_atk_spd: 0,
-            random_dmg: 0,
             atk_range: 0,
             shield_def: 0.0,
             shield_rate: 0.0,
@@ -189,7 +187,6 @@ pub(crate) fn combatant(world: &World, object_id: i32) -> Option<Combatant> {
             accuracy: 0,
             evasion: 0,
             p_atk_spd: 0,
-            random_dmg: 0,
             atk_range: 0,
             shield_def: 0.0,
             shield_rate: 0.0,
@@ -222,7 +219,6 @@ pub(crate) fn combatant(world: &World, object_id: i32) -> Option<Combatant> {
         // value would need invalidating on every start and stop of movement).
         evasion: cs.evasion + move_type_evasion_bonus(world, object_id),
         p_atk_spd: cs.p_atk_spd,
-        random_dmg: cs.random_dmg,
         atk_range: cs.atk_range,
         shield_def,
         shield_rate,

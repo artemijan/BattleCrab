@@ -5570,7 +5570,25 @@ re-runs the census line it closes):
        the talker constructor, whose duration goes out as 0. The admin
        copies of Java's `split` (quests, the recall, Aden Lab's, pforge's
        `;` split) gave way to `commons::util::java_split`.
-     - Next: 2d-41, the missing handlers continued (`AdminElement`).
+     - 2d-41. Done (E13.2d-41, 2026-11-08): `AdminFightCalculator`, new.
+       `AdminElement` moves to batch 4: it needs the item attribute
+       subsystem (`ItemInstance` has no attributes here, no
+       `item_elementals` table). The picker's tokenizer misses reach the
+       handler's exception line; `getAllOfLevel` takes every type, in
+       `NpcData`'s hash order (`NpcData::all_of_level`). Two ids build two
+       unspawned monsters (`npc::new_detached_monster`, the build half of
+       `spawn_npc_entity` split out) at (0, 0, 0), no champion roll,
+       deleted afterwards with their despawn listeners; an unknown id is
+       `Template is null!`. 10 000 rounds each way through the per-hit
+       rolls `swing` now shares (`attack::roll_hit_miss`,
+       `roll_shield_use`, `roll_auto_attack_crit`, `auto_attack_damage`),
+       Java's `+=` / `*=` random-multiplier pAtk sums, the swapped shld
+       row, and `abortAttack()` after each damaged round (an `ActionFailed`
+       while mid-swing). Regen is `REGENERATE_HP_RATE × 100000 / period`
+       via the new `regen::npc_regen`, split out of the NPC regen tick.
+       Gaps: a door has no attack speed in the port; the picker sizes the
+       table as a `HashMap`.
+     - Next: 2d-42, the missing handlers continued (`AdminFortSiege`).
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to
@@ -5582,7 +5600,7 @@ re-runs the census line it closes):
    `ExItemAnnounce`/`ExRelicsAnnounce` names they hide ("Someone") and the
    `ru` client's name form.
 4. Item systems: attribute enchant/removal/change (with the
-   `ReleaseAttribute` bypass), compound (`RequestNewEnchant*`,
+   `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,
    equipment upgrade (both), multi-enchant, auto-peel, the prob lists.
 5. Commission (`ItemCommissionManager`), divide adena, dual inventory, SP

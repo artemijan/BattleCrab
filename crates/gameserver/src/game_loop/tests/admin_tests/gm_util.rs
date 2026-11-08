@@ -529,3 +529,109 @@ fn camera_follows_java() {
     let pkt = camera(&mut gm_rx).expect("SpecialCamera");
     assert_eq!(ints(&pkt), vec![7802, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11]);
 }
+
+#[test]
+fn fight_calculator_follows_java() {
+    let (mut world, mut gm_rx, _user) = setup();
+    for (id, lvl, name) in [
+        (47101, 30, "Alpha"),
+        (47102, 30, "Beta"),
+        (47103, 31, "Gamma"),
+    ] {
+        let mut t = crate::data::npc_data::default_template(id);
+        t.type_name = "Monster".into();
+        t.level = lvl;
+        t.name = name.into();
+        world.data.npc_data.insert_for_test(t);
+    }
+    let html =
+        |rx: &mut UnboundedReceiver<bytes::Bytes>| last_admin_html(&drain(rx)).unwrap_or_default();
+
+    gm(&mut world, "admin_fight_calculator");
+    assert!(html(&mut gm_rx).contains("<title>Select mobs to fight</title>"));
+    // The tokenizer's misses are not caught.
+    gm(&mut world, "admin_fight_calculator lvl1");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec![
+            "Exception during execution of  'admin_fight_calculator lvl1': java.util.NoSuchElementException"
+        ]
+    );
+    gm(&mut world, "admin_fight_calculator lvl1 x");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec![
+            "Exception during execution of  'admin_fight_calculator lvl1 x': java.lang.NumberFormatException: For input string: \"x\""
+        ]
+    );
+    // Every template of the level, whatever its type.
+    gm(&mut world, "admin_fight_calculator lvl1 30 junk");
+    let page = html(&mut gm_rx);
+    assert!(page.contains("<title>Select first mob to fight</title>"));
+    assert!(page.contains("admin_fight_calculator lvl1 30 lvl2 0 mid1 47101 mid2 0\">Alpha"));
+    assert!(page.contains(">Beta<"));
+    assert!(!page.contains("Gamma"));
+    gm(
+        &mut world,
+        "admin_fight_calculator lvl1 30 lvl2 31 mid1 47101",
+    );
+    assert!(html(&mut gm_rx).contains("mid1 47101 mid2 47103\">Gamma"));
+    gm(
+        &mut world,
+        "admin_fight_calculator lvl1 30 lvl2 31 mid1 47101 mid2 47103",
+    );
+    assert!(html(&mut gm_rx).contains("bypass -h admin_fight_calculator_show 47101 47103"));
+
+    let npc_count = |world: &mut World| {
+        let mut n = 0;
+        world
+            .objects
+            .for_each_mut::<&crate::model::npc::Npc>(|_| n += 1);
+        n
+    };
+    let before = npc_count(&mut world);
+    gm(&mut world, "admin_fcs 47101 99999");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec![
+            "Exception during execution of  'admin_fcs 47101 99999': java.lang.NullPointerException: Template is null!"
+        ]
+    );
+    gm(&mut world, "admin_fcs 47101");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec!["Exception during execution of  'admin_fcs 47101': java.util.NoSuchElementException"]
+    );
+    gm(&mut world, "admin_fight_calculator_show 47101 47102");
+    let page = html(&mut gm_rx);
+    assert!(
+        page.contains("<td width=70>Alpha</td><td width=70>Beta</td>"),
+        "{page}"
+    );
+    assert!(page.contains("<tr><td>made hits</td>"));
+    assert!(page.contains("bypass -h admin_fight_calculator_show 47101 47102\""));
+    // The sparring pair never entered the world and is gone again.
+    assert_eq!(npc_count(&mut world), before);
+
+    // Without ids it is the GM against their target.
+    gm(&mut world, "admin_fcs");
+    assert_eq!(
+        drain(&mut gm_rx)
+            .iter()
+            .filter(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE)
+            .count(),
+        1,
+        "INVALID_TARGET"
+    );
+    world.objects.add_components(
+        &7801,
+        crate::model::components::combat::TargetRef(Some(7802)),
+    );
+    gm(&mut world, "admin_fcs");
+    let page = html(&mut gm_rx);
+    assert!(
+        page.contains("<td width=70>me</td><td width=70>target</td>"),
+        "{page}"
+    );
+    assert!(page.contains("action=\"bypass -h admin_fight_calculator_show\""));
+}

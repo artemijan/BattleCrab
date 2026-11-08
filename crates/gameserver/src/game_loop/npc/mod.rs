@@ -521,20 +521,6 @@ fn spawn_npc_entity(
     // are finalized, because it multiplies them.
     let champion = roll_champion(&world.cfg.champion, t);
 
-    // Finalize combat/speed/vitals from template base + passive template skills
-    // (Java's `Creature` ctor copies `template.getSkills()` — HP Increase, Strong
-    // P.Atk, …). Spawns at full HP/MP. No player buffs yet, so pass empty.
-    let (combat, mut speeds, max_hp, max_mp) = crate::model::npc_stats::npc_finalized_stats(
-        &world.data,
-        t,
-        &crate::model::components::skills::Buffs::default(),
-        crate::model::npc_stats::NpcStatMods::of(&world.cfg, champion, t.is_raid()),
-    );
-    // `Attackable.onSpawn`: a fake attackable runs ("don't walk"); its drops
-    // list, reputation and flag start fresh with the new instance. A fake
-    // `Folk` is not an `Attackable` and spawns walking.
-    speeds.running = t.fake_player.is_some() && t.is_attackable_class();
-
     // `Npc.onSpawn`: an NPC standing in a castle's TAX zone wears the owner
     // clan's crest when `ShowCrestWithoutQuest` or the castle's own
     // `showNpcCrest` flag turns the display on (both off on this dist —
@@ -555,6 +541,67 @@ fn spawn_npc_entity(
                 .map(|(&id, _)| id)
         })
         .unwrap_or(0);
+
+    let object_id = build_npc_entity(
+        world,
+        npc_id,
+        (x, y, z, heading),
+        (respawn_secs, respawn_random_secs),
+        spawn_ref,
+        chase_range,
+        champion,
+        crest_clan_id,
+    )?;
+    world
+        .npc_regions
+        .entry(region_of(x, y))
+        .or_default()
+        .push(object_id);
+    world.npcs_by_id.entry(npc_id).or_default().push(object_id);
+    if instance_id != 0 {
+        world.objects.add_components(
+            &object_id,
+            crate::model::components::space::InstanceId(instance_id),
+        );
+        world.instances.record_npc(instance_id, object_id);
+    }
+    // `onSpawn` hook (Java `Quest.notifySpawn` via `addSpawnId`) — fires for
+    // the boot pass and every respawn alike. Last, with the NPC fully
+    // indexed, so a hook may delete it (Java's listener runs after the
+    // spawn completes).
+    quests::notify_spawn(world, object_id, npc_id);
+    Some(object_id)
+}
+
+/// The `new Npc(template)` half of a spawn: finalized stats, full HP/MP, the
+/// entity in the store at `(x, y, z, heading)` — but not in a region, the
+/// per-id index or an instance, and no `onSpawn` hook. [`spawn_npc_entity`]
+/// does that registration; [`new_detached_monster`] stops here.
+#[allow(clippy::too_many_arguments)]
+fn build_npc_entity(
+    world: &mut World,
+    npc_id: i32,
+    (x, y, z, heading): (i32, i32, i32, i32),
+    (respawn_secs, respawn_random_secs): (i32, i32),
+    spawn_ref: (usize, usize, usize),
+    chase_range: i32,
+    champion: bool,
+    crest_clan_id: i32,
+) -> Option<i32> {
+    let t = world.data.npc_data.get(npc_id)?;
+    // Finalize combat/speed/vitals from template base + passive template skills
+    // (Java's `Creature` ctor copies `template.getSkills()` — HP Increase, Strong
+    // P.Atk, …). Spawns at full HP/MP. No player buffs yet, so pass empty.
+    let (combat, mut speeds, max_hp, max_mp) = crate::model::npc_stats::npc_finalized_stats(
+        &world.data,
+        t,
+        &crate::model::components::skills::Buffs::default(),
+        crate::model::npc_stats::NpcStatMods::of(&world.cfg, champion, t.is_raid()),
+    );
+    // `Attackable.onSpawn`: a fake attackable runs ("don't walk"); its drops
+    // list, reputation and flag start fresh with the new instance. A fake
+    // `Folk` is not an `Attackable` and spawns walking.
+    speeds.running = t.fake_player.is_some() && t.is_attackable_class();
 
     let npc = Npc {
         object_id: world.next_npc_object_id,
@@ -601,15 +648,13 @@ fn spawn_npc_entity(
         attackable: t.attackable,
     };
     let object_id = npc.object_id;
-    let region = region_of(x, y);
     world.next_npc_object_id += 1;
-    world.npc_regions.entry(region).or_default().push(object_id);
     world.objects.spawn(
         object_id,
         (
             npc,
             crate::model::components::space::Position { x, y, z, heading },
-            RegionCell(region),
+            RegionCell(region_of(x, y)),
             Vitals {
                 max_hp: max_hp as i32,
                 cur_hp: max_hp,
@@ -634,20 +679,26 @@ fn spawn_npc_entity(
             crate::model::components::skills::Buffs::default(),
         ),
     );
-    world.npcs_by_id.entry(npc_id).or_default().push(object_id);
-    if instance_id != 0 {
-        world.objects.add_components(
-            &object_id,
-            crate::model::components::space::InstanceId(instance_id),
-        );
-        world.instances.record_npc(instance_id, object_id);
-    }
-    // `onSpawn` hook (Java `Quest.notifySpawn` via `addSpawnId`) — fires for
-    // the boot pass and every respawn alike. Last, with the NPC fully
-    // indexed, so a hook may delete it (Java's listener runs after the
-    // spawn completes).
-    quests::notify_spawn(world, object_id, npc_id);
     Some(object_id)
+}
+
+/// Java `new Monster(template)` outside any spawn — the admin fight
+/// calculator's sparring pair. At (0, 0, 0), heading 0, never placed in the
+/// world: no champion lottery (that is `onRespawn`), no `onSpawn`. `None` for
+/// an unknown id, where Java's constructor throws.
+pub(crate) fn new_detached_monster(world: &mut World, npc_id: i32) -> Option<i32> {
+    build_npc_entity(world, npc_id, (0, 0, 0, 0), (0, 0), (0, 0, 0), 0, false, 0)
+}
+
+/// `Npc.deleteMe()` on an NPC [`new_detached_monster`] made: `onDecay` still
+/// fires the despawn listeners and stops the timers, though nothing was ever
+/// shown, so there is no region to leave and no `DeleteObject` to send.
+pub(crate) fn delete_detached_npc(world: &mut World, npc_oid: i32) {
+    if let Some(npc_id) = npc_id_of(world, npc_oid) {
+        crate::game_loop::quests::dispatch::notify_npc_despawn(world, npc_oid, npc_id);
+    }
+    crate::game_loop::quests::timers::stop_timer_holders(world, npc_oid);
+    world.objects.despawn(&npc_oid);
 }
 
 /// `NpcSpawnTemplate.getSpawnLocation`, minus the unused `zone=` path: a fixed
