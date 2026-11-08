@@ -5355,7 +5355,26 @@ re-runs the census line it closes):
          feather revive) isn't ported. The instance exit model knows only
          `FIXED` and `ORIGIN`, not `RANDOM`, `TOWN` or `NONE`. Both are for
          the instance and death audits.
-     - Next: 2d-27, `AdminZone`.
+     - 2d-27. Done (E13.2d-27, 2026-11-08): `AdminZone`, in its own
+       `admin/zone.rs`.
+       - `//zone_check` sends `zone.htm` (the 17 flags and the zone list
+         with ids under 300000), then the map region, geo region, closest
+         town and the four `getTeleToLocation` lines outside an instance.
+         A missing page, or a target with nowhere to go, is Java's
+         exception.
+       - `//zone_visual` drops its markers at Z + 5. No argument, a bad
+         id and an unknown id are Java's three exceptions, and only `all`
+         reopens the page. `//zone_visual_clear` reopens it too. The port's
+         own replies are gone, and so is `//zones`, which no Java handler
+         has.
+       - Deviations: zones without an XML id are 0 here (Java numbers
+         them from 300001), so `//zone_visual <id>` can't reach them. The
+         page's flags read the port's zone predicates.
+       - Gaps for the zone audit: `isInsideZone(NO_STORE)` misses
+         `PeaceZone` and `JailZone`, and `NO_SUMMON_FRIEND` misses
+         `JailZone`, `SiegeZone` and `ResidenceTeleportZone`. `DANGER_AREA`
+         is every `EffectZone` here, where Java needs `showDangerIcon`.
+     - Next: 2d-28, the re-audits (`world_cmds` first).
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

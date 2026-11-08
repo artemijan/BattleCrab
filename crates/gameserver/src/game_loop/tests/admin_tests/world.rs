@@ -920,8 +920,89 @@ fn zone_visual_outlines_the_zone_and_clears_it_again() {
     );
 }
 
-/// A numeric argument visualises that one zone by id; an unknown id says so
-/// and drops nothing.
+/// **`//zone_check` follows Java**: the page with the zone list, the region
+/// lines, and the four `getTeleToLocation` targets; nowhere to go is the
+/// `loc.getX()` NullPointerException.
+#[test]
+fn zone_check_prints_the_regions_and_targets() {
+    use crate::data::zone_data::{Zone, ZoneKind};
+    let (mut world, ..) = admin_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
+    world.cfg.character.random_respawn_in_town = false;
+    let mut gm_rx = ingame_player_access(&mut world, 1, 5403, 100);
+    world.data.zone_data.insert(Zone {
+        id: 4243,
+        name: "test_check".into(),
+        kind: ZoneKind::Script,
+        territory: Territory {
+            name: None,
+            form: crate::data::spawn_data::ZoneForm::Cuboid {
+                x1: -100_000,
+                x2: 100_000,
+                y1: -100_000,
+                y2: 100_000,
+            },
+            min_z: -10_000,
+            max_z: 10_000,
+        },
+        castle_id: 0,
+        fort_id: 0,
+        clan_hall_id: 0,
+        effect: None,
+        damage: None,
+        swamp: None,
+        condition: None,
+        mother_tree: None,
+        sayune_map_id: -1,
+        gate: crate::data::zone_data::ZoneGate::default(),
+        teleport: None,
+    });
+    drain(&mut gm_rx);
+    // No map region at all: the castle target is the NullPointerException.
+    admin::use_admin_command(&mut world, 1, "admin_zone_check", false);
+    let pkts = drain(&mut gm_rx);
+    let html = last_admin_html(&pkts).expect("zone.htm");
+    assert!(html.contains("test_check (4243)<br1>"), "{html}");
+    let texts: Vec<String> = pkts.iter().filter_map(|p| system_message_text(p)).collect();
+    let pos = *world
+        .objects
+        .get_component::<model::components::space::Position>(&5403)
+        .unwrap();
+    assert_eq!(
+        texts[0],
+        format!(
+            "MapRegion: x:{} y:{} (0)",
+            crate::data::map_region::map_region_x(pos.x),
+            crate::data::map_region::map_region_y(pos.y)
+        )
+    );
+    assert!(texts[1].starts_with("GeoRegion: "), "{texts:?}");
+    assert_eq!(texts[2], "Closest Town: Aden Castle Town");
+    assert!(texts[3].contains("because \"loc\" is null"), "{texts:?}");
+
+    with_town(&mut world);
+    admin::use_admin_command(&mut world, 1, "admin_zone_check", false);
+    let texts: Vec<String> = drain(&mut gm_rx)
+        .iter()
+        .filter_map(|p| system_message_text(p))
+        .collect();
+    assert_eq!(texts[3], "TeleToLocation (Castle): x:5000 y:6000 z:-30");
+    assert_eq!(texts[6], "TeleToLocation (Town): x:5000 y:6000 z:-30");
+
+    // No argument is the tokenizer's NoSuchElementException.
+    admin::use_admin_command(&mut world, 1, "admin_zone_visual", false);
+    let texts: Vec<String> = drain(&mut gm_rx)
+        .iter()
+        .filter_map(|p| system_message_text(p))
+        .collect();
+    assert!(
+        texts[0].contains("java.util.NoSuchElementException"),
+        "{texts:?}"
+    );
+}
+
+/// A numeric argument visualises that one zone by id; an unknown id is the
+/// `getZoneById` NullPointerException and drops nothing.
 #[test]
 fn zone_visual_takes_a_zone_id() {
     let (mut world, ..) = admin_world();
@@ -951,11 +1032,17 @@ fn zone_visual_takes_a_zone_id() {
     );
 
     admin::use_admin_command(&mut world, 1, "admin_zone_visual_clear", false);
+    drain(&mut gm_rx);
     admin::use_admin_command(&mut world, 1, "admin_zone_visual 99999999", false);
     assert!(
         world.zone_debug_items.is_empty(),
         "an unknown id outlines nothing"
     );
+    let texts: Vec<String> = drain(&mut gm_rx)
+        .iter()
+        .filter_map(|p| system_message_text(p))
+        .collect();
+    assert!(texts[0].contains("getZoneById(int)\" is null"), "{texts:?}");
 }
 
 // ---------------------------------------------------------------------------

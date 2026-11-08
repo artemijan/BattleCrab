@@ -61,6 +61,7 @@ pub(crate) mod teleport;
 pub(crate) mod transforms;
 pub(crate) mod vitals;
 mod world_cmds;
+mod zone;
 
 // The command bodies and the small enums the dispatch table names live in the
 // modules above; glob them in so `dispatch` reads as one flat routing table.
@@ -602,9 +603,9 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_open" | "admin_close" | "admin_openall" | "admin_closeall" | "admin_showdoors" => {
             admin_door_control(world, client_id, object_id, full)
         }
-        "admin_zones" | "admin_zone_check" => admin_zones(world, client_id, object_id),
-        "admin_zone_visual" => admin_zone_visual(world, client_id, object_id, &args),
-        "admin_zone_visual_clear" => admin_zone_visual_clear(world, client_id),
+        "admin_zone_check" | "admin_zone_visual" | "admin_zone_visual_clear" => {
+            zone::admin_zone(world, client_id, object_id, full)
+        }
         "admin_buy" => admin_buy(world, client_id, object_id, full),
         // `command.equals("admin_gmshop")`: any argument and nothing shows.
         "admin_gmshop" if full == "admin_gmshop" => {
