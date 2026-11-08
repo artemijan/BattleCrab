@@ -810,3 +810,9 @@ pub const EX_PUT_SHAPE_SHIFTING_TARGET_ITEM_RESULT: i16 = 0x12D;
 pub const EX_PUT_SHAPE_SHIFTING_EXTRACTION_ITEM_RESULT: i16 = 0x12E;
 /// `ExShapeShiftingResult`.
 pub const EX_SHAPE_SHIFTING_RESULT: i16 = 0x12F;
+/// `ExResponseBeautyList`.
+pub const EX_RESPONSE_BEAUTY_LIST: i16 = 0x138;
+/// `ExResponseBeautyRegistReset`.
+pub const EX_RESPONSE_BEAUTY_REGIST_RESET: i16 = 0x139;
+/// `ExBeautyItemList`.
+pub const EX_BEAUTY_ITEM_LIST: i16 = 0x17C;

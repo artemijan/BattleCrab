@@ -949,6 +949,26 @@ pub struct PlayerView<'a> {
 }
 
 impl<'a> PlayerView<'a> {
+    /// `Player.getVisualHair`: the beauty shop's hair style, else the
+    /// character's own.
+    pub fn visual_hair(&self) -> i32 {
+        self.variable_or(components::player::VISUAL_HAIR_VAR, self.p.hair_style)
+    }
+
+    /// `Player.getVisualHairColor`.
+    pub fn visual_hair_color(&self) -> i32 {
+        self.variable_or(components::player::VISUAL_HAIR_COLOR_VAR, self.p.hair_color)
+    }
+
+    /// `Player.getVisualFace`.
+    pub fn visual_face(&self) -> i32 {
+        self.variable_or(components::player::VISUAL_FACE_VAR, self.p.face)
+    }
+
+    fn variable_or(&self, key: &str, default: i32) -> i32 {
+        self.variables.map_or(default, |v| v.get_int(key, default))
+    }
+
     pub fn of(objects: &'a crate::store::EntityStore, object_id: i32) -> Option<Self> {
         Some(Self {
             p: objects.get_component::<Player>(&object_id)?,

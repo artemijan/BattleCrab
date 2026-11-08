@@ -6127,7 +6127,20 @@ re-runs the census line it closes):
        request.
      - SKIP(census): the race leg of `getVisualId`, the visual set skills,
        the lifetimes. No dist stone uses any of them.
-   - Next: 3t, beauty shop (0xCD–0xE4).
+   - 3t. Done (E13.3t, 2026-11-08): the beauty shop
+     (`game_loop::character::beauty`, `data::beauty_shop_data`).
+     - `BeautyShop.xml` loads with Java's shared sex map, so every listed
+       race gets Kamael's male list and Ertheia's female list. `EnterWorld`
+       sends `ExBeautyItemList`. Requests 0xCD, 0xCE, 0xD0 and 0xE4 show
+       the lists, change (adena and tickets 36308), reset and leave.
+     - The look is the `visualHairId`, `visualHairColorId` and
+       `visualFaceId` variables. UserInfo and ExCharInfo read them first
+       (`PlayerView::visual_hair` and so on). `//reload beautyshop` re-reads
+       the file.
+     - Quirks kept: the colour is always charged and set even with no hair;
+       every change failure answers with the face list; a race without data
+       sends nothing where Java throws.
+   - Next: 3u, new enchant (0xF6–0xFC).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

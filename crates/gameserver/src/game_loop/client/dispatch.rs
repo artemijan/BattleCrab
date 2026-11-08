@@ -704,6 +704,18 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_MOVE_TO_LOCATION_IN_AIRSHIP => {
             crate::game_loop::space::boats::handle_move_in_airship(world, client_id, ex_body)
         }
+        exop::EX_REQUEST_SHOW_REGIST_BEAUTY => {
+            crate::game_loop::character::beauty::handle_show_list(world, client_id, ex_body)
+        }
+        exop::EX_REQUEST_REGIST_BEAUTY => {
+            crate::game_loop::character::beauty::handle_regist(world, client_id, ex_body)
+        }
+        exop::EX_REQUEST_RESET_BEAUTY => {
+            crate::game_loop::character::beauty::handle_reset(world, client_id, ex_body)
+        }
+        exop::EX_NOTIFY_EXIT_BEAUTYSHOP => {
+            crate::game_loop::character::beauty::handle_exit(world, client_id)
+        }
         exop::EX_TRY_TO_PUT_SHAPE_SHIFTING_TARGET_ITEM => {
             crate::game_loop::items::appearance::handle_put_target(world, client_id, ex_body)
         }

@@ -9,6 +9,7 @@ pub mod agathion_data;
 pub mod appearance_data;
 pub mod armor_set_data;
 pub mod attendance_reward_data;
+pub mod beauty_shop_data;
 pub mod buy_list_data;
 pub mod castle_siege_guards;
 pub mod castle_zone_data;
@@ -311,6 +312,8 @@ pub struct GameData {
     pub prime_shop: prime_shop_data::PrimeShopData,
     /// The appearance stones — see [`appearance_data`].
     pub appearance: appearance_data::AppearanceData,
+    /// The beauty shop — see [`beauty_shop_data`].
+    pub beauty_shop: beauty_shop_data::BeautyShopData,
     /// The second password settings — see [`secondary_auth_data`].
     pub secondary_auth: secondary_auth_data::SecondaryAuthData,
     /// Per-template AI skill buckets — see [`NpcAiSkillIndex`].
@@ -582,6 +585,7 @@ impl GameData {
         let limit_shop = limit_shop_data::LimitShopData::load_from(file_path, &item_data);
         let prime_shop = prime_shop_data::PrimeShopData::load_from(file_path, &item_data);
         let appearance = appearance_data::AppearanceData::load_from(file_path, &item_data);
+        let beauty_shop = beauty_shop_data::BeautyShopData::load_from(file_path);
         let collections = collection_data::CollectionData::load_from(file_path, &item_data);
         let relics = relic_data::RelicData::load_from(file_path, relic_system_enabled);
         let relic_coupons =
@@ -630,6 +634,7 @@ impl GameData {
             limit_shop,
             prime_shop,
             appearance,
+            beauty_shop,
             secondary_auth: secondary_auth_data::SecondaryAuthData::load_from(file_path),
             npc_ai_skills,
             spawn_data: SpawnData::load_from(file_path),
@@ -751,6 +756,7 @@ impl GameData {
             limit_shop: Default::default(),
             prime_shop: Default::default(),
             appearance: Default::default(),
+            beauty_shop: Default::default(),
             secondary_auth: Default::default(),
             npc_ai_skills: NpcAiSkillIndex::default(),
             spawn_data: SpawnData::empty(),

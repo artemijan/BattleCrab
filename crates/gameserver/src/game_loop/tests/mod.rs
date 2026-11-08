@@ -69,6 +69,7 @@ mod auto_potions_tests;
 mod baby_pets_tests;
 mod balok_tests;
 mod basic_property_tests;
+mod beauty_tests;
 mod block_list_tests;
 mod boats_tests;
 mod boss_respawn_tests;
@@ -1029,6 +1030,7 @@ async fn character_create_inserts_into_real_schema() {
         limit_shop: Default::default(),
         prime_shop: Default::default(),
         appearance: Default::default(),
+        beauty_shop: Default::default(),
         secondary_auth: Default::default(),
         npc_ai_skills: Default::default(),
         spawn_data: crate::data::SpawnData::empty(),

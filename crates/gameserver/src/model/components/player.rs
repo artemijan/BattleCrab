@@ -403,6 +403,13 @@ pub struct MissionLevelProgress {
     pub bonus_rewards: Vec<i32>,
 }
 
+/// `Player.setVisualHair`'s variable: the beauty shop's hair style.
+pub const VISUAL_HAIR_VAR: &str = "visualHairId";
+/// `Player.setVisualHairColor`'s variable.
+pub const VISUAL_HAIR_COLOR_VAR: &str = "visualHairColorId";
+/// `Player.setVisualFace`'s variable.
+pub const VISUAL_FACE_VAR: &str = "visualFaceId";
+
 impl PlayerVariables {
     /// Java `AbstractVariables.getInt(key, default)` — a non-numeric or absent
     /// value yields the default.

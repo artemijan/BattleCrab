@@ -16,6 +16,7 @@ mod appearance;
 mod attendance;
 mod balok;
 mod balthus;
+mod beauty;
 mod black_coupon;
 mod captcha;
 mod char_info;
@@ -118,6 +119,10 @@ pub use balok::{
     balrog_war_show_ranking, balrog_war_show_ui,
 };
 pub use balthus::{BalthusView, ex_balthus_event};
+pub use beauty::{
+    BEAUTY_CHANGE, BEAUTY_FAILURE, BEAUTY_RESTORE, BEAUTY_SHOW_FACESHAPE, BEAUTY_SHOW_HAIRSTYLE,
+    BEAUTY_SUCCESS, ex_beauty_item_list, ex_response_beauty_list, ex_response_beauty_regist_reset,
+};
 pub use black_coupon::{ex_item_restore_open, item_restore_list, item_restore_result};
 pub use captcha::{receive_bot_captcha_image, receive_bot_captcha_result};
 pub use char_info::{

@@ -195,16 +195,17 @@ pub fn user_info(
 
     // APPAREANCE (sic)
     w.write_i16(UserInfoType::Appearance.block_length() as i16);
-    w.write_i32(p.hair_style);
-    w.write_i32(p.hair_color);
-    w.write_i32(p.face);
+    // The beauty shop's look first (`getVisualHair` and so on).
+    w.write_i32(v.visual_hair());
+    w.write_i32(v.visual_hair_color());
+    w.write_i32(v.visual_face());
     w.write_u8(hair_accessory_enabled(v) as u8);
     // The Warg and Blood Rose lines count hair colours from the other end, as
     // in `CharSelectionInfo`.
     w.write_i32(if (247..=254).contains(&p.base_class_id) {
-        p.hair_color - 1
+        v.visual_hair_color() - 1
     } else {
-        p.hair_color + 1
+        v.visual_hair_color() + 1
     });
 
     // STATUS

@@ -205,9 +205,9 @@ pub fn ex_char_info(
     w.write_f32(combat.client_atk_speed_multiplier() as f32); // swing-anim rate
     w.write_f32(collision.radius as f32);
     w.write_f32(collision.height as f32);
-    w.write_i32(p.hair_style); // visual hair
-    w.write_i32(p.hair_color);
-    w.write_i32(p.face);
+    w.write_i32(v.visual_hair());
+    w.write_i32(v.visual_hair_color());
+    w.write_i32(v.visual_face());
     w.write_sized_string(&p.title);
     // Java reads these through `PlayerAppearance.getVisible*`, which blanks the
     // whole pledge identity while a cursed weapon is held.
@@ -296,9 +296,9 @@ pub fn ex_char_info(
     w.write_i32(p.class_id);
     // Hair colour shifted by one: down for the Warg and Blood Rose lines.
     w.write_i32(if (247..=254).contains(&p.base_class_id) {
-        p.hair_color - 1
+        v.visual_hair_color() - 1
     } else {
-        p.hair_color + 1
+        v.visual_hair_color() + 1
     });
     w.write_i32(state.server_id);
     w.write_i32(0); // subAgathionList

@@ -13,7 +13,7 @@
 //! value reloads every compiled script. The menu's `npc $value` button sends
 //! a value the `npc` case ignores.
 //!
-//! The types with no data in this port — `beautyshop`, `characterstyles`,
+//! The types with no data in this port — `characterstyles`,
 //! `combination`, `crystalizable`, `dynamicexprate`, `elementalattribute`,
 //! `equipmentupgrade`, `petskill`, `raiddropannounce` — and the master handlers
 //! (`effect`, `handler`, compiled in) only answer. `enchant` re-reads the
@@ -215,7 +215,10 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, fu
                 );
             "Attendance Reward data"
         }
-        "beautyshop" => "Beauty Shop data",
+        "beautyshop" => {
+            world.data.beauty_shop = data::beauty_shop_data::BeautyShopData::load_from(&root);
+            "Beauty Shop data"
+        }
         "buylist" => {
             world.data.buy_lists = data::BuyListData::load_from(
                 &root,

@@ -1008,6 +1008,10 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32, body: &[u8])
         &world.cfg.character,
         crate::game_loop::character::player_info::calculate_relation(world, view.p),
     ));
+    // `ExBeautyItemList`, when the race and sex have beauty data.
+    if let Some(beauty) = world.data.beauty_shop.get(view.p.race, view.p.is_female) {
+        session.send(server_packets::ex_beauty_item_list(beauty));
+    }
     // No ExSetCompassZoneCode here: Java's EnterWorld never sends one — the
     // first revalidateZone below pushes the real code (0x08–0x0F). Sending an
     // out-of-range code (e.g. 0) leaves the client in an unknown zone state

@@ -698,3 +698,11 @@ pub const EX_TRY_TO_PUT_SHAPE_SHIFTING_EXTRACTION_ITEM: u16 = 0xC8;
 pub const EX_CANCEL_SHAPE_SHIFTING: u16 = 0xC9;
 /// `RequestShapeShiftingItem`.
 pub const EX_REQUEST_SHAPE_SHIFTING: u16 = 0xCA;
+/// `RequestShowBeautyList`.
+pub const EX_REQUEST_SHOW_REGIST_BEAUTY: u16 = 0xCD;
+/// `RequestRegistBeauty`.
+pub const EX_REQUEST_REGIST_BEAUTY: u16 = 0xCE;
+/// `RequestShowResetShopList`.
+pub const EX_REQUEST_RESET_BEAUTY: u16 = 0xD0;
+/// `NotifyExitBeautyShop`.
+pub const EX_NOTIFY_EXIT_BEAUTYSHOP: u16 = 0xE4;
