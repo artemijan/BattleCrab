@@ -87,7 +87,55 @@ fn admin_grandboss_status_panel_and_actions() {
         "alive boss is not awaiting respawn"
     );
 
-    // Antharas: dead → red, formatted respawn date (UTC), zone count unported.
+    // Antharas: dead → red, formatted respawn date (UTC). With no
+    // `NoRestartZone` 70050 loaded, `getZoneById` is null → "Zone not found!".
+    let antharas = |world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>| {
+        on_packet(
+            world,
+            1,
+            [
+                vec![cop::SEND_BYPASS_BUILD_CMD],
+                build_cmd_body("grandboss 29068"),
+            ]
+            .concat(),
+        );
+        drain(rx)
+            .iter()
+            .find_map(|p| decode_npc_html(p))
+            .expect("antharas html")
+    };
+    let an = antharas(&mut world, &mut rx);
+    assert!(
+        an.contains("Dead") && an.contains("FF0000"),
+        "dead status + red color"
+    );
+    assert!(an.contains("2023-11-14 22:13:20"), "formatted respawn time");
+    assert!(an.contains("Zone not found!"));
+
+    // The nest loaded (with the GM standing in it): a count. A zone of the
+    // same id but another type is still "not found" — the lookup is by class.
+    let mut nest = super::super::zone_kinds_tests::zone_at_origin(
+        crate::data::zone_data::ZoneKind::Peace,
+        None,
+    );
+    nest.id = 70050;
+    world.data.zone_data.zones.push(nest.clone());
+    if let Some(p) = world
+        .objects
+        .get_component_mut::<crate::model::components::space::Position>(&6440)
+    {
+        (p.x, p.y, p.z) = (0, 0, 0);
+    }
+    assert!(antharas(&mut world, &mut rx).contains("Zone not found!"));
+    nest.kind = crate::data::zone_data::ZoneKind::NoRestart;
+    world.data.zone_data.zones.push(nest);
+    let an = antharas(&mut world, &mut rx);
+    assert!(!an.contains("Zone not found!"), "{an}");
+    assert!(an.contains(">1<"), "the GM is counted: {an}");
+
+    // A boss with no `grandboss_data` row: `getStatSet(id)` is null and
+    // `getLong` NPEs before the page is built.
+    world.grand_bosses.remove(&29068);
     on_packet(
         &mut world,
         1,
@@ -97,26 +145,10 @@ fn admin_grandboss_status_panel_and_actions() {
         ]
         .concat(),
     );
-    let an = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("antharas html");
-    assert!(
-        an.contains("Dead") && an.contains("FF0000"),
-        "dead status + red color"
-    );
-    assert!(an.contains("2023-11-14 22:13:20"), "formatted respawn time");
-    // Antharas has a nest zone (`NoRestartZone` 70050), so the panel shows a
-    // **count** — 0 here, with nobody in the lair. The "Zone not found!"
-    // fallback is for the four panel bosses Java pairs with no zone at all.
-    assert!(
-        an.contains("<font color=FF9900>0</font>") || an.contains(">0<"),
-        "the nest's occupancy is counted, not stubbed"
-    );
-    assert!(
-        !an.contains("Zone not found!"),
-        "…and the not-found fallback is gone for a boss that has a zone"
-    );
+    let m = drain(&mut rx);
+    assert!(!has_opcode(&m, server_packets::opcodes::NPC_HTML_MESSAGE));
+    assert!(m.iter().filter_map(|p| sysmsg_text(p)).any(|t| t
+        == "Exception during execution of  'admin_grandboss 29068': java.lang.NullPointerException: Cannot invoke \"org.l2jmobius.gameserver.util.StatSet.getLong(String)\" because \"info\" is null"));
 
     // Action buttons: no arg → Usage; unsupported id → Wrong ID; supported id →
     // the dist's null-AI NPE, with no status page.
@@ -166,8 +198,8 @@ fn admin_grandboss_status_panel_and_actions() {
     assert!(
         m.iter()
             .filter_map(|p| sysmsg_text(p))
-            .any(|t| t.contains("NullPointerException")),
-        "unported AI reproduces the dist NPE"
+            .any(|t| t == "Exception during execution of  'admin_grandboss_skip 29068': java.lang.NullPointerException: Cannot invoke \"org.l2jmobius.gameserver.mechanics.script.Quest.notifyEvent(String, org.l2jmobius.gameserver.entity.actor.Npc, org.l2jmobius.gameserver.entity.actor.Player)\" because the return value of \"handlers.chat.commands.admin.AdminGrandBoss.antharasAi()\" is null"),
+        "the dist's null AI NPEs"
     );
     assert!(
         !has_opcode(&m, server_packets::opcodes::NPC_HTML_MESSAGE),

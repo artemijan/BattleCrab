@@ -69,7 +69,6 @@ use character::*;
 use editchar::*;
 use flags::*;
 use gm_util::*;
-use grand_boss::*;
 use hero::*;
 use menu::*;
 
@@ -612,11 +611,13 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // AdminGrandBoss — the Game panel's "Grand Boss Info" button. Status
         // display is live; the skip/respawn/minions/abort actions await the
         // grand-boss AI (G21).
-        "admin_grandboss" => admin_grandboss(world, client_id, &args),
+        "admin_grandboss" => grand_boss::admin_grandboss(world, client_id, full, &args),
         "admin_grandboss_skip"
         | "admin_grandboss_respawn"
         | "admin_grandboss_minions"
-        | "admin_grandboss_abort" => admin_grandboss_action(world, client_id, command, &args),
+        | "admin_grandboss_abort" => {
+            grand_boss::admin_grandboss_action(world, client_id, command, full, &args)
+        }
         // AdminCursedWeapons — the Game panel's "Cursed Weapons" buttons.
         "admin_cw_info" => cursed_weapons::admin_cw_info(world, client_id),
         "admin_cw_info_menu" => cursed_weapons::admin_cw_info_menu(world, client_id),

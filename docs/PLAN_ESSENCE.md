@@ -5484,7 +5484,18 @@ re-runs the census line it closes):
        `name_of` copy gave way to `maybe_object_name`. Gaps: a hex-float
        `f` operand and a `BigInteger` wider than i128 are refused, and the
        current boat is untracked, so `$boid` is 0.
-     - Next: 2d-34, the re-audits continued (`grand_boss` next).
+     - 2d-34. Done (E13.2d-34, 2026-11-08): the `AdminGrandBoss` re-audit.
+       A boss with no `grandboss_data` row NPEs on
+       `getStatSet(id).getLong("respawn_time")` (formatted before the status
+       check), so no page is shown even for an alive boss. The nest lookup is
+       `getZoneById(id, NoRestartZone.class)`, so a missing zone or one of
+       another type reads "Zone not found!" instead of 0. The exception lines
+       carry the command as typed and Java's helpful-NPE text for the null
+       `antharasAi()`/`baiumAi()`. The inline zone test gave way to
+       `helpers::in_zone`, and the glob import is gone. Gap: the respawn time
+       is formatted in UTC, as everywhere in the port (Java uses
+       `ZoneId.systemDefault()`).
+     - Next: 2d-35, the re-audits continued (`points` next).
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

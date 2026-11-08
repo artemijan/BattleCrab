@@ -16,7 +16,7 @@ const PLAYER: i32 = 9701;
 const CID: u32 = 1;
 
 /// A cuboid of `kind` covering the origin, ±1000 on each axis.
-fn zone_at_origin(kind: ZoneKind, mother_tree: Option<MotherTreeParams>) -> Zone {
+pub(super) fn zone_at_origin(kind: ZoneKind, mother_tree: Option<MotherTreeParams>) -> Zone {
     Zone {
         id: 0,
         name: format!("test_{kind:?}"),
