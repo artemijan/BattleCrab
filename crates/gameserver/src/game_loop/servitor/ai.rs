@@ -518,10 +518,9 @@ fn use_pet_skill(world: &mut World, client_id: u32, owner_oid: i32, pet_oid: i32
 /// `handlers/actionhandlers/ServitorSkillUse` — the owner presses one of the
 /// summon's action-bar buttons and the **servitor** casts it.
 ///
-/// The skill must be one the servitor actually knows: the bindings in
-/// `ActionData.xml` cover every summon in the game, so most of the 105 rows
-/// name a skill this particular servitor has never had. Casting one anyway
-/// would let any summon use any other summon's abilities.
+/// The level is `PetSkillData`'s for this servitor's npc id: the bindings in
+/// `ActionData.xml` cover every summon in the game, so most rows name a skill
+/// this particular servitor has no row for, and those cast nothing.
 ///
 /// The cast itself goes through `npc_cast::start_cast`, the same path the AI
 /// uses, so an ordered skill obeys the same MP cost, mute gates and cooldowns
@@ -532,19 +531,19 @@ pub(crate) fn use_servitor_skill(world: &mut World, owner_oid: i32, skill_id: i3
         return;
     };
 
-    let known_level = npc_template_id(world, servitor_oid)
-        .and_then(|id| world.data.npc_data.get(id))
-        .and_then(|t| {
-            t.skill_list
-                .iter()
-                .find(|(sid, _)| *sid == skill_id)
-                .map(|(_, lvl)| *lvl)
-        });
-    let Some(level) = known_level else {
-        // Not this summon's skill — Java's handler simply finds nothing to
-        // cast. Silent, as it is: the client only shows buttons the summon has.
+    // `PetSkillData.getAvailableLevel(servitor, optionId)`: 0 when this
+    // summon has no such row, and Java's handler casts nothing, silently.
+    let level = npc_template_id(world, servitor_oid).map_or(0, |npc_id| {
+        world.data.pet_skills.available_level(
+            npc_id,
+            skill_id,
+            helpers::level_of(world, servitor_oid).unwrap_or(0),
+            world.data.skill_data.max_level(skill_id),
+        )
+    });
+    if level <= 0 {
         return;
-    };
+    }
     let Some(skill) = skills::skill_by_id(world, skill_id, level) else {
         return;
     };

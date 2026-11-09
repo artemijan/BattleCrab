@@ -6362,7 +6362,27 @@ re-runs the census line it closes):
        `fort_of_door`. The `nextAction` CAST and NPC instant-cast markers
        were re-censused on Essence (no CAST, 19 instant skills in no NPC or
        pet list) and still hold.
-   - Next: 4b, `SpawnGroupTaskManager`, then the remaining batch 5–9 names.
+   - 4b. Done (E13.4b, 2026-11-09): `PetSkillData`.
+     - `SpawnGroupTaskManager` is unreachable: no Essence spawn group sets
+       `selection` or `maximumNpc`, so every group is `ALL` and
+       `onUnitDeath` returns before it queues.
+     - A stricter census (the dist XML files no port code names) found
+       `PetSkillData.xml`, `EnchantItemOptions.xml`,
+       `RaidDropAnnounceData.xml`, `DynamicExpRates.xml` and `Rebirth`
+       unported (`ElementalAttributeData.xml` is empty, `MentorCoins.xml`
+       is mentoring's, `Scripts.xml` is Java's loader list). It also found
+       the castle tax still Interlude's: Essence's
+       `getCastleTaxRate`/`handleTaxPayment` are global (Giran's plus
+       Goddard's percent, paid into their temporary treasuries), and
+       `TreasureManager` moves those on Mondays.
+     - `data::pet_skill_data` loads the rows Java keeps (a skill that does
+       not exist is dropped). `ServitorSkillUse` takes its level from
+       `getAvailableLevel` instead of the servitor template's skill list;
+       the two auto use lookups fall back to `getKnownSkill` after the
+       summon's own skills.
+   - Next: 4c, the Essence castle tax and `TreasureManager`; then 4d
+     `RaidDropAnnounceData` and `DynamicExpRateData`, 4e
+     `EnchantItemOptionsData`, 4f `RebirthManager`.
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

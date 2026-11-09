@@ -64,12 +64,10 @@ fn teach_summon_skill(world: &mut World, skill_id: i32) {
         .insert(skill_id, 1);
 }
 
-/// Add `skill_id` at level 1 to [`PANTHER`]'s template, so the servitor
-/// summoned from it can cast the skill.
+/// Give [`PANTHER`] a `PetSkillData` row for `skill_id` at level 1, so its
+/// skill button casts it.
 fn give_panther_skill(world: &mut World, skill_id: i32) {
-    let mut tpl = world.data.npc_data.get(PANTHER).unwrap().clone();
-    tpl.skill_list.push((skill_id, 1));
-    world.data.npc_data.insert_for_test(tpl);
+    world.data.pet_skills.insert_for_test(PANTHER, skill_id, 1);
 }
 
 /// A distinct object id for the sparring dummy.

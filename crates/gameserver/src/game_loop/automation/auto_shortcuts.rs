@@ -113,8 +113,8 @@ fn known_level(world: &World, player_oid: i32, skill_id: i32) -> Option<i32> {
         .and_then(|b| b.0.get(&skill_id).copied())
 }
 
-/// The level a servitor, then the pet, knows `skill_id` at (their template's
-/// skill list).
+/// The level a servitor, then the pet, knows `skill_id` at: their template's
+/// skill list, then `PetSkillData`.
 fn summon_known_level(world: &World, player_oid: i32, skill_id: i32) -> Option<i32> {
     let refs = world
         .objects
@@ -126,6 +126,7 @@ fn summon_known_level(world: &World, player_oid: i32, skill_id: i32) -> Option<i
             let npc = world
                 .objects
                 .get_component::<crate::model::npc::Npc>(&oid)?;
+            // `summon.getKnownSkill`, then `PetSkillData.getKnownSkill`.
             world
                 .data
                 .npc_data
@@ -134,6 +135,13 @@ fn summon_known_level(world: &World, player_oid: i32, skill_id: i32) -> Option<i
                 .iter()
                 .find(|(sid, _)| *sid == skill_id)
                 .map(|(_, lvl)| *lvl)
+                .or_else(|| {
+                    world
+                        .data
+                        .pet_skills
+                        .known_level(npc.npc_id, skill_id)
+                        .filter(|&l| l > 0)
+                })
         })
 }
 

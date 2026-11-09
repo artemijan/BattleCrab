@@ -217,6 +217,7 @@ fn find_skill(world: &World, player_oid: i32, skill_id: i32) -> Option<(i32, Ski
             let npc = world
                 .objects
                 .get_component::<crate::model::npc::Npc>(&summon)?;
+            // `summon.getKnownSkill`, then `PetSkillData.getKnownSkill`.
             let level = world
                 .data
                 .npc_data
@@ -224,7 +225,14 @@ fn find_skill(world: &World, player_oid: i32, skill_id: i32) -> Option<(i32, Ski
                 .skill_list
                 .iter()
                 .find(|(sid, _)| *sid == skill_id)
-                .map(|(_, lvl)| *lvl)?;
+                .map(|(_, lvl)| *lvl)
+                .or_else(|| {
+                    world
+                        .data
+                        .pet_skills
+                        .known_level(npc.npc_id, skill_id)
+                        .filter(|&l| l > 0)
+                })?;
             world
                 .data
                 .skill_data

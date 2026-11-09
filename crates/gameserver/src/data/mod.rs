@@ -73,6 +73,7 @@ pub mod option_data;
 pub mod pet_acquire_list;
 pub mod pet_data;
 pub mod pet_extract_data;
+pub mod pet_skill_data;
 pub mod pet_type_data;
 pub mod player_template;
 pub mod pledge_skill_tree;
@@ -290,6 +291,8 @@ pub struct GameData {
     pub pet_acquire_list: pet_acquire_list::PetAcquireList,
     /// Essence pet extraction — see [`pet_extract_data`].
     pub pet_extract: pet_extract_data::PetExtractData,
+    /// The summons' orderable skills — see [`pet_skill_data`].
+    pub pet_skills: pet_skill_data::PetSkillData,
     /// Essence mission level seasons — see [`mission_level`].
     pub mission_level: mission_level::MissionLevelData,
     /// The Season Pass rewards — see [`hunt_pass_data`].
@@ -571,6 +574,7 @@ impl GameData {
         }
         let cubic_data = CubicData::load_from(file_path);
         let agathions = agathion_data::AgathionData::load_from(file_path, &item_data, &skill_data);
+        let pet_skills = pet_skill_data::PetSkillData::load_from(file_path, &skill_data);
         let fishing_data = FishingData::load_from(file_path);
         let mission_level = mission_level::MissionLevelData::load_from(file_path);
         let hunt_pass =
@@ -636,6 +640,7 @@ impl GameData {
             pet_types: pet_type_data::PetTypeData::load_from(file_path),
             pet_acquire_list: pet_acquire_list::PetAcquireList::load_from(file_path),
             pet_extract: pet_extract_data::PetExtractData::load_from(file_path),
+            pet_skills,
             daily_missions: daily_mission_data::DailyMissionData::load_from(
                 file_path,
                 mission_level.current_season(),
@@ -767,6 +772,7 @@ impl GameData {
             pet_types: Default::default(),
             pet_acquire_list: Default::default(),
             pet_extract: Default::default(),
+            pet_skills: Default::default(),
             mission_level: Default::default(),
             hunt_pass: Default::default(),
             vip: Default::default(),

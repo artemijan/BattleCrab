@@ -1029,6 +1029,7 @@ async fn character_create_inserts_into_real_schema() {
         pet_types: Default::default(),
         pet_acquire_list: Default::default(),
         pet_extract: Default::default(),
+        pet_skills: Default::default(),
         mission_level: Default::default(),
         hunt_pass: Default::default(),
         vip: Default::default(),
