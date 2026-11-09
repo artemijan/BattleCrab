@@ -75,6 +75,7 @@ mod player_trade;
 mod prime_shop;
 mod prison;
 mod private_store;
+mod prob_lists;
 mod quest;
 mod quest_ui;
 mod random_craft;
@@ -360,6 +361,10 @@ pub use prison::{ex_prison_user_donation, ex_prison_user_info};
 pub use private_store::{
     StoreLine, ex_private_store_whole_msg, list_buy, list_sell, manage_list_buy, manage_list_sell,
     msg_buy, msg_sell,
+};
+pub use prob_lists::{
+    CreateItemRow, combination_prob_list, create_item_prob_list, ex_upgrade_system_prob_list,
+    variation_prob_list,
 };
 pub use quest::{
     ex_change_to_awakened_class, ex_npc_quest_html_message, ex_quest_npc_log_list,

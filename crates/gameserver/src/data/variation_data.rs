@@ -117,6 +117,23 @@ pub struct Variation {
 
 /// The cost of augmenting (and cancelling) a given item with a given mineral
 /// (Java `VariationFee`).
+impl Variation {
+    /// `VariationProbList`'s per-group map: every category's options, keyed
+    /// by option id in id order, a later category's chance replacing an
+    /// earlier one. Empty for a missing group.
+    pub fn option_chances(&self, order: usize) -> Vec<(i32, f64)> {
+        let mut map = std::collections::BTreeMap::new();
+        if let Some(group) = self.effects.get(order).and_then(Option::as_ref) {
+            for category in &group.categories {
+                for &(id, chance) in &category.options {
+                    map.insert(id, chance);
+                }
+            }
+        }
+        map.into_iter().collect()
+    }
+}
+
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct VariationFee {
     /// The gemstone item id spent on the augment; 0 for none.

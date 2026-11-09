@@ -900,3 +900,11 @@ pub const EX_DUAL_INVENTORY_INFO: i16 = 0x336;
 pub const EX_SP_EXTRACT_INFO: i16 = 0x337;
 /// `ExSpExtractItem`.
 pub const EX_SP_EXTRACT_ITEM: i16 = 0x338;
+/// `CreateItemProbList`.
+pub const EX_CREATE_ITEM_PROB_LIST: i16 = 0x396;
+/// `VariationProbList`.
+pub const EX_VARIATION_PROB_LIST: i16 = 0x399;
+/// `ExUpgradeSystemProbList`.
+pub const EX_UPGRADE_SYSTEM_PROB_LIST: i16 = 0x39B;
+/// `CombinationProbList`.
+pub const EX_COMBINATION_PROB_LIST: i16 = 0x39C;

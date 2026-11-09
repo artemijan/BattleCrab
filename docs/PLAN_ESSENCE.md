@@ -6304,7 +6304,15 @@ re-runs the census line it closes):
        extract: 50M SP and 3M adena for one SP Pouch, counted in
        `DAILY_EXTRACT_ITEM98232`; a refused extract answers nothing.
      - The daily reset's `resetDailyPouchExtract` clears the count.
-   - Next: 3ah, the probability lists (0x2B0, 0x2B3, 0x2B5, 0x2B6).
+   - 3ah. Done (E13.3ah, 2026-11-09): the probability lists.
+     - 0x2B0 a box's sure and rolled products (min count, `minEnchant`, a
+       zero chance), 0x2B3 a mineral's options per group in id order for a
+       held target, 0x2B5 a normal upgrade's chance and bonus chance, 0x2B6 a
+       combination pair's chance.
+     - Java's `VariationProbList` throws on a mineral with no variation; the
+       port answers nothing there.
+   - Next: 3ai, the character styles (0x2CF-0x2D2, 0x2D5) and the upgrade
+     probability (0x2D6).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

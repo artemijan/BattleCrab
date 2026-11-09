@@ -26,6 +26,7 @@ pub(crate) mod item_skills;
 pub(crate) mod multi_enchant;
 pub(crate) mod nickname_emote;
 pub(crate) mod penalty_items;
+pub(crate) mod prob_lists;
 mod shots;
 pub(crate) mod variation;
 

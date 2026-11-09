@@ -804,3 +804,11 @@ pub const EX_DUAL_INVENTORY_SWAP: u16 = 0x269;
 pub const EX_SP_EXTRACT_INFO: u16 = 0x26A;
 /// `RequestExSpExtractItem`.
 pub const EX_SP_EXTRACT_ITEM: u16 = 0x26B;
+/// `RequestCreateItemProbList`.
+pub const EX_CREATE_ITEM_PROB_LIST: u16 = 0x2B0;
+/// `RequestVariationProbList`.
+pub const EX_VARIATION_PROB_LIST: u16 = 0x2B3;
+/// `RequestUpgradeSystemProbList`.
+pub const EX_UPGRADE_SYSTEM_PROB_LIST: u16 = 0x2B5;
+/// `RequestCombinationProbList`.
+pub const EX_COMBINATION_PROB_LIST: u16 = 0x2B6;

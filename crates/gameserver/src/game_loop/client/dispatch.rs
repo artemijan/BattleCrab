@@ -758,6 +758,18 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_SP_EXTRACT_ITEM => {
             crate::game_loop::character::sp_extract::handle_extract(world, client_id);
         }
+        exop::EX_CREATE_ITEM_PROB_LIST => {
+            crate::game_loop::items::prob_lists::handle_create_item(world, client_id, ex_body);
+        }
+        exop::EX_VARIATION_PROB_LIST => {
+            crate::game_loop::items::prob_lists::handle_variation(world, client_id, ex_body);
+        }
+        exop::EX_UPGRADE_SYSTEM_PROB_LIST => {
+            crate::game_loop::items::prob_lists::handle_upgrade_system(world, client_id, ex_body);
+        }
+        exop::EX_COMBINATION_PROB_LIST => {
+            crate::game_loop::items::prob_lists::handle_combination(world, client_id, ex_body);
+        }
         exop::EX_USER_WATCHER_TARGET_LIST => {
             crate::game_loop::social::surveillance::handle_target_list(world, client_id);
         }
