@@ -214,6 +214,12 @@ fn open_comp_window(world: &mut World, now: i64, end_ms: i64) {
         fire_at(world, GAME_MANAGER_PERIOD_MS),
         ScheduledTask::OlympiadGameManager,
     );
+    if world.cfg.olympiad.announce_games {
+        world.scheduler.schedule(
+            fire_at(world, GAME_MANAGER_PERIOD_MS),
+            ScheduledTask::OlympiadAnnouncer,
+        );
+    }
     let reg_end = end_ms - now - REGISTRATION_END_LEAD_MS;
     if reg_end > 0 {
         world.scheduler.schedule(
@@ -304,6 +310,7 @@ pub(crate) fn finish_comp_end(world: &mut World) {
         return;
     }
     world.scheduler.cancel(&ScheduledTask::OlympiadGameManager);
+    world.scheduler.cancel(&ScheduledTask::OlympiadAnnouncer);
     tracing::info!("Olympiad: competition window closed.");
     save_all(world);
     schedule_next_comp_start(world, commons::util::now_millis());
@@ -371,7 +378,7 @@ pub(crate) fn handle_weekly_change(world: &mut World) {
 mod heroes;
 pub(crate) mod match_making;
 pub(crate) mod matches;
-mod observer;
+pub(crate) mod observer;
 mod registration;
 mod season;
 

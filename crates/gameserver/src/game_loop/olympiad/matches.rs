@@ -255,7 +255,175 @@ fn update_zone_status_for_characters_inside(world: &mut World, id: usize) {
     }
 }
 
+// --- OlympiadStadiumZone ---
+
+/// The task a stadium zone's settings hold. `registerTask` runs for every
+/// stadium in order, so each zone keeps the last of its stadiums (Java's
+/// settings are per zone, not per instance).
+fn zone_task(world: &World, zone_id: i32) -> Option<usize> {
+    let k = world
+        .data
+        .zone_data
+        .olympiad_stadiums()
+        .iter()
+        .position(|z| z.zone_id == zone_id)?;
+    world.olympiad.stadiums.iter().rposition(|s| s.zone == k)
+}
+
+/// `Player.inObserverMode()`: watching a stadium or any other spot.
+fn in_observer_mode(world: &World, oid: i32) -> bool {
+    super::is_observing(world, oid)
+        || world
+            .objects
+            .has_component::<crate::model::components::player::Observing>(&oid)
+}
+
+fn zone_task_battle_started(world: &World, zone_id: i32) -> Option<usize> {
+    zone_task(world, zone_id).filter(|&id| world.olympiad.stadiums[id].is_battle_started())
+}
+
+/// `OlympiadStadiumZone.onEnter` for a player: PvP on; while the zone's task
+/// is in battle, the combat-zone notice and both fighters' rows
+/// (`sendOlympiadInfo`); anyone not fighting, observing or a GM is kicked to
+/// town with their servitors unsummoned, the rest lose their pet.
+pub(crate) fn on_stadium_zone_enter(world: &mut World, object_id: i32, zone_id: i32) {
+    if let Some(z) = world
+        .objects
+        .get_component_mut::<crate::model::components::space::ZoneFlags>(&object_id)
+    {
+        z.olympiad_pvp = z.olympiad_pvp.saturating_add(1);
+    }
+    if let Some(id) = zone_task_battle_started(world, zone_id) {
+        send_sm_to_player(
+            world,
+            object_id,
+            sm_ids::YOU_HAVE_ENTERED_A_COMBAT_ZONE,
+            &[],
+        );
+        if let Some(g) = world.olympiad.stadiums[id].game.clone() {
+            for p in [&g.one, &g.two] {
+                send_to_player(world, object_id, user_info(world, p));
+            }
+        }
+    }
+    // "Only participants, observers and GMs allowed."
+    if !crate::game_loop::helpers::is_gm(world, object_id)
+        && !in_match(world, object_id)
+        && !in_observer_mode(world, object_id)
+    {
+        // `KickPlayer`: the servitors go, then the player is sent to town.
+        for s in crate::game_loop::servitor::extra_servitors(world, object_id) {
+            crate::game_loop::servitor::unsummon_extra_servitor(world, object_id, s);
+        }
+        if crate::game_loop::servitor::servitor_of(world, object_id).is_some() {
+            crate::game_loop::servitor::unsummon_servitor(world, object_id);
+        }
+        crate::game_loop::combat::death::teleport_to_town(world, object_id);
+    } else if crate::game_loop::servitor::pet::pet_of(world, object_id).is_some()
+        && crate::game_loop::servitor::servitor_of(world, object_id).is_none()
+    {
+        // "Check for pet."
+        crate::game_loop::servitor::unsummon_servitor(world, object_id);
+    }
+}
+
+/// `OlympiadStadiumZone.onExit` for a player: PvP off; while the zone's task
+/// is in battle, the left-combat-zone notice and `ExOlympiadMatchEnd`.
+pub(crate) fn on_stadium_zone_exit(world: &mut World, object_id: i32, zone_id: i32) {
+    if let Some(z) = world
+        .objects
+        .get_component_mut::<crate::model::components::space::ZoneFlags>(&object_id)
+    {
+        z.olympiad_pvp = z.olympiad_pvp.saturating_sub(1);
+    }
+    if zone_task_battle_started(world, zone_id).is_some() {
+        send_sm_to_player(world, object_id, sm_ids::YOU_HAVE_LEFT_A_COMBAT_ZONE, &[]);
+        send_to_player(world, object_id, sp::ex_olympiad_match_end());
+    }
+}
+
 // --- OlympiadGameManager ---
+
+/// `OlympiadAnnouncer.ANNOUNCE_PERIOD`: Java's fixed rate, 500 ms.
+const ANNOUNCER_PERIOD_MS: i64 = 500;
+/// The Olympiad Manager NPC that shouts the announcement.
+const OLY_MANAGER: i32 = 31688;
+/// `NpcStringId.THE_DUELS_BETWEEN_PLAYERS_OF_ANY_CLASS_WILL_START_SHORTLY_IN_ARENA_S1`.
+const DUELS_START_SHORTLY_IN_ARENA_S1: i32 = 1_300_166;
+/// `ChatType.NPC_SHOUT`.
+const NPC_SHOUT: i32 = 23;
+
+/// `OlympiadAnnouncer.run`: from where the last sweep stopped, the first
+/// stadium whose task wants announcing (`needAnnounce` clears it) has every
+/// Olympiad Manager shout "arena N" (1-based). Only non-classed games exist
+/// here, so the classed line is never used.
+pub(crate) fn handle_announcer(world: &mut World) {
+    world.scheduler.schedule(
+        fire_at(world, ANNOUNCER_PERIOD_MS),
+        ScheduledTask::OlympiadAnnouncer,
+    );
+    let n = world.olympiad.stadiums.len();
+    for _ in 0..n {
+        if world.olympiad.announcer_stadium >= n {
+            world.olympiad.announcer_stadium = 0;
+        }
+        let i = world.olympiad.announcer_stadium;
+        let s = &mut world.olympiad.stadiums[i];
+        if s.game.is_some() && std::mem::take(&mut s.need_announce) {
+            let arena = (i + 1).to_string();
+            let mut managers = Vec::new();
+            world
+                .objects
+                .for_each_mut::<(&crate::model::npc::Npc,)>(|(npc,)| {
+                    if npc.npc_id == OLY_MANAGER {
+                        managers.push(npc.object_id);
+                    }
+                });
+            for m in managers {
+                let Some(npc_id) = crate::game_loop::npc::npc_id_of(world, m) else {
+                    continue;
+                };
+                let packet = sp::npc_say_param_typed(
+                    m,
+                    npc_id,
+                    NPC_SHOUT,
+                    DUELS_START_SHORTLY_IN_ARENA_S1,
+                    &arena,
+                );
+                crate::game_loop::net::broadcast::broadcast_from(world, m, &packet);
+            }
+            // Java `break`s before the loop's `_currentStadium++`.
+            return;
+        }
+        world.olympiad.announcer_stadium += 1;
+    }
+}
+
+/// `OlympiadStadium.updateZoneInfoForObservers` ("temp hack for remove old
+/// info from client about previous match"): each observer in the instance is
+/// re-entered at a random spectator spawn and sent both fighters' rows. The
+/// first member who is not an observer ends the sweep (Java `return`), so with
+/// the fighters already ported in it depends on the instance's player order.
+fn update_zone_info_for_observers(world: &mut World, id: usize) {
+    let zone = world.olympiad.stadiums[id].zone;
+    for member in instance_members(world, id) {
+        if !in_observer_mode(world, member) {
+            return;
+        }
+        let spawns = &world.data.zone_data.olympiad_stadiums()[zone].spectator_spawns;
+        if spawns.is_empty() {
+            tracing::warn!("OlympiadStadium: Zone: {zone} doesn't have specatator spawns defined!");
+            return;
+        }
+        let loc = spawns[world.roll(spawns.len() as i32) as usize];
+        super::observer::enter_olympiad_observer_mode(world, member, loc, id as i32);
+        if let Some(g) = world.olympiad.stadiums[id].game.clone() {
+            for p in [&g.one, &g.two] {
+                send_to_player(world, member, user_info(world, p));
+            }
+        }
+    }
+}
 
 /// `OlympiadGameManager.run`, every 30 s from the window's opening until
 /// `endCompetition` cancels it.
@@ -447,6 +615,7 @@ pub(crate) fn handle_game_task(world: &mut World, id: usize) {
                 let s = stadium(world, id);
                 s.state = GameState::BattleCountdownFirst;
                 s.countdown = BATTLE_START_TIME_FIRST[0];
+                update_zone_info_for_observers(world, id);
                 delay = 5;
             } else {
                 stadium(world, id).state = GameState::GameStopped;
@@ -1018,6 +1187,39 @@ pub(crate) fn broadcast_status_update(world: &World, object_id: i32) {
         if super::is_observing(world, target)
             || fighter(world, target).map_or(-1, |t| t.side) != f.side
         {
+            send_to_player(world, target, packet.clone());
+        }
+    }
+}
+
+/// The olympiad tail of `EffectList.updateEffectIcons`: a started fighter's
+/// displayed buffs (`ExOlympiadSpelledInfo`), while the battle runs, to the
+/// stadium's observers (`broadcastPacketToObservers`).
+pub(crate) fn broadcast_spelled_info(
+    world: &World,
+    object_id: i32,
+    buffs: &crate::model::components::skills::Buffs,
+) {
+    let Some(f) = fighter(world, object_id) else {
+        return;
+    };
+    if !(f.in_mode && f.start) {
+        return;
+    }
+    let Ok(id) = usize::try_from(f.game_id) else {
+        return;
+    };
+    if !world
+        .olympiad
+        .stadiums
+        .get(id)
+        .is_some_and(|s| s.is_battle_started())
+    {
+        return;
+    }
+    let packet = sp::ex_olympiad_spelled_info(object_id, buffs, world.tick);
+    for target in instance_members(world, id) {
+        if in_observer_mode(world, target) {
             send_to_player(world, target, packet.clone());
         }
     }

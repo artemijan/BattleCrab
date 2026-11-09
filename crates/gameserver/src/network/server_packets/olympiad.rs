@@ -249,3 +249,44 @@ pub fn ex_olympiad_match_list(games: &[OlympiadMatchRow]) -> Vec<u8> {
     }
     w.into_bytes()
 }
+
+/// `ExOlympiadSpelledInfo` (`EX_OLYMPIAD_SPELLED_INFO`, 0xFE:0x7C): a fighter's
+/// displayed buffs for the observers — the `AbnormalStatusUpdate` rows with
+/// the remaining time as an optional int (`-1` for an aura or a permanent
+/// one). Java counts only the in-use infos it writes, which is every listed
+/// one here.
+pub fn ex_olympiad_spelled_info(
+    object_id: i32,
+    buffs: &crate::model::components::skills::Buffs,
+    now_tick: u64,
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(EX);
+    w.write_i16(0x7C);
+    w.write_i32(object_id);
+    let shown: Vec<_> = buffs
+        .0
+        .iter()
+        .filter(|b| !b.passive && b.displayed)
+        .collect();
+    w.write_i32(shown.len() as i32);
+    for b in shown {
+        w.write_i32(b.skill_id);
+        w.write_i16(b.skill_level as i16);
+        w.write_i16(0); // sub level
+        w.write_i32(b.abnormal_type_client_id);
+        let time = if b.expires_at_tick == u64::MAX {
+            -1
+        } else {
+            (b.expires_at_tick.saturating_sub(now_tick) / 10) as i32
+        };
+        // `writeOptionalInt`.
+        if time >= i16::MAX as i32 {
+            w.write_i16(i16::MAX);
+            w.write_i32(time);
+        } else {
+            w.write_i16(time as i16);
+        }
+    }
+    w.into_bytes()
+}

@@ -200,6 +200,9 @@ pub enum ScheduledTask {
     /// Olympiad: `endCompetition`'s minute-long wait for the games still
     /// running, after which the window is torn down.
     OlympiadCompEndWait,
+    /// Olympiad: `OlympiadAnnouncer`, every 500 ms while the window is open
+    /// (with `OlympiadAnnounceGames`).
+    OlympiadAnnouncer,
     /// Olympiad: the monthly round ends (Java `OlympiadEndTask`) — enter the
     /// validation period and crown the new heroes.
     OlympiadEnd,

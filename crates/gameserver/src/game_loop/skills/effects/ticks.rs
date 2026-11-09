@@ -1025,7 +1025,6 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     if unsummons_guardians {
         crate::game_loop::skills::guardian::unsummon_guardians(world, player_object_id);
     }
-    let now = world.tick;
     // Removing the buff reverted its stat contribution — rebroadcast so the
     // client (and nearby players, for speed) see the stats return to normal.
     crate::game_loop::character::player_info::broadcast_user_info(world, player_object_id);
@@ -1035,11 +1034,5 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     if had_visuals {
         refresh_abnormal_visuals(world, player_object_id);
     }
-    if let Some(buffs) = world.objects.get_component::<Buffs>(&player_object_id) {
-        helpers::send_to_player(
-            world,
-            player_object_id,
-            crate::network::enter_world::abnormal_status_update(buffs, now),
-        );
-    }
+    super::damage::send_effect_icons(world, player_object_id);
 }

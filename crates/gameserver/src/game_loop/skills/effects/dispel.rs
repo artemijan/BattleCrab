@@ -522,9 +522,6 @@ pub(super) fn abnormal_time_change(
             },
         );
     }
-    if let Some(buffs) = world.objects.get_component::<Buffs>(&target_oid) {
-        let pkt = crate::network::enter_world::abnormal_status_update(buffs, now);
-        crate::game_loop::helpers::send_to_player(world, target_oid, pkt);
-    }
+    super::damage::send_effect_icons(world, target_oid);
     super::broadcast_target_buffs(world, target_oid);
 }

@@ -217,6 +217,8 @@ pub struct OlympiadState {
     pub battle_started: bool,
     /// `OlympiadGameManager._delay`: sweeps in a row with too few registered.
     pub delay: i32,
+    /// `OlympiadAnnouncer._currentStadium`: where the next sweep starts.
+    pub announcer_stadium: usize,
     /// The **previous** cycle's noble snapshot (`olympiad_nobles_eom`), which is
     /// what the Olympiad Manager's class leaderboard shows —
     /// `OlympiadShowMonthlyWinners = True` on this dist, so the board is the last

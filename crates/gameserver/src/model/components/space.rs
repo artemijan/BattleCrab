@@ -220,6 +220,9 @@ pub struct ZoneFlags {
     /// The olympiad stadium's own `setInsideZone(PVP, …)` count
     /// (`updateZoneStatusForCharactersInside`): one while its battle runs.
     pub olympiad_pvp: u8,
+    /// The `OlympiadStadiumZone` (zone id) the player is listed in,
+    /// edge-triggering its `onEnter`/`onExit`.
+    pub olympiad_stadium_zone: Option<i32>,
 }
 
 impl Default for ZoneFlags {
@@ -240,6 +243,7 @@ impl Default for ZoneFlags {
             no_pvp_zone: false,
             no_pvp: false,
             olympiad_pvp: 0,
+            olympiad_stadium_zone: None,
         }
     }
 }

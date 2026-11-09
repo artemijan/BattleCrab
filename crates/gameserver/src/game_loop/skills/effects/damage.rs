@@ -690,6 +690,24 @@ pub(crate) fn refresh_summon_info(world: &mut World, target_oid: i32) {
     crate::game_loop::servitor::broadcast_summon_info(world, target_oid, false);
 }
 
+/// The player half of `EffectList.updateEffectIcons`: the self buff bar
+/// (`AbnormalStatusUpdate`), and for a started olympiad fighter the same set
+/// to the stadium's observers (`ExOlympiadSpelledInfo`).
+pub(crate) fn send_effect_icons(world: &World, object_id: i32) {
+    let Some(buffs) = world
+        .objects
+        .get_component::<components::skills::Buffs>(&object_id)
+    else {
+        return;
+    };
+    helpers::send_to_player(
+        world,
+        object_id,
+        crate::network::enter_world::abnormal_status_update(buffs, world.tick),
+    );
+    crate::game_loop::olympiad::matches::broadcast_spelled_info(world, object_id, buffs);
+}
+
 /// Push a creature's current buffs to every player who has it targeted (Java
 /// `EffectList.updateEffectIcons` → `ExAbnormalStatusUpdateFromTarget` to the
 /// status listeners) — this is what draws the buff icons under a target's HP

@@ -141,9 +141,7 @@ fn route(world: &mut World, client_id: u32, object_id: i32, origin: i32, command
         // The match-list window's arena buttons: Java takes the third
         // `=`-separated part and runs `arenachange <n - 1>` with no origin.
         match command.split('=').nth(2).map(|n| n.parse::<i32>()) {
-            Some(Ok(n)) => {
-                crate::game_loop::olympiad::enter_observer(world, client_id, object_id, n - 1)
-            }
+            Some(Ok(n)) => crate::game_loop::olympiad::enter_observer(world, object_id, n - 1),
             _ => bypass_error(world, client_id, object_id, command),
         }
     } else if command.starts_with("menu_select") {
@@ -793,10 +791,12 @@ fn use_bypass_handler(
         }
         // `OlyManager`'s two handler verbs: the match list, and a jump to (or
         // between) an arena's spectator stand.
-        ("watchmatch", _) => crate::game_loop::olympiad::send_match_list(world, client_id),
+        ("watchmatch", _) => {
+            crate::game_loop::olympiad::observer::handle_watch_match(world, client_id, object_id)
+        }
         ("arenachange", _) => {
             if let Ok(arena) = command.get(12..).unwrap_or("").trim().parse::<i32>() {
-                crate::game_loop::olympiad::enter_observer(world, client_id, object_id, arena);
+                crate::game_loop::olympiad::enter_observer(world, object_id, arena);
             }
         }
         // `custom/SellBuff`'s bypass family — the buff shop's own menus.

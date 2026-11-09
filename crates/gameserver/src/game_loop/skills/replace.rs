@@ -277,10 +277,7 @@ fn carry_over(world: &mut World, object_id: i32, from: i32, to: i32) {
             skill_id: to,
         },
     );
-    if let Some(buffs) = world.objects.get_component::<Buffs>(&object_id) {
-        let pkt = crate::network::enter_world::abnormal_status_update(buffs, now);
-        crate::game_loop::helpers::send_to_player(world, object_id, pkt);
-    }
+    crate::game_loop::skills::effects::damage::send_effect_icons(world, object_id);
 }
 
 /// The auto-use half of `add/removeReplacedSkill`: an attack skill

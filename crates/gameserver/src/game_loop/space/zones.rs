@@ -214,6 +214,25 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
         }
     }
 
+    // OlympiadStadiumZone.onEnter/onExit, edge-triggered off the stadium
+    // zone the player is listed in.
+    let stadium_zone = affected
+        .iter()
+        .map(|&idx| &world.data.zone_data.zones[idx])
+        .find(|z| z.kind == ZoneKind::OlympiadStadium)
+        .map(|z| z.id);
+    if stadium_zone != flags.olympiad_stadium_zone {
+        if let Some(f) = world.objects.get_component_mut::<ZoneFlags>(&object_id) {
+            f.olympiad_stadium_zone = stadium_zone;
+        }
+        if let Some(zone) = flags.olympiad_stadium_zone {
+            crate::game_loop::olympiad::matches::on_stadium_zone_exit(world, object_id, zone);
+        }
+        if let Some(zone) = stadium_zone {
+            crate::game_loop::olympiad::matches::on_stadium_zone_enter(world, object_id, zone);
+        }
+    }
+
     // `Player.revalidateZone`'s tail, after every zone's enter/exit ran.
     push_compass_code(world, object_id);
 

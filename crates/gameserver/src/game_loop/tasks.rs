@@ -328,6 +328,7 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 olympiad::matches::handle_game_task(world, stadium)
             }
             ScheduledTask::OlympiadCompEndWait => olympiad::finish_comp_end(world),
+            ScheduledTask::OlympiadAnnouncer => olympiad::matches::handle_announcer(world),
             ScheduledTask::OlympiadEnd => olympiad::handle_olympiad_end(world),
             ScheduledTask::OlympiadValidationEnd => olympiad::handle_validation_end(world),
             ScheduledTask::InstanceEjectDead { player_object_id } => {

@@ -1360,11 +1360,21 @@ fn olympiad_observer_round_trip() {
     let _fighters = stage_game(&mut world, 10, 10);
     let instance = world.olympiad.stadiums[0].instance_id;
 
-    // The spectator, standing at a known return point, not in the match.
+    // The spectator, standing in a town at a known return point, not in the
+    // match.
     let mut rx = ingame_player(&mut world, 3, 300, 1000, 1000, 0);
+    insert_zone(
+        &mut world,
+        crate::data::zone_data::ZoneKind::Peace,
+        500,
+        1500,
+        500,
+        1500,
+    );
+    crate::game_loop::space::zones::revalidate_zone(&mut world, 300, true);
     drain(&mut rx);
 
-    crate::game_loop::olympiad::enter_observer(&mut world, 3, 300, 0);
+    crate::game_loop::olympiad::enter_observer(&mut world, 300, 0);
     assert!(
         crate::game_loop::olympiad::is_observing(&world, 300),
         "now observing"
@@ -1424,13 +1434,33 @@ fn olympiad_observer_round_trip() {
     );
 }
 
-/// A competitor (or a queued noble) can't observe.
+/// `OlyManager`'s `arenachange` gates: a peace zone first, then not queued
+/// or fighting.
 #[test]
 fn a_competitor_cannot_observe() {
+    use server_packets::sm_ids;
     let (mut world, _db) = stadium_world();
-    let _fighters = stage_game(&mut world, 10, 10);
+    let (mut rx, _rx_b) = stage_game(&mut world, 10, 10);
 
-    crate::game_loop::olympiad::enter_observer(&mut world, 100, 100, 0);
+    crate::game_loop::olympiad::enter_observer(&mut world, 100, 0);
+    assert!(got_sm(
+        &drain(&mut rx),
+        sm_ids::OLYMPIAD_CAN_BE_WATCHES_IN_PEACE_ZONE_ONLY
+    ));
+    insert_zone(
+        &mut world,
+        crate::data::zone_data::ZoneKind::Peace,
+        0,
+        1000,
+        0,
+        1000,
+    );
+    crate::game_loop::space::zones::revalidate_zone(&mut world, 100, true);
+    crate::game_loop::olympiad::enter_observer(&mut world, 100, 0);
+    assert!(got_sm(
+        &drain(&mut rx),
+        sm_ids::YOU_MAY_NOT_OBSERVE_A_OLYMPIAD_GAMES_MATCH_WHILE_YOU_ARE_ON_THE_WAITING_LIST
+    ));
     assert!(
         !crate::game_loop::olympiad::is_observing(&world, 100),
         "a competitor is refused observer mode"
@@ -1992,4 +2022,145 @@ fn a_fighter_cannot_be_asked_to_trade() {
             .is_none()
     );
     assert!(!drain(&mut rx_c).is_empty(), "told why");
+}
+
+/// A spatial `OlympiadStadium` zone carrying zone 311's id, over (0..2000)².
+fn add_stadium_area(world: &mut World) {
+    insert_zone(
+        world,
+        crate::data::zone_data::ZoneKind::OlympiadStadium,
+        0,
+        2000,
+        0,
+        2000,
+    );
+    world.data.zone_data.zones.last_mut().unwrap().id = 311;
+}
+
+fn olympiad_pvp(world: &World, oid: i32) -> u8 {
+    world
+        .objects
+        .get_component::<crate::model::components::space::ZoneFlags>(&oid)
+        .map(|z| z.olympiad_pvp)
+        .unwrap_or_default()
+}
+
+/// `OlympiadStadiumZone.onEnter`: a bystander walking in is sent to town; a
+/// fighter stays and is flagged for PvP until they walk out again.
+#[test]
+fn the_stadium_zone_kicks_bystanders_and_flags_fighters() {
+    let (mut world, _db) = stadium_world();
+    add_stadium_area(&mut world);
+    let _rx = stage_game(&mut world, 10, 10);
+    advance_ticks(&mut world, 1 + secs(121));
+
+    with_town(&mut world);
+    let _rx_c = ingame_player(&mut world, 3, 300, 1000, 1000, 0);
+    crate::game_loop::space::zones::revalidate_zone(&mut world, 300, true);
+    assert_ne!(
+        (pos(&world, 300).0, pos(&world, 300).1),
+        (1000, 1000),
+        "a bystander is kicked to town"
+    );
+
+    crate::game_loop::space::position::set_position(&mut world, 100, (500, 500, 0));
+    crate::game_loop::space::zones::revalidate_zone(&mut world, 100, true);
+    assert_eq!(olympiad_pvp(&world, 100), 1, "flagged inside");
+    assert_eq!(
+        (pos(&world, 100).0, pos(&world, 100).1),
+        (500, 500),
+        "a fighter stays"
+    );
+    crate::game_loop::space::position::set_position(&mut world, 100, (5000, 5000, 0));
+    crate::game_loop::space::zones::revalidate_zone(&mut world, 100, true);
+    assert_eq!(olympiad_pvp(&world, 100), 0, "cleared on the way out");
+}
+
+/// `broadcastSpelledInfo`: a started fighter's effect icons reach the
+/// stadium's observers.
+#[test]
+fn a_fighters_effects_reach_the_observers() {
+    let (mut world, _db) = stadium_world();
+    let _fighters = stage_game(&mut world, 30, 20);
+    run_to_battle(&mut world);
+    let mut rx = ingame_player(&mut world, 3, 300, 1000, 1000, 0);
+    crate::game_loop::olympiad::observer::enter_olympiad_observer_mode(
+        &mut world,
+        300,
+        SPECTATOR_SPAWN,
+        0,
+    );
+    drain(&mut rx);
+    let buffs = crate::model::components::skills::Buffs::default();
+    crate::game_loop::olympiad::matches::broadcast_spelled_info(&world, 100, &buffs);
+    assert!(
+        drain(&mut rx).iter().any(|p| p.len() >= 7
+            && p[..3] == [0xFE, 0x7C, 0x00]
+            && p[3..7] == 100i32.to_le_bytes()),
+        "ExOlympiadSpelledInfo for fighter 100"
+    );
+}
+
+/// `OlympiadAnnouncer`: each Olympiad Manager shouts once per freshly ported
+/// game, then the flag is spent.
+#[test]
+fn the_announcer_shouts_once_per_game() {
+    let (mut world, _db) = stadium_world();
+    let _fighters = stage_game(&mut world, 30, 20);
+    advance_ticks(&mut world, 1 + secs(121));
+    assert!(world.olympiad.stadiums[0].need_announce, "set on the port");
+    add_test_npc(
+        &mut world,
+        NPC_OID,
+        31688,
+        "OlympiadManager",
+        70,
+        3000,
+        3000,
+        0,
+    );
+    let mut rx = ingame_player(&mut world, 3, 300, 3050, 3050, 0);
+    drain(&mut rx);
+    let shout = |p: &Vec<u8>| {
+        p.len() > 17
+            && p[0] == opcodes::NPC_SAY
+            && p[5..9] == 23i32.to_le_bytes()
+            && p[13..17] == 1_300_166i32.to_le_bytes()
+    };
+    crate::game_loop::olympiad::matches::handle_announcer(&mut world);
+    assert_eq!(drain(&mut rx).iter().filter(|p| shout(p)).count(), 1);
+    assert!(!world.olympiad.stadiums[0].need_announce);
+    crate::game_loop::olympiad::matches::handle_announcer(&mut world);
+    assert!(!drain(&mut rx).iter().any(shout), "only once");
+}
+
+/// `OlyManager watchmatch`: outside the window the list is refused.
+#[test]
+fn the_match_list_needs_the_competition_window() {
+    use server_packets::sm_ids;
+    let (mut world, _db) = stadium_world();
+    world.olympiad.in_comp_period = false;
+    let mut rx = ingame_player(&mut world, 3, 300, 1000, 1000, 0);
+    drain(&mut rx);
+    crate::game_loop::olympiad::observer::handle_watch_match(&world, 3, 300);
+    assert!(got_sm(
+        &drain(&mut rx),
+        sm_ids::THE_OLYMPIAD_IS_NOT_HELD_RIGHT_NOW
+    ));
+}
+
+/// `enterOlympiadObserverMode`: the spectator leaves their party first.
+#[test]
+fn observing_leaves_the_party() {
+    let (mut world, _db) = stadium_world();
+    let _a = ingame_player(&mut world, 3, 300, 1000, 1000, 0);
+    let _b = ingame_player(&mut world, 4, 400, 1000, 1000, 0);
+    make_party(&mut world, &[300, 400], LootRule::FindersKeepers);
+    crate::game_loop::olympiad::observer::enter_olympiad_observer_mode(
+        &mut world,
+        300,
+        SPECTATOR_SPAWN,
+        0,
+    );
+    assert!(crate::game_loop::party::command_channel::party_id_of(&world, 300).is_none());
 }

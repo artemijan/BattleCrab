@@ -6890,11 +6890,44 @@ re-runs the census line it closes):
          duel state); the rest of `TradeRequest` (partner bot penalty,
          karma, range); servitor effect persistence
          (`SummonStoreSkillCooltime`, Java skips it in olympiad).
-     - Next: 10d-3: the zone's onEnter/onExit/kick and pet unsummon,
-       `ExOlympiadSpelledInfo`, `updateZoneInfoForObservers`, the
-       announcer, the olympiad enchant limits (`OlympiadWeapon/Armor
-       EnchantLimit`, -1 on the dist), the dualbox participant limit (0 on
-       the dist), and the remaining OlympiadManager gates.
+     - 10d-3. Done (E13.10d-3, 2026-11-09).
+       - `OlympiadStadiumZone.onEnter`/`onExit`, edge-triggered off the
+         stadium zone a player is listed in: PvP on and off; while the
+         zone's task is in battle, the combat-zone messages, both
+         fighters' rows on entry and `ExOlympiadMatchEnd` on exit. Anyone
+         not fighting, observing or a GM is kicked to town with their
+         servitors unsummoned (`KickPlayer`); the rest lose their pet.
+       - `ExOlympiadSpelledInfo` (`broadcastSpelledInfo`) goes to a
+         stadium's observers wherever the player's effect icons are
+         refreshed. The four duplicate icon-refresh blocks (replace,
+         dispel, continuous, ticks) became one `send_effect_icons`.
+       - `updateZoneInfoForObservers` on `GAME_STARTED`, and the
+         `OlympiadAnnouncer` (500 ms, from the window's opening when
+         `AnnounceGames`): every Olympiad Manager shouts "arena N" once
+         per ported game.
+       - The `OlyManager` gates: `watchmatch` needs the window; `arenachange`
+         needs a peace zone outside any instance, timed hunting zone or
+         teleport (5183), not queued or fighting (1693), the window
+         (1651) and no event.
+       - `enterOlympiadObserverMode` in full: pet, servitors and cubics
+         go, HIDE expires, the party is left, the player stands, the
+         return spot is kept from the first entry only, the target clears.
+       - Fixed: an observer was tagged with the stadium's instance but never
+         joined it, so per-instance broadcasts (spelled info, zone status,
+         observer refresh) missed them. Entering now goes through
+         `setInstance` (leaving another stadium first), and leaving drops
+         the membership. `leaveOlympiadObserverMode` now also clears the
+         target and rebroadcasts the user info.
+       - Gaps, left for the red-test triage: the olympiad enchant caps
+         (`OlympiadWeapon/ArmorEnchantLimit`, -1 on the dist, config
+         loaded): `getOlyEnchantLevel` and `calcEnchantedItemBonus` need
+         an in-olympiad flag through `recalculate_stats` and
+         `calc_max_hp`. The dualbox participant limit
+         (`DualboxCheckMaxOlympiadParticipantsPerIP`, 0 on the dist):
+         the port has no `AntiFeedManager` event registry.
+         `ConditionPlayerCanEscape` on skills 55200-55299 is a legacy
+         `<conditions>` skill gap.
+     - Next: 10b-7, the duel re-port.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

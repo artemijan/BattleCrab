@@ -684,14 +684,7 @@ pub(crate) fn apply_continuous_effects(
                 },
             );
         }
-        let now = world.tick;
-        if let Some(buffs) = world.objects.get_component::<Buffs>(&target_oid) {
-            helpers::send_to_player(
-                world,
-                target_oid,
-                crate::network::enter_world::abnormal_status_update(buffs, now),
-            );
-        }
+        super::damage::send_effect_icons(world, target_oid);
         // Max HP/MP/CP live on a separate path from `recalculate_stats`; fold
         // the buff's MaxHp/MaxMp/MaxCp modifiers into them too (e.g. a +MP buff).
         recompute_max_vitals(world, target_oid);
