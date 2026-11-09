@@ -15,7 +15,7 @@ mod trigger;
 
 pub(crate) use abort::{
     abort_all_skill_casters, abort_cast, abort_cast_when_untargeted, break_cast, known_skill_level,
-    set_cast_item_potion, set_cast_trigger_item,
+    set_cast_from_item, set_cast_item_potion, set_cast_trigger_item,
 };
 pub(crate) use channeling::buff_level;
 pub(crate) use channeling::{handle_channeling_tick, stop_channelizing};

@@ -144,6 +144,7 @@ fn a_caster_shrugs_off_an_abnormal_its_own_cast_resists() {
             cancel_ms: 0,
             cool_ms: 0,
             trigger_item_object_id: 0,
+            from_item: false,
             item_potion: false,
         }),
     );

@@ -602,6 +602,24 @@ pub(super) fn blow(
         effects::target_p_def(world, target_oid),
         false,
     );
+    // `balanceMod` on the damage and the target's `PV*_BLOW_SKILL_DEFENCE`
+    // on the defence (`Custom/ClassBalance.ini`).
+    let cb = &world.cfg.class_balance;
+    let blow_balance = crate::game_loop::combat::class_balance::playable_mul(
+        world,
+        caster_oid,
+        target_oid,
+        &cb.pvp_blow_skill_damage,
+        &cb.pve_blow_skill_damage,
+    );
+    let blow_defence = crate::game_loop::combat::class_balance::playable_mul(
+        world,
+        target_oid,
+        caster_oid,
+        &cb.pvp_blow_skill_defence,
+        &cb.pve_blow_skill_defence,
+    );
+    let defence = defence.map(|d| d * blow_defence);
     let rand_roll = if random_dmg > 0 {
         world.roll(2 * random_dmg + 1) - random_dmg
     } else {
@@ -633,7 +651,7 @@ pub(super) fn blow(
             d *= effects::attribute_mod(world, caster_oid, target_oid, skill);
             d *= effects::skill_trait_mod_raw(world, caster_oid, target_oid, skill);
             d *= effects::pvp_pve_bonus(world, caster_oid, target_oid, Some(skill));
-            d
+            d * blow_balance
         }
     };
     // FatalBlow/Backstab double on a `calcCrit` roll; SoulBlow
@@ -1190,7 +1208,7 @@ fn notify_heal(world: &mut World, caster_oid: i32, target_oid: i32, healed: f64,
 /// The non-static tail `Heal` and `HpCpHeal` share: `+ staticShotBonus +
 /// sqrt(mAtkMul · mAtk)`, the recipient's `HEAL_EFFECT` / `HEAL_EFFECT_ADD`
 /// (before the crit, so a crit triples the flat add too), the class-balance
-/// `PlayerHealingSkillMultipliers` term (1 on this dist), then the magic
+/// `PlayerHealingSkillMultipliers` term (not for an item's skill), then the magic
 /// crit's ×3 with its `M_CRITICAL` line and `ExMagicAttackInfo` popups.
 fn scaled_heal(world: &mut World, ctx: &CastCtx, skill: &Skill, mut amount: f64) -> f64 {
     let CastCtx {
@@ -1224,6 +1242,15 @@ fn scaled_heal(world: &mut World, ctx: &CastCtx, skill: &Skill, mut amount: f64)
     );
     amount *= helpers::stat_value(world, target_oid, Stat::HealEffect, 1.0);
     amount += helpers::stat_value(world, target_oid, Stat::HealEffectAdd, 0.0);
+    // `(item == null) && effector.isPlayable()`: the caster's
+    // `PlayerHealingSkillMultipliers` class multiplier.
+    if !world.skill_from_item && helpers::is_playable(world, caster_oid) {
+        amount *= crate::game_loop::combat::class_balance::class_mul(
+            world,
+            caster_oid,
+            &world.cfg.class_balance.player_healing_skill,
+        );
+    }
     // "Heal critic, since CT2.3 Gracia Final." `mcrit` is already gated on
     // `skill.isMagic()`; `HPCPHEAL_CRITICAL`, `HpCpHeal`'s second way in, is
     // set by no effect on this dist.
@@ -1571,9 +1598,20 @@ pub(super) fn energy_attack(
                 * effects::pvp_pve_bonus(world, caster_oid, target_oid, Some(skill))
         }
     };
-    // `Math.max(0, damage · PHYSICAL_SKILL_POWER)` — outside the shield
-    // branch, so a perfect block's 1 is scaled too.
-    let damage = (damage * effects::skill_power_mul(world, caster_oid, false)).max(0.0);
+    // `Math.max(0, damage · PHYSICAL_SKILL_POWER) · balanceMod` — outside the
+    // shield branch, so a perfect block's 1 is scaled too. `balanceMod` is
+    // the caster's `PV*_ENERGY_SKILL_DAMAGE` class multiplier. Java also
+    // scales `defence` by the target's `PV*_ENERGY_SKILL_DEFENCE`, but only
+    // after the damage is computed, so that term changes nothing (kept out).
+    let cb = &world.cfg.class_balance;
+    let balance = crate::game_loop::combat::class_balance::playable_mul(
+        world,
+        caster_oid,
+        target_oid,
+        &cb.pvp_energy_skill_damage,
+        &cb.pve_energy_skill_damage,
+    );
+    let damage = (damage * effects::skill_power_mul(world, caster_oid, false)).max(0.0) * balance;
     effects::apply_skill_damage(
         world,
         caster_oid,

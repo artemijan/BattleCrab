@@ -96,6 +96,15 @@ pub(crate) fn set_skill_reuse(world: &mut World, object_id: i32, skill: &Skill) 
     // the cooldown map entirely.
     let mut reuse_delay =
         crate::game_loop::skills::effects::reuse_time_for(world, object_id, skill);
+    // `SkillReuseMultipliers` for a playable caster's class, truncated.
+    if crate::game_loop::helpers::is_playable(world, object_id) {
+        let class_mul = crate::game_loop::combat::class_balance::class_mul(
+            world,
+            object_id,
+            &world.cfg.class_balance.skill_reuse,
+        );
+        reuse_delay = (f64::from(reuse_delay) * class_mul) as i32;
+    }
     // Essence: under `TIME_DISTORTION` every cast waits 30 s longer, and Skill
     // Mastery cannot cut that short.
     let time_distortion =

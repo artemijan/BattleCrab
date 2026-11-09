@@ -3354,6 +3354,7 @@ fn skill_turning_breaks_the_targets_cast() {
                 cancel_ms: 0,
                 cool_ms: 0,
                 trigger_item_object_id: 0,
+                from_item: false,
                 item_potion: false,
             }),
         );

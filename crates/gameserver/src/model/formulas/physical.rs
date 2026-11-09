@@ -93,6 +93,9 @@ pub fn calc_auto_attack_crit(
     to_z: i32,
     attacker_level: i32,
     target_level: i32,
+    // `balanceMod`: the attacker's `PV*_PHYSICAL_ATTACK_CRITICAL_CHANCE`
+    // class multiplier (`Custom/ClassBalance.ini`).
+    balance: f64,
     // `PlayerConfig.MAX_PCRIT_RATE` (`MaxPCritRate`, 500).
     max_rate: f64,
     roll: i32,
@@ -104,7 +107,7 @@ pub fn calc_auto_attack_crit(
     if attacker_level >= 78 || target_level >= 78 {
         rate += f64::from(attacker_level).sqrt() * f64::from(attacker_level - target_level) * 0.125;
     }
-    rate.clamp(30.0, max_rate) > roll as f64
+    (rate * balance).clamp(30.0, max_rate) > roll as f64
 }
 
 /// `Creature.getRandomDamageMultiplier`: `1 + Rnd.get(-r, r)/100` — the
@@ -181,7 +184,7 @@ impl Default for CritDamage {
 ///
 /// The defender's vulnerability is no longer a plain multiplier: a value of
 /// 1.3 takes 30 % off the *bonus* part, and the bonus never drops below a
-/// fifth. Balance multipliers are 1.0 on this dist.
+/// fifth. `balanceMod` comes in on `critical_damage`.
 pub fn crit_damage_mul(critical_damage: f64, defence_critical_damage: f64) -> f64 {
     1.0 + (critical_damage * (2.0 - defence_critical_damage).max(0.2))
 }
@@ -283,7 +286,7 @@ pub fn calc_auto_attack_damage(
     (damage * trait_bonus * attribute_bonus * pvp_pve_bonus).max(1.0)
 }
 
-/// `Formulas.calcCrit`'s physical-skill branch (balance multipliers 1.0):
+/// `Formulas.calcCrit`'s physical-skill branch:
 ///
 /// ```java
 /// final double physicalSkillRate = creature.getStat().getValue(Stat.CRITICAL_RATE_SKILL);
@@ -309,12 +312,14 @@ pub fn calc_physical_skill_crit(
     defence_rate: f64,
     // `target.getValue(DEFENCE_PHYSICAL_SKILL_CRITICAL_RATE_ADD, 0)`.
     defence_add: f64,
+    // `balanceMod`: the `PV*_PHYSICAL_SKILL_CRITICAL_CHANCE` class multiplier.
+    balance: f64,
     max_rate: f64,
     roll: i32,
 ) -> bool {
     let rate =
         ((skill_crit_rate - defence_add) * stat_bonus) * (1.0 - (defence_rate - 1.0).min(0.8));
-    (((base_rate / 100.0) + 1.0) * rate).clamp(30.0, max_rate) > roll as f64
+    ((((base_rate / 100.0) + 1.0) * rate) * balance).clamp(30.0, max_rate) > roll as f64
 }
 
 /// The soulshot multiplier of the `PhysicalDamage` family (`PhysicalDamage`,
@@ -507,7 +512,9 @@ mod tests {
     #[test]
     fn auto_attack_crit_rate() {
         let roll = |stat: f64, def_rate: f64, def_add: f64, pos, lvl: i32, tlvl: i32, r: i32| {
-            calc_auto_attack_crit(stat, def_rate, def_add, pos, 1.0, 0, 0, lvl, tlvl, 500.0, r)
+            calc_auto_attack_crit(
+                stat, def_rate, def_add, pos, 1.0, 0, 0, lvl, tlvl, 1.0, 500.0, r,
+            )
         };
         // Stat 440, front, no defence: 440 — roll 439 crits, 440 doesn't.
         assert!(roll(440.0, 1.0, 0.0, Position::Front, 40, 40, 439));
@@ -790,25 +797,25 @@ mod tests {
     fn physical_skill_crit_rate_and_clamps() {
         // 1.5 · 200 · 1.5 = 450: roll 449 crits, 450 doesn't.
         assert!(calc_physical_skill_crit(
-            50.0, 200.0, 1.5, 1.0, 0.0, 2000.0, 449
+            50.0, 200.0, 1.5, 1.0, 0.0, 1.0, 2000.0, 449
         ));
         assert!(!calc_physical_skill_crit(
-            50.0, 200.0, 1.5, 1.0, 0.0, 2000.0, 450
+            50.0, 200.0, 1.5, 1.0, 0.0, 1.0, 2000.0, 450
         ));
         // An unbuffed caster — base 5 × STR bonus 1.3 in the stat, × 1.3 again
         // here, × 1.1 for criticalChance 10 — sits at 9.3, under the 30 floor.
         assert!(calc_physical_skill_crit(
-            10.0, 6.5, 1.3, 1.0, 0.0, 2000.0, 29
+            10.0, 6.5, 1.3, 1.0, 0.0, 1.0, 2000.0, 29
         ));
         assert!(!calc_physical_skill_crit(
-            10.0, 6.5, 1.3, 1.0, 0.0, 2000.0, 30
+            10.0, 6.5, 1.3, 1.0, 0.0, 1.0, 2000.0, 30
         ));
         // The cap binds a configured ceiling below the roll's range.
         assert!(!calc_physical_skill_crit(
-            100.0, 1000.0, 1.0, 1.0, 0.0, 400.0, 400
+            100.0, 1000.0, 1.0, 1.0, 0.0, 1.0, 400.0, 400
         ));
         assert!(calc_physical_skill_crit(
-            100.0, 1000.0, 1.0, 1.0, 0.0, 400.0, 399
+            100.0, 1000.0, 1.0, 1.0, 0.0, 1.0, 400.0, 399
         ));
     }
 
@@ -871,17 +878,17 @@ mod tests {
     fn physical_skill_crit_reads_the_defenders_reduction() {
         // ((200 − 20) · 1.5) · 0.7 = 189.
         assert!(calc_physical_skill_crit(
-            0.0, 200.0, 1.5, 1.3, 20.0, 2000.0, 188
+            0.0, 200.0, 1.5, 1.3, 20.0, 1.0, 2000.0, 188
         ));
         assert!(!calc_physical_skill_crit(
-            0.0, 200.0, 1.5, 1.3, 20.0, 2000.0, 189
+            0.0, 200.0, 1.5, 1.3, 20.0, 1.0, 2000.0, 189
         ));
         // Never more than 80 %: (200 · 1) · 0.2 = 40.
         assert!(calc_physical_skill_crit(
-            0.0, 200.0, 1.0, 3.0, 0.0, 2000.0, 39
+            0.0, 200.0, 1.0, 3.0, 0.0, 1.0, 2000.0, 39
         ));
         assert!(!calc_physical_skill_crit(
-            0.0, 200.0, 1.0, 3.0, 0.0, 2000.0, 40
+            0.0, 200.0, 1.0, 3.0, 0.0, 1.0, 2000.0, 40
         ));
     }
 

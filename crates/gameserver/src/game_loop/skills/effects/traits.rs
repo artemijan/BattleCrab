@@ -1,4 +1,5 @@
 use super::creature_level;
+use crate::game_loop::combat::class_balance;
 use crate::game_loop::npc::npc_name_or_empty;
 use crate::game_loop::npc::npc_template;
 use crate::model::components::skills::Buffs;
@@ -97,6 +98,14 @@ pub(crate) fn roll_physical_skill_crit(
         .map_or(0.0, |c| c.p_skill_crit_rate);
     let str_bonus = skill_crit_stat_bonus(world, caster_oid);
     let max_rate = world.data.combat_caps.max_p_skill_crit_rate;
+    let cb = &world.cfg.class_balance;
+    let balance = crate::game_loop::combat::class_balance::playable_mul(
+        world,
+        caster_oid,
+        target_oid,
+        &cb.pvp_physical_skill_critical_chance,
+        &cb.pve_physical_skill_critical_chance,
+    );
     crate::model::formulas::physical::calc_physical_skill_crit(
         critical_chance,
         skill_crit_rate,
@@ -107,7 +116,7 @@ pub(crate) fn roll_physical_skill_crit(
             world,
             target_oid,
             Stat::DefencePhysicalSkillCriticalRate,
-            1.0,
+            balance,
         ),
         stat_value(
             world,
@@ -115,6 +124,7 @@ pub(crate) fn roll_physical_skill_crit(
             Stat::DefencePhysicalSkillCriticalRateAdd,
             0.0,
         ),
+        1.0,
         max_rate,
         world.roll(1000),
     )
@@ -338,11 +348,26 @@ pub(crate) fn pvp_pve_bonus(
             }
             Some(_) => (Stat::PvpPhysicalSkillDamage, Stat::PvpPhysicalSkillDefence),
         };
-        // Java also folds in the class-balance config multipliers, which are
-        // blank on this dist (every class 1.0).
+        let cb = &world.cfg.class_balance;
+        let (atk_table, def_table) = match skill {
+            None => (
+                &cb.pvp_physical_attack_damage,
+                &cb.pvp_physical_attack_defence,
+            ),
+            Some(s) if s.magic_type == 1 => {
+                (&cb.pvp_magical_skill_damage, &cb.pvp_magical_skill_defence)
+            }
+            Some(_) => (
+                &cb.pvp_physical_skill_damage,
+                &cb.pvp_physical_skill_defence,
+            ),
+        };
+        // Both class multipliers are read for the **attacker's** class: Java
+        // binds `targetPlayer = attacker.asPlayer()` (kept).
+        let class_mul = |table| class_balance::class_mul(world, attacker_oid, table);
         return (formulas::progression::calculate_pvp_pve_bonus(
-            mul(attacker_oid, atk_stat),
-            mul(target_oid, def_stat),
+            mul(attacker_oid, atk_stat) * class_mul(atk_table),
+            mul(target_oid, def_stat) * class_mul(def_table),
             1.0,
             1.0,
             1.0,
@@ -384,16 +409,46 @@ pub(crate) fn pvp_pve_bonus(
         } else {
             (1.0, 1.0)
         };
-        let penalty = formulas::progression::npc_level_damage_penalty(
-            &world.cfg.npc.skill_dmg_penalty_for_lvl_differences,
-            creature_level(world, target_oid),
-            creature_level(world, attacker_oid),
-            template(target_oid).is_some_and(|t| t.is_raid()),
-            world.cfg.npc.min_npc_level_for_dmg_penalty,
-        );
+        // The penalty needs `attackerPlayer` (a player, or a summon's owner,
+        // whose level it reads) and spares raids and raid minions.
+        let attacker_player = if world
+            .objects
+            .has_component::<crate::model::Player>(&attacker_oid)
+        {
+            Some(attacker_oid)
+        } else {
+            crate::game_loop::servitor::owner_of(world, attacker_oid)
+        };
+        let penalty = attacker_player.map_or(1.0, |player_oid| {
+            formulas::progression::npc_level_damage_penalty(
+                &world.cfg.npc.skill_dmg_penalty_for_lvl_differences,
+                creature_level(world, target_oid),
+                creature_level(world, player_oid),
+                template(target_oid).is_some_and(|t| t.is_raid())
+                    || crate::game_loop::npc::minions::is_raid_minion(world, target_oid),
+                world.cfg.npc.min_npc_level_for_dmg_penalty,
+            )
+        });
+        let cb = &world.cfg.class_balance;
+        let (atk_table, def_table) = match skill {
+            None => (
+                &cb.pve_physical_attack_damage,
+                &cb.pve_physical_attack_defence,
+            ),
+            Some(s) if s.magic_type == 1 => {
+                (&cb.pve_magical_skill_damage, &cb.pve_magical_skill_defence)
+            }
+            Some(_) => (
+                &cb.pve_physical_skill_damage,
+                &cb.pve_physical_skill_defence,
+            ),
+        };
+        // `attackerPlayer == null ? 1 : table[class]`, the defence one again
+        // for the attacker's class.
+        let class_mul = |table| class_balance::class_mul(world, attacker_oid, table);
         return formulas::progression::calculate_pvp_pve_bonus(
-            mul(attacker_oid, atk_stat),
-            mul(target_oid, def_stat),
+            mul(attacker_oid, atk_stat) * class_mul(atk_table),
+            mul(target_oid, def_stat) * class_mul(def_table),
             raid_attack,
             raid_defence,
             penalty,

@@ -2419,6 +2419,7 @@ fn auto_attack_crit_rolls_match_java_across_the_grid() {
                                             0,
                                             attacker_level,
                                             target_level,
+                                            1.0,
                                             MAX_P_CRIT_RATE,
                                             roll,
                                         );
@@ -2500,6 +2501,7 @@ fn skill_crit_rolls_match_java_across_the_grid() {
                                         defence_add,
                                         caster_level,
                                         target_level,
+                                        1.0,
                                         MAX_M_CRIT_RATE,
                                         roll,
                                     );
@@ -2544,6 +2546,7 @@ fn skill_crit_rolls_match_java_across_the_grid() {
                                 stat_bonus,
                                 defence_rate,
                                 defence_add,
+                                1.0,
                                 MAX_P_SKILL_CRIT_RATE,
                                 roll,
                             );

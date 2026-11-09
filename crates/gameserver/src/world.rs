@@ -895,6 +895,9 @@ pub struct World {
     /// skill lands, so the heal handlers add the `ADDITIONAL_POTION_*`
     /// bonuses. Transient — set around the apply and cleared after it.
     pub(crate) skill_item_potion: bool,
+    /// Java's `Item item` argument is non-null: the landing skill came from
+    /// using an item. Transient, set beside [`Self::skill_item_potion`].
+    pub(crate) skill_from_item: bool,
     /// Test hook: pre-queued values returned by `roll()` before touching the
     /// RNG. Cheaper and more explicit than seed archaeology in tests.
     #[cfg(test)]
@@ -1109,6 +1112,7 @@ impl World {
             quest_attack_damage: 0,
             quest_skill_see_targets: Vec::new(),
             skill_item_potion: false,
+            skill_from_item: false,
             attack_skill_level: (0, 0),
             #[cfg(test)]
             forced_rolls: std::cell::RefCell::new(std::collections::VecDeque::new()),

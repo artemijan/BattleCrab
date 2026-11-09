@@ -325,6 +325,7 @@ pub(crate) fn begin_cast(
             cancel_ms,
             cool_ms,
             trigger_item_object_id: 0,
+            from_item: false,
             item_potion: false,
         }),
     );

@@ -235,9 +235,8 @@ fn skill_evasion_dodges(
 ///
 /// `Stat.SKILL_MASTERY` holds the **ordinal of the `BaseStat`** that drives the
 /// chance, not a magnitude, and absent (`-1`) means no mastery. The chance is
-/// that stat's bonus times `SKILL_MASTERY_RATE`; Java then multiplies by a
-/// per-class `Config.SKILL_MASTERY_CHANCE_MULTIPLIERS` table that defaults to
-/// `1f` and which this dist does not populate, so it is left out.
+/// that stat's bonus times `SKILL_MASTERY_RATE`, times the caster's
+/// `SkillMasteryChanceMultipliers` class multiplier.
 pub(crate) fn calc_skill_mastery(world: &mut World, caster_oid: i32) -> bool {
     use crate::model::stats::{BaseStat, Stat};
     let Some(mods) = world.objects.get_component::<StatModifiers>(&caster_oid) else {
@@ -274,7 +273,12 @@ pub(crate) fn calc_skill_mastery(world: &mut World, caster_oid: i32) -> bool {
     // mastery lands on 31 of 100 integers. The base-stat bonus table is full of
     // fractions (it is a per-point curve, not a per-point step), so almost every
     // real chance here has one.
-    (world.roll_f64() * 100.0) < chance
+    let class_mul = crate::game_loop::combat::class_balance::class_mul(
+        world,
+        caster_oid,
+        &world.cfg.class_balance.skill_mastery_chance,
+    );
+    (world.roll_f64() * 100.0) < (chance * class_mul)
 }
 
 /// Java `CreatureStat.getMaxRecoverableHp()` / `getMaxRecoverableCp()` —
@@ -476,6 +480,14 @@ pub(crate) fn apply_skill_effects_timed(
     // the skill has a negative effect.
     let (def_m_crit_rate, def_m_crit_add) =
         crate::game_loop::combat::defence_magic_crit_rate(world, target_oid);
+    let cb = &world.cfg.class_balance;
+    let balance = crate::game_loop::combat::class_balance::playable_mul(
+        world,
+        caster_oid,
+        target_oid,
+        &cb.pvp_magical_skill_critical_chance,
+        &cb.pve_magical_skill_critical_chance,
+    );
     let mcrit = skill.magic_type == 1
         && formulas::magic::calc_magic_crit(
             // `skill.getMagicCriticalRate()`, which every magic handler
@@ -487,6 +499,7 @@ pub(crate) fn apply_skill_effects_timed(
             def_m_crit_add,
             creature_level(world, caster_oid),
             creature_level(world, target_oid),
+            balance,
             world.data.combat_caps.max_m_crit_rate,
             crit_roll,
         );

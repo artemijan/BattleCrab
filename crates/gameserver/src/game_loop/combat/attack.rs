@@ -418,6 +418,14 @@ pub(crate) fn roll_auto_attack_crit(
     // Armor Mastery 233 makes its wearer harder to crit, it does not make its
     // wearer crit less.
     let (def_crit_rate, def_crit_add) = defence_crit_rate(world, target_oid);
+    let cb = &world.cfg.class_balance;
+    let balance = super::class_balance::playable_mul(
+        world,
+        attacker_oid,
+        target_oid,
+        &cb.pvp_physical_attack_critical_chance,
+        &cb.pve_physical_attack_critical_chance,
+    );
     formulas::physical::calc_auto_attack_crit(
         attacker.crit_stat,
         def_crit_rate,
@@ -429,6 +437,7 @@ pub(crate) fn roll_auto_attack_crit(
         // `calcCrit`'s level term fires when either side is 78+.
         crate::game_loop::skills::effects::creature_level(world, attacker_oid),
         crate::game_loop::skills::effects::creature_level(world, target_oid),
+        balance,
         world.data.combat_caps.max_p_crit_rate,
         crit_roll,
     )

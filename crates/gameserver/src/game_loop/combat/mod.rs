@@ -39,6 +39,7 @@ use crate::game_loop::helpers::stat_mul;
 
 pub(in crate::game_loop) mod attack;
 pub(crate) mod charged;
+pub(crate) mod class_balance;
 mod damage;
 pub(crate) mod damage_message;
 pub(crate) mod death;
@@ -322,9 +323,17 @@ pub(crate) fn crit_damage_auto(
     let position_mul = attacker
         .map(|m| m.position_value(Stat::CriticalDamage, position))
         .unwrap_or(1.0);
+    let cb = &world.cfg.class_balance;
+    let balance = class_balance::playable_mul(
+        world,
+        attacker_oid,
+        target_oid,
+        &cb.pvp_physical_attack_critical_damage,
+        &cb.pve_physical_attack_critical_damage,
+    );
     formulas::physical::CritDamage {
         mul: formulas::physical::crit_damage_mul(
-            mul_of(attacker, Stat::CriticalDamage) * position_mul,
+            mul_of(attacker, Stat::CriticalDamage) * position_mul * balance,
             mul_of(target, Stat::DefenceCriticalDamage),
         ),
         add: formulas::physical::crit_damage_add(
@@ -397,18 +406,27 @@ pub(crate) fn crit_damage_skill(
     // are read, not `CRITICAL_DAMAGE` — the magic pair for a magic skill, the
     // physical-skill pair otherwise. The physical branch used to be a flat
     // 2.0, i.e. both its stats pinned at identity (G34 S4).
-    // `balanceMod` stays 1: its `Config.PV*_*_CRITICAL_DAMAGE_MULTIPLIERS`
-    // tables are per-class and default to 1f, and this dist sets none of them.
-    let (attack_stat, defence_stat) = if magic {
-        (Stat::MagicCriticalDamage, Stat::DefenceMagicCriticalDamage)
+    // `balanceMod`: the attacker's `PV*_*_SKILL_CRITICAL_DAMAGE` class
+    // multiplier, in Java's `1 * criticalDamage * balanceMod` order.
+    let cb = &world.cfg.class_balance;
+    let (attack_stat, defence_stat, pvp, pve) = if magic {
+        (
+            Stat::MagicCriticalDamage,
+            Stat::DefenceMagicCriticalDamage,
+            &cb.pvp_magical_skill_critical_damage,
+            &cb.pve_magical_skill_critical_damage,
+        )
     } else {
         (
             Stat::PhysicalSkillCriticalDamage,
             Stat::DefencePhysicalSkillCriticalDamage,
+            &cb.pvp_physical_skill_critical_damage,
+            &cb.pve_physical_skill_critical_damage,
         )
     };
+    let balance = class_balance::playable_mul(world, attacker_oid, target_oid, pvp, pve);
     formulas::physical::crit_damage_mul(
-        mul_of(attacker_oid, attack_stat),
+        mul_of(attacker_oid, attack_stat) * balance,
         mul_of(target_oid, defence_stat),
     )
 }

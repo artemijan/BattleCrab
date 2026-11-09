@@ -320,6 +320,19 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             // `Attackable.onKill`: the over-hit bonus rides on this attacker's
             // share, but only for whoever actually landed the killing blow.
             exp += overhit_bonus(world, npc_oid, player_oid, exp);
+            // `EXPSP_RATE` (pumped by nothing on Essence) times the class's
+            // `ExpAmountMultipliers` / `SpAmountMultipliers`.
+            let cb = &world.cfg.class_balance;
+            exp *= crate::game_loop::combat::class_balance::class_mul(
+                world,
+                player_oid,
+                &cb.exp_amount,
+            );
+            sp *= crate::game_loop::combat::class_balance::class_mul(
+                world,
+                player_oid,
+                &cb.sp_amount,
+            );
             // `Attackable.onKill`: premium rates apply *before* the vitality /
             // skill bonus multiplier `addExpAndSp` folds in.
             if crate::game_loop::admin::premium::has_premium_status(world, player_oid) {

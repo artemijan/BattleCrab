@@ -313,8 +313,10 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
     }
 
     world.skill_item_potion = cast.item_potion;
+    world.skill_from_item = cast.from_item;
     call_skill_on_targets(world, player_object_id, affected, &skill);
     world.skill_item_potion = false;
+    world.skill_from_item = false;
     // `callSkill`'s fake player caster: casting at a playable or another fake
     // player flags it.
     crate::game_loop::npc::fake_player::on_attack(world, player_object_id, cast.target_object_id);

@@ -66,7 +66,11 @@ pub(crate) fn distribute_xp_and_sp(
         let pre = (level as f64) * (level as f64) / sq_level_sum;
         let mut xp = xp_reward * pre;
         let mut sp = sp_reward * pre;
-        // `calculateExpSpPartyCutoff`: premium rates first, then the cutoff.
+        // `calculateExpSpPartyCutoff`: the class multipliers, premium rates,
+        // then the cutoff.
+        let cb = &world.cfg.class_balance;
+        xp *= crate::game_loop::combat::class_balance::class_mul(world, member, &cb.exp_amount);
+        sp *= crate::game_loop::combat::class_balance::class_mul(world, member, &cb.sp_amount);
         if crate::game_loop::admin::premium::has_premium_status(world, member) {
             xp *= world.cfg.premium.rate_xp;
             sp *= world.cfg.premium.rate_sp;

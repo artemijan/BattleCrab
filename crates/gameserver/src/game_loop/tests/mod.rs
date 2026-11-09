@@ -88,6 +88,7 @@ mod chat_guard_tests;
 mod chat_parity_tests;
 mod clan_hall_tests;
 mod clans_tests;
+mod class_balance_tests;
 mod class_change_tests;
 mod collection_tests;
 mod combat_flag_tests;

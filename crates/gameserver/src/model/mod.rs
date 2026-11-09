@@ -115,6 +115,10 @@ pub struct CastState {
     /// `item.isPotion() || item.isElixir()` — the cast came from drinking a
     /// potion or elixir, so the `ADDITIONAL_POTION_*` bonuses apply.
     pub item_potion: bool,
+    /// Java `SkillCaster._item != null`: the cast came from using an item,
+    /// so `Heal`/`HpCpHeal` skip the `PlayerHealingSkillMultipliers` class
+    /// multiplier.
+    pub from_item: bool,
 }
 
 /// The player's current AI intention beyond standing/moving (Java

@@ -69,12 +69,11 @@ pub fn calc_atk_break(
 /// `*_PHYSICAL_ATTACK_*` pair, a magic skill the `*_MAGICAL_SKILL_*` pair, and
 /// a physical skill the `*_PHYSICAL_SKILL_*` one.
 ///
-/// Two upstream slips are ported as written because changing them would be a
-/// silent divergence, and both are inert on this dist:
-/// - Java binds `targetPlayer = attacker.getActingPlayer()` — the *attacker*
-///   again — and then uses it only to index class-balance config arrays, which
-///   are empty here (`Custom/ClassBalance.ini` ships every multiplier blank),
-///   so every class multiplier is 1.0 and the slip cannot be observed.
+/// Two upstream slips are ported as written:
+/// - Java binds `targetPlayer = attacker.asPlayer()` — the *attacker* again —
+///   so the `Custom/ClassBalance.ini` defence multiplier is read for the
+///   attacker's class (the caller folds both class multipliers into
+///   `attack_mul`/`defence_mul`);
 /// - the raid `*_DEFENCE` terms are read off the **attacker**, not the target.
 ///
 /// Both arms' `Math.max(0.05, …)` floor is applied by the caller,

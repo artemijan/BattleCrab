@@ -265,8 +265,7 @@ pub fn calc_magic_affected(m_atk: f64, defence: f64, gaussian: f64) -> bool {
 /// **either** side is 78 or over (Interlude needed both).
 ///
 /// The defender's `DEFENCE_MAGIC_CRITICAL_RATE` reduces the rate by
-/// `min(0.8, value − 1)`, and `_ADD` is subtracted first. The balance
-/// multipliers are 1.0 (the dist leaves the tables unpopulated).
+/// `min(0.8, value − 1)`, and `_ADD` is subtracted first.
 ///
 /// Java's `(creature.getLevel() - target.getLevel()) / 25` is **integer**
 /// division; it is written out rather than dropped.
@@ -281,6 +280,9 @@ pub fn calc_magic_crit(
     defence_add: f64,
     caster_level: i32,
     target_level: i32,
+    // `balanceMod`: the `PV*_MAGICAL_SKILL_CRITICAL_CHANCE` class
+    // multiplier, read only past the negative-effect check.
+    balance: f64,
     // `PlayerConfig.MAX_MCRIT_RATE` (`MaxMCritRate`, 200).
     max_rate: f64,
     roll: i32,
@@ -293,7 +295,7 @@ pub fn calc_magic_crit(
     if caster_level >= 78 || target_level >= 78 {
         rate += f64::from(caster_level).sqrt() + f64::from((caster_level - target_level) / 25);
     }
-    (base_rate_mod * rate).clamp(30.0, max_rate) > roll as f64
+    ((base_rate_mod * rate) * balance).clamp(30.0, max_rate) > roll as f64
 }
 
 /// Inputs to [`calc_magic_success_rate`] — one field per term of Java's
@@ -452,24 +454,24 @@ mod tests {
     fn magic_critical_rate_scales_the_casters_rate() {
         // 100 · 1.05 = 105.
         assert!(calc_magic_crit(
-            5.0, 100.0, false, 1.0, 0.0, 40, 40, 200.0, 104
+            5.0, 100.0, false, 1.0, 0.0, 40, 40, 1.0, 200.0, 104
         ));
         assert!(!calc_magic_crit(
-            5.0, 100.0, false, 1.0, 0.0, 40, 40, 200.0, 105
+            5.0, 100.0, false, 1.0, 0.0, 40, 40, 1.0, 200.0, 105
         ));
         // 100 · 0.95 = 95.
         assert!(calc_magic_crit(
-            -5.0, 100.0, true, 1.0, 0.0, 40, 40, 200.0, 94
+            -5.0, 100.0, true, 1.0, 0.0, 40, 40, 1.0, 200.0, 94
         ));
         assert!(!calc_magic_crit(
-            -5.0, 100.0, true, 1.0, 0.0, 40, 40, 200.0, 95
+            -5.0, 100.0, true, 1.0, 0.0, 40, 40, 1.0, 200.0, 95
         ));
         // The level term is inside the multiplier: (100 + √81 + 0) · 1.05 = 114.45.
         assert!(calc_magic_crit(
-            5.0, 100.0, true, 1.0, 0.0, 81, 81, 200.0, 114
+            5.0, 100.0, true, 1.0, 0.0, 81, 81, 1.0, 200.0, 114
         ));
         assert!(!calc_magic_crit(
-            5.0, 100.0, true, 1.0, 0.0, 81, 81, 200.0, 115
+            5.0, 100.0, true, 1.0, 0.0, 81, 81, 1.0, 200.0, 115
         ));
     }
 
@@ -640,7 +642,7 @@ mod tests {
     #[test]
     fn magic_crit_caps_and_thresholds() {
         let roll = |rate: f64, bad: bool, r: i32| {
-            calc_magic_crit(0.0, rate, bad, 1.0, 0.0, 40, 40, 200.0, r)
+            calc_magic_crit(0.0, rate, bad, 1.0, 0.0, 40, 40, 1.0, 200.0, r)
         };
         assert!(roll(1000.0, false, 319));
         assert!(!roll(1000.0, false, 320));
@@ -658,17 +660,17 @@ mod tests {
     fn magic_crit_reads_the_defenders_reduction() {
         // 100 · (1 − 0.5) = 50.
         assert!(calc_magic_crit(
-            0.0, 100.0, true, 1.5, 0.0, 40, 40, 200.0, 49
+            0.0, 100.0, true, 1.5, 0.0, 40, 40, 1.0, 200.0, 49
         ));
         assert!(!calc_magic_crit(
-            0.0, 100.0, true, 1.5, 0.0, 40, 40, 200.0, 50
+            0.0, 100.0, true, 1.5, 0.0, 40, 40, 1.0, 200.0, 50
         ));
         // (100 − 20) · 1 = 80.
         assert!(calc_magic_crit(
-            0.0, 100.0, true, 1.0, 20.0, 40, 40, 200.0, 79
+            0.0, 100.0, true, 1.0, 20.0, 40, 40, 1.0, 200.0, 79
         ));
         assert!(!calc_magic_crit(
-            0.0, 100.0, true, 1.0, 20.0, 40, 40, 200.0, 80
+            0.0, 100.0, true, 1.0, 20.0, 40, 40, 1.0, 200.0, 80
         ));
     }
 
@@ -679,21 +681,21 @@ mod tests {
     fn magic_crit_level_term() {
         // 100 + √81 + 3/25 = 109.
         assert!(calc_magic_crit(
-            0.0, 100.0, true, 1.0, 0.0, 81, 78, 200.0, 108
+            0.0, 100.0, true, 1.0, 0.0, 81, 78, 1.0, 200.0, 108
         ));
         assert!(!calc_magic_crit(
-            0.0, 100.0, true, 1.0, 0.0, 81, 78, 200.0, 109
+            0.0, 100.0, true, 1.0, 0.0, 81, 78, 1.0, 200.0, 109
         ));
         // Only the target is 78: 100 + √40 + (−38/25 → −1) = 105.32.
         assert!(calc_magic_crit(
-            0.0, 100.0, true, 1.0, 0.0, 40, 78, 200.0, 105
+            0.0, 100.0, true, 1.0, 0.0, 40, 78, 1.0, 200.0, 105
         ));
         assert!(!calc_magic_crit(
-            0.0, 100.0, true, 1.0, 0.0, 40, 78, 200.0, 106
+            0.0, 100.0, true, 1.0, 0.0, 40, 78, 1.0, 200.0, 106
         ));
         // The cap still binds: 1000 at level 80 stays 200.
         assert!(!calc_magic_crit(
-            0.0, 1000.0, true, 1.0, 0.0, 80, 80, 200.0, 200
+            0.0, 1000.0, true, 1.0, 0.0, 80, 80, 1.0, 200.0, 200
         ));
     }
 }

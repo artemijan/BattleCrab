@@ -6501,8 +6501,24 @@ re-runs the census line it closes):
        `DispelBySlotProbability` skips raid targets and irreplaceable
        effects, drops the `STAT_SKILL` family from its list and rolls for
        every effect before the type check, as Java's predicate does.
-   - Next: 10a-3
-     `ClassBalance`, 10a-4 `Timeline`, `FortSiege.ini`, `AttributeSystem`,
+   - 10a-3. Done (E13.10a-3, 2026-11-09): `Custom/ClassBalance.ini`
+     (`config::class_balance`, `combat::class_balance`): the 37 per-class
+     tables, read where Java reads them.
+     - Crit chance (auto, physical skill, magic) multiplies before the
+       clamp; crit damage on `criticalDamage`; blow damage on the result and
+       the target's blow defence on its pDef; `EnergyDamage` on the result
+       (Java's energy defence term is applied after the damage, so it is
+       dead and left out).
+     - The PvP/PvE bonus folds both multipliers in, each read for the
+       attacker's class (Java's `targetPlayer = attacker.asPlayer()`). The
+       PvE level penalty now needs a player attacker (or a summon's owner,
+       whose level it reads) and spares raid minions, as Java does.
+     - Skill mastery chance, a playable's skill reuse (truncated), the
+       non-item `Heal`/`HpCpHeal` amount (casts now record whether an item
+       started them), and the EXP/SP of a solo kill and a party share.
+     - A summon reads its owner's class. Java throws on a bad entry and
+       aborts the load; the port warns and skips it.
+   - Next: 10a-4 `Timeline`, `FortSiege.ini`, `AttributeSystem`,
      `Interface.ini`.
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,

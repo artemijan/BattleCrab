@@ -632,8 +632,10 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
         };
         if skill.without_action || immediate_effect || ex_immediate_effect {
             world.skill_item_potion = item_potion;
+            world.skill_from_item = true;
             apply_skill_effects(world, object_id, target_oid, &skill);
             world.skill_item_potion = false;
+            world.skill_from_item = false;
             set_skill_reuse(world, object_id, &skill);
         } else {
             if world.objects.has_component::<Casting>(&object_id) {
@@ -649,6 +651,7 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
             }
             // `start_casting` registers the reuse itself.
             start_casting(world, client_id, object_id, &skill, target_oid);
+            skills::cast::set_cast_from_item(world, object_id);
             if item_potion {
                 skills::cast::set_cast_item_potion(world, object_id);
             }

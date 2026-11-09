@@ -29,6 +29,7 @@ fn crits(stat: f64, def_rate: f64, def_add: f64, lvl: i32, tlvl: i32, roll: i32)
         0,
         lvl,
         tlvl,
+        1.0,
         CAP,
         roll,
     )

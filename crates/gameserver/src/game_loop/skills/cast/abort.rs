@@ -19,6 +19,12 @@ pub(crate) fn set_cast_item_potion(world: &mut World, object_id: i32) {
     }
 }
 
+pub(crate) fn set_cast_from_item(world: &mut World, object_id: i32) {
+    if let Some(cast) = world.objects.get_component_mut::<Casting>(&object_id) {
+        cast.0.from_item = true;
+    }
+}
+
 pub(crate) fn set_cast_trigger_item(world: &mut World, object_id: i32, item_object_id: i32) {
     if let Some(cast) = world.objects.get_component_mut::<Casting>(&object_id) {
         cast.0.trigger_item_object_id = item_object_id;
