@@ -691,7 +691,7 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
             send_sm(
                 world,
                 client_id,
-                sm_ids::ACQUIRED_S1_S2,
+                sm_ids::YOU_HAVE_OBTAINED_S1_S2_2,
                 &[
                     SmParam::Long(product.enchant_level as i64),
                     SmParam::ItemName(product.id),

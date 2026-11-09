@@ -6438,8 +6438,32 @@ re-runs the census line it closes):
        on.
      - Item, option and clan skills live outside the skill book, so the
        wipe leaves them alone (module doc).
-   - Next: 4g, the rest of item 9 (Monster Race, Fence, localisation),
-     each checked against what earlier batches already ported.
+   - 4g. Done (E13.4g, 2026-11-09): `MonsterRaceManager` re-ported from
+     Essence (`activities::monster_race`), with the `mdt_bets` lane seed
+     (migration `m20261109_000001`).
+     - The cycle sends Essence's derby system messages (816–826), the two
+       race sounds and the boards on Java's beats. The broadcast reaches
+       every creature in a derby zone, so a summon there forwards each
+       packet to its owner once more.
+     - Placings are lane indices (0..=7), as `mdt_history` stores them;
+       the messages and pages add one. Odds are one per stored lane, and
+       a winner with no odd repeats the race end, as Java's throw does.
+     - Essence has no item 4443, so a purchase spends the adena, clears the
+       picks and stops. Ticket lookups are `history[raceId - 1]`, `%.Nf`
+       rounds half up, cash-out sends the destroy/earn lines and "Chat 0",
+       and an unparsable number sends nothing.
+     - Fences, the summon effect table and the localisation were already
+       ported.
+     - `ElementalAttributeData` is inert on Essence: the data file is an
+       empty `<list>` and no item uses the `EnchantAttribute` handler that
+       opens `RequestExEnchantItemAttribute`. `AttributeSystem.ini` only
+       feeds its chance table, so both go to the config census.
+   - Batch 9's sweep is complete. Next: batch 10, the server-packet and
+     config-key census, then the red-test triage. 10a: the twelve Java
+     config files no loader reads: `AttributeSystem.ini`, `FortSiege.ini`,
+     `Interface.ini`, and Custom `MerchantZeroSellPrice`, `CancelReturn`,
+     `Timeline`, `ServerTime`, `FreeMounts`, `ClassBalance`,
+     `CustomDepositableItems`, `ScreenWelcomeMessage`, `NpcStatMultipliers`.
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

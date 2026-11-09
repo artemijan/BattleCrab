@@ -536,7 +536,7 @@ pub(crate) fn give_item_with_earned_message_enchanted(
     let changes = added_changes(world, player, &added);
     let sm = if item_id == ADENA_ID {
         server_packets::system_message_with(
-            sm_ids::YOU_HAVE_EARNED_S1_ADENA,
+            sm_ids::YOU_HAVE_OBTAINED_S1_ADENA_2,
             &[SmParam::Long(count)],
         )
     } else if count > 1 {

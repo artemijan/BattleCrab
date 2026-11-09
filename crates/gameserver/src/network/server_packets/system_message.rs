@@ -256,7 +256,7 @@ pub mod sm_ids {
     pub const NOW_THAT_YOUR_CLAN_LEVEL_IS_ABOVE_LEVEL_5_IT_CAN_ACCUMULATE_CLAN_REPUTATION: i16 =
         1771;
     // Quests (G11): "earned" for quest gives, vs the loot "obtained" trio.
-    pub const YOU_HAVE_EARNED_S1_ADENA: i16 = 52;
+    pub const YOU_HAVE_OBTAINED_S1_ADENA_2: i16 = 52;
     pub const YOU_HAVE_EARNED_S2_S1_S: i16 = 53;
     pub const YOU_HAVE_EARNED_S1: i16 = 54;
     // Soul crystals (Q350 "Enhance Your Weapon") — the absorb flavour trio.
@@ -274,7 +274,7 @@ pub mod sm_ids {
     pub const YOU_ARE_NOT_AUTHORIZED_TO_HARVEST: i16 = 891;
     // Multisell (G30): the enchanted-product ack and the ingredient-shortfall
     // message.
-    pub const ACQUIRED_S1_S2: i16 = 371;
+    pub const YOU_HAVE_OBTAINED_S1_S2_2: i16 = 371;
     pub const YOU_NEED_S2_S1_S: i16 = 2961;
     pub const YOU_HAVE_OBTAINED_S1_ADENA: i16 = 28;
     pub const YOU_HAVE_OBTAINED_S1_X_S2: i16 = 29;
@@ -537,8 +537,21 @@ pub mod sm_ids {
     // Offline shops (G33)
     pub const DO_YOU_WISH_TO_EXIT_THE_GAME: i16 = 125;
     pub const PRIVATE_STORE_ALREADY_CLOSED: i16 = 349;
-    // Monster Race (G26.5). Reuses `ACQUIRED_S1_S2` (371) above for the ticket
-    // buy, with params `[Int(raceNum), ItemName]`.
+    // Monster Race: the ticket purchase reuses `YOU_HAVE_OBTAINED_S1_S2_2`
+    // (371) with `[Int(raceNum), ItemName]`; the cycle's derby lines follow.
+    pub const TICKETS_ARE_NOW_AVAILABLE_FOR_MONSTER_RACE_S1: i16 = 816;
+    pub const NOW_SELLING_TICKETS_FOR_MONSTER_RACE_S1: i16 = 817;
+    pub const TICKET_SALES_FOR_MONSTER_RACE_S1_ARE_CLOSED: i16 = 818;
+    pub const TICKETS_SALES_ARE_CLOSED_FOR_MONSTER_RACE_S1_YOU_CAN_SEE_THE_AMOUNT_OF_WIN: i16 = 819;
+    pub const MONSTER_RACE_S2_WILL_BEGIN_IN_S1_MIN: i16 = 820;
+    pub const MONSTER_RACE_S1_WILL_BEGIN_IN_30_SEC: i16 = 821;
+    pub const MONSTER_RACE_S1_IS_ABOUT_TO_BEGIN_COUNTDOWN_IN_5_SEC: i16 = 822;
+    pub const THE_RACE_BEGINS_IN_S1_SEC: i16 = 823;
+    pub const THEY_RE_OFF: i16 = 824;
+    pub const MONSTER_RACE_S1_IS_FINISHED: i16 = 825;
+    pub const FIRST_PRIZE_GOES_TO_THE_PLAYER_IN_LANE_S1_SECOND_PRIZE_GOES_TO_THE_PLAYER_IN_LANE_S2:
+        i16 = 826;
+    pub const YOU_HAVE_FAILED_TO_ACQUIRE_S1_ADENA: i16 = 58;
     pub const MONSTER_RACE_PAYOUT_INFORMATION_IS_NOT_AVAILABLE_WHILE_TICKETS_ARE_BEING_SOLD: i16 =
         1044;
     pub const MONSTER_RACE_TICKETS_ARE_NO_LONGER_AVAILABLE: i16 = 1046;
