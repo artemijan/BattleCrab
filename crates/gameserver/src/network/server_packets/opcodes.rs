@@ -882,3 +882,9 @@ pub const EX_PENALTY_ITEM_INFO: i16 = 0x2A9;
 pub const EX_USER_WATCHER_TARGET_LIST: i16 = 0x2A4;
 /// `ExUserWatcherTargetStatus`.
 pub const EX_USER_WATCHER_TARGET_STATUS: i16 = 0x2A5;
+/// `ExResetSelectMultiEnchantScroll`.
+pub const EX_RES_SELECT_MULTI_ENCHANT_SCROLL: i16 = 0x2EA;
+/// `ExResultSetMultiEnchantItemList`.
+pub const EX_RES_SET_MULTI_ENCHANT_ITEM_LIST: i16 = 0x2EB;
+/// `ExResultMultiEnchantItemList`.
+pub const EX_RES_MULTI_ENCHANT_ITEM_LIST: i16 = 0x2EC;

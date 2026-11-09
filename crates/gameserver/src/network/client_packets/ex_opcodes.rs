@@ -776,3 +776,13 @@ pub const EX_USER_WATCHER_TARGET_LIST: u16 = 0x1EC;
 pub const EX_USER_WATCHER_ADD: u16 = 0x1ED;
 /// `ExRequestUserWatcherDelete`.
 pub const EX_USER_WATCHER_DELETE: u16 = 0x1EE;
+/// `ExRequestStartMultiEnchantScroll`.
+pub const EX_REQ_START_MULTI_ENCHANT_SCROLL: u16 = 0x22E;
+/// `ExRequestViewMultiEnchantResult`.
+pub const EX_REQ_VIEW_MULTI_ENCHANT_RESULT: u16 = 0x22F;
+/// `ExRequestFinishMultiEnchantScroll`.
+pub const EX_REQ_FINISH_MULTI_ENCHANT_SCROLL: u16 = 0x230;
+/// `ExRequestSetMultiEnchantItemList`.
+pub const EX_REQ_SET_MULTI_ENCHANT_ITEM_LIST: u16 = 0x232;
+/// `ExRequestMultiEnchantItemList`.
+pub const EX_REQ_MULTI_ENCHANT_ITEM_LIST: u16 = 0x233;

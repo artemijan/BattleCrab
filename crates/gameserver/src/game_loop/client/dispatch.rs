@@ -716,6 +716,21 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_NOTIFY_EXIT_BEAUTYSHOP => {
             crate::game_loop::character::beauty::handle_exit(world, client_id)
         }
+        exop::EX_REQ_START_MULTI_ENCHANT_SCROLL => {
+            crate::game_loop::items::multi_enchant::handle_start(world, client_id, ex_body);
+        }
+        exop::EX_REQ_VIEW_MULTI_ENCHANT_RESULT => {
+            crate::game_loop::items::multi_enchant::handle_view_result(world, client_id);
+        }
+        exop::EX_REQ_FINISH_MULTI_ENCHANT_SCROLL => {
+            crate::game_loop::items::multi_enchant::handle_finish(world, client_id);
+        }
+        exop::EX_REQ_SET_MULTI_ENCHANT_ITEM_LIST => {
+            crate::game_loop::items::multi_enchant::handle_set_item_list(world, client_id, ex_body);
+        }
+        exop::EX_REQ_MULTI_ENCHANT_ITEM_LIST => {
+            crate::game_loop::items::multi_enchant::handle_enchant(world, client_id, ex_body);
+        }
         exop::EX_USER_WATCHER_TARGET_LIST => {
             crate::game_loop::social::surveillance::handle_target_list(world, client_id);
         }

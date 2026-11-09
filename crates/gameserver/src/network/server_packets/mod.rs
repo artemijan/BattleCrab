@@ -216,13 +216,16 @@ pub use elemental_spirit::{
     ex_elemental_spirit_get_exp, update_elemental_spirit,
 };
 pub use enchant::{
-    changed_enchant_target_item_probability_list, choose_inventory_item, enchant_result,
+    changed_enchant_target_item_probability_list,
+    changed_enchant_target_item_probability_list_multi, choose_inventory_item, enchant_result,
     ex_bless_option_cancel, ex_bless_option_enchant, ex_bless_option_prob_list,
     ex_bless_option_put_item, ex_changed_enchant_target_item_prob_list,
     ex_enchant_challenge_point_info, ex_get_crystalizing_estimation, ex_open_bless_option_scroll,
     ex_put_enchant_scroll_item_result, ex_put_enchant_support_item_result,
     ex_put_enchant_target_item_result, ex_remove_enchant_support_item_result,
-    ex_reset_enchant_challenge_point, ex_set_enchant_challenge_point,
+    ex_reset_enchant_challenge_point, ex_reset_select_multi_enchant_scroll,
+    ex_result_multi_enchant_item_list, ex_result_multi_enchant_item_list_error,
+    ex_result_set_multi_enchant_item_list, ex_set_enchant_challenge_point,
     reset_enchant_item_fail_reward_info,
 };
 pub use ensoul::{

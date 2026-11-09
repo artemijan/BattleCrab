@@ -252,3 +252,85 @@ pub fn ex_get_crystalizing_estimation(rewards: &[(i32, f64, i64)]) -> Vec<u8> {
     }
     w.into_bytes()
 }
+
+/// `ChangedEnchantTargetItemProbabilityList(player, true)`: one row per
+/// multi-enchant slot, `(item oid, total, base, support, passive)`.
+pub fn changed_enchant_target_item_probability_list_multi(
+    rows: &[(i32, i32, i32, i32, i32)],
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_CHANGED_ENCHANT_TARGET_ITEM_PROB_LIST);
+    w.write_i32(rows.len() as i32);
+    for &(oid, total, base, support, passive) in rows {
+        w.write_i32(oid);
+        w.write_i32(total);
+        w.write_i32(base);
+        w.write_i32(support);
+        w.write_i32(passive);
+        w.write_i32(0);
+    }
+    w.into_bytes()
+}
+
+/// `ExResetSelectMultiEnchantScroll`.
+pub fn ex_reset_select_multi_enchant_scroll(scroll_oid: i32, result: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_RES_SELECT_MULTI_ENCHANT_SCROLL);
+    w.write_i32(scroll_oid);
+    w.write_i32(result);
+    w.into_bytes()
+}
+
+/// `ExResultSetMultiEnchantItemList`.
+pub fn ex_result_set_multi_enchant_item_list(result: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_RES_SET_MULTI_ENCHANT_ITEM_LIST);
+    w.write_i32(result);
+    w.into_bytes()
+}
+
+/// `ExResultMultiEnchantItemList`'s error form: a 0 byte.
+pub fn ex_result_multi_enchant_item_list_error() -> Vec<u8> {
+    let mut w = ex(opcodes::EX_RES_MULTI_ENCHANT_ITEM_LIST);
+    w.write_u8(0);
+    w.into_bytes()
+}
+
+/// `ExResultMultiEnchantItemList`: the successes `(oid, level)`, the
+/// failures (each `oid, 0`; an empty list writes its 0 count and another
+/// 0), the fail rewards when sent, and the challenge points per group.
+pub fn ex_result_multi_enchant_item_list(
+    success: &[(i32, i32)],
+    failure: &[i32],
+    rewards: Option<&[(i32, i64)]>,
+    challenge: &[(i32, i32)],
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_RES_MULTI_ENCHANT_ITEM_LIST);
+    w.write_u8(1);
+    w.write_i32(success.len() as i32);
+    for &(oid, level) in success {
+        w.write_i32(oid);
+        w.write_i32(level);
+    }
+    w.write_i32(failure.len() as i32);
+    if failure.is_empty() {
+        w.write_i32(0);
+    }
+    for &oid in failure {
+        w.write_i32(oid);
+        w.write_i32(0);
+    }
+    match rewards {
+        Some(rewards) => {
+            w.write_i32(rewards.len() as i32);
+            for &(id, count) in rewards {
+                w.write_i32(id);
+                w.write_i32(count as i32);
+            }
+        }
+        None => w.write_i32(0),
+    }
+    w.write_i32(challenge.len() as i32);
+    for &(group, points) in challenge {
+        w.write_i32(group);
+        w.write_i32(points);
+    }
+    w.into_bytes()
+}

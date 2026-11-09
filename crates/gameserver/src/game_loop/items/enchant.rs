@@ -110,7 +110,7 @@ pub(super) fn broadcast_firework(world: &mut World, player: i32) {
 
 /// Facts about an inventory item the enchant flow needs (item id + current
 /// enchant), or `None` if the object id isn't in the player's inventory.
-fn item_facts(world: &World, player: i32, object_id: i32) -> Option<(i32, i32)> {
+pub(super) fn item_facts(world: &World, player: i32, object_id: i32) -> Option<(i32, i32)> {
     world
         .objects
         .get_component::<Inventory>(&player)
@@ -136,12 +136,15 @@ pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_object
     };
     world.objects.add_components(
         &player,
-        EnchantRequest {
-            scroll_oid: scroll_object_id,
-            item_oid: 0,
-            support_oid: 0,
-            processing: false,
-        },
+        (
+            EnchantRequest {
+                scroll_oid: scroll_object_id,
+                item_oid: 0,
+                support_oid: 0,
+                processing: false,
+            },
+            crate::model::components::commerce::MultiEnchant::default(),
+        ),
     );
     send(world, client_id, sp::choose_inventory_item(scroll_item_id));
     true
@@ -161,12 +164,15 @@ pub(crate) fn handle_add_scroll(world: &mut World, client_id: u32, body: &[u8]) 
     if !world.objects.has_component::<EnchantRequest>(&player) {
         world.objects.add_components(
             &player,
-            EnchantRequest {
-                scroll_oid,
-                item_oid: 0,
-                support_oid: 0,
-                processing: false,
-            },
+            (
+                EnchantRequest {
+                    scroll_oid,
+                    item_oid: 0,
+                    support_oid: 0,
+                    processing: false,
+                },
+                crate::model::components::commerce::MultiEnchant::default(),
+            ),
         );
     }
     let refuse = |world: &mut World, clear_item: bool| {
@@ -414,7 +420,7 @@ pub(crate) fn handle_remove_support(world: &mut World, client_id: u32) {
 
 /// `EnchantScroll.getChance`: the group chance at the item's level, 100 below
 /// the scroll's `safeEnchant`, `-1` when no group resolves.
-fn scroll_chance(
+pub(super) fn scroll_chance(
     world: &World,
     scroll: &EnchantScroll,
     target: &ItemTemplate,
@@ -432,7 +438,7 @@ fn scroll_chance(
 
 /// The `ENCHANT_RATE` stat as the enchant reads it: only for a grade above
 /// NONE and below EVENT.
-fn enchant_rate_stat(world: &World, player: i32, target: &ItemTemplate) -> f64 {
+pub(super) fn enchant_rate_stat(world: &World, player: i32, target: &ItemTemplate) -> f64 {
     let level = target.crystal_type.level();
     if level > CrystalType::None.level() && level < CrystalType::Event.level() {
         helpers::stat_value(world, player, crate::model::stats::Stat::EnchantRate, 0.0)
@@ -541,6 +547,12 @@ fn validity(world: &World, player: i32, scroll_oid: i32, item_oid: i32) -> bool 
     let Some((item_id, enchant)) = item_facts(world, player, item_oid) else {
         return false;
     };
+    target_valid(world, scroll_item_id, item_id, enchant)
+}
+
+/// `EnchantScroll.isValid(item, null)` by ids: the scroll's own template
+/// against the target at its enchant level.
+pub(super) fn target_valid(world: &World, scroll_item_id: i32, item_id: i32, enchant: i32) -> bool {
     let Some(scroll) = world.data.enchant.scroll(scroll_item_id) else {
         return false;
     };
@@ -1001,7 +1013,7 @@ fn apply_failure(
 
     // The item earns its group challenge points, then is destroyed; the
     // crystals are those of its enchant level less half the base count.
-    add_failure_points(world, player, item_id, current);
+    let _ = add_failure_points(world, player, item_id, current);
     send_challenge_info(world, client_id, player);
     crate::game_loop::events::black_coupon::create_new_record(
         world,
@@ -1090,22 +1102,27 @@ fn spend_armed_option(
 ///
 /// Java quirk kept: it sets `_nowGroup` twice, the second time to the points,
 /// so the failure preview reports the points as the group and 0 points.
-fn add_failure_points(world: &mut World, player: i32, item_id: i32, enchant: i32) {
+pub(super) fn add_failure_points(
+    world: &mut World,
+    player: i32,
+    item_id: i32,
+    enchant: i32,
+) -> (i32, i32) {
     let Some(info) = world.data.enchant_challenge.item(item_id) else {
-        return;
+        return (-1, -1);
     };
     let group_id = info.group_id;
     let points = info.points_by_enchant.get(&enchant).copied().unwrap_or(0);
     let max = world.data.enchant_challenge.max_points;
-    if points <= 0 {
-        return;
-    }
-    if let Some(cp) = world.objects.get_component_mut::<ChallengePoints>(&player) {
+    if points > 0
+        && let Some(cp) = world.objects.get_component_mut::<ChallengePoints>(&player)
+    {
         let held = cp.points.entry(group_id).or_insert(0);
         *held = (*held + points).min(max);
         cp.now_group = group_id;
         cp.now_group = points;
     }
+    (group_id, points)
 }
 
 /// `handlers/items/ChallengePointsCoupon`: the coupon's points for its group,
@@ -1184,7 +1201,7 @@ pub(crate) fn challenge_rows(cp: &ChallengePoints) -> (Vec<(i32, i32)>, Vec<(i32
 }
 
 /// `ExEnchantChallengePointInfo` to the player.
-fn send_challenge_info(world: &World, client_id: u32, player: i32) {
+pub(super) fn send_challenge_info(world: &World, client_id: u32, player: i32) {
     let rows = world
         .objects
         .get_component::<ChallengePoints>(&player)

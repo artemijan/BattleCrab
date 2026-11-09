@@ -22,6 +22,7 @@ pub(crate) mod item_auction;
 pub(crate) mod item_mana;
 pub(crate) mod item_reuse;
 pub(crate) mod item_skills;
+pub(crate) mod multi_enchant;
 pub(crate) mod nickname_emote;
 pub(crate) mod penalty_items;
 mod shots;

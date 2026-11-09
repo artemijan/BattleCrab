@@ -131,6 +131,21 @@ pub struct EnchantRequest {
     pub processing: bool,
 }
 
+/// The multi-enchant half of Java's `EnchantItemRequest`: the slot -> item
+/// map, the fail rewards, and the results kept for a late announce. Read
+/// only while an [`EnchantRequest`] is up; reset whenever one is opened.
+#[derive(Component, Debug, Clone, Default)]
+pub struct MultiEnchant {
+    /// `_multiEnchantingItems`: slot -> item object id (0 once failed).
+    pub items: std::collections::BTreeMap<i32, i32>,
+    /// `_multiFailRewardItems`, in insertion order: (item id, count).
+    pub fail_rewards: Vec<(i32, i64)>,
+    /// `_successEnchant`: slot -> (item object id, enchant level).
+    pub success: std::collections::BTreeMap<i32, (i32, i32)>,
+    /// `_failureEnchant`: slot -> item object id.
+    pub failure: std::collections::BTreeMap<i32, i32>,
+}
+
 /// An open appearance window (Java `ShapeShiftingItemRequest`, an item
 /// request). Added by the `Appearance` item handler, removed by the cancel,
 /// a refusal or the change. Object ids, `0` for none.

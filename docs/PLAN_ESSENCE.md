@@ -6263,7 +6263,18 @@ re-runs the census line it closes):
      - The name table now keeps names as written plus level and class
        (loaded at boot, refreshed at character select and logout), so
        `getNameById` no longer answers lowercased.
-   - Next: 3ad, the multi-enchant window (0x22E-0x233).
+   - 3ad. Done (E13.3ad, 2026-11-09): the multi-enchant window.
+     - 0x22E start (a plain scroll only), 0x232 the slot list with the
+       multi rate list, 0x233 the run, 0x22F view result, 0x230 finish.
+     - The run takes one scroll per slot by item id, steps successes by
+       `Rnd.get(min, max)` up to the max, and fails through the blessed,
+       cursed, challenge point, black coupon and crystal paths; failed slots
+       go to 0, and the fail rewards are stored with Java's (0, 0) pads.
+     - Java quirks kept: fewer scrolls than slots drops the request
+       silently, an empty failure list writes an extra 0, the late flag keeps
+       the successes for the view request, and no rates refresh follows a
+       run (Java's request is still processing). Items are not unequipped.
+   - Next: 3ae, the auto peel (0x246-0x248).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,
