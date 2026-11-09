@@ -255,6 +255,12 @@ pub struct LastSkillUsed(pub i32);
 #[derive(Component, Debug, Clone, Default)]
 pub struct DisabledSkills(pub HashMap<i32, u64>);
 
+/// Java `EffectList._shortBuff`: the healing-potion buff the
+/// `ShortBuffStatusUpdate` slot last showed, by skill id. Present only while
+/// that slot is filled; its removal sends `RESET_SHORT_BUFF`.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct ShortBuff(pub i32);
+
 /// Active buffs/debuffs (Java `EffectList`). Expiry is driven by the
 /// `Scheduler` (`ScheduledTask::BuffExpire`), not by anything here.
 #[derive(Component, Debug, Clone, Default)]

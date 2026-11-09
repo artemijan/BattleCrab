@@ -144,6 +144,7 @@ pub const PARTY_SMALL_WINDOW_DELETE_ALL: u8 = 0x50;
 pub const PARTY_SMALL_WINDOW_DELETE: u8 = 0x51;
 pub const PARTY_SMALL_WINDOW_UPDATE: u8 = 0x52;
 pub const PARTY_MEMBER_POSITION: u8 = 0xBA;
+pub const PARTY_SPELLED_INFO: u8 = 0xF4;
 pub const FRIEND_ADD_REQUEST_RESULT: u8 = 0x55;
 pub const FRIEND_REMOVE: u8 = 0x57;
 pub const FRIEND_STATUS: u8 = 0x59;

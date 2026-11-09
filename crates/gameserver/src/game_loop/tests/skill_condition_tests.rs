@@ -282,6 +282,8 @@ fn the_recall_gate_refuses_each_state_with_javas_message_and_order() {
             slot: BuffSlot::Uncapped,
             effect_flags: flags,
             item_potion: false,
+            toggle: false,
+            aura: false,
             ..test_buff()
         });
         world.objects.add_components(&MEMBER, buffs);

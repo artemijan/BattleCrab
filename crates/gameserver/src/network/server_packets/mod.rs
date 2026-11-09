@@ -338,7 +338,7 @@ pub use party::{
     ex_divide_adena_start, ex_inzone_waiting, ex_request_new_invite_party_inquiry,
     ex_set_party_looting, ex_tactical_sign, join_party, party_member_position,
     party_small_window_add, party_small_window_all, party_small_window_delete,
-    party_small_window_delete_all, party_small_window_update, party_window_flags,
+    party_small_window_delete_all, party_small_window_update, party_spelled, party_window_flags,
 };
 pub use party_room::{
     ROOMS_PER_PAGE, RoomAnnounceView, RoomListView, RoomMemberView, WaitingPlayerView,

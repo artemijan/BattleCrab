@@ -5,6 +5,7 @@ mod block_actions;
 mod conditional;
 mod damage_breaks;
 mod gates;
+mod icons;
 mod lifecycle;
 mod mastery;
 mod pvp;

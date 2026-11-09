@@ -57,6 +57,12 @@ pub struct ActiveBuff {
     /// Java `BuffInfo._item` reduced to `isPotion() || isElixir()`: the
     /// over-time heals add the `ADDITIONAL_POTION_*` bonus per tick.
     pub item_potion: bool,
+    /// Java `Skill.isToggle()` (`T`/`TG`/`AU`): kept off `PartySpelled` and the
+    /// target window, and shown with an infinite time on the self bar.
+    pub toggle: bool,
+    /// Java `Skill.isAura()` (`A5`/`A6`/`AU`): its icon always shows an
+    /// infinite time.
+    pub aura: bool,
 }
 
 impl ActiveBuff {
@@ -85,9 +91,27 @@ impl ActiveBuff {
             passive: true,
             effect_flags: 0,
             item_potion: false,
+            toggle: false,
+            aura: false,
             blocked_abnormals: Vec::new(),
             abnormal_visuals: Vec::new(),
             effects,
+        }
+    }
+
+    /// Java `Skill.isHealingPotionSkill()`: `abnormalType == HP_RECOVER`. Its
+    /// icon goes out as `ShortBuffStatusUpdate`, never in the buff rows.
+    pub fn is_healing_potion(&self) -> bool {
+        self.abnormal_type == "HP_RECOVER"
+    }
+
+    /// Java `BuffInfo.getTime()`: whole seconds left, `-1` for a permanent
+    /// entry (the `u64::MAX` sentinel expiry).
+    pub fn time(&self, now_tick: u64) -> i32 {
+        if self.expires_at_tick == u64::MAX {
+            -1
+        } else {
+            (self.expires_at_tick.saturating_sub(now_tick) / 10) as i32
         }
     }
 }

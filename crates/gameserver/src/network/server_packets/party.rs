@@ -338,3 +338,28 @@ pub fn ex_request_new_invite_party_inquiry(v: &InvitePartyInquiryView) -> Vec<u8
     w.write_i32(v.object_id);
     w.into_bytes()
 }
+
+/// `PartySpelled` (0xF4): a party member's — or a summon's — buff row in the
+/// party window (Java `EffectList.updateEffectIcons`). `kind` is Java's
+/// `isServitor() ? 2 : isPet() ? 1 : 0`. The caller has already dropped
+/// toggles, healing potions and rows hidden by `isDisplayedForEffected`.
+pub fn party_spelled(
+    kind: i32,
+    object_id: i32,
+    buffs: &[&crate::model::skill::active_buff::ActiveBuff],
+    now_tick: u64,
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::PARTY_SPELLED_INFO);
+    w.write_i32(kind);
+    w.write_i32(object_id);
+    w.write_i32(buffs.len() as i32);
+    for b in buffs {
+        w.write_i32(b.skill_id);
+        w.write_i16(b.skill_level as i16);
+        w.write_i16(0); // Sub level
+        w.write_i32(b.abnormal_type_client_id);
+        w.write_optional_int(b.time(now_tick));
+    }
+    w.into_bytes()
+}

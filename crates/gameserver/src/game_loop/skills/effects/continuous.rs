@@ -463,6 +463,8 @@ pub(crate) fn apply_continuous_effects(
         passive: false,
         effect_flags: skill.effect_flags_on(crate::game_loop::npc::is_raid_npc(world, target_oid)),
         item_potion: world.skill_item_potion,
+        toggle: skill.operate_type == crate::model::skill::target::OperateType::Toggle,
+        aura: skill.aura,
         blocked_abnormals: [skill.blocked_abnormals(), pulsed_abnormals].concat(),
         abnormal_visuals: skill.abnormal_visuals.clone(),
         effects: buff_effects,

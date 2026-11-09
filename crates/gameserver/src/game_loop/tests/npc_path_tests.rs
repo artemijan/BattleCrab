@@ -278,6 +278,8 @@ fn a_rooted_mob_still_refuses_to_move() {
             slot: model::skill::BuffSlot::Uncapped,
             effect_flags: model::skill::effect_flag::ROOTED,
             item_potion: false,
+            toggle: false,
+            aura: false,
             ..test_buff()
         }]),
     );

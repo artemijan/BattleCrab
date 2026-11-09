@@ -140,6 +140,18 @@ impl PacketWriter {
         self.data.extend_from_slice(&v.to_le_bytes());
     }
 
+    /// Java `ServerPacket.writeOptionalInt`: a value below `Short.MAX_VALUE`
+    /// is one short; otherwise a `Short.MAX_VALUE` marker short followed by
+    /// the full int.
+    pub fn write_optional_int(&mut self, value: i32) {
+        if value >= i16::MAX as i32 {
+            self.write_i16(i16::MAX);
+            self.write_i32(value);
+        } else {
+            self.write_i16(value as i16);
+        }
+    }
+
     pub fn write_i64(&mut self, v: i64) {
         self.data.extend_from_slice(&v.to_le_bytes());
     }

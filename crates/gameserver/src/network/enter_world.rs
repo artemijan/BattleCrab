@@ -648,30 +648,50 @@ pub fn abnormal_status_update(
     // Passive stand-ins (grade penalties) drive stats but never show as an
     // abnormal icon — Java adds them via `addSkill`, not the effect list.
     // `displayed` is Java's `isDisplayedForEffected()` gate on the same loop:
-    // a self-continuous skill's debuff is felt but never shown.
-    let shown = buffs.0.iter().filter(|b| !b.passive && b.displayed);
+    // a self-continuous skill's debuff is felt but never shown. A healing
+    // potion goes out as `ShortBuffStatusUpdate` instead.
+    let shown = buffs
+        .0
+        .iter()
+        .filter(|b| !b.passive && b.displayed && !b.is_healing_potion());
     w.write_i16(shown.clone().count() as i16);
     for buff in shown {
-        // Permanent (toggle / 0-`abnormalTime`) buffs carry a `u64::MAX`
-        // sentinel expiry → Java's `-1` "infinite" duration.
-        let remaining_secs = if buff.expires_at_tick == u64::MAX {
-            -1
-        } else {
-            (buff.expires_at_tick.saturating_sub(now_tick) / 10) as i32
-        };
         w.write_i32(buff.skill_id);
         w.write_i16(buff.skill_level as i16);
         w.write_i16(0); // sub-level
         w.write_i32(buff.abnormal_type_client_id);
-        w.write_i16(remaining_secs as i16);
+        // `writeOptionalInt(isAura() || isToggle() ? -1 : getTime())`.
+        w.write_optional_int(if buff.aura || buff.toggle {
+            -1
+        } else {
+            buff.time(now_tick)
+        });
     }
+    w.into_bytes()
+}
+
+/// `ShortBuffStatusUpdate` (0xFA): the healing-potion slot beside the buff
+/// bar (`EffectList.shortBuffStatusUpdate`). All zeros is Java's
+/// `RESET_SHORT_BUFF`, which clears it.
+pub fn short_buff_status_update(
+    skill_id: i32,
+    skill_level: i32,
+    skill_sub_level: i32,
+    duration: i32,
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(0xFA);
+    w.write_i32(skill_id);
+    w.write_i16(skill_level as i16);
+    w.write_i16(skill_sub_level as i16);
+    w.write_i32(duration);
     w.into_bytes()
 }
 
 /// `ExAbnormalStatusUpdateFromTarget` (0xFE:0xE6): the buff/debuff row shown in
 /// the *target window* — sent to every player who has `object_id` selected when
 /// its effects change (Java `EffectList.updateEffectIcons` → the status
-/// listeners). Toggles/passives are excluded, like the self bar. The effector
+/// listeners). Toggles and passive stand-ins are excluded. The effector
 /// (caster) id is written as 0 — `ActiveBuff` doesn't track it, and it only
 /// feeds the "cast by" tooltip.
 pub fn ex_abnormal_status_update_from_target(
@@ -684,30 +704,21 @@ pub fn ex_abnormal_status_update_from_target(
     let shown: Vec<_> = buffs
         .0
         .iter()
-        .filter(|b| !b.passive && b.displayed)
+        // Java's constructor keeps every in-use info that is not a toggle —
+        // no `isDisplayedForEffected` gate and no healing-potion split here.
+        .filter(|b| !b.passive && !b.toggle)
         .collect();
     w.write_i16(shown.len() as i16);
     for buff in shown {
-        let remaining_secs = (buff.expires_at_tick.saturating_sub(now_tick) / 10) as i32;
+        let remaining_secs = if buff.aura { -1 } else { buff.time(now_tick) };
         w.write_i32(buff.skill_id); // displayId
         w.write_i16(buff.skill_level as i16); // displayLevel
         w.write_i16(0); // subLevel
         w.write_i16(buff.abnormal_type_client_id as i16); // abnormalType (short here)
-        write_optional_int(&mut w, remaining_secs); // writeOptionalInt(time)
+        w.write_optional_int(remaining_secs); // writeOptionalInt(isAura() ? -1 : getTime())
         w.write_i32(0); // effectorObjectId
     }
     w.into_bytes()
-}
-
-/// Java `ServerPacket.writeOptionalInt`: a value below `Short.MAX_VALUE` is one
-/// short; otherwise a `Short.MAX_VALUE` marker short followed by the full int.
-fn write_optional_int(w: &mut PacketWriter, value: i32) {
-    if value >= i16::MAX as i32 {
-        w.write_i16(i16::MAX);
-        w.write_i32(value);
-    } else {
-        w.write_i16(value as i16);
-    }
 }
 
 /// `MoveToLocation` (0x2F): destination == current position (Java sends this on

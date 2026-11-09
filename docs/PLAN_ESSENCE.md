@@ -7148,7 +7148,31 @@ re-runs the census line it closes):
        `addItem(SWEEP)`, with the sweeper lines (608/609) to the rest; spoil
        adena is split. The Sweeper effect uses it in a party and
        `addItem(SWEEP)` alone.
-     - Next: 10c-2, `PartySpelled` and `ShortBuffStatusUpdate`.
+   - 10c-2. Done (E13.10c-2, 2026-11-09). The rest of `updateEffectIcons`.
+     - `PartySpelled` (0xF4): a player's row goes to the party (the player
+       included) only in a party; a summon's goes to the owner's party, or
+       to the owner alone (type 2 servitor, 1 pet). Toggles, healing potions
+       and rows hidden by `isDisplayedForEffected` are left out. The summon
+       row rides `broadcast_target_buffs`, which every summon buff change
+       already calls.
+     - `ShortBuffStatusUpdate` (0xFA): an `HP_RECOVER` buff fills the
+       potion slot and is kept off `AbnormalStatusUpdate`,
+       `PartySpelled` and `ExOlympiadSpelledInfo`. `EffectList._shortBuff`
+       is the `ShortBuff` component. Differs from Java: the
+       `RESET_SHORT_BUFF` goes out on the icon refresh that follows the
+       removal, not at the removal itself.
+     - `ActiveBuff` gains `toggle` and `aura` (stamped from the skill).
+       `AbnormalStatusUpdate` writes `writeOptionalInt(-1)` for both;
+       `ExOlympiadSpelledInfo` and `ExAbnormalStatusUpdateFromTarget` write
+       `-1` for an aura. The target window now keeps Java's filter (every
+       non-toggle info, no `isDisplayedForEffected` gate). The permanent
+       sentinel no longer underflows into a garbage time there.
+     - `writeOptionalInt` is `PacketWriter::write_optional_int`; the
+       private copy in `enter_world` and the inline one in the olympiad
+       packet are gone. `BuffInfo.getTime()` is `ActiveBuff::time`.
+     - Next: 10c-3, `ExDieInfo`, `ExUserViewInfoParameter`,
+       `ExUserInfoAddP/MDefend`, `ExChatBackGroundSettingNotification`,
+       `ExNewSkillToLearnByLevelUp`.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

@@ -681,22 +681,116 @@ pub(crate) fn refresh_summon_info(world: &mut World, target_oid: i32) {
     crate::game_loop::servitor::on_status_update(world, target_oid);
 }
 
-/// The player half of `EffectList.updateEffectIcons`: the self buff bar
-/// (`AbnormalStatusUpdate`), and for a started olympiad fighter the same set
-/// to the stadium's observers (`ExOlympiadSpelledInfo`).
-pub(crate) fn send_effect_icons(world: &World, object_id: i32) {
+/// The player half of `EffectList.updateEffectIcons`: the healing-potion slot
+/// (`ShortBuffStatusUpdate`), the self buff bar (`AbnormalStatusUpdate`), the
+/// party window row (`PartySpelled`, only in a party), and for a started
+/// olympiad fighter the same set to the stadium's observers
+/// (`ExOlympiadSpelledInfo`).
+///
+/// Java sends `RESET_SHORT_BUFF` the moment the shown potion buff stops; here
+/// the reset goes out on the icon refresh that follows every removal, when
+/// the slot's buff is no longer on the list.
+pub(crate) fn send_effect_icons(world: &mut World, object_id: i32) {
+    if world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .is_none()
+    {
+        return;
+    }
     let Some(buffs) = world
         .objects
         .get_component::<components::skills::Buffs>(&object_id)
     else {
         return;
     };
-    helpers::send_to_player(
-        world,
-        object_id,
-        crate::network::enter_world::abnormal_status_update(buffs, world.tick),
-    );
-    crate::game_loop::olympiad::matches::broadcast_spelled_info(world, object_id, buffs);
+    let now = world.tick;
+    let potion = buffs
+        .0
+        .iter()
+        .rfind(|b| b.is_healing_potion())
+        .map(|b| (b.skill_id, b.skill_level, b.time(now)));
+    let asu = crate::network::enter_world::abnormal_status_update(buffs, now);
+    let party = crate::game_loop::party::command_channel::party_id_of(world, object_id);
+    let ps = party.map(|_| party_spelled(world, object_id, 0, buffs));
+    let shown = world
+        .objects
+        .get_component::<components::skills::ShortBuff>(&object_id)
+        .map(|s| s.0);
+    match potion {
+        Some((id, level, time)) => {
+            world
+                .objects
+                .add_components(&object_id, components::skills::ShortBuff(id));
+            helpers::send_to_player(
+                world,
+                object_id,
+                crate::network::enter_world::short_buff_status_update(id, level, 0, time),
+            );
+        }
+        None if shown.is_some() => {
+            world
+                .objects
+                .remove_component::<components::skills::ShortBuff>(&object_id);
+            helpers::send_to_player(
+                world,
+                object_id,
+                crate::network::enter_world::short_buff_status_update(0, 0, 0, 0),
+            );
+        }
+        None => {}
+    }
+    helpers::send_to_player(world, object_id, asu);
+    if let (Some(party), Some(ps)) = (party, ps) {
+        crate::game_loop::party::broadcast_to_party(world, party, &ps, None);
+    }
+    if let Some(buffs) = world
+        .objects
+        .get_component::<components::skills::Buffs>(&object_id)
+    {
+        crate::game_loop::olympiad::matches::broadcast_spelled_info(world, object_id, buffs);
+    }
+}
+
+/// Java's `PartySpelled` row: the in-use, displayed, non-toggle buffs that are
+/// not a healing potion.
+fn party_spelled(
+    world: &World,
+    object_id: i32,
+    kind: i32,
+    buffs: &components::skills::Buffs,
+) -> Vec<u8> {
+    let rows: Vec<_> = buffs
+        .0
+        .iter()
+        .filter(|b| !b.passive && b.displayed && !b.is_healing_potion() && !b.toggle)
+        .collect();
+    crate::network::server_packets::party_spelled(kind, object_id, &rows, world.tick)
+}
+
+/// The summon half of `updateEffectIcons`: a summon's `PartySpelled` goes to
+/// its owner's party, or to the owner alone outside one. Java builds it for
+/// every summon, so the owner always sees the pet's buffs.
+fn send_summon_party_spelled(world: &World, summon_oid: i32) {
+    let Some(owner) = crate::game_loop::servitor::owner_of(world, summon_oid) else {
+        return;
+    };
+    let Some(buffs) = world
+        .objects
+        .get_component::<components::skills::Buffs>(&summon_oid)
+    else {
+        return;
+    };
+    let kind = if crate::game_loop::servitor::is_pet(world, summon_oid) {
+        1
+    } else {
+        2
+    };
+    let ps = party_spelled(world, summon_oid, kind, buffs);
+    match crate::game_loop::party::command_channel::party_id_of(world, owner) {
+        Some(party) => crate::game_loop::party::broadcast_to_party(world, party, &ps, None),
+        None => helpers::send_to_player(world, owner, ps),
+    }
 }
 
 /// Push a creature's current buffs to every player who has it targeted (Java
@@ -704,6 +798,7 @@ pub(crate) fn send_effect_icons(world: &World, object_id: i32) {
 /// status listeners) — this is what draws the buff icons under a target's HP
 /// bar. Used for NPC targets; players get their own self bar separately.
 pub(crate) fn broadcast_target_buffs(world: &mut World, target_oid: i32) {
+    send_summon_party_spelled(world, target_oid);
     let now = world.tick;
     let pkt = match world
         .objects

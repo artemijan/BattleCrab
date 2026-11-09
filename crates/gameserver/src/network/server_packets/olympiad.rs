@@ -267,7 +267,9 @@ pub fn ex_olympiad_spelled_info(
     let shown: Vec<_> = buffs
         .0
         .iter()
-        .filter(|b| !b.passive && b.displayed)
+        // `updateEffectIcons` routes a healing potion to `ShortBuffStatusUpdate`
+        // instead of every icon packet.
+        .filter(|b| !b.passive && b.displayed && !b.is_healing_potion())
         .collect();
     w.write_i32(shown.len() as i32);
     for b in shown {
@@ -275,18 +277,7 @@ pub fn ex_olympiad_spelled_info(
         w.write_i16(b.skill_level as i16);
         w.write_i16(0); // sub level
         w.write_i32(b.abnormal_type_client_id);
-        let time = if b.expires_at_tick == u64::MAX {
-            -1
-        } else {
-            (b.expires_at_tick.saturating_sub(now_tick) / 10) as i32
-        };
-        // `writeOptionalInt`.
-        if time >= i16::MAX as i32 {
-            w.write_i16(i16::MAX);
-            w.write_i32(time);
-        } else {
-            w.write_i16(time as i16);
-        }
+        w.write_optional_int(if b.aura { -1 } else { b.time(now_tick) });
     }
     w.into_bytes()
 }

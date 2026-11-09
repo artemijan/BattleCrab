@@ -1668,6 +1668,8 @@ fn test_buff() -> model::skill::active_buff::ActiveBuff {
         passive: false,
         effect_flags: 0,
         item_potion: false,
+        toggle: false,
+        aura: false,
         abnormal_visuals: Vec::new(),
         blocked_abnormals: Vec::new(),
         effects: Vec::new(),
@@ -1690,6 +1692,8 @@ fn give_flag_buff(world: &mut World, oid: i32, skill_id: i32, flags: u32) {
             skill_id,
             effect_flags: flags,
             item_potion: false,
+            toggle: false,
+            aura: false,
             ..test_buff()
         });
 }

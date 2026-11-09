@@ -858,3 +858,26 @@ fn servitor_share_lends_the_owners_stats_to_the_servitor() {
     effects::handle_buff_expire(&mut world, OWNER, 1557);
     assert_eq!(p_atk(&world, servitor), servitor_before);
 }
+
+/// Java builds `PartySpelled` for every summon: outside a party it goes to
+/// the owner alone, typed `2` for a servitor.
+#[test]
+fn a_servitor_s_buffs_reach_its_owner_s_party_window() {
+    let (mut world, _db, _l) = servitor_world();
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
+    while rx.try_recv().is_ok() {}
+
+    let skill = servitor_wind_walk(1200);
+    world.data.skill_data.insert_for_test(skill.clone());
+    effects::apply_continuous_effects(&mut world, OWNER, servitor, &skill, None, false);
+
+    let rows: Vec<_> = drain(&mut rx)
+        .into_iter()
+        .filter(|p| p.first() == Some(&0xF4))
+        .collect();
+    assert_eq!(rows.len(), 1, "one PartySpelled to the owner");
+    let int = |at: usize| i32::from_le_bytes(rows[0][at..at + 4].try_into().unwrap());
+    assert_eq!((int(1), int(5), int(9)), (2, servitor, 1));
+    assert_eq!(int(13), 1144, "the buff's skill id");
+}
