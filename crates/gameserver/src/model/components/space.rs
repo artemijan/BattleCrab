@@ -210,6 +210,13 @@ pub struct ZoneFlags {
     /// Java `isInsideZone(ZoneId.PRISON)`, edge-triggering
     /// `PrisonZone.onEnter`/`onExit`.
     pub prison: bool,
+    /// Listed in a `NoPvPZone` (its `_characterList`), edge-triggering
+    /// `NoPvPZone.onEnter`/`onExit`.
+    pub no_pvp_zone: bool,
+    /// Java `isInsideZone(ZoneId.NO_PVP)`. Not the membership: `onEnter`
+    /// skips a siege participant under `PeaceZoneMode` 1, and mode 2 never
+    /// sets it.
+    pub no_pvp: bool,
 }
 
 impl Default for ZoneFlags {
@@ -227,6 +234,8 @@ impl Default for ZoneFlags {
             sayune: false,
             timed_hunting: false,
             prison: false,
+            no_pvp_zone: false,
+            no_pvp: false,
         }
     }
 }

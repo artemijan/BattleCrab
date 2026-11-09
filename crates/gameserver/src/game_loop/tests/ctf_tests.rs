@@ -36,6 +36,8 @@ fn register_templates(world: &mut World) {
             conditions: Vec::new(),
             reenter: Default::default(),
             rates: Default::default(),
+            allow_player_summon: false,
+            is_pvp: false,
             exit: ExitType::Origin,
             doors: vec![],
             groups: vec![],

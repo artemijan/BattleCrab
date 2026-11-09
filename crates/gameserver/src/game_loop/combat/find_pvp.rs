@@ -112,7 +112,7 @@ fn busiest_flagged_player(world: &World) -> Option<i32> {
             || helpers::is_gm(world, plr)
             || has_zone_flag(world, plr, ZoneKind::Peace)
             || has_zone_flag(world, plr, ZoneKind::Siege)
-            || in_no_summon_friend_zone(world, plr)
+            || crate::game_loop::space::zones::in_no_summon_friend_zone(world, plr)
         {
             continue;
         }
@@ -128,11 +128,6 @@ fn busiest_flagged_player(world: &World) -> Option<i32> {
         }
     }
     best
-}
-
-fn in_no_summon_friend_zone(world: &World, oid: i32) -> bool {
-    maybe_position(world, oid)
-        .is_some_and(|p| world.data.zone_data.in_no_summon_friend_zone(p.x, p.y, p.z))
 }
 
 /// The alliance id, or the clan id without one.

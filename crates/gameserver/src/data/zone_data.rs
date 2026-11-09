@@ -140,6 +140,11 @@ pub enum ZoneKind {
     /// is teleported to the zone's oust point ([`Zone::teleport`]). The
     /// Ivory Tower Hellbound gates and the Garden of Authority exits.
     Teleport,
+    /// Java `NoPvPZone` → `ZoneId.NO_PVP` (`no_pvp.xml`): no hostile action
+    /// between playables (`isInsidePeaceZone`), no duel, and the no-PvP
+    /// compass code. Membership edges set `ZoneFlags::no_pvp`, so it claims
+    /// no bit.
+    NoPvp,
 }
 
 impl ZoneKind {
@@ -203,6 +208,9 @@ impl ZoneKind {
             ZoneKind::TimedHunting => 0,
             // Acted on at membership time in `revalidate_zone`; no bit.
             ZoneKind::Teleport => 0,
+            // `ZoneId.NO_PVP` is set by `onEnter` under `PeaceZoneMode`, so it
+            // lives on `ZoneFlags::no_pvp`, not in the geometry mask.
+            ZoneKind::NoPvp => 0,
         }
     }
 }
@@ -460,6 +468,8 @@ impl ZoneData {
             ("fortress_siege.xml", ZoneKind::Siege),
             // The seven `TeleportZone`s.
             ("teleportzones.xml", ZoneKind::Teleport),
+            // The 18 `NoPvPZone`s.
+            ("no_pvp.xml", ZoneKind::NoPvp),
             // Hellbound: the island's script zone (`hellboud_island1`), the
             // Ivory Tower portal no-landing zones and the camp no-restart
             // zones. Every zone names its own type.
@@ -801,6 +811,7 @@ fn kind_from_type(ty: &str) -> Option<ZoneKind> {
         "SayuneZone" => ZoneKind::Sayune,
         "TimedHuntingZone" => ZoneKind::TimedHunting,
         "TeleportZone" => ZoneKind::Teleport,
+        "NoPvPZone" => ZoneKind::NoPvp,
         _ => return None,
     })
 }
@@ -1345,6 +1356,7 @@ mod effect_zone_tests {
                         | ZoneKind::Castle
                         | ZoneKind::Condition
                         | ZoneKind::Teleport
+                        | ZoneKind::NoPvp
                 ),
                 "zone {} has an unported kind",
                 z.name

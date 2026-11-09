@@ -411,11 +411,6 @@ fn in_running_siege(world: &World, object_id: i32) -> bool {
     })
 }
 
-fn in_no_summon_friend_zone(world: &World, object_id: i32) -> bool {
-    crate::game_loop::space::position::maybe_position(world, object_id)
-        .is_some_and(|p| world.data.zone_data.in_no_summon_friend_zone(p.x, p.y, p.z))
-}
-
 /// `isInOlympiadMode()`.
 fn in_olympiad(world: &World, object_id: i32) -> bool {
     crate::game_loop::olympiad::in_match(world, object_id)
@@ -489,7 +484,7 @@ fn go_to_love(world: &mut World, client_id: u32, object_id: i32) {
             "You are in a siege, you cannot go to your partner.",
         ),
         (
-            in_no_summon_friend_zone(world, object_id),
+            crate::game_loop::space::zones::in_no_summon_friend_zone(world, object_id),
             "You are in area which blocks summoning.",
         ),
     ];
@@ -534,7 +529,7 @@ fn go_to_love(world: &mut World, client_id: u32, object_id: i32) {
             "Your partner is in a siege, you cannot go to your partner.",
         ),
         (
-            in_no_summon_friend_zone(world, partner_id),
+            crate::game_loop::space::zones::in_no_summon_friend_zone(world, partner_id),
             "Your partner is in area which blocks summoning.",
         ),
     ];

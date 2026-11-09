@@ -55,40 +55,21 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
         .fold(0, |m, &idx| m | world.data.zone_data.zones[idx].kind.bit());
     let new_mask = apply_zone_config(world, object_id, (pos.x, pos.y, pos.z), geometry_mask);
 
-    // Compass indicator (`Player.revalidateZone`'s tail): peace icon vs
-    // general, only pushed when the code changes. Siege/PvP/altered codes
-    // wait for their zone types.
-    let compass = if new_mask & crate::data::zone_data::ZoneKind::Peace.bit() != 0 {
-        compass_zone::PEACE
-    } else {
-        compass_zone::GENERAL
-    };
-    let compass_changed = compass != flags.last_compass;
-
     let old_mask = flags.mask;
     if let Some(f) = world.objects.get_component_mut::<ZoneFlags>(&object_id) {
         f.mask = new_mask;
         f.last_validate = (pos.x, pos.y, pos.z);
-        f.last_compass = compass;
     }
 
     // `Player.revalidateZone`: outside a peace zone, whatever is switched on
     // for auto use resumes (a teleport stopped it).
-    if new_mask & crate::data::zone_data::ZoneKind::Peace.bit() == 0
+    if !has_zone_flag(world, object_id, ZoneKind::Peace)
         && world
             .objects
             .get_component::<crate::model::components::player::AutoUseSettings>(&object_id)
             .is_some_and(|s| !s.is_empty())
     {
         crate::game_loop::automation::use_items::start_auto_use_task(world, object_id);
-    }
-
-    if compass_changed {
-        send_to_player(
-            world,
-            object_id,
-            server_packets::ex_set_compass_zone_code(compass),
-        );
     }
 
     // `SiegeZone.onEnter` → `startFameTask` for a registered participant. The
@@ -204,6 +185,15 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
     // SiegeZone.onEnter/onExit — see `refresh_siege_zone_flag`.
     refresh_siege_zone_flag(world, object_id);
 
+    // NoPvPZone.onEnter/onExit, edge-triggered off the zones the player is
+    // affected by.
+    let in_no_pvp = affected
+        .iter()
+        .any(|&idx| world.data.zone_data.zones[idx].kind == ZoneKind::NoPvp);
+    if in_no_pvp != flags.no_pvp_zone {
+        no_pvp_zone_edge(world, object_id, in_no_pvp);
+    }
+
     // FishingZone.onEnter/onExit. Entering starts the `ExAutoFishAvailable`
     // poll (only with fishing allowed, or for a GM); leaving dims the button.
     let in_fishing = in_zone(world, object_id, ZoneKind::Fishing);
@@ -223,6 +213,9 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
             crate::game_loop::activities::fishing::fishing_zone_poll(world, object_id);
         }
     }
+
+    // `Player.revalidateZone`'s tail, after every zone's enter/exit ran.
+    push_compass_code(world, object_id);
 
     // Peace/NoRestart have no enter/exit side effects — membership itself is
     // the state their consumers check (`is_inside_peace_zone`; NO_RESTART has
@@ -244,6 +237,74 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
     if let Some((x, y, z)) = oust {
         crate::game_loop::combat::death::teleport_player(world, object_id, x, y, z);
     }
+}
+
+/// `NoPvPZone.onEnter` (`entered`) / `onExit` for a player. Entering: a
+/// siege participant under `PeaceZoneMode` 1 is let in without the flag and
+/// without the broadcast (Java returns early); otherwise the flag goes on
+/// unless the mode is 2, and the player's info is rebroadcast. Leaving: the
+/// flag comes off unless the mode is 2 (so a participant who entered
+/// unflagged leaves the same), rebroadcast unless mid-teleport.
+fn no_pvp_zone_edge(world: &mut World, object_id: i32, entered: bool) {
+    let mode = world.cfg.general.peace_zone_mode;
+    let siege_exempt = entered && mode == 1 && pvp::has_siege_state(world, object_id);
+    if let Some(f) = world.objects.get_component_mut::<ZoneFlags>(&object_id) {
+        f.no_pvp_zone = entered;
+        if !siege_exempt && mode != 2 {
+            f.no_pvp = entered;
+        }
+    }
+    if siege_exempt {
+        return;
+    }
+    let teleporting = world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .is_some_and(|p| p.teleporting);
+    if entered || !teleporting {
+        crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
+    }
+}
+
+/// `Player.revalidateZone`'s compass tail: the first of altered (any
+/// `EffectZone`), siege war, PvP, peace and no-PvP the player is in, else
+/// general; sent only when it changed. Dropping to general from siege war
+/// re-runs `updatePvPStatus`, which flags a participant leaving the field.
+fn push_compass_code(world: &mut World, object_id: i32) {
+    let Some(flags) = world
+        .objects
+        .get_component::<ZoneFlags>(&object_id)
+        .copied()
+    else {
+        return;
+    };
+    let compass = if flags.contains(ZoneKind::Effect) {
+        compass_zone::ALTERED
+    } else if flags.in_active_siege {
+        compass_zone::SIEGE_WAR
+    } else if has_zone_flag(world, object_id, ZoneKind::Pvp) {
+        compass_zone::PVP
+    } else if has_zone_flag(world, object_id, ZoneKind::Peace) {
+        compass_zone::PEACE
+    } else if flags.no_pvp {
+        compass_zone::NO_PVP
+    } else {
+        compass_zone::GENERAL
+    };
+    if compass == flags.last_compass {
+        return;
+    }
+    if compass == compass_zone::GENERAL && flags.last_compass == compass_zone::SIEGE_WAR {
+        pvp::update_pvp_status(world, object_id);
+    }
+    if let Some(f) = world.objects.get_component_mut::<ZoneFlags>(&object_id) {
+        f.last_compass = compass;
+    }
+    send_to_player(
+        world,
+        object_id,
+        server_packets::ex_set_compass_zone_code(compass),
+    );
 }
 
 /// Java `ZoneType.setEnabled` / `isEnabled` for the zone at `idx` in
@@ -554,10 +615,20 @@ pub(crate) fn is_inside_peace_zone(world: &World, attacker_oid: i32, target_oid:
     if !attacker_player || !(target_player || target_fake) {
         return false;
     }
-    let in_peace = |oid: i32| has_zone_flag(world, oid, ZoneKind::Peace);
+    if in_pvp_instance(world, attacker_oid) {
+        return false;
+    }
+    let in_peace = |oid: i32| {
+        has_zone_flag(world, oid, ZoneKind::Peace)
+            || world
+                .objects
+                .get_component::<ZoneFlags>(&oid)
+                .is_some_and(|f| f.no_pvp)
+    };
     in_peace(attacker_oid)
         || if target_fake {
             in_zone(world, target_oid, ZoneKind::Peace)
+                || in_zone(world, target_oid, ZoneKind::NoPvp)
         } else {
             in_peace(target_oid)
         }
@@ -608,11 +679,61 @@ pub(crate) fn broadcast_to_zone(world: &World, zone_id: i32, pkt: &[u8]) {
 /// `player.isInsideZone(kind)` — read off the cached [`ZoneFlags`] the movement
 /// path maintains for this exact position, rather than walking the zone grid a
 /// second time like [`in_zone`]. `false` for an object with no flags yet.
+///
+/// `Creature.isInsideZone`'s two overrides apply: in a PvP instance
+/// (`<misc isPvP>`) PVP is always on and PEACE always off; otherwise PVP
+/// counts only outside PEACE and NO_PVP. The Orc Fortress's battlefield sets
+/// PVP while its battle runs (its `SiegeZone.onEnter`).
 pub(crate) fn has_zone_flag(world: &World, object_id: i32, kind: ZoneKind) -> bool {
-    world
-        .objects
-        .get_component::<ZoneFlags>(&object_id)
-        .is_some_and(|f| f.contains(kind))
+    let flags = world.objects.get_component::<ZoneFlags>(&object_id);
+    match kind {
+        ZoneKind::Pvp => {
+            let has = |k: ZoneKind| flags.is_some_and(|f| f.contains(k));
+            in_pvp_instance(world, object_id)
+                || ((has(ZoneKind::Pvp)
+                    || crate::game_loop::siege::orc_fortress::in_active_zone_of(world, object_id))
+                    && !has(ZoneKind::Peace)
+                    && !flags.is_some_and(|f| f.no_pvp))
+        }
+        ZoneKind::Peace => {
+            !in_pvp_instance(world, object_id) && flags.is_some_and(|f| f.contains(kind))
+        }
+        _ => flags.is_some_and(|f| f.contains(kind)),
+    }
+}
+
+/// `isInsideZone(ZoneId.NO_SUMMON_FRIEND)`: a `NoSummonFriendZone` or the
+/// prison (by geometry), or an active siege zone, whose `onEnter` sets the
+/// flag too.
+pub(crate) fn in_no_summon_friend_zone(world: &World, object_id: i32) -> bool {
+    crate::game_loop::admin::mounts::in_active_siege(world, object_id)
+        || maybe_position(world, object_id)
+            .is_some_and(|p| world.data.zone_data.in_no_summon_friend_zone(p.x, p.y, p.z))
+}
+
+/// `getInstanceWorld()`'s template allows `allowPlayerSummon` — or there is
+/// no instance world.
+pub(crate) fn instance_allows_player_summon(world: &World, object_id: i32) -> bool {
+    let id = crate::game_loop::helpers::instance_of(world, object_id);
+    id == 0
+        || world.instances.get(id).is_none_or(|i| {
+            world
+                .data
+                .instance_templates
+                .get(i.template_id)
+                .is_some_and(|t| t.allow_player_summon)
+        })
+}
+
+/// `getInstanceWorld() != null && instance.isPvP()`.
+fn in_pvp_instance(world: &World, object_id: i32) -> bool {
+    let id = crate::game_loop::helpers::instance_of(world, object_id);
+    id != 0
+        && world
+            .instances
+            .get(id)
+            .and_then(|i| world.data.instance_templates.get(i.template_id))
+            .is_some_and(|t| t.is_pvp)
 }
 
 /// Whether an object stands in any zone of `zone_kind` right now.

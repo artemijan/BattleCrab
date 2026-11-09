@@ -108,6 +108,8 @@ fn seed_instance_template(world: &mut World, template_id: i32, npc_id: i32) {
             conditions: Vec::new(),
             reenter: Default::default(),
             rates: Default::default(),
+            allow_player_summon: false,
+            is_pvp: false,
             exit: ExitType::Origin,
             doors: vec![],
             groups: vec![
@@ -191,6 +193,8 @@ fn door_template_with_door(template_id: i32) -> InstanceTemplate {
         conditions: Vec::new(),
         reenter: Default::default(),
         rates: Default::default(),
+        allow_player_summon: false,
+        is_pvp: false,
         exit: ExitType::Origin,
         doors: vec![crate::data::instance_data::TemplateDoor {
             id: TEST_DOOR_ID,

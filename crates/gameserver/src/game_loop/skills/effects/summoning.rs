@@ -229,9 +229,6 @@ pub(crate) fn call_party(world: &mut World, caster_oid: i32) {
 /// text but different ids, and Java feeds them `addString` rather than
 /// `addPcName` — a plain string parameter, not the pc-name one the first three
 /// branches use. That is a real wire difference, so it is reproduced.
-///
-/// Not ported: the instance `isPlayerSummonAllowed` permission (instances
-/// exist, but the flag is not on the template).
 pub(crate) fn check_summon_target_status(
     world: &World,
     member: i32,
@@ -314,24 +311,25 @@ pub(crate) fn check_summon_target_status(
             text(),
         ));
     }
-    // `ZoneId.NO_SUMMON_FRIEND` and `ZoneId.JAIL`. Neither zone kind exists in
-    // the port's zone data, so the jail *state* stands in for the jail zone —
-    // the same substitution `conditions::call_pc` already makes for the
-    // caster-side gate. `NO_SUMMON_FRIEND` has no stand-in and is unreachable.
-    if world
+    // `ZoneId.NO_SUMMON_FRIEND` and `ZoneId.JAIL`; the jail *state* stands in
+    // beside the zone, as `conditions::call_pc` does for the caster.
+    let in_jail = world
         .objects
         .get_component::<crate::model::Player>(&member)
         .is_some_and(|p| p.jailed)
-    {
+        || crate::game_loop::space::position::maybe_position(world, member)
+            .is_some_and(|p| world.data.zone_data.in_jail_zone(p.x, p.y, p.z));
+    if in_jail || crate::game_loop::space::zones::in_no_summon_friend_zone(world, member) {
         return Some((
             sm_ids::C1_IS_IN_AN_AREA_WHICH_BLOCKS_SUMMONING_OR_TELEPORTING,
             text(),
         ));
     }
-    // Java's last branch is the instance's `isPlayerSummonAllowed`, read off
-    // the *caster's* instance world. The port's instance templates carry no
-    // such flag, so there is nothing to test — noted rather than silently
-    // dropped.
+    // The *caster's* instance world must allow player summons (no dist
+    // template does).
+    if !crate::game_loop::space::zones::instance_allows_player_summon(world, effector) {
+        return Some((sm_ids::CANNOT_BE_SUMMONED_IN_THIS_LOCATION, Vec::new()));
+    }
     None
 }
 

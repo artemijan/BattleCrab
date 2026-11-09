@@ -57,12 +57,12 @@ fn in_peace(world: &World, oid: i32) -> bool {
     )
 }
 
-/// In an `ArenaZone` (`ZoneId.PVP`): free-for-all, and hostile actions there
-/// don't raise a flag.
-/// The Orc Fortress's battlefield is one while the battle runs.
+/// `isInsideZone(ZoneId.PVP)`: free-for-all, and hostile actions there
+/// don't raise a flag. See [`has_zone_flag`] for the overrides.
+///
+/// [`has_zone_flag`]: crate::game_loop::space::zones::has_zone_flag
 pub(crate) fn in_pvp_zone(world: &World, oid: i32) -> bool {
     crate::game_loop::space::zones::has_zone_flag(world, oid, crate::data::zone_data::ZoneKind::Pvp)
-        || crate::game_loop::siege::orc_fortress::in_active_zone_of(world, oid)
 }
 
 /// The castle id of the active siege zone the creature stands in, if any. A
@@ -184,8 +184,14 @@ pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target
     if combat::is_npc_oid(attacker_oid) {
         return true;
     }
-    // A target standing in a peace zone is never auto-attackable.
-    if in_peace(world, target_oid) {
+    // A target standing in a peace or no-PvP zone is never auto-attackable
+    // (`isInsideZone(PEACE) || isInsideZone(NO_PVP)`).
+    if in_peace(world, target_oid)
+        || world
+            .objects
+            .get_component::<crate::model::components::space::ZoneFlags>(&target_oid)
+            .is_some_and(|f| f.no_pvp)
+    {
         return false;
     }
     // `AltCommandChannelFriends` — "Same Command Channel are friends". Java

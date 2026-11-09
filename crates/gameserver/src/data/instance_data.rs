@@ -186,6 +186,14 @@ pub struct InstanceTemplate {
     /// `<rates exp sp partyExp partySp>`: each absent one is the matching
     /// `RateInstance*` config, read when used.
     pub rates: InstanceRates,
+    /// `<misc allowPlayerSummon>` (default false): may a player be summoned
+    /// into a world of this template (`CallPc`, `TeleportToPlayer`)? No
+    /// template on the dist sets it, so every instance refuses.
+    pub allow_player_summon: bool,
+    /// `<misc isPvP>` (default false): the world is a PvP zone throughout
+    /// (`Creature.isInsideZone` answers PVP yes and PEACE no inside it).
+    /// The coliseum, the CTF event and the Pagan Temple hunting zone.
+    pub is_pvp: bool,
 }
 
 /// The template's own exp/sp rates (Java `InstanceTemplate._expRate` and
@@ -346,6 +354,7 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
     let mut conditions: Vec<EnterCondition> = Vec::new();
     let mut reenter = Reenter::default();
     let mut rates = InstanceRates::default();
+    let mut misc = (false, false);
     let mut in_enter = false;
     let mut in_exit = false;
     let mut in_condition = false;
@@ -373,6 +382,7 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
                         conditions: &mut conditions,
                         reenter: &mut reenter,
                         rates: &mut rates,
+                        misc: &mut misc,
                         in_enter: &mut in_enter,
                         in_exit: &mut in_exit,
                         in_condition: &mut in_condition,
@@ -412,6 +422,8 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
         conditions,
         reenter,
         rates,
+        allow_player_summon: misc.0,
+        is_pvp: misc.1,
     })
 }
 
@@ -433,6 +445,8 @@ struct Parsed<'a> {
     conditions: &'a mut Vec<EnterCondition>,
     reenter: &'a mut Reenter,
     rates: &'a mut InstanceRates,
+    /// `(allowPlayerSummon, isPvP)`.
+    misc: &'a mut (bool, bool),
     in_enter: &'a mut bool,
     in_exit: &'a mut bool,
     in_condition: &'a mut bool,
@@ -445,6 +459,10 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
             *p.id = attr_i32(e, "id");
             *p.name = attr_str(e, "name").filter(|s| !s.is_empty());
             *p.max_worlds = attr_i32(e, "maxWorlds").unwrap_or(-1);
+        }
+        "misc" => {
+            let flag = |key| attr_str(e, key).is_some_and(|v| v.eq_ignore_ascii_case("true"));
+            *p.misc = (flag("allowPlayerSummon"), flag("isPvP"));
         }
         "rates" => {
             *p.rates = InstanceRates {

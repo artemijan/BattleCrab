@@ -131,24 +131,64 @@ pub enum DuelResult {
 // Gates
 // ---------------------------------------------------------------------------
 
-/// Java `Player.canDuel()` — and, when it refuses, the message explaining why.
+/// Java `Player.canDuel()` — and, when it refuses, the message explaining why
+/// (`_noDuelReason`), checked in Java's order.
 ///
-/// Ported: in combat, dead, below half HP **or** MP, already dueling. Java also
-/// checks jail, trade/store/request state, transformation, fishing, mounts,
-/// olympiad, sieges and the "no duel" zones — the ones with ported state are
-/// here, the rest arrive with their systems.
+/// Kept from Java: a jailed player gets the "in battle" reason, and so does
+/// one on an event; `_startingDuel` is the port's `DuelRef`, which the
+/// countdown already holds.
 pub(crate) fn can_duel(world: &World, oid: i32) -> Result<(), i16> {
-    if combat::has_attack_stance(world, oid) {
+    use crate::data::zone_data::ZoneKind;
+    use crate::game_loop::space::zones::has_zone_flag;
+    let player = world.objects.get_component::<Player>(&oid);
+    if combat::has_attack_stance(world, oid) || player.is_some_and(|p| p.jailed) {
         return Err(sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_IS_CURRENTLY_ENGAGED_IN_BATTLE);
     }
     let Some(v) = world.objects.get_component::<Vitals>(&oid) else {
         return Err(sm_ids::YOU_ARE_UNABLE_TO_REQUEST_A_DUEL_AT_THIS_TIME);
     };
-    if v.dead || v.cur_hp < (v.max_hp as f64 / 2.0) || v.cur_mp < (v.max_mp as f64 / 2.0) {
+    if helpers::is_alike_dead(world, oid)
+        || v.cur_hp < (v.max_hp as f64 / 2.0)
+        || v.cur_mp < (v.max_mp as f64 / 2.0)
+    {
         return Err(sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_S_HP_OR_MP_IS_BELOW_50);
     }
     if world.objects.has_component::<DuelRef>(&oid) {
         return Err(sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_IS_ALREADY_ENGAGED_IN_A_DUEL);
+    }
+    if crate::game_loop::olympiad::in_match(world, oid) {
+        return Err(
+            sm_ids::C1_IS_PARTICIPATING_IN_THE_OLYMPIAD_OR_THE_CEREMONY_OF_CHAOS_AND_THEREFORE_CANNOT_DUEL,
+        );
+    }
+    if crate::game_loop::events::arena::is_on_event(world, oid) {
+        return Err(sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_IS_CURRENTLY_ENGAGED_IN_BATTLE);
+    }
+    if crate::game_loop::items::cursed_weapon::is_cursed(world, oid) {
+        return Err(sm_ids::C1_IS_IN_A_CHAOTIC_OR_PURPLE_STATE_AND_CANNOT_PARTICIPATE_IN_A_DUEL);
+    }
+    if helpers::is_in_store_mode(world, oid) {
+        return Err(sm_ids::C1_CANNOT_DUEL_AS_THEY_ARE_CURRENTLY_IN_A_PRIVATE_STORE_OR_MANUFACTURE);
+    }
+    if player.is_some_and(|p| p.is_mounted())
+        || crate::game_loop::space::boats::is_in_boat(world, oid)
+    {
+        return Err(sm_ids::C1_IS_RIDING_A_BOAT_FENRIR_OR_STRIDER_AND_THEREFORE_CANNOT_DUEL);
+    }
+    if crate::game_loop::activities::fishing::is_fishing(world, oid) {
+        return Err(sm_ids::C1_CANNOT_DUEL_AS_THEY_ARE_CURRENTLY_FISHING);
+    }
+    if has_zone_flag(world, oid, ZoneKind::Pvp)
+        || has_zone_flag(world, oid, ZoneKind::Peace)
+        || crate::game_loop::admin::mounts::in_active_siege(world, oid)
+        || world
+            .objects
+            .get_component::<crate::model::components::space::ZoneFlags>(&oid)
+            .is_some_and(|f| f.no_pvp)
+    {
+        return Err(
+            sm_ids::C1_IS_IN_AN_AREA_WHERE_DUEL_IS_NOT_ALLOWED_AND_YOU_CANNOT_APPLY_FOR_A_DUEL,
+        );
     }
     Ok(())
 }
@@ -185,12 +225,10 @@ fn duel_fake_player(world: &mut World, challenger: i32, name: &str) -> bool {
         return false;
     };
     let text = [crate::network::server_packets::SmParam::Text(name.clone())];
-    let in_no_duel_zone = world
-        .objects
-        .get_component::<crate::model::components::space::ZoneFlags>(&challenger)
-        .is_some_and(|z| {
-            z.contains(ZoneKind::Pvp) || z.contains(ZoneKind::Peace) || z.contains(ZoneKind::Siege)
-        });
+    use crate::game_loop::space::zones::has_zone_flag;
+    let in_no_duel_zone = has_zone_flag(world, challenger, ZoneKind::Pvp)
+        || has_zone_flag(world, challenger, ZoneKind::Peace)
+        || crate::game_loop::admin::mounts::in_active_siege(world, challenger);
     if in_no_duel_zone {
         helpers::send_sm_to_player(
             world,

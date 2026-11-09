@@ -6794,7 +6794,57 @@ re-runs the census line it closes):
      `ExOlympiadUserInfo`/`ExOlympiadMatchEnd`), `Participant`,
      `OlympiadAnnouncer`, and `OlympiadHideNames`' visible name, title and
      clan, `Player.getName` override and `ExCharInfo` rank.
-     - Next: 10d.
+     - Sub-batches, from a side-by-side read (scratch notes kept with the
+       batch): 10d-1 stadiums (80, permanent template instances 147–150,
+       per-zone spawns, `OlympiadStadiumZone` loaded), `Participant`
+       snapshots and the `OlympiadGameTask` state machine with `getDelay`;
+       10d-2 `startGame` (`checkDefaulted`, doors, buffers,
+       `portPlayersToArena`, `removals`), olympiad mode/start/side/gameId,
+       the start gate on attacks, olympiad death (no `doDie`), damage
+       tracking; 10d-3 `validateWinner` (default, crash and normal
+       branches, points SMs, tie loss, `olympiad_fights`,
+       `ExOlympiadMatchResult`), `stopGame`/`cleanupGame`, disconnects;
+       10d-4 zone/stadium packets (`ExOlympiadUserInfo`,
+       `ExOlympiadSpelledInfo`, `ExOlympiadMatchEnd`, match list), the
+       announcer, the delay notice, `endCompetition` waiting for running
+       games. Hide-names stays documented dead (`OlympiadHideNames` False).
+     - Next: 10d-1, after 10b-6a.
+   - 10b-6a. Done (E13.10b-6a, 2026-11-09).
+     - `Player.canDuel`: Java's full list and order (jail and events give
+       the "in battle" reason; olympiad 2024, cursed 2023, store 2017,
+       mount/boat 2027, fishing 2018, then PVP/PEACE/SIEGE/NO_PVP 2020).
+       The fake-player duel branch reads the zones through
+       `isInsideZone` now (active siege, not siege-zone membership).
+     - `NoPvPZone` (`no_pvp.xml`, 18 zones) loaded; `ZoneFlags::no_pvp`
+       follows `onEnter`/`onExit` with `PeaceZoneMode` (mode 1 skips a
+       siege participant, mode 2 never sets it) and rebroadcasts the
+       player. Read by `isInsidePeaceZone`, `Player.isAutoAttackable`,
+       `canDuel` and the compass.
+     - `isInsideZone(PVP)` is off under PEACE or NO_PVP; an instance with
+       `<misc isPvP>` (coliseum, CTF, Pagan Temple) is PVP everywhere and
+       never PEACE, and `isInsidePeaceZone` is false in one.
+     - `<misc allowPlayerSummon>` parsed (no template sets it): summoning a
+       player into any instance is refused with 650. The summon target's
+       NO_SUMMON_FRIEND and JAIL zones are checked; NO_SUMMON_FRIEND covers
+       an active siege zone too (one shared helper, two copies removed).
+     - The compass tail is Java's: altered (EffectZone), siege war, PvP,
+       peace, no-PvP, general, computed after every zone edge; dropping
+       from siege war to general runs `updatePvPStatus`.
+     - Dead on this dist: `TeleportToPlayer` (no skill uses it), the
+       timed-hunting `noPvpZone` holder flag, `AttackableAI`'s peace
+       aggro skip.
+     - Found, queued: 10b-6b `AbstractRefinePacket.isValid`'s player
+       checks; 10b-7 the duel re-port (`Duel.checkEndDuelCondition`'s
+       winner/interrupted states, `isDuelistInPvp` with its message, the
+       zone cancel, and the rest of `Duel`); 10b-8 `Player.sendInfo`
+       (`RelationChanged` multi with summons and Java's
+       `!PEACE || !NO_PVP` attackable bit, the reverse `rc2`, store
+       messages, the transform `ExCharInfo`); 10e the zone-file census:
+       Java loads every file in `data/zones`, the port skips
+       `ctf_event_zone`, `fortress_hall`, `krateis_cube`,
+       `olympiad_stadium` (10d), `respawn` (`RespawnZone`), `ssq`,
+       `territory_war_hall`/`_teleport`. Also: an active castle siege
+       zone sets PVP in Java, which `in_pvp_zone` does not read yet.
    - 10c, the server-packet census (Essence `ServerPackets` against the
      port's writers), follows 10b.
 4. Item systems: attribute enchant/removal/change (with the
