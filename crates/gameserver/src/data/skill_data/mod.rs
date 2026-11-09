@@ -510,9 +510,11 @@ pub struct SkillData {
     /// one `Skill` per declared sub-level (routes 1001–1020 / 2001–2020 /
     /// 3001–3020) exactly like this (PLAN_G19_SKILL_ENCHANT.md).
     enchanted: HashMap<(i32, i32, i32), Skill>,
-    /// `EnchantSkillGroupsData`'s route map: which sub-level ranges each
-    /// `(id, level)` can enchant into. Non-empty = `Skill.isEnchantable()`.
-    routes: HashMap<(i32, i32), Vec<(i32, i32)>>,
+    /// `EnchantSkillGroupsData._enchantSkillTrees`: the routes of each
+    /// `(id, level)` — every built sub-level with `subLevel % 1000 == 1`
+    /// (1001, 2001, …), in Java's `HashSet<Integer>` order. Non-empty =
+    /// `isEnchantable`.
+    routes: HashMap<(i32, i32), Vec<i32>>,
     /// `Skill.getName()` — `<skill name="…">`, keyed by **id alone**: the name
     /// sits on the `<skill>` element, so every level and enchant sub-level of
     /// that skill shares it. Java hangs a copy off each `Skill` instance;
@@ -532,7 +534,7 @@ pub struct SkillData {
 pub(crate) struct ParsedSkills {
     pub(crate) skills: HashMap<(i32, i32), Skill>,
     pub(crate) enchanted: HashMap<(i32, i32, i32), Skill>,
-    pub(crate) routes: HashMap<(i32, i32), Vec<(i32, i32)>>,
+    pub(crate) routes: HashMap<(i32, i32), Vec<i32>>,
     pub(crate) names: HashMap<i32, String>,
     pub(crate) display_ids: HashMap<i32, i32>,
     /// `RefCell` because the recording sites sit inside `build_skill`'s
@@ -622,9 +624,9 @@ impl SkillData {
         }
     }
 
-    /// The enchant routes available to `(id, level)` as `(first, last)`
-    /// sub-level bounds — empty for a non-enchantable skill.
-    pub fn enchant_routes(&self, id: i32, level: i32) -> &[(i32, i32)] {
+    /// `getRouteForSkill(id, level)`: the route ids (1001, 2001, …) — empty
+    /// for a non-enchantable skill.
+    pub fn enchant_routes(&self, id: i32, level: i32) -> &[i32] {
         self.routes
             .get(&(id, level))
             .map(Vec::as_slice)
@@ -734,8 +736,8 @@ impl SkillData {
     }
 
     #[doc(hidden)]
-    pub fn insert_route_for_test(&mut self, id: i32, level: i32, range: (i32, i32)) {
-        self.routes.entry((id, level)).or_default().push(range);
+    pub fn insert_route_for_test(&mut self, id: i32, level: i32, route: i32) {
+        self.routes.entry((id, level)).or_default().push(route);
     }
 }
 
@@ -1022,13 +1024,11 @@ pub(crate) fn finalize_skill(
         );
 
         // The enchanted variants — one instance per declared sub-level, like
-        // Java's parse loop, plus the route registration `addRouteForSkill`
-        // does per instance.
+        // Java's parse loop, plus `addRouteForSkill(id, level, subLevel)` for
+        // each instance whose `subLevel % 1000 == 1`.
+        let mut routes = Vec::new();
         for (from_sub, to_sub) in declared_sub_ranges(field_rows, effects, level) {
-            out.routes
-                .entry((id, level))
-                .or_default()
-                .push((from_sub, to_sub));
+            routes.extend((from_sub..=to_sub).filter(|sub| sub % 1000 == 1));
             for sub in from_sub..=to_sub {
                 let vals = patched_values(values, field_rows, level, sub);
                 let effs = patched_effects(effects, level, sub);
@@ -1037,6 +1037,12 @@ pub(crate) fn finalize_skill(
                     build_skill(id, name, level, sub, &vals, &effs, conditions, &out.gaps),
                 );
             }
+        }
+        routes.sort_unstable();
+        routes.dedup();
+        if !routes.is_empty() {
+            out.routes
+                .insert((id, level), crate::data::pet_data::java_hash_order(routes));
         }
     }
 }

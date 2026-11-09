@@ -107,7 +107,7 @@ pub(crate) fn handle_request_enchant_skill_info(world: &mut World, client_id: u3
     if routes.is_empty() {
         return;
     }
-    let route_starts: Vec<i32> = routes.iter().map(|&(first, _)| first).collect();
+    let route_starts: Vec<i32> = routes.to_vec();
     if known_skill(world, object_id, replaced_id) != Some((level, sub)) {
         return;
     }

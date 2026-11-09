@@ -7520,8 +7520,26 @@ re-runs the census line it closes):
        inherited Lucky (no common tree in Essence), the item groups (Warlord
        HP Recovery 2, Warg Divine Inspiration 3), and the Essence tree types
        (Duelist 88 → 2, Warg 250 → 249).
-     - Next: 10g-5, the next red modules (`data::skill_data`,
-       `data::npc_data`).
+   - 10g-5. Done (E13.10g-5, 2026-11-09). `data::skill_data` and the
+     enchant routes.
+     - Bug fixed: the route map (`EnchantSkillGroupsData._enchantSkillTrees`)
+       held each route bucket's `(first, last)` sub-level span, and
+       `ExEnchantSkillInfo` wrote the span's start. Java registers a route
+       for each built instance whose `subLevel % 1000 == 1`. Essence starts
+       its spans at x000 (Dance of Medusa 4: 1000–1003), so the port
+       offered route 1000 where Java offers 1001. Routes are those ids now,
+       in Java's `HashSet<Integer>` order.
+     - Tests re-based on Essence skills, each value read from the XML:
+       Dance of Medusa 367 for the sub-levels (1000 is an instance but not a
+       route; 1002 overrides MP 155, reuse 50 s, range 250 → 300, Spirit Ore
+       4, the dispel rate 20, and runs two PhysicalDamage blocks at 10366);
+       the 30-level `EnchantSkillGroups`; the 67 blank-named skills; and the
+       `loads_real_dist_files` probes moved to the skills Essence has
+       (Drain 4218, Phoenix Strike 766, Bleeding Shot 509, Earthquake 573,
+       Magic Barrier Block 1358, Block Wind Walk 1359, Arcane Wisdom 336,
+       Dryad Root's group 1203, the soulshot package 2078, Spellbook Paper
+       2171, Transformation: Pirate 1800, …) with their Essence values.
+     - Next: 10g-6, `data::npc_data` and `data::enchant_data`.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,
