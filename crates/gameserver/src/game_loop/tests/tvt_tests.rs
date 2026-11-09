@@ -869,11 +869,11 @@ fn can_register_honours_every_ported_busy_gate() {
         ("in an instance", |w| {
             w.objects.add_components(&100, InstanceId(7));
         }),
-        ("inside a siege zone", |w| {
+        ("inside an active siege zone", |w| {
             w.objects
                 .get_component_mut::<model::components::space::ZoneFlags>(&100)
                 .unwrap()
-                .mask |= crate::data::zone_data::ZoneKind::Siege.bit();
+                .in_active_siege = true;
         }),
         ("transformed", |w| {
             w.objects

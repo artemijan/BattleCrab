@@ -736,8 +736,8 @@ fn the_combat_check_refuses_a_custom_action_in_a_duel() {
     );
 }
 
-/// `isInsideZone(SIEGE)` — the zone, not "a siege is running". Standing on
-/// castle ground is enough.
+/// `isInsideZone(SIEGE)` — set by `SiegeZone.onEnter` only while the siege
+/// runs.
 #[test]
 fn the_combat_check_refuses_a_custom_action_in_a_siege_zone() {
     let (mut world, ..) = test_world();
@@ -751,7 +751,7 @@ fn the_combat_check_refuses_a_custom_action_in_a_siege_zone() {
         .objects
         .get_component_mut::<model::components::space::ZoneFlags>(&7103)
         .unwrap()
-        .mask |= crate::data::zone_data::ZoneKind::Siege.bit();
+        .in_active_siege = true;
     drain(&mut rx);
 
     handle_parse_command(&mut world, 1, "_bbsheal;");

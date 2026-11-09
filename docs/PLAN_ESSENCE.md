@@ -6986,6 +6986,32 @@ re-runs the census line it closes):
      - Difference: Java's boat branch also `setXYZ`s the rider to the boat;
        the port keeps the rider's position on its own boat tick.
      - Next: 10e, the zone-file census.
+   - 10e. Done (E13.10e, 2026-11-09). The zone-file census.
+     - `ZoneManager.load`: the loader walks every `.xml` in `data/zones`
+       (sorted by name) instead of a hand list, skips a
+       `<list enabled="false">` whole, and files each zone by its own `type=`
+       alone; a zone with no type, or a type with no class, is skipped with
+       Java's warning. 2648 zones, Java's count less the 148 `RespawnZone`s,
+       which `map_region.rs` loads itself.
+     - Now loaded: `ssq.xml` (30 no-restart, 10 mother trees, 6 peace),
+       `krateis_cube.xml` (3 each of peace, arena, no-restart),
+       `ctf_event_zone.xml` (2 arenas), `fortress_hall.xml`'s 21 `FortZone`s
+       (`ZoneId.FORT`, shown on the admin zone page; forts 101–121 have no
+       row in this datapack, so the fort-function regen never applies, and
+       the bookmark gate is null-handled), and `custom_script.xml`'s
+       `GainakSiege` (a `SiegeZone` with no residence, never active).
+     - No longer loaded: `custom_no_store.xml` (`enabled="false"`, the port
+       had its 12 zones refusing shops); `territory_war_teleport.xml` and
+       `territory_war_hall.xml` stay out the same way. `CleftZone` and
+       `SSQZone` appear only inside comments.
+     - `isInsideZone(SIEGE)` is Java's: `SiegeZone.onEnter` sets SIEGE and
+       PVP only while the siege runs. The port read SIEGE off zone geometry,
+       so an idle castle battlefield made deaths penalty-free, refused PC
+       café points, the board, TvT and the revenge teleports; PVP now also
+       covers an active castle siege zone (the 10b-6a note).
+     - The zone tests carried the Salvation counts; they assert this
+       datapack's census now.
+     - Next: 10c.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

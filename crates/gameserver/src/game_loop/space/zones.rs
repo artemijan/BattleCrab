@@ -701,8 +701,8 @@ pub(crate) fn broadcast_to_zone(world: &World, zone_id: i32, pkt: &[u8]) {
 ///
 /// `Creature.isInsideZone`'s two overrides apply: in a PvP instance
 /// (`<misc isPvP>`) PVP is always on and PEACE always off; otherwise PVP
-/// counts only outside PEACE and NO_PVP. The Orc Fortress's battlefield sets
-/// PVP while its battle runs (its `SiegeZone.onEnter`).
+/// counts only outside PEACE and NO_PVP. An active castle siege zone and the
+/// Orc Fortress's battlefield set PVP while their battle runs (`SiegeZone.onEnter`).
 pub(crate) fn has_zone_flag(world: &World, object_id: i32, kind: ZoneKind) -> bool {
     let flags = world.objects.get_component::<ZoneFlags>(&object_id);
     match kind {
@@ -710,7 +710,7 @@ pub(crate) fn has_zone_flag(world: &World, object_id: i32, kind: ZoneKind) -> bo
             let has = |k: ZoneKind| flags.is_some_and(|f| f.contains(k));
             in_pvp_instance(world, object_id)
                 || ((has(ZoneKind::Pvp)
-                    || flags.is_some_and(|f| f.olympiad_pvp > 0)
+                    || flags.is_some_and(|f| f.olympiad_pvp > 0 || f.in_active_siege)
                     || crate::game_loop::siege::orc_fortress::in_active_zone_of(world, object_id))
                     && !has(ZoneKind::Peace)
                     && !flags.is_some_and(|f| f.no_pvp))
@@ -718,6 +718,9 @@ pub(crate) fn has_zone_flag(world: &World, object_id: i32, kind: ZoneKind) -> bo
         ZoneKind::Peace => {
             !in_pvp_instance(world, object_id) && flags.is_some_and(|f| f.contains(kind))
         }
+        // `SiegeZone.onEnter` sets SIEGE (and PVP, above) only while its
+        // siege is active; the geometric bit is mere presence.
+        ZoneKind::Siege => flags.is_some_and(|f| f.in_active_siege),
         _ => flags.is_some_and(|f| f.contains(kind)),
     }
 }

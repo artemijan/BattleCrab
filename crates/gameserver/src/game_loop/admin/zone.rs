@@ -178,7 +178,7 @@ fn show_html(world: &World, client_id: u32, object_id: i32, full: &str) -> bool 
             ("PVP", yes_no(flag(ZoneKind::Pvp))),
             ("SIEGE", yes_no(flag(ZoneKind::Siege))),
             ("CASTLE", yes_no(geo(ZoneKind::Castle))),
-            ("FORT", yes_no(false)),
+            ("FORT", yes_no(geo(ZoneKind::Fort))),
             ("HQ", yes_no(geo(ZoneKind::Hq))),
             ("CLANHALL", yes_no(geo(ZoneKind::ClanHall))),
             ("LAND", yes_no(geo(ZoneKind::Landing))),
