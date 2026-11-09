@@ -7350,6 +7350,33 @@ re-runs the census line it closes):
      - Next: 10c-5e, `AgitDecoInfo` (`ResidenceFunction`, the
        ClanHallManager script) and `VehicleStarted` (Boat/BoatAI), then
        10c-6.
+   - 10c-5e. Done (E13.10c-5e, 2026-11-09). `AgitDecoInfo`.
+     - `agit_deco_info` (0xFD): hall id, then one byte per decoration slot
+       graded from the level of the hall's active function of that type and
+       the hall grade, exactly as Java's ladder. Kept from Java:
+       - Carpet/statue writes its byte twice.
+       - Crystal is always 0.
+       - ITEM feeds both the magic curtain and the trailing "item create"
+         slot, and its `(GRADE_NONE && lv < 2) || lv < 3` test is just
+         `lv < 3`.
+       - OUTERFLAG has no function in `ResidenceFunctions.xml`, so the flag
+         slot is always 0.
+     - Sent at Java's three sites:
+       - `ClanHallManager.onCreatureSee`: the script now registers its
+         managers for creature-see; a player coming into a manager's sight
+         gets its hall's info, owned or not.
+       - `updateVisualEffects` after a successful `setFunction` or
+         `removeFunction remove`: to every player the manager's regions see.
+       - `ResidenceFunction.onFunctionExpiration` when `reactivate` fails
+         (no template, or the warehouse can't pay): to the owning clan's
+         online members, after the removal.
+     - `VehicleStarted`: unreachable. Essence creates no boats (nothing calls
+       `BoatManager.getNewBoat`), so `BoatAI` and `Boat.stopMove` never run.
+       The port's boat machinery likewise has no route registered.
+     - Tests: `clan_hall_tests.rs`, `agit_deco_info_grades_the_fireplace`,
+       `the_hall_decorations_follow_its_functions`.
+     - Next: 10c-6, the reachability checks (airships, `ShowXMasSeal`,
+       `ShopPreviewList`, `ExBalthusEventJackpotUser`).
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

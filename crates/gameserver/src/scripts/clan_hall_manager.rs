@@ -9,7 +9,9 @@
 //! (the BUFF-function support-magic menu), and `items` (the ITEM-function
 //! merchant buy window).
 
-use crate::game_loop::clans::hall_auction::{banish_others, hall_ownership, open_close_hall_doors};
+use crate::game_loop::clans::hall_auction::{
+    banish_others, hall_by_npc_id, hall_ownership, open_close_hall_doors,
+};
 use crate::game_loop::clans::hall_function;
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -53,6 +55,22 @@ impl QuestScript for ClanHallManager {
     }
     fn first_talk_npcs(&self) -> &[i32] {
         MANAGERS
+    }
+    fn creature_see_npcs(&self) -> &[i32] {
+        MANAGERS
+    }
+
+    /// `onCreatureSee`: a player coming into the manager's sight gets the
+    /// hall's `AgitDecoInfo`, owned or not.
+    fn on_creature_see(&self, ctx: &mut QuestCtx, creature: i32) {
+        if creature == 0 || creature != ctx.player {
+            return;
+        }
+        if let Some(hall_id) = hall_by_npc_id(ctx.world, ctx.npc_id)
+            && let Some(pkt) = hall_function::deco_info(ctx.world, hall_id)
+        {
+            crate::game_loop::helpers::send_to_player(ctx.world, creature, pkt);
+        }
     }
 
     fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
@@ -273,6 +291,7 @@ impl ClanHallManager {
                 );
                 Some(match outcome {
                     hall_function::FunctionOutcome::Bought => {
+                        hall_function::update_visual_effects(ctx.world, hall_id, ctx.npc);
                         "ClanHallManager-manageFuncDone.html".to_string()
                     }
                     hall_function::FunctionOutcome::NotEnough => {
@@ -290,6 +309,7 @@ impl ClanHallManager {
                     if let Some(func_id) = ctx.world.data.residence_functions.id_of_type(type_name)
                         && hall_function::remove_function(ctx.world, hall_id, func_id)
                     {
+                        hall_function::update_visual_effects(ctx.world, hall_id, ctx.npc);
                         return Some("ClanHallManager-removeFunctionDone.html".to_string());
                     }
                     Some("ClanHallManager-removeFunctionFail.html".to_string())

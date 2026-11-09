@@ -39,6 +39,8 @@ pub const SYSTEM_MESSAGE: u8 = 0x62;
 pub const CONFIRM_DLG: u8 = 0xF3;
 pub const RESTART_RESPONSE: u8 = 0x71;
 pub const LOG_OUT_OK: u8 = 0x84;
+/// Java `AgitDecoInfo` (`AGIT_DECO_INFO`).
+pub const AGIT_DECO_INFO: u8 = 0xFD;
 /// Java `ServerClose` (`SERVER_CLOSE`).
 pub const SERVER_CLOSE: u8 = 0x20;
 pub const SETUP_GAUGE: u8 = 0x6B;

@@ -412,7 +412,7 @@ pub use relics::{
     ex_relics_update_list, ex_relics_upgrade, relics_prob_list,
 };
 pub use residence::{
-    ex_castle_state, ex_show_agit_info, ex_show_castle_info, ex_show_fortress_info,
+    agit_deco_info, ex_castle_state, ex_show_agit_info, ex_show_castle_info, ex_show_fortress_info,
     ex_show_fortress_map_info, ex_show_fortress_siege_info, ex_show_seed_map_info,
 };
 pub use revenge::{

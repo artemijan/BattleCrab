@@ -1299,3 +1299,91 @@ fn the_agit_info_is_built_once() {
     crate::game_loop::clans::hall_auction::handle_all_agit_info(&mut world, 1);
     assert_eq!(drain(&mut rx).last(), Some(&first), "the same packet");
 }
+
+// ---------------------------------------------------------------------------
+// AgitDecoInfo
+// ---------------------------------------------------------------------------
+
+/// The `AgitDecoInfo` bytes for Onyx Hall (GRADE_B) with an HP_REGEN level.
+fn onyx_deco(hp_regen: i32) -> Vec<u8> {
+    server_packets::agit_deco_info(ONYX, ClanHallGrade::B, |t| {
+        if t == "HP_REGEN" { hp_regen } else { 0 }
+    })
+}
+
+/// The wire shape: GRADE_B grades HP_REGEN below level 5 as the small
+/// fireplace and from 5 on as the large one; every other slot is empty.
+#[test]
+fn agit_deco_info_grades_the_fireplace() {
+    let mut want = vec![0xFD];
+    want.extend_from_slice(&ONYX.to_le_bytes());
+    want.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    assert_eq!(onyx_deco(4), want);
+    want[5] = 2;
+    assert_eq!(onyx_deco(5), want);
+    want[5] = 0;
+    assert_eq!(onyx_deco(0), want);
+}
+
+/// `ClanHallManager`: a player coming into the manager's sight gets the
+/// hall's decorations, a purchase or removal re-sends them to the players
+/// around the manager, and a function that lapses unpaid sends them to the
+/// owning clan.
+#[test]
+fn the_hall_decorations_follow_its_functions() {
+    let (mut world, _db, _l) = quest_test_world();
+    world.clan_halls = load_clan_halls(DIST);
+    world.data.residence_functions = ResidenceFunctionData::load_from(DIST);
+    let (owner, watcher) = (8810, 8811);
+    let mut clan = test_clan(10, owner);
+    clan.members.push(member(owner));
+    world.clans.insert(10, clan);
+    world.clan_halls.get_mut(&ONYX).unwrap().owner_id = 10;
+    // Kalis (35394), Onyx Hall's manager.
+    add_test_npc(&mut world, NPC_OID, 35394, "Folk", 70, 100, 100, 0);
+    let mut owner_rx = ingame_player(&mut world, 1, owner, 140, 100, 0);
+    let mut watcher_rx = ingame_player(&mut world, 2, watcher, 100, 140, 0);
+    {
+        let p = world.objects.get_component_mut::<Player>(&owner).unwrap();
+        p.clan_id = 10;
+        p.clan_leader = true;
+    }
+    fund_inventory(&mut world, owner, 5_000);
+    drain(&mut owner_rx);
+    drain(&mut watcher_rx);
+
+    crate::game_loop::quests::dispatch::handle_creature_see_sweep(&mut world);
+    assert!(drain(&mut watcher_rx).contains(&onyx_deco(0)), "on sight");
+
+    let bypass = |world: &mut World, cmd: &str| {
+        handle_request_bypass_to_server(
+            world,
+            1,
+            &bypass_body(&format!("npc_{NPC_OID}_Script ClanHallManager {cmd}")),
+        );
+    };
+    bypass(&mut world, "manageFunctions setFunction 1 1");
+    assert_eq!(function_level(&world, ONYX, HP_REGEN), 1);
+    assert!(drain(&mut watcher_rx).contains(&onyx_deco(1)), "bought");
+
+    bypass(&mut world, "manageFunctions removeFunction remove HP_REGEN");
+    assert_eq!(function_level(&world, ONYX, HP_REGEN), 0);
+    assert!(drain(&mut watcher_rx).contains(&onyx_deco(0)), "removed");
+
+    // The clan's warehouse is empty, so the lapsed function goes.
+    set_function(
+        &mut world,
+        ONYX,
+        HP_REGEN,
+        1,
+        commons::util::now_millis() - 1000,
+    );
+    drain(&mut owner_rx);
+    handle_function_expiry(&mut world, ONYX, HP_REGEN);
+    assert_eq!(function_level(&world, ONYX, HP_REGEN), 0);
+    assert!(drain(&mut owner_rx).contains(&onyx_deco(0)), "lapsed");
+    assert!(
+        !drain(&mut watcher_rx).contains(&onyx_deco(0)),
+        "only the clan hears of a lapse"
+    );
+}

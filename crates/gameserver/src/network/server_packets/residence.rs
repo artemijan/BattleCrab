@@ -150,3 +150,83 @@ pub fn ex_castle_state(castle_id: i32, side: crate::model::castle::CastleSide) -
     w.write_i32(side as i32);
     w.into_bytes()
 }
+
+/// Port of `serverpackets/AgitDecoInfo`: the hall's decorations, one byte per
+/// slot (0 none, 1 the small look, 2 the large one), graded from the level of
+/// the hall's active function of that type. `level` is Java
+/// `getFunction(type)`'s level, 0 when the hall has none.
+///
+/// Kept from Java: the carpet/statue slot writes its byte twice, the crystal
+/// slot is always 0, the ITEM function feeds both the magic-curtain slot and
+/// the trailing "item create" slot, and its grade test
+/// `(GRADE_NONE && lv < 2) || lv < 3` reduces to `lv < 3`.
+pub fn agit_deco_info(
+    hall_id: i32,
+    grade: crate::model::clan_hall::ClanHallGrade,
+    level: impl Fn(&str) -> i32,
+) -> Vec<u8> {
+    use crate::model::clan_hall::ClanHallGrade as G;
+    let deco = |lv: i32, small: bool| -> u8 {
+        if lv == 0 {
+            0
+        } else if small {
+            1
+        } else {
+            2
+        }
+    };
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::AGIT_DECO_INFO);
+    w.write_i32(hall_id);
+    // Fireplace.
+    let lv = level("HP_REGEN");
+    w.write_u8(deco(
+        lv,
+        (grade == G::None && lv < 2)
+            || (grade == G::D && lv < 3)
+            || (grade == G::C && lv < 4)
+            || (grade == G::B && lv < 5),
+    ));
+    // Carpet - Statue.
+    let lv = level("MP_REGEN");
+    let b = deco(
+        lv,
+        ((grade == G::None || grade == G::D) && lv < 2)
+            || (grade == G::C && lv < 3)
+            || (grade == G::B && lv < 4),
+    );
+    w.write_u8(b);
+    w.write_u8(b);
+    // Chandelier.
+    let lv = level("EXP_RESTORE");
+    w.write_u8(deco(lv, lv < 2));
+    // Mirror.
+    let lv = level("TELEPORT");
+    w.write_u8(deco(lv, lv < 2));
+    // Crystal.
+    w.write_u8(0);
+    // Curtain.
+    let lv = level("CURTAIN");
+    w.write_u8(deco(lv, lv < 2));
+    // Magic Curtain.
+    let item = level("ITEM");
+    w.write_u8(deco(item, (grade == G::None && item < 2) || item < 3));
+    // Support.
+    let lv = level("BUFF");
+    w.write_u8(deco(
+        lv,
+        (grade == G::None && lv < 2)
+            || (grade == G::D && lv < 4)
+            || (grade == G::C && lv < 5)
+            || (grade == G::B && lv < 8),
+    ));
+    // Flag.
+    let lv = level("OUTERFLAG");
+    w.write_u8(deco(lv, lv < 2));
+    // Front platform.
+    let lv = level("PLATFORM");
+    w.write_u8(deco(lv, lv < 2));
+    // Item create?
+    w.write_u8(deco(item, (grade == G::None && item < 2) || item < 3));
+    w.into_bytes()
+}
