@@ -366,6 +366,14 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             } => {
                 fishing::handle_cast(world, player_object_id, cast_seq);
             }
+            ScheduledTask::DelayedHwidCheck {
+                client_id,
+                player_object_id,
+            } => crate::game_loop::moderation::punishment::delayed_hwid_check(
+                world,
+                client_id,
+                player_object_id,
+            ),
             ScheduledTask::FishingZonePoll { player_object_id } => {
                 fishing::fishing_zone_poll(world, player_object_id);
             }

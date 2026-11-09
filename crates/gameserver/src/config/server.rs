@@ -14,12 +14,6 @@
 //! * **`MySqlBinLocation`** (`Database.ini`) — where `mysqldump` lives, and Java reads it only
 //!   on Windows and only from `DatabaseBackup`. There is no MySQL here, and
 //!   `BackupDatabase` is `False` on this dist besides.
-//! * **`KickMissingHWID`** (False) and **`MaxPlayersPerHWID`** (0) — both gate
-//!   on `client.getHardwareInfo()`, which is only ever set by
-//!   `RequestHardWareInfo`, an Ex packet this chronicle's client does not
-//!   send. With no fingerprint to compare, and both keys off, they are inert
-//!   in Java too. (`EnableHardwareInfo` — the key that reads like their
-//!   switch — is itself assigned and read nowhere outside `Config.java`.)
 //! * **`PrecautionaryRestartChecks`** (True) — assigned to a `Config` field
 //!   that nothing outside `Config.java` reads, in Java as much as here.
 
@@ -51,10 +45,16 @@ pub struct ServerConfig {
     pub packet_encryption: bool,
     pub request_id: i32,
     pub accept_alternate_id: bool,
-    /// `EnableHardwareInfo` (Server.ini): whether the server collects client
-    /// hardware fingerprints (False on this dist). Java gates the server-side
-    /// request on it; HWID punishments only bite when it is on (G31).
+    /// `EnableHardwareInfo` (Server.ini, False): whether `EnterWorld` runs
+    /// its delayed HWID checks (5 s after entering: resolve the fingerprint,
+    /// store it, then the ban, `KickMissingHWID` and `MaxPlayersPerHWID`
+    /// kicks).
     pub enable_hardware_info: bool,
+    /// `KickMissingHWID` (False): kick a player with no fingerprint. Forced
+    /// on when `MaxPlayersPerHWID` is above 0, as Java does.
+    pub kick_missing_hwid: bool,
+    /// `MaxPlayersPerHWID` (0 = unlimited): online players allowed per MAC.
+    pub max_players_per_hwid: i32,
 
     // Database.
     pub database_url: String,
@@ -168,6 +168,9 @@ impl ServerConfig {
             request_id: p.get_int("RequestServerID", 0),
             accept_alternate_id: p.get_bool("AcceptAlternateID", true),
             enable_hardware_info: p.get_bool("EnableHardwareInfo", false),
+            kick_missing_hwid: p.get_bool("KickMissingHWID", false)
+                || p.get_int("MaxPlayersPerHWID", 0) > 0,
+            max_players_per_hwid: p.get_int("MaxPlayersPerHWID", 0),
 
             database_url: db.get_string("URL", "jdbc:sqlite:./data/l2jmobius.db"),
             database_login: db.get_string("Login", "root"),

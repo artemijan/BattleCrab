@@ -514,6 +514,8 @@ pub const EX_TIMER_CHECK: u16 = 0x1D6;
 pub const EX_PACKETREADCOUNTPERSECOND: u16 = 0x223;
 pub const EX_PREPARE_LOGIN: u16 = 0x287;
 pub const EX_CHECK_CLIENT_INFO: u16 = 0x2C3;
+/// `EX_USER_BOOKMARK`: the teleport-bookmark packets, null-handled.
+pub const EX_USER_BOOKMARK: u16 = 0x4E;
 /// `RequestVipLuckGameInfo`.
 pub const EX_REQUEST_LUCKY_GAME_INFO: u16 = 0x10D;
 /// `ExRequestVipInfo`.

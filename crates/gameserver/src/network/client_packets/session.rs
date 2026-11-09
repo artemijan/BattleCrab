@@ -4,25 +4,38 @@
 use commons::network::PacketReader;
 
 /// A client's hardware fingerprint (Java `ClientHardwareInfoHolder`, G31),
-/// reported by `RequestHardWareInfo`. Keyed off the MAC address for HWID
-/// punishments; the rest is shown by `//hwid`. Only the display-relevant fields
-/// are kept.
-#[derive(Debug, Clone, Default)]
+/// reported by `RequestHardWareInfo`. Java's `equals` compares the MAC
+/// address only, so callers matching clients compare `mac_address`; HWID
+/// punishments key off it too.
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct HardwareInfo {
     pub mac_address: String,
     pub windows_platform_id: i32,
     pub windows_major_version: i32,
     pub windows_minor_version: i32,
     pub windows_build_number: i32,
+    pub directx_version: i32,
+    pub directx_revision: i32,
     pub cpu_name: String,
     pub cpu_speed: i32,
     pub cpu_core_count: i32,
+    pub vga_count: i32,
+    pub vga_pcx_speed: i32,
+    pub phys_memory_slot1: i32,
+    pub phys_memory_slot2: i32,
+    pub phys_memory_slot3: i32,
+    pub video_memory: i32,
+    pub vga_version: i32,
     pub vga_name: String,
     pub vga_driver_version: String,
 }
 
+/// `AccountVariables.HWIDSLIT_VAR`: the separator of the stored form.
+const HWID_SPLIT: char = '\t';
+
 impl HardwareInfo {
-    /// Parse a `RequestHardWareInfo` body (the 19-field `cdddddddd…` layout).
+    /// Parse an Essence `RequestHardWareInfo` body (`readImpl`'s layout,
+    /// skipped fields included).
     pub fn read(ex_body: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(ex_body);
         let mac_address = r.read_string()?;
@@ -30,18 +43,22 @@ impl HardwareInfo {
         let windows_major_version = r.read_i32()?;
         let windows_minor_version = r.read_i32()?;
         let windows_build_number = r.read_i32()?;
-        r.read_i32()?; // directxVersion
-        r.read_i32()?; // directxRevision
+        let directx_version = r.read_i32()?;
+        let directx_revision = r.read_i32()?;
+        r.read_bytes(16)?;
         let cpu_name = r.read_string()?;
         let cpu_speed = r.read_i32()?;
-        let cpu_core_count = r.read_i32()?;
-        r.read_i32()?; // vgaCount
-        r.read_i32()?; // vgaPcxSpeed
-        r.read_i32()?; // physMemorySlot1
-        r.read_i32()?; // physMemorySlot2
-        r.read_i32()?; // physMemorySlot3
-        r.read_i32()?; // videoMemory
-        r.read_i32()?; // vgaVersion
+        let cpu_core_count = i32::from(r.read_u8()? as i8);
+        r.read_i32()?;
+        let vga_count = r.read_i32()?;
+        let vga_pcx_speed = r.read_i32()?;
+        let phys_memory_slot1 = r.read_i32()?;
+        let phys_memory_slot2 = r.read_i32()?;
+        let phys_memory_slot3 = r.read_i32()?;
+        r.read_u8()?;
+        let video_memory = r.read_i32()?;
+        r.read_i32()?;
+        let vga_version = i32::from(r.read_i16()?);
         let vga_name = r.read_string()?;
         let vga_driver_version = r.read_string()?;
         Some(Self {
@@ -50,11 +67,75 @@ impl HardwareInfo {
             windows_major_version,
             windows_minor_version,
             windows_build_number,
+            directx_version,
+            directx_revision,
             cpu_name,
             cpu_speed,
             cpu_core_count,
+            vga_count,
+            vga_pcx_speed,
+            phys_memory_slot1,
+            phys_memory_slot2,
+            phys_memory_slot3,
+            video_memory,
+            vga_version,
             vga_name,
             vga_driver_version,
+        })
+    }
+
+    /// `store`: the 19 fields joined with a tab, the `HWID` account
+    /// variable's value.
+    pub fn to_stored(&self) -> String {
+        [
+            self.mac_address.clone(),
+            self.windows_platform_id.to_string(),
+            self.windows_major_version.to_string(),
+            self.windows_minor_version.to_string(),
+            self.windows_build_number.to_string(),
+            self.directx_version.to_string(),
+            self.directx_revision.to_string(),
+            self.cpu_name.clone(),
+            self.cpu_speed.to_string(),
+            self.cpu_core_count.to_string(),
+            self.vga_count.to_string(),
+            self.vga_pcx_speed.to_string(),
+            self.phys_memory_slot1.to_string(),
+            self.phys_memory_slot2.to_string(),
+            self.phys_memory_slot3.to_string(),
+            self.video_memory.to_string(),
+            self.vga_version.to_string(),
+            self.vga_name.clone(),
+            self.vga_driver_version.clone(),
+        ]
+        .join(&HWID_SPLIT.to_string())
+    }
+
+    /// `new ClientHardwareInfoHolder(String)`. Java throws on a malformed
+    /// value; `None` here.
+    pub fn from_stored(info: &str) -> Option<Self> {
+        let f: Vec<&str> = info.split(HWID_SPLIT).collect();
+        let n = |i: usize| f.get(i).and_then(|v| v.parse::<i32>().ok());
+        Some(Self {
+            mac_address: (*f.first()?).to_string(),
+            windows_platform_id: n(1)?,
+            windows_major_version: n(2)?,
+            windows_minor_version: n(3)?,
+            windows_build_number: n(4)?,
+            directx_version: n(5)?,
+            directx_revision: n(6)?,
+            cpu_name: (*f.get(7)?).to_string(),
+            cpu_speed: n(8)?,
+            cpu_core_count: n(9)?,
+            vga_count: n(10)?,
+            vga_pcx_speed: n(11)?,
+            phys_memory_slot1: n(12)?,
+            phys_memory_slot2: n(13)?,
+            phys_memory_slot3: n(14)?,
+            video_memory: n(15)?,
+            vga_version: n(16)?,
+            vga_name: (*f.get(17)?).to_string(),
+            vga_driver_version: (*f.get(18)?).to_string(),
         })
     }
 }

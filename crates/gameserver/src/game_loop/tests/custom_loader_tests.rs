@@ -75,3 +75,52 @@ fn the_encoding_check_does_not_change_the_content() {
         "the file is served unchanged; the key only logs"
     );
 }
+
+/// `NoblessMaster`'s `ItemId`/`ItemCount` fee: short of it, SM 2961 and the
+/// `-4` page; with it, the fee goes and the nobless comes.
+#[test]
+fn the_noblesse_master_charges_its_fee() {
+    use crate::game_loop::tests::*;
+    let (mut world, ..) = quest_test_world();
+    world.cfg.custom_npc.nobless_master_enabled = true;
+    world.cfg.custom_npc.nobless_master_item_count = 1000;
+    world.cfg.custom_npc.nobless_master_tiara = false;
+    add_test_npc(&mut world, 900_100, NOBLESS_MASTER, "Folk", 70, 0, 0, 0);
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    world.objects.add_components(&3001, LastFolkNpc(900_100));
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&3001)
+        .unwrap()
+        .level = 80;
+    drain(&mut rx);
+    let noblesse = |world: &mut World| {
+        handle_request_bypass_to_server(world, 1, &bypass_body("Script NoblessMaster noblesse"));
+    };
+
+    noblesse(&mut world);
+    let out = drain(&mut rx);
+    assert!(has_sm(&out, server_packets::sm_ids::YOU_NEED_S2_S1_S));
+    let html = out.iter().find_map(|p| decode_npc_html(p)).expect("page");
+    assert!(
+        !world
+            .objects
+            .get_component::<crate::model::Player>(&3001)
+            .unwrap()
+            .is_noble
+    );
+    assert!(!html.is_empty());
+
+    crate::game_loop::character::inventory::give_item_with_earned_message(
+        &mut world, 1, 3001, 57, 1500,
+    );
+    noblesse(&mut world);
+    assert!(
+        world
+            .objects
+            .get_component::<crate::model::Player>(&3001)
+            .unwrap()
+            .is_noble
+    );
+    assert_eq!(item_count(&world, 3001, 57), 500);
+}

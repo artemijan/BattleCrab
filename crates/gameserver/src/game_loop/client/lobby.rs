@@ -1276,6 +1276,17 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32, body: &[u8])
     crate::game_loop::character::dual_inventory::restore(world, object_id);
     // Then the attendance block.
     crate::game_loop::character::attendance::on_enter_world(world, object_id);
+    // "Delayed HWID checks", 5 s out.
+    if world.cfg.server.enable_hardware_info {
+        let at = world.tick + crate::scheduler::ms_to_ticks(5000);
+        world.scheduler.schedule(
+            at,
+            crate::scheduler::ScheduledTask::DelayedHwidCheck {
+                client_id,
+                player_object_id: object_id,
+            },
+        );
+    }
     // Java `EnterWorld`, immediately after `spawnMe`: a character who logged
     // out wielding a cursed weapon comes back cursed — transform, skill and the
     // `isCursedWeaponEquipped()` flag every gate reads. Also sweeps a leftover

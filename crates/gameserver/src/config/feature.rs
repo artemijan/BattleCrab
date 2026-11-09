@@ -1,6 +1,12 @@
 //! `Feature.ini` — the residence-feature keys the port reads. Only the wyvern
 //! riding gates so far (the siege calendar and clan-hall data come from their
 //! own sources); the rest of the file lands with the subsystems that read it.
+//!
+//! Not read: the fortress function keys (`Fortress*FunctionFeeRatio`,
+//! `Fortress*FunctionFeeLvl*`). Only `FortManager`'s bypasses read them, and
+//! its one Essence NPC, the Orc Fortress Gatekeeper 34146, has its first talk
+//! taken by the `GateKeeper` script, which shows the owning clan no page, so
+//! no `FortManager` bypass is ever offered.
 
 use commons::config::PropertiesParser;
 

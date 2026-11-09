@@ -242,6 +242,10 @@ pub struct World {
     /// `//tracert` and `//strict_find_dualbox`; cleared on disconnect with
     /// [`World::protocol_versions`].
     pub client_traces: HashMap<u32, [[u8; 4]; 5]>,
+    /// Java `EnterWorld.TRACE_HWINFO`: the fingerprint last seen behind each
+    /// route trace (its `a.b.c.d.…` string), so a client that never sent one
+    /// inherits it. Lives for the whole run, as Java's static map does.
+    pub trace_hwinfo: HashMap<String, crate::network::client_packets::session::HardwareInfo>,
     /// Players whose inventory refreshes are suppressed (Java
     /// `Player._inventoryDisable`), by object id.
     ///
@@ -937,6 +941,7 @@ impl World {
             secondary_auth: HashMap::new(),
             protocol_versions: HashMap::new(),
             client_traces: HashMap::new(),
+            trace_hwinfo: HashMap::new(),
             inventory_blocked: std::collections::HashSet::new(),
             siege_fame_armed: std::collections::HashSet::new(),
             offline_traders: HashMap::new(),

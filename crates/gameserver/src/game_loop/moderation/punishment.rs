@@ -396,31 +396,77 @@ pub(crate) fn is_banned(
         .player_has(PunishmentType::Ban, char_id, account, ip, hwid)
 }
 
-/// The HWID-ban / HWID-jail re-check when a client's fingerprint arrives after
-/// enter-world (`RequestHardWareInfo` timing is client-driven). Kicks a
-/// HWID-banned session and jails a HWID-jailed one.
-pub(crate) fn on_hwid_received(world: &mut World, client_id: u32) {
-    let Some(object_id) = world.player_oid(client_id) else {
-        return;
-    };
-    let hwid = world.hwids.get(&client_id).map(|h| h.mac_address.clone());
-    let Some(hwid) = hwid else { return };
-    if world
-        .punishments
-        .has_punishment(&hwid, PunishmentAffect::Hwid, PunishmentType::Ban)
-    {
-        disconnect_player(world, object_id);
+/// `EnterWorld`'s delayed HWID checks, 5 s after entering with
+/// `EnableHardwareInfo` on. The fingerprint comes from the client, else from
+/// the last one seen behind the same route trace, else from the account's
+/// stored `HWID` variable; whichever it is gets stored and remembered. Then:
+/// a HWID-banned fingerprint is kicked; `KickMissingHWID` kicks a player with
+/// none; otherwise past `MaxPlayersPerHWID` online players (offline traders
+/// aside) on the same MAC, this one included, the newcomer is kicked.
+pub(crate) fn delayed_hwid_check(world: &mut World, client_id: u32, player: i32) {
+    if world.player_oid(client_id) != Some(player) {
         return;
     }
-    if !world
-        .objects
-        .get_component::<Player>(&object_id)
-        .is_some_and(|p| p.jailed)
-        && world
-            .punishments
-            .has_punishment(&hwid, PunishmentAffect::Hwid, PunishmentType::Jail)
+    let trace: String = world
+        .client_traces
+        .get(&client_id)
+        .copied()
+        .unwrap_or_default()
+        .iter()
+        .flatten()
+        .map(|b| format!("{b}."))
+        .collect();
+    let mut hw_info = world.hwids.get(&client_id).cloned();
+    if let Some(hw) = &hw_info {
+        crate::game_loop::helpers::set_account_var_int(world, player, "HWID", hw.to_stored());
+        world.trace_hwinfo.insert(trace, hw.clone());
+    } else if let Some(hw) = world.trace_hwinfo.get(&trace).cloned() {
+        crate::game_loop::helpers::set_account_var_int(world, player, "HWID", hw.to_stored());
+        world.hwids.insert(client_id, hw.clone());
+        hw_info = Some(hw);
+    } else {
+        let stored =
+            crate::game_loop::helpers::account_var_int(world, player, "HWID", String::new());
+        if !stored.is_empty()
+            && let Some(hw) =
+                crate::network::client_packets::session::HardwareInfo::from_stored(&stored)
+        {
+            world.trace_hwinfo.insert(trace, hw.clone());
+            world.hwids.insert(client_id, hw.clone());
+            hw_info = Some(hw);
+        }
+    }
+
+    if let Some(hw) = &hw_info
+        && world.punishments.has_punishment(
+            &hw.mac_address,
+            PunishmentAffect::Hwid,
+            PunishmentType::Ban,
+        )
     {
-        apply_jail_to_player(world, object_id, 0);
+        disconnect_player(world, player);
+        return;
+    }
+    let max = world.cfg.server.max_players_per_hwid;
+    match hw_info {
+        None if world.cfg.server.kick_missing_hwid => disconnect_player(world, player),
+        Some(hw) if max > 0 => {
+            let count = world
+                .clients
+                .iter()
+                .filter(|(_, s)| matches!(s, ClientSession::InGame(_)))
+                .filter(|(cid, _)| {
+                    world
+                        .hwids
+                        .get(cid)
+                        .is_some_and(|h| h.mac_address == hw.mac_address)
+                })
+                .count();
+            if count > max as usize {
+                disconnect_player(world, player);
+            }
+        }
+        _ => {}
     }
 }
 

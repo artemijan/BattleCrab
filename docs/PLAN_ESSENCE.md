@@ -6746,7 +6746,38 @@ re-runs the census line it closes):
        re-entering before the old poll notices the exit runs two chains.
      - Differences: `computeBaitZ`'s geodata height checks are skipped,
        as Java skips them without geodata.
-     - Next: 10b-3.
+   - 10b-3a. Done (E13.10b-3a, 2026-11-09).
+     - `EnterWorld`'s delayed HWID checks, with `EnableHardwareInfo` on
+       (False on this dist; the old note called it unread, which held for
+       the previous chronicle only): 5 s after entering
+       (`ScheduledTask::DelayedHwidCheck`), the fingerprint is the
+       client's, else the last one seen behind the same route trace (new
+       `World.trace_hwinfo`, Java's static `TRACE_HWINFO`), else the
+       account's stored `HWID` variable. It is stored on the account
+       (tab-joined, `HardwareInfo::to_stored`) and remembered. Then a
+       HWID-banned fingerprint is kicked, `KickMissingHWID` kicks a player
+       with none, and past `MaxPlayersPerHWID` online players on one MAC
+       the newcomer is kicked. A limit above 0 forces `KickMissingHWID` on.
+     - Fixed: `RequestHardWareInfo` was read in the old layout. Essence's
+       has 16 skipped bytes after the DirectX fields, a byte core count,
+       padding around the memory fields and a short `vgaVersion`, so a real
+       client's fingerprint failed to parse. All 19 fields are kept now.
+     - Dropped: the port's re-check of HWID bans and jails when the packet
+       arrives. Java only stores the fingerprint there.
+     - NoblessMaster `ItemId`/`ItemCount`: the fee is checked (SM 2961 and
+       the `-4` page) and taken before the tiara. `RewardTiara`'s default is
+       Java's false (the dist sets True).
+     - Unreachable, documented: `BookmarkConsumeItemId` (Essence
+       registers `EX_USER_BOOKMARK` with a null handler; the port now
+       consumes it the same way), and the TrainingCamp duration and
+       multipliers (nothing builds a `TrainingHolder`).
+     - Unreachable, documented: the fortress function fees
+       (`Fortress*FunctionFeeRatio`/`…Fee`). They are read only by
+       `FortManager`'s bypasses, and its one Essence NPC, the Orc Fortress
+       Gatekeeper 34146, has its first talk taken by the `GateKeeper`
+       script, which shows the owning clan no page (`bypass.rs` notes this),
+       so no `FortManager` bypass is ever offered.
+     - Next: 10b-4.
    - 10c, the server-packet census (Essence `ServerPackets` against the
      port's writers), follows 10b.
 4. Item systems: attribute enchant/removal/change (with the

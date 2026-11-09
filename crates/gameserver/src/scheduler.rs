@@ -251,6 +251,11 @@ pub enum ScheduledTask {
         player_object_id: i32,
         cast_seq: u64,
     },
+    /// `EnterWorld`'s delayed HWID checks (`EnableHardwareInfo`).
+    DelayedHwidCheck {
+        client_id: u32,
+        player_object_id: i32,
+    },
     /// Java `FishingZone.onEnter`'s 1.5 s `ExAutoFishAvailable` poll.
     FishingZonePoll {
         player_object_id: i32,

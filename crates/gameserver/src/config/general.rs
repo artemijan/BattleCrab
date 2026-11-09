@@ -17,14 +17,12 @@
 //!
 //! # Read by Java, blocked on an unported feature
 //!
-//! * **`BookmarkConsumeItemId`** (20033, "My Teleport Flag") — the item
-//!   `Player.teleportBookmarkAdd` spends to save a teleport bookmark. The
-//!   bookmark subsystem is not ported: its four client packets arrive on Ex
-//!   `0x4E` and nothing here dispatches them, so `ExGetBookMarkInfo` goes out
-//!   at login declaring zero slots and no bookmark is ever saved. Unlike the
-//!   keys above this one is **not** dead in Java — the datapack does ship the
-//!   slot-granting effect and the flag item — so it is listed here rather than
-//!   with them, and it lands when the subsystem does.
+//! * **`BookmarkConsumeItemId`** (-1 on this dist) — the item
+//!   `Player.teleportBookmarkAdd` spends to save a teleport bookmark. It is
+//!   unreachable in Java too: Essence registers `EX_USER_BOOKMARK` (Ex
+//!   `0x4E`) with a null handler, so `RequestSaveBookMarkSlot` and its three
+//!   siblings are never built and no bookmark is ever added. The port
+//!   consumes the packet the same way.
 //!
 //! (`CustomTeleportTable` is dead in Java too but *does* have a field below,
 //! decided when the loader cluster landed. The two treatments are not a

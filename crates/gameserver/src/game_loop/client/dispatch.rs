@@ -1389,14 +1389,13 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         | exop::EX_TIMER_CHECK
         | exop::EX_PACKETREADCOUNTPERSECOND
         | exop::EX_PREPARE_LOGIN
-        | exop::EX_CHECK_CLIENT_INFO => {}
-        // RequestHardWareInfo (G31): store the client's hardware fingerprint,
-        // then apply any HWID punishment now known to match (the packet can
-        // arrive after enter-world, so re-check here rather than only on login).
+        | exop::EX_CHECK_CLIENT_INFO
+        | exop::EX_USER_BOOKMARK => {}
+        // RequestHardWareInfo: store the client's hardware fingerprint. The
+        // checks on it are `EnterWorld`'s delayed ones.
         exop::REQUEST_HARDWARE_INFO => {
             if let Some(hw) = cp::session::HardwareInfo::read(ex_body) {
                 world.hwids.insert(client_id, hw);
-                crate::game_loop::moderation::punishment::on_hwid_received(world, client_id);
             }
         }
         // Olympiad observer mode (G25): leave observing, or (re)open the

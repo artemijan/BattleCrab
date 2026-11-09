@@ -1,9 +1,12 @@
 //! `TrainingCamp.ini` (Java `TrainingCampConfig`): the Royal Training Camp
 //! (`game_loop::character::training_camp`). Off in this dist.
 //!
-//! Only `TrainingCampEnable` is read: the duration, levels, premium flag and
+//! Only `TrainingCampEnable` is read. `TrainingCampDuration` and the exp/sp
 //! multipliers feed `ExTrainingZone_Admission` and `TrainingHolder`'s
-//! timers, which nothing on this dist reaches.
+//! timers, and nothing in Essence builds a `TrainingHolder` or sends the
+//! admission packet (the `TrainingZone` instance script is another feature
+//! and reads none of these), so they are unreachable in Java as well. The
+//! premium flag and the level bounds have no reader at all.
 
 use commons::config::PropertiesParser;
 
