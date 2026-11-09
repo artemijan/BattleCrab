@@ -273,9 +273,7 @@ fn posted_mercenaries_spawn_when_the_siege_starts() {
     t.base_hp_max = 3000.0;
     world.data.npc_data.insert_for_test(t);
     // `start_siege` is a no-op without a registered siege for the castle.
-    world
-        .sieges
-        .insert(CASTLE, model::siege::Siege::new(CASTLE));
+    world.sieges.insert(CASTLE, siege_with_attacker(CASTLE));
     place(&mut world);
     let spot = *world.objects.get_component::<Position>(&LORD).unwrap();
 

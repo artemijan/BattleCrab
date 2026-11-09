@@ -887,6 +887,9 @@ pub enum ScheduledTask {
     /// the siege and re-arms next week (G24 slice 1).
     SiegeStart {
         castle_id: i32,
+        /// The chain's generation: `startAutoTask` cancels the previous
+        /// chain, so a hop of an older one fires as a no-op.
+        seq: u64,
     },
     /// `Siege._scheduledSiegeInfoTask`: an hour before the siege, every
     /// player gets the castle's HUD info. `seq` is the arming generation.

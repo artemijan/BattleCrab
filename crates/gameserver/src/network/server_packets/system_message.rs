@@ -235,6 +235,12 @@ pub mod sm_ids {
     /// `THE_REGISTRATION_TERM_FOR_S1_HAS_ENDED` (`@ClientString(id = 293)`) —
     /// broadcast when the siege auto-task closes attacker/defender registration.
     pub const THE_REGISTRATION_TERM_FOR_S1_HAS_ENDED: i16 = 293;
+    /// `@ClientString(id = 295)`: a siege with no attackers, the castle owned.
+    pub const S1_S_SIEGE_WAS_CANCELLED_BECAUSE_THERE_WERE_NO_CLANS_THAT_PARTICIPATED: i16 = 295;
+    /// `@ClientString(id = 846)`: a siege with no attackers, the castle unowned.
+    pub const THE_SIEGE_OF_S1_HAS_BEEN_CANCELLED_DUE_TO_LACK_OF_INTEREST: i16 = 846;
+    /// `@ClientString(id = 4397)`: Gludio takes only level 3-4 clans.
+    pub const ONLY_LEVEL_3_4_CLANS_CAN_PARTICIPATE_IN_CASTLE_SIEGE: i16 = 4397;
     pub const THE_S1_SIEGE_HAS_STARTED: i16 = 711;
     pub const THE_S1_SIEGE_HAS_FINISHED: i16 = 712;
     pub const CLAN_S1_IS_VICTORIOUS_OVER_S2_S_CASTLE_SIEGE: i16 = 291;

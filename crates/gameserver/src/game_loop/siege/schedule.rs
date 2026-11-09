@@ -10,81 +10,78 @@ use crate::network::server_packets::sm_ids;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
-/// The next `weekday`@`hour`:00 **UTC** strictly after `now_millis` (Java
-/// `SiegeScheduleDate` + `Calendar` next-occurrence, computed in UTC — Rust std
-/// has no timezone, so this differs from Java's server-local time by the
-/// deployment's UTC offset; the weekly cadence itself is exact).
+/// Java `setNextSiegeDate`'s calendar arithmetic, in UTC (the port's clock;
+/// Java uses the server's zone). From the stored date, or now when that is
+/// past: `set(DAY_OF_WEEK, day)` moves within the current week, then the
+/// hour, minute 0 and second 0. When that lands before now,
+/// `add(WEEK_OF_YEAR, SiegeCycle)`.
 ///
-/// `weekday` is `Mon=0..Sun=6`. 1970-01-01 (epoch day 0) was a Thursday, so
-/// `weekday_of(day) = (day + 3) % 7`.
-pub(crate) fn next_siege_millis(now_millis: i64, weekday: u32, hour: u32) -> i64 {
-    let now_day = now_millis.div_euclid(MILLIS_PER_DAY);
-    let now_weekday = (now_day + 3).rem_euclid(7) as u32;
-    let mut delta = (weekday as i64 - now_weekday as i64).rem_euclid(7);
-    let mut candidate = (now_day + delta) * MILLIS_PER_DAY + hour as i64 * MILLIS_PER_HOUR;
-    if candidate <= now_millis {
-        delta += 7;
-        candidate = (now_day + delta) * MILLIS_PER_DAY + hour as i64 * MILLIS_PER_HOUR;
+/// The week is taken as Sunday-first (`Locale.US`), so from any day but a
+/// Sunday before the hour, Sunday is behind and the cycle's two weeks are
+/// added; that is the "two weeks from now" Java's comment names.
+/// Kept from Java: the millisecond field is never cleared, so the date
+/// keeps the start moment's milliseconds (hence the 1-second window in
+/// `getSiegeDates`).
+///
+/// `weekday` is `Mon=0..Sun=6`. 1970-01-01 (epoch day 0) was a Thursday.
+pub(crate) fn next_siege_date(date: i64, now: i64, weekday: u32, hour: u32, cycle: i32) -> i64 {
+    let from = if date < now { now } else { date };
+    let day = from.div_euclid(MILLIS_PER_DAY);
+    // Sunday-first index: Thursday (epoch) is 4.
+    let index = (day + 4).rem_euclid(7);
+    let target = i64::from((weekday + 1) % 7);
+    let mut at = (day - index + target) * MILLIS_PER_DAY
+        + i64::from(hour) * MILLIS_PER_HOUR
+        + from.rem_euclid(1000);
+    if at < now {
+        at += i64::from(cycle) * 7 * MILLIS_PER_DAY;
     }
-    candidate
+    at
 }
 
-/// Arm each enabled castle's auto-task. Called once the per-castle `Siege`s
-/// exist (the `SiegesLoaded` boot handler).
+/// Arm each enabled castle's auto-task (Java's `Siege` constructor runs
+/// `startAutoTask` only for an enabled schedule). Called once the
+/// per-castle `Siege`s exist (the `SiegesLoaded` boot handler).
 pub(crate) fn schedule_all_at_boot(world: &mut World) {
-    let castle_ids: Vec<i32> = world
+    let mut castle_ids: Vec<i32> = world
         .data
         .siege_schedule
         .iter()
         .filter(|(_, e)| e.enabled)
         .map(|(&id, _)| id)
         .collect();
-    let now = commons::util::now_millis();
+    // `CastleManager` loads the castles by id, so the `maxConcurrent`
+    // registry fills in that order.
+    castle_ids.sort_unstable();
     for castle_id in castle_ids {
-        // Java keeps `castle.siegeDate` as a **stored** moment that the clock
-        // eventually passes. Deriving it fresh each time cannot work for a
-        // re-reading chain: `next_siege_millis` is strictly future by
-        // construction, so "time remaining" would never reach zero and the
-        // siege would never fire. Stamp it once here, then let it age.
-        set_next_siege_date(world, castle_id, now);
-        arm_auto_task(world, castle_id, 0);
-        start_info_task(world, castle_id, now);
+        start_auto_task(world, castle_id);
     }
 }
 
-/// Java `Siege.startInfoTask()`: (re)arm the HUD broadcast for an hour
-/// before the castle's siege date, at once when that is already past.
-pub(crate) fn start_info_task(world: &mut World, castle_id: i32, now: i64) {
-    let date = effective_siege_millis(world, castle_id, now);
-    let Some(siege) = world.sieges.get_mut(&castle_id) else {
-        return;
-    };
-    siege.info_task_seq += 1;
-    let seq = siege.info_task_seq;
-    crate::game_loop::time::schedule_in_ms(
-        world,
-        (date - now - 3_600_000).max(0),
-        ScheduledTask::SiegeInfo { castle_id, seq },
-    );
-}
-
-/// The info task firing: `sendSiegeInfo(player, castleId)` for everyone.
-pub(crate) fn on_siege_info_task(world: &mut World, castle_id: i32, seq: u64) {
-    if world.sieges.get(&castle_id).map(|s| s.info_task_seq) != Some(seq) {
-        return;
-    }
+/// Java `Siege.startAutoTask()`: correct a past date, then arm the start
+/// chain and the info task.
+fn start_auto_task(world: &mut World, castle_id: i32) {
     let now = commons::util::now_millis();
-    if let Some(pkt) = super::castle_war::siege_hud_info(world, castle_id, now) {
-        world.broadcast_to_all_online(&pkt);
+    correct_siege_date_time(world, castle_id, now);
+    if let Some(siege) = world.sieges.get_mut(&castle_id) {
+        siege.auto_task_seq += 1;
+    }
+    arm_auto_task(world, castle_id, 1000);
+    start_info_task(world, castle_id, now);
+}
+
+/// Java `correctSiegeDateTime()`: a date the clock has passed (the server
+/// was down through it) moves to the next one, and is saved.
+fn correct_siege_date_time(world: &mut World, castle_id: i32, now: i64) {
+    if siege_date(world, castle_id) < now {
+        set_next_siege_date(world, castle_id, now);
+        save_siege_date(world, castle_id, now);
     }
 }
 
-/// Java `Siege.setNextSiegeDate()` — store the castle's next siege moment.
-///
-/// Java pushes it two weeks out from the last siege; this dist is
-/// schedule-driven (`SiegeSchedule.xml` weekday + hour per castle), so the next
-/// matching slot is the equivalent. Only stamps when the stored date is absent
-/// or already spent, so an hour the owner picked is never overwritten.
+/// Java `Siege.setNextSiegeDate()`. The castle's date moves even when the
+/// day is full (Java mutates the castle's own `Calendar`); only a date under
+/// `maxConcurrent` is registered, announced and opens registration.
 fn set_next_siege_date(world: &mut World, castle_id: i32, now: i64) {
     let Some(entry) = world
         .data
@@ -95,27 +92,68 @@ fn set_next_siege_date(world: &mut World, castle_id: i32, now: i64) {
     else {
         return;
     };
-    let stored = world
-        .castles
-        .iter()
-        .find(|c| c.id == castle_id)
-        .map(|c| c.siege_date)
-        .unwrap_or(0);
-    if stored > now {
-        return; // a future date is already set — the owner's choice included
+    let date = next_siege_date(
+        siege_date(world, castle_id),
+        now,
+        entry.weekday,
+        entry.hour,
+        world.cfg.siege.siege_cycle,
+    );
+    if let Some(c) = world.castle_mut(castle_id) {
+        c.siege_date = date;
     }
-    let next = next_siege_millis(now, entry.weekday, entry.hour);
-    let Some(c) = world.castle_mut(castle_id) else {
+    // `CastleManager.getSiegeDates`: registered dates within a second.
+    let concurrent = world
+        .sieges
+        .values()
+        .filter_map(|s| s.registered_date)
+        .filter(|d| (d - date).abs() < 1000)
+        .count();
+    let open = (concurrent as i64) < i64::from(entry.max_concurrent);
+    if let Some(siege) = world.sieges.get_mut(&castle_id) {
+        if open {
+            siege.registered_date = Some(date);
+        }
+        siege.registration_over = !open;
+    }
+    if open {
+        broadcast_sm(
+            world,
+            sm_ids::S1_HAS_ANNOUNCED_THE_NEXT_CASTLE_SIEGE_TIME,
+            castle_id,
+        );
+    }
+}
+
+/// Java `Siege.saveSiegeDate()`: persist the date and the hour-picking
+/// window, and re-arm the info task. (Java also re-arms a pending start
+/// chain; the port's chain re-reads the date on every hop instead.)
+pub(super) fn save_siege_date(world: &mut World, castle_id: i32, now: i64) {
+    start_info_task(world, castle_id, now);
+    let Some(c) = world.castle(castle_id) else {
         return;
     };
-    c.siege_date = next;
-    let time_registration_over = c.time_registration_over;
-    let _ = world.db.send(DbCommand::UpdateCastleSiegeTime {
+    let cmd = DbCommand::UpdateCastleSiegeTime {
         castle_id,
-        siege_date: next,
-        time_registration_over,
-        siege_time_registration_end: None,
-    });
+        siege_date: c.siege_date,
+        time_registration_over: c.time_registration_over,
+        siege_time_registration_end: Some(c.siege_time_registration_end),
+    };
+    let _ = world.db.send(cmd);
+}
+
+/// Java `Siege.saveCastleSiege()`, at the end of a siege (or one cancelled
+/// for want of attackers): the next date, 24 hours for the owner to pick
+/// the hour, saved, and the auto-task restarted.
+pub(super) fn save_castle_siege(world: &mut World, castle_id: i32) {
+    let now = commons::util::now_millis();
+    set_next_siege_date(world, castle_id, now);
+    if let Some(c) = world.castle_mut(castle_id) {
+        c.siege_time_registration_end = now + MILLIS_PER_DAY;
+        c.time_registration_over = false;
+    }
+    save_siege_date(world, castle_id, now);
+    start_auto_task(world, castle_id);
 }
 
 // --- `Siege.startAutoTask` / `ScheduleStartSiegeTask` -----------------------
@@ -145,35 +183,44 @@ const AUTO_TASK_10_SEC_MS: i64 = 10_000;
 
 /// Schedule the next hop of the auto-task chain, `delay_ms` from now.
 fn arm_auto_task(world: &mut World, castle_id: i32, delay_ms: i64) {
+    let seq = world.sieges.get(&castle_id).map_or(0, |s| s.auto_task_seq);
     crate::game_loop::time::schedule_in_ms(
         world,
         delay_ms,
-        ScheduledTask::SiegeStart { castle_id },
+        ScheduledTask::SiegeStart { castle_id, seq },
     );
 }
 
-/// The castle's siege time (epoch-millis): the owner-chosen date when one is set
-/// for the future, else the next fixed `SiegeSchedule.xml` slot. 0 when neither.
-pub(super) fn effective_siege_millis(world: &World, castle_id: i32, now_millis: i64) -> i64 {
-    let stored = world
-        .castles
-        .iter()
-        .find(|c| c.id == castle_id)
-        .map(|c| c.siege_date)
-        .unwrap_or(0);
-    if stored != 0 {
-        // The stored date wins even once it is **in the past** — that is how the
-        // auto-task chain detects "the moment has arrived". Returning a derived
-        // future slot instead would make `remaining` permanently positive.
-        return stored;
+/// Java `castle.getSiegeDate()`: the stored date, 0 for an unknown castle.
+pub(crate) fn siege_date(world: &World, castle_id: i32) -> i64 {
+    world.castle(castle_id).map_or(0, |c| c.siege_date)
+}
+
+/// Java `Siege.startInfoTask()`: (re)arm the HUD broadcast for an hour
+/// before the castle's siege date, at once when that is already past.
+pub(crate) fn start_info_task(world: &mut World, castle_id: i32, now: i64) {
+    let date = siege_date(world, castle_id);
+    let Some(siege) = world.sieges.get_mut(&castle_id) else {
+        return;
+    };
+    siege.info_task_seq += 1;
+    let seq = siege.info_task_seq;
+    crate::game_loop::time::schedule_in_ms(
+        world,
+        (date - now - 3_600_000).max(0),
+        ScheduledTask::SiegeInfo { castle_id, seq },
+    );
+}
+
+/// The info task firing: `sendSiegeInfo(player, castleId)` for everyone.
+pub(crate) fn on_siege_info_task(world: &mut World, castle_id: i32, seq: u64) {
+    if world.sieges.get(&castle_id).map(|s| s.info_task_seq) != Some(seq) {
+        return;
     }
-    world
-        .data
-        .siege_schedule
-        .get(&castle_id)
-        .filter(|e| e.enabled)
-        .map(|e| next_siege_millis(now_millis, e.weekday, e.hour))
-        .unwrap_or(0)
+    let now = commons::util::now_millis();
+    if let Some(pkt) = super::castle_war::siege_hud_info(world, castle_id, now) {
+        world.broadcast_to_all_online(&pkt);
+    }
 }
 
 /// Whether the castle owner may still pick the siege hour (Java
@@ -195,7 +242,10 @@ pub(super) fn can_pick_siege_time(world: &World, castle_id: i32) -> bool {
 /// The ladder is Java's, rung for rung. Each rung wakes at the moment the
 /// *next* rung's threshold is reached, so the chain converges on the siege
 /// instead of spinning.
-pub(crate) fn handle_scheduled_siege_start(world: &mut World, castle_id: i32) {
+pub(crate) fn handle_scheduled_siege_start(world: &mut World, castle_id: i32, seq: u64) {
+    if world.sieges.get(&castle_id).map(|s| s.auto_task_seq) != Some(seq) {
+        return; // a cancelled chain
+    }
     run_auto_task(world, castle_id, commons::util::now_millis());
 }
 
@@ -226,13 +276,7 @@ pub(crate) fn run_auto_task(world: &mut World, castle_id: i32, now: i64) {
         }
     }
 
-    let siege_at = effective_siege_millis(world, castle_id, now);
-    if siege_at == 0 {
-        // No schedule and no chosen date: GM-driven only, so there is nothing
-        // to converge on. Java never arms a chain for such a castle either.
-        return;
-    }
-    let remaining = siege_at - now;
+    let remaining = siege_date(world, castle_id) - now;
 
     if remaining > AUTO_TASK_DAY_MS {
         arm_auto_task(world, castle_id, remaining - AUTO_TASK_DAY_MS);
@@ -243,6 +287,9 @@ pub(crate) fn run_auto_task(world: &mut World, castle_id: i32, now: i64) {
             sm_ids::THE_REGISTRATION_TERM_FOR_S1_HAS_ENDED,
             castle_id,
         );
+        if let Some(siege) = world.sieges.get_mut(&castle_id) {
+            siege.registration_over = true;
+        }
         clear_siege_waiting_clans(world, castle_id);
         arm_auto_task(world, castle_id, remaining - AUTO_TASK_REG_END_MS);
     } else if remaining > AUTO_TASK_10_MIN_MS {
@@ -254,17 +301,9 @@ pub(crate) fn run_auto_task(world: &mut World, castle_id: i32, now: i64) {
     } else if remaining > 0 {
         arm_auto_task(world, castle_id, remaining);
     } else {
+        // The chain ends here; `endSiege`'s `saveCastleSiege` (or the
+        // cancel for want of attackers) starts the next one.
         start_siege(world, castle_id);
-        // The owner's one-off chosen time is spent. Roll the stored date to the
-        // next scheduled slot so the SiegeInfo window and the registration
-        // cut-off describe the *next* siege rather than the one just begun.
-        set_next_siege_date(world, castle_id, now);
-        // Restart the chain for the next cycle. It re-reads, so this one call
-        // covers both the fixed schedule and any hour the owner picks later.
-        arm_auto_task(world, castle_id, 0);
-        // Java re-arms the info task from `endSiege`'s `startAutoTask`; the
-        // port stamps the next date here, so it arms for that date here.
-        start_info_task(world, castle_id, now);
     }
 }
 

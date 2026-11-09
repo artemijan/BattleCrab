@@ -5,21 +5,19 @@ use super::RegisterOutcome;
 use super::approve_defender;
 use super::broadcast_sm;
 use super::can_pick_siege_time;
-use super::effective_siege_millis;
-use super::is_registration_over;
-use super::next_siege_millis;
 use super::owner_clan_id_opt;
 use super::register;
 use super::remove_registration;
-use crate::db::DbCommand;
+use super::save_siege_date;
+use super::siege_date;
 use crate::game_loop::clans;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers::send_sm_bare_to_client as send_sm_to;
 use crate::game_loop::helpers::send_to_client;
+use crate::game_loop::time::{MILLIS_PER_DAY, MILLIS_PER_HOUR};
 use crate::model::Player;
 use crate::model::siege::SiegeClanType;
 use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
 use crate::world::World;
 /// The SystemMessage for a refusal, or `None` when nothing is said.
@@ -53,29 +51,16 @@ fn outcome_sm(outcome: RegisterOutcome) -> Option<i16> {
         AlreadyRegisteredSameDay => Some(
             sm_ids::YOUR_APPLICATION_HAS_BEEN_DENIED_BECAUSE_YOU_HAVE_ALREADY_SUBMITTED_A_REQUEST_FOR_ANOTHER_CASTLE_SIEGE,
         ),
-        // `RegistrationOver` carries a castle-name parameter, so it goes out
-        // through `send_register_outcome` rather than this id-only path.
-        RegistrationOver | DefendingNpcCastle | Approved => None,
+        GludioClanTooHigh => Some(sm_ids::ONLY_LEVEL_3_4_CLANS_CAN_PARTICIPATE_IN_CASTLE_SIEGE),
+        DefendingNpcCastle | Approved => None,
     }
 }
 
-/// Deliver a registration outcome, including the two Java does not express as
-/// a bare SystemMessage id.
+/// Deliver a registration outcome, including the one Java does not express as
+/// a SystemMessage.
 fn send_register_outcome(world: &World, client_id: u32, castle_id: i32, outcome: RegisterOutcome) {
     use RegisterOutcome::*;
     match outcome {
-        // `sm.addCastleId(residenceId)` — the client resolves the castle's name
-        // from the id, so this needs the parameterised writer.
-        RegistrationOver => {
-            send_to_client(
-                world,
-                client_id,
-                server_packets::system_message_with(
-                    sm_ids::THE_DEADLINE_TO_REGISTER_FOR_THE_SIEGE_OF_S1_HAS_PASSED,
-                    &[SmParam::CastleName(castle_id)],
-                ),
-            );
-        }
         // Java: `player.sendMessage("You cannot register as a defender because
         // " + castle.getName() + " is owned by NPC.")` — a plain line, not a
         // SystemMessage, so there is no id to look up.
@@ -156,7 +141,7 @@ pub(crate) fn handle_request_join_siege(world: &mut World, client_id: u32, body:
             );
             return;
         }
-        let outcome = register(world, castle_id, clan_id, is_attacker == 1, now);
+        let outcome = register(world, castle_id, clan_id, is_attacker == 1);
         send_register_outcome(world, client_id, castle_id, outcome);
     } else {
         if super::castle_war::recruiting_with_mercenaries(world, clan_id) {
@@ -209,31 +194,22 @@ pub(crate) fn send_siege_info(
     // `(ownerId == player.getClanId()) && player.isClanLeader()`.
     let can_set_time = owner_id != 0 && owner_id == my_clan_id && owner_leader_id == player;
 
-    // Java: when the owner-leader may still set the time (`!isTimeRegistrationOver`),
-    // send the selectable `SIEGE_HOUR_LIST` slots instead of the fixed date. The
-    // day is the castle's scheduled weekday; only the hour varies.
-    let weekday = world
-        .data
-        .siege_schedule
-        .get(&castle_id)
-        .filter(|e| e.enabled)
-        .map(|e| e.weekday);
+    // Java: while the owner-leader may still set the time
+    // (`!isTimeRegistrationOver`), the selectable `SIEGE_HOUR_LIST` slots on
+    // the castle's siege day stand in for the fixed date.
+    let date = siege_date(world, castle_id);
     let hour_options: Vec<i32> = if can_set_time && can_pick_siege_time(world, castle_id) {
-        weekday
-            .map(|wd| {
-                world
-                    .cfg
-                    .feature
-                    .siege_hour_list
-                    .iter()
-                    .map(|&h| (next_siege_millis(now_millis, wd, h) / 1000) as i32)
-                    .collect()
-            })
-            .unwrap_or_default()
+        world
+            .cfg
+            .feature
+            .siege_hour_list
+            .iter()
+            .map(|&h| (siege_day_at(date, h) / 1000) as i32)
+            .collect()
     } else {
         Vec::new()
     };
-    let siege_date_secs = (effective_siege_millis(world, castle_id, now_millis) / 1000) as i32;
+    let siege_date_secs = (date / 1000) as i32;
 
     let pkt = server_packets::siege_info(
         castle_id,
@@ -248,6 +224,26 @@ pub(crate) fn send_siege_info(
         &hour_options,
     );
     send_to_client(world, client_id, pkt);
+}
+
+/// `hour`:00:00 on the UTC day of `date` (Java's `cal.set(HOUR_OF_DAY)`
+/// with minute and second 0).
+fn siege_day_at(date: i64, hour: u32) -> i64 {
+    date.div_euclid(MILLIS_PER_DAY) * MILLIS_PER_DAY + i64::from(hour) * MILLIS_PER_HOUR
+}
+
+/// Java `RequestSetCastleSiegeTime.isSiegeTimeValid`: the chosen moment
+/// matches one hour of the list on the siege date's day, comparing year,
+/// month, day, `HOUR`, minute and second.
+///
+/// Kept from Java: `Calendar.HOUR` is the 12-hour field, so the hour
+/// matches modulo 12 (04:00 passes for a listed 16).
+fn siege_time_valid(siege_date: i64, chosen: i64, hours: &[u32]) -> bool {
+    let same_day = siege_date.div_euclid(MILLIS_PER_DAY) == chosen.div_euclid(MILLIS_PER_DAY);
+    let in_day = chosen.rem_euclid(MILLIS_PER_DAY);
+    let on_the_hour = (in_day % MILLIS_PER_HOUR) / 1000 == 0;
+    let hour12 = (in_day / MILLIS_PER_HOUR) % 12;
+    same_day && on_the_hour && hours.iter().any(|&h| i64::from(h) % 12 == hour12)
 }
 
 /// A clan's role in a castle's siege, if registered.
@@ -304,8 +300,12 @@ pub(crate) fn handle_request_confirm_siege_waiting_list(
         return;
     }
 
-    let now = commons::util::now_millis();
-    if !is_registration_over(world, castle_id, now) {
+    // Java `castle.getSiege().isRegistrationOver()`.
+    if !world
+        .sieges
+        .get(&castle_id)
+        .is_some_and(|s| s.registration_over)
+    {
         let kind = siege_clan_kind(world, castle_id, clan_id);
         if approved == 1 {
             if kind == Some(SiegeClanType::DefenderPending) {
@@ -321,7 +321,7 @@ pub(crate) fn handle_request_confirm_siege_waiting_list(
         }
     }
 
-    send_defender_list(world, client_id, castle_id, now);
+    send_defender_list(world, client_id, castle_id);
 }
 
 /// Java `RequestSetCastleSiegeTime` (client 0xAF): the castle owner's clan leader
@@ -359,41 +359,22 @@ pub(crate) fn handle_request_set_castle_siege_time(world: &mut World, client_id:
         return;
     }
 
-    // `isSiegeTimeValid`: the chosen time must be one of the `SIEGE_HOUR_LIST`
-    // slots on the castle's scheduled day.
+    // `isSiegeTimeValid`.
     let now = commons::util::now_millis();
-    let Some(weekday) = world
-        .data
-        .siege_schedule
-        .get(&castle_id)
-        .filter(|e| e.enabled)
-        .map(|e| e.weekday)
-    else {
-        return;
-    };
-    if !world
-        .cfg
-        .feature
-        .siege_hour_list
-        .iter()
-        .any(|&h| next_siege_millis(now, weekday, h) == chosen_millis)
-    {
+    if !siege_time_valid(
+        siege_date(world, castle_id),
+        chosen_millis,
+        &world.cfg.feature.siege_hour_list,
+    ) {
         return;
     }
 
-    // Set the date, close the window, persist, and re-arm the auto-start.
+    // Set the date, close the window, and `saveSiegeDate()`.
     if let Some(c) = world.castle_mut(castle_id) {
         c.siege_date = chosen_millis;
         c.time_registration_over = true;
     }
-    let _ = world.db.send(DbCommand::UpdateCastleSiegeTime {
-        castle_id,
-        siege_date: chosen_millis,
-        time_registration_over: true,
-        siege_time_registration_end: None,
-    });
-    // `saveSiegeDate()` re-arms the info task for the chosen date.
-    super::start_info_task(world, castle_id, now);
+    save_siege_date(world, castle_id, now);
 
     // "S1 has announced the next castle siege time." to everyone, then refresh.
     broadcast_sm(
@@ -406,7 +387,7 @@ pub(crate) fn handle_request_set_castle_siege_time(world: &mut World, client_id:
 
 /// Java `new SiegeDefenderList(castle)`: the owner clan first, then confirmed
 /// defenders, then pending defenders.
-fn send_defender_list(world: &World, client_id: u32, castle_id: i32, now_millis: i64) {
+fn send_defender_list(world: &World, client_id: u32, castle_id: i32) {
     let owner_id = owner_clan_id_opt(world, castle_id).unwrap_or(0);
     let mut entries: Vec<server_packets::DefenderEntry> = Vec::new();
 
@@ -433,7 +414,11 @@ fn send_defender_list(world: &World, client_id: u32, castle_id: i32, now_millis:
         }
     }
 
-    let valid_registration = owner_id != 0 && is_registration_over(world, castle_id, now_millis);
+    // `(_owner != null) && _castle.isTimeRegistrationOver()`.
+    let valid_registration = owner_id != 0
+        && world
+            .castle(castle_id)
+            .is_some_and(|c| c.time_registration_over);
     let pkt = server_packets::siege_defender_list(castle_id, valid_registration, &entries);
     send_to_client(world, client_id, pkt);
 }
@@ -473,7 +458,7 @@ pub(crate) fn handle_request_siege_defender_list(world: &mut World, client_id: u
     if !world.castles.iter().any(|c| c.id == castle_id) {
         return;
     }
-    send_defender_list(world, client_id, castle_id, commons::util::now_millis());
+    send_defender_list(world, client_id, castle_id);
 }
 
 /// Build one attacker row from a clan (Java `SiegeAttackerList` — no type byte,

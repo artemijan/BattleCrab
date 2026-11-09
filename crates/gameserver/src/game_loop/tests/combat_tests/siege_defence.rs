@@ -11,10 +11,9 @@ use super::*;
 fn siege_doors_close_on_start_and_breach_on_damage() {
     use crate::data::door_data::DoorOpenMethod;
     use model::door::Door;
-    use model::siege::Siege;
     let (mut world, ..) = test_world();
     insert_siege_zone(&mut world, 3, 0, 1000, -1000, 1000); // covers the door at (100, 0)
-    world.sieges.insert(3, Siege::new(3));
+    world.sieges.insert(3, siege_with_attacker(3));
     let door =
         model::door::spawn_door_for_test(&mut world, test_door(24190001, DoorOpenMethod::None)); // closed, hp 1000
     crate::game_loop::npc::doors::open_door(&mut world, door);
@@ -71,9 +70,9 @@ fn siege_doors_close_on_start_and_breach_on_damage() {
 fn siege_door_can_be_targeted_and_breached_by_attack() {
     use crate::data::door_data::DoorOpenMethod;
     use model::door::Door;
-    use model::siege::Siege;
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     insert_siege_zone(&mut world, 3, 0, 1000, -1000, 1000); // covers the door at (100, 0)
+    use model::siege::Siege;
     let mut siege = Siege::new(3);
     siege.in_progress = true;
     world.sieges.insert(3, siege);
@@ -142,9 +141,9 @@ fn siege_door_out_of_reach_chases_and_breaches() {
     use crate::data::door_data::DoorOpenMethod;
     use model::components::space::{Movement, Position};
     use model::door::Door;
-    use model::siege::Siege;
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     insert_siege_zone(&mut world, 3, 0, 2000, -1000, 1000); // covers the gate at (100, 0)
+    use model::siege::Siege;
     let mut siege = Siege::new(3);
     siege.in_progress = true;
     world.sieges.insert(3, siege);
@@ -210,9 +209,9 @@ fn siege_door_out_of_reach_chases_and_breaches() {
 fn siege_door_second_action_click_starts_attack() {
     use crate::data::door_data::DoorOpenMethod;
     use model::door::Door;
-    use model::siege::Siege;
     let (mut world, ..) = combat_test_world();
     insert_siege_zone(&mut world, 3, 0, 1000, -1000, 1000);
+    use model::siege::Siege;
     let mut siege = Siege::new(3);
     siege.in_progress = true;
     world.sieges.insert(3, siege);
@@ -313,10 +312,10 @@ fn door_click_does_not_attack_outside_siege() {
 #[test]
 fn siege_control_tower_destruction_decrements_the_count() {
     use crate::game_loop::npc;
-    use model::siege::{Siege, SiegeSpawn};
+    use model::siege::SiegeSpawn;
     let (mut world, ..) = test_world();
     insert_siege_zone(&mut world, 3, 0, 1000, -1000, 1000);
-    world.sieges.insert(3, Siege::new(3));
+    world.sieges.insert(3, siege_with_attacker(3));
     // A control-tower template (type ControlTower) + its spawn point in the zone.
     let mut t = crate::data::npc_data::default_template(13002);
     t.type_name = "ControlTower".into();
@@ -462,9 +461,9 @@ fn siege_attacker_hq_flag_is_respawn_point_and_destructible() {
 /// for castle 3, plus an attacker clan (700, owns no castle) whose member is
 /// `player_oid`. Returns the guard oid.
 fn setup_siege_with_guard(world: &mut World, guard_oid: i32, gx: i32, gy: i32) {
-    use model::siege::Siege;
     insert_siege_zone(world, 3, -2000, 2000, -2000, 2000);
     world.sieges.insert(3, {
+        use model::siege::Siege;
         let mut s = Siege::new(3);
         s.in_progress = true;
         s

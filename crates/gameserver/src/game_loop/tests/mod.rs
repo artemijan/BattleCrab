@@ -2980,6 +2980,14 @@ fn castle_row(id: i32, name: &str) -> model::castle::Castle {
     }
 }
 
+/// A siege with one registered attacker clan (9999), so `start_siege`
+/// runs rather than cancelling for want of attackers.
+fn siege_with_attacker(castle_id: i32) -> model::siege::Siege {
+    let mut siege = model::siege::Siege::new(castle_id);
+    siege.add_clan(9999, model::siege::SiegeClanType::Attacker);
+    siege
+}
+
 /// A synthetic siege-zone cuboid tied to `castle_id`.
 fn insert_siege_zone(world: &mut World, castle_id: i32, x1: i32, x2: i32, y1: i32, y2: i32) {
     world.data.zone_data.insert(crate::data::zone_data::Zone {

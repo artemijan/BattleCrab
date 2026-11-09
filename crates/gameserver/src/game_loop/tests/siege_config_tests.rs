@@ -63,7 +63,6 @@ fn a_siege_start_spawns_the_relic_and_sends_the_hud() {
         .expect("the relic spawned");
     let pos = world.objects.get_component::<Position>(&relic).unwrap();
     assert_eq!((pos.x, pos.y, pos.z), (117_723, 145_089, -2_645));
-    assert_eq!(world.sieges[&3].siege_date_at_start, now + 5_000);
 
     let hud = huds(&drain(&mut rx));
     assert_eq!(hud.len(), 1, "{hud:?}");
@@ -88,9 +87,8 @@ fn the_enter_world_hud_lists_sieges_within_a_day_or_running() {
     let now = commons::util::now_millis();
     world.castles[0].siege_date = now + 2 * 3_600_000; // Giran: in 2 h
     world.castles[1].siege_date = now + 2 * 86_400_000; // Gludio: in 2 days
-    world.castles[2].siege_date = now + 3 * 86_400_000; // Dion: running
+    world.castles[2].siege_date = now - 600_000; // Dion: running 10 min
     world.sieges.get_mut(&2).unwrap().in_progress = true;
-    world.sieges.get_mut(&2).unwrap().siege_date_at_start = now - 600_000;
 
     let hud: Vec<[i32; 4]> = crate::game_loop::siege::castle_war::siege_hud_infos(&world, now)
         .iter()

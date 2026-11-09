@@ -6555,10 +6555,47 @@ re-runs the census line it closes):
      - `SiegeCycle` is loaded; Java's `setNextSiegeDate` (the two-week
        cycle with `maxConcurrent`) is the next batch, since the port still
        takes dates from `SiegeSchedule.xml` slots.
-   - Next: 10a-5b, re-port `Siege.setNextSiegeDate`/`correctSiegeDateTime`
-     (`SiegeCycle`, the per-day concurrency cap) over the
-     `SiegeSchedule.xml` slots; then 10a-6 `Custom/Timeline.ini`
-     (`TimelineManager` and its web server, on by default).
+   - 10a-5b. Done (E13.10a-5b, 2026-11-09): the castle siege's dates
+     re-ported from Java. The port used to take each date from the next
+     `SiegeSchedule.xml` slot, roll it when the siege started, and close
+     registration 24 h before; none of that was Java's.
+     - `setNextSiegeDate`: from the stored date (or now, if that is past)
+       the week's schedule day and hour, plus `SiegeCycle` weeks when that
+       is behind now. Computed in UTC with a Sunday-first week
+       (`Locale.US`), which gives the "two weeks from now" of Java's
+       comment. Kept from Java: the milliseconds are never cleared.
+     - `maxConcurrent` is checked against the dates registered within a
+       second (`CastleManager.getSiegeDates`). Under the cap the date is
+       registered, "S1 has announced the next castle siege time." is
+       broadcast, and `_isRegistrationOver` is cleared. Over it the date
+       still moves but registration stays over.
+     - Boot runs `startAutoTask` (`correctSiegeDateTime`, the chain, the
+       info task) only for enabled castles. `endSiege`'s `saveCastleSiege`
+       sets the next date and opens the owner's 24 h hour pick, saves and
+       restarts the auto-task, so the chain now ends at `startSiege`. A
+       replaced chain's hops are no-ops (`SiegeStart.seq`, Java's
+       `cancel`).
+     - `startSiege` with no attackers is cancelled, as in Java. The SM is
+       295 when the castle is owned (the owner gets the blood-alliance
+       reward) and 846 when it isn't. The date then moves on.
+     - Registration follows Essence's `checkIfCanRegister`: no deadline
+       (the `RegistrationOver` refusal is gone); Gludio refuses level-5+
+       clans (SM 4397); the same-day rule compares the siege dates'
+       weekdays.
+     - `_isRegistrationOver` is a stored flag, set by the 24 h rung and
+       by `setNextSiegeDate`. Only the owner's defender approval reads it.
+       `SiegeDefenderList`'s "valid registration" is the castle's
+       `isTimeRegistrationOver`.
+     - `SiegeInfo`'s hour options and `isSiegeTimeValid` use the stored
+       date's day. Kept from Java: the 12-hour `Calendar.HOUR` compare,
+       so 04:00 passes for a listed 16.
+     - `SiegeSchedule.xml` loads with Java's defaults: Sunday, 16,
+       `maxConcurrent` 5, `siegeEnabled` false. Numeric days are read too.
+       The dist enables Giran and Goddard only.
+     - The HUD's running countdown now reads the castle date (which no
+       longer rolls at start), so `Siege.siege_date_at_start` is gone.
+   - Next: 10a-6 `Custom/Timeline.ini` (`TimelineManager` and its web
+     server, on by default).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

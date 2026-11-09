@@ -1,13 +1,12 @@
 //! Registration rules: who may register on which side, the caps, and the
 //! same-day exclusivity check.
 
-use super::effective_siege_millis;
 use super::owner_clan_id_opt;
+use super::siege_date;
 use crate::db::DbCommand;
+use crate::game_loop::time::MILLIS_PER_DAY;
 use crate::model::siege::SiegeClanType;
 use crate::world::World;
-/// Java closes registration 24 h before the siege (`getSiegeDate - 86400000`).
-const REGISTRATION_CLOSE_BEFORE_MS: i64 = 86_400_000;
 
 /// The result of a clan trying to register for a siege — each variant is one
 /// branch of Java's `checkIfCanRegister` (plus the two side-specific pre-checks
@@ -21,8 +20,6 @@ pub enum RegisterOutcome {
     AllianceWithOwner,
     /// Defender-only: the castle is held by an NPC, so there is nothing to defend.
     DefendingNpcCastle,
-    /// The registration deadline (24 h before the siege) has passed.
-    RegistrationOver,
     /// The siege is under way — no registering mid-fight.
     SiegeInProgress,
     /// Below the minimum clan level.
@@ -39,40 +36,23 @@ pub enum RegisterOutcome {
     AttackerSideFull,
     /// The defender side is full.
     DefenderSideFull,
-}
-
-/// Has this castle's registration window closed? True once we are within 24 h of
-/// the next scheduled siege. A castle with no (or a disabled) schedule never
-/// auto-closes — it is GM-driven, so registration stays open until the siege
-/// runs (the `in_progress` check covers that case separately).
-pub(crate) fn is_registration_over(world: &World, castle_id: i32, now_millis: i64) -> bool {
-    // No schedule and no chosen date → GM-driven, never auto-closes.
-    let next = effective_siege_millis(world, castle_id, now_millis);
-    if next == 0 {
-        return false;
-    }
-    next - now_millis <= REGISTRATION_CLOSE_BEFORE_MS
+    /// Gludio (castle 1) takes only level 3-4 clans.
+    GludioClanTooHigh,
 }
 
 /// Java `checkIfAlreadyRegisteredForSameDay`: is the clan registered (in any
 /// role) for a *different* castle whose siege falls on the same weekday? A clan
 /// can only take part in one siege per day.
 fn registered_same_day(world: &World, this_castle: i32, clan_id: i32) -> bool {
-    let Some(this_weekday) = world
-        .data
-        .siege_schedule
-        .get(&this_castle)
-        .map(|e| e.weekday)
-    else {
-        return false;
+    let weekday = |castle_id: i32| {
+        siege_date(world, castle_id)
+            .div_euclid(MILLIS_PER_DAY)
+            .rem_euclid(7)
     };
+    let this_weekday = weekday(this_castle);
     world.sieges.iter().any(|(&cid, siege)| {
         cid != this_castle
-            && world
-                .data
-                .siege_schedule
-                .get(&cid)
-                .is_some_and(|e| e.weekday == this_weekday)
+            && weekday(cid) == this_weekday
             && siege.clans.iter().any(|c| {
                 c.clan_id == clan_id
                     && matches!(
@@ -93,7 +73,6 @@ pub(crate) fn check_can_register(
     castle_id: i32,
     clan_id: i32,
     attacker: bool,
-    now_millis: i64,
 ) -> RegisterOutcome {
     let owner = owner_clan_id_opt(world, castle_id);
 
@@ -112,10 +91,7 @@ pub(crate) fn check_can_register(
         return RegisterOutcome::DefendingNpcCastle;
     }
 
-    // The common ladder.
-    if is_registration_over(world, castle_id, now_millis) {
-        return RegisterOutcome::RegistrationOver;
-    }
+    // The common ladder (`checkIfCanRegister`).
     if world.sieges.get(&castle_id).is_some_and(|s| s.in_progress) {
         return RegisterOutcome::SiegeInProgress;
     }
@@ -150,6 +126,11 @@ pub(crate) fn check_can_register(
         }
     } else if defenders as i64 >= i64::from(world.cfg.siege.defender_max_clans) {
         return RegisterOutcome::DefenderSideFull;
+    }
+    // "In Classic, only lvl 3-4 clans are able to participate in the Gludio
+    // Castle Siege."
+    if castle_id == 1 && world.clans.get(&clan_id).is_some_and(|c| c.level >= 5) {
+        return RegisterOutcome::GludioClanTooHigh;
     }
 
     RegisterOutcome::Approved
@@ -187,9 +168,8 @@ pub(crate) fn register(
     castle_id: i32,
     clan_id: i32,
     attacker: bool,
-    now_millis: i64,
 ) -> RegisterOutcome {
-    let outcome = check_can_register(world, castle_id, clan_id, attacker, now_millis);
+    let outcome = check_can_register(world, castle_id, clan_id, attacker);
     if outcome != RegisterOutcome::Approved {
         return outcome;
     }

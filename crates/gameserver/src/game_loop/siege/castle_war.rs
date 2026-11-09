@@ -36,7 +36,7 @@
 
 use commons::network::PacketReader;
 
-use super::effective_siege_millis;
+use super::siege_date;
 use crate::game_loop::character::player_info::broadcast_user_info;
 use crate::game_loop::helpers::{
     player_var, player_var_int, send_sm_bare_to_player, send_to_player, set_player_var,
@@ -557,7 +557,6 @@ pub(crate) fn handle_castle_info(world: &mut World, client_id: u32, body: &[u8])
     let (temp_treasury, treasury) = (castle.temp_treasury, castle.treasury);
     let owner = super::owner_clan_id_opt(world, castle_id).and_then(|id| world.clans.get(&id));
     let rate = treasury::tax_rate(world, castle_id, TaxType::Buy);
-    let now = world.now_millis();
     let info = server_packets::CastleWarCastleInfo {
         castle_id,
         crest_id: owner.map_or(0, |c| c.crest_id),
@@ -567,7 +566,7 @@ pub(crate) fn handle_castle_info(world: &mut World, client_id: u32, body: &[u8])
         tax_percent: treasury::tax_percent(world, castle_id, TaxType::Buy),
         temp_treasury,
         total_income: (treasury as f64 + treasury as f64 * rate) as i64,
-        next_siege_secs: (effective_siege_millis(world, castle_id, now) / 1000) as i32,
+        next_siege_secs: (siege_date(world, castle_id) / 1000) as i32,
     };
     send_to_player(
         world,
@@ -583,19 +582,17 @@ pub(crate) fn siege_hud_info(world: &World, castle_id: i32, now: i64) -> Option<
     if !castle_exists(world, castle_id) {
         return None;
     }
-    let running = world
-        .sieges
-        .get(&castle_id)
-        .filter(|s| s.in_progress)
-        .map(|s| s.siege_date_at_start);
-    let seconds = match running {
-        Some(date) => (date + i64::from(world.cfg.siege.siege_length) * 60_000 - now) / 1000,
-        None => (effective_siege_millis(world, castle_id, now) - now) / 1000,
+    let running = world.sieges.get(&castle_id).is_some_and(|s| s.in_progress);
+    let date = siege_date(world, castle_id);
+    let end = if running {
+        date + i64::from(world.cfg.siege.siege_length) * 60_000
+    } else {
+        date
     };
     Some(server_packets::mercenary_castle_war_castle_siege_hud_info(
         castle_id,
-        running.is_some(),
-        seconds as i32,
+        running,
+        ((end - now) / 1000) as i32,
     ))
 }
 
@@ -606,7 +603,7 @@ pub(crate) fn siege_hud_infos(world: &World, now: i64) -> Vec<Vec<u8>> {
         .castles
         .iter()
         .filter(|c| {
-            let diff = (effective_siege_millis(world, c.id, now) - now) as i32;
+            let diff = (siege_date(world, c.id) - now) as i32;
             (diff > 0 && diff < 86_400_000)
                 || world.sieges.get(&c.id).is_some_and(|s| s.in_progress)
         })

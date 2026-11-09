@@ -56,8 +56,8 @@ pub(crate) use battlefield::{
 pub(crate) use capture::spawn_towers_for_test;
 pub(crate) use capture::{capture, set_show_npc_crest};
 use capture::{
-    increase_blood_alliance, record_castle_taken_for_nobles, reopen_time_registration,
-    reset_castle_ticket_count, teleport_all_to_town,
+    increase_blood_alliance, record_castle_taken_for_nobles, reset_castle_ticket_count,
+    teleport_all_to_town,
 };
 pub(crate) use doors::{attackable_door, damage_door, engrave, oust_all_players};
 use doors::{despawn_siege_npcs, spawn_castle_doors, teleport_non_owners};
@@ -69,19 +69,17 @@ pub(crate) use packets::{
 #[cfg(test)]
 pub(crate) use registration::check_can_register;
 pub(crate) use registration::{
-    RegisterOutcome, approve_defender, is_registration_over, register, remove_registration,
-    save_siege_clan,
+    RegisterOutcome, approve_defender, register, remove_registration, save_siege_clan,
 };
 #[cfg(test)]
 pub(crate) use schedule::run_auto_task;
-use schedule::{can_pick_siege_time, effective_siege_millis};
+use schedule::{can_pick_siege_time, save_castle_siege, save_siege_date};
 pub(crate) use schedule::{
-    handle_scheduled_siege_start, next_siege_millis, on_siege_info_task, schedule_all_at_boot,
-    start_info_task,
+    handle_scheduled_siege_start, on_siege_info_task, schedule_all_at_boot, siege_date,
 };
+#[cfg(test)]
+pub(crate) use schedule::{next_siege_date, start_info_task};
 
-/// `Siege.startSiege` (lifecycle slice). Called only with a registered attacker
-/// (the admin path guards that).
 /// `Player.setFame`: every fame write is clamped to
 /// `[0, MaxPersonalFamePoints]`.
 ///
@@ -96,19 +94,37 @@ pub(crate) fn set_fame_clamped(world: &mut World, player_oid: i32, f: impl Fn(i3
     }
 }
 
+/// `Siege.startSiege`.
 pub(crate) fn start_siege(world: &mut World, castle_id: i32) {
     // The castle owner at start — `endSiege` compares against it (Java
     // `_firstOwnerClanId = _castle.getOwnerId()`).
     let first_owner = owner_clan_id(world, castle_id);
     let now = commons::util::now_millis();
-    let siege_date = effective_siege_millis(world, castle_id, now);
-    match world.sieges.get_mut(&castle_id) {
+    let no_attackers = match world.sieges.get_mut(&castle_id) {
         Some(siege) if !siege.in_progress => {
-            siege.in_progress = true;
             siege.first_owner_clan_id = first_owner;
-            siege.siege_date_at_start = siege_date;
+            !siege
+                .clans
+                .iter()
+                .any(|c| c.kind == crate::model::siege::SiegeClanType::Attacker)
         }
         _ => return, // unknown castle or already in progress
+    };
+    // Java: no attackers cancels the siege, the owner keeping the castle
+    // earns the blood-alliance reward, and the next date is set.
+    if no_attackers {
+        let sm = if first_owner <= 0 {
+            sm_ids::THE_SIEGE_OF_S1_HAS_BEEN_CANCELLED_DUE_TO_LACK_OF_INTEREST
+        } else {
+            increase_blood_alliance(world, first_owner);
+            sm_ids::S1_S_SIEGE_WAS_CANCELLED_BECAUSE_THERE_WERE_NO_CLANS_THAT_PARTICIPATED
+        };
+        broadcast_sm(world, sm, castle_id);
+        save_castle_siege(world, castle_id);
+        return;
+    }
+    if let Some(siege) = world.sieges.get_mut(&castle_id) {
+        siege.in_progress = true;
     }
 
     // Java `updatePlayerSiegeStateFlags(false)` + `updateZoneStatusForCharacters
@@ -419,8 +435,9 @@ pub(crate) fn end_siege(world: &mut World, castle_id: i32) {
     spawn_castle_doors(world, castle_id, false);
     // Despawn the siege guards (+ any towers) from the battlefield.
     despawn_siege_npcs(world, castle_id);
-    // Java `saveCastleSiege()` — reopen the owner's hour-picking window.
-    reopen_time_registration(world, castle_id);
+    // Java `saveCastleSiege()`: the next date, the owner's hour-picking
+    // window, and the restarted auto-task.
+    save_castle_siege(world, castle_id);
     // `ON_CASTLE_SIEGE_FINISH` (`SiegeGuards`).
     crate::scripts::guards::on_castle_siege_finish(world, castle_id);
 }
