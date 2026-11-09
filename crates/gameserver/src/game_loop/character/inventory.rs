@@ -648,16 +648,16 @@ pub(crate) fn add_picked_item(
         && dropable
         && (!t.is_stackable || is_new)
     {
-        drop_item_at_feet(world, player, oid);
+        drop_item_at_feet(world, player, oid, true);
         return None;
     }
     Some(oid)
 }
 
-/// `Player.dropItem(DROP, item, null, true, true)`: the whole line onto the
-/// ground within 25 of the player, 20 up, protected for them; the update and
-/// "You have dropped".
-fn drop_item_at_feet(world: &mut World, player: i32, oid: i32) {
+/// `Player.dropItem(DROP, item, null, true, protect)`: the whole line onto the
+/// ground within 25 of the player, 20 up, protected for them when asked; the
+/// update and "You have dropped".
+fn drop_item_at_feet(world: &mut World, player: i32, oid: i32, protect: bool) {
     let Some(pos) = crate::game_loop::space::position::maybe_position(world, player) else {
         return;
     };
@@ -685,7 +685,9 @@ fn drop_item_at_feet(world: &mut World, player: i32, oid: i32) {
         player,
         crate::game_loop::items::ground_items::DropSource::Player,
     );
-    crate::game_loop::items::ground_items::protect(world, ground, player);
+    if protect {
+        crate::game_loop::items::ground_items::protect(world, ground, player);
+    }
     send_inventory_update(world, player, vec![change]);
     if let Some(client_id) = client_for_player(world, player) {
         send_sm_to_client(
@@ -695,6 +697,118 @@ fn drop_item_at_feet(world: &mut World, player: i32, oid: i32) {
             &[SmParam::ItemName(item_id)],
         );
     }
+}
+
+/// `Player.addItem(process, itemId, count, enchantLevel, reference,
+/// sendMessage)`. `sweep_or_quest` is the `SWEEP`/`QUEST` process, which picks
+/// the message variants; `enchant` is -1 for "leave it".
+///
+/// A herb (`ex_immediate_effect` etc item) never reaches the bag: each of its
+/// skills fires through `triggerCast` on the player, then `broadcastInfo`. Its
+/// "obtained" line is skipped while the player is casting.
+///
+/// Kept from Java: the over-capacity drop here is the unprotected
+/// `dropItem(…, sendMessage = true)`. Not ported: the cursed-weapon
+/// activation, since no cursed weapon reaches the bag by id.
+pub(crate) fn add_item_by_id(
+    world: &mut World,
+    player: i32,
+    item_id: i32,
+    count: i64,
+    enchant: i32,
+    sweep_or_quest: bool,
+    send_message: bool,
+) -> Option<i32> {
+    if count <= 0 {
+        return None;
+    }
+    let Some(t) = world.data.item_data.get(item_id) else {
+        warn!("Item doesn't exist so cannot be added. Item ID: {item_id}");
+        return None;
+    };
+    let herb = t.ex_immediate_effect;
+    let etc = t.kind == crate::data::item_data::kinds::ItemKind::Etc;
+    let quest = t.is_quest_item;
+    let skills = t.item_skills.clone();
+    let casting = world
+        .objects
+        .has_component::<crate::model::components::combat::Casting>(&player);
+    if send_message
+        && (!herb || !casting)
+        && let Some(client_id) = client_for_player(world, player)
+    {
+        let sm = if count > 1 {
+            if !sweep_or_quest && enchant > 0 {
+                server_packets::system_message_with(
+                    sm_ids::YOU_HAVE_OBTAINED_S1_S2_X_S3,
+                    &[
+                        SmParam::Int(enchant),
+                        SmParam::ItemName(item_id),
+                        SmParam::Long(count),
+                    ],
+                )
+            } else {
+                server_packets::system_message_with(
+                    sm_ids::YOU_HAVE_OBTAINED_S1_X_S2,
+                    &[SmParam::ItemName(item_id), SmParam::Long(count)],
+                )
+            }
+        } else if sweep_or_quest {
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_EARNED_S1,
+                &[SmParam::ItemName(item_id)],
+            )
+        } else {
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_OBTAINED_S1,
+                &[SmParam::ItemName(item_id)],
+            )
+        };
+        send_to_client(world, client_id, sm);
+    }
+    if herb && etc {
+        for (skill_id, level) in skills {
+            if let Some(skill) = crate::game_loop::skills::skill_by_id(world, skill_id, level) {
+                crate::game_loop::skills::cast::trigger_cast_at_own_target(
+                    world, player, player, skill,
+                );
+            }
+        }
+        crate::game_loop::character::player_info::broadcast_user_info(world, player);
+        return None;
+    }
+    let (oid, is_new) = add_ground_item(world, player, item_id, count, enchant.max(0))?;
+    let is_gm = world
+        .objects
+        .get_component::<model::Player>(&player)
+        .is_some_and(|p| p.is_gm(&world.data));
+    let stackable = world
+        .data
+        .item_data
+        .get(item_id)
+        .is_some_and(|t| t.is_stackable);
+    let dropable = world
+        .objects
+        .get_component::<Inventory>(&player)
+        .and_then(|inv| inv.by_object_id(oid))
+        .zip(world.data.item_data.get(item_id))
+        .is_some_and(|(it, t)| {
+            it.is_dropable(
+                t,
+                world.cfg.transmog.enabled,
+                world.cfg.character.alt_allow_augment_trade,
+                false,
+            )
+        });
+    if !is_gm
+        && !crate::game_loop::stats::weight::validate_capacity_for(world, player, 0, quest)
+        && dropable
+        && (!stackable || is_new)
+    {
+        drop_item_at_feet(world, player, oid, false);
+        return None;
+    }
+    Some(oid)
 }
 
 /// `Player.addAdena(process, count, reference, sendMessage)`: capped at

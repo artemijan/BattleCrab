@@ -144,7 +144,7 @@ pub(crate) use invite::{
 };
 
 pub(crate) use loot::{
-    actual_looter, distribute_item, distribute_picked_item, handle_answer_party_loot_modification,
+    distribute_item, distribute_picked_item, handle_answer_party_loot_modification,
     handle_loot_change_timeout, handle_request_party_loot_modification,
 };
 pub(crate) use membership::{

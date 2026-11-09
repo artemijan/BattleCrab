@@ -7133,6 +7133,22 @@ re-runs the census line it closes):
        (`triggerCast` instead of the bag), the SWEEP/QUEST message variants,
        the sweep's party path (`distributeItem(…, spoil = true, …)` with the
        sweeper lines and the adena split).
+   - 10c-1d. Done (E13.10c-1d, 2026-11-09). Auto-loot and the sweep.
+     - `Player.doAutoLoot` replaces the old auto-loot give: through the party
+       unless the item is a herb, `addAdena` for adena (SM 52, the item list
+       when the line is new), `addItem(LOOT)` for the rest.
+     - `Player.addItem(itemId)`: the message table (SWEEP/QUEST take 29 and
+       54, an enchanted stack 13675, otherwise 29 and 30; a herb's line is
+       skipped while casting); a herb's skills `triggerCast` on the player,
+       then `broadcastInfo`, and it is never kept; the over-capacity drop,
+       unprotected. Not ported: the cursed-weapon activation (no cursed
+       weapon arrives by id).
+     - `Party.distributeItem(…, spoil, target)`: spoil goes to the actual
+       looter under the `*_INCLUDING_SPOIL` rules only, through
+       `addItem(SWEEP)`, with the sweeper lines (608/609) to the rest; spoil
+       adena is split. The Sweeper effect uses it in a party and
+       `addItem(SWEEP)` alone.
+     - Next: 10c-2, `PartySpelled` and `ShortBuffStatusUpdate`.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

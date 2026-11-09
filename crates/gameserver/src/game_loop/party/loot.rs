@@ -148,7 +148,7 @@ pub(super) fn finish_loot_change_inline(party: &mut Party) {
 /// `AltPartyRange` of `origin` (3D, collision radii included); spoil only
 /// under the `*_INCLUDING_SPOIL` rules. Nobody eligible, or finders keepers:
 /// `player`.
-pub(crate) fn actual_looter(
+fn actual_looter(
     world: &mut World,
     party_id: u32,
     player: i32,
@@ -253,23 +253,48 @@ fn announce_obtained(world: &World, party_id: u32, looter: i32, item_id: i32, co
     broadcast_to_party(world, party_id, &sm, Some(looter));
 }
 
-/// `Party.distributeItem(player, itemId, count, false, target)` for an
-/// auto-looted drop; `origin` is the dead NPC.
+/// `Party.distributeItem(player, itemId, count, spoil, target)` for an
+/// auto-looted drop or a sweep; `origin` is the dead NPC. The looter gets it
+/// through `addItem(SWEEP or LOOT)`, and the rest of the party hears of it
+/// (the sweeper lines for spoil).
 pub(crate) fn distribute_item(
     world: &mut World,
     party_id: u32,
     killer: i32,
     item_id: i32,
     count: i64,
+    spoil: bool,
     origin: i32,
 ) {
     if item_id == crate::data::item_data::ADENA_ID {
         distribute_adena(world, party_id, count, origin);
         return;
     }
-    let looter = actual_looter(world, party_id, killer, item_id, false, origin);
-    crate::game_loop::death::give_item(world, looter, item_id, count);
-    announce_obtained(world, party_id, looter, item_id, count);
+    let looter = actual_looter(world, party_id, killer, item_id, spoil, origin);
+    crate::game_loop::character::inventory::add_item_by_id(
+        world, looter, item_id, count, -1, spoil, true,
+    );
+    if spoil {
+        let looter_name = player_name_or_empty(world, looter);
+        let sm = if count > 1 {
+            server_packets::system_message_with(
+                sm_ids::C1_HAS_OBTAINED_S3_S2_S_BY_USING_SWEEPER,
+                &[
+                    SmParam::Text(looter_name),
+                    SmParam::ItemName(item_id),
+                    SmParam::Long(count),
+                ],
+            )
+        } else {
+            server_packets::system_message_with(
+                sm_ids::C1_HAS_OBTAINED_S2_BY_USING_SWEEPER,
+                &[SmParam::Text(looter_name), SmParam::ItemName(item_id)],
+            )
+        };
+        broadcast_to_party(world, party_id, &sm, Some(looter));
+    } else {
+        announce_obtained(world, party_id, looter, item_id, count);
+    }
 }
 
 /// `Party.distributeItem(player, Item)` for an item lifted off the ground:

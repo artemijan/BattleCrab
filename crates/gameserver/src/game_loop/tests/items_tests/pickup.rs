@@ -169,3 +169,49 @@ fn a_full_inventory_refuses_the_pickup() {
     assert!(has_sm(&drain(&mut a), sm_ids::YOUR_INVENTORY_IS_FULL));
     assert!(world.objects.has_component::<GroundItem>(&item));
 }
+
+/// `Player.addItem(LOOT, herb)`: the herb's skills fire on the looter and
+/// nothing lands in the bag.
+#[test]
+fn an_auto_looted_herb_is_not_kept() {
+    const LEATHER_SCRAPS: i32 = 92911;
+    let (mut world, _a, _b) = two_players();
+    let got = crate::game_loop::character::inventory::add_item_by_id(
+        &mut world,
+        PICKER,
+        LEATHER_SCRAPS,
+        1,
+        -1,
+        false,
+        true,
+    );
+    assert_eq!(got, None);
+    assert_eq!(held(&world, PICKER, LEATHER_SCRAPS), 0);
+}
+
+/// A sweep in a party: under `RANDOM` the spoil stays with the sweeper, and
+/// the others hear the sweeper line.
+#[test]
+fn party_sweep_loot_stays_with_the_sweeper_under_random() {
+    let (mut world, _a, mut b) = two_players();
+    let party = make_party(&mut world, &[PICKER, OTHER], LootRule::Random);
+    crate::game_loop::party::distribute_item(&mut world, party, PICKER, SWORD, 1, true, PICKER);
+
+    assert_eq!(held(&world, PICKER, SWORD), 1);
+    assert!(has_sm(
+        &drain(&mut b),
+        sm_ids::C1_HAS_OBTAINED_S2_BY_USING_SWEEPER
+    ));
+}
+
+/// Under `RANDOM_INCLUDING_SPOIL` the spoil goes to a random member with
+/// room and in range.
+#[test]
+fn party_sweep_loot_is_shared_under_random_including_spoil() {
+    let (mut world, _a, _b) = two_players();
+    let party = make_party(&mut world, &[PICKER, OTHER], LootRule::RandomIncludingSpoil);
+    world.force_roll(1);
+    crate::game_loop::party::distribute_item(&mut world, party, PICKER, SWORD, 1, true, PICKER);
+
+    assert_eq!(held(&world, OTHER, SWORD), 1);
+}

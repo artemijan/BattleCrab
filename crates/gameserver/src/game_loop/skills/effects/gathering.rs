@@ -172,15 +172,18 @@ fn hand_out_sweep(world: &mut World, caster_oid: i32, target_oid: i32, items: Ve
         .get_component::<crate::model::components::social::PartyRef>(&caster_oid)
         .map(|r| r.0);
     for (item_id, count) in items {
-        // Sweep loot always enters the looter's inventory (Java `addItem`),
+        // Sweep loot always enters an inventory (Java `addItem(SWEEP)`),
         // bypassing the auto-loot ground-drop toggle.
-        let looter = match party_id {
-            Some(pid) => crate::game_loop::party::actual_looter(
-                world, pid, caster_oid, item_id, true, target_oid,
+        match party_id {
+            Some(pid) => crate::game_loop::party::distribute_item(
+                world, pid, caster_oid, item_id, count, true, target_oid,
             ),
-            None => caster_oid,
-        };
-        grant_and_notify(world, looter, &[(item_id, count, 0)]);
+            None => {
+                crate::game_loop::character::inventory::add_item_by_id(
+                    world, caster_oid, item_id, count, -1, true, true,
+                );
+            }
+        }
     }
 }
 

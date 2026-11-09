@@ -126,7 +126,8 @@ fn melee_kill_rewards_and_decay() {
                 && sm_id(p) == server_packets::sm_ids::YOUR_LEVEL_HAS_INCREASED),
         "level-up message"
     );
-    // Auto-loot: 5 adena in the inventory, SM 28, persisted via InsertItem.
+    // Auto-loot: 5 adena in the inventory, `addAdena`'s SM 52, persisted via
+    // InsertItem.
     let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
     let adena = inv
         .items()
@@ -138,15 +139,15 @@ fn melee_kill_rewards_and_decay() {
         packets
             .iter()
             .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
-                && sm_id(p) == server_packets::sm_ids::YOU_HAVE_OBTAINED_S1_ADENA),
+                && sm_id(p) == server_packets::sm_ids::YOU_HAVE_OBTAINED_S1_ADENA_2),
         "obtained-adena message"
     );
-    // Java `Player.addItem` → `PlayerInventory.addItem` → `sendInventoryUpdate`,
-    // which never sends the `InventoryUpdate` alone: the status-bar adena
-    // counter and weight bar ride along, so the bar tracks the loot live.
+    // Java `Player.addAdena`: the add created the adena line (`count ==
+    // getAdena()`), so the whole `ItemList` goes out, with the status-bar
+    // adena counter and weight bar alongside, so the bar tracks the loot live.
     assert!(
-        packets.iter().any(|p| p[0] == 0x21),
-        "auto-loot InventoryUpdate"
+        packets.iter().any(|p| p[0] == 0x11),
+        "the first adena line brings the ItemList"
     );
     assert!(
         packets.iter().any(|p| is_ex(p, 0x141)),

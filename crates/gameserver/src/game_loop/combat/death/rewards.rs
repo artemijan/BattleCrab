@@ -8,7 +8,7 @@ use crate::data::npc_data::NpcTemplate;
 use crate::game_loop::character::inventory;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers::client_for_player;
-use crate::game_loop::helpers::{send_sm_to_client, send_to_client};
+use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::items::ground_items::reserve_for;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
@@ -170,10 +170,6 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             looter,
             is_champion,
         );
-        let party_id = world
-            .objects
-            .get_component::<crate::model::components::social::PartyRef>(&looter)
-            .map(|r| r.0);
         // Java's `_isRaid`: a raid or grand boss itself, not its minions. A
         // raid's drops follow `AutoLootRaids` (off on this dist — they hit
         // the ground even though `AutoLoot` is on), everything else `AutoLoot`
@@ -232,12 +228,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
                 crate::game_loop::items::ground_items::protect(world, ground_oid, looter);
                 continue;
             }
-            match party_id {
-                Some(pid) => crate::game_loop::party::distribute_item(
-                    world, pid, looter, item_id, count, npc_oid,
-                ),
-                None => give_item(world, looter, item_id, count),
-            }
+            do_auto_loot(world, looter, npc_oid, item_id, count);
         }
         if !announce_items.is_empty() {
             let packet = server_packets::ex_raid_drop_item_announce(
@@ -1191,16 +1182,7 @@ pub(crate) fn drop_item_to(
 ) {
     let cfg = &world.cfg.character;
     if cfg.auto_loot_item_ids.contains(&item_id) || cfg.auto_loot {
-        match world
-            .objects
-            .get_component::<crate::model::components::social::PartyRef>(&killer)
-            .map(|r| r.0)
-        {
-            Some(pid) => crate::game_loop::party::distribute_item(
-                world, pid, killer, item_id, count, npc_oid,
-            ),
-            None => give_item(world, killer, item_id, count),
-        }
+        do_auto_loot(world, killer, npc_oid, item_id, count);
     } else {
         let ground_oid = crate::game_loop::items::ground_items::spawn_ground_item(
             world,
@@ -1281,42 +1263,23 @@ pub(crate) fn roll_spoil_drops(
     calculate_ungrouped_drops(world, &list, true, &ctx)
 }
 
-/// `Player.addItem` (auto-loot path): stack or create, persist, notify.
-/// Ground drops (`AutoLoot = False`) are not ported — with the dist config's
-/// `AutoLoot = True` this is the live path.
-pub(crate) fn give_item(world: &mut World, player_oid: i32, item_id: i32, count: i64) {
-    if !world.cfg.character.auto_loot {
-        return; // ground-drop path unported.
+/// `Player.doAutoLoot(target, itemId, count)`: through the party unless it
+/// is a herb, `addAdena` for adena, `addItem(LOOT)` otherwise — where a herb
+/// is cast on the looter rather than kept.
+pub(crate) fn do_auto_loot(world: &mut World, player: i32, npc_oid: i32, item_id: i32, count: i64) {
+    let party = world
+        .objects
+        .get_component::<crate::model::components::social::PartyRef>(&player)
+        .map(|r| r.0);
+    match party {
+        Some(pid) if !is_herb(world, item_id) => crate::game_loop::party::distribute_item(
+            world, pid, player, item_id, count, false, npc_oid,
+        ),
+        _ if item_id == ADENA_ID => inventory::add_adena(world, player, count, true),
+        _ => {
+            inventory::add_item_by_id(world, player, item_id, count, -1, false, true);
+        }
     }
-    let Some(changes) = inventory::add_inventory_item_changes(world, player_oid, item_id, count)
-    else {
-        tracing::warn!("give_item: object-id pool exhausted, dropping loot {item_id}×{count}");
-        return;
-    };
-
-    // "You have obtained …" + InventoryUpdate + the weight/adena footers.
-    let Some(client_id) = client_for_player(world, player_oid) else {
-        return;
-    };
-    if item_id == ADENA_ID {
-        send_sm_to_client(
-            world,
-            client_id,
-            sm_ids::YOU_HAVE_OBTAINED_S1_ADENA,
-            &[SmParam::Long(count)],
-        );
-    } else {
-        send_to_client(
-            world,
-            client_id,
-            server_packets::obtained_item_sm(item_id, count),
-        );
-    }
-    // Java `Player.addItem` funnels through `PlayerInventory.addItem` →
-    // `sendInventoryUpdate`, so the status-bar adena counter and weight bar
-    // refresh with the loot. Sending the bare `InventoryUpdate` left the bar
-    // stale until the next relog/item-list.
-    inventory::send_inventory_update(world, player_oid, changes);
 }
 
 // ---------------------------------------------------------------------------
