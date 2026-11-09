@@ -7539,7 +7539,39 @@ re-runs the census line it closes):
        Magic Barrier Block 1358, Block Wind Walk 1359, Arcane Wisdom 336,
        Dryad Root's group 1203, the soulshot package 2078, Spellbook Paper
        2171, Transformation: Pirate 1800, …) with their Essence values.
-     - Next: 10g-6, `data::npc_data` and `data::enchant_data`.
+   - 10g-6. Done (E13.10g-6, 2026-11-10). `data::npc_data`,
+     `data::enchant_data` and over-enchant protection.
+     - Bug fixed: Essence's `EnchantItemGroupsData` gives accessories the
+       armour ceiling when no accessory group matched, then raises all three
+       ceilings by 1. The port did neither and read a derived 0 as "no
+       ceiling" (a documented deviation, now removed). The ceilings are
+       16 / 10 / 10 here.
+     - Bug fixed: Java picks the ceiling with `isWeapon` / `TYPE2_ACCESSORY`
+       / `isArmor && !TYPE2_ACCESSORY`; the port keyed on `type2` alone and
+       skipped armour of any other `type2`. Now `EnchantData::is_over_enchanted`.
+     - Gap closed: `UseItem` runs the over-enchant check on the item being
+       used (destroy, punish, stop), after the cursed-weapon hand-slot
+       guard. Only the packet runs it, as in Java: the queued replay and
+       the admin paths call `useEquippableItem` directly. Both call sites
+       now send the two `[Server]` lines and the 6 s banner before
+       `handleIllegalPlayerAction`, skipped with punishment NONE.
+     - npc_data tests re-based on the Essence XML: 9886 templates (9861
+       retail + 25 custom), Agathion Uthanka 1533 for the Folk stats, Gremlin
+       20001 random 10, White Werewolf 20012 aggressive, Goblin 20003's two
+       groups (70% adena; 0.0464% of 12 items), Mastie 34192's spoil list,
+       Treasure Chest 18016's corpse time, Kernon 25054's nine groups, three
+       fortune items and minions 25055/25056, the drop index folding the
+       group chance into Short Bow (43.258 × 0.0464 / 100), npc 17006's
+       status flags, 218 minion leaders / 410 entries, and clan / guard
+       floors.
+     - enchant_data tests re-based on Essence's ladders: ARMOR_GROUP 100 to
+       +3 then 70/50/40/30/20, past +9 the last row (Java's fallback);
+       FULL_ARMOR_GROUP has the same ladder, so the test checks the resolved
+       group; weapons 60 at +5, scroll group 1 routes to ADEN_WEAPON_GROUP;
+       the scrolls are Aden Weapon 93038, the plain A scroll 729 and the
+       Incredible Enhancement Stone 98040.
+     - Next: 10g-7, the next red `data::*` modules (pet_data, item_data,
+       multisell, buy_list, door, …).
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

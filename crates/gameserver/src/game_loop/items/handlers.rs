@@ -144,6 +144,12 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
     if cursed_weapon_blocks_equip(world, object_id, pkt.object_id) {
         return; // Java returns with no packet at all.
     }
+    // "Over-enchant protection." — the last guard of `UseItem`'s equipable
+    // branch, ahead of the casting check. Only this packet runs it: the
+    // queued replay and the admin paths call `useEquippableItem` directly.
+    if super::enchant::over_enchant_blocks_use(world, object_id, pkt.object_id) {
+        return;
+    }
     use_equipable_item(world, client_id, object_id, pkt.object_id);
 }
 

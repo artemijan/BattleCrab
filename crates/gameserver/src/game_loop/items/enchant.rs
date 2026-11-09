@@ -1460,68 +1460,115 @@ pub(crate) fn handle_view_result(world: &mut World, client_id: u32) {
 
 /// `EnterWorld`'s over-enchant sweep: destroy every equipable item enchanted
 /// past its category's ceiling, then punish the owner once if anything went.
-///
-/// Java runs the same sweep from `UseItem` as well; the port hooks only the
-/// login path, because the only way an item's enchant level changes in between
-/// is this module — which cannot exceed the ceiling it just checked. An item
-/// that arrives over the line got there out-of-band (a restored row, a GM
-/// `//enchant`), and login is where that shows up.
+/// `UseItem` runs the same test on the one item being used:
+/// [`over_enchant_blocks_use`].
 ///
 /// GMs are exempt (`&& !player.isGM()`), which is what makes `//enchant`
 /// testable at all.
 pub(crate) fn over_enchant_sweep(world: &mut World, player: i32) {
-    if !world.cfg.character.over_enchant_protection {
-        return;
-    }
-    if world
-        .objects
-        .get_component::<crate::model::Player>(&player)
-        .is_some_and(|p| p.is_gm(&world.data))
-    {
+    if !over_enchant_applies(world, player) {
         return;
     }
     // Collect first: the destroy path takes `&mut world`. Keyed on the
     // **object id**, because the rule is about one over-enchanted instance —
     // destroying by item id would also take a plain duplicate of the same id,
     // which is why Java passes the `Item` rather than its template id.
-    let offenders: Vec<(i32, i32, i32, i32, i64)> = {
+    let offenders: Vec<(i32, i32, i32, i64)> = {
         let Some(inv) = world.objects.get_component::<Inventory>(&player) else {
             return;
         };
         inv.items()
             .iter()
-            .filter_map(|it| {
-                let t = world.data.item_data.get(it.item_id)?;
-                if !t.is_equipable() {
-                    return None;
-                }
-                let ceiling = world.data.enchant.max_enchant_for_type2(t.type2)?;
-                (it.enchant_level > ceiling).then_some((
-                    it.object_id,
-                    it.item_id,
-                    it.enchant_level,
-                    ceiling,
-                    it.count,
-                ))
-            })
+            .filter(|it| is_over_enchanted(world, it.item_id, it.enchant_level))
+            .map(|it| (it.object_id, it.item_id, it.enchant_level, it.count))
             .collect()
     };
     if offenders.is_empty() {
         return;
     }
-    for (object_id, item_id, enchant, ceiling, count) in &offenders {
+    for (object_id, item_id, enchant, count) in &offenders {
         tracing::info!(
-            "Over-enchanted (+{enchant}) item {item_id} (ceiling {ceiling}) removed from player {player}"
+            "Over-enchanted (+{enchant}) item {item_id} has been removed from player {player}"
         );
         crate::game_loop::items::destroy_item_by_object_id(world, player, *object_id, *count);
     }
-    let punishment = world.cfg.character.over_enchant_punishment;
-    if punishment != crate::model::punishment::IllegalActionPunishment::None {
-        crate::game_loop::moderation::punishment::handle_illegal_player_action(
-            world,
-            player,
-            "has over-enchanted items.",
-            punishment,
-        );
+    punish_over_enchant(world, player);
+}
+
+/// `UseItem`'s over-enchant check, inside the equipable branch: an item past
+/// its ceiling is destroyed instead of used, and the use stops there whether
+/// or not a punishment is configured. Returns whether it fired.
+pub(crate) fn over_enchant_blocks_use(world: &mut World, player: i32, item_object_id: i32) -> bool {
+    if !over_enchant_applies(world, player) {
+        return false;
     }
+    let Some((item_id, enchant, count)) = world
+        .objects
+        .get_component::<Inventory>(&player)
+        .and_then(|inv| inv.by_object_id(item_object_id))
+        .map(|it| (it.item_id, it.enchant_level, it.count))
+    else {
+        return false;
+    };
+    if !is_over_enchanted(world, item_id, enchant) {
+        return false;
+    }
+    tracing::info!(
+        "Over-enchanted (+{enchant}) item {item_id} has been removed from player {player}"
+    );
+    crate::game_loop::items::destroy_item_by_object_id(world, player, item_object_id, count);
+    punish_over_enchant(world, player);
+    true
+}
+
+/// `OVER_ENCHANT_PROTECTION && !player.isGM()`.
+fn over_enchant_applies(world: &World, player: i32) -> bool {
+    world.cfg.character.over_enchant_protection
+        && !world
+            .objects
+            .get_component::<crate::model::Player>(&player)
+            .is_some_and(|p| p.is_gm(&world.data))
+}
+
+/// `item.isEquipable() && (…ceiling tests…)`.
+fn is_over_enchanted(world: &World, item_id: i32, enchant: i32) -> bool {
+    world
+        .data
+        .item_data
+        .get(item_id)
+        .is_some_and(|t| t.is_equipable() && world.data.enchant.is_over_enchanted(t, enchant))
+}
+
+/// The tail both Java call sites share: two `[Server]` lines, a 6 s banner,
+/// and `handleIllegalPlayerAction` — all skipped when the punishment is NONE.
+fn punish_over_enchant(world: &mut World, player: i32) {
+    let punishment = world.cfg.character.over_enchant_punishment;
+    if punishment == crate::model::punishment::IllegalActionPunishment::None {
+        return;
+    }
+    crate::game_loop::helpers::send_message_to_player(
+        world,
+        player,
+        "[Server]: You have over-enchanted items!",
+    );
+    crate::game_loop::helpers::send_message_to_player(
+        world,
+        player,
+        "[Server]: Respect our server rules.",
+    );
+    crate::game_loop::helpers::send_to_player(
+        world,
+        player,
+        crate::network::server_packets::ex_show_screen_message(
+            "You have over-enchanted items!",
+            2,
+            6000,
+        ),
+    );
+    crate::game_loop::moderation::punishment::handle_illegal_player_action(
+        world,
+        player,
+        "has over-enchanted items.",
+        punishment,
+    );
 }

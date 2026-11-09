@@ -293,30 +293,34 @@ fn the_enchant_blacklist_vetoes_an_otherwise_enchantable_item() {
     assert!(c.enchant_black_list.binary_search(&57).is_err(), "adena");
 }
 
-/// **The deviation.** Java infers the three ceilings from enchant-group names;
-/// this dist names no accessory group, so retail leaves the accessory ceiling
-/// at 0 and destroys every enchanted ring/earring/necklace on login. The port
-/// reads a derived 0 as "no group data" instead. See
-/// `docs/CUSTOM_DIST_DEVIATIONS.md`.
+/// Java infers the three ceilings from enchant-group names, takes the armour
+/// one for accessories when no accessory group matched, then adds 1 to each.
+/// On Essence: FIGHTER_WEAPON_GROUP tops out at +15, ARMOR_GROUP and
+/// D_C_B_A_ACCESSORIES at +9 — so 16, 10 and 10.
 #[test]
-fn the_accessory_ceiling_is_absent_on_this_dist_and_is_not_read_as_zero() {
-    use crate::data::item_data::{TYPE2_ACCESSORY, TYPE2_SHIELD_ARMOR, TYPE2_WEAPON};
+fn the_enchant_ceilings_derive_from_the_group_names_plus_one() {
+    use crate::data::item_data::{TYPE2_ACCESSORY, TYPE2_SHIELD_ARMOR, kinds::ItemKind};
     let e = &dist::game_data().enchant;
-    assert_eq!(e.max_weapon_enchant, 29, "derived from the WEAPON groups");
-    assert_eq!(e.max_armor_enchant, 29, "derived from the ARMOR groups");
+    assert_eq!(e.max_weapon_enchant, 16, "derived from the WEAPON groups");
+    assert_eq!(e.max_armor_enchant, 10, "derived from the other groups");
     assert_eq!(
-        e.max_accessory_enchant, 0,
-        "no group name matches ACCESSORIES/RING/EARRING/NECK on this dist"
+        e.max_accessory_enchant, 10,
+        "derived from ACCESSORIES/RING/EARRING/NECK"
     );
 
-    assert_eq!(e.max_enchant_for_type2(TYPE2_WEAPON), Some(29));
-    assert_eq!(e.max_enchant_for_type2(TYPE2_SHIELD_ARMOR), Some(29));
-    assert_eq!(
-        e.max_enchant_for_type2(TYPE2_ACCESSORY),
-        None,
-        "a derived 0 is absent data, not a ceiling of zero — reading it as \
-         zero would destroy every enchanted accessory on the server"
-    );
+    let mut t = dist::items().get(2).expect("Long Sword").clone();
+    assert_eq!(t.kind, ItemKind::Weapon);
+    assert!(!e.is_over_enchanted(&t, 16));
+    assert!(e.is_over_enchanted(&t, 17));
+    t.kind = ItemKind::Armor;
+    t.type2 = TYPE2_ACCESSORY;
+    assert!(!e.is_over_enchanted(&t, 10));
+    assert!(e.is_over_enchanted(&t, 11));
+    t.type2 = TYPE2_SHIELD_ARMOR;
+    assert!(e.is_over_enchanted(&t, 11));
+    // An armour template with any other type2 still takes the armour ceiling.
+    t.type2 = 5;
+    assert!(e.is_over_enchanted(&t, 11));
 }
 
 // ---------------------------------------------------------------------------
@@ -466,7 +470,7 @@ fn the_over_enchant_sweep_destroys_only_the_offending_instance() {
     // A real equipable weapon (type2 = WEAPON). `combat_test_world` carries no
     // enchant groups, so set the ceiling directly — the *derivation* from
     // `EnchantItemGroups.xml` is pinned by
-    // `the_accessory_ceiling_is_absent_on_this_dist_and_is_not_read_as_zero`.
+    // `the_enchant_ceilings_derive_from_the_group_names_plus_one`.
     const SWORD: i32 = 2; // Long Sword
     let ceiling = 29;
     world.data.enchant.max_weapon_enchant = ceiling;
@@ -500,6 +504,39 @@ fn the_over_enchant_sweep_destroys_only_the_offending_instance() {
         inv.by_object_id(9_000_002).is_some(),
         "its plain duplicate — same item id — must survive"
     );
+}
+
+/// `UseItem` runs the same test on the item being used: one past the ceiling
+/// is destroyed instead of equipped, and one at the ceiling goes on.
+#[test]
+fn using_an_over_enchanted_item_destroys_it_instead() {
+    use crate::model::inventory::Inventory;
+
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    world.data.item_data = dist::items_owned();
+    world.cfg.character.over_enchant_punishment =
+        crate::model::punishment::IllegalActionPunishment::None;
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    const SWORD: i32 = 2; // Long Sword
+    world.data.enchant.max_weapon_enchant = 16;
+    {
+        let World { data, objects, .. } = &mut world;
+        let inv = objects
+            .get_component_mut::<Inventory>(&3001)
+            .expect("inventory");
+        inv.add_item(&data.item_data, 9_000_001, SWORD, 1);
+        inv.add_item(&data.item_data, 9_000_002, SWORD, 1);
+        inv.set_enchant_level(9_000_001, 17);
+        inv.set_enchant_level(9_000_002, 16);
+    }
+
+    on_packet(&mut world, 1, use_item_packet(9_000_001));
+    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    assert!(inv.by_object_id(9_000_001).is_none(), "+17 is destroyed");
+
+    on_packet(&mut world, 1, use_item_packet(9_000_002));
+    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    assert!(inv.paperdoll_slot_of(9_000_002).is_some(), "+16 is worn");
 }
 
 // ---------------------------------------------------------------------------

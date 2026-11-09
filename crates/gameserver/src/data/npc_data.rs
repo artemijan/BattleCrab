@@ -1294,44 +1294,39 @@ mod tests {
     #[test]
     fn loads_real_dist_files() {
         let data = dist::npcs();
-        // Java startup: "NpcData: Loaded ~13k NPCs" — pin a floor, not the
-        // exact count, so datapack tweaks don't churn the test.
-        assert!(
-            data.len() > 10_000,
-            "expected >10k NPC templates, got {}",
-            data.len()
-        );
+        // 9861 retail templates plus the 25 in `stats/npcs/custom`
+        // (`CustomNpcData = True`), counted from the Essence XML.
+        assert_eq!(data.len(), 9886);
 
-        // Thomas D. Turkey (id 100) — the first template in 00100-00199.xml,
-        // hand-checked against the XML.
-        let t = data.get(100).expect("npc 100");
-        assert_eq!(t.name, "Thomas D. Turkey");
-        assert_eq!(t.level, 80);
+        // Agathion Uthanka (1533), the lowest id in the Essence datapack,
+        // hand-checked against 01500-01599.xml.
+        let t = data.get(1533).expect("npc 1533");
+        assert_eq!(t.name, "Agathion Uthanka");
+        assert_eq!(t.level, 55);
         assert_eq!(t.type_name, "Folk");
-        assert_eq!(t.base_hp_max, 3290.0);
+        assert_eq!(t.base_hp_max, 1673.0);
         assert_eq!(t.base_p_atk_spd, 253);
-        assert_eq!(t.base_run_spd, 160.0);
-        assert_eq!(t.collision_radius, 25.0);
-        assert_eq!(t.collision_height, 35.0);
-        assert_eq!(t.aggro_range, 300);
+        assert_eq!(t.base_run_spd, 180.0);
+        assert_eq!(t.collision_radius, 5.0);
+        assert_eq!(t.collision_height, 3.75);
+        assert_eq!(t.aggro_range, 0);
         assert!(!t.is_monster());
 
         // Elemental <attribute><defence fire=…/> must not clobber base_p_def.
-        assert_eq!(t.base_p_def, 341.375);
-        assert_eq!(t.base_m_def, 249.80341);
+        assert_eq!(t.base_p_def, 223.6362);
+        assert_eq!(t.base_m_def, 163.64727);
 
         // Npc 1594 carried this dist's only escaped attributes on Interlude
-        // (`Singer &amp; Dancer`); Salvation spells the name out, so no npc
-        // attribute here needs unescaping any more.
+        // (`Singer &amp; Dancer`); Essence spells the name out.
         let agathion = data.get(1594).expect("npc 1594");
-        assert_eq!(agathion.name, "Singer and Dancer Agathion");
+        assert_eq!(agathion.name, "Agathion Singer and Dancer");
 
-        // A real monster: npc 20001 (unnamed on Salvation).
+        // A real monster: Gremlin (20001).
         let g = data.get(20001).expect("npc 20001");
         assert!(g.is_monster());
         assert!(g.is_attackable_class());
-        // <attack random="30" critical="4"> feed the G9 combat formulas.
-        assert_eq!(g.base_rnd_dam, 30);
+        // <attack random="10" critical="4"> feed the G9 combat formulas.
+        assert_eq!(g.base_rnd_dam, 10);
         assert_eq!(g.base_crit_rate, 4.0);
 
         // Starting-village Gremlin (18342): has aggroRange 450 but no
@@ -1340,35 +1335,41 @@ mod tests {
         let sg = data.get(18342).expect("npc 18342");
         assert_eq!(sg.aggro_range, 450);
         assert!(!sg.is_aggressive);
-        // Gora Werewolf (20012) is the first mob with isAggressive="true".
+        // White Werewolf (20012) carries isAggressive="true".
         assert!(data.get(20012).expect("npc 20012").is_aggressive);
 
-        // Goblin (20003): drop list + aggro range, hand-checked from the XML.
+        // Goblin (20003): aggro range and grouped drops, hand-checked from the
+        // XML — a 70% group holding adena, then a 0.0464% group of 12 items.
+        // Essence has no ungrouped death lines and no spoil list here.
         let goblin = data.get(20003).expect("npc 20003");
         assert_eq!(goblin.aggro_range, 450);
         assert!(!goblin.is_aggressive);
-        assert_eq!(goblin.drop_list_death.len(), 11);
-        let adena = goblin
-            .drop_list_death
+        assert!(goblin.drop_list_death.is_empty());
+        assert!(goblin.drop_list_spoil.is_empty());
+        let groups: Vec<(f64, usize)> = goblin
+            .drop_groups
             .iter()
-            .find(|d| d.item_id == 57)
-            .expect("adena line");
+            .map(|g| (g.chance, g.items.len()))
+            .collect();
+        assert_eq!(groups, vec![(70.0, 1), (0.0464, 12)]);
+        let adena = goblin.drop_groups[0].items[0];
+        assert_eq!(adena.item_id, 57);
         assert_eq!((adena.min, adena.max), (1, 1));
-        assert_eq!(adena.chance, 70.0);
-        assert!(goblin.drop_groups.is_empty());
-        // <spoil> lines land in `drop_list_spoil` (Goblin 20003: Magic Ring
-        // 11.41%, Recipe: Broadsword 0.3%) — a separate list from the 11
-        // `<drop>` lines.
-        assert_eq!(goblin.drop_list_spoil.len(), 2);
-        let magic_ring = goblin
+        assert_eq!(adena.chance, 100.0);
+
+        // <spoil> lines land in `drop_list_spoil`: Mastie (34192) is one of
+        // the two Essence templates with one, three items.
+        let mastie = data.get(34192).expect("npc 34192");
+        assert_eq!(mastie.drop_list_spoil.len(), 3);
+        let resources = mastie
             .drop_list_spoil
             .iter()
-            .find(|d| d.item_id == 116)
-            .expect("spoil Magic Ring");
-        assert_eq!(magic_ring.chance, 11.41);
+            .find(|d| d.item_id == 92999)
+            .expect("spoil Old High-grade Resources");
+        assert_eq!(resources.chance, 84.57082);
 
-        // <corpseTime> element text (npc 103, Holiday Santa); absent = None.
-        assert_eq!(data.get(103).unwrap().corpse_time, Some(3));
+        // <corpseTime> element text (18016 Treasure Chest); absent = None.
+        assert_eq!(data.get(18016).unwrap().corpse_time, Some(3));
         assert_eq!(g.corpse_time, None);
 
         // getTemplateByName (admin spawn "Id/Name" input): case-insensitive
@@ -1399,33 +1400,48 @@ mod tests {
             lvl1.windows(2).all(|w| w[0].id <= w[1].id),
             "monsters_of_level sorted by id"
         );
-        // Folk 100 (Thomas D. Turkey) is not a monster of any level.
-        assert!(!data.monsters_of_level(80).iter().any(|t| t.id == 100));
+        // Folk 1533 (Agathion Uthanka) is not a monster of any level.
+        assert!(!data.monsters_of_level(55).iter().any(|t| t.id == 1533));
 
         // getAllNpcStartingWith (A–Z letter buttons): Folk type + name prefix.
-        let t_folk = data.folk_starting_with("T");
+        let a_folk = data.folk_starting_with("A");
         assert!(
-            t_folk.iter().any(|t| t.id == 100),
-            "Thomas D. Turkey should list under 'T'"
+            a_folk.iter().any(|t| t.id == 1533),
+            "Agathion Uthanka should list under 'A'"
         );
         assert!(
-            t_folk
+            a_folk
                 .iter()
-                .all(|t| t.type_name.eq_ignore_ascii_case("Folk") && t.name.starts_with('T'))
+                .all(|t| t.type_name.eq_ignore_ascii_case("Folk") && t.name.starts_with('A'))
         );
     }
 
-    /// The one dist file with `<group chance>` drops (29000-29099.xml).
-    /// Scarlet van Halisha (29047) is its first grouped npc: 19 groups, the
-    /// first `<group chance="30">` holding one item.
+    /// Essence puts every death drop in a `<group chance>`. Kernon (25054)
+    /// has nine groups, the first `<group chance="15">` holding 15 items.
     #[test]
     fn grouped_drops_parse() {
         let data = dist::npcs();
-        let t = data.get(29047).expect("npc 29047");
-        assert_eq!(t.drop_groups.len(), 19);
-        let group = &t.drop_groups[0];
-        assert_eq!(group.chance, 30.0);
-        assert_eq!(group.items.len(), 1);
+        let t = data.get(25054).expect("npc 25054");
+        let groups: Vec<(f64, usize)> = t
+            .drop_groups
+            .iter()
+            .map(|g| (g.chance, g.items.len()))
+            .collect();
+        assert_eq!(
+            groups,
+            vec![
+                (15.0, 15),
+                (100.0, 13),
+                (2.0, 1),
+                (0.5, 1),
+                (0.25, 1),
+                (0.125, 1),
+                (1.25, 6),
+                (100.0, 4),
+                (8.0, 3)
+            ]
+        );
+        assert_eq!(t.drop_list_fortune.len(), 3);
     }
 
     /// `<fortune>` items land in their own list, not in the death drops.
@@ -1534,16 +1550,26 @@ mod tests {
             !index.contains_key(&57),
             "adena excluded from the drop index"
         );
-        // Goblin (20003) spoils Magic Ring (116) — a spoil entry maps back to it.
-        let ring = index.get(&116).expect("Magic Ring indexed");
-        let goblin_spoil = ring
+        // Goblin (20003) drops Short Bow (13) at 43.258% inside its 0.0464%
+        // group: the index folds the group chance in.
+        let bow = index.get(&13).expect("Short Bow indexed");
+        let goblin = bow
             .iter()
-            .find(|d| d.npc_id == 20003 && d.is_spoil)
-            .expect("goblin spoils Magic Ring");
-        assert_eq!(goblin_spoil.npc_level, data.get(20003).unwrap().level);
+            .find(|d| d.npc_id == 20003 && !d.is_spoil)
+            .expect("goblin drops Short Bow");
+        assert_eq!(goblin.chance, 43.258 * (0.0464 / 100.0));
+        assert_eq!(goblin.npc_level, 5);
+        // Mastie (34192) spoils Old High-grade Resources (92999).
+        assert!(
+            index
+                .get(&92999)
+                .expect("resources indexed")
+                .iter()
+                .any(|d| d.npc_id == 34192 && d.is_spoil && d.chance == 84.57082)
+        );
         // Each item's list is sorted by NPC level (ascending).
         assert!(
-            ring.windows(2).all(|w| w[0].npc_level <= w[1].npc_level),
+            bow.windows(2).all(|w| w[0].npc_level <= w[1].npc_level),
             "sorted by level"
         );
         // Cached: a second call returns the same populated map.
@@ -1556,38 +1582,35 @@ mod tests {
     #[test]
     fn status_flags_parse() {
         let data = dist::npcs();
-        // Npc 101: <status attackable="false" canMove="false"/>.
-        let t = data.get(101).expect("npc 101");
+        // Npc 17006: <status attackable="false" canMove="false"/>.
+        let t = data.get(17006).expect("npc 17006");
         assert!(!t.attackable);
         assert!(!t.can_move);
+        assert!(data.get(1533).unwrap().can_move);
     }
 
     /// An NPC whose `<parameters>` nests `<minions><npc .../></minions>` must
     /// still parse fully: the minion references are not templates, so they must
     /// not overwrite the parent's `cur` (which used to swallow the parent's
     /// whole body — stats *and* the `<dropLists>` that follow `<parameters>`).
-    /// Raid boss 3404 (Tracker Captain Sharuk) declares minions 3405/3406 then
-    /// a 24-line `<drop>` list.
+    /// Raid boss Kernon (25054) declares minions 25055/25056 then nine drop
+    /// groups.
     #[test]
     fn npc_with_nested_minions_keeps_its_body_and_drops() {
         let data = dist::npcs();
 
         let boss = data
-            .get(3404)
-            .expect("npc 3404 must load despite nested minions");
+            .get(25054)
+            .expect("npc 25054 must load despite nested minions");
         assert_eq!(boss.type_name, "RaidBoss");
-        assert_eq!(boss.level, 23);
-        assert_eq!(boss.drop_list_death.len(), 24, "all 24 death drops parsed");
-        assert!(
-            boss.drop_list_death.iter().any(|d| d.item_id == 955),
-            "D-grade enchant scroll drop"
-        );
+        assert_eq!(boss.level, 90);
+        assert_eq!(boss.drop_groups.len(), 9, "all nine drop groups parsed");
 
-        // The minion ref must not have created/corrupted 3405: its own later
-        // `<npc>` block is the real definition (a level-22 Monster).
-        let minion = data.get(3405).expect("npc 3405 real block");
+        // The minion ref must not have created/corrupted 25055: its own later
+        // `<npc>` block is the real definition (a level-90 Monster).
+        let minion = data.get(25055).expect("npc 25055 real block");
         assert_eq!(minion.type_name, "Monster");
-        assert_eq!(minion.level, 22);
+        assert_eq!(minion.level, 90);
     }
 }
 
@@ -1602,15 +1625,15 @@ mod clan_tests {
         let leaders = data.all().filter(|t| !t.minions.is_empty()).count();
         let entries: usize = data.all().map(|t| t.minions.len()).sum();
         println!("MINION LEADERS={leaders} ENTRIES={entries}");
-        // 527 NPCs carry `<parameters><minions>` blocks, some declaring
+        // 218 NPCs carry `<parameters><minions>` blocks, some declaring
         // several groups each. The entry count is the check that matters:
-        // every one of the 1142 `<npc>` rows is captured.
-        assert_eq!(leaders, 527, "expected the dist's 527 minion-leading NPCs");
-        assert_eq!(entries, 1142, "expected the dist's 1142 minion entries");
+        // every one of the 410 `<npc>` rows is captured.
+        assert_eq!(leaders, 218, "expected the dist's 218 minion-leading NPCs");
+        assert_eq!(entries, 410, "expected the dist's 410 minion entries");
 
-        // Tracker Captain Sharuk 3404 declares 3402 x3 and 3403 x1.
-        let boss = data.get(3404).expect("3404 loads");
-        assert!(!boss.minions.is_empty(), "3404 must carry its escort");
+        // Kernon 25054 declares 25055 x1 and 25056 x4.
+        let boss = data.get(25054).expect("25054 loads");
+        assert_eq!(boss.minions.len(), 2, "25054 must carry its escort");
     }
 
     /// The `<clanList>` parse, against the real datapack — a fixture would
@@ -1626,10 +1649,10 @@ mod clan_tests {
             .count();
         println!("CLANS={with_clans} GUARDS={guards} IGNORES={ignores}");
         assert!(
-            with_clans > 2000,
-            "expected thousands of faction NPCs, got {with_clans}"
+            with_clans > 1500,
+            "expected ~1650 faction NPCs, got {with_clans}"
         );
-        assert!(guards > 100, "expected ~186 Guard templates, got {guards}");
+        assert!(guards > 100, "expected ~150 Guard templates, got {guards}");
         assert!(
             ignores > 0,
             "expected some ignoreNpcId lists, got {ignores}"

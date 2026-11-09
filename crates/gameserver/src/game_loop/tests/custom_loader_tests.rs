@@ -34,7 +34,7 @@ fn the_custom_npc_directory_is_loaded() {
         "Kadmos must be reachable through //spawn"
     );
     // …and the main tree is still there.
-    assert!(npcs.get(31324).is_some(), "a retail NPC still loads");
+    assert!(npcs.get(1533).is_some(), "a retail NPC still loads");
 }
 
 /// `CustomNpcData = False` leaves the retail tree intact and drops only the
@@ -46,7 +46,7 @@ fn custom_npc_data_off_drops_only_the_overlay() {
         off.get(TVT_MANAGER).is_none(),
         "the overlay is gone with the key off"
     );
-    assert!(off.get(31324).is_some(), "the retail tree is untouched");
+    assert!(off.get(1533).is_some(), "the retail tree is untouched");
 }
 
 /// `CustomSkillsLoad` — one file here, and it belongs to the same event as the
