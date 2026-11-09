@@ -6594,8 +6594,29 @@ re-runs the census line it closes):
        The dist enables Giran and Goddard only.
      - The HUD's running countdown now reads the castle date (which no
        longer rolls at start), so `Siege.siege_date_at_start` is gone.
-   - Next: 10a-6 `Custom/Timeline.ini` (`TimelineManager` and its web
-     server, on by default).
+   - 10a-6. Done (E13.10a-6, 2026-11-09): `Custom/Timeline.ini`
+     (`config::timeline`, on in the dist on port 8090).
+     - `TimelineManager` lives in `game_loop::upkeep::timeline`. It holds
+       the registered events: `LongTimeEvent`s still to end, and
+       `SevenSignsDungeons`' daily 22:00 for two hours. It also reads
+       grand-boss respawns, raid respawns (a new
+       `World.boss_respawn_times`, Java's
+       `DatabaseSpawnManager._storedInfo`, kept by boot and the
+       alive/death writes), castle sieges for `SiegeLength`, and the
+       Olympiad's competition days.
+     - `TimelineWebServer` is `network::web::timeline`, a tokio listener
+       started after the game port. Routes: `/`, `/timeline` and
+       `/timeline/` serve the HTML strip (two lanes by category priority,
+       60 s refresh); `/timeline/events.json` serves the days from today;
+       other paths get 404 and other methods 405. Each request asks the
+       game thread through `GameEvent::Timeline` and gets back the body
+       it renders.
+     - Differences: days and hours are UTC (the port's clock), not the
+       server's zone; one request per connection (no keep-alive).
+   - 10a is complete: all twelve config files are read or documented as
+     inert. Next: 10b, the config-key census (keys of the loaded files
+     that no reader uses), then 10c, the server-packet census (Essence
+     `ServerPackets` against the port's writers).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

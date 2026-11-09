@@ -33,6 +33,8 @@ pub enum GameEvent {
     /// client (`docs/MONITORING.md` §10). Answered from the game thread, which
     /// owns the sessions.
     Monitor(MonitorRequest),
+    /// The timeline web server asking for a page (`network::web::timeline`).
+    Timeline(crate::network::web::timeline::TimelineRequest),
 }
 
 /// What the monitor channel asks of the game thread.

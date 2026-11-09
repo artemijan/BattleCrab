@@ -503,6 +503,7 @@ impl EventLabel {
             // A dashboard request, not a service; counted with the network
             // events since it arrives over a socket like they do.
             GameEvent::Monitor(_) => EventLabel::Net("monitor"),
+            GameEvent::Timeline(_) => EventLabel::Net("timeline"),
         }
     }
 

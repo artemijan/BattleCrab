@@ -455,6 +455,15 @@ pub(crate) fn init_one(world: &mut World, ev: LongTimeEvent, now: i64) -> usize 
             destroy_items_on_end(world, idx);
             info!("Event {name} has passed... Ignored ");
         }
+        if end > now {
+            crate::game_loop::upkeep::timeline::register_event(
+                world,
+                &name,
+                crate::game_loop::upkeep::timeline::CATEGORY_EVENT,
+                start,
+                end,
+            );
+        }
     }
     idx
 }

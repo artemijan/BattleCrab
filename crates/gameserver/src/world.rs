@@ -358,6 +358,11 @@ pub struct World {
     /// npc id → its `dbSave` spawn definition, for the death/respawn writes
     /// (Java's `DBSpawnManager._spawns`).
     pub boss_spawn_refs: HashMap<i32, (usize, usize, usize)>,
+    /// npc id → its stored `respawnTime` (epoch millis, 0 while alive):
+    /// `DatabaseSpawnManager._storedInfo`, which the timeline reads.
+    pub boss_respawn_times: HashMap<i32, i64>,
+    /// `TimelineManager`'s registered events.
+    pub timeline: crate::game_loop::upkeep::timeline::TimelineState,
     /// `AdminSkill.adminSkills`: the skill set `//get_skills` saved, one slot
     /// for the whole server (Java's field is `static`).
     pub admin_saved_skills: Option<Vec<(i32, i32)>>,
@@ -953,6 +958,8 @@ impl World {
             minions_placed: 0,
             pending_boss_spawns: Vec::new(),
             boss_spawn_refs: HashMap::new(),
+            boss_respawn_times: HashMap::new(),
+            timeline: Default::default(),
             admin_saved_skills: None,
             spawn_table: Default::default(),
             door_regions: HashMap::new(),

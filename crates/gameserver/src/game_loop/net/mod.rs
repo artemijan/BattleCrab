@@ -43,6 +43,7 @@ pub(crate) fn handle_game_event(world: &mut World, event: GameEvent) {
         GameEvent::Db(e) => handle_db_event(world, e),
         GameEvent::Path(e) => super::space::position::handle_path_result(world, e),
         GameEvent::Monitor(request) => clients::answer(world, request),
+        GameEvent::Timeline(request) => super::upkeep::timeline::answer(world, request),
     }
 }
 

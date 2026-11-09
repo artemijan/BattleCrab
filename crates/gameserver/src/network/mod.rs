@@ -16,6 +16,7 @@ pub mod masks;
 pub mod server_packets;
 pub mod trade;
 pub mod user_info;
+pub mod web;
 
 pub use connection_state::ConnectionState;
 

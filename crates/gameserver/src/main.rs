@@ -236,6 +236,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             Some(rx)
         },
     );
+    let timeline_tx = events_tx.clone();
     let path_event_tx = gameserver::geo::worker::PathEventTx(events_tx);
     let (link_tx, link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, db_cmd_rx) = tokio::sync::mpsc::unbounded_channel::<DbCommand>();
@@ -350,6 +351,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
     tokio::spawn(connection::accept_loop(listener, net_tx, net_cfg, ban_db));
+    // `TimelineWebServer.getInstance().start()`.
+    if config.timeline.enabled {
+        tokio::spawn(gameserver::network::web::timeline::run(
+            config.timeline.clone(),
+            timeline_tx,
+        ));
+    }
 
     info!(
         "GameServer: started in {} seconds. Listening on {bind}. Max online users: {}.",

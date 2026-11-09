@@ -275,6 +275,16 @@ impl QuestScript for SevenSignsDungeons {
             ctx.add_spawn(npc_id, (x, y, z, 0), false, 0, 0);
         }
         schedule_next(ctx);
+        // Dungeons open 5 minutes after the 21:55 announcement and stay
+        // open for 2 hours.
+        crate::game_loop::upkeep::timeline::register_daily_event(
+            ctx.world,
+            "Seven Signs Dungeons (Catacombs)",
+            crate::game_loop::upkeep::timeline::CATEGORY_EVENT,
+            22,
+            0,
+            120,
+        );
     }
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
         match event {

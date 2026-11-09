@@ -56,6 +56,7 @@ pub(crate) fn resolve_boot(world: &mut World, rows: Vec<NpcRespawnRow>) {
                     ScheduledTask::BossRespawn { spawn_ref },
                 );
                 world.boss_spawn_refs.insert(npc_id, spawn_ref);
+                world.boss_respawn_times.insert(npc_id, r.respawn_time);
                 scheduled += 1;
             }
             // Alive (or due): place it, restoring stored vitals when we have them.
@@ -99,10 +100,11 @@ fn restore_vitals(world: &mut World, oid: i32, cur_hp: f64, cur_mp: f64) {
 
 /// `DBSpawnManager.updateStatus` for a living boss: `respawnTime = 0` plus its
 /// current vitals and position.
-pub(crate) fn persist_alive(world: &World, npc_id: i32, oid: i32) {
+pub(crate) fn persist_alive(world: &mut World, npc_id: i32, oid: i32) {
     let Some(pos) = maybe_position(world, oid) else {
         return;
     };
+    world.boss_respawn_times.insert(npc_id, 0);
     let (cur_hp, cur_mp) = world
         .objects
         .get_component::<Vitals>(&oid)
@@ -122,14 +124,21 @@ pub(crate) fn persist_alive(world: &World, npc_id: i32, oid: i32) {
 
 /// `DBSpawnManager.updateStatus` for a killed boss: bank the absolute time it's
 /// due back, so a restart in between doesn't reset the wait.
-pub(crate) fn persist_death_at(world: &World, npc_id: i32, pos: Position, respawn_delay_ms: i64) {
+pub(crate) fn persist_death_at(
+    world: &mut World,
+    npc_id: i32,
+    pos: Position,
+    respawn_delay_ms: i64,
+) {
+    let respawn_time = now_millis() + respawn_delay_ms;
+    world.boss_respawn_times.insert(npc_id, respawn_time);
     let _ = world.db.send(DbCommand::StoreNpcRespawn {
         npc_id,
         x: pos.x,
         y: pos.y,
         z: pos.z,
         heading: pos.heading,
-        respawn_time: now_millis() + respawn_delay_ms,
+        respawn_time,
         cur_hp: 0.0,
         cur_mp: 0.0,
     });

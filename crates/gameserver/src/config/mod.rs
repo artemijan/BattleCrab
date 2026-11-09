@@ -45,6 +45,7 @@ pub mod security;
 pub mod sell_buffs;
 pub mod server;
 pub mod siege;
+pub mod timeline;
 pub mod training_camp;
 pub mod vip;
 pub mod world_exchange;
@@ -91,6 +92,7 @@ pub use premium::PremiumConfig;
 pub use relic_system::RelicSystemConfig;
 pub use resurrect_by_payment::ResurrectByPaymentConfig;
 pub use sell_buffs::SellBuffsConfig;
+pub use timeline::TimelineConfig;
 pub use training_camp::TrainingCampConfig;
 pub use vip::VipSystemConfig;
 pub use world_exchange::WorldExchangeConfig;
@@ -170,6 +172,8 @@ pub struct CombatConfig {
     pub fort_siege: FortSiegeConfig,
     /// `Siege.ini`'s scalar keys and relics.
     pub siege: SiegeConfig,
+    /// `Custom/Timeline.ini`.
+    pub timeline: TimelineConfig,
     /// `Custom/ScreenWelcomeMessage.ini`.
     pub screen_welcome_message: ScreenWelcomeMessageConfig,
     /// `Custom/CustomDepositableItems.ini`.
@@ -281,6 +285,7 @@ pub struct Config {
     pub class_balance: ClassBalanceConfig,
     pub fort_siege: FortSiegeConfig,
     pub siege: SiegeConfig,
+    pub timeline: TimelineConfig,
     pub screen_welcome_message: ScreenWelcomeMessageConfig,
     pub custom_depositable_items: CustomDepositableItemsConfig,
     pub npc_stat_multipliers: NpcStatMultipliersConfig,
@@ -404,6 +409,7 @@ impl Config {
         let class_balance = ClassBalanceConfig::load_from(root);
         let fort_siege = FortSiegeConfig::load_from(root);
         let siege = SiegeConfig::load_from(root);
+        let timeline = TimelineConfig::load_from(root);
         let screen_welcome_message = ScreenWelcomeMessageConfig::load_from(root);
         let custom_depositable_items = CustomDepositableItemsConfig::load_from(root);
         let npc_stat_multipliers = NpcStatMultipliersConfig::load_from(root);
@@ -474,6 +480,7 @@ impl Config {
             class_balance,
             fort_siege,
             siege,
+            timeline,
             screen_welcome_message,
             custom_depositable_items,
             npc_stat_multipliers,
@@ -557,6 +564,7 @@ impl Config {
             class_balance: self.class_balance.clone(),
             fort_siege: self.fort_siege.clone(),
             siege: self.siege.clone(),
+            timeline: self.timeline.clone(),
             screen_welcome_message: self.screen_welcome_message.clone(),
             custom_depositable_items: self.custom_depositable_items.clone(),
             npc_stat_multipliers: self.npc_stat_multipliers.clone(),

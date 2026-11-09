@@ -267,6 +267,7 @@ mod target_reconsider_tests;
 mod teleport_cmds_tests;
 mod teleport_list_tests;
 mod timed_hunting_tests;
+mod timeline_tests;
 mod training_camp_tests;
 mod training_zone_tests;
 mod trait_damage_tests;
