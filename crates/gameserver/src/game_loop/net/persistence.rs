@@ -642,6 +642,12 @@ pub(crate) fn save_all_players(world: &mut World) {
         .for_each_mut::<&crate::model::Player>(|p| ids.push(p.object_id));
     let count = ids.len();
     for oid in ids {
+        // `Disconnection.of(player).storeAndDeleteWith(ServerClose)`.
+        if let Some(cid) = crate::game_loop::helpers::client_for_player(world, oid)
+            && let Some(session) = world.clients.get(&cid)
+        {
+            session.send(crate::network::server_packets::server_close());
+        }
         store_player_now(world, oid);
         // The shutdown's `deleteMe`.
         crate::game_loop::character::relics::store(world, oid);

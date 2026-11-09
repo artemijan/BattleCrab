@@ -432,8 +432,8 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
     // checked, whether or not this login goes on.
     let evicted = crate::game_loop::automation::offline_play::evict_on_select(world, chr.object_id);
     // Java `CharacterSelect`'s ban gate (G31): a BAN on the chosen char id /
-    // account / IP / HWID refuses entry — Java closes the connection
-    // (`ServerClose`), which this port does by dropping the session.
+    // account / IP / HWID refuses entry — Java `client.close(ServerClose)`:
+    // the packet goes out and dropping the session closes the socket.
     let hwid = world.hwids.get(&client_id).map(|h| h.mac_address.clone());
     if crate::game_loop::moderation::punishment::is_banned(
         world,
@@ -446,12 +446,16 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
             "GameLoop: refused banned character '{}' (account {account}) at select.",
             chr.name
         );
-        world.clients.remove(&client_id); // close(ServerClose)
+        if let Some(session) = world.clients.remove(&client_id) {
+            session.send(server_packets::server_close());
+        }
         return;
     }
     // "Selected character is banned (compatibility with previous versions)".
     if chr.access_level < 0 {
-        world.clients.remove(&client_id); // close(ServerClose)
+        if let Some(session) = world.clients.remove(&client_id) {
+            session.send(server_packets::server_close());
+        }
         return;
     }
     // The per-IP caps, for access levels below 100: the premium offline-play

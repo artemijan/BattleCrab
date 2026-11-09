@@ -7328,6 +7328,28 @@ re-runs the census line it closes):
        `squad_skills_are_learned_for_the_main_clan`.
      - Next: 10c-5d, `AgitDecoInfo`, `ServerClose`, `VehicleStarted`,
        `ChairSit`.
+   - 10c-5d. Done (E13.10c-5d, 2026-11-09). `ChairSit` and `ServerClose`.
+     - `ChairSit` (0xED: player id, static object id), from `useSit`: a
+       standing, unmounted player whose target is a type-1 static object (a
+       throne) within `INTERACTION_DISTANCE` 150 (2D) gets `ChairSit`, sits
+       down, then `ChairSit` goes to the region. Kept from Java: the player's
+       broadcast includes the player, who so receives it twice. The module
+       no longer lists the chair as unported.
+     - `ServerClose` (0x20, no body), at Java's three sites:
+       - Shutdown `disconnectAllCharacters`
+         (`storeAndDeleteWith(ServerClose)`): `save_all_players` sends it to
+         each online player's client before the store.
+       - `CharacterSelect`'s ban and negative access level refusals
+         (`client.close(ServerClose)`): sent before the session drops.
+       - `OfflineTraderTable.enteredOfflineMode`: replaces the `LogOutOk`
+         the port sent.
+     - Tests: `object_click_tests.rs`, `sitting_on_a_targeted_throne`;
+       ServerClose asserts added to `shutdown_saves_all_online_players`,
+       `character_select_refuses_a_banned_character` and
+       `a_logout_with_a_store_open_leaves_the_shop_behind`.
+     - Next: 10c-5e, `AgitDecoInfo` (`ResidenceFunction`, the
+       ClanHallManager script) and `VehicleStarted` (Boat/BoatAI), then
+       10c-6.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

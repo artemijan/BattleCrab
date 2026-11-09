@@ -179,6 +179,15 @@ pub mod wait_type {
 /// Port of `serverpackets/ChangeWaitType` (0x29) — tells every observing
 /// client to drop the character into (or out of) the fake-death pose. Carries
 /// the position so late-arriving observers place the body correctly.
+/// `ChairSit` (0xED): the player and the static object id it sits on.
+pub fn chair_sit(object_id: i32, static_object_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::CHAIR_SIT);
+    w.write_i32(object_id);
+    w.write_i32(static_object_id);
+    w.into_bytes()
+}
+
 pub fn change_wait_type(object_id: i32, move_type: i32, x: i32, y: i32, z: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::CHANGE_WAIT_TYPE);

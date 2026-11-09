@@ -292,3 +292,29 @@ fn a_gm_shift_click_on_a_static_object() {
         sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_CHANGE_MERCENARY_POSITIONS
     ));
 }
+
+/// `useSit` on a targeted throne within 150 sends `ChairSit` (to the player
+/// and again in the broadcast, which includes the player) and sits down;
+/// out of reach it is the ordinary sit.
+#[test]
+fn sitting_on_a_targeted_throne() {
+    use crate::game_loop::character::sit_stand;
+    let chair_sit = server_packets::chair_sit(ME, 17250001);
+
+    let (mut world, mut rx, throne) = static_world(1, 0);
+    click(&mut world, throne);
+    assert_eq!(target_of(&world), Some(throne));
+    drain(&mut rx);
+    sit_stand::handle_sit_stand(&mut world, ME);
+    let pkts = drain(&mut rx);
+    assert_eq!(pkts.iter().filter(|p| **p == chair_sit).count(), 2);
+    assert!(sit_stand::is_sitting(&world, ME));
+
+    let (mut world, mut rx, throne) = static_world(1, -600);
+    click(&mut world, throne);
+    drain(&mut rx);
+    sit_stand::handle_sit_stand(&mut world, ME);
+    let pkts = drain(&mut rx);
+    assert_eq!(count(&pkts, server_packets::opcodes::CHAIR_SIT), 0);
+    assert!(sit_stand::is_sitting(&world, ME));
+}

@@ -187,7 +187,7 @@ pub use collection::{
 };
 pub use combat::{
     AttackHit, DieOptions, DiePayment, SOCIAL_ACTION_LEVEL_UP, attack, auto_attack_start,
-    auto_attack_stop, change_wait_type, damage_pop_up, dice, die, ex_ask_couple_action,
+    auto_attack_stop, chair_sit, change_wait_type, damage_pop_up, dice, die, ex_ask_couple_action,
     ex_damage_pop_up, ex_die_info, ex_duel_ask_start, ex_duel_end, ex_duel_ready, ex_duel_start,
     ex_duel_update_user_info, ex_field_die_limit_time, ex_magic_attack_info, magic_attack_info,
     revive, social_action, wait_type,
@@ -286,7 +286,7 @@ pub use lobby::{
     CharSelectCtx, char_create_fail, char_create_ok, char_delete_fail, char_delete_success,
     char_selected, char_selection_info, ex_is_char_name_creatable, key_packet,
     key_packet_server_type, leave_world, login_fail, login_success, net_ping,
-    new_character_success, restart_response,
+    new_character_success, restart_response, server_close,
 };
 pub use lucky_game::{ex_betting_lucky_game_result, ex_start_lucky_game};
 pub use mable_game::{

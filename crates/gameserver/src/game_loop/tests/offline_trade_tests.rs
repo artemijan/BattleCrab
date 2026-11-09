@@ -60,14 +60,26 @@ fn open_sell_store(world: &mut World, oid: i32, item_object_id: i32, count: i64,
 fn a_logout_with_a_store_open_leaves_the_shop_behind() {
     let (mut world, _db_tx, mut db_rx, mut link_rx) = test_world();
     enable_offline(&mut world);
-    let _rx = ingame_player(&mut world, 1, 5001, 100, 200, 0);
+    let mut rx = ingame_player(&mut world, 1, 5001, 100, 200, 0);
     // The fixture doesn't register the account the way `AuthLogin` does; the
     // logout notice is keyed off that registration.
     world.login.accounts_in_gameserver.insert("bob".into(), 1);
     open_sell_store(&mut world, 5001, 4242, 3, 100);
     drain_db(&mut db_rx);
+    while rx.try_recv().is_ok() {}
 
     handle_logout(&mut world, 1);
+
+    // Java `client.close(ServerClose)`, not the ordinary LogOutOk.
+    let out: Vec<_> = std::iter::from_fn(|| rx.try_recv().ok()).collect();
+    assert!(
+        out.iter().any(|p| *p == server_packets::server_close()),
+        "ServerClose"
+    );
+    assert!(
+        !out.iter()
+            .any(|p| p[0] == server_packets::opcodes::LOG_OUT_OK)
+    );
 
     assert!(
         world.clients.get(&1).is_none(),

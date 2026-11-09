@@ -474,6 +474,15 @@ pub fn leave_world() -> Vec<u8> {
     w.into_bytes()
 }
 
+/// Java `ServerClose`: the bare "the server closed this connection" packet,
+/// sent at shutdown, on a refused (banned) character select and when a
+/// character goes into offline-trade mode.
+pub fn server_close() -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::SERVER_CLOSE);
+    w.into_bytes()
+}
+
 #[cfg(test)]
 mod tests {
     use super::lobby_active_id;

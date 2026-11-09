@@ -3,6 +3,7 @@
 pub const DELETE_OBJECT: u8 = 0x08;
 pub const NPC_INFO: u8 = 0x0C;
 pub const NPC_INFO_ABNORMAL_VISUAL_EFFECT: u8 = 0x4B;
+pub const CHAIR_SIT: u8 = 0xED;
 /// `SummonInfo` — a summon as seen by players **other than** its owner (the
 /// owner gets `PET_INFO`).
 pub const SUMMON_INFO: u8 = 0x8B;
@@ -38,6 +39,8 @@ pub const SYSTEM_MESSAGE: u8 = 0x62;
 pub const CONFIRM_DLG: u8 = 0xF3;
 pub const RESTART_RESPONSE: u8 = 0x71;
 pub const LOG_OUT_OK: u8 = 0x84;
+/// Java `ServerClose` (`SERVER_CLOSE`).
+pub const SERVER_CLOSE: u8 = 0x20;
 pub const SETUP_GAUGE: u8 = 0x6B;
 pub const SKILL_COOL_TIME: u8 = 0xC7;
 pub const HENNA_ITEM_INFO: u8 = 0xE4;

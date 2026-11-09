@@ -383,9 +383,11 @@ fn character_select_refuses_a_banned_character() {
     w.write_i32(0); // slot
     handle_character_select(&mut world, 1, &w.into_bytes());
 
-    assert!(
-        out_rx.try_recv().is_err(),
-        "no CharSelected for a banned character"
+    let out: Vec<_> = std::iter::from_fn(|| out_rx.try_recv().ok()).collect();
+    assert_eq!(
+        out,
+        vec![server_packets::server_close()],
+        "only ServerClose, no CharSelected for a banned character"
     );
     assert!(world.clients.get(&1).is_none(), "connection closed");
 }

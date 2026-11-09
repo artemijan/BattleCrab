@@ -258,7 +258,7 @@ pub(super) fn item_shift_click(world: &World, client_id: u32, item_oid: i32) {
 }
 
 /// The static object's template (`StaticObjects.xml` row).
-fn static_template(
+pub(crate) fn static_template(
     world: &World,
     static_oid: i32,
 ) -> Option<&crate::data::static_object_data::StaticObjectTemplate> {

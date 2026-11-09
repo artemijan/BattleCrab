@@ -127,15 +127,22 @@ fn duplicate_account_login_is_rejected() {
 #[test]
 fn shutdown_saves_all_online_players() {
     let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
-    let _o1 = ingame_player(&mut world, 1, 5001, 100, 200, 0);
+    let mut o1 = ingame_player(&mut world, 1, 5001, 100, 200, 0);
     let _o2 = ingame_player(&mut world, 2, 5002, 300, 400, 0);
     {
         let p = world.objects.get_component_mut::<Player>(&5001).unwrap();
         p.level = 7;
         p.exp = 9999;
     }
+    while o1.try_recv().is_ok() {}
 
     save_all_players(&mut world);
+
+    // `Disconnection.of(player).storeAndDeleteWith(ServerClose)`.
+    assert_eq!(
+        o1.try_recv().unwrap().to_vec(),
+        server_packets::server_close()
+    );
 
     // A StorePlayer snapshot per online player (ECS iteration order isn't
     // fixed, so collect by object id).

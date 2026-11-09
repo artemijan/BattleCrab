@@ -138,7 +138,7 @@ pub(crate) fn enter_offline_mode(world: &mut World, client_id: u32) -> bool {
     // `client.close(ServerClose)` + `setDetached(true)`: dropping the session
     // flushes the queued packet and closes the socket. The player entity stays.
     if let Some(ClientSession::InGame(s)) = world.clients.remove(&client_id) {
-        s.send(sp::leave_world());
+        s.send(sp::server_close());
     }
     // The account is no longer *playing*, so the login server must be told —
     // Java `GameClient.onDisconnection` sends the logout even in offline mode.
