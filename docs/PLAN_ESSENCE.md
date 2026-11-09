@@ -7012,6 +7012,30 @@ re-runs the census line it closes):
      - The zone tests carried the Salvation counts; they assert this
        datapack's census now.
      - Next: 10c.
+   - 10c. The server-packet census (2026-11-09). Java sends 706 opcodes
+     (a `serverpackets` class referenced outside its package); the port
+     writes 664, matched by opcode value. Of the rest:
+     - 10c-1, pets (`Summon`/`Pet`): `PetStatusUpdate`, `PetInventoryUpdate`,
+       `PetDelete`, `ExPetInfo`, `ExPartyPetWindowAdd`/`Update`/`Delete`.
+     - 10c-2, `EffectList`: `PartySpelled`, `ShortBuffStatusUpdate`.
+     - 10c-3, `Player`: `ExDieInfo`, `ExUserViewInfoParameter`,
+       `ExUserInfoAddPDefend`/`MDefend`, `ExChatBackGroundSettingNotification`,
+       `ExNewSkillToLearnByLevelUp` (`PlayableStat`).
+     - 10c-4, `Npc`: `NpcInfoAbnormalVisualEffect`, `ServerObjectInfo`
+       (also `WaterZone`, `Creature`), `ExShowChannelingEffect`.
+     - 10c-5, the rest that is reachable: `ExPrivateStoreBuyingResult`/
+       `SellingResult` (`TradeList`), `ExSubPledgeSkillAdd`,
+       `ExShowCreatePledge`, `ExNeedToChangeName`, `AgitDecoInfo`,
+       `ServerClose` (the port drops the session silently), `VehicleStarted`,
+       `ChairSit` (117 type-1 static objects ship).
+     - 10c-6, reachability to settle: the airships (`AirShipManager` loads,
+       7 packets), `ShowXMasSeal` (no item names `SpecialXMas`),
+       `ShopPreviewList` (no html links `Wear`), `ExBalthusEventJackpotUser`.
+       Already documented unreachable: `ExAlchemySkillList`,
+       `ExShowUpgradeSystemNormal` (GameAssistant).
+     - Planned elsewhere: the commission's 8 (item 5), the attribute
+       packets and `ApplyVariationOption` (item 4), `ExMentorAdd` (item 6).
+     - Next: 10c-1, the pet packets.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,
