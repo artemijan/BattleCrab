@@ -807,9 +807,9 @@ async fn load_item_reuses(db: &DatabaseConnection, owner_id: i32) -> Vec<ItemReu
 ///
 /// No expiry filtering happens here, unlike [`load_skill_reuses`]: a buff's
 /// `remaining_time` is relative and its countdown is frozen while the character
-/// is offline, so there is no elapsed time to compare against. Rows with a
-/// non-positive remaining time are dropped since they'd restore an
-/// already-dead buff.
+/// is offline, so there is no elapsed time to compare against. Java keeps
+/// rows with a non-positive remaining time too: they restore with the skill's
+/// own duration (a stored toggle comes back on).
 async fn load_skill_buffs(
     db: &DatabaseConnection,
     owner_id: i32,
@@ -824,12 +824,10 @@ async fn load_skill_buffs(
         .await
         .unwrap_or_default()
         .into_iter()
-        .filter_map(|row| {
-            (row.remaining_time > 0).then_some(SkillBuffRow {
-                skill_id: row.skill_id,
-                skill_level: row.skill_level,
-                remaining_time_secs: row.remaining_time,
-            })
+        .map(|row| SkillBuffRow {
+            skill_id: row.skill_id,
+            skill_level: row.skill_level,
+            remaining_time_secs: row.remaining_time,
         })
         .collect()
 }

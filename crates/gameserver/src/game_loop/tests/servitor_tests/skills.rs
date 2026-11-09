@@ -161,7 +161,7 @@ fn a_stat_buff_on_a_servitor_changes_its_stats() {
 
     let skill = servitor_wind_walk(1200);
     world.data.skill_data.insert_for_test(skill.clone());
-    effects::apply_continuous_effects(&mut world, OWNER, servitor, &skill, None);
+    effects::apply_continuous_effects(&mut world, OWNER, servitor, &skill, None, false);
 
     let after = world
         .objects
@@ -185,7 +185,7 @@ fn buffing_a_servitor_refreshes_its_client_info() {
     while rx.try_recv().is_ok() {} // drain the summon packets
 
     let skill = servitor_wind_walk(1200);
-    effects::apply_continuous_effects(&mut world, OWNER, servitor, &skill, None);
+    effects::apply_continuous_effects(&mut world, OWNER, servitor, &skill, None, false);
 
     // `PetInfo` is 0xB2 — the packet that carries the summon's speeds.
     let mut saw_pet_info = false;
@@ -308,7 +308,7 @@ fn a_servitors_buffs_survive_a_relog() {
     world.data.skill_data.insert_for_test(buff.clone());
 
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, summon_skill, 1200, 0, 0).unwrap();
-    effects::apply_continuous_effects(&mut world, OWNER, servitor, &buff, None);
+    effects::apply_continuous_effects(&mut world, OWNER, servitor, &buff, None, false);
     let buffed_speed = world
         .objects
         .get_component::<Speeds>(&servitor)
@@ -816,7 +816,7 @@ fn servitor_share_lends_the_owners_stats_to_the_servitor() {
     let p_atk = |world: &World, oid| combat(world, oid).p_atk;
     let (owner_before, servitor_before) = (p_atk(&world, OWNER), p_atk(&world, servitor));
 
-    effects::apply_continuous_effects(&mut world, OWNER, OWNER, &share, None);
+    effects::apply_continuous_effects(&mut world, OWNER, OWNER, &share, None, false);
     advance_ticks(&mut world, 2);
     assert!(has_buff(&world, OWNER, 1557));
     assert_eq!(p_atk(&world, OWNER), owner_before);
@@ -845,7 +845,7 @@ fn servitor_share_lends_the_owners_stats_to_the_servitor() {
         )],
         ..Default::default()
     };
-    effects::apply_continuous_effects(&mut world, OWNER, OWNER, &might, None);
+    effects::apply_continuous_effects(&mut world, OWNER, OWNER, &might, None, false);
     advance_ticks(&mut world, 2);
     let owner_now = p_atk(&world, OWNER);
     assert!(owner_now > owner_before);

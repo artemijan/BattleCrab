@@ -455,6 +455,11 @@ pub mod sm_ids {
     pub const ITEM_CREATION_IS_NOT_POSSIBLE_WHILE_ENGAGED_IN_A_TRADE: i16 = 1125;
     pub const YOUR_CASTING_HAS_BEEN_INTERRUPTED: i16 = 27;
     pub const YOU_USE_S1: i16 = 46;
+    /// `BuffInfo` start/finish messages.
+    pub const S1_HAS_WORN_OFF: i16 = 92;
+    pub const YOU_FEEL_THE_S1_EFFECT: i16 = 110;
+    pub const S1_HAS_BEEN_ABORTED: i16 = 335;
+    pub const THE_EFFECT_OF_S1_HAS_BEEN_REMOVED: i16 = 749;
     pub const S1_IS_NOT_AVAILABLE_REUSE: i16 = 48;
     pub const INVALID_TARGET: i16 = 109;
     pub const THAT_NAME_CANNOT_BE_USED: i16 = 752;

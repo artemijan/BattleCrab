@@ -99,6 +99,19 @@ pub(crate) fn build_skill(
             value_at(values, "operateType", level),
             Some("AU" | "A5" | "A6" | "TG" | "T")
         );
+        // `SkillOperateType.isAura()`.
+        let aura = matches!(
+            value_at(values, "operateType", level),
+            Some("A5" | "A6" | "AU")
+        );
+        // `Skill.isHidingMessages()`: `set.getBoolean("isHidingMessages",
+        // false) || operateType.isHidingMessages()` (`P`, `A5`, `A6`, `TG`).
+        let hiding_messages = value_at(values, "isHidingMessages", level)
+            .is_some_and(|v| v.eq_ignore_ascii_case("true"))
+            || matches!(
+                value_at(values, "operateType", level),
+                Some("P" | "A5" | "A6" | "TG")
+            );
         // `SkillOperateType.isFlyType()` — the rush skills, by where
         // `handleSkillFly` sends the caster.
         let fly = match value_at(values, "operateType", level) {
@@ -359,6 +372,10 @@ pub(crate) fn build_skill(
             self_continuous,
             synergy,
             not_broadcastable,
+            aura,
+            hiding_messages,
+            delete_abnormal_on_leave: value_at(values, "deleteAbnormalOnLeave", level)
+                .is_some_and(|v| v.eq_ignore_ascii_case("true")),
             // Java `set.getBoolean("isNecessaryToggle", false)`.
             necessary_toggle: value_at(values, "isNecessaryToggle", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),

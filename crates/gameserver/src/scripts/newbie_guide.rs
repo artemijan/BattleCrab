@@ -12,20 +12,16 @@
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 /// One guide per starter village, in Java's `NEWBIE_GUIDES` order: Talking
-/// Island (Human), Elven, Dark Elf, Dwarven, Orc. Each only advises its own
-/// race — the `<race>` on the template, not the id, decides.
-const NEWBIE_GUIDES: &[i32] = &[30598, 30599, 30600, 30601, 30602];
+/// Island (Human), Elven, Dark Elf, Dwarven, Orc, Kamael. Each only advises
+/// its own race — the `<race>` on the template, not the id, decides.
+const NEWBIE_GUIDES: &[i32] = &[30598, 30599, 30600, 30601, 30602, 34110];
+/// Java `SOULSHOT_REWARD` / `SPIRITSHOT_REWARD`.
+const SOULSHOT_REWARD: (i32, i64) = (91927, 200);
+const SPIRITSHOT_REWARD: (i32, i64) = (91928, 100);
+/// Java `SUPPORT_MAGIC_STRING` — the menu entry cut from the guide's page
+/// when `MaxNewbieBuffLevel` is 0.
+const SUPPORT_MAGIC_STRING: &str = "<Button ALIGN=LEFT ICON=\"NORMAL\" action=\"bypass -h Link default/SupportMagic.htm\">Receive help from beneficial magic.</Button>";
 
-/// Java `Config.MAX_NEWBIE_BUFF_LEVEL` — `Player.ini`'s
-/// `MaxNewbieBuffLevel = 40` on this dist. It is `> 0`, so the guide always
-/// serves the htm as-is; the `else` branch that strips the support-magic
-/// button (for servers that disable newbie buffs) is unreachable here and
-/// is not ported.
-const MAX_NEWBIE_BUFF_LEVEL: i32 = 40;
-/// The buff loop below divides by this, so a zero would be a silent no-op
-/// rather than a crash. Checked at compile time — it is a constant, so a
-/// runtime `debug_assert!` could only ever fire in a debug build.
-const _: () = assert!(MAX_NEWBIE_BUFF_LEVEL > 0);
 /// Java's `TUTORIAL_QUEST`. Essence ships no such quest, so its state is
 /// never there and the shot reward below never fires.
 const TUTORIAL_QUEST: &str = "Q00255_Tutorial";
@@ -73,21 +69,21 @@ impl QuestScript for NewbieGuide {
         {
             ctx.set_other_quest_var(TUTORIAL_QUEST, crate::model::quest::MEMO_VAR, "6");
             if ctx.is_in_category("MAGE_GROUP") && ctx.player_race() != 3 {
-                ctx.give_items(5790, 100);
-                ctx.play_tutorial_voice("tutorial_voice_027");
+                ctx.give_items(SPIRITSHOT_REWARD.0, SPIRITSHOT_REWARD.1);
+                ctx.play_tutorial_voice("tutorial_voice_027_a");
             } else {
-                ctx.give_items(5789, 200);
-                ctx.play_tutorial_voice("tutorial_voice_026");
+                ctx.give_items(SOULSHOT_REWARD.0, SOULSHOT_REWARD.1);
+                ctx.play_tutorial_voice("tutorial_voice_026_a");
             }
         }
-        Some(format!("{}.htm", ctx.npc_id))
+        Some(menu(ctx))
     }
 
     /// `onEvent`: `"0"` returns to the menu, every other event opens advice
     /// page `<npcId>-<event><m|f>.htm`.
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if event == "0" {
-            return Some(format!("{}.htm", ctx.npc_id));
+            return Some(menu(ctx));
         }
         // Java `Player.isMageClass()` (a `ClassId` flag); `MAGE_GROUP` is
         // this port's established stand-in for it.
@@ -98,4 +94,14 @@ impl QuestScript for NewbieGuide {
         };
         Some(format!("{}-{event}{suffix}.htm", ctx.npc_id))
     }
+}
+
+/// The guide's menu, `<npcId>.htm`. With `MaxNewbieBuffLevel` 0 Java sends it
+/// with the support-magic entry cut out.
+fn menu(ctx: &QuestCtx) -> String {
+    let file = format!("{}.htm", ctx.npc_id);
+    if ctx.world.cfg.character.max_newbie_buff_level > 0 {
+        return file;
+    }
+    ctx.get_htm(&file).replace(SUPPORT_MAGIC_STRING, "")
 }

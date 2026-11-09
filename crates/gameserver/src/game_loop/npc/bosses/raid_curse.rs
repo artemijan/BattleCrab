@@ -154,6 +154,6 @@ pub(crate) fn apply_curse(world: &mut World, npc_oid: i32, player_oid: i32, skil
         return;
     };
     crate::game_loop::skills::effects::apply_continuous_effects(
-        world, npc_oid, player_oid, &skill, None,
+        world, npc_oid, player_oid, &skill, None, false,
     );
 }

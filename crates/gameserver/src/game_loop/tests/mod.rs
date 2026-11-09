@@ -328,6 +328,7 @@ fn apply_dist_general_config(world: &mut World) {
     // are `True` on the dist *and* default true in Java, so a test world that
     // left them off would silently exercise the disabled path (G30).
     world.cfg.general.allow_mail = true;
+    world.cfg.general.multisell_amount_limit = 10_000;
     // Same trap for world chat, which additionally has *numbers*: the derived
     // `Default` gives a disabled channel whose quota is 0, so turning only the
     // flag on would refuse every line for a spent quota that was never granted.
@@ -1251,6 +1252,9 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         self_continuous: false,
         synergy: false,
         not_broadcastable: false,
+        aura: false,
+        hiding_messages: false,
+        delete_abnormal_on_leave: false,
         necessary_toggle: false,
         fly: None,
         basic_property: model::skill::BasicProperty::None,
@@ -2593,6 +2597,9 @@ fn passive_clan_test_skill(id: i32) -> Skill {
         self_continuous: false,
         synergy: false,
         not_broadcastable: false,
+        aura: false,
+        hiding_messages: false,
+        delete_abnormal_on_leave: false,
         necessary_toggle: false,
         fly: None,
         basic_property: model::skill::BasicProperty::None,
@@ -2691,6 +2698,9 @@ fn clan_advent_test_skill() -> Skill {
         self_continuous: false,
         synergy: false,
         not_broadcastable: false,
+        aura: false,
+        hiding_messages: false,
+        delete_abnormal_on_leave: false,
         necessary_toggle: false,
         fly: None,
         basic_property: model::skill::BasicProperty::None,

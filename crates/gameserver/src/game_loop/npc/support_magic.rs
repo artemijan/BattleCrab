@@ -24,7 +24,7 @@ use tracing::warn;
 
 // --- SupportMagic buff sets (Java `SkillHolder` tables). ---
 const HASTE_1: (i32, i32) = (4327, 1); // Haste
-/// Java `HASTE_2` = skill 5632, cast only at `level >= MAX_NEWBIE_BUFF_LEVEL+1`,
+/// Java `HASTE_2` = skill 5632, cast only at `level >= MaxNewbieBuffLevel + 1`,
 /// i.e. above the cap — effectively disabled. Kept for reference.
 const _HASTE_2: (i32, i32) = (5632, 1);
 const CUBIC: (i32, i32) = (4338, 1); // Life Cubic (unmodeled effect: SummonCubic)
@@ -47,9 +47,8 @@ const MAGE_BUFFS: &[(i32, i32)] = &[
     (4331, 1), // Empower
 ];
 /// Java `SUMMON_BUFFS` — applied to a servitor by the `SupportMagicServitor`
-/// verb. No servitors exist yet (that verb always answers "no summon"), so this
-/// table is unused until summons land.
-const _SUMMON_BUFFS: &[(i32, i32)] = &[
+/// verb.
+const SUMMON_BUFFS: &[(i32, i32)] = &[
     (4322, 1),
     (4323, 1),
     (5637, 1),
@@ -66,9 +65,6 @@ const _SUMMON_BUFFS: &[(i32, i32)] = &[
 const LOWEST_LEVEL: i32 = 6;
 const CUBIC_LOWEST: i32 = 16;
 const CUBIC_HIGHEST: i32 = 34;
-/// Java `Config.MAX_NEWBIE_BUFF_LEVEL` — `dist/game/config/Player.ini`'s
-/// `MaxNewbieBuffLevel = 40` (the authoritative datapack value).
-const MAX_NEWBIE_BUFF_LEVEL: i32 = 40;
 
 const BLESSING_OF_PROTECTION: (i32, i32) = (5182, 1); // CommonSkill.BLESSING_OF_PROTECTION
 
@@ -121,9 +117,9 @@ pub(crate) fn support_magic(
     let level = player.level;
     let class_id = player.class_id;
 
-    // No servitors exist yet — Java's `!player.hasServitors()` branch is always
-    // taken for the servitor verb.
-    if is_summon {
+    // `isSummon && !player.hasServitors()` — a pet is not a servitor.
+    let servitor = crate::game_loop::servitor::servitor_of(world, object_id);
+    if is_summon && servitor.is_none() {
         send_default_html(world, client_id, npc_object_id, "SupportMagicNoSummon.htm");
         return;
     }
@@ -131,7 +127,9 @@ pub(crate) fn support_magic(
         send_default_html(world, client_id, npc_object_id, "SupportMagicLowLevel.htm");
         return;
     }
-    if level > MAX_NEWBIE_BUFF_LEVEL {
+    // `PlayerConfig.MAX_NEWBIE_BUFF_LEVEL`: 0 on this dist, so every level
+    // past the low-level gate lands here.
+    if level > world.cfg.character.max_newbie_buff_level {
         send_default_html(world, client_id, npc_object_id, "SupportMagicHighLevel.htm");
         return;
     }
@@ -150,6 +148,14 @@ pub(crate) fn support_magic(
         return;
     }
 
+    if let Some(servitor) = servitor.filter(|_| is_summon) {
+        for &skill in SUMMON_BUFFS {
+            cast_from_npc(world, npc_object_id, servitor, skill);
+        }
+        // `level >= HASTE_LEVEL_2` cannot hold past the level gate above.
+        cast_from_npc(world, npc_object_id, servitor, HASTE_1);
+        return;
+    }
     // `player.isInCategory(CategoryType.BEGINNER_MAGE)`.
     let is_mage = world.data.categories.contains("BEGINNER_MAGE", class_id);
     let buffs: &[(i32, i32)] = if is_mage { MAGE_BUFFS } else { FIGHTER_BUFFS };

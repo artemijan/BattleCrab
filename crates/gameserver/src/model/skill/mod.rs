@@ -241,6 +241,16 @@ pub struct Skill {
     /// Java `SkillOperateType.isNotBroadcastable()` — `T`, `TG`, `AU`, `A5`
     /// and `A6`: the cast sends no `MagicSkillUse` (nor `MagicSkillLaunched`).
     pub not_broadcastable: bool,
+    /// Java `SkillOperateType.isAura()` — `A5`, `A6` and `AU`. Its buffs land
+    /// without the "You feel the effect" message.
+    pub aura: bool,
+    /// Java `Skill.isHidingMessages()` — the `isHidingMessages` tag, or an
+    /// operate type that hides them (`P`, `A5`, `A6`, `TG`): no start or
+    /// finish system message for its buffs.
+    pub hiding_messages: bool,
+    /// Java `set.getBoolean("deleteAbnormalOnLeave", false)` — the buff is not
+    /// stored at logout.
+    pub delete_abnormal_on_leave: bool,
     /// Java `Skill.isNecessaryToggle()` — a toggle that recasting does not
     /// switch off; only a sibling in its toggle group replaces it.
     pub necessary_toggle: bool,
@@ -509,6 +519,9 @@ impl Default for Skill {
             self_continuous: false,
             synergy: false,
             not_broadcastable: false,
+            aura: false,
+            hiding_messages: false,
+            delete_abnormal_on_leave: false,
             necessary_toggle: false,
             fly: None,
             self_effects: Vec::new(),

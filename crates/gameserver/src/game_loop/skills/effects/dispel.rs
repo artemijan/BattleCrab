@@ -318,7 +318,7 @@ pub(crate) fn on_cancel_return(world: &mut World, object_id: i32, buffs: &[(i32,
         let Some(skill) = world.data.skill_data.get(skill_id, level).cloned() else {
             continue;
         };
-        super::apply_continuous_effects(world, object_id, object_id, &skill, Some(left));
+        super::apply_continuous_effects(world, object_id, object_id, &skill, Some(left), false);
     }
 }
 
@@ -455,7 +455,14 @@ pub(crate) fn steal_abnormal(
         handle_buff_expire(world, target_oid, skill_id);
         // Java adds the stolen `BuffInfo` straight to the list, past any
         // landing roll: the self-cast form skips it the same way.
-        super::apply_continuous_effects(world, caster_oid, caster_oid, &stolen, Some(remaining));
+        super::apply_continuous_effects(
+            world,
+            caster_oid,
+            caster_oid,
+            &stolen,
+            Some(remaining),
+            false,
+        );
     }
 }
 

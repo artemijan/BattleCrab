@@ -1118,3 +1118,75 @@ fn the_subclass_ceiling_sits_under_the_main_cap() {
         75
     );
 }
+
+/// 10b-1's keys, against the shipped files.
+#[test]
+fn the_effect_store_newbie_and_multisell_keys_parse_to_the_shipped_values() {
+    let c = CharacterConfig::load_from(crate::data::DIST_GAME);
+    assert!(
+        !c.show_effect_messages_on_login,
+        "ShowEffectMessagesOnLogin"
+    );
+    assert!(c.alt_store_toggles, "AltStoreToggles");
+    assert_eq!(c.max_newbie_buff_level, 0, "MaxNewbieBuffLevel");
+    let g = crate::config::GeneralConfig::load_from(crate::data::DIST_GAME);
+    assert_eq!(g.multisell_amount_limit, 10_000, "MultisellAmountLimit");
+    assert!(!g.log_server_load_times, "LogServerLoadTimes");
+}
+
+/// `MultiSellChoose`: `(_amount < 1) || (_amount > MULTISELL_AMOUNT_LIMIT)`
+/// answers "exceeded the quantity" before any list is looked at.
+#[test]
+fn a_multisell_amount_past_the_limit_is_refused() {
+    let (mut world, ..) = test_world();
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    drain(&mut rx);
+    let refused = |world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, amount| {
+        crate::game_loop::commerce::multisell::handle_multi_sell_choose(
+            world,
+            1,
+            &multisell_choose_body(1, 1, amount),
+        );
+        has_sm(
+            &drain(rx),
+            server_packets::sm_ids::YOU_HAVE_EXCEEDED_THE_QUANTITY_THAT_CAN_BE_INPUTTED,
+        )
+    };
+    assert!(refused(&mut world, &mut rx, 10_001));
+    assert!(!refused(&mut world, &mut rx, 10_000));
+    world.cfg.general.multisell_amount_limit = 20_000;
+    assert!(!refused(&mut world, &mut rx, 10_001));
+}
+
+/// `SupportMagic`: `level > MAX_NEWBIE_BUFF_LEVEL` answers the high-level
+/// page, which at this dist's 0 is every level past the low-level gate.
+#[test]
+fn support_magic_is_closed_at_newbie_buff_level_zero() {
+    let (mut world, ..) = test_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
+    add_test_npc(&mut world, 9_000_001, 30598, "Folk", 70, 0, 0, 0);
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .level = 10;
+    drain(&mut rx);
+    crate::game_loop::npc::support_magic::support_magic(&mut world, 1, 3001, 9_000_001, false);
+    let html = drain(&mut rx)
+        .iter()
+        .find_map(|p| decode_npc_html(p))
+        .expect("a window");
+    assert!(
+        html.contains("level 40 or below"),
+        "high-level page: {html}"
+    );
+
+    // The servitor verb with no servitor: "no summon" first.
+    crate::game_loop::npc::support_magic::support_magic(&mut world, 1, 3001, 9_000_001, true);
+    let html = drain(&mut rx)
+        .iter()
+        .find_map(|p| decode_npc_html(p))
+        .expect("a window");
+    assert!(html.contains("Only servitors"), "no-summon page: {html}");
+}

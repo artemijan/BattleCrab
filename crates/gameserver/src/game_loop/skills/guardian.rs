@@ -197,6 +197,7 @@ pub(crate) fn copy_summoner_effects(world: &mut World, owner_oid: i32, npc_oid: 
             npc_oid,
             &skill,
             Some(abnormal_time),
+            false,
         );
     }
     let passives: Vec<(i32, i32)> =

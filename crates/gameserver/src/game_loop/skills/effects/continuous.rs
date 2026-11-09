@@ -25,6 +25,7 @@ use crate::model::skill::abnormal::abnormal_type_client_id;
 use crate::model::skill::active_buff::ActiveBuff;
 use crate::model::skill::effects::SkillEffect;
 use crate::network::server_packets;
+use crate::network::server_packets::{SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
@@ -80,6 +81,9 @@ pub(crate) fn apply_continuous_effects(
     target_oid: i32,
     skill: &Skill,
     abnormal_time_override: Option<i32>,
+    // Java `BuffInfo._hideStartMessage` — `!instant` on `applyEffects`, so
+    // set for the login restore and a reflected debuff.
+    hide_start_message: bool,
 ) -> bool {
     // Continuous effects → one ActiveBuff on the target (`applyEffects`).
     let buff_effects = skill.stat_modifier_effects();
@@ -455,9 +459,7 @@ pub(crate) fn apply_continuous_effects(
         abnormal_time: if permanent { 0 } else { abnormal_time },
         // `BuffInfo.isDisplayedForEffected()`. A self-continuous skill that
         // also has `<selfEffects>` shows no icon to anyone but the caster.
-        displayed: !skill.self_continuous
-            || caster_oid == target_oid
-            || skill.self_effects.is_empty(),
+        displayed: is_displayed_for_effected(skill, caster_oid, target_oid),
         passive: false,
         effect_flags: skill.effect_flags_on(crate::game_loop::npc::is_raid_npc(world, target_oid)),
         item_potion: world.skill_item_potion,
@@ -605,6 +607,9 @@ pub(crate) fn apply_continuous_effects(
         return true;
     }
     {
+        let before = buffs_snapshot(world, target_oid, |b| {
+            Some((b.skill_id, b.skill_level, b.displayed, b.expires_at_tick))
+        });
         // A target missing any of the seven components can't hold a buff, which
         // is the same "didn't land" answer a refusal gives.
         let landed = crate::game_loop::stats::context::with_stat_ctx(world, target_oid, |ctx| {
@@ -616,6 +621,28 @@ pub(crate) fn apply_continuous_effects(
         // shared skill id would drop the surviving buff early) or rebroadcast.
         if !landed {
             return false;
+        }
+        // `EffectList.addActive` takes a stacked-over or slot-evicted buff off
+        // with `remove(existingInfo)` — `SkillFinishType.REMOVED` — before the
+        // new one starts, so its finish message comes first.
+        for (id, level, displayed, expires) in before {
+            let gone = buffs_snapshot(world, target_oid, |b| {
+                (b.skill_id == id && b.expires_at_tick == expires).then_some(())
+            })
+            .is_empty();
+            if gone {
+                super::ticks::send_finish_message(
+                    world,
+                    target_oid,
+                    id,
+                    level,
+                    displayed,
+                    super::FinishType::Removed,
+                );
+            }
+        }
+        if !hide_start_message {
+            send_start_message(world, caster_oid, target_oid, skill);
         }
         // `HealOverTime.onStart`: a player's `HP_RECOVER` regeneration shows
         // its bar — `ExRegenMax(abnormalTime, ticks, power)`, the power raised
@@ -701,6 +728,47 @@ pub(crate) fn apply_continuous_effects(
     true
 }
 
+/// Java `BuffInfo.initializeEffects`' start message, sent when the buff has
+/// landed: to a player effected that has entered the world (or always, with
+/// `ShowEffectMessagesOnLogin`), unless the skill hides its messages, is an
+/// aura, or the buff is not displayed to the effected. A toggle says
+/// `YOU_HAVE_USED_S1`, anything else `YOU_FEEL_THE_S1_EFFECT`.
+fn send_start_message(world: &World, caster_oid: i32, target_oid: i32, skill: &Skill) {
+    let Some(player) = world
+        .objects
+        .get_component::<crate::model::Player>(&target_oid)
+    else {
+        return;
+    };
+    if !(player.entered_world || world.cfg.character.show_effect_messages_on_login)
+        || skill.hiding_messages
+        || skill.aura
+        || !is_displayed_for_effected(skill, caster_oid, target_oid)
+    {
+        return;
+    }
+    let sm_id = if skill.operate_type == crate::model::skill::target::OperateType::Toggle {
+        sm_ids::YOU_USE_S1
+    } else {
+        sm_ids::YOU_FEEL_THE_S1_EFFECT
+    };
+    helpers::send_sm_to_player(
+        world,
+        target_oid,
+        sm_id,
+        &[SmParam::SkillName {
+            id: skill.id,
+            level: skill.level,
+        }],
+    );
+}
+
+/// Java `BuffInfo.isDisplayedForEffected()`: a self-continuous skill that also
+/// has `<selfEffects>` is shown to no one but its caster.
+pub(crate) fn is_displayed_for_effected(skill: &Skill, caster_oid: i32, target_oid: i32) -> bool {
+    !skill.self_continuous || caster_oid == target_oid || skill.self_effects.is_empty()
+}
+
 /// Java `Player.restoreEffects` (buff half): re-apply the buffs a character was
 /// carrying at logout, each with the remaining time that was stored — the
 /// countdown resumes where it stopped rather than accounting for the time spent
@@ -732,6 +800,9 @@ pub(crate) fn restore_persisted_buffs(
             object_id,
             &skill,
             Some(row.remaining_time_secs),
+            // `restoreEffects` runs `applyEffects(this, this, false, time)`:
+            // not instant, so `hideStartMessage`.
+            true,
         );
     }
 }

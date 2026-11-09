@@ -96,7 +96,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Java: Config.load(ServerMode.GAME).
     let config = Config::load_from(&datapack_root);
 
-    print_section("Data");
+    let mut sections = Sections {
+        log_times: config.general.log_server_load_times,
+        previous: None,
+    };
+    sections.print("Data");
     let mut data = GameData::load_from_with(
         &datapack_root,
         gameserver::data::DataOptions {
@@ -187,7 +191,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Java: print_section("Geodata") → GeoEngine.getInstance() (scans
     // GeoDataPath for `{x}_{y}.l2j` regions; missing files just stay null).
-    print_section("Geodata");
+    sections.print("Geodata");
     let mut geo_engine =
         gameserver::geo::GeoEngine::load(std::path::Path::new(&config.geoengine.geodata_path));
     // Door collision polygons register before the engine is shared — the
@@ -256,7 +260,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         path_event_tx,
     );
 
-    print_section("Database");
+    sections.print("Database");
     let db_thread = db::spawn(
         config.server.database_url.clone(),
         config.server.database_max_connections,
@@ -275,7 +279,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         db_event_tx,
     );
 
-    print_section("ThreadPool");
+    sections.print("ThreadPool");
     info!(
         "ThreadPool: game thread + DB thread + tokio runtime (config sizes scheduled={}, instant={} kept for parity).",
         config.server.scheduled_thread_pool_size, config.server.instant_thread_pool_size
@@ -471,10 +475,66 @@ fn resolve_datapack_root() -> (String, RootSource) {
     (String::new(), RootSource::NotFound)
 }
 
-fn print_section(section: &str) {
-    let mut s = format!("=[ {section} ]");
-    while s.len() < 61 {
-        s.insert(0, '-');
+/// Java `GameServer.printSection`: the section header, and with
+/// `LogServerLoadTimes` how long the previous section took.
+struct Sections {
+    log_times: bool,
+    previous: Option<(&'static str, Instant)>,
+}
+
+impl Sections {
+    fn print(&mut self, section: &'static str) {
+        if self.log_times {
+            let now = Instant::now();
+            if let Some((name, start)) = self.previous {
+                let elapsed = format_duration(now.duration_since(start).as_millis() as u64);
+                info!("...section [ {name} ] loaded in {elapsed}.");
+            }
+            self.previous = Some((section, now));
+        }
+        let mut s = format!("=[ {section} ]");
+        while s.len() < 61 {
+            s.insert(0, '-');
+        }
+        info!("{s}");
     }
-    info!("{s}");
+}
+
+/// Java `TimeUtil.formatDuration`: "1 minute, 2 seconds, 5 milliseconds".
+fn format_duration(millis: u64) -> String {
+    if millis < 1 {
+        return "0 milliseconds".to_string();
+    }
+    let parts = [
+        (millis / 86_400_000, "day"),
+        (millis % 86_400_000 / 3_600_000, "hour"),
+        (millis % 3_600_000 / 60_000, "minute"),
+        (millis % 60_000 / 1000, "second"),
+        (millis % 1000, "millisecond"),
+    ];
+    parts
+        .iter()
+        .filter(|(n, _)| *n > 0)
+        .map(|(n, unit)| format!("{n} {unit}{}", if *n > 1 { "s" } else { "" }))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+#[cfg(test)]
+mod tests {
+    /// Java `TimeUtil.formatDuration`.
+    #[test]
+    fn format_duration_matches_java() {
+        assert_eq!(super::format_duration(0), "0 milliseconds");
+        assert_eq!(super::format_duration(1), "1 millisecond");
+        assert_eq!(super::format_duration(1000), "1 second");
+        assert_eq!(
+            super::format_duration(62_005),
+            "1 minute, 2 seconds, 5 milliseconds"
+        );
+        assert_eq!(
+            super::format_duration(2 * 86_400_000 + 3_600_000),
+            "2 days, 1 hour"
+        );
+    }
 }

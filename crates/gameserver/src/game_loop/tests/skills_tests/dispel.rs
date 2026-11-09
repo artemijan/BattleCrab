@@ -26,6 +26,9 @@ fn cure_poison_dispels_matching_poison_debuff() {
         self_continuous: false,
         synergy: false,
         not_broadcastable: false,
+        aura: false,
+        hiding_messages: false,
+        delete_abnormal_on_leave: false,
         necessary_toggle: false,
         fly: None,
         basic_property: model::skill::BasicProperty::None,
@@ -110,6 +113,9 @@ fn cure_poison_dispels_matching_poison_debuff() {
         self_continuous: false,
         synergy: false,
         not_broadcastable: false,
+        aura: false,
+        hiding_messages: false,
+        delete_abnormal_on_leave: false,
         necessary_toggle: false,
         fly: None,
         basic_property: model::skill::BasicProperty::None,
@@ -252,6 +258,9 @@ mod dispel_by_category {
             self_continuous: false,
             synergy: false,
             not_broadcastable: false,
+            aura: false,
+            hiding_messages: false,
+            delete_abnormal_on_leave: false,
             necessary_toggle: false,
             fly: None,
             basic_property: model::skill::BasicProperty::None,
@@ -377,7 +386,7 @@ mod dispel_by_category {
 
         for s in [&buff, &undispellable, &dance] {
             world.data.skill_data.insert_for_test(s.clone());
-            effects::apply_continuous_effects(&mut world, 3001, npc_oid, s, None);
+            effects::apply_continuous_effects(&mut world, 3001, npc_oid, s, None, false);
         }
         assert_eq!(
             world
@@ -429,8 +438,8 @@ mod dispel_by_category {
 
         world.data.skill_data.insert_for_test(buff.clone());
         world.data.skill_data.insert_for_test(debuff.clone());
-        effects::apply_continuous_effects(&mut world, 3001, npc_oid, &buff, None);
-        effects::apply_continuous_effects(&mut world, 3001, npc_oid, &debuff, None);
+        effects::apply_continuous_effects(&mut world, 3001, npc_oid, &buff, None, false);
+        effects::apply_continuous_effects(&mut world, 3001, npc_oid, &debuff, None, false);
         assert_eq!(
             world
                 .objects
@@ -477,7 +486,7 @@ mod dispel_by_category {
         }];
         for s in [&buff, &stat_skill] {
             world.data.skill_data.insert_for_test(s.clone());
-            effects::apply_continuous_effects(&mut world, 3002, 3002, s, None);
+            effects::apply_continuous_effects(&mut world, 3002, 3002, s, None, false);
         }
         advance_ticks(&mut world, 100);
 
@@ -511,7 +520,7 @@ mod dispel_by_category {
         stat_skill.effects = vec![stat_buff(Stat::MaxMp, 100.0)];
         for s in [&buff, &stat_skill] {
             world.data.skill_data.insert_for_test(s.clone());
-            effects::apply_continuous_effects(&mut world, 3002, 3002, s, None);
+            effects::apply_continuous_effects(&mut world, 3002, 3002, s, None, false);
         }
         advance_ticks(&mut world, 100);
         let mut cancel = base_skill(1056, "Cancellation");
@@ -573,7 +582,7 @@ mod dispel_by_category {
         let (mut world, cancel) = cancel_return_world(true);
         effects::apply_skill_effects(&mut world, 3001, 3002, &cancel);
         let buff = world.data.skill_data.get(9001, 1).unwrap().clone();
-        effects::apply_continuous_effects(&mut world, 3002, 3002, &buff, None);
+        effects::apply_continuous_effects(&mut world, 3002, 3002, &buff, None, false);
         advance_ticks(&mut world, 100);
         let expires = world.objects.get_component::<Buffs>(&3002).unwrap().0[0].expires_at_tick;
         assert_eq!(
@@ -595,7 +604,7 @@ mod dispel_by_category {
         let mut buff = base_skill(9001, "Regular Buff");
         buff.effects = vec![stat_buff(Stat::MaxHp, 100.0)];
         world.data.skill_data.insert_for_test(buff.clone());
-        effects::apply_continuous_effects(&mut world, 3001, npc_oid, &buff, None);
+        effects::apply_continuous_effects(&mut world, 3001, npc_oid, &buff, None, false);
         let mut cancel = base_skill(1056, "Cancellation");
         cancel.effects = vec![SkillEffect::DispelAll];
         effects::apply_skill_effects(&mut world, 3001, npc_oid, &cancel);

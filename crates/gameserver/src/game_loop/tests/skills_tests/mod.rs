@@ -12,6 +12,7 @@ mod dispel;
 mod fly;
 mod hate;
 mod learning;
+mod messages;
 mod npc;
 mod passives;
 mod reuse;
@@ -65,6 +66,9 @@ fn synthetic_buff(
         self_continuous: false,
         synergy: false,
         not_broadcastable: false,
+        aura: false,
+        hiding_messages: false,
+        delete_abnormal_on_leave: false,
         necessary_toggle: false,
         fly: None,
         basic_property: model::skill::BasicProperty::None,

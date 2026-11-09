@@ -477,7 +477,11 @@ pub(crate) fn activate_on_target(
     if calc_buff_debuff_reflection(world, target_oid, skill) {
         // Java swaps the roles — `applyEffects(target, caster, …)` — so the
         // debuff lands on the caster with the target as effector.
-        apply_skill_effects(world, target_oid, caster_oid, skill);
+        // `applyEffects(skillTarget, caster, false, 0)`: not instant, so the
+        // bounced buff lands without its start message.
+        crate::game_loop::skills::effects::apply_skill_effects_timed(
+            world, target_oid, caster_oid, skill, None, true,
+        );
     } else {
         apply_skill_effects(world, caster_oid, target_oid, skill);
     }

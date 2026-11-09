@@ -1227,7 +1227,9 @@ async fn active_buffs_persist_with_frozen_countdown() {
     match recv(&event_rx) {
         DbEvent::CharactersLoaded { chars, .. } => {
             let b = &chars[0].skill_buffs;
-            assert_eq!(b.len(), 2, "the zero-remaining buff is filtered on load");
+            // Java's `restoreEffects` has no filter: a non-positive time
+            // restores with the skill's own duration (a stored toggle).
+            assert_eq!(b.len(), 3, "the zero-remaining buff loads too");
             // `buff_index` order is preserved, so the bar comes back as stored.
             assert_eq!(
                 (b[0].skill_id, b[0].skill_level, b[0].remaining_time_secs),
@@ -1236,6 +1238,10 @@ async fn active_buffs_persist_with_frozen_countdown() {
             assert_eq!(
                 (b[1].skill_id, b[1].skill_level, b[1].remaining_time_secs),
                 (1068, 3, 5)
+            );
+            assert_eq!(
+                (b[2].skill_id, b[2].skill_level, b[2].remaining_time_secs),
+                (1085, 1, 0)
             );
             assert_eq!(
                 chars[0].skill_reuses.len(),

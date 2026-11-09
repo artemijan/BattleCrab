@@ -330,6 +330,9 @@ pub struct CharacterConfig {
     /// (and Java's default) — `storeEffect` drops them at logout; this dist's
     /// Player.ini turns them on.
     pub alt_store_dances: bool,
+    /// `AltStoreToggles` — toggles are stored at logout and come back on at
+    /// login. **True**; a necessary toggle is stored either way.
+    pub alt_store_toggles: bool,
     /// `DanceCancelBuff`: whether a dance/song may be stripped by the client's
     /// alt+click buff-cancel (`RequestDispel`). Java default False; this dist's
     /// Player.ini sets it True.
@@ -693,6 +696,13 @@ pub struct CharacterConfig {
     /// override to the base time instead of replacing it.
     pub enable_modify_skill_duration: bool,
     pub skill_duration_list: HashMap<i32, i32>,
+    /// `ShowEffectMessagesOnLogin` — a buff landing before the player has
+    /// entered the world still says "You feel the effect". **False**.
+    pub show_effect_messages_on_login: bool,
+    /// `MaxNewbieBuffLevel` — the highest level the Newbie Guides' support
+    /// magic serves. **0**: off, so every guide hides its support-magic
+    /// button and the bypass answers "too high".
+    pub max_newbie_buff_level: i32,
 }
 
 impl Default for CharacterConfig {
@@ -804,6 +814,7 @@ impl Default for CharacterConfig {
             dance_consume_additional_mp: false,
             store_skill_cooltime: true,
             alt_store_dances: false,
+            alt_store_toggles: true,
             dance_cancel_buff: false,
             max_free_teleport_level: 99,
             alt_karma_player_can_use_gk: false,
@@ -885,6 +896,8 @@ impl Default for CharacterConfig {
             magic_failures: true,
             enable_modify_skill_duration: false,
             skill_duration_list: HashMap::new(),
+            show_effect_messages_on_login: false,
+            max_newbie_buff_level: 0,
         }
     }
 }
@@ -1167,6 +1180,7 @@ impl CharacterConfig {
                 .get_bool("DanceConsumeAdditionalMP", d.dance_consume_additional_mp),
             store_skill_cooltime: p.get_bool("StoreSkillCooltime", d.store_skill_cooltime),
             alt_store_dances: p.get_bool("AltStoreDances", d.alt_store_dances),
+            alt_store_toggles: p.get_bool("AltStoreToggles", d.alt_store_toggles),
             dance_cancel_buff: p.get_bool("DanceCancelBuff", d.dance_cancel_buff),
             max_free_teleport_level: p.get_int("MaxFreeTeleportLevel", d.max_free_teleport_level),
             alt_karma_player_can_use_gk: p
@@ -1354,6 +1368,8 @@ impl CharacterConfig {
             } else {
                 HashMap::new()
             },
+            show_effect_messages_on_login: p.get_bool("ShowEffectMessagesOnLogin", false),
+            max_newbie_buff_level: p.get_int("MaxNewbieBuffLevel", 0),
         }
     }
 }

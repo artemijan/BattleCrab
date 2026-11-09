@@ -91,8 +91,8 @@ pub(crate) use support::{
     send_system_message_to_clan, vitality_point_up,
 };
 pub(crate) use ticks::{
-    expire_active_buffs, expire_buffs_where, handle_buff_expire, handle_dam_over_time_tick,
-    handle_get_momentum_tick, schedule_get_momentum,
+    FinishType, expire_active_buffs, expire_buffs_where, finish_buff, handle_buff_expire,
+    handle_dam_over_time_tick, handle_get_momentum_tick, schedule_get_momentum,
 };
 #[cfg(test)]
 pub(crate) use traits::pvp_pve_bonus_for_test;
@@ -450,7 +450,7 @@ pub(crate) fn apply_skill_effects(
     target_oid: i32,
     skill: &Skill,
 ) {
-    apply_skill_effects_timed(world, caster_oid, target_oid, skill, None);
+    apply_skill_effects_timed(world, caster_oid, target_oid, skill, None, false);
 }
 
 /// Java `Skill.applyEffects(effector, effected, instant, abnormalTime)`: as
@@ -462,6 +462,7 @@ pub(crate) fn apply_skill_effects_timed(
     target_oid: i32,
     skill: &Skill,
     abnormal_time: Option<i32>,
+    hide_start_message: bool,
 ) {
     // `applyEffects`' first gate: a `ResistSkill` on the effected drops the
     // whole application.
@@ -1513,7 +1514,14 @@ pub(crate) fn apply_skill_effects_timed(
         }
     }
 
-    if apply_continuous_effects(world, caster_oid, target_oid, skill, abnormal_time) {
+    if apply_continuous_effects(
+        world,
+        caster_oid,
+        target_oid,
+        skill,
+        abnormal_time,
+        hide_start_message,
+    ) {
         dam_over_time_crit_burst(world, caster_oid, target_oid, skill, mcrit);
         share_with_servitor(world, caster_oid, target_oid, skill);
     }

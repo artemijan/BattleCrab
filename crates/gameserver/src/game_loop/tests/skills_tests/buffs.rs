@@ -50,6 +50,9 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         self_continuous: false,
         synergy: false,
         not_broadcastable: false,
+        aura: false,
+        hiding_messages: false,
+        delete_abnormal_on_leave: false,
         necessary_toggle: false,
         fly: None,
         basic_property: model::skill::BasicProperty::None,
@@ -484,38 +487,60 @@ fn buff_survives_relog_without_offline_countdown() {
 }
 
 /// Java `storeEffect`'s skip list: a dance/song is dropped at logout unless
-/// `AltStoreDances`, and a toggle (no expiry) is never stored at all.
+/// `AltStoreDances`, a toggle unless `AltStoreToggles` (or it is a necessary
+/// one), and a `deleteAbnormalOnLeave` skill always. A no-expiry buff that is
+/// none of those is stored with Java's non-positive `getTime()`.
 #[test]
-fn dances_and_toggles_are_not_stored_by_default() {
+fn store_effect_skips_dances_toggles_and_leave_deleted_buffs() {
     use crate::game_loop::skills::effects::apply_skill_effects;
+    use model::skill::target::OperateType;
 
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
 
     // magic_type 3 = dance/song.
     let dance = synthetic_buff(9600, 1, "DANCE", 1, 3);
-    // A toggle-ish buff: 0 `abnormal_time` → no expiry (the `u64::MAX` sentinel).
     let mut toggle = synthetic_buff(9601, 1, "TOGGLE", 1, 1);
+    toggle.operate_type = OperateType::Toggle;
     toggle.abnormal_time = 0;
-    apply_skill_effects(&mut world, 3001, 3001, &dance);
-    apply_skill_effects(&mut world, 3001, 3001, &toggle);
-    assert_eq!(pbuffs(&world, 3001), 2, "both landed");
+    let mut permanent = synthetic_buff(9602, 1, "PERMANENT", 1, 1);
+    permanent.abnormal_time = 0;
+    let mut leaving = synthetic_buff(9603, 1, "LEAVING", 1, 1);
+    leaving.delete_abnormal_on_leave = true;
+    for s in [&dance, &toggle, &permanent, &leaving] {
+        world.data.skill_data.insert_for_test(s.clone());
+        apply_skill_effects(&mut world, 3001, 3001, s);
+    }
+    assert_eq!(pbuffs(&world, 3001), 4, "all landed");
+    let stored = |world: &World| {
+        let mut rows: Vec<(i32, i32)> = build_save_data(world, 3001)
+            .expect("save data")
+            .skill_buffs
+            .iter()
+            .map(|r| (r.skill_id, r.remaining_time_secs))
+            .collect();
+        rows.sort();
+        rows
+    };
 
     world.cfg.character.alt_store_dances = false;
-    let save = build_save_data(&world, 3001).expect("save data");
-    assert!(
-        save.skill_buffs.is_empty(),
-        "dance dropped, toggle never stored"
+    world.cfg.character.alt_store_toggles = false;
+    assert_eq!(
+        stored(&world),
+        vec![(9602, -1)],
+        "only the plain permanent buff"
     );
 
-    // AltStoreDances=True (this dist) keeps the dance — but still not the toggle.
+    // This dist: both on.
     world.cfg.character.alt_store_dances = true;
-    let save = build_save_data(&world, 3001).expect("save data");
-    assert_eq!(save.skill_buffs.len(), 1);
-    assert_eq!(
-        save.skill_buffs[0].skill_id, 9600,
-        "only the dance came through"
-    );
+    world.cfg.character.alt_store_toggles = true;
+    assert_eq!(stored(&world), vec![(9600, 100), (9601, -1), (9602, -1)]);
+
+    // A necessary toggle is stored with the key off.
+    world.cfg.character.alt_store_toggles = false;
+    toggle.necessary_toggle = true;
+    world.data.skill_data.insert_for_test(toggle);
+    assert_eq!(stored(&world), vec![(9600, 100), (9601, -1), (9602, -1)]);
 }
 
 // --- Buff-slot stacking & count caps (Java `EffectList.addActive`) -----------

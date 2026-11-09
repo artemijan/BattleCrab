@@ -139,13 +139,13 @@ fn a_continuous_skill_rolls_to_land_even_when_its_effect_point_is_not_negative()
     world.clear_forced_rolls();
     world.force_roll(89);
     assert!(
-        effects::apply_continuous_effects(&mut world, CASTER, TARGET, &veil, None),
+        effects::apply_continuous_effects(&mut world, CASTER, TARGET, &veil, None, false),
         "89 < 90 — it lands"
     );
     world.clear_forced_rolls();
     world.force_roll(90);
     assert!(
-        !effects::apply_continuous_effects(&mut world, CASTER, TARGET, &veil, None),
+        !effects::apply_continuous_effects(&mut world, CASTER, TARGET, &veil, None, false),
         "90 is not below 90 — resisted, which an `isBad()` gate would never allow"
     );
 
@@ -155,7 +155,7 @@ fn a_continuous_skill_rolls_to_land_even_when_its_effect_point_is_not_negative()
     world.clear_forced_rolls();
     world.force_roll(0);
     assert!(
-        effects::apply_continuous_effects(&mut world, CASTER, TARGET, &always, None),
+        effects::apply_continuous_effects(&mut world, CASTER, TARGET, &always, None, false),
         "`activateRate == -1` returns true before any roll"
     );
 }
@@ -331,7 +331,7 @@ fn skill_mastery_doubles_a_buffs_duration() {
         // Re-applying the same abnormal type replaces the live buff in place,
         // so the freshest entry is always the one just landed.
         assert!(
-            effects::apply_continuous_effects(world, CASTER, TARGET, &skill, None),
+            effects::apply_continuous_effects(world, CASTER, TARGET, &skill, None, false),
             "the buff has to land for the duration to mean anything"
         );
         let start = world.tick;
@@ -384,7 +384,7 @@ fn skill_mastery_doubles_a_buffs_duration() {
     world.data.skill_data.insert_for_test(static_skill.clone());
     world.clear_forced_rolls();
     world.force_roll(0);
-    effects::apply_continuous_effects(&mut world, CASTER, TARGET, &static_skill, None);
+    effects::apply_continuous_effects(&mut world, CASTER, TARGET, &static_skill, None, false);
     let start = world.tick;
     assert_eq!(
         world

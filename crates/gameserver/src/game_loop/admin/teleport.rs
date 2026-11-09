@@ -665,6 +665,7 @@ fn superhaste<'a>(
             object_id,
             &skill,
             Some(time),
+            false,
         );
     }
     Some(())

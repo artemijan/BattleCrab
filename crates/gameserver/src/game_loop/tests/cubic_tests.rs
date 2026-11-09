@@ -488,7 +488,7 @@ fn the_cubic_buffs_unsummon_their_cubic_at_the_end() {
         ..Default::default()
     };
     world.data.skill_data.insert_for_test(carrier.clone());
-    effects::apply_continuous_effects(&mut world, OWNER, OWNER, &carrier, None);
+    effects::apply_continuous_effects(&mut world, OWNER, OWNER, &carrier, None, false);
     assert_eq!(cubics(&world), vec![CUBIC_ID]);
 
     effects::handle_buff_expire(&mut world, OWNER, 99_300);

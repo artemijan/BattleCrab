@@ -503,32 +503,31 @@ pub(super) fn reuses_to_save(
 /// value straight to `applyEffects` as a custom `abnormalTime`), unlike a
 /// cooldown, which keeps decaying. Java's skip list is reproduced here:
 ///
-/// * dances/songs, unless `AltStoreDances` — not kept in retail;
-/// * toggles (Java `isToggle() && !isNecessaryToggle()`) — modelled here as
-///   buffs with no expiry, which is also what a 0-`abnormalTime` skill looks
-///   like; neither should come back on its own after a relog. Java *does*
-///   save a necessary toggle; this drops it with the rest, since a no-expiry
-///   row has no remaining time to store. The ten carriers (the Borna and
-///   elemental/Holy/Dark Stances) are all off-chronicle and unobtainable;
+/// * `deleteAbnormalOnLeave` skills;
 /// * `LIFE_FORCE_OTHERS` — Java refuses to persist heal-over-time herbs;
+/// * toggles, unless `AltStoreToggles` or the toggle is a necessary one;
+/// * dances/songs, unless `AltStoreDances` — not kept in retail;
 /// * one row per skill id, first occurrence wins (Java dedupes on
 ///   `getReuseHashCode()`).
+///
+/// Kept from Java: the time stored is `BuffInfo.getTime()`, the abnormal time
+/// less the seconds elapsed, with no floor. A toggle or other no-expiry buff
+/// (Java's `-1`/`0` abnormal time) stores a non-positive value, and so does a
+/// timed buff in its last second; the restore treats any non-positive time as
+/// "use the skill's own", so the toggle comes back on and the dying buff comes
+/// back whole. (`isMentoring` is the other Java skip; no skill on this dist
+/// sets it.)
 ///
 /// Passive stand-in entries (the penalty and option pumps) are skipped too:
 /// they carry no real buff, and enter-world re-derives them — persisting them
 /// would double-apply the pump.
 ///
-/// Java also skips `isDeleteAbnormalOnLeave()` skills. Not ported, and not a
-/// gap: the whole datapack declares `<deleteAbnormalOnLeave>` on eight skills —
-/// 8244, 6035/6036 (the TvT team transforms), 23019/23022 and 23387–23389 —
-/// every one of them off-chronicle or event-only, and none reachable as a buff
-/// a player could still be holding at logout. Parse the flag here if a
-/// reachable carrier ever appears.
 fn buffs_to_save(
     world: &World,
     buffs: Option<&crate::model::components::skills::Buffs>,
 ) -> Vec<db::SkillBuffRow> {
     use crate::model::skill::BuffSlot;
+    use crate::model::skill::target::OperateType;
     let Some(buffs) = buffs.filter(|_| world.cfg.character.store_skill_cooltime) else {
         return Vec::new();
     };
@@ -538,17 +537,26 @@ fn buffs_to_save(
         .0
         .iter()
         .filter(|b| !b.passive)
-        .filter(|b| b.slot != BuffSlot::Dance || world.cfg.character.alt_store_dances)
+        .filter(|b| {
+            let Some(skill) = world.data.skill_data.get(b.skill_id, b.skill_level) else {
+                return true;
+            };
+            !skill.delete_abnormal_on_leave
+                && (world.cfg.character.alt_store_toggles
+                    || skill.operate_type != OperateType::Toggle
+                    || skill.necessary_toggle)
+        })
         .filter(|b| b.abnormal_type != "LIFE_FORCE_OTHERS")
+        .filter(|b| b.slot != BuffSlot::Dance || world.cfg.character.alt_store_dances)
         .filter_map(|b| {
-            // `u64::MAX` is the no-expiry sentinel (toggle / 0-`abnormalTime`);
-            // `saturating_sub` keeps it enormous, and the `> 0` seconds check
-            // below can't reject it, so screen it out explicitly.
-            if b.expires_at_tick == u64::MAX {
-                return None;
-            }
-            let remaining_time_secs = (b.expires_at_tick.saturating_sub(now_tick) / 10) as i32;
-            if remaining_time_secs <= 0 || !seen.insert(b.skill_id) {
+            // `u64::MAX` is the no-expiry sentinel (toggle / 0-`abnormalTime`):
+            // Java's `getTime()` is negative there.
+            let remaining_time_secs = if b.expires_at_tick == u64::MAX {
+                -1
+            } else {
+                (b.expires_at_tick.saturating_sub(now_tick) / 10) as i32
+            };
+            if !seen.insert(b.skill_id) {
                 return None;
             }
             Some(db::SkillBuffRow {

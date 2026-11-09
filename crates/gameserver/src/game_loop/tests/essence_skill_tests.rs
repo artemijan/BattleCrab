@@ -2076,7 +2076,7 @@ fn disarm_takes_the_weapon_for_the_buff() {
             .any(|e| matches!(e, SkillEffect::Disarm))
     );
     crate::game_loop::skills::effects::apply_continuous_effects(
-        &mut world, OTHER, PLAYER, &disarm, None,
+        &mut world, OTHER, PLAYER, &disarm, None, false,
     );
     assert_eq!(worn(&world, PaperdollSlot::RHand), 0);
     assert_eq!(worn(&world, PaperdollSlot::LHand), shield);
@@ -2147,7 +2147,7 @@ fn cp_heal_over_time_restores_cp() {
         pv.max_cp
     };
     crate::game_loop::skills::effects::apply_continuous_effects(
-        &mut world, PLAYER, PLAYER, &touch, None,
+        &mut world, PLAYER, PLAYER, &touch, None, false,
     );
     advance_ticks(&mut world, 200);
     let cp = world

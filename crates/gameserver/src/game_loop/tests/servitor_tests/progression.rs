@@ -519,7 +519,7 @@ fn an_expired_servitor_buff_is_not_saved() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
     let buff = servitor_wind_walk(10);
-    effects::apply_continuous_effects(&mut world, OWNER, servitor, &buff, None);
+    effects::apply_continuous_effects(&mut world, OWNER, servitor, &buff, None, false);
 
     world.tick += 20 * 10; // past its 10 s
     crate::game_loop::servitor::sync_summon_row(&mut world, OWNER);

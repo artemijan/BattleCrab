@@ -659,6 +659,12 @@ pub struct GeneralConfig {
     /// `DefaultPunishParam`: ban/jail duration in **seconds** for `KICKBAN` /
     /// `JAIL`. The dist ships `0`, which Java folds to one hundred years.
     pub default_punish_param: i64,
+    /// `MultisellAmountLimit` — the most a `MultiSellChoose` may ask for in one
+    /// go. **10000** (Java default 10000); the client's own cap is 999999.
+    pub multisell_amount_limit: i64,
+    /// `LogServerLoadTimes` (`Development.ini`) — each boot section logs how
+    /// long the one before it took. **False**.
+    pub log_server_load_times: bool,
 }
 
 impl GeneralConfig {
@@ -689,6 +695,7 @@ impl GeneralConfig {
     /// `General.ini` half. Salvation moved these keys out of `General.ini`.
     fn apply_development(&mut self, p: &PropertiesParser) {
         self.html_action_cache_debug = p.get_bool("HtmlActionCacheDebug", false);
+        self.log_server_load_times = p.get_bool("LogServerLoadTimes", false);
         self.no_quests = p.get_bool("NoQuests", false);
         self.no_spawns = p.get_bool("NoSpawns", false);
         self.show_quest_load_in_logs = p.get_bool("ShowQuestLoadInLogs", false);
@@ -763,6 +770,9 @@ impl GeneralConfig {
             jail_is_pvp: p.get_bool("JailIsPvp", false),
             eject_dead_player_time_min: p.get_int("EjectDeadPlayerTime", 1),
             instance_finish_time_min: p.get_int("DefaultFinishTime", 5),
+            multisell_amount_limit: p.get_long("MultisellAmountLimit", 10000),
+            // `Development.ini`, read by `apply_development`.
+            log_server_load_times: false,
             restore_player_instance: p.get_bool("RestorePlayerInstance", false),
             blue_team_abnormal_effect: crate::model::skill::abnormal::abnormal_visual_client_id(
                 p.get_string("BlueTeamAbnormalEffect", "").trim(),

@@ -37,10 +37,6 @@ use crate::network::client_packets as cp;
 use crate::network::server_packets::{self as sp, SmParam, sm_ids};
 use crate::world::World;
 
-/// The client's own cap (`_amount > 999999`), enforced before any per-product
-/// count math.
-const CLIENT_MAX_AMOUNT: i64 = 999_999;
-
 /// Port of `MultisellData.separateAndSend(listId, player, npc, inventoryOnly)`:
 /// send one `MultiSellList` per page and record the open list on the player.
 ///
@@ -310,8 +306,9 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
         return;
     };
 
-    // `(_amount < 1) || (_amount > 999999)`.
-    if pkt.amount < 1 || pkt.amount > CLIENT_MAX_AMOUNT {
+    // `(_amount < 1) || (_amount > MULTISELL_AMOUNT_LIMIT)`, before any
+    // per-product count math.
+    if pkt.amount < 1 || pkt.amount > world.cfg.general.multisell_amount_limit {
         send_sm(
             world,
             client_id,

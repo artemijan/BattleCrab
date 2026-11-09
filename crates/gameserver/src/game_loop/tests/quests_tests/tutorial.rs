@@ -17,9 +17,12 @@ fn add_newbie_guide(world: &mut World) {
 /// window. Without the first-talk route the guide has no
 /// `data/html/default/30598.htm`, so it degrades to `npcdefault.htm`'s lone
 /// "Quest" button — the four-entry menu below is the regression guard.
+/// The support-magic entry needs `MaxNewbieBuffLevel` above 0 (see
+/// [`newbie_guide_cuts_support_magic_at_level_zero`]).
 #[test]
 fn newbie_guide_first_talk_replaces_the_default_chat_window() {
     let (mut world, ..) = quest_test_world();
+    world.cfg.character.max_newbie_buff_level = 40;
     add_newbie_guide(&mut world);
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
@@ -48,6 +51,26 @@ fn newbie_guide_first_talk_replaces_the_default_chat_window() {
         !html.contains("I have nothing to say"),
         "not the npcdefault fallback: {html}"
     );
+}
+
+/// `MaxNewbieBuffLevel = 0` (this dist): the guide sends its page with
+/// `SUPPORT_MAGIC_STRING` cut out, on first talk and on the `0` event alike.
+#[test]
+fn newbie_guide_cuts_support_magic_at_level_zero() {
+    let (mut world, ..) = quest_test_world();
+    assert_eq!(world.cfg.character.max_newbie_buff_level, 0);
+    add_newbie_guide(&mut world);
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    drain(&mut rx);
+
+    handle_action(&mut world, 1, &action_body(NPC_OID, 0));
+    handle_action(&mut world, 1, &action_body(NPC_OID, 0));
+    let html = drain(&mut rx)
+        .iter()
+        .find_map(|p| decode_npc_html(p))
+        .expect("guide window");
+    assert!(html.contains("Ask for an advice"), "the menu: {html}");
+    assert!(!html.contains("SupportMagic.htm"), "entry cut: {html}");
 }
 
 /// The race gate: a guide only advises its own race (`npc.getRace() !=

@@ -114,7 +114,7 @@ pub(crate) fn fire_magic_type_triggers(
                     // At the cap and still cooling: the topped-out copy is
                     // taken off rather than left to run.
                     if replace && have == skill_level_scale_to {
-                        super::expire_buffs_where(world, resolved, |_, b| b.skill_id == skill_id);
+                        super::finish_buff(world, resolved, skill_id, super::FinishType::Silent);
                     }
                     continue;
                 }
@@ -124,7 +124,7 @@ pub(crate) fn fire_magic_type_triggers(
         // `replace`: the target's copy comes off silently first, so the cast
         // below restarts it instead of being refused as a non-upgrade.
         if replace && !crate::game_loop::skills::cast::is_skill_disabled(world, caster, &fired) {
-            super::expire_buffs_where(world, resolved, |_, b| b.skill_id == skill_id);
+            super::finish_buff(world, resolved, skill_id, super::FinishType::Silent);
         }
         crate::game_loop::skills::cast::trigger_cast(world, caster, resolved, fired);
     }
@@ -267,7 +267,7 @@ fn fire_by_skill(
             });
             if held_disabled {
                 if replace && have == skill_level_scale_to {
-                    super::expire_buffs_where(world, resolved, |_, b| b.skill_id == skill_id);
+                    super::finish_buff(world, resolved, skill_id, super::FinishType::Silent);
                 }
                 return;
             }
@@ -277,7 +277,7 @@ fn fire_by_skill(
     // "Remove existing effect, otherwise time will not be renewed at max
     // level." Unlike `TriggerSkillByMagicType`, unconditionally.
     if replace {
-        super::expire_buffs_where(world, resolved, |_, b| b.skill_id == skill_id);
+        super::finish_buff(world, resolved, skill_id, super::FinishType::Silent);
     }
     crate::game_loop::skills::cast::trigger_cast(world, caster, resolved, fired);
 }
@@ -821,7 +821,7 @@ fn fire_trigger(
                 return;
             };
             // `stopSkillEffects(SkillFinishType.SILENT, id)`.
-            super::expire_buffs_where(world, target, |_, b| b.skill_id == id);
+            super::finish_buff(world, target, id, super::FinishType::Silent);
             next = up;
             break;
         }

@@ -6614,9 +6614,83 @@ re-runs the census line it closes):
      - Differences: days and hours are UTC (the port's clock), not the
        server's zone; one request per connection (no keep-alive).
    - 10a is complete: all twelve config files are read or documented as
-     inert. Next: 10b, the config-key census (keys of the loaded files
-     that no reader uses), then 10c, the server-packet census (Essence
-     `ServerPackets` against the port's writers).
+     inert.
+   - 10b, the config-key census. Every key of the loaded files was matched
+     against the port's readers, and every Java constant against its
+     readers outside the config classes.
+     - Gaps found, in sub-batches:
+       - 10b-1: the buff start and finish messages
+         (`ShowEffectMessagesOnLogin`), `AltStoreToggles`,
+         `MultisellAmountLimit`, `MaxNewbieBuffLevel`,
+         `LogServerLoadTimes`.
+       - 10b-2: the LCoin drop keys, `PremiumOnlyFishing`,
+         NoblessMaster's item, the TrainingCamp duration and rates.
+       - 10b-3: `KickMissingHWID`/`MaxPlayersPerHWID`,
+         `BookmarkConsumeItemId`, the fortress function fees.
+       - 10b-4: the VillageMaster `Subclass` bypass, which the port lacks
+         entirely, with `AltSubclassEverywhere`.
+       - 10b-5: `OlympiadHideNames`' true path (the dist runs False,
+         which is what the port does): the visible name, title and clan
+         overrides in the stadium, `Player.getName`, `ExCharInfo`'s rank,
+         `ExOlympiadUserInfo` and `Participant`.
+     - Dead in Java too (no reader outside the config class): the
+       Festival, Ballista, Blood Alliance, Blood Oath and Knights' Epaulette
+       points; ClanLevel6–10 Cost/Requirement;
+       `IntervalOfAntharasSpawn`/`RandomOfAntharasSpawn`; `PathnodePath`;
+       the `FeeDelete*` keys; the `Ability*` keys;
+       `MentorPenaltyForMenteeComplete`; `PrecautionaryRestartChecks`;
+       TrainingCamp `PremiumOnly`/`MinLevel`/`MaxLevel`.
+     - Unreachable: `MentorPenaltyForMenteeLeave`, since Essence's
+       `ConfirmMenteeAdd.validate` returns false and no contract can exist
+       (`social::mentoring`). The IdManager keys have no BitSet to size.
+       `AvoidObstructedPathNodes` waits on geodata.
+   - 10b-1. Done (E13.10b-1, 2026-11-09).
+     - `BuffInfo`'s messages, which the port never sent.
+       - Start (`initializeEffects`): SM 110 `YOU_FEEL_THE_S1_EFFECT`, or
+         SM 46 for a toggle. Sent to a player effected that has entered
+         the world, or always with `ShowEffectMessagesOnLogin` (False).
+         Skipped for a skill that hides its messages (the
+         `isHidingMessages` tag, or operate type P/A5/A6/TG; new
+         `Skill.hiding_messages`), an aura (A5/A6/AU; new `Skill.aura`),
+         and a buff not displayed to its bearer.
+       - `hideStartMessage` is Java's `!instant`:
+         `apply_continuous_effects` and `apply_skill_effects_timed` take
+         it. Set for the login restore and a reflected debuff.
+       - Finish (`finishEffects`): `FinishType` Normal/Removed/Silent,
+         taken by the new `finish_buff`. `handle_buff_expire` is Removed,
+         as Java's `stopSkillEffects` and `remove(info)` are. The timer is
+         Normal. The trigger re-fires Java marks SILENT are Silent. A toggle
+         says SM 335 `S1_HAS_BEEN_ABORTED`, Removed SM 749 `THE_EFFECT_OF_
+         S1_HAS_BEEN_REMOVED`, and Normal on anything but a passive SM 92
+         `S1_HAS_WORN_OFF`. Sent to the player, or a summon's owner.
+       - A buff stacked over or evicted by the slot cap gets SM 749 before
+         the new one's start message (`addActive`'s `remove(existingInfo)`).
+     - Fixed on the way: `handle_buff_expire_inner` returned early in an
+       olympiad match, so no buff on a participant ever came off. Java
+       refuses only `ResurrectionSpecial`'s revive there.
+     - `AltStoreToggles` (True): toggles are stored at logout (a necessary
+       toggle always), and `deleteAbnormalOnLeave` (three skills on this
+       dist; new `Skill.delete_abnormal_on_leave`) is skipped. Kept from
+       Java: the stored time is `getTime()` with no floor, so a no-expiry
+       buff stores -1, and the loader keeps non-positive rows, which
+       restore with the skill's own time. A toggle comes back on after a
+       relog.
+     - `MultisellAmountLimit` (10000) replaces the hard-coded 999999.
+     - `MaxNewbieBuffLevel` (0 on this dist; the port had Salvation's 40).
+       SupportMagic answers the high-level page past the low-level gate,
+       and the Newbie Guides send their page with the support-magic button
+       cut out. The guide script was still Salvation's: it gains Kamael's
+       guide 34110, Essence's shot rewards 91927/91928 and the `_a` voice
+       lines. SupportMagic's servitor verb now buffs the servitor
+       (`SUMMON_BUFFS` and Haste), where it always answered "no summon".
+     - `LogServerLoadTimes` (False): each boot section logs the previous
+       one's time, in Java's `formatDuration` form.
+     - Differences: Java's `setInUse` (a buff kept but suspended under an
+       irreplaceable one) is not modelled; the port refuses or replaces
+       instead, so its messages are not sent.
+     - Next: 10b-2.
+   - 10c, the server-packet census (Essence `ServerPackets` against the
+     port's writers), follows 10b.
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

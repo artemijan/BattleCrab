@@ -30,7 +30,9 @@ use crate::model::punishment::PunishmentType;
 use crate::model::skill::Skill;
 use crate::model::skill::active_buff::ActiveBuff;
 use crate::model::skill::effects::SkillEffect;
+use crate::model::skill::target::OperateType;
 use crate::network::server_packets;
+use crate::network::server_packets::{SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
@@ -565,10 +567,39 @@ pub(crate) fn expire_active_buffs(world: &mut World, object_id: i32) -> usize {
 /// that body has several early exits (the NPC path returns before the player
 /// broadcasts); hanging the end-effects off the wrapper means every removal
 /// route fires them exactly once, which is what Java's single call site does.
+///
+/// This is `stopSkillEffects(SkillFinishType.REMOVED, …)`, the finish type of
+/// every removal but the timer's; [`finish_buff`] takes it explicitly.
 pub(crate) fn handle_buff_expire(world: &mut World, player_object_id: i32, skill_id: i32) {
+    finish_buff(world, player_object_id, skill_id, FinishType::Removed);
+}
+
+/// Java `SkillFinishType` — which message `BuffInfo.finishEffects` sends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FinishType {
+    /// The timer ran out (`BuffFinishTask`): "$s1 has worn off."
+    Normal,
+    /// Taken off by anything else: "The effect of $s1 has been removed."
+    Removed,
+    /// No message: a trigger re-firing its own buff.
+    Silent,
+}
+
+/// [`handle_buff_expire`] with Java's finish type.
+pub(crate) fn finish_buff(
+    world: &mut World,
+    player_object_id: i32,
+    skill_id: i32,
+    finish: FinishType,
+) {
     // Read before the removal — the buff has to still be there to know whether
     // this call is the one that actually took it off.
     let was_active = has_buff(world, player_object_id, skill_id);
+    let finishing = world
+        .objects
+        .get_component::<Buffs>(&player_object_id)
+        .and_then(|b| b.0.iter().find(|b| b.skill_id == skill_id))
+        .map(|b| (b.skill_level, b.displayed));
     let end_effects = world
         .data
         .skill_data
@@ -577,6 +608,11 @@ pub(crate) fn handle_buff_expire(world: &mut World, player_object_id: i32, skill
         .unwrap_or_default();
 
     handle_buff_expire_inner(world, player_object_id, skill_id);
+    if let Some((level, displayed)) = finishing
+        && !has_buff(world, player_object_id, skill_id)
+    {
+        send_finish_message(world, player_object_id, skill_id, level, displayed, finish);
+    }
 
     // Anchor (1170) is the learnable carrier: its first stage holds the body
     // rigid and this fires skill 6091 for the paralysis its own description
@@ -590,6 +626,59 @@ pub(crate) fn handle_buff_expire(world: &mut World, player_object_id: i32, skill
         };
         apply_skill_effects(world, player_object_id, player_object_id, &called);
     }
+}
+
+/// Java `BuffInfo.finishEffects`' message. Nothing for a skill that hides its
+/// messages, nor for a summon whose owner no longer has it. Otherwise, unless
+/// the finish is silent or the buff is not displayed to its bearer: a toggle
+/// says `S1_HAS_BEEN_ABORTED`, a removal `THE_EFFECT_OF_S1_HAS_BEEN_REMOVED`,
+/// and a timeout of anything but a passive `S1_HAS_WORN_OFF`. It goes to the
+/// player, or a summon's owner, while online.
+pub(super) fn send_finish_message(
+    world: &World,
+    object_id: i32,
+    skill_id: i32,
+    level: i32,
+    displayed: bool,
+    finish: FinishType,
+) {
+    let Some(skill) = world.data.skill_data.get(skill_id, level) else {
+        return;
+    };
+    if skill.hiding_messages || finish == FinishType::Silent || !displayed {
+        return;
+    }
+    let sm_id = if skill.operate_type == OperateType::Toggle {
+        sm_ids::S1_HAS_BEEN_ABORTED
+    } else if finish == FinishType::Removed {
+        sm_ids::THE_EFFECT_OF_S1_HAS_BEEN_REMOVED
+    } else if skill.operate_type != OperateType::Passive {
+        sm_ids::S1_HAS_WORN_OFF
+    } else {
+        return;
+    };
+    // `effected.asPlayer()`: the player, or the summon's owner. A summon that
+    // has already left its owner (`!getOwner().hasSummon()`) has no
+    // `owner_of` link here, which is the same skip.
+    let player = if world
+        .objects
+        .has_component::<crate::model::Player>(&object_id)
+    {
+        object_id
+    } else if let Some(owner) = crate::game_loop::servitor::owner_of(world, object_id) {
+        owner
+    } else {
+        return;
+    };
+    helpers::send_sm_to_player(
+        world,
+        player,
+        sm_id,
+        &[SmParam::SkillName {
+            id: skill_id,
+            level,
+        }],
+    );
 }
 
 fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: i32) {
@@ -622,20 +711,22 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     // an auto-resurrect inside a duel-to-the-death would decide the match. The
     // `instanceId` allow-list is the other half and stays unmodelled — no
     // carrier on this dist declares one, so the list is empty everywhere.
-    if crate::game_loop::olympiad::in_match(world, player_object_id) {
-        return;
-    }
-    if let Some(res) = world.data.skill_data.get(skill_id, 1).and_then(|s| {
-        s.effects.iter().find_map(|e| match e {
-            SkillEffect::ResurrectionSpecial {
-                power,
-                hp_percent,
-                mp_percent,
-                cp_percent,
-            } => Some((*power, *hp_percent, *mp_percent, *cp_percent)),
-            _ => None,
+    //
+    // Only the revive is refused: the removal itself goes on (this used to
+    // `return` here, which left every buff on a match participant unremovable).
+    if !crate::game_loop::olympiad::in_match(world, player_object_id)
+        && let Some(res) = world.data.skill_data.get(skill_id, 1).and_then(|s| {
+            s.effects.iter().find_map(|e| match e {
+                SkillEffect::ResurrectionSpecial {
+                    power,
+                    hp_percent,
+                    mp_percent,
+                    cp_percent,
+                } => Some((*power, *hp_percent, *mp_percent, *cp_percent)),
+                _ => None,
+            })
         })
-    }) {
+    {
         let (power, hp, mp, cp) = res;
         // Java's effector is the caster; these are self-buffs, so the bearer
         // proposes their own revive.

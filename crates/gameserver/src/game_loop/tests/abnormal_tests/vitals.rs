@@ -118,7 +118,7 @@ fn a_regeneration_stops_at_the_recoverable_ceiling_too() {
     world.data.skill_data.insert_for_test(hot.clone());
 
     assert!(
-        effects::apply_continuous_effects(&mut world, CASTER, CASTER, &hot, None),
+        effects::apply_continuous_effects(&mut world, CASTER, CASTER, &hot, None, false),
         "the regeneration buff landed"
     );
     // Both of these go on **after** the buff: landing one rebuilds
@@ -221,7 +221,7 @@ fn a_flat_cp_restore_stops_at_the_recoverable_ceiling() {
     blocker.is_debuff = false;
     blocker.abnormal_time = 600;
     world.data.skill_data.insert_for_test(blocker.clone());
-    effects::apply_continuous_effects(&mut world, CASTER, CASTER, &blocker, None);
+    effects::apply_continuous_effects(&mut world, CASTER, CASTER, &blocker, None, false);
     set_pools(&mut world);
     effects::cp(&mut world, CASTER, 100_000.0, false);
     assert_eq!(cur_cp(&world), 100.0, "HP-blocked, so no CP is restored");
