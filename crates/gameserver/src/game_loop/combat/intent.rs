@@ -188,6 +188,22 @@ fn attack_intent(
             return;
         }
     }
+    // `onForcedAttack`'s olympiad gate: in olympiad mode a playable target
+    // must have a player behind it, and one in olympiad mode must be the
+    // opponent of a started game.
+    if crate::game_loop::olympiad::in_match(world, object_id)
+        && helpers::is_playable(world, target_object_id)
+    {
+        let t = super::pvp::acting_player(world, target_object_id);
+        let refused = !world.objects.has_component::<crate::model::Player>(&t)
+            || (crate::game_loop::olympiad::in_match(world, t)
+                && (crate::game_loop::olympiad::matches::waiting_for_start(world, object_id)
+                    || !crate::game_loop::olympiad::matches::same_match(world, object_id, t)));
+        if refused {
+            helpers::send_action_failed(world, client_id);
+            return;
+        }
+    }
     world.objects.add_components(
         &object_id,
         components::combat::Intent(PlayerIntent::Attack { target_object_id }),

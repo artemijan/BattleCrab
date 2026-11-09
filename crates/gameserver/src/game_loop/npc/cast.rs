@@ -206,6 +206,17 @@ pub(crate) fn cast_ordered_by_owner(
     target_oid: i32,
     skill: &Skill,
 ) -> bool {
+    // `Summon.useMagic`: a bad skill while the owner waits for the olympiad
+    // battle to start is refused with `ActionFailed` (to the owner).
+    if skill.is_bad()
+        && let Some(owner) = crate::game_loop::servitor::owner_of(world, summon_oid)
+        && crate::game_loop::olympiad::matches::waiting_for_start(world, owner)
+    {
+        if let Some(cid) = crate::game_loop::helpers::client_for_player(world, owner) {
+            crate::game_loop::helpers::send_action_failed(world, cid);
+        }
+        return false;
+    }
     if crate::game_loop::skills::conditions::check_cast(world, summon_oid, skill, target_oid)
         .is_err()
     {

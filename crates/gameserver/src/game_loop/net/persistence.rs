@@ -75,6 +75,9 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     // later slice, so for now it simply goes away with them — which is at
     // least better than leaking an ownerless NPC into the world.
     crate::game_loop::servitor::on_owner_leave_world(world, player_object_id);
+    // `Player.deleteMe`: `removeDisconnectedCompetitor` for a registered
+    // noble or one a game names.
+    crate::game_loop::olympiad::matches::remove_disconnected_competitor(world, player_object_id);
     // Cubics do not outlive their owner; nothing persists them.
     crate::game_loop::skills::cubic::on_owner_leave_world(world, player_object_id);
     // deleteMe → clan.broadcastToOnlineMembers(PledgeShowMemberListUpdate offline).
@@ -152,6 +155,28 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     }
 }
 
+/// Java `Player._lastLoc`: the spot an olympiad fighter or an observer goes
+/// back to.
+fn last_location(world: &World, object_id: i32) -> Option<(i32, i32, i32)> {
+    use crate::model::components::player::{Observing, OlympiadFighter, OlympiadObserver};
+    world
+        .objects
+        .get_component::<OlympiadFighter>(&object_id)
+        .and_then(|f| f.last_loc)
+        .or_else(|| {
+            world
+                .objects
+                .get_component::<OlympiadObserver>(&object_id)
+                .map(|o| o.return_pos)
+        })
+        .or_else(|| {
+            world
+                .objects
+                .get_component::<Observing>(&object_id)
+                .map(|o| o.return_pos)
+        })
+}
+
 /// Gather a player's full persistable state into a [`db::PlayerSaveData`] for a
 /// flush — the char row plus every in-memory child collection (inventory,
 /// skills, shortcuts, macros, quests). `None` when the core components are
@@ -174,7 +199,12 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
     let pos = world.objects.get_component::<Position>(&object_id)?;
     let vitals = world.objects.get_component::<Vitals>(&object_id)?;
     let pvitals = world.objects.get_component::<PlayerVitals>(&object_id)?;
-    let base = db::PlayerSnapshot::of(p, pos, vitals, pvitals);
+    let mut base = db::PlayerSnapshot::of(p, pos, vitals, pvitals);
+    // `storeCharBase`: `_lastLoc` when set, else where the player stands.
+    // Java's one field is set by an olympiad port and by both observer modes.
+    if let Some((x, y, z)) = last_location(world, object_id) {
+        (base.x, base.y, base.z) = (x, y, z);
+    }
 
     // The whole persisted item set = inventory + warehouse + freight (the save
     // deletes any `items` row not present, so every container must be included).

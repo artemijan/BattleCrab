@@ -184,6 +184,23 @@ pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target
     if combat::is_npc_oid(attacker_oid) {
         return true;
     }
+    // "Party checks goes before oly checks in order to prevent party member
+    // autoattack at oly." (`_party.getMembers().contains(attacker)`: a party
+    // member, never their summon.)
+    if crate::game_loop::party::same_party(world, attacker_oid, target_oid) {
+        return false;
+    }
+    // A player attacker in olympiad mode: only the started opponent of the
+    // same game.
+    if world.objects.has_component::<Player>(&attacker_oid)
+        && crate::game_loop::olympiad::in_match(world, attacker_oid)
+    {
+        return crate::game_loop::olympiad::matches::auto_attackable_in_match(
+            world,
+            attacker_oid,
+            target_oid,
+        );
+    }
     // A target standing in a peace or no-PvP zone is never auto-attackable
     // (`isInsideZone(PEACE) || isInsideZone(NO_PVP)`).
     if in_peace(world, target_oid)
@@ -710,6 +727,12 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
     // never counts as a PK. Placed here for that ordering — moving it below the
     // zone check would silently stop cursed kills scoring inside an arena.
     if cursed_weapon::on_player_kill(world, killer_oid, victim_oid) {
+        return;
+    }
+    // "Olympiad support."
+    if crate::game_loop::olympiad::in_match(world, killer_oid)
+        || crate::game_loop::olympiad::in_match(world, victim_oid)
+    {
         return;
     }
     if in_pvp_zone(world, killer_oid) || in_pvp_zone(world, victim_oid) {

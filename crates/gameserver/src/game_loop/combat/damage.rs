@@ -1444,7 +1444,9 @@ pub(crate) fn player_receive_damage_ex(
     crate::game_loop::party::notify_party_vitals(world, player_oid);
 
     if died {
-        crate::game_loop::death::player_do_die(world, player_oid, attacker_oid);
+        if !crate::game_loop::olympiad::matches::olympiad_death(world, player_oid) {
+            crate::game_loop::death::player_do_die(world, player_oid, attacker_oid);
+        }
         return;
     }
 

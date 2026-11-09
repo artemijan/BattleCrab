@@ -1788,3 +1788,208 @@ fn a_hero_writes_words_saved_at_shutdown() {
     saved.sort();
     assert_eq!(saved, vec![(500, "For Aden".into()), (501, "old".into())]);
 }
+
+// ---------------------------------------------------------------------------
+// 10d-2: the fight's edges — death, the start gates, disconnects
+// ---------------------------------------------------------------------------
+
+/// `PlayerStatus.reduceHp` in olympiad mode: no `doDie`, only dead and pending
+/// revive; the game reads it as a loss and the port back stands them up.
+#[test]
+fn an_olympiad_death_is_no_die_and_loses_the_game() {
+    use crate::model::olympiad::GameState;
+    let (mut world, _db) = stadium_world();
+    let (_rx_a, mut rx_b) = stage_game(&mut world, 30, 20);
+    run_to_battle(&mut world);
+    drain(&mut rx_b);
+
+    crate::game_loop::combat::player_receive_damage(&mut world, 200, 100, 5000.0);
+    assert!(crate::game_loop::helpers::is_dead(&world, 200));
+    assert!(
+        world
+            .objects
+            .get_component::<Player>(&200)
+            .unwrap()
+            .pending_revive
+    );
+    assert!(
+        !drain(&mut rx_b).iter().any(|p| p[0] == opcodes::DIE),
+        "no Die packet"
+    );
+    // No PvP bookkeeping either: `doDie` never ran.
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Player>(&100)
+            .unwrap()
+            .pvp_kills,
+        0
+    );
+
+    advance_ticks(&mut world, secs(2));
+    assert_eq!(state(&world), GameState::TeleportToTown);
+    assert_eq!(world.olympiad.nobles[&100].comp_won, 1);
+    assert!(!crate::game_loop::helpers::is_dead(&world, 200));
+}
+
+/// `isAutoAttackable` / `onForcedAttack` / `castSkill`: before the battle
+/// begins the opponent cannot be hit; once it does, only the opponent of the
+/// same game can.
+#[test]
+fn fighters_cannot_engage_before_the_battle_starts() {
+    use crate::game_loop::combat::target::is_auto_attackable;
+    let (mut world, _db) = stadium_world();
+    let (mut rx_a, _rx_b) = stage_game(&mut world, 30, 20);
+    advance_ticks(&mut world, 1 + secs(121)); // ported, battle countdown
+    assert!(crate::game_loop::olympiad::matches::waiting_for_start(
+        &world, 100
+    ));
+    assert!(!is_auto_attackable(&world, 100, 200));
+
+    drain(&mut rx_a);
+    crate::game_loop::combat::handle_attack_request(&mut world, 1, &attack_request_body(200));
+    assert!(
+        drain(&mut rx_a)
+            .iter()
+            .any(|p| p[0] == opcodes::ACTION_FAIL),
+        "the forced attack is refused"
+    );
+    assert!(
+        world
+            .objects
+            .get_component::<crate::model::components::combat::Intent>(&100)
+            .is_none()
+    );
+
+    // A bad skill is refused too.
+    // Wind Strike (`effectPoint` -92) from the cast fixture's data.
+    let bad = cast_test_world()
+        .0
+        .data
+        .skill_data
+        .get(1177, 1)
+        .cloned()
+        .unwrap();
+    assert!(bad.is_bad());
+    crate::game_loop::skills::cast::start_casting(&mut world, 1, 100, &bad, 200);
+    assert!(
+        world
+            .objects
+            .get_component::<crate::model::components::combat::Casting>(&100)
+            .is_none()
+    );
+
+    advance_ticks(&mut world, secs(65));
+    assert!(is_auto_attackable(&world, 100, 200));
+    // Someone outside the game is never a target for a fighter.
+    let _rx_c = ingame_player(&mut world, 3, 300, 0, 0, 0);
+    assert!(!is_auto_attackable(&world, 100, 300));
+}
+
+/// "Party checks goes before oly checks": a party mate is never
+/// auto-attackable, olympiad or not.
+#[test]
+fn a_party_mate_is_never_auto_attackable() {
+    use crate::game_loop::combat::target::is_auto_attackable;
+    let (mut world, _tx, _db, _l) = test_world();
+    let _a = ingame_player(&mut world, 1, 100, 0, 0, 0);
+    let _b = ingame_player(&mut world, 2, 200, 50, 0, 0);
+    insert_zone(
+        &mut world,
+        crate::data::zone_data::ZoneKind::Pvp,
+        -500,
+        500,
+        -500,
+        500,
+    );
+    crate::game_loop::space::zones::revalidate_zone(&mut world, 100, true);
+    crate::game_loop::space::zones::revalidate_zone(&mut world, 200, true);
+    assert!(is_auto_attackable(&world, 100, 200), "arena: fair game");
+    make_party(
+        &mut world,
+        &[100, 200],
+        crate::model::party::LootRule::FindersKeepers,
+    );
+    assert!(!is_auto_attackable(&world, 100, 200));
+}
+
+/// A started fighter's vitals go to the other side while the battle runs.
+#[test]
+fn a_fighters_vitals_reach_the_other_side() {
+    let (mut world, _db) = stadium_world();
+    let (mut rx_a, mut rx_b) = stage_game(&mut world, 30, 20);
+    run_to_battle(&mut world);
+    drain(&mut rx_a);
+    drain(&mut rx_b);
+    crate::game_loop::party::notify_party_vitals(&world, 100);
+    let user_info = |p: &Vec<u8>| {
+        p.len() > 8 && p[..3] == [0xFE, 0x7B, 0x00] && p[4..8] == 100i32.to_le_bytes()
+    };
+    assert!(drain(&mut rx_b).iter().any(user_info));
+    assert!(
+        !drain(&mut rx_a).iter().any(user_info),
+        "not to their own side"
+    );
+}
+
+/// `deleteMe` → `removeDisconnectedCompetitor`: a fighter leaving mid-battle
+/// is marked disconnected and loses; the save keeps `_lastLoc`, not the
+/// arena.
+#[test]
+fn a_fighter_logging_out_mid_battle_loses_and_is_saved_home() {
+    let (mut world, mut db_rx) = stadium_world();
+    let _rx = stage_game(&mut world, 30, 20);
+    run_to_battle(&mut world);
+    drain_db(&mut db_rx);
+
+    crate::game_loop::net::store_and_remove_player(&mut world, 200);
+    let saved = drain_db(&mut db_rx)
+        .into_iter()
+        .find_map(|c| match c {
+            DbCommand::StorePlayer { save } => Some((save.base.x, save.base.y)),
+            _ => None,
+        })
+        .expect("stored");
+    assert_eq!(saved, (600, 600), "the spot before the port");
+    assert!(
+        world.olympiad.stadiums[0]
+            .game
+            .as_ref()
+            .unwrap()
+            .two
+            .disconnected
+    );
+
+    advance_ticks(&mut world, secs(2));
+    assert_eq!(world.olympiad.nobles[&100].points, 34);
+    assert_eq!(world.olympiad.nobles[&200].points, 16);
+}
+
+/// `Logout` and `RequestRestart` take a waiting noble off the list.
+#[test]
+fn logging_out_leaves_the_waiting_list() {
+    let (mut world, _db) = stadium_world();
+    let _rx = make_noble(&mut world, 1, 100);
+    world.olympiad.non_class_registers.insert(100);
+    crate::game_loop::net::handle_logout(&mut world, 1);
+    assert!(!world.olympiad.is_registered(100));
+}
+
+/// `TradeRequest`: nobody in olympiad mode trades.
+#[test]
+fn a_fighter_cannot_be_asked_to_trade() {
+    let (mut world, _db) = stadium_world();
+    let (_rx_a, _rx_b) = stage_game(&mut world, 30, 20);
+    advance_ticks(&mut world, 1 + secs(121));
+    let mut rx_c = ingame_player(&mut world, 3, 300, -89597, -252841, -3315);
+    let mut body = Vec::new();
+    body.extend_from_slice(&100i32.to_le_bytes());
+    crate::game_loop::commerce::trade::handle_request(&mut world, 3, &body);
+    assert!(
+        world
+            .objects
+            .get_component::<crate::model::components::commerce::PendingTrade>(&100)
+            .is_none()
+    );
+    assert!(!drain(&mut rx_c).is_empty(), "told why");
+}

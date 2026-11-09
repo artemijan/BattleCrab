@@ -35,6 +35,17 @@ pub(crate) fn start_casting(
 ) {
     use server_packets::{SmParam, sm_ids};
 
+    // `SkillCaster.castSkill`: "Prevent players from attacking before the
+    // Olympiad countdown ends." A null caster makes `doCast` answer
+    // `ActionFailed` and idle the AI.
+    if skill.is_bad() && crate::game_loop::olympiad::matches::waiting_for_start(world, object_id) {
+        crate::game_loop::helpers::send_action_failed(world, client_id);
+        world
+            .objects
+            .remove_component::<crate::model::components::combat::Intent>(&object_id);
+        return;
+    }
+
     let Some(player) = world.objects.get_component::<Player>(&object_id) else {
         return;
     };

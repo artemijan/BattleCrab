@@ -143,6 +143,11 @@ pub(crate) fn handle_request_restart(world: &mut World, client_id: u32) {
         s.send(server_packets::action_failed());
         return;
     }
+    let oid = s.player_object_id();
+    // "Unregister from olympiad."
+    if world.olympiad.is_registered(oid) {
+        crate::game_loop::olympiad::unregister(world, oid);
+    }
     // Java: `if (!enteredOfflineMode(player)) { storeMe().deleteMe(); }` — a
     // player with a store open stays behind as an unattended shop. Java then
     // still writes RestartResponse/CharSelectionInfo to the now-closed client;
@@ -184,15 +189,16 @@ pub(crate) fn restart_to_character_select(world: &mut World, client_id: u32) {
 
 /// Port of `clientpackets/Logout.runImpl`: save + leave the world, acknowledge
 /// with `LeaveWorld`, and close. Valid from the lobby too (Java gates by
-/// AUTHENTICATED + IN_GAME), where it just disconnects. In-game, `canLogout`
-/// gates it the same way as `handle_request_restart`.
+/// AUTHENTICATED + IN_GAME), where it just disconnects. Unlike restart,
+/// Essence has no `canLogout` gate here ("Protocol 338: You can exit game any
+/// time").
 pub(crate) fn handle_logout(world: &mut World, client_id: u32) {
     match world.clients.get(&client_id) {
         Some(ClientSession::InGame(s)) => {
-            // `!canLogout()` → just ActionFailed, no LeaveWorld, stay in-game.
-            if !can_logout(world, s.player_object_id()) {
-                s.send(server_packets::action_failed());
-                return;
+            // "Unregister from olympiad."
+            let oid = s.player_object_id();
+            if world.olympiad.is_registered(oid) {
+                crate::game_loop::olympiad::unregister(world, oid);
             }
             // Java `Logout`: a player with a store open becomes an offline
             // shop instead of leaving the world.

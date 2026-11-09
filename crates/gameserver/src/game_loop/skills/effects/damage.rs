@@ -1274,9 +1274,11 @@ pub(crate) fn real_damage(
         let is_player = world
             .objects
             .has_component::<crate::model::Player>(&target_oid);
-        if new_hp < 0.5 && !(is_player && crate::game_loop::olympiad::in_match(world, target_oid)) {
+        if new_hp < 0.5 {
             if is_player {
-                crate::game_loop::death::player_do_die(world, target_oid, caster_oid);
+                if !crate::game_loop::olympiad::matches::olympiad_death(world, target_oid) {
+                    crate::game_loop::death::player_do_die(world, target_oid, caster_oid);
+                }
             } else {
                 crate::game_loop::npc::npc_do_die(world, target_oid, caster_oid);
             }

@@ -42,6 +42,16 @@ pub(crate) fn handle_request(world: &mut World, client_id: u32, body: &[u8]) {
         send_to_client(world, client_id, sp::action_failed());
         return;
     }
+    if crate::game_loop::olympiad::in_match(world, target)
+        || crate::game_loop::olympiad::in_match(world, from)
+    {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            from,
+            "A user currently participating in the Olympiad cannot accept or request a trade.",
+        );
+        return;
+    }
     // Java `TradeRequest`: a `BOT_PENALTY` buff whose `BlockAction` list holds
     // `TRADE_ACTION_BLOCK_ID` refuses the trade outright — the bot-report
     // punishment at 100/125 reports.

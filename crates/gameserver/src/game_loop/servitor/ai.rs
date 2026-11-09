@@ -85,6 +85,14 @@ pub(crate) fn summon_attack(world: &mut World, summon_oid: i32, target_oid: i32)
     let Some(owner_oid) = super::owner_of(world, summon_oid) else {
         return false;
     };
+    // `Summon.canAttack`: "If owner is in Olympiad and the match isn't
+    // already start, send a Server->Client packet ActionFailed."
+    if crate::game_loop::olympiad::matches::waiting_for_start(world, owner_oid) {
+        if let Some(cid) = helpers::client_for_player(world, owner_oid) {
+            helpers::send_action_failed(world, cid);
+        }
+        return false;
+    }
     let Some(distance) = crate::geo::distance::distance_3d(world, owner_oid, target_oid) else {
         return false;
     };

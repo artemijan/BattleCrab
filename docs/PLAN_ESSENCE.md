@@ -6856,12 +6856,45 @@ re-runs the census line it closes):
          `blockedInOlympiad` is not parsed (removals strip by
          `stayAfterDeath` only); `stopCubicsByOthers` cannot apply (no
          cubic giver is recorded).
-     - Next: 10d-2: damage from summons, cubics and traps; olympiad death
-       (no `doDie`); the start gate on attacks; disconnect
-       (`handleDisconnect`), Logout/Restart unregister, last-location save.
-       Then 10d-3: the zone's onEnter/onExit/kick and pet unsummon,
+     - 10d-2. Done (E13.10d-2, 2026-11-09).
+       - Olympiad death (`PlayerStatus.reduceHp`): no `doDie`; the player
+         is only marked dead and pending revive, attack and cast abort,
+         summons idle. Both HP-damage paths take it. `onPlayerKill`
+         returns for either side in olympiad mode.
+       - The start gates: `isAutoAttackable` gets Java's party check (a
+         party mate is never auto-attackable, ahead of the arena) and the
+         olympiad arm (only the started opponent of the same game);
+         `onForcedAttack`'s olympiad refusal; `castSkill` refuses a bad
+         skill before the start (`ActionFailed`); a summon neither attacks
+         (`canAttack`) nor casts a bad skill (`useMagic`) before it.
+       - Damage from a summon, a shadow or a cubic counts for its owner
+         (`notifyCompetitorDamage`). `Trap` and `Doppelganger` have the
+         same line but the port spawns neither as an attacker.
+       - A started fighter's vitals go to the stadium's observers and the
+         other side (`OlympiadStadium.broadcastStatusUpdate`, riding the
+         party vitals refresh, Java's same task).
+       - `deleteMe` → `removeDisconnectedCompetitor`: a started game marks
+         the side disconnected (it loses), and the noble leaves the queue.
+       - `_lastLoc` is saved: a fighter's pre-port spot, or an observer's
+         return spot (olympiad and `ObserverMode` alike), replaces the
+         position in `storeCharBase`.
+       - `Logout` and `RequestRestart` unregister a waiting noble.
+       - `TradeRequest` refuses when either side is in olympiad mode.
+       - Fixed: `Logout` no longer checks `canLogout` (Essence comments it
+         out: "Protocol 338: You can exit game any time"); restart still
+         does.
+       - Kept from Java: `pendingRevive` stays set after `cleanEffects`
+         clears dead, so the port back's `doRevive` does nothing.
+       - Gaps found, not olympiad-specific, left for the red-test triage:
+         `isAutoAttackable`'s duel and event arms (the port has no per-player
+         duel state); the rest of `TradeRequest` (partner bot penalty,
+         karma, range); servitor effect persistence
+         (`SummonStoreSkillCooltime`, Java skips it in olympiad).
+     - Next: 10d-3: the zone's onEnter/onExit/kick and pet unsummon,
        `ExOlympiadSpelledInfo`, `updateZoneInfoForObservers`, the
-       announcer, and the remaining OlympiadManager gates.
+       announcer, the olympiad enchant limits (`OlympiadWeapon/Armor
+       EnchantLimit`, -1 on the dist), the dualbox participant limit (0 on
+       the dist), and the remaining OlympiadManager gates.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

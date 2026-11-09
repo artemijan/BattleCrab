@@ -17,8 +17,11 @@
 //! the blocked check is always false here: the `DuelistFury` effect is on no
 //! skill in this datapack.
 //!
-//! `OlympiadGameManager.notifyCompetitorDamage` is not ported yet: the port's
-//! matches keep no per-competitor damage tally to feed (docs/PLAN_SALVATION.md).
+//! Each also feeds `OlympiadGameManager.notifyCompetitorDamage` when the
+//! attacker (or its owner) and the target are in olympiad mode in the same
+//! game; a summon's and a shadow's only when the target is not the owner.
+//! `Trap` and `Doppelganger` have the same tail, but the port spawns neither
+//! as an attacker.
 
 use super::DamageHit;
 use crate::data::elemental_spirit_data::element_name;
@@ -52,6 +55,7 @@ pub(crate) fn send_damage_message(
             crate::game_loop::olympiad::matches::add_damage(world, attacker, damage);
         }
     } else if let Some(owner) = servitor::owner_of(world, attacker) {
+        notify_competitor_damage(world, owner, target, damage, target != owner);
         summon_damage_message(world, attacker, owner, target, damage, hit);
     } else if crate::game_loop::skills::shadow::is_shadow(world, attacker)
         && let Some(owner) = world
@@ -59,13 +63,30 @@ pub(crate) fn send_damage_message(
             .get_component::<crate::model::components::summons::SummonerRef>(&attacker)
             .map(|s| s.0)
     {
+        notify_competitor_damage(world, owner, target, damage, target != owner);
         shadow_damage_message(world, attacker, owner, target, damage, hit);
     } else if let Some(owner) = world
         .objects
         .get_component::<CubicOf>(&attacker)
         .map(|c| c.owner_object_id)
     {
+        notify_competitor_damage(world, owner, target, damage, true);
         cubic_damage_message(world, attacker, owner, target, damage, hit);
+    }
+}
+
+/// The olympiad line of a summon's, shadow's or cubic's `sendDamageMessage`:
+/// the owner and the target in the same game → `notifyCompetitorDamage(owner)`.
+/// `reached` is the override's own guard ahead of it (target not the owner).
+fn notify_competitor_damage(
+    world: &mut World,
+    owner: i32,
+    target: i32,
+    damage: i32,
+    reached: bool,
+) {
+    if reached && crate::game_loop::olympiad::matches::same_match(world, owner, target) {
+        crate::game_loop::olympiad::matches::add_damage(world, owner, damage);
     }
 }
 

@@ -953,23 +953,8 @@ fn have_winner(world: &World, id: usize) -> bool {
 /// `ExOlympiadUserInfo(Participant)`.
 fn user_info(world: &World, p: &Participant) -> Vec<u8> {
     let oid = p.object_id;
-    if let Some(pl) = world.objects.get_component::<Player>(&oid) {
-        let v = world
-            .objects
-            .get_component::<crate::model::components::stats::Vitals>(&oid);
-        let cp = world
-            .objects
-            .get_component::<crate::model::components::stats::PlayerVitals>(&oid);
-        sp::ex_olympiad_user_info(&sp::OlympiadUserInfo {
-            side: fighter(world, oid).map_or(-1, |f| f.side),
-            object_id: oid,
-            name: &pl.name,
-            class_id: pl.class_id,
-            cur_hp: v.map_or(0, |v| v.cur_hp as i32),
-            max_hp: v.map_or(0, |v| v.max_hp),
-            cur_cp: cp.map_or(0, |c| c.cur_cp as i32),
-            max_cp: cp.map_or(0, |c| c.max_cp),
-        })
+    if let Some(packet) = player_user_info(world, oid) {
+        packet
     } else {
         sp::ex_olympiad_user_info(&sp::OlympiadUserInfo {
             side: p.side,
@@ -981,6 +966,60 @@ fn user_info(world: &World, p: &Participant) -> Vec<u8> {
             cur_cp: 0,
             max_cp: 100,
         })
+    }
+}
+
+/// `new ExOlympiadUserInfo(player)` for a player in the world.
+fn player_user_info(world: &World, oid: i32) -> Option<Vec<u8>> {
+    let pl = world.objects.get_component::<Player>(&oid)?;
+    let v = world
+        .objects
+        .get_component::<crate::model::components::stats::Vitals>(&oid);
+    let cp = world
+        .objects
+        .get_component::<crate::model::components::stats::PlayerVitals>(&oid);
+    Some(sp::ex_olympiad_user_info(&sp::OlympiadUserInfo {
+        side: fighter(world, oid).map_or(-1, |f| f.side),
+        object_id: oid,
+        name: &pl.name,
+        class_id: pl.class_id,
+        cur_hp: v.map_or(0, |v| v.cur_hp as i32),
+        max_hp: v.map_or(0, |v| v.max_hp),
+        cur_cp: cp.map_or(0, |c| c.cur_cp as i32),
+        max_cp: cp.map_or(0, |c| c.max_cp),
+    }))
+}
+
+/// `Player.broadcastStatusUpdate`'s olympiad tail →
+/// `OlympiadStadium.broadcastStatusUpdate`: a started fighter's vitals, while
+/// the battle runs, to the stadium's observers and the other side.
+pub(crate) fn broadcast_status_update(world: &World, object_id: i32) {
+    let Some(f) = fighter(world, object_id) else {
+        return;
+    };
+    if !(f.in_mode && f.start) {
+        return;
+    }
+    let Ok(id) = usize::try_from(f.game_id) else {
+        return;
+    };
+    if !world
+        .olympiad
+        .stadiums
+        .get(id)
+        .is_some_and(|s| s.is_battle_started())
+    {
+        return;
+    }
+    let Some(packet) = player_user_info(world, object_id) else {
+        return;
+    };
+    for target in instance_members(world, id) {
+        if super::is_observing(world, target)
+            || fighter(world, target).map_or(-1, |t| t.side) != f.side
+        {
+            send_to_player(world, target, packet.clone());
+        }
     }
 }
 
@@ -1017,6 +1056,72 @@ pub(crate) fn add_damage(world: &mut World, attacker: i32, damage: i32) {
     } else if attacker == two && !shielded(one) {
         game_mut(world, id).damage_two += damage;
     }
+}
+
+/// `OlympiadManager.removeDisconnectedCompetitor`, from `Player.deleteMe`
+/// for a registered noble or one a game names: a started game marks the side
+/// disconnected (`handleDisconnect`), and the noble leaves the waiting list.
+pub(crate) fn remove_disconnected_competitor(world: &mut World, object_id: i32) {
+    let game_id = game_id_of(world, object_id);
+    if !world.olympiad.is_registered(object_id) && game_id == -1 {
+        return;
+    }
+    if let Ok(id) = usize::try_from(game_id)
+        && let Some(s) = world.olympiad.stadiums.get_mut(id)
+        && s.is_game_started()
+        && let Some(g) = s.game.as_mut()
+    {
+        if g.one.object_id == object_id {
+            g.one.disconnected = true;
+        } else if g.two.object_id == object_id {
+            g.two.disconnected = true;
+        }
+    }
+    world.olympiad.remove_registration(object_id);
+}
+
+/// `isInOlympiadMode() && !isOlympiadStart()`: ported in, the battle not yet
+/// begun — the state in which offensive actions are refused.
+pub(crate) fn waiting_for_start(world: &World, object_id: i32) -> bool {
+    fighter(world, object_id).is_some_and(|f| f.in_mode && !f.start)
+}
+
+/// The olympiad arm of `Player.isAutoAttackable` for a player `attacker` in
+/// olympiad mode: the target must be in olympiad mode, started, and in the
+/// same game.
+pub(crate) fn auto_attackable_in_match(world: &World, attacker: i32, target: i32) -> bool {
+    fighter(world, target)
+        .is_some_and(|t| t.in_mode && t.start && t.game_id == game_id_of(world, attacker))
+}
+
+/// `PlayerStatus.reduceHp`'s olympiad branch, in place of `doDie`: a player
+/// in olympiad mode brought to 0 HP is only marked dead (and pending revive,
+/// which the port back answers with `doRevive`), and their summons idle.
+/// Returns whether the death was taken this way.
+pub(crate) fn olympiad_death(world: &mut World, object_id: i32) -> bool {
+    if !in_match(world, object_id) {
+        return false;
+    }
+    crate::game_loop::combat::attack::abort_attack(world, object_id);
+    crate::game_loop::skills::cast::abort_cast(world, object_id);
+    // `stopHpMpRegeneration`: regeneration skips the dead.
+    if let Some(v) = world
+        .objects
+        .get_component_mut::<crate::model::components::stats::Vitals>(&object_id)
+    {
+        v.dead = true;
+    }
+    if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
+        p.pending_revive = true;
+    }
+    let summons: Vec<i32> = crate::game_loop::servitor::pet::pet_of(world, object_id)
+        .into_iter()
+        .chain(crate::game_loop::servitor::all_servitors(world, object_id))
+        .collect();
+    for s in summons {
+        set_idle(world, s);
+    }
+    true
 }
 
 /// `cleanEffects(player)` for each settled participant.

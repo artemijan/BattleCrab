@@ -191,8 +191,12 @@ pub(crate) fn handle_position_broadcast(world: &mut World, party_id: u32, seq: u
 /// The `PartySmallWindowUpdate` piggyback: whenever a party member's vitals
 /// `StatusUpdate` goes out, the other members' windows refresh too (Java
 /// `Player.broadcastStatusUpdate`, hysteresis dropped).
+///
+/// The same task's olympiad tail rides along: a started fighter's vitals go
+/// to the stadium (`OlympiadStadium.broadcastStatusUpdate`).
 pub(crate) fn notify_party_vitals(world: &World, object_id: i32) {
     notify_party_window(world, object_id, server_packets::party_window_flags::VITALS);
+    crate::game_loop::olympiad::matches::broadcast_status_update(world, object_id);
 }
 
 /// The all-flags variant (level-ups — Java `PartySmallWindowUpdate(this, true)`).

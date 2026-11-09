@@ -274,12 +274,12 @@ fn restart_blocked_while_in_combat_stance() {
     );
 }
 
-/// `Player.canLogout` refuses a logout while in combat stance: `ActionFailed`
-/// only, no `LeaveWorld`, and the player stays in the world.
+/// Essence's `Logout` has no `canLogout` gate ("Protocol 338: You can exit
+/// game any time"): a player in combat stance leaves the world.
 #[test]
-fn logout_blocked_while_in_combat_stance() {
-    let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
-    let mut out_rx = ingame_player(&mut world, 1, 5002, 100, 200, 0);
+fn logout_ignores_combat_stance() {
+    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    let _out_rx = ingame_player(&mut world, 1, 5002, 100, 200, 0);
     world
         .objects
         .get_component_mut::<model::components::combat::AttackState>(&5002)
@@ -288,27 +288,15 @@ fn logout_blocked_while_in_combat_stance() {
 
     handle_logout(&mut world, 1);
 
-    assert_eq!(
-        world.objects.count::<Player>(),
-        1,
-        "player stays in the world"
-    );
-    assert!(
-        matches!(world.clients.get(&1), Some(ClientSession::InGame(_))),
-        "still in game"
-    );
-    assert!(db_rx.try_recv().is_err(), "no store while refused");
-    assert_eq!(
-        out_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACTION_FAIL
-    );
-    assert!(out_rx.try_recv().is_err(), "no LeaveWorld");
+    assert_eq!(world.objects.count::<Player>(), 0, "left the world");
+    assert!(world.clients.get(&1).is_none(), "session closed");
 }
 
-/// `Player.canLogout`'s other refusals: an open enchant window
-/// (`hasItemRequest`) and an event registration or participation.
+/// `Player.canLogout`'s other refusals, which still gate `RequestRestart`: an
+/// open enchant window (`hasItemRequest`) and an event registration or
+/// participation.
 #[test]
-fn logout_blocked_by_an_item_request_or_an_event() {
+fn restart_blocked_by_an_item_request_or_an_event() {
     for setup in 0..3 {
         let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
         let mut out_rx = ingame_player(&mut world, 1, 5002, 100, 200, 0);
@@ -332,16 +320,16 @@ fn logout_blocked_by_an_item_request_or_an_event() {
                     .on_event = true
             }
         }
-        handle_logout(&mut world, 1);
+        handle_request_restart(&mut world, 1);
         assert!(
             matches!(world.clients.get(&1), Some(ClientSession::InGame(_))),
             "case {setup}: still in game"
         );
+        assert_eq!(out_rx.try_recv().unwrap()[1], 0, "RestartResponse.FALSE");
         assert_eq!(
             out_rx.try_recv().unwrap()[0],
             server_packets::opcodes::ACTION_FAIL
         );
-        assert!(out_rx.try_recv().is_err(), "case {setup}: no LeaveWorld");
     }
 }
 
