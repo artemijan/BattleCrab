@@ -6808,7 +6808,7 @@ re-runs the census line it closes):
        `ExOlympiadSpelledInfo`, `ExOlympiadMatchEnd`, match list), the
        announcer, the delay notice, `endCompetition` waiting for running
        games. Hide-names stays documented dead (`OlympiadHideNames` False).
-     - Next: 10d-1, after 10b-6a.
+     - Next: 10d-1.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,
@@ -6845,6 +6845,18 @@ re-runs the census line it closes):
        `olympiad_stadium` (10d), `respawn` (`RespawnZone`), `ssq`,
        `territory_war_hall`/`_teleport`. Also: an active castle siege
        zone sets PVP in Java, which `in_pvp_zone` does not read yet.
+   - 10b-6b. Done (E13.10b-6b, 2026-11-09).
+     - `AbstractRefinePacket.isValid`'s four layers on the four refine
+       packets, in Java's order: the player (store 1972, trade 1975, dead
+       1974, paralyzed 1976, fishing 1977, sitting 1978; cursed
+       weapon, enchant request and open transactions silently), the item,
+       the life stone in the bag (not worn), and the fee row then the fee
+       item in the bag.
+     - `RequestConfirmTargetItem` runs `isValid(player, item)` now (it ran
+       only the fee-data check): a refused augmented item gets 1970,
+       anything else "not a suitable item", after any player message.
+     - `RequestConfirmRefinerItem` checks the fee row before the player,
+       so a missing row sends no player message, as in Java.
    - 10c, the server-packet census (Essence `ServerPackets` against the
      port's writers), follows 10b.
 4. Item systems: attribute enchant/removal/change (with the

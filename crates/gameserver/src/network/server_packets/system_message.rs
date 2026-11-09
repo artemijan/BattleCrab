@@ -138,6 +138,14 @@ pub mod sm_ids {
     pub const THIS_IS_NOT_A_SUITABLE_ITEM: i16 = 1960;
     /// `Augmentation removal can only be done on an augmented item.`
     pub const AUGMENTATION_REMOVAL_ONLY_ON_AN_AUGMENTED_ITEM: i16 = 1964;
+    pub const ONCE_AN_ITEM_IS_AUGMENTED_IT_CANNOT_BE_AUGMENTED_AGAIN: i16 = 1970;
+    pub const YOU_CANNOT_AUGMENT_ITEMS_WHILE_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP_IS_IN_OPERATION:
+        i16 = 1972;
+    pub const YOU_CANNOT_AUGMENT_ITEMS_WHILE_DEAD: i16 = 1974;
+    pub const YOU_CANNOT_AUGMENT_ITEMS_WHILE_ENGAGED_IN_TRADE_ACTIVITIES: i16 = 1975;
+    pub const YOU_CANNOT_AUGMENT_ITEMS_WHILE_PARALYZED: i16 = 1976;
+    pub const YOU_CANNOT_AUGMENT_ITEMS_WHILE_FISHING: i16 = 1977;
+    pub const YOU_CANNOT_AUGMENT_ITEMS_WHILE_SITTING: i16 = 1978;
     /// `Gemstone quantity is incorrect.`
     pub const GEMSTONE_QUANTITY_IS_INCORRECT: i16 = 1961;
     /// `Augmentation failed due to inappropriate conditions.`

@@ -418,3 +418,100 @@ fn the_augment_window_confirms_each_slot() {
         "…carrying the first option id"
     );
 }
+
+/// `AbstractRefinePacket.isValid(player)`: the player-state refusals each
+/// send their message, and the window's own refusal follows it. A refused
+/// augmented item says it cannot be augmented again.
+#[test]
+fn the_augment_window_refuses_a_busy_player() {
+    use crate::model::inventory::Inventory;
+    use server_packets::sm_ids;
+
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.data.variations = crate::data::VariationData::load_from(crate::data::DIST_GAME);
+    world.id_pool = 0x4710_0000..0x4710_0200;
+    let mut rx = ingame_player_access(&mut world, 1, 9911, 0);
+    inventory::add_inventory_item(&mut world, 9911, 69, 1).unwrap(); // Bastard Sword
+    inventory::add_inventory_item(&mut world, 9911, 94185, 1).unwrap(); // Life Stone
+    let (weapon, lifestone) = (item_oid(&world, 9911, 69), item_oid(&world, 9911, 94185));
+    let sms = |rx: &mut UnboundedReceiver<bytes::Bytes>| -> Vec<i16> {
+        drain(rx)
+            .iter()
+            .filter(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE)
+            .map(|p| sm_id(p))
+            .collect()
+    };
+    let confirm_target = |world: &mut World| {
+        let mut w = PacketWriter::new();
+        w.write_i32(weapon);
+        on_packet(
+            world,
+            1,
+            ex_packet(cp::ex_opcodes::REQUEST_CONFIRM_TARGET_ITEM, &w.into_bytes()),
+        );
+    };
+    drain(&mut rx);
+
+    world
+        .objects
+        .get_component_mut::<Player>(&9911)
+        .unwrap()
+        .sitting = true;
+    confirm_target(&mut world);
+    assert_eq!(
+        sms(&mut rx),
+        vec![
+            sm_ids::YOU_CANNOT_AUGMENT_ITEMS_WHILE_SITTING,
+            sm_ids::THIS_IS_NOT_A_SUITABLE_ITEM
+        ]
+    );
+
+    world
+        .objects
+        .get_component_mut::<Inventory>(&9911)
+        .unwrap()
+        .set_augmentation(weapon, 94185, [1, 2, 0]);
+    confirm_target(&mut world);
+    assert_eq!(
+        sms(&mut rx),
+        vec![
+            sm_ids::YOU_CANNOT_AUGMENT_ITEMS_WHILE_SITTING,
+            sm_ids::ONCE_AN_ITEM_IS_AUGMENTED_IT_CANNOT_BE_AUGMENTED_AGAIN
+        ]
+    );
+
+    // A shop owner confirming the life stone.
+    {
+        let p = world.objects.get_component_mut::<Player>(&9911).unwrap();
+        p.sitting = false;
+        p.store_type = 1;
+    }
+    let mut w = PacketWriter::new();
+    w.write_i32(weapon);
+    w.write_i32(lifestone);
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(
+            cp::ex_opcodes::REQUEST_CONFIRM_REFINER_ITEM,
+            &w.into_bytes(),
+        ),
+    );
+    assert_eq!(
+        sms(&mut rx),
+        vec![
+            sm_ids::YOU_CANNOT_AUGMENT_ITEMS_WHILE_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP_IS_IN_OPERATION,
+            sm_ids::THIS_IS_NOT_A_SUITABLE_ITEM
+        ]
+    );
+
+    // Free again: the weapon (augmented or not) is accepted.
+    world
+        .objects
+        .get_component_mut::<Player>(&9911)
+        .unwrap()
+        .store_type = 0;
+    confirm_target(&mut world);
+    assert!(sms(&mut rx).is_empty());
+}

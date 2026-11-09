@@ -11,11 +11,8 @@
 //! Cancel: `Augment 2` → `ExShowVariationCancelWindow` → [`handle_refine_cancel`]
 //! charges the adena cancel fee and strips the variation.
 //!
-//! Scope: the augment is stored, displayed (`paperdoll_augmentation` →
-//! `ExUserInfoEquipSlot`), and cancellable. **Not yet**: the option *effects*
-//! (the `stats/augmentation/options/*` stat/skill bonuses — a huge separate
-//! data set), and `item_variations` DB persistence (augments are session-only
-//! for now). The item-list mask display bit is also still 0.
+//! Every request first passes Java's layered `AbstractRefinePacket.isValid`
+//! (player state, then the item, the life stone and the fee item).
 
 use super::cursed_weapon;
 use crate::data::item_data::kinds::ItemKind;
@@ -41,45 +38,126 @@ pub(crate) fn open_window(world: &mut World, client_id: u32, make: bool) {
     send_to_client(world, client_id, packet);
 }
 
-/// The fee for augmenting `target_obj` with life stone `mineral_id`, when the
-/// target may be augmented (Java `VariationData.getFee` plus
-/// `AbstractRefinePacket.isValid`, narrowed). Essence dropped Salvation's
-/// already-augmented refusal: a new augment replaces the old one.
-fn resolve_fee(
-    world: &World,
-    player: i32,
-    target_obj: i32,
-    mineral_id: i32,
-) -> Option<&crate::data::variation_data::VariationFee> {
-    let inv = world.objects.get_component::<Inventory>(&player)?;
-    let target = inv.by_object_id(target_obj)?;
-    // `AbstractRefinePacket.isValid`: a shadow item is refused outright — its
-    // own description says so ("cannot … be granted functions besides
-    // enchantment"), and the augment would evaporate with the item anyway.
-    if item_mana::is_shadow_item(target.mana_left) || target.is_time_limited() {
-        return None;
+/// `AbstractRefinePacket.isValid(player)`: the player-state refusals, the
+/// first six with their own message, the cursed weapon and an open enchant
+/// request or transaction silently. Java's attribute-enchant request cannot
+/// open on this dist.
+fn is_valid_player(world: &World, client_id: u32, player: i32) -> bool {
+    use crate::game_loop::helpers;
+    let refuse = |sm: Option<i16>| {
+        if let Some(sm) = sm {
+            send_sm_bare_to_client(world, client_id, sm);
+        }
+        false
+    };
+    if helpers::is_in_store_mode(world, player) {
+        return refuse(Some(
+            sp::sm_ids::YOU_CANNOT_AUGMENT_ITEMS_WHILE_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP_IS_IN_OPERATION,
+        ));
     }
-    let template = world.data.item_data.get(target.item_id)?;
-    // The hero and common refusals; no Essence item is `is_pvp`, so the
-    // `ALT_ALLOW_AUGMENT_PVP_ITEMS` test has nothing to refuse.
+    if world
+        .objects
+        .has_component::<crate::model::components::commerce::Trade>(&player)
+    {
+        return refuse(Some(
+            sp::sm_ids::YOU_CANNOT_AUGMENT_ITEMS_WHILE_ENGAGED_IN_TRADE_ACTIVITIES,
+        ));
+    }
+    if helpers::is_dead(world, player) {
+        return refuse(Some(sp::sm_ids::YOU_CANNOT_AUGMENT_ITEMS_WHILE_DEAD));
+    }
+    if crate::game_loop::skills::abnormal::is_blocked_from_actions(world, player)
+        && crate::game_loop::skills::abnormal::has_abnormal_type(world, player, "PARALYZE")
+    {
+        return refuse(Some(sp::sm_ids::YOU_CANNOT_AUGMENT_ITEMS_WHILE_PARALYZED));
+    }
+    if crate::game_loop::activities::fishing::is_fishing(world, player) {
+        return refuse(Some(sp::sm_ids::YOU_CANNOT_AUGMENT_ITEMS_WHILE_FISHING));
+    }
+    if crate::game_loop::character::sit_stand::is_sitting(world, player) {
+        return refuse(Some(sp::sm_ids::YOU_CANNOT_AUGMENT_ITEMS_WHILE_SITTING));
+    }
+    if cursed_weapon::is_cursed(world, player)
+        || world
+            .objects
+            .has_component::<crate::model::components::commerce::EnchantRequest>(&player)
+        || helpers::is_processing_transaction(world, player)
+    {
+        return false;
+    }
+    true
+}
+
+/// `isValid(player, item)`: the player, then the item's own refusals (all
+/// silent). Ownership and location hold for anything in the inventory. No
+/// Essence item is `isPvp`, so `AltAllowAugmentPvPItems` refuses nothing.
+fn is_valid_item(world: &World, client_id: u32, player: i32, target_obj: i32) -> bool {
+    if !is_valid_player(world, client_id, player) {
+        return false;
+    }
+    let Some(target) = world
+        .objects
+        .get_component::<Inventory>(&player)
+        .and_then(|inv| inv.by_object_id(target_obj))
+    else {
+        return false;
+    };
+    if item_mana::is_shadow_item(target.mana_left) || target.is_time_limited() {
+        return false;
+    }
+    let Some(template) = world.data.item_data.get(target.item_id) else {
+        return false;
+    };
     if template.is_hero_item() || template.is_common() {
-        return None;
+        return false;
     }
     if !matches!(template.kind, ItemKind::Weapon | ItemKind::Armor) {
-        return None;
+        return false;
     }
-    // `AbstractRefinePacket.isValid`'s last line — the blacklist check, after
-    // every type test has passed.
-    if world
+    // The blacklist, after every type test has passed.
+    world
         .cfg
         .character
         .augmentation_black_list
         .binary_search(&target.item_id)
-        .is_ok()
-    {
-        return None;
-    }
-    world.data.variations.fee(target.item_id, mineral_id)
+        .is_err()
+}
+
+/// Whether `obj` sits in the bag rather than on the paperdoll
+/// (`getItemLocation() == INVENTORY`).
+fn in_bag(world: &World, player: i32, obj: i32) -> bool {
+    world
+        .objects
+        .get_component::<Inventory>(&player)
+        .is_some_and(|inv| inv.by_object_id(obj).is_some() && inv.paperdoll_slot_of(obj).is_none())
+}
+
+/// `isValid(player, item, mineral)`: the life stone must be in the bag.
+fn is_valid_mineral(
+    world: &World,
+    client_id: u32,
+    player: i32,
+    target_obj: i32,
+    mineral_obj: i32,
+) -> bool {
+    is_valid_item(world, client_id, player, target_obj) && in_bag(world, player, mineral_obj)
+}
+
+/// `isValid(player, item, mineral, feeItem, fee)`: a fee row must exist
+/// (checked first, so a missing one sends no player message), and a fee
+/// item, when there is one, must be in the bag.
+fn is_valid_fee(
+    world: &World,
+    client_id: u32,
+    player: i32,
+    target_obj: i32,
+    mineral_obj: i32,
+    fee_obj: Option<i32>,
+    has_fee: bool,
+) -> bool {
+    has_fee
+        && is_valid_mineral(world, client_id, player, target_obj, mineral_obj)
+        && fee_obj.is_none_or(|obj| in_bag(world, player, obj))
 }
 
 /// `RequestConfirmRefinerItem` (Ex 0x27): validate the item + life stone and
@@ -95,7 +173,17 @@ pub(crate) fn handle_confirm_refiner(world: &mut World, client_id: u32, body: &[
     let Some(mineral_id) = inventory::item_id_of(world, player, refiner_obj) else {
         return;
     };
-    if resolve_fee(world, player, target_obj, mineral_id).is_none() {
+    let Some(target_item_id) = inventory::item_id_of(world, player, target_obj) else {
+        return;
+    };
+    // `fee == null || !isValid(player, target, refiner)`.
+    if world
+        .data
+        .variations
+        .fee(target_item_id, mineral_id)
+        .is_none()
+        || !is_valid_mineral(world, client_id, player, target_obj, refiner_obj)
+    {
         send_sm_bare_to_client(world, client_id, sp::sm_ids::THIS_IS_NOT_A_SUITABLE_ITEM);
         return;
     }
@@ -153,10 +241,15 @@ pub(crate) fn handle_refine(world: &mut World, client_id: u32, body: &[u8]) {
         refuse(world);
         return;
     }
-    // Java `AbstractRefinePacket.isValid`: no augmenting while cursed.
-    if cursed_weapon::is_cursed(world, player)
-        || resolve_fee(world, player, target_obj, mineral_id).is_none()
-    {
+    if !is_valid_fee(
+        world,
+        client_id,
+        player,
+        target_obj,
+        mineral_obj,
+        fee_obj,
+        true,
+    ) {
         refuse(world);
         return;
     }
@@ -314,6 +407,21 @@ pub(crate) fn handle_confirm_target_item(world: &mut World, client_id: u32, body
         send_sm_bare_to_client(world, client_id, sp::sm_ids::THIS_IS_NOT_A_SUITABLE_ITEM);
         return;
     }
+    // `isValid(player, item)`; an augmented item gets its own message (after
+    // whatever player-state message `isValid` already sent).
+    if !is_valid_item(world, client_id, player, target_obj) {
+        let augmented = world
+            .objects
+            .get_component::<Inventory>(&player)
+            .is_some_and(|inv| inv.augmentation_of(target_obj).is_some());
+        let sm = if augmented {
+            sp::sm_ids::ONCE_AN_ITEM_IS_AUGMENTED_IT_CANNOT_BE_AUGMENTED_AGAIN
+        } else {
+            sp::sm_ids::THIS_IS_NOT_A_SUITABLE_ITEM
+        };
+        send_sm_bare_to_client(world, client_id, sm);
+        return;
+    }
     send_to_client(
         world,
         client_id,
@@ -343,7 +451,25 @@ pub(crate) fn handle_confirm_gemstone(world: &mut World, client_id: u32, body: &
     ) else {
         return;
     };
-    let Some(fee) = resolve_fee(world, player, target_obj, mineral_id) else {
+    let Some(target_item_id) = inventory::item_id_of(world, player, target_obj) else {
+        return;
+    };
+    let fee = world
+        .data
+        .variations
+        .fee(target_item_id, mineral_id)
+        .copied();
+    let Some(fee) = fee.filter(|_| {
+        is_valid_fee(
+            world,
+            client_id,
+            player,
+            target_obj,
+            mineral_obj,
+            Some(fee_obj),
+            true,
+        )
+    }) else {
         send_sm_bare_to_client(world, client_id, sp::sm_ids::THIS_IS_NOT_A_SUITABLE_ITEM);
         return;
     };
