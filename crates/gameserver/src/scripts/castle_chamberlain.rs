@@ -145,6 +145,8 @@ impl QuestScript for CastleChamberlain {
             "manage_vault" => vault_page(ctx, "castlemanagevault.html"),
             "manage_vault_deposit" => vault_page(ctx, "castlemanagevault_deposit.html"),
             "manage_vault_withdraw" => vault_page(ctx, "castlemanagevault_withdraw.html"),
+            "manage_taxes" => manage_taxes(ctx),
+            "change_tax" => change_tax(ctx, &mut tokens),
             "deposit" => deposit(ctx, amount_token(&mut tokens)),
             "withdraw" => withdraw(ctx, amount_token(&mut tokens)),
             "fort_status" => fort_status(ctx),
@@ -209,6 +211,45 @@ fn vault_page(ctx: &mut QuestCtx, file: &str) -> Option<String> {
     }
     let balance = format_amount(castle_treasury(ctx));
     Some(ctx.get_htm(file).replace("%tax_income%", &balance))
+}
+
+/// Java `case "manage_taxes"`: the owner's `TAX_RATE_<id>`, for a vault
+/// holder.
+fn manage_taxes(ctx: &mut QuestCtx) -> Option<String> {
+    if !vault_access(ctx) {
+        return Some("chamberlain-21.html".to_string());
+    }
+    let current = chamberlain_castle_id(ctx.npc_id).map_or(0, |id| {
+        crate::game_loop::upkeep::global_vars::get_i64(
+            ctx.world,
+            &crate::game_loop::siege::treasury::tax_rate_var(id),
+            0,
+        )
+    });
+    Some(
+        ctx.get_htm("castle_tax_manage.html")
+            .replace("%current_tax%", &current.to_string()),
+    )
+}
+
+/// Java `case "change_tax"`: the new percent, capped at `MAX_TAX_RATE` (and
+/// not floored, as Java). A missing or non-numeric amount throws in Java;
+/// either way the player gets no page.
+fn change_tax<'a>(
+    ctx: &mut QuestCtx,
+    tokens: &mut impl Iterator<Item = &'a str>,
+) -> Option<String> {
+    if !vault_access(ctx) {
+        return Some("chamberlain-21.html".to_string());
+    }
+    let new_tax = tokens.next()?.parse::<i32>().ok()?;
+    let castle_id = chamberlain_castle_id(ctx.npc_id)?;
+    crate::game_loop::upkeep::global_vars::set(
+        ctx.world,
+        &crate::game_loop::siege::treasury::tax_rate_var(castle_id),
+        new_tax.min(crate::game_loop::siege::treasury::MAX_TAX_RATE),
+    );
+    None
 }
 
 /// Java `case "deposit"`: `0 < amount < MAX_ADENA`, the player must hold it,

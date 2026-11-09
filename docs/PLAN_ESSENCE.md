@@ -6380,8 +6380,23 @@ re-runs the census line it closes):
        `getAvailableLevel` instead of the servitor template's skill list;
        the two auto use lookups fall back to `getKnownSkill` after the
        summon's own skills.
-   - Next: 4c, the Essence castle tax and `TreasureManager`; then 4d
-     `RaidDropAnnounceData` and `DynamicExpRateData`, 4e
+   - 4c. Done (E13.4c, 2026-11-09): the Essence castle tax and
+     `TreasureManager` (`siege::treasury`, `siege::treasure`).
+     - Every merchant and multisell charges Giran's plus Goddard's buy
+       percent (`Npc.getCastleTaxRate` ignores the NPC);
+       `handleTaxPayment` puts each one's percent of the payment into its
+       temporary treasury (`addToTreasuryTemp`): a buy's whole taxed total,
+       a multisell's tax slice (taxed again, as Java).
+     - A neutral castle's percent is the owner's `TAX_RATE_<id>`, set at the
+       chamberlain (`manage_taxes`, `change_tax`: capped at 10, not
+       floored); `BuyTaxForNeutralSide` is read and unused, as in Java.
+     - `TreasureManager`: `TREASURE_MANAGER_NEXT_RUN`, Java's calendar
+       quirks (Sunday-first week, the day count from today's weekday, the
+       15 s rerun), the DB column read and reset while memory keeps its
+       value.
+     - The liege cascade (`addToTreasury`) has no Essence caller and is
+       gone; the tax zone serves the manor seeds only.
+   - Next: 4d `RaidDropAnnounceData` and `DynamicExpRateData`, 4e
      `EnchantItemOptionsData`, 4f `RebirthManager`.
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,

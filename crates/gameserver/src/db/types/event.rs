@@ -109,6 +109,9 @@ pub enum DbEvent {
     /// The reply to [`super::command::DbCommand::LoadCharacterRanking`]: the
     /// exp list, the PvP list and the clan list, best first.
     CharacterRankingLoaded { lists: Box<RankingRows> },
+    /// The reply to [`super::command::DbCommand::CollectTreasures`]: each
+    /// castle's `(id, dynamicTreasury)` as read before the reset.
+    TreasuresCollected { rows: Vec<(i32, i64)> },
     /// The reply to [`super::command::DbCommand::LoadOlympiadMyRanking`]:
     /// the noble's place this cycle and last, and its `heroes` row's
     /// `(count, legend_count)`.

@@ -196,6 +196,26 @@ pub(super) async fn update_castle_dynamic_treasury(
     .await;
 }
 
+/// `TreasureManager.updateTreasure`: `SELECT * FROM castle`, then
+/// `UPDATE castle SET dynamicTreasury = 0`.
+pub(super) async fn collect_treasures(db: &DatabaseConnection, event_tx: &super::super::EventTx) {
+    let rows = entity::castle::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| (r.id, r.dynamic_treasury))
+        .collect();
+    let _ = event_tx.send(super::super::DbEvent::TreasuresCollected { rows });
+    use models::sea_orm::sea_query::Expr;
+    warn_err(
+        entity::castle::Entity::update_many()
+            .col_expr(entity::castle::Column::DynamicTreasury, Expr::value(0i64))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn insert_fort_siege_clan(db: &DatabaseConnection, fort_id: i32, clan_id: i32) {
     warn_err(
         entity::fortsiege_clans::Entity::insert(entity::fortsiege_clans::ActiveModel {

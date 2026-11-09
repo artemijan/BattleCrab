@@ -353,6 +353,11 @@ pub enum DbCommand {
         castle_id: i32,
         amount: i64,
     },
+    /// `TreasureManager.updateTreasure`'s two statements: every castle's
+    /// `dynamicTreasury` (answered with
+    /// [`super::event::DbEvent::TreasuresCollected`]), then all of them set
+    /// to 0.
+    CollectTreasures,
     /// `Clan.createMercenary` — a `clan_mercenary` row.
     InsertClanMercenary {
         player_id: i32,

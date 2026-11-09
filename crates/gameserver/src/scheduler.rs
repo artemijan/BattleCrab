@@ -859,6 +859,8 @@ pub enum ScheduledTask {
     /// `ItemLifeTimeTaskManager.run`, every second: the time-limited items'
     /// end.
     ItemLifeTimeSweep,
+    /// `TreasureManager.updateTreasure`.
+    TreasureUpdate,
     /// `HuntPass.onSayhaEndTime`: the Season Pass sustention ran out; stale
     /// once `seq` moved on.
     HuntPassSayhaEnd {

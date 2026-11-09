@@ -98,8 +98,11 @@ pub(crate) fn separate_and_send_typed(
     // Java `PreparedMultisellListHolder`: the rate is captured when the window
     // opens and reused for the exchange, so a castle changing hands mid-window
     // can't change the price the player was quoted.
-    let tax_rate = npc_oid.map_or(0.0, |oid| {
-        crate::game_loop::siege::treasury::npc_tax_rate(world, oid)
+    let tax_rate = npc_oid.map_or(0.0, |_| {
+        crate::game_loop::siege::treasury::castle_tax_rate(
+            world,
+            crate::game_loop::siege::treasury::TaxType::Buy,
+        )
     });
     let Some(list) = world.data.multisells.get(list_id) else {
         warn!("Multisell: list {list_id} not found (player {player}).");
@@ -724,7 +727,9 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
                 ((ing.count as f64 * ing_mult * tax_rate).round() as i64).saturating_mul(pkt.amount)
             })
             .sum();
-        crate::game_loop::siege::treasury::handle_tax_payment(world, active.npc_oid, tax_paid);
+        if tax_paid > 0 {
+            crate::game_loop::siege::treasury::handle_tax_payment(world, tax_paid);
+        }
     }
 
     // `ON_MULTISELL_BUY_ITEM`, notified async, so after the trade settles:

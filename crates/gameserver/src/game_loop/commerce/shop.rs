@@ -29,7 +29,7 @@ use crate::world::World;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::send_sm_and_action_failed;
 use crate::game_loop::npc::npc_id_of;
-use crate::game_loop::siege::treasury::{handle_tax_payment, npc_tax_rate as merchant_tax_rate};
+use crate::game_loop::siege::treasury::{TaxType, castle_tax_rate, handle_tax_payment};
 
 /// `MAX_ADENA` (Config.MAX_ADENA default 99 999 999 999).
 const MAX_ADENA: i64 = 99_999_999_999;
@@ -229,7 +229,7 @@ pub(crate) fn show_buy_window_taxed(
         return;
     }
     let tax_rate = if apply_castle_tax {
-        merchant_tax_rate(world, npc_oid)
+        castle_tax_rate(world, TaxType::Buy)
     } else {
         0.0
     };
@@ -315,8 +315,8 @@ pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &
         return;
     }
 
-    // Java `merchant.getCastleTaxRate(TaxType.BUY)`: 0 outside a tax zone.
-    let castle_tax_rate = merchant_tax_rate(world, merchant_oid);
+    // Java `merchant.getCastleTaxRate(TaxType.BUY)`: Giran's plus Goddard's.
+    let castle_tax_rate = castle_tax_rate(world, TaxType::Buy);
 
     // Validate every line and total the price (Java's first pass).
     let mut sub_total: i64 = 0;
@@ -502,14 +502,9 @@ pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &
             added.extend(changes);
         }
     }
-    // Java `merchant.handleTaxPayment(subTotal * castleTaxRate)` — the castle
-    // whose tax zone the merchant stands in takes its cut, after the buyer has
-    // already paid the taxed price.
-    handle_tax_payment(
-        world,
-        merchant_oid,
-        (sub_total as f64 * castle_tax_rate) as i64,
-    );
+    // Java `merchant.handleTaxPayment(subTotal)`: the taxed total, of which
+    // Giran and Goddard each take their percent.
+    handle_tax_payment(world, sub_total);
 
     let refund_items = refund_items_of(world, player);
     inventory::send_inventory_update(world, player, added);

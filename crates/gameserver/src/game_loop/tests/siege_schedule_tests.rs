@@ -283,7 +283,8 @@ fn castle_info_overlay_carries_owner_tax_and_siege() {
     // occupy its slot with an empty name, or every field after it shifts.
     world.clans.insert(10, owning_clan(10, 1));
     world.cfg.feature.castle_buy_tax_dark = 8;
-    world.cfg.feature.castle_buy_tax_neutral = 15;
+    // A neutral castle's percent is its owner's `TAX_RATE_<id>`.
+    crate::game_loop::upkeep::global_vars::set(&mut world, "TAX_RATE_2", 15);
     let mut siege = Siege::new(1);
     siege.in_progress = true;
     world.sieges.insert(1, siege);

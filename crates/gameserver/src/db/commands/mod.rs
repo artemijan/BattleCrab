@@ -353,6 +353,7 @@ pub(crate) async fn run(
             DbCommand::UpdateCastleDynamicTreasury { castle_id, amount } => {
                 residences::update_castle_dynamic_treasury(&db, castle_id, amount).await
             }
+            DbCommand::CollectTreasures => residences::collect_treasures(&db, &event_tx).await,
             DbCommand::InsertClanMercenary {
                 player_id,
                 clan_id,

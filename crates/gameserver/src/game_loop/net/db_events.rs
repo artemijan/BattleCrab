@@ -82,6 +82,8 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             world.global_vars = entries.into_iter().collect();
             // `PurgeRankingManager`'s start reads `PURGE_REWARD_TIME`.
             crate::game_loop::upkeep::purge_ranking::start(world);
+            // `TreasureManager`'s construction reads `TREASURE_MANAGER_NEXT_RUN`.
+            crate::game_loop::siege::treasure::start(world);
             // `RankingPowerManager`'s start resets the leader's power.
             crate::game_loop::upkeep::ranking_power::reset(world);
             // Re-derive upgraded castle-door HP now that the ratios are known
@@ -473,6 +475,9 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         }
         DbEvent::BirthdaysLoaded { rows } => {
             crate::game_loop::upkeep::birthday::apply_loaded(world, rows);
+        }
+        DbEvent::TreasuresCollected { rows } => {
+            crate::game_loop::siege::treasure::on_collected(world, rows);
         }
         DbEvent::CharacterRankingLoaded { lists } => {
             crate::game_loop::upkeep::ranking::on_loaded(world, *lists);
