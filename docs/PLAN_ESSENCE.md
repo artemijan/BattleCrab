@@ -6418,7 +6418,28 @@ re-runs the census line it closes):
      - The item packets write no enchant effect, as Java's commented-out
        mask; an option is one buff per id, so Java's repeated applications
        collapse (module doc).
-   - Next: 4f `RebirthManager`.
+   - 4f. Done (E13.4f, 2026-11-09): `RebirthManager` and the `Rebirth`
+     bypass handler (`Custom/Rebirth.ini`, NPC 70001;
+     `character::rebirth`).
+     - The `rebirth_system` table is loaded at boot into `World::rebirths`
+       and written through: the first rebirth inserts the row, a later one
+       updates it, and the chosen skills are an `UPDATE` of that row.
+     - A rebirth checks Java's gates in order, takes the price silently,
+       and stores the count. It then drops the level to 1 (only above
+       level 1's exp), sets the base class, and forgets every learned skill
+       that is neither whitelisted nor in a protected group
+       (`ProtectedTree`, the pledge trees, the class chain's root). It gives
+       every available skill, regives noble, hero and rebirth skills, and
+       saves. Last come the tokens, the effects, the announcements and the
+       main window.
+     - Skill purchase, preview and reset (with the FULL/MID/none refund)
+       follow Java's pool parsing quirks (`split(",")`, `HashMap` order),
+       and `rewardSkills` gives the chosen skills back while the feature is
+       on.
+     - Item, option and clan skills live outside the skill book, so the
+       wipe leaves them alone (module doc).
+   - Next: 4g, the rest of item 9 (Monster Race, Fence, localisation),
+     each checked against what earlier batches already ported.
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

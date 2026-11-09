@@ -128,6 +128,19 @@ pub(crate) async fn load_premium(db: &DatabaseConnection) -> Vec<(String, i64)> 
         .map(|row| (row.account_name.to_lowercase(), row.enddate))
         .collect()
 }
+/// Boot load of the whole `rebirth_system` table: `(charId, rebirthCount,
+/// selectedSkills)`. Java's `RebirthManager` reads it row by row on demand;
+/// the port keeps it in memory. Missing table → empty.
+pub(crate) async fn load_rebirths(db: &DatabaseConnection) -> Vec<(i32, i32, String)> {
+    entity::rebirth_system::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|row| (row.char_id, row.rebirth_count, row.selected_skills))
+        .collect()
+}
+
 /// Boot load of the whole `buffer_schemes` table (Java `SchemeBufferTable.load`).
 /// `skills` is stored comma-joined; parse it here, drop empties. Availability
 /// filtering (skills still in the buffer table) happens on the game thread,

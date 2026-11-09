@@ -59,8 +59,8 @@ pub use chat_filter::ChatFilterConfig;
 pub use community_board::CommunityBoardConfig;
 pub use custom_misc::{
     AllowedRacesConfig, BankingConfig, BossAnnouncementsConfig, ClientUiFeaturesConfig,
-    CustomMailConfig, CustomMiscConfig, FakePlayersConfig, StartingConfig, TransmogConfig,
-    WeddingConfig,
+    CustomMailConfig, CustomMiscConfig, FakePlayersConfig, RebirthConfig, StartingConfig,
+    TransmogConfig, WeddingConfig,
 };
 pub use custom_pvp::{
     CustomNpcConfig, FactionSystemConfig, PvpAnnounceConfig, PvpRewardConfig, PvpTitleColorConfig,
@@ -146,6 +146,8 @@ pub struct CombatConfig {
     pub champion: ChampionConfig,
     /// `Custom/Banking.ini` — the adena ↔ goldbar voiced commands.
     pub banking: BankingConfig,
+    /// `Custom/Rebirth.ini` — the rebirth NPC.
+    pub rebirth: RebirthConfig,
     /// `Custom/FactionSystem.ini` — Good against Evil.
     pub faction: FactionSystemConfig,
     /// `Custom/StartingLocation.ini` + `Custom/StartingTitle.ini`.
@@ -243,6 +245,7 @@ pub struct Config {
     pub dualbox: DualboxConfig,
     pub champion: ChampionConfig,
     pub banking: BankingConfig,
+    pub rebirth: RebirthConfig,
     pub faction: FactionSystemConfig,
     pub starting: StartingConfig,
     pub transmog: TransmogConfig,
@@ -355,6 +358,7 @@ impl Config {
         let dualbox = DualboxConfig::load_from(root);
         let champion = ChampionConfig::load_from(root);
         let banking = BankingConfig::load_from(root);
+        let rebirth = RebirthConfig::load_from(root);
         let faction = FactionSystemConfig::load_from(root);
         let starting = StartingConfig::load_from(root);
         let transmog = TransmogConfig::load_from(root);
@@ -414,6 +418,7 @@ impl Config {
             dualbox,
             champion,
             banking,
+            rebirth,
             faction,
             starting,
             transmog,
@@ -486,6 +491,7 @@ impl Config {
             dualbox: self.dualbox.clone(),
             champion: self.champion.clone(),
             banking: self.banking.clone(),
+            rebirth: self.rebirth.clone(),
             faction: self.faction.clone(),
             starting: self.starting.clone(),
             transmog: self.transmog.clone(),

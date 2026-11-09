@@ -89,6 +89,18 @@ impl PledgeSkillTreeData {
     }
 
     #[doc(hidden)]
+    /// Whether the pledge tree (or, with `squad`, the sub-pledge tree) holds
+    /// the skill at that level (`RebirthManager.isSkillInTree`).
+    pub fn contains(&self, squad: bool, skill_id: i32, skill_level: i32) -> bool {
+        let tree = if squad {
+            &self.sub_pledge
+        } else {
+            &self.pledge
+        };
+        tree.iter()
+            .any(|l| l.skill_id == skill_id && l.skill_level == skill_level)
+    }
+
     pub fn insert_for_test(&mut self, learn: PledgeSkillLearn, squad: bool) {
         if squad {
             self.sub_pledge.push(learn);

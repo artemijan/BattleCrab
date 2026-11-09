@@ -32,7 +32,9 @@ pub use boot::GroundItemBootConfig;
 pub(crate) use boot::{clean_up_database, send_boot_events, verify_schema};
 pub use character::{CharData, FriendInfo, ItemRow};
 pub(crate) use commands::run;
-pub(crate) use queries::account::{load_buffer_schemes, load_favorites, load_premium};
+pub(crate) use queries::account::{
+    load_buffer_schemes, load_favorites, load_premium, load_rebirths,
+};
 pub(crate) use queries::character_load::{load_char_infos, reload};
 pub(crate) use queries::character_store::{
     count_characters, create_character, delete_char, name_exists, store_player,

@@ -98,6 +98,9 @@ pub enum DbEvent {
     /// The whole `account_premium` table (Java `PremiumManager` cache),
     /// pushed unprompted at boot. `(account_name lowercase, enddate millis)`.
     PremiumLoaded { entries: Vec<(String, i64)> },
+    /// The whole `rebirth_system` table: `(charId, rebirthCount,
+    /// selectedSkills)`.
+    RebirthsLoaded { rows: Vec<(i32, i32, String)> },
     /// The reply to [`super::command::DbCommand::LoadCustomMail`]: the pending
     /// rows, in table order.
     CustomMailLoaded { rows: Vec<CustomMailRow> },

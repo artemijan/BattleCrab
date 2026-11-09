@@ -10,6 +10,7 @@ use commons::config::PropertiesParser;
 
 pub const ALLOWED_PLAYER_RACES_CONFIG_FILE: &str = "config/Custom/AllowedPlayerRaces.ini";
 pub const BANKING_CONFIG_FILE: &str = "config/Custom/Banking.ini";
+pub const REBIRTH_CONFIG_FILE: &str = "config/Custom/Rebirth.ini";
 pub const BOSS_ANNOUNCEMENTS_CONFIG_FILE: &str = "config/Custom/BossAnnouncements.ini";
 pub const ONLINE_INFO_CONFIG_FILE: &str = "config/Custom/OnlineInfo.ini";
 pub const PRIVATE_STORE_RANGE_CONFIG_FILE: &str = "config/Custom/PrivateStoreRange.ini";
@@ -386,6 +387,132 @@ impl BankingConfig {
             auto_convert: p.get_bool("BankingAutoConvert", d.auto_convert),
             auto_convert_adena_limit: p
                 .get_long("BankingAutoConvertAdenaLimit", d.auto_convert_adena_limit),
+        }
+    }
+}
+
+/// `Custom/Rebirth.ini` (Java `RebirthConfig`): the rebirth NPC's terms, its
+/// skill pools and its effects. Off on this dist.
+#[derive(Debug, Clone)]
+pub struct RebirthConfig {
+    /// `RebirthAllow`.
+    pub allow: bool,
+    /// `RebirthMin` — the level a rebirth needs.
+    pub min_level: i32,
+    /// `RebirthMaxCount`.
+    pub max_count: i32,
+    /// `RebirthInheritSkillsToSubclasses`.
+    pub inherit_skills_to_subclasses: bool,
+    /// `RebirthDeleteAllSkills`.
+    pub delete_all_skills: bool,
+    /// `RebirthSkillDeleteWhitelist` — skill ids kept through the deletion.
+    pub skill_delete_whitelist: std::collections::HashSet<i32>,
+    /// `RebirthDeleteProtectedSkillGroups`, upper-cased.
+    pub delete_protected_skill_groups: std::collections::HashSet<String>,
+    /// `RebirthDeleteRestoreTemporarySkills`.
+    pub delete_restore_temporary_skills: bool,
+    /// `RebirthItemId` / `RebirthItemAmount` — the rebirth's price.
+    pub item_id: i32,
+    pub item_amount: i32,
+    /// `RebirthMaxSelectedSkills`.
+    pub max_selected_skills: i32,
+    /// `RebirthRewardItemId` / `RebirthRewardItemAmount` — the tokens.
+    pub reward_item_id: i32,
+    pub reward_item_amount: i32,
+    /// `RebirthSkillRefundMode`, trimmed and upper-cased: `FULL`, `MID`, or
+    /// anything else for none.
+    pub skill_refund_mode: String,
+    /// `RebirthMageSkills` / `RebirthFighterSkills`: `id,level,cost` entries,
+    /// kept raw as Java keeps them.
+    pub mage_skills: Vec<String>,
+    pub fighter_skills: Vec<String>,
+    pub finish_social_id: i32,
+    pub finish_effect_skill_id: i32,
+    pub finish_effect_skill_level: i32,
+    pub select_social_id: i32,
+    pub select_effect_skill_id: i32,
+    pub select_effect_skill_level: i32,
+    pub screen_message_enabled: bool,
+    pub screen_message: String,
+    /// `RebirthScreenMessagePosition`, trimmed and upper-cased.
+    pub screen_message_position: String,
+    pub screen_message_time: i32,
+    pub global_announcement_enabled: bool,
+    pub global_announcement: String,
+    pub global_announcement_critical: bool,
+}
+
+impl Default for RebirthConfig {
+    fn default() -> Self {
+        Self::from_parser(&PropertiesParser::from_content(REBIRTH_CONFIG_FILE, ""))
+    }
+}
+
+impl RebirthConfig {
+    pub fn load_from(root: &str) -> Self {
+        Self::from_parser(&PropertiesParser::load_rel(root, REBIRTH_CONFIG_FILE))
+    }
+
+    pub fn from_parser(p: &PropertiesParser) -> Self {
+        // `parseSkillList`: `split(";")` of a non-blank value, entries kept
+        // as they are.
+        let skill_list = |key: &str| {
+            let v = p.get_string(key, "");
+            if v.trim().is_empty() {
+                Vec::new()
+            } else {
+                v.split(';').map(str::to_string).collect()
+            }
+        };
+        Self {
+            allow: p.get_bool("RebirthAllow", true),
+            min_level: p.get_int("RebirthMin", 80),
+            max_count: p.get_int("RebirthMaxCount", 3),
+            inherit_skills_to_subclasses: p.get_bool("RebirthInheritSkillsToSubclasses", true),
+            delete_all_skills: p.get_bool("RebirthDeleteAllSkills", true),
+            skill_delete_whitelist: ids(p, "RebirthSkillDeleteWhitelist"),
+            delete_protected_skill_groups: p
+                .get_string("RebirthDeleteProtectedSkillGroups", "")
+                .split(',')
+                .map(str::trim)
+                .filter(|t| !t.is_empty())
+                .map(str::to_uppercase)
+                .collect(),
+            delete_restore_temporary_skills: p
+                .get_bool("RebirthDeleteRestoreTemporarySkills", true),
+            item_id: p.get_int("RebirthItemId", 57),
+            item_amount: p.get_int("RebirthItemAmount", 3000),
+            max_selected_skills: p.get_int("RebirthMaxSelectedSkills", 3),
+            reward_item_id: p.get_int("RebirthRewardItemId", 57),
+            reward_item_amount: p.get_int("RebirthRewardItemAmount", 1),
+            skill_refund_mode: p
+                .get_string("RebirthSkillRefundMode", "MID")
+                .trim()
+                .to_uppercase(),
+            mage_skills: skill_list("RebirthMageSkills"),
+            fighter_skills: skill_list("RebirthFighterSkills"),
+            finish_social_id: p.get_int("RebirthFinishSocialId", 3),
+            finish_effect_skill_id: p.get_int("RebirthFinishEffectSkillId", 2024),
+            finish_effect_skill_level: p.get_int("RebirthFinishEffectSkillLevel", 1),
+            select_social_id: p.get_int("RebirthSelectSocialId", 3),
+            select_effect_skill_id: p.get_int("RebirthSelectEffectSkillId", 2024),
+            select_effect_skill_level: p.get_int("RebirthSelectEffectSkillLevel", 1),
+            screen_message_enabled: p.get_bool("RebirthScreenMessageEnabled", true),
+            screen_message: p.get_string(
+                "RebirthScreenMessage",
+                "Congratulations %player%! Rebirth status acquired. [%rebirth_count%/%max_rebirth%]",
+            ),
+            screen_message_position: p
+                .get_string("RebirthScreenMessagePosition", "TOP_CENTER")
+                .trim()
+                .to_uppercase(),
+            screen_message_time: p.get_int("RebirthScreenMessageTime", 5000),
+            global_announcement_enabled: p.get_bool("RebirthGlobalAnnouncementEnabled", true),
+            global_announcement: p.get_string(
+                "RebirthGlobalAnnouncement",
+                "Player %player% has reached Rebirth %rebirth_count% of %max_rebirth%!",
+            ),
+            global_announcement_critical: p.get_bool("RebirthGlobalAnnouncementCritical", false),
         }
     }
 }

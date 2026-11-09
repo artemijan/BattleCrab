@@ -24,7 +24,7 @@
 mod decay;
 pub(crate) mod payment;
 pub(crate) mod player_death;
-mod progression;
+pub(crate) mod progression;
 mod restart;
 mod resurrect;
 pub(crate) mod rewards;

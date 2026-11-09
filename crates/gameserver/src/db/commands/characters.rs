@@ -251,6 +251,41 @@ pub(super) async fn delete_premium(db: &DatabaseConnection, account_name: String
     );
 }
 
+pub(super) async fn insert_first_rebirth(db: &DatabaseConnection, char_id: i32) {
+    use entity::rebirth_system::{ActiveModel, Entity};
+    warn_err(
+        Entity::insert(ActiveModel {
+            char_id: Set(char_id),
+            rebirth_count: Set(1),
+            selected_skills: Set(String::new()),
+        })
+        .exec(db)
+        .await,
+    );
+}
+
+pub(super) async fn update_rebirth_count(db: &DatabaseConnection, char_id: i32, count: i32) {
+    use entity::rebirth_system::{Column, Entity};
+    warn_err(
+        Entity::update_many()
+            .col_expr(Column::RebirthCount, count.into())
+            .filter(Column::CharId.eq(char_id))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn save_rebirth_skills(db: &DatabaseConnection, char_id: i32, skills: String) {
+    use entity::rebirth_system::{Column, Entity};
+    warn_err(
+        Entity::update_many()
+            .col_expr(Column::SelectedSkills, skills.into())
+            .filter(Column::CharId.eq(char_id))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn store_buffer_scheme(
     db: &DatabaseConnection,
     object_id: i32,

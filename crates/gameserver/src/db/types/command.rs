@@ -882,6 +882,22 @@ pub enum DbCommand {
     DeletePremium {
         account_name: String,
     },
+    /// `RebirthManager.insertFirst`: `INSERT INTO rebirth_system (charId,
+    /// rebirthCount) VALUES (?,1)`.
+    InsertFirstRebirth {
+        char_id: i32,
+    },
+    /// `RebirthManager.updateCount`.
+    UpdateRebirthCount {
+        char_id: i32,
+        count: i32,
+    },
+    /// `RebirthManager.saveSelectedSkills`: an `UPDATE`, so nothing without
+    /// a row.
+    SaveRebirthSkills {
+        char_id: i32,
+        skills: String,
+    },
     /// Persist a whole mail message (Java `Message.getStatement` INSERT) —
     /// G30. Attachments are separate `items` rows, written by `StoreMailItems`.
     StoreMail {

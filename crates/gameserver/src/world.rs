@@ -656,6 +656,10 @@ pub struct World {
     /// Java's lazy per-login load, so `//premium_*` works for any account.
     pub premium: HashMap<String, i64>,
 
+    /// The `rebirth_system` table in memory: character object id →
+    /// `(rebirthCount, selectedSkills)` (`game_loop::character::rebirth`).
+    pub rebirths: HashMap<i32, (i32, String)>,
+
     /// `SchemeBufferTable._schemesTable`: character object id → its schemes
     /// (`game_loop::npc::scheme_buffer`).
     pub buffer_schemes: HashMap<i32, crate::game_loop::npc::scheme_buffer::PlayerSchemes>,
@@ -1026,6 +1030,7 @@ impl World {
             punishments: crate::model::punishment::PunishmentManager::default(),
             petitions: crate::model::petition::PetitionManager::default(),
             premium: HashMap::new(),
+            rebirths: HashMap::new(),
             buffer_schemes: HashMap::new(),
             bbs_favorites: HashMap::new(),
             next_fav_id: 1,

@@ -132,6 +132,20 @@ impl SkillLearn {
     }
 }
 
+/// The trees [`SkillTreeData::tree_contains`] looks in.
+#[derive(Debug, Clone, Copy)]
+pub enum ProtectedTree {
+    /// `getCompleteClassSkillTree(class)`.
+    CompleteClass(i32),
+    Common,
+    Fishing,
+    Collect,
+    SubClass,
+    Transform,
+    /// `getTransferSkillTree(class)`.
+    Transfer(i32),
+}
+
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct SkillTreeData {
     /// Every `<skill>` entry per class id, in document order (Java
@@ -166,6 +180,10 @@ pub struct SkillTreeData {
     /// `_allSkillsHashCodes`. Read by [`Self::is_skill_allowed`] and nothing
     /// else: this port teaches neither tree.
     check_only_entries: Vec<(i32, i32, Vec<crate::enums::Race>)>,
+    /// The same two trees' `(skill_id, skill_level)` keys, apart (Java
+    /// `_fishingSkillTree`, `_transformSkillTree`), for `RebirthManager`.
+    fishing: HashSet<(i32, i32)>,
+    transform: HashSet<(i32, i32)>,
     /// `transferSkillTree` per `classId` (Java `_transferSkillTrees`).
     transfer: HashMap<i32, Vec<SkillLearn>>,
     /// `raceSkillTree` per race ordinal (Java `_raceSkillTree`).
@@ -277,6 +295,12 @@ impl SkillTreeData {
                 }
             }
             "fishingSkillTree" | "transformSkillTree" => {
+                let keys = if block.kind == "fishingSkillTree" {
+                    &mut self.fishing
+                } else {
+                    &mut self.transform
+                };
+                keys.extend(block.skills.iter().map(|l| (l.skill_id, l.skill_level)));
                 self.check_only_entries.extend(
                     block
                         .skills
@@ -334,6 +358,28 @@ impl SkillTreeData {
             }
         }
         out
+    }
+
+    /// Whether `tree` holds the skill at that level (`RebirthManager.isSkillInTree`
+    /// over the tree's hash-keyed map).
+    pub fn tree_contains(&self, tree: ProtectedTree, skill_id: i32, skill_level: i32) -> bool {
+        let key = (skill_id, skill_level);
+        let has =
+            |entries: &[SkillLearn]| entries.iter().any(|l| (l.skill_id, l.skill_level) == key);
+        match tree {
+            ProtectedTree::CompleteClass(class_id) => self
+                .complete_entries(class_id)
+                .iter()
+                .any(|l| (l.skill_id, l.skill_level) == key),
+            ProtectedTree::Common => has(&self.common),
+            ProtectedTree::Fishing => self.fishing.contains(&key),
+            ProtectedTree::Collect => has(&self.collect),
+            ProtectedTree::SubClass => has(&self.sub_class),
+            ProtectedTree::Transform => self.transform.contains(&key),
+            ProtectedTree::Transfer(class_id) => {
+                self.transfer.get(&class_id).is_some_and(|t| has(t))
+            }
+        }
     }
 
     /// Java `SkillTreeData.getHeroSkillTree` — the `(skill_id, level)` list
@@ -835,6 +881,8 @@ impl SkillTreeData {
             gm_aura_skills: Vec::new(),
             noble_skills: Vec::new(),
             check_only_entries: Vec::new(),
+            fishing: HashSet::new(),
+            transform: HashSet::new(),
             transfer: HashMap::new(),
             race_trees: HashMap::new(),
             revelation: HashMap::new(),

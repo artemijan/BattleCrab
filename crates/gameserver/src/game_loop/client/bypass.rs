@@ -593,8 +593,8 @@ fn npc_bypass(
 /// `SkillList` and `Wear` are registered too, but no html in the dist emits
 /// either, so validation drops them before they get here. No html emits
 /// `ReleaseAttribute` either; it is ported all the same, since its window
-/// is the one the attribute cancel request answers. `Rebirth` waits for
-/// `RebirthManager` (E13 batch 9).
+/// is the one the attribute cancel request answers. `Rebirth` works with
+/// any target or none, its window going out under the target's id or 0.
 fn use_bypass_handler(
     world: &mut World,
     client_id: u32,
@@ -807,6 +807,11 @@ fn use_bypass_handler(
         ("FindPvP", Some(npc)) => {
             crate::game_loop::combat::find_pvp::handle_bypass(world, client_id, object_id, npc)
         }
+        (verb, _) if crate::game_loop::character::rebirth::COMMANDS.contains(&verb) => {
+            crate::game_loop::character::rebirth::bypass(
+                world, client_id, object_id, target, command,
+            );
+        }
         // A handler that needs an NPC, with none: Java's dereference throws.
         _ => {}
     }
@@ -884,6 +889,12 @@ fn canonical_handler_verb(verb: &str) -> Option<&'static str> {
         "sellbuffstart",
         "sellbuffstop",
         "FindPvP",
+        "rebirth_openmenu",
+        "rebirth_confirmrequest",
+        "rebirth_selectskills",
+        "rebirth_previewSkill",
+        "rebirth_confirmSkill",
+        "rebirth_resetSkill",
     ];
     HANDLER_VERBS
         .iter()

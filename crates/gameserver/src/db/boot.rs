@@ -37,6 +37,7 @@ use super::load_offline_traders;
 use super::load_olympiad;
 use super::load_premium;
 use super::load_punishments;
+use super::load_rebirths;
 use super::load_recruit_applicants;
 use super::load_recruit_clans;
 use super::load_recruit_waiting;
@@ -128,6 +129,11 @@ pub(crate) async fn send_boot_events(
     // event (the game loop releases the login link on it).
     let _ = event_tx.send(DbEvent::PremiumLoaded {
         entries: load_premium(db).await,
+    });
+
+    // The `rebirth_system` mirror (`RebirthManager`), likewise before clans.
+    let _ = event_tx.send(DbEvent::RebirthsLoaded {
+        rows: load_rebirths(db).await,
     });
 
     // `SchemeBufferTable.load` — likewise unprompted, before `ClansLoaded`.

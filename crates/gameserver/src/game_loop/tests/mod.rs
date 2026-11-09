@@ -220,6 +220,7 @@ mod random_craft_tests;
 mod ranged_tests;
 mod ranking_power_tests;
 mod ranking_tests;
+mod rebirth_tests;
 mod reduce_current_hp_tests;
 mod reflect_tests;
 mod relic_tests;

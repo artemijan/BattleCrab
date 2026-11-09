@@ -250,7 +250,7 @@ fn send_acquire_skill_list(world: &World, player: i32) {
 }
 
 /// `Player.addSkill(skill, true)`: learned, stored, its passive applied.
-pub(super) fn learn_skill(world: &mut World, player: i32, id: i32, level: i32) {
+pub(crate) fn learn_skill(world: &mut World, player: i32, id: i32, level: i32) {
     if let Some(book) = world.objects.get_component_mut::<SkillBook>(&player) {
         book.0.insert(id, level);
     }

@@ -673,7 +673,56 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
     // whether or not it also granted a skill. It is placed here rather than at
     // the tail for exactly that reason: the port returns early when nothing
     // was granted, which is the common case on a class change.
+    if world.cfg.rebirth.allow {
+        crate::game_loop::character::rebirth::grant_rebirth_skills(world, player_oid);
+    }
     crate::game_loop::items::check_item_restriction(world, player_oid);
+    learn_granted(world, player_oid, &granted);
+}
+
+/// `Player.giveAvailableSkills(includeByFs, includeAutoGet,
+/// includeRequiredItems)` whatever `AutoLearnSkills` says: every class skill
+/// reachable at the current level, a replaced one skipped.
+pub(crate) fn give_available_skills(
+    world: &mut World,
+    player_oid: i32,
+    include_required_items: bool,
+    include_divine_inspiration: bool,
+) {
+    let Some((class_id, level)) = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .map(|p| (p.class_id, p.level))
+    else {
+        return;
+    };
+    let known = world
+        .objects
+        .get_component::<components::skills::SkillBook>(&player_oid)
+        .map(|b| b.0.clone())
+        .unwrap_or_default();
+    let mut granted: Vec<(i32, i32)> = world
+        .data
+        .skill_trees
+        .all_available_skills(
+            class_id,
+            level,
+            &known,
+            include_required_items,
+            include_divine_inspiration,
+        )
+        .into_iter()
+        .collect();
+    granted.retain(|&(id, _)| {
+        crate::game_loop::skills::replace::replacement_skill(world, player_oid, id) == id
+    });
+    learn_granted(world, player_oid, &granted);
+}
+
+/// The learning half of `giveAvailableSkills`: into the book, the panel
+/// shortcuts updated, and with `AutoLearnSkills` the shortcut panel and the
+/// "learned N skills" line.
+fn learn_granted(world: &mut World, player_oid: i32, granted: &[(i32, i32)]) {
     if granted.is_empty() {
         return;
     }
@@ -681,11 +730,11 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
         .objects
         .get_component_mut::<components::skills::SkillBook>(&player_oid)
     {
-        for &(id, lvl) in &granted {
+        for &(id, lvl) in granted {
             book.0.insert(id, lvl);
         }
     }
-    for &(id, lvl) in &granted {
+    for &(id, lvl) in granted {
         // Memory-first: the grant already landed in the `SkillBook`; it persists
         // on the next flush. `updateShortCuts` — panel slots holding the skill
         // pick up the level (also in-memory).

@@ -770,6 +770,15 @@ pub(crate) async fn run(
             DbCommand::DeletePremium { account_name } => {
                 characters::delete_premium(&db, account_name).await
             }
+            DbCommand::InsertFirstRebirth { char_id } => {
+                characters::insert_first_rebirth(&db, char_id).await
+            }
+            DbCommand::UpdateRebirthCount { char_id, count } => {
+                characters::update_rebirth_count(&db, char_id, count).await
+            }
+            DbCommand::SaveRebirthSkills { char_id, skills } => {
+                characters::save_rebirth_skills(&db, char_id, skills).await
+            }
             DbCommand::StoreMail { message } => social::store_mail(&db, message).await,
             DbCommand::UpdateMailFlags {
                 message_id,

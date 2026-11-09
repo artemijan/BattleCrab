@@ -120,6 +120,12 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             info!("GameLoop: loaded {} premium accounts.", entries.len());
             world.premium = entries.into_iter().collect();
         }
+        DbEvent::RebirthsLoaded { rows } => {
+            world.rebirths = rows
+                .into_iter()
+                .map(|(char_id, count, skills)| (char_id, (count, skills)))
+                .collect();
+        }
         DbEvent::MdtLoaded { history, bets } => {
             crate::game_loop::activities::monster_race::on_mdt_loaded(world, history, bets);
         }

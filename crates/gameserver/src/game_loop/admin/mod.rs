@@ -64,7 +64,7 @@ mod quest_scripts;
 mod quests;
 mod regions;
 mod reload;
-mod skills;
+pub(crate) mod skills;
 pub(crate) mod spawn;
 pub(crate) mod teleport;
 pub(crate) mod transforms;

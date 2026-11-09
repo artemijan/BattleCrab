@@ -34,6 +34,7 @@ pub(crate) mod player_info;
 pub(crate) mod premium_items;
 pub(crate) mod prison;
 pub(crate) mod random_craft;
+pub(crate) mod rebirth;
 pub(in crate::game_loop) mod reco;
 pub(crate) mod relics;
 pub(crate) mod revenge;
