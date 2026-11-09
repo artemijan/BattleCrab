@@ -1481,6 +1481,7 @@ pub mod sm_ids {
     pub const YOU_HAVE_WON_THE_BATTLE_WITH_QUEEN_ISTINA: i16 = 13641;
     pub const YOU_HAVE_LOST_THE_BATTLE_WITH_QUEEN_ISTINA: i16 = 13642;
     pub const S1_HAS_EXPIRED: i16 = 6153;
+    pub const C1_DIED_AND_DROPPED_S2_X_S3: i16 = 1208;
 }
 
 // The parameter type now lives in `commons` alongside the generated message

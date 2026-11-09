@@ -174,28 +174,47 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             .objects
             .get_component::<crate::model::components::social::PartyRef>(&looter)
             .map(|r| r.0);
-        // A raid's drops follow `AutoLootRaids` (off on this dist — they hit
+        // Java's `_isRaid`: a raid or grand boss itself, not its minions. A
+        // raid's drops follow `AutoLootRaids` (off on this dist — they hit
         // the ground even though `AutoLoot` is on), everything else `AutoLoot`
         // (Java `Attackable.doItemDrop`).
-        let is_raid = crate::game_loop::raid_curse::gives_raid_curse(world, npc_oid);
-        // Loot protection (`ItemData.createItem("loot")`): a raid drop is
+        let is_raid = crate::game_loop::npc::is_raid_npc(world, npc_oid);
+        let announces = is_raid && !crate::game_loop::npc::minions::is_raid_minion(world, npc_oid);
+        // Loot protection (`ItemManager.createItem(LOOT)`): a raid drop is
         // owned by the privileged command channel's *leader* for
-        // `RaidLootRightsInterval`; an ordinary ground drop by the killer for
-        // 15 s. A raid without an active claim is owned by nobody.
+        // `RaidLootRightsInterval` unless `AutoLootRaids`; any other drop by
+        // the killer for 15 s, unless `AutoLoot`. Otherwise nobody owns it.
+        let cfg = &world.cfg.character;
         let (owner_id, protect_ticks) = if is_raid {
             match crate::game_loop::party::command_channel::loot_rights_cc(world, npc_oid)
                 .and_then(|cc| world.command_channels.get(&cc))
             {
-                Some(cc) => (
-                    cc.leader,
-                    world.cfg.character.raid_loot_rights_interval * 10,
-                ),
-                None => (0, 0),
+                Some(cc) if !cfg.auto_loot_raids => (cc.leader, cfg.raid_loot_rights_interval * 10),
+                _ => (0, 0),
             }
-        } else {
+        } else if !cfg.auto_loot {
             (looter, 150)
+        } else {
+            (0, 0)
         };
+        let mut announce_items: Vec<i32> = Vec::new();
         for (item_id, count) in drops {
+            // "Broadcast message if RaidBoss was defeated": each drop, and the
+            // first three listed ones for everybody.
+            if announces {
+                let sm = server_packets::system_message_with(
+                    sm_ids::C1_DIED_AND_DROPPED_S2_X_S3,
+                    &[
+                        SmParam::Text(crate::game_loop::npc::npc_name_or_empty(world, npc_oid)),
+                        SmParam::ItemName(item_id),
+                        SmParam::Long(count),
+                    ],
+                );
+                crate::game_loop::net::broadcast::broadcast_from(world, npc_oid, &sm);
+                if world.data.raid_drop_announce.is_announce(item_id) && announce_items.len() < 3 {
+                    announce_items.push(item_id);
+                }
+            }
             if !auto_loots(world, item_id, is_raid) {
                 let ground_oid = crate::game_loop::items::ground_items::spawn_ground_item(
                     world,
@@ -221,6 +240,17 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
                     (nx, ny),
                 ),
                 None => give_item(world, looter, item_id, count),
+            }
+        }
+        if !announce_items.is_empty() {
+            let packet = server_packets::ex_raid_drop_item_announce(
+                &crate::game_loop::helpers::player_name_or_empty(world, looter),
+                t.id,
+                &announce_items,
+            );
+            let clients: Vec<u32> = world.in_game_clients().map(|(c, _)| c).collect();
+            for client_id in clients {
+                send_to_client(world, client_id, packet.clone());
             }
         }
     } else if world.cfg.fake_players.can_drop_items
@@ -252,7 +282,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
     // `calculateExpAndSp` per attacker: template reward × rate × damage
     // share × level-gap multiplier. Attackers in a party pool their shares
     // once (the Java party branch); the rest reward solo.
-    let (rate_xp, rate_sp) = (world.cfg.rates.rate_xp, world.cfg.rates.rate_sp);
+    let instance_rates = crate::game_loop::space::instances::rates_of(world, npc_oid);
     let champion_exp_sp = if is_champion {
         world.cfg.champion.rewards_exp_sp
     } else {
@@ -280,6 +310,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             }
             let player_level = p.level;
             let gap = formulas::progression::exp_sp_level_gap_multiplier(player_level, t.level);
+            let (rate_xp, rate_sp) = reward_rates(world, instance_rates, player_level);
             let mut exp = (t.exp * rate_xp * damage / total_damage * gap).max(0.0);
             let mut sp = (t.sp * rate_sp * damage / total_damage * gap).max(0.0);
             // Java multiplies both by `CHAMPION_REWARDS_EXP_SP` here — before
@@ -407,6 +438,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             1.0
         };
         let gap = formulas::progression::exp_sp_level_gap_multiplier(party_lvl, t.level);
+        let (rate_xp, rate_sp) = reward_rates(world, instance_rates, party_lvl);
         let exp = (t.exp * rate_xp * party_dmg / total_damage * gap).max(0.0)
             * party_mul
             * champion_exp_sp;
@@ -420,6 +452,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             exp,
             sp,
             &t,
+            instance_rates,
             use_vitality_rate,
         );
         // Every rewarded member gets spirit exp off the share of the attacker
@@ -434,6 +467,29 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
                 total_damage,
             );
         }
+    }
+}
+
+/// The rates of `Npc.getExpReward(level)` / `getSpReward(level)`: the
+/// dynamic table at `level` when it is enabled, else the instance's rates
+/// (`RateInstanceXp` / `RateInstanceSp` unless its template sets them), else
+/// `RateXp` / `RateSp`.
+pub(crate) fn reward_rates(
+    world: &World,
+    instance: Option<crate::data::instance_data::InstanceRates>,
+    level: i32,
+) -> (f64, f64) {
+    let dynamic = &world.data.dynamic_exp_rates;
+    if dynamic.is_enabled() {
+        return (dynamic.exp_rate(level), dynamic.sp_rate(level));
+    }
+    let rates = &world.cfg.rates;
+    match instance {
+        Some(r) => (
+            r.exp.unwrap_or(rates.rate_instance_xp),
+            r.sp.unwrap_or(rates.rate_instance_sp),
+        ),
+        None => (rates.rate_xp, rates.rate_sp),
     }
 }
 

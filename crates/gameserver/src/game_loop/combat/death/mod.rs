@@ -27,7 +27,7 @@ pub(crate) mod player_death;
 mod progression;
 mod restart;
 mod resurrect;
-mod rewards;
+pub(crate) mod rewards;
 
 pub(crate) use decay::handle_player_decay;
 #[cfg(test)]

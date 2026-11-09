@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use crate::data::xml;
-use crate::data::xml::{attr_i32_trimmed as attr_i32, attr_str};
+use crate::data::xml::{attr_f64, attr_i32_trimmed as attr_i32, attr_str};
 use quick_xml::events::{BytesStart, Event};
 use tracing::{info, warn};
 
@@ -183,6 +183,19 @@ pub struct InstanceTemplate {
     pub groups: Vec<SpawnGroup>,
     pub conditions: Vec<EnterCondition>,
     pub reenter: Reenter,
+    /// `<rates exp sp partyExp partySp>`: each absent one is the matching
+    /// `RateInstance*` config, read when used.
+    pub rates: InstanceRates,
+}
+
+/// The template's own exp/sp rates (Java `InstanceTemplate._expRate` and
+/// kin), `None` standing for the `RateInstance*` default.
+#[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct InstanceRates {
+    pub exp: Option<f64>,
+    pub sp: Option<f64>,
+    pub party_exp: Option<f64>,
+    pub party_sp: Option<f64>,
 }
 
 /// `InstanceRemoveBuffType` with its `<skill id>` exceptions.
@@ -332,6 +345,7 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
     let mut group: Option<SpawnGroup> = None;
     let mut conditions: Vec<EnterCondition> = Vec::new();
     let mut reenter = Reenter::default();
+    let mut rates = InstanceRates::default();
     let mut in_enter = false;
     let mut in_exit = false;
     let mut in_condition = false;
@@ -358,6 +372,7 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
                         group: &mut group,
                         conditions: &mut conditions,
                         reenter: &mut reenter,
+                        rates: &mut rates,
                         in_enter: &mut in_enter,
                         in_exit: &mut in_exit,
                         in_condition: &mut in_condition,
@@ -396,6 +411,7 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
         groups,
         conditions,
         reenter,
+        rates,
     })
 }
 
@@ -416,6 +432,7 @@ struct Parsed<'a> {
     group: &'a mut Option<SpawnGroup>,
     conditions: &'a mut Vec<EnterCondition>,
     reenter: &'a mut Reenter,
+    rates: &'a mut InstanceRates,
     in_enter: &'a mut bool,
     in_exit: &'a mut bool,
     in_condition: &'a mut bool,
@@ -428,6 +445,14 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
             *p.id = attr_i32(e, "id");
             *p.name = attr_str(e, "name").filter(|s| !s.is_empty());
             *p.max_worlds = attr_i32(e, "maxWorlds").unwrap_or(-1);
+        }
+        "rates" => {
+            *p.rates = InstanceRates {
+                exp: attr_f64(e, "exp"),
+                sp: attr_f64(e, "sp"),
+                party_exp: attr_f64(e, "partyExp"),
+                party_sp: attr_f64(e, "partySp"),
+            };
         }
         "time" => {
             // `setDuration` keeps only a positive value, `setEmptyDestroyTime`

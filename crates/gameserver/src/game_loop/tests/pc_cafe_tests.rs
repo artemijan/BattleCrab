@@ -525,6 +525,7 @@ fn a_party_kill_pays_each_member_from_their_own_share() {
         200_000.0,
         0.0,
         &t,
+        None,
         true, // not a champion kill → vitality/PA points apply as before
     );
 

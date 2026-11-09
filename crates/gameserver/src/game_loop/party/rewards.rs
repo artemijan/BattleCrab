@@ -19,6 +19,9 @@ pub(crate) fn distribute_xp_and_sp(
     // The killed monster's template — needed for the per-member vitality
     // charge (`target.getVitalityPoints(...)` in Java's loop).
     target: &crate::data::npc_data::NpcTemplate,
+    // The `<rates>` of the instance the target died in (`getInstanceWorld()`),
+    // `None` outside one: `getExpBonus` / `getSpBonus` read its party rates.
+    instance: Option<crate::data::instance_data::InstanceRates>,
     // Java `Attackable.useVitalityRate()` — false for a champion unless
     // `ChampionEnableVitality`. It gates three things at once: the bonus
     // multiplier inside `addExpAndSp`, the vitality charge, and the PA points.
@@ -32,10 +35,16 @@ pub(crate) fn distribute_xp_and_sp(
         cfg.party_xp_cutoff_level,
         cfg.party_xp_cutoff_percent,
     );
-    let xp_reward =
-        base_exp * crate::model::party::exp_sp_bonus(valid.len(), world.cfg.rates.rate_party_xp);
-    let sp_reward =
-        base_sp * crate::model::party::exp_sp_bonus(valid.len(), world.cfg.rates.rate_party_sp);
+    let rates = &world.cfg.rates;
+    let (party_xp, party_sp) = match instance {
+        Some(r) => (
+            r.party_exp.unwrap_or(rates.rate_instance_party_xp),
+            r.party_sp.unwrap_or(rates.rate_instance_party_sp),
+        ),
+        None => (rates.rate_party_xp, rates.rate_party_sp),
+    };
+    let xp_reward = base_exp * crate::model::party::exp_sp_bonus(valid.len(), party_xp);
+    let sp_reward = base_sp * crate::model::party::exp_sp_bonus(valid.len(), party_sp);
     let sq_level_sum: f64 = rewarded
         .iter()
         .filter(|(id, _)| valid.contains(id))

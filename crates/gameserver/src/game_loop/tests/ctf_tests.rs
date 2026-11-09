@@ -35,6 +35,7 @@ fn register_templates(world: &mut World) {
             enter_locations: Vec::new(),
             conditions: Vec::new(),
             reenter: Default::default(),
+            rates: Default::default(),
             exit: ExitType::Origin,
             doors: vec![],
             groups: vec![],

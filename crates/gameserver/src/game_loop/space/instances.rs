@@ -3,7 +3,7 @@
 //! `Instance` (create → spawn groups; addPlayer → enter location; on the last
 //! player leaving, the `<time empty>` grace period, then destroy).
 
-use crate::data::instance_data::{ExitType, ReenterType};
+use crate::data::instance_data::{ExitType, InstanceRates, ReenterType};
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::quests::dispatch::{InstanceEvent, notify_instance};
@@ -1045,6 +1045,20 @@ pub(crate) fn restore_on_login(world: &mut World, player: i32) {
         .objects
         .add_components(&player, InstanceId(instance_id));
     notify_instance(world, InstanceEvent::Enter, instance_id, player);
+}
+
+/// The `<rates>` of the instance `object_id` is in (Java
+/// `getInstanceWorld()` and its template's rates), `None` outside any.
+pub(crate) fn rates_of(world: &World, object_id: i32) -> Option<InstanceRates> {
+    let instance = world.instances.get(instance_of(world, object_id))?;
+    Some(
+        world
+            .data
+            .instance_templates
+            .get(instance.template_id)
+            .map(|t| t.rates)
+            .unwrap_or_default(),
+    )
 }
 
 /// [`instance_of`] for the config tests, which assert membership directly.

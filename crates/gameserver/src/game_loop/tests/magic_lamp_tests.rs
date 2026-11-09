@@ -197,6 +197,7 @@ fn a_party_kill_charges_each_member_who_earned_exp() {
         200.0,
         0.0,
         &t,
+        None,
         false,
     );
     assert_eq!(charge(&world, ME), 300_000);

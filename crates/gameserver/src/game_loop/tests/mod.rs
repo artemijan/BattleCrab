@@ -215,6 +215,7 @@ mod pvp_kill_tests;
 mod quest_config_tests;
 mod quests_tests;
 mod raid_curse_tests;
+mod raid_drop_announce_tests;
 mod random_craft_tests;
 mod ranged_tests;
 mod ranking_power_tests;
@@ -1030,6 +1031,8 @@ async fn character_create_inserts_into_real_schema() {
         pet_acquire_list: Default::default(),
         pet_extract: Default::default(),
         pet_skills: Default::default(),
+        raid_drop_announce: Default::default(),
+        dynamic_exp_rates: Default::default(),
         mission_level: Default::default(),
         hunt_pass: Default::default(),
         vip: Default::default(),

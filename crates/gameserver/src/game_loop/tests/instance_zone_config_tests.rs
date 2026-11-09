@@ -36,6 +36,7 @@ fn instance_world() -> (
             enter_locations: vec![(5000, 5000, 100)],
             conditions: Vec::new(),
             reenter: Default::default(),
+            rates: Default::default(),
             exit: ExitType::Origin,
             doors: vec![],
             groups: vec![],

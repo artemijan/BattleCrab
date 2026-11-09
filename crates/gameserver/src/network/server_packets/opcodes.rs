@@ -920,3 +920,5 @@ pub const EX_CHARACTER_STYLE_UPDATE_FAVORITE: i16 = 0x3BC;
 pub const EX_CHARACTER_STYLE_UNREGIST: i16 = 0x3C2;
 /// `ExUpgradeProb`.
 pub const EX_UPGRADE_PROB: i16 = 0x3C3;
+/// `ExRaidDropItemAnnounce`.
+pub const EX_RAID_DROP_ITEM_ANNOUNCE: i16 = 0x241;

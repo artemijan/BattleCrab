@@ -79,6 +79,7 @@ mod private_store;
 mod prob_lists;
 mod quest;
 mod quest_ui;
+mod raid_drop_announce;
 mod random_craft;
 mod ranking;
 mod recipe;
@@ -381,6 +382,7 @@ pub use quest_ui::{
     ex_quest_acceptable_list, ex_quest_dialog, ex_quest_notification, ex_quest_notification_all,
     ex_quest_ui, ex_teleport_ui,
 };
+pub use raid_drop_announce::ex_raid_drop_item_announce;
 pub use random_craft::{
     create_slot_prob_list, ex_craft_extract, ex_craft_info, ex_craft_random_info,
     ex_craft_random_lock_slot, ex_craft_random_make, ex_craft_random_refresh,

@@ -107,6 +107,7 @@ fn seed_instance_template(world: &mut World, template_id: i32, npc_id: i32) {
             enter_locations: vec![(5000, 5000, 100)],
             conditions: Vec::new(),
             reenter: Default::default(),
+            rates: Default::default(),
             exit: ExitType::Origin,
             doors: vec![],
             groups: vec![
@@ -189,6 +190,7 @@ fn door_template_with_door(template_id: i32) -> InstanceTemplate {
         enter_locations: vec![(1000, 1000, 0)],
         conditions: Vec::new(),
         reenter: Default::default(),
+        rates: Default::default(),
         exit: ExitType::Origin,
         doors: vec![crate::data::instance_data::TemplateDoor {
             id: TEST_DOOR_ID,

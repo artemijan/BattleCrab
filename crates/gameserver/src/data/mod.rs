@@ -31,6 +31,7 @@ pub mod daily_mission_data;
 #[cfg(test)]
 pub(crate) mod dist;
 pub mod door_data;
+pub mod dynamic_exp_rate_data;
 pub mod elemental_spirit_data;
 pub mod enchant_challenge_data;
 pub mod enchant_data;
@@ -78,6 +79,7 @@ pub mod pet_type_data;
 pub mod player_template;
 pub mod pledge_skill_tree;
 pub mod prime_shop_data;
+pub mod raid_drop_announce_data;
 pub mod random_craft_data;
 pub mod recipe_data;
 pub mod relic_coupon_data;
@@ -293,6 +295,10 @@ pub struct GameData {
     pub pet_extract: pet_extract_data::PetExtractData,
     /// The summons' orderable skills — see [`pet_skill_data`].
     pub pet_skills: pet_skill_data::PetSkillData,
+    /// The raid drops announced to all — see [`raid_drop_announce_data`].
+    pub raid_drop_announce: raid_drop_announce_data::RaidDropAnnounceData,
+    /// The per-level exp/sp rates — see [`dynamic_exp_rate_data`].
+    pub dynamic_exp_rates: dynamic_exp_rate_data::DynamicExpRateData,
     /// Essence mission level seasons — see [`mission_level`].
     pub mission_level: mission_level::MissionLevelData,
     /// The Season Pass rewards — see [`hunt_pass_data`].
@@ -575,6 +581,8 @@ impl GameData {
         let cubic_data = CubicData::load_from(file_path);
         let agathions = agathion_data::AgathionData::load_from(file_path, &item_data, &skill_data);
         let pet_skills = pet_skill_data::PetSkillData::load_from(file_path, &skill_data);
+        let raid_drop_announce =
+            raid_drop_announce_data::RaidDropAnnounceData::load_from(file_path, &item_data);
         let fishing_data = FishingData::load_from(file_path);
         let mission_level = mission_level::MissionLevelData::load_from(file_path);
         let hunt_pass =
@@ -641,6 +649,8 @@ impl GameData {
             pet_acquire_list: pet_acquire_list::PetAcquireList::load_from(file_path),
             pet_extract: pet_extract_data::PetExtractData::load_from(file_path),
             pet_skills,
+            raid_drop_announce,
+            dynamic_exp_rates: dynamic_exp_rate_data::DynamicExpRateData::load_from(file_path),
             daily_missions: daily_mission_data::DailyMissionData::load_from(
                 file_path,
                 mission_level.current_season(),
@@ -773,6 +783,8 @@ impl GameData {
             pet_acquire_list: Default::default(),
             pet_extract: Default::default(),
             pet_skills: Default::default(),
+            raid_drop_announce: Default::default(),
+            dynamic_exp_rates: Default::default(),
             mission_level: Default::default(),
             hunt_pass: Default::default(),
             vip: Default::default(),

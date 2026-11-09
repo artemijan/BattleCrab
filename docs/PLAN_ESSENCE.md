@@ -6396,8 +6396,19 @@ re-runs the census line it closes):
        value.
      - The liege cascade (`addToTreasury`) has no Essence caller and is
        gone; the tax zone serves the manor seeds only.
-   - Next: 4d `RaidDropAnnounceData` and `DynamicExpRateData`, 4e
-     `EnchantItemOptionsData`, 4f `RebirthManager`.
+   - 4d. Done (E13.4d, 2026-11-09): `RaidDropAnnounceData`,
+     `DynamicExpRateData` and the instance rates.
+     - A raid boss (not a minion) tells each drop around itself (1208) and
+       sends `ExRaidDropItemAnnounce` (0x241) to every player for up to three
+       listed items; the drop owner follows `ItemManager.createItem` (the
+       CC leader of a raid without `AutoLootRaids`, else the looter for 15 s
+       without `AutoLoot`).
+     - `Npc.getExpReward`/`getSpReward`: the dynamic table at the killer's
+       (or party's) level when any row differs from 1 (the dist is all
+       ones, so off), else the instance's `<rates>` or `RateInstance*`, else
+       `RateXp`/`RateSp`; the party bonus reads the instance party rates the
+       same way.
+   - Next: 4e `EnchantItemOptionsData`, 4f `RebirthManager`.
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,
