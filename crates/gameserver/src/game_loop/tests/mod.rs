@@ -2471,20 +2471,33 @@ fn make_party(world: &mut World, members: &[i32], rule: LootRule) -> u32 {
     id
 }
 
-/// Put `oid` into a running olympiad match against `opponent` — the fixture the
-/// `isInOlympiadMode` gates are tested against. Nothing but the two
-/// participants matters to those gates, so the arena, instance and return
-/// points are left at zero and the match never times out.
+/// Put `oid` in olympiad mode (`isInOlympiadMode`), as the port into a
+/// stadium leaves a fighter, on game 0 — the fixture the olympiad-mode gates
+/// are tested against.
+fn enter_olympiad_mode(world: &mut World, oid: i32) {
+    world.objects.add_components(
+        &oid,
+        model::components::player::OlympiadFighter {
+            game_id: 0,
+            in_mode: true,
+            start: true,
+            side: 1,
+            last_loc: None,
+        },
+    );
+}
+
+/// Undo [`enter_olympiad_mode`].
+fn leave_olympiad_mode(world: &mut World, oid: i32) {
+    world
+        .objects
+        .remove_component::<model::components::player::OlympiadFighter>(&oid);
+}
+
+/// Put `oid` and `opponent` in the same olympiad game.
 fn start_olympiad_match(world: &mut World, oid: i32, opponent: i32) {
-    world.olympiad.matches.push(model::olympiad::OlympiadMatch {
-        arena: 0,
-        player_a: oid,
-        player_b: opponent,
-        instance_id: 0,
-        deadline_tick: u64::MAX,
-        return_a: (0, 0, 0),
-        return_b: (0, 0, 0),
-    });
+    enter_olympiad_mode(world, oid);
+    enter_olympiad_mode(world, opponent);
 }
 
 fn acquire_skill_body(skill_id: i32, skill_level: i32, acquire_type: i32) -> Vec<u8> {

@@ -6808,7 +6808,60 @@ re-runs the census line it closes):
        `ExOlympiadSpelledInfo`, `ExOlympiadMatchEnd`, match list), the
        announcer, the delay notice, `endCompetition` waiting for running
        games. Hide-names stays documented dead (`OlympiadHideNames` False).
-     - Next: 10d-1.
+     - 10d-1. Done (E13.10d-1, 2026-11-09). The side-by-side read showed
+       the planned sub-batches are one state machine, so 10d-1 took most of
+       the old 10d-1/2/3 and part of 10d-4; the rest is re-cut below.
+       - `OlympiadStadiumZone` loaded (`olympiad_stadium.xml`, spawns and
+         `spectatorSpawn`s), and the zone sets the PvP flag
+         (`updateZoneStatusForCharactersInside`).
+       - 80 stadiums over the four zones (`i % 4`), each a permanent
+         instance of its zone's template with the template's doors and
+         two buffer NPCs; built on the manager's first sweep.
+       - `OlympiadGameManager`: the 30 s sweep pairs the non-classed queue
+         into idle stadiums once `NonClassedParticipants` are waiting,
+         sends SM 1713 after ten short sweeps, and out of the window
+         clears the queue and `_battleStarted` once every stadium is idle.
+       - `OlympiadGameTask`: Begin through Cleanup with `getDelay` over
+         Java's five countdown arrays and their SMs; `checkDefaulted`
+         (dead, offline, inventory, weight, …: SMs 1494/1858 etc., a third
+         of the points lost, no port); `portPlayersToArena` (side one at
+         `spawns[0]`, two at `spawns[len/2]`, last location kept);
+         `removals`; `makeCompetitionStart`; `checkBattleStatus` and
+         `haveWinner`; `cleanEffects`; `playersStatusBack`;
+         `portPlayersBack`.
+       - `Participant` snapshots, `OlympiadFighter` (game id, mode, start,
+         side, last location) replace the old in-competition set. Every
+         `isInOlympiadMode` caller now reads `olympiad::in_match`.
+       - `validateWinner`: default, crash and normal branches; the point
+         SMs, `pointDiff` floored at 1 and capped, the tie's loss of
+         `points / divider` on both sides; the win/loss rewards;
+         `ExOlympiadMatchResult`, `ExOlympiadUserInfo`, `ExOlympiadMatchEnd`;
+         `olympiad_fights` rows (`DbCommand::InsertOlympiadFight`, dropped
+         from the persistence census' unported list).
+       - Damage to an opponent in the same game is counted
+         (`send_damage_message` → `add_damage`).
+       - `endCompetition` waits on a started battle (`OlympiadCompEndWait`,
+         one minute) before stopping the manager.
+       - Observers: the match list uses Java's filter (game started, battle
+         not finished) and an observer lands at a random spectator spawn in
+         the stadium's instance.
+       - Fixed: `THE_DUEL_HAS_ENDED_IN_A_TIE` is 1498 (it was 1952).
+       - Kept from Java (in `matches.rs`): a defaulted player keeps the
+         game id; a single default sends no result; a crash also notifies
+         twice with no winner; the tie counts no draw; the result shows the
+         recipient's own points; the zone update stops at the first
+         observer; with no battle started, the window's end stops the
+         manager before a sweep, so registrants stay queued.
+       - Differences: the stadiums are built on the first sweep;
+         `blockedInOlympiad` is not parsed (removals strip by
+         `stayAfterDeath` only); `stopCubicsByOthers` cannot apply (no
+         cubic giver is recorded).
+     - Next: 10d-2: damage from summons, cubics and traps; olympiad death
+       (no `doDie`); the start gate on attacks; disconnect
+       (`handleDisconnect`), Logout/Restart unregister, last-location save.
+       Then 10d-3: the zone's onEnter/onExit/kick and pet unsummon,
+       `ExOlympiadSpelledInfo`, `updateZoneInfoForObservers`, the
+       announcer, and the remaining OlympiadManager gates.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

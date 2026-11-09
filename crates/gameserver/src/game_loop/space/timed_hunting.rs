@@ -183,7 +183,8 @@ pub(crate) fn handle_enter(world: &mut World, client_id: u32, body: &[u8]) {
         Some("Cannot use time-limited hunting zones while mounted.")
     } else if crate::game_loop::combat::duel::is_in_duel(world, oid) {
         Some("Cannot use time-limited hunting zones during a duel.")
-    } else if world.olympiad.is_in_competition(oid) || world.olympiad.is_registered(oid) {
+    } else if crate::game_loop::olympiad::in_match(world, oid) || world.olympiad.is_registered(oid)
+    {
         Some("Cannot use time-limited hunting zones while waiting for the Olympiad.")
     } else if world
         .objects

@@ -120,6 +120,106 @@ pub fn ex_hero_list(heroes: &[HeroListRow], server_id: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `ExOlympiadUserInfo` (`EX_OLYMPIAD_USER_INFO`, 0xFE:0x7B): one fighter's
+/// HUD row. Built from a live player, or from the participant's snapshot when
+/// the player is gone (`0/100` vitals, the base class).
+pub struct OlympiadUserInfo<'a> {
+    pub side: i32,
+    pub object_id: i32,
+    pub name: &'a str,
+    pub class_id: i32,
+    pub cur_hp: i32,
+    pub max_hp: i32,
+    pub cur_cp: i32,
+    pub max_cp: i32,
+}
+
+pub fn ex_olympiad_user_info(u: &OlympiadUserInfo) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(EX);
+    w.write_i16(0x7B);
+    w.write_u8(u.side as u8);
+    w.write_i32(u.object_id);
+    w.write_string(u.name);
+    w.write_i32(u.class_id);
+    w.write_i32(u.cur_hp);
+    w.write_i32(u.max_hp);
+    w.write_i32(u.cur_cp);
+    w.write_i32(u.max_cp);
+    w.into_bytes()
+}
+
+/// `ExOlympiadMatchEnd` (`EX_OLYMPIAD_MATCH_END`, 0xFE:0x2D): no body.
+pub fn ex_olympiad_match_end() -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(EX);
+    w.write_i16(0x2D);
+    w.into_bytes()
+}
+
+/// One row of [`ex_olympiad_match_result`] (Java `OlympiadInfo`). Its own
+/// current/diff points are carried but not written: every row shows the
+/// recipient's.
+pub struct OlympiadInfoRow {
+    pub name: String,
+    pub clan_name: String,
+    pub clan_id: i32,
+    pub class_id: i32,
+    pub damage: i32,
+    pub current_points: i32,
+    pub diff_points: i32,
+}
+
+/// `ExOlympiadMatchResult` (`EX_GFX_OLYMPIAD`, 0xFE:0xD8, type 1). `win_team`
+/// 0 is written as 1, and the losing team is 2 unless the winner is 2. Every
+/// row carries `current_points`/`diff_points`, the recipient's own (Java
+/// quirk). `winners` must not be empty: Java reads its first name.
+#[allow(clippy::too_many_arguments)]
+pub fn ex_olympiad_match_result(
+    tie: bool,
+    win_team: i32,
+    winners: &[OlympiadInfoRow],
+    losers: &[OlympiadInfoRow],
+    rounds: (u8, u8, u8),
+    current_points: i32,
+    diff_points: i32,
+) -> Vec<u8> {
+    let (win_team, lose_team) = match win_team {
+        2 => (2, 1),
+        0 => (1, 2),
+        w => (w, 2),
+    };
+    let mut w = PacketWriter::new();
+    w.write_u8(EX);
+    w.write_i16(0xD8);
+    w.write_i32(1); // match result
+    w.write_i32(i32::from(tie));
+    w.write_string(&winners[0].name);
+    w.write_i32(win_team);
+    for (team, list) in [(None, winners), (Some(lose_team), losers)] {
+        if let Some(t) = team {
+            w.write_i32(t);
+        }
+        w.write_i32(list.len() as i32);
+        for r in list {
+            w.write_string(&r.name);
+            w.write_string(&r.clan_name);
+            w.write_i32(r.clan_id);
+            w.write_i32(r.class_id);
+            w.write_i64(i64::from(r.damage));
+            w.write_i32(current_points);
+            w.write_i32(diff_points);
+            w.write_i32(0);
+        }
+    }
+    w.write_u8(rounds.0);
+    w.write_u8(rounds.1);
+    w.write_u8(rounds.2);
+    w.write_i32(15); // bonus reward
+    w.write_i32(0); // bonus reward for the loser
+    w.into_bytes()
+}
+
 /// One ongoing match row for [`ex_olympiad_match_list`].
 pub struct OlympiadMatchRow {
     /// Stadium/arena id (arena 1 = 0).

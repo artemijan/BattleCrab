@@ -18,22 +18,116 @@ pub enum CompetitionType {
     NonClassed,
 }
 
-/// A running 1v1 match (Java an `OlympiadGameNormal` attached to a stadium).
+/// Java `OlympiadGameState`, in its declaration order (`isGameStarted` compares
+/// ordinals).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
+pub enum GameState {
+    Begin,
+    TeleportToArena,
+    GameStarted,
+    BattleCountdownFirst,
+    BattleCountdownSecond,
+    BattleStarted,
+    BattleInProgress,
+    GameStopped,
+    TeleportToTown,
+    Cleanup,
+    #[default]
+    Idle,
+}
+
+/// Java `Participant`: a fighter's snapshot taken when the game is created.
+/// The points live in the noble record (`getNobleStats` hands Java the live
+/// `StatSet`), so they are read from [`OlympiadState::nobles`] instead.
+///
+/// `_className` is left out: it is only shown under `OlympiadHideNames`,
+/// which is off on this dist.
 #[derive(Debug, Clone)]
-pub struct OlympiadMatch {
-    /// The stadium index the match runs in (Java the `OlympiadGameTask` slot).
-    pub arena: usize,
-    pub player_a: i32,
-    pub player_b: i32,
-    /// The private instance this bout runs in (G27), so concurrent matches at
-    /// the same arena coordinates don't see each other.
+pub struct Participant {
+    pub object_id: i32,
+    pub name: String,
+    /// 1 blue, 2 red (`OlympiadMode` ordinal).
+    pub side: i32,
+    pub base_class: i32,
+    pub clan_name: String,
+    pub clan_id: i32,
+    pub level: i32,
+    pub disconnected: bool,
+    pub defaulted: bool,
+}
+
+/// Java `OlympiadGameNormal` (a non-classed 1v1): the two participants and the
+/// damage each has dealt.
+///
+/// Java's `_aborted` is never set, so every `if (_aborted)` branch is dead and
+/// the flag is not kept.
+#[derive(Debug, Clone)]
+pub struct OlympiadGame {
+    pub stadium_id: usize,
+    pub one: Participant,
+    pub two: Participant,
+    pub damage_one: i32,
+    pub damage_two: i32,
+    /// `_startTime`: wall-clock millis the battle began.
+    pub start_time_ms: i64,
+}
+
+impl OlympiadGame {
+    /// `containsParticipant`.
+    pub fn contains(&self, object_id: i32) -> bool {
+        self.one.object_id == object_id || self.two.object_id == object_id
+    }
+}
+
+/// One NPC of a stadium's buffer spawns (`OlympiadStadium._buffers`).
+#[derive(Debug, Clone, Copy)]
+pub struct BufferSpawn {
+    pub npc_id: i32,
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+    pub heading: i32,
+}
+
+/// Java `OlympiadStadium` with its `OlympiadGameTask`: a permanent instance
+/// of the zone's template, its doors and buffers, and the task's state.
+#[derive(Debug, Clone)]
+pub struct OlympiadStadium {
+    /// Index into `ZoneData::olympiad_stadiums`.
+    pub zone: usize,
     pub instance_id: i32,
-    /// Game tick at which an undecided battle is called a draw (Java
-    /// `ALT_OLY_BATTLE`).
-    pub deadline_tick: u64,
-    /// Where each fighter was before the match, to port them back afterward.
-    pub return_a: (i32, i32, i32),
-    pub return_b: (i32, i32, i32),
+    /// The template's doors (`_instance.getDoors()`).
+    pub doors: Vec<i32>,
+    pub buffers: Vec<BufferSpawn>,
+    /// The live buffer NPCs (`Spawn.getLastSpawn`), while spawned.
+    pub buffer_oids: Vec<i32>,
+    pub state: GameState,
+    /// `_countDown`: seconds before the battle, milliseconds during it.
+    pub countdown: i32,
+    pub need_announce: bool,
+    pub game: Option<OlympiadGame>,
+}
+
+impl OlympiadStadium {
+    /// `OlympiadGameTask.isRunning`.
+    pub fn is_running(&self) -> bool {
+        self.state != GameState::Idle
+    }
+
+    /// `isGameStarted`: `GAME_STARTED` through `CLEANUP`.
+    pub fn is_game_started(&self) -> bool {
+        self.state >= GameState::GameStarted && self.state <= GameState::Cleanup
+    }
+
+    /// `isBattleStarted`.
+    pub fn is_battle_started(&self) -> bool {
+        self.state == GameState::BattleInProgress
+    }
+
+    /// `isBattleFinished`.
+    pub fn is_battle_finished(&self) -> bool {
+        self.state == GameState::TeleportToTown
+    }
 }
 
 /// A noble's persistent Olympiad record (Java `Olympiad.NOBLES` `StatSet`).
@@ -116,12 +210,13 @@ pub struct OlympiadState {
     pub non_class_registers: HashSet<i32>,
     /// Object ids waiting in each class-group queue, keyed by class group.
     pub class_registers: HashMap<i32, HashSet<i32>>,
-    /// The matches currently running, one per busy stadium (Java the
-    /// `OlympiadGameManager._tasks` with an attached game).
-    pub matches: Vec<OlympiadMatch>,
-    /// Everyone currently in a running match (Java `isInCompetition`): they
-    /// can't register or unregister while fighting.
-    pub in_competition: HashSet<i32>,
+    /// Java `OlympiadGameManager._tasks`: the stadiums, created on first use.
+    pub stadiums: Vec<OlympiadStadium>,
+    /// `OlympiadGameManager._battleStarted`: a game reached `startGame` this
+    /// window; `endCompetition` waits for it to clear.
+    pub battle_started: bool,
+    /// `OlympiadGameManager._delay`: sweeps in a row with too few registered.
+    pub delay: i32,
     /// The **previous** cycle's noble snapshot (`olympiad_nobles_eom`), which is
     /// what the Olympiad Manager's class leaderboard shows —
     /// `OlympiadShowMonthlyWinners = True` on this dist, so the board is the last
@@ -228,10 +323,15 @@ impl OlympiadState {
         (max - done).max(0)
     }
 
-    /// Whether `object_id` is currently fighting a match (Java
-    /// `OlympiadManager.isInCompetition`).
+    /// Java `OlympiadManager.isInCompetition`: inside the competition window,
+    /// a game attached to some stadium names the player. The game stays
+    /// attached from its creation to the end of `CLEANUP`.
     pub fn is_in_competition(&self, object_id: i32) -> bool {
-        self.in_competition.contains(&object_id)
+        self.in_comp_period
+            && self
+                .stadiums
+                .iter()
+                .any(|s| s.game.as_ref().is_some_and(|g| g.contains(object_id)))
     }
 
     /// Whether `object_id` sits in either registration queue (Java

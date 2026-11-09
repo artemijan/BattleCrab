@@ -1,468 +1,104 @@
-//! The match runtime: the game-manager sweep, match-making draws, the
-//! pre-fight countdown ceremony, the match poll and its resolution.
+//! The match runtime, after Java's four classes:
+//!
+//! - `OlympiadGameManager`: the 30 s sweep that fills idle stadiums from the
+//!   non-classed queue, and clears the queue once the window has closed and
+//!   every stadium is idle.
+//! - `OlympiadStadium`: 80 stadiums over the four `OlympiadStadiumZone`s
+//!   (stadium `i` takes zone `i % 4`), each a permanent instance of its zone's
+//!   template with the template's two doors and two buffer NPCs.
+//! - `OlympiadGameTask`: the per-stadium state machine, run every second and
+//!   paced by `getDelay` over the countdown arrays.
+//! - `OlympiadGameNormal` / `AbstractOlympiadGame`: the 1v1 game itself —
+//!   defaulting, the port in, the removals, the battle, `validateWinner` and
+//!   the port back.
+//!
+//! Kept from Java:
+//! - A defaulted player keeps the game id the game's creation gave them
+//!   (`playerStatusBack` skips them).
+//! - A single default sends no result packet: Java builds both and reads the
+//!   empty list of the side that did not default, which throws.
+//! - A crash (a participant offline or disconnected) also notifies
+//!   `ON_OLYMPIAD_MATCH_RESULT` once per participant with no winner, after the
+//!   winner's notification.
+//! - A tie in a normal result costs each side `min(points / divider, max)`
+//!   and counts neither a draw nor a mission.
+//! - The result packet shows every row with the recipient's own points.
+//! - `updateZoneStatusForCharactersInside` stops at the first observer.
+//!
+//! Differences:
+//! - Java builds the stadiums when the manager is first touched; here, on the
+//!   first sweep (`ensure_stadiums`).
+//! - A participant's stale `Player` object: Java can still hold one after a
+//!   logout, and a packet sent to it goes nowhere. Here a participant who is
+//!   not in the world is simply skipped.
+//! - `blockedInOlympiad` skills are not parsed, so `removals` and
+//!   `cleanEffects` strip only by `stayAfterDeath`.
+//! - `stopCubicsByOthers`: the port does not record who gave a cubic, so no
+//!   cubic is taken.
 
 use super::GAME_MANAGER_PERIOD_MS;
-use super::NUM_ARENAS;
 use super::fire_at;
-use super::save_all;
-use super::send_sm_int;
+use crate::game_loop::helpers::client_for_player;
 use crate::game_loop::helpers::is_dead;
-use crate::game_loop::helpers::send_sm_bare_to_player as send_sm;
+use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::helpers::send_to_player;
+use crate::game_loop::space::instances;
 use crate::game_loop::space::position::pos_of;
 use crate::model::Player;
-use crate::model::components::player::OlympiadObserver;
-use crate::model::olympiad::NobleStats;
-use crate::model::olympiad::OlympiadMatch;
-use crate::network::server_packets::sm_ids;
+use crate::model::components::player::OlympiadFighter;
+use crate::model::olympiad::{
+    BufferSpawn, GameState, NobleStats, OlympiadGame, OlympiadStadium, Participant,
+};
+use crate::network::server_packets::{self as sp, SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
-use crate::scheduler::ms_to_ticks;
 use crate::world::World;
-/// Java `Player.isInOlympiadMode()` — the player is *in a running match*, not
-/// merely registered or spectating.
-///
-/// Distinct from the composite `offline_trade` builds, which also refuses a
-/// registered or observing player from going offline. Effects that ask
-/// "is this an olympiad fight?" want only the match.
+
+/// `OlympiadGameManager.STADIUM_COUNT`.
+pub(crate) const STADIUM_COUNT: usize = 80;
+
+const TELEPORT_TO_ARENA_TIMES: &[i32] = &[120, 60, 30, 15, 10, 5, 4, 3, 2, 1, 0];
+const BATTLE_START_TIME_FIRST: &[i32] = &[60, 55, 50, 40, 30, 20, 10, 0];
+const BATTLE_START_TIME_SECOND: &[i32] = &[10, 5, 4, 3, 2, 1, 0];
+const BATTLE_END_TIME_SECOND: &[i32] = &[120, 60, 30, 10, 5];
+const TELEPORT_TO_TOWN_TIMES: &[i32] = &[40, 30, 20, 10, 5, 4, 3, 2, 1, 0];
+
+/// `removals`: skills whose reuse is at most this are made ready again.
+const REMOVALS_REUSE_LIMIT_MS: i32 = 900_000;
+/// The manager's `_delay` threshold (ten sweeps, five minutes).
+const DELAY_NOTICE_SWEEPS: i32 = 10;
+
+/// Java `Player.isInOlympiadMode()`: ported into a stadium and not yet
+/// returned.
 pub(crate) fn in_match(world: &World, object_id: i32) -> bool {
-    world
-        .olympiad
-        .matches
-        .iter()
-        .any(|m| m.player_a == object_id || m.player_b == object_id)
+    fighter(world, object_id).is_some_and(|f| f.in_mode)
 }
 
-/// `OlympiadGameManager.run`: while the window is open, fill the free stadiums
-/// with 1v1 matches drawn from the non-class queue, then reschedule. Stops when
-/// the window closes.
-pub(crate) fn handle_game_manager(world: &mut World) {
-    if !world.olympiad.in_comp_period {
-        return; // window closed — the sweep stops until it reopens
-    }
-    make_matches(world);
-    world.scheduler.schedule(
-        fire_at(world, GAME_MANAGER_PERIOD_MS),
-        ScheduledTask::OlympiadGameManager,
-    );
-}
-
-/// Pair waiting nobles into the free stadiums. Only runs once the non-class
-/// queue is large enough (Java `hasEnoughRegisteredNonClassed`); then each free
-/// arena takes a 2-player game until the queue runs dry.
-fn make_matches(world: &mut World) {
-    if world.olympiad.non_class_registers.len() < world.cfg.olympiad.nonclassed_participants {
-        return;
-    }
-    // The stadium slots already busy with a running match.
-    let mut busy: Vec<bool> = vec![false; NUM_ARENAS];
-    for m in &world.olympiad.matches {
-        if let Some(slot) = busy.get_mut(m.arena) {
-            *slot = true;
-        }
-    }
-    for (arena, &is_busy) in busy.iter().enumerate() {
-        if is_busy {
-            continue;
-        }
-        let Some((player_a, player_b)) = draw_pair(world) else {
-            break; // not enough online players left in the queue
-        };
-        world.olympiad.in_competition.insert(player_a);
-        world.olympiad.in_competition.insert(player_b);
-        start_match(world, arena, player_a, player_b);
+/// `isInOlympiadMode() && (getOlympiadGameId() == target.getOlympiadGameId())`.
+pub(crate) fn same_match(world: &World, a: i32, b: i32) -> bool {
+    match (fighter(world, a), fighter(world, b)) {
+        (Some(fa), Some(fb)) => fa.in_mode && fb.in_mode && fa.game_id == fb.game_id,
+        _ => false,
     }
 }
 
-/// The grassy-arena spawn points (`zones/olympiad_stadium.xml`), for player
-/// one and player two. Every match shares these coordinates — isolation comes
-/// from the per-match private instance `start_match` creates (fighters and
-/// observers are scoped to it, so concurrent bouts never see each other; the
-/// dist's four arena templates all point at the grassy arena's geometry
-/// anyway, three of them explicitly commented "Use Grassy Arena").
-const ARENA_SPAWN_A: (i32, i32, i32) = (-89597, -252841, -3320);
-const ARENA_SPAWN_B: (i32, i32, i32) = (-86544, -252846, -3320);
-/// `OlympiadBattle` — the battle length (5 min); an undecided fight is a draw.
-/// How often a running match is polled for a result.
-const MATCH_POLL_MS: i64 = 1000;
-/// The outcome of a match once it resolves.
-enum MatchResult {
-    Win { winner: i32, loser: i32 },
-    Draw,
-}
-
-/// One step of the pre-fight ceremony (Java `OlympiadGameTask`'s countdowns).
-enum CountdownStep {
-    /// Announce "moved to the stadium / match starts in `secs` seconds" (the
-    /// `sm` id) to both fighters.
-    Say { sm: i16, secs: i32 },
-    /// The teleport countdown reached zero: port both into the arena + strip.
-    Enter,
-    /// The battle countdown reached zero: the fight begins.
-    Fight,
-}
-use CountdownStep::{Enter, Fight, Say};
-
-/// `(delay_ms_since_previous_step, step)`. First the 120 s teleport countdown
-/// (`YOU_WILL_BE_MOVED…` 1492 at `OlympiadWaitTime`'s checkpoints), then the
-/// teleport, then the 60 s battle countdown (`THE_MATCH_WILL_START…` 1495).
-const COUNTDOWN: &[(u64, CountdownStep)] = &[
-    (
-        0,
-        Say {
-            sm: 1492,
-            secs: 120,
-        },
-    ),
-    (60_000, Say { sm: 1492, secs: 60 }),
-    (30_000, Say { sm: 1492, secs: 30 }),
-    (15_000, Say { sm: 1492, secs: 15 }),
-    (5_000, Say { sm: 1492, secs: 10 }),
-    (5_000, Say { sm: 1492, secs: 5 }),
-    (1_000, Say { sm: 1492, secs: 4 }),
-    (1_000, Say { sm: 1492, secs: 3 }),
-    (1_000, Say { sm: 1492, secs: 2 }),
-    (1_000, Say { sm: 1492, secs: 1 }),
-    (1_000, Enter),
-    (0, Say { sm: 1495, secs: 60 }),
-    (5_000, Say { sm: 1495, secs: 55 }),
-    (5_000, Say { sm: 1495, secs: 50 }),
-    (10_000, Say { sm: 1495, secs: 40 }),
-    (10_000, Say { sm: 1495, secs: 30 }),
-    (10_000, Say { sm: 1495, secs: 20 }),
-    (10_000, Say { sm: 1495, secs: 10 }),
-    (5_000, Say { sm: 1495, secs: 5 }),
-    (1_000, Say { sm: 1495, secs: 4 }),
-    (1_000, Say { sm: 1495, secs: 3 }),
-    (1_000, Say { sm: 1495, secs: 2 }),
-    (1_000, Say { sm: 1495, secs: 1 }),
-    (1_000, Fight),
-];
-
-/// Register a match and start its pre-fight ceremony (Java `OlympiadGameTask`
-/// from `BEGIN`): the fighters are announced, teleported in + buff-stripped
-/// after the wait countdown, and the fight begins after the battle countdown.
-pub(crate) fn start_match(world: &mut World, arena: usize, player_a: i32, player_b: i32) {
-    // A private instance so concurrent bouts sharing arena coords stay isolated.
-    let instance_id = world.instances.create(0);
-    // Observers already watching this stadium slot follow it to the new bout
-    // (Java's per-slot instance is permanent; ours is per-match, so the
-    // spectators must be re-scoped or they'd be stranded in the dead one).
-    let mut watching: Vec<i32> = Vec::new();
+fn fighter(world: &World, object_id: i32) -> Option<OlympiadFighter> {
     world
         .objects
-        .for_each_mut::<(&Player, &OlympiadObserver)>(|(p, o)| {
-            if o.arena == arena as i32 {
-                watching.push(p.object_id);
-            }
-        });
-    for oid in watching {
-        world.objects.add_components(
-            &oid,
-            crate::model::components::space::InstanceId(instance_id),
-        );
-    }
-    world.olympiad.matches.push(OlympiadMatch {
-        arena,
-        player_a,
-        player_b,
-        instance_id,
-        deadline_tick: 0, // set when the battle actually begins
-        // Both are in the world to have been matched, so the origin fallback
-        // is unreachable; it only keeps the return location total.
-        return_a: pos_of(world, player_a).unwrap_or((0, 0, 0)),
-        return_b: pos_of(world, player_b).unwrap_or((0, 0, 0)),
-    });
-    tracing::info!("Olympiad: match in arena {arena}: {player_a} vs {player_b}.");
-    world.scheduler.schedule(
-        world.tick,
-        ScheduledTask::OlympiadCountdown { arena, step: 0 },
-    );
+        .get_component::<OlympiadFighter>(&object_id)
+        .copied()
 }
 
-/// Run one ceremony step and schedule the next.
-pub(crate) fn handle_countdown(world: &mut World, arena: usize, step: usize) {
-    let Some(m) = world
-        .olympiad
-        .matches
-        .iter()
-        .find(|m| m.arena == arena)
-        .cloned()
-    else {
-        return; // the match was resolved/aborted
-    };
-    let Some((_, action)) = COUNTDOWN.get(step) else {
-        return;
-    };
-    match action {
-        Say { sm, secs } => {
-            for oid in [m.player_a, m.player_b] {
-                send_sm_int(world, oid, *sm, *secs);
-            }
-        }
-        Enter => {
-            // `portPlayerToArena`: player one fights as BLUE (1), player two as
-            // RED (2).
-            for (oid, spawn, mode) in [
-                (m.player_a, ARENA_SPAWN_A, 1),
-                (m.player_b, ARENA_SPAWN_B, 2),
-            ] {
-                world.objects.add_components(
-                    &oid,
-                    crate::model::components::space::InstanceId(m.instance_id),
-                );
-                crate::game_loop::death::teleport_player(world, oid, spawn.0, spawn.1, spawn.2);
-                send_to_player(
-                    world,
-                    oid,
-                    crate::network::server_packets::ex_olympiad_mode(mode),
-                );
-                strip_buffs(world, oid);
-                // `removals`: "Remove Agathion" — cleared, then
-                // `broadcastUserInfo()` (no `ExUserInfoCubic`).
-                let had_agathion = world
-                    .objects
-                    .get_component_mut::<crate::model::Player>(&oid)
-                    .is_some_and(|p| std::mem::take(&mut p.agathion_id) > 0);
-                if had_agathion {
-                    crate::game_loop::character::player_info::broadcast_user_info(world, oid);
-                }
-            }
-        }
-        Fight => {
-            // `OlympiadBattle` — the match's own time limit.
-            let battle_ms = world.cfg.olympiad.battle_ms;
-            let now_tick = world.tick;
-            if let Some(mm) = world.olympiad.matches.iter_mut().find(|x| x.arena == arena) {
-                mm.deadline_tick = now_tick + ms_to_ticks(battle_ms);
-            }
-            world.scheduler.schedule(
-                fire_at(world, MATCH_POLL_MS),
-                ScheduledTask::OlympiadMatchTick { arena },
-            );
-            return; // the fight is on — the match tick takes over
-        }
-    }
-    if let Some((next_delay, _)) = COUNTDOWN.get(step + 1) {
-        world.scheduler.schedule(
-            fire_at(world, *next_delay as i64),
-            ScheduledTask::OlympiadCountdown {
-                arena,
-                step: step + 1,
-            },
-        );
-    }
+/// `getOlympiadGameId()`, `-1` for a player no game has named.
+fn game_id_of(world: &World, object_id: i32) -> i32 {
+    fighter(world, object_id).map_or(-1, |f| f.game_id)
 }
 
-/// `AbstractOlympiadGame.removeBuffs`: drop every active (non-passive) buff so
-/// nobody enters the arena pre-buffed.
-pub(crate) fn strip_buffs(world: &mut World, object_id: i32) {
-    crate::game_loop::skills::effects::expire_active_buffs(world, object_id);
-}
-
-/// `OlympiadGameTask` poll: a fighter who died or vanished loses; both surviving
-/// past the battle deadline is a draw. Otherwise keep watching.
-pub(crate) fn handle_match_tick(world: &mut World, arena: usize) {
-    let Some(m) = world
-        .olympiad
-        .matches
-        .iter()
-        .find(|m| m.arena == arena)
-        .cloned()
-    else {
-        return; // already resolved
-    };
-    let a_gone = !is_online(world, m.player_a);
-    let b_gone = !is_online(world, m.player_b);
-    let a_dead = a_gone || is_dead(world, m.player_a);
-    let b_dead = b_gone || is_dead(world, m.player_b);
-
-    let result = match (a_dead, b_dead) {
-        (false, false) if world.tick < m.deadline_tick => {
-            // Battle still on — keep polling.
-            world.scheduler.schedule(
-                fire_at(world, MATCH_POLL_MS),
-                ScheduledTask::OlympiadMatchTick { arena },
-            );
-            return;
-        }
-        (true, true) => MatchResult::Draw, // both down (or timeout with both alive → below)
-        (true, false) => MatchResult::Win {
-            winner: m.player_b,
-            loser: m.player_a,
-        },
-        (false, true) => MatchResult::Win {
-            winner: m.player_a,
-            loser: m.player_b,
-        },
-        _ => MatchResult::Draw, // deadline reached, both alive
-    };
-    resolve_match(world, &m, &result);
-}
-
-/// Apply the result (Java `validateWinner`), port both fighters back, and clear
-/// the match.
-fn resolve_match(world: &mut World, m: &OlympiadMatch, result: &MatchResult) {
-    // Java's `olympiad` logger (`AbstractOlympiadGame`/`Olympiad`). Ungated,
-    // like accounting: match outcomes decide hero status, so they are kept
-    // regardless of the diagnostic settings.
+fn update_fighter(world: &mut World, object_id: i32, f: impl FnOnce(&mut OlympiadFighter)) {
+    if let Some(c) = world
+        .objects
+        .get_component_mut::<OlympiadFighter>(&object_id)
     {
-        let name_of = |oid: i32| {
-            world
-                .objects
-                .get_component::<Player>(&oid)
-                .map(|p| p.name.clone())
-        };
-        let (outcome, winner, loser) = match result {
-            MatchResult::Win { winner, loser } => ("win", Some(*winner), Some(*loser)),
-            MatchResult::Draw => ("draw", None, None),
-        };
-        commons::audit::record(
-            commons::audit::Category::Olympiad,
-            serde_json::json!({
-                "outcome": outcome,
-                "player_a": name_of(m.player_a),
-                "player_a_oid": m.player_a,
-                "player_b": name_of(m.player_b),
-                "player_b_oid": m.player_b,
-                "winner": winner.and_then(name_of),
-                "loser": loser.and_then(name_of),
-            }),
-        );
-    }
-
-    match result {
-        MatchResult::Win { winner, loser } => {
-            let diff = point_transfer(world, *winner, *loser);
-            update_noble(world, *winner, |n| {
-                n.points += diff;
-                n.comp_won += 1;
-            });
-            update_noble(world, *loser, |n| {
-                n.points = (n.points - diff).max(0);
-                n.comp_lost += 1;
-            });
-            send_sm(world, *winner, sm_ids::CONGRATULATIONS_C1_YOU_WIN_THE_MATCH);
-            let (win, lose) = (
-                world.cfg.olympiad.win_reward.clone(),
-                world.cfg.olympiad.loser_reward.clone(),
-            );
-            reward_participant(world, *winner, &win);
-            reward_participant(world, *loser, &lose);
-            // `ON_OLYMPIAD_MATCH_RESULT`.
-            crate::game_loop::character::daily_missions::on_olympiad_result(
-                world,
-                Some(*winner),
-                Some(*loser),
-            );
-        }
-        MatchResult::Draw => {
-            update_noble(world, m.player_a, |n| n.comp_drawn += 1);
-            update_noble(world, m.player_b, |n| n.comp_drawn += 1);
-        }
-    }
-    // Both played a match this week (Java increments COMP_DONE / COMP_DONE_WEEK
-    // for both regardless of outcome).
-    for oid in [m.player_a, m.player_b] {
-        update_noble(world, oid, |n| {
-            n.comp_done += 1;
-            n.comp_done_week += 1;
-        });
-    }
-
-    // Port the fighters back to the overworld and free them.
-    for (oid, ret) in [(m.player_a, m.return_a), (m.player_b, m.return_b)] {
-        world.olympiad.in_competition.remove(&oid);
-        world
-            .objects
-            .remove_component::<crate::model::components::space::InstanceId>(&oid);
-        if is_online(world, oid) {
-            // `AbstractOlympiadGame.cleanEffects` (from `stopGame`, before the
-            // port back): `clearSouls()` then `clearCharges()`.
-            crate::game_loop::skills::effects::souls::clear_souls(world, oid);
-            crate::game_loop::skills::effects::clear_charges(world, oid);
-            // `if (player.getAgathionId() > 0) player.setAgathionId(0);` —
-            // silently.
-            if let Some(p) = world
-                .objects
-                .get_component_mut::<crate::model::Player>(&oid)
-            {
-                p.agathion_id = 0;
-            }
-            // `playerStatusBack`: the HUD leaves olympiad mode.
-            send_to_player(
-                world,
-                oid,
-                crate::network::server_packets::ex_olympiad_mode(0),
-            );
-            crate::game_loop::death::teleport_player(world, oid, ret.0, ret.1, ret.2);
-        }
-    }
-    world.olympiad.matches.retain(|x| x.arena != m.arena);
-    world.instances.destroy(m.instance_id);
-    save_all(world);
-}
-
-/// `validateWinner`'s `pointDiff`: `min(winnerPts, loserPts) / divider`,
-/// clamped to `[1, ALT_OLY_MAX_POINTS]`.
-fn point_transfer(world: &World, winner: i32, loser: i32) -> i32 {
-    let wp = world.olympiad.nobles.get(&winner).map_or(0, |n| n.points);
-    let lp = world.olympiad.nobles.get(&loser).map_or(0, |n| n.points);
-    // Java picks the divider by queue kind; both are 5 on this dist, and the
-    // port runs only the non-class queue.
-    let o = &world.cfg.olympiad;
-    (wp.min(lp) / o.divider_nonclassed.max(1)).clamp(1, o.max_points)
-}
-
-/// `AbstractOlympiadGame.rewardParticipant`: `OlympiadWinReward` /
-/// `OlympiadLoserReward`, each item with its "You have earned" message, to a
-/// participant who is still online.
-fn reward_participant(world: &mut World, object_id: i32, rewards: &[(i32, i64)]) {
-    let Some(client_id) = crate::game_loop::helpers::client_for_player(world, object_id) else {
-        return;
-    };
-    for &(item_id, count) in rewards {
-        crate::game_loop::character::inventory::give_item_with_earned_message(
-            world, client_id, object_id, item_id, count,
-        );
-    }
-}
-
-fn update_noble(world: &mut World, object_id: i32, f: impl FnOnce(&mut NobleStats)) {
-    if let Some(n) = world.olympiad.nobles.get_mut(&object_id) {
-        f(n);
-    }
-}
-
-/// `OlympiadGameNormal.createListOfParticipants`: draw two distinct **online**
-/// players at random from the non-class queue, removing them. Offline entries
-/// are dropped. Returns `None` if fewer than two online players remain.
-fn draw_pair(world: &mut World) -> Option<(i32, i32)> {
-    let first = draw_online(world)?;
-    match draw_online(world) {
-        Some(second) => Some((first, second)),
-        None => {
-            // No valid opponent — put the first player back (Java re-adds it).
-            world.olympiad.non_class_registers.insert(first);
-            None
-        }
-    }
-}
-
-/// Remove and return a random online player from the non-class queue, discarding
-/// offline entries along the way. `None` when the queue empties.
-fn draw_online(world: &mut World) -> Option<i32> {
-    loop {
-        let len = world.olympiad.non_class_registers.len();
-        if len == 0 {
-            return None;
-        }
-        let idx = world.roll(len as i32) as usize;
-        let oid = *world.olympiad.non_class_registers.iter().nth(idx)?;
-        world.olympiad.non_class_registers.remove(&oid);
-        if is_online(world, oid) {
-            return Some(oid);
-        }
-        // Offline: dropped from the queue, keep drawing.
+        f(c);
     }
 }
 
@@ -470,12 +106,1356 @@ pub(super) fn is_online(world: &World, object_id: i32) -> bool {
     world.objects.get_component::<Player>(&object_id).is_some()
 }
 
-/// Java's `isInOlympiadMode() && (getOlympiadGameId() == target.getOlympiadGameId())`
-/// — the two players are opponents in the *same* running match.
-pub(crate) fn same_match(world: &World, a: i32, b: i32) -> bool {
+// --- OlympiadStadium ---
+
+/// The `OlympiadGameManager` constructor: one stadium per slot over the
+/// stadium zones, each with a fresh instance of its zone's template whose
+/// buffers are deleted at once (their spawns are kept to respawn later).
+pub(crate) fn ensure_stadiums(world: &mut World) {
+    if !world.olympiad.stadiums.is_empty() {
+        return;
+    }
+    let zones = world.data.zone_data.olympiad_stadiums().to_vec();
+    if zones.is_empty() {
+        tracing::warn!("Olympiad: no olympiad stadium zones defined.");
+        return;
+    }
+    for i in 0..STADIUM_COUNT {
+        let zone = i % zones.len();
+        let template_id = zones[zone].instance_template_id;
+        let instance_id = instances::create_from_template(world, template_id, 0)
+            .unwrap_or_else(|| world.instances.create(template_id));
+        let template = world.data.instance_templates.get(template_id).cloned();
+        let doors = template
+            .as_ref()
+            .map(|t| t.doors.iter().map(|d| d.id).collect())
+            .unwrap_or_default();
+        let buffers = template
+            .as_ref()
+            .map(|t| {
+                t.groups
+                    .iter()
+                    .filter(|g| g.spawn_by_default)
+                    .flat_map(|g| g.npcs.iter())
+                    .flat_map(|n| {
+                        std::iter::repeat_n(
+                            BufferSpawn {
+                                npc_id: n.npc_id,
+                                x: n.x,
+                                y: n.y,
+                                z: n.z,
+                                heading: n.heading,
+                            },
+                            n.count.max(0) as usize,
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        instances::remove_npcs(world, instance_id);
+        world.olympiad.stadiums.push(OlympiadStadium {
+            zone,
+            instance_id,
+            doors,
+            buffers,
+            buffer_oids: Vec::new(),
+            state: GameState::Idle,
+            countdown: 0,
+            need_announce: false,
+            game: None,
+        });
+    }
+    tracing::info!(
+        "Olympiad System: Loaded {} stadiums.",
+        world.olympiad.stadiums.len()
+    );
+}
+
+fn stadium(world: &mut World, id: usize) -> &mut OlympiadStadium {
+    &mut world.olympiad.stadiums[id]
+}
+
+fn set_doors(world: &mut World, id: usize, open: bool) {
+    let (instance_id, doors) = {
+        let s = &world.olympiad.stadiums[id];
+        (s.instance_id, s.doors.clone())
+    };
+    for door in doors {
+        instances::open_close_door(world, instance_id, door, open);
+    }
+}
+
+/// `spawnBuffers`: `doSpawn(false)` on each kept spawn.
+fn spawn_buffers(world: &mut World, id: usize) {
+    let (instance_id, buffers) = {
+        let s = &world.olympiad.stadiums[id];
+        (s.instance_id, s.buffers.clone())
+    };
+    for b in buffers {
+        if let Some(oid) =
+            instances::spawn_npc(world, instance_id, b.npc_id, b.x, b.y, b.z, b.heading)
+        {
+            stadium(world, id).buffer_oids.push(oid);
+        }
+    }
+}
+
+/// `deleteBuffers`.
+fn delete_buffers(world: &mut World, id: usize) {
+    let oids = std::mem::take(&mut stadium(world, id).buffer_oids);
+    let instance_id = world.olympiad.stadiums[id].instance_id;
+    if let Some(inst) = world.instances.get_mut(instance_id) {
+        inst.npcs.retain(|n| !oids.contains(n));
+    }
+    for oid in oids {
+        crate::game_loop::npc::despawn_npc_by_oid(world, oid);
+    }
+}
+
+/// `OlympiadStadium.broadcastPacket`: every player in the instance.
+fn broadcast_stadium(world: &World, id: usize, packet: &[u8]) {
+    instances::broadcast_to_instance(world, world.olympiad.stadiums[id].instance_id, packet);
+}
+
+fn instance_members(world: &World, id: usize) -> Vec<i32> {
     world
+        .instances
+        .get(world.olympiad.stadiums[id].instance_id)
+        .map(|i| i.members.keys().copied().collect())
+        .unwrap_or_default()
+}
+
+/// `updateZoneStatusForCharactersInside`: during the battle everyone inside
+/// is put in a PvP zone and told so; otherwise the zone is dropped and the
+/// match-end packet follows. The first observer met ends the sweep (Java
+/// `return`).
+fn update_zone_status_for_characters_inside(world: &mut World, id: usize) {
+    let battle_started = world.olympiad.stadiums[id].is_battle_started();
+    for member in instance_members(world, id) {
+        if super::is_observing(world, member) {
+            return;
+        }
+        if let Some(z) = world
+            .objects
+            .get_component_mut::<crate::model::components::space::ZoneFlags>(&member)
+        {
+            // `setInsideZone(PVP, …)`: a counter, as Java's `_zones` slot.
+            if battle_started {
+                z.olympiad_pvp = z.olympiad_pvp.saturating_add(1);
+            } else {
+                z.olympiad_pvp = z.olympiad_pvp.saturating_sub(1);
+            }
+        }
+        if battle_started {
+            send_sm_to_player(world, member, sm_ids::YOU_HAVE_ENTERED_A_COMBAT_ZONE, &[]);
+        } else {
+            send_sm_to_player(world, member, sm_ids::YOU_HAVE_LEFT_A_COMBAT_ZONE, &[]);
+            send_to_player(world, member, sp::ex_olympiad_match_end());
+        }
+    }
+}
+
+// --- OlympiadGameManager ---
+
+/// `OlympiadGameManager.run`, every 30 s from the window's opening until
+/// `endCompetition` cancels it.
+pub(crate) fn handle_game_manager(world: &mut World) {
+    world.scheduler.schedule(
+        fire_at(world, GAME_MANAGER_PERIOD_MS),
+        ScheduledTask::OlympiadGameManager,
+    );
+    if world.olympiad.period != 0 {
+        return; // `isOlympiadEnd`
+    }
+    ensure_stadiums(world);
+    if world.olympiad.in_comp_period {
+        // The classed queue is never filled on this dist (registration only
+        // takes the non-classed one), so `hasEnoughRegisteredClassed` is null.
+        let mut ready_non_classed =
+            world.olympiad.non_class_registers.len() >= world.cfg.olympiad.nonclassed_participants;
+        if ready_non_classed {
+            world.olympiad.delay = 0;
+            for i in 0..world.olympiad.stadiums.len() {
+                if !world.olympiad.stadiums[i].is_running() && ready_non_classed {
+                    match create_list_of_participants(world) {
+                        Some((one, two)) => {
+                            attach_game(world, i, one, two);
+                            continue;
+                        }
+                        None => ready_non_classed = false,
+                    }
+                }
+                if !ready_non_classed {
+                    break;
+                }
+            }
+        } else {
+            world.olympiad.delay += 1;
+            if world.olympiad.delay >= DELAY_NOTICE_SWEEPS {
+                let ids: Vec<i32> = world
+                    .olympiad
+                    .non_class_registers
+                    .iter()
+                    .chain(world.olympiad.class_registers.values().flatten())
+                    .copied()
+                    .collect();
+                for id in ids {
+                    send_sm_to_player(
+                        world,
+                        id,
+                        sm_ids::THE_GAMES_MAY_BE_DELAYED_DUE_TO_AN_INSUFFICIENT_NUMBER_OF_PLAYERS_WAITING,
+                        &[],
+                    );
+                }
+                world.olympiad.delay = 0;
+            }
+        }
+    } else if all_tasks_finished(world) {
+        world.olympiad.non_class_registers.clear();
+        world.olympiad.class_registers.clear();
+        world.olympiad.battle_started = false;
+    }
+}
+
+/// `isAllTasksFinished`.
+pub(crate) fn all_tasks_finished(world: &World) -> bool {
+    world.olympiad.stadiums.iter().all(|s| !s.is_running())
+}
+
+/// `OlympiadGameNormal.createListOfParticipants`: while two or more wait,
+/// draw one at random (an offline one is dropped), then a second (an offline
+/// one is dropped and the first goes back).
+fn create_list_of_participants(world: &mut World) -> Option<(i32, i32)> {
+    while world.olympiad.non_class_registers.len() > 1 {
+        let one = take_random_registrant(world);
+        if !is_online(world, one) {
+            continue;
+        }
+        let two = take_random_registrant(world);
+        if !is_online(world, two) {
+            world.olympiad.non_class_registers.insert(one);
+            continue;
+        }
+        return Some((one, two));
+    }
+    None
+}
+
+fn take_random_registrant(world: &mut World) -> i32 {
+    let len = world.olympiad.non_class_registers.len() as i32;
+    let idx = world.roll(len) as usize;
+    let oid = world
         .olympiad
-        .matches
+        .non_class_registers
         .iter()
-        .any(|m| (m.player_a == a && m.player_b == b) || (m.player_a == b && m.player_b == a))
+        .nth(idx)
+        .copied()
+        .unwrap_or_default();
+    world.olympiad.non_class_registers.remove(&oid);
+    oid
+}
+
+/// `new Participant(player, side)`.
+fn participant(world: &World, object_id: i32, side: i32) -> Participant {
+    let p = world.objects.get_component::<Player>(&object_id);
+    let clan_id = p.map_or(0, |p| p.clan_id);
+    Participant {
+        object_id,
+        name: p.map(|p| p.name.clone()).unwrap_or_default(),
+        side,
+        base_class: p.map_or(0, |p| p.base_class_id),
+        clan_name: crate::game_loop::clans::clan_name_or_empty(world, clan_id),
+        clan_id,
+        level: p.map_or(0, |p| p.level),
+        disconnected: false,
+        defaulted: false,
+    }
+}
+
+/// The `OlympiadGameNormal` constructor (which names both players' game id)
+/// and `OlympiadGameTask.attachGame` (which starts the task at once).
+pub(crate) fn attach_game(world: &mut World, id: usize, one: i32, two: i32) {
+    let game = OlympiadGame {
+        stadium_id: id,
+        one: participant(world, one, 1),
+        two: participant(world, two, 2),
+        damage_one: 0,
+        damage_two: 0,
+        start_time_ms: 0,
+    };
+    for oid in [one, two] {
+        match world.objects.get_component_mut::<OlympiadFighter>(&oid) {
+            Some(f) => f.game_id = id as i32,
+            None => {
+                world
+                    .objects
+                    .add_components(&oid, OlympiadFighter::named(id as i32));
+            }
+        }
+    }
+    let s = stadium(world, id);
+    s.game = Some(game);
+    s.state = GameState::Begin;
+    s.need_announce = false;
+    world.scheduler.schedule(
+        fire_at(world, 0),
+        ScheduledTask::OlympiadGameTask { stadium: id },
+    );
+}
+
+// --- OlympiadGameTask ---
+
+/// `OlympiadGameTask.run`: one step of the stadium's state machine, then the
+/// next run `delay` seconds on (1 by default).
+pub(crate) fn handle_game_task(world: &mut World, id: usize) {
+    let Some(state) = world.olympiad.stadiums.get(id).map(|s| s.state) else {
+        return;
+    };
+    if world.olympiad.stadiums[id].game.is_none() {
+        return;
+    }
+    let mut delay = 1;
+    match state {
+        GameState::Begin => {
+            let wait = world.cfg.olympiad.wait_time_secs as i32;
+            let s = stadium(world, id);
+            s.state = GameState::TeleportToArena;
+            s.countdown = wait;
+        }
+        GameState::TeleportToArena => {
+            let cd = world.olympiad.stadiums[id].countdown;
+            if cd > 0 {
+                broadcast_game(
+                    world,
+                    id,
+                    &sp::system_message_with(
+                        sm_ids::YOU_WILL_BE_TAKEN_TO_THE_OLYMPIC_STADIUM_IN_S1_SEC,
+                        &[SmParam::Int(cd)],
+                    ),
+                );
+            }
+            if cd == 1 {
+                untransform_players(world, id);
+            }
+            delay = get_delay(world, id, TELEPORT_TO_ARENA_TIMES);
+            if world.olympiad.stadiums[id].countdown <= 0 {
+                stadium(world, id).state = GameState::GameStarted;
+            }
+        }
+        GameState::GameStarted => {
+            if start_game(world, id) {
+                let s = stadium(world, id);
+                s.state = GameState::BattleCountdownFirst;
+                s.countdown = BATTLE_START_TIME_FIRST[0];
+                delay = 5;
+            } else {
+                stadium(world, id).state = GameState::GameStopped;
+            }
+        }
+        GameState::BattleCountdownFirst => {
+            let cd = world.olympiad.stadiums[id].countdown;
+            if cd > 0 {
+                if cd == 55 {
+                    heal_players(world, id);
+                } else {
+                    broadcast_stadium(
+                        world,
+                        id,
+                        &sp::system_message_with(
+                            sm_ids::THE_MATCH_BEGINS_IN_S1_SEC,
+                            &[SmParam::Int(cd)],
+                        ),
+                    );
+                }
+            }
+            delay = get_delay(world, id, BATTLE_START_TIME_FIRST);
+            if world.olympiad.stadiums[id].countdown <= 0 {
+                set_players_invul(world, id, true);
+                reset_damage(world, id);
+                set_doors(world, id, true);
+                let s = stadium(world, id);
+                s.state = GameState::BattleCountdownSecond;
+                s.countdown = BATTLE_START_TIME_SECOND[0];
+                delay = get_delay(world, id, BATTLE_START_TIME_SECOND);
+            }
+        }
+        GameState::BattleCountdownSecond => {
+            let cd = world.olympiad.stadiums[id].countdown;
+            if cd > 0 {
+                broadcast_stadium(
+                    world,
+                    id,
+                    &sp::system_message_with(
+                        sm_ids::THE_MATCH_BEGINS_IN_S1_SEC,
+                        &[SmParam::Int(cd)],
+                    ),
+                );
+            }
+            delay = get_delay(world, id, BATTLE_START_TIME_SECOND);
+            if world.olympiad.stadiums[id].countdown <= 0 {
+                stadium(world, id).state = GameState::BattleStarted;
+                set_players_invul(world, id, false);
+                broadcast_stadium(
+                    world,
+                    id,
+                    &sp::system_message_with(sm_ids::HIDDEN_MSG_START_OLYMPIAD, &[]),
+                );
+            }
+        }
+        GameState::BattleStarted => {
+            let s = stadium(world, id);
+            s.countdown = 0;
+            // Set first: the zone update reads it.
+            s.state = GameState::BattleInProgress;
+            if !start_battle(world, id) {
+                stadium(world, id).state = GameState::GameStopped;
+            }
+        }
+        GameState::BattleInProgress => {
+            let battle_ms = world.cfg.olympiad.battle_ms;
+            let cd = {
+                let s = stadium(world, id);
+                s.countdown += 1000;
+                s.countdown
+            };
+            let remaining = ((battle_ms - i64::from(cd)) / 1000) as i32;
+            if BATTLE_END_TIME_SECOND.contains(&remaining) {
+                broadcast_stadium(
+                    world,
+                    id,
+                    &sp::system_message_with(
+                        sm_ids::THE_GAME_ENDS_IN_S1_SEC,
+                        &[SmParam::Int(remaining)],
+                    ),
+                );
+            }
+            if have_winner(world, id) || i64::from(cd) > battle_ms {
+                stadium(world, id).state = GameState::GameStopped;
+            }
+        }
+        GameState::GameStopped => {
+            let s = stadium(world, id);
+            s.state = GameState::TeleportToTown;
+            s.countdown = TELEPORT_TO_TOWN_TIMES[0];
+            stop_game(world, id);
+            delay = get_delay(world, id, TELEPORT_TO_TOWN_TIMES);
+        }
+        GameState::TeleportToTown => {
+            let cd = world.olympiad.stadiums[id].countdown;
+            if cd > 0 {
+                broadcast_game(
+                    world,
+                    id,
+                    &sp::system_message_with(
+                        sm_ids::YOU_WILL_BE_MOVED_BACK_TO_TOWN_IN_S1_SECOND_S,
+                        &[SmParam::Int(cd)],
+                    ),
+                );
+            }
+            delay = get_delay(world, id, TELEPORT_TO_TOWN_TIMES);
+            if world.olympiad.stadiums[id].countdown <= 0 {
+                stadium(world, id).state = GameState::Cleanup;
+            }
+        }
+        GameState::Cleanup => {
+            cleanup_game(world, id);
+            let s = stadium(world, id);
+            s.state = GameState::Idle;
+            s.game = None;
+            return;
+        }
+        GameState::Idle => return,
+    }
+    world.scheduler.schedule(
+        fire_at(world, i64::from(delay) * 1000),
+        ScheduledTask::OlympiadGameTask { stadium: id },
+    );
+}
+
+/// `getDelay`: the first checkpoint below the countdown (the last one never
+/// counts) becomes the countdown, and the gap is the delay; with none left
+/// the countdown is spent (`-1`) and the delay is one second.
+fn get_delay(world: &mut World, id: usize, times: &[i32]) -> i32 {
+    let s = stadium(world, id);
+    for &time in &times[..times.len() - 1] {
+        if time >= s.countdown {
+            continue;
+        }
+        let delay = s.countdown - time;
+        s.countdown = time;
+        return delay;
+    }
+    s.countdown = -1;
+    1
+}
+
+/// `startGame`: no default, doors shut, buffers up, both ported in, the
+/// removals, and the manager told a battle has started.
+fn start_game(world: &mut World, id: usize) -> bool {
+    if check_defaulted(world, id) {
+        return false;
+    }
+    set_doors(world, id, false);
+    spawn_buffers(world, id);
+    if !port_players_to_arena(world, id) {
+        return false;
+    }
+    for oid in participant_ids(world, id) {
+        removals(world, oid);
+    }
+    stadium(world, id).need_announce = true;
+    world.olympiad.battle_started = true;
+    true
+}
+
+/// `startBattle`: buffers gone, and if both are still here the battle
+/// begins: the HUD rows to the instance, "fight!", and the PvP zone.
+fn start_battle(world: &mut World, id: usize) -> bool {
+    delete_buffers(world, id);
+    if check_battle_status(world, id) && make_competition_start(world, id) {
+        broadcast_olympiad_info(world, id);
+        broadcast_stadium(
+            world,
+            id,
+            &sp::system_message_with(sm_ids::THE_MATCH_HAS_BEGUN_FIGHT, &[]),
+        );
+        update_zone_status_for_characters_inside(world, id);
+        return true;
+    }
+    false
+}
+
+/// `stopGame`: the result, the clean-up of effects, invulnerability until
+/// the port back, and the zone update.
+fn stop_game(world: &mut World, id: usize) {
+    validate_winner(world, id);
+    clean_effects(world, id);
+    set_players_invul(world, id, true);
+    update_zone_status_for_characters_inside(world, id);
+}
+
+/// `cleanupGame`.
+fn cleanup_game(world: &mut World, id: usize) {
+    set_players_invul(world, id, false);
+    players_status_back(world, id);
+    port_players_back(world, id);
+    set_doors(world, id, false);
+}
+
+// --- OlympiadGameNormal ---
+
+fn game(world: &World, id: usize) -> &OlympiadGame {
+    world.olympiad.stadiums[id]
+        .game
+        .as_ref()
+        .expect("a running stadium has a game")
+}
+
+fn game_mut(world: &mut World, id: usize) -> &mut OlympiadGame {
+    stadium(world, id)
+        .game
+        .as_mut()
+        .expect("a running stadium has a game")
+}
+
+fn participant_ids(world: &World, id: usize) -> [i32; 2] {
+    let g = game(world, id);
+    [g.one.object_id, g.two.object_id]
+}
+
+/// The participants still in the world (`getPlayer() != null` after an
+/// `updatePlayer`).
+fn online_participants(world: &World, id: usize) -> Vec<i32> {
+    participant_ids(world, id)
+        .into_iter()
+        .filter(|&oid| is_online(world, oid))
+        .collect()
+}
+
+/// `OlympiadGameNormal.broadcastPacket`: to both participants.
+fn broadcast_game(world: &World, id: usize, packet: &[u8]) {
+    for oid in online_participants(world, id) {
+        send_to_player(world, oid, packet.to_vec());
+    }
+}
+
+/// The participants `cleanEffects` and `playersStatusBack` act on: present,
+/// neither defaulted nor disconnected, and still named by this game.
+fn settled_participants(world: &World, id: usize) -> Vec<i32> {
+    let g = game(world, id);
+    [&g.one, &g.two]
+        .into_iter()
+        .filter(|p| {
+            is_online(world, p.object_id)
+                && !p.defaulted
+                && !p.disconnected
+                && game_id_of(world, p.object_id) == id as i32
+        })
+        .map(|p| p.object_id)
+        .collect()
+}
+
+fn untransform_players(world: &mut World, id: usize) {
+    for oid in online_participants(world, id) {
+        if is_transformed(world, oid) {
+            crate::game_loop::admin::transforms::stop_transformation(world, oid);
+        }
+    }
+}
+
+/// `isTransformed()`.
+fn is_transformed(world: &World, oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<Player>(&oid)
+        .is_some_and(|p| p.transform_id != 0)
+}
+
+fn heal_players(world: &mut World, id: usize) {
+    for oid in online_participants(world, id) {
+        crate::game_loop::admin::vitals::heal_creature(world, oid);
+    }
+}
+
+fn set_players_invul(world: &mut World, id: usize, value: bool) {
+    for oid in online_participants(world, id) {
+        crate::game_loop::events::arena::set_invul(world, oid, value);
+    }
+}
+
+fn reset_damage(world: &mut World, id: usize) {
+    let g = game_mut(world, id);
+    g.damage_one = 0;
+    g.damage_two = 0;
+}
+
+/// `checkDefaulted`: each side in turn; a defaulted side's reason goes to
+/// the other.
+fn check_defaulted(world: &mut World, id: usize) -> bool {
+    let [one, two] = participant_ids(world, id);
+    if let Some(reason) = defaulted_reason(world, one) {
+        game_mut(world, id).one.defaulted = true;
+        send_sm_to_player(world, two, reason, &[]);
+    }
+    if let Some(reason) = defaulted_reason(world, two) {
+        game_mut(world, id).two.defaulted = true;
+        send_sm_to_player(world, one, reason, &[]);
+    }
+    let g = game(world, id);
+    g.one.defaulted || g.two.defaulted
+}
+
+/// `AbstractOlympiadGame.checkDefaulted(player)`: the message for the
+/// opponent, after telling the player why where Java does.
+fn defaulted_reason(world: &World, oid: i32) -> Option<i16> {
+    let Some(p) = world.objects.get_component::<Player>(&oid) else {
+        return Some(sm_ids::YOUR_OPPONENT_MADE_HASTE_WITH_THEIR_TAIL_BETWEEN_THEIR_LEGS_THE_MATCH_HAS_BEEN_CANCELLED);
+    };
+    if client_for_player(world, oid).is_none() {
+        return Some(sm_ids::YOUR_OPPONENT_MADE_HASTE_WITH_THEIR_TAIL_BETWEEN_THEIR_LEGS_THE_MATCH_HAS_BEEN_CANCELLED);
+    }
+    let unfit = sm_ids::YOUR_OPPONENT_DOES_NOT_MEET_THE_REQUIREMENTS_TO_DO_BATTLE_THE_MATCH_HAS_BEEN_CANCELLED;
+    if super::is_observing(world, oid) {
+        return Some(unfit);
+    }
+    let name = SmParam::PlayerName(p.name.clone());
+    let own = if is_dead(world, oid) {
+        Some((
+            sm_ids::C1_IS_DEAD_AND_CANNOT_PARTICIPATE_IN_THE_OLYMPIAD,
+            vec![name],
+        ))
+    } else if p.class_id != p.base_class_id {
+        Some((
+            sm_ids::C1_DOES_NOT_MEET_THE_PARTICIPATION_REQUIREMENTS_YOU_CANNOT_PARTICIPATE_IN_THE_OLYMPIAD_BECAUSE_YOU_HAVE_CHANGED_YOUR_CLASS_TO_SUBCLASS,
+            vec![name],
+        ))
+    } else if p.cursed_weapon_equipped_id != 0 {
+        Some((
+            sm_ids::C1_DOES_NOT_MEET_THE_PARTICIPATION_REQUIREMENTS_THE_OWNER_OF_S2_CANNOT_PARTICIPATE_IN_THE_OLYMPIAD,
+            vec![name, SmParam::ItemName(p.cursed_weapon_equipped_id)],
+        ))
+    } else if !crate::game_loop::stats::weight::is_inventory_under_90(world, oid, true) {
+        Some((
+            sm_ids::C1_CANNOT_PARTICIPATE_IN_THE_OLYMPIAD_AS_THEIR_INVENTORY_IS_FILLED_FOR_MORE_THAN_95,
+            vec![name],
+        ))
+    } else {
+        None
+    };
+    let (sm, params) = own?;
+    send_sm_to_player(world, oid, sm, &params);
+    Some(unfit)
+}
+
+/// `portPlayersToArena`: player one at the zone's first spawn, player two at
+/// the middle one; both are attempted.
+fn port_players_to_arena(world: &mut World, id: usize) -> bool {
+    let (instance_id, spawns) = {
+        let s = &world.olympiad.stadiums[id];
+        let spawns = world.data.zone_data.olympiad_stadiums()[s.zone]
+            .spawns
+            .clone();
+        (s.instance_id, spawns)
+    };
+    let (Some(&first), Some(&middle)) = (spawns.first(), spawns.get(spawns.len() / 2)) else {
+        return false;
+    };
+    let [one, two] = participant_ids(world, id);
+    let a = port_player_to_arena(world, one, first, id, instance_id, 1);
+    let b = port_player_to_arena(world, two, middle, id, instance_id, 2);
+    a && b
+}
+
+/// `portPlayerToArena`.
+fn port_player_to_arena(
+    world: &mut World,
+    oid: i32,
+    loc: (i32, i32, i32),
+    id: usize,
+    instance_id: i32,
+    side: i32,
+) -> bool {
+    if !is_online(world, oid) {
+        return false;
+    }
+    crate::game_loop::combat::pvp::update_pvp_flag(world, oid, 0);
+    let last_loc = pos_of(world, oid);
+    crate::game_loop::character::sit_stand::stand_up(world, oid);
+    if let Some(cid) = client_for_player(world, oid) {
+        crate::game_loop::combat::target::set_target(world, cid, oid, None);
+    }
+    update_fighter(world, oid, |f| {
+        f.game_id = id as i32;
+        f.in_mode = true;
+        f.start = false;
+        f.side = side;
+        f.last_loc = last_loc;
+    });
+    instances::enter_at(world, oid, instance_id, Some(loc));
+    send_to_player(world, oid, sp::ex_olympiad_mode(side as u8));
+    true
+}
+
+/// `removals(player, true)`.
+fn removals(world: &mut World, oid: i32) {
+    use crate::game_loop::combat::death::player_death::stop_all_effects_except_those_that_last_through_death as strip;
+    if !is_online(world, oid) {
+        return;
+    }
+    strip(world, oid);
+    if crate::game_loop::clans::clan_of(world, oid).is_some() {
+        // `clan.removeSkillEffects` with the castle's and fort's residential
+        // skills: all ride the member's `ClanSkills`.
+        crate::game_loop::clans::clan_skills::remove_clan_skills_from_member(world, oid);
+    }
+    crate::game_loop::combat::attack::abort_attack(world, oid);
+    crate::game_loop::skills::cast::abort_cast(world, oid);
+    crate::game_loop::helpers::update_admin_flags(world, oid, |f| f.hidden = false);
+    crate::game_loop::admin::vitals::heal_creature(world, oid);
+    if let Some(pet) = crate::game_loop::servitor::pet::pet_of(world, oid)
+        && crate::game_loop::servitor::servitor_of(world, oid).is_none()
+    {
+        let _ = pet;
+        crate::game_loop::servitor::unsummon_servitor(world, oid);
+    }
+    for s in crate::game_loop::servitor::all_servitors(world, oid) {
+        strip(world, s);
+        crate::game_loop::combat::attack::abort_attack(world, s);
+        crate::game_loop::skills::cast::abort_cast(world, s);
+    }
+    if let Some(party) = world
+        .objects
+        .get_component::<crate::model::components::social::PartyRef>(&oid)
+        .map(|r| r.0)
+    {
+        crate::game_loop::party::remove_party_member(
+            world,
+            party,
+            oid,
+            crate::game_loop::party::LeaveType::Expelled,
+        );
+    }
+    let had_agathion = world
+        .objects
+        .get_component_mut::<Player>(&oid)
+        .is_some_and(|p| std::mem::take(&mut p.agathion_id) > 0);
+    if had_agathion {
+        crate::game_loop::character::player_info::broadcast_user_info(world, oid);
+    }
+    crate::game_loop::items::check_item_restriction(world, oid);
+    enable_short_reuse_skills(world, oid);
+    crate::game_loop::admin::skills::refresh_skill_list(world, oid);
+    if let Some(reuses) = world
+        .objects
+        .get_component::<crate::model::components::skills::Reuses>(&oid)
+    {
+        send_to_player(world, oid, sp::skill_cool_time(reuses, world.tick));
+    }
+}
+
+/// `for (Skill skill : player.getAllSkills()) if (skill.getReuseDelay() <=
+/// 900000) player.enableSkill(skill)`: the lock and the reuse stamp go.
+fn enable_short_reuse_skills(world: &mut World, oid: i32) {
+    use crate::model::components::skills::{DisabledSkills, Reuses, SkillBook};
+    let book: Vec<(i32, i32)> = world
+        .objects
+        .get_component::<SkillBook>(&oid)
+        .map(|b| b.0.iter().map(|(&id, &lvl)| (id, lvl)).collect())
+        .unwrap_or_default();
+    let keys: Vec<i32> = book
+        .into_iter()
+        .filter_map(|(id, lvl)| world.data.skill_data.get(id, lvl))
+        .filter(|s| s.reuse_delay <= REMOVALS_REUSE_LIMIT_MS)
+        .map(|s| s.reuse_key())
+        .collect();
+    for key in keys {
+        if let Some(d) = world.objects.get_component_mut::<DisabledSkills>(&oid) {
+            d.0.remove(&key);
+        }
+        if let Some(r) = world.objects.get_component_mut::<Reuses>(&oid) {
+            r.0.remove(&key);
+        }
+    }
+}
+
+/// `makeCompetitionStart`: the start time, then both players may fight.
+fn make_competition_start(world: &mut World, id: usize) -> bool {
+    game_mut(world, id).start_time_ms = world.now_millis();
+    let [one, two] = participant_ids(world, id);
+    if !is_online(world, one) || !is_online(world, two) {
+        return false;
+    }
+    for oid in [one, two] {
+        update_fighter(world, oid, |f| f.start = true);
+        crate::game_loop::abnormal::schedule_visual_refresh(world, oid);
+    }
+    true
+}
+
+/// `checkBattleStatus`.
+fn check_battle_status(world: &World, id: usize) -> bool {
+    let g = game(world, id);
+    [&g.one, &g.two]
+        .into_iter()
+        .all(|p| is_online(world, p.object_id) && !p.disconnected)
+}
+
+/// `haveWinner`: a side lost by dying, or by being named by another game.
+fn have_winner(world: &World, id: usize) -> bool {
+    if !check_battle_status(world, id) {
+        return true;
+    }
+    participant_ids(world, id)
+        .into_iter()
+        .any(|oid| game_id_of(world, oid) != id as i32 || is_dead(world, oid))
+}
+
+/// `ExOlympiadUserInfo(Participant)`.
+fn user_info(world: &World, p: &Participant) -> Vec<u8> {
+    let oid = p.object_id;
+    if let Some(pl) = world.objects.get_component::<Player>(&oid) {
+        let v = world
+            .objects
+            .get_component::<crate::model::components::stats::Vitals>(&oid);
+        let cp = world
+            .objects
+            .get_component::<crate::model::components::stats::PlayerVitals>(&oid);
+        sp::ex_olympiad_user_info(&sp::OlympiadUserInfo {
+            side: fighter(world, oid).map_or(-1, |f| f.side),
+            object_id: oid,
+            name: &pl.name,
+            class_id: pl.class_id,
+            cur_hp: v.map_or(0, |v| v.cur_hp as i32),
+            max_hp: v.map_or(0, |v| v.max_hp),
+            cur_cp: cp.map_or(0, |c| c.cur_cp as i32),
+            max_cp: cp.map_or(0, |c| c.max_cp),
+        })
+    } else {
+        sp::ex_olympiad_user_info(&sp::OlympiadUserInfo {
+            side: p.side,
+            object_id: oid,
+            name: &p.name,
+            class_id: p.base_class,
+            cur_hp: 0,
+            max_hp: 100,
+            cur_cp: 0,
+            max_cp: 100,
+        })
+    }
+}
+
+/// `broadcastOlympiadInfo`: both rows to the stadium.
+fn broadcast_olympiad_info(world: &World, id: usize) {
+    let g = game(world, id);
+    for p in [&g.one, &g.two] {
+        broadcast_stadium(world, id, &user_info(world, p));
+    }
+}
+
+/// `addDamage` (`OlympiadGameManager.notifyCompetitorDamage`): a side's hits
+/// count only while the other side is neither invulnerable nor HP-blocked.
+pub(crate) fn add_damage(world: &mut World, attacker: i32, damage: i32) {
+    let id = game_id_of(world, attacker);
+    let Ok(id) = usize::try_from(id) else {
+        return;
+    };
+    let Some(Some(g)) = world.olympiad.stadiums.get(id).map(|s| s.game.as_ref()) else {
+        return;
+    };
+    let (one, two) = (g.one.object_id, g.two.object_id);
+    if !is_online(world, one) || !is_online(world, two) {
+        return;
+    }
+    let shielded = |oid: i32| {
+        crate::game_loop::combat::damage_message::is_invul(world, oid)
+            || crate::game_loop::skills::abnormal::is_hp_blocked(world, oid)
+    };
+    if attacker == one {
+        if !shielded(two) {
+            game_mut(world, id).damage_one += damage;
+        }
+    } else if attacker == two && !shielded(one) {
+        game_mut(world, id).damage_two += damage;
+    }
+}
+
+/// `cleanEffects(player)` for each settled participant.
+fn clean_effects(world: &mut World, id: usize) {
+    use crate::game_loop::combat::death::player_death::stop_all_effects_except_those_that_last_through_death as strip;
+    for oid in settled_participants(world, id) {
+        update_fighter(world, oid, |f| f.start = false);
+        if let Some(cid) = client_for_player(world, oid) {
+            crate::game_loop::combat::target::set_target(world, cid, oid, None);
+        }
+        crate::game_loop::combat::attack::abort_attack(world, oid);
+        crate::game_loop::skills::cast::abort_cast(world, oid);
+        set_idle(world, oid);
+        if let Some(v) = world
+            .objects
+            .get_component_mut::<crate::model::components::stats::Vitals>(&oid)
+            && v.dead
+        {
+            v.dead = false;
+        }
+        strip(world, oid);
+        crate::game_loop::skills::effects::souls::clear_souls(world, oid);
+        crate::game_loop::skills::effects::clear_charges(world, oid);
+        if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
+            p.agathion_id = 0;
+        }
+        let summons: Vec<i32> = crate::game_loop::servitor::pet::pet_of(world, oid)
+            .into_iter()
+            .chain(crate::game_loop::servitor::all_servitors(world, oid))
+            .collect();
+        for s in summons {
+            if is_dead(world, s) {
+                continue;
+            }
+            crate::game_loop::combat::attack::abort_attack(world, s);
+            crate::game_loop::skills::cast::abort_cast(world, s);
+            set_idle(world, s);
+            strip(world, s);
+        }
+        crate::game_loop::admin::vitals::heal_creature(world, oid);
+    }
+}
+
+/// `getAI().setIntentionIdle()`.
+fn set_idle(world: &mut World, oid: i32) {
+    world
+        .objects
+        .remove_component::<crate::model::components::combat::Intent>(&oid);
+    crate::game_loop::space::position::stop_movement(world, oid);
+}
+
+/// `playerStatusBack` for each settled participant: out of olympiad mode,
+/// the clan's skills back, healed.
+fn players_status_back(world: &mut World, id: usize) {
+    for oid in settled_participants(world, id) {
+        if is_transformed(world, oid) {
+            crate::game_loop::admin::transforms::stop_transformation(world, oid);
+        }
+        update_fighter(world, oid, |f| {
+            f.in_mode = false;
+            f.start = false;
+            f.side = -1;
+            f.game_id = -1;
+        });
+        send_to_player(world, oid, sp::ex_olympiad_mode(0));
+        if let Some(clan_id) = crate::game_loop::clans::clan_of(world, oid) {
+            crate::game_loop::clans::clan_skills::apply_clan_skills_to_member(world, clan_id, oid);
+            crate::game_loop::admin::skills::refresh_skill_list(world, oid);
+        }
+        crate::game_loop::admin::vitals::heal_creature(world, oid);
+    }
+}
+
+/// `portPlayersBack`: each participant neither defaulted nor disconnected
+/// goes back to where the port in found them.
+fn port_players_back(world: &mut World, id: usize) {
+    let g = game(world, id);
+    let back: Vec<i32> = [&g.one, &g.two]
+        .into_iter()
+        .filter(|p| is_online(world, p.object_id) && !p.defaulted && !p.disconnected)
+        .map(|p| p.object_id)
+        .collect();
+    for oid in back {
+        let last = world
+            .objects
+            .get_component_mut::<OlympiadFighter>(&oid)
+            .and_then(|f| f.last_loc.take());
+        if let Some(loc) = last {
+            instances::exit_to(world, oid, loc);
+        }
+        if fighter(world, oid).is_some_and(|f| f.game_id == -1) {
+            world.objects.remove_component::<OlympiadFighter>(&oid);
+        }
+    }
+}
+
+// --- validateWinner ---
+
+fn points_of(world: &World, oid: i32) -> i32 {
+    world.olympiad.nobles.get(&oid).map_or(0, |n| n.points)
+}
+
+/// `Participant.updateStat`: never below zero.
+fn update_stat(world: &mut World, oid: i32, stat: fn(&mut NobleStats) -> &mut i32, inc: i32) {
+    if let Some(n) = world.olympiad.nobles.get_mut(&oid) {
+        let v = stat(n);
+        *v = (*v + inc).max(0);
+    }
+}
+
+fn points(n: &mut NobleStats) -> &mut i32 {
+    &mut n.points
+}
+fn comp_won(n: &mut NobleStats) -> &mut i32 {
+    &mut n.comp_won
+}
+fn comp_lost(n: &mut NobleStats) -> &mut i32 {
+    &mut n.comp_lost
+}
+fn comp_done(n: &mut NobleStats) -> &mut i32 {
+    &mut n.comp_done
+}
+fn comp_done_week(n: &mut NobleStats) -> &mut i32 {
+    &mut n.comp_done_week
+}
+
+/// `addPointsToParticipant`.
+fn add_points(world: &mut World, id: usize, p: &Participant, value: i32) {
+    update_stat(world, p.object_id, points, value);
+    let sm = sp::system_message_with(
+        sm_ids::C1_HAS_EARNED_OLYMPIAD_POINTS_X_S2,
+        &[SmParam::Text(p.name.clone()), SmParam::Int(value)],
+    );
+    broadcast_game(world, id, &sm);
+}
+
+/// `removePointsFromParticipant`.
+fn remove_points(world: &mut World, id: usize, p: &Participant, value: i32) {
+    update_stat(world, p.object_id, points, -value);
+    let sm = sp::system_message_with(
+        sm_ids::C1_HAS_LOST_OLYMPIAD_POINTS_X_S2,
+        &[SmParam::Text(p.name.clone()), SmParam::Int(value)],
+    );
+    broadcast_game(world, id, &sm);
+}
+
+/// `new OlympiadInfo(...)` for a participant.
+fn info_row(p: &Participant, damage: i32, current: i32, diff: i32) -> sp::OlympiadInfoRow {
+    sp::OlympiadInfoRow {
+        name: p.name.clone(),
+        clan_name: p.clan_name.clone(),
+        clan_id: p.clan_id,
+        class_id: p.base_class,
+        damage,
+        current_points: current,
+        diff_points: diff,
+    }
+}
+
+/// Each side's `ExOlympiadMatchResult`, from its own first row: winside 1
+/// lists side one first, anything else side two.
+fn send_results(
+    world: &World,
+    id: usize,
+    tie: bool,
+    winside: i32,
+    lists: (&[sp::OlympiadInfoRow], &[sp::OlympiadInfoRow]),
+    rounds: (u8, u8, u8),
+) {
+    let (list1, list2) = lists;
+    let (winners, losers) = if winside == 1 {
+        (list1, list2)
+    } else {
+        (list2, list1)
+    };
+    let [one, two] = participant_ids(world, id);
+    for (oid, own) in [(one, &list1[0]), (two, &list2[0])] {
+        if is_online(world, oid) {
+            send_to_player(
+                world,
+                oid,
+                sp::ex_olympiad_match_result(
+                    tie,
+                    winside,
+                    winners,
+                    losers,
+                    rounds,
+                    own.current_points,
+                    own.diff_points,
+                ),
+            );
+        }
+    }
+}
+
+/// `OlympiadGameNormal.validateWinner`.
+fn validate_winner(world: &mut World, id: usize) {
+    let g = game(world, id).clone();
+    let (one, two) = (&g.one, &g.two);
+    let one_crash = !is_online(world, one.object_id) || one.disconnected;
+    let two_crash = !is_online(world, two.object_id) || two.disconnected;
+    let one_points = points_of(world, one.object_id);
+    let two_points = points_of(world, two.object_id);
+    let max_points = world.cfg.olympiad.max_points;
+    let divider = world.cfg.olympiad.divider_nonclassed;
+    let mut point_diff = one_points.min(two_points) / divider;
+    if point_diff <= 0 {
+        point_diff = 1;
+    } else if point_diff > max_points {
+        point_diff = max_points;
+    }
+    let mut list1 = Vec::new();
+    let mut list2 = Vec::new();
+
+    if one.defaulted || two.defaulted {
+        let mut winside = 0;
+        let mut tie = false;
+        if one.defaulted {
+            let pts = (one_points / 3).min(max_points);
+            remove_points(world, id, one, pts);
+            list1.push(info_row(one, g.damage_one, one_points - pts, -pts));
+            winside = 2;
+        }
+        if two.defaulted {
+            let pts = (two_points / 3).min(max_points);
+            remove_points(world, id, two, pts);
+            list2.push(info_row(two, g.damage_two, two_points - pts, -pts));
+            if winside == 2 {
+                tie = true;
+            } else {
+                winside = 1;
+            }
+        }
+        // A single default reads the other side's empty list and throws.
+        if !list1.is_empty() && !list2.is_empty() {
+            send_results(world, id, tie, winside, (&list1, &list2), (0, 0, 0));
+        }
+        return;
+    }
+
+    let (one_oid, two_oid) = (one.object_id, two.object_id);
+    if one_crash || two_crash {
+        let mut winside = 0;
+        if two_crash && !one_crash {
+            win_message(world, id, one);
+            update_stat(world, one_oid, comp_won, 1);
+            add_points(world, id, one, point_diff);
+            list1.push(info_row(
+                one,
+                g.damage_one,
+                one_points + point_diff,
+                point_diff,
+            ));
+            update_stat(world, two_oid, comp_lost, 1);
+            remove_points(world, id, two, point_diff);
+            list2.push(info_row(
+                two,
+                g.damage_two,
+                two_points - point_diff,
+                -point_diff,
+            ));
+            winside = 1;
+            reward_participant(world, one_oid, &world.cfg.olympiad.win_reward.clone());
+            notify_result(world, Some(one_oid), Some(two_oid));
+        } else if one_crash && !two_crash {
+            win_message(world, id, two);
+            update_stat(world, two_oid, comp_won, 1);
+            add_points(world, id, two, point_diff);
+            list2.push(info_row(
+                two,
+                g.damage_two,
+                two_points + point_diff,
+                point_diff,
+            ));
+            update_stat(world, one_oid, comp_lost, 1);
+            remove_points(world, id, one, point_diff);
+            list1.push(info_row(
+                one,
+                g.damage_one,
+                one_points - point_diff,
+                -point_diff,
+            ));
+            winside = 2;
+            reward_participant(world, two_oid, &world.cfg.olympiad.win_reward.clone());
+            notify_result(world, Some(two_oid), Some(one_oid));
+        } else {
+            broadcast_stadium(
+                world,
+                id,
+                &sp::system_message_with(sm_ids::THE_DUEL_HAS_ENDED_IN_A_TIE, &[]),
+            );
+            update_stat(world, one_oid, comp_lost, 1);
+            remove_points(world, id, one, point_diff);
+            list1.push(info_row(
+                one,
+                g.damage_one,
+                one_points - point_diff,
+                -point_diff,
+            ));
+            update_stat(world, two_oid, comp_lost, 1);
+            remove_points(world, id, two, point_diff);
+            list2.push(info_row(
+                two,
+                g.damage_two,
+                two_points - point_diff,
+                -point_diff,
+            ));
+        }
+        count_done(world, one_oid, two_oid);
+        send_results(world, id, false, winside, (&list1, &list2), (0, 0, 0));
+        notify_result(world, None, Some(one_oid));
+        notify_result(world, None, Some(two_oid));
+        return;
+    }
+
+    let fight_time = world.now_millis() - g.start_time_ms;
+    let hp_of = |oid: i32| {
+        if is_dead(world, oid) {
+            return 0.0;
+        }
+        let hp = world
+            .objects
+            .get_component::<crate::model::components::stats::Vitals>(&oid)
+            .map_or(0.0, |v| v.cur_hp);
+        let cp = world
+            .objects
+            .get_component::<crate::model::components::stats::PlayerVitals>(&oid)
+            .map_or(0.0, |c| c.cur_cp);
+        let total = hp + cp;
+        if total < 0.5 { 0.0 } else { total }
+    };
+    let one_hp = hp_of(one_oid);
+    let two_hp = hp_of(two_oid);
+    let (d1, d2) = (g.damage_one, g.damage_two);
+    // Both sides are in the world here (a crash took the branch above), so
+    // Java's "both offline: a draw" and "the opponent is offline" tests are
+    // unreachable.
+    let winside;
+    let tie;
+    if (two_hp == 0.0 && one_hp != 0.0) || (d1 > d2 && two_hp != 0.0 && one_hp != 0.0) {
+        win_message(world, id, one);
+        update_stat(world, one_oid, comp_won, 1);
+        update_stat(world, two_oid, comp_lost, 1);
+        add_points(world, id, one, point_diff);
+        list1.push(info_row(one, d1, one_points + point_diff, point_diff));
+        remove_points(world, id, two, point_diff);
+        list2.push(info_row(two, d2, two_points - point_diff, -point_diff));
+        winside = 1;
+        tie = false;
+        save_results(world, &g, 1, fight_time);
+        reward_participant(world, one_oid, &world.cfg.olympiad.win_reward.clone());
+        reward_participant(world, two_oid, &world.cfg.olympiad.loser_reward.clone());
+        notify_result(world, Some(one_oid), Some(two_oid));
+    } else if (one_hp == 0.0 && two_hp != 0.0) || (d2 > d1 && one_hp != 0.0 && two_hp != 0.0) {
+        win_message(world, id, two);
+        update_stat(world, two_oid, comp_won, 1);
+        update_stat(world, one_oid, comp_lost, 1);
+        add_points(world, id, two, point_diff);
+        list2.push(info_row(two, d2, two_points + point_diff, point_diff));
+        remove_points(world, id, one, point_diff);
+        list1.push(info_row(one, d1, one_points - point_diff, -point_diff));
+        winside = 2;
+        tie = false;
+        save_results(world, &g, 2, fight_time);
+        reward_participant(world, two_oid, &world.cfg.olympiad.win_reward.clone());
+        reward_participant(world, one_oid, &world.cfg.olympiad.loser_reward.clone());
+        notify_result(world, Some(two_oid), Some(one_oid));
+    } else {
+        save_results(world, &g, 0, fight_time);
+        broadcast_stadium(
+            world,
+            id,
+            &sp::system_message_with(sm_ids::THE_DUEL_HAS_ENDED_IN_A_TIE, &[]),
+        );
+        let value = (one_points / divider).min(max_points);
+        remove_points(world, id, one, value);
+        list1.push(info_row(one, d1, one_points - value, -value));
+        let value = (two_points / divider).min(max_points);
+        remove_points(world, id, two, value);
+        list2.push(info_row(two, d2, two_points - value, -value));
+        winside = 0;
+        tie = true;
+    }
+    count_done(world, one_oid, two_oid);
+    let rounds = if winside == 1 { (2, 2, 2) } else { (3, 3, 3) };
+    send_results(world, id, tie, winside, (&list1, &list2), rounds);
+}
+
+/// `CONGRATULATIONS_C1_YOU_WIN_THE_MATCH` with the winner's name, to the
+/// stadium.
+fn win_message(world: &World, id: usize, winner: &Participant) {
+    broadcast_stadium(
+        world,
+        id,
+        &sp::system_message_with(
+            sm_ids::CONGRATULATIONS_C1_YOU_WIN_THE_MATCH,
+            &[SmParam::Text(winner.name.clone())],
+        ),
+    );
+}
+
+fn count_done(world: &mut World, one: i32, two: i32) {
+    for oid in [one, two] {
+        update_stat(world, oid, comp_done, 1);
+    }
+    for oid in [one, two] {
+        update_stat(world, oid, comp_done_week, 1);
+    }
+}
+
+/// `ON_OLYMPIAD_MATCH_RESULT`.
+fn notify_result(world: &mut World, winner: Option<i32>, loser: Option<i32>) {
+    crate::game_loop::character::daily_missions::on_olympiad_result(world, winner, loser);
+}
+
+/// `saveResults`: the `olympiad_fights` row (`classed` 0, the non-classed
+/// game).
+fn save_results(world: &World, g: &OlympiadGame, winner: i32, fight_time: i64) {
+    let _ = world.db.send(crate::db::DbCommand::InsertOlympiadFight {
+        char_one_id: g.one.object_id,
+        char_two_id: g.two.object_id,
+        char_one_class: g.one.base_class,
+        char_two_class: g.two.base_class,
+        winner,
+        start: g.start_time_ms,
+        time: fight_time,
+        classed: 0,
+    });
+}
+
+/// `AbstractOlympiadGame.rewardParticipant`: `OlympiadWinReward` /
+/// `OlympiadLoserReward` to a participant who is still online.
+fn reward_participant(world: &mut World, object_id: i32, rewards: &[(i32, i64)]) {
+    let Some(client_id) = client_for_player(world, object_id) else {
+        return;
+    };
+    for &(item_id, count) in rewards {
+        crate::game_loop::character::inventory::give_item_with_earned_message(
+            world, client_id, object_id, item_id, count,
+        );
+    }
 }

@@ -117,7 +117,7 @@ fn use_supply_items(world: &mut World, player_oid: i32) {
         let Some(template) = world.data.item_data.get(item_id).cloned() else {
             continue;
         };
-        if template.is_oly_restricted && world.olympiad.in_competition.contains(&player_oid) {
+        if template.is_oly_restricted && crate::game_loop::olympiad::in_match(world, player_oid) {
             forget(world, player_oid, |s| {
                 remove_first(&mut s.supply_items, item_id)
             });

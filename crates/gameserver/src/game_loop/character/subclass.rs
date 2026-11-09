@@ -370,7 +370,7 @@ pub(crate) fn modify_subclass(
         return false;
     }
     // Java case 7 stops every effect of the old class before the switch.
-    crate::game_loop::olympiad::strip_buffs(world, player_oid);
+    crate::game_loop::skills::effects::expire_active_buffs(world, player_oid);
 
     // The wipe: memory first, then the DB rows.
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {

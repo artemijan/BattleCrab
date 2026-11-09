@@ -37,9 +37,8 @@ const REGISTRATION_END_LEAD_MS: i64 = 600_000;
 /// `getMillisToCompBegin`'s "already inside the window" answer, which a
 /// manual start lands in.
 const MANUAL_START_DELAY_MS: i64 = 10;
-/// Stadiums available for concurrent matches (Java one `OlympiadGameTask` per
-/// `OlympiadStadiumZone`; `zones/olympiad_stadium.xml` defines four).
-pub(crate) const NUM_ARENAS: usize = 4;
+/// `endCompetition` re-checks the running games once a minute.
+const COMP_END_WAIT_MS: i64 = 60_000;
 
 /// Java's `LIMIT 10` on every class-leaderboard query. The page has fifteen
 /// rows; the rest are blanked.
@@ -266,11 +265,13 @@ pub(crate) fn handle_registration_end(world: &mut World) {
     ));
 }
 
-/// `OlympiadCompEnd` (Java `endCompetition`): close the window and schedule
-/// the next one. Nothing happens in the validation period.
+/// `OlympiadCompEnd` (Java `endCompetition`): close the window, then wait
+/// for the games in progress before the save and the next window. Nothing
+/// happens in the validation period.
 ///
-/// Java waits for the games in progress before it saves and re-inits; the
-/// port's games are cleared here (the stadium run is not instanced yet).
+/// The waiting list is not cleared here: the game manager, still sweeping,
+/// clears it once every stadium is idle. When no game started this window
+/// the manager is cancelled at once and the list survives (Java quirk).
 pub(crate) fn handle_comp_end(world: &mut World) {
     if world.olympiad.period != 0 {
         return;
@@ -284,11 +285,24 @@ pub(crate) fn handle_comp_end(world: &mut World) {
         sm_ids::THE_OLYMPIAD_IS_OVER,
         &[],
     ));
-    // Java also clears the waiting lists (and any lingering games) at comp end.
-    world.olympiad.non_class_registers.clear();
-    world.olympiad.class_registers.clear();
-    world.olympiad.matches.clear();
-    world.olympiad.in_competition.clear();
+    finish_comp_end(world);
+}
+
+/// The rest of `endCompetition`: while a battle started this window is
+/// unresolved (`_battleStarted`, cleared by the manager), look again in a
+/// minute; then stop the manager, save, and arm the next window.
+///
+/// Kept from Java: only the manager's out-of-window sweep clears the waiting
+/// lists, so with no battle started the manager is stopped before it sweeps
+/// and the registrants stay queued into the next window.
+pub(crate) fn finish_comp_end(world: &mut World) {
+    if world.olympiad.battle_started {
+        world.scheduler.schedule(
+            fire_at(world, COMP_END_WAIT_MS),
+            ScheduledTask::OlympiadCompEndWait,
+        );
+        return;
+    }
     world.scheduler.cancel(&ScheduledTask::OlympiadGameManager);
     tracing::info!("Olympiad: competition window closed.");
     save_all(world);
@@ -366,13 +380,8 @@ pub(crate) use heroes::{
     send_hero_list, show_hero_diary, store_hero_messages,
 };
 use matches::is_online;
-#[cfg(test)]
-pub(crate) use matches::start_match;
-pub(crate) use matches::{
-    handle_countdown, handle_game_manager, handle_match_tick, in_match, strip_buffs,
-};
+pub(crate) use matches::{handle_game_manager, in_match};
 pub(crate) use observer::{enter_observer, is_observing, leave_observer, send_match_list};
-use registration::send_sm_int;
 pub(crate) use registration::{register, unregister};
 pub(crate) use season::{class_leader_board, handle_olympiad_end, handle_validation_end};
 

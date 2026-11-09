@@ -233,7 +233,7 @@ fn an_olympiad_competitor_is_dropped() {
     give_to_player(&mut world, HP_GOOD, 5, 0x4B00_0014, PLAYER);
     world.cfg.auto_potions.in_olympiad = false;
     world.auto_potion_players.insert(PLAYER);
-    world.olympiad.in_competition.insert(PLAYER);
+    enter_olympiad_mode(&mut world, PLAYER);
 
     crate::game_loop::automation::potions::tick(&mut world);
     assert!(!world.auto_potion_players.contains(&PLAYER));

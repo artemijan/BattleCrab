@@ -796,7 +796,7 @@ fn olympiad_points_follow_java() {
     let out = texts(&drain(&mut gm_rx));
     assert_eq!(out.len(), 1);
     assert!(out[0].starts_with("Player Player:P7802[7802] "), "{out:?}");
-    assert!(world.olympiad.matches.is_empty());
+    assert!(world.olympiad.stadiums.iter().all(|s| s.game.is_none()));
 }
 
 #[test]

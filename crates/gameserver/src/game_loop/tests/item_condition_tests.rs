@@ -227,7 +227,7 @@ fn olympiad_restricted_and_hero_items_are_refused_inside_a_match() {
         is_oly_restricted: true,
         ..ItemTemplate::for_test()
     });
-    world.olympiad.in_competition.insert(PLAYER);
+    enter_olympiad_mode(&mut world, PLAYER);
     items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
     assert!(!is_equipped(&world, ITEM_OID));
     assert!(
@@ -238,7 +238,7 @@ fn olympiad_restricted_and_hero_items_are_refused_inside_a_match() {
         "the equip wording, not the use one"
     );
 
-    world.olympiad.in_competition.remove(&PLAYER);
+    leave_olympiad_mode(&mut world, PLAYER);
     items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
     assert!(is_equipped(&world, ITEM_OID), "outside a match it is gear");
 }
@@ -261,7 +261,7 @@ fn a_hero_item_is_recognised_by_its_id_range() {
         .get_component_mut::<Inventory>(&PLAYER)
         .unwrap()
         .add_item(&data.item_data, ITEM_OID + 5, 6842, 1);
-    world.olympiad.in_competition.insert(PLAYER);
+    enter_olympiad_mode(&mut world, PLAYER);
     drain(&mut rx);
 
     items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID + 5));

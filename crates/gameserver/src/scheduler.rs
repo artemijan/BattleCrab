@@ -193,17 +193,13 @@ pub enum ScheduledTask {
     /// Olympiad: the match-making sweep (Java `OlympiadGameManager`, every 30 s
     /// while the window is open) — pair waiting nobles into stadium matches.
     OlympiadGameManager,
-    /// Olympiad: the pre-fight ceremony step (Java `OlympiadGameTask`'s teleport
-    /// + battle countdowns) — announce, teleport, or start the fight.
-    OlympiadCountdown {
-        arena: usize,
-        step: usize,
+    /// Olympiad: one run of a stadium's `OlympiadGameTask`.
+    OlympiadGameTask {
+        stadium: usize,
     },
-    /// Olympiad: poll a running match (Java `OlympiadGameTask`) — resolve it on
-    /// a death/disconnect or the battle timeout, otherwise keep watching.
-    OlympiadMatchTick {
-        arena: usize,
-    },
+    /// Olympiad: `endCompetition`'s minute-long wait for the games still
+    /// running, after which the window is torn down.
+    OlympiadCompEndWait,
     /// Olympiad: the monthly round ends (Java `OlympiadEndTask`) — enter the
     /// validation period and crown the new heroes.
     OlympiadEnd,

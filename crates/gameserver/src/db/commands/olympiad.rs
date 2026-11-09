@@ -189,3 +189,27 @@ pub(super) async fn save_hero_diary(
         .await,
     );
 }
+
+/// `[charOneId, charTwoId, charOneClass, charTwoClass, winner, classed]`.
+pub(super) async fn insert_olympiad_fight(
+    db: &DatabaseConnection,
+    ints: [i32; 6],
+    start: i64,
+    time: i64,
+) {
+    let [one, two, one_class, two_class, winner, classed] = ints;
+    warn_err(
+        entity::olympiad_fights::Entity::insert(entity::olympiad_fights::ActiveModel {
+            char_one_id: Set(one),
+            char_two_id: Set(two),
+            char_one_class: Set(one_class),
+            char_two_class: Set(two_class),
+            winner: Set(winner),
+            start: Set(start),
+            time: Set(time),
+            classed: Set(classed),
+        })
+        .exec(db)
+        .await,
+    );
+}

@@ -1,40 +1,30 @@
 //! Observer mode (spectating): the match list, enter/leave observer and the
 //! spectator flags.
 
-use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::space::position::pos_of;
 use crate::model::components::player::OlympiadObserver;
-use crate::model::olympiad::OlympiadMatch;
 use crate::network::server_packets as sp;
 use crate::world::World;
-/// The spectator stand — midway between the two arena spawns. (Java draws a
-/// random point from the zone's `spectatorSpawns`; the port has one arena, so a
-/// fixed vantage point suffices — matches are instance-scoped anyway.)
-const OBSERVE_SPAWN: (i32, i32, i32) = (-88070, -252843, -3320);
 
-/// The ongoing match at arena `arena` (its index), if any.
-fn arena_match(world: &World, arena: i32) -> Option<&OlympiadMatch> {
-    world
-        .olympiad
-        .matches
-        .iter()
-        .find(|m| m.arena as i32 == arena)
-}
-
-/// Java `OlyManager` `watchmatch` / `RequestOlympiadMatchList`: send the list of
-/// ongoing matches a spectator can jump between.
+/// Java `ExOlympiadMatchList`: every stadium whose game has started and is
+/// not yet past its battle, with the participants' snapshot names. Every
+/// listed task is running, so the status is always "playing" (2).
 pub(crate) fn send_match_list(world: &World, client_id: u32) {
     let rows: Vec<sp::OlympiadMatchRow> = world
         .olympiad
-        .matches
+        .stadiums
         .iter()
-        .map(|m| sp::OlympiadMatchRow {
-            arena: m.arena as i32,
-            // A match in the live list is under way (post-countdown).
-            running: true,
-            player_a: player_name_or_empty(world, m.player_a),
-            player_b: player_name_or_empty(world, m.player_b),
+        .enumerate()
+        .filter(|(_, s)| s.is_game_started() && !s.is_battle_finished())
+        .filter_map(|(i, s)| {
+            let g = s.game.as_ref()?;
+            Some(sp::OlympiadMatchRow {
+                arena: i as i32,
+                running: s.is_running(),
+                player_a: g.one.name.clone(),
+                player_b: g.two.name.clone(),
+            })
         })
         .collect();
     send_to_client(world, client_id, sp::ex_olympiad_match_list(&rows));
@@ -50,14 +40,26 @@ pub(crate) fn enter_observer(world: &mut World, client_id: u32, player_oid: i32,
     {
         return;
     }
-    let Some(instance_id) = arena_match(world, arena).map(|m| m.instance_id) else {
-        return; // no match at that arena
+    // `getOlympiadTask(arenaId)` and a random spectator spawn of its zone.
+    let Some((instance_id, zone)) = usize::try_from(arena)
+        .ok()
+        .and_then(|i| world.olympiad.stadiums.get(i))
+        .map(|s| (s.instance_id, s.zone))
+    else {
+        return;
     };
+    let spawns = world.data.zone_data.olympiad_stadiums()[zone]
+        .spectator_spawns
+        .clone();
+    if spawns.is_empty() {
+        return;
+    }
+    let spot = spawns[world.roll(spawns.len() as i32) as usize];
 
     // On first entry, remember where to return to (Java `setLastLocation`).
     let already = world.objects.has_component::<OlympiadObserver>(&player_oid);
     if !already {
-        let return_pos = pos_of(world, player_oid).unwrap_or(OBSERVE_SPAWN);
+        let return_pos = pos_of(world, player_oid).unwrap_or(spot);
         world
             .objects
             .add_components(&player_oid, OlympiadObserver { return_pos, arena });
@@ -72,13 +74,7 @@ pub(crate) fn enter_observer(world: &mut World, client_id: u32, player_oid: i32,
         &player_oid,
         crate::model::components::space::InstanceId(instance_id),
     );
-    crate::game_loop::death::teleport_player(
-        world,
-        player_oid,
-        OBSERVE_SPAWN.0,
-        OBSERVE_SPAWN.1,
-        OBSERVE_SPAWN.2,
-    );
+    crate::game_loop::death::teleport_player(world, player_oid, spot.0, spot.1, spot.2);
     send_to_client(world, client_id, sp::ex_olympiad_mode(3));
     // Java `enterOlympiadObserverMode` also makes the spectator invulnerable +
     // invisible so a stray AoE can't touch them and they don't clutter the

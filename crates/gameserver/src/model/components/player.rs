@@ -816,6 +816,33 @@ pub struct Observing {
     pub return_pos: (i32, i32, i32),
 }
 
+/// Java `Player`'s olympiad fields: `_olympiadGameId`, `_inOlympiadMode`,
+/// `_olympiadStart`, `_olympiadSide`, and the `_lastLoc` a fighter is ported
+/// back to. Added when a game names the player (the `OlympiadGameNormal`
+/// constructor sets the game id), reset by `playerStatusBack`.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct OlympiadFighter {
+    /// `-1` once reset.
+    pub game_id: i32,
+    pub in_mode: bool,
+    pub start: bool,
+    pub side: i32,
+    pub last_loc: Option<(i32, i32, i32)>,
+}
+
+impl OlympiadFighter {
+    /// The state `setOlympiadGameId(id)` leaves on a fresh player.
+    pub fn named(game_id: i32) -> Self {
+        Self {
+            game_id,
+            in_mode: false,
+            start: false,
+            side: -1,
+            last_loc: None,
+        }
+    }
+}
+
 /// Java `Player._observerMode` + `_lastLoc` — present while a player is watching
 /// an Olympiad match. Holds the location to teleport back to on exit and the
 /// arena being watched (`_olympiadGameId`).

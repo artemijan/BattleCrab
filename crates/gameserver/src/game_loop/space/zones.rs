@@ -691,6 +691,7 @@ pub(crate) fn has_zone_flag(world: &World, object_id: i32, kind: ZoneKind) -> bo
             let has = |k: ZoneKind| flags.is_some_and(|f| f.contains(k));
             in_pvp_instance(world, object_id)
                 || ((has(ZoneKind::Pvp)
+                    || flags.is_some_and(|f| f.olympiad_pvp > 0)
                     || crate::game_loop::siege::orc_fortress::in_active_zone_of(world, object_id))
                     && !has(ZoneKind::Peace)
                     && !flags.is_some_and(|f| f.no_pvp))

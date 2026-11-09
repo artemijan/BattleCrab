@@ -258,7 +258,9 @@ fn cancel_returns(world: &World, caster_oid: i32, target_oid: i32) -> bool {
     if (is_player(caster_oid) && !cfg.player) || (caster_mob && !cfg.mob) {
         return false;
     }
-    !(!cfg.player_olys && is_player(target_oid) && world.olympiad.is_in_competition(target_oid))
+    !(!cfg.player_olys
+        && is_player(target_oid)
+        && crate::game_loop::olympiad::in_match(world, target_oid))
 }
 
 /// What the give-back needs of a canceled buff.

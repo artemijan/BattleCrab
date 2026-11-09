@@ -1027,7 +1027,7 @@ pub(crate) fn can_open_private_store(world: &World, client_id: u32, owner: i32) 
             .objects
             .get_component::<crate::model::Player>(&owner)
             .is_some_and(crate::model::Player::is_mounted)
-        && !world.olympiad.in_competition.contains(&owner)
+        && !crate::game_loop::olympiad::in_match(world, owner)
         && !world
             .objects
             .has_component::<crate::model::components::combat::Casting>(&owner)

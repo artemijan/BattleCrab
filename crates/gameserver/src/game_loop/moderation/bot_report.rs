@@ -212,7 +212,9 @@ fn check_report(world: &World, reporter_oid: i32, target_oid: i32) -> Result<(),
         }
     }
 
-    if world.olympiad.is_in_competition(target_oid) || world.olympiad.is_registered(target_oid) {
+    if crate::game_loop::olympiad::in_match(world, target_oid)
+        || world.olympiad.is_registered(target_oid)
+    {
         return Err(Refusal::Sm(sm_ids::THIS_CHARACTER_CANNOT_MAKE_A_REPORT));
     }
 

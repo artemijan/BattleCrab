@@ -142,7 +142,7 @@ pub(crate) fn can_register(
     }
     // `isInOlympiadMode() || OlympiadManager.isRegistered(player)`: a noble
     // already fighting a bout is not in the waiting list, so both are asked.
-    if world.olympiad.in_competition.contains(&player) || world.olympiad.is_registered(player) {
+    if crate::game_loop::olympiad::in_match(world, player) || world.olympiad.is_registered(player) {
         return refuse(
             world,
             &["You cannot participate while registered on the Olympiad."],

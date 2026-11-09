@@ -2067,13 +2067,13 @@ fn client_settings_filter_invites_and_announces() {
     drain(&mut b_rx);
     on_packet(&mut world, 2, ex_request(exop::EX_INTERACT_MODIFY, &[0, 1]));
     // Olympiad and jail come after the preferences.
-    world.olympiad.in_competition.insert(3002);
+    enter_olympiad_mode(&mut world, 3002);
     invite(&mut world);
     assert!(has_sm(
         &drain(&mut a_rx),
         sm_ids::A_USER_CURRENTLY_PARTICIPATING_IN_THE_OLYMPIAD_CANNOT_SEND_PARTY_AND_FRIEND_INVITATIONS
     ));
-    world.olympiad.in_competition.clear();
+    leave_olympiad_mode(&mut world, 3002);
     world
         .objects
         .get_component_mut::<Player>(&3001)

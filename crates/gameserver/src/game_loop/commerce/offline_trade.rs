@@ -91,13 +91,7 @@ pub(crate) fn can_enter_offline_mode(world: &World, object_id: i32) -> bool {
     // Java: `isInOlympiadMode() || isRegisteredOnEvent() || isJailed() ||
     // getVehicle() != null`. Boats are the port's only vehicle and a boat
     // passenger has no store open, so that arm folds into the store check.
-    let in_olympiad = world.olympiad.is_registered(object_id)
-        || world
-            .olympiad
-            .matches
-            .iter()
-            .any(|m| m.player_a == object_id || m.player_b == object_id)
-        || crate::game_loop::olympiad::is_observing(world, object_id);
+    let in_olympiad = crate::game_loop::olympiad::in_match(world, object_id);
     let (on_event, jailed) = world
         .objects
         .get_component::<Player>(&object_id)

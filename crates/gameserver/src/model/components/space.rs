@@ -217,6 +217,9 @@ pub struct ZoneFlags {
     /// skips a siege participant under `PeaceZoneMode` 1, and mode 2 never
     /// sets it.
     pub no_pvp: bool,
+    /// The olympiad stadium's own `setInsideZone(PVP, …)` count
+    /// (`updateZoneStatusForCharactersInside`): one while its battle runs.
+    pub olympiad_pvp: u8,
 }
 
 impl Default for ZoneFlags {
@@ -236,6 +239,7 @@ impl Default for ZoneFlags {
             prison: false,
             no_pvp_zone: false,
             no_pvp: false,
+            olympiad_pvp: 0,
         }
     }
 }

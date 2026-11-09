@@ -196,11 +196,6 @@ pub(crate) fn unregister(world: &mut World, object_id: i32) -> bool {
     false
 }
 
-/// Send a system message with a single integer argument (the countdown seconds).
-pub(super) fn send_sm_int(world: &World, object_id: i32, sm_id: i16, value: i32) {
-    send_sm_to_player(world, object_id, sm_id, &[SmParam::Int(value)]);
-}
-
 pub(super) fn send_sm_c1(world: &World, object_id: i32, sm_id: i16, name: &str) {
     send_sm_to_player(
         world,

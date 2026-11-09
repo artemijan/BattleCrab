@@ -293,7 +293,7 @@ fn run_for_player(world: &mut World, player_oid: i32) {
     world.auto_play_idle.remove(&player_oid);
 
     if s.pickup
-        && crate::game_loop::stats::weight::is_inventory_under_90(world, player_oid)
+        && crate::game_loop::stats::weight::is_inventory_under_90(world, player_oid, false)
         && try_pickup(world, player_oid)
     {
         return;

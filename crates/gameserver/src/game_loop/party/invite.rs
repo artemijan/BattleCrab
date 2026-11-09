@@ -291,7 +291,9 @@ fn refuse_invite(world: &mut World, client_id: u32, requestor: i32, target: i32)
         );
         return true;
     }
-    if world.olympiad.is_in_competition(target) || world.olympiad.is_in_competition(requestor) {
+    if crate::game_loop::olympiad::in_match(world, target)
+        || crate::game_loop::olympiad::in_match(world, requestor)
+    {
         send_sm_to_player(
             world,
             requestor,

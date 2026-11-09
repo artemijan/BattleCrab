@@ -160,15 +160,11 @@ fn olympiad_game(world: &mut World, client_id: u32, gm: i32, name: Option<&str>)
     if !check_player(world, client_id, player) || !check_player(world, client_id, gm) {
         return;
     }
-    use crate::game_loop::olympiad::NUM_ARENAS;
-    let Some(arena) =
-        (0..NUM_ARENAS).find(|a| !world.olympiad.matches.iter().any(|m| m.arena == *a))
-    else {
-        return;
-    };
-    world.olympiad.in_competition.insert(gm);
-    world.olympiad.in_competition.insert(player);
-    crate::game_loop::olympiad::matches::start_match(world, arena, gm, player);
+    // The first idle stadium takes the GM as side one.
+    crate::game_loop::olympiad::matches::ensure_stadiums(world);
+    if let Some(i) = world.olympiad.stadiums.iter().position(|s| !s.is_running()) {
+        crate::game_loop::olympiad::matches::attach_game(world, i, gm, player);
+    }
 }
 
 /// `checkplayer`.

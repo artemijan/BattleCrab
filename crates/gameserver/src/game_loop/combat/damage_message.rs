@@ -34,7 +34,7 @@ use crate::world::World;
 /// `attacker.sendDamageMessage(target, skill, (int) amount, elementalDamage,
 /// critical, false, elementalCrit)`.
 pub(crate) fn send_damage_message(
-    world: &World,
+    world: &mut World,
     attacker: i32,
     target: i32,
     damage: i32,
@@ -46,6 +46,11 @@ pub(crate) fn send_damage_message(
         .has_component::<crate::model::Player>(&attacker)
     {
         player_damage_message(world, attacker, target, damage, hit, spirit);
+        // The tail of `Player.sendDamageMessage`: a hit on the opponent of
+        // the same olympiad game is counted.
+        if crate::game_loop::olympiad::matches::same_match(world, attacker, target) {
+            crate::game_loop::olympiad::matches::add_damage(world, attacker, damage);
+        }
     } else if let Some(owner) = servitor::owner_of(world, attacker) {
         summon_damage_message(world, attacker, owner, target, damage, hit);
     } else if crate::game_loop::skills::shadow::is_shadow(world, attacker)

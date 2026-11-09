@@ -145,6 +145,11 @@ pub enum ZoneKind {
     /// compass code. Membership edges set `ZoneFlags::no_pvp`, so it claims
     /// no bit.
     NoPvp,
+    /// Java `OlympiadStadiumZone` (`olympiad_stadium.xml`): one of the four
+    /// arenas. Each is gated by its `instanceId` to its stadiums' instances;
+    /// its fighter and spectator spawns are kept in
+    /// [`ZoneData::olympiad_stadiums`]. Claims no bit.
+    OlympiadStadium,
 }
 
 impl ZoneKind {
@@ -211,6 +216,8 @@ impl ZoneKind {
             // `ZoneId.NO_PVP` is set by `onEnter` under `PeaceZoneMode`, so it
             // lives on `ZoneFlags::no_pvp`, not in the geometry mask.
             ZoneKind::NoPvp => 0,
+            // Queried by geometry; no bit.
+            ZoneKind::OlympiadStadium => 0,
         }
     }
 }
@@ -372,6 +379,19 @@ pub struct ZoneData {
     /// `ZoneRespawn._spawnLocs`), kept beside the zones because only this one
     /// kind carries them.
     residence_teleport_spawns: std::collections::HashMap<i32, Vec<(i32, i32, i32)>>,
+    /// Every `OlympiadStadiumZone`, by ascending zone id.
+    olympiad_stadiums: Vec<OlympiadStadiumZone>,
+}
+
+/// Java `OlympiadStadiumZone`'s locations: `parseLoc` files a
+/// `type="spectatorSpawn"` point apart from the ordinary spawns.
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct OlympiadStadiumZone {
+    pub zone_id: i32,
+    /// `<stat name="instanceId">`: the template each stadium instantiates.
+    pub instance_template_id: i32,
+    pub spawns: Vec<(i32, i32, i32)>,
+    pub spectator_spawns: Vec<(i32, i32, i32)>,
 }
 
 impl ZoneData {
@@ -382,6 +402,7 @@ impl ZoneData {
     pub fn load_from(file_path: &str) -> Self {
         let mut zones = Vec::new();
         let mut residence_teleport_spawns = std::collections::HashMap::new();
+        let mut olympiad_stadiums = Vec::new();
         for (file, kind) in [
             ("peace.xml", ZoneKind::Peace),
             ("water.xml", ZoneKind::Water),
@@ -470,6 +491,8 @@ impl ZoneData {
             ("teleportzones.xml", ZoneKind::Teleport),
             // The 18 `NoPvPZone`s.
             ("no_pvp.xml", ZoneKind::NoPvp),
+            // The four Olympiad arenas.
+            ("olympiad_stadium.xml", ZoneKind::OlympiadStadium),
             // Hellbound: the island's script zone (`hellboud_island1`), the
             // Ivory Tower portal no-landing zones and the camp no-restart
             // zones. Every zone names its own type.
@@ -481,6 +504,7 @@ impl ZoneData {
                 kind,
                 &mut zones,
                 &mut residence_teleport_spawns,
+                &mut olympiad_stadiums,
             );
             // The two `ScriptZone` files are pulled in *only* for their script
             // zones. They also contain unrelated kinds — `custom_script.xml`
@@ -508,10 +532,14 @@ impl ZoneData {
             next_dynamic_id += 1;
             zone.id = next_dynamic_id;
         }
+        // `ZoneManager.getAllZones(OlympiadStadiumZone.class)` walks a map
+        // keyed by zone id, which comes out in ascending order.
+        olympiad_stadiums.sort_by_key(|z: &OlympiadStadiumZone| z.zone_id);
         let mut data = Self {
             zones,
             grid: Default::default(),
             residence_teleport_spawns,
+            olympiad_stadiums,
         };
         data.build_grid();
         let effects = data
@@ -529,6 +557,16 @@ impl ZoneData {
     #[doc(hidden)]
     pub fn empty() -> Self {
         Self::default()
+    }
+
+    /// The Olympiad stadium zones, by ascending id.
+    pub fn olympiad_stadiums(&self) -> &[OlympiadStadiumZone] {
+        &self.olympiad_stadiums
+    }
+
+    /// Test/synthetic hook: register a stadium zone's locations.
+    pub fn insert_olympiad_stadium(&mut self, zone: OlympiadStadiumZone) {
+        self.olympiad_stadiums.push(zone);
     }
 
     /// Test/synthetic hook: register a zone directly and re-index.
@@ -812,6 +850,7 @@ fn kind_from_type(ty: &str) -> Option<ZoneKind> {
         "TimedHuntingZone" => ZoneKind::TimedHunting,
         "TeleportZone" => ZoneKind::Teleport,
         "NoPvPZone" => ZoneKind::NoPvp,
+        "OlympiadStadiumZone" => ZoneKind::OlympiadStadium,
         _ => return None,
     })
 }
@@ -833,6 +872,7 @@ fn parse_file(
     kind: ZoneKind,
     out: &mut Vec<Zone>,
     spawns_out: &mut std::collections::HashMap<i32, Vec<(i32, i32, i32)>>,
+    stadiums_out: &mut Vec<OlympiadStadiumZone>,
 ) {
     let Ok(content) = std::fs::read_to_string(path) else {
         return;
@@ -862,6 +902,7 @@ fn parse_file(
         dmg_mp: i32,
         move_bonus: f64,
         spawns: Vec<(i32, i32, i32)>,
+        spectator_spawns: Vec<(i32, i32, i32)>,
         no_item_drop: bool,
         no_bookmark: bool,
         hp_regen_bonus: i32,
@@ -921,6 +962,14 @@ fn parse_file(
                         });
                     if p.kind == ZoneKind::ResidenceTeleport && p.castle_id > 0 {
                         spawns_out.insert(p.castle_id, p.spawns.clone());
+                    }
+                    if p.kind == ZoneKind::OlympiadStadium {
+                        stadiums_out.push(OlympiadStadiumZone {
+                            zone_id: p.id,
+                            instance_template_id: p.gate.instance_template_id,
+                            spawns: p.spawns.clone(),
+                            spectator_spawns: p.spectator_spawns.clone(),
+                        });
                     }
                     out.push(Zone {
                         id: p.id,
@@ -998,6 +1047,7 @@ fn parse_file(
                     dmg_mp: 0,
                     move_bonus: 0.5,
                     spawns: Vec::new(),
+                    spectator_spawns: Vec::new(),
                     no_item_drop: false,
                     no_bookmark: false,
                     hp_regen_bonus: 0,
@@ -1018,14 +1068,23 @@ fn parse_file(
                 }
             }
             // `<spawn X Y Z/>` — a `ResidenceTeleportZone`'s oust destination
-            // (Java `ZoneRespawn._spawnLocs`).
+            // (Java `ZoneRespawn._spawnLocs`), or an Olympiad stadium's
+            // fighter spawn. `OlympiadStadiumZone.parseLoc` files a
+            // `type="spectatorSpawn"` apart.
             "spawn" => {
                 if let Some(p) = cur.as_mut() {
-                    p.spawns.push((
+                    let loc = (
                         attr_i32(&e, "X").or_else(|| attr_i32(&e, "x")).unwrap_or(0),
                         attr_i32(&e, "Y").or_else(|| attr_i32(&e, "y")).unwrap_or(0),
                         attr_i32(&e, "Z").or_else(|| attr_i32(&e, "z")).unwrap_or(0),
-                    ));
+                    );
+                    if p.kind == ZoneKind::OlympiadStadium
+                        && attr_str(&e, "type").as_deref() == Some("spectatorSpawn")
+                    {
+                        p.spectator_spawns.push(loc);
+                    } else {
+                        p.spawns.push(loc);
+                    }
                 }
             }
             // Zone files capitalize the node attributes (`X`/`Y`), unlike
@@ -1357,6 +1416,7 @@ mod effect_zone_tests {
                         | ZoneKind::Condition
                         | ZoneKind::Teleport
                         | ZoneKind::NoPvp
+                        | ZoneKind::OlympiadStadium
                 ),
                 "zone {} has an unported kind",
                 z.name

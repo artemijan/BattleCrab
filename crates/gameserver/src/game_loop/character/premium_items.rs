@@ -69,7 +69,8 @@ pub(crate) fn handle_withdraw_premium_item(world: &mut World, client_id: u32, bo
         .objects
         .get_component::<WeightPenalty>(&player)
         .map_or(0, |w| w.level);
-    if penalty >= 3 || !crate::game_loop::stats::weight::is_inventory_under_90(world, player) {
+    if penalty >= 3 || !crate::game_loop::stats::weight::is_inventory_under_90(world, player, false)
+    {
         send_sm_bare_to_client(
             world,
             client_id,

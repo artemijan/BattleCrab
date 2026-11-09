@@ -493,6 +493,18 @@ pub enum DbCommand {
         next_weekly_change: i64,
         nobles: Vec<OlympiadNobleRow>,
     },
+    /// `OlympiadGameNormal.saveResults`: one `olympiad_fights` row. `winner`
+    /// is 0 for a tie, else the winning side (1 or 2).
+    InsertOlympiadFight {
+        char_one_id: i32,
+        char_two_id: i32,
+        char_one_class: i32,
+        char_two_class: i32,
+        winner: i32,
+        start: i64,
+        time: i64,
+        classed: i32,
+    },
     /// `Hero.computeNewHeroes` — replace the `heroes` table with the new crown
     /// (all `played = 1`, `claimed = 'false'`).
     SaveHeroes {
