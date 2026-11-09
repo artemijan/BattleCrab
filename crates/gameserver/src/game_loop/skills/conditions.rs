@@ -704,7 +704,9 @@ fn eval(
             }))
         }
         skill::condition::SkillCondition::Companion { kind } => ok(match kind {
-            skill::condition::CompanionKind::Pet => is_pet(world, target),
+            skill::condition::CompanionKind::Pet => {
+                crate::game_loop::servitor::is_pet(world, target)
+            }
             // `caster.getServitor(target.getObjectId()) != null` — *my*
             // servitor, not merely any summon.
             skill::condition::CompanionKind::MySummon => {
@@ -779,13 +781,6 @@ fn is_npc(world: &World, object_id: i32) -> bool {
     world
         .objects
         .has_component::<crate::model::npc::Npc>(&object_id)
-}
-
-/// `WorldObject.isPet()` — a collar pet, as opposed to a summoner's servitor.
-fn is_pet(world: &World, object_id: i32) -> bool {
-    world
-        .objects
-        .has_component::<components::summons::PetOf>(&object_id)
 }
 
 // ---------------------------------------------------------------------------

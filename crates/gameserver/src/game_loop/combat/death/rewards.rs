@@ -228,16 +228,13 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
                     crate::game_loop::items::ground_items::DropSource::Npc,
                 );
                 reserve_for(world, ground_oid, owner_id, protect_ticks);
+                // `Npc.dropItem(player, …)`'s `DropProtection.protect`.
+                crate::game_loop::items::ground_items::protect(world, ground_oid, looter);
                 continue;
             }
             match party_id {
                 Some(pid) => crate::game_loop::party::distribute_item(
-                    world,
-                    pid,
-                    looter,
-                    item_id,
-                    count,
-                    (nx, ny),
+                    world, pid, looter, item_id, count, npc_oid,
                 ),
                 None => give_item(world, looter, item_id, count),
             }
@@ -1129,6 +1126,8 @@ fn fake_player_item_drop(
             crate::game_loop::items::ground_items::DropSource::Npc,
         );
         reserve_for(world, ground_oid, fake_oid, 150);
+        // `dropItem(mainDamageDealer, …)` protects it for the fake player.
+        crate::game_loop::items::ground_items::protect(world, ground_oid, fake_oid);
         if world.cfg.fake_players.can_pickup
             && let Some(npc) = world
                 .objects
@@ -1198,12 +1197,7 @@ pub(crate) fn drop_item_to(
             .map(|r| r.0)
         {
             Some(pid) => crate::game_loop::party::distribute_item(
-                world,
-                pid,
-                killer,
-                item_id,
-                count,
-                (nx, ny),
+                world, pid, killer, item_id, count, npc_oid,
             ),
             None => give_item(world, killer, item_id, count),
         }
@@ -1220,6 +1214,7 @@ pub(crate) fn drop_item_to(
             crate::game_loop::items::ground_items::DropSource::Npc,
         );
         reserve_for(world, ground_oid, killer, 150);
+        crate::game_loop::items::ground_items::protect(world, ground_oid, killer);
     }
 }
 

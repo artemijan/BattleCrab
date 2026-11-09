@@ -839,6 +839,10 @@ pub mod sm_ids {
     /// "Your pet cannot carry any more items." Java declares this string
     /// twice (545 and 546); `Pet.doPickupItem` sends 545.
     pub const YOUR_PET_CANNOT_CARRY_ANY_MORE_ITEMS: i16 = 545;
+    /// "The guardian's inventory is full." — `RequestGiveItemToPet`'s weight
+    /// refusal.
+    pub const THE_GUARDIAN_S_INVENTORY_IS_FULL: i16 = 546;
+    pub const YOU_CANNOT_TRANSFER_AN_ITEM_TO_A_DEAD_GUARDIAN: i16 = 590;
     /// "You can not try those items on at the same time." — two previewed
     /// items competing for one paperdoll slot.
     pub const YOU_CAN_NOT_TRY_THOSE_ITEMS_ON_AT_THE_SAME_TIME: i16 = 1368;
@@ -1110,6 +1114,16 @@ pub mod sm_ids {
     pub const YOU_HAVE_FAILED_TO_PICK_UP_S1_ADENA: i16 = 55;
     pub const YOU_HAVE_FAILED_TO_PICK_UP_S1: i16 = 56;
     pub const YOU_HAVE_FAILED_TO_PICK_UP_S2_S1_S: i16 = 57;
+    // `Player.doPickupItem` / `Pet.doPickupItem` / `Player.addItem(Item)`.
+    pub const YOU_CANNOT_PICK_UP_OR_USE_ITEMS_WHILE_TRADING: i16 = 149;
+    pub const ATTENTION_C1_HAS_PICKED_UP_S2: i16 = 1533;
+    pub const ATTENTION_C1_HAS_PICKED_UP_S2_S3: i16 = 1534;
+    pub const YOUR_GUARDIAN_HAS_PICKED_UP_S1: i16 = 1020;
+    pub const YOUR_GUARDIAN_HAS_PICKED_UP_S1_X_S2: i16 = 1021;
+    pub const YOUR_GUARDIAN_HAS_PICKED_UP_S1_S2: i16 = 1022;
+    pub const YOUR_GUARDIAN_HAS_PICKED_UP_S1_ADENA: i16 = 1023;
+    pub const YOU_HAVE_DROPPED_S1: i16 = 298;
+    pub const YOU_HAVE_EXCEEDED_YOUR_OUT_OF_POCKET_ADENA_LIMIT: i16 = 403;
     pub const C1_IS_INVITING_YOU_TO_A_COMMAND_CHANNEL_DO_YOU_ACCEPT: i16 = 1529;
     pub const ONLY_A_PARTY_LEADER_WHO_IS_ALSO_A_LV_5_CLAN_LEADER_CAN_CREATE_A_COMMAND_CHANNEL: i16 =
         1575;

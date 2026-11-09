@@ -167,16 +167,19 @@ pub(crate) fn is_spoil_owner(world: &World, sweeper: i32, spoiler: i32) -> bool 
 /// The claimed sweep loot, item by item: the sweeper alone, or a party
 /// member under a `*_INCLUDING_SPOIL` loot rule.
 fn hand_out_sweep(world: &mut World, caster_oid: i32, target_oid: i32, items: Vec<(i32, i64)>) {
-    use crate::model::components::space::Position;
-    let corpse = world
+    let party_id = world
         .objects
-        .get_component::<Position>(&target_oid)
-        .map(|p| (p.x, p.y))
-        .unwrap_or((0, 0));
+        .get_component::<crate::model::components::social::PartyRef>(&caster_oid)
+        .map(|r| r.0);
     for (item_id, count) in items {
         // Sweep loot always enters the looter's inventory (Java `addItem`),
         // bypassing the auto-loot ground-drop toggle.
-        let looter = crate::game_loop::party::spoil_looter(world, caster_oid, corpse);
+        let looter = match party_id {
+            Some(pid) => crate::game_loop::party::actual_looter(
+                world, pid, caster_oid, item_id, true, target_oid,
+            ),
+            None => caster_oid,
+        };
         grant_and_notify(world, looter, &[(item_id, count, 0)]);
     }
 }

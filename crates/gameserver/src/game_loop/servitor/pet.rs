@@ -11,7 +11,6 @@ use super::set_summon_link;
 use super::start_feed;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
-use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 
 use crate::model::components::stats::Vitals;
@@ -516,29 +515,92 @@ fn end_pickup(world: &mut World, pet_oid: i32) {
     }
 }
 
-/// `Pet.doPickupItem` — the pet's own version of the lift.
+/// `Pet.doPickupItem` — the Essence pet lifts for its **owner**.
 ///
-/// The loot rules are the **owner's**: drop protection is checked against the
-/// player, because Java passes `getOwner()` into the looter-party test and the
-/// pet has no party of its own. What differs from the player path is only
-/// where the item lands (`PetInventory`) and the one message that says so.
+/// The loot rules are the owner's: drop protection and the owner check ask
+/// with the owner, and the room is the owner's inventory (unless the owner's
+/// party hands loot out). What the pet picks up goes to the owner, or through
+/// the owner's party when its rule is not finders keepers; a herb is used by
+/// the pet itself. Every line reaches the owner.
+///
+/// Kept from Java: the `PetItemList` after the add lists the pet's own bag,
+/// which the pickup did not change.
 fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
     use crate::model::components::commerce::GroundItem;
+    use crate::network::server_packets::{SmParam, sm_ids};
+    if helpers::is_dead(world, pet_oid) {
+        return;
+    }
     let Some(owner_oid) = super::owner_of(world, pet_oid) else {
         return;
     };
     let Some(client_id) = crate::game_loop::helpers::client_for_player(world, owner_oid) else {
         return;
     };
+    // `setIntentionIdle()` and a `StopMove` to everyone around.
+    world
+        .objects
+        .remove_component::<crate::model::components::space::Movement>(&pet_oid);
+    if let Some(pos) = maybe_position(world, pet_oid) {
+        crate::game_loop::net::broadcast::broadcast_including_self(
+            world,
+            pet_oid,
+            &server_packets::stop_move(pet_oid, pos.x, pos.y, pos.z, pos.heading),
+        );
+    }
     let Some(g) = world
         .objects
         .get_component::<GroundItem>(&item_oid)
         .cloned()
     else {
+        crate::game_loop::helpers::send_action_failed(world, client_id);
         return;
     };
+    if crate::game_loop::items::cursed_weapon::is_cursed_item(world, g.item_id) {
+        crate::game_loop::helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1,
+            &[SmParam::ItemName(g.item_id)],
+        );
+        return;
+    }
     // `FortSiegeManager.isCombat`: a pet never lifts a Combat Flag.
     if crate::game_loop::siege::combat_flag::is_combat(g.item_id) {
+        return;
+    }
+    // `getDropProtection().tryPickUp(pet)` asks with the owner.
+    if !crate::game_loop::items::ground_items::try_pick_up(world, &g, owner_oid) {
+        crate::game_loop::helpers::send_action_failed(world, client_id);
+        crate::game_loop::helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1,
+            &[SmParam::ItemName(g.item_id)],
+        );
+        return;
+    }
+    let party = world
+        .objects
+        .get_component::<crate::model::components::social::PartyRef>(&owner_oid)
+        .map(|r| r.0);
+    let finders_keepers = |world: &World| {
+        party.is_none_or(|pid| {
+            world
+                .parties
+                .get(&pid)
+                .is_some_and(|p| p.distribution == crate::model::party::LootRule::FindersKeepers)
+        })
+    };
+    if finders_keepers(world)
+        && !crate::game_loop::stats::weight::validate_capacity_item(world, owner_oid, g.item_id)
+    {
+        crate::game_loop::helpers::send_action_failed(world, client_id);
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOUR_PET_CANNOT_CARRY_ANY_MORE_ITEMS,
+        );
         return;
     }
     // Loot protection, measured against the owner exactly as Java does.
@@ -549,46 +611,78 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
             world, owner_oid, g.owner_id,
         )
     {
+        let sm = if g.item_id == crate::data::item_data::ADENA_ID {
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1_ADENA,
+                &[SmParam::Long(g.count)],
+            )
+        } else if g.count > 1 {
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S2_S1_S,
+                &[SmParam::ItemName(g.item_id), SmParam::Long(g.count)],
+            )
+        } else {
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1,
+                &[SmParam::ItemName(g.item_id)],
+            )
+        };
         crate::game_loop::helpers::send_action_failed(world, client_id);
-        crate::game_loop::helpers::send_sm_to_client(
-            world,
-            client_id,
-            server_packets::sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1,
-            &[server_packets::SmParam::ItemName(g.item_id)],
-        );
+        crate::game_loop::helpers::send_to_client(world, client_id, sm);
         return;
     }
-    // `_inventory.validateCapacity(target)` — the pet's own bag, not the
-    // owner's, and its own refusal message.
-    if !pet_inventory_has_room(world, owner_oid, g.item_id) {
-        crate::game_loop::helpers::send_action_failed(world, client_id);
-        crate::game_loop::helpers::send_sm_bare_to_client(
-            world,
-            client_id,
-            server_packets::sm_ids::YOUR_PET_CANNOT_CARRY_ANY_MORE_ITEMS,
-        );
+    crate::game_loop::items::ground_items::pickup_me(world, pet_oid, item_oid);
+
+    let herb = world
+        .data
+        .item_data
+        .get(g.item_id)
+        .is_some_and(|t| t.ex_immediate_effect);
+    if herb {
+        crate::game_loop::items::etc_item::use_picked_herb(world, pet_oid, g.item_id);
+        super::lifetime::on_status_update(world, pet_oid);
         return;
     }
-    let Some(region) = position::region_cell_of(world, item_oid) else {
-        return;
+    let sm = if g.item_id == crate::data::item_data::ADENA_ID {
+        server_packets::system_message_with(
+            sm_ids::YOUR_GUARDIAN_HAS_PICKED_UP_S1_ADENA,
+            &[SmParam::Long(g.count)],
+        )
+    } else if g.enchant > 0 {
+        server_packets::system_message_with(
+            sm_ids::YOUR_GUARDIAN_HAS_PICKED_UP_S1_S2,
+            &[SmParam::Int(g.enchant), SmParam::ItemName(g.item_id)],
+        )
+    } else if g.count > 1 {
+        server_packets::system_message_with(
+            sm_ids::YOUR_GUARDIAN_HAS_PICKED_UP_S1_X_S2,
+            &[SmParam::Long(g.count), SmParam::ItemName(g.item_id)],
+        )
+    } else {
+        server_packets::system_message_with(
+            sm_ids::YOUR_GUARDIAN_HAS_PICKED_UP_S1,
+            &[SmParam::ItemName(g.item_id)],
+        )
     };
-    crate::game_loop::items::ground_items::despawn_ground_item(world, item_oid, region);
-    let World { data, objects, .. } = world;
-    let Some(oid) = objects
-        .get_component::<crate::model::inventory::PetInventory>(&owner_oid)
-        .map(|_| item_oid)
-    else {
-        return;
-    };
-    if let Some(pi) = objects.get_component_mut::<crate::model::inventory::PetInventory>(&owner_oid)
-    {
-        pi.0.add_item(&data.item_data, oid, g.item_id, g.count);
+    crate::game_loop::helpers::send_to_client(world, client_id, sm);
+    // "If owner is in party and it is not finders keepers, distribute the
+    // item instead of stealing it."
+    match party {
+        Some(pid) if !finders_keepers(world) => crate::game_loop::party::distribute_picked_item(
+            world, pid, owner_oid, g.item_id, g.count, g.enchant,
+        ),
+        _ => {
+            if inventory::add_ground_item(world, owner_oid, g.item_id, g.count, g.enchant).is_some()
+            {
+                send_pet_item_list(world, owner_oid);
+            }
+        }
     }
-    send_pet_item_list(world, owner_oid);
 }
 
-/// `PetInventory.validateCapacity` — a stackable the pet already holds needs
-/// no new slot; anything else does.
+/// `PetInventory.validateCapacity(Item)`: a slot unless the pet already holds
+/// a stack of it, and a herb never needs one; measured against
+/// `Pet.getInventoryLimit()` (`MaximumSlotsForPet`).
 pub(crate) fn pet_inventory_has_room(world: &World, owner_oid: i32, item_id: i32) -> bool {
     let Some(pi) = world
         .objects
@@ -596,15 +690,13 @@ pub(crate) fn pet_inventory_has_room(world: &World, owner_oid: i32, item_id: i32
     else {
         return false;
     };
-    let stackable = world
+    let (stackable, herb) = world
         .data
         .item_data
         .get(item_id)
-        .is_some_and(|t| t.is_stackable);
-    if stackable && pi.0.count_of(item_id) > 0 {
-        return true;
-    }
-    pi.0.items().len() < world.cfg.npc.inventory_maximum_pet
+        .map_or((false, false), |t| (t.is_stackable, t.ex_immediate_effect));
+    let slots = usize::from(!(stackable && pi.0.count_of(item_id) > 0) && !herb);
+    pi.0.items().len() + slots <= world.cfg.npc.inventory_maximum_pet
 }
 
 /// `PetInventory.restore`'s validation pass: strip the equipped items whose

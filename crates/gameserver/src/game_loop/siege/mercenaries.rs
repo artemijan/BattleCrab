@@ -298,6 +298,28 @@ pub(super) fn spawn_hired(world: &mut World, castle_id: i32) {
     super::spawn_siege_npcs(world, castle_id, &spawns);
 }
 
+/// `SiegeGuardManager.removeTicket(item)`, from `Item.pickupMe`: a posting
+/// ticket picked up off castle ground undoes that posting, its row matched
+/// by npc id and the ticket's position.
+pub(crate) fn remove_ticket(world: &mut World, ticket_oid: i32, x: i32, y: i32, z: i32) {
+    let mut removed = None;
+    for list in world.mercenaries.values_mut() {
+        if let Some(i) = list.iter().position(|m| m.ticket_oid == ticket_oid) {
+            removed = Some(list.remove(i));
+            break;
+        }
+    }
+    let Some(m) = removed else {
+        return;
+    };
+    let _ = world.db.send(DbCommand::RemoveHiredSiegeGuard {
+        npc_id: m.npc_id,
+        x,
+        y,
+        z,
+    });
+}
+
 /// `SiegeGuardManager.deleteTickets` + `removeSiegeGuards` — every posting for
 /// this castle is undone, which is what a change of ownership does.
 pub(crate) fn clear_castle(world: &mut World, castle_id: i32) {

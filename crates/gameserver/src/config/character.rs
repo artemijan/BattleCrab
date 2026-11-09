@@ -581,9 +581,9 @@ pub struct CharacterConfig {
     pub auto_loot_item_ids: std::collections::HashSet<i32>,
     /// `AutoLootSlotLimit` — **True**, which reduces
     /// `PlayerInventory.validateCapacity` to "quest items against the quest
-    /// limit, everything else against the normal one" — what the port already
-    /// does. The `False` branch is Java's quirk of checking a zero-slot add
-    /// against the *quest* limit.
+    /// limit, everything else against the normal one". The `False` branch is
+    /// Java's quirk of checking a zero-slot add against the *quest* limit,
+    /// ported in `stats::weight::validate_capacity_for`.
     pub auto_loot_slot_limit: bool,
 
     /// `MaximumPlayerLevel` (dist **80**), **stored the way Java stores it**:

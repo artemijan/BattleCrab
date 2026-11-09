@@ -716,6 +716,113 @@ fn use_elixir(world: &mut World, client_id: u32, object_id: i32, item_object_id:
     false
 }
 
+/// `ItemSkillsTemplate.onItemUse(playable, item, false)` for a herb lifted off
+/// the ground (`hasExImmediateEffect`) by a player or a pet: every skill that
+/// passes its condition, reuse and disabled checks fires through
+/// `triggerCast`. What would reach a pet's client goes to its owner. `true`
+/// when a skill fired.
+///
+/// Kept from Java:
+/// - a pet refuses an untradable herb with 544, and the caller destroys it
+///   anyway;
+/// - a herb whose handler consumes (`checkConsume`) asks the playable to
+///   destroy an item that is no longer in any inventory, which fails with
+///   `INCORRECT_ITEM_COUNT_2`.
+///
+/// `checkReuse(playable, null, item)` is not ported: no herb on this dist has
+/// an item reuse delay.
+pub(crate) fn use_picked_herb(world: &mut World, playable: i32, item_id: i32) -> bool {
+    use crate::model::skill::target::TargetType;
+    let is_pet = crate::game_loop::servitor::is_pet(world, playable);
+    let owner = if is_pet {
+        crate::game_loop::servitor::owner_of(world, playable).unwrap_or(0)
+    } else {
+        playable
+    };
+    let Some(client_id) = helpers::client_for_player(world, owner) else {
+        return false;
+    };
+    let Some(t) = world.data.item_data.get(item_id) else {
+        return false;
+    };
+    let (skills_list, tradable, default_action, immediate_effect, item_potion) = (
+        t.item_skills.clone(),
+        t.trade_flags.tradable,
+        t.default_action,
+        t.immediate_effect,
+        matches!(
+            t.etc_item_type,
+            crate::data::item_data::kinds::EtcItemType::Potion
+                | crate::data::item_data::kinds::EtcItemType::Elixir
+                | crate::data::item_data::kinds::EtcItemType::Scroll
+        ),
+    );
+    if is_pet && !tradable {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::THIS_ITEM_CANNOT_BE_TRANSFERRED_TO_A_GUARDIAN,
+        );
+        return false;
+    }
+    if skills_list.is_empty() {
+        return false;
+    }
+    let mut has_consume_skill = false;
+    let mut successful = false;
+    for (skill_id, level) in skills_list {
+        let Some(skill) = skills::skill_by_id(world, skill_id, level) else {
+            continue;
+        };
+        if skill.item_consume_id > 0 {
+            has_consume_skill = true;
+        }
+        let selected = crate::game_loop::combat::target::current(world, playable).unwrap_or(0);
+        if let Err(refusal) = skills::conditions::check_cast(world, playable, &skill, selected) {
+            skills::conditions::send_refusal_lines(
+                world, client_id, playable, &skill, selected, &refusal,
+            );
+            continue;
+        }
+        if !skills::cast::check_skill_reuse(world, client_id, playable, &skill) {
+            continue;
+        }
+        if skills::cast::is_skill_disabled(world, playable, &skill) {
+            continue;
+        }
+        if !item_potion
+            && world
+                .objects
+                .has_component::<crate::model::components::combat::Casting>(&playable)
+        {
+            continue;
+        }
+        if is_pet {
+            helpers::send_sm_to_client(
+                world,
+                client_id,
+                sm_ids::YOUR_PET_USES_S1,
+                &[SmParam::SkillName {
+                    id: skill.id,
+                    level: skill.level,
+                }],
+            );
+        }
+        // `triggerCast(playable, OTHERS ? playable.getTarget() : null, …)`.
+        let queue = if skill.target_type == TargetType::Others && selected != 0 {
+            selected
+        } else {
+            playable
+        };
+        skills::cast::trigger_cast_at_own_target(world, playable, queue, skill);
+        successful = true;
+    }
+    if successful && check_consume(default_action, has_consume_skill, immediate_effect) {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::INCORRECT_ITEM_COUNT_2);
+    }
+    successful
+}
+
 /// Port of `ItemSkillsTemplate.checkConsume`: whether the *item handler* is
 /// the one that destroys the item.
 fn check_consume(

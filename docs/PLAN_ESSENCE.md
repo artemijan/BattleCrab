@@ -7077,6 +7077,62 @@ re-runs the census line it closes):
        rule; the Guardian messages, the owner's capacity check, herbs
        through the item handler, the cursed-weapon refusal). The port still
        drops it in the pet's bag.
+   - 10c-1c. Done (E13.10c-1c, 2026-11-09). Picking up, for the player and
+     the pet.
+     - `DropProtection`: `protect(creature)` holds a ground item for that
+       creature or its party for 15 s, separately from the loot owner.
+       `Npc.dropItem` sets it on every NPC ground drop (death drops for the
+       looter, the fake player's, quest and event drops), and so does the
+       over-capacity drop below. `tryPickUp` gates both pickups; the pet asks
+       with its owner.
+     - `Item.pickupMe` is one routine: the `MaintainEnchantment` multisell
+       closes, `GetItem` from the picker, a mercenary ticket's posting is
+       undone (row matched by npc id and the ticket's position), the item
+       leaves the world, a player's pickup reaches the scripts. The cursed
+       weapon and fake player paths use it instead of their own copies.
+     - `Player.doPickupItem` in Java's order: alike-dead, the open trade
+       (149), `ActionFailed` and `StopMove`, drop protection (56), the room
+       check while finders keepers or solo (129), invulnerable non-GM (56),
+       the loot owner, the combat flag. Then a herb is used on the spot, a
+       cursed weapon or combat flag activates, a weapon or armour is
+       announced to onlookers ("Attention", 1533/1534), and the item goes
+       through the party's distribution, `addAdena`, or `addItem`.
+     - `Player.addItem(Item)`: Java's "obtained" lines (count, then enchant),
+       and the over-capacity drop (within 25, protected, "You have dropped").
+       `Player.addAdena`: the `MaxAdena` cap, its failure and limit lines,
+       the item list when the add created the line.
+     - `Party.getActualLooter`: random and by-turn members must have room for
+       the item (`validateCapacityByItemId`) and stand within `AltPartyRange`
+       of the dead NPC in 3D with collision radii; `distributeAdena` hands out
+       the remainder from a random member. The auto-loot path, the sweep's
+       looter (the old `spoil_looter` copy is gone) and the new
+       `distributeItem(player, Item)` share them.
+     - `PlayerInventory.validateCapacity(slots, questItem)` with Java's
+       precedence quirk, `validateCapacity(Item)` and
+       `validateCapacityByItemId`.
+     - `ItemSkillsTemplate.onItemUse` for a picked-up herb, by a player or a
+       pet: condition, reuse, disabled, casting, "Your guardian is using"
+       for a pet, `triggerCast`. Kept from Java: a pet refuses an untradable
+       herb with 544 and the herb is destroyed anyway; a consuming herb
+       fails its destroy with 351.
+     - `Pet.doPickupItem` (Essence): the cursed-weapon refusal, drop
+       protection and loot owner asked with the owner, the owner's room
+       (545), the Guardian lines (1020-1023), then the owner's party
+       distribution under a non-finders-keepers rule or the owner's
+       inventory, and the unchanged `PetItemList` (kept from Java). A herb is
+       used by the pet, then `broadcastStatusUpdate`.
+     - `RequestGiveItemToPet` in Java's order: item request, karma, store
+       ("You cannot give items while trading."), the overcount punishment,
+       augmented, hero/undroppable/undestroyable/untradable (544), dead pet
+       (590), the pet's slots (545, `MaximumSlotsForPet`, herbs need none),
+       the pet's weight (546), then `checkItemManipulation`'s silent
+       refusals. The item moves by object id. `Creature.getMaxLoad` now
+       covers a pet (CON from its template).
+     - One `is_pet` replaces two private copies.
+     - Next: 10c-1d, `Player.addItem(itemId)` — the auto-loot herbs
+       (`triggerCast` instead of the bag), the SWEEP/QUEST message variants,
+       the sweep's party path (`distributeItem(…, spoil = true, …)` with the
+       sweeper lines and the adena split).
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

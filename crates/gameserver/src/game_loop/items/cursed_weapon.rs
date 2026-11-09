@@ -29,8 +29,7 @@ use crate::world::World;
 
 use crate::game_loop::admin::cursed_weapons::{activate, end_of_life, idx_by_item};
 use crate::game_loop::character::inventory;
-use crate::game_loop::items::ground_items::{DropSource, despawn_ground_item, spawn_ground_item};
-use crate::game_loop::net::broadcast;
+use crate::game_loop::items::ground_items::{DropSource, spawn_ground_item};
 use crate::game_loop::npc::npc_template;
 use commons::util::now_millis;
 
@@ -152,29 +151,20 @@ pub(crate) fn is_dropped_cursed(world: &World, item_id: i32) -> bool {
     idx_by_item(world, item_id).is_some_and(|i| world.cursed_weapons[i].is_dropped)
 }
 
-/// `CursedWeaponsManager.activate(player, item)` for a picked-up drop: the
-/// pickup animation, despawn, then either curse an un-cursed picker (the common
-/// case) or silently consume the weapon if the picker already wields one.
+/// `CursedWeaponsManager.activate(player, item)` for a picked-up drop:
+/// `pickupMe`, then either curse an un-cursed picker (the common case) or
+/// silently consume the weapon if the picker already wields one.
 pub(crate) fn try_pickup(
     world: &mut World,
     client_id: u32,
     player_oid: i32,
     item_oid: i32,
-    region: crate::world::Region,
     item_id: i32,
-    pos: Position,
 ) {
     let Some(idx) = idx_by_item(world, item_id) else {
         return;
     };
-
-    // Pickup animation to nearby, then remove the ground item.
-    broadcast::broadcast_near_region(
-        world,
-        region,
-        &server_packets::get_item(player_oid, item_oid, pos.x, pos.y, pos.z),
-    );
-    despawn_ground_item(world, item_oid, region);
+    crate::game_loop::items::ground_items::pickup_me(world, player_oid, item_oid);
     {
         let cw = &mut world.cursed_weapons[idx];
         cw.is_dropped = false;

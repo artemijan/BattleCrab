@@ -254,69 +254,153 @@ fn apply_food_skill(world: &mut World, pet_oid: i32, skill_id: i32, skill_level:
 /// the pet's. This is how food reaches the pet at all: Java's `PetFood` handler
 /// refuses an unmounted *player*, so the owner cannot eat it on the pet's
 /// behalf.
+///
+/// Java's gates in order (the transaction flood protector runs at
+/// dispatch), then `Player.transferItem` into the pet's
+/// bag: the owner's update (modified while some is left, removed
+/// otherwise) and `PetItemList`.
+///
+/// `checkItemManipulation` refuses silently: a non-stackable count above 1,
+/// the summoned pet's own collar, the ridden mount's collar, and an augmented
+/// item mid-cast. (`isProcessingItem` has no state in the port.) Removing a
+/// worn item takes it off first, as `Inventory.removeItem` does.
 pub(crate) fn handle_give_item_to_pet(world: &mut World, client_id: u32, body: &[u8]) {
+    use crate::network::server_packets::sm_ids;
     let Some((object_id, amount)) = read_oid_and_count(body) else {
         return;
     };
     let Some(owner) = player_for_client(world, client_id) else {
         return;
     };
-    if amount <= 0 || pet_of(world, owner).is_none() {
+    let Some(pet) = pet_of(world, owner) else {
+        return;
+    };
+    if amount <= 0 {
         return;
     }
-    // Java refuses to hand over equipped gear or a quest item.
-    let Some((item_id, held)) = world
+    if crate::game_loop::helpers::has_item_request(world, owner) {
+        return;
+    }
+    // Alt game - Karma punishment.
+    let reputation = world
+        .objects
+        .get_component::<crate::model::Player>(&owner)
+        .map_or(0, |p| p.reputation);
+    if !world.cfg.character.alt_karma_player_can_trade && reputation < 0 {
+        return;
+    }
+    if crate::game_loop::helpers::is_in_store_mode(world, owner) {
+        crate::game_loop::helpers::send_message(
+            world,
+            client_id,
+            "You cannot give items while trading.",
+        );
+        return;
+    }
+    let Some(item) = world
         .objects
         .get_component::<crate::model::inventory::Inventory>(&owner)
-        .and_then(|inv| inv.by_object_id(object_id).map(|i| (i.item_id, i.count)))
+        .and_then(|inv| inv.by_object_id(object_id).copied())
     else {
         return;
     };
-    if world
-        .objects
-        .get_component::<crate::model::inventory::Inventory>(&owner)
-        .is_some_and(|inv| inv.paperdoll_slot_of(object_id).is_some())
-    {
-        return;
-    }
-    if world
-        .data
-        .item_data
-        .get(item_id)
-        .is_some_and(|t| t.is_quest_item)
-    {
-        return;
-    }
-    // The collar itself must not go into the pet it summons — Java blocks it,
-    // and it would otherwise be unreachable when the pet is unsummoned.
-    if world.data.pet_data.is_pet_collar(item_id) {
-        return;
-    }
-    // Java: asking for more than the stack holds punishes.
-    if amount > held {
+    if amount > item.count {
         crate::game_loop::moderation::punishment::illegal_action(
             world,
             owner,
             &format!(
-                "RequestGiveItemToPet: player {owner} tried to give item with oid {object_id} to pet but has invalid count {amount} item count: {held}"
+                "RequestGiveItemToPet: player {owner} tried to give item with oid {object_id} to pet but has invalid count {amount} item count: {}",
+                item.count
             ),
         );
         return;
     }
-    let count = amount.min(held);
-    let changes = world
+    if item.is_augmented() {
+        return;
+    }
+    let Some(t) = world.data.item_data.get(item.item_id) else {
+        return;
+    };
+    let dropable = item.is_dropable(
+        t,
+        world.cfg.transmog.enabled,
+        world.cfg.character.alt_allow_augment_trade,
+        false,
+    );
+    if t.is_hero_item() || !dropable || !t.is_destroyable() || !t.trade_flags.tradable {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::THIS_ITEM_CANNOT_BE_TRANSFERRED_TO_A_GUARDIAN,
+        );
+        return;
+    }
+    if is_dead(world, pet) {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_CANNOT_TRANSFER_AN_ITEM_TO_A_DEAD_GUARDIAN,
+        );
+        return;
+    }
+    if !super::pet::pet_inventory_has_room(world, owner, item.item_id) {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOUR_PET_CANNOT_CARRY_ANY_MORE_ITEMS,
+        );
+        return;
+    }
+    // `PetInventory.validateWeight(item, count)` against the pet's own load.
+    let pet_load = world
         .objects
-        .get_component_mut::<crate::model::inventory::Inventory>(&owner)
-        .map(|inv| inv.remove_item(item_id, count))
-        .unwrap_or_default();
+        .get_component::<crate::model::inventory::PetInventory>(&owner)
+        .map_or(0, |pi| {
+            crate::game_loop::stats::weight::total_load(&pi.0, &world.data)
+        });
+    let added_weight = amount * i64::from(t.weight);
+    if pet_load + added_weight > i64::from(crate::game_loop::stats::weight::max_load(world, pet)) {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::THE_GUARDIAN_S_INVENTORY_IS_FULL,
+        );
+        return;
+    }
+    // `checkItemManipulation`.
+    let stackable = t.is_stackable;
+    let pet_collar = world
+        .objects
+        .get_component::<crate::model::components::summons::PetOf>(&pet)
+        .map_or(0, |p| p.collar_object_id);
+    let mount_collar = world
+        .objects
+        .get_component::<crate::model::Player>(&owner)
+        .map_or(0, |p| p.mount_collar_object_id);
+    let casting = world
+        .objects
+        .has_component::<crate::model::components::combat::Casting>(&owner);
+    if (amount > 1 && !stackable)
+        || object_id == pet_collar
+        || object_id == mount_collar
+        || (item.is_augmented() && casting)
+    {
+        tracing::warn!("Invalid item transfer request: pet --> {owner}");
+        return;
+    }
+    crate::game_loop::items::unequip_if_worn(world, client_id, owner, object_id);
+    let Some(change) = inventory::remove_inventory_item_change(world, owner, object_id, amount)
+    else {
+        return;
+    };
     let Some(next_oid) = world.alloc_object_id() else {
         return;
     };
     let World { data, objects, .. } = world;
     if let Some(pi) = objects.get_component_mut::<crate::model::inventory::PetInventory>(&owner) {
-        pi.0.add_item(&data.item_data, next_oid, item_id, count);
+        pi.0.add_item(&data.item_data, next_oid, item.item_id, amount);
     }
-    inventory::send_inventory_update(world, owner, changes);
+    inventory::send_inventory_update(world, owner, vec![change]);
     send_pet_item_list(world, owner);
 }
 

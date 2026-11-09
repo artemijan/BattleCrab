@@ -228,6 +228,49 @@ fn food_transfers_to_the_pet_and_back() {
     );
 }
 
+/// `RequestGiveItemToPet` refuses a dead pet with 590 and leaves the food
+/// with the owner.
+#[test]
+fn nothing_goes_to_a_dead_pet() {
+    let (mut world, _db, _l) = servitor_world();
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let collar = give_collar(&mut world);
+    register_food(&mut world, 100);
+    park_collar(&mut world, collar);
+    let pet_oid = summon_pet(&mut world, OWNER).unwrap();
+    world
+        .objects
+        .get_component_mut::<Vitals>(&pet_oid)
+        .unwrap()
+        .dead = true;
+    let food_oid = {
+        let World { data, objects, .. } = &mut world;
+        objects
+            .get_component_mut::<Inventory>(&OWNER)
+            .unwrap()
+            .add_item(&data.item_data, 7_300_001, WOLF_FOOD, 5)
+    };
+    drain(&mut rx);
+
+    let mut body = Vec::new();
+    body.extend_from_slice(&food_oid.to_le_bytes());
+    body.extend_from_slice(&3i64.to_le_bytes());
+    crate::game_loop::servitor::handle_give_item_to_pet(&mut world, CID, &body);
+
+    assert!(has_sm(
+        &drain(&mut rx),
+        crate::network::server_packets::sm_ids::YOU_CANNOT_TRANSFER_AN_ITEM_TO_A_DEAD_GUARDIAN
+    ));
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Inventory>(&OWNER)
+            .unwrap()
+            .count_of(WOLF_FOOD),
+        5
+    );
+}
+
 /// Manual feeding through the pet window, and the refusal for anything the
 /// species does not eat.
 #[test]

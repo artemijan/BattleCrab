@@ -1272,12 +1272,6 @@ fn targeted_summon(world: &World, object_id: i32) -> Option<(i32, i32)> {
     Some((target, owner))
 }
 
-fn is_pet(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .has_component::<components::summons::PetOf>(&oid)
-}
-
 /// `//summon_info` — `petinfo.htm`.
 pub(super) fn admin_summon_info(world: &mut World, client_id: u32, object_id: i32) {
     let Some((summon, owner)) = targeted_summon(world, object_id) else {
@@ -1386,8 +1380,8 @@ pub(super) fn admin_unsummon(world: &mut World, client_id: u32, object_id: i32) 
 
 /// `//summon_setlvl <level>` — the pet's exp moved to the level's floor.
 pub(super) fn admin_summon_setlvl(world: &mut World, client_id: u32, object_id: i32, full: &str) {
-    let Some((pet, owner)) =
-        targeted_summon(world, object_id).filter(|(oid, _)| is_pet(world, *oid))
+    let Some((pet, owner)) = targeted_summon(world, object_id)
+        .filter(|(oid, _)| crate::game_loop::servitor::is_pet(world, *oid))
     else {
         send_sys_message(world, client_id, "Usable only with Pets");
         return;
@@ -1420,10 +1414,11 @@ pub(super) fn admin_summon_setlvl(world: &mut World, client_id: u32, object_id: 
 /// (`World.getPet`) and nothing else is tried; no number, the target.
 pub(super) fn admin_show_pet_inv(world: &mut World, client_id: u32, object_id: i32, full: &str) {
     let target = match int_at(full, 19) {
-        Some(owner) => servitor::servitor_of(world, owner).filter(|oid| is_pet(world, *oid)),
+        Some(owner) => servitor::servitor_of(world, owner)
+            .filter(|oid| crate::game_loop::servitor::is_pet(world, *oid)),
         None => target::current(world, object_id),
     };
-    let Some(pet) = target.filter(|oid| is_pet(world, *oid)) else {
+    let Some(pet) = target.filter(|oid| crate::game_loop::servitor::is_pet(world, *oid)) else {
         send_sys_message(world, client_id, "Usable only with Pets");
         return;
     };

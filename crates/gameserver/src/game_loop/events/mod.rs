@@ -239,4 +239,6 @@ pub(crate) fn npc_drop_item(
     if !world.cfg.character.auto_loot || event_monster_drop {
         crate::game_loop::items::ground_items::reserve_for(world, ground, player, 150);
     }
+    // `item.getDropProtection().protect(creature)`.
+    crate::game_loop::items::ground_items::protect(world, ground, player);
 }

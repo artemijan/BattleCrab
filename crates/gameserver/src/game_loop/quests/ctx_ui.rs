@@ -266,7 +266,7 @@ impl<'w> QuestCtx<'w> {
             return;
         };
         let npc = self.npc;
-        crate::game_loop::items::ground_items::spawn_ground_item(
+        let ground = crate::game_loop::items::ground_items::spawn_ground_item(
             self.world,
             item_id,
             count,
@@ -277,6 +277,8 @@ impl<'w> QuestCtx<'w> {
             npc,
             crate::game_loop::items::ground_items::DropSource::Npc,
         );
+        // `item.getDropProtection().protect(killer)`.
+        crate::game_loop::items::ground_items::protect(self.world, ground, self.player);
     }
 
     /// Ground items of `item_id` within `radius` (2D) of the involved NPC

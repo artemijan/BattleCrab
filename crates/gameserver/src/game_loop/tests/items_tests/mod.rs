@@ -15,6 +15,7 @@ mod item_reuse;
 mod item_skills;
 mod lists;
 mod multi_enchant;
+mod pickup;
 mod prob_lists;
 mod session;
 mod shots;

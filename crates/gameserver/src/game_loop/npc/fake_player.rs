@@ -784,17 +784,7 @@ pub(crate) fn think_active(world: &mut World, npc_oid: i32, aggro_range: i32) {
                 );
             } else {
                 pop(world);
-                // `Item.pickupMe(npc)`.
-                let region = crate::game_loop::space::position::region_cell_of(world, item_oid)
-                    .unwrap_or_else(|| crate::world::region_of(item_pos.x, item_pos.y, item_pos.z));
-                crate::game_loop::net::broadcast::broadcast_near_region(
-                    world,
-                    region,
-                    &server_packets::get_item(
-                        npc_oid, item_oid, item_pos.x, item_pos.y, item_pos.z,
-                    ),
-                );
-                crate::game_loop::items::ground_items::despawn_ground_item(world, item_oid, region);
+                crate::game_loop::items::ground_items::pickup_me(world, npc_oid, item_oid);
                 let herb_skills = world
                     .data
                     .item_data

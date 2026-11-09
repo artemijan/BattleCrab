@@ -557,6 +557,200 @@ pub(crate) fn give_item_with_earned_message_enchanted(
     added.iter().map(|&(oid, _)| oid).collect()
 }
 
+/// `PlayerInventory.addItem(process, Item, actor, reference)` for an item
+/// coming off the ground: stack or create (the enchant carried across, since
+/// the port mints a fresh instance), then the actor's `InventoryUpdate`.
+/// Returns the inventory line and whether it is a new one.
+pub(crate) fn add_ground_item(
+    world: &mut World,
+    player: i32,
+    item_id: i32,
+    count: i64,
+    enchant: i32,
+) -> Option<(i32, bool)> {
+    let added = add_inventory_item_tracked(world, player, item_id, count)?;
+    if enchant != 0
+        && let Some(inv) = world.objects.get_component_mut::<Inventory>(&player)
+    {
+        for &(oid, _) in &added {
+            inv.set_enchant_level(oid, enchant);
+        }
+    }
+    let changes = added_changes(world, player, &added);
+    send_inventory_update(world, player, changes);
+    added.first().copied()
+}
+
+/// `Player.addItem(process, Item, reference, sendMessage)`: the "obtained"
+/// line, the add, and the over-capacity drop: a non-GM whose inventory is now
+/// past its limit drops a droppable line it did not already hold, with
+/// protection. Returns the inventory line.
+///
+/// Kept from Java: the over-capacity test is `validateCapacity(0, quest)`,
+/// which `AutoLootSlotLimit = True` turns into "already over the limit".
+pub(crate) fn add_picked_item(
+    world: &mut World,
+    player: i32,
+    item_id: i32,
+    count: i64,
+    enchant: i32,
+    send_message: bool,
+) -> Option<i32> {
+    if count <= 0 {
+        return None;
+    }
+    if send_message && let Some(client_id) = client_for_player(world, player) {
+        let sm = if count > 1 {
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_OBTAINED_S1_X_S2,
+                &[SmParam::ItemName(item_id), SmParam::Long(count)],
+            )
+        } else if enchant > 0 {
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_OBTAINED_S1_S2,
+                &[SmParam::Int(enchant), SmParam::ItemName(item_id)],
+            )
+        } else {
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_OBTAINED_S1,
+                &[SmParam::ItemName(item_id)],
+            )
+        };
+        send_to_client(world, client_id, sm);
+    }
+    let (oid, is_new) = add_ground_item(world, player, item_id, count, enchant)?;
+    let is_gm = world
+        .objects
+        .get_component::<model::Player>(&player)
+        .is_some_and(|p| p.is_gm(&world.data));
+    let Some(t) = world.data.item_data.get(item_id) else {
+        return Some(oid);
+    };
+    let dropable = world
+        .objects
+        .get_component::<Inventory>(&player)
+        .and_then(|inv| inv.by_object_id(oid))
+        .is_some_and(|it| {
+            it.is_dropable(
+                t,
+                world.cfg.transmog.enabled,
+                world.cfg.character.alt_allow_augment_trade,
+                false,
+            )
+        });
+    if !is_gm
+        && !crate::game_loop::stats::weight::validate_capacity_for(
+            world,
+            player,
+            0,
+            t.is_quest_item,
+        )
+        && dropable
+        && (!t.is_stackable || is_new)
+    {
+        drop_item_at_feet(world, player, oid);
+        return None;
+    }
+    Some(oid)
+}
+
+/// `Player.dropItem(DROP, item, null, true, true)`: the whole line onto the
+/// ground within 25 of the player, 20 up, protected for them; the update and
+/// "You have dropped".
+fn drop_item_at_feet(world: &mut World, player: i32, oid: i32) {
+    let Some(pos) = crate::game_loop::space::position::maybe_position(world, player) else {
+        return;
+    };
+    let Some((item_id, count, enchant)) = world
+        .objects
+        .get_component::<Inventory>(&player)
+        .and_then(|inv| inv.by_object_id(oid))
+        .map(|it| (it.item_id, it.count, it.enchant_level))
+    else {
+        return;
+    };
+    let Some(change) = remove_inventory_item_change(world, player, oid, count) else {
+        return;
+    };
+    let x = pos.x + world.roll(50) - 25;
+    let y = pos.y + world.roll(50) - 25;
+    let ground = crate::game_loop::items::ground_items::spawn_ground_item(
+        world,
+        item_id,
+        count,
+        enchant,
+        x,
+        y,
+        pos.z + 20,
+        player,
+        crate::game_loop::items::ground_items::DropSource::Player,
+    );
+    crate::game_loop::items::ground_items::protect(world, ground, player);
+    send_inventory_update(world, player, vec![change]);
+    if let Some(client_id) = client_for_player(world, player) {
+        send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_HAVE_DROPPED_S1,
+            &[SmParam::ItemName(item_id)],
+        );
+    }
+}
+
+/// `Player.addAdena(process, count, reference, sendMessage)`: capped at
+/// `MaxAdena`, the "obtained" (or "failed to acquire") line, then the
+/// adena line's update, or the whole item list when the add created it.
+pub(crate) fn add_adena(world: &mut World, player: i32, count: i64, send_message: bool) {
+    let amount_to_add = count;
+    let limit_remaining = world.cfg.character.max_adena - adena(world, player);
+    let count = count.min(limit_remaining);
+    let client_id = client_for_player(world, player);
+    if send_message && let Some(client_id) = client_id {
+        if count == 0 && amount_to_add > 0 {
+            send_sm_to_client(
+                world,
+                client_id,
+                sm_ids::YOU_HAVE_FAILED_TO_ACQUIRE_S1_ADENA,
+                &[SmParam::Long(amount_to_add)],
+            );
+        } else {
+            send_sm_to_client(
+                world,
+                client_id,
+                sm_ids::YOU_HAVE_OBTAINED_S1_ADENA_2,
+                &[SmParam::Long(count)],
+            );
+        }
+    }
+    if count > 0 {
+        let Some(added) = add_inventory_item_tracked(world, player, ADENA_ID, count) else {
+            return;
+        };
+        if count == adena(world, player) {
+            send_inventory_item_list(world, player);
+        } else {
+            let changes = added_changes(world, player, &added)
+                .into_iter()
+                .map(|c| match c {
+                    ItemChange::Added(i) => ItemChange::Modified(i),
+                    other => other,
+                })
+                .collect();
+            send_inventory_update(world, player, changes);
+        }
+    }
+    if send_message
+        && adena(world, player) == world.cfg.character.max_adena
+        && let Some(client_id) = client_id
+    {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_HAVE_EXCEEDED_YOUR_OUT_OF_POCKET_ADENA_LIMIT,
+        );
+    }
+}
+
 /// The game-loop half of `takeItems`: `Inventory::remove_item` + DB deletes/
 /// count updates + `InventoryUpdate` (with removed entries) + quest-tab
 /// refresh.

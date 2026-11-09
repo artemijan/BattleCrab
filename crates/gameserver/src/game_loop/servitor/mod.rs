@@ -140,6 +140,13 @@ pub(crate) fn summon_type(world: &World, summon_oid: i32) -> u8 {
     }
 }
 
+/// `WorldObject.isPet()` — a collar pet, as opposed to a summoner's servitor.
+pub(crate) fn is_pet(world: &World, object_id: i32) -> bool {
+    world
+        .objects
+        .has_component::<crate::model::components::summons::PetOf>(&object_id)
+}
+
 /// The inverse of [`servitor_of`] — given a servitor, who owns it. The owner
 /// link lives on the servitor as `ServitorOf`, which is also what makes Java's
 /// `canStart` (`effected.isSummon()`) expressible: no component, not a

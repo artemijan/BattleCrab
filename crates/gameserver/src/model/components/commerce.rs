@@ -20,6 +20,11 @@ pub struct GroundItem {
     /// Expiry is lazy (checked at pickup) instead of Java's scheduled task.
     pub owner_id: i32,
     pub owner_until_tick: u64,
+    /// Java `Item._dropProtection` (`DropProtection`), a lock separate from
+    /// the owner above: `protect(creature)` holds the item for that creature
+    /// (or its party) for 15 s. `0`/`0` = unprotected; expiry is lazy.
+    pub protect_owner: i32,
+    pub protect_until_tick: u64,
     /// Java `Item._dropTime`, wall-clock ms — **`-1` means protected**, i.e.
     /// never auto-destroyed (`item.setProtected(dropTime == -1)`).
     ///

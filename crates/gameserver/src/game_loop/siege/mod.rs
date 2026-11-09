@@ -31,6 +31,7 @@ pub(crate) mod orc_fortress;
 #[cfg(test)]
 pub(crate) use mercenaries::clear_castle as clear_castle_mercenaries;
 pub(crate) use mercenaries::handle_confirm as handle_mercenary_confirm;
+pub(crate) use mercenaries::remove_ticket as remove_mercenary_ticket;
 pub(crate) use mercenaries::use_ticket as use_mercenary_ticket;
 mod packets;
 mod registration;

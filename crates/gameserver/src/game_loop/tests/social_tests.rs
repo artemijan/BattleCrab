@@ -793,7 +793,7 @@ fn party_loot_split_and_rotation() {
     drain(&mut c_rx);
 
     // Adena: 100 split across the 2 in-range members → 50 each.
-    party::distribute_item(&mut world, party_id, 3001, 57, 100, (0, 0));
+    party::distribute_item(&mut world, party_id, 3001, 57, 100, 3001);
     let count_of = |world: &World, oid: i32| {
         world
             .objects
@@ -817,8 +817,8 @@ fn party_loot_split_and_rotation() {
 
     // BY_TURN: cursor starts at 0 → first item to member index 1 (3002),
     // next wraps past out-of-range 3003 back to 3001.
-    party::distribute_item(&mut world, party_id, 3001, 1234, 1, (0, 0));
-    party::distribute_item(&mut world, party_id, 3001, 1234, 1, (0, 0));
+    party::distribute_item(&mut world, party_id, 3001, 1234, 1, 3001);
+    party::distribute_item(&mut world, party_id, 3001, 1234, 1, 3001);
     let has_item = |world: &World, oid: i32| {
         world
             .objects

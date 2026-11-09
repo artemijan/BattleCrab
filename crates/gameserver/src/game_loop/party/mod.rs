@@ -6,8 +6,6 @@
 
 use crate::game_loop::helpers::send_to_player;
 
-use crate::geo::distance::within_2d_xy;
-
 use crate::model::Player;
 
 use crate::model::components::social::PartyRef;
@@ -146,8 +144,8 @@ pub(crate) use invite::{
 };
 
 pub(crate) use loot::{
-    distribute_item, handle_answer_party_loot_modification, handle_loot_change_timeout,
-    handle_request_party_loot_modification, spoil_looter,
+    actual_looter, distribute_item, distribute_picked_item, handle_answer_party_loot_modification,
+    handle_loot_change_timeout, handle_request_party_loot_modification,
 };
 pub(crate) use membership::{
     LeaveType, add_party_member, handle_request_change_party_leader,
@@ -265,18 +263,4 @@ pub(crate) fn same_party(world: &World, a: i32, b: i32) -> bool {
         (Some(pa), Some(pb)) => pa == pb,
         _ => false,
     }
-}
-
-/// `Party.getActualLooter(sweeper, itemId, spoil=true, corpse)` — who receives
-/// a Sweeper loot item. Solo (or a party rule that doesn't spread spoil) → the
-/// sweeper. `*_INCLUDING_SPOIL` rules pick a random / by-turn member in loot
-/// range of the corpse, falling back to the sweeper when none qualifies.
-/// The party members standing within `range` (2D) of a corpse — Java's
-/// `getPartyMembersInRange` check that gates both spoil and drop distribution.
-fn members_within(world: &World, members: &[i32], corpse: (i32, i32), range: f64) -> Vec<i32> {
-    members
-        .iter()
-        .copied()
-        .filter(|&m| within_2d_xy(world, m, corpse.0, corpse.1, range))
-        .collect()
 }

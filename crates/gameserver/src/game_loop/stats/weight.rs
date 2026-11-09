@@ -49,14 +49,28 @@ pub(crate) fn total_load(inventory: &Inventory, data: &crate::data::GameData) ->
 /// the whole penalty ladder is a ratio against this number, so a hard-coded
 /// 1.0 would put every character permanently overloaded on an operator's
 /// server that raised it.
+///
+/// A pet (Java's `isPlayer() || isPet()`) reads its CON off its template;
+/// anything else carries nothing.
 pub(crate) fn max_load(world: &World, object_id: i32) -> i32 {
-    let Some(base) = world
+    let con = match world
         .objects
         .get_component::<components::stats::BaseStats>(&object_id)
-    else {
-        return 0;
+    {
+        Some(base) => base.con,
+        None if crate::game_loop::servitor::is_pet(world, object_id) => {
+            let Some(t) = world
+                .objects
+                .get_component::<crate::model::npc::Npc>(&object_id)
+                .and_then(|n| world.data.npc_data.get(n.npc_id))
+            else {
+                return 0;
+            };
+            t.base_con
+        }
+        None => return 0,
     };
-    let bonus = world.data.stat_bonus.con_bonus(base.con);
+    let bonus = world.data.stat_bonus.con_bonus(con);
     // Java: `getValue(Stat.WEIGHT_LIMIT, floor(CON bonus × 69000 × config))` —
     // the CON formula is the *base* the stat's add/mul apply to, and Java
     // floors it before the stat pass (G34 S4: Weight Limit 150, Quiver of
@@ -369,15 +383,66 @@ pub(crate) fn validate_weight(world: &World, object_id: i32, added: i64) -> bool
     total_load(inventory, &world.data) + added <= i64::from(max_load(world, object_id))
 }
 
-/// Java `PlayerInventory.validateCapacity(long slots)` — is there room for
-/// `slots` more *non-quest* slots? Every caller in this datapack passes
-/// `questItem = false`, so only that branch is ported.
+/// Java `PlayerInventory.validateCapacity(long slots)` —
+/// `validateCapacity(slots, false)`.
 pub(crate) fn validate_capacity(world: &World, object_id: i32, slots: i64) -> bool {
+    validate_capacity_for(world, object_id, slots, false)
+}
+
+/// Java `PlayerInventory.validateCapacity(long slots, boolean questItem)`.
+///
+/// Kept from Java: the ternary binds looser than the `||`, so a zero-slot add
+/// with `AutoLootSlotLimit` off is measured against the **quest** limit.
+pub(crate) fn validate_capacity_for(
+    world: &World,
+    object_id: i32,
+    slots: i64,
+    quest_item: bool,
+) -> bool {
     let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
         return false;
     };
-    let used = inventory.non_quest_size(&world.data.item_data) as i64;
-    used + slots <= i64::from(inventory_limit(world, object_id))
+    if (slots == 0 && !world.cfg.character.auto_loot_slot_limit) || quest_item {
+        let used = inventory.quest_size(&world.data.item_data) as i64;
+        used + slots <= i64::from(world.cfg.character.inventory_max_quest_items)
+    } else {
+        let used = inventory.non_quest_size(&world.data.item_data) as i64;
+        used + slots <= i64::from(inventory_limit(world, object_id))
+    }
+}
+
+/// Java `PlayerInventory.validateCapacity(Item)` for an item about to be
+/// added: a slot unless it stacks onto one already held, and a herb never
+/// needs one when none is held.
+pub(crate) fn validate_capacity_item(world: &World, object_id: i32, item_id: i32) -> bool {
+    let (stackable, herb, quest) = world
+        .data
+        .item_data
+        .get(item_id)
+        .map_or((false, false, false), |t| {
+            (t.is_stackable, t.ex_immediate_effect, t.is_quest_item)
+        });
+    let held = world
+        .objects
+        .get_component::<Inventory>(&object_id)
+        .map_or(0, |inv| inv.count_of(item_id));
+    let slots = i64::from(!stackable || (held <= 0 && !herb));
+    validate_capacity_for(world, object_id, slots, quest)
+}
+
+/// Java `PlayerInventory.validateCapacityByItemId(itemId)`.
+pub(crate) fn validate_capacity_by_item_id(world: &World, object_id: i32, item_id: i32) -> bool {
+    let (stackable, quest) = world
+        .data
+        .item_data
+        .get(item_id)
+        .map_or((false, false), |t| (t.is_stackable, t.is_quest_item));
+    let held = world
+        .objects
+        .get_component::<Inventory>(&object_id)
+        .is_some_and(|inv| inv.count_of(item_id) > 0);
+    let slots = i64::from(!held || !stackable);
+    validate_capacity_for(world, object_id, slots, quest)
 }
 
 /// The slot cost of adding `count` of `item_id`, as Java counts it when

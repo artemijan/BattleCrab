@@ -7,7 +7,6 @@
 
 use super::LOOT_CHANGE_TIMEOUT_TICKS;
 use super::broadcast_to_party;
-use super::members_within;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::model::components::social::PartyRef;
@@ -144,100 +143,50 @@ pub(super) fn finish_loot_change_inline(party: &mut Party) {
     party.loot_change = None;
 }
 
-pub(crate) fn spoil_looter(world: &mut World, sweeper: i32, corpse: (i32, i32)) -> i32 {
-    let Some(party_id) = world
-        .objects
-        .get_component::<PartyRef>(&sweeper)
-        .map(|r| r.0)
-    else {
-        return sweeper;
-    };
-    let Some((members, rule, last_loot)) = world
-        .parties
-        .get(&party_id)
-        .map(|p| (p.members.clone(), p.distribution, p.item_last_loot))
-    else {
-        return sweeper;
-    };
-    if !rule.includes_spoil() {
-        return sweeper;
-    }
-    let range = world.cfg.character.alt_party_range as f64;
-    let in_range = members_within(world, &members, corpse, range);
-    if in_range.is_empty() {
-        return sweeper;
-    }
-    if rule.is_random() {
-        in_range[world.roll(in_range.len() as i32) as usize]
-    } else {
-        // `getCheckedNextLooter`: advance the cursor over the member list,
-        // skipping out-of-range members.
-        let mut cursor = last_loot;
-        let mut picked = sweeper;
-        for _ in 0..members.len() {
-            cursor = (cursor + 1) % members.len();
-            if in_range.contains(&members[cursor]) {
-                picked = members[cursor];
-                break;
-            }
-        }
-        if let Some(party) = world.parties.get_mut(&party_id) {
-            party.item_last_loot = cursor;
-        }
-        picked
-    }
-}
-
-/// `Party.distributeItem`/`distributeAdena` for an auto-looted drop. The
-/// corpse position gates the in-range member set (`ALT_PARTY_RANGE`).
-pub(crate) fn distribute_item(
+/// `Party.getActualLooter(player, itemId, spoil, target)`: the random and
+/// by-turn rules pick among the members with room for the item and within
+/// `AltPartyRange` of `origin` (3D, collision radii included); spoil only
+/// under the `*_INCLUDING_SPOIL` rules. Nobody eligible, or finders keepers:
+/// `player`.
+pub(crate) fn actual_looter(
     world: &mut World,
     party_id: u32,
-    killer: i32,
+    player: i32,
     item_id: i32,
-    count: i64,
-    corpse: (i32, i32),
-) {
-    const ADENA_ID: i32 = crate::data::item_data::ADENA_ID;
-    let range = world.cfg.character.alt_party_range as f64;
-    let Some((members, rule, last_loot)) = world
+    spoil: bool,
+    origin: i32,
+) -> i32 {
+    let Some((members, rule)) = world
         .parties
         .get(&party_id)
-        .map(|p| (p.members.clone(), p.distribution, p.item_last_loot))
+        .map(|p| (p.members.clone(), p.distribution))
     else {
-        crate::game_loop::death::give_item(world, killer, item_id, count);
-        return;
+        return player;
     };
-    let in_range = members_within(world, &members, corpse, range);
-
-    if item_id == ADENA_ID {
-        // `distributeAdena` — an even split over the in-range members.
-        if in_range.is_empty() {
-            return;
-        }
-        let share = count / in_range.len() as i64;
-        if share > 0 {
-            for m in in_range {
-                crate::game_loop::death::give_item(world, m, item_id, share);
-            }
-        }
-        return;
-    }
-
-    let looter = if rule.is_random() {
-        if in_range.is_empty() {
-            killer
-        } else {
-            in_range[world.roll(in_range.len() as i32) as usize]
-        }
-    } else if rule.is_by_turn() {
-        // `getCheckedNextLooter`: advance the cursor over the member list,
-        // skipping out-of-range members.
-        let mut cursor = last_loot;
+    let range = world.cfg.character.alt_party_range as f64;
+    let eligible = |world: &World, m: i32| {
+        crate::game_loop::stats::weight::validate_capacity_by_item_id(world, m, item_id)
+            && crate::geo::distance::within_3d_collision(world, origin, m, range)
+    };
+    let looter = if rule.is_random() && (!spoil || rule.includes_spoil()) {
+        // `getCheckedRandomMember`.
+        let available: Vec<i32> = members
+            .iter()
+            .copied()
+            .filter(|&m| eligible(world, m))
+            .collect();
+        (!available.is_empty()).then(|| available[world.roll(available.len() as i32) as usize])
+    } else if rule.is_by_turn() && (!spoil || rule.includes_spoil()) {
+        // `getCheckedNextLooter`: advance `_itemLastLoot` once per member,
+        // wrapping to 0, and take the first eligible one.
+        let mut cursor = world.parties.get(&party_id).map_or(0, |p| p.item_last_loot);
         let mut picked = None;
         for _ in 0..members.len() {
-            cursor = (cursor + 1) % members.len();
-            if in_range.contains(&members[cursor]) {
+            cursor += 1;
+            if cursor >= members.len() {
+                cursor = 0;
+            }
+            if eligible(world, members[cursor]) {
                 picked = Some(members[cursor]);
                 break;
             }
@@ -245,14 +194,46 @@ pub(crate) fn distribute_item(
         if let Some(party) = world.parties.get_mut(&party_id) {
             party.item_last_loot = cursor;
         }
-        picked.unwrap_or(killer)
+        picked
     } else {
-        killer // FINDERS_KEEPERS
+        None
     };
+    looter.unwrap_or(player)
+}
 
-    crate::game_loop::death::give_item(world, looter, item_id, count);
+/// `Party.distributeAdena(player, adena, target)`: an even split over the
+/// members within `AltPartyRange` of `origin`, the remainder handed out one
+/// adena each from a random member onwards, each share through `addAdena`.
+pub(crate) fn distribute_adena(world: &mut World, party_id: u32, adena: i64, origin: i32) {
+    let Some(members) = world.parties.get(&party_id).map(|p| p.members.clone()) else {
+        return;
+    };
+    let range = world.cfg.character.alt_party_range as f64;
+    let to_reward: Vec<i32> = members
+        .into_iter()
+        .filter(|&m| crate::geo::distance::within_3d_collision(world, origin, m, range))
+        .collect();
+    if to_reward.is_empty() || adena <= 0 {
+        return;
+    }
+    let n = to_reward.len() as i64;
+    let mut shares = vec![adena / n; to_reward.len()];
+    let remainder = adena % n;
+    if remainder > 0 {
+        let start = world.roll(to_reward.len() as i32) as usize;
+        for i in 0..remainder as usize {
+            shares[(start + i) % to_reward.len()] += 1;
+        }
+    }
+    for (m, amount) in to_reward.into_iter().zip(shares) {
+        if amount > 0 {
+            crate::game_loop::character::inventory::add_adena(world, m, amount, true);
+        }
+    }
+}
 
-    // "C1 has obtained …" to the rest of the party.
+/// "C1 has obtained …" to the rest of the party.
+fn announce_obtained(world: &World, party_id: u32, looter: i32, item_id: i32, count: i64) {
     let looter_name = player_name_or_empty(world, looter);
     let sm = if count > 1 {
         server_packets::system_message_with(
@@ -270,4 +251,45 @@ pub(crate) fn distribute_item(
         )
     };
     broadcast_to_party(world, party_id, &sm, Some(looter));
+}
+
+/// `Party.distributeItem(player, itemId, count, false, target)` for an
+/// auto-looted drop; `origin` is the dead NPC.
+pub(crate) fn distribute_item(
+    world: &mut World,
+    party_id: u32,
+    killer: i32,
+    item_id: i32,
+    count: i64,
+    origin: i32,
+) {
+    if item_id == crate::data::item_data::ADENA_ID {
+        distribute_adena(world, party_id, count, origin);
+        return;
+    }
+    let looter = actual_looter(world, party_id, killer, item_id, false, origin);
+    crate::game_loop::death::give_item(world, looter, item_id, count);
+    announce_obtained(world, party_id, looter, item_id, count);
+}
+
+/// `Party.distributeItem(player, Item)` for an item lifted off the ground:
+/// adena is split around the picker; anything else goes to the actual looter
+/// through `addItem(LOOT, item, player, true)`, and the party hears of it.
+pub(crate) fn distribute_picked_item(
+    world: &mut World,
+    party_id: u32,
+    player: i32,
+    item_id: i32,
+    count: i64,
+    enchant: i32,
+) {
+    if item_id == crate::data::item_data::ADENA_ID {
+        distribute_adena(world, party_id, count, player);
+        return;
+    }
+    let looter = actual_looter(world, party_id, player, item_id, false, player);
+    crate::game_loop::character::inventory::add_picked_item(
+        world, looter, item_id, count, enchant, true,
+    );
+    announce_obtained(world, party_id, looter, item_id, count);
 }
