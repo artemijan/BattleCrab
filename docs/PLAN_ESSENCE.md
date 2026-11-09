@@ -7170,9 +7170,32 @@ re-runs the census line it closes):
      - `writeOptionalInt` is `PacketWriter::write_optional_int`; the
        private copy in `enter_world` and the inline one in the olympiad
        packet are gone. `BuffInfo.getTime()` is `ActiveBuff::time`.
-     - Next: 10c-3, `ExDieInfo`, `ExUserViewInfoParameter`,
-       `ExUserInfoAddP/MDefend`, `ExChatBackGroundSettingNotification`,
-       `ExNewSkillToLearnByLevelUp`.
+   - 10c-3a. Done (E13.10c-3a, 2026-11-09). The death window, the level-up
+     skill hint and the chat background.
+     - `Player._lastDamageTaken` is the `LastDamageTaken` component:
+       `addDamageTaken` runs in `reduceCurrentHp`'s player branch after the
+       cap and before the line-of-sight zeroing (which moved out of
+       `damage_taken` to keep that order), skips self-damage, keeps 20.
+       `DamageTakenType`: DoT 8, reflect 14, skill 4, plain 1. The attacker
+       is captured at the hit (an NPC by template id; a player or summon by
+       name and the owner's clan name) — Java reads the live creature when
+       the packet is written.
+     - `ExDieInfo` (0xFE:0x221) after the XP penalty in `doDie`, with
+       `onDieDropItem`'s `droppedItems` (it now returns id, enchant,
+       count). The log is cleared by `doRevive` and, as in Java, at the
+       stance end only for a player with a summon out.
+     - `ExNewSkillToLearnByLevelUp` (0xFE:0x100) on a level gain when
+       `hasAvailableSkills` (complete class tree, no Divine Inspiration,
+       autoGet or learnedByFS, the next level of a known skill or level 1
+       of an unknown one).
+     - `restoreChatBackground` at enter world: `ExChatBackgroundList`
+       (under `EX_CHARACTER_STYLE_LIST`) and
+       `ExChatBackGroundSettingNotification` (under
+       `EX_CHARACTER_STYLE_USE_ITEM`) from the four `PlayerVariables`.
+       Kept from Java: `ExChatBackgroundSetting` is not registered, so the
+       variables are never set and both packets go out empty.
+     - Next: 10c-3b, `ExUserViewInfoParameter` and
+       `ExUserInfoAddP/MDefend` (`updateUserInfo`).
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

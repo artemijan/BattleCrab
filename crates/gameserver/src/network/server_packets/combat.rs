@@ -367,3 +367,41 @@ pub fn ex_duel_update_user_info(
     w.write_i32(max_cp);
     w.into_bytes()
 }
+
+/// `ExDieInfo`: the death window's two lists — the items the death put in
+/// the penalty bag (id, enchant, count as an int) and the damage log, oldest
+/// first. An NPC row is type 1 with its template id; anything else is type 2
+/// with name and clan name.
+pub fn ex_die_info(
+    dropped: &[(i32, i32, i64)],
+    damage: &[crate::model::components::combat::DamageTaken],
+) -> Vec<u8> {
+    use crate::model::components::combat::DamageTakenBy;
+    let mut w = super::ex(opcodes::EX_DIE_INFO);
+    w.write_i16(dropped.len() as i16);
+    for &(item_id, enchant, count) in dropped {
+        w.write_i32(item_id);
+        w.write_i32(enchant);
+        w.write_i32(count as i32);
+    }
+    w.write_i16(damage.len() as i16);
+    for d in damage {
+        match &d.by {
+            DamageTakenBy::Npc(npc_id) => {
+                w.write_i16(1);
+                w.write_i32(*npc_id);
+                w.write_i16(0);
+            }
+            DamageTakenBy::Player { name, clan } => {
+                w.write_i16(2);
+                w.write_string(name);
+                w.write_string(clan);
+            }
+        }
+        w.write_i32(d.skill_id);
+        w.write_i32(0); // 464
+        w.write_f64(d.damage);
+        w.write_i16(d.kind);
+    }
+    w.into_bytes()
+}

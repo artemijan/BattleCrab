@@ -218,3 +218,27 @@ pub enum FakePlayerFlagEvent {
     /// `REMOVE_FLAG`: clear it.
     Remove,
 }
+
+/// Who dealt one [`DamageTaken`] hit, as `ExDieInfo` writes it: an NPC by
+/// template id, anything else (a player, a summon) by name and clan name.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DamageTakenBy {
+    Npc(i32),
+    Player { name: String, clan: String },
+}
+
+/// Java `DamageTakenHolder`: one hit in a player's damage log.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DamageTaken {
+    pub by: DamageTakenBy,
+    /// The skill's display id, 0 for a plain hit.
+    pub skill_id: i32,
+    pub damage: f64,
+    /// `DamageTakenType.getClientId()`.
+    pub kind: i16,
+}
+
+/// Java `Player._lastDamageTaken`: the last 20 hits, oldest first. Cleared on
+/// revive and when the combat stance of a player with a summon ends.
+#[derive(Component, Debug, Clone, Default)]
+pub struct LastDamageTaken(pub std::collections::VecDeque<DamageTaken>);

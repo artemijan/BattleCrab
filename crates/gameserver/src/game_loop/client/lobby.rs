@@ -1062,6 +1062,24 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32, body: &[u8])
             client_settings::parse(raw).announce_disabled,
         ));
     }
+    // `Player.restoreChatBackground`. Nothing on this dist sets the four
+    // variables (`ExChatBackgroundSetting` is not registered), so both go
+    // out empty — as Java's do.
+    {
+        use crate::model::components::player::{
+            ACTIVE_CHAT_BACKGROUND, CHAT_BACKGROUND_BLUE, CHAT_BACKGROUND_YELLOW,
+            ENABLE_CHAT_BACKGROUND,
+        };
+        let vars = &bundle.variables;
+        session.send(server_packets::ex_chat_background_list(
+            vars.get_bool(CHAT_BACKGROUND_YELLOW, false),
+            vars.get_bool(CHAT_BACKGROUND_BLUE, false),
+        ));
+        session.send(server_packets::ex_chat_background_setting_notification(
+            vars.get_int(ACTIVE_CHAT_BACKGROUND, 0),
+            vars.get_bool(ENABLE_CHAT_BACKGROUND, false),
+        ));
+    }
     for category in crate::game_loop::character::collections::INFO_CATEGORIES {
         session.send(crate::game_loop::character::collections::info_packet(
             world,

@@ -523,6 +523,15 @@ pub const CLAN_JOIN_TIME: &str = "CLAN_JOIN_TIME";
 /// already paid its clan reputation.
 pub const LAST_PLEDGE_REPUTATION_LEVEL: &str = "LAST_PLEDGE_REPUTATION_LEVEL";
 
+/// `PlayerVariables.CHAT_BACKGROUND_YELLOW` / `_BLUE`: the unlocked chat
+/// backgrounds `ExChatBackgroundList` lists.
+pub const CHAT_BACKGROUND_YELLOW: &str = "CHAT_BACKGROUND_YELLOW";
+pub const CHAT_BACKGROUND_BLUE: &str = "CHAT_BACKGROUND_BLUE";
+/// `PlayerVariables.ENABLE_CHAT_BACKGROUND` / `ACTIVE_CHAT_BACKGROUND`: what
+/// `ExChatBackGroundSettingNotification` reports.
+pub const ENABLE_CHAT_BACKGROUND: &str = "ENABLE_CHAT_BACKGROUND";
+pub const ACTIVE_CHAT_BACKGROUND: &str = "ACTIVE_CHAT_BACKGROUND";
+
 /// `Player.getPvpStreak()`'s variable: clan-war kills since the last death
 /// to one, under `ClanWarKillMessage`.
 pub const PVP_STREAK: &str = "PVP_STREAK";

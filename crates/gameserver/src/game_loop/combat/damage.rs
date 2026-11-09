@@ -68,9 +68,8 @@ impl DamageHit {
 /// `Creature.reduceCurrentHp`'s amount after the damage events: the PvP/PvE
 /// damage-taken stats, each floored at -80 %, then (on all but a reflected
 /// hit) the spirit damage, then the `DAMAGE_LIMIT` cap (a GM attacker is
-/// exempt). Essence caps last; Salvation capped first. A player hit by a
-/// skill with a cast range takes 0 when the attacker has no line of sight
-/// to them. Returns the amount and the spirit part of it.
+/// exempt). Essence caps last; Salvation capped first. Returns the amount
+/// and the spirit part of it.
 pub(crate) fn damage_taken(
     world: &World,
     attacker: i32,
@@ -104,21 +103,77 @@ pub(crate) fn damage_taken(
             amount = amount.min(cap);
         }
     }
-    if !is_npc_oid(target)
-        && !hit.dot
-        && hit.skill
-        && hit.cast_range > 0
-        && let (Some(from), Some(to)) = (
-            position::maybe_position(world, attacker),
-            position::maybe_position(world, target),
-        )
-        && !world
-            .geo
-            .can_see_target(from.x, from.y, from.z, to.x, to.y, to.z)
-    {
-        amount = 0.0;
-    }
     (amount, spirit)
+}
+
+/// `Creature.reduceCurrentHp`'s player branch, after `addDamageTaken`: a hit
+/// by a skill with a cast range lands nothing when the attacker cannot see
+/// the player.
+fn out_of_sight(world: &World, attacker: i32, target: i32, hit: DamageHit) -> bool {
+    if hit.dot || !hit.skill || hit.cast_range <= 0 {
+        return false;
+    }
+    let (Some(from), Some(to)) = (
+        position::maybe_position(world, attacker),
+        position::maybe_position(world, target),
+    ) else {
+        return false;
+    };
+    !world
+        .geo
+        .can_see_target(from.x, from.y, from.z, to.x, to.y, to.z)
+}
+
+/// `Player.addDamageTaken`: the last 20 hits a player took, for `ExDieInfo`.
+/// Self-inflicted damage is not logged. The attacker is captured as the
+/// packet writes it — an NPC by template id, anything else by name and
+/// clan name (a summon's clan is its owner's).
+fn add_damage_taken(world: &mut World, attacker: i32, target: i32, damage: f64, hit: DamageHit) {
+    use crate::model::components::combat::{DamageTaken, DamageTakenBy, LastDamageTaken};
+    if attacker == target {
+        return;
+    }
+    let by = match world.objects.get_component::<Npc>(&attacker) {
+        Some(npc) if crate::game_loop::servitor::owner_of(world, attacker).is_none() => {
+            DamageTakenBy::Npc(npc.npc_id)
+        }
+        _ => {
+            let owner = crate::game_loop::servitor::owner_of(world, attacker).unwrap_or(attacker);
+            DamageTakenBy::Player {
+                name: crate::game_loop::skills::effects::creature_name(world, attacker),
+                clan: crate::game_loop::clans::clan_of(world, owner)
+                    .map(|c| crate::game_loop::clans::clan_name_or_empty(world, c))
+                    .unwrap_or_default(),
+            }
+        }
+    };
+    // `DamageTakenType`: POISON_FIELD 8, REFLECTED_DAMAGE 14, OTHER_DAMAGE 4,
+    // NORMAL_DAMAGE 1.
+    let kind = if hit.dot {
+        8
+    } else if hit.reflect {
+        14
+    } else if hit.skill_id > 0 {
+        4
+    } else {
+        1
+    };
+    if !world.objects.has_component::<LastDamageTaken>(&target) {
+        world
+            .objects
+            .add_components(&target, LastDamageTaken::default());
+    }
+    if let Some(log) = world.objects.get_component_mut::<LastDamageTaken>(&target) {
+        log.0.push_back(DamageTaken {
+            by,
+            skill_id: hit.skill_id,
+            damage,
+            kind,
+        });
+        if log.0.len() > 20 {
+            log.0.pop_front();
+        }
+    }
 }
 
 /// `CreatureStatus.reduceHp` / `PlayerStatus.reduceHp`: a GM whose access
@@ -541,7 +596,13 @@ pub(crate) fn apply_physical_damage(
             crate::game_loop::skills::effects::break_fake_death_on_damage(world, target);
         }
         let damage = fire_damage_events(world, attacker, target, damage, hit).unwrap_or(damage);
-        let (damage, spirit) = damage_taken(world, attacker, target, damage, hit);
+        let (mut damage, spirit) = damage_taken(world, attacker, target, damage, hit);
+        if world.objects.has_component::<crate::model::Player>(&target) {
+            add_damage_taken(world, attacker, target, damage, hit);
+        }
+        if out_of_sight(world, attacker, target, hit) {
+            damage = 0.0;
+        }
         // `CreatureStatus.reduceHp`'s invul gate — after the events, which
         // see a blocked hit too, and ahead of the message, which reports it.
         if hit.dot || !crate::game_loop::abnormal::is_hp_blocked(world, target) {

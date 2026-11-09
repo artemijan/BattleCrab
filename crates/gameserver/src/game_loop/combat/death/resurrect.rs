@@ -356,6 +356,10 @@ pub(crate) fn do_revive(world: &mut World, player_oid: i32) {
         restore_pools(&mut vitals, &mut pvitals, hp, mp, cp);
     }
     super::decay::on_player_revive(world, player_oid);
+    // `clearDamageTaken()`, the last line of `Player.doRevive`.
+    world
+        .objects
+        .remove_component::<crate::model::components::combat::LastDamageTaken>(&player_oid);
     broadcast::broadcast_including_self(world, player_oid, &server_packets::revive(player_oid));
     crate::game_loop::party::notify_party_vitals(world, player_oid);
     let Some((vitals, pvitals)) = helpers::vitals_pair(world, player_oid) else {

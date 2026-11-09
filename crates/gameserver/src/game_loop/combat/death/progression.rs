@@ -267,17 +267,56 @@ pub(crate) fn add_sp(world: &mut World, player_oid: i32, sp: i64) -> bool {
     true
 }
 
-/// `PlayableStat.addExp`'s level-gain block: the clan's level-up reputation
-/// and, with the tutorial on, `sendQuestList`.
+/// `PlayableStat.addExp`'s level-gain block: `ExNewSkillToLearnByLevelUp`
+/// when the class tree has something to learn, the clan's level-up
+/// reputation and, with the tutorial on, `sendQuestList`.
 fn on_levels_gained(world: &mut World, player_oid: i32, old_level: i32, new_level: i32) {
     let level = helpers::level_of(world, player_oid).unwrap_or(new_level);
     if level <= old_level {
         return;
     }
+    if has_available_skills(world, player_oid, level) {
+        helpers::send_to_player(
+            world,
+            player_oid,
+            server_packets::ex_new_skill_to_learn_by_level_up(),
+        );
+    }
     crate::game_loop::clans::level_up_reputation(world, player_oid, level);
     if !world.cfg.character.disable_tutorial {
         crate::game_loop::quests::new_quest::send_quest_list(world, player_oid);
     }
+}
+
+/// `SkillTreeData.hasAvailableSkills`: a manual entry of the complete class
+/// tree, at or under the player's level, whose level is one past the known
+/// one (or 1 for an unknown skill). Divine Inspiration, autoGet and
+/// learnedByFS entries do not count.
+fn has_available_skills(world: &World, player_oid: i32, level: i32) -> bool {
+    let Some(class_id) = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .map(|p| p.class_id)
+    else {
+        return false;
+    };
+    world
+        .data
+        .skill_trees
+        .complete_entries(class_id)
+        .into_iter()
+        .filter(|s| {
+            s.skill_id != crate::data::skill_tree::DIVINE_INSPIRATION_SKILL_ID
+                && !s.auto_get
+                && !s.learned_by_fs
+                && s.get_level <= level
+        })
+        .any(|s| {
+            match crate::game_loop::skills::cast::known_skill_level(world, player_oid, s.skill_id) {
+                Some(known) => known == s.skill_level - 1,
+                None => s.skill_level == 1,
+            }
+        })
 }
 
 /// The exp a player may not reach: one point short of the level above the

@@ -673,3 +673,43 @@ fn class_skill_info_names_the_replacement() {
     crate::game_loop::skills::handle_request_class_skill_info(&world, 1, 2003, 3);
     assert!(drain(&mut rx).is_empty());
 }
+
+/// `PlayableStat.addExp`: a level gain that brings a manual class-tree skill
+/// within reach sends `ExNewSkillToLearnByLevelUp`; one that brings nothing
+/// new (the entry is already known, or still above the level) sends none.
+#[test]
+fn a_level_up_with_a_new_skill_in_reach_says_so() {
+    const P: i32 = 3001;
+    let (mut world, _db, _l) = combat_test_world();
+    let mut rx = ingame_caster(&mut world, 1, P, 0, 0);
+    let class_id = world.objects.get_component::<Player>(&P).unwrap().class_id;
+    world
+        .data
+        .skill_trees
+        .insert_for_test(class_id, skill_learn(7001, 1, "Seventh", 7, 0));
+    let hint = |rx: &mut UnboundedReceiver<bytes::Bytes>| {
+        drain(rx)
+            .iter()
+            .filter(|p| p[0] == 0xFE && i16::from_le_bytes([p[1], p[2]]) == 0x100)
+            .count()
+    };
+    let exp_to = |world: &mut World, level: i32| {
+        let need = world.data.experience.exp_for_level(level)
+            - world.objects.get_component::<Player>(&P).unwrap().exp;
+        game_loop::death::add_exp_and_sp(world, P, need as f64, 0.0, false);
+    };
+    drain(&mut rx);
+
+    exp_to(&mut world, 6);
+    assert_eq!(hint(&mut rx), 0, "level 7 entry still out of reach");
+    exp_to(&mut world, 7);
+    assert_eq!(hint(&mut rx), 1, "now learnable");
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&P)
+        .unwrap()
+        .0
+        .insert(7001, 1);
+    exp_to(&mut world, 8);
+    assert_eq!(hint(&mut rx), 0, "already known");
+}

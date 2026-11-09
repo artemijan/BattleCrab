@@ -147,6 +147,8 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
         .objects
         .get_component::<Player>(&player_oid)
         .is_some_and(|p| p.cursed_weapon_equipped_id != 0);
+    // Java's `droppedItems`, for `ExDieInfo`.
+    let mut dropped_items = Vec::new();
     if was_cursed {
         crate::game_loop::items::cursed_weapon::on_wielder_death(world, player_oid, killer_oid);
     } else if crate::game_loop::siege::combat_flag::on_holder_death(world, player_oid) {
@@ -154,7 +156,7 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     } else {
         // `onDieDropItem` — a PK (or anyone a monster killed) can lose part of
         // their inventory to the penalty bag. Runs before the XP penalty.
-        on_die_drop_item(world, player_oid, killer_oid);
+        dropped_items = on_die_drop_item(world, player_oid, killer_oid);
     }
 
     // Clan-war kill bookkeeping (Java `Player.doDie` → `ClanWar.onKill`):
@@ -187,6 +189,19 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
         };
         apply_death_exp_penalty_ex(world, player_oid, at_war, Some(killer_oid));
     }
+
+    // `sendPacket(new ExDieInfo(droppedItems, lastDamageTaken))`: the log is
+    // copied, not cleared — only a revive or a stance end empties it.
+    let log: Vec<_> = world
+        .objects
+        .get_component::<crate::model::components::combat::LastDamageTaken>(&player_oid)
+        .map(|l| l.0.iter().cloned().collect())
+        .unwrap_or_default();
+    crate::game_loop::helpers::send_to_player(
+        world,
+        player_oid,
+        server_packets::ex_die_info(&dropped_items, &log),
+    );
 
     let opts = die_options(world, player_oid);
     broadcast::broadcast_including_self(world, player_oid, &server_packets::die(player_oid, opts));

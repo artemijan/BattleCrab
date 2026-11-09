@@ -611,6 +611,16 @@ pub(crate) fn stance_tick(world: &mut World) {
             object_id,
             &server_packets::auto_attack_stop(object_id),
         );
+        // `if (creature.isPlayer() && creature.hasSummon())
+        // creature.asPlayer().clearDamageTaken()` — Java empties the
+        // `ExDieInfo` log here only for a player with a summon out.
+        if crate::game_loop::servitor::pet_of(world, object_id).is_some()
+            || crate::game_loop::servitor::servitor_of(world, object_id).is_some()
+        {
+            world
+                .objects
+                .remove_component::<crate::model::components::combat::LastDamageTaken>(&object_id);
+        }
     }
 }
 

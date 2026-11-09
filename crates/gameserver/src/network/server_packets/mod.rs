@@ -149,7 +149,8 @@ pub use char_info::{
 };
 pub use character_style::{
     ex_character_style_list, ex_character_style_register, ex_character_style_select,
-    ex_character_style_unregister, ex_character_style_update_favorite, ex_upgrade_prob,
+    ex_character_style_unregister, ex_character_style_update_favorite, ex_chat_background_list,
+    ex_chat_background_setting_notification, ex_upgrade_prob,
 };
 pub use chat::{
     PlayerSayTail, creature_say, creature_say_system, ex_world_chat_cnt, petition_vote, snoop,
@@ -186,7 +187,7 @@ pub use collection::{
 pub use combat::{
     AttackHit, DieOptions, DiePayment, SOCIAL_ACTION_LEVEL_UP, attack, auto_attack_start,
     auto_attack_stop, change_wait_type, damage_pop_up, dice, die, ex_ask_couple_action,
-    ex_damage_pop_up, ex_duel_ask_start, ex_duel_end, ex_duel_ready, ex_duel_start,
+    ex_damage_pop_up, ex_die_info, ex_duel_ask_start, ex_duel_end, ex_duel_ready, ex_duel_start,
     ex_duel_update_user_info, ex_field_die_limit_time, ex_magic_attack_info, magic_attack_info,
     revive, social_action, wait_type,
 };
@@ -439,9 +440,9 @@ pub use siege::{
 };
 pub use skill::{
     acquire_skill_done, acquire_skill_info, ex_acquirable_skill_list_by_class,
-    ex_acquire_skill_info, ex_magic_skill_use_ground, ex_spawn_emitter, ex_use_shared_group_item,
-    magic_skill_canceld, magic_skill_launched, magic_skill_use, setup_gauge, setup_gauge_range,
-    skill_cool_time,
+    ex_acquire_skill_info, ex_magic_skill_use_ground, ex_new_skill_to_learn_by_level_up,
+    ex_spawn_emitter, ex_use_shared_group_item, magic_skill_canceld, magic_skill_launched,
+    magic_skill_use, setup_gauge, setup_gauge_range, skill_cool_time,
 };
 pub use sp_extract::{ex_sp_extract_info, ex_sp_extract_item};
 pub use status::{

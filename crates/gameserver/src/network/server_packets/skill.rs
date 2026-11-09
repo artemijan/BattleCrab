@@ -267,3 +267,9 @@ pub fn ex_spawn_emitter(npc_oid: i32, player_oid: i32) -> Vec<u8> {
     w.write_i32(0);
     w.into_bytes()
 }
+
+/// `ExNewSkillToLearnByLevelUp`: no body — the level-up hint that the skill
+/// window has something new.
+pub fn ex_new_skill_to_learn_by_level_up() -> Vec<u8> {
+    super::ex(opcodes::EX_NEW_SKILL_TO_LEARN_BY_LEVEL_UP).into_bytes()
+}

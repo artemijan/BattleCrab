@@ -36,6 +36,29 @@ pub fn ex_character_style_list(
     w.into_bytes()
 }
 
+/// `ExChatBackgroundList`: the unlocked chat backgrounds — 2 for yellow, 1
+/// for blue — under `ExCharacterStyleList`'s id.
+pub fn ex_chat_background_list(yellow: bool, blue: bool) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_CHARACTER_STYLE_LIST);
+    w.write_i32(yellow as i32 + blue as i32);
+    if yellow {
+        w.write_i32(2);
+    }
+    if blue {
+        w.write_i32(1);
+    }
+    w.into_bytes()
+}
+
+/// `ExChatBackGroundSettingNotification`: the active chat background and
+/// whether it is on, under `ExCharacterStyleUseItem`'s id.
+pub fn ex_chat_background_setting_notification(active: i32, enabled: bool) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_CHARACTER_STYLE_USE_ITEM);
+    w.write_i32(active);
+    w.write_u8(enabled as u8);
+    w.into_bytes()
+}
+
 /// `ExCharacterStyleRegister`: 0 and 0 for a failure, 1 and the style.
 pub fn ex_character_style_register(result: i32, style_id: i32) -> Vec<u8> {
     let mut w = ex(opcodes::EX_CHARACTER_STYLE_REGIST);

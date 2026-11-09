@@ -208,3 +208,80 @@ fn get_damage_limit_and_damage_by_attack_parse() {
     assert_eq!(of(13406, Stat::PvpDamageTaken), Some(-5.0));
     assert_eq!(of(13406, Stat::PveDamageTaken), Some(-5.0));
 }
+
+/// `Player.addDamageTaken` → `ExDieInfo`: every hit a player takes from
+/// someone else is logged (an NPC by template id, a player by name with the
+/// type its flags give), the death window lists the log oldest first, and a
+/// revive clears it.
+#[test]
+fn the_death_window_lists_the_hits_taken() {
+    let (mut world, _db, _l) = combat_test_world();
+    let _a = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
+    let mut rx = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    world.cfg.character.alt_game_stun_break = false;
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
+
+    hit(&mut world, NPC_OID, VICTIM, 10.0);
+    combat::apply_physical_damage(
+        &mut world,
+        ATTACKER,
+        VICTIM,
+        5.0,
+        combat::DamageHit {
+            reflect: true,
+            skill_id: 3,
+            ..combat::DamageHit::default()
+        },
+    );
+    hit(&mut world, VICTIM, VICTIM, 1.0); // self-inflicted: not logged
+    drain(&mut rx);
+    hit(&mut world, NPC_OID, VICTIM, 100_000.0);
+
+    let pkt = drain(&mut rx)
+        .into_iter()
+        .find(|p| p[0] == 0xFE && i16::from_le_bytes([p[1], p[2]]) == 0x221)
+        .expect("ExDieInfo");
+    let mut r = commons::network::PacketReader::new(&pkt[3..]);
+    assert_eq!(r.read_i16().unwrap(), 0, "nothing dropped");
+    assert_eq!(r.read_i16().unwrap(), 3, "three hits");
+    // An NPC: type 1, template id, 0; no skill; plain damage.
+    assert_eq!(r.read_i16().unwrap(), 1);
+    assert_eq!(r.read_i32().unwrap(), 20001);
+    assert_eq!(r.read_i16().unwrap(), 0);
+    assert_eq!(r.read_i32().unwrap(), 0);
+    assert_eq!(r.read_i32().unwrap(), 0);
+    assert_eq!(r.read_f64().unwrap(), 10.0);
+    assert_eq!(r.read_i16().unwrap(), 1, "NORMAL_DAMAGE");
+    // A player: type 2, name, clan; the skill; reflected.
+    assert_eq!(r.read_i16().unwrap(), 2);
+    assert_eq!(r.read_string().unwrap(), format!("P{ATTACKER}"));
+    assert_eq!(r.read_string().unwrap(), "");
+    assert_eq!(r.read_i32().unwrap(), 3);
+    assert_eq!(r.read_i32().unwrap(), 0);
+    assert_eq!(r.read_f64().unwrap(), 5.0);
+    assert_eq!(r.read_i16().unwrap(), 14, "REFLECTED_DAMAGE");
+
+    crate::game_loop::death::do_revive(&mut world, VICTIM);
+    assert!(
+        !world
+            .objects
+            .has_component::<crate::model::components::combat::LastDamageTaken>(&VICTIM),
+        "a revive clears the log"
+    );
+}
+
+/// The log keeps the last 20 hits.
+#[test]
+fn the_damage_log_keeps_twenty_hits() {
+    let mut world = players();
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
+    add_stat(&mut world, VICTIM, Stat::PveDamageTaken, -100.0);
+    for _ in 0..25 {
+        hit(&mut world, NPC_OID, VICTIM, 0.0);
+    }
+    let log = world
+        .objects
+        .get_component::<crate::model::components::combat::LastDamageTaken>(&VICTIM)
+        .unwrap();
+    assert_eq!(log.0.len(), 20);
+}

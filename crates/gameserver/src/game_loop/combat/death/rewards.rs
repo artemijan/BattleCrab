@@ -1318,7 +1318,11 @@ pub(crate) fn do_auto_loot(world: &mut World, player: i32, npc_oid: i32, item_id
 /// the `KarmaListNonDroppableItems`/`..._PET_ITEMS` whitelists (neither is
 /// populated on this dist). The clan-war exemption — a clean victim killed by
 /// a war enemy drops nothing — is the first gate below.
-pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i32) {
+pub(crate) fn on_die_drop_item(
+    world: &mut World,
+    victim_oid: i32,
+    killer_oid: i32,
+) -> Vec<(i32, i32, i64)> {
     use crate::data::item_data;
 
     // `onDieDropItem`'s first gate: a clean (reputation >= 0) victim whose
@@ -1334,7 +1338,7 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
             && rep >= 0
             && crate::game_loop::clans::at_war_between(world, kc, victim_clan)
         {
-            return;
+            return Vec::new();
         }
     }
     let killer_is_player = world.objects.has_component::<Player>(&killer_oid);
@@ -1346,15 +1350,15 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
             crate::data::zone_data::ZoneKind::Pvp,
         )
     {
-        return;
+        return Vec::new();
     }
     let Some(victim) = world.objects.get_component::<Player>(&victim_oid) else {
-        return;
+        return Vec::new();
     };
     // `!isGM() || Config.KARMA_DROP_GM` — a GM's corpse drops only when the
     // config says it may. False on this dist, so a GM never drops.
     if victim.is_gm(&world.data) && !world.cfg.pvp.karma_drop_gm {
-        return;
+        return Vec::new();
     }
     let (reputation, pk_kills) = (victim.reputation, victim.pk_kills);
 
@@ -1362,7 +1366,7 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
     let (rate, item_pct, equip_pct, weapon_pct, limit) = if killer_is_player {
         // Karma drops only once the victim is a repeat PK.
         if reputation >= 0 || pk_kills < r.karma_pk_limit {
-            return;
+            return Vec::new();
         }
         (
             r.karma_rate_drop,
@@ -1380,11 +1384,11 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
             r.player_drop_limit,
         )
     } else {
-        return;
+        return Vec::new();
     };
 
     if rate <= 0 || world.roll(100) >= rate {
-        return;
+        return Vec::new();
     }
 
     // Snapshot first: dropping mutates the inventory underneath us. `mana_left`
@@ -1420,7 +1424,7 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
         })
         .unwrap_or_default();
     let Some(pos) = maybe_position(world, victim_oid) else {
-        return;
+        return Vec::new();
     };
 
     // `killer.isNpc() ? -1 : killer.getObjectId()`.
@@ -1429,7 +1433,8 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
     } else {
         killer_oid
     };
-    let mut dropped = 0;
+    // Java's `droppedItems`, which `ExDieInfo` lists: id, enchant, count.
+    let mut dropped_items: Vec<(i32, i32, i64)> = Vec::new();
     let mut dropped_equipped = false;
     for (obj_id, item_id, time_limited, mana_left, dropable) in candidates {
         let Some(t) = world.data.item_data.get(item_id) else {
@@ -1515,18 +1520,24 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
             victim_oid,
             &crate::network::server_packets::ex_penalty_item_drop(x, y, pos.z + 20, item_id),
         );
+        if let Some(item) = world
+            .objects
+            .get_component::<crate::model::inventory::Inventory>(&victim_oid)
+            .and_then(|inv| inv.by_object_id(obj_id))
+        {
+            dropped_items.push((item.item_id, item.enchant_level, item.count));
+        }
         crate::game_loop::items::penalty_items::add_penalty_item(
             world,
             victim_oid,
             obj_id,
             killer_object_id,
         );
-        dropped += 1;
-        if dropped >= limit {
+        if dropped_items.len() as i32 >= limit {
             break;
         }
     }
-    if dropped > 0
+    if !dropped_items.is_empty()
         && let Some(client_id) = client_for_player(world, victim_oid)
     {
         crate::game_loop::items::penalty_items::send_info(world, client_id, victim_oid);
@@ -1542,4 +1553,5 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
             crate::game_loop::items::refresh_after_paperdoll_change(world, victim_oid);
         }
     }
+    dropped_items
 }

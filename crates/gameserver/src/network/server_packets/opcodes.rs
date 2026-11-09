@@ -918,8 +918,15 @@ pub const EX_VARIATION_PROB_LIST: i16 = 0x399;
 pub const EX_UPGRADE_SYSTEM_PROB_LIST: i16 = 0x39B;
 /// `CombinationProbList`.
 pub const EX_COMBINATION_PROB_LIST: i16 = 0x39C;
-/// `ExCharacterStyleList`.
+/// `ExCharacterStyleUseItem` — also what `ExChatBackGroundSettingNotification`
+/// writes its id as.
+pub const EX_CHARACTER_STYLE_USE_ITEM: i16 = 0x3B8;
+/// `ExCharacterStyleList` — also `ExChatBackgroundList`'s id.
 pub const EX_CHARACTER_STYLE_LIST: i16 = 0x3B9;
+/// `ExDieInfo`.
+pub const EX_DIE_INFO: i16 = 0x221;
+/// `ExNewSkillToLearnByLevelUp`.
+pub const EX_NEW_SKILL_TO_LEARN_BY_LEVEL_UP: i16 = 0x100;
 /// `ExCharacterStyleRegister`.
 pub const EX_CHARACTER_STYLE_REGIST: i16 = 0x3BA;
 /// `ExCharacterStyleSelect`.
