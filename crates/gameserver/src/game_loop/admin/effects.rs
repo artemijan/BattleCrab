@@ -574,7 +574,7 @@ fn visible_players(world: &World, object_id: i32) -> Vec<i32> {
 
 /// `Creature.setTeam`: a player re-broadcasts its user info (`Player.setTeam`)
 /// and an NPC its `NpcInfo` (`Npc.setTeam`).
-fn set_team(world: &mut World, target: i32, team: u8) {
+pub(crate) fn set_team(world: &mut World, target: i32, team: u8) {
     if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
         p.team = team;
         crate::game_loop::character::player_info::broadcast_user_info(world, target);

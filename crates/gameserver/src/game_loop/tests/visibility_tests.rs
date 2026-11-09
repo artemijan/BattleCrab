@@ -51,8 +51,8 @@ fn clan_leader_crown_relation_sent_on_entering_view() {
     visibility::on_enter_world(&world, 2, 6402);
     let saw_crown = drain(&mut obs_rx).iter().any(|p| {
         p[0] == server_packets::opcodes::RELATION_CHANGED
-            && i32::from_le_bytes(p[2..6].try_into().unwrap()) == 6401
-            && i32::from_le_bytes(p[6..10].try_into().unwrap()) & 0x80 != 0
+            && i32::from_le_bytes(p[4..8].try_into().unwrap()) == 6401
+            && i32::from_le_bytes(p[8..12].try_into().unwrap()) & 0x80 != 0
     });
     assert!(
         saw_crown,
@@ -267,4 +267,63 @@ fn clan_mate_is_viewer_relative_but_ally_member_is_not() {
         0,
         "Java nests all three inside `clan != null`"
     );
+}
+
+/// `Player.sendInfo` tells a newcomer about an open store: a sell store's
+/// title rides `PrivateStoreMsg`, after the CharInfo and its RelationChanged.
+#[test]
+fn a_newcomer_reads_an_open_sell_stores_title() {
+    use crate::model::Player;
+    use crate::model::components::commerce::PrivateStore;
+    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    let _seller_rx = ingame_player(&mut world, 1, 6401, 0, 0, 0);
+    world
+        .objects
+        .get_component_mut::<Player>(&6401)
+        .unwrap()
+        .store_type = 1;
+    world.objects.add_components(
+        &6401,
+        PrivateStore {
+            title: "Cheap stuff".into(),
+            ..Default::default()
+        },
+    );
+    let mut obs_rx = ingame_player(&mut world, 2, 6402, 200, 0, 0);
+    visibility::on_enter_world(&world, 2, 6402);
+    let pkts = drain(&mut obs_rx);
+    let ci = pkts
+        .iter()
+        .position(|p| is_char_info(p) && char_info_object_id(p) == 6401)
+        .expect("CharInfo");
+    let msg = server_packets::msg_sell(6401, "Cheap stuff");
+    let at = pkts
+        .iter()
+        .position(|p| p.as_slice() == msg.as_slice())
+        .expect("the store title");
+    assert!(at > ci + 1, "after the CharInfo and its RelationChanged");
+}
+
+/// A transformed subject's CharInfo goes out twice — Java re-sends it at the
+/// end of `sendInfo` while `isTransformed()`.
+#[test]
+fn a_transformed_subject_sends_its_char_info_twice() {
+    use crate::model::Player;
+    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    let _subject_rx = ingame_player(&mut world, 1, 6401, 0, 0, 0);
+    let mut obs_rx = ingame_player(&mut world, 2, 6402, 200, 0, 0);
+    let count = |pkts: &[Vec<u8>]| {
+        pkts.iter()
+            .filter(|p| is_char_info(p) && char_info_object_id(p) == 6401)
+            .count()
+    };
+    visibility::on_enter_world(&world, 2, 6402);
+    assert_eq!(count(&drain(&mut obs_rx)), 1);
+    world
+        .objects
+        .get_component_mut::<Player>(&6401)
+        .unwrap()
+        .transform_id = 1;
+    visibility::on_enter_world(&world, 2, 6402);
+    assert_eq!(count(&drain(&mut obs_rx)), 2);
 }

@@ -864,7 +864,7 @@ fn can_register_honours_every_ported_busy_gate() {
     let cases: &[(&str, Setup)] = &[
         ("in a duel", |w| {
             w.objects
-                .add_components(&100, model::components::social::DuelRef(1));
+                .add_components(&100, model::components::social::DuelRef::duelling(1));
         }),
         ("in an instance", |w| {
             w.objects.add_components(&100, InstanceId(7));

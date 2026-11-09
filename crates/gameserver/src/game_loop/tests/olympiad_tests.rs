@@ -455,54 +455,6 @@ fn queue_online(world: &mut World, count: i32) {
     }
 }
 
-/// The grassy arena's six fighter spawns and its spectator spawn.
-const ARENA_SPAWNS: [(i32, i32, i32); 6] = [
-    (-89597, -252841, -3320),
-    (-89578, -252826, -3320),
-    (-89558, -252858, -3320),
-    (-86544, -252846, -3320),
-    (-86565, -252863, -3320),
-    (-86580, -252824, -3320),
-];
-const SPECTATOR_SPAWN: (i32, i32, i32) = (-88077, -252849, -3020);
-
-/// One stadium zone (311, the grassy arena) and its instance template 147,
-/// without doors or buffers.
-fn add_stadium_zone(world: &mut World) {
-    use crate::data::instance_data::{EnterType, ExitType, InstanceTemplate};
-    world
-        .data
-        .instance_templates
-        .insert_for_test(InstanceTemplate {
-            id: 147,
-            name: None,
-            max_worlds: -1,
-            duration_min: -1,
-            empty_destroy_min: -1,
-            eject_min: None,
-            remove_buff: Default::default(),
-            enter_type: EnterType::Fixed,
-            enter_locations: Vec::new(),
-            conditions: Vec::new(),
-            reenter: Default::default(),
-            rates: Default::default(),
-            allow_player_summon: false,
-            is_pvp: false,
-            exit: ExitType::Origin,
-            doors: Vec::new(),
-            groups: Vec::new(),
-        });
-    world
-        .data
-        .zone_data
-        .insert_olympiad_stadium(crate::data::zone_data::OlympiadStadiumZone {
-            zone_id: 311,
-            instance_template_id: 147,
-            spawns: ARENA_SPAWNS.to_vec(),
-            spectator_spawns: vec![SPECTATOR_SPAWN],
-        });
-}
-
 /// A world with the stadium zone and its 80 stadiums, the window open.
 fn stadium_world() -> (World, db::CmdRx) {
     let (mut world, _tx, db_rx, _l) = test_world();

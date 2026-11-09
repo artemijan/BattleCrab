@@ -547,7 +547,9 @@ pub(crate) fn handle_set_list_buy(world: &mut World, client_id: u32, body: &[u8]
         return;
     };
     // `AttackStanceTaskManager.hasAttackStanceTask(player) || player.isInDuel()`.
-    if crate::game_loop::combat::has_attack_stance(world, owner) {
+    if crate::game_loop::combat::has_attack_stance(world, owner)
+        || crate::game_loop::combat::duel::is_in_duel(world, owner)
+    {
         send_sm_bare_to_client(
             world,
             client_id,

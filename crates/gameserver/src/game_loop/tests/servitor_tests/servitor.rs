@@ -881,3 +881,38 @@ fn a_siege_weapon_pays_its_upkeep_four_times_as_often() {
         "everything else: 240 s"
     );
 }
+
+/// `Player.sendInfo` relations: the viewer gets one multi `RelationChanged`
+/// with the owner's row and its servitor's; the owner, as the subject, gets
+/// the viewer's row back — without its own summons, since the viewer has none.
+#[test]
+fn send_info_relations_carry_the_summons() {
+    let (mut world, _db, _l) = servitor_world();
+    let mut owner_rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+    let mut viewer_rx = ingame_caster(&mut world, 2, OWNER + 1, 60, 0);
+    let _ = drain(&mut owner_rx);
+    let _ = drain(&mut viewer_rx);
+
+    crate::game_loop::space::visibility::on_enter_world(&world, 2, OWNER + 1);
+
+    let rows = |p: &[u8]| -> Vec<i32> {
+        assert_eq!(p[1], 0x04, "SEND_MULTI");
+        let n = i16::from_le_bytes(p[2..4].try_into().unwrap()) as usize;
+        (0..n)
+            .map(|i| i32::from_le_bytes(p[4 + i * 18..8 + i * 18].try_into().unwrap()))
+            .collect()
+    };
+    let to_viewer: Vec<_> = drain(&mut viewer_rx)
+        .into_iter()
+        .filter(|p| p[0] == server_packets::opcodes::RELATION_CHANGED)
+        .map(|p| rows(&p))
+        .collect();
+    assert!(to_viewer.contains(&vec![OWNER, servitor]), "{to_viewer:?}");
+    let to_owner: Vec<_> = drain(&mut owner_rx)
+        .into_iter()
+        .filter(|p| p[0] == server_packets::opcodes::RELATION_CHANGED)
+        .map(|p| rows(&p))
+        .collect();
+    assert!(to_owner.contains(&vec![OWNER + 1]), "{to_owner:?}");
+}

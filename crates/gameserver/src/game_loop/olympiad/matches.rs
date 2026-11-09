@@ -1321,7 +1321,7 @@ pub(crate) fn olympiad_death(world: &mut World, object_id: i32) -> bool {
         .chain(crate::game_loop::servitor::all_servitors(world, object_id))
         .collect();
     for s in summons {
-        set_idle(world, s);
+        crate::game_loop::combat::intent::set_intention_idle(world, s);
     }
     true
 }
@@ -1336,7 +1336,7 @@ fn clean_effects(world: &mut World, id: usize) {
         }
         crate::game_loop::combat::attack::abort_attack(world, oid);
         crate::game_loop::skills::cast::abort_cast(world, oid);
-        set_idle(world, oid);
+        crate::game_loop::combat::intent::set_intention_idle(world, oid);
         if let Some(v) = world
             .objects
             .get_component_mut::<crate::model::components::stats::Vitals>(&oid)
@@ -1360,19 +1360,11 @@ fn clean_effects(world: &mut World, id: usize) {
             }
             crate::game_loop::combat::attack::abort_attack(world, s);
             crate::game_loop::skills::cast::abort_cast(world, s);
-            set_idle(world, s);
+            crate::game_loop::combat::intent::set_intention_idle(world, s);
             strip(world, s);
         }
         crate::game_loop::admin::vitals::heal_creature(world, oid);
     }
-}
-
-/// `getAI().setIntentionIdle()`.
-fn set_idle(world: &mut World, oid: i32) {
-    world
-        .objects
-        .remove_component::<crate::model::components::combat::Intent>(&oid);
-    crate::game_loop::space::position::stop_movement(world, oid);
 }
 
 /// `playerStatusBack` for each settled participant: out of olympiad mode,

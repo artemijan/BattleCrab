@@ -726,7 +726,7 @@ fn the_combat_check_refuses_a_custom_action_in_a_duel() {
     // path attaches.
     world
         .objects
-        .add_components(&7101, model::components::social::DuelRef(1));
+        .add_components(&7101, model::components::social::DuelRef::duelling(1));
 
     handle_parse_command(&mut world, 1, "_bbsheal;");
     assert_eq!(
@@ -802,7 +802,7 @@ fn the_combat_check_is_gated_by_its_key() {
         .cur_hp = 1.0;
     world
         .objects
-        .add_components(&7106, model::components::social::DuelRef(1));
+        .add_components(&7106, model::components::social::DuelRef::duelling(1));
     drain(&mut rx);
 
     handle_parse_command(&mut world, 1, "_bbsheal;");

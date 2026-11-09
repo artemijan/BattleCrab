@@ -580,6 +580,9 @@ pub(crate) fn npc_receive_damage(
     if helpers::is_dead(world, npc_oid) {
         return None;
     }
+    // `NpcStatus.reduceHp` / `SummonStatus.reduceHp`: a duellist's blow on an
+    // NPC, or on a summon outside their duel, interrupts the duel.
+    crate::game_loop::combat::duel::on_npc_attacked(world, npc_oid, attacker_oid);
     // `skill == null` — the auto-attack discriminator `Attackable` uses to
     // decide whether `HATE_ATTACK` applies (G34 S4).
     let auto_attack = !hit.skill;
@@ -1226,26 +1229,11 @@ pub(crate) fn player_receive_damage_ex(
     damage: f64,
     directly_to_hp: bool,
 ) {
-    // A duel is consequence-free: the losing blow stops at 1 HP and ends the
-    // duel instead of killing (Java caps it in the duel damage path, which is
-    // why a duel loser stands back up rather than dying).
-    //
-    // Java asks `CheatDeath` first, so a duellist who can cheat death does.
     let can_cheat_death = !world
         .objects
         .get_component::<crate::model::components::player::AdminFlags>(&player_oid)
         .is_some_and(|f| f.undying)
         && crate::game_loop::skills::effects::can_cheat_death(world, player_oid);
-    if !can_cheat_death
-        && crate::game_loop::combat::duel::duel_lethal_guard(
-            world,
-            attacker_oid,
-            player_oid,
-            damage,
-        )
-    {
-        return;
-    }
     // `PlayerStatus.reduceHp`'s `OFFLINE_MODE_NO_DAMAGE` gate: an unattended
     // shop cannot be hurt at all. Java's condition also re-checks the store
     // type, which is what `is_damage_immune` folds in.
@@ -1285,6 +1273,14 @@ pub(crate) fn player_receive_damage_ex(
     if attacker_oid != player_oid && gm_cannot_give_damage(world, attacker_oid) {
         return;
     }
+    // Then the duel block: a duellist already `DEAD` or `WINNER` takes
+    // nothing, and a blow from outside their duel interrupts it.
+    if attacker_oid != player_oid
+        && crate::game_loop::combat::duel::blocks_player_damage(world, player_oid, attacker_oid)
+    {
+        return;
+    }
+    let in_duel = crate::game_loop::combat::duel::is_in_duel(world, player_oid);
     // A fake player's hits soak CP like a playable's.
     let attacker_is_playable = !is_npc_oid(attacker_oid)
         || crate::game_loop::npc::fake_player::is_fake_player(world, attacker_oid);
@@ -1334,6 +1330,7 @@ pub(crate) fn player_receive_damage_ex(
     }
     let mut died = false;
     let mut cheated_death = false;
+    let mut duel_defeat = false;
     let (cp_after, hp_after) = {
         let Some((mut vitals, mut pvitals)) = world
             .objects
@@ -1361,6 +1358,10 @@ pub(crate) fn player_receive_damage_ex(
             if vitals.cur_hp <= 0.0 {
                 if flags.undying {
                     vitals.cur_hp = 1.0;
+                } else if in_duel {
+                    // A duellist is left at 1 HP and loses the duel instead.
+                    vitals.cur_hp = 1.0;
+                    duel_defeat = true;
                 } else {
                     vitals.cur_hp = 0.0;
                     died = true;
@@ -1385,6 +1386,9 @@ pub(crate) fn player_receive_damage_ex(
     } else {
         (cp_after, hp_after)
     };
+    if duel_defeat {
+        crate::game_loop::combat::duel::on_lethal_blow(world, player_oid, attacker_oid);
+    }
 
     // Dropping into an HP-conditioned passive's band turns it on — Java's
     // `ON_CREATURE_HP_CHANGE` listener forcing a stat recompute. This is the

@@ -1440,3 +1440,12 @@ pub(crate) fn run_queued_action(world: &mut World, object_id: i32) {
         }
     }
 }
+
+/// `PlayerAI.setIntentionIdle` (and `setIntentionActive`, which is the same
+/// for a player): the intent drops and the movement stops.
+pub(crate) fn set_intention_idle(world: &mut World, oid: i32) {
+    world
+        .objects
+        .remove_component::<crate::model::components::combat::Intent>(&oid);
+    crate::game_loop::space::position::stop_movement(world, oid);
+}

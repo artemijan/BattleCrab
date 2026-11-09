@@ -40,6 +40,10 @@ pub(crate) fn run_regen_tick(world: &mut World) {
             .zip(world.objects.get_component::<PlayerVitals>(&object_id))
             .is_none_or(|(v, pv)| {
                 v.dead
+                    // `stopHpMpRegeneration` on a duellist's lethal blow,
+                    // until `setInDuel(0)` restarts it.
+                    || crate::game_loop::combat::duel::duel_state(world, object_id)
+                        == Some(crate::model::components::social::DuelState::Dead)
                     || (v.cur_hp >= v.max_hp as f64
                         && v.cur_mp >= v.max_mp as f64
                         && pv.cur_cp >= pv.max_cp as f64)

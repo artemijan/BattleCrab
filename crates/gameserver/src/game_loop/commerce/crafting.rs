@@ -35,7 +35,7 @@ use crate::world::World;
 const SKILL_CREATE_DWARVEN: i32 = 172;
 const SKILL_CREATE_COMMON: i32 = 1320;
 /// `PrivateStoreType.MANUFACTURE` (the CharInfo/UserInfo store byte).
-const STORE_TYPE_MANUFACTURE: u8 = 5;
+pub(crate) const STORE_TYPE_MANUFACTURE: u8 = 5;
 
 // --- small accessors -------------------------------------------------------
 
@@ -397,13 +397,10 @@ pub(crate) fn handle_list_set(
     let Some(oid) = player_of(world, client_id) else {
         return;
     };
-    // Combat guard (Java `hasAttackStanceTask || isInDuel`). No duels yet; the
-    // attack-stance check maps to a live attack window.
-    let in_combat = world
-        .objects
-        .get_component::<crate::model::components::combat::AttackState>(&oid)
-        .is_some_and(|st| st.attack_end_tick > world.tick);
-    if in_combat {
+    // `hasAttackStanceTask(player) || player.isInDuel()`.
+    if crate::game_loop::combat::has_attack_stance(world, oid)
+        || crate::game_loop::combat::duel::is_in_duel(world, oid)
+    {
         send_to_client(world, client_id, sp::system_message_with(sm_ids::WHILE_YOU_ARE_ENGAGED_IN_COMBAT_YOU_CANNOT_OPERATE_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP, &[]));
         return;
     }

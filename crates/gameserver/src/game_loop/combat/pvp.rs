@@ -184,6 +184,11 @@ pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target
     if combat::is_npc_oid(attacker_oid) {
         return true;
     }
+    // "Is AutoAttackable if both players are in the same duel and the duel is
+    // still going on."
+    if crate::game_loop::combat::duel::auto_attackable_in_duel(world, attacker_oid, target_oid) {
+        return true;
+    }
     // "Party checks goes before oly checks in order to prevent party member
     // autoattack at oly." (`_party.getMembers().contains(attacker)`: a party
     // member, never their summon.)
@@ -388,6 +393,10 @@ pub(crate) fn update_pvp_status_target(world: &mut World, object_id: i32, target
     {
         return;
     }
+    // Nor for hitting your own duel's opponent.
+    if crate::game_loop::combat::duel::same_duel(world, object_id, target_oid) {
+        return;
+    }
     // `(!isInsideZone(PVP) || !target.isInsideZone(PVP)) && target.reputation >= 0`:
     // no flag when both stand in an arena, and no flag for attacking a PK
     // (a PK is freely attackable).
@@ -455,31 +464,71 @@ fn both_in_same_active_siege(world: &World, a_oid: i32, b_oid: i32) -> Option<i3
     }
 }
 
-/// Java `Player.sendInfo`'s `RelationChanged` half: how `subject` relates to
-/// `viewer` right now — the clan-leader crown (`RELATION_LEADER`), clan/party
-/// bits, the siege enemy state — plus whether `subject` is attackable by
-/// `viewer`. Emitted next to every `CharInfo` so a clan leader's crown shows the
-/// moment they come into view, not only inside a siege zone (the crown rides
-/// `RelationChanged`, since `CharInfo` carries no is-leader field).
-pub(crate) fn sendinfo_relation_changed(
+/// `Player.getRelation(viewer)`: the party/clan bits, the siege state and the
+/// war swords of `subject` as `viewer` sees them.
+fn relation_of(world: &World, subject_oid: i32, viewer_oid: i32) -> i32 {
+    player_info::relation_to(world, subject_oid, viewer_oid)
+        | siege_relation_bits(world, subject_oid, viewer_oid)
+        | clans::war_relation_bits(world, subject_oid, viewer_oid)
+}
+
+/// `subject`'s pet, then its servitors (`hasSummon()`'s two halves).
+fn summons_of(world: &World, subject_oid: i32) -> Vec<i32> {
+    crate::game_loop::servitor::pet::pet_of(world, subject_oid)
+        .into_iter()
+        .chain(crate::game_loop::servitor::all_servitors(
+            world,
+            subject_oid,
+        ))
+        .collect()
+}
+
+/// `Player.sendInfo`'s first `RelationChanged`, to the viewer: `subject` and
+/// its summons with `subject.getRelation(viewer)`. Java's attackable bit here
+/// is `!isInsideZone(PEACE) || !isInsideZone(NO_PVP)`, not
+/// `isAutoAttackable` — set everywhere but a zone that is both. A summon
+/// carries its owner's reputation and flag; an invisible one is left out.
+pub(crate) fn send_info_relations(world: &World, subject_oid: i32, viewer_oid: i32) -> Vec<u8> {
+    let relation = relation_of(world, subject_oid, viewer_oid);
+    let no_pvp = world
+        .objects
+        .get_component::<crate::model::components::space::ZoneFlags>(&subject_oid)
+        .is_some_and(|f| f.no_pvp);
+    let attackable = !in_peace(world, subject_oid) || !no_pvp;
+    let (reputation, flag) = relation_parts(world, subject_oid);
+    let rows: Vec<_> = std::iter::once(subject_oid)
+        .chain(summons_of(world, subject_oid))
+        .filter(|&oid| !crate::game_loop::space::visibility::is_hidden(world, oid))
+        .map(|oid| (oid, relation, attackable, reputation, flag))
+        .collect();
+    server_packets::relation_changed_multi(&rows)
+}
+
+/// `Player.sendInfo`'s second `RelationChanged`, to `subject`: the viewer with
+/// `viewer.getRelation(subject)` and `!viewer.isInsideZone(PEACE)`; and, when
+/// the viewer has a summon, `subject`'s own pet and servitors with the same
+/// bits (Java reads `_pet` and `getServitors()` of `this`, not the viewer's).
+pub(crate) fn send_info_reverse_relations(
     world: &World,
     subject_oid: i32,
     viewer_oid: i32,
 ) -> Vec<u8> {
-    let base = player_info::relation_to(world, subject_oid, viewer_oid);
-    let siege = siege_relation_bits(world, subject_oid, viewer_oid);
-    let war = clans::war_relation_bits(world, subject_oid, viewer_oid);
-    let reputation = world
-        .objects
-        .get_component::<Player>(&subject_oid)
-        .map_or(0, |p| p.reputation);
-    server_packets::relation_changed(
-        subject_oid,
-        base | siege | war,
-        is_player_auto_attackable(world, viewer_oid, subject_oid),
-        reputation,
-        flag_of(world, subject_oid),
-    )
+    let relation = relation_of(world, viewer_oid, subject_oid);
+    let attackable = !in_peace(world, viewer_oid);
+    let mut rows = Vec::new();
+    if !crate::game_loop::space::visibility::is_hidden(world, viewer_oid) {
+        let (reputation, flag) = relation_parts(world, viewer_oid);
+        rows.push((viewer_oid, relation, attackable, reputation, flag));
+    }
+    if !summons_of(world, viewer_oid).is_empty() {
+        let (reputation, flag) = relation_parts(world, subject_oid);
+        for oid in summons_of(world, subject_oid) {
+            if !crate::game_loop::space::visibility::is_hidden(world, oid) {
+                rows.push((oid, relation, attackable, reputation, flag));
+            }
+        }
+    }
+    server_packets::relation_changed_multi(&rows)
 }
 
 /// The two viewer-**independent** halves of a `RelationChanged` — reputation
@@ -732,6 +781,12 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
     // "Olympiad support."
     if crate::game_loop::olympiad::in_match(world, killer_oid)
         || crate::game_loop::olympiad::in_match(world, victim_oid)
+    {
+        return;
+    }
+    // "Duel support."
+    if crate::game_loop::combat::duel::is_in_duel(world, killer_oid)
+        && crate::game_loop::combat::duel::is_in_duel(world, victim_oid)
     {
         return;
     }

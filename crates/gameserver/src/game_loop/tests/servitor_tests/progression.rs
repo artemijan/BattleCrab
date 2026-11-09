@@ -441,7 +441,7 @@ fn a_duel_death_costs_the_pet_no_experience() {
     // condition Java tests.
     world
         .objects
-        .add_components(&OWNER, model::components::social::DuelRef(1));
+        .add_components(&OWNER, model::components::social::DuelRef::duelling(1));
     crate::game_loop::npc::npc_do_die(&mut world, pet_oid, OWNER);
 
     assert_eq!(

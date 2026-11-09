@@ -230,11 +230,11 @@ pub fn read_duel_start(body: &[u8]) -> Option<(String, i32)> {
 
 /// `RequestDuelAnswerStart` — reads `partyDuel`, an unused field, then the
 /// response (1 accepts, anything else declines).
-pub fn read_duel_answer(body: &[u8]) -> Option<i32> {
+pub fn read_duel_answer(body: &[u8]) -> Option<(i32, i32)> {
     let mut r = PacketReader::new(body);
-    let _party_duel = r.read_i32()?;
+    let party_duel = r.read_i32()?;
     let _unused = r.read_i32().unwrap_or(0);
-    Some(r.read_i32().unwrap_or(0))
+    Some((party_duel, r.read_i32().unwrap_or(0)))
 }
 
 /// Port of `clientpackets/RequestActionUse` — the action bar's non-skill

@@ -655,6 +655,11 @@ pub enum ScheduledTask {
     DuelTick {
         duel_id: u32,
     },
+    /// `ScheduleEndDuelTask`: a decided duel ends 5 s after the decision.
+    DuelEnd {
+        duel_id: u32,
+        result: crate::game_loop::combat::duel::DuelResult,
+    },
     /// The 15 s loot-rule-change window elapsed without unanimous approval
     /// (`Party.PARTY_DISTRIBUTION_TYPE_REQUEST_TIMEOUT`).
     PartyLootChangeTimeout {

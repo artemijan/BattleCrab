@@ -1064,7 +1064,7 @@ fn not_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
         world
             .objects
             .get_component::<crate::model::components::social::DuelRef>(&oid)
-            .map(|d| d.0)
+            .map(|d| d.id)
     };
     if matches!((duel_of(caster), duel_of(target)), (Some(a), Some(b)) if a == b) {
         return true;

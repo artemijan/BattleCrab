@@ -206,9 +206,8 @@ fn a_summon_killing_a_player_gives_its_owner_the_karma() {
     );
 }
 
-/// **A duel never kills** (G20's invariant). The lethal guard resolves the
-/// attacker to its acting player, or a summon's blow slips past it and really
-/// kills the opponent.
+/// **A duel never kills**, whoever lands the blow: a summon's lethal hit on
+/// its owner's duel opponent leaves them at 1 HP and the owner the winner.
 #[test]
 fn a_summons_blow_cannot_kill_a_duel_opponent() {
     let (mut world, _db, _l) = servitor_world();
@@ -220,32 +219,23 @@ fn a_summons_blow_cannot_kill_a_duel_opponent() {
     // Put the two players in a duel with each other.
     world
         .objects
-        .add_components(&OWNER, model::components::social::DuelRef(1));
+        .add_components(&OWNER, model::components::social::DuelRef::duelling(1));
     world
         .objects
-        .add_components(&foe_player, model::components::social::DuelRef(1));
-    // The snapshot the end-of-duel restore puts back: both at full.
-    let snap = |world: &World, oid: i32| {
-        let v = world.objects.get_component::<Vitals>(&oid).unwrap();
-        (v.max_hp as f64, v.max_mp as f64, 0.0)
-    };
+        .add_components(&foe_player, model::components::social::DuelRef::duelling(1));
     world.duels.insert(
         1,
         crate::game_loop::combat::duel::Duel {
-            snapshot: [snap(&world, OWNER), snap(&world, foe_player)],
             id: 1,
             player_a: OWNER,
             player_b: foe_player,
-            countdown: 0,
+            party: false,
             ends_at_tick: u64::MAX,
             surrender: 0,
-            party: false,
-            team_a: Vec::new(),
-            team_b: Vec::new(),
-            member_snapshot: Vec::new(),
+            countdown: 0,
+            finished: false,
+            conditions: Vec::new(),
             instance_id: 0,
-            defeated: Vec::new(),
-            winner_team: 0,
         },
     );
     world
@@ -254,17 +244,20 @@ fn a_summons_blow_cannot_kill_a_duel_opponent() {
         .unwrap()
         .cur_hp = 50.0;
 
-    let capped =
-        crate::game_loop::combat::duel::duel_lethal_guard(&mut world, servitor, foe_player, 9999.0);
-    assert!(capped, "the summon's lethal blow was capped");
-    // The cap sets 1 HP and ends the duel, and ending it runs
-    // `restorePlayerConditions`, which heals both sides — so the observable
-    // post-condition is "alive", not "at 1 HP".
+    combat::apply_physical_damage(
+        &mut world,
+        servitor,
+        foe_player,
+        9999.0,
+        combat::DamageHit::default(),
+    );
+    // `PlayerStatus.reduceHp` leaves any duellist at 1 HP and `DEAD`.
     let v = world.objects.get_component::<Vitals>(&foe_player).unwrap();
-    assert!(
-        !v.dead && v.cur_hp > 0.0,
-        "the duel opponent survived ({} HP)",
-        v.cur_hp
+    assert!(!v.dead, "the duel opponent survived");
+    assert_eq!(v.cur_hp, 1.0);
+    assert_eq!(
+        crate::game_loop::combat::duel::duel_state(&world, OWNER),
+        Some(model::components::social::DuelState::Winner)
     );
 }
 

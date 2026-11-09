@@ -444,8 +444,8 @@ pub use skill::{
 };
 pub use sp_extract::{ex_sp_extract_info, ex_sp_extract_item};
 pub use status::{
-    ex_item_score, ex_regen_max, relation_changed, status_update, status_update_type,
-    status_update_visible,
+    ex_item_score, ex_regen_max, relation_changed, relation_changed_multi, status_update,
+    status_update_type, status_update_visible,
 };
 pub use store_review::{
     MAX_ITEM_PER_PAGE, SearchItem, StatLine, ex_private_store_search_history,

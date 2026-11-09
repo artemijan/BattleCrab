@@ -187,6 +187,10 @@ pub(crate) fn handle_request_change_party_leader(world: &mut World, client_id: u
         .iter()
         .copied()
         .find(|&m| player_name_or_empty(world, m).eq_ignore_ascii_case(&name));
+    // `Party.setLeader` does nothing for a player in a duel.
+    if target.is_some_and(|t| crate::game_loop::combat::duel::is_in_duel(world, t)) {
+        return;
+    }
     let Some(target) = target else {
         // Java answers this to the *named* player object being absent from
         // the member list.
@@ -283,6 +287,8 @@ pub(crate) fn remove_party_member(
         }
     }
     world.objects.remove_component::<PartyRef>(&leaver);
+    // `if (player.isInDuel()) DuelManager.onRemoveFromParty(player)`.
+    crate::game_loop::combat::duel::on_remove_from_party(world, leaver);
 
     let leaver_name = player_name_or_empty(world, leaver);
     match leave_type {
@@ -372,6 +378,7 @@ pub(crate) fn disband_party(world: &mut World, party_id: u32) {
         world.party_member_count -= 1;
         send_to_player(world, m, server_packets::party_small_window_delete_all());
         world.objects.remove_component::<PartyRef>(&m);
+        crate::game_loop::combat::duel::on_remove_from_party(world, m);
         let delete = server_packets::party_small_window_delete(m, &player_name_or_empty(world, m));
         for &r in &remaining {
             send_to_player(world, r, delete.clone());
@@ -379,6 +386,7 @@ pub(crate) fn disband_party(world: &mut World, party_id: u32) {
         if let [last] = remaining[..] {
             super::apply_tactical_signs(world, party_id, last, true);
             world.objects.remove_component::<PartyRef>(&last);
+            crate::game_loop::combat::duel::on_remove_from_party(world, last);
             if let Some(party) = world.parties.get_mut(&party_id) {
                 party.members.clear();
             }

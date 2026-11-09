@@ -1,33 +1,42 @@
-//! Duels — the 1v1 vertical slice (`Duel`, `DuelManager`, the `RequestDuel*`
-//! packet family).
+//! Duels (`Duel`, `DuelManager`, the `RequestDuel*` packets), 1v1 and party.
 //!
-//! A duel is a consented, consequence-free fight: the loser is not killed, no
-//! karma or PvP counters move, and both sides are restored when it ends. Java
-//! models it as a `Duel` object owned by `DuelManager`, driven by a countdown
-//! task and then a per-second condition check.
+//! A duel is created on the answer (`DuelManager.addDuel`), counts down
+//! (`ScheduleStartDuelTask`: 3 s, then the count-4 step that saves every
+//! duellist's condition and, for a party duel, ports both parties into an
+//! Olympiad arena instance and waits 20 s; then 3, 2, 1, begin), and once
+//! started is checked every second (`checkEndDuelCondition`). A decided duel
+//! kneels the loser and ends 5 s later; a cancelled one ends at once.
 //!
-//! **Party duels** ride the same machinery: the leaders challenge and answer,
-//! every member must pass `canDuel`, and at countdown 4 both teams snapshot
-//! (vitals *and* positions) and teleport into a fresh instance built from a
-//! random Olympiad arena template — the fight lasts 5 minutes, a surrender by
-//! any member forfeits for the whole team, and the end restores and teleports
-//! everyone back before the instance dies. Java quirk ported as-is: a member
-//! knocked out while a teammate still stands hands the WIN to the *other*
-//! team (`onPlayerDefeat`'s inverted `teamdefeated` test), and knocking out
-//! the *last* member sets no winner at all — the bout then runs to its
-//! timeout tie. Retail surely intended last-man-standing, but this is what
-//! the reference does.
+//! The per-player state is Java's: `StartingDuel` from creation, then a
+//! `DuelRef` (duel id + `DUELSTATE_*`) from `startDuel` to `setInDuel(0)`. A
+//! lethal blow on a duellist leaves 1 HP and marks them `DEAD`
+//! (`PlayerStatus.reduceHp`, whoever struck it); the opponent becomes
+//! `WINNER`, which the next check reads.
 //!
-//! G25's olympiad matches reuse this shape, which is why the audit put duels
-//! here rather than with the end-game milestones.
+//! Kept from Java:
+//! - the duel's end time is fixed at creation, so the countdown (26 s) comes
+//!   out of the 120 s / 300 s;
+//! - a knockout in a party duel hands the win to the other party only while
+//!   a teammate of the victim is still `DUELLING`; felling the last one sets
+//!   no winner and the duel runs to its timeout;
+//! - `CANCELED` restores nothing (no vitals, no port back) and leaves a party
+//!   in the arena instance, which is only destroyed on a decided duel;
+//! - a party leader leaving their party ports every saved duellist back,
+//!   clears their duel state and nulls both leaders, so the next check
+//!   removes the duel without a message, `ExDuelEnd` or team reset;
+//! - `teleportPlayers` picks team B's spot with `Rnd.get(size / 2, size)`,
+//!   inclusive, so one time in four it indexes past the six arena spawns:
+//!   Java's task dies on the exception with team A ported and nobody
+//!   counting on; the port stops the same way;
+//! - `startDuel` finding a leader already in a duel drops the duel silently,
+//!   leaving `_startingDuel` set on everyone.
 
 use crate::game_loop::character::player_info;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{combat, helpers, party};
 use crate::model::Player;
-use crate::model::components::social::DuelRef;
-use crate::model::components::space::Position;
+use crate::model::components::social::{DuelRef, DuelState, StartingDuel};
 use crate::model::components::stats::{PlayerVitals, Vitals};
 use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
@@ -37,109 +46,83 @@ use crate::world::World;
 const DUEL_DURATION_TICKS: u64 = 1200;
 /// `Duel.PARTY_DUEL_DURATION` — 300 s.
 const PARTY_DUEL_DURATION_TICKS: u64 = 3000;
-/// `DuelManager.ARENAS` — the four Olympiad arena instance templates (all
-/// four share the grassy arena's geometry on this dist).
+/// `DuelManager.ARENAS`: the four Olympiad arena instance templates.
 const DUEL_ARENAS: [i32; 4] = [147, 148, 149, 150];
-/// The grassy-arena team spawn points (the same coordinates the olympiad
-/// matches use; the zone's spawn list halves map to these two ends).
-const DUEL_SPAWN_A: (i32, i32, i32) = (-89597, -252841, -3320);
-const DUEL_SPAWN_B: (i32, i32, i32) = (-86544, -252846, -3320);
-/// `Duel._countdown` starts at 5 and is decremented once per second; the
-/// teleport step (count 4) is party-only, so a 1v1 counts 4…1 then begins.
+/// `Duel._countdown`'s start.
 const COUNTDOWN_START: i32 = 5;
-/// One countdown step.
-const COUNTDOWN_STEP_TICKS: u64 = 10;
+/// `ThreadPool.schedule(new ScheduleStartDuelTask(this), 3000)`.
+const START_DELAY_TICKS: u64 = 30;
+/// The count-4 step's "20 seconds to complete teleport and get ready".
+const TELEPORT_WAIT_TICKS: u64 = 200;
+/// One countdown second, and one condition check.
+const SECOND_TICKS: u64 = 10;
+/// `ScheduleEndDuelTask`'s 5 s after a decided duel.
+const END_DELAY_TICKS: u64 = 50;
 /// `RequestDuelStart`: the challenger must be within 250 units.
 const DUEL_REQUEST_RANGE: f64 = 250.0;
 /// `checkEndDuelCondition`: drifting more than 1600 units apart cancels it.
 const DUEL_MAX_SEPARATION: f64 = 1600.0;
+/// `Creature.setTeam`'s `Team.NONE`, `BLUE` and `RED`.
+const TEAM_NONE: u8 = 0;
+const TEAM_BLUE: u8 = 1;
+const TEAM_RED: u8 = 2;
+/// `SocialAction` 7, the loser's kneel.
+const KNEEL: i32 = 7;
+const ENGAGED_IN_PVP: &str = "The duel was canceled because a duelist engaged in PvP combat.";
 
-/// One running duel (Java `Duel`), owned by `World.duels`.
+/// `Duel.PlayerCondition`: the vitals (and, in a party duel, the spot) saved
+/// at the count-4 step.
+#[derive(Debug, Clone)]
+pub struct PlayerCondition {
+    pub oid: i32,
+    pub hp: f64,
+    pub mp: f64,
+    pub cp: f64,
+    pub pos: Option<(i32, i32, i32)>,
+}
+
+/// One duel (Java `Duel`), owned by `World.duels`.
 #[derive(Debug, Clone)]
 pub struct Duel {
     pub id: u32,
+    /// The two leaders; 0 once `onRemoveFromParty` nulls them.
     pub player_a: i32,
     pub player_b: i32,
-    /// Seconds left on the pre-fight countdown; the duel is live at 0.
-    pub countdown: i32,
-    /// Absolute tick the duel times out (`_duelEndTime`), set when it starts.
-    pub ends_at_tick: u64,
-    /// 0 none, 1 = A gave up, 2 = B gave up (`_surrenderRequest`).
-    pub surrender: u8,
-    /// `PlayerCondition`'s HP/MP/CP snapshot, taken when the duel is created
-    /// (before the countdown) and restored at the end — a duel leaves no mark
-    /// either way. `[a, b]`.
-    pub snapshot: [(f64, f64, f64); 2],
-    /// Party duel? (`_partyDuel`). The fields below are empty for a 1v1.
     pub party: bool,
-    /// The two teams, leaders first (Java uses the live party; the roster is
-    /// fixed when the countdown starts).
-    pub team_a: Vec<i32>,
-    pub team_b: Vec<i32>,
-    /// Per-member `PlayerCondition` for a party duel: vitals + the return
-    /// position (`_x/_y/_z`), captured at the count-4 teleport step.
-    pub member_snapshot: Vec<(i32, (f64, f64, f64), (i32, i32, i32))>,
-    /// The arena instance a party duel fights in (0 until the teleport step).
+    /// `_duelEndTime`, fixed when the duel is created.
+    pub ends_at_tick: u64,
+    /// `_surrenderRequest`: 0, or the team (1 or 2) that gave up.
+    pub surrender: u8,
+    pub countdown: i32,
+    pub finished: bool,
+    pub conditions: Vec<PlayerCondition>,
+    /// `_duelInstance`, 0 until a party duel's teleport.
     pub instance_id: i32,
-    /// Members knocked to `DUELSTATE_DEAD` (capped at 1 HP).
-    pub defeated: Vec<i32>,
-    /// 0 = undecided; 1/2 = that team was declared winner (Java's
-    /// `DUELSTATE_WINNER` on the leaders, read by the tick).
-    pub winner_team: u8,
 }
 
-impl Duel {
-    fn other(&self, oid: i32) -> i32 {
-        if oid == self.player_a {
-            self.player_b
-        } else {
-            self.player_a
-        }
-    }
-
-    /// Every duellist (both members of a 1v1, both rosters of a party duel).
-    fn everyone(&self) -> Vec<i32> {
-        if self.party {
-            self.team_a.iter().chain(&self.team_b).copied().collect()
-        } else {
-            vec![self.player_a, self.player_b]
-        }
-    }
-
-    /// 1 or 2 for a rostered member, 0 for a stranger.
-    fn team_of(&self, oid: i32) -> u8 {
-        if self.team_a.contains(&oid) {
-            1
-        } else if self.team_b.contains(&oid) {
-            2
-        } else {
-            0
-        }
-    }
-}
-
-/// How a duel finished — Java's `DuelResult`, minus the party variants.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// Java `DuelResult`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DuelResult {
-    /// Someone won outright (the loser dropped or gave up).
-    Win { winner: i32, loser: i32 },
-    /// Broke off without a winner: timeout, drifting apart, a disconnect.
+    Continue,
+    Team1Win,
+    Team2Win,
+    Team1Surrender,
+    Team2Surrender,
     Canceled,
+    Timeout,
 }
 
 // ---------------------------------------------------------------------------
-// Gates
+// Gates and state
 // ---------------------------------------------------------------------------
 
 /// Java `Player.canDuel()` — and, when it refuses, the message explaining why
 /// (`_noDuelReason`), checked in Java's order.
 ///
+///
 /// Kept from Java: a jailed player gets the "in battle" reason, and so does
-/// one on an event; `_startingDuel` is the port's `DuelRef`, which the
-/// countdown already holds.
+/// one on an event.
 pub(crate) fn can_duel(world: &World, oid: i32) -> Result<(), i16> {
-    use crate::data::zone_data::ZoneKind;
-    use crate::game_loop::space::zones::has_zone_flag;
     let player = world.objects.get_component::<Player>(&oid);
     if combat::has_attack_stance(world, oid) || player.is_some_and(|p| p.jailed) {
         return Err(sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_IS_CURRENTLY_ENGAGED_IN_BATTLE);
@@ -153,8 +136,8 @@ pub(crate) fn can_duel(world: &World, oid: i32) -> Result<(), i16> {
     {
         return Err(sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_S_HP_OR_MP_IS_BELOW_50);
     }
-    if world.objects.has_component::<DuelRef>(&oid) {
-        return Err(sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_IS_ALREADY_ENGAGED_IN_A_DUEL);
+    if is_in_duel(world, oid) || world.objects.has_component::<StartingDuel>(&oid) {
+        return Err(sm_ids::C1_IS_ALREADY_IN_A_DUEL);
     }
     if crate::game_loop::olympiad::in_match(world, oid) {
         return Err(
@@ -178,14 +161,7 @@ pub(crate) fn can_duel(world: &World, oid: i32) -> Result<(), i16> {
     if crate::game_loop::activities::fishing::is_fishing(world, oid) {
         return Err(sm_ids::C1_CANNOT_DUEL_AS_THEY_ARE_CURRENTLY_FISHING);
     }
-    if has_zone_flag(world, oid, ZoneKind::Pvp)
-        || has_zone_flag(world, oid, ZoneKind::Peace)
-        || crate::game_loop::admin::mounts::in_active_siege(world, oid)
-        || world
-            .objects
-            .get_component::<crate::model::components::space::ZoneFlags>(&oid)
-            .is_some_and(|f| f.no_pvp)
-    {
+    if in_no_duel_zone(world, oid) {
         return Err(
             sm_ids::C1_IS_IN_AN_AREA_WHERE_DUEL_IS_NOT_ALLOWED_AND_YOU_CANNOT_APPLY_FOR_A_DUEL,
         );
@@ -193,27 +169,182 @@ pub(crate) fn can_duel(world: &World, oid: i32) -> Result<(), i16> {
     Ok(())
 }
 
+/// `isInsideZone(PVP) || PEACE || SIEGE || NO_PVP`, the zone test `canDuel`
+/// and `checkEndDuelCondition` share.
+fn in_no_duel_zone(world: &World, oid: i32) -> bool {
+    use crate::data::zone_data::ZoneKind;
+    use crate::game_loop::space::zones::has_zone_flag;
+    has_zone_flag(world, oid, ZoneKind::Pvp)
+        || has_zone_flag(world, oid, ZoneKind::Peace)
+        || crate::game_loop::admin::mounts::in_active_siege(world, oid)
+        || world
+            .objects
+            .get_component::<crate::model::components::space::ZoneFlags>(&oid)
+            .is_some_and(|f| f.no_pvp)
+}
+
+/// `Player.isInDuel()`.
 pub(crate) fn is_in_duel(world: &World, oid: i32) -> bool {
     world.objects.has_component::<DuelRef>(&oid)
 }
 
-/// Are these two currently dueling *each other*? Damage between them is
-/// consequence-free, and the loser is never actually killed.
-pub(crate) fn are_dueling(world: &World, a: i32, b: i32) -> bool {
-    match (
-        world.objects.get_component::<DuelRef>(&a).map(|r| r.0),
-        world.objects.get_component::<DuelRef>(&b).map(|r| r.0),
-    ) {
-        (Some(x), Some(y)) => x == y,
-        _ => false,
+/// `Player.getDuelId()`: 0 outside a duel.
+fn duel_id(world: &World, oid: i32) -> u32 {
+    world
+        .objects
+        .get_component::<DuelRef>(&oid)
+        .map_or(0, |r| r.id)
+}
+
+/// `Player.getDuelState()`; `None` is `DUELSTATE_NODUEL`.
+pub(crate) fn duel_state(world: &World, oid: i32) -> Option<DuelState> {
+    world
+        .objects
+        .get_component::<DuelRef>(&oid)
+        .map(|r| r.state)
+}
+
+/// `Player.setDuelState`. Java also writes the field of a player in no duel,
+/// which nothing reads until `setInDuel` resets it; here only a duellist has
+/// the state.
+fn set_duel_state(world: &mut World, oid: i32, state: DuelState) {
+    if let Some(r) = world.objects.get_component_mut::<DuelRef>(&oid) {
+        r.state = state;
     }
+}
+
+/// `Player.setInDuel(duelId)`: in (`DUELLING`) for a non-zero id; out
+/// otherwise, a `DEAD` duellist getting their skills and regeneration back.
+/// Either way `_startingDuel` clears.
+fn set_in_duel(world: &mut World, oid: i32, id: u32) {
+    if id > 0 {
+        world.objects.add_components(&oid, DuelRef::duelling(id));
+    } else {
+        if duel_state(world, oid) == Some(DuelState::Dead) {
+            world
+                .objects
+                .remove_component::<crate::model::components::combat::SkillsDisabled>(&oid);
+        }
+        world.objects.remove_component::<DuelRef>(&oid);
+    }
+    world.objects.remove_component::<StartingDuel>(&oid);
+}
+
+/// `Creature.asPlayer()` of an attacker: the player, or a summon's owner.
+fn attacker_player(world: &World, attacker: i32) -> Option<i32> {
+    if world.objects.has_component::<Player>(&attacker) {
+        Some(attacker)
+    } else {
+        crate::game_loop::servitor::owner_of(world, attacker)
+    }
+}
+
+/// `Player.isAutoAttackable`'s duel arm: a playable (or a shadow or guardian)
+/// whose player is in the same duel as a `DUELLING` target.
+pub(crate) fn auto_attackable_in_duel(world: &World, attacker: i32, target: i32) -> bool {
+    use crate::model::components::summons::{Guardian, Shadow};
+    let Some(r) = world.objects.get_component::<DuelRef>(&target) else {
+        return false;
+    };
+    let playable = world.objects.has_component::<Player>(&attacker)
+        || crate::game_loop::servitor::owner_of(world, attacker).is_some()
+        || world.objects.has_component::<Shadow>(&attacker)
+        || world.objects.has_component::<Guardian>(&attacker);
+    playable
+        && r.state == DuelState::Duelling
+        && duel_id(world, combat::pvp::acting_player(world, attacker)) == r.id
+}
+
+/// `updatePvPStatus(target)`'s duel arm: no flag for hitting your own duel's
+/// opponent.
+pub(crate) fn same_duel(world: &World, oid: i32, target: i32) -> bool {
+    is_in_duel(world, oid) && duel_id(world, target) == duel_id(world, oid)
+}
+
+/// `PlayerStatus.reduceHp`'s opening duel block, for a player attacker (or a
+/// summon's owner): a `DEAD` or `WINNER` duellist takes nothing (`true`), and
+/// a blow from outside their duel interrupts it.
+pub(crate) fn blocks_player_damage(world: &mut World, target: i32, attacker: i32) -> bool {
+    let Some(ap) = attacker_player(world, attacker) else {
+        return false;
+    };
+    let Some(r) = world.objects.get_component::<DuelRef>(&target).copied() else {
+        return false;
+    };
+    if matches!(r.state, DuelState::Dead | DuelState::Winner) {
+        return true;
+    }
+    if duel_id(world, ap) != r.id {
+        set_duel_state(world, target, DuelState::Interrupted);
+    }
+    false
+}
+
+/// `PlayerStatus.reduceHp`'s lethal duel arm, after the HP is left at 1:
+/// skills off, regeneration stopped (it skips a `DEAD` duellist), the
+/// attacker's AI to active with an `ActionFailed`, and the defeat reported.
+pub(crate) fn on_lethal_blow(world: &mut World, target: i32, attacker: i32) {
+    world
+        .objects
+        .add_components(&target, crate::model::components::combat::SkillsDisabled);
+    if world.objects.has_component::<Player>(&attacker) {
+        combat::intent::set_intention_idle(world, attacker);
+        if let Some(cid) = helpers::client_for_player(world, attacker) {
+            helpers::send_action_failed(world, cid);
+        }
+    } else {
+        crate::game_loop::npc::ai::set_active_intention(world, attacker);
+    }
+    on_player_defeat(world, target);
+}
+
+/// `NpcStatus.reduceHp` / `SummonStatus.reduceHp`: a duellist striking an NPC
+/// interrupts their duel, and so does striking a summon whose owner is not in
+/// the same duel.
+pub(crate) fn on_npc_attacked(world: &mut World, npc: i32, attacker: i32) {
+    let Some(ap) = attacker_player(world, attacker) else {
+        return;
+    };
+    let interrupts = match crate::game_loop::servitor::owner_of(world, npc) {
+        Some(owner) => duel_id(world, owner) != duel_id(world, ap),
+        None => is_in_duel(world, ap),
+    };
+    if interrupts {
+        set_duel_state(world, ap, DuelState::Interrupted);
+    }
+}
+
+/// `Player.broadcastStatusUpdate`'s duel tail: the duellist's bar to the other
+/// side (`DuelManager.broadcastToOppositTeam`).
+pub(crate) fn broadcast_status_update(world: &World, oid: i32) {
+    let id = duel_id(world, oid);
+    let Some(d) = world.duels.get(&id) else {
+        return;
+    };
+    if d.player_a == 0 || d.player_b == 0 {
+        return;
+    }
+    let Some(pkt) = duel_user_info(world, oid) else {
+        return;
+    };
+    let other = if oid == d.player_a {
+        d.player_b
+    } else if oid == d.player_b {
+        d.player_a
+    } else if d.party && party_has(world, d.player_a, oid) {
+        d.player_b
+    } else if d.party && party_has(world, d.player_b, oid) {
+        d.player_a
+    } else {
+        return;
+    };
+    broadcast_to_team(world, d, other, &pkt);
 }
 
 // ---------------------------------------------------------------------------
 // Request / answer / surrender
 // ---------------------------------------------------------------------------
 
-/// `RequestDuelStart` — challenge the named player.
 /// `RequestDuelStart`'s fake player branch, ahead of the party-duel split: a
 /// talkable fake player outside a pvp, peace or siege zone and within 250
 /// takes the challenge, and declines 10 s later. `false` when `name` is no
@@ -270,6 +401,7 @@ fn duel_fake_player(world: &mut World, challenger: i32, name: &str) -> bool {
     true
 }
 
+/// `RequestDuelStart` — challenge the named player (or their party).
 pub(crate) fn handle_request_duel_start(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((name, party_duel)) = crate::network::client_packets::combat::read_duel_start(body)
     else {
@@ -278,17 +410,11 @@ pub(crate) fn handle_request_duel_start(world: &mut World, client_id: u32, body:
     let Some(challenger) = world.player_oid(client_id) else {
         return;
     };
-
     if duel_fake_player(world, challenger, &name) {
         return;
     }
-
-    if party_duel != 0 {
-        handle_party_duel_start(world, client_id, challenger, &name);
-        return;
-    }
-
-    let Some((_, target)) = party::find_player_by_name(world, &name) else {
+    let target = party::find_player_by_name(world, &name).map(|(_, t)| t);
+    let Some(target) = target.filter(|&t| t != challenger) else {
         helpers::send_sm_to_player(
             world,
             challenger,
@@ -297,15 +423,6 @@ pub(crate) fn handle_request_duel_start(world: &mut World, client_id: u32, body:
         );
         return;
     };
-    if target == challenger {
-        helpers::send_sm_to_player(
-            world,
-            challenger,
-            sm_ids::THERE_IS_NO_OPPONENT_TO_RECEIVE_YOUR_CHALLENGE_FOR_A_DUEL,
-            &[],
-        );
-        return;
-    }
     if can_duel(world, challenger).is_err() {
         helpers::send_sm_to_player(
             world,
@@ -316,638 +433,882 @@ pub(crate) fn handle_request_duel_start(world: &mut World, client_id: u32, body:
         return;
     }
     if let Err(reason) = can_duel(world, target) {
-        // Java forwards the *target's* refusal reason to the challenger.
-        let target_name = helpers::player_name_or_empty(world, target);
-        helpers::send_sm_to_player(
-            world,
-            challenger,
-            reason,
-            &[SmParam::PlayerName(target_name)],
-        );
+        // `sendPacket(getNoDuelReason())`: the bare id, no name.
+        helpers::send_sm_to_player(world, challenger, reason, &[]);
         return;
     }
+    let target_name = helpers::player_name_or_empty(world, target);
     if distance(world, challenger, target) > DUEL_REQUEST_RANGE {
-        let target_name = helpers::player_name_or_empty(world, target);
         helpers::send_sm_to_player(
             world,
             challenger,
             sm_ids::C1_IS_TOO_FAR_AWAY_TO_RECEIVE_A_DUEL_CHALLENGE,
-            &[SmParam::PlayerName(target_name)],
+            &[SmParam::Text(target_name)],
         );
         return;
     }
-
-    // Park the pending challenge on the target and ask them.
-    world.objects.add_components(
-        &target,
-        crate::model::components::social::PendingDuel {
-            challenger,
-            party: false,
-        },
-    );
     let challenger_name = helpers::player_name_or_empty(world, challenger);
+    if party_duel == 1 {
+        let mine = party::party_members(world, challenger);
+        if mine.as_ref().and_then(|m| m.first()) != Some(&challenger) {
+            helpers::send_message_to_player(
+                world,
+                challenger,
+                "You have to be the leader of a party in order to request a party duel.",
+            );
+            return;
+        }
+        let mine = mine.unwrap_or_default();
+        let Some(theirs) = party::party_members(world, target) else {
+            helpers::send_sm_to_player(
+                world,
+                challenger,
+                sm_ids::SINCE_THE_PERSON_YOU_CHALLENGED_IS_NOT_CURRENTLY_IN_A_PARTY_THEY_CANNOT_DUEL_AGAINST_YOUR_PARTY,
+                &[],
+            );
+            return;
+        };
+        if mine.contains(&target) {
+            helpers::send_message_to_player(
+                world,
+                challenger,
+                "This player is a member of your own party.",
+            );
+            return;
+        }
+        if mine.iter().any(|&m| can_duel(world, m).is_err()) {
+            helpers::send_message_to_player(
+                world,
+                challenger,
+                "Not all the members of your party are ready for a duel.",
+            );
+            return;
+        }
+        if theirs.iter().any(|&m| can_duel(world, m).is_err()) {
+            helpers::send_sm_to_player(
+                world,
+                challenger,
+                sm_ids::THE_OPPOSING_PARTY_IS_CURRENTLY_UNABLE_TO_ACCEPT_A_CHALLENGE_TO_A_DUEL,
+                &[],
+            );
+            return;
+        }
+        let Some(&leader) = theirs.first() else {
+            return;
+        };
+        let leader_name = helpers::player_name_or_empty(world, leader);
+        if crate::game_loop::npc::fake_player::is_processing_request(world, leader) {
+            helpers::send_sm_to_player(
+                world,
+                challenger,
+                sm_ids::C1_IS_ON_ANOTHER_TASK_PLEASE_TRY_AGAIN_LATER,
+                &[SmParam::Text(leader_name)],
+            );
+            return;
+        }
+        ask(world, challenger, leader, &challenger_name, 1);
+        helpers::send_sm_to_player(
+            world,
+            challenger,
+            sm_ids::C1_S_PARTY_HAS_BEEN_CHALLENGED_TO_A_DUEL,
+            &[SmParam::Text(leader_name)],
+        );
+        helpers::send_sm_to_player(
+            world,
+            target,
+            sm_ids::C1_S_PARTY_HAS_CHALLENGED_YOUR_PARTY_TO_A_DUEL,
+            &[SmParam::Text(challenger_name)],
+        );
+        return;
+    }
+    if crate::game_loop::npc::fake_player::is_processing_request(world, target) {
+        helpers::send_sm_to_player(
+            world,
+            challenger,
+            sm_ids::C1_IS_ON_ANOTHER_TASK_PLEASE_TRY_AGAIN_LATER,
+            &[SmParam::Text(target_name)],
+        );
+        return;
+    }
+    ask(world, challenger, target, &challenger_name, party_duel);
+    helpers::send_sm_to_player(
+        world,
+        challenger,
+        sm_ids::C1_HAS_BEEN_CHALLENGED_TO_A_DUEL,
+        &[SmParam::Text(target_name)],
+    );
+    helpers::send_sm_to_player(
+        world,
+        target,
+        sm_ids::C1_HAS_CHALLENGED_YOU_TO_A_DUEL,
+        &[SmParam::Text(challenger_name)],
+    );
+}
+
+/// `onTransactionRequest(target)` and the `ExDuelAskStart` on their screen.
+fn ask(world: &mut World, challenger: i32, target: i32, challenger_name: &str, party_duel: i32) {
+    party::invite::install_request(
+        world,
+        challenger,
+        target,
+        crate::model::components::social::RequestKind::Duel,
+        party::REQUEST_TIMEOUT_TICKS,
+    );
     helpers::send_to_player(
         world,
         target,
-        server_packets::ex_duel_ask_start(&challenger_name, 0),
-    );
-    helpers::send_sm_to_player(
-        world,
-        challenger,
-        sm_ids::C1_HAS_BEEN_CHALLENGED_TO_A_DUEL,
-        &[SmParam::PlayerName(helpers::player_name_or_empty(
-            world, target,
-        ))],
+        server_packets::ex_duel_ask_start(challenger_name, party_duel),
     );
 }
 
-/// `RequestDuelAnswerStart` — accept (1) or decline the pending challenge.
+/// `RequestDuelAnswerStart`: 1 accepts, -1 is "set to refuse", anything else
+/// declines; the party flag is the packet's.
 pub(crate) fn handle_request_duel_answer(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(response) = crate::network::client_packets::combat::read_duel_answer(body) else {
-        return;
-    };
-    let Some(responder) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some(pending) = world
-        .objects
-        .get_component::<crate::model::components::social::PendingDuel>(&responder)
-        .copied()
+    let Some((party_duel, response)) =
+        crate::network::client_packets::combat::read_duel_answer(body)
     else {
         return;
     };
-    world
-        .objects
-        .remove_component::<crate::model::components::social::PendingDuel>(&responder);
-    let challenger = pending.challenger;
-    let party = pending.party;
-
-    if response != 1 {
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let Some(requestor) = party::invite::active_requester(world, player) else {
+        return;
+    };
+    if response == 1 {
+        // Both early returns leave the request standing (Java returns
+        // before `setActiveRequester(null)`).
+        if is_in_duel(world, requestor) {
+            let name = helpers::player_name_or_empty(world, requestor);
+            helpers::send_sm_to_player(
+                world,
+                player,
+                sm_ids::C1_IS_ALREADY_IN_A_DUEL,
+                &[SmParam::Text(name)],
+            );
+            return;
+        }
+        if is_in_duel(world, player) {
+            helpers::send_sm_to_player(
+                world,
+                player,
+                sm_ids::YOU_ARE_UNABLE_TO_REQUEST_A_DUEL_AT_THIS_TIME,
+                &[],
+            );
+            return;
+        }
+        let (to_player, to_requestor) = if party_duel == 1 {
+            (
+                sm_ids::YOU_HAVE_ACCEPTED_C1_S_CHALLENGE_TO_A_PARTY_DUEL_THE_DUEL_WILL_BEGIN_IN_A_FEW_MOMENTS,
+                sm_ids::C1_HAS_ACCEPTED_YOUR_CHALLENGE_TO_DUEL_AGAINST_THEIR_PARTY_THE_DUEL_WILL_BEGIN_IN_A_FEW_MOMENTS,
+            )
+        } else {
+            (
+                sm_ids::YOU_HAVE_ACCEPTED_C1_S_CHALLENGE_A_DUEL_THE_DUEL_WILL_BEGIN_IN_A_FEW_MOMENTS,
+                sm_ids::C1_HAS_ACCEPTED_YOUR_CHALLENGE_TO_A_DUEL_THE_DUEL_WILL_BEGIN_IN_A_FEW_MOMENTS,
+            )
+        };
+        let requestor_name = helpers::player_name_or_empty(world, requestor);
+        let player_name = helpers::player_name_or_empty(world, player);
+        helpers::send_sm_to_player(world, player, to_player, &[SmParam::Text(requestor_name)]);
         helpers::send_sm_to_player(
             world,
-            challenger,
-            sm_ids::C1_HAS_DECLINED_YOUR_CHALLENGE_TO_A_DUEL,
-            &[SmParam::PlayerName(helpers::player_name_or_empty(
-                world, responder,
-            ))],
+            requestor,
+            to_requestor,
+            &[SmParam::Text(player_name)],
         );
-        return;
-    }
-    // Both sides must *still* be able to duel (Java re-checks on the answer);
-    // for a party duel that means every member of both rosters.
-    let (ok, team_a, team_b) = if party {
-        let ta = party_members_of(world, challenger);
-        let tb = party_members_of(world, responder);
-        let all_ok = !ta.is_empty()
-            && !tb.is_empty()
-            && ta.iter().chain(&tb).all(|&m| can_duel(world, m).is_ok());
-        (all_ok, ta, tb)
+        add_duel(world, requestor, player, party_duel == 1);
+    } else if response == -1 {
+        let name = helpers::player_name_or_empty(world, player);
+        helpers::send_sm_to_player(
+            world,
+            requestor,
+            sm_ids::C1_IS_SET_TO_REFUSE_DUEL_REQUESTS_AND_CANNOT_RECEIVE_A_DUEL_REQUEST,
+            &[SmParam::PlayerName(name)],
+        );
+    } else if party_duel == 1 {
+        helpers::send_sm_to_player(
+            world,
+            requestor,
+            sm_ids::THE_OPPOSING_PARTY_HAS_DECLINED_YOUR_CHALLENGE_TO_A_DUEL,
+            &[],
+        );
     } else {
-        (
-            can_duel(world, challenger).is_ok() && can_duel(world, responder).is_ok(),
-            Vec::new(),
-            Vec::new(),
-        )
-    };
-    if !ok {
+        let name = helpers::player_name_or_empty(world, player);
         helpers::send_sm_to_player(
             world,
-            challenger,
-            sm_ids::YOU_ARE_UNABLE_TO_REQUEST_A_DUEL_AT_THIS_TIME,
-            &[],
+            requestor,
+            sm_ids::C1_HAS_DECLINED_YOUR_CHALLENGE_TO_A_DUEL,
+            &[SmParam::PlayerName(name)],
         );
-        return;
     }
-    start_countdown(world, challenger, responder, party, team_a, team_b);
+    party::invite::drop_active_request(world, player);
 }
 
-/// `RequestDuelStart`'s party branch: the challenger must lead their party,
-/// every member of both parties must pass `canDuel`, and the ask goes to the
-/// *target's party leader* (Java sends `ExDuelAskStart(name, 1)` there).
-fn handle_party_duel_start(world: &mut World, client_id: u32, challenger: i32, name: &str) {
-    let team_a = party_members_of(world, challenger);
-    if team_a.first() != Some(&challenger) {
-        helpers::send_message(
-            world,
-            client_id,
-            "You have to be the leader of a party in order to request a party duel.",
-        );
-        return;
-    }
-    let Some((_, target)) = party::find_player_by_name(world, name) else {
-        helpers::send_sm_to_player(
-            world,
-            challenger,
-            sm_ids::THERE_IS_NO_OPPONENT_TO_RECEIVE_YOUR_CHALLENGE_FOR_A_DUEL,
-            &[],
-        );
-        return;
-    };
-    let team_b = party_members_of(world, target);
-    if team_b.is_empty() {
-        helpers::send_message(world, client_id, "This player is not in a party.");
-        return;
-    }
-    if team_a.contains(&target) {
-        helpers::send_message(
-            world,
-            client_id,
-            "This player is a member of your own party.",
-        );
-        return;
-    }
-    if team_a.iter().any(|&m| can_duel(world, m).is_err()) {
-        helpers::send_message(
-            world,
-            client_id,
-            "Not all the members of your party are ready for a duel.",
-        );
-        return;
-    }
-    if team_b.iter().any(|&m| can_duel(world, m).is_err()) {
-        // Java forwards the target-side refusal per member; one line covers it.
-        helpers::send_message(
-            world,
-            client_id,
-            "The opposing party is currently unable to duel.",
-        );
-        return;
-    }
-    // The ask lands on the *other party's leader*, whoever was targeted.
-    let leader_b = team_b[0];
-    world.objects.add_components(
-        &leader_b,
-        crate::model::components::social::PendingDuel {
-            challenger,
-            party: true,
-        },
-    );
-    let challenger_name = helpers::player_name_or_empty(world, challenger);
-    helpers::send_to_player(
-        world,
-        leader_b,
-        server_packets::ex_duel_ask_start(&challenger_name, 1),
-    );
-    helpers::send_sm_to_player(
-        world,
-        challenger,
-        sm_ids::C1_HAS_BEEN_CHALLENGED_TO_A_DUEL,
-        &[SmParam::PlayerName(helpers::player_name_or_empty(
-            world, leader_b,
-        ))],
-    );
-}
-
-/// The player's party roster, leader first — empty when partyless.
-fn party_members_of(world: &World, oid: i32) -> Vec<i32> {
-    crate::game_loop::party::party_members(world, oid).unwrap_or_default()
-}
-
-/// `RequestDuelSurrender` — give up; the opponent wins.
+/// `RequestDuelSurrender` → `DuelManager.doSurrender` → `Duel.doSurrender`:
+/// once per duel, everyone stops, the surrendering side is `DEAD` and the
+/// other `WINNER`; the next check ends it.
 pub(crate) fn handle_request_duel_surrender(world: &mut World, client_id: u32) {
     let Some(oid) = world.player_oid(client_id) else {
         return;
     };
-    let Some(duel_id) = world.objects.get_component::<DuelRef>(&oid).map(|r| r.0) else {
-        return;
-    };
-    let Some(duel) = world.duels.get(&duel_id) else {
-        return;
-    };
-    if duel.party {
-        // Java: any member may surrender, forfeiting for the whole team.
-        let (winner, loser) = match duel.team_of(oid) {
-            1 => (duel.player_b, duel.player_a),
-            2 => (duel.player_a, duel.player_b),
-            _ => return,
-        };
-        end_duel(world, duel_id, DuelResult::Win { winner, loser });
+    if !is_in_duel(world, oid) {
         return;
     }
-    let winner = duel.other(oid);
-    end_duel(world, duel_id, DuelResult::Win { winner, loser: oid });
+    let Some(d) = world.duels.get(&duel_id(world, oid)).cloned() else {
+        return;
+    };
+    if d.surrender != 0 {
+        return;
+    }
+    stop_fighting(world, &d);
+    let (a, b) = (d.player_a, d.player_b);
+    let (code, losers, winners) = if d.party {
+        if party_has(world, a, oid) {
+            (1, team(world, &d, a), team(world, &d, b))
+        } else if party_has(world, b, oid) {
+            (2, team(world, &d, b), team(world, &d, a))
+        } else {
+            return;
+        }
+    } else if oid == a {
+        (1, vec![a], vec![b])
+    } else if oid == b {
+        (2, vec![b], vec![a])
+    } else {
+        return;
+    };
+    if let Some(d) = world.duels.get_mut(&d.id) {
+        d.surrender = code;
+    }
+    for m in losers {
+        set_duel_state(world, m, DuelState::Dead);
+    }
+    for m in winners {
+        set_duel_state(world, m, DuelState::Winner);
+    }
+}
+
+/// `Duel.onPlayerDefeat`: the fallen duellist is `DEAD`; in a 1v1 the other
+/// wins, in a party duel the other party wins while one of the fallen
+/// player's party is still `DUELLING`.
+fn on_player_defeat(world: &mut World, oid: i32) {
+    set_duel_state(world, oid, DuelState::Dead);
+    let Some(d) = world.duels.get(&duel_id(world, oid)).cloned() else {
+        return;
+    };
+    if d.party {
+        let own = party::party_members(world, oid).unwrap_or_else(|| vec![oid]);
+        let team_defeated = own
+            .iter()
+            .any(|&m| duel_state(world, m) == Some(DuelState::Duelling));
+        if team_defeated {
+            let winner = if party_has(world, d.player_a, oid) {
+                d.player_b
+            } else {
+                d.player_a
+            };
+            for m in party::party_members(world, winner).unwrap_or_else(|| vec![winner]) {
+                set_duel_state(world, m, DuelState::Winner);
+            }
+        }
+    } else if oid == d.player_a {
+        set_duel_state(world, d.player_b, DuelState::Winner);
+    } else {
+        set_duel_state(world, d.player_a, DuelState::Winner);
+    }
+}
+
+/// `DuelManager.onRemoveFromParty` for a duellist who just left a party: in a
+/// party duel, a leader leaving ports every saved duellist back and ends their
+/// duel state, nulling both leaders; anyone else goes back alone.
+pub(crate) fn on_remove_from_party(world: &mut World, oid: i32) {
+    if !is_in_duel(world, oid) {
+        return;
+    }
+    let id = duel_id(world, oid);
+    let Some(d) = world.duels.get(&id).cloned() else {
+        return;
+    };
+    if !d.party {
+        return;
+    }
+    if oid == d.player_a || oid == d.player_b {
+        for c in &d.conditions {
+            teleport_back(world, &d, c);
+            set_in_duel(world, c.oid, 0);
+        }
+        if let Some(d) = world.duels.get_mut(&id) {
+            d.player_a = 0;
+            d.player_b = 0;
+        }
+    } else {
+        let cond = world.duels.get_mut(&id).and_then(|d| {
+            let i = d.conditions.iter().position(|c| c.oid == oid)?;
+            Some(d.conditions.remove(i))
+        });
+        if let Some(c) = cond {
+            teleport_back(world, &d, &c);
+        }
+        set_in_duel(world, oid, 0);
+    }
 }
 
 // ---------------------------------------------------------------------------
 // Lifecycle
 // ---------------------------------------------------------------------------
 
-fn start_countdown(
-    world: &mut World,
-    a: i32,
-    b: i32,
-    party: bool,
-    team_a: Vec<i32>,
-    team_b: Vec<i32>,
-) {
+/// `DuelManager.addDuel`: refused when anyone is PvP-flagged, else a new
+/// `Duel` (every duellist `_startingDuel`, a party told it will be ported)
+/// whose start task runs in 3 s.
+fn add_duel(world: &mut World, a: i32, b: i32, party_duel: bool) {
+    let members = |world: &World, leader: i32| {
+        if party_duel {
+            party::party_members(world, leader).unwrap_or_default()
+        } else {
+            vec![leader]
+        }
+    };
+    let everyone: Vec<i32> = members(world, a)
+        .into_iter()
+        .chain(members(world, b))
+        .collect();
+    if everyone
+        .iter()
+        .any(|&m| combat::pvp::flag_of(world, m) != 0)
+    {
+        for m in everyone {
+            helpers::send_message_to_player(world, m, ENGAGED_IN_PVP);
+        }
+        return;
+    }
     let id = world.next_duel_id;
     world.next_duel_id += 1;
-    // `new PlayerCondition(player, …)` — the pre-duel vitals, taken at duel
-    // creation.
-    let snap = |oid: i32| {
-        let v = world.objects.get_component::<Vitals>(&oid);
-        let pv = world.objects.get_component::<PlayerVitals>(&oid);
-        (
-            v.map_or(0.0, |v| v.cur_hp),
-            v.map_or(0.0, |v| v.cur_mp),
-            pv.map_or(0.0, |p| p.cur_cp),
-        )
-    };
-    let snapshot = [snap(a), snap(b)];
-    let everyone: Vec<i32> = if party {
-        team_a.iter().chain(&team_b).copied().collect()
-    } else {
-        Vec::new()
-    };
-    world.duels.insert(
-        id,
-        Duel {
-            id,
-            player_a: a,
-            player_b: b,
-            countdown: COUNTDOWN_START,
-            ends_at_tick: 0,
-            surrender: 0,
-            snapshot,
-            party,
-            team_a,
-            team_b,
-            member_snapshot: Vec::new(),
-            instance_id: 0,
-            defeated: Vec::new(),
-            winner_team: 0,
-        },
-    );
-    // Everyone is "in" the duel from the countdown on, so nobody can be
-    // challenged again mid-countdown.
-    if party {
-        // Java announces the upcoming teleport when the duel is created.
-        for &oid in &everyone {
-            world.objects.add_components(&oid, DuelRef(id));
-            helpers::send_sm_to_player(
-                world,
-                oid,
-                sm_ids::IN_A_MOMENT_YOU_WILL_BE_TRANSPORTED_TO_THE_SITE_WHERE_THE_DUEL_WILL_TAKE_PLACE,
-                &[],
-            );
-        }
-    } else {
-        world.objects.add_components(&a, DuelRef(id));
-        world.objects.add_components(&b, DuelRef(id));
+    for &m in &everyone {
+        world.objects.add_components(&m, StartingDuel);
     }
+    let d = Duel {
+        id,
+        player_a: a,
+        player_b: b,
+        party: party_duel,
+        ends_at_tick: world.tick
+            + if party_duel {
+                PARTY_DUEL_DURATION_TICKS
+            } else {
+                DUEL_DURATION_TICKS
+            },
+        surrender: 0,
+        countdown: COUNTDOWN_START,
+        finished: false,
+        conditions: Vec::new(),
+        instance_id: 0,
+    };
+    if party_duel {
+        send_sm_to_teams(
+            world,
+            &d,
+            sm_ids::IN_A_MOMENT_YOU_WILL_BE_TRANSPORTED_TO_THE_SITE_WHERE_THE_DUEL_WILL_TAKE_PLACE,
+            &[],
+        );
+    }
+    world.duels.insert(id, d);
     world.scheduler.schedule(
-        world.tick + COUNTDOWN_STEP_TICKS,
+        world.tick + START_DELAY_TICKS,
         ScheduledTask::DuelCountdown { duel_id: id },
     );
 }
 
-/// One countdown second (`Duel.countdown`): announce, then either continue or
-/// begin. At count 4 a party duel snapshots everyone (vitals + return
-/// position), builds the arena instance and teleports both teams in — then
-/// waits 20 s (Java's post-teleport grace) before counting on.
+/// `ScheduleStartDuelTask.run`: count down; at 4 save the conditions and port
+/// a party duel in, then wait 20 s; on to 0, then start.
 pub(crate) fn handle_countdown(world: &mut World, duel_id: u32) {
-    let Some(duel) = world.duels.get_mut(&duel_id) else {
+    let Some(d) = world.duels.get_mut(&duel_id) else {
         return;
     };
-    duel.countdown -= 1;
-    let count = duel.countdown;
-    let (a, b) = (duel.player_a, duel.player_b);
-    let party = duel.party;
-
-    if party && count == 4 {
-        teleport_party_duel(world, duel_id);
-        world.scheduler.schedule(
-            world.tick + 200, // Java: 20 s to complete the teleport
-            ScheduledTask::DuelCountdown { duel_id },
-        );
-        return;
-    }
-    let members = world
-        .duels
-        .get(&duel_id)
-        .map(|d| d.everyone())
-        .unwrap_or_default();
-    if count > 0 {
-        for oid in members {
-            helpers::send_sm_to_player(
+    d.countdown -= 1;
+    let count = d.countdown;
+    let d = d.clone();
+    if count <= 3 {
+        if count > 0 {
+            send_sm_to_teams(
                 world,
-                oid,
-                sm_ids::THE_DUEL_WILL_BEGIN_IN_S1_SECOND_S,
-                &[SmParam::Long(count as i64)],
+                &d,
+                sm_ids::THE_DUEL_STARTS_IN_S1_SEC,
+                &[SmParam::Int(count)],
             );
+        } else {
+            send_sm_to_teams(world, &d, sm_ids::LET_THE_DUEL_BEGIN, &[]);
+        }
+    }
+    if count == 4 {
+        save_player_conditions(world, duel_id);
+        if !teleport_players(world, duel_id) {
+            tracing::warn!("There has been a problem while runing a duel start task!");
+            return;
         }
         world.scheduler.schedule(
-            world.tick + COUNTDOWN_STEP_TICKS,
+            world.tick + TELEPORT_WAIT_TICKS,
             ScheduledTask::DuelCountdown { duel_id },
         );
-        return;
+    } else if count > 0 {
+        world.scheduler.schedule(
+            world.tick + SECOND_TICKS,
+            ScheduledTask::DuelCountdown { duel_id },
+        );
+    } else {
+        start_duel(world, duel_id);
     }
-    for oid in members {
-        helpers::send_sm_to_player(world, oid, sm_ids::LET_THE_DUEL_BEGIN, &[]);
-    }
-    let _ = (a, b);
-    start_duel(world, duel_id);
 }
 
-/// `Duel.teleportPlayers` + `savePlayerConditions`: snapshot every member
-/// (vitals and the spot to return to), spin up an instance from a random
-/// Olympiad arena template, and port team A / team B to the two ends.
-fn teleport_party_duel(world: &mut World, duel_id: u32) {
-    let Some(duel) = world.duels.get(&duel_id) else {
+/// `Duel.savePlayerConditions`: every duellist's HP/MP/CP, and their spot in a
+/// party duel.
+fn save_player_conditions(world: &mut World, id: u32) {
+    let Some(d) = world.duels.get(&id).cloned() else {
         return;
     };
-    let (team_a, team_b) = (duel.team_a.clone(), duel.team_b.clone());
-    let template = DUEL_ARENAS[world.roll(DUEL_ARENAS.len() as i32) as usize];
-    let instance_id = instances::create_from_template(world, template, 0)
-        .unwrap_or_else(|| world.instances.create(0));
-
-    let mut snapshot = Vec::new();
-    for &oid in team_a.iter().chain(&team_b) {
+    let mut conditions: Vec<PlayerCondition> = Vec::new();
+    for oid in both_teams(world, &d) {
         let v = world.objects.get_component::<Vitals>(&oid);
         let pv = world.objects.get_component::<PlayerVitals>(&oid);
-        let pos = world
-            .objects
-            .get_component::<Position>(&oid)
-            .map_or((0, 0, 0), |p| (p.x, p.y, p.z));
-        snapshot.push((
+        let cond = PlayerCondition {
             oid,
-            (
-                v.map_or(0.0, |v| v.cur_hp),
-                v.map_or(0.0, |v| v.cur_mp),
-                pv.map_or(0.0, |p| p.cur_cp),
-            ),
-            pos,
-        ));
+            hp: v.map_or(0.0, |v| v.cur_hp),
+            mp: v.map_or(0.0, |v| v.cur_mp),
+            cp: pv.map_or(0.0, |p| p.cur_cp),
+            pos: d
+                .party
+                .then(|| maybe_position(world, oid).map(|p| (p.x, p.y, p.z)))
+                .flatten(),
+        };
+        // `_playerConditions.put(objectId, …)`.
+        conditions.retain(|c| c.oid != oid);
+        conditions.push(cond);
     }
-    if let Some(d) = world.duels.get_mut(&duel_id) {
-        d.member_snapshot = snapshot;
-        d.instance_id = instance_id;
-    }
-    for (team, spawn) in [(team_a, DUEL_SPAWN_A), (team_b, DUEL_SPAWN_B)] {
-        for oid in team {
-            world.objects.add_components(
-                &oid,
-                crate::model::components::space::InstanceId(instance_id),
-            );
-            crate::game_loop::death::teleport_player(world, oid, spawn.0, spawn.1, spawn.2);
-        }
+    if let Some(d) = world.duels.get_mut(&id) {
+        d.conditions = conditions;
     }
 }
 
-/// `Duel.startDuel` (the 1v1 branch): both sides go live, get the ready/start
-/// packets, and the condition check begins ticking.
-fn start_duel(world: &mut World, duel_id: u32) {
-    let Some(duel) = world.duels.get_mut(&duel_id) else {
+/// `Duel.teleportPlayers`: a party duel's parties into a fresh instance of a
+/// random arena template, team A at a spawn from the first half of the
+/// zone's list, team B from the second. `false` where Java throws (no zone,
+/// or the inclusive upper pick past the list).
+fn teleport_players(world: &mut World, id: u32) -> bool {
+    let Some(d) = world.duels.get(&id).cloned() else {
+        return true;
+    };
+    if !d.party {
+        return true;
+    }
+    let template = DUEL_ARENAS[world.roll(DUEL_ARENAS.len() as i32) as usize];
+    let Some(spawns) = world
+        .data
+        .zone_data
+        .olympiad_stadiums()
+        .iter()
+        .find(|z| z.instance_template_id == template)
+        .map(|z| z.spawns.clone())
+    else {
+        tracing::error!("Unable to find a party duel arena!");
+        return false;
+    };
+    let Some(instance_id) = instances::create_from_template(world, template, 0) else {
+        return false;
+    };
+    if let Some(d) = world.duels.get_mut(&id) {
+        d.instance_id = instance_id;
+    }
+    let half = spawns.len() as i32 / 2;
+    let Some(&spawn1) = spawns.get(world.roll(half) as usize) else {
+        return false;
+    };
+    for m in team(world, &d, d.player_a) {
+        enter_arena(world, m, instance_id, spawn1);
+    }
+    // `Rnd.get(size / 2, size)`: both ends inclusive.
+    let len = spawns.len() as i32;
+    let i2 = if half >= len {
+        half
+    } else {
+        half + world.roll(len - half + 1)
+    };
+    let Some(&spawn2) = spawns.get(i2 as usize) else {
+        return false;
+    };
+    for m in team(world, &d, d.player_b) {
+        enter_arena(world, m, instance_id, spawn2);
+    }
+    true
+}
+
+/// `teleToLocation(x, y, z, 0, 0, instance)`.
+fn enter_arena(world: &mut World, oid: i32, instance_id: i32, at: (i32, i32, i32)) {
+    if helpers::instance_of(world, oid) != instance_id {
+        instances::leave(world, oid);
+        instances::enter_at(world, oid, instance_id, Some(at));
+    } else {
+        crate::game_loop::death::teleport_player(world, oid, at.0, at.1, at.2);
+    }
+}
+
+/// `Duel.startDuel`: dropped if a leader is gone or already duelling; else
+/// everyone is set in the duel with their team colour, the bars go to the
+/// other side, the ready/start pair and the music play, and the check starts
+/// a second later.
+fn start_duel(world: &mut World, id: u32) {
+    let Some(d) = world.duels.get(&id).cloned() else {
         return;
     };
-    let party = duel.party;
-    duel.ends_at_tick = world.tick
-        + if party {
-            PARTY_DUEL_DURATION_TICKS
-        } else {
-            DUEL_DURATION_TICKS
-        };
-    let (a, b) = (duel.player_a, duel.player_b);
-    let flag = i32::from(party);
-    let (team_a, team_b) = (duel.team_a.clone(), duel.team_b.clone());
-
-    if party {
-        // Each member gets the ready/start pair and every opponent's duel bar.
-        for (mine, theirs) in [(&team_a, &team_b), (&team_b, &team_a)] {
-            for &oid in mine {
-                helpers::send_to_player(world, oid, server_packets::ex_duel_ready(flag));
-                helpers::send_to_player(world, oid, server_packets::ex_duel_start(flag));
-                for &opponent in theirs {
-                    if let Some(pkt) = duel_user_info(world, opponent) {
-                        helpers::send_to_player(world, oid, pkt);
-                    }
+    let (a, b) = (d.player_a, d.player_b);
+    if a == 0 || b == 0 || is_in_duel(world, a) || is_in_duel(world, b) {
+        world.duels.remove(&id);
+        return;
+    }
+    let flag = i32::from(d.party);
+    if d.party {
+        for (leader, other, colour) in [(a, b, TEAM_BLUE), (b, a, TEAM_RED)] {
+            for m in team(world, &d, leader) {
+                crate::game_loop::commerce::trade::cancel_active_trade(world, m);
+                set_in_duel(world, m, id);
+                crate::game_loop::admin::effects::set_team(world, m, colour);
+                player_info::broadcast_user_info(world, m);
+                if let Some(pkt) = duel_user_info(world, m) {
+                    broadcast_to_team(world, &d, other, &pkt);
                 }
             }
         }
+        for pkt in [
+            server_packets::ex_duel_ready(flag),
+            server_packets::ex_duel_start(flag),
+        ] {
+            broadcast_to_team(world, &d, a, &pkt);
+            broadcast_to_team(world, &d, b, &pkt);
+        }
+        open_instance_doors(world, d.instance_id);
     } else {
-        for oid in [a, b] {
-            helpers::send_to_player(world, oid, server_packets::ex_duel_ready(flag));
-            helpers::send_to_player(world, oid, server_packets::ex_duel_start(flag));
-            // Java broadcasts the opponent's duel HP/MP/CP bar to each side.
-            let opponent = if oid == a { b } else { a };
-            if let Some(pkt) = duel_user_info(world, opponent) {
-                helpers::send_to_player(world, oid, pkt);
-            }
+        set_in_duel(world, a, id);
+        crate::game_loop::admin::effects::set_team(world, a, TEAM_BLUE);
+        set_in_duel(world, b, id);
+        crate::game_loop::admin::effects::set_team(world, b, TEAM_RED);
+        for pkt in [
+            server_packets::ex_duel_ready(flag),
+            server_packets::ex_duel_start(flag),
+        ] {
+            broadcast_to_team(world, &d, a, &pkt);
+            broadcast_to_team(world, &d, b, &pkt);
         }
+        if let Some(pkt) = duel_user_info(world, b) {
+            broadcast_to_team(world, &d, a, &pkt);
+        }
+        if let Some(pkt) = duel_user_info(world, a) {
+            broadcast_to_team(world, &d, b, &pkt);
+        }
+        player_info::broadcast_user_info(world, a);
+        player_info::broadcast_user_info(world, b);
     }
-    world
-        .scheduler
-        .schedule(world.tick + 10, ScheduledTask::DuelTick { duel_id });
+    let music = server_packets::play_music("B04_S01");
+    broadcast_to_team(world, &d, a, &music);
+    broadcast_to_team(world, &d, b, &music);
+    world.scheduler.schedule(
+        world.tick + SECOND_TICKS,
+        ScheduledTask::DuelTick { duel_id: id },
+    );
 }
 
-/// The per-second `checkEndDuelCondition` sweep.
-pub(crate) fn handle_tick(world: &mut World, duel_id: u32) {
-    let Some(duel) = world.duels.get(&duel_id).cloned() else {
-        return;
-    };
-    let (a, b) = (duel.player_a, duel.player_b);
-
-    // A leader who logged out / vanished cancels it.
-    if !world.objects.has_component::<Player>(&a) || !world.objects.has_component::<Player>(&b) {
-        end_duel(world, duel_id, DuelResult::Canceled);
-        return;
-    }
-    if duel.party {
-        // A team already declared winner (the defeat rule) ends it.
-        match duel.winner_team {
-            1 => {
-                end_duel(
-                    world,
-                    duel_id,
-                    DuelResult::Win {
-                        winner: a,
-                        loser: b,
-                    },
-                );
-                return;
-            }
-            2 => {
-                end_duel(
-                    world,
-                    duel_id,
-                    DuelResult::Win {
-                        winner: b,
-                        loser: a,
-                    },
-                );
-                return;
-            }
-            _ => {}
-        }
-        if world.tick >= duel.ends_at_tick {
-            end_duel(world, duel_id, DuelResult::Canceled);
-            return;
-        }
-        // The 1v1 separation / interruption checks don't apply — "party duels
-        // take place in arenas" (Java `isDuelistInPvp`).
-        world
-            .scheduler
-            .schedule(world.tick + 10, ScheduledTask::DuelTick { duel_id });
-        return;
-    }
-    // Someone dropped → the other wins.
-    for (loser, winner) in [(a, b), (b, a)] {
-        if world
-            .objects
-            .get_component::<Vitals>(&loser)
-            .is_some_and(|v| v.dead)
-        {
-            end_duel(world, duel_id, DuelResult::Win { winner, loser });
-            return;
-        }
-    }
-    if world.tick >= duel.ends_at_tick {
-        end_duel(world, duel_id, DuelResult::Canceled);
-        return;
-    }
-    if distance(world, a, b) > DUEL_MAX_SEPARATION {
-        end_duel(world, duel_id, DuelResult::Canceled);
-        return;
-    }
-    world
-        .scheduler
-        .schedule(world.tick + 10, ScheduledTask::DuelTick { duel_id });
-}
-
-/// `Duel.endDuel` — announce the outcome, clear the duel state, and restore
-/// both sides.
-pub(crate) fn end_duel(world: &mut World, duel_id: u32, result: DuelResult) {
-    let Some(duel) = world.duels.remove(&duel_id) else {
-        return;
-    };
-    let (a, b) = (duel.player_a, duel.player_b);
-    let snapshot = duel.snapshot;
-    let flag = i32::from(duel.party);
-    let everyone = duel.everyone();
-
-    for &oid in &everyone {
-        world.objects.remove_component::<DuelRef>(&oid);
-        helpers::send_to_player(world, oid, server_packets::ex_duel_end(flag));
-    }
-
-    match result {
-        DuelResult::Win { winner, loser } => {
-            // A party duel announces "C1's party has won"; a 1v1 "C1 has won".
-            let sm = if duel.party {
-                sm_ids::C1_S_PARTY_HAS_WON_THE_DUEL
-            } else {
-                sm_ids::C1_HAS_WON_THE_DUEL
-            };
-            let wname = helpers::player_name_or_empty(world, winner);
-            for &oid in &everyone {
-                helpers::send_sm_to_player(world, oid, sm, &[SmParam::PlayerName(wname.clone())]);
-            }
-            let _ = loser;
-        }
-        DuelResult::Canceled => {
-            for &oid in &everyone {
-                helpers::send_sm_to_player(world, oid, sm_ids::THE_DUEL_HAS_ENDED_IN_A_TIE, &[]);
-            }
-        }
-    }
-
-    // `restorePlayerConditions`: a duel leaves no mark. The loser was never
-    // actually killed (see `duel_lethal_guard`), so this restores the
-    // pre-duel HP/MP/CP snapshot exactly. (Java's `PlayerCondition` also has
-    // a duel-debuff removal list, but its feeder — `DuelManager.onBuff` — has
-    // no caller anywhere in this Java tree, so nothing is ever registered and
-    // nothing is stripped there either.)
-    if duel.party {
-        // Party duels also teleport everyone back (`PlayerCondition` stored
-        // the spot at the count-4 step) and tear the arena instance down.
-        for (oid, (hp, mp, cp), (x, y, z)) in duel.member_snapshot {
-            restore_condition(world, oid, (hp, mp, cp));
+/// `for (Door door : _duelInstance.getDoors()) if (!door.isOpen()) openMe()`.
+fn open_instance_doors(world: &mut World, instance_id: i32) {
+    let doors: Vec<i32> = world
+        .instances
+        .get(instance_id)
+        .map(|i| i.doors.clone())
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|oid| {
             world
                 .objects
-                .remove_component::<crate::model::components::space::InstanceId>(&oid);
-            crate::game_loop::death::teleport_player(world, oid, x, y, z);
-            player_info::broadcast_user_info(world, oid);
+                .get_component::<crate::model::door::Door>(&oid)
+                .map(|d| d.door_id)
+        })
+        .collect();
+    for door_id in doors {
+        if !instances::is_door_open(world, instance_id, door_id) {
+            instances::open_close_door(world, instance_id, door_id, true);
         }
-        if duel.instance_id != 0 {
-            instances::destroy(world, duel.instance_id);
-        }
-        return;
-    }
-    for (i, oid) in [a, b].into_iter().enumerate() {
-        let (hp, mp, cp) = snapshot[i];
-        restore_condition(world, oid, (hp, mp, cp));
-        player_info::broadcast_user_info(world, oid);
     }
 }
 
-/// A duel never actually kills: Java stops the loser at 1 HP and ends the duel
-/// instead. Called from the damage path before death is decided.
-///
-/// Returns true when the blow was capped, i.e. the target is a duel opponent of
-/// the attacker and this hit would have finished them.
-pub(crate) fn duel_lethal_guard(
-    world: &mut World,
-    attacker: i32,
-    target: i32,
-    damage: f64,
-) -> bool {
-    // The duellist is the acting player: a summon carries no `DuelRef`, so
-    // without resolving, its blow is not recognised as duel damage and slips
-    // past the cap — really killing the opponent and breaking the invariant
-    // this function exists to hold.
-    let attacker = crate::game_loop::combat::pvp::acting_player(world, attacker);
-    if !are_dueling(world, attacker, target) {
-        return false;
+/// `ScheduleDuelTask.run`, every second of a running duel: a cancel ends it
+/// at once; a decision kneels the loser, destroys the arena instance, and
+/// ends the duel 5 s later with a fresh check's result.
+pub(crate) fn handle_tick(world: &mut World, duel_id: u32) {
+    if !world.duels.contains_key(&duel_id) {
+        return;
     }
-    let Some(v) = world.objects.get_component::<Vitals>(&target) else {
-        return false;
-    };
-    if damage < v.cur_hp {
-        return false;
-    }
-    if let Some(v) = world.objects.get_component_mut::<Vitals>(&target) {
-        v.cur_hp = 1.0;
-    }
-    let Some(duel_id) = world.objects.get_component::<DuelRef>(&target).map(|r| r.0) else {
-        return true;
-    };
-    let is_party = world.duels.get(&duel_id).is_some_and(|d| d.party);
-    if is_party {
-        // Java `onPlayerDefeat`, quirk included: the knockout hands the WIN
-        // to the attacker's team as long as a teammate of the victim still
-        // stands; felling the LAST member sets no winner, and the bout runs
-        // to its timeout tie. (Retail surely meant last-man-standing — port
-        // the behaviour, not the intent.)
-        if let Some(d) = world.duels.get_mut(&duel_id) {
-            if !d.defeated.contains(&target) {
-                d.defeated.push(target);
-            }
-            let victim_team = d.team_of(target);
-            let teammate_standing = match victim_team {
-                1 => d.team_a.iter().any(|m| !d.defeated.contains(m)),
-                2 => d.team_b.iter().any(|m| !d.defeated.contains(m)),
-                _ => false,
-            };
-            if teammate_standing && d.winner_team == 0 {
-                d.winner_team = if victim_team == 1 { 2 } else { 1 };
+    match check_end_duel_condition(world, duel_id) {
+        DuelResult::Canceled => {
+            set_finished(world, duel_id);
+            end_duel(world, duel_id, DuelResult::Canceled);
+        }
+        DuelResult::Continue => {
+            world.scheduler.schedule(
+                world.tick + SECOND_TICKS,
+                ScheduledTask::DuelTick { duel_id },
+            );
+        }
+        _ => {
+            set_finished(world, duel_id);
+            play_kneel_animation(world, duel_id);
+            let result = check_end_duel_condition(world, duel_id);
+            world.scheduler.schedule(
+                world.tick + END_DELAY_TICKS,
+                ScheduledTask::DuelEnd { duel_id, result },
+            );
+            let instance_id = world.duels.get(&duel_id).map_or(0, |d| d.instance_id);
+            if instance_id != 0 {
+                instances::destroy(world, instance_id);
             }
         }
-        return true;
     }
-    end_duel(
-        world,
-        duel_id,
-        DuelResult::Win {
-            winner: attacker,
-            loser: target,
-        },
-    );
-    true
+}
+
+fn set_finished(world: &mut World, id: u32) {
+    if let Some(d) = world.duels.get_mut(&id) {
+        d.finished = true;
+    }
+}
+
+/// `Duel.checkEndDuelCondition`.
+fn check_end_duel_condition(world: &mut World, id: u32) -> DuelResult {
+    let Some(d) = world.duels.get(&id).cloned() else {
+        return DuelResult::Canceled;
+    };
+    let (a, b) = (d.player_a, d.player_b);
+    let online = |oid: i32| oid != 0 && world.objects.has_component::<Player>(&oid);
+    if !online(a) || !online(b) {
+        return DuelResult::Canceled;
+    }
+    if d.surrender != 0 {
+        return if d.surrender == 1 {
+            DuelResult::Team1Surrender
+        } else {
+            DuelResult::Team2Surrender
+        };
+    }
+    if world.tick >= d.ends_at_tick {
+        return DuelResult::Timeout;
+    }
+    if duel_state(world, a) == Some(DuelState::Winner) {
+        stop_fighting(world, &d);
+        return DuelResult::Team1Win;
+    }
+    if duel_state(world, b) == Some(DuelState::Winner) {
+        stop_fighting(world, &d);
+        return DuelResult::Team2Win;
+    }
+    if !d.party {
+        if duel_state(world, a) == Some(DuelState::Interrupted)
+            || duel_state(world, b) == Some(DuelState::Interrupted)
+        {
+            return DuelResult::Canceled;
+        }
+        if distance(world, a, b) > DUEL_MAX_SEPARATION {
+            return DuelResult::Canceled;
+        }
+        // `isDuelistInPvp(true)`.
+        if combat::pvp::flag_of(world, a) != 0 || combat::pvp::flag_of(world, b) != 0 {
+            helpers::send_message_to_player(world, a, ENGAGED_IN_PVP);
+            helpers::send_message_to_player(world, b, ENGAGED_IN_PVP);
+            return DuelResult::Canceled;
+        }
+        if in_no_duel_zone(world, a) || in_no_duel_zone(world, b) {
+            return DuelResult::Canceled;
+        }
+    }
+    DuelResult::Continue
+}
+
+/// `Duel.playKneelAnimation`: the loser (and their party) kneels.
+fn play_kneel_animation(world: &mut World, id: u32) {
+    let Some(d) = world.duels.get(&id).cloned() else {
+        return;
+    };
+    // `getLooser()`.
+    if !d.finished || d.player_a == 0 || d.player_b == 0 {
+        return;
+    }
+    let looser = if duel_state(world, d.player_a) == Some(DuelState::Winner) {
+        d.player_b
+    } else if duel_state(world, d.player_b) == Some(DuelState::Winner) {
+        d.player_a
+    } else {
+        return;
+    };
+    let kneeling = if d.party {
+        party::party_members(world, looser).unwrap_or_else(|| vec![looser])
+    } else {
+        vec![looser]
+    };
+    for m in kneeling {
+        crate::game_loop::net::broadcast::broadcast_including_self(
+            world,
+            m,
+            &server_packets::social_action(m, KNEEL),
+        );
+    }
+}
+
+/// `ScheduledTask::DuelEnd`: `ScheduleEndDuelTask`.
+pub(crate) fn handle_end(world: &mut World, duel_id: u32, result: DuelResult) {
+    end_duel(world, duel_id, result);
+}
+
+/// `Duel.endDuel`.
+fn end_duel(world: &mut World, id: u32, result: DuelResult) {
+    let Some(d) = world.duels.get(&id).cloned() else {
+        return;
+    };
+    let (a, b) = (d.player_a, d.player_b);
+    if a == 0 || b == 0 {
+        world.duels.remove(&id);
+        return;
+    }
+    let won = if d.party {
+        sm_ids::C1_S_PARTY_HAS_WON_THE_DUEL
+    } else {
+        sm_ids::C1_HAS_WON_THE_DUEL
+    };
+    match result {
+        DuelResult::Team1Win | DuelResult::Team2Surrender => {
+            restore_player_conditions(world, &d, false);
+            let name = helpers::player_name_or_empty(world, a);
+            send_sm_to_teams(world, &d, won, &[SmParam::Text(name)]);
+        }
+        DuelResult::Team1Surrender | DuelResult::Team2Win => {
+            restore_player_conditions(world, &d, false);
+            let name = helpers::player_name_or_empty(world, b);
+            send_sm_to_teams(world, &d, won, &[SmParam::Text(name)]);
+        }
+        DuelResult::Canceled => {
+            stop_fighting(world, &d);
+            restore_player_conditions(world, &d, true);
+            send_sm_to_teams(world, &d, sm_ids::THE_DUEL_HAS_ENDED_IN_A_TIE, &[]);
+        }
+        DuelResult::Timeout => {
+            stop_fighting(world, &d);
+            restore_player_conditions(world, &d, false);
+            send_sm_to_teams(world, &d, sm_ids::THE_DUEL_HAS_ENDED_IN_A_TIE, &[]);
+        }
+        DuelResult::Continue => {}
+    }
+    let end = server_packets::ex_duel_end(i32::from(d.party));
+    broadcast_to_team(world, &d, a, &end);
+    broadcast_to_team(world, &d, b, &end);
+    world.duels.remove(&id);
+}
+
+/// `Duel.restorePlayerConditions`: everyone out of the duel with no team
+/// colour; unless the end was abnormal, the saved vitals back (and a party
+/// duel's spots).
+fn restore_player_conditions(world: &mut World, d: &Duel, abnormal: bool) {
+    for m in both_teams(world, d) {
+        set_in_duel(world, m, 0);
+        crate::game_loop::admin::effects::set_team(world, m, TEAM_NONE);
+        player_info::broadcast_user_info(world, m);
+    }
+    if abnormal {
+        return;
+    }
+    // `PlayerCondition.restoreCondition`. Its debuff list is fed by
+    // `DuelManager.onBuff`, which nothing in Java calls.
+    for c in &d.conditions {
+        if !world.objects.has_component::<Player>(&c.oid) {
+            continue;
+        }
+        if let Some(v) = world.objects.get_component_mut::<Vitals>(&c.oid) {
+            v.cur_hp = c.hp.min(v.max_hp as f64);
+            v.cur_mp = c.mp.min(v.max_mp as f64);
+        }
+        if let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&c.oid) {
+            pv.cur_cp = c.cp.min(pv.max_cp as f64);
+        }
+        teleport_back(world, d, c);
+    }
+}
+
+/// `PlayerCondition.teleportBack`: a party duellist to their saved spot, in
+/// whatever instance they are in.
+fn teleport_back(world: &mut World, d: &Duel, c: &PlayerCondition) {
+    if !d.party {
+        return;
+    }
+    if let Some((x, y, z)) = c.pos {
+        crate::game_loop::death::teleport_player(world, c.oid, x, y, z);
+    }
+}
+
+/// `Duel.stopFighting`: every duellist stops casting, goes idle, drops their
+/// target and gets an `ActionFailed`; their summons stop too.
+fn stop_fighting(world: &mut World, d: &Duel) {
+    for m in both_teams(world, d) {
+        crate::game_loop::skills::cast::abort_cast(world, m);
+        combat::intent::set_intention_idle(world, m);
+        if let Some(cid) = helpers::client_for_player(world, m) {
+            combat::target::set_target(world, cid, m, None);
+            helpers::send_action_failed(world, cid);
+        }
+        let summons: Vec<i32> = crate::game_loop::servitor::all_servitors(world, m)
+            .into_iter()
+            .chain(crate::game_loop::servitor::pet::pet_of(world, m))
+            .collect();
+        for s in summons {
+            crate::game_loop::skills::cast::abort_cast(world, s);
+            combat::attack::abort_attack(world, s);
+            combat::target::set_ref(world, s, None);
+            crate::game_loop::npc::ai::set_active_intention(world, s);
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/// `broadcastToTeam1/2`'s roster: the leader's party in a party duel (while
+/// they have one), else the leader; nobody once the leader is nulled.
+fn team(world: &World, d: &Duel, leader: i32) -> Vec<i32> {
+    if leader == 0 {
+        return Vec::new();
+    }
+    if d.party
+        && let Some(members) = party::party_members(world, leader)
+    {
+        return members;
+    }
+    vec![leader]
+}
+
+fn both_teams(world: &World, d: &Duel) -> Vec<i32> {
+    let mut all = team(world, d, d.player_a);
+    all.extend(team(world, d, d.player_b));
+    all
+}
+
+/// `leader.getParty().getMembers().contains(oid)`.
+fn party_has(world: &World, leader: i32, oid: i32) -> bool {
+    leader != 0 && party::party_members(world, leader).is_some_and(|m| m.contains(&oid))
+}
+
+fn broadcast_to_team(world: &World, d: &Duel, leader: i32, pkt: &[u8]) {
+    for m in team(world, d, leader) {
+        helpers::send_to_player(world, m, pkt.to_vec());
+    }
+}
+
+fn send_sm_to_teams(world: &World, d: &Duel, id: i16, params: &[SmParam]) {
+    let pkt = server_packets::system_message_with(id, params);
+    broadcast_to_team(world, d, d.player_a, &pkt);
+    broadcast_to_team(world, d, d.player_b, &pkt);
+}
 
 fn duel_user_info(world: &World, oid: i32) -> Option<Vec<u8>> {
     let p = world.objects.get_component::<Player>(&oid)?;
@@ -973,22 +1334,4 @@ fn distance(world: &World, a: i32, b: i32) -> f64 {
     };
     let (dx, dy) = ((pa.x - pb.x) as f64, (pa.y - pb.y) as f64);
     (dx * dx + dy * dy).sqrt()
-}
-
-/// Java `PlayerCondition.restoreCondition` — put a duellist's HP, MP and CP
-/// back to the pre-duel snapshot and clear the death flag.
-///
-/// Each value is clamped to the *current* maximum rather than restored blind: a
-/// buff that expired during the duel can have lowered the ceiling since the
-/// snapshot was taken, and an over-max gauge would stick until the next stat
-/// recalculation happened to notice.
-fn restore_condition(world: &mut World, oid: i32, (hp, mp, cp): (f64, f64, f64)) {
-    if let Some(v) = world.objects.get_component_mut::<Vitals>(&oid) {
-        v.dead = false;
-        v.cur_hp = hp.min(v.max_hp as f64);
-        v.cur_mp = mp.min(v.max_mp as f64);
-    }
-    if let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&oid) {
-        pv.cur_cp = cp.min(pv.max_cp as f64);
-    }
 }

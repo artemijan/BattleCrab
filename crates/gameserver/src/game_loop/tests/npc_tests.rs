@@ -1103,20 +1103,34 @@ fn region_crossing_exchanges_delete_object_and_char_info() {
         world.tick += 1;
         visibility::movement_tick(&mut world);
     }
-    // CharInfo, its paired RelationChanged (Java `sendInfo`), then the in-flight move.
+    // CharInfo, its paired RelationChanged (Java `sendInfo`), the in-flight
+    // move, then the reverse relation the mover's own `sendInfo` of the
+    // watcher sends back to its subject.
     let to_watcher = drain(&mut watcher_rx);
-    assert_eq!(to_watcher.len(), 3);
+    assert_eq!(to_watcher.len(), 4);
     assert_eq!(char_info_object_id(&to_watcher[0]), 6201);
     assert_eq!(to_watcher[1][0], server_packets::opcodes::RELATION_CHANGED);
     assert_eq!(to_watcher[2][0], server_packets::opcodes::MOVE_TO_LOCATION);
+    assert_eq!(to_watcher[3][0], server_packets::opcodes::RELATION_CHANGED);
+    assert_eq!(
+        i32::from_le_bytes(to_watcher[3][4..8].try_into().unwrap()),
+        6201
+    );
     let to_mover = drain(&mut mover_rx);
+    // The watcher's view of the mover comes first, so the mover (its subject)
+    // gets the reverse relation before its own CharInfo + RelationChanged.
     assert_eq!(
         to_mover.len(),
-        2,
-        "watcher isn't moving → CharInfo + RelationChanged only"
+        3,
+        "watcher isn't moving → reverse relation, CharInfo + RelationChanged only"
     );
-    assert_eq!(char_info_object_id(&to_mover[0]), 6202);
-    assert_eq!(to_mover[1][0], server_packets::opcodes::RELATION_CHANGED);
+    assert_eq!(to_mover[0][0], server_packets::opcodes::RELATION_CHANGED);
+    assert_eq!(
+        i32::from_le_bytes(to_mover[0][4..8].try_into().unwrap()),
+        6202
+    );
+    assert_eq!(char_info_object_id(&to_mover[1]), 6202);
+    assert_eq!(to_mover[2][0], server_packets::opcodes::RELATION_CHANGED);
 }
 
 /// A shift-click is not an attack. `Action` case 1 sends a plain player to

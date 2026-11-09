@@ -6927,7 +6927,65 @@ re-runs the census line it closes):
          the port has no `AntiFeedManager` event registry.
          `ConditionPlayerCanEscape` on skills 55200-55299 is a legacy
          `<conditions>` skill gap.
-     - Next: 10b-7, the duel re-port.
+   - 10b-7. Done (E13.10b-7, 2026-11-09). The duel re-port.
+     - Per-player state is Java's: `StartingDuel` from creation, then
+       `DuelRef { id, state }` (`DUELLING`/`DEAD`/`WINNER`/`INTERRUPTED`)
+       from `startDuel` to `setInDuel(0)`. `isInDuel` no longer covers the
+       countdown; `canDuel` refuses either with 2022 (`C1_IS_ALREADY_IN_A_DUEL`,
+       the port had 2022 under another name).
+     - The request is the shared request slot (`onTransactionRequest`,
+       "on another task"), in Java's order: target, self, both `canDuel`
+       (the target's reason sent bare), range, then the party branch
+       (1937, 1942, 1928/1939). The answer reads the packet's party flag:
+       accept messages 1929/1930/1933/1934, -1 is 3169, a party decline 1936.
+     - `addDuel` refuses a PvP-flagged duellist with Java's message. The
+       countdown: 3 s, the count-4 step (save every condition; port a party
+       duel into an arena instance; wait 20 s, 1v1 too), then 3-2-1 with SM
+       1945 and the start: teams blue/red, the bars both ways, ready/start,
+       `B04_S01`, the instance doors open, and a check every second.
+     - `checkEndDuelCondition` in full: offline, surrender, timeout, a
+       `WINNER` (with `stopFighting`), and for a 1v1 an interruption, 1600
+       apart, a PvP flag (message), or a PvP/peace/siege/no-PvP zone. A
+       decision kneels the loser, destroys the arena instance and ends 5 s
+       later; a cancel ends at once with `stopFighting` and no restore.
+     - Damage: a `DEAD`/`WINNER` duellist takes none; a blow from outside the
+       duel interrupts it, and so does a duellist striking an NPC or a summon
+       outside their duel. A lethal blow on any duellist, from anyone, leaves
+       1 HP: skills off, regeneration stopped, the attacker idle with
+       `ActionFailed`, `onPlayerDefeat`. Surrender only marks the sides; the
+       next check ends it.
+     - The other arms: `isAutoAttackable` (a same-duel `DUELLING` target,
+       ahead of the party check), `updatePvPStatus(target)`, `onPlayerKill`,
+       the duel bar to the other side on a vitals change, party removal and
+       disband (`onRemoveFromParty`), `setLeader` refusing a duellist, and
+       the buy store and recipe shop gates (the recipe shop read a live swing
+       instead of the attack stance).
+     - The arena spawns come from the `OlympiadStadiumZone` whose instance is
+       the rolled template, not one fixed pair.
+     - Kept from Java: listed in `combat/duel.rs`'s header. The notable one:
+       team B's spawn is `Rnd.get(size / 2, size)`, inclusive, so one party
+       duel in four throws in Java with team A ported and the countdown dead;
+       the port stops the same way.
+     - Moved: the olympiad's private `set_idle` is `intent::set_intention_idle`,
+       shared with the duel; the stadium test fixture is in `tests/mod.rs`.
+     - Found, left for the red-test triage: `SetPrivateStoreListSell` is
+       short of Java (no combat/duel gate, no NO_STORE check, no sit);
+       the duel bar goes out on any vitals refresh, not only HP/CP.
+     - Next: 10b-8, `Player.sendInfo`.
+   - 10b-8. Done (E13.10b-8, 2026-11-09). `Player.sendInfo` in full.
+     - After the CharInfo, in Java's order: `GetOnVehicle` for a boat rider;
+       the viewer's `RelationChanged` (`SEND_MULTI`, the subject plus its pet
+       and servitors, hidden ones left out, summons carrying the owner's
+       reputation and flag, attackable `!PEACE || !NO_PVP`); the reverse one
+       to the subject (the viewer's row, attackable `!viewer PEACE`, and the
+       subject's own summons when the viewer has a summon, as Java reads
+       `this`'s); the store message by type (sell, package sell, buy,
+       manufacture); the CharInfo again when transformed.
+     - The buff shop saves its title and the packaged flag on its sell list
+       (an empty `PrivateStore`, dropped on stop) so a later arrival reads it.
+     - Difference: Java's boat branch also `setXYZ`s the rider to the boat;
+       the port keeps the rider's position on its own boat tick.
+     - Next: 10e, the zone-file census.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

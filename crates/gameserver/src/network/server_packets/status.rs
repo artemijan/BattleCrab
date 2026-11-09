@@ -98,6 +98,24 @@ pub fn relation_changed(
     w.into_bytes()
 }
 
+/// `new RelationChanged()` + `addRelation(...)` rows: `SEND_MULTI`, a short
+/// count, then each row as the single form writes it. Rows are
+/// `(object id, relation, auto-attackable, reputation, pvp flag)`.
+pub fn relation_changed_multi(rows: &[(i32, i32, bool, i32, u8)]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::RELATION_CHANGED);
+    w.write_u8(0x04); // SEND_MULTI
+    w.write_i16(rows.len() as i16);
+    for &(object_id, relation, auto_attackable, reputation, pvp_flag) in rows {
+        w.write_i32(object_id);
+        w.write_i64(i64::from(relation as u32));
+        w.write_u8(auto_attackable as u8);
+        w.write_i32(reputation);
+        w.write_u8(pvp_flag);
+    }
+    w.into_bytes()
+}
+
 /// Port of `serverpackets/ExItemScore` — the Combat Power total, then its
 /// item, relic, relic collection, Aden Lab, ensoul and bless parts. The Aden
 /// Lab and blessing are not ported, so those parts are 0.

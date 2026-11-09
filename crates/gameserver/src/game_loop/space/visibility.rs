@@ -113,16 +113,8 @@ fn send_char_info_with(
         return;
     }
     observer.send(packet.clone());
-    // Java `Player.sendInfo` pairs each CharInfo with a RelationChanged, so the
-    // viewer learns the relation bits CharInfo can't carry — notably the
-    // clan-leader crown (`RELATION_LEADER`). Without it a leader shows no crown
-    // to others outside a siege.
     if let ClientSession::InGame(s) = observer {
-        observer.send(pvp::sendinfo_relation_changed(
-            world,
-            player_id,
-            s.player_object_id(),
-        ));
+        send_info_tail(world, observer, player_id, s.player_object_id(), packet);
     }
     let Some(pos) = world.objects.get_component::<Position>(&player_id) else {
         return;
@@ -133,6 +125,97 @@ fn send_char_info_with(
         pos,
         world.objects.get_component::<Movement>(&player_id),
     );
+}
+
+/// The rest of `Player.sendInfo(viewer)` after the `ExCharInfo`: a boat rider's
+/// `GetOnVehicle`; the two `RelationChanged` (the subject's relation to the
+/// viewer, which carries what `CharInfo` cannot, such as the clan leader's
+/// crown, and the viewer's to the subject, sent to the subject); the store
+/// title; and the `ExCharInfo` again for a transformed subject ("required
+/// for showing mount transformations").
+///
+/// Difference: Java first moves a boat rider to the boat's own location
+/// (`setXYZ(getBoat().getLocation())`); the port keeps the rider at the
+/// boat plus their seat, which the boat code already maintains.
+fn send_info_tail(
+    world: &World,
+    observer: &ClientSession,
+    subject: i32,
+    viewer: i32,
+    char_info: &bytes::Bytes,
+) {
+    use crate::game_loop::commerce::private_store::{
+        STORE_TYPE_BUY, STORE_TYPE_PACKAGE_SELL, STORE_TYPE_SELL,
+    };
+    use crate::model::components::commerce::{ManufactureStore, PrivateBuyStore, PrivateStore};
+    if crate::game_loop::space::boats::is_in_boat(world, subject)
+        && let Some(iv) = world
+            .objects
+            .get_component::<crate::model::boat::InVehicle>(&subject)
+    {
+        observer.send(server_packets::get_on_vehicle(
+            subject,
+            iv.boat_object_id,
+            iv.seat_x,
+            iv.seat_y,
+            iv.seat_z,
+        ));
+    }
+    observer.send(pvp::send_info_relations(world, subject, viewer));
+    if let Some(cid) = crate::game_loop::helpers::client_for_player(world, subject) {
+        crate::game_loop::helpers::send_to_client(
+            world,
+            cid,
+            pvp::send_info_reverse_relations(world, subject, viewer),
+        );
+    }
+    let store_type = world
+        .objects
+        .get_component::<crate::model::Player>(&subject)
+        .map_or(0, |p| p.store_type);
+    let sell_title = || {
+        world
+            .objects
+            .get_component::<PrivateStore>(&subject)
+            .map(|s| s.title.clone())
+            .unwrap_or_default()
+    };
+    let store_msg = match store_type {
+        STORE_TYPE_SELL => Some(server_packets::msg_sell(subject, &sell_title())),
+        STORE_TYPE_PACKAGE_SELL => Some(server_packets::ex_private_store_whole_msg(
+            subject,
+            &sell_title(),
+        )),
+        STORE_TYPE_BUY => Some(server_packets::msg_buy(
+            subject,
+            &world
+                .objects
+                .get_component::<PrivateBuyStore>(&subject)
+                .map(|s| s.title.clone())
+                .unwrap_or_default(),
+        )),
+        crate::game_loop::commerce::crafting::STORE_TYPE_MANUFACTURE => {
+            Some(server_packets::recipe_shop_msg(
+                subject,
+                &world
+                    .objects
+                    .get_component::<ManufactureStore>(&subject)
+                    .map(|s| s.title.clone())
+                    .unwrap_or_default(),
+            ))
+        }
+        _ => None,
+    };
+    if let Some(msg) = store_msg {
+        observer.send(msg);
+    }
+    if world
+        .objects
+        .get_component::<crate::model::Player>(&subject)
+        .is_some_and(|p| p.transform_id != 0)
+    {
+        observer.send(char_info.clone());
+    }
 }
 
 /// Send one NPC's `NpcInfo` to a session (skipping NPCs whose template went

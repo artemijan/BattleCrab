@@ -23,6 +23,7 @@ use crate::game_loop::helpers::{is_dead, nth_arg, player_name_or_empty, send_mes
 use crate::game_loop::net::broadcast;
 use crate::game_loop::skills::skill_by_id;
 use crate::model::Player;
+use crate::model::components::commerce::PrivateStore;
 use crate::network::server_packets as sp;
 use crate::world::World;
 
@@ -122,6 +123,17 @@ fn start(world: &mut World, client_id: u32, player_oid: i32, args: &[&str]) {
         p.selling_buffs = true;
         p.store_type = STORE_TYPE_PACKAGE_SELL;
     }
+    // `getSellList().setTitle(title); setPackaged(true)` — the port's sell list
+    // lives only while a store is open, so the buff shop wears an empty one;
+    // `sendInfo` reads its title for players who arrive later.
+    world.objects.add_components(
+        &player_oid,
+        PrivateStore {
+            items: Vec::new(),
+            title: title.clone(),
+            packaged: true,
+        },
+    );
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
     let packet = sp::ex_private_store_whole_msg(player_oid, &title);
     broadcast::broadcast_including_self(world, player_oid, &packet);
@@ -138,6 +150,7 @@ fn stop(world: &mut World, client_id: u32, player_oid: i32) {
         p.selling_buffs = false;
         p.store_type = 0;
     }
+    world.objects.remove_component::<PrivateStore>(&player_oid);
     crate::game_loop::character::sit_stand::stand_up(world, player_oid);
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
     send_sell_menu(world, client_id, player_oid);

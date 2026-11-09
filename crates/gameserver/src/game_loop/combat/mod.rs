@@ -45,7 +45,7 @@ pub(crate) mod damage_message;
 pub(crate) mod death;
 pub(crate) mod duel;
 pub(crate) mod find_pvp;
-mod intent;
+pub(crate) mod intent;
 pub(crate) mod object_click;
 pub mod pvp;
 pub(in crate::game_loop) mod ranged;

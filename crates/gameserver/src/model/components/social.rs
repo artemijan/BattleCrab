@@ -32,6 +32,9 @@ pub enum RequestKind {
     /// accept if the requestor's party isn't in one yet — Java re-derives
     /// everything from the requestor, so no channel id rides along).
     CommandChannelInvite,
+    /// An `ExDuelAskStart` is on the target's screen (the party flag rides on
+    /// the answer packet, as in Java).
+    Duel,
     /// Java `Player.blockRequest()`: a request to a talkable fake player,
     /// which no one will answer. `other` is 0; the `FakePlayerDeny` task
     /// clears it.
@@ -114,19 +117,38 @@ pub struct PendingRequest {
 #[derive(Component, Debug, Clone, Default)]
 pub struct Friends(pub Vec<crate::db::FriendInfo>);
 
-/// The duel this player is currently in (`Player._isInDuel` → the duel id).
-/// Present from the countdown until the duel ends.
-#[derive(Component, Debug, Clone, Copy, Default)]
-pub struct DuelRef(pub u32);
-
-/// An outstanding duel challenge awaiting this player's answer
-/// (`ExDuelAskStart` sent, `RequestDuelAnswerStart` pending).
-#[derive(Component, Debug, Clone, Copy, Default)]
-pub struct PendingDuel {
-    pub challenger: i32,
-    /// A party-duel challenge (the answerer is the target party's leader).
-    pub party: bool,
+/// `Player._duelState` while in a duel (`DUELSTATE_NODUEL` is the absence
+/// of [`DuelRef`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DuelState {
+    #[default]
+    Duelling,
+    Dead,
+    Winner,
+    Interrupted,
 }
+
+/// `Player._isInDuel`, `_duelId` and `_duelState`: set by `setInDuel(id)`
+/// when the duel starts (not during the countdown, which is
+/// [`StartingDuel`]) and cleared by `setInDuel(0)`.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct DuelRef {
+    pub id: u32,
+    pub state: DuelState,
+}
+
+impl DuelRef {
+    pub fn duelling(id: u32) -> Self {
+        Self {
+            id,
+            state: DuelState::Duelling,
+        }
+    }
+}
+
+/// `Player._startingDuel`: from the duel's creation until `setInDuel`.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct StartingDuel;
 
 /// Quest progress (Java `Player._quests`), keyed by quest name — the same
 /// key the `character_quests` rows and the `Quest <Name> …` bypasses use.
