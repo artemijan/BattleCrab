@@ -505,6 +505,12 @@ pub(crate) fn handle_request_stop_move(world: &mut World, client_id: u32) {
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
+    stop_move_in_place(world, object_id);
+}
+
+/// Java `Creature.stopMove(null)`: drop the movement and broadcast `StopMove`
+/// whether or not anything was moving (unlike [`stop_movement`]).
+pub(crate) fn stop_move_in_place(world: &mut World, object_id: i32) {
     let Some(cur) = maybe_position(world, object_id) else {
         return;
     };

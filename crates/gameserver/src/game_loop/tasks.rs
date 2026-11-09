@@ -366,6 +366,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             } => {
                 fishing::handle_cast(world, player_object_id, cast_seq);
             }
+            ScheduledTask::FishingZonePoll { player_object_id } => {
+                fishing::fishing_zone_poll(world, player_object_id);
+            }
             ScheduledTask::CubicAction {
                 owner_oid,
                 cubic_id,

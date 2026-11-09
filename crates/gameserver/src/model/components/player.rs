@@ -795,6 +795,9 @@ pub struct LastQuestNpc(pub i32);
 pub struct FishingSession {
     pub is_fishing: bool,
     pub cast_seq: u64,
+    /// `fishingWaitTime`, rolled at cast time: the pause between a reel-in
+    /// and the next cast (ms).
+    pub wait_time: i32,
     pub bait_x: i32,
     pub bait_y: i32,
     pub bait_z: i32,

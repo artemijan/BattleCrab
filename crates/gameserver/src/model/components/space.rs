@@ -187,10 +187,10 @@ pub struct ZoneFlags {
     /// the transition — a `SiegeZone` is only a combat zone while active, which
     /// the plain zone mask (membership only) can't express.
     pub in_active_siege: bool,
-    /// Whether the last `ExAutoFishAvailable` we sent was YES — so the fishing
-    /// availability packet only fires on a real transition (G32). FishingZone
-    /// has no membership bit, so this can't ride the plain mask either.
-    pub fishing_available: bool,
+    /// Java `isInsideZone(ZoneId.FISHING)` as of the last revalidate — the
+    /// edge `FishingZone.onEnter`/`onExit` fire on. FishingZone has no
+    /// membership bit, so this can't ride the plain mask.
+    pub fishing_zone: bool,
     /// Which TvT headquarters peace zone the player was last inside — `1` blue
     /// (`colosseum_peace1`), `2` red (`colosseum_peace2`), `0` neither. The
     /// event's `onEnterZone`/`onExitZone` hooks are edge-triggered off this;
@@ -222,7 +222,7 @@ impl Default for ZoneFlags {
             last_compass: 0,
             in_active_siege: false,
             tvt_hq_zone: 0,
-            fishing_available: false,
+            fishing_zone: false,
             sayune_zone: None,
             sayune: false,
             timed_hunting: false,

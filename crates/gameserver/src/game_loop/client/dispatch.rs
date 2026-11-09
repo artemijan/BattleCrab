@@ -1539,11 +1539,13 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::REQUEST_AUTO_SOULSHOT => {
             crate::game_loop::items::handle_request_auto_soul_shot(world, client_id, ex_body)
         }
-        // ExRequestAutoFish (IN_GAME): toggle auto-fishing.
+        // ExRequestAutoFish (IN_GAME): `readByte() != 0` starts, zero stops.
         exop::REQUEST_EX_AUTO_FISH => {
-            if let Some(ClientSession::InGame(s)) = world.clients.get(&client_id) {
+            if let (Some(&flag), Some(ClientSession::InGame(s))) =
+                (ex_body.first(), world.clients.get(&client_id))
+            {
                 let player = s.player_object_id();
-                crate::game_loop::activities::fishing::toggle_fishing(world, player);
+                crate::game_loop::activities::fishing::handle_auto_fish(world, player, flag != 0);
             }
         }
         // Item auction (G30.5): bid on / request info about an auction.

@@ -482,11 +482,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
         return;
     }
     // `player.isFishing()` — "You cannot do that while fishing."
-    if world
-        .objects
-        .get_component::<crate::model::components::player::FishingSession>(&player_oid)
-        .is_some_and(|f| f.is_fishing)
-    {
+    if crate::game_loop::activities::fishing::is_fishing(world, player_oid) {
         send_to_client(
             world,
             client_id,

@@ -69,12 +69,21 @@ pub struct RatesConfig {
     pub blessing_chance: f64,
     /// `BossDropEnable` — **False**; with it off the three keys below never
     /// apply. They describe an extra drop injected into every boss in a level
-    /// band at `NpcData` load.
+    /// band at `NpcData` load (`NpcData::apply_config_drops`).
     pub boss_drop_enable: bool,
     pub boss_drop_min_level: i32,
     pub boss_drop_max_level: i32,
     /// `BossDropList` — `itemId,min,max,chance;…`.
     pub boss_drop_list: Vec<(i32, i64, i64, f64)>,
+    /// `LCoinDropEnable` — **False**: an LCoin line on every monster at
+    /// `NpcData` load (`NpcData::apply_config_drops`).
+    pub lcoin_drop_enable: bool,
+    /// `LCoinDropChance` (15.0), `LCoinMinimumMonsterLevel` (40),
+    /// `LCoinMinDropQuantity` (1), `LCoinMaxDropQuantity` (5).
+    pub lcoin_drop_chance: f64,
+    pub lcoin_min_mob_level: i32,
+    pub lcoin_min_quantity: i32,
+    pub lcoin_max_quantity: i32,
     /// `PetFoodRate` — multiplies what one helping of pet food restores
     /// (Java `Feed`: `normal * Config.PET_FOOD_RATE`). 1 on this dist.
     pub pet_food_rate: i32,
@@ -208,6 +217,11 @@ impl Default for RatesConfig {
             boss_drop_min_level: 40,
             boss_drop_max_level: 999,
             boss_drop_list: vec![(71856, 1, 2, 100.0)],
+            lcoin_drop_enable: false,
+            lcoin_drop_chance: 15.0,
+            lcoin_min_mob_level: 40,
+            lcoin_min_quantity: 1,
+            lcoin_max_quantity: 5,
             pet_food_rate: 1,
             rate_drop_manor: 1,
             rate_party_xp: 1.0,
@@ -304,6 +318,11 @@ impl RatesConfig {
             ),
             blessing_chance: f64::from(p.get_float("BlessingChance", 15.0)),
             boss_drop_enable: p.get_bool("BossDropEnable", false),
+            lcoin_drop_enable: p.get_bool("LCoinDropEnable", false),
+            lcoin_drop_chance: f64::from(p.get_float("LCoinDropChance", 15.0)),
+            lcoin_min_mob_level: p.get_int("LCoinMinimumMonsterLevel", 40),
+            lcoin_min_quantity: p.get_int("LCoinMinDropQuantity", 1),
+            lcoin_max_quantity: p.get_int("LCoinMaxDropQuantity", 5),
             boss_drop_min_level: p.get_int("BossDropMinLevel", 40),
             boss_drop_max_level: p.get_int("BossDropMaxLevel", 999),
             boss_drop_list: p

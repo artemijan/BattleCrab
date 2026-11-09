@@ -87,10 +87,7 @@ fn item_usable(world: &mut World, client_id: u32, player: i32, pet: i32, item_id
     {
         return false;
     }
-    if world
-        .objects
-        .get_component::<crate::model::components::player::FishingSession>(&player)
-        .is_some_and(|f| f.is_fishing)
+    if crate::game_loop::activities::fishing::is_fishing(world, player)
         && !(6535..=6540).contains(&item_id)
     {
         send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_DO_THAT_WHILE_FISHING_3);

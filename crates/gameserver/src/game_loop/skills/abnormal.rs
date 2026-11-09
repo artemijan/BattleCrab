@@ -271,6 +271,8 @@ pub(crate) fn is_movement_disabled(world: &World, object_id: i32) -> bool {
         || flags_of(world, object_id)
             & (effect_flag::BLOCK_ACTIONS | effect_flag::ROOTED | effect_flag::IMMOBILIZED)
             != 0
+        // `Player.isMovementDisabled()` adds a line in the water.
+        || crate::game_loop::activities::fishing::is_fishing(world, object_id)
 }
 
 /// Java `Creature.hasAbnormalType(type)` — a live buff of that abnormal type.

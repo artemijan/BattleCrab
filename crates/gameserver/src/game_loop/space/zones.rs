@@ -204,18 +204,24 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
     // SiegeZone.onEnter/onExit — see `refresh_siege_zone_flag`.
     refresh_siege_zone_flag(world, object_id);
 
-    // FishingZone.onEnter/onExit → `ExAutoFishAvailable` (G32): light the
-    // client's auto-fish button when the player can fish here, dim it on exit.
-    let fishing_avail = crate::game_loop::activities::fishing::fishing_available(world, object_id);
-    if fishing_avail != flags.fishing_available {
+    // FishingZone.onEnter/onExit. Entering starts the `ExAutoFishAvailable`
+    // poll (only with fishing allowed, or for a GM); leaving dims the button.
+    let in_fishing = in_zone(world, object_id, ZoneKind::Fishing);
+    if in_fishing != flags.fishing_zone {
         if let Some(f) = world.objects.get_component_mut::<ZoneFlags>(&object_id) {
-            f.fishing_available = fishing_avail;
+            f.fishing_zone = in_fishing;
         }
-        send_to_player(
-            world,
-            object_id,
-            server_packets::ex_auto_fish_available(fishing_avail),
-        );
+        if !in_fishing {
+            send_to_player(
+                world,
+                object_id,
+                server_packets::ex_auto_fish_available(false),
+            );
+        } else if world.cfg.general.allow_fishing
+            || crate::game_loop::helpers::is_gm(world, object_id)
+        {
+            crate::game_loop::activities::fishing::fishing_zone_poll(world, object_id);
+        }
     }
 
     // Peace/NoRestart have no enter/exit side effects — membership itself is

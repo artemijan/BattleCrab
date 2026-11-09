@@ -84,9 +84,8 @@ pub(crate) fn consume_kill_vitality(
 /// "bonus" slots — which is where the client's floating "+N XP bonus" comes
 /// from.
 ///
-/// Java's fishing-rod branch (`FANCY_FISHING_ROD_SKILL` → ×1.5) is not ported —
-/// fishing is G32. Amounts stay `f64` until the final `Math.round`, as in Java,
-/// so the bonus never compounds a rounding error.
+/// Amounts stay `f64` until the final `Math.round`, as in Java, so the bonus
+/// never compounds a rounding error.
 /// `Attackable.onKill`/`Party.distributeXpAndSp`, after `addExpAndSp`: the
 /// killer's clan earns hunting points on the exp, taken through the vitality
 /// bonus multiplier when the kill uses it.
@@ -97,6 +96,9 @@ pub(crate) fn add_hunting_points(world: &mut World, player_oid: i32, exp: f64, u
     }
     crate::game_loop::clans::reward::add_hunting_points(world, player_oid, final_exp);
 }
+
+/// `PlayerStat.FANCY_FISHING_ROD_SKILL`.
+const FANCY_FISHING_ROD_SKILL: i32 = 21484;
 
 /// `PlayerStat.addExpAndSp`. Nothing for an access level without `gainExp`.
 /// The message follows what `addExp` and `addSp` report: exp blocked (an
@@ -115,14 +117,41 @@ pub(crate) fn add_exp_and_sp(
     if !can_gain_exp(world, player_oid) {
         return;
     }
-    let (bonus_exp, bonus_sp) = if use_bonuses {
-        (
-            crate::game_loop::character::vitality::exp_bonus_multiplier(world, player_oid),
-            crate::game_loop::character::vitality::sp_bonus_multiplier(world, player_oid),
-        )
-    } else {
-        (1.0, 1.0)
-    };
+    let (bonus_exp, bonus_sp) =
+        if use_bonuses && crate::game_loop::activities::fishing::is_fishing(world, player_oid) {
+            // While fishing the vitality/skill bonus is replaced by the rod's:
+            // ×1.5 for each `FANCY_FISHING_ROD_SKILL` it carries. No Essence rod
+            // has one, so a fishing player's award goes in unboosted.
+            let rod = world
+                .objects
+                .get_component::<crate::model::inventory::Inventory>(&player_oid)
+                .map(|inv| inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand))
+                .unwrap_or(0);
+            let mut bonus = 1.0;
+            if world.data.item_data.weapon_type(rod)
+                == crate::data::item_data::kinds::WeaponType::FishingRod
+                && let Some(t) = world.data.item_data.get(rod)
+            {
+                let fancy = t
+                    .item_skills
+                    .iter()
+                    .map(|&(id, _)| id)
+                    .chain(t.typed_skills.iter().map(|s| s.skill_id))
+                    .filter(|&id| id == FANCY_FISHING_ROD_SKILL)
+                    .count();
+                for _ in 0..fancy {
+                    bonus *= 1.5;
+                }
+            }
+            (bonus, bonus)
+        } else if use_bonuses {
+            (
+                crate::game_loop::character::vitality::exp_bonus_multiplier(world, player_oid),
+                crate::game_loop::character::vitality::sp_bonus_multiplier(world, player_oid),
+            )
+        } else {
+            (1.0, 1.0)
+        };
     let (base_exp, base_sp) = (exp, sp);
     let (mut add_exp_value, mut add_sp_value) = (exp * bonus_exp, sp * bonus_sp);
 

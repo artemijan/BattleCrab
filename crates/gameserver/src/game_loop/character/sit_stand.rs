@@ -120,9 +120,7 @@ pub(crate) fn sit_down(world: &mut World, object_id: i32) {
         || mid_swing
         || crate::game_loop::abnormal::is_blocked_from_actions(world, object_id)
         || crate::game_loop::abnormal::is_control_blocked(world, object_id)
-        || world
-            .objects
-            .has_component::<crate::model::components::player::FishingSession>(&object_id)
+        || crate::game_loop::activities::fishing::is_fishing(world, object_id)
     {
         return;
     }

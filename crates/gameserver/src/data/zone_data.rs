@@ -541,6 +541,18 @@ impl ZoneData {
         }
     }
 
+    /// Every loaded zone whose shape contains `(x, y)` — Java
+    /// `ZoneManager.getZones(x, y)`, whose `isInsideZone(x, y)` tests at the
+    /// zone's own high Z, so the z band never excludes.
+    pub fn zones_at_xy(&self, x: i32, y: i32) -> impl Iterator<Item = &Zone> {
+        self.grid
+            .get(&(x >> ZONE_SHIFT, y >> ZONE_SHIFT))
+            .into_iter()
+            .flatten()
+            .map(|&i| &self.zones[i as usize])
+            .filter(move |zn| zn.territory.contains_2d(x, y))
+    }
+
     /// Every loaded zone containing the point (`ZoneRegion.getZones` +
     /// `ZoneType.isInsideZone(x, y, z)` — 2D shape + the z band).
     pub fn zones_at(&self, x: i32, y: i32, z: i32) -> impl Iterator<Item = &Zone> {

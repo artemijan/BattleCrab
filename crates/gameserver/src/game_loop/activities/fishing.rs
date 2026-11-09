@@ -1,22 +1,21 @@
-//! Fishing engine (G32) — the new single-action system (Java
-//! `model/fishing/Fishing`). Toggle auto-fish (`ExRequestAutoFish`): with a
-//! fishing rod equipped and a bait hooked in the off-hand, the line casts, waits
-//! out the bait's reel time, and reels in on the bait's win chance — a hit rolls
-//! the bait's catch table for a fish (consuming one bait) and awards XP/SP; then
-//! it auto-recasts after the wait window.
+//! Fishing (Java `mechanics/fishing/Fishing`), the single-action system.
+//! `ExRequestAutoFish` starts or stops it: with a rod in the right hand and
+//! bait in the left, inside a `FishingZone`, the line casts, the reel-in
+//! comes after the bait's reel time and rolls the bait's chance, a win rolls
+//! its catch table, and the line recasts after the bait's wait.
 //!
-//! The cast is gated on the 13 `FishingZone`s (`fishing.xml`) at both entry
-//! points — the header claim that "no FishingZone is loaded yet" closed under
-//! it. The bob still lands at a heading offset rather than a geo-validated
-//! water point, which no zone can express; cosmetic only.
+//! `FishingZone`'s `ExAutoFishAvailable` poll lives here too.
 
 use crate::data::item_data::kinds::WeaponType;
 use crate::data::zone_data::ZoneKind;
+use crate::game_loop::admin::premium::{has_premium_status, premium_system_enabled};
 use crate::game_loop::character::inventory;
-use crate::game_loop::helpers::is_dead;
+use crate::game_loop::commerce::crafting::is_crafting;
+use crate::game_loop::helpers::{is_alike_dead, is_gm, is_in_store_mode};
 use crate::game_loop::items;
+use crate::game_loop::space::boats::is_in_boat;
 use crate::game_loop::space::position::maybe_position;
-use crate::game_loop::space::position::region_cell_of;
+use crate::game_loop::space::position::stop_move_in_place;
 use crate::game_loop::space::zones::in_zone;
 use crate::model::Player;
 use crate::model::components::player::FishingSession;
@@ -29,26 +28,50 @@ use crate::game_loop::helpers::{client_for_player, send_to_player};
 use crate::game_loop::net::broadcast;
 use crate::scheduler::ms_to_ticks;
 
-// FishingEndReason (Java enum ordinals).
-const REASON_WIN: u8 = 0;
-const REASON_LOSE: u8 = 1;
-const REASON_STOP: u8 = 2;
+/// Java `FishingEndReason` — the byte `ExFishingEnd` carries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FishingEndReason {
+    Lose = 0,
+    Win = 1,
+    Stop = 2,
+}
 
-/// `ExRequestAutoFish`: toggle the auto-fishing loop.
-pub(crate) fn toggle_fishing(world: &mut World, player: i32) {
-    let fishing = world
+/// Java `FishingEndType` — what [`stop_fishing`] tells the player.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FishingEndType {
+    /// The auto-fish button switched off: "You reel your line in and stop
+    /// fishing."
+    PlayerStop,
+    /// "Your attempt at fishing has been cancelled." No Essence caller.
+    #[allow(dead_code)]
+    PlayerCancel,
+    /// A failed cast; silent.
+    Error,
+}
+
+/// Java `Player.isFishing()`.
+pub(crate) fn is_fishing(world: &World, player: i32) -> bool {
+    world
         .objects
         .get_component::<FishingSession>(&player)
-        .map(|f| f.is_fishing)
-        .unwrap_or(false);
-    if fishing {
-        stop_fishing(world, player, REASON_STOP);
-    } else {
+        .is_some_and(|f| f.is_fishing)
+}
+
+/// `ExRequestAutoFish`: a non-zero byte starts fishing, zero stops it
+/// (`PLAYER_STOP`).
+pub(crate) fn handle_auto_fish(world: &mut World, player: i32, start: bool) {
+    if start {
         start_fishing(world, player);
+    } else {
+        stop_fishing(world, player, FishingEndType::PlayerStop);
     }
 }
 
+/// Java `Fishing.startFishing`: a no-op while already fishing.
 fn start_fishing(world: &mut World, player: i32) {
+    if is_fishing(world, player) {
+        return;
+    }
     set_session(world, player, |f| f.is_fishing = true);
     cast_line(world, player);
 }
@@ -71,46 +94,78 @@ fn equipped_bait(world: &World, player: i32) -> i32 {
         .unwrap_or(0)
 }
 
-/// Whether the client's auto-fish button should be lit (Java `FishingZone`'s
-/// `ExAutoFishAvailable` poll, condensed): the player stands in a FishingZone
-/// and meets [`can_fish`] (rod, bait, level, not underwater). Fired on zone
-/// transitions from [`revalidate_zone`](crate::game_loop::space::zones::revalidate_zone).
-pub(crate) fn fishing_available(world: &World, player: i32) -> bool {
-    in_zone(world, player, ZoneKind::Fishing) && can_fish(world, player)
+/// Java `Fishing.canFish`: alive, not playing dead, not action-blocked, not
+/// sitting. The tackle and the place are `castLine`'s own checks.
+fn can_fish(world: &World, player: i32) -> bool {
+    !is_alike_dead(world, player)
+        && !crate::game_loop::abnormal::is_blocked_from_actions(world, player)
+        && !crate::game_loop::character::sit_stand::is_sitting(world, player)
 }
 
-/// Java `Fishing.canFish` (slice-1 subset): alive, a real fishing rod equipped,
-/// a known bait hooked, and the player's level within the bait's range.
-fn can_fish(world: &World, player: i32) -> bool {
-    let dead = is_dead(world, player);
-    if dead {
-        return false;
+/// Refuse a cast: the message, an `ActionFailed`, then `stopFishing(ERROR)`.
+fn refuse_cast(world: &mut World, player: i32, sm: i16) {
+    send_to_player(world, player, sp::system_message_with(sm, &[]));
+    send_to_player(world, player, sp::action_failed());
+    stop_fishing(world, player, FishingEndType::Error);
+}
+
+/// Java `Fishing.castLine`, check for check.
+fn cast_line(world: &mut World, player: i32) {
+    use sp::sm_ids;
+    // `Config.ALLOW_FISHING` gates the **cast**, not the rod or the zone, and
+    // it is paired with `!isGM()` so a GM can still fish with the
+    // subsystem off.
+    if !world.cfg.general.allow_fishing && !is_gm(world, player) {
+        if let Some(cid) = client_for_player(world, player) {
+            crate::game_loop::helpers::send_message(world, cid, "Fishing is disabled.");
+        }
+        send_to_player(world, player, sp::action_failed());
+        stop_fishing(world, player, FishingEndType::Error);
+        return;
     }
-    let rod = equipped_rod(world, player);
-    if world.data.item_data.weapon_type(rod) != WeaponType::FishingRod
-        || world.data.fishing_data.rod(rod).is_none()
-    {
-        return false;
+    // `cancelTasks()`: a pending reel or recast goes stale.
+    let seq = world.next_request_seq();
+    set_session(world, player, |f| f.cast_seq = seq);
+
+    // Kept from Java: `castLine` only ever runs while fishing, so this
+    // message always goes out with the failure.
+    if !can_fish(world, player) {
+        if is_fishing(world, player) {
+            send_to_player(
+                world,
+                player,
+                sp::system_message_with(sm_ids::YOUR_ATTEMPT_AT_FISHING_HAS_BEEN_CANCELLED, &[]),
+            );
+        }
+        stop_fishing(world, player, FishingEndType::Error);
+        return;
     }
     let bait = equipped_bait(world, player);
-    let Some(bait_data) = world.data.fishing_data.bait(bait) else {
-        return false;
+    let Some(bait_data) = world.data.fishing_data.bait(bait).cloned() else {
+        refuse_cast(
+            world,
+            player,
+            sm_ids::YOU_MUST_PUT_BAIT_ON_YOUR_HOOK_BEFORE_YOU_CAN_FISH,
+        );
+        return;
     };
-    // Premium-only bait needs a premium account.
-    if bait_data.premium_only
-        && !crate::game_loop::admin::premium::has_premium_status(world, player)
-    {
-        return false;
-    }
-    // `isInsideZone(ZoneId.WATER)` — no fishing while swimming.
-    if let Some(pos) = maybe_position(world, player) {
-        let in_water = world
-            .data
-            .zone_data
-            .zones_at(pos.x, pos.y, pos.z)
-            .any(|z| z.kind == ZoneKind::Water);
-        if in_water {
-            return false;
+    if premium_system_enabled(world) {
+        let premium = has_premium_status(world, player);
+        if world.cfg.premium.only_fishing && !premium {
+            refuse_cast(
+                world,
+                player,
+                sm_ids::YOU_CANNOT_FISH_AS_YOU_DO_NOT_MEET_THE_REQUIREMENTS,
+            );
+            return;
+        }
+        if bait_data.premium_only && !premium {
+            refuse_cast(
+                world,
+                player,
+                sm_ids::FAILED_PLEASE_TRY_AGAIN_USING_THE_CORRECT_BAIT,
+            );
+            return;
         }
     }
     let level = world
@@ -118,74 +173,69 @@ fn can_fish(world: &World, player: i32) -> bool {
         .get_component::<Player>(&player)
         .map(|p| p.level)
         .unwrap_or(0);
-    level >= bait_data.min_player_level && level <= bait_data.max_player_level
-}
-
-fn cast_line(world: &mut World, player: i32) {
-    // `Config.ALLOW_FISHING` gates the **cast**, not the rod or the zone, and
-    // it is paired with `!isGM()` so a GM can still fish with the
-    // subsystem off. Java sends a plain message and an ActionFailed, then ends
-    // the session with `FishingEndType.ERROR`.
-    if !world.cfg.general.allow_fishing
-        && !world
-            .objects
-            .get_component::<crate::model::Player>(&player)
-            .is_some_and(|p| p.is_gm(&world.data))
-    {
-        if let Some(cid) = crate::game_loop::helpers::client_for_player(world, player) {
-            crate::game_loop::helpers::send_message(world, cid, "Fishing is disabled.");
-        }
-        stop_fishing(world, player, REASON_STOP);
+    if level < bait_data.min_player_level || level > bait_data.max_player_level {
+        refuse_cast(
+            world,
+            player,
+            sm_ids::YOU_DO_NOT_MEET_THE_FISHING_LEVEL_REQUIREMENTS,
+        );
         return;
     }
-    if !can_fish(world, player) {
-        stop_fishing(world, player, REASON_STOP);
-        return;
-    }
-    let bait = equipped_bait(world, player);
     let rod = equipped_rod(world, player);
-    // Reel/wait windows come from the bait; the rod shaves the reel time.
-    let (time_min, wait_min, reduce) = {
-        let bd = world.data.fishing_data.bait(bait).unwrap();
-        let reduce = world
-            .data
-            .fishing_data
-            .rod(rod)
-            .map(|r| r.reduce_fishing_time)
-            .unwrap_or(0);
-        (bd.time_min, bd.wait_min, reduce)
-    };
-    let fishing_time = (time_min - reduce).max(1000);
-
-    // Java `castLine`: the cast fails ("you can't fish here") unless the player
-    // stands in a FishingZone *and* the bob lands on a WaterZone.
-    let region = region_cell_of(world, player);
-    let Some((bx, by, bz)) = calculate_bait_location(world, player) else {
-        // Java's branch splits on `_isFishing`: a *fresh* cast in a bad spot is
-        // told why, a re-cast mid-session only gets `ActionFailed` (its commented
-        // -out "attempt cancelled" line stays commented out here too).
-        let already_fishing = world
-            .objects
-            .get_component::<FishingSession>(&player)
-            .is_some_and(|f| f.is_fishing);
-        if !already_fishing {
-            send_to_player(
-                world,
-                player,
-                sp::system_message_with(sp::sm_ids::YOU_CAN_T_FISH_HERE, &[]),
-            );
-        }
-        send_to_player(world, player, sp::action_failed());
-        stop_fishing(world, player, REASON_STOP);
+    let Some(rod_data) = (world.data.item_data.weapon_type(rod) == WeaponType::FishingRod)
+        .then(|| world.data.fishing_data.rod(rod).copied())
+        .flatten()
+    else {
+        refuse_cast(world, player, sm_ids::YOU_DO_NOT_HAVE_A_FISHING_ROD);
         return;
     };
-    // Java: charge fishing shots for this cast if the player has them auto-on.
-    if !is_charged_fish_shot(world, player) {
-        crate::game_loop::items::recharge_shots(world, player, false, false, true);
+    let transformed = world
+        .objects
+        .get_component::<Player>(&player)
+        .is_some_and(|p| p.transform_id != 0);
+    if transformed || is_in_boat(world, player) {
+        refuse_cast(
+            world,
+            player,
+            sm_ids::YOU_CANNOT_FISH_WHILE_RIDING_AS_A_PASSENGER_OF_A_BOAT_OR_TRANSFORMED,
+        );
+        return;
     }
+    if is_crafting(world, player) || is_in_store_mode(world, player) {
+        refuse_cast(
+            world,
+            player,
+            sm_ids::YOU_CANNOT_FISH_WHILE_USING_A_RECIPE_BOOK_PRIVATE_WORKSHOP_OR_PRIVATE_STORE,
+        );
+        return;
+    }
+    // `isInsideZone(WATER) || isInWater()` — the drowning task only runs
+    // inside a water zone, so the zone test covers both.
+    if in_zone(world, player, ZoneKind::Water) {
+        refuse_cast(world, player, sm_ids::YOU_CANNOT_FISH_WHILE_UNDER_WATER);
+        return;
+    }
+    // `calculateBaitLocation` sends "You can't fish here." itself on a miss;
+    // `castLine` then adds the `ActionFailed` (its "attempt cancelled" line
+    // is commented out in Java and stays out).
+    let location = calculate_bait_location(world, player);
+    let Some((bx, by, bz)) = location.filter(|_| in_zone(world, player, ZoneKind::Fishing)) else {
+        send_to_player(world, player, sp::action_failed());
+        stop_fishing(world, player, FishingEndType::Error);
+        return;
+    };
+    if !is_charged_fish_shot(world, player) {
+        items::recharge_shots(world, player, false, false, true);
+    }
+    let fishing_time = (bait_data.time_min
+        + world.roll(bait_data.time_max - bait_data.time_min + 1)
+        - rod_data.reduce_fishing_time)
+        .max(1000);
+    let wait_time = bait_data.wait_min + world.roll(bait_data.wait_max - bait_data.wait_min + 1);
     let seq = world.next_request_seq();
     set_session(world, player, |f| {
         f.cast_seq = seq;
+        f.wait_time = wait_time;
         f.bait_x = bx;
         f.bait_y = by;
         f.bait_z = bz;
@@ -198,42 +248,38 @@ fn cast_line(world: &mut World, player: i32) {
             cast_seq: seq,
         },
     );
-    let _ = wait_min; // used by the reel handler when scheduling the next cast
-
+    stop_move_in_place(world, player);
     let start = sp::ex_fishing_start(player, (bx, by, bz));
-    if let Some(region) = region {
-        broadcast::broadcast_near_region(world, region, &start);
-    }
+    broadcast::broadcast_from(world, player, &start);
     send_to_player(
         world,
         player,
         sp::ex_user_info_fishing(player, true, (bx, by, bz)),
     );
+    send_to_player(world, player, sp::play_music("sf_p_01"));
+    send_to_player(
+        world,
+        player,
+        sp::system_message_with(sm_ids::YOU_CAST_YOUR_LINE_AND_START_TO_FISH, &[]),
+    );
 }
 
-/// The `FishingReel` scheduled task: reel in (win/lose), then queue the next cast.
+/// The `FishingReel` scheduled task: reel in, then queue the next cast after
+/// the wait rolled at cast time. Java schedules the recast unconditionally;
+/// a stop in between bumps the seq, which is its `cancelTasks`.
 pub(crate) fn handle_reel(world: &mut World, player: i32, cast_seq: u64) {
     if !session_seq_matches(world, player, cast_seq) {
         return;
     }
     reel_in_with_reward(world, player);
-    // Auto-recast after the bait's wait window (unless the reel stopped us).
-    let still_fishing = world
+    let Some((seq, wait)) = world
         .objects
         .get_component::<FishingSession>(&player)
-        .is_some_and(|f| f.is_fishing);
-    if !still_fishing {
+        .map(|f| (f.cast_seq, f.wait_time))
+    else {
         return;
-    }
-    let wait = world
-        .objects
-        .get_component::<Inventory>(&player)
-        .map(|inv| inv.paperdoll_item_id(PaperdollSlot::LHand))
-        .and_then(|bait| world.data.fishing_data.bait(bait))
-        .map(|b| b.wait_min)
-        .unwrap_or(15000);
-    let seq = current_seq(world, player);
-    let fire_at = world.tick + ms_to_ticks(wait.max(1));
+    };
+    let fire_at = world.tick + ms_to_ticks(wait.max(0));
     world.scheduler.schedule(
         fire_at,
         ScheduledTask::FishingCast {
@@ -251,21 +297,23 @@ pub(crate) fn handle_cast(world: &mut World, player: i32, cast_seq: u64) {
     cast_line(world, player);
 }
 
+/// Java `Fishing.reelInWithReward`: the bait's chance, doubled by a charged
+/// fishing shot, against `Rnd.get(100)`.
 fn reel_in_with_reward(world: &mut World, player: i32) {
     let bait = equipped_bait(world, player);
-    let mut chance = match world.data.fishing_data.bait(bait) {
-        Some(b) => b.chance,
-        None => {
-            reel_in(world, player, false, false);
-            return;
-        }
+    let Some(mut chance) = world.data.fishing_data.bait(bait).map(|b| b.chance) else {
+        reel_in(world, player, FishingEndReason::Lose, false);
+        return;
     };
-    // Fishing shots double the win chance.
     if is_charged_fish_shot(world, player) {
-        chance *= 2;
+        chance *= 2.0;
     }
-    let win = world.roll(100) <= chance;
-    reel_in(world, player, win, true);
+    let reason = if f64::from(world.roll(100)) <= chance {
+        FishingEndReason::Win
+    } else {
+        FishingEndReason::Lose
+    };
+    reel_in(world, player, reason, true);
 }
 
 fn is_charged_fish_shot(world: &World, player: i32) -> bool {
@@ -275,150 +323,178 @@ fn is_charged_fish_shot(world: &World, player: i32) -> bool {
         .is_some_and(|p| p.is_charged_shot(crate::model::ShotType::FishSoulshots))
 }
 
-fn reel_in(world: &mut World, player: i32, win: bool, consume_bait: bool) {
-    let bait = equipped_bait(world, player);
-    let client_id = client_for_player(world, player);
-
-    if consume_bait && !inventory::take_items(world, client_id.unwrap_or(0), player, bait, 1) {
-        // No bait — no reward.
-        broadcast_end(world, player, REASON_LOSE);
+/// Java `Fishing.reelIn`. Whatever happens, the `finally` block broadcasts
+/// `ExFishingEnd` and sends `ExUserInfoFishing(false)`.
+fn reel_in(world: &mut World, player: i32, reason: FishingEndReason, consume_bait: bool) {
+    if !is_fishing(world, player) {
         return;
     }
+    // `cancelTasks()`.
+    let seq = world.next_request_seq();
+    set_session(world, player, |f| f.cast_seq = seq);
+    let reason = reel_in_body(world, player, reason, consume_bait);
+    broadcast::broadcast_from(world, player, &sp::ex_fishing_end(player, reason as u8));
+    send_to_player(
+        world,
+        player,
+        sp::ex_user_info_fishing(player, false, (0, 0, 0)),
+    );
+}
 
-    let reason = if win { REASON_WIN } else { REASON_LOSE };
-    if win {
-        // Roll the bait's catch table.
+/// The `try` body of `reelIn`; returns the reason the `finally` reports.
+fn reel_in_body(
+    world: &mut World,
+    player: i32,
+    reason: FishingEndReason,
+    consume_bait: bool,
+) -> FishingEndReason {
+    let bait = equipped_bait(world, player);
+    let client_id = client_for_player(world, player).unwrap_or(0);
+    // No bait — no reward, no message, no event.
+    if consume_bait && (bait == 0 || !inventory::take_items(world, client_id, player, bait, 1)) {
+        return FishingEndReason::Lose;
+    }
+    if reason == FishingEndReason::Win && bait != 0 {
         let roll = world.roll(100);
-        let (fish, xp, sp_amt) = {
+        let catch = world
+            .data
+            .fishing_data
+            .bait(bait)
+            .and_then(|b| b.pick_catch(roll))
+            .map(|c| (c.item_id, c.multiplier));
+        // `None` is only Java's "Could not find fishing rewards" warning.
+        if let Some((fish, multiplier)) = catch {
             let level = world
                 .objects
                 .get_component::<Player>(&player)
                 .map(|p| p.level)
                 .unwrap_or(1);
+            let lvl_mod = f64::from(level).powf(2.2) * multiplier;
+            let bonus = crate::game_loop::helpers::stat_mul(
+                world,
+                player,
+                crate::model::stats::Stat::FishingExpSpBonus,
+            );
             let fd = &world.data.fishing_data;
-            let rates = (
+            let (xp_min, xp_max, sp_min, sp_max) = (
                 fd.xp_rate_min,
                 fd.xp_rate_max,
                 fd.sp_rate_min,
                 fd.sp_rate_max,
             );
-            match fd
-                .bait(bait)
-                .and_then(|b| b.pick_catch(roll))
-                .map(|c| (c.item_id, c.multiplier))
-            {
-                Some((item_id, multiplier)) => {
-                    let lvl_mod = (level as f64).powf(2.2) * multiplier as f64;
-                    // `Rnd.get(min, max)` on each rate, times
-                    // `getMul(FISHING_EXP_SP_BONUS, 1)`.
-                    let bonus = crate::game_loop::helpers::stat_mul(
-                        world,
-                        player,
-                        crate::model::stats::Stat::FishingExpSpBonus,
-                    );
-                    let (xp_min, xp_max, sp_min, sp_max) = rates;
-                    let xp_rate = xp_min + world.roll_f64() * (xp_max - xp_min);
-                    let sp_rate = sp_min + world.roll_f64() * (sp_max - sp_min);
-                    let xp = (xp_rate * lvl_mod * bonus) as i64;
-                    let sp = (sp_rate * lvl_mod * bonus) as i64;
-                    (item_id, xp, sp)
-                }
-                None => (0, 0, 0),
-            }
-        };
-        if fish != 0 {
-            inventory::give_item_with_earned_message(
-                world,
-                client_id.unwrap_or(0),
-                player,
-                fish,
-                1,
-            );
-            if xp > 0 || sp_amt > 0 {
-                crate::game_loop::death::add_exp_and_sp(
-                    world,
-                    player,
-                    xp as f64,
-                    sp_amt as f64,
-                    true,
-                );
-            }
-            // Java: a landed catch spends the charged fishing shot; re-charge for
-            // the next cast if the player still has shots auto-on.
+            let xp_rate = xp_min + world.roll_f64() * (xp_max - xp_min);
+            let sp_rate = sp_min + world.roll_f64() * (sp_max - sp_min);
+            let xp = (xp_rate * lvl_mod * bonus) as i64;
+            let sp_amt = (sp_rate * lvl_mod * bonus) as i64;
+            crate::game_loop::death::add_exp_and_sp(world, player, xp as f64, sp_amt as f64, true);
+            inventory::give_item_with_earned_message(world, client_id, player, fish, 1);
             if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
                 p.uncharge_shot(crate::model::ShotType::FishSoulshots);
             }
             items::recharge_shots(world, player, false, false, true);
         }
-        // An empty catch table is only Java's "Could not find fishing
-        // rewards" warning: the reel-in stays a win.
+    } else if reason == FishingEndReason::Lose {
+        send_to_player(
+            world,
+            player,
+            sp::system_message_with(
+                sp::sm_ids::THE_BAIT_HAS_BEEN_LOST_BECAUSE_THE_FISH_GOT_AWAY,
+                &[],
+            ),
+        );
     }
     if consume_bait {
         crate::game_loop::character::daily_missions::on_fishing(
             world,
             player,
-            reason == REASON_WIN,
+            reason == FishingEndReason::Win,
         );
     }
-    broadcast_end(world, player, reason);
+    reason
 }
 
-pub(crate) fn stop_fishing(world: &mut World, player: i32, reason: u8) {
-    let was_fishing = world
-        .objects
-        .get_component::<FishingSession>(&player)
-        .is_some_and(|f| f.is_fishing);
-    // Bump the seq so any in-flight reel/cast task no-ops, and clear the flag.
-    let seq = world.next_request_seq();
-    set_session(world, player, |f| {
-        f.is_fishing = false;
-        f.cast_seq = seq;
-    });
-    if was_fishing {
-        broadcast_end(world, player, reason);
-        send_to_player(
-            world,
-            player,
-            sp::ex_user_info_fishing(player, false, (0, 0, 0)),
+/// Java `Fishing.stopFishing(FishingEndType)`: reel in with `STOP`, clear the
+/// flag, then the end type's message.
+pub(crate) fn stop_fishing(world: &mut World, player: i32, end_type: FishingEndType) {
+    if !is_fishing(world, player) {
+        return;
+    }
+    reel_in(world, player, FishingEndReason::Stop, false);
+    set_session(world, player, |f| f.is_fishing = false);
+    let sm = match end_type {
+        FishingEndType::PlayerStop => sp::sm_ids::YOU_REEL_YOUR_LINE_IN_AND_STOP_FISHING,
+        FishingEndType::PlayerCancel => sp::sm_ids::YOUR_ATTEMPT_AT_FISHING_HAS_BEEN_CANCELLED,
+        FishingEndType::Error => return,
+    };
+    send_to_player(world, player, sp::system_message_with(sm, &[]));
+}
+
+/// One beat of Java `FishingZone.onEnter`'s availability poll: while the
+/// player stays in a fishing zone, light the auto-fish button whenever they
+/// could start (`canFish && !isFishing`; `isAtValidLocation` is the zone
+/// itself) and look again in 1.5 s; once they are out, dim it and stop.
+///
+/// Kept from Java: an idle-but-unable player gets no packet at all, so the
+/// button keeps whatever state it last had; re-entering before the old chain
+/// notices the exit starts a second chain.
+pub(crate) fn fishing_zone_poll(world: &mut World, player: i32) {
+    if !world.objects.has_component::<Player>(&player) {
+        return;
+    }
+    if in_zone(world, player, ZoneKind::Fishing) {
+        if can_fish(world, player) && !is_fishing(world, player) {
+            send_to_player(world, player, sp::ex_auto_fish_available(true));
+        }
+        let fire_at = world.tick + ms_to_ticks(1500);
+        world.scheduler.schedule(
+            fire_at,
+            ScheduledTask::FishingZonePoll {
+                player_object_id: player,
+            },
         );
+    } else {
+        send_to_player(world, player, sp::ex_auto_fish_available(false));
     }
 }
 
 // --- helpers ---
 
-fn broadcast_end(world: &World, player: i32, reason: u8) {
-    let pkt = sp::ex_fishing_end(player, reason);
-    broadcast::broadcast_from(world, player, &pkt);
-}
-
-/// Java `Fishing.calculateBaitLocation`: the bob lands `baitDistance` ahead of
-/// the player along their heading. Fails (`None` → "you can't fish here")
-/// unless the player is in a **FishingZone** and the bob's `(x, y)` is over a
-/// **WaterZone** — whose upper Z (`getWaterZ`) is the bob's Z. Geo height checks
-/// are elided (the port has no per-cell geo in most zones).
+/// Java `Fishing.calculateBaitLocation`: the bob lands a random
+/// `baitDistance` ahead of the player along their heading. It needs a
+/// FishingZone at the player and a WaterZone at the bob's `(x, y)`, whose high
+/// Z is the bob's Z; a miss sends "You can't fish here." from here, as in
+/// Java. `computeBaitZ`'s geodata height checks are skipped: this server
+/// runs without geodata, where Java's `hasGeo` is false too.
 fn calculate_bait_location(world: &World, player: i32) -> Option<(i32, i32, i32)> {
     let p = maybe_position(world, player)?;
-    // The player must stand in a fishing zone.
-    let in_fishing_zone = world
+    let fd = &world.data.fishing_data;
+    let distance =
+        fd.bait_distance_min + world.roll(fd.bait_distance_max - fd.bait_distance_min + 1);
+    let radian = (f64::from(p.heading) / 182.044444444).to_radians();
+    let bx = (f64::from(p.x) + radian.cos() * f64::from(distance)) as i32;
+    let by = (f64::from(p.y) + radian.sin() * f64::from(distance)) as i32;
+    let fishing_zone = world
         .data
         .zone_data
         .zones_at(p.x, p.y, p.z)
         .any(|z| z.kind == ZoneKind::Fishing);
-    if !in_fishing_zone {
-        return None;
-    }
-    let dist = world.data.fishing_data.bait_distance_min as f64;
-    let angle = p.heading as f64 * (std::f64::consts::TAU / 65536.0);
-    let bx = p.x + (dist * angle.cos()) as i32;
-    let by = p.y + (dist * angle.sin()) as i32;
-    // The bob must land over water; the water surface (zone's upper Z) is its Z.
     let water_z = world
         .data
         .zone_data
-        .zones_at(bx, by, p.z)
+        .zones_at_xy(bx, by)
         .find(|z| z.kind == ZoneKind::Water)
-        .map(|z| z.territory.max_z)?;
-    Some((bx, by, water_z))
+        .map(|z| z.territory.max_z);
+    match water_z.filter(|_| fishing_zone) {
+        Some(bz) => Some((bx, by, bz)),
+        None => {
+            send_to_player(
+                world,
+                player,
+                sp::system_message_with(sp::sm_ids::YOU_CAN_T_FISH_HERE, &[]),
+            );
+            None
+        }
+    }
 }
 
 fn set_session(world: &mut World, player: i32, f: impl FnOnce(&mut FishingSession)) {
@@ -429,14 +505,6 @@ fn set_session(world: &mut World, player: i32, f: impl FnOnce(&mut FishingSessio
         f(&mut s);
         world.objects.add_components(&player, s);
     }
-}
-
-fn current_seq(world: &World, player: i32) -> u64 {
-    world
-        .objects
-        .get_component::<FishingSession>(&player)
-        .map(|f| f.cast_seq)
-        .unwrap_or(0)
 }
 
 fn session_seq_matches(world: &World, player: i32, seq: u64) -> bool {

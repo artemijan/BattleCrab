@@ -106,6 +106,25 @@ pub mod sm_ids {
     pub const YOU_CAN_T_BUILD_HEADQUARTERS_HERE: i16 = 290;
     /// "You can't fish here." — `Fishing.castLine` with no FishingZone/WaterZone.
     pub const YOU_CAN_T_FISH_HERE: i16 = 1457;
+    /// `Fishing.castLine`/`stopFishing(PLAYER_CANCEL)`.
+    pub const YOUR_ATTEMPT_AT_FISHING_HAS_BEEN_CANCELLED: i16 = 1458;
+    pub const YOU_MUST_PUT_BAIT_ON_YOUR_HOOK_BEFORE_YOU_CAN_FISH: i16 = 1454;
+    /// `PremiumOnlyFishing` refusing a non-premium player.
+    pub const YOU_CANNOT_FISH_AS_YOU_DO_NOT_MEET_THE_REQUIREMENTS: i16 = 4303;
+    /// Premium-only bait on a non-premium player.
+    pub const FAILED_PLEASE_TRY_AGAIN_USING_THE_CORRECT_BAIT: i16 = 4212;
+    pub const YOU_DO_NOT_MEET_THE_FISHING_LEVEL_REQUIREMENTS: i16 = 4313;
+    pub const YOU_DO_NOT_HAVE_A_FISHING_ROD: i16 = 1453;
+    pub const YOU_CANNOT_FISH_WHILE_RIDING_AS_A_PASSENGER_OF_A_BOAT_OR_TRANSFORMED: i16 = 1456;
+    pub const YOU_CANNOT_FISH_WHILE_USING_A_RECIPE_BOOK_PRIVATE_WORKSHOP_OR_PRIVATE_STORE: i16 =
+        1638;
+    pub const YOU_CANNOT_FISH_WHILE_UNDER_WATER: i16 = 1455;
+    pub const YOU_CAST_YOUR_LINE_AND_START_TO_FISH: i16 = 1461;
+    /// `stopFishing(PLAYER_STOP)` — the auto-fish button switched off.
+    pub const YOU_REEL_YOUR_LINE_IN_AND_STOP_FISHING: i16 = 1460;
+    pub const THE_BAIT_HAS_BEEN_LOST_BECAUSE_THE_FISH_GOT_AWAY: i16 = 1452;
+    /// `Player.checkUseMagicConditions`: any skill while fishing.
+    pub const ONLY_FISHING_SKILLS_MAY_BE_USED_AT_THIS_TIME: i16 = 1448;
     pub const YOU_ARE_TOO_FAR_AWAY_FROM_YOUR_MOUNT_TO_RIDE: i16 = 1846;
     /// "You are out of feed. Mount status canceled." — the mount feed task's
     /// force-dismount when the gauge empties.

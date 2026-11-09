@@ -160,10 +160,7 @@ pub(crate) fn handle_evolve_pet(world: &mut World, client_id: u32) {
         .objects
         .get_component::<crate::model::Player>(&player)
         .is_some_and(crate::model::Player::is_mounted);
-    let fishing = world
-        .objects
-        .get_component::<crate::model::components::player::FishingSession>(&player)
-        .is_some_and(|f| f.is_fishing);
+    let fishing = crate::game_loop::activities::fishing::is_fishing(world, player);
     let in_combat = crate::game_loop::client::user_commands::in_combat;
     if mounted
         || helpers::is_dead(world, pet)

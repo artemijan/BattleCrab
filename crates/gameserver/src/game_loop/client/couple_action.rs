@@ -44,13 +44,6 @@ fn out_of_place(world: &World, a: i32, b: i32) -> bool {
     !(15..=125).contains(&distance) || a == b
 }
 
-fn is_fishing(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<crate::model::components::player::FishingSession>(&oid)
-        .is_some_and(|f| f.is_fishing)
-}
-
 fn in_battle(world: &World, oid: i32) -> bool {
     crate::game_loop::client::user_commands::in_combat(world, oid)
         || crate::game_loop::combat::duel::is_in_duel(world, oid)
@@ -85,7 +78,7 @@ fn asker_refusal(world: &World, oid: i32) -> Option<(i16, bool)> {
     if in_battle(world, oid) {
         return named(sm_ids::C1_IS_IN_A_BATTLE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION);
     }
-    if is_fishing(world, oid) {
+    if crate::game_loop::activities::fishing::is_fishing(world, oid) {
         return Some((sm_ids::YOU_CANNOT_DO_THAT_WHILE_FISHING_3, false));
     }
     if player_flag(world, oid, |p| p.reputation < 0) {
@@ -129,7 +122,7 @@ fn partner_refusal(world: &World, oid: i32) -> Option<i16> {
             sm_ids::C1_IS_ALREADY_PARTICIPATING_IN_A_COUPLE_ACTION_AND_CANNOT_BE_REQUESTED_FOR_ANOTHER_COUPLE_ACTION,
         ),
         (
-            is_fishing(world, oid),
+            crate::game_loop::activities::fishing::is_fishing(world, oid),
             sm_ids::C1_IS_FISHING_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION,
         ),
         (

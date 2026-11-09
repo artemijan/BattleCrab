@@ -48,10 +48,7 @@ fn in_movie_or_fishing(world: &World, oid: i32) -> bool {
     world
         .objects
         .has_component::<crate::model::components::space::InMovie>(&oid)
-        || world
-            .objects
-            .get_component::<crate::model::components::player::FishingSession>(&oid)
-            .is_some_and(|f| f.is_fishing)
+        || crate::game_loop::activities::fishing::is_fishing(world, oid)
 }
 
 /// The places a location can neither be shared from nor teleported to from:

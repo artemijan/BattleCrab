@@ -129,6 +129,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     data.npc_data
         .apply_stat_multipliers(&config.npc_stat_multipliers);
+    data.npc_data.apply_config_drops(&config.rates);
     // Stat ceilings + run-speed boost live in Player.ini; fold them into the
     // read-only data bundle the stat finalizers read (`GameData::combat_caps`).
     data.combat_caps = gameserver::data::CombatCaps {

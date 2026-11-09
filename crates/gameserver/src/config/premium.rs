@@ -6,8 +6,7 @@
 //! It also carries the **PC-café (PA) point** block, which the same ini owns —
 //! `game_loop::character::pc_cafe` is the subsystem that reads it.
 //!
-//! Only the keys the ported subsystems read are loaded. Not here (no backing
-//! subsystem yet): `PremiumOnlyFishing` (G32).
+//! Only the keys the ported subsystems read are loaded.
 
 use commons::config::PropertiesParser;
 
@@ -46,6 +45,9 @@ pub struct PremiumConfig {
     /// flat ×2 amount would otherwise have given.
     pub rate_drop_chance_by_id: std::collections::HashMap<i32, f64>,
     pub rate_drop_amount_by_id: std::collections::HashMap<i32, f64>,
+    /// `PremiumOnlyFishing` (True) — with the system on, `Fishing.castLine`
+    /// refuses a player without premium.
+    pub only_fishing: bool,
 
     // --- PC-café (PA) points -------------------------------------------
     /// `PcCafeEnabled` — master switch for earning PA points. **False on this
@@ -110,6 +112,7 @@ impl Default for PremiumConfig {
             rate_quest_sp: 1.0,
             rate_drop_chance_by_id: std::collections::HashMap::new(),
             rate_drop_amount_by_id: std::collections::HashMap::new(),
+            only_fishing: true,
             pc_cafe_enabled: false,
             pc_cafe_only_premium: false,
             pc_cafe_only_vip: false,
@@ -163,6 +166,7 @@ impl PremiumConfig {
             rate_drop_amount_by_id: super::rates::parse_id_multiplier_list(
                 &p.get_string("PremiumRateDropAmountByItemId", ""),
             ),
+            only_fishing: p.get_bool("PremiumOnlyFishing", d.only_fishing),
             pc_cafe_enabled: p.get_bool("PcCafeEnabled", d.pc_cafe_enabled),
             pc_cafe_only_premium: p.get_bool("PcCafeOnlyPremium", d.pc_cafe_only_premium),
             pc_cafe_only_vip: p.get_bool("PcCafeOnlyVip", d.pc_cafe_only_vip),

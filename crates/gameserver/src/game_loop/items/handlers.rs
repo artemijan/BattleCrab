@@ -68,6 +68,18 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
     {
         return;
     }
+    // While fishing only the fishing shots (6535–6540) may be used.
+    if crate::game_loop::activities::fishing::is_fishing(world, object_id)
+        && inventory::item_id_of(world, object_id, pkt.object_id)
+            .is_some_and(|id| !(6535..=6540).contains(&id))
+    {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_CANNOT_DO_THAT_WHILE_FISHING_3,
+        );
+        return;
+    }
     // "If the item has reuse time and it has not passed": the item's own
     // stamp, then its shared group's, ahead of every equip guard.
     if crate::game_loop::items::item_reuse::blocks_use(world, client_id, object_id, pkt.object_id) {

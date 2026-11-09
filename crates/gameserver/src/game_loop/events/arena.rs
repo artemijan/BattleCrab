@@ -11,7 +11,6 @@ use crate::game_loop::client::user_commands::in_combat;
 use crate::game_loop::helpers;
 use crate::game_loop::space::instances;
 use crate::model::Player;
-use crate::model::components::player::FishingSession;
 use crate::network::server_packets as sp;
 use crate::world::World;
 
@@ -164,7 +163,7 @@ pub(crate) fn can_register(
     if crate::game_loop::combat::pvp::is_in_siege(world, player) || in_siege_zone {
         return refuse(world, &["You cannot register while on a siege."]);
     }
-    if is_fishing(world, player) {
+    if crate::game_loop::activities::fishing::is_fishing(world, player) {
         return refuse(world, &["You cannot register while fishing."]);
     }
     true
@@ -322,13 +321,6 @@ pub(crate) fn is_on_event(world: &World, player: i32) -> bool {
         .objects
         .get_component::<Player>(&player)
         .is_some_and(|p| p.on_event)
-}
-
-fn is_fishing(world: &World, player: i32) -> bool {
-    world
-        .objects
-        .get_component::<FishingSession>(&player)
-        .is_some_and(|f| f.is_fishing)
 }
 
 /// Registrants no longer online (Java's `isOnlineInt() != 1` sweep at the top

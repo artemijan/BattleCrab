@@ -171,11 +171,7 @@ fn can_start(world: &World, client_id: u32, player_oid: i32) -> bool {
     if duel::is_in_duel(world, player_oid) {
         return refuse("You can't sell buffs in Duel state!");
     }
-    if world
-        .objects
-        .get_component::<crate::model::components::player::FishingSession>(&player_oid)
-        .is_some_and(|f| f.is_fishing)
-    {
+    if crate::game_loop::activities::fishing::is_fishing(world, player_oid) {
         return refuse("You can't sell buffs while fishing.");
     }
     if p.is_mounted() {

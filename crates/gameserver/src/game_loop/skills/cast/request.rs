@@ -229,6 +229,17 @@ pub(crate) fn use_magic_skill(
         helpers::send_action_failed(world, client_id);
         return;
     }
+    // `checkUseMagicConditions`: while fishing only a `FISHING`/`FISHING_START`
+    // effect skill may be used, and no Essence skill carries one, so every
+    // skill is refused (no `ActionFailed`, as in Java).
+    if crate::game_loop::activities::fishing::is_fishing(world, object_id) {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::ONLY_FISHING_SKILLS_MAY_BE_USED_AT_THIS_TIME,
+        );
+        return;
+    }
     // `Player.useMagic`: "Check if the caster is sitting" — a seated player may
     // cast nothing at all, passive-or-not, toggle-or-not, and is told so.
     // This gate is *not* the 2.5 s `SitBlock` animation block checked above:

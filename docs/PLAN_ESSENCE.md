@@ -6623,16 +6623,24 @@ re-runs the census line it closes):
          (`ShowEffectMessagesOnLogin`), `AltStoreToggles`,
          `MultisellAmountLimit`, `MaxNewbieBuffLevel`,
          `LogServerLoadTimes`.
-       - 10b-2: the LCoin drop keys, `PremiumOnlyFishing`,
-         NoblessMaster's item, the TrainingCamp duration and rates.
+       - 10b-2: the LCoin drop keys, `PremiumOnlyFishing` (which became
+         a full fishing parity pass).
        - 10b-3: `KickMissingHWID`/`MaxPlayersPerHWID`,
-         `BookmarkConsumeItemId`, the fortress function fees.
+         `BookmarkConsumeItemId`, the fortress function fees,
+         NoblessMaster's item, the TrainingCamp duration and rates.
        - 10b-4: the VillageMaster `Subclass` bypass, which the port lacks
          entirely, with `AltSubclassEverywhere`.
        - 10b-5: `OlympiadHideNames`' true path (the dist runs False,
          which is what the port does): the visible name, title and clan
          overrides in the stadium, `Player.getName`, `ExCharInfo`'s rank,
          `ExOlympiadUserInfo` and `Participant`.
+       - 10b-6 (found in 10b-2, not config): `Player.canDuel`'s full gate
+         list (the port checks combat, HP/MP and an existing duel; Java
+         also checks jail, trade/store, transformation, fishing, mounts,
+         olympiad, sieges and the no-duel zones), and
+         `AbstractRefinePacket.isValid`'s player checks (store, trade,
+         dead, paralyzed, fishing, sitting, cursed weapon, enchant,
+         transaction).
      - Dead in Java too (no reader outside the config class): the
        Festival, Ballista, Blood Alliance, Blood Oath and Knights' Epaulette
        points; ClanLevel6–10 Cost/Requirement;
@@ -6688,7 +6696,57 @@ re-runs the census line it closes):
      - Differences: Java's `setInUse` (a buff kept but suspended under an
        irreplaceable one) is not modelled; the port refuses or replaces
        instead, so its messages are not sent.
-     - Next: 10b-2.
+   - 10b-2. Done (E13.10b-2, 2026-11-09).
+     - `LCoinDropEnable` and the four LCoin keys, and `BossDropEnable`
+       (read before, never applied): `NpcData::apply_config_drops` adds
+       the lines at startup, as `parseDocument` does. LCoin goes on every
+       type containing `Monster` and not `boss` from
+       `LCoinMinimumMonsterLevel` up; the boss list on `RaidBoss` types in
+       the level band.
+     - Drop lists are now sorted on load, death/spoil/fortune by chance
+       high to low and each group's items low to high
+       (`DropGroupHolder.sortByChance`). The port kept file order, which
+       changes which line an occurrence cap or a group roll reaches.
+     - `PremiumOnlyFishing` (new `PremiumConfig.only_fishing`), and with
+       it `Fishing` re-ported check for check:
+       - `ExRequestAutoFish` reads its byte: non-zero starts (a no-op
+         while fishing), zero stops with SM 1460. The port toggled.
+       - `castLine` in Java's order, each refusal with its message and an
+         `ActionFailed`: fishing disabled, `canFish` (dead, fake death,
+         action-blocked, sitting; SM 1458), no bait 1454, premium 4303 and
+         premium bait 4212 (only with the premium system on), level 4313,
+         rod 1453, transformed or on a boat 1456, crafting or a store
+         1638, in water 1455, no zone or water at the bob 1457.
+       - The cast rolls its reel time in `[timeMin, timeMax]` and its
+         wait in `[waitMin, waitMax]`, and the bob distance in
+         `[min, max]` (the port used the minimums). It stops the player
+         (`StopMove`), plays `sf_p_01` and sends SM 1461. The water zone
+         at the bob is matched in 2D (new `ZoneData::zones_at_xy`).
+       - `reelIn` sends `ExUserInfoFishing(false)` after every end, adds
+         exp before the item, and sends SM 1452 on a lost bite.
+       - Fixed: the end reasons were swapped. Java's `FishingEndReason` is
+         LOSE 0, WIN 1, STOP 2; the port sent WIN as 0.
+       - Fixed: `FishingBait.getRandom` returns nothing past a table that
+         sums below 100; the port returned the last catch. Bait and catch
+         chances and multipliers are now `f64`.
+       - `FishingZone`: entering (with fishing allowed, or a GM) starts
+         the 1.5 s `ExAutoFishAvailable` poll (new
+         `ScheduledTask::FishingZonePoll`): YES while the player could
+         start, nothing while fishing or unable, NO once out. Leaving
+         sends NO. The port lit the button on rod, bait and level, which
+         Java never checks there.
+     - `isFishing` gates added: any skill (SM 1448), any item but the
+       fishing shots 6535–6540 (SM 1471), mounting (SM 1470), movement
+       (`isMovementDisabled`), and the fancy-rod exp branch of
+       `addExpAndSp` (no Essence rod has the skill, so a fishing player's
+       exp skips the vitality bonus). Sitting and mounting tested for a
+       `FishingSession` component, which outlives the fishing; they now
+       use the one `fishing::is_fishing`, which replaces nine copies.
+     - Kept from Java: an idle player who cannot fish gets no poll packet;
+       re-entering before the old poll notices the exit runs two chains.
+     - Differences: `computeBaitZ`'s geodata height checks are skipped,
+       as Java skips them without geodata.
+     - Next: 10b-3.
    - 10c, the server-packet census (Essence `ServerPackets` against the
      port's writers), follows 10b.
 4. Item systems: attribute enchant/removal/change (with the

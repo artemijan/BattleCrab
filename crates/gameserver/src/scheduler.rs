@@ -251,6 +251,10 @@ pub enum ScheduledTask {
         player_object_id: i32,
         cast_seq: u64,
     },
+    /// Java `FishingZone.onEnter`'s 1.5 s `ExAutoFishAvailable` poll.
+    FishingZonePoll {
+        player_object_id: i32,
+    },
     /// Java `Cubic._skillUseTask` — one action attempt by a player's cubic.
     CubicAction {
         owner_oid: i32,

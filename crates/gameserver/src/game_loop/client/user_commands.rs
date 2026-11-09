@@ -787,15 +787,15 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
         refuse(world, sm_ids::A_STRIDER_CAN_BE_RIDDEN_ONLY_WHEN_STANDING);
         return;
     }
-    //
-    // Fishing and transformation refuse with a bare `ActionFailed`, as in Java.
+    if crate::game_loop::activities::fishing::is_fishing(world, object_id) {
+        refuse(world, sm_ids::YOU_CANNOT_DO_THAT_WHILE_FISHING_2);
+        return;
+    }
+    // Transformation refuses with a bare `ActionFailed`, as in Java.
     if world
         .objects
-        .has_component::<crate::model::components::player::FishingSession>(&object_id)
-        || world
-            .objects
-            .get_component::<Player>(&object_id)
-            .is_some_and(|p| p.transform_id != 0)
+        .get_component::<Player>(&object_id)
+        .is_some_and(|p| p.transform_id != 0)
     {
         helpers::send_action_failed(world, client_id);
         return;

@@ -31,6 +31,25 @@ pub struct DropGroup {
     pub items: Vec<DropHolder>,
 }
 
+/// `NpcData.parseDocument`: "Drops are sorted by chance (high to low)". One
+/// stable sort over the template's death, spoil and fortune lines together,
+/// then split by type, which is the same as sorting each list. The order is
+/// what `calculateUngroupedDrops`' occurrence cap walks. Each group's own
+/// items go the other way, low to high (`DropGroupHolder.sortByChance`),
+/// which is the order a group's roll walks them in.
+fn sort_drops(t: &mut NpcTemplate) {
+    for list in [
+        &mut t.drop_list_death,
+        &mut t.drop_list_spoil,
+        &mut t.drop_list_fortune,
+    ] {
+        list.sort_by(|a, b| b.chance.total_cmp(&a.chance));
+    }
+    for g in &mut t.drop_groups {
+        g.items.sort_by(|a, b| a.chance.total_cmp(&b.chance));
+    }
+}
+
 /// Java models NPC behaviour as a class per `type` attribute
 /// (`model/actor/instance/*`, instantiated by reflection in `Spawn`). The Rust
 /// port keeps the type name and derives the two subtree memberships the G8
@@ -457,6 +476,54 @@ impl NpcData {
         }
     }
 
+    /// `Rates.ini`'s injected drops, as `NpcData.parseDocument` adds them to
+    /// each template's drop list before sorting it:
+    /// - `BossDropEnable`: the `BossDropList` lines on every `RaidBoss` type
+    ///   whose level lies in `[BossDropMinLevel, BossDropMaxLevel]`;
+    /// - `LCoinDropEnable`: one LCoin line (`LCoinMinDropQuantity`–
+    ///   `LCoinMaxDropQuantity` at `LCoinDropChance`) on every type that
+    ///   contains `Monster` and not `boss`, at `LCoinMinimumMonsterLevel` or
+    ///   above.
+    ///
+    /// Kept from Java: the type tests are `String.contains`, case-sensitive,
+    /// so `RaidBoss`/`GrandBoss` never count as `boss`.
+    pub fn apply_config_drops(&mut self, cfg: &crate::config::RatesConfig) {
+        for t in self.by_id.values_mut() {
+            let mut added = false;
+            if cfg.boss_drop_enable
+                && t.type_name.contains("RaidBoss")
+                && t.level >= cfg.boss_drop_min_level
+                && t.level <= cfg.boss_drop_max_level
+            {
+                for &(item_id, min, max, chance) in &cfg.boss_drop_list {
+                    t.drop_list_death.push(DropHolder {
+                        item_id,
+                        min,
+                        max,
+                        chance,
+                    });
+                }
+                added = true;
+            }
+            if cfg.lcoin_drop_enable
+                && t.type_name.contains("Monster")
+                && !t.type_name.contains("boss")
+                && t.level >= cfg.lcoin_min_mob_level
+            {
+                t.drop_list_death.push(DropHolder {
+                    item_id: crate::data::item_data::LCOIN_ID,
+                    min: i64::from(cfg.lcoin_min_quantity),
+                    max: i64::from(cfg.lcoin_max_quantity),
+                    chance: cfg.lcoin_drop_chance,
+                });
+                added = true;
+            }
+            if added {
+                sort_drops(t);
+            }
+        }
+    }
+
     pub fn load_from_with(file_path: &str, custom: bool, fake_players: bool) -> Self {
         let mut by_id = HashMap::new();
         let dir = format!("{file_path}{NPCS_DIR}");
@@ -469,6 +536,9 @@ impl NpcData {
                     parse_file(&path, &mut by_id, fake_players);
                 }
             }
+        }
+        for t in by_id.values_mut() {
+            sort_drops(t);
         }
         info!("NpcData: Loaded {} NPCs.", by_id.len());
         Self {
@@ -1376,6 +1446,83 @@ mod tests {
         let t = data.get(22600).expect("npc 22600");
         assert_eq!((t.element, t.attribute_exp), (3, 1330));
         assert_eq!(data.get(20003).map(|t| t.element), Some(0));
+    }
+
+    /// Loaded drop lists run high to low; each group's items low to high.
+    #[test]
+    fn drops_are_sorted_by_chance() {
+        let data = dist::npcs();
+        for t in data.all() {
+            for list in [&t.drop_list_death, &t.drop_list_spoil, &t.drop_list_fortune] {
+                assert!(
+                    list.windows(2).all(|w| w[0].chance >= w[1].chance),
+                    "npc {}",
+                    t.id
+                );
+            }
+            for g in &t.drop_groups {
+                assert!(
+                    g.items.windows(2).all(|w| w[0].chance <= w[1].chance),
+                    "npc {}",
+                    t.id
+                );
+            }
+        }
+    }
+
+    /// `BossDropEnable` feeds raid bosses in the band; `LCoinDropEnable` feeds
+    /// `Monster` types from its level up, never a `boss`. Both off by default.
+    #[test]
+    fn config_drops_join_the_lists_and_resort() {
+        let template = |id: i32, type_name: &str, level: i32| {
+            let mut t = dist::npcs().get(20003).unwrap().clone();
+            t.id = id;
+            t.type_name = type_name.into();
+            t.level = level;
+            t.drop_list_death = vec![DropHolder {
+                item_id: 57,
+                min: 1,
+                max: 1,
+                chance: 50.0,
+            }];
+            t
+        };
+        let fresh = || {
+            NpcData::from_templates(vec![
+                template(1, "Monster", 40),
+                template(2, "Monster", 39),
+                template(3, "RaidBoss", 50),
+                template(4, "RaidBoss", 30),
+                template(5, "Monsterboss", 60),
+            ])
+        };
+        let lines = |d: &NpcData, id: i32| -> Vec<(i32, f64)> {
+            d.get(id)
+                .unwrap()
+                .drop_list_death
+                .iter()
+                .map(|h| (h.item_id, h.chance))
+                .collect()
+        };
+        let mut cfg = crate::config::RatesConfig::default();
+        let mut data = fresh();
+        data.apply_config_drops(&cfg);
+        assert_eq!(lines(&data, 1), vec![(57, 50.0)]);
+        assert_eq!(lines(&data, 3), vec![(57, 50.0)]);
+
+        cfg.lcoin_drop_enable = true;
+        cfg.boss_drop_enable = true;
+        let mut data = fresh();
+        data.apply_config_drops(&cfg);
+        let lcoin = crate::data::item_data::LCOIN_ID;
+        assert_eq!(lines(&data, 1), vec![(57, 50.0), (lcoin, 15.0)]);
+        assert_eq!(lines(&data, 2), vec![(57, 50.0)]);
+        assert_eq!(lines(&data, 5), vec![(57, 50.0)]);
+        // The 100% boss line sorts ahead of the 50% adena.
+        assert_eq!(lines(&data, 3), vec![(71856, 100.0), (57, 50.0)]);
+        assert_eq!(lines(&data, 4), vec![(57, 50.0)]);
+        let h = data.get(1).unwrap().drop_list_death[1];
+        assert_eq!((h.min, h.max), (1, 5));
     }
 
     #[test]
