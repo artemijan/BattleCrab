@@ -457,3 +457,17 @@ pub fn user_info(
 
     w.into_bytes()
 }
+
+/// `ExUserViewInfoParameter` (0xFE:0x2B0): `count`, then each value with its
+/// running index as a short.
+pub fn ex_user_view_info_parameter(count: i32, values: &[i32]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(0xFE);
+    w.write_i16(0x2B0);
+    w.write_i32(count);
+    for (index, &value) in values.iter().enumerate() {
+        w.write_i16(index as i16);
+        w.write_i32(value);
+    }
+    w.into_bytes()
+}

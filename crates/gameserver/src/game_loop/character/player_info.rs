@@ -148,6 +148,27 @@ pub(crate) fn send_user_info(world: &World, object_id: i32) {
     }
 }
 
+/// Java `Player.updateUserInfo()`: the player's own `UserInfo`, then
+/// `ExUserViewInfoParameter`. No `CharInfo` — that is `broadcastUserInfo`.
+pub(crate) fn update_user_info(world: &World, object_id: i32) {
+    send_user_info(world, object_id);
+    send_user_view_info(world, object_id);
+}
+
+fn send_user_view_info(world: &World, object_id: i32) {
+    use crate::game_loop::character::user_view_info;
+    if let Some(values) = user_view_info::values(world, object_id) {
+        send_to_player(
+            world,
+            object_id,
+            crate::network::user_info::ex_user_view_info_parameter(
+                user_view_info::PARAMETER_COUNT,
+                &values,
+            ),
+        );
+    }
+}
+
 /// `HairAccessorySet.instant`: between live players, flip the effected's
 /// `HAIR_ACCESSORY_ENABLED` (absent = shown), broadcast the new look and say
 /// which way it went.
@@ -208,7 +229,8 @@ pub(crate) fn broadcast_title_info(world: &mut World, object_id: i32) {
     );
 }
 
-/// `Player.broadcastUserInfo()` — fresh `UserInfo` to self, and Java's
+/// `Player.broadcastUserInfo()` — `updateUserInfo` (a fresh `UserInfo` and
+/// `ExUserViewInfoParameter`) to self, and Java's
 /// **coalesced** `CharInfo` to everyone who can see them:
 /// `broadcastCharInfo` never sends inline, it schedules
 /// `_broadcastCharInfoTask` 50 ms out and folds every call made in that
@@ -220,6 +242,7 @@ pub(crate) fn broadcast_user_info(world: &mut World, object_id: i32) {
         return;
     };
     send_to_player(world, object_id, pkt);
+    send_user_view_info(world, object_id);
     broadcast_char_info(world, object_id);
 }
 

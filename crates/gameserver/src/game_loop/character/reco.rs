@@ -27,12 +27,6 @@ pub(crate) fn clamp_reco(value: i32) -> i32 {
     value.clamp(0, 255)
 }
 
-/// Java `Player.updateUserInfo()` — a fresh `UserInfo` to the player themselves
-/// (no `CharInfo` broadcast; that's `broadcastUserInfo`).
-fn update_user_info(world: &World, object_id: i32) {
-    super::player_info::send_user_info(world, object_id);
-}
-
 fn send_ex_vote(world: &World, object_id: i32) {
     let Some(p) = world.objects.get_component::<Player>(&object_id) else {
         return;
@@ -146,7 +140,7 @@ pub(crate) fn handle_request_vote_new(world: &mut World, client_id: u32, body: &
         &[SmParam::PlayerName(player_name)],
     );
 
-    update_user_info(world, player);
+    super::player_info::update_user_info(world, player);
     super::player_info::broadcast_user_info(world, target);
     send_ex_vote(world, player);
     send_ex_vote(world, target);
@@ -187,7 +181,7 @@ fn recommend_fake_player(world: &mut World, player: i32, name: String) {
     if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
         p.rec_left = rec_left - 1;
     }
-    update_user_info(world, player);
+    super::player_info::update_user_info(world, player);
     send_ex_vote(world, player);
 }
 
@@ -224,7 +218,7 @@ pub(crate) fn apply_give_recommendation(
             sm_ids::YOU_OBTAINED_S1_RECOMMENDATION_S,
             &[SmParam::Int(recommendations_given)],
         );
-        update_user_info(world, effected_oid);
+        super::player_info::update_user_info(world, effected_oid);
         send_ex_vote(world, effected_oid);
     } else if world
         .objects
@@ -270,7 +264,7 @@ pub(crate) fn handle_reco_give(world: &mut World, player_object_id: i32, seq: u6
         sm_ids::YOU_OBTAINED_S1_RECOMMENDATION_S,
         &[SmParam::Int(reco_to_give)],
     );
-    update_user_info(world, player_object_id);
+    super::player_info::update_user_info(world, player_object_id);
 
     world.scheduler.schedule(
         world.tick + RECO_GIVE_PERIOD,

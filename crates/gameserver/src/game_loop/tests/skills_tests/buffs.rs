@@ -234,6 +234,8 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
     ); // final MP consume
     assert_eq!(out_rx.try_recv().unwrap()[0], 0x85); // AbnormalStatusUpdate
     let _ = out_rx.try_recv().unwrap(); // UserInfo (buff changed pDef → broadcastUserInfo)
+    let sheet = out_rx.try_recv().unwrap(); // ExUserViewInfoParameter (`updateUserInfo`)
+    assert_eq!(&sheet[..3], &[0xFE, 0xB0, 0x02]);
 
     {
         assert!(
@@ -254,6 +256,8 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
     apply_due_tasks(&mut world);
 
     let _ = out_rx.try_recv().unwrap(); // UserInfo (buff removal reverted pDef → broadcastUserInfo)
+    let sheet = out_rx.try_recv().unwrap(); // ExUserViewInfoParameter (`updateUserInfo`)
+    assert_eq!(&sheet[..3], &[0xFE, 0xB0, 0x02]);
     let expired = out_rx.try_recv().unwrap();
     assert_eq!(expired[0], 0x85);
     assert_eq!(

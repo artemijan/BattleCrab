@@ -793,9 +793,24 @@ pub(crate) fn reuse_time_for(world: &World, caster_oid: i32, skill: &Skill) -> i
     (skill.reuse_delay as f64 * skill_rate(world, caster_oid, skill, RateKind::Reuse)) as i32
 }
 
-/// `getMpConsumeTypeValue` / `getReuseTypeValue`: the bearer's factor for the
-/// bucket this skill belongs to, defaulting to 1.
+/// `getMpConsumeTypeValue` / `getReuseTypeValue` for the bucket this skill
+/// belongs to.
 fn skill_rate(world: &World, caster_oid: i32, skill: &Skill, kind: RateKind) -> f64 {
+    type_value(world, caster_oid, skill.magic_type, kind)
+}
+
+/// Java `CreatureStat.getReuseTypeValue(magicType)`.
+pub(crate) fn reuse_type_value(world: &World, oid: i32, magic_type: i32) -> f64 {
+    type_value(world, oid, magic_type, RateKind::Reuse)
+}
+
+/// Java `CreatureStat.getMpConsumeTypeValue(magicType)`.
+pub(crate) fn mp_consume_type_value(world: &World, oid: i32, magic_type: i32) -> f64 {
+    type_value(world, oid, magic_type, RateKind::MpConsume)
+}
+
+/// The bearer's factor for one `magicType` bucket, defaulting to 1.
+fn type_value(world: &World, caster_oid: i32, magic_type: i32, kind: RateKind) -> f64 {
     world
         .objects
         .get_component::<crate::model::components::stats::SkillRateStats>(&caster_oid)
@@ -806,8 +821,8 @@ fn skill_rate(world: &World, caster_oid: i32, skill: &Skill, kind: RateKind) -> 
             };
             // Passive and buff contributions compound, as Java's stacked
             // effects on the same stat do.
-            buffs.get(&skill.magic_type).copied().unwrap_or(1.0)
-                * passives.get(&skill.magic_type).copied().unwrap_or(1.0)
+            buffs.get(&magic_type).copied().unwrap_or(1.0)
+                * passives.get(&magic_type).copied().unwrap_or(1.0)
         })
         .unwrap_or(1.0)
 }

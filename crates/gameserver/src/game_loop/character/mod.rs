@@ -45,6 +45,7 @@ pub(crate) mod subclass;
 pub(crate) mod subjugation;
 pub(crate) mod training_camp;
 pub(crate) mod transmog;
+pub(crate) mod user_view_info;
 pub(crate) mod vip;
 pub(crate) mod vitality;
 pub(crate) mod wedding;

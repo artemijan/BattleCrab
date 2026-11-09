@@ -7194,8 +7194,28 @@ re-runs the census line it closes):
        `EX_CHARACTER_STYLE_USE_ITEM`) from the four `PlayerVariables`.
        Kept from Java: `ExChatBackgroundSetting` is not registered, so the
        variables are never set and both packets go out empty.
-     - Next: 10c-3b, `ExUserViewInfoParameter` and
-       `ExUserInfoAddP/MDefend` (`updateUserInfo`).
+   - 10c-3b. Done (E13.10c-3b, 2026-11-09). `ExUserViewInfoParameter`.
+     - `user_view_info::values`: the 196 rows in Java's order, generated
+       from the Java source, under Java's literal count of 185. Kept from
+       Java: `(int) (getValue(stat, 100) - 100) * 100` truncates before the
+       multiply; traits are truncated before scaling (a 1.3 attack trait
+       shows 0); the ruby/sapphire bonus is truncated before `* 1000`;
+       Silence Resistance reads SLEEP; the "running" regen rows read the
+       run flag, not movement.
+     - `Player.updateUserInfo` is `player_info::update_user_info` (UserInfo
+       plus the sheet); `broadcast_user_info` sends the sheet after its
+       UserInfo. Switched to it: `addExpAndSp`'s refresh, the status bonus
+       set/reset, the reco/vote paths (whose private copy is gone), the
+       attribute removal and the admin vital setters. The raw `UserInfo`
+       sites (henna, class points, elemental spirits, vitality, the stat
+       recalculation refreshes) stay raw, as in Java.
+     - `TraitType` gains ANOMALY, SUPPRESSION, IMPRISON, FEAR, SILENCE and
+       INFECTION (resistance group). They parsed as `Other` (weapon group)
+       before, so resistances to them never applied.
+     - `reuse_type_value` / `mp_consume_type_value` are Java's
+       `getReuseTypeValue` / `getMpConsumeTypeValue`.
+     - Next: 10c-3c, `ExUserInfoAddP/MDefend`: the per-slot
+       `ArmorBonusPhysical/MagicalDefence` maps they read.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

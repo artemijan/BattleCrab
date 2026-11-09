@@ -1594,7 +1594,7 @@ pub(super) fn admin_set_vital(
     };
     super::vitals::set_current_vital(world, target, vital, value);
     if world.objects.has_component::<Player>(&target) {
-        crate::game_loop::character::player_info::send_user_info(world, target);
+        crate::game_loop::character::player_info::update_user_info(world, target);
     }
 }
 

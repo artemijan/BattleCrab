@@ -278,6 +278,7 @@ mod tvt_tests;
 mod two_handed_tests;
 mod unique_gacha_tests;
 mod user_command_tests;
+mod user_view_info_tests;
 mod vip_tests;
 mod visibility_tests;
 mod vitality_tests;

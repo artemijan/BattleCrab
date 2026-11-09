@@ -138,7 +138,7 @@ pub(crate) fn handle_remove_item_attribute(world: &mut World, client_id: u32, bo
     {
         elementals.remove(element);
     }
-    player_info::send_user_info(world, player);
+    player_info::update_user_info(world, player);
     let changes = inventory::modified_changes(world, player, &[object_id]);
     inventory::send_inventory_update(world, player, changes);
     let real = if armor { opposite(element) } else { element };

@@ -114,7 +114,7 @@ pub(crate) fn handle_set_status_bonus(world: &mut World, client_id: u32, body: &
     }
     recompose(world, oid);
     calculate_stat_increase_skills(world, oid);
-    crate::game_loop::character::player_info::send_user_info(world, oid);
+    crate::game_loop::character::player_info::update_user_info(world, oid);
 }
 
 /// `ExResetStatusBonus`'s fee by points spent: (L-Coin, adena).
@@ -167,7 +167,7 @@ pub(crate) fn handle_reset_status_bonus(world: &mut World, client_id: u32) {
     }
     recompose(world, oid);
     calculate_stat_increase_skills(world, oid);
-    crate::game_loop::character::player_info::send_user_info(world, oid);
+    crate::game_loop::character::player_info::update_user_info(world, oid);
 }
 
 /// `Player.calculateStatIncreaseSkills`: a pass one second out, unless one

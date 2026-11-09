@@ -498,7 +498,7 @@ fn apply_level_change(world: &mut World, player_oid: i32, old_level: i32, new_le
         add_level(world, player_oid, old_level, new_level);
         return;
     }
-    crate::game_loop::character::player_info::send_user_info(world, player_oid);
+    crate::game_loop::character::player_info::update_user_info(world, player_oid);
 }
 
 /// The `PlayableStat.addExp` level scan: highest level whose threshold the
