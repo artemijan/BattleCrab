@@ -596,6 +596,12 @@ pub enum DbCommand {
         skill_id: i32,
         skill_level: i32,
         skill_name: String,
+        /// -2 the clan's own set, 0 the main clan's squad skills, else a unit.
+        sub_pledge_id: i32,
+        /// Java `addNewSkill` replaced an existing level: its
+        /// `UPDATE clan_skills SET skill_level=? WHERE skill_id=? AND clan_id=?`
+        /// matches the skill's rows of every sub type, kept as written.
+        relevel: bool,
     },
     /// Delete one learned clan skill row (`sub_pledge_id = -2`). Used to purge a
     /// residence skill wrongly stored on the clan by a pre-fix `//give_clan_skills`.

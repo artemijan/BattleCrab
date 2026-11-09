@@ -269,17 +269,35 @@ pub fn pledge_show_member_list_delete_all() -> Vec<u8> {
 /// Port of `serverpackets/PledgeSkillList` — the clan window's skill tab. The
 /// port folds sub-unit (squad) skills into the main clan skill set (no
 /// sub-pledges modelled), so the squad-skill section is always empty.
-pub fn pledge_skill_list(skills: &[(i32, i32)]) -> Vec<u8> {
+pub fn pledge_skill_list(skills: &[(i32, i32)], sub_skills: &[(i32, i32, i32)]) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EX);
     w.write_i16(opcodes::EX_PLEDGE_SKILL_LIST);
     w.write_i32(skills.len() as i32);
-    w.write_i32(0); // squad-skill count (sub-pledges unmodelled)
+    w.write_i32(sub_skills.len() as i32);
     for &(id, level) in skills {
         w.write_i32(id);
         w.write_i16(level as i16);
         w.write_i16(0); // sub level
     }
+    // The squad skills: the sub-unit type, the skill, its level.
+    for &(sub_type, id, level) in sub_skills {
+        w.write_i32(sub_type);
+        w.write_i32(id);
+        w.write_i16(level as i16);
+        w.write_i16(0); // sub level
+    }
+    w.into_bytes()
+}
+
+/// `ExSubPledgeSkillAdd` (0xFE:0x77): a squad skill a unit just learned.
+pub fn ex_sub_pledge_skill_add(sub_type: i32, skill_id: i32, level: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_SUB_PLEDGE_SKILL_ADD);
+    w.write_i32(sub_type);
+    w.write_i32(skill_id);
+    w.write_i32(level);
     w.into_bytes()
 }
 

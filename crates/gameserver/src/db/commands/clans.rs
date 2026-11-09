@@ -61,14 +61,30 @@ pub(super) async fn save_clan_skill(
     skill_id: i32,
     skill_level: i32,
     skill_name: String,
+    sub_pledge_id: i32,
+    relevel: bool,
 ) {
+    if relevel {
+        warn_err(
+            entity::clan_skills::Entity::update_many()
+                .col_expr(
+                    entity::clan_skills::Column::SkillLevel,
+                    models::sea_orm::sea_query::Expr::value(skill_level),
+                )
+                .filter(entity::clan_skills::Column::SkillId.eq(skill_id))
+                .filter(entity::clan_skills::Column::ClanId.eq(clan_id))
+                .exec(db)
+                .await,
+        );
+        return;
+    }
     warn_err(
         entity::clan_skills::Entity::insert(entity::clan_skills::ActiveModel {
             clan_id: Set(clan_id),
             skill_id: Set(skill_id),
             skill_level: Set(skill_level),
             skill_name: Set(Some(skill_name)),
-            sub_pledge_id: Set(-2),
+            sub_pledge_id: Set(sub_pledge_id),
         })
         .on_conflict(
             OnConflict::columns([

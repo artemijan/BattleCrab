@@ -58,14 +58,13 @@ impl RequestExMagicSkillUseGround {
     }
 }
 
-/// Port of `clientpackets/RequestAcquireSkill`. `sub_type` is only meaningful
-/// for `AcquireSkillType::Subpledge` (id `3`) — out of scope here (see the G6
-/// plan's "only `CLASS`" note), read anyway to keep the reader positioned
-/// correctly if the client ever sends it.
+/// Port of `clientpackets/RequestAcquireSkill`. `sub_type` is read only for
+/// `AcquireSkillType.SUBPLEDGE` (id `3`), and is 0 otherwise.
 pub struct RequestAcquireSkill {
     pub skill_id: i32,
     pub skill_level: i32,
     pub acquire_type: i32,
+    pub sub_type: i32,
 }
 
 impl RequestAcquireSkill {
@@ -81,13 +80,16 @@ impl RequestAcquireSkill {
         let skill_level = r.read_i16()? as i32;
         r.read_i16()?;
         let acquire_type = r.read_i32()?;
-        if acquire_type == Self::SUBPLEDGE {
-            r.read_i32()?; // sub_type — unused (see doc comment)
-        }
+        let sub_type = if acquire_type == Self::SUBPLEDGE {
+            r.read_i32()?
+        } else {
+            0
+        };
         Some(Self {
             skill_id,
             skill_level,
             acquire_type,
+            sub_type,
         })
     }
 }

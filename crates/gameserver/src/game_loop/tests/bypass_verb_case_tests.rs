@@ -298,6 +298,7 @@ fn territory_status_names_the_lord_of_an_owned_castle() {
     let castle_id = world.data.zone_data.nearest_castle_at(0, 0, 0).unwrap();
     world.castles = vec![castle_row(castle_id, "Giran")];
     let mut clan = Clan {
+        sub_pledge_skills: Default::default(),
         mercenaries: Default::default(),
         exp: 0,
         rank: 0,

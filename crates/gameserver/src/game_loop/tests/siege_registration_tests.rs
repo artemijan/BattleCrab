@@ -22,6 +22,7 @@ const OTHER_CASTLE: i32 = 7;
 
 fn mk_clan(id: i32, level: i32, castle_id: i32, ally_id: i32) -> Clan {
     Clan {
+        sub_pledge_skills: Default::default(),
         mercenaries: Default::default(),
         exp: 0,
         rank: 0,

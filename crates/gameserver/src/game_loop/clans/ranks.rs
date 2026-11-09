@@ -4,7 +4,6 @@ use super::add_clan_skill;
 use super::broadcast_to_clan;
 use super::clan_leader_of;
 use super::clan_membership;
-use super::clan_skill_pairs;
 use super::has_clan_privilege;
 use super::online_members;
 use super::send_to_member;
@@ -329,12 +328,189 @@ pub(crate) fn handle_learn_pledge_skill(
     add_clan_skill(world, clan_id, skill_id, skill_level);
     // Java broadcasts the full `PledgeSkillList` to online members, acks the
     // dialog, and re-opens the (now shorter) learnable list.
-    let pkt = server_packets::pledge_skill_list(&clan_skill_pairs(world, clan_id));
+    let pkt = super::clan_skills::pledge_skill_list_packet(world, clan_id);
     for oid in online_members(world, clan_id) {
         send_to_member(world, oid, pkt.clone());
     }
     send_to_client(world, client_id, server_packets::acquire_skill_done());
     show_pledge_skill_list(world, client_id, player);
+}
+
+/// `AcquireSkillType.SUBPLEDGE`.
+const ACQUIRE_TYPE_SUBPLEDGE: i16 = 3;
+
+/// `RequestAcquireSkill`'s `isClanLeader() && hasAccess(MEMBER_FAME)` gate:
+/// the clan the player leads, or `None`.
+fn squad_skill_leader_clan(world: &World, player: i32) -> Option<i32> {
+    let clan_id = clan_leader_of(world, player)?;
+    has_clan_privilege(world, player, crate::model::clan::CL_MEMBER_FAME).then_some(clan_id)
+}
+
+/// `RequestAcquireSkill.showSubUnitSkillList`: the squad skills the clan can
+/// learn next (`getAvailableSubPledgeSkills`), or SM 750 when there are none.
+pub(crate) fn show_sub_unit_skill_list(world: &World, client_id: u32, player_oid: i32) {
+    let Some(clan) = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .and_then(|p| world.clans.get(&p.clan_id))
+    else {
+        return;
+    };
+    let available = world
+        .data
+        .pledge_skill_trees
+        .available_sub_pledge_skills(clan.level, |id, level| {
+            clan.is_learnable_sub_skill(id, level)
+        });
+    if available.is_empty() {
+        helpers::send_sm_bare_to_player(
+            world,
+            player_oid,
+            sm_ids::THERE_ARE_NO_OTHER_SKILLS_TO_LEARN,
+        );
+        return;
+    }
+    let rows: Vec<(i32, i32, i32, i64, u8)> = available
+        .iter()
+        .map(|l| {
+            (
+                l.skill_id,
+                l.skill_level,
+                l.get_level,
+                l.level_up_sp,
+                l.required_items.len() as u8,
+            )
+        })
+        .collect();
+    send_to_client(
+        world,
+        client_id,
+        server_packets::ex_acquirable_skill_list_by_class(ACQUIRE_TYPE_SUBPLEDGE, &rows),
+    );
+}
+
+/// `RequestAcquireSkillInfo`'s SUBPLEDGE branch: the squad skill's cost, for
+/// a leader with `MEMBER_FAME`. Unlike PLEDGE, the required items always
+/// show.
+pub(crate) fn handle_request_sub_pledge_skill_info(
+    world: &World,
+    client_id: u32,
+    skill_id: i32,
+    skill_level: i32,
+) {
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let Some(learn) = world
+        .data
+        .pledge_skill_trees
+        .sub_pledge_skill(skill_id, skill_level)
+    else {
+        return;
+    };
+    if squad_skill_leader_clan(world, player).is_none() {
+        return;
+    }
+    send_to_client(
+        world,
+        client_id,
+        server_packets::acquire_skill_info(
+            learn.skill_id,
+            learn.skill_level,
+            learn.level_up_sp,
+            ACQUIRE_TYPE_SUBPLEDGE as i32,
+            &learn.required_items,
+        ),
+    );
+}
+
+/// `RequestAcquireSkill`'s SUBPLEDGE case: a leader with `MEMBER_FAME` whose
+/// clan owns a castle or a fort learns a squad skill for `sub_type` (0 = the
+/// main clan) with clan reputation.
+///
+/// Kept from Java: a missing required item re-opens the *pledge* skill list,
+/// not the squad one, and a skill out of order is a "already learned" message.
+pub(crate) fn handle_learn_sub_pledge_skill(
+    world: &mut World,
+    client_id: u32,
+    skill_id: i32,
+    skill_level: i32,
+    sub_type: i32,
+) {
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    // `getSkillLearn(SUBPLEDGE, …)`: a squad-tree entry or nothing.
+    let Some(learn) = world
+        .data
+        .pledge_skill_trees
+        .sub_pledge_skill(skill_id, skill_level)
+        .cloned()
+    else {
+        return;
+    };
+    let Some(clan_id) = squad_skill_leader_clan(world, player) else {
+        return;
+    };
+    let Some(clan) = world.clans.get(&clan_id) else {
+        return;
+    };
+    if clan.castle_id == 0
+        && crate::game_loop::siege::orc_fortress::fort_id_of_clan(world, clan_id) == 0
+    {
+        return;
+    }
+    if !clan.is_learnable_sub_pledge_skill(skill_id, skill_level, sub_type) {
+        helpers::send_sm_bare_to_player(
+            world,
+            player,
+            sm_ids::THIS_SQUAD_SKILL_HAS_ALREADY_BEEN_LEARNED,
+        );
+        // `handleIllegalPlayerAction(…, NONE)`: logged only.
+        tracing::warn!(
+            "{player} is requesting skill Id: {skill_id} level {skill_level} without knowing it's previous level!"
+        );
+        return;
+    }
+    let rep_cost = learn.level_up_sp as i32;
+    if clan.reputation_score < rep_cost {
+        helpers::send_sm_bare_to_player(
+            world,
+            player,
+            sm_ids::SKILL_ACQUIRE_FAILED_INSUFFICIENT_CLAN_REPUTATION,
+        );
+        return;
+    }
+    for &(item_id, count) in &learn.required_items {
+        let held = inventory::count_of(world, player, item_id);
+        if held < count
+            || !inventory::destroy_item_by_item_id(world, client_id, player, item_id, count, true)
+        {
+            helpers::send_sm_bare_to_player(
+                world,
+                player,
+                sm_ids::NOT_ENOUGH_ITEMS_TO_LEARN_THE_SKILL,
+            );
+            show_pledge_skill_list(world, client_id, player);
+            return;
+        }
+    }
+    if rep_cost > 0 {
+        add_clan_reputation(world, clan_id, -rep_cost);
+        helpers::send_sm_to_player(
+            world,
+            player,
+            sm_ids::S1_POINTS_HAVE_BEEN_DEDUCTED_FROM_THE_CLAN_S_REPUTATION,
+            &[SmParam::Int(rep_cost)],
+        );
+    }
+    super::add_sub_pledge_skill(world, clan_id, sub_type, skill_id, skill_level);
+    let pkt = super::clan_skills::pledge_skill_list_packet(world, clan_id);
+    for oid in online_members(world, clan_id) {
+        send_to_member(world, oid, pkt.clone());
+    }
+    send_to_client(world, client_id, server_packets::acquire_skill_done());
+    show_sub_unit_skill_list(world, client_id, player);
 }
 
 // --- G18 slice 3: ranks & power grades + delegated leader transfer ---------

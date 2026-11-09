@@ -221,6 +221,7 @@ fn admin_castlemanage_ownership_and_side() {
     world.clans.insert(
         500,
         Clan {
+            sub_pledge_skills: Default::default(),
             mercenaries: Default::default(),
             exp: 0,
             rank: 0,
@@ -384,6 +385,7 @@ fn admin_castlemanage_siege_registration_and_state() {
     world.clans.insert(
         700,
         Clan {
+            sub_pledge_skills: Default::default(),
             mercenaries: Default::default(),
             exp: 0,
             rank: 0,
@@ -579,6 +581,7 @@ fn clan_changeleader_swaps_leader() {
     world.clans.insert(
         600,
         Clan {
+            sub_pledge_skills: Default::default(),
             mercenaries: Default::default(),
             exp: 0,
             rank: 0,
@@ -694,6 +697,7 @@ fn seed_clan(world: &mut World, clan_id: i32, leader_id: i32, members: &[i32]) {
     world.clans.insert(
         clan_id,
         Clan {
+            sub_pledge_skills: Default::default(),
             mercenaries: Default::default(),
             exp: 0,
             rank: 0,

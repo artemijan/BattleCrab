@@ -147,6 +147,7 @@ fn create_sub_pledge(
     }
 
     let sub_pledge = SubPledge {
+        skills: Default::default(),
         id: pledge_type,
         name: name.to_string(),
         leader_id,

@@ -61,9 +61,9 @@ pub(crate) use alliance::{
 pub(crate) use crests::refresh_clan_crest_on_members_for_test;
 
 pub(crate) use clan_skills::{
-    add_clan_skill, apply_clan_advent, apply_clan_advent_on_login, apply_clan_skills_to_member,
-    apply_siege_skills_to_leader, clan_skill_pairs, give_clan_skills,
-    grant_residential_skills_to_clan, online_members, remove_clan_advent,
+    add_clan_skill, add_sub_pledge_skill, apply_clan_advent, apply_clan_advent_on_login,
+    apply_clan_skills_to_member, apply_siege_skills_to_leader, give_clan_skills,
+    grant_residential_skills_to_clan, online_members, pledge_skill_list_packet, remove_clan_advent,
     remove_clan_skills_from_member, set_new_leader, strip_residential_skills_from_clan,
 };
 #[cfg(test)]
@@ -82,12 +82,12 @@ pub(crate) use membership::{
 };
 pub(crate) use ranks::{
     broadcast_clan_status, handle_cancel_clan_leader_change, handle_change_clan_leader,
-    handle_increase_clan_level, handle_learn_pledge_skill, handle_request_give_nick_name,
-    handle_request_pledge_member_info, handle_request_pledge_member_list,
-    handle_request_pledge_member_power_info, handle_request_pledge_power,
-    handle_request_pledge_power_grade_list, handle_request_pledge_reorganize_member,
-    handle_request_pledge_set_member_power_grade, handle_request_pledge_skill_info,
-    show_pledge_skill_list,
+    handle_increase_clan_level, handle_learn_pledge_skill, handle_learn_sub_pledge_skill,
+    handle_request_give_nick_name, handle_request_pledge_member_info,
+    handle_request_pledge_member_list, handle_request_pledge_member_power_info,
+    handle_request_pledge_power, handle_request_pledge_power_grade_list,
+    handle_request_pledge_reorganize_member, handle_request_pledge_set_member_power_grade,
+    handle_request_pledge_skill_info, handle_request_sub_pledge_skill_info, show_pledge_skill_list,
 };
 pub(crate) use recruit::{
     handle_request_pledge_draft_list_apply, handle_request_pledge_draft_list_search,
@@ -280,6 +280,7 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
         }
     };
     let clan = Clan {
+        sub_pledge_skills: Default::default(),
         mercenaries: Default::default(),
         exp: 0,
         rank: 0,

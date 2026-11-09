@@ -223,6 +223,10 @@ pub fn ex_acquirable_skill_list_by_class(
         w.write_u8(get_level as u8);
         w.write_i64(sp);
         w.write_u8(items);
+        // SUBPLEDGE (3) rows carry one more short.
+        if type_id == 3 {
+            w.write_i16(0);
+        }
     }
     w.into_bytes()
 }

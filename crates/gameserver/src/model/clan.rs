@@ -66,10 +66,12 @@ pub struct Clan {
     /// The clan's learned skills (Java `Clan._skills`, `skillId → level`).
     /// Populated by `//give_clan_skills` and the boot-time `clan_skills` load;
     /// re-applied to each member on login via the pledge social-class gate.
-    /// Sub-pledge skills (Java `_subPledgeSkills`) fold in here too — the port
-    /// has no sub-units, and `getMaxPledgeSkills` routes squad skills into the
-    /// main clan skill set anyway.
+    /// `getMaxPledgeSkills` routes squad skills here too, for the admin grant.
     pub skills: std::collections::HashMap<i32, i32>,
+    /// Java `Clan._subPledgeSkills`: the squad skills learned for the main
+    /// clan (sub type 0, `clan_skills.sub_pledge_id = 0`), `skillId → level`.
+    /// Members of pledge type 0 receive them.
+    pub sub_pledge_skills: std::collections::HashMap<i32, i32>,
     /// The shared clan warehouse (Java `Clan._warehouse`, a `ClanWarehouse`
     /// container). Persisted with `owner_id = clan id`, `loc = "CLANWH"`.
     pub warehouse: crate::model::inventory::Warehouse,
@@ -305,6 +307,9 @@ pub struct SubPledge {
     /// 0 while vacant (Java: a departed leader's slot, or the academy, which
     /// never has a sub-pledge leader of its own).
     pub leader_id: i32,
+    /// Java `SubPledge._subPledgeSkills`: the squad skills learned for this
+    /// unit, `skillId → level`; its members receive them.
+    pub skills: std::collections::HashMap<i32, i32>,
 }
 
 /// Java `Clan.SUBUNIT_*` pledge-type ids.
@@ -315,7 +320,41 @@ pub const SUBUNIT_KNIGHT2: i32 = 1002;
 pub const SUBUNIT_KNIGHT3: i32 = 2001;
 pub const SUBUNIT_KNIGHT4: i32 = 2002;
 
+/// `isLearnableSubSkill`'s per-set test: the next level of a known skill,
+/// or level 1 of an unknown one.
+fn is_next_level(set: &std::collections::HashMap<i32, i32>, skill_id: i32, level: i32) -> bool {
+    match set.get(&skill_id) {
+        Some(&current) => current + 1 == level,
+        None => level == 1,
+    }
+}
+
 impl Clan {
+    /// Java `Clan.isLearnableSubSkill(skillId, skillLevel)`: the main clan's
+    /// squad set, else any unit's but the academy's.
+    pub fn is_learnable_sub_skill(&self, skill_id: i32, level: i32) -> bool {
+        is_next_level(&self.sub_pledge_skills, skill_id, level)
+            || self
+                .sub_pledges
+                .values()
+                .filter(|u| u.id != SUBUNIT_ACADEMY)
+                .any(|u| is_next_level(&u.skills, skill_id, level))
+    }
+
+    /// Java `Clan.isLearnableSubPledgeSkill(skill, subType)`: never the
+    /// academy; 0 is the main clan's set, else that unit's. An unknown unit
+    /// throws in Java; here it is refused.
+    pub fn is_learnable_sub_pledge_skill(&self, skill_id: i32, level: i32, sub_type: i32) -> bool {
+        match sub_type {
+            SUBUNIT_ACADEMY => false,
+            0 => is_next_level(&self.sub_pledge_skills, skill_id, level),
+            _ => self
+                .sub_pledges
+                .get(&sub_type)
+                .is_some_and(|u| is_next_level(&u.skills, skill_id, level)),
+        }
+    }
+
     /// Java `Clan.getLeaderSubPledge(leaderId)` — the pledge-type id of the
     /// sub-unit `leaderId` captains, or 0 if they don't lead one.
     pub fn leader_sub_pledge_of(&self, leader_id: i32) -> i32 {
@@ -368,6 +407,10 @@ pub const CL_PLEDGE_WAR: i32 = 1 << 5;
 /// `ClanPrivilege.CL_APPRENTICE` (ordinal 8) — required to pair or unpair an
 /// academy member with a sponsor (`RequestPledgeSetAcademyMaster`).
 pub const CL_APPRENTICE: i32 = 1 << 8;
+
+/// `ClanAccess.MEMBER_FAME` (ordinal 9) — with leadership, required to learn
+/// squad skills.
+pub const CL_MEMBER_FAME: i32 = 1 << 9;
 
 /// `ClanPrivilege.CL_REGISTER_CREST` (ordinal 7) — required to register/
 /// delete a clan or large crest.
@@ -623,6 +666,7 @@ mod pledge_class_tests {
 
     fn clan_at(level: i32, leader: i32, members: Vec<(i32, i32)>) -> Clan {
         Clan {
+            sub_pledge_skills: Default::default(),
             mercenaries: Default::default(),
             exp: 0,
             rank: 0,
@@ -717,6 +761,7 @@ mod pledge_class_tests {
             c.sub_pledges.insert(
                 100,
                 SubPledge {
+                    skills: Default::default(),
                     id: 100,
                     name: "Royal".into(),
                     leader_id: 5,
@@ -747,6 +792,7 @@ mod pledge_class_tests {
                 c.sub_pledges.insert(
                     100,
                     SubPledge {
+                        skills: Default::default(),
                         id: 100,
                         name: "Royal".into(),
                         leader_id: 5,
@@ -755,6 +801,7 @@ mod pledge_class_tests {
                 c.sub_pledges.insert(
                     1001,
                     SubPledge {
+                        skills: Default::default(),
                         id: 1001,
                         name: "Knights".into(),
                         leader_id: 7,

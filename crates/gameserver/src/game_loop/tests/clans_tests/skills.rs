@@ -52,6 +52,7 @@ fn give_clan_skills_grants_gates_and_persists() {
     world.clans.insert(
         clan_id,
         Clan {
+            sub_pledge_skills: Default::default(),
             mercenaries: Default::default(),
             exp: 0,
             rank: 0,
@@ -413,6 +414,7 @@ fn clan_skills_move_max_hp_mp_cp() {
     world.clans.insert(
         clan_id,
         Clan {
+            sub_pledge_skills: Default::default(),
             mercenaries: Default::default(),
             exp: 0,
             rank: 0,
@@ -483,6 +485,7 @@ fn siege_skills_granted_to_level5_clan_leader_only() {
     world.clans.insert(
         clan_id,
         Clan {
+            sub_pledge_skills: Default::default(),
             mercenaries: Default::default(),
             exp: 0,
             rank: 0,
@@ -589,6 +592,7 @@ fn clan_skills_reapply_on_member_login() {
     world.clans.insert(
         clan_id,
         Clan {
+            sub_pledge_skills: Default::default(),
             mercenaries: Default::default(),
             exp: 0,
             rank: 0,
@@ -769,6 +773,130 @@ fn pledge_skill_learning_spends_reputation() {
     clans::handle_learn_pledge_skill(&mut world, 1, 370, 2);
     assert_eq!(world.clans[&5000].skills.get(&370), Some(&2));
     assert_eq!(world.clans[&5000].reputation_score, 5_500);
+}
+
+/// Squad skills (`subPledgeSkillTree`): a leader whose clan owns a castle
+/// learns one for the main clan (sub type 0) with reputation. The members of
+/// pledge type 0 get it with `ExSubPledgeSkillAdd`, the row is stored under
+/// `sub_pledge_id = 0`, `PledgeSkillList` lists it in its squad section, and
+/// a member logging in gets it back.
+#[test]
+fn squad_skills_are_learned_for_the_main_clan() {
+    use crate::data::pledge_skill_tree::PledgeSkillLearn;
+
+    let (mut world, mut db_rx, _link_rx) = quest_test_world();
+    world
+        .data
+        .skill_data
+        .insert_for_test(passive_clan_test_skill(611));
+    world.data.pledge_skill_trees.insert_for_test(
+        PledgeSkillLearn {
+            skill_id: 611,
+            skill_level: 1,
+            get_level: 8,
+            social_class: None,
+            residencial: false,
+            residence_ids: Vec::new(),
+            level_up_sp: 12_000,
+            required_items: Vec::new(),
+        },
+        true,
+    );
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001, 3002]);
+    {
+        let clan = world.clans.get_mut(&5000).unwrap();
+        clan.level = 8;
+        clan.reputation_score = 20_000;
+    }
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+
+    // No castle and no fort: refused without a word.
+    clans::handle_learn_sub_pledge_skill(&mut world, 1, 611, 1, 0);
+    assert!(world.clans[&5000].sub_pledge_skills.is_empty());
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).is_empty()
+    );
+
+    world.clans.get_mut(&5000).unwrap().castle_id = 1;
+    // The info answers with type 3.
+    clans::handle_request_sub_pledge_skill_info(&world, 1, 611, 1);
+    assert!(
+        drain(&mut a_rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::ACQUIRE_SKILL_INFO)
+    );
+    // A sub-unit the clan never founded: "already learned".
+    clans::handle_learn_sub_pledge_skill(&mut world, 1, 611, 1, 100);
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::THIS_SQUAD_SKILL_HAS_ALREADY_BEEN_LEARNED)
+    );
+
+    drain_db(&mut db_rx);
+    clans::handle_learn_sub_pledge_skill(&mut world, 1, 611, 1, 0);
+    assert_eq!(world.clans[&5000].sub_pledge_skills.get(&611), Some(&1));
+    assert!(
+        world.clans[&5000].skills.is_empty(),
+        "not a main clan skill"
+    );
+    assert_eq!(world.clans[&5000].reputation_score, 8_000);
+    assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
+        c,
+        db::DbCommand::SaveClanSkill {
+            clan_id: 5000,
+            skill_id: 611,
+            skill_level: 1,
+            sub_pledge_id: 0,
+            relevel: false,
+            ..
+        }
+    )));
+    let b_pkts = drain(&mut b_rx);
+    assert!(
+        b_pkts
+            .iter()
+            .any(|p| p[..] == [0xFE, 0x77, 0x00, 0, 0, 0, 0, 0x63, 0x02, 0, 0, 1, 0, 0, 0]),
+        "ExSubPledgeSkillAdd(0, 611, 1)"
+    );
+    let list = b_pkts
+        .iter()
+        .find(|p| is_ex(p, 0x3A))
+        .expect("PledgeSkillList");
+    assert_eq!(
+        i32::from_le_bytes(list[7..11].try_into().unwrap()),
+        1,
+        "one squad skill"
+    );
+    assert!(
+        world
+            .objects
+            .get_component::<model::components::skills::ClanSkills>(&3002)
+            .is_some_and(|c| c.0.get(&611) == Some(&1))
+    );
+    let a_pkts = drain(&mut a_rx);
+    assert!(
+        a_pkts
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::ACQUIRE_SKILL_DONE)
+    );
+    assert!(
+        ids_after_opcode(&a_pkts, server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::THERE_ARE_NO_OTHER_SKILLS_TO_LEARN),
+        "the re-shown squad list is empty"
+    );
+
+    // Login: the squad set comes back with the clan's own.
+    clans::remove_clan_skills_from_member(&mut world, 3002);
+    clans::apply_clan_skills_to_member(&mut world, 5000, 3002);
+    assert!(
+        world
+            .objects
+            .get_component::<model::components::skills::ClanSkills>(&3002)
+            .is_some_and(|c| c.0.get(&611) == Some(&1))
+    );
 }
 
 /// Essence's pledge tree prices some levels in items (`LifeCrystalNeeded`):

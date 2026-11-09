@@ -189,6 +189,34 @@ impl PledgeSkillTreeData {
             .and_then(|l| l.social_class)
     }
 
+    /// Java `getSubPledgeSkill(id, lvl)` — one squad-tree entry.
+    pub fn sub_pledge_skill(&self, skill_id: i32, skill_level: i32) -> Option<&PledgeSkillLearn> {
+        self.sub_pledge
+            .iter()
+            .find(|l| l.skill_id == skill_id && l.skill_level == skill_level)
+    }
+
+    /// `addSkillEffects`' gate for a main-clan squad skill, read from the
+    /// squad tree only (`getSubPledgeSkill`).
+    pub fn sub_pledge_social_class_of(&self, skill_id: i32, skill_level: i32) -> Option<u8> {
+        self.sub_pledge_skill(skill_id, skill_level)
+            .and_then(|l| l.social_class)
+    }
+
+    /// Java `getAvailableSubPledgeSkills(clan)`: every squad entry the clan's
+    /// level reaches and `learnable` (`Clan.isLearnableSubSkill`) accepts.
+    pub fn available_sub_pledge_skills(
+        &self,
+        clan_level: i32,
+        learnable: impl Fn(i32, i32) -> bool,
+    ) -> Vec<PledgeSkillLearn> {
+        self.sub_pledge
+            .iter()
+            .filter(|l| clan_level >= l.get_level && learnable(l.skill_id, l.skill_level))
+            .cloned()
+            .collect()
+    }
+
     /// Whether `skill_id` is a residence skill (`residenceSkill="true"` in the
     /// pledge tree) — a castle/clan-hall benefit, never a `//give_clan_skills`
     /// grant. Used to purge/ignore residence skills that a pre-fix grant leaked

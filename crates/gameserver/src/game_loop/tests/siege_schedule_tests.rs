@@ -357,6 +357,7 @@ fn castle_info_overlay_carries_owner_tax_and_siege() {
 /// A minimal clan holding `castle_id` — enough for the overlay's owner lookup.
 fn owning_clan(id: i32, castle_id: i32) -> Clan {
     Clan {
+        sub_pledge_skills: Default::default(),
         mercenaries: Default::default(),
         exp: 0,
         rank: 0,

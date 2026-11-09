@@ -240,6 +240,16 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
         super::clans::handle_learn_pledge_skill(world, client_id, pkt.skill_id, pkt.skill_level);
         return;
     }
+    if pkt.acquire_type == cp::combat::RequestAcquireSkill::SUBPLEDGE {
+        super::clans::handle_learn_sub_pledge_skill(
+            world,
+            client_id,
+            pkt.skill_id,
+            pkt.skill_level,
+            pkt.sub_type,
+        );
+        return;
+    }
     if pkt.acquire_type != cp::combat::RequestAcquireSkill::CLASS {
         return;
     }

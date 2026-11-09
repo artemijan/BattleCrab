@@ -7289,6 +7289,45 @@ re-runs the census line it closes):
        the main clan (sub type 0), via `RequestAcquireSkillInfo` /
        `RequestAcquireSkill` SUBPLEDGE. The port skipped these as a CT2.5-only
        tree.
+   - 10c-5c. Done (E13.10c-5c, 2026-11-09). The squad skills.
+     - Storage:
+       - `Clan.sub_pledge_skills` is Java's `_subPledgeSkills` (sub type 0),
+         and `SubPledge.skills` holds each unit's set.
+       - `restoreSkills` files `clan_skills` rows by `sub_pledge_id`: -2 for
+         the clan's own skills, 0 for the main clan's squad skills, anything
+         else for that unit (rows of a missing unit are skipped). The port had
+         merged 0 into the clan's own set.
+       - `SaveClanSkill` carries the sub type. Kept from Java: re-leveling a
+         known skill runs `UPDATE … WHERE skill_id AND clan_id`, which changes
+         that skill's rows under every sub type.
+     - Learning (`RequestAcquireSkill` SUBPLEDGE, which now reads `subType`):
+       - Requires a squad-tree entry and a leader with `MEMBER_FAME`
+         (`CL_MEMBER_FAME`, bit 9) whose clan owns a castle or a fort.
+       - Java's checks, in order: `isLearnableSubPledgeSkill` (never the
+         academy; a unit the clan lacks is refused, where Java throws), with
+         SM 2219 on failure; then the reputation cost (SM 1852); then the items.
+       - Kept from Java: a missing item re-opens the *pledge* list.
+       - On success: `Clan.addNewSkill(skill, subType)`, then `PledgeSkillList`
+         to every online member, `AcquireSkillDone`, and
+         `showSubUnitSkillList` (SM 750 when nothing is left).
+     - `addNewSkill(skill, subType)` gives online members of that pledge type
+       the skill with no class gate, plus `ExSubPledgeSkillAdd` (0xFE:0x77),
+       SM 1788 and their skill list.
+     - `RequestAcquireSkillInfo` SUBPLEDGE answers `AcquireSkillInfo` type 3
+       with the required items always listed.
+     - `ExAcquirableSkillListByClass` writes SUBPLEDGE's extra short.
+     - `PledgeSkillList` writes its squad section (sub type, id, level). Its
+       four builders are now one, `pledge_skill_list_packet`.
+     - On login, a pledge-type-0 member gets the main clan's squad set through
+       the squad tree's social-class gate, and a unit member gets the unit's
+       set ungated.
+     - Not ported: `Clan.skillsStatus`, which disables every clan skill while
+       reputation is negative. The port has it for no clan skill; it is a
+       gap for its own batch.
+     - Test: `clans_tests/skills.rs`,
+       `squad_skills_are_learned_for_the_main_clan`.
+     - Next: 10c-5d, `AgitDecoInfo`, `ServerClose`, `VehicleStarted`,
+       `ChairSit`.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

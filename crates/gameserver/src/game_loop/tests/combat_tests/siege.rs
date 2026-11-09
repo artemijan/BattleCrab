@@ -50,6 +50,7 @@ fn siege_start_evicts_non_owners_to_town() {
     world.clans.insert(
         500,
         Clan {
+            sub_pledge_skills: Default::default(),
             mercenaries: Default::default(),
             exp: 0,
             rank: 0,
@@ -190,6 +191,7 @@ fn siege_defender_respawns_at_castle_on_to_castle() {
     world.clans.insert(
         700,
         Clan {
+            sub_pledge_skills: Default::default(),
             mercenaries: Default::default(),
             exp: 0,
             rank: 0,
@@ -285,6 +287,7 @@ fn siege_sides_world(
     world.sieges.insert(3, siege);
     for (id, leader) in [(500, 4001), (700, 4002)] {
         let clan = Clan {
+            sub_pledge_skills: Default::default(),
             mercenaries: Default::default(),
             exp: 0,
             rank: 0,

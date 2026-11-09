@@ -198,7 +198,20 @@ pub(crate) async fn run(
                 skill_id,
                 skill_level,
                 skill_name,
-            } => clans::save_clan_skill(&db, clan_id, skill_id, skill_level, skill_name).await,
+                sub_pledge_id,
+                relevel,
+            } => {
+                clans::save_clan_skill(
+                    &db,
+                    clan_id,
+                    skill_id,
+                    skill_level,
+                    skill_name,
+                    sub_pledge_id,
+                    relevel,
+                )
+                .await
+            }
             DbCommand::DeleteClanSkill { clan_id, skill_id } => {
                 clans::delete_clan_skill(&db, clan_id, skill_id).await
             }

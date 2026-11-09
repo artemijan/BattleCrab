@@ -22,12 +22,8 @@
 //! are online* — "since both must match" — so the port does the same rather
 //! than waiting for an autosave.
 //!
-//! Out of scope, with reasons: **squad skills** (`subPledgeSkillTree.xml`) need
-//! clan level 8+ and Knight's Epaulettes (item 9910/9911), and the file's own
-//! comment marks the tree "Confirmed CT2.5" — later-chronicle content that no
-//! Interlude clan can reach (documented at the `RequestAcquireSkillInfo`
-//! SUBPLEDGE arm rather than deferred — it is a *verified skip*, not a
-//! gap).
+//! The squad skills (`subPledgeSkillTree.xml`) live in `ranks.rs` with the
+//! other pledge-skill learning.
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::clans::clan_of;

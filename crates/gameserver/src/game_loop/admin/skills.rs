@@ -875,8 +875,7 @@ fn add_clan_skill(world: &mut World, client_id: u32, gm: i32, id: i32, level: i3
         client_id,
         &format!("You gave the Clan Skill: {name} to the clan {clan_name}."),
     );
-    let pkt =
-        crate::network::server_packets::pledge_skill_list(&clans::clan_skill_pairs(world, clan_id));
+    let pkt = clans::pledge_skill_list_packet(world, clan_id);
     for member in clans::online_members(world, clan_id) {
         helpers::send_to_player(world, member, pkt.clone());
         refresh_skill_list(world, member);

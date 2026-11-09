@@ -31,6 +31,7 @@ fn install_clan(world: &mut World, clan_id: i32, member_oids: &[i32]) {
     world.clans.insert(
         clan_id,
         Clan {
+            sub_pledge_skills: Default::default(),
             mercenaries: Default::default(),
             exp: 0,
             rank: 0,

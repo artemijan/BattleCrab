@@ -441,6 +441,7 @@ fn auth_login_body(name: &str, key: SessionKey) -> Vec<u8> {
 /// look at, plus the castle id one test moves.
 fn test_clan(id: i32, leader_id: i32) -> Clan {
     Clan {
+        sub_pledge_skills: Default::default(),
         mercenaries: Default::default(),
         exp: 0,
         rank: 0,
@@ -745,6 +746,7 @@ fn own_castle(world: &mut World, castle_id: i32) {
     world.clans.insert(
         clan_id,
         Clan {
+            sub_pledge_skills: Default::default(),
             mercenaries: Default::default(),
             exp: 0,
             rank: 0,

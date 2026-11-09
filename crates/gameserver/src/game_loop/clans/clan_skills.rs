@@ -195,6 +195,41 @@ pub(crate) fn apply_clan_skills_to_member(world: &mut World, clan_id: i32, membe
             applied = true;
         }
     }
+    // The squad skills: pledge type 0 gets the main clan's set through the
+    // squad tree's social-class gate, a unit member its unit's set ungated.
+    let pledge_type = world
+        .clans
+        .get(&clan_id)
+        .and_then(|c| c.members.iter().find(|m| m.char_id == member_oid))
+        .map_or(0, |m| m.pledge_type);
+    let pledge_class = world
+        .clans
+        .get(&clan_id)
+        .map_or(0, |c| c.pledge_class_of(member_oid));
+    let squad: Vec<(i32, i32)> = world
+        .clans
+        .get(&clan_id)
+        .and_then(|c| {
+            if pledge_type == 0 {
+                Some(&c.sub_pledge_skills)
+            } else {
+                c.sub_pledges.get(&pledge_type).map(|u| &u.skills)
+            }
+        })
+        .map(|m| m.iter().map(|(&k, &v)| (k, v)).collect())
+        .unwrap_or_default();
+    for (id, level) in squad {
+        let gated = pledge_type == 0
+            && world
+                .data
+                .pledge_skill_trees
+                .sub_pledge_social_class_of(id, level)
+                .is_some_and(|req| (pledge_class as i32 + 1) < req as i32);
+        if !gated {
+            apply_clan_skill_to_member(world, member_oid, id, level);
+            applied = true;
+        }
+    }
     // Java `Player.enterWorld`: a member of a castle-owning clan gets that
     // castle's residential skills on login.
     let castle_id = world.clans.get(&clan_id).map(|c| c.castle_id).unwrap_or(0);
@@ -211,7 +246,7 @@ pub(crate) fn apply_clan_skills_to_member(world: &mut World, clan_id: i32, membe
     }
     // The clan window's skill tab (Java sends `PledgeSkillList` on enter-world).
     if let Some(cid) = helpers::client_for_player(world, member_oid) {
-        let pkt = server_packets::pledge_skill_list(&clan_skill_pairs(world, clan_id));
+        let pkt = pledge_skill_list_packet(world, clan_id);
         helpers::send_to_client(world, cid, pkt);
     }
 }
@@ -485,21 +520,11 @@ pub(crate) fn set_new_leader(world: &mut World, clan_id: i32, new_leader: i32) {
 /// push it to every qualifying online member (buff + skill list +
 /// `PledgeSkillListAdd` + "clan skill added" message).
 pub(crate) fn add_clan_skill(world: &mut World, clan_id: i32, skill_id: i32, level: i32) {
-    if let Some(c) = world.clans.get_mut(&clan_id) {
-        c.skills.insert(skill_id, level);
-    }
-    let name = world
-        .data
-        .skill_data
-        .get(skill_id, level)
-        .map(|s| s.name.clone())
-        .unwrap_or_default();
-    let _ = world.db.send(DbCommand::SaveClanSkill {
-        clan_id,
-        skill_id,
-        skill_level: level,
-        skill_name: name,
-    });
+    let relevel = world
+        .clans
+        .get_mut(&clan_id)
+        .is_some_and(|c| c.skills.insert(skill_id, level).is_some());
+    save_clan_skill(world, clan_id, skill_id, level, -2, relevel);
     for oid in online_members(world, clan_id) {
         if !member_qualifies_for_clan_skill(world, clan_id, oid, skill_id, level) {
             continue;
@@ -523,6 +548,104 @@ pub(crate) fn add_clan_skill(world: &mut World, clan_id: i32, skill_id: i32, lev
     }
 }
 
+/// `addNewSkill`'s store: the row, under `sub_pledge_id`.
+fn save_clan_skill(
+    world: &World,
+    clan_id: i32,
+    skill_id: i32,
+    level: i32,
+    sub_pledge_id: i32,
+    relevel: bool,
+) {
+    let name = world
+        .data
+        .skill_data
+        .get(skill_id, level)
+        .map(|s| s.name.clone())
+        .unwrap_or_default();
+    let _ = world.db.send(DbCommand::SaveClanSkill {
+        clan_id,
+        skill_id,
+        skill_level: level,
+        skill_name: name,
+        sub_pledge_id,
+        relevel,
+    });
+}
+
+/// Java `Clan.addNewSkill(skill, subType)` for a squad skill: 0 is the main
+/// clan's set, else that sub-unit's (a missing unit stops it, as Java logs and
+/// returns). Online members of that pledge type get the skill, with no
+/// social-class gate, plus `ExSubPledgeSkillAdd`, the "clan skill added"
+/// message and their skill list.
+pub(crate) fn add_sub_pledge_skill(
+    world: &mut World,
+    clan_id: i32,
+    sub_type: i32,
+    skill_id: i32,
+    level: i32,
+) {
+    let Some(clan) = world.clans.get_mut(&clan_id) else {
+        return;
+    };
+    let target = if sub_type == 0 {
+        &mut clan.sub_pledge_skills
+    } else {
+        match clan.sub_pledges.get_mut(&sub_type) {
+            Some(unit) => &mut unit.skills,
+            None => return,
+        }
+    };
+    let relevel = target.insert(skill_id, level).is_some();
+    save_clan_skill(world, clan_id, skill_id, level, sub_type, relevel);
+    let members: Vec<i32> = world
+        .clans
+        .get(&clan_id)
+        .map(|c| {
+            c.members
+                .iter()
+                .filter(|m| m.pledge_type == sub_type)
+                .map(|m| m.char_id)
+                .collect()
+        })
+        .unwrap_or_default();
+    for oid in online_members(world, clan_id) {
+        if !members.contains(&oid) {
+            continue;
+        }
+        apply_clan_skill_to_member(world, oid, skill_id, level);
+        helpers::send_to_player(
+            world,
+            oid,
+            server_packets::ex_sub_pledge_skill_add(sub_type, skill_id, level),
+        );
+        helpers::send_sm_to_player(
+            world,
+            oid,
+            sm_ids::THE_CLAN_SKILL_S1_HAS_BEEN_ADDED,
+            &[SmParam::SkillName {
+                id: skill_id,
+                level,
+            }],
+        );
+        refresh_skill_list(world, oid);
+    }
+}
+
+/// Java `new PledgeSkillList(clan)`: the clan's skills, then every squad
+/// skill as `(sub type, id, level)` — the main clan's under 0, then each
+/// unit's (`getAllSubSkills`).
+pub(crate) fn pledge_skill_list_packet(world: &World, clan_id: i32) -> Vec<u8> {
+    let mut sub_skills = Vec::new();
+    if let Some(clan) = world.clans.get(&clan_id) {
+        sub_skills.extend(clan.sub_pledge_skills.iter().map(|(&id, &lv)| (0, id, lv)));
+        for unit in clan.sub_pledges.values() {
+            sub_skills.extend(unit.skills.iter().map(|(&id, &lv)| (unit.id, id, lv)));
+        }
+    }
+    server_packets::pledge_skill_list(&clan_skill_pairs(world, clan_id), &sub_skills)
+}
+
 /// Java `AdminSkill.adminGiveClanSkills`' grant: every pledge skill the clan
 /// can still raise at its level (`getMaxPledgeSkills`, plus the squad tree
 /// when `include_squad`), each through `Clan.addNewSkill`, then the full
@@ -543,7 +666,7 @@ pub(crate) fn give_clan_skills(world: &mut World, clan_id: i32, include_squad: b
     for &(skill_id, level) in &to_add {
         add_clan_skill(world, clan_id, skill_id, level);
     }
-    let pkt = server_packets::pledge_skill_list(&clan_skill_pairs(world, clan_id));
+    let pkt = pledge_skill_list_packet(world, clan_id);
     for oid in online_members(world, clan_id) {
         helpers::send_to_player(world, oid, pkt.clone());
         refresh_skill_list(world, oid);

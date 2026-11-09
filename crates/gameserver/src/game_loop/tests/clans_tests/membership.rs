@@ -215,6 +215,7 @@ fn the_roster_is_one_packet_per_unit() {
     clan.sub_pledges.insert(
         100,
         crate::model::clan::SubPledge {
+            skills: Default::default(),
             id: 100,
             name: "Guard".into(),
             leader_id: 3002,
@@ -292,6 +293,7 @@ fn clan_roster_notifications_and_chat() {
     world.clans.insert(
         clan_id,
         Clan {
+            sub_pledge_skills: Default::default(),
             mercenaries: Default::default(),
             exp: 0,
             rank: 0,
@@ -957,6 +959,7 @@ fn a_castleless_clan_takes_nothing() {
 /// A minimal clan for the circlet tests.
 fn castle_owning_clan(id: i32) -> Clan {
     Clan {
+        sub_pledge_skills: Default::default(),
         mercenaries: Default::default(),
         exp: 0,
         rank: 0,
