@@ -133,12 +133,13 @@ pub(crate) fn handle_feed_tick(world: &mut World, pet_oid: i32) {
 
     if is_hungry(world, pet_oid) && has_food {
         // `handler.useItem(pet, food, false)` → destroy one, apply the skill.
-        if let Some(pi) = world
+        // `Pet.destroyItem` — its own `PetInventoryUpdate`.
+        let eaten = world
             .objects
             .get_component_mut::<crate::model::inventory::PetInventory>(&owner)
-        {
-            pi.0.remove_item(food_id, 1);
-        }
+            .map(|pi| pi.0.remove_item(food_id, 1))
+            .unwrap_or_default();
+        send_pet_inventory_update(world, owner, &eaten);
         for (skill_id, skill_level) in item_skills(world, food_id) {
             apply_food_skill(world, pet_oid, skill_id, skill_level);
         }
@@ -199,6 +200,40 @@ pub(crate) fn send_pet_item_list(world: &World, owner_oid: i32) {
         owner_oid,
         server_packets::pet_item_list(&pi.0, &world.data),
     );
+}
+
+/// `new PetInventoryUpdate(...)` to the owner alone — what `Pet.destroyItem`
+/// sends.
+pub(crate) fn send_pet_inventory_update(
+    world: &World,
+    owner_oid: i32,
+    changes: &[crate::model::inventory::ItemChange],
+) {
+    if changes.is_empty() {
+        return;
+    }
+    let inventory = world
+        .objects
+        .get_component::<crate::model::inventory::PetInventory>(&owner_oid)
+        .map(|pi| &pi.0);
+    send_to_player(
+        world,
+        owner_oid,
+        crate::network::enter_world::pet_inventory_update(&world.data, inventory, changes),
+    );
+}
+
+/// `Summon.sendInventoryUpdate(iu)`: the update, `PetItemList`, then
+/// `PetSummonInfo(pet, 1)`.
+pub(crate) fn send_pet_inventory_changes(
+    world: &World,
+    owner_oid: i32,
+    pet_oid: i32,
+    changes: &[crate::model::inventory::ItemChange],
+) {
+    send_pet_inventory_update(world, owner_oid, changes);
+    send_pet_item_list(world, owner_oid);
+    send_pet_info(world, owner_oid, pet_oid, PetInfoKind::Default);
 }
 
 /// Run one food skill's effects on the pet. Only `Feed` is meaningful today;
@@ -315,28 +350,59 @@ pub(crate) fn handle_get_item_from_pet(world: &mut World, client_id: u32, body: 
         return;
     }
     let count = amount.min(held);
-    if let Some(pi) = world
+    // `Pet.transferItem`: the pet's line goes out modified while some is
+    // left, removed otherwise.
+    let pet_changes: Vec<_> = world
         .objects
         .get_component_mut::<crate::model::inventory::PetInventory>(&owner)
-    {
-        pi.0.remove_item(item_id, count);
-    }
+        .and_then(|pi| pi.0.remove_by_object_id(object_id, count))
+        .into_iter()
+        .collect();
     let Some(next_oid) = world.alloc_object_id() else {
         return;
     };
+    // A stack the owner already holds only changes count, and
+    // `Pet.transferItem` reports it after the pet's update; a new line is
+    // `PlayerInventory.addItem`'s own `InventoryUpdate`, before it.
+    let stacks = world
+        .data
+        .item_data
+        .get(item_id)
+        .is_some_and(|t| t.is_stackable)
+        && world
+            .objects
+            .get_component::<crate::model::inventory::Inventory>(&owner)
+            .is_some_and(|inv| inv.count_of(item_id) > 0);
     let World { data, objects, .. } = world;
-    let changes = objects
+    let landed = objects
         .get_component_mut::<crate::model::inventory::Inventory>(&owner)
-        .map(|inv| {
+        .and_then(|inv| {
             let oid = inv.add_item(&data.item_data, next_oid, item_id, count);
-            inv.by_object_id(oid)
-                .cloned()
-                .map(crate::model::inventory::ItemChange::Modified)
-                .into_iter()
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
-    inventory::send_inventory_update(world, owner, changes);
+            inv.by_object_id(oid).cloned()
+        });
+    let Some(pet_oid) = pet_of(world, owner) else {
+        return;
+    };
+    match landed {
+        Some(item) if stacks => {
+            send_pet_inventory_changes(world, owner, pet_oid, &pet_changes);
+            inventory::send_inventory_update(
+                world,
+                owner,
+                vec![crate::model::inventory::ItemChange::Modified(item)],
+            );
+        }
+        Some(item) => {
+            inventory::send_inventory_update(
+                world,
+                owner,
+                vec![crate::model::inventory::ItemChange::Added(item)],
+            );
+            send_pet_inventory_changes(world, owner, pet_oid, &pet_changes);
+        }
+        None => send_pet_inventory_changes(world, owner, pet_oid, &pet_changes),
+    }
+    // `RequestGetItemFromPet`'s own `PetItemList` after the transfer.
     send_pet_item_list(world, owner);
 }
 
@@ -416,12 +482,13 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
         return;
     }
 
-    if let Some(pi) = world
+    // `Pet.destroyItem` — its own `PetInventoryUpdate`.
+    let eaten = world
         .objects
         .get_component_mut::<crate::model::inventory::PetInventory>(&owner)
-    {
-        pi.0.remove_item(item_id, 1);
-    }
+        .map(|pi| pi.0.remove_item(item_id, 1))
+        .unwrap_or_default();
+    send_pet_inventory_update(world, owner, &eaten);
     for (skill_id, skill_level) in item_skills(world, item_id) {
         apply_food_skill(world, pet_oid, skill_id, skill_level);
     }

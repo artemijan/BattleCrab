@@ -7058,6 +7058,25 @@ re-runs the census line it closes):
      - Next: 10c-1b, `PetInventoryUpdate` (`Pet.destroyItem`,
        `destroyItemByItemId`, `transferItem`, `useEquippableItem` →
        `sendInventoryUpdate`'s update, `PetItemList`, `PetSummonInfo`).
+   - 10c-1b. Done (E13.10c-1b, 2026-11-09). `PetInventoryUpdate` (0xB4).
+     - The writer shares `AbstractInventoryUpdate`'s body with the owner's
+       `InventoryUpdate`.
+     - `Pet.destroyItem` (the food tick and hand feeding): the pet's update
+       alone.
+     - `Summon.sendInventoryUpdate` (`transferItem`, `useEquippableItem`):
+       the update, `PetItemList`, then `PetSummonInfo`.
+     - `GetItemFromPet`: when the owner already holds a stack, the pet's side
+       comes first and the owner's Modified line after; otherwise the
+       owner's Added line comes first. Java's closing `PetItemList` is kept.
+     - `ExPetEquipItem`: the owner's update for the line it loses, the pet's
+       update for every line `equipItemAndRecord` changed, then
+       `sendInfos`' second `PetSummonInfo`. `ExPetUnequipItem`: the owner's
+       Added line, then the pet's removal, then `sendInfos`.
+     - Next: 10c-1c, Essence's `Pet.doPickupItem` (the item goes to the
+       owner, or to party distribution under a non-finders-keepers loot
+       rule; the Guardian messages, the owner's capacity check, herbs
+       through the item handler, the cursed-weapon refusal). The port still
+       drops it in the pet's bag.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

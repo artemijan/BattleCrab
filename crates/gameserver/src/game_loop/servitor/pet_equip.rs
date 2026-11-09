@@ -7,7 +7,7 @@
 //! mid-attack deferrals Java schedules are not ported; the transfer happens
 //! at once.
 
-use super::feeding::send_pet_item_list;
+use super::feeding::send_pet_inventory_changes;
 use super::{PetInfoKind, pet_of, recalculate_pet_stats, send_pet_info};
 use crate::data::item_data::kinds::{ArmorType, ItemKind};
 use crate::data::item_data::{
@@ -304,10 +304,15 @@ pub(super) fn move_to_owner(world: &mut World, player: i32, object_id: i32) {
     let landed = objects
         .get_component_mut::<Inventory>(&player)
         .map(|inv| inv.restore_instance(&data.item_data, inst));
+    // `PlayerInventory.addItem`'s own update for the line it gains, then
+    // `Pet.transferItem`'s: the pet's line removed, through
+    // `sendInventoryUpdate`.
     if let Some(landed) = landed {
-        inventory::send_inventory_update(world, player, vec![ItemChange::Modified(landed)]);
+        inventory::send_inventory_update(world, player, vec![ItemChange::Added(landed)]);
     }
-    send_pet_item_list(world, player);
+    if let Some(pet) = pet_of(world, player) {
+        send_pet_inventory_changes(world, player, pet, &[removed]);
+    }
 }
 
 fn removed_instance(change: &ItemChange) -> Option<&ItemInstance> {
@@ -321,7 +326,12 @@ fn equip_on_pet(world: &mut World, player: i32, object_id: i32) {
     let Some(pi) = objects.get_component_mut::<PetInventory>(&player) else {
         return;
     };
-    pi.0.equip_item(&data.item_data, object_id, OpenSlots::NONE);
+    let changed = pi.0.equip_item(&data.item_data, object_id, OpenSlots::NONE);
+    // `equipItemAndRecord`'s lines, for the `PetInventoryUpdate`.
+    let changes: Vec<ItemChange> = changed
+        .iter()
+        .filter_map(|&oid| pi.0.by_object_id(oid).copied().map(ItemChange::Modified))
+        .collect();
     let worn =
         pi.0.paperdoll_slot_of(object_id)
             .and_then(|_| pi.0.by_object_id(object_id).copied());
@@ -355,7 +365,9 @@ fn equip_on_pet(world: &mut World, player: i32, object_id: i32) {
     {
         crate::game_loop::combat::charged::recharge_shots(world, pet, true, true, false);
     }
-    send_pet_item_list(world, player);
+    if let Some(pet) = pet_of(world, player) {
+        send_pet_inventory_changes(world, player, pet, &changes);
+    }
 }
 
 /// `sendInfos`: recompute the pet, then `PetSummonInfo(pet, 1)` and

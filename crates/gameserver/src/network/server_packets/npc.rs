@@ -820,7 +820,7 @@ pub fn pet_item_list(
     let entries: Vec<_> = crate::network::enter_world::templated_items(inventory, data).collect();
 
     let mut w = PacketWriter::new();
-    w.write_u8(0xB3);
+    w.write_u8(opcodes::PET_ITEM_LIST);
     w.write_i16(entries.len() as i16);
     for (item, template) in &entries {
         crate::network::enter_world::write_item_entry(&mut w, item, template, false);

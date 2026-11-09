@@ -238,6 +238,31 @@ pub fn inventory_update_changes(
     inventory: Option<&crate::model::inventory::Inventory>,
     changes: &[crate::model::inventory::ItemChange],
 ) -> Vec<u8> {
+    abstract_inventory_update(0x21, data, inventory, changes)
+}
+
+/// `PetInventoryUpdate` (0xB4): the same `AbstractInventoryUpdate` body over
+/// the pet's bag.
+pub fn pet_inventory_update(
+    data: &GameData,
+    inventory: Option<&crate::model::inventory::Inventory>,
+    changes: &[crate::model::inventory::ItemChange],
+) -> Vec<u8> {
+    abstract_inventory_update(
+        super::server_packets::opcodes::PET_INVENTORY_UPDATE,
+        data,
+        inventory,
+        changes,
+    )
+}
+
+/// `AbstractInventoryUpdate.writeItems` under `opcode`.
+fn abstract_inventory_update(
+    opcode: u8,
+    data: &GameData,
+    inventory: Option<&crate::model::inventory::Inventory>,
+    changes: &[crate::model::inventory::ItemChange],
+) -> Vec<u8> {
     use crate::model::inventory::ItemChange;
     let mut w = PacketWriter::new();
     // A change whose template is missing is skipped, so count what is
@@ -253,7 +278,7 @@ pub fn inventory_update_changes(
             data.item_data.get(item.item_id).map(|t| (kind, item, t))
         })
         .collect();
-    w.write_u8(0x21);
+    w.write_u8(opcode);
     // Protocol 140: `byte 0, int 0, int n` in place of the `short n`.
     w.write_u8(0);
     w.write_i32(0);

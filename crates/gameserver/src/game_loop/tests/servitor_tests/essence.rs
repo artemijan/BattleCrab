@@ -363,13 +363,58 @@ fn pet_equip_moves_the_item_both_ways() {
     pet_equip::handle_pet_equip_item(&mut world, CID, &chest.to_le_bytes());
     assert_eq!(pet_bag(&world), vec![(chest, PET_CHEST, true)]);
     assert_eq!(owner_oid_of(&world, PET_CHEST), None);
-    assert!(drain(&mut rx).iter().any(|p| p[0] == opcodes::PET_INFO));
+    // `player.transferItem`'s owner update, `useEquippableItem` →
+    // `sendInventoryUpdate` (the pet's update, its item list,
+    // `PetSummonInfo`), then `sendInfos`' own `PetSummonInfo`.
+    let ops = pet_window_ops(&drain(&mut rx));
+    assert_eq!(
+        ops,
+        vec![
+            INVENTORY_UPDATE,
+            opcodes::PET_INVENTORY_UPDATE,
+            opcodes::PET_ITEM_LIST,
+            opcodes::PET_INFO,
+            opcodes::PET_INFO
+        ]
+    );
 
     // Past the UseItem flood window.
     world.tick += 10;
     pet_equip::handle_pet_unequip_item(&mut world, CID, &chest.to_le_bytes());
     assert!(pet_bag(&world).is_empty());
     assert_eq!(owner_oid_of(&world, PET_CHEST), Some(chest));
+    // `Pet.transferItem`: the owner's line added first, then the pet's
+    // line removed through `sendInventoryUpdate`, then `sendInfos`.
+    let ops = pet_window_ops(&drain(&mut rx));
+    assert_eq!(
+        ops,
+        vec![
+            INVENTORY_UPDATE,
+            opcodes::PET_INVENTORY_UPDATE,
+            opcodes::PET_ITEM_LIST,
+            opcodes::PET_INFO,
+            opcodes::PET_INFO
+        ]
+    );
+}
+
+const INVENTORY_UPDATE: u8 = 0x21;
+
+/// The inventory and pet-window packets, in order.
+fn pet_window_ops(packets: &[Vec<u8>]) -> Vec<u8> {
+    packets
+        .iter()
+        .map(|p| p[0])
+        .filter(|&op| {
+            [
+                INVENTORY_UPDATE,
+                opcodes::PET_INVENTORY_UPDATE,
+                opcodes::PET_ITEM_LIST,
+                opcodes::PET_INFO,
+            ]
+            .contains(&op)
+        })
+        .collect()
 }
 
 /// An "event" additional name is refused with 1518 and stays put.

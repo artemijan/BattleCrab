@@ -148,7 +148,7 @@ fn feeding_is_capped_at_max_meal() {
 #[test]
 fn food_transfers_to_the_pet_and_back() {
     let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let collar = give_collar(&mut world);
     register_food(&mut world, 100);
     park_collar(&mut world, collar);
@@ -197,7 +197,17 @@ fn food_transfers_to_the_pet_and_back() {
     let mut body = Vec::new();
     body.extend_from_slice(&pet_food_oid.to_le_bytes());
     body.extend_from_slice(&3i64.to_le_bytes());
+    drain(&mut rx);
     crate::game_loop::servitor::handle_get_item_from_pet(&mut world, CID, &body);
+    // The owner already holds a stack: `Pet.transferItem` sends the pet's
+    // side through `sendInventoryUpdate` first, then the owner's modified
+    // line; `GetItemFromPet` closes with the pet's item list.
+    let ops: Vec<u8> = drain(&mut rx)
+        .iter()
+        .map(|p| p[0])
+        .filter(|op| [0x21, 0xB2, 0xB3, 0xB4].contains(op))
+        .collect();
+    assert_eq!(ops, vec![0xB4, 0xB3, 0xB2, 0x21, 0xB3]);
     assert_eq!(
         world
             .objects
@@ -223,7 +233,7 @@ fn food_transfers_to_the_pet_and_back() {
 #[test]
 fn the_owner_can_feed_the_pet_by_hand() {
     let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let collar = give_collar(&mut world);
     register_food(&mut world, 100);
     park_collar(&mut world, collar);
@@ -243,9 +253,14 @@ fn the_owner_can_feed_the_pet_by_hand() {
         .items()[0]
         .object_id;
     let body = food_oid.to_le_bytes().to_vec();
+    drain(&mut rx);
     crate::game_loop::servitor::handle_pet_use_item(&mut world, CID, &body);
 
     assert_eq!(fed(&world, pet_oid), 150, "hand-fed one helping");
+    assert!(
+        drain(&mut rx).iter().any(|p| p[0] == 0xB4),
+        "Pet.destroyItem's PetInventoryUpdate"
+    );
     assert_eq!(
         world
             .objects
