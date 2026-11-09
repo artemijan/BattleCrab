@@ -857,6 +857,7 @@ pub const EX_OLYMPIAD_MATCH_MAKING_RESULT: i16 = 0x224;
 /// `MercenaryCastleWarCastleInfo`.
 pub const EX_MERCENARY_CASTLEWAR_CASTLE_INFO: i16 = 0x237;
 /// `MercenaryCastleWarCastleSiegeInfo`.
+pub const EX_MERCENARY_CASTLEWAR_CASTLE_SIEGE_HUD_INFO: i16 = 0x238;
 pub const EX_MERCENARY_CASTLEWAR_CASTLE_SIEGE_INFO: i16 = 0x239;
 /// `MercenaryCastleWarCastleSiegeAttackerList`.
 pub const EX_MERCENARY_CASTLEWAR_CASTLE_SIEGE_ATTACKER_LIST: i16 = 0x23A;

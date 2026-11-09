@@ -92,6 +92,12 @@ pub struct Siege {
     /// (owning clan id + flag npc oid). A flag is an attacker's respawn point
     /// (`getTeleToLocation(SIEGEFLAG)`) until a defender destroys it.
     pub flags: Vec<(i32, i32)>,
+    /// Java's `castle.getSiegeDate()` while the siege runs: the date it
+    /// started under, which Java keeps until `endSiege` sets the next one.
+    pub siege_date_at_start: i64,
+    /// Generation of `_scheduledSiegeInfoTask`: re-arming bumps it, so a
+    /// superseded task fires as a no-op (Java's `cancel(false)`).
+    pub info_task_seq: u64,
 }
 
 impl Siege {
@@ -104,6 +110,8 @@ impl Siege {
             spawned_npcs: Vec::new(),
             control_tower_count: 0,
             flags: Vec::new(),
+            siege_date_at_start: 0,
+            info_task_seq: 0,
         }
     }
 

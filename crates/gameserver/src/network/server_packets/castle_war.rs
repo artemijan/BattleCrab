@@ -35,6 +35,21 @@ pub fn mercenary_castle_war_castle_info(i: &CastleWarCastleInfo) -> Vec<u8> {
 
 /// `MercenaryCastleWarCastleSiegeInfo`: `None` for an unknown castle, else
 /// the owner's name and leader and the two side counts.
+/// `MercenaryCastleWarCastleSiegeHudInfo`: the castle, whether its siege
+/// runs, a 0, and the seconds to its start or end.
+pub fn mercenary_castle_war_castle_siege_hud_info(
+    castle_id: i32,
+    in_progress: bool,
+    seconds: i32,
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_MERCENARY_CASTLEWAR_CASTLE_SIEGE_HUD_INFO);
+    w.write_i32(castle_id);
+    w.write_i32(i32::from(in_progress));
+    w.write_i32(0);
+    w.write_i32(seconds);
+    w.into_bytes()
+}
+
 pub fn mercenary_castle_war_castle_siege_info(
     castle_id: i32,
     castle: Option<(&str, &str, i32, i32)>,

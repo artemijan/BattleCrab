@@ -44,6 +44,7 @@ pub mod resurrect_by_payment;
 pub mod security;
 pub mod sell_buffs;
 pub mod server;
+pub mod siege;
 pub mod training_camp;
 pub mod vip;
 pub mod world_exchange;
@@ -107,6 +108,7 @@ pub use random_craft::RandomCraftConfig;
 pub use rates::RatesConfig;
 pub use security::SecurityConfig;
 pub use server::ServerConfig;
+pub use siege::SiegeConfig;
 
 /// The config keys the combat/AI/reward systems read at runtime, bundled so
 /// they travel to the game thread as one value (`World.cfg`). Tests get Java
@@ -166,6 +168,8 @@ pub struct CombatConfig {
     pub class_balance: ClassBalanceConfig,
     /// `FortSiege.ini`.
     pub fort_siege: FortSiegeConfig,
+    /// `Siege.ini`'s scalar keys and relics.
+    pub siege: SiegeConfig,
     /// `Custom/ScreenWelcomeMessage.ini`.
     pub screen_welcome_message: ScreenWelcomeMessageConfig,
     /// `Custom/CustomDepositableItems.ini`.
@@ -276,6 +280,7 @@ pub struct Config {
     pub cancel_return: CancelReturnConfig,
     pub class_balance: ClassBalanceConfig,
     pub fort_siege: FortSiegeConfig,
+    pub siege: SiegeConfig,
     pub screen_welcome_message: ScreenWelcomeMessageConfig,
     pub custom_depositable_items: CustomDepositableItemsConfig,
     pub npc_stat_multipliers: NpcStatMultipliersConfig,
@@ -398,6 +403,7 @@ impl Config {
         let cancel_return = CancelReturnConfig::load_from(root);
         let class_balance = ClassBalanceConfig::load_from(root);
         let fort_siege = FortSiegeConfig::load_from(root);
+        let siege = SiegeConfig::load_from(root);
         let screen_welcome_message = ScreenWelcomeMessageConfig::load_from(root);
         let custom_depositable_items = CustomDepositableItemsConfig::load_from(root);
         let npc_stat_multipliers = NpcStatMultipliersConfig::load_from(root);
@@ -467,6 +473,7 @@ impl Config {
             cancel_return,
             class_balance,
             fort_siege,
+            siege,
             screen_welcome_message,
             custom_depositable_items,
             npc_stat_multipliers,
@@ -549,6 +556,7 @@ impl Config {
             cancel_return: self.cancel_return.clone(),
             class_balance: self.class_balance.clone(),
             fort_siege: self.fort_siege.clone(),
+            siege: self.siege.clone(),
             screen_welcome_message: self.screen_welcome_message.clone(),
             custom_depositable_items: self.custom_depositable_items.clone(),
             npc_stat_multipliers: self.npc_stat_multipliers.clone(),

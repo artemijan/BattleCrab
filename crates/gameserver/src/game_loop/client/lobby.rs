@@ -1086,6 +1086,12 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32, body: &[u8])
     session.send(ew::item_deletion_info(
         &world.long_time_events.item_deletion_dates,
     ));
+    // `SiegeManager.sendSiegeInfo(player)`.
+    for pkt in
+        crate::game_loop::siege::castle_war::siege_hud_infos(world, commons::util::now_millis())
+    {
+        session.send(pkt);
+    }
     session.send(ew::abnormal_status_update(
         &crate::model::components::skills::Buffs::default(),
         world.tick,

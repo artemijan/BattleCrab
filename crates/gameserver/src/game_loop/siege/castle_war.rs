@@ -576,6 +576,44 @@ pub(crate) fn handle_castle_info(world: &mut World, client_id: u32, body: &[u8])
     );
 }
 
+/// `MercenaryCastleWarCastleSiegeHudInfo(castleId)`: while the siege runs,
+/// the seconds to its start date plus `SiegeLength`; otherwise to its date.
+/// `None` for an unknown castle (Java writes nothing).
+pub(crate) fn siege_hud_info(world: &World, castle_id: i32, now: i64) -> Option<Vec<u8>> {
+    if !castle_exists(world, castle_id) {
+        return None;
+    }
+    let running = world
+        .sieges
+        .get(&castle_id)
+        .filter(|s| s.in_progress)
+        .map(|s| s.siege_date_at_start);
+    let seconds = match running {
+        Some(date) => (date + i64::from(world.cfg.siege.siege_length) * 60_000 - now) / 1000,
+        None => (effective_siege_millis(world, castle_id, now) - now) / 1000,
+    };
+    Some(server_packets::mercenary_castle_war_castle_siege_hud_info(
+        castle_id,
+        running.is_some(),
+        seconds as i32,
+    ))
+}
+
+/// `SiegeManager.sendSiegeInfo(player)`: the HUD of every castle whose
+/// siege starts within a day (`(int)` of the millis, as Java casts) or runs.
+pub(crate) fn siege_hud_infos(world: &World, now: i64) -> Vec<Vec<u8>> {
+    world
+        .castles
+        .iter()
+        .filter(|c| {
+            let diff = (effective_siege_millis(world, c.id, now) - now) as i32;
+            (diff > 0 && diff < 86_400_000)
+                || world.sieges.get(&c.id).is_some_and(|s| s.in_progress)
+        })
+        .filter_map(|c| siege_hud_info(world, c.id, now))
+        .collect()
+}
+
 /// `ExMercenaryCastleWarCastleSiegeHudInfo`: `MercenaryCastleWarCastleSiegeInfo`.
 pub(crate) fn handle_siege_hud_info(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(castle_id) = read_i32(body) else {

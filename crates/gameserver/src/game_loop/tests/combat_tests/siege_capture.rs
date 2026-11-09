@@ -201,8 +201,7 @@ fn siege_defenders_hold_awards_blood_alliance() {
     crate::game_loop::siege::end_siege(&mut world, 3);
 
     assert_eq!(
-        world.clans[&500].blood_alliance_count,
-        crate::game_loop::siege::BLOOD_ALLIANCE_REWARD,
+        world.clans[&500].blood_alliance_count, world.cfg.siege.blood_alliance_reward,
         "the defender was awarded the blood-alliance reward"
     );
     assert_eq!(

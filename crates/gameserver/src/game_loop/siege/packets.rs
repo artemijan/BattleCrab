@@ -392,6 +392,8 @@ pub(crate) fn handle_request_set_castle_siege_time(world: &mut World, client_id:
         time_registration_over: true,
         siege_time_registration_end: None,
     });
+    // `saveSiegeDate()` re-arms the info task for the chosen date.
+    super::start_info_task(world, castle_id, now);
 
     // "S1 has announced the next castle siege time." to everyone, then refresh.
     broadcast_sm(

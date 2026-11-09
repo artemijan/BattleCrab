@@ -241,6 +241,7 @@ mod shared_zone_tests;
 mod shop_stock_tests;
 mod shortcuts_tests;
 mod shuttles_tests;
+mod siege_config_tests;
 mod siege_registration_tests;
 mod siege_schedule_tests;
 mod skill_check_tests;

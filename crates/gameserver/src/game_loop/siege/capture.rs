@@ -42,19 +42,15 @@ pub(super) fn reopen_time_registration(world: &mut World, castle_id: i32) {
     });
 }
 
-/// `SiegeManager.getBloodAllianceReward()` — `Siege.ini BloodAllianceReward = 0`
-/// on this dist, so holding a castle awards nothing in Interlude Classic. Kept
-/// as the single knob: raising it lights up the whole [`increase_blood_alliance`]
-/// path without any other change.
-pub(crate) const BLOOD_ALLIANCE_REWARD: i32 = 0;
-
 /// Java `Clan.increaseBloodAllianceCount` — the owner held its castle through
 /// the siege, so bump (and persist) its blood-alliance count by the reward.
 pub(super) fn increase_blood_alliance(world: &mut World, clan_id: i32) {
+    // `SiegeManager.getBloodAllianceReward()` (`Siege.ini`, 0 on this dist).
+    let reward = world.cfg.siege.blood_alliance_reward;
     let Some(clan) = world.clans.get_mut(&clan_id) else {
         return;
     };
-    clan.blood_alliance_count += BLOOD_ALLIANCE_REWARD;
+    clan.blood_alliance_count += reward;
     let count = clan.blood_alliance_count;
     let _ = world
         .db

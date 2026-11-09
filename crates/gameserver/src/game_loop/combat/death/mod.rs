@@ -46,8 +46,8 @@ pub(crate) use progression::{
 };
 pub(crate) use restart::{
     TELEPORT_WATCHDOG_PERIOD, die_options, handle_appearing, handle_request_restart_point,
-    teleport_player, teleport_player_scattered, teleport_to_object, teleport_to_town,
-    teleport_watchdog_tick,
+    on_attacker_respawn, teleport_player, teleport_player_scattered, teleport_to_object,
+    teleport_to_town, teleport_watchdog_tick,
 };
 #[cfg(test)]
 pub(crate) use resurrect::do_revive_with;

@@ -48,6 +48,34 @@ pub(crate) fn schedule_all_at_boot(world: &mut World) {
         // siege would never fire. Stamp it once here, then let it age.
         set_next_siege_date(world, castle_id, now);
         arm_auto_task(world, castle_id, 0);
+        start_info_task(world, castle_id, now);
+    }
+}
+
+/// Java `Siege.startInfoTask()`: (re)arm the HUD broadcast for an hour
+/// before the castle's siege date, at once when that is already past.
+pub(crate) fn start_info_task(world: &mut World, castle_id: i32, now: i64) {
+    let date = effective_siege_millis(world, castle_id, now);
+    let Some(siege) = world.sieges.get_mut(&castle_id) else {
+        return;
+    };
+    siege.info_task_seq += 1;
+    let seq = siege.info_task_seq;
+    crate::game_loop::time::schedule_in_ms(
+        world,
+        (date - now - 3_600_000).max(0),
+        ScheduledTask::SiegeInfo { castle_id, seq },
+    );
+}
+
+/// The info task firing: `sendSiegeInfo(player, castleId)` for everyone.
+pub(crate) fn on_siege_info_task(world: &mut World, castle_id: i32, seq: u64) {
+    if world.sieges.get(&castle_id).map(|s| s.info_task_seq) != Some(seq) {
+        return;
+    }
+    let now = commons::util::now_millis();
+    if let Some(pkt) = super::castle_war::siege_hud_info(world, castle_id, now) {
+        world.broadcast_to_all_online(&pkt);
     }
 }
 
@@ -234,6 +262,9 @@ pub(crate) fn run_auto_task(world: &mut World, castle_id: i32, now: i64) {
         // Restart the chain for the next cycle. It re-reads, so this one call
         // covers both the fixed schedule and any hour the owner picks later.
         arm_auto_task(world, castle_id, 0);
+        // Java re-arms the info task from `endSiege`'s `startAutoTask`; the
+        // port stamps the next date here, so it arms for that date here.
+        start_info_task(world, castle_id, now);
     }
 }
 

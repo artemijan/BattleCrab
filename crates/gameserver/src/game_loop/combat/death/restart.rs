@@ -24,19 +24,17 @@ use crate::world::World;
 /// castle restart in a siege the clan isn't in, any fortress) does nothing.
 /// Types 6 and 7 do nothing. Not ported: type 5's GM and feather revive,
 /// which falls to the default arm here.
+///
+/// An attacker of a siege running where the player lies waits Siege.ini's
+/// `AttackerRespawn` (Java's `DeathTask`). Kept from Java: the delayed
+/// `portPlayer` doesn't check again that the player is still dead.
 pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, body: &[u8]) {
-    use crate::game_loop::space::map_region::{TeleportWhereType as Where, tele_to_location};
-    use crate::game_loop::space::timed_hunting::current_zone;
     let Some(pkt) = cp::combat::RequestRestartPoint::read(body) else {
         return;
     };
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
-    let Some(player) = world.objects.get_component::<Player>(&object_id) else {
-        return;
-    };
-    let jailed = player.jailed;
     if !world
         .objects
         .get_component::<Vitals>(&object_id)
@@ -44,8 +42,64 @@ pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, bo
     {
         return;
     }
+    let attacker_here = world
+        .objects
+        .get_component::<Position>(&object_id)
+        .and_then(|p| world.data.zone_data.siege_castle_at(p.x, p.y, p.z))
+        .filter(|id| world.sieges.get(id).is_some_and(|s| s.in_progress))
+        .zip(clan_of(world, object_id))
+        .is_some_and(|(castle_id, clan_id)| {
+            crate::game_loop::space::map_region::siege_role(world, castle_id, clan_id).1
+        });
+    let delay = world.cfg.siege.attacker_respawn_delay;
+    if attacker_here && delay > 0 {
+        crate::game_loop::time::schedule_in_ms(
+            world,
+            i64::from(delay),
+            crate::scheduler::ScheduledTask::AttackerRespawn {
+                object_id,
+                point_type: pkt.point_type,
+                res_item_id: pkt.res_item_id,
+            },
+        );
+        helpers::send_message(
+            world,
+            client_id,
+            &format!("You will be re-spawned in {} seconds", delay / 1000),
+        );
+        return;
+    }
+    port_player(world, client_id, object_id, pkt.point_type, pkt.res_item_id);
+}
+
+/// Java's `DeathTask` firing: the attacker's delayed `portPlayer`.
+pub(crate) fn on_attacker_respawn(
+    world: &mut World,
+    object_id: i32,
+    point_type: i32,
+    res_item_id: i32,
+) {
+    if let Some(client_id) = world.clients.client_of_player(object_id) {
+        port_player(world, client_id, object_id, point_type, res_item_id);
+    }
+}
+
+/// Java `RequestRestartPoint.portPlayer`.
+fn port_player(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    point_type: i32,
+    res_item_id: i32,
+) {
+    use crate::game_loop::space::map_region::{TeleportWhereType as Where, tele_to_location};
+    use crate::game_loop::space::timed_hunting::current_zone;
+    let Some(player) = world.objects.get_component::<Player>(&object_id) else {
+        return;
+    };
+    let jailed = player.jailed;
     let clan = clan_of(world, object_id);
-    let mut point_type = if jailed { 27 } else { pkt.point_type };
+    let mut point_type = if jailed { 27 } else { point_type };
     // The paid resurrection's location, carried into case 25.
     let mut preset = None;
     // Case 9 has no `break` of its own: with the resurrection by payment on,
@@ -54,13 +108,8 @@ pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, bo
     if point_type == 9 {
         if world.cfg.resurrect_by_payment.enabled {
             let town = tele_to_location(world, object_id, Where::Town);
-            match super::payment::restart_by_payment(
-                world,
-                client_id,
-                object_id,
-                pkt.res_item_id,
-                town,
-            ) {
+            match super::payment::restart_by_payment(world, client_id, object_id, res_item_id, town)
+            {
                 super::payment::PaidRestart::Stop => return,
                 super::payment::PaidRestart::Town(town) => {
                     if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {

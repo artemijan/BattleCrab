@@ -81,8 +81,6 @@ pub(crate) fn killed_control_tower(world: &mut World, npc_oid: i32) {
     }
 }
 
-/// Siege.ini `MaxFlags` (dist default) — HQ flags a clan may plant at once.
-const FLAG_MAX_COUNT: i32 = 1;
 /// Java `HeadquarterCreate.HQ_NPC_ID` — the "Headquarters" siege flag NPC.
 const HQ_NPC_ID: i32 = 35062;
 
@@ -143,7 +141,7 @@ pub(crate) fn place_siege_flag(world: &mut World, player_oid: i32, advanced: boo
                 && s.clans
                     .iter()
                     .any(|c| c.clan_id == clan_id && c.kind == SiegeClanType::Attacker)
-                && s.flag_count(clan_id) < FLAG_MAX_COUNT // getNumFlags < MaxFlags
+                && s.flag_count(clan_id) < world.cfg.siege.max_flags // getNumFlags < MaxFlags
         }),
         FlagSiege::Fort => world.orc_fortress.as_ref().is_some_and(|f| {
             f.in_progress

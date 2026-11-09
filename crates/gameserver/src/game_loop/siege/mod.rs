@@ -52,7 +52,6 @@ pub(crate) use battlefield::{
     killed_siege_flag, on_siege_flag_damaged, place_siege_flag,
 };
 #[cfg(test)]
-pub(crate) use capture::BLOOD_ALLIANCE_REWARD;
 #[cfg(test)]
 pub(crate) use capture::spawn_towers_for_test;
 pub(crate) use capture::{capture, set_show_npc_crest};
@@ -76,10 +75,10 @@ pub(crate) use registration::{
 #[cfg(test)]
 pub(crate) use schedule::run_auto_task;
 use schedule::{can_pick_siege_time, effective_siege_millis};
-pub(crate) use schedule::{handle_scheduled_siege_start, next_siege_millis, schedule_all_at_boot};
-
-/// `SiegeManager.getSiegeLength()` — `SiegeLength = 120` (minutes) in Siege.ini.
-const SIEGE_LENGTH_MIN: i32 = 120;
+pub(crate) use schedule::{
+    handle_scheduled_siege_start, next_siege_millis, on_siege_info_task, schedule_all_at_boot,
+    start_info_task,
+};
 
 /// `Siege.startSiege` (lifecycle slice). Called only with a registered attacker
 /// (the admin path guards that).
@@ -101,10 +100,13 @@ pub(crate) fn start_siege(world: &mut World, castle_id: i32) {
     // The castle owner at start — `endSiege` compares against it (Java
     // `_firstOwnerClanId = _castle.getOwnerId()`).
     let first_owner = owner_clan_id(world, castle_id);
+    let now = commons::util::now_millis();
+    let siege_date = effective_siege_millis(world, castle_id, now);
     match world.sieges.get_mut(&castle_id) {
         Some(siege) if !siege.in_progress => {
             siege.in_progress = true;
             siege.first_owner_clan_id = first_owner;
+            siege.siege_date_at_start = siege_date;
         }
         _ => return, // unknown castle or already in progress
     }
@@ -118,9 +120,15 @@ pub(crate) fn start_siege(world: &mut World, castle_id: i32) {
     // "The <castle> siege has started." + the siege sound, to everyone.
     broadcast_sm(world, sm_ids::THE_S1_SIEGE_HAS_STARTED, castle_id);
     world.broadcast_to_all_online(&server_packets::play_sound("systemmsg_eu.17"));
+    // `SiegeManager.sendSiegeInfo(player)` for every player.
+    let hud = castle_war::siege_hud_infos(world, now);
+    for pkt in &hud {
+        world.broadcast_to_all_online(pkt);
+    }
 
     // Auto-end after the siege length (Java `ScheduleEndSiegeTask`).
-    let fire_at = world.tick + ms_to_ticks(SIEGE_LENGTH_MIN * 60 * 1000);
+    // `_siegeEndDate.add(MINUTE, getSiegeLength())`.
+    let fire_at = world.tick + ms_to_ticks(i64::from(world.cfg.siege.siege_length) * 60 * 1000);
     world
         .scheduler
         .schedule(fire_at, ScheduledTask::SiegeEnd { castle_id });
@@ -133,6 +141,12 @@ pub(crate) fn start_siege(world: &mut World, castle_id: i32) {
 
     // `_castle.spawnDoor()` — close the castle gates at full HP for the battle.
     spawn_castle_doors(world, castle_id, false);
+    // `spawnRelic()`: the castle's `Siege.ini` relic; Java's lookup throws
+    // for a castle without one, and the catch logs it.
+    match world.cfg.siege.relics.get(&castle_id).cloned() {
+        Some(relic) => spawn_siege_npcs(world, castle_id, &[relic]),
+        None => tracing::warn!("Siege: Cannot spawn Relic! (castle {castle_id})"),
+    }
     // `spawnControlTower()` / `spawnFlameTower()` + `spawnSiegeGuard()`.
     let towers = world
         .data

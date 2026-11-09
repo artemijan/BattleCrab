@@ -6531,10 +6531,33 @@ re-runs the census line it closes):
        loaded.
      - `Interface.ini` drives Java's Swing GUI and the account tools; the
        port has no GUI, so it is not loaded.
-   - Next: 10a-5, `Siege.ini`'s scalar keys (the castle siege still uses
-     constants for `SiegeCycle`, `SiegeLength`, `MaxFlags`,
-     `SiegeClanMinLevel`, `Attacker/DefenderMaxClans`, `AttackerRespawn`,
-     `BloodAllianceReward`, `Relic`); then 10a-6 `Custom/Timeline.ini`
+   - 10a-5. Done (E13.10a-5, 2026-11-09): `Siege.ini` (`config::siege`).
+     `SiegeLength` (60 in the dist, was 120), `MaxFlags`,
+     `SiegeClanMinLevel` (3 in the dist, was 5; registration and the clan
+     siege skills), `Attacker/DefenderMaxClans` and `BloodAllianceReward`
+     replace the constants. `startSiege` spawns the castle's `Relic`
+     (Giran 36792, Aden 36793) before the towers; other castles log Java's
+     "Cannot spawn Relic!".
+     - `MercenaryCastleWarCastleSiegeHudInfo` (0xFE 0x238), sent as
+       `SiegeManager.sendSiegeInfo`. At enter world it goes out for each
+       castle whose siege starts within a day or runs. At siege start it
+       goes to everyone. `startInfoTask` sends it an hour before the date
+       and is re-armed at boot, at the date roll and when the owner picks
+       the hour; a re-arm supersedes the old task, as Java's `cancel`
+       does. While the siege runs, the countdown uses the date it started
+       under (`Siege.siege_date_at_start`), since the port rolls
+       `castle.siege_date` at start and Java rolls it at the end.
+     - `AttackerRespawn`: a dead attacker in a running siege's zone waits
+       the delay (Java's `DeathTask`), with "You will be re-spawned in N
+       seconds" when it is above 0. `portPlayer` is split out of
+       `handle_request_restart_point`. Kept from Java: the delayed restart
+       doesn't check again that the player is dead.
+     - `SiegeCycle` is loaded; Java's `setNextSiegeDate` (the two-week
+       cycle with `maxConcurrent`) is the next batch, since the port still
+       takes dates from `SiegeSchedule.xml` slots.
+   - Next: 10a-5b, re-port `Siege.setNextSiegeDate`/`correctSiegeDateTime`
+     (`SiegeCycle`, the per-day concurrency cap) over the
+     `SiegeSchedule.xml` slots; then 10a-6 `Custom/Timeline.ini`
      (`TimelineManager` and its web server, on by default).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,

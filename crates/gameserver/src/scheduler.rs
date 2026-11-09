@@ -888,6 +888,19 @@ pub enum ScheduledTask {
     SiegeStart {
         castle_id: i32,
     },
+    /// `Siege._scheduledSiegeInfoTask`: an hour before the siege, every
+    /// player gets the castle's HUD info. `seq` is the arming generation.
+    SiegeInfo {
+        castle_id: i32,
+        seq: u64,
+    },
+    /// `RequestRestartPoint.DeathTask`: a siege attacker's restart after
+    /// Siege.ini's `AttackerRespawn`.
+    AttackerRespawn {
+        object_id: i32,
+        point_type: i32,
+        res_item_id: i32,
+    },
     /// The castle-manor daily mode change (`CastleManorManager.changeMode`):
     /// advances APPROVED → MAINTENANCE → MODIFIABLE → APPROVED on the wall
     /// clock, rolls the production/procure period, and re-arms the next change.

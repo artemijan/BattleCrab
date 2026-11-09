@@ -690,6 +690,21 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::SiegeStart { castle_id } => {
                 siege::handle_scheduled_siege_start(world, castle_id);
             }
+            ScheduledTask::SiegeInfo { castle_id, seq } => {
+                siege::on_siege_info_task(world, castle_id, seq);
+            }
+            ScheduledTask::AttackerRespawn {
+                object_id,
+                point_type,
+                res_item_id,
+            } => {
+                crate::game_loop::combat::death::on_attacker_respawn(
+                    world,
+                    object_id,
+                    point_type,
+                    res_item_id,
+                );
+            }
             ScheduledTask::ManorModeChange => {
                 manor::advance_manor_mode(world);
             }

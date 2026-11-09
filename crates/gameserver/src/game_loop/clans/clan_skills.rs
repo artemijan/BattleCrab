@@ -216,10 +216,6 @@ pub(crate) fn apply_clan_skills_to_member(world: &mut World, clan_id: i32, membe
     }
 }
 
-/// Java `SiegeManager.getSiegeClanMinLevel()` (siege.config default): a clan
-/// leader gets the siege/leader skills once the clan reaches this level.
-const SIEGE_CLAN_MIN_LEVEL: i32 = 5;
-
 /// Port of `SiegeManager.addSiegeSkills` — the clan-leader-only skills the
 /// client files under the "Clan" skill tab: Imprint of Light/Darkness and Build
 /// Headquarters, plus the two Outpost skills once the clan owns a castle. Java
@@ -237,7 +233,7 @@ pub(crate) fn apply_siege_skills_to_leader(world: &mut World, clan_id: i32, memb
     let Some(clan) = world.clans.get(&clan_id) else {
         return;
     };
-    if clan.leader_id != member_oid || clan.level < SIEGE_CLAN_MIN_LEVEL {
+    if clan.leader_id != member_oid || clan.level < world.cfg.siege.siege_clan_min_level {
         return;
     }
     for id in siege_skill_ids(clan.castle_id > 0) {
@@ -405,7 +401,7 @@ pub(crate) fn set_new_leader(world: &mut World, clan_id: i32, new_leader: i32) {
         {
             crate::game_loop::admin::mounts::dismount(world, old_leader);
         }
-        if clan_level >= SIEGE_CLAN_MIN_LEVEL {
+        if clan_level >= world.cfg.siege.siege_clan_min_level {
             remove_siege_skills(world, clan_id, old_leader);
         }
         if let Some(p) = world.objects.get_component_mut::<Player>(&old_leader) {
@@ -458,7 +454,7 @@ pub(crate) fn set_new_leader(world: &mut World, clan_id: i32, new_leader: i32) {
             p.pledge_class = pledge_class;
             p.clan_privs = crate::model::clan::ALL_CLAN_PRIVILEGES;
         }
-        if clan_level >= SIEGE_CLAN_MIN_LEVEL {
+        if clan_level >= world.cfg.siege.siege_clan_min_level {
             apply_siege_skills_to_leader(world, clan_id, new_leader);
         }
         crate::game_loop::character::player_info::broadcast_user_info(world, new_leader);

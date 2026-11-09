@@ -6,11 +6,6 @@ use super::owner_clan_id_opt;
 use crate::db::DbCommand;
 use crate::model::siege::SiegeClanType;
 use crate::world::World;
-/// `dist/game/config/Siege.ini` (Interlude): a clan must be at least level 3,
-/// and each side holds up to 500 clans.
-const SIEGE_CLAN_MIN_LEVEL: i32 = 3;
-const ATTACKER_MAX_CLANS: usize = 500;
-const DEFENDER_MAX_CLANS: usize = 500;
 /// Java closes registration 24 h before the siege (`getSiegeDate - 86400000`).
 const REGISTRATION_CLOSE_BEFORE_MS: i64 = 86_400_000;
 
@@ -127,7 +122,7 @@ pub(crate) fn check_can_register(
     if world
         .clans
         .get(&clan_id)
-        .is_none_or(|c| c.level < SIEGE_CLAN_MIN_LEVEL)
+        .is_none_or(|c| c.level < world.cfg.siege.siege_clan_min_level)
     {
         return RegisterOutcome::ClanTooLow;
     }
@@ -150,10 +145,10 @@ pub(crate) fn check_can_register(
 
     let (attackers, defenders) = side_counts(world, castle_id);
     if attacker {
-        if attackers >= ATTACKER_MAX_CLANS {
+        if attackers as i64 >= i64::from(world.cfg.siege.attacker_max_clans) {
             return RegisterOutcome::AttackerSideFull;
         }
-    } else if defenders >= DEFENDER_MAX_CLANS {
+    } else if defenders as i64 >= i64::from(world.cfg.siege.defender_max_clans) {
         return RegisterOutcome::DefenderSideFull;
     }
 
@@ -225,9 +220,9 @@ pub(crate) fn save_siege_clan(
     super::castle_war::release_members(world, clan_id);
     let (attackers, defenders) = side_counts(world, castle_id);
     let full = if kind == SiegeClanType::Attacker {
-        attackers >= ATTACKER_MAX_CLANS
+        attackers as i64 >= i64::from(world.cfg.siege.attacker_max_clans)
     } else {
-        defenders >= DEFENDER_MAX_CLANS
+        defenders as i64 >= i64::from(world.cfg.siege.defender_max_clans)
     };
     if full {
         return;
