@@ -7377,6 +7377,36 @@ re-runs the census line it closes):
        `the_hall_decorations_follow_its_functions`.
      - Next: 10c-6, the reachability checks (airships, `ShowXMasSeal`,
        `ShopPreviewList`, `ExBalthusEventJackpotUser`).
+   - 10c-6. Done (E13.10c-6, 2026-11-09), documentation only. The census
+     closes. Re-run, it lists 32 of Java's 706 sent opcodes as unwritten
+     (it was 53); the port writes 685. Each of the 32 is accounted for:
+     - Written, but in a form the census does not match (raw opcode
+       literals): `InventoryUpdate` (0x21, `inventory_update_changes`),
+       `ExUserInfoAddPDefend`/`MDefend` (`ex_user_info_add_defend`).
+     - Unreachable on this dist, settled here:
+       - The airships (`ExAirShipInfo`, `ExGetOn`/`OffAirShip`,
+         `ExMoveToLocationAirShip`, `ExStopMoveAirShip`,
+         `ExMoveToLocationInAirShip`, `ExAirShipTeleportList`): nothing calls
+         `AirShipManager.getNewAirShip`, so no airship exists. Only
+         `AirshipAction` and the move requests reach the manager, and both
+         need the player aboard one.
+       - `ShowXMasSeal`: no item names the `SpecialXMas` handler.
+       - `ShopPreviewList`: no html links the `Wear` bypass.
+       - `ExBalthusEventJackpotUser`: sent only when the hourly roll has
+         winners, and nothing adds a participant (see `events::balthus`).
+     - Unreachable, settled in earlier batches:
+       - `ServerObjectInfo`, `ExShowChannelingEffect` (10c-4),
+         `ExNeedToChangeName` (10c-5b), `VehicleStarted` (10c-5e).
+       - The commission's 8 (3p: no `CommissionManager` NPC).
+       - `ExAttributeEnchantResult`, `ExChooseInventoryAttributeItem`,
+         `ExChangeAttributeItemList` (3k/3l: no item uses the
+         `EnchantAttribute` or `ChangeAttributeCrystal` handlers, and
+         `RequestExEnchantItemAttribute` returns at once).
+       - `ApplyVariationOption` (3af: no `VariationRequest` ever exists).
+       - `ExMentorAdd` (3r: `ConfirmMenteeAdd.validate` is false).
+       - `ExAlchemySkillList`, `ExShowUpgradeSystemNormal` (GameAssistant).
+     - Next: 10f, `Clan.skillsStatus` (clan skills off while reputation is
+       negative), the gap 10c-5c found; then 10g, the red-test triage.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,
