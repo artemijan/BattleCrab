@@ -16,7 +16,7 @@ use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::helpers::{send_sm_bare_to_client, send_sm_to_client};
 use crate::game_loop::items;
 use crate::model;
-use crate::model::inventory::Inventory;
+use crate::model::inventory::{Inventory, ItemChange, ItemInstance};
 use crate::network::server_packets;
 use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
@@ -225,10 +225,12 @@ pub(crate) fn remove_inventory_item_change(
         .and_then(|inv| inv.remove_by_object_id(item_object_id, count))
 }
 
-/// Hand `receiver` a fresh instance of an item that changed hands, preserving
-/// its enchant. The receiving half of every player-to-player transfer (trade,
-/// private sell store, private buy store): the sender's instance is removed and
-/// the receiver gets a newly-allocated object id, never the sender's.
+/// Hand `receiver` an item that changed hands. The receiving half of every
+/// player-to-player transfer (trade, private sell store, private buy store):
+/// `taken` is the sender's removal. A whole item moves as it is
+/// (`ItemContainer.transferItem`), lifetime, augment and attributes with it;
+/// a split stack is a new item preserving the enchant. Either way the receiver
+/// gets a newly-allocated object id, never the sender's.
 ///
 /// A no-op when object ids are exhausted or `receiver` holds no inventory.
 ///
@@ -237,6 +239,7 @@ pub(crate) fn remove_inventory_item_change(
 pub(crate) fn give_transferred_item(
     world: &mut World,
     receiver: i32,
+    taken: Option<&ItemChange>,
     item_id: i32,
     count: i64,
     enchant: i32,
@@ -244,7 +247,20 @@ pub(crate) fn give_transferred_item(
     if let Some(new_oid) = world.alloc_object_id()
         && let Some(inv) = world.objects.get_component_mut::<Inventory>(&receiver)
     {
-        inv.insert_instance(&world.data.item_data, new_oid, item_id, count, enchant, -1);
+        match taken {
+            Some(ItemChange::Removed(whole)) => {
+                inv.restore_instance(
+                    &world.data.item_data,
+                    ItemInstance {
+                        object_id: new_oid,
+                        ..*whole
+                    },
+                );
+            }
+            _ => {
+                inv.insert_instance(&world.data.item_data, new_oid, item_id, count, enchant, -1);
+            }
+        }
     }
 }
 

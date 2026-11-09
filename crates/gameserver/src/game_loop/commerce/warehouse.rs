@@ -540,12 +540,20 @@ fn apply_move(
     dst_oid: i32,
     deposit: bool,
 ) {
-    if deposit {
-        inv.remove_by_object_id(obj_id, move_count);
-        container.insert_instance(catalog, dst_oid, item_id, move_count, enchant, mana);
+    let (src, dst) = if deposit {
+        (inv, container)
     } else {
-        container.remove_by_object_id(obj_id, move_count);
-        inv.insert_instance(catalog, dst_oid, item_id, move_count, enchant, mana);
+        (container, inv)
+    };
+    // `ItemContainer.transferItem`: the whole item moves as it is (its
+    // augment, attributes, soul crystals and lifetime with it); only a split
+    // stack creates a new item at the destination.
+    match src.remove_by_object_id(obj_id, move_count) {
+        Some(crate::model::inventory::ItemChange::Removed(mut moved)) => {
+            moved.object_id = dst_oid;
+            dst.restore_instance(catalog, moved);
+        }
+        _ => dst.insert_instance(catalog, dst_oid, item_id, move_count, enchant, mana),
     }
 }
 

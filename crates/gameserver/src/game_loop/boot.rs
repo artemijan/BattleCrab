@@ -73,6 +73,8 @@ pub(super) fn boot(world: &mut World) {
     // `Script.onLoad`: the scripts that build their world at load (the shared
     // hunting zones' permanent instances).
     crate::game_loop::quests::dispatch::notify_load(world);
+    // `ItemLifeTimeTaskManager`'s 1 s sweep.
+    crate::game_loop::items::item_lifetime::start(world);
     // Java `CreatureSeeTaskManager`: the 1 s creature-see scan behind
     // `addCreatureSeeId` (G22). Armed once; the sweep re-arms itself.
     world

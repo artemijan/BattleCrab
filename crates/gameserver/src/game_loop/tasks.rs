@@ -664,6 +664,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::HuntPassSayhaEnd { object_id, seq } => {
                 crate::game_loop::character::hunt_pass::handle_sayha_end(world, object_id, seq);
             }
+            ScheduledTask::ItemLifeTimeSweep => {
+                crate::game_loop::items::item_lifetime::handle_sweep(world);
+            }
             ScheduledTask::DamageMeterPush => {
                 crate::game_loop::upkeep::damage_meter::handle_push(world);
             }

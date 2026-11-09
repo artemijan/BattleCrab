@@ -6328,8 +6328,41 @@ re-runs the census line it closes):
        The select's `reloadEquippedItems` is not modelled (the user info is
        resent instead).
      - 0x2D6 answers 100% for a known upgrade, as Java.
-   - Next: 4, the item systems' remaining parts (attribute, compound,
-     blessing, equipment upgrade).
+   - The request census re-run (2026-11-09): the dispatch names all 460 of
+     Java's Ex handlers, and the main requests were at 0 since 3b. Batch 3
+     is complete.
+   - Batches 4–9 below were listed before the request census, and batch 3
+     ported most of what they name (attribute with `ReleaseAttribute` and
+     `AdminElement`, compound, variation, blessing, both equipment
+     upgrades, multi-enchant, auto peel, prob lists, commission, dual
+     inventory, SP extract, mentoring, surveillance, second password,
+     mercenaries, fortress info, prime shop, character styles, shuttles and
+     airships). They now run as a sweep of what is still missing: the Java
+     managers and data tables, and the SKIP markers whose reasons came from
+     the Interlude dist.
+   - 4a. Done (E13.4a, 2026-11-09): item lifetime and the stale SKIP markers.
+     - The manager census (`managers`, `taskmanagers`, `data`, `cache`,
+       `mechanics` class names against the port and this PLAN) left
+       `ItemLifeTimeTaskManager` and `SpawnGroupTaskManager` (next), besides
+       framework classes (event holders, the old `Condition*` family,
+       holders) and `DatabaseIdManager` (the id pool).
+     - Time-limited items (`game_loop::items::item_lifetime`): 746 Essence
+       items declare a `time`. `ItemInstance.time` is Java's `_time` (epoch
+       millis, i64 like the column), stamped at creation; the item packets
+       write the remaining seconds or -9999; a 1 s sweep and the enter world
+       check end them (`endOfLife`: unequip, destroy, SM 6153); the warehouse
+       too. Death drop, crystallize and refine read the instance.
+     - Whole items now move as they are through the warehouse, freight,
+       trades, both private stores and mail: they kept only id, count,
+       enchant and mana, and so lost augment, attributes, soul crystals and
+       now the expiry. A split stack is still a new item, as `createItem`.
+     - The refine check gains Java's hero and common refusals; no Essence
+       item is `is_pvp`.
+     - `OpenDoor`'s fort half (`door.getFort() != null`) is ported through
+       `fort_of_door`. The `nextAction` CAST and NPC instant-cast markers
+       were re-censused on Essence (no CAST, 19 instant skills in no NPC or
+       pet list) and still hold.
+   - Next: 4b, `SpawnGroupTaskManager`, then the remaining batch 5–9 names.
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

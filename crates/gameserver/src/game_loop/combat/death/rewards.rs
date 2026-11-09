@@ -1364,7 +1364,7 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
     // rides along because `isShadowItem()` is a property of the **instance**
     // (Java `Item._mana >= 0`), not of the template — two copies of the same
     // item id can differ.
-    let candidates: Vec<(i32, i32, i64, i32, i32, bool)> = world
+    let candidates: Vec<(i32, i32, bool, i32, bool)> = world
         .objects
         .get_component::<crate::model::inventory::Inventory>(&victim_oid)
         .map(|inv| {
@@ -1374,8 +1374,8 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
                     (
                         i.object_id,
                         i.item_id,
-                        i.count,
-                        i.enchant_level,
+                        // `isTimeLimitedItem`, per instance.
+                        i.is_time_limited(),
                         i.mana_left,
                         // `isDropable`, per instance: the victim is dead, so a
                         // sealed item drops with negative reputation.
@@ -1404,7 +1404,7 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
     };
     let mut dropped = 0;
     let mut dropped_equipped = false;
-    for (obj_id, item_id, _count, _enchant, mana_left, dropable) in candidates {
+    for (obj_id, item_id, time_limited, mana_left, dropable) in candidates {
         let Some(t) = world.data.item_data.get(item_id) else {
             continue;
         };
@@ -1424,7 +1424,7 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
             || t.is_quest_item
             || t.type2 == item_data::TYPE2_QUEST
             || !dropable
-            || t.is_time_limited()
+            || time_limited
             || crate::game_loop::items::item_mana::is_shadow_item(mana_left)
             // `PVP.ini`'s two lists (`KARMA_LIST_NONDROPPABLE_ITEMS` and its
             // pet twin): 30 ids a PK never scatters — adena, the hero

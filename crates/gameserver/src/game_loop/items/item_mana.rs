@@ -234,8 +234,8 @@ pub(crate) fn on_item_equipped(world: &mut World, player_oid: i32, item_oid: i32
 
 /// `EnterWorld.runImpl`'s inventory sweep: "if (item.isShadowItem() &&
 /// item.isEquipped()) item.decreaseMana(false)" — one point for the login, and
-/// the beat starts from there. (Java's `isTimeLimitedItem` half of the same
-/// loop is still unported; see `ItemTemplate.time`.)
+/// the beat starts from there. The `isTimeLimitedItem` half of the same loop
+/// is [`super::item_lifetime::on_enter_world`], run just before.
 pub(crate) fn on_enter_world(world: &mut World, player_oid: i32) {
     let worn: Vec<i32> = world
         .objects

@@ -17,7 +17,7 @@ fn within_reach_2d(world: &World, a: i32, b: i32) -> bool {
 
 /// `Door.getFort()`: the fortress whose siege zone holds the door. Essence
 /// has one fortress, the Orc Fortress.
-fn fort_of_door(world: &World, door_oid: i32) -> Option<&crate::model::fort::Fort> {
+pub(crate) fn fort_of_door(world: &World, door_oid: i32) -> Option<&crate::model::fort::Fort> {
     let (x, y, z) = crate::geo::distance::position_of(world, door_oid)?;
     world
         .orc_fortress

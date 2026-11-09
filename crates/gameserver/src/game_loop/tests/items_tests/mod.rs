@@ -9,6 +9,7 @@ mod equip;
 mod equipment_upgrade;
 mod granting;
 mod ground;
+mod item_lifetime;
 mod item_reuse;
 mod item_skills;
 mod lists;

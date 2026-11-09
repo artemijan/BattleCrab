@@ -1366,9 +1366,11 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32, body: &[u8])
     }
     // `PcCafePointsManager.run(player)` — arm the retail-like PA-point timer.
     crate::game_loop::character::pc_cafe::on_enter_world(world, object_id);
-    // Java `EnterWorld`'s inventory sweep: every *worn* shadow item spends a
+    // Java `EnterWorld`'s inventory sweep: an expired time-limited item ends
+    // (the warehouse's too), and every *worn* shadow item spends a
     // point of mana on login and re-arms its 60 s beat, so a shadow weapon
     // can't be parked at the character screen to make it last forever.
+    crate::game_loop::items::item_lifetime::on_enter_world(world, client_id, object_id);
     item_mana::on_enter_world(world, object_id);
 
     // Java `EnterWorld`: a character that logged out dead comes back dead —

@@ -455,9 +455,10 @@ fn transfer_side(world: &mut World, from: i32, to: i32) {
         if n <= 0 {
             continue;
         }
-        if let Some(inv) = world.objects.get_component_mut::<Inventory>(&from) {
-            inv.remove_by_object_id(line.object_id, n);
-        }
-        inventory::give_transferred_item(world, to, line.item_id, n, line.enchant);
+        let taken = world
+            .objects
+            .get_component_mut::<Inventory>(&from)
+            .and_then(|inv| inv.remove_by_object_id(line.object_id, n));
+        inventory::give_transferred_item(world, to, taken.as_ref(), line.item_id, n, line.enchant);
     }
 }

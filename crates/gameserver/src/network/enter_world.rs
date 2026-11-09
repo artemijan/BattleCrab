@@ -83,7 +83,12 @@ pub(crate) fn write_item_entry(
     w.write_i16(item.enchant_level as i16);
     w.write_i32(item.mana_left.max(0));
     w.write_u8(0); // protocol 270
-    w.write_i32(item.time);
+    // `ItemInfo`: the remaining seconds of a time-limited item, else -9999.
+    w.write_i32(if item.is_time_limited() {
+        ((item.time - commons::util::now_millis()) / 1000) as i32
+    } else {
+        -9999
+    });
     w.write_u8(1); // available
     w.write_i16(0); // locked
     if augmented {

@@ -18,7 +18,9 @@ pub struct ItemRow {
     pub custom_type1: i32,
     pub custom_type2: i32,
     pub mana_left: i32,
-    pub time: i32,
+    /// Java `Item._time`: the epoch millis a time-limited item expires at,
+    /// `-1` (or `0` on old rows) when permanent.
+    pub time: i64,
     /// Augmentation from `item_variations` (life stone id + three option ids);
     /// all `0` when unaugmented.
     pub augment_mineral: i32,

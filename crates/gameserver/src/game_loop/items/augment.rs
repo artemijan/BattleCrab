@@ -56,10 +56,15 @@ fn resolve_fee(
     // `AbstractRefinePacket.isValid`: a shadow item is refused outright — its
     // own description says so ("cannot … be granted functions besides
     // enchantment"), and the augment would evaporate with the item anyway.
-    if item_mana::is_shadow_item(target.mana_left) {
+    if item_mana::is_shadow_item(target.mana_left) || target.is_time_limited() {
         return None;
     }
     let template = world.data.item_data.get(target.item_id)?;
+    // The hero and common refusals; no Essence item is `is_pvp`, so the
+    // `ALT_ALLOW_AUGMENT_PVP_ITEMS` test has nothing to refuse.
+    if template.is_hero_item() || template.is_common() {
+        return None;
+    }
     if !matches!(template.kind, ItemKind::Weapon | ItemKind::Armor) {
         return None;
     }

@@ -20,6 +20,7 @@ mod etc_item;
 pub(crate) mod ground_items;
 mod handlers;
 pub(crate) mod item_auction;
+pub(crate) mod item_lifetime;
 pub(crate) mod item_mana;
 pub(crate) mod item_reuse;
 pub(crate) mod item_skills;

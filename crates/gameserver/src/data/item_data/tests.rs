@@ -126,7 +126,7 @@ fn parses_bound_item_trade_flags() {
     assert!(!bound.is_dropable(), "is_dropable=false in the XML");
     assert!(!bound.is_tradable(), "is_tradable=false in the XML");
     assert!(!bound.is_sellable, "is_sellable=false in the XML");
-    assert!(bound.is_time_limited(), "time=14400 makes it expire");
+    assert_eq!(bound.time, 14400, "time=14400 makes it expire");
     // Storing and destroying stay available: a private warehouse takes
     // untradable items, and nothing marks the box undestroyable.
     assert!(bound.is_depositable(true), "a private warehouse takes it");
@@ -139,7 +139,7 @@ fn parses_bound_item_trade_flags() {
     assert!(sword.is_tradable());
     assert!(sword.is_destroyable());
     assert!(sword.is_depositable(false));
-    assert!(!sword.is_time_limited());
+    assert_eq!(sword.time, -1);
 
     // Quest items are never depositable (Java forces the flag off).
     let quest = data

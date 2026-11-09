@@ -94,7 +94,7 @@ pub(crate) fn item_row_model(
         custom_type1: Set(Some(it.custom_type1)),
         custom_type2: Set(Some(it.custom_type2)),
         mana_left: Set(it.mana_left),
-        time: Set(it.time.into()),
+        time: Set(it.time),
         ..Default::default()
     }
 }

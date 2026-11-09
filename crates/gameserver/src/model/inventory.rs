@@ -299,7 +299,9 @@ pub struct ItemInstance {
     pub custom_type1: i32,
     pub custom_type2: i32,
     pub mana_left: i32,
-    pub time: i32,
+    /// Java `Item._time`: the epoch millis a time-limited item expires at;
+    /// `-1` when permanent. See [`crate::game_loop::items::item_lifetime`].
+    pub time: i64,
     /// Augmentation (Java `VariationInstance` on the item): the life stone
     /// ("mineral") id and the three rolled option ids (Essence adds the
     /// third). All `0` when unaugmented.
@@ -334,7 +336,21 @@ pub struct ItemInstance {
     pub elementals: Elementals,
 }
 
+/// The `Item` constructors' `_time`: `-1` for a permanent template, else now
+/// plus the template's minutes.
+fn life_time_end(catalog: &ItemData, item_id: i32) -> i64 {
+    match catalog.get(item_id).map_or(-1, |t| t.time) {
+        -1 => -1,
+        minutes => commons::util::now_millis() + i64::from(minutes) * 60 * 1000,
+    }
+}
+
 impl ItemInstance {
+    /// `Item.isTimeLimitedItem`: `_time > 0`.
+    pub fn is_time_limited(&self) -> bool {
+        self.time > 0
+    }
+
     fn new(object_id: i32, item_id: i32, count: i64) -> Self {
         Self {
             object_id,
@@ -344,7 +360,7 @@ impl ItemInstance {
             custom_type1: 0,
             custom_type2: 0,
             mana_left: -1,
-            time: 0,
+            time: -1,
             augment_mineral: 0,
             augment_option1: 0,
             augment_option2: 0,
@@ -861,6 +877,7 @@ impl Inventory {
         // on every freshly created instance — that (and only that) is what makes
         // an item a shadow item. `-1` for everything else.
         inst.mana_left = catalog.get(item_id).map_or(-1, |t| t.duration);
+        inst.time = life_time_end(catalog, item_id);
         self.items.push(inst);
         object_id
     }
@@ -946,6 +963,7 @@ impl Inventory {
         let mut inst = ItemInstance::new(object_id, item_id, count);
         inst.enchant_level = enchant;
         inst.mana_left = mana;
+        inst.time = life_time_end(catalog, item_id);
         self.items.push(inst);
     }
 

@@ -612,16 +612,14 @@ fn resume_action_after_cast(
         NextAction::Attack => {
             crate::game_loop::combat::resume_attack_intent(world, caster_oid, target_oid);
         }
-        // SKIP(off-chronicle): Java re-queues the same skill through the AI
+        // SKIP(unreachable): Java re-queues the same skill through the AI
         // intention queue (`AI_INTENTION_CAST`), which this port does not
         // have — and re-casting inline would loop rather than repeat.
         //
-        // It stays inert because nothing on this dist can reach it: exactly 11
-        // skills declare `<nextAction>CAST` (11011-11016, 15482-15484,
-        // 16355-16356, 19314 — Elemental Spike and friends), every one of them
-        // off-chronicle, and none appears in a skill tree or an NPC skill
-        // list. Building an intention queue for a branch no skill can enter
-        // would be scaffolding, not parity.
+        // It stays inert because nothing on this dist can reach it: every one
+        // of the Essence datapack's 250 `<nextAction>` is `ATTACK` (censused
+        // 2026-11-09). Building an intention queue for a branch no skill can
+        // enter would be scaffolding, not parity.
         NextAction::Cast | NextAction::None => {}
     }
 }

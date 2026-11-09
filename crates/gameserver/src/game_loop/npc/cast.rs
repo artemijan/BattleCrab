@@ -449,9 +449,9 @@ pub(crate) fn start_cast(world: &mut World, npc_oid: i32, target_oid: i32, skill
     //
     // SKIP(unreachable): Java skips the stop for an instant cast
     // (`SIMULTANEOUS` casting type, `abnormalInstant`, or `withoutAction`).
-    // Censused against the whole datapack: 57 skills carry one of those
-    // markers and **none** of them appears in any NPC's `<skillList>` (2159
-    // distinct ids) or in any datapack script's `getSkill(...)`. So the
+    // Censused against the Essence datapack (2026-11-09): 19 skills carry
+    // `abnormalInstant` or `withoutAction`, **none** of them is in an NPC's
+    // `<skillList>` or `PetSkillData`, and nothing casts `SIMULTANEOUS`. So the
     // unconditional stop is not merely exact for today's callers — there is no
     // data on this dist that can reach the other branch.
     super::ai::stop_npc(world, npc_oid);

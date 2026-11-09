@@ -89,7 +89,7 @@ fn held(world: &World, player: i32, item_oid: i32) -> Option<Held> {
         count: it.count,
         enchant: it.enchant_level,
         shadow: crate::game_loop::items::item_mana::is_shadow_item(it.mana_left),
-        time_limited: t.is_some_and(|t| t.is_time_limited()),
+        time_limited: it.is_time_limited(),
         hero: t.is_some_and(|t| t.is_hero_item()),
         augmented: inv.is_augmented(item_oid),
     })

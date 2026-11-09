@@ -856,6 +856,9 @@ pub enum ScheduledTask {
     },
     /// `DamageMeterManager.update`, every second: the open meters' push.
     DamageMeterPush,
+    /// `ItemLifeTimeTaskManager.run`, every second: the time-limited items'
+    /// end.
+    ItemLifeTimeSweep,
     /// `HuntPass.onSayhaEndTime`: the Season Pass sustention ran out; stale
     /// once `seq` moved on.
     HuntPassSayhaEnd {

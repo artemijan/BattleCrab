@@ -348,18 +348,27 @@ fn move_to_attachments(
     } else {
         object_id
     };
-    if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
-        inv.remove_by_object_id(object_id, moved);
-    }
+    let taken = world
+        .objects
+        .get_component_mut::<Inventory>(&player)
+        .and_then(|inv| inv.remove_by_object_id(object_id, moved));
     let catalog = &world.data.item_data;
-    world
-        .mail
-        .attachments
-        .entry(message_id)
-        .or_default()
+    let attachments = world.mail.attachments.entry(message_id).or_default();
+    match taken {
+        // `transferItem`: the whole item moves as it is.
+        Some(crate::model::inventory::ItemChange::Removed(whole)) => {
+            attachments.restore_instance(
+                catalog,
+                crate::model::inventory::ItemInstance {
+                    object_id: dst_oid,
+                    ..whole
+                },
+            );
+        }
         // `mana` -1: mail attachments demand tradability, which no shadow
         // item has.
-        .insert_instance(catalog, dst_oid, item_id, moved, enchant, -1);
+        _ => attachments.insert_instance(catalog, dst_oid, item_id, moved, enchant, -1),
+    }
 }
 
 /// `RequestPostItemFee` (0xD0:0x6D): `count`, then per item an id and a

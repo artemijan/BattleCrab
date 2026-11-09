@@ -1184,7 +1184,7 @@ pub(super) async fn item_rows(
                 custom_type1: r.custom_type1.unwrap_or(0),
                 custom_type2: r.custom_type2.unwrap_or(0),
                 mana_left: r.mana_left,
-                time: r.time as i32,
+                time: r.time,
                 augment_mineral,
                 augment_option1,
                 augment_option2,

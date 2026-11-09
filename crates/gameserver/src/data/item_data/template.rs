@@ -159,22 +159,10 @@ pub struct ItemTemplate {
     /// on `ItemTemplate` yields Java's permissive defaults (everything allowed)
     /// instead of `false` (everything forbidden).
     pub trade_flags: TradeFlags,
-    /// `<set name="time">` — lifetime in minutes for a time-limited item
-    /// (Java `ItemTemplate.getTime()`, `-1`/absent = permanent). Only the
-    /// "is this time-limited at all" question is modelled: expiry itself is not
-    /// ported yet, but Java's `Player.onDieDropItem` refuses to scatter such
-    /// items and that guard is honoured.
-    /// SKIP(off-chronicle): actual expiry (`Item.scheduleLifeTimeTask`) is not
-    /// ported, and this is a decision rather than a deferral. All **3230**
-    /// items on this dist declaring a positive `time` sit in the 10015-47923
-    /// band — every one post-Interlude content, the lowest being Prison Gate
-    /// Key (10015). Nothing reachable on this chronicle expires, so the timer
-    /// would be machinery with no consumer.
-    ///
-    /// Re-verified 2026-08-05 against the datapack, not against this prose:
-    /// 3230 items, lowest id exactly 10015, none below it. Re-run that check
-    /// before porting the timer — the claim is about the *data*, so new data
-    /// is what would overturn it.
+    /// `<set name="time">`: the lifetime in minutes of a time-limited item
+    /// (Java `ItemTemplate.getTime()`, `-1`/absent = permanent). A new
+    /// instance's expiry is stamped from it; see
+    /// [`crate::game_loop::items::item_lifetime`].
     pub time: i32,
     /// `<set name="duration">` — a **shadow item**'s starting mana, in
     /// minutes of wear (Java `ItemTemplate.getDuration()`, `-1`/absent =
@@ -385,12 +373,6 @@ impl ItemTemplate {
     /// require tradability.
     pub fn is_depositable(&self, private_warehouse: bool) -> bool {
         self.trade_flags.depositable && (private_warehouse || self.is_tradable())
-    }
-
-    /// `Item.isTimeLimitedItem` — the template declares a `time` lifetime, so
-    /// the item expires. Java refuses to scatter such items on death.
-    pub fn is_time_limited(&self) -> bool {
-        self.time > 0
     }
 
     /// What a merchant pays for one of these: half the reference price (Java

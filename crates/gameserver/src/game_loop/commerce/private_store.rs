@@ -331,11 +331,11 @@ pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
     // Move the items seller → buyer.
     let mut seller_changes = Vec::new();
     for &(obj_id, item_id, n, enchant, price) in &buys {
-        if let Some(change) = inventory::remove_inventory_item_change(world, seller, obj_id, n) {
+        let taken = inventory::remove_inventory_item_change(world, seller, obj_id, n);
+        inventory::give_transferred_item(world, buyer, taken.as_ref(), item_id, n, enchant);
+        if let Some(change) = taken {
             seller_changes.push(change);
         }
-        // Buyer gets a fresh instance preserving enchant.
-        inventory::give_transferred_item(world, buyer, item_id, n, enchant);
         // Java `TradeList.privateStoreBuy`: a package sale too counts as SELL.
         super::store_review::register_transaction(
             world,
@@ -843,16 +843,16 @@ pub(crate) fn handle_store_sell(world: &mut World, client_id: u32, body: &[u8]) 
     }
 
     for &(obj_id, item_id, n, price) in &sales {
-        if inventory::remove_inventory_item_change(world, seller, obj_id, n).is_none() {
+        let Some(taken) = inventory::remove_inventory_item_change(world, seller, obj_id, n) else {
             continue;
-        }
+        };
         let enchant = world
             .objects
             .get_component::<PrivateBuyStore>(&owner)
             .and_then(|s| s.items.iter().find(|w| w.item_id == item_id))
             .map(|w| w.enchant)
             .unwrap_or(0);
-        inventory::give_transferred_item(world, owner, item_id, n, enchant);
+        inventory::give_transferred_item(world, owner, Some(&taken), item_id, n, enchant);
         super::store_review::register_transaction(
             world,
             super::store_review::TRANSACTION_BUY,

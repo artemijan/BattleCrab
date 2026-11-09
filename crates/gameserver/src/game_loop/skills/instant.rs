@@ -907,19 +907,10 @@ pub(super) fn open_door(
         .door_data
         .get(door_id)
         .is_some_and(|t| t.open_method == crate::data::door_data::DoorOpenMethod::BySkill);
-    // Java also refuses when `door.getFort() != null`. This port
-    // has no fort system, so that half cannot be evaluated — and
-    // for the *skill* path it is vacuous on this dist anyway: none
-    // of the 34 `BY_SKILL` doors is a fort door (they are Cruma,
-    // Devil's Isle, the Water Garden, Rune ToH and the Four
-    // Sepulchers). It is **not** vacuous for an item-cast unlock,
-    // which skips the `BY_SKILL` gate entirely.
-    // SKIP(off-chronicle): the fort half of Java's gate. Fort sieges are an
-    // explicit scope-out for this build (docs/SCOPE.md), so "once forts
-    // exist" is not a milestone that can arrive — and the argument above
-    // already shows the skill path is vacuous here regardless: none of the 34
-    // `BY_SKILL` doors belongs to a fort.
-    if !openable_by_skill && !is_item {
+    // `(!isOpenableBySkill() && !_isItem) || getFort() != null`.
+    if (!openable_by_skill && !is_item)
+        || crate::game_loop::combat::object_click::fort_of_door(world, target_oid).is_some()
+    {
         effects::send_sm(world, caster_oid, sm_ids::THIS_DOOR_CANNOT_BE_UNLOCKED);
         return;
     }
