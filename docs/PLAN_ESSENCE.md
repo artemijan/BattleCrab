@@ -6777,7 +6777,24 @@ re-runs the census line it closes):
        Gatekeeper 34146, has its first talk taken by the `GateKeeper`
        script, which shows the owning clan no page (`bypass.rs` notes this),
        so no `FortManager` bypass is ever offered.
-     - Next: 10b-4.
+   - 10b-4. Done (E13.10b-4, 2026-11-09), documentation only.
+     - The VillageMaster `Subclass` command, its `SubClass*.htm` pages and
+       `AltSubclassEverywhere` are unreachable in Java: the only entry
+       buttons (`30109.htm`, `30685.htm`) are commented out, and bypass
+       validation drops a command no page offered. Noted in `bypass.rs`.
+   - 10b-5 grew into 10d: `OlympiadHideNames` hangs off the stadium zone
+     and the match packets, and the port's match runtime (`olympiad::
+     matches`, G25) is a simplification of Essence's. Java's
+     `OlympiadStadiumZone` is not even loaded.
+   - 10d, the olympiad match re-port: `OlympiadGameManager`,
+     `OlympiadGameTask` (its state machine and countdowns),
+     `AbstractOlympiadGame`/`OlympiadGameNormal`/`Classed`/`NonClassed`,
+     `OlympiadStadium` (instances, doors, buffers), `OlympiadStadiumZone`
+     (PvP flag, combat-zone messages, non-participant kick, pet unsummon,
+     `ExOlympiadUserInfo`/`ExOlympiadMatchEnd`), `Participant`,
+     `OlympiadAnnouncer`, and `OlympiadHideNames`' visible name, title and
+     clan, `Player.getName` override and `ExCharInfo` rank.
+     - Next: 10d.
    - 10c, the server-packet census (Essence `ServerPackets` against the
      port's writers), follows 10b.
 4. Item systems: attribute enchant/removal/change (with the

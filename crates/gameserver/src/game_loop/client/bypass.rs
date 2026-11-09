@@ -44,6 +44,10 @@
 //!   first talk taken by the `GateKeeper` script, which shows no page to the
 //!   owners. None of its bypasses is on any page, so validation drops them.
 //! - `Fisherman`'s `FishSkillList`: no page offers it.
+//! - `VillageMaster`'s `Subclass` command and its `SubClass*.htm` flow
+//!   (with `AltSubclassEverywhere`, which only it reads): the only entry
+//!   buttons, in `30109.htm` and `30685.htm`, are commented out, so no page
+//!   ever offers the first `Subclass 0`.
 
 use crate::config::flood_protector::FloodAction;
 use crate::game_loop::combat::target::{INTERACTION_DISTANCE, can_interact};
