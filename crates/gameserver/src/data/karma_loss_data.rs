@@ -93,14 +93,15 @@ impl KarmaLossData {
 mod tests {
     use crate::data::dist;
 
-    /// `karmaLoss.xml` rows 1 (`0.77`), 40 (`13.16`) and 110 (`4249.78`),
-    /// verbatim; past the table's end the last slot stands in.
+    /// `karmaLoss.xml` rows 1 (`1.13511094305`), 40 (`54.8877299504643`)
+    /// and the last, 99 (`284.804739660698`), verbatim; past the table's end
+    /// the last slot stands in.
     #[test]
     fn real_dist_karma_table_loads() {
         let d = dist::karma();
-        assert_eq!(d.modifier(1), 0.77);
-        assert_eq!(d.modifier(40), 13.16);
-        assert_eq!(d.modifier(110), 4249.78);
-        assert_eq!(d.modifier(150), 4249.78);
+        assert_eq!(d.modifier(1), 1.13511094305);
+        assert_eq!(d.modifier(40), 54.8877299504643);
+        assert_eq!(d.modifier(99), 284.804739660698);
+        assert_eq!(d.modifier(150), 284.804739660698);
     }
 }

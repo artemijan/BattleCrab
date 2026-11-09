@@ -505,43 +505,27 @@ mod tests {
         assert_eq!((wyvern.index, wyvern.evolve_level), (99, -1));
     }
 
-    /// The whole dist loads, and the Wolf (the starter pet) reads back the
-    /// values its XML declares.
+    /// The whole dist loads, and the Wolf Cub (Essence's starter pet) reads
+    /// back the values its XML declares.
     #[test]
     fn real_dist_pets_load() {
         let d = dist::pets();
-        assert!(
-            d.len() >= 50,
-            "56 pet files ship on this dist, got {}",
-            d.len()
-        );
+        assert_eq!(d.len(), 54, "54 pet files ship on this dist");
 
-        let wolf = d.get(12077).expect("Wolf 12077 loads");
-        assert_eq!(wolf.item_id, 2375, "summoned by the Wolf Collar");
-        assert_eq!(wolf.food_item_id, 2515, "eats Pet Food");
-        assert_eq!(wolf.hungry_limit, 55);
+        let wolf = d.get(16104).expect("Wolf Cub 16104 loads");
+        assert_eq!(wolf.item_id, 93960, "summoned by its collar");
+        assert_eq!(wolf.food_item_id, 93966);
+        assert_eq!(wolf.hungry_limit, 50);
 
         // The per-level combat stats (slice 13) — a pet's real bases, which
         // the finalizers substitute for the NPC template's. Fixtures can't
-        // catch a parse-arm slip here, so read the shipped Wolf.
-        let l1 = wolf.levels.get(&1).expect("Wolf level 1");
-        assert!(
-            (l1.p_atk - 2.118_644_068).abs() < 1e-6,
-            "org_pattack: {}",
-            l1.p_atk
-        );
-        assert!(
-            (l1.m_atk - 1.446_759_259).abs() < 1e-6,
-            "org_mattack: {}",
-            l1.m_atk
-        );
-        assert!(
-            (l1.p_def - 11.111_111_11).abs() < 1e-6,
-            "org_pdefend: {}",
-            l1.p_def
-        );
-        assert!((l1.max_hp - 19.873).abs() < 1e-6, "org_hp: {}", l1.max_hp);
-        assert_eq!(l1.max_mp, 20.0, "org_mp");
+        // catch a parse-arm slip here, so read the shipped Wolf Cub.
+        let l1 = wolf.levels.get(&1).expect("Wolf Cub level 1");
+        assert_eq!(l1.p_atk, 167.83, "org_pattack");
+        assert_eq!(l1.m_atk, 109.93, "org_mattack");
+        assert_eq!(l1.p_def, 72.0, "org_pdefend");
+        assert_eq!(l1.max_hp, 80.0, "org_hp");
+        assert_eq!(l1.max_mp, 30.0, "org_mp");
         assert_eq!(l1.regen_hp, 2.0, "org_hp_regen");
         assert!(
             (l1.regen_mp - 0.9).abs() < 1e-9,
@@ -551,12 +535,14 @@ mod tests {
         assert_eq!(l1.soulshot_count, 1, "soulshot_count");
         assert_eq!(l1.spiritshot_count, 1, "spiritshot_count");
         assert_eq!(
-            l1.owner_exp_taken, 73,
+            l1.owner_exp_taken, 65,
             "get_exp_type is the owner's percentage share"
         );
 
-        // Growth is the whole point: a higher level must be strictly stronger.
+        // Growth is the whole point: level 100 (p.atk 500, HP 6548.86, HP regen
+        // 8.5, two shots) is strictly stronger.
         let top = wolf.levels.keys().copied().max().expect("levels");
+        assert_eq!(top, 100);
         let ltop = wolf.levels.get(&top).unwrap();
         assert!(
             ltop.p_atk > l1.p_atk,
@@ -582,11 +568,11 @@ mod tests {
             l1.soulshot_count,
             ltop.soulshot_count
         );
-        assert_eq!(wolf.max_meal(1), 248, "level 1 food capacity");
+        assert_eq!(wolf.max_meal(1), 3000, "level 1 food capacity");
 
         // The collar lookup is what `SummonPet` uses.
-        assert_eq!(d.by_item_id(2375).map(|t| t.npc_id), Some(12077));
-        assert!(d.is_pet_collar(2375));
+        assert_eq!(d.by_item_id(93960).map(|t| t.npc_id), Some(16104));
+        assert!(d.is_pet_collar(93960));
         assert!(!d.is_pet_collar(57), "adena is not a collar");
     }
 
@@ -595,7 +581,7 @@ mod tests {
     #[test]
     fn species_and_level_sets_do_not_bleed_into_each_other() {
         let d = dist::pets();
-        let wolf = d.get(12077).unwrap();
+        let wolf = d.get(16104).unwrap();
         assert!(wolf.levels.len() > 1, "several levels parsed");
         // `food` is species-wide and must not have landed in a level row.
         assert!(
@@ -632,7 +618,7 @@ mod tests {
     #[test]
     fn max_meal_clamps_to_the_table() {
         let d = dist::pets();
-        let wolf = d.get(12077).unwrap();
+        let wolf = d.get(16104).unwrap();
         let top = wolf.levels.keys().copied().max().unwrap();
         assert_eq!(
             wolf.max_meal(top + 50),
@@ -642,43 +628,29 @@ mod tests {
     }
 
     /// `<skills>` reaches the template, and `available_level` reproduces both
-    /// shapes Java's `getAvailableLevel` handles. The Baby Buffalo is the
-    /// auto-scaling case (`skillLevel="0"`), which is also what makes its
-    /// heal-trick pair castable at all.
+    /// shapes Java's `getAvailableLevel` handles. The Wyvern's Wyvern Breath
+    /// (4289, `skillLevel="0"`) is the only auto-scaling row on Essence.
     #[test]
     fn real_dist_pet_skills_load_and_scale() {
         let d = dist::pets();
-        let buffalo = d.get(12780).expect("Baby Buffalo 12780 loads");
-        assert!(
-            buffalo.skills.iter().any(|s| s.skill_id == 4717),
-            "Heal Trick is declared"
-        );
-        assert!(
-            buffalo.skills.iter().any(|s| s.skill_id == 4718),
-            "Greater Heal Trick too"
-        );
-        assert!(
-            buffalo.skills.iter().all(|s| s.skill_level == 0),
-            "both auto-scale off the pet's level"
-        );
+        let wyvern = d.get(15955).expect("Wyvern 15955 loads");
+        let breath = wyvern
+            .skills
+            .iter()
+            .find(|s| s.skill_id == 4289)
+            .expect("Wyvern Breath is declared");
+        assert_eq!(breath.skill_level, 0, "auto-scales off the pet's level");
 
-        // `skillLevel="0"` → lvl/10 below 70, floored at 1, then 7 + (lvl-70)/5.
-        // 12 is the real `getMaxLevel(4717)` on this dist, and the clamp is
-        // what keeps the formula from overshooting it.
-        assert_eq!(buffalo.available_level(4717, 5, 12), 1, "floored at 1");
-        assert_eq!(buffalo.available_level(4717, 40, 12), 4);
-        assert_eq!(buffalo.available_level(4717, 75, 12), 8);
-        assert_eq!(buffalo.available_level(4717, 99, 12), 12, "12 is its top");
-        // And the clamp bites when the skill has fewer levels than the formula
-        // assumes — Java's "formula usable for skill that have 10 or more skill
-        // levels" caveat.
+        // Wyvern Breath has one level on this dist, so the clamp holds it at 1.
+        assert_eq!(wyvern.available_level(4289, 99, 1), 1);
+        // `skillLevel="0"` → lvl/10 below 70, floored at 1, then 7 + (lvl-70)/5,
+        // clamped to the skill's max — here a 12-level max to see the formula.
+        assert_eq!(wyvern.available_level(4289, 5, 12), 1, "floored at 1");
+        assert_eq!(wyvern.available_level(4289, 40, 12), 4);
+        assert_eq!(wyvern.available_level(4289, 75, 12), 8);
+        assert_eq!(wyvern.available_level(4289, 99, 12), 12, "clamped at 12");
         assert_eq!(
-            buffalo.available_level(4717, 99, 3),
-            3,
-            "clamped to the skill's own max"
-        );
-        assert_eq!(
-            buffalo.available_level(1234, 40, 12),
+            wyvern.available_level(1234, 40, 12),
             0,
             "not this pet's skill"
         );

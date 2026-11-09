@@ -768,27 +768,38 @@ mod tests {
         // A non-default group is present (spawnByDefault="false").
         assert!(tomb.groups.iter().any(|g| !g.spawn_by_default));
 
-        // Labyrinth of Belis (178): a Level condition, one door forced open,
-        // and the Handymen's 15-second respawn.
-        let belis = data.get(178).expect("labyrinth of belis");
-        assert_eq!(belis.duration_min, 60);
-        assert_eq!(belis.empty_destroy_min, 0);
-        assert_eq!(belis.conditions.len(), 1);
-        assert_eq!(belis.conditions[0].kind, "Level");
-        assert_eq!(belis.conditions[0].int_param("min"), Some(18));
+        // A bare `<door id/>` carries no forced state.
+        assert_eq!(tomb.doors[0].id, 17130045);
+        assert_eq!(tomb.doors[0].open_by_default, None);
+
+        // Benedict's Monastery (222): four conditions with a Level band, and
+        // both doors forced closed (no Essence instance forces one open).
+        let benedict = data.get(222).expect("benedict's monastery");
+        assert_eq!(benedict.duration_min, 60);
+        assert_eq!(benedict.empty_destroy_min, 60);
+        let kinds: Vec<&str> = benedict
+            .conditions
+            .iter()
+            .map(|c| c.kind.as_str())
+            .collect();
+        assert_eq!(kinds, ["GroupMin", "GroupMax", "Level", "Reenter"]);
+        assert_eq!(benedict.conditions[2].int_param("min"), Some(76));
         assert_eq!(
-            belis.doors[0],
+            benedict.doors[0],
             TemplateDoor {
-                id: 16240001,
-                open_by_default: Some(true)
+                id: 23150003,
+                open_by_default: Some(false)
             }
         );
-        assert_eq!(belis.doors[1].open_by_default, None);
-        let handyman = belis.groups[0]
-            .npcs
+
+        // Training Zone (228): the trainers' 30-second respawn.
+        let zone = data.get(228).expect("training zone");
+        let grown = zone
+            .groups
             .iter()
-            .find(|n| n.npc_id == 22997)
-            .expect("handyman");
-        assert_eq!(handyman.respawn_secs, 15);
+            .flat_map(|g| &g.npcs)
+            .find(|n| n.npc_id == 34307)
+            .expect("Grown");
+        assert_eq!(grown.respawn_secs, 30);
     }
 }

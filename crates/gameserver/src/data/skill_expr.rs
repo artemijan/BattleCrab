@@ -177,14 +177,14 @@ mod tests {
         assert_eq!(eval_braced("{1800 + subIndex * 15}", v(0.0)), Some(1905.0));
     }
 
-    /// Every `{…}` element text in Salvation's skill XML evaluates. Salvation
-    /// dropped exp4j for its own infix→postfix evaluator over the same grammar
+    /// Every `{…}` element text in Essence's skill XML evaluates. Java
+    /// evaluates them with its own infix→postfix evaluator over the grammar
     /// (`+ - * /`, parentheses, a leading minus on a literal, and the
-    /// `base`/`index`/`subIndex` variables), and its 2,027 expressions are
-    /// all of that shape. Comments carry `{i_fly_away;…}` lookalikes, which
+    /// `base`/`index`/`subIndex` variables), and the 23 expressions are all
+    /// of that shape. Comments carry `{i_fly_away;…}` lookalikes, which
     /// is why only element text is scanned.
     #[test]
-    fn every_salvation_skill_expression_evaluates() {
+    fn every_dist_skill_expression_evaluates() {
         let dir = format!("{}data/stats/skills", crate::data::DIST_GAME);
         let mut seen = 0;
         for path in crate::data::xml::xml_files_under(&dir) {
@@ -203,7 +203,7 @@ mod tests {
                 rest = &tail[end..];
             }
         }
-        assert_eq!(seen, 2027, "the element-text expressions Salvation ships");
+        assert_eq!(seen, 23, "the element-text expressions Essence ships");
     }
 
     /// Failure modes: the dist's one truncated expression, unknown names,

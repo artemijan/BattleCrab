@@ -53,7 +53,7 @@ fn loads_short_sword_and_adena() {
     assert!(potion.immediate_effect, "potions stay instant");
     assert_eq!(potion.default_action, ActionType::SkillReduce);
     // Packs are CAPSULE + immediate.
-    let pack = data.get(22599).expect("spiritshot pack 22599");
+    let pack = data.get(5134).expect("No-grade soulshot package 5134");
     assert!(pack.immediate_effect);
     assert_eq!(pack.default_action, ActionType::Capsule);
 
@@ -91,42 +91,42 @@ fn loads_short_sword_and_adena() {
 fn parses_extractable_pack_handler_and_capsules() {
     let data = dist::items();
     let pack = data
-        .get(15195)
-        .expect("item 15195 (Mage Class Equipment Set, 10-day)");
+        .get(29528)
+        .expect("item 29528 (Package: Elven Ring Making)");
     assert_eq!(pack.handler, ItemHandler::ExtractableItems);
     assert_eq!(pack.extractable_count_min, 0);
     assert_eq!(pack.extractable_count_max, 0);
-    assert_eq!(pack.capsuled_items.len(), 9);
-    let robe = pack
+    assert_eq!(pack.capsuled_items.len(), 6);
+    let first = pack
         .capsuled_items
         .iter()
-        .find(|c| c.item_id == 15230)
-        .expect("Dark Crystal Robe pack entry");
-    assert_eq!(robe.min, 1);
-    assert_eq!(robe.max, 1);
-    assert_eq!(robe.chance, 100_000); // chance="100" -> (100.0 * 1000) as i32
+        .find(|c| c.item_id == 1903)
+        .expect("first pack entry, 1903 x7");
+    assert_eq!(first.min, 7);
+    assert_eq!(first.max, 7);
+    assert_eq!(first.chance, 100_000); // chance="100" -> (100.0 * 1000) as i32
 
     let box_item = data
-        .get(23762)
-        .expect("item 23762 (High-grade Elixir Pack)");
+        .get(46644)
+        .expect("item 46644 (Red Libra Supplies Lv. 1)");
     assert_eq!(box_item.extractable_count_min, 1);
     assert_eq!(box_item.extractable_count_max, 1);
 }
 
-/// The datapack's transfer restrictions: *Mage Class Equipment Set
-/// (10-day)* (15195) is bound — untradable, undroppable, unsellable and
+/// The datapack's transfer restrictions: *XP Bonus Rune Pack (7-day)*
+/// (72250) is bound — untradable, undroppable, unsellable and
 /// time-limited — while an ordinary item declares none of the tags and so
 /// inherits Java's permissive defaults.
 #[test]
 fn parses_bound_item_trade_flags() {
     let data = dist::items();
     let bound = data
-        .get(15195)
-        .expect("item 15195 (Mage Class Equipment Set, 10-day)");
+        .get(72250)
+        .expect("item 72250 (XP Bonus Rune Pack, 7-day)");
     assert!(!bound.is_dropable(), "is_dropable=false in the XML");
     assert!(!bound.is_tradable(), "is_tradable=false in the XML");
     assert!(!bound.is_sellable, "is_sellable=false in the XML");
-    assert_eq!(bound.time, 14400, "time=14400 makes it expire");
+    assert_eq!(bound.time, 10080, "time=10080 makes it expire");
     // Storing and destroying stay available: a private warehouse takes
     // untradable items, and nothing marks the box undestroyable.
     assert!(bound.is_depositable(true), "a private warehouse takes it");

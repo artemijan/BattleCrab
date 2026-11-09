@@ -250,22 +250,22 @@ mod tests {
     const DIST: &str = crate::data::DIST_GAME;
 
     #[test]
-    fn loads_real_dist_milia() {
+    fn loads_real_dist_angelina() {
         let data = TeleporterData::load_from(DIST);
-        // Milia (30006, Talking Island gatekeeper) — 10 NORMAL destinations.
-        let holder = data.holder(30006, "NORMAL").expect("Milia NORMAL list");
+        // Angelina (30878, Giran Harbor) — 2 NORMAL destinations.
+        let holder = data.holder(30878, "NORMAL").expect("Angelina NORMAL list");
         assert_eq!(holder.teleport_type, TeleportType::Normal);
         assert!(holder.is_normal_teleport());
         assert!(!holder.is_noblesse());
-        assert_eq!(holder.locations.len(), 10);
-        // First line: The Village of Gludin, hand-checked from Milia.xml.
-        let gludin = &holder.locations[0];
-        assert_eq!((gludin.x, gludin.y, gludin.z), (-80684, 149770, -3040));
-        assert_eq!(gludin.npc_string_id, 1010004);
-        assert_eq!(gludin.fee_id, ADENA_ID);
-        assert_eq!(gludin.fee_count, 18000);
+        assert_eq!(holder.locations.len(), 2);
+        // First line: The Town of Giran, hand-checked from GiranHarbor.xml.
+        let giran = &holder.locations[0];
+        assert_eq!((giran.x, giran.y, giran.z), (83475, 147966, -3400));
+        assert_eq!(giran.npc_string_id, 1010007);
+        assert_eq!(giran.fee_id, ADENA_ID);
+        assert_eq!(giran.fee_count, 5200);
         // Unknown list name misses.
-        assert!(data.holder(30006, "HUNTING").is_none());
+        assert!(data.holder(30878, "HUNTING").is_none());
     }
 
     #[test]

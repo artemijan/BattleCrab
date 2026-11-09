@@ -267,17 +267,17 @@ mod tests {
 
         let storm = data.get(1, 1).expect("cubic 1 level 1");
         assert_eq!(storm.duration, 900);
-        assert_eq!(storm.delay, 10);
+        assert_eq!(storm.delay, 15);
         assert_eq!(storm.max_count, 30);
-        assert_eq!(storm.power, 282.0);
+        assert_eq!(storm.power, 60.0);
         assert_eq!(storm.target_type, CubicTargetType::Target);
         assert_eq!(storm.range, Some(1000));
         let hp = storm.hp_condition.expect("hp condition");
-        assert_eq!((hp.percent, hp.greater), (33, true));
+        assert_eq!((hp.percent, hp.greater), (1, true));
 
         assert_eq!(storm.skills.len(), 1);
         let s = &storm.skills[0];
-        assert_eq!((s.skill_id, s.skill_level, s.success_rate), (4049, 1, 12));
+        assert_eq!((s.skill_id, s.skill_level, s.success_rate), (4049, 1, 35));
         assert!(s.can_use_on_static_objects);
         assert_eq!(
             s.trigger_rate, 100,

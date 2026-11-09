@@ -7,8 +7,8 @@
 //!
 //! - **An undeclared `price` is not "no price".** `_price = (price < 0) ?
 //!   item.getReferencePrice() : price` — a bare `<item id="6902" />` sells at
-//!   the item's own reference price. 3079 of the 8198 product lines on the
-//!   npc-served lists declare no price, so treating -1 as unbuyable takes 38 %
+//!   the item's own reference price. 1122 of the 6429 product lines on the
+//!   npc-served lists declare no price, so treating -1 as unbuyable takes 17 %
 //!   of the merchant catalogue off the shelves.
 //! - `restock_delay` is in **minutes** (`_restockDelay = restockDelay *
 //!   60000`).
@@ -323,8 +323,8 @@ mod tests {
         let root = crate::data::DIST_GAME;
         let items = dist::items();
         let data = BuyListData::load_from(root, items, true, true);
-        // 560 regular merchant lists + 333 custom (GM shop) lists.
-        assert_eq!(data.len(), 893);
+        // 256 regular merchant lists + 203 custom (GM shop) lists.
+        assert_eq!(data.len(), 459);
 
         // custom/0009916.xml: GM-shop "Currency" list (`//buy 9916`). No
         // <npcs> block — only the admin path, which skips the npc check,
@@ -333,12 +333,14 @@ mod tests {
         assert!(gm.npcs.is_empty());
         assert!(gm.product(57).is_some(), "adena line");
 
-        // 3000101.xml: Lector's (30001) list, `<list baseTax="20">`.
+        // 3000101.xml: Lector's (30001) list, 27 lines, no `baseTax`.
         let list = data.get(3000101).expect("buylist 3000101");
         assert!(list.is_npc_allowed(30001));
         assert!(!list.is_npc_allowed(31319));
-        let p = list.product(7).expect("Apprentice's Rod line");
-        assert_eq!(p.base_tax, 20, "list-level baseTax applied");
+        assert_eq!(list.products.len(), 27);
+        let p = list.product(1).expect("Short Sword line");
+        assert_eq!(p.price, 883);
+        assert_eq!(p.base_tax, 0);
 
         // CorrectPrices floors an npc-served list at the sell value…
         for list in data.by_id.values().filter(|l| !l.npcs.is_empty()) {
@@ -355,29 +357,30 @@ mod tests {
             }
         }
         // …and leaves the GM shop alone, which is the only reason `//buy`
-        // hands out free gear. 9964 is the weapon shop; every line is 0.
-        let gm_weapons = data.get(9964).expect("GM weapon buylist 9964");
-        assert!(gm_weapons.npcs.is_empty());
-        assert_eq!(gm_weapons.product(893).expect("line 893").price, 0);
+        // hands out free gear. 9964 lists jewels at 0, Majestic Earring first.
+        let gm_jewels = data.get(9964).expect("GM buylist 9964");
+        assert!(gm_jewels.npcs.is_empty());
+        assert_eq!(gm_jewels.product(862).expect("line 862").price, 0);
         assert!(
-            items.get(893).expect("item 893").sell_price() > 0,
+            items.get(862).expect("item 862").sell_price() > 0,
             "the floor would have been non-zero had it applied"
         );
 
         // No price attribute means the item's *reference* price, not "no
-        // sale" — Java resolves it in `Product`'s constructor. 3079 of the
-        // npc-served lines rely on this (18351 on Salvation).
-        let cooper = data.get(3082900).expect("buylist 3082900");
-        let canine = cooper.product(2505).expect("Iron Canine line");
-        assert_eq!(canine.price, items.get(2505).expect("item 2505").price);
-        assert!(canine.price > 0);
+        // sale" — Java resolves it in `Product`'s constructor. 1122 of the
+        // npc-served lines rely on this, Soulshot (91927, reference price 20)
+        // on most grocers among them.
+        let grocer = data.get(3000401).expect("buylist 3000401");
+        let shot = grocer.product(91927).expect("Soulshot line");
+        assert_eq!(shot.price, 20);
+        assert_eq!(shot.price, items.get(91927).expect("item 91927").price);
         for list in data.by_id.values() {
             for p in &list.products {
                 assert!(p.price >= 0, "buylist {} item {}", list.list_id, p.item_id);
             }
         }
 
-        // Limited stock: 3144 lines across 199 files, every one with a
+        // Limited stock: 1323 lines across 122 files, every one with a
         // restock delay, and the minutes→ms conversion applied.
         let mut limited = 0;
         let mut limited_files = std::collections::HashSet::new();
@@ -395,15 +398,15 @@ mod tests {
                 }
             }
         }
-        assert_eq!(limited, 3144, "limited-stock product lines");
-        assert_eq!(limited_files.len(), 199, "files declaring limited stock");
+        assert_eq!(limited, 1323, "limited-stock product lines");
+        assert_eq!(limited_files.len(), 122, "files declaring limited stock");
         let hall = data.get(3538400).expect("buylist 3538400");
         let soe = hall.product(1829).expect("Scroll of Escape: Clan Hall");
         assert_eq!(soe.max_count, 5);
         assert_eq!(soe.restock_delay_ms, 60 * 60_000, "60 minutes, in ms");
-        let shield = hall.product(6902).expect("Pledge Shield");
-        assert!(!shield.has_limited_stock(), "no count attribute");
-        assert_eq!(shield.max_count, -1);
+        assert_eq!(hall.products.len(), 1);
+        assert!(!shot.has_limited_stock(), "no count attribute");
+        assert_eq!(shot.max_count, -1);
     }
 }
 

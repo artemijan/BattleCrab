@@ -214,7 +214,7 @@ mod tests {
     #[test]
     fn loads_real_dist_file() {
         let data = DoorData::load_from(crate::data::DIST_GAME);
-        assert_eq!(data.doors.len(), 1486);
+        assert_eq!(data.doors.len(), 1249);
 
         // First door in the file: Embryo fort raid door 12220001.
         let d = data.get(12220001).expect("door 12220001");
@@ -247,11 +247,11 @@ mod tests {
 
         // Method histogram matches the raw attribute counts.
         let by = |m: DoorOpenMethod| data.doors.iter().filter(|d| d.open_method == m).count();
-        assert_eq!(by(DoorOpenMethod::ByClick), 156);
-        assert_eq!(by(DoorOpenMethod::ByItem), 41);
-        assert_eq!(by(DoorOpenMethod::BySkill), 31);
-        assert_eq!(by(DoorOpenMethod::ByTime), 151);
-        assert_eq!(by(DoorOpenMethod::ByCycle), 2);
-        assert_eq!(data.doors.iter().filter(|d| d.open_by_default).count(), 94);
+        assert_eq!(by(DoorOpenMethod::ByClick), 130);
+        assert_eq!(by(DoorOpenMethod::ByItem), 13);
+        assert_eq!(by(DoorOpenMethod::BySkill), 26);
+        assert_eq!(by(DoorOpenMethod::ByTime), 122);
+        assert_eq!(by(DoorOpenMethod::ByCycle), 0);
+        assert_eq!(data.doors.iter().filter(|d| d.open_by_default).count(), 70);
     }
 }

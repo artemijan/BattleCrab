@@ -270,8 +270,8 @@ mod tests {
     #[test]
     fn loads_the_dist_option_catalogue() {
         let data = OptionData::load_from(DIST);
-        // 342 files; every `<option>` in them lands.
-        assert!(data.len() > 30_000, "loaded {}", data.len());
+        // 243 files; every one of their 21419 `<option>`s lands.
+        assert_eq!(data.len(), 21419);
 
         // Option 1 is the first line of the first file: `P. Def. + 15.45` DIFF.
         let one = data.get(1).expect("option 1");
@@ -283,13 +283,18 @@ mod tests {
         assert_eq!(one.effects[0].mode, StatModifierType::Diff);
         assert!((one.effects[0].amount - 15.45).abs() < 1e-9);
 
-        // Skill-carrying options load their skills (14578+ are the active/passive
-        // block `Variations.xml` rolls for a Lv. 46 life stone).
-        let with_skills = (14578..=14738)
-            .filter_map(|id| data.get(id))
+        // Skill-carrying options load their skills: 1376 options declare an
+        // `<active_skill>` or `<passive_skill>`, 81 of them in 15100-15199.
+        let with_skills = data
+            .by_id
+            .values()
             .filter(|o| !o.active_skills.is_empty() || !o.passive_skills.is_empty())
             .count();
-        assert!(with_skills > 100, "skill options load: {with_skills}");
+        assert_eq!(with_skills, 1376);
+        assert_eq!(
+            data.get(15109).map(|o| o.passive_skills.clone()),
+            Some(vec![(3252, 4)])
+        );
     }
 
     /// `StatUp` options (`o_f_75_1u_92`, STR +1) become a flat `STAT_STR` add.

@@ -7570,8 +7570,28 @@ re-runs the census line it closes):
        group; weapons 60 at +5, scroll group 1 routes to ADEN_WEAPON_GROUP;
        the scrolls are Aden Weapon 93038, the plain A scroll 729 and the
        Incredible Enhancement Stone 98040.
-     - Next: 10g-7, the next red `data::*` modules (pet_data, item_data,
-       multisell, buy_list, door, …).
+   - 10g-7. Done (E13.10g-7, 2026-11-10). The remaining `data::*` tests.
+     - Gap closed: `<player active_effect_id>` / `active_effect_id_lvl`
+       (`ConditionPlayerActiveEffectId`) was not parsed, so Red's Scroll of
+       Blessing (99878) could be used while its own buff (48400) was up. Now
+       `Cond::ActiveEffectId(id, level)`, read off the effector's `Buffs`.
+     - Re-based on Essence XML, every figure counted from the files:
+       admin 494 commands; 1249 doors (130 click / 13 item / 26 skill /
+       122 time, 70 open); Storm Cubic L1 (delay 15, power 60, hp > 1 %,
+       4049 at 35 %); 459 buylists (256 + 203 custom; 1122 of 6429
+       npc-served lines unpriced; 1323 limited lines in 122 files); the one
+       route (custom Evi 80000, cycle, 26 points); no item auctioneer; 130
+       sell-buff skills; karma loss rows 1 / 40 / 99; Benedict's Monastery
+       and the Training Zone for the instance probes; Angelina's harbour
+       list (the town teleporter files are gone); 21419 options, 1376 with
+       skills; 3971 html files; 23 skill expressions; the pledge tree (78
+       entries, 31 residence, 18 sub-pledge; the 18 clan skills a level-11
+       clan sees); item probes 5134 / 29528 / 46644 / 72250; the
+       `<conditions>` census (372 blocks with the custom mana potion);
+       1134 multisell lists and the CB jewel list 600010; the Wolf Cub
+       16104 and the Wyvern's Breath for pets.
+     - Next: 10g-8, the red `game_loop` modules (npc_path, others_scripts,
+       community_board, two_handed, damage, shop_stock, …).
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

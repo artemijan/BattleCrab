@@ -204,41 +204,20 @@ mod tests {
     #[test]
     fn loads_real_dist_routes() {
         let d = RouteData::load_from(DIST);
-        assert_eq!(
-            d.routes.len(),
-            197,
-            "expected the dist's 197 walking routes"
-        );
-        // 61 target ids. One, 80000 (`FPC_Giran_Evi`), has no npc template:
-        // Java skips it at load, here it is kept and simply never spawns.
-        assert_eq!(d.attached_npcs(), 61);
-        assert!(d.is_targeted(22857));
+        // Essence ships one route: the custom Evi (80000) touring Giran.
+        assert_eq!(d.routes.len(), 1);
+        assert_eq!(d.attached_npcs(), 1);
+        assert!(d.is_targeted(80000));
         assert!(!d.is_targeted(20001));
 
-        // Knoriks 22857 walks a different route from each spawn point:
-        // knoriks_01 from (140633, 114472, -3725), knoriks_06 from
-        // (146901, 116472, -3698).
-        let (_, k1) = d
-            .route_for_spawn(22857, (140633, 114472, -3725))
-            .expect("knoriks_01 spawn point");
-        assert_eq!(k1.name, "knoriks_01");
-        assert_eq!(k1.repeat_style, RepeatStyle::GoBack);
-        assert!(k1.repeat);
-        assert_eq!(k1.nodes.len(), 7);
-        let (_, k6) = d
-            .route_for_spawn(22857, (146901, 116472, -3698))
-            .expect("knoriks_06 spawn point");
-        assert_eq!(k6.name, "knoriks_06");
-        assert_eq!(k6.repeat_style, RepeatStyle::GoFirst);
-        assert_eq!(k6.nodes.len(), 29);
+        let (_, evi) = d
+            .route_for_spawn(80000, (83485, 147998, -3407))
+            .expect("FPC_Giran_Evi spawn point");
+        assert_eq!(evi.name, "FPC_Giran_Evi");
+        assert_eq!(evi.repeat_style, RepeatStyle::GoFirst);
+        assert!(evi.repeat);
+        assert_eq!(evi.nodes.len(), 26);
         // A spawn point no target names walks nothing.
-        assert!(d.route_for_spawn(22857, (0, 0, 0)).is_none());
-
-        // `back` 152, `cycle` 23, `conveyor` 4, and 18 `none`.
-        let by = |s: RepeatStyle| d.routes.iter().filter(|r| r.repeat_style == s).count();
-        assert_eq!(by(RepeatStyle::GoBack), 152);
-        assert_eq!(by(RepeatStyle::GoFirst), 23);
-        assert_eq!(by(RepeatStyle::TeleportFirst), 4);
-        assert_eq!(by(RepeatStyle::None), 18);
+        assert!(d.route_for_spawn(80000, (0, 0, 0)).is_none());
     }
 }

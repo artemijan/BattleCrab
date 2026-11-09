@@ -434,6 +434,36 @@ fn the_vitality_ceiling_is_strict() {
     assert!(is_equipped(&world, ITEM_OID));
 }
 
+/// `active_effect_id_lvl` (`ConditionPlayerActiveEffectId`): a buff of the
+/// skill must be up, at the level or above.
+#[test]
+fn the_active_effect_gate_reads_the_buff_and_its_level() {
+    let (mut world, _rx, _db) = world_with_gated_item(Cond::ActiveEffectId(48400, 2), 1518);
+    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
+    assert!(!is_equipped(&world, ITEM_OID), "no buff");
+
+    let set_level = |world: &mut World, level: i32| {
+        let buffs = &mut world
+            .objects
+            .get_component_mut::<crate::model::components::skills::Buffs>(&PLAYER)
+            .expect("buffs")
+            .0;
+        buffs.retain(|b| b.skill_id != 48400);
+        buffs.push(model::skill::active_buff::ActiveBuff {
+            skill_id: 48400,
+            skill_level: level,
+            ..test_buff()
+        });
+    };
+    set_level(&mut world, 1);
+    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
+    assert!(!is_equipped(&world, ITEM_OID), "level 1 is below 2");
+
+    set_level(&mut world, 2);
+    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
+    assert!(is_equipped(&world, ITEM_OID));
+}
+
 /// `categoryType` resolves against `CategoryData.xml` with the wearer's id —
 /// a player's **class** id.
 #[test]

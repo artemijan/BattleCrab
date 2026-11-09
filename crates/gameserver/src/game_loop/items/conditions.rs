@@ -274,6 +274,12 @@ fn eval(world: &World, who: &Effector, node: &Cond) -> bool {
         Cond::MaximumVitalityPoints(max) => who
             .with_player(world, |p| p.vitality_points < *max)
             .unwrap_or(false),
+        // `getEffectList().getBuffInfoBySkillId(id)`, any creature.
+        Cond::ActiveEffectId(skill_id, level) => world
+            .objects
+            .get_component::<crate::model::components::skills::Buffs>(&who.object_id)
+            .and_then(|b| b.0.iter().find(|e| e.skill_id == *skill_id))
+            .is_some_and(|e| *level == -1 || *level <= e.skill_level),
     }
 }
 

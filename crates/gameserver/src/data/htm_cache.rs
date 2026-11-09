@@ -444,7 +444,8 @@ mod tests {
             stats.megabytes(),
             started.elapsed()
         );
-        assert!(stats.files > 9000, "dist html present? {}", stats.files);
+        // Every `.htm`/`.html` under Essence's `data/`.
+        assert_eq!(stats.files, 3971);
         let page = PathBuf::from(format!("{root}data/html/villagemaster/30031.htm"));
         let html = files.get(&page).expect("villagemaster 30031 preloaded");
         assert!(!html.contains('\n') && !html.contains("<!--"));

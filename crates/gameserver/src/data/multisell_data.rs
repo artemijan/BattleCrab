@@ -402,23 +402,28 @@ mod tests {
         let root = dist();
         let items = dist::items();
         let data = MultisellData::load_from(&root, items, true, true);
-        assert!(data.len() > 100, "loaded {} lists", data.len());
+        // 159 retail + 818 `items/` + 157 `custom/` files, 1134 distinct
+        // list ids (a custom file overrides a retail list of the same id).
+        assert_eq!(data.len(), 1134);
 
-        // 600026.xml (custom CB belt shop): 33 adena→belt entries, npc -1.
-        let belts = data.get(600026).expect("cb belt list 600026");
-        assert_eq!(belts.entries.len(), 33);
-        assert!(belts.is_npc_allowed(-1), "the CB sentinel -1 is allowed");
-        assert!(!belts.is_npc_allowed(30001), "an arbitrary merchant is not");
-        let first = &belts.entries[0];
+        // custom/600010.xml (CB jewel shop): 10 entries, npc -1.
+        let jewels = data.get(600010).expect("cb jewel list 600010");
+        assert_eq!(jewels.entries.len(), 10);
+        assert!(jewels.is_npc_allowed(-1), "the CB sentinel -1 is allowed");
+        assert!(
+            !jewels.is_npc_allowed(30001),
+            "an arbitrary merchant is not"
+        );
+        let first = &jewels.entries[0];
         assert_eq!(first.ingredients.len(), 1);
         assert_eq!(first.ingredients[0].id, 57, "adena");
-        assert_eq!(first.ingredients[0].count, 20_000_000);
-        assert_eq!(first.products.len(), 1);
+        assert_eq!(first.ingredients[0].count, 1_719_000);
+        // The Seal set: two rings, two earrings and a necklace, each its own line.
+        let products: Vec<(i32, i64)> = first.products.iter().map(|p| (p.id, p.count)).collect();
         assert_eq!(
-            first.products[0].id, 13950,
-            "Low-grade Magic Pouch Mithril Belt"
+            products,
+            vec![(886, 1), (886, 1), (854, 1), (854, 1), (119, 1)]
         );
-        assert_eq!(first.products[0].count, 1);
     }
 
     #[test]
@@ -426,11 +431,11 @@ mod tests {
         let root = dist();
         let items = dist::items();
         let data = MultisellData::load_from(&root, items, true, true);
-        let list = data.get(600026).expect("list");
+        let list = data.get(600010).expect("list");
         assert_eq!(list.ingredient_multiplier, 1.0);
         assert_eq!(list.product_multiplier, 1.0);
         let ing = &list.entries[0].ingredients[0];
-        assert_eq!(list.ingredient_count(ing), 20_000_000);
+        assert_eq!(list.ingredient_count(ing), 1_719_000);
     }
 }
 

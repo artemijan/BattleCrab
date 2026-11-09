@@ -335,24 +335,37 @@ mod tests {
         crate::data::DIST_GAME
     }
 
-    /// Salvation's `pledgeSkillTree.xml` holds only the 11 residence skills —
-    /// the clan skills moved to `ClanMasteryData.xml` — so every entry is
-    /// residential and `getMaxPledgeSkills` grants nothing, squad or not.
+    /// Essence's `pledgeSkillTree.xml`: 78 entries, 31 of them residence
+    /// skills; `subPledgeSkillTree.xml` adds 18. With no skills a level-11
+    /// clan may learn the level-1 entry of each of the 18 clan skills, and
+    /// `getMaxPledgeSkills` keys 18 skill ids, 24 with the squad tree.
     #[test]
     fn loads_real_pledge_tree() {
         let t = PledgeSkillTreeData::load_from(dist_root());
-        assert_eq!(t.pledge.len(), 11);
-        assert!(t.pledge.iter().all(|l| l.residencial));
-        assert!(t.sub_pledge.is_empty(), "no sub-pledge tree ships");
+        assert_eq!(t.pledge.len(), 78);
+        assert_eq!(t.pledge.iter().filter(|l| l.residencial).count(), 31);
+        assert_eq!(t.sub_pledge.len(), 18);
         let none: HashMap<i32, i32> = HashMap::new();
-        assert!(t.max_pledge_skills(11, &none, true).is_empty());
-        assert!(t.available_pledge_skills(11, &none).is_empty());
+        assert_eq!(t.max_pledge_skills(11, &none, false).len(), 18);
+        assert_eq!(t.max_pledge_skills(11, &none, true).len(), 24);
+        let mut available: Vec<i32> = t
+            .available_pledge_skills(11, &none)
+            .iter()
+            .map(|l| l.skill_id)
+            .collect();
+        available.sort_unstable();
+        assert_eq!(
+            available,
+            vec![
+                370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 389, 390, 391, 392,
+                19113, 19114
+            ]
+        );
     }
 
     /// Gludio Territory Benefaction (848): `getLevel="5"`,
     /// `<socialClass>APPRENTICE</socialClass>` (ordinal 2), residence 81.
-    /// Residence Guard (32123) is `DISTINGUISHED_KING` (12) at the fortresses
-    /// 112 and 114–121.
+    /// Orc Fortress Owner (52016) is `VAGABOND` (0) at residence 122.
     #[test]
     fn residence_skills_carry_their_gates() {
         let t = PledgeSkillTreeData::load_from(dist_root());
@@ -364,11 +377,8 @@ mod tests {
             .map(|l| l.skill_id)
             .collect();
         assert_eq!(gludio, vec![848]);
-        assert_eq!(t.social_class_of(32123, 1), Some(12));
-        let guard = t.pledge_skill(32123, 1).expect("Residence Guard");
-        assert_eq!(
-            guard.residence_ids,
-            vec![112, 114, 115, 116, 117, 118, 119, 120, 121]
-        );
+        assert_eq!(t.social_class_of(52016, 1), Some(0));
+        let owner = t.pledge_skill(52016, 1).expect("Orc Fortress Owner");
+        assert_eq!(owner.residence_ids, vec![122]);
     }
 }
