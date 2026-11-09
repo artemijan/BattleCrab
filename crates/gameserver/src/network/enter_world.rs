@@ -294,15 +294,17 @@ fn abstract_inventory_update(
 
 /// `SkillList` (0x5F), one entry per known skill (Java `Player.sendSkillList`
 /// via `SkillList.addSkill`): passive flag, level, sub-level, id, reuse-delay
-/// group (`Skill.reuseDelayGroup`, -1 when ungrouped), disabled (clan
-/// reputation gate — always false, no clans yet), and whether the skill is
-/// enchantable (`SkillEnchantData` lists it).
+/// group (`Skill.reuseDelayGroup`, -1 when ungrouped), disabled (a clan
+/// skill — on the pledge or squad tree — while `clan_negative`, the clan's
+/// reputation being below 0), and whether the skill is enchantable
+/// (`SkillEnchantData` lists it).
 pub fn skill_list(
     skills: &crate::model::components::skills::SkillBook,
     enchants: &crate::model::components::skills::SkillEnchants,
     clan_skills: &crate::model::components::skills::ClanSkills,
     option_skills: &crate::model::components::skills::OptionSkills,
     replaced: &crate::model::components::skills::ReplacedSkills,
+    clan_negative: bool,
     data: &GameData,
 ) -> Vec<u8> {
     // Java `sendSkillList` writes the player's own skills *and* everything it
@@ -333,7 +335,10 @@ pub fn skill_list(
         w.write_i16(enchants.0.get(&book_id).copied().unwrap_or(0) as i16);
         w.write_i32(skill_id);
         w.write_i32(skill.map_or(-1, |s| s.reuse_delay_group));
-        w.write_u8(0); // disabled
+        // `skill.isClanSkill() && (_clan.getReputationScore() < 0)`.
+        let clan_skill = data.pledge_skill_trees.contains(false, book_id, level)
+            || data.pledge_skill_trees.contains(true, book_id, level);
+        w.write_u8(u8::from(clan_negative && clan_skill));
         w.write_u8(data.skill_enchant.is_enchantable(skill_id) as u8);
     }
     w.write_i32(-1); // last learned skill id (none new this burst)

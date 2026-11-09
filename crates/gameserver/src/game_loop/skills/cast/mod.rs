@@ -34,8 +34,8 @@ pub(crate) use request::{
     use_magic, use_magic_on, use_magic_skill,
 };
 pub(crate) use reuse::{
-    check_skill_reuse, disable_known_skills, disable_skill, enable_known_skills, is_reuse_locked,
-    is_skill_disabled, reuse_skill_by_id, set_skill_reuse,
+    check_skill_reuse, disable_known_skills, disable_skill, enable_known_skills, enable_skill,
+    is_reuse_locked, is_skill_disabled, reuse_skill_by_id, set_skill_reuse,
 };
 pub(crate) use start::{begin_cast, start_casting, stop_casting};
 pub(crate) use target::{

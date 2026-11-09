@@ -229,6 +229,17 @@ pub(crate) fn disable_skill(world: &mut World, object_id: i32, skill: &Skill, de
     }
 }
 
+/// Java `Player.enableSkill(skill, false)`: lift a `disableSkill` lock,
+/// leaving any reuse timestamp alone.
+pub(crate) fn enable_skill(world: &mut World, object_id: i32, skill: &Skill) {
+    if let Some(d) = world
+        .objects
+        .get_component_mut::<crate::model::components::skills::DisabledSkills>(&object_id)
+    {
+        d.0.remove(&skill.reuse_key());
+    }
+}
+
 /// `ReuseSkillById.instant`: the effector player's known `skill_id` has its
 /// running cooldown cut by `amount` ms (a cooldown already over is left
 /// alone), or with `amount <= 0` cleared together with any `disableSkill`

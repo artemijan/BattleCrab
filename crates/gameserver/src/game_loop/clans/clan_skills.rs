@@ -230,6 +230,22 @@ pub(crate) fn apply_clan_skills_to_member(world: &mut World, clan_id: i32, membe
             applied = true;
         }
     }
+    // Java `addSkillEffects`: `if (_reputationScore < 0) skillsStatus(player,
+    // true)`. Kept from Java: a unit member whose unit is gone returns before
+    // this check, so their clan skills stay usable.
+    let unit_missing = pledge_type != 0
+        && world
+            .clans
+            .get(&clan_id)
+            .is_some_and(|c| !c.sub_pledges.contains_key(&pledge_type));
+    if !unit_missing
+        && world
+            .clans
+            .get(&clan_id)
+            .is_some_and(|c| c.reputation_score < 0)
+    {
+        skills_status(world, clan_id, member_oid, true);
+    }
     // Java `Player.enterWorld`: a member of a castle-owning clan gets that
     // castle's residential skills on login.
     let castle_id = world.clans.get(&clan_id).map(|c| c.castle_id).unwrap_or(0);
@@ -248,6 +264,39 @@ pub(crate) fn apply_clan_skills_to_member(world: &mut World, clan_id: i32, membe
     if let Some(cid) = helpers::client_for_player(world, member_oid) {
         let pkt = pledge_skill_list_packet(world, clan_id);
         helpers::send_to_client(world, cid, pkt);
+    }
+}
+
+/// Java `Clan.skillsStatus(player, disable)`: lock (`disableSkill(skill, -1)`)
+/// or unlock (`enableSkill(skill, false)`) every clan skill on `member_oid`,
+/// plus the squad skills of their pledge type: the main clan's set for type 0,
+/// their unit's otherwise. The lock blocks casting only; passives keep their
+/// stats, as in Java.
+pub(crate) fn skills_status(world: &mut World, clan_id: i32, member_oid: i32, disable: bool) {
+    let Some(clan) = world.clans.get(&clan_id) else {
+        return;
+    };
+    let pledge_type = clan
+        .members
+        .iter()
+        .find(|m| m.char_id == member_oid)
+        .map_or(0, |m| m.pledge_type);
+    let mut pairs: Vec<(i32, i32)> = clan.skills.iter().map(|(&k, &v)| (k, v)).collect();
+    let squad = if pledge_type == 0 {
+        Some(&clan.sub_pledge_skills)
+    } else {
+        clan.sub_pledges.get(&pledge_type).map(|u| &u.skills)
+    };
+    pairs.extend(squad.into_iter().flatten().map(|(&k, &v)| (k, v)));
+    for (id, level) in pairs {
+        let Some(skill) = skill_by_id(world, id, level) else {
+            continue;
+        };
+        if disable {
+            crate::game_loop::skills::cast::disable_skill(world, member_oid, &skill, -1);
+        } else {
+            crate::game_loop::skills::cast::enable_skill(world, member_oid, &skill);
+        }
     }
 }
 

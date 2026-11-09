@@ -308,6 +308,7 @@ fn enchants_survive_the_load_path() {
         &model::components::skills::ClanSkills::default(),
         &model::components::skills::OptionSkills::default(),
         &model::components::skills::ReplacedSkills::default(),
+        false,
         &world.data,
     );
     // Entry layout: d passive, h level, h sub, d id, … — find our skill's id

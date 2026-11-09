@@ -184,12 +184,18 @@ pub(crate) fn skill_list_packet(world: &World, object_id: i32) -> Option<Vec<u8>
         .objects
         .get_component::<ReplacedSkills>(&object_id)
         .unwrap_or(&no_replacements);
+    let clan_negative = world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .and_then(|p| world.clans.get(&p.clan_id))
+        .is_some_and(|c| c.reputation_score < 0);
     Some(crate::network::enter_world::skill_list(
         book,
         enchants,
         clan,
         options,
         replaced,
+        clan_negative,
         &world.data,
     ))
 }

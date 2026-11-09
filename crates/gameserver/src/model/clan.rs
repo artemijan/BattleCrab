@@ -284,7 +284,7 @@ impl Clan {
     /// Java `Clan.addReputationScore` → `setReputationScore`: add `value`
     /// (signed) and clamp to ±[`MAX_REPUTATION`]; returns the new score. The
     /// zero-crossing clan-skill (de)activation and the `PledgeShowInfoUpdate`
-    /// broadcast are the caller's job (clan skills are a later milestone).
+    /// broadcast are the caller's job (`clans::add_clan_reputation`).
     pub fn add_reputation_score(&mut self, value: i32) -> i32 {
         self.reputation_score = self
             .reputation_score

@@ -965,3 +965,81 @@ fn pledge_skill_learning_spends_the_required_items() {
 }
 
 // --- G18 slice 3: ranks & power grades ---
+
+/// `Clan.setReputationScore`'s zero crossing and `skillsStatus`: going
+/// negative tells the online members (SM 1789) and locks their clan skills,
+/// which the `SkillList` then shows as disabled; coming back to 0 (SM 1862)
+/// unlocks them; and a member logging in while the score is negative gets
+/// them locked (`addSkillEffects`).
+#[test]
+fn negative_reputation_disables_the_clan_skills() {
+    use crate::data::pledge_skill_tree::PledgeSkillLearn;
+
+    let (mut world, _db_rx, _link_rx) = quest_test_world();
+    world
+        .data
+        .skill_data
+        .insert_for_test(passive_clan_test_skill(370));
+    world.data.pledge_skill_trees.insert_for_test(
+        PledgeSkillLearn {
+            skill_id: 370,
+            skill_level: 1,
+            get_level: 3,
+            social_class: None,
+            residencial: false,
+            residence_ids: Vec::new(),
+            level_up_sp: 0,
+            required_items: Vec::new(),
+        },
+        false,
+    );
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001]);
+    {
+        let clan = world.clans.get_mut(&5000).unwrap();
+        clan.level = 8;
+        clan.reputation_score = 100;
+        clan.skills.insert(370, 1);
+    }
+    clans::on_enter_world(&mut world, 1, 3001);
+    let skill = crate::game_loop::skills::skill_by_id(&world, 370, 1).unwrap();
+    let locked =
+        |world: &World| crate::game_loop::skills::cast::is_skill_disabled(world, 3001, &skill);
+    // The `disabled` byte of skill 370's `SkillList` entry.
+    let listed_disabled = |world: &World| {
+        let pkt = crate::game_loop::helpers::skill_list_packet(world, 3001).unwrap();
+        let at = pkt
+            .windows(4)
+            .position(|w| w == 370i32.to_le_bytes())
+            .expect("370 listed");
+        pkt[at + 8]
+    };
+    assert!(!locked(&world));
+    assert_eq!(listed_disabled(&world), 0);
+    drain(&mut rx);
+
+    clans::add_clan_reputation(&mut world, 5000, -200);
+    assert!(locked(&world), "locked below 0");
+    assert_eq!(listed_disabled(&world), 1);
+    assert!(
+        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(&1789)
+    );
+
+    // Further losses cross nothing.
+    clans::add_clan_reputation(&mut world, 5000, -10);
+    assert!(
+        !ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(&1789)
+    );
+
+    clans::add_clan_reputation(&mut world, 5000, 210);
+    assert!(!locked(&world), "unlocked at 0");
+    assert_eq!(listed_disabled(&world), 0);
+    assert!(
+        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(&1862)
+    );
+
+    // A login while negative locks them.
+    world.clans.get_mut(&5000).unwrap().reputation_score = -5;
+    clans::on_enter_world(&mut world, 1, 3001);
+    assert!(locked(&world), "locked on login");
+}

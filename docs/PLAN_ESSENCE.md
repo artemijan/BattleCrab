@@ -7407,6 +7407,27 @@ re-runs the census line it closes):
        - `ExAlchemySkillList`, `ExShowUpgradeSystemNormal` (GameAssistant).
      - Next: 10f, `Clan.skillsStatus` (clan skills off while reputation is
        negative), the gap 10c-5c found; then 10g, the red-test triage.
+   - 10f. Done (E13.10f, 2026-11-09). `Clan.skillsStatus`.
+     - `skills_status(clan, member, disable)`: `disableSkill(skill, -1)` or
+       `enableSkill(skill, false)` (the new `reuse::enable_skill`, which lifts
+       the lock and leaves any reuse timestamp) on every clan skill, plus
+       the squad skills of the member's pledge type (the main clan's set for
+       type 0, the unit's otherwise). The lock blocks casting only; passive
+       stats stay, as in Java.
+     - `setReputationScore`'s zero crossing, in `add_clan_reputation` (every
+       reputation change but the sub-unit fee, which its own check keeps from
+       going below 0): from >= 0 to < 0, SM 1789 to the online members and
+       their skills locked; from < 0 to >= 0, SM 1862 and unlocked. Both run
+       before the score is stored, as in Java.
+     - `addSkillEffects` on login: a negative score locks the member's clan
+       skills. Kept from Java: a unit member whose unit no longer exists
+       returns before that check.
+     - `SkillList`'s disabled byte: `isClanSkill()` (the pledge or squad
+       tree holds the id and level) while the clan's reputation is below 0.
+       It was always 0.
+     - Test: `clans_tests/skills.rs`,
+       `negative_reputation_disables_the_clan_skills`.
+     - Next: 10g, the red-test triage.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

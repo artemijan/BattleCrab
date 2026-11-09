@@ -64,7 +64,8 @@ pub(crate) use clan_skills::{
     add_clan_skill, add_sub_pledge_skill, apply_clan_advent, apply_clan_advent_on_login,
     apply_clan_skills_to_member, apply_siege_skills_to_leader, give_clan_skills,
     grant_residential_skills_to_clan, online_members, pledge_skill_list_packet, remove_clan_advent,
-    remove_clan_skills_from_member, set_new_leader, strip_residential_skills_from_clan,
+    remove_clan_skills_from_member, set_new_leader, skills_status,
+    strip_residential_skills_from_clan,
 };
 #[cfg(test)]
 pub(crate) use clan_skills::{give_residential_skills, remove_residential_skills};
@@ -419,9 +420,35 @@ pub(crate) fn set_clan_level(world: &mut World, clan_id: i32, level: i32) {
 
 /// `Clan.addReputationScore` (admin `//pledge rep`): add signed points, clamp,
 /// persist, and refresh every online member's pledge window. Returns the new
-/// score. Clan-skill (de)activation on the zero crossing is deferred (clan
-/// skills unported).
+/// score. `setReputationScore`'s zero crossing first tells the online members
+/// (SM 1789 going negative, 1862 coming back) and locks or unlocks their clan
+/// skills (`skillsStatus`).
 pub(crate) fn add_clan_reputation(world: &mut World, clan_id: i32, points: i32) -> Option<i32> {
+    let old = world.clans.get(&clan_id)?.reputation_score;
+    let value = old.saturating_add(points);
+    let crossing = if old >= 0 && value < 0 {
+        Some((
+            sm_ids::SINCE_THE_CLAN_REPUTATION_HAS_DROPPED_BELOW_0_YOUR_CLAN_SKILL_S_WILL_BE_DE_ACTIVATED,
+            true,
+        ))
+    } else if old < 0 && value >= 0 {
+        Some((
+            sm_ids::CLAN_SKILLS_WILL_NOW_BE_ACTIVATED_SINCE_THE_CLAN_REPUTATION_IS_1_OR_HIGHER,
+            false,
+        ))
+    } else {
+        None
+    };
+    if let Some((sm, disable)) = crossing {
+        broadcast_to_clan(
+            world,
+            clan_id,
+            &server_packets::system_message_with(sm, &[]),
+        );
+        for member in online_members(world, clan_id) {
+            skills_status(world, clan_id, member, disable);
+        }
+    }
     let new_score = world.clans.get_mut(&clan_id)?.add_reputation_score(points);
     let _ = world.db.send(DbCommand::UpdateClanReputation {
         clan_id,
