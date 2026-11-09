@@ -573,6 +573,11 @@ pub mod sm_ids {
     pub const THE_PREVIOUS_LEVEL_SKILL_HAS_NOT_BEEN_LEARNED: i16 = 2220;
     // Shop (G12)
     pub const YOU_DO_NOT_HAVE_ENOUGH_ADENA: i16 = 279;
+    // Private store trades (`TradeList.privateStoreBuy/Sell`)
+    pub const C1_PURCHASED_S2: i16 = 378;
+    pub const C1_PURCHASED_S3_S2_S: i16 = 380;
+    pub const YOU_HAVE_PURCHASED_S2_FROM_C1: i16 = 559;
+    pub const YOU_HAVE_PURCHASED_S3_S2_S_FROM_C1: i16 = 561;
     // Offline shops (G33)
     pub const DO_YOU_WISH_TO_EXIT_THE_GAME: i16 = 125;
     pub const PRIVATE_STORE_ALREADY_CLOSED: i16 = 349;

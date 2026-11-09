@@ -369,8 +369,8 @@ pub use prime_shop::{
 };
 pub use prison::{ex_prison_user_donation, ex_prison_user_info};
 pub use private_store::{
-    StoreLine, ex_private_store_whole_msg, list_buy, list_sell, manage_list_buy, manage_list_sell,
-    msg_buy, msg_sell,
+    StoreLine, ex_private_store_result, ex_private_store_whole_msg, list_buy, list_sell,
+    manage_list_buy, manage_list_sell, msg_buy, msg_sell,
 };
 pub use prob_lists::{
     CreateItemRow, combination_prob_list, create_item_prob_list, ex_upgrade_system_prob_list,

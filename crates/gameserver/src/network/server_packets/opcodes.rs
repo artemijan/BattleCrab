@@ -252,6 +252,8 @@ pub const EX_MULTI_PARTY_COMMAND_CHANNEL_INFO: i16 = 0x31;
 pub const EX_INZONE_WAITING_INFO: i16 = 0x121;
 /// `ExPrivateStoreSetWholeMsg` — the package-sell store title.
 pub const EX_PRIVATE_STORE_WHOLE_MSG: i16 = 0x81;
+pub const EX_PRIVATE_STORE_BUYING_RESULT: i16 = 0x1C8;
+pub const EX_PRIVATE_STORE_SELLING_RESULT: i16 = 0x1C9;
 /// `ExCursedWeaponList` — the ids of every cursed weapon this server knows.
 pub const EX_CURSED_WEAPON_LIST: i16 = 0x47;
 /// `ExCursedWeaponLocation` — where the live ones currently are.

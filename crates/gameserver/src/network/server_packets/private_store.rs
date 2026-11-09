@@ -196,3 +196,20 @@ pub fn ex_private_store_whole_msg(owner_object_id: i32, title: &str) -> Vec<u8> 
     w.write_string(title);
     w.into_bytes()
 }
+
+/// `ExPrivateStoreBuyingResult` (0xFE:0x1C8) / `ExPrivateStoreSellingResult`
+/// (0xFE:0x1C9): to a store owner, one line of a trade just made — the
+/// requested object id, the count and the other party's name.
+pub fn ex_private_store_result(buying: bool, object_id: i32, count: i64, name: &str) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(if buying {
+        opcodes::EX_PRIVATE_STORE_BUYING_RESULT
+    } else {
+        opcodes::EX_PRIVATE_STORE_SELLING_RESULT
+    });
+    w.write_i32(object_id);
+    w.write_i64(count);
+    w.write_string(name);
+    w.into_bytes()
+}

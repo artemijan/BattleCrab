@@ -11,7 +11,7 @@
 
 use crate::data::item_data::ADENA_ID;
 use crate::game_loop::character::inventory;
-use crate::game_loop::helpers::send_to_client;
+use crate::game_loop::helpers::{player_name_or_empty, send_to_client, send_to_player};
 use crate::game_loop::helpers::{player_of, send_sm_bare_to_client};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
@@ -336,6 +336,12 @@ pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
         if let Some(change) = taken {
             seller_changes.push(change);
         }
+        send_trade_messages(world, seller, buyer, item_id, n, false);
+        send_to_player(
+            world,
+            seller,
+            sp::ex_private_store_result(false, obj_id, n, &player_name_or_empty(world, buyer)),
+        );
         // Java `TradeList.privateStoreBuy`: a package sale too counts as SELL.
         super::store_review::register_transaction(
             world,
@@ -380,6 +386,62 @@ pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
 }
 
 // --- helpers ---
+
+/// `TradeList.privateStoreBuy/Sell`'s messages to both sides of one line:
+/// "$c1 purchased" to the side that sold, "you have purchased from $c1" to
+/// the side that bought, with the count for a stackable item.
+///
+/// Kept from Java: a buy store's owner (`owner_buys`) and a sell store's
+/// customer are the buyers, so the two messages swap between the paths, and
+/// each names the *other* party.
+fn send_trade_messages(
+    world: &World,
+    owner: i32,
+    customer: i32,
+    item_id: i32,
+    count: i64,
+    owner_buys: bool,
+) {
+    use sp::{SmParam, sm_ids};
+    let stackable = world
+        .data
+        .item_data
+        .get(item_id)
+        .is_some_and(|t| t.is_stackable);
+    let (sold, bought) = if stackable {
+        (
+            sm_ids::C1_PURCHASED_S3_S2_S,
+            sm_ids::YOU_HAVE_PURCHASED_S3_S2_S_FROM_C1,
+        )
+    } else {
+        (
+            sm_ids::C1_PURCHASED_S2,
+            sm_ids::YOU_HAVE_PURCHASED_S2_FROM_C1,
+        )
+    };
+    let (owner_msg, customer_msg) = if owner_buys {
+        (bought, sold)
+    } else {
+        (sold, bought)
+    };
+    let params = |name: String| {
+        let mut p = vec![SmParam::Text(name), SmParam::ItemName(item_id)];
+        if stackable {
+            p.push(SmParam::Long(count));
+        }
+        p
+    };
+    send_to_player(
+        world,
+        owner,
+        sp::system_message_with(owner_msg, &params(player_name_or_empty(world, customer))),
+    );
+    send_to_player(
+        world,
+        customer,
+        sp::system_message_with(customer_msg, &params(player_name_or_empty(world, owner))),
+    );
+}
 
 /// Build the store's item lines (instance + template + price) for a packet.
 fn store_lines(world: &World, owner: i32) -> Vec<StoreLine<'_>> {
@@ -855,6 +917,12 @@ pub(crate) fn handle_store_sell(world: &mut World, client_id: u32, body: &[u8]) 
             .map(|w| w.enchant)
             .unwrap_or(0);
         inventory::give_transferred_item(world, owner, Some(&taken), item_id, n, enchant);
+        send_trade_messages(world, owner, seller, item_id, n, true);
+        send_to_player(
+            world,
+            owner,
+            sp::ex_private_store_result(true, obj_id, n, &player_name_or_empty(world, seller)),
+        );
         super::store_review::register_transaction(
             world,
             super::store_review::TRANSACTION_BUY,

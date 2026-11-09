@@ -149,7 +149,29 @@ fn private_store_sell_and_buy() {
     w.write_i32(crystal_oid);
     w.write_i64(4);
     w.write_i64(100);
+    drain(&mut seller_rx);
     on_packet(&mut world, 2, w.into_bytes());
+
+    // `TradeList.privateStoreBuy`'s messages: crystals stack, so the counted
+    // pair; and the owner's `ExPrivateStoreSellingResult` (0xFE:0x1C9).
+    let to_seller = drain(&mut seller_rx);
+    assert!(has_sm(
+        &to_seller,
+        server_packets::sm_ids::C1_PURCHASED_S3_S2_S
+    ));
+    assert!(has_sm(
+        &drain(&mut buyer_rx),
+        server_packets::sm_ids::YOU_HAVE_PURCHASED_S3_S2_S_FROM_C1
+    ));
+    let result = to_seller
+        .iter()
+        .find(|p| p[0] == 0xFE && p[1..3] == [0xC9, 0x01])
+        .expect("the selling result");
+    assert_eq!(
+        i32::from_le_bytes(result[3..7].try_into().unwrap()),
+        crystal_oid
+    );
+    assert_eq!(i64::from_le_bytes(result[7..15].try_into().unwrap()), 4);
 
     assert_eq!(
         world
@@ -471,11 +493,29 @@ fn private_buy_store_takes_items_and_pays_out() {
     );
 
     // The customer offers ten, but only four are wanted — the rest stay put.
+    drain(&mut owner_rx);
+    drain(&mut seller_rx);
     on_packet(
         &mut world,
         2,
         store_sell_body(9610, &[(crystal_oid, 1458, 10, 100)]),
     );
+    // `TradeList.privateStoreSell`: the owner bought, so the messages swap
+    // sides, and the owner hears `ExPrivateStoreBuyingResult` (0xFE:0x1C8).
+    let to_owner = drain(&mut owner_rx);
+    assert!(has_sm(
+        &to_owner,
+        server_packets::sm_ids::YOU_HAVE_PURCHASED_S3_S2_S_FROM_C1
+    ));
+    assert!(has_sm(
+        &drain(&mut seller_rx),
+        server_packets::sm_ids::C1_PURCHASED_S3_S2_S
+    ));
+    let result = to_owner
+        .iter()
+        .find(|p| p[0] == 0xFE && p[1..3] == [0xC8, 0x01])
+        .expect("the buying result");
+    assert_eq!(i64::from_le_bytes(result[7..15].try_into().unwrap()), 4);
     {
         let seller_inv = world.objects.get_component::<Inventory>(&9611).unwrap();
         assert_eq!(

@@ -7255,6 +7255,25 @@ re-runs the census line it closes):
      - Next: 10c-5, store results, `ExSubPledgeSkillAdd`,
        `ExShowCreatePledge`, `ExNeedToChangeName`, `AgitDecoInfo`,
        `ServerClose`, `VehicleStarted`, `ChairSit`.
+   - 10c-5a. Done (E13.10c-5a, 2026-11-09). The private store results.
+     - Each traded line now sends Java's two messages:
+       - Stackable items: `C1_PURCHASED_S3_S2_S` (380) and
+         `YOU_HAVE_PURCHASED_S3_S2_S_FROM_C1` (561).
+       - Other items: `C1_PURCHASED_S2` (378) and
+         `YOU_HAVE_PURCHASED_S2_FROM_C1` (559).
+       - The port sent neither before.
+     - The store owner also gets one result packet per line: the requested
+       object id, the count and the other party's name.
+       - `ExPrivateStoreSellingResult` (0xFE:0x1C9) for a sell store.
+       - `ExPrivateStoreBuyingResult` (0xFE:0x1C8) for a buy store.
+     - Kept from Java: in a buy store the owner is the buyer, so the two
+       messages swap sides.
+     - The name is the plain name; `getVisibleName`'s Olympiad masking is not
+       ported, as in chat.
+     - Tests: the two store tests in `items_tests/trade.rs` assert the
+       messages and the result.
+     - Next: 10c-5b, `ExSubPledgeSkillAdd`, `ExShowCreatePledge`,
+       `ExNeedToChangeName`.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,
