@@ -1312,6 +1312,16 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32, body: &[u8])
     crate::game_loop::character::status_bonus::calculate_stat_increase_skills(world, object_id);
     // Unread-mail badge + the "you have mail" notice (G30).
     crate::game_loop::mail::on_enter_world(world, object_id);
+    // `Custom/ScreenWelcomeMessage.ini`: `ExShowScreenMessage(text, time)`,
+    // top center.
+    if world.cfg.screen_welcome_message.enabled {
+        let cfg = &world.cfg.screen_welcome_message;
+        crate::game_loop::helpers::send_to_player(
+            world,
+            object_id,
+            crate::network::server_packets::ex_show_screen_message(&cfg.text, 2, cfg.time_ms),
+        );
+    }
     // Then `if (!getPremiumItemList().isEmpty()) ExNotifyPremiumItem`.
     if world
         .objects

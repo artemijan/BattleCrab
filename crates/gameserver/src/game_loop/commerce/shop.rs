@@ -256,6 +256,7 @@ pub(crate) fn show_buy_window_taxed(
             false,
             crate::game_loop::servitor::active_pet_collar(world, player),
             world.cfg.transmog.enabled,
+            world.cfg.merchant_zero_sell_price.enabled,
         ),
     );
     send_current_tax(world, client_id);
@@ -519,6 +520,7 @@ pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &
                 true,
                 crate::game_loop::servitor::active_pet_collar(world, player),
                 world.cfg.transmog.enabled,
+                world.cfg.merchant_zero_sell_price.enabled,
             ),
         );
         helpers::send_to_client(
@@ -624,7 +626,8 @@ pub(crate) fn handle_request_sell_item(world: &mut World, client_id: u32, body: 
         }
     }
 
-    if total_price > 0 {
+    // `MerchantZeroSellPrice`: the merchant pays nothing.
+    if total_price > 0 && !world.cfg.merchant_zero_sell_price.enabled {
         inventory::add_inventory_item(world, player, ADENA_ID, total_price);
         // Fold the (grown) adena stack into the same InventoryUpdate.
         if let Some(adena) = world
@@ -665,6 +668,7 @@ fn send_sell_list_refresh(
             true,
             collar,
             world.cfg.transmog.enabled,
+            world.cfg.merchant_zero_sell_price.enabled,
         ));
     }
 }
@@ -729,9 +733,11 @@ pub(crate) fn handle_request_refund_item(world: &mut World, client_id: u32, body
         .get_component::<Inventory>(&player)
         .map(|i| i.adena())
         .unwrap_or(0);
-    if held_adena < adena_cost
-        || (adena_cost > 0
-            && !inventory::take_items(world, client_id, player, ADENA_ID, adena_cost))
+    // `MerchantZeroSellPrice`: the buy-back is free.
+    if !world.cfg.merchant_zero_sell_price.enabled
+        && (held_adena < adena_cost
+            || (adena_cost > 0
+                && !inventory::take_items(world, client_id, player, ADENA_ID, adena_cost)))
     {
         send_sm_and_action_failed(world, client_id, sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA, &[]);
         return;

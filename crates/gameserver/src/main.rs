@@ -117,6 +117,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             fake_player_chat: config.fake_players.chat,
         },
     );
+    // `CustomDepositableItems.ini` / `NpcStatMultipliers.ini`, which Java's
+    // template constructors read.
+    if config.custom_depositable_items.enabled {
+        data.item_data
+            .apply_custom_depositable(config.custom_depositable_items.quest_items);
+    }
+    data.npc_data
+        .apply_stat_multipliers(&config.npc_stat_multipliers);
     // Stat ceilings + run-speed boost live in Player.ini; fold them into the
     // read-only data bundle the stat finalizers read (`GameData::combat_caps`).
     data.combat_caps = gameserver::data::CombatCaps {

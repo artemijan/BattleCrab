@@ -113,6 +113,7 @@ pub(super) fn admin_buy(world: &mut World, client_id: u32, object_id: i32, full:
             false,
             crate::game_loop::servitor::active_pet_collar(world, object_id),
             world.cfg.transmog.enabled,
+            world.cfg.merchant_zero_sell_price.enabled,
         ),
     );
     crate::game_loop::commerce::shop::send_current_tax(world, client_id);

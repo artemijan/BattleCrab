@@ -902,6 +902,11 @@ impl SkillTreeData {
     }
 
     #[doc(hidden)]
+    pub fn insert_race_for_test(&mut self, race: i32, learn: SkillLearn) {
+        self.race_trees.entry(race).or_default().push(learn);
+    }
+
+    #[doc(hidden)]
     pub fn set_parent_for_test(&mut self, class_id: i32, parent_class_id: i32) {
         self.parents.insert(class_id, parent_class_id);
     }

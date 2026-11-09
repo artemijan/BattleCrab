@@ -309,6 +309,7 @@ fn the_summoned_pets_collar_is_not_offered_for_sale() {
             false,
             active,
             false,
+            false,
         );
         // u8 opcode + i16 ex-opcode + i32 type + i32 slots, then the i16 count.
         i16::from_le_bytes([pkt[11], pkt[12]])

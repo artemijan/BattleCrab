@@ -103,6 +103,7 @@ mod cruma_tower_tests;
 mod ctf_tests;
 mod cubic_tests;
 mod cursed_weapon_tests;
+mod custom_config_tests;
 mod custom_loader_tests;
 mod daily_mission_tests;
 mod daily_tasks_tests;

@@ -352,3 +352,46 @@ fn request_sell_item_pays_adena() {
         "InventoryUpdate sent"
     );
 }
+
+/// `Custom/MerchantZeroSellPrice.ini`: the sell window prices everything at
+/// 0, a sale pays nothing and a buy-back costs nothing.
+#[test]
+fn merchant_zero_sell_price() {
+    let (mut world, _db_rx, mut rx) = shop_world();
+    world.cfg.merchant_zero_sell_price.enabled = true;
+    world
+        .data
+        .item_data
+        .insert_for_test(crate::data::item_data::template::ItemTemplate {
+            item_id: 9002,
+            name: "Sword of Test".into(),
+            kind: crate::data::item_data::kinds::ItemKind::Etc,
+            is_sellable: true,
+            price: 200,
+            ..Default::default()
+        });
+    inventory::add_inventory_item(&mut world, 3001, 9002, 1);
+    let sword_oid = world
+        .objects
+        .get_component::<Inventory>(&3001)
+        .unwrap()
+        .items()
+        .iter()
+        .find(|i| i.item_id == 9002)
+        .unwrap()
+        .object_id;
+    drain(&mut rx);
+    shop::show_buy_window(&mut world, 1, 3001, NPC_OID, 3);
+    let (sell, _) = parse_sell_window(&sell_window_of(&drain(&mut rx)));
+    assert!(sell.contains(&(9002, 0)));
+
+    shop::handle_request_sell_item(&mut world, 1, &sell_body(3, &[(sword_oid, 9002, 1)]));
+    assert_eq!(adena_of(&world, 3001), 1000);
+    assert_eq!(count_of_item(&world, 3001, 9002), 0);
+    let (_, refund) = parse_sell_window(&sell_window_of(&drain(&mut rx)));
+    assert_eq!(refund, vec![(9002, 1, 0, 0)]);
+
+    shop::handle_request_refund_item(&mut world, 1, &refund_body(3, &[0]));
+    assert_eq!(adena_of(&world, 3001), 1000);
+    assert_eq!(count_of_item(&world, 3001, 9002), 1);
+}

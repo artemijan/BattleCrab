@@ -434,6 +434,29 @@ impl NpcData {
     ///
     /// `fake_players` is `EnableFakePlayers`: off, a template carrying
     /// `<fakePlayer>` is skipped (`NpcData.parseDocument`'s `continue`).
+    /// `Custom/NpcStatMultipliers.ini` as `NpcTemplate`'s constructor reads
+    /// it: a Monster, RaidBoss/GrandBoss, Guard or Defender template's base
+    /// HP, MP, attacks and defences scaled, and its aggro and clan help
+    /// ranges scaled and cut back to an int (`int *= double`).
+    pub fn apply_stat_multipliers(&mut self, cfg: &crate::config::NpcStatMultipliersConfig) {
+        if !cfg.enabled {
+            return;
+        }
+        for t in self.by_id.values_mut() {
+            let Some(m) = cfg.for_type(&t.type_name) else {
+                continue;
+            };
+            t.base_hp_max *= m.hp;
+            t.base_mp_max *= m.mp;
+            t.base_p_atk *= m.p_atk;
+            t.base_m_atk *= m.m_atk;
+            t.base_p_def *= m.p_def;
+            t.base_m_def *= m.m_def;
+            t.aggro_range = (f64::from(t.aggro_range) * m.aggro_range) as i32;
+            t.clan_help_range = (f64::from(t.clan_help_range) * m.clan_help_range) as i32;
+        }
+    }
+
     pub fn load_from_with(file_path: &str, custom: bool, fake_players: bool) -> Self {
         let mut by_id = HashMap::new();
         let dir = format!("{file_path}{NPCS_DIR}");

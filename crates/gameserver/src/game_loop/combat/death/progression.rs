@@ -668,17 +668,50 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
             crate::game_loop::skills::replace::replacement_skill(world, player_oid, id) == id
         });
     }
-    // Java's `rewardSkills` ends with `checkItemRestriction()` — **before**
-    // any early exit, since a level or class change can invalidate worn gear
-    // whether or not it also granted a skill. It is placed here rather than at
-    // the tail for exactly that reason: the port returns early when nothing
-    // was granted, which is the common case on a class change.
+    learn_granted(world, player_oid, &granted);
+    // Then, in Java's order: the race tree (every entry the level reaches, in
+    // file order, each `addSkill(skill, true)`), the free mount skills
+    // (`addSkill(skill, false)`, kept out of the save), the rebirth skills,
+    // and `checkItemRestriction`.
+    let race_skills: Vec<(i32, i32)> = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .map(|p| {
+            world
+                .data
+                .skill_trees
+                .race_skill_tree(p.race)
+                .iter()
+                .filter(|l| p.level >= l.get_level)
+                .map(|l| (l.skill_id, l.skill_level))
+                .collect()
+        })
+        .unwrap_or_default();
+    for (id, lvl) in race_skills {
+        if world.data.skill_data.get(id, lvl).is_some() {
+            crate::game_loop::admin::skills::learn_skill(world, player_oid, id, lvl);
+        }
+    }
+    let mounts = [
+        (world.cfg.free_mounts.strider, FREE_STRIDER_SKILL),
+        (world.cfg.free_mounts.wyvern, FREE_WYVERN_SKILL),
+    ];
+    for (on, id) in mounts {
+        if on && world.data.skill_data.get(id, 1).is_some() {
+            crate::game_loop::admin::skills::learn_skill(world, player_oid, id, 1);
+        }
+    }
     if world.cfg.rebirth.allow {
         crate::game_loop::character::rebirth::grant_rebirth_skills(world, player_oid);
     }
     crate::game_loop::items::check_item_restriction(world, player_oid);
-    learn_granted(world, player_oid, &granted);
 }
+
+/// `FreeMounts.ini`'s skills. On Essence 49991 is "NPC's M. Def. Reduction"
+/// and 49992 "NPC's M. Def. Bonus", not mounts: Java adds them all the
+/// same.
+pub(crate) const FREE_STRIDER_SKILL: i32 = 49991;
+pub(crate) const FREE_WYVERN_SKILL: i32 = 49992;
 
 /// `Player.giveAvailableSkills(includeByFs, includeAutoGet,
 /// includeRequiredItems)` whatever `AutoLearnSkills` says: every class skill

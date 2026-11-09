@@ -242,6 +242,12 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
                 // `nobless` column in `from_char` — so a row here would
                 // outlive the status that justified it.
                 .filter(|(id, _)| !world.data.skill_trees.is_hero_or_noble_skill(**id))
+                // `FreeMounts.ini`'s skills are `addSkill(skill, false)` too.
+                .filter(|(id, _)| {
+                    use crate::game_loop::combat::death::progression as prog;
+                    !((**id == prog::FREE_STRIDER_SKILL && world.cfg.free_mounts.strider)
+                        || (**id == prog::FREE_WYVERN_SKILL && world.cfg.free_mounts.wyvern))
+                })
                 // A `ReplaceSkillBySkill` replacement is session-only: Java
                 // adds it with `store = false` and never deletes the
                 // original's row, so the row stays the original's.

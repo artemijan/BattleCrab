@@ -413,13 +413,12 @@ fn make_template(
                 .get("is_destroyable")
                 .map(|v| v == "true")
                 .unwrap_or(true),
-            // Java: quest items are never depositable (barring the
-            // `CustomDepositableQuestItems` config, which this dist leaves off).
-            depositable: !is_quest_item
-                && attrs
-                    .get("is_depositable")
-                    .map(|v| v == "true")
-                    .unwrap_or(true),
+            // Java's `is_depositable` as written; a quest item is refused by
+            // the warehouse's `isAvailable` (type2 quest) instead.
+            depositable: attrs
+                .get("is_depositable")
+                .map(|v| v == "true")
+                .unwrap_or(true),
         },
         time: attrs.get("time").and_then(|v| v.parse().ok()).unwrap_or(-1),
         duration: attrs

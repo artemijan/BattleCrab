@@ -124,7 +124,10 @@ pub fn ex_buy_sell_list_sell(
     done: bool,
     active_pet_collar: Option<i32>,
     transmog: bool,
+    zero_sell_price: bool,
 ) -> Vec<u8> {
+    // `MerchantZeroSellPrice` writes every price as 0.
+    let price = |unit: i64| if zero_sell_price { 0 } else { unit };
     let mut w = PacketWriter::new();
     w.write_u8(EX);
     w.write_i16(EX_BUY_SELL_LIST);
@@ -141,7 +144,7 @@ pub fn ex_buy_sell_list_sell(
     w.write_i16(sellable.len() as i16);
     for (item, t) in sellable {
         super::enter_world::write_item_entry(&mut w, item, t, false);
-        w.write_i64(t.sell_price());
+        w.write_i64(price(t.sell_price()));
     }
     // The written index is the container position — `RequestRefundItem`
     // addresses the `Refund` vec with it, so it must survive the template
@@ -155,7 +158,7 @@ pub fn ex_buy_sell_list_sell(
     for (idx, item, t) in refundable {
         super::enter_world::write_item_entry(&mut w, item, t, false);
         w.write_i32(idx as i32);
-        w.write_i64(t.sell_price() * item.count);
+        w.write_i64(price(t.sell_price() * item.count));
     }
     w.write_u8(done as u8);
     w.into_bytes()

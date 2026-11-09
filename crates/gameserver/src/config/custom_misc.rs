@@ -719,3 +719,198 @@ mod tests {
         assert!(races.allows(-1));
     }
 }
+
+pub const MERCHANT_ZERO_SELL_PRICE_CONFIG_FILE: &str = "config/Custom/MerchantZeroSellPrice.ini";
+pub const SERVER_TIME_CONFIG_FILE: &str = "config/Custom/ServerTime.ini";
+pub const FREE_MOUNTS_CONFIG_FILE: &str = "config/Custom/FreeMounts.ini";
+pub const SCREEN_WELCOME_MESSAGE_CONFIG_FILE: &str = "config/Custom/ScreenWelcomeMessage.ini";
+pub const CUSTOM_DEPOSITABLE_ITEMS_CONFIG_FILE: &str = "config/Custom/CustomDepositableItems.ini";
+pub const NPC_STAT_MULTIPLIERS_CONFIG_FILE: &str = "config/Custom/NpcStatMultipliers.ini";
+
+/// `Custom/MerchantZeroSellPrice.ini`: merchants pay nothing for what they
+/// buy, and a refund costs nothing.
+#[derive(Debug, Clone, Default)]
+pub struct MerchantZeroSellPriceConfig {
+    /// `MerchantZeroSellPrice`.
+    pub enabled: bool,
+}
+
+impl MerchantZeroSellPriceConfig {
+    pub fn load_from(root: &str) -> Self {
+        let p = PropertiesParser::load_rel(root, MERCHANT_ZERO_SELL_PRICE_CONFIG_FILE);
+        Self {
+            enabled: p.get_bool("MerchantZeroSellPrice", false),
+        }
+    }
+}
+
+/// `Custom/ServerTime.ini`: the `/time` command's extra "Server time is"
+/// line.
+#[derive(Debug, Clone, Default)]
+pub struct ServerTimeConfig {
+    /// `DisplayServerTime`.
+    pub display: bool,
+}
+
+impl ServerTimeConfig {
+    pub fn load_from(root: &str) -> Self {
+        let p = PropertiesParser::load_rel(root, SERVER_TIME_CONFIG_FILE);
+        Self {
+            display: p.get_bool("DisplayServerTime", false),
+        }
+    }
+}
+
+/// `Custom/FreeMounts.ini`: `rewardSkills` adds skills 49991 and 49992,
+/// unsaved.
+#[derive(Debug, Clone, Default)]
+pub struct FreeMountsConfig {
+    /// `EnableFreeStrider`.
+    pub strider: bool,
+    /// `EnableFreeWyvern`.
+    pub wyvern: bool,
+}
+
+impl FreeMountsConfig {
+    pub fn load_from(root: &str) -> Self {
+        let p = PropertiesParser::load_rel(root, FREE_MOUNTS_CONFIG_FILE);
+        Self {
+            strider: p.get_bool("EnableFreeStrider", false),
+            wyvern: p.get_bool("EnableFreeWyvern", false),
+        }
+    }
+}
+
+/// `Custom/ScreenWelcomeMessage.ini`: a screen message at enter world.
+#[derive(Debug, Clone)]
+pub struct ScreenWelcomeMessageConfig {
+    /// `ScreenWelcomeMessageEnable`.
+    pub enabled: bool,
+    /// `ScreenWelcomeMessageText`.
+    pub text: String,
+    /// `ScreenWelcomeMessageTime`, read in seconds and kept in millis.
+    pub time_ms: i32,
+}
+
+impl Default for ScreenWelcomeMessageConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            text: "Welcome to our server!".to_string(),
+            time_ms: 10_000,
+        }
+    }
+}
+
+impl ScreenWelcomeMessageConfig {
+    pub fn load_from(root: &str) -> Self {
+        let d = Self::default();
+        let p = PropertiesParser::load_rel(root, SCREEN_WELCOME_MESSAGE_CONFIG_FILE);
+        Self {
+            enabled: p.get_bool("ScreenWelcomeMessageEnable", d.enabled),
+            text: p.get_string("ScreenWelcomeMessageText", &d.text),
+            time_ms: p.get_int("ScreenWelcomeMessageTime", 10).wrapping_mul(1000),
+        }
+    }
+}
+
+/// `Custom/CustomDepositableItems.ini`: with it on, every item but a quest
+/// item (any item, with `DepositableQuestItems`) is depositable, whatever
+/// its `is_depositable`.
+#[derive(Debug, Clone, Default)]
+pub struct CustomDepositableItemsConfig {
+    /// `CustomDepositableEnabled`.
+    pub enabled: bool,
+    /// `DepositableQuestItems`.
+    pub quest_items: bool,
+}
+
+impl CustomDepositableItemsConfig {
+    pub fn load_from(root: &str) -> Self {
+        let p = PropertiesParser::load_rel(root, CUSTOM_DEPOSITABLE_ITEMS_CONFIG_FILE);
+        Self {
+            enabled: p.get_bool("CustomDepositableEnabled", false),
+            quest_items: p.get_bool("DepositableQuestItems", false),
+        }
+    }
+}
+
+/// One NPC kind's multipliers in `Custom/NpcStatMultipliers.ini`.
+#[derive(Debug, Clone, Copy)]
+pub struct NpcMultipliers {
+    pub hp: f64,
+    pub mp: f64,
+    pub p_atk: f64,
+    pub m_atk: f64,
+    pub p_def: f64,
+    pub m_def: f64,
+    pub aggro_range: f64,
+    pub clan_help_range: f64,
+}
+
+impl Default for NpcMultipliers {
+    fn default() -> Self {
+        Self {
+            hp: 1.0,
+            mp: 1.0,
+            p_atk: 1.0,
+            m_atk: 1.0,
+            p_def: 1.0,
+            m_def: 1.0,
+            aggro_range: 1.0,
+            clan_help_range: 1.0,
+        }
+    }
+}
+
+/// `Custom/NpcStatMultipliers.ini`: base stat multipliers by NPC type,
+/// applied as the templates load.
+#[derive(Debug, Clone, Default)]
+pub struct NpcStatMultipliersConfig {
+    /// `EnableNpcStatMultipliers`.
+    pub enabled: bool,
+    /// `Monster*`.
+    pub monster: NpcMultipliers,
+    /// `Raidboss*`, for `RaidBoss` and `GrandBoss`.
+    pub raidboss: NpcMultipliers,
+    /// `Guard*`.
+    pub guard: NpcMultipliers,
+    /// `Defender*`.
+    pub defender: NpcMultipliers,
+}
+
+impl NpcStatMultipliersConfig {
+    pub fn load_from(root: &str) -> Self {
+        let p = PropertiesParser::load_rel(root, NPC_STAT_MULTIPLIERS_CONFIG_FILE);
+        // `getDouble`: read as f64.
+        let double = |key: &str| p.get_string(key, "").trim().parse::<f64>().unwrap_or(1.0);
+        let kind = |prefix: &str| NpcMultipliers {
+            hp: double(&format!("{prefix}HP")),
+            mp: double(&format!("{prefix}MP")),
+            p_atk: double(&format!("{prefix}PAtk")),
+            m_atk: double(&format!("{prefix}MAtk")),
+            p_def: double(&format!("{prefix}PDef")),
+            m_def: double(&format!("{prefix}MDef")),
+            aggro_range: double(&format!("{prefix}AggroRange")),
+            clan_help_range: double(&format!("{prefix}ClanHelpRange")),
+        };
+        Self {
+            enabled: p.get_bool("EnableNpcStatMultipliers", false),
+            monster: kind("Monster"),
+            raidboss: kind("Raidboss"),
+            guard: kind("Guard"),
+            defender: kind("Defender"),
+        }
+    }
+
+    /// The multipliers for a template `type`, if Java scales that type.
+    pub fn for_type(&self, type_name: &str) -> Option<&NpcMultipliers> {
+        match type_name {
+            "Monster" => Some(&self.monster),
+            "RaidBoss" | "GrandBoss" => Some(&self.raidboss),
+            "Guard" => Some(&self.guard),
+            "Defender" => Some(&self.defender),
+            _ => None,
+        }
+    }
+}

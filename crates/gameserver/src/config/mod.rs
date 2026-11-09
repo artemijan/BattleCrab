@@ -59,8 +59,9 @@ pub use chat_filter::ChatFilterConfig;
 pub use community_board::CommunityBoardConfig;
 pub use custom_misc::{
     AllowedRacesConfig, BankingConfig, BossAnnouncementsConfig, ClientUiFeaturesConfig,
-    CustomMailConfig, CustomMiscConfig, FakePlayersConfig, RebirthConfig, StartingConfig,
-    TransmogConfig, WeddingConfig,
+    CustomDepositableItemsConfig, CustomMailConfig, CustomMiscConfig, FakePlayersConfig,
+    FreeMountsConfig, MerchantZeroSellPriceConfig, NpcStatMultipliersConfig, RebirthConfig,
+    ScreenWelcomeMessageConfig, ServerTimeConfig, StartingConfig, TransmogConfig, WeddingConfig,
 };
 pub use custom_pvp::{
     CustomNpcConfig, FactionSystemConfig, PvpAnnounceConfig, PvpRewardConfig, PvpTitleColorConfig,
@@ -148,6 +149,18 @@ pub struct CombatConfig {
     pub banking: BankingConfig,
     /// `Custom/Rebirth.ini` — the rebirth NPC.
     pub rebirth: RebirthConfig,
+    /// `Custom/MerchantZeroSellPrice.ini`.
+    pub merchant_zero_sell_price: MerchantZeroSellPriceConfig,
+    /// `Custom/ServerTime.ini`.
+    pub server_time: ServerTimeConfig,
+    /// `Custom/FreeMounts.ini`.
+    pub free_mounts: FreeMountsConfig,
+    /// `Custom/ScreenWelcomeMessage.ini`.
+    pub screen_welcome_message: ScreenWelcomeMessageConfig,
+    /// `Custom/CustomDepositableItems.ini`.
+    pub custom_depositable_items: CustomDepositableItemsConfig,
+    /// `Custom/NpcStatMultipliers.ini`.
+    pub npc_stat_multipliers: NpcStatMultipliersConfig,
     /// `Custom/FactionSystem.ini` — Good against Evil.
     pub faction: FactionSystemConfig,
     /// `Custom/StartingLocation.ini` + `Custom/StartingTitle.ini`.
@@ -246,6 +259,12 @@ pub struct Config {
     pub champion: ChampionConfig,
     pub banking: BankingConfig,
     pub rebirth: RebirthConfig,
+    pub merchant_zero_sell_price: MerchantZeroSellPriceConfig,
+    pub server_time: ServerTimeConfig,
+    pub free_mounts: FreeMountsConfig,
+    pub screen_welcome_message: ScreenWelcomeMessageConfig,
+    pub custom_depositable_items: CustomDepositableItemsConfig,
+    pub npc_stat_multipliers: NpcStatMultipliersConfig,
     pub faction: FactionSystemConfig,
     pub starting: StartingConfig,
     pub transmog: TransmogConfig,
@@ -359,6 +378,12 @@ impl Config {
         let champion = ChampionConfig::load_from(root);
         let banking = BankingConfig::load_from(root);
         let rebirth = RebirthConfig::load_from(root);
+        let merchant_zero_sell_price = MerchantZeroSellPriceConfig::load_from(root);
+        let server_time = ServerTimeConfig::load_from(root);
+        let free_mounts = FreeMountsConfig::load_from(root);
+        let screen_welcome_message = ScreenWelcomeMessageConfig::load_from(root);
+        let custom_depositable_items = CustomDepositableItemsConfig::load_from(root);
+        let npc_stat_multipliers = NpcStatMultipliersConfig::load_from(root);
         let faction = FactionSystemConfig::load_from(root);
         let starting = StartingConfig::load_from(root);
         let transmog = TransmogConfig::load_from(root);
@@ -419,6 +444,12 @@ impl Config {
             champion,
             banking,
             rebirth,
+            merchant_zero_sell_price,
+            server_time,
+            free_mounts,
+            screen_welcome_message,
+            custom_depositable_items,
+            npc_stat_multipliers,
             faction,
             starting,
             transmog,
@@ -492,6 +523,12 @@ impl Config {
             champion: self.champion.clone(),
             banking: self.banking.clone(),
             rebirth: self.rebirth.clone(),
+            merchant_zero_sell_price: self.merchant_zero_sell_price.clone(),
+            server_time: self.server_time.clone(),
+            free_mounts: self.free_mounts.clone(),
+            screen_welcome_message: self.screen_welcome_message.clone(),
+            custom_depositable_items: self.custom_depositable_items.clone(),
+            npc_stat_multipliers: self.npc_stat_multipliers.clone(),
             faction: self.faction.clone(),
             starting: self.starting.clone(),
             transmog: self.transmog.clone(),

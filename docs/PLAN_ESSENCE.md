@@ -6464,6 +6464,26 @@ re-runs the census line it closes):
      `Interface.ini`, and Custom `MerchantZeroSellPrice`, `CancelReturn`,
      `Timeline`, `ServerTime`, `FreeMounts`, `ClassBalance`,
      `CustomDepositableItems`, `ScreenWelcomeMessage`, `NpcStatMultipliers`.
+   - 10a-1. Done (E13.10a-1, 2026-11-09): six Custom configs read and
+     applied (`config::custom_misc`).
+     - `MerchantZeroSellPrice`: the sell window lists price 0, a sale pays
+       nothing and a buy-back neither checks nor takes adena.
+     - `ServerTime`: `.time` adds "Server time is H:mm." (UTC).
+     - `FreeMounts`: `rewardSkills` learns 49991/49992 and the save leaves
+       them out. In Essence those ids are NPC M. Def. skills, kept as Java
+       has them.
+     - `ScreenWelcomeMessage`: the screen message at enter world.
+     - `CustomDepositableItems`: the template's depositable flag becomes
+       "not a quest item", or always true with `DepositableQuestItems`.
+       Parsing now keeps the XML flag as is, the warehouse's quest-item
+       check standing for Java's `isAvailable` type2 test.
+     - `NpcStatMultipliers`: Monster, RaidBoss/GrandBoss, Guard and
+       Defender templates scale at load and on `//reload npc`.
+     - `rewardSkills` gained the race skill tree step it was missing. Essence
+       ships no `raceSkillTree` data, so it grants nothing on this dist.
+   - Next: 10a-2 `CancelReturn` (the dispel effects), then 10a-3
+     `ClassBalance`, 10a-4 `Timeline`, `FortSiege.ini`, `AttributeSystem`,
+     `Interface.ini`.
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

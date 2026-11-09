@@ -176,6 +176,15 @@ impl ItemData {
     /// inert here — wired anyway, because an operator adding custom items is
     /// exactly who would set the key, and a silently-ignored directory is the
     /// hardest kind of missing feature to diagnose.
+    /// `Custom/CustomDepositableItems.ini` as `ItemTemplate`'s constructor
+    /// reads it: every template's `is_depositable` replaced by "not a quest
+    /// item", or by `true` with `DepositableQuestItems`.
+    pub fn apply_custom_depositable(&mut self, quest_items: bool) {
+        for t in self.by_id.values_mut() {
+            t.trade_flags.depositable = !t.is_quest_item || quest_items;
+        }
+    }
+
     pub fn load_from_with(file_path: &str, custom: bool) -> Self {
         let mut by_id = HashMap::new();
         let mut stat_bonuses = HashMap::new();

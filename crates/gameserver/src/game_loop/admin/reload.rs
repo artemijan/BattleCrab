@@ -422,6 +422,12 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, fu
         "item" => {
             world.data.item_data =
                 data::ItemData::load_from_with(&root, cfg.general.custom_items_load);
+            if cfg.custom_depositable_items.enabled {
+                world
+                    .data
+                    .item_data
+                    .apply_custom_depositable(cfg.custom_depositable_items.quest_items);
+            }
             world.data.enchant_hp_bonus = data::EnchantHpBonusData::load_from(&root);
             "Items"
         }
@@ -488,6 +494,7 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, fu
             if !cfg.random_craft.drop_materials {
                 npc_data.remove_random_craft_materials();
             }
+            npc_data.apply_stat_multipliers(&cfg.npc_stat_multipliers);
             world.data.npc_ai_skills =
                 data::NpcAiSkillIndex::build(&npc_data, &world.data.skill_data);
             world.data.npc_data = npc_data;

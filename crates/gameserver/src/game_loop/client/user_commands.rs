@@ -240,13 +240,28 @@ fn unstuck(world: &mut World, client_id: u32, object_id: i32) {
 
 /// Port of `usercommandhandlers/Time.java` — the in-game clock, in the client's
 /// own "current time is $s1:$s2" message (a night variant of the same string).
-/// `DisplayServerTime`'s extra line is config-gated off on this dist.
+/// `Custom/ServerTime.ini`'s `DisplayServerTime` adds "Server time is
+/// H:mm." (the server clock, UTC here).
 fn time(world: &World, client_id: u32) {
-    let (message, hour, minute) = time_message(commons::util::now_millis());
+    let now = commons::util::now_millis();
+    let (message, hour, minute) = time_message(now);
     // Java pads the minutes to two digits and passes both as *strings*.
     let packet =
         server_packets::system_message_with(message, &[SmParam::Text(hour), SmParam::Text(minute)]);
     helpers::send_to_client(world, client_id, packet);
+    if world.cfg.server_time.display {
+        send_message(world, client_id, &server_time_line(now));
+    }
+}
+
+/// `"Server time is " + DateTimeFormatter.ofPattern("H:mm.")`.
+pub(in crate::game_loop) fn server_time_line(now_millis: i64) -> String {
+    let minutes_of_day = now_millis.div_euclid(60_000).rem_euclid(24 * 60);
+    format!(
+        "Server time is {}:{:02}.",
+        minutes_of_day / 60,
+        minutes_of_day % 60
+    )
 }
 
 /// The message id and the two string params `/time` sends for `now_millis`:
