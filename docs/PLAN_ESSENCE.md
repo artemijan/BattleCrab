@@ -7428,6 +7428,37 @@ re-runs the census line it closes):
      - Test: `clans_tests/skills.rs`,
        `negative_reputation_disables_the_clan_skills`.
      - Next: 10g, the red-test triage.
+   - 10g. The red-test triage. The suite's ~189 baseline failures are
+     mostly tests written against Interlude or Salvation data. Each batch
+     takes a few modules: a failure from old data is re-based on the
+     Essence dist (values worked out from the data and Java's formulas,
+     not copied from the port's output), and a real port bug is fixed.
+   - 10g-1. Done (E13.10g-1, 2026-11-09). `ensoul_tests`,
+     `skills_tests::passives`.
+     - Bug fixed: `initial_skills` (character creation) gave every autoGet
+       entry of the class tree at every level, so a new Human Mystic got
+       Glorious Warrior 45471 at all twelve levels (getLevel 86–97). Now
+       Java's `getAvailableSkills(newChar, playerClass, false, true)`:
+       the entries the new character's level reaches, at skill level 1,
+       autoGet or not; forgotten-scroll entries, `<removeSkill>` ids, Divine
+       Inspiration (unless `AutoLearnDivineInspiration`) and levels past the
+       skill's highest are left out.
+     - Found, queued: `CharacterCreate`'s `STARTING_LEVEL` and `STARTING_SP`
+       are read from `Player.ini` but not applied (1 and 0 on this dist).
+     - `ensoul_tests` re-based on the Essence crystals: Aden's Soul Crystal
+       Lv. 1 (95783, Physical Attack 1201 / Mana Boost 1151 / Health Boost
+       1101, adena fees 11000/22000, removal 11000) and Hardin's Lv. 1 Rare
+       (95803, Physical Abilities 1851, 2 B-grade gemstones). The Arcana Mace
+       has two regular slots here; the slot-count drop is shown on the
+       slotless Short Sword. Extraction without the fee is Java's refusal
+       (`INCORRECT_ITEM_COUNT` and a failed result), now that every crystal
+       has a removal fee.
+     - `passives` re-based: Expand Inventory 3 is +30; Inner Rhythm's
+       bucket is checked on Song of Meditation (363, `isMagic 3`, 60 MP);
+       Final Frenzy's gate is 60 %; Spellcraft is +10 % (366); Shield
+       Mastery 4 is +50 % sDef and +40 % rate; the level-1 mystic panel
+       uses the Essence starting skills, with P. Atk. worked out by hand
+       (5 × 0.63 × 0.9 + Weapon Mastery's 1.5 = 4.335).
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

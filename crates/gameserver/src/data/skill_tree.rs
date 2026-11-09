@@ -609,19 +609,32 @@ impl SkillTreeData {
         &self.noble_skills
     }
 
-    /// The skills a freshly created character of `class_id` starts with
-    /// (Java `getAvailableSkills(..., includeAutoGet=true)` at level 1).
-    pub fn initial_skills(&self, class_id: i32) -> Vec<Skill> {
-        self.trees
-            .get(&class_id)
-            .map(|entries| {
-                entries
-                    .iter()
-                    .filter(|s| s.auto_get)
-                    .map(|s| (s.skill_id, s.skill_level))
-                    .collect()
-            })
-            .unwrap_or_default()
+    /// The skills a freshly created character of `class_id` at `level` starts
+    /// with: `CharacterCreate`'s `getAvailableSkills(newChar, playerClass,
+    /// false, true)`. Every complete-tree entry the level reaches at skill
+    /// level 1 (the character knows nothing yet), autoGet or not, required
+    /// items or not; forgotten-scroll entries, the class's `<removeSkill>` ids,
+    /// Divine Inspiration unless `include_divine_inspiration`, and levels past
+    /// the skill's highest loaded one are left out. With nothing known, the
+    /// unlearn tail removes nothing.
+    pub fn initial_skills(
+        &self,
+        class_id: i32,
+        level: i32,
+        include_divine_inspiration: bool,
+        max_skill_level: impl Fn(i32) -> i32,
+    ) -> Vec<Skill> {
+        let removed = self.remove_skill_cache.get(&class_id);
+        self.complete_entries(class_id)
+            .into_iter()
+            .filter(|s| !s.learned_by_fs)
+            .filter(|s| include_divine_inspiration || s.skill_id != DIVINE_INSPIRATION_SKILL_ID)
+            .filter(|s| !removed.is_some_and(|r| r.contains(&s.skill_id)))
+            .filter(|s| level >= s.get_level)
+            .filter(|s| s.skill_level <= max_skill_level(s.skill_id))
+            .filter(|s| s.skill_level == 1)
+            .map(|s| (s.skill_id, s.skill_level))
+            .collect()
     }
 
     /// Java `SkillTreeData.getAvailableSkills(player, playerClass, false,

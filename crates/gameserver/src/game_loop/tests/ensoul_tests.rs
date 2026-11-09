@@ -1,9 +1,9 @@
 //! S10 — soul crystal options on an item: the load filter, the skills an
 //! equipped ensouled weapon grants, and the item block's `SOUL_CRYSTAL` bytes.
 //!
-//! All against the dist: the Arcana Mace (6579, S grade) has one regular slot
-//! and one special. Option 1 is Might (skill 13856 level 1, P. Atk.), option
-//! 526 is Tyrr (13898 level 1), a special-slot option.
+//! All against the dist: the Arcana Mace (6579, S grade) has two regular slots
+//! and one special. Option 1201 is Physical Attack (skill 82002 level 1),
+//! option 1851 is Physical Abilities (82018 level 1), a special-slot option.
 
 use super::*;
 
@@ -15,10 +15,10 @@ const PLAYER: i32 = 8101;
 const CID: u32 = 1;
 const ARCANA_MACE: i32 = 6579;
 const MACE_OID: i32 = 9601;
-const MIGHT: i32 = 1;
-const MIGHT_SKILL: i32 = 13856;
-const TYRR: i32 = 526;
-const TYRR_SKILL: i32 = 13898;
+const MIGHT: i32 = 1201;
+const MIGHT_SKILL: i32 = 82002;
+const TYRR: i32 = 1851;
+const TYRR_SKILL: i32 = 82018;
 
 fn ensoul_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
@@ -104,12 +104,22 @@ fn the_load_drops_what_java_would_not_restore() {
     let (world, _rx) = ensoul_world();
 
     let mut row = item_row_at(MACE_OID, ARCANA_MACE, 1, "INVENTORY", 0);
-    // The mace has one regular slot, so position 1 is past it.
+    // The mace has two regular slots and a special one: all kept.
     row.ensoul_options = [MIGHT, MIGHT];
     row.ensoul_special_option = TYRR;
     ensoul::restore(&world.data, &mut row);
-    assert_eq!(row.ensoul_options, [MIGHT, 0]);
+    assert_eq!(row.ensoul_options, [MIGHT, MIGHT]);
     assert_eq!(row.ensoul_special_option, TYRR);
+
+    // The Short Sword (1) has no slot, so every position is past it.
+    let mut sword = item_row_at(MACE_OID + 2, 1, 1, "INVENTORY", 0);
+    sword.ensoul_options = [MIGHT, MIGHT];
+    sword.ensoul_special_option = TYRR;
+    ensoul::restore(&world.data, &mut sword);
+    assert_eq!(
+        (sword.ensoul_options, sword.ensoul_special_option),
+        ([0, 0], 0)
+    );
 
     // Not an option at all.
     row.ensoul_options = [99_999, 0];
@@ -164,16 +174,21 @@ fn the_item_block_carries_the_soul_crystal_lists() {
 // RequestItemEnsoul / RequestTryEnSoulExtraction
 // ---------------------------------------------------------------------------
 
-/// Soul crystal stone (slot type 1) listing Might.
-const MIGHT_STONE: i32 = 46444;
-/// Mystic stone (slot type 2) listing Tyrr.
-const TYRR_STONE: i32 = 46553;
-const S_GEMSTONE: i32 = 2134;
+/// Aden's Soul Crystal Lv. 1 - Weapon (slot type 1), listing Physical Attack.
+/// Its fees, in adena: 11000 for the first slot, 22000 for the second and
+/// for a re-ensoul, 11000 to remove.
+const MIGHT_STONE: i32 = 95783;
+/// Hardin's Soul Crystal Lv. 1 Rare (slot type 2), listing Physical
+/// Abilities. Its fee: 2 B-grade gemstones.
+const TYRR_STONE: i32 = 95803;
+const ADENA: i32 = 57;
+const B_GEMSTONE: i32 = 2132;
 const STONE_OID: i32 = 9602;
 const GEMS_OID: i32 = 9603;
 const MYSTIC_OID: i32 = 9604;
-/// Helios Shaper — R99, two regular slots and a special one.
-const HELIOS_SHAPER: i32 = 17416;
+const B_GEMS_OID: i32 = 9605;
+/// Tallum Blade*Dark Legion's Edge — two regular slots and a special one.
+const TALLUM_DLE: i32 = 6580;
 
 /// `RequestItemEnsoul` body: item, count, then `(type, position, crystal,
 /// option)` per entry.
@@ -227,15 +242,16 @@ fn ensoul_result(packets: &[Vec<u8>]) -> Option<Vec<u8>> {
 }
 
 /// Both slot types in one request: each stone and its fee leave the bag
-/// (S grade: 19 gemstones for the regular slot, 7 for the mystic one), both
-/// options are filed, and the result lists them.
+/// (11000 adena for the first regular slot, 2 B-grade gemstones for the
+/// special one), both options are filed, and the result lists them.
 #[test]
 fn ensouling_fills_both_slots_and_takes_the_fees() {
     let (mut world, mut rx) = ensoul_world();
     give(&mut world, MACE_OID, ARCANA_MACE, 1);
     give(&mut world, STONE_OID, MIGHT_STONE, 1);
     give(&mut world, MYSTIC_OID, TYRR_STONE, 1);
-    give(&mut world, GEMS_OID, S_GEMSTONE, 30);
+    give(&mut world, GEMS_OID, ADENA, 30_000);
+    give(&mut world, B_GEMS_OID, B_GEMSTONE, 5);
     drain(&mut rx);
 
     crate::game_loop::items::ensoul::handle_request_item_ensoul(
@@ -249,7 +265,8 @@ fn ensouling_fills_both_slots_and_takes_the_fees() {
     assert_eq!(slots(&world, MACE_OID), ([MIGHT, 0], TYRR));
     assert_eq!(count(&world, MIGHT_STONE), 0);
     assert_eq!(count(&world, TYRR_STONE), 0);
-    assert_eq!(count(&world, S_GEMSTONE), 30 - 19 - 7);
+    assert_eq!(count(&world, ADENA), 30_000 - 11_000);
+    assert_eq!(count(&world, B_GEMSTONE), 5 - 2);
     let mut expect = vec![1u8, 1];
     expect.extend_from_slice(&MIGHT.to_le_bytes());
     expect.push(1);
@@ -259,29 +276,31 @@ fn ensouling_fills_both_slots_and_takes_the_fees() {
     assert_eq!(option_skill(&world, MIGHT_SKILL), None);
 }
 
-/// On a worn weapon the new option's skill is granted at once, and re-ensouling a filled slot charges the re-ensoul fee
-/// (10 for S) and swaps the skill.
+/// On a worn weapon the new option's skill is granted at once, and
+/// re-ensouling a filled slot charges the re-ensoul fee (22000 adena) and
+/// swaps the skill.
 #[test]
 fn ensouling_a_worn_weapon_grants_and_replaces_the_skill() {
     let (mut world, mut rx) = ensoul_world();
     give(&mut world, MACE_OID, ARCANA_MACE, 1);
     items::handle_use_item(&mut world, CID, &use_item_body(MACE_OID));
     give(&mut world, STONE_OID, MIGHT_STONE, 2);
-    give(&mut world, GEMS_OID, S_GEMSTONE, 29);
+    give(&mut world, GEMS_OID, ADENA, 33_000);
     drain(&mut rx);
 
     let body = ensoul_body(MACE_OID, &[(1, 1, STONE_OID, MIGHT)]);
     crate::game_loop::items::ensoul::handle_request_item_ensoul(&mut world, CID, &body);
     assert_eq!(option_skill(&world, MIGHT_SKILL), Some(1));
     assert!(pumped(&world, MIGHT_SKILL));
-    assert_eq!(count(&world, S_GEMSTONE), 10);
+    assert_eq!(count(&world, ADENA), 22_000);
 
-    // Option 16, another option on the same stone, over the filled slot.
-    let body = ensoul_body(MACE_OID, &[(1, 1, STONE_OID, 16)]);
+    // Option 1151 (Mana Boost), another option on the same stone, over the
+    // filled slot.
+    let body = ensoul_body(MACE_OID, &[(1, 1, STONE_OID, 1151)]);
     crate::game_loop::items::ensoul::handle_request_item_ensoul(&mut world, CID, &body);
-    assert_eq!(slots(&world, MACE_OID).0, [16, 0]);
-    assert_eq!(count(&world, S_GEMSTONE), 0, "the re-ensoul fee");
-    let replacement = world.data.ensoul.option(16).unwrap();
+    assert_eq!(slots(&world, MACE_OID).0, [1151, 0]);
+    assert_eq!(count(&world, ADENA), 0, "the re-ensoul fee");
+    let replacement = world.data.ensoul.option(1151).unwrap();
     let (skill_id, level) = (replacement.skill_id, replacement.skill_level);
     assert_ne!(skill_id, MIGHT_SKILL);
     assert_eq!(
@@ -300,7 +319,7 @@ fn seated_refuses_and_frozen_only_complains() {
     let (mut world, mut rx) = ensoul_world();
     give(&mut world, MACE_OID, ARCANA_MACE, 1);
     give(&mut world, STONE_OID, MIGHT_STONE, 1);
-    give(&mut world, GEMS_OID, S_GEMSTONE, 19);
+    give(&mut world, GEMS_OID, ADENA, 11_000);
     drain(&mut rx);
     let body = ensoul_body(MACE_OID, &[(1, 1, STONE_OID, MIGHT)]);
 
@@ -345,7 +364,7 @@ fn an_invalid_entry_aborts_after_the_earlier_ones_landed() {
     let (mut world, mut rx) = ensoul_world();
     give(&mut world, MACE_OID, ARCANA_MACE, 1);
     give(&mut world, STONE_OID, MIGHT_STONE, 1);
-    give(&mut world, GEMS_OID, S_GEMSTONE, 19);
+    give(&mut world, GEMS_OID, ADENA, 11_000);
     drain(&mut rx);
 
     crate::game_loop::items::ensoul::handle_request_item_ensoul(
@@ -361,9 +380,10 @@ fn an_invalid_entry_aborts_after_the_earlier_ones_landed() {
     assert_eq!(ensoul_result(&drain(&mut rx)), None, "no result");
 }
 
-/// No grade on the dist has a removal fee, so extraction is a no-op there.
+/// Without the stone's removal fee (11000 adena) in the bag, extraction is
+/// refused: `INCORRECT_ITEM_COUNT` and a failed `ExEnSoulExtractionResult`.
 #[test]
-fn extraction_does_nothing_without_a_removal_fee() {
+fn extraction_is_refused_without_the_removal_fee() {
     let (mut world, mut rx) = ensoul_world();
     give(&mut world, MACE_OID, ARCANA_MACE, 1);
     world
@@ -379,22 +399,24 @@ fn extraction_does_nothing_without_a_removal_fee() {
         &extraction_body(MACE_OID, 1, 1),
     );
     assert_eq!(slots(&world, MACE_OID).0, [MIGHT, 0]);
-    assert!(drain(&mut rx).is_empty());
+    let sent = drain(&mut rx);
+    assert!(has_sm(&sent, server_packets::sm_ids::INCORRECT_ITEM_COUNT));
+    assert!(sent.contains(&server_packets::ex_ensoul_extraction_result(
+        false,
+        &[],
+        &[]
+    )));
 }
 
-/// With a fee supplied: extracting regular slot 0 takes the fee, returns the
-/// stone, and moves slot 1 down. On a worn weapon the moved option's skill is
-/// removed and not re-granted (Java's quirk).
+/// Extracting regular slot 0 takes the stone's removal fee (11000 adena),
+/// returns the stone, and moves slot 1 down. On a worn weapon the moved
+/// option's skill is removed and not re-granted (Java's quirk).
 #[test]
 fn extracting_slot_zero_returns_the_stone_and_moves_slot_one_down() {
     let (mut world, mut rx) = ensoul_world();
-    let might_stone = world.data.ensoul.stone_for_option(1, MIGHT);
-    world
-        .data
-        .ensoul
-        .insert_removal_fee_for_test(might_stone, vec![(57, 100)]);
-    give(&mut world, MACE_OID, HELIOS_SHAPER, 1);
-    give(&mut world, GEMS_OID, 57, 100);
+    assert_eq!(world.data.ensoul.stone_for_option(1, MIGHT), MIGHT_STONE);
+    give(&mut world, MACE_OID, ARCANA_MACE, 1);
+    give(&mut world, GEMS_OID, ADENA, 11_000);
     world
         .objects
         .get_component_mut::<Inventory>(&PLAYER)
@@ -412,7 +434,7 @@ fn extracting_slot_zero_returns_the_stone_and_moves_slot_one_down() {
         &extraction_body(MACE_OID, 1, 1),
     );
     assert_eq!(slots(&world, MACE_OID).0, [FOCUS, 0]);
-    assert_eq!(count(&world, 57), 0);
+    assert_eq!(count(&world, ADENA), 0);
     assert_eq!(
         count(&world, MIGHT_STONE),
         1,
@@ -422,8 +444,8 @@ fn extracting_slot_zero_returns_the_stone_and_moves_slot_one_down() {
     assert_eq!(option_skill(&world, moved_skill), None, "not re-granted");
 }
 
-/// Focus (skill 13858) — a second regular option, on a different skill.
-const FOCUS: i32 = 31;
+/// Health Boost (skill 82000) — a second regular option, on a different skill.
+const FOCUS: i32 = 1101;
 
 /// `EnsoulWindow` bypass: both verbs open their window, matched as Java's
 /// handler table matches, without regard to case.
@@ -533,7 +555,6 @@ fn product_slots(world: &World, item_id: i32) -> Option<([i32; 2], i32)> {
 /// inherits what the client echoes back.
 #[test]
 fn a_maintain_enchantment_upgrade_carries_the_soul_crystals() {
-    const TALLUM_DLE: i32 = 6580;
     let (mut world, mut rx) = ensoul_world();
     open_upgrade(&mut world, &mut rx, TALLUM_DLE);
     let list = drain(&mut rx)
@@ -565,7 +586,7 @@ fn a_maintain_enchantment_upgrade_carries_the_soul_crystals() {
 #[test]
 fn an_echo_missing_an_option_is_refused() {
     let (mut world, mut rx) = ensoul_world();
-    open_upgrade(&mut world, &mut rx, 6580);
+    open_upgrade(&mut world, &mut rx, TALLUM_DLE);
     crate::game_loop::commerce::multisell::handle_multi_sell_choose(
         &mut world,
         CID,
@@ -575,12 +596,13 @@ fn an_echo_missing_an_option_is_refused() {
 }
 
 /// **Java's one-way match, kept:** an echo with an extra option passes, and
-/// the product gets the extra too. The Helios Shaper has two regular slots,
-/// so Focus lands even though the mace never had it.
+/// the product gets the extra too. The Tallum Blade*Dark Legion's Edge has
+/// two regular slots, so Health Boost lands even though the mace never had
+/// it.
 #[test]
 fn an_echo_with_an_extra_option_passes_and_the_product_gets_it() {
     let (mut world, mut rx) = ensoul_world();
-    open_upgrade(&mut world, &mut rx, HELIOS_SHAPER);
+    open_upgrade(&mut world, &mut rx, TALLUM_DLE);
     crate::game_loop::commerce::multisell::handle_multi_sell_choose(
         &mut world,
         CID,
@@ -588,7 +610,7 @@ fn an_echo_with_an_extra_option_passes_and_the_product_gets_it() {
     );
     assert_eq!(count(&world, ARCANA_MACE), 0);
     assert_eq!(
-        product_slots(&world, HELIOS_SHAPER),
+        product_slots(&world, TALLUM_DLE),
         Some(([MIGHT, FOCUS], ENSOULED_SPECIAL))
     );
 }
@@ -597,7 +619,7 @@ fn an_echo_with_an_extra_option_passes_and_the_product_gets_it() {
 #[test]
 fn an_unknown_echoed_option_closes_the_window() {
     let (mut world, mut rx) = ensoul_world();
-    open_upgrade(&mut world, &mut rx, 6580);
+    open_upgrade(&mut world, &mut rx, TALLUM_DLE);
     crate::game_loop::commerce::multisell::handle_multi_sell_choose(
         &mut world,
         CID,
@@ -617,7 +639,7 @@ fn an_unknown_echoed_option_closes_the_window() {
 #[test]
 fn a_plain_maintain_window_shows_the_stand_in_item() {
     let (mut world, mut rx) = ensoul_world();
-    upgrade_list(&mut world, 6580);
+    upgrade_list(&mut world, TALLUM_DLE);
     give_ensouled_mace(&mut world);
     drain(&mut rx);
     crate::game_loop::commerce::multisell::separate_and_send(

@@ -3,15 +3,16 @@
 
 use super::*;
 
-/// Real-data stat parity: a level-1 Human Mystic loaded with the *real* class
+/// Real-data stat panel: a level-1 Human Mystic loaded with the *real* class
 /// starting gear (`initialEquipment.xml`, replayed through the equip-slot logic)
-/// and *all* the class's level-1 autoGet skills (`skillTrees`), computed the
-/// same way enter-world does, must show exactly the numbers the Java client
-/// draws — including the Spellcraft-boosted casting speed of 499. Locks in the
-/// finalizer fixes (pDef levelMod + slot-sub, mDef MEN×levelMod, RunSpeedBoost,
-/// `(int)` truncation) *and* the armor-conditioned passives end to end.
+/// and the skills `CharacterCreate` gives (`initial_skills`), computed the same
+/// way enter-world does. P. Atk. is Java's `PAttackFinalizer` by hand: the
+/// Apprentice's Wand's 5 × STR 22's 0.63 × level mod 0.9 = 2.835, plus Weapon
+/// Mastery 1's flat 1.5 = 4.335. Essence's accuracy and evasion finalizers
+/// add no DEX or level term, and no level-1 robe passive moves casting speed
+/// (Spellcraft is not on the Essence tree), so it stays at the template's 333.
 #[test]
-fn human_mystic_lvl1_full_loadout_matches_java_client() {
+fn human_mystic_lvl1_full_loadout() {
     const DIST: &str = crate::data::DIST_GAME;
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
@@ -46,34 +47,35 @@ fn human_mystic_lvl1_full_loadout_matches_java_client() {
     chr.items = items;
     chr.skills = data
         .skill_trees
-        .initial_skills(class_id)
+        .initial_skills(class_id, 1, false, |id| data.skill_data.max_level(id))
         .into_iter()
         .map(|(id, lvl)| (id, lvl, 0))
-        .collect(); // 118, 163, 214, 1177, 1216
+        .collect();
+    assert!(
+        chr.skills.iter().all(|&(_, level, _)| level == 1),
+        "a new character learns level 1 of each skill"
+    );
 
     let b = Player::from_char(&data, &chr);
     let c = &b.combat;
     // Displayed via `(int)`/`as i32` truncation, matching the Java client panel.
-    assert_eq!(c.p_atk as i32, 2, "p.atk");
-    assert_eq!(c.m_atk as i32, 8, "m.atk");
-    assert_eq!(c.p_def as i32, 52, "p.def");
-    assert_eq!(c.accuracy, 31, "p.accuracy");
-    assert_eq!(c.evasion, 23, "p.evasion");
+    assert_eq!(c.p_atk as i32, 4, "p.atk");
+    assert_eq!(c.m_atk as i32, 18, "m.atk");
+    assert_eq!(c.p_def as i32, 58, "p.def");
+    assert_eq!(c.accuracy, 8, "p.accuracy");
+    assert_eq!(c.evasion, 0, "p.evasion");
     assert_eq!(c.crit_hit as i32, 60, "p.critical");
     assert_eq!(c.p_atk_spd, 384, "atk speed");
     assert_eq!(b.speeds.run_spd as i32, 159, "run speed");
     assert_eq!(c.m_def as i32, 54, "m.def");
-    assert_eq!(c.magic_accuracy, 15, "m.accuracy");
-    assert_eq!(c.magic_evasion, 15, "m.evasion");
+    assert_eq!(c.magic_accuracy, 0, "m.accuracy");
+    assert_eq!(c.magic_evasion, 0, "m.evasion");
     assert_eq!(c.m_crit_hit as i32, 50, "m.critical");
-    assert_eq!(
-        c.m_atk_spd, 499,
-        "cast speed (333 × Spellcraft 1.5 in a robe)"
-    );
+    assert_eq!(c.m_atk_spd, 333, "cast speed: the template's");
 
     // --- Now drive the real enter-world refresh tail (conditioned
     // passives, in the order `handle_enter_world` runs them) and confirm the
-    // in-world stats still match — this is where the reported 349 shows up. ---
+    // in-world stats still match. ---
     let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
@@ -81,19 +83,20 @@ fn human_mystic_lvl1_full_loadout_matches_java_client() {
     passive_skills::refresh_conditioned_passives(&mut world, 4212);
     assert_eq!(
         pcs(&world, 4212).m_atk_spd,
-        499,
+        333,
         "cast speed after enter-world refresh tail"
     );
     assert_eq!(
         pcs(&world, 4212).p_atk as i32,
-        2,
+        4,
         "p.atk after enter-world refresh tail"
     );
 }
 
-/// The armor-conditioned passives close the last gap: Spellcraft (163) multiplies
-/// a robe mystic's casting speed by 1.5 (333 → 499), while Magician's Movement
-/// (118) stays inert (its −20% atk-speed penalty is gated to non-robe armor).
+/// The armor-conditioned passives: Spellcraft (163) multiplies a robe
+/// mystic's casting speed by 1.1 on this dist (333 → 366), while Magician's
+/// Curiosity (118) stays inert (its −20% penalties are gated to non-robe
+/// armor).
 #[test]
 fn spellcraft_passive_raises_mystic_cast_speed_in_a_robe() {
     const DIST: &str = crate::data::DIST_GAME;
@@ -118,15 +121,15 @@ fn spellcraft_passive_raises_mystic_cast_speed_in_a_robe() {
     chr.skills = vec![(163, 1, 0), (118, 1, 0)];
     let bundle = Player::from_char(&world.data, &chr);
     // `from_char` (Java `restoreCharData`/`addSkill`) already folds the robe
-    // passives in: Spellcraft's MAGIC branch (+50%) applies, while Magician's
-    // Movement stays inert (its −20% atk-speed penalty is gated to non-robe).
+    // passives in: Spellcraft's MAGIC branch (+10%) applies, while Magician's
+    // Curiosity stays inert (its −20% penalties are gated to non-robe).
     assert_eq!(
-        bundle.combat.m_atk_spd, 499,
-        "Spellcraft: 333 × 1.5 in a robe"
+        bundle.combat.m_atk_spd, 366,
+        "Spellcraft: 333 × 1.1 in a robe"
     );
     assert_eq!(
         bundle.combat.p_atk_spd, 384,
-        "Magician's Movement stays inert in a robe"
+        "Magician's Curiosity stays inert in a robe"
     );
     bundle.spawn_into(&mut world);
 
@@ -145,14 +148,13 @@ fn spellcraft_passive_raises_mystic_cast_speed_in_a_robe() {
     );
 }
 
-/// Reproduction of the reported "casting speed 349 at level 7" bug: a Human
-/// Mystic learns Weapon Mastery (249) at getLevel 7, whose `-30%
-/// MagicalAttackSpeed` is gated to `<weaponType>BOW/POLE`. Wielding a (non
-/// bow/pole) staff in a no-grade robe, that effect must NOT apply, so casting
-/// speed stays Spellcraft's 499 — but before the `<weaponType>` gate was
-/// honored it dropped to 349 (499 × 0.7). Driven through the real relogin path
-/// (delevel filter → `from_char` → enter-world refresh tail); the no-grade robe
-/// keeps the armor grade-penalty out of it, isolating the weapon-condition bug.
+/// A Human Mystic's Weapon Mastery (249) carries a `-30% MagicalAttackSpeed`
+/// gated to `<weaponType>BOW/POLE`. Wielding a (non bow/pole) wand in a
+/// no-grade robe, that effect must NOT apply, so casting speed stays the
+/// template's 333 — before the `<weaponType>` gate was honored it dropped to
+/// 233 (333 × 0.7). Driven through the real relogin path (delevel filter →
+/// `from_char` → enter-world refresh tail); the no-grade robe keeps the armor
+/// grade-penalty out of it, isolating the weapon-condition bug.
 #[test]
 fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
     const DIST: &str = crate::data::DIST_GAME;
@@ -166,11 +168,11 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
 
     let class_id = 10; // Human Mystic
 
-    // No-grade MAGIC robe (chest/legs/gloves → Spellcraft applies, no grade
-    // penalty) plus a D-grade BLUNT staff (15149) — a weapon that is NOT
-    // bow/pole, equipped through the real slot logic.
+    // No-grade MAGIC robe (no grade penalty) plus the Apprentice's Wand (6,
+    // BLUNT) — a weapon that is NOT bow/pole, equipped through the real slot
+    // logic.
     let mut inv = Inventory::new();
-    for (i, item_id) in [6, 425, 461, 15149].into_iter().enumerate() {
+    for (i, item_id) in [6, 425, 461].into_iter().enumerate() {
         let oid = 2000 + i as i32;
         inv.add_item(&data.item_data, oid, item_id, 1);
         inv.equip_item(
@@ -194,10 +196,6 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
         .into_iter()
         .map(|(id, lvl)| (id, lvl, 0))
         .collect();
-    assert!(
-        chr.skills.iter().any(|&(id, _, _)| id == 163),
-        "level-7 mystic has Spellcraft (163)"
-    );
     assert!(
         chr.skills.iter().any(|&(id, _, _)| id == 249),
         "level-7 mystic has Weapon Mastery (249)"
@@ -226,8 +224,8 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
             .collect();
     }
     assert!(
-        chr.skills.iter().any(|&(id, _, _)| id == 163),
-        "delevel filter kept Spellcraft (163)"
+        chr.skills.iter().any(|&(id, _, _)| id == 249),
+        "delevel filter kept Weapon Mastery (249)"
     );
     assert_eq!(
         chr.skills.len(),
@@ -238,8 +236,8 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
     // 2. Build the player from the (filtered) select data.
     let b = Player::from_char(&world.data, &chr);
     assert_eq!(
-        b.combat.m_atk_spd, 499,
-        "cast speed after from_char (Spellcraft ×1.5 in a robe)"
+        b.combat.m_atk_spd, 333,
+        "cast speed after from_char (no bow/pole, no penalty)"
     );
     b.spawn_into(&mut world);
 
@@ -247,14 +245,14 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
     passive_skills::refresh_conditioned_passives(&mut world, 4213);
     assert_eq!(
         pcs(&world, 4213).m_atk_spd,
-        499,
+        333,
         "cast speed after conditioned-passive refresh"
     );
 }
 
 /// G19 `ShieldDefence`/`ShieldDefenceRate` effects: Shield Mastery (153, a
-/// widely-learned shield-user passive) level 4 pumps both `+60% ShieldDefence`
-/// and `+100% ShieldDefenceRate` (`PER` mode) on top of the equipped shield's
+/// widely-learned shield-user passive) level 4 pumps both `+50% ShieldDefence`
+/// and `+40% ShieldDefenceRate` (`PER` mode) on top of the equipped shield's
 /// own `sDef`/`rShld` — previously silently dropped (`ShieldDefenceRate` was
 /// already parsed but never folded into `game_loop::combat::shield_stats`,
 /// which read the raw item stat directly; `ShieldDefence` wasn't even parsed).
@@ -292,12 +290,12 @@ fn shield_mastery_passive_raises_shield_block_stats() {
     let masted_shield = combat::combatant(&world, 5202).expect("masted combatant");
     assert_eq!(
         masted_shield.shield_def,
-        128.0 * 1.6,
-        "Shield Mastery lvl4: sDef × 1.6 (+60% PER)"
+        128.0 * 1.5,
+        "Shield Mastery lvl4: sDef × 1.5 (+50% PER)"
     );
     assert!(
-        (masted_shield.shield_rate - bare_shield.shield_rate * 2.0).abs() < 1e-9,
-        "Shield Mastery lvl4: rShld × 2.0 (+100% PER), CON bonus cancels in the ratio: {} vs {}",
+        (masted_shield.shield_rate - bare_shield.shield_rate * 1.4).abs() < 1e-9,
+        "Shield Mastery lvl4: rShld × 1.4 (+40% PER), CON bonus cancels in the ratio: {} vs {}",
         masted_shield.shield_rate,
         bare_shield.shield_rate
     );
@@ -431,7 +429,7 @@ fn enlarge_slot_expand_inventory_raises_reported_cap() {
 
     let mut expanded = dummy_char(5302, "Expanded");
     expanded.race = 0;
-    expanded.skills = vec![(1372, 3, 0)]; // Expand Inventory lvl3, real dist: +18
+    expanded.skills = vec![(1372, 3, 0)]; // Expand Inventory lvl3, real dist: +30
     let expanded_bundle = Player::from_char(&world.data, &expanded);
     let expanded_view = expanded_bundle.view();
     let expanded_limit = model::stat_finalize::finalize(
@@ -441,8 +439,8 @@ fn enlarge_slot_expand_inventory_raises_reported_cap() {
     ) as i32;
     assert_eq!(
         expanded_limit,
-        cfg.inventory_limit(0) + 18,
-        "Expand Inventory lvl3: +18 slots"
+        cfg.inventory_limit(0) + 30,
+        "Expand Inventory lvl3: +30 slots"
     );
 }
 
@@ -506,7 +504,7 @@ fn ex_storage_max_count_reports_the_configured_capacities() {
     assert_eq!(gm[0], cfg.inventory_max_gm, "GM bag");
     assert_ne!(cfg.inventory_max_gm, cfg.inventory_limit(0));
 
-    // Expand Inventory lvl3 (+18): the total grows *and* the bonus is reported
+    // Expand Inventory lvl3 (+30): the total grows *and* the bonus is reported
     // on its own, which is what Java's `_inventoryExtraSlots` carries.
     let mut expanded = dummy_char(5304, "Expanded");
     expanded.race = 0;
@@ -520,10 +518,10 @@ fn ex_storage_max_count_reports_the_configured_capacities() {
     ));
     assert_eq!(
         e[0],
-        cfg.inventory_limit(0) + 18,
+        cfg.inventory_limit(0) + 30,
         "total includes the bonus"
     );
-    assert_eq!(e[7], 18, "and the bonus is reported separately");
+    assert_eq!(e[7], 30, "and the bonus is reported separately");
     assert_eq!(
         e[8], cfg.inventory_max_quest_items,
         "quest tab is untouched"
@@ -543,8 +541,8 @@ fn ex_storage_max_count_reports_the_configured_capacities() {
 fn a_passive_rate_skill_actually_discounts_the_skill_it_names() {
     /// Inner Rhythm: `MagicMpCost -10 PER`, `magicType 3` (songs and dances).
     const INNER_RHYTHM: i32 = 428;
-    /// Champion Song — `magicType 3`, `mpConsume 60`.
-    const SONG: i32 = 364;
+    /// Song of Meditation — `isMagic 3`, `mpConsume 60`.
+    const SONG: i32 = 363;
     /// Wind Strike — an ordinary magic skill, a different `magicType`.
     const WIND_STRIKE: i32 = 1177;
 
@@ -604,7 +602,8 @@ fn a_passive_rate_skill_actually_discounts_the_skill_it_names() {
 /// `RequestMagicSkillUse` so nothing between them can quietly skip the rate.
 #[test]
 fn inner_rhythm_discounts_a_real_cast_driven_through_the_admin_command() {
-    const CHAMPION_SONG: i32 = 364;
+    /// Song of Meditation (363).
+    const CHAMPION_SONG: i32 = 363;
     const OID: i32 = 7721;
 
     let cast_cost = |learn_inner_rhythm: bool| -> f64 {
@@ -669,7 +668,7 @@ fn inner_rhythm_discounts_a_real_cast_driven_through_the_admin_command() {
 ///
 /// Four handlers extend it (`PAtk`, `PhysicalDefence`, `PhysicalEvasion`,
 /// `CriticalRate`) and two learnable skills on this dist use it: **Final Frenzy
-/// (290)**, +P.Atk below 30 % HP, and **Final Fortress (291)**, +P.Def. The port
+/// (290)**, +P.Atk at or below 60 % HP on this dist, and **Final Fortress (291)**, +P.Def. The port
 /// parsed the effects but not the condition, so both bonuses were up
 /// permanently — a flat damage and defence inflation for the classes that learn
 /// them.
@@ -678,7 +677,7 @@ fn inner_rhythm_discounts_a_real_cast_driven_through_the_admin_command() {
 /// what it is modelling, and drives the whole thing through the same
 /// `refresh_conditioned_passives` the equip path uses.
 #[test]
-fn a_below_thirty_percent_passive_only_counts_while_wounded() {
+fn a_below_sixty_percent_passive_only_counts_while_wounded() {
     use model::components::skills::SkillBook;
     use model::components::stats::Vitals;
 
@@ -687,7 +686,7 @@ fn a_below_thirty_percent_passive_only_counts_while_wounded() {
     world.data.skill_data = dist::skills_owned();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
 
-    // The real skill's own numbers: a DIFF `PAtk` bonus gated at 30 %.
+    // The real skill's own numbers: a DIFF `PAtk` bonus gated at 60 %.
     let frenzy = world
         .data
         .skill_data
@@ -705,7 +704,7 @@ fn a_below_thirty_percent_passive_only_counts_while_wounded() {
             _ => None,
         })
         .expect("a PAtk effect carrying an hpPercent");
-    assert_eq!(threshold, 30, "Java's `<hpPercent>30</hpPercent>`");
+    assert_eq!(threshold, 60, "the dist's `<hpPercent>60</hpPercent>`");
     assert!(bonus > 0.0, "and a positive P.Atk bonus");
 
     if let Some(book) = world.objects.get_component_mut::<SkillBook>(&3001) {
@@ -725,18 +724,18 @@ fn a_below_thirty_percent_passive_only_counts_while_wounded() {
     let wounded = set_hp(&mut world, 25.0);
     assert!(
         (wounded - healthy - bonus).abs() < 1e-9,
-        "below 30 % the bonus is up: {wounded} vs {healthy} (+{bonus})"
+        "below 60 % the bonus is up: {wounded} vs {healthy} (+{bonus})"
     );
 
-    // Java's test is `<=`, and `getCurrentHpPercent()` truncates, so 30 % is
-    // inside the band and 31 % is not.
+    // Java's test is `<=`, and `getCurrentHpPercent()` truncates, so 60 % is
+    // inside the band and 61 % is not.
     assert!(
-        (set_hp(&mut world, 30.0) - healthy - bonus).abs() < 1e-9,
-        "exactly 30 % still counts — Java compares with `<=`"
+        (set_hp(&mut world, 60.0) - healthy - bonus).abs() < 1e-9,
+        "exactly 60 % still counts — Java compares with `<=`"
     );
     assert!(
-        (set_hp(&mut world, 31.0) - healthy).abs() < 1e-9,
-        "31 % does not"
+        (set_hp(&mut world, 61.0) - healthy).abs() < 1e-9,
+        "61 % does not"
     );
 
     // And healing back out drops it again, which is the half a one-way hook

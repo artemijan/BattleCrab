@@ -177,8 +177,14 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     let max_mp =
         crate::model::max_vitals::calc_max_mp(&world.data, template, &stats, 1, None, &no_mods)
             as i32;
-    // Initial skills for the class (Java: getAvailableSkills at level 1).
-    let skills = world.data.skill_trees.initial_skills(pkt.class_id);
+    // `getAvailableSkills(newChar, playerClass, false, true)` at the new
+    // character's level 1; a fresh character is never a GM.
+    let skills = world.data.skill_trees.initial_skills(
+        pkt.class_id,
+        1,
+        world.cfg.character.auto_learn_divine_inspiration,
+        |id| world.data.skill_data.max_level(id),
+    );
     let items = resolve_initial_items(world, pkt.class_id);
     let (shortcuts, macros) = resolve_initial_shortcuts(world, pkt.class_id, &skills);
     let data = NewCharacter {
