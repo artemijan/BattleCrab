@@ -1136,6 +1136,7 @@ pub(crate) fn broadcast_hp_bar(world: &mut World, target_oid: i32) {
             ],
         ),
     );
+    crate::game_loop::servitor::on_status_update(world, target_oid);
 }
 
 /// Which line a heal reports to the healed player.

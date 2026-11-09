@@ -51,7 +51,11 @@ pub(crate) use feeding::{
     is_hungry, is_uncontrollable, send_pet_item_list, start_feed,
 };
 use lifetime::notify_owner;
-pub(crate) use lifetime::{broadcast_summon_info, handle_life_tick, on_owner_leave_world};
+use lifetime::{broadcast_party_pet_window, on_summon_spawn};
+pub(crate) use lifetime::{
+    broadcast_summon_info, handle_life_tick, on_owner_leave_world, on_status_update,
+    on_summon_despawn, party_pet_window, summon_npc_info, update_and_broadcast_status,
+};
 pub(crate) use pet::{
     active_pet_collar, equip_pet_item, handle_request_pet_get_item, pet_of, pet_pickup_think,
     summon_pet, sync_pet_row,
@@ -214,13 +218,14 @@ pub(crate) fn extra_servitor_owner(world: &World, oid: i32) -> Option<i32> {
 /// `Servitor.unSummon` for an extra servitor: out of the owner's list and the
 /// world, and the owner's recall creature cleared.
 pub(crate) fn unsummon_extra_servitor(world: &mut World, owner_oid: i32, oid: i32) {
+    // Despawn first: its `PetDelete` finds the owner through this list.
+    crate::game_loop::npc::despawn_npc_by_oid(world, oid);
     if let Some(list) = world
         .objects
         .get_component_mut::<crate::model::components::summons::ExtraServitors>(&owner_oid)
     {
         list.0.retain(|&o| o != oid);
     }
-    crate::game_loop::npc::despawn_npc_by_oid(world, oid);
     set_recall_creature(world, owner_oid, None);
 }
 
@@ -282,10 +287,10 @@ pub(crate) fn summon_servitor(
         world.tick + LIFE_TICK_SECS * TICKS_PER_SECOND,
         crate::scheduler::ScheduledTask::ServitorLifeTick { servitor_oid },
     );
-    send_pet_info(world, owner_oid, servitor_oid, PetInfoKind::Summoned);
     // Everyone else nearby gets `SummonInfo` with the spawn animation — Java's
     // `setShowSummonAnimation(true)` before `spawnMe()`.
-    broadcast_summon_info(world, servitor_oid, true);
+    on_summon_spawn(world, owner_oid, servitor_oid);
+    broadcast_party_pet_window(world, owner_oid, servitor_oid, false);
     // `Summon.onSpawn`: `rechargeShots(true, true, false)`.
     crate::game_loop::combat::charged::recharge_shots(world, servitor_oid, true, true, false);
     crate::game_loop::quests::dispatch::notify_summon_spawn(world, owner_oid, servitor_oid, npc_id);
@@ -324,6 +329,7 @@ pub(crate) fn unsummon_servitor(world: &mut World, owner_oid: i32) -> Option<i32
 pub(crate) enum PetInfoKind {
     Summoned,
     Default,
+    Teleported,
 }
 
 /// `Summon.sendInfo` for the owner: `PetSummonInfo` (`PET_INFO`, 0xB2).
@@ -405,9 +411,12 @@ fn build_pet_info(
     w.write_i32(0); // right hand weapon
     w.write_i32(0); // body armor
     w.write_i32(0); // left hand weapon
+    // `isDead() ? 0 : isShowSummonAnimation() ? 2 : value`.
     w.write_u8(match kind {
+        _ if vitals.dead => 0,
         PetInfoKind::Summoned => 2,
         PetInfoKind::Default => 1,
+        PetInfoKind::Teleported => 0,
     });
     w.write_i32(-1); // NPCString id
     // A pet sends its own name (empty until named); a servitor sends its name

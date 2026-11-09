@@ -531,6 +531,7 @@ pub(crate) fn run_npc_regen_tick(world: &mut World) {
                     ],
                 ),
             );
+            crate::game_loop::servitor::on_status_update(world, oid);
         }
     }
 }

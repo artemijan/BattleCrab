@@ -413,7 +413,7 @@ fn revive_pet(
         pet_oid,
         crate::game_loop::servitor::PetInfoKind::Default,
     );
-    crate::game_loop::servitor::broadcast_summon_info(world, pet_oid, false);
+    crate::game_loop::servitor::broadcast_summon_info(world, pet_oid, 1, false);
     // The revived state is what should persist if the owner logs out now.
     crate::game_loop::servitor::sync_pet_row(world, owner_oid);
 }

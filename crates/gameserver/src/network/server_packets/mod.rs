@@ -318,10 +318,11 @@ pub use movement::{
 };
 pub use multisell::{NO_ATTRIBUTES, ex_multi_sell_result, multi_sell_list};
 pub use npc::{
-    ex_change_nickname_emote, ex_premium_manager_show_html, nickname_changed, npc_html_message,
-    npc_html_message_item, npc_html_message_sized, npc_info, npc_say, npc_say_param,
-    npc_say_param_typed, npc_say_text, npc_say_text_typed, npc_say_typed, npc_title, pet_item_list,
-    pet_status_show, set_summon_remain_time, shop_preview_info, show_calculator, special_camera,
+    ex_change_nickname_emote, ex_party_pet_window, ex_party_pet_window_delete,
+    ex_premium_manager_show_html, nickname_changed, npc_html_message, npc_html_message_item,
+    npc_html_message_sized, npc_info, npc_say, npc_say_param, npc_say_param_typed, npc_say_text,
+    npc_say_text_typed, npc_say_typed, npc_title, pet_delete, pet_item_list, pet_status_show,
+    pet_status_update, set_summon_remain_time, shop_preview_info, show_calculator, special_camera,
     summon_info,
 };
 pub use olympiad::{

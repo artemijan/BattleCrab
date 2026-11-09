@@ -232,8 +232,6 @@ fn send_summon_info(
     servitor_oid: i32,
     viewer_oid: i32,
 ) -> bool {
-    use crate::model::components::space::Position;
-    use crate::model::components::stats::{CombatStats, Speeds, Vitals};
     use crate::model::components::summons::ServitorOf;
     let Some(link) = world
         .objects
@@ -245,39 +243,10 @@ fn send_summon_info(
     if link.owner_object_id == viewer_oid {
         return true; // the owner's view is the PetInfo one
     }
-    let (Some(npc), Some(pos), Some(vitals), Some(speeds), Some(combat)) = (
-        world
-            .objects
-            .get_component::<crate::model::npc::Npc>(&servitor_oid),
-        world.objects.get_component::<Position>(&servitor_oid),
-        world.objects.get_component::<Vitals>(&servitor_oid),
-        world.objects.get_component::<Speeds>(&servitor_oid),
-        world.objects.get_component::<CombatStats>(&servitor_oid),
-    ) else {
-        return true;
-    };
-    let Some(t) = npc.template(world) else {
-        return true;
-    };
-    let owner_name = world
-        .objects
-        .get_component::<crate::model::Player>(&link.owner_object_id)
-        .map(|p| p.name.clone())
-        .unwrap_or_default();
-    session.send(server_packets::summon_info(
-        servitor_oid,
-        t,
-        pos,
-        vitals,
-        speeds,
-        combat,
-        &owner_name,
-        0, // relation — the per-viewer PvP relation isn't resolved here yet
-        false,
-        crate::game_loop::abnormal::flags_of(world, servitor_oid)
-            & crate::model::skill::effect_flag::BETRAYED
-            != 0,
-    ));
+    // `Summon.sendInfo` for another player: value 0.
+    if let Some(pkt) = crate::game_loop::servitor::summon_npc_info(world, servitor_oid, 0, false) {
+        session.send(pkt);
+    }
     true
 }
 

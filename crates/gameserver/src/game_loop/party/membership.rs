@@ -62,6 +62,15 @@ pub(crate) fn add_party_member(world: &mut World, party_id: u32, new_member: i32
         new_member,
         server_packets::party_small_window_all(leader, rule.id(), &others),
     );
+    // Every member's pet and servitors to the newcomer — themselves included.
+    for &m in &members {
+        for summon in crate::game_loop::combat::pvp::summons_of(world, m) {
+            if let Some(pkt) = crate::game_loop::servitor::party_pet_window(world, m, summon, false)
+            {
+                send_to_player(world, new_member, pkt);
+            }
+        }
+    }
     send_sm_to_player(world, new_member, sm_ids::YOU_HAVE_JOINED_A_PARTY, &[]);
 
     // Everyone (new member included, per Java's broadcast after add):
@@ -86,6 +95,15 @@ pub(crate) fn add_party_member(world: &mut World, party_id: u32, new_member: i32
                 send_to_player(world, m, add.clone());
             }
             send_to_player(world, m, su.clone());
+        }
+    }
+    // The newcomer's own summons to the whole party (`broadcastPacket`), so
+    // the newcomer gets theirs a second time, as in Java.
+    for summon in crate::game_loop::combat::pvp::summons_of(world, new_member) {
+        if let Some(pkt) =
+            crate::game_loop::servitor::party_pet_window(world, new_member, summon, false)
+        {
+            broadcast_to_party(world, party_id, &pkt, None);
         }
     }
     // `member.broadcastUserInfo()` for everyone (relation bits refresh).
@@ -327,6 +345,19 @@ pub(crate) fn remove_party_member(
     );
     let delete = server_packets::party_small_window_delete(leaver, &leaver_name);
     broadcast_to_party(world, party_id, &delete, None);
+    // The pet's window goes to the party; each servitor's only to the
+    // leaver (Java's `player.sendPacket` there).
+    if let Some(pet) = crate::game_loop::servitor::pet::pet_of(world, leaver) {
+        let pkt = server_packets::ex_party_pet_window_delete(pet, 2, leaver);
+        broadcast_to_party(world, party_id, &pkt, None);
+    }
+    for servitor in crate::game_loop::servitor::all_servitors(world, leaver) {
+        send_to_player(
+            world,
+            leaver,
+            server_packets::ex_party_pet_window_delete(servitor, 1, leaver),
+        );
+    }
     broadcast_user_info(world, leaver);
 
     // The leaver's CC window closes (Java `removePartyMember`'s `ExCloseMPCC`

@@ -1,9 +1,6 @@
 //! Reconnect resummon: restoring the pet or servitor that was out when the
 //! owner logged off.
 
-use super::PetInfoKind;
-use super::broadcast_summon_info;
-use super::send_pet_info;
 use super::servitor_of;
 use super::summon_pet;
 use crate::game_loop::skills::skill_by_id;
@@ -193,6 +190,6 @@ pub(crate) fn restore_servitor_on_login(world: &mut World, owner_oid: i32) {
     if !row.buffs.is_empty() {
         crate::game_loop::skills::effects::restore_persisted_buffs(world, servitor_oid, &row.buffs);
     }
-    send_pet_info(world, owner_oid, servitor_oid, PetInfoKind::Summoned);
-    broadcast_summon_info(world, servitor_oid, true);
+    super::on_summon_spawn(world, owner_oid, servitor_oid);
+    super::broadcast_party_pet_window(world, owner_oid, servitor_oid, false);
 }

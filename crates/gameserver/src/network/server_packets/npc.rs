@@ -570,10 +570,17 @@ pub fn summon_info(
     combat: &crate::model::components::stats::CombatStats,
     owner_name: &str,
     relation: i32,
-    summoned: bool,
+    // The header byte: 0 = teleported (`sendInfo`), 1 = default, 2 = summoned.
+    value: u8,
+    // `isShowSummonAnimation()` → the `SUMMONED` block.
+    show_animation: bool,
     // `Summon.isBetrayed()` — Betray (1380) sets status bit `0x01`, which is
     // what makes a servitor auto-attackable by its own owner.
     betrayed: bool,
+    // A pet goes out as `ExPetInfo` (0xFE:0x161): the same body under its own
+    // opcode, without `SummonInfo`'s team/stealth abnormal extras (which
+    // this writer does not model either).
+    pet: bool,
 ) -> Vec<u8> {
     use NpcInfoType as T;
 
@@ -613,7 +620,7 @@ pub fn summon_info(
     if vitals.cur_mp <= vitals.max_mp as f64 {
         b.add(T::CurrentMp);
     }
-    if summoned {
+    if show_animation {
         b.add(T::Summoned);
     }
     if t.weapon_enchant > 0 {
@@ -634,10 +641,15 @@ pub fn summon_info(
     }
     b.add(T::VisualState);
 
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SUMMON_INFO);
+    let mut w = if pet {
+        super::ex(opcodes::EX_PET_INFO)
+    } else {
+        let mut w = PacketWriter::new();
+        w.write_u8(opcodes::SUMMON_INFO);
+        w
+    };
     w.write_i32(object_id);
-    w.write_u8(if summoned { 2 } else { 1 }); // 0=teleported 1=default 2=summoned
+    w.write_u8(value); // 0=teleported 1=default 2=summoned
     w.write_i16(40); // mask_bits_40
     w.write_bytes(&b.mask_bytes);
 
@@ -693,6 +705,87 @@ pub fn summon_info(
     w.write_u8(0); // PVP_FLAG
     w.write_u8(status_mask); // VISUAL_STATE
     w.write_u8(1); // SHOW_NAME
+    w.into_bytes()
+}
+
+/// `PetStatusUpdate` (0xB6): the owner's summon window — position, the
+/// owner-name title, the fed pair (a servitor's remaining/total lifetime),
+/// HP/MP, level and the exp band.
+#[allow(clippy::too_many_arguments)]
+pub fn pet_status_update(
+    summon_type: u8,
+    object_id: i32,
+    pos: &crate::model::components::space::Position,
+    title: &str,
+    fed: (i32, i32),
+    vitals: &crate::model::components::stats::Vitals,
+    level: i32,
+    exp: (i64, i64, i64),
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::PET_STATUS_UPDATE);
+    w.write_i32(i32::from(summon_type));
+    w.write_i32(object_id);
+    w.write_i32(pos.x);
+    w.write_i32(pos.y);
+    w.write_i32(pos.z);
+    w.write_string(title);
+    w.write_i32(fed.0);
+    w.write_i32(fed.1);
+    w.write_i32(vitals.cur_hp as i32);
+    w.write_i32(vitals.max_hp);
+    w.write_i32(vitals.cur_mp as i32);
+    w.write_i32(vitals.max_mp);
+    w.write_i32(level);
+    w.write_i64(exp.0);
+    w.write_i64(exp.1);
+    w.write_i64(exp.2);
+    w.write_i32(1); // "TODO: Find me!"
+    w.into_bytes()
+}
+
+/// `PetDelete` (0xB7): the owner's summon window closes.
+pub fn pet_delete(summon_type: u8, object_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::PET_DELETE);
+    w.write_i32(i32::from(summon_type));
+    w.write_i32(object_id);
+    w.into_bytes()
+}
+
+/// `ExPartyPetWindowAdd` (0xFE:0x18) / `ExPartyPetWindowUpdate` (0xFE:0x19):
+/// a party mate's summon in the party window. The two share one body.
+#[allow(clippy::too_many_arguments)]
+pub fn ex_party_pet_window(
+    update: bool,
+    object_id: i32,
+    display_id: i32,
+    summon_type: u8,
+    owner_oid: i32,
+    vitals: &crate::model::components::stats::Vitals,
+) -> Vec<u8> {
+    let mut w = super::ex(if update {
+        opcodes::EX_PARTY_PET_WINDOW_UPDATE
+    } else {
+        opcodes::EX_PARTY_PET_WINDOW_ADD
+    });
+    w.write_i32(object_id);
+    w.write_i32(display_id + 1_000_000);
+    w.write_u8(summon_type);
+    w.write_i32(owner_oid);
+    w.write_i32(vitals.cur_hp as i32);
+    w.write_i32(vitals.max_hp);
+    w.write_i32(vitals.cur_mp as i32);
+    w.write_i32(vitals.max_mp);
+    w.into_bytes()
+}
+
+/// `ExPartyPetWindowDelete` (0xFE:0x6B).
+pub fn ex_party_pet_window_delete(object_id: i32, summon_type: u8, owner_oid: i32) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_PARTY_PET_WINDOW_DELETE);
+    w.write_i32(object_id);
+    w.write_u8(summon_type);
+    w.write_i32(owner_oid);
     w.into_bytes()
 }
 

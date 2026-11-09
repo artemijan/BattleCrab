@@ -7036,6 +7036,28 @@ re-runs the census line it closes):
      - Planned elsewhere: the commission's 8 (item 5), the attribute
        packets and `ApplyVariationOption` (item 4), `ExMentorAdd` (item 6).
      - Next: 10c-1, the pet packets.
+   - 10c-1a. Done (E13.10c-1a, 2026-11-09). The summon status packets.
+     - `Summon.updateAndBroadcastStatus(value)`: `PetSummonInfo` and
+       `PetStatusUpdate` (fed pair or lifetime, level, the exp band from the
+       pet's species or `ExperienceData`) to the owner, the summon's info to
+       everyone else, `ExPartyPetWindowUpdate` to the party. Run by
+       `broadcastStatusUpdate` on the summon HP paths (damage, heal, regen),
+       by the old servitor refresh, and by the pet's gear change.
+     - A pet seen by another player is `ExPetInfo`, a servitor `SummonInfo`;
+       one builder serves the spawn broadcast and `sendInfo` (value 0).
+     - `onSpawn`: `updateAndBroadcastStatus(0)` with the animation still on,
+       then the pet's own packets, then `ExPartyPetWindowAdd`. `PetSummonInfo`
+       writes 0 for a dead summon.
+     - `unSummon`/`deleteMe`: `PetDelete` and `ExPartyPetWindowDelete`, from
+       the NPC despawn so every removal sends them (an extra servitor now
+       despawns before it leaves its owner's list).
+     - The party: a newcomer gets every member's summon windows, and its own
+       summons go to the whole party (so twice to itself, as in Java); a
+       leaver's pet window is deleted for the party, each servitor's only for
+       the leaver, as Java writes it.
+     - Next: 10c-1b, `PetInventoryUpdate` (`Pet.destroyItem`,
+       `destroyItemByItemId`, `transferItem`, `useEquippableItem` →
+       `sendInventoryUpdate`'s update, `PetItemList`, `PetSummonInfo`).
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

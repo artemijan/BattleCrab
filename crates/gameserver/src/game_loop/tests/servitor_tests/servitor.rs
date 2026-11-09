@@ -916,3 +916,97 @@ fn send_info_relations_carry_the_summons() {
         .collect();
     assert!(to_owner.contains(&vec![OWNER + 1]), "{to_owner:?}");
 }
+
+/// `Summon.unSummon` / `deleteMe`: the owner's summon window closes with
+/// `PetDelete` (servitor type 1), and a party mate's party window drops it.
+#[test]
+fn unsummoning_sends_pet_delete_and_the_party_window_delete() {
+    let (mut world, _db, _l) = servitor_world();
+    let mut owner_rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let mut mate_rx = ingame_caster(&mut world, 2, OWNER + 1, 60, 0);
+    make_party(&mut world, &[OWNER, OWNER + 1], LootRule::FindersKeepers);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+    let _ = drain(&mut owner_rx);
+    let _ = drain(&mut mate_rx);
+
+    unsummon_servitor(&mut world, OWNER);
+
+    let delete = server_packets::pet_delete(1, servitor);
+    assert!(
+        drain(&mut owner_rx)
+            .iter()
+            .any(|p| p.as_slice() == delete.as_slice())
+    );
+    let window = server_packets::ex_party_pet_window_delete(servitor, 1, OWNER);
+    assert!(
+        drain(&mut mate_rx)
+            .iter()
+            .any(|p| p.as_slice() == window.as_slice())
+    );
+}
+
+/// `Summon.updateAndBroadcastStatus(1)` on a summon's HP change: the owner
+/// gets `PetStatusUpdate` and the party mate `ExPartyPetWindowUpdate`.
+#[test]
+fn a_summons_hp_change_updates_the_owner_and_the_party_window() {
+    let (mut world, _db, _l) = servitor_world();
+    let mut owner_rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let mut mate_rx = ingame_caster(&mut world, 2, OWNER + 1, 60, 0);
+    make_party(&mut world, &[OWNER, OWNER + 1], LootRule::FindersKeepers);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+    let _ = drain(&mut owner_rx);
+    let _ = drain(&mut mate_rx);
+
+    crate::game_loop::skills::instant::broadcast_hp_bar(&mut world, servitor);
+
+    assert!(drain(&mut owner_rx).iter().any(|p| {
+        p[0] == server_packets::opcodes::PET_STATUS_UPDATE
+            && i32::from_le_bytes(p[5..9].try_into().unwrap()) == servitor
+    }));
+    assert!(drain(&mut mate_rx).iter().any(|p| {
+        is_ex(p, server_packets::opcodes::EX_PARTY_PET_WINDOW_UPDATE)
+            && i32::from_le_bytes(p[3..7].try_into().unwrap()) == servitor
+    }));
+}
+
+/// `Party.addPartyMember`: the newcomer is sent every member's summon for
+/// the party window.
+#[test]
+fn joining_a_party_shows_the_members_summons() {
+    let (mut world, _db, _l) = servitor_world();
+    let _owner_rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let mut joiner_rx = ingame_caster(&mut world, 2, OWNER + 1, 60, 0);
+    let _third_rx = ingame_caster(&mut world, 3, OWNER + 2, 80, 0);
+    let party = make_party(&mut world, &[OWNER, OWNER + 2], LootRule::FindersKeepers);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+    let _ = drain(&mut joiner_rx);
+
+    crate::game_loop::party::add_party_member(&mut world, party, OWNER + 1);
+
+    assert!(drain(&mut joiner_rx).iter().any(|p| {
+        is_ex(p, server_packets::opcodes::EX_PARTY_PET_WINDOW_ADD)
+            && i32::from_le_bytes(p[3..7].try_into().unwrap()) == servitor
+    }));
+}
+
+/// A pet seen by another player is `ExPetInfo` (0xFE:0x161), not
+/// `SummonInfo`.
+#[test]
+fn a_bystander_sees_a_pet_through_ex_pet_info() {
+    let (mut world, _db, _l) = servitor_world();
+    let _owner_rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let mut other_rx = ingame_caster(&mut world, 2, OWNER + 1, 60, 0);
+    let _ = drain(&mut other_rx);
+
+    let pet = summoned_pet(&mut world);
+
+    let out = drain(&mut other_rx);
+    assert!(out.iter().any(|p| {
+        is_ex(p, server_packets::opcodes::EX_PET_INFO)
+            && i32::from_le_bytes(p[3..7].try_into().unwrap()) == pet
+    }));
+    assert!(
+        !out.iter()
+            .any(|p| p[0] == server_packets::opcodes::SUMMON_INFO)
+    );
+}

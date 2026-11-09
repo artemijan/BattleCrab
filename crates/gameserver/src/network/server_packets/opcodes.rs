@@ -102,6 +102,8 @@ pub const CHANGE_WAIT_TYPE: u8 = 0x29;
 /// `PetSummonInfo` — what a summon's **owner** sees (others get `SummonInfo`).
 pub const PET_INFO: u8 = 0xB2;
 pub const PET_STATUS_SHOW: u8 = 0xB1;
+pub const PET_STATUS_UPDATE: u8 = 0xB6;
+pub const PET_DELETE: u8 = 0xB7;
 pub const ATTACK: u8 = 0x33;
 pub const MOVE_TO_PAWN: u8 = 0x72;
 pub const SHORT_CUT_REGISTER: u8 = 0x44;
@@ -498,6 +500,10 @@ pub const EX_MAGIC_SKILL_USE_GROUND: i16 = 0x2AA;
 pub const EX_USE_SHARED_GROUP_ITEM: i16 = 0x4B;
 /// The Essence pet window.
 pub const EX_PET_SKILL_LIST: i16 = 0x274;
+pub const EX_PET_INFO: i16 = 0x161;
+pub const EX_PARTY_PET_WINDOW_ADD: i16 = 0x18;
+pub const EX_PARTY_PET_WINDOW_UPDATE: i16 = 0x19;
+pub const EX_PARTY_PET_WINDOW_DELETE: i16 = 0x6B;
 /// The daily mission window.
 pub const EX_ONE_DAY_REWARD_LIST: i16 = 0x1AB;
 pub const EX_ONE_DAY_REWARD_INFO: i16 = 0x1AC;

@@ -886,6 +886,7 @@ pub(crate) fn npc_receive_damage(
             ],
         ),
     );
+    crate::game_loop::servitor::on_status_update(world, npc_oid);
     Some((hp_damage, spirit))
 }
 

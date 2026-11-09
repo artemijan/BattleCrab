@@ -473,7 +473,8 @@ fn relation_of(world: &World, subject_oid: i32, viewer_oid: i32) -> i32 {
 }
 
 /// `subject`'s pet, then its servitors (`hasSummon()`'s two halves).
-fn summons_of(world: &World, subject_oid: i32) -> Vec<i32> {
+/// `getPet()` then `getServitors().values()`.
+pub(crate) fn summons_of(world: &World, subject_oid: i32) -> Vec<i32> {
     crate::game_loop::servitor::pet::pet_of(world, subject_oid)
         .into_iter()
         .chain(crate::game_loop::servitor::all_servitors(

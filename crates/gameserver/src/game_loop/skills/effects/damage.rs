@@ -678,16 +678,7 @@ pub(crate) fn apply_buff_to_npc(
 /// land in fields `PetInfo`/`SummonInfo` carry, and both are cast by the owner
 /// *expecting* to see the difference.
 pub(crate) fn refresh_summon_info(world: &mut World, target_oid: i32) {
-    let Some(owner) = crate::game_loop::servitor::owner_of(world, target_oid) else {
-        return;
-    };
-    crate::game_loop::servitor::send_pet_info(
-        world,
-        owner,
-        target_oid,
-        crate::game_loop::servitor::PetInfoKind::Default,
-    );
-    crate::game_loop::servitor::broadcast_summon_info(world, target_oid, false);
+    crate::game_loop::servitor::on_status_update(world, target_oid);
 }
 
 /// The player half of `EffectList.updateEffectIcons`: the self buff bar

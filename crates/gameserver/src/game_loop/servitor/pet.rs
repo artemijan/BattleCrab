@@ -3,7 +3,6 @@
 
 use super::PetInfoKind;
 use super::SIN_EATER_DISPLAY_ID;
-use super::broadcast_summon_info;
 use super::is_uncontrollable;
 use super::recalculate_pet_stats;
 use super::send_pet_info;
@@ -315,11 +314,14 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
     unequip_items_this_pet_cannot_wear(world, owner_oid, pet_oid);
     // Java `Pet.spawnMe` → `startFeed()`: the food clock runs from summon.
     start_feed(world, pet_oid);
+    // `Summon.onSpawn`: `updateAndBroadcastStatus(0)`, then the pet's own
+    // `PetSummonInfo`, `ExPetSkillList(true)`, `PetItemList`, and the party
+    // window.
+    super::on_summon_spawn(world, owner_oid, pet_oid);
     send_pet_info(world, owner_oid, pet_oid, PetInfoKind::Summoned);
-    // `Summon.onSpawn`: `ExPetSkillList(true)` between the two.
     super::essence::send_pet_skill_list(world, owner_oid, pet_oid, true);
-    broadcast_summon_info(world, pet_oid, true);
     send_pet_item_list(world, owner_oid);
+    super::broadcast_party_pet_window(world, owner_oid, pet_oid, false);
     // `Summon.onSpawn`: `rechargeShots(true, true, false)`.
     crate::game_loop::combat::charged::recharge_shots(world, pet_oid, true, true, false);
     // `ai/others/Servitors/SinEater.onSummonSpawn` — the one pet with a voice.
@@ -379,8 +381,8 @@ pub(crate) fn equip_pet_item(world: &mut World, owner_oid: i32, pet_oid: i32, ob
     // them both have to be rebuilt.
     recalculate_pet_stats(world, pet_oid);
     send_pet_item_list(world, owner_oid);
-    send_pet_info(world, owner_oid, pet_oid, PetInfoKind::Default);
-    broadcast_summon_info(world, pet_oid, false);
+    // `PetInventory.refreshWeight` → `updateAndBroadcastStatus(1)`.
+    super::update_and_broadcast_status(world, pet_oid, 1);
 }
 
 /// `Npc.INTERACTION_DISTANCE`-ish reach for a pet lifting an item — Java's
