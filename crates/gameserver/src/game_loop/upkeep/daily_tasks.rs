@@ -4,8 +4,8 @@
 //! recommends and world-chat points for online **and** offline characters,
 //! fires `OnDailyReset` (the birthday mail), then reschedules itself 24 h out.
 //!
-//! Not ported yet, because their systems are not: the Monster Arena weekly
-//! reset and the pouch-extract daily reset.
+//! Not ported yet, because its system is not: the Monster Arena weekly
+//! reset.
 //!
 //! The port computes 06:30 in **UTC** (not server-local like Java's `Calendar`),
 //! so "Wednesday" here is UTC-Wednesday — consistent with the reco reset this
@@ -98,6 +98,7 @@ pub(crate) fn run_reset(world: &mut World, weekly: bool, monthly: bool) {
     crate::game_loop::clans::pledge_donation::reset_weekly_contributions(world);
     crate::game_loop::clans::pledge_donation::reset_donation_points(world);
     crate::game_loop::character::henna::reset_daily_henna_pattern(world);
+    crate::game_loop::character::sp_extract::reset_daily(world);
     reset_daily_skills(world);
     reset_daily_items(world);
     crate::game_loop::space::timed_hunting::reset(world, false);

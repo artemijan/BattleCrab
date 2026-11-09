@@ -6299,7 +6299,12 @@ re-runs the census line it closes):
        equipping the set's items; `ExDualInventorySwap` answers each.
      - The variables are written through on each change rather than at
        `storeMe`.
-   - Next: 3ag, the SP extract (0x26A, 0x26B).
+   - 3ag. Done (E13.3ag, 2026-11-09): the SP extract.
+     - 0x26A the info (Java's fixed costs, the day's count of 5), 0x26B the
+       extract: 50M SP and 3M adena for one SP Pouch, counted in
+       `DAILY_EXTRACT_ITEM98232`; a refused extract answers nothing.
+     - The daily reset's `resetDailyPouchExtract` clears the count.
+   - Next: 3ah, the probability lists (0x2B0, 0x2B3, 0x2B5, 0x2B6).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

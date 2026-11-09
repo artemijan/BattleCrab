@@ -800,3 +800,7 @@ pub const EX_VARIATION_CLOSE_UI: u16 = 0x24A;
 pub const EX_APPLY_VARIATION_OPTION: u16 = 0x24B;
 /// `RequestExDualInventorySwap`.
 pub const EX_DUAL_INVENTORY_SWAP: u16 = 0x269;
+/// `RequestExSpExtractInfo`.
+pub const EX_SP_EXTRACT_INFO: u16 = 0x26A;
+/// `RequestExSpExtractItem`.
+pub const EX_SP_EXTRACT_ITEM: u16 = 0x26B;

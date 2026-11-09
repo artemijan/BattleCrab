@@ -247,6 +247,7 @@ mod skill_shield_tests;
 mod skills_tests;
 mod snoop_tests;
 mod social_tests;
+mod sp_extract_tests;
 mod special_camera_tests;
 mod squash_event_tests;
 mod stat_effect_tests;

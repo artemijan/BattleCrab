@@ -896,3 +896,7 @@ pub const EX_RESULT_ITEM_AUTO_PEEL: i16 = 0x306;
 pub const EX_STOP_ITEM_AUTO_PEEL: i16 = 0x307;
 /// `ExDualInventorySwap` (Java's `EX_DUAL_INVENTORY_INFO`).
 pub const EX_DUAL_INVENTORY_INFO: i16 = 0x336;
+/// `ExSpExtractInfo`.
+pub const EX_SP_EXTRACT_INFO: i16 = 0x337;
+/// `ExSpExtractItem`.
+pub const EX_SP_EXTRACT_ITEM: i16 = 0x338;

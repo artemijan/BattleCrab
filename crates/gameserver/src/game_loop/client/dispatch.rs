@@ -752,6 +752,12 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_DUAL_INVENTORY_SWAP => {
             crate::game_loop::character::dual_inventory::handle_swap(world, client_id, ex_body);
         }
+        exop::EX_SP_EXTRACT_INFO => {
+            crate::game_loop::character::sp_extract::handle_info(world, client_id);
+        }
+        exop::EX_SP_EXTRACT_ITEM => {
+            crate::game_loop::character::sp_extract::handle_extract(world, client_id);
+        }
         exop::EX_USER_WATCHER_TARGET_LIST => {
             crate::game_loop::social::surveillance::handle_target_list(world, client_id);
         }

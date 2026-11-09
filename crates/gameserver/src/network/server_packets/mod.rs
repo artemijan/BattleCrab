@@ -89,6 +89,7 @@ mod shortcut;
 mod shuttle;
 mod siege;
 mod skill;
+mod sp_extract;
 mod status;
 mod store_review;
 mod subjugation;
@@ -427,6 +428,7 @@ pub use skill::{
     magic_skill_canceld, magic_skill_launched, magic_skill_use, setup_gauge, setup_gauge_range,
     skill_cool_time,
 };
+pub use sp_extract::{ex_sp_extract_info, ex_sp_extract_item};
 pub use status::{
     ex_item_score, ex_regen_max, relation_changed, status_update, status_update_type,
     status_update_visible,
