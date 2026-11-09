@@ -6274,7 +6274,32 @@ re-runs the census line it closes):
        silently, an empty failure list writes an extra 0, the late flag keeps
        the successes for the view request, and no rates refresh follows a
        run (Java's request is still processing). Items are not unequipped.
-   - Next: 3ae, the auto peel (0x246-0x248).
+   - 3ae. Done (E13.3ae, 2026-11-09): the auto peel.
+     - 0x246 ready, 0x247 peel, 0x248 stop on Java's `AutoPeelRequest` (an
+       item request); the extract answers with `ExResultItemAutoPeel`, a
+       closed window with zero counts, an idle request with the stop.
+     - Death and teleport stop it; `UseItem` and the collection window wait
+       for it.
+     - `ExtractableItems` brought up to Essence: the 80% message, the destroy
+       message, the extract rate, enchanted products, the prime point, PC
+       point and honor coin products, Java's repeat skip, the per-item
+       messages and "Failed to change the item".
+     - Java quirks kept: the request keeps its box past the last one, so the
+       next peel fails in the handler; a refused `addRequest` still peels;
+       the PC point packet carries the new total. Messages come in grant
+       order, not Java's identity hash order.
+   - 3af. Done (E13.3af, 2026-11-09): the variation window and the dual
+     inventory.
+     - 0x249-0x24B read their bodies and answer nothing: Java's open handler
+       is commented out and nothing creates the `VariationRequest` the other
+       two read.
+     - 0x269: the A/B paperdoll sets, restored at enter world (A from the
+       worn paperdoll, B empty), recorded by `useEquippableItem` for the
+       clicked item only, and swapped by taking off what differs and
+       equipping the set's items; `ExDualInventorySwap` answers each.
+     - The variables are written through on each change rather than at
+       `storeMe`.
+   - Next: 3ag, the SP extract (0x26A, 0x26B).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

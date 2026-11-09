@@ -108,7 +108,9 @@ pub(crate) fn handle_open_ui(world: &mut World, client_id: u32) {
     let Some(oid) = world.player_oid(client_id) else {
         return;
     };
-    // `AutoPeelRequest` blocks it in Java; auto peel is not ported.
+    if crate::game_loop::items::auto_peel::is_peeling(world, oid) {
+        return;
+    }
     crate::game_loop::combat::target::set_target(world, client_id, oid, None);
     helpers::send_to_client(world, client_id, sp::ex_collection_open_ui());
 }

@@ -33,7 +33,7 @@ pub(crate) fn give_item(
     use server_packets::sm_ids;
 
     if item_id <= 0 || item_count <= 0 {
-        send_sm(world, target_oid, sm_ids::THERE_WAS_NOTHING_FOUND_INSIDE);
+        send_sm(world, target_oid, sm_ids::FAILED_TO_CHANGE_THE_ITEM);
         return;
     }
     // Java `Restoration`: `if (_itemEnchantmentLevel > 0) setEnchantLevel(...)`.
@@ -63,7 +63,7 @@ pub(crate) fn give_item_random(world: &mut World, target_oid: i32, groups: &[Res
         chance_from += group.chance;
     }
     let Some(items) = picked else {
-        send_sm(world, target_oid, sm_ids::THERE_WAS_NOTHING_FOUND_INSIDE);
+        send_sm(world, target_oid, sm_ids::FAILED_TO_CHANGE_THE_ITEM);
         return;
     };
     // Java `RestorationRandom`: roll `Rnd.get(minEnchant, maxEnchant)` (inclusive)
@@ -118,7 +118,7 @@ pub(crate) fn grant_and_notify(world: &mut World, target_oid: i32, grants: &[(i3
             // single enchanted → "obtained a +S1 S2"; else "obtained S1".
             let sm = if amount <= 1 && enchant > 0 {
                 server_packets::system_message_with(
-                    sm_ids::YOU_HAVE_OBTAINED_A_S1_S2,
+                    sm_ids::YOU_HAVE_OBTAINED_S1_S2,
                     &[SmParam::Int(enchant), SmParam::ItemName(item_id)],
                 )
             } else {

@@ -1260,6 +1260,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32, body: &[u8])
     crate::game_loop::commerce::world_exchange::check_player_sell_alarm(
         world, client_id, object_id,
     );
+    // Then "Dual inventory": `restoreDualInventory`.
+    crate::game_loop::character::dual_inventory::restore(world, object_id);
     // Then the attendance block.
     crate::game_loop::character::attendance::on_enter_world(world, object_id);
     // Java `EnterWorld`, immediately after `spawnMe`: a character who logged

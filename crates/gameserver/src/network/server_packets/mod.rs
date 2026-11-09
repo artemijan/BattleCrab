@@ -14,6 +14,7 @@ mod achievement_box;
 mod aden_lab;
 mod appearance;
 mod attendance;
+mod auto_peel;
 mod balok;
 mod balthus;
 mod beauty;
@@ -34,6 +35,7 @@ mod cross_event;
 mod daily_mission;
 mod damage_meter;
 mod door;
+mod dual_inventory;
 mod effect;
 mod elemental_spirit;
 mod enchant;
@@ -119,6 +121,7 @@ pub use attendance::{
     AttendanceListState, ex_vip_attendance_check, ex_vip_attendance_item_list,
     ex_vip_attendance_list, ex_vip_attendance_notify, ex_vip_attendance_reward,
 };
+pub use auto_peel::{ex_ready_item_auto_peel, ex_result_item_auto_peel, ex_stop_item_auto_peel};
 pub use balok::{
     BalrogBossInfoView, balrog_war_boss_info, balrog_war_get_reward, balrog_war_hud,
     balrog_war_show_ranking, balrog_war_show_ui,
@@ -203,6 +206,7 @@ pub use door::{
     door_status_update, ex_colosseum_fence_info, show_town_map, static_object_info,
     static_object_info_door,
 };
+pub use dual_inventory::ex_dual_inventory_swap;
 pub use effect::{
     POPUP_EVENT_HUD_CATACOMBS, PVP_MATCH_FINISH, PVP_MATCH_INITIALIZE, PVP_MATCH_UPDATE,
     earthquake, ex_popup_event_hud, ex_pvp_match_cc_record, ex_red_sky, ex_show_screen_message,

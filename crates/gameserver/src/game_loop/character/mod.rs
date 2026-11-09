@@ -18,6 +18,7 @@ pub(crate) mod client_settings;
 pub(crate) mod collections;
 pub(crate) mod combat_power;
 pub(crate) mod daily_missions;
+pub(crate) mod dual_inventory;
 pub(crate) mod elemental_spirits;
 pub(crate) mod faction;
 pub(crate) mod henna;

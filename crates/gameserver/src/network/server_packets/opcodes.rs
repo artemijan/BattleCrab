@@ -888,3 +888,11 @@ pub const EX_RES_SELECT_MULTI_ENCHANT_SCROLL: i16 = 0x2EA;
 pub const EX_RES_SET_MULTI_ENCHANT_ITEM_LIST: i16 = 0x2EB;
 /// `ExResultMultiEnchantItemList`.
 pub const EX_RES_MULTI_ENCHANT_ITEM_LIST: i16 = 0x2EC;
+/// `ExReadyItemAutoPeel`.
+pub const EX_READY_ITEM_AUTO_PEEL: i16 = 0x305;
+/// `ExResultItemAutoPeel`.
+pub const EX_RESULT_ITEM_AUTO_PEEL: i16 = 0x306;
+/// `ExStopItemAutoPeel`.
+pub const EX_STOP_ITEM_AUTO_PEEL: i16 = 0x307;
+/// `ExDualInventorySwap` (Java's `EX_DUAL_INVENTORY_INFO`).
+pub const EX_DUAL_INVENTORY_INFO: i16 = 0x336;

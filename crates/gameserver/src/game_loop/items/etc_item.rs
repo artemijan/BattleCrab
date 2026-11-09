@@ -45,6 +45,16 @@ pub(super) fn use_etc_item(world: &mut World, client_id: u32, object_id: i32, it
     else {
         return;
     };
+    // `UseItem`: an extractable item does nothing while the auto peel runs.
+    if super::auto_peel::is_peeling(world, object_id)
+        && world
+            .data
+            .item_data
+            .get(item_id)
+            .is_some_and(|t| !t.capsuled_items.is_empty())
+    {
+        return;
+    }
     // `handler.onItemUse(...)` returned true: the item's reuse starts (the
     // skill's own reuse is the cast's business), then `OnItemUse` fires.
     if run_handler(
@@ -117,6 +127,37 @@ pub(crate) fn use_item_handler(world: &mut World, player_oid: i32, item_object_i
             item_id,
             handler,
         );
+    }
+}
+
+/// `ExRequestItemAutoPeel`'s `getHandler(item.getEtcItem()).onItemUse(player,
+/// item, false)` on the request's item id: `None` with no handler. The
+/// extractable handler runs by id, as the box may be gone.
+pub(super) fn run_item_handler(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    item_object_id: i32,
+    item_id: i32,
+) -> Option<bool> {
+    let handler = world.data.item_data.get(item_id).map(|t| t.handler)?;
+    match handler {
+        ItemHandler::None => None,
+        ItemHandler::ExtractableItems => Some(extract_by_id(
+            world,
+            client_id,
+            object_id,
+            item_object_id,
+            item_id,
+        )),
+        _ => Some(run_handler(
+            world,
+            client_id,
+            object_id,
+            item_object_id,
+            item_id,
+            handler,
+        )),
     }
 }
 
@@ -694,7 +735,7 @@ fn check_consume(
 }
 
 /// Destroys one unit of a used etc item and notifies the client — the
-/// consume tail shared by `ExtractableItems` and `ItemSkills`.
+/// consume tail of `ItemSkills`.
 fn destroy_used_item(world: &mut World, object_id: i32, item_object_id: i32) {
     let Some(destroyed) = ({
         let Some(inventory) = world.objects.get_component_mut::<Inventory>(&object_id) else {
@@ -709,106 +750,263 @@ fn destroy_used_item(world: &mut World, object_id: i32, item_object_id: i32) {
     inventory::send_inventory_update(world, object_id, vec![destroyed]);
 }
 
-/// Port of `handlers/itemhandlers/ExtractableItems.useItem`: destroys the
-/// used item, then rolls its `<capsuled_items>` list and grants what hits.
-/// `extractableCountMin == 0` (every currently-loaded pack/box item) takes a
-/// single pass over the list; `> 0` re-rolls the whole list until at least
-/// that many entries have been granted, mirroring Java's `while` loop (used
-/// by "pick one of N" reward boxes) — capped at a generous iteration count
-/// so a misconfigured item (chances that can never sum to the minimum)
-/// can't hang the single-threaded game loop the way it could a Java
-/// per-client thread. Per-entry enchant rolls are skipped (later milestone;
-/// nothing currently loaded needs them).
+/// `handlers/items/ExtractableItems.onItemUse`: the bag gate, the item
+/// spent (a `DailyResetManager.RESET_ITEMS` box is not), the products
+/// rolled, then the messages and the auto peel answer.
+///
+/// `extractableCountMin > 0` re-rolls the whole list until that many
+/// distinct items came out; Java's `while` has no bound, the port stops after
+/// 1000 passes so a box whose chances can never reach the minimum cannot hang
+/// the game loop.
+///
+/// Java quirks kept: "do not extract the same item" only skips a repeat when
+/// the list is at least `extractableCountMax` long, a nothing-found box still
+/// returns true (and still answers the auto peel), the PC point product's
+/// `ExPCCafePointInfo` carries the new total where the add should be, and a
+/// granted item's `InventoryUpdate` goes out before its enchant, which gets a
+/// second one.
+///
+/// Difference: Java keys the extracted items by `Item` identity in a
+/// `HashMap`, so its messages and the auto peel rewards come in identity
+/// hash order; the port keeps the order they were granted in.
 fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) -> bool {
-    let (item_id, capsules, count_min, count_max) = {
-        let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
-            return false;
-        };
-        let Some(item) = inventory.by_object_id(item_object_id) else {
-            return false;
-        };
-        let Some(template) = world.data.item_data.get(item.item_id) else {
-            return false;
-        };
+    match inventory::item_id_of(world, object_id, item_object_id) {
+        Some(item_id) => extract_by_id(world, client_id, object_id, item_object_id, item_id),
+        None => false,
+    }
+}
+
+/// [`extract_item`] on a known item id: the auto peel's box may be gone
+/// already, and then the destroy is what fails.
+fn extract_by_id(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    item_object_id: i32,
+    item_id: i32,
+) -> bool {
+    let Some((capsules, count_min, count_max)) = world.data.item_data.get(item_id).map(|t| {
         (
-            item.item_id,
-            template.capsuled_items.clone(),
-            template.extractable_count_min.max(0),
-            template.extractable_count_max,
+            t.capsuled_items.clone(),
+            t.extractable_count_min,
+            t.extractable_count_max,
         )
+    }) else {
+        return false;
     };
     if capsules.is_empty() {
         return false;
     }
 
-    // Port of `Player.isInventoryUnder80(false)`, the gate
-    // `ExtractableItems.useItem` checks before touching the item: refuse
-    // (leaving the box and inventory untouched) if the bag is already too
-    // full for the reward roll to have anywhere to go.
-    // The canonical `Player.isInventoryUnder80` — the hand-rolled copy this
-    // replaces read the plain race cap, dropping the GM cap and the
-    // `EnlargeSlot` passive bonus `weight::inventory_limit` folds in.
     if !crate::game_loop::stats::weight::is_inventory_under_80(world, object_id) {
-        helpers::send_to_client(
+        helpers::send_sm_bare_to_client(
             world,
             client_id,
-            server_packets::system_message_with(sm_ids::YOUR_INVENTORY_IS_FULL, &[]),
+            sm_ids::NOT_ENOUGH_SPACE_IN_INVENTORY_UNABLE_TO_PROCESS_THIS_REQUEST_UNTIL_YOUR_INVENTORY_S_WEIGHT_IS_LESS_THAN_80_AND_SLOT_COUNT_IS_LESS_THAN_90_OF_CAPACITY,
         );
         return false;
     }
 
-    // A `DailyResetManager.RESET_ITEMS` box is opened without being spent;
-    // its daily reuse is what limits it.
     if !crate::game_loop::upkeep::daily_tasks::RESET_ITEMS.contains(&item_id) {
-        destroy_used_item(world, object_id, item_object_id);
+        if inventory::item_id_of(world, object_id, item_object_id).is_none() {
+            helpers::send_sm_bare_to_client(world, client_id, sm_ids::INCORRECT_ITEM_COUNT_2);
+            return false;
+        }
+        if inventory::destroy_item_with_message(world, client_id, object_id, item_object_id, 1)
+            .is_none()
+        {
+            return false;
+        }
     }
 
-    let mut granted: Vec<(i32, i64)> = Vec::new();
-    for _ in 0..1000 {
+    let mut special_reward = false;
+    // (object id, item id, count): Java's `Map<Item, Long>`.
+    let mut extracted: Vec<(i32, i32, i64)> = Vec::new();
+    let mut enchanted: Vec<i32> = Vec::new();
+    let passes = if count_min > 0 { 1000 } else { 1 };
+    for _ in 0..passes {
+        if count_min > 0 && extracted.len() as i32 >= count_min {
+            break;
+        }
         for product in &capsules {
-            if count_max > 0 && granted.len() as i32 >= count_max {
+            if count_max > 0 && extracted.len() as i32 == count_max {
                 break;
             }
             if world.roll(100_000) > product.chance {
                 continue;
             }
-            let span = (product.max - product.min + 1).max(1) as i32;
-            let amount = if product.max == product.min {
-                product.min
+            let rate = world.cfg.rates.rate_extractable;
+            let min = (product.min as f64 * rate) as i64;
+            let max = (product.max as f64 * rate) as i64;
+            let mut amount = if max == min {
+                min
             } else {
-                product.min + world.roll(span) as i64
+                world.roll_i64(max - min + 1) + min
             };
-            if amount != 0 {
-                granted.push((product.item_id, amount));
+            if amount == 0 {
+                continue;
+            }
+            if count_min > 0 {
+                let already = extracted.iter().any(|e| e.1 == product.item_id);
+                if already && capsules.len() as i32 >= count_max {
+                    continue;
+                }
+            }
+            match product.item_id {
+                // Prime points.
+                -1 => {
+                    let points =
+                        crate::game_loop::commerce::prime_shop::prime_points(world, object_id);
+                    crate::game_loop::commerce::prime_shop::set_prime_points(
+                        world,
+                        object_id,
+                        points + amount as i32,
+                    );
+                    helpers::send_message(
+                        world,
+                        client_id,
+                        &format!("You have obtained {} Euro!", amount / 100),
+                    );
+                    special_reward = true;
+                    continue;
+                }
+                PC_CAFE_POINTS => {
+                    let current = crate::game_loop::character::pc_cafe::points_of(world, object_id);
+                    let upgrade = current + amount as i32;
+                    crate::game_loop::character::pc_cafe::set_points(world, object_id, upgrade);
+                    helpers::send_sm_to_client(
+                        world,
+                        client_id,
+                        sm_ids::YOU_HAVE_RECEIVED_S1_POINT_S_AS_A_DAILY_REWARD_FOR_USING_BLESSING_OF_ABUNDANCE,
+                        &[SmParam::Int(amount as i32)],
+                    );
+                    helpers::send_to_client(
+                        world,
+                        client_id,
+                        server_packets::ex_pccafe_point_info(current, upgrade, 1),
+                    );
+                    special_reward = true;
+                    continue;
+                }
+                HONOR_COINS => {
+                    let coins =
+                        crate::game_loop::clans::pledge_donation::honor_coins(world, object_id);
+                    crate::game_loop::clans::pledge_donation::set_honor_coins(
+                        world,
+                        object_id,
+                        coins + i64::from(amount as i32),
+                    );
+                    helpers::send_message(
+                        world,
+                        client_id,
+                        &format!("You have obtained {amount} Honor Coin."),
+                    );
+                    special_reward = true;
+                    continue;
+                }
+                _ => {}
+            }
+            let Some(stackable) = world
+                .data
+                .item_data
+                .get(product.item_id)
+                .map(|t| t.is_stackable)
+            else {
+                warn!(
+                    "ExtractableItems: Could not find {item_id} product template with id {}!",
+                    product.item_id
+                );
+                continue;
+            };
+            let per_add = if stackable || amount == 1 { amount } else { 1 };
+            while amount > 0 {
+                let Some(added) = inventory::add_inventory_item_tracked(
+                    world,
+                    object_id,
+                    product.item_id,
+                    per_add,
+                ) else {
+                    warn!(
+                        "ExtractableItems: object-id pool exhausted, dropping {}",
+                        product.item_id
+                    );
+                    break;
+                };
+                let changes = inventory::added_changes(world, object_id, &added);
+                inventory::send_inventory_update(world, object_id, changes);
+                for &(oid, _) in &added {
+                    if product.max_enchant > 0 {
+                        let level = product.min_enchant
+                            + world.roll(product.max_enchant - product.min_enchant + 1);
+                        if let Some(inv) = world.objects.get_component_mut::<Inventory>(&object_id)
+                        {
+                            inv.set_item_enchant(oid, level);
+                        }
+                        enchanted.push(oid);
+                    }
+                    match extracted.iter_mut().find(|e| e.0 == oid) {
+                        Some(e) => e.2 += per_add,
+                        None => extracted.push((oid, product.item_id, per_add)),
+                    }
+                }
+                amount -= per_add;
             }
         }
-        if granted.len() as i32 >= count_min {
+        if count_min <= 0 {
             break;
         }
     }
 
-    if granted.is_empty() {
-        helpers::send_to_client(
-            world,
-            client_id,
-            server_packets::system_message_with(sm_ids::THERE_WAS_NOTHING_FOUND_INSIDE, &[]),
-        );
-        return true;
+    if extracted.is_empty() && !special_reward {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::FAILED_TO_CHANGE_THE_ITEM);
     }
 
-    for (item_id, amount) in granted {
-        let Some(changes) =
-            inventory::add_inventory_item_changes(world, object_id, item_id, amount)
-        else {
-            warn!("ExtractableItems: object-id pool exhausted, dropping {item_id}x{amount}");
-            continue;
-        };
-        helpers::send_to_client(
-            world,
-            client_id,
-            server_packets::obtained_item_sm(item_id, amount),
-        );
+    if !enchanted.is_empty() {
+        let changes: Vec<_> = world
+            .objects
+            .get_component::<Inventory>(&object_id)
+            .map(|inv| {
+                enchanted
+                    .iter()
+                    .filter_map(|oid| inv.by_object_id(*oid))
+                    .map(|i| crate::model::inventory::ItemChange::Modified(*i))
+                    .collect()
+            })
+            .unwrap_or_default();
         inventory::send_inventory_update(world, object_id, changes);
     }
+
+    for &(oid, product_id, count) in &extracted {
+        let enchant = world
+            .objects
+            .get_component::<Inventory>(&object_id)
+            .and_then(|inv| inv.by_object_id(oid))
+            .map_or(0, |i| i.enchant_level);
+        let packet = if count > 1 {
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_OBTAINED_S1_X_S2,
+                &[SmParam::ItemName(product_id), SmParam::Long(count)],
+            )
+        } else if enchant > 0 {
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_OBTAINED_S1_S2,
+                &[SmParam::Int(enchant), SmParam::ItemName(product_id)],
+            )
+        } else {
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_OBTAINED_S1,
+                &[SmParam::ItemName(product_id)],
+            )
+        };
+        helpers::send_to_client(world, client_id, packet);
+    }
+
+    let rewards: Vec<(i32, i64)> = extracted.iter().map(|e| (e.1, e.2)).collect();
+    super::auto_peel::after_extract(world, client_id, object_id, &rewards);
     true
 }
+
+/// `SpecialItemType.PC_CAFE_POINTS`.
+const PC_CAFE_POINTS: i32 = -100;
+/// `SpecialItemType.HONOR_COINS`.
+const HONOR_COINS: i32 = -700;

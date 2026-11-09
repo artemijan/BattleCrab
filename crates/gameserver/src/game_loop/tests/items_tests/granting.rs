@@ -64,12 +64,14 @@ fn extractable_pack_item_unpacks_into_its_contents() {
                 min: 1,
                 max: 1,
                 chance: 100_000,
+                ..Default::default()
             },
             CapsuledItem {
                 item_id: 15270,
                 min: 1,
                 max: 1,
                 chance: 100_000,
+                ..Default::default()
             },
         ],
         extractable_count_min: 0,
@@ -240,6 +242,7 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
             min: 2,
             max: 2,
             chance: 100_000,
+            ..Default::default()
         }],
         extractable_count_min: 0,
         extractable_count_max: 0,
@@ -346,10 +349,12 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
     }
 
     let packets = drain(&mut rx);
-    let obtained_two = ids_after_opcode(&packets, server_packets::opcodes::SYSTEM_MESSAGE)
+    // Java's map keys each instance, so each gets its own single message.
+    let obtained_one = ids_after_opcode(&packets, server_packets::opcodes::SYSTEM_MESSAGE)
         .into_iter()
-        .any(|id| id == server_packets::sm_ids::YOU_HAVE_OBTAINED_S1_X_S2);
-    assert!(obtained_two, "message reports the pair as a count-2 grant");
+        .filter(|&id| id == server_packets::sm_ids::YOU_HAVE_OBTAINED_S1)
+        .count();
+    assert_eq!(obtained_one, 2, "one message per instance");
 
     // Equipping one instance must not touch (or vanish) the other.
     {
@@ -431,6 +436,7 @@ fn extractable_pack_item_blocked_when_inventory_is_over_80_percent() {
             min: 1,
             max: 1,
             chance: 100_000,
+            ..Default::default()
         }],
         extractable_count_min: 0,
         extractable_count_max: 0,
@@ -472,9 +478,11 @@ fn extractable_pack_item_blocked_when_inventory_is_over_80_percent() {
     let packets = drain(&mut rx);
     let full_count = ids_after_opcode(&packets, server_packets::opcodes::SYSTEM_MESSAGE)
         .into_iter()
-        .filter(|&id| id == server_packets::sm_ids::YOUR_INVENTORY_IS_FULL)
+        .filter(|&id| {
+            id == server_packets::sm_ids::NOT_ENOUGH_SPACE_IN_INVENTORY_UNABLE_TO_PROCESS_THIS_REQUEST_UNTIL_YOUR_INVENTORY_S_WEIGHT_IS_LESS_THAN_80_AND_SLOT_COUNT_IS_LESS_THAN_90_OF_CAPACITY
+        })
         .count();
-    assert_eq!(full_count, 1, "YOUR_INVENTORY_IS_FULL sent");
+    assert_eq!(full_count, 1, "the 80% message sent");
 }
 
 /// The bug this guards: a `Restoration`-effect skill (e.g. the "Mysterious
@@ -997,7 +1005,7 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
     );
     assert!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_HAVE_OBTAINED_A_S1_S2),
+            .contains(&server_packets::sm_ids::YOU_HAVE_OBTAINED_S1_S2),
         "enchanted single grant uses the +S1 S2 message",
     );
 }

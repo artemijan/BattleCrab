@@ -163,7 +163,7 @@ fn setting_the_slots_sends_their_rates() {
 fn two_successes_are_listed() {
     let (mut world, mut rx, scroll, swords) = world_with(5);
     armed(&mut world, &mut rx, scroll, swords);
-    world.force_roll(0);
+    world.force_rolls([0, 0]);
     enchant(&mut world, 0, 2, &swords);
     assert_eq!(enchant_level(&world, PLAYER, swords[0]), Some(1));
     assert_eq!(enchant_level(&world, PLAYER, swords[1]), Some(1));
@@ -193,7 +193,7 @@ fn failures_break_the_items_and_list_the_rewards() {
             .set_item_enchant(s, 4);
     }
     armed(&mut world, &mut rx, scroll, swords);
-    world.force_roll(900_000);
+    world.force_rolls([900_000, 900_000]);
     enchant(&mut world, 0, 2, &swords);
     assert_eq!(item_count(&world, PLAYER, SWORD), 0);
     let crystal = world
@@ -240,7 +240,7 @@ fn too_few_scrolls_drop_the_request() {
 fn a_late_announce_can_be_viewed_again() {
     let (mut world, mut rx, scroll, swords) = world_with(5);
     armed(&mut world, &mut rx, scroll, swords);
-    world.force_roll(0);
+    world.force_rolls([0, 0]);
     enchant(&mut world, 1, 2, &swords);
     drain(&mut rx);
     on_packet(

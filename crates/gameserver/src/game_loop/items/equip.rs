@@ -103,7 +103,32 @@ pub(crate) fn use_equipable_item(
             .add_components(&object_id, QueuedAction::UseItem { item_object_id });
         return;
     }
+    use_equippable_item(world, client_id, object_id, item_object_id);
+}
 
+/// Java `Player.useEquippableItem`: put the item on or take it off, and
+/// record it in the active dual inventory set.
+pub(crate) fn use_equippable_item(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    item_object_id: i32,
+) {
+    // "Check if the item is in the inventory."
+    let Some(was_slot) = world
+        .objects
+        .get_component::<Inventory>(&object_id)
+        .and_then(|inv| {
+            inv.by_object_id(item_object_id)?;
+            Some(inv.paperdoll_slot_of(item_object_id))
+        })
+    else {
+        return;
+    };
+    // The unequip half writes 0 at the item's slot first.
+    if let Some(slot) = was_slot {
+        crate::game_loop::character::dual_inventory::record(world, object_id, slot, 0);
+    }
     let open = open_slots(world, object_id);
     let catalog = &world.data.item_data;
     let Some(inventory) = world.objects.get_component_mut::<Inventory>(&object_id) else {
@@ -115,12 +140,17 @@ pub(crate) fn use_equipable_item(
     // body part, which is a combined bitmask for rings/earrings and would
     // silently no-op. `unequip_item` clears the exact slot we already know
     // the object id is in, sidestepping that resolution entirely.
-    let was_equipped = inventory.paperdoll_slot_of(item_object_id).is_some();
+    let was_equipped = was_slot.is_some();
     let changed = if was_equipped {
         inventory.unequip_item(item_object_id)
     } else {
         inventory.equip_item(catalog, item_object_id, open)
     };
+    let now_slot = inventory.paperdoll_slot_of(item_object_id);
+    // The equip half records the item where it went on.
+    if !was_equipped && let Some(slot) = now_slot {
+        crate::game_loop::character::dual_inventory::record(world, object_id, slot, item_object_id);
+    }
     finish_equip_change(world, client_id, object_id, &changed);
     // Java `Player.useEquipableItem`, right after the "you have equipped"
     // message: "Consume mana - will start a task if required; returns if item

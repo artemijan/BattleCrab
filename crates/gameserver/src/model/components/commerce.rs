@@ -131,6 +131,19 @@ pub struct EnchantRequest {
     pub processing: bool,
 }
 
+/// Java's `AutoPeelRequest`: the box being peeled (its id kept, as Java's
+/// `Item` outlives the last box), the counts the client
+/// last sent, and the processing flag the extract answer reads. An item
+/// request.
+#[derive(Component, Debug, Clone, Default)]
+pub struct AutoPeelRequest {
+    pub item_oid: i32,
+    pub item_id: i32,
+    pub total_peel_count: i64,
+    pub remaining_peel_count: i64,
+    pub processing: bool,
+}
+
 /// The multi-enchant half of Java's `EnchantItemRequest`: the slot -> item
 /// map, the fail rewards, and the results kept for a late announce. Read
 /// only while an [`EnchantRequest`] is up; reset whenever one is opened.

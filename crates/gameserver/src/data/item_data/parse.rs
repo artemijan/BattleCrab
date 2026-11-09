@@ -138,6 +138,8 @@ pub(super) fn parse_file(
                         min,
                         max,
                         chance: (chance * 1000.0) as i32,
+                        min_enchant: attr_i32(&e, "minEnchant").unwrap_or(0),
+                        max_enchant: attr_i32(&e, "maxEnchant").unwrap_or(0),
                     });
                 }
             }

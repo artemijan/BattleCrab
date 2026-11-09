@@ -786,3 +786,17 @@ pub const EX_REQ_FINISH_MULTI_ENCHANT_SCROLL: u16 = 0x230;
 pub const EX_REQ_SET_MULTI_ENCHANT_ITEM_LIST: u16 = 0x232;
 /// `ExRequestMultiEnchantItemList`.
 pub const EX_REQ_MULTI_ENCHANT_ITEM_LIST: u16 = 0x233;
+/// `ExRequestReadyItemAutoPeel`.
+pub const EX_READY_ITEM_AUTO_PEEL: u16 = 0x246;
+/// `ExRequestItemAutoPeel`.
+pub const EX_REQUEST_ITEM_AUTO_PEEL: u16 = 0x247;
+/// `ExRequestStopItemAutoPeel`.
+pub const EX_STOP_ITEM_AUTO_PEEL: u16 = 0x248;
+/// `ExVariationOpenUi`.
+pub const EX_VARIATION_OPEN_UI: u16 = 0x249;
+/// `ExVariationCloseUi`.
+pub const EX_VARIATION_CLOSE_UI: u16 = 0x24A;
+/// `ExApplyVariationOption`.
+pub const EX_APPLY_VARIATION_OPTION: u16 = 0x24B;
+/// `RequestExDualInventorySwap`.
+pub const EX_DUAL_INVENTORY_SWAP: u16 = 0x269;

@@ -98,8 +98,8 @@ pub(crate) fn is_gm(world: &World, object_id: i32) -> bool {
 /// Java `Player.hasItemRequest()`: an item request is open. Of Java's item
 /// requests the port has the enchant window (`EnchantItemRequest`), the
 /// appearance window (`ShapeShiftingItemRequest`) and the compound window
-/// (`CompoundRequest`). The attribute and auto peel requests belong to
-/// systems that cannot open here.
+/// (`CompoundRequest`) and the auto peel (`AutoPeelRequest`). The attribute
+/// request belongs to a system that cannot open here.
 pub(crate) fn has_item_request(world: &World, object_id: i32) -> bool {
     world
         .objects
@@ -110,6 +110,9 @@ pub(crate) fn has_item_request(world: &World, object_id: i32) -> bool {
         || world
             .objects
             .has_component::<model::components::commerce::CompoundRequest>(&object_id)
+        || world
+            .objects
+            .has_component::<model::components::commerce::AutoPeelRequest>(&object_id)
 }
 
 /// Java `Player.isInStoreMode()`: a private store or workshop is set up.

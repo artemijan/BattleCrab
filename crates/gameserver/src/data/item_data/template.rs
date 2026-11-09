@@ -10,16 +10,16 @@ use crate::model::stats::Stat;
 /// One `<capsuled_items><item .../></capsuled_items>` entry (Java
 /// `ExtractableProduct`). `chance` is pre-scaled the same way Java's
 /// constructor does (`(int) (chance * 1000)`), so it compares directly
-/// against a `World::roll(100_000)` draw. `minEnchant`/`maxEnchant` are not
-/// parsed — none of the currently-loaded extractable items set them, and
-/// applying an enchant level to a freshly granted item needs an `Inventory`
-/// setter that doesn't exist yet.
-#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+/// against a `World::roll(100_000)` draw. `minEnchant`/`maxEnchant` default
+/// to 0, as Java's `parseInteger(..., 0)`.
+#[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub struct CapsuledItem {
     pub item_id: i32,
     pub min: i64,
     pub max: i64,
     pub chance: i32,
+    pub min_enchant: i32,
+    pub max_enchant: i32,
 }
 
 /// Parsed `<stats>` block of an equipable item (Java `ItemTemplate`'s

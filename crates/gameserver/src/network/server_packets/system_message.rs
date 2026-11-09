@@ -281,9 +281,14 @@ pub mod sm_ids {
     pub const YOU_HAVE_OBTAINED_S1: i16 = 30;
     /// "You have obtained a +$s1 $s2." — the enchant-carrying grant message
     /// (`Restoration`/`RestorationRandom` when the created item is enchanted).
-    pub const YOU_HAVE_OBTAINED_A_S1_S2: i16 = 369;
+    pub const YOU_HAVE_OBTAINED_S1_S2: i16 = 369;
     // Item use (G14): `ExtractableItems` (pack/box unpacking).
-    pub const THERE_WAS_NOTHING_FOUND_INSIDE: i16 = 1669;
+    pub const FAILED_TO_CHANGE_THE_ITEM: i16 = 1669;
+    /// `ExtractableItems`' bag gate (`isInventoryUnder80(false)`).
+    /// `ExtractableItems`' PC point product.
+    pub const YOU_HAVE_RECEIVED_S1_POINT_S_AS_A_DAILY_REWARD_FOR_USING_BLESSING_OF_ABUNDANCE: i16 =
+        2393;
+    pub const NOT_ENOUGH_SPACE_IN_INVENTORY_UNABLE_TO_PROCESS_THIS_REQUEST_UNTIL_YOUR_INVENTORY_S_WEIGHT_IS_LESS_THAN_80_AND_SLOT_COUNT_IS_LESS_THAN_90_OF_CAPACITY: i16 = 5215;
     pub const YOUR_INVENTORY_IS_FULL: i16 = 129;
     // Clan-hall lease (G24) — broadcast to the owning clan's online members.
     /// `Payment for your clan hall has not been made. Please make payment to

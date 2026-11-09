@@ -916,3 +916,13 @@ impl Default for ClassPoints {
         }
     }
 }
+
+/// Java `Player`'s dual inventory: the active slot (0 = A, 1 = B) and each
+/// set's paperdoll object id per slot. Present from `restoreDualInventory`
+/// at enter world on (Java's sets are null before it).
+#[derive(Component, Debug, Clone, Default)]
+pub struct DualInventory {
+    pub slot: i32,
+    pub set_a: Vec<i32>,
+    pub set_b: Vec<i32>,
+}

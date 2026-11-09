@@ -1,7 +1,9 @@
 mod appearance;
 mod augment;
+mod auto_peel;
 mod blessing;
 mod combat_power;
+mod dual_inventory;
 mod enchant;
 mod equip;
 mod equipment_upgrade;

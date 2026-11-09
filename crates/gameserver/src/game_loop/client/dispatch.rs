@@ -731,6 +731,27 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_REQ_MULTI_ENCHANT_ITEM_LIST => {
             crate::game_loop::items::multi_enchant::handle_enchant(world, client_id, ex_body);
         }
+        exop::EX_READY_ITEM_AUTO_PEEL => {
+            crate::game_loop::items::auto_peel::handle_ready(world, client_id, ex_body);
+        }
+        exop::EX_REQUEST_ITEM_AUTO_PEEL => {
+            crate::game_loop::items::auto_peel::handle_peel(world, client_id, ex_body);
+        }
+        exop::EX_STOP_ITEM_AUTO_PEEL => {
+            crate::game_loop::items::auto_peel::handle_stop(world, client_id);
+        }
+        exop::EX_VARIATION_OPEN_UI => {
+            crate::game_loop::items::variation::handle_open_ui(world, client_id);
+        }
+        exop::EX_VARIATION_CLOSE_UI => {
+            crate::game_loop::items::variation::handle_close_ui(world, client_id);
+        }
+        exop::EX_APPLY_VARIATION_OPTION => {
+            crate::game_loop::items::variation::handle_apply_option(world, client_id, ex_body);
+        }
+        exop::EX_DUAL_INVENTORY_SWAP => {
+            crate::game_loop::character::dual_inventory::handle_swap(world, client_id, ex_body);
+        }
         exop::EX_USER_WATCHER_TARGET_LIST => {
             crate::game_loop::social::surveillance::handle_target_list(world, client_id);
         }

@@ -305,6 +305,7 @@ fn a_reset_item_box_is_opened_without_being_spent() {
         min: 1,
         max: 1,
         chance: 100_000,
+        ..Default::default()
     }];
     world.data.item_data.insert_for_test(t);
     give(&mut world, 49782, 9201);

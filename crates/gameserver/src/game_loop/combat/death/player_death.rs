@@ -19,6 +19,8 @@ use crate::world::World;
 /// `Player.doDie`: mark dead, stop everything, apply the XP penalty,
 /// broadcast `Die` with the to-village flag.
 pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32) {
+    // `Player.doDie`: "Stop auto peel."
+    crate::game_loop::items::auto_peel::stop(world, player_oid);
     // Every consequence of this death is Java's `killer.getActingPlayer()`, not
     // "the killer object": a kill landed by someone's **summon** carries the
     // same PK counter, karma, clan-war credit and exp-penalty relief as one

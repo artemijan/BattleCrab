@@ -6,6 +6,7 @@ pub(crate) mod appearance;
 pub(crate) mod armor_sets;
 pub(crate) mod attribute;
 pub(crate) mod augment;
+pub(crate) mod auto_peel;
 pub(crate) mod blessing;
 pub(crate) mod compound;
 mod conditions;
@@ -26,6 +27,7 @@ pub(crate) mod multi_enchant;
 pub(crate) mod nickname_emote;
 pub(crate) mod penalty_items;
 mod shots;
+pub(crate) mod variation;
 
 pub(crate) use conditions::{check_condition, check_item_restriction, is_condition_attached};
 
@@ -36,7 +38,7 @@ pub(crate) use equip::{
     disarm_shield, disarm_start, disarmor_exit, disarmor_start, finish_equip_change,
     finish_equipped_item_destroyed, open_slots, refresh_after_paperdoll_change,
     refresh_equip_state, refresh_worn_item, unequip_if_worn, unequipped_by_removal,
-    use_equipable_item,
+    use_equipable_item, use_equippable_item,
 };
 use etc_item::use_etc_item;
 

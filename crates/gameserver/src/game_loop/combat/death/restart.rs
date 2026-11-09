@@ -486,6 +486,8 @@ pub(crate) fn handle_appearing(world: &mut World, client_id: u32) {
 /// shop, and every other player's visibility scan reads that index — which is
 /// why offline traders are indexed there in the first place.
 fn on_teleported(world: &mut World, client_id: Option<u32>, object_id: i32) {
+    // `Player.onTeleported`: "Stop auto peel."
+    crate::game_loop::items::auto_peel::stop(world, object_id);
     // Java `setTeleporting(false)` — which also cancels the watchdog.
     world.teleport_watchdog_due.remove(&object_id);
     if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
