@@ -471,3 +471,19 @@ pub fn ex_user_view_info_parameter(count: i32, values: &[i32]) -> Vec<u8> {
     }
     w.into_bytes()
 }
+
+/// `ExUserInfoAddPDefend` (0xFE:0x34D) / `ExUserInfoAddMDefend` (0xFE:0x34E):
+/// the object, the enum's length, a 0xFF flag short, then one int per
+/// defence type.
+pub fn ex_user_info_add_defend(magical: bool, object_id: i32, types: &[i32]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(0xFE);
+    w.write_i16(if magical { 0x34E } else { 0x34D });
+    w.write_i32(object_id);
+    w.write_i16(types.len() as i16);
+    w.write_i16(0xFF);
+    for &v in types {
+        w.write_i32(v);
+    }
+    w.into_bytes()
+}

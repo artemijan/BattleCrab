@@ -7216,6 +7216,23 @@ re-runs the census line it closes):
        `getReuseTypeValue` / `getMpConsumeTypeValue`.
      - Next: 10c-3c, `ExUserInfoAddP/MDefend`: the per-slot
        `ArmorBonusPhysical/MagicalDefence` maps they read.
+   - 10c-3c. Done (E13.10c-3c, 2026-11-09). `ExUserInfoAddPDefend` /
+     `ExUserInfoAddMDefend` and the effects behind them.
+     - `ArmorBonusPhysicalDefence` / `ArmorBonusMagicalDefence` parse with
+       their `<slot>` as `PumpGate::ArmorBonus(ArmorBonusSlot)`; an unknown
+       slot drops the effect. `canPump` = the slot is worn.
+     - Each rebuild refills `StatModifiers.physical/magical_defence_types`
+       (Java's `ArmorPhysical/MagicalDefenceType` ordinals) with the pumped
+       `(int)` amounts. Physical then runs the ordinary stat pump; magical
+       merges `amount × equipped count` instead, as in Java.
+     - `updateUserInfo` / `broadcastUserInfo` send UserInfo, the sheet,
+       AddP and AddM. The stat pump sends AddP and/or AddM when its types
+       changed (`CreatureStat.recalculateStats`' tail), tracked in
+       `DefenceTypesSeen`.
+     - Tests: `armor_bonus_tests.rs` (dist skills 50723 and 50724); the
+       buff test now expects AddP/AddM after the sheet.
+     - Next: 10c-4, `NpcInfoAbnormalVisualEffect`, `ServerObjectInfo`,
+       `ExShowChannelingEffect`.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

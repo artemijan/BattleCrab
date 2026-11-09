@@ -90,12 +90,138 @@ pub enum PumpGate {
     /// order, or `FIRE` when none is positive. One gated contribution per
     /// element stands in for Java's single computed `mergeAdd`.
     StrongestAttackAttribute(crate::model::stats::Element),
+    /// `ArmorBonusPhysicalDefence` / `ArmorBonusMagicalDefence.canPump`: an
+    /// item sits in the slot (for a magical slot, any of its slots).
+    ArmorBonus(ArmorBonusSlot),
+}
+
+/// The `<slot>` of an `ArmorBonusPhysicalDefence` (the armor slots) or an
+/// `ArmorBonusMagicalDefence` (the accessory slots).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum ArmorBonusSlot {
+    Chest,
+    Legs,
+    Head,
+    Feet,
+    Gloves,
+    Underwear,
+    Cloak,
+    Hair,
+    Hair2,
+    HairAll,
+    Belt,
+    Sigel,
+    Ear,
+    Neck,
+    Finger,
+    Agathion,
+    Talisman,
+}
+
+impl ArmorBonusSlot {
+    /// The constructors' `switch (slotName.toLowerCase())`; `None` is their
+    /// `IllegalArgumentException`.
+    pub fn from_xml(name: &str, magical: bool) -> Option<Self> {
+        Some(match (magical, name.to_lowercase().as_str()) {
+            (false, "chest") => Self::Chest,
+            (false, "legs") => Self::Legs,
+            (false, "head") => Self::Head,
+            (false, "feet") => Self::Feet,
+            (false, "gloves") => Self::Gloves,
+            (false, "underwear") => Self::Underwear,
+            (false, "cloak") => Self::Cloak,
+            (false, "hair") => Self::Hair,
+            (false, "hair2") => Self::Hair2,
+            (false, "hairall") => Self::HairAll,
+            (false, "belt") => Self::Belt,
+            (false, "sigel") => Self::Sigel,
+            (true, "ear") => Self::Ear,
+            (true, "neck") => Self::Neck,
+            (true, "finger") => Self::Finger,
+            (true, "agathion") => Self::Agathion,
+            (true, "talisman") => Self::Talisman,
+            _ => return None,
+        })
+    }
+
+    /// An `ArmorMagicalDefenceType` rather than an `ArmorPhysicalDefenceType`.
+    pub fn is_magical(self) -> bool {
+        matches!(
+            self,
+            Self::Ear | Self::Neck | Self::Finger | Self::Agathion | Self::Talisman
+        )
+    }
+
+    /// The ordinal of its `ArmorPhysicalDefenceType` (CHEST, LEGS, FEET,
+    /// HEAD, GLOVES, CHEST_AND_LEGS, FULL_ARMOR_SLOT, HAIR2, HAIR1,
+    /// HAIR1_AND_HAIR2, CLOAK, BELT, UNDER, SIGEL) or `ArmorMagicalDefenceType`
+    /// (EARRING, UNK_01, RING, UNK_03, NECKLACE, AGATHION, TALISMAN, UNK_07,
+    /// UNK_08).
+    pub fn defence_type(self) -> usize {
+        match self {
+            Self::Chest | Self::Ear => 0,
+            Self::Legs => 1,
+            Self::Feet | Self::Finger => 2,
+            Self::Head => 3,
+            Self::Gloves | Self::Neck => 4,
+            Self::Agathion => 5,
+            Self::Talisman => 6,
+            Self::Hair2 => 7,
+            Self::Hair => 8,
+            Self::HairAll => 9,
+            Self::Cloak => 10,
+            Self::Belt => 11,
+            Self::Underwear => 12,
+            Self::Sigel => 13,
+        }
+    }
+
+    /// The paperdoll slots `canPump` looks at. `hairall` checks HAIR and
+    /// `sigel` the left hand, as Java's constructor sets them.
+    pub fn slots(self) -> &'static [crate::model::inventory::PaperdollSlot] {
+        use crate::model::inventory::PaperdollSlot as S;
+        match self {
+            Self::Chest => &[S::Chest],
+            Self::Legs => &[S::Legs],
+            Self::Head => &[S::Head],
+            Self::Feet => &[S::Feet],
+            Self::Gloves => &[S::Gloves],
+            Self::Underwear => &[S::Under],
+            Self::Cloak => &[S::Cloak],
+            Self::Hair | Self::HairAll => &[S::Hair],
+            Self::Hair2 => &[S::Hair2],
+            Self::Belt => &[S::Belt],
+            Self::Sigel => &[S::LHand],
+            Self::Ear => &[S::REar, S::LEar],
+            Self::Neck => &[S::Neck],
+            Self::Finger => &[S::RFinger, S::LFinger],
+            Self::Agathion => &[
+                S::Agathion1,
+                S::Agathion2,
+                S::Agathion3,
+                S::Agathion4,
+                S::Agathion5,
+            ],
+            Self::Talisman => &[S::Deco1, S::Deco2, S::Deco3, S::Deco4, S::Deco5, S::Deco6],
+        }
+    }
+
+    /// How many of its slots hold an item.
+    pub fn equipped_count(self, inventory: &crate::model::inventory::Inventory) -> usize {
+        self.slots()
+            .iter()
+            .filter(|&&s| inventory.paperdoll_item_id(s) != 0)
+            .count()
+    }
 }
 
 impl PumpGate {
     /// A `delayPump` gate, read against the finished stats.
     pub fn is_delayed(self) -> bool {
-        !matches!(self, Self::Level(_) | Self::StrongestAttackAttribute(_))
+        !matches!(
+            self,
+            Self::Level(_) | Self::StrongestAttackAttribute(_) | Self::ArmorBonus(_)
+        )
     }
 }
 

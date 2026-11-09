@@ -316,6 +316,13 @@ pub struct StatModifiers {
     /// map rather than a `Stat` because Java keeps it that way: a buff that
     /// dodges physical skills must not dodge magic.
     pub skill_evasion: HashMap<i32, f64>,
+    /// Java `CreatureStat._physicalDefenceTypes`, by `ArmorPhysicalDefenceType`
+    /// ordinal: the `(int)` amounts of the `ArmorBonusPhysicalDefence` effects
+    /// that pumped. Refilled by every rebuild; `ExUserInfoAddPDefend` writes it.
+    pub physical_defence_types: [i32; 14],
+    /// `_magicalDefenceTypes`, by `ArmorMagicalDefenceType` ordinal, for
+    /// `ExUserInfoAddMDefend`.
+    pub magical_defence_types: [i32; 9],
     /// Java `CreatureStat._moveTypeStats` (`mergeMoveTypeValue`): flat
     /// contributions that only count in a particular locomotion state, from
     /// `StatByMoveType`. **Additive**, identity `0.0`.
@@ -536,4 +543,13 @@ impl CombatPower {
             + self.aden_lab
             + self.skill
     }
+}
+
+/// The armor defence types as the last recalculation left them — Java's
+/// `previousPhysicalDefenceTypes` / `previousMagicalDefenceTypes`, kept
+/// between the port's refolds so the deferred tail can tell what moved.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct DefenceTypesSeen {
+    pub physical: [i32; 14],
+    pub magical: [i32; 9],
 }

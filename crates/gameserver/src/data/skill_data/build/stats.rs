@@ -41,6 +41,33 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     };
 
     Some(match xml_name.as_str() {
+        // `ArmorBonusPhysicalDefence` / `ArmorBonusMagicalDefence`: the stat
+        // pump gated on the slot's item (`canPump`); an unknown `<slot>`
+        // throws in Java's constructor and the effect does not load.
+        "ArmorBonusPhysicalDefence" | "ArmorBonusMagicalDefence" => {
+            let magical = xml_name == "ArmorBonusMagicalDefence";
+            let Some(slot) = value_at(params, "slot", level)
+                .and_then(|s| skill::effects::ArmorBonusSlot::from_xml(s, magical))
+            else {
+                return Some(Vec::new());
+            };
+            let stat = if magical {
+                Stat::ArmorBonusMagicalDefence
+            } else {
+                Stat::ArmorBonusPhysicalDefence
+            };
+            match stat_mod(stat, param("amount").unwrap_or(0.0)) {
+                skill::effects::SkillEffect::StatModifier(m) => {
+                    vec![skill::effects::SkillEffect::StatModifier(
+                        skill::effects::StatModifierEffect {
+                            gate: Some(skill::effects::PumpGate::ArmorBonus(slot)),
+                            ..m
+                        },
+                    )]
+                }
+                other => vec![other],
+            }
+        }
         // Vital Force (148), Esprit (171), Acrobatic Move (225),
         // Clear Mind (1297): a flat stat bonus that only counts
         // while the creature is in the named locomotion state.

@@ -139,13 +139,43 @@ impl Player {
         mods.mul.clear();
         mods.by_move_type.clear();
         mods.by_position.clear();
+        mods.physical_defence_types = Default::default();
+        mods.magical_defence_types = Default::default();
         let effects = || buffs.0.iter().flat_map(|b| &b.effects);
         for effect in effects().filter(|e| e.gate.is_none_or(|g| !g.is_delayed())) {
-            if effect
+            if !effect
                 .gate
                 .is_none_or(|g| self.gate_passes(data, base, mods, inventory, g))
             {
-                apply_modifier(mods, effect);
+                continue;
+            }
+            match effect.gate {
+                // `ArmorBonusPhysicalDefence.pump`: the type's bonus, then the
+                // ordinary stat pump. `ArmorBonusMagicalDefence.pump`: the
+                // type's bonus, then `mergeAdd(amount × equipped count)` in
+                // place of the stat pump.
+                Some(PumpGate::ArmorBonus(slot)) => {
+                    let types = if slot.is_magical() {
+                        &mut mods.magical_defence_types[..]
+                    } else {
+                        &mut mods.physical_defence_types[..]
+                    };
+                    types[slot.defence_type()] += effect.amount as i32;
+                    if slot.is_magical() {
+                        let count = slot.equipped_count(inventory) as f64;
+                        apply_modifier(
+                            mods,
+                            &crate::model::skill::effects::StatModifierEffect {
+                                mode: crate::model::stats::StatModifierType::Diff,
+                                amount: effect.amount * count,
+                                ..*effect
+                            },
+                        );
+                    } else {
+                        apply_modifier(mods, effect);
+                    }
+                }
+                _ => apply_modifier(mods, effect),
             }
         }
         base.refinalize(mods);
@@ -179,6 +209,7 @@ impl Player {
     ) -> bool {
         match gate {
             PumpGate::Level(level) => self.level == level,
+            PumpGate::ArmorBonus(slot) => slot.equipped_count(inventory) > 0,
             // `getAttackElementValue` reads `(int) getValue(*_POWER)` off
             // the stats folded so far; the first strictly greater positive
             // value wins, FIRE when none is positive.

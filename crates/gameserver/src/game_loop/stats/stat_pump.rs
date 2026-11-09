@@ -29,6 +29,7 @@ pub(crate) fn request(world: &mut World, object_id: i32) {
 /// fire (which recomputes again) can request the next one.
 pub(crate) fn run(world: &mut World, object_id: i32) {
     refold_gated(world, object_id);
+    crate::game_loop::character::player_info::send_defence_type_changes(world, object_id);
     world
         .objects
         .remove_component::<StatPumpPending>(&object_id);

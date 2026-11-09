@@ -59,6 +59,7 @@ mod admin_tests;
 mod affect_tests;
 mod announcements_tests;
 mod area_scripts_tests;
+mod armor_bonus_tests;
 mod armor_set_tests;
 mod attendance_tests;
 mod attribute_tests;
