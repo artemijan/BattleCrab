@@ -1465,6 +1465,68 @@ pub(crate) fn broadcast_npc_info(world: &World, npc_oid: i32) {
     }
 }
 
+/// Java `Npc.updateAbnormalVisualEffects`: to everyone who sees it, a fake
+/// player's `FakePlayerInfo` (with its store sign), else an
+/// `NpcInfoAbnormalVisualEffect`.
+///
+/// Java sends a `ServerObjectInfo` instead when `getRunSpeed() == 0`, which
+/// never holds: `SpeedFinalizer` floors every NPC speed at 1. An NPC has no
+/// transformation here, so the display id is Java's 0 for that case.
+pub(crate) fn update_abnormal_visual_effects(world: &World, npc_oid: i32) {
+    if fake_player::is_fake_player(world, npc_oid) {
+        broadcast_npc_info(world, npc_oid);
+        return;
+    }
+    if visibility::is_hidden(world, npc_oid) {
+        return;
+    }
+    let Some(npc) = world.objects.get_component::<Npc>(&npc_oid) else {
+        return;
+    };
+    let Some(region) = region_cell_of(world, npc_oid) else {
+        return;
+    };
+    // `GeneralConfig.BLUE/RED_TEAM_ABNORMAL_EFFECT != null ? getTeam() : NONE`.
+    let team_aves = world.cfg.general.team_abnormal_effects();
+    let team = server_packets::team_of(npc, &world.cfg.champion);
+    let pkt = server_packets::npc_info_abnormal_visual_effect(
+        npc_oid,
+        0,
+        &crate::game_loop::abnormal::visual_effects(world, npc_oid),
+        server_packets::team_ave(team, team_aves),
+    );
+    broadcast::broadcast_near_region_in(world, region, instance_of(world, npc_oid), &pkt);
+}
+
+/// The NPC half of `EffectList.updateEffectList(true)`'s visual sends, after
+/// a buff landed or left: one `updateAbnormalVisualEffects` per remaining
+/// buff that carries visual effects, and one more when the set moved from
+/// `before`. Java's quirk of re-sending per buff is kept. A summon is left
+/// out: its full info packet already goes out on every buff change.
+pub(crate) fn on_effect_list_update(world: &World, npc_oid: i32, before: &[i16]) {
+    if world
+        .objects
+        .has_component::<crate::model::components::summons::ServitorOf>(&npc_oid)
+    {
+        return;
+    }
+    let per_buff = world
+        .objects
+        .get_component::<crate::model::components::skills::Buffs>(&npc_oid)
+        .map_or(0, |b| {
+            b.0.iter()
+                .filter(|b| b.displayed && !b.abnormal_visuals.is_empty())
+                .count()
+        });
+    let mut after = crate::game_loop::abnormal::visual_effects(world, npc_oid);
+    let mut before = before.to_vec();
+    after.sort_unstable();
+    before.sort_unstable();
+    for _ in 0..per_buff + usize::from(after != before) {
+        update_abnormal_visual_effects(world, npc_oid);
+    }
+}
+
 /// An NPC's template name, empty when the object is gone or has no template.
 ///
 /// The NPC counterpart of [`clans::player_name_or_empty`] — the pet/servitor persist

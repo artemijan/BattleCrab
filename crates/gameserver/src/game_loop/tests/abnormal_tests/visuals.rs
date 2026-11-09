@@ -201,6 +201,46 @@ fn npc_info_carries_the_mobs_abnormal_visuals() {
     );
 }
 
+/// `Npc.updateAbnormalVisualEffects`: a visual landing on a mob, or leaving
+/// it, reaches whoever watches it as `NpcInfoAbnormalVisualEffect`. Java's
+/// `updateEffectList` sends one per buff carrying visuals plus one when the
+/// set moved, so the landing stun sends two and its expiry one.
+#[test]
+fn a_mob_s_visual_change_reaches_its_watchers() {
+    let (mut world, _db, _l) = cc2_world();
+    let mut rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
+    world.data.skill_data.insert_for_test({
+        let mut s = cc_skill(9330, SkillEffect::Root, "STUN");
+        s.abnormal_visuals = vec![7];
+        s
+    });
+    let visual_packets = |rx: &mut UnboundedReceiver<bytes::Bytes>| -> Vec<Vec<u8>> {
+        drain(rx)
+            .into_iter()
+            .filter(|p| p[0] == server_packets::opcodes::NPC_INFO_ABNORMAL_VISUAL_EFFECT)
+            .collect()
+    };
+    drain(&mut rx);
+
+    land(&mut world, 9330, NPC_OID);
+    let sent = visual_packets(&mut rx);
+    assert_eq!(sent.len(), 2, "one for the buff, one for the changed set");
+    let p = &sent[0];
+    assert_eq!(i32::from_le_bytes(p[1..5].try_into().unwrap()), NPC_OID);
+    assert_eq!(
+        i32::from_le_bytes(p[5..9].try_into().unwrap()),
+        0,
+        "no transformation"
+    );
+    assert_eq!(&p[9..], &[1, 0, 7, 0], "one visual: 7");
+
+    crate::game_loop::skills::effects::handle_buff_expire(&mut world, NPC_OID, 9330);
+    let sent = visual_packets(&mut rx);
+    assert_eq!(sent.len(), 1, "only the changed set");
+    assert_eq!(&sent[0][9..], &[0, 0], "and it is empty");
+}
+
 /// **An NPC's team aura and display effect ride `NpcInfo`.** Both were
 /// broadcast-only or not modelled at all, so `//setteam` on a mob did nothing
 /// visible and `//set_displayeffect` was lost on anyone who arrived after the

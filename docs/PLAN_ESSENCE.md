@@ -7233,6 +7233,28 @@ re-runs the census line it closes):
        buff test now expects AddP/AddM after the sheet.
      - Next: 10c-4, `NpcInfoAbnormalVisualEffect`, `ServerObjectInfo`,
        `ExShowChannelingEffect`.
+   - 10c-4. Done (E13.10c-4, 2026-11-09). `NpcInfoAbnormalVisualEffect`.
+     - `npc::update_abnormal_visual_effects` is `Npc.updateAbnormalVisualEffects`:
+       a fake player's `FakePlayerInfo` (with its store sign), else the 0x4B
+       packet (object, transform display id 0, visuals, team effect last).
+     - `npc::on_effect_list_update` runs after an NPC buff lands
+       (`apply_buff_to_npc`) or leaves (the NPC branch of the expiry). Kept
+       from Java's `updateEffectList(true)`: one send per remaining buff with
+       visuals, plus one when the set changed. Summons are left to their own
+       info packet.
+     - `//ave_abnormal` and friends on an NPC send the new packet instead of a
+       full `NpcInfo`; on a summon, its summon info.
+     - `team_of` / `team_ave` came out of `npc_info` so both packets share them.
+     - Not ported, unreachable in Java:
+       - `ServerObjectInfo`: sent when an NPC's `getRunSpeed() == 0`, but
+         `SpeedFinalizer` floors it at 1.
+       - `ExShowChannelingEffect`: `Npc.sendChannelingEffect` has no callers
+         in the core or the scripts.
+     - Test: `abnormal_tests/visuals.rs`,
+       `a_mob_s_visual_change_reaches_its_watchers`.
+     - Next: 10c-5, store results, `ExSubPledgeSkillAdd`,
+       `ExShowCreatePledge`, `ExNeedToChangeName`, `AgitDecoInfo`,
+       `ServerClose`, `VehicleStarted`, `ChairSit`.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

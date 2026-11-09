@@ -2,6 +2,7 @@
 
 pub const DELETE_OBJECT: u8 = 0x08;
 pub const NPC_INFO: u8 = 0x0C;
+pub const NPC_INFO_ABNORMAL_VISUAL_EFFECT: u8 = 0x4B;
 /// `SummonInfo` — a summon as seen by players **other than** its owner (the
 /// owner gets `PET_INFO`).
 pub const SUMMON_INFO: u8 = 0x8B;

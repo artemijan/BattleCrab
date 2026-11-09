@@ -921,6 +921,7 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
                     .iter()
                     .any(|e| matches!(e, SkillEffect::Compelling))
             });
+        let before = crate::game_loop::abnormal::visual_effects(world, player_object_id);
         if let Some(b) = world.objects.get_component_mut::<Buffs>(&player_object_id) {
             b.0.retain(|x| x.skill_id != skill_id);
         }
@@ -933,6 +934,7 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
             ai.intention = crate::model::npc::NpcIntention::Active;
         }
         recompute_npc_buffed_stats(world, player_object_id);
+        crate::game_loop::npc::on_effect_list_update(world, player_object_id, &before);
         broadcast_target_buffs(world, player_object_id);
         // The expiry has to reach the client too, or the summon keeps showing
         // the buffed speed after the buff is gone.

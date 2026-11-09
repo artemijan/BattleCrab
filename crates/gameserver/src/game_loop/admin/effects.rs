@@ -596,17 +596,22 @@ fn set_paralysis(world: &mut World, target: i32, ave: &str, on: bool) {
     refresh_visuals(world, target);
 }
 
-/// `Creature.updateAbnormalVisualEffects` / `broadcastInfo`: a player's own
-/// client gets its abnormal-visual packet with the user info, an NPC is
-/// re-described.
+/// `Creature.updateAbnormalVisualEffects`: a player's own client gets its
+/// abnormal-visual packet with the user info, an NPC's watchers its
+/// `NpcInfoAbnormalVisualEffect`, a summon's its summon info.
 fn refresh_visuals(world: &mut World, target: i32) {
     if world.objects.has_component::<Player>(&target) {
         super::flags::push_admin_visuals(world, target);
     } else if world
         .objects
+        .has_component::<crate::model::components::summons::ServitorOf>(&target)
+    {
+        crate::game_loop::skills::effects::refresh_summon_info(world, target);
+    } else if world
+        .objects
         .has_component::<crate::model::npc::Npc>(&target)
     {
-        npc::broadcast_npc_info(world, target);
+        npc::update_abnormal_visual_effects(world, target);
     }
 }
 

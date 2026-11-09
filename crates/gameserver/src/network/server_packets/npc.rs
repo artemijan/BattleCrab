@@ -198,6 +198,52 @@ impl<'a> Blocks<'a> {
     }
 }
 
+/// Java `Creature.getTeam()` for an NPC.
+///
+/// `Attackable.onRespawn`: `setTeam(champion ? RED : NONE)`, and only when
+/// `ChampionAura` is on — an operator can run champions invisibly. The
+/// champion aura *overrides* the stored `Npc.team` (what `//setteam` writes)
+/// rather than living beside it, so the byte has one source.
+pub fn team_of(npc: &crate::model::npc::Npc, champion_cfg: &crate::config::ChampionConfig) -> u8 {
+    // `Config.CHAMPION_ENABLE && isChampion()`.
+    if npc.champion && champion_cfg.enable && champion_cfg.aura {
+        TEAM_RED
+    } else {
+        npc.team
+    }
+}
+
+/// The team's abnormal visual effect, when the config turns them on.
+pub fn team_ave(team: u8, team_aves: Option<[i16; 2]>) -> Option<i16> {
+    team_aves.and_then(|[blue, red]| match team {
+        TEAM_BLUE => Some(blue),
+        TEAM_RED => Some(red),
+        _ => None,
+    })
+}
+
+/// `NpcInfoAbnormalVisualEffect` (0x4B): the object, its transformation
+/// display id, then the visual list with the team's effect last.
+pub fn npc_info_abnormal_visual_effect(
+    object_id: i32,
+    transform_display_id: i32,
+    abnormal_visuals: &[i16],
+    team_ave: Option<i16>,
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::NPC_INFO_ABNORMAL_VISUAL_EFFECT);
+    w.write_i32(object_id);
+    w.write_i32(transform_display_id);
+    w.write_i16((abnormal_visuals.len() + usize::from(team_ave.is_some())) as i16);
+    for id in abnormal_visuals {
+        w.write_i16(*id);
+    }
+    if let Some(id) = team_ave {
+        w.write_i16(id);
+    }
+    w.into_bytes()
+}
+
 /// Port of `serverpackets/NpcInfo` (masked, 5 mask bytes / "mask_bits_40").
 /// Component selection follows the Java constructor with the not-yet-modeled
 /// state at its defaults: no summon animation, no water/fly/transform,
@@ -239,15 +285,7 @@ pub fn npc_info(
     // Java repeats the master gate rather than trusting the stored flag.
     let is_champion = npc.champion && champion_cfg.enable;
     let champion_title = is_champion.then_some(champion_cfg.title.as_str());
-    // `Attackable.onRespawn`: `setTeam(champion ? RED : NONE)`, and only when
-    // `ChampionAura` is on — an operator can run champions invisibly. The
-    // champion aura *overrides* the stored `Npc.team` (what `//setteam` writes)
-    // rather than living beside it, so the byte has one source.
-    let team = if is_champion && champion_cfg.aura {
-        TEAM_RED
-    } else {
-        npc.team
-    };
+    let team = team_of(npc, champion_cfg);
 
     // A per-instance `setTitle` (an EffectPoint seal naming its caster) wins
     // over the template + level/aggression decoration.
@@ -335,12 +373,7 @@ pub fn npc_info(
     // — the aura and the model's visual state. Both are *stored* on the NPC, so
     // an observer who arrives later still sees them; broadcasting only the
     // change packet would leave them out of sync.
-    // The team's abnormal visual effect, when the config turns them on.
-    let team_ave = team_aves.and_then(|[blue, red]| match team {
-        TEAM_BLUE => Some(blue),
-        TEAM_RED => Some(red),
-        _ => None,
-    });
+    let team_ave = team_ave(team, team_aves);
     if team != TEAM_NONE {
         if team_aves.is_some() {
             b.add(T::Abnormals);
