@@ -236,6 +236,12 @@ fn the_flag_goes_up_only_on_the_flagpole_during_the_battle() {
         lines(fort_capture::can_take_fort(&world, PLAYER, DEFENDER)),
         Some(2)
     );
+    // `FortSiege.ini` `SiegeClanMinLevel` sets the bar.
+    world.cfg.fort_siege.siege_clan_min_level = 3;
+    assert_eq!(
+        lines(fort_capture::can_take_fort(&world, PLAYER, pole)),
+        None
+    );
 }
 
 #[test]

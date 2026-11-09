@@ -50,8 +50,6 @@ pub(crate) const ORC_FORTRESS_FLAG: i32 = 93331;
 pub(crate) const GREG_SENTRY: i32 = 22156;
 /// `GregSentry.FLAG_MAX_COUNT`.
 const FLAG_MAX_COUNT: i32 = 3;
-/// `FortSiege.ini` `SiegeClanMinLevel`.
-const SIEGE_CLAN_MIN_LEVEL: i32 = 4;
 /// `Npc.RANDOM_ITEM_DROP_LIMIT`.
 const RANDOM_ITEM_DROP_LIMIT: i32 = 70;
 /// `FortSiege.ORC_FORTRESS_GREG_BOTTOM_RIGHT_SPAWN`, `GREG_SPAWN`'s default.
@@ -278,7 +276,7 @@ fn add_skills(world: &mut World, oid: i32) {
         return;
     };
     let clan_level = world.clans.get(&clan_id).map_or(0, |c| c.level);
-    if clan_level < SIEGE_CLAN_MIN_LEVEL || !orc_fortress::in_progress(world) {
+    if clan_level < world.cfg.fort_siege.siege_clan_min_level || !orc_fortress::in_progress(world) {
         return;
     }
     let class_id = world

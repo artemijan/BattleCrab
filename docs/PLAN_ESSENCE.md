@@ -6518,8 +6518,24 @@ re-runs the census line it closes):
        started them), and the EXP/SP of a solo kill and a party share.
      - A summon reads its owner's class. Java throws on a bad entry and
        aborts the load; the port warns and skips it.
-   - Next: 10a-4 `Timeline`, `FortSiege.ini`, `AttributeSystem`,
-     `Interface.ini`.
+   - 10a-4. Done (E13.10a-4, 2026-11-09): `FortSiege.ini`
+     (`config::fort_siege`, read with Java's `Integer.decode`).
+     `AttackerMaxClans`, `MaxFlags`, `SiegeClanMinLevel` (the take-fort and
+     flag skills) and `SuspiciousMerchantRespawnDelay` replace the
+     constants. Essence's one fortress (`OrcFortess`) runs a fixed 30
+     minutes, so `SiegeLength`, `CountDownLength` and the commander and
+     flag lists are loaded but unreachable; `JustToTerritory` has no reader
+     in Java either.
+     - `AttributeSystem.ini` feeds only `ElementalAttributeData`, which is
+       inert on Essence (empty data, no `EnchantAttribute` item); not
+       loaded.
+     - `Interface.ini` drives Java's Swing GUI and the account tools; the
+       port has no GUI, so it is not loaded.
+   - Next: 10a-5, `Siege.ini`'s scalar keys (the castle siege still uses
+     constants for `SiegeCycle`, `SiegeLength`, `MaxFlags`,
+     `SiegeClanMinLevel`, `Attacker/DefenderMaxClans`, `AttackerRespawn`,
+     `BloodAllianceReward`, `Relic`); then 10a-6 `Custom/Timeline.ini`
+     (`TimelineManager` and its web server, on by default).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

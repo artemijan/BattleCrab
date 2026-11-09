@@ -39,8 +39,6 @@ use crate::world::World;
 
 /// `FortManager.ORC_FORTRESS_FLAGPOLE_ID`.
 const FLAGPOLE: i32 = 23170500;
-/// `FortSiege.ini` `SiegeClanMinLevel`.
-const SIEGE_CLAN_MIN_LEVEL: i32 = 4;
 /// The capture's mail: subject and adena.
 const REWARD_SUBJECT: &str = "Orc Fortress";
 const REWARD_ADENA: i64 = 30_000_000;
@@ -83,7 +81,7 @@ pub(crate) fn can_take_fort(world: &World, caster: i32, target: i32) -> Result<(
         let Some(clan) = world.clans.get(&p.clan_id) else {
             return Err(Refusal(None));
         };
-        if clan.level < SIEGE_CLAN_MIN_LEVEL {
+        if clan.level < world.cfg.fort_siege.siege_clan_min_level {
             lines.push(RefusalLine::SmSkillName(
                 sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS,
             ));

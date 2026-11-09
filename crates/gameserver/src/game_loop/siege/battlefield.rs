@@ -86,8 +86,6 @@ const FLAG_MAX_COUNT: i32 = 1;
 /// Java `HeadquarterCreate.HQ_NPC_ID` — the "Headquarters" siege flag NPC.
 const HQ_NPC_ID: i32 = 35062;
 
-/// `FortSiege.ini` `MaxFlags`.
-const FORT_FLAG_MAX_COUNT: i32 = 1;
 /// `SiegeFlag.ScheduleTalkTask`: the warning's silence.
 const FLAG_QUIET_MS: i64 = 20_000;
 
@@ -151,7 +149,7 @@ pub(crate) fn place_siege_flag(world: &mut World, player_oid: i32, advanced: boo
             f.in_progress
                 && f.attackers.contains(&clan_id)
                 && (f.flags.iter().filter(|&&(c, _)| c == clan_id).count() as i32)
-                    < FORT_FLAG_MAX_COUNT
+                    < world.cfg.fort_siege.max_flags
         }),
     };
     if !ok {

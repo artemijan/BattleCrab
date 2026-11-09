@@ -21,6 +21,7 @@ pub mod custom_pvp;
 pub mod dualbox;
 pub mod feature;
 pub mod flood_protector;
+pub mod fort_siege;
 pub mod game_assistant;
 pub mod general;
 pub mod geoengine;
@@ -73,6 +74,7 @@ pub use custom_pvp::{
 pub use dualbox::DualboxConfig;
 pub use feature::FeatureConfig;
 pub use flood_protector::FloodProtectorsConfig;
+pub use fort_siege::FortSiegeConfig;
 pub use game_assistant::GameAssistantConfig;
 pub use general::GeneralConfig;
 pub use geoengine::GeoEngineConfig;
@@ -162,6 +164,8 @@ pub struct CombatConfig {
     pub cancel_return: CancelReturnConfig,
     /// `Custom/ClassBalance.ini`.
     pub class_balance: ClassBalanceConfig,
+    /// `FortSiege.ini`.
+    pub fort_siege: FortSiegeConfig,
     /// `Custom/ScreenWelcomeMessage.ini`.
     pub screen_welcome_message: ScreenWelcomeMessageConfig,
     /// `Custom/CustomDepositableItems.ini`.
@@ -271,6 +275,7 @@ pub struct Config {
     pub free_mounts: FreeMountsConfig,
     pub cancel_return: CancelReturnConfig,
     pub class_balance: ClassBalanceConfig,
+    pub fort_siege: FortSiegeConfig,
     pub screen_welcome_message: ScreenWelcomeMessageConfig,
     pub custom_depositable_items: CustomDepositableItemsConfig,
     pub npc_stat_multipliers: NpcStatMultipliersConfig,
@@ -392,6 +397,7 @@ impl Config {
         let free_mounts = FreeMountsConfig::load_from(root);
         let cancel_return = CancelReturnConfig::load_from(root);
         let class_balance = ClassBalanceConfig::load_from(root);
+        let fort_siege = FortSiegeConfig::load_from(root);
         let screen_welcome_message = ScreenWelcomeMessageConfig::load_from(root);
         let custom_depositable_items = CustomDepositableItemsConfig::load_from(root);
         let npc_stat_multipliers = NpcStatMultipliersConfig::load_from(root);
@@ -460,6 +466,7 @@ impl Config {
             free_mounts,
             cancel_return,
             class_balance,
+            fort_siege,
             screen_welcome_message,
             custom_depositable_items,
             npc_stat_multipliers,
@@ -541,6 +548,7 @@ impl Config {
             free_mounts: self.free_mounts.clone(),
             cancel_return: self.cancel_return.clone(),
             class_balance: self.class_balance.clone(),
+            fort_siege: self.fort_siege.clone(),
             screen_welcome_message: self.screen_welcome_message.clone(),
             custom_depositable_items: self.custom_depositable_items.clone(),
             npc_stat_multipliers: self.npc_stat_multipliers.clone(),

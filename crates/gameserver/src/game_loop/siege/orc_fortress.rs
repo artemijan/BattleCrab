@@ -68,10 +68,6 @@ const GENERAL_AREA: &str = "orc_fortress_general_area";
 const FLAG_SENTRY_GREG_HAS_APPEARED: i32 = 1_804_011;
 const SIEGE_LENGTH_MS: i64 = 30 * 60_000;
 const GREG_DELAY_MS: i64 = 20 * 60_000;
-/// `FortSiege.ini` `SuspiciousMerchantRespawnDelay`, minutes.
-const SUSPICIOUS_MERCHANT_RESPAWN_DELAY: i64 = 180;
-/// `FortSiege.ini` `AttackerMaxClans`.
-const ATTACKER_MAX_CLANS: usize = 500;
 
 /// `FortManager.loadInstances`: the fortress's row, then its siege's
 /// `checkAutoTask`.
@@ -194,12 +190,15 @@ pub(crate) fn add_attacker(world: &mut World, clan_id: i32, now: i64) -> i32 {
     if clan_id == 0 {
         return 0;
     }
+    let attacker_max_clans = world.cfg.fort_siege.attacker_max_clans;
     let Some(fort) = world.orc_fortress.as_mut() else {
         return 0;
     };
     // `saveSiegeClan`: under `AttackerMaxClans`, and only a new row — the
     // table's key refuses a second, and the refusal skips the list.
-    if fort.attackers.len() < ATTACKER_MAX_CLANS && !fort.registered.contains(&clan_id) {
+    if (fort.attackers.len() as i64) < i64::from(attacker_max_clans)
+        && !fort.registered.contains(&clan_id)
+    {
         fort.registered.push(clan_id);
         fort.attackers.push(clan_id);
         let _ = world.db.send(DbCommand::InsertFortSiegeClan {
@@ -618,7 +617,8 @@ pub(crate) fn end_siege(world: &mut World, now: i64) {
     // `setSiegeDateTime(true)`.
     save_siege_date(
         world,
-        now + SUSPICIOUS_MERCHANT_RESPAWN_DELAY * crate::game_loop::time::MILLIS_PER_MINUTE,
+        now + i64::from(world.cfg.fort_siege.suspicious_merchant_respawn_delay)
+            * crate::game_loop::time::MILLIS_PER_MINUTE,
     );
     tracing::info!("FortSiege: Siege of Orc Fortress fort finished.");
     // `announceEndToPlayers`.
