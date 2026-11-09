@@ -37,7 +37,7 @@ mod continuous;
 pub(crate) mod control;
 mod creature;
 pub(crate) mod damage;
-mod dispel;
+pub(crate) mod dispel;
 mod gathering;
 pub(crate) mod souls;
 pub(crate) mod summoning;
@@ -1234,7 +1234,7 @@ pub(crate) fn apply_skill_effects_timed(
             SkillEffect::DispelBySlotMyself { dispel } => {
                 dispel_by_slot_myself(world, target_oid, dispel);
             }
-            SkillEffect::DispelAll => dispel_all(world, target_oid),
+            SkillEffect::DispelAll => dispel::dispel_all_effect(world, caster_oid, target_oid),
             SkillEffect::DispelBySkillId { skill_id, rate } => {
                 dispel_by_skill_id(world, caster_oid, target_oid, *skill_id, *rate);
             }
@@ -1254,9 +1254,11 @@ pub(crate) fn apply_skill_effects_timed(
             // dispatch has nothing to do for it.
             SkillEffect::Grow => {}
             SkillEffect::DispelBySlot { dispel } => instant::dispel_by_slot(world, &ctx, skill, dispel),
-            SkillEffect::DispelBySlotProbability { dispel, rate } => instant::dispel_by_slot_probability(world, &ctx, skill, dispel, *rate),
+            SkillEffect::DispelBySlotProbability { dispel, rate } => {
+                dispel::dispel_by_slot_probability(world, caster_oid, target_oid, dispel, *rate);
+            }
             SkillEffect::DispelByCategory { slot, rate, max } => {
-                dispel_by_category(world, target_oid, skill, slot, *rate, *max);
+                dispel_by_category(world, caster_oid, target_oid, skill, slot, *rate, *max);
             }
             SkillEffect::StealAbnormal { slot, rate, max } => {
                 dispel::steal_abnormal(world, caster_oid, target_oid, skill, slot, *rate, *max);

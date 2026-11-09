@@ -792,6 +792,11 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             } => crate::game_loop::npc::fake_player::on_chat_task(
                 world, player_oid, &fpc_name, &message,
             ),
+            ScheduledTask::CancelReturn { object_id, buffs } => {
+                crate::game_loop::skills::effects::dispel::on_cancel_return(
+                    world, object_id, &buffs,
+                )
+            }
         }
     }
 }

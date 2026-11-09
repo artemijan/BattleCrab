@@ -495,6 +495,132 @@ mod dispel_by_category {
         effects::apply_skill_effects(&mut world, 3001, 3001, &steal);
         assert_eq!(live_buffs(&world, 3001), vec![9001]);
     }
+
+    /// The two players, a 600 s buff and a `STAT_SKILL` one on 3002 with
+    /// 10 s gone, and a `DispelByCategory` cancel at rate 100.
+    fn cancel_return_world(enabled: bool) -> (World, Skill) {
+        let (mut world, _db_rx, _link_rx) = combat_test_world();
+        world.cfg.cancel_return.enabled = enabled;
+        let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+        let _b_rx = ingame_caster(&mut world, 2, 3002, 50, 0);
+        let mut buff = base_skill(9001, "Regular Buff");
+        buff.abnormal_time = 600;
+        buff.effects = vec![stat_buff(Stat::MaxHp, 100.0)];
+        let mut stat_skill = base_skill(9002, "Stat Skill");
+        stat_skill.abnormal_type = "STAT_SKILL".into();
+        stat_skill.effects = vec![stat_buff(Stat::MaxMp, 100.0)];
+        for s in [&buff, &stat_skill] {
+            world.data.skill_data.insert_for_test(s.clone());
+            effects::apply_continuous_effects(&mut world, 3002, 3002, s, None);
+        }
+        advance_ticks(&mut world, 100);
+        let mut cancel = base_skill(1056, "Cancellation");
+        cancel.magic_level = 40;
+        cancel.effects = vec![SkillEffect::DispelByCategory {
+            slot: DispelSlot::Buff,
+            rate: 100,
+            max: 5,
+        }];
+        (world, cancel)
+    }
+
+    /// `CancelReturn` off: the cancel leaves the `STAT_SKILL` buff on and
+    /// nothing comes back.
+    #[test]
+    fn a_plain_cancel_spares_stat_skills() {
+        let (mut world, cancel) = cancel_return_world(false);
+        effects::apply_skill_effects(&mut world, 3001, 3002, &cancel);
+        assert_eq!(live_buffs(&world, 3002), vec![9002]);
+        advance_ticks(&mut world, 200);
+        assert_eq!(live_buffs(&world, 3002), vec![9002]);
+    }
+
+    /// `CancelReturn` on: both go; after `TimeToReturn` the regular buff is
+    /// back with the time it had left, the `STAT_SKILL` one is lost.
+    #[test]
+    fn a_returning_cancel_gives_the_buff_back_with_its_time() {
+        let (mut world, cancel) = cancel_return_world(true);
+        effects::apply_skill_effects(&mut world, 3001, 3002, &cancel);
+        assert!(live_buffs(&world, 3002).is_empty());
+        advance_ticks(&mut world, 99);
+        assert!(live_buffs(&world, 3002).is_empty());
+        advance_ticks(&mut world, 1);
+        assert_eq!(live_buffs(&world, 3002), vec![9001]);
+        let expires = world.objects.get_component::<Buffs>(&3002).unwrap().0[0].expires_at_tick;
+        // 600 s less the 20 s that had run.
+        assert_eq!(
+            expires,
+            world.tick + 580 * crate::game_loop::time::TICKS_PER_SECOND
+        );
+    }
+
+    /// The give-back skips a skill the target has again, and a player's
+    /// cancel with `ReturnPlayer` off is a plain one.
+    #[test]
+    fn the_return_gates() {
+        let (mut world, cancel) = cancel_return_world(true);
+        world.cfg.cancel_return.player = false;
+        effects::apply_skill_effects(&mut world, 3001, 3002, &cancel);
+        assert_eq!(live_buffs(&world, 3002), vec![9002]);
+        assert!(
+            !world
+                .scheduler
+                .pending_tasks_for_test()
+                .iter()
+                .any(|t| matches!(t, crate::scheduler::ScheduledTask::CancelReturn { .. }))
+        );
+
+        let (mut world, cancel) = cancel_return_world(true);
+        effects::apply_skill_effects(&mut world, 3001, 3002, &cancel);
+        let buff = world.data.skill_data.get(9001, 1).unwrap().clone();
+        effects::apply_continuous_effects(&mut world, 3002, 3002, &buff, None);
+        advance_ticks(&mut world, 100);
+        let expires = world.objects.get_component::<Buffs>(&3002).unwrap().0[0].expires_at_tick;
+        assert_eq!(
+            expires,
+            world.tick + 590 * crate::game_loop::time::TICKS_PER_SECOND,
+            "the recast stands"
+        );
+    }
+
+    /// A monster's buffs never come back: Java's give-back throws on
+    /// `asPlayer()`.
+    #[test]
+    fn a_monster_gets_nothing_back() {
+        let (mut world, _db_rx, _link_rx) = combat_test_world();
+        world.cfg.cancel_return.enabled = true;
+        let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+        let npc_oid = NPC_OID + 42;
+        spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 50);
+        let mut buff = base_skill(9001, "Regular Buff");
+        buff.effects = vec![stat_buff(Stat::MaxHp, 100.0)];
+        world.data.skill_data.insert_for_test(buff.clone());
+        effects::apply_continuous_effects(&mut world, 3001, npc_oid, &buff, None);
+        let mut cancel = base_skill(1056, "Cancellation");
+        cancel.effects = vec![SkillEffect::DispelAll];
+        effects::apply_skill_effects(&mut world, 3001, npc_oid, &cancel);
+        assert!(all_buff_ids(&world, npc_oid).is_empty());
+        advance_ticks(&mut world, 120);
+        assert!(all_buff_ids(&world, npc_oid).is_empty());
+    }
+
+    /// `DispelBySlotProbability`: the listed types go, `STAT_SKILL` is
+    /// dropped from the list, and the returning form gives them back.
+    #[test]
+    fn slot_probability_skips_stat_skills_and_returns() {
+        let (mut world, _) = cancel_return_world(true);
+        let mut bane = base_skill(1500, "Bane");
+        bane.effects = vec![SkillEffect::DispelBySlotProbability {
+            dispel: vec!["NONE".into(), "STAT_SKILL".into()],
+            rate: 100,
+        }];
+        effects::apply_skill_effects(&mut world, 3001, 3002, &bane);
+        assert_eq!(live_buffs(&world, 3002), vec![9002]);
+        advance_ticks(&mut world, 100);
+        let mut back = live_buffs(&world, 3002);
+        back.sort();
+        assert_eq!(back, vec![9001, 9002]);
+    }
 }
 
 /// The `RequestDispel` ex body after the sub-opcode: objectId, skillId,

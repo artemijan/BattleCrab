@@ -1043,6 +1043,14 @@ pub enum ScheduledTask {
         fpc_name: String,
         message: String,
     },
+    /// `CancelReturn`'s delayed give-back in the three dispel effects: what
+    /// the cancel took, as `(skill_id, skill_level, abnormal_time,
+    /// expires_at_tick)`, so the time left is read when it runs, as Java's
+    /// `BuffInfo.getTime()` is.
+    CancelReturn {
+        object_id: i32,
+        buffs: Vec<(i32, i32, i32, u64)>,
+    },
 }
 
 struct Entry {

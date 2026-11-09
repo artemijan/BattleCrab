@@ -1760,49 +1760,6 @@ pub(super) fn dispel_by_slot(
     }
 }
 
-pub(super) fn dispel_by_slot_probability(
-    world: &mut World,
-    ctx: &CastCtx,
-    _skill: &Skill,
-    dispel: &[String],
-    rate: i32,
-) {
-    let CastCtx { target_oid, .. } = *ctx;
-    // Java `DispelBySlotProbability.instant`: the same cleanse as
-    // `DispelBySlot`, except the `rate`% roll is evaluated **per
-    // buff** inside the predicate — so a 40% Mass Warrior Bane
-    // strips roughly two of five matching buffs rather than all or
-    // nothing. The spec carries no per-type level, so every level
-    // of a listed abnormal type is a candidate.
-    //
-    // Java also skips `isIrreplacableBuff()` effects. Not modelled
-    // and not a gap: the tag appears only in the 22800+/23200+/
-    // 27800+ skill files, all off-chronicle for Interlude.
-    //
-    // Note this path deliberately does *not* consult the target's
-    // `ResistDispelBuff`: Java reads that stat only in
-    // `Formulas.calcCancelSuccess`, which `dispel_by_category` runs for the
-    // `DispelByCategory` family — never in the Bane handler.
-    let candidates = buffs_on(world, target_oid);
-    let mut to_dispel: Vec<i32> = Vec::new();
-    for (sid, slvl) in candidates {
-        let matches = world
-            .data
-            .skill_data
-            .get(sid, slvl)
-            .is_some_and(|bs| dispel.contains(&bs.abnormal_type));
-        // Roll per candidate, and only for candidates that match —
-        // keeping the roll count (and so the RNG stream) tied to the
-        // buffs actually at risk, as in Java's predicate.
-        if matches && world.roll(100) < rate {
-            to_dispel.push(sid);
-        }
-    }
-    for skill_id in to_dispel {
-        effects::handle_buff_expire(world, target_oid, skill_id);
-    }
-}
-
 pub(super) fn target_cancel(world: &mut World, ctx: &CastCtx, skill: &Skill, chance: i32) {
     let CastCtx {
         caster_oid,

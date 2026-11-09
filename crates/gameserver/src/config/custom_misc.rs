@@ -726,6 +726,7 @@ pub const FREE_MOUNTS_CONFIG_FILE: &str = "config/Custom/FreeMounts.ini";
 pub const SCREEN_WELCOME_MESSAGE_CONFIG_FILE: &str = "config/Custom/ScreenWelcomeMessage.ini";
 pub const CUSTOM_DEPOSITABLE_ITEMS_CONFIG_FILE: &str = "config/Custom/CustomDepositableItems.ini";
 pub const NPC_STAT_MULTIPLIERS_CONFIG_FILE: &str = "config/Custom/NpcStatMultipliers.ini";
+pub const CANCEL_RETURN_CONFIG_FILE: &str = "config/Custom/CancelReturn.ini";
 
 /// `Custom/MerchantZeroSellPrice.ini`: merchants pay nothing for what they
 /// buy, and a refund costs nothing.
@@ -911,6 +912,47 @@ impl NpcStatMultipliersConfig {
             "Guard" => Some(&self.guard),
             "Defender" => Some(&self.defender),
             _ => None,
+        }
+    }
+}
+
+/// `Custom/CancelReturn.ini`: the buffs `DispelAll`, `DispelByCategory` and
+/// `DispelBySlotProbability` take come back after a while.
+#[derive(Debug, Clone)]
+pub struct CancelReturnConfig {
+    /// `CancelReturn`.
+    pub enabled: bool,
+    /// `ReturnMonster`: a cancel cast by a monster or a raid returns.
+    pub mob: bool,
+    /// `ReturnPlayer`: a cancel cast by a player returns.
+    pub player: bool,
+    /// `ReturnPlayerOlys`: a cancel on a player in an Olympiad match returns.
+    pub player_olys: bool,
+    /// `TimeToReturn`, read in seconds and kept in millis.
+    pub time_ms: i32,
+}
+
+impl Default for CancelReturnConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            mob: true,
+            player: true,
+            player_olys: false,
+            time_ms: 10_000,
+        }
+    }
+}
+
+impl CancelReturnConfig {
+    pub fn load_from(root: &str) -> Self {
+        let p = PropertiesParser::load_rel(root, CANCEL_RETURN_CONFIG_FILE);
+        Self {
+            enabled: p.get_bool("CancelReturn", false),
+            mob: p.get_bool("ReturnMonster", true),
+            player: p.get_bool("ReturnPlayer", true),
+            player_olys: p.get_bool("ReturnPlayerOlys", false),
+            time_ms: p.get_int("TimeToReturn", 10).wrapping_mul(1000),
         }
     }
 }

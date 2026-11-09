@@ -6481,7 +6481,27 @@ re-runs the census line it closes):
        Defender templates scale at load and on `//reload npc`.
      - `rewardSkills` gained the race skill tree step it was missing. Essence
        ships no `raceSkillTree` data, so it grants nothing on this dist.
-   - Next: 10a-2 `CancelReturn` (the dispel effects), then 10a-3
+   - 10a-2. Done (E13.10a-2, 2026-11-09): `Custom/CancelReturn.ini` in
+     `DispelAll`, `DispelByCategory` and `DispelBySlotProbability`
+     (`skills::effects::dispel`).
+     - When on and not gated off (a player's cancel with `ReturnPlayer` off,
+       a monster's or raid's with `ReturnMonster` off, an Olympiad player
+       without `ReturnPlayerOlys`), what the cancel took comes back after
+       `TimeToReturn`. Each skill returns with `abnormalTime` less the whole
+       seconds since it landed, unless the target has it again. Only a
+       player or a summon with its player online, alive, gets anything:
+       Java's task throws on any other NPC.
+     - Quirks kept: `DispelAll`'s returning form takes every active effect
+       (debuffs and irreplaceable ones too) and gives them all back; the
+       category one takes `STAT_SKILL` picks it would otherwise leave and
+       never returns them. The give-back reapplies the continuous effects,
+       as `StealAbnormal` does.
+     - Gaps closed without the config: `DispelByCategory` skips raid
+       targets and leaves the `STAT_SKILL` family on;
+       `DispelBySlotProbability` skips raid targets and irreplaceable
+       effects, drops the `STAT_SKILL` family from its list and rolls for
+       every effect before the type check, as Java's predicate does.
+   - Next: 10a-3
      `ClassBalance`, 10a-4 `Timeline`, `FortSiege.ini`, `AttributeSystem`,
      `Interface.ini`.
 4. Item systems: attribute enchant/removal/change (with the

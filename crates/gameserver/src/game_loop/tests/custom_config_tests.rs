@@ -3,8 +3,9 @@
 
 use super::*;
 use crate::config::custom_misc::{
-    CustomDepositableItemsConfig, FreeMountsConfig, MerchantZeroSellPriceConfig,
-    NpcStatMultipliersConfig, ScreenWelcomeMessageConfig, ServerTimeConfig,
+    CancelReturnConfig, CustomDepositableItemsConfig, FreeMountsConfig,
+    MerchantZeroSellPriceConfig, NpcStatMultipliersConfig, ScreenWelcomeMessageConfig,
+    ServerTimeConfig,
 };
 use crate::game_loop::combat::death::progression;
 
@@ -27,6 +28,9 @@ fn the_dist_files_load() {
     assert!(!npc.enabled);
     assert_eq!(npc.raidboss.hp, 1.0);
     assert_eq!(npc.defender.clan_help_range, 1.0);
+    let cancel = CancelReturnConfig::load_from(DIST);
+    assert!(!cancel.enabled && cancel.mob && cancel.player && !cancel.player_olys);
+    assert_eq!(cancel.time_ms, 10_000);
 }
 
 /// `DisplayServerTime`'s line: `H:mm.` with no hour padding.

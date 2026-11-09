@@ -58,10 +58,11 @@ pub use character::CharacterConfig;
 pub use chat_filter::ChatFilterConfig;
 pub use community_board::CommunityBoardConfig;
 pub use custom_misc::{
-    AllowedRacesConfig, BankingConfig, BossAnnouncementsConfig, ClientUiFeaturesConfig,
-    CustomDepositableItemsConfig, CustomMailConfig, CustomMiscConfig, FakePlayersConfig,
-    FreeMountsConfig, MerchantZeroSellPriceConfig, NpcStatMultipliersConfig, RebirthConfig,
-    ScreenWelcomeMessageConfig, ServerTimeConfig, StartingConfig, TransmogConfig, WeddingConfig,
+    AllowedRacesConfig, BankingConfig, BossAnnouncementsConfig, CancelReturnConfig,
+    ClientUiFeaturesConfig, CustomDepositableItemsConfig, CustomMailConfig, CustomMiscConfig,
+    FakePlayersConfig, FreeMountsConfig, MerchantZeroSellPriceConfig, NpcStatMultipliersConfig,
+    RebirthConfig, ScreenWelcomeMessageConfig, ServerTimeConfig, StartingConfig, TransmogConfig,
+    WeddingConfig,
 };
 pub use custom_pvp::{
     CustomNpcConfig, FactionSystemConfig, PvpAnnounceConfig, PvpRewardConfig, PvpTitleColorConfig,
@@ -155,6 +156,8 @@ pub struct CombatConfig {
     pub server_time: ServerTimeConfig,
     /// `Custom/FreeMounts.ini`.
     pub free_mounts: FreeMountsConfig,
+    /// `Custom/CancelReturn.ini`.
+    pub cancel_return: CancelReturnConfig,
     /// `Custom/ScreenWelcomeMessage.ini`.
     pub screen_welcome_message: ScreenWelcomeMessageConfig,
     /// `Custom/CustomDepositableItems.ini`.
@@ -262,6 +265,7 @@ pub struct Config {
     pub merchant_zero_sell_price: MerchantZeroSellPriceConfig,
     pub server_time: ServerTimeConfig,
     pub free_mounts: FreeMountsConfig,
+    pub cancel_return: CancelReturnConfig,
     pub screen_welcome_message: ScreenWelcomeMessageConfig,
     pub custom_depositable_items: CustomDepositableItemsConfig,
     pub npc_stat_multipliers: NpcStatMultipliersConfig,
@@ -381,6 +385,7 @@ impl Config {
         let merchant_zero_sell_price = MerchantZeroSellPriceConfig::load_from(root);
         let server_time = ServerTimeConfig::load_from(root);
         let free_mounts = FreeMountsConfig::load_from(root);
+        let cancel_return = CancelReturnConfig::load_from(root);
         let screen_welcome_message = ScreenWelcomeMessageConfig::load_from(root);
         let custom_depositable_items = CustomDepositableItemsConfig::load_from(root);
         let npc_stat_multipliers = NpcStatMultipliersConfig::load_from(root);
@@ -447,6 +452,7 @@ impl Config {
             merchant_zero_sell_price,
             server_time,
             free_mounts,
+            cancel_return,
             screen_welcome_message,
             custom_depositable_items,
             npc_stat_multipliers,
@@ -526,6 +532,7 @@ impl Config {
             merchant_zero_sell_price: self.merchant_zero_sell_price.clone(),
             server_time: self.server_time.clone(),
             free_mounts: self.free_mounts.clone(),
+            cancel_return: self.cancel_return.clone(),
             screen_welcome_message: self.screen_welcome_message.clone(),
             custom_depositable_items: self.custom_depositable_items.clone(),
             npc_stat_multipliers: self.npc_stat_multipliers.clone(),
