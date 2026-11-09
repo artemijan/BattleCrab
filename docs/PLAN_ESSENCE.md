@@ -7274,6 +7274,21 @@ re-runs the census line it closes):
        messages and the result.
      - Next: 10c-5b, `ExSubPledgeSkillAdd`, `ExShowCreatePledge`,
        `ExNeedToChangeName`.
+   - 10c-5b. Done (E13.10c-5b, 2026-11-09). `ExShowCreatePledge`.
+     - The ClanMaster's `create_clan` link (9000-01) now does what Essence's
+       `VillageMaster` does: it sends `ExShowCreatePledge` (0xFE:0x1F0), and
+       the client's dialog answers with `RequestCreatePledge`. The port had
+       kept the older name-in-bypass form (`create_clan <name>`), which no
+       Essence html sends. Its parser, `handle_create_clan`, is gone.
+     - `ExNeedToChangeName`: no sender in the core or the scripts, so
+       unreachable.
+     - Tests: the clan-creation tests now send `RequestCreatePledge`, and the
+       verb-case test checks for the dialog packet.
+     - Next: 10c-5c, the squad skills behind `ExSubPledgeSkillAdd`. A clan
+       that owns a castle or fort can learn `subPledgeSkillTree` (18 rows) for
+       the main clan (sub type 0), via `RequestAcquireSkillInfo` /
+       `RequestAcquireSkill` SUBPLEDGE. The port skipped these as a CT2.5-only
+       tree.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

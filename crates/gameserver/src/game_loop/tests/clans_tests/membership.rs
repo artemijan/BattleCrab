@@ -4,7 +4,7 @@
 
 use super::*;
 
-/// The `create_clan` bypass: Java's guard matrix (SM ids in `ClanTable.
+/// `RequestCreatePledge`: Java's guard matrix (SM ids in `ClanTable.
 /// createClan` order), then the success path — clan registered + persisted,
 /// leader flags/privileges set, the pledge-window packet trio + SM 189, and
 /// duplicate-name/already-in-clan rejects afterward.
@@ -15,12 +15,15 @@ fn clan_create_guards_and_success() {
     let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain_db(&mut db_rx);
 
+    // `create_clan` only opens the dialog; the name arrives as
+    // `RequestCreatePledge`, checked against the dist's `ClanNameTemplate`.
+    world.cfg.server.clan_name_template = ".*".into();
     let create = |world: &mut World, client: u32, name: &str| {
-        handle_request_bypass_to_server(
-            world,
-            client,
-            &bypass_body(&format!("npc_{NPC_OID}_create_clan {name}")),
-        );
+        crate::game_loop::clans::handle_create_pledge(world, client, &{
+            let mut w = PacketWriter::new();
+            w.write_string(name);
+            w.into_bytes()
+        });
     };
 
     // Level < 10.
@@ -38,7 +41,7 @@ fn clan_create_guards_and_success() {
         .unwrap()
         .level = 10;
 
-    // Name with a space arrives as two tokens → invalid.
+    // A space is not alphanumeric → invalid.
     create(&mut world, 1, "My clan");
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)

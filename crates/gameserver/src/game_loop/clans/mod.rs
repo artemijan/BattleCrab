@@ -173,24 +173,6 @@ pub(crate) fn clan_dissolve_delay_ms(world: &World) -> i64 {
 pub(crate) const CLAN_ADVENT_SKILL_ID: i32 = 19009;
 pub(crate) const CLAN_ADVENT_SKILL_LEVEL: i32 = 1;
 
-/// `VillageMaster.onBypassFeedback`'s `create_clan` branch: parse the typed name
-/// (rejecting embedded spaces, Java's `isValidName` reject) then run
-/// [`create_clan`] for the acting player. `args` is everything after the verb.
-pub(crate) fn handle_create_clan(world: &mut World, client_id: u32, player_oid: i32, args: &str) {
-    let mut tokens = args.split(' ').filter(|t| !t.is_empty());
-    let Some(name) = tokens.next().map(str::to_string) else {
-        return;
-    }; // empty → silent, like Java
-    if tokens.next().is_some() {
-        // A second token means the typed name had a space — Java folds this
-        // into the isValidName reject. (`ClanNameTemplate = .*` on this
-        // dist, so the regex itself is not ported.)
-        helpers::send_sm_bare_to_client(world, client_id, sm_ids::CLAN_NAME_IS_INVALID);
-        return;
-    }
-    create_clan(world, player_oid, &name);
-}
-
 /// `RequestCreatePledge` (0xD0:0x14F): `name`; an empty one is ignored, one
 /// not matching `ClanNameTemplate` (whole-string) refused with 752.
 pub(crate) fn handle_create_pledge(world: &mut World, client_id: u32, body: &[u8]) {

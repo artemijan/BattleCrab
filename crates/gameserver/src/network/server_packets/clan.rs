@@ -241,6 +241,14 @@ pub fn pledge_show_member_list_delete(name: &str) -> Vec<u8> {
 
 /// Port of `serverpackets/ExPledgeCount` — the member-count refresh the
 /// Classic client shows in the clan window header.
+/// `ExShowCreatePledge` (0xFE:0x1F0): open the client's clan-creation dialog.
+pub fn ex_show_create_pledge() -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_SHOW_CREATE_PLEDGE);
+    w.into_bytes()
+}
+
 pub fn ex_pledge_count(count: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EX);

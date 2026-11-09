@@ -107,27 +107,23 @@ fn an_npc_instance_verb_stays_case_sensitive() {
     let mut rx = ingame_player(&mut world, 1, PLAYER_OID, 0, 0, 0);
     drain(&mut rx);
 
-    // Level < 10 — the first guard in `ClanTable.createClan`, and proof the
-    // verb reached the handler at all.
+    // `ExShowCreatePledge` (0xFE:0x1F0) is the proof the verb reached the
+    // handler at all.
+    let opens_dialog = |pkts: Vec<Vec<u8>>| pkts.iter().any(|p| p[..] == [0xFE, 0xF0, 0x01]);
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_create_clan Myclan")),
+        &bypass_body(&format!("npc_{NPC_OID}_create_clan")),
     );
-    assert!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::YOU_DO_NOT_MEET_THE_CRITERIA_IN_ORDER_TO_CREATE_A_CLAN
-        ),
-        "the exact spelling routes"
-    );
+    assert!(opens_dialog(drain(&mut rx)), "the exact spelling routes");
 
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Create_Clan Myclan")),
+        &bypass_body(&format!("npc_{NPC_OID}_Create_Clan")),
     );
     assert!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE).is_empty(),
+        !opens_dialog(drain(&mut rx)),
         "a re-cased instance verb is unhandled, like Java's startsWith"
     );
 }

@@ -79,11 +79,12 @@ fn set_clan_level_updates_leader_pledge_class_and_rebroadcasts() {
         .unwrap()
         .level = 10;
     world.id_pool = 0x3000_0000..0x3000_0100;
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_create_clan Myclan")),
-    );
+    world.cfg.server.clan_name_template = ".*".into();
+    crate::game_loop::clans::handle_create_pledge(&mut world, 1, &{
+        let mut w = PacketWriter::new();
+        w.write_string("Myclan");
+        w.into_bytes()
+    });
     let clan_id = world
         .objects
         .get_component::<Player>(&3001)

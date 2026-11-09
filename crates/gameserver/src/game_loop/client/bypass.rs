@@ -438,10 +438,10 @@ fn npc_bypass(
     let pet_manager = is_npc_type(world, npc_object_id, "PetManager");
     match verb {
         // `VillageMaster.onBypassFeedback`: clan creation, dissolution and
-        // recovery.
+        // recovery. Creation only opens the client's dialog
+        // (`ExShowCreatePledge`); the name comes back as `RequestCreatePledge`.
         "create_clan" if village_master => {
-            let args = command.strip_prefix("create_clan").unwrap_or("").trim();
-            crate::game_loop::clans::handle_create_clan(world, client_id, object_id, args);
+            send_to_client(world, client_id, server_packets::ex_show_create_pledge());
         }
         "dissolve_clan" if village_master => {
             crate::game_loop::clans::handle_dissolve_clan(world, client_id, object_id);
