@@ -1,14 +1,15 @@
 //! `ArmorSetData` — the set bonuses a player gets for wearing matching armor.
 //!
 //! Driven against the **real dist data** rather than fixtures, because the
-//! whole point of the port is the 37 sets a player can actually assemble here,
+//! whole point of the port is the sets a player can actually assemble here,
 //! and a synthetic set would not prove the parser reads them.
 //!
-//! Set 1 (Mithril) is the workhorse: `minimumPieces=3`, required
+//! Set 1 (Mithril) is the workhorse: `minimumPieces=2`, required
 //! Helmet 47 (head) / Mithril Breastplate 58 (chest) / Mithril Gaiters 59
-//! (legs), optional shield Hoplon 628, and four skills that between them
-//! exercise every gate — two plain (`3006`, `3502`), one `optional="true"`
-//! (`3543`), and one `minimumEnchant="6"` (`3612`).
+//! (legs), optional shield Hoplon 628, and skills that between them exercise
+//! every gate — `3006` and `3502` level 1 at two pieces, `3502` level 2 at
+//! three, one `optional="true"` (`3543`), and `13339` levels 1–5 at
+//! `minimumEnchant` 6–10 with three pieces.
 
 use super::*;
 
@@ -27,7 +28,7 @@ const HOPLON: i32 = 628;
 const SKILL_PLAIN_A: i32 = 3006;
 const SKILL_PLAIN_B: i32 = 3502;
 const SKILL_OPTIONAL: i32 = 3543;
-const SKILL_PLUS_SIX: i32 = 3612;
+const SKILL_PLUS_SIX: i32 = 13339;
 
 /// Object ids for the worn pieces; arbitrary but stable per item.
 fn oid_of(item_id: i32) -> i32 {
@@ -66,10 +67,15 @@ fn unequip(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, item_id:
 }
 
 fn has_skill(world: &World, skill_id: i32) -> bool {
+    skill_level(world, skill_id) > 0
+}
+
+fn skill_level(world: &World, skill_id: i32) -> i32 {
     world
         .objects
         .get_component::<SkillBook>(&PLAYER)
-        .is_some_and(|b| b.0.contains_key(&skill_id))
+        .and_then(|b| b.0.get(&skill_id).copied())
+        .unwrap_or(0)
 }
 
 /// Set the enchant level of an already-owned instance.
@@ -84,27 +90,32 @@ fn set_enchant(world: &mut World, item_id: i32, level: i32) {
     );
 }
 
-/// **The headline.** A set's passives arrive only once `minimumPieces` are
-/// worn, and leave the moment the set breaks.
+/// **The headline.** A set's passives arrive once their `minimumPieces` are
+/// worn — the set's own two for the plain skills, three for the set skill's
+/// second level — and leave the moment the set breaks.
 #[test]
-fn set_passives_arrive_on_the_last_piece_and_leave_with_the_first() {
+fn set_passives_arrive_by_piece_count_and_leave_when_the_set_breaks() {
     let (mut world, _db, _l) = armor_set_world();
     let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
 
     equip(&mut world, &mut rx, HELMET);
+    assert!(!has_skill(&world, SKILL_PLAIN_A), "one piece is not a set");
+
     equip(&mut world, &mut rx, BREASTPLATE);
     assert!(
-        !has_skill(&world, SKILL_PLAIN_A),
-        "two of three pieces is not a set"
+        has_skill(&world, SKILL_PLAIN_A) && skill_level(&world, SKILL_PLAIN_B) == 1,
+        "the second piece completes the set: both plain skills, the set skill at level 1"
     );
 
     equip(&mut world, &mut rx, GAITERS);
-    assert!(
-        has_skill(&world, SKILL_PLAIN_A) && has_skill(&world, SKILL_PLAIN_B),
-        "the third piece completes the set and grants both plain skills"
+    assert_eq!(
+        skill_level(&world, SKILL_PLAIN_B),
+        2,
+        "the third piece raises the set skill to level 2"
     );
 
     unequip(&mut world, &mut rx, GAITERS);
+    unequip(&mut world, &mut rx, BREASTPLATE);
     assert!(
         !has_skill(&world, SKILL_PLAIN_A) && !has_skill(&world, SKILL_PLAIN_B),
         "breaking the set takes the passives back"
@@ -178,15 +189,26 @@ fn the_plus_six_skill_needs_every_piece_at_six() {
 
     set_enchant(&mut world, GAITERS, 6);
     crate::game_loop::items::armor_sets::refresh_armor_sets(&mut world, PLAYER);
-    assert!(
-        has_skill(&world, SKILL_PLUS_SIX),
+    assert_eq!(
+        skill_level(&world, SKILL_PLUS_SIX),
+        1,
         "every piece at +6 grants the set's enchant skill"
+    );
+
+    for id in [HELMET, BREASTPLATE, GAITERS] {
+        set_enchant(&mut world, id, 7);
+    }
+    crate::game_loop::items::armor_sets::refresh_armor_sets(&mut world, PLAYER);
+    assert_eq!(
+        skill_level(&world, SKILL_PLUS_SIX),
+        2,
+        "+7 everywhere reaches the next tier"
     );
 }
 
 /// Java `Inventory.getArmorMinEnchant` — the byte `UserInfo`/`CharInfo` carry,
 /// and what draws the +6 glow. It is 0 while the set is incomplete even if the
-/// worn pieces are enchanted, because `getLowestSetEnchant` bails on the piece
+/// worn piece is enchanted, because `getLowestSetEnchant` bails on the piece
 /// count first.
 #[test]
 fn the_armor_min_enchant_byte_follows_the_completed_set() {
@@ -194,18 +216,15 @@ fn the_armor_min_enchant_byte_follows_the_completed_set() {
     let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
 
     equip(&mut world, &mut rx, HELMET);
-    equip(&mut world, &mut rx, BREASTPLATE);
-    for id in [HELMET, BREASTPLATE] {
-        set_enchant(&mut world, id, 6);
-    }
+    set_enchant(&mut world, HELMET, 6);
     assert_eq!(
         crate::game_loop::items::armor_sets::max_set_enchant(&world, PLAYER),
         0,
-        "an incomplete set reports 0 however enchanted its pieces are"
+        "an incomplete set reports 0 however enchanted its piece is"
     );
 
-    equip(&mut world, &mut rx, GAITERS);
-    set_enchant(&mut world, GAITERS, 4);
+    equip(&mut world, &mut rx, BREASTPLATE);
+    set_enchant(&mut world, BREASTPLATE, 4);
     assert_eq!(
         crate::game_loop::items::armor_sets::max_set_enchant(&world, PLAYER),
         4,
@@ -214,42 +233,42 @@ fn the_armor_min_enchant_byte_follows_the_completed_set() {
 }
 
 /// `<stats>` — flat base-stat bonuses, folded into `BaseStats` the way a henna
-/// is. Set 13 is STR +4 / CON −1 over items 398 / 418 / 2431.
+/// is. Set 15 (Elven Mithril) is INT −1 / WIT +1 over Mithril Tunic 437 /
+/// Mithril Stockings 470 / Elven Mithril Gloves 2450, two pieces making it.
 #[test]
 fn a_complete_set_adds_its_flat_base_stats() {
+    const TUNIC: i32 = 437;
+    const STOCKINGS: i32 = 470;
     let (mut world, _db, _l) = armor_set_world();
     let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
 
-    let set = world.data.armor_sets.get(13).expect("set 13 loaded");
-    assert_eq!(set.stats.str_, 4.0, "set 13 is the STR +4 one");
-    assert_eq!(set.stats.con, -1.0);
-    let pieces = set.required_items.clone();
-    assert_eq!(pieces.len(), 3);
+    let set = world.data.armor_sets.get(15).expect("set 15 loaded");
+    assert_eq!(set.stats.int_, -1.0, "set 15 is the INT −1 one");
+    assert_eq!(set.stats.wit, 1.0);
+    assert_eq!(set.minimum_pieces, 2);
 
     let before = *world
         .objects
         .get_component::<BaseStats>(&PLAYER)
         .expect("base stats");
 
-    for id in &pieces[..2] {
-        equip(&mut world, &mut rx, *id);
-    }
+    equip(&mut world, &mut rx, TUNIC);
     assert_eq!(
-        world
-            .objects
-            .get_component::<BaseStats>(&PLAYER)
-            .unwrap()
-            .str_,
-        before.str_,
+        *world.objects.get_component::<BaseStats>(&PLAYER).unwrap(),
+        before,
         "an incomplete set contributes nothing"
     );
 
-    equip(&mut world, &mut rx, pieces[2]);
+    equip(&mut world, &mut rx, STOCKINGS);
     let after = *world.objects.get_component::<BaseStats>(&PLAYER).unwrap();
-    assert_eq!(after.str_, before.str_ + 4, "STR +4 on completion");
-    assert_eq!(after.con, before.con - 1, "and the CON −1 that pays for it");
+    assert_eq!(after.wit, before.wit + 1, "WIT +1 on completion");
+    assert_eq!(
+        after.int_,
+        before.int_ - 1,
+        "and the INT −1 that pays for it"
+    );
 
-    unequip(&mut world, &mut rx, pieces[2]);
+    unequip(&mut world, &mut rx, STOCKINGS);
     assert_eq!(
         *world.objects.get_component::<BaseStats>(&PLAYER).unwrap(),
         before,
@@ -336,20 +355,18 @@ fn a_worn_set_survives_a_relog() {
 }
 
 /// Pin what the dist actually loads. `armor_set_world`'s `is_empty` check would
-/// pass on a parser that read one set out of 312; these numbers are the ones
-/// the reachability census was computed against, so a change here means the
-/// census needs redoing, not just the assertion.
+/// pass on a parser that read one set out of 51.
 #[test]
 fn the_dist_armor_sets_load_as_censused() {
     let (world, _db, _l) = armor_set_world();
     let sets = &world.data.armor_sets;
-    assert_eq!(sets.len(), 312, "every <set> in data/stats/armorsets");
+    assert_eq!(sets.len(), 51, "every <set> in data/stats/armorsets");
 
     let mithril = sets.get(1).expect("set 1");
-    assert_eq!(mithril.minimum_pieces, 3);
+    assert_eq!(mithril.minimum_pieces, 2);
     assert_eq!(mithril.required_items, vec![BREASTPLATE, GAITERS, HELMET]);
     assert_eq!(mithril.optional_items, vec![HOPLON]);
-    assert_eq!(mithril.skills.len(), 4);
+    assert_eq!(mithril.skills.len(), 9);
 
     // The by-item index has to reach a set from any of its pieces, the shield
     // included — Java builds it from `concat(required, optional)`.

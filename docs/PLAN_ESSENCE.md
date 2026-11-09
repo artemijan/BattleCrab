@@ -7459,6 +7459,14 @@ re-runs the census line it closes):
        Mastery 4 is +50 % sDef and +40 % rate; the level-1 mystic panel
        uses the Essence starting skills, with P. Atk. worked out by hand
        (5 × 0.63 × 0.9 + Weapon Mastery's 1.5 = 4.335).
+   - 10g-2. Done (E13.10g-2, 2026-11-09). `armor_set_tests`, re-based on
+     the 51 Essence sets. Mithril (set 1) is `minimumPieces 2` here: two
+     pieces give 3006 and 3502 at level 1, the third raises 3502 to level
+     2, and the enchant skill is 13339 at levels 1–5 for +6 to +10 on all
+     three pieces. The flat-stat test moved to Elven Mithril (set 15,
+     INT −1 / WIT +1). The port already followed Java; only the data
+     changed.
+     - Next: 10g-3, `cursed_weapon_tests`.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,
