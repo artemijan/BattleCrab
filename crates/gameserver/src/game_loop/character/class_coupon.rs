@@ -150,7 +150,7 @@ fn has_required_book_for_star(
     let Some(items) = world.data.skill_enchant.enchant_items(star) else {
         return false;
     };
-    learn.required_items.iter().any(|(id, _)| {
+    learn.required_items.iter().flatten().any(|(id, _)| {
         items
             .get(id)
             .is_some_and(|i| i.star_level == star && i.exp >= 300_000)
@@ -591,7 +591,7 @@ fn finalize_change(world: &mut World, client_id: u32, oid: i32, coupon_id: i32) 
     }
     helpers::recalculate_player_stats_and_vitals(world, oid);
     crate::game_loop::character::player_info::broadcast_user_info(world, oid);
-    if let Some(list) = helpers::skill_list_packet(world, oid) {
+    if let Some(list) = helpers::skill_list_packet(world, oid, 0) {
         helpers::send_to_player(world, oid, list);
     }
     helpers::send_to_player(

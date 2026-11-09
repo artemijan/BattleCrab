@@ -620,7 +620,7 @@ fn a_buff_replaces_a_skill_while_it_is_on() {
     assert_eq!(replacement_skill(&world, PLAYER, existing), replacement);
     assert_eq!(original_skill(&world, PLAYER, replacement), existing);
 
-    let list = crate::game_loop::helpers::skill_list_packet(&world, PLAYER).unwrap();
+    let list = crate::game_loop::helpers::skill_list_packet(&world, PLAYER, 0).unwrap();
     let has_id = |id: i32| list.windows(4).any(|w| w == id.to_le_bytes());
     assert!(has_id(existing) && !has_id(replacement));
     let saved = crate::game_loop::net::build_save_data(&world, PLAYER).unwrap();

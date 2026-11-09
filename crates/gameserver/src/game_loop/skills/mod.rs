@@ -225,7 +225,11 @@ pub(crate) fn handle_request_class_skill_info(
             learn.level_up_sp,
             learn.get_level,
             learn.get_dual_class_level,
-            &learn.required_items,
+            &learn
+                .required_items
+                .iter()
+                .filter_map(|group| group.first().copied())
+                .collect::<Vec<_>>(),
             &removed,
         ),
     );
@@ -235,6 +239,46 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
     let Some(pkt) = cp::combat::RequestAcquireSkill::read(body) else {
         return;
     };
+    let Some(object_id) = world.player_oid(client_id) else {
+        return;
+    };
+    // `player.isCastingNow()`.
+    if world
+        .objects
+        .has_component::<crate::model::components::combat::Casting>(&object_id)
+    {
+        send_sm_to_client(
+            world,
+            client_id,
+            server_packets::sm_ids::THE_OPTION_IS_UNAVAILABLE_WHEN_USING_SKILLS,
+            &[],
+        );
+        return;
+    }
+    // `player.isTransformed() || player.isMounted()`.
+    if world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .is_some_and(|p| p.transform_id != 0 || p.is_mounted())
+    {
+        send_sm_to_client(
+            world,
+            client_id,
+            server_packets::sm_ids::YOU_CANNOT_USE_THE_SKILL_ENHANCING_FUNCTION_IN_THIS_STATE,
+            &[],
+        );
+        return;
+    }
+    // Java: `(_level < 1) || (_level > 1000) || (_id < 1)` — a malformed
+    // request is a packet-manipulation signature and punishes.
+    if pkt.skill_level < 1 || pkt.skill_level > 1000 || pkt.skill_id < 1 {
+        super::moderation::punishment::illegal_action(
+            world,
+            object_id,
+            "Wrong Packet Data in Aquired Skill",
+        );
+        return;
+    }
     if pkt.acquire_type == cp::combat::RequestAcquireSkill::PLEDGE {
         // The rep-gated clan-skill learn (G18) lives with the clan handlers.
         super::clans::handle_learn_pledge_skill(world, client_id, pkt.skill_id, pkt.skill_level);
@@ -250,20 +294,12 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
         );
         return;
     }
+    // Of Java's other types only `FISHING` has a tree on this dist, and the
+    // `Fisherman`'s `FishSkillList` that would offer it is on no page; the
+    // rest (`TRANSFORM`, `TRANSFER`, `SUBCLASS`, `DUALCLASS`, `COLLECT`,
+    // `ALCHEMY`, `REVELATION*`) find no tree entry and stop at
+    // `getSkillLearn == null`.
     if pkt.acquire_type != cp::combat::RequestAcquireSkill::CLASS {
-        return;
-    }
-    let Some(object_id) = world.player_oid(client_id) else {
-        return;
-    };
-    // Java: `(_level < 1) || (_level > 1000) || (_id < 1)` — a malformed
-    // request is a packet-manipulation signature and punishes.
-    if pkt.skill_level < 1 || pkt.skill_level > 1000 || pkt.skill_id < 1 {
-        super::moderation::punishment::illegal_action(
-            world,
-            object_id,
-            "Wrong Packet Data in Aquired Skill",
-        );
         return;
     }
     // "Consider skill replacements": the player learns the id they cast, and
@@ -316,141 +352,242 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
     else {
         return;
     };
-    let Some(learn) =
-        world
-            .data
-            .skill_trees
-            .skill_learn(player.class_id, original_id, pkt.skill_level)
+    let player_level = player.level;
+    let player_sp = player.sp;
+    let Some(learn) = world
+        .data
+        .skill_trees
+        .skill_learn(player.class_id, original_id, pkt.skill_level)
+        .cloned()
     else {
         return;
     };
-    // `RequestAcquireSkill.checkPlayerSkill` gates, in Java's order: minimum
-    // level first, then SP (the SP gate only bites a skill that actually costs
-    // SP). Each failure sends its own SystemMessage and stops.
-    if learn.get_level > player.level {
+    if check_player_skill(
+        world,
+        client_id,
+        object_id,
+        &learn,
+        pkt.skill_id,
+        player_level,
+        player_sp,
+    ) {
+        give_skill(
+            world,
+            client_id,
+            object_id,
+            pkt.skill_id,
+            skill_id,
+            pkt.skill_level,
+        );
+    }
+}
+
+/// `RequestAcquireSkill.checkPlayerSkill`, in Java's order: the level hack
+/// check, the dual-class level, SP, the Divine Inspiration waiver, the
+/// prerequisite skills, then the item groups — all checked before any is
+/// consumed — the `<removeSkill>` entries and the SP spend.
+///
+/// `showSkillList` after the SP and item refusals only redraws a
+/// `Fisherman`'s fishing list (or the subclass/dual-class lists, which this
+/// `CLASS` path never is); no Fisherman page offers skills on this dist, so
+/// it sends nothing here.
+fn check_player_skill(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    learn: &crate::data::skill_tree::SkillLearn,
+    requested_id: i32,
+    player_level: i32,
+    player_sp: i64,
+) -> bool {
+    if learn.get_level > player_level {
+        send_sm_to_client(
+            world,
+            client_id,
+            server_packets::sm_ids::YOU_DO_NOT_MEET_THE_SKILL_LEVEL_REQUIREMENTS,
+            &[],
+        );
+        super::moderation::punishment::handle_illegal_player_action(
+            world,
+            object_id,
+            &format!(
+                "Player {object_id}, level {player_level} is requesting skill Id: {requested_id} level {} without having minimum required level, {}!",
+                learn.skill_level, learn.get_level
+            ),
+            crate::model::punishment::IllegalActionPunishment::None,
+        );
+        return false;
+    }
+    // `player.getDualClass()` is always null here (no dual class in the
+    // port, and no Essence tree entry sets `getDualClassLevel`).
+    if learn.get_dual_class_level > 0 {
+        return false;
+    }
+    let refuse = |world: &World, message: i16| {
         send_to_client(
             world,
             client_id,
-            server_packets::system_message_with(
-                server_packets::sm_ids::YOU_DO_NOT_MEET_THE_SKILL_LEVEL_REQUIREMENTS,
-                &[],
+            server_packets::ex_acquire_skill_result(
+                learn.skill_id,
+                learn.skill_level,
+                false,
+                message,
             ),
         );
-        return;
-    }
-    if learn.level_up_sp > 0 && learn.level_up_sp > player.sp {
-        send_to_client(
+    };
+    let level_up_sp = learn.level_up_sp;
+    if level_up_sp > 0 && level_up_sp > player_sp {
+        refuse(
             world,
-            client_id,
-            server_packets::system_message_with(
-                server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_SP_TO_LEARN_THIS_SKILL,
-                &[],
-            ),
+            server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_SP_TO_LEARN_THIS_SKILL,
         );
-        return;
+        return false;
     }
-    let (skill_level, mut level_up_sp) = (learn.skill_level, learn.level_up_sp);
-    // Java's `<item id count/>` children (`SkillLearn.getRequiredItems`) — on
-    // this dist only Divine Inspiration (1405) carries any, its four Ancient
-    // Books. Cloned out of `world.data` so the consumption below can take
-    // `&mut world`.
-    let required_items = learn.required_items.clone();
-
-    // `if (!Config.DIVINE_SP_BOOK_NEEDED && (_id == DIVINE_INSPIRATION)) return true;`
-    // — and that `return` sits *above* Java's SP deduction, so waiving the book
-    // also waives the SP cost (the "enough SP?" gate above still applied). Kept
-    // verbatim; `DivineInspirationSpBookNeeded = False` on this dist, so this is
-    // the live branch for 1405.
-    let book_waived = !world.cfg.character.divine_inspiration_sp_book_needed
-        && skill_id == crate::data::skill_tree::DIVINE_INSPIRATION_SKILL_ID;
-    if book_waived {
-        level_up_sp = 0;
-    } else if !required_items.is_empty() {
-        // Java checks the whole list first, then consumes — a player short on the
-        // second book keeps the first.
-        let Some(inv) = world
-            .objects
-            .get_component::<crate::model::inventory::Inventory>(&object_id)
-        else {
-            return;
-        };
-        if required_items
-            .iter()
-            .any(|&(item_id, count)| inv.count_of(item_id) < count)
-        {
-            send_to_client(
-                world,
-                client_id,
-                server_packets::system_message_with(
-                    server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ITEMS_TO_LEARN_THIS_SKILL,
-                    &[],
-                ),
-            );
-            return;
-        }
-        // `destroyItemByItemId("SkillLearn", …, sendMessage = true)`: the
-        // `InventoryUpdate` plus the disappear message per book. The message
-        // rides the destroy's success, as it does inside Java's helper — the
-        // check above means it always succeeds, but a failure must stay silent
-        // rather than announce an item that never left the bag.
-        for &(item_id, count) in &required_items {
-            if !inventory::take_items(world, client_id, object_id, item_id, count) {
-                continue;
-            }
-            if count > 1 {
-                send_sm_to_client(
-                    world,
-                    client_id,
-                    server_packets::sm_ids::S2_S1_S_DISAPPEARED,
-                    &[
-                        server_packets::SmParam::ItemName(item_id),
-                        server_packets::SmParam::Long(count),
-                    ],
-                );
-            } else {
-                send_sm_to_client(
-                    world,
-                    client_id,
-                    server_packets::sm_ids::S1_DISAPPEARED,
-                    &[server_packets::SmParam::ItemName(item_id)],
-                );
-            }
-        }
-    }
-
-    if let Some(player) = world
-        .objects
-        .get_component_mut::<crate::model::Player>(&object_id)
+    // `if (!DIVINE_SP_BOOK_NEEDED && (_id == DIVINE_INSPIRATION)) return true;`
+    // — above the SP deduction, so waiving the book also waives the SP cost.
+    // Kept verbatim; `DivineInspirationSpBookNeeded = False` on this dist.
+    if !world.cfg.character.divine_inspiration_sp_book_needed
+        && requested_id == crate::data::skill_tree::DIVINE_INSPIRATION_SKILL_ID
     {
-        player.sp -= level_up_sp;
+        return true;
     }
+    for &(id, level) in &learn.pre_req_skills {
+        let known = world
+            .objects
+            .get_component::<crate::model::components::skills::SkillBook>(&object_id)
+            .and_then(|b| b.0.get(&id).copied())
+            .unwrap_or(0);
+        if known < level {
+            // Java's message for every other prerequisite is the items one.
+            refuse(
+                world,
+                if id == ONYX_BEAST_TRANSFORMATION {
+                    server_packets::sm_ids::YOU_MUST_LEARN_THE_ONYX_BEAST_SKILL_BEFORE_YOU_CAN_LEARN_FURTHER_SKILLS
+                } else {
+                    server_packets::sm_ids::NOT_ENOUGH_ITEMS_TO_LEARN_THE_SKILL
+                },
+            );
+            return false;
+        }
+    }
+    if !learn.required_items.is_empty() {
+        // Every group needs one alternative the bag covers…
+        let covered = learn.required_items.iter().all(|group| {
+            group
+                .iter()
+                .any(|&(id, count)| inventory::count_of(world, object_id, id) >= count)
+        });
+        if !covered {
+            refuse(
+                world,
+                server_packets::sm_ids::NOT_ENOUGH_ITEMS_TO_LEARN_THE_SKILL,
+            );
+            return false;
+        }
+        // …and each group is paid with the first alternative that is held and
+        // destroyed (`destroyItemByItemId(FEE, …, sendMessage = true)`).
+        for group in &learn.required_items {
+            let paid = group.iter().any(|&(id, count)| {
+                inventory::count_of(world, object_id, id) >= count
+                    && inventory::destroy_item_by_item_id(
+                        world, client_id, object_id, id, count, true,
+                    )
+            });
+            if !paid && let Some(&(id, _)) = group.last() {
+                super::moderation::punishment::handle_illegal_player_action(
+                    world,
+                    object_id,
+                    &format!(
+                        "Somehow Player {object_id}, level {player_level} lose required item Id: {id} to learn skill while learning skill Id: {requested_id} level {}!",
+                        learn.skill_level
+                    ),
+                    crate::model::punishment::IllegalActionPunishment::None,
+                );
+            }
+        }
+    }
+    for &(remove_id, _) in &learn.remove_skills {
+        super::items::item_skills::remove_skill(world, object_id, remove_id, true, false);
+    }
+    if level_up_sp > 0 {
+        if let Some(player) = world
+            .objects
+            .get_component_mut::<crate::model::Player>(&object_id)
+        {
+            player.sp -= level_up_sp;
+        }
+        // `UserInfo` with `CURRENT_HPMPCP_EXP_SP`; the port's `UserInfo` is
+        // always the full one.
+        if let Some(v) = crate::model::PlayerView::of_world(world, object_id) {
+            let pkt = crate::network::user_info::user_info(
+                &v,
+                &world.data,
+                &world.cfg.character,
+                crate::game_loop::character::player_info::calculate_relation(world, v.p),
+            );
+            send_to_client(world, client_id, pkt);
+        }
+    }
+    true
+}
+
+/// `CommonSkill.ONYX_BEAST_TRANSFORMATION` (617).
+const ONYX_BEAST_TRANSFORMATION: i32 = 617;
+
+/// `RequestAcquireSkill.giveSkill(player, trainer, skill)` — stored.
+///
+/// Java debounces `sendItemList` and `sendSkillList` (300 ms); here they go
+/// out at once. No script on this dist listens for `ON_PLAYER_SKILL_LEARN`.
+fn give_skill(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    requested_id: i32,
+    skill_id: i32,
+    skill_level: i32,
+) {
     if let Some(book) = world
         .objects
         .get_component_mut::<crate::model::components::skills::SkillBook>(&object_id)
     {
-        // Memory-first: the learned skill (and the SP spend above) live in memory
+        // Memory-first: the learned skill (and the SP spend) live in memory
         // and persist on the next flush.
         book.0.insert(skill_id, skill_level);
     }
-    // A newly learned passive (e.g. Shield Mastery, Expand Inventory) must
-    // contribute its `StatModifier` immediately, not just at the next login —
-    // `recompute_conditioned_passives` already diffs "book vs currently-applied
-    // passive buffs" generically (it isn't armor-condition-specific despite the
-    // module name), so this reuses it rather than a bespoke re-apply.
+    // A newly learned passive must contribute its `StatModifier` at once.
     super::stats::passive_skills::recompute_conditioned_passives(world, object_id);
-
+    inventory::send_inventory_item_list(world, object_id);
+    // `player.updateShortcuts(_id, level, subLevel)` then `ShortcutInit`.
+    super::client::shortcuts::update_skill_shortcuts(world, object_id, skill_id, skill_level);
+    if let Some(pkt) = super::client::shortcuts::init_packet(world, object_id) {
+        send_to_client(world, client_id, pkt);
+    }
+    send_to_client(
+        world,
+        client_id,
+        crate::network::enter_world::ex_basic_action_list(&world.data),
+    );
+    send_to_client(
+        world,
+        client_id,
+        server_packets::ex_acquire_skill_result(
+            skill_id,
+            skill_level,
+            true,
+            server_packets::sm_ids::YOU_HAVE_LEARNED_THE_SKILL_S1,
+        ),
+    );
+    // `sendSkillList(skill.getId())`: `SkillList` with the last learned id,
+    // `AcquireSkillList`, `restoreAutoShortcutVisual`.
+    if let Some(pkt) = crate::game_loop::helpers::skill_list_packet(world, object_id, skill_id) {
+        send_to_client(world, client_id, pkt);
+    }
     if let Some(v) = crate::model::PlayerView::of_world(world, object_id)
-        && let Some(cs) = world.clients.get(&client_id)
-    {
-        let Some(skills) = world
+        && let Some(skills) = world
             .objects
             .get_component::<crate::model::components::skills::SkillBook>(&object_id)
-        else {
-            return;
-        };
-        cs.send(server_packets::acquire_skill_done());
-        refresh_skill_list(world, object_id);
-        cs.send(crate::network::enter_world::acquire_skill_list(
+    {
+        let pkt = crate::network::enter_world::acquire_skill_list(
             v.p,
             skills,
             world
@@ -458,31 +595,25 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
                 .get_component::<crate::model::components::skills::ReplacedSkills>(&object_id),
             &world.data,
             world.cfg.character.maximum_player_level,
-        ));
-        cs.send(crate::network::user_info::user_info(
-            &v,
-            &world.data,
-            &world.cfg.character,
-            crate::game_loop::character::player_info::calculate_relation(world, v.p),
-        ));
-        // Java `RequestAcquireSkill`: "If skill is expand type then sends
-        // packet" — 1368-1372 are the `EnlargeSlot` passives (Expand Dwarven
-        // Craft / Common Craft / Trade / Warehouse / Inventory). Each raises a
-        // capacity the client caches from `ExStorageMaxCount`, so without this
-        // resend the new slots only appear after a relog.
-        if (1368..=1372).contains(&skill_id) {
-            cs.send(crate::network::enter_world::ex_storage_max_count(
-                v.p.race,
-                v.p.is_gm(&world.data),
-                &world.cfg.character,
-                v.mods,
-            ));
-        }
+        );
+        send_to_client(world, client_id, pkt);
     }
-    // `player.updateShortCuts(_id, _level, 0)` — refresh SKILL slots holding
-    // the upgraded skill.
-    super::client::shortcuts::update_skill_shortcuts(world, object_id, skill_id, skill_level);
-    // `giveSkill`'s last line: `restoreAutoShortcutVisual()`.
+    crate::game_loop::automation::auto_shortcuts::restore_auto_shortcut_visual(world, object_id);
+    // "If skill is expand type then sends packet" — 1368-1372 are the
+    // `EnlargeSlot` passives; the client caches the capacities from
+    // `ExStorageMaxCount`.
+    if (1368..=1372).contains(&requested_id)
+        && let Some(v) = crate::model::PlayerView::of_world(world, object_id)
+    {
+        let pkt = crate::network::enter_world::ex_storage_max_count(
+            v.p.race,
+            v.p.is_gm(&world.data),
+            &world.cfg.character,
+            v.mods,
+        );
+        send_to_client(world, client_id, pkt);
+    }
+    // `giveSkill`'s last line.
     crate::game_loop::automation::auto_shortcuts::restore_auto_shortcut_visual(world, object_id);
 }
 

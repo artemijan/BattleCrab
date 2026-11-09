@@ -402,7 +402,8 @@ impl<'w> QuestCtx<'w> {
             self.world,
             self.player,
         );
-        if let Some(pkt) = crate::game_loop::helpers::skill_list_packet(self.world, self.player) {
+        if let Some(pkt) = crate::game_loop::helpers::skill_list_packet(self.world, self.player, 0)
+        {
             self.send(pkt);
         }
         crate::game_loop::net::store_player_now(self.world, self.player);

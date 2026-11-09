@@ -569,6 +569,16 @@ pub mod sm_ids {
     pub const YOU_DO_NOT_HAVE_ENOUGH_ITEMS_TO_LEARN_THIS_SKILL: i16 = 276;
     pub const YOU_DO_NOT_HAVE_ENOUGH_SP_TO_LEARN_THIS_SKILL: i16 = 278;
     pub const YOU_DO_NOT_MEET_THE_SKILL_LEVEL_REQUIREMENTS: i16 = 2208;
+    /// `You have learned the skill: $s1.` — `ExAcquireSkillResult`'s success.
+    pub const YOU_HAVE_LEARNED_THE_SKILL_S1: i16 = 277;
+    /// `You must learn the Onyx Beast skill before you can learn further
+    /// skills.`
+    pub const YOU_MUST_LEARN_THE_ONYX_BEAST_SKILL_BEFORE_YOU_CAN_LEARN_FURTHER_SKILLS: i16 = 2211;
+    /// `The option is unavailable when using skills.`
+    pub const THE_OPTION_IS_UNAVAILABLE_WHEN_USING_SKILLS: i16 = 4690;
+    /// `You cannot use the skill enhancing function in this state. …` —
+    /// Java's `…_IN_THIS_STATE_YOU_CAN_ENHANCE_SKILLS_WHEN_NOT_IN_BATTLE_…`.
+    pub const YOU_CANNOT_USE_THE_SKILL_ENHANCING_FUNCTION_IN_THIS_STATE: i16 = 3028;
     /// `The previous level skill has not been learned.`
     pub const THE_PREVIOUS_LEVEL_SKILL_HAS_NOT_BEEN_LEARNED: i16 = 2220;
     // Shop (G12)

@@ -696,7 +696,7 @@ fn a_four_star_book_skill_is_kept_in_history() {
                 skill_id: BOOK_SKILL,
                 skill_level: level,
                 get_level: 76,
-                required_items: vec![(BOOK, 1)],
+                required_items: vec![vec![(BOOK, 1)]],
                 ..Default::default()
             },
         );

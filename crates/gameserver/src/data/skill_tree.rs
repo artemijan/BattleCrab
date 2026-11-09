@@ -92,12 +92,15 @@ pub struct SkillLearn {
     /// SP cost (0 for autoGet skills, which are granted free at creation).
     pub level_up_sp: i64,
     pub auto_get: bool,
-    /// The `<item id count/>` children — books learning this entry consumes
-    /// (Java `SkillLearn.getRequiredItems`, an `ItemHolder` list). The
+    /// The `<item id count/>` children — what learning this entry consumes
+    /// (Java `SkillLearn.getRequiredItems`, a `List<List<ItemHolder>>`). Each
+    /// child is one group; its `id` may list alternatives (`id="a,b"`, every
+    /// one at the same `count`), any one of which pays for the group. The
     /// `AutoLearnSkills` path skips entries with any, unless
     /// `AutoLearnSkillsWithoutItems`; the manual `RequestAcquireSkill` path
-    /// lists them in `AcquireSkillList` and verifies + consumes them.
-    pub required_items: Vec<(i32, i64)>,
+    /// lists each group's first alternative in `AcquireSkillList` and
+    /// verifies + consumes them.
+    pub required_items: Vec<Vec<(i32, i64)>>,
     /// `getDualClassLevel` (Java `_getDualClassLevel`).
     pub get_dual_class_level: i32,
     /// `residenceSkill`, `learnedByNpc`, `learnedByFS`.
@@ -998,10 +1001,16 @@ fn parse_file(path: &std::path::Path) -> Vec<TreeBlock> {
                 let learn = pending.as_mut().expect("checked");
                 match e.name().as_ref() {
                     "item" => {
-                        if let Some(id) = attr_i32(&e, "id") {
-                            learn
-                                .required_items
-                                .push((id, attr_i64(&e, "count").unwrap_or(1)));
+                        // `parseString(attrs, "id").split(",")`, each at the
+                        // one `count`.
+                        if let Some(ids) = attr_str(&e, "id") {
+                            let count = attr_i64(&e, "count").unwrap_or(1);
+                            learn.required_items.push(
+                                ids.split(',')
+                                    .filter_map(|id| id.trim().parse().ok())
+                                    .map(|id| (id, count))
+                                    .collect(),
+                            );
                         }
                     }
                     "preRequisiteSkill" => {
@@ -1173,17 +1182,16 @@ mod tests {
     }
 
     /// The race-**less** arm of the same trees (Java's `_allSkillsHashCodes`):
-    /// `Expand Storage`/`Expand Inventory` carry no `<race>`, so every race
-    /// keeps them. Pinned separately from the scoped arm because collapsing
+    /// Expand Warehouse (1371) carries no `<race>`, so every race keeps it. Pinned separately from the scoped arm because collapsing
     /// the two — treating "no races listed" as "no race matches" — refuses
     /// every one of them, and that is the failure that eats real skills.
     #[test]
     fn is_skill_allowed_accepts_race_less_entries_for_everyone() {
         let trees = dist::skill_trees();
-        let max = dist::skills().max_level(1369);
+        let max = dist::skills().max_level(1371);
         for (class_id, race) in [(0, Race::Human), (53, Race::Dwarf), (18, Race::Elf)] {
             assert!(
-                trees.is_skill_allowed(class_id, Some(race), false, 1369, 1, max),
+                trees.is_skill_allowed(class_id, Some(race), false, 1371, 1, max),
                 "{race:?} keeps the race-less fishing entry"
             );
         }
@@ -1198,8 +1206,9 @@ mod tests {
         let trees = dist::skill_trees();
         let max = dist::skills().max_level(3);
         assert!(max > 1, "sanity: Power Strike has several levels");
+        // Power Strike is a Warrior (1) skill here, levels 1–24.
         assert!(
-            trees.is_skill_allowed(0, Some(Race::Human), false, 3, 101, max),
+            trees.is_skill_allowed(1, Some(Race::Human), false, 3, 101, max),
             "an enchanted Power Strike matches its max-level tree entry"
         );
     }
@@ -1510,7 +1519,7 @@ mod tests {
         data.insert_for_test(
             0,
             SkillLearn {
-                required_items: vec![(8618, 1)],
+                required_items: vec![vec![(8618, 1)]],
                 ..learn(60, 1, 5, 100)
             },
         ); // book-gated
@@ -1537,8 +1546,8 @@ mod tests {
     }
 
     /// Against the real datapack: a 2nd-class Warlord (3) inherits its Warrior
-    /// (1) / Human Fighter (0) ancestors and the common tree, so it can learn
-    /// its own Whirlwind (36), an ancestor skill, and the common Expertise (239).
+    /// (1) / Human Fighter (0) ancestors, so it can learn its own Whirlwind
+    /// (36) and the Human Fighter's Lucky (194). Essence has no common tree.
     #[test]
     fn dist_warlord_inherits_ancestor_and_common_skills() {
         let data = dist::skill_trees();
@@ -1548,8 +1557,8 @@ mod tests {
             .collect();
         assert!(warlord.contains_key(&36), "Warlord's own Whirlwind (36)");
         assert!(
-            warlord.contains_key(&239),
-            "common Expertise (239) inherited by every class"
+            warlord.contains_key(&194),
+            "the Human Fighter's Lucky (194), inherited"
         );
         // Inheritance: the Human Fighter (0) ancestor tree is a subset reachable
         // through the parent chain, so Warlord strictly out-reaches it.
@@ -1569,72 +1578,57 @@ mod tests {
         );
     }
 
-    /// Against the real datapack: the `<item>` children parse into
-    /// `required_items`. In Salvation's class trees every one is the same cost
-    /// — Rune Stone (39738) ×4, on the level-99 4th-class entries — and Divine
-    /// Inspiration lost its Ancient Books: levels 1–4 are free, and only the
-    /// awakened levels 5 and 6 (Wynn Spectral Master, 178) take Rune Stones.
+    /// Against the real datapack: each `<item>` child is one group, and its
+    /// comma-separated `id` the alternatives, each at the one `count` (Java's
+    /// `parseString(attrs, "id").split(",")`). Essence prices most entries
+    /// this way — the old and new edition of a book or tablet.
     #[test]
-    fn dist_class_tree_items_are_rune_stones() {
-        const RUNE_STONE: i32 = 39738;
+    fn dist_item_children_parse_into_alternative_groups() {
         let data = dist::skill_trees();
-        let warlord_di: Vec<&SkillLearn> = data
-            .complete_entries(3)
-            .into_iter()
-            .filter(|s| s.skill_id == DIVINE_INSPIRATION_SKILL_ID)
-            .collect();
-        assert!(
-            !warlord_di.is_empty(),
-            "Divine Inspiration is in the Warlord tree"
-        );
-        assert!(
-            warlord_di.iter().all(|s| !s.requires_item()),
-            "no Ancient Book on any Warlord level"
-        );
-
-        let wynn_di: Vec<(i32, Vec<(i32, i64)>)> = data
-            .complete_entries(178)
-            .into_iter()
-            .filter(|s| s.skill_id == DIVINE_INSPIRATION_SKILL_ID && s.requires_item())
-            .map(|s| (s.skill_level, s.required_items.clone()))
-            .collect();
-        let mut wynn_di = wynn_di;
-        wynn_di.sort();
+        let entry = |class_id: i32, id: i32, level: i32| -> Vec<Vec<(i32, i64)>> {
+            data.skill_learn(class_id, id, level)
+                .unwrap_or_else(|| panic!("class {class_id} has {id}/{level}"))
+                .required_items
+                .clone()
+        };
+        // Warlord's HP Recovery 2: Magic Tablet ×5, old or new.
+        assert_eq!(entry(3, 45176, 2), vec![vec![(90045, 5), (98423, 5)]]);
+        // Warg's Divine Inspiration 3: its spellbook, old or new.
         assert_eq!(
-            wynn_di,
-            vec![(5, vec![(RUNE_STONE, 4)]), (6, vec![(RUNE_STONE, 4)])]
+            entry(250, DIVINE_INSPIRATION_SKILL_ID, 3),
+            vec![vec![(8620, 1), (96093, 1)]]
         );
+        // Whirlwind 1 is free.
+        assert!(entry(3, 36, 1).is_empty());
 
         for class_id in data.trees.keys().copied().collect::<Vec<_>>() {
-            for entry in data.complete_entries(class_id) {
+            for e in data.complete_entries(class_id) {
                 assert!(
-                    entry.required_items.iter().all(|&i| i == (RUNE_STONE, 4)),
-                    "class {class_id} skill {} ({}) costs {:?}",
-                    entry.skill_id,
-                    entry.name,
-                    entry.required_items
+                    e.required_items.iter().all(|g| !g.is_empty()),
+                    "class {class_id} skill {} has an empty group",
+                    e.skill_id
                 );
             }
         }
     }
 
-    /// The Salvation-only trees load by `type`, wherever their file sits:
-    /// `raceSkillTree race="HUMAN"`, the `transferSkillTree classId="97"`
-    /// block, `revelationSkillTree subType="BASECLASS"`, the ability tree's
-    /// layout attributes, and the 4th-class parent chain (Wynn Spectral Master
-    /// 178 → Spectral Master 111, `parentClassId="111"`).
+    /// Essence ships the class, fishing, GM, GM aura, hero, noble, pledge and
+    /// sub-pledge trees only; the loader's other `type`s stay empty. The
+    /// parent chain comes from `parentClassId` (Duelist 88 → Gladiator 2,
+    /// Warg 250 → 249).
     #[test]
-    fn dist_salvation_trees_load_by_type() {
+    fn dist_essence_trees_load_by_type() {
         let data = dist::skill_trees();
-        assert!(!data.race_trees[&crate::enums::Race::Human.ordinal()].is_empty());
-        assert!(data.transfer.contains_key(&97));
-        assert!(data.revelation.contains_key("BASECLASS"));
-        assert!(data.revelation.contains_key("DUALCLASS"));
-        assert_eq!(data.ability.len(), 123);
-        assert!(data.ability.iter().all(|l| l.tree_id > 0));
-        assert!(!data.alchemy.is_empty());
-        assert!(!data.dual_class.is_empty());
-        assert!(!data.awakening_save.is_empty());
-        assert_eq!(data.parent_class(178), Some(111));
+        assert!(data.race_trees.values().all(Vec::is_empty));
+        assert!(data.transfer.is_empty());
+        assert!(data.revelation.is_empty());
+        assert!(data.ability.is_empty());
+        assert!(data.alchemy.is_empty());
+        assert!(data.dual_class.is_empty());
+        assert!(data.awakening_save.is_empty());
+        assert!(data.common.is_empty());
+        assert!(!data.fishing.is_empty());
+        assert_eq!(data.parent_class(88), Some(2));
+        assert_eq!(data.parent_class(250), Some(249));
     }
 }

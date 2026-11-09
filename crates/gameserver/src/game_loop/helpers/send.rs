@@ -159,7 +159,11 @@ pub(crate) fn announce_to_all_online(world: &World, text: &str) {
 /// any transiently-granted clan skills (Java `sendSkillList`). `None` when the
 /// object carries no skill book (not a live player). The single funnel every
 /// `SkillList` resend goes through, so clan skills never fall off the list.
-pub(crate) fn skill_list_packet(world: &World, object_id: i32) -> Option<Vec<u8>> {
+pub(crate) fn skill_list_packet(
+    world: &World,
+    object_id: i32,
+    last_learned_skill_id: i32,
+) -> Option<Vec<u8>> {
     use crate::model::components::skills::{
         ClanSkills, OptionSkills, ReplacedSkills, SkillBook, SkillEnchants,
     };
@@ -196,6 +200,7 @@ pub(crate) fn skill_list_packet(world: &World, object_id: i32) -> Option<Vec<u8>
         options,
         replaced,
         clan_negative,
+        last_learned_skill_id,
         &world.data,
     ))
 }

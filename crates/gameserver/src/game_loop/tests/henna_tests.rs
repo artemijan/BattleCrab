@@ -732,7 +732,7 @@ mod potentials {
             (2, 90_000)
         );
         assert_eq!(var(&world, DYE_POTENTIAL_DAILY_COUNT), Some(19));
-        let skill_list = crate::game_loop::helpers::skill_list_packet(&world, PLAYER).unwrap();
+        let skill_list = crate::game_loop::helpers::skill_list_packet(&world, PLAYER, 0).unwrap();
         assert!(out.contains(&skill_list));
 
         // A fee item the step does not take is refused before anything goes.

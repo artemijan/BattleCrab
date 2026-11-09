@@ -989,7 +989,7 @@ pub(crate) fn refresh_skill_list(world: &World, target: i32) {
     let Some(cid) = helpers::client_for_player(world, target) else {
         return;
     };
-    let Some(packet) = helpers::skill_list_packet(world, target) else {
+    let Some(packet) = helpers::skill_list_packet(world, target, 0) else {
         return;
     };
     send_to_client(world, cid, packet);

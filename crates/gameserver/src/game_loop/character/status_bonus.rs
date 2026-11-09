@@ -235,7 +235,7 @@ pub(crate) fn run_stat_increase_skills(world: &mut World, oid: i32) {
     if update {
         // `addSkill`/`removeSkill` move a passive's stats at once.
         crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, oid);
-        if let Some(pkt) = helpers::skill_list_packet(world, oid) {
+        if let Some(pkt) = helpers::skill_list_packet(world, oid, 0) {
             helpers::send_to_player(world, oid, pkt);
         }
     }

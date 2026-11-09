@@ -305,6 +305,7 @@ pub fn skill_list(
     option_skills: &crate::model::components::skills::OptionSkills,
     replaced: &crate::model::components::skills::ReplacedSkills,
     clan_negative: bool,
+    last_learned_skill_id: i32,
     data: &GameData,
 ) -> Vec<u8> {
     // Java `sendSkillList` writes the player's own skills *and* everything it
@@ -318,10 +319,20 @@ pub fn skill_list(
     for (&id, &lvl) in &option_skills.0 {
         merged.entry(id).or_insert(lvl);
     }
+    // `_skills.sort(comparingInt(isToggle ? 1 : 0))`: toggles last. Java's
+    // order before the stable sort is its skill map's; here it is the id.
+    let mut entries: Vec<(i32, i32)> = merged.into_iter().collect();
+    entries.sort_by_key(|&(id, level)| {
+        let toggle = data
+            .skill_data
+            .get(replaced.original_of(id), level)
+            .is_some_and(|s| s.operate_type == crate::model::skill::target::OperateType::Toggle);
+        (toggle, id)
+    });
     let mut w = PacketWriter::new();
     w.write_u8(0x5F);
-    w.write_i32(merged.len() as i32);
-    for (&book_id, &level) in &merged {
+    w.write_i32(entries.len() as i32);
+    for &(book_id, level) in &entries {
         // "Consider skill replacements": a replacement is written as its
         // original, at the replacement's level, so the client keeps using the
         // original's id.
@@ -341,7 +352,8 @@ pub fn skill_list(
         w.write_u8(u8::from(clan_negative && clan_skill));
         w.write_u8(data.skill_enchant.is_enchantable(skill_id) as u8);
     }
-    w.write_i32(-1); // last learned skill id (none new this burst)
+    // `_lastLearnedSkillId`: 0 unless `sendSkillList(id)` named one.
+    w.write_i32(last_learned_skill_id);
     w.into_bytes()
 }
 
@@ -558,8 +570,9 @@ pub fn acquire_skill_list(
         // Java writes them unconditionally here (unlike `AcquireSkillInfo`, which
         // drops Divine Inspiration's when `DivineInspirationSpBookNeeded` is
         // off), so they go out verbatim even on a dist that waives the cost.
+        // Each group's first alternative (`item.get(0)`).
         w.write_u8(s.required_items.len() as u8);
-        for &(item_id, count) in &s.required_items {
+        for &(item_id, count) in s.required_items.iter().filter_map(|g| g.first()) {
             w.write_i32(item_id);
             w.write_i64(count);
         }

@@ -182,13 +182,21 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         100,
         "200 SP - levelUpSp(100)"
     );
-    assert_eq!(
-        out_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACQUIRE_SKILL_DONE
+    // `checkPlayerSkill`'s SP `UserInfo`, then `giveSkill`: item list,
+    // `ShortcutInit`, `ExBasicActionList`, the success result, `SkillList`
+    // naming 91 as the last learned, `AcquireSkillList`, …
+    let learned = drain(&mut out_rx);
+    assert!(
+        learned
+            .iter()
+            .any(|p| is_ex(p, server_packets::opcodes::EX_ACQUIRE_SKILL_RESULT) && p[11] == 0)
     );
-    assert_eq!(out_rx.try_recv().unwrap()[0], 0x5F); // SkillList
-    let _ = out_rx.try_recv().unwrap(); // AcquireSkillList
-    let _ = out_rx.try_recv().unwrap(); // UserInfo
+    let skill_list = learned.iter().find(|p| p[0] == 0x5F).expect("SkillList");
+    assert_eq!(
+        i32::from_le_bytes(skill_list[skill_list.len() - 4..].try_into().unwrap()),
+        91,
+        "the last learned skill"
+    );
 
     // --- Cast: RequestMagicSkillUse(91). ---
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(91, false));

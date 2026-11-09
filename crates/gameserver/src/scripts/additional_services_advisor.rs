@@ -363,7 +363,7 @@ fn change_class(ctx: &mut QuestCtx, class_id: i32, female: bool) {
 
     crate::game_loop::net::store_player_now(ctx.world, oid);
     crate::game_loop::character::player_info::broadcast_user_info(ctx.world, oid);
-    if let Some(list) = helpers::skill_list_packet(ctx.world, oid) {
+    if let Some(list) = helpers::skill_list_packet(ctx.world, oid, 0) {
         helpers::send_to_player(ctx.world, oid, list);
     }
     if let Some(p) = ctx.world.objects.get_component::<Player>(&oid) {

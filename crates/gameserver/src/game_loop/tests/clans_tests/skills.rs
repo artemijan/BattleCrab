@@ -136,7 +136,7 @@ fn give_clan_skills_grants_gates_and_persists() {
     );
 
     // The clan skill shows in the member's merged SkillList (opcode 0x5F).
-    let pkt = helpers::skill_list_packet(&world, 3001).expect("skill list");
+    let pkt = helpers::skill_list_packet(&world, 3001, 0).expect("skill list");
     assert_eq!(pkt[0], 0x5F);
     let count_in_list = i32::from_le_bytes(pkt[1..5].try_into().unwrap());
     assert!(
@@ -1007,7 +1007,7 @@ fn negative_reputation_disables_the_clan_skills() {
         |world: &World| crate::game_loop::skills::cast::is_skill_disabled(world, 3001, &skill);
     // The `disabled` byte of skill 370's `SkillList` entry.
     let listed_disabled = |world: &World| {
-        let pkt = crate::game_loop::helpers::skill_list_packet(world, 3001).unwrap();
+        let pkt = crate::game_loop::helpers::skill_list_packet(world, 3001, 0).unwrap();
         let at = pkt
             .windows(4)
             .position(|w| w == 370i32.to_le_bytes())

@@ -902,7 +902,7 @@ fn apply_dye_poten_skills(world: &mut World, oid: i32) {
         }
     }
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, oid);
-    if let Some(pkt) = skill_list_packet(world, oid) {
+    if let Some(pkt) = skill_list_packet(world, oid, 0) {
         send_to_player(world, oid, pkt);
     }
 }

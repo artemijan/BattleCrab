@@ -7482,7 +7482,46 @@ re-runs the census line it closes):
        Additional Services Lab (190); the door copies on Kelbim's Fortress
        (1020, six doors, all `close`). No Essence instance opens a door by
        default.
-     - Next: 10g-4, skill-tree item groups (`<item id="a,b">`).
+   - 10g-4. Done (E13.10g-4, 2026-11-09). Skill-tree item groups and
+     `RequestAcquireSkill`.
+     - Bug fixed: Essence prices most tree entries with alternatives,
+       `<item id="90045,98423" count="5">` (old or new Magic Tablet, the two
+       editions of a spellbook, …). The parser read `id` as one integer, so
+       every such cost was dropped and the skill was free. `required_items` is
+       Java's `List<List<ItemHolder>>` now: one group per `<item>`, its ids
+       the alternatives at the one count. `AcquireSkillList` and
+       `ExAcquireSkillInfo` write each group's first alternative
+       (`item.get(0)`); the class-coupon book check reads every alternative.
+       The pledge trees keep their flat list; none of their items has a
+       comma.
+     - `RequestAcquireSkill` follows Essence: the `isCastingNow` (4690) and
+       transformed/mounted (3028) refusals and the range check come before
+       the pledge routing; `checkPlayerSkill` punishes (NONE) an under-level
+       request, stops on a dual-class level (no dual class here), refuses SP
+       and items with a failed `ExAcquireSkillResult` (278 / 276), checks
+       `<preRequisiteSkill>` (2211 for Onyx Beast 617, 276 otherwise), checks
+       every group before paying each with the first alternative held,
+       removes the `<removeSkill>` ids, then spends the SP with a
+       `UserInfo`. `giveSkill` sends the item list, `ShortcutInit`,
+       `ExBasicActionList`, the success result (277), `SkillList` with the
+       last learned id, `AcquireSkillList`, `ExStorageMaxCount` for
+       1368–1372 and `restoreAutoShortcutVisual`. The old
+       `AcquireSkillDone` and the full `UserInfo` after a learn are gone.
+     - `SkillList`: the last-learned id is 0 unless named (it was -1), and
+       toggles sort last, as Java's `_skills.sort`.
+     - Kept from Java: the prerequisite refusal sends the items message for
+       any skill but 617; `showSkillList` after a refusal only redraws a
+       Fisherman's fishing list, and no Fisherman page offers one, so it
+       sends nothing.
+     - Not reachable: the `FISHING` acquire type (no page offers
+       `FishSkillList`); no script listens for `ON_PLAYER_SKILL_LEARN`.
+     - `data::skill_tree` tests re-based: the race-less Expand Warehouse
+       (1371), Power Strike on the Warrior (1) tree, Warlord's Whirlwind and
+       inherited Lucky (no common tree in Essence), the item groups (Warlord
+       HP Recovery 2, Warg Divine Inspiration 3), and the Essence tree types
+       (Duelist 88 → 2, Warg 250 → 249).
+     - Next: 10g-5, the next red modules (`data::skill_data`,
+       `data::npc_data`).
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

@@ -902,7 +902,7 @@ pub(super) fn admin_setclass(world: &mut World, client_id: u32, object_id: i32, 
     }
     crate::game_loop::clans::clan_skills::remove_clan_skills_from_member(world, player);
     crate::game_loop::character::player_info::broadcast_user_info(world, player);
-    if let Some(list) = helpers::skill_list_packet(world, player) {
+    if let Some(list) = helpers::skill_list_packet(world, player, 0) {
         send_to_player(world, player, list);
     }
     crate::game_loop::death::reward_skills(world, player);

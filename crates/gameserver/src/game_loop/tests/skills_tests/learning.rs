@@ -284,8 +284,9 @@ fn delevel_downgrades_then_removes_skills() {
 }
 
 /// `RequestAcquireSkill.checkPlayerSkill` gates: an under-level request sends
-/// `YOU_DO_NOT_MEET_THE_SKILL_LEVEL_REQUIREMENTS`, an unaffordable one sends
-/// `YOU_DO_NOT_HAVE_ENOUGH_SP_TO_LEARN_THIS_SKILL` — instead of silently dropping.
+/// `YOU_DO_NOT_MEET_THE_SKILL_LEVEL_REQUIREMENTS`, an unaffordable one a
+/// failed `ExAcquireSkillResult` carrying
+/// `YOU_DO_NOT_HAVE_ENOUGH_SP_TO_LEARN_THIS_SKILL`.
 #[test]
 fn skill_acquire_gates_send_system_messages() {
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
@@ -320,8 +321,13 @@ fn skill_acquire_gates_send_system_messages() {
         &acquire_skill_body(1002, 1, cp::combat::RequestAcquireSkill::CLASS),
     );
     assert_eq!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
-        vec![server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_SP_TO_LEARN_THIS_SKILL],
+        acquire_results(&drain(&mut rx)),
+        vec![(
+            1002,
+            1,
+            false,
+            server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_SP_TO_LEARN_THIS_SKILL
+        )],
     );
 
     // Neither gate learned the skill.
@@ -346,23 +352,29 @@ fn skill_acquire_requires_and_consumes_the_book() {
     world.data.skill_trees.insert_for_test(
         0,
         SkillLearn {
-            required_items: vec![(BOOK, 1)],
+            required_items: vec![vec![(BOOK, 1)]],
             ..skill_learn(1003, 1, "Book Gated", 1, 100)
         },
     );
     load_skills(&mut world, &[1003]);
     drain(&mut rx);
 
-    // No book in the bag → `YOU_DO_NOT_HAVE_ENOUGH_ITEMS_TO_LEARN_THIS_SKILL`,
-    // and neither the skill nor the SP moves.
+    // No book in the bag → a failed `ExAcquireSkillResult` with
+    // `NOT_ENOUGH_ITEMS_TO_LEARN_THE_SKILL`, and neither the skill nor the SP
+    // moves.
     handle_request_acquire_skill(
         &mut world,
         1,
         &acquire_skill_body(1003, 1, cp::combat::RequestAcquireSkill::CLASS),
     );
     assert_eq!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
-        vec![server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ITEMS_TO_LEARN_THIS_SKILL],
+        acquire_results(&drain(&mut rx)),
+        vec![(
+            1003,
+            1,
+            false,
+            server_packets::sm_ids::NOT_ENOUGH_ITEMS_TO_LEARN_THE_SKILL
+        )],
     );
     assert!(
         !world
@@ -413,11 +425,136 @@ fn skill_acquire_requires_and_consumes_the_book() {
         400,
         "500 SP - levelUpSp(100)"
     );
+    let packets = drain(&mut rx);
     assert!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
+        ids_after_opcode(&packets, server_packets::opcodes::SYSTEM_MESSAGE)
             .contains(&server_packets::sm_ids::S1_DISAPPEARED),
         "the disappear message for the consumed book"
     );
+    assert_eq!(
+        acquire_results(&packets),
+        vec![(
+            1003,
+            1,
+            true,
+            server_packets::sm_ids::YOU_HAVE_LEARNED_THE_SKILL_S1
+        )],
+        "giveSkill's success result"
+    );
+}
+
+/// An `<item id="a,b">` group is paid by whichever alternative the bag
+/// covers — the first one held, in the listed order — and only that one is
+/// taken.
+#[test]
+fn skill_acquire_pays_a_group_with_the_alternative_held() {
+    use crate::data::skill_tree::SkillLearn;
+    use model::inventory::Inventory;
+
+    const OLD_TABLET: i32 = 90045;
+    const NEW_TABLET: i32 = 98423;
+
+    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    world.data.item_data = dist::items_owned();
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    world.data.skill_trees.insert_for_test(
+        0,
+        SkillLearn {
+            required_items: vec![vec![(OLD_TABLET, 5), (NEW_TABLET, 5)]],
+            ..skill_learn(1003, 1, "Tablet Gated", 1, 0)
+        },
+    );
+    load_skills(&mut world, &[1003]);
+    let World { objects, data, .. } = &mut world;
+    let inv = objects.get_component_mut::<Inventory>(&3001).unwrap();
+    inv.add_item(&data.item_data, 9100, OLD_TABLET, 4);
+    inv.add_item(&data.item_data, 9101, NEW_TABLET, 7);
+    drain(&mut rx);
+
+    handle_request_acquire_skill(
+        &mut world,
+        1,
+        &acquire_skill_body(1003, 1, cp::combat::RequestAcquireSkill::CLASS),
+    );
+    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    assert_eq!(
+        inv.count_of(OLD_TABLET),
+        4,
+        "four old tablets do not cover five"
+    );
+    assert_eq!(inv.count_of(NEW_TABLET), 2, "the new ones pay");
+    assert_eq!(
+        world
+            .objects
+            .get_component::<SkillBook>(&3001)
+            .unwrap()
+            .0
+            .get(&1003),
+        Some(&1)
+    );
+}
+
+/// `<preRequisiteSkill>`: an unmet one refuses with Java's message — the
+/// Onyx Beast one for skill 617, the items one for any other.
+#[test]
+fn skill_acquire_checks_the_prerequisite_skills() {
+    use crate::data::skill_tree::SkillLearn;
+
+    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    world.data.skill_trees.insert_for_test(
+        0,
+        SkillLearn {
+            pre_req_skills: vec![(617, 1)],
+            ..skill_learn(1003, 1, "Needs Onyx", 1, 0)
+        },
+    );
+    world.data.skill_trees.insert_for_test(
+        0,
+        SkillLearn {
+            pre_req_skills: vec![(1003, 1)],
+            ..skill_learn(1004, 1, "Needs 1003", 1, 0)
+        },
+    );
+    load_skills(&mut world, &[1003, 1004]);
+    drain(&mut rx);
+
+    for id in [1003, 1004] {
+        handle_request_acquire_skill(
+            &mut world,
+            1,
+            &acquire_skill_body(id, 1, cp::combat::RequestAcquireSkill::CLASS),
+        );
+    }
+    assert_eq!(
+        acquire_results(&drain(&mut rx)),
+        vec![
+            (
+                1003,
+                1,
+                false,
+                server_packets::sm_ids::YOU_MUST_LEARN_THE_ONYX_BEAST_SKILL_BEFORE_YOU_CAN_LEARN_FURTHER_SKILLS
+            ),
+            (1004, 1, false, server_packets::sm_ids::NOT_ENOUGH_ITEMS_TO_LEARN_THE_SKILL),
+        ]
+    );
+}
+
+/// `ExAcquireSkillResult`s in `packets`: `(skill id, level, success, message)`
+/// — the success byte is written inverted.
+fn acquire_results(packets: &[Vec<u8>]) -> Vec<(i32, i32, bool, i16)> {
+    packets
+        .iter()
+        .filter(|p| is_ex(p, server_packets::opcodes::EX_ACQUIRE_SKILL_RESULT))
+        .map(|p| {
+            (
+                i32::from_le_bytes(p[3..7].try_into().unwrap()),
+                i32::from_le_bytes(p[7..11].try_into().unwrap()),
+                p[11] == 0,
+                i32::from_le_bytes(p[12..16].try_into().unwrap()) as i16,
+            )
+        })
+        .collect()
 }
 
 /// `AcquireSkillList`'s per-entry required-item block (Java writes
@@ -434,7 +571,7 @@ fn acquire_skill_list_carries_the_required_book() {
     world.data.skill_trees.insert_for_test(
         0,
         SkillLearn {
-            required_items: vec![(BOOK, 2)],
+            required_items: vec![vec![(BOOK, 2)]],
             ..skill_learn(1003, 1, "Book Gated", 1, 100)
         },
     );
@@ -491,7 +628,7 @@ fn divine_inspiration_book_waiver_also_waives_sp() {
     world.data.skill_trees.insert_for_test(
         0,
         SkillLearn {
-            required_items: vec![(BOOK, 1)],
+            required_items: vec![vec![(BOOK, 1)]],
             ..skill_learn(DIVINE_INSPIRATION_SKILL_ID, 1, "Divine Inspiration", 1, 100)
         },
     );
@@ -500,7 +637,7 @@ fn divine_inspiration_book_waiver_also_waives_sp() {
     world.data.skill_trees.insert_for_test(
         0,
         SkillLearn {
-            required_items: vec![(BOOK, 1)],
+            required_items: vec![vec![(BOOK, 1)]],
             ..skill_learn(1003, 1, "Book Gated", 1, 100)
         },
     );
@@ -540,8 +677,13 @@ fn divine_inspiration_book_waiver_also_waives_sp() {
         &acquire_skill_body(1003, 1, cp::combat::RequestAcquireSkill::CLASS),
     );
     assert_eq!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
-        vec![server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ITEMS_TO_LEARN_THIS_SKILL],
+        acquire_results(&drain(&mut rx)),
+        vec![(
+            1003,
+            1,
+            false,
+            server_packets::sm_ids::NOT_ENOUGH_ITEMS_TO_LEARN_THE_SKILL
+        )],
         "the waiver is keyed to skill 1405 alone"
     );
 }
