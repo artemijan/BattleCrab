@@ -615,6 +615,8 @@ pub struct World {
     /// `CharInfoTable`). Mail is addressed by name to characters who need not
     /// be online, which is the only reason this exists. Keys are lowercased.
     pub char_ids_by_name: HashMap<String, i32>,
+    /// `CharInfoTable`'s names (as written), levels and classes by id.
+    pub char_infos: HashMap<i32, crate::db::CharInfoRow>,
     /// `CharInfoTable._memos`: friend memos by owner then friend id, filled
     /// as they are read or set (see `social::friends::friend_memo`).
     pub friend_memos: HashMap<i32, HashMap<i32, String>>,
@@ -1017,6 +1019,7 @@ impl World {
             matching_rooms: crate::model::matching_room::MatchingRoomManager::default(),
             mail: crate::model::mail::MailManager::default(),
             char_ids_by_name: HashMap::new(),
+            char_infos: HashMap::new(),
             friend_memos: HashMap::new(),
             block_lists: HashMap::new(),
             monster_race: crate::model::monster_race::MonsterRaceState::default(),

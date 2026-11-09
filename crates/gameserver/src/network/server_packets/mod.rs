@@ -90,6 +90,7 @@ mod skill;
 mod status;
 mod store_review;
 mod subjugation;
+mod surveillance;
 mod system_message;
 mod target;
 mod teleport;
@@ -430,6 +431,10 @@ pub use store_review::{
 pub use subjugation::{
     ex_subjugation_gacha, ex_subjugation_gacha_ui, ex_subjugation_list, ex_subjugation_ranking,
     ex_subjugation_sidebar,
+};
+pub use surveillance::{
+    WatcherTarget, ex_user_watcher_target_list, ex_user_watcher_target_status,
+    relation_changed_empty,
 };
 pub use system_message::{
     S1_3_MESSAGE_ID, SmParam, confirm_dlg, confirm_dlg_text, confirm_dlg_with, obtained_item_sm,

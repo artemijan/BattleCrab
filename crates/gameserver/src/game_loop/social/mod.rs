@@ -8,3 +8,4 @@ pub(crate) mod contacts;
 pub(in crate::game_loop) mod friends;
 pub(crate) mod lang;
 pub(crate) mod mentoring;
+pub(crate) mod surveillance;

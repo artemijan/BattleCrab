@@ -43,13 +43,18 @@ pub(crate) async fn reload(
 /// Java `CharInfoTable` — the offline character name -> id table. Mail is
 /// addressed by name to characters who need not be online; nothing else in the
 /// port needs this, so it is loaded once and maintained on creation/deletion.
-pub(crate) async fn load_char_ids_by_name(db: &DatabaseConnection) -> Vec<(String, i32)> {
+pub(crate) async fn load_char_infos(db: &DatabaseConnection) -> Vec<crate::db::CharInfoRow> {
     entity::characters::Entity::find()
         .all(db)
         .await
         .unwrap_or_default()
         .into_iter()
-        .map(|row| (row.char_name.to_lowercase(), row.char_id))
+        .map(|row| crate::db::CharInfoRow {
+            char_id: row.char_id,
+            name: row.char_name,
+            level: row.level.unwrap_or(1),
+            class_id: row.classid.unwrap_or(0),
+        })
         .collect()
 }
 /// `RESTORE_CHAR_SUBCLASSES` — a character's subclass slots.
@@ -163,6 +168,7 @@ async fn char_data_of(
         let macros = load_macros(db, object_id).await;
         let friends = load_friends(db, object_id).await;
         let contacts = load_contacts(db, object_id, &row.char_name).await;
+        let surveillances = load_surveillances(db, object_id).await;
         let premium_items = load_premium_items(db, object_id).await;
         let quests = load_quests(db, object_id).await;
         let skill_reuses = load_skill_reuses(db, object_id, active_index).await;
@@ -269,6 +275,7 @@ async fn char_data_of(
             macros,
             friends,
             contacts,
+            surveillances,
             premium_items,
             quests,
             skill_reuses,
@@ -911,6 +918,19 @@ async fn load_friends(db: &DatabaseConnection, owner_id: i32) -> Vec<FriendInfo>
         })
         .collect()
 }
+/// `Player.restoreSurveillanceList`: the target ids, skipping the owner's own.
+async fn load_surveillances(db: &DatabaseConnection, owner_id: i32) -> Vec<i32> {
+    entity::character_surveillances::Entity::find()
+        .filter(entity::character_surveillances::Column::CharId.eq(owner_id))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| r.target_id)
+        .filter(|&id| id != owner_id)
+        .collect()
+}
+
 /// `ContactList.restore`: each `character_contacts` row's name
 /// (`CharInfoTable.getNameById`), skipping a character that is gone, one
 /// with the owner's own name, and the owner.

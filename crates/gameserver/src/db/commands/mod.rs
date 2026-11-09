@@ -170,6 +170,12 @@ pub(crate) async fn run(
                 let _ = event_tx.send(DbEvent::IdBlock { start, end });
             }
             DbCommand::InsertFriendPair { a, b } => social::insert_friend_pair(&db, a, b).await,
+            DbCommand::InsertSurveillance { char_id, target_id } => {
+                social::insert_surveillance(&db, char_id, target_id).await
+            }
+            DbCommand::DeleteSurveillance { char_id, target_id } => {
+                social::delete_surveillance(&db, char_id, target_id).await
+            }
             DbCommand::InsertBlock { owner, target } => {
                 social::insert_block(&db, owner, target).await
             }

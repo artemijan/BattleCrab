@@ -209,7 +209,7 @@ pub enum DbEvent {
     MailLoaded {
         messages: Vec<crate::model::mail::Message>,
         attachments: Vec<(i32, Vec<ItemRow>)>,
-        char_ids_by_name: Vec<(String, i32)>,
+        char_infos: Vec<crate::db::CharInfoRow>,
         /// Every character's ignore list (Java `BlockList`). Rides this event
         /// because it is wanted at the same moment and for the same reason as
         /// the name table: mail must be filtered against an addressee who need

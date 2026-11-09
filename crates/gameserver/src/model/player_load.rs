@@ -225,7 +225,12 @@ impl PlayerData {
                 self.hunt_pass,
                 self.prisoner,
                 self.item_reuses,
-                (self.contacts, self.premium_items, self.penalty_items),
+                (
+                    self.contacts,
+                    self.premium_items,
+                    self.penalty_items,
+                    self.surveillance,
+                ),
             ),
         );
         world.index_player(object_id, region);
@@ -822,6 +827,7 @@ impl Player {
             reuses: Reuses::default(),
             item_reuses: components::skills::ItemReuses::default(),
             contacts: components::social::Contacts(c.contacts.clone()),
+            surveillance: components::social::Surveillance(c.surveillances.clone()),
             premium_items: components::player::PremiumItems(
                 c.premium_items
                     .iter()

@@ -115,6 +115,8 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     // autosave stores.
     crate::game_loop::character::relics::store(world, player_object_id);
     crate::game_loop::character::pk_penalty::on_logout(world, player_object_id);
+    crate::game_loop::mail::remember_char_info(world, player_object_id);
+    crate::game_loop::social::surveillance::on_logout(world, player_object_id);
     // `UniqueGachaManager`'s logout listener: the gacha warehouse.
     crate::game_loop::events::unique_gacha::on_logout(world, player_object_id);
     // `GoldenWheel`'s logout listener: the payback progress leaves memory.

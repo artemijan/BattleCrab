@@ -38,6 +38,11 @@ pub enum RequestKind {
     FakePlayer,
 }
 
+/// Java `Player._surveillanceList`: the ids a player watches, at most 10, in
+/// the order they joined (see `social::surveillance` for the shown order).
+#[derive(Component, Debug, Clone, Default)]
+pub struct Surveillance(pub Vec<i32>);
+
 /// Java `ContactList._contacts`: the mail window's favourite names, at most
 /// 100, restored at load.
 #[derive(Component, Debug, Clone, Default)]

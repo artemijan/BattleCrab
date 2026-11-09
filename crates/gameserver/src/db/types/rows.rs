@@ -140,6 +140,16 @@ pub struct HuntPassRow {
     pub reward_alert: bool,
 }
 
+/// A `characters` row as `CharInfoTable` keeps it: id, name, and the level
+/// and class `getLevelById` / `getClassIdById` read for an offline one.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct CharInfoRow {
+    pub char_id: i32,
+    pub name: String,
+    pub level: i32,
+    pub class_id: i32,
+}
+
 /// An `item_restore` row (Java `ItemPenaltyHolder`'s table).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ItemRestoreRow {

@@ -903,6 +903,16 @@ pub enum DbCommand {
         owner_id: i32,
         items: Vec<ItemRow>,
     },
+    /// `ExRequestUserWatcherAdd`'s `INSERT INTO character_surveillances`.
+    InsertSurveillance {
+        char_id: i32,
+        target_id: i32,
+    },
+    /// `ExRequestUserWatcherDelete`'s row delete.
+    DeleteSurveillance {
+        char_id: i32,
+        target_id: i32,
+    },
     /// `Player.addPenaltyItem`'s `INSERT INTO item_restore`.
     InsertItemRestore {
         owner_id: i32,

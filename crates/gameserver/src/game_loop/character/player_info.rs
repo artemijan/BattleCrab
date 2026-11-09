@@ -99,6 +99,11 @@ pub(crate) fn relation_to(world: &World, subject_oid: i32, viewer_oid: i32) -> i
             relation |= party_slot_bits(i);
         }
     }
+    // `target.getSurveillanceList().contains(getObjectId())`: the viewer
+    // watches the subject.
+    if crate::game_loop::social::surveillance::watches(world, viewer_oid, subject_oid) {
+        relation |= crate::game_loop::social::surveillance::RELATION_SURVEILLANCE;
+    }
     relation
 }
 

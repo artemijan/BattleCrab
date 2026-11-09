@@ -539,6 +539,7 @@ pub(crate) fn on_characters_loaded(
     // create command having to round-trip its freshly assigned id back.
     for c in &chars {
         crate::game_loop::mail::on_character_created(world, &c.name, c.object_id);
+        crate::game_loop::mail::set_char_info(world, c.object_id, &c.name, c.level, c.class_id);
     }
     // Java `CharSelectionInfo.loadCharacterSelectInfo`'s
     // `OFFLINE_DISCONNECT_SAME_ACCOUNT` branch: seeing the list for an account

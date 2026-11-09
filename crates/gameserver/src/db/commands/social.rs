@@ -50,6 +50,31 @@ pub(super) async fn insert_friend_pair(db: &DatabaseConnection, a: i32, b: i32) 
     );
 }
 
+/// `ExRequestUserWatcherAdd`'s row.
+pub(super) async fn insert_surveillance(db: &DatabaseConnection, char_id: i32, target_id: i32) {
+    warn_err(
+        entity::character_surveillances::Entity::insert(
+            entity::character_surveillances::ActiveModel {
+                char_id: Set(char_id),
+                target_id: Set(target_id),
+            },
+        )
+        .exec_without_returning(db)
+        .await,
+    );
+}
+
+/// `ExRequestUserWatcherDelete`'s `DELETE … WHERE (charId=? AND targetId=?)`.
+pub(super) async fn delete_surveillance(db: &DatabaseConnection, char_id: i32, target_id: i32) {
+    warn_err(
+        entity::character_surveillances::Entity::delete_many()
+            .filter(entity::character_surveillances::Column::CharId.eq(char_id))
+            .filter(entity::character_surveillances::Column::TargetId.eq(target_id))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn insert_block(db: &DatabaseConnection, owner: i32, target: i32) {
     // Java `BlockList.updateInDB(add)` — one row, one direction,
     // `relation = 1`. Unlike a friendship, blocking is not mutual.

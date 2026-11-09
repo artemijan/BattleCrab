@@ -124,14 +124,14 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         DbEvent::MailLoaded {
             messages,
             attachments,
-            char_ids_by_name,
+            char_infos,
             block_lists,
         } => {
             crate::game_loop::mail::on_loaded(
                 world,
                 messages,
                 attachments,
-                char_ids_by_name,
+                char_infos,
                 block_lists,
             );
         }

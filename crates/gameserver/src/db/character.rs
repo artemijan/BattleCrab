@@ -215,6 +215,8 @@ pub struct CharData {
     pub friends: Vec<FriendInfo>,
     /// `ContactList.restore`'s names (`character_contacts`).
     pub contacts: Vec<String>,
+    /// `restoreSurveillanceList`'s target ids (`character_surveillances`).
+    pub surveillances: Vec<i32>,
     /// `loadPremiumItemList`: `(itemNum, itemId, itemCount, itemSender)`.
     pub premium_items: Vec<(i32, i32, i64, String)>,
     /// `character_quests` rows grouped by quest name (Java

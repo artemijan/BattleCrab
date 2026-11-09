@@ -6252,7 +6252,18 @@ re-runs the census line it closes):
        and mails the price to a player killer.
      - Java's 30-entry push-out (owner 0 on the item, the row kept), the
        stack merge and the day-only `dateLost` are kept.
-   - Next: 3ac, the user watcher (0x1EC-0x1EE).
+   - 3ac. Done (E13.3ac, 2026-11-09): the surveillance list.
+     - 0x1EC-0x1EE: the list window (hash order, offline rows from the
+       `CharInfoTable` stand-in), add (10 at most) and delete with Java's
+       messages, `character_surveillances` rows, and the empty
+       `RelationChanged` Java sends.
+     - The watcher sees `RELATION_SURVEILLANCE` (bit 31, now written as the
+       unsigned long), and a watched player's logout sends the offline
+       message and `ExUserWatcherTargetStatus`.
+     - The name table now keeps names as written plus level and class
+       (loaded at boot, refreshed at character select and logout), so
+       `getNameById` no longer answers lowercased.
+   - Next: 3ad, the multi-enchant window (0x22E-0x233).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

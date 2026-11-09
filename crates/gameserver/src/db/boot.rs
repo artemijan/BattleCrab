@@ -7,7 +7,7 @@ use super::load_bot_reports;
 use super::load_buffer_schemes;
 use super::load_buy_list_stock;
 use super::load_castles;
-use super::load_char_ids_by_name;
+use super::load_char_infos;
 use super::load_clan_hall_bidders;
 use super::load_clan_hall_owners;
 use super::load_clan_notices;
@@ -174,7 +174,7 @@ pub(crate) async fn send_boot_events(
     let _ = event_tx.send(DbEvent::MailLoaded {
         messages,
         attachments,
-        char_ids_by_name: load_char_ids_by_name(db).await,
+        char_infos: load_char_infos(db).await,
         block_lists: load_all_block_lists(db).await,
     });
 

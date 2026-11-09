@@ -329,7 +329,12 @@ fn the_boot_load_installs_messages_attachments_and_the_name_table() {
             NOW,
         )],
         vec![(5, rows)],
-        vec![("Alice".to_lowercase(), 9001)],
+        vec![crate::db::CharInfoRow {
+            char_id: 9001,
+            name: "Alice".into(),
+            level: 1,
+            class_id: 0,
+        }],
         Vec::new(),
     );
 
@@ -343,7 +348,8 @@ fn the_boot_load_installs_messages_attachments_and_the_name_table() {
     );
     assert_eq!(
         crate::game_loop::mail::char_name_by_id(&world, 9001),
-        "alice"
+        "Alice",
+        "the name as stored (`CharInfoTable.getNameById`)"
     );
 }
 

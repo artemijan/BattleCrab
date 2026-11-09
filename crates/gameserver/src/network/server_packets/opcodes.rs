@@ -878,3 +878,7 @@ pub const EX_PENALTY_ITEM_LIST: i16 = 0x2A2;
 pub const EX_PENALTY_ITEM_RESTORE: i16 = 0x2A3;
 /// `ExPenaltyItemInfo`.
 pub const EX_PENALTY_ITEM_INFO: i16 = 0x2A9;
+/// `ExUserWatcherTargetList`.
+pub const EX_USER_WATCHER_TARGET_LIST: i16 = 0x2A4;
+/// `ExUserWatcherTargetStatus`.
+pub const EX_USER_WATCHER_TARGET_STATUS: i16 = 0x2A5;

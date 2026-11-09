@@ -90,7 +90,8 @@ pub fn relation_changed(
     w.write_u8(opcodes::RELATION_CHANGED);
     w.write_u8(0x02); // SEND_ONE
     w.write_i32(object_id);
-    w.write_i64(relation as i64);
+    // Java's long: the i32 mask's bit 31 is `RELATION_SURVEILLANCE`, not a sign.
+    w.write_i64(i64::from(relation as u32));
     w.write_u8(auto_attackable as u8);
     w.write_i32(reputation);
     w.write_u8(pvp_flag);

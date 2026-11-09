@@ -770,3 +770,9 @@ pub const EX_PK_PENALTY_LIST_ONLY_LOC: u16 = 0x1C3;
 pub const EX_PENALTY_ITEM_LIST: u16 = 0x1EA;
 /// `ExRequestPenaltyItemRestore`.
 pub const EX_PENALTY_ITEM_RESTORE: u16 = 0x1EB;
+/// `ExRequestUserWatcherTargetList`.
+pub const EX_USER_WATCHER_TARGET_LIST: u16 = 0x1EC;
+/// `ExRequestUserWatcherAdd`.
+pub const EX_USER_WATCHER_ADD: u16 = 0x1ED;
+/// `ExRequestUserWatcherDelete`.
+pub const EX_USER_WATCHER_DELETE: u16 = 0x1EE;

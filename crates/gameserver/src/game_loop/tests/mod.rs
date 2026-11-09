@@ -254,6 +254,7 @@ mod stealth_tests;
 mod store_review_tests;
 mod subclass_tests;
 mod subjugation_tests;
+mod surveillance_tests;
 mod symbol_tests;
 mod target_reconsider_tests;
 mod teleport_cmds_tests;
@@ -925,6 +926,7 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         macros: vec![],
         friends: vec![],
         contacts: vec![],
+        surveillances: vec![],
         premium_items: vec![],
         quests: Default::default(),
         skill_reuses: vec![],
