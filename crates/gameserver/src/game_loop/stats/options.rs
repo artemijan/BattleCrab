@@ -22,6 +22,19 @@
 //! filed there would outlive the item. See
 //! [`OptionSkills`] /
 //! [`OptionTriggers`].
+//!
+//! The same options also come from an item's enchant level (Java
+//! `Item.applyEnchantStats` / `clearEnchantStats`, the
+//! [`crate::data::enchant_item_options_data`] table): applied while the item
+//! is worn, cleared when it comes off or before its level changes, applied
+//! again at the new level.
+//!
+//! Differences:
+//! - Java keeps each item's applied `Options` in a list and applies them as
+//!   often as it is told (an enchant success applies them twice, and the
+//!   login once more after the equip listeners); here an option is one buff
+//!   keyed by its id, so applying again changes nothing, and taking one item
+//!   off also takes off the same option another worn item gives.
 
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::stats::context::with_stat_ctx;
@@ -69,6 +82,63 @@ pub(crate) fn apply_equipped_item_options(world: &mut World, player_oid: i32) {
     for item_oid in equipped {
         apply_item_options(world, player_oid, item_oid);
     }
+    // `PlayerInventory.applyItemSkills`: every worn item's enchant options.
+    let worn: Vec<i32> = world
+        .objects
+        .get_component::<Inventory>(&player_oid)
+        .map(|inv| {
+            inv.items()
+                .iter()
+                .filter(|it| inv.paperdoll_slot_of(it.object_id).is_some())
+                .map(|it| it.object_id)
+                .collect()
+        })
+        .unwrap_or_default();
+    for item_oid in worn {
+        apply_enchant_stats(world, player_oid, item_oid);
+    }
+}
+
+/// `Item.getEnchantOptions`'s non-zero ids for `item_id` at `enchant_level`.
+pub(crate) fn enchant_option_ids(world: &World, item_id: i32, enchant_level: i32) -> Vec<i32> {
+    world
+        .data
+        .enchant_item_options
+        .options(item_id, enchant_level)
+        .map(|ids| ids.into_iter().filter(|&id| id != 0).collect())
+        .unwrap_or_default()
+}
+
+/// `Item.applyEnchantStats`: a worn item's options for its enchant level; an
+/// id with no option is skipped.
+pub(crate) fn apply_enchant_stats(world: &mut World, player_oid: i32, item_object_id: i32) {
+    let Some((item_id, enchant)) = world
+        .objects
+        .get_component::<Inventory>(&player_oid)
+        .and_then(|inv| {
+            inv.paperdoll_slot_of(item_object_id)?;
+            inv.by_object_id(item_object_id)
+                .map(|it| (it.item_id, it.enchant_level))
+        })
+    else {
+        return;
+    };
+    for option_id in enchant_option_ids(world, item_id, enchant) {
+        if world.data.options.get(option_id).is_some() {
+            apply_option(world, player_oid, option_id);
+        }
+    }
+}
+
+/// `Item.clearEnchantStats` for an item that was worn at `enchant_level`.
+pub(crate) fn clear_enchant_stats(
+    world: &mut World,
+    player_oid: i32,
+    item_id: i32,
+    enchant_level: i32,
+) {
+    let ids = enchant_option_ids(world, item_id, enchant_level);
+    remove_option_ids(world, player_oid, &ids);
 }
 
 /// Java `VariationInstance.removeBonus` — drop both options of an item that was

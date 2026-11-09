@@ -165,7 +165,9 @@ pub(crate) fn apply_equipped(world: &mut World, oid: i32) {
 
 /// `Item.setEnchantLevel(level)` on an item in `oid`'s bag: a worn agathion
 /// swaps the old level's skills for the new one's (the skill list follows only
-/// when it had any), then the level is stamped. The same level is a no-op.
+/// when it had any), then the level is stamped; a worn item's enchant options
+/// follow the level (`clearEnchantStats`, `applyEnchantStats`). The same level
+/// is a no-op.
 pub(crate) fn set_item_enchant(world: &mut World, oid: i32, item_oid: i32, level: i32) {
     let level = level.max(0);
     let Some((item_id, current)) = world
@@ -178,6 +180,14 @@ pub(crate) fn set_item_enchant(world: &mut World, oid: i32, item_oid: i32, level
     };
     if current == level {
         return;
+    }
+    // `clearEnchantStats`: only a worn item has any applied.
+    let worn = world
+        .objects
+        .get_component::<Inventory>(&oid)
+        .is_some_and(|inv| inv.paperdoll_slot_of(item_oid).is_some());
+    if worn {
+        crate::game_loop::stats::options::clear_enchant_stats(world, oid, item_id, current);
     }
     if let Some(slot) = agathion_slot(world, oid, item_oid)
         && let Some(skills) = skills_of(world, item_id)
@@ -198,4 +208,5 @@ pub(crate) fn set_item_enchant(world: &mut World, oid: i32, item_oid: i32, level
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&oid) {
         inv.set_item_enchant(item_oid, level);
     }
+    crate::game_loop::stats::options::apply_enchant_stats(world, oid, item_oid);
 }

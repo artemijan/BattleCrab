@@ -5,6 +5,7 @@ mod blessing;
 mod combat_power;
 mod dual_inventory;
 mod enchant;
+mod enchant_options;
 mod equip;
 mod equipment_upgrade;
 mod granting;

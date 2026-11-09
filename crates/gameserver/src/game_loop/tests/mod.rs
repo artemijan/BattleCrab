@@ -1033,6 +1033,7 @@ async fn character_create_inserts_into_real_schema() {
         pet_skills: Default::default(),
         raid_drop_announce: Default::default(),
         dynamic_exp_rates: Default::default(),
+        enchant_item_options: Default::default(),
         mission_level: Default::default(),
         hunt_pass: Default::default(),
         vip: Default::default(),

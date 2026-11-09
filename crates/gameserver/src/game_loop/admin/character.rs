@@ -490,9 +490,8 @@ fn set_enchant(world: &mut World, client_id: u32, object_id: i32, ench: i32, slo
             enchant = max;
         }
     }
-    if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
-        inv.set_item_enchant(item_oid, enchant);
-    }
+    // `itemInstance.setEnchantLevel(enchant)`.
+    crate::game_loop::items::agathion::set_item_enchant(world, player, item_oid, enchant);
     let changes = inventory::modified_changes(world, player, &[item_oid]);
     inventory::send_inventory_update(world, player, changes);
     // Java's stats read the enchant live; the port's are recomputed.

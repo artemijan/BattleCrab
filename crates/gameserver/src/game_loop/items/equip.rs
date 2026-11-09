@@ -313,6 +313,12 @@ fn apply_paperdoll_change(
             .and_then(|inv| inv.by_object_id(item_oid))
             .copied()
         {
+            crate::game_loop::stats::options::clear_enchant_stats(
+                world,
+                object_id,
+                item.item_id,
+                item.enchant_level,
+            );
             if moved {
                 super::item_skills::on_unequip(world, object_id, &item);
             }
@@ -324,6 +330,7 @@ fn apply_paperdoll_change(
         // Java `ItemSkillsListener.notifyEquiped`: Essence has no
         // expertise, so every grade's grants apply.
         crate::game_loop::stats::options::apply_item_options(world, object_id, item_oid);
+        crate::game_loop::stats::options::apply_enchant_stats(world, object_id, item_oid);
         super::ensoul::apply_item(world, object_id, item_oid);
         if moved {
             super::item_skills::on_equip(world, object_id, item_oid);
@@ -463,6 +470,12 @@ pub(crate) fn finish_equipped_item_destroyed(
             world,
             object_id,
             &it.augment_options(),
+        );
+        crate::game_loop::stats::options::clear_enchant_stats(
+            world,
+            object_id,
+            it.item_id,
+            it.enchant_level,
         );
         super::ensoul::clear_options(world, object_id, &super::ensoul::option_ids(it));
         super::item_skills::on_unequip(world, object_id, it);

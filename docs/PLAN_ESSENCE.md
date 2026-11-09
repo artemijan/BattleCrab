@@ -6408,7 +6408,17 @@ re-runs the census line it closes):
        ones, so off), else the instance's `<rates>` or `RateInstance*`, else
        `RateXp`/`RateSp`; the party bonus reads the instance party rates the
        same way.
-   - Next: 4e `EnchantItemOptionsData`, 4f `RebirthManager`.
+   - 4e. Done (E13.4e, 2026-11-09): `EnchantItemOptionsData`
+     (`data/EnchantItemOptions.xml`, the loader's skip quirks kept).
+     - A worn item's options for its enchant level apply at equip and enter
+       world and come off at unequip or destroy; a level change on a worn
+       item (`setEnchantLevel`: enchant, multi-enchant, admin `//setXX`,
+       which now also swaps an agathion's skills) clears the old level's
+       and applies the new one's.
+     - The item packets write no enchant effect, as Java's commented-out
+       mask; an option is one buff per id, so Java's repeated applications
+       collapse (module doc).
+   - Next: 4f `RebirthManager`.
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

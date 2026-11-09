@@ -36,6 +36,7 @@ pub mod elemental_spirit_data;
 pub mod enchant_challenge_data;
 pub mod enchant_data;
 pub mod enchant_hp_bonus;
+pub mod enchant_item_options_data;
 pub mod enchant_skill_groups;
 pub mod ensoul_data;
 pub mod equipment_upgrade_data;
@@ -299,6 +300,9 @@ pub struct GameData {
     pub raid_drop_announce: raid_drop_announce_data::RaidDropAnnounceData,
     /// The per-level exp/sp rates — see [`dynamic_exp_rate_data`].
     pub dynamic_exp_rates: dynamic_exp_rate_data::DynamicExpRateData,
+    /// The options worn items give per enchant level — see
+    /// [`enchant_item_options_data`].
+    pub enchant_item_options: enchant_item_options_data::EnchantItemOptionsData,
     /// Essence mission level seasons — see [`mission_level`].
     pub mission_level: mission_level::MissionLevelData,
     /// The Season Pass rewards — see [`hunt_pass_data`].
@@ -581,6 +585,10 @@ impl GameData {
         let cubic_data = CubicData::load_from(file_path);
         let agathions = agathion_data::AgathionData::load_from(file_path, &item_data, &skill_data);
         let pet_skills = pet_skill_data::PetSkillData::load_from(file_path, &skill_data);
+        let options = OptionData::load_from(file_path);
+        let enchant_item_options = enchant_item_options_data::EnchantItemOptionsData::load_from(
+            file_path, &item_data, &options,
+        );
         let raid_drop_announce =
             raid_drop_announce_data::RaidDropAnnounceData::load_from(file_path, &item_data);
         let fishing_data = FishingData::load_from(file_path);
@@ -651,6 +659,7 @@ impl GameData {
             pet_skills,
             raid_drop_announce,
             dynamic_exp_rates: dynamic_exp_rate_data::DynamicExpRateData::load_from(file_path),
+            enchant_item_options,
             daily_missions: daily_mission_data::DailyMissionData::load_from(
                 file_path,
                 mission_level.current_season(),
@@ -733,7 +742,7 @@ impl GameData {
             enchant_skill_groups: EnchantSkillGroups::load_from(file_path),
             skill_enchant,
             variations: VariationData::load_from(file_path),
-            options: OptionData::load_from(file_path),
+            options,
             admin: AdminData::load_from(file_path),
             // Overwritten from the parsed `CharacterConfig` at boot (`main.rs`);
             // the default is this dist's Player.ini values.
@@ -785,6 +794,7 @@ impl GameData {
             pet_skills: Default::default(),
             raid_drop_announce: Default::default(),
             dynamic_exp_rates: Default::default(),
+            enchant_item_options: Default::default(),
             mission_level: Default::default(),
             hunt_pass: Default::default(),
             vip: Default::default(),
