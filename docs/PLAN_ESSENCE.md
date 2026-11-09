@@ -7466,7 +7466,23 @@ re-runs the census line it closes):
      three pieces. The flat-stat test moved to Elven Mithril (set 15,
      INT −1 / WIT +1). The port already followed Java; only the data
      changed.
-     - Next: 10g-3, `cursed_weapon_tests`.
+   - 10g-3. Done (E13.10g-3, 2026-11-09). `cursed_weapon_tests`,
+     `instance_script_tests`.
+     - Cursed weapons: Essence ships `CursedWeapons.xml` (Zariche 8190,
+       Akamanah 8689) and `AllowCursedWeapons = False`, but no item templates
+       for either sword. Java would fail on `activate` too. The tests add the
+       two templates a server enabling the feature would need (Claymore's
+       stats, the weapon's own skill), and Short Sword replaces Squire's
+       Sword. Transform 301 grants no skills here, so the offline restore
+       drops only the weapon skill. The paperdoll reader in the test was
+       corrected for the 8-byte `ExUserInfoEquipSlot` mask.
+     - Instances: Labyrinth of Belis (178) is not in Essence. The level gate
+       and duration clock run on the Training Zone (228, level 76, 60
+       minutes); `empty="0"` and the respawn line (Hermin, 60 s) on the
+       Additional Services Lab (190); the door copies on Kelbim's Fortress
+       (1020, six doors, all `close`). No Essence instance opens a door by
+       default.
+     - Next: 10g-4, skill-tree item groups (`<item id="a,b">`).
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,
