@@ -808,9 +808,6 @@ pub(crate) fn on_party_invite_accepted(world: &mut World, requestor: i32, joiner
     add_member(world, room_id, joiner);
 }
 
-/// `PlayerVariables.ACTIVE_CHARACTER_STYLE + CHAT_BACKGROUND`.
-const CHAT_BACKGROUND_STYLE: &str = "ACTIVE_CHARACTER_STYLE_CHAT_BACKGROUND";
-
 /// `RequestPartyMatchingAnnounce` (0xD0:0x2D4): the sender's room advertised
 /// to every online player who does not block them, the sender included. With
 /// no room the packet goes out bare, as Java's `writeImpl` returns early.
@@ -833,7 +830,7 @@ pub(crate) fn handle_party_matching_announce(world: &mut World, client_id: u32) 
             r.member_count(),
             pledge_class,
             world.clans.get(&clan_id).map_or(0, |c| c.castle_id),
-            crate::game_loop::helpers::player_var_int(world, leader, CHAT_BACKGROUND_STYLE, 0),
+            crate::game_loop::character::character_style::chat_background(world, leader),
         )
     });
     let view = room.as_ref().map(

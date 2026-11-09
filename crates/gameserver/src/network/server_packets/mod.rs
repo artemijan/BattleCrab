@@ -22,6 +22,7 @@ mod black_coupon;
 mod captcha;
 mod castle_war;
 mod char_info;
+mod character_style;
 mod chat;
 mod clan;
 mod class_change;
@@ -144,6 +145,10 @@ pub use castle_war::{
 pub use char_info::{
     CharInfoState, FakePlayerInfoState, delete_object, ex_char_info, ex_vote_system_info,
     fake_player_info,
+};
+pub use character_style::{
+    ex_character_style_list, ex_character_style_register, ex_character_style_select,
+    ex_character_style_unregister, ex_character_style_update_favorite, ex_upgrade_prob,
 };
 pub use chat::{
     PlayerSayTail, creature_say, creature_say_system, ex_world_chat_cnt, petition_vote, snoop,

@@ -770,6 +770,30 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_COMBINATION_PROB_LIST => {
             crate::game_loop::items::prob_lists::handle_combination(world, client_id, ex_body);
         }
+        exop::EX_CHARACTER_STYLE_LIST => {
+            crate::game_loop::character::character_style::handle_list(world, client_id);
+        }
+        exop::EX_CHARACTER_STYLE_REGIST => {
+            crate::game_loop::character::character_style::handle_register(
+                world, client_id, ex_body,
+            );
+        }
+        exop::EX_CHARACTER_STYLE_SELECT => {
+            crate::game_loop::character::character_style::handle_select(world, client_id, ex_body);
+        }
+        exop::EX_CHARACTER_STYLE_UPDATE_FAVORITE => {
+            crate::game_loop::character::character_style::handle_update_favorite(
+                world, client_id, ex_body,
+            );
+        }
+        exop::EX_CHARACTER_STYLE_UNREGIST => {
+            crate::game_loop::character::character_style::handle_unregister(
+                world, client_id, ex_body,
+            );
+        }
+        exop::EX_UPGRADE_PROB => {
+            crate::game_loop::items::prob_lists::handle_upgrade_prob(world, client_id, ex_body);
+        }
         exop::EX_USER_WATCHER_TARGET_LIST => {
             crate::game_loop::social::surveillance::handle_target_list(world, client_id);
         }
@@ -2322,6 +2346,7 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
                         rate_vitality_exp_multiplier: world.cfg.rates.rate_vitality_exp_multiplier,
                         server_id: world.login.server_id.unwrap_or_default(),
                         transmog: world.cfg.transmog.enabled,
+                        styles: &world.data.character_styles,
                     },
                 );
                 session.send(body);

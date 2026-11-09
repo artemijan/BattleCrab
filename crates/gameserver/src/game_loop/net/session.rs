@@ -576,6 +576,7 @@ pub(crate) fn on_characters_loaded(
                 rate_vitality_exp_multiplier: world.cfg.rates.rate_vitality_exp_multiplier,
                 server_id: world.login.server_id.unwrap_or_default(),
                 transmog: world.cfg.transmog.enabled,
+                styles: &world.data.character_styles,
             },
         );
         s.send(body);

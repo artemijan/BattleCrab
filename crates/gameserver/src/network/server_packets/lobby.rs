@@ -124,6 +124,8 @@ pub struct CharSelectCtx<'a> {
     /// `TransmogConfig.ENABLE_TRANSMOG`: `restoreVisibleInventory` reads the
     /// items' transmog looks.
     pub transmog: bool,
+    /// For the style looks of the chest and the right hand.
+    pub styles: &'a crate::data::character_styles_data::CharacterStylesData,
 }
 
 /// `AbstractVariables.getBoolean`: `Boolean.parseBoolean` of the stored value.
@@ -143,8 +145,7 @@ fn variable_int(c: &crate::db::CharData, key: &str, default: i32) -> i32 {
         .unwrap_or(default)
 }
 
-/// Port of `serverpackets/CharSelectionInfo` (protocol 140). Augmentation and
-/// visual ids are zero until those systems are ported.
+/// Port of `serverpackets/CharSelectionInfo` (protocol 140).
 pub fn char_selection_info(
     login_name: &str,
     session_id: i32,
@@ -208,7 +209,24 @@ pub fn char_selection_info(
             let item_id = inv.paperdoll_display_id(slot, ctx.transmog);
             w.write_i32(item_id);
         }
+        // The style looks: the armor's plain key, the weapon's slot-0 key.
+        let armor_look = match variable_int(c, "ACTIVE_CHARACTER_STYLE_APPEARANCE_ARMOR", 0) {
+            id if id > 0 => ctx.styles.armor_visual_id(id),
+            _ => 0,
+        };
+        let weapon_look = match variable_int(c, "ACTIVE_CHARACTER_STYLE_APPEARANCE_WEAPON_0", 0) {
+            id if id > 0 => ctx.styles.weapon_visual_id(id),
+            _ => 0,
+        };
         for slot in CHAR_SELECT_PAPERDOLL_VISUAL_ORDER {
+            if slot == PaperdollSlot::Chest && armor_look > 0 {
+                w.write_i32(armor_look);
+                continue;
+            }
+            if slot == PaperdollSlot::RHand && weapon_look > 0 {
+                w.write_i32(weapon_look);
+                continue;
+            }
             let visual_id = inv.paperdoll_item(slot).map_or(0, |i| {
                 if i.visual_id != 0 {
                     i.visual_id
@@ -514,6 +532,7 @@ mod tests {
             rate_vitality_exp_multiplier: 2.5,
             server_id: 1,
             transmog: false,
+            styles: &Default::default(),
         };
         let pkt = super::char_selection_info("acct", 9, &[banned_hero], -1, &ctx);
 

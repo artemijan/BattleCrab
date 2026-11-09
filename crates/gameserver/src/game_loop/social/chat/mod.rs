@@ -1359,8 +1359,8 @@ fn charge_share_location(world: &mut World, client_id: u32, sender_oid: i32) -> 
 }
 
 /// The `CreatureSay` tail for `sender` speaking on `chat_type`, `None` when the
-/// sender is not a player. Mentoring and character styles are not ported, so
-/// the mentee flag and the background are those of a player with none.
+/// sender is not a player. Mentoring is not ported, so the mentee flag is
+/// that of a player with none.
 pub(crate) fn player_say_tail(
     world: &World,
     sender: i32,
@@ -1374,6 +1374,9 @@ pub(crate) fn player_say_tail(
         clan_chat: clan.is_some() && matches!(chat_type, ChatType::Clan | ChatType::Alliance),
         rank_tier: world.char_ranking.chat_tier(sender),
         castle_id: clan.map_or(0, |c| c.castle_id as u8),
+        chat_background: crate::game_loop::character::character_style::chat_background(
+            world, sender,
+        ),
         ..Default::default()
     })
 }

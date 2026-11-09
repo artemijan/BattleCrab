@@ -113,6 +113,14 @@ fn store(world: &mut World, player: i32) {
     }
 }
 
+/// `Player.getDualInventorySlotPresetId`: 0 before the restore.
+pub(crate) fn slot_of(world: &World, player: i32) -> i32 {
+    world
+        .objects
+        .get_component::<DualInventory>(&player)
+        .map_or(0, |d| d.slot)
+}
+
 /// `RequestExDualInventorySwap`: a 0 byte is set A, anything else B.
 pub(crate) fn handle_swap(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(b) = PacketReader::new(body).read_u8() else {

@@ -952,9 +952,10 @@ pub fn ex_user_info_equip_slot(
     object_id: i32,
     inventory: &crate::model::inventory::Inventory,
     transmog: bool,
+    look: crate::model::inventory::StyleLook,
 ) -> Vec<u8> {
     // Java's `addAll=true` constructor: every slot component is in the mask.
-    ex_user_info_equip_slots(object_id, inventory, transmog, &InventorySlot::VALUES)
+    ex_user_info_equip_slots(object_id, inventory, transmog, look, &InventorySlot::VALUES)
 }
 
 /// `ExUserInfoEquipSlot` built with `addAll=false` and then
@@ -964,6 +965,7 @@ pub fn ex_user_info_equip_slots(
     object_id: i32,
     inventory: &crate::model::inventory::Inventory,
     transmog: bool,
+    look: crate::model::inventory::StyleLook,
     slots: &[InventorySlot],
 ) -> Vec<u8> {
     let mut w = ex(0x159);
@@ -982,7 +984,7 @@ pub fn ex_user_info_equip_slots(
         let object_id_val = inventory.paperdoll_object_id(pd);
         // `getPaperdollItemId`, the transmog look first.
         let item_id = inventory.paperdoll_display_id(pd, transmog);
-        let visual_id = inventory.paperdoll_visual_id(pd);
+        let visual_id = inventory.paperdoll_visual_id(pd, look);
         w.write_i16(26); // block length, itself included: 2 + 4 * 6
         w.write_i32(object_id_val);
         w.write_i32(item_id);
@@ -1108,7 +1110,7 @@ mod tests {
             crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
         );
 
-        let bytes = ex_user_info_equip_slot(3001, &inv, false);
+        let bytes = ex_user_info_equip_slot(3001, &inv, false, Default::default());
         // ex(0x159): 1 (EX) + 2 (sub) = 3; + 4 (object id) + 2 (slot count) + 8 (mask) = 17.
         let mut offset = 17usize;
         let mut found_rear = None;
@@ -1336,7 +1338,7 @@ mod tests {
             .collect();
         let inv = Inventory::from_rows(&rows);
 
-        let bytes = ex_user_info_equip_slot(3001, &inv, false);
+        let bytes = ex_user_info_equip_slot(3001, &inv, false, Default::default());
 
         // Header: 1 (EX) + 2 (sub) + 4 (object id) + 2 (component count).
         assert_eq!(

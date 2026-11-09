@@ -989,6 +989,12 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32, body: &[u8])
         player.object_id,
         &bundle.inventory,
         world.cfg.transmog.enabled,
+        crate::game_loop::character::character_style::style_look_of(
+            &world.data,
+            &bundle.variables,
+            &bundle.inventory,
+            0,
+        ),
     ));
     // Essence `EnterWorld` sends no `QuestList`: its `sendQuestList` is the
     // new-quest notification, which comes with the quest milestone.

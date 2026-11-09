@@ -6311,8 +6311,25 @@ re-runs the census line it closes):
        combination pair's chance.
      - Java's `VariationProbList` throws on a mineral with no variation; the
        port answers nothing there.
-   - Next: 3ai, the character styles (0x2CF-0x2D2, 0x2D5) and the upgrade
-     probability (0x2D6).
+   - 3ai. Done (E13.3ai, 2026-11-09): the character styles and the upgrade
+     probability.
+     - `CharacterStylesData` (150 styles in four categories); 0x2CF the four
+       lists (the weapon's with both dual slots), 0x2D0 the unlock for one
+       of a style's costs, 0x2D1 the select for the category's swap cost,
+       0x2D2 the favorites, 0x2D5 the unlock's removal for its extraction
+       cost.
+     - Variables as Java names them, Java's null category included; the
+       weapon looks need the worn weapon's type, the armor look dresses the
+       chest; both reach the user info, the char info and the char select.
+       A kill effect plays on the victim, the chat background rides the say
+       tail and the party room.
+     - Java's `canUse` inverted race/sex/class tests kept; the unregister
+       throws after the cost when the slot's active style was never set.
+       The select's `reloadEquippedItems` is not modelled (the user info is
+       resent instead).
+     - 0x2D6 answers 100% for a known upgrade, as Java.
+   - Next: 4, the item systems' remaining parts (attribute, compound,
+     blessing, equipment upgrade).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

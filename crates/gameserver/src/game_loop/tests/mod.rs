@@ -82,6 +82,7 @@ mod castle_treasury_tests;
 mod castle_war_tests;
 mod champion_tests;
 mod character_config_tests;
+mod character_style_tests;
 mod chase_parity_tests;
 mod chat_guard_tests;
 mod chat_parity_tests;
@@ -1011,6 +1012,7 @@ async fn character_create_inserts_into_real_schema() {
         player_templates: crate::data::PlayerTemplateData::from_vec(vec![human_fighter_template()]),
         skill_trees: crate::data::SkillTreeData::empty(),
         sell_buff_data: crate::data::sell_buff_data::SellBuffData::default(),
+        character_styles: Default::default(),
         fake_player_chat: Default::default(),
         pledge_skill_trees: crate::data::PledgeSkillTreeData::empty(),
         stat_bonus: crate::data::StatBonus::empty(),

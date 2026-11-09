@@ -56,6 +56,8 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     }
     // `Creature.doDie`'s `ON_CREATURE_KILLED`, notified on the killer itself.
     crate::game_loop::skills::effects::fire_kill_triggers(world, raw_killer_oid, player_oid);
+    // `Creature.doDie`'s player-killer block: the kill effect style first.
+    crate::game_loop::character::character_style::on_kill(world, raw_killer_oid, player_oid);
     // `Creature.doDie`'s `killer.isPlayer()` block (Brutality): the killer
     // itself, so a summon's kill does not count.
     crate::game_loop::character::class_points::on_kill(world, raw_killer_oid);

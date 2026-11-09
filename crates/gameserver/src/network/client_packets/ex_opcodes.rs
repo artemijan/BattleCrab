@@ -812,3 +812,15 @@ pub const EX_VARIATION_PROB_LIST: u16 = 0x2B3;
 pub const EX_UPGRADE_SYSTEM_PROB_LIST: u16 = 0x2B5;
 /// `RequestCombinationProbList`.
 pub const EX_COMBINATION_PROB_LIST: u16 = 0x2B6;
+/// `ExRequestCharacterStyleList`.
+pub const EX_CHARACTER_STYLE_LIST: u16 = 0x2CF;
+/// `ExRequestCharacterStyleRegister`.
+pub const EX_CHARACTER_STYLE_REGIST: u16 = 0x2D0;
+/// `ExRequestCharacterStyleSelect`.
+pub const EX_CHARACTER_STYLE_SELECT: u16 = 0x2D1;
+/// `ExRequestCharacterStyleUpdateFavorite`.
+pub const EX_CHARACTER_STYLE_UPDATE_FAVORITE: u16 = 0x2D2;
+/// `ExRequestCharacterStyleUnregister`.
+pub const EX_CHARACTER_STYLE_UNREGIST: u16 = 0x2D5;
+/// `RequestUpgradeProb`.
+pub const EX_UPGRADE_PROB: u16 = 0x2D6;

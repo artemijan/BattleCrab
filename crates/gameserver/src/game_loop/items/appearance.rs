@@ -800,6 +800,7 @@ fn send_equip_slot(world: &World, client_id: u32, player: i32, slot: usize) {
             player,
             inv,
             world.cfg.transmog.enabled,
+            crate::game_loop::character::character_style::style_look(world, player),
             &slots,
         ),
     );

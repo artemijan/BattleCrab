@@ -14,6 +14,7 @@ pub mod buy_list_data;
 pub mod castle_siege_guards;
 pub mod castle_zone_data;
 pub mod category_data;
+pub mod character_styles_data;
 pub mod clan_hall_data;
 pub mod clan_level_data;
 pub mod clan_reward_data;
@@ -317,6 +318,8 @@ pub struct GameData {
     pub appearance: appearance_data::AppearanceData,
     /// The beauty shop — see [`beauty_shop_data`].
     pub beauty_shop: beauty_shop_data::BeautyShopData,
+    /// The character styles — see [`character_styles_data`].
+    pub character_styles: character_styles_data::CharacterStylesData,
     /// The compound pairs — see [`combination_items_data`].
     pub combination_items: combination_items_data::CombinationItemsData,
     /// The upgrade window's recipes — see [`equipment_upgrade_data`].
@@ -596,6 +599,7 @@ impl GameData {
         let prime_shop = prime_shop_data::PrimeShopData::load_from(file_path, &item_data);
         let appearance = appearance_data::AppearanceData::load_from(file_path, &item_data);
         let beauty_shop = beauty_shop_data::BeautyShopData::load_from(file_path);
+        let character_styles = character_styles_data::CharacterStylesData::load_from(file_path);
         let combination_items =
             combination_items_data::CombinationItemsData::load_from(file_path, &item_data);
         let equipment_upgrade =
@@ -651,6 +655,7 @@ impl GameData {
             prime_shop,
             appearance,
             beauty_shop,
+            character_styles,
             combination_items,
             equipment_upgrade,
             equipment_upgrade_normal,
@@ -776,6 +781,7 @@ impl GameData {
             prime_shop: Default::default(),
             appearance: Default::default(),
             beauty_shop: Default::default(),
+            character_styles: Default::default(),
             combination_items: Default::default(),
             equipment_upgrade: Default::default(),
             equipment_upgrade_normal: Default::default(),

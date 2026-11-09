@@ -75,6 +75,16 @@ pub enum PaperdollSlot {
     Artifact21 = 58,
 }
 
+/// A player's character style looks over the paperdoll, resolved by the
+/// caller from Java's `getArmorShiftedDisplayId` (the chest) and
+/// `getWeaponShiftedDisplayId` (the right hand); `None` keeps the item's own
+/// visual id.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct StyleLook {
+    pub chest: Option<i32>,
+    pub rhand: Option<i32>,
+}
+
 impl PaperdollSlot {
     /// Every slot, in index order.
     pub const ALL: [PaperdollSlot; PAPERDOLL_TOTAL_SLOTS] = {
@@ -1473,9 +1483,14 @@ impl Inventory {
     }
 
     /// `getPaperdollItemVisualId`: the worn item's appearance look, 0 when
-    /// the slot is empty or the look unchanged.
-    pub fn paperdoll_visual_id(&self, slot: PaperdollSlot) -> i32 {
-        self.paperdoll_item(slot).map_or(0, |i| i.visual_id)
+    /// the slot is empty or the look unchanged; a player's character style
+    /// replaces the chest's and the right hand's when `look` carries one.
+    pub fn paperdoll_visual_id(&self, slot: PaperdollSlot, look: StyleLook) -> i32 {
+        self.paperdoll_item(slot).map_or(0, |i| match slot {
+            PaperdollSlot::Chest => look.chest.unwrap_or(i.visual_id),
+            PaperdollSlot::RHand => look.rhand.unwrap_or(i.visual_id),
+            _ => i.visual_id,
+        })
     }
 
     /// `getPaperdollAugmentation` — the option ids of the item equipped in

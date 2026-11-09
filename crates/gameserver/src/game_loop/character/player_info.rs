@@ -289,6 +289,7 @@ pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::
         .and_then(|p| world.clans.get(&p.clan_id));
     server_packets::CharInfoState {
         transmog: world.cfg.transmog.enabled,
+        style: crate::game_loop::character::character_style::style_look(world, object_id),
         in_combat: crate::game_loop::combat::has_attack_stance(world, object_id),
         // Java gates the byte on `!isInOlympiadMode()` so a downed Olympiad
         // fighter keeps standing until the match ends.

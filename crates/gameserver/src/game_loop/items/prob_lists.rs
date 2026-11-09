@@ -1,6 +1,6 @@
 //! The probability windows (`RequestCreateItemProbList`,
 //! `RequestVariationProbList`, `RequestUpgradeSystemProbList`,
-//! `RequestCombinationProbList`).
+//! `RequestCombinationProbList`, `RequestUpgradeProb`).
 //!
 //! Java quirks kept: the box list shows each product's `min` count and
 //! `minEnchant`, with a zero chance; an unknown or non-etc item answers with
@@ -119,4 +119,17 @@ pub(crate) fn handle_combination(world: &mut World, client_id: u32, body: &[u8])
     };
     let packet = sp::combination_prob_list(one, two, item.chance);
     helpers::send_to_client(world, client_id, packet);
+}
+
+/// `RequestUpgradeProb`: a known upgrade answers Java's fixed 100.
+pub(crate) fn handle_upgrade_prob(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(upgrade_id) = PacketReader::new(body).read_i32() else {
+        return;
+    };
+    if world.player_oid(client_id).is_none()
+        || world.data.equipment_upgrade.get(upgrade_id).is_none()
+    {
+        return;
+    }
+    helpers::send_to_client(world, client_id, sp::ex_upgrade_prob(upgrade_id, 100.0));
 }

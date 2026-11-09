@@ -108,6 +108,8 @@ pub struct CharInfoState {
     pub team_aves: Option<[i16; 2]>,
     /// `TransmogConfig.ENABLE_TRANSMOG`: the paperdoll shows transmog looks.
     pub transmog: bool,
+    /// The character style looks over the chest and the right hand.
+    pub style: crate::model::inventory::StyleLook,
 }
 
 /// Port of `serverpackets/ExCharInfo` — how this player appears on *other*
@@ -181,7 +183,7 @@ pub fn ex_char_info(
     w.write_u8(state.armor_set_enchant);
     w.write_i16(42); // (10 * 4) + 2
     for slot in PAPERDOLL_VISUAL_SLOTS {
-        w.write_i32(inventory.paperdoll_visual_id(slot));
+        w.write_i32(inventory.paperdoll_visual_id(slot, state.style));
     }
 
     w.write_u8(v.pvp_flag); // pvp flag (Java getPvpFlag) — the purple name

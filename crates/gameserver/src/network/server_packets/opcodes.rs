@@ -908,3 +908,15 @@ pub const EX_VARIATION_PROB_LIST: i16 = 0x399;
 pub const EX_UPGRADE_SYSTEM_PROB_LIST: i16 = 0x39B;
 /// `CombinationProbList`.
 pub const EX_COMBINATION_PROB_LIST: i16 = 0x39C;
+/// `ExCharacterStyleList`.
+pub const EX_CHARACTER_STYLE_LIST: i16 = 0x3B9;
+/// `ExCharacterStyleRegister`.
+pub const EX_CHARACTER_STYLE_REGIST: i16 = 0x3BA;
+/// `ExCharacterStyleSelect`.
+pub const EX_CHARACTER_STYLE_SELECT: i16 = 0x3BB;
+/// `ExCharacterStyleUpdateFavorite`.
+pub const EX_CHARACTER_STYLE_UPDATE_FAVORITE: i16 = 0x3BC;
+/// `ExCharacterStyleUnregister`.
+pub const EX_CHARACTER_STYLE_UNREGIST: i16 = 0x3C2;
+/// `ExUpgradeProb`.
+pub const EX_UPGRADE_PROB: i16 = 0x3C3;
