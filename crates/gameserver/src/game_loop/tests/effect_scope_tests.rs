@@ -2,7 +2,7 @@
 //!
 //! The parser read only the default `<effects>` block, so every effect declared
 //! in another scope silently never loaded. Found by the `BlockMove` slice, where
-//! Vengeance 368's immobilise sat in `<selfEffects>` and did nothing.
+//! a `<selfEffects>` block did nothing.
 
 use super::*;
 use crate::game_loop::abnormal::has_buff;
@@ -18,44 +18,52 @@ const CID: u32 = 1;
 // Parsing
 // ---------------------------------------------------------------------------
 
-/// Vengeance 368 is the case that exposed the gap: its `BlockMove` lives in
-/// `<selfEffects>` while its defence buffs live in `<effects>`. Both must now
-/// load, into their own lists.
+/// Vengeance 368: its stance buffs (M. Def. +4050, P. Def. +5400, dispel
+/// resistance, a Speed penalty) live in `<selfEffects>` and its `GetAgro` in
+/// `<effects>`. Both must load, into their own lists.
 #[test]
-fn vengeance_self_effect_now_loads() {
+fn vengeance_self_effects_load_into_their_own_list() {
     let skills = dist::skills_owned();
     let v = skills.get(368, 1).expect("Vengeance loads");
-
+    let stats: Vec<(Stat, f64)> = v
+        .self_effects
+        .iter()
+        .filter_map(|e| match e {
+            SkillEffect::StatModifier(m) => Some((m.stat, m.amount)),
+            _ => None,
+        })
+        .collect();
     assert!(
-        v.self_effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::BlockMove)),
-        "its BlockMove is in self_effects: {:?}",
-        v.self_effects
+        stats.contains(&(Stat::MagicalDefence, 4050.0)),
+        "M. Def. is a self effect: {stats:?}"
+    );
+    assert!(
+        stats.contains(&(Stat::PhysicalDefence, 5400.0)),
+        "P. Def. is a self effect: {stats:?}"
     );
     assert!(
         !v.effects
             .iter()
-            .any(|e| matches!(e, SkillEffect::BlockMove)),
+            .any(|e| matches!(e, SkillEffect::StatModifier(_))),
         "and not duplicated into the general list"
     );
     assert!(
-        v.effects.len() >= 3,
+        v.effects.iter().any(|e| matches!(e, SkillEffect::GetAgro)),
         "its ordinary <effects> still load: {:?}",
         v.effects
     );
 }
 
-/// The other learnable `<selfEffects>` carriers. Every one of them holds an
+/// The other `<selfEffects>` carriers. Every one of them holds an
 /// already-ported effect, so this slice is pure plumbing with immediate
-/// payoff — six skills gained a real self-buff.
+/// payoff.
 #[test]
 fn the_learnable_self_effect_skills_all_load_something() {
     let skills = dist::skills_owned();
-    // Blinding Blow 321 (Speed), Sonic Rage 345 / Raging Force 346
-    // (FocusMomentum), Evade Shot 369 (PhysicalEvasion), Critical Blow 409
-    // (FatalBlowRate).
-    for id in [321, 345, 346, 369, 409] {
+    // Blinding Blow 321 (Speed), Evade Shot 369 (PhysicalEvasion), Critical
+    // Blow 409 (FatalBlowRate), Attack Rage 570 (FocusMomentum), Soul Rage
+    // 939 (FocusSouls).
+    for id in [321, 369, 409, 570, 939] {
         let skill = skills
             .get(id, 1)
             .unwrap_or_else(|| panic!("skill {id} loads"));

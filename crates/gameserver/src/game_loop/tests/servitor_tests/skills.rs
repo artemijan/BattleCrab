@@ -18,13 +18,13 @@ fn real_dist_summon_skills_parse_per_level_npc_ids() {
             })
         })
     };
-    // Summon Dark Panther 283 walks its template id up with the skill level.
-    let l1 = npc_of(283, 1).expect("level 1 summons something");
-    let l2 = npc_of(283, 2).expect("level 2 summons something");
+    // Summon Kat the Cat 1111 walks its template id up with the skill level.
+    let l1 = npc_of(1111, 1).expect("level 1 summons something");
+    let l2 = npc_of(1111, 2).expect("level 2 summons something");
     assert_ne!(l1, l2, "a different template per level: {l1} vs {l2}");
 
-    // Summon Siege Golem 13 has a flat npcId and a real consume item.
-    let golem = skills.get(13, 1).expect("Siege Golem loads");
+    // Summon Swoop Cannon 448 has a flat npcId and a real consume item.
+    let golem = skills.get(448, 1).expect("Swoop Cannon loads");
     let effect = golem.effects.iter().find_map(|e| match e {
         SkillEffect::Summon {
             npc_id,
@@ -36,17 +36,17 @@ fn real_dist_summon_skills_parse_per_level_npc_ids() {
     });
     assert_eq!(
         effect,
-        Some((14737, 1200, 2131)),
+        Some((14839, 1200, 2132)),
         "npcId / lifeTime / gemstone"
     );
 }
 
-/// All 24 learnable summon skills produce a usable effect — none is dropped for
-/// want of an `npcId`.
+/// The summon skills produce a usable effect — none is dropped for want of an
+/// `npcId`.
 #[test]
 fn every_learnable_summon_skill_parses() {
     let skills = dist::skills();
-    for id in [13, 25, 283, 299, 301, 448, 1111, 1128] {
+    for id in [13, 25, 299, 301, 448, 1111, 1128, 1406] {
         let skill = skills
             .get(id, 1)
             .unwrap_or_else(|| panic!("skill {id} loads"));

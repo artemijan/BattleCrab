@@ -101,11 +101,22 @@ fn servitor_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 
 const WOLF_NPC: i32 = 12077;
 
+/// Java `PetManager`'s hardcoded Wolf collar (its `evolve 1` take id). This
+/// dist has no item 2375, so the fixtures register the pet template by hand.
 const WOLF_COLLAR: i32 = 2375;
+
+/// Wolf Necklace — the dist's real `PET_COLLAR` with `handler="SummonItems"`
+/// and Summon Guardian 2046.
+const WOLF_NECKLACE: i32 = 93960;
 
 /// Register the Wolf's pet template + NPC template, and give the owner a
 /// collar. Returns the collar's **object id**, which is the pet's identity.
 fn give_collar(world: &mut World) -> i32 {
+    give_collar_item(world, WOLF_COLLAR)
+}
+
+/// [`give_collar`] with the collar's item id chosen by the caller.
+fn give_collar_item(world: &mut World, collar_item: i32) -> i32 {
     let mut t = crate::data::npc_data::default_template(WOLF_NPC);
     t.type_name = "Pet".into();
     t.name = "Wolf".into();
@@ -119,7 +130,7 @@ fn give_collar(world: &mut World) -> i32 {
         .pet_data
         .insert_for_test(crate::data::pet_data::PetTemplate {
             npc_id: WOLF_NPC,
-            item_id: WOLF_COLLAR,
+            item_id: collar_item,
             food_item_id: 2515,
             hungry_limit: 55,
             load: 54_510,
@@ -143,14 +154,14 @@ fn give_collar(world: &mut World) -> i32 {
     objects
         .get_component_mut::<Inventory>(&OWNER)
         .unwrap()
-        .add_item(&data.item_data, 7_100_001, WOLF_COLLAR, 1);
+        .add_item(&data.item_data, 7_100_001, collar_item, 1);
     world
         .objects
         .get_component::<Inventory>(&OWNER)
         .unwrap()
         .items()
         .iter()
-        .find(|i| i.item_id == WOLF_COLLAR)
+        .find(|i| i.item_id == collar_item)
         .unwrap()
         .object_id
 }

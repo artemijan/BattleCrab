@@ -304,15 +304,15 @@ fn the_absorb_never_overheals_and_is_capped_by_the_victim() {
 // DamageShield
 // ---------------------------------------------------------------------------
 
-/// Song of Vengeance (305) and friends grant `REFLECT_DAMAGE_PERCENT`, which
+/// Riposte Stance (340) and friends grant `REFLECT_DAMAGE_PERCENT`, which
 /// the target reads when it takes a hit.
 #[test]
 fn damage_shield_grants_the_reflect_stat() {
     let sd = dist::skills();
     for (id, name, pct) in [
-        (305, "Song of Vengeance", 20.0),
         (340, "Riposte Stance", 30.0),
-        (86, "Reflect Damage", 10.0),
+        (447, "Counterattack", 20.0),
+        (86, "Damage Reflection", 3.0),
     ] {
         let s = sd.get(id, 1).unwrap_or_else(|| panic!("{name}"));
         assert!(

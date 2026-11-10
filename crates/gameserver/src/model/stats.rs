@@ -208,8 +208,8 @@ pub enum Stat {
     PveDamageTakenMonster,
     PveDamageTakenRaid,
     /// Java `Stat.MAX_MOMENTUM` — the Force cap `FocusMomentum`,
-    /// `FocusMaxMomentum` and `GetMomentum` read. Base 0; fed by the
-    /// `FocusEnergy` passives (Sonic/Force Mastery, …).
+    /// `FocusMaxMomentum` and `GetMomentum` read. Read with base 1; fed by
+    /// the `FocusEnergy` passives (Sonic/Force Mastery, …).
     MaxMomentum,
     /// Java `Stat.MAX_SOULS` — the soul cap `FocusSouls`, `SoulEating` and
     /// `OpSoulMax` read. Base 0; fed only by `SoulEating`'s pump.

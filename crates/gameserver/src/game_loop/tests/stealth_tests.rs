@@ -292,8 +292,8 @@ fn real_dist_fake_death_parses_both_halves() {
 #[test]
 fn real_dist_silent_move_skills_contribute_the_flag() {
     let skills = dist::skills();
-    // Silent Move 221, Dance of Shadows 366, Stealth 411.
-    for id in [221, 366, 411] {
+    // Silent Move 221, Stealth 411, Hide 922.
+    for id in [221, 411, 922] {
         let skill = skills
             .get(id, 1)
             .unwrap_or_else(|| panic!("skill {id} loads"));

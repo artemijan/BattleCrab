@@ -7592,6 +7592,50 @@ re-runs the census line it closes):
        16104 and the Wyvern's Breath for pets.
      - Next: 10g-8, the red `game_loop` modules (npc_path, others_scripts,
        community_board, two_handed, damage, shop_stock, …).
+   - 10g-8. Done (E13.10g-8, 2026-11-10). The skill-probe `game_loop`
+     tests (suite 104 → 51).
+     - Gaps closed, each against the Essence Java:
+       - `TwoHandedBluntBonus`/`TwoHandedSwordBonus` read all 13 of Java's
+         amount/mode pairs (pAtk … SkillBonusRange), not just pAtk; an amount
+         of 0 adds nothing. `accuracyAmount` (Rage 293) is not a key Java
+         reads — kept from Java.
+       - `CanTransform` reads `transformId`: a flying form east of
+         `GRACIA_MAX_X` gets SM 7364, a riding form for a VANGUARD_ALL_CLASS
+         caster SM 2063. The event leg is item-only
+         (`ConditionPlayerCanTransform`) and no item declares it.
+       - `MAX_MOMENTUM` is read with base 1, as all three Java readers
+         (`FocusMomentum`, `FocusMaxMomentum`, `GetMomentum`) pass: the Force
+         cap is 1 + the `FocusEnergy` sum, 1 bare-handed.
+       - `GetMomentum` counts as a periodic effect for the land guard.
+     - Inert on this dist, so not ported: the servitor `expMultiplier` (Java
+       applies it only above 1; its one carrier, 710, has 0.7) and
+       `consumeItemInterval` (no carrier). `Curse Discord` 1163 has a real 20 s
+       `<abnormalTime>`, but Confuse is instant and never enters the
+       `BuffInfo`, so `CONFUSED` stays unreachable.
+     - Re-based on Essence XML: Rage 293 / Frenzy 176 / 1609 / 45414 for the
+       two-handed pairs; Focus Power 357 and the crit-damage carriers; Stun
+       Stump 452; Resilience 1259 (5/10/15/20); Curse Discord / Seal of
+       Mirage and Potion of Critical Escape 2074 (RandomizeHate, default
+       100); Hard March 479 for the toggle upkeep; Orfen 48104 → transform
+       211 (grants 48111) and Queen Ant 48103; transforms 165 / 221 for the
+       walk-to-cast gate; Blade Blaster 6 (31 MP, CallSkill stun); Divine
+       Rogue Deadly Blow 689 and raid boss 25372 for `Lethal`; Eye of Hunter
+       359 / Eye of Slayer 360; Seal of Suspension's two `Reuse` buckets;
+       Fist Weapon Mastery 210 (from level 11, 1612 at 5 %); Riposte /
+       Counterattack / Damage Reflection for `DamageShield`; Memorable Raid
+       Shield 15458 and Target Lock 47681; Deadly Strike 1632
+       (`abnormalType` + `powerModifier`); Mystic Freeze 87056 → EffectPoint
+       18619 (Day of Doom 1422 has no effects here); Holy Attack 4335 and
+       the Ripe Snow Pumpkin 13400's attribute row; Servitor Recharge /
+       Adventurer - Recharge, Wizard Ability: Mana Gain 646 (+20) and Eva's
+       Blessing 51210; Silent Move / Stealth / Hide; Kat the Cat 1111 and
+       Swoop Cannon 448; Wolf Food 2048 (1000); the Wolf Necklace 93960 for
+       the real collar path (PetManager keeps Java's hardcoded 2375); Curse
+       of Abyss 6435's target `OpCheckClassList`; casting speed 366 for the
+       level-4 mystic; Wind Strike's 2 s hitTime; ~2300 NPC casters.
+     - Next: 10g-9, the remaining red `game_loop` modules (npc_path and the
+       geo tests stay red per D5; others_scripts, community_board,
+       shop_stock, premium_rates, cruma, clan_hall, admin, …).
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

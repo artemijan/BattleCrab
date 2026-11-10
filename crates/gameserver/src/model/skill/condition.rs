@@ -76,8 +76,9 @@ pub enum SkillCondition {
     /// `OpCallPc` — Summon Friend's caster-side gate.
     CallPc,
     /// `CanTransform` — the transform scroll family's gate. Replaces the
-    /// ad-hoc block that used to sit inline in `cast.rs`.
-    CanTransform,
+    /// ad-hoc block that used to sit inline in `cast.rs`. `transform_id` is
+    /// the `transformId` param (Java's default -1: no template legs).
+    CanTransform { transform_id: i32 },
     /// `CanSummonPet` — the **pet** summon gate (collars), which is a
     /// different chain from `CanSummon`'s servitor one: already has a pet,
     /// mid-trade or private store, in combat, mounted, observing or

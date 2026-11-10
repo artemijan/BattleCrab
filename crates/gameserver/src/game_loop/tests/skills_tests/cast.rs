@@ -289,13 +289,13 @@ fn a_non_combat_transform_is_refused_a_walk_to_cast() {
         )
     };
 
-    // Transform 101 is NON_COMBAT on this dist; 1 is COMBAT.
+    // Transform 165 is NON_COMBAT on this dist; 221 is COMBAT.
     assert!(
-        refused_for(101),
+        refused_for(165),
         "a non-combat form is refused the walk-to-cast"
     );
     assert!(
-        !refused_for(1),
+        !refused_for(221),
         "a COMBAT form walks as normal — the gate reads the flag, not merely 'is transformed'"
     );
     assert!(!refused_for(0), "and an untransformed player is unaffected");

@@ -295,14 +295,12 @@ fn death_whisper_grants_a_critical_damage_multiplier() {
     assert!(crit.1 > 0.0, "and by a positive amount, got {}", crit.1);
 }
 
-/// A representative spread of the 18 learnable `CriticalDamage` skills all
-/// reach `Stat::CriticalDamage` (PER) or `CriticalDamageAdd` (DIFF).
+/// A representative spread of the `CriticalDamage` carriers all reach
+/// `Stat::CriticalDamage` (PER) or `CriticalDamageAdd` (DIFF).
 #[test]
 fn learnable_critical_damage_skills_all_reach_a_crit_stat() {
     let skills = dist::skills_owned();
-    for id in [
-        176, 193, 274, 312, 317, 401, 414, 420, 1242, 1253, 1356, 1363,
-    ] {
+    for id in [176, 193, 312, 317, 414, 420, 1242, 1253, 1363] {
         let mods = plain_mods(&skills, id, 1);
         assert!(
             mods.iter()
@@ -312,17 +310,17 @@ fn learnable_critical_damage_skills_all_reach_a_crit_stat() {
     }
 }
 
-/// Focus Death 355 carries **two** position-qualified entries with opposite
-/// signs — front `-30%` and back `+90%` — so the skill makes you worse at
-/// crit-damage head-on and far better from behind. That asymmetry is the
-/// whole point of the effect, and it only survives because the position map is
+/// Focus Power 357 (`CriticalDamagePosition`) carries **three**
+/// position-qualified entries — front `-30%`, side `+30%`, back `+60%` — so
+/// the skill makes you worse at crit-damage head-on and better from the flank
+/// and behind. The asymmetry only survives because the position map is
 /// multiplicative: `-30` becomes ×0.7, not a subtraction.
 #[test]
-fn focus_death_penalises_frontal_crits_and_rewards_backstabs() {
+fn focus_power_penalises_frontal_crits_and_rewards_backstabs() {
     let skills = dist::skills_owned();
     let qualified: Vec<_> = skills
-        .get(355, 1)
-        .expect("Focus Death loads")
+        .get(357, 1)
+        .expect("Focus Power loads")
         .effects
         .iter()
         .filter_map(|e| match e {
@@ -337,31 +335,29 @@ fn focus_death_penalises_frontal_crits_and_rewards_backstabs() {
         qualified,
         vec![
             (Stat::CriticalDamage, Position::Front, -30.0),
-            (Stat::CriticalDamage, Position::Back, 90.0),
+            (Stat::CriticalDamage, Position::Side, 30.0),
+            (Stat::CriticalDamage, Position::Back, 60.0),
         ],
-        "both halves of the effect parse, with their real signs"
+        "all three entries parse, with their real signs"
     );
 
     // And they fold to the multipliers the formula reads.
     let mut mods = StatModifiers::default();
-    for e in &skills.get(355, 1).unwrap().effects {
+    for e in &skills.get(357, 1).unwrap().effects {
         if let SkillEffect::StatModifier(m) = e {
             model::stat_finalize::apply_modifier(&mut mods, m);
         }
     }
-    assert!(
-        (mods.position_value(Stat::CriticalDamage, Position::Front) - 0.7).abs() < 1e-9,
-        "front -30% → ×0.7"
-    );
-    assert!(
-        (mods.position_value(Stat::CriticalDamage, Position::Back) - 1.9).abs() < 1e-9,
-        "back +90% → ×1.9"
-    );
-    assert_eq!(
-        mods.position_value(Stat::CriticalDamage, Position::Side),
-        1.0,
-        "side is untouched"
-    );
+    for (position, want) in [
+        (Position::Front, 0.7),
+        (Position::Side, 1.3),
+        (Position::Back, 1.6),
+    ] {
+        assert!(
+            (mods.position_value(Stat::CriticalDamage, position) - want).abs() < 1e-9,
+            "{position:?} → ×{want}"
+        );
+    }
 }
 
 /// Prophecy of Wind 1357 grants the magic-crit multiplier — the one branch
@@ -397,8 +393,8 @@ fn learned_crit_damage_passive_folds_into_stat_modifiers() {
         "no skill: no modifier at all"
     );
 
-    // Skill 193 "Critical Damage" — a genuine `operateType=P` passive, and a
-    // `mode=DIFF` one, so it feeds the *flat* `CriticalDamageAdd` rather than
+    // Skill 193 "Critical Damage" — a genuine `operateType=P` passive whose
+    // live half at level 1 is `mode=DIFF` +35 (its PER half is 0), so it feeds the *flat* `CriticalDamageAdd` rather than
     // the multiplier. (Most of the headline crit skills — Vicious Stance 312,
     // Focus Attack 317 — are *toggles*, which land through the buff path and
     // so are correctly absent from a freshly built `Player`.)
@@ -412,15 +408,17 @@ fn learned_crit_damage_passive_folds_into_stat_modifiers() {
         .copied()
         .unwrap_or(0.0);
     assert!(
-        (add - 32.0).abs() < 1e-9,
-        "Critical Damage lvl 1 is a flat +32 cAtkAdd, got {add}"
+        (add - 35.0).abs() < 1e-9,
+        "Critical Damage lvl 1 is a flat +35 cAtkAdd, got {add}"
     );
-    // Which, per the bracketing test above, is worth 32·77/pDef on a crit —
+    // Which, per the bracketing test above, is worth 35·77/pDef on a crit —
     // far more than its face value suggests.
+    // The 0 % PER half still merges, as Java's `mergeMul(stat, 0 / 100 + 1)`:
+    // a neutral ×1.
     assert_eq!(
         bundle.stat_modifiers.mul.get(&Stat::CriticalDamage),
-        None,
-        "a DIFF effect never touches the multiplier"
+        Some(&1.0),
+        "the zero PER half is a neutral multiplier"
     );
 }
 

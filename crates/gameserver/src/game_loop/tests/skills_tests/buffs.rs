@@ -657,10 +657,10 @@ fn buff_slot_cap_drops_oldest() {
     assert!(has_buff(&world, 3001, 9301), "dance landed");
 }
 
-/// G19 `Transformation` effect: casting "Transform Doom Wraith" (618, real
-/// dist data → `transformationId` 2) polymorphs the caster — durable
-/// transform id + display id, the transform template's granted skill (586,
-/// Rolling Attack) in the `SkillBook` — exactly like `//transform` (the admin
+/// G19 `Transformation` effect: casting "Orfen Transformation" (48104, real
+/// dist data → `transformationId` 211) polymorphs the caster — durable
+/// transform id + display id, the transform template's granted skill (48111,
+/// Orfen's Poisonous Sound) in the `SkillBook` — exactly like `//transform` (the admin
 /// runtime `admin_ride_bike_transforms_and_reverts` covers), but reached
 /// through the ordinary cast pipeline instead of the GM command. Re-casting
 /// while transformed is refused (`ConditionPlayerCanTransform`'s
@@ -681,34 +681,32 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
         .get_component_mut::<SkillBook>(&5001)
         .unwrap()
         .0
-        .insert(618, 1);
-    // A second, independent transform skill: Doom Wraith's own 4 h reuse means
-    // re-clicking *it* is refused by the reuse gate long before any condition
-    // runs (Java checks `isSkillDisabled` at `useMagic`'s top, well ahead of
-    // `checkCondition`), so the already-polymorphed refusal below has to come
-    // from a skill that is not on cooldown.
+        .insert(48104, 1);
+    // A second, independent transform skill (Queen Ant 48103), so the
+    // already-polymorphed refusal below comes from `CanTransform` rather than
+    // anything particular to the first skill.
     world
         .objects
         .get_component_mut::<SkillBook>(&5001)
         .unwrap()
         .0
-        .insert(617, 1);
+        .insert(48103, 1);
     let base_run = world
         .objects
         .get_component::<Speeds>(&5001)
         .unwrap()
         .run_spd;
 
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(618, false));
-    advance_world(&mut world, 40); // hitTime 2500 ms + finish, well inside 40 × 100 ms ticks
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(48104, false));
+    advance_world(&mut world, 40); // no hitTime: lands at once, well inside 40 ticks
 
     {
         let p = world.objects.get_component::<Player>(&5001).unwrap();
         assert_eq!(
-            p.transform_id, 2,
-            "transformed into Doom Wraith (transformationId 2)"
+            p.transform_id, 211,
+            "transformed into Orfen (transformationId 211)"
         );
-        assert_eq!(p.transform_display_id, 2, "display id == id on this dist");
+        assert_eq!(p.transform_display_id, 211, "display id == id on this dist");
     }
     assert!(
         world
@@ -716,8 +714,8 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
             .get_component::<SkillBook>(&5001)
             .unwrap()
             .0
-            .contains_key(&586),
-        "transform's granted skill (Rolling Attack) present"
+            .contains_key(&48111),
+        "transform's granted skill (Orfen's Poisonous Sound) present"
     );
     assert_ne!(
         world
@@ -740,7 +738,7 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
     // generic "cannot be used due to unsuitable terms"; the inline version sent
     // only the first, which is the behaviour change this assertion pins.
     drain(&mut rx);
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(617, false));
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(48103, false));
     let refused = drain(&mut rx);
     assert!(
         has_system_message(
@@ -762,36 +760,10 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
     );
 
     // Expiry (natural `BuffExpire`, dispel, or death all route through this).
-    effects::handle_buff_expire(&mut world, 5001, 618);
-    // A TvT entrant cannot transform at all — Java's `isRegisteredOnEvent()`
-    // leg, which sends a plain text line rather than a SystemMessage.
-    {
-        let p = world.objects.get_component::<Player>(&5001).unwrap();
-        assert_eq!(p.transform_id, 0, "reverted before the event check");
-    }
-    // Clear the reuse the first cast left, or the refusal below would be the
-    // cooldown talking rather than the event gate (it was, on the first
-    // attempt at this test — the sabotage caught it).
-    if let Some(r) = world.objects.get_component_mut::<Reuses>(&5001) {
-        r.0.clear();
-    }
-    world.events.tvt.player_list.push(5001);
-    drain(&mut rx);
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(618, false));
-    assert!(
-        !world.objects.has_component::<Casting>(&5001),
-        "an event entrant's transform click never starts a cast"
-    );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&5001)
-            .unwrap()
-            .transform_id,
-        0,
-        "…and they stay themselves"
-    );
-    world.events.tvt.player_list.clear();
+    effects::handle_buff_expire(&mut world, 5001, 48104);
+    // Java's `isRegisteredOnEvent()` leg lives in the item-side
+    // `ConditionPlayerCanTransform` only; no item on this dist declares
+    // `canTransform`, and `CanTransformSkillCondition` has no event leg.
     let p = world.objects.get_component::<Player>(&5001).unwrap();
     assert_eq!(p.transform_id, 0, "reverted");
     assert_eq!(p.transform_display_id, 0, "display cleared");
@@ -801,7 +773,7 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
             .get_component::<SkillBook>(&5001)
             .unwrap()
             .0
-            .contains_key(&586),
+            .contains_key(&48111),
         "transform skill removed"
     );
     assert_eq!(
@@ -820,7 +792,7 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
     // `mount_type`, not `transform_id`, so the polymorph leg alone misses it).
     crate::game_loop::admin::mounts::mount_player(&mut world, 5001, 12526, 1);
     drain(&mut rx);
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(618, false));
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(48104, false));
     let refused = drain(&mut rx);
     assert!(
         has_system_message(
@@ -853,7 +825,7 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
         .unwrap()
         .sitting = true;
     drain(&mut rx);
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(618, false));
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(48104, false));
     let refused = drain(&mut rx);
     assert!(
         has_system_message(
@@ -873,11 +845,49 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
     );
 }
 
+/// `CanTransformSkillCondition`'s `transformId` legs: Orfen 211 is a riding
+/// form, so a VANGUARD_ALL_CLASS caster (Orc Lancer 217) is refused with
+/// SM 2063 before the form is ever applied.
+#[test]
+fn a_vanguard_class_is_refused_a_riding_transform() {
+    let (mut world, ..) = test_world();
+    world.data = dist::game_data_owned();
+    let mut rx = ingame_player_access(&mut world, 1, 5001, 0);
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&5001)
+        .unwrap()
+        .0
+        .insert(48104, 1);
+    world
+        .objects
+        .get_component_mut::<Player>(&5001)
+        .unwrap()
+        .class_id = 217;
+    drain(&mut rx);
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(48104, false));
+    advance_world(&mut world, 40);
+    assert!(
+        has_system_message(
+            &drain(&mut rx),
+            server_packets::sm_ids::YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_GUARDIAN
+        ),
+        "riding refusal sent"
+    );
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Player>(&5001)
+            .unwrap()
+            .transform_id,
+        0
+    );
+}
+
 /// G19 `MpConsumePerLevel` effect: the fighter-toggle upkeep half of
-/// "Accuracy" (256, real dist data — `<effects>` carries both a real
-/// `+3 Accuracy` `StatModifier`, already landing before this slice, and an
-/// `MpConsumePerLevel` that previously fell through unrecognised, so the
-/// toggle was a free buff). Toggling it on lands the stat *and* starts a
+/// "Hard March" (479, real dist data — `<effects>` carries both a real
+/// `+20 Speed` `StatModifier` and an `MpConsumePerLevel` that previously fell
+/// through unrecognised, so the toggle was a free buff). Toggling it on lands the stat *and* starts a
 /// periodic MP drain; running the MP pool dry switches the toggle back off
 /// (Java's `false`-return-cancels-a-toggle path, SM 140) and reverts the
 /// stat, exactly like the DoT/ManaDamOverTime tick chain this effect shares.
@@ -893,18 +903,21 @@ fn mp_consume_per_level_toggle_drains_mp_and_self_deactivates() {
         .get_component_mut::<SkillBook>(&5101)
         .unwrap()
         .0
-        .insert(256, 1);
-    let base_accuracy = pcs(&world, 5101).accuracy;
+        .insert(479, 1);
+    let run = |world: &World| {
+        world
+            .objects
+            .get_component::<Speeds>(&5101)
+            .unwrap()
+            .run_spd
+    };
+    let base_run = run(&world);
     let mp_before = pvit(&world, 5101).cur_mp;
 
-    // Toggle on: instant (no cast bar) — `+3 Accuracy` lands immediately.
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(256, false));
+    // Toggle on: instant (no cast bar) — `+20 Speed` lands immediately.
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(479, false));
     assert_eq!(pbuffs(&world, 5101), 1, "toggle landed as one buff");
-    assert_eq!(
-        pcs(&world, 5101).accuracy,
-        base_accuracy + 3,
-        "Accuracy +3 (DIFF) applied"
-    );
+    assert_eq!(run(&world), base_run + 20.0, "Speed +20 (DIFF) applied");
     assert_eq!(
         pvit(&world, 5101).cur_mp,
         mp_before,
@@ -936,11 +949,7 @@ fn mp_consume_per_level_toggle_drains_mp_and_self_deactivates() {
         0,
         "toggle switched itself off once MP ran dry"
     );
-    assert_eq!(
-        pcs(&world, 5101).accuracy,
-        base_accuracy,
-        "Accuracy reverted"
-    );
+    assert_eq!(run(&world), base_run, "Speed reverted");
     let packets = drain(&mut rx);
     assert!(
         has_system_message(

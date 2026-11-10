@@ -116,9 +116,9 @@ fn attribute_bonus_curve_and_caps() {
 // Dist parse
 // ---------------------------------------------------------------------------
 
-/// Volcano carries FIRE 20; Holy Weapon 1043 is an `AttackAttribute HOLY +20`
-/// (a `HolyPower` modifier); Day of Doom's aura 5145 debuffs four resistances
-/// by 50; totem 13028's template declares 20 across the board.
+/// Volcano carries FIRE 20; Holy Attack 4335 is an `AttackAttribute HOLY +20`
+/// (a `HolyPower` modifier); Day of Doom 5145 debuffs four resistances by 50;
+/// Ripe Snow Pumpkin 13400's template declares 20 across the board.
 #[test]
 fn dist_attributes_parse() {
     let sd = dist::skills();
@@ -126,13 +126,13 @@ fn dist_attributes_parse() {
     assert_eq!(volcano.attribute_type, Some(Element::Fire));
     assert_eq!(volcano.attribute_value, 20);
 
-    let holy_weapon = sd.get(1043, 1).expect("Holy Weapon");
+    let holy_weapon = sd.get(4335, 1).expect("Holy Attack");
     assert!(
         holy_weapon
             .stat_modifier_effects()
             .iter()
             .any(|m| m.stat == Stat::HolyPower && m.amount == 20.0),
-        "Holy Weapon grants HolyPower +20: {:?}",
+        "Holy Attack grants HolyPower +20: {:?}",
         holy_weapon.effects
     );
 
@@ -155,8 +155,8 @@ fn dist_attributes_parse() {
     );
 
     let npcs = dist::npcs();
-    let totem = npcs.get(13028).expect("totem 13028");
-    assert_eq!(totem.base_element_res, [20; 6]);
+    let pumpkin = npcs.get(13400).expect("Ripe Snow Pumpkin 13400");
+    assert_eq!(pumpkin.base_element_res, [20; 6]);
 }
 
 // ---------------------------------------------------------------------------

@@ -1,9 +1,9 @@
 //! The MP-restore family — `ManaHeal`, `ManaHealByLevel`, `ManaHealPercent`,
 //! `Mp` (G19).
 //!
-//! Recharge 1013, Servitor Recharge 1126 and Mass Recharge 1428 each carry
-//! **only** `ManaHealByLevel`, so all three parsed to an empty effect list and
-//! were dropped whole — the core mage-support skill restored nothing.
+//! Servitor Recharge 1126 and Adventurer - Recharge 1825 each carry **only**
+//! `ManaHealByLevel`, so both parsed to an empty effect list and were dropped
+//! whole — the mage-support recharge restored nothing.
 //!
 //! This slice also closes the G19 deferral the `MagicalAttackMp` slice left:
 //! all four of these handlers read `isMpBlocked()`, the flag that had been
@@ -241,7 +241,7 @@ fn a_dead_target_is_not_recharged() {
     assert_eq!(mp(&world, TARGET), 0.0, "the dead are not recharged");
 }
 
-/// `Stat::MANA_CHARGE` — Higher Mana Gain 285's flat bonus, read off the
+/// `Stat::MANA_CHARGE` — Wizard Ability: Mana Gain 646's flat bonus, read off the
 /// **recipient**, not the caster.
 #[test]
 fn mana_charge_adds_to_the_recharged_amount() {
@@ -356,13 +356,13 @@ fn percent_restores_scale_off_max_mp() {
 // Real dist data
 // ---------------------------------------------------------------------------
 
-/// The three `ManaHealByLevel` skills carry **only** that effect — which is
-/// exactly why all three were dropped whole. Pinning it keeps the regression
+/// The two `ManaHealByLevel` skills carry **only** that effect — which is
+/// exactly why both were dropped whole. Pinning it keeps the regression
 /// visible.
 #[test]
 fn the_recharge_skills_carry_only_the_restore_effect() {
     let skills = dist::skills_owned();
-    for id in [1013, 1126, 1428] {
+    for id in [1126, 1825] {
         let skill = skills
             .get(id, 1)
             .unwrap_or_else(|| panic!("skill {id} loads"));
@@ -377,7 +377,7 @@ fn the_recharge_skills_carry_only_the_restore_effect() {
 }
 
 /// The rest of the family parses: `Mp` off `<amount>` (not `<power>`), and
-/// Mortal Strike's `ManaHeal` alongside the `FatalBlowRate` it already had.
+/// `ManaHeal` off `<power>` beside a `Heal`.
 #[test]
 fn the_rest_of_the_family_parses() {
     let skills = dist::skills_owned();
@@ -394,31 +394,19 @@ fn the_rest_of_the_family_parses() {
         );
     }
 
-    // Mortal Strike 410 was described in this slice's plan as "the one
-    // learnable `ManaHeal`". That was wrong, and the per-effect level gating
-    // added afterwards proves it: its `ManaHeal` is
-    // `fromSubLevel="2001" toSubLevel="2020"` — an **enchant-route** effect,
-    // and this port has no enchanted skills. So `ManaHeal` has *zero*
-    // reachable learnable skills here, and the slice's real reach was 6, not 7.
-    let mortal = skills.get(410, 1).unwrap();
+    // `ManaHeal` reads `<power>`: Eva's Blessing 51210 restores 200 beside
+    // its Heal.
+    let eva = skills.get(51210, 1).unwrap();
     assert!(
-        !mortal
-            .effects
+        eva.effects
             .iter()
-            .any(|e| matches!(e, SkillEffect::ManaHeal { .. })),
-        "Mortal Strike's ManaHeal is enchant-only and must not apply: {:?}",
-        mortal.effects
-    );
-    assert!(
-        mortal
-            .effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::StatModifier(m) if m.stat == Stat::BlowRate)),
-        "but its ungated FatalBlowRate is untouched"
+            .any(|e| matches!(e, SkillEffect::ManaHeal { power } if *power == 200.0)),
+        "Eva's Blessing restores 200 MP: {:?}",
+        eva.effects
     );
 }
 
-/// Higher Mana Gain 285 is a learnable passive granting `MANA_CHARGE`, so it
+/// Wizard Ability: Mana Gain 646 is a passive granting `MANA_CHARGE`, so it
 /// folds through the ordinary passive path into the `add` map the restore
 /// reads. Without it the stat would have no source at all.
 #[test]
@@ -440,7 +428,7 @@ fn higher_mana_gain_grants_the_mana_charge_stat() {
     );
 
     let mut chr = dummy_char(6102, "Recharger");
-    chr.skills = vec![(285, 1, 0)];
+    chr.skills = vec![(646, 1, 0)];
     let bundle = Player::from_char(&world.data, &chr);
     let add = bundle
         .stat_modifiers
@@ -449,7 +437,7 @@ fn higher_mana_gain_grants_the_mana_charge_stat() {
         .copied()
         .unwrap_or(0.0);
     assert!(
-        (add - 22.0).abs() < 1e-9,
-        "Higher Mana Gain lvl 1 is +22 flat, got {add}"
+        (add - 20.0).abs() < 1e-9,
+        "Mana Gain is +20 flat, got {add}"
     );
 }

@@ -549,14 +549,16 @@ pub(crate) fn open_recipe_book(world: &mut World, caster_oid: i32, dwarven: bool
     }
 }
 
-/// `(int) getStat().getValue(Stat.MAX_MOMENTUM)` — base 0, raised by the
-/// `FocusEnergy` passives.
+/// `(int) getStat().getValue(Stat.MAX_MOMENTUM, 1)` — all three readers
+/// (`FocusMomentum`, `FocusMaxMomentum`, `GetMomentum`) pass base 1, so the
+/// cap is `mul × 1 + add`: one more than the `FocusEnergy` passives' sum, and
+/// 1 with none of them.
 fn max_momentum(world: &World, player_oid: i32) -> i32 {
     world
         .objects
         .get_component::<crate::model::components::stats::StatModifiers>(&player_oid)
-        .map_or(0.0, |m| {
-            crate::model::stat_finalize::finalize(m, crate::model::stats::Stat::MaxMomentum, 0.0)
+        .map_or(1.0, |m| {
+            crate::model::stat_finalize::finalize(m, crate::model::stats::Stat::MaxMomentum, 1.0)
         }) as i32
 }
 

@@ -191,9 +191,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // the `BLOCK_CONTROL` flag); what was missing was the flight
         // itself, so the debuff simply never moved anyone.
         "Fear" => vec![skill::effects::SkillEffect::Fear { ticks: FEAR_TICKS }],
-        // Java defaults `chance` to 100 when the tag is absent —
-        // which is every Confuse skill on this dist (only the two
-        // `RandomizeHate` ones declare 80).
+        // Java defaults `chance` to 100 when the tag is absent; both
+        // Confuse skills on this dist (1163, 1213) declare one.
         "Confuse" => vec![skill::effects::SkillEffect::Confuse {
             chance: cx.int_param("chance", 100),
         }],

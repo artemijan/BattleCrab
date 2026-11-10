@@ -78,19 +78,19 @@ fn attack_traits_merge_onto_an_identity_of_one() {
     );
 }
 
-/// The dist's own "Detect &lt;Category&gt; Weakness" line parses its traits.
+/// The dist's "Eye of …" weakness passives parse their traits.
 #[test]
 fn the_detect_weakness_skills_parse_their_traits() {
     let sd = dist::skills();
-    let beast = sd.get(80, 1).expect("Detect Beast Weakness");
+    let hunter = sd.get(359, 1).expect("Eye of Hunter");
     assert!(
-        beast.effects.iter().any(|e| matches!(
+        hunter.effects.iter().any(|e| matches!(
             e,
             SkillEffect::AttackTrait { traits }
-                if traits.contains(&(TraitType::Weakness(WeaknessTrait::Beast), 0.30))
+                if traits.contains(&(TraitType::Weakness(WeaknessTrait::Bug), 0.30))
         )),
         "{:?}",
-        beast.effects
+        hunter.effects
     );
     // Eye of Slayer carries four at once.
     let slayer = sd.get(360, 1).expect("Eye of Slayer");

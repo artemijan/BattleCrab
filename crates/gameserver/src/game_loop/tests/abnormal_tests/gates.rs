@@ -162,20 +162,20 @@ fn the_shield_angle_flag_lets_a_shield_block_from_behind() {
 
 /// `isStayAfterDeath()` is **one getter over three tags** —
 /// `_stayAfterDeath || _irreplaceableBuff || _isNecessaryToggle` — and the port
-/// read only the first. On this dist **30 learnable skills** declare
-/// `<irreplaceableBuff>` with no `<stayAfterDeath>` of their own (the whole
-/// Transform Grail Apostle / Unicorn / Lilim Knight / Golem Guardian family),
-/// so every one of them was being stripped on death when Java keeps it.
+/// read only the first. On this dist **134 skills** declare
+/// `<irreplaceableBuff>` with no `<stayAfterDeath>` of their own (Shadow
+/// Veil, Servitor Share, the mounts…), so every one of them was being
+/// stripped on death when Java keeps it.
 ///
 /// Asserted against the real dist and against a skill where the *new* tag is
 /// the only source, so the assertion can only pass because of the fold.
 #[test]
 fn irreplacable_buffs_survive_death_like_stay_after_death_ones() {
-    const TRANSFORM_GRAIL_APOSTLE: i32 = 541;
+    const SHADOW_VEIL: i32 = 398;
     let sd = dist::skills();
     assert!(
-        sd.get(TRANSFORM_GRAIL_APOSTLE, 1)
-            .expect("Transform Grail Apostle 1")
+        sd.get(SHADOW_VEIL, 1)
+            .expect("Shadow Veil 1")
             .stay_after_death,
         "declares <irreplaceableBuff> and no <stayAfterDeath>, so it survives \
          death only if the getter's three tags are folded"

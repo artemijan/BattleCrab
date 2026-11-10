@@ -190,7 +190,7 @@ fn the_damage_line_reports_the_capped_amount() {
     assert!(drain(&mut rx).contains(&expected));
 }
 
-/// The two Salvation effects feeding these stats parse off the dist.
+/// The two effects feeding these stats parse off the dist.
 #[test]
 fn get_damage_limit_and_damage_by_attack_parse() {
     let sd = dist::skills();
@@ -202,11 +202,11 @@ fn get_damage_limit_and_damage_by_attack_parse() {
             .find(|m| m.stat == stat)
             .map(|m| m.amount)
     };
-    // Adolph's Final Ultimate Defense.
-    assert_eq!(of(14852, Stat::DamageLimit), Some(300.0));
-    // Nurka's Belt.
-    assert_eq!(of(13406, Stat::PvpDamageTaken), Some(-5.0));
-    assert_eq!(of(13406, Stat::PveDamageTaken), Some(-5.0));
+    // Memorable Raid Shield.
+    assert_eq!(of(15458, Stat::DamageLimit), Some(500.0));
+    // Target Lock: `PK` and `ENEMY_ALL` rows, 30 each.
+    assert_eq!(of(47681, Stat::PvpDamageTaken), Some(30.0));
+    assert_eq!(of(47681, Stat::PveDamageTaken), Some(30.0));
 }
 
 /// `Player.addDamageTaken` → `ExDieInfo`: every hit a player takes from

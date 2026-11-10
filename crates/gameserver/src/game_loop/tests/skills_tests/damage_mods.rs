@@ -312,13 +312,14 @@ fn salvation_damage_names_parse_from_the_dist() {
             .iter()
             .any(|e| matches!(e, SkillEffect::PhysicalDamage { .. })),
     );
-    // Skill 30500 carries `PhysicalDamage` with `abnormalType`/`damageModifier`.
-    let abn = sd.get(30500, 1).expect("skill 30500");
+    // Deadly Strike 1632 carries `PhysicalDamage` with `abnormalType` (two
+    // roots) and `powerModifier` 1.5.
+    let abn = sd.get(1632, 1).expect("Deadly Strike");
     assert!(
         abn.effects.iter().any(|e| matches!(
             e,
-            SkillEffect::PhysicalDamage { abnormals, abnormal_damage_mod, .. }
-                if !abnormals.is_empty() && *abnormal_damage_mod != 1.0
+            SkillEffect::PhysicalDamage { abnormals, abnormal_power_mod, .. }
+                if abnormals.len() == 2 && *abnormal_power_mod == 1.5
         )),
         "{:?}",
         abn.effects

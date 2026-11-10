@@ -481,36 +481,130 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             } else {
                 crate::data::item_data::kinds::WeaponType::Sword.mask_bit()
             };
-            let pair = |amount_key: &str, mode_key: &str, stat: Stat| {
-                let amount =
-                    value_at(params, amount_key, level).and_then(|v| v.parse::<f64>().ok())?;
-                if amount == 0.0 {
-                    return None;
-                }
-                let mode = if value_at(params, mode_key, level) == Some("PER") {
-                    StatModifierType::Per
-                } else {
-                    StatModifierType::Diff
+            // Each `<x>Amount` / `<x>Mode` pair of the handler, in its pump
+            // order. `pCritDamage` / `mCritDamage` pick their stat by mode
+            // (`*_ADD` for DIFF), and `speed` is Java's `MOVE_SPEED`, which
+            // the port spreads over the four movement stats like `Speed`.
+            let pairs: [(&str, &str, &[Stat], &[Stat]); 13] = [
+                (
+                    "pAtkAmount",
+                    "pAtkMode",
+                    &[Stat::PhysicalAttack],
+                    &[Stat::PhysicalAttack],
+                ),
+                (
+                    "mAtkAmount",
+                    "mAtkMode",
+                    &[Stat::MagicalAttack],
+                    &[Stat::MagicalAttack],
+                ),
+                (
+                    "pAtkSpeedAmount",
+                    "pAtkSpeedMode",
+                    &[Stat::PhysicalAttackSpeed],
+                    &[Stat::PhysicalAttackSpeed],
+                ),
+                (
+                    "mAtkSpeedAmount",
+                    "mAtkSpeedMode",
+                    &[Stat::MagicAttackSpeed],
+                    &[Stat::MagicAttackSpeed],
+                ),
+                (
+                    "pAccuracyAmount",
+                    "pAccuracyMode",
+                    &[Stat::AccuracyCombat],
+                    &[Stat::AccuracyCombat],
+                ),
+                (
+                    "mAccuracyAmount",
+                    "mAccuracyMode",
+                    &[Stat::AccuracyMagic],
+                    &[Stat::AccuracyMagic],
+                ),
+                (
+                    "pCritRateAmount",
+                    "pCritRateMode",
+                    &[Stat::CriticalRate],
+                    &[Stat::CriticalRate],
+                ),
+                (
+                    "mCritRateAmount",
+                    "mCritRateMode",
+                    &[Stat::MagicCriticalRate],
+                    &[Stat::MagicCriticalRate],
+                ),
+                (
+                    "pCritDamageAmount",
+                    "pCritDamageMode",
+                    &[Stat::CriticalDamageAdd],
+                    &[Stat::CriticalDamage],
+                ),
+                (
+                    "mCritDamageAmount",
+                    "mCritDamageMode",
+                    &[Stat::MagicCriticalDamageAdd],
+                    &[Stat::MagicCriticalDamage],
+                ),
+                (
+                    "speedAmount",
+                    "speedMode",
+                    &[
+                        Stat::RunSpeed,
+                        Stat::WalkSpeed,
+                        Stat::SwimRunSpeed,
+                        Stat::SwimWalkSpeed,
+                    ],
+                    &[
+                        Stat::RunSpeed,
+                        Stat::WalkSpeed,
+                        Stat::SwimRunSpeed,
+                        Stat::SwimWalkSpeed,
+                    ],
+                ),
+                (
+                    "PhysicalAttackRange",
+                    "PhysicalAttackRangeMode",
+                    &[Stat::PhysicalAttackRange],
+                    &[Stat::PhysicalAttackRange],
+                ),
+                (
+                    "SkillBonusRange",
+                    "SkillBonusRangeMode",
+                    &[Stat::MagicAttackRange],
+                    &[Stat::MagicAttackRange],
+                ),
+            ];
+            let mut out = Vec::new();
+            for (amount_key, mode_key, diff_stats, per_stats) in pairs {
+                let Some(amount) =
+                    value_at(params, amount_key, level).and_then(|v| v.parse::<f64>().ok())
+                else {
+                    continue;
                 };
-                Some(skill::effects::SkillEffect::StatModifier(
-                    skill::effects::StatModifierEffect {
-                        stat,
-                        mode,
-                        amount,
-                        weapon_condition: weapon,
-                        two_handed: true,
-                        hp_percent: 0,
-                        ..Default::default()
-                    },
-                ))
-            };
-            [
-                pair("pAtkAmount", "pAtkMode", Stat::PhysicalAttack),
-                pair("pAccuracyAmount", "pAccuracyMode", Stat::AccuracyCombat),
-            ]
-            .into_iter()
-            .flatten()
-            .collect()
+                if amount == 0.0 {
+                    continue;
+                }
+                let (mode, stats) = if value_at(params, mode_key, level) == Some("PER") {
+                    (StatModifierType::Per, per_stats)
+                } else {
+                    (StatModifierType::Diff, diff_stats)
+                };
+                for &stat in stats {
+                    out.push(skill::effects::SkillEffect::StatModifier(
+                        skill::effects::StatModifierEffect {
+                            stat,
+                            mode,
+                            amount,
+                            weapon_condition: weapon,
+                            two_handed: true,
+                            hp_percent: 0,
+                            ..Default::default()
+                        },
+                    ));
+                }
+            }
+            out
         }
         // Unlike every other stat effect, this one names its
         // target with Java's **`Stat` enum name** in a `<stat>`

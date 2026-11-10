@@ -359,7 +359,7 @@ fn a_pet_refuses_food_it_does_not_eat() {
 
 /// The fixture above uses a hand-built skill, so it cannot catch a parse-arm
 /// mistake. This reads the **real** Wolf Food skill out of the datapack: if
-/// `<effect name="Feed"><normal>100</normal>` stops reaching `SkillEffect::Feed`,
+/// `<effect name="Feed"><normal>1000</normal>` stops reaching `SkillEffect::Feed`,
 /// every pet food in the game silently restores nothing.
 #[test]
 fn the_real_wolf_food_skill_parses_its_feed_value() {
@@ -375,7 +375,7 @@ fn the_real_wolf_food_skill_parses_its_feed_value() {
             _ => None,
         })
         .expect("Wolf Food carries a Feed effect");
-    assert_eq!(feed, 100, "the <normal> value from 2048");
+    assert_eq!(feed, 1000, "the <normal> value from 2048");
 }
 
 // ---------------------------------------------------------------------------

@@ -111,52 +111,39 @@ fn ground_body(x: i32, y: i32, z: i32, skill_id: i32) -> Vec<u8> {
 // Dist parse
 // ---------------------------------------------------------------------------
 
-/// Day of Doom 1422 as the dist writes it: a `SummonNpc` of totem 13028 gated
-/// by `OpExistNpc` (ids 13018–13024, 200 around the caster, isAround=false),
-/// and totem 13028's template carries the pulse parameters. The dist quirk —
-/// 13028 itself is NOT in the gate's id list, only the Interlude-era symbol
-/// ids are — is data, not a bug; ported as written.
+/// Mystic Freeze 87056 as the dist writes it: a self-effect `SummonNpc` of
+/// EffectPoint 18619 (5 s, one instance, on the target), and 18619's template
+/// carries the pulse parameters. Essence's Day of Doom 1422 declares no
+/// effects at all, so it no longer exercises this path.
 #[test]
-fn day_of_doom_parses_with_its_totem_and_gate() {
+fn mystic_freeze_parses_with_its_effect_point() {
     let sd = dist::skills();
-    let dod = sd.get(1422, 1).expect("Day of Doom lvl 1");
+    let freeze = sd.get(87056, 1).expect("Mystic Freeze lvl 1");
     assert!(
-        dod.effects.iter().any(|e| matches!(
+        freeze.self_effects.iter().any(|e| matches!(
             e,
             SkillEffect::SummonNpc {
-                npc_id: 13028,
+                npc_id: 18619,
                 npc_count: 1,
-                ..
-            }
+                despawn_delay: 5000,
+                options,
+            } if options.single_instance && options.summon_on_target
         )),
-        "SummonNpc totem 13028: {:?}",
-        dod.effects
-    );
-    // G34 S1: the gate is now a `SkillCondition` in the skill's GENERAL
-    // condition list rather than a dedicated `Skill` field — one
-    // representation, evaluated by `skills::conditions` with every other
-    // condition.
-    assert_eq!(
-        dod.conditions,
-        vec![SkillCondition::ExistNpc(OpExistNpcCondition {
-            npc_ids: vec![13018, 13019, 13020, 13021, 13022, 13023, 13024],
-            range: 200,
-            is_around: false,
-        })],
-        "OpExistNpc parsed into the condition list"
+        "SummonNpc 18619: {:?}",
+        freeze.self_effects
     );
 
     let npcs = dist::npcs();
-    let totem = npcs.get(13028).expect("totem 13028");
-    assert_eq!(totem.type_name, "EffectPoint");
-    assert_eq!(totem.ai_param_f64("skill_delay", 0.0), 2.0);
-    assert_eq!(totem.ai_param_f64("despawn_time", 0.0), 15.0);
-    assert_eq!(totem.ai_skill_params.get("union_skill"), Some(&(5145, 1)));
-    // The dist declares 5145 in BOTH places — as the union_skill parameter
+    let point = npcs.get(18619).expect("effect point 18619");
+    assert_eq!(point.type_name, "EffectPoint");
+    assert_eq!(point.ai_param_f64("skill_delay", 0.0), 1.0);
+    assert_eq!(point.ai_param_f64("despawn_time", 0.0), 5.0);
+    assert_eq!(point.ai_skill_params.get("union_skill"), Some(&(87070, 1)));
+    // The dist declares 87070 in BOTH places — as the union_skill parameter
     // and again in `<skillList>` — so the parameter parse must not have eaten
     // the skill-list row (or vice versa).
     assert!(
-        totem.skill_list.contains(&(5145, 1)),
+        point.skill_list.contains(&(87070, 1)),
         "the skillList row survives alongside the parameter"
     );
 }

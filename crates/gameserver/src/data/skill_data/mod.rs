@@ -1276,7 +1276,9 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         "OpUnlock" => Some(SkillCondition::Unlock),
         "OpTargetPc" => Some(SkillCondition::TargetPc),
         "OpCallPc" => Some(SkillCondition::CallPc),
-        "CanTransform" => Some(SkillCondition::CanTransform),
+        "CanTransform" => Some(SkillCondition::CanTransform {
+            transform_id: num("transformId").unwrap_or(-1),
+        }),
         "CanUntransform" => Some(SkillCondition::CanUntransform),
         "CanSummon" => Some(SkillCondition::CanSummon),
         "CanSummonPet" => Some(SkillCondition::CanSummonPet),

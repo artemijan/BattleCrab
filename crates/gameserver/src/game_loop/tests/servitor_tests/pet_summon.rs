@@ -458,24 +458,24 @@ fn unsummoning_a_pet_refuses_in_combat_and_otherwise_stores_it() {
 // ---------------------------------------------------------------------------
 
 /// **The pet system's way in.** Every pet collar on this dist declares
-/// `handler="SummonItems"` — the Wolf Collar included — and that name used to
+/// `handler="SummonItems"` — the Wolf Necklace included — and that name used to
 /// fall through `ItemHandler`'s match to `None`, so using a collar consumed the
 /// click and did nothing. Summoning worked in every test because the tests set
 /// `pending_pet_collar` by hand; no client could reach it.
 ///
 /// This drives the real path: a real collar item, the real `UseItem` dispatch,
-/// the real `Summon Pet` (2046) skill off the item's own `<skills>`.
+/// the real Summon Guardian (2046) skill off the item's own `<skills>`.
 #[test]
 fn using_a_collar_item_summons_the_pet() {
     let (mut world, _db, _l) = servitor_world();
     world.data.item_data = dist::items_owned();
     world.data.skill_data = dist::skills_owned();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
+    let collar = give_collar_item(&mut world, WOLF_NECKLACE);
 
     assert!(pet_of(&world, OWNER).is_none(), "no pet before the click");
     items::use_equipable_item(&mut world, CID, OWNER, collar);
-    // Summon Pet (2046) has `hitTime 5000`, so the effect lands 50 ticks out.
+    // Summon Guardian (2046) has `hitTime 1000`, so the effect lands 10 ticks out.
     advance_ticks(&mut world, 60);
 
     assert!(
@@ -492,7 +492,7 @@ fn a_second_collar_click_is_refused_while_a_pet_is_out() {
     world.data.item_data = dist::items_owned();
     world.data.skill_data = dist::skills_owned();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
+    let collar = give_collar_item(&mut world, WOLF_NECKLACE);
     items::use_equipable_item(&mut world, CID, OWNER, collar);
     advance_ticks(&mut world, 60);
     let first = pet_of(&world, OWNER).expect("summoned");
@@ -521,7 +521,7 @@ fn a_seated_player_cannot_use_a_collar() {
     world.data.item_data = dist::items_owned();
     world.data.skill_data = dist::skills_owned();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
+    let collar = give_collar_item(&mut world, WOLF_NECKLACE);
     world
         .objects
         .get_component_mut::<Player>(&OWNER)

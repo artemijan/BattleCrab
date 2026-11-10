@@ -1519,6 +1519,8 @@ pub mod sm_ids {
     pub const YOU_ALREADY_POLYMORPHED_AND_CANNOT_POLYMORPH_AGAIN: i16 = 2058;
     pub const YOU_CANNOT_TRANSFORM_WHILE_IN_THE_WATER: i16 = 2060;
     pub const YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_GUARDIAN: i16 = 2063;
+    /// `CanTransformSkillCondition`: a flying form east of `GRACIA_MAX_X`.
+    pub const YOU_CANNOT_TRANSFORM_IN_THIS_LOCATION: i16 = 7364;
     // Force/charges (G19): `FocusMomentum`/`GetMomentum`.
     pub const YOUR_FORCE_HAS_INCREASED_TO_LEVEL_S1: i16 = 323;
     pub const YOUR_FORCE_HAS_REACHED_MAXIMUM_CAPACITY: i16 = 324;

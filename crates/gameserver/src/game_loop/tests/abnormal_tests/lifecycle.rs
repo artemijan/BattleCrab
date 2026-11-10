@@ -157,31 +157,29 @@ fn a_caster_shrugs_off_an_abnormal_its_own_cast_resists() {
     );
 }
 
-/// **Anchor (1170) was doing half its job.** Its own description promises the
-/// body goes "completely rigid for 5 seconds **and** causes paralysis for 5
-/// seconds" — and that second half is an `<endEffects>` block firing
-/// `CallSkill(6091)` when the first stage comes off. Neither the `END` effect
-/// scope nor `CallSkill` existed, so the second stage never happened.
-///
-/// This is the last learnable gap G34's census had left, and it only surfaced
-/// because the S8 gate forced every residual entry to be *examined* rather
-/// than counted.
+/// `<endEffects>` is its own scope: Bone Cage (45338) fires
+/// `CallSkill(47571)` when it comes off. Before the `END` scope and
+/// `CallSkill` existed, a block like this was dropped whole.
 #[test]
-fn anchors_second_stage_fires_when_the_first_expires() {
+fn bone_cages_second_stage_is_its_end_effect() {
     let skills = dist::skills();
-    let anchor = skills.get(1170, 1).expect("Anchor");
+    let cage = skills.get(45338, 1).expect("Bone Cage");
     assert_eq!(
-        anchor.end_effects.len(),
+        cage.end_effects.len(),
         1,
         "the <endEffects> block is parsed, not dropped"
     );
     assert!(
         matches!(
-            anchor.end_effects[0],
-            SkillEffect::CallSkill { skill_id: 6091, .. }
+            cage.end_effects[0],
+            SkillEffect::CallSkill {
+                skill_id: 47571,
+                skill_level: 1,
+                ..
+            }
         ),
-        "and it calls Anchor's paralysis stage, got {:?}",
-        anchor.end_effects[0]
+        "and it calls the cage's next stage, got {:?}",
+        cage.end_effects[0]
     );
 }
 
@@ -223,8 +221,5 @@ fn an_end_effect_call_skill_lands_on_expiry() {
     // lands it once that has run out.
     assert!(!has(&world, 9461), "not before its hit time");
     advance_ticks(&mut world, crate::scheduler::ms_to_ticks(100));
-    assert!(
-        has(&world, 9461),
-        "and its expiry fired the second — the half Anchor was missing"
-    );
+    assert!(has(&world, 9461), "and its expiry fired the second");
 }

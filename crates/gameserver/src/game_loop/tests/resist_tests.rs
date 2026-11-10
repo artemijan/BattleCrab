@@ -460,14 +460,14 @@ fn only_the_resistable_trait_group_is_scaled() {
     );
 }
 
-/// The dist parse: Stun Resistance's real XML yields a `SHOCK` `DefenceTrait`
+/// The dist parse: Resilience's real XML yields a `SHOCK` `DefenceTrait`
 /// whose value is the percentage over 100, per level.
 #[test]
 fn stun_resistance_parses_its_per_level_percentages() {
     use crate::model::skill::traits::TraitType;
     let sd = dist::skills();
-    for (level, pct) in [(1, 0.15), (2, 0.20), (3, 0.30), (4, 0.40)] {
-        let s = sd.get(1259, level).expect("Stun Resistance");
+    for (level, pct) in [(1, 0.05), (2, 0.10), (3, 0.15), (4, 0.20)] {
+        let s = sd.get(1259, level).expect("Resilience");
         let traits = defence_traits(s).expect("a DefenceTrait effect");
         assert_eq!(traits.len(), 1);
         assert_eq!(traits[0].0, TraitType::Shock);
@@ -478,7 +478,7 @@ fn stun_resistance_parses_its_per_level_percentages() {
         );
     }
     // And a stun declares the matching trait, which is what pairs them.
-    let stun = sd.get(100, 1).expect("Stun Attack");
+    let stun = sd.get(452, 1).expect("Stun Stump");
     assert_eq!(stun.trait_type, TraitType::Shock);
 }
 

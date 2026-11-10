@@ -526,7 +526,13 @@ fn far_retarget_after_target_cancel_walks_into_range() {
         "MoveToPawn broadcast for the walk"
     );
 
-    advance_world(&mut world, 40);
+    // The walk ends and the 2 s cast starts; catch it before it finishes.
+    for _ in 0..60 {
+        if world.objects.has_component::<Casting>(&3001) {
+            break;
+        }
+        advance_world(&mut world, 1);
+    }
     let cast = world
         .objects
         .get_component::<Casting>(&3001)
@@ -585,9 +591,9 @@ fn queued_far_retarget_with_real_datapack_timings() {
     );
     drain(&mut a_rx);
 
-    // 2 s in: reuse (1.2 s) expired, cast (~4 s) still running. Select the far
-    // monster and click the same skill again.
-    advance_world(&mut world, 20);
+    // 1.5 s in: reuse (1 s) expired, cast (hitTime 2 s) still running. Select
+    // the far monster and click the same skill again.
+    advance_world(&mut world, 15);
     handle_action(&mut world, 1, &action_body(far, 0));
     drain(&mut a_rx);
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
@@ -628,7 +634,13 @@ fn queued_far_retarget_with_real_datapack_timings() {
         "MoveToPawn broadcast for the walk"
     );
 
-    advance_world(&mut world, 40);
+    // The walk ends and the 2 s cast starts; catch it before it finishes.
+    for _ in 0..60 {
+        if world.objects.has_component::<Casting>(&3001) {
+            break;
+        }
+        advance_world(&mut world, 1);
+    }
     let cast = world
         .objects
         .get_component::<Casting>(&3001)

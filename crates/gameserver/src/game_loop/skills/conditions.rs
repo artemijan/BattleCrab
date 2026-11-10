@@ -367,7 +367,9 @@ fn eval(
                 .and_then(|oid| helpers::level_of(world, oid))
                 .is_some_and(|lvl| lvl >= *min && lvl <= *max))
         }
-        skill::condition::SkillCondition::CanTransform => can_transform(world, caster),
+        skill::condition::SkillCondition::CanTransform { transform_id } => {
+            can_transform(world, caster, *transform_id)
+        }
         skill::condition::SkillCondition::CanSummon => ok(can_summon(world, caster)),
         skill::condition::SkillCondition::CanSummonPet => can_summon_pet(world, caster),
         // `caster.isPlayer() && !isSubClassActive()`.
@@ -971,13 +973,35 @@ fn is_clan_leader(world: &World, p: &Player) -> bool {
 /// `CanTransformSkillCondition`, in Java's own order. Each leg has its own
 /// message; the generic refusal follows it, which is the behaviour change from
 /// the inline block this replaces (that one sent only the specific message).
-fn can_transform(world: &World, caster: i32) -> Result<(), Refusal> {
+fn can_transform(world: &World, caster: i32, transform_id: i32) -> Result<(), Refusal> {
     let Some(p) = helpers::player(world, caster) else {
         return Err(Refusal(None));
     };
     // `isAlikeDead() || isCursedWeaponEquipped()` — silent.
     if helpers::is_dead(world, caster) || p.cursed_weapon_equipped_id != 0 {
         return Err(Refusal(None));
+    }
+    // The `transformId` template's own legs (an unknown id is Java's `null`).
+    if let Some(tf) = (transform_id > 0)
+        .then(|| world.data.transforms.get(transform_id))
+        .flatten()
+    {
+        let x = crate::game_loop::space::position::maybe_position(world, caster).map_or(0, |p| p.x);
+        if tf.flying && x > crate::game_loop::admin::transforms::GRACIA_MAX_X {
+            return Err(Refusal(Some(RefusalLine::Sm(
+                sm_ids::YOU_CANNOT_TRANSFORM_IN_THIS_LOCATION,
+            ))));
+        }
+        if tf.riding
+            && world
+                .data
+                .categories
+                .contains("VANGUARD_ALL_CLASS", p.class_id)
+        {
+            return Err(Refusal(Some(RefusalLine::Sm(
+                sm_ids::YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_GUARDIAN,
+            ))));
+        }
     }
     if p.sitting {
         return Err(Refusal(Some(RefusalLine::Sm(

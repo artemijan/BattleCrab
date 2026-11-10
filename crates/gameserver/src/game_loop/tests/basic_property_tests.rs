@@ -169,11 +169,11 @@ fn the_two_basic_property_terms_enter_the_formula_at_different_points() {
 /// `calcEffectSuccess`, precisely so a debuff you keep failing to land can't
 /// lock you out of it.
 ///
-/// Stun Attack (100): `<basicProperty>PHYSICAL`, `<abnormalType>STUN`,
+/// Stun Stump (452): `<basicProperty>PHYSICAL`, `<abnormalType>STUN`,
 /// `activateRate 50` — so the roll is live and `forced_rolls` decides it.
 #[test]
 fn a_landed_stun_accrues_and_a_resisted_one_does_not() {
-    const STUN_ATTACK: i32 = 100;
+    const STUN_STUMP: i32 = 452;
     let (mut world, ..) = test_world();
     world.data = dist::game_data_owned();
     add_test_npc(&mut world, MOB, 20001, "Monster", 20, 0, 0, 0);
@@ -181,8 +181,8 @@ fn a_landed_stun_accrues_and_a_resisted_one_does_not() {
     let skill = world
         .data
         .skill_data
-        .get(STUN_ATTACK, 1)
-        .expect("Stun Attack 1")
+        .get(STUN_STUMP, 1)
+        .expect("Stun Stump 1")
         .clone();
     assert_eq!(
         skill.basic_property,

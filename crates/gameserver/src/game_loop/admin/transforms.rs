@@ -40,7 +40,7 @@ use crate::network::server_packets::sm_ids;
 use crate::world::World;
 
 /// Java `World.GRACIA_MAX_X`: a flying transform is refused east of it.
-const GRACIA_MAX_X: i32 = -166168;
+pub(crate) const GRACIA_MAX_X: i32 = -166168;
 
 /// `AdminTransform.onCommand`.
 pub(super) fn admin_transform(world: &mut World, client_id: u32, gm: i32, full: &str) {

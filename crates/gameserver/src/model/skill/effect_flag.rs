@@ -79,8 +79,9 @@ pub const SILENT_MOVE: u32 = 1 << 10;
 pub const FAKE_DEATH: u32 = 1 << 11;
 /// `CONFUSED` — declared by `Confuse.getEffectFlags()`, but **unreachable
 /// on this dist**: `Confuse.isInstant()` is true, so the effect is never
-/// added to a `BuffInfo`'s effect list, and none of the five skills that
-/// carry it declares an `<abnormalTime>` for a buff to live in anyway.
+/// added to a `BuffInfo`'s effect list. Curse Discord 1163 does declare a
+/// 20 s `<abnormalTime>`, but `applyEffectScope` fires instant effects and
+/// adds only the continuous ones, so its buff lives with no effect in it.
 /// Java's two readers (`AttackableAI`'s "attack the effect's target rather
 /// than the most-hated" branch and `Creature.onActionRequest`'s player
 /// gate) therefore never fire. Folded for completeness with no consumer —

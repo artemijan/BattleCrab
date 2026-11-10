@@ -7,8 +7,8 @@ use super::*;
 /// the built `Player` folds only the surviving passives and its enter-world
 /// `UserInfo` is right the first time (the casting-speed-349 bug). A robe
 /// mystic delevelled to 4 has Weapon Mastery 2 (getLevel 14) fall outside the
-/// 9-level grace and drop to level 1, but keeps Spellcraft (getLevel 1), so
-/// casting speed stays 499.
+/// 9-level grace and drop to level 1, but keeps Spellcraft, so casting speed
+/// stays 366 (base 333 × WIT 20's 1.0 × Spellcraft's +10 % in a robe).
 #[test]
 fn delevel_filter_on_select_keeps_passive_stats() {
     const DIST: &str = crate::data::DIST_GAME;
@@ -31,7 +31,8 @@ fn delevel_filter_on_select_keeps_passive_stats() {
         paperdoll_row(1002, 425, 6),
         paperdoll_row(1003, 461, 11),
     ];
-    // Spellcraft (163, getLevel 1) + Magician's Movement (118, getLevel 1) +
+    // Spellcraft (163, in no Essence tree, so the delevel check never touches
+    // it) + Magician's Curiosity (118, getLevel 1) +
     // Weapon Mastery 2 (249, getLevel 14) that a level-4 delevel downgrades.
     chr.skills = vec![(163, 1, 0), (118, 1, 0), (249, 2, 0)];
 
@@ -53,7 +54,7 @@ fn delevel_filter_on_select_keeps_passive_stats() {
 
     // `from_char` on the corrected skills: Weapon Mastery at 1, Spellcraft
     // kept, so the casting-speed bonus is folded in and the first UserInfo is
-    // 499 (not 349).
+    // 366 (not the bare 333).
     let bundle = Player::from_char(&world.data, &chr);
     assert_eq!(
         bundle.skills.0.get(&249),
@@ -62,15 +63,15 @@ fn delevel_filter_on_select_keeps_passive_stats() {
     );
     assert!(bundle.skills.0.contains_key(&163), "Spellcraft survives");
     assert_eq!(
-        bundle.combat.m_atk_spd, 499,
+        bundle.combat.m_atk_spd, 366,
         "Spellcraft's casting-speed bonus intact"
     );
 }
 
 /// A live level-down (`check_player_skills`) downgrades a now-too-high passive
 /// and re-folds the stat block: Weapon Mastery 2 (249, getLevel 14, +m.atk)
-/// drops to level 1 at level 4, lowering m.atk, while Spellcraft (getLevel 1)
-/// stays and keeps casting speed at 499. Only passive skills move stats — step 4.
+/// drops to level 1 at level 4, lowering m.atk, while Spellcraft (in no tree)
+/// stays and keeps casting speed at 366. Only passive skills move stats — step 4.
 #[test]
 fn live_delevel_removes_passive_and_recomputes_stats() {
     const DIST: &str = crate::data::DIST_GAME;
@@ -93,7 +94,7 @@ fn live_delevel_removes_passive_and_recomputes_stats() {
         paperdoll_row(1002, 425, 6),
         paperdoll_row(1003, 461, 11),
     ];
-    // Spellcraft (163, getLevel 1) + Weapon Mastery 2 (249, getLevel 14, passive +m.atk).
+    // Spellcraft (163, in no tree) + Weapon Mastery 2 (249, getLevel 14, passive +m.atk).
     chr.skills = vec![(163, 1, 0), (249, 2, 0)];
     let bundle = Player::from_char(&world.data, &chr);
     let m_atk_with_mastery = bundle.combat.m_atk;
@@ -121,7 +122,7 @@ fn live_delevel_removes_passive_and_recomputes_stats() {
             .contains_key(&163),
         "Spellcraft kept"
     );
-    // Weapon Mastery 2's extra +m.atk is gone; Spellcraft's casting-speed bonus (499)
+    // Weapon Mastery 2's extra +m.atk is gone; Spellcraft's casting-speed bonus (366)
     // is now un-corrupted by 249 and correctly folded from the reduced book.
     assert!(
         pcs(&world, 4214).m_atk < m_atk_with_mastery,
@@ -129,7 +130,7 @@ fn live_delevel_removes_passive_and_recomputes_stats() {
     );
     assert_eq!(
         pcs(&world, 4214).m_atk_spd,
-        499,
+        366,
         "recompute re-folds only the surviving passives"
     );
 }

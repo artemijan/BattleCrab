@@ -52,17 +52,14 @@ fn an_immobilised_creature_can_still_act() {
     );
 }
 
-/// The carriers whose `BlockMove` sits in the ordinary `<effects>` block parse
-/// it, and keep the effects they already had.
-///
-/// **Vengeance 368 is deliberately absent.** Its `BlockMove` lives in
-/// `<selfEffects>` and so lands on the caster rather than the target — see
-/// `vengeance_block_move_loads_from_its_self_effect_scope` below.
+/// The carriers parse `BlockMove` and keep the effects they already had:
+/// Ultimate Defense 110 and Snipe 972. (On Essence no skill keeps its
+/// `BlockMove` in `<selfEffects>` — Vengeance 368 moved its stance buffs
+/// there and dropped the immobilise.)
 #[test]
 fn real_dist_block_move_skills_parse() {
     let skills = dist::skills_owned();
-    // Ultimate Defense 110, Snipe 313.
-    for id in [110, 313] {
+    for id in [110, 972] {
         let skill = skills
             .get(id, 1)
             .unwrap_or_else(|| panic!("skill {id} loads"));
@@ -84,35 +81,16 @@ fn real_dist_block_move_skills_parse() {
             "skill {id} keeps its other effects"
         );
     }
-}
-
-/// **Gap closed.** The `BlockMove` slice found that Vengeance 368's immobilise
-/// sat in `<selfEffects>`, a scope the parser did not read; the effect-scopes
-/// slice ported it. This test flipped from "still unread" to asserting the
-/// effect loads — into `self_effects`, not the general list, because it buffs
-/// the caster rather than the target.
-#[test]
-fn vengeance_block_move_loads_from_its_self_effect_scope() {
-    let skills = dist::skills_owned();
-    let vengeance = skills.get(368, 1).expect("Vengeance loads");
+    // Ultimate Defense's `BlockMove` is `fromLevel="1" toLevel="2"`: level 3
+    // stands its ground without being rooted.
     assert!(
-        vengeance
-            .self_effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::BlockMove)),
-        "now read from <selfEffects>: {:?}",
-        vengeance.self_effects
-    );
-    assert!(
-        !vengeance
+        !skills
+            .get(110, 3)
+            .expect("Ultimate Defense 3")
             .effects
             .iter()
             .any(|e| matches!(e, SkillEffect::BlockMove)),
-        "and not merged into the general list, which would apply it to the target"
-    );
-    assert!(
-        vengeance.effects.len() >= 3,
-        "its ordinary <effects> still load"
+        "level 3 drops the BlockMove"
     );
 }
 

@@ -228,9 +228,10 @@ fn souls_decay_after_ten_minutes_and_a_gain_restarts_the_clock() {
     assert_eq!(souls(&world, 5606), 0);
 }
 
-/// `FocusMaxMomentum`: charges straight to `MAX_MOMENTUM` (Sonic Mastery 992
-/// level 3 → 3 while a sword is equipped), with SM 323. Bare-handed the
-/// passive's `EquipWeapon` condition is off, so `MAX_MOMENTUM` is 0.
+/// `FocusMaxMomentum`: charges straight to `MAX_MOMENTUM`, read with base 1
+/// (Sonic Mastery 992 level 3 → 1 + 3 = 4 while a sword is equipped), with
+/// SM 323. Bare-handed the passive's `EquipWeapon` condition is off, so only
+/// the base 1 is left.
 #[test]
 fn focus_max_momentum_fills_to_max_momentum() {
     let (mut world, ..) = test_world();
@@ -238,33 +239,48 @@ fn focus_max_momentum_fills_to_max_momentum() {
     let mut rx = ingame_player_access(&mut world, 1, 5607, 0);
     learn(&mut world, 5607, &[(992, 3)]);
     effects::focus_max_momentum(&mut world, 5607);
-    assert_eq!(charges(&world, 5607), 0, "bare-handed: no MAX_MOMENTUM");
+    assert_eq!(charges(&world, 5607), 1, "bare-handed: the base 1 alone");
 
     arm(&mut world, 5607, 2);
     passive_skills::refresh_conditioned_passives(&mut world, 5607);
     drain(&mut rx);
 
     effects::focus_max_momentum(&mut world, 5607);
-    assert_eq!(charges(&world, 5607), 3);
+    assert_eq!(charges(&world, 5607), 4);
     assert!(has_system_message(
         &drain(&mut rx),
         server_packets::sm_ids::YOUR_FORCE_HAS_INCREASED_TO_LEVEL_S1
     ));
 }
 
-/// Momentum Charge (10280): a toggle whose `GetMomentum` adds a charge every
-/// 15 ticks on its own period — not the 5-tick `DamOverTime` one beside it.
+/// A toggle whose `GetMomentum` adds a charge every 15 ticks on its own
+/// period. No skill on this dist carries `GetMomentum` (Momentum Charge 10280
+/// is gone), so the toggle is built here.
 #[test]
 fn momentum_charge_gains_force_on_its_own_period() {
     let (mut world, ..) = test_world();
     world.data = dist::game_data_owned();
     let _rx = ingame_player_access(&mut world, 1, 5608, 0);
     arm(&mut world, 5608, 2);
-    learn(&mut world, 5608, &[(992, 8), (10280, 1)]);
+    world
+        .data
+        .skill_data
+        .insert_for_test(crate::model::skill::Skill {
+            id: 910_280,
+            level: 1,
+            name: "Test Momentum Charge".into(),
+            operate_type: crate::model::skill::target::OperateType::Toggle,
+            target_type: crate::model::skill::target::TargetType::None_,
+            abnormal_type: "TEST_MOMENTUM".into(),
+            effects: vec![crate::model::skill::effects::SkillEffect::GetMomentum { ticks: 15 }],
+            ..Default::default()
+        });
+    learn(&mut world, 5608, &[(992, 8), (910_280, 1)]);
+    passive_skills::refresh_conditioned_passives(&mut world, 5608);
     fill_vitals(&mut world, 5608);
     let period = effects::dot_interval_ticks(15, world.cfg.character.effect_tick_ratio_ms);
 
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(10280, false));
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(910_280, false));
     advance_world(&mut world, period - 1);
     assert_eq!(charges(&world, 5608), 0, "not before the first period");
     advance_world(&mut world, 1);

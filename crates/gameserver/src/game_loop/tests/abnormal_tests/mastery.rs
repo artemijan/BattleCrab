@@ -96,16 +96,17 @@ fn skill_mastery_collapses_the_cooldown_and_reads_the_right_base_stat() {
 /// if (activateRate == -1) return true;
 /// ```
 ///
-/// Three learnable skills on this dist sit in the gap an `isBad()` gate opens,
+/// Three skills on this dist sit in the gap an `isBad()` gate opens,
 /// and the first assertion pins them **off the real dist** so the fixture below
 /// can't drift away from what it is modelling.
 #[test]
 fn a_continuous_skill_rolls_to_land_even_when_its_effect_point_is_not_negative() {
     // Veil is a mesmerize (`isDebuff`, trait DERANGEMENT) that declares no
-    // `<effectPoint>` at all; the two heals declare a positive one. All three
-    // carry an `activateRate`, so all three roll in Java.
+    // `<effectPoint>` at all; Divine Healer Group Heal (700) and Restoration
+    // (1487) declare a positive one. All three carry an `activateRate`, so
+    // all three roll in Java.
     let skills = dist::skills();
-    for (id, rate) in [(106, 70), (1217, 0), (1219, 0)] {
+    for (id, rate) in [(106, 70), (700, 0), (1487, 0)] {
         let skill = skills
             .get(id, 1)
             .unwrap_or_else(|| panic!("skill {id} on the dist"));

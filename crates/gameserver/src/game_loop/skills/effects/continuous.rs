@@ -111,6 +111,7 @@ pub(crate) fn apply_continuous_effects(
                 | SkillEffect::CallSkillOnActionTime { .. }
                 | SkillEffect::Synergy { .. }
                 | SkillEffect::SkillTurningOverTime { .. }
+                | SkillEffect::GetMomentum { .. }
         )
     });
     // Blessing of Protection, DefenceTrait (Mental Shield / Resist Shock) and
