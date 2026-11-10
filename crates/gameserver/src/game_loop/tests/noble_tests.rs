@@ -115,12 +115,7 @@ fn nobless_is_written_to_the_save() {
 fn real_dist_noble_tree_has_the_expected_skills() {
     let trees = dist::skill_trees();
     let noble = trees.noble_skills();
-    assert_eq!(noble.len(), 8, "nobleSkillTree.xml ships 8 skills");
-    // Noblesse Blessing (1323) and Build Advanced Headquarters (326) are the
-    // two that other systems gate on.
-    assert!(noble.iter().any(|(id, _)| *id == 1323), "Noblesse Blessing");
-    assert!(
-        noble.iter().any(|(id, _)| *id == 326),
-        "Build Advanced Headquarters"
-    );
+    // Essence's nobleSkillTree.xml ships one skill: Build Advanced
+    // Headquarters (326), which the siege-HQ code gates on.
+    assert_eq!(noble, vec![(326, 1)], "nobleSkillTree.xml ships one skill");
 }

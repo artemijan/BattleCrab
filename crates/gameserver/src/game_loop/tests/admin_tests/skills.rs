@@ -378,8 +378,8 @@ fn admin_sethero_toggles_status_skills_and_aura() {
             .get_component::<SkillBook>(&7301)
             .unwrap()
             .0
-            .contains_key(&395),
-        "Heroic Miracle granted"
+            .contains_key(&53100),
+        "Heroic Miracle (53100, the whole hero tree) granted"
     );
 
     // //sethero again → hero off, skills removed.
@@ -396,7 +396,7 @@ fn admin_sethero_toggles_status_skills_and_aura() {
             .get_component::<SkillBook>(&7301)
             .unwrap()
             .0
-            .contains_key(&395),
+            .contains_key(&53100),
         "hero skill removed"
     );
 

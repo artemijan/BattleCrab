@@ -234,6 +234,12 @@ impl EnchantData {
         self.supports.get(&item_id)
     }
 
+    /// Essence's EnchantItemData.xml ships no `<support>`; tests add one.
+    #[cfg(test)]
+    pub fn insert_support_for_test(&mut self, support: EnchantSupport) {
+        self.supports.insert(support.id, support);
+    }
+
     /// Resolve the named rate group for an item under a scroll group
     /// (Java `EnchantItemGroupsData.getItemGroup`), then read its chance for
     /// `current_enchant`. Returns `None` when the scroll group is unknown or no

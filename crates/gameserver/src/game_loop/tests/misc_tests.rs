@@ -17,7 +17,7 @@ fn link_bypass_serves_whitelisted_html_only() {
         .iter()
         .find_map(|p| decode_npc_html(p))
         .expect("html window");
-    assert!(html.contains("Dualsword"), "served the real page: {html}");
+    assert!(html.contains("dual swords"), "served the real page: {html}");
 
     // Non-whitelisted page: empty html window, not the file.
     handle_request_bypass_to_server(&mut world, 1, &bypass_body("Link merchant/30001.htm"));

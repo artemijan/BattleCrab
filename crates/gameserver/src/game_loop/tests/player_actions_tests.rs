@@ -234,9 +234,9 @@ fn the_real_action_data_binds_the_emote_and_gait_rows() {
     assert_eq!(hello.handler, "SocialAction");
     assert_eq!(hello.option, SOCIAL_HELLO, "/socialhello");
 
-    // All 20 emote rows are present, and every option is one the handler has an
-    // arm for — the three couple socials included, which are matched and
-    // deliberately dropped rather than left to the unknown-option warn.
+    // Essence ships nine emote rows, and every option is one the handler has an
+    // arm for — the couple social included, which is matched and deliberately
+    // dropped rather than left to the unknown-option warn.
     let socials: Vec<i32> = data
         .action_ids()
         .iter()
@@ -244,7 +244,11 @@ fn the_real_action_data_binds_the_emote_and_gait_rows() {
         .filter(|r| r.handler == "SocialAction")
         .map(|r| r.option)
         .collect();
-    assert_eq!(socials.len(), 20, "the dist's emote rows");
+    assert_eq!(
+        socials,
+        vec![2, 7, 12, 16, 17, 18, 28, 29, 30],
+        "the dist's emote rows"
+    );
     assert!(
         socials.iter().all(|o| matches!(o, 2..=18 | 28 | 29 | 30)),
         "an option outside the handler's arms would warn instead of playing: {socials:?}"
@@ -561,22 +565,26 @@ fn signs_follow_party_membership_in_and_out() {
     );
 }
 
-/// The eight rows the two handlers stand on, read from the shipped file: four
-/// `TacticalSignUse` options and four `TacticalSignTarget`, numbered 1..=4.
+/// Essence's ActionData.xml binds no tactical-sign row: Java still registers
+/// the `TacticalSignUse` / `TacticalSignTarget` handlers, but no action id
+/// reaches them. Kept from Java — the handlers stay, unbound.
 #[test]
-fn the_real_action_data_binds_all_eight_tactical_rows() {
+fn the_real_action_data_binds_no_tactical_row() {
     let data = ActionData::load_from(DIST);
 
-    for (id, option) in (78..=81).zip(1..=4) {
-        let row = data.row(id).unwrap_or_else(|| panic!("id {id} ships"));
-        assert_eq!(row.handler, "TacticalSignUse", "id {id}");
-        assert_eq!(row.option, option, "id {id} is /tacticalsign{option}");
-    }
-    for (id, option) in (82..=85).zip(1..=4) {
-        let row = data.row(id).unwrap_or_else(|| panic!("id {id} ships"));
-        assert_eq!(row.handler, "TacticalSignTarget", "id {id}");
-        assert_eq!(row.option, option, "id {id} is /targettacticalsign{option}");
-    }
+    let tactical: Vec<i32> = data
+        .action_ids()
+        .iter()
+        .filter(|id| {
+            data.row(**id)
+                .is_some_and(|r| r.handler.starts_with("TacticalSign"))
+        })
+        .copied()
+        .collect();
+    assert!(
+        tactical.is_empty(),
+        "no row binds a tactical sign: {tactical:?}"
+    );
 }
 
 // ---------------------------------------------------------------------------

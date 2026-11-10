@@ -7636,6 +7636,44 @@ re-runs the census line it closes):
      - Next: 10g-9, the remaining red `game_loop` modules (npc_path and the
        geo tests stay red per D5; others_scripts, community_board,
        shop_stock, premium_rates, cruma, clan_hall, admin, …).
+   - 10g-9. Done (E13.10g-9, 2026-11-10). The remaining red `game_loop`
+     modules (suite 51 → 12: e2e_create, the D5 geodata tests, and two load
+     flakes — Ignis and the Ruip door, both green alone).
+     - Gap closed: drop and spoil counts are `(long) (Rnd.get(min, max) *
+       rate)` as in Java (Salvation too), truncated; the port rounded and
+       floored at 1.
+     - Kept from Java, now pinned: a support-item success adds the support's
+       step and then the extra level (+4 → +6); `CastleWarehouse` resets the
+       Blood Alliance counter though Essence ships no 9911 template; the
+       `TacticalSign*` handlers are registered but no ActionData row binds
+       them; `NoRandomActivity` is registered but no spawn template uses it.
+     - Re-based on Essence data: Warlord 3 gains Vortex 36 and Warrior's Shock
+       Mastery 100 through the complete tree; the henna setclass test loads
+       the categories; the noble tree ships 326 alone; the hero tree is
+       Heroic Miracle 53100; Routes.xml ships FPC_Giran_Evi (26 nodes); nine
+       emote rows; Roxxy's `showTeleportList`; Galladucci 3009701–04 and
+       Alexandria 3009801; the fishing manual; 46 clan halls; Cruma as Java
+       ships it (Carsus 2nd + 3rd floor), and its entry leaves
+       CUSTOM_DIST_DEVIATIONS.md; the board's 600012 list, a synthetic
+       reputation list, and `CommunityPremiumSystem` (False on Essence);
+       Agathion Virgo / Capricorn; Sayha's Holy Water 49757 as the
+       `ex_immediate_effect` item; Essence rolls no level gap before the drop
+       chance; `Script` bypasses for the castle consoles and the newbie
+       guide; 105 day/night templates, 210 phase groups, 221 script-owned
+       groups; Katerina's priceless HP Potion 91912, Black's 1829 shelf, a
+       synthetic `CASTLE_GUARD` list, and the 53-byte Essence item block; the
+       dashboard catalog's Dagger 10 and Ancient Crown 3468; Dire Wyrm 22109
+       for the finalized NPC stats; Tower Officer 18004 and Lector 30001 for
+       the friendly/follow NPCs; ~9830 regen templates; 42 raid-point NPCs.
+     - Found for 10h: the `SKIP(census)` sites were censused on the Interlude
+       dist. Essence has 36 chance multisells, 3 lists with enchanted
+       ingredients and a `-200` product (600024); all three are skipped in
+       `multisell.rs`. The CUSTOM_DIST_DEVIATIONS behaviours (Advanced HQ
+       half damage, `StrictDelevelSkillRemoval`, the accessory over-enchant
+       ceiling, the HtmCache override) are still in the code.
+     - Next: 10h — re-census all 28 `SKIP(census)` sites against the Essence
+       dist and port what is now reachable (multisell first); remove the
+       CUSTOM_DIST_DEVIATIONS behaviours to Java's.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

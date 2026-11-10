@@ -60,8 +60,10 @@ fn opened_list(pkts: &[Vec<u8>]) -> Option<i32> {
 fn the_giran_luxury_shop_buttons_open_their_exchange_windows() {
     for (npc_id, command, expected) in [
         (GALLADUCCI_ID, "Multisell 3009701", 3009701),
+        (GALLADUCCI_ID, "Multisell 3009702", 3009702),
+        (GALLADUCCI_ID, "Multisell 3009703", 3009703),
+        (GALLADUCCI_ID, "Multisell 3009704", 3009704),
         (ALEXANDRIA_ID, "Multisell 3009801", 3009801),
-        (ALEXANDRIA_ID, "Multisell 3009802", 3009802),
     ] {
         let (mut world, _db_rx, mut rx) = shop_world(npc_id);
         handle_request_bypass_to_server(
@@ -151,7 +153,7 @@ fn an_npc_scoped_link_serves_the_whitelisted_page() {
         .find_map(|p| decode_npc_html(p))
         .expect("the link page is sent");
     assert!(
-        html.contains("Fishing Manual"),
+        html.contains("Fishing Tutorial Guide"),
         "served the requested page, got: {html}"
     );
     assert!(

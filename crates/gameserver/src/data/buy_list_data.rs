@@ -49,7 +49,7 @@ pub struct Product {
     pub max_count: i64,
     /// `restock_delay` converted from minutes to ms, like Java's constructor.
     /// -60000 when undeclared, which is unreachable: every one of this dist's
-    /// 1928 limited-stock lines declares one.
+    /// 1323 limited-stock lines declares one.
     pub restock_delay_ms: i64,
 }
 

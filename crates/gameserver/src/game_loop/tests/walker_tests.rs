@@ -205,16 +205,16 @@ fn a_dead_walker_stops_permanently() {
     assert!(world.objects.get_component::<Movement>(&WALKER).is_none());
 }
 
-/// The real datapack: Knoriks 22857 spawned at knoriks_06's target point
-/// (146901, 116472, -3698) walks that 29-node cycle.
+/// The real datapack: Essence's Routes.xml ships one route, FPC_Giran_Evi —
+/// npc 80000 spawned at (83485, 147998, -3407) walks that 26-node cycle.
 #[test]
 fn real_dist_attaches_a_route_by_spawn_point() {
     let routes = RouteData::load_from(crate::data::DIST_GAME);
     let (_, r) = routes
-        .route_for_spawn(22857, (146901, 116472, -3698))
-        .expect("Knoriks walks from this point");
-    assert_eq!(r.name, "knoriks_06");
-    assert_eq!(r.nodes.len(), 29);
+        .route_for_spawn(80000, (83485, 147998, -3407))
+        .expect("Evi walks from this point");
+    assert_eq!(r.name, "FPC_Giran_Evi");
+    assert_eq!(r.nodes.len(), 26);
     assert_eq!(r.repeat_style, RepeatStyle::GoFirst);
 }
 

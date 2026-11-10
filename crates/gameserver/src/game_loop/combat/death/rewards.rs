@@ -1006,15 +1006,16 @@ fn drop_ctx(
 
 /// The amount half of `calculateGroupDrop`/`calculateUngroupedDrop`: a uniform
 /// pick across the line's `[min, max]` (a one-sided line skips the roll), scaled
-/// by whichever amount rate the caller assembled. Rounded, then floored at 1, so
-/// a rate small enough to round the count away still drops a single item.
+/// by whichever amount rate the caller assembled, then cast to `long` — Java's
+/// `(long) (Rnd.get(min, max) * rateAmount)` truncates, so a fractional rate
+/// rounds down (to 0 below 1, kept from Java).
 fn rolled_count(world: &mut World, drop: &DropHolder, rate_amount: f64) -> i64 {
     let base = if drop.max > drop.min {
         drop.min + world.roll((drop.max - drop.min + 1) as i32) as i64
     } else {
         drop.min
     };
-    ((base as f64) * rate_amount).round().max(1.0) as i64
+    ((base as f64) * rate_amount) as i64
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

@@ -9,12 +9,12 @@ use crate::model::clan_hall::{ClanHallGrade, ClanHallType};
 
 const DIST: &str = crate::data::DIST_GAME;
 
-/// **All 48 clan halls load, with their auction terms, agents and doors.**
+/// **All 46 clan halls load, with their auction terms, agents and doors.**
 /// Onyx Hall (id 27) is the fixture — a Gludin GRADE_B auctionable hall.
 #[test]
-fn all_forty_eight_clan_halls_load() {
+fn all_forty_six_clan_halls_load() {
     let halls = load_clan_halls(DIST);
-    assert_eq!(halls.len(), 48, "every clan hall parsed");
+    assert_eq!(halls.len(), 46, "every clan hall parsed");
 
     let onyx = halls.get(&27).expect("Onyx Hall (id 27)");
     assert_eq!(onyx.name, "Onyx Hall");
@@ -51,7 +51,7 @@ fn ownership_overlays_at_boot() {
         },
     );
 
-    assert_eq!(world.clan_halls.len(), 48, "the defs are in the world");
+    assert_eq!(world.clan_halls.len(), 46, "the defs are in the world");
     let onyx = world.clan_halls.get(&27).unwrap();
     assert_eq!(onyx.owner_id, 500, "clan 500 owns Onyx Hall");
     assert_eq!(onyx.paid_until, 1_700_000_000_000);

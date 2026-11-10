@@ -36,7 +36,7 @@ fn newbie_guide_first_talk_replaces_the_default_chat_window() {
         .expect("guide window");
     assert!(html.contains("Ask for an advice"), "advice entry: {html}");
     assert!(
-        html.contains("Quest NpcLocationInfo"),
+        html.contains("Script NpcLocationInfo"),
         "npc-location entry: {html}"
     );
     assert!(
@@ -44,7 +44,7 @@ fn newbie_guide_first_talk_replaces_the_default_chat_window() {
         "support-magic entry: {html}"
     );
     assert!(
-        html.contains("action=\"bypass -h Quest\">Quest"),
+        html.contains("action=\"bypass Script\">Quest"),
         "quest entry: {html}"
     );
     assert!(

@@ -349,8 +349,6 @@ fn the_real_datapack_parses_raid_points() {
     let with_points = (1..=30000)
         .filter(|id| npcs.get(*id).is_some_and(|t| t.raid_points > 0.0))
         .count();
-    assert!(
-        with_points > 100,
-        "expected many raid-point NPCs, got {with_points}"
-    );
+    // 42 templates on this dist declare `raidPoints` above zero.
+    assert_eq!(with_points, 42, "raid-point NPCs");
 }

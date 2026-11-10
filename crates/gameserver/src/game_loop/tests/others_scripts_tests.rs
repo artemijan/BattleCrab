@@ -191,7 +191,7 @@ fn castle_blacksmith_answers_only_the_castle_lord() {
     // A clanless passer-by is turned away.
     let html = talk_to_npc(&mut world, 1, &mut rx);
     assert!(
-        !html.is_empty() && !html.contains("Quest CastleBlacksmith"),
+        !html.is_empty() && !html.contains("Script CastleBlacksmith"),
         "the refusal page has no console buttons: {html}"
     );
 
@@ -199,7 +199,7 @@ fn castle_blacksmith_answers_only_the_castle_lord() {
     make_castle_lord(&mut world, 8810);
     let html = talk_to_npc(&mut world, 1, &mut rx);
     assert!(
-        html.contains("Quest CastleBlacksmith"),
+        html.contains("Script CastleBlacksmith"),
         "the lord sees the console: {html}"
     );
 }
@@ -378,7 +378,7 @@ fn mercenary_manager_needs_its_privilege() {
 
     let refused = talk_to_npc(&mut world, 1, &mut rx);
     assert!(
-        !refused.contains("Quest CastleMercenaryManager"),
+        !refused.contains("Script CastleMercenaryManager"),
         "no console without CS_MERCENARIES: {refused}"
     );
 
@@ -389,13 +389,15 @@ fn mercenary_manager_needs_its_privilege() {
         .clan_privs = CS_MERCENARIES;
     let allowed = talk_to_npc(&mut world, 1, &mut rx);
     assert!(
-        allowed.contains("Quest CastleMercenaryManager"),
+        allowed.contains("Script CastleMercenaryManager"),
         "the privilege opens the console: {allowed}"
     );
 }
 
 /// The warehouse keeper hands the castle's lord the Blood Alliances the clan
-/// earned defending it — once; the counter is reset with the payout.
+/// earned defending it — once; the counter is reset with the payout. Essence
+/// ships no Blood Alliance item (9911), so `giveItems` creates nothing while
+/// the counter is still spent (kept from Java).
 #[test]
 fn castle_warehouse_pays_out_blood_alliances_once() {
     const BLOOD_ALLIANCE: i32 = 9911;
@@ -425,8 +427,8 @@ fn castle_warehouse_pays_out_blood_alliances_once() {
             .get_component::<Inventory>(&8815)
             .map(|i| i.count_of(BLOOD_ALLIANCE))
             .unwrap_or(0),
-        2,
-        "both Blood Alliances handed over"
+        0,
+        "no 9911 template, so nothing is handed over"
     );
     assert_eq!(
         world.clans.get(&77).unwrap().blood_alliance_count,
@@ -446,7 +448,7 @@ fn castle_warehouse_pays_out_blood_alliances_once() {
             .get_component::<Inventory>(&8815)
             .map(|i| i.count_of(BLOOD_ALLIANCE))
             .unwrap_or(0),
-        2,
+        0,
         "no second payout"
     );
 }
@@ -803,18 +805,16 @@ fn the_dist_ships_day_night_templates_and_non_default_groups() {
         .iter()
         .filter(|t| t.ai.as_deref() == Some("DayNightSpawns"))
         .count();
-    assert_eq!(day_night, 50, "DayNightSpawns templates");
-    // Not 2 groups apiece: the Interlude map tiles ship their day and night
-    // halves in separate files (one group each), and Devil's Isle has a
-    // template with two `dayTime` groups. `manageSpawns` works per group, so
-    // both shapes are fine.
+    assert_eq!(day_night, 105, "DayNightSpawns templates");
+    // Two groups apiece: every Essence template carries one `dayTime` and one
+    // `nightTime` group.
     let phase_groups = spawns
         .spawns
         .iter()
         .flat_map(|t| &t.groups)
         .filter(|g| matches!(g.name.as_deref(), Some("dayTime") | Some("nightTime")))
         .count();
-    assert_eq!(phase_groups, 94, "dayTime + nightTime groups");
+    assert_eq!(phase_groups, 210, "dayTime + nightTime groups");
     let non_default = spawns
         .spawns
         .iter()
@@ -822,16 +822,17 @@ fn the_dist_ships_day_night_templates_and_non_default_groups() {
         .filter(|g| !g.spawn_by_default)
         .count();
     assert_eq!(
-        non_default, 95,
+        non_default, 221,
         "groups a script owns rather than the boot pass"
     );
+    // Java still registers `NoRandomActivity`, but no Essence template names
+    // it; the synthetic tests below cover the script.
     assert!(
-        spawns
+        !spawns
             .spawns
             .iter()
-            .any(|t| t.ai.as_deref() == Some("NoRandomActivity")
-                && t.parameters.get("disableRandomWalk").map(String::as_str) == Some("true")),
-        "the Chapel Guards template keeps its parameters"
+            .any(|t| t.ai.as_deref() == Some("NoRandomActivity")),
+        "no Essence spawn template uses NoRandomActivity"
     );
 }
 

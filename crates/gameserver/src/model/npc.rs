@@ -510,49 +510,41 @@ mod tests {
     }
 
     /// Regression for the NPC stat-parity fix: a retail mob's finalized stats
-    /// are its `<vitals>`/`<attack>` base run through the CON/MEN bonus *and*
-    /// its passive template skills (HP Increase, Strong P.Atk/Def, …), plus the
-    /// `npc_combat_stats` finalizer shapes (m.atk power, atk-speed DEX/WIT,
-    /// accuracy tier ladder). Values cross-checked against the Java Mobius
-    /// finalizers for NPC 22109 (level 74 Male Spiked Stakato); without the fix
-    /// each was the raw base (HP 2632, m.atk 697, p.def 512, atk-spd 253, …).
-    /// Loads real datapack data, so it's a touch slower than the synthetic
-    /// tests.
+    /// are its `<vitals>`/`<attack>` base run through the stat bonuses, the
+    /// level mod and its passive template skills, plus the `npc_combat_stats`
+    /// finalizer shapes. Values derived from the Essence Java finalizers for
+    /// NPC 22109 (level 45 Dire Wyrm, levelMod 1.34). Its template skills
+    /// (4408–4415) are all 0 % on this dist, so only the bonuses move it.
     #[test]
-    fn stakato_22109_finalized_stats_match_java() {
+    fn dire_wyrm_22109_finalized_stats_match_java() {
         let data = dist::game_data_owned();
         let t = data
             .npc_data
             .get(22109)
-            .expect("22109 Male Spiked Stakato in datapack");
+            .expect("22109 Dire Wyrm in datapack");
         let (combat, _speeds, max_hp, max_mp) = crate::model::npc_stats::npc_finalized_stats(
             &data,
             t,
             &crate::model::components::skills::Buffs::default(),
             crate::model::npc_stats::NpcStatMods::default(),
         );
-        // HP: 4× (skill 4408) × (2632 base × 1.58 CON bonus).
-        assert_eq!(max_hp as i32, 16635, "max HP");
-        // MP: 1× (skill 4409) × (1475 base × 1.22 MEN bonus).
-        assert_eq!(max_mp as i32, 1799, "max MP");
-        // p.atk: 773.8 base × 1.2 STR × 1.63 levelMod × 1.33 (skill 4410). The
-        // live client can read higher when the pack applies Clan Might etc.
-        assert_eq!(combat.p_atk as i32, 2013, "p.atk (unbuffed base)");
-        // m.atk: 528.4 base × (0.81 INT × 1.63 levelMod)^2.2072.
-        assert_eq!(combat.m_atk as i32, 975, "m.atk (power finalizer)");
-        // p.def: 314.7 base × 1.63 × 1.33 (4412) × 1.15 (4414 Heavy Armor Type).
-        assert_eq!(combat.p_def as i32, 784, "p.def");
-        // m.def: 230.3 base × MEN × 1.63 × 1.09 (4789 NPC High Level).
-        assert_eq!(combat.m_def as i32, 499, "m.def");
-        // atk-spd: 253 base × 1.1 DEX bonus.
+        // HP: 1248.74 base × 1.58 CON(43).
+        assert_eq!(max_hp as i32, 1973, "max HP");
+        // MP: 610.8 base × 1.22 MEN(20).
+        assert_eq!(max_mp as i32, 745, "max MP");
+        // p.atk: 234.898 base × 1.2 STR(40) × 1.34 levelMod.
+        assert_eq!(combat.p_atk as i32, 377, "p.atk");
+        // m.atk: 160.405 base × (0.81 INT(21) × 1.34)^2.2072.
+        assert_eq!(combat.m_atk as i32, 192, "m.atk (power finalizer)");
+        // p.def: 177.787 base × 1.34.
+        assert_eq!(combat.p_def as i32, 238, "p.def");
+        // m.def: 130.097 base × 1.22 MEN × 1.34.
+        assert_eq!(combat.m_def as i32, 212, "m.def");
+        // atk-spd: 253 base × 1.1 DEX(30).
         assert_eq!(combat.p_atk_spd, 278, "p.atk speed (DEX bonus)");
-        // accuracy: sqrt(30)·5 + 74 + (74-69) high-level tier bonus.
-        assert_eq!(combat.accuracy, 106, "accuracy (level tier ladder)");
-        // evasion: [sqrt(30)·5 + 74 + (74-69)+2 NPC tier] − 10 (4414 Heavy Armor
-        // Type) + 3 (4789) = 101. Distinct tier ladder from accuracy.
-        assert_eq!(
-            combat.evasion, 101,
-            "evasion (NPC tier + EvasionRate skills)"
-        );
+        // Essence `PAccuracyFinalizer`/`PEvasionRateFinalizer`: the template
+        // base (none for an NPC) plus the 0 % skill rows.
+        assert_eq!(combat.accuracy, 0, "accuracy");
+        assert_eq!(combat.evasion, 0, "evasion");
     }
 }

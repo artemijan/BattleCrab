@@ -608,8 +608,8 @@ fn admin_setclass_changes_class() {
 
 /// `//setclass` to an advanced class recalculates the skill set: with
 /// `AutoLearnSkills`, the target gains the new class's reachable skills —
-/// including ancestor-tier and common (Expertise) skills through the complete
-/// class tree — not just the base-class ones.
+/// including ancestor-tier skills (Warrior's Shock Mastery) through the
+/// complete class tree — not just the base-class ones.
 #[test]
 fn admin_setclass_grants_advanced_class_skills() {
     let (mut world, ..) = admin_world();
@@ -627,10 +627,10 @@ fn admin_setclass_grants_advanced_class_skills() {
     let p = world.objects.get_component::<Player>(&8703).unwrap();
     assert_eq!(p.class_id, 3);
     let book = world.objects.get_component::<SkillBook>(&8703).unwrap();
-    assert!(book.0.contains_key(&36), "gained Warlord's Whirlwind (36)");
+    assert!(book.0.contains_key(&36), "gained Warlord's Vortex (36)");
     assert!(
-        book.0.contains_key(&239),
-        "gained common Expertise (239) via the complete tree"
+        book.0.contains_key(&100),
+        "gained Warrior's Shock Mastery (100) via the complete tree"
     );
 }
 
@@ -801,6 +801,7 @@ fn setclass_drops_a_dye_the_new_class_cannot_wear() {
     use model::components::skills::HennaSlots;
     let (mut world, ..) = admin_world();
     world.data.hennas = crate::data::HennaData::load_from(crate::data::DIST_GAME);
+    world.data.categories = crate::data::CategoryData::load_from(crate::data::DIST_GAME);
     world.data.player_templates = dist::player_templates_owned();
     let _rx = ingame_player_access(&mut world, 1, 7140, 100);
 

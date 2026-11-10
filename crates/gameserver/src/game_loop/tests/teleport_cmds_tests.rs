@@ -646,7 +646,7 @@ fn town_gatekeeper_is_not_on_castle_ground() {
         "no castle refusal for a town gatekeeper: {page}"
     );
     assert!(
-        page.contains("showTeleports"),
+        page.contains("showTeleportList"),
         "she offers the teleport menu: {page}"
     );
 

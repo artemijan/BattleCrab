@@ -1019,8 +1019,8 @@ fn agathions_need_an_open_slot_and_unequip_by_their_first() {
     use crate::model::inventory::PaperdollSlot;
     use crate::model::stats::Stat;
 
-    // Libra Agathion Charm, two of its stages.
-    const CHARMS: [i32; 2] = [28800, 28801];
+    // Agathion Virgo and Agathion Capricorn.
+    const CHARMS: [i32; 2] = [48048, 48049];
     let (mut world, ..) = test_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4800_0000..0x4800_0200;

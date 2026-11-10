@@ -12,18 +12,17 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::commerce::shop;
 use crate::scheduler::ScheduledTask;
 
-/// Gludin's Cooper — sells raw materials, every line without a `price`.
-const COOPER: i32 = 30829;
-const COOPER_LIST: i32 = 3082900;
-/// `Iron Canine`, reference price 7000, non-stackable.
-const IRON_CANINE: i32 = 2505;
+/// Gludio's Katerina — a grocer list where every line lacks a `price`.
+const KATERINA: i32 = 30004;
+const KATERINA_LIST: i32 = 3000401;
+/// `HP Potion`, reference price 30.
+const HP_POTION: i32 = 91912;
 
-/// Black, the Devastated Castle clan-hall manager. Three products, two of
-/// them limited stock.
+/// Black, the Devastated Castle clan-hall manager. One product, limited stock.
 const HALL_MANAGER: i32 = 35384;
 const HALL_LIST: i32 = 3538400;
-/// `Scroll of Escape: Clan Hall` — `count="5" restock_delay="60"`, stackable,
-/// reference price 500 and no declared price.
+/// `Scroll of Escape: Clan Hall` — `price="550" count="5" restock_delay="60"`,
+/// stackable.
 const HALL_SOE: i32 = 1829;
 const HALL_SOE_STOCK: i64 = 5;
 /// 60 minutes at ten ticks a second.
@@ -68,23 +67,18 @@ fn restock_tasks(world: &World) -> Vec<ScheduledTask> {
 ///
 /// Java resolves this in `Product`'s constructor, not in the parser, so it is
 /// easy to read `BuyListData.parseDocument` and conclude a bare `<item
-/// id="2505" />` has no price. 3079 of the 8198 product lines on this dist's
-/// npc-served lists are bare, so treating -1 as "unbuyable" empties 38 % of
-/// the shelves — Cooper among them.
+/// id="91912" />` has no price. Every grocer list on this dist is bare, so
+/// treating -1 as "unbuyable" empties them — Katerina's among them.
 #[test]
 fn a_line_with_no_declared_price_sells_at_the_reference_price() {
-    let (mut world, _db, _rx) = dist_shop_world(COOPER);
+    let (mut world, _db, _rx) = dist_shop_world(KATERINA);
     let before = adena_of(&world, 3001);
 
-    shop::handle_request_buy_item(&mut world, 1, &buy_body(COOPER_LIST, &[(IRON_CANINE, 1)]));
+    shop::handle_request_buy_item(&mut world, 1, &buy_body(KATERINA_LIST, &[(HP_POTION, 1)]));
 
-    assert_eq!(count_of_item(&world, 3001, IRON_CANINE), 1, "delivered");
-    // 7000 reference price + the list's `baseTax="20"`.
-    assert_eq!(
-        before - adena_of(&world, 3001),
-        8400,
-        "reference price + 20%"
-    );
+    assert_eq!(count_of_item(&world, 3001, HP_POTION), 1, "delivered");
+    // The 30 reference price; the list declares no `baseTax`.
+    assert_eq!(before - adena_of(&world, 3001), 30, "reference price");
 }
 
 /// **A limited product sells down to nothing, and the empty shelf disappears
@@ -121,11 +115,15 @@ fn a_limited_product_sells_out_and_leaves_the_buy_window() {
         !offered.iter().any(|&(id, _)| id == HALL_SOE),
         "the sold-out product is not offered, got {offered:?}"
     );
-    // The Pledge Shield on the same list is unlimited and still there — and
-    // reads as quantity 0, which is what `getCount()` returns for it.
+    // An unlimited line reads as quantity 0, which is what `getCount()`
+    // returns for it: Katerina's HP Potion.
+    let (mut world, _db, mut rx) = dist_shop_world(KATERINA);
+    drain(&mut rx);
+    shop::show_buy_window(&mut world, 1, 3001, NPC_OID, KATERINA_LIST);
+    let offered = buy_tab(&drain(&mut rx)).expect("a buy tab went out");
     assert!(
-        offered.contains(&(6902, 0)),
-        "the unlimited line is still offered, got {offered:?}"
+        offered.contains(&(HP_POTION, 0)),
+        "the unlimited line is offered at quantity 0, got {offered:?}"
     );
 }
 
@@ -133,9 +131,11 @@ fn a_limited_product_sells_out_and_leaves_the_buy_window() {
 /// parsed rather than scanned for — the sell tab that follows it lists what
 /// the player is holding, so a byte scan finds the item either way.
 fn buy_tab(packets: &[Vec<u8>]) -> Option<Vec<(i32, i64)>> {
-    /// mask, oid, id, T1, count, type2, ct1, equipped, bodypart, enchant,
-    /// ct2, mana, time, available, the two protocol-140 bytes, price.
-    const PRODUCT_LEN: usize = 1 + 4 + 4 + 1 + 8 + 1 + 1 + 2 + 8 + 1 + 1 + 4 + 4 + 1 + 2 + 8;
+    /// Java `AbstractItemPacket.writeItem`: mask (short), oid, id, T1, count,
+    /// type2, ct1, equipped, bodypart, enchant (short), mana, the
+    /// protocol-270 byte, time, available, the protocol-140 lock short, then
+    /// the price.
+    const PRODUCT_LEN: usize = 2 + 4 + 4 + 1 + 8 + 1 + 1 + 2 + 8 + 2 + 4 + 1 + 4 + 1 + 2 + 8;
     /// 0xFE, 0x00B8, type, money, list id, slots, entry count.
     const HEADER_LEN: usize = 1 + 2 + 4 + 8 + 4 + 4 + 2;
     let i32_at = |p: &[u8], o: usize| i32::from_le_bytes(p[o..o + 4].try_into().unwrap());
@@ -157,8 +157,8 @@ fn buy_tab(packets: &[Vec<u8>]) -> Option<Vec<(i32, i64)>> {
             .map(|i| {
                 let at = HEADER_LEN + i * PRODUCT_LEN;
                 (
-                    i32_at(p, at + 5),
-                    i64::from_le_bytes(p[at + 10..at + 18].try_into().unwrap()),
+                    i32_at(p, at + 6),
+                    i64::from_le_bytes(p[at + 11..at + 19].try_into().unwrap()),
                 )
             })
             .collect(),
@@ -294,8 +294,9 @@ fn boot_skips_a_row_that_is_already_full() {
     assert!(restock_tasks(&world).is_empty());
 }
 
-/// Gludio's mercenary manager Greenspan and one of his posting tickets — the
-/// only items on this dist with `etcitem_type="CASTLE_GUARD"`.
+/// Gludio's mercenary manager Greenspan and a posting ticket — an
+/// `etcitem_type="CASTLE_GUARD"` item, reference price 20000. No Essence buy
+/// list sells one, so the test adds the list.
 const MERC_MANAGER: i32 = 35102;
 const MERC_LIST: i32 = 351021;
 const MERC_TICKET: i32 = 3960;
@@ -310,6 +311,20 @@ const MERC_TICKET: i32 = 3960;
 #[test]
 fn the_siege_guard_rate_scales_only_castle_guard_items() {
     let (mut world, _db, _rx) = dist_shop_world(MERC_MANAGER);
+    world
+        .data
+        .buy_lists
+        .insert_for_test(crate::data::buy_list_data::BuyList {
+            list_id: MERC_LIST,
+            npcs: vec![MERC_MANAGER],
+            products: vec![crate::data::buy_list_data::Product {
+                item_id: MERC_TICKET,
+                price: 20_000,
+                base_tax: 0,
+                max_count: -1,
+                restock_delay_ms: -60_000,
+            }],
+        });
     world.cfg.rates.rate_siege_guards_price = 3.0;
     let before = adena_of(&world, 3001);
 
@@ -317,18 +332,18 @@ fn the_siege_guard_rate_scales_only_castle_guard_items() {
     assert_eq!(count_of_item(&world, 3001, MERC_TICKET), 1);
     assert_eq!(
         before - adena_of(&world, 3001),
-        150_000,
-        "50 000 × 3, and this list declares no baseTax"
+        60_000,
+        "20 000 × 3, and this list declares no baseTax"
     );
 
     // A plain item on a plain list is untouched by the same rate.
-    let (mut world, _db, _rx) = dist_shop_world(COOPER);
+    let (mut world, _db, _rx) = dist_shop_world(KATERINA);
     world.cfg.rates.rate_siege_guards_price = 3.0;
     let before = adena_of(&world, 3001);
-    shop::handle_request_buy_item(&mut world, 1, &buy_body(COOPER_LIST, &[(IRON_CANINE, 1)]));
+    shop::handle_request_buy_item(&mut world, 1, &buy_body(KATERINA_LIST, &[(HP_POTION, 1)]));
     assert_eq!(
         before - adena_of(&world, 3001),
-        8400,
-        "still 7000 + 20% — not a CASTLE_GUARD item"
+        30,
+        "still 30 — not a CASTLE_GUARD item"
     );
 }

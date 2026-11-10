@@ -833,8 +833,8 @@ fn herbs_decay_on_their_own_shorter_clock() {
     world.id_pool = 0x4000_0000..0x4000_0100;
     let _rx = ingame_player_access(&mut world, 1, 9300, 0);
 
-    // 8600 "Herb of Life" carries `ex_immediate_effect`; 57 adena does not.
-    let herb = spawn_ground_item(&mut world, 8600, 1, 0, 100, 200, 0, 0, DropSource::Npc);
+    // 49757 "Sayha's Holy Water" carries `ex_immediate_effect`; 57 adena does not.
+    let herb = spawn_ground_item(&mut world, 49757, 1, 0, 100, 200, 0, 0, DropSource::Npc);
     let coin = spawn_ground_item(&mut world, 57, 100, 0, 100, 200, 0, 0, DropSource::Npc);
 
     // Past 60 s: the herb is gone, the coin is not.
@@ -870,7 +870,7 @@ fn herbs_decay_even_with_the_ordinary_destroyer_off() {
     world.id_pool = 0x4000_0000..0x4000_0100;
     let _rx = ingame_player_access(&mut world, 1, 9300, 0);
 
-    let herb = spawn_ground_item(&mut world, 8600, 1, 0, 100, 200, 0, 0, DropSource::Npc);
+    let herb = spawn_ground_item(&mut world, 49757, 1, 0, 100, 200, 0, 0, DropSource::Npc);
     let coin = spawn_ground_item(&mut world, 57, 100, 0, 100, 200, 0, 0, DropSource::Npc);
     world.tick += 60 * 10 + 1;
     apply_due_tasks(&mut world);

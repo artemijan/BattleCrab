@@ -1,14 +1,17 @@
-//! `FriendlyNpcAI` and the NPC normal follow, on Labyrinth of Belis' real
-//! templates: the Infiltration Officer (19155, `FriendlyNpc`) and an
-//! Operative (22998, `Monster`).
+//! `FriendlyNpcAI` and the NPC normal follow, on real templates: the Tower
+//! (18004, the dist's only `FriendlyNpc`, `canMove="false"`) and a Gremlin
+//! (20001, `Monster`). The Tower cannot move, so Lector (30001, a merchant
+//! with no random walk) does the following.
 
 use super::*;
 use crate::game_loop::npc::ai::follow;
 use crate::model::components::space::NpcFollow;
 use crate::model::npc::{AggroList, NpcAi, NpcIntention};
 
-const OFFICER: i32 = 19155;
-const OPERATIVE: i32 = 22998;
+const OFFICER: i32 = 18004;
+const OPERATIVE: i32 = 20001;
+/// A template that can walk and does not wander, for the follow tests.
+const FOLLOWER: i32 = 30001;
 const PLAYER: i32 = 7201;
 const AT: (i32, i32, i32) = (-111782, 231892, -3178);
 
@@ -42,7 +45,7 @@ fn intention(world: &World, oid: i32) -> NpcIntention {
 #[test]
 fn a_following_npc_keeps_up_and_gives_up_past_3000() {
     let (mut world, _rx) = belis_npcs_world();
-    let officer = spawn(&mut world, OFFICER, 600);
+    let officer = spawn(&mut world, FOLLOWER, 600);
     follow::start_follow(&mut world, officer, PLAYER);
     game_loop::npc::ai::set_running(&mut world, officer);
     advance_world(&mut world, 100);
@@ -59,7 +62,7 @@ fn a_following_npc_keeps_up_and_gives_up_past_3000() {
 #[test]
 fn a_move_to_order_stops_the_follow() {
     let (mut world, _rx) = belis_npcs_world();
-    let officer = spawn(&mut world, OFFICER, 600);
+    let officer = spawn(&mut world, FOLLOWER, 600);
     follow::start_follow(&mut world, officer, PLAYER);
     game_loop::npc::ai::set_move_to_intention(&mut world, officer, AT.0, AT.1 + 500, AT.2);
     assert!(!world.objects.has_component::<NpcFollow>(&officer));

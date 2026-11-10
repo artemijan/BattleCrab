@@ -130,33 +130,49 @@ fn enchant_scroll_success_and_failure() {
 }
 
 /// Enchant with a support item: its +20 bonus rate flips a roll that would miss
-/// the bare 66.67% group chance at +3, and the support is consumed.
+/// the bare 70% group chance at +4, and the support is consumed. Essence's
+/// EnchantItemData.xml ships no `<support>`, so the definition is inserted on
+/// the real weapon support stone 93368 (`ENCHT_ATTR_INC_PROP_ENCHT_WP`).
 #[test]
 fn enchant_support_item_bonus_and_consume() {
     use crate::model::inventory::Inventory;
+    const SUPPORT: i32 = 93368;
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
     world.data.enchant = crate::data::EnchantData::load_from(crate::data::DIST_GAME);
+    world
+        .data
+        .enchant
+        .insert_support_for_test(crate::data::enchant_data::EnchantSupport {
+            id: SUPPORT,
+            target_grade: crate::data::item_data::kinds::CrystalType::D,
+            min_enchant: 4,
+            max_enchant: 9,
+            bonus_rate: 20.0,
+            random_min: 1,
+            random_max: 1,
+            random_chance: 50,
+        });
     world.id_pool = 0x4000_0000..0x4000_0100;
     let mut rx = ingame_player_access(&mut world, 1, 9850, 0);
     drain(&mut rx);
 
-    // Bastard Sword 69 (D weapon), Enchant Weapon D scroll 955, and the D-grade
-    // weapon support "Lucky Enchant Stone" 12362 (+20 bonus, valid at +3..9).
+    // Bastard Sword 69 (D weapon), Enchant Weapon D scroll 955, and the
+    // support (+20 bonus, valid at +4..9).
     inventory::add_inventory_item(&mut world, 9850, 955, 1).unwrap();
     inventory::add_inventory_item(&mut world, 9850, 69, 1).unwrap();
-    inventory::add_inventory_item(&mut world, 9850, 12362, 1).unwrap();
+    inventory::add_inventory_item(&mut world, 9850, SUPPORT, 1).unwrap();
     let (scroll, sword, support) = (
         item_oid(&world, 9850, 955),
         item_oid(&world, 9850, 69),
-        item_oid(&world, 9850, 12362),
+        item_oid(&world, 9850, SUPPORT),
     );
-    // The support requires the target already at +3.
+    // The support requires the target already at +4.
     world
         .objects
         .get_component_mut::<Inventory>(&9850)
         .unwrap()
-        .set_item_enchant(sword, 3);
+        .set_item_enchant(sword, 4);
 
     arm_enchant(&mut world, scroll, sword);
     // Support: body is (supportObjId, enchantObjId).
@@ -184,14 +200,16 @@ fn enchant_support_item_bonus_and_consume() {
         "support accepted"
     );
 
-    // Roll 80%: bare chance 66.67 would fail, but +20 support → 86.67 succeeds.
+    // Roll 80%: the bare 70 would fail, but +20 support → 90 succeeds.
     world.force_roll(800_000);
     on_packet(&mut world, 1, do_enchant_packet(sword, support));
 
     let inv = world.objects.get_component::<Inventory>(&9850).unwrap();
     let level = inv.by_object_id(sword).unwrap().enchant_level;
-    assert_eq!(level, 4, "support bonus carried the +3 → +4 enchant");
-    assert_eq!(inv.count_of(12362), 0, "support consumed");
+    // Kept from Java: a support success adds its own step (1) and then the
+    // `else` branch's extra level, so +4 lands on +6.
+    assert_eq!(level, 6, "support bonus carried the +4 → +6 enchant");
+    assert_eq!(inv.count_of(SUPPORT), 0, "support consumed");
     assert_eq!(inv.count_of(955), 0, "scroll consumed");
 }
 
