@@ -259,6 +259,9 @@ pub struct ActiveMultisell {
     /// indexes *this*, not the static list, which is what makes an
     /// inventory-only (`exc_multisell`) window addressable.
     pub rows: Vec<PreparedRow>,
+    /// Java `PreparedMultisellListHolder.isInventoryOnly()` — the window is
+    /// re-sent after an exchange.
+    pub inventory_only: bool,
 }
 
 /// One displayed multisell row: which entry of the static list it shows and,
@@ -270,6 +273,9 @@ pub struct PreparedRow {
     pub entry_index: usize,
     /// The paired inventory instance, `0` on a normal (non-inventory) window.
     pub item_object_id: i32,
+    /// That instance's item id (Java `itemEnchantment.getItem().getId()`),
+    /// named when the instance is gone by the exchange.
+    pub item_id: i32,
     /// That instance's enchant level (0 when unpaired) — displayed in the
     /// window and echoed back by the client on the choose.
     pub enchant_level: i32,

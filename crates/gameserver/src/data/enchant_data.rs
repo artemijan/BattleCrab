@@ -71,6 +71,17 @@ impl EnchantItemGroup {
         }
         self.chances.last().map(|h| h.chance).unwrap_or(-1.0)
     }
+
+    /// `EnchantItemGroup.getMaximumEnchant`: the highest range end with a
+    /// positive chance, plus one (`0` when none has one).
+    fn maximum_enchant(&self) -> i32 {
+        self.chances
+            .iter()
+            .filter(|h| h.chance > 0.0)
+            .map(|h| h.max)
+            .fold(-1, i32::max)
+            + 1
+    }
 }
 
 /// One `<enchantRate group=…>` binding inside a scroll group (Java
@@ -214,6 +225,14 @@ impl EnchantData {
 
     pub fn empty() -> Self {
         Self::default()
+    }
+
+    /// `getItemGroup(name).getMaximumEnchant()`, or `-2` for a missing
+    /// group — the sentinel `MultisellData` tests against.
+    pub fn group_maximum_enchant(&self, name: &str) -> i32 {
+        self.item_groups
+            .get(name)
+            .map_or(-2, EnchantItemGroup::maximum_enchant)
     }
 
     /// A branded scroll's definition, if `item_id` is one.

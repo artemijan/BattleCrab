@@ -528,11 +528,12 @@ fn admin_destroy_takes_the_options_off_a_worn_item() {
 
 /// A multisell that consumes a **worn** ingredient takes its options with it.
 ///
-/// Reachable because the by-item-id branch is Java's `destroyItemByItemId`,
-/// whose `getItemByItemId` returns the first match equipped or not. The window's
-/// equipped filter only decides which rows are *offered*; an equippable named as
-/// a second, non-paired ingredient never passes through it. Here the row is
-/// unpaired (`item_object_id: 0`) and the only copy of the item is worn.
+/// Java's by-item-id branch never reaches a worn copy: `checkIngredients`
+/// counts unequipped instances only, and `destroyItemByItemId` prefers them.
+/// The enchanted-ingredient branch is what consumes a worn item — its check
+/// and its take both go through `getAllItemsByItemId(id, enchant)`, equipped
+/// included. So first a +0 row is refused with the worn copy kept, then a +3
+/// row naming the same (now +3) weapon consumes it.
 #[test]
 fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
     use crate::data::multisell_data::{Ingredient, MultisellEntry, MultisellList, Product};
@@ -553,7 +554,7 @@ fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
     );
 
     const LIST_ID: i32 = 990_501;
-    world.data.multisells.insert_for_test(MultisellList {
+    let list = |enchant_level: i16| MultisellList {
         list_id: LIST_ID,
         is_chance_multisell: false,
         apply_taxes: false,
@@ -564,7 +565,7 @@ fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
             ingredients: vec![Ingredient {
                 id: item_id,
                 count: 1,
-                enchant_level: 0,
+                enchant_level,
                 maintain: false,
             }],
             products: vec![Product {
@@ -576,28 +577,43 @@ fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
             stackable: false,
         }],
         npcs_allowed: Some([-1].into()),
-    });
-    // An *unpaired* row: the removal takes the by-item-id branch and so picks
-    // the worn instance, which is the only copy.
-    world.objects.add_components(
-        &PLAYER,
-        ActiveMultisell {
-            list_id: LIST_ID,
-            npc_oid: 0,
-            tax_rate: 0.0,
-            rows: vec![PreparedRow::default()],
-        },
-    );
-
-    multisell::handle_multi_sell_choose(&mut world, CID, &multisell_choose_body(LIST_ID, 1, 1));
-
-    assert!(
+    };
+    world.data.multisells.insert_for_test(list(0));
+    let open = |world: &mut World| {
+        world.objects.add_components(
+            &PLAYER,
+            ActiveMultisell {
+                list_id: LIST_ID,
+                npc_oid: 0,
+                tax_rate: 0.0,
+                rows: vec![PreparedRow::default()],
+                inventory_only: false,
+            },
+        );
+    };
+    let held = |world: &World| {
         world
             .objects
             .get_component::<Inventory>(&PLAYER)
-            .is_some_and(|inv| inv.first_of_item(item_id).is_none()),
-        "the worn ingredient was consumed"
-    );
+            .is_some_and(|inv| inv.first_of_item(item_id).is_some())
+    };
+
+    // The +0 row: the only copy is worn, so the check refuses it.
+    open(&mut world);
+    multisell::handle_multi_sell_choose(&mut world, CID, &multisell_choose_body(LIST_ID, 1, 1));
+    assert!(held(&world), "a worn copy does not pay a by-id ingredient");
+    assert_eq!(known_skill_level(&world, PLAYER, ACTIVE), Some(1));
+
+    // The +3 row, with the worn weapon at +3.
+    world
+        .objects
+        .get_component_mut::<Inventory>(&PLAYER)
+        .unwrap()
+        .set_enchant_level(item_oid, 3);
+    world.data.multisells.insert_for_test(list(3));
+    open(&mut world);
+    multisell::handle_multi_sell_choose(&mut world, CID, &multisell_choose_body(LIST_ID, 1, 1));
+    assert!(!held(&world), "the worn enchanted ingredient was consumed");
     assert_eq!(
         known_skill_level(&world, PLAYER, ACTIVE),
         None,

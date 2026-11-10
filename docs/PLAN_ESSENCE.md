@@ -7674,6 +7674,30 @@ re-runs the census line it closes):
      - Next: 10h — re-census all 28 `SKIP(census)` sites against the Essence
        dist and port what is now reachable (multisell first); remove the
        CUSTOM_DIST_DEVIATIONS behaviours to Java's.
+   - 10h-1. Done (E13.10h-1, 2026-11-10). `MultiSellChoose` in full, as Java
+     runs it.
+     - Ported: chance lists (`ItemChanceHolder.getRandomHolder`, one roll per
+       exchange, `chance="0"` rows walked past); enchanted ingredients checked
+       and taken at their exact level, worn copies included; the five
+       `SpecialItemType` currencies (clan reputation, fame, raid points, PC
+       café points, honor coins) as ingredients and products with their own
+       refusal lines; the npc re-check through the last folk npc for an
+       npc-only list (GMs pass with a notice); `REQUIRED_S1` for a missing
+       paired or enchanted instance; the obtained/earned messages; the
+       inventory-only and maintain-enchantment re-send.
+     - The by-id take is `PlayerInventory.destroyItemByItemId`: the first
+       unequipped instance, else a worn one; several non-stackables need that
+       many unequipped. The check pass counts unequipped only, so a worn copy
+       never pays a by-id ingredient.
+     - `MultisellData` caps a product's `enchantmentLevel` at the
+       weapon/armor enchant group maxima (`getMaximumEnchant`, +4 on this
+       dist); enchant data now loads before multisells.
+     - Kept from Java: a failed take leaves the earlier takes standing.
+     - Tests: Stone's chance list 3411907, Pona's +1 cloak list 3093604,
+       600024's clan-reputation product, synthetic fame and raid-point
+       ingredients; the clan test opens from its trader as its last folk npc.
+     - Next: 10h-2 — re-census the remaining `SKIP(census)` sites against the
+       Essence dist; then 10h-3, the CUSTOM_DIST_DEVIATIONS behaviours.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

@@ -955,6 +955,12 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
         // it has to be opened from that npc.
         const TRADER_OID: i32 = 0x7100_2000;
         add_test_npc(&mut world, TRADER_OID, TRADER_ID, "Merchant", 70, 0, 0, 0);
+        // Java's `MultiSellChoose` re-checks `getLastFolkNPC()` for an
+        // npc-only list; talking to the trader is what sets it.
+        world.objects.add_components(
+            &PLAYER,
+            crate::model::components::player::LastFolkNpc(TRADER_OID),
+        );
         // Open the window through the real path so the prepared rows — which
         // the entry id indexes — are built the way the client saw them.
         multisell::separate_and_send(&mut world, 1, PLAYER, Some(TRADER_OID), LIST, false);
@@ -978,7 +984,7 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
     let out = drain(&mut rx);
     assert!(has_system_message(
         &out,
-        server_packets::sm_ids::YOU_ARE_NOT_A_CLAN_MEMBER_AND_CANNOT_PERFORM_THIS_ACTION
+        server_packets::sm_ids::YOU_ARE_NOT_A_CLAN_MEMBER_2
     ));
     assert!(!has_helm(&world));
 

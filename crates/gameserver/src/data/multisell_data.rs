@@ -20,7 +20,9 @@ use std::collections::{HashMap, HashSet};
 use quick_xml::events::Event;
 use tracing::{info, warn};
 
-use super::item_data::ItemData;
+use super::enchant_data::EnchantData;
+use super::item_data::kinds::ItemKind;
+use super::item_data::{ItemData, SLOT_FULL_ARMOR};
 use crate::data::xml;
 use crate::data::xml::attr_str;
 
@@ -121,9 +123,11 @@ impl MultisellData {
     pub fn load_from(
         file_path: &str,
         items: &ItemData,
+        enchant: &EnchantData,
         custom: bool,
         correct_prices: bool,
     ) -> Self {
+        let caps = ProductEnchantCaps::of(enchant);
         let mut by_id = HashMap::new();
         // Retail lists first (`multisell`, then `multisell/items`), then the
         // custom overlay (`CustomMultisellLoad`, **True** on this dist — these
@@ -144,7 +148,7 @@ impl MultisellData {
                 else {
                     continue;
                 };
-                if let Some(list) = parse_file(&path, list_id, items, correct_prices) {
+                if let Some(list) = parse_file(&path, list_id, items, &caps, correct_prices) {
                     by_id.insert(list_id, list);
                 }
             }
@@ -190,10 +194,56 @@ fn item_exists(id: i32, count: i64, items: &ItemData) -> bool {
     }
 }
 
+/// The four group maxima `MultisellData.parseDocument` reads up front from
+/// `EnchantItemGroupsData` (`-2` when a group is missing).
+struct ProductEnchantCaps {
+    magic_weapon: i32,
+    weapon: i32,
+    full_armor: i32,
+    armor: i32,
+}
+
+impl ProductEnchantCaps {
+    fn of(enchant: &EnchantData) -> Self {
+        Self {
+            magic_weapon: enchant.group_maximum_enchant("MAGE_WEAPON_GROUP"),
+            weapon: enchant.group_maximum_enchant("FIGHTER_WEAPON_GROUP"),
+            full_armor: enchant.group_maximum_enchant("FULL_ARMOR_GROUP"),
+            armor: enchant.group_maximum_enchant("ARMOR_GROUP"),
+        }
+    }
+
+    /// A product's `enchantmentLevel` capped at its group's maximum: weapons
+    /// by the magic or fighter group, armor by the full-armor or armor group
+    /// (by body part); a missing group leaves the level alone, and anything
+    /// else (accessories included) is never capped.
+    fn clamp(&self, items: &ItemData, id: i32, level: i16) -> i16 {
+        if level <= 0 {
+            return level;
+        }
+        let Some(t) = items.get(id) else {
+            return level;
+        };
+        let cap = match t.kind {
+            ItemKind::Weapon if t.is_magic_weapon => self.magic_weapon,
+            ItemKind::Weapon => self.weapon,
+            ItemKind::Armor if t.body_part == SLOT_FULL_ARMOR => self.full_armor,
+            ItemKind::Armor => self.armor,
+            _ => return level,
+        };
+        if cap > -2 {
+            level.min(i16::try_from(cap).unwrap_or(i16::MAX))
+        } else {
+            level
+        }
+    }
+}
+
 fn parse_file(
     path: &std::path::Path,
     list_id: i32,
     items: &ItemData,
+    caps: &ProductEnchantCaps,
     correct_prices: bool,
 ) -> Option<MultisellList> {
     let content = std::fs::read_to_string(path).ok()?;
@@ -282,6 +332,7 @@ fn parse_file(
                             let enchant_level = attr("enchantmentLevel")
                                 .and_then(|v| v.parse().ok())
                                 .unwrap_or(0);
+                            let enchant_level = caps.clamp(items, id, enchant_level);
                             if let Some(c) = chance
                                 && !(0.0..=100.0).contains(&c)
                             {
@@ -401,7 +452,8 @@ mod tests {
     fn loads_real_dist_lists() {
         let root = dist();
         let items = dist::items();
-        let data = MultisellData::load_from(&root, items, true, true);
+        let data =
+            MultisellData::load_from(&root, items, &EnchantData::load_from(&root), true, true);
         // 159 retail + 818 `items/` + 157 `custom/` files, 1134 distinct
         // list ids (a custom file overrides a retail list of the same id).
         assert_eq!(data.len(), 1134);
@@ -430,7 +482,8 @@ mod tests {
     fn multipliers_default_to_one() {
         let root = dist();
         let items = dist::items();
-        let data = MultisellData::load_from(&root, items, true, true);
+        let data =
+            MultisellData::load_from(&root, items, &EnchantData::load_from(&root), true, true);
         let list = data.get(600010).expect("list");
         assert_eq!(list.ingredient_multiplier, 1.0);
         assert_eq!(list.product_multiplier, 1.0);
@@ -539,8 +592,8 @@ mod correct_prices_tests {
     fn the_shipped_lists_are_the_same_either_way() {
         let items = dist::items();
         let root = crate::data::DIST_GAME;
-        let on = MultisellData::load_from(root, items, true, true);
-        let off = MultisellData::load_from(root, items, true, false);
+        let on = MultisellData::load_from(root, items, &EnchantData::load_from(root), true, true);
+        let off = MultisellData::load_from(root, items, &EnchantData::load_from(root), true, false);
         let differing = on
             .by_id
             .iter()

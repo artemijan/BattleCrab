@@ -473,6 +473,7 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, fu
             world.data.multisells = data::MultisellData::load_from(
                 &root,
                 &world.data.item_data,
+                &world.data.enchant,
                 cfg.general.custom_multisell_load,
                 cfg.general.correct_prices,
             );

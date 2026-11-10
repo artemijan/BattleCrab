@@ -310,6 +310,12 @@ pub mod sm_ids {
     // message.
     pub const YOU_HAVE_OBTAINED_S1_S2_2: i16 = 371;
     pub const YOU_NEED_S2_S1_S: i16 = 2961;
+    // `MultiSellChoose`'s special-ingredient and enchanted-ingredient legs.
+    pub const REQUIRED_S1: i16 = 2960;
+    pub const YOU_DO_NOT_HAVE_ENOUGH_REPUTATION_POINTS: i16 = 2327;
+    pub const NOT_ENOUGH_RAID_POINTS: i16 = 4211;
+    pub const YOU_DO_NOT_HAVE_ENOUGH_ABUNDANCE_POINTS: i16 = 1710;
+    pub const YOU_CONSUMED_S1_RAID_POINTS: i16 = 4209;
     pub const YOU_HAVE_OBTAINED_S1_ADENA: i16 = 28;
     pub const YOU_HAVE_OBTAINED_S1_X_S2: i16 = 29;
     pub const YOU_HAVE_OBTAINED_S1: i16 = 30;

@@ -569,8 +569,16 @@ impl GameData {
         let item_data = ItemData::load_from_with(file_path, custom_items_load);
         let buy_lists =
             BuyListData::load_from(file_path, &item_data, custom_buylist_load, correct_prices);
-        let multisells =
-            MultisellData::load_from(file_path, &item_data, custom_multisell_load, correct_prices);
+        // Multisell products cap their enchant at the enchant groups' maxima,
+        // so the enchant data loads before them.
+        let enchant = EnchantData::load_from(file_path);
+        let multisells = MultisellData::load_from(
+            file_path,
+            &item_data,
+            &enchant,
+            custom_multisell_load,
+            correct_prices,
+        );
         let instance_templates = instance_data::InstanceData::load_from(file_path);
         let item_auctions = item_auction_data::ItemAuctionData::load_from(file_path);
         // The NPC AI skill index buckets each template's *active* skills by
@@ -738,7 +746,7 @@ impl GameData {
             teleporters: TeleporterData::load_from(file_path),
             transforms: TransformData::load_from(file_path),
             armor_sets: armor_set_data::ArmorSetData::load_from(file_path),
-            enchant: EnchantData::load_from(file_path),
+            enchant,
             enchant_skill_groups: EnchantSkillGroups::load_from(file_path),
             skill_enchant,
             variations: VariationData::load_from(file_path),

@@ -175,7 +175,7 @@ pub(crate) fn inventory_item_count(
 
 /// `getAllItemsByItemId(id, enchant)`: every instance at that level,
 /// equipped ones too, as `(object id, count)`.
-fn instances_of(world: &World, oid: i32, item_id: i32, enchant: i32) -> Vec<(i32, i64)> {
+pub(crate) fn instances_of(world: &World, oid: i32, item_id: i32, enchant: i32) -> Vec<(i32, i64)> {
     world
         .objects
         .get_component::<crate::model::inventory::Inventory>(&oid)
