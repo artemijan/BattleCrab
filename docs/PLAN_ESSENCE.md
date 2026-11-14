@@ -7837,7 +7837,8 @@ damage RNG; (C10) physical skill crit balance args; (C11) absorb truncation;
 All [open].
 
 **Item handlers and requests.** (I1) trade exchange validation, weight, slots,
-messages; (I2) `TradeDone` guards; (I3) `AddTradeItem` after confirm; (I4)
+messages [done]; (I2) `TradeDone` guards [done]; (I3) `AddTradeItem` after
+confirm [done]; (I4)
 `AccessLevel.allowTransaction` enforced nowhere; (I5) item handlers
 `Bypass`, `LimitedSayha`, `Maps`; (I6) `UseItem` early guards (jail, trade,
 store, quest item, karma teleport); (I7) equip slot messages; (I8) UseItem

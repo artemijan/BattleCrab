@@ -195,6 +195,7 @@ pub(crate) fn handle_answer(world: &mut World, client_id: u32, body: &[u8]) {
             partner: requester,
             items: Vec::new(),
             confirmed: false,
+            locked: false,
         },
     );
     world.objects.add_components(
@@ -203,6 +204,7 @@ pub(crate) fn handle_answer(world: &mut World, client_id: u32, body: &[u8]) {
             partner: me,
             items: Vec::new(),
             confirmed: false,
+            locked: false,
         },
     );
     open_window(world, me, requester);
@@ -296,9 +298,43 @@ pub(crate) fn handle_add_item(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(me) = player_of(world, client_id) else {
         return;
     };
+    // `_count < 1` returns before anything else.
+    if pkt.count < 1 {
+        return;
+    }
     let Some(partner) = world.objects.get_component::<Trade>(&me).map(|t| t.partner) else {
         return;
     };
+    // The partner left, or has no trade open: cancel and say so.
+    if !world.objects.has_component::<Trade>(&partner)
+        || !world
+            .objects
+            .has_component::<crate::model::Player>(&partner)
+    {
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            me,
+            sp::sm_ids::THAT_PLAYER_IS_NOT_ONLINE,
+            &[],
+        );
+        cancel_active_trade(world, me);
+        return;
+    }
+    // Once either side has confirmed, the offer is frozen.
+    if [me, partner].iter().any(|oid| {
+        world
+            .objects
+            .get_component::<Trade>(oid)
+            .is_some_and(|t| t.confirmed)
+    }) {
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            me,
+            sp::sm_ids::YOU_MAY_NO_LONGER_ADJUST_ITEMS_IN_THE_TRADE_BECAUSE_THE_TRADE_HAS_BEEN_CONFIRMED,
+            &[],
+        );
+        return;
+    }
     if !crate::game_loop::helpers::allow_transaction(world, me) {
         crate::game_loop::helpers::send_message_to_player(
             world,
@@ -426,11 +462,39 @@ pub(crate) fn handle_done(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     };
     let response = PacketReader::new(body).read_i32().unwrap_or(0);
-    let Some(partner) = world.objects.get_component::<Trade>(&me).map(|t| t.partner) else {
+    let Some((partner, locked)) = world
+        .objects
+        .get_component::<Trade>(&me)
+        .map(|t| (t.partner, t.locked))
+    else {
         return;
     };
+    // `trade.isLocked()`.
+    if locked {
+        return;
+    }
     if response != 1 {
-        cancel(world, me, partner);
+        cancel_active_trade(world, me);
+        return;
+    }
+    // The partner left the world: cancel and say so.
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&partner)
+    {
+        cancel_active_trade(world, me);
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            me,
+            sp::sm_ids::THAT_PLAYER_IS_NOT_ONLINE,
+            &[],
+        );
+        return;
+    }
+    // `getOwner().hasItemRequest() || getPartner().hasItemRequest()`: silent.
+    if crate::game_loop::helpers::has_item_request(world, me)
+        || crate::game_loop::helpers::has_item_request(world, partner)
+    {
         return;
     }
     if !crate::game_loop::helpers::allow_transaction(world, me) {
@@ -443,22 +507,90 @@ pub(crate) fn handle_done(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
-    if let Some(t) = world.objects.get_component_mut::<Trade>(&me) {
-        t.confirmed = true;
+    // Same instance, and within 150 (3D).
+    if crate::game_loop::helpers::instance_of(world, me)
+        != crate::game_loop::helpers::instance_of(world, partner)
+    {
+        cancel_active_trade(world, me);
+        return;
     }
-    send(world, me, sp::trade_press_ok(true));
-    send(world, partner, sp::trade_press_ok(false));
-    let both = world
+    if let (Some(a), Some(b)) = (
+        world
+            .objects
+            .get_component::<crate::model::components::space::Position>(&me),
+        world
+            .objects
+            .get_component::<crate::model::components::space::Position>(&partner),
+    ) {
+        let (dx, dy, dz) = (
+            f64::from(a.x - b.x),
+            f64::from(a.y - b.y),
+            f64::from(a.z - b.z),
+        );
+        if (dx * dx + dy * dy + dz * dz).sqrt() > 150.0 {
+            cancel_active_trade(world, me);
+            return;
+        }
+    }
+    // `TradeList.confirm`: already confirmed is a no-op.
+    if world
         .objects
         .get_component::<Trade>(&me)
         .is_some_and(|t| t.confirmed)
-        && world
-            .objects
-            .get_component::<Trade>(&partner)
-            .is_some_and(|t| t.confirmed);
-    if both {
-        execute(world, me, partner);
+    {
+        return;
     }
+    if let Some(t) = world.objects.get_component_mut::<Trade>(&me) {
+        t.confirmed = true;
+    }
+    let partner_confirmed = world
+        .objects
+        .get_component::<Trade>(&partner)
+        .is_some_and(|t| t.confirmed);
+    if !partner_confirmed {
+        // `_partner.onTradeConfirm(_owner)`: "C1 has confirmed the trade" and
+        // the other side's OK light.
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            partner,
+            sp::sm_ids::C1_HAS_CONFIRMED_THE_TRADE,
+            &[sp::SmParam::Text(player_name_or_empty(world, me))],
+        );
+        send(world, me, sp::trade_press_ok(true));
+        send(world, partner, sp::trade_press_ok(false));
+        return;
+    }
+    send(world, me, sp::trade_press_ok(true));
+    send(world, partner, sp::trade_press_ok(false));
+    // Both confirmed: lock both lists, validate them, then exchange.
+    for oid in [me, partner] {
+        if let Some(t) = world.objects.get_component_mut::<Trade>(&oid) {
+            t.locked = true;
+        }
+    }
+    if !list_valid(world, me) || !list_valid(world, partner) {
+        // Java returns with both lists locked and the windows left open.
+        return;
+    }
+    execute(world, me, partner);
+}
+
+/// `TradeList.validate`: every offered line is still held in full (the
+/// `checkItemManipulation` leg), and the owner is still online.
+fn list_valid(world: &World, owner: i32) -> bool {
+    let Some(trade) = world.objects.get_component::<Trade>(&owner) else {
+        return false;
+    };
+    if !world.objects.has_component::<crate::model::Player>(&owner) {
+        return false;
+    }
+    trade.items.iter().all(|line| {
+        world
+            .objects
+            .get_component::<Inventory>(&owner)
+            .and_then(|inv| inv.by_object_id(line.object_id))
+            .is_some_and(|it| it.count >= line.count && it.count >= 1)
+    })
 }
 
 fn reset_confirms(world: &mut World, a: i32, b: i32) {
@@ -476,21 +608,117 @@ pub(crate) fn cancel_active_trade(world: &mut World, me: i32) {
     }
 }
 
+/// `Player.cancelActiveTrade`: the partner's `onTradeCancel(this)` then the
+/// canceller's own — each gets `TradeDone(0)` and "C1 has cancelled the trade"
+/// naming the canceller.
 fn cancel(world: &mut World, me: i32, partner: i32) {
-    for oid in [me, partner] {
+    let name = player_name_or_empty(world, me);
+    for oid in [partner, me] {
+        if !world.objects.has_component::<Trade>(&oid) {
+            continue;
+        }
         world.objects.remove_component::<Trade>(&oid);
         send(world, oid, sp::trade_done(false));
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            oid,
+            sp::sm_ids::C1_HAS_CANCELLED_THE_TRADE,
+            &[sp::SmParam::Text(name.clone())],
+        );
     }
 }
 
-/// Swap both sides' offered items, then close the trade.
+/// `TradeList.countItemsSlots(partner)`: a slot per piece of a non-stackable
+/// item, and one for a stackable the partner does not hold yet.
+fn slots_needed(world: &World, from: i32, to: i32) -> i64 {
+    let Some(trade) = world.objects.get_component::<Trade>(&from) else {
+        return 0;
+    };
+    let mut slots = 0;
+    for line in &trade.items {
+        let Some(t) = world.data.item_data.get(line.item_id) else {
+            continue;
+        };
+        if !t.is_stackable {
+            slots += line.count;
+        } else if !world
+            .objects
+            .get_component::<Inventory>(&to)
+            .is_some_and(|inv| inv.items().iter().any(|i| i.item_id == line.item_id))
+        {
+            slots += 1;
+        }
+    }
+    slots
+}
+
+/// `TradeList.calcItemsWeight`: `count * weight` over the offered lines,
+/// capped at `Integer.MAX_VALUE`.
+fn items_weight(world: &World, from: i32) -> i64 {
+    let Some(trade) = world.objects.get_component::<Trade>(&from) else {
+        return 0;
+    };
+    trade
+        .items
+        .iter()
+        .filter_map(|line| {
+            world
+                .data
+                .item_data
+                .get(line.item_id)
+                .map(|t| line.count * i64::from(t.weight))
+        })
+        .sum::<i64>()
+        .min(i64::from(i32::MAX))
+}
+
+/// `TradeList.doExchange`: weight, then slots, for both sides; a refusal tells
+/// both players and moves nothing. Either way the lists resend and the trade
+/// finishes (`TradeDone(1)`, with "Your trade was successful." on success).
 fn execute(world: &mut World, a: i32, b: i32) {
-    transfer_side(world, a, b);
-    transfer_side(world, b, a);
+    use crate::game_loop::stats::weight;
+    let mut success = false;
+    if !weight::validate_weight(world, a, items_weight(world, b))
+        || !weight::validate_weight(world, b, items_weight(world, a))
+    {
+        for oid in [b, a] {
+            crate::game_loop::helpers::send_sm_to_player(
+                world,
+                oid,
+                sp::sm_ids::WEIGHT_LIMIT_IS_EXCEEDED,
+                &[],
+            );
+        }
+    } else if !weight::validate_capacity(world, a, slots_needed(world, b, a))
+        || !weight::validate_capacity(world, b, slots_needed(world, a, b))
+    {
+        for oid in [b, a] {
+            crate::game_loop::helpers::send_sm_to_player(
+                world,
+                oid,
+                sp::sm_ids::YOUR_INVENTORY_IS_FULL,
+                &[],
+            );
+        }
+    } else {
+        transfer_side(world, b, a);
+        transfer_side(world, a, b);
+        success = true;
+    }
     for oid in [a, b] {
+        inventory::send_inventory_item_list(world, oid);
+    }
+    for oid in [b, a] {
         world.objects.remove_component::<Trade>(&oid);
         send(world, oid, sp::trade_done(true));
-        inventory::send_inventory_item_list(world, oid);
+        if success {
+            crate::game_loop::helpers::send_sm_to_player(
+                world,
+                oid,
+                sp::sm_ids::YOUR_TRADE_WAS_SUCCESSFUL,
+                &[],
+            );
+        }
     }
 }
 

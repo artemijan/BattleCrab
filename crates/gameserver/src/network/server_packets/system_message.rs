@@ -1226,6 +1226,12 @@ pub mod sm_ids {
     pub const YOU_VE_REQUESTED_C1_TO_BE_ON_YOUR_FRIENDS_LIST: i16 = 2911;
     // Chat (G10)
     pub const THAT_PLAYER_IS_NOT_ONLINE: i16 = 145;
+    pub const C1_HAS_CONFIRMED_THE_TRADE: i16 = 121;
+    pub const YOU_MAY_NO_LONGER_ADJUST_ITEMS_IN_THE_TRADE_BECAUSE_THE_TRADE_HAS_BEEN_CONFIRMED:
+        i16 = 122;
+    pub const YOUR_TRADE_WAS_SUCCESSFUL: i16 = 123;
+    pub const C1_HAS_CANCELLED_THE_TRADE: i16 = 124;
+    pub const WEIGHT_LIMIT_IS_EXCEEDED: i16 = 422;
     pub const KEYBOARD_INPUT_SPAM_WARNING: i16 = 1078;
     /// "If you try to chat before the prohibition is removed, the prohibition
     /// time will increase even further. $s1 sec. of prohibition is left." Java

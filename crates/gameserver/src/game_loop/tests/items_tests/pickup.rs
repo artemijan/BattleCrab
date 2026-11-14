@@ -82,6 +82,7 @@ fn no_pickup_while_trading() {
             partner: OTHER,
             items: Vec::new(),
             confirmed: false,
+            locked: false,
         },),
     );
     let item = floor_item(&mut world, SWORD, 1);

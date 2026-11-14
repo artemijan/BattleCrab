@@ -98,6 +98,9 @@ pub struct Trade {
     pub partner: i32,
     pub items: Vec<StoreItem>,
     pub confirmed: bool,
+    /// `TradeList._locked`: set when both sides confirmed. A locked trade
+    /// ignores `TradeDone`, whatever the answer.
+    pub locked: bool,
 }
 
 /// A pending trade *request* on the target (Java `Player._activeRequester`):

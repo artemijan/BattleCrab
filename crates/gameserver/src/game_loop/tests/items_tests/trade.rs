@@ -924,3 +924,123 @@ fn buy_manage_window_lists_unique_available_items() {
         "neither adena nor the worn sword lead the list (got {first_oid})"
     );
 }
+
+/// Two players with a trade open, A offering `a_item` x `a_n` (and B offering
+/// nothing). Returns the world, both receivers and A's item object id.
+fn open_trade(
+    a_item: i32,
+    a_n: i64,
+) -> (
+    World,
+    UnboundedReceiver<bytes::Bytes>,
+    UnboundedReceiver<bytes::Bytes>,
+    i32,
+) {
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    let mut a_rx = ingame_player_access(&mut world, 1, 9700, 0);
+    let mut b_rx = ingame_player_access(&mut world, 2, 9701, 0);
+    inventory::add_inventory_item(&mut world, 9700, a_item, a_n).unwrap();
+    let a_oid = item_oid(&world, 9700, a_item);
+    let one_int = |op: u8, v: i32| {
+        let mut w = PacketWriter::new();
+        w.write_u8(op);
+        w.write_i32(v);
+        w.into_bytes()
+    };
+    on_packet(&mut world, 1, one_int(cop::TRADE_REQUEST, 9701));
+    on_packet(&mut world, 2, one_int(cop::ANSWER_TRADE_REQUEST, 1));
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+    (world, a_rx, b_rx, a_oid)
+}
+
+fn trade_packet(op: u8, fields: &[i64]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(op);
+    match fields {
+        [oid, n] => {
+            w.write_i32(0);
+            w.write_i32(*oid as i32);
+            w.write_i64(*n);
+        }
+        [v] => w.write_i32(*v as i32),
+        _ => {}
+    }
+    w.into_bytes()
+}
+
+/// `TradeList.doExchange`: a finished trade says "Your trade was successful.",
+/// and `onTradeConfirm` tells the other side who confirmed first.
+#[test]
+fn a_finished_trade_says_so_and_a_confirm_names_the_confirmer() {
+    let (mut world, mut a_rx, mut b_rx, a_oid) = open_trade(1458, 10);
+    on_packet(
+        &mut world,
+        1,
+        trade_packet(cop::ADD_TRADE_ITEM, &[a_oid.into(), 4]),
+    );
+    drain(&mut b_rx);
+
+    on_packet(&mut world, 1, trade_packet(cop::TRADE_DONE, &[1]));
+    assert!(
+        has_sm(
+            &drain(&mut b_rx),
+            server_packets::sm_ids::C1_HAS_CONFIRMED_THE_TRADE
+        ),
+        "the partner is told who confirmed"
+    );
+
+    // The offer is frozen once confirmed.
+    on_packet(
+        &mut world,
+        1,
+        trade_packet(cop::ADD_TRADE_ITEM, &[a_oid.into(), 5]),
+    );
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::YOU_MAY_NO_LONGER_ADJUST_ITEMS_IN_THE_TRADE_BECAUSE_THE_TRADE_HAS_BEEN_CONFIRMED
+    ));
+
+    on_packet(&mut world, 2, trade_packet(cop::TRADE_DONE, &[1]));
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::YOUR_TRADE_WAS_SUCCESSFUL
+    ));
+    assert!(has_sm(
+        &drain(&mut b_rx),
+        server_packets::sm_ids::YOUR_TRADE_WAS_SUCCESSFUL
+    ));
+    assert_eq!(inventory::count_of(&world, 9701, 1458), 4);
+}
+
+/// `doExchange`'s weight gate: items that would push the receiver past their
+/// load move nothing and both sides are told.
+#[test]
+fn a_trade_past_the_receivers_weight_moves_nothing() {
+    let (mut world, mut a_rx, mut b_rx, a_oid) = open_trade(1060, 10);
+    on_packet(
+        &mut world,
+        1,
+        trade_packet(cop::ADD_TRADE_ITEM, &[a_oid.into(), 10]),
+    );
+    // Nobody can carry anything.
+    world.cfg.character.alt_weight_limit = 0.0001;
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+
+    on_packet(&mut world, 1, trade_packet(cop::TRADE_DONE, &[1]));
+    on_packet(&mut world, 2, trade_packet(cop::TRADE_DONE, &[1]));
+
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::WEIGHT_LIMIT_IS_EXCEEDED
+    ));
+    assert!(has_sm(
+        &drain(&mut b_rx),
+        server_packets::sm_ids::WEIGHT_LIMIT_IS_EXCEEDED
+    ));
+    assert_eq!(inventory::count_of(&world, 9700, 1060), 10, "nothing moved");
+    assert_eq!(inventory::count_of(&world, 9701, 1060), 0);
+}
