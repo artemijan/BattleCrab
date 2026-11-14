@@ -7818,7 +7818,7 @@ killer / flag / event gates around drop, clan-war kill and penalty [done];
 (D4) `calculateRewards` party-damage looter (`mostDamageParty` leader) [done, event drop too];
 (D5) Fortune Seeker Mark (47202) drops; (D6) party branch overhit bonus and
 `ExMagicAttackInfo(OVERHIT)` [done]; (D7) attack timeout: aggro list cleared,
-refresh on attack-ready/finish-cast; (D8) post-spawn calm `-(Rnd(5)+4)` and
+refresh on attack-ready/finish-cast [done]; (D8) post-spawn calm `-(Rnd(5)+4)` and
 `SetAggressiveTime` [done]; (D9) leashed mob walks home; (D10) raid points: success message,
 the one-point floor and `Hero.setRBkilled` [done]; `BONUS_RAID_POINTS` has no
 carrier on this dist; (D11) party xp

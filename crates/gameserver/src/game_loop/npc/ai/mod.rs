@@ -245,7 +245,21 @@ fn animation_delay_ticks(_world: &mut World, min_s: i32, max_s: i32) -> u64 {
 /// think immediately (Java `EVT_READY_TO_ACT`) so a fast attacker keeps swinging
 /// at its weapon rate instead of stalling until the next 1 s AI tick.
 pub(crate) fn on_npc_attack_ready(world: &mut World, npc_oid: i32) {
+    refresh_attack_timeout(world, npc_oid);
     think(world, npc_oid);
+}
+
+/// `AttackableAI.notifyActionReadyToAct` / `notifyActionFinishCasting`: "a
+/// landed attack keeps the fight alive, the timeout is only for targets that
+/// cannot be reached" — while the intention is ATTACK, the 2-minute timeout
+/// restarts.
+pub(crate) fn refresh_attack_timeout(world: &mut World, npc_oid: i32) {
+    let now = world.tick;
+    if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid)
+        && ai.intention == crate::model::npc::NpcIntention::Attack
+    {
+        ai.attack_timeout_tick = now + crate::game_loop::combat::ATTACK_TIMEOUT_TICKS;
+    }
 }
 
 /// `CtrlEvent.EVT_ARRIVED` → `CreatureAI.onEvtArrived` — an NPC reached its

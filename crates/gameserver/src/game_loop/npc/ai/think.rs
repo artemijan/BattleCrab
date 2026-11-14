@@ -546,26 +546,25 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
     }
 
     // Attack timeout (`thinkAttack`): give up the hunt — back to the scan
-    // loop at walking speed. Java does *not* clear the aggro list here (the
-    // `checkHate` region test is what ultimately forgets a vanished target);
-    // instead a monster still mid-combat — or one nobody is left watching —
-    // teleports straight back to its spawn
+    // loop at walking speed, losing every hate ("otherwise the next think would
+    // attack the same target again"); a monster still mid-combat — or one
+    // nobody is left watching — teleports straight back to its spawn
     // (`npc.teleToLocation(npc.getSpawn(), false)`).
     if world
         .objects
         .get_component::<NpcAi>(&npc_oid)
         .is_some_and(|ai| ai.attack_timeout_tick < now)
     {
+        // `wasInCombat`: read before the intention change clears the stance.
+        // `npc.isInCombat()` = `AttackStanceTaskManager.hasAttackStanceTask`.
+        let in_combat = game_loop::combat::has_attack_stance(world, npc_oid);
         set_active(world, npc_oid);
+        super::hate::clear_aggro(world, npc_oid);
         let Some(npc) = world.objects.get_component::<npc::Npc>(&npc_oid) else {
             return;
         };
         let spawn = npc.spawn_loc;
         let is_monster = npc.template(world).is_some_and(|t| t.is_monster());
-        // `npc.isInCombat()` = `AttackStanceTaskManager.hasAttackStanceTask`.
-        // Being *attacked* re-arms the attack timeout, so at this point only
-        // the mob's own recent swings can still hold the stance.
-        let in_combat = game_loop::combat::has_attack_stance(world, npc_oid);
         let players_visible = {
             let Some(region) = position::region_cell_of(world, npc_oid) else {
                 return;

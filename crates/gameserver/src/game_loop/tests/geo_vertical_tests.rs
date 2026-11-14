@@ -268,8 +268,8 @@ fn hate_zeroes_for_a_target_that_left_the_neighbourhood() {
 
 /// `thinkAttack`'s timeout: a monster still in combat when the 2-minute
 /// attack timeout runs out teleports straight back to its spawn (Java
-/// `npc.teleToLocation(npc.getSpawn(), false)`) — and its aggro list is NOT
-/// cleared (Java keeps it; `checkHate` is what forgets departed targets).
+/// `npc.teleToLocation(npc.getSpawn(), false)`) — and its aggro list is
+/// cleared (`clearAggroList()`), so the next think does not re-engage.
 #[test]
 fn a_timed_out_fighting_monster_teleports_home() {
     let (mut world, _db, _l) = combat_test_world();
@@ -305,9 +305,10 @@ fn a_timed_out_fighting_monster_teleports_home() {
         "teleported to spawn, not walked"
     );
     assert_eq!(intention(&world, NPC_OID), NpcIntention::Active);
-    assert!(
-        hate_on(&world, NPC_OID, PLAYER) > 0.0,
-        "Java keeps the aggro list on timeout"
+    assert_eq!(
+        hate_on(&world, NPC_OID, PLAYER),
+        0.0,
+        "Java clears the aggro list on timeout"
     );
 }
 

@@ -554,6 +554,9 @@ pub(crate) fn handle_cast_end(world: &mut World, player_object_id: i32, cast_seq
     // `EVT_FINISH_CASTING` → script `onSpellFinished`, for NPC casters a
     // script registered (the Primeval Isle Tyrannosaurus's berserk chains).
     let npc_id = npc::npc_id_of(world, player_object_id);
+    if npc_id.is_some() {
+        crate::game_loop::npc::ai::refresh_attack_timeout(world, player_object_id);
+    }
     if let Some(npc_id) = npc_id {
         crate::game_loop::quests::notify_spell_finished(
             world,
