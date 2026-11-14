@@ -774,10 +774,17 @@ pub(crate) fn npc_receive_damage(
         // which seeds a newcomer with 1 hate — and skips `addDamageHate`: no
         // damage tally, no hit hate.
         let (tally, hate) = match hate_ratio {
-            Some(ratio) => (
-                damage,
-                damage * 100.0 / (level + 7) as f64 * ratio * hate_attack_mul,
-            ),
+            Some(ratio) => {
+                // `addDamage(attacker, int damage, skill)`: the damage is an
+                // `int`, the hate `(long) (((long) damage * 100) / (level + 7)
+                // * ratio)` with an integer division, then `*= HATE_ATTACK`
+                // (a `long` compound, so truncated) and cast to `int`.
+                let damage_int = damage.trunc() as i64;
+                let step = (damage_int * 100) / i64::from(level + 7);
+                let hate = (step as f64 * ratio) as i64;
+                let hate = (hate as f64 * hate_attack_mul) as i64;
+                (damage_int as f64, f64::from(hate as i32))
+            }
             None => (
                 0.0,
                 if aggro.0.contains_key(&attacker_oid) {
