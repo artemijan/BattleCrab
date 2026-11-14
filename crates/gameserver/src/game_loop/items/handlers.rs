@@ -37,6 +37,36 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
+    // `isInsideZone(JAIL)`, then an open trade, then store mode: each a refusal
+    // before the item is even looked up.
+    if crate::game_loop::moderation::punishment::in_jail_zone(world, object_id) {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            object_id,
+            "You cannot use items while jailed.",
+        );
+        return;
+    }
+    if world
+        .objects
+        .has_component::<crate::model::components::commerce::Trade>(&object_id)
+    {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_CANNOT_PICK_UP_OR_USE_ITEMS_WHILE_TRADING,
+        );
+        return;
+    }
+    if crate::game_loop::helpers::is_in_store_mode(world, object_id) {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::ITEMS_IN_A_PRIVATE_STORE_OR_A_PRIVATE_WORKSHOP_CANNOT_BE_USED,
+        );
+        send_action_failed(world, client_id);
+        return;
+    }
     // `UseItem.runImpl`: `hasBlockActions() || isControlBlocked() ||
     // isAlikeDead()` refuses the use outright. (Death is gated further in.)
     if crate::game_loop::abnormal::is_blocked_from_actions(world, object_id)
@@ -238,7 +268,14 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
-    // Java: `_count < 0` punishes; `_count == 0` is a plain refusal.
+    // Java: `_count < 1` says the number is wrong, and `< 0` punishes too.
+    if pkt.count < 1 {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_CANNOT_DESTROY_IT_BECAUSE_THE_NUMBER_IS_INCORRECT,
+        );
+    }
     if pkt.count < 0 {
         crate::game_loop::moderation::punishment::illegal_action(
             world,
@@ -251,6 +288,25 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
         return;
     }
     if pkt.count == 0 {
+        return;
+    }
+    // `isProcessingTransaction() || isInStoreMode()`, then an open item window.
+    if crate::game_loop::helpers::is_processing_transaction(world, object_id)
+        || crate::game_loop::helpers::is_in_store_mode(world, object_id)
+    {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::WHILE_OPERATING_A_PRIVATE_STORE_OR_WORKSHOP_YOU_CANNOT_DISCARD_DESTROY_OR_TRADE_AN_ITEM,
+        );
+        return;
+    }
+    if crate::game_loop::helpers::has_item_request(world, object_id) {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_CANNOT_DESTROY_OR_CRYSTALLIZE_ITEMS_WHILE_ENCHANTING_ATTRIBUTES,
+        );
         return;
     }
     // Locate the item + its template facts.
@@ -274,7 +330,11 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
             )
         })
     else {
-        crate::game_loop::helpers::send_message(world, client_id, "This item cannot be destroyed.");
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::THE_ITEM_CANNOT_BE_DROPPED,
+        );
         return;
     };
     // Java's whole refusal is one expression:
@@ -296,10 +356,19 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
             .get_component::<crate::model::Player>(&object_id)
             .is_some_and(|p| p.is_gm(&world.data));
         if (undestroyable && !is_gm) || super::cursed_weapon::is_cursed_item(world, item_id) {
-            crate::game_loop::helpers::send_message(
+            let hero = world
+                .data
+                .item_data
+                .get(item_id)
+                .is_some_and(|t| t.is_hero_item());
+            crate::game_loop::helpers::send_sm_bare_to_client(
                 world,
                 client_id,
-                "This item cannot be destroyed.",
+                if hero {
+                    sm_ids::HERO_S_WEAPONS_CANNOT_BE_DESTROYED
+                } else {
+                    sm_ids::THE_ITEM_CANNOT_BE_DROPPED
+                },
             );
             return;
         }
@@ -331,6 +400,22 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
     // saved row. Object ids are recycled, so an orphan row would eventually
     // bind a stale pet to an unrelated item.
     if world.data.pet_data.is_pet_collar(item_id) {
+        // A collar whose pet is out (or a mounted strider's) cannot be destroyed.
+        let summoned =
+            crate::game_loop::servitor::pet_of(world, object_id).is_some_and(|pet_oid| {
+                world
+                    .objects
+                    .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+                    .is_some_and(|p| p.collar_object_id == pkt.object_id)
+            });
+        if summoned {
+            crate::game_loop::helpers::send_sm_bare_to_client(
+                world,
+                client_id,
+                sm_ids::THE_GUARDIAN_CANNOT_BE_DESTROYED_AS_IT_IS_CURRENTLY_SUMMONED,
+            );
+            return;
+        }
         if let Some(pet_oid) = crate::game_loop::servitor::pet_of(world, object_id) {
             let bound = world
                 .objects
@@ -362,6 +447,25 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
     // `drain_item_audit` turns it into a record on the next tick. Recording it
     // here as well would double-count exactly the destroys people look at most.
     inventory::send_inventory_update(world, object_id, vec![change]);
+    // `S1_X_S2_DISAPPEARED` for a stack, `S1_HAS_DISAPPEARED` for one.
+    if count > 1 {
+        crate::game_loop::helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S1_X_S2_DISAPPEARED,
+            &[
+                crate::network::server_packets::SmParam::ItemName(item_id),
+                crate::network::server_packets::SmParam::Long(count),
+            ],
+        );
+    } else {
+        crate::game_loop::helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S1_HAS_DISAPPEARED,
+            &[crate::network::server_packets::SmParam::ItemName(item_id)],
+        );
+    }
 }
 
 /// Port of `clientpackets/RequestSaveInventoryOrder.runImpl`: persist the
