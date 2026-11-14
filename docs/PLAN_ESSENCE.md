@@ -7816,7 +7816,7 @@ before fixing it** (status in brackets: `done`, `open`, `rejected`).
 `removeExp` message [done]; (D2) death reputation decay [done]; (D3) cursed
 killer / flag / event gates around drop, clan-war kill and penalty [done];
 (D4) `calculateRewards` party-damage looter (`mostDamageParty` leader) [done, event drop too];
-(D5) Fortune Seeker Mark (47202) drops; (D6) party branch overhit bonus and
+(D5) Fortune Seeker Mark (47202) drops [done]; (D6) party branch overhit bonus and
 `ExMagicAttackInfo(OVERHIT)` [done]; (D7) attack timeout: aggro list cleared,
 refresh on attack-ready/finish-cast [done]; (D8) post-spawn calm `-(Rnd(5)+4)` and
 `SetAggressiveTime` [done]; (D9) leashed mob walks home; (D10) raid points: success message,
@@ -7855,8 +7855,8 @@ consume failure; (I15) smaller handler gaps. All [open].
 removal and DoT ticks are keyed by skill id, so two casters' bleeds need a
 re-key first); (S3) `AbnormalShield` / spheric barrier;
 (S4) Backstab ignores CP; (S5) debuff-block keyed on `hasNegativeEffect`;
-(S6) `canBeStolen`; (S7) Skill Mastery reuse `referenceId`; (S9) FatalBlow
-perfect block; (S10) `ManaHeal` FACEOFF; (S11) reuse 10..1000 ms is no
+(S6) `canBeStolen`; (S7) Skill Mastery reuse `referenceId` [done]; (S9) FatalBlow
+perfect block; (S10) `ManaHeal` FACEOFF [done]; (S11) reuse 10..1000 ms is no
 timestamp. All [open].
 
 **Social, trade, shops, movement.** (P1) `TradeRequest` guards; (P2)

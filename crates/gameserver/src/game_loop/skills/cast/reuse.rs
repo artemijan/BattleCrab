@@ -120,12 +120,12 @@ pub(crate) fn set_skill_reuse(world: &mut World, object_id: i32, skill: &Skill) 
     // collapses to 100 ms and the caster is told (G34 S4).
     //
     // Java's three exclusions all sit here and all matter: a **static** skill,
-    // one cast from an **item** (`getReferenceItemId() != 0`) and anything that
+    // one with a `.referenceId` (`getReferenceItemId() != 0`, which no skill on
+    // this dist sets — it is *not* `itemConsumeId`) and anything that
     // is not `operateType A1` are never mastered — so it fires on ordinary
     // active skills only, not on toggles, buffs (A2) or potions.
     if !time_distortion
         && skill.magic_type != 2
-        && skill.item_consume_id == 0
         // `OperateType::Active` collapses A1 and A2, and `is_continuous` is
         // exactly the A2..A6/DA2..DA5 family — so `Active && !is_continuous`
         // is A1, which is what Java's `getOperateType() == A1` demands.

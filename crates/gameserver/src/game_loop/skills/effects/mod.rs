@@ -677,6 +677,7 @@ pub(crate) fn apply_skill_effects_timed(
             }
             // The MP-restore family (`ManaHeal`, `ManaHealByLevel`,
             // `ManaHealPercent`, `Mp`) — see `control::mana_heal`/`restore_mp`.
+            SkillEffect::ManaHeal { .. } if faced_off(world, caster_oid, target_oid) => {}
             SkillEffect::ManaHeal { power } => {
                 mana_heal(world, caster_oid, target_oid, skill, *power, ManaHealKind::Flat);
             }

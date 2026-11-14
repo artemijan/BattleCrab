@@ -513,7 +513,8 @@ fn reflect_damage(
     if hit.dot || damage <= 0.0 {
         return;
     }
-    if helpers::is_dead(world, target) {
+    // `!reflect && !isDOT && !target.isDead() && !target.isHpBlocked()`.
+    if helpers::is_dead(world, target) || crate::game_loop::abnormal::is_hp_blocked(world, target) {
         return;
     }
     let target_is_player = !is_npc_oid(target);
