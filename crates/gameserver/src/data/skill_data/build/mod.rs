@@ -361,6 +361,8 @@ pub(crate) fn build_skill(
                 .any(|tag| {
                     value_at(values, tag, level).is_some_and(|v| v.eq_ignore_ascii_case("true"))
                 }),
+            irreplaceable_buff: value_at(values, "irreplaceableBuff", level)
+                .is_some_and(|v| v.eq_ignore_ascii_case("true")),
             // Java `set.getBoolean("canCastWhileDisabled", false)`.
             can_cast_while_disabled: value_at(values, "canCastWhileDisabled", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),

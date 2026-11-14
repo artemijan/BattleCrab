@@ -60,6 +60,7 @@ fn nuke(id: i32, power: f64, over_hit: bool) -> Skill {
         can_be_dispelled: true,
         is_debuff: false,
         stay_after_death: false,
+        irreplaceable_buff: false,
         effects: vec![SkillEffect::MagicalDamage {
             power,
             debuff_modifier: 1.0,

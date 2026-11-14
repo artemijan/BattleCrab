@@ -88,6 +88,7 @@ fn cc_skill(id: i32, effect: SkillEffect, abnormal: &str) -> Skill {
         can_be_dispelled: true,
         is_debuff: true,
         stay_after_death: false,
+        irreplaceable_buff: false,
         effects: vec![effect],
         ..Default::default()
     }

@@ -64,6 +64,7 @@ fn npc_skill(id: i32, name: &str, effects: Vec<SkillEffect>) -> Skill {
         can_be_dispelled: true,
         is_debuff: false,
         stay_after_death: false,
+        irreplaceable_buff: false,
         effects,
         ..Default::default()
     }

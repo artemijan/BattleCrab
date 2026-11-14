@@ -367,10 +367,16 @@ pub(crate) fn cancel_steal_effects(
                         continue;
                     };
                     // `canBeStolen()`: passive/toggle/debuff are already
-                    // excluded by the `Dance`/`Buff` slot filter above.
-                    // `isIrreplacableBuff()`/hero/GM/static-skill exclusions
-                    // aren't modeled.
-                    if !bs.can_be_dispelled {
+                    // excluded by the `Dance`/`Buff` slot filter above; an
+                    // irreplaceable buff, a hero or GM skill, and a static
+                    // skill (but Caravan's Secret Medicine 2341) are out too.
+                    let skills = &world.data.skill_trees;
+                    if !bs.can_be_dispelled
+                        || bs.irreplaceable_buff
+                        || skills.is_hero_skill(sid)
+                        || skills.is_gm_skill(sid)
+                        || (bs.magic_type == 2 && sid != 2341)
+                    {
                         continue;
                     }
                     let hit = rate >= 100 || {

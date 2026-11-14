@@ -517,6 +517,11 @@ impl SkillTreeData {
             .any(|(id, _)| *id == skill_id)
     }
 
+    /// `SkillTreeData.isHeroSkill`: part of the hero skill tree.
+    pub fn is_hero_skill(&self, skill_id: i32) -> bool {
+        self.hero_skills.iter().any(|(id, _)| *id == skill_id)
+    }
+
     /// Whether `skill_id` came from a GM tree. Read by the persistence flush:
     /// Java grants these with `addSkill(skill, false)` — **not saved** — so a
     /// GM who logs in once must not carry Super Haste in `character_skills`

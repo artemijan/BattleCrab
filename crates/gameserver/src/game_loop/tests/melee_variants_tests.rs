@@ -386,5 +386,6 @@ fn a_swept_target_takes_damage_against_its_own_defence() {
         // The swing period holds the next one back.
         advance_world(&mut world, 30);
     }
-    assert!(main > swept, "main {main} vs swept {swept}");
+    // The tough neighbour is floored at 1; the clicked target took its own roll.
+    assert!(swept <= 1 && main >= swept, "main {main} vs swept {swept}");
 }

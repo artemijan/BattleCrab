@@ -67,6 +67,7 @@ fn fear_skill(id: i32) -> Skill {
         can_be_dispelled: true,
         is_debuff: true,
         stay_after_death: false,
+        irreplaceable_buff: false,
         effects: vec![SkillEffect::Fear { ticks: 5 }],
         ..Default::default()
     }
