@@ -140,13 +140,10 @@ pub const TARGETING_DISABLED: u32 = 1 << 20;
 /// Java folds it into `Creature.isAttackDisabled()` alongside
 /// `hasBlockActions()`. Source: `PhysicalAttackMute` (1 pet skill).
 pub const PSYCHICAL_ATTACK_MUTED: u32 = 1 << 21;
-/// `ABNORMAL_SHIELD` — **dead in Java**. The `AbnormalShield` handler
-/// returns both this flag and `EffectType.ABNORMAL_SHIELD`, and *nothing in
-/// the entire tree reads either* (grepped `java/` and
-/// `dist/game/data/scripts/`). Its 2 item sources are therefore inert on
-/// Java too. Defined here for completeness with no consumer — the same
-/// shape as [`FEAR`] and [`CONFUSED`], and the reason to grep for readers
-/// before porting a gate rather than after.
+/// `ABNORMAL_SHIELD` — the `AbnormalShield` handler's flag. The shield itself
+/// is `Creature._abnormalShieldBlocks`, which `Formulas.calcEffectSuccess` and
+/// `calcMagicAffected` spend on a debuff (the 3200s and 3500s talismans:
+/// `times` 5). The flag marks the shield as up.
 pub const ABNORMAL_SHIELD: u32 = 1 << 22;
 /// `RESURRECTION_SPECIAL` — Java `Playable.isResurrectSpecialAffected()`,
 /// read in exactly one place, `Playable.doDie`: the holder stops *only*

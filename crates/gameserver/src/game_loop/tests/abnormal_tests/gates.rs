@@ -328,3 +328,26 @@ fn the_shield_arc_is_a_120_degree_cone_in_front() {
     assert!(outside(0, 100), "90 degrees off");
     assert!(outside(-100, 0), "behind");
 }
+
+/// `AbnormalShield`: the next `times` debuffs on the holder are resisted, then
+/// they land again.
+#[test]
+fn an_abnormal_shield_resists_its_count_of_debuffs() {
+    let (mut world, _db, _l) = cc2_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    land(&mut world, ASHIELD_ID, VICTIM);
+
+    for _ in 0..2 {
+        land(&mut world, STUN_ID, VICTIM);
+        assert!(
+            !abnormal::is_blocked_from_actions(&world, VICTIM),
+            "a shielded stun is resisted"
+        );
+    }
+    land(&mut world, STUN_ID, VICTIM);
+    assert!(
+        abnormal::is_blocked_from_actions(&world, VICTIM),
+        "the third lands once the blocks are spent"
+    );
+}

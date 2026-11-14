@@ -259,19 +259,9 @@ pub(crate) fn roll_magic_failure(
                 // in the terms of the skill that caused it.
                 send_sm(world, caster_oid, sm_ids::DRAIN_WAS_ONLY_50_SUCCESSFUL);
             } else {
-                // Java `Formulas.calcMagicDam`: the caster is told whose
-                // resistance halved it, target first then attacker, both as
-                // plain names.
-                use commons::system_messages::generated::C1_HAS_RESISTED_C2_S_MAGIC_DAMAGE_IS_DECREASED;
-                let message = C1_HAS_RESISTED_C2_S_MAGIC_DAMAGE_IS_DECREASED::new(
-                    creature_name(world, target_oid),
-                    creature_name(world, caster_oid),
-                );
-                helpers::send_to_player(
-                    world,
-                    caster_oid,
-                    server_packets::system_message(&message),
-                );
+                // Java `Formulas.calcMagicDam`: a halved non-drain hit says
+                // "Your attack has failed."
+                send_sm(world, caster_oid, sm_ids::YOUR_ATTACK_HAS_FAILED);
             }
             formulas::magic::MagicFailure::Half
         } else {

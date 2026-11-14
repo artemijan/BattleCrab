@@ -1327,6 +1327,13 @@ pub(crate) fn apply_skill_effects_timed(
                 crate::game_loop::combat::pvp::update_pvp_flag(world, target_oid, 1);
             }
             SkillEffect::StatModifier(_) => {} // collected below
+            // `AbnormalShield.onStart`: `setAbnormalShieldBlocks(times)`.
+            SkillEffect::AbnormalShield { times } => {
+                world.objects.add_components(
+                    &target_oid,
+                    crate::model::components::player::AbnormalShieldBlocks(*times),
+                );
+            }
             // Blessing of Protection: no instant action — it lands purely as
             // the timed `PK_PROTECT` abnormal handled by the buff path below
             // (kept off the empty-`buff_effects` bail via `has_protection`);
@@ -1362,7 +1369,6 @@ pub(crate) fn apply_skill_effects_timed(
             | SkillEffect::PhysicalDamageMute
             | SkillEffect::BlockResurrection
             | SkillEffect::BlockEscape
-            | SkillEffect::AbnormalShield
             // `BlockMove`: the whole mechanic is the `IMMOBILIZED` flag the
             // movement gate reads.
             | SkillEffect::BlockMove

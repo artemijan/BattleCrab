@@ -527,7 +527,11 @@ pub enum SkillEffect {
     PhysicalDamageMute,
     BlockResurrection,
     BlockEscape,
-    AbnormalShield,
+    /// `AbnormalShield`: the next `times` debuffs on the holder are resisted
+    /// (`times` defaults to -1, which never blocks, as in Java).
+    AbnormalShield {
+        times: i32,
+    },
     /// `handlers/effecthandlers/DebuffBlock.java` — incoming debuffs fail while
     /// this is up.
     DebuffBlock,

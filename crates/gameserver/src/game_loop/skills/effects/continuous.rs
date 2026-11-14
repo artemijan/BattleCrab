@@ -250,6 +250,49 @@ pub(crate) fn apply_continuous_effects(
     {
         return false;
     }
+    // `calcEffectSuccess`: a debuff meets `AbnormalShield` before anything else
+    // rolls — while it has blocks left, one is spent and the debuff is resisted.
+    if skill.is_debuff
+        && world
+            .objects
+            .get_component::<crate::model::components::player::AbnormalShieldBlocks>(&target_oid)
+            .is_some_and(|b| b.0 > 0)
+        && crate::game_loop::abnormal::flags_of(world, target_oid)
+            & crate::model::skill::effect_flag::ABNORMAL_SHIELD
+            != 0
+    {
+        if let Some(b) = world
+            .objects
+            .get_component_mut::<crate::model::components::player::AbnormalShieldBlocks>(
+                &target_oid,
+            )
+        {
+            b.0 -= 1;
+        }
+        let target_name = creature_name(world, target_oid);
+        helpers::send_sm_to_player(
+            world,
+            caster_oid,
+            sm_ids::C1_HAS_RESISTED_YOUR_S2,
+            &[
+                SmParam::Text(target_name),
+                SmParam::SkillName {
+                    id: skill.id,
+                    level: skill.level,
+                },
+            ],
+        );
+        helpers::send_to_player(
+            world,
+            caster_oid,
+            server_packets::ex_magic_attack_info(
+                caster_oid,
+                target_oid,
+                server_packets::magic_attack_info::RESISTED,
+            ),
+        );
+        return false;
+    }
     // Java gates this on **`activateRate != -1` alone** — not on `isBad()`.
     // `Skill.applyEffects` runs `_operateType.isContinuous() && calcEffectSuccess(…)`
     // for every continuous skill, and `calcEffectSuccess` returns early only for

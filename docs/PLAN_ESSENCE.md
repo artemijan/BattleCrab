@@ -7832,8 +7832,8 @@ cone, skills no angle); (C2) polearm sweep targets roll their own hit [done];
 vampirism has no ranged exclusion, absorb truncates [done, C11 too]; (C5)
 reflect gate `isHpBlocked`; (C6) blow on a perfect block doubles to 2 on
 crit [done, S9 too]; (C1) shield arc [done]; (S4) Backstab skips CP [done]; (C7) player stats read as `int` [done];
-(C8) `MULTI_HIT_SKILL_DEFENCE` [done]; (C9) magic-failure messages and the mana
-damage RNG; (C10) physical skill crit balance args; (C11) absorb truncation;
+(C8) `MULTI_HIT_SKILL_DEFENCE` [done]; (C9) magic-failure message [done], the mana
+damage RNG open; (C10) physical skill crit balance args; (C11) absorb truncation;
 (C12) counter-attack skill level and messages; (C13) `calcAtkBreak`.
 All [open].
 
@@ -7853,7 +7853,7 @@ consume failure; (I15) smaller handler gaps. All [open].
 **Skills.** (S1) `subordinationAbnormalType` and irreplaceable hidden buffs;
 (S2) `MagicalDamage` `repeatCount` [done]; (S1 is deferred: buff identity,
 removal and DoT ticks are keyed by skill id, so two casters' bleeds need a
-re-key first); (S3) `AbnormalShield` / spheric barrier;
+re-key first); (S3) `AbnormalShield` [done] / spheric barrier (no carrier);
 (S4) Backstab ignores CP; (S5) debuff-block keyed on `hasNegativeEffect`;
 (S6) `canBeStolen`; (S7) Skill Mastery reuse `referenceId` [done]; (S9) FatalBlow
 perfect block; (S10) `ManaHeal` FACEOFF [done]; (S11) reuse 10..1000 ms is no

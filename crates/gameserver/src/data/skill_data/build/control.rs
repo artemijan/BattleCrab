@@ -178,7 +178,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "DisableTargeting" => vec![skill::effects::SkillEffect::DisableTargeting],
         "BlockResurrection" => vec![skill::effects::SkillEffect::BlockResurrection],
         "BlockEscape" => vec![skill::effects::SkillEffect::BlockEscape],
-        "AbnormalShield" => vec![skill::effects::SkillEffect::AbnormalShield],
+        "AbnormalShield" => vec![skill::effects::SkillEffect::AbnormalShield {
+            times: cx.int_param("times", -1),
+        }],
         "BlockControl" => vec![skill::effects::SkillEffect::BlockControl],
         "BlockMove" => vec![skill::effects::SkillEffect::BlockMove],
         // Fear (65/405/450/1092/1169/1272/1381/1400): forced flight.

@@ -870,6 +870,11 @@ pub struct OlympiadObserver {
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AdvancedHeadquarter;
 
+/// `Creature._abnormalShieldBlocks`: how many more debuffs `AbnormalShield`
+/// resists. Only read while the shield's flag is up on the creature.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AbnormalShieldBlocks(pub i32);
+
 /// `SiegeFlag._canTalk` off: the tick its 20-second silence after a "Siege
 /// Camp is under attack" warning ends.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]

@@ -866,7 +866,7 @@ impl Skill {
             SkillEffect::PhysicalDamageMute => effect_flag::PSYCHICAL_ATTACK_MUTED,
             SkillEffect::BlockResurrection => effect_flag::BLOCK_RESURRECTION,
             SkillEffect::BlockEscape => effect_flag::CANNOT_ESCAPE,
-            SkillEffect::AbnormalShield => effect_flag::ABNORMAL_SHIELD,
+            SkillEffect::AbnormalShield { .. } => effect_flag::ABNORMAL_SHIELD,
             SkillEffect::DamageBlock { block_hp, block_mp } => {
                 (if *block_hp { effect_flag::HP_BLOCK } else { 0 })
                     | (if *block_mp { effect_flag::MP_BLOCK } else { 0 })

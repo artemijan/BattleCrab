@@ -123,6 +123,7 @@ const MUTE_ID: i32 = 9310;
 const PMUTE_ID: i32 = 9311;
 
 const DBLOCK_ID: i32 = 9312;
+const ASHIELD_ID: i32 = 9330;
 
 const CBLOCK_ID: i32 = 9313;
 
@@ -145,6 +146,11 @@ fn cc2_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
         DBLOCK_ID,
         SkillEffect::DebuffBlock,
         "DEBUFF_BLOCK",
+    ));
+    world.data.skill_data.insert_for_test(cc_skill(
+        ASHIELD_ID,
+        SkillEffect::AbnormalShield { times: 2 },
+        "NONE",
     ));
     world.data.skill_data.insert_for_test(cc_skill(
         CBLOCK_ID,
