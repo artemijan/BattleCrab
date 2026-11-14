@@ -1010,3 +1010,27 @@ fn a_bystander_sees_a_pet_through_ex_pet_info() {
             .any(|p| p[0] == server_packets::opcodes::SUMMON_INFO)
     );
 }
+
+/// `SummonAI.avoidAttack` + `run`: a passive summon next to its owner steps
+/// aside when attacked on its next AI run; one in the defending stance does
+/// not, and neither does one that was hit by its own owner.
+#[test]
+fn a_passive_summon_sidesteps_an_attack_next_to_its_owner() {
+    use crate::model::components::summons::StartAvoid;
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+    let attacker = 99_001;
+
+    // The owner's own blow does not arm it.
+    crate::game_loop::servitor::avoid_attack(&mut world, oid, OWNER);
+    assert!(!world.objects.has_component::<StartAvoid>(&oid));
+
+    // A stranger's does, because the owner is within 140.
+    crate::game_loop::servitor::avoid_attack(&mut world, oid, attacker);
+    assert!(world.objects.has_component::<StartAvoid>(&oid));
+
+    // The run consumes it.
+    servitor_follow_tick(&mut world, oid);
+    assert!(!world.objects.has_component::<StartAvoid>(&oid));
+}

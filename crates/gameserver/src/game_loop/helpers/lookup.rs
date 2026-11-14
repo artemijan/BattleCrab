@@ -115,6 +115,44 @@ pub(crate) fn has_item_request(world: &World, object_id: i32) -> bool {
             .has_component::<model::components::commerce::AutoPeelRequest>(&object_id)
 }
 
+/// Java `Player.isProcessingItem(objectId)`: some open request is using that
+/// item, per each request's `isUsing`. The enchant window (item, scroll,
+/// support), the appearance window (stone and extract item, both set), the
+/// compound window, the auto peel's box and the adena distribution's adena.
+pub(crate) fn is_processing_item(world: &World, player: i32, object_id: i32) -> bool {
+    use model::components::commerce::{
+        AutoPeelRequest, CompoundRequest, EnchantRequest, ShapeShiftRequest,
+    };
+    let o = &world.objects;
+    if let Some(r) = o.get_component::<EnchantRequest>(&player)
+        && object_id > 0
+        && (object_id == r.item_oid || object_id == r.scroll_oid || object_id == r.support_oid)
+    {
+        return true;
+    }
+    if let Some(r) = o.get_component::<ShapeShiftRequest>(&player)
+        && r.stone_oid != 0
+        && r.extract_oid != 0
+        && object_id > 0
+        && (object_id == r.stone_oid || object_id == r.extract_oid)
+    {
+        return true;
+    }
+    if let Some(r) = o.get_component::<CompoundRequest>(&player)
+        && object_id > 0
+        && (object_id == r.item_one || object_id == r.item_two)
+    {
+        return true;
+    }
+    if let Some(r) = o.get_component::<AutoPeelRequest>(&player)
+        && r.item_oid == object_id
+    {
+        return true;
+    }
+    o.get_component::<model::components::social::AdenaDistribution>(&player)
+        .is_some_and(|r| r.adena_object_id == object_id)
+}
+
 /// Java `Player.isInStoreMode()`: a private store or workshop is set up.
 pub(crate) fn is_in_store_mode(world: &World, object_id: i32) -> bool {
     world

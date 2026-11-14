@@ -883,3 +883,48 @@ fn herbs_decay_even_with_the_ordinary_destroyer_off() {
         "and the coin is never scheduled at all"
     );
 }
+
+/// `Player.isProcessingItem` (`validateItemManipulation`): an item an open
+/// enchant window is using cannot be dropped, though an item it is not using
+/// still can.
+#[test]
+fn an_item_an_open_window_uses_cannot_be_dropped() {
+    use crate::model::components::commerce::EnchantRequest;
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0100;
+    let mut rx = ingame_player_access(&mut world, 1, 9300, 0);
+    drain(&mut rx);
+    let adena_oid = give_adena(&mut world, 9300, 100);
+    world.objects.add_components(
+        &9300,
+        EnchantRequest {
+            scroll_oid: adena_oid,
+            ..Default::default()
+        },
+    );
+    assert!(crate::game_loop::helpers::is_processing_item(
+        &world, 9300, adena_oid
+    ));
+    let ground_oid = world.next_npc_object_id;
+
+    on_packet(
+        &mut world,
+        1,
+        drop_item_packet(adena_oid, 100, DROP_AT.0, DROP_AT.1, DROP_AT.2),
+    );
+
+    assert!(
+        world
+            .objects
+            .get_component::<Position>(&ground_oid)
+            .is_none(),
+        "the scroll in use stays in the bag"
+    );
+    assert_eq!(inventory::count_of(&world, 9300, 57), 100);
+    assert!(!crate::game_loop::helpers::is_processing_item(
+        &world,
+        9300,
+        adena_oid + 1
+    ));
+}

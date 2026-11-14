@@ -157,6 +157,7 @@ pub mod sm_ids {
     // `is_destroyable`), the refusals Java's item handlers send.
     /// `That item cannot be discarded.` (Java `RequestDropItem`.)
     pub const THAT_ITEM_CANNOT_BE_DISCARDED: i16 = 729;
+    pub const AUGMENTED_ITEMS_CANNOT_BE_DROPPED: i16 = 2011;
     /// `You cannot discard something that far away from you.` — the drop
     /// location the client asked for is outside `RequestDropItem`'s 150/50 box.
     pub const YOU_CANNOT_DISCARD_SOMETHING_THAT_FAR_AWAY_FROM_YOU: i16 = 151;

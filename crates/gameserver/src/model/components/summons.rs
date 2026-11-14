@@ -25,6 +25,11 @@ pub struct SummonPickup {
     pub item_object_id: i32,
 }
 
+/// `SummonAI._startAvoid`: an attack landed on a passive summon next to its
+/// owner, so on the next AI run it steps away. Cleared by that run.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct StartAvoid;
+
 /// A summoned servitor's link to its owner — Java `Summon._owner` plus the
 /// `Servitor` bookkeeping the `Summon` effect sets up.
 ///

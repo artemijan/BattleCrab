@@ -15,9 +15,9 @@ mod vitals;
 pub(crate) use lookup::{
     account_var_int, class_level, client_for_player, format_amount, format_duration,
     get_others_in_matching_room, has_item_request, instance_of, is_gm, is_in_store_mode, is_npc,
-    is_playable, is_processing_transaction, java_double, java_float, level_of, maybe_object_name,
-    nth_arg, object_name, player, player_name, player_name_or_empty, player_of, player_race,
-    player_race_or_human, player_var, player_var_int, reuses_mut, set_account_var_int,
+    is_playable, is_processing_item, is_processing_transaction, java_double, java_float, level_of,
+    maybe_object_name, nth_arg, object_name, player, player_name, player_name_or_empty, player_of,
+    player_race, player_race_or_human, player_var, player_var_int, reuses_mut, set_account_var_int,
     set_player_var, set_player_var_int, unset_account_var, unset_player_var, update_admin_flags,
     visible_players_in_range,
 };

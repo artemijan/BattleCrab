@@ -723,10 +723,15 @@ pub(crate) fn npc_receive_damage(
     // `ServitorMode` "defending" stance (`_isDefending`, action 1104); the
     // passive stance runs `avoidAttack` instead, which merely sidesteps.
     //
-    // SKIP(census): the sidestep. `avoidAttack` sets `_startAvoid`, and the
-    // summon shuffles a few units away on the next AI run — cosmetic movement
-    // with no combat consequence, and the port has no avoid state to hang it
-    // on.
+    // The passive stance's `avoidAttack` arms the sidestep
+    // (`servitor::ai::avoid_attack`).
+    if world
+        .objects
+        .get_component::<crate::model::components::summons::ServitorOf>(&npc_oid)
+        .is_some_and(|l| !l.defending)
+    {
+        crate::game_loop::servitor::avoid_attack(world, npc_oid, attacker_oid);
+    }
     //
     // Java's `defendAttack` also declines when the attacker *is* the owner, so
     // a stray AoE from its own master cannot turn a summon on them.

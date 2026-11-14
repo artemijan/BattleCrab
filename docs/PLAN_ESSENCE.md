@@ -7735,6 +7735,19 @@ re-runs the census line it closes):
        shortcut count (7), skills (16 ids) and the no-`QuestList` burst are
        Essence's; it waits for each reply instead of assuming the tail is empty.
      - Left: the Salvation merge (D3) when `salvation` moves; nothing else.
+   - 10j. Done (E13.10j, 2026-11-14). The two cosmetic gaps, against 10.1.
+     - `Player.isProcessingItem`: `helpers::is_processing_item` follows each
+       request's `isUsing` (enchant item/scroll/support, appearance stone and
+       extract item, compound pair, auto-peel box, adena distribution's adena).
+       `RequestDropItem` refuses such an item (discard or augment message) and
+       `AddTradeItem` answers "nothing happened", as `validateItemManipulation`
+       does. Not ported: `PlayerInventory.removeItem` closing the window of a
+       removed item (removals are scattered across the port), and the
+       `Item.isAvailable` leg of item lists.
+     - `SummonAI.avoidAttack`: a passive summon hit by anyone but its owner,
+       owner within 140, not casting, arms `StartAvoid`; its next AI run walks
+       it to a point on the 70-unit ring round the owner (geo permitting). The
+       evade-notification route is not wired (the port has no NPC evade hook).
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

@@ -281,6 +281,16 @@ pub(crate) fn handle_add_item(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(partner) = world.objects.get_component::<Trade>(&me).map(|t| t.partner) else {
         return;
     };
+    // `validateItemManipulation`'s `isProcessingItem` leg.
+    if crate::game_loop::helpers::is_processing_item(world, me, pkt.object_id) {
+        crate::game_loop::helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            sp::sm_ids::NOTHING_HAPPENED,
+            &[],
+        );
+        return;
+    }
     // Validate the instance: in inventory, not equipped/quest, count in range,
     // and not the full amount already offered.
     let Some((item_id, held, enchant, transmog_id, blessed)) = world

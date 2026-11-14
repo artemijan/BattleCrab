@@ -561,6 +561,29 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     if pkt.count == 0 {
         return;
     }
+    // `validateItemManipulation`'s `isProcessingItem` leg: an item an open
+    // window is using cannot be dropped. Java answers with the discard
+    // refusal (or the augment one).
+    if crate::game_loop::helpers::is_processing_item(world, player_oid, pkt.object_id) {
+        let augmented = world
+            .objects
+            .get_component::<Inventory>(&player_oid)
+            .and_then(|inv| inv.by_object_id(pkt.object_id))
+            .is_some_and(|it| it.is_augmented());
+        send_to_client(
+            world,
+            client_id,
+            server_packets::system_message_with(
+                if augmented {
+                    server_packets::sm_ids::AUGMENTED_ITEMS_CANNOT_BE_DROPPED
+                } else {
+                    server_packets::sm_ids::THAT_ITEM_CANNOT_BE_DISCARDED
+                },
+                &[],
+            ),
+        );
+        return;
+    }
     let Some((item_id, held, enchant, is_stackable, is_quest, dropable)) = world
         .objects
         .get_component::<Inventory>(&player_oid)

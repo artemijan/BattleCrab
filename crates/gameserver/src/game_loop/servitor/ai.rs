@@ -27,7 +27,90 @@ const FOLLOW_RANGE: f64 = 150.0;
 /// the ordinary NPC attack think drives it from that point, exactly as it does
 /// for a mob, because "attack whoever is on the aggro list" is the same
 /// behaviour once the owner's order has seeded that list.
+/// `SummonAI.AVOID_RADIUS`.
+const AVOID_RADIUS: i32 = 70;
+
+/// `SummonAI.avoidAttack`, from `notifyActionAttacked` / `notifyActionEvaded`
+/// when the summon is not in the defending stance: not while casting, never
+/// from the owner's own blow, and only when the owner stands within twice the
+/// avoid radius. It arms [`StartAvoid`] for the next AI run.
+pub(crate) fn avoid_attack(world: &mut World, summon_oid: i32, attacker_oid: i32) {
+    use crate::model::components::combat::Casting;
+    use crate::model::components::summons::StartAvoid;
+    let Some(link) = world
+        .objects
+        .get_component::<ServitorOf>(&summon_oid)
+        .copied()
+    else {
+        return;
+    };
+    if world.objects.has_component::<Casting>(&summon_oid) || link.owner_object_id == attacker_oid {
+        return;
+    }
+    let (Some(owner), Some(me)) = (
+        maybe_position(world, link.owner_object_id),
+        maybe_position(world, summon_oid),
+    ) else {
+        return;
+    };
+    let (dx, dy, dz) = (
+        (owner.x - me.x) as f64,
+        (owner.y - me.y) as f64,
+        (owner.z - me.z) as f64,
+    );
+    let r = (2 * AVOID_RADIUS) as f64;
+    if dx * dx + dy * dy + dz * dz <= r * r {
+        world.objects.add_components(&summon_oid, StartAvoid);
+    }
+}
+
+/// `SummonAI.run`: a pending avoid steps the summon to a spot on a ring round
+/// its owner, within 90 degrees of the line from the summon to the owner, if
+/// the geodata lets it walk there.
+fn avoid_tick(world: &mut World, summon_oid: i32) {
+    use crate::model::components::summons::StartAvoid;
+    if !world.objects.has_component::<StartAvoid>(&summon_oid) {
+        return;
+    }
+    world.objects.remove_component::<StartAvoid>(&summon_oid);
+    let Some(link) = world
+        .objects
+        .get_component::<ServitorOf>(&summon_oid)
+        .copied()
+    else {
+        return;
+    };
+    let moving = world
+        .objects
+        .has_component::<crate::model::components::space::Movement>(&summon_oid);
+    let speed = world
+        .objects
+        .get_component::<crate::model::components::stats::Speeds>(&summon_oid)
+        .map_or(0.0, |s| s.run_spd.max(s.walk_spd));
+    if moving
+        || helpers::is_dead(world, summon_oid)
+        || skills::abnormal::is_movement_disabled(world, summon_oid)
+        || speed <= 0.0
+    {
+        return;
+    }
+    let (Some(owner), Some(me)) = (
+        maybe_position(world, link.owner_object_id),
+        maybe_position(world, summon_oid),
+    ) else {
+        return;
+    };
+    let angle = f64::from(commons::util::rnd::get(181) - 90).to_radians()
+        + f64::atan2(f64::from(owner.y - me.y), f64::from(owner.x - me.x));
+    let tx = owner.x + (f64::from(AVOID_RADIUS) * angle.cos()) as i32;
+    let ty = owner.y + (f64::from(AVOID_RADIUS) * angle.sin()) as i32;
+    if world.geo.can_move_to_target(me.x, me.y, me.z, tx, ty, me.z) {
+        crate::game_loop::ai::move_npc_to(world, summon_oid, tx, ty, me.z);
+    }
+}
+
 pub(crate) fn servitor_follow_tick(world: &mut World, servitor_oid: i32) {
+    avoid_tick(world, servitor_oid);
     let Some(link) = world
         .objects
         .get_component::<ServitorOf>(&servitor_oid)
