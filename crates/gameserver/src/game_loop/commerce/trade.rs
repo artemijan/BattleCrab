@@ -40,30 +40,7 @@ pub(crate) fn handle_request(world: &mut World, client_id: u32, body: &[u8]) {
         send_to_client(world, client_id, sp::action_failed());
         return;
     }
-    if target != from && trade_fake_player(world, from, target) {
-        return;
-    }
-    if target == from
-        || !world.objects.has_component::<crate::model::Player>(&target)
-        || busy(world, target)
-        || busy(world, from)
-    {
-        send_to_client(world, client_id, sp::action_failed());
-        return;
-    }
-    if crate::game_loop::olympiad::in_match(world, target)
-        || crate::game_loop::olympiad::in_match(world, from)
-    {
-        crate::game_loop::helpers::send_message_to_player(
-            world,
-            from,
-            "A user currently participating in the Olympiad cannot accept or request a trade.",
-        );
-        return;
-    }
-    // Java `TradeRequest`: a `BOT_PENALTY` buff whose `BlockAction` list holds
-    // `TRADE_ACTION_BLOCK_ID` refuses the trade outright — the bot-report
-    // punishment at 100/125 reports.
+    // `BOT_PENALTY` with the trade block: the requester is refused first.
     if crate::game_loop::moderation::bot_report::is_action_blocked(
         world,
         from,
@@ -76,6 +53,131 @@ pub(crate) fn handle_request(world: &mut World, client_id: u32, body: &[u8]) {
             &[],
         );
         send_to_client(world, client_id, sp::action_failed());
+        return;
+    }
+    // No such object, not in the surrounding regions, or another instance: the
+    // request is ignored without a word.
+    let in_reach = {
+        let (Some(a), Some(b)) = (
+            crate::game_loop::space::position::region_cell_of(world, from),
+            crate::game_loop::space::position::region_cell_of(world, target),
+        ) else {
+            return;
+        };
+        crate::world::regions_adjacent(a, b)
+            && crate::game_loop::helpers::instance_of(world, from)
+                == crate::game_loop::helpers::instance_of(world, target)
+    };
+    if !in_reach {
+        return;
+    }
+    if target == from {
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            from,
+            sp::sm_ids::THAT_IS_AN_INCORRECT_TARGET,
+            &[],
+        );
+        return;
+    }
+    if trade_fake_player(world, from, target) {
+        return;
+    }
+    if !world.objects.has_component::<crate::model::Player>(&target) {
+        crate::game_loop::helpers::send_sm_to_player(world, from, sp::sm_ids::INVALID_TARGET, &[]);
+        return;
+    }
+    if crate::game_loop::olympiad::in_match(world, target)
+        || crate::game_loop::olympiad::in_match(world, from)
+    {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            from,
+            "A user currently participating in the Olympiad cannot accept or request a trade.",
+        );
+        return;
+    }
+    // The partner's own bot penalty is named to the requester.
+    if crate::game_loop::moderation::bot_report::is_action_blocked(
+        world,
+        target,
+        crate::game_loop::moderation::bot_report::TRADE_ACTION_BLOCK_ID,
+    ) {
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            from,
+            sp::sm_ids::C1_HAS_BEEN_REPORTED_AS_AN_ILLEGAL_PROGRAM_USER_AND_IS_CURRENTLY_BEING_INVESTIGATED,
+            &[sp::SmParam::Text(player_name_or_empty(world, target))],
+        );
+        send_to_client(world, client_id, sp::action_failed());
+        return;
+    }
+    // "L2J Customs: Karma punishment."
+    if !world.cfg.character.alt_karma_player_can_trade {
+        let negative = |oid: i32| {
+            world
+                .objects
+                .get_component::<crate::model::Player>(&oid)
+                .is_some_and(|p| p.reputation < 0)
+        };
+        if negative(from) {
+            crate::game_loop::helpers::send_message_to_player(
+                world,
+                from,
+                "You cannot trade while you are in a chaotic state.",
+            );
+            return;
+        }
+        if negative(target) {
+            crate::game_loop::helpers::send_message_to_player(
+                world,
+                from,
+                "You cannot request a trade while your target is in a chaotic state.",
+            );
+            return;
+        }
+    }
+    if world.cfg.general.jail_disable_transaction
+        && (crate::game_loop::moderation::punishment::in_jail_zone(world, from)
+            || crate::game_loop::moderation::punishment::in_jail_zone(world, target))
+    {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            from,
+            "You cannot trade while you are in in Jail.",
+        );
+        return;
+    }
+    if crate::game_loop::helpers::is_in_store_mode(world, from)
+        || crate::game_loop::helpers::is_in_store_mode(world, target)
+    {
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            from,
+            sp::sm_ids::WHILE_OPERATING_A_PRIVATE_STORE_OR_WORKSHOP_YOU_CANNOT_DISCARD_DESTROY_OR_TRADE_AN_ITEM,
+            &[],
+        );
+        return;
+    }
+    if world.objects.has_component::<Trade>(&from) {
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            from,
+            sp::sm_ids::YOU_ARE_ALREADY_TRADING_WITH_SOMEONE,
+            &[],
+        );
+        return;
+    }
+    // The partner is mid-request (a trade or another ask) or mid-trade.
+    if world.objects.has_component::<Trade>(&target)
+        || crate::game_loop::helpers::is_processing_transaction(world, target)
+    {
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            from,
+            sp::sm_ids::C1_IS_ALREADY_TRADING_WITH_ANOTHER_PERSON_PLEASE_TRY_AGAIN_LATER,
+            &[sp::SmParam::Text(player_name_or_empty(world, target))],
+        );
         return;
     }
     // `//tradeoff`: the partner refuses all trades (Java `getTradeRefusal`).
@@ -91,23 +193,41 @@ pub(crate) fn handle_request(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
-    // Java `TradeRequest`: `BlockList.isBlocked(partner, player)`, right after
-    // the trade-refusal check and before the 150-unit range test.
+    // `BlockList.isBlocked(partner, player)`, before the 150-unit range test.
     if crate::game_loop::social::chat::block_list::is_blocked(world, target, from) {
         let partner_name = player_name_or_empty(world, target);
         send(
             world,
             from,
             sp::system_message_with(
-                sp::sm_ids::C1_HAS_PLACED_YOU_ON_HIS_HER_IGNORE_LIST,
+                sp::sm_ids::C1_HAS_ADDED_YOU_TO_THEIR_IGNORE_LIST,
                 &[sp::SmParam::Text(partner_name)],
             ),
         );
         return;
     }
+    if !crate::geo::distance::distance_3d(world, from, target).is_some_and(|d| d <= 150.0) {
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            from,
+            sp::sm_ids::YOUR_TARGET_IS_OUT_OF_RANGE,
+            &[],
+        );
+        return;
+    }
     world.objects.add_components(&target, PendingTrade { from });
-    let level = crate::game_loop::helpers::level_of(world, from).unwrap_or(0);
+    let level = if crate::game_loop::helpers::is_gm(world, from) {
+        0
+    } else {
+        crate::game_loop::helpers::level_of(world, from).unwrap_or(0)
+    };
     send(world, target, sp::send_trade_request(from, level));
+    crate::game_loop::helpers::send_sm_to_player(
+        world,
+        from,
+        sp::sm_ids::YOU_HAVE_REQUESTED_A_TRADE_WITH_C1,
+        &[sp::SmParam::Text(player_name_or_empty(world, target))],
+    );
 }
 
 /// `TradeRequest`'s fake player branch: a talkable fake player within 150 is
@@ -178,14 +298,29 @@ pub(crate) fn handle_answer(world: &mut World, client_id: u32, body: &[u8]) {
         .get_component::<PendingTrade>(&me)
         .map(|p| p.from);
     world.objects.remove_component::<PendingTrade>(&me);
-    let Some(requester) = requester else { return };
-    if response != 1
-        || busy(world, me)
-        || busy(world, requester)
-        || !world
-            .objects
-            .has_component::<crate::model::Player>(&requester)
-    {
+    // No requester, or one who left: "That player is not online".
+    let requester = requester.filter(|r| world.objects.has_component::<crate::model::Player>(r));
+    let Some(requester) = requester else {
+        send(world, me, sp::trade_done(false));
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            me,
+            sp::sm_ids::THAT_PLAYER_IS_NOT_ONLINE,
+            &[],
+        );
+        return;
+    };
+    if response != 1 {
+        // The requester hears who turned the trade down.
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            requester,
+            sp::sm_ids::C1_HAS_DENIED_YOUR_REQUEST_TO_TRADE,
+            &[sp::SmParam::Text(player_name_or_empty(world, me))],
+        );
+        return;
+    }
+    if busy(world, me) || busy(world, requester) {
         return;
     }
     // Open the trade on both sides.

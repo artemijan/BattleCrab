@@ -1965,6 +1965,15 @@ fn a_fighter_cannot_be_asked_to_trade() {
     let (_rx_a, _rx_b) = stage_game(&mut world, 30, 20);
     advance_ticks(&mut world, 1 + secs(121));
     let mut rx_c = ingame_player(&mut world, 3, 300, -89597, -252841, -3315);
+    // Java ignores a request across instances without a word, so the asker
+    // stands in the fighter's own instance to be told why.
+    let instance = crate::game_loop::helpers::instance_of(&world, 100);
+    if instance != 0 {
+        world
+            .objects
+            .add_components(&300, crate::model::components::space::InstanceId(instance));
+    }
+    drain(&mut rx_c);
     let mut body = Vec::new();
     body.extend_from_slice(&100i32.to_le_bytes());
     crate::game_loop::commerce::trade::handle_request(&mut world, 3, &body);

@@ -1162,3 +1162,69 @@ fn using_an_ensoul_stone_opens_the_ensoul_window() {
         "the ensoul window opens"
     );
 }
+
+/// `TradeRequest`: a self-target is "incorrect", an asked player already in a
+/// trade is named busy, and a request opens with "You have requested a trade".
+#[test]
+fn a_trade_request_answers_with_java_messages() {
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    let mut a_rx = ingame_player_access(&mut world, 1, 9700, 0);
+    let mut b_rx = ingame_player_access(&mut world, 2, 9701, 0);
+    let mut c_rx = ingame_player_access(&mut world, 3, 9702, 0);
+    let ask = |world: &mut World, cid: u32, target: i32| {
+        let mut w = PacketWriter::new();
+        w.write_u8(cop::TRADE_REQUEST);
+        w.write_i32(target);
+        on_packet(world, cid, w.into_bytes());
+    };
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+    drain(&mut c_rx);
+
+    ask(&mut world, 1, 9700);
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::THAT_IS_AN_INCORRECT_TARGET
+    ));
+
+    ask(&mut world, 1, 9701);
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::YOU_HAVE_REQUESTED_A_TRADE_WITH_C1
+    ));
+    // B accepts: A and B trade; C asking B is told B is busy.
+    let mut w = PacketWriter::new();
+    w.write_u8(cop::ANSWER_TRADE_REQUEST);
+    w.write_i32(1);
+    on_packet(&mut world, 2, w.into_bytes());
+    drain(&mut c_rx);
+    ask(&mut world, 3, 9701);
+    assert!(has_sm(
+        &drain(&mut c_rx),
+        server_packets::sm_ids::C1_IS_ALREADY_TRADING_WITH_ANOTHER_PERSON_PLEASE_TRY_AGAIN_LATER
+    ));
+}
+
+/// `AnswerTradeRequest`: declining tells the requester who said no.
+#[test]
+fn declining_a_trade_names_the_decliner() {
+    let (mut world, ..) = admin_world();
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    let mut a_rx = ingame_player_access(&mut world, 1, 9700, 0);
+    let _b_rx = ingame_player_access(&mut world, 2, 9701, 0);
+    let mut w = PacketWriter::new();
+    w.write_u8(cop::TRADE_REQUEST);
+    w.write_i32(9701);
+    on_packet(&mut world, 1, w.into_bytes());
+    drain(&mut a_rx);
+    let mut w = PacketWriter::new();
+    w.write_u8(cop::ANSWER_TRADE_REQUEST);
+    w.write_i32(0);
+    on_packet(&mut world, 2, w.into_bytes());
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::C1_HAS_DENIED_YOUR_REQUEST_TO_TRADE
+    ));
+}
