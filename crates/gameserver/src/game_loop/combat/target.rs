@@ -451,10 +451,7 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         && !crate::game_loop::party::same_party(world, object_id, pkt.object_id);
     // "Actions prohibited when in trade": a request waits for this player's
     // answer (`getActiveRequester`).
-    let answering = world
-        .objects
-        .get_component::<components::social::PendingRequest>(&object_id)
-        .is_some_and(|r| r.answerer);
+    let answering = crate::game_loop::party::invite::active_requester(world, object_id).is_some();
     if (untargetable && !is_gm) || other_instance || hidden || answering {
         helpers::send_action_failed(world, client_id);
         return;
