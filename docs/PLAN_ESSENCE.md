@@ -7807,6 +7807,62 @@ re-runs the census line it closes):
    request, handler and packet counts), then the Salvation merge (D3) and the
    geodata tests once the user's geodata lands.
 
+### E14 — Handler diff pass (2026-11-14)
+Five read-only agents diffed the port against the 10.1 spec by area. Each
+finding below was read on both sides by the agent; **I re-read each in Java
+before fixing it** (status in brackets: `done`, `open`, `rejected`).
+
+**Death, rewards, monster AI.** (D1) death exp penalty: 10% cap, no
+`removeExp` message [done]; (D2) death reputation decay [done]; (D3) cursed
+killer / flag / event gates around drop, clan-war kill and penalty [done];
+(D4) `calculateRewards` party-damage looter (`mostDamageParty` leader);
+(D5) Fortune Seeker Mark (47202) drops; (D6) party branch overhit bonus and
+`ExMagicAttackInfo(OVERHIT)`; (D7) attack timeout: aggro list cleared,
+refresh on attack-ready/finish-cast; (D8) post-spawn calm `-(Rnd(5)+4)` and
+`SetAggressiveTime`; (D9) leashed mob walks home; (D10) raid points:
+`BONUS_RAID_POINTS`, `Hero.setRBkilled`, success message; (D11) party xp
+cutoff side effects; (D12) `thinkActive` playable scan, return home, minion
+follow; (D13) 3D reward range, empty aggro list; (D14) damage/hate `int`
+truncation. All [open] but D1–D3.
+
+**Combat formulas.** (C1) shield angle 120 deg (auto-attack uses a 270 deg
+cone, skills no angle); (C2) polearm sweep targets roll their own hit;
+(C3) `calculateTimeToHit` bow 0.95 / dual 0.2726 + 0.6; (C4) HP vampirism
+has no ranged exclusion; (C5) reflect gate `isHpBlocked`; (C6) blow on a
+perfect block doubles to 2 on crit; (C7) player stats read as `int`;
+(C8) `MULTI_HIT_SKILL_DEFENCE`; (C9) magic-failure messages and the mana
+damage RNG; (C10) physical skill crit balance args; (C11) absorb truncation;
+(C12) counter-attack skill level and messages; (C13) `calcAtkBreak`.
+All [open].
+
+**Item handlers and requests.** (I1) trade exchange validation, weight, slots,
+messages; (I2) `TradeDone` guards; (I3) `AddTradeItem` after confirm; (I4)
+`AccessLevel.allowTransaction` enforced nowhere; (I5) item handlers
+`Bypass`, `LimitedSayha`, `Maps`; (I6) `UseItem` early guards (jail, trade,
+store, quest item, karma teleport); (I7) equip slot messages; (I8) UseItem
+ensoul/variation windows; (I9) `RequestDestroyItem` messages and guards;
+(I10) `RequestDropItem` messages; (I11) warehouse withdraw capacity, weight,
+clan access; (I12) warehouse deposit range and validation; (I13)
+`RequestSellItem` checks; (I14) item-skills Olympiad, inventory 80%,
+consume failure; (I15) smaller handler gaps. All [open].
+
+**Skills.** (S1) `subordinationAbnormalType` and irreplaceable hidden buffs;
+(S2) `MagicalDamage` `repeatCount`; (S3) `AbnormalShield` / spheric barrier;
+(S4) Backstab ignores CP; (S5) debuff-block keyed on `hasNegativeEffect`;
+(S6) `canBeStolen`; (S7) Skill Mastery reuse `referenceId`; (S9) FatalBlow
+perfect block; (S10) `ManaHeal` FACEOFF; (S11) reuse 10..1000 ms is no
+timestamp. All [open].
+
+**Social, trade, shops, movement.** (P1) `TradeRequest` guards; (P2)
+`AnswerTradeRequest`; (P3) `RequestPrivateStoreBuy` range, instance, weight,
+package strictness; (P4) `RequestPrivateStoreSell`; (P5) `SetPrivateStoreList*`
+guards; (P6) sit/stand around private stores; (P7) `RequestMagicSkillUse`
+fall-through and `isBlockActionUseSkill`; (P8) `MoveToLocation` Z correction
+and overload message; (P9) movement mode / keyboard movement; (P10)
+`AttackRequest`; (P11) join-pledge busy message; (P12) restart point type 5;
+(P13) `Action` blocked by a pending trade request; (P14) full-party answer;
+(P15) smaller message differences. All [open].
+
 ### Cross-cutting
 - **Salvation merges (D3).** After each merge, re-check that removed systems
   stay removed. Re-run `config_boot_warnings` and `schema_parity`.

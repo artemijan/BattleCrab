@@ -326,12 +326,13 @@ fn player_death_penalty_and_revive_to_village() {
         1,
         "to-village enabled"
     );
+    // `calculateDeathExpPenalty` ends in `removeExp`, which sends no message.
     assert!(
-        packets
+        !packets
             .iter()
             .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
                 && sm_id(p) == server_packets::sm_ids::YOUR_XP_HAS_DECREASED_BY_S1),
-        "XP-loss message"
+        "no XP-loss message"
     );
 
     // To village: teleport to the region respawn point.
@@ -749,4 +750,46 @@ fn restart_types_follow_port_player() {
         .jailed = true;
     handle_request_restart_point(&mut world, 1, &restart_to(0));
     assert_eq!(pos3(&world), (-114356, -249645));
+}
+
+/// `calculateDeathExpPenalty` caps the loss at a tenth of the level's exp, and
+/// an event player loses nothing.
+#[test]
+fn the_death_exp_penalty_is_capped_at_a_tenth_of_the_level() {
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    {
+        let p = world.objects.get_component_mut::<Player>(&3001).unwrap();
+        p.exp = 4500;
+        p.level = 5;
+    }
+    world.cfg.rates.rate_karma_exp_lost = 1000.0;
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .reputation = -50;
+    game_loop::combat::death::apply_death_exp_penalty_ex(&mut world, 3001, false, None);
+    let level_exp = world.data.experience.exp_for_level(6) - world.data.experience.exp_for_level(5);
+    assert_eq!(
+        world.objects.get_component::<Player>(&3001).unwrap().exp,
+        4500 - level_exp / 10,
+        "a tenth of the level, however large the percentage"
+    );
+
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .exp = 4500;
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .on_event = true;
+    game_loop::combat::death::apply_death_exp_penalty_ex(&mut world, 3001, false, None);
+    assert_eq!(
+        world.objects.get_component::<Player>(&3001).unwrap().exp,
+        4500
+    );
 }
