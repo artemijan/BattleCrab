@@ -46,6 +46,8 @@ pub(crate) struct DamageHit {
     /// in this datapack sets `displayLevel`, so it is the level.
     pub skill_level: i32,
     pub skill_sub_level: i32,
+    /// `ignoreCP` / `directlyToHp`: the hit skips a player's CP pool.
+    pub ignore_cp: bool,
 }
 
 impl DamageHit {
@@ -62,6 +64,7 @@ impl DamageHit {
         skill_id: 0,
         skill_level: 0,
         skill_sub_level: 0,
+        ignore_cp: false,
     };
 }
 
@@ -264,6 +267,7 @@ pub(crate) fn apply_attack_damage(
         skill_id: world.quest_attack_skill.unwrap_or(0),
         skill_level: world.attack_skill_level.0,
         skill_sub_level: world.attack_skill_level.1,
+        ignore_cp: world.attack_ignore_cp,
     };
     absorb_damage_to_hp(world, attacker, target, damage, is_dot, skill_magic);
     absorb_damage_to_mp(world, attacker, target, damage, is_dot, skill_magic);
@@ -318,10 +322,10 @@ pub(crate) fn do_attack_multipliers(
 
 /// `Creature.doAttack`'s "Absorb HP from the damage inflicted" block.
 ///
-/// Java's gates, in order: **not with a ranged weapon** ("Do not absorb if
-/// weapon is ranged"), not in PvP unless `VampiricAttackAffectsPvP`, and not on
-/// a skill unless `VampiricAttackWorkWithSkills` — **False** on this dist, so
-/// Vampiric Rage feeds off auto-attacks only.
+/// Java's gates, in order: not in PvP unless `VampiricAttackAffectsPvP`, and
+/// not on a skill unless `VampiricAttackWorkWithSkills` — **False** on this
+/// dist, so Vampiric Rage feeds off auto-attacks only. Essence 10.1 has no
+/// ranged-weapon exclusion, so a bow drains too.
 ///
 /// The absorbed amount is clamped three times: by the healer's missing HP, by
 /// the victim's *current* HP (you cannot drain more than is there), and by the
@@ -340,12 +344,6 @@ fn absorb_damage_to_hp(
         return;
     }
     if skill_magic.is_some() && !world.cfg.character.vampiric_attack_works_with_skills {
-        return;
-    }
-    // "Do not absorb if weapon is ranged" — a bow drains nothing.
-    if crate::data::item_data::kinds::WeaponType::is_ranged(
-        super::ranged::equipped_weapon_type(world, attacker).unwrap_or_default(),
-    ) {
         return;
     }
     // `isPvP` here is Java's narrow one: a *playable* hitting a *playable*.
@@ -401,14 +399,17 @@ fn absorb_damage_to_hp(
     // spawned (Queen Shyeed, Plague Golem, Flamestone Giant, Uruka). See
     // [`Stat::AbsorbDamageDefence`] for why a "resistance" makes the target
     // *better* to drain — that direction is Java's, not a porting slip.
-    absorbed *= crate::model::stat_finalize::finalize(
-        world
-            .objects
-            .get_component::<StatModifiers>(&target)
-            .unwrap_or(&StatModifiers::default()),
-        Stat::AbsorbDamageDefence,
-        1.0,
-    );
+    // `absorbDamage` is an `int`, so the compound assignment truncates.
+    absorbed = (absorbed
+        * crate::model::stat_finalize::finalize(
+            world
+                .objects
+                .get_component::<StatModifiers>(&target)
+                .unwrap_or(&StatModifiers::default()),
+            Stat::AbsorbDamageDefence,
+            1.0,
+        ))
+    .trunc();
     if absorbed <= 0.0 {
         return;
     }
@@ -427,8 +428,7 @@ fn absorb_damage_to_hp(
 /// *skills* and needs a config to reach melee. Both configs are off on this
 /// dist, so Weapon Mastery drains MP on skill hits only.
 ///
-/// Unlike the HP twin there is **no ranged-weapon exclusion**: Java's "Do not
-/// absorb if weapon is ranged" guard wraps only the HP block.
+/// Like the HP twin, there is **no ranged-weapon exclusion**.
 fn absorb_damage_to_mp(
     world: &mut World,
     attacker: i32,
@@ -614,7 +614,7 @@ pub(crate) fn apply_physical_damage(
                 crate::game_loop::skills::effects::try_break_stun(world, target);
                 crate::game_loop::skills::effects::try_break_real_target(world, target);
             }
-            player_receive_damage(world, target, attacker, damage);
+            player_receive_damage_ex(world, target, attacker, damage, hit.ignore_cp);
         }
         Some((damage, spirit))
     };
@@ -1274,6 +1274,7 @@ fn transfer_damage_from_summon(
     }
 }
 
+#[cfg(test)]
 pub(crate) fn player_receive_damage(
     world: &mut World,
     player_oid: i32,
@@ -1285,8 +1286,7 @@ pub(crate) fn player_receive_damage(
 
 /// [`player_receive_damage`] with Java's `directlyToHp` flag exposed —
 /// `reduceCurrentHp`'s fifth argument, which `PlayerStatus.reduceHp` reads as
-/// "skip the CP pool entirely". Only environmental damage sets it (drowning is
-/// the one ported caller); ordinary hits go through the wrapper above.
+/// "skip the CP pool entirely". Drowning and Backstab set it.
 pub(crate) fn player_receive_damage_ex(
     world: &mut World,
     player_oid: i32,

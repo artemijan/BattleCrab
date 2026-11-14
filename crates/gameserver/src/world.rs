@@ -893,6 +893,9 @@ pub struct World {
     /// The level and sub-level of [`Self::quest_attack_skill`], riding the
     /// same window for the Damage Meter's row keys; `(0, 0)` outside it.
     pub(crate) attack_skill_level: (i32, i32),
+    /// `doAttack`'s `directlyToHp` for the hit being applied (Backstab), set
+    /// around `apply_attack_damage` like `quest_attack_skill`.
+    pub(crate) attack_ignore_cp: bool,
     /// The HP damage of the hit `quests::notify_attack` is reporting (Java's
     /// `onAttack` `damage`). Set just before the call; transient.
     pub(crate) quest_attack_damage: i32,
@@ -1126,6 +1129,7 @@ impl World {
             skill_item_potion: false,
             skill_from_item: false,
             attack_skill_level: (0, 0),
+            attack_ignore_cp: false,
             #[cfg(test)]
             forced_rolls: std::cell::RefCell::new(std::collections::VecDeque::new()),
             #[cfg(test)]

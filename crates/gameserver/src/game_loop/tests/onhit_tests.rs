@@ -197,10 +197,10 @@ fn the_vampiric_cap_is_recoverable_hp_and_the_victim_scales_it() {
     assert_eq!(hp(&world, ATTACKER), 40.0, "20 x 1.5 = 30 absorbed");
 }
 
-/// **A bow drains nothing** — Java's "Do not absorb if weapon is ranged" is the
-/// first gate, ahead of the chance roll.
+/// **A bow drains too** — Essence 10.1's `reduceCurrentHp` has no ranged-weapon
+/// gate, only the PvP and skill ones.
 #[test]
-fn a_ranged_weapon_absorbs_nothing() {
+fn a_ranged_weapon_absorbs_like_any_other() {
     let (mut world, mob) = onhit_world();
     world.data.item_data = dist::items_owned();
     add_stat(&mut world, ATTACKER, Stat::AbsorbDamagePercent, 0.5);
@@ -221,7 +221,7 @@ fn a_ranged_weapon_absorbs_nothing() {
     combat::apply_attack_damage(
         &mut world, ATTACKER, mob, 40.0, false, false, None, false, 0,
     );
-    assert_eq!(hp(&world, ATTACKER), 10.0, "a bow feeds no vampire");
+    assert_eq!(hp(&world, ATTACKER), 30.0, "20 x 1.0 of the 40 is absorbed");
 }
 
 /// `VampiricAttackWorkWithSkills` is **False** on this dist, so a *skill* hit

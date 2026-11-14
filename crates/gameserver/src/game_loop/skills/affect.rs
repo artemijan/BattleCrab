@@ -866,7 +866,7 @@ pub(crate) fn heading_to_degree(heading: i32) -> f64 {
 
 /// Java `Util.calculateAngleFrom` — the world-plane bearing from `a` to `b`
 /// in degrees, normalized to [0, 360).
-fn angle_from(a: &Position, b: &Position) -> f64 {
+pub(crate) fn angle_from(a: &Position, b: &Position) -> f64 {
     let mut deg = ((b.y - a.y) as f64).atan2((b.x - a.x) as f64).to_degrees();
     if deg < 0.0 {
         deg += 360.0;

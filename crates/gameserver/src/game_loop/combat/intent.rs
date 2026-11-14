@@ -325,7 +325,9 @@ fn do_door_swing(world: &mut World, attacker_oid: i32, door_oid: i32) {
     // schedules `onHitTimeNotDual`); the shared `AttackHit` task carries the
     // door branch, and the seq guard drops it if the swing is aborted.
     let two_handed = wields_two_handed(world, attacker_oid);
-    let time_to_hit = formulas::timing::calculate_time_to_hit(time_atk, two_handed);
+    let weapon_type = super::ranged::equipped_weapon_type(world, attacker_oid).unwrap_or_default();
+    let time_to_hit =
+        formulas::timing::calculate_time_to_hit(time_atk, weapon_type, two_handed, false);
     world.scheduler.schedule(
         now + ms_to_ticks(time_to_hit),
         ScheduledTask::AttackHit {

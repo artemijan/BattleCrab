@@ -192,10 +192,29 @@ pub fn calculate_time_between_attacks(p_atk_spd: i32) -> i32 {
     (500_000 / p_atk_spd.max(1)).max(50)
 }
 
-/// `Formulas.calculateTimeToHit` for the melee branches (bows/duals are out
-/// of scope): when the damage lands within the swing.
-pub fn calculate_time_to_hit(total_attack_time: i32, two_handed: bool) -> i32 {
-    (total_attack_time as f64 * if two_handed { 0.735 } else { 0.644 }) as i32
+/// `Formulas.calculateTimeToHit`: when the damage lands within the swing.
+/// Bows and crossbows land at 0.95, a dual weapon's hits at 0.2726 and 0.6
+/// (`second_hit`), anything else at 0.735 two-handed and 0.644 otherwise.
+pub fn calculate_time_to_hit(
+    total_attack_time: i32,
+    weapon: crate::data::item_data::kinds::WeaponType,
+    two_handed: bool,
+    second_hit: bool,
+) -> i32 {
+    use crate::data::item_data::kinds::WeaponType as W;
+    let total = f64::from(total_attack_time);
+    (match weapon {
+        W::Bow | W::Crossbow | W::TwoHandCrossbow => total * 0.95,
+        W::DualBlunt | W::DualDagger | W::Dual | W::DualFist => {
+            if second_hit {
+                total * 0.6
+            } else {
+                total * 0.2726
+            }
+        }
+        _ if two_handed => total * 0.735,
+        _ => total * 0.644,
+    }) as i32
 }
 
 #[cfg(test)]
@@ -209,10 +228,15 @@ mod tests {
         assert_eq!(calculate_time_between_attacks(1_000_000), 50);
     }
 
-    /// Melee time-to-hit fractions (0.644 / 0.735 two-handed).
+    /// Time-to-hit fractions: 0.644 / 0.735 two-handed, 0.95 for a bow, 0.2726
+    /// and 0.6 for the two hits of a dual weapon.
     #[test]
     fn time_to_hit_fractions() {
-        assert_eq!(calculate_time_to_hit(1666, false), 1072);
-        assert_eq!(calculate_time_to_hit(1666, true), 1224);
+        use crate::data::item_data::kinds::WeaponType as W;
+        assert_eq!(calculate_time_to_hit(1666, W::Sword, false, false), 1072);
+        assert_eq!(calculate_time_to_hit(1666, W::Sword, true, false), 1224);
+        assert_eq!(calculate_time_to_hit(1666, W::Bow, true, false), 1582);
+        assert_eq!(calculate_time_to_hit(1666, W::Dual, true, false), 454);
+        assert_eq!(calculate_time_to_hit(1666, W::Dual, true, true), 999);
     }
 }

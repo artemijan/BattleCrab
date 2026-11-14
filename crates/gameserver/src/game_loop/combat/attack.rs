@@ -92,7 +92,8 @@ fn swing(world: &mut World, attacker_oid: i32, target_oid: i32) {
     // Two-handed timing needs the weapon's body part — item kinds are parsed
     // (G5), so check the equipped right hand for SLOT_LR_HAND.
     let two_handed = wields_two_handed(world, attacker_oid);
-    let time_to_hit = formulas::timing::calculate_time_to_hit(time_atk, two_handed);
+    let time_to_hit =
+        formulas::timing::calculate_time_to_hit(time_atk, weapon_type, two_handed, false);
 
     // Face the target (Java `setHeading(calculateHeadingFrom(...))`).
     let heading = movement::calculate_heading(
@@ -166,7 +167,7 @@ fn swing(world: &mut World, attacker_oid: i32, target_oid: i32) {
             (false, 0, formulas::physical::SHIELD_NONE)
         } else {
             let ranged = crate::data::item_data::kinds::WeaponType::is_ranged(weapon_type);
-            let shield = roll_shield_use(world, target_oid, &target, position, ranged);
+            let shield = roll_shield_use(world, attacker_oid, target_oid, &target, ranged);
             let crit = roll_auto_attack_crit(
                 world,
                 attacker_oid,
@@ -248,9 +249,15 @@ fn swing(world: &mut World, attacker_oid: i32, target_oid: i32) {
         .objects
         .get_component::<AttackState>(&attacker_oid)
         .map_or(0, |st| st.swing_seq);
-    for hit in &hits {
+    for (i, hit) in hits.iter().enumerate() {
+        // A dual weapon's second hit lands later (`delayForSecondAttack`).
+        let lands = if is_dual && i == 1 {
+            formulas::timing::calculate_time_to_hit(time_atk, weapon_type, two_handed, true)
+        } else {
+            time_to_hit
+        };
         world.scheduler.schedule(
-            now + ms_to_ticks(time_to_hit),
+            now + ms_to_ticks(lands),
             ScheduledTask::AttackHit {
                 swing_seq,
                 attacker: attacker_oid,
@@ -388,13 +395,12 @@ pub(crate) fn roll_hit_miss(
 /// — so the back-attack exemption simply drops.
 pub(crate) fn roll_shield_use(
     world: &mut World,
+    attacker_oid: i32,
     target_oid: i32,
     target: &Combatant,
-    position: crate::model::movement::Position,
     ranged: bool,
 ) -> u8 {
-    let from_behind = matches!(position, crate::model::movement::Position::Back)
-        && !crate::game_loop::abnormal::shields_from_all_angles(world, target_oid);
+    let from_behind = outside_shield_arc(world, attacker_oid, target_oid);
     formulas::physical::calc_shield_use(
         target.shield_rate,
         target.con_bonus,
@@ -403,6 +409,23 @@ pub(crate) fn roll_shield_use(
         world.roll(100),
         world.roll(100),
     )
+}
+
+/// `calcShldUse`'s arc: the shield only covers 120 degrees in front of the
+/// target (`|calculateDirectionTo(attacker) - heading| > 60` is no block),
+/// unless the target has `PHYSICAL_SHIELD_ANGLE_ALL`.
+pub(crate) fn outside_shield_arc(world: &World, attacker_oid: i32, target_oid: i32) -> bool {
+    if crate::game_loop::abnormal::shields_from_all_angles(world, target_oid) {
+        return false;
+    }
+    let (Some(a), Some(t)) = (
+        world.objects.get_component::<Position>(&attacker_oid),
+        world.objects.get_component::<Position>(&target_oid),
+    ) else {
+        return false;
+    };
+    let direction = crate::game_loop::skills::affect::angle_from(t, a);
+    (direction - crate::game_loop::skills::affect::heading_to_degree(t.heading)).abs() > 60.0
 }
 
 /// `Formulas.calcCrit(attacker.getCriticalHit(), attacker, target, null)`.

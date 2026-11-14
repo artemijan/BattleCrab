@@ -61,7 +61,7 @@ fn roll_shield(world: &mut World, attacker_oid: i32, target_oid: i32) -> (u8, f6
         shield_rate,
         con_bonus,
         ranged,
-        false,
+        crate::game_loop::combat::attack::outside_shield_arc(world, attacker_oid, target_oid),
         rate_roll,
         perfect_roll,
     );
@@ -519,6 +519,8 @@ pub(crate) struct SkillHit {
     /// The skill's cast range — `reduceCurrentHp` zeroes a hit on a player the
     /// caster cannot see when it is positive.
     pub cast_range: i32,
+    /// `doAttack`'s `directlyToHp`: the hit skips a player's CP (Backstab).
+    pub ignore_cp: bool,
 }
 
 /// Port of `Creature.doAttack` → `reduceCurrentHp` for instant skill damage
@@ -543,6 +545,7 @@ pub(crate) fn apply_skill_damage(
         skill_level,
         skill_sub_level,
         cast_range,
+        ignore_cp,
     } = hit;
     let damage = crate::game_loop::combat::do_attack_multipliers(
         world, caster_oid, target_oid, damage, is_dot,
@@ -582,6 +585,7 @@ pub(crate) fn apply_skill_damage(
                     skill_id,
                     skill_level,
                     skill_sub_level,
+                    ignore_cp: false,
                 },
             );
             return;
@@ -610,6 +614,7 @@ pub(crate) fn apply_skill_damage(
                 skill_id,
                 skill_level,
                 skill_sub_level,
+                ignore_cp,
             },
         );
         return;
@@ -629,6 +634,7 @@ pub(crate) fn apply_skill_damage(
     // read it (Java threads `Skill` straight into the notification).
     world.quest_attack_skill = Some(skill_id);
     world.attack_skill_level = (skill_level, skill_sub_level);
+    world.attack_ignore_cp = ignore_cp;
     crate::game_loop::combat::apply_attack_damage(
         world,
         caster_oid,
@@ -642,6 +648,7 @@ pub(crate) fn apply_skill_damage(
     );
     world.quest_attack_skill = None;
     world.attack_skill_level = (0, 0);
+    world.attack_ignore_cp = false;
 }
 
 /// Land a buff on an NPC: store it (a re-cast of the same skill replaces the

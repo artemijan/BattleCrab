@@ -141,7 +141,7 @@ fn simulate(
         if miss {
             r.miss += 1;
         }
-        let shld = attack::roll_shield_use(world, t_oid, t, position, ranged);
+        let shld = attack::roll_shield_use(world, a_oid, t_oid, t, ranged);
         if shld > 0 {
             r.shld += 1;
         }

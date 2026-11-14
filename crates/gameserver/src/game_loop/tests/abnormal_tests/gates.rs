@@ -291,3 +291,40 @@ fn dispel_by_slot_myself_spares_irreplacable_buffs() {
         "…but an irreplacable one of the same type stays"
     );
 }
+
+/// `calcShldUse`'s arc is 120 degrees in front of the target: an attacker at
+/// more than 60 degrees off the target's facing cannot be blocked.
+#[test]
+fn the_shield_arc_is_a_120_degree_cone_in_front() {
+    use crate::model::components::space::Position;
+    let (mut world, _db, _l) = combat_test_world();
+    let _a = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let _b = ingame_caster(&mut world, 2, 3002, 0, 0);
+    // The target faces east (heading 0). The attacker stands east, north-east
+    // (45 degrees), north (90 degrees) and west of it.
+    world
+        .objects
+        .get_component_mut::<Position>(&3002)
+        .unwrap()
+        .x = 0;
+    world
+        .objects
+        .get_component_mut::<Position>(&3002)
+        .unwrap()
+        .y = 0;
+    world
+        .objects
+        .get_component_mut::<Position>(&3002)
+        .unwrap()
+        .heading = 0;
+    let mut outside = |x: i32, y: i32| {
+        let p = world.objects.get_component_mut::<Position>(&3001).unwrap();
+        p.x = x;
+        p.y = y;
+        crate::game_loop::combat::attack::outside_shield_arc(&world, 3001, 3002)
+    };
+    assert!(!outside(100, 0), "in front");
+    assert!(!outside(100, 100), "45 degrees off");
+    assert!(outside(0, 100), "90 degrees off");
+    assert!(outside(-100, 0), "behind");
+}

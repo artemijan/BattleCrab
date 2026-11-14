@@ -54,6 +54,7 @@ pub(in crate::game_loop) mod target;
 
 pub(crate) use attack::{abort_attack, do_auto_attack, handle_attack_hit, recharge_after_swing};
 #[cfg(test)]
+#[cfg(test)]
 pub(crate) use damage::player_receive_damage;
 pub(crate) use damage::{
     ATTACK_TIMEOUT_TICKS, DamageHit, apply_attack_damage, apply_physical_damage,

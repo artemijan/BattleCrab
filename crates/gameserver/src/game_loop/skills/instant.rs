@@ -311,10 +311,10 @@ pub(super) fn magical_attack_range(
             crate::game_loop::combat::combatant(world, target_oid),
         );
         match (a, t) {
-            (Some(a), Some(t)) => {
-                let position = crate::model::movement::get_position(a.x, a.y, t.x, t.y, t.heading);
-                let from_behind = matches!(position, crate::model::movement::Position::Back)
-                    && !crate::game_loop::abnormal::shields_from_all_angles(world, target_oid);
+            (Some(_), Some(t)) => {
+                let from_behind = crate::game_loop::combat::attack::outside_shield_arc(
+                    world, caster_oid, target_oid,
+                );
                 (
                     formulas::physical::calc_shield_use(
                         t.shield_rate,
@@ -394,7 +394,7 @@ pub(super) fn magical_attack_mp(
         shield_rate,
         con_bonus,
         caster_ranged,
-        false,
+        crate::game_loop::combat::attack::outside_shield_arc(world, caster_oid, target_oid),
         rate_roll,
         perfect_roll,
     );
@@ -655,14 +655,10 @@ pub(super) fn blow(
         }
     };
     // FatalBlow/Backstab double on a `calcCrit` roll; SoulBlow
-    // (`critical_chance == None`) doesn't. Java rolls this *after*
-    // the perfect-block shortcut, but on that path the 1 is
-    // returned before the crit is ever consulted — so the roll is
-    // kept here (it stays in the RNG stream either way) and simply
-    // has nothing to double.
+    // (`critical_chance == None`) doesn't. `calcCrit` is a separate call after
+    // `calcBlowDamage`, so a perfect block's 1 doubles to 2 on a crit.
     if let Some(cc) = critical_chance
         && effects::roll_physical_skill_crit(world, caster_oid, target_oid, cc)
-        && defence.is_some()
     {
         damage *= 2.0;
     }
@@ -702,6 +698,8 @@ pub(super) fn blow(
             skill_level: skill.level,
             skill_sub_level: skill.sub_level,
             cast_range: skill.cast_range,
+            // `Backstab` passes `directlyToHp = true` to `doAttack`.
+            ignore_cp: backstab,
             ..Default::default()
         },
     );
