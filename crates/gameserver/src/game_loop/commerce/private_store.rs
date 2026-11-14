@@ -957,7 +957,9 @@ pub(crate) fn handle_store_sell(world: &mut World, client_id: u32, body: &[u8]) 
         seller,
         owner,
         crate::game_loop::combat::target::INTERACTION_DISTANCE,
-    ) {
+    ) || crate::game_loop::helpers::instance_of(world, seller)
+        != crate::game_loop::helpers::instance_of(world, owner)
+    {
         return;
     }
 
@@ -1014,6 +1016,7 @@ pub(crate) fn handle_store_sell(world: &mut World, client_id: u32, body: &[u8]) 
         sales.push((line.object_id, line.item_id, n, wanted.price));
     }
     if sales.is_empty() {
+        send_to_client(world, client_id, sp::action_failed());
         return;
     }
     // The owner may have spent their adena elsewhere since opening the store.
