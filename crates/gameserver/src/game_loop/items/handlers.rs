@@ -174,6 +174,57 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
     if cursed_weapon_blocks_equip(world, object_id, pkt.object_id) {
         return; // Java returns with no packet at all.
     }
+    // The open-slot gates: a talisman, agathion, brooch jewel or artifact that
+    // is not already worn needs a slot for it. Java says "no equipment slot
+    // available" for the first two, "cannot equip S1 without a brooch" for the
+    // jewel, and "do not meet the required condition" for an artifact.
+    if !item_is_equipped(world, object_id, pkt.object_id)
+        && let Some(item_id) = inventory::item_id_of(world, object_id, pkt.object_id)
+        && let Some(t) = world.data.item_data.get(item_id)
+        && t.is_equipable()
+    {
+        use crate::data::item_data::{SLOT_AGATHION, SLOT_ARTIFACT, SLOT_BROOCH_JEWEL, SLOT_DECO};
+        let slots = super::equip::open_slots(world, object_id);
+        let entered = world
+            .objects
+            .get_component::<crate::model::Player>(&object_id)
+            .is_some_and(|p| p.entered_world);
+        let refusal = match t.body_part {
+            b if b == SLOT_DECO && slots.talisman == 0 => {
+                Some((sm_ids::NO_EQUIPMENT_SLOT_AVAILABLE, None))
+            }
+            b if b == SLOT_AGATHION && slots.agathion == 0 => {
+                Some((sm_ids::NO_EQUIPMENT_SLOT_AVAILABLE, None))
+            }
+            b if b == SLOT_BROOCH_JEWEL && slots.brooch_jewel == 0 => Some((
+                sm_ids::YOU_CANNOT_EQUIP_S1_WITHOUT_EQUIPPING_A_BROOCH,
+                Some(item_id),
+            )),
+            b if b == SLOT_ARTIFACT
+                && crate::model::inventory::OpenSlots::artifact_slots(entered) == 0 =>
+            {
+                Some((
+                    sm_ids::YOU_DO_NOT_MEET_THE_REQUIRED_CONDITION_TO_EQUIP_THAT_ITEM,
+                    None,
+                ))
+            }
+            _ => None,
+        };
+        if let Some((message, item)) = refusal {
+            match item {
+                Some(id) => crate::game_loop::helpers::send_sm_to_client(
+                    world,
+                    client_id,
+                    message,
+                    &[crate::network::server_packets::SmParam::ItemName(id)],
+                ),
+                None => {
+                    crate::game_loop::helpers::send_sm_bare_to_client(world, client_id, message)
+                }
+            }
+            return;
+        }
+    }
     // "Over-enchant protection." — the last guard of `UseItem`'s equipable
     // branch, ahead of the casting check. Only this packet runs it: the
     // queued replay and the admin paths call `useEquippableItem` directly.

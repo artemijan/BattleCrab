@@ -1115,3 +1115,28 @@ fn a_limited_sayha_item_extends_the_grace_once() {
         "a second day does not extend a day that is still running"
     );
 }
+
+/// `UseItem`'s DECO branch: a talisman that is not worn needs an open talisman
+/// slot — with none, "No equipment slot available".
+#[test]
+fn a_talisman_without_a_slot_says_no_slot_is_available() {
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    let mut rx = ingame_player_access(&mut world, 1, 9700, 0);
+    world
+        .objects
+        .get_component_mut::<Player>(&9700)
+        .unwrap()
+        .entered_world = true;
+    inventory::add_inventory_item(&mut world, 9700, 100547, 1).unwrap();
+    let oid = item_oid(&world, 9700, 100547);
+    drain(&mut rx);
+
+    items::handle_use_item(&mut world, 1, &use_item_body(oid));
+
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::NO_EQUIPMENT_SLOT_AVAILABLE
+    ));
+}

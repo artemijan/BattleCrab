@@ -7841,8 +7841,8 @@ All [open].
 messages [done]; (I2) `TradeDone` guards [done]; (I3) `AddTradeItem` after
 confirm [done]; (I4)
 `AccessLevel.allowTransaction` enforced nowhere; (I5) item handlers
-`Bypass`, `LimitedSayha`, `Maps`; (I6) `UseItem` early guards (jail, trade,
-store done; quest item and karma teleport open); (I7) equip slot messages; (I8) UseItem
+`Bypass`, `LimitedSayha`, `Maps` [done]; (I6) `UseItem` early guards (jail, trade,
+store done; quest item and karma teleport open); (I7) equip slot messages [done]; (I8) UseItem
 ensoul/variation windows; (I9) `RequestDestroyItem` messages and guards [done except the
 casting-consumes-item gate];
 (I10) `RequestDropItem` messages; (I11) warehouse withdraw capacity, weight,
