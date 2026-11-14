@@ -244,6 +244,15 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
+    // "Alt game - Karma punishment."
+    if !world.cfg.character.alt_karma_player_can_use_warehouse
+        && world
+            .objects
+            .get_component::<Player>(&player_oid)
+            .is_some_and(|p| p.reputation < 0)
+    {
+        return;
+    }
     // Essence's fee: 30 adena per line into the personal warehouse, 100
     // L-Coin per line into any other (Java's `isPrivate` is "a
     // `PlayerWarehouse`"). Currency moving in the deposit itself does not
@@ -267,10 +276,13 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
         let limit = warehouse_limit(world, player_oid, tgt);
         let mut slots: i64 = 0;
         for &(obj_id, count) in &pkt.items {
+            // `checkItemManipulation`: a line naming no item, or more than the
+            // stack holds, refuses the whole request before any fee is taken.
             let Some((item_id, stackable)) = world
                 .objects
                 .get_component::<Inventory>(&player_oid)
                 .and_then(|inv| inv.by_object_id(obj_id))
+                .filter(|i| count >= 1 && count <= i.count)
                 .and_then(|i| {
                     world
                         .data
@@ -279,7 +291,7 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
                         .map(|t| (i.item_id, t.is_stackable))
                 })
             else {
-                continue;
+                return;
             };
             if item_id == currency {
                 current_currency -= count;
@@ -317,6 +329,13 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
                 sp::sm_ids::NOT_ENOUGH_L2_COINS
             },
         );
+        return;
+    }
+    // "Get current tradelist if any" — after the fee, as Java has it.
+    if world
+        .objects
+        .has_component::<crate::model::components::commerce::Trade>(&player_oid)
+    {
         return;
     }
     let mut moved = false;
