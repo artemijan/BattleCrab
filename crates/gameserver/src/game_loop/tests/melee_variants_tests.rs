@@ -350,3 +350,41 @@ fn focus_attack_gives_up_the_polearm_sweep() {
         "but the neighbour is not swept — that is the whole cost: {targets:?}"
     );
 }
+
+/// Each swept target rolls its own hit: a neighbour with a huge P.Def takes far
+/// less than the clicked target, where the old shape copied the main damage.
+#[test]
+fn a_swept_target_takes_damage_against_its_own_defence() {
+    let (mut world, _db, _l) = melee_world();
+    let mut out = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
+    equip(&mut world, POLE_ID);
+    grant_hit_number(&mut world, 4.0);
+    let mut tough = crate::data::npc_data::default_template(20002);
+    tough.type_name = "Monster".into();
+    tough.level = 5;
+    tough.base_p_def = 100_000.0;
+    world.data.npc_data.insert_for_test(tough);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 40, 0, 0);
+    add_test_npc(&mut world, NPC_OID + 1, 20002, "Monster", 5, 55, 0, 0);
+    world
+        .objects
+        .get_component_mut::<Position>(&ATTACKER)
+        .unwrap()
+        .heading = 0;
+    drain(&mut out);
+
+    // Swing until the clicked target is actually hit (a miss deals 0).
+    let (mut main, mut swept) = (0, 0);
+    for _ in 0..20 {
+        combat::do_auto_attack(&mut world, ATTACKER, NPC_OID);
+        let hits = attack_hits(&drain(&mut out));
+        main = hits.iter().find(|(t, _)| *t == NPC_OID).unwrap().1;
+        swept = hits.iter().find(|(t, _)| *t == NPC_OID + 1).unwrap().1;
+        if main > 0 {
+            break;
+        }
+        // The swing period holds the next one back.
+        advance_world(&mut world, 30);
+    }
+    assert!(main > swept, "main {main} vs swept {swept}");
+}

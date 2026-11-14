@@ -45,6 +45,87 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     }
 }
 
+/// `generateAttackTargetData`'s per-target roll: one hit, or two for a dual
+/// weapon, each rolling miss, shield, crit and damage against `target` itself.
+/// `shot_consumed` is Java's `shotConsumed`, threaded through every hit of the
+/// swing so a soulshot is spent once and its boost rides the rest. Returns
+/// `(miss, crit, damage, soulshot, shield)` per hit.
+#[allow(clippy::too_many_arguments)]
+fn roll_hits(
+    world: &mut World,
+    attacker_oid: i32,
+    attacker: &Combatant,
+    target_oid: i32,
+    target: &Combatant,
+    weapon_type: crate::data::item_data::kinds::WeaponType,
+    is_dual: bool,
+    shot_consumed: &mut bool,
+) -> Vec<(bool, bool, i32, bool, u8)> {
+    let position = get_position(attacker.x, attacker.y, target.x, target.y, target.heading);
+    let condition = condition_bonus(world, attacker, target, position);
+    // Rolled per hit: (miss, crit, damage, ss, shield).
+    let mut rolled: Vec<(bool, bool, i32, bool, u8)> = Vec::new();
+    for _ in 0..if is_dual { 2 } else { 1 } {
+        let miss = roll_hit_miss(world, attacker, target, condition);
+        // `generateHit`: until a hit of the swing has spent one, the blessed
+        // soulshot is looked at first, then the plain one, and a non-miss
+        // spends it. `shotBlessed` is local to the hit that looked, so a dual
+        // weapon's second hit rides a blessed shot at the plain ×2.
+        let mut shot_blessed = false;
+        if !(*shot_consumed) {
+            use crate::model::ShotType;
+            if super::charged::is_charged(world, attacker_oid, ShotType::BlessedSoulshots) {
+                shot_blessed = true;
+                (*shot_consumed) = !miss
+                    && super::charged::uncharge(world, attacker_oid, ShotType::BlessedSoulshots);
+            } else {
+                (*shot_consumed) =
+                    !miss && super::charged::uncharge(world, attacker_oid, ShotType::Soulshots);
+            }
+        }
+        let ss = *shot_consumed;
+        let soulshot = match ((*shot_consumed), shot_blessed) {
+            (false, _) => formulas::physical::Soulshot::None,
+            (true, false) => formulas::physical::Soulshot::Normal,
+            (true, true) => formulas::physical::Soulshot::Blessed,
+        };
+        // `Stat.SHOTS_BONUS`: an enchanted weapon lifts the soulshot multiplier
+        // above the flat 2 (`ShotsBonusFinalizer`).
+        let shots_bonus = shots_bonus_of(world, attacker_oid);
+        let (crit, damage, shield) = if miss {
+            (false, 0, formulas::physical::SHIELD_NONE)
+        } else {
+            let ranged = crate::data::item_data::kinds::WeaponType::is_ranged(weapon_type);
+            let shield = roll_shield_use(world, attacker_oid, target_oid, target, ranged);
+            let crit = roll_auto_attack_crit(
+                world,
+                attacker_oid,
+                target_oid,
+                (attacker, target),
+                position,
+            );
+            let dmg = auto_attack_damage(
+                world,
+                (attacker_oid, attacker),
+                (target_oid, target),
+                position,
+                shield,
+                crit,
+                (soulshot, shots_bonus),
+                ranged,
+            );
+            // Java `generateHit`'s `halfDamage` — each dual hit is half a swing.
+            let dmg = if is_dual { dmg / 2.0 } else { dmg };
+            (crit, dmg as i32, shield)
+        };
+        // Notify a shielding player their block landed — per hit, like
+        // Java's `calcShldUse`.
+        super::send_shield_message(world, target_oid, shield);
+        rolled.push((miss, crit, damage, ss, shield));
+    }
+    rolled
+}
+
 /// `Creature.doAutoAttack` itself.
 fn swing(world: &mut World, attacker_oid: i32, target_oid: i32) {
     let Some(attacker) = combatant(world, attacker_oid) else {
@@ -113,8 +194,6 @@ fn swing(world: &mut World, attacker_oid: i32, target_oid: i32) {
     }
 
     // Roll the hit (`generateHit`): miss → everything else skipped.
-    let position = get_position(attacker.x, attacker.y, target.x, target.y, target.heading);
-    let condition = condition_bonus(world, &attacker, &target, position);
     // `generateAttackTargetData` — one swing can carry several hits, and a
     // **dual** weapon rolls the whole ladder twice (miss, shield, crit,
     // damage), each hit at half damage; the soulshot is consumed by the first
@@ -133,68 +212,37 @@ fn swing(world: &mut World, attacker_oid: i32, target_oid: i32) {
             | crate::data::item_data::kinds::WeaponType::DualFist
     );
 
-    // Rolled per hit: (miss, crit, damage, ss, shield).
-    let mut rolled: Vec<(bool, bool, i32, bool, u8)> = Vec::new();
     let mut shot_consumed = false;
-    for _ in 0..if is_dual { 2 } else { 1 } {
-        let miss = roll_hit_miss(world, &attacker, &target, condition);
-        // `generateHit`: until a hit of the swing has spent one, the blessed
-        // soulshot is looked at first, then the plain one, and a non-miss
-        // spends it. `shotBlessed` is local to the hit that looked, so a dual
-        // weapon's second hit rides a blessed shot at the plain ×2.
-        let mut shot_blessed = false;
-        if !shot_consumed {
-            use crate::model::ShotType;
-            if super::charged::is_charged(world, attacker_oid, ShotType::BlessedSoulshots) {
-                shot_blessed = true;
-                shot_consumed = !miss
-                    && super::charged::uncharge(world, attacker_oid, ShotType::BlessedSoulshots);
-            } else {
-                shot_consumed =
-                    !miss && super::charged::uncharge(world, attacker_oid, ShotType::Soulshots);
-            }
-        }
-        let ss = shot_consumed;
-        let soulshot = match (shot_consumed, shot_blessed) {
-            (false, _) => formulas::physical::Soulshot::None,
-            (true, false) => formulas::physical::Soulshot::Normal,
-            (true, true) => formulas::physical::Soulshot::Blessed,
+    let mut rolled = roll_hits(
+        world,
+        attacker_oid,
+        &attacker,
+        target_oid,
+        &target,
+        weapon_type,
+        is_dual,
+        &mut shot_consumed,
+    );
+    let main_hits = rolled.len();
+    // Each extra target of a polearm sweep rolls its own hit (`generateHit`
+    // per target), against its own defence, evasion and shield.
+    let sweep = sweep_targets(world, attacker_oid, target_oid, weapon_id);
+    for &extra in &sweep {
+        let Some(extra_target) = combatant(world, extra) else {
+            continue;
         };
-        // `Stat.SHOTS_BONUS`: an enchanted weapon lifts the soulshot multiplier
-        // above the flat 2 (`ShotsBonusFinalizer`).
-        let shots_bonus = shots_bonus_of(world, attacker_oid);
-        let (crit, damage, shield) = if miss {
-            (false, 0, formulas::physical::SHIELD_NONE)
-        } else {
-            let ranged = crate::data::item_data::kinds::WeaponType::is_ranged(weapon_type);
-            let shield = roll_shield_use(world, attacker_oid, target_oid, &target, ranged);
-            let crit = roll_auto_attack_crit(
-                world,
-                attacker_oid,
-                target_oid,
-                (&attacker, &target),
-                position,
-            );
-            let dmg = auto_attack_damage(
-                world,
-                (attacker_oid, &attacker),
-                (target_oid, &target),
-                position,
-                shield,
-                crit,
-                (soulshot, shots_bonus),
-                ranged,
-            );
-            // Java `generateHit`'s `halfDamage` — each dual hit is half a swing.
-            let dmg = if is_dual { dmg / 2.0 } else { dmg };
-            (crit, dmg as i32, shield)
-        };
-        // Notify a shielding player their block landed — per hit, like
-        // Java's `calcShldUse`.
-        super::send_shield_message(world, target_oid, shield);
-        rolled.push((miss, crit, damage, ss, shield));
+        let mut hit = roll_hits(
+            world,
+            attacker_oid,
+            &attacker,
+            extra,
+            &extra_target,
+            weapon_type,
+            false,
+            &mut shot_consumed,
+        );
+        rolled.append(&mut hit);
     }
-    let (miss, crit, damage, ss, _shield) = rolled[0];
 
     // `Hit.getGrade()`: the equipped weapon's crystal-grade ordinal, only when
     // a soulshot was actually spent.
@@ -205,27 +253,28 @@ fn swing(world: &mut World, attacker_oid: i32, target_oid: i32) {
         .get(weapon_id)
         .map(|t| t.crystal_type.level())
         .unwrap_or(0);
-    let ss_grade = if shot_consumed { weapon_grade } else { 0 };
 
     let mut hits: Vec<server_packets::AttackHit> = Vec::new();
-    for &(miss, crit, damage, ss, _) in &rolled {
+    for (i, &(miss, crit, damage, ss, _)) in rolled.iter().enumerate() {
+        // The first `main_hits` land on the clicked target, the rest on the
+        // sweep targets in order.
+        let victim = if i < main_hits {
+            target_oid
+        } else {
+            sweep
+                .iter()
+                .copied()
+                .filter(|&e| combatant(world, e).is_some())
+                .nth(i - main_hits)
+                .unwrap_or(target_oid)
+        };
         hits.push(server_packets::AttackHit {
-            target_object_id: target_oid,
+            target_object_id: victim,
             damage,
             miss,
             crit,
             soulshot: ss,
             ss_grade: if ss { weapon_grade } else { 0 },
-        });
-    }
-    for extra in sweep_targets(world, attacker_oid, target_oid, weapon_id) {
-        hits.push(server_packets::AttackHit {
-            target_object_id: extra,
-            damage,
-            miss,
-            crit,
-            soulshot: ss,
-            ss_grade,
         });
     }
 
