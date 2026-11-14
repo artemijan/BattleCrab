@@ -7819,12 +7819,12 @@ killer / flag / event gates around drop, clan-war kill and penalty [done];
 (D5) Fortune Seeker Mark (47202) drops [done]; (D6) party branch overhit bonus and
 `ExMagicAttackInfo(OVERHIT)` [done]; (D7) attack timeout: aggro list cleared,
 refresh on attack-ready/finish-cast [done]; (D8) post-spawn calm `-(Rnd(5)+4)` and
-`SetAggressiveTime` [done]; (D9) leashed mob walks home; (D10) raid points: success message,
+`SetAggressiveTime` [done]; (D9) leashed mob walks home [done]; (D10) raid points: success message,
 the one-point floor and `Hero.setRBkilled` [done]; `BONUS_RAID_POINTS` has no
 carrier on this dist; (D11) party xp
 cutoff side effects; (D12) `thinkActive` playable scan, return home, minion
 follow; (D13) 3D reward range, empty aggro list [done]; (D14) damage/hate `int`
-truncation. All [open] but D1–D3.
+truncation [done]. All [open] but D1–D3.
 
 **Combat formulas.** (C1) shield angle 120 deg (auto-attack uses a 270 deg
 cone, skills no angle); (C2) polearm sweep targets roll their own hit [done];
@@ -7846,7 +7846,7 @@ store done; quest item and karma teleport open); (I7) equip slot messages [done]
 ensoul/variation windows [done]; (I9) `RequestDestroyItem` messages and guards [done except the
 casting-consumes-item gate];
 (I10) `RequestDropItem` messages [done except the GM adena broadcast and the skill-consume gate]; (I11) warehouse withdraw capacity, weight,
-clan access [done]; (I12) warehouse deposit range and validation; (I13)
+clan access [done]; (I12) warehouse deposit validation [done] (no manager range: the port keeps no last-folk NPC); (I13)
 `RequestSellItem` checks [done]; (I14) item-skills Olympiad [done]; the inventory 80% and
 consume-failure legs have no carrier or are open; (I15) smaller handler gaps. All [open].
 

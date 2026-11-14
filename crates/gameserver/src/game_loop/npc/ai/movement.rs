@@ -2,8 +2,8 @@
 //! shared by every think.
 
 use super::clear_aggro;
-use super::set_active;
 use super::stop_npc;
+use crate::game_loop::abnormal;
 use crate::game_loop::combat;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::net::broadcast;
@@ -11,7 +11,6 @@ use crate::game_loop::npc::minions;
 use crate::game_loop::npc::walkers::WalkState;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
-use crate::game_loop::{abnormal, npc};
 use crate::model::components::space::Movement;
 use crate::model::components::space::Position;
 use crate::model::components::stats::Speeds;
@@ -25,13 +24,9 @@ use crate::world::World;
 /// — plus its whole escort — back to the spawn point. Returns whether the leash
 /// fired (the caller then aborts the swing this think).
 ///
-/// **Deliberate deviation from Java:** Java issues `AI_INTENTION_MOVE_TO` and
-/// lets the mob *walk* home (only the AI-less branch teleports), which leaves it
-/// jogging across the map for tens of seconds, re-aggroable and re-pullable the
-/// whole way — the exact drag-train the leash exists to stop. The operator asked
-/// for the snap-back behaviour, so this port teleports instead
-/// (`Npc.teleToLocation(spawn, true)`, the same relocate the attack-timeout path
-/// already uses). Everything else in the block is Java's.
+/// Java issues `AI_INTENTION_MOVE_TO` and lets the mob *walk* home (only an
+/// AI-less monster teleports), so the mob jogs back across the map; the
+/// operator's old snap-back teleport is gone with the other deviations.
 pub(super) fn npc_leash_return_home(world: &mut World, npc_oid: i32) -> bool {
     let Some(spawn) = leash_home_point(world, npc_oid) else {
         return false;
@@ -86,8 +81,9 @@ fn leash_home_point(world: &World, npc_oid: i32) -> Option<(i32, i32, i32)> {
 
 /// One leashed mob's trip home: full HP/MP (when configured), an emptied aggro
 /// list — the port's stand-in for Java's `clearAggroList()` *and*
-/// `getAttackByList().clear()`, which share one structure here — back to the
-/// `ACTIVE` scan loop at walking speed, and a teleport onto the spawn point.
+/// `getAttackByList().clear()`, which share one structure here — and
+/// `setIntentionMoveTo(spawn)`: the mob walks home, and its AI does not think
+/// until it arrives (`MoveTo` has no `thinkActive` case).
 fn leash_send_home(world: &mut World, npc_oid: i32, spawn: (i32, i32, i32)) {
     if world.cfg.npc.aggro_distance_check_restore_life
         && let Some(v) = world.objects.get_component_mut::<Vitals>(&npc_oid)
@@ -96,16 +92,9 @@ fn leash_send_home(world: &mut World, npc_oid: i32, spawn: (i32, i32, i32)) {
         v.cur_mp = v.max_mp as f64;
     }
     clear_aggro(world, npc_oid);
-    set_active(world, npc_oid);
-    // Drop the in-flight chase before relocating, or the movement sweep keeps
-    // interpolating from the old position and drags the mob straight back out.
+    // `abortAttack()`: drop the swing and the chase, then walk.
     stop_npc(world, npc_oid);
-    let heading = world
-        .objects
-        .get_component::<Position>(&npc_oid)
-        .map(|p| p.heading)
-        .unwrap_or(0);
-    npc::relocate_npc(world, npc_oid, spawn.0, spawn.1, spawn.2, heading);
+    super::intentions::set_move_to_intention(world, npc_oid, spawn.0, spawn.1, spawn.2);
 }
 
 /// `moveToPawn` for a chasing NPC: walk to the edge of attack reach,
