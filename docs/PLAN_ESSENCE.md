@@ -7844,8 +7844,8 @@ confirm [done]; (I4)
 store, quest item, karma teleport); (I7) equip slot messages; (I8) UseItem
 ensoul/variation windows; (I9) `RequestDestroyItem` messages and guards;
 (I10) `RequestDropItem` messages; (I11) warehouse withdraw capacity, weight,
-clan access; (I12) warehouse deposit range and validation; (I13)
-`RequestSellItem` checks; (I14) item-skills Olympiad, inventory 80%,
+clan access [done]; (I12) warehouse deposit range and validation; (I13)
+`RequestSellItem` checks [done]; (I14) item-skills Olympiad, inventory 80%,
 consume failure; (I15) smaller handler gaps. All [open].
 
 **Skills.** (S1) `subordinationAbnormalType` and irreplaceable hidden buffs;

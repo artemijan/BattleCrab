@@ -1044,3 +1044,33 @@ fn a_trade_past_the_receivers_weight_moves_nothing() {
     assert_eq!(inventory::count_of(&world, 9700, 1060), 10, "nothing moved");
     assert_eq!(inventory::count_of(&world, 9701, 1060), 0);
 }
+
+/// `SendWareHouseWithDrawList`'s room checks: a withdrawal that would push the
+/// bag past its load moves nothing and says "Weight limit is exceeded."
+#[test]
+fn a_withdrawal_past_the_weight_limit_moves_nothing() {
+    use crate::game_loop::commerce::warehouse;
+    use crate::model::inventory::{Inventory, Warehouse};
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    let mut rx = ingame_player_access(&mut world, 1, 9700, 0);
+    let oid = 0x4900_0001;
+    let mut wh = Inventory::new();
+    wh.add_item(&world.data.item_data, oid, 1060, 10);
+    world.objects.add_components(&9700, Warehouse(wh));
+    world.cfg.character.alt_weight_limit = 0.0001;
+    drain(&mut rx);
+
+    let mut w = PacketWriter::new();
+    w.write_i32(1);
+    w.write_i32(oid);
+    w.write_i64(10);
+    warehouse::handle_withdraw(&mut world, 1, &w.into_bytes());
+
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::WEIGHT_LIMIT_IS_EXCEEDED
+    ));
+    assert_eq!(inventory::count_of(&world, 9700, 1060), 0);
+}

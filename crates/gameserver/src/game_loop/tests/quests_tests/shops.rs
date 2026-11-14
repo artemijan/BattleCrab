@@ -163,10 +163,18 @@ fn sell_list_hides_unsellable_and_refund_round_trips() {
     assert!(sell.contains(&(9003, 30)), "potion at price/2");
     assert!(refund.is_empty(), "refund tab starts empty");
 
-    // Selling the non-sellable bracelet is refused (Java skips it silently).
+    // Selling the non-sellable bracelet skips the line, but Java still ends
+    // with the sell list and "Exchange is successful."
+
     let bracelet_oid = obj_of(&world, 9001);
     shop::handle_request_sell_item(&mut world, 1, &sell_body(3, &[(bracelet_oid, 9001, 1)]));
-    assert!(drain(&mut rx).is_empty(), "nothing sold, no refresh");
+    assert!(
+        has_sm(
+            &drain(&mut rx),
+            server_packets::sm_ids::EXCHANGE_IS_SUCCESSFUL
+        ),
+        "the tail goes out even with nothing sold"
+    );
     assert_eq!(count_of_item(&world, 3001, 9001), 1);
     assert_eq!(adena_of(&world, 3001), 1000);
 

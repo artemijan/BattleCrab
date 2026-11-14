@@ -546,12 +546,48 @@ pub(crate) fn handle_request_sell_item(world: &mut World, client_id: u32, body: 
         return;
     };
 
-    if targeted_merchant(world, player).is_none() {
+    // "Alt game - Karma punishment."
+    if !world.cfg.character.alt_karma_player_can_shop
+        && world
+            .objects
+            .get_component::<crate::model::Player>(&player)
+            .is_some_and(|p| p.reputation < 0)
+    {
+        send_action_failed(world, client_id);
+        return;
+    }
+    // A GM, or the community board's custom sell list 423, needs no merchant;
+    // everyone else must target one within reach.
+    const CUSTOM_CB_SELL_LIST: i32 = 423;
+    let merchant = if helpers::is_gm(world, player) || pkt.list_id == CUSTOM_CB_SELL_LIST {
+        None
+    } else {
+        let Some(m) = targeted_merchant(world, player) else {
+            send_action_failed(world, client_id);
+            return;
+        };
+        Some(m)
+    };
+    let Some(list) = world.data.buy_lists.get(pkt.list_id) else {
+        crate::game_loop::moderation::punishment::illegal_action(
+            world,
+            player,
+            &format!(
+                "Player {player} sent a false BuyList list_id {}",
+                pkt.list_id
+            ),
+        );
+        return;
+    };
+    if let Some(m) = merchant
+        && !list.is_npc_allowed(npc_id_of(world, m).unwrap_or(0))
+    {
         send_action_failed(world, client_id);
         return;
     }
 
     let mut total_price: i64 = 0;
+    let mut overflow = false;
     let mut changes: Vec<crate::model::inventory::ItemChange> = Vec::new();
     let mut sold: Vec<crate::model::inventory::ItemInstance> = Vec::new();
     for (obj_id, item_id, count) in pkt.items {
@@ -577,8 +613,20 @@ pub(crate) fn handle_request_sell_item(world: &mut World, client_id: u32, body: 
         if equipped || quest || !sellable || transmog || inst.is_augmented() {
             continue;
         }
-        let sell = count.min(inst.count);
-        total_price = total_price.saturating_add(unit_price * sell).min(MAX_ADENA);
+        // `checkItemManipulation`: a count above what the stack holds, or more
+        // than one of a non-stackable, skips the line.
+        let stackable = t.is_some_and(|t| t.is_stackable);
+        if count < 1 || count > inst.count || (!stackable && count > 1) {
+            continue;
+        }
+        let sell = count;
+        // `((MAX_ADENA / count) < price) || (totalPrice > MAX_ADENA)`: the
+        // sale stops there, with the earlier lines already gone.
+        total_price = total_price.saturating_add(unit_price.saturating_mul(sell));
+        if MAX_ADENA / sell < unit_price || total_price > MAX_ADENA {
+            overflow = true;
+            break;
+        }
         if let Some(change) = inventory::remove_inventory_item_change(world, player, obj_id, sell) {
             // The refund entry is the sold chunk. A full removal keeps the
             // instance's identity; a partial one (stackables) leaves the
@@ -626,6 +674,18 @@ pub(crate) fn handle_request_sell_item(world: &mut World, client_id: u32, body: 
         }
     }
 
+    if overflow {
+        send_sm_and_action_failed(
+            world,
+            client_id,
+            sm_ids::YOU_HAVE_EXCEEDED_YOUR_OUT_OF_POCKET_ADENA_LIMIT,
+            &[],
+        );
+        if !changes.is_empty() {
+            send_sell_list_refresh(world, client_id, player, changes);
+        }
+        return;
+    }
     // `MerchantZeroSellPrice`: the merchant pays nothing.
     if total_price > 0 && !world.cfg.merchant_zero_sell_price.enabled {
         inventory::add_inventory_item(world, player, ADENA_ID, total_price);
@@ -638,10 +698,10 @@ pub(crate) fn handle_request_sell_item(world: &mut World, client_id: u32, body: 
             changes.push(crate::model::inventory::ItemChange::Modified(adena));
         }
     }
-    if changes.is_empty() {
-        return;
-    }
+    // Java always ends with the weight, the sell list and the success line,
+    // even when no line sold.
     send_sell_list_refresh(world, client_id, player, changes);
+    helpers::send_sm_to_client(world, client_id, sm_ids::EXCHANGE_IS_SUCCESSFUL, &[]);
 }
 
 /// The tail every sell-tab mutation ends on: push the inventory delta, then

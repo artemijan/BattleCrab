@@ -383,6 +383,48 @@ pub(crate) fn handle_withdraw(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
+    // "Alt game - Karma punishment."
+    if !world.cfg.character.alt_karma_player_can_use_warehouse
+        && world
+            .objects
+            .get_component::<Player>(&player_oid)
+            .is_some_and(|p| p.reputation < 0)
+    {
+        return;
+    }
+    // The clan warehouse asks again at the packet: the `ACCESS_WAREHOUSE`
+    // privilege with `AltMembersCanWithdrawFromClanWH`, else the leader only
+    // (with the fee message).
+    if let WhTarget::Clan(clan_id) = tgt {
+        let (privs, clan_leader) = world
+            .clans
+            .get(&clan_id)
+            .zip(world.objects.get_component::<Player>(&player_oid))
+            .map(|(c, p)| {
+                (
+                    c.has_privilege(
+                        player_oid,
+                        p.clan_privs,
+                        crate::model::clan::CL_VIEW_WAREHOUSE,
+                    ),
+                    c.leader_id == player_oid,
+                )
+            })
+            .unwrap_or((false, false));
+        if world.cfg.character.alt_members_can_withdraw_from_clan_wh {
+            if !privs {
+                return;
+            }
+        } else if !clan_leader {
+            crate::game_loop::helpers::send_sm_to_player(
+                world,
+                player_oid,
+                crate::network::server_packets::sm_ids::TO_STORE_AN_ITEM_AT_THE_CLAN_WAREHOUSE_YOU_HAVE_TO_PAY_A_FEE_IN_L_COINS_ONLY_THE_CLAN_LEADER_CAN_WITHDRAW_ITEMS_FROM_THERE_CONTINUE,
+                &[],
+            );
+            return;
+        }
+    }
     // Java's first pass: every requested line must exist in the warehouse with
     // enough count — a miss punishes and drops the whole batch.
     let all_present = pkt.items.iter().all(|&(obj_id, count)| {
@@ -397,6 +439,47 @@ pub(crate) fn handle_withdraw(world: &mut World, client_id: u32, body: &[u8]) {
             world,
             player_oid,
             &format!("Player {player_oid} tried to withdraw non-existent item from warehouse."),
+        );
+        return;
+    }
+    // Slots and weight the batch needs: a slot per piece of a non-stackable and
+    // one for a stackable the bag does not hold, then the room check.
+    let (mut weight, mut slots) = (0i64, 0i64);
+    for &(obj_id, count) in &pkt.items {
+        let Some(item_id) = container_ref(world, player_oid, tgt)
+            .and_then(|c| c.by_object_id(obj_id).map(|i| i.item_id))
+        else {
+            continue;
+        };
+        let Some(t) = world.data.item_data.get(item_id) else {
+            continue;
+        };
+        weight += count * i64::from(t.weight);
+        if !t.is_stackable {
+            slots += count;
+        } else if !world
+            .objects
+            .get_component::<Inventory>(&player_oid)
+            .is_some_and(|inv| inv.items().iter().any(|i| i.item_id == item_id))
+        {
+            slots += 1;
+        }
+    }
+    if !crate::game_loop::stats::weight::validate_capacity(world, player_oid, slots) {
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            player_oid,
+            crate::network::server_packets::sm_ids::YOUR_INVENTORY_IS_FULL,
+            &[],
+        );
+        return;
+    }
+    if !crate::game_loop::stats::weight::validate_weight(world, player_oid, weight) {
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            player_oid,
+            crate::network::server_packets::sm_ids::WEIGHT_LIMIT_IS_EXCEEDED,
+            &[],
         );
         return;
     }
