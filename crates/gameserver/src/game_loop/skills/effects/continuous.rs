@@ -400,6 +400,22 @@ pub(crate) fn apply_continuous_effects(
     {
         return false;
     }
+    // `EffectList.addActive`: a *bad* skill (`hasNegativeEffect`, effectPoint
+    // below 0 — wider than `isDebuff`) is refused by `isDebuffBlocked()`
+    // (DEBUFF_BLOCK **or invulnerability**), and when its caster is a GM whose
+    // access level cannot give damage.
+    if skill.is_bad() && caster_oid != target_oid {
+        let gm_cannot_hurt = world
+            .objects
+            .get_component::<crate::model::Player>(&caster_oid)
+            .is_some_and(|p| p.is_gm(&world.data) && !p.access_level_def(&world.data).give_damage);
+        if crate::game_loop::abnormal::is_debuff_blocked(world, target_oid)
+            || crate::game_loop::combat::damage_message::is_invul(world, target_oid)
+            || gm_cannot_hurt
+        {
+            return false;
+        }
+    }
     // The mirror image, from `EffectList.add`:
     // `if (info.getEffected().isBuffBlocked() && !skill.isBad()) return;`.
     // Note it keys on `isBad()` (effectPoint < 0) rather than `isDebuff()`, and

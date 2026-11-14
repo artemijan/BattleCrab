@@ -222,13 +222,13 @@ fn the_armed_cooldown_is_the_scaled_one() {
         9515,
         vec![SkillEffect::Reuse {
             magic_type: 0,
-            amount: -75.0,
+            amount: -50.0,
         }],
     );
     merge_skill_rates(&mut world, CASTER, &buff);
     set_skill_reuse(&mut world, CASTER, &skill);
     let armed = armed_reuse_ms(&world, CASTER, &skill).expect("a cooldown was armed");
-    assert_eq!(armed, 1_000, "4 s x 0.25");
+    assert_eq!(armed, 2_000, "4 s x 0.5");
 
     // Super Haste's -99 on a 1 s skill lands under the 10 ms floor.
     let super_haste = rate_skill(

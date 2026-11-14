@@ -140,6 +140,12 @@ pub(crate) fn set_skill_reuse(world: &mut World, object_id: i32, skill: &Skill) 
             server_packets::sm_ids::A_SKILL_IS_READY_TO_BE_USED_AGAIN,
         );
     }
+    // `if (reuseDelay > 1000) addTimeStamp else disableSkill`: a short reuse is
+    // a bare lock — no timestamp, no `SkillCoolTime` row, nothing persisted.
+    if reuse_delay <= 1000 {
+        disable_skill(world, object_id, skill, reuse_delay);
+        return reuse_delay;
+    }
     let until_tick = world.tick + ms_to_ticks(reuse_delay);
     // `reuses_mut` attaches the map when it is missing — without it this write
     // was a silent no-op on an NPC and `npc_cast`'s check, which treats an
