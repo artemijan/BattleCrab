@@ -1896,12 +1896,8 @@ pub enum SkillEffect {
     /// plants an HQ flag (NPC 35062) in the siege zone as a respawn point.
     /// `isAdvanced` distinguishes skill **326 "Build Advanced Headquarters"**
     /// (`autoGet` in the noble tree) from the basic 247. Both plant the same
-    /// NPC (35062); the advanced camp takes **half** incoming damage.
-    ///
-    /// That halving is a **deliberate deviation** — Java's
-    /// `SiegeFlagStatus.reduceHp` omits an `else` and applies `value/2` *and*
-    /// `value`, i.e. 1.5x, which would make the noble-only skill worse than
-    /// the basic one. See `docs/CUSTOM_DIST_DEVIATIONS.md`.
+    /// NPC (35062); `SiegeFlagStatus.reduceHp` omits an `else`, so the advanced
+    /// camp takes `value/2 + value`, i.e. 1.5x, as written.
     CreateHeadquarter {
         advanced: bool,
     },

@@ -167,9 +167,7 @@ pub(crate) fn place_siege_flag(world: &mut World, player_oid: i32, advanced: boo
     };
     crate::game_loop::npc::introduce_npc(world, oid);
     // `new SiegeFlag(player, template, isAdvanced)` — skill 326's flag is the
-    // same NPC (35062) but takes half damage. See `AdvancedHeadquarter` and
-    // docs/CUSTOM_DIST_DEVIATIONS.md for why this halves rather than
-    // reproducing Java's arithmetic.
+    // same NPC (35062); `SiegeFlagStatus.reduceHp` makes it take 1.5x.
     if advanced {
         world.objects.add_components(&oid, AdvancedHeadquarter);
     }

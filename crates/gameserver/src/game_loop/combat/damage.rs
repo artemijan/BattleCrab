@@ -665,15 +665,13 @@ pub(crate) fn npc_receive_damage(
     // `ai/others/Servitors/SinEater`'s `ON_CREATURE_ATTACKED` bark (a no-op for
     // every other NPC).
     crate::scripts::sin_eater::on_attacked(world, npc_oid);
-    // `SiegeFlagStatus.reduceHp` — an advanced HQ takes half. **Deliberately
-    // not** Java's arithmetic, which omits an `else` and so applies `value/2`
-    // *and* `value` for 1.5x; see `AdvancedHeadquarter` and
-    // docs/CUSTOM_DIST_DEVIATIONS.md.
+    // `SiegeFlagStatus.reduceHp` — an advanced HQ has no `else`, so it applies
+    // `value / 2` and then `value`: 1.5x, as written.
     let damage = if world
         .objects
         .has_component::<crate::model::components::player::AdvancedHeadquarter>(&npc_oid)
     {
-        damage / 2.0
+        damage + damage / 2.0
     } else {
         damage
     };

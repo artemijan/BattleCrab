@@ -358,12 +358,12 @@ pub struct GeneralConfig {
     /// total sell value of what it hands out. Read by both here through
     /// [`crate::data::DataOptions`], since it decides how the catalogue parses.
     pub correct_prices: bool,
-    /// `HtmCache` (dist **True**, an operator deviation — upstream ships
-    /// False; Java default `true`) — whether every `data/` html is loaded at
-    /// boot. True keeps dialog opens off the disk entirely; the cache is then
-    /// the existence oracle, so a file added after boot is invisible until
-    /// `//reload html`. False is Java's lazy branch: read on first request,
-    /// remember the hit. See `data::htm_cache`.
+    /// `HtmCache` (dist **False**, as upstream ships; Java default `true`) —
+    /// whether every `data/` html is loaded at boot. True keeps dialog opens off
+    /// the disk entirely; the cache is then the existence oracle, so a file
+    /// added after boot is invisible until `//reload html`. False is Java's
+    /// lazy branch: read on first request, remember the hit. See
+    /// `data::htm_cache`.
     pub htm_cache: bool,
     /// `CheckHtmlEncoding` (dist **True**) — warn at load when an html file is
     /// not pure ASCII. Diagnostics only; Java exempts `data/lang`.

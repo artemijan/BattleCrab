@@ -7716,6 +7716,13 @@ re-runs the census line it closes):
      - Still cosmetic and unported: the summon sidestep (`avoidAttack`) and
        `Player.isProcessingItem`.
      - Next: 10h-3, the CUSTOM_DIST_DEVIATIONS behaviours to Java's.
+   - 10h-3. Done (E13.10h-3, 2026-11-14). The deviations are gone. Only the
+     Advanced HQ half-damage was left in the code (the strict-delevel key,
+     the accessory ceiling and `HtmCache` were already Java's): it takes
+     `value/2 + value` now. The stale comments naming the doc are fixed and
+     `CUSTOM_DIST_DEVIATIONS.md` says there are none.
+     - Next: the closing census re-run for E13 (request, handler, packet and
+       config counts, `coverage_census.rs`), then the Salvation merge (D3).
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

@@ -1,119 +1,17 @@
 # Custom dist deviations
 
-Places where `dist/game` — the datapack under `data/`, and the `.ini` files
-under `config/` — **intentionally differs** from retail / upstream
-`L2J_Mobius_Classic_Interlude`, by operator decision rather than by porting
-accident.
+None on the Essence branch. The Essence port's rule (PLAN_SALVATION D8,
+PLAN_ESSENCE "full Java parity") is that `dist/game` and the server behave as
+the Essence Java does, quirks included, so there is nothing to list.
 
-The dist data is otherwise treated as the specification: when the server
-behaves differently from what the data implies, the bug is in the server, not
-in the data. That rule only works if the handful of deliberate exceptions are
-written down — otherwise a future "the data must be wrong" or a re-sync from
-the Java reference repo silently reverts them.
+The entries that used to live here were removed with their Rust-side
+behaviour and tests:
 
-Each entry names the files, what retail does, and the test that fails if the
-change is dropped.
+- the Advanced Headquarters half-damage fix (E13.10h-3: an advanced camp takes
+  `value/2 + value`, as `SiegeFlagStatus.reduceHp` runs);
+- `StrictDelevelSkillRemoval` (the key and the strict branch are gone);
+- the accessory over-enchant ceiling (E13.10g-6: Java's protection as written);
+- `HtmCache = True` (the dist ships `False`, as upstream);
+- Quest 214's "Reinforced" wording (the Interlude quest is not in this dist).
 
-## Quest 214 — the Ivory Tower gargoyle is "Reinforced", not "Enhanced"
-
-- **Files:** `data/scripts/quests/Q00214_TrialOfTheScholar/30612-04.html`
-  (plus a client-side `QuestName` edit made by the operator, outside this repo)
-- **Retail:** mob 20567 and item 2719 are named **"Reinforced Gargoyle"** and
-  **"Reinforced Gargoyle's Nail"** in `stats/npcs/20500-20599.xml` and
-  `stats/items/02700-02799.xml`, and the client's `ItemName` table agrees. But
-  Casian's page calls them **"Enhanced Gargoyle Nails"** / **"Enhanced
-  Gargoyles"**, and the client's `QuestName` journal entry for quest 214 step
-  28 calls them **"Enchanted Gargoyles"**. Three different names for one mob
-  across five surfaces, all shipped that way upstream.
-- **Here:** everything says **"Reinforced"**. `30612-04.html` was rewritten to
-  match the data, and the operator renamed the client `QuestName` entry to
-  match too. The npc and item xml were already correct and are untouched.
-- **Why this one is a deviation and not a bug fix:** nothing was *broken* —
-  the quest always tracked the right ids, and the port reproduced Java exactly.
-  What failed was the player's ability to act on the instructions: the journal
-  named a monster that appears nowhere in the world, so the errand read as
-  impossible. Only three of the five surfaces could be fixed server-side, which
-  is why this needed a client change to finish.
-- **The trap if it is re-synced:** a refresh from the Java reference repo will
-  bring "Enhanced Gargoyle Nails" back into `30612-04.html`, and the page will
-  then disagree with both the item table and the (patched) journal. The
-  `interlude_classic` reference dist still ships the retail wording.
-- **Guarded by:** `game_loop::tests::quests_tests::quest_q00214_trial_of_the_scholar`
-  — the reagent page asserts the "Reinforced" wording.
-
-## Advanced Headquarters takes half damage, not one and a half times
-
-- **Files:** `game_loop/combat/damage.rs` (the halving),
-  `model/components/` (`AdvancedHeadquarter`), `game_loop/siege/`
-- **Retail:** skill 326 "Build Advanced Headquarters" plants the same flag NPC
-  (35062) as the basic skill 247, and `SiegeFlagStatus.reduceHp` reads:
-
-  ```java
-  if (isAdvancedHeadquarter()) super.reduceHp(value / 2, …);
-  super.reduceHp(value, …);
-  ```
-
-  There is no `else` and no `return`, so an advanced camp takes `value/2 +
-  value` — **1.5× damage**. The noble-only skill is therefore strictly worse
-  than the basic one it upgrades.
-- **Here:** an advanced camp takes **half** damage.
-- **Why this one is a deviation and not a bug fix:** it is a bug fix, and that
-  is the point — the repo's rule is to port behaviour rather than intent, so
-  choosing intent has to be written down. Everything about the skill says
-  halving: its name, its `autoGet="true"` place in `nobleSkillTree.xml`, and
-  the obvious purpose of that `if`. Reproducing the arithmetic faithfully would
-  hand nobles a downgrade, which no player would read as correct.
-- **The trap if it is re-synced:** nothing in the Java source marks this as a
-  bug, so a future parity pass comparing `reduceHp` line by line will see a
-  mismatch and "correct" it. That would silently make advanced camps three
-  times easier to destroy than they are now.
-- **Guarded by:** `game_loop::tests::combat_tests::
-  an_advanced_headquarters_takes_half_damage` — asserts 950 HP after a 100
-  hit, and names the 1.5× alternative so the intent survives the assertion.
-
-## `StrictDelevelSkillRemoval` — an extra key, shipped OFF
-
-**Not a behavioural deviation.** Listed because the *file* differs from
-upstream even though the behaviour does not — a reader diffing `Character.ini`
-against the reference will find a key with no counterpart, and should know it
-is inert rather than assume it is load-bearing.
-
-- **Files:** `dist/game/config/Character.ini`
-- **Retail:** `Player.checkPlayerSkills` applies a **9-level grace**: a known
-  skill is only downgraded once the character drops below `learn level − 9`,
-  and only removed once even level 1 is out of range that way. There is no key
-  to change this — the behaviour is hard-coded, and the shipped
-  `DecreaseSkillOnDelevel` comment describes it ("If player level is lower than
-  skill learn level - 9…").
-- **Here:** the same, because `StrictDelevelSkillRemoval` **ships `False`**.
-  Setting it `True` opts into a level-exact rule — a skill downgraded or
-  removed the moment the character falls below its learn level, as the port
-  already does for Expertise — but nothing does. Only consulted while
-  `DecreaseSkillOnDelevel` is on.
-- **History:** the key originally shipped absent while the code defaulted to
-  `True`, so the server ran the *non*-retail branch by default with the
-  divergence recorded only in a Rust doc-comment, and every boot logged
-  `missing property for key: StrictDelevelSkillRemoval`. Corrected 2026-08-07:
-  the key ships, and both it and the code default sit on the retail branch, so
-  a missing key can no longer land on the extension.
-- **Guarded by:** `game_loop::tests::skills_tests::
-  delevel_downgrades_then_removes_skills` runs the same delevel under both
-  settings — the non-strict case asserts the grace keeps a `getLevel`-7 skill
-  at level 1 where strict strips it — and
-  `the_delevel_grace_is_what_ships_and_what_defaults` pins which of the two
-  actually ships, against the real ini *and* the code default.
-
-## `HtmCache = True` — every html is preloaded at boot
-
-- **Files:** `config/General.ini` (`HtmCache`)
-- **Retail:** upstream ships `HtmCache = False` — Java's lazy branch, which
-  reads each html from disk the first time it is requested (and the ini's own
-  comment recommends True for live servers).
-- **Here:** True. Every `.htm`/`.html` under `data/` (~9.8k files, ~5.6 MB) is
-  loaded and normalized before the game thread starts, so an NPC dialog,
-  community-board page or quest window never reads the disk on the game thread
-  — THREADING_MODEL rule 1. A cold read there stalls every player, not just the
-  one who clicked. The cost is Java's own: the cache is the existence oracle, so
-  an html added or edited after boot shows only after `//reload html` (or
-  `//reload html <path>` for one file or directory under `data/html/`).
-- **Guarded by:** `config::general::tests::dist_preloads_the_html_cache`.
+The Interlude history is on the `interlude` branch.

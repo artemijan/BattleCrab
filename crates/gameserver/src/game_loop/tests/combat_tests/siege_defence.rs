@@ -596,15 +596,12 @@ fn siege_guard_aggros_intruding_attacker() {
     );
 }
 
-/// **An advanced HQ takes half damage** — skill 326's flag versus skill 247's.
+/// **An advanced HQ takes 1.5x damage** — skill 326's flag versus skill 247's.
 ///
-/// Java's `SiegeFlagStatus.reduceHp` omits an `else`, so upstream the advanced
-/// camp takes `value/2 + value` — 1.5x, making the noble-only skill *worse*
-/// than the basic one. This port halves instead, a deliberate deviation
-/// recorded in `docs/CUSTOM_DIST_DEVIATIONS.md`; the test pins the intended
-/// behaviour so a future "fix toward Java" has to argue with it.
+/// Java's `SiegeFlagStatus.reduceHp` omits an `else`, so the advanced camp takes
+/// `value/2 + value`, as written.
 #[test]
-fn an_advanced_headquarters_takes_half_damage() {
+fn an_advanced_headquarters_takes_one_and_a_half_times_damage() {
     use model::components::player::AdvancedHeadquarter;
     use model::components::stats::Vitals;
 
@@ -628,7 +625,7 @@ fn an_advanced_headquarters_takes_half_damage() {
     assert_eq!(hp_after_hit(false), 900.0, "a basic camp takes it all");
     assert_eq!(
         hp_after_hit(true),
-        950.0,
-        "an advanced camp takes half — not 1.5x, which is Java's missing-else bug"
+        850.0,
+        "an advanced camp takes value/2 + value, Java's missing else"
     );
 }

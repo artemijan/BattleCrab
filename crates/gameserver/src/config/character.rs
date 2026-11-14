@@ -414,13 +414,6 @@ pub struct CharacterConfig {
     /// `OverEnchantProtection` — **True**: scan the inventory on login,
     /// destroy anything enchanted past the ceilings derived from
     /// `EnchantItemGroups.xml`, and punish the owner.
-    ///
-    /// **Read the deviation note before changing this.** On this dist the
-    /// derived accessory ceiling is **0**, because Java infers the three
-    /// ceilings from enchant-group *names* and none of this dist's four groups
-    /// matches its accessory patterns. Taken literally that destroys every
-    /// enchanted ring, earring and necklace on the server and jails the owner.
-    /// See `docs/CUSTOM_DIST_DEVIATIONS.md`.
     pub over_enchant_protection: bool,
     /// `OverEnchantPunishment` — what the scan above does to the owner.
     /// `JAIL` here; shares the `Util.handleIllegalPlayerAction` plumbing with
