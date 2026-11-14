@@ -74,6 +74,31 @@ pub(crate) fn handle_attack_request(world: &mut World, client_id: u32, body: &[u
     // mid-swing, `start_attack_intent` parks the attack as the intention that
     // fires when the cast/swing ends — Java's `onForcedAttack` →
     // `setIntention(ATTACK)`, deferred to `_nextIntention` while busy.
+    // Java's remaining gates: no such object, another instance, or an invisible
+    // one (GMs and party members excepted) is ActionFailed.
+    let is_gm = helpers::is_gm(world, object_id);
+    if world
+        .objects
+        .get_component::<crate::model::components::space::Position>(&pkt.object_id)
+        .is_none()
+        || helpers::instance_of(world, pkt.object_id) != helpers::instance_of(world, object_id)
+        || (crate::game_loop::space::visibility::is_hidden(world, pkt.object_id)
+            && !is_gm
+            && !crate::game_loop::party::same_party(world, object_id, pkt.object_id))
+    {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+    // Already selected, then forced: not at oneself, not from a store, not
+    // while a request waits for an answer.
+    if target::current(world, object_id) == Some(pkt.object_id)
+        && (pkt.object_id == object_id
+            || helpers::is_in_store_mode(world, object_id)
+            || crate::game_loop::party::invite::active_requester(world, object_id).is_some())
+    {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
     if target::current(world, object_id) != Some(pkt.object_id) {
         target::set_target(world, client_id, object_id, Some(pkt.object_id));
     }
