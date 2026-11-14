@@ -7819,8 +7819,9 @@ killer / flag / event gates around drop, clan-war kill and penalty [done];
 (D5) Fortune Seeker Mark (47202) drops; (D6) party branch overhit bonus and
 `ExMagicAttackInfo(OVERHIT)` [done]; (D7) attack timeout: aggro list cleared,
 refresh on attack-ready/finish-cast; (D8) post-spawn calm `-(Rnd(5)+4)` and
-`SetAggressiveTime` [done]; (D9) leashed mob walks home; (D10) raid points:
-`BONUS_RAID_POINTS`, `Hero.setRBkilled`, success message; (D11) party xp
+`SetAggressiveTime` [done]; (D9) leashed mob walks home; (D10) raid points: success message,
+the one-point floor and `Hero.setRBkilled` [done]; `BONUS_RAID_POINTS` has no
+carrier on this dist; (D11) party xp
 cutoff side effects; (D12) `thinkActive` playable scan, return home, minion
 follow; (D13) 3D reward range, empty aggro list [done]; (D14) damage/hate `int`
 truncation. All [open] but D1–D3.

@@ -451,7 +451,9 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
         return;
     };
     // Only a real raid boss, never its minions.
-    if !matches!(t.type_name.as_str(), "RaidBoss" | "GrandBoss") || t.raid_points <= 0.0 {
+    // (A boss worth no points still announces the win and pays Java's floor
+    // of one point each.)
+    if !matches!(t.type_name.as_str(), "RaidBoss" | "GrandBoss") {
         return;
     }
     if world
@@ -497,9 +499,26 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
     }
     // `Math.max(points / size, 1)` — a split never rounds anyone down to zero.
     let each = (total / members.len() as i32).max(1);
+    let npc_template_id = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&npc_oid)
+        .map_or(0, |n| n.npc_id);
     for m in members {
+        let noble = world
+            .objects
+            .get_component::<Player>(&m)
+            .is_some_and(|p| p.is_noble);
         if let Some(p) = world.objects.get_component_mut::<Player>(&m) {
             p.raidboss_points += each;
+        }
+        // `Hero.setRBkilled`: a noble's diary notes the raid boss.
+        if noble {
+            let _ = world.db.send(crate::db::DbCommand::SaveHeroDiary {
+                char_id: m,
+                time: commons::util::now_millis(),
+                action: 1, // ACTION_RAID_KILLED
+                param: npc_template_id,
+            });
         }
         helpers::send_sm_to_player(
             world,
