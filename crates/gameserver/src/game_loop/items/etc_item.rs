@@ -78,6 +78,23 @@ pub(super) fn use_etc_item(world: &mut World, client_id: u32, object_id: i32, it
         }
         crate::game_loop::character::daily_missions::on_item_use(world, object_id, item_id);
     }
+    // `UseItem`'s tail, whatever the handler answered: a mineral (a life stone)
+    // opens the variation window with itself in it, an ensoul stone opens the
+    // ensoul window.
+    if world.data.variations.has_variation(item_id) {
+        helpers::send_to_client(
+            world,
+            client_id,
+            server_packets::ex_show_variation_make_window(),
+        );
+        helpers::send_to_client(
+            world,
+            client_id,
+            server_packets::ex_put_intensive_result_for_variation_make_item(item_object_id),
+        );
+    } else if world.data.ensoul.stone(item_id).is_some() {
+        helpers::send_to_client(world, client_id, server_packets::ex_show_ensoul_window());
+    }
 }
 
 /// `AutoUseTaskManager`'s item legs (supply items, the potion, the pet

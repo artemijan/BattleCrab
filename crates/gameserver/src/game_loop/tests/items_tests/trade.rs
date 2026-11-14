@@ -1140,3 +1140,25 @@ fn a_talisman_without_a_slot_says_no_slot_is_available() {
         server_packets::sm_ids::NO_EQUIPMENT_SLOT_AVAILABLE
     ));
 }
+
+/// `UseItem`'s tail: an ensoul stone opens the ensoul window.
+#[test]
+fn using_an_ensoul_stone_opens_the_ensoul_window() {
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.data.ensoul = crate::data::ensoul_data::EnsoulData::load_from(crate::data::DIST_GAME);
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    let mut rx = ingame_player_access(&mut world, 1, 9700, 0);
+    inventory::add_inventory_item(&mut world, 9700, 90534, 1).unwrap();
+    let oid = item_oid(&world, 9700, 90534);
+    drain(&mut rx);
+
+    items::handle_use_item(&mut world, 1, &use_item_body(oid));
+
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| is_ex(p, server_packets::opcodes::EX_SHOW_ENSOUL_WINDOW)),
+        "the ensoul window opens"
+    );
+}

@@ -485,9 +485,9 @@ pub use unique_gacha::{
 };
 pub use variation::{
     ex_put_commission_result_for_variation_make, ex_put_intensive_result_for_variation_make,
-    ex_put_item_result_for_variation_cancel, ex_put_item_result_for_variation_make,
-    ex_show_variation_cancel_window, ex_show_variation_make_window, ex_variation_cancel_result,
-    ex_variation_result,
+    ex_put_intensive_result_for_variation_make_item, ex_put_item_result_for_variation_cancel,
+    ex_put_item_result_for_variation_make, ex_show_variation_cancel_window,
+    ex_show_variation_make_window, ex_variation_cancel_result, ex_variation_result,
 };
 pub use vehicle::{
     get_off_vehicle, get_on_vehicle, move_to_location_in_vehicle, stop_move_in_vehicle,

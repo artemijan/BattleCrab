@@ -16,6 +16,17 @@ pub fn ex_show_variation_cancel_window() -> Vec<u8> {
     ex(opcodes::EX_SHOW_VARIATION_CANCEL_WINDOW).into_bytes()
 }
 
+/// `new ExPutIntensiveResultForVariationMake(lifeStoneId)`: the one-argument
+/// form `UseItem` sends for a mineral — Java passes the item's *object* id as
+/// the first int, then 0 and an insert result of 0.
+pub fn ex_put_intensive_result_for_variation_make_item(object_id: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PUT_INTENSIVE_RESULT_FOR_VARIATION_MAKE);
+    w.write_i32(object_id);
+    w.write_i32(0);
+    w.write_u8(0);
+    w.into_bytes()
+}
+
 /// `ExPutIntensiveResultForVariationMake` — echo the chosen life stone back to
 /// the make window. Essence's `RequestConfirmRefinerItem` fills the
 /// constructor's slots with the stone's object id, then its item id, and an
