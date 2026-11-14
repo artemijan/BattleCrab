@@ -7721,8 +7721,20 @@ re-runs the census line it closes):
      the accessory ceiling and `HtmCache` were already Java's): it takes
      `value/2 + value` now. The stale comments naming the doc are fixed and
      `CUSTOM_DIST_DEVIATIONS.md` says there are none.
-     - Next: the closing census re-run for E13 (request, handler, packet and
-       config counts, `coverage_census.rs`), then the Salvation merge (D3).
+   - 10i. Done (E13.10i, 2026-11-14). Closing census and the geodata tests.
+     - The request census by class name against the spec
+       (`../gitlab/L2J_Mobius/L2J_Mobius_Essence_10.1_SamuraiCrow`): 615
+       request classes, 0 without a port. `ExElementalSpiritChangeType` is not
+       in 10.1, so it is no gap. The 10h-2/10h-3 Java findings were re-read
+       there and hold. (`../l2j_mobius/…Essence_6.3_Crusader` is an older
+       snapshot, not the spec.)
+     - The 8 geodata tests are removed from this branch (`loads_real_dist_geodata`,
+       six `npc_path` tests, the tower-mob test): Essence geodata will differ.
+     - `e2e_create` is green on Essence: its UserInfo parsers read the 15-byte
+       header, the Essence STATS and equip-slot blocks; the expected stats,
+       shortcut count (7), skills (16 ids) and the no-`QuestList` burst are
+       Essence's; it waits for each reply instead of assuming the tail is empty.
+     - Left: the Salvation merge (D3) when `salvation` moves; nothing else.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,

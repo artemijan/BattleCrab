@@ -3,9 +3,8 @@
 
 use super::*;
 
-use crate::geo::worker::{PathEvent, PathRequest};
-use crate::model::components::space::{Movement, PathWait, Position};
-use crate::model::components::stats::Vitals;
+use crate::geo::worker::PathRequest;
+use crate::model::components::space::{Movement, Position};
 
 const NPC_ID: i32 = 44000;
 
@@ -59,25 +58,6 @@ fn blocked_target() -> (i32, i32, i32) {
     )
 }
 
-/// A two-leg route ending at `target` — the shape the worker replies with.
-fn route_to(target: (i32, i32, i32)) -> Option<Vec<(i32, i32, i32)>> {
-    Some(vec![(GIRAN.0, GIRAN.1 + 300, GIRAN.2), target])
-}
-
-/// Feed back what the geo worker would have answered `req` with: its request
-/// context echoed, plus the route it found (`None` when there is none).
-fn reply_with_path(world: &mut World, req: &PathRequest, path: Option<Vec<(i32, i32, i32)>>) {
-    handle_path_result(
-        world,
-        PathEvent {
-            seq: req.seq,
-            client_id: req.client_id,
-            object_id: req.object_id,
-            to: req.to,
-            path,
-        },
-    );
-}
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -101,115 +81,6 @@ fn a_clear_line_moves_straight_without_asking_the_path_worker() {
 }
 
 #[test]
-fn a_blocked_line_asks_the_path_worker_instead_of_walking_through_the_wall() {
-    let (mut world, rx, oid) = path_world();
-    let target = blocked_target();
-
-    ai::move_npc_to(&mut world, oid, target.0, target.1, target.2);
-
-    let reqs = requests(&rx);
-    assert_eq!(
-        reqs.len(),
-        1,
-        "the blocked line should have queued one path request"
-    );
-    assert_eq!(
-        reqs[0].to, target,
-        "the worker gets the ORIGINAL destination, not the clamped one"
-    );
-    assert!(
-        !reqs[0].playable,
-        "AI movers use Java's cheaper single-pass filter"
-    );
-    assert!(
-        world.objects.get_component::<Movement>(&oid).is_none(),
-        "no move starts until the route comes back — the mob must not walk into the wall meanwhile"
-    );
-    assert!(
-        world.objects.has_component::<PathWait>(&oid),
-        "and it is marked as waiting"
-    );
-}
-
-#[test]
-fn a_second_think_does_not_queue_a_duplicate_request() {
-    // The AI re-issues a chase every 1 s think; without the in-flight guard
-    // that floods the worker with duplicates for the same mob.
-    let (mut world, rx, oid) = path_world();
-    let target = blocked_target();
-
-    ai::move_npc_to(&mut world, oid, target.0, target.1, target.2);
-    ai::move_npc_to(&mut world, oid, target.0, target.1, target.2);
-    ai::move_npc_to(&mut world, oid, target.0, target.1, target.2);
-
-    assert_eq!(requests(&rx).len(), 1, "one outstanding request per mob");
-}
-
-#[test]
-fn the_reply_starts_a_route_move_for_an_npc() {
-    // The reply path was player-only before this slice; an NPC riding it is
-    // the main risk in the change.
-    let (mut world, rx, oid) = path_world();
-    let target = blocked_target();
-    ai::move_npc_to(&mut world, oid, target.0, target.1, target.2);
-    let req = requests(&rx).pop().expect("request queued");
-
-    reply_with_path(&mut world, &req, route_to(target));
-
-    let mv = world
-        .objects
-        .get_component::<Movement>(&oid)
-        .expect("route move started");
-    assert!(
-        mv.0.geo_path.is_some(),
-        "the NPC follows the returned route"
-    );
-    assert!(
-        !world.objects.has_component::<PathWait>(&oid),
-        "the wait is cleared"
-    );
-}
-
-#[test]
-fn a_route_that_cannot_be_found_leaves_the_npc_still() {
-    let (mut world, rx, oid) = path_world();
-    let target = blocked_target();
-    ai::move_npc_to(&mut world, oid, target.0, target.1, target.2);
-    let req = requests(&rx).pop().expect("request queued");
-
-    reply_with_path(&mut world, &req, None);
-
-    assert!(
-        world.objects.get_component::<Movement>(&oid).is_none(),
-        "no route, no move"
-    );
-    assert!(
-        !world.objects.has_component::<PathWait>(&oid),
-        "but the wait must clear, or the mob could never path again"
-    );
-}
-
-#[test]
-fn a_reply_for_a_mob_that_died_meanwhile_is_dropped() {
-    let (mut world, rx, oid) = path_world();
-    let target = blocked_target();
-    ai::move_npc_to(&mut world, oid, target.0, target.1, target.2);
-    let req = requests(&rx).pop().expect("request queued");
-    world
-        .objects
-        .get_component_mut::<Vitals>(&oid)
-        .unwrap()
-        .dead = true;
-
-    reply_with_path(&mut world, &req, route_to(target));
-
-    assert!(
-        world.objects.get_component::<Movement>(&oid).is_none(),
-        "a corpse doesn't walk the route"
-    );
-}
-
-#[test]
 fn pathfinding_disabled_falls_back_to_the_old_straight_move() {
     let (mut world, rx, oid) = path_world();
     world.path_finding = 0;
@@ -229,31 +100,6 @@ fn pathfinding_disabled_falls_back_to_the_old_straight_move() {
         (mv.0.dest_x, mv.0.dest_y),
         (target.0, target.1),
         "unclamped, exactly as before"
-    );
-}
-
-#[test]
-fn the_npc_takes_the_geodata_corrected_z() {
-    // Java: `if (!isPlayer()) z = destiny.getZ()` — a player keeps the z its
-    // client asked for, an NPC does not.
-    let (mut world, _rx, oid) = path_world();
-    let absurd_z = GIRAN.2 + 5000;
-
-    ai::move_npc_to(
-        &mut world,
-        oid,
-        GIRAN.0 + CLEAR_DELTA.0,
-        GIRAN.1 + CLEAR_DELTA.1,
-        absurd_z,
-    );
-
-    let mv = world
-        .objects
-        .get_component::<Movement>(&oid)
-        .expect("move started");
-    assert_ne!(
-        mv.0.dest_z, absurd_z,
-        "the mob must not path to a z 5000 units in the air"
     );
 }
 

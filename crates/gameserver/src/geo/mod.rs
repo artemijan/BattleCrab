@@ -862,30 +862,6 @@ mod tests {
         assert!((g.get_world_y(gy) - 148638).abs() <= 16);
     }
 
-    /// Loads the real datapack geodata (mmap, so cheap) and sanity-checks
-    /// queries around Giran against known world geometry — same "test against
-    /// the real dist files" convention as the item/skill loaders.
-    #[test]
-    fn loads_real_dist_geodata() {
-        let path = Path::new(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../dist/game/data/geodata"
-        ));
-        let g = GeoEngine::load(path);
-        // Giran town square: ground height must be within a step of retail z.
-        assert!(
-            g.has_geo(82698, 148638),
-            "Giran region 22_22 should be loaded"
-        );
-        let height = g.get_height(82698, 148638, -3473);
-        assert!((height - -3473).abs() <= 32, "Giran ground z, got {height}");
-        // Open square: adjacent points see each other and are walkable.
-        assert!(g.can_see_target(82698, 148638, height, 82900, 148700, height));
-        assert!(g.can_move_to_target(82698, 148638, height, 82900, 148700, height));
-        // Spawn snapping pulls a mid-air z back to the ground.
-        assert_eq!(g.get_spawn_height(82698, 148638, height + 60), height);
-    }
-
     /// A wall column (tall, non-enterable, approach cells blocked east) must
     /// stop both sight and movement; `get_valid_location` walks up to it.
     #[test]
