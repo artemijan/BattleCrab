@@ -7847,8 +7847,8 @@ ensoul/variation windows [done]; (I9) `RequestDestroyItem` messages and guards [
 casting-consumes-item gate];
 (I10) `RequestDropItem` messages [done except the GM adena broadcast and the skill-consume gate]; (I11) warehouse withdraw capacity, weight,
 clan access [done]; (I12) warehouse deposit range and validation; (I13)
-`RequestSellItem` checks [done]; (I14) item-skills Olympiad, inventory 80%,
-consume failure; (I15) smaller handler gaps. All [open].
+`RequestSellItem` checks [done]; (I14) item-skills Olympiad [done]; the inventory 80% and
+consume-failure legs have no carrier or are open; (I15) smaller handler gaps. All [open].
 
 **Skills.** (S1) `subordinationAbnormalType` and irreplaceable hidden buffs;
 (S2) `MagicalDamage` `repeatCount` [done]; (S1 is deferred: buff identity,

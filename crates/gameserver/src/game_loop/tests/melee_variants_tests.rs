@@ -373,19 +373,14 @@ fn a_swept_target_takes_damage_against_its_own_defence() {
         .heading = 0;
     drain(&mut out);
 
-    // Swing until the clicked target is actually hit (a miss deals 0).
-    let (mut main, mut swept) = (0, 0);
-    for _ in 0..20 {
-        combat::do_auto_attack(&mut world, ATTACKER, NPC_OID);
-        let hits = attack_hits(&drain(&mut out));
-        main = hits.iter().find(|(t, _)| *t == NPC_OID).unwrap().1;
-        swept = hits.iter().find(|(t, _)| *t == NPC_OID + 1).unwrap().1;
-        if main > 0 {
-            break;
-        }
-        // The swing period holds the next one back.
-        advance_world(&mut world, 30);
-    }
+    // Per target: miss roll 0 (a hit), the two shield rolls high (no block), a
+    // crit roll of 999 (none), then the random-damage roll.
+    world.force_rolls([0, 99, 99, 999, 0, 0, 99, 99, 999, 0]);
+    combat::do_auto_attack(&mut world, ATTACKER, NPC_OID);
+    world.clear_forced_rolls();
+    let hits = attack_hits(&drain(&mut out));
+    let main = hits.iter().find(|(t, _)| *t == NPC_OID).unwrap().1;
+    let swept = hits.iter().find(|(t, _)| *t == NPC_OID + 1).unwrap().1;
     // The tough neighbour is floored at 1; the clicked target took its own roll.
     assert!(swept <= 1 && main >= swept, "main {main} vs swept {swept}");
 }

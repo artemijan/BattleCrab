@@ -317,6 +317,9 @@ pub struct ItemSkill {
 pub enum ItemHandler {
     #[default]
     None,
+    /// `handlers/items/ItemSkillsTemplate` — `ItemSkills` without the Olympiad
+    /// refusal.
+    ItemSkillsTemplate,
     /// `handlers/items/Bypass` — shows `data/html/item/<id>.htm`.
     Bypass,
     /// `handlers/items/LimitedSayha` — a 1, 7 or 30 day Limited Sayha's Grace.

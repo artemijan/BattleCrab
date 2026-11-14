@@ -327,7 +327,8 @@ fn make_template(
 
     let handler = match attrs.get("handler").map(|s| s.as_str()) {
         Some("ExtractableItems") => ItemHandler::ExtractableItems,
-        Some("ItemSkills") | Some("ItemSkillsTemplate") => ItemHandler::ItemSkills,
+        Some("ItemSkills") => ItemHandler::ItemSkills,
+        Some("ItemSkillsTemplate") => ItemHandler::ItemSkillsTemplate,
         Some("Seed") => ItemHandler::Seed,
         Some("SoulShots") => ItemHandler::SoulShots,
         Some("SpiritShot") => ItemHandler::SpiritShot,

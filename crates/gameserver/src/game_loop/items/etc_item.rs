@@ -190,7 +190,21 @@ fn run_handler(
 ) -> bool {
     match handler {
         ItemHandler::ExtractableItems => extract_item(world, client_id, object_id, item_object_id),
-        ItemHandler::ItemSkills => use_item_skills(world, client_id, object_id, item_object_id),
+        // `ItemSkills`: "Item skills not allowed on Olympiad".
+        ItemHandler::ItemSkills => {
+            if crate::game_loop::olympiad::in_match(world, object_id) {
+                helpers::send_sm_bare_to_client(
+                    world,
+                    client_id,
+                    sm_ids::THE_ITEM_CANNOT_BE_USED_IN_THE_OLYMPIAD,
+                );
+                return false;
+            }
+            use_item_skills(world, client_id, object_id, item_object_id)
+        }
+        ItemHandler::ItemSkillsTemplate => {
+            use_item_skills(world, client_id, object_id, item_object_id)
+        }
         ItemHandler::Elixir => use_elixir(world, client_id, object_id, item_object_id),
         ItemHandler::Seed => use_seed_item(world, client_id, object_id, item_object_id),
         ItemHandler::SoulShots
