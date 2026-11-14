@@ -234,6 +234,15 @@ fn run_handler(
         ItemHandler::BlackCoupon => {
             crate::game_loop::events::black_coupon::use_coupon(world, client_id, item_id)
         }
+        // `Maps`: the item's own map.
+        ItemHandler::Maps => {
+            helpers::send_to_client(world, client_id, server_packets::show_mini_map(item_id));
+            true
+        }
+        ItemHandler::Bypass => show_item_html(world, client_id, object_id, item_object_id),
+        ItemHandler::LimitedSayha => {
+            use_limited_sayha(world, client_id, object_id, item_object_id, item_id)
+        }
         // `Calculator` / `NicknameColor`: a window, nothing spent.
         ItemHandler::Calculator => {
             crate::game_loop::helpers::send_to_client(
@@ -327,6 +336,61 @@ fn read_book(world: &mut World, client_id: u32, object_id: i32, item_object_id: 
     );
     helpers::send_action_failed(world, client_id);
     true
+}
+
+/// `handlers/items/Bypass`: `data/html/item/<id>.htm` with `%itemId%` set to
+/// the item's object id, or a "My Text is missing" page.
+fn show_item_html(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) -> bool {
+    let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) else {
+        return false;
+    };
+    let path = format!("{}data/html/item/{item_id}.htm", world.data.root);
+    let html = match crate::data::htm_cache::read_htm_for(world, object_id, &path) {
+        Some(content) => content.replace("%itemId%", &item_object_id.to_string()),
+        None => {
+            format!("<html><body>My Text is missing:<br>data/html/item/{item_id}.htm</body></html>")
+        }
+    };
+    helpers::send_to_client(
+        world,
+        client_id,
+        server_packets::npc_html_message_item(0, item_id, &html),
+    );
+    true
+}
+
+/// `handlers/items/LimitedSayha`: 71899 is 30 days, 71900 one day and 71901
+/// seven; the time only extends an earlier end, and the item is spent only then.
+fn use_limited_sayha(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    item_object_id: i32,
+    item_id: i32,
+) -> bool {
+    const DAY_MS: i64 = 86_400_000;
+    let time = match item_id {
+        71899 => DAY_MS * 30,
+        71900 => DAY_MS,
+        71901 => DAY_MS * 7,
+        _ => 0,
+    };
+    if time > 0
+        && crate::game_loop::character::vitality::set_limited_sayha_grace_end_time(
+            world,
+            object_id,
+            commons::util::now_millis() + time,
+        )
+    {
+        destroy_used_item(world, object_id, item_object_id);
+        return true;
+    }
+    helpers::send_message(
+        world,
+        client_id,
+        "Your Limited Sayha's Grace remaining time is greater than item's.",
+    );
+    false
 }
 
 /// `handlers/itemhandlers/RollingDice` — roll 1–6 and land the die in front of

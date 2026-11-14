@@ -244,6 +244,28 @@ pub(crate) fn send_vitality_items_update(world: &mut World, object_id: i32) {
     }
 }
 
+/// `Player.setLimitedSayhaGraceEndTime`: only a later end time than the stored
+/// one is kept; the boost and vitality tooltips refresh. `false` when the
+/// stored time is already at least as late.
+pub(crate) fn set_limited_sayha_grace_end_time(
+    world: &mut World,
+    object_id: i32,
+    end_time: i64,
+) -> bool {
+    let Some(vars) = world
+        .objects
+        .get_component_mut::<PlayerVariables>(&object_id)
+    else {
+        return false;
+    };
+    if end_time <= vars.get_long(LIMITED_SAYHA_GRACE_ENDTIME, 0) {
+        return false;
+    }
+    vars.set(LIMITED_SAYHA_GRACE_ENDTIME, end_time);
+    send_vitality_boost(world, object_id);
+    true
+}
+
 /// `Player.setSayhaGraceSupportEndTime`: only when no support is still
 /// running, store the new end and refresh the boost and vitality tooltips.
 pub(crate) fn set_sayha_grace_support_end_time(world: &mut World, object_id: i32, end_time: i64) {

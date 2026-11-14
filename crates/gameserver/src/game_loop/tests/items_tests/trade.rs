@@ -1074,3 +1074,44 @@ fn a_withdrawal_past_the_weight_limit_moves_nothing() {
     ));
     assert_eq!(inventory::count_of(&world, 9700, 1060), 0);
 }
+
+/// `LimitedSayha` (71900 = one day): the first use sets the grace end time and
+/// spends the item; a second use finds the time no later, says so and keeps it.
+#[test]
+fn a_limited_sayha_item_extends_the_grace_once() {
+    use crate::model::components::player::{LIMITED_SAYHA_GRACE_ENDTIME, PlayerVariables};
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    let mut rx = ingame_player_access(&mut world, 1, 9700, 0);
+    world
+        .objects
+        .add_components(&9700, PlayerVariables::default());
+    inventory::add_inventory_item(&mut world, 9700, 71900, 2).unwrap();
+    let oid = item_oid(&world, 9700, 71900);
+    drain(&mut rx);
+
+    items::handle_use_item(&mut world, 1, &use_item_body(oid));
+    let end = world
+        .objects
+        .get_component::<PlayerVariables>(&9700)
+        .unwrap()
+        .get_long(LIMITED_SAYHA_GRACE_ENDTIME, 0);
+    assert!(
+        end > commons::util::now_millis(),
+        "the grace end time is set"
+    );
+    assert_eq!(
+        inventory::count_of(&world, 9700, 71900),
+        1,
+        "one item spent"
+    );
+
+    advance_ticks(&mut world, 100);
+    items::handle_use_item(&mut world, 1, &use_item_body(oid));
+    assert_eq!(
+        inventory::count_of(&world, 9700, 71900),
+        1,
+        "a second day does not extend a day that is still running"
+    );
+}

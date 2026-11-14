@@ -353,6 +353,9 @@ fn make_template(
         Some("BlackCoupon") => ItemHandler::BlackCoupon,
         Some("MercTicket") => ItemHandler::MercTicket,
         Some("Elixir") => ItemHandler::Elixir,
+        Some("Bypass") => ItemHandler::Bypass,
+        Some("LimitedSayha") => ItemHandler::LimitedSayha,
+        Some("Maps") => ItemHandler::Maps,
         _ => ItemHandler::None,
     };
 

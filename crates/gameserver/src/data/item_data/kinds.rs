@@ -317,6 +317,12 @@ pub struct ItemSkill {
 pub enum ItemHandler {
     #[default]
     None,
+    /// `handlers/items/Bypass` — shows `data/html/item/<id>.htm`.
+    Bypass,
+    /// `handlers/items/LimitedSayha` — a 1, 7 or 30 day Limited Sayha's Grace.
+    LimitedSayha,
+    /// `handlers/items/Maps` — opens the item's map (`ShowMiniMap`).
+    Maps,
     ExtractableItems,
     /// `ItemSkills`/`ItemSkillsTemplate` — casts the item's `<skills>` list
     /// (potions, buff scrolls, …) via `ItemTemplate::item_skills`. Both Java
