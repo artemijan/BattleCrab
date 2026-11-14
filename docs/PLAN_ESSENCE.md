@@ -7815,7 +7815,7 @@ before fixing it** (status in brackets: `done`, `open`, `rejected`).
 **Death, rewards, monster AI.** (D1) death exp penalty: 10% cap, no
 `removeExp` message [done]; (D2) death reputation decay [done]; (D3) cursed
 killer / flag / event gates around drop, clan-war kill and penalty [done];
-(D4) `calculateRewards` party-damage looter (`mostDamageParty` leader);
+(D4) `calculateRewards` party-damage looter (`mostDamageParty` leader) [done, event drop too];
 (D5) Fortune Seeker Mark (47202) drops; (D6) party branch overhit bonus and
 `ExMagicAttackInfo(OVERHIT)`; (D7) attack timeout: aggro list cleared,
 refresh on attack-ready/finish-cast; (D8) post-spawn calm `-(Rnd(5)+4)` and

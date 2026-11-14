@@ -130,12 +130,54 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
     if let Some(earner) = max_dealer.map(|(id, _)| id).or(Some(killer_oid)) {
         award_raid_points(world, npc_oid, earner);
     }
-    let looter = max_dealer.map(|(id, _)| id).or_else(|| {
-        world
+    // `mostDamageParty`: the party whose members' own aggro damage (counting
+    // only entries above 1) sums highest. When it beats the best single
+    // dealer, its leader gets the drops.
+    let leader_of_best_party = {
+        let direct: std::collections::HashMap<i32, f64> = world
             .objects
-            .has_component::<Player>(&killer_oid)
-            .then_some(killer_oid)
-    });
+            .get_component::<crate::model::npc::AggroList>(&npc_oid)
+            .map(|a| a.0.iter().map(|(&oid, info)| (oid, info.damage)).collect())
+            .unwrap_or_default();
+        let mut seen: Vec<u32> = Vec::new();
+        let mut best: Option<(i32, f64)> = None;
+        for &oid in direct.keys() {
+            let owner = crate::game_loop::combat::pvp::acting_player(world, oid);
+            let Some(party_id) = world
+                .objects
+                .get_component::<crate::model::components::social::PartyRef>(&owner)
+                .map(|r| r.0)
+            else {
+                continue;
+            };
+            if seen.contains(&party_id) {
+                continue;
+            }
+            seen.push(party_id);
+            let Some(party) = world.parties.get(&party_id) else {
+                continue;
+            };
+            let damage: f64 = party
+                .members
+                .iter()
+                .filter_map(|m| direct.get(m).copied())
+                .filter(|d| *d > 1.0)
+                .sum();
+            if best.is_none_or(|(_, d)| damage > d) {
+                best = Some((party.leader(), damage));
+            }
+        }
+        best.filter(|&(_, d)| d > max_dealer.map_or(0.0, |(_, m)| m))
+            .map(|(leader, _)| leader)
+    };
+    let looter = leader_of_best_party
+        .or(max_dealer.map(|(id, _)| id))
+        .or_else(|| {
+            world
+                .objects
+                .has_component::<Player>(&killer_oid)
+                .then_some(killer_oid)
+        });
     if let Some(looter) = looter {
         // `doItemDrop`: a mob that died spoiled rolls its `<spoil>` list into
         // the sweep loot (`DropType.SPOIL`), stashed on the corpse until a
@@ -250,7 +292,15 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
     // `EventDropManager.doEventDrop(lastAttacker, this)`; a fake player's
     // corpse rolls none.
     if !crate::game_loop::npc::fake_player::is_fake_player(world, npc_oid) {
-        do_event_drop(world, &t, npc_oid, killer_oid, (nx, ny, nz));
+        // `doEventDrop(leader, this)` in the party branch, `lastAttacker`
+        // otherwise.
+        do_event_drop(
+            world,
+            &t,
+            npc_oid,
+            leader_of_best_party.unwrap_or(killer_oid),
+            (nx, ny, nz),
+        );
     }
 
     if total_damage <= 0.0 {

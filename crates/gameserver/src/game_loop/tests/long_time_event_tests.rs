@@ -731,3 +731,54 @@ fn verlins_protection_waits_a_day() {
     script(&mut world, "FortuneHunters", "buff");
     assert!(served_html(&mut rx).is_some());
 }
+
+/// `calculateRewards`' `mostDamageParty`: a party whose members' damage adds up
+/// to more than the best single dealer's gives its leader the drops.
+#[test]
+fn a_party_that_out_damages_the_top_dealer_loots_through_its_leader() {
+    use crate::model::party::LootRule;
+    const MOB: i32 = 0x2300_0002;
+    const SOLO: i32 = 6402;
+    const MATE: i32 = 6403;
+    let (mut world, _db_rx, mut rx) = setup();
+    world.cfg.character.auto_loot = true;
+    let ev = parse(
+        r#"<event name="X" active="01 11 2026-30 11 2026"><droplist>
+            <add item="57" min="3" max="3" chance="100%" monsterIds="20001" />
+        </droplist></event>"#,
+        NOW,
+    );
+    lte::init_one(&mut world, ev, NOW);
+    let mut t = crate::data::npc_data::default_template(20001);
+    t.type_name = "Monster".into();
+    t.level = 20;
+    world.data.npc_data.insert_for_test(t);
+    add_test_npc(&mut world, MOB, 20001, "Monster", 20, 83400, 148600, -3400);
+    let _s = ingame_player(&mut world, 2, SOLO, 83400, 148600, -3400);
+    let _m = ingame_player(&mut world, 3, MATE, 83400, 148600, -3400);
+    for p in [ME, SOLO, MATE] {
+        world.objects.get_component_mut::<Player>(&p).unwrap().level = 20;
+    }
+    // ME leads a party with MATE: 400 + 400 together beat SOLO's 700.
+    make_party(&mut world, &[ME, MATE], LootRule::FindersKeepers);
+    add_hate(&mut world, MOB, ME, 100.0, 400.0);
+    add_hate(&mut world, MOB, MATE, 100.0, 400.0);
+    add_hate(&mut world, MOB, SOLO, 100.0, 700.0);
+    drain(&mut rx);
+    let (me, solo) = (inventory::adena(&world, ME), inventory::adena(&world, SOLO));
+
+    crate::game_loop::death::calculate_rewards(&mut world, MOB, SOLO);
+
+    // The adena is split across the party that looted; the top solo dealer,
+    // who landed the kill, gets none.
+    assert_eq!(
+        inventory::adena(&world, ME) - me,
+        1,
+        "the leader's party loots"
+    );
+    assert_eq!(
+        inventory::adena(&world, SOLO),
+        solo,
+        "not the top solo dealer"
+    );
+}
