@@ -31,6 +31,15 @@ pub(crate) fn handle_request(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(target) = PacketReader::new(body).read_i32() else {
         return;
     };
+    if !crate::game_loop::helpers::allow_transaction(world, from) {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            from,
+            "Transactions are disabled for your current Access Level.",
+        );
+        send_to_client(world, client_id, sp::action_failed());
+        return;
+    }
     if target != from && trade_fake_player(world, from, target) {
         return;
     }
@@ -155,6 +164,15 @@ pub(crate) fn handle_answer(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     };
     let response = PacketReader::new(body).read_i32().unwrap_or(0);
+    if !crate::game_loop::helpers::allow_transaction(world, me) {
+        crate::game_loop::helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            sp::sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT,
+            &[],
+        );
+        return;
+    }
     let requester = world
         .objects
         .get_component::<PendingTrade>(&me)
@@ -281,6 +299,15 @@ pub(crate) fn handle_add_item(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(partner) = world.objects.get_component::<Trade>(&me).map(|t| t.partner) else {
         return;
     };
+    if !crate::game_loop::helpers::allow_transaction(world, me) {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            me,
+            "Transactions are disabled for your Access Level.",
+        );
+        cancel_active_trade(world, me);
+        return;
+    }
     // `validateItemManipulation`'s `isProcessingItem` leg.
     if crate::game_loop::helpers::is_processing_item(world, me, pkt.object_id) {
         crate::game_loop::helpers::send_sm_and_action_failed(
@@ -404,6 +431,16 @@ pub(crate) fn handle_done(world: &mut World, client_id: u32, body: &[u8]) {
     };
     if response != 1 {
         cancel(world, me, partner);
+        return;
+    }
+    if !crate::game_loop::helpers::allow_transaction(world, me) {
+        cancel_active_trade(world, me);
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            me,
+            sp::sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT,
+            &[],
+        );
         return;
     }
     if let Some(t) = world.objects.get_component_mut::<Trade>(&me) {

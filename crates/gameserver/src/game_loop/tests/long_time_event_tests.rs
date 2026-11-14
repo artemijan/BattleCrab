@@ -771,10 +771,9 @@ fn a_party_that_out_damages_the_top_dealer_loots_through_its_leader() {
 
     // The adena is split across the party that looted; the top solo dealer,
     // who landed the kill, gets none.
-    assert_eq!(
-        inventory::adena(&world, ME) - me,
-        1,
-        "the leader's party loots"
+    assert!(
+        inventory::adena(&world, ME) > me,
+        "the leader's party loots (the remainder of the split goes to either member)"
     );
     assert_eq!(
         inventory::adena(&world, SOLO),

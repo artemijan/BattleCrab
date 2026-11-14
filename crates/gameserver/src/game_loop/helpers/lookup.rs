@@ -153,6 +153,17 @@ pub(crate) fn is_processing_item(world: &World, player: i32, object_id: i32) -> 
         .is_some_and(|r| r.adena_object_id == object_id)
 }
 
+/// Java `getAccessLevel().allowTransaction()`: a banned or GM-restricted access
+/// level (`AccessLevels.xml` `allowTransaction="false"`) cannot trade, drop,
+/// run a store, use a warehouse or send mail. Anything that is not a player
+/// is let through.
+pub(crate) fn allow_transaction(world: &World, object_id: i32) -> bool {
+    world
+        .objects
+        .get_component::<Player>(&object_id)
+        .is_none_or(|p| p.access_level_def(&world.data).allow_transaction)
+}
+
 /// Java `Player.isInStoreMode()`: a private store or workshop is set up.
 pub(crate) fn is_in_store_mode(world: &World, object_id: i32) -> bool {
     world

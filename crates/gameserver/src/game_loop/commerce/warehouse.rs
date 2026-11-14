@@ -223,6 +223,17 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player_oid) = player_of(world, client_id) else {
         return;
     };
+    // `!isPrivate && !allowTransaction`: the clan and freight warehouses.
+    if !matches!(target(world, player_oid), WhTarget::Private)
+        && !crate::game_loop::helpers::allow_transaction(world, player_oid)
+    {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            player_oid,
+            "Transactions are disabled for your Access Level.",
+        );
+        return;
+    }
     // Java `player.hasItemRequest()` — depositing while an item window is
     // open is the classic scroll-duplication exploit and punishes.
     if crate::game_loop::helpers::has_item_request(world, player_oid) {
@@ -361,9 +372,19 @@ pub(crate) fn handle_withdraw(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player_oid) = player_of(world, client_id) else {
         return;
     };
+    let tgt = target(world, player_oid);
+    if !matches!(tgt, WhTarget::Private)
+        && !crate::game_loop::helpers::allow_transaction(world, player_oid)
+    {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            player_oid,
+            "Transactions are disabled for your Access Level.",
+        );
+        return;
+    }
     // Java's first pass: every requested line must exist in the warehouse with
     // enough count — a miss punishes and drops the whole batch.
-    let tgt = target(world, player_oid);
     let all_present = pkt.items.iter().all(|&(obj_id, count)| {
         container_ref(world, player_oid, tgt).is_some_and(|c| {
             c.items()

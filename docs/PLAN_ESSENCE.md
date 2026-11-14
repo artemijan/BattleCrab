@@ -7819,7 +7819,7 @@ killer / flag / event gates around drop, clan-war kill and penalty [done];
 (D5) Fortune Seeker Mark (47202) drops; (D6) party branch overhit bonus and
 `ExMagicAttackInfo(OVERHIT)`; (D7) attack timeout: aggro list cleared,
 refresh on attack-ready/finish-cast; (D8) post-spawn calm `-(Rnd(5)+4)` and
-`SetAggressiveTime`; (D9) leashed mob walks home; (D10) raid points:
+`SetAggressiveTime` [done]; (D9) leashed mob walks home; (D10) raid points:
 `BONUS_RAID_POINTS`, `Hero.setRBkilled`, success message; (D11) party xp
 cutoff side effects; (D12) `thinkActive` playable scan, return home, minion
 follow; (D13) 3D reward range, empty aggro list; (D14) damage/hate `int`
@@ -7848,7 +7848,9 @@ clan access; (I12) warehouse deposit range and validation; (I13)
 consume failure; (I15) smaller handler gaps. All [open].
 
 **Skills.** (S1) `subordinationAbnormalType` and irreplaceable hidden buffs;
-(S2) `MagicalDamage` `repeatCount`; (S3) `AbnormalShield` / spheric barrier;
+(S2) `MagicalDamage` `repeatCount` [done]; (S1 is deferred: buff identity,
+removal and DoT ticks are keyed by skill id, so two casters' bleeds need a
+re-key first); (S3) `AbnormalShield` / spheric barrier;
 (S4) Backstab ignores CP; (S5) debuff-block keyed on `hasNegativeEffect`;
 (S6) `canBeStolen`; (S7) Skill Mastery reuse `referenceId`; (S9) FatalBlow
 perfect block; (S10) `ManaHeal` FACEOFF; (S11) reuse 10..1000 ms is no

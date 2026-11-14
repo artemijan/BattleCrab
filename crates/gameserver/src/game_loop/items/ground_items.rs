@@ -561,6 +561,19 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     if pkt.count == 0 {
         return;
     }
+    if !crate::game_loop::helpers::allow_transaction(world, player_oid) {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            player_oid,
+            "Transactions are disabled for your Access Level.",
+        );
+        send_to_client(
+            world,
+            client_id,
+            server_packets::system_message_with(server_packets::sm_ids::NOTHING_HAPPENED, &[]),
+        );
+        return;
+    }
     // `validateItemManipulation`'s `isProcessingItem` leg: an item an open
     // window is using cannot be dropped. Java answers with the discard
     // refusal (or the augment one).

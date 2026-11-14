@@ -124,6 +124,15 @@ pub(crate) fn handle_set_list(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(owner) = player_of(world, client_id) else {
         return;
     };
+    if !crate::game_loop::helpers::allow_transaction(world, owner) {
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            owner,
+            sp::sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT,
+            &[],
+        );
+        return;
+    }
     // "Check maximum number of allowed slots for pvt shops" — the raw list
     // length against `getPrivateSellStoreLimit()`, refused with SM 1036
     // before any validation, as in Java.
@@ -258,6 +267,15 @@ pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(buyer) = player_of(world, client_id) else {
         return;
     };
+    if !crate::game_loop::helpers::allow_transaction(world, buyer) {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            buyer,
+            "Transactions are disabled for your Access Level.",
+        );
+        send_to_client(world, client_id, sp::action_failed());
+        return;
+    }
     // Java `RequestPrivateStoreBuy`: a cursed wielder can't buy from a store.
     if crate::game_loop::items::cursed_weapon::is_cursed(world, buyer) {
         return;
@@ -603,6 +621,15 @@ pub(crate) fn handle_set_list_buy(world: &mut World, client_id: u32, body: &[u8]
     let Some(owner) = player_of(world, client_id) else {
         return;
     };
+    if !crate::game_loop::helpers::allow_transaction(world, owner) {
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            owner,
+            sp::sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT,
+            &[],
+        );
+        return;
+    }
     let Some(lines) = cp::commerce::PrivateStoreItemList::read_set_list_buy(body) else {
         // Java: a malformed list drops the store type back to NONE.
         close_buy_store(world, owner);
@@ -821,6 +848,15 @@ pub(crate) fn handle_store_sell(world: &mut World, client_id: u32, body: &[u8]) 
     let Some(seller) = player_of(world, client_id) else {
         return;
     };
+    if !crate::game_loop::helpers::allow_transaction(world, seller) {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            seller,
+            "Transactions are disabled for your Access Level.",
+        );
+        send_to_client(world, client_id, sp::action_failed());
+        return;
+    }
     // Java `RequestPrivateStoreSell`: nor sell into a buy-store.
     if crate::game_loop::items::cursed_weapon::is_cursed(world, seller) {
         return;

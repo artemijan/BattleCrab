@@ -126,6 +126,14 @@ pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[
     let Some(message_id) = commons::network::PacketReader::new(body).read_i32() else {
         return;
     };
+    if !crate::game_loop::helpers::allow_transaction(world, player) {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            player,
+            "Transactions are disabled for your Access Level",
+        );
+        return;
+    }
     if !attachment_guards(
         world,
         player,

@@ -928,3 +928,31 @@ fn an_item_an_open_window_uses_cannot_be_dropped() {
         adena_oid + 1
     ));
 }
+
+/// `AccessLevel.allowTransaction`: a level that cannot transact (the dist's -1,
+/// banned) cannot drop, and is told nothing happened.
+#[test]
+fn an_access_level_without_transactions_cannot_drop() {
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0100;
+    let mut rx = ingame_player_access(&mut world, 1, 9300, -1);
+    drain(&mut rx);
+    assert!(!crate::game_loop::helpers::allow_transaction(&world, 9300));
+    let adena_oid = give_adena(&mut world, 9300, 100);
+    let ground_oid = world.next_npc_object_id;
+
+    on_packet(
+        &mut world,
+        1,
+        drop_item_packet(adena_oid, 100, DROP_AT.0, DROP_AT.1, DROP_AT.2),
+    );
+
+    assert!(
+        world
+            .objects
+            .get_component::<Position>(&ground_oid)
+            .is_none()
+    );
+    assert_eq!(inventory::count_of(&world, 9300, 57), 100);
+}
