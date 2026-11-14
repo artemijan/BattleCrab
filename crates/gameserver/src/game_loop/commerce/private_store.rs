@@ -281,6 +281,19 @@ pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
     let seller = pkt.target_object_id;
+    // Within interaction distance (3D) and the same instance, else silence.
+    if seller != buyer
+        && world.objects.has_component::<crate::model::Player>(&seller)
+        && (!crate::geo::distance::inside_radius_3d(
+            world,
+            buyer,
+            seller,
+            crate::game_loop::combat::target::INTERACTION_DISTANCE,
+        ) || crate::game_loop::helpers::instance_of(world, buyer)
+            != crate::game_loop::helpers::instance_of(world, seller))
+    {
+        return;
+    }
     if seller == buyer
         || !world
             .objects
@@ -289,6 +302,10 @@ pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
     {
         return;
     }
+    let packaged = world
+        .objects
+        .get_component::<PrivateStore>(&seller)
+        .is_some_and(|s| s.packaged);
     // Java: a package store is all-or-nothing — asking for fewer lines than it
     // holds is treated as a bot signature and punished.
     let package_short = world
@@ -319,6 +336,20 @@ pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
             .iter()
             .find(|s| s.object_id == *obj_id && s.price == *price)
         else {
+            // A line that is not in the store: the whole package refuses and
+            // the buyer is punished for cheating it; an ordinary store just
+            // skips the line.
+            if packaged {
+                crate::game_loop::moderation::punishment::illegal_action(
+                    world,
+                    buyer,
+                    &format!(
+                        "[TradeList.privateStoreBuy()] player {buyer} tried to cheat the package sell and buy only a part of the package! Ban this player for bot usage!"
+                    ),
+                );
+                send_to_client(world, client_id, sp::action_failed());
+                return;
+            }
             continue;
         };
         let held = world
@@ -331,9 +362,18 @@ pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
                     .map(|it| it.count)
             })
             .unwrap_or(0);
-        let n = (*count).min(line.count).min(held);
+        let n = (*count).min(line.count);
         if n <= 0 {
             continue;
+        }
+        // The seller no longer holds what the store lists (or the line would
+        // overflow the price): Java locks the store and refuses the purchase.
+        if held < n
+            || MAX_ADENA / n < line.price
+            || total.saturating_add(line.price * n) > MAX_ADENA
+        {
+            send_to_client(world, client_id, sp::action_failed());
+            return;
         }
         total = total.saturating_add(line.price * n);
         buys.push((*obj_id, line.item_id, n, line.enchant, line.price));
@@ -345,6 +385,46 @@ pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
             sp::system_message_with(sp::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA, &[]),
         );
         return;
+    }
+    // The buyer's room: weight, then slots (a slot per piece of a
+    // non-stackable and one for a stackable not yet held).
+    {
+        let (mut weight, mut slots) = (0i64, 0i64);
+        for &(_, item_id, n, _, _) in &buys {
+            let Some(t) = world.data.item_data.get(item_id) else {
+                continue;
+            };
+            weight += n * i64::from(t.weight);
+            if !t.is_stackable {
+                slots += n;
+            } else if !world
+                .objects
+                .get_component::<Inventory>(&buyer)
+                .is_some_and(|inv| inv.items().iter().any(|i| i.item_id == item_id))
+            {
+                slots += 1;
+            }
+        }
+        if !crate::game_loop::stats::weight::validate_weight(world, buyer, weight) {
+            crate::game_loop::helpers::send_sm_to_player(
+                world,
+                buyer,
+                sp::sm_ids::WEIGHT_LIMIT_IS_EXCEEDED,
+                &[],
+            );
+            send_to_client(world, client_id, sp::action_failed());
+            return;
+        }
+        if !crate::game_loop::stats::weight::validate_capacity(world, buyer, slots) {
+            crate::game_loop::helpers::send_sm_to_player(
+                world,
+                buyer,
+                sp::sm_ids::YOUR_INVENTORY_IS_FULL,
+                &[],
+            );
+            send_to_client(world, client_id, sp::action_failed());
+            return;
+        }
     }
     // Move the items seller → buyer.
     let mut seller_changes = Vec::new();
