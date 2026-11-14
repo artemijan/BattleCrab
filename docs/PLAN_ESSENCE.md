@@ -7861,8 +7861,8 @@ timestamp [done]. All [open].
 
 **Social, trade, shops, movement.** (P1) `TradeRequest` guards [done, except
 the requester's 30 s busy lock]; (P2) `AnswerTradeRequest` [done except expiry]; (P3) `RequestPrivateStoreBuy` range, instance, weight,
-package strictness; (P4) `RequestPrivateStoreSell`; (P5) `SetPrivateStoreList*`
-guards; (P6) sit/stand around private stores; (P7) `RequestMagicSkillUse`
+package strictness; (P4) `RequestPrivateStoreSell` [instance gate done]; (P5) `SetPrivateStoreList*`
+guards; (P6) sit/stand around private stores [done]; (P7) `RequestMagicSkillUse`
 fall-through and `isBlockActionUseSkill`; (P8) `MoveToLocation` Z correction
 and overload message; (P9) movement mode / keyboard movement; (P10)
 `AttackRequest`; (P11) join-pledge busy message; (P12) restart point type 5;

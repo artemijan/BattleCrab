@@ -216,6 +216,8 @@ pub(crate) fn handle_set_list(world: &mut World, client_id: u32, body: &[u8]) {
             packaged,
         },
     );
+    // `player.sitDown()` comes before the store type is set.
+    crate::game_loop::character::sit_stand::sit_down(world, owner);
     if let Some(p) = world
         .objects
         .get_component_mut::<crate::model::Player>(&owner)
@@ -238,6 +240,8 @@ pub(crate) fn handle_quit(world: &mut World, client_id: u32) {
         return;
     };
     close_store(world, owner);
+    // `setPrivateStoreType(NONE)` then `standUp()`.
+    crate::game_loop::character::sit_stand::stand_up(world, owner);
 }
 
 /// A customer clicked the store owner (`Action`): show them the store.
@@ -801,6 +805,8 @@ pub(crate) fn handle_set_list_buy(world: &mut World, client_id: u32, body: &[u8]
             title: title.clone(),
         },
     );
+    // `player.sitDown()` comes before the store type is set.
+    crate::game_loop::character::sit_stand::sit_down(world, owner);
     if let Some(p) = world
         .objects
         .get_component_mut::<crate::model::Player>(&owner)
@@ -818,6 +824,7 @@ pub(crate) fn handle_quit_buy(world: &mut World, client_id: u32) {
         return;
     };
     close_buy_store(world, owner);
+    crate::game_loop::character::sit_stand::stand_up(world, owner);
 }
 
 /// `SetPrivateStoreMsgBuy` (0x9D) / `SetPrivateStoreMsgSell` (0x97): name the
