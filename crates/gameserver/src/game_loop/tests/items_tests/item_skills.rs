@@ -27,6 +27,7 @@ fn item_skill_potion_heals_and_enforces_reuse() {
         ..Default::default()
     });
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
         attributes: Default::default(),
         additional_name: String::new(),
         trade_flags: Default::default(),
@@ -164,6 +165,7 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
         ..Default::default()
     });
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
         attributes: Default::default(),
         additional_name: String::new(),
         trade_flags: Default::default(),
@@ -297,6 +299,7 @@ fn skill_reduce_on_success_item_is_spent_only_when_the_cast_lands() {
         ..Default::default()
     });
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
         attributes: Default::default(),
         additional_name: String::new(),
         trade_flags: Default::default(),

@@ -695,6 +695,7 @@ mod tests {
     /// (item id, body part, type2, grade).
     fn template(item_id: i32, body_part: i64, type2: i32) -> ItemTemplate {
         ItemTemplate {
+            allow_self_resurrection: false,
             attributes: Default::default(),
             trade_flags: Default::default(),
             pre_conditions: Vec::new(),

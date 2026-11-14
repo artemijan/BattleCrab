@@ -14,6 +14,7 @@ const DYE_ID: i32 = 1;
 
 fn etc_template(item_id: i32, name: &str) -> ItemTemplate {
     ItemTemplate {
+        allow_self_resurrection: false,
         attributes: Default::default(),
         additional_name: String::new(),
         trade_flags: Default::default(),

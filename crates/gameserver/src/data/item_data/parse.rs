@@ -429,6 +429,9 @@ fn make_template(
             .get("duration")
             .and_then(|v| v.parse().ok())
             .unwrap_or(-1),
+        allow_self_resurrection: attrs
+            .get("allow_self_resurrection")
+            .is_some_and(|v| v == "true"),
         price: attrs.get("price").and_then(|v| v.parse().ok()).unwrap_or(0),
         handler,
         capsuled_items,

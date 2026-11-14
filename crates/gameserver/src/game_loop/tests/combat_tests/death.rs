@@ -478,6 +478,7 @@ fn charcoal_spoil_mob(world: &mut World) -> i32 {
         .data
         .item_data
         .insert_for_test(crate::data::item_data::template::ItemTemplate {
+            allow_self_resurrection: false,
             attributes: Default::default(),
             additional_name: String::new(),
             trade_flags: Default::default(),
@@ -791,5 +792,33 @@ fn the_death_exp_penalty_is_capped_at_a_tenth_of_the_level() {
     assert_eq!(
         world.objects.get_component::<Player>(&3001).unwrap().exp,
         4500
+    );
+}
+
+/// `RequestRestartPoint` type 5: a corpse holding a Feather of Eternal Blessing
+/// (10649) spends it and stands up where it fell.
+#[test]
+fn the_feather_restart_revives_in_place() {
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    world.data.item_data = dist::items_owned();
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    inventory::add_inventory_item(&mut world, 3001, 10649, 1).unwrap();
+    {
+        let v = world.objects.get_component_mut::<Vitals>(&3001).unwrap();
+        v.dead = true;
+        v.cur_hp = 0.0;
+    }
+    let mut w = PacketWriter::new();
+    w.write_i32(5);
+    handle_request_restart_point(&mut world, 1, &w.into_bytes());
+
+    assert!(
+        !world.objects.get_component::<Vitals>(&3001).unwrap().dead,
+        "revived"
+    );
+    assert_eq!(
+        crate::game_loop::character::inventory::count_of(&world, 3001, 10649),
+        0,
+        "the feather is spent"
     );
 }

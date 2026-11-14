@@ -20,6 +20,7 @@ fn extractable_pack_item_unpacks_into_its_contents() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
 
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
         attributes: Default::default(),
         additional_name: String::new(),
         trade_flags: Default::default(),
@@ -90,6 +91,7 @@ fn extractable_pack_item_unpacks_into_its_contents() {
     });
     for item_id in [15230, 15270] {
         world.data.item_data.insert_for_test(ItemTemplate {
+            allow_self_resurrection: false,
             attributes: Default::default(),
             additional_name: String::new(),
             trade_flags: Default::default(),
@@ -199,6 +201,7 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
 
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
         attributes: Default::default(),
         additional_name: String::new(),
         trade_flags: Default::default(),
@@ -259,6 +262,7 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
         is_appearanceable: false,
     });
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
         attributes: Default::default(),
         additional_name: String::new(),
         trade_flags: Default::default(),
@@ -393,6 +397,7 @@ fn extractable_pack_item_blocked_when_inventory_is_over_80_percent() {
     );
 
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
         attributes: Default::default(),
         additional_name: String::new(),
         trade_flags: Default::default(),
@@ -514,6 +519,7 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
         ..Default::default()
     });
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
         attributes: Default::default(),
         additional_name: String::new(),
         trade_flags: Default::default(),
@@ -568,6 +574,7 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
         is_appearanceable: false,
     });
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
         attributes: Default::default(),
         additional_name: String::new(),
         trade_flags: Default::default(),
@@ -711,6 +718,7 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
         ..Default::default()
     });
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
         attributes: Default::default(),
         additional_name: String::new(),
         trade_flags: Default::default(),
@@ -765,6 +773,7 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
         is_appearanceable: false,
     });
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
         attributes: Default::default(),
         additional_name: String::new(),
         trade_flags: Default::default(),
@@ -878,6 +887,7 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
     });
     // The reward is a non-stackable weapon so it carries an enchant.
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
         attributes: Default::default(),
         additional_name: String::new(),
         trade_flags: Default::default(),
@@ -932,6 +942,7 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
         is_appearanceable: false,
     });
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
         attributes: Default::default(),
         additional_name: String::new(),
         trade_flags: Default::default(),

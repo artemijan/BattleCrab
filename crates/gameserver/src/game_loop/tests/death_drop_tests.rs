@@ -88,6 +88,7 @@ fn register_loot(world: &mut World, stacks: i32) {
 /// Minimal etc-item template shared by the fixtures.
 fn items_tests_template() -> crate::data::item_data::template::ItemTemplate {
     crate::data::item_data::template::ItemTemplate {
+        allow_self_resurrection: false,
         attributes: Default::default(),
         additional_name: String::new(),
         trade_flags: Default::default(),

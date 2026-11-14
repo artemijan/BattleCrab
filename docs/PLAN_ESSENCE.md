@@ -7865,8 +7865,9 @@ package strictness; (P4) `RequestPrivateStoreSell` [instance gate done]; (P5) `S
 guards; (P6) sit/stand around private stores [done]; (P7) `RequestMagicSkillUse`
 fall-through and `isBlockActionUseSkill`; (P8) `MoveToLocation` Z correction
 and overload message; (P9) movement mode / keyboard movement; (P10)
-`AttackRequest`; (P11) join-pledge busy message; (P12) restart point type 5;
-(P13) `Action` blocked by a pending trade request; (P14) full-party answer;
+`AttackRequest`; (P11) join-pledge busy message [done]; (P12) restart point type 5 and the
+feather button [done]; (P13) `Action` blocked by a pending trade request [done];
+(P14) full-party answer [N/A: 10.1 has no `pendingInvitation` flag];
 (P15) smaller message differences. All [open].
 
 ### Cross-cutting

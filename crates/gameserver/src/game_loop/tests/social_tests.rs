@@ -735,6 +735,7 @@ fn party_loot_split_and_rotation() {
         .data
         .item_data
         .insert_for_test(crate::data::item_data::template::ItemTemplate {
+            allow_self_resurrection: false,
             attributes: Default::default(),
             additional_name: String::new(),
             trade_flags: Default::default(),

@@ -103,6 +103,8 @@ pub struct DieOptions {
     /// `isInTimedHuntingZone()`: the flags are replaced whole by the
     /// "to restart place" mask.
     pub timed_hunting: bool,
+    /// `allowFixedRes() || haveItemForSelfResurrection()`: the feather button.
+    pub feather: bool,
     /// The resurrect-by-payment block (`death::payment::die_payment`).
     pub payment: DiePayment,
 }
@@ -148,6 +150,10 @@ pub fn die(object_id: i32, opts: DieOptions) -> Vec<u8> {
     }
     if opts.to_outpost {
         flags += 16; // siege HQ / base camp
+    }
+    // "Feather check", ahead of the timed-hunting replacement.
+    if opts.feather {
+        flags += 32;
     }
     if opts.timed_hunting {
         flags = -32388608; // to restart place

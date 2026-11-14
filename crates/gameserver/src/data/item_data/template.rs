@@ -176,6 +176,9 @@ pub struct ItemTemplate {
     pub duration: i32,
     /// `<set name="price">` — the reference price (sell value = half of it;
     /// the `CorrectPrices` buylist floor uses it too). 0 when undeclared.
+    /// `allow_self_resurrection`: holding it offers the feather button (and
+    /// `RequestRestartPoint` type 5).
+    pub allow_self_resurrection: bool,
     pub price: i64,
     /// `<set name="handler">`, resolved to a typed dispatch target.
     pub handler: ItemHandler,

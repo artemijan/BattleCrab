@@ -193,6 +193,34 @@ fn port_player(
             }
             tele_to_location(world, object_id, Where::SiegeFlag)
         }
+        // The feather: a GM revives for free; anyone else spends a Feather of
+        // Eternal Blessing (10649) and gets Feather of Blessing (7008); with
+        // none, they stay where they fell.
+        5 => {
+            let gm = helpers::is_gm(world, object_id);
+            if !gm && !has_self_resurrection_item(world, object_id) {
+                return;
+            }
+            if gm {
+                super::resurrect::do_revive(world, object_id);
+                super::resurrect::restore_exp(world, object_id, 100.0);
+                return;
+            }
+            if crate::game_loop::character::inventory::destroy_item_by_item_id(
+                world, client_id, object_id, 10649, 1, false,
+            ) {
+                super::resurrect::do_revive(world, object_id);
+                super::resurrect::restore_exp(world, object_id, 100.0);
+                if let Some(skill) = crate::game_loop::skills::skill_by_id(world, 7008, 1) {
+                    crate::game_loop::skills::effects::apply_skill_effects(
+                        world, object_id, object_id, &skill,
+                    );
+                }
+                return;
+            }
+            let pos = world.objects.get_component::<Position>(&object_id).copied();
+            pos.map(|p| (p.x, p.y, p.z))
+        }
         6 | 7 => None,
         // In a timed zone its exit replaces the carried location, even with
         // none to give.
@@ -225,6 +253,31 @@ fn port_to(world: &mut World, object_id: i32, loc: (i32, i32, i32)) {
     teleport_player_scattered(world, object_id, loc.0, loc.1, loc.2);
 }
 
+/// `getAccessLevel().allowFixedRes() || getInventory().haveItemForSelfResurrection()`.
+fn has_self_resurrection(world: &World, player_oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .is_some_and(|p| p.access_level_def(&world.data).allow_fixed_res)
+        || has_self_resurrection_item(world, player_oid)
+}
+
+/// `ItemContainer.haveItemForSelfResurrection`.
+fn has_self_resurrection_item(world: &World, player_oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&player_oid)
+        .is_some_and(|inv| {
+            inv.items().iter().any(|i| {
+                world
+                    .data
+                    .item_data
+                    .get(i.item_id)
+                    .is_some_and(|t| t.allow_self_resurrection)
+            })
+        })
+}
+
 /// Java `Die`'s constructor: which restart buttons this corpse is offered.
 ///
 /// **The client only sends a `RequestRestartPoint` for a button it was told
@@ -236,6 +289,7 @@ pub(crate) fn die_options(world: &World, player_oid: i32) -> server_packets::Die
     use crate::model::siege::SiegeClanType;
     let mut opts = server_packets::DieOptions {
         payment: super::payment::die_payment(world, player_oid),
+        feather: has_self_resurrection(world, player_oid),
         ..Default::default()
     };
     // In a timed hunting zone the only button is "to restart place".

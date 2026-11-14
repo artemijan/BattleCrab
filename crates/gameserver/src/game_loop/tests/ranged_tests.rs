@@ -19,6 +19,7 @@ const ORB_ID: i32 = 8105;
 
 fn template(item_id: i32, name: &str, kind: ItemKind, body_part: i64) -> ItemTemplate {
     ItemTemplate {
+        allow_self_resurrection: false,
         attributes: Default::default(),
         additional_name: String::new(),
         trade_flags: Default::default(),
