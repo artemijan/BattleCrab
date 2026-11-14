@@ -718,14 +718,15 @@ fn enchanting_gear_raises_attack_and_defence() {
     // P.Def.
     enchant_to(&mut world, 3);
     let p_atk_3 = pcs(&world, 3001).p_atk;
+    // `getPAtk()` is an `int`, so the ratio holds only to the truncation.
     assert!(
-        ((p_atk_3 / plain_p_atk) - (WEAPON_P_ATK + 57.0) / WEAPON_P_ATK).abs() < 1e-9,
+        ((p_atk_3 / plain_p_atk) - (WEAPON_P_ATK + 57.0) / WEAPON_P_ATK).abs() < 0.02,
         "+3 S-grade two-hander adds 19·3 = 57 P.Atk (ratio {})",
         p_atk_3 / plain_p_atk
     );
     assert!(
         ((pcs(&world, 3001).p_def / plain_p_def) - (ARMOUR_P_DEF + 21.0) / ARMOUR_P_DEF).abs()
-            < 1e-9,
+            < 0.02,
         "+3 S-grade armour adds 7·3 = 21 P.Def"
     );
 
@@ -733,12 +734,12 @@ fn enchanting_gear_raises_attack_and_defence() {
     enchant_to(&mut world, 6);
     assert!(
         ((pcs(&world, 3001).p_atk / plain_p_atk) - (WEAPON_P_ATK + 228.0) / WEAPON_P_ATK).abs()
-            < 1e-9,
+            < 0.02,
         "past +3 each level pays triple — 19·6 + 38·3 = 228"
     );
     assert!(
         ((pcs(&world, 3001).p_def / plain_p_def) - (ARMOUR_P_DEF + 84.0) / ARMOUR_P_DEF).abs()
-            < 1e-9,
+            < 0.02,
         "and the defence curve steps the same way — 7·6 + 14·3 = 84"
     );
 

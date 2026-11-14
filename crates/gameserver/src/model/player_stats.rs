@@ -400,22 +400,24 @@ impl Player {
         // Java adds `calcEnchantedItemBonus` to the weapon base *before* the
         // stat bonus and level mod, so an enchant on a level-80 character is
         // worth far more than the flat table suggests.
-        combat.p_atk = finalize(
+        combat.p_atk = (finalize(
             mods,
             Stat::PhysicalAttack,
             (p_atk_base + eq.enchant_p_atk + eq.body_p_atk) * str_bonus * level_mod,
         )
-        .clamp(0.0, cap(caps.max_p_atk));
+        .clamp(0.0, cap(caps.max_p_atk)))
+        .trunc();
         // `(mul(MAGIC_ATTACK_BY_PHYSICAL_ATTACK) − 1) × getPAtk()` joins the
         // base before the M.Atk mul/add.
         let physical_bonus = (mul(Stat::MagicAttackByPhysicalAttack) - 1.0) * combat.p_atk.trunc();
-        combat.m_atk = finalize(
+        combat.m_atk = (finalize(
             mods,
             Stat::MagicalAttack,
             (m_atk_base + eq.enchant_m_atk + eq.body_m_atk) * (int_bonus * level_mod).powf(2.2072)
                 + physical_bonus,
         )
-        .clamp(0.0, cap(caps.max_m_atk));
+        .clamp(0.0, cap(caps.max_m_atk)))
+        .trunc();
 
         // P/MDefenseFinalizer: (naked base + summed gear def − the naked defense
         // of every occupied slot, plus a fifth of a positive armor bonus per
@@ -432,12 +434,13 @@ impl Player {
         let p_def_pre = (t.base_p_def as f64 + eq.enchant_p_def + eq.p_def - eq.p_def_slot_sub
             + armor_bonus(Stat::ArmorBonusPhysicalDefence, eq.p_def_slots))
             * level_mod;
-        combat.p_def = finalize_def(
+        combat.p_def = (finalize_def(
             mods,
             Stat::PhysicalDefence,
             p_def_pre,
             t.base_p_def as f64 * 0.2,
-        );
+        ))
+        .trunc();
         let men_bonus = if base.men > 0 {
             sb.bonus(BaseStat::Men, base.men)
         } else {
@@ -447,12 +450,13 @@ impl Player {
             + armor_bonus(Stat::ArmorBonusMagicalDefence, eq.m_def_slots))
             * men_bonus
             * level_mod;
-        combat.m_def = finalize_def(
+        combat.m_def = (finalize_def(
             mods,
             Stat::MagicalDefence,
             m_def_pre,
             t.base_m_def as f64 * 0.2,
-        );
+        ))
+        .trunc();
 
         // P/MAttackSpeedFinalizer: weapon replaces base; `mul` floors at 0.7.
         // `<base attackSpeed=…>` feeds `Stat.PHYSICAL_ATTACK_SPEED` only —
@@ -496,15 +500,16 @@ impl Player {
         ) + eq.body_crit;
         let m_crit_base = t.base_m_crit_rate as f64 + eq.m_crit + eq.body_crit;
         // A playable's cap is `MaxPCritRate + getValue(ADD_MAX_PHYSICAL_CRITICAL_RATE, 0)`.
-        combat.crit_hit = finalize(mods, Stat::CriticalRate, crit_base * dex_bonus * 10.0).clamp(
+        combat.crit_hit = (finalize(mods, Stat::CriticalRate, crit_base * dex_bonus * 10.0).clamp(
             0.0,
             cap(caps.max_p_crit_rate) + value(Stat::AddMaxPhysicalCriticalRate),
-        );
+        ))
+        .trunc();
         // `(mul(MAGIC_CRITICAL_RATE_BY_CRITICAL_RATE) − 1) × getCriticalHit()`
         // joins the base before the mul/add.
         let crit_bonus =
             (mul(Stat::MagicCriticalRateByCriticalRate) - 1.0) * combat.crit_hit.trunc();
-        combat.m_crit_hit = finalize(
+        combat.m_crit_hit = (finalize(
             mods,
             Stat::MagicCriticalRate,
             m_crit_base * wit_bonus * 10.0 + crit_bonus,
@@ -512,14 +517,15 @@ impl Player {
         .clamp(
             0.0,
             cap(caps.max_m_crit_rate) + value(Stat::AddMaxMagicCriticalRate),
-        );
+        ))
+        .trunc();
         // `PSkillCritRateFinalizer`: `calcWeaponPlusBaseValue` (no item on this
         // dist declares `physicalSkillCriticalRate`, so the template's
         // `basePSkillCritRate` alone) plus the leggings bonus, × STR bonus × 10,
         // then the buff mul/add, clamped to `[0, MaxPSkillCritRate +
         // ADD_MAX_PHYSICAL_SKILL_CRITICAL_RATE]`.
         let skill_crit_str_bonus = if base.str_ > 0 { str_bonus } else { 1.0 };
-        combat.p_skill_crit_rate = finalize(
+        combat.p_skill_crit_rate = (finalize(
             mods,
             Stat::CriticalRateSkill,
             (f64::from(t.base_p_skill_crit_rate) + eq.body_crit) * skill_crit_str_bonus * 10.0,
@@ -527,7 +533,8 @@ impl Player {
         .clamp(
             0.0,
             cap(caps.max_p_skill_crit_rate) + value(Stat::AddMaxPhysicalSkillCriticalRate),
-        );
+        ))
+        .trunc();
 
         // P/MAccuracyFinalizer, P/MEvasionRateFinalizer: `calcWeaponPlusBaseValue`
         // (no player template declares a base, so the summed gear) plus the

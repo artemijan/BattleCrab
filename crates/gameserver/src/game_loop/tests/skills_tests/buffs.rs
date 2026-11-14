@@ -148,9 +148,9 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
     chr.cur_mp = 50.0;
     let bundle = Player::from_char(&world.data, &chr);
     // Naked P.Def = base(80) × levelMod((5+89)/100 = 0.94) = 75.2 (no gear,
-    // so no slot subtraction); stored unrounded, the display truncates to 75.
+    // so no slot subtraction); `getPDef()` is an `int`, so it is 75.
     assert!(
-        (bundle.combat.p_def - 75.2).abs() < 1e-9,
+        (bundle.combat.p_def - 75.0).abs() < 1e-9,
         "naked P.Def before any buff: {}",
         bundle.combat.p_def
     );
@@ -254,8 +254,8 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         );
         assert_eq!(pbuffs(&world, 2001), 1);
         assert!(
-            (pcs(&world, 2001).p_def - 75.2 * 1.08).abs() < 1e-9,
-            "75.2 × 1.08 (PhysicalDefence +8%): {}",
+            (pcs(&world, 2001).p_def - (75.2f64 * 1.08).trunc()).abs() < 1e-9,
+            "75.2 × 1.08 (PhysicalDefence +8%), truncated: {}",
             pcs(&world, 2001).p_def
         );
     }
@@ -280,7 +280,7 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
 
     assert_eq!(pbuffs(&world, 2001), 0);
     assert!(
-        (pcs(&world, 2001).p_def - 75.2).abs() < 1e-9,
+        (pcs(&world, 2001).p_def - 75.0).abs() < 1e-9,
         "P.Def restored after the buff expired: {}",
         pcs(&world, 2001).p_def
     );

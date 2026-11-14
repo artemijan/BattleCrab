@@ -514,9 +514,10 @@ fn transform_base_replaces_the_weapon_only_for_non_combat_forms() {
         .get_component::<CombatStats>(&8932)
         .unwrap()
         .p_atk;
-    let expected = naked_p_atk * tf_p_atk / class_base_p_atk;
+    // `getPAtk()` is an `int`.
+    let expected = (naked_p_atk * tf_p_atk / class_base_p_atk).trunc();
     assert!(
-        (transformed - expected).abs() < 1e-6,
+        (transformed - expected).abs() <= 1.0,
         "the NON_COMBAT form's <base pAtk={tf_p_atk}> displaces the class base \
          {class_base_p_atk}: expected {expected}, got {transformed}"
     );
