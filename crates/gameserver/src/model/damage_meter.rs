@@ -559,8 +559,8 @@ impl MeterData {
     /// a newcomer; `None` when all eight are taken.
     fn slot(&mut self, object_id: i32, view: Option<&RosterView>) -> Option<usize> {
         let mut free = None;
-        for i in 0..MAX_SLOTS {
-            match &self.roster[i] {
+        for (i, e) in self.roster.iter().enumerate().take(MAX_SLOTS) {
+            match e {
                 None => {
                     if free.is_none() {
                         free = Some(i);

@@ -161,10 +161,9 @@ fn do_observe(
     send_action_failed(world, client_id);
 }
 
-/// `Player.enterObserverMode(loc)`.
-///
-/// SKIP(census): Java's `stopEffects(AbnormalType.HIDE)` — the port has no HIDE
-/// abnormal (no skill on this dist grants it), so there is nothing to stop.
+/// `Player.enterObserverMode(loc)`: `setLastLocation`, `stopEffects(HIDE)`
+/// (Seclusion 47339 / 47359 carry that abnormal type on Essence), then the
+/// observer flag, `ObservationMode`, the teleport and the user info.
 pub(crate) fn enter_observer_mode(
     world: &mut World,
     client_id: u32,
@@ -183,6 +182,9 @@ pub(crate) fn enter_observer_mode(
             return_pos: (here.x, here.y, here.z),
         },
     );
+    crate::game_loop::skills::effects::expire_buffs_where(world, player_oid, |_, b| {
+        b.abnormal_type == "HIDE"
+    });
     send_to_client(world, client_id, server_packets::observation_mode(x, y, z));
     crate::game_loop::death::teleport_player(world, player_oid, x, y, z);
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);

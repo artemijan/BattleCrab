@@ -7698,6 +7698,24 @@ re-runs the census line it closes):
        ingredients; the clan test opens from its trader as its last folk npc.
      - Next: 10h-2 — re-census the remaining `SKIP(census)` sites against the
        Essence dist; then 10h-3, the CUSTOM_DIST_DEVIATIONS behaviours.
+   - 10h-2. Done (E13.10h-2, 2026-11-14). The 24 `SKIP(census)` sites
+     re-censused against the Essence data.
+     - Ported: `enterObserverMode` stops the HIDE abnormal (Seclusion 47339 /
+       47359 carry it; the SKIP said no skill did); action 51 opens the
+       common recipe book even for a dwarf (`RecipeShopManageList(player,
+       false)`); a mercenary posting stands its guard up for 3 s
+       (`spawnMercenary`'s `scheduleDespawn(3000)`).
+     - Confirmed inert on Essence, markers kept with Essence counts: transform
+       templates (60, none with `<stats>`/`<defense>`/`<magicDefense>`/
+       `<levels>`), armor-set skills (52, all `P`), appearance stones (no
+       `lifeTime`, no race), combination/upgrade `announce` (none), the pet
+       stance skill 6054 (no carrier), `ImmobilePetBuff` (1 skill),
+       `FortSiege.ini` (no Orc Fortress commander spawn), the Olympiad
+       per-IP limit (config 0), commission / mentoring (no producer), boats,
+       airships.
+     - Still cosmetic and unported: the summon sidestep (`avoidAttack`) and
+       `Player.isProcessingItem`.
+     - Next: 10h-3, the CUSTOM_DIST_DEVIATIONS behaviours to Java's.
    - 10b-6a. Done (E13.10b-6a, 2026-11-09).
      - `Player.canDuel`: Java's full list and order (jail and events give
        the "in battle" reason; olympiad 2024, cursed 2023, store 2017,
@@ -7748,22 +7766,14 @@ re-runs the census line it closes):
        so a missing row sends no player message, as in Java.
    - 10c, the server-packet census (Essence `ServerPackets` against the
      port's writers), follows 10b.
-4. Item systems: attribute enchant/removal/change (with the
-   `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
-   `CombinationItemsData`), variation UI, blessing,
-   equipment upgrade (both), multi-enchant, auto-peel, the prob lists.
-5. Commission (`ItemCommissionManager`), divide adena, dual inventory, SP
-   extract, penalty-item drop, PK penalty list.
-6. Social: mentoring (`MentorManager`), friends extended/memo, block
-   detail, surveillance, second password, PvP match record.
-7. Castle-war mercenaries, Olympiad match-making UI (with the `_match`
-   bypass, `OlyManager.onCommand` and its dualbox page; see E13.2c-1), raid
-   boss info, fortress info.
-8. Prime shop, beauty shop/appearance, character styles, PC cafe coupon,
-   shuttles and airships.
-9. The remaining managers and data tables (Rebirth, Treasure, Monster Race,
-   Fence, Agathion, dynamic exp, raid drop announce, localisation).
-10. Server-packet and config-key census, then triage of the red tests.
+4–9. Done (E13.3 and E13.4a–4g): the original item-system, commission,
+   social, castle-war, shop and manager lists were absorbed by batch 3 and the
+   4a–4g sweep; see their entries above.
+10. Server-packet and config-key census (10a–10f, done), the red-test triage
+   (10g, done) and the Essence re-census of the Interlude-era SKIP markers
+   (10h). After 10h: re-run the coverage census (`coverage_census.rs`, the
+   request, handler and packet counts), then the Salvation merge (D3) and the
+   geodata tests once the user's geodata lands.
 
 ### Cross-cutting
 - **Salvation merges (D3).** After each merge, re-check that removed systems

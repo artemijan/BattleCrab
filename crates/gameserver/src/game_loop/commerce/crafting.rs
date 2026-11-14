@@ -330,9 +330,10 @@ pub(crate) fn handle_make_self(world: &mut World, client_id: u32, id: i32) {
 // --- manufacture store -----------------------------------------------------
 
 /// `RequestRecipeShopManageList` — open the manufacture-store setup window.
-/// Java always passes `isDwarven = true`; the packet builder falls back to the
-/// common book when the seller has no dwarven craft.
-pub(crate) fn open_manage(world: &mut World, client_id: u32) {
+/// Java's request passes `isDwarven = true`; the packet builder falls back to
+/// the common book when the seller has no dwarven craft. Action 51 passes
+/// `false` and always gets the common book.
+pub(crate) fn open_manage(world: &mut World, client_id: u32, dwarven: bool) {
     let Some(oid) = player_of(world, client_id) else {
         return;
     };
@@ -345,7 +346,7 @@ pub(crate) fn open_manage(world: &mut World, client_id: u32) {
         crate::game_loop::character::player_info::broadcast_user_info(world, oid);
     }
     // `_isDwarven && hasDwarvenCraft()` selects the book.
-    let is_dwarven = craft_skill_level(world, oid, true) >= 1;
+    let is_dwarven = dwarven && craft_skill_level(world, oid, true) >= 1;
     let recipes = book_ids(world, oid, is_dwarven);
     let store = active_store_items(world, oid, is_dwarven);
     send_to_client(

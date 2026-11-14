@@ -50,14 +50,14 @@ pub fn ex_purchase_limit_shop_item_list_new(
     for &(product, remaining) in products {
         w.write_i32(product.id);
         w.write_i32(product.productions[0].id);
-        for i in 0..5 {
-            w.write_i32(product.ingredient_ids[i]);
+        for id in product.ingredient_ids.iter().take(5) {
+            w.write_i32(*id);
         }
-        for i in 0..5 {
-            w.write_i64(product.ingredient_quantities[i]);
+        for q in product.ingredient_quantities.iter().take(5) {
+            w.write_i64(*q);
         }
-        for i in 0..5 {
-            w.write_i16(product.ingredient_enchants[i] as i16);
+        for e in product.ingredient_enchants.iter().take(5) {
+            w.write_i16(*e as i16);
         }
         w.write_i32(remaining);
         w.write_i32(0); // nRemainSec

@@ -332,3 +332,23 @@ fn a_change_of_ownership_clears_the_postings() {
         "and the ticket with them"
     );
 }
+
+/// `SiegeGuardManager.spawnMercenary`: a posting stands its guard up for
+/// three seconds (`scheduleDespawn(3000)`) and then takes it away.
+#[test]
+fn a_posting_previews_its_guard_for_three_seconds() {
+    let (mut world, _rx) = merc_world(5);
+    let mut t = crate::data::npc_data::default_template(GUARD_NPC);
+    t.type_name = "Defender".into();
+    t.name = "Mercenary".into();
+    t.level = 60;
+    t.base_hp_max = 3000.0;
+    world.data.npc_data.insert_for_test(t);
+
+    place(&mut world);
+    assert_eq!(npc_count(&mut world, GUARD_NPC), 1, "the preview stands");
+
+    advance_ticks(&mut world, crate::scheduler::ms_to_ticks(3100));
+    assert_eq!(npc_count(&mut world, GUARD_NPC), 0, "and is gone after 3 s");
+    assert_eq!(world.mercenaries[&CASTLE].len(), 1, "the posting stays");
+}

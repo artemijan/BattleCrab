@@ -382,7 +382,7 @@ fn private_store(world: &mut World, client_id: u32, option: i32) {
         // BUY(3) / BUY_MANAGE(4)
         3 | 4 => crate::game_loop::commerce::private_store::open_manage_buy(world, client_id),
         // MANUFACTURE(5)
-        5 => crate::game_loop::commerce::crafting::open_manage(world, client_id),
+        5 => crate::game_loop::commerce::crafting::open_manage(world, client_id, true),
         other => warn!("player_actions: incorrect private store type: {other}"),
     }
 }
@@ -390,16 +390,14 @@ fn private_store(world: &mut World, client_id: u32, option: i32) {
 /// `RequestActionUse.runImpl`'s fallback for action 51 — the manufacture
 /// window opened by `/generalmanufacture` rather than by a store type.
 ///
-/// SKIP(census): Java sends `new RecipeShopManageList(player, false)` — the
-/// *common* book — where the port's opener derives the book from the player's
-/// craft skill. The two agree for everyone without Create Item; a dwarf gets
-/// their dwarven book here and the common one in Java.
+/// Java sends `new RecipeShopManageList(player, false)` — the *common* book,
+/// even for a dwarf.
 fn general_manufacture(world: &mut World, client_id: u32, object_id: i32) {
     if is_alike_dead(world, object_id) {
         send_action_failed(world, client_id);
         return;
     }
-    crate::game_loop::commerce::crafting::open_manage(world, client_id);
+    crate::game_loop::commerce::crafting::open_manage(world, client_id, false);
 }
 
 // ---------------------------------------------------------------------------

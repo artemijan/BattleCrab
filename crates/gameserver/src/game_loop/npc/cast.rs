@@ -390,11 +390,7 @@ fn check_skill_target(world: &World, npc_oid: i32, target_oid: i32, skill: &Skil
         .effects
         .iter()
         .any(|e| matches!(e, crate::model::skill::effects::SkillEffect::Heal { .. }));
-    if heals && vitals.cur_hp >= vitals.max_hp as f64 {
-        return false;
-    }
-
-    true
+    !(heals && vitals.cur_hp >= vitals.max_hp as f64)
 }
 
 /// `Skill.getTarget(npc, selected, false, npc.isMovementDisabled(), false)`.

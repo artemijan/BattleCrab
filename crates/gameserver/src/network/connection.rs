@@ -482,17 +482,13 @@ async fn on_packet<W: AsyncWrite + Unpin>(
                 .acquire_owned()
                 .await
                 .expect("the in-flight semaphore is never closed");
-            if net_tx
+            Ok(net_tx
                 .send(NetEvent::Received {
                     client_id: client.client_id,
                     data: body,
                     permit,
                 })
-                .is_err()
-            {
-                return Ok(false);
-            }
-            Ok(true)
+                .is_ok())
         }
     }
 }

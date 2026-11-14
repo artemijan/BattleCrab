@@ -573,7 +573,7 @@ pub(crate) fn on_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
             }
         }
         cop::REQUEST_RECIPE_SHOP_MANAGE_LIST => {
-            crate::game_loop::commerce::crafting::open_manage(world, client_id)
+            crate::game_loop::commerce::crafting::open_manage(world, client_id, true)
         }
         cop::REQUEST_RECIPE_SHOP_MESSAGE_SET => {
             if let Some(name) = cp::commerce::read_recipe_shop_message_set(body) {

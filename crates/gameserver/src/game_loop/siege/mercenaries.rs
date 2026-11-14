@@ -15,10 +15,9 @@
 //! and drops the ticket alongside, because the ground item is player-visible
 //! and `ItemAction`'s pickup refusal already expects to find one there.
 //!
-//! SKIP(census): Java's `spawnMercenary` calls `scheduleDespawn(3000)` on the
-//! guard it spawns from `addTicket` — a 3-second preview of the mercenary at
-//! the moment of posting. The siege-start spawn is the real one and is
-//! unaffected.
+//! `SiegeGuardManager.spawnMercenary`, run by `addTicket`: the guard stands
+//! at the ticket's spot (z + 20) for 3 seconds (`scheduleDespawn(3000)`), a
+//! preview of the posting. The siege-start spawn is the real one.
 
 use crate::db::DbCommand;
 use crate::game_loop::character::inventory;
@@ -232,6 +231,17 @@ fn place(
         0,
         crate::game_loop::items::ground_items::DropSource::Npc,
     );
+    // `spawnMercenary`: the guard from `addTicket`, gone after 3 s.
+    if let Some(oid) =
+        crate::game_loop::npc::spawn_npc_at(world, holder.npc_id, x, y, z + 20, heading)
+    {
+        crate::game_loop::npc::introduce_npc(world, oid);
+        let fire_at = world.tick + crate::scheduler::ms_to_ticks(3000);
+        world.scheduler.schedule(
+            fire_at,
+            crate::scheduler::ScheduledTask::DespawnNpc { npc_oid: oid },
+        );
+    }
     world
         .mercenaries
         .entry(castle_id)

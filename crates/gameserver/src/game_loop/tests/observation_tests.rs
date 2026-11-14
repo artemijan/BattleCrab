@@ -235,3 +235,24 @@ fn a_spectator_cannot_click_anything() {
         "the same click works when not observing"
     );
 }
+
+/// `Player.enterObserverMode` runs `stopEffects(HIDE)` before the seat: a
+/// player hidden by the revenge teleport's skill 922 is visible again.
+#[test]
+fn entering_a_seat_stops_the_hide_effect() {
+    let (mut world, _rx) = tower_world();
+    world.data.skill_data = dist::game_data_owned().skill_data;
+    inventory::add_inventory_item(&mut world, PLAYER, 57, 1000).unwrap();
+    let skill = crate::game_loop::skills::skill_by_id(&world, 922, 1).expect("skill 922");
+    crate::game_loop::skills::effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &skill);
+    assert!(crate::game_loop::skills::abnormal::has_abnormal_type(
+        &world, PLAYER, "HIDE"
+    ));
+
+    observe(&mut world, "18");
+
+    assert!(world.objects.has_component::<Observing>(&PLAYER));
+    assert!(!crate::game_loop::skills::abnormal::has_abnormal_type(
+        &world, PLAYER, "HIDE"
+    ));
+}
