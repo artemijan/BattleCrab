@@ -95,6 +95,12 @@ fn a_friendly_npc_attacks_the_monster_that_hit_it_once_calm_ends() {
     let (mut world, _rx) = belis_npcs_world();
     let officer = spawn(&mut world, OFFICER, 1500);
     let operative = spawn(&mut world, OPERATIVE, 1560);
+    // Pin the spawn calm (`-(Rnd(5) + 4)` ticks on a real spawn) to ten.
+    world
+        .objects
+        .get_component_mut::<NpcAi>(&officer)
+        .unwrap()
+        .global_aggro = -10;
     game_loop::combat::npc_receive_damage(
         &mut world,
         officer,

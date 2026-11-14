@@ -671,7 +671,10 @@ fn build_npc_entity(
             },
             combat,
             crate::model::components::combat::AttackState::default(),
-            NpcAi::default(),
+            NpcAi {
+                global_aggro: roll_global_aggro(t),
+                ..NpcAi::default()
+            },
             AggroList::default(),
             // NPCs can now carry buffs (e.g. a player casting Might on a mob);
             // their stats recompute from template + these via
@@ -680,6 +683,23 @@ fn build_npc_entity(
         ),
     );
     Some(object_id)
+}
+
+/// `AttackableAI.rollGlobalAggro`: the calm after a spawn is `-(Rnd(5) + 4)`
+/// ticks, or the template's `SetAggressiveTime` override — 0 acquires on sight,
+/// a positive value gates for that many seconds (one past it, as the counter is
+/// tested on the tick that raises it).
+fn roll_global_aggro(t: &crate::data::npc_data::NpcTemplate) -> i32 {
+    match t
+        .ai_params
+        .get("SetAggressiveTime")
+        .and_then(|v| v.trim().parse::<i32>().ok())
+        .unwrap_or(-1)
+    {
+        0 => 0,
+        secs if secs > 0 => -(secs + 1),
+        _ => -(commons::util::rnd::get(5) + 4),
+    }
 }
 
 /// Java `new Monster(template)` outside any spawn — the admin fight
