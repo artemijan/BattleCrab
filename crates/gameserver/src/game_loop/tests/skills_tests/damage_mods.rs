@@ -148,6 +148,10 @@ fn magical_damage_debuff_modifier_needs_a_debuff() {
         debuff_modifier: 1.5,
         races: Vec::new(),
         race_modifier: 1.0,
+        abnormals: Vec::new(),
+        abnormal_modifier: 1.0,
+        repeat_count: 1,
+        chance_to_repeat: 0,
     };
     let plain = hit(&mut world, WIND_STRIKE, effect.clone(), |_| {});
     give_buff(&mut world, 9603, "NONE");

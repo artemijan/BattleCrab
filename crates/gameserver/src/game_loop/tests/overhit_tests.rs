@@ -65,6 +65,10 @@ fn nuke(id: i32, power: f64, over_hit: bool) -> Skill {
             debuff_modifier: 1.0,
             races: Vec::new(),
             race_modifier: 1.0,
+            abnormals: Vec::new(),
+            abnormal_modifier: 1.0,
+            repeat_count: 1,
+            chance_to_repeat: 0,
         }],
         ..Default::default()
     }
@@ -218,4 +222,29 @@ fn plain_skill_banks_nothing() {
     cast(&mut world, PLAIN_SKILL, mob);
 
     assert!(world.objects.get_component::<Overhit>(&mob).is_none());
+}
+
+/// `MagicalDamage`'s `repeatCount`: each repeat is another `calcMagicDam` hit,
+/// so a three-hit skill does about three times the damage of a one-hit one.
+#[test]
+fn a_repeat_count_lands_that_many_hits() {
+    let dealt = |repeat: i32| -> f64 {
+        let (mut world, ..) = overhit_world();
+        let mut skill = nuke(PLAIN_SKILL, 30.0, false);
+        if let SkillEffect::MagicalDamage { repeat_count, .. } = &mut skill.effects[0] {
+            *repeat_count = repeat;
+        }
+        world.data.skill_data.insert_for_test(skill);
+        let mob = wounded_mob(&mut world, 900.0);
+        world.force_rolls([999, 0, 999, 0, 999, 0, 999, 0]);
+        let skill = skill_by_id(&world, PLAIN_SKILL, 1).expect("registered");
+        effects::apply_skill_effects(&mut world, CASTER, mob, &skill);
+        900.0 - world.objects.get_component::<Vitals>(&mob).unwrap().cur_hp
+    };
+    let (one, three) = (dealt(1), dealt(3));
+    assert!(one > 0.0);
+    assert!(
+        three > 2.0 * one,
+        "three hits ({three}) beat one ({one}) by far"
+    );
 }

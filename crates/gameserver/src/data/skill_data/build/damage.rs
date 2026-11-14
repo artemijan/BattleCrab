@@ -67,6 +67,10 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             debuff_modifier: param("debuffModifier").unwrap_or(1.0),
             races: races(),
             race_modifier: param("raceModifier").unwrap_or(1.0),
+            abnormals: list("abnormalType"),
+            abnormal_modifier: param("abnormalModifier").unwrap_or(1.0),
+            repeat_count: cx.int_param("repeatCount", 1),
+            chance_to_repeat: cx.int_param("chanceToRepeat", 0),
         }],
         // Java's constructor throws on an `amount` param ("should use power
         // instead of amount"), dropping the effect.

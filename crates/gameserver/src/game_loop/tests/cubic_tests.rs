@@ -52,6 +52,10 @@ fn register(world: &mut World, t: CubicTemplate) {
             debuff_modifier: 1.0,
             races: Vec::new(),
             race_modifier: 1.0,
+            abnormals: Vec::new(),
+            abnormal_modifier: 1.0,
+            repeat_count: 1,
+            chance_to_repeat: 0,
         }],
         ..Default::default()
     };

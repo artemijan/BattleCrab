@@ -125,6 +125,10 @@ fn the_pvp_bonus_actually_reaches_a_nukes_damage() {
             debuff_modifier: 1.0,
             races: Vec::new(),
             race_modifier: 1.0,
+            abnormals: Vec::new(),
+            abnormal_modifier: 1.0,
+            repeat_count: 1,
+            chance_to_repeat: 0,
         },
         "NONE",
     );

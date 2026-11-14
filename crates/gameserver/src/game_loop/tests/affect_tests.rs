@@ -402,6 +402,10 @@ fn aoe_nuke_damages_the_whole_cluster() {
         debuff_modifier: 1.0,
         races: Vec::new(),
         race_modifier: 1.0,
+        abnormals: Vec::new(),
+        abnormal_modifier: 1.0,
+        repeat_count: 1,
+        chance_to_repeat: 0,
     }];
     nuke.hit_time = 100;
     world.data.skill_data.insert_for_test(nuke);

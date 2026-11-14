@@ -395,6 +395,10 @@ fn summon_magic_damage(shot: Option<model::ShotType>) -> f64 {
             debuff_modifier: 1.0,
             races: Vec::new(),
             race_modifier: 1.0,
+            abnormals: Vec::new(),
+            abnormal_modifier: 1.0,
+            repeat_count: 1,
+            chance_to_repeat: 0,
         }],
         ..Default::default()
     };
@@ -460,6 +464,10 @@ fn a_physical_skill_does_not_spend_a_spiritshot() {
             debuff_modifier: 1.0,
             races: Vec::new(),
             race_modifier: 1.0,
+            abnormals: Vec::new(),
+            abnormal_modifier: 1.0,
+            repeat_count: 1,
+            chance_to_repeat: 0,
         }],
         ..Default::default()
     };

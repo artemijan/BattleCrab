@@ -164,12 +164,13 @@ pub(super) fn magical_attack(
     ctx: &CastCtx,
     skill: &Skill,
     power: f64,
+    abnormal_modifier: f64,
     debuff_modifier: f64,
     races: &[crate::enums::Race],
     race_modifier: f64,
 ) {
     let m_def = effects::target_m_def(world, ctx.target_oid);
-    let mut damage = magic_damage(world, ctx, skill, power, m_def, false);
+    let mut damage = magic_damage(world, ctx, skill, power, m_def, false) * abnormal_modifier;
     // `getEffectList().getDebuffCount() > 0`.
     if world
         .objects

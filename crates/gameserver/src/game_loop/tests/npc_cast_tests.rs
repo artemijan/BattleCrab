@@ -126,6 +126,10 @@ fn nuke_buckets_as_attack_and_by_range() {
             debuff_modifier: 1.0,
             races: Vec::new(),
             race_modifier: 1.0,
+            abnormals: Vec::new(),
+            abnormal_modifier: 1.0,
+            repeat_count: 1,
+            chance_to_repeat: 0,
         }],
     );
     skill.cast_range = 600;
@@ -198,6 +202,10 @@ fn continuous_debuff_buckets_as_debuff_and_cot_not_attack() {
                 debuff_modifier: 1.0,
                 races: Vec::new(),
                 race_modifier: 1.0,
+                abnormals: Vec::new(),
+                abnormal_modifier: 1.0,
+                repeat_count: 1,
+                chance_to_repeat: 0,
             },
             SkillEffect::DamOverTime {
                 power: 5.0,
@@ -252,6 +260,10 @@ fn mage_mob_casts_at_its_target_and_deals_damage() {
             debuff_modifier: 1.0,
             races: Vec::new(),
             race_modifier: 1.0,
+            abnormals: Vec::new(),
+            abnormal_modifier: 1.0,
+            repeat_count: 1,
+            chance_to_repeat: 0,
         }],
     )]);
     let mut out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
@@ -327,6 +339,10 @@ fn fighter_mob_without_the_roll_does_not_cast_while_moving() {
             debuff_modifier: 1.0,
             races: Vec::new(),
             race_modifier: 1.0,
+            abnormals: Vec::new(),
+            abnormal_modifier: 1.0,
+            repeat_count: 1,
+            chance_to_repeat: 0,
         }],
     )]);
     {
@@ -360,6 +376,10 @@ fn mage_mob_does_not_cast_while_running() {
             debuff_modifier: 1.0,
             races: Vec::new(),
             race_modifier: 1.0,
+            abnormals: Vec::new(),
+            abnormal_modifier: 1.0,
+            repeat_count: 1,
+            chance_to_repeat: 0,
         }],
     )]);
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
@@ -405,6 +425,10 @@ fn a_mob_with_a_cast_in_flight_does_not_chase() {
             debuff_modifier: 1.0,
             races: Vec::new(),
             race_modifier: 1.0,
+            abnormals: Vec::new(),
+            abnormal_modifier: 1.0,
+            repeat_count: 1,
+            chance_to_repeat: 0,
         }],
     )]);
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
@@ -480,6 +504,10 @@ fn mob_without_the_mp_does_not_cast() {
             debuff_modifier: 1.0,
             races: Vec::new(),
             race_modifier: 1.0,
+            abnormals: Vec::new(),
+            abnormal_modifier: 1.0,
+            repeat_count: 1,
+            chance_to_repeat: 0,
         }],
     );
     nuke.mp_consume = 400;
@@ -544,6 +572,10 @@ fn a_mob_mid_cast_does_not_start_a_second_one() {
             debuff_modifier: 1.0,
             races: Vec::new(),
             race_modifier: 1.0,
+            abnormals: Vec::new(),
+            abnormal_modifier: 1.0,
+            repeat_count: 1,
+            chance_to_repeat: 0,
         }],
     )]);
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
@@ -617,6 +649,10 @@ fn an_enemy_skill_is_still_cast_at_the_hated_player() {
             debuff_modifier: 1.0,
             races: Vec::new(),
             race_modifier: 1.0,
+            abnormals: Vec::new(),
+            abnormal_modifier: 1.0,
+            repeat_count: 1,
+            chance_to_repeat: 0,
         }],
     )]);
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
@@ -649,6 +685,10 @@ fn an_enemy_skill_is_refused_against_a_fellow_monster() {
             debuff_modifier: 1.0,
             races: Vec::new(),
             race_modifier: 1.0,
+            abnormals: Vec::new(),
+            abnormal_modifier: 1.0,
+            repeat_count: 1,
+            chance_to_repeat: 0,
         }],
     )]);
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
@@ -789,6 +829,10 @@ fn a_mob_mid_swing_still_casts() {
             debuff_modifier: 1.0,
             races: Vec::new(),
             race_modifier: 1.0,
+            abnormals: Vec::new(),
+            abnormal_modifier: 1.0,
+            repeat_count: 1,
+            chance_to_repeat: 0,
         }],
     );
     // A reuse delay is what the cast leaves behind to assert on.
@@ -892,6 +936,10 @@ fn a_mob_measures_its_cast_range_in_3d() {
                 debuff_modifier: 1.0,
                 races: Vec::new(),
                 race_modifier: 1.0,
+                abnormals: Vec::new(),
+                abnormal_modifier: 1.0,
+                repeat_count: 1,
+                chance_to_repeat: 0,
             }],
         );
         let (mut world, _db, _l) = mob_world(&[nuke]);
@@ -926,6 +974,10 @@ fn suicide_skill_detonates_only_below_thirty_percent() {
             debuff_modifier: 1.0,
             races: Vec::new(),
             race_modifier: 1.0,
+            abnormals: Vec::new(),
+            abnormal_modifier: 1.0,
+            repeat_count: 1,
+            chance_to_repeat: 0,
         }],
     );
     bomb.is_suicide_attack = true;

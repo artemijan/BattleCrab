@@ -637,8 +637,28 @@ pub(crate) fn apply_skill_effects_timed(
             SkillEffect::TeleportToSummon { summon_id, max_distance } => {
                 teleport_to_summon(world, caster_oid, target_oid, *summon_id, *max_distance);
             }
-            SkillEffect::MagicalDamage { power, debuff_modifier, races, race_modifier } => {
-                instant::magical_attack(world, &ctx, skill, *power, *debuff_modifier, races, *race_modifier)
+            SkillEffect::MagicalDamage {
+                power,
+                debuff_modifier,
+                races,
+                race_modifier,
+                abnormals,
+                abnormal_modifier,
+                repeat_count,
+                chance_to_repeat,
+            } => {
+                for i in 0..*repeat_count {
+                    if i > 0 && *chance_to_repeat > 0 && world.roll(100) >= *chance_to_repeat {
+                        break;
+                    }
+                    // `abnormalModifier`, before the debuff and race terms.
+                    let abnormal = if !abnormals.is_empty() && has_any_abnormal(world, target_oid, abnormals) {
+                        *abnormal_modifier
+                    } else {
+                        1.0
+                    };
+                    instant::magical_attack(world, &ctx, skill, *power, abnormal, *debuff_modifier, races, *race_modifier)
+                }
             }
             SkillEffect::MagicalSoulDamage { power } => instant::magical_soul_attack(world, &ctx, skill, *power),
             SkillEffect::MagicalDamageByAbnormalSlot { power, abnormals } => {

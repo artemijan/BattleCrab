@@ -900,11 +900,19 @@ pub enum SkillEffect {
     /// `debuff_modifier` multiplies the hit when the target carries any
     /// debuff (`getEffectList().getDebuffCount() > 0`); `race_modifier`
     /// when the target's race is one of `races`.
+    /// `repeat_count` hits land (each rolling its own `calcMagicDam`), the
+    /// later ones only on a `chance_to_repeat` % roll when that is set;
+    /// `abnormal_modifier` multiplies a hit on a target carrying one of
+    /// `abnormals`.
     MagicalDamage {
         power: f64,
         debuff_modifier: f64,
         races: Vec<crate::enums::Race>,
         race_modifier: f64,
+        abnormals: Vec<String>,
+        abnormal_modifier: f64,
+        repeat_count: i32,
+        chance_to_repeat: i32,
     },
     /// `handlers/skill/effects/MagicalSoulDamage.java` — [`SkillEffect::MagicalDamage`]'s
     /// `calcMagicDam` core with mAtk scaled by `1 + souls·0.022`, where
