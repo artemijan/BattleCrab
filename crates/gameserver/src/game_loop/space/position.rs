@@ -39,6 +39,16 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
     let Some(cur) = maybe_position(world, object_id) else {
         return;
     };
+    // `isOverloaded()`: no move at all, with the reason.
+    if crate::game_loop::stats::weight::is_overloaded(world, object_id) {
+        helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            server_packets::sm_ids::YOU_CANNOT_MOVE_DUE_TO_THE_WEIGHT_OF_YOUR_INVENTORY,
+            &[],
+        );
+        return;
+    }
     if talk_blocks_move(world, client_id, object_id) {
         return;
     }
@@ -54,19 +64,17 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
         return;
     }
 
-    // Java `MoveToLocation`: "Correcting targetZ from floor level to
-    // head level." The client sends the destination z at *floor* level, which
-    // does not resolve to the right geodata layer (on stacked terrain — bridges
-    // — the raw floor z can snap to the surface *under* the deck). Bumping it up
-    // by the player's collision height gives head level, matching what
-    // `ValidatePosition` reports and what the geodata queries expect. Applied
-    // before the intention/geodata logic, exactly like Java (after the
-    // origin==target stop check, before `setIntention`).
-    let collision_height = world
-        .objects
-        .get_component::<components::space::Collision>(&object_id)
-        .map_or(0.0, |c| c.height);
-    let target_z = (pkt.target_z as f64 + collision_height) as i32;
+    // `_movementMode == 0` is the cursor keys: ignored unless keyboard movement
+    // is enabled (or the player is observing).
+    if pkt.movement_mode == 0
+        && !world.cfg.character.keyboard_movement
+        && !crate::game_loop::space::observation::is_observing(world, object_id)
+    {
+        return;
+    }
+    // The destination goes through at the z the client sent (Essence 10.1 has no
+    // floor-to-head correction).
+    let target_z = pkt.target_z;
 
     // Java `MoveToLocation`'s `switch (player.getTeleMode())`, armed
     // from the GM "Additional Movement Options" window (`//instant_move`,
