@@ -37,6 +37,15 @@ pub(crate) fn overhit_bonus(world: &mut World, npc_oid: i32, attacker_oid: i32, 
     world.objects.remove_component::<Overhit>(&npc_oid);
     let percentage = ((oh.damage * 100.0) / max_hp).min(25.0);
     helpers::send_sm_bare_to_player(world, attacker_oid, sm_ids::OVER_HIT);
+    helpers::send_to_player(
+        world,
+        attacker_oid,
+        crate::network::server_packets::ex_magic_attack_info(
+            attacker_oid,
+            npc_oid,
+            crate::network::server_packets::magic_attack_info::OVERHIT,
+        ),
+    );
     (percentage / 100.0) * exp
 }
 

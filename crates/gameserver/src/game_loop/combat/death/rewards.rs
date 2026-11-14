@@ -81,6 +81,11 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             .map(|(&oid, info)| (oid, info.damage))
             .collect()
     };
+    // `if (_aggroList.isEmpty()) return;` — a corpse nobody fought pays nothing,
+    // not even drops.
+    if entries.is_empty() {
+        return;
+    }
     for (dealer_oid, damage) in entries {
         let player_oid = crate::game_loop::combat::pvp::acting_player(world, dealer_oid);
         // Only players earn. A summon resolves to its owner; a mob to itself,
@@ -96,7 +101,8 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
         if damage <= 1.0 {
             continue;
         }
-        let dist = (((ppos.x - nx) as f64).powi(2) + ((ppos.y - ny) as f64).powi(2)).sqrt();
+        // `calculateDistance3D(attacker) > ALT_PARTY_RANGE`.
+        let dist = crate::geo::distance::dist3d_xyz(ppos.x, ppos.y, ppos.z, nx, ny, nz);
         if dist > reward_range {
             continue;
         }
@@ -452,7 +458,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             if dead {
                 continue; // their leftover share rewards nothing (Java parity)
             }
-            if !crate::geo::distance::within_2d_xy(world, m, nx, ny, reward_range) {
+            if !crate::geo::distance::within_3d_xyz(world, m, nx, ny, nz, reward_range) {
                 continue;
             }
             if let Some(&share) = share_of.get(&m) {
@@ -490,9 +496,21 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
         };
         let gap = formulas::progression::exp_sp_level_gap_multiplier(party_lvl, t.level);
         let (rate_xp, rate_sp) = reward_rates(world, instance_rates, party_lvl);
-        let exp = (t.exp * rate_xp * party_dmg / total_damage * gap).max(0.0)
+        let mut exp = (t.exp * rate_xp * party_dmg / total_damage * gap).max(0.0)
             * party_mul
             * champion_exp_sp;
+        // "When in party, the over-hit exp bonus is given to the whole party":
+        // Java adds it to the party's pooled exp when the over-hitter is the
+        // member whose entry opened the branch. Which member that is depends on
+        // Java's map order, so any rewarded over-hitter counts here.
+        if let Some(over_hitter) = world
+            .objects
+            .get_component::<crate::model::components::combat::Overhit>(&npc_oid)
+            .map(|o| o.attacker)
+            && rewarded.iter().any(|&(m, _)| m == over_hitter)
+        {
+            exp += overhit_bonus(world, npc_oid, over_hitter, exp);
+        }
         let sp = (t.sp * rate_sp * party_dmg / total_damage * gap).max(0.0)
             * party_mul
             * champion_exp_sp;

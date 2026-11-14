@@ -248,3 +248,38 @@ fn a_repeat_count_lands_that_many_hits() {
         "three hits ({three}) beat one ({one}) by far"
     );
 }
+
+/// The party branch pays the over-hit bonus on the party's pooled exp, and the
+/// killer gets `ExMagicAttackInfo(OVERHIT)` beside the notice.
+#[test]
+fn a_party_kill_pays_the_overhit_bonus_too() {
+    let party_kill = |skill_id: i32| -> (i64, Vec<Vec<u8>>) {
+        let (mut world, _db, _l) = overhit_world();
+        let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+        let _mate_rx = ingame_caster(&mut world, 2, CASTER + 1, 0, 0);
+        make_party(
+            &mut world,
+            &[CASTER, CASTER + 1],
+            crate::model::party::LootRule::FindersKeepers,
+        );
+        let mob = wounded_mob(&mut world, 5.0);
+        let before = world.objects.get_component::<Player>(&CASTER).unwrap().exp;
+        drain(&mut out);
+        cast(&mut world, skill_id, mob);
+        assert!(world.objects.get_component::<Vitals>(&mob).unwrap().dead);
+        let gained = world.objects.get_component::<Player>(&CASTER).unwrap().exp - before;
+        (gained, drain(&mut out))
+    };
+    let (plain, _) = party_kill(PLAIN_SKILL);
+    let (with_overhit, pkts) = party_kill(OVERHIT_SKILL);
+    assert!(plain > 0, "the party earned exp: {plain}");
+    assert!(
+        with_overhit > plain,
+        "over-hit paid more ({with_overhit} vs {plain})"
+    );
+    assert!(
+        pkts.iter()
+            .any(|p| is_ex(p, server_packets::opcodes::EX_MAGIC_ATTACK_INFO)),
+        "the over-hit popup is sent"
+    );
+}

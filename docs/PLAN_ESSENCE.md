@@ -7817,12 +7817,12 @@ before fixing it** (status in brackets: `done`, `open`, `rejected`).
 killer / flag / event gates around drop, clan-war kill and penalty [done];
 (D4) `calculateRewards` party-damage looter (`mostDamageParty` leader) [done, event drop too];
 (D5) Fortune Seeker Mark (47202) drops; (D6) party branch overhit bonus and
-`ExMagicAttackInfo(OVERHIT)`; (D7) attack timeout: aggro list cleared,
+`ExMagicAttackInfo(OVERHIT)` [done]; (D7) attack timeout: aggro list cleared,
 refresh on attack-ready/finish-cast; (D8) post-spawn calm `-(Rnd(5)+4)` and
 `SetAggressiveTime` [done]; (D9) leashed mob walks home; (D10) raid points:
 `BONUS_RAID_POINTS`, `Hero.setRBkilled`, success message; (D11) party xp
 cutoff side effects; (D12) `thinkActive` playable scan, return home, minion
-follow; (D13) 3D reward range, empty aggro list; (D14) damage/hate `int`
+follow; (D13) 3D reward range, empty aggro list [done]; (D14) damage/hate `int`
 truncation. All [open] but D1–D3.
 
 **Combat formulas.** (C1) shield angle 120 deg (auto-attack uses a 270 deg

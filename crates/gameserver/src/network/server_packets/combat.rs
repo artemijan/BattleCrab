@@ -270,6 +270,7 @@ pub fn ex_ask_couple_action(asker: i32, social_id: i32) -> Vec<u8> {
 
 /// `ExMagicAttackInfo` types (Java's `ExMagicAttackInfo` constants).
 pub mod magic_attack_info {
+    pub const OVERHIT: i32 = 1;
     pub const RESISTED: i32 = 4;
     pub const CRITICAL: i32 = 7;
     pub const P_CRITICAL: i32 = 10;
