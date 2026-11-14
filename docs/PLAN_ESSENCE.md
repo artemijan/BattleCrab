@@ -7843,9 +7843,9 @@ confirm [done]; (I4)
 `AccessLevel.allowTransaction` enforced nowhere; (I5) item handlers
 `Bypass`, `LimitedSayha`, `Maps` [done]; (I6) `UseItem` early guards (jail, trade,
 store done; quest item and karma teleport open); (I7) equip slot messages [done]; (I8) UseItem
-ensoul/variation windows; (I9) `RequestDestroyItem` messages and guards [done except the
+ensoul/variation windows [done]; (I9) `RequestDestroyItem` messages and guards [done except the
 casting-consumes-item gate];
-(I10) `RequestDropItem` messages; (I11) warehouse withdraw capacity, weight,
+(I10) `RequestDropItem` messages [done except the GM adena broadcast and the skill-consume gate]; (I11) warehouse withdraw capacity, weight,
 clan access [done]; (I12) warehouse deposit range and validation; (I13)
 `RequestSellItem` checks [done]; (I14) item-skills Olympiad, inventory 80%,
 consume failure; (I15) smaller handler gaps. All [open].

@@ -544,9 +544,29 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     if is_dead(world, player_oid) {
         return;
     }
-    // Java's `_count < 0` branch punishes (`handleIllegalPlayerAction`);
-    // `_count == 0` falls into the big refusal below. Neither may reach the
-    // inventory.
+    // Java's first refusal: no such item or `_count == 0` says "That item cannot
+    // be discarded" (the augment variant for an augmented item). A negative
+    // count of a real item is the punishment further on, so it falls through.
+    let held_item = world
+        .objects
+        .get_component::<Inventory>(&player_oid)
+        .and_then(|inv| inv.by_object_id(pkt.object_id).copied());
+    if held_item.is_none() || pkt.count == 0 {
+        let augmented = held_item.is_some_and(|it| it.is_augmented());
+        send_to_client(
+            world,
+            client_id,
+            server_packets::system_message_with(
+                if augmented {
+                    server_packets::sm_ids::AUGMENTED_ITEMS_CANNOT_BE_DROPPED
+                } else {
+                    server_packets::sm_ids::THAT_ITEM_CANNOT_BE_DISCARDED
+                },
+                &[],
+            ),
+        );
+        return;
+    }
     if pkt.count < 0 {
         punishment::illegal_action(
             world,
@@ -556,9 +576,6 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
                 pkt.object_id
             ),
         );
-        return;
-    }
-    if pkt.count == 0 {
         return;
     }
     if !crate::game_loop::helpers::allow_transaction(world, player_oid) {
@@ -702,6 +719,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
         .objects
         .get_component::<crate::model::Player>(&player_oid)
         .is_some_and(|p| p.store_type != 0)
+        || crate::game_loop::helpers::is_processing_transaction(world, player_oid)
     {
         send_to_client(world, client_id, server_packets::system_message_with( server_packets::sm_ids::WHILE_OPERATING_A_PRIVATE_STORE_OR_WORKSHOP_YOU_CANNOT_DISCARD_DESTROY_OR_TRADE_AN_ITEM, &[], ));
         return;
