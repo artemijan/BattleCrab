@@ -289,6 +289,42 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
                 send_to_client(world, client_id, packet.clone());
             }
         }
+        // "Items that can be obtained under the Fortune Time effect": a corpse
+        // carrying Fortune Seeker's Mark (47202) also rolls its fortune list.
+        const FORTUNE_SEEKER_MARK: i32 = 47202;
+        if crate::game_loop::abnormal::has_buff(world, npc_oid, FORTUNE_SEEKER_MARK) {
+            let fortune = roll_fortune_drops(world, &t, looter, is_champion);
+            for (item_id, count) in fortune {
+                if !auto_loots(world, item_id, is_raid) {
+                    let ground_oid = crate::game_loop::items::ground_items::spawn_ground_item(
+                        world,
+                        item_id,
+                        count,
+                        0,
+                        nx,
+                        ny,
+                        nz,
+                        npc_oid,
+                        crate::game_loop::items::ground_items::DropSource::Npc,
+                    );
+                    reserve_for(world, ground_oid, owner_id, protect_ticks);
+                    crate::game_loop::items::ground_items::protect(world, ground_oid, looter);
+                } else {
+                    do_auto_loot(world, looter, npc_oid, item_id, count);
+                }
+                if announces {
+                    let sm = server_packets::system_message_with(
+                        sm_ids::THANKS_TO_C1_S_FORTUNE_TIME_EFFECT_S2_X_S3_DROPPED,
+                        &[
+                            SmParam::Text(crate::game_loop::npc::npc_name_or_empty(world, npc_oid)),
+                            SmParam::ItemName(item_id),
+                            SmParam::Long(count),
+                        ],
+                    );
+                    crate::game_loop::net::broadcast::broadcast_from(world, npc_oid, &sm);
+                }
+            }
+        }
     } else if world.cfg.fake_players.can_drop_items
         && crate::game_loop::npc::fake_player::is_fake_player(world, killer_oid)
     {
@@ -1010,6 +1046,24 @@ fn roll_drops(
         out.extend(calculate_ungrouped_drops(world, &list, false, &ctx));
     }
     out
+}
+
+/// `calculateDrops(DropType.FORTUNE, …)`: the template's fortune list, rolled
+/// like the ordinary ungrouped one.
+fn roll_fortune_drops(
+    world: &mut World,
+    t: &NpcTemplate,
+    killer_oid: i32,
+    champion: bool,
+) -> Vec<(i32, i64)> {
+    if t.drop_list_fortune.is_empty() {
+        return Vec::new();
+    }
+    let Some(ctx) = drop_ctx(world, t, killer_oid, champion) else {
+        return Vec::new();
+    };
+    let list = t.drop_list_fortune.clone();
+    calculate_ungrouped_drops(world, &list, false, &ctx)
 }
 
 fn drop_ctx(

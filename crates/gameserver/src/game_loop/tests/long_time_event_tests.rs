@@ -781,3 +781,57 @@ fn a_party_that_out_damages_the_top_dealer_loots_through_its_leader() {
         "not the top solo dealer"
     );
 }
+
+/// `doItemDrop`'s fortune block: a corpse carrying Fortune Seeker's Mark
+/// (47202) also rolls the template's fortune list.
+#[test]
+fn a_marked_corpse_rolls_its_fortune_drops() {
+    use crate::data::npc_data::DropHolder;
+    const MOB: i32 = 0x2300_0003;
+    let (mut world, _db_rx, mut rx) = setup();
+    world.cfg.character.auto_loot = true;
+    let mut t = crate::data::npc_data::default_template(20001);
+    t.type_name = "Monster".into();
+    t.level = 20;
+    t.drop_list_fortune = vec![DropHolder {
+        item_id: 57,
+        min: 7,
+        max: 7,
+        chance: 100.0,
+    }];
+    world.data.npc_data.insert_for_test(t);
+    add_test_npc(&mut world, MOB, 20001, "Monster", 20, 83400, 148600, -3400);
+    world
+        .objects
+        .get_component_mut::<Player>(&ME)
+        .unwrap()
+        .level = 20;
+    add_hate(&mut world, MOB, ME, 100.0, 300.0);
+    let adena = inventory::adena(&world, ME);
+    drain(&mut rx);
+
+    crate::game_loop::death::calculate_rewards(&mut world, MOB, ME);
+    assert_eq!(
+        inventory::adena(&world, ME),
+        adena,
+        "no mark, no fortune drop"
+    );
+
+    world
+        .objects
+        .get_component_mut::<crate::model::components::skills::Buffs>(&MOB)
+        .unwrap()
+        .0
+        .push(crate::model::skill::active_buff::ActiveBuff::passive_pump(
+            47202,
+            1,
+            Vec::new(),
+        ));
+    add_hate(&mut world, MOB, ME, 100.0, 300.0);
+    crate::game_loop::death::calculate_rewards(&mut world, MOB, ME);
+    assert_eq!(
+        inventory::adena(&world, ME) - adena,
+        7,
+        "the fortune list pays"
+    );
+}
