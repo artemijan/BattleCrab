@@ -578,6 +578,9 @@ pub enum Stat {
     /// Java `BONUS_DROP_RATE` / `BONUS_DROP_ADENA` / `BONUS_DROP_RATE_LCOIN`
     /// (`getMul`), the killer's drop chance, adena amount and L-Coin chance.
     BonusDropRate,
+    /// `MULTI_HIT_SKILL_DEFENCE` (`MultiHitSkillDefence`): the multiplier a
+    /// two-or-more-hit skill's damage is cut by.
+    MultiHitSkillDefence,
     BonusDropAdena,
     BonusDropRateLcoin,
     /// Java `FISHING_EXP_SP_BONUS` (`getMul`), a fishing reward's XP and SP.

@@ -559,6 +559,37 @@ pub enum BuffSlot {
 }
 
 impl Skill {
+    /// `Skill.isMultiHit`: more than one general-scope damage effect
+    /// (`PHYSICAL_ATTACK`, `PHYSICAL_ATTACK_HP_LINK`, `MAGICAL_ATTACK`,
+    /// `HP_DRAIN` or `DEATH_LINK` effect types). A single effect that repeats
+    /// does not count — Java counts effect objects.
+    pub fn is_multi_hit(&self) -> bool {
+        use effects::SkillEffect as E;
+        self.effects
+            .iter()
+            .filter(|e| {
+                matches!(
+                    e,
+                    E::DeathLink { .. }
+                        | E::EnergyDamage { .. }
+                        | E::HpDrain { .. }
+                        | E::MagicalDamage { .. }
+                        | E::MagicalDamageMp { .. }
+                        | E::MagicalSoulDamage { .. }
+                        | E::MagicalDamageByAbnormalSlot { .. }
+                        | E::MagicalDamageByAbnormal { .. }
+                        | E::MagicalDamageRange { .. }
+                        | E::PhysicalDamage { .. }
+                        | E::PhysicalDamageByTargets { .. }
+                        | E::PhysicalSoulDamage { .. }
+                        | E::PhysicalDamageHpLink { .. }
+                        | E::Blow { .. }
+                )
+            })
+            .count()
+            > 1
+    }
+
     /// Java `Skill.isBad()`: `effectPoint < 0` (aggro/debuff/damage skills).
     pub fn is_bad(&self) -> bool {
         self.effect_point < 0

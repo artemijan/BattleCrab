@@ -7827,12 +7827,12 @@ follow; (D13) 3D reward range, empty aggro list [done]; (D14) damage/hate `int`
 truncation. All [open] but D1–D3.
 
 **Combat formulas.** (C1) shield angle 120 deg (auto-attack uses a 270 deg
-cone, skills no angle); (C2) polearm sweep targets roll their own hit;
+cone, skills no angle); (C2) polearm sweep targets roll their own hit [done];
 (C3) `calculateTimeToHit` bow 0.95 / dual 0.2726 + 0.6 [done]; (C4) HP
 vampirism has no ranged exclusion, absorb truncates [done, C11 too]; (C5)
 reflect gate `isHpBlocked`; (C6) blow on a perfect block doubles to 2 on
-crit [done, S9 too]; (C1) shield arc [done]; (S4) Backstab skips CP [done]; (C7) player stats read as `int`;
-(C8) `MULTI_HIT_SKILL_DEFENCE`; (C9) magic-failure messages and the mana
+crit [done, S9 too]; (C1) shield arc [done]; (S4) Backstab skips CP [done]; (C7) player stats read as `int` [done];
+(C8) `MULTI_HIT_SKILL_DEFENCE` [done]; (C9) magic-failure messages and the mana
 damage RNG; (C10) physical skill crit balance args; (C11) absorb truncation;
 (C12) counter-attack skill level and messages; (C13) `calcAtkBreak`.
 All [open].

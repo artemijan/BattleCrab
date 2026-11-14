@@ -165,3 +165,42 @@ fn crit_rates_take_the_balance_before_the_clamp() {
         "a skill with no negative effect skips it"
     );
 }
+
+/// `calculatePvpPveBonus`'s multi-hit term: a skill with two damage effects is
+/// cut by `2 - MULTI_HIT_SKILL_DEFENCE` of the target (floored at 0); a
+/// one-effect skill is not.
+#[test]
+fn a_multi_hit_skill_is_cut_by_the_targets_multi_hit_defence() {
+    use crate::model::skill::effects::SkillEffect;
+    let mut world = two_players();
+    let hit = || SkillEffect::MagicalDamage {
+        power: 10.0,
+        debuff_modifier: 1.0,
+        races: Vec::new(),
+        race_modifier: 1.0,
+        abnormals: Vec::new(),
+        abnormal_modifier: 1.0,
+        repeat_count: 1,
+        chance_to_repeat: 0,
+    };
+    let two = Skill {
+        magic_type: 1,
+        effects: vec![hit(), hit()],
+        ..Default::default()
+    };
+    let one = Skill {
+        magic_type: 1,
+        effects: vec![hit()],
+        ..Default::default()
+    };
+    world
+        .objects
+        .get_component_mut::<crate::model::components::stats::StatModifiers>(&VICTIM)
+        .unwrap()
+        .mul
+        .insert(crate::model::stats::Stat::MultiHitSkillDefence, 1.25);
+    let bonus = |s: &Skill| effects::pvp_pve_bonus_for_test(&world, ATTACKER, VICTIM, Some(s));
+    assert!(two.is_multi_hit() && !one.is_multi_hit());
+    assert_eq!(bonus(&one), 1.0);
+    assert_eq!(bonus(&two), 0.75);
+}

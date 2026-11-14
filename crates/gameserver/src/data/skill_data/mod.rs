@@ -161,6 +161,7 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
     ("WorldChatPoints", Stat::WorldChatPoints),
     // `AbstractStatPercentEffect`s (see [`PERCENT_EFFECTS`]).
     ("BonusDropRate", Stat::BonusDropRate),
+    ("MultiHitSkillDefence", Stat::MultiHitSkillDefence),
     ("BonusDropAdena", Stat::BonusDropAdena),
     ("BonusDropRateLCoin", Stat::BonusDropRateLcoin),
     ("FishingExpSpBonus", Stat::FishingExpSpBonus),
@@ -312,6 +313,7 @@ pub(crate) const PERCENT_EFFECTS: &[&str] = &[
     "BonusDropAdena",
     "BonusRaidPoints",
     "BonusDropRate",
+    "MultiHitSkillDefence",
     "BonusDropRateLCoin",
     "BonusSpoilRate",
     "FishingExpSpBonus",

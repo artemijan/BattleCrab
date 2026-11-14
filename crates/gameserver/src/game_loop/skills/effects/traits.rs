@@ -315,6 +315,32 @@ pub(crate) fn pvp_pve_bonus(
     target_oid: i32,
     skill: Option<&Skill>,
 ) -> f64 {
+    let bonus = pvp_pve_modifier(world, attacker_oid, target_oid, skill);
+    // "Damage received from multiattack skills (2+ hits)."
+    if skill.is_some_and(|s| s.is_multi_hit()) {
+        let defence = world
+            .objects
+            .get_component::<StatModifiers>(&target_oid)
+            .map(|m| {
+                crate::model::stat_finalize::finalize(
+                    m,
+                    crate::model::stats::Stat::MultiHitSkillDefence,
+                    1.0,
+                )
+            })
+            .unwrap_or(1.0);
+        return bonus * (2.0 - defence).max(0.0);
+    }
+    bonus
+}
+
+/// `Formulas.calculatePvpPveModifier`.
+fn pvp_pve_modifier(
+    world: &World,
+    attacker_oid: i32,
+    target_oid: i32,
+    skill: Option<&Skill>,
+) -> f64 {
     use crate::model::stats::Stat;
 
     let mul = |oid: i32, stat: Stat| -> f64 {
