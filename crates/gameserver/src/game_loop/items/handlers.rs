@@ -402,6 +402,15 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
         );
         return;
     };
+    // "Cannot discard item that the skill is consuming."
+    if super::ground_items::casting_consumes_item(world, object_id, item_id, false) {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::THE_ITEM_CANNOT_BE_DROPPED,
+        );
+        return;
+    }
     // Java's whole refusal is one expression:
     //
     // ```java

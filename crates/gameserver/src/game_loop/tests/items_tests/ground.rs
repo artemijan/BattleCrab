@@ -956,3 +956,69 @@ fn an_access_level_without_transactions_cannot_drop() {
     );
     assert_eq!(inventory::count_of(&world, 9300, 57), 100);
 }
+
+/// A drop of a million adena or more is announced to every GM.
+#[test]
+fn dropping_a_million_adena_tells_the_gms() {
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0100;
+    let mut rx = ingame_player_access(&mut world, 1, 9300, 0);
+    let mut gm_rx = ingame_player_access(&mut world, 2, 9301, 100);
+    drain(&mut rx);
+    drain(&mut gm_rx);
+    let adena_oid = give_adena(&mut world, 9300, 1_000_000);
+    on_packet(
+        &mut world,
+        1,
+        drop_item_packet(adena_oid, 1_000_000, DROP_AT.0, DROP_AT.1, DROP_AT.2),
+    );
+    let needle: Vec<u8> = "has dropped (1000000)adena"
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    assert!(
+        drain(&mut gm_rx)
+            .iter()
+            .any(|p| p.windows(needle.len()).any(|w| w == needle)),
+        "the GM hears about it"
+    );
+}
+
+/// `isCastingNow(skill.itemConsumeId == item)`: the item an in-flight cast
+/// consumes is recognised (the drop handler additionally needs the item's
+/// default action to be `SKILL_REDUCE_ON_SKILL_SUCCESS`).
+#[test]
+fn an_item_consumed_by_the_running_cast_is_recognised() {
+    let (mut world, ..) = admin_world();
+    let _rx = ingame_player_access(&mut world, 1, 9300, 0);
+    let sk = crate::model::skill::Skill {
+        id: 9361,
+        level: 1,
+        item_consume_id: 3031,
+        ..Default::default()
+    };
+    world.data.skill_data.insert_for_test(sk);
+    world.objects.add_components(
+        &9300,
+        Casting(model::CastState {
+            skill_id: 9361,
+            skill_level: 1,
+            skill_sub_level: 0,
+            target_object_id: 0,
+            seq: 0,
+            launched: false,
+            cancel_ms: 0,
+            cool_ms: 0,
+            trigger_item_object_id: 0,
+            from_item: false,
+            item_potion: false,
+        }),
+    );
+    assert!(items::ground_items::casting_consumes_item(
+        &world, 9300, 3031, false
+    ));
+    assert!(!items::ground_items::casting_consumes_item(
+        &world, 9300, 57, false
+    ));
+}

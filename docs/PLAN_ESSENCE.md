@@ -7843,8 +7843,8 @@ confirm [done]; (I4)
 `Bypass`, `LimitedSayha`, `Maps` [done]; (I6) `UseItem` early guards (jail, trade, quest item [done],
 store done; karma teleport inert at AltKarmaPlayerCanTeleport=True); (I7) equip slot messages [done]; (I8) UseItem
 ensoul/variation windows [done]; (I9) `RequestDestroyItem` messages and guards [done except the
-casting-consumes-item gate];
-(I10) `RequestDropItem` messages [done except the GM adena broadcast and the skill-consume gate]; (I11) warehouse withdraw capacity, weight,
+casting-consumes-item gate: now done];
+(I10) `RequestDropItem` messages [done]; (I11) warehouse withdraw capacity, weight,
 clan access [done]; (I12) warehouse deposit validation [done] (no manager range: the port keeps no last-folk NPC); (I13)
 `RequestSellItem` checks [done]; (I14) item-skills Olympiad [done]; the inventory 80% and
 consume-failure legs have no carrier or are open; (I15) smaller handler gaps. All [open].

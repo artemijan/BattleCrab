@@ -736,6 +736,18 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
         );
         return;
     }
+    // "Cannot discard item that the skill is consuming."
+    if casting_consumes_item(world, player_oid, item_id, true) {
+        send_to_client(
+            world,
+            client_id,
+            server_packets::system_message_with(
+                server_packets::sm_ids::THAT_ITEM_CANNOT_BE_DISCARDED,
+                &[],
+            ),
+        );
+        return;
+    }
     // `player.isFlying()` — a silent return in Java (no message on a wyvern).
     if world
         .objects
@@ -855,6 +867,40 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
         player_oid,
         DropSource::Player,
     );
+    // A million adena or more on the ground is announced to the GMs.
+    if item_id == crate::data::item_data::ADENA_ID && count >= 1_000_000 {
+        let name = crate::game_loop::helpers::player_name_or_empty(world, player_oid);
+        let msg = format!(
+            "Character ({name}) has dropped ({count})adena at ({},{},{})",
+            pkt.x, pkt.y, pkt.z
+        );
+        tracing::warn!("{msg}");
+        crate::game_loop::admin::reload::broadcast_message_to_gms(world, &msg);
+    }
+}
+
+/// `player.isCastingNow(s -> s.getSkill().getItemConsumeId() == itemId [&&
+/// item.defaultAction == SKILL_REDUCE_ON_SKILL_SUCCESS])`: the item an
+/// in-flight cast is going to consume. `reduce_on_success_only` is the drop
+/// handler's narrower test.
+pub(crate) fn casting_consumes_item(
+    world: &World,
+    player_oid: i32,
+    item_id: i32,
+    reduce_on_success_only: bool,
+) -> bool {
+    if reduce_on_success_only
+        && !world.data.item_data.get(item_id).is_some_and(|t| {
+            t.default_action == crate::data::item_data::kinds::ActionType::SkillReduceOnSkillSuccess
+        })
+    {
+        return false;
+    }
+    world
+        .objects
+        .get_component::<crate::model::components::combat::Casting>(&player_oid)
+        .and_then(|c| world.data.skill_data.get(c.0.skill_id, c.0.skill_level))
+        .is_some_and(|sk| sk.item_consume_id == item_id)
 }
 
 /// `ItemsOnGroundManager.load()`'s world half: put every persisted row back on

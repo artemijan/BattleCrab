@@ -63,7 +63,7 @@ pub(crate) mod premium;
 mod quest_scripts;
 mod quests;
 mod regions;
-mod reload;
+pub(crate) mod reload;
 pub(crate) mod skills;
 pub(crate) mod spawn;
 pub(crate) mod teleport;

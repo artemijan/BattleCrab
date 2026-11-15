@@ -141,7 +141,7 @@ const RELOAD_COMMANDS: &[(&str, &str)] = &[
 ];
 
 /// Java `AdminData.broadcastMessageToGMs`: `sendMessage` to every GM.
-pub(super) fn broadcast_message_to_gms(world: &World, text: &str) {
+pub(crate) fn broadcast_message_to_gms(world: &World, text: &str) {
     for (client_id, oid) in world.in_game_clients() {
         if helpers::is_gm(world, oid) {
             send_message(world, client_id, text);
