@@ -7862,10 +7862,11 @@ timestamp [done]. All [open].
 **Social, trade, shops, movement.** (P1) `TradeRequest` guards [done, except
 the requester's 30 s busy lock]; (P2) `AnswerTradeRequest` [done except expiry]; (P3) `RequestPrivateStoreBuy` range, instance, weight,
 package strictness; (P4) `RequestPrivateStoreSell` [instance gate done]; (P5) `SetPrivateStoreList*`
-guards; (P6) sit/stand around private stores [done]; (P7) `RequestMagicSkillUse`
+guards [sell: combat gate done]; (P6) sit/stand around private stores [done]; (P7) `RequestMagicSkillUse`
 fall-through and `isBlockActionUseSkill`; (P8) `MoveToLocation` Z correction
-and overload message; (P9) movement mode / keyboard movement; (P10)
-`AttackRequest`; (P11) join-pledge busy message [done]; (P12) restart point type 5 and the
+and overload message [done]; (P9) movement mode / keyboard movement [mode 0
+done, `ValidatePosition` sync open]; (P10) `AttackRequest` [gates done, the
+select-then-attack deviation kept]; (P11) join-pledge busy message [done]; (P12) restart point type 5 and the
 feather button [done]; (P13) `Action` blocked by a pending trade request [done];
 (P14) full-party answer [N/A: 10.1 has no `pendingInvitation` flag];
 (P15) smaller message differences. All [open].

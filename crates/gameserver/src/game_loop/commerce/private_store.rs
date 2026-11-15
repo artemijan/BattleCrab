@@ -133,6 +133,24 @@ pub(crate) fn handle_set_list(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
+    // `hasAttackStanceTask || isInDuel`: no store in a fight, and both manage
+    // windows are put back.
+    if crate::game_loop::combat::has_attack_stance(world, owner)
+        || crate::game_loop::combat::duel::is_in_duel(world, owner)
+    {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sp::sm_ids::WHILE_YOU_ARE_ENGAGED_IN_COMBAT_YOU_CANNOT_OPERATE_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP,
+        );
+        if packaged {
+            open_manage_package(world, client_id);
+        } else {
+            open_manage(world, client_id);
+        }
+        send_to_client(world, client_id, sp::action_failed());
+        return;
+    }
     // "Check maximum number of allowed slots for pvt shops" — the raw list
     // length against `getPrivateSellStoreLimit()`, refused with SM 1036
     // before any validation, as in Java.
