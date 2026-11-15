@@ -169,6 +169,7 @@ pub mod sm_ids {
     /// `You cannot do that while fishing.` — Java's `_3` variant, same text on
     /// the next id. `SocialAction.useSocial` sends this one.
     pub const YOU_CANNOT_DO_THAT_WHILE_FISHING_3: i16 = 1471;
+    pub const YOU_CANNOT_USE_QUEST_ITEMS: i16 = 148;
     /// `That item cannot be discarded or exchanged.` — the `TYPE2_QUEST` gate.
     pub const THAT_ITEM_CANNOT_BE_DISCARDED_OR_EXCHANGED: i16 = 603;
     /// `You cannot destroy or crystallize items while enchanting attributes.`

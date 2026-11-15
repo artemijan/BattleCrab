@@ -304,7 +304,7 @@ fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
         duration: -1,
         immediate_effect: true,
         ex_immediate_effect: false,
-        default_action: crate::data::item_data::kinds::ActionType::Other,
+        default_action: crate::data::item_data::kinds::ActionType::None,
         item_id: SWORD,
         name: "Sword of Seal".to_string(),
         kind: ItemKind::Weapon,
@@ -1154,4 +1154,25 @@ fn essence_stat_terms_reach_the_finalizers() {
         m.add.insert(Stat::AddMaxPhysicalSkillCriticalRate, 100.0);
     });
     assert_eq!(pcs(&world, 3001).p_skill_crit_rate, capped + 100.0);
+}
+
+/// `UseItem`: a quest item that is not quest-usable and whose `default_action`
+/// is anything but `NONE` is refused with "You cannot use quest items."
+#[test]
+fn a_quest_item_with_a_default_action_cannot_be_used() {
+    use crate::data::item_data::kinds::ActionType;
+    const BOOK: i32 = 7082;
+    let (mut world, ..) = cast_test_world();
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let mut t = crate::game_loop::tests::henna_tests::etc_template(BOOK, "Book");
+    t.is_quest_item = true;
+    t.default_action = ActionType::Other;
+    world.data.item_data.insert_for_test(t);
+    give_item(&mut world, 3001, 9201, BOOK, 1);
+    items::handle_use_item(&mut world, 1, &use_item_body(9201));
+    let out = drain(&mut rx);
+    assert!(has_sm(
+        &out,
+        server_packets::sm_ids::YOU_CANNOT_USE_QUEST_ITEMS
+    ));
 }

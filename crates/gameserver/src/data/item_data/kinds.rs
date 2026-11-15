@@ -428,6 +428,8 @@ pub enum ItemHandler {
 pub enum ActionType {
     #[default]
     Other,
+    /// `ActionType.NONE` — also what an item without the key gets.
+    None,
     Capsule,
     SkillReduce,
     /// The item is destroyed by `SkillCaster.finishSkill` when the cast
@@ -447,6 +449,7 @@ pub enum ActionType {
 impl ActionType {
     pub fn from_name(name: Option<&str>) -> Self {
         match name {
+            None | Some("NONE") => ActionType::None,
             Some("CAPSULE") => ActionType::Capsule,
             Some("SKILL_REDUCE") => ActionType::SkillReduce,
             Some("SKILL_REDUCE_ON_SKILL_SUCCESS") => ActionType::SkillReduceOnSkillSuccess,

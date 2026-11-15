@@ -67,6 +67,20 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
         send_action_failed(world, client_id);
         return;
     }
+    // A quest item that is not quest-usable and has a default action cannot
+    // be used (no dist item is `is_questusable`).
+    if let Some(t) = inventory::item_id_of(world, object_id, pkt.object_id)
+        .and_then(|id| world.data.item_data.get(id))
+        && t.is_quest_item
+        && t.default_action != crate::data::item_data::kinds::ActionType::None
+    {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_CANNOT_USE_QUEST_ITEMS,
+        );
+        return;
+    }
     // `UseItem.runImpl`: `hasBlockActions() || isControlBlocked() ||
     // isAlikeDead()` refuses the use outright. (Death is gated further in.)
     if crate::game_loop::abnormal::is_blocked_from_actions(world, object_id)
