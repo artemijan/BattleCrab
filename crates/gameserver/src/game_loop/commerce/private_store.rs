@@ -816,16 +816,20 @@ pub(crate) fn handle_set_list_buy(world: &mut World, client_id: u32, body: &[u8]
             );
             return;
         }
-        items.push(WantedItem {
-            item_id: line.item_id,
-            count: line.count,
-            price: line.price,
-            enchant: line.enchant,
-        });
-    }
-    if items.is_empty() {
-        close_buy_store(world, owner);
-        return;
+        // `TradeList.addItemByItemId` answers null — the line is silently left
+        // out, but the sum above still counts it — for an untradeable or quest
+        // item and for a count above 1 on a non-stackable one.
+        let Some(tpl) = world.data.item_data.get(line.item_id) else {
+            continue;
+        };
+        if tpl.trade_flags.tradable && !tpl.is_quest_item && (tpl.is_stackable || line.count <= 1) {
+            items.push(WantedItem {
+                item_id: line.item_id,
+                count: line.count,
+                price: line.price,
+                enchant: line.enchant,
+            });
+        }
     }
     // "The purchase price is higher than the amount of money that you have."
     if total > inventory::adena(world, owner) {

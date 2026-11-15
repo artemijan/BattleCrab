@@ -1298,3 +1298,24 @@ fn a_buy_list_with_an_unknown_item_or_in_a_no_store_zone_opens_nothing() {
         server_packets::sm_ids::YOU_CANNOT_OPEN_A_PRIVATE_STORE_HERE
     ));
 }
+
+/// `TradeList.addItemByItemId` answers null for an untradeable item, but
+/// `SetPrivateStoreListBuy` ignores that: the cost still counts and the store
+/// opens with the line simply missing.
+#[test]
+fn a_buy_list_line_for_an_untradeable_item_is_dropped_but_the_store_opens() {
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    let mut rx = ingame_player_access(&mut world, 1, 9701, 0);
+    inventory::add_inventory_item(&mut world, 9701, 57, 1000).unwrap();
+    drain(&mut rx);
+    // 6 declares `is_tradable` false.
+    assert!(!world.data.item_data.get(6).unwrap().trade_flags.tradable);
+    on_packet(&mut world, 1, set_buy_list(&[(6, 1, 1)]));
+    let store = world
+        .objects
+        .get_component::<crate::model::components::commerce::PrivateBuyStore>(&9701)
+        .expect("the store opens");
+    assert!(store.items.is_empty(), "the untradeable line is left out");
+}
