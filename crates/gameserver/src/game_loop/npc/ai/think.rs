@@ -424,6 +424,22 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         return;
     }
 
+    // "Minions following leader": a minion with a living leader matches the
+    // leader's gait and, when more than 200 (500 for a raid minion) away,
+    // walks to a point around it; within that it stays put.
+    if let Some(leader) = world
+        .objects
+        .get_component::<crate::game_loop::npc::minions::MinionOf>(&npc_oid)
+        .map(|m| m.0)
+        && !helpers::is_alike_dead(world, leader)
+        && world
+            .objects
+            .has_component::<components::space::Position>(&leader)
+    {
+        follow_leader(world, npc_oid, leader);
+        return;
+    }
+
     // No target: either return to the spawn anchor when drifted too far
     // (`Config.MAX_DRIFT_RANGE`), or — while inside that radius — take an
     // occasional random walk (`AttackableAI.thinkActive`'s two idle branches).
@@ -466,6 +482,61 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     } else if random_walk && world.roll(RANDOM_WALK_RATE) == 0 {
         random_walk_move(world, npc_oid, (x, y, z), spawn);
     }
+}
+
+/// `thinkActive`'s "Minions following leader" block.
+fn follow_leader(world: &mut World, npc_oid: i32, leader: i32) {
+    const MIN_RADIUS: i32 = 30;
+    let offset = if crate::game_loop::npc::minions::is_raid_minion(world, npc_oid) {
+        500
+    } else {
+        200
+    };
+    let leader_running = world
+        .objects
+        .get_component::<components::stats::Speeds>(&leader)
+        .is_some_and(|s| s.running);
+    if leader_running {
+        super::set_running(world, npc_oid);
+    } else {
+        super::set_walking(world, npc_oid);
+    }
+    let (Some(me), Some(lp)) = (
+        world
+            .objects
+            .get_component::<components::space::Position>(&npc_oid)
+            .copied(),
+        world
+            .objects
+            .get_component::<components::space::Position>(&leader)
+            .copied(),
+    ) else {
+        return;
+    };
+    let dist = (f64::from(me.x - lp.x).powi(2) + f64::from(me.y - lp.y).powi(2)).sqrt();
+    if dist <= f64::from(offset)
+        || world
+            .objects
+            .has_component::<components::space::Movement>(&npc_oid)
+    {
+        return;
+    }
+    // `x1 = Rnd.get(2·minRadius, 2·offset)`, `y1 = Rnd.get(x1, 2·offset)`, then
+    // `y1 = sqrt(y1² - x1²)`, folded around the leader.
+    let x1 = MIN_RADIUS * 2 + world.roll(offset * 2 - MIN_RADIUS * 2 + 1);
+    let y1 = x1 + world.roll(offset * 2 - x1 + 1);
+    let y1 = ((y1 * y1 - x1 * x1).max(0) as f64).sqrt() as i32;
+    let tx = if x1 > offset + MIN_RADIUS {
+        lp.x + x1 - offset
+    } else {
+        lp.x - x1 + MIN_RADIUS
+    };
+    let ty = if y1 > offset + MIN_RADIUS {
+        lp.y + y1 - offset
+    } else {
+        lp.y - y1 + MIN_RADIUS
+    };
+    move_npc_to(world, npc_oid, tx, ty, lp.z);
 }
 
 /// `AttackableAI.thinkActive`'s random-walk branch: pick a point within

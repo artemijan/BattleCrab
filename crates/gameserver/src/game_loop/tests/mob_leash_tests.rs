@@ -321,3 +321,45 @@ fn the_escort_returns_home_with_its_leader() {
         assert_eq!(hate_count(&world, oid), 0, "minion forgot its attacker");
     }
 }
+
+/// `thinkActive`'s "Minions following leader": an idle minion far from its
+/// leader sets off toward it.
+#[test]
+fn an_idle_minion_walks_back_to_its_leader() {
+    use crate::data::npc_data::MinionHolder;
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    // A player nearby keeps the region awake.
+    let _rx = ingame_caster(&mut world, 1, PLAYER, 300, 0);
+    const MINION_ID: i32 = 45002;
+    let mut m = crate::data::npc_data::default_template(MINION_ID);
+    m.type_name = "Monster".into();
+    m.base_hp_max = 200.0;
+    world.data.npc_data.insert_for_test(m);
+    let mut leader = crate::data::npc_data::default_template(MOB_ID);
+    leader.type_name = "Monster".into();
+    leader.level = 20;
+    leader.base_hp_max = 1000.0;
+    leader.minions = vec![MinionHolder {
+        npc_id: MINION_ID,
+        count: 1,
+        group: "Privates".into(),
+    }];
+    world.data.npc_data.insert_for_test(leader);
+    world.next_npc_object_id = MOB + 1;
+    add_test_npc(&mut world, MOB, MOB_ID, "Monster", 20, 0, 0, 0);
+    crate::game_loop::npc::minions::spawn_minions(&mut world, MOB);
+    let minion = crate::game_loop::npc::minions::live_pack(&world, MOB)[0];
+    world
+        .objects
+        .get_component_mut::<Position>(&minion)
+        .unwrap()
+        .x = 900;
+    world.objects.remove_component::<Movement>(&minion);
+
+    ai::npc_ai_tick(&mut world);
+
+    assert!(
+        world.objects.has_component::<Movement>(&minion),
+        "the minion is walking back to its leader"
+    );
+}

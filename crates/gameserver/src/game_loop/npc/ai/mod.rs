@@ -363,6 +363,31 @@ pub(crate) fn set_running(world: &mut World, npc_oid: i32) {
     );
 }
 
+/// `Npc.setWalking()`: drop to the walking move type (no intention change).
+pub(crate) fn set_walking(world: &mut World, npc_oid: i32) {
+    if crate::game_loop::npc::fake_player::is_fake_player(world, npc_oid) {
+        return;
+    }
+    let was_running = match world.objects.get_component_mut::<Speeds>(&npc_oid) {
+        Some(speeds) if speeds.running => {
+            speeds.running = false;
+            true
+        }
+        _ => false,
+    };
+    if !was_running {
+        return;
+    }
+    if let Some(region) = region_cell_of(world, npc_oid) {
+        broadcast_near_region_in(
+            world,
+            region,
+            instance_of(world, npc_oid),
+            &server_packets::change_move_type(npc_oid, false),
+        );
+    }
+}
+
 /// Back to the scan loop: walking move type + Active intention (Java
 /// `setIntention(AI_INTENTION_ACTIVE)` + `setWalking`). `pub(crate)` so the
 /// `DeleteHate`/`DeleteHateOfMe` skill effects (`skills/effects.rs`) can
