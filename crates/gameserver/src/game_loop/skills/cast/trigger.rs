@@ -161,7 +161,7 @@ fn run(
 /// Java `Creature.isChanneling()` — the `SkillChannelizer` runs from
 /// `startCasting` (`if (_skill.isChanneling())`) until the cast stops, so it is
 /// the life of a channeling skill's `Casting` slot.
-fn is_channeling(world: &World, oid: i32) -> bool {
+pub(crate) fn is_channeling(world: &World, oid: i32) -> bool {
     world
         .objects
         .get_component::<Casting>(&oid)

@@ -827,7 +827,12 @@ pub(super) fn lethal(
     // pair Lethal with FatalBlow/Backstab/PhysicalAttack — counters twice
     // there as well. Suppressing the second would be the deviation.
     crate::game_loop::skills::effects::damage::calc_counter_attack(
-        world, caster_oid, target_oid, skill.id, false,
+        world,
+        caster_oid,
+        target_oid,
+        skill.id,
+        skill.level,
+        false,
     );
 }
 

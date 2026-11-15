@@ -116,7 +116,7 @@ pub(crate) fn roll_physical_skill_crit(
             world,
             target_oid,
             Stat::DefencePhysicalSkillCriticalRate,
-            balance,
+            1.0,
         ),
         stat_value(
             world,
@@ -124,7 +124,7 @@ pub(crate) fn roll_physical_skill_crit(
             Stat::DefencePhysicalSkillCriticalRateAdd,
             0.0,
         ),
-        1.0,
+        balance,
         max_rate,
         world.roll(1000),
     )

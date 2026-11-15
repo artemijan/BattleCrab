@@ -408,6 +408,7 @@ pub(crate) fn calc_counter_attack(
     attacker_oid: i32,
     target_oid: i32,
     skill_id: i32,
+    skill_level: i32,
     is_dot: bool,
 ) {
     /// Java `Formulas.MELEE_ATTACK_RANGE`.
@@ -415,7 +416,7 @@ pub(crate) fn calc_counter_attack(
     if is_dot {
         return;
     }
-    let Some(skill) = skills::skill_by_id(world, skill_id, 1) else {
+    let Some(skill) = skills::skill_by_id(world, skill_id, skill_level) else {
         return;
     };
     if skill.magic_type == 1 || skill.cast_range > MELEE_ATTACK_RANGE {
@@ -449,9 +450,6 @@ pub(crate) fn calc_counter_attack(
         * calc_weapon_trait_bonus(world, attacker_oid, target_oid)
         * calc_general_trait_bonus(world, attacker_oid, target_oid, skill.trait_type, true)
         * attribute_mod(world, attacker_oid, target_oid, &skill);
-    if counter <= 0.0 {
-        return;
-    }
     let (attacker_name, target_name) = (
         creature_name(world, attacker_oid),
         creature_name(world, target_oid),
@@ -554,7 +552,7 @@ pub(crate) fn apply_skill_damage(
     // `Formulas.calcCounterAttack`, which Java runs from `reduceCurrentHp`
     // *before* the damage lands ("Counterattacks happen before damage
     // received") whenever a skill is involved (G34 S4).
-    calc_counter_attack(world, caster_oid, target_oid, skill_id, is_dot);
+    calc_counter_attack(world, caster_oid, target_oid, skill_id, skill_level, is_dot);
     // "Shield Deflect Magic: Reflect all damage on caster." — a magic skill
     // the target rolls under its `VENGEANCE_SKILL_MAGIC_DAMAGE` (`ReflectMagic`)
     // for lands on the caster instead, through `reduceCurrentHp` with the

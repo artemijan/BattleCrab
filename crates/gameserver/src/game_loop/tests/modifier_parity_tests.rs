@@ -607,6 +607,7 @@ fn the_counter_attack_reads_the_defenders_table_java_side_up() {
             attacker,
             counterer,
             MELEE_SKILL,
+            1,
             false,
         );
         let after = world

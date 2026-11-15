@@ -228,6 +228,7 @@ fn counter_physical_skill_answers_melee_skills_only() {
         effects::SkillHit {
             damage: 1.0,
             skill_id: 9351,
+            skill_level: 1,
             ..Default::default()
         },
     );
@@ -251,6 +252,7 @@ fn counter_physical_skill_answers_melee_skills_only() {
             damage: 1.0,
             is_magic: true,
             skill_id: 9352,
+            skill_level: 1,
             ..Default::default()
         },
     );
@@ -273,6 +275,7 @@ fn counter_physical_skill_answers_melee_skills_only() {
         effects::SkillHit {
             damage: 1.0,
             skill_id: 9353,
+            skill_level: 1,
             ..Default::default()
         },
     );

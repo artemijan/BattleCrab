@@ -1532,7 +1532,12 @@ pub(crate) fn player_receive_damage_ex(
     let breakable = world
         .objects
         .get_component::<Casting>(&player_oid)
-        .is_some_and(|c| !c.0.launched);
+        .is_some_and(|c| !c.0.launched)
+        // `calcAtkBreak`: a channeler, a Burst / Superior Burst Casting
+        // (`DC_MOD`) holder and an HP-blocked target are never interrupted.
+        && !crate::game_loop::skills::cast::trigger::is_channeling(world, player_oid)
+        && !crate::game_loop::skills::abnormal::has_abnormal_type(world, player_oid, "DC_MOD")
+        && !crate::game_loop::skills::abnormal::is_hp_blocked(world, player_oid);
     if breakable {
         let men_bonus = {
             let men = world
