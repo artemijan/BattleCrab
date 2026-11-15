@@ -681,6 +681,24 @@ pub(crate) fn abort_attack(world: &mut World, object_id: i32) {
     }
 }
 
+/// Java `Creature.breakAttack()`: a swing in progress is aborted and a player
+/// is told "Your attack has failed."
+pub(crate) fn break_attack(world: &mut World, object_id: i32) {
+    let attacking = world
+        .objects
+        .get_component::<AttackState>(&object_id)
+        .is_some_and(|st| st.attack_end_tick > world.tick);
+    if !attacking {
+        return;
+    }
+    abort_attack(world, object_id);
+    crate::game_loop::helpers::send_sm_bare_to_player(
+        world,
+        object_id,
+        crate::network::server_packets::sm_ids::YOUR_ATTACK_HAS_FAILED,
+    );
+}
+
 pub(crate) fn handle_attack_hit(
     world: &mut World,
     attacker: i32,

@@ -621,3 +621,34 @@ fn unequip_bow(world: &mut World) {
             .unequip_item(bow_oid);
     }
 }
+
+/// `calcAtkBreak`'s `ALT_GAME_CANCEL_BOW` branch: with `AltGameCancelByHit =
+/// bow` a hit on an archer mid-shot (roll pinned low) aborts the swing and says so; with the default `cast` it does not.
+#[test]
+fn a_hit_breaks_an_archers_shot_only_with_cancel_by_hit_bow() {
+    let broken = |bow: bool| -> bool {
+        let (mut world, _db, _l) = bow_world();
+        world.cfg.character.alt_game_cancel_bow = bow;
+        let mut out = ingame_caster(&mut world, CID, ARCHER, 0, 0);
+        arm_archer(&mut world, 10, ARROW_ID);
+        add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 300, 0, 0);
+        shoot(&mut world, NPC_OID);
+        drain(&mut out);
+        let seq_before = world
+            .objects
+            .get_component::<crate::model::components::combat::AttackState>(&ARCHER)
+            .unwrap()
+            .swing_seq;
+        // Roll 0 always lands under the break rate (>= 1).
+        world.force_roll(0);
+        combat::player_receive_damage(&mut world, ARCHER, NPC_OID, 10.0);
+        let seq_after = world
+            .objects
+            .get_component::<crate::model::components::combat::AttackState>(&ARCHER)
+            .map(|s| s.swing_seq);
+        let _ = drain(&mut out);
+        seq_after != Some(seq_before)
+    };
+    assert!(broken(true), "bow mode breaks the shot");
+    assert!(!broken(false), "cast mode leaves the shot alone");
+}

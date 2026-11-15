@@ -1529,10 +1529,21 @@ pub(crate) fn player_receive_damage_ex(
 
     // Cast break on hit (`Formulas.calcAtkBreak`, same roll as the magic
     // damage path).
-    let breakable = world
-        .objects
-        .get_component::<Casting>(&player_oid)
-        .is_some_and(|c| !c.0.launched)
+    // `init = 15` from either branch: `ALT_GAME_CANCEL_CAST` while casting
+    // abortably, `ALT_GAME_CANCEL_BOW` while mid-swing with a bow.
+    let cast_applies = world.cfg.character.alt_game_cancel_cast
+        && world
+            .objects
+            .get_component::<Casting>(&player_oid)
+            .is_some_and(|c| !c.0.launched);
+    let bow_applies = world.cfg.character.alt_game_cancel_bow
+        && world
+            .objects
+            .get_component::<crate::model::components::combat::AttackState>(&player_oid)
+            .is_some_and(|st| st.attack_end_tick > world.tick)
+        && super::ranged::equipped_weapon_type(world, player_oid)
+            == Some(crate::data::item_data::kinds::WeaponType::Bow);
+    let breakable = (cast_applies || bow_applies)
         // `calcAtkBreak`: a channeler, a Burst / Superior Burst Casting
         // (`DC_MOD`) holder and an HP-blocked target are never interrupted.
         && !crate::game_loop::skills::cast::trigger::is_channeling(world, player_oid)
@@ -1560,14 +1571,12 @@ pub(crate) fn player_receive_damage_ex(
             })
             .unwrap_or((0.0, 1.0));
         let break_roll = world.roll(100);
-        // The caller already established the target is casting and still
-        // abortable, so the `cast` branch is the one that can apply here; the
-        // `bow` branch belongs to an auto-attack in flight, which this path
-        // does not model.
-        let applies = world.cfg.character.alt_game_cancel_cast;
+        let applies = true;
         if formulas::progression::calc_atk_break(
             damage, men_bonus, break_roll, cancel_add, cancel_mul, applies,
         ) {
+            // `breakAttack()` then `breakCast()`.
+            super::attack::break_attack(world, player_oid);
             break_cast(world, player_oid);
             maybe_distance_too_far(world, player_oid);
         }

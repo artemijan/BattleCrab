@@ -7834,7 +7834,7 @@ reflect gate `isHpBlocked`; (C6) blow on a perfect block doubles to 2 on
 crit [done, S9 too]; (C1) shield arc [done]; (S4) Backstab skips CP [done]; (C7) player stats read as `int` [done];
 (C8) `MULTI_HIT_SKILL_DEFENCE` [done]; (C9) magic-failure message [done], the mana
 damage RNG open; (C10) physical skill crit balance args [done]; (C11) absorb truncation [done];
-(C12) counter-attack skill level and messages [done]; (C13) `calcAtkBreak` DC_MOD/channeling/HP-blocked guards [done, bow branch open].
+(C12) counter-attack skill level and messages [done]; (C13) `calcAtkBreak` DC_MOD/channeling/HP-blocked guards [done, bow branch and `breakAttack` included].
 
 **Item handlers and requests.** (I1) trade exchange validation, weight, slots,
 messages [done]; (I2) `TradeDone` guards [done]; (I3) `AddTradeItem` after
