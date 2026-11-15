@@ -118,10 +118,13 @@ fn store_slot_limit(world: &World, owner: i32, sell: bool) -> usize {
 }
 
 pub(crate) fn handle_set_list(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some((packaged, pkt)) = cp::commerce::PrivateStoreItemList::read_set_list(body) else {
+    let Some(owner) = player_of(world, client_id) else {
         return;
     };
-    let Some(owner) = player_of(world, client_id) else {
+    let Some((packaged, pkt)) = cp::commerce::PrivateStoreItemList::read_set_list(body) else {
+        // A malformed list: "Incorrect item count." and the store type NONE.
+        send_sm_bare_to_client(world, client_id, sp::sm_ids::INCORRECT_ITEM_COUNT);
+        close_store(world, owner);
         return;
     };
     if !crate::game_loop::helpers::allow_transaction(world, owner) {
@@ -148,6 +151,16 @@ pub(crate) fn handle_set_list(world: &mut World, client_id: u32, body: &[u8]) {
         } else {
             open_manage(world, client_id);
         }
+        send_to_client(world, client_id, sp::action_failed());
+        return;
+    }
+    if in_no_store_zone(world, owner) {
+        if packaged {
+            open_manage_package(world, client_id);
+        } else {
+            open_manage(world, client_id);
+        }
+        send_cannot_open_here(world, client_id);
         send_to_client(world, client_id, sp::action_failed());
         return;
     }
@@ -723,6 +736,16 @@ pub(crate) fn handle_set_list_buy(world: &mut World, client_id: u32, body: &[u8]
     let Some(owner) = player_of(world, client_id) else {
         return;
     };
+    // Java's `readImpl` nulls the list for a bad count, an unknown item id or a
+    // bad line; `runImpl` then drops the store type to NONE before anything else.
+    let lines = cp::commerce::PrivateStoreItemList::read_set_list_buy(body).filter(|l| {
+        l.iter()
+            .all(|l| world.data.item_data.get(l.item_id).is_some())
+    });
+    let Some(lines) = lines else {
+        close_buy_store(world, owner);
+        return;
+    };
     if !crate::game_loop::helpers::allow_transaction(world, owner) {
         crate::game_loop::helpers::send_sm_to_player(
             world,
@@ -732,11 +755,6 @@ pub(crate) fn handle_set_list_buy(world: &mut World, client_id: u32, body: &[u8]
         );
         return;
     }
-    let Some(lines) = cp::commerce::PrivateStoreItemList::read_set_list_buy(body) else {
-        // Java: a malformed list drops the store type back to NONE.
-        close_buy_store(world, owner);
-        return;
-    };
     // `AttackStanceTaskManager.hasAttackStanceTask(player) || player.isInDuel()`.
     if crate::game_loop::combat::has_attack_stance(world, owner)
         || crate::game_loop::combat::duel::is_in_duel(world, owner)
@@ -747,6 +765,13 @@ pub(crate) fn handle_set_list_buy(world: &mut World, client_id: u32, body: &[u8]
             sp::sm_ids::WHILE_YOU_ARE_ENGAGED_IN_COMBAT_YOU_CANNOT_OPERATE_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP,
         );
         send_manage_buy_window(world, client_id);
+        send_to_client(world, client_id, sp::action_failed());
+        return;
+    }
+    if in_no_store_zone(world, owner) {
+        send_manage_buy_window(world, client_id);
+        send_cannot_open_here(world, client_id);
+        send_to_client(world, client_id, sp::action_failed());
         return;
     }
     let limit = private_store_limit(world, owner);

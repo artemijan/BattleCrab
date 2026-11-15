@@ -1264,3 +1264,37 @@ fn a_trade_request_locks_the_requester_until_it_expires() {
         server_packets::sm_ids::YOU_HAVE_REQUESTED_A_TRADE_WITH_C1
     ));
 }
+
+/// `SetPrivateStoreListBuy`: an unknown item id nulls the whole list and the
+/// store type drops to NONE; a NO_STORE zone refuses the list with the manage
+/// window put back.
+#[test]
+fn a_buy_list_with_an_unknown_item_or_in_a_no_store_zone_opens_nothing() {
+    use crate::game_loop::tests::zone_kinds_tests::zone_at_origin;
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    let mut rx = ingame_player_access(&mut world, 1, 9700, 0);
+    inventory::add_inventory_item(&mut world, 9700, 57, 1000).unwrap();
+    drain(&mut rx);
+    let store_type = |w: &World| {
+        w.objects
+            .get_component::<crate::model::Player>(&9700)
+            .unwrap()
+            .store_type
+    };
+
+    on_packet(&mut world, 1, set_buy_list(&[(99_999_999, 1, 1)]));
+    assert_eq!(store_type(&world), 0, "unknown id: no store");
+
+    world.data.zone_data.insert(zone_at_origin(
+        crate::data::zone_data::ZoneKind::NoStore,
+        None,
+    ));
+    on_packet(&mut world, 1, set_buy_list(&[(57, 1, 1)]));
+    assert_eq!(store_type(&world), 0, "NO_STORE: no store");
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::YOU_CANNOT_OPEN_A_PRIVATE_STORE_HERE
+    ));
+}
