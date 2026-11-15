@@ -75,6 +75,11 @@ pub(crate) fn distribute_xp_and_sp(
             xp *= world.cfg.premium.rate_xp;
             sp *= world.cfg.premium.rate_sp;
         }
+        // `calculateExpSpPartyCutoff`: a member inside a gap gets the scaled
+        // share, one outside every gap gets **nothing granted** (`addExpAndSp`
+        // is never called) — yet Java still returns the unscaled exp, so the
+        // hunting-point, vitality, lamp and pass legs below run on it anyway.
+        let mut grant = true;
         if highfive {
             match crate::model::party::highfive_cutoff_percent(top_level - level, &gaps, &percents)
             {
@@ -82,10 +87,12 @@ pub(crate) fn distribute_xp_and_sp(
                     xp = xp * pct as f64 / 100.0;
                     sp = sp * pct as f64 / 100.0;
                 }
-                None => continue, // outside every gap range: nothing at all
+                None => grant = false,
             }
         }
-        crate::game_loop::death::add_exp_and_sp(world, member, xp, sp, use_vitality_rate);
+        if grant {
+            crate::game_loop::death::add_exp_and_sp(world, member, xp, sp, use_vitality_rate);
+        }
         if xp > 0.0 {
             crate::game_loop::death::add_hunting_points(world, member, xp, use_vitality_rate);
         }

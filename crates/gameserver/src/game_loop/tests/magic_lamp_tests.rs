@@ -203,3 +203,43 @@ fn a_party_kill_charges_each_member_who_earned_exp() {
     assert_eq!(charge(&world, ME), 300_000);
     assert_eq!(charge(&world, OTHER), 300_000);
 }
+
+/// `calculateExpSpPartyCutoff` (HIGHFIVE): a member outside every gap is
+/// granted no exp, yet Java still returns the unscaled value, so the lamp (and
+/// the other `exp > 0` legs) charge for them anyway.
+#[test]
+fn a_member_outside_every_highfive_gap_still_charges_the_lamp() {
+    let (mut world, _rx) = lamp_world();
+    let _rx2 = ingame_player(&mut world, 2, OTHER, 0, 0, 0);
+    at_level_30(&mut world, OTHER);
+    world.cfg.character.party_xp_cutoff_method = "highfive".into();
+    world.cfg.character.party_xp_cutoff_gaps = vec![(0, 3)];
+    world.cfg.character.party_xp_cutoff_gap_percents = vec![100];
+    let mut t = crate::data::npc_data::default_template(20002);
+    t.type_name = "Monster".into();
+    t.level = 30;
+    world.data.npc_data.insert_for_test(t.clone());
+    let exp_before = world
+        .objects
+        .get_component::<crate::model::Player>(&OTHER)
+        .unwrap()
+        .exp;
+    crate::game_loop::party::distribute_xp_and_sp(
+        &mut world,
+        &[(ME, 30), (OTHER, 10)], // OTHER is 20 below the top: no gap
+        30,
+        200.0,
+        0.0,
+        &t,
+        None,
+        false,
+    );
+    let exp_after = world
+        .objects
+        .get_component::<crate::model::Player>(&OTHER)
+        .unwrap()
+        .exp;
+    assert_eq!(exp_after, exp_before, "no exp granted outside the gaps");
+    assert!(charge(&world, OTHER) > 0, "the lamp still charges");
+    assert!(charge(&world, ME) > 0);
+}
