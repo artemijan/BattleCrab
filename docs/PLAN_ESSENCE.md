@@ -7864,7 +7864,7 @@ timestamp [done]. All [open].
 guards [sell+buy: combat, NO_STORE, malformed list done; buy-side item rules open]; (P6) sit/stand around private stores [done]; (P7) `RequestMagicSkillUse`
 fall-through, `isBlockActionUseSkill` and the non-combat transform guard [done; no airships]; (P8) `MoveToLocation` Z correction
 and overload message [done]; (P9) movement mode / keyboard movement [mode 0
-done, `ValidatePosition` cursor-key sync done; abnormal-z teleport and door last-position open]; (P10) `AttackRequest` [gates done, the
+done, `ValidatePosition` cursor-key sync, abnormal-z teleport and door last-position [done; login seed and out-of-bounds dispose not ported]]; (P10) `AttackRequest` [gates done, the
 select-then-attack deviation kept]; (P11) join-pledge busy message [done]; (P12) restart point type 5 and the
 feather button [done]; (P13) `Action` blocked by a pending trade request [done];
 (P14) full-party answer [N/A: 10.1 has no `pendingInvitation` flag];

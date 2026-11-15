@@ -596,6 +596,12 @@ fn on_teleported(world: &mut World, client_id: Option<u32>, object_id: i32) {
     if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
         p.teleporting = false;
     }
+    // `Player.onTeleported`: "Update last player position upon teleport."
+    if let Some(pos) = crate::game_loop::space::position::maybe_position(world, object_id) {
+        crate::game_loop::space::position::set_last_server_position(
+            world, object_id, pos.x, pos.y, pos.z,
+        );
+    }
     if world
         .objects
         .get_component::<Player>(&object_id)

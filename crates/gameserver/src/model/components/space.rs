@@ -107,6 +107,16 @@ pub struct ClientPos {
     pub heading: i32,
 }
 
+/// `Player._lastServerPosition`: the last spot the server trusts the player
+/// stood at (set on teleport, keyboard steering and a door-free
+/// `ValidatePosition`). Absent is Java's `null`.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct LastServerPos {
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+}
+
 /// `Creature._cursorKeyMovement`: the player is steering with the keyboard
 /// (`MoveToward`, or `MoveToLocation` mode 0). `ValidatePosition` then adopts
 /// the client's position outright and rebroadcasts it. Cleared by a mouse

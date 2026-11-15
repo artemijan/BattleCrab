@@ -1619,3 +1619,36 @@ fn cursor_key_movement_adopts_the_validated_position() {
         "ValidateLocation goes out"
     );
 }
+
+/// `ValidatePosition`: a z outside ±20000 sends the player back to the last
+/// trusted spot, and a normal report records one (`setLastServerPosition`);
+/// with none recorded the report is simply dropped.
+#[test]
+fn an_abnormal_client_z_teleports_back_to_the_last_server_position() {
+    use crate::game_loop::space::position::handle_validate_position;
+    use crate::model::components::space::LastServerPos;
+    let (mut world, ..) = test_world();
+    let _rx = ingame_player(&mut world, 1, 4001, 0, 0, 0);
+    let report = |world: &mut crate::world::World, x: i32, z: i32| {
+        let mut w = commons::network::PacketWriter::new();
+        for v in [x, 0, z, 0, 0] {
+            w.write_i32(v);
+        }
+        handle_validate_position(world, 1, &w.into_bytes());
+    };
+    world.objects.remove_component::<LastServerPos>(&4001);
+    report(&mut world, 10, 30_000);
+    assert!(!world.objects.has_component::<LastServerPos>(&4001));
+    assert_eq!(world.objects.get_component::<Position>(&4001).unwrap().x, 0);
+
+    report(&mut world, 10, 0);
+    let last = *world.objects.get_component::<LastServerPos>(&4001).unwrap();
+    assert_eq!((last.x, last.z), (0, 0), "the pre-report server spot");
+
+    report(&mut world, 500, -30_000);
+    let p = world
+        .objects
+        .get_component::<crate::model::Player>(&4001)
+        .unwrap();
+    assert!(p.teleporting, "sent back to the last server position");
+}

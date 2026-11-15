@@ -93,6 +93,28 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
     // floor-to-head correction).
     let target_z = pkt.target_z;
 
+    // "Check for possible door logout and move over exploit": a closed door
+    // between the last trusted spot and where the player stands stops the move
+    // and puts the player back.
+    if let Some(last) = world
+        .objects
+        .get_component::<components::space::LastServerPos>(&object_id)
+        .copied()
+        && world
+            .geo
+            .doors
+            .check_doors_between(last.x, last.y, last.z, cur.x, cur.y, cur.z, false)
+    {
+        set_position_heading(world, object_id, (last.x, last.y, last.z), cur.heading);
+        broadcast::broadcast_including_self(
+            world,
+            object_id,
+            &server_packets::stop_move(object_id, last.x, last.y, last.z, cur.heading),
+        );
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+
     // Java `MoveToLocation`'s `switch (player.getTeleMode())`, armed
     // from the GM "Additional Movement Options" window (`//instant_move`,
     // `//teleto sayune|charge`). It sits here — *before* the movement-disabled
@@ -115,6 +137,13 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
         cur,
         (pkt.target_x, pkt.target_y, target_z),
     );
+}
+
+/// `Player.setLastServerPosition`.
+pub(crate) fn set_last_server_position(world: &mut World, object_id: i32, x: i32, y: i32, z: i32) {
+    world
+        .objects
+        .add_components(&object_id, components::space::LastServerPos { x, y, z });
 }
 
 /// `MoveToLocation`'s `PLAYER_MOVEMENT_BLOCK_TIME` gate: with
@@ -257,6 +286,7 @@ pub(crate) fn handle_move_toward(world: &mut World, client_id: u32, body: &[u8])
     world
         .objects
         .add_components(&object_id, components::space::CursorKeyMovement);
+    set_last_server_position(world, object_id, cur.x, cur.y, cur.z);
     let front_distance = world
         .objects
         .get_component::<components::stats::Speeds>(&object_id)
@@ -929,6 +959,21 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
         return;
     }
 
+    // "Abnormal z read from client": send the player back to the last trusted
+    // spot (nothing at all when there is none).
+    if !(-20000..=20000).contains(&pkt.z) {
+        if let Some(last) = world
+            .objects
+            .get_component::<components::space::LastServerPos>(&object_id)
+            .copied()
+        {
+            crate::game_loop::combat::death::teleport_player(
+                world, object_id, last.x, last.y, last.z,
+            );
+        }
+        return;
+    }
+
     // Field-level split borrow: `player`+`pos` (mut) + `geo`/`clients` (shared).
     let World {
         clients,
@@ -945,6 +990,7 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
         return;
     };
 
+    let (real_x, real_y) = (pos.x, pos.y);
     let dx = (pkt.x - pos.x) as f64;
     let dy = (pkt.y - pos.y) as f64;
     let dz = (pkt.z - pos.z) as f64;
@@ -992,6 +1038,9 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
     // reporting its pre-fly position, and adopting it would undo the slide the
     // server just performed — so the first such report is swallowed and only
     // clears the flag.
+    // Java's `realZ`: the server z after the reconciliation above, before the
+    // out-of-sync snap.
+    let real_z = pos.z;
     let sdx = (pkt.x - pos.x) as f64;
     let sdy = (pkt.y - pos.y) as f64;
     let sdz = (pkt.z - pos.z) as f64;
@@ -1018,6 +1067,16 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
 
     if let (Some(pkt_bytes), Some(cs)) = (correction, clients.get(&client_id)) {
         cs.send(pkt_bytes);
+    }
+
+    // "Check for possible door logout and move over exploit": a door-free hop
+    // refreshes the last trusted position.
+    if !world
+        .geo
+        .doors
+        .check_doors_between(real_x, real_y, real_z, pkt.x, pkt.y, pkt.z, false)
+    {
+        set_last_server_position(world, object_id, real_x, real_y, real_z);
     }
 
     // `isCursorKeyMovement()`: `setSyncedXYZ` (the live move is rebased, so the
