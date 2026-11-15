@@ -39,6 +39,10 @@ pub enum RequestKind {
     /// which no one will answer. `other` is 0; the `FakePlayerDeny` task
     /// clears it.
     FakePlayer,
+    /// A `TradeRequest` is on the target's screen (`onTransactionRequest`):
+    /// the requester is busy for the timeout, the target holds a
+    /// `PendingTrade`.
+    Trade,
 }
 
 /// Java `Player._surveillanceList`: the ids a player watches, at most 10, in

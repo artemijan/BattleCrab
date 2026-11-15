@@ -135,6 +135,12 @@ pub(crate) fn handle_request_timeout(world: &mut World, object_id: i32, seq: u64
     let Some(req) = take_request(world, object_id) else {
         return;
     };
+    // `getActiveRequester()` forgets an expired trade request.
+    if req.answerer && req.kind == RequestKind::Trade {
+        world
+            .objects
+            .remove_component::<crate::model::components::commerce::PendingTrade>(&object_id);
+    }
     // An answered-side timeout for a never-attached fresh party drops it
     // (Java leaks the object to GC; our map needs the explicit remove).
     if req.answerer

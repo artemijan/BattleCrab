@@ -159,7 +159,7 @@ pub(crate) fn handle_request(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
-    if world.objects.has_component::<Trade>(&from) {
+    if crate::game_loop::helpers::is_processing_transaction(world, from) {
         crate::game_loop::helpers::send_sm_to_player(
             world,
             from,
@@ -216,6 +216,15 @@ pub(crate) fn handle_request(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
     world.objects.add_components(&target, PendingTrade { from });
+    // `from.onTransactionRequest(target)`: both sides are busy until the
+    // answer or `REQUEST_TIMEOUT` (15 s).
+    crate::game_loop::party::invite::install_request(
+        world,
+        from,
+        target,
+        crate::model::components::social::RequestKind::Trade,
+        crate::game_loop::party::REQUEST_TIMEOUT_TICKS,
+    );
     let level = if crate::game_loop::helpers::is_gm(world, from) {
         0
     } else {
@@ -298,6 +307,8 @@ pub(crate) fn handle_answer(world: &mut World, client_id: u32, body: &[u8]) {
         .get_component::<PendingTrade>(&me)
         .map(|p| p.from);
     world.objects.remove_component::<PendingTrade>(&me);
+    // `partner.onTransactionResponse()`: the requester is free again.
+    crate::game_loop::party::invite::clear_linked_request(world, me);
     // No requester, or one who left: "That player is not online".
     let requester = requester.filter(|r| world.objects.has_component::<crate::model::Player>(r));
     let Some(requester) = requester else {

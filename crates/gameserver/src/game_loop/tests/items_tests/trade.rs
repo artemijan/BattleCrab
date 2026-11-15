@@ -1228,3 +1228,39 @@ fn declining_a_trade_names_the_decliner() {
         server_packets::sm_ids::C1_HAS_DENIED_YOUR_REQUEST_TO_TRADE
     ));
 }
+
+/// `onTransactionRequest`: the requester is busy for `REQUEST_TIMEOUT` (15 s),
+/// and an unanswered request expires on the target's side too.
+#[test]
+fn a_trade_request_locks_the_requester_until_it_expires() {
+    let (mut world, ..) = admin_world();
+    let mut a_rx = ingame_player_access(&mut world, 1, 9700, 0);
+    let _b_rx = ingame_player_access(&mut world, 2, 9701, 0);
+    let _c_rx = ingame_player_access(&mut world, 3, 9702, 0);
+    let req = |t: i32| {
+        let mut w = PacketWriter::new();
+        w.write_u8(cop::TRADE_REQUEST);
+        w.write_i32(t);
+        w.into_bytes()
+    };
+    on_packet(&mut world, 1, req(9701));
+    drain(&mut a_rx);
+    // A second request while the first waits: "already trading".
+    on_packet(&mut world, 1, req(9702));
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::YOU_ARE_ALREADY_TRADING_WITH_SOMEONE
+    ));
+    // After 15 s the request has lapsed on both sides.
+    advance_ticks(&mut world, 15 * 10 + 1);
+    assert!(
+        !world
+            .objects
+            .has_component::<crate::model::components::commerce::PendingTrade>(&9701)
+    );
+    on_packet(&mut world, 1, req(9702));
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::YOU_HAVE_REQUESTED_A_TRADE_WITH_C1
+    ));
+}
