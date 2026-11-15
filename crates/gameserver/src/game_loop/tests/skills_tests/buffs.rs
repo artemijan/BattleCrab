@@ -321,6 +321,40 @@ fn buff_on_other_player_lands_on_target() {
     assert_eq!(pcs(&world, 3002).p_atk, base_p_atk, "restored after expiry");
 }
 
+/// `RequestMagicSkillUse`: a non-combat transform casts only the skills the
+/// form grants (`!canUseWeaponStats() && !hasTransformSkill`); a combat form
+/// keeps its skills.
+#[test]
+fn a_non_combat_form_refuses_skills_it_did_not_grant() {
+    let (mut world, ..) = cast_test_world();
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
+    handle_action(&mut world, 1, &action_body(3002, 0));
+    drain(&mut b_rx);
+    drain(&mut a_rx);
+
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&3001)
+        .unwrap()
+        .transform_id = 165; // NON_COMBAT
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1068, false));
+    assert_eq!(
+        a_rx.try_recv().unwrap()[0],
+        server_packets::opcodes::ACTION_FAIL
+    );
+    assert!(!world.objects.has_component::<Casting>(&3001));
+
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&3001)
+        .unwrap()
+        .transform_id = 300; // COMBAT
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1068, false));
+    assert!(world.objects.has_component::<Casting>(&3001));
+}
+
 /// Bug fix: casting a beneficial (`Target`-type) skill on a monster requires
 /// Ctrl (force). Without it the cast is refused (INVALID_TARGET); with it, it
 /// proceeds.
@@ -734,27 +768,18 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
         "lands as one TRANSFORM buff (drives the expiry-based revert)"
     );
 
-    // Transforming *again* while transformed is refused by the `CanTransform`
-    // skill condition (G34 S1 — it used to be an inline block in `cast.rs`).
-    // Java's `Skill.checkCondition` sends the handler's own message **and** the
-    // generic "cannot be used due to unsuitable terms"; the inline version sent
-    // only the first, which is the behaviour change this assertion pins.
+    // Orfen is a `RIDING_MODE` form, so `RequestMagicSkillUse` refuses every
+    // skill the form did not grant with a bare `ActionFailed` before the
+    // `CanTransform` condition is ever reached.
     drain(&mut rx);
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(48103, false));
     let refused = drain(&mut rx);
     assert!(
-        has_system_message(
+        !has_system_message(
             &refused,
             server_packets::sm_ids::YOU_ALREADY_POLYMORPHED_AND_CANNOT_POLYMORPH_AGAIN
         ),
-        "already-polymorphed refusal sent"
-    );
-    assert!(
-        has_system_message(
-            &refused,
-            server_packets::sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS
-        ),
-        "…followed by the generic condition refusal, as Java sends both"
+        "the transform guard answers first, silently"
     );
     assert!(
         !world.objects.has_component::<Casting>(&5001),

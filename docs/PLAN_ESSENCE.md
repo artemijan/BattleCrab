@@ -7860,9 +7860,9 @@ timestamp [done]. All [open].
 
 **Social, trade, shops, movement.** (P1) `TradeRequest` guards [done, busy lock included,
 15 s expiry done]; (P2) `AnswerTradeRequest` [done]; (P3) `RequestPrivateStoreBuy` [done: range, instance, package, order, null list],
-package strictness; (P4) `RequestPrivateStoreSell` [done]; (P5) `SetPrivateStoreList*`
+ (P4) `RequestPrivateStoreSell` [done]; (P5) `SetPrivateStoreList*`
 guards [sell+buy: combat, NO_STORE, malformed list done; buy-side item rules open]; (P6) sit/stand around private stores [done]; (P7) `RequestMagicSkillUse`
-fall-through and `isBlockActionUseSkill`; (P8) `MoveToLocation` Z correction
+fall-through, `isBlockActionUseSkill` and the non-combat transform guard [done; no airships]; (P8) `MoveToLocation` Z correction
 and overload message [done]; (P9) movement mode / keyboard movement [mode 0
 done, `ValidatePosition` cursor-key sync done; abnormal-z teleport and door last-position open]; (P10) `AttackRequest` [gates done, the
 select-then-attack deviation kept]; (P11) join-pledge busy message [done]; (P12) restart point type 5 and the

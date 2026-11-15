@@ -226,6 +226,15 @@ impl TransformData {
         }
     }
 
+    /// Test hook: let a form grant `skill_id` (to both genders).
+    #[cfg(test)]
+    pub(crate) fn grant_skill(&mut self, id: i32, skill_id: i32) {
+        if let Some(t) = self.by_id.get_mut(&id) {
+            t.male.skills.push((skill_id, 1));
+            t.female.skills.push((skill_id, 1));
+        }
+    }
+
     pub fn get(&self, id: i32) -> Option<&Transform> {
         self.by_id.get(&id)
     }

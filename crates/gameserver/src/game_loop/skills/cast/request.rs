@@ -36,16 +36,45 @@ pub(crate) fn handle_request_magic_skill_use(world: &mut World, client_id: u32, 
     // original's id, which a `ReplaceSkillBySkill` redirects.
     let magic_id =
         crate::game_loop::skills::replace::replacement_skill(world, object_id, pkt.magic_id);
-    // `skill.isBlockActionUseSkill()`: not usable from the action bar.
-    if let Some(level) = known_skill_level(world, object_id, magic_id)
-        && world
-            .data
-            .skill_data
-            .get(magic_id, level)
-            .is_some_and(|s| s.block_action_use_skill)
+    // The hair accessory set and the subclass-change skills (1566-1569) are
+    // used at level 1 without being known; the guards below apply to them too.
+    let level = known_skill_level(world, object_id, magic_id)
+        .or((magic_id == 17192 || (magic_id > 1565 && magic_id < 1570)).then_some(1));
+    if let Some(level) = level
+        && let Some(skill) = world.data.skill_data.get(magic_id, level)
     {
-        helpers::send_action_failed(world, client_id);
-        return;
+        // `skill.isBlockActionUseSkill()`: not usable from the action bar.
+        if skill.block_action_use_skill {
+            helpers::send_action_failed(world, client_id);
+            return;
+        }
+        // `transform != null && !transform.canUseWeaponStats() &&
+        // !player.hasTransformSkill(skill)`: a non-combat form casts only the
+        // skills the form grants. (No airships on this dist.)
+        let refused = helpers::player(world, object_id)
+            .filter(|p| p.transform_id != 0)
+            .and_then(|p| {
+                world
+                    .data
+                    .transforms
+                    .get(p.transform_id)
+                    .map(|tf| (tf, p.is_female))
+            })
+            .is_some_and(|(tf, female)| {
+                !matches!(
+                    tf.kind,
+                    crate::data::transform_data::TransformKind::Combat
+                        | crate::data::transform_data::TransformKind::ModeChange
+                ) && !tf
+                    .template(female)
+                    .skills
+                    .iter()
+                    .any(|(id, _)| *id == magic_id)
+            });
+        if refused {
+            helpers::send_action_failed(world, client_id);
+            return;
+        }
     }
     use_magic(
         world,
