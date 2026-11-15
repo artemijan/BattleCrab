@@ -296,21 +296,14 @@ pub(crate) fn open_buyer_view(world: &mut World, client_id: u32, buyer: i32, sel
 /// `RequestPrivateStoreBuy` (0x83): a customer buys items from `seller`'s store —
 /// items move seller→buyer, adena buyer→seller. The store closes when emptied.
 pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(pkt) = cp::commerce::PrivateStoreItemList::read_buy(body) else {
-        return;
-    };
     let Some(buyer) = player_of(world, client_id) else {
         return;
     };
-    if !crate::game_loop::helpers::allow_transaction(world, buyer) {
-        crate::game_loop::helpers::send_message_to_player(
-            world,
-            buyer,
-            "Transactions are disabled for your Access Level.",
-        );
+    let Some(pkt) = cp::commerce::PrivateStoreItemList::read_buy(body) else {
+        // `_items == null`.
         send_to_client(world, client_id, sp::action_failed());
         return;
-    }
+    };
     // Java `RequestPrivateStoreBuy`: a cursed wielder can't buy from a store.
     if crate::game_loop::items::cursed_weapon::is_cursed(world, buyer) {
         return;
@@ -335,6 +328,15 @@ pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
             .get_component::<crate::model::Player>(&seller)
             .is_some_and(|p| is_sell_store(p.store_type))
     {
+        return;
+    }
+    if !crate::game_loop::helpers::allow_transaction(world, buyer) {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            buyer,
+            "Transactions are disabled for your Access Level.",
+        );
+        send_to_client(world, client_id, sp::action_failed());
         return;
     }
     let packaged = world

@@ -7859,7 +7859,7 @@ perfect block; (S10) `ManaHeal` FACEOFF [done]; (S11) reuse 10..1000 ms is no
 timestamp [done]. All [open].
 
 **Social, trade, shops, movement.** (P1) `TradeRequest` guards [done, busy lock included,
-15 s expiry done]; (P2) `AnswerTradeRequest` [done]; (P3) `RequestPrivateStoreBuy` range, instance, weight,
+15 s expiry done]; (P2) `AnswerTradeRequest` [done]; (P3) `RequestPrivateStoreBuy` [done: range, instance, package, order, null list],
 package strictness; (P4) `RequestPrivateStoreSell` [instance gate done]; (P5) `SetPrivateStoreList*`
 guards [sell+buy: combat, NO_STORE, malformed list done; buy-side item rules open]; (P6) sit/stand around private stores [done]; (P7) `RequestMagicSkillUse`
 fall-through and `isBlockActionUseSkill`; (P8) `MoveToLocation` Z correction
