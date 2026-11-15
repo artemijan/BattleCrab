@@ -974,21 +974,14 @@ pub(crate) fn open_seller_view(world: &mut World, client_id: u32, viewer: i32, o
 /// the owner's adena. Items customer → owner, adena owner → customer; the
 /// store closes once every line is filled.
 pub(crate) fn handle_store_sell(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(pkt) = cp::commerce::PrivateStoreItemList::read_store_sell(body) else {
-        return;
-    };
     let Some(seller) = player_of(world, client_id) else {
         return;
     };
-    if !crate::game_loop::helpers::allow_transaction(world, seller) {
-        crate::game_loop::helpers::send_message_to_player(
-            world,
-            seller,
-            "Transactions are disabled for your Access Level.",
-        );
+    let Some(pkt) = cp::commerce::PrivateStoreItemList::read_store_sell(body) else {
+        // `_items == null`.
         send_to_client(world, client_id, sp::action_failed());
         return;
-    }
+    };
     // Java `RequestPrivateStoreSell`: nor sell into a buy-store.
     if crate::game_loop::items::cursed_weapon::is_cursed(world, seller) {
         return;
@@ -1015,6 +1008,15 @@ pub(crate) fn handle_store_sell(world: &mut World, client_id: u32, body: &[u8]) 
         return;
     }
 
+    if !crate::game_loop::helpers::allow_transaction(world, seller) {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            seller,
+            "Transactions are disabled for your Access Level.",
+        );
+        send_to_client(world, client_id, sp::action_failed());
+        return;
+    }
     // Match each offered line against a live wanted line + the seller's actual
     // holdings, and total what the owner owes.
     let mut sales: Vec<(i32, i32, i64, i64)> = Vec::new(); // (obj, item, count, price)
