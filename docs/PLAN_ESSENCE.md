@@ -7864,7 +7864,7 @@ package strictness; (P4) `RequestPrivateStoreSell` [done]; (P5) `SetPrivateStore
 guards [sell+buy: combat, NO_STORE, malformed list done; buy-side item rules open]; (P6) sit/stand around private stores [done]; (P7) `RequestMagicSkillUse`
 fall-through and `isBlockActionUseSkill`; (P8) `MoveToLocation` Z correction
 and overload message [done]; (P9) movement mode / keyboard movement [mode 0
-done, `ValidatePosition` sync open]; (P10) `AttackRequest` [gates done, the
+done, `ValidatePosition` cursor-key sync done; abnormal-z teleport and door last-position open]; (P10) `AttackRequest` [gates done, the
 select-then-attack deviation kept]; (P11) join-pledge busy message [done]; (P12) restart point type 5 and the
 feather button [done]; (P13) `Action` blocked by a pending trade request [done];
 (P14) full-party answer [N/A: 10.1 has no `pendingInvitation` flag];

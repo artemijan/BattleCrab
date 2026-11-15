@@ -36,7 +36,7 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
     if world.objects.get_component::<Player>(&object_id).is_none() {
         return;
     }
-    let Some(cur) = maybe_position(world, object_id) else {
+    let Some(mut cur) = maybe_position(world, object_id) else {
         return;
     };
     // `isOverloaded()`: no move at all, with the reason.
@@ -71,6 +71,23 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
         && !crate::game_loop::space::observation::is_observing(world, object_id)
     {
         return;
+    }
+    if pkt.movement_mode == 0 {
+        // Keyboard steering: adopt the client's origin when it is within 1000
+        // units, and remember the mode for `ValidatePosition`.
+        let dx = (pkt.origin_x - cur.x) as i64;
+        let dy = (pkt.origin_y - cur.y) as i64;
+        if dx * dx + dy * dy < 1_000_000 {
+            set_synced_xyz(world, object_id, (pkt.origin_x, pkt.origin_y, pkt.origin_z));
+            cur = maybe_position(world, object_id).unwrap_or(cur);
+        }
+        world
+            .objects
+            .add_components(&object_id, components::space::CursorKeyMovement);
+    } else {
+        world
+            .objects
+            .remove_component::<components::space::CursorKeyMovement>(&object_id);
     }
     // The destination goes through at the z the client sent (Essence 10.1 has no
     // floor-to-head correction).
@@ -237,6 +254,9 @@ pub(crate) fn handle_move_toward(world: &mut World, client_id: u32, body: &[u8])
     let Some(cur) = maybe_position(world, object_id) else {
         return;
     };
+    world
+        .objects
+        .add_components(&object_id, components::space::CursorKeyMovement);
     let front_distance = world
         .objects
         .get_component::<components::stats::Speeds>(&object_id)
@@ -1000,6 +1020,21 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
         cs.send(pkt_bytes);
     }
 
+    // `isCursorKeyMovement()`: `setSyncedXYZ` (the live move is rebased, so the
+    // next tick does not snap back) and a `ValidateLocation` broadcast.
+    if world
+        .objects
+        .has_component::<components::space::CursorKeyMovement>(&object_id)
+    {
+        set_synced_xyz(world, object_id, (pkt.x, pkt.y, pkt.z));
+        if let Some(p) = maybe_position(world, object_id) {
+            broadcast::broadcast_including_self(
+                world,
+                object_id,
+                &server_packets::validate_location(object_id, p.x, p.y, p.z, p.heading),
+            );
+        }
+    }
     // The out-of-sync snap above may have moved the player across a region
     // boundary (Java `setXYZ` → `updateWorldRegion`), and Java's
     // `ValidatePosition` ends with `player.revalidateZone(false)`.
@@ -1194,6 +1229,31 @@ pub(crate) fn set_position(world: &mut World, object_id: i32, (x, y, z): (i32, i
         p.x = x;
         p.y = y;
         p.z = z;
+    }
+}
+
+/// Java `setSyncedXYZ`: place the creature and, when it is mid-move, rebase the
+/// move on the new spot (start there, same speed, remaining distance), so the
+/// next movement tick continues from here instead of the stale interpolation.
+pub(crate) fn set_synced_xyz(world: &mut World, object_id: i32, (x, y, z): (i32, i32, i32)) {
+    set_position(world, object_id, (x, y, z));
+    let now = world.tick;
+    if let Some(m) = world
+        .objects
+        .get_component_mut::<components::space::Movement>(&object_id)
+    {
+        let m = &mut m.0;
+        let full = (((m.dest_x - m.start_x) as f64).powi(2)
+            + ((m.dest_y - m.start_y) as f64).powi(2))
+        .sqrt();
+        let left = (((m.dest_x - x) as f64).powi(2) + ((m.dest_y - y) as f64).powi(2)).sqrt();
+        if full > 0.0 {
+            m.total_ticks = ((m.total_ticks as f64 * left / full).round() as u64).max(1);
+        }
+        m.start_x = x;
+        m.start_y = y;
+        m.start_z = z;
+        m.start_tick = now;
     }
 }
 

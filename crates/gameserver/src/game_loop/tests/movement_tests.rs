@@ -1588,3 +1588,34 @@ fn a_slide_survives_the_clients_stale_position_report() {
         "ordinary out-of-sync handling is back"
     );
 }
+
+/// `isCursorKeyMovement()`: after a `MoveToward`, `ValidatePosition` adopts the
+/// client's position outright (rebasing the live move) and rebroadcasts it.
+#[test]
+fn cursor_key_movement_adopts_the_validated_position() {
+    use crate::game_loop::space::position::{handle_move_toward, handle_validate_position};
+    let (mut world, ..) = test_world();
+    let mut rx = ingame_player(&mut world, 1, 4001, 0, 0, 0);
+    {
+        let sp = world.objects.get_component_mut::<Speeds>(&4001).unwrap();
+        sp.run_spd = 100.0;
+        sp.running = true;
+    }
+    handle_move_toward(&mut world, 1, &0i32.to_le_bytes());
+    drain(&mut rx);
+    let mut w = commons::network::PacketWriter::new();
+    for v in [60, 5, 0, 0, 0] {
+        w.write_i32(v);
+    }
+    handle_validate_position(&mut world, 1, &w.into_bytes());
+    let pos = world.objects.get_component::<Position>(&4001).unwrap();
+    assert_eq!((pos.x, pos.y), (60, 5), "the client's spot is adopted");
+    let m = world.objects.get_component::<Movement>(&4001).unwrap();
+    assert_eq!((m.0.start_x, m.0.start_y), (60, 5), "the move is rebased");
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::VALIDATE_LOCATION),
+        "ValidateLocation goes out"
+    );
+}

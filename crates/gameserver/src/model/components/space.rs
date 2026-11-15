@@ -107,6 +107,13 @@ pub struct ClientPos {
     pub heading: i32,
 }
 
+/// `Creature._cursorKeyMovement`: the player is steering with the keyboard
+/// (`MoveToward`, or `MoveToLocation` mode 0). `ValidatePosition` then adopts
+/// the client's position outright and rebroadcasts it. Cleared by a mouse
+/// click (`MoveToLocation` mode 1).
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct CursorKeyMovement;
+
 /// `AbstractAI.isFollowing()` — an attack-follow toward `target_object_id` is
 /// registered (Java: the actor sits in `CreatureFollowTaskManager`'s
 /// `ATTACK_FOLLOW_CREATURES` map, put there by `startFollow`, taken out by
