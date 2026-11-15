@@ -368,6 +368,8 @@ pub(crate) fn build_skill(
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
             // Java `set.getBoolean("removedOnDamage", false)` — same loose
             // compare as above, the dist writes `true` and `True` both.
+            block_action_use_skill: value_at(values, "blockActionUseSkill", level)
+                .is_some_and(|v| v.eq_ignore_ascii_case("true")),
             removed_on_damage: value_at(values, "removedOnDamage", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
             effects: skill_effects,

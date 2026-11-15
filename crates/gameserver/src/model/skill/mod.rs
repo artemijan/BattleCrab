@@ -233,6 +233,9 @@ pub struct Skill {
     /// `FORCE_MEDITATION` and a few transforms. Without it a slept player stays
     /// action-blocked while the mob beats on them.
     pub removed_on_damage: bool,
+    /// `<blockActionUseSkill>`: the skill cannot be used from the action bar
+    /// (`RequestMagicSkillUse` answers ActionFailed).
+    pub block_action_use_skill: bool,
     pub effects: Vec<SkillEffect>,
     /// Java `SkillOperateType.isSelfContinuous()` — true for `A3` alone.
     /// Read only by [`active_buff::ActiveBuff::displayed`]; the effects themselves behave
@@ -519,6 +522,7 @@ impl Default for Skill {
             irreplaceable_buff: false,
             can_cast_while_disabled: false,
             removed_on_damage: false,
+            block_action_use_skill: false,
             effects: Vec::new(),
             self_continuous: false,
             synergy: false,

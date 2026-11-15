@@ -36,6 +36,17 @@ pub(crate) fn handle_request_magic_skill_use(world: &mut World, client_id: u32, 
     // original's id, which a `ReplaceSkillBySkill` redirects.
     let magic_id =
         crate::game_loop::skills::replace::replacement_skill(world, object_id, pkt.magic_id);
+    // `skill.isBlockActionUseSkill()`: not usable from the action bar.
+    if let Some(level) = known_skill_level(world, object_id, magic_id)
+        && world
+            .data
+            .skill_data
+            .get(magic_id, level)
+            .is_some_and(|s| s.block_action_use_skill)
+    {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
     use_magic(
         world,
         client_id,
@@ -173,7 +184,11 @@ pub(crate) fn use_magic_on(
     // to consult both: without the `OptionSkills` fallback an augment's active
     // skill appears on the bar (it is in the `SkillList`) and then answers
     // every click with `ActionFailed`.
-    let Some(skill_level) = known_skill_level(world, object_id, magic_id) else {
+    // Not a known skill: the hair accessory set and the subclass-change skills
+    // (1566-1569) are still used, at level 1.
+    let skill_level = known_skill_level(world, object_id, magic_id)
+        .or((magic_id == 17192 || (magic_id > 1565 && magic_id < 1570)).then_some(1));
+    let Some(skill_level) = skill_level else {
         helpers::send_action_failed(world, client_id);
         return;
     };

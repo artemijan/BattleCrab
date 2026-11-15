@@ -139,6 +139,7 @@ fn synthetic_buff(
         irreplaceable_buff: false,
         can_cast_while_disabled: false,
         removed_on_damage: false,
+        block_action_use_skill: false,
         self_effects: Vec::new(),
         pve_effects: Vec::new(),
         pvp_effects: Vec::new(),
