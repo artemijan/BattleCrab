@@ -281,8 +281,7 @@ pub(crate) fn send_current_tax(world: &World, client_id: u32) {
     helpers::send_to_client(world, client_id, packet);
 }
 
-/// Port of `clientpackets/RequestBuyItem.runImpl`, minus the karma gate and
-/// the GM bypasses. Castle tax is applied and paid into the merchant's castle
+/// Port of `clientpackets/RequestBuyItem.runImpl`, minus the GM bypasses. Castle tax is applied and paid into the merchant's castle
 /// treasury; limited stock is gated here and consumed in the delivery loop,
 /// and the weight and slot checks are Java's, quirk included (see below).
 pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &[u8]) {
@@ -292,6 +291,17 @@ pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &
     let Some(player) = world.player_oid(client_id) else {
         return;
     };
+
+    // "Alt game - Karma punishment."
+    if !world.cfg.character.alt_karma_player_can_shop
+        && world
+            .objects
+            .get_component::<crate::model::Player>(&player)
+            .is_some_and(|p| p.reputation < 0)
+    {
+        send_action_failed(world, client_id);
+        return;
+    }
 
     // The target must be a merchant within interaction distance.
     let Some(merchant_oid) = targeted_merchant(world, player) else {
@@ -754,8 +764,7 @@ pub(crate) fn refund_items_of(
 
 /// Port of `clientpackets/RequestRefundItem.runImpl` (ex 0x72): buy back items
 /// from the refund tab at the same half-reference-price. The buy-list gate is
-/// skipped like the sell path; the weight/slot capacity checks are the same
-/// G5 encumbrance deferral as `RequestBuyItem`.
+/// skipped like the sell path.
 pub(crate) fn handle_request_refund_item(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::commerce::RequestRefundItem::read(body) else {
         return;
@@ -773,19 +782,43 @@ pub(crate) fn handle_request_refund_item(world: &mut World, client_id: u32, body
     // whole request on any bad or duplicate index) and total the price.
     let refund_items = refund_items_of(world, player);
     let mut adena_cost: i64 = 0;
+    let mut weight: i64 = 0;
+    let mut slots: i64 = 0;
     for (i, &idx) in pkt.indexes.iter().enumerate() {
-        if idx < 0 || idx as usize >= refund_items.len() || pkt.indexes[..i].contains(&idx) {
-            send_action_failed(world, client_id);
+        if idx < 0 || idx as usize >= refund_items.len() {
+            crate::game_loop::moderation::punishment::illegal_action(
+                world,
+                player,
+                &format!("Warning!! Character {player} sent invalid refund index"),
+            );
+            return;
+        }
+        if pkt.indexes[..i].contains(&idx) {
+            crate::game_loop::moderation::punishment::illegal_action(
+                world,
+                player,
+                &format!("Warning!! Character {player} sent duplicate refund index"),
+            );
             return;
         }
         let inst = &refund_items[idx as usize];
-        let unit_price = world
-            .data
-            .item_data
-            .get(inst.item_id)
-            .map(|t| t.sell_price())
-            .unwrap_or(0);
+        let template = world.data.item_data.get(inst.item_id);
+        let unit_price = template.map(|t| t.sell_price()).unwrap_or(0);
         adena_cost = adena_cost.saturating_add(unit_price * inst.count);
+        weight = weight.saturating_add(inst.count * template.map_or(0, |t| i64::from(t.weight)));
+        if !template.is_some_and(|t| t.is_stackable) {
+            slots += inst.count;
+        } else if inventory::count_of(world, player, inst.item_id) == 0 {
+            slots += 1;
+        }
+    }
+    if weight < 0 || !crate::game_loop::stats::weight::validate_weight(world, player, weight) {
+        send_sm_and_action_failed(world, client_id, sm_ids::WEIGHT_LIMIT_IS_EXCEEDED, &[]);
+        return;
+    }
+    if !crate::game_loop::stats::weight::validate_capacity(world, player, slots) {
+        send_sm_and_action_failed(world, client_id, sm_ids::YOUR_INVENTORY_IS_FULL, &[]);
+        return;
     }
 
     let held_adena = world

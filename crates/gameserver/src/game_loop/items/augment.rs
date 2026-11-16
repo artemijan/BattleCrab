@@ -329,16 +329,6 @@ pub(crate) fn handle_refine(world: &mut World, client_id: u32, body: &[u8]) {
     inventory::send_inventory_update(world, player, changes);
 }
 
-fn refresh_slot_if_equipped(world: &mut World, player: i32, target_obj: i32, client_id: u32) {
-    if world
-        .objects
-        .get_component::<Inventory>(&player)
-        .is_some_and(|inv| inv.paperdoll_slot_of(target_obj).is_some())
-    {
-        items::refresh_worn_item(world, client_id, player, target_obj);
-    }
-}
-
 /// `RequestRefineCancel` (Ex 0x40): strip a weapon's augment for the adena
 /// cancel fee.
 pub(crate) fn handle_refine_cancel(world: &mut World, client_id: u32, body: &[u8]) {
@@ -352,13 +342,21 @@ pub(crate) fn handle_refine_cancel(world: &mut World, client_id: u32, body: &[u8
     let fail =
         |world: &mut World| send_to_client(world, client_id, sp::ex_variation_cancel_result(false));
 
-    let (Some(target_item_id), Some(mineral_id)) = (
-        inventory::item_id_of(world, player, target_obj),
-        world
-            .objects
-            .get_component::<Inventory>(&player)
-            .and_then(|inv| inv.augment_mineral(target_obj)),
-    ) else {
+    let Some(target_item_id) = inventory::item_id_of(world, player, target_obj) else {
+        fail(world);
+        return;
+    };
+    // "Cannot remove augmentation from a not augmented item."
+    let Some(mineral_id) = world
+        .objects
+        .get_component::<Inventory>(&player)
+        .and_then(|inv| inv.augment_mineral(target_obj))
+    else {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sp::sm_ids::AUGMENTATION_REMOVAL_ONLY_ON_AN_AUGMENTED_ITEM,
+        );
         fail(world);
         return;
     };
@@ -366,26 +364,47 @@ pub(crate) fn handle_refine_cancel(world: &mut World, client_id: u32, body: &[u8
         fail(world);
         return;
     };
-    if price < 0
-        || !world
-            .objects
-            .get_component::<Inventory>(&player)
-            .is_some_and(|inv| inv.count_of(ADENA_ID) >= price)
-    {
+    if price < 0 {
         fail(world);
         return;
+    }
+    // `reduceAdena(FEE, price, item, true)`: the fee is charged (and reported)
+    // before anything else is touched.
+    let held = world
+        .objects
+        .get_component::<Inventory>(&player)
+        .map_or(0, |inv| inv.count_of(ADENA_ID));
+    if held < price
+        || (price > 0 && !inventory::take_items(world, client_id, player, ADENA_ID, price))
+    {
+        fail(world);
+        send_sm_bare_to_client(world, client_id, sp::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA);
+        return;
+    }
+    // "unequip item": an augmented item that is worn comes off first.
+    let worn_part = world
+        .objects
+        .get_component::<Inventory>(&player)
+        .and_then(|inv| inv.paperdoll_slot_of(target_obj))
+        .and_then(crate::model::inventory::PaperdollSlot::from_index)
+        .map(Inventory::body_part_of_slot);
+    if let Some(part) = worn_part {
+        let changed = world
+            .objects
+            .get_component_mut::<Inventory>(&player)
+            .map(|inv| inv.unequip_body_part(part))
+            .unwrap_or_default();
+        items::finish_equip_change(world, client_id, player, &changed);
     }
     // Java `Item.setAugmentation(null)` removes the bonuses first — read the
     // option ids off the item *before* they are wiped, or nothing is removed
     // and the modifiers linger on an item that is no longer augmented.
     options::remove_item_options(world, player, target_obj);
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
-        inv.remove_item(ADENA_ID, price);
         inv.remove_augmentation(target_obj);
     }
     send_to_client(world, client_id, sp::ex_variation_cancel_result(true));
     inventory::send_inventory_item_list(world, player);
-    refresh_slot_if_equipped(world, player, target_obj, client_id);
 }
 
 /// `RequestConfirmTargetItem` (ex 0x26): the player dropped a weapon into the

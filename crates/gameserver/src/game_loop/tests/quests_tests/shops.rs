@@ -207,9 +207,10 @@ fn sell_list_hides_unsellable_and_refund_round_trips() {
     assert_eq!(refund, vec![(9002, 1, 0, 100)], "sword re-indexed at 0");
 
     // A bad slot refuses the whole request (Java: illegal-action punish).
+    // Java sends no packet for it, only the punishment.
     shop::handle_request_refund_item(&mut world, 1, &refund_body(3, &[5]));
     assert!(
-        drain(&mut rx)
+        !drain(&mut rx)
             .iter()
             .any(|p| p[0] == server_packets::opcodes::ACTION_FAIL)
     );

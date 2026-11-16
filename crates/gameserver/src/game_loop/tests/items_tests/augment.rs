@@ -158,6 +158,20 @@ fn augment_make_and_cancel() {
         400_000 - 100_000,
         "adena cancel fee charged"
     );
+
+    // Cancelling an item that is no longer augmented says so, besides failing.
+    drain(&mut rx);
+    let mut again = PacketWriter::new();
+    again.write_i32(weapon);
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(cp::ex_opcodes::REQUEST_REFINE_CANCEL, &again.into_bytes()),
+    );
+    assert!(
+        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::AUGMENTATION_REMOVAL_ONLY_ON_AN_AUGMENTED_ITEM)
+    );
 }
 
 /// **An augmented weapon's options pump the wearer's stats while it is worn.**

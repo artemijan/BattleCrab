@@ -789,3 +789,36 @@ fn crafting_critical_doubles_a_single_equipable() {
     let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
     assert_eq!(inv.count_of(PRODUCT), 2, "the critical doubled it");
 }
+
+/// `RequestRecipeShopManageQuit` closes the workshop **and stands the owner
+/// up** (`setPrivateStoreType(NONE); broadcastUserInfo(); standUp();`).
+#[test]
+fn closing_the_workshop_stands_the_owner_up() {
+    let (mut world, ..) = cast_test_world();
+    install_fixtures(&mut world);
+    let _m_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    learn_skill(&mut world, 3001, 172);
+    world
+        .objects
+        .get_component_mut::<RecipeBook>(&3001)
+        .unwrap()
+        .dwarven
+        .push(RECIPE_LIST);
+    crafting::handle_list_set(
+        &mut world,
+        1,
+        vec![cp::commerce::ManufactureLine {
+            recipe_id: RECIPE_LIST,
+            cost: 1000,
+        }],
+    );
+    assert!(crate::game_loop::character::sit_stand::is_sitting(
+        &world, 3001
+    ));
+    advance_ticks(&mut world, 30);
+    crafting::handle_manage_quit(&mut world, 1);
+    advance_ticks(&mut world, 30); // the stand-up animation
+    assert!(!crate::game_loop::character::sit_stand::is_sitting(
+        &world, 3001
+    ));
+}

@@ -18,7 +18,7 @@ use crate::data::item_data::ADENA_ID;
 use crate::data::recipe_data::RecipeList;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{
-    is_dead, player_name_or_empty, player_of, send_to_client, send_to_player,
+    is_dead, player_name_or_empty, player_of, send_action_failed, send_to_client, send_to_player,
 };
 use crate::game_loop::net::broadcast;
 use crate::model::components;
@@ -337,13 +337,20 @@ pub(crate) fn open_manage(world: &mut World, client_id: u32, dwarven: bool) {
     let Some(oid) = player_of(world, client_id) else {
         return;
     };
-    if is_dead(world, oid) {
+    // "Player shouldn't be able to set stores if he/she is alike dead (dead or
+    // fake death)."
+    if crate::game_loop::helpers::is_alike_dead(world, oid) {
+        send_action_failed(world, client_id);
         return;
     }
-    // Leaving a different store type when opening the manage window.
+    // Leaving a different store type when opening the manage window: the store
+    // closes and a seated owner stands up.
     if store_type(world, oid) != 0 {
         set_store_type(world, oid, 0);
         crate::game_loop::character::player_info::broadcast_user_info(world, oid);
+        if crate::game_loop::character::sit_stand::is_sitting(world, oid) {
+            crate::game_loop::character::sit_stand::stand_up(world, oid);
+        }
     }
     // `_isDwarven && hasDwarvenCraft()` selects the book.
     let is_dwarven = dwarven && craft_skill_level(world, oid, true) >= 1;
@@ -403,6 +410,7 @@ pub(crate) fn handle_list_set(
         || crate::game_loop::combat::duel::is_in_duel(world, oid)
     {
         send_to_client(world, client_id, sp::system_message_with(sm_ids::WHILE_YOU_ARE_ENGAGED_IN_COMBAT_YOU_CANNOT_OPERATE_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP, &[]));
+        send_action_failed(world, client_id);
         return;
     }
     // `isInsideZone(ZoneId.NO_STORE)` — a workshop is a store like any other.
@@ -410,8 +418,9 @@ pub(crate) fn handle_list_set(
         send_to_client(
             world,
             client_id,
-            sp::system_message_with(sm_ids::YOU_CANNOT_OPEN_A_PRIVATE_STORE_HERE, &[]),
+            sp::system_message_with(sm_ids::YOU_CANNOT_OPEN_A_PRIVATE_WORKSHOP_HERE, &[]),
         );
+        send_action_failed(world, client_id);
         return;
     }
 
@@ -428,6 +437,17 @@ pub(crate) fn handle_list_set(
                 world,
                 oid,
                 &format!("Player {oid} tried to set recipe which he dont have."),
+            );
+            return;
+        }
+        // `i.getCost() > MAX_ADENA` punishes and aborts.
+        if line.cost > 99_900_000_000 {
+            crate::game_loop::moderation::punishment::illegal_action(
+                world,
+                oid,
+                &format!(
+                    "Player {oid} tried to set price more than 99900000000 adena in Private Manufacture."
+                ),
             );
             return;
         }
@@ -477,6 +497,8 @@ pub(crate) fn handle_manage_quit(world: &mut World, client_id: u32) {
     broadcast::broadcast_including_self(world, oid, &sp::recipe_shop_msg(oid, ""));
     crate::game_loop::character::player_info::broadcast_user_info(world, oid);
     crate::game_loop::commerce::offline_trade::on_store_type_cleared(world, oid);
+    // `player.standUp()`.
+    crate::game_loop::character::sit_stand::stand_up(world, oid);
 }
 
 /// A customer clicked a manufacture-store owner (`Action`): show their list.
@@ -560,7 +582,27 @@ pub(crate) fn handle_shop_make_item(
     let Some(buyer) = player_of(world, client_id) else {
         return;
     };
-    if buyer == manufacturer || store_type(world, manufacturer) != STORE_TYPE_MANUFACTURE {
+    if buyer == manufacturer {
+        return;
+    }
+    // `player.isInStoreMode()`: the customer's own store or workshop is open.
+    if store_type(world, buyer) != 0 {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            buyer,
+            "You cannot create items while trading.",
+        );
+        return;
+    }
+    if store_type(world, manufacturer) != STORE_TYPE_MANUFACTURE {
+        return;
+    }
+    if is_crafting(world, buyer) || is_crafting(world, manufacturer) {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            buyer,
+            "You are currently in Craft Mode.",
+        );
         return;
     }
     // `Util.checkIfInRange(150, player, manufacturer, true)`.
