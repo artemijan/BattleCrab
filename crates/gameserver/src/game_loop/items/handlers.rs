@@ -248,8 +248,8 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
     use_equipable_item(world, client_id, object_id, pkt.object_id);
 }
 
-/// Port of `clientpackets/RequestUnEquipItem.runImpl` (the mid-attack /
-/// mid-cast guards are still skipped).
+/// Port of `clientpackets/RequestUnEquipItem.runImpl`. (`isForceEquip` is on no
+/// weapon of this dist.)
 ///
 /// The client sends a paperdoll index, which Java turns into a body part
 /// (`BodyPart.fromPaperdollSlot`) and then back into that part's own slot. A
@@ -284,6 +284,24 @@ pub(crate) fn handle_request_un_equip_item(world: &mut World, client_id: u32, bo
     let Some(worn_item_id) = worn else {
         return;
     };
+    // "The English system message say weapon, but it's applied to any equipped
+    // item."
+    let swinging = world
+        .objects
+        .get_component::<crate::model::components::combat::AttackState>(&object_id)
+        .is_some_and(|st| st.attack_end_tick > world.tick);
+    if swinging
+        || world
+            .objects
+            .has_component::<crate::model::components::combat::Casting>(&object_id)
+    {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_CANNOT_EQUIP_ITEMS_WHEN_USING_SKILLS,
+        );
+        return;
+    }
     // "Arrows and bolts." stay in the left hand.
     if body_part == crate::data::item_data::SLOT_L_HAND
         && world
@@ -303,6 +321,12 @@ pub(crate) fn handle_request_un_equip_item(world: &mut World, client_id: u32, bo
             .objects
             .get_component::<crate::model::Player>(&object_id)
             .is_some_and(|p| p.cursed_weapon_equipped_id != 0 || p.combat_flag_equipped)
+    {
+        return;
+    }
+    // "Prevent player from unequipping items in special conditions."
+    if crate::game_loop::abnormal::is_blocked_from_actions(world, object_id)
+        || crate::game_loop::helpers::is_alike_dead(world, object_id)
     {
         return;
     }

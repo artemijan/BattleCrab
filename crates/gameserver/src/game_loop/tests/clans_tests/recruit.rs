@@ -376,6 +376,9 @@ fn recruit_reject_and_draft_list_lifecycle() {
     );
 
     // Draft list: apply, search finds it, remove locks re-entry for 5 minutes.
+    // As written in Java only a clan *leader* gets past the first check, so the
+    // applicant leads a clan of their own.
+    install_clan(&mut world, 5001, &[3003]);
     clans::handle_request_pledge_draft_list_apply(&mut world, 2, &draft_list_apply_body(1, 0));
     assert!(world.recruit_waiting.contains_key(&3003));
     assert!(

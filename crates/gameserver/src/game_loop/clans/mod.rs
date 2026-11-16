@@ -201,20 +201,18 @@ pub(crate) fn handle_create_pledge(world: &mut World, client_id: u32, body: &[u8
 /// already gone to the leader). Admin `//pledge create` bypasses the recreate
 /// cooldown the same way Java does — by zeroing the target's expiry field
 /// *before* calling this (and restoring it on failure), not via a flag here.
+/// Java `StringUtil.isAlphaNumeric`: non-empty, every char a letter or digit.
+pub(crate) fn is_alphanumeric_name(name: &str) -> bool {
+    !name.is_empty() && name.chars().all(char::is_alphanumeric)
+}
+
 pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Option<i32> {
     let leader_client = client_for_player(world, leader_oid)?;
     let name = name.to_string();
 
     // --- ClanTable.createClan guards, in order ---
     let p = world.objects.get_component::<Player>(&leader_oid)?;
-    if p.level < 10 {
-        helpers::send_sm_bare_to_client(
-            world,
-            leader_client,
-            sm_ids::YOU_DO_NOT_MEET_THE_CRITERIA_IN_ORDER_TO_CREATE_A_CLAN,
-        );
-        return None;
-    }
+    // Java's `player.getLevel() < 10` gate is commented out in `createClan`.
     if p.clan_id != 0 {
         helpers::send_sm_bare_to_client(
             world,
@@ -231,11 +229,12 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
         );
         return None;
     }
-    if !name.chars().all(|c| c.is_ascii_alphanumeric()) || name.len() < 2 {
+    // `StringUtil.isAlphaNumeric` is `Character.isLetterOrDigit` per char.
+    if !is_alphanumeric_name(&name) || name.chars().count() < 2 {
         helpers::send_sm_bare_to_client(world, leader_client, sm_ids::CLAN_NAME_IS_INVALID);
         return None;
     }
-    if name.len() > 16 {
+    if name.chars().count() > 16 {
         helpers::send_sm_bare_to_client(
             world,
             leader_client,

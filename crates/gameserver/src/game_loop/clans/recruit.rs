@@ -704,7 +704,14 @@ pub(crate) fn handle_request_pledge_draft_list_apply(
     let Some(p) = world.objects.get_component::<Player>(&player) else {
         return;
     };
-    if p.clan_id != 0 {
+    // `(clan == null) || (clan.getLeader().getObjectId() != player.getObjectId())`
+    // — as written, only a clan leader gets past this to the waiting list.
+    if p.clan_id == 0
+        || world
+            .clans
+            .get(&p.clan_id)
+            .is_none_or(|c| c.leader_id != player)
+    {
         send_sm_with(
             world,
             player,

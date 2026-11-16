@@ -36,7 +36,8 @@ pub(crate) fn handle_request_party_loot_modification(
     let Some(party) = world.parties.get(&party_id) else {
         return;
     };
-    if !party.is_leader(player) || party.loot_change.is_some() {
+    // `(partyDistributionType == party.getDistributionType())` is a no-op too.
+    if !party.is_leader(player) || party.distribution == rule || party.loot_change.is_some() {
         return;
     }
     let seq = world.next_request_seq();

@@ -1365,3 +1365,28 @@ fn boot_skips_a_template_that_is_off_by_default() {
     assert_eq!(world.npcs_with_id(90311).len(), 1);
     assert!(world.npcs_with_id(90312).is_empty());
 }
+
+/// `RequestTargetCanceld` while a taunt locks the target: "Failed to remove
+/// enmity", and the target (and any cast) is left alone.
+#[test]
+fn target_cancel_is_refused_while_the_target_is_locked() {
+    let (mut world, ..) = test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
+    handle_action(&mut world, 1, &action_body(NPC_OID, 0));
+    world.objects.add_components(
+        &3001,
+        crate::model::components::combat::LockedTarget(NPC_OID),
+    );
+    drain(&mut a_rx);
+    handle_request_target_canceld(&mut world, 1, &target_canceld_body(true));
+    assert_eq!(
+        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
+        Some(NPC_OID),
+        "the target stays"
+    );
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::FAILED_TO_REMOVE_ENMITY)
+    );
+}

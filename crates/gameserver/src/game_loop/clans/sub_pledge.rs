@@ -20,7 +20,7 @@ use crate::world::World;
 /// the retail regex itself is not ported — same simplification `create_clan`
 /// makes).
 fn valid_pledge_name(name: &str) -> bool {
-    name.chars().all(|c| c.is_ascii_alphanumeric()) && (2..=16).contains(&name.len())
+    super::is_alphanumeric_name(name) && (2..=16).contains(&name.chars().count())
 }
 
 /// `VillageMaster.createSubPledge`: the shared academy/royal-guard/knight

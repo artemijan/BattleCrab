@@ -555,8 +555,8 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
 /// Port of `clientpackets/RequestTargetCanceld.runImpl`: clear a queued
 /// skill (`setQueuedSkill(null, …)`), abort an in-flight cast (Java
 /// `abortAllSkillCasters`, regardless of the `targetLost` flag), then clear
-/// the target if `targetLost`. The locked-target/air-ship guards are
-/// features that don't exist yet.
+/// the target if `targetLost`. A locked target (taunt) refuses first; the
+/// air-ship broadcast has no carrier here.
 ///
 /// The client sends this packet on a plain target *switch* too, not just
 /// Esc — Java's handler never touches the AI intention, so a walk-to-cast
@@ -572,6 +572,18 @@ pub(crate) fn handle_request_target_canceld(world: &mut World, client_id: u32, b
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
+    // `isLockedTarget()` (a taunt holds the target): "Failed to remove enmity."
+    if world
+        .objects
+        .has_component::<components::combat::LockedTarget>(&object_id)
+    {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            server_packets::sm_ids::FAILED_TO_REMOVE_ENMITY,
+        );
+        return;
+    }
     if matches!(
         world
             .objects

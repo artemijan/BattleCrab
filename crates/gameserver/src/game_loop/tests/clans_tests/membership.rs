@@ -26,21 +26,8 @@ fn clan_create_guards_and_success() {
         });
     };
 
-    // Level < 10.
-    create(&mut world, 1, "Myclan");
-    let pkts = drain(&mut a_rx);
-    assert!(
-        ids_after_opcode(&pkts, server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::YOU_DO_NOT_MEET_THE_CRITERIA_IN_ORDER_TO_CREATE_A_CLAN
-        )
-    );
-
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 10;
-
+    // Java's `ClanTable.createClan` has the level-10 gate commented out: this
+    // level-5 character is not refused for its level.
     // A space is not alphanumeric → invalid.
     create(&mut world, 1, "My clan");
     assert!(
@@ -1058,4 +1045,15 @@ fn clan_invite_by_name() {
             .iter()
             .any(|p| p[0] == server_packets::opcodes::ASK_JOIN_PLEDGE)
     );
+}
+
+/// `StringUtil.isAlphaNumeric` is `Character.isLetterOrDigit`: a Cyrillic name
+/// passes, a space or punctuation does not, and length counts characters.
+#[test]
+fn clan_names_accept_any_letters_or_digits() {
+    use crate::game_loop::clans::is_alphanumeric_name;
+    assert!(is_alphanumeric_name("Клан7"));
+    assert!(!is_alphanumeric_name("Кл ан"));
+    assert!(!is_alphanumeric_name("Cl@n"));
+    assert!(!is_alphanumeric_name(""));
 }

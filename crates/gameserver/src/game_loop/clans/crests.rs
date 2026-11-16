@@ -170,8 +170,14 @@ pub(crate) fn handle_request_set_pledge_crest(world: &mut World, client_id: u32,
     };
     let mut r = PacketReader::new(body);
     let Some(length) = r.read_i32() else { return };
+    // Java's `readImpl` stops at an oversize length but `runImpl` still runs.
     if length > 384 {
-        return; // Java's own readImpl bails before the length even reaches runImpl
+        crate::game_loop::helpers::send_sm_bare_to_player(
+            world,
+            player,
+            sm_ids::THE_FILE_FORMAT_BMP_256_COLORS_24X12_PIXELS,
+        );
+        return;
     }
     let Some(data) = read_crest_data(&mut r, length) else {
         return;
@@ -348,6 +354,11 @@ pub(crate) fn handle_request_set_ally_crest(world: &mut World, client_id: u32, b
     let mut r = PacketReader::new(body);
     let Some(length) = r.read_i32() else { return };
     if length > 192 {
+        crate::game_loop::helpers::send_sm_bare_to_player(
+            world,
+            player,
+            sm_ids::PLEASE_ADJUST_THE_IMAGE_SIZE_TO_8X12,
+        );
         return;
     }
     let Some(data) = read_crest_data(&mut r, length) else {

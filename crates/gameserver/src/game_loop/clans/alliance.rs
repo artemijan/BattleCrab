@@ -153,11 +153,11 @@ pub(crate) fn handle_create_ally(world: &mut World, client_id: u32, player_oid: 
         );
         return;
     }
-    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric()) {
+    if !super::is_alphanumeric_name(name) {
         send_sm(world, client_id, sm_ids::INCORRECT_ALLIANCE_NAME);
         return;
     }
-    if name.len() > 16 || name.len() < 2 {
+    if name.chars().count() > 16 || name.chars().count() < 2 {
         send_sm(
             world,
             client_id,

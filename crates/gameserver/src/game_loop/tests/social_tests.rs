@@ -544,6 +544,13 @@ fn party_loot_change_vote_and_timeout() {
     );
     assert_eq!(world.parties[&party_id].distribution, LootRule::Random);
 
+    // Proposing the rule the party already has does nothing (Java returns).
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+    on_packet(&mut world, 1, ex_packet(0x78, &int_body(1)));
+    assert!(drain(&mut a_rx).is_empty());
+    assert!(drain(&mut b_rx).is_empty());
+
     // Second proposal times out → cancelled, rule unchanged.
     on_packet(&mut world, 1, ex_packet(0x78, &int_body(3)));
     drain(&mut a_rx);
@@ -2260,4 +2267,27 @@ fn party_counts_follow_java() {
         "the declined embryo is disbanded"
     );
     assert!(world.parties.is_empty());
+}
+
+/// `RequestChangePartyLeader` from a member who is not the leader, naming a
+/// fellow member: "Only the leader of the party can transfer party leadership".
+#[test]
+fn a_non_leader_is_told_only_the_leader_can_transfer_leadership() {
+    let (mut world, ..) = test_world();
+    let _a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
+    make_party(&mut world, &[3001, 3002], LootRule::FindersKeepers);
+    drain(&mut b_rx);
+    let mut w = commons::network::PacketWriter::new();
+    w.write_string("P3001");
+    on_packet(
+        &mut world,
+        2,
+        ex_packet(cp::ex_opcodes::REQUEST_CHANGE_PARTY_LEADER, &w.into_bytes()),
+    );
+    assert!(
+        ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
+            &server_packets::sm_ids::ONLY_THE_LEADER_OF_THE_PARTY_CAN_TRANSFER_PARTY_LEADERSHIP_TO_ANOTHER_PLAYER
+        )
+    );
 }

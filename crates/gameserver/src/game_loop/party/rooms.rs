@@ -617,16 +617,12 @@ pub(crate) fn handle_oust_from_party_room(world: &mut World, client_id: u32, bod
         return;
     }
 
-    // "You cannot dismiss a party member by force" — a room leader may not
-    // kick someone who is in his own *party*; that has to go through the party
-    // UI. (Java reads `player.getParty()` twice here, so the rule never fires.)
-    let party_of = |w: &World, oid: i32| {
-        w.objects
-            .get_component::<components::social::PartyRef>(&oid)
-            .map(|components::social::PartyRef(id)| *id)
-    };
-    if let (Some(a), Some(b)) = (party_of(world, player), party_of(world, target))
-        && a == b
+    // Java reads `player.getParty()` into both `playerParty` and `memberParty`,
+    // so whenever the room leader is in any party the kick fails with "Failed to
+    // dismiss the party member", whoever the target is.
+    if world
+        .objects
+        .has_component::<components::social::PartyRef>(&player)
     {
         send_sm(
             world,

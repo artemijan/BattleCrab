@@ -1176,3 +1176,67 @@ fn a_quest_item_with_a_default_action_cannot_be_used() {
         server_packets::sm_ids::YOU_CANNOT_USE_QUEST_ITEMS
     ));
 }
+
+/// `RequestUnEquipItem` refuses mid-swing/mid-cast ("You cannot equip items
+/// when using skills") and while dead (silently).
+#[test]
+fn unequip_is_refused_mid_swing_and_while_dead() {
+    use crate::model::components::stats::StatModifiers;
+    use crate::model::inventory::PaperdollSlot;
+    use crate::model::stats::Stat;
+
+    let (mut world, ..) = test_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4800_0000..0x4800_0200;
+    let mut rx = ingame_player(&mut world, 1, 8905, 0, 0, 0);
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&8905)
+        .unwrap()
+        .entered_world = true;
+    world
+        .objects
+        .get_component_mut::<StatModifiers>(&8905)
+        .unwrap()
+        .add
+        .insert(Stat::AgathionSlots, 1.0);
+    inventory::add_inventory_item(&mut world, 8905, 48048, 1).unwrap();
+    let oid = item_oid(&world, 8905, 48048);
+    items::use_equipable_item(&mut world, 1, 8905, oid);
+    let worn = |w: &World| {
+        w.objects
+            .get_component::<Inventory>(&8905)
+            .unwrap()
+            .paperdoll_object_id(PaperdollSlot::Agathion1)
+    };
+    assert_eq!(worn(&world), oid, "sanity: it is worn");
+    drain(&mut rx);
+
+    let tick = world.tick;
+    world.objects.add_components(
+        &8905,
+        crate::model::components::combat::AttackState {
+            attack_end_tick: tick + 50,
+            stance_until_tick: tick + 100,
+            swing_seq: 0,
+        },
+    );
+    let body = (PaperdollSlot::Agathion1 as i32).to_le_bytes();
+    items::handle_request_un_equip_item(&mut world, 1, &body);
+    assert_eq!(worn(&world), oid, "mid-swing: still worn");
+    assert!(
+        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::YOU_CANNOT_EQUIP_ITEMS_WHEN_USING_SKILLS)
+    );
+    world
+        .objects
+        .remove_component::<crate::model::components::combat::AttackState>(&8905);
+
+    world
+        .objects
+        .get_component_mut::<crate::model::components::stats::Vitals>(&8905)
+        .unwrap()
+        .dead = true;
+    items::handle_request_un_equip_item(&mut world, 1, &body);
+    assert_eq!(worn(&world), oid, "dead: still worn");
+}

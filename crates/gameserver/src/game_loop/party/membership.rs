@@ -198,6 +198,20 @@ pub(crate) fn handle_request_change_party_leader(world: &mut World, client_id: u
         .get(&party_id)
         .is_some_and(|p| p.is_leader(player))
     {
+        // A member naming a fellow member is told only the leader may do it.
+        let names_a_member = world.parties.get(&party_id).is_some_and(|p| {
+            p.members
+                .iter()
+                .any(|&m| player_name_or_empty(world, m).eq_ignore_ascii_case(&name))
+        });
+        if names_a_member {
+            send_sm_to_player(
+                world,
+                player,
+                sm_ids::ONLY_THE_LEADER_OF_THE_PARTY_CAN_TRANSFER_PARTY_LEADERSHIP_TO_ANOTHER_PLAYER,
+                &[],
+            );
+        }
         return;
     }
     let target = world.parties[&party_id]
