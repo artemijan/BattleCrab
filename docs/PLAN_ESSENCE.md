@@ -23,18 +23,15 @@ deviations (ini defaults ship untouched; only infrastructure keys stay Rust-side
    geodata tests once it lands.
 2. **Salvation merge (D3).** Deliberately not done. If done: keep removed systems
    deleted, then re-run `config_boot_warnings` and `schema_parity`.
-3. **Tooling.** Add an Essence dat-schema to the vendored set; point `gen-messages`
-   at the Essence client once one is available.
-4. **E14 findings never re-verified** (the old "all open" note was stale; check
-   each against Java before touching): (C5) reflect gate `isHpBlocked`; (C9) the
-   mana-damage RNG; (S9) FatalBlow on a perfect block.
-5. **Low-priority leftovers from the packet audit:** recipe `handle_make_self`
-   store-mode message; recipe-shop-list negative-cost store close;
-   `RequestRestartPoint` `canRevive` leg; flood-protector messages.
-6. **Sub-packages not diffed** the way the 300 top-level client packets were
-   (clan dungeon, collections, pledge V3 and similar). Most were covered by the
-   E13 batches.
-7. **Quests (E12).** Open-ended by design; coverage is whatever E12/E13 reached.
+3. **Tooling.** An Essence dat-schema for the vendored set needs the Essence
+   client files and the l2clientdat schemas; `gen-messages` needs the client
+   too. Both wait for the client.
+
+Everything else is done: the E14 handler diff, the 300 top-level and the
+sub-package client-packet audits, and the quests (every Java class under
+`scripts/quests`, `ai`, `events`, `instances`, `village_master` and `custom` has
+a Rust counterpart). The three old E14 doubts were re-read: the reflect gate now
+includes `isInvul`, the mana-damage and FatalBlow paths match Java.
 
 ## Known deviations (kept on purpose)
 
@@ -50,6 +47,18 @@ deviations (ini defaults ship untouched; only infrastructure keys stay Rust-side
   position; the out-of-bounds object dispose; the warehouse deposit manager range
   (the port keeps no last-folk NPC); requester-side item extras.
 - Select-then-attack in `AttackRequest`.
+- Kept from the sub-package audit: `ExPetEquipItem`/`ExPetUnequipItem` do not
+  defer while the owner casts or attacks; `RequestFriendInvite` also refuses a
+  requester with a pending request and `RequestAnswerFriendInvite` clears the
+  request before the already-friends test (the port's request model is shared);
+  `RequestShuttleGetOn` adds an instance filter; `RequestKeyMapping` while
+  entering answers an empty layout; `RequestGetItemFromPet`'s flood refusal is
+  silent (Java says "You get items from pet too fast.").
+- `NotifyTrainingRoomEnd`'s teleport to `getLastLocation()`: nothing in Java
+  ever sets that location for the camp, so the call has no target; not ported.
+- Not diffed line by line: the `RequestCrystallizeEstimate` tail,
+  `ExMercenaryCastleWar*` builders, `RequestCompound*Try` internals,
+  `enchant/multi`.
 
 ## Not ported — no carrier on this dist
 
