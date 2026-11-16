@@ -521,6 +521,15 @@ fn a_party_duel_fights_in_an_instance_and_returns_everyone() {
     }
 
     // 2004 falls while 2003 still stands: party A wins.
+    for oid in [2001, 2002, 2003, 2004] {
+        // The test client never sends `Appearing`, which clears the flag.
+        if let Some(p) = world
+            .objects
+            .get_component_mut::<crate::model::Player>(&oid)
+        {
+            p.teleporting = false;
+        }
+    }
     let huge = world.objects.get_component::<Vitals>(&2004).unwrap().max_hp as f64 * 10.0;
     combat::apply_physical_damage(&mut world, 2001, 2004, huge, combat::DamageHit::default());
     assert_eq!(hp(&world, 2004), 1.0);

@@ -347,6 +347,11 @@ pub(crate) fn handle_make_self(world: &mut World, client_id: u32, id: i32) {
     // Java: refuse while running a store or mid-craft. Crafts finish inline, so
     // only the store guard is observable here.
     if store_type(world, oid) != 0 {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            oid,
+            "You cannot create items while trading.",
+        );
         return;
     }
     // `RecipeManager.requestMakeItem`: `(isInCombat() && !CRAFTING_IN_COMBAT) || isInDuel()`.

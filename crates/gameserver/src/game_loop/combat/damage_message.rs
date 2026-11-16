@@ -142,7 +142,8 @@ fn player_damage_message(
         );
     }
     // `(target.isHpBlocked() && !target.isNpc()) || target.isInvul()`.
-    if (is_hp_blocked(world, target) && !helpers::is_npc(world, target)) || is_invul(world, target)
+    if (crate::game_loop::abnormal::is_hp_blocked(world, target) && !helpers::is_npc(world, target))
+        || is_invul(world, target)
     {
         helpers::send_to_client(
             world,
@@ -217,7 +218,7 @@ fn summon_damage_message(
         };
         helpers::send_sm_bare_to_client(world, client_id, message);
     }
-    if is_hp_blocked(world, target) && !helpers::is_npc(world, target) {
+    if crate::game_loop::abnormal::is_hp_blocked(world, target) && !helpers::is_npc(world, target) {
         helpers::send_to_client(world, client_id, blocked_popup(world, summon, target, hit));
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED);
     } else {
@@ -261,7 +262,7 @@ fn shadow_damage_message(
     let Some(client_id) = helpers::client_for_player(world, owner) else {
         return;
     };
-    if is_hp_blocked(world, target) && !helpers::is_npc(world, target) {
+    if crate::game_loop::abnormal::is_hp_blocked(world, target) && !helpers::is_npc(world, target) {
         helpers::send_to_client(world, client_id, blocked_popup(world, shadow, target, hit));
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED);
     } else {
@@ -297,7 +298,7 @@ fn cubic_damage_message(
     let Some(client_id) = helpers::client_for_player(world, owner) else {
         return;
     };
-    if is_hp_blocked(world, target) && !helpers::is_npc(world, target) {
+    if crate::game_loop::abnormal::is_hp_blocked(world, target) && !helpers::is_npc(world, target) {
         helpers::send_to_client(world, client_id, blocked_popup(world, cubic, target, hit));
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED);
     } else {
@@ -383,11 +384,6 @@ fn send_to_creature(world: &World, oid: i32, packet: Vec<u8>) {
     if let Some(player) = player {
         helpers::send_to_player(world, player, packet);
     }
-}
-
-/// Java `Creature.isHpBlocked()`: `isInvul() || isAffected(HP_BLOCK)`.
-fn is_hp_blocked(world: &World, oid: i32) -> bool {
-    crate::game_loop::abnormal::is_hp_blocked(world, oid) || is_invul(world, oid)
 }
 
 /// Java `Creature.isInvul()`: the invul flag or a teleport in progress, and for

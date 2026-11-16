@@ -309,20 +309,22 @@ pub struct ManufactureLine {
 }
 
 /// `RequestRecipeShopListSet` (0xBB): the manufacture recipes + prices the
-/// seller set. Java: `count(int)` then `count × (id:int, cost:long)`; a
-/// negative cost aborts the whole read (Java nulls `_items`).
+/// seller set. Java: `count(int)` then `count × (id:int, cost:long)`. A bad
+/// count, a body length that is not `count × 12` or a negative cost leaves
+/// Java's `_items` null, and `runImpl` then closes the store: that is an empty
+/// list here. Only a body too short to hold the count is dropped.
 pub fn read_recipe_shop_list_set(body: &[u8]) -> Option<Vec<ManufactureLine>> {
     let mut r = PacketReader::new(body);
     let count = r.read_i32()?;
-    if !(0..=500).contains(&count) {
-        return None;
+    if !(1..=500).contains(&count) || (count as usize * 12) != body.len() - 4 {
+        return Some(Vec::new());
     }
     let mut items = Vec::with_capacity(count as usize);
     for _ in 0..count {
         let recipe_id = r.read_i32()?;
         let cost = r.read_i64()?;
         if cost < 0 {
-            return None;
+            return Some(Vec::new());
         }
         items.push(ManufactureLine { recipe_id, cost });
     }
@@ -360,6 +362,43 @@ pub fn read_recipe_shop_message_set(body: &[u8]) -> Option<String> {
 mod tests {
     use super::*;
     use commons::network::PacketWriter;
+
+    /// Java leaves `_items` null for a bad count, a length mismatch or a
+    /// negative cost, and `runImpl` then closes the store: an empty list.
+    #[test]
+    fn a_malformed_manufacture_list_reads_as_empty() {
+        let line = |w: &mut PacketWriter, cost: i64| {
+            w.write_i32(1459);
+            w.write_i64(cost);
+        };
+        let mut w = PacketWriter::new();
+        w.write_i32(1);
+        line(&mut w, 5);
+        assert_eq!(read_recipe_shop_list_set(&w.into_bytes()).unwrap().len(), 1);
+        let mut w = PacketWriter::new();
+        w.write_i32(1);
+        line(&mut w, -1);
+        assert!(
+            read_recipe_shop_list_set(&w.into_bytes())
+                .unwrap()
+                .is_empty()
+        );
+        let mut w = PacketWriter::new();
+        w.write_i32(2);
+        line(&mut w, 5);
+        assert!(
+            read_recipe_shop_list_set(&w.into_bytes())
+                .unwrap()
+                .is_empty()
+        );
+        let mut w = PacketWriter::new();
+        w.write_i32(0);
+        assert!(
+            read_recipe_shop_list_set(&w.into_bytes())
+                .unwrap()
+                .is_empty()
+        );
+    }
 
     /// Two wanted lines, the first carrying soul-crystal options: the second
     /// line still reads correctly because both ensoul arrays are consumed.

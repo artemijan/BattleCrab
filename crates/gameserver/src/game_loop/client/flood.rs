@@ -173,12 +173,7 @@ impl FloodProtectors {
 /// The protector slot guarding a plain (single-byte) opcode, or `None` if Java
 /// does not flood-protect that packet.
 ///
-/// Every row is one Java `getFloodProtectors().canX()` call site. Four Java
-/// sites have no row because the port does not dispatch the packet:
-/// `RequestCrystallizeEstimate`, `RequestCrystallizeItemCancel`,
-/// `RequestPreviewItem` (Transaction) and `RequestOneDayRewardReceive`
-/// (PlayerAction) — each unported for its own reasons, and each will need a row
-/// here when it lands.
+/// Every row is one Java `getFloodProtectors().canX()` call site.
 pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
     Some(match opcode {
         // --- Transaction (Java: 24 sites, one shared protector) -------------
@@ -190,6 +185,7 @@ pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
         | cop::REQUEST_GIVE_ITEM_TO_PET
         | cop::REQUEST_PACKAGE_SEND
         | cop::REQUEST_PRIVATE_STORE_BUY
+        | cop::REQUEST_PREVIEW_ITEM
         | cop::REQUEST_PRIVATE_STORE_SELL
         | cop::REQUEST_RECIPE_BOOK_DESTROY
         | cop::REQUEST_SELL_ITEM
@@ -232,9 +228,13 @@ pub fn action_for_ex_opcode(sub: u16) -> Option<FloodAction> {
         | exop::REQUEST_REFUND_ITEM
         | exop::REQUEST_REJECT_POST_ATTACHMENT => FloodAction::Transaction,
 
-        exop::REQUEST_EX_ENCHANT_SKILL | exop::EX_TARGET => FloodAction::PlayerAction,
+        exop::REQUEST_EX_ENCHANT_SKILL
+        | exop::EX_TARGET
+        | exop::EX_MISSION_LEVEL_JUMP_LEVEL
+        | exop::EX_ONE_DAY_RECEIVE_REWARD => FloodAction::PlayerAction,
+        exop::EX_PET_EQUIP_ITEM | exop::EX_PET_UNEQUIP_ITEM => FloodAction::UseItem,
         exop::REQUEST_INFO_ITEM_AUCTION => FloodAction::ItemAuction,
-        exop::REQUEST_SEND_POST => FloodAction::SendMail,
+        exop::REQUEST_SEND_POST | exop::EX_REQUEST_INVITE_PARTY => FloodAction::SendMail,
 
         _ => return None,
     })
