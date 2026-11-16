@@ -1335,6 +1335,8 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         shared_with_summon: true,
         stay_after_death: false,
         irreplaceable_buff: false,
+        subordination_abnormal_type: "NONE".to_owned(),
+        abnormal_instant: false,
         can_cast_while_disabled: false,
         removed_on_damage: false,
         block_action_use_skill: false,
@@ -1690,6 +1692,11 @@ fn test_buff() -> model::skill::active_buff::ActiveBuff {
         abnormal_visuals: Vec::new(),
         blocked_abnormals: Vec::new(),
         effects: Vec::new(),
+        effector: 0,
+        in_use: true,
+        subordination_abnormal_type: "NONE".to_owned(),
+        abnormal_instant: false,
+        irreplaceable: false,
     }
 }
 
@@ -2703,6 +2710,8 @@ fn passive_clan_test_skill(id: i32) -> Skill {
         shared_with_summon: true,
         stay_after_death: false,
         irreplaceable_buff: false,
+        subordination_abnormal_type: "NONE".to_owned(),
+        abnormal_instant: false,
         can_cast_while_disabled: false,
         removed_on_damage: false,
         block_action_use_skill: false,
@@ -2806,6 +2815,8 @@ fn clan_advent_test_skill() -> Skill {
         shared_with_summon: true,
         stay_after_death: false,
         irreplaceable_buff: false,
+        subordination_abnormal_type: "NONE".to_owned(),
+        abnormal_instant: false,
         can_cast_while_disabled: false,
         removed_on_damage: false,
         block_action_use_skill: false,

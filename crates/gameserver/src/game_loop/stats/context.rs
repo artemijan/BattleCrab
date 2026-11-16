@@ -86,6 +86,21 @@ impl StatCtx<'_> {
         );
     }
 
+    /// [`Player::remove_buff_entry`] — one copy of a skill that sits twice.
+    pub(crate) fn remove_entry(&mut self, skill_id: i32, index: usize) {
+        self.player.remove_buff_entry(
+            self.data,
+            self.base,
+            self.mods,
+            self.inventory,
+            self.buffs,
+            self.speeds,
+            self.combat,
+            skill_id,
+            index,
+        );
+    }
+
     /// [`Player::remove_buff`] — a no-op when the skill isn't up.
     pub(crate) fn remove(&mut self, skill_id: i32) {
         self.player.remove_buff(

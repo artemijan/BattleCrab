@@ -671,7 +671,7 @@ pub fn abnormal_status_update(
     let shown = buffs
         .0
         .iter()
-        .filter(|b| !b.passive && b.displayed && !b.is_healing_potion());
+        .filter(|b| !b.passive && b.in_use && b.displayed && !b.is_healing_potion());
     w.write_i16(shown.clone().count() as i16);
     for buff in shown {
         w.write_i32(buff.skill_id);

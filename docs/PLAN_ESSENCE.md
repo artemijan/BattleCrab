@@ -7849,7 +7849,7 @@ clan access [done]; (I12) warehouse deposit validation [done] (no manager range:
 `RequestSellItem` checks [done]; (I14) item-skills Olympiad, skill condition and disabled gates [done]; the inventory 80%
 leg has no carrier (the commission manager has no NPC on this dist); (I15) smaller handler gaps. All [open].
 
-**Skills.** (S1) `subordinationAbnormalType` and irreplaceable hidden buffs;
+**Skills.** (S1) `subordinationAbnormalType` and irreplaceable hidden buffs [done: `ActiveBuff` carries the effector and an in-use flag, hidden buffs pump nothing and return when the higher buff goes; a hidden DoT's tick chain is not suspended];
 (S2) `MagicalDamage` `repeatCount` [done]; (S1 is deferred: buff identity,
 removal and DoT ticks are keyed by skill id, so two casters' bleeds need a
 re-key first); (S3) `AbnormalShield` [done] / spheric barrier (no carrier);

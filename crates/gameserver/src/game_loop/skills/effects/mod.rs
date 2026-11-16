@@ -91,8 +91,8 @@ pub(crate) use support::{
     send_system_message_to_clan, vitality_point_up,
 };
 pub(crate) use ticks::{
-    FinishType, expire_active_buffs, expire_buffs_where, finish_buff, handle_buff_expire,
-    handle_dam_over_time_tick, handle_get_momentum_tick, schedule_get_momentum,
+    FinishType, expire_active_buffs, expire_buffs_where, expire_one_of_many, finish_buff,
+    handle_buff_expire, handle_dam_over_time_tick, handle_get_momentum_tick, schedule_get_momentum,
 };
 #[cfg(test)]
 pub(crate) use traits::pvp_pve_bonus_for_test;

@@ -57,19 +57,47 @@ impl Player {
 
         // Java `EffectList.addActive` stacking: effects with no abnormal type
         // conflict only with the same skill id; typed effects conflict with any
-        // buff of the same abnormal type.
+        // buff of the same abnormal type. Every conflicting entry is visited, in
+        // order, and a removal made on the way stays made even when a later one
+        // refuses the new buff.
+        let mut buff = buff;
         let none_type = buff.abnormal_type.is_empty() || buff.abnormal_type == "NONE";
-        let conflict = buffs.0.iter().position(|e| {
-            if none_type {
+        let mut i = 0;
+        while i < buffs.0.len() {
+            let e = &buffs.0[i];
+            let conflicts = if none_type {
                 e.skill_id == buff.skill_id
             } else {
                 e.abnormal_type == buff.abnormal_type
+            };
+            if !conflicts {
+                i += 1;
+                continue;
             }
-        });
-        if let Some(idx) = conflict {
-            // The higher (or equal) abnormal level wins; a lower one is refused.
-            if buff.abnormal_level >= buffs.0[idx].abnormal_level {
-                buffs.0.remove(idx);
+            // "Skills with subordination abnormal stack with each other, unless
+            // the caster is the same."
+            let sub = &buff.subordination_abnormal_type;
+            if sub != "NONE"
+                && !sub.is_empty()
+                && *sub == e.subordination_abnormal_type
+                && (buff.effector == 0 || e.effector == 0 || buff.effector != e.effector)
+            {
+                i += 1;
+                continue;
+            }
+            if buff.abnormal_level >= e.abnormal_level {
+                // A herb, or an irreplaceable buff being overridden by another
+                // skill, is hidden rather than removed.
+                if (buff.abnormal_instant || e.irreplaceable) && buff.skill_id != e.skill_id {
+                    buffs.0[i].in_use = false;
+                    i += 1;
+                } else {
+                    buffs.0.remove(i);
+                }
+            } else if buff.irreplaceable {
+                // The buff being added is the one hidden.
+                buff.in_use = false;
+                i += 1;
             } else {
                 return false;
             }
@@ -87,8 +115,15 @@ impl Player {
             BuffSlot::Uncapped => None,
         };
         if let Some(cap) = cap.filter(|c| *c > 0) {
-            while buffs.0.iter().filter(|b| b.slot == buff.slot).count() as i32 >= cap {
-                let Some(oldest) = buffs.0.iter().position(|b| b.slot == buff.slot) else {
+            while buffs
+                .0
+                .iter()
+                .filter(|b| b.slot == buff.slot && b.in_use)
+                .count() as i32
+                >= cap
+            {
+                let Some(oldest) = buffs.0.iter().position(|b| b.slot == buff.slot && b.in_use)
+                else {
                     break;
                 };
                 buffs.0.remove(oldest);
@@ -96,6 +131,7 @@ impl Player {
         }
 
         buffs.0.push(buff);
+        unhide_buffs(buffs);
         // A removal/override means the maps must be rebuilt from the survivors
         // (can't just fold the new one in) — same as `remove_buff`.
         self.rebuild_modifiers(data, base, mods, inventory, buffs, speeds, combat);
@@ -118,6 +154,28 @@ impl Player {
         skill_id: i32,
     ) {
         buffs.0.retain(|b| b.skill_id != skill_id);
+        unhide_buffs(buffs);
+        self.rebuild_modifiers(data, base, mods, inventory, buffs, speeds, combat);
+    }
+
+    /// Take off the single entry at `index` (which must be `skill_id`'s) and
+    /// recompute — [`Self::remove_buff`] for a skill held by two casters.
+    pub fn remove_buff_entry(
+        &self,
+        data: &GameData,
+        base: &mut BaseStats,
+        mods: &mut StatModifiers,
+        inventory: &Inventory,
+        buffs: &mut Buffs,
+        speeds: &mut Speeds,
+        combat: &mut CombatStats,
+        skill_id: i32,
+        index: usize,
+    ) {
+        if buffs.0.get(index).is_some_and(|b| b.skill_id == skill_id) {
+            buffs.0.remove(index);
+        }
+        unhide_buffs(buffs);
         self.rebuild_modifiers(data, base, mods, inventory, buffs, speeds, combat);
     }
 
@@ -141,7 +199,8 @@ impl Player {
         mods.by_position.clear();
         mods.physical_defence_types = Default::default();
         mods.magical_defence_types = Default::default();
-        let effects = || buffs.0.iter().flat_map(|b| &b.effects);
+        // `CreatureStat` folds only the buffs that are `isInUse()`.
+        let effects = || buffs.0.iter().filter(|b| b.in_use).flat_map(|b| &b.effects);
         for effect in effects().filter(|e| e.gate.is_none_or(|g| !g.is_delayed())) {
             if !effect
                 .gate
@@ -256,5 +315,41 @@ impl Player {
                 (min..=max).contains(&value)
             }
         }
+    }
+}
+
+/// The unhide pass of `EffectList.updateEffectList`: after a removal or an
+/// addition, a hidden buff comes back into use when nothing in-use of its
+/// abnormal type is left above it — walking the list in order, an in-use buff
+/// cancels the pending unhides of its type, and a hidden one queues itself if
+/// it is the first of its type or displaces a pending one of equal or lower
+/// abnormal level.
+pub(crate) fn unhide_buffs(buffs: &mut Buffs) {
+    if buffs.0.iter().all(|b| b.in_use) {
+        return;
+    }
+    let mut pending: Vec<usize> = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    for (i, b) in buffs.0.iter().enumerate() {
+        if !b.displayed || b.passive {
+            continue;
+        }
+        if b.in_use {
+            pending.retain(|&j| buffs.0[j].abnormal_type != b.abnormal_type);
+        } else {
+            let before = pending.len();
+            pending.retain(|&j| {
+                !(buffs.0[j].abnormal_type == b.abnormal_type
+                    && buffs.0[j].abnormal_level <= b.abnormal_level)
+            });
+            let displaced = pending.len() != before;
+            if !seen.contains(&b.abnormal_type) || displaced {
+                pending.push(i);
+            }
+        }
+        seen.push(b.abnormal_type.clone());
+    }
+    for i in pending {
+        buffs.0[i].in_use = true;
     }
 }

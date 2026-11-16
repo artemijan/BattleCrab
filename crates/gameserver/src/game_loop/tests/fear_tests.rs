@@ -68,6 +68,8 @@ fn fear_skill(id: i32) -> Skill {
         is_debuff: true,
         stay_after_death: false,
         irreplaceable_buff: false,
+        subordination_abnormal_type: "NONE".to_owned(),
+        abnormal_instant: false,
         effects: vec![SkillEffect::Fear { ticks: 5 }],
         ..Default::default()
     }

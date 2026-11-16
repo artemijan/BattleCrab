@@ -74,6 +74,8 @@ fn support_skill(id: i32, effects: Vec<SkillEffect>, continuous: bool) -> Skill 
         is_debuff: false,
         stay_after_death: false,
         irreplaceable_buff: false,
+        subordination_abnormal_type: "NONE".to_owned(),
+        abnormal_instant: false,
         effects,
         ..Default::default()
     }

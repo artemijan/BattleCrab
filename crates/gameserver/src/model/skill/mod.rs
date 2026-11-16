@@ -221,6 +221,12 @@ pub struct Skill {
     /// `<irreplaceableBuff>` on its own (it is also folded into
     /// `stay_after_death`): a buff that cannot be stolen or cancelled away.
     pub irreplaceable_buff: bool,
+    /// Java `Skill.getSubordinationAbnormalType()` (`"NONE"` when unset): two
+    /// skills sharing one stack with each other unless the same caster cast both.
+    pub subordination_abnormal_type: String,
+    /// Java `Skill.isAbnormalInstant()` (`<abnormalInstant>`, herbs): landing
+    /// over a lower buff hides it instead of removing it.
+    pub abnormal_instant: bool,
     /// Java `Skill.canCastWhileDisabled()` (`<canCastWhileDisabled>`, default
     /// false) — `isSkillDisabled` skips its `isAllSkillsDisabled()` leg for
     /// such a skill, so a stun does not stop it.
@@ -520,6 +526,8 @@ impl Default for Skill {
             shared_with_summon: true,
             stay_after_death: false,
             irreplaceable_buff: false,
+            subordination_abnormal_type: "NONE".to_owned(),
+            abnormal_instant: false,
             can_cast_while_disabled: false,
             removed_on_damage: false,
             block_action_use_skill: false,

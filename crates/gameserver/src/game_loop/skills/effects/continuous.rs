@@ -528,6 +528,11 @@ pub(crate) fn apply_continuous_effects(
         blocked_abnormals: [skill.blocked_abnormals(), pulsed_abnormals].concat(),
         abnormal_visuals: skill.abnormal_visuals.clone(),
         effects: buff_effects,
+        effector: caster_oid,
+        in_use: true,
+        subordination_abnormal_type: skill.subordination_abnormal_type.clone(),
+        abnormal_instant: skill.abnormal_instant,
+        irreplaceable: skill.irreplaceable_buff,
     };
 
     // Java `Skill.applyEffects`, inside the `if (addContinuousEffects)` branch

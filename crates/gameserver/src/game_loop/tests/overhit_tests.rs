@@ -61,6 +61,8 @@ fn nuke(id: i32, power: f64, over_hit: bool) -> Skill {
         is_debuff: false,
         stay_after_death: false,
         irreplaceable_buff: false,
+        subordination_abnormal_type: "NONE".to_owned(),
+        abnormal_instant: false,
         effects: vec![SkillEffect::MagicalDamage {
             power,
             debuff_modifier: 1.0,

@@ -214,6 +214,11 @@ pub(crate) fn apply_option(world: &mut World, player_oid: i32, option_id: i32) {
         abnormal_visuals: Vec::new(),
         blocked_abnormals: Vec::new(),
         effects,
+        effector: 0,
+        in_use: true,
+        subordination_abnormal_type: "NONE".to_owned(),
+        abnormal_instant: false,
+        irreplaceable: false,
     };
     with_stat_ctx(world, player_oid, |ctx| ctx.apply(buff));
     // MaxHp/MaxMp/MaxCp options don't reach `recalculate_stats`, which is why

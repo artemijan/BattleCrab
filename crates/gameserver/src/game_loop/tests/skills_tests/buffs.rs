@@ -2,6 +2,7 @@
 //! dances and toggles, relog survival, and transformation.
 
 use super::*;
+use crate::model::skill::active_buff::ActiveBuff;
 
 /// G6 cast-pipeline gate: learn a class skill (SP spend + level gate),
 /// cast it, watch the buff land (P.Def +8%) and the right packet sequence
@@ -121,6 +122,8 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         shared_with_summon: true,
         stay_after_death: false,
         irreplaceable_buff: false,
+        subordination_abnormal_type: "NONE".to_owned(),
+        abnormal_instant: false,
         can_cast_while_disabled: false,
         removed_on_damage: false,
         block_action_use_skill: false,
@@ -985,4 +988,78 @@ fn mp_consume_per_level_toggle_drains_mp_and_self_deactivates() {
         ),
         "deactivation SystemMessage sent"
     );
+}
+
+/// `EffectList.addActive`'s subordination rule: two skills carrying the same
+/// `subordinationAbnormalType` stack with each other **unless the same caster
+/// cast both** — two casters' bleeds coexist, one caster's replaces its own.
+#[test]
+fn subordinated_buffs_from_two_casters_coexist() {
+    let (mut world, ..) = cast_test_world();
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let bleed = |effector: i32| ActiveBuff {
+        skill_id: 688,
+        abnormal_type: "BLEEDING".to_owned(),
+        abnormal_level: 1,
+        subordination_abnormal_type: "BLEEDING".to_owned(),
+        effector,
+        ..super::test_buff()
+    };
+    let apply = |world: &mut World, b: ActiveBuff| {
+        crate::game_loop::stats::context::with_stat_ctx(world, 3001, |ctx| ctx.apply(b)).unwrap()
+    };
+    assert!(apply(&mut world, bleed(10)));
+    assert!(apply(&mut world, bleed(20)));
+    assert_eq!(pbuffs(&world, 3001), 2, "two casters' bleeds stack");
+    assert!(apply(&mut world, bleed(10)));
+    assert_eq!(pbuffs(&world, 3001), 2, "the same caster replaces its own");
+
+    // Without the subordination type the second one just replaces the first.
+    let plain = |effector: i32| ActiveBuff {
+        subordination_abnormal_type: "NONE".to_owned(),
+        ..bleed(effector)
+    };
+    crate::game_loop::stats::context::with_stat_ctx(&mut world, 3001, |ctx| ctx.remove(688));
+    assert!(apply(&mut world, plain(10)));
+    assert!(apply(&mut world, plain(20)));
+    assert_eq!(pbuffs(&world, 3001), 1);
+}
+
+/// `EffectList.addActive`: a buff landing over a lower **irreplaceable** one of
+/// another skill hides it instead of removing it, and it comes back into use
+/// when the higher one goes.
+#[test]
+fn an_irreplaceable_buff_is_hidden_then_restored() {
+    let (mut world, ..) = cast_test_world();
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let lesser = ActiveBuff {
+        skill_id: 100,
+        abnormal_type: "LIFE_GAIN".to_owned(),
+        abnormal_level: 1,
+        irreplaceable: true,
+        ..super::test_buff()
+    };
+    let higher = ActiveBuff {
+        skill_id: 200,
+        abnormal_type: "LIFE_GAIN".to_owned(),
+        abnormal_level: 2,
+        ..super::test_buff()
+    };
+    crate::game_loop::stats::context::with_stat_ctx(&mut world, 3001, |ctx| {
+        ctx.apply(lesser);
+        ctx.apply(higher);
+    });
+    let in_use = |w: &World, id: i32| {
+        w.objects
+            .get_component::<crate::model::components::skills::Buffs>(&3001)
+            .unwrap()
+            .0
+            .iter()
+            .find(|b| b.skill_id == id)
+            .map(|b| b.in_use)
+    };
+    assert_eq!(in_use(&world, 100), Some(false), "the lesser is hidden");
+    assert_eq!(in_use(&world, 200), Some(true));
+    crate::game_loop::stats::context::with_stat_ctx(&mut world, 3001, |ctx| ctx.remove(200));
+    assert_eq!(in_use(&world, 100), Some(true), "and returns when it goes");
 }

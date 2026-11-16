@@ -770,7 +770,7 @@ fn party_spelled(
     let rows: Vec<_> = buffs
         .0
         .iter()
-        .filter(|b| !b.passive && b.displayed && !b.is_healing_potion() && !b.toggle)
+        .filter(|b| !b.passive && b.in_use && b.displayed && !b.is_healing_potion() && !b.toggle)
         .collect();
     crate::network::server_packets::party_spelled(kind, object_id, &rows, world.tick)
 }

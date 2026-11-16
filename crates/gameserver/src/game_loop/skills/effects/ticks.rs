@@ -53,7 +53,15 @@ pub(crate) fn handle_dam_over_time_tick(
     skill_level: i32,
 ) {
     // Buff gone (expired / removed / dispelled) → end the tick chain.
-    let buff_present = has_buff(world, target_oid, skill_id);
+    // A subordinated skill can sit twice (one copy per caster): the chain
+    // belongs to the copy its caster landed.
+    let buff_present = world
+        .objects
+        .get_component::<Buffs>(&target_oid)
+        .is_some_and(|b| {
+            b.0.iter()
+                .any(|x| x.skill_id == skill_id && (x.effector == 0 || x.effector == caster_oid))
+        });
     if !buff_present {
         return;
     }
@@ -572,6 +580,32 @@ pub(crate) fn expire_active_buffs(world: &mut World, object_id: i32) -> usize {
 /// every removal but the timer's; [`finish_buff`] takes it explicitly.
 pub(crate) fn handle_buff_expire(world: &mut World, player_object_id: i32, skill_id: i32) {
     finish_buff(world, player_object_id, skill_id, FinishType::Removed);
+}
+
+/// A `BuffExpire` for a skill that sits twice in the list (two casters' copies
+/// of a subordinated DoT, `EffectList.addActive`'s subordination rule): only
+/// the first elapsed copy comes off, the other keeps its own timer. `false`
+/// when the skill is there at most once, which the ordinary path handles.
+pub(crate) fn expire_one_of_many(world: &mut World, object_id: i32, skill_id: i32) -> bool {
+    let now = world.tick;
+    let Some(buffs) = world.objects.get_component::<Buffs>(&object_id) else {
+        return false;
+    };
+    if buffs.0.iter().filter(|b| b.skill_id == skill_id).count() < 2 {
+        return false;
+    }
+    let Some(pos) = buffs
+        .0
+        .iter()
+        .position(|b| b.skill_id == skill_id && b.expires_at_tick <= now)
+    else {
+        return true; // a stale timer: nothing has elapsed
+    };
+    crate::game_loop::stats::context::with_stat_ctx(world, object_id, |ctx| {
+        ctx.remove_entry(skill_id, pos)
+    });
+    super::damage::send_effect_icons(world, object_id);
+    true
 }
 
 /// Java `SkillFinishType` — which message `BuffInfo.finishEffects` sends.

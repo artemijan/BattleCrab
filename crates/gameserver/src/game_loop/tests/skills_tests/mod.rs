@@ -137,6 +137,8 @@ fn synthetic_buff(
         shared_with_summon: true,
         stay_after_death: false,
         irreplaceable_buff: false,
+        subordination_abnormal_type: "NONE".to_owned(),
+        abnormal_instant: false,
         can_cast_while_disabled: false,
         removed_on_damage: false,
         block_action_use_skill: false,

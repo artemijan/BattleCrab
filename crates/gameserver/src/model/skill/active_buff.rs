@@ -63,6 +63,20 @@ pub struct ActiveBuff {
     /// Java `Skill.isAura()` (`A5`/`A6`/`AU`): its icon always shows an
     /// infinite time.
     pub aura: bool,
+    /// Java `BuffInfo.getEffectorObjectId()` — who cast it (0 when unknown, as
+    /// for a passive stand-in). The subordination rule compares these.
+    pub effector: i32,
+    /// Java `BuffInfo.isInUse()` — `false` while a higher buff of the same
+    /// abnormal type hides this one (herbs and irreplaceable buffs hide the
+    /// lesser instead of replacing it). A hidden buff keeps its timer but
+    /// pumps no stats, shows no icon and ticks nothing.
+    pub in_use: bool,
+    /// Java `Skill.getSubordinationAbnormalType()`, `"NONE"` when unset.
+    pub subordination_abnormal_type: String,
+    /// Java `Skill.isAbnormalInstant()`.
+    pub abnormal_instant: bool,
+    /// Java `Skill.isIrreplaceableBuff()`.
+    pub irreplaceable: bool,
 }
 
 impl ActiveBuff {
@@ -96,6 +110,11 @@ impl ActiveBuff {
             blocked_abnormals: Vec::new(),
             abnormal_visuals: Vec::new(),
             effects,
+            effector: 0,
+            in_use: true,
+            subordination_abnormal_type: "NONE".to_string(),
+            abnormal_instant: false,
+            irreplaceable: false,
         }
     }
 

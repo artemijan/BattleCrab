@@ -188,6 +188,15 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 // and its own `BuffExpire`; only fire when the *current* buff has
                 // actually elapsed, so a stale task can't drop the refreshed buff.
                 let now = world.tick;
+                // Two casters' copies of one subordinated skill coexist: this
+                // timer ends only the first elapsed one.
+                if crate::game_loop::skills::effects::expire_one_of_many(
+                    world,
+                    player_object_id,
+                    skill_id,
+                ) {
+                    return;
+                }
                 let elapsed = world
                     .objects
                     .get_component::<crate::model::components::skills::Buffs>(&player_object_id)
