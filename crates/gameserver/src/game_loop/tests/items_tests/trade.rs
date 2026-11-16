@@ -1319,3 +1319,45 @@ fn a_buy_list_line_for_an_untradeable_item_is_dropped_but_the_store_opens() {
         .expect("the store opens");
     assert!(store.items.is_empty(), "the untradeable line is left out");
 }
+
+/// `ItemSkillsTemplate.onItemUse`: `itemSkill.checkCondition(...)` runs before
+/// anything else, and a refused skill is not used — so a potion whose only
+/// skill fails its condition is not spent, and the same potion without the
+/// condition is.
+#[test]
+fn an_item_skill_that_fails_its_condition_is_not_used() {
+    use crate::model::skill::Skill;
+    use crate::model::skill::condition::SkillCondition;
+    let used_up = |conditions: Vec<SkillCondition>| -> bool {
+        let (mut world, ..) = admin_world();
+        world.id_pool = 0x4000_0000..0x4000_0200;
+        let mut t = crate::data::item_data::template::ItemTemplate::default();
+        t.item_id = 9_900_001;
+        t.name = "Test Potion".into();
+        t.is_stackable = true;
+        t.handler = crate::data::item_data::kinds::ItemHandler::ItemSkillsTemplate;
+        t.item_skills = vec![(9_900_002, 1)];
+        t.default_action = crate::data::item_data::kinds::ActionType::SkillReduce;
+        t.immediate_effect = true;
+        world.data.item_data.insert_for_test(t);
+        world.data.skill_data.insert_for_test(Skill {
+            id: 9_900_002,
+            level: 1,
+            name: "Test Restore".into(),
+            conditions,
+            ..Default::default()
+        });
+        let mut rx = ingame_player_access(&mut world, 1, 9700, 0);
+        inventory::add_inventory_item(&mut world, 9700, 9_900_001, 2).unwrap();
+        let oid = item_oid(&world, 9700, 9_900_001);
+        drain(&mut rx);
+        items::handle_use_item(&mut world, 1, &use_item_body(oid));
+        inventory::count_of(&world, 9700, 9_900_001) == 1
+    };
+    assert!(used_up(vec![]), "sanity: without a condition it is spent");
+    // No shield equipped: `EquipShield` fails.
+    assert!(
+        !used_up(vec![SkillCondition::EquipShield]),
+        "the failing condition stops the use"
+    );
+}

@@ -7846,8 +7846,8 @@ ensoul/variation windows [done]; (I9) `RequestDestroyItem` messages and guards [
 casting-consumes-item gate: now done];
 (I10) `RequestDropItem` messages [done]; (I11) warehouse withdraw capacity, weight,
 clan access [done]; (I12) warehouse deposit validation [done] (no manager range: the port keeps no last-folk NPC); (I13)
-`RequestSellItem` checks [done]; (I14) item-skills Olympiad [done]; the inventory 80% and
-consume-failure legs have no carrier or are open; (I15) smaller handler gaps. All [open].
+`RequestSellItem` checks [done]; (I14) item-skills Olympiad, skill condition and disabled gates [done]; the inventory 80%
+leg has no carrier (the commission manager has no NPC on this dist); (I15) smaller handler gaps. All [open].
 
 **Skills.** (S1) `subordinationAbnormalType` and irreplaceable hidden buffs;
 (S2) `MagicalDamage` `repeatCount` [done]; (S1 is deferred: buff identity,

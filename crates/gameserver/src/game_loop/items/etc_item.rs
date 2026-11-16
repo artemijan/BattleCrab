@@ -706,7 +706,26 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
         if skill.item_consume_id > 0 {
             has_consume_skill = true;
         }
+        // `!SUMMON_PET && !itemSkill.checkCondition(playable, getTarget(), true)`.
+        if !skill
+            .effects
+            .iter()
+            .any(|e| matches!(e, crate::model::skill::effects::SkillEffect::SummonPet))
+        {
+            let selected = crate::game_loop::combat::target::current(world, object_id).unwrap_or(0);
+            if let Err(refusal) = skills::conditions::check_cast(world, object_id, &skill, selected)
+            {
+                skills::conditions::send_refusal_lines(
+                    world, client_id, object_id, &skill, selected, &refusal,
+                );
+                continue;
+            }
+        }
         if !check_skill_reuse(world, client_id, object_id, &skill) {
+            continue;
+        }
+        // `playable.isSkillDisabled(itemSkill)`.
+        if skills::cast::is_skill_disabled(world, object_id, &skill) {
             continue;
         }
         let target_oid = match skill.target_type {
