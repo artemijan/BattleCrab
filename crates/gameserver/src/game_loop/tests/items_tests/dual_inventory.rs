@@ -66,15 +66,16 @@ fn restore_takes_the_paperdoll_as_set_a() {
     assert_eq!(&p[3..6], &[0, 1, 1]);
 }
 
-/// Swapping to the empty B takes the sword off, and equipping in B records
-/// there only; swapping back puts A's sword on again.
+/// Java compares the paperdoll with the set of the slot it is LEAVING, so a
+/// swap right after the restore changes nothing but the slot; equipping in B
+/// then records there only, and swapping back is a no-op again.
 #[test]
-fn the_swap_wears_each_set() {
+fn the_swap_compares_against_the_old_slots_set() {
     let (mut world, mut rx, sword) = dual_world();
     crate::game_loop::character::dual_inventory::restore(&mut world, PLAYER);
     drain(&mut rx);
     swap(&mut world, 1);
-    assert!(!worn(&world, sword));
+    assert!(worn(&world, sword), "the old set matches the paperdoll");
     let out = drain(&mut rx);
     assert!(out.iter().any(|p| is_ex(p, 0x336) && p[3] == 1));
     assert_eq!(var(&world, "DUAL_INVENTORY_SLOT").as_deref(), Some("1"));
@@ -91,10 +92,11 @@ fn the_swap_wears_each_set() {
     }
 
     swap(&mut world, 0);
-    assert!(worn(&world, sword));
-    assert!(!worn(&world, other));
-    swap(&mut world, 1);
-    assert!(worn(&world, other));
+    assert!(
+        worn(&world, other),
+        "B's set matches the paperdoll: no change"
+    );
+    assert!(!worn(&world, sword));
 }
 
 /// Taking an item off by hand writes 0 into the active set.

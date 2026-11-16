@@ -405,6 +405,18 @@ fn gate(world: &World, client_id: u32, sm_id: i16) -> Option<i32> {
     Some(oid)
 }
 
+/// `gate` for the two requests (`SpecialPlay`, `SpecialFix`) that send the
+/// message before `ActionFailed`.
+fn gate_message_first(world: &World, client_id: u32) -> Option<i32> {
+    let oid = world.player_oid(client_id)?;
+    if !world.cfg.aden_laboratory.enabled {
+        send_sm_bare_to_client(world, client_id, sm_ids::NOT_WORKING_PLEASE_TRY_AGAIN_LATER);
+        send_to_client(world, client_id, sp::action_failed());
+        return None;
+    }
+    Some(oid)
+}
+
 /// Not enough of a held fee item.
 fn short_of(world: &World, oid: i32, item: Option<(i32, i64)>) -> bool {
     item.is_some_and(|(item_id, count)| inventory::count_of(world, oid, item_id) < count)
@@ -652,7 +664,7 @@ pub(crate) fn handle_special_play(world: &mut World, client_id: u32, body: &[u8]
     else {
         return;
     };
-    let Some(oid) = gate(world, client_id, sm_ids::NOT_WORKING_PLEASE_TRY_AGAIN_LATER) else {
+    let Some(oid) = gate_message_first(world, client_id) else {
         return;
     };
     let (boss_id, page_index) = (byte(boss_id), byte(page_index));
@@ -706,7 +718,7 @@ pub(crate) fn handle_special_fix(world: &mut World, client_id: u32, body: &[u8])
     else {
         return;
     };
-    let Some(oid) = gate(world, client_id, sm_ids::NOT_WORKING_PLEASE_TRY_AGAIN_LATER) else {
+    let Some(oid) = gate_message_first(world, client_id) else {
         return;
     };
     let (boss_id, page_index) = (byte(boss_id), byte(page_index));

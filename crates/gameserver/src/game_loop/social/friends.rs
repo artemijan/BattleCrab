@@ -370,7 +370,9 @@ pub(crate) fn handle_request_friend_invite(world: &mut World, client_id: u32, bo
         return;
     }
 
-    let Some((_, friend)) = find_player_by_name(world, &name) else {
+    let found = find_player_by_name(world, &name)
+        .filter(|&(_, friend)| !crate::game_loop::space::visibility::is_hidden(world, friend));
+    let Some((_, friend)) = found else {
         send_sm_to_player(world, player, sm_ids::FRIEND_INVITE_TARGET_NOT_FOUND, &[]);
         return;
     };
@@ -607,6 +609,10 @@ pub(crate) fn handle_request_friend_del(world: &mut World, client_id: u32, body:
     });
     if let Some(fl) = world.objects.get_component_mut::<Friends>(&player) {
         fl.0.retain(|f| f.char_id != friend.char_id);
+    }
+    // `CharInfoTable.removeFriendMemo`.
+    if let Some(memos) = world.friend_memos.get_mut(&player) {
+        memos.remove(&friend.char_id);
     }
     send_sm_to_player(
         world,

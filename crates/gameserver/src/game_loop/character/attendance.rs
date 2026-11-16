@@ -361,11 +361,11 @@ fn passes_gates(world: &World, client_id: u32, oid: i32) -> bool {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::DUE_TO_A_SYSTEM_ERROR_THE_ATTENDANCE_REWARD_CANNOT_BE_RECEIVED_PLEASE_TRY_AGAIN_LATER_BY_GOING_TO_MENU_ATTENDANCE_CHECK);
         return false;
     }
-    let too_low = if cfg.premium_only {
-        !crate::game_loop::admin::premium::has_premium_status(world, oid)
-    } else {
-        cfg.vip_only && crate::game_loop::character::vip::tier_of(world, oid) <= 0
-    };
+    // Java's `if (premium-only && !premium) … else if (vip-only && tier <= 0)`
+    // refuses on either.
+    let too_low = (cfg.premium_only
+        && !crate::game_loop::admin::premium::has_premium_status(world, oid))
+        || (cfg.vip_only && crate::game_loop::character::vip::tier_of(world, oid) <= 0);
     if too_low {
         helpers::send_sm_bare_to_client(
             world,

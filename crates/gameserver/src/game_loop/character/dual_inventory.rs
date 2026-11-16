@@ -4,13 +4,14 @@
 //! Each set holds a paperdoll object id per slot. `useEquippableItem` writes
 //! the clicked item into the active set: 0 at its slot when it comes off,
 //! its object id where it went on. The swap takes off whatever differs from
-//! the new set and puts the set's items on through that same equip.
+//! the set of the slot it is leaving and puts that set's items on through
+//! that same equip (Java reads the set before it assigns the new slot).
 //!
 //! Java quirks kept:
 //! - Only the clicked item is recorded; items an equip displaces keep their
 //!   place in the set.
-//! - The swap reads the live set while it equips, so an equip that changes
-//!   the set changes the slots still ahead.
+//! - The set the swap compares against is the OLD slot's, captured before
+//!   the assignment; the equips it runs record into the NEW slot's set.
 //! - The swap answers with the requested slot even when nothing changed,
 //!   and the item list and `UserInfo` follow only a change.
 //!
@@ -73,13 +74,6 @@ pub(crate) fn restore(world: &mut World, player: i32) {
     helpers::send_to_player(world, player, sp::ex_dual_inventory_swap(slot));
 }
 
-/// The active set's entry at `slot`, 0 for no set or a short one.
-fn active_entry(world: &World, player: i32, slot: usize) -> Option<i32> {
-    let d = world.objects.get_component::<DualInventory>(&player)?;
-    let set = if d.slot == 0 { &d.set_a } else { &d.set_b };
-    Some(set.get(slot).copied().unwrap_or(0))
-}
-
 /// `useEquippableItem`'s `getDualInventorySet().set(slot, objectId)`.
 pub(crate) fn record(world: &mut World, player: i32, slot: usize, object_id: i32) {
     let Some(d) = world.objects.get_component_mut::<DualInventory>(&player) else {
@@ -137,6 +131,13 @@ fn set_slot(world: &mut World, client_id: u32, player: i32, slot: i32) {
     let Some(d) = world.objects.get_component_mut::<DualInventory>(&player) else {
         return;
     };
+    // Java reads `getDualInventorySet()` *before* it assigns the new slot, so
+    // the loop below compares the paperdoll against the OLD slot's set.
+    let old_set = if d.slot == 0 {
+        d.set_a.clone()
+    } else {
+        d.set_b.clone()
+    };
     d.slot = slot;
     store(world, player);
     let mut changed = false;
@@ -147,7 +148,7 @@ fn set_slot(world: &mut World, client_id: u32, player: i32, slot: i32) {
             .map_or(0, |inv| {
                 inv.paperdoll_object_id(crate::model::inventory::PaperdollSlot::ALL[i])
             });
-        let wanted = active_entry(world, player, i).unwrap_or(0);
+        let wanted = old_set.get(i).copied().unwrap_or(0);
         if existing == wanted {
             continue;
         }

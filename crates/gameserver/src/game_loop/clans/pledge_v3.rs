@@ -381,6 +381,7 @@ pub(crate) fn handle_enemy_register(world: &mut World, client_id: u32, ex_body: 
             sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT,
             &[],
         );
+        crate::game_loop::helpers::send_action_failed(world, client_id);
         return;
     }
     if world
@@ -396,11 +397,13 @@ pub(crate) fn handle_enemy_register(world: &mut World, client_id: u32, ex_body: 
             sm_ids::CANNOT_DECLARE_WAR_ON_MORE_THAN_30_CLANS,
             &[],
         );
+        crate::game_loop::helpers::send_action_failed(world, client_id);
         return;
     }
     let ally_id = clan.ally_id;
     let Some(enemy) = by_name(world, &name) else {
         send_sm_with(world, player, sm_ids::CLAN_WAR_TARGET_DOES_NOT_EXIST, &[]);
+        crate::game_loop::helpers::send_action_failed(world, client_id);
         return;
     };
     let enemy_id = enemy.id;
@@ -412,6 +415,7 @@ pub(crate) fn handle_enemy_register(world: &mut World, client_id: u32, ex_body: 
             sm_ids::FOOL_YOU_CANNOT_DECLARE_WAR_AGAINST_YOUR_OWN_CLAN,
             &[],
         );
+        crate::game_loop::helpers::send_action_failed(world, client_id);
         return;
     }
     if ally_id != 0 && ally_id == enemy.ally_id {
@@ -421,6 +425,7 @@ pub(crate) fn handle_enemy_register(world: &mut World, client_id: u32, ex_body: 
             sm_ids::CANNOT_DECLARE_WAR_ON_ALLIED_CLAN,
             &[],
         );
+        crate::game_loop::helpers::send_action_failed(world, client_id);
         return;
     }
     if enemy.dissolving_expiry_time > now_millis() {
@@ -430,6 +435,7 @@ pub(crate) fn handle_enemy_register(world: &mut World, client_id: u32, ex_body: 
             sm_ids::CANNOT_DECLARE_WAR_ON_DISSOLVING_CLAN,
             &[],
         );
+        crate::game_loop::helpers::send_action_failed(world, client_id);
         return;
     }
     if let Some(war) = war_between(world, clan_id, enemy_id) {
@@ -441,6 +447,7 @@ pub(crate) fn handle_enemy_register(world: &mut World, client_id: u32, ex_body: 
                 sm_ids::CANNOT_DECLARE_WAR_21_DAYS_AFTER_DEFEAT_WITH_S1,
                 &[SmParam::Text(enemy_name)],
             );
+            crate::game_loop::helpers::send_action_failed(world, client_id);
             return;
         }
         if state != ClanWarState::BloodDeclaration || war.attacker_id == clan_id {
@@ -450,6 +457,7 @@ pub(crate) fn handle_enemy_register(world: &mut World, client_id: u32, ex_body: 
                 sm_ids::YOU_HAVE_ALREADY_BEEN_AT_WAR_WITH_THE_S1_CLAN_5_DAYS_MUST_PASS_BEFORE_YOU_CAN_DECLARE_WAR_AGAIN,
                 &[SmParam::Text(enemy_name)],
             );
+            crate::game_loop::helpers::send_action_failed(world, client_id);
             return;
         }
         wars::mutual_clan_war_accepted(world, enemy_id, clan_id);
@@ -474,6 +482,7 @@ pub(crate) fn handle_enemy_delete(world: &mut World, client_id: u32, ex_body: &[
     };
     if !world.clans.contains_key(&enemy_id) {
         send_sm_with(world, player, sm_ids::THE_CLAN_IS_NOT_FOUND_2, &[]);
+        crate::game_loop::helpers::send_action_failed(world, client_id);
         return;
     }
     if war_between(world, clan_id, enemy_id).is_none() {
@@ -483,6 +492,7 @@ pub(crate) fn handle_enemy_delete(world: &mut World, client_id: u32, ex_body: &[
             sm_ids::ENTER_THE_NAME_OF_THE_CLAN_YOU_WISH_TO_END_THE_WAR_WITH,
             &[],
         );
+        crate::game_loop::helpers::send_action_failed(world, client_id);
         return;
     }
     let has_priv = world

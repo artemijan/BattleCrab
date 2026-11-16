@@ -846,6 +846,30 @@ fn party_loot_split_and_rotation() {
 /// Invite → accept: FriendAddRequest popup, both sides' SMs +
 /// FriendAddRequestResult, both lists updated, one DB pair insert; the
 /// whisper relation mask then carries the friend bit.
+/// `friend.isInvisible()` answers "not found in the game".
+#[test]
+fn a_friend_invite_to_an_invisible_player_is_not_found() {
+    let (mut world, ..) = test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+    crate::game_loop::space::visibility::set_invisible(&mut world, 3002, true);
+    on_packet(
+        &mut world,
+        1,
+        [vec![cop::REQUEST_FRIEND_INVITE], name_body("p3002")].concat(),
+    );
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::FRIEND_INVITE_TARGET_NOT_FOUND)
+    );
+    assert!(!has_opcode(
+        &drain(&mut b_rx),
+        server_packets::opcodes::FRIEND_ADD_REQUEST
+    ));
+}
+
 #[test]
 fn friend_invite_accept_and_whisper_mask() {
     let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();

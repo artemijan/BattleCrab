@@ -189,7 +189,7 @@ pub(crate) fn handle_enter(world: &mut World, client_id: u32, body: &[u8]) {
     } else if world
         .objects
         .get_component::<crate::model::Player>(&oid)
-        .is_some_and(|p| p.registered_on_event)
+        .is_some_and(|p| p.registered_on_event || p.on_event)
     {
         Some("Cannot use time-limited hunting zones while registered on an event.")
     } else if helpers::instance_of(world, oid) != 0 {

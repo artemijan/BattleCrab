@@ -667,6 +667,17 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         if sub == exop::EX_TARGET {
             crate::game_loop::helpers::send_action_failed(world, client_id);
         }
+        // `RequestNewHennaUnequip`: `ActionFailed`, then a failed result.
+        if sub == exop::REQUEST_NEW_HENNA_UNEQUIP
+            && let Some((slot, _)) = cp::combat::read_new_henna_unequip(ex_body)
+        {
+            crate::game_loop::helpers::send_action_failed(world, client_id);
+            crate::game_loop::helpers::send_to_client(
+                world,
+                client_id,
+                crate::network::server_packets::new_henna_unequip(slot as u8, false),
+            );
+        }
         return;
     }
     match sub {
@@ -1405,13 +1416,22 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::REQUEST_OLYMPIAD_OBSERVER_END => {
             if let Some(ClientSession::InGame(session)) = world.clients.get(&client_id) {
                 let player = session.player_object_id();
-                // Java's `if player.inObserverMode()` guard.
                 if crate::game_loop::olympiad::is_observing(world, player) {
                     crate::game_loop::olympiad::leave_observer(world, client_id, player);
+                } else {
+                    // Java's `else`: `ExOlympiadMode(NONE)`.
+                    crate::game_loop::helpers::send_to_client(
+                        world,
+                        client_id,
+                        crate::network::server_packets::ex_olympiad_mode(0),
+                    );
                 }
             }
         }
-        exop::REQUEST_OLYMPIAD_MATCH_LIST | exop::REQUEST_EX_OLYMPIAD_MATCH_LIST_REFRESH => {
+        // `RequestOlympiadMatchList` runs the `arenalist` bypass handler, which
+        // no script registers: a no-op. The refresh sends the list.
+        exop::REQUEST_OLYMPIAD_MATCH_LIST => {}
+        exop::REQUEST_EX_OLYMPIAD_MATCH_LIST_REFRESH => {
             crate::game_loop::olympiad::send_match_list(world, client_id);
         }
         // RequestExMagicSkillUseGround (IN_GAME): a GROUND-target cast aimed

@@ -415,6 +415,10 @@ pub(crate) fn handle_get_item_from_pet(world: &mut World, client_id: u32, body: 
     if amount <= 0 || pet_of(world, owner).is_none() {
         return;
     }
+    // `if (player.hasItemRequest()) return;`
+    if crate::game_loop::helpers::has_item_request(world, owner) {
+        return;
+    }
     let Some((item_id, held)) = world
         .objects
         .get_component::<crate::model::inventory::PetInventory>(&owner)
@@ -519,6 +523,17 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
     // else may be handed over.
     if !world.data.item_data.get(item_id).is_some_and(|t| t.for_npc) {
         notify_owner(world, owner, sm_ids::THIS_PET_CANNOT_USE_THIS_ITEM, &[]);
+        return;
+    }
+
+    // `if (player.isAlikeDead() || pet.isDead())`: S1 cannot be used.
+    if crate::game_loop::helpers::is_alike_dead(world, owner) || is_dead(world, pet_oid) {
+        notify_owner(
+            world,
+            owner,
+            sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS,
+            &[crate::network::server_packets::SmParam::ItemName(item_id)],
+        );
         return;
     }
 
