@@ -334,3 +334,40 @@ fn a_marked_monster_sees_through_silent_move() {
     advance_world(&mut world, AGGRO_WARMUP);
     assert!(hate_on(&world, MOB_OID, PLAYER) > 0.0);
 }
+
+/// `thinkActive`'s sweep covers every `Creature` that `isPlayable()` — a
+/// summoned servitor standing in an aggressive monster's aggro range draws its
+/// interest even with its owner far outside it.
+#[test]
+fn an_aggressive_monster_notices_a_servitor_whose_owner_is_out_of_range() {
+    const SUMMON: i32 = NPC_OID + 50;
+    let (mut world, _db, _l) = stealth_world();
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 20, 700, 0, 0);
+    add_test_npc(&mut world, SUMMON, MOB_ID, "Servitor", 20, 800, 0, 0);
+    world.objects.add_components(
+        &SUMMON,
+        crate::model::components::summons::ServitorOf {
+            owner_object_id: PLAYER,
+            reference_skill: 0,
+            expires_at_tick: u64::MAX,
+            life_time_secs: 0,
+            following: true,
+            defending: false,
+            consume_item_id: 0,
+            consume_item_count: 0,
+            next_consume_tick: u64::MAX,
+        },
+    );
+
+    advance_world(&mut world, AGGRO_WARMUP);
+    assert_eq!(
+        hate_on(&world, MOB_OID, PLAYER),
+        0.0,
+        "owner is out of range"
+    );
+    assert!(
+        hate_on(&world, MOB_OID, SUMMON) > 0.0,
+        "the servitor inside the range is noticed"
+    );
+}

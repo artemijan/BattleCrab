@@ -326,8 +326,8 @@ pub(crate) use movement::move_npc_to;
 use movement::{chase, npc_leash_return_home};
 pub(crate) use perception::notices_target;
 use perception::{
-    check_target, guard_aggro_scan, players_in_range_los, set_hate_for, target_reconsider,
-    target_reconsider_random,
+    check_target, guard_aggro_scan, players_in_range_los, set_hate_for, summons_in_range_los,
+    target_reconsider, target_reconsider_random,
 };
 use tactics::{
     ai_type_of, archer_backs_off, movement_disabled, raid_target_chaos, shuffle_off_a_stacked_mob,

@@ -21,6 +21,7 @@ use super::set_active;
 use super::set_hate_for;
 use super::shuffle_off_a_stacked_mob;
 use super::stop_npc;
+use super::summons_in_range_los;
 use super::target_reconsider;
 use crate::data::npc_data::AiType;
 use crate::game_loop;
@@ -311,6 +312,14 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         };
         fake_players_aggro_scan(world, npc_oid, region, aggro_range as f64);
         let mut in_range = players_in_range_los(world, region, nx, ny, nz, aggro_range as f64);
+        in_range.extend(summons_in_range_los(
+            world,
+            region,
+            nx,
+            ny,
+            nz,
+            aggro_range as f64,
+        ));
         // Stealth / fake death (`isAggressiveTowards`).
         in_range.retain(|&pid| notices_target(world, npc_oid, pid));
         let mut newly_seen: Vec<i32> = Vec::new();

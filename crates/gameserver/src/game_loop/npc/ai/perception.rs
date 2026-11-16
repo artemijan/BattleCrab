@@ -214,6 +214,46 @@ pub(super) fn players_in_range_los(
     out
 }
 
+/// The summon half of `thinkActive`'s `forEachVisibleObjectInRange(npc,
+/// Creature.class, range, …)` sweep: `t.isPlayable()` covers servitors and
+/// pets as well as players, so an aggressive mob takes an interest in a
+/// summoned creature standing inside its aggro sphere.
+pub(super) fn summons_in_range_los(
+    world: &World,
+    region: crate::world::Region,
+    nx: i32,
+    ny: i32,
+    nz: i32,
+    range: f64,
+) -> Vec<i32> {
+    use crate::model::components::summons::{PetOf, ServitorOf};
+    let range_sq = range * range;
+    let mut out = Vec::new();
+    for oid in world.npcs_visible_from(region) {
+        if !world.objects.has_component::<ServitorOf>(&oid)
+            && !world.objects.has_component::<PetOf>(&oid)
+        {
+            continue;
+        }
+        let (Some(pos), Some(v)) = (
+            world.objects.get_component::<Position>(&oid),
+            world.objects.get_component::<Vitals>(&oid),
+        ) else {
+            continue;
+        };
+        if !v.dead
+            && ((pos.x - nx) as f64).powi(2)
+                + ((pos.y - ny) as f64).powi(2)
+                + ((pos.z - nz) as f64).powi(2)
+                <= range_sq
+            && world.geo.can_see_target(nx, ny, nz, pos.x, pos.y, pos.z)
+        {
+            out.push(oid);
+        }
+    }
+    out
+}
+
 /// Java `AttackableAI.isAggressiveTowards`, `me instanceof Guard` branch.
 /// Guards seed hate on nearby **PKs** (reputation < 0) so the ordinary attack
 /// loop takes over from there.
