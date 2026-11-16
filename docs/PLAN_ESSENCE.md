@@ -7713,8 +7713,8 @@ re-runs the census line it closes):
        `FortSiege.ini` (no Orc Fortress commander spawn), the Olympiad
        per-IP limit (config 0), commission / mentoring (no producer), boats,
        airships.
-     - Still cosmetic and unported: the summon sidestep (`avoidAttack`) and
-       `Player.isProcessingItem`.
+     - Still cosmetic and unported: the summon sidestep's evade route (Java never
+       calls `notifyActionEvaded`, so there is none to port).
      - Next: 10h-3, the CUSTOM_DIST_DEVIATIONS behaviours to Java's.
    - 10h-3. Done (E13.10h-3, 2026-11-14). The deviations are gone. Only the
      Advanced HQ half-damage was left in the code (the strict-delevel key,

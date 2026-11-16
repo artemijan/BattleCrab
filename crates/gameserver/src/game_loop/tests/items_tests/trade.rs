@@ -1361,3 +1361,56 @@ fn an_item_skill_that_fails_its_condition_is_not_used() {
         "the failing condition stops the use"
     );
 }
+
+/// `Item.isAvailable` beyond the plain flags: an item an open request is using
+/// is not available, and while a cast runs whose skill consumes another item
+/// (every ordinary skill) nothing is.
+#[test]
+fn item_availability_drops_processed_items_and_everything_while_casting() {
+    use crate::game_loop::helpers::item_available_extras;
+    use crate::model::components::commerce::EnchantRequest;
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    let _rx = ingame_player_access(&mut world, 1, 9700, 0);
+    inventory::add_inventory_item(&mut world, 9700, 57, 10).unwrap();
+    inventory::add_inventory_item(&mut world, 9700, 71900, 1).unwrap();
+    let oid = item_oid(&world, 9700, 71900);
+    assert!(item_available_extras(&world, 9700, oid, 71900, false));
+
+    world.objects.add_components(
+        &9700,
+        EnchantRequest {
+            scroll_oid: 0,
+            item_oid: oid,
+            support_oid: 0,
+            processing: false,
+        },
+    );
+    assert!(
+        !item_available_extras(&world, 9700, oid, 71900, false),
+        "the enchant window is using it"
+    );
+    world.objects.remove_component::<EnchantRequest>(&9700);
+
+    world.objects.add_components(
+        &9700,
+        crate::model::components::combat::Casting(crate::model::CastState {
+            skill_id: 1556,
+            skill_level: 5,
+            skill_sub_level: 0,
+            target_object_id: 9700,
+            seq: 1,
+            launched: false,
+            cancel_ms: 0,
+            cool_ms: 0,
+            trigger_item_object_id: 0,
+            from_item: false,
+            item_potion: false,
+        }),
+    );
+    assert!(
+        !item_available_extras(&world, 9700, oid, 71900, false),
+        "a cast that consumes no item empties the list"
+    );
+}

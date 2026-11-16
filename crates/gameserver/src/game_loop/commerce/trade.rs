@@ -422,6 +422,13 @@ fn open_window(world: &World, viewer: i32, partner: i32) {
                             && t.is_tradable()
                             && !it.transmog_locked(t, world.cfg.transmog.enabled)))
                         && inv.can_manipulate_with_item_id(it.item_id)
+                        && crate::game_loop::helpers::item_available_extras(
+                            world,
+                            viewer,
+                            it.object_id,
+                            it.item_id,
+                            lists_bound_items,
+                        )
                 })
                 .map(|(it, t)| (*it, t))
                 .collect()

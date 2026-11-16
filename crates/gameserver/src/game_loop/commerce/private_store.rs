@@ -69,6 +69,13 @@ fn open_manage_kind(world: &mut World, client_id: u32, packaged: bool) {
                 && t.is_tradable()
                 && !it.transmog_locked(t, world.cfg.transmog.enabled)
                 && t.price > 0
+                && crate::game_loop::helpers::item_available_extras(
+                    world,
+                    owner,
+                    it.object_id,
+                    it.item_id,
+                    false,
+                )
         })
         .map(|(it, t)| StoreLine {
             item: *it,

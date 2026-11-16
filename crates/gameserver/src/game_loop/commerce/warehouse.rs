@@ -149,7 +149,16 @@ pub(crate) fn open_deposit_window(world: &mut World, client_id: u32) {
         &crate::data::item_data::template::ItemTemplate,
     )> = inv
         .unequipped_with_templates(&world.data.item_data)
-        .filter(|(it, _)| inv.can_manipulate_with_item_id(it.item_id))
+        .filter(|(it, _)| {
+            inv.can_manipulate_with_item_id(it.item_id)
+                && crate::game_loop::helpers::item_available_extras(
+                    world,
+                    player_oid,
+                    it.object_id,
+                    it.item_id,
+                    wh_type(tgt) != sp::WH_TYPE_CLAN,
+                )
+        })
         .collect();
     // Essence's header currency: the L-Coin count for a clan (or castle)
     // warehouse, adena for the personal one.
@@ -737,7 +746,17 @@ pub(crate) fn handle_package_sendable_list(world: &mut World, client_id: u32, bo
         &crate::data::item_data::template::ItemTemplate,
     )> = inv
         .unequipped_with_templates(&world.data.item_data)
-        .filter(|(it, t)| t.is_freightable && inv.can_manipulate_with_item_id(it.item_id))
+        .filter(|(it, t)| {
+            t.is_freightable
+                && inv.can_manipulate_with_item_id(it.item_id)
+                && crate::game_loop::helpers::item_available_extras(
+                    world,
+                    player_oid,
+                    it.object_id,
+                    it.item_id,
+                    true,
+                )
+        })
         .collect();
     let packets = [1, 2]
         .map(|send_type| sp::package_sendable_list(send_type, recipient, inv.adena(), &items));

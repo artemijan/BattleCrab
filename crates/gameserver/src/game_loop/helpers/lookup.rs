@@ -153,6 +153,48 @@ pub(crate) fn is_processing_item(world: &World, player: i32, object_id: i32) -> 
         .is_some_and(|r| r.adena_object_id == object_id)
 }
 
+/// The legs of Java `Item.isAvailable(player, allowAdena, allowNonTradeable)`
+/// beyond "not equipped, not a quest item, tradable" — which the callers'
+/// own filters already apply:
+/// - the control item of the player's summoned pet is never available;
+/// - nor an item an open request is using (`isProcessingItem`);
+/// - nor anything at all while a cast is running whose skill consumes a
+///   *different* item (`isCastingNow(s -> s.getSkill().getItemConsumeId() !=
+///   _itemId)` — for every ordinary skill, `0 != itemId`, so a casting player
+///   sees an empty list; ported as written);
+/// - unless `allow_non_tradeable`, a pet collar while the pet carries items.
+pub(crate) fn item_available_extras(
+    world: &World,
+    player: i32,
+    item_object_id: i32,
+    item_id: i32,
+    allow_non_tradeable: bool,
+) -> bool {
+    use model::components::combat::Casting;
+    if crate::game_loop::servitor::active_pet_collar(world, player) == Some(item_object_id) {
+        return false;
+    }
+    if is_processing_item(world, player, item_object_id) {
+        return false;
+    }
+    if let Some(c) = world.objects.get_component::<Casting>(&player) {
+        let consume = world
+            .data
+            .skill_data
+            .get(c.0.skill_id, c.0.skill_level)
+            .map_or(0, |sk| sk.item_consume_id);
+        if consume != item_id {
+            return false;
+        }
+    }
+    allow_non_tradeable
+        || !(world.data.pet_data.is_pet_collar(item_id)
+            && world
+                .objects
+                .get_component::<model::inventory::PetInventory>(&player)
+                .is_some_and(|inv| !inv.0.items().is_empty()))
+}
+
 /// Java `getAccessLevel().allowTransaction()`: a banned or GM-restricted access
 /// level (`AccessLevels.xml` `allowTransaction="false"`) cannot trade, drop,
 /// run a store, use a warehouse or send mail. Anything that is not a player
