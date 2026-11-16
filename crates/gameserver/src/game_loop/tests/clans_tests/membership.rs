@@ -572,9 +572,8 @@ fn clan_withdraw_and_oust() {
     let mut c_rx = ingame_player(&mut world, 3, 3003, 0, 0, 0);
     clans::handle_request_withdrawal_pledge(&mut world, 3);
     assert!(
-        ids_after_opcode(&drain(&mut c_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::YOU_ARE_NOT_A_CLAN_MEMBER_AND_CANNOT_PERFORM_THIS_ACTION
-        )
+        ids_after_opcode(&drain(&mut c_rx), server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::YOU_ARE_NOT_A_CLAN_MEMBER_2)
     );
 
     // The leader cannot withdraw.

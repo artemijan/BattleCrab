@@ -368,10 +368,26 @@ pub(crate) fn handle_character_delete(world: &mut World, client_id: u32, body: &
         return;
     };
     let Some(chr) = s.char_at(slot) else {
+        // Java answers every failure with `CharDeleteFail` and then resends
+        // the character list.
         s.send(server_packets::char_delete_fail(1)); // UNKNOWN
+        let account = s.account().to_string();
+        let _ = world
+            .db
+            .send(db::DbCommand::LoadCharacters { client_id, account });
         return;
     };
     let (char_id, account, char_name) = (chr.object_id, s.account().to_string(), chr.name.clone());
+    // `MailManager.getMailsInProgress(objectId) > 0` → `CharacterDeleteFailType.MAIL`.
+    // (Mentoring and the commission have no producer here; the clan arm of
+    // `markToDeleteChar` keys a clan lookup on the class id and never matches.)
+    if crate::game_loop::mail::mails_in_progress(world, char_id) > 0 {
+        s.send(server_packets::char_delete_fail(8)); // MAIL
+        let _ = world
+            .db
+            .send(db::DbCommand::LoadCharacters { client_id, account });
+        return;
+    }
     s.send(server_packets::char_delete_success());
     crate::game_loop::mail::on_character_deleted(world, &char_name);
     if world.delete_days == 0 {

@@ -179,6 +179,16 @@ impl Shortcuts {
             .collect()
     }
 
+    /// The panel slots holding a given recipe — `Player.unregisterRecipeList`'s
+    /// cascade scan.
+    pub fn slots_of_recipe(&self, recipe_id: i32) -> Vec<(i32, i32)> {
+        self.0
+            .values()
+            .filter(|sc| sc.kind == ShortcutType::Recipe && sc.id == recipe_id)
+            .map(|sc| (sc.slot, sc.page))
+            .collect()
+    }
+
     pub fn from_list(list: Vec<Shortcut>) -> Self {
         Self(BTreeMap::from_iter(
             list.into_iter().map(|sc| (sc.client_slot(), sc)),

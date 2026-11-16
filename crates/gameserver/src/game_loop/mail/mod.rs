@@ -28,9 +28,9 @@ pub(crate) use read::{
 };
 pub(crate) use send::{handle_post_item_fee, handle_send_post};
 pub(crate) use store::{
-    char_id_by_name, char_name_by_id, delete_message, on_character_created, on_character_deleted,
-    on_loaded, persist_attachments, persist_flags, persist_message, remember_char_info,
-    set_char_info,
+    char_id_by_name, char_name_by_id, delete_message, mails_in_progress, on_character_created,
+    on_character_deleted, on_loaded, persist_attachments, persist_flags, persist_message,
+    remember_char_info, set_char_info,
 };
 /// `MailManager.sendMessage` of a system mail with one item attached (`new
 /// Message(receiver, subject, text, type)`, then `createAttachments()` and

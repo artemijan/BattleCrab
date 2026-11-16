@@ -239,20 +239,34 @@ pub(crate) fn handle_request_make_macro(world: &mut World, client_id: u32, body:
 
     let reject =
         |world: &World, sm_id: i16| send(world, client_id, system_message_with(sm_id, &[]));
+    // Java's order: empty name, command length, macro count, duplicate name,
+    // description length.
+    if pkt.macro_.name.is_empty() {
+        return reject(world, sm_ids::ENTER_THE_NAME_OF_THE_MACRO);
+    }
     if pkt.commands_length > 255 {
         return reject(
             world,
             sm_ids::INVALID_MACRO_REFER_TO_THE_HELP_FILE_FOR_INSTRUCTIONS,
         );
     }
-    let macro_count = world
-        .objects
-        .get_component::<Macros>(&object_id)
-        .map_or(0, |m| m.entries.len());
+    let (macro_count, name_taken) =
+        world
+            .objects
+            .get_component::<Macros>(&object_id)
+            .map_or((0, false), |m| {
+                (
+                    m.entries.len(),
+                    m.entries.iter().any(|e| {
+                        e.name.eq_ignore_ascii_case(&pkt.macro_.name) && e.id != pkt.macro_.id
+                    }),
+                )
+            });
     if macro_count > 48 {
         return reject(world, sm_ids::YOU_MAY_CREATE_UP_TO_48_MACROS);
     }
-    if pkt.macro_.name.is_empty() {
+    // "That name is already assigned to another macro."
+    if name_taken {
         return reject(world, sm_ids::ENTER_THE_NAME_OF_THE_MACRO);
     }
     if pkt.macro_.descr.chars().count() > 32 {

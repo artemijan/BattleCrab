@@ -1316,3 +1316,23 @@ fn a_birthday_gift_is_mailed_with_the_name_and_age_filled_in() {
         "ExNoticePostArrived"
     );
 }
+
+/// `MailManager.getMailsInProgress` (what blocks `CharacterDelete`): a regular
+/// mail with attachments counts for sender and receiver until that side
+/// deletes it or it is returned.
+#[test]
+fn mails_in_progress_count_unclaimed_parcels() {
+    let (mut world, ..) = mail_world();
+    put_mail(&mut world, 77, 3001, 3002, "parcel");
+    world.mail.get_mut(77).unwrap().has_attachments = true;
+    assert_eq!(crate::game_loop::mail::mails_in_progress(&world, 3001), 1);
+    assert_eq!(crate::game_loop::mail::mails_in_progress(&world, 3002), 1);
+    assert_eq!(crate::game_loop::mail::mails_in_progress(&world, 9999), 0);
+
+    world.mail.get_mut(77).unwrap().deleted_by_sender = true;
+    assert_eq!(crate::game_loop::mail::mails_in_progress(&world, 3001), 0);
+    assert_eq!(crate::game_loop::mail::mails_in_progress(&world, 3002), 1);
+
+    world.mail.get_mut(77).unwrap().returned = true;
+    assert_eq!(crate::game_loop::mail::mails_in_progress(&world, 3002), 0);
+}

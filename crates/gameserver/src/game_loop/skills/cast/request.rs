@@ -127,6 +127,12 @@ pub(crate) fn handle_request_magic_skill_use_ground(
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
+    // `player.getSkillLevel(_skillId) <= 0` → ActionFailed, before the aimed
+    // position is stored or the character turns.
+    if known_skill_level(world, object_id, pkt.skill_id).is_none_or(|l| l <= 0) {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
     world.objects.add_components(
         &object_id,
         crate::model::components::space::GroundSkillTarget {

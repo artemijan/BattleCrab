@@ -822,3 +822,75 @@ fn closing_the_workshop_stands_the_owner_up() {
         &world, 3001
     ));
 }
+
+/// `unregisterRecipeList` drops the recipe **and** every RECIPE shortcut that
+/// points at it; an open recipe book is refused mid-cast.
+#[test]
+fn destroying_a_recipe_clears_its_shortcuts_and_the_book_is_closed_mid_cast() {
+    use crate::model::components::player::Shortcuts;
+    use crate::model::shortcut::{Shortcut, ShortcutType};
+    let (mut world, ..) = cast_test_world();
+    install_fixtures(&mut world);
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    world
+        .objects
+        .get_component_mut::<RecipeBook>(&3001)
+        .unwrap()
+        .dwarven
+        .push(RECIPE_LIST);
+    let recipe_sc = Shortcut {
+        slot: 3,
+        page: 0,
+        kind: ShortcutType::Recipe,
+        id: RECIPE_LIST,
+        level: 1,
+        character_type: 1,
+        shared_reuse_group: -1,
+        auto_use: false,
+    };
+    world
+        .objects
+        .get_component_mut::<Shortcuts>(&3001)
+        .unwrap()
+        .0
+        .insert(recipe_sc.client_slot(), recipe_sc);
+    crafting::handle_book_destroy(&mut world, 1, RECIPE_LIST);
+    assert!(
+        world
+            .objects
+            .get_component::<Shortcuts>(&3001)
+            .unwrap()
+            .slots_of_recipe(RECIPE_LIST)
+            .is_empty(),
+        "the shortcut went with the recipe"
+    );
+
+    drain(&mut rx);
+    world.objects.add_components(
+        &3001,
+        crate::model::components::combat::Casting(crate::model::CastState {
+            skill_id: 1556,
+            skill_level: 5,
+            skill_sub_level: 0,
+            target_object_id: 3001,
+            seq: 1,
+            launched: false,
+            cancel_ms: 0,
+            cool_ms: 0,
+            trigger_item_object_id: 0,
+            from_item: false,
+            item_potion: false,
+        }),
+    );
+    crafting::request_book_open(&mut world, 1, true);
+    let pkts = drain(&mut rx);
+    assert!(
+        ids_after_opcode(&pkts, server_packets::opcodes::SYSTEM_MESSAGE).contains(
+            &server_packets::sm_ids::YOUR_RECIPE_BOOK_MAY_NOT_BE_ACCESSED_WHILE_USING_A_SKILL
+        )
+    );
+    assert!(!has_opcode(
+        &pkts,
+        server_packets::opcodes::RECIPE_BOOK_ITEM_LIST
+    ));
+}

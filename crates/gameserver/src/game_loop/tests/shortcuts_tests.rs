@@ -403,3 +403,35 @@ fn enter_world_sends_macros_and_shortcut_panel() {
     let m_pkt = &packets[macro_pos];
     assert_eq!(m_pkt[6], 1, "one macro in the LIST burst");
 }
+
+/// `RequestMakeMacro`: a second macro with an existing name (any case) and a
+/// different id is refused with "Enter the name of the macro".
+#[test]
+fn a_macro_name_already_in_use_is_refused() {
+    let (mut world, _db_tx, _db_rx, _link) = test_world();
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    shortcuts::handle_request_make_macro(
+        &mut world,
+        1,
+        &make_macro_body(0, "Buff", "d", &[(1, 1177, 1, "")]),
+    );
+    drain(&mut rx);
+    shortcuts::handle_request_make_macro(
+        &mut world,
+        1,
+        &make_macro_body(0, "bUFF", "d", &[(1, 1177, 1, "")]),
+    );
+    assert_eq!(
+        sm_id(&rx.try_recv().unwrap()),
+        server_packets::sm_ids::ENTER_THE_NAME_OF_THE_MACRO
+    );
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Macros>(&3001)
+            .unwrap()
+            .entries
+            .len(),
+        1
+    );
+}

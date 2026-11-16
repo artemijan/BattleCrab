@@ -85,6 +85,23 @@ pub(crate) fn on_character_deleted(world: &mut World, name: &str) {
     world.char_ids_by_name.remove(&name.to_lowercase());
 }
 
+/// Java `MailManager.getMailsInProgress`: the regular mails with attachments
+/// that `object_id` sent or received and has neither deleted nor had returned.
+pub(crate) fn mails_in_progress(world: &World, object_id: i32) -> usize {
+    world
+        .mail
+        .messages
+        .values()
+        .filter(|m| {
+            m.mail_type == crate::model::mail::MailType::Regular
+                && !m.returned
+                && m.has_attachments
+                && ((m.receiver_id == object_id && !m.deleted_by_receiver)
+                    || (m.sender_id == object_id && !m.deleted_by_sender))
+        })
+        .count()
+}
+
 /// Java `CharInfoTable.getIdByName` — works for offline characters, which is
 /// the whole point (mail is addressed by name).
 #[allow(dead_code)] // consumed by the send/read/attachment flows (slices 4-5)

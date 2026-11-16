@@ -87,6 +87,32 @@ pub(crate) fn request_book_open(world: &mut World, client_id: u32, is_dwarven: b
     let Some(oid) = player_of(world, client_id) else {
         return;
     };
+    // `RequestRecipeBookOpen`: not mid-cast, and not with a request pending.
+    if world
+        .objects
+        .has_component::<components::combat::Casting>(&oid)
+    {
+        send_to_client(
+            world,
+            client_id,
+            sp::system_message_with(
+                sm_ids::YOUR_RECIPE_BOOK_MAY_NOT_BE_ACCESSED_WHILE_USING_A_SKILL,
+                &[],
+            ),
+        );
+        return;
+    }
+    if world
+        .objects
+        .has_component::<crate::model::components::social::PendingRequest>(&oid)
+    {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            oid,
+            "You may not alter your recipe book while trading.",
+        );
+        return;
+    }
     send_recipe_book(world, client_id, oid, is_dwarven);
 }
 
@@ -124,6 +150,20 @@ pub(crate) fn handle_book_destroy(world: &mut World, client_id: u32, recipe_id: 
     {
         book.dwarven.retain(|&id| id != recipe_id);
         book.common.retain(|&id| id != recipe_id);
+    }
+    // `unregisterRecipeList` also drops every RECIPE shortcut pointing at it.
+    let slots = world
+        .objects
+        .get_component::<components::player::Shortcuts>(&oid)
+        .map(|s| s.slots_of_recipe(recipe_id))
+        .unwrap_or_default();
+    for (slot, page) in slots {
+        if let Some(s) = world
+            .objects
+            .get_component_mut::<components::player::Shortcuts>(&oid)
+        {
+            s.remove(slot, page);
+        }
     }
     send_recipe_book(world, client_id, oid, is_dwarven);
 }

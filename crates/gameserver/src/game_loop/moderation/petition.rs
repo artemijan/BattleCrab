@@ -121,7 +121,13 @@ pub(crate) fn on_request_petition(world: &mut World, client_id: u32, body: &[u8]
         return;
     }
     if content.chars().count() > MAX_CONTENT_LEN {
-        return; // Java answers a "800 chars" SM; the client caps input already.
+        send_sm(
+            world,
+            sender,
+            sm_ids::YOUR_GLOBAL_SUPPORT_REQUEST_CAN_CONTAIN_UP_TO_800_CHARACTERS,
+            &[],
+        );
+        return;
     }
 
     let id = submit_petition(world, sender, content, ptype);

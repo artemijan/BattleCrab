@@ -100,11 +100,31 @@ pub(crate) fn handle_request_block(world: &mut World, client_id: u32, body: &[u8
                 );
                 return;
             }
+            // Both BLOCK and UNBLOCK share Java's three pre-checks: an unknown
+            // name (so invisible characters cannot be located), a GM target,
+            // and yourself (silent).
+            let Some(target_oid) = resolve(world, &name) else {
+                send_sm(
+                    world,
+                    client_id,
+                    sm_ids::YOU_HAVE_FAILED_TO_REGISTER_THE_USER_TO_YOUR_IGNORE_LIST,
+                );
+                return;
+            };
+            if is_gm(world, target_oid) {
+                send_sm(world, client_id, sm_ids::YOU_MAY_NOT_IMPOSE_A_BLOCK_ON_A_GM);
+                return;
+            }
+            if target_oid == player_oid {
+                return;
+            }
             if kind == BLOCK {
                 add_to_block_list(world, client_id, player_oid, &name);
             } else {
                 remove_from_block_list(world, client_id, player_oid, &name);
             }
+            // Either way Java then redraws the client's ignore list.
+            send_list_to_owner(world, client_id, player_oid);
         }
         BLOCKLIST => send_list_to_owner(world, client_id, player_oid),
         ALLBLOCK => set_block_all(world, client_id, player_oid, true),

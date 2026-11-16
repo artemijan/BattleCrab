@@ -614,7 +614,13 @@ pub(crate) fn handle_request_withdrawal_pledge(world: &mut World, client_id: u32
         return;
     };
     let clan_id = p.clan_id;
-    if refuse_if_clanless(world, player, clan_id) {
+    // Java answers a clanless caller with its own message (3858).
+    if clan_id == 0 {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_ARE_NOT_A_CLAN_MEMBER_2,
+        );
         return;
     }
     if p.clan_leader {

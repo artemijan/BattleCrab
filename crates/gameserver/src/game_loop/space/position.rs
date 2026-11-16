@@ -1170,9 +1170,8 @@ pub(crate) fn handle_start_rotating(world: &mut World, client_id: u32, body: &[u
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
-    // `broadcastPacket` — onlookers only; the turning client is already
-    // drawing its own rotation.
-    broadcast::broadcast_to_others(
+    // `Creature.broadcastPacket(packet)` includes the sender.
+    broadcast::broadcast_including_self(
         world,
         object_id,
         &server_packets::start_rotation(object_id, degree, side, 0),

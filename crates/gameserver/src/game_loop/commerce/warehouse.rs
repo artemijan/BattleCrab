@@ -767,7 +767,7 @@ pub(crate) fn handle_package_sendable_list(world: &mut World, client_id: u32, bo
 
 /// `RequestPackageSend` (0xA8): freight the listed items to another character
 /// on the account. Java's gate ladder, in order — the recipient must be one of
-/// the account's characters, the freight NPC must be in range, a negative
+/// the account's characters, a negative
 /// reputation is refused (`AltKarmaPlayerCanUseWarehouse`), the destination
 /// freight must have room, and the `FreightPrice`-per-slot fee must be paid
 /// *before* anything moves.
@@ -799,14 +799,12 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
     {
         return;
     }
-    // Java: the freight manager must be the last folk NPC and in talk range.
-    let manager_in_range = world
+    // `player.getActiveTradeList() != null` → silent return. (Java sets no
+    // freight-NPC or range condition here, unlike the deposit.)
+    if world
         .objects
-        .get_component::<crate::model::components::player::LastFolkNpc>(&player_oid)
-        .is_some_and(|&crate::model::components::player::LastFolkNpc(npc)| {
-            crate::game_loop::combat::target::can_interact(world, player_oid, npc)
-        });
-    if !manager_in_range {
+        .has_component::<crate::model::components::commerce::Trade>(&player_oid)
+    {
         return;
     }
     if !world.cfg.character.alt_karma_player_can_use_warehouse
@@ -845,7 +843,14 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
 
     // Slot check against the destination freight, then the fee.
     let slots = destination_slots(world, recipient, &moving);
-    if slots > world.cfg.character.freight_slots {
+    // `PlayerFreight.validateCapacity`: `getSize() + slots <= AltFreightSlots`.
+    // An offline recipient's stored freight is not readable here, so its size
+    // counts as zero.
+    let held = world
+        .objects
+        .get_component::<Freight>(&recipient)
+        .map_or(0, |f| f.0.items().len() as i32);
+    if held + slots > world.cfg.character.freight_slots {
         send_sm_bare_to_client(
             world,
             client_id,
