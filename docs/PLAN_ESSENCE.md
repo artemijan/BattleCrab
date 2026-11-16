@@ -7822,7 +7822,7 @@ refresh on attack-ready/finish-cast [done]; (D8) post-spawn calm `-(Rnd(5)+4)` a
 `SetAggressiveTime` [done]; (D9) leashed mob walks home [done]; (D10) raid points: success message,
 the one-point floor and `Hero.setRBkilled` [done]; `BONUS_RAID_POINTS` has no
 carrier on this dist; (D11) party xp
-cutoff side effects [done; the servitor exp penalty is inert, the only `expMultiplier` is 0.7]; (D12) `thinkActive` playable scan [done: summons included], return home, minion
+cutoff side effects [done; the servitor exp penalty is inert, the only `expMultiplier` is 0.7]; (D12) `thinkActive` playable scan [done: summons included], return home and territory spawns [done], minion
 follow [done]; (D13) 3D reward range, empty aggro list [done]; (D14) damage/hate `int`
 truncation [done]. All [open] but D1–D3.
 

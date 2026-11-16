@@ -363,3 +363,88 @@ fn an_idle_minion_walks_back_to_its_leader() {
         "the minion is walking back to its leader"
     );
 }
+
+/// `AttackableAI`'s return-home test reads the **spawn territory** when the
+/// spawn line has one: a mob wandering anywhere inside it is home however far
+/// the last rolled spawn point is, and one outside it walks back.
+#[test]
+fn a_territory_spawn_is_home_anywhere_inside_its_territory() {
+    use crate::data::spawn_data::{NpcSpawnDef, SpawnGroup, SpawnTemplate, Territory, ZoneForm};
+    let (mut world, ..) = combat_test_world();
+    let _rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
+    let mut t = crate::data::npc_data::default_template(MOB_ID);
+    t.type_name = "Monster".into();
+    t.level = 20;
+    t.base_hp_max = 500.0;
+    t.can_move = true;
+    t.random_walk = false;
+    world.data.npc_data.insert_for_test(t);
+    world.data.spawn_data.spawns.push(SpawnTemplate {
+        file: "test/territory.xml".to_string(),
+        name: None,
+        ai: None,
+        spawn_by_default: true,
+        parameters: Default::default(),
+        territories: vec![],
+        banned_territories: vec![],
+        groups: vec![SpawnGroup {
+            name: None,
+            spawn_by_default: true,
+            territories: vec![Territory {
+                name: None,
+                form: ZoneForm::Cuboid {
+                    x1: -1000,
+                    x2: 1000,
+                    y1: -1000,
+                    y2: 1000,
+                },
+                min_z: -100,
+                max_z: 100,
+            }],
+            banned_territories: vec![],
+            npcs: vec![NpcSpawnDef {
+                npc_id: MOB_ID,
+                count: 1,
+                loc: None,
+                respawn_secs: 60,
+                respawn_random_secs: 0,
+                respawn_pattern: None,
+                chase_range: 0,
+                db_save: false,
+                locations: vec![],
+                minions: vec![],
+            }],
+        }],
+    });
+    add_test_npc(&mut world, MOB, MOB_ID, "Monster", 20, 800, 0, 0);
+    world
+        .objects
+        .add_components(&MOB, crate::model::spawn_table::SpawnLineNpc);
+    {
+        let npc = world.objects.get_component_mut::<Npc>(&MOB).unwrap();
+        npc.spawn_ref = (0, 0, 0);
+        // The last rolled point is far away: a fixed-point mob would be
+        // "drifted" here, a territory mob is not.
+        npc.spawn_loc = (-900, 0, 0);
+    }
+    world
+        .objects
+        .get_component_mut::<NpcAi>(&MOB)
+        .unwrap()
+        .global_aggro = 0;
+    let moving = |w: &World| {
+        w.objects
+            .has_component::<crate::model::components::space::Movement>(&MOB)
+    };
+
+    advance_world(&mut world, 30);
+    assert!(!moving(&world), "inside the territory: already home");
+
+    world
+        .objects
+        .get_component_mut::<crate::model::components::space::Position>(&MOB)
+        .unwrap()
+        .x = 3000;
+    advance_world(&mut world, 30);
+    assert!(moving(&world), "outside the territory: walks back");
+}

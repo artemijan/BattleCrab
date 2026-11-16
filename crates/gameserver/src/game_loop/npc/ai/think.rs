@@ -484,12 +484,24 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     if !can_move || moving {
         return;
     }
+    // `getSpawn().hasSpawnTerritory() ? !isInsideSpawnTerritory(x, y) :
+    // distance2D(spawn) > MAX_DRIFT_RANGE`.
+    let territory =
+        crate::game_loop::npc::spawn_table::inside_spawn_territory(world, npc_oid, x, y);
     let dist_sq = ((spawn.0 - x) as f64).powi(2) + ((spawn.1 - y) as f64).powi(2);
-    if dist_sq > max_drift * max_drift {
+    let drifted = match territory {
+        Some(inside) => !inside,
+        None => dist_sq > max_drift * max_drift,
+    };
+    if drifted {
         // Drifted out of range with nothing to chase: walk back home.
         move_npc_to(world, npc_oid, spawn.0, spawn.1, spawn.2);
     } else if random_walk && world.roll(RANDOM_WALK_RATE) == 0 {
-        random_walk_move(world, npc_oid, (x, y, z), spawn);
+        if territory.is_some() {
+            territory_walk_move(world, npc_oid, (x, y, z));
+        } else {
+            random_walk_move(world, npc_oid, (x, y, z), spawn);
+        }
     }
 }
 
@@ -546,6 +558,34 @@ fn follow_leader(world: &mut World, npc_oid: i32, leader: i32) {
         lp.y - y1 + MIN_RADIUS
     };
     move_npc_to(world, npc_oid, tx, ty, lp.z);
+}
+
+/// The territory arm of `thinkActive`'s random walk: a spawn inside a territory
+/// has no fixed home, so the offset is rolled around the NPC's own position and
+/// kept only when it (and its geo-clamped result) stays inside the territory —
+/// up to `WANDER_ATTEMPTS` tries, then nothing.
+fn territory_walk_move(world: &mut World, npc_oid: i32, cur: (i32, i32, i32)) {
+    use crate::game_loop::npc::spawn_table::inside_spawn_territory;
+    const WANDER_ATTEMPTS: i32 = 3;
+    let drift = world.cfg.npc.max_drift_range;
+    for _ in 0..WANDER_ATTEMPTS {
+        let delta_x = world.roll(drift * 2);
+        let delta_y = delta_x + world.roll(drift * 2 - delta_x + 1);
+        let delta_y =
+            (((delta_y as f64).powi(2) - (delta_x as f64).powi(2)).max(0.0)).sqrt() as i32;
+        let x2 = (delta_x + cur.0) - drift;
+        let y2 = (delta_y + cur.1) - drift;
+        if inside_spawn_territory(world, npc_oid, x2, y2) != Some(true) {
+            continue;
+        }
+        let (vx, vy, vz) = world
+            .geo
+            .get_valid_location(cur.0, cur.1, cur.2, x2, y2, cur.2);
+        if inside_spawn_territory(world, npc_oid, vx, vy) == Some(true) {
+            move_npc_to(world, npc_oid, vx, vy, vz);
+            break;
+        }
+    }
 }
 
 /// `AttackableAI.thinkActive`'s random-walk branch: pick a point within

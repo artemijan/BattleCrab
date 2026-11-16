@@ -273,6 +273,28 @@ pub(crate) fn npc_spawn(world: &World, npc_oid: i32) -> Option<NpcSpawn> {
     })
 }
 
+/// `Spawn.hasSpawnTerritory()` / `isInsideSpawnTerritory(x, y)` in one call:
+/// `None` when the NPC's spawn line has no territory (a fixed point, or a
+/// runtime spawn with no template), otherwise whether `(x, y)` lies in the
+/// group's territories (else the template's) and in none of the matching
+/// banned ones (`NpcSpawnTemplate.isInsideTerritory`).
+pub(crate) fn inside_spawn_territory(world: &World, npc_oid: i32, x: i32, y: i32) -> Option<bool> {
+    if !world.objects.has_component::<SpawnLineNpc>(&npc_oid) {
+        return None;
+    }
+    let (s, g, _) = world.objects.get_component::<Npc>(&npc_oid)?.spawn_ref;
+    let template = world.data.spawn_data.spawns.get(s)?;
+    let group = template.groups.get(g)?;
+    let (terrs, banned) = if !group.territories.is_empty() {
+        (&group.territories, &group.banned_territories)
+    } else if !template.territories.is_empty() {
+        (&template.territories, &template.banned_territories)
+    } else {
+        return None;
+    };
+    Some(terrs.iter().any(|t| t.contains_2d(x, y)) && !banned.iter().any(|t| t.contains_2d(x, y)))
+}
+
 /// The territory lookup `AdminDelete` and `deleteSpawn` share: the group's
 /// territories, else the template's (`simpleTerritory`). Returns each
 /// territory's name (Java concatenates `getName()`, so an unnamed one reads
