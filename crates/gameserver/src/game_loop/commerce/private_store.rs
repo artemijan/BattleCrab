@@ -906,12 +906,13 @@ pub(crate) fn handle_set_msg(world: &mut World, client_id: u32, body: &[u8], buy
         if let Some(store) = world.objects.get_component_mut::<PrivateBuyStore>(&owner) {
             store.title = title.clone();
         }
-        broadcast::broadcast_including_self(world, owner, &sp::msg_buy(owner, &title));
+        // `player.sendPacket(PrivateStoreMsgBuy)`: the owner's client only.
+        send_to_client(world, client_id, sp::msg_buy(owner, &title));
     } else {
         if let Some(store) = world.objects.get_component_mut::<PrivateStore>(&owner) {
             store.title = title.clone();
         }
-        broadcast::broadcast_including_self(world, owner, &sp::msg_sell(owner, &title));
+        send_to_client(world, client_id, sp::msg_sell(owner, &title));
     }
 }
 

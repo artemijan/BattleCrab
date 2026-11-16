@@ -456,6 +456,12 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         helpers::send_action_failed(world, client_id);
         return;
     }
+    // `Action`'s `default:` arm — an action id other than 0 (click) or 1
+    // (shift-click) is "probably client cheating": ActionFailed, no action.
+    if !matches!(pkt.action_id, 0 | 1) {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
 
     if world
         .objects

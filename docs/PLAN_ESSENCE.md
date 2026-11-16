@@ -7847,7 +7847,7 @@ casting-consumes-item gate: now done];
 (I10) `RequestDropItem` messages [done]; (I11) warehouse withdraw capacity, weight,
 clan access [done]; (I12) warehouse deposit validation [done] (no manager range: the port keeps no last-folk NPC); (I13)
 `RequestSellItem` checks [done]; (I14) item-skills Olympiad, skill condition and disabled gates [done]; the inventory 80%
-leg has no carrier (the commission manager has no NPC on this dist); (I15) smaller handler gaps. All [open].
+leg has no carrier (the commission manager has no NPC on this dist); (I15) smaller handler gaps [done: see the 2026-11-16 client-packet audit below].
 
 **Skills.** (S1) `subordinationAbnormalType` and irreplaceable hidden buffs [done: `ActiveBuff` carries the effector and an in-use flag, hidden buffs pump nothing and return when the higher buff goes; a hidden DoT's tick chain is not suspended];
 (S2) `MagicalDamage` `repeatCount` [done]; (S1 is deferred: buff identity,
@@ -7868,7 +7868,30 @@ done, `ValidatePosition` cursor-key sync, abnormal-z teleport and door last-posi
 select-then-attack deviation kept]; (P11) join-pledge busy message [done]; (P12) restart point type 5 and the
 feather button [done]; (P13) `Action` blocked by a pending trade request [done];
 (P14) full-party answer [N/A: 10.1 has no `pendingInvitation` flag];
-(P15) smaller message differences. All [open].
+(P15) smaller message differences [done: same audit].
+
+
+**Client-packet audit (2026-11-16).** Four read-only agents diffed the 300
+top-level `clientpackets` against the port; every finding was re-read in Java.
+Fixed: mail (no peace-zone gates where Java comments them out, the real guard
+chains of `RequestSendPost`/`RequestPostAttachment`, weight checks on receive and
+cancel, the delete batch order and echo, the in-progress-mail gate on
+`CharacterDelete`); clans (no level gate and Unicode letters in names, power-grade
+privilege refresh, draft-list leader check as written, crest oversize messages);
+party (loot same-type guard, non-leader leader-change message, room oust quirk);
+items and shops (`RequestUnEquipItem` guards, refund weight/slots and
+punishments, buy karma gate, augment cancel, `Item.isAvailable` legs, freight
+capacity, no NPC gate on package send); workshop (stand-up, guards, MAX_ADENA);
+recipe book (cast and request guards, shortcut cascade); macros (name rules and
+order); ignore list (pre-checks and refresh); target cancel (locked target),
+ground skill order, `Action` invalid ids, small messages.
+Kept as documented deviations: `DlgAnswer` claims the revive answer first (the
+port's revive prompt is a text dialog, so there is no message id to gate on);
+`RequestSendPost` cannot see an offline GM recipient's access level, and a
+package sent to an offline recipient cannot count their stored freight (the
+character tables carry neither); `RequestMoveToLocationInVehicle` (no boat
+sails); a hidden DoT's tick chain is not suspended; `onActionRequest` still runs
+before the handler's own guards; the Show Off social action's return value.
 
 ### Cross-cutting
 - **Salvation merges (D3).** After each merge, re-check that removed systems
