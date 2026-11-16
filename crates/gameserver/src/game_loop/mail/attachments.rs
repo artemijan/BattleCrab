@@ -11,7 +11,6 @@ use super::in_peace_zone;
 use super::persist_attachments;
 use super::persist_flags;
 use super::persist_message;
-use super::refuse_attachments_outside_peace_zone;
 use super::schedule_expiry;
 use super::send_unread_count;
 /// Shared guard chain for the three attachment flows. `peace_sm` differs per
@@ -43,6 +42,15 @@ fn attachment_guards(
         send_sm(world, player, exchange_sm, &[]);
         return false;
     }
+    if crate::game_loop::helpers::has_item_request(world, player) {
+        send_sm(
+            world,
+            player,
+            sm_ids::UNAVAILABLE_WHILE_THE_ENCHANTING_IS_IN_PROCESS,
+            &[],
+        );
+        return false;
+    }
     if world
         .objects
         .get_component::<Player>(&player)
@@ -52,6 +60,74 @@ fn attachment_guards(
         return false;
     }
     true
+}
+
+/// `RequestPostAttachment`'s guard chain (no peace-zone gate): combat, dead,
+/// trade, an open enchant-style window, then store mode.
+fn receive_guards(world: &World, player: i32) -> bool {
+    if crate::game_loop::combat::has_attack_stance(world, player) {
+        send_sm(world, player, sm_ids::NOT_AVAILABLE_IN_COMBAT, &[]);
+        return false;
+    }
+    if crate::game_loop::helpers::is_dead(world, player) {
+        send_sm(
+            world,
+            player,
+            sm_ids::YOU_ARE_DEAD_AND_CANNOT_PERFORM_THIS_ACTION,
+            &[],
+        );
+        return false;
+    }
+    if world.objects.has_component::<Trade>(&player) {
+        send_sm(
+            world,
+            player,
+            sm_ids::YOU_CANNOT_RECEIVE_DURING_AN_EXCHANGE,
+            &[],
+        );
+        return false;
+    }
+    if crate::game_loop::helpers::has_item_request(world, player) {
+        send_sm(
+            world,
+            player,
+            sm_ids::YOU_CANNOT_RECEIVE_ANYTHING_WHILE_ENCHANTING_IMBUING_WITH_ATTRIBUTES_OR_COMPOUNDING_WITH_JEWELS,
+            &[],
+        );
+        return false;
+    }
+    if world
+        .objects
+        .get_component::<Player>(&player)
+        .is_some_and(|p| p.store_type != 0)
+    {
+        send_sm(
+            world,
+            player,
+            sm_ids::YOU_CANNOT_RECEIVE_BECAUSE_THE_PRIVATE_STORE_OR_WORKSHOP_IS_IN_PROGRESS,
+            &[],
+        );
+        return false;
+    }
+    true
+}
+
+/// `weight += count * template.getWeight()` over a message's attachments.
+fn attachment_weight(world: &World, message_id: i32) -> i64 {
+    world
+        .mail
+        .attachments
+        .get(&message_id)
+        .map(|c| {
+            c.items()
+                .iter()
+                .map(|it| {
+                    it.count
+                        * i64::from(world.data.item_data.get(it.item_id).map_or(0, |t| t.weight))
+                })
+                .sum()
+        })
+        .unwrap_or(0)
 }
 
 /// Total slots the attachments will take in an inventory — per item, the same
@@ -134,13 +210,7 @@ pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[
         );
         return;
     }
-    if !attachment_guards(
-        world,
-        player,
-        sm_ids::YOU_CANNOT_RECEIVE_IN_A_NON_PEACE_ZONE_LOCATION,
-        sm_ids::YOU_CANNOT_RECEIVE_DURING_AN_EXCHANGE,
-        sm_ids::YOU_CANNOT_RECEIVE_BECAUSE_THE_PRIVATE_STORE_OR_WORKSHOP_IS_IN_PROGRESS,
-    ) {
+    if !receive_guards(world, player) {
         return;
     }
     let Some(m) = world.mail.get(message_id) else {
@@ -161,6 +231,19 @@ pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[
 
     let slots = attachment_slots(world, player, message_id);
     if !inventory_has_room(world, player, slots) {
+        send_sm(
+            world,
+            player,
+            sm_ids::YOU_COULD_NOT_RECEIVE_BECAUSE_YOUR_INVENTORY_IS_FULL,
+            &[],
+        );
+        return;
+    }
+    if !crate::game_loop::stats::weight::validate_weight(
+        world,
+        player,
+        attachment_weight(world, message_id),
+    ) {
         send_sm(
             world,
             player,
@@ -319,6 +402,19 @@ pub(crate) fn handle_cancel_post_attachment(world: &mut World, client_id: u32, b
         );
         return;
     }
+    if !crate::game_loop::stats::weight::validate_weight(
+        world,
+        player,
+        attachment_weight(world, message_id),
+    ) {
+        send_sm(
+            world,
+            player,
+            sm_ids::YOU_COULD_NOT_CANCEL_RECEIPT_BECAUSE_YOUR_INVENTORY_IS_FULL,
+            &[],
+        );
+        return;
+    }
 
     grant_attachments(world, player, message_id);
     let sender_name = char_name_by_id(world, player);
@@ -362,9 +458,6 @@ pub(crate) fn handle_reject_post_attachment(world: &mut World, client_id: u32, b
     let Some(message_id) = commons::network::PacketReader::new(body).read_i32() else {
         return;
     };
-    if refuse_attachments_outside_peace_zone(world, player) {
-        return;
-    }
     let Some(m) = world.mail.get(message_id) else {
         return;
     };

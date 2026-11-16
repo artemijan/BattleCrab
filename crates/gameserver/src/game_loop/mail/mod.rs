@@ -6,10 +6,10 @@
 //! Both parties to a message may be offline, so nothing here is memory-first:
 //! each change is followed by its `DbCommand` (the clan-warehouse discipline).
 
-use crate::game_loop::helpers::{send_sm_to_player as send_sm, send_to_player};
+use crate::game_loop::helpers::send_to_player;
 use crate::model::inventory::{Inventory, ItemInstance};
 use crate::model::mail::MailListRow;
-use crate::network::server_packets::{self, MailListView, sm_ids};
+use crate::network::server_packets::{self, MailListView};
 use crate::world::World;
 
 mod attachments;
@@ -120,25 +120,6 @@ pub(crate) fn in_peace_zone(world: &World, object_id: i32) -> bool {
         object_id,
         crate::data::zone_data::ZoneKind::Peace,
     )
-}
-
-/// Java's `if (!player.isInsideZone(ZoneId.PEACE)) { sendPacket(CANT_SEND_MAIL
-/// _WITH_ATTACHMENTS_OUTSIDE_PEACE_ZONE); return; }` — the gate in front of
-/// every attachment-bearing mail operation, so a besieged player can neither
-/// stash loot into the post nor pull it back out mid-fight.
-///
-/// `true` means the caller should stop.
-fn refuse_attachments_outside_peace_zone(world: &World, player: i32) -> bool {
-    if in_peace_zone(world, player) {
-        return false;
-    }
-    send_sm(
-        world,
-        player,
-        sm_ids::YOU_CANNOT_RECEIVE_OR_SEND_MAIL_WITH_ATTACHED_ITEMS_IN_NON_PEACE_ZONE_REGIONS,
-        &[],
-    );
-    true
 }
 
 fn now_seconds() -> i32 {
@@ -263,9 +244,6 @@ pub(crate) fn handle_post_item_list(world: &mut World, client_id: u32) {
         return;
     };
     if !world.cfg.general.allow_mail || !world.cfg.general.allow_attachments {
-        return;
-    }
-    if refuse_attachments_outside_peace_zone(world, player) {
         return;
     }
     // Java `PlayerInventory.getAvailableItems(allowAdena=true,

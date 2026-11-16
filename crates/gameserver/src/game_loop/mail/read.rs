@@ -9,7 +9,6 @@ use super::attachment_views;
 use super::char_name_by_id;
 use super::delete_message;
 use super::persist_flags;
-use super::refuse_attachments_outside_peace_zone;
 use super::send_unread_count;
 use crate::game_loop::helpers::send_to_player;
 use crate::network::server_packets;
@@ -36,9 +35,6 @@ pub(crate) fn handle_received_post(world: &mut World, client_id: u32, body: &[u8
         return;
     }
     if m.deleted_by_receiver {
-        return;
-    }
-    if m.has_attachments && refuse_attachments_outside_peace_zone(world, player) {
         return;
     }
 
@@ -108,9 +104,6 @@ pub(crate) fn handle_sent_post(world: &mut World, client_id: u32, body: &[u8]) {
     if m.deleted_by_sender {
         return;
     }
-    if m.has_attachments && refuse_attachments_outside_peace_zone(world, player) {
-        return;
-    }
     let receiver_name = char_name_by_id(world, m.receiver_id);
     let (subject, content, locked, req_adena, has_attachments, returned) = (
         m.subject.clone(),
@@ -158,13 +151,9 @@ fn handle_delete_post(world: &mut World, client_id: u32, body: &[u8], received: 
     let Some(pkt) = crate::network::client_packets::social::DeletePostList::read(body) else {
         return;
     };
-    if refuse_attachments_outside_peace_zone(world, player) {
-        return;
-    }
-
-    // Java aborts the *whole* batch on the first message that still has
-    // attachments or is already deleted — only a missing id is skipped.
-    let mut deleted = Vec::new();
+    // Java flags each message as it walks the list: the first one that still
+    // has attachments, or is already deleted, ends the call with no packet, and
+    // the ones before it stay deleted. A missing id is skipped.
     for id in &pkt.message_ids {
         let Some(m) = world.mail.get(*id) else {
             continue;
@@ -188,10 +177,6 @@ fn handle_delete_post(world: &mut World, client_id: u32, body: &[u8], received: 
         if m.has_attachments || already {
             return;
         }
-        deleted.push(*id);
-    }
-
-    for id in &deleted {
         let drop_row = {
             let Some(m) = world.mail.get_mut(*id) else {
                 continue;
@@ -214,9 +199,10 @@ fn handle_delete_post(world: &mut World, client_id: u32, body: &[u8], received: 
     send_to_player(
         world,
         player,
-        server_packets::ex_change_post_state(received, &deleted, crate::model::mail::STATE_DELETED),
+        server_packets::ex_change_post_state(
+            received,
+            &pkt.message_ids,
+            crate::model::mail::STATE_DELETED,
+        ),
     );
-    if received {
-        send_unread_count(world, player);
-    }
 }

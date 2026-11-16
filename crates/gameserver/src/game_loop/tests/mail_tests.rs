@@ -262,21 +262,19 @@ fn mail_off_suppresses_the_listings_entirely() {
     assert!(drain(&mut rx).is_empty());
 }
 
+/// Java's peace-zone check in `RequestPostItemList` is commented out: the list
+/// opens anywhere, with no refusal message.
 #[test]
-fn the_attachable_item_list_needs_a_peace_zone() {
+fn the_attachable_item_list_opens_outside_a_peace_zone() {
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
-    // `ingame_player` spawns outside any zone, so this is the non-peace path.
     on_packet(
         &mut world,
         1,
         ex_packet(cp::ex_opcodes::REQUEST_POST_ITEM_LIST, &[]),
     );
-    assert_eq!(
-        ids_after_opcode(&drain(&mut rx), opcodes::SYSTEM_MESSAGE),
-        vec![sm_ids::YOU_CANNOT_RECEIVE_OR_SEND_MAIL_WITH_ATTACHED_ITEMS_IN_NON_PEACE_ZONE_REGIONS]
-    );
+    assert!(ids_after_opcode(&drain(&mut rx), opcodes::SYSTEM_MESSAGE).is_empty());
 }
 
 #[test]
@@ -809,8 +807,10 @@ fn a_delete_batch_aborts_on_a_message_that_still_has_attachments() {
         ),
     );
 
-    // Java returns out of the whole loop, so *neither* is deleted.
-    assert!(!world.mail.get(77).unwrap().deleted_by_receiver);
+    // Java flags each message as it walks the list and returns out of the loop
+    // at the first one with attachments: the earlier one stays deleted, and the
+    // client is told nothing.
+    assert!(world.mail.get(77).unwrap().deleted_by_receiver);
     assert!(!world.mail.get(78).unwrap().deleted_by_receiver);
     assert!(drain(&mut b_rx).is_empty());
 }
@@ -1056,8 +1056,10 @@ fn rejecting_returns_the_parcel_to_the_sender_as_a_new_message() {
     );
 }
 
+/// `RequestPostAttachment` has no peace-zone gate in Java: the items are taken
+/// wherever the receiver stands.
 #[test]
-fn attachment_actions_need_a_peace_zone() {
+fn an_attachment_can_be_taken_outside_a_peace_zone() {
     let (mut world, _a, mut b_rx, _db) = mail_world();
     mail_with_item(&mut world, 77, 3001, 3002, 1060, 1, 0);
     world
@@ -1072,11 +1074,7 @@ fn attachment_actions_need_a_peace_zone() {
         2,
         ex_packet(cp::ex_opcodes::REQUEST_POST_ATTACHMENT, &int_body(77)),
     );
-    assert_eq!(count_of(&world, 3002, 1060), 0);
-    assert!(
-        ids_after_opcode(&drain(&mut b_rx), opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::YOU_CANNOT_RECEIVE_IN_A_NON_PEACE_ZONE_LOCATION)
-    );
+    assert_eq!(count_of(&world, 3002, 1060), 1);
 }
 
 #[test]
