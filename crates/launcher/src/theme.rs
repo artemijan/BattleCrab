@@ -32,14 +32,13 @@ pub mod palette {
     pub const GLOW: Color32 = Color32::from_rgb(0x4F, 0xC8, 0xF0);
     /// The gold of the lettering and the shield.
     pub const GOLD: Color32 = Color32::from_rgb(0xE8, 0xB5, 0x4A);
-    pub const GOLD_DIM: Color32 = Color32::from_rgb(0x9A, 0x76, 0x2C);
 
     pub const TEXT: Color32 = Color32::from_rgb(0xDE, 0xE8, 0xF2);
     pub const TEXT_WEAK: Color32 = Color32::from_rgb(0x8C, 0x9E, 0xB2);
     pub const DANGER: Color32 = Color32::from_rgb(0xE0, 0x6C, 0x6C);
 }
 
-pub const PANEL_RADIUS: u8 = 14;
+pub const PANEL_RADIUS: u8 = 22;
 pub const WINDOW_RADIUS: u8 = 16;
 
 /// Applies the dark, low-contrast base style the glass surfaces sit on.
@@ -111,15 +110,12 @@ pub fn glass_edge(alpha: u8) -> egui::Color32 {
 pub struct Surfaces {
     /// The whole window background: vertical gradient plus both glows, baked in.
     backdrop: egui::TextureHandle,
-    /// One column: the glass fill with its specular sheen fading down from the top.
-    glass: egui::TextureHandle,
 }
 
 impl Surfaces {
     pub fn load(ctx: &egui::Context) -> Self {
         Self {
             backdrop: ctx.load_texture("backdrop", backdrop_image(), egui::TextureOptions::LINEAR),
-            glass: ctx.load_texture("glass", glass_image(), egui::TextureOptions::LINEAR),
         }
     }
 }
@@ -160,35 +156,6 @@ fn backdrop_image() -> egui::ColorImage {
     egui::ColorImage::new([BACKDROP_W, BACKDROP_H], pixels)
 }
 
-/// Fraction of a panel's height over which the sheen fades out.
-const SHEEN_FRACTION: f32 = 0.18;
-const GLASS_H: usize = 256;
-
-/// One column of glass: base translucency plus the sheen fading down from the top.
-///
-/// Two pixels wide because a single column can sample oddly at the horizontal edges
-/// under linear filtering.
-fn glass_image() -> egui::ColorImage {
-    let mut pixels = Vec::with_capacity(2 * GLASS_H);
-    for y in 0..GLASS_H {
-        let t = y as f32 / (GLASS_H as f32 - 1.0);
-        let sheen = (1.0 - (t / SHEEN_FRACTION)).max(0.0);
-        let alpha = 16.0 + 26.0 * sheen;
-        // Premultiplied, which is what the texture upload expects.
-        let a = alpha.round() as u8;
-        let c = egui::Color32::from_rgba_unmultiplied(0x9E, 0xC6, 0xE6, a);
-        let premul = egui::Color32::from_rgba_premultiplied(
-            (c.r() as u16 * a as u16 / 255) as u8,
-            (c.g() as u16 * a as u16 / 255) as u8,
-            (c.b() as u16 * a as u16 / 255) as u8,
-            a,
-        );
-        pixels.push(premul);
-        pixels.push(premul);
-    }
-    egui::ColorImage::new([2, GLASS_H], pixels)
-}
-
 fn lerp_rgb(a: egui::Color32, b: egui::Color32, t: f32) -> [u8; 3] {
     let f = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
     [f(a.r(), b.r()), f(a.g(), b.g()), f(a.b(), b.b())]
@@ -211,10 +178,10 @@ fn full_uv() -> egui::Rect {
 /// Backdrop opacity over the DWM's acrylic blur. Low enough that the blurred
 /// desktop clearly shows through — the "liquid glass" — but high enough that the
 /// logo's glows and the text keep their contrast over a bright wallpaper.
-const BACKDROP_OPACITY_BLURRED: f32 = 0.75;
+const BACKDROP_OPACITY_BLURRED: f32 = 0.62;
 /// Without a blur behind it, a busy desktop shows through sharp and competes with
 /// the text, so the pane stays mostly solid.
-const BACKDROP_OPACITY_UNBLURRED: f32 = 0.90;
+const BACKDROP_OPACITY_UNBLURRED: f32 = 0.85;
 
 /// Paints the window backdrop as one texture-filled rect, translucent so the
 /// desktop shows through.
@@ -251,25 +218,16 @@ pub fn paint_backdrop(
     ));
 }
 
-/// A frosted pane: texture-filled rounded rect plus a lit rim.
-///
-/// The sheen is what sells it as glass — a flat translucent box with no gradient just
-/// reads as a grey rectangle — and baking it into the texture keeps it inside the
-/// rounded corners.
-pub fn glass_panel_shape(rect: egui::Rect, radius: u8, surfaces: &Surfaces) -> egui::Shape {
-    let cr = egui::CornerRadius::same(radius);
-    egui::Shape::Vec(vec![
-        egui::Shape::Rect(
-            egui::epaint::RectShape::filled(rect, cr, egui::Color32::WHITE)
-                .with_texture(surfaces.glass.id(), full_uv()),
-        ),
-        egui::Shape::rect_stroke(
-            rect,
-            cr,
-            egui::Stroke::new(1.0, glass_edge(46)),
-            egui::StrokeKind::Inside,
-        ),
-    ])
+/// A pane of liquid glass — see [`crate::liquid`].
+pub fn glass_panel_shape(ctx: &egui::Context, rect: egui::Rect, radius: u8) -> egui::Shape {
+    crate::liquid::shape(
+        ctx,
+        rect,
+        rect.size(),
+        radius as f32,
+        &crate::liquid::Slab::PANEL,
+        egui::Color32::WHITE,
+    )
 }
 
 /// Lays out `add_contents` inside a frosted pane of fixed content height.
@@ -289,18 +247,17 @@ pub fn glass_group<R>(
     ui: &mut egui::Ui,
     radius: u8,
     content_height: f32,
-    surfaces: &Surfaces,
     add_contents: impl FnOnce(&mut egui::Ui) -> R,
 ) -> egui::InnerResponse<R> {
     let bg = ui.painter().add(egui::Shape::Noop);
     let inner = egui::Frame::NONE
-        .inner_margin(egui::Margin::symmetric(16, 14))
+        .inner_margin(egui::Margin::symmetric(18, 14))
         .show(ui, |ui| {
             ui.set_min_height(content_height);
             add_contents(ui)
         });
-    ui.painter()
-        .set(bg, glass_panel_shape(inner.response.rect, radius, surfaces));
+    let shape = glass_panel_shape(ui.ctx(), inner.response.rect, radius);
+    ui.painter().set(bg, shape);
     inner
 }
 
@@ -326,13 +283,23 @@ pub fn glass_progress(ui: &mut egui::Ui, fraction: Option<f32>) {
     let cr = egui::CornerRadius::same((BAR_HEIGHT / 2.0) as u8);
     let painter = ui.painter();
 
-    painter.rect_filled(rect, cr, egui::Color32::from_rgba_unmultiplied(0, 0, 0, 90));
-    painter.rect_stroke(
+    // A recessed glass channel: darker inside, lit at the rim.
+    painter.rect_filled(rect, cr, egui::Color32::from_rgba_unmultiplied(0, 0, 0, 80));
+    painter.add(crate::liquid::shape(
+        ui.ctx(),
         rect,
-        cr,
-        egui::Stroke::new(1.0, glass_edge(30)),
-        egui::StrokeKind::Inside,
-    );
+        rect.size(),
+        BAR_HEIGHT / 2.0,
+        &crate::liquid::Slab {
+            tint: egui::Color32::BLACK,
+            body_top: 0.0,
+            body_bottom: 0.0,
+            sheen: 0.0,
+            edge_glow: 0.05,
+            rim: 0.40,
+        },
+        egui::Color32::WHITE,
+    ));
 
     let fill_rect = match fraction {
         Some(f) => {
@@ -388,6 +355,20 @@ pub fn glass_progress(ui: &mut egui::Ui, fraction: Option<f32>) {
         mesh.add_triangle(0, 2, 3);
         painter.add(egui::Shape::mesh(mesh));
     }
+
+    // Gloss along the top half of the fill, so it reads as liquid in a glass tube
+    // rather than flat paint.
+    if fill_rect.width() > 4.0 {
+        let gloss = egui::Rect::from_min_max(
+            fill_rect.left_top() + egui::Vec2::new(2.0, 1.0),
+            egui::Pos2::new(fill_rect.right() - 2.0, fill_rect.center().y),
+        );
+        painter.rect_filled(
+            gloss,
+            egui::CornerRadius::same((gloss.height() / 2.0) as u8),
+            egui::Color32::from_white_alpha(70),
+        );
+    }
 }
 
 /// How long the hover pop and tint ease in and out.
@@ -407,32 +388,31 @@ const FLASH_SECS: f64 = 0.4;
 /// Everything that distinguishes one button family from another; the motion is
 /// shared by all of them in [`animated_button`].
 struct ButtonLook {
-    fill: egui::Color32,
-    fill_hovered: egui::Color32,
-    stroke: egui::Color32,
-    stroke_hovered: egui::Color32,
+    /// The glass the button is made of — see [`crate::liquid`]. Buttons are
+    /// capsules, as in macOS: the corner radius is always half the height.
+    slab: crate::liquid::Slab,
     /// Applied to the label explicitly — the style's `override_text_color` would
     /// otherwise be baked into the galley, defeating the disabled dimming.
     text: egui::Color32,
-    radius: u8,
-    /// Colour of the click ripple.
+    /// Colour of the hover glow and the click ripple.
     flash: egui::Color32,
 }
 
-/// The one prominent call to action — Play, or Install. Gold, lit, and larger than
-/// anything else on screen so there is never a question of what to click.
+/// The one prominent call to action — Play, or Install. Gold tinted glass, and
+/// larger than anything else on screen so there is never a question of what to
+/// click.
+/// Every button in the main action row — Play, Install, Reinstall, Cancel — is this
+/// size, so a row of them lines up as equals.
+pub const ACTION_BUTTON: egui::Vec2 = egui::Vec2::new(160.0, 46.0);
+
 pub fn primary_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
     let text = egui::RichText::new(label).size(19.0).strong();
     let look = ButtonLook {
-        fill: palette::GOLD,
-        fill_hovered: mix(palette::GOLD, egui::Color32::WHITE, 0.16),
-        stroke: palette::GOLD_DIM,
-        stroke_hovered: palette::GOLD,
+        slab: crate::liquid::Slab::tinted_button(palette::GOLD),
         text: egui::Color32::from_rgb(0x1A, 0x12, 0x04),
-        radius: 10,
         flash: palette::GOLD,
     };
-    animated_button(ui, Some(egui::Vec2::new(190.0, 46.0)), text, &look, true)
+    animated_button(ui, Some(ACTION_BUTTON), text, &look, true)
 }
 
 /// A quieter secondary action that sits on the glass without competing with it.
@@ -458,12 +438,8 @@ pub fn ghost_button_sized(
 
 fn ghost_look() -> ButtonLook {
     ButtonLook {
-        fill: glass_fill(20),
-        fill_hovered: glass_fill(40),
-        stroke: glass_edge(50),
-        stroke_hovered: glass_edge(120),
+        slab: crate::liquid::Slab::CLEAR_BUTTON,
         text: palette::TEXT,
-        radius: 8,
         flash: palette::GLOW,
     }
 }
@@ -532,6 +508,8 @@ fn animated_button(
     }
 
     if ui.is_rect_visible(rect) {
+        let rest_size = rect.size();
+        let radius = rest_size.y / 2.0;
         // Hover pops the button up towards the pointer — a touch larger and lifted —
         // and pressing pushes it back down past rest. Painted beyond the allocated
         // rect on purpose, so the layout never shifts.
@@ -541,7 +519,7 @@ fn animated_button(
             rect.center() - egui::Vec2::new(0.0, lift),
             rect.size() * scale,
         );
-        let cr = egui::CornerRadius::same(look.radius);
+        let cr = egui::CornerRadius::same((radius * scale).round() as u8);
 
         // A soft glow in the button's own accent colour grows under it as it rises,
         // which is what sells the lift on a flat surface.
@@ -555,21 +533,23 @@ fn animated_button(
             ui.painter().add(glow.as_shape(rect, cr));
         }
 
-        let mut fill = mix(look.fill, look.fill_hovered, hover);
-        let mut stroke = mix(look.stroke, look.stroke_hovered, hover);
-        if !enabled {
-            fill = fill.gamma_multiply(0.45);
-            stroke = stroke.gamma_multiply(0.45);
-        }
-
+        let multiply = if enabled {
+            egui::Color32::WHITE
+        } else {
+            egui::Color32::WHITE.gamma_multiply(0.45)
+        };
         let painter = ui.painter();
-        painter.rect_filled(rect, cr, fill);
-        painter.rect_stroke(
-            rect,
-            cr,
-            egui::Stroke::new(1.0, stroke),
-            egui::StrokeKind::Inside,
-        );
+        painter.add(crate::liquid::shape(
+            &ctx, rect, rest_size, radius, &look.slab, multiply,
+        ));
+        // Hover brightens the glass as if it were catching more light.
+        if hover > 0.0 {
+            painter.rect_filled(
+                rect,
+                cr,
+                egui::Color32::from_white_alpha((30.0 * hover) as u8),
+            );
+        }
 
         // The click ripple: an expanding, fading ring. Driven off the clock rather
         // than the press animation, so it plays out in full even though the press
@@ -582,7 +562,7 @@ fn animated_button(
                 let ring = rect.expand(1.0 + 6.0 * ease);
                 painter.rect_stroke(
                     ring,
-                    egui::CornerRadius::same(look.radius.saturating_add(3)),
+                    egui::CornerRadius::same((ring.height() / 2.0).round() as u8),
                     egui::Stroke::new(2.0, look.flash.gamma_multiply(0.7 * (1.0 - t))),
                     egui::StrokeKind::Outside,
                 );
@@ -595,18 +575,6 @@ fn animated_button(
         painter.galley(rect.center() - galley.size() * 0.5, galley, text_colour);
     }
     response
-}
-
-/// Linear blend in premultiplied space — correct for the translucent glass
-/// colours, whose alpha changes between the resting and hovered states.
-fn mix(a: egui::Color32, b: egui::Color32, t: f32) -> egui::Color32 {
-    let f = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
-    egui::Color32::from_rgba_premultiplied(
-        f(a.r(), b.r()),
-        f(a.g(), b.g()),
-        f(a.b(), b.b()),
-        f(a.a(), b.a()),
-    )
 }
 
 /// Lays out a horizontal row of known width, centred in the available space.

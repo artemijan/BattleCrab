@@ -39,11 +39,10 @@ const PANEL_CONTENT_HEIGHT: f32 = 234.0;
 /// One line, reserved whether or not there is anything to say.
 const STATUS_HEIGHT: f32 = 20.0;
 
-/// Secondary actions (Reinstall, Cancel) match the primary button's height so a row
-/// of them lines up.
-const SECONDARY_BUTTON: egui::Vec2 = egui::Vec2::new(140.0, 46.0);
+/// Secondary actions (Reinstall, Cancel) are the same size as Play.
+const SECONDARY_BUTTON: egui::Vec2 = theme::ACTION_BUTTON;
 /// Play + gap + Reinstall, used to centre that row.
-const ACTION_ROW_WIDTH: f32 = 190.0 + 10.0 + 140.0;
+const ACTION_ROW_WIDTH: f32 = theme::ACTION_BUTTON.x * 2.0 + 10.0;
 
 pub struct LauncherApp {
     /// What the OS does for the window (corners, blur), which decides how the
@@ -254,16 +253,10 @@ impl LauncherApp {
             .show(ui, |ui| {
                 ui.vertical_centered(|ui| self.logo(ui));
                 ui.add_space(6.0);
-                // Cloned out of `self` first: `glass_group` borrows the surfaces for
-                // the duration of a closure that needs `&mut self`.
-                let surfaces = self.surfaces.clone();
-                let panel = theme::glass_group(
-                    ui,
-                    theme::PANEL_RADIUS,
-                    PANEL_CONTENT_HEIGHT,
-                    &surfaces,
-                    |ui| self.body(ui, &ctx),
-                );
+                let panel =
+                    theme::glass_group(ui, theme::PANEL_RADIUS, PANEL_CONTENT_HEIGHT, |ui| {
+                        self.body(ui, &ctx)
+                    });
                 self.panel_bottom = panel.response.rect.bottom();
             });
     }
@@ -309,12 +302,10 @@ impl LauncherApp {
                 .max_rect(bar.shrink2(egui::Vec2::new(12.0, 6.0)))
                 .layout(egui::Layout::right_to_left(egui::Align::Center)),
         );
-        // `×` (U+00D7) rather than `✕` (U+2715): the latter is not in egui's default
-        // font and renders as a tofu box.
-        if window_button(&mut bar_ui, "×", palette::DANGER).clicked() {
+        if window_button(&mut bar_ui, WindowGlyph::Close, palette::DANGER).clicked() {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
-        if window_button(&mut bar_ui, "—", palette::TEXT_WEAK).clicked() {
+        if window_button(&mut bar_ui, WindowGlyph::Minimise, palette::TEXT_WEAK).clicked() {
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
         }
     }
@@ -476,24 +467,48 @@ impl LauncherApp {
     }
 }
 
+/// Which icon a title-bar button shows.
+#[derive(Clone, Copy)]
+enum WindowGlyph {
+    Close,
+    Minimise,
+}
+
+/// Close and minimise are identical squares.
+const WINDOW_BUTTON: egui::Vec2 = egui::Vec2::new(28.0, 28.0);
+/// Both icons fill the same square, so they look the same size. Font glyphs
+/// cannot: `—` is far wider than `×`.
+const WINDOW_GLYPH: f32 = 10.0;
+
 /// Small square title-bar button. Tinted on hover only, so the bar stays quiet —
 /// the tint fades in and out rather than snapping.
-fn window_button(ui: &mut egui::Ui, glyph: &str, hover_colour: egui::Color32) -> egui::Response {
-    let response = ui.add(
-        egui::Button::new(egui::RichText::new(glyph).size(15.0))
-            .fill(egui::Color32::TRANSPARENT)
-            .stroke(egui::Stroke::NONE)
-            .min_size(egui::Vec2::new(26.0, 26.0)),
-    );
+fn window_button(
+    ui: &mut egui::Ui,
+    glyph: WindowGlyph,
+    hover_colour: egui::Color32,
+) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(WINDOW_BUTTON, egui::Sense::click());
     let hover =
         ui.ctx()
             .animate_bool_with_time(response.id.with("hover"), response.hovered(), 0.12);
+    let painter = ui.painter();
     if hover > 0.0 {
-        ui.painter().rect_filled(
-            response.rect,
+        painter.rect_filled(
+            rect,
             egui::CornerRadius::same(6),
             hover_colour.gamma_multiply(0.22 * hover),
         );
+    }
+    let stroke = egui::Stroke::new(1.4, palette::TEXT_WEAK.lerp_to_gamma(palette::TEXT, hover));
+    let icon = egui::Rect::from_center_size(rect.center(), egui::Vec2::splat(WINDOW_GLYPH));
+    match glyph {
+        WindowGlyph::Close => {
+            painter.line_segment([icon.left_top(), icon.right_bottom()], stroke);
+            painter.line_segment([icon.right_top(), icon.left_bottom()], stroke);
+        }
+        WindowGlyph::Minimise => {
+            painter.line_segment([icon.left_center(), icon.right_center()], stroke);
+        }
     }
     response
 }

@@ -9,6 +9,7 @@ mod config;
 mod install;
 mod instance;
 mod launch;
+mod liquid;
 mod progress;
 mod relocate;
 mod theme;
