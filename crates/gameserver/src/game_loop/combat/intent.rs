@@ -183,6 +183,7 @@ fn attack_intent(
             return;
         }
     }
+    stop_follow(world, object_id);
     world.objects.add_components(
         &object_id,
         components::combat::Intent(PlayerIntent::Attack { target_object_id }),
@@ -214,6 +215,7 @@ fn forced_npc_attack_allowed(world: &World, attacker_oid: i32, target_oid: i32) 
 /// packets); by the time a cast has landed those have already been decided, so
 /// this only sets the intent and thinks once.
 pub(crate) fn resume_attack_intent(world: &mut World, object_id: i32, target_object_id: i32) {
+    stop_follow(world, object_id);
     world.objects.add_components(
         &object_id,
         components::combat::Intent(PlayerIntent::Attack { target_object_id }),
@@ -423,8 +425,9 @@ pub(crate) fn player_combat_tick(world: &mut World) {
 }
 
 /// `PlayerAI.thinkAttack`: chase into reach, swing when ready. Runs every
-/// tick per intent-holding player; chase re-pathing is throttled to the
-/// follow cadence inside `chase_target`.
+/// tick per intent-holding player; [`maybe_move_to_pawn`] keeps a running
+/// follow to Java's think moments, and re-pathing is throttled in
+/// [`chase_pawn`].
 fn player_attack_think(world: &mut World, object_id: i32) {
     let Some(player) = world
         .objects
@@ -514,10 +517,11 @@ fn player_attack_think(world: &mut World, object_id: i32) {
 }
 
 /// Java widens the range gate by this much *while a follow is running*
-/// (`maybeMoveToPawn`: "allow larger hit range when the target is moving —
-/// check is run only once per second"). Without it a chase after anything that
-/// keeps walking re-paths forever and never gets to swing or cast, because the
-/// strict gate is re-evaluated faster than the target can be caught.
+/// (`maybeMoveToPawn`: "allow larger hit range when the target is moving").
+/// It is only safe because Java evaluates a running follow rarely: when the
+/// walk ends, and at the 2 s check of a long leg. [`maybe_move_to_pawn`] keeps
+/// to those moments; reading the wider gate every tick would let every chase
+/// engage 100 units early.
 const FOLLOW_ENGAGE_SLACK: f64 = 100.0;
 
 /// How much closer Java aims when the pawn is on the move
@@ -543,16 +547,42 @@ const MOVE_TO_PAWN_TIMEOUT_TICKS: u64 = 10;
 /// seconds").
 const GEODATA_REPATH_EXTRA_TICKS: u64 = 10;
 
+/// `Creature.moveToLocation`: `if ((ticksToMove * MILLIS_IN_TICK) > 3000)
+/// schedule(notifyActionArrivedRevalidate, 2000)` — a leg longer than 3 s gets
+/// one think 2 s in, while the walker is still on its way.
+const REVALIDATE_MIN_LEG_TICKS: u64 = 30;
+const REVALIDATE_DELAY_TICKS: u64 = 20;
+
 /// `CreatureFollowTaskManager.follow`: past this the follow gives up entirely
 /// ("if the target is too far — maybe also teleported") and the intention goes
 /// idle, rather than starting a cross-map walk.
 const FOLLOW_ABANDON_DISTANCE: f64 = 3000.0;
 
 /// `AbstractAI.stopFollow()` — drop the actor out of the follow registry.
-fn stop_follow(world: &mut World, object_id: i32) {
+pub(crate) fn stop_follow(world: &mut World, object_id: i32) {
     world
         .objects
         .remove_component::<components::space::Following>(&object_id);
+    world
+        .objects
+        .remove_component::<components::space::FollowRevalidate>(&object_id);
+}
+
+/// `notifyActionArrivedRevalidate`: `if (isMoving()) notifyActionThink()`.
+/// Marks the follow so this tick's think reads the gate although the walk is
+/// still running.
+pub(crate) fn arrived_revalidate(world: &mut World, object_id: i32) {
+    if world
+        .objects
+        .has_component::<components::space::Following>(&object_id)
+        && world
+            .objects
+            .has_component::<components::space::Movement>(&object_id)
+    {
+        world
+            .objects
+            .add_components(&object_id, components::space::FollowRevalidate);
+    }
 }
 
 /// Port of `CreatureAI.maybeMoveToPawn(target, offsetValue)` — the one helper
@@ -586,10 +616,6 @@ fn maybe_move_to_pawn(
     };
     let reach = offset_value as f64 + actor.collision_radius + target.collision_radius;
     let distance = distance_2d(&actor, target);
-    if distance <= reach {
-        stop_follow(world, object_id);
-        return false;
-    }
 
     // `target.isCreature() && !target.isDoor()` — only a live creature is
     // followed. A siege gate or a ground item is walked to with a plain
@@ -602,20 +628,42 @@ fn maybe_move_to_pawn(
             .objects
             .has_component::<crate::model::door::Door>(&target_object_id);
 
-    // `if (isFollowing())`: a chase already in flight engages anywhere inside
-    // `reach + 100`, and stops following as it does. The next think starts from
-    // the strict gate again — which is Java's actual behaviour against a
-    // fleeing target: swing, chase, swing, rather than chase forever.
     let following = world
         .objects
         .get_component::<components::space::Following>(&object_id)
         .copied()
         .filter(|f| f.target_object_id == target_object_id);
     if followable && let Some(follow) = following {
+        // The port thinks every tick; Java thinks about a running follow only
+        // when the walk has ended (`notifyActionArrived`, from the movement
+        // manager or the follow task) or at the 2 s revalidate. In between,
+        // only the follow task runs, so the walker keeps walking — even past
+        // the point where the gate would already pass.
+        let walking = world
+            .objects
+            .has_component::<components::space::Movement>(&object_id);
+        let revalidate = world
+            .objects
+            .has_component::<components::space::FollowRevalidate>(&object_id);
+        if walking && !revalidate {
+            follow_step(world, object_id, target_object_id, target, follow.offset);
+            return true;
+        }
+        world
+            .objects
+            .remove_component::<components::space::FollowRevalidate>(&object_id);
+        // `if (isFollowing())`: engage anywhere inside `reach + 100`, and stop
+        // following. The next think starts from the strict gate again — swing,
+        // chase, swing against a fleeing target.
         if distance > reach + FOLLOW_ENGAGE_SLACK {
             follow_step(world, object_id, target_object_id, target, follow.offset);
             return true;
         }
+        stop_follow(world, object_id);
+        return false;
+    }
+
+    if distance <= reach {
         stop_follow(world, object_id);
         return false;
     }
@@ -828,6 +876,12 @@ fn chase_pawn(
         (((dest_x - start.0) as f64).powi(2) + ((dest_y - start.1) as f64).powi(2)).sqrt();
     let total_ticks = ((10.0 * distance / speed).round() as u64).max(1);
     let start_tick = world.tick;
+    if total_ticks > REVALIDATE_MIN_LEG_TICKS {
+        world.scheduler.schedule(
+            start_tick + REVALIDATE_DELAY_TICKS,
+            crate::scheduler::ScheduledTask::ArrivedRevalidate { object_id },
+        );
+    }
     if let Some(pos) = world
         .objects
         .get_component_mut::<components::space::Position>(&object_id)
@@ -998,6 +1052,7 @@ pub(crate) fn start_interact_intent(world: &mut World, object_id: i32, target_ob
     if crate::game_loop::character::sit_stand::is_resting(world, object_id) {
         return;
     }
+    stop_follow(world, object_id);
     world.objects.add_components(
         &object_id,
         components::combat::Intent(PlayerIntent::Interact { target_object_id }),
@@ -1090,6 +1145,7 @@ pub(crate) fn start_pickup_intent(world: &mut World, object_id: i32, item_object
     // running, so an attack loop in progress ends here. (Java's preceding
     // `clientStopAutoAttack()` sends nothing for a player — it only tops up the
     // attack-stance task — so there is no packet to port.)
+    stop_follow(world, object_id);
     world.objects.add_components(
         &object_id,
         components::combat::Intent(PlayerIntent::PickUp { item_object_id }),
