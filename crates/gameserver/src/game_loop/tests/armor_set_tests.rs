@@ -122,6 +122,52 @@ fn set_passives_arrive_by_piece_count_and_leave_when_the_set_breaks() {
     );
 }
 
+/// A broken set takes its passives' **stat effects** back, not just the skills
+/// from the book. Found by the parity recorder: after the Wooden set broke the
+/// player kept its +41 max HP and +3 P. Def, because the buff of a skill no
+/// longer in the book was nobody's to drop.
+#[test]
+fn breaking_a_set_drops_the_stat_effects_its_skills_carried() {
+    let (mut world, _db, _l) = armor_set_world();
+    let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
+    let has_buff = |world: &World, id: i32| {
+        world
+            .objects
+            .get_component::<Buffs>(&PLAYER)
+            .is_some_and(|b| b.0.iter().any(|x| x.skill_id == id))
+    };
+
+    equip(&mut world, &mut rx, HELMET);
+    equip(&mut world, &mut rx, BREASTPLATE);
+    equip(&mut world, &mut rx, GAITERS);
+    let with_set = world
+        .objects
+        .get_component::<Vitals>(&PLAYER)
+        .unwrap()
+        .max_hp;
+    assert!(
+        has_buff(&world, SKILL_PLAIN_B),
+        "the completed set's passive is in effect"
+    );
+
+    unequip(&mut world, &mut rx, BREASTPLATE);
+    unequip(&mut world, &mut rx, GAITERS);
+    assert!(!has_skill(&world, SKILL_PLAIN_B));
+    assert!(
+        !has_buff(&world, SKILL_PLAIN_B),
+        "the passive's effects left with the set"
+    );
+    let without = world
+        .objects
+        .get_component::<Vitals>(&PLAYER)
+        .unwrap()
+        .max_hp;
+    assert!(
+        without <= with_set,
+        "max HP did not grow when the set broke"
+    );
+}
+
 /// `optional="true"` — the skill needs one of the set's `<optionalItems>` (the
 /// shield) on top of the required pieces. Getting the two `<item>` lists
 /// confused would either grant this with no shield or count the shield toward
@@ -376,4 +422,163 @@ fn the_dist_armor_sets_load_as_censused() {
             "item {piece} indexes back to set 1"
         );
     }
+}
+
+/// A passive skill the worn item grants itself **and** its enchant option
+/// grants again pumps once: Java's `addSkill` keys the skill map by id, so two
+/// sources are one skill. The Dragon Pendant Lv. 2 (91245) carries skill 45041
+/// on its own `<skills>` row and in its +0 enchant option; the port folded the
+/// option's copy into a buff of its own and applied the +20 M. Def. twice.
+/// Found by the parity recorder (jewelry scenario).
+#[test]
+fn a_skill_granted_by_the_item_and_its_option_pumps_once() {
+    let (mut world, _db, _l) = armor_set_world();
+    // The enchant options are what grant the second copy.
+    world.data.options = crate::data::option_data::OptionData::load_from(crate::data::DIST_GAME);
+    world.data.enchant_item_options =
+        crate::data::enchant_item_options_data::EnchantItemOptionsData::load_from(
+            crate::data::DIST_GAME,
+            &world.data.item_data,
+            &world.data.options,
+        );
+    let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
+    let m_def = |w: &World| {
+        w.objects
+            .get_component::<crate::model::components::stats::CombatStats>(&PLAYER)
+            .unwrap()
+            .m_def
+    };
+    let before = m_def(&world);
+    equip(&mut world, &mut rx, 91245);
+    assert_eq!(
+        m_def(&world) - before,
+        20.0,
+        "the pendant's M. Def. +20, once"
+    );
+    // Taking it off takes both grants away.
+    unequip(&mut world, &mut rx, 91245);
+    assert_eq!(m_def(&world), before);
+}
+
+/// A shield whose only stats are its block rate and defence still has them: the
+/// Young Knight's Shield (95689, every new fighter's) lost both because its
+/// `<stats>` block held no other stat, so the block and the `UserInfo` sheet
+/// read 0. Found by the parity recorder (`ExUserViewInfoParameter`).
+#[test]
+fn a_shield_with_only_block_stats_keeps_them() {
+    let items = dist::items_owned();
+    let stats = items.item_stats(95689).expect("the shield's stats");
+    assert_eq!((stats.shield_def, stats.shield_rate), (Some(47), Some(20)));
+}
+
+/// Everything the client hears when it puts an item on and takes it off, in
+/// Java's `useEquippableItem` order. Found by the parity recorder, which
+/// replayed the same clicks on the Java server: the port sent a bare
+/// `ExUserInfoEquipSlot`, `UserInfo`, `InventoryUpdate` and nothing else.
+#[test]
+fn an_equip_click_sends_javas_traffic() {
+    use crate::network::server_packets::sm_ids;
+    let (mut world, _db, _l) = armor_set_world();
+    let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
+    // The stat broadcast is not sent before the character has entered the world.
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .unwrap()
+        .entered_world = true;
+    let ops = |packets: &[Vec<u8>]| -> Vec<String> {
+        packets
+            .iter()
+            .map(|p| {
+                if p[0] == 0xFE {
+                    format!("fe:{:02x}{:02x}", p[2], p[1])
+                } else {
+                    format!("{:02x}", p[0])
+                }
+            })
+            .collect()
+    };
+
+    // Equip: the equip slots, the line, `updateUserInfo` (a `UserInfo` and its
+    // three sheets), the `InventoryUpdate`…
+    let oid = oid_of(HELMET);
+    {
+        let World { objects, data, .. } = &mut world;
+        let inv = objects.get_component_mut::<Inventory>(&PLAYER).unwrap();
+        inv.add_item(&data.item_data, oid, HELMET, 1);
+    }
+    drain(&mut rx);
+    items::handle_use_item(&mut world, CID, &use_item_body(oid));
+    let on = drain(&mut rx);
+    let kinds = ops(&on);
+    assert_eq!(kinds[0], "fe:0159", "the equip slots first: {kinds:?}");
+    assert_eq!(sm_id(&on[1]), sm_ids::YOU_HAVE_EQUIPPED_YOUR_S1);
+    assert_eq!(
+        &kinds[2..6],
+        ["32", "fe:02b0", "fe:034d", "fe:034e"],
+        "UserInfo, then updateUserInfo's three sheets: {kinds:?}"
+    );
+    assert!(kinds.contains(&"21".to_string()), "the InventoryUpdate");
+
+    // …then, as Java's tasks fall due: the stat broadcast (50 ms) and the
+    // equip slots once more (100 ms); the boost stats 300 ms out.
+    world.tick += 2;
+    apply_due_tasks(&mut world);
+    let later = ops(&drain(&mut rx));
+    assert!(
+        later.contains(&"32".to_string()),
+        "the partial UserInfo: {later:?}"
+    );
+    assert!(
+        later.contains(&"fe:0159".to_string()),
+        "the delayed equip slots: {later:?}"
+    );
+    world.tick += 30;
+    apply_due_tasks(&mut world);
+    let boosts = ops(&drain(&mut rx));
+    assert_eq!(
+        boosts.iter().filter(|k| *k == "fe:024e").count(),
+        3,
+        "the three boost rows once the 300 ms task runs: {boosts:?}"
+    );
+
+    // Unequip: the line goes out *first*.
+    items::handle_use_item(&mut world, CID, &use_item_body(oid));
+    let off = drain(&mut rx);
+    assert_eq!(sm_id(&off[0]), sm_ids::S1_UNEQUIPPED);
+    assert_eq!(ops(&off)[1], "fe:0159");
+}
+
+/// A skill a worn item grants goes to the client in `SkillList` and
+/// `AcquireSkillList`, once, 300 ms later (`Player.sendSkillList` folds calls).
+#[test]
+fn an_option_skill_list_goes_out_once_after_300_ms() {
+    let (mut world, _db, _l) = armor_set_world();
+    world.data.options = crate::data::option_data::OptionData::load_from(crate::data::DIST_GAME);
+    world.data.enchant_item_options =
+        crate::data::enchant_item_options_data::EnchantItemOptionsData::load_from(
+            crate::data::DIST_GAME,
+            &world.data.item_data,
+            &world.data.options,
+        );
+    let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
+    equip(&mut world, &mut rx, 91245);
+    let immediate = drain(&mut rx);
+    assert!(
+        !immediate.iter().any(|p| p[0] == 0x5F),
+        "no SkillList inside the click"
+    );
+    world.tick += 4;
+    apply_due_tasks(&mut world);
+    let list = drain(&mut rx);
+    assert_eq!(
+        list.iter().filter(|p| p[0] == 0x5F).count(),
+        1,
+        "one SkillList"
+    );
+    assert_eq!(
+        list.iter().filter(|p| p[0] == 0x90).count(),
+        1,
+        "and one AcquireSkillList"
+    );
 }

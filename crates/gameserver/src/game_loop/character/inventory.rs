@@ -23,6 +23,60 @@ use crate::network::server_packets::sm_ids;
 use crate::world::World;
 use tracing::warn;
 
+/// `Player.sendStorageMaxCount`: the capacities, 300 ms out and folded into one
+/// while a send is pending. `EnlargeSlot.pump` asks on every recompute, and an
+/// equip asks when the inventory limit moved.
+pub(crate) fn send_storage_max_count(world: &mut World, object_id: i32) {
+    use crate::model::components::stats::StorageCountPending;
+    if world
+        .objects
+        .has_component::<StorageCountPending>(&object_id)
+    {
+        return;
+    }
+    world
+        .objects
+        .add_components(&object_id, StorageCountPending);
+    world.scheduler.schedule(
+        world.tick + crate::scheduler::ms_to_ticks(300),
+        crate::scheduler::ScheduledTask::StorageMaxCount { object_id },
+    );
+}
+
+/// `Player.getInventoryLimit()`: the race (or GM) cap with the `EnlargeSlot`
+/// bonus folded in — the figure `UserInfo` carries in its `INVENTORY_LIMIT`
+/// block.
+pub(crate) fn inventory_limit(world: &World, object_id: i32) -> i32 {
+    let Some(v) = model::PlayerView::of_world(world, object_id) else {
+        return 0;
+    };
+    crate::model::stat_finalize::finalize(
+        v.mods,
+        crate::model::stats::Stat::InventoryNormal,
+        world
+            .cfg
+            .character
+            .inventory_limit_for(v.p.race, v.p.is_gm(&world.data)) as f64,
+    ) as i32
+}
+
+/// The task body.
+pub(crate) fn run_storage_max_count(world: &mut World, object_id: i32) {
+    world
+        .objects
+        .remove_component::<crate::model::components::stats::StorageCountPending>(&object_id);
+    let Some(v) = model::PlayerView::of_world(world, object_id) else {
+        return;
+    };
+    let pkt = crate::network::enter_world::ex_storage_max_count(
+        v.p.race,
+        v.p.is_gm(&world.data),
+        &world.cfg.character,
+        v.mods,
+    );
+    send_to_player(world, object_id, pkt);
+}
+
 // ---------------------------------------------------------------------------
 // Reads and the `InventoryUpdate` change builders.
 // ---------------------------------------------------------------------------

@@ -159,6 +159,27 @@ pub(crate) fn announce_to_all_online(world: &World, text: &str) {
 /// any transiently-granted clan skills (Java `sendSkillList`). `None` when the
 /// object carries no skill book (not a live player). The single funnel every
 /// `SkillList` resend goes through, so clan skills never fall off the list.
+/// The skills a transformed player's form granted, or `None` when the player is not
+/// transformed or the form grants none (`isTransformed() && !_transformSkills.isEmpty()`).
+fn transform_skill_ids(world: &World, object_id: i32) -> Option<Vec<i32>> {
+    let p = world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)?;
+    if p.transform_id == 0 {
+        return None;
+    }
+    let own: Vec<i32> = world
+        .data
+        .transforms
+        .get(p.transform_id)?
+        .template(p.is_female)
+        .skills
+        .iter()
+        .map(|&(id, _)| id)
+        .collect();
+    (!own.is_empty()).then_some(own)
+}
+
 pub(crate) fn skill_list_packet(
     world: &World,
     object_id: i32,
@@ -168,6 +189,27 @@ pub(crate) fn skill_list_packet(
         ClanSkills, OptionSkills, ReplacedSkills, SkillBook, SkillEnchants,
     };
     let book = world.objects.get_component::<SkillBook>(&object_id)?;
+    // `Player.getSkillList`: while transformed into a form that grants skills, only
+    // the passive skills (`allowOnTransform`) and the form's own are listed.
+    let filtered;
+    let book = match transform_skill_ids(world, object_id) {
+        Some(own) => {
+            filtered = SkillBook(
+                book.0
+                    .iter()
+                    .filter(|&(&id, &level)| {
+                        own.contains(&id)
+                            || world.data.skill_data.get(id, level % 100).is_some_and(|s| {
+                                s.operate_type == crate::model::skill::target::OperateType::Passive
+                            })
+                    })
+                    .map(|(&id, &level)| (id, level))
+                    .collect(),
+            );
+            &filtered
+        }
+        None => book,
+    };
     let empty = ClanSkills::default();
     let clan = world
         .objects

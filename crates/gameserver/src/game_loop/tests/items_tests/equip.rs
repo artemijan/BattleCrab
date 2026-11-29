@@ -867,11 +867,10 @@ fn equipping_gear_updates_max_hp_mp() {
 }
 
 /// `UserInfo`'s STATS block leads with the character's physical attack range —
-/// Java's `getActiveWeaponItem() != null ? 40 : 20`. The client walks to that
-/// distance before swinging, so an armed player reporting the unarmed 20 closes
-/// further than they need to.
-///
-/// It was hard-coded to 20. The branch is weapon *presence*, not type.
+/// Java's `getActiveWeaponItem() != null ? 40 : 20`. A player's
+/// `getActiveWeaponItem()` is never null (the class's fist item stands in for
+/// an empty hand), so the value is always 40; the branch is dead in Java. The
+/// parity recorder found the port reporting 20 for a weaponless character.
 ///
 /// Asserted by **diffing** the armed and unarmed packets rather than seeking a
 /// byte offset: a first draft searched for the STATS block length (56) and
@@ -899,22 +898,15 @@ fn the_user_info_stats_block_reports_weapon_attack_range() {
     let diffs: Vec<usize> = (0..unarmed.len())
         .filter(|&i| unarmed[i] != armed[i])
         .collect();
-    // Equipping also fills the paperdoll and enchant blocks, so isolate the
-    // one i16 that flips 20 -> 40.
-    let range_at = diffs
-        .iter()
-        .copied()
-        .find(|&i| {
-            i + 1 < unarmed.len()
-                && i16::from_le_bytes([unarmed[i], unarmed[i + 1]]) == 20
-                && i16::from_le_bytes([armed[i], armed[i + 1]]) == 40
-        })
-        .expect("an i16 that reads 20 unarmed and 40 armed");
-    assert_eq!(
-        i16::from_le_bytes([armed[range_at], armed[range_at + 1]]),
-        40,
-        "the armed attack range reaches the client"
-    );
+    // `getActiveWeaponItem()` returns the class's fist item when the right
+    // hand is empty, so the range is 40 whether or not a weapon is held: no
+    // i16 flips between the two packets.
+    let flips = diffs.iter().any(|&i| {
+        i + 1 < unarmed.len()
+            && i16::from_le_bytes([unarmed[i], unarmed[i + 1]]) == 20
+            && i16::from_le_bytes([armed[i], armed[i + 1]]) == 40
+    });
+    assert!(!flips, "an unarmed player reports the fists' range, 40");
 }
 
 /// **`enchantHPBonus.xml` was read by nothing**, so an enchanted set was worth

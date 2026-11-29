@@ -215,6 +215,8 @@ pub(crate) fn npc_finalized_stats(
         // of the template value (mirrors the player's `base × 0.2`).
         p_def: finalize_def(&mods, Stat::PhysicalDefence, base.p_def, base.p_def * 0.2),
         m_def: finalize_def(&mods, Stat::MagicalDefence, base.m_def, base.m_def * 0.2),
+        atk_speed_mult: 0.0,
+        atk_speed_mult_calc: 0.0,
         p_atk_spd: static_or(
             Stat::StaticPhysicalAttackSpeed,
             finalize_speed(&mods, Stat::PhysicalAttackSpeed, base.p_atk_spd as f64)
@@ -233,7 +235,8 @@ pub(crate) fn npc_finalized_stats(
                 f64::MAX
             },
         ),
-        m_crit_hit: base.m_crit_hit,
+        m_crit_hit: finalize(&mods, Stat::MagicCriticalRate, base.m_crit_hit)
+            .clamp(0.0, caps.max_m_crit_rate),
         p_skill_crit_rate: finalize(&mods, Stat::CriticalRateSkill, base.p_skill_crit_rate)
             .clamp(0.0, caps.max_p_skill_crit_rate),
         accuracy: finalize(&mods, Stat::AccuracyCombat, base.accuracy as f64) as i32,
@@ -260,17 +263,17 @@ pub(crate) fn npc_finalized_stats(
             Stat::StaticSpeed,
             finalize(&mods, Stat::WalkSpeed, t.base_walk_spd),
         ),
-        swim_run_spd: 0.0,
-        swim_walk_spd: 0.0,
+        swim_run_spd: 120.0,
+        swim_walk_spd: 50.0,
         move_multiplier: 1.0,
         base_run_spd: t.base_run_spd,
         base_walk_spd: t.base_walk_spd,
-        // NPC templates on this dist declare no `<speed><…swim=…>`, so the
-        // swim bases are 0 — `client_move_multiplier` falls back to 1.0 for
-        // them, and nothing flips `swimming` on an NPC anyway (zone
+        // NPC templates on this dist declare no `<speed><…swim=…>`, so the swim
+        // bases are `CreatureTemplate`'s defaults, 120 and 50 (the summon info
+        // carries them), and nothing flips `swimming` on an NPC anyway (zone
         // revalidation is player-only in the port).
-        base_swim_run_spd: 0.0,
-        base_swim_walk_spd: 0.0,
+        base_swim_run_spd: 120.0,
+        base_swim_walk_spd: 50.0,
         running: false,
         swimming: false,
         swamp_multiplier: 1.0,

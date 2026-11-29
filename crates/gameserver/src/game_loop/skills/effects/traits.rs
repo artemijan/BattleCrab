@@ -813,10 +813,22 @@ pub(crate) fn mp_consume_for(world: &World, caster_oid: i32, skill: &Skill) -> i
 /// skills return before the multiply**, which is what keeps Super Haste's −99 %
 /// off the fixed cooldowns.
 pub(crate) fn reuse_time_for(world: &World, caster_oid: i32, skill: &Skill) -> i32 {
+    // `PlayerStat.getReuseTime`: a teleport recharges 10 s slower per
+    // Einhasad's Overseeing level from 6 (20 s) up to 10 (60 s).
+    let level = world
+        .objects
+        .get_component::<crate::model::Player>(&caster_oid)
+        .map_or(0, |p| p.einhasad_overseeing_level);
+    let added = if skill.has_teleport_effect() && (6..=10).contains(&level) {
+        (level - 4) * 10_000
+    } else {
+        0
+    };
     if skill.static_reuse || skill.is_static() {
-        return skill.reuse_delay;
+        return skill.reuse_delay + added;
     }
     (skill.reuse_delay as f64 * skill_rate(world, caster_oid, skill, RateKind::Reuse)) as i32
+        + added
 }
 
 /// `getMpConsumeTypeValue` / `getReuseTypeValue` for the bucket this skill

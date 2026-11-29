@@ -414,7 +414,9 @@ pub(crate) fn process_freedom(world: &mut World, oid: i32, from_timer: bool) {
     }
 }
 
-/// `Player.setReputation`, capped by `MaxReputation`.
+/// `Player.setReputation`, capped by `MaxReputation`: the new value, the
+/// line to the player, the social block and the relation to onlookers, the PK
+/// list, and the penalty level the reputation calls for.
 pub(crate) fn set_reputation(world: &mut World, oid: i32, value: i32) {
     let value = value.min(world.cfg.pvp.max_reputation);
     let Some(p) = world
@@ -428,9 +430,20 @@ pub(crate) fn set_reputation(world: &mut World, oid: i32, value: i32) {
     }
     let before = p.reputation;
     p.reputation = value;
-    crate::game_loop::character::pk_penalty::on_reputation_set(world, oid, before);
     crate::game_loop::combat::pvp::update_pvp_title_and_color(world, oid, false);
-    crate::game_loop::character::player_info::broadcast_user_info(world, oid);
+    helpers::send_sm_to_player(
+        world,
+        oid,
+        crate::network::server_packets::sm_ids::YOUR_REPUTATION_HAS_BEEN_CHANGED_TO_S1,
+        &[crate::network::server_packets::SmParam::Int(value)],
+    );
+    crate::game_loop::character::player_info::broadcast_user_info_types(
+        world,
+        oid,
+        &[crate::enums::UserInfoType::Social],
+    );
+    crate::game_loop::character::pk_penalty::on_reputation_set(world, oid, before);
+    crate::game_loop::character::pk_penalty::apply_karma_penalty(world, oid);
 }
 
 /// `RequestPrisonUserDonation` (`requestFreedomByDonation`): the zone's

@@ -64,8 +64,13 @@ fn a_first_login_gets_the_buffs_once() {
     game_loop::helpers::set_player_var(&mut world, ME, "FIRST_LOGIN_BUFF", "true");
     quests::dispatch::notify_login(&mut world, 1, ME);
     let ids = buff_ids(&world);
-    for id in [1068, 1040, 1204, 1086, 1085] {
+    for id in [1204, 1086, 1085] {
         assert!(ids.contains(&id), "buff {id}");
+    }
+    // Might and Shield are `P` skills in Essence: Java applies them and
+    // nothing lands (`addContinuousEffects` is false for a passive).
+    for id in [1068, 1040] {
+        assert!(!ids.contains(&id), "buff {id} leaves nothing");
     }
     assert!(game_loop::helpers::player_var(&world, ME, "FIRST_LOGIN_BUFF").is_none());
 

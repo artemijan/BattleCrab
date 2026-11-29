@@ -124,17 +124,59 @@ pub(crate) fn update_and_broadcast_status(world: &mut World, summon_oid: i32, va
     broadcast_party_pet_window(world, owner, summon_oid, true);
 }
 
-/// The head of `Summon.onSpawn`: `updateAndBroadcastStatus(0)` while the
-/// summon animation still shows — the owner's `PetSummonInfo` reads 2, the
-/// others' info carries the `SUMMONED` block with value 0. The caller adds
-/// the pet's extra packets and then [`broadcast_party_pet_window`]'s Add.
+/// The head of `Summon.onSpawn`. `AddVisibleObject` first shows the summon with
+/// its spawn animation (`sendInfo`: the owner's `PetSummonInfo`, everyone
+/// else's `SummonInfo`), then `onSpawn` runs `updateAndBroadcastStatus(0)` and
+/// sends the `RelationChanged` rows. The caller adds the pet's extra packets
+/// and then [`broadcast_party_pet_window`]'s Add.
 pub(crate) fn on_summon_spawn(world: &mut World, owner: i32, summon_oid: i32) {
     super::send_pet_info(world, owner, summon_oid, super::PetInfoKind::Summoned);
-    if let Some(pkt) = pet_status_update(world, owner, summon_oid) {
-        helpers::send_to_player(world, owner, pkt);
-    }
     broadcast_summon_info(world, summon_oid, 0, true);
-    broadcast_party_pet_window(world, owner, summon_oid, true);
+    update_and_broadcast_status(world, summon_oid, 0);
+    send_summon_relation(world, owner, summon_oid);
+}
+
+/// `Summon.onSpawn`'s `RelationChanged` rows: the summon as its owner sees it,
+/// then as every player in range sees it (`isAutoAttackable` for them).
+fn send_summon_relation(world: &World, owner: i32, summon_oid: i32) {
+    use crate::game_loop::character::player_info::relation_to;
+    use crate::model::components::space::RegionCell;
+    let (_, flag) = crate::game_loop::combat::pvp::relation_parts(world, owner);
+    helpers::send_to_player(
+        world,
+        owner,
+        server_packets::relation_changed(
+            summon_oid,
+            relation_to(world, owner, owner),
+            false,
+            0,
+            flag,
+        ),
+    );
+    let Some(region) = position::region_cell_of(world, summon_oid) else {
+        return;
+    };
+    for cs in world.clients.values() {
+        let crate::session::ClientSession::InGame(session) = cs else {
+            continue;
+        };
+        let viewer = session.player_object_id();
+        if viewer == owner {
+            continue;
+        }
+        let Some(vr) = world.objects.get_component::<RegionCell>(&viewer) else {
+            continue;
+        };
+        if crate::world::regions_adjacent(region, vr.0) {
+            cs.send(server_packets::relation_changed(
+                summon_oid,
+                relation_to(world, owner, viewer),
+                crate::game_loop::combat::pvp::is_player_auto_attackable(world, viewer, owner),
+                0,
+                flag,
+            ));
+        }
+    }
 }
 
 /// Java `Summon.broadcastStatusUpdate`: a summon's HP/MP change also runs
@@ -192,15 +234,15 @@ fn pet_status_update(world: &World, owner: i32, summon_oid: i32) -> Option<Vec<u
         // `getLifeTimeRemaining`/`getLifeTime` in the fed pair; the template
         // level; `ExperienceData`'s curve.
         None => {
-            let remaining = if link.life_time_secs > 0 {
-                (link.expires_at_tick.saturating_sub(world.tick) / TICKS_PER_SECOND) as i32
+            let total = if link.life_time_secs > 0 {
+                link.life_time_secs.saturating_mul(1000)
             } else {
-                0
+                i32::MAX
             };
             let level = template.level;
             let at = |level: i32| world.data.experience.exp_for_level(level);
             (
-                (remaining, link.life_time_secs),
+                (link.life_remaining_ms, total),
                 level,
                 0,
                 if level >= max_pet_level { 0 } else { at(level) },
@@ -303,8 +345,16 @@ pub(crate) fn handle_life_tick(world: &mut World, servitor_oid: i32) {
     }
     let owner = link.owner_object_id;
 
-    // 1. Lifetime.
-    if world.tick >= link.expires_at_tick {
+    // 1. Lifetime. The run takes its 5 s off first (`_lifeTimeRemaining -=
+    // usedtime`), and the servitor is gone once that goes below zero.
+    let remaining_ms = link.life_remaining_ms.saturating_sub(5000);
+    if let Some(l) = world
+        .objects
+        .get_component_mut::<components::summons::ServitorOf>(&servitor_oid)
+    {
+        l.life_remaining_ms = remaining_ms;
+    }
+    if link.life_time_secs > 0 && remaining_ms < 0 {
         notify_owner(world, owner, sm_ids::YOUR_SERVITOR_PASSED_AWAY, &[]);
         unsummon_servitor(world, owner);
         return;
@@ -354,15 +404,19 @@ pub(crate) fn handle_life_tick(world: &mut World, servitor_oid: i32) {
         }
     }
 
-    // 3. The remaining-time bar.
-    if link.life_time_secs > 0 {
-        let remaining = (link.expires_at_tick.saturating_sub(world.tick) / TICKS_PER_SECOND) as i32;
-        helpers::send_to_player(
-            world,
-            owner,
-            server_packets::set_summon_remain_time(link.life_time_secs, remaining),
-        );
-    }
+    // 3. The remaining-time bar. `lifeTime <= 0` is `Integer.MAX_VALUE`, which
+    // still counts as a lifetime, so the bar goes out for every servitor. The
+    // times are milliseconds.
+    let total = if link.life_time_secs > 0 {
+        link.life_time_secs.saturating_mul(1000)
+    } else {
+        i32::MAX
+    };
+    helpers::send_to_player(
+        world,
+        owner,
+        server_packets::set_summon_remain_time(total, remaining_ms),
+    );
 
     // 4. The leash — "using same task to check if owner is in visible range".
     // A servitor left too far behind is dragged back into follow whatever it

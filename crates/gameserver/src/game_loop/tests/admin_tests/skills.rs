@@ -129,8 +129,15 @@ fn admin_add_and_remove_skill() {
         "skill added to the book"
     );
     assert!(
-        drain(&mut gm_rx).iter().any(|p| p[0] == 0x5F),
-        "SkillList refresh sent"
+        drain(&mut gm_rx).iter().all(|p| p[0] != 0x5F),
+        "the SkillList is not sent at once"
+    );
+    // `Player.sendSkillList` goes out 300 ms later, once for the target and the admin.
+    advance_ticks(&mut world, 10);
+    assert_eq!(
+        drain(&mut gm_rx).iter().filter(|p| p[0] == 0x5F).count(),
+        1,
+        "SkillList sent once, 300 ms later"
     );
 
     on_packet(&mut world, 1, build_admin("remove_skill 1177"));
@@ -172,7 +179,7 @@ fn admin_buff_applies_skill_to_self() {
     drain(&mut gm_rx);
 
     let before = pbuffs(&world, 8201);
-    on_packet(&mut world, 1, build_admin("buff 1068 1")); // Might
+    on_packet(&mut world, 1, build_admin("buff 1204 1")); // Wind Walk
     assert!(pbuffs(&world, 8201) > before, "//buff applied a buff");
 }
 
@@ -203,7 +210,7 @@ fn admin_getbuffs_lists_active_buffs() {
     world.objects.add_components(&8401, TargetRef(Some(8401)));
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("buff 1068 1")); // Might
+    on_packet(&mut world, 1, build_admin("buff 1204 1")); // Wind Walk
     drain(&mut gm_rx);
     // Java `showBuffs` renders the `getbuffs.htm` window with a per-buff row +
     // an `X` cancel button (not sysmessage lines).
@@ -217,7 +224,7 @@ fn admin_getbuffs_lists_active_buffs() {
         "getbuff_skills.htm found"
     );
     assert!(
-        html.contains("admin_stopbuff 8401 1068"),
+        html.contains("admin_stopbuff 8401 1204"),
         "buff row carries a cancel button"
     );
     // One buff is a single page, so Java leaves `%pages%` empty rather than
@@ -287,15 +294,15 @@ fn admin_stopbuff_removes_one() {
     world.objects.add_components(&8501, TargetRef(Some(8501)));
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("buff 1068 1"));
+    on_packet(&mut world, 1, build_admin("buff 1204 1"));
     let has = |w: &World| {
         w.objects
             .get_component::<Buffs>(&8501)
-            .is_some_and(|b| b.0.iter().any(|x| x.skill_id == 1068))
+            .is_some_and(|b| b.0.iter().any(|x| x.skill_id == 1204))
     };
-    assert!(has(&world), "Might applied");
-    on_packet(&mut world, 1, build_admin("stopbuff 8501 1068"));
-    assert!(!has(&world), "Might removed by //stopbuff");
+    assert!(has(&world), "Wind Walk applied");
+    on_packet(&mut world, 1, build_admin("stopbuff 8501 1204"));
+    assert!(!has(&world), "Wind Walk removed by //stopbuff");
 }
 
 /// `//stopallbuffs` prompts (confirmDlg) and clears every buff on confirm.
@@ -307,7 +314,7 @@ fn admin_stopallbuffs_clears_after_confirm() {
     world.objects.add_components(&8502, TargetRef(Some(8502)));
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("buff 1068 1"));
+    on_packet(&mut world, 1, build_admin("buff 1204 1"));
     assert!(pbuffs(&world, 8502) >= 1, "a buff is active");
 
     // confirmDlg="true": prompts first, no clear yet.
@@ -539,7 +546,7 @@ fn getbuffs_follows_an_npc_target_and_a_name_argument() {
     world.objects.add_components(&8410, TargetRef(Some(8410)));
     // A buff on the GM (so a self-resolution would be visibly wrong) and one
     // on the mob.
-    on_packet(&mut world, 1, build_admin("buff 1068 1")); // Might, on self
+    on_packet(&mut world, 1, build_admin("buff 1204 1")); // Wind Walk, on self
     world.objects.add_components(
         &NPC_OID,
         Buffs(vec![model::skill::active_buff::ActiveBuff {
@@ -568,7 +575,7 @@ fn getbuffs_follows_an_npc_target_and_a_name_argument() {
         "the NPC's buff is listed with its cancel button, got: {html}"
     );
     assert!(
-        !html.contains("admin_stopbuff 8410 1068"),
+        !html.contains("admin_stopbuff 8410 1204"),
         "the GM's own buffs must not be what an NPC target shows"
     );
 
@@ -585,7 +592,7 @@ fn getbuffs_follows_an_npc_target_and_a_name_argument() {
         .find_map(|p| decode_npc_html(p))
         .expect("getbuffs by name");
     assert!(
-        html.contains("admin_stopbuff 8410 1068"),
+        html.contains("admin_stopbuff 8410 1204"),
         "the named player's buffs, not the target's, got: {html}"
     );
 }

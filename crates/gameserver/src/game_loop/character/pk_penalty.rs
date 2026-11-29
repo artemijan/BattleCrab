@@ -99,6 +99,7 @@ pub(crate) fn on_reputation_set(world: &mut World, oid: i32, before: i32) {
 
 /// The load's `setPkKills`, then `onPlayerEnter`'s check.
 pub(crate) fn on_enter_world(world: &mut World, oid: i32) {
+    apply_karma_penalty(world, oid);
     on_pk_kills_set(world, oid);
     let (pk, rep) = world
         .objects
@@ -164,4 +165,58 @@ pub(crate) fn handle_list_only_loc(world: &mut World, client_id: u32) {
         .collect();
     let packet = sp::ex_pk_penalty_list_only_loc(world.last_pk_time, &rows);
     helpers::send_to_client(world, client_id, packet);
+}
+
+/// The skill `CommonSkill.EINHASAD_OVERSEEING`.
+pub(crate) const EINHASAD_OVERSEEING: i32 = 60002;
+
+/// `Player.applyKarmaPenalty`: the penalty level the reputation calls for,
+/// shown as the Einhasad's Overseeing buff; none stops it.
+pub(crate) fn apply_karma_penalty(world: &mut World, oid: i32) {
+    let Some((reputation, current)) = world
+        .objects
+        .get_component::<Player>(&oid)
+        .map(|p| (p.reputation, p.einhasad_overseeing_level))
+    else {
+        return;
+    };
+    let expected = match reputation {
+        r if r < -288_000 => 10,
+        r if r < -216_000 => 9,
+        r if r < -144_000 => 8,
+        r if r < -72_000 => 7,
+        r if r < -36_000 => 6,
+        r if r < -33_840 => 5,
+        r if r < -30_240 => 4,
+        r if r < -27_000 => 3,
+        r if r < -18_000 => 2,
+        r if r < 0 => 1,
+        _ => 0,
+    };
+    let stop = |world: &mut World, target: i32| {
+        crate::game_loop::skills::effects::expire_buffs_where(world, target, |_, b| {
+            b.skill_id == EINHASAD_OVERSEEING
+        });
+    };
+    if expected > 0 {
+        if current != expected {
+            stop(world, oid);
+            if let Some(skill) =
+                crate::game_loop::skills::skill_by_id(world, EINHASAD_OVERSEEING, expected)
+            {
+                crate::game_loop::skills::effects::apply_skill_effects(world, oid, oid, &skill);
+            }
+        }
+    } else {
+        stop(world, oid);
+        for s in crate::game_loop::servitor::all_servitors(world, oid) {
+            stop(world, s);
+        }
+        if let Some(pet) = crate::game_loop::servitor::pet_of(world, oid) {
+            stop(world, pet);
+        }
+    }
+    if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
+        p.einhasad_overseeing_level = expected;
+    }
 }

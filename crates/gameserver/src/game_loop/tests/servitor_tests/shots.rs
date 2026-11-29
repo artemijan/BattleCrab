@@ -380,6 +380,12 @@ fn summon_magic_damage(shot: Option<model::ShotType>) -> f64 {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet_oid = summoned_pet(&mut world);
+    // A summon has a magic crit chance now; keep the shot comparison exact.
+    world
+        .objects
+        .get_component_mut::<crate::model::components::stats::CombatStats>(&pet_oid)
+        .unwrap()
+        .m_crit_hit = 0.0;
     add_test_npc(&mut world, FOE, PANTHER + 1, "Monster", 20, 60, 0, 0);
     {
         let v = world.objects.get_component_mut::<Vitals>(&FOE).unwrap();

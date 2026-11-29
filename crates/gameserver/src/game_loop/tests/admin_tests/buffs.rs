@@ -40,7 +40,7 @@ fn name(world: &World, oid: i32) -> String {
 #[test]
 fn no_target_is_an_incorrect_target() {
     let (mut world, mut gm_rx) = setup(9101);
-    for cmd in ["admin_buff 1068 1", "admin_getbuffs", "admin_removereuse"] {
+    for cmd in ["admin_buff 1204 1", "admin_getbuffs", "admin_removereuse"] {
         gm(&mut world, cmd);
         assert_eq!(
             ids_after_opcode(&drain(&mut gm_rx), server_packets::opcodes::SYSTEM_MESSAGE),
@@ -84,7 +84,7 @@ fn caught_arms_report_the_exception() {
             ],
         ),
         (
-            "admin_viewskilleffects 9102 1068",
+            "admin_viewskilleffects 9102 1204",
             &[
                 "Failed viewing skill effects: null",
                 "Usage: //viewskilleffects <objectId skillId skillLevel>",
@@ -115,8 +115,11 @@ fn caught_arms_report_the_exception() {
 fn buff_window_and_stopbuff() {
     let (mut world, mut gm_rx) = setup(9103);
     world.objects.add_components(&9103, TargetRef(Some(9103)));
-    gm(&mut world, "admin_buff 1068 1");
-    assert_eq!(texts(&drain(&mut gm_rx)), ["Admin buffing Might (1068,1)"]);
+    gm(&mut world, "admin_buff 1204 1");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        ["Admin buffing Wind Walk (1204,1)"]
+    );
 
     gm(&mut world, "admin_getbuffs");
     let page = html(&drain(&mut gm_rx)).expect("window");
@@ -126,30 +129,30 @@ fn buff_window_and_stopbuff() {
         "{page}"
     );
     assert!(
-        page.contains("bypass admin_viewskilleffects 9103 1068 1\">Might Lv. 1 (1068)</a>"),
+        page.contains("bypass admin_viewskilleffects 9103 1204 1\">Wind Walk Lv. 1 (1204)</a>"),
         "{page}"
     );
-    assert!(page.contains("bypass admin_stopbuff 9103 1068\""), "{page}");
+    assert!(page.contains("bypass admin_stopbuff 9103 1204\""), "{page}");
     assert!(page.contains("bypass admin_getbuffs_ps 9103"), "{page}");
     assert!(page.contains("Total skill count: 1"), "{page}");
 
-    gm(&mut world, "admin_stopbuff 9103 1068");
+    gm(&mut world, "admin_stopbuff 9103 1204");
     let pkts = drain(&mut gm_rx);
     let who = name(&world, 9103);
     assert_eq!(
         texts(&pkts),
-        [format!("Removed skill ID: 1068 effects from {who} (9103).")]
+        [format!("Removed skill ID: 1204 effects from {who} (9103).")]
     );
     assert!(html(&pkts).unwrap().contains("Total skill count: 0"));
 
     // Gone already: no line, the window again.
-    gm(&mut world, "admin_stopbuff 9103 1068");
+    gm(&mut world, "admin_stopbuff 9103 1204");
     let pkts = drain(&mut gm_rx);
     assert!(texts(&pkts).is_empty());
     assert!(html(&pkts).is_some());
 
     // An unknown object answers nothing at all.
-    gm(&mut world, "admin_stopbuff 999999 1068");
+    gm(&mut world, "admin_stopbuff 999999 1204");
     gm(&mut world, "admin_stopallbuffs 999999");
     assert!(drain(&mut gm_rx).is_empty());
 }

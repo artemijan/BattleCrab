@@ -142,16 +142,19 @@ pub(crate) fn user_info_packet(world: &World, object_id: i32) -> Option<Vec<u8>>
 /// Send the player their own fresh `UserInfo` — Java's plain
 /// `sendPacket(new UserInfo(player))`, without [`broadcast_user_info`]'s
 /// CharInfo half.
-pub(crate) fn send_user_info(world: &World, object_id: i32) {
+pub(crate) fn send_user_info(world: &mut World, object_id: i32) {
     if let Some(pkt) = user_info_packet(world, object_id) {
         send_to_player(world, object_id, pkt);
+        // `UserInfo.runImpl`: a packet with the `VITA_FAME` block, which every
+        // full one has, sends the boost stats once it is out.
+        crate::game_loop::character::vitality::send_user_boost_stat(world, object_id);
     }
 }
 
 /// Java `Player.updateUserInfo()`: the player's own `UserInfo`, then
 /// `ExUserViewInfoParameter`, `ExUserInfoAddPDefend` and
 /// `ExUserInfoAddMDefend`. No `CharInfo` — that is `broadcastUserInfo`.
-pub(crate) fn update_user_info(world: &World, object_id: i32) {
+pub(crate) fn update_user_info(world: &mut World, object_id: i32) {
     send_user_info(world, object_id);
     send_user_info_extras(world, object_id);
 }
@@ -272,7 +275,7 @@ pub(crate) fn toggle_hair_accessory(world: &mut World, effector: i32, effected: 
 /// block; the port sends the whole packet) and a `NicknameChanged` to
 /// everyone who can see them, the wearer included.
 pub(crate) fn broadcast_title_info(world: &mut World, object_id: i32) {
-    broadcast_user_info(world, object_id);
+    broadcast_user_info_types(world, object_id, &[crate::enums::UserInfoType::Clan]);
     let title = world
         .objects
         .get_component::<Player>(&object_id)
@@ -285,6 +288,23 @@ pub(crate) fn broadcast_title_info(world: &mut World, object_id: i32) {
     );
 }
 
+/// `Player.broadcastUserInfo(UserInfoType...)`: a `UserInfo` of just those
+/// blocks to the player, then the coalesced `CharInfo`.
+pub(crate) fn broadcast_user_info_types(
+    world: &mut World,
+    object_id: i32,
+    types: &[crate::enums::UserInfoType],
+) {
+    if let Some(full) = user_info_packet(world, object_id) {
+        send_to_player(
+            world,
+            object_id,
+            crate::network::user_info::user_info_partial(&full, types),
+        );
+    }
+    broadcast_char_info(world, object_id);
+}
+
 /// `Player.broadcastUserInfo()` — `updateUserInfo` (a fresh `UserInfo` and
 /// what follows it) to self, and Java's
 /// **coalesced** `CharInfo` to everyone who can see them:
@@ -294,11 +314,45 @@ pub(crate) fn broadcast_title_info(world: &mut World, object_id: i32) {
 /// update in a burst and lands the packet *after* whatever actor swap (a
 /// `Ride`, a transform) preceded it.
 pub(crate) fn broadcast_user_info(world: &mut World, object_id: i32) {
-    let Some(pkt) = user_info_packet(world, object_id) else {
+    update_user_info(world, object_id);
+    broadcast_char_info(world, object_id);
+}
+
+/// `Creature.broadcastModifiedStats(changed)` for a player: a `UserInfo` of the
+/// blocks the stat changes touch, then the coalesced `CharInfo`. Java asks which
+/// stats moved, but its test counts a stat whose add or multiplier still sits at
+/// the reset value as moved — nearly every stat — so every stat block goes out
+/// each time, with the always-present `SLOTS` and `ENCHANTLEVEL`. Not sent
+/// before the character has entered the world (Java's "don't broadcast modified
+/// stats on login").
+pub(crate) fn broadcast_modified_stats(world: &mut World, object_id: i32) {
+    use crate::enums::UserInfoType as T;
+    if !world
+        .objects
+        .get_component::<Player>(&object_id)
+        .is_some_and(|p| p.entered_world)
+    {
+        return;
+    }
+    let Some(full) = user_info_packet(world, object_id) else {
         return;
     };
-    send_to_player(world, object_id, pkt);
-    send_user_info_extras(world, object_id);
+    let partial = crate::network::user_info::user_info_partial(
+        &full,
+        &[
+            T::BaseStats,
+            T::MaxHpCpMp,
+            T::CurrentHpMpCpExpSp,
+            T::EnchantLevel,
+            T::Stats,
+            T::Elementals,
+            T::Multiplier,
+            T::AtkElemental,
+            T::Slots,
+            T::AttSpirits,
+        ],
+    );
+    send_to_player(world, object_id, partial);
     broadcast_char_info(world, object_id);
 }
 

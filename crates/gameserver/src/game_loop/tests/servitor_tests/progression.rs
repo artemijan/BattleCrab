@@ -38,21 +38,14 @@ fn a_servitor_passes_away_when_its_lifetime_expires() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 60, 0, 0).unwrap();
 
-    // Just before the deadline it survives.
-    world.tick = world
-        .objects
-        .get_component::<ServitorOf>(&oid)
-        .unwrap()
-        .expires_at_tick
-        - 1;
-    handle_life_tick(&mut world, oid);
-    assert_eq!(
-        servitor_of(&world, OWNER),
-        Some(oid),
-        "still here a tick early"
-    );
+    // `Servitor.run` takes 5 s off first and the servitor goes once the time is
+    // below zero: a 60 s life survives twelve runs (zero left) and ends on the
+    // thirteenth, the first run having been at spawn.
+    for _ in 0..12 {
+        handle_life_tick(&mut world, oid);
+    }
+    assert_eq!(servitor_of(&world, OWNER), Some(oid), "still here at zero");
 
-    world.tick += 1;
     handle_life_tick(&mut world, oid);
     assert_eq!(
         servitor_of(&world, OWNER),

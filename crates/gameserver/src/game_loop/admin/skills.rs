@@ -229,7 +229,7 @@ fn show_main_page(world: &mut World, client_id: u32, gm: i32) {
 }
 
 /// `player.sendPacket(new AcquireSkillList(player))`.
-fn send_acquire_skill_list(world: &World, player: i32) {
+pub(crate) fn send_acquire_skill_list(world: &World, player: i32) {
     let (Some(cid), Some(p), Some(book)) = (
         helpers::client_for_player(world, player),
         world.objects.get_component::<Player>(&player),
@@ -597,14 +597,15 @@ fn add_skill(world: &mut World, client_id: u32, gm: i32, value: &str) {
                 send_message(world, tc, &format!("Admin gave you the skill {name}."));
             }
             learn_skill(world, player, id, level);
-            refresh_skill_list(world, player);
+            // `player.sendSkillList()` is the 300 ms folded send, not an immediate one.
+            send_skill_list(world, player);
             let player_name = player_name_or_empty(world, player);
             send_sys_message(
                 world,
                 client_id,
                 &format!("You gave the skill {name} to {player_name}."),
             );
-            refresh_skill_list(world, gm);
+            send_skill_list(world, gm);
         }
         None => send_sys_message(world, client_id, "Error: there is no such skill."),
     }
@@ -638,7 +639,7 @@ fn remove_skill(world: &mut World, client_id: u32, gm: i32, id: i32) {
                 client_id,
                 &format!("You removed the skill {name} from {player_name}."),
             );
-            refresh_skill_list(world, gm);
+            send_skill_list(world, gm);
         }
         None => send_sys_message(world, client_id, "Error: there is no such skill."),
     }
@@ -670,7 +671,7 @@ fn get_skills(world: &mut World, client_id: u32, gm: i32) {
             client_id,
             &format!("You now have all the skills of {name}."),
         );
-        refresh_skill_list(world, gm);
+        send_skill_list(world, gm);
     }
     show_main_page(world, client_id, gm);
 }
@@ -707,8 +708,8 @@ fn reset_skills(world: &mut World, client_id: u32, gm: i32) {
                 send_message(world, tc, &format!("[GM]{gm_name} updated your skills."));
             }
             send_sys_message(world, client_id, "You now have all your skills back.");
-            refresh_skill_list(world, gm);
-            refresh_skill_list(world, player);
+            send_skill_list(world, gm);
+            send_skill_list(world, player);
         }
     }
     show_main_page(world, client_id, gm);
@@ -755,7 +756,7 @@ fn give_all_skills(world: &mut World, client_id: u32, gm: i32, include_required_
         client_id,
         &format!("You gave {counter} skills to {name}"),
     );
-    refresh_skill_list(world, player);
+    send_skill_list(world, player);
     send_acquire_skill_list(world, player);
 }
 
@@ -816,7 +817,7 @@ fn remove_all_skills(world: &mut World, client_id: u32, gm: i32) {
     if let Some(cid) = helpers::client_for_player(world, player) {
         send_message(world, cid, "Admin removed all skills from you.");
     }
-    refresh_skill_list(world, player);
+    send_skill_list(world, player);
     crate::game_loop::character::player_info::broadcast_user_info(world, player);
     send_acquire_skill_list(world, player);
 }
@@ -878,7 +879,7 @@ fn add_clan_skill(world: &mut World, client_id: u32, gm: i32, id: i32, level: i3
     let pkt = clans::pledge_skill_list_packet(world, clan_id);
     for member in clans::online_members(world, clan_id) {
         helpers::send_to_player(world, member, pkt.clone());
-        refresh_skill_list(world, member);
+        send_skill_list(world, member);
     }
     show_main_page(world, client_id, gm);
 }
@@ -888,7 +889,7 @@ fn set_skill(world: &mut World, client_id: u32, gm: i32, id: i32, level: i32) {
     match skill_name(world, id, level) {
         Some(name) => {
             learn_skill(world, gm, id, level);
-            refresh_skill_list(world, gm);
+            send_skill_list(world, gm);
             send_sys_message(
                 world,
                 client_id,
@@ -982,6 +983,48 @@ fn cast(world: &mut World, client_id: u32, gm: i32, full: &str) {
             world, client_id, gm, skill, false, false, None,
         );
     }
+}
+
+/// `Player.sendSkillList()`: the list, the learnable skills and the shortcut
+/// visuals, 300 ms out and folded into one while a send is pending.
+pub(crate) fn send_skill_list(world: &mut World, object_id: i32) {
+    use crate::model::components::stats::SkillListPending;
+    if world.objects.has_component::<SkillListPending>(&object_id) {
+        return;
+    }
+    world.objects.add_components(&object_id, SkillListPending);
+    world.scheduler.schedule(
+        world.tick + crate::scheduler::ms_to_ticks(300),
+        crate::scheduler::ScheduledTask::SkillList { object_id },
+    );
+}
+
+/// The task body.
+pub(crate) fn run_send_skill_list(world: &mut World, object_id: i32) {
+    world
+        .objects
+        .remove_component::<crate::model::components::stats::SkillListPending>(&object_id);
+    refresh_skill_list(world, object_id);
+    let Some(cid) = helpers::client_for_player(world, object_id) else {
+        return;
+    };
+    if let Some(v) = crate::model::PlayerView::of_world(world, object_id)
+        && let Some(skills) = world
+            .objects
+            .get_component::<crate::model::components::skills::SkillBook>(&object_id)
+    {
+        let pkt = crate::network::enter_world::acquire_skill_list(
+            v.p,
+            skills,
+            world
+                .objects
+                .get_component::<crate::model::components::skills::ReplacedSkills>(&object_id),
+            &world.data,
+            world.cfg.character.maximum_player_level,
+        );
+        send_to_client(world, cid, pkt);
+    }
+    crate::game_loop::automation::auto_shortcuts::restore_auto_shortcut_visual(world, object_id);
 }
 
 /// Resend a player's `SkillList` after a skill-book change.

@@ -783,7 +783,8 @@ pub fn ex_vitality_effect_info(p: &Player, bonus: f64, items_used: i32, max_item
     w.write_i32(p.vitality_points);
     w.write_i32((bonus as i32) * 100);
     w.write_i16(0); // vitality additional bonus in % (Java hard-codes 0)
-    w.write_i16((max_items - items_used).max(0) as i16);
+    // Both are `int`s written as shorts, so `Integer.MAX_VALUE` goes out as -1.
+    w.write_i16(max_items.wrapping_sub(items_used) as i16);
     w.write_i16(max_items as i16);
     w.into_bytes()
 }
@@ -981,7 +982,7 @@ pub fn ex_storage_max_count(
         cfg.inventory_limit_for(race, is_gm),
     ));
     w.write_i32(f(Stat::StoragePrivate, if is_dwarf { 120 } else { 100 })); // warehouse (Java defaults)
-    w.write_i32(150); // clan warehouse (unimplemented; Java default)
+    w.write_i32(cfg.warehouse_slots_clan); // `WAREHOUSE_SLOTS_CLAN`
     w.write_i32(f(Stat::TradeSell, if is_dwarf { 4 } else { 3 })); // private sell (Java defaults)
     w.write_i32(f(Stat::TradeBuy, if is_dwarf { 5 } else { 4 })); // private buy (Java defaults)
     w.write_i32(f(Stat::RecipeDwarven, cfg.dwarf_recipe_limit)); // dwarf recipe book

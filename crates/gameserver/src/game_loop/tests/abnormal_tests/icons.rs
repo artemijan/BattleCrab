@@ -67,6 +67,7 @@ fn a_party_member_s_buffs_reach_the_party_window() {
     drain(&mut caster);
     drain(&mut victim);
     land(&mut world, PUMP_ID, VICTIM);
+    advance_ticks(&mut world, 10); // the icon update goes out 300 ms later
     assert_eq!(party_spelled(&mut caster), vec![(0, VICTIM, 1)]);
     assert_eq!(party_spelled(&mut victim), vec![(0, VICTIM, 1)]);
 }
@@ -81,6 +82,7 @@ fn a_healing_potion_goes_to_the_short_buff_slot() {
     drain(&mut victim);
 
     land(&mut world, POTION_ID, VICTIM);
+    advance_ticks(&mut world, 10); // the icon update goes out 300 ms later
     let pkts = drain(&mut victim);
     let short: Vec<_> = pkts.iter().filter(|p| p[0] == 0xFA).collect();
     assert_eq!(short.len(), 1, "one ShortBuffStatusUpdate");
@@ -89,8 +91,8 @@ fn a_healing_potion_goes_to_the_short_buff_slot() {
     assert_eq!(i16::from_le_bytes([s[5], s[6]]), 1, "level");
     assert_eq!(
         i32::from_le_bytes(s[9..13].try_into().unwrap()),
-        9,
-        "seconds"
+        8,
+        "seconds left when the bar goes out 300 ms after the landing"
     );
     let asu = pkts.iter().find(|p| p[0] == 0x85).expect("buff bar");
     assert_eq!(
@@ -100,6 +102,7 @@ fn a_healing_potion_goes_to_the_short_buff_slot() {
     );
 
     crate::game_loop::skills::effects::handle_buff_expire(&mut world, VICTIM, POTION_ID);
+    advance_ticks(&mut world, 10); // the icon update goes out 300 ms later
     let pkts = drain(&mut victim);
     let reset: Vec<_> = pkts.iter().filter(|p| p[0] == 0xFA).collect();
     assert_eq!(reset.len(), 1, "the slot is cleared once");

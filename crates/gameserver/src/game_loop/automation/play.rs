@@ -712,9 +712,15 @@ fn is_target_mode_valid(world: &World, mode: i32, player_oid: i32, creature: i32
         2 => playable && attackable(),
         3 => is_npc && !monster && !in_peace(),
         // Counterattack: any monster, or a player targeting us under
-        // Einhasad's overseeing. That level comes from an effect the port
-        // does not have, so it is always 0 and no player qualifies.
-        4 => monster,
+        // Einhasad's overseeing (level 1 and up).
+        4 => {
+            monster
+                || (world
+                    .objects
+                    .get_component::<Player>(&creature)
+                    .is_some_and(|p| p.einhasad_overseeing_level >= 1)
+                    && target::current(world, creature) == Some(player_oid))
+        }
         _ => (is_npc && !in_peace()) || (playable && attackable()),
     }
 }

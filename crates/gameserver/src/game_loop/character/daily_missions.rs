@@ -196,7 +196,15 @@ pub(crate) fn send_list(world: &World, oid: i32) {
 
 /// `PlayerStat.addLevel`: the claimable count, and (after the level-up
 /// burst) the list.
+/// The count and the list together.
+#[cfg(test)]
 pub(crate) fn on_level_changed(world: &mut World, oid: i32) {
+    on_level_changed_count(world, oid);
+    send_list(world, oid);
+}
+
+/// `PlayerStat.addLevel`: the level missions that open, and the claimable count (`ExConnectedTimeAndGettableReward`).
+pub(crate) fn on_level_changed_count(world: &mut World, oid: i32) {
     for m in missions(world) {
         if let Some(MissionHandler::Level {
             min_level,
@@ -213,10 +221,6 @@ pub(crate) fn on_level_changed(world: &mut World, oid: i32) {
     }
     let gettable = with_who(world, oid, |who| gettable_packet(world, who)).flatten();
     if let Some(p) = gettable {
-        helpers::send_to_player(world, oid, p);
-    }
-    let list = with_who(world, oid, |who| reward_list_packet(world, who)).flatten();
-    if let Some(p) = list {
         helpers::send_to_player(world, oid, p);
     }
 }

@@ -132,9 +132,13 @@ pub fn npc_combat_stats(
         p_def: t.base_p_def * level_mod,
         m_def: t.base_m_def * sb.bonus(BaseStat::Men, t.base_men) * level_mod,
         p_atk_spd: (t.base_p_atk_spd as f64 * dex_bonus).round() as i32,
+        atk_speed_mult: 0.0,
+        atk_speed_mult_calc: 0.0,
         m_atk_spd: (t.base_m_atk_spd as f64 * wit_bonus).round() as i32,
         crit_hit: t.base_crit_rate * sb.bonus(BaseStat::Dex, t.base_dex) * 10.0,
-        m_crit_hit: 0.0,
+        // `MCritRateFinalizer`: `CreatureTemplate`'s default `baseMCritRate` 5 ×
+        // WIT bonus × 10.
+        m_crit_hit: 50.0 * wit_bonus,
         // `PSkillCritRateFinalizer`: `CreatureTemplate` defaults
         // `basePSkillCritRate` to 5 and `NpcData` never sets it, so every NPC
         // starts at 5 × STR bonus (`getSTR() > 0 ? bonus : 1`) × 10.

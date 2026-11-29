@@ -635,6 +635,20 @@ impl Skill {
         self.magic_type == 2
     }
 
+    /// Java `Skill.hasEffectType(EffectType.TELEPORT)`: one of the teleporting
+    /// effect handlers.
+    pub fn has_teleport_effect(&self) -> bool {
+        self.effects.iter().any(|e| {
+            matches!(
+                e,
+                SkillEffect::Teleport { .. }
+                    | SkillEffect::TeleportToSummon { .. }
+                    | SkillEffect::Escape { .. }
+                    | SkillEffect::TeleportToTarget
+            )
+        })
+    }
+
     /// Java `Skill.isDance()` — `isMagic == 3`, the dance/song pool.
     pub fn is_dance(&self) -> bool {
         self.magic_type == 3

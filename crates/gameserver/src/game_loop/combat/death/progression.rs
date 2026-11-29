@@ -257,6 +257,8 @@ pub(crate) fn add_exp(world: &mut World, player_oid: i32, exp: i64) -> bool {
         let new_level = level_for_exp(world, new_exp, max_level);
         apply_level_change(world, player_oid, old_level, new_level);
         on_levels_gained(world, player_oid, old_level, new_level);
+        // `PlayerStat.addExp`'s last line, level change or not.
+        crate::game_loop::character::player_info::update_user_info(world, player_oid);
     }
     true
 }
@@ -273,6 +275,12 @@ pub(crate) fn add_sp(world: &mut World, player_oid: i32, sp: i64) -> bool {
         return false;
     }
     p.sp = p.sp.saturating_add(sp).min(sp_ceiling);
+    // `PlayerStat.addSp`: the exp and sp block of the `UserInfo`.
+    crate::game_loop::character::player_info::broadcast_user_info_types(
+        world,
+        player_oid,
+        &[crate::enums::UserInfoType::CurrentHpMpCpExpSp],
+    );
     true
 }
 
@@ -489,6 +497,7 @@ pub(crate) fn remove_exp_and_sp(world: &mut World, player_oid: i32, exp: i64, sp
     }
     let new_level = level_for_exp(world, new_exp, max_level);
     apply_level_change(world, player_oid, old_level, new_level);
+    crate::game_loop::character::player_info::update_user_info(world, player_oid);
     for (id, amount) in [
         (sm_ids::YOUR_XP_HAS_DECREASED_BY_S1, exp),
         (sm_ids::YOUR_SP_HAS_DECREASED_BY_S1, sp),
@@ -505,9 +514,7 @@ pub(crate) fn remove_exp_and_sp(world: &mut World, player_oid: i32, exp: i64, sp
 fn apply_level_change(world: &mut World, player_oid: i32, old_level: i32, new_level: i32) {
     if new_level != old_level {
         add_level(world, player_oid, old_level, new_level);
-        return;
     }
-    crate::game_loop::character::player_info::update_user_info(world, player_oid);
 }
 
 /// The `PlayableStat.addExp` level scan: highest level whose threshold the
@@ -549,21 +556,63 @@ pub(crate) fn cap_level(world: &World, level: i32) -> i32 {
 /// notification. The exp paths (`addExp` / `removeExp`) level through here;
 /// a class or subclass switch sets the level without the event.
 pub(crate) fn add_level(world: &mut World, player_oid: i32, old_level: i32, new_level: i32) {
-    set_level(world, player_oid, new_level);
+    let Some(leveled_up) = set_level_core(world, player_oid, new_level) else {
+        return;
+    };
     let level = helpers::level_of(world, player_oid).unwrap_or(new_level);
+    let client_id = helpers::client_for_player(world, player_oid);
+    // `PlayerStat.addLevel`, in Java's order: the flourish and the line, then
+    // the status bar (it carries the level), the claimable count, the skills.
+    if leveled_up {
+        broadcast::broadcast_including_self(
+            world,
+            player_oid,
+            &server_packets::social_action(player_oid, server_packets::SOCIAL_ACTION_LEVEL_UP),
+        );
+        if let Some(cid) = client_id {
+            helpers::send_sm_bare_to_client(world, cid, sm_ids::YOUR_LEVEL_HAS_INCREASED);
+        }
+    }
+    if let Some((vitals, pvitals)) = helpers::vitals_pair(world, player_oid) {
+        use server_packets::status_update_type as st;
+        broadcast::broadcast_including_self(
+            world,
+            player_oid,
+            &server_packets::status_update_visible(
+                player_oid,
+                true,
+                &[
+                    (0x01, level),
+                    (st::MAX_HP, vitals.max_hp),
+                    (st::CUR_HP, vitals.cur_hp as i32),
+                    (st::MAX_MP, vitals.max_mp),
+                    (st::CUR_MP, vitals.cur_mp as i32),
+                    (st::MAX_CP, pvitals.max_cp),
+                    (st::CUR_CP, pvitals.cur_cp as i32),
+                ],
+            ),
+        );
+    }
+    crate::game_loop::character::daily_missions::on_level_changed_count(world, player_oid);
+    reward_skills(world, player_oid);
+    check_player_skills(world, player_oid);
+    crate::game_loop::party::notify_party_all(world, player_oid);
+    crate::game_loop::character::player_info::update_user_info(world, player_oid);
+    crate::game_loop::admin::send_acquire_skill_list(world, player_oid);
+    crate::game_loop::character::reco::send_ex_vote(world, player_oid);
+    crate::game_loop::character::daily_missions::send_list(world, player_oid);
+    crate::game_loop::admin::send_skill_list(world, player_oid);
     crate::game_loop::quests::dispatch::notify_level_changed(world, player_oid, old_level, level);
-    // The level mission listener, the claimable count and the list.
-    crate::game_loop::character::daily_missions::on_level_changed(world, player_oid);
     // The `SecondClassChange` / `ThirdClassChange` level listeners.
     crate::game_loop::character::class_change::notify_transfer_alarm(world, player_oid);
 }
 
-pub(crate) fn set_level(world: &mut World, player_oid: i32, new_level: i32) {
+/// The mechanics of a level change — the level, the maximum vitals (a
+/// level-up fills HP, MP and CP), the stat refold. `Some(whether it went up)`.
+fn set_level_core(world: &mut World, player_oid: i32, new_level: i32) -> Option<bool> {
     let new_level = cap_level(world, new_level);
     let leveled_up = {
-        let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
-            return;
-        };
+        let p = world.objects.get_component_mut::<Player>(&player_oid)?;
         let up = new_level > p.level;
         p.level = new_level;
         up
@@ -571,7 +620,7 @@ pub(crate) fn set_level(world: &mut World, player_oid: i32, new_level: i32) {
     // Vitals follow the level tables (`getMaxHp` etc. read level).
     {
         let data = &world.data;
-        let Some((p, mut vitals, mut pvitals, base, mods, inventory, mut speeds, mut combat)) =
+        let (p, mut vitals, mut pvitals, base, mods, inventory, mut speeds, mut combat) =
             world.objects.get_many_mut::<(
                 &mut Player,
                 &mut components::stats::Vitals,
@@ -581,10 +630,7 @@ pub(crate) fn set_level(world: &mut World, player_oid: i32, new_level: i32) {
                 &crate::model::inventory::Inventory,
                 &mut components::stats::Speeds,
                 &mut crate::model::components::stats::CombatStats,
-            )>(&player_oid)
-        else {
-            return;
-        };
+            )>(&player_oid)?;
         let t = data
             .player_templates
             .get_or_base(p.class_id, p.base_class_id)
@@ -611,8 +657,17 @@ pub(crate) fn set_level(world: &mut World, player_oid: i32, new_level: i32) {
         }
         p.recalculate_stats(data, base, mods, inventory, &mut speeds, &mut combat);
     }
-    crate::game_loop::stats::stat_pump::request(world, player_oid);
+    // No `stat_pump::request`: Java's `setLevel` never schedules a recompute
+    // (the stats read the level live), so no modified-stats `UserInfo` follows.
+    Some(leveled_up)
+}
 
+/// A level set outright (the delevel, the subclass swap): the mechanics, then
+/// the skills, the flourish and the full refresh.
+pub(crate) fn set_level(world: &mut World, player_oid: i32, new_level: i32) {
+    let Some(leveled_up) = set_level_core(world, player_oid, new_level) else {
+        return;
+    };
     // `rewardSkills`: grant the skills now reachable (autoGet only, or — with
     // `AutoLearnSkills` — every reachable class skill).
     reward_skills(world, player_oid);
@@ -919,6 +974,11 @@ pub(crate) fn check_player_skills(world: &mut World, player_oid: i32) {
         let Some(p) = world.objects.get_component::<Player>(&player_oid) else {
             return;
         };
+        // `PlayableStat.addLevel`: `!playable.isGM() && DECREASE_SKILL_LEVEL`. A GM
+        // keeps every skill it has, whatever its level.
+        if p.is_gm(&world.data) {
+            return;
+        }
         let skills = world
             .objects
             .get_component::<components::skills::SkillBook>(&player_oid)

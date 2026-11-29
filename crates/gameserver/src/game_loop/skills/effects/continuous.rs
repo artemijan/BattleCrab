@@ -219,7 +219,10 @@ pub(crate) fn apply_continuous_effects(
     // Training Time, 48489, is only an icon and a timer).
     let bare_abnormal = skill.effects.is_empty()
         && ((!skill.abnormal_type.is_empty() && skill.abnormal_type != "NONE")
-            || skill.is_continuous);
+            || skill.is_continuous
+            // `addContinuousEffects = isToggle() || (isContinuous() && …)`: a toggle
+            // is on the list whatever it does (Weapon Supply, 5432, has no effect).
+            || skill.operate_type == crate::model::skill::target::OperateType::Toggle);
     if buff_effects.is_empty()
         && !has_periodic
         && !has_iconless_buff
@@ -687,6 +690,9 @@ pub(crate) fn apply_continuous_effects(
         // changes nothing — don't schedule its expiry (a stale `BuffExpire` on a
         // shared skill id would drop the surviving buff early) or rebroadcast.
         if !landed {
+            // `EffectList.add` ends in `updateEffectList(true)` whether or not
+            // the buff was taken: the icons are resent all the same.
+            super::damage::schedule_effect_icons(world, target_oid);
             return false;
         }
         // `EffectList.addActive` takes a stacked-over or slot-evicted buff off
@@ -751,7 +757,9 @@ pub(crate) fn apply_continuous_effects(
                 },
             );
         }
-        super::damage::send_effect_icons(world, target_oid);
+        // `EffectList.add` ends in `updateEffectIcons(false)`: the bar goes out 300 ms
+        // later, folded with any other change in that time.
+        super::damage::schedule_effect_icons(world, target_oid);
         // Max HP/MP/CP live on a separate path from `recalculate_stats`; fold
         // the buff's MaxHp/MaxMp/MaxCp modifiers into them too (e.g. a +MP buff).
         recompute_max_vitals(world, target_oid);
@@ -759,11 +767,18 @@ pub(crate) fn apply_continuous_effects(
             apply_block_actions_interrupt(world, target_oid);
         }
         apply_mute_interrupt(world, target_oid, skill);
-        // A stat buff changed pAtk/pDef/speed/…; Java's `recalculateStats(true)`
-        // follows with `broadcastUserInfo()`. Without this the client shows the
-        // buff icon but never the changed stats or movement speed (and other
-        // players never see the speed change).
-        crate::game_loop::character::player_info::broadcast_user_info(world, target_oid);
+        // A stat buff changed pAtk/pDef/speed/…; Java's `recalculateStats` task (50 ms)
+        // then sends the partial `UserInfo` of what moved, and other players the
+        // `CharInfo` when their view changed; it is the pump's job.
+        crate::game_loop::stats::stat_pump::request(world, target_oid);
+        // `Transform.onTransform` ends in `broadcastUserInfo()`: the full one.
+        if skill
+            .effects
+            .iter()
+            .any(|e| matches!(e, SkillEffect::Transform { .. }))
+        {
+            crate::game_loop::character::player_info::broadcast_user_info(world, target_oid);
+        }
         // Java pushes the visual set only from `startAbnormalVisualEffect` /
         // `stopAbnormalVisualEffect`, i.e. only when the set actually changed —
         // not on every buff. A skill with no `<abnormalVisualEffect>` can't have

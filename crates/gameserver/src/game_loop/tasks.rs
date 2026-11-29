@@ -168,6 +168,17 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::RefreshSkillList { object_id } => {
                 crate::game_loop::admin::refresh_skill_list(world, object_id);
             }
+            ScheduledTask::TransformSkillList { object_id } => {
+                crate::game_loop::admin::send_skill_list(world, object_id);
+                if let Some(reuses) = world
+                    .objects
+                    .get_component::<crate::model::components::skills::Reuses>(&object_id)
+                {
+                    let packet =
+                        crate::network::server_packets::skill_cool_time(reuses, world.tick);
+                    crate::game_loop::helpers::send_to_player(world, object_id, packet);
+                }
+            }
             ScheduledTask::SummonSkillPulse { npc_oid } => {
                 effect_point::handle_summon_skill_pulse(world, npc_oid);
             }
@@ -255,6 +266,21 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             }
             ScheduledTask::BroadcastCharInfo { object_id } => {
                 player_info::broadcast_char_info_now(world, object_id);
+            }
+            ScheduledTask::UserBoostStat { object_id } => {
+                crate::game_loop::character::vitality::run_user_boost_stat(world, object_id);
+            }
+            ScheduledTask::SkillList { object_id } => {
+                crate::game_loop::admin::run_send_skill_list(world, object_id);
+            }
+            ScheduledTask::EffectIcons { object_id } => {
+                crate::game_loop::skills::effects::damage::run_effect_icons(world, object_id);
+            }
+            ScheduledTask::StorageMaxCount { object_id } => {
+                crate::game_loop::character::inventory::run_storage_max_count(world, object_id);
+            }
+            ScheduledTask::EquipSlotResend { object_id } => {
+                crate::game_loop::items::send_equip_slot_now(world, object_id);
             }
             ScheduledTask::MagicSkillUseGround {
                 object_id,

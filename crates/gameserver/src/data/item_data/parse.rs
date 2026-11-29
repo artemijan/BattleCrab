@@ -215,9 +215,13 @@ pub(super) fn parse_file(
                     template.attributes = cur_attributes;
                     out.insert(item_id, template);
                     let stats = std::mem::take(&mut cur_stats);
+                    // A shield may carry nothing but its block rate and defence
+                    // (the Young Knight's Shield has no other stat).
                     if !stats.bonuses.is_empty()
                         || stats.atk_range.is_some()
                         || stats.random_damage.is_some()
+                        || stats.shield_def.is_some()
+                        || stats.shield_rate.is_some()
                     {
                         stats_out.insert(item_id, stats);
                     }

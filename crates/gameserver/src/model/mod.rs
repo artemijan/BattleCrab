@@ -652,6 +652,10 @@ pub struct Player {
     /// `_broadcastCharInfoTask != null`) — further `broadcastUserInfo` calls
     /// inside the 50 ms window coalesce into it.
     pub char_info_pending: bool,
+    /// `Player._einhasadOverseeingLevel`: the reputation penalty's level
+    /// (skill 60002), 0 for none. Teleport skills run longer and recharge
+    /// slower from level 6 up.
+    pub einhasad_overseeing_level: i32,
 
     /// `Player.getTradeRefusal()` — `//tradeoff`: refuse incoming trade
     /// requests. Transient.
@@ -760,6 +764,22 @@ impl Player {
     /// The player's resolved [`AccessLevel`] (Java `Player.getAccessLevel()`).
     pub fn access_level_def<'a>(&self, data: &'a GameData) -> &'a AccessLevel {
         data.admin.access_level(self.access_level)
+    }
+
+    /// `Creature.getLevelMod()`: `(level + 89) / 100`, except in a transformation that
+    /// is not a stance, where it is the form's own level data (`1` when it has none,
+    /// which no form of this dist sets).
+    pub fn level_mod(&self, data: &GameData) -> f64 {
+        let transformed = self.transform_id != 0
+            && data
+                .transforms
+                .get(self.transform_id)
+                .is_some_and(|tf| !tf.kind.is_stance());
+        if transformed {
+            1.0
+        } else {
+            (f64::from(self.level) + 89.0) / 100.0
+        }
     }
 
     /// `Creature.isChargedShot(type)`.
@@ -947,6 +967,9 @@ pub struct PlayerView<'a> {
     /// 101 for its members, else 0. Resolved by [`Self::of_world`], since
     /// clans live on `World`.
     pub afk_animation: i32,
+    /// `UserInfo` shows a hidden GM's title as `[Invisible]`
+    /// (`isGM() && isInvisible()`). Resolved by [`Self::of_world`].
+    pub invisible_gm: bool,
     /// The elemental spirits, for the ATT_SPIRITS block.
     pub spirits: Option<&'a components::player::ElementalSpirits>,
     /// The ranking crown, 1 for the server's first and 2 for a race's first
@@ -1012,6 +1035,7 @@ impl<'a> PlayerView<'a> {
             cursed_weapon_level: 0,
             variables: objects.get_component::<components::player::PlayerVariables>(&object_id),
             afk_animation: 0,
+            invisible_gm: false,
             spirits: objects.get_component::<components::player::ElementalSpirits>(&object_id),
             rank_crown: 0,
             vehicle: objects.get_component::<crate::model::boat::InVehicle>(&object_id),
@@ -1044,6 +1068,8 @@ impl<'a> PlayerView<'a> {
         {
             v.afk_animation = if v.p.clan_leader { 100 } else { 101 };
         }
+        v.invisible_gm = v.p.is_gm(&world.data)
+            && crate::game_loop::space::visibility::is_hidden(world, object_id);
         v.rank_crown = world.char_ranking.crown(object_id);
         v.mercenary_name =
             crate::game_loop::siege::castle_war::shown_mercenary_name(world, object_id);
@@ -1073,6 +1099,7 @@ impl PlayerData {
             cursed_weapon_level: 0,
             variables: Some(&self.variables),
             afk_animation: 0,
+            invisible_gm: false,
             spirits: Some(&self.elemental_spirits),
             rank_crown: 0,
             vehicle: None,

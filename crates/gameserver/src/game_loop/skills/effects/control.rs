@@ -324,6 +324,19 @@ pub(crate) fn apply_block_actions_interrupt(world: &mut World, target_oid: i32) 
             );
         }
     }
+    // `getAI().notifyActionBlocked()`: `AutoAttackStop` to everyone, and the
+    // attack stance ends.
+    broadcast::broadcast_including_self(
+        world,
+        target_oid,
+        &server_packets::auto_attack_stop(target_oid),
+    );
+    if let Some(st) = world
+        .objects
+        .get_component_mut::<crate::model::components::combat::AttackState>(&target_oid)
+    {
+        st.stance_until_tick = 0;
+    }
     // Monsters additionally lose their chase leg; `think` will no-op while the
     // flag is up, and the AI resumes on its own once it expires.
 }
@@ -820,7 +833,8 @@ pub(crate) fn hide_start(world: &mut World, oid: i32) {
         crate::game_loop::combat::abort_attack(world, watcher);
         crate::game_loop::skills::cast::abort_cast(world, watcher);
     }
-    super::refresh_abnormal_visuals(world, oid);
+    // `WorldObject.setInvisible` sends the visual set to no one: it follows once, from
+    // the skill's own `abnormalVisualEffect` starting.
 }
 
 /// `Hide.onExit` — visible again, unless the player is spectating.

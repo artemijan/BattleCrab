@@ -82,9 +82,18 @@ fn book_skill(world: &World, skill_id: i32) -> Option<i32> {
         .and_then(|b| b.0.get(&skill_id).copied())
 }
 
+/// An option is in effect when its own effects' buff is up, or — for an option
+/// that carries only passive skills, which Java grants with `addSkill` — when
+/// every one of those skills is held.
 fn has_option(world: &World, option_id: i32) -> bool {
     crate::game_loop::skills::effects::buffs_snapshot(world, PLAYER, |b| Some(b.skill_id))
         .contains(&(-1_000_000 - option_id))
+        || world.data.options.get(option_id).is_some_and(|o| {
+            !o.passive_skills.is_empty()
+                && o.passive_skills
+                    .iter()
+                    .all(|&(skill, _)| option_skill(world, skill).is_some())
+        })
 }
 
 fn ex_bodies(out: &[Vec<u8>], sub: i16) -> Vec<Vec<u8>> {

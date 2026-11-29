@@ -176,7 +176,8 @@ fn auto_buff_casts_the_class_group() {
     // Prophecy of Fire (1356), last of the buffs, replaces several of the
     // earlier ones, as it would cast by hand.
     assert!(has_buff(&world, PLAYER, 1356), "Prophecy of Fire");
-    assert!(has_buff(&world, PLAYER, 1068), "Might");
+    // Might is a `P` skill in Essence: applying it leaves no buff.
+    assert!(!has_buff(&world, PLAYER, 1068), "Might");
     assert!(has_buff(&world, PLAYER, 51169), "the last dance");
     assert!(
         !has_buff(&world, PLAYER, 1085),

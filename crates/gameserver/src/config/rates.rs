@@ -379,8 +379,15 @@ impl RatesConfig {
             ) as f64,
             rate_vitality_gain: p.get_float("RateVitalityGain", d.rate_vitality_gain as f32) as f64,
             rate_vitality_lost: p.get_float("RateVitalityLost", d.rate_vitality_lost as f32) as f64,
-            vitality_max_items_allowed: p
-                .get_int("VitalityMaxItemsAllowed", d.vitality_max_items_allowed),
+            // `if (VITALITY_MAX_ITEMS_ALLOWED == 0) = Integer.MAX_VALUE`: zero
+            // means no limit, and the vitality tooltip then writes the cast of
+            // that to a short.
+            vitality_max_items_allowed: match p
+                .get_int("VitalityMaxItemsAllowed", d.vitality_max_items_allowed)
+            {
+                0 => i32::MAX,
+                n => n,
+            },
             player_drop_limit: p.get_int("PlayerDropLimit", d.player_drop_limit),
             player_rate_drop: p.get_int("PlayerRateDrop", d.player_rate_drop),
             player_rate_drop_item: p.get_int("PlayerRateDropItem", d.player_rate_drop_item),

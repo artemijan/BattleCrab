@@ -87,7 +87,9 @@ use menu::*;
 pub(crate) use flags::apply_gm_startup;
 // `SkillList` resends aren't admin-only either: the cursed-weapon login restore
 // (`game_loop::items::cursed_weapon`) grants a skill outside any GM command.
-pub(crate) use skills::refresh_skill_list;
+pub(crate) use skills::{
+    refresh_skill_list, run_send_skill_list, send_acquire_skill_list, send_skill_list,
+};
 
 use items::*;
 use moderation::*;
@@ -177,7 +179,7 @@ pub(crate) fn use_admin_command(world: &mut World, client_id: u32, full: &str, u
             world,
             client_id,
             server_packets::confirm_dlg_text(&format!(
-                "Are you sure you want to execute command '{display}' ?"
+                "Are you sure you want execute command '{display}' ?"
             )),
         );
         if let Some(ClientSession::InGame(session)) = world.clients.get_mut(&client_id) {
@@ -205,12 +207,13 @@ pub(crate) fn use_admin_command(world: &mut World, client_id: u32, full: &str, u
         }
     }
 
-    // A gated-but-unimplemented command (G13.C) lands on the `false` arm.
+    // A listed command no handler claims lands on the `false` arm: Java's
+    // `getHandler(command) == null`.
     if !dispatch(world, client_id, object_id, &command, full) {
-        send_sys_message(
+        send_message(
             world,
             client_id,
-            &format!("Admin command '{display}' is not implemented yet."),
+            &format!("The command '{display}' does not exist!"),
         );
     }
 }

@@ -789,8 +789,41 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // (47 `ExpModify` effects declare one, 10 of them `PER`).
         // `ExpModify`/`SpModify` also take `minLevel`/`maxLevel`, which no
         // effect on this dist sets.
-        "ExpModify"
-        | "SpModify"
+        // `ExpModify.pump` also keeps the tooltip's books: an active skill adds
+        // its amount to `ACTIVE_BONUS_EXP` and one to `BONUS_EXP_BUFFS`, any other
+        // skill one to `BONUS_EXP_PASSIVES`.
+        "ExpModify" => {
+            let amount = param("amount").unwrap_or(0.0);
+            let active = matches!(
+                value_at(cx.values, "operateType", cx.level),
+                Some(
+                    "A1" | "A2"
+                        | "A3"
+                        | "A4"
+                        | "A5"
+                        | "A6"
+                        | "CA1"
+                        | "CA5"
+                        | "DA1"
+                        | "DA2"
+                        | "DA4"
+                        | "DA5"
+                        | "DA6"
+                )
+            );
+            let diff = crate::model::stats::StatModifierType::Diff;
+            let mut rows = vec![(Stat::BonusExp, amount)];
+            if active {
+                rows.push((Stat::ActiveBonusExp, amount));
+                rows.push((Stat::BonusExpBuffs, 1.0));
+            } else {
+                rows.push((Stat::BonusExpPassives, 1.0));
+            }
+            rows.into_iter()
+                .map(|(stat, amount)| cx.fixed_stat_mod(stat, diff, amount, None))
+                .collect()
+        }
+        "SpModify"
         | "ExpModifyPet"
         | "EnchantRate"
         | "AdditionalPotionHp"
@@ -801,7 +834,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         | "AdditionalPotionCpPer"
         | "ElixirUsageLimit" => vec![cx.fixed_stat_mod(
             match xml_name.as_str() {
-                "ExpModify" => Stat::BonusExp,
                 "SpModify" => Stat::BonusSp,
                 "EnchantRate" => Stat::EnchantRate,
                 "ExpModifyPet" => Stat::BonusExpPet,

@@ -274,13 +274,21 @@ pub(crate) fn summon_servitor(
             reference_skill,
             expires_at_tick,
             life_time_secs: life_time,
+            life_remaining_ms: if life_time > 0 {
+                life_time.saturating_mul(1000)
+            } else {
+                i32::MAX
+            },
             // Java: a fresh summon follows (`getFollowStatus()` defaults true).
             following: true,
             defending: false,
             consume_item_id,
             consume_item_count,
             next_consume_tick: if consume_item_id > 0 {
-                world.tick + consume_interval_secs(world, npc_id) * TICKS_PER_SECOND
+                // The first run is at spawn and takes 5 s off before the check.
+                world.tick
+                    + (consume_interval_secs(world, npc_id).saturating_sub(LIFE_TICK_SECS))
+                        * TICKS_PER_SECOND
             } else {
                 u64::MAX
             },
@@ -289,9 +297,9 @@ pub(crate) fn summon_servitor(
     // `summon.setCurrentHp(getMaxHp()); setCurrentMp(getMaxMp())`.
     restore_hp_mp(world, servitor_oid);
     set_summon_link(world, owner_oid, Some(servitor_oid), None, false);
-    // Java arms `_summonLifeTask` at a fixed 5 s period.
+    // Java arms `_summonLifeTask` at a fixed 5 s period, the first run at once.
     world.scheduler.schedule(
-        world.tick + LIFE_TICK_SECS * TICKS_PER_SECOND,
+        world.tick + 1,
         crate::scheduler::ScheduledTask::ServitorLifeTick { servitor_oid },
     );
     // Everyone else nearby gets `SummonInfo` with the spawn animation — Java's
@@ -300,6 +308,22 @@ pub(crate) fn summon_servitor(
     broadcast_party_pet_window(world, owner_oid, servitor_oid, false);
     // `Summon.onSpawn`: `rechargeShots(true, true, false)`.
     crate::game_loop::combat::charged::recharge_shots(world, servitor_oid, true, true, false);
+    // The effect's `summon.setRunning()`, which also redraws the summon's status.
+    if let Some(sp) = world
+        .objects
+        .get_component_mut::<crate::model::components::stats::Speeds>(&servitor_oid)
+    {
+        sp.running = true;
+    }
+    if let Some(region) = crate::game_loop::space::position::region_cell_of(world, servitor_oid) {
+        crate::game_loop::net::broadcast::broadcast_near_region_in(
+            world,
+            region,
+            crate::game_loop::helpers::instance_of(world, servitor_oid),
+            &crate::network::server_packets::change_move_type(servitor_oid, true),
+        );
+    }
+    lifetime::update_and_broadcast_status(world, servitor_oid, 1);
     crate::game_loop::quests::dispatch::notify_summon_spawn(world, owner_oid, servitor_oid, npc_id);
     Some(servitor_oid)
 }
@@ -390,10 +414,12 @@ fn build_pet_info(
     // summon time bar.
     let (cur_fed, max_fed) = match pet {
         Some(p) => (p.fed, p.max_fed),
-        None if servitor.life_time_secs > 0 => {
-            let remaining = servitor.expires_at_tick.saturating_sub(world.tick) / TICKS_PER_SECOND;
-            (remaining as i32, servitor.life_time_secs)
-        }
+        None if servitor.life_time_secs > 0 => (
+            servitor.life_remaining_ms,
+            servitor.life_time_secs.saturating_mul(1000),
+        ),
+        // `lifeTime <= 0` is `Integer.MAX_VALUE`.
+        None if servitor.life_remaining_ms > 0 => (servitor.life_remaining_ms, i32::MAX),
         None => (0, 0),
     };
 
@@ -408,7 +434,9 @@ fn build_pet_info(
     w.write_i32(pos.heading);
     w.write_i32(cs.m_atk_spd);
     w.write_i32(cs.p_atk_spd);
-    for v in [run, walk, 0, 0, 0, 0, 0, 0] {
+    let swim_run = (speeds.swim_run_spd / mult).round() as i16;
+    let swim_walk = (speeds.swim_walk_spd / mult).round() as i16;
+    for v in [run, walk, swim_run, swim_walk, 0, 0, 0, 0] {
         w.write_i16(v); // run/walk, swim run/walk, fly-ground run/walk, fly run/walk
     }
     w.write_f64(mult);
@@ -449,9 +477,23 @@ fn build_pet_info(
     w.write_i32(vitals.max_mp);
     w.write_i64(0); // sp
     w.write_i16(template.level as i16);
-    w.write_i64(0); // exp
-    w.write_i64(0); // exp at this level
-    w.write_i64(0); // exp for next level
+    // A servitor starts at its level's floor (`Summon` effect: `setExp(
+    // getExpForLevel(level % maxPetLevel))`); a pet's own exp is not read here.
+    let (exp, this_level, next_level) = if pet.is_none() {
+        let max = i32::from(world.data.experience.max_pet_level).max(1);
+        let at = |l: i32| world.data.experience.exp_for_level(l);
+        let level = template.level;
+        (
+            at(level % max),
+            if level >= max { 0 } else { at(level) },
+            if level >= max - 1 { 0 } else { at(level + 1) },
+        )
+    } else {
+        (0, 0, 0)
+    };
+    w.write_i64(exp);
+    w.write_i64(this_level);
+    w.write_i64(next_level);
     w.write_i32(0); // carried weight (pets only)
     w.write_i32(0); // max load
     w.write_i32(cs.p_atk as i32);
@@ -469,8 +511,17 @@ fn build_pet_info(
     w.write_i32(cs.m_atk_spd);
     w.write_u8(0); // ride status
     w.write_u8(0); // team
-    w.write_u8(0); // soulshots per hit
-    w.write_u8(0); // spiritshots per hit
+    // `Summon.get{Soul,Spirit}ShotsPerHit`: the template's, else 1.
+    w.write_u8(if template.soul_shot > 0 {
+        template.soul_shot as u8
+    } else {
+        1
+    });
+    w.write_u8(if template.spirit_shot > 0 {
+        template.spirit_shot as u8
+    } else {
+        1
+    });
     w.write_i32(-1);
     w.write_i32(0); // transformation id
     w.write_u8(0); // used summon points
@@ -483,7 +534,10 @@ fn build_pet_info(
     // `_statusMask`: 0x02 "can be chatted with" is unconditional in Java;
     // 0x04 is "running", which a freshly summoned servitor is
     // (`summon.setRunning()`).
-    let mut status = 0x02u8 | 0x04;
+    let mut status = 0x02u8;
+    if speeds.running || pet.is_some() {
+        status |= 0x04;
+    }
     if vitals.dead {
         status |= 0x10;
     }

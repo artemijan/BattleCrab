@@ -515,7 +515,13 @@ fn transform_base_replaces_the_weapon_only_for_non_combat_forms() {
         .unwrap()
         .p_atk;
     // `getPAtk()` is an `int`.
-    let expected = (naked_p_atk * tf_p_atk / class_base_p_atk).trunc();
+    // A form that is not a stance also drops the level modifier (`Creature.getLevelMod`
+    // returns the form's own level data, 1 when it has none).
+    let level_mod = {
+        let level = world.objects.get_component::<Player>(&8932).unwrap().level;
+        (f64::from(level) + 89.0) / 100.0
+    };
+    let expected = (naked_p_atk * tf_p_atk / class_base_p_atk / level_mod).trunc();
     assert!(
         (transformed - expected).abs() <= 1.0,
         "the NON_COMBAT form's <base pAtk={tf_p_atk}> displaces the class base \
@@ -534,14 +540,16 @@ fn transform_base_replaces_the_weapon_only_for_non_combat_forms() {
     );
 
     on_packet(&mut world, 1, build_admin("transform 300"));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<CombatStats>(&8932)
-            .unwrap()
-            .p_atk,
-        naked_p_atk,
-        "a COMBAT form ignores <base> and keeps the weapon/class value"
+    let combat_p_atk = world
+        .objects
+        .get_component::<CombatStats>(&8932)
+        .unwrap()
+        .p_atk;
+    // The weapon/class base stays; only the level modifier is gone (1 in a form).
+    assert!(
+        (combat_p_atk - naked_p_atk / level_mod).abs() <= 1.0,
+        "a COMBAT form ignores <base> and keeps the weapon/class value: \
+         {combat_p_atk} against {naked_p_atk} / {level_mod}"
     );
 }
 

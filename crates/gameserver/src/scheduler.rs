@@ -342,6 +342,11 @@ pub enum ScheduledTask {
     RefreshSkillList {
         object_id: i32,
     },
+    /// `Transform.onTransform`'s 1 s task: `sendSkillList()` (itself 300 ms out) and
+    /// `SkillCoolTime`.
+    TransformSkillList {
+        object_id: i32,
+    },
     /// `SummonNpc`'s `skillTask`: the spawned NPC's buff pulse. Ends once
     /// the NPC or its `SummonSkillPulse` is gone.
     SummonSkillPulse {
@@ -737,6 +742,27 @@ pub enum ScheduledTask {
     /// Java `Player._broadcastCharInfoTask` firing: the 50 ms-coalesced
     /// `CharInfo` broadcast to onlookers.
     BroadcastCharInfo {
+        object_id: i32,
+    },
+    /// `Player.sendUserBoostStat`'s 300 ms task: the three `ExUserBoostStat`
+    /// rows and the vitality tooltip.
+    UserBoostStat {
+        object_id: i32,
+    },
+    /// `Player.sendSkillList`'s 300 ms task.
+    SkillList {
+        object_id: i32,
+    },
+    /// `EffectList.updateEffectIcons`'s 300 ms task.
+    EffectIcons {
+        object_id: i32,
+    },
+    /// `Player.sendStorageMaxCount`'s 300 ms task.
+    StorageMaxCount {
+        object_id: i32,
+    },
+    /// `useEquippableItem`'s `schedule(sendPacket(ExUserInfoEquipSlot), 100)`.
+    EquipSlotResend {
         object_id: i32,
     },
     /// `SkillCaster.startCasting`'s delayed `ExMagicSkillUseGround` for a

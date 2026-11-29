@@ -172,7 +172,7 @@ pub(crate) fn refresh_visuals(world: &mut World, object_id: i32) {
             object_id, hidden, transform, &visuals,
         ),
     );
-    crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
+    crate::game_loop::character::player_info::broadcast_char_info(world, object_id);
 }
 
 /// Arm Java's `_abnormalVisualEffectTask`: the visual list goes out **one tick

@@ -322,7 +322,7 @@ impl Player {
             .cloned()
             .unwrap_or_default();
         let eq = EquippedBonuses::from_inventory(inventory, data, &t);
-        let level_mod = (self.level as f64 + 89.0) / 100.0;
+        let level_mod = self.level_mod(data);
         let sb = &data.stat_bonus;
         let str_bonus = sb.bonus(BaseStat::Str, base.str_);
         let dex_bonus = sb.bonus(BaseStat::Dex, base.dex);
@@ -477,6 +477,21 @@ impl Player {
             finalize_speed(mods, Stat::PhysicalAttackSpeed, p_atk_spd_base * dex_bonus)
                 .clamp(1.0, cap(caps.max_p_atk_speed)),
         ) as i32;
+        // `Formulas.calcAtkSpdMultiplier`: unrounded, uncapped, and with the raw
+        // multiplier (no 0.7 floor).
+        combat.atk_speed_mult_calc =
+            dex_bonus * (p_atk_spd_base / 333.0) * mul(Stat::PhysicalAttackSpeed)
+                + mods
+                    .add
+                    .get(&Stat::PhysicalAttackSpeed)
+                    .copied()
+                    .unwrap_or(0.0)
+                    / 333.0;
+        // `CreatureStat._attackSpeedMultiplier` starts at 1 and is only replaced
+        // when the recalculation task runs (see `stat_pump::run`).
+        if combat.atk_speed_mult == 0.0 {
+            combat.atk_speed_mult = 1.0;
+        }
         combat.m_atk_spd = static_or(
             Stat::StaticMagicalAttackSpeed,
             finalize_speed(

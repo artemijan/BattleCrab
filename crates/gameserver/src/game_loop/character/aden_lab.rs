@@ -168,6 +168,10 @@ pub(crate) fn on_enter_world(world: &mut World, oid: i32) {
     }
     check_player_skills(world, oid);
     calculate_combat_power(world, oid);
+    // Java runs this before `EnterWorld`'s one `sendSkillList()`, so the list
+    // a client holds already carries the lab's skills; the port sent its list
+    // earlier in the burst, so it sends the finished one now.
+    crate::game_loop::admin::skills::refresh_skill_list(world, oid);
 }
 
 /// `addSkillIfNeeded`: unstored, unless already known at that level.

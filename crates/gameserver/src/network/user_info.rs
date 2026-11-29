@@ -38,9 +38,9 @@ pub fn ex_user_info_abnormal_visual_effect(
     w.write_i16(opcodes::EX_USER_INFO_ABNORMAL_VISUAL_EFFECT);
     w.write_i32(object_id);
     w.write_i32(transform_display_id); // transformation id
-    // The buff-driven visuals, plus STEALTH when GM-invisible (Java appends it
-    // to the set rather than sending it alone).
-    let extra = usize::from(invisible && !visuals.contains(&STEALTH_CLIENT_ID));
+    // The buff-driven visuals, plus STEALTH when invisible — appended even when the
+    // set already holds it, so a hidden player with the stealth visual lists it twice.
+    let extra = usize::from(invisible);
     w.write_i32((visuals.len() + extra) as i32);
     for &id in visuals {
         w.write_i16(id);
@@ -109,7 +109,12 @@ pub fn user_info(
         ..
     } = v;
     let name_units = v.shown_name().encode_utf16().count() as i32;
-    let title_units = p.title.encode_utf16().count() as i32;
+    let title = if v.invisible_gm {
+        "[Invisible]"
+    } else {
+        p.title.as_str()
+    };
+    let title_units = title.encode_utf16().count() as i32;
 
     // Java `calcBlockSize`: 5 header bytes + every block's length, where
     // BASIC_INFO and CLAN additionally carry the name/title UTF-16 bytes.
@@ -221,11 +226,11 @@ pub fn user_info(
     //
     // The leading short is Java's `getActiveWeaponItem() != null ? 40 : 20`:
     // the character's physical attack range, which the client uses to decide
-    // how close to walk before swinging. It was hard-coded to the **unarmed**
-    // 20, so an armed player reported the shorter reach.
+    // how close to walk before swinging. `Player.getActiveWeaponItem()` never
+    // returns null: with nothing in the right hand it returns the class's fist
+    // item (`_fistsWeaponItem`, set at load), so a player always reports 40.
     w.write_i16(UserInfoType::Stats.block_length() as i16);
-    let armed = inventory.paperdoll_item_id(PaperdollSlot::RHand) != 0;
-    w.write_i16(if armed { 40 } else { 20 });
+    w.write_i16(40);
     w.write_i64(combat.p_atk as i64);
     w.write_i32(combat.p_atk_spd);
     w.write_i32(combat.p_def as i32);
@@ -296,7 +301,7 @@ pub fn user_info(
     // enter-world (and on every crest change), because this builder has no
     // access to `World.clans` — the same reason `clan_crest_id` lives there.
     w.write_i16((UserInfoType::Clan.block_length() + title_units * 2) as i16);
-    w.write_sized_string(&p.title);
+    w.write_sized_string(title);
     w.write_i16(p.pledge_type as i16); // Java getPledgeType (0 = main clan)
     w.write_i32(p.visible_clan_id());
     w.write_i32(p.visible_clan_crest_large_id());
@@ -455,6 +460,40 @@ pub fn user_info(
 
     // UNK_414 is in the mask and the size, but Java writes nothing for it.
 
+    w.into_bytes()
+}
+
+/// A `UserInfo` carrying only some blocks, cut from a full one — Java's
+/// `new UserInfo(player, false)` plus `addComponentType(types)`. The header
+/// (object id, the size, the mask-bit count) and the mask follow the blocks kept;
+/// each block's bytes are the full packet's, so a partial can never disagree
+/// with it.
+pub fn user_info_partial(full: &[u8], keep: &[UserInfoType]) -> Vec<u8> {
+    let mut at = 15;
+    let mut blocks: Vec<(UserInfoType, &[u8])> = Vec::new();
+    for t in UserInfoType::VALUES.iter().copied() {
+        // `Relation`, `ElixirUsed` and `VanguardMount` carry no length prefix.
+        let len = match t {
+            UserInfoType::Relation | UserInfoType::ElixirUsed => 4,
+            UserInfoType::VanguardMount => 1,
+            UserInfoType::Unk414 => 0,
+            _ => u16::from_le_bytes([full[at], full[at + 1]]) as usize,
+        };
+        blocks.push((t, &full[at..at + len]));
+        at += len;
+    }
+    let kept: Vec<&(UserInfoType, &[u8])> =
+        blocks.iter().filter(|(t, _)| keep.contains(t)).collect();
+    let size = 5 + kept.iter().map(|(_, b)| b.len()).sum::<usize>();
+    let mut w = PacketWriter::with_capacity(size + 10);
+    w.write_u8(OPCODE_USER_INFO);
+    w.write_bytes(&full[1..5]); // object id
+    w.write_i32(size as i32);
+    w.write_i16(30);
+    w.write_bytes(&build_mask::<4>(kept.iter().map(|(t, _)| t.mask())));
+    for (_, b) in kept {
+        w.write_bytes(b);
+    }
     w.into_bytes()
 }
 

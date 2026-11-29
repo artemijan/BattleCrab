@@ -676,6 +676,10 @@ pub(crate) fn drop_invalid_quest_states(
 /// corrected `chr`.
 fn filter_skills_on_select(world: &World, chr: &mut crate::db::CharData) {
     use crate::model::shortcut::ShortcutType;
+    // `Player.onEnterWorld`: `if (!isGM() && DECREASE_SKILL_LEVEL) checkPlayerSkills()`.
+    if world.data.admin.is_gm(chr.access_level) {
+        return;
+    }
     let subs: std::collections::HashMap<i32, i32> = chr
         .skills
         .iter()
@@ -976,7 +980,10 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32, body: &[u8])
     session.send(ew::etc_status_update(0, (0, 0), 0, false));
     session.send(ew::ex_pledge_waiting_list_alarm());
     session.send(ew::ex_subjob_info(player, ew::SUBJOB_NO_CHANGES));
-    let max_load = crate::game_loop::stats::weight::max_load(world, player.object_id);
+    // The character is not in the entity store yet, so the bar is built from
+    // the loaded bundle's CON and modifiers.
+    let max_load =
+        crate::game_loop::stats::weight::max_load_of(world, view.base.con, Some(view.mods));
     session.send(ew::ex_user_info_inven_weight(
         player.object_id,
         &bundle.inventory,

@@ -503,6 +503,7 @@ impl Player {
             mount_feed: 0,
             mount_collar_object_id: 0,
             char_info_pending: false,
+            einhasad_overseeing_level: 0,
             trade_refusal: false,
             transform_id: 0,
             transform_display_id: 0,

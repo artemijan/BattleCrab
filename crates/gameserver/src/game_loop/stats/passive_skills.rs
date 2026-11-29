@@ -20,14 +20,13 @@ use crate::model::skill::effects::StatModifierEffect;
 use crate::world::World;
 
 /// Re-derive the armor-conditioned passive buffs from the player's known
-/// passives versus currently-worn gear and (re)apply them. Resends `UserInfo`
-/// only when the applied set actually changed (a robe swap moving
-/// casting/attack speed). Call after any equip/unequip. Sends a fresh
-/// `UserInfo` only when the applied set actually changed — a no-op otherwise.
+/// passives versus currently-worn gear and (re)apply them. Call after any
+/// equip/unequip. Nothing is sent from here: Java's passive pump rides the
+/// 50 ms recalculation, whose `broadcastModifiedStats` carries the new values
+/// to the client ([`stat_pump`](super::stat_pump)); an extra full `UserInfo`
+/// would be traffic Java never sends.
 pub(crate) fn refresh_conditioned_passives(world: &mut World, object_id: i32) {
-    if recompute_conditioned_passives(world, object_id) {
-        crate::game_loop::character::player_info::send_user_info(world, object_id);
-    }
+    recompute_conditioned_passives(world, object_id);
 }
 
 /// The HP-conditioned half of the same mechanism —
@@ -111,10 +110,15 @@ pub(crate) fn recompute_conditioned_passives(world: &mut World, object_id: i32) 
         .map(|b| (b.skill_id, b.effects.clone()))
         .collect();
 
+    let armor_set_skills = &world.data.armor_sets;
     let current: Vec<(i32, Vec<StatModifierEffect>)> =
         crate::game_loop::skills::effects::buffs_snapshot(world, object_id, |buff| {
+            // An armor set's skill leaves the book when the set breaks; its
+            // buff is still ours to drop, so it counts as managed too.
             (buff.passive
-                && (book.0.contains_key(&buff.skill_id) || options.0.contains_key(&buff.skill_id)))
+                && (book.0.contains_key(&buff.skill_id)
+                    || options.0.contains_key(&buff.skill_id)
+                    || armor_set_skills.is_armor_set_skill(buff.skill_id)))
             .then(|| (buff.skill_id, buff.effects.clone()))
         });
     if same_buff_set(&current, &desired_pairs) {
@@ -153,6 +157,8 @@ pub(crate) fn recompute_conditioned_passives(world: &mut World, object_id: i32) 
     // unnoticed until some *other* recompute folds it in, which is how a
     // cursed weapon's `+MaxCp` first appeared at the moment the curse *ended*.
     crate::game_loop::skills::effects::recompute_max_vitals(world, object_id);
+    // Each passive that came or went is an `EffectList` add or remove.
+    crate::game_loop::skills::effects::damage::schedule_effect_icons(world, object_id);
     true
 }
 

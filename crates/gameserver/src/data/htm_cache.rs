@@ -325,9 +325,14 @@ pub fn read_htm_for(
         crate::game_loop::helpers::send_to_player(
             world,
             player_object_id,
-            crate::network::server_packets::system_message_with(
-                crate::network::server_packets::sm_ids::S1_TEXT,
-                &[crate::network::server_packets::SmParam::Text(shown)],
+            // `new CreatureSay(null, ChatType.GENERAL, "HTML", path)`.
+            crate::network::server_packets::creature_say(
+                0,
+                crate::enums::ChatType::General,
+                "HTML",
+                &shown,
+                None,
+                None,
             ),
         );
     }

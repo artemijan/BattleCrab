@@ -30,7 +30,6 @@
 //! census found no template carrying any of them is enterable on this dist —
 //! the evidence lives in `data::transform_data`'s module header.
 
-use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::{send_message_to_player, send_sm_bare_to_client, send_sys_message};
 use crate::model::Player;
@@ -338,7 +337,7 @@ fn broadcast_transform(world: &mut World, target: i32) {
 /// so the `Transformation` skill effect can send these on top of the
 /// `UserInfo`/`CharInfo` its buff-landing path already broadcasts, without a
 /// second full `UserInfo` send.
-pub(crate) fn refresh_transform_visuals(world: &World, target: i32) {
+pub(crate) fn refresh_transform_visuals(world: &mut World, target: i32) {
     let display_id = world
         .objects
         .get_component::<Player>(&target)
@@ -353,6 +352,10 @@ pub(crate) fn refresh_transform_visuals(world: &World, target: i32) {
             target, hidden, display_id, &visuals,
         );
         crate::game_loop::helpers::send_to_client(world, cid, ave);
-        refresh_skill_list(world, target);
+        // `Transform.onTransform`: the skill list and `SkillCoolTime` follow 1 s later.
+        world.scheduler.schedule(
+            world.tick + crate::scheduler::ms_to_ticks(1000),
+            crate::scheduler::ScheduledTask::TransformSkillList { object_id: target },
+        );
     }
 }

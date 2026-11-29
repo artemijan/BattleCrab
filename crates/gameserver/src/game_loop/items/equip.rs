@@ -115,19 +115,37 @@ pub(crate) fn use_equippable_item(
     item_object_id: i32,
 ) {
     // "Check if the item is in the inventory."
-    let Some(was_slot) = world
+    let Some((was_slot, item_id, enchant)) = world
         .objects
         .get_component::<Inventory>(&object_id)
         .and_then(|inv| {
-            inv.by_object_id(item_object_id)?;
-            Some(inv.paperdoll_slot_of(item_object_id))
+            let item = inv.by_object_id(item_object_id)?;
+            Some((
+                inv.paperdoll_slot_of(item_object_id),
+                item.item_id,
+                item.enchant_level,
+            ))
         })
     else {
         return;
     };
-    // The unequip half writes 0 at the item's slot first.
+    let template = world.data.item_data.get(item_id);
+    let body_part = template.map_or(0, |t| t.body_part);
+    let is_armor =
+        template.is_some_and(|t| t.kind == crate::data::item_data::kinds::ItemKind::Armor);
+    let agathion = body_part == crate::data::item_data::SLOT_AGATHION;
+    let old_limit = crate::game_loop::character::inventory::inventory_limit(world, object_id);
+    let first_agathion = world
+        .objects
+        .get_component::<Inventory>(&object_id)
+        .is_some_and(|inv| inv.paperdoll_item_id(PaperdollSlot::Agathion1) != 0);
+    // The unequip half writes 0 at the item's slot first, and its line goes out
+    // before the item comes off.
     if let Some(slot) = was_slot {
         crate::game_loop::character::dual_inventory::record(world, object_id, slot, 0);
+        for (id, params) in equip_lines(item_id, enchant, false, agathion, first_agathion) {
+            crate::game_loop::helpers::send_sm_to_client(world, client_id, id, &params);
+        }
     }
     let open = open_slots(world, object_id);
     let catalog = &world.data.item_data;
@@ -151,7 +169,21 @@ pub(crate) fn use_equippable_item(
     if !was_equipped && let Some(slot) = now_slot {
         crate::game_loop::character::dual_inventory::record(world, object_id, slot, item_object_id);
     }
+    // What the client is told on its way through the refresh: after the first
+    // equip-slot packet, before the `UserInfo`.
+    let mut notes = Vec::new();
+    if !was_equipped {
+        if now_slot.is_some() {
+            notes = equip_lines(item_id, enchant, true, is_armor && agathion, first_agathion);
+        } else {
+            notes.push((sm_ids::NO_EQUIPMENT_SLOT_AVAILABLE, Vec::new()));
+        }
+    }
+    world
+        .objects
+        .add_components(&object_id, EquipTail { notes });
     finish_equip_change(world, client_id, object_id, &changed);
+    world.objects.remove_component::<EquipTail>(&object_id);
     // Java `Player.useEquipableItem`, right after the "you have equipped"
     // message: "Consume mana - will start a task if required; returns if item
     // is not a shadow item". It is the *clicked* item that pays, and only on
@@ -167,12 +199,6 @@ pub(crate) fn use_equippable_item(
             .get_component::<Inventory>(&object_id)
             .is_some_and(|inv| inv.paperdoll_slot_of(item_object_id).is_some())
     {
-        let body_part = world
-            .objects
-            .get_component::<Inventory>(&object_id)
-            .and_then(|inv| inv.by_object_id(item_object_id))
-            .and_then(|it| world.data.item_data.get(it.item_id))
-            .map_or(0, |t| t.body_part);
         crate::game_loop::items::item_mana::on_item_equipped(world, object_id, item_object_id);
         // …and then, for a weapon in the right hand or both, the shots are
         // recharged.
@@ -182,6 +208,80 @@ pub(crate) fn use_equippable_item(
             crate::game_loop::combat::charged::recharge_shots(world, object_id, true, true, false);
         }
     }
+    // `if (getInventoryLimit() != oldInvLimit) sendStorageMaxCount()`.
+    if crate::game_loop::character::inventory::inventory_limit(world, object_id) != old_limit {
+        crate::game_loop::character::inventory::send_storage_max_count(world, object_id);
+    }
+}
+
+/// The lines `Player.useEquippableItem` sends for an item going on (`equipped`)
+/// or coming off, in the order it sends them. The agathion forms differ: the
+/// summon lines, and — going on — a second line about the ability that comes
+/// out *before* the first (Java sends it at once and the first after).
+fn equip_lines(
+    item_id: i32,
+    enchant: i32,
+    equipped: bool,
+    agathion: bool,
+    first_agathion: bool,
+) -> Vec<(i16, Vec<SmParam>)> {
+    let item = SmParam::ItemName(item_id);
+    let plus = SmParam::Int(enchant);
+    let line = |plain: i16, enchanted: i16| -> (i16, Vec<SmParam>) {
+        if enchant > 0 {
+            (enchanted, vec![plus.clone(), item.clone()])
+        } else {
+            (plain, vec![item.clone()])
+        }
+    };
+    if !equipped {
+        return vec![if agathion {
+            line(
+                sm_ids::S1_S_POWER_WAS_SEALED,
+                sm_ids::S1_S2_S_POWER_WAS_SEALED,
+            )
+        } else {
+            line(sm_ids::S1_UNEQUIPPED, sm_ids::S1_S2_UNEQUIPPED)
+        }];
+    }
+    if !agathion {
+        return vec![line(
+            sm_ids::YOU_HAVE_EQUIPPED_YOUR_S1,
+            sm_ids::EQUIPPED_S1_S2,
+        )];
+    }
+    if first_agathion {
+        vec![
+            line(
+                sm_ids::ONLY_S1_S_UNIQUE_ABILITY_BECOMES_ACTIVE,
+                sm_ids::ONLY_S1_S2_S_UNIQUE_ABILITY_BECOMES_ACTIVE,
+            ),
+            line(
+                sm_ids::S1_IS_SUMMONED_AS_A_SECONDARY_AGATHION,
+                sm_ids::S1_S2_IS_SUMMONED_AS_A_SECONDARY_AGATHION,
+            ),
+        ]
+    } else {
+        vec![
+            line(
+                sm_ids::S1_S_POWER_WAS_UNLOCKED_THEREBY_ACTIVATING_ALL_ITS_ABILITIES,
+                sm_ids::S1_S2_S_POWER_WAS_UNLOCKED_THEREBY_ACTIVATING_ALL_ITS_ABILITIES,
+            ),
+            line(
+                sm_ids::S1_WAS_SUMMONED_AS_A_PRIMARY_AGATHION,
+                sm_ids::S1_S2_WAS_SUMMONED_AS_A_PRIMARY_AGATHION,
+            ),
+        ]
+    }
+}
+
+/// What `use_equippable_item` has to say to the client during the refresh that
+/// follows it: the lines go after the first `ExUserInfoEquipSlot`, and the
+/// player's own stat update is `broadcastUserInfo`'s rather than a bare
+/// `UserInfo`.
+#[derive(bevy_ecs::component::Component, Debug, Clone)]
+pub(crate) struct EquipTail {
+    notes: Vec<(i16, Vec<SmParam>)>,
 }
 
 /// The owner's open talisman, brooch-jewel and agathion slots, as
@@ -586,7 +686,37 @@ pub(crate) fn refresh_equip_state(world: &mut World, client_id: u32, object_id: 
             crate::game_loop::character::character_style::style_look(world, object_id),
         ),
     );
-    crate::game_loop::character::player_info::send_user_info(world, object_id);
+    let tail = world
+        .objects
+        .get_component::<EquipTail>(&object_id)
+        .cloned();
+    let Some(tail) = tail else {
+        crate::game_loop::character::player_info::send_user_info(world, object_id);
+        return;
+    };
+    for (id, params) in &tail.notes {
+        crate::game_loop::helpers::send_sm_to_client(world, client_id, *id, params);
+    }
+    // `broadcastUserInfo()`, then the equip slots once more 100 ms later.
+    crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
+    world.scheduler.schedule(
+        world.tick + crate::scheduler::ms_to_ticks(100),
+        crate::scheduler::ScheduledTask::EquipSlotResend { object_id },
+    );
+}
+
+/// The `ExUserInfoEquipSlot` of `useEquippableItem`'s 100 ms task.
+pub(crate) fn send_equip_slot_now(world: &mut World, object_id: i32) {
+    let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
+        return;
+    };
+    let pkt = crate::network::enter_world::ex_user_info_equip_slot(
+        object_id,
+        inventory,
+        world.cfg.transmog.enabled,
+        crate::game_loop::character::character_style::style_look(world, object_id),
+    );
+    crate::game_loop::helpers::send_to_player(world, object_id, pkt);
 }
 
 /// Java `Player.disarmWeapons()` + `disarmShield()` — unequip both hands

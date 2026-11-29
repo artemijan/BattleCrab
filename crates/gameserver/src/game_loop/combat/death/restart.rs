@@ -509,6 +509,7 @@ pub(crate) fn teleport_player(world: &mut World, player_oid: i32, x: i32, y: i32
     // Escape, Recall) would otherwise leave the FX playing at the destination
     // for the client's own skill duration.
     helpers::send_to_player(world, player_oid, server_packets::action_failed());
+    helpers::send_to_player(world, player_oid, server_packets::action_failed_for(1));
     crate::game_loop::skills::cast::abort_cast_when_untargeted(world, player_oid);
     crate::game_loop::combat::target::drop_target_notify(world, player_oid);
     let Some(heading) = world

@@ -182,7 +182,14 @@ pub fn calc_cast_times(
     }
     // Essence divides after the cancel is taken off; Salvation took the
     // cancel off the scaled hit time.
-    let hit = ((skill.hit_time as f64 - cancel) / factor).max(0.0) as i32;
+    // `SkillCaster.calcSkillTiming`: a teleport takes longer under the
+    // Einhasad's Overseeing levels 6..10 — 2 s more at 6, 1 s more per level.
+    let added = if skill.has_teleport_effect() && (6..=10).contains(&p.einhasad_overseeing_level) {
+        (p.einhasad_overseeing_level - 4) * 1000
+    } else {
+        0
+    };
+    let hit = ((skill.hit_time as f64 - cancel) / factor).max(0.0) as i32 + added;
     let cool = calc_atk_spd(combat, skill, skill.cool_time as f64);
     (hit, cancel as i32, cool)
 }

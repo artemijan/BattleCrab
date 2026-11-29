@@ -856,3 +856,64 @@ fn a_level_up_with_a_new_skill_in_reach_says_so() {
     exp_to(&mut world, 8);
     assert_eq!(hint(&mut rx), 0, "already known");
 }
+
+/// `PlayableStat.addLevel` checks the skills only for `!isGM()`: a GM that is
+/// set to a lower level keeps every skill it has. Found by the parity recorder,
+/// whose GM character came out of a 99 → 1 round trip with the same skills on
+/// Java and with downgraded ones on the port.
+#[test]
+fn a_gm_keeps_its_skills_when_the_level_drops() {
+    let mut data = GameData::for_test();
+    data.player_templates =
+        crate::data::PlayerTemplateData::from_vec(vec![human_fighter_template()]);
+    data.skill_trees
+        .insert_for_test(0, skill_learn(91, 1, "S1", 20, 100));
+    data.skill_trees
+        .insert_for_test(0, skill_learn(91, 2, "S2", 40, 200));
+    data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    let (link_tx, _l) = tokio::sync::mpsc::unbounded_channel();
+    let (db_tx, _d) = tokio::sync::mpsc::unbounded_channel();
+    let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
+    world.cfg.character.decrease_skill_level = true;
+
+    let mut chr = dummy_char(2001, "Gm");
+    chr.level = 40;
+    chr.skills = vec![(91, 2, 0)];
+    let bundle = Player::from_char(&world.data, &chr);
+    let (link_out, _r) = tokio::sync::mpsc::unbounded_channel();
+    let s = get_test_session(1, link_out, bundle);
+    let (_session, bundle) = s.into_ingame();
+    bundle.spawn_into(&mut world);
+
+    let level_of = |world: &World| {
+        world
+            .objects
+            .get_component::<SkillBook>(&2001)
+            .unwrap()
+            .0
+            .get(&91)
+            .copied()
+    };
+    // A player at 30 is out of skill 91's second level.
+    world
+        .objects
+        .get_component_mut::<Player>(&2001)
+        .unwrap()
+        .level = 30;
+    death::check_player_skills(&mut world, 2001);
+    assert_eq!(level_of(&world), Some(1), "a player is downgraded");
+
+    // The same drop for a Master GM changes nothing.
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&2001)
+        .unwrap()
+        .0
+        .insert(91, 2);
+    {
+        let p = world.objects.get_component_mut::<Player>(&2001).unwrap();
+        p.access_level = 100;
+    }
+    death::check_player_skills(&mut world, 2001);
+    assert_eq!(level_of(&world), Some(2), "a GM keeps level 2");
+}

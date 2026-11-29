@@ -387,7 +387,7 @@ pub(crate) fn use_magic_skill(
         }
         apply_skill_effects(world, object_id, object_id, &skill);
         set_skill_reuse(world, object_id, &skill);
-        helpers::send_action_failed(world, client_id);
+        // Switching a toggle on sends no `ActionFailed` (only switching it off does).
         return;
     } else if !matches!(
         skill.operate_type,

@@ -39,8 +39,8 @@ pub(crate) use equip::{
     convert_weapon, destroy_item_by_id, destroy_item_by_object_id, disarm_exit, disarm_hands,
     disarm_shield, disarm_start, disarmor_exit, disarmor_start, finish_equip_change,
     finish_equipped_item_destroyed, open_slots, refresh_after_paperdoll_change,
-    refresh_equip_state, refresh_worn_item, unequip_if_worn, unequipped_by_removal,
-    use_equipable_item, use_equippable_item,
+    refresh_equip_state, refresh_worn_item, send_equip_slot_now, unequip_if_worn,
+    unequipped_by_removal, use_equipable_item, use_equippable_item,
 };
 use etc_item::use_etc_item;
 

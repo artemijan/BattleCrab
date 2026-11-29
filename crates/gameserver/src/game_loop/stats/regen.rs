@@ -365,7 +365,7 @@ fn player_regen_rates(
         .player_templates
         .get_or_base(p.class_id, p.base_class_id)
         .unwrap_or(&DEFAULT_TEMPLATE);
-    let level_mod = (p.level as f64 + 89.0) / 100.0;
+    let level_mod = p.level_mod(data);
     let con_bonus = data.stat_bonus.bonus(BaseStat::Con, base.con);
     let men_bonus = data.stat_bonus.bonus(BaseStat::Men, base.men);
 

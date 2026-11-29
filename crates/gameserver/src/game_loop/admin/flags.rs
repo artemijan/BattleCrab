@@ -104,12 +104,17 @@ pub(crate) fn set_hiding(world: &mut World, client_id: u32, object_id: i32, hide
 /// visible (the old toggle alias here hid you instead).
 pub(super) fn set_hidden(world: &mut World, client_id: u32, object_id: i32, hidden: bool) {
     crate::game_loop::space::visibility::set_invisible(world, object_id, hidden);
+    // `broadcastUserInfo`, the owner's abnormal-visual update, then the notice —
+    // whether or not the state changed.
+    crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
+    send_invisible_visual(world, client_id, object_id, hidden);
     if hidden {
         helpers::send_sys_message(world, client_id, "Now, you cannot be seen.");
     } else {
+        // `stopAbnormalVisualEffect(STEALTH)` refreshes the visuals 50 ms on.
+        crate::game_loop::abnormal::schedule_visual_refresh(world, object_id);
         helpers::send_sys_message(world, client_id, "Now, you can be seen.");
     }
-    send_invisible_visual(world, client_id, object_id, hidden);
 }
 
 /// Java `Player.setSilenceMode`: the GM refuses whispers (`ChatWhisper`'s
@@ -240,7 +245,10 @@ pub(crate) fn apply_gm_startup(world: &mut World, client_id: u32, object_id: i32
     // notices, then **break** — Java deliberately skips the rest so the custom
     // L2J invul/invis/silence/diet flags aren't stacked on the builder default.
     if gm.startup_builder_hide && world.data.admin.has_access("admin_hide", access_level) {
+        // `setHiding(true)`: silence, invulnerability and invisibility together.
         flags.hidden = true;
+        flags.silence = true;
+        flags.invul = true;
         world.objects.add_components(&object_id, flags);
         helpers::send_sys_message(world, client_id, "hide is default for builder.");
         helpers::send_sys_message(world, client_id, "FriendAddOff is default for builder.");

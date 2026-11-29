@@ -61,8 +61,8 @@ fn only_update_user_info_sends_the_sheet() {
     let (mut world, _db, _l) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, P, 0, 0);
     drain(&mut rx);
-    crate::game_loop::character::player_info::send_user_info(&world, P);
+    crate::game_loop::character::player_info::send_user_info(&mut world, P);
     assert!(view_info(&mut rx).is_none());
-    crate::game_loop::character::player_info::update_user_info(&world, P);
+    crate::game_loop::character::player_info::update_user_info(&mut world, P);
     assert!(view_info(&mut rx).is_some());
 }

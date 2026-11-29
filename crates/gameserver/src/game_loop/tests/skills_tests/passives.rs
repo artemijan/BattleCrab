@@ -133,8 +133,11 @@ fn spellcraft_passive_raises_mystic_cast_speed_in_a_robe() {
     );
     bundle.spawn_into(&mut world);
 
-    // Take the robe legs off: the MAGIC condition now fails (bare legs read as
-    // NONE), so `refresh_conditioned_passives` drops Spellcraft's bonus.
+    // Take the robe legs off. Java reads chest and legs together: a chest with
+    // bare legs counts as `NONE` unless the chest is a full-body piece, so the
+    // MAGIC condition fails and the non-robe one (NONE/LIGHT/HEAVY) passes:
+    // Spellcraft's bonus is gone and its non-robe penalty (−30 %, 333 → 233)
+    // applies.
     world
         .objects
         .get_component_mut::<Inventory>(&4211)
@@ -143,8 +146,8 @@ fn spellcraft_passive_raises_mystic_cast_speed_in_a_robe() {
     passive_skills::refresh_conditioned_passives(&mut world, 4211);
     assert_eq!(
         pcs(&world, 4211).m_atk_spd,
-        333,
-        "no robe → Spellcraft bonus gone"
+        233,
+        "chest without legs reads as NONE: the non-robe penalty applies"
     );
 }
 

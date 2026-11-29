@@ -688,6 +688,35 @@ pub(crate) fn refresh_summon_info(world: &mut World, target_oid: i32) {
     crate::game_loop::servitor::on_status_update(world, target_oid);
 }
 
+/// `EffectList.add`/`remove` ending in `updateEffectIcons(false)`: the icon
+/// update is scheduled 300 ms out and folded into one while it is pending. A
+/// *passive* skill or option landing or leaving asks for it too, though it
+/// has no icon of its own — which is how an equipped item's skill makes the
+/// client's buff bar and target window refresh.
+pub(crate) fn schedule_effect_icons(world: &mut World, object_id: i32) {
+    use components::stats::EffectIconsPending;
+    if world
+        .objects
+        .has_component::<EffectIconsPending>(&object_id)
+    {
+        return;
+    }
+    world.objects.add_components(&object_id, EffectIconsPending);
+    world.scheduler.schedule(
+        world.tick + crate::scheduler::ms_to_ticks(300),
+        crate::scheduler::ScheduledTask::EffectIcons { object_id },
+    );
+}
+
+/// The task body: the self bar, then everyone targeting the player.
+pub(crate) fn run_effect_icons(world: &mut World, object_id: i32) {
+    world
+        .objects
+        .remove_component::<components::stats::EffectIconsPending>(&object_id);
+    send_effect_icons(world, object_id);
+    broadcast_target_buffs(world, object_id);
+}
+
 /// The player half of `EffectList.updateEffectIcons`: the healing-potion slot
 /// (`ShortBuffStatusUpdate`), the self buff bar (`AbnormalStatusUpdate`), the
 /// party window row (`PartySpelled`, only in a party), and for a started

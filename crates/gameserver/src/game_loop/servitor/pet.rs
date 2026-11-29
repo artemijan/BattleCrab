@@ -217,6 +217,7 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
             reference_skill: 0,
             expires_at_tick: u64::MAX,
             life_time_secs: 0,
+            life_remaining_ms: 0,
             following: true,
             defending: false,
             consume_item_id: 0,

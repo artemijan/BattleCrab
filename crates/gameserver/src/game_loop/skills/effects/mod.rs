@@ -1542,14 +1542,20 @@ pub(crate) fn apply_skill_effects_timed(
         }
     }
 
-    if apply_continuous_effects(
-        world,
-        caster_oid,
-        target_oid,
-        skill,
-        abnormal_time,
-        hide_start_message,
-    ) {
+    // Java `addContinuousEffects = isToggle || (isContinuous && ..)`: a passive
+    // (`P`) skill is neither, so applying one leaves no buff behind.
+    // `FirstLoginBuffs` applying Might (`P` in Essence) changes nothing.
+    let adds_continuous = skill.operate_type != crate::model::skill::target::OperateType::Passive;
+    if adds_continuous
+        && apply_continuous_effects(
+            world,
+            caster_oid,
+            target_oid,
+            skill,
+            abnormal_time,
+            hide_start_message,
+        )
+    {
         dam_over_time_crit_burst(world, caster_oid, target_oid, skill, mcrit);
         share_with_servitor(world, caster_oid, target_oid, skill);
     }

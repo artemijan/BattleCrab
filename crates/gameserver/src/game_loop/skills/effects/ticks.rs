@@ -724,6 +724,12 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     if !still_active {
         return;
     }
+    // A passive's removal tells the client through the recalculation's stat
+    // broadcast and the coalesced icon update, not with a `UserInfo` of its own.
+    let was_passive = world
+        .objects
+        .get_component::<Buffs>(&player_object_id)
+        .is_some_and(|b| b.0.iter().any(|b| b.skill_id == skill_id && b.passive));
     // `Grow.onExit` — put the normal collision cylinder back. Runs on every
     // removal path (timeout, dispel, death), which is what Java's `onExit`
     // does too: the swell must not outlive the buff that caused it.
@@ -1061,14 +1067,22 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     if unsummons_guardians {
         crate::game_loop::skills::guardian::unsummon_guardians(world, player_object_id);
     }
-    // Removing the buff reverted its stat contribution — rebroadcast so the
-    // client (and nearby players, for speed) see the stats return to normal.
-    crate::game_loop::character::player_info::broadcast_user_info(world, player_object_id);
+    // Removing the buff reverted its stat contribution: the 50 ms recalculation
+    // sends the partial `UserInfo` of what moved (and `CharInfo` to the others).
+    // `Transform.onUntransform` ends in a full `broadcastUserInfo()`.
+    if !was_passive {
+        if is_transform {
+            crate::game_loop::character::player_info::broadcast_user_info(world, player_object_id);
+        } else {
+            crate::game_loop::stats::stat_pump::request(world, player_object_id);
+        }
+    }
     if is_transform {
         crate::game_loop::admin::transforms::refresh_transform_visuals(world, player_object_id);
     }
     if had_visuals {
         refresh_abnormal_visuals(world, player_object_id);
     }
-    super::damage::send_effect_icons(world, player_object_id);
+    // `EffectList.remove` ends in `updateEffectIcons(false)`: 300 ms out, folded.
+    super::damage::schedule_effect_icons(world, player_object_id);
 }

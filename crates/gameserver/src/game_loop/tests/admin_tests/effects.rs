@@ -45,7 +45,11 @@ fn gm_startup_builder_hide_short_circuits() {
         .copied()
         .unwrap_or_default();
     assert!(f.hidden, "builder hide set");
-    assert!(!f.invul, "builder hide broke before the invul flag");
+    // `setHiding(true)`: invulnerable and silent as well as invisible.
+    assert!(
+        f.invul && f.silence,
+        "builder hide is invul and silence too"
+    );
     assert_eq!(
         count_system_messages(&drain(&mut rx)),
         3,
@@ -1170,6 +1174,7 @@ fn para_sends_the_abnormal_visual_to_the_target() {
         .concat(),
     );
 
+    advance_ticks(&mut world, 2); // the refresh goes out 50 ms on
     let effects = ave_effect_count(&drain(&mut victim_rx));
     assert_eq!(
         effects,
@@ -1187,6 +1192,7 @@ fn para_sends_the_abnormal_visual_to_the_target() {
         ]
         .concat(),
     );
+    advance_ticks(&mut world, 2);
     let effects = ave_effect_count(&drain(&mut victim_rx));
     assert_eq!(effects, Some(0), "and about it going away");
 }

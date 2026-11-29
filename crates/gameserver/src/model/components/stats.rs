@@ -164,6 +164,15 @@ pub struct CombatStats {
     pub p_def: f64,
     pub m_def: f64,
     pub p_atk_spd: i32,
+    /// Java `CreatureStat._attackSpeedMultiplier` (`Formulas.calcAtkSpdMultiplier`),
+    /// kept unrounded: `dexBonus × (weaponBase / 333) × mul + add / 333`. Zero
+    /// where nothing computed it (NPCs), which falls back to `p_atk_spd / 333`.
+    pub atk_speed_mult: f64,
+    /// The multiplier as the latest recompute left it. Java publishes it from
+    /// the 50 ms recalculation task, so a `UserInfo` sent before the task runs
+    /// still carries the old one; [`atk_speed_mult`](Self::atk_speed_mult)
+    /// takes this value when the stat pump runs.
+    pub atk_speed_mult_calc: f64,
     pub m_atk_spd: i32,
     /// Per-mille (×10), like Java's `PCriticalRateFinalizer` output.
     pub crit_hit: f64,
@@ -200,7 +209,11 @@ impl CombatStats {
     /// every player here. Sending a bare `1.0` (the old value) left the swing
     ///   animation at base cadence while Super Haste quadrupled the actual p_atk_spd.
     pub fn client_atk_speed_multiplier(&self) -> f64 {
-        self.p_atk_spd as f64 / 333.0
+        if self.atk_speed_mult > 0.0 {
+            self.atk_speed_mult
+        } else {
+            self.p_atk_spd as f64 / 333.0
+        }
     }
 
     /// `Stat.SHOTS_BONUS` as the damage formulas read it — Java's
@@ -484,6 +497,25 @@ pub struct WeightPenalty {
 /// [`ScheduledTask::StatPump`]: crate::scheduler::ScheduledTask::StatPump
 #[derive(Component, Debug, Clone, Copy, Default)]
 pub struct StatPumpPending;
+
+/// `Player._userBoostStatTask`: the 300 ms-coalesced `ExUserBoostStat` triple
+/// is on its way.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct UserBoostStatPending;
+
+/// `EffectList._updateEffectIconTask`: the 300 ms-coalesced icon update is on
+/// its way.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct EffectIconsPending;
+
+/// `Player._skillListTask`: the 300 ms-coalesced `SkillList` is on its way.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct SkillListPending;
+
+/// `Player._storageCountTask`: the 300 ms-coalesced `ExStorageMaxCount` is on
+/// its way.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct StorageCountPending;
 
 /// `Player._statIncreaseSkillTask`: a stat-increase skill pass is on its way
 /// (`game_loop::character::status_bonus`).

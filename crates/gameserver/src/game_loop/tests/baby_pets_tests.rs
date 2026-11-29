@@ -272,7 +272,8 @@ fn the_olympiad_buffer_grants_its_buffs() {
     assert!(has_buff(&world, 1086), "Haste landed");
 
     take_buff(&mut world, 3); // Might
-    assert!(has_buff(&world, 1068), "and Might");
+    // Might is a `P` skill in Essence: applying it leaves no buff.
+    assert!(!has_buff(&world, 1068), "Might leaves nothing");
 }
 
 /// `npc.getScriptValue() < 5` — five per buffer, and the counter is the

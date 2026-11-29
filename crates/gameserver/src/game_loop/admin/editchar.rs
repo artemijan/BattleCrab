@@ -2052,6 +2052,13 @@ const STATS: &[(&str, &str, crate::model::stats::Stat)] = {
         ("BONUS_EXP_PET", "bonusExpPet", Stat::BonusExpPet),
         ("BONUS_EXP", "bonusExp", Stat::BonusExp),
         ("BONUS_SP", "bonusSp", Stat::BonusSp),
+        ("ACTIVE_BONUS_EXP", "activeBonusExp", Stat::ActiveBonusExp),
+        ("BONUS_EXP_BUFFS", "bonusExpBuffs", Stat::BonusExpBuffs),
+        (
+            "BONUS_EXP_PASSIVES",
+            "bonusExpPassives",
+            Stat::BonusExpPassives,
+        ),
         ("BONUS_DROP_ADENA", "bonusDropAdena", Stat::BonusDropAdena),
         ("BONUS_DROP_RATE", "bonusDropRate", Stat::BonusDropRate),
         (

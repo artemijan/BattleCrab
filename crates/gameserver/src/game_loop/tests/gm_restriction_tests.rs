@@ -43,25 +43,6 @@ fn drop_packet(item_oid: i32, count: i64, x: i32, y: i32, z: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// The `S1_TEXT` payload of a `SystemMessage`, or `None` for any other shape.
-fn sm_text(pkt: &[u8]) -> Option<String> {
-    if pkt[0] != server_packets::opcodes::SYSTEM_MESSAGE {
-        return None;
-    }
-    // opcode, i16 id, u8 param count, u8 param type, then a UTF-16LE string.
-    let mut units = Vec::new();
-    let mut i = 5;
-    while i + 1 < pkt.len() {
-        let u = u16::from_le_bytes([pkt[i], pkt[i + 1]]);
-        if u == 0 {
-            break;
-        }
-        units.push(u);
-        i += 2;
-    }
-    Some(String::from_utf16_lossy(&units))
-}
-
 fn gm_world() -> World {
     let (mut world, ..) = test_world();
     world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
@@ -249,10 +230,13 @@ fn a_gm_is_shown_the_path_of_every_html_served_to_them() {
             7311,
             format!("{}data/html/npcdefault.htm", world.data.root),
         );
-        let saw = drain(&mut rx)
-            .iter()
-            .filter_map(|p| sm_text(p))
-            .any(|t| t == "html/npcdefault.htm");
+        // `CreatureSay(null, GENERAL, "HTML", path)`: sender name, then the text.
+        let saw = drain(&mut rx).iter().filter(|p| p[0] == 0x4A).any(|p| {
+            let utf16 =
+                |t: &str| -> Vec<u8> { t.encode_utf16().flat_map(u16::to_le_bytes).collect() };
+            let has = |needle: Vec<u8>| p.windows(needle.len()).any(|w| w == needle.as_slice());
+            has(utf16("HTML")) && has(utf16("html/npcdefault.htm"))
+        });
         assert_eq!(saw, expect_line, "access {access}");
     }
 }

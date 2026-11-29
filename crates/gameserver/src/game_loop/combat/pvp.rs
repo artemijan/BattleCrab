@@ -536,7 +536,7 @@ pub(crate) fn send_info_reverse_relations(
 /// and pvp flag. The relation bitmask itself is not here: it depends on who is
 /// looking (`player_info::relation_to`), so hoisting it out of a per-viewer loop is
 /// what made every onlooker see a player's party membership.
-fn relation_parts(world: &World, oid: i32) -> (i32, u8) {
+pub(crate) fn relation_parts(world: &World, oid: i32) -> (i32, u8) {
     let Some(p) = world.objects.get_component::<Player>(&oid) else {
         return (0, 0);
     };

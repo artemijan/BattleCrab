@@ -183,6 +183,7 @@ pub(crate) fn restore_servitor_on_login(world: &mut World, owner_oid: i32) {
         let expires = world.tick + (row.remaining_secs as u64) * TICKS_PER_SECOND;
         if let Some(s) = world.objects.get_component_mut::<ServitorOf>(&servitor_oid) {
             s.expires_at_tick = expires;
+            s.life_remaining_ms = row.remaining_secs.saturating_mul(1000);
         }
     }
     // Its buffs come back too, through the same path the player's own

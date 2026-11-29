@@ -537,6 +537,13 @@ pub enum Stat {
     /// added to `getExpBonusMultiplier` / `getSpBonusMultiplier`.
     BonusExp,
     BonusSp,
+    /// Java `ACTIVE_BONUS_EXP`, `BONUS_EXP_BUFFS` and `BONUS_EXP_PASSIVES`:
+    /// `ExpModify`'s tooltip bookkeeping — the exp bonus the *active* skills
+    /// give, and how many active and passive skills give one. They feed
+    /// `ExUserBoostStat` and nothing else.
+    ActiveBonusExp,
+    BonusExpBuffs,
+    BonusExpPassives,
     /// Java `ENCHANT_RATE` (`EnchantRate`), percent added to a graded item's
     /// enchant chance.
     EnchantRate,

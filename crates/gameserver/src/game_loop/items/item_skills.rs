@@ -65,7 +65,7 @@
 use std::collections::BTreeMap;
 
 use crate::data::item_data::kinds::{EtcItemType, ItemKind, ItemSkillType};
-use crate::game_loop::admin::refresh_skill_list;
+use crate::game_loop::admin::send_skill_list;
 use crate::model::components::skills::{OptionSkills, SkillBook};
 use crate::model::inventory::{Inventory, ItemInstance, PaperdollSlot};
 use crate::model::skill::Skill;
@@ -450,7 +450,7 @@ pub(crate) fn on_equip(world: &mut World, oid: i32, item_oid: i32) {
         for (&skill_id, &level) in &added {
             add_skill(world, oid, skill_id, level);
         }
-        refresh_skill_list(world, oid);
+        send_skill_list(world, oid);
     }
     if update_timestamp {
         send_cool_time(world, oid);
@@ -610,7 +610,7 @@ pub(crate) fn on_unequip(world: &mut World, oid: i32, item: &ItemInstance) {
         for (&skill_id, &level) in &added {
             add_skill(world, oid, skill_id, level);
         }
-        refresh_skill_list(world, oid);
+        send_skill_list(world, oid);
     }
     if update_timestamp {
         send_cool_time(world, oid);
@@ -637,7 +637,7 @@ pub(crate) fn on_enchant_success(world: &mut World, oid: i32, item_oid: i32) {
     for (skill_id, level, value) in rows(world, item_id, ItemSkillType::OnEnchant) {
         if enchant >= value {
             add_skill(world, oid, skill_id, level);
-            refresh_skill_list(world, oid);
+            send_skill_list(world, oid);
         }
     }
 }
@@ -649,7 +649,7 @@ pub(crate) fn on_blessing(world: &mut World, oid: i32, item_id: i32) {
     for (skill_id, level, _) in rows(world, item_id, ItemSkillType::OnBlessing) {
         add_skill(world, oid, skill_id, level);
     }
-    refresh_skill_list(world, oid);
+    send_skill_list(world, oid);
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, oid);
 }
 
@@ -748,7 +748,7 @@ pub(crate) fn reconcile_runes(world: &mut World, oid: i32) {
         }
     }
     if gave {
-        refresh_skill_list(world, oid);
+        send_skill_list(world, oid);
     }
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, oid);
 }
@@ -855,7 +855,7 @@ pub(crate) fn on_class_change(world: &mut World, oid: i32) {
         remove_skill(world, oid, skill_id, false, true);
     }
     apply_item_skills(world, oid);
-    refresh_skill_list(world, oid);
+    send_skill_list(world, oid);
 }
 
 /// `Weapon.applyConditionalSkills(caster, target, null, ON_CRITICAL_SKILL)`,

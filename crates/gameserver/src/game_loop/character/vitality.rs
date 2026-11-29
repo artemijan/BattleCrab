@@ -283,6 +283,80 @@ pub(crate) fn set_sayha_grace_support_end_time(world: &mut World, object_id: i32
     send_vitality_boost(world, object_id);
 }
 
+/// `Player.sendUserBoostStat`: the three `ExUserBoostStat` rows and the
+/// vitality tooltip, 300 ms out and folded into one while a send is pending.
+/// A full `UserInfo` asks for it (`UserInfo.runImpl`, on its `VITA_FAME`
+/// block), as does every `ExpModify` pump.
+pub(crate) fn send_user_boost_stat(world: &mut World, object_id: i32) {
+    use crate::model::components::stats::UserBoostStatPending;
+    if world
+        .objects
+        .has_component::<UserBoostStatPending>(&object_id)
+    {
+        return;
+    }
+    world
+        .objects
+        .add_components(&object_id, UserBoostStatPending);
+    world.scheduler.schedule(
+        world.tick + crate::scheduler::ms_to_ticks(300),
+        crate::scheduler::ScheduledTask::UserBoostStat { object_id },
+    );
+}
+
+/// The task body: Java builds each `ExUserBoostStat` from the player's stats
+/// as they stand when it runs.
+pub(crate) fn run_user_boost_stat(world: &mut World, object_id: i32) {
+    use crate::model::stat_finalize::finalize;
+    use crate::model::stats::Stat;
+    world
+        .objects
+        .remove_component::<crate::model::components::stats::UserBoostStatPending>(&object_id);
+    let Some(mods) = world
+        .objects
+        .get_component::<crate::model::components::stats::StatModifiers>(&object_id)
+    else {
+        return;
+    };
+    let value = |stat: Stat| finalize(mods, stat, 0.0);
+    let vitality_percent = (vitality_exp_bonus(world, object_id) * 100.0) as i32;
+    let rows = [
+        (
+            crate::network::enter_world::BOOST_VITALITY,
+            u8::from(vitality_percent > 0),
+            if vitality_percent > 0 {
+                vitality_percent
+            } else {
+                0
+            },
+        ),
+        (
+            BOOST_BUFFS,
+            value(Stat::BonusExpBuffs) as i32 as u8,
+            (value(Stat::ActiveBonusExp) * 10.0) as i32,
+        ),
+        (
+            BOOST_PASSIVE,
+            value(Stat::BonusExpPassives) as i32 as u8,
+            ((value(Stat::BonusExp) - value(Stat::ActiveBonusExp)) * 10.0) as i32,
+        ),
+    ];
+    for (kind, count, bonus) in rows {
+        send_to_player(
+            world,
+            object_id,
+            crate::network::enter_world::ex_user_boost_stat(kind, count, bonus as i16),
+        );
+    }
+    if world.cfg.character.enable_vitality {
+        send_vitality_effect_info(world, object_id);
+    }
+}
+
+/// `BonusExpType.BUFFS` and `PASSIVE` — the other two `ExUserBoostStat` rows.
+const BOOST_BUFFS: u8 = 2;
+const BOOST_PASSIVE: u8 = 3;
+
 /// `ExUserBoostStat(VITALITY)` then `ExVitalityEffectInfo`, the pair
 /// `setSayhaGraceSupportEndTime`/`setLimitedSayhaGraceEndTime` send.
 fn send_vitality_boost(world: &World, object_id: i32) {
@@ -297,6 +371,12 @@ fn send_vitality_boost(world: &World, object_id: i32) {
             if percent > 0 { percent as i16 } else { 0 },
         ),
     );
+    send_vitality_effect_info(world, object_id);
+}
+
+/// `new ExVitalityEffectInfo(player)`.
+fn send_vitality_effect_info(world: &World, object_id: i32) {
+    let bonus = vitality_exp_bonus(world, object_id);
     let Some(p) = world.objects.get_component::<Player>(&object_id) else {
         return;
     };

@@ -70,6 +70,20 @@ pub(crate) fn max_load(world: &World, object_id: i32) -> i32 {
         }
         None => return 0,
     };
+    let mods = world
+        .objects
+        .get_component::<components::stats::StatModifiers>(&object_id);
+    max_load_of(world, con, mods)
+}
+
+/// [`max_load`] from a CON and a modifier set, for a character that is not in
+/// the entity store yet (the enter-world burst builds the weight bar from the
+/// loaded bundle).
+pub(crate) fn max_load_of(
+    world: &World,
+    con: i32,
+    mods: Option<&components::stats::StatModifiers>,
+) -> i32 {
     let bonus = world.data.stat_bonus.con_bonus(con);
     // Java: `getValue(Stat.WEIGHT_LIMIT, floor(CON bonus × 69000 × config))` —
     // the CON formula is the *base* the stat's add/mul apply to, and Java
@@ -77,16 +91,16 @@ pub(crate) fn max_load(world: &World, object_id: i32) -> i32 {
     // Holding 418, Super Haste 7029 all pump it as `PER`).
     let base_load =
         (bonus * BASE_LOAD_PER_CON_BONUS * world.cfg.character.alt_weight_limit).floor();
-    stat_value(
-        world,
-        object_id,
-        crate::model::stats::Stat::WeightLimit,
-        base_load,
-    ) as i32
+    let stat = crate::model::stats::Stat::WeightLimit;
+    match mods {
+        Some(m) => {
+            ((base_load + m.add.get(&stat).copied().unwrap_or(0.0))
+                * m.mul.get(&stat).copied().unwrap_or(1.0)) as i32
+        }
+        None => base_load as i32,
+    }
 }
 
-/// Java `CreatureStat.getValue(stat, base)` for the two stats this module
-/// reads: `(base + add) × mul`, identity when the creature carries neither.
 fn stat_value(world: &World, object_id: i32, stat: crate::model::stats::Stat, base: f64) -> f64 {
     let Some(mods) = world
         .objects

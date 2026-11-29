@@ -36,7 +36,7 @@
 //!   keyed by its id, so applying again changes nothing, and taking one item
 //!   off also takes off the same option another worn item gives.
 
-use crate::game_loop::admin::refresh_skill_list;
+use crate::game_loop::admin::send_skill_list;
 use crate::game_loop::stats::context::with_stat_ctx;
 use crate::model::components::skills::{OptionSkills, OptionTriggers};
 use crate::model::inventory::Inventory;
@@ -184,11 +184,27 @@ fn option_ids_of(world: &World, player_oid: i32, item_object_id: i32) -> Vec<i32
 /// `Options.apply(player)`, narrowed to the stat half: the option's own effects
 /// plus every effect of its passive skills.
 pub(crate) fn apply_option(world: &mut World, player_oid: i32, option_id: i32) {
+    apply_option_stats(world, player_oid, option_id);
+    // `Options.apply` ends with `sendSkillList()`, whatever the option held.
+    send_skill_list(world, player_oid);
+}
+
+fn apply_option_stats(world: &mut World, player_oid: i32, option_id: i32) {
     // The skill halves run first and unconditionally: an option can grant an
     // active skill or a trigger while contributing no stats at all (1793
     // `<active_skill>` rows on this dist, and plenty of options carry nothing
     // else), so they must not sit behind the `effects.is_empty()` bail below.
     apply_option_skills(world, player_oid, option_id);
+    let passives = option_passives(world, option_id);
+    if !passives.is_empty() {
+        if let Some(skills) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
+            for &(skill_id, level) in &passives {
+                skills.0.insert(skill_id, level);
+            }
+        }
+        // The passives' stats arrive with the pump, once per skill id.
+        crate::game_loop::stats::passive_skills::recompute_conditioned_passives(world, player_oid);
+    }
 
     let Some(effects) = option_effects(world, option_id) else {
         return;
@@ -221,6 +237,7 @@ pub(crate) fn apply_option(world: &mut World, player_oid: i32, option_id: i32) {
         irreplaceable: false,
     };
     with_stat_ctx(world, player_oid, |ctx| ctx.apply(buff));
+    crate::game_loop::skills::effects::damage::schedule_effect_icons(world, player_oid);
     // MaxHp/MaxMp/MaxCp options don't reach `recalculate_stats`, which is why
     // the buff paths all follow up with this.
     crate::game_loop::skills::effects::recompute_max_vitals(world, player_oid);
@@ -228,34 +245,60 @@ pub(crate) fn apply_option(world: &mut World, player_oid: i32, option_id: i32) {
 
 /// `Options.remove(player)` — drop this option's contribution and rebuild.
 fn remove_option(world: &mut World, player_oid: i32, option_id: i32) {
+    remove_option_stats(world, player_oid, option_id);
+    // `Options.remove` ends the same way.
+    send_skill_list(world, player_oid);
+}
+
+fn remove_option_stats(world: &mut World, player_oid: i32, option_id: i32) {
     remove_option_skills(world, player_oid, option_id);
+    // `Options.remove`'s `removeSkill` on the passives: out of the unstored map
+    // (a learned copy in the book stays) and their buff with them.
+    for (skill_id, _) in option_passives(world, option_id) {
+        if let Some(skills) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
+            skills.0.remove(&skill_id);
+        }
+        let learned = world
+            .objects
+            .get_component::<crate::model::components::skills::SkillBook>(&player_oid)
+            .is_some_and(|b| b.0.contains_key(&skill_id));
+        if !learned {
+            with_stat_ctx(world, player_oid, |ctx| ctx.remove(skill_id));
+        }
+    }
     let skill_id = option_buff_id(option_id);
     with_stat_ctx(world, player_oid, |ctx| ctx.remove(skill_id));
+    crate::game_loop::skills::effects::damage::schedule_effect_icons(world, player_oid);
     crate::game_loop::skills::effects::recompute_max_vitals(world, player_oid);
 }
 
-/// An option's stat contributions: its own `<effects>` plus the effects of the
-/// passive skills it grants (Java applies both through the same effect list).
+/// An option's own `<effects>`. Its passive skills are not folded in: Java
+/// grants them with `addSkill(skill, false)`, so they sit in the skill map and
+/// pump once per skill id however many sources (the option, the item's own
+/// skill rows) grant them. The port keeps them in [`OptionSkills`] for the same
+/// reason, and the passive recompute pumps them.
 fn option_effects(world: &World, option_id: i32) -> Option<Vec<StatModifierEffect>> {
-    use crate::model::skill::effects::SkillEffect;
-    use crate::model::skill::target::OperateType;
+    Some(world.data.options.get(option_id)?.effects.clone())
+}
 
-    let entry = world.data.options.get(option_id)?;
-    let mut effects = entry.effects.clone();
-    for &(skill_id, level) in &entry.passive_skills {
-        let Some(skill) = world.data.skill_data.get(skill_id, level) else {
-            continue;
-        };
-        if skill.operate_type != OperateType::Passive {
-            continue;
-        }
-        for effect in &skill.effects {
-            if let SkillEffect::StatModifier(m) = effect {
-                effects.push(*m);
-            }
-        }
-    }
-    Some(effects)
+/// The option's passive skills, as `(id, level)`, when the datapack has them.
+fn option_passives(world: &World, option_id: i32) -> Vec<(i32, i32)> {
+    use crate::model::skill::target::OperateType;
+    let Some(entry) = world.data.options.get(option_id) else {
+        return Vec::new();
+    };
+    entry
+        .passive_skills
+        .iter()
+        .copied()
+        .filter(|&(id, level)| {
+            world
+                .data
+                .skill_data
+                .get(id, level)
+                .is_some_and(|s| s.operate_type == OperateType::Passive)
+        })
+        .collect()
 }
 
 /// `Options.apply`'s skill half — the active skills and the activation
@@ -295,7 +338,6 @@ fn apply_option_skills(world: &mut World, player_oid: i32, option_id: i32) {
             reg.0.insert(trigger.skill_id, *trigger);
         }
     }
-    refresh_skill_list(world, player_oid);
 }
 
 /// `Options.remove`'s skill half.
@@ -328,5 +370,4 @@ fn remove_option_skills(world: &mut World, player_oid: i32, option_id: i32) {
             reg.0.remove(&trigger.skill_id);
         }
     }
-    refresh_skill_list(world, player_oid);
 }

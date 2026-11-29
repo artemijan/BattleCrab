@@ -27,7 +27,7 @@ pub(crate) fn clamp_reco(value: i32) -> i32 {
     value.clamp(0, 255)
 }
 
-fn send_ex_vote(world: &World, object_id: i32) {
+pub(crate) fn send_ex_vote(world: &World, object_id: i32) {
     let Some(p) = world.objects.get_component::<Player>(&object_id) else {
         return;
     };

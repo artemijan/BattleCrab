@@ -106,7 +106,11 @@ async fn accepts_protocol_and_sends_keypacket() {
     write_frame(&mut stream, &wire).await.unwrap();
 
     // The server must decrypt it back to the original bytes and forward it.
-    let ev = net_rx.recv_timeout(Duration::from_secs(1)).unwrap();
+    let mut ev = net_rx.recv_timeout(Duration::from_secs(1)).unwrap();
+    // The accepted protocol version is forwarded first (for `//charinfo`).
+    if matches!(ev, GameEvent::Net(NetEvent::ProtocolVersion { .. })) {
+        ev = net_rx.recv_timeout(Duration::from_secs(1)).unwrap();
+    }
     match ev {
         GameEvent::Net(NetEvent::Received { data, .. }) => {
             assert_eq!(data, plain, "server decrypt must match client plaintext")

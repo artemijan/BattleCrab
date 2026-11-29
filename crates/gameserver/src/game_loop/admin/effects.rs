@@ -428,9 +428,11 @@ pub(super) fn admin_effects(world: &mut World, client_id: u32, object_id: i32, f
     } else if full.starts_with("admin_play_sound") {
         match full.get(17..) {
             Some(sound) => {
-                // `new PlaySound(1, sound, 0, 0, 0, 0, 0)` to the GM and to
-                // everyone who sees them.
+                // `new PlaySound(1, sound, 0, 0, 0, 0, 0)`: `sendPacket` to the
+                // GM, then `broadcastPacket` to everyone who sees them — the
+                // GM among them, so twice.
                 let packet = server_packets::play_music(sound);
+                crate::game_loop::helpers::send_to_client(world, client_id, packet.clone());
                 broadcast::broadcast_including_self(world, object_id, &packet);
                 send_sys_message(world, client_id, &format!("Playing {sound}."));
             }
@@ -593,6 +595,10 @@ fn set_paralysis(world: &mut World, target: i32, ave: &str, on: bool) {
     let ave = crate::model::skill::abnormal::abnormal_visual_client_id(ave).expect("known AVE");
     crate::game_loop::helpers::update_admin_flags(world, target, |f| f.paralyzed = on);
     set_admin_visual(world, target, ave, on);
+    if on {
+        // `startParalyze`.
+        crate::game_loop::skills::effects::control::apply_block_actions_interrupt(world, target);
+    }
     refresh_visuals(world, target);
 }
 
@@ -601,7 +607,7 @@ fn set_paralysis(world: &mut World, target: i32, ave: &str, on: bool) {
 /// `NpcInfoAbnormalVisualEffect`, a summon's its summon info.
 fn refresh_visuals(world: &mut World, target: i32) {
     if world.objects.has_component::<Player>(&target) {
-        super::flags::push_admin_visuals(world, target);
+        crate::game_loop::abnormal::schedule_visual_refresh(world, target);
     } else if world
         .objects
         .has_component::<crate::model::components::summons::ServitorOf>(&target)

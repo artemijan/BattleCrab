@@ -102,31 +102,6 @@ pub(crate) fn start_casting(
     // carries the delay as computed here.
     let reuse_delay = set_skill_reuse(world, object_id, skill);
 
-    // Reagent consume (`SkillCaster.startCasting`): bad skills and pure
-    // reagents (Java `defaultAction == NONE` — this port's `ActionType::Other`
-    // covers NONE plus values `checkConsume` never branches on) pay at cast
-    // start; usable items pay in their own handler, so scrolls don't consume
-    // twice. Volcano's Magic Symbol 8876 lands here.
-    if skill.item_consume_id > 0 && skill.item_consume_count > 0 {
-        let is_reagent = skill.is_bad()
-            || world
-                .data
-                .item_data
-                .get(skill.item_consume_id)
-                .is_none_or(|t| {
-                    t.default_action == crate::data::item_data::kinds::ActionType::Other
-                });
-        if is_reagent {
-            inventory::take_items(
-                world,
-                client_id,
-                object_id,
-                skill.item_consume_id,
-                skill.item_consume_count as i64,
-            );
-        }
-    }
-
     // The post-cast raid-curse scan (Java runs it at the tail of the cast, so
     // the skill itself goes off first). Catches a high-level player *helping*
     // a low-level raid party from outside the fight, which the damage-side
@@ -257,6 +232,32 @@ pub(crate) fn start_casting(
         client_id,
         server_packets::setup_gauge(object_id, 0, displayed_cast_time),
     );
+
+    // Reagent consume (`SkillCaster.startCasting`): bad skills and pure
+    // reagents (Java `defaultAction == NONE`, which an item without the key gets
+    // too — `ActionType::None`, plus this port's `Other`, which covers values `checkConsume` never branches on) pay at cast
+    // start; usable items pay in their own handler, so scrolls don't consume
+    // twice. Volcano's Magic Symbol 8876 lands here.
+    if skill.item_consume_id > 0 && skill.item_consume_count > 0 {
+        let is_reagent = skill.is_bad()
+            || world
+                .data
+                .item_data
+                .get(skill.item_consume_id)
+                .is_none_or(|t| {
+                    use crate::data::item_data::kinds::ActionType;
+                    matches!(t.default_action, ActionType::None | ActionType::Other)
+                });
+        if is_reagent {
+            inventory::take_items(
+                world,
+                client_id,
+                object_id,
+                skill.item_consume_id,
+                skill.item_consume_count as i64,
+            );
+        }
+    }
 
     // "Tempfix for the delayed TriggerSkillByDualRange effect skill": past the
     // consumes and the cast broadcast, the carrier hands over to its close or

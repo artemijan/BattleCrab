@@ -468,6 +468,11 @@ async fn on_packet<W: AsyncWrite + Unpin>(
                 "Client {} accepted protocol {}.",
                 client.client_id, pv.version
             );
+            // For `//charinfo`'s `%protocol%`.
+            let _ = net_tx.send(NetEvent::ProtocolVersion {
+                client_id: client.client_id,
+                version: pv.version,
+            });
             Ok(true)
         }
         // Past the handshake: hand the decrypted body to the game thread.

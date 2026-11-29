@@ -202,6 +202,28 @@ impl Player {
         // `CreatureStat` folds only the buffs that are `isInUse()`.
         let effects = || buffs.0.iter().filter(|b| b.in_use).flat_map(|b| &b.effects);
         for effect in effects().filter(|e| e.gate.is_none_or(|g| !g.is_delayed())) {
+            // `AbstractStatEffect.pump` tests its conditions on every pump, a buff's
+            // as much as a passive's: a bonus "for heavy armor" is off in robes.
+            if (effect.armor_condition != 0
+                && !super::equip_conditions::armor_condition_passes(
+                    effect.armor_condition,
+                    inventory,
+                    &data.item_data,
+                ))
+                || (effect.weapon_condition != 0
+                    && !super::equip_conditions::weapon_condition_passes(
+                        effect.weapon_condition,
+                        inventory,
+                        &data.item_data,
+                    ))
+                || (effect.two_handed
+                    && !super::equip_conditions::two_handed_weapon_equipped(
+                        inventory,
+                        &data.item_data,
+                    ))
+            {
+                continue;
+            }
             if !effect
                 .gate
                 .is_none_or(|g| self.gate_passes(data, base, mods, inventory, g))

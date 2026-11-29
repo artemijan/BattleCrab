@@ -137,6 +137,7 @@ async fn user_info_test() {
         mount_feed: 0,
         mount_collar_object_id: 0,
         char_info_pending: false,
+        einhasad_overseeing_level: 0,
         trade_refusal: false,
         transform_id: 0,
         transform_display_id: 0,
@@ -211,6 +212,7 @@ async fn user_info_test() {
         in_water: false,
         variables: None,
         afk_animation: 0,
+        invisible_gm: false,
         spirits: None,
         rank_crown: 0,
         vehicle: None,
@@ -221,6 +223,24 @@ async fn user_info_test() {
     // clan_id 0 + empty inventory → relation 0 and weapon-enchant 0, so the
     // golden bytes below are unchanged by the ENCHANTLEVEL/RELATION fills.
     let packet = user_info(&view, &gd, &cfg, 0);
+    // `isGM() && isInvisible()`: the title is shown as `[Invisible]`, and the
+    // block sizes follow it.
+    let hidden = user_info(
+        &PlayerView {
+            invisible_gm: true,
+            ..view
+        },
+        &gd,
+        &cfg,
+        0,
+    );
+    let marker: Vec<u8> = "[Invisible]"
+        .encode_utf16()
+        .flat_map(|c| c.to_le_bytes())
+        .collect();
+    assert!(hidden.windows(marker.len()).any(|w| w == marker));
+    assert!(!packet.windows(marker.len()).any(|w| w == marker));
+    assert_eq!(hidden.len(), packet.len() + marker.len());
     // The expected bytes follow Essence `UserInfo.writeImpl` block by block,
     // filled with this character's values.
     let t = gd.player_templates.get(10).expect("Human Mystic template");
@@ -246,7 +266,7 @@ async fn user_info_test() {
     e.i16(7).bytes(&[0; 5]); // ENCHANTLEVEL
     e.i16(19).i32(3).i32(2).i32(1).u8(1).i32(3); // APPAREANCE: hair colour + 1
     e.i16(6).bytes(&[0; 4]); // STATUS
-    e.i16(76).i16(20).i64(0).i32(0).i32(0).i32(0).i32(31).i32(0); // STATS
+    e.i16(76).i16(40).i64(0).i32(0).i32(0).i32(0).i32(31).i32(0); // STATS
     e.i64(0).i32(0).i32(0).i32(0).i32(0).i32(31).i32(0);
     e.i32(0).i32(0).i32(0);
     e.i16(14).bytes(&[0; 12]); // ELEMENTALS

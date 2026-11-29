@@ -362,16 +362,16 @@ fn parse_template(path: &std::path::Path, max_level: usize) -> Option<PlayerTemp
                     }
                     Some("collisionMale") => {
                         match cur_tag.as_str() {
-                            "radius" => t.collision_radius = flt(),
-                            "height" => t.collision_height = flt(),
+                            "radius" => t.collision_radius = f32_wide(flt()),
+                            "height" => t.collision_height = f32_wide(flt()),
                             _ => {}
                         }
                         continue;
                     }
                     Some("collisionFemale") => {
                         match cur_tag.as_str() {
-                            "radius" => t.collision_radius_female = flt(),
-                            "height" => t.collision_height_female = flt(),
+                            "radius" => t.collision_radius_female = f32_wide(flt()),
+                            "height" => t.collision_height_female = f32_wide(flt()),
                             _ => {}
                         }
                         continue;
@@ -434,6 +434,12 @@ fn generate_missing_levels(t: &mut PlayerTemplate, mut level: usize, max_level: 
         t.mp_regen_table[level] = t.mp_regen_table[level - 1] * 2.0 - t.mp_regen_table[level - 2];
         t.cp_regen_table[level] = t.cp_regen_table[level - 1] * 2.0 - t.cp_regen_table[level - 2];
     }
+}
+
+/// A collision size as Java holds it: a `float` (`getFloat`), widened to a
+/// `double` where a packet writes it, so 22.8 goes out as 22.799999237060547.
+fn f32_wide(v: f64) -> f64 {
+    f64::from(v as f32)
 }
 
 #[cfg(test)]

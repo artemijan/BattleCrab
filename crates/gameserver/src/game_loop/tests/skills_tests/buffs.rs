@@ -245,12 +245,18 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         out_rx.try_recv().unwrap()[0],
         server_packets::opcodes::STATUS_UPDATE
     ); // final MP consume
-    assert_eq!(out_rx.try_recv().unwrap()[0], 0x85); // AbnormalStatusUpdate
-    let _ = out_rx.try_recv().unwrap(); // UserInfo (buff changed pDef → broadcastUserInfo)
-    let sheet = out_rx.try_recv().unwrap(); // ExUserViewInfoParameter (`updateUserInfo`)
-    assert_eq!(&sheet[..3], &[0xFE, 0xB0, 0x02]);
-    assert_eq!(&out_rx.try_recv().unwrap()[..3], &[0xFE, 0x4D, 0x03]); // ExUserInfoAddPDefend
-    assert_eq!(&out_rx.try_recv().unwrap()[..3], &[0xFE, 0x4E, 0x03]); // ExUserInfoAddMDefend
+    // Java sends no full `UserInfo` for a buff: the `AbnormalStatusUpdate` follows
+    // 300 ms later and the stats as a partial one from the 50 ms recalculation.
+    advance_ticks(&mut world, 40);
+    let mut rest = Vec::new();
+    while let Ok(p) = out_rx.try_recv() {
+        rest.push(p);
+    }
+    assert!(rest.iter().any(|p| p[0] == 0x85), "AbnormalStatusUpdate");
+    assert!(
+        rest.iter().all(|p| p[..3] != [0xFE, 0xB0, 0x02]),
+        "no stat sheets: Java sends no full UserInfo for a buff"
+    );
 
     {
         assert!(
@@ -266,16 +272,33 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
     }
     assert_eq!(pvit(&world, 2001).cur_mp, 45.0, "49 - mpConsume(4)");
 
+    // The recompute's own follow-ups (the 50 ms stat broadcast, the 300 ms
+    // boost stats) come first; they are not what this test is about.
+    world.tick += 5;
+    apply_due_tasks(&mut world);
+    drain(&mut out_rx);
+
     // --- Advance past expiry (abnormalTime 20 s = 200 ticks) and drain again. ---
     world.tick += 200;
     apply_due_tasks(&mut world);
+    // The bar follows 300 ms after the removal (`updateEffectIcons`), and no full
+    // `UserInfo` goes out: the stats return in the 50 ms partial one.
+    world.tick += 10;
+    apply_due_tasks(&mut world);
 
-    let _ = out_rx.try_recv().unwrap(); // UserInfo (buff removal reverted pDef → broadcastUserInfo)
-    let sheet = out_rx.try_recv().unwrap(); // ExUserViewInfoParameter (`updateUserInfo`)
-    assert_eq!(&sheet[..3], &[0xFE, 0xB0, 0x02]);
-    assert_eq!(&out_rx.try_recv().unwrap()[..3], &[0xFE, 0x4D, 0x03]); // ExUserInfoAddPDefend
-    assert_eq!(&out_rx.try_recv().unwrap()[..3], &[0xFE, 0x4E, 0x03]); // ExUserInfoAddMDefend
-    let expired = out_rx.try_recv().unwrap();
+    let mut rest = Vec::new();
+    while let Ok(p) = out_rx.try_recv() {
+        rest.push(p);
+    }
+    assert!(
+        rest.iter().all(|p| p[..3] != [0xFE, 0xB0, 0x02]),
+        "no stat sheets for a removal"
+    );
+    let expired = rest
+        .iter()
+        .find(|p| p[0] == 0x85)
+        .expect("AbnormalStatusUpdate")
+        .clone();
     assert_eq!(expired[0], 0x85);
     assert_eq!(
         &expired[1..3],
@@ -303,7 +326,7 @@ fn buff_on_other_player_lands_on_target() {
     let base_p_atk = pcs(&world, 3002).p_atk;
 
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1068, false));
-    advance_ticks(&mut world, 10);
+    advance_ticks(&mut world, 40);
 
     {
         assert_eq!(pbuffs(&world, 3002), 1);

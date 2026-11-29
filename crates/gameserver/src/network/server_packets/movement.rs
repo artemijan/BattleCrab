@@ -8,6 +8,14 @@ use super::opcodes;
 /// terminator Java sends after (almost) every `Action`/movement request,
 /// success or not. `castingType` is always 0 (no `SkillCastingType` bar
 /// tracking yet).
+/// `ActionFailed.get(castingType)`: the cast-slot variant (0 normal, 1 second).
+pub fn action_failed_for(casting_type: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::ACTION_FAIL);
+    w.write_i32(casting_type);
+    w.into_bytes()
+}
+
 pub fn action_failed() -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::ACTION_FAIL);
