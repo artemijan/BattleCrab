@@ -107,6 +107,11 @@ pub struct Following {
     pub offset: i32,
 }
 
+/// The 2 s `notifyActionArrivedRevalidate` fired for a running follow: the
+/// next think reads the engage gate although the walk has not ended.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct FollowRevalidate;
+
 /// `AbstractAI._target` / `_clientMovingToPawnOffset` / `_moveToPawnTimeout` —
 /// the throttle `moveToPawn` keeps so it neither re-paths nor re-broadcasts
 /// `MoveToPawn` more than once a second toward the same pawn at the same
