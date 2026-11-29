@@ -68,6 +68,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
     for task in world.drain_due_tasks() {
         match task {
             ScheduledTask::Noop { .. } => {}
+            ScheduledTask::ArrivedRevalidate { object_id } => {
+                crate::game_loop::combat::arrived_revalidate(world, object_id);
+            }
             ScheduledTask::ServerShutdownTick => {
                 admin::server_shutdown_tick(world);
             }
