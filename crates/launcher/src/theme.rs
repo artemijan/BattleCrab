@@ -208,16 +208,44 @@ fn full_uv() -> egui::Rect {
     egui::Rect::from_min_max(egui::Pos2::ZERO, egui::Pos2::new(1.0, 1.0))
 }
 
-/// Paints the window backdrop as one rounded, texture-filled rect.
+/// Backdrop opacity over the DWM's acrylic blur. Low enough that the blurred
+/// desktop clearly shows through — the "liquid glass" — but high enough that the
+/// logo's glows and the text keep their contrast over a bright wallpaper.
+const BACKDROP_OPACITY_BLURRED: f32 = 0.75;
+/// Without a blur behind it, a busy desktop shows through sharp and competes with
+/// the text, so the pane stays mostly solid.
+const BACKDROP_OPACITY_UNBLURRED: f32 = 0.90;
+
+/// Paints the window backdrop as one texture-filled rect, translucent so the
+/// desktop shows through.
 ///
-/// Rounded because the window is undecorated — outside this shape the window is fully
-/// transparent, and nothing may bleed past the curve.
-pub fn paint_backdrop(painter: &egui::Painter, rect: egui::Rect, surfaces: &Surfaces) {
+/// When the DWM rounds the window itself the rect is square and the DWM's
+/// antialiased clip forms the corners. Otherwise it is rounded here — the window is
+/// undecorated and transparent, so outside this shape nothing may bleed past the
+/// curve.
+pub fn paint_backdrop(
+    painter: &egui::Painter,
+    rect: egui::Rect,
+    surfaces: &Surfaces,
+    composition: crate::chrome::Composition,
+) {
+    let radius = if composition.os_rounds_corners {
+        0
+    } else {
+        WINDOW_RADIUS
+    };
+    let opacity = if composition.os_blurs_backdrop {
+        BACKDROP_OPACITY_BLURRED
+    } else {
+        BACKDROP_OPACITY_UNBLURRED
+    };
     painter.add(egui::Shape::Rect(
         egui::epaint::RectShape::filled(
             rect,
-            egui::CornerRadius::same(WINDOW_RADIUS),
-            egui::Color32::WHITE,
+            egui::CornerRadius::same(radius),
+            // A premultiplied tint: scales colour and alpha together, which is what
+            // translucency means for a premultiplied texture.
+            egui::Color32::WHITE.gamma_multiply(opacity),
         )
         .with_texture(surfaces.backdrop.id(), full_uv()),
     ));
@@ -362,8 +390,12 @@ pub fn glass_progress(ui: &mut egui::Ui, fraction: Option<f32>) {
     }
 }
 
-/// How long the hover tint eases in and out.
-const HOVER_ANIM_SECS: f32 = 0.15;
+/// How long the hover pop and tint ease in and out.
+const HOVER_ANIM_SECS: f32 = 0.18;
+/// Fraction of its size a hovered button grows by.
+const HOVER_POP: f32 = 0.04;
+/// How far, in points, a hovered button rises.
+const HOVER_LIFT: f32 = 2.0;
 /// How long the press squish takes — fast, so the button feels attached to the
 /// mouse rather than lagging behind it.
 const PRESS_ANIM_SECS: f32 = 0.08;
@@ -479,10 +511,13 @@ fn animated_button(
 
     let ctx = ui.ctx().clone();
     // `animate_bool_with_time` owns the repaint scheduling for both of these.
-    let hover = ctx.animate_bool_with_time(
+    // Ease-out, so the pop starts quick and settles softly rather than moving at a
+    // constant, mechanical rate.
+    let hover = ctx.animate_bool_with_time_and_easing(
         response.id.with("hover"),
         enabled && response.hovered(),
         HOVER_ANIM_SECS,
+        egui::emath::easing::cubic_out,
     );
     let press = ctx.animate_bool_with_time(
         response.id.with("press"),
@@ -497,9 +532,28 @@ fn animated_button(
     }
 
     if ui.is_rect_visible(rect) {
-        let rect =
-            egui::Rect::from_center_size(rect.center(), rect.size() * (1.0 - PRESS_SQUISH * press));
+        // Hover pops the button up towards the pointer — a touch larger and lifted —
+        // and pressing pushes it back down past rest. Painted beyond the allocated
+        // rect on purpose, so the layout never shifts.
+        let scale = 1.0 + HOVER_POP * hover - PRESS_SQUISH * press;
+        let lift = HOVER_LIFT * hover * (1.0 - press);
+        let rect = egui::Rect::from_center_size(
+            rect.center() - egui::Vec2::new(0.0, lift),
+            rect.size() * scale,
+        );
         let cr = egui::CornerRadius::same(look.radius);
+
+        // A soft glow in the button's own accent colour grows under it as it rises,
+        // which is what sells the lift on a flat surface.
+        if enabled && hover > 0.0 {
+            let glow = egui::epaint::Shadow {
+                offset: [0, 3],
+                blur: 14,
+                spread: 0,
+                color: look.flash.gamma_multiply(0.28 * hover * (1.0 - press)),
+            };
+            ui.painter().add(glow.as_shape(rect, cr));
+        }
 
         let mut fill = mix(look.fill, look.fill_hovered, hover);
         let mut stroke = mix(look.stroke, look.stroke_hovered, hover);

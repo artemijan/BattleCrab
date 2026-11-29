@@ -19,7 +19,7 @@ use std::process::Command;
 /// Used when `LAUNCHER_CLIENT_URL` is set neither in the environment nor in `.env`.
 /// Deliberately not a working URL: a release built without configuration should fail
 /// loudly on the first request, not silently download from somewhere unintended.
-const FALLBACK_CLIENT_URL: &str = "https://REPLACE-ME.invalid/client.7z";
+const FALLBACK_CLIENT_URL: &str = "https://REPLACE-ME.invalid/";
 const FALLBACK_SERVER_IP: &str = "127.0.0.1";
 
 fn main() {
@@ -54,6 +54,25 @@ fn main() {
 
     let arch = std::env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
     let obj = out_dir.join("icon.o");
+
+    // Native Windows builds (the MSVC toolchain) need no COFF conversion at all:
+    // link.exe takes a compiled `.res` straight on its command line. This is also
+    // the only route the Windows LLVM installer supports — it ships `llvm-rc` but
+    // neither `llvm-windres` nor `llvm-cvtres`.
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        let Some(rc_tool) = which(&["llvm-rc", "rc"]) else {
+            warn("no llvm-rc or rc.exe found; install LLVM to embed the file icon");
+            return;
+        };
+        let rc_name = file_name(&rc_path);
+        if run_in(&out_dir, &rc_tool, &["-FO", "icon.res", &rc_name]) {
+            println!(
+                "cargo:rustc-link-arg-bins={}",
+                out_dir.join("icon.res").display()
+            );
+        }
+        return;
+    }
 
     let built = match arch.as_str() {
         // `windres` names the machine with a BFD format string.
@@ -208,13 +227,21 @@ fn run_impl(cmd: &mut Command, tool: &str) -> bool {
 /// Homebrew keeps LLVM off `PATH` by default, so the well-known locations are tried
 /// after the bare names.
 fn which(names: &[&str]) -> Option<String> {
-    const PREFIXES: &[&str] = &["/opt/homebrew/opt/llvm/bin", "/usr/local/opt/llvm/bin"];
+    // Homebrew on macOS, and the LLVM installer on Windows (which does not always
+    // make it onto `PATH` for an already-open shell).
+    const PREFIXES: &[&str] = &[
+        "/opt/homebrew/opt/llvm/bin",
+        "/usr/local/opt/llvm/bin",
+        r"C:\Program Files\LLVM\bin",
+    ];
     for name in names {
         if Command::new(name).arg("--version").output().is_ok() {
             return Some((*name).to_string());
         }
         for prefix in PREFIXES {
-            let path = Path::new(prefix).join(name);
+            // The build script runs on the host, so the host's suffix (`.exe` on
+            // Windows) is the one the tool file carries.
+            let path = Path::new(prefix).join(format!("{name}{}", std::env::consts::EXE_SUFFIX));
             if path.is_file() {
                 return Some(path.display().to_string());
             }
