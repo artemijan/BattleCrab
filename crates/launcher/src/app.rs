@@ -11,6 +11,7 @@ use std::sync::mpsc;
 use std::thread;
 
 use crate::assets::Assets;
+use crate::chrome::{self, Composition};
 use crate::config::{self, Config};
 use crate::install::{self, Cancel, InstallRequest};
 use crate::launch::launch_game;
@@ -45,6 +46,9 @@ const SECONDARY_BUTTON: egui::Vec2 = egui::Vec2::new(140.0, 46.0);
 const ACTION_ROW_WIDTH: f32 = 190.0 + 10.0 + 140.0;
 
 pub struct LauncherApp {
+    /// What the OS does for the window (corners, blur), which decides how the
+    /// backdrop is painted.
+    composition: Composition,
     config: Config,
     assets: Assets,
     surfaces: Surfaces,
@@ -52,6 +56,8 @@ pub struct LauncherApp {
     phase: Option<Phase>,
     rx: Option<ProgressRx>,
     cancel: Cancel,
+    /// The install thread, kept so a new install can wait out a cancelled one.
+    worker: Option<thread::JoinHandle<()>>,
     /// Surfaced under the action button; cleared on the next successful action.
     status: Option<String>,
     /// Bottom edge of the glass panel as last laid out. Recorded so a test can
@@ -61,7 +67,9 @@ pub struct LauncherApp {
 
 impl LauncherApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        Self::with_context(&cc.egui_ctx)
+        let mut app = Self::with_context(&cc.egui_ctx);
+        app.composition = chrome::apply(cc);
+        app
     }
 
     /// Construction from a bare [`egui::Context`], so the UI can be built by the
@@ -70,12 +78,14 @@ impl LauncherApp {
     pub fn with_context(ctx: &egui::Context) -> Self {
         theme::install(ctx);
         Self {
+            composition: Composition::default(),
             config: Config::load(),
             assets: Assets::load(ctx),
             surfaces: Surfaces::load(ctx),
             phase: None,
             rx: None,
             cancel: Cancel::default(),
+            worker: None,
             status: None,
             panel_bottom: 0.0,
         }
@@ -88,7 +98,25 @@ impl LauncherApp {
         )
     }
 
+    /// Stops the install. The UI shows it as stopped at once; the worker notices
+    /// within a quarter-second (every wait it makes is cancellable), and anything it
+    /// reports while winding down is discarded along with the channel.
+    fn cancel_install(&mut self) {
+        self.cancel.cancel();
+        self.rx = None;
+        self.phase = Some(Phase::Failed("Cancelled".into()));
+        self.status = Some("Cancelled".into());
+    }
+
     fn start_install(&mut self, ctx: &egui::Context) {
+        // A cancelled worker may still be unwinding. Two workers on one install
+        // folder would fight over the same files, so wait for it — briefly, since
+        // it stops within a quarter-second of being cancelled.
+        if let Some(previous) = self.worker.take() {
+            self.cancel.cancel();
+            let _ = previous.join();
+        }
+
         let (tx, rx) = mpsc::channel();
         self.rx = Some(rx);
         self.cancel = Cancel::default();
@@ -101,7 +129,7 @@ impl LauncherApp {
             install_dir: self.config.install_dir.clone(),
             cancel: self.cancel.clone(),
         };
-        thread::spawn(move || install::run(req, reporter));
+        self.worker = Some(thread::spawn(move || install::run(req, reporter)));
     }
 
     /// Drains everything queued since the last frame; only the final message matters
@@ -217,7 +245,7 @@ impl LauncherApp {
         // which would leave an unpainted strip along the top edge showing through to
         // the transparent background.
         let screen = ctx.viewport_rect();
-        theme::paint_backdrop(ui.painter(), screen, &self.surfaces);
+        theme::paint_backdrop(ui.painter(), screen, &self.surfaces, self.composition);
 
         self.title_bar(ui, &ctx, screen);
 
@@ -414,7 +442,7 @@ impl LauncherApp {
     fn action_row(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         if self.busy() {
             if theme::ghost_button_sized(ui, "Cancel", true, SECONDARY_BUTTON).clicked() {
-                self.cancel.cancel();
+                self.cancel_install();
             }
             return;
         }

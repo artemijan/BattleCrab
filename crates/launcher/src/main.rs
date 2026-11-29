@@ -4,6 +4,7 @@
 
 mod app;
 mod assets;
+mod chrome;
 mod config;
 mod install;
 mod instance;
@@ -49,6 +50,9 @@ fn main() -> eframe::Result<()> {
             // and a fixed size avoids hand-rolling resize handles on an undecorated
             // window.
             .with_resizable(false),
+        // The default DX12 swapchain has no alpha, which is what turned the
+        // "transparent" corners white. See `chrome.rs`.
+        wgpu_options: chrome::wgpu_options(),
         ..Default::default()
     };
 

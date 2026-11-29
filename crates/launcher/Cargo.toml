@@ -19,6 +19,7 @@ image = { version = "0.25.10", default-features = false, features = ["png"] }
 # either: it pins `native-tls ^0.2.16`, unpublished (crates.io stops at 0.2.14). 0.12
 # has no such pin. SChannel also leaves zero C dependencies in the tree, which is
 # what makes cross-compiling from macOS viable at all.
+tokio = { workspace = true }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "http2", "charset", "native-tls"] }
 rfd = "0.17.2"
 serde = { version = "1.0.229", features = ["derive"] }
@@ -32,10 +33,13 @@ egui_kittest = { version = "0.35.0", features = ["wgpu", "snapshot"] }
 sevenz-rust2 = { version = "0.21.3", default-features = false, features = ["util", "compress"] }
 
 [target."cfg(windows)".dependencies]
-# For ShellExecuteExW — the only way to start a program that requests elevation.
+# For ShellExecuteExW — the only way to start a program that requests elevation —
+# and the DWM calls that round the window and blur the desktop behind it.
 # `Win32_System_Registry` is not used directly; SHELLEXECUTEINFOW is gated behind it
 # because the struct carries an HKEY field.
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_Registry"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_Registry", "Win32_Graphics_Dwm", "Win32_UI_Controls", "Win32_System_LibraryLoader", "Win32_Graphics_Gdi"] }
+# The HWND behind the eframe window, for the DWM calls in `chrome.rs`.
+raw-window-handle = "0.6.2"
 
 [lints]
 workspace = true
