@@ -7,7 +7,8 @@ starts `l2.exe` pointed at the server.
 
 ## What it does
 
-1. Downloads `client.7z` from the URL baked in at build time.
+1. Downloads `client.7z`, published as 500 MB parts in the `client/` folder under the
+   URL baked in at build time (see [Packaging the client](#packaging-the-client)).
 2. Unpacks it into the chosen install folder.
 3. Moves itself into that folder, next to the game.
 4. Shows **Play**, which starts `l2.exe` with `IP=<server>`.
@@ -31,8 +32,9 @@ CPU/disk-bound on decompression. Nothing is drawn that could be a bottleneck.
 | `main.rs` | Window setup, logging, `windows_subsystem` for a console-free release build |
 | `app.rs` | egui shell — all UI, worker polling, no blocking work |
 | `theme.rs` | Palette, backdrop, frosted-glass surfaces, progress bar, buttons |
+| `chrome.rs` | Transparent DX12 swapchain; Windows 11 rounded corners and acrylic blur |
 | `assets.rs` | Embedded logo and its alpha keying |
-| `install.rs` | Worker thread: download → unpack, with cancellation |
+| `install.rs` | Worker thread: manifest → parallel resumable part downloads → unpack, with cancellation |
 | `progress.rs` | `Phase` snapshots sent to the UI |
 | `config.rs` | Build-time constants, persisted install path, locating `l2.exe` |
 | `relocate.rs` | Moving the launcher into the game folder |
@@ -62,9 +64,33 @@ holds the two textures, uploaded once at startup.
 The window is undecorated and transparent so the rounded corners are not framed by an
 opaque OS title bar — which means `app.rs` owns the title bar: drag, minimise, close.
 
-Windows 11 could do the real thing via `DwmSetWindowAttribute` (Mica / acrylic),
-blurring the actual desktop behind the window. That needs the `windows` crate and a
-raw window handle, and cannot be tested from macOS — left as a future upgrade.
+The window is also genuinely see-through, with the desktop blurred behind it — the
+same recipe Zed uses for its "blurred" window background (`chrome.rs`):
+
+1. **A swapchain with alpha.** wgpu's default DX12 swapchain is made straight from
+   the HWND and has none. `chrome::wgpu_options` asks for one on a
+   DirectComposition visual (`Dx12SwapchainKind::DxgiFromVisual`), which supports
+   premultiplied alpha, and prefers DX12 over Vulkan when picking an adapter.
+2. **Nothing opaque underneath.** The window's GDI redirection surface sits under
+   that visual, and the DWM shows it unpainted as solid **white** — the white
+   corners, and why lowering opacity only washed the window out towards white. Zed
+   creates its window with `WS_EX_NOREDIRECTIONBITMAP`, but that style only works at
+   creation (Windows refuses it on a live window, even from a CBT hook) and eframe
+   cannot pass it. Instead the window procedure is subclassed to fill the surface
+   with black on `WM_ERASEBKGND`: winit already enables `DwmEnableBlurBehindWindow`
+   for transparent windows, so the DWM honours that surface's alpha, and GDI writes
+   alpha 0.
+3. **The blur.** `SetWindowCompositionAttribute` with the acrylic accent and an
+   all-but-zero tint (alpha 1 — a fully zero tint falls back to opaque). The tint is
+   ours: the backdrop is painted at `BACKDROP_OPACITY_BLURRED` (75%) over the blur.
+   Raise it for a more solid window, lower it for more glass.
+
+On Windows 11 the DWM also rounds and antialiases the corners (`DWMWCP_ROUND`), so
+the backdrop is painted square; elsewhere it rounds itself.
+
+To check it, put something bright and busy behind the window — over a dark
+terminal, translucent and opaque look identical, which is how the first attempt at
+this shipped broken.
 
 The logo is bright art on solid black with no alpha channel. It is keyed at load with
 `alpha = max(r, g, b)`, the classic screen-blend trick: black becomes transparent,
@@ -102,15 +128,60 @@ wake the UI, which is otherwise asleep between frames.
 
 ## Packaging the client
 
-The 19 GB client packs to roughly 9.3 GB. Publish it as `client.7z` at the URL in
-`.env`.
+The 19 GB client packs to roughly 8.6 GB. That one file is **cut into 500 MB parts**,
+because Cloudflare will not cache anything over 512 MB at the edge:
+
+```
+pwsh crates/launcher/split-client.ps1 -Source D:/client.7z -OutDir D:/client
+```
+
+That writes `client.7z.001`, `.002`, … plus `manifest.json` (part names and sizes).
+Upload the whole folder as `client/` under the download URL in `.env` — with
+`LAUNCHER_CLIENT_URL=https://static.battlecrab.com/` the launcher reads
+`https://static.battlecrab.com/client/manifest.json` and fetches the parts from the
+same folder.
+
+The parts are plain byte ranges of the one archive, not a 7z multi-volume set; the
+launcher reads them in place as one virtual file (`MultiPartReader`), so nothing is
+ever concatenated on the player's disk.
+
+When replacing the client, purge `client/*` from the CDN cache, or a player can get a
+fresh manifest alongside stale cached parts. That fails the install on the 7z CRCs
+rather than corrupting it, but it fails.
+
+## Downloading
+
+- **Parallel.** Four parts at once, each on its own HTTP/1.1 connection — a few TCP
+  streams fill a link far better than one.
+- **Resumable.** Each part resumes from what is on disk with a `Range` request. A
+  server or cache that ignores the range and sends 200 is handled by restarting that
+  part from zero.
+- **Retried per part.** A dropped connection, 5xx, 408 or 429 retries that part only,
+  with backoff. It gives up after six attempts in a row that made *no* progress, so a
+  flaky link that drops every few hundred megabytes still finishes. A 404 or 403 fails
+  at once.
+- **Survives restarts.** Parts stay in `.launcher-cache` in the install folder until
+  extraction succeeds; Install again picks up where it stopped. A copy of the
+  manifest is kept beside them, and if the published one differs the old parts are
+  thrown away rather than spliced into a new archive.
+- **No total timeout, a 30-second stall timeout.** A part may take as long as it
+  needs, but a connection that delivers no data for 30 seconds is dropped and the part
+  resumed on a fresh one (`STALL_TIMEOUT`). That needs reqwest's *async* client:
+  `read_timeout` is what resets on every byte, and the blocking client cannot run it
+  (and otherwise caps the whole transfer at 30 s, which no 500 MB part survives). The
+  worker threads stay ordinary threads, each driving its request on a small Tokio
+  runtime (`Http`). Cancel is still noticed within a quarter-second, even mid-stall.
+
+`installs_from_split_parts_resuming_dropped_connections` runs the whole pipeline
+against a local server that cuts every part off halfway on first request, and
+`a_stalled_connection_is_dropped_and_the_part_resumed` has it go silent with the
+socket still open instead.
 
 ## Not done yet
 
 - **The update flow.** Currently every install is a full re-download; there is no
   version check and no way to patch. A manifest listing per-file hashes is the
   natural shape, and was prototyped earlier, but it is not wired up.
-- **Resumable downloads.** A dropped connection at 8 GB restarts from zero.
 - **A free-disk-space check** before committing to a ~9 GB download plus ~19 GB of
   unpacked client.
 - **Running it on Windows.** Everything here is verified by cross-compilation and
@@ -119,10 +190,11 @@ The 19 GB client packs to roughly 9.3 GB. Publish it as `client.7z` at the URL i
 ## Configuring a build
 
 Settings live in `.env` next to `Cargo.toml`. It is **gitignored** — it points a build
-at a specific deployment — so copy `.env.example` to get started:
+at a specific deployment — so create it to get started. The URL is the root
+everything is downloaded from; the launcher adds `client/` itself:
 
 ```
-LAUNCHER_CLIENT_URL=https://static.battlecrab.com/client.7z
+LAUNCHER_CLIENT_URL=https://static.battlecrab.com/
 LAUNCHER_SERVER_IP=79.137.70.1
 ```
 
@@ -130,12 +202,12 @@ LAUNCHER_SERVER_IP=79.137.70.1
 same name wins, so CI can retarget a build without editing the file:
 
 ```
-LAUNCHER_CLIENT_URL=https://staging.example.com/client.7z \
+LAUNCHER_CLIENT_URL=https://staging.example.com/ \
   cargo zigbuild -p launcher --target x86_64-pc-windows-gnu --release
 ```
 
 With no `.env` and no environment variable, the URL falls back to
-`https://REPLACE-ME.invalid/client.7z` — deliberately unroutable, so a misconfigured
+`https://REPLACE-ME.invalid/` — deliberately unroutable, so a misconfigured
 release fails immediately instead of quietly downloading from somewhere unintended.
 
 These are **not** stored in the user's config file, on purpose. A persisted URL would

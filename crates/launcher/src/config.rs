@@ -8,8 +8,9 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-/// URL of the packaged client, baked in at build time from `LAUNCHER_CLIENT_URL` (see
-/// `bake_in_config` in `build.rs`, and `.env`).
+/// Root URL downloads come from — the client's parts are in its `client/` folder.
+/// Baked in at build time from `LAUNCHER_CLIENT_URL` (see `bake_in_config` in
+/// `build.rs`, and `.env`), e.g. `https://static.battlecrab.com/`.
 ///
 /// Compiled in rather than persisted deliberately: it is a property of the build, not
 /// a user setting. Storing it in the config file would mean a user who ran an early
