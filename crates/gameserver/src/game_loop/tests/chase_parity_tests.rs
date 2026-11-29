@@ -3,7 +3,9 @@
 //!
 //! What the port used to be missing:
 //!
-//! 1. the 100-unit engage hysteresis granted *while a follow is running*,
+//! 1. the 100-unit engage hysteresis granted *while a follow is running*, read
+//!    only at Java's think moments (walk ended, 2 s revalidate) and not on
+//!    every tick,
 //! 2. the 100-unit deeper aim at a pawn that is moving,
 //! 3. the `isMovementDisabled()` branch — which is Java's one deliberate
 //!    attack-versus-cast asymmetry (ATTACK gives up, everything else waits),
@@ -47,39 +49,68 @@ fn spawn_gremlin_at(world: &mut World, npc_oid: i32, x: i32, z: i32) {
     world.objects.add_components(&npc_oid, cs);
 }
 
-/// `maybeMoveToPawn`: `if (isFollowing()) { if (!isInsideRadius2D(target,
-/// offsetWithCollision + 100)) return true; stopFollow(); return false; }`.
-///
-/// The first think finds the target out of reach and starts the follow; the
-/// second — same tick, same positions — engages anyway because 100 units of
-/// slack now apply. Without it a chase after anything that keeps walking
-/// re-paths forever and never swings, since the strict gate is re-evaluated
-/// (10× a second here) faster than the target can be caught.
-#[test]
-fn a_running_follow_engages_inside_the_100_unit_slack() {
+fn x_of(world: &World, object_id: i32) -> i32 {
+    world
+        .objects
+        .get_component::<crate::model::components::space::Position>(&object_id)
+        .unwrap()
+        .x
+}
+
+fn swung(rx: &mut UnboundedReceiver<bytes::Bytes>) -> bool {
+    drain(rx)
+        .iter()
+        .any(|p| p[0] == server_packets::opcodes::ATTACK)
+}
+
+/// A gremlin at `x`, targeted and attacked by a fresh player at the origin.
+fn attack_gremlin_at(x: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 21;
-    // 100 units out: past reach 39, inside reach + 100 = 139.
-    spawn_gremlin(&mut world, npc_oid, 100);
-
+    spawn_gremlin(&mut world, npc_oid, x);
     handle_action(&mut world, 1, &action_body(npc_oid, 0));
     drain(&mut rx);
     handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
+    (world, rx, npc_oid)
+}
 
-    let first = drain(&mut rx);
-    assert!(
-        first
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::MOVE_TO_PAWN),
-        "think 1: not following yet, so the strict gate starts the chase"
-    );
-    assert!(
-        !first
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::ATTACK),
-        "think 1: no swing from outside the strict reach"
-    );
+/// Runs the world until the first swing and returns the distance it was made at.
+fn distance_at_first_swing(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    npc_oid: i32,
+) -> i32 {
+    for _ in 0..200 {
+        if swung(rx) {
+            return x_of(world, npc_oid) - x_of(world, 3001);
+        }
+        advance_world(world, 1);
+    }
+    panic!("no swing within 200 ticks");
+}
+
+/// Java thinks about a running follow only when the walk ends (or at the 2 s
+/// revalidate), so a standing target is walked right up to before the first
+/// swing: the leg ends `offset − 5` = 15 short of its centre, inside the strict
+/// reach of 39. Reading the `+100` gate every tick used to swing from up to
+/// 139 away.
+#[test]
+fn a_standing_target_is_walked_up_to_before_the_first_swing() {
+    // 45, 100 and 138 sit inside `reach + 100`; 150 and 200 start outside it.
+    for start in [45, 100, 138, 150, 200] {
+        let (mut world, mut rx, npc_oid) = attack_gremlin_at(start);
+        assert!(!swung(&mut rx), "{start}: no swing from outside reach");
+        let distance = distance_at_first_swing(&mut world, &mut rx, npc_oid);
+        assert!(distance <= 39, "{start}: swung {distance} away");
+    }
+}
+
+/// The follow itself hands out nothing while the walk is running: the think
+/// right after `startFollow` neither swings nor drops the follow.
+#[test]
+fn a_walking_follower_does_not_read_the_slack() {
+    let (mut world, mut rx, npc_oid) = attack_gremlin_at(100);
     assert_eq!(
         world.objects.get_component::<Following>(&3001).copied(),
         Some(Following {
@@ -88,55 +119,133 @@ fn a_running_follow_engages_inside_the_100_unit_slack() {
         }),
         "startFollow registered at the plain attack range (target is standing still)"
     );
+    drain(&mut rx);
+    combat::player_combat_tick(&mut world);
+    assert!(!swung(&mut rx));
+    assert!(world.objects.get_component::<Following>(&3001).is_some());
+}
 
-    // Think 2 on the same tick: nothing has moved, but the follow latch is now
-    // set, so the +100 band applies.
+/// `notifyActionArrived` → `maybeMoveToPawn` while following: a walk that ends
+/// inside `reach + 100` engages from there.
+#[test]
+fn an_ended_walk_engages_inside_the_100_unit_slack() {
+    let (mut world, mut rx, _npc_oid) = attack_gremlin_at(100);
+    drain(&mut rx);
+    crate::game_loop::space::position::stop_movement(&mut world, 3001);
     for _ in 0..4 {
         world.force_rolls([0, 0, 0, 99, 10]);
     }
     combat::player_combat_tick(&mut world);
-    assert!(
-        drain(&mut rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::ATTACK),
-        "think 2: following + inside reach + 100 ⇒ engage"
-    );
+    assert!(swung(&mut rx));
     assert!(
         world.objects.get_component::<Following>(&3001).is_none(),
         "engaging calls stopFollow, so the next think starts from the strict gate again"
     );
 }
 
-/// The other half of the same branch: the slack is 100 units, not unlimited.
-/// Beyond `reach + 100` a running follow keeps chasing.
+/// The slack is 100 units, not unlimited: past `reach + 100` an ended walk
+/// keeps the follow and walks on.
 #[test]
 fn the_slack_stops_at_100_units() {
+    let (mut world, mut rx, _npc_oid) = attack_gremlin_at(400);
+    drain(&mut rx);
+    crate::game_loop::space::position::stop_movement(&mut world, 3001);
+    combat::player_combat_tick(&mut world);
+    assert!(!swung(&mut rx));
+    assert!(world.objects.get_component::<Following>(&3001).is_some());
+    assert!(world.objects.get_component::<Movement>(&3001).is_some());
+}
+
+/// `moveToLocation` schedules `notifyActionArrivedRevalidate` 2 s into a leg
+/// longer than 3 s: a walker that is inside `reach + 100` by then engages
+/// without finishing the leg. A standing target cannot be that close 2 s into
+/// such a leg, so this one steps toward the walker just before.
+#[test]
+fn a_long_leg_is_revalidated_two_seconds_in() {
+    let (mut world, mut rx, npc_oid) = attack_gremlin_at(1000);
+    assert!(
+        world
+            .objects
+            .get_component::<Movement>(&3001)
+            .unwrap()
+            .0
+            .total_ticks
+            > 30
+    );
+    drain(&mut rx);
+    advance_world(&mut world, 19);
+    assert!(!swung(&mut rx), "nothing reads the gate before 2 s");
+    let near = x_of(&world, 3001) + 110;
+    world
+        .objects
+        .get_component_mut::<crate::model::components::space::Position>(&npc_oid)
+        .unwrap()
+        .x = near;
+    for _ in 0..4 {
+        world.force_rolls([0, 0, 0, 99, 10]);
+    }
+    advance_world(&mut world, 1);
+    assert!(swung(&mut rx), "the 2 s revalidate engages inside the band");
+    let distance = x_of(&world, npc_oid) - x_of(&world, 3001);
+    assert!(distance > 39 && distance <= 139, "engaged at {distance}");
+}
+
+/// The same step closer without a revalidate due: the walk simply goes on.
+#[test]
+fn a_walk_is_not_re_read_between_java_think_moments() {
+    let (mut world, mut rx, npc_oid) = attack_gremlin_at(1000);
+    drain(&mut rx);
+    advance_world(&mut world, 12);
+    let near = x_of(&world, 3001) + 110;
+    world
+        .objects
+        .get_component_mut::<crate::model::components::space::Position>(&npc_oid)
+        .unwrap()
+        .x = near;
+    advance_world(&mut world, 1);
+    assert!(!swung(&mut rx));
+    assert!(world.objects.get_component::<Following>(&3001).is_some());
+}
+
+/// A runner is still caught: the chase aims 100 units deeper, and one of
+/// Java's think moments finds the attacker inside `reach + 100`.
+#[test]
+fn a_fleeing_target_is_caught_inside_the_slack() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = NPC_OID + 22;
-    // 400 units out: well past reach + 100 = 139.
-    spawn_gremlin(&mut world, npc_oid, 400);
-
+    let npc_oid = NPC_OID + 21;
+    spawn_gremlin(&mut world, npc_oid, 300);
+    // 60 units a second, slower than the player, for 20 seconds.
+    world.objects.add_components(
+        &npc_oid,
+        Movement(model::movement::MoveData {
+            start_x: 300,
+            start_y: 0,
+            start_z: 0,
+            dest_x: 1500,
+            dest_y: 0,
+            dest_z: 0,
+            start_tick: world.tick,
+            total_ticks: 200,
+            geo_path: None,
+        }),
+    );
     handle_action(&mut world, 1, &action_body(npc_oid, 0));
     drain(&mut rx);
     handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
-    drain(&mut rx);
-    assert!(
-        world.objects.get_component::<Following>(&3001).is_some(),
-        "the chase latched a follow"
-    );
+    let distance = distance_at_first_swing(&mut world, &mut rx, npc_oid);
+    assert!(distance <= 139, "swung {distance} away");
+}
 
-    combat::player_combat_tick(&mut world);
-    assert!(
-        !drain(&mut rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::ATTACK),
-        "still 400 units out: following does not hand out an unlimited engage range"
-    );
-    assert!(
-        world.objects.get_component::<Following>(&3001).is_some(),
-        "and the follow keeps running"
-    );
+/// `setIntentionAttack` → `stopFollow()`: clicking attack again mid-walk starts
+/// from the strict gate, so it cannot be used to swing from the slack band.
+#[test]
+fn repeating_the_attack_does_not_grant_the_slack() {
+    let (mut world, mut rx, npc_oid) = attack_gremlin_at(100);
+    drain(&mut rx);
+    handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
+    assert!(!swung(&mut rx));
+    assert!(world.objects.get_component::<Following>(&3001).is_some());
 }
 
 /// `maybeMoveToPawn`: `if (((Creature) target).isMoving()) offset -= 100;`
