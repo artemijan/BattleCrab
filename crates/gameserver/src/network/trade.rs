@@ -9,7 +9,27 @@ use crate::data::buy_list_data::{BuyList, Product};
 use crate::model::inventory::{Inventory, ItemInstance};
 
 const EX: u8 = 0xFE;
-pub const EX_BUY_SELL_LIST: i16 = 0xB8;
+pub const EX_BUY_SELL_LIST: i16 = 0xBB;
+
+/// `ExBuySellList.CASTLES`: the residences the tax tab reports (Giran,
+/// Goddard, Aden), in Java's order.
+pub const TAX_CASTLES: [i32; 3] = [3, 7, 5];
+
+/// `ExBuySellList()`, type 3 (`BUY_SELL_LIST_TAX`): each castle of
+/// [`TAX_CASTLES`] with its buy-tax percent (`percent`, 0 for a castle that
+/// doesn't exist, where Java catches the `NullPointerException`).
+pub fn ex_buy_sell_list_tax(percent: impl Fn(i32) -> i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(EX);
+    w.write_i16(EX_BUY_SELL_LIST);
+    w.write_i32(3);
+    w.write_i32(TAX_CASTLES.len() as i32);
+    for id in TAX_CASTLES {
+        w.write_i32(id);
+        w.write_i32(percent(id));
+    }
+    w.into_bytes()
+}
 
 /// Port of `serverpackets/BuyList` — the buy tab. Product entries reuse the
 /// `AbstractItemPacket.writeItem` layout with `ItemInfo(Product)`'s fixed
@@ -52,7 +72,9 @@ pub fn buy_list(
         .collect();
     w.write_i16(products.len() as i16);
     for (p, t, left) in products {
-        w.write_u8(0); // mask
+        // `writeItem(Product)` (Essence): a stock line is an `ItemInfo` with no
+        // object, enchant, mana (-1, written as 0) or time (-9999).
+        w.write_i16(0); // mask
         w.write_i32(0); // object id
         w.write_i32(p.item_id);
         w.write_u8(if t.is_quest_item { 0xFF } else { 0 }); // T1
@@ -60,12 +82,13 @@ pub fn buy_list(
         w.write_u8(t.type2 as u8);
         w.write_u8(0); // custom type 1
         w.write_i16(0); // equipped
-        w.write_i64(t.body_part as i64);
-        w.write_u8(0); // enchant
-        w.write_u8(0); // custom type 2
+        w.write_i64(t.body_part);
+        w.write_i16(0); // enchant
         w.write_i32(0); // mana
-        w.write_i32(0); // time
+        w.write_u8(0); // protocol 270
+        w.write_i32(-9999); // time
         w.write_u8(1); // available
+        w.write_i16(0); // locked
         w.write_i64(
             (p.price_at(t, siege_guards_price_rate) as f64
                 * (1.0 + castle_tax_rate + f64::from(p.base_tax) / 100.0)) as i64,
@@ -100,7 +123,11 @@ pub fn ex_buy_sell_list_sell(
     data: &GameData,
     done: bool,
     active_pet_collar: Option<i32>,
+    transmog: bool,
+    zero_sell_price: bool,
 ) -> Vec<u8> {
+    // `MerchantZeroSellPrice` writes every price as 0.
+    let price = |unit: i64| if zero_sell_price { 0 } else { unit };
     let mut w = PacketWriter::new();
     w.write_u8(EX);
     w.write_i16(EX_BUY_SELL_LIST);
@@ -112,12 +139,12 @@ pub fn ex_buy_sell_list_sell(
         .filter(|i| inventory.paperdoll_slot_of(i.object_id).is_none() && !i.is_augmented())
         .filter(|i| Some(i.object_id) != active_pet_collar)
         .filter_map(|i| data.item_data.get(i.item_id).map(|t| (i, t)))
-        .filter(|(_, t)| t.is_sellable && !t.is_quest_item)
+        .filter(|(i, t)| t.is_sellable && !i.transmog_locked(t, transmog) && !t.is_quest_item)
         .collect();
     w.write_i16(sellable.len() as i16);
     for (item, t) in sellable {
         super::enter_world::write_item_entry(&mut w, item, t, false);
-        w.write_i64(t.sell_price());
+        w.write_i64(price(t.sell_price()));
     }
     // The written index is the container position — `RequestRefundItem`
     // addresses the `Refund` vec with it, so it must survive the template
@@ -131,7 +158,7 @@ pub fn ex_buy_sell_list_sell(
     for (idx, item, t) in refundable {
         super::enter_world::write_item_entry(&mut w, item, t, false);
         w.write_i32(idx as i32);
-        w.write_i64(t.sell_price() * item.count);
+        w.write_i64(price(t.sell_price() * item.count));
     }
     w.write_u8(done as u8);
     w.into_bytes()

@@ -97,16 +97,18 @@ pub(crate) fn handle_skill_launch(world: &mut World, player_object_id: i32, cast
         super::fly::handle_skill_fly(world, player_object_id, cast.target_object_id, &skill, fly);
     }
 
-    broadcast::broadcast_including_self(
-        world,
-        player_object_id,
-        &server_packets::magic_skill_launched(
+    if !skill.not_broadcastable {
+        broadcast::broadcast_including_self(
+            world,
             player_object_id,
-            skill.id,
-            skill.level,
-            &[cast.target_object_id],
-        ),
-    );
+            &server_packets::magic_skill_launched(
+                player_object_id,
+                skill.id,
+                skill.level,
+                &[cast.target_object_id],
+            ),
+        );
+    }
 
     if let Some(c) = world
         .objects
@@ -187,6 +189,34 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
         crate::game_loop::party::notify_party_vitals(world, player_object_id);
     }
 
+    // `finishSkill`'s soul and charge spend, after the MP/HP one. Souls never
+    // refuse (`decreaseSouls` floors at 0); a short charge pool aborts the cast
+    // with nothing landed.
+    use crate::model::skill::SoulType;
+    for (kind, count) in [
+        (SoulType::Light, skill.light_soul_max_consume),
+        (SoulType::Shadow, skill.shadow_soul_max_consume),
+    ] {
+        if count > 0 {
+            crate::game_loop::skills::effects::souls::decrease_souls(
+                world,
+                player_object_id,
+                count,
+                kind,
+            );
+        }
+    }
+    if skill.charge_consume_count > 0
+        && !crate::game_loop::skills::effects::decrease_charges(
+            world,
+            player_object_id,
+            skill.charge_consume_count,
+        )
+    {
+        stop_casting(world, player_object_id);
+        return;
+    }
+
     // Java `SkillCaster.finishSkill`'s item consume, between the MP/HP spend and
     // the effects: a `SKILL_REDUCE_ON_SKILL_SUCCESS` item is spent *here*, and
     // a failed spend (someone dropped/traded it mid-cast) aborts the cast with
@@ -245,50 +275,55 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
             .collect(),
         _ => Vec::new(),
     };
-    // Kept for `OnCreatureSkillFinishCast` below, which resolves its trigger
-    // against the cast's own target.
-    let first_affected = affected.first().copied();
+    // Essence's raid-boss block: `callSkill` with nothing left returns before
+    // any of it runs, the skill-see scan included.
+    let mut affected = affected;
+    let mut skill_see_witnesses = skill_see_witnesses;
+    if !super::consequences::drop_supported_raids(world, player_object_id, &skill, &mut affected) {
+        skill_see_witnesses.clear();
+    }
     // The skill's target list, kept for the support-aggro test below (the
     // effect loop consumes `affected`).
     let affected_for_hate = affected.clone();
 
-    for target_oid in affected {
-        // Each target is re-checked: an AoE's effects on an early target can
-        // kill or despawn a later one (Java re-resolves through the world too).
-        if target_state(world, target_oid).is_none() {
-            continue;
-        }
-        // `Skill.applyEffects`' reflection branch: a debuff can be bounced
-        // back onto its own caster by the target's `ReflectSkill` chance.
-        if calc_buff_debuff_reflection(world, target_oid, &skill) {
-            // Java swaps the roles — `applyEffects(target, caster, …)` — so the
-            // debuff lands on the caster with the target as effector.
-            apply_skill_effects(world, target_oid, player_object_id, &skill);
-        } else {
-            apply_skill_effects(world, player_object_id, target_oid, &skill);
-        }
-        // `EffectScope.PVE`/`PVP` — applied to the same target as GENERAL, but
-        // only for the matching matchup:
-        //   playable → attackable  ⇒ PVE
-        //   playable → playable    ⇒ PVP
-        //   otherwise              ⇒ neither
-        if let Some(extra) = matchup_effects(world, player_object_id, target_oid, &skill)
-            && !extra.is_empty()
-        {
-            let scoped = Skill {
-                self_continuous: false,
-                effects: extra,
-                ..skill.clone()
-            };
-            apply_skill_effects(world, player_object_id, target_oid, &scoped);
-        }
-        // The hate/PvP consequences are unconditional: the caster still *cast*
-        // a bad skill at this target, reflected or not.
-        apply_cast_consequences(world, player_object_id, target_oid, &skill);
+    // Java `OnCreatureSkillFinishCast` — the event `TriggerSkillByMagicType`
+    // listens on. `finishSkill` fires it once the costs are paid and *before*
+    // `callSkill` lands any effect, carrying the cast's own `_target`.
+    crate::game_loop::skills::effects::fire_magic_type_triggers(
+        world,
+        player_object_id,
+        cast.target_object_id,
+        &skill,
+    );
+
+    // Essence `finishSkill`: a `GROUND` skill swept as a fan forgets its aimed
+    // spot once it lands.
+    if skill.target_type == crate::model::skill::target::TargetType::Ground
+        && matches!(
+            skill.affect_scope,
+            crate::model::skill::target::AffectScope::Fan
+                | crate::model::skill::target::AffectScope::FanPointBlank
+        )
+    {
+        world
+            .objects
+            .remove_component::<crate::model::components::space::GroundSkillTarget>(
+                &player_object_id,
+            );
     }
+
+    world.skill_item_potion = cast.item_potion;
+    world.skill_from_item = cast.from_item;
+    call_skill_on_targets(world, player_object_id, affected, &skill);
+    world.skill_item_potion = false;
+    world.skill_from_item = false;
+    // `callSkill`'s fake player caster: casting at a playable or another fake
+    // player flags it.
+    crate::game_loop::npc::fake_player::on_attack(world, player_object_id, cast.target_object_id);
 
     // `Npc.onSkillSee` for each NPC that saw the cast, plus the support-aggro
     // rule that shares Java's scan.
+    world.quest_skill_see_targets = affected_for_hate.clone();
     for witness in skill_see_witnesses {
         let npc_id = npc::npc_id_of(world, witness);
         if let Some(npc_id) = npc_id {
@@ -316,7 +351,9 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
             .objects
             .get_component::<crate::model::npc::NpcAi>(&witness)
             .is_some_and(|ai| ai.intention == crate::model::npc::NpcIntention::Attack)
-            && npc::npc_template(world, witness).is_some_and(|tpl| tpl.is_auto_attackable());
+            && npc::npc_template(world, witness).is_some_and(|tpl| tpl.is_auto_attackable())
+            // `npc.isAttackable() && !npc.isFakePlayer()`.
+            && !crate::game_loop::npc::fake_player::is_fake_player(world, witness);
         if skill.effect_point > 0 && fighting {
             let npc_target = world
                 .objects
@@ -326,45 +363,20 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
                 .iter()
                 .any(|&t| Some(t) == npc_target || t == witness);
             if relevant {
+                // A throwing `getHateRatio` leaves `callSkill`: the NPCs not
+                // yet visited see nothing.
+                let Some(ratio) = npc::hate_ratio(world, witness, player_object_id) else {
+                    break;
+                };
                 let level = npc::npc_template(world, witness).map_or(1, |tpl| tpl.level);
-                let hate = f64::from(skill.effect_point) * 150.0 / f64::from(level + 7);
+                let hate = f64::from(skill.effect_point) * 150.0 / f64::from(level + 7) * ratio;
                 crate::game_loop::npc::minions::add_hate(world, witness, player_object_id, hate);
             }
         }
     }
+    world.quest_skill_see_targets.clear();
 
-    // `EffectScope.SELF` — a separate `applyEffects(caster, caster, …)` after
-    // the target loop, so a skill can buff its caster while debuffing its
-    // target (Blinding Blow 321, Critical Blow 409, Vengeance 368, …). The
-    // parser used to read only `<effects>`, so none of these landed.
-    if !skill.self_effects.is_empty() {
-        let self_skill = Skill {
-            self_continuous: false,
-            effects: skill.self_effects.clone(),
-            ..skill.clone()
-        };
-        apply_skill_effects(world, player_object_id, player_object_id, &self_skill);
-    }
-
-    // Java `OnCreatureSkillFinishCast` — the event `TriggerSkillByMagicType`
-    // listens on. Fired once per cast, after the effects have landed, and
-    // resolved against the cast's own target (Dance of Shadows' Cancel Shadow
-    // Move is what ends the dance's stealth the moment you act).
-    crate::game_loop::skills::effects::fire_magic_type_triggers(
-        world,
-        player_object_id,
-        first_affected.unwrap_or(cast.target_object_id),
-        skill.magic_type,
-    );
-    // The augment-option procs Java fires from `SkillCaster` alongside it:
-    // `MAGIC` on a magic cast, `ATTACK` on a physical one, nothing on a static
-    // skill.
-    crate::game_loop::skills::effects::fire_option_cast_triggers(
-        world,
-        player_object_id,
-        first_affected.unwrap_or(cast.target_object_id),
-        skill.magic_type,
-    );
+    finish_activation(world, player_object_id, &skill);
 
     // Attack stance is caster-scoped, so it fires once per cast rather than
     // per affected target.
@@ -376,6 +388,16 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
         // `is_bad()` is the whole gate.
         crate::game_loop::combat::refresh_attack_stance(world, player_object_id);
     }
+
+    // `finishSkill`: "On each repeat recharge shots before cast" — the next
+    // cast's shot is charged here, as this one ends.
+    crate::game_loop::combat::charged::recharge_shots(
+        world,
+        player_object_id,
+        skill.use_soul_shot(),
+        skill.use_spirit_shot(),
+        false,
+    );
 
     // Hold the cast slot for the cool phase (`stopCasting(false)` after
     // `_coolTime`), freeing inline when there's nothing to wait out.
@@ -391,6 +413,125 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
             },
         );
     }
+}
+
+/// `SkillCaster.callSkill`'s per-target body: the initial-checks loop, then
+/// `activateSkill` with the PvP/hate consequences per target.
+pub(crate) fn call_skill_on_targets(
+    world: &mut World,
+    caster_oid: i32,
+    affected: Vec<i32>,
+    skill: &Skill,
+) {
+    // `callSkill`'s initial-checks loop, ahead of `activateSkill`: the
+    // augment-option procs, `MAGIC` on a magic cast and `ATTACK` on a physical
+    // one, rolled per affected target.
+    for &target_oid in &affected {
+        crate::game_loop::skills::effects::fire_option_cast_triggers(
+            world,
+            caster_oid,
+            target_oid,
+            skill.magic_type,
+        );
+    }
+
+    // `activateSkill`'s first line.
+    if world
+        .objects
+        .has_component::<crate::model::Player>(&caster_oid)
+        && !skill.is_continuous
+        && !skill.is_debuff
+        && skill.operate_type != crate::model::skill::target::OperateType::Passive
+    {
+        world.objects.add_components(
+            &caster_oid,
+            crate::model::components::skills::LastSkillUsed(skill.id),
+        );
+    }
+
+    let targets = affected.clone();
+    for target_oid in affected {
+        // Each target is re-checked: an AoE's effects on an early target can
+        // kill or despawn a later one (Java re-resolves through the world too).
+        if target_state(world, target_oid).is_none() {
+            continue;
+        }
+        activate_on_target(world, caster_oid, target_oid, skill);
+        // The hate/PvP consequences are unconditional: the caster still *cast*
+        // a bad skill at this target, reflected or not.
+        apply_cast_consequences(world, caster_oid, target_oid, skill);
+    }
+    super::consequences::flag_on_raid_or_champion(world, caster_oid, &targets, skill);
+}
+
+/// One target's leg of `Skill.activateSkill` — shared by a finished cast and a
+/// trigger cast (`SkillCaster.triggerCast`).
+pub(crate) fn activate_on_target(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+) {
+    // `Skill.applyEffects`' reflection branch: a debuff can be bounced back
+    // onto its own caster by the target's `ReflectSkill` chance.
+    if calc_buff_debuff_reflection(world, target_oid, skill) {
+        // Java swaps the roles — `applyEffects(target, caster, …)` — so the
+        // debuff lands on the caster with the target as effector.
+        // `applyEffects(skillTarget, caster, false, 0)`: not instant, so the
+        // bounced buff lands without its start message.
+        crate::game_loop::skills::effects::apply_skill_effects_timed(
+            world, target_oid, caster_oid, skill, None, true,
+        );
+    } else {
+        apply_skill_effects(world, caster_oid, target_oid, skill);
+    }
+    // `EffectScope.PVE`/`PVP` — applied to the same target as GENERAL, but
+    // only for the matching matchup:
+    //   playable → attackable  ⇒ PVE
+    //   playable → playable    ⇒ PVP
+    //   otherwise              ⇒ neither
+    if let Some(extra) = matchup_effects(world, caster_oid, target_oid, skill)
+        && !extra.is_empty()
+    {
+        let scoped = Skill {
+            self_continuous: false,
+            effects: extra,
+            ..skill.clone()
+        };
+        apply_skill_effects(world, caster_oid, target_oid, &scoped);
+    }
+}
+
+/// `Skill.activateSkill(caster, targets)`: each target's effects, then the
+/// caster's own.
+pub(crate) fn activate_skill(world: &mut World, caster_oid: i32, targets: &[i32], skill: &Skill) {
+    for &t in targets {
+        activate_on_target(world, caster_oid, t, skill);
+    }
+    finish_activation(world, caster_oid, skill);
+}
+
+/// `Skill.activateSkill`'s tail after the target loop: the self effects,
+/// then the shot the skill rode on is spent.
+pub(crate) fn finish_activation(world: &mut World, caster_oid: i32, skill: &Skill) {
+    apply_self_effects(world, caster_oid, skill);
+    crate::game_loop::combat::charged::uncharge_skill_shots(world, caster_oid, skill);
+}
+
+/// `Skill.activateSkill`'s `EffectScope.SELF` — a separate
+/// `applyEffects(caster, caster, …)` after the target loop, so a skill can buff
+/// its caster while debuffing its target (Blinding Blow 321, Critical Blow 409,
+/// Vengeance 368, …).
+pub(crate) fn apply_self_effects(world: &mut World, caster_oid: i32, skill: &Skill) {
+    if skill.self_effects.is_empty() {
+        return;
+    }
+    let self_skill = Skill {
+        self_continuous: false,
+        effects: skill.self_effects.clone(),
+        ..skill.clone()
+    };
+    apply_skill_effects(world, caster_oid, caster_oid, &self_skill);
 }
 
 /// `SkillCaster.run`'s terminal `stopCasting(false)` — the cool phase ended.
@@ -413,6 +554,9 @@ pub(crate) fn handle_cast_end(world: &mut World, player_object_id: i32, cast_seq
     // `EVT_FINISH_CASTING` → script `onSpellFinished`, for NPC casters a
     // script registered (the Primeval Isle Tyrannosaurus's berserk chains).
     let npc_id = npc::npc_id_of(world, player_object_id);
+    if npc_id.is_some() {
+        crate::game_loop::npc::ai::refresh_attack_timeout(world, player_object_id);
+    }
     if let Some(npc_id) = npc_id {
         crate::game_loop::quests::notify_spell_finished(
             world,
@@ -477,16 +621,14 @@ fn resume_action_after_cast(
         NextAction::Attack => {
             crate::game_loop::combat::resume_attack_intent(world, caster_oid, target_oid);
         }
-        // SKIP(off-chronicle): Java re-queues the same skill through the AI
+        // SKIP(unreachable): Java re-queues the same skill through the AI
         // intention queue (`AI_INTENTION_CAST`), which this port does not
         // have — and re-casting inline would loop rather than repeat.
         //
-        // It stays inert because nothing on this dist can reach it: exactly 11
-        // skills declare `<nextAction>CAST` (11011-11016, 15482-15484,
-        // 16355-16356, 19314 — Elemental Spike and friends), every one of them
-        // off-chronicle, and none appears in a skill tree or an NPC skill
-        // list. Building an intention queue for a branch no skill can enter
-        // would be scaffolding, not parity.
+        // It stays inert because nothing on this dist can reach it: every one
+        // of the Essence datapack's 250 `<nextAction>` is `ATTACK` (censused
+        // 2026-11-09). Building an intention queue for a branch no skill can
+        // enter would be scaffolding, not parity.
         NextAction::Cast | NextAction::None => {}
     }
 }

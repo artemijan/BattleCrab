@@ -14,6 +14,10 @@ pub(crate) fn send_to_client(world: &World, client_id: u32, packet: Vec<u8>) {
     if let Some(&opcode) = packet.first() {
         crate::game_loop::client::dispatch::log_server_packet(world, opcode);
     }
+    // `AbstractHtmlPacket.runImpl`: an html window records its actions.
+    crate::game_loop::client::html_actions::on_sent(world, client_id, &packet);
+    // `CreatureSay.runImpl`: the line is passed to the receiver's snoopers.
+    crate::game_loop::social::chat::relay_to_snoopers(world, client_id, &packet);
     if let Some(cs) = world.clients.get(&client_id) {
         cs.send(packet);
     }
@@ -76,21 +80,78 @@ pub(crate) fn send_sm_bare_to_player(world: &World, player_object_id: i32, messa
 
 /// Java `Player.sendMessage(String)` — free text delivered as the `$s1` system
 /// message, the only way the client renders an arbitrary string as a message
-/// line.
+/// line. The text goes through [`localised_message`] first.
 pub(crate) fn send_message(world: &World, client_id: u32, text: &str) {
     send_sm_to_client(
         world,
         client_id,
         server_packets::sm_ids::S1_TEXT,
-        &[server_packets::SmParam::Text(text.to_string())],
+        &[server_packets::SmParam::Text(
+            match world.player_oid(client_id) {
+                Some(oid) => localised_message(world, oid, text),
+                None => text.to_string(),
+            },
+        )],
     );
+}
+
+/// `Player.sendSysMessage`: with `GMStartupBuilderHide` a `SYS` line on
+/// general chat, otherwise an ordinary message. Both localised.
+pub(crate) fn send_sys_message(world: &World, client_id: u32, text: &str) {
+    if world.cfg.general.gm_startup_builder_hide {
+        let text = match world.player_oid(client_id) {
+            Some(oid) => localised_message(world, oid, text),
+            None => text.to_string(),
+        };
+        send_to_client(
+            world,
+            client_id,
+            server_packets::creature_say(
+                0,
+                crate::enums::ChatType::General,
+                "SYS",
+                &text,
+                None,
+                None,
+            ),
+        );
+    } else {
+        send_message(world, client_id, text);
+    }
+}
+
+/// `SendMessageLocalisationData.getLocalisation(player, message)`: with
+/// `MultiLangEnable`, the player's `SendMessageLocalisation` entry for
+/// `text` (any language, `en` too). Every `sendMessage` text goes through it.
+pub(crate) fn localised_message(world: &World, oid: i32, text: &str) -> String {
+    if !world.cfg.multilingual.enable {
+        return text.to_string();
+    }
+    let lang = world
+        .objects
+        .get_component::<crate::model::Player>(&oid)
+        .and_then(|p| p.lang.as_deref());
+    world.localisations.send_message(lang, text)
+}
+
+/// [`send_message`] to a player by object id; nothing when they are offline.
+pub(crate) fn send_message_to_player(world: &World, player_object_id: i32, text: &str) {
+    if let Some(client) = super::client_for_player(world, player_object_id) {
+        send_message(world, client, text);
+    }
 }
 
 /// Java `Broadcast.toAllOnlinePlayers(text, false)` — a yellow announcement
 /// line to every player in the world.
 pub(crate) fn announce_to_all_online(world: &World, text: &str) {
-    let packet =
-        server_packets::creature_say(0, crate::enums::ChatType::Announcement, "", text, None);
+    let packet = server_packets::creature_say(
+        0,
+        crate::enums::ChatType::Announcement,
+        "",
+        text,
+        None,
+        None,
+    );
     world.broadcast_to_all_online(&packet);
 }
 
@@ -98,9 +159,57 @@ pub(crate) fn announce_to_all_online(world: &World, text: &str) {
 /// any transiently-granted clan skills (Java `sendSkillList`). `None` when the
 /// object carries no skill book (not a live player). The single funnel every
 /// `SkillList` resend goes through, so clan skills never fall off the list.
-pub(crate) fn skill_list_packet(world: &World, object_id: i32) -> Option<Vec<u8>> {
-    use crate::model::components::skills::{ClanSkills, OptionSkills, SkillBook, SkillEnchants};
+/// The skills a transformed player's form granted, or `None` when the player is not
+/// transformed or the form grants none (`isTransformed() && !_transformSkills.isEmpty()`).
+fn transform_skill_ids(world: &World, object_id: i32) -> Option<Vec<i32>> {
+    let p = world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)?;
+    if p.transform_id == 0 {
+        return None;
+    }
+    let own: Vec<i32> = world
+        .data
+        .transforms
+        .get(p.transform_id)?
+        .template(p.is_female)
+        .skills
+        .iter()
+        .map(|&(id, _)| id)
+        .collect();
+    (!own.is_empty()).then_some(own)
+}
+
+pub(crate) fn skill_list_packet(
+    world: &World,
+    object_id: i32,
+    last_learned_skill_id: i32,
+) -> Option<Vec<u8>> {
+    use crate::model::components::skills::{
+        ClanSkills, OptionSkills, ReplacedSkills, SkillBook, SkillEnchants,
+    };
     let book = world.objects.get_component::<SkillBook>(&object_id)?;
+    // `Player.getSkillList`: while transformed into a form that grants skills, only
+    // the passive skills (`allowOnTransform`) and the form's own are listed.
+    let filtered;
+    let book = match transform_skill_ids(world, object_id) {
+        Some(own) => {
+            filtered = SkillBook(
+                book.0
+                    .iter()
+                    .filter(|&(&id, &level)| {
+                        own.contains(&id)
+                            || world.data.skill_data.get(id, level % 100).is_some_and(|s| {
+                                s.operate_type == crate::model::skill::target::OperateType::Passive
+                            })
+                    })
+                    .map(|(&id, &level)| (id, level))
+                    .collect(),
+            );
+            &filtered
+        }
+        None => book,
+    };
     let empty = ClanSkills::default();
     let clan = world
         .objects
@@ -116,45 +225,62 @@ pub(crate) fn skill_list_packet(world: &World, object_id: i32) -> Option<Vec<u8>
         .objects
         .get_component::<SkillEnchants>(&object_id)
         .unwrap_or(&no_enchants);
+    let no_replacements = ReplacedSkills::default();
+    let replaced = world
+        .objects
+        .get_component::<ReplacedSkills>(&object_id)
+        .unwrap_or(&no_replacements);
+    let clan_negative = world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .and_then(|p| world.clans.get(&p.clan_id))
+        .is_some_and(|c| c.reputation_score < 0);
     Some(crate::network::enter_world::skill_list(
         book,
         enchants,
         clan,
         options,
+        replaced,
+        clan_negative,
+        last_learned_skill_id,
         &world.data,
     ))
 }
 
-/// Send a fresh `EtcStatusUpdate` to one player, built from their current state
-/// (expertise grade penalties + silence/message-refusal), mirroring Java's
-/// `sendPacket(new EtcStatusUpdate(this))` which reads it all off the player.
-/// This is what redraws the grade-penalty and chat-block icons.
-pub(crate) fn send_etc_status_update(world: &World, client_id: u32, object_id: i32) {
+/// Java `EtcStatusUpdate._mask` bit 0x01: `getMessageRefusal() ||
+/// isChatBanned() || isSilenceMode()` — the chat-block icon.
+pub(crate) fn chat_block_icon(world: &World, object_id: i32) -> bool {
     use crate::model::components::player::AdminFlags;
-    use crate::model::components::stats::ExpertisePenalty;
-    let ep = world
-        .objects
-        .get_component::<ExpertisePenalty>(&object_id)
-        .copied()
-        .unwrap_or_default();
-    // Java `EtcStatusUpdate._mask` bit 0x01 = message-refusal OR chat-ban OR
-    // silence; the chat-block icon is the union.
-    let silence = world
-        .objects
-        .get_component::<AdminFlags>(&object_id)
-        .is_some_and(|f| f.silence)
-        || crate::game_loop::moderation::punishment::is_chat_banned(world, object_id);
-    let charges = world
+    world
         .objects
         .get_component::<Player>(&object_id)
-        .map_or(0, |p| p.charges);
+        .is_some_and(|p| p.message_refusal)
+        || crate::game_loop::moderation::punishment::is_chat_banned(world, object_id)
+        || world
+            .objects
+            .get_component::<AdminFlags>(&object_id)
+            .is_some_and(|f| f.silence)
+}
+
+/// Send a fresh `EtcStatusUpdate` to one player, built from their current state
+/// (weight penalty + silence/message-refusal), mirroring Java's
+/// `sendPacket(new EtcStatusUpdate(this))` which reads it all off the player.
+/// This is what redraws the chat-block icon.
+pub(crate) fn send_etc_status_update(world: &World, client_id: u32, object_id: i32) {
+    let silence = chat_block_icon(world, object_id);
+    let (charges, souls) = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .map_or((0, (0, 0)), |p| {
+            (p.charges, (p.light_souls, p.shadow_souls))
+        });
     let wp = world
         .objects
         .get_component::<model::components::stats::WeightPenalty>(&object_id)
         .map_or(0, |w| w.level);
     if let Some(cs) = world.clients.get(&client_id) {
         cs.send(crate::network::enter_world::etc_status_update(
-            charges, wp, ep.weapon, ep.armor, silence,
+            charges, souls, wp, silence,
         ));
     }
 }

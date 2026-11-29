@@ -79,8 +79,16 @@ pub(crate) fn send_npc_info(
     let replacements: Vec<(&str, String)> = vec![
         ("objid", npc_object_id.to_string()),
         // Java prints the runtime class simple name; the template `type` *is*
-        // that class name (`Monster`, `Folk`, …).
-        ("class", t.type_name.clone()),
+        // that class name (`Monster`, `Folk`, …), after `Fake Player - ` for
+        // a fake player.
+        (
+            "class",
+            if t.fake_player.is_some() {
+                format!("Fake Player - {}", t.type_name)
+            } else {
+                t.type_name.clone()
+            },
+        ),
         ("race", race_name(t).to_string()),
         ("id", t.id.to_string()),
         ("tmplid", t.id.to_string()),
@@ -159,7 +167,7 @@ pub(crate) fn send_npc_info(
         // on the `Npc` component itself, so the `spawn == null` fallback branch
         // is unreachable.
         ("chaseRange", npc.chase_range.to_string()),
-        ("route", route_row(world, t.id)),
+        ("route", route_row(world, npc_object_id)),
     ];
 
     let mut replacements = replacements;
@@ -229,10 +237,15 @@ fn respawn_text(npc: &Npc) -> String {
     format!("{} sec", npc.respawn_secs)
 }
 
-/// `WalkingManager.getRouteName(npc)` — the patrol route row, or nothing.
-fn route_row(world: &World, npc_id: i32) -> String {
-    match world.data.routes.route_for_npc(npc_id) {
-        Some((_, route)) => format!(
+/// `WalkingManager.getRouteName(npc)` — the route this NPC is walking (its
+/// `_activeRoutes` entry, here the `WalkState`), or nothing.
+fn route_row(world: &World, npc_object_id: i32) -> String {
+    let route = world
+        .objects
+        .get_component::<crate::game_loop::npc::walkers::WalkState>(&npc_object_id)
+        .and_then(|w| world.data.routes.get(w.route_idx));
+    match route {
+        Some(route) => format!(
             "<tr><td><table width=270 border=0><tr><td width=100><font color=LEVEL>Route:</font>\
              </td><td align=right width=170>{}</td></tr></table></td></tr>",
             route.name
@@ -354,5 +367,11 @@ fn race_name(t: &NpcTemplate) -> &'static str {
         Race::SiegeWeapon => "SIEGE_WEAPON",
         Race::Undead => "UNDEAD",
         Race::Friend => "FRIEND",
+        Race::Unk26 => "UNK_26",
+        Race::Unk27 => "UNK_27",
+        Race::Unk28 => "UNK_28",
+        Race::Unk29 => "UNK_29",
+        Race::Sylph => "SYLPH",
+        Race::HighElf => "HIGH_ELF",
     }
 }

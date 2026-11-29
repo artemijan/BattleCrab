@@ -162,6 +162,38 @@ pub(crate) async fn load_residence_functions(db: &DatabaseConnection) -> Vec<Res
         })
         .collect()
 }
+/// `FortManager.loadInstances` → `Fort.load`: every `fort` row.
+pub(crate) async fn load_forts(db: &DatabaseConnection) -> Vec<crate::model::fort::Fort> {
+    // `fortsiege_clans` in primary-key order, as InnoDB hands it back.
+    let rows = entity::fortsiege_clans::Entity::find()
+        .order_by_asc(entity::fortsiege_clans::Column::FortId)
+        .order_by_asc(entity::fortsiege_clans::Column::ClanId)
+        .all(db)
+        .await
+        .unwrap_or_default();
+    entity::fort::Entity::find()
+        .order_by_asc(entity::fort::Column::Id)
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| crate::model::fort::Fort {
+            id: r.id,
+            name: r.name,
+            owner_clan_id: r.owner.max(0),
+            siege_date: r.siege_date,
+            last_owned_time: r.last_owned_time,
+            fort_type: r.fort_type,
+            registered: rows
+                .iter()
+                .filter(|c| c.fort_id == r.id)
+                .map(|c| c.clan_id)
+                .collect(),
+            ..Default::default()
+        })
+        .collect()
+}
+
 pub(crate) async fn load_castles(db: &DatabaseConnection) -> Vec<crate::model::castle::Castle> {
     entity::castle::Entity::find()
         .order_by_asc(entity::castle::Column::Id)
@@ -182,6 +214,7 @@ pub(crate) async fn load_castles(db: &DatabaseConnection) -> Vec<crate::model::c
             siege_time_registration_end: r.reg_time_end,
             siege_date: r.siege_date,
             treasury: r.treasury,
+            temp_treasury: r.dynamic_treasury,
         })
         .collect()
 }

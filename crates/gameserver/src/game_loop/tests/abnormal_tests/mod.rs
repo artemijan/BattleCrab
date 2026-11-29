@@ -3,7 +3,9 @@
 
 mod block_actions;
 mod conditional;
+mod damage_breaks;
 mod gates;
+mod icons;
 mod lifecycle;
 mod mastery;
 mod pvp;
@@ -73,6 +75,10 @@ fn cc_skill(id: i32, effect: SkillEffect, abnormal: &str) -> Skill {
         activate_rate: -1,
         lvl_bonus_rate: 0,
         over_hit: false,
+        light_soul_max_consume: 0,
+        shadow_soul_max_consume: 0,
+        is_triggered_skill: false,
+        charge_consume_count: 0,
         abnormal_visuals: Vec::new(),
         toggle_group_id: 0,
         affect_scope: AffectScope::Single,
@@ -82,6 +88,9 @@ fn cc_skill(id: i32, effect: SkillEffect, abnormal: &str) -> Skill {
         can_be_dispelled: true,
         is_debuff: true,
         stay_after_death: false,
+        irreplaceable_buff: false,
+        subordination_abnormal_type: "NONE".to_owned(),
+        abnormal_instant: false,
         effects: vec![effect],
         ..Default::default()
     }
@@ -117,6 +126,7 @@ const MUTE_ID: i32 = 9310;
 const PMUTE_ID: i32 = 9311;
 
 const DBLOCK_ID: i32 = 9312;
+const ASHIELD_ID: i32 = 9330;
 
 const CBLOCK_ID: i32 = 9313;
 
@@ -139,6 +149,11 @@ fn cc2_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
         DBLOCK_ID,
         SkillEffect::DebuffBlock,
         "DEBUFF_BLOCK",
+    ));
+    world.data.skill_data.insert_for_test(cc_skill(
+        ASHIELD_ID,
+        SkillEffect::AbnormalShield { times: 2 },
+        "NONE",
     ));
     world.data.skill_data.insert_for_test(cc_skill(
         CBLOCK_ID,

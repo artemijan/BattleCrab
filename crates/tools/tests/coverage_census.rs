@@ -61,11 +61,27 @@ fn affected(map: &GapMap, scope: &BTreeSet<i32>) -> BTreeSet<i32> {
 }
 
 /// `<effect>` names with at least one **learnable** skill behind them —
-/// the work list, worst first. Category totals: 121 name(s), 9 learnable
-/// skill(s) affected, 876 reachable — the live figures the tuple below
-/// asserts. (This header had drifted to 143/10/1167, the totals from before
-/// the S6 and S9 passes; it is a comment, so nothing failed when it went
-/// stale.)
+/// the work list, worst first. Category totals: 35 name(s), 0 learnable
+/// skill(s) affected, 167 reachable — the live figures the tuple below
+/// asserts.
+///
+/// **Re-denominated on the Essence datapack (E7).** 1369 learnable ids and
+/// 4360 reachable, against Interlude's 758 and 10704. E7 opened at 148 names
+/// over 322 learnable skills; the effect batches took it to 70 names over 18,
+/// and the closing pass to 65: `CraftRate`, `CraftingCritical` and
+/// `NewHennaSlot` gained their stats and readers, `HairAccessorySet` its
+/// toggle, and `AddTeleportBookmarkSlot` parses empty (an instant on a
+/// passive, which Java never runs). What is left is recorded in
+/// `skill_data::RECORDED_OUT_OF_SCOPE`: `ElixirUsageLimit` waited on the E9
+/// stat points (ported with the `Elixir` handler in E13.1a) and
+/// `MagicLampExpRate` on the E11 magic lamp. 64 with
+/// `CheapShot` (the ammunition batch), whose carriers are neither learnable
+/// nor reachable; 61 once Combat Power took `TriggerSkillByCombatPower` and
+/// `CombatPower` off; 60 with the teleport window's
+/// `TeleportToTeleportLocation` (E9). The E11 magic lamp has since taken
+/// `MagicLampExpRate` off the recorded list.
+///
+/// The Interlude history below is kept as it was written.
 ///
 /// 216 → 214 at G34 S2: `PhysicalAbnormalResist`/`MagicalAbnormalResist`
 /// joined `EFFECT_REGISTRY` once `Formulas.getAbnormalResist` had a
@@ -87,7 +103,7 @@ fn affected(map: &GapMap, scope: &BTreeSet<i32>) -> BTreeSet<i32> {
 /// `TransferDamageToSummon`, `CounterPhysicalSkill`, `SkillEvasion`,
 /// `SkillTurning`.
 /// → 188 at sub-slice 5: `EnlargeAbnormalSlot` (the buff-slot cap) and
-/// `DispelBySlotMyself` (which spares an `irreplacableBuff`).
+/// `DispelBySlotMyself` (which spares an `irreplaceableBuff`).
 /// → 185 at sub-slice 6: `SkillMastery` + `SkillMasteryRate` (the
 /// cooldown-collapse proc) and `Lucky` (empty in Java; the buff's presence
 /// is the mechanic).
@@ -182,23 +198,29 @@ fn affected(map: &GapMap, scope: &BTreeSet<i32>) -> BTreeSet<i32> {
 /// of Escape: Clan Hall/Castle and their blessed twins — but `FORTRESS` still
 /// drops on purpose. There is no fortress system to teleport to, and letting
 /// it fall back to town would hide that behind a plausible-looking result.
-const EFFECTS: &[(&str, usize)] = &[("StatUp", 9)];
+const EFFECTS: &[(&str, usize)] = &[];
 
 /// `<effect-scope>` names with at least one **learnable** skill behind them —
-/// the work list, worst first. Category totals: 5 name(s), 1 learnable
-/// skill(s) affected, 10 reachable.
+/// the work list, worst first. Category totals: 0 name(s), 0 learnable
+/// skill(s) affected, 0 reachable. `startEffects` (E10.6c, the flag's
+/// `TakeFortStart`) took 4 → 2 names, reachable 3 → 1; E13.1d closed the last
+/// two, `petEffects/MaxHp|MaxMp` (Einhasad's Pendant), by dropping
+/// `<petEffects>` as Java does — it is no `EffectScope`, so Java's parser
+/// never builds its effects.
 const EFFECT_SCOPES: &[(&str, usize)] = &[];
 
 /// `<condition>` names with at least one **learnable** skill behind them —
-/// the work list, worst first. Category totals: 1 name(s), 1 learnable
-/// skill(s) affected, 1 reachable.
+/// the work list, worst first. Category totals: 0 name(s), 0 learnable
+/// skill(s) affected, 0 reachable. `CanTakeFort` went with E10.6c, the orc
+/// fortress capture, reachable 3 → 1; E13.1d ported the last two,
+/// `TargetNotAffectedBySkill` and `OpSweeper`.
 ///
-/// **G34 S1 took this from 111 names / 215 learnable skills down to this.**
-/// The single learnable hold-out is `OpSweeper`, left out on purpose: Java's
-/// version re-runs the skill's whole affect-scope sweep and asks each corpse
-/// about spoil ownership, corpse age and the sweeper's free inventory — all
-/// of which `effects::sweep` already does at *apply* time with the right
-/// per-corpse messages. Gating the cast on it too would double every one.
+/// **G34 S1 took this from 111 names / 215 learnable skills down to one.**
+/// That one, `OpSweeper`, had been left out on purpose: the apply-time sweep
+/// sent the refusal lines itself. Java's `Sweeper` effect is silent, though,
+/// and its cast condition is what speaks (each line, then "cannot be used due
+/// to unsuitable terms"), so E13.1d ported the condition and silenced the
+/// effect instead.
 ///
 /// 60 → 55 names at row 18: `CanSummonPet` (the collar gate, a different
 /// chain from `CanSummon`'s servitor one), `OpMainjob`, `CannotUseInTransform`,
@@ -211,7 +233,7 @@ const EFFECT_SCOPES: &[(&str, usize)] = &[];
 /// `OpCompanion` (Blessed Scroll of Resurrection (Pet)), `OpAlignment` (the
 /// race-village scrolls) and `OpSkill` (the Ancient Books). Reachable
 /// 916 → 734.
-const CONDITIONS: &[(&str, usize)] = &[("conditions/OpSweeper", 1)];
+const CONDITIONS: &[(&str, usize)] = &[];
 
 /// `<targetType>` names with at least one **learnable** skill behind them —
 /// the work list, worst first. Category totals: 0 name(s), 0 learnable
@@ -257,12 +279,12 @@ fn datapack_skill_coverage_census() {
     // so a change here explains changes everywhere else.
     assert_eq!(
         learn.len(),
-        758,
-        "learnable skill ids in data/skillTrees/** — the ranking denominator"
+        1369,
+        "learnable skill ids in data/stats/players/skillTrees/** — the ranking denominator"
     );
     assert_eq!(
         reach.len(),
-        10704,
+        4360,
         "skill ids the datapack references at all (learnable + npc + item + pet)"
     );
 
@@ -270,10 +292,29 @@ fn datapack_skill_coverage_census() {
         // `CallPc` is now handled on **both** halves — the monster drag
         // (Porta 20213 / skill 4161) and the player prompt (Summon Friend
         // 1403 and its siblings) — so counting it as handled no longer
-        // overstates anything. It did until 2026-08-06.
-        ("effect", &gaps.effects, EFFECTS, 121, 9, 876),
-        ("effect-scope", &gaps.effect_scopes, EFFECT_SCOPES, 2, 0, 1),
-        ("condition", &gaps.conditions, CONDITIONS, 1, 1, 1),
+        // overstates anything. It did until 2026-08-06. `ModifyCraftPoints`
+        // (E10.3, random craft) took 55 → 54 names, reachable 215 → 203;
+        // `TakeFort` (E10.6c) reachable 203 → 201; `VipUp` (E11.4, the six
+        // VIP Gain Scrolls) 54 → 53 names, reachable 201 → 195;
+        // `MagicLampExpRate` and `ModifyMagicLampPoints` (E11.5) 53 → 51
+        // names, learnable 2 → 1, reachable 195 → 185. E13.1a's stat
+        // effects (the potion bonuses, `LimitMp`, the drop/fishing/world-chat
+        // bonuses, the doAttack multipliers, `ElixirUsageLimit` and five
+        // more) took 51 → 35 names, learnable 1 → 0, reachable 185 → 167; E13.1b's
+        // eight instant rewards (exp/SP, pet XP, clan reputation, PK, Sayha's
+        // Grace, instance reset) took 35 → 27, reachable 167 → 95; E13.1c-1's
+        // damage effects (RealDamage, ReduceDamage, DamOverTimePercent,
+        // MagicalDamageByAbnormal, PhysicalDamageByTargets) 27 → 22, 95 → 94;
+        // E13.1c-2's skill-control effects (BlockSkill, DisableSkill,
+        // ResistSkill, Synergy, CallSkillOnEnemyDeath, SkillTurningOverTime,
+        // HpCpHeal, ModifyVital, TransferHate) 22 → 13, 94 → 89; E13.1c-3's
+        // last combat effects (AttackAttributeAdd, StatBonusSkillCritical,
+        // the two Exceeding*AttackSpeed, Disarmor, DamageEnabledByClass,
+        // ConvertItem, Compelling, BlinkSwap) 13 → 4, 89 → 86; E13.1d's
+        // agathions, `Ride` and `TakeCastleStart` 4 → 0, 86 → 0.
+        ("effect", &gaps.effects, EFFECTS, 0, 0, 0),
+        ("effect-scope", &gaps.effect_scopes, EFFECT_SCOPES, 0, 0, 0),
+        ("condition", &gaps.conditions, CONDITIONS, 0, 0, 0),
         ("targetType", &gaps.target_types, TARGET_TYPES, 0, 0, 0),
         ("affectScope", &gaps.affect_scopes, AFFECT_SCOPES, 0, 0, 0),
         (
@@ -464,15 +505,18 @@ fn deferral_markers_match_the_recorded_inventory() {
     // and each was confirmed against the datapack before being written down.
     // `armor-sets` was the one that mattered and is now closed — `ArmorSetData`
     // is ported (`data::armor_set_data` + `game_loop::armor_sets`).
-    // Every gap the bare-marker triage recorded has since been closed, so the
-    // only entry left is one deduplication turned up. A new `TODO(<tag>)` fails
-    // this test until it is listed.
+    // Every gap the bare-marker triage recorded has since been closed. A new
+    // `TODO(<tag>)` fails this test until it is listed. (`antharas-cc`, the
+    // old lair's party-only entry gate, went with that fight in E12.4d1.)
     //
-    // `antharas-cc` was found by deduplication, not by a sweep: the entry gate's
-    // doc claimed the command channel outranked the party, while the body it
-    // documented only ever read `PartyRef` — byte-identical to sailren's
-    // honestly-party-only twin. The claim was prose, so nothing here saw it.
-    let expected: &[(&str, usize)] = &[("antharas-cc", 1)];
+    // `salvation` marks what the Classic Interlude → Salvation move left inert:
+    // a consumer whose Salvation datapack input is gone or reshaped, kept
+    // compiling until the milestone that ports or removes it (docs/PLAN_SALVATION.md).
+    //
+    // `essence` marks what the Salvation → Essence move left on the Salvation
+    // behaviour over Essence data, until the milestone that ports it
+    // (docs/PLAN_ESSENCE.md).
+    let expected: &[(&str, usize)] = &[("salvation", 1)];
     let actual: Vec<(String, usize)> = counts.into_iter().collect();
     let expected: Vec<(String, usize)> = expected
         .iter()

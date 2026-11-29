@@ -5,10 +5,8 @@
 //!
 //! First resident: **Toma** (`ai/areas/DwarvenVillage/Toma`). Java spawns him
 //! at one of three haunts and relocates him every 30 minutes
-//! (`RESPAWN_TOMA`); his chat window is `scripts::toma`. The three **Mammon**
-//! merchants (`ai/others/Mammons/*`) are the same shape and live here too.
+//! (`RESPAWN_TOMA`); his chat window is `scripts::toma`.
 
-use crate::game_loop::helpers::announce_to_all_online;
 use crate::game_loop::npc::despawn_npc_by_oid;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::space::position::pos_of;
@@ -33,13 +31,9 @@ const TOMA_RELOCATE_TICKS: u64 = 30 * 60 * 10;
 /// Boot: Toma is not in the spawn data — the script owns him entirely (Java
 /// ctor fires `RESPAWN_TOMA` immediately, then every 30 minutes). Eilhalder
 /// von Hellmann's day/night watch starts here too, treating boot as a
-/// transition so a night boot spawns him right away. The three Mammon
-/// merchants have the same "the ctor fires the beat once" shape.
+/// transition so a night boot spawns him right away.
 pub(crate) fn spawn_at_boot(world: &mut World) {
     relocate_toma(world);
-    for mammon in MAMMONS {
-        relocate_mammon(world, mammon.npc_id);
-    }
     let night = crate::game_loop::upkeep::game_time::is_night_at(commons::util::now_millis());
     // `ai/others/Spawns/DayNightSpawns.onSpawnActivate` — place the half of
     // every day/night template that matches the phase we booted into.
@@ -49,20 +43,6 @@ pub(crate) fn spawn_at_boot(world: &mut World) {
         world.tick + DAY_NIGHT_CHECK_TICKS,
         ScheduledTask::DayNightCheck { was_night: night },
     );
-    world
-        .scheduler
-        .schedule(world.tick + FOG_REFRESH_TICKS, ScheduledTask::FogRefresh);
-}
-
-/// Forge of the Gods: the 15 s escalation-counter reset (Java's repeating
-/// `"refresh"` quest timer).
-const FOG_REFRESH_TICKS: u64 = 150;
-
-pub(crate) fn handle_fog_refresh(world: &mut World) {
-    world.fog_kill_count = 0;
-    world
-        .scheduler
-        .schedule(world.tick + FOG_REFRESH_TICKS, ScheduledTask::FogRefresh);
 }
 
 /// The `RESPAWN_TOMA` beat: despawn the old Toma, spawn him at a random
@@ -96,99 +76,9 @@ pub fn find_by_npc_id(world: &mut World, npc_id: i32) -> Option<i32> {
     found
 }
 
-// ---------------------------------------------------------------------------
-// The Mammon merchants (`ai/others/Mammons/{Merchant,Blacksmith,Priest}`)
-// ---------------------------------------------------------------------------
-
-pub(crate) const MERCHANT_OF_MAMMON: i32 = 31113;
-pub(crate) const BLACKSMITH_OF_MAMMON: i32 = 31126;
-pub(crate) const PRIEST_OF_MAMMON: i32 = 33511;
-
-/// One Mammon: which NPC, where it may appear, and the announce line Java
-/// broadcasts (`"… has been spawned near the Town of X."`).
-struct Mammon {
-    npc_id: i32,
-    /// Java's `LOCATIONS` — `(x, y, z, heading)`.
-    locations: &'static [(i32, i32, i32, i32)],
-    /// The announce sentence with `{}` where the castle name goes. The Priest's
-    /// line says "in Town of", the other two "near the Town of" — Java's
-    /// wording differs per script, so keep all three verbatim.
-    announce: &'static str,
-}
-
-/// `TELEPORT_DELAY` (30 min) in ticks — the same beat for all three.
-const MAMMON_RELOCATE_TICKS: u64 = 30 * 60 * 10;
-
-const MAMMONS: &[Mammon] = &[
-    Mammon {
-        npc_id: MERCHANT_OF_MAMMON,
-        locations: &[
-            (-52172, 78884, -4741, 0),  // Devotion
-            (-41350, 209876, -5087, 0), // Sacrifice
-            (-21657, 77164, -5173, 0),  // Patriots
-            (45029, 123802, -5413, 0),  // Pilgrims
-            (83175, 208998, -5439, 0),  // Saints
-            (111337, 173804, -5439, 0), // Worship
-            (118343, 132578, -4831, 0), // Martyrdom
-            (172373, -17833, -4901, 0), // Disciple
-        ],
-        announce: "Merchant of Mammon has been spawned near the Town of {}.",
-    },
-    Mammon {
-        npc_id: BLACKSMITH_OF_MAMMON,
-        locations: &[
-            (-19360, 13278, -4901, 0),   // Dark Omens
-            (-53131, -250502, -7909, 0), // Heretic
-            (46303, 170091, -4981, 0),   // Branded
-            (-20485, -251008, -8165, 0), // Apostate
-            (12669, -248698, -9581, 0),  // Forbidden Path
-            (140519, 79464, -5429, 0),   // Witch
-        ],
-        announce: "Blacksmith of Mammon has been spawned near the Town of {}.",
-    },
-    Mammon {
-        npc_id: PRIEST_OF_MAMMON,
-        locations: &[
-            (146882, 29665, -2264, 0),     // Aden
-            (81284, 150155, -3528, 891),   // Giran
-            (42784, -41236, -2192, 37972), // Rune
-        ],
-        announce: "Priest of Mammon has been spawned in Town of {}.",
-    },
-];
-
-/// The `RESPAWN_*` beat (Java `onEvent`): delete the copy this script placed —
-/// **not** whatever NPC of that id happens to be nearby, since the Priest also
-/// has static spawns — place a new one at a random haunt, announce it when
-/// `AnnounceMammonSpawn` is on, and re-arm 30 minutes out.
-///
-/// Java additionally passes a 30-minute despawn delay to `addSpawn`; that timer
-/// and this beat expire together, so the relocation is the despawn.
-pub(crate) fn relocate_mammon(world: &mut World, npc_id: i32) {
-    let Some(mammon) = MAMMONS.iter().find(|m| m.npc_id == npc_id) else {
-        return;
-    };
-    if let Some(oid) = world.mammon_spawns.remove(&npc_id) {
-        despawn_npc_by_oid(world, oid);
-    }
-    let (x, y, z, heading) = mammon.locations[world.roll(mammon.locations.len() as i32) as usize];
-    if let Some(oid) = crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, heading) {
-        world.mammon_spawns.insert(npc_id, oid);
-        if world.cfg.npc.announce_mammon_spawn {
-            let castle = nearest_castle_name(world, x, y, z);
-            announce_to_all_online(world, &mammon.announce.replace("{}", &castle));
-        }
-    }
-    world.scheduler.schedule(
-        world.tick + MAMMON_RELOCATE_TICKS,
-        ScheduledTask::MammonRelocate { npc_id },
-    );
-}
-
 /// `npc.getCastle().getName()` — the nearest castle by
-/// `CastleManager.findNearestCastle`. Java would NPE on a null castle; the
-/// castle list is loaded at boot and every Mammon haunt has one nearby, so an
-/// empty name only shows up in a test world with no castles.
+/// `CastleManager.findNearestCastle`. An empty name only shows up in a
+/// test world with no castles.
 fn nearest_castle_name(world: &World, x: i32, y: i32, z: i32) -> String {
     world
         .data
@@ -198,10 +88,6 @@ fn nearest_castle_name(world: &World, x: i32, y: i32, z: i32) -> String {
         .map(|c| c.name.clone())
         .unwrap_or_default()
 }
-
-// ---------------------------------------------------------------------------
-// The castle mass gatekeeper (`ai/others/CastleTeleporter`'s `MASS_TELEPORT`)
-// ---------------------------------------------------------------------------
 
 /// `NpcStringId.THE_DEFENDERS_OF_S1_CASTLE_WILL_BE_TELEPORTED_TO_THE_INNER_CASTLE`.
 const DEFENDERS_TELEPORTED_STRING_ID: i32 = 1_000_443;
@@ -246,11 +132,7 @@ pub(crate) fn handle_castle_mass_teleport(world: &mut World, npc_oid: i32) {
     // player in the gatekeeper's map region hears it, whether or not they can
     // see the NPC. Same bucket rule as the SHOUT chat path: two off-map
     // players share Java's `0` region.
-    let from_region = world
-        .data
-        .map_region
-        .region_at(x, y)
-        .map(|r| r.name.clone());
+    let from_region = world.data.map_region.loc_id_at(x, y);
     for cs in world.clients.values() {
         let ClientSession::InGame(s) = cs else {
             continue;
@@ -259,11 +141,7 @@ pub(crate) fn handle_castle_mass_teleport(world: &mut World, npc_oid: i32) {
             .objects
             .get_component::<crate::model::components::space::Position>(&s.player_object_id());
         let Some(p) = other_pos else { continue };
-        let other_region = world
-            .data
-            .map_region
-            .region_at(p.x, p.y)
-            .map(|r| r.name.clone());
+        let other_region = world.data.map_region.loc_id_at(p.x, p.y);
         if from_region == other_region {
             cs.send(say.clone());
         }
@@ -305,6 +183,8 @@ pub(crate) fn handle_day_night_check(world: &mut World, was_night: bool) {
         // `NightStatModify`'s global `OnDayNightChange` listener: re-pump every
         // bearer's night-gated stat and message the Shadow Sense holders.
         crate::game_loop::stats::night_stats::on_day_night_change(world, night);
+        // `GiranZoneEffect.onDayNightChange`.
+        crate::scripts::giran_zone_effect::on_day_night_change(world, night);
     }
     world.scheduler.schedule(
         world.tick + DAY_NIGHT_CHECK_TICKS,

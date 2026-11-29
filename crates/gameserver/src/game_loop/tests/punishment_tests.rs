@@ -12,6 +12,33 @@ use crate::model::components::space::Position;
 use crate::model::punishment as punishment_models;
 use crate::scheduler::ScheduledTask;
 
+/// CHARACTER/JAIL on `oid`, `minutes` from now, or forever at 0.
+fn jail(world: &mut World, oid: i32, minutes: i64) -> bool {
+    let expiration = if minutes > 0 {
+        commons::util::now_millis() + minutes * 60_000
+    } else {
+        0
+    };
+    punishment::start_punishment(
+        world,
+        oid.to_string(),
+        punishment_models::PunishmentAffect::Character,
+        punishment_models::PunishmentType::Jail,
+        expiration,
+        "r".into(),
+        "gm".into(),
+    )
+}
+
+fn unjail(world: &mut World, oid: i32) -> bool {
+    punishment::stop_punishment(
+        world,
+        &oid.to_string(),
+        punishment_models::PunishmentAffect::Character,
+        punishment_models::PunishmentType::Jail,
+    )
+}
+
 // Java `JailZone` locations.
 const JAIL_IN: (i32, i32) = (-114356, -249645);
 const JAIL_OUT: (i32, i32) = (17836, 170178);
@@ -37,6 +64,7 @@ fn add_jail_zone(world: &mut World) {
         name: "test_jail".into(),
         kind: ZoneKind::Jail,
         territory: Territory {
+            name: None,
             form: ZoneForm::Cuboid {
                 x1: JAIL_IN.0 - 2000,
                 x2: JAIL_IN.0 + 2000,
@@ -47,12 +75,16 @@ fn add_jail_zone(world: &mut World) {
             max_z: 0,
         },
         castle_id: 0,
+        fort_id: 0,
         clan_hall_id: 0,
         effect: None,
         damage: None,
         swamp: None,
         condition: None,
         mother_tree: None,
+        sayune_map_id: -1,
+        gate: crate::data::zone_data::ZoneGate::default(),
+        teleport: None,
     });
 }
 
@@ -72,7 +104,7 @@ fn jail_teleports_marks_and_persists() {
     let (mut world, _tx, mut db_rx, _link) = test_world();
     let _rx = ingame_player(&mut world, 1, 3001, 50_000, 50_000, -3000);
 
-    let applied = punishment::jail_character(&mut world, 3001, 0, "r".into(), "gm".into());
+    let applied = jail(&mut world, 3001, 0);
     assert!(applied);
 
     // Flag set, teleported into the prison.
@@ -99,31 +131,19 @@ fn jailing_an_already_jailed_player_is_rejected() {
     let (mut world, _tx, _rx, _link) = test_world();
     let _out = ingame_player(&mut world, 1, 3001, 50_000, 50_000, -3000);
 
-    assert!(punishment::jail_character(
-        &mut world,
-        3001,
-        0,
-        "r".into(),
-        "gm".into()
-    ));
+    assert!(jail(&mut world, 3001, 0));
     // Second jail on the same character → Java's "already affected" guard.
-    assert!(!punishment::jail_character(
-        &mut world,
-        3001,
-        0,
-        "r".into(),
-        "gm".into()
-    ));
+    assert!(!jail(&mut world, 3001, 0));
 }
 
 #[test]
 fn unjail_releases_teleports_out_and_deletes() {
     let (mut world, _tx, mut db_rx, _link) = test_world();
     let _out = ingame_player(&mut world, 1, 3001, 50_000, 50_000, -3000);
-    punishment::jail_character(&mut world, 3001, 0, "r".into(), "gm".into());
+    jail(&mut world, 3001, 0);
     drain_db(&mut db_rx);
 
-    assert!(punishment::unjail_character(&mut world, 3001));
+    assert!(unjail(&mut world, 3001));
     assert!(!world.objects.get_component::<Player>(&3001).unwrap().jailed);
     assert_eq!(pos_xy(&world, 3001), JAIL_OUT);
     assert!(!world.punishments.has_punishment(
@@ -139,7 +159,7 @@ fn unjail_releases_teleports_out_and_deletes() {
     );
 
     // Releasing a non-jailed player is a no-op false.
-    assert!(!punishment::unjail_character(&mut world, 3001));
+    assert!(!unjail(&mut world, 3001));
 }
 
 #[test]
@@ -148,7 +168,7 @@ fn a_timed_jail_expires_and_releases_the_player() {
     let _out = ingame_player(&mut world, 1, 3001, 50_000, 50_000, -3000);
 
     // One minute → an expiry timer is armed.
-    punishment::jail_character(&mut world, 3001, 1, "r".into(), "gm".into());
+    jail(&mut world, 3001, 1);
     assert!(world.objects.get_component::<Player>(&3001).unwrap().jailed);
     drain_db(&mut db_rx);
 
@@ -174,7 +194,7 @@ fn keep_in_teleports_a_wanderer_back_but_leaves_an_inmate() {
     let (mut world, _tx, _rx, _link) = test_world();
     add_jail_zone(&mut world);
     let _out = ingame_player(&mut world, 1, 3001, JAIL_IN.0, JAIL_IN.1, -2984);
-    // Mark jailed directly (jail_character would teleport; we want to place them).
+    // Mark jailed directly (jailing would teleport; we want to place them).
     world
         .objects
         .get_component_mut::<Player>(&3001)
@@ -363,9 +383,11 @@ fn character_select_refuses_a_banned_character() {
     w.write_i32(0); // slot
     handle_character_select(&mut world, 1, &w.into_bytes());
 
-    assert!(
-        out_rx.try_recv().is_err(),
-        "no CharSelected for a banned character"
+    let out: Vec<_> = std::iter::from_fn(|| out_rx.try_recv().ok()).collect();
+    assert_eq!(
+        out,
+        vec![server_packets::server_close()],
+        "only ServerClose, no CharSelected for a banned character"
     );
     assert!(world.clients.get(&1).is_none(), "connection closed");
 }

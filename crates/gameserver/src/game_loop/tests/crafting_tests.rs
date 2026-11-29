@@ -19,12 +19,17 @@ const RARE_PRODUCT: i32 = 4;
 
 fn etc_template(item_id: i32, name: &str, stackable: bool, handler: ItemHandler) -> ItemTemplate {
     ItemTemplate {
+        allow_self_resurrection: false,
+        attributes: Default::default(),
+        additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
         time: -1,
         duration: -1,
         immediate_effect: false,
@@ -45,6 +50,8 @@ fn etc_template(item_id: i32, name: &str, stackable: bool, handler: ItemHandler)
         price: 10,
         handler,
         crystal_type: CrystalType::None,
+        blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -55,10 +62,16 @@ fn etc_template(item_id: i32, name: &str, stackable: bool, handler: ItemHandler)
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: Vec::new(),
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         etc_item_type: EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     }
 }
 
@@ -461,17 +474,14 @@ fn enlarge_slot_expand_dwarven_craft_raises_recipe_limit() {
     );
 }
 
-/// **The `UserInfo` STATUS block's craft byte opens the client's create-item
-/// window**, and it was hard-coded 0 — so the whole (ported) crafting subsystem
-/// was unreachable from the UI. Java's condition is
-/// `hasDwarvenCraft() || getSkillLevel(248) > 0`: Create Item (172), or
-/// Crystallize (248) for a non-Dwarf.
+/// The `UserInfo` STATUS block's third byte is Essence's
+/// `hasDwarvenCraft() || getSkillLevel(248) > 0`: Create Item (172) and
+/// Crystallize (248) each set it.
 ///
 /// Rather than hard-code a byte offset into a block-structured packet, this
-/// builds the same `UserInfo` twice and asserts the *only* difference is one
-/// byte flipping 0 → 1.
+/// builds the same `UserInfo` twice and compares.
 #[test]
-fn user_info_advertises_the_craft_window_to_a_crafter() {
+fn user_info_advertises_crystallize() {
     const OID: i32 = 7401;
 
     let build = |world: &World| {
@@ -479,7 +489,7 @@ fn user_info_advertises_the_craft_window_to_a_crafter() {
         crate::network::user_info::user_info(&v, &world.data, &world.cfg.character, 0)
     };
 
-    for skill_id in [172, 248] {
+    for skill_id in [248, 172] {
         let (mut world, ..) = cast_test_world();
         let _rx = ingame_caster(&mut world, 1, OID, 0, 0);
         let before = build(&world);
@@ -499,16 +509,16 @@ fn user_info_advertises_the_craft_window_to_a_crafter() {
         assert_eq!(
             diffs.len(),
             1,
-            "skill {skill_id} flips exactly one byte, got {diffs:?}"
+            "skill {skill_id} flips one byte, got {diffs:?}"
         );
         assert_eq!((before[diffs[0]], after[diffs[0]]), (0, 1));
     }
 }
 
-/// Three more `UserInfo` fields that were hard-coded 0 while the state backing
-/// them existed: the **large clan crest** (mirrored onto the player like the
-/// small one, because the builder cannot reach `World.clans`), the **raid-boss
-/// points**, and the **cursed-weapon stage** that colours a wielder's name.
+/// Three `UserInfo` fields backed by player state: the **large clan crest**
+/// (mirrored onto the player like the small one, because the builder cannot
+/// reach `World.clans`), the **raid-boss points**, which Essence writes as 0,
+/// and the **cursed-weapon stage** that colours a wielder's name.
 ///
 /// Same diff technique as the craft byte — build the packet twice and compare —
 /// so no byte offsets are baked in.
@@ -551,7 +561,10 @@ fn user_info_carries_the_crest_raid_points_and_cursed_stage() {
         .get_component_mut::<Player>(&OID)
         .unwrap()
         .raidboss_points = 0x1112_1314;
-    assert_eq!(one_byte_diff(&before, &build(&world)).len(), 4);
+    assert!(
+        one_byte_diff(&before, &build(&world)).is_empty(),
+        "Essence writes the raid points as 0"
+    );
 
     // --- the cursed-weapon stage ---
     let (mut world, ..) = cast_test_world();
@@ -704,4 +717,180 @@ fn the_manufacture_back_button_needs_a_targeted_player() {
         has_opcode(&out, server_packets::opcodes::ACTION_FAIL),
         "the click is answered"
     );
+}
+
+fn add_stat(world: &mut World, oid: i32, stat: crate::model::stats::Stat, v: f64) {
+    world
+        .objects
+        .get_component_mut::<crate::model::components::stats::StatModifiers>(&oid)
+        .unwrap()
+        .add
+        .insert(stat, v);
+}
+
+/// `CRAFT_RATE` (Master of Creation, 53002) adds to the success roll, and the
+/// make window reports it.
+#[test]
+fn craft_rate_lifts_the_success_roll() {
+    use crate::model::stats::Stat;
+    let (mut world, ..) = cast_test_world();
+    install_fixtures(&mut world);
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    learn_skill(&mut world, 3001, 172);
+    world
+        .objects
+        .get_component_mut::<RecipeBook>(&3001)
+        .unwrap()
+        .dwarven
+        .push(RECIPE_LIST_FAIL);
+    give_item(&mut world, 3001, 9001, MATERIAL, 10);
+    add_stat(&mut world, 3001, Stat::CraftRate, 20.0);
+    // Success at 19 < 0 + 20, then the critical roll (no stat) misses.
+    world.force_rolls([19, 0]);
+    drain(&mut rx);
+
+    crafting::handle_make_self(&mut world, 1, RECIPE_LIST_FAIL);
+
+    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    assert_eq!(inv.count_of(PRODUCT), 1, "the 0 % recipe came out");
+    let out = drain(&mut rx);
+    let info = out
+        .iter()
+        .find(|p| p[0] == server_packets::opcodes::RECIPE_ITEM_MAKE_INFO)
+        .expect("RecipeItemMakeInfo");
+    // id, book, MP, max MP, success, offering byte, offering adena.
+    let rates = &info[1 + 4 * 5 + 1 + 8..];
+    assert_eq!(f64::from_le_bytes(rates[..8].try_into().unwrap()), 20.0);
+    assert_eq!(rates[8], 0, "no critical");
+}
+
+/// `CRAFTING_CRITICAL` (Critical Creation, 53001) doubles a single
+/// equipable on its roll.
+#[test]
+fn crafting_critical_doubles_a_single_equipable() {
+    use crate::model::stats::Stat;
+    let (mut world, ..) = cast_test_world();
+    install_fixtures(&mut world);
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    learn_skill(&mut world, 3001, 172);
+    world
+        .objects
+        .get_component_mut::<RecipeBook>(&3001)
+        .unwrap()
+        .dwarven
+        .push(RECIPE_LIST);
+    give_item(&mut world, 3001, 9001, MATERIAL, 10);
+    add_stat(&mut world, 3001, Stat::CraftingCritical, 10.0);
+    world.force_rolls([0, 9]);
+    drain(&mut rx);
+
+    crafting::handle_make_self(&mut world, 1, RECIPE_LIST);
+
+    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    assert_eq!(inv.count_of(PRODUCT), 2, "the critical doubled it");
+}
+
+/// `RequestRecipeShopManageQuit` closes the workshop **and stands the owner
+/// up** (`setPrivateStoreType(NONE); broadcastUserInfo(); standUp();`).
+#[test]
+fn closing_the_workshop_stands_the_owner_up() {
+    let (mut world, ..) = cast_test_world();
+    install_fixtures(&mut world);
+    let _m_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    learn_skill(&mut world, 3001, 172);
+    world
+        .objects
+        .get_component_mut::<RecipeBook>(&3001)
+        .unwrap()
+        .dwarven
+        .push(RECIPE_LIST);
+    crafting::handle_list_set(
+        &mut world,
+        1,
+        vec![cp::commerce::ManufactureLine {
+            recipe_id: RECIPE_LIST,
+            cost: 1000,
+        }],
+    );
+    assert!(crate::game_loop::character::sit_stand::is_sitting(
+        &world, 3001
+    ));
+    advance_ticks(&mut world, 30);
+    crafting::handle_manage_quit(&mut world, 1);
+    advance_ticks(&mut world, 30); // the stand-up animation
+    assert!(!crate::game_loop::character::sit_stand::is_sitting(
+        &world, 3001
+    ));
+}
+
+/// `unregisterRecipeList` drops the recipe **and** every RECIPE shortcut that
+/// points at it; an open recipe book is refused mid-cast.
+#[test]
+fn destroying_a_recipe_clears_its_shortcuts_and_the_book_is_closed_mid_cast() {
+    use crate::model::components::player::Shortcuts;
+    use crate::model::shortcut::{Shortcut, ShortcutType};
+    let (mut world, ..) = cast_test_world();
+    install_fixtures(&mut world);
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    world
+        .objects
+        .get_component_mut::<RecipeBook>(&3001)
+        .unwrap()
+        .dwarven
+        .push(RECIPE_LIST);
+    let recipe_sc = Shortcut {
+        slot: 3,
+        page: 0,
+        kind: ShortcutType::Recipe,
+        id: RECIPE_LIST,
+        level: 1,
+        character_type: 1,
+        shared_reuse_group: -1,
+        auto_use: false,
+    };
+    world
+        .objects
+        .get_component_mut::<Shortcuts>(&3001)
+        .unwrap()
+        .0
+        .insert(recipe_sc.client_slot(), recipe_sc);
+    crafting::handle_book_destroy(&mut world, 1, RECIPE_LIST);
+    assert!(
+        world
+            .objects
+            .get_component::<Shortcuts>(&3001)
+            .unwrap()
+            .slots_of_recipe(RECIPE_LIST)
+            .is_empty(),
+        "the shortcut went with the recipe"
+    );
+
+    drain(&mut rx);
+    world.objects.add_components(
+        &3001,
+        crate::model::components::combat::Casting(crate::model::CastState {
+            skill_id: 1556,
+            skill_level: 5,
+            skill_sub_level: 0,
+            target_object_id: 3001,
+            seq: 1,
+            launched: false,
+            cancel_ms: 0,
+            cool_ms: 0,
+            trigger_item_object_id: 0,
+            from_item: false,
+            item_potion: false,
+        }),
+    );
+    crafting::request_book_open(&mut world, 1, true);
+    let pkts = drain(&mut rx);
+    assert!(
+        ids_after_opcode(&pkts, server_packets::opcodes::SYSTEM_MESSAGE).contains(
+            &server_packets::sm_ids::YOUR_RECIPE_BOOK_MAY_NOT_BE_ACCESSED_WHILE_USING_A_SKILL
+        )
+    );
+    assert!(!has_opcode(
+        &pkts,
+        server_packets::opcodes::RECIPE_BOOK_ITEM_LIST
+    ));
 }

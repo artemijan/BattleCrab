@@ -4,10 +4,11 @@
 
 use super::*;
 
-/// A GM's `//serverinfo` runs and answers with server-info text lines.
+/// `//serverinfo` fills every field of `serverinfo.htm`.
 #[test]
 fn admin_serverinfo_runs_for_gm() {
     let (mut world, ..) = admin_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 5001, 100);
     drain(&mut gm_rx);
 
@@ -20,12 +21,23 @@ fn admin_serverinfo_runs_for_gm() {
         ]
         .concat(),
     );
-    let pkts = drain(&mut gm_rx);
-    assert_eq!(count_system_messages(&pkts), 3, "three server-info lines");
+    let html = drain(&mut gm_rx)
+        .iter()
+        .find_map(|p| decode_npc_html(p))
+        .expect("serverinfo.htm");
+    assert!(html.contains("Server Info"));
+    assert!(
+        !html.contains("%usedMem%") && !html.contains("%onlineAll%") && !html.contains("%gcol%"),
+        "every field filled: {html}"
+    );
+    let slots = format!("1/{}", world.cfg.server.maximum_online_users);
+    assert!(html.contains(&slots), "one player in the slots");
 }
 
-/// `//instancelist id=<t>` (G27) serves the real detail html with the live
-/// instances of that template, each carrying teleport/destroy bypasses.
+/// `//instancelist id=<t>` is still the template list (Java reads only
+/// `page=`); `//instanceteleport <id>` moves the GM to the enter location and
+/// draws the detail page, with the eject time defaulting to
+/// `EjectDeadPlayerTime`.
 #[test]
 fn admin_instance_detail_lists_live_instances() {
     use crate::data::instance_data::{ExitType, InstanceTemplate};
@@ -42,12 +54,20 @@ fn admin_instance_detail_lists_live_instances() {
             max_worlds: -1,
             duration_min: 30,
             empty_destroy_min: 5,
-            enter: Some((100, 200, 300)),
+            eject_min: None,
+            remove_buff: Default::default(),
+            enter_type: crate::data::instance_data::EnterType::Fixed,
+            enter_locations: vec![(100, 200, 300)],
+            conditions: Vec::new(),
+            reenter: Default::default(),
+            rates: Default::default(),
+            allow_player_summon: false,
+            is_pvp: false,
             exit: ExitType::Origin,
             doors: vec![],
             groups: vec![],
         });
-    let iid = crate::game_loop::space::instances::create_from_template(&mut world, 900)
+    let iid = crate::game_loop::space::instances::create_from_template(&mut world, 900, 0)
         .expect("template");
 
     let mut rx = ingame_player_access(&mut world, 1, 6440, 100);
@@ -62,21 +82,36 @@ fn admin_instance_detail_lists_live_instances() {
         .concat(),
     );
 
-    let pkts = drain(&mut rx);
-    let html = pkts
-        .iter()
-        .find(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)
-        .expect("NpcHtmlMessage");
-    let mut r = commons::network::PacketReader::new(&html[1..]);
-    r.read_i32().unwrap();
-    let content = r.read_string().unwrap();
+    let html_of = |pkts: &[Vec<u8>]| {
+        let html = pkts
+            .iter()
+            .find(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)
+            .expect("NpcHtmlMessage");
+        let mut r = commons::network::PacketReader::new(&html[1..]);
+        r.read_i32().unwrap();
+        r.read_string().unwrap()
+    };
+    let list = html_of(&drain(&mut rx));
+    assert!(list.contains("Test Arena (900)"), "{list}");
+    assert!(list.contains("admin_instancelist id=900"));
     assert!(
-        !content.contains("My text is missing"),
-        "the real detail htm was served"
+        !list.contains("admin_instanceteleport"),
+        "not the detail page"
     );
+
+    on_packet(
+        &mut world,
+        1,
+        [
+            vec![cop::SEND_BYPASS_BUILD_CMD],
+            build_cmd_body(&format!("instanceteleport {iid}")),
+        ]
+        .concat(),
+    );
+    let content = html_of(&drain(&mut rx));
     assert!(
-        content.contains("Test Arena (900)"),
-        "template name + id shown"
+        !content.contains("My Text is missing"),
+        "the real detail htm was served"
     );
     assert!(
         content.contains(&format!("admin_instanceteleport {iid}")),
@@ -86,6 +121,10 @@ fn admin_instance_detail_lists_live_instances() {
         content.contains(&format!("admin_instancedestroy {iid}")),
         "a Destroy button targets the live instance"
     );
+    assert!(content.contains("5 minutes") && content.contains("1 minutes"));
+    assert_eq!(crate::game_loop::helpers::instance_of(&world, 6440), iid);
+    let pos = crate::game_loop::space::position::pos_of(&world, 6440);
+    assert_eq!(pos, Some((100, 200, 305)), "teleToLocation lifts Z by 5");
 }
 
 /// `//instancecreate <t>` builds the instance and moves the GM into it (Alone).
@@ -101,9 +140,17 @@ fn admin_instancecreate_enters_the_gm() {
             id: 901,
             name: Some("Solo".into()),
             max_worlds: -1,
-            duration_min: 0,
+            duration_min: -1,
             empty_destroy_min: 0,
-            enter: Some((1000, 2000, 300)),
+            eject_min: None,
+            remove_buff: Default::default(),
+            enter_type: crate::data::instance_data::EnterType::Fixed,
+            enter_locations: vec![(1000, 2000, 300)],
+            conditions: Vec::new(),
+            reenter: Default::default(),
+            rates: Default::default(),
+            allow_player_summon: false,
+            is_pvp: false,
             exit: ExitType::Origin,
             doors: vec![],
             groups: vec![],
@@ -170,15 +217,29 @@ fn admin_announce_reaches_all_players() {
     drain(&mut u2);
 
     on_packet(&mut world, 1, build_admin("announce server restart soon"));
-    assert_eq!(
-        count_system_messages(&drain(&mut u1)),
-        1,
-        "player 1 got the announce"
-    );
-    assert_eq!(
-        count_system_messages(&drain(&mut u2)),
-        1,
-        "player 2 got the announce"
+    for rx in [&mut u1, &mut u2] {
+        let says: Vec<_> = drain(rx)
+            .iter()
+            .filter(|p| p[0] == server_packets::opcodes::SAY2)
+            .map(|p| parse_creature_say(p))
+            .collect();
+        assert_eq!(says.len(), 1);
+        assert_eq!(says[0].1, crate::enums::ChatType::Announcement as i32);
+        assert_eq!(says[0].3, "server restart soon");
+    }
+    // `//announce_crit` is the critical type; the GM gets the menu back.
+    drain(&mut gm_rx);
+    on_packet(&mut world, 1, build_admin("announce_crit now"));
+    let say = drain(&mut u1)
+        .iter()
+        .find(|p| p[0] == server_packets::opcodes::SAY2)
+        .map(|p| parse_creature_say(p))
+        .unwrap();
+    assert_eq!(say.1, crate::enums::ChatType::CriticalAnnounce as i32);
+    assert!(
+        drain(&mut gm_rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)
     );
 }
 
@@ -353,56 +414,6 @@ fn debug_menu_renders_and_packet_toggle_works() {
 // Category-4 sweep: punishment console, clan leader override, spawn controls
 // ---------------------------------------------------------------------------
 
-/// **`//server_shutdown` runs a real countdown** — announce on start, marks
-/// while ticking, and the final beat requests the game-thread stop
-/// (`shutdown_signal`; a test world's `None` just skips the request).
-/// `//server_abort` cancels a pending countdown.
-#[test]
-fn server_shutdown_countdown_and_abort() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7801, 100);
-    drain(&mut gm_rx);
-
-    on_packet(&mut world, 1, build_admin("server_shutdown 30"));
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
-    );
-    assert!(world.pending_shutdown.is_some(), "countdown armed");
-    assert!(
-        count_system_messages(&drain(&mut gm_rx)) >= 1,
-        "start announcement"
-    );
-
-    // Run past the 10s / 5..1s marks and the deadline.
-    advance_ticks(&mut world, 320);
-    assert!(
-        count_system_messages(&drain(&mut gm_rx)) >= 5,
-        "mark announcements fired while ticking"
-    );
-
-    on_packet(&mut world, 1, build_admin("server_shutdown 60"));
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
-    );
-    on_packet(&mut world, 1, build_admin("server_abort"));
-    assert!(
-        world.pending_shutdown.is_none(),
-        "abort clears the countdown"
-    );
-}
-
 /// **`//server_gm_only` pushes a `ServerStatus` over the login link.**
 #[test]
 fn server_gm_only_sends_server_status() {
@@ -531,6 +542,12 @@ fn debug_panel_geodata_toggle_draws_grid() {
         !admin::debug_draw::flags(&world, 7951).1,
         "geo flag cleared"
     );
+    // Java's erase is a one-shot task 1.6 s after the switch-off.
+    assert!(
+        drain(&mut gm_rx).iter().all(|p| p[0] != 0xFE),
+        "nothing erased yet"
+    );
+    advance_ticks(&mut world, 16);
     assert!(
         drain(&mut gm_rx).iter().filter(|p| p[0] == 0xFE).count() >= 42,
         "erase frames sent for every grid packet"
@@ -766,7 +783,7 @@ fn playmovie_movie_holder_bookkeeping() {
     let stop_sent = |pkts: &[Vec<u8>], id: i32| {
         pkts.iter().any(|p| {
             p.first() == Some(&0xFE)
-                && p[1..3] == 0xE7u16.to_le_bytes()
+                && p[1..3] == 0xEAu16.to_le_bytes()
                 && p[3..7] == id.to_le_bytes()
         })
     };
@@ -793,7 +810,7 @@ fn playmovie_movie_holder_bookkeeping() {
     // Esc ends an escapable movie (single viewer: the vote passes at once)…
     play(&mut world, "101");
     drain(&mut rx);
-    on_packet(&mut world, 1, ex_packet(0x90, &[]));
+    on_packet(&mut world, 1, ex_packet(0x93, &[]));
     assert_eq!(in_movie(&world), None, "Esc ended the escapable movie");
     assert!(
         stop_sent(&drain(&mut rx), 101),
@@ -803,7 +820,7 @@ fn playmovie_movie_holder_bookkeeping() {
     // …but a non-escapable one ignores it (15 = SC_BOSS_FREYA_OPENING).
     play(&mut world, "15");
     assert_eq!(in_movie(&world), Some((15, false)));
-    on_packet(&mut world, 1, ex_packet(0x90, &[]));
+    on_packet(&mut world, 1, ex_packet(0x93, &[]));
     assert_eq!(
         in_movie(&world),
         Some((15, false)),
@@ -827,12 +844,20 @@ fn admin_instancedestroy_warns_the_players_inside() {
             max_worlds: -1,
             duration_min: 60,
             empty_destroy_min: 5,
-            enter: Some((100, 200, 300)),
+            eject_min: None,
+            remove_buff: Default::default(),
+            enter_type: crate::data::instance_data::EnterType::Fixed,
+            enter_locations: vec![(100, 200, 300)],
+            conditions: Vec::new(),
+            reenter: Default::default(),
+            rates: Default::default(),
+            allow_player_summon: false,
+            is_pvp: false,
             exit: ExitType::Origin,
             doors: vec![],
             groups: vec![],
         });
-    let iid = crate::game_loop::space::instances::create_from_template(&mut world, 902)
+    let iid = crate::game_loop::space::instances::create_from_template(&mut world, 902, 0)
         .expect("template");
     let mut gm = ingame_player_access(&mut world, 1, 6441, 100);
     let mut inhabitant = ingame_player_access(&mut world, 2, 6442, 0);
@@ -881,6 +906,7 @@ fn zone_visual_outlines_the_zone_and_clears_it_again() {
         name: "test_visual".into(),
         kind: ZoneKind::Peace,
         territory: Territory {
+            name: None,
             form: crate::data::spawn_data::ZoneForm::Cuboid {
                 x1: -100,
                 x2: 100,
@@ -891,12 +917,16 @@ fn zone_visual_outlines_the_zone_and_clears_it_again() {
             max_z: 1000,
         },
         castle_id: 0,
+        fort_id: 0,
         clan_hall_id: 0,
         effect: None,
         damage: None,
         swamp: None,
         condition: None,
         mother_tree: None,
+        sayune_map_id: -1,
+        gate: crate::data::zone_data::ZoneGate::default(),
+        teleport: None,
     });
     drain(&mut gm_rx);
 
@@ -926,8 +956,89 @@ fn zone_visual_outlines_the_zone_and_clears_it_again() {
     );
 }
 
-/// A numeric argument visualises that one zone by id; an unknown id says so
-/// and drops nothing.
+/// **`//zone_check` follows Java**: the page with the zone list, the region
+/// lines, and the four `getTeleToLocation` targets; nowhere to go is the
+/// `loc.getX()` NullPointerException.
+#[test]
+fn zone_check_prints_the_regions_and_targets() {
+    use crate::data::zone_data::{Zone, ZoneKind};
+    let (mut world, ..) = admin_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
+    world.cfg.character.random_respawn_in_town = false;
+    let mut gm_rx = ingame_player_access(&mut world, 1, 5403, 100);
+    world.data.zone_data.insert(Zone {
+        id: 4243,
+        name: "test_check".into(),
+        kind: ZoneKind::Script,
+        territory: Territory {
+            name: None,
+            form: crate::data::spawn_data::ZoneForm::Cuboid {
+                x1: -100_000,
+                x2: 100_000,
+                y1: -100_000,
+                y2: 100_000,
+            },
+            min_z: -10_000,
+            max_z: 10_000,
+        },
+        castle_id: 0,
+        fort_id: 0,
+        clan_hall_id: 0,
+        effect: None,
+        damage: None,
+        swamp: None,
+        condition: None,
+        mother_tree: None,
+        sayune_map_id: -1,
+        gate: crate::data::zone_data::ZoneGate::default(),
+        teleport: None,
+    });
+    drain(&mut gm_rx);
+    // No map region at all: the castle target is the NullPointerException.
+    admin::use_admin_command(&mut world, 1, "admin_zone_check", false);
+    let pkts = drain(&mut gm_rx);
+    let html = last_admin_html(&pkts).expect("zone.htm");
+    assert!(html.contains("test_check (4243)<br1>"), "{html}");
+    let texts: Vec<String> = pkts.iter().filter_map(|p| system_message_text(p)).collect();
+    let pos = *world
+        .objects
+        .get_component::<model::components::space::Position>(&5403)
+        .unwrap();
+    assert_eq!(
+        texts[0],
+        format!(
+            "MapRegion: x:{} y:{} (0)",
+            crate::data::map_region::map_region_x(pos.x),
+            crate::data::map_region::map_region_y(pos.y)
+        )
+    );
+    assert!(texts[1].starts_with("GeoRegion: "), "{texts:?}");
+    assert_eq!(texts[2], "Closest Town: Aden Castle Town");
+    assert!(texts[3].contains("because \"loc\" is null"), "{texts:?}");
+
+    with_town(&mut world);
+    admin::use_admin_command(&mut world, 1, "admin_zone_check", false);
+    let texts: Vec<String> = drain(&mut gm_rx)
+        .iter()
+        .filter_map(|p| system_message_text(p))
+        .collect();
+    assert_eq!(texts[3], "TeleToLocation (Castle): x:5000 y:6000 z:-30");
+    assert_eq!(texts[6], "TeleToLocation (Town): x:5000 y:6000 z:-30");
+
+    // No argument is the tokenizer's NoSuchElementException.
+    admin::use_admin_command(&mut world, 1, "admin_zone_visual", false);
+    let texts: Vec<String> = drain(&mut gm_rx)
+        .iter()
+        .filter_map(|p| system_message_text(p))
+        .collect();
+    assert!(
+        texts[0].contains("java.util.NoSuchElementException"),
+        "{texts:?}"
+    );
+}
+
+/// A numeric argument visualises that one zone by id; an unknown id is the
+/// `getZoneById` NullPointerException and drops nothing.
 #[test]
 fn zone_visual_takes_a_zone_id() {
     let (mut world, ..) = admin_world();
@@ -957,11 +1068,17 @@ fn zone_visual_takes_a_zone_id() {
     );
 
     admin::use_admin_command(&mut world, 1, "admin_zone_visual_clear", false);
+    drain(&mut gm_rx);
     admin::use_admin_command(&mut world, 1, "admin_zone_visual 99999999", false);
     assert!(
         world.zone_debug_items.is_empty(),
         "an unknown id outlines nothing"
     );
+    let texts: Vec<String> = drain(&mut gm_rx)
+        .iter()
+        .filter_map(|p| system_message_text(p))
+        .collect();
+    assert!(texts[0].contains("getZoneById(int)\" is null"), "{texts:?}");
 }
 
 // ---------------------------------------------------------------------------
@@ -1084,4 +1201,272 @@ fn find_dualbox_sends_the_panel_not_chat_lines() {
             .all(|t| !t.contains("=== Dualbox")),
         "and not as chat lines"
     );
+}
+
+/// `//worldchat shout` says the words on world chat, each followed by a
+/// space, to everyone who does not block the GM; `see`/`set` read and change
+/// the target's count; anything else lists the commands.
+#[test]
+fn admin_worldchat_shouts_and_reads_the_count() {
+    let (mut world, ..) = admin_world();
+    let mut gm_rx = ingame_player_access(&mut world, 1, 7601, 100);
+    let mut u1 = ingame_player_access(&mut world, 2, 7602, 0);
+    let mut u2 = ingame_player_access(&mut world, 3, 7603, 0);
+    world.block_lists.entry(7603).or_default().insert(7601);
+    drain(&mut gm_rx);
+    drain(&mut u1);
+    drain(&mut u2);
+
+    on_packet(&mut world, 1, build_admin("worldchat shout hi all"));
+    let say = drain(&mut u1)
+        .iter()
+        .find(|p| p[0] == server_packets::opcodes::SAY2)
+        .map(|p| parse_creature_say(p))
+        .expect("the shout");
+    assert_eq!(say.0, 7601);
+    assert_eq!(say.1, crate::enums::ChatType::World as i32);
+    assert_eq!(say.3, "hi all ");
+    assert!(
+        !drain(&mut u2)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::SAY2)
+    );
+
+    for oid in [7601, 7602] {
+        world
+            .objects
+            .get_component_mut::<Player>(&oid)
+            .unwrap()
+            .level = 99;
+    }
+    set_target(&mut world, 1, 7601, Some(7602));
+    drain(&mut gm_rx);
+    on_packet(&mut world, 1, build_admin("worldchat set 3"));
+    on_packet(&mut world, 1, build_admin("worldchat see"));
+    on_packet(&mut world, 1, build_admin("worldchat"));
+    let points = crate::game_loop::social::chat::world_chat_points(&world, 7602);
+    let lines: Vec<String> = drain(&mut gm_rx)
+        .iter()
+        .filter_map(|p| system_message_text(p))
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            format!("P7602: times used changed from {points} to 3"),
+            format!("P7602: has used world chat 3 times out of maximum {points} times."),
+            "Possible commands:".to_string(),
+            " - Send message: //worldchat shout <text>".to_string(),
+            " - See your target's points: //worldchat see".to_string(),
+            " - Change your target's points: //worldchat set <points>".to_string(),
+        ]
+    );
+}
+
+/// `//targetsay`: a player speaks on `GENERAL`, an NPC on `NPC_GENERAL`, the
+/// text as typed past the command; no text is the usage line, and with no
+/// target Java's null dereference escapes the handler, so nothing is sent.
+#[test]
+fn admin_targetsay_speaks_for_the_target() {
+    use model::components::combat::TargetRef;
+    let (mut world, ..) = admin_world();
+    let mut gm = ingame_player_access(&mut world, 1, 7401, 100);
+    let mut user = ingame_player_access(&mut world, 2, 7402, 0);
+    drain(&mut gm);
+    drain(&mut user);
+
+    on_packet(&mut world, 1, build_admin("targetsay hi"));
+    let texts: Vec<String> = drain(&mut gm)
+        .iter()
+        .filter_map(|p| system_message_text(p))
+        .collect();
+    assert_eq!(
+        texts,
+        [
+            "Exception during execution of  'admin_targetsay hi': java.lang.NullPointerException: Cannot invoke \"org.l2jmobius.gameserver.entity.WorldObject.isCreature()\" because \"obj\" is null"
+        ],
+        "no target: the handler's exception line"
+    );
+
+    world.objects.add_components(&7401, TargetRef(Some(7402)));
+    on_packet(&mut world, 1, build_admin("targetsay  two  spaces"));
+    let say = drain(&mut user)
+        .into_iter()
+        .find(|p| p[0] == server_packets::opcodes::SAY2)
+        .expect("the player says it");
+    let (oid, kind, _, text, _) = parse_creature_say(&say);
+    assert_eq!(
+        (oid, kind),
+        (7402, crate::enums::ChatType::General.client_id())
+    );
+    assert_eq!(text, " two  spaces");
+    drain(&mut gm);
+
+    // The dist's `GMStartupBuilderHide=True`: GM replies as `SYS` lines.
+    world.cfg.general.gm_startup_builder_hide = true;
+    on_packet(&mut world, 1, build_admin("targetsay"));
+    let usage: Vec<String> = drain(&mut gm)
+        .iter()
+        .filter(|p| p[0] == server_packets::opcodes::SAY2)
+        .map(|p| parse_creature_say(p).3)
+        .collect();
+    assert_eq!(usage, ["Usage: //targetsay <text>"]);
+
+    let (x, y, z) = {
+        let p = *world.objects.get_component::<Position>(&7401).unwrap();
+        (p.x, p.y, p.z)
+    };
+    add_test_npc(&mut world, 7403, 30001, "Folk", 10, x + 50, y, z);
+    world.objects.add_components(&7401, TargetRef(Some(7403)));
+    on_packet(&mut world, 1, build_admin("targetsay hello"));
+    let say = drain(&mut gm)
+        .into_iter()
+        .find(|p| p[0] == server_packets::opcodes::SAY2)
+        .expect("the NPC says it");
+    let (oid, kind, _, text, _) = parse_creature_say(&say);
+    assert_eq!(
+        (oid, kind),
+        (7403, crate::enums::ChatType::NpcGeneral.client_id())
+    );
+    assert_eq!(text, "hello");
+}
+
+/// **`AdminLogin` answers in Java's words**, acts on the exact commands
+/// only, and `//server_list_age` stores into the server type (Java's slip).
+#[test]
+fn admin_login_follows_java() {
+    use crate::loginlink::LoginLinkCommand;
+    let (mut world, _db, _db_rx, mut link_rx) = admin_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
+    world.cfg.server.server_list_type = 0x40;
+    world.cfg.server.server_list_age = 0;
+    let mut gm_rx = ingame_player_access(&mut world, 1, 7812, 100);
+    drain(&mut gm_rx);
+    for cmd in [
+        "server_gm_only x",
+        "server_gm_only",
+        "server_all",
+        "server_max_player",
+        "server_max_player x",
+        "server_max_player 42",
+        "server_list_type",
+        "server_list_type normal relax",
+        "server_list_type 3",
+        "server_list_age y",
+        "server_list_age 0",
+        "server_list_age 15",
+    ] {
+        on_packet(&mut world, 1, build_admin(cmd));
+    }
+    assert_eq!(
+        drain(&mut gm_rx)
+            .iter()
+            .filter_map(|p| system_message_text(p))
+            .collect::<Vec<_>>(),
+        vec![
+            "Server is now GM only",
+            "Server is not GM only anymore",
+            "Format is server_max_player <max>",
+            "Max players must be a number.",
+            "maxPlayer set to 42",
+            "Format is server_list_type <normal/relax/test/nolabel/restricted/event/free>",
+            "Server Type changed to Normal+Relax",
+            "Server Type is already Normal+Relax",
+            "Age must be a number",
+            "Server Age is already 0",
+            "Server Age changed to 15",
+        ]
+    );
+    assert_eq!(
+        world.cfg.server.server_list_type, 15,
+        "the age went into the type"
+    );
+    assert!(!world.cfg.general.server_gm_only);
+    let mut reconfigured = Vec::new();
+    while let Ok(cmd) = link_rx.try_recv() {
+        if let LoginLinkCommand::Reconfigure {
+            gmonly,
+            server_list_type,
+            max_players,
+        } = cmd
+        {
+            reconfigured.push((gmonly, server_list_type, max_players));
+        }
+    }
+    assert_eq!(
+        reconfigured,
+        vec![
+            (Some(true), None, None),
+            (Some(false), None, None),
+            (None, None, Some(42)),
+            (None, Some(3), None),
+            (None, Some(15), None),
+        ]
+    );
+}
+
+/// Java's five clauses: only types keeping `Npc.getHtmlPath` fall back to
+/// `npcdefault.htm`; the `Merchant` subclasses are judged by `merchant/`;
+/// the village masters, `FriendlyNpc` and `SchemeBuffer` are never reported.
+/// `//next_missing_html` takes the first offender in `_allObjects` bucket
+/// order, not the lowest npc id.
+#[test]
+fn missing_htmls_follow_javas_class_clauses_and_map_order() {
+    let (mut world, ..) = admin_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
+    add_test_npc(&mut world, 7020, 90531, "Teleporter", 20, 100, 0, 0);
+    add_test_npc(
+        &mut world,
+        7021,
+        90532,
+        "VillageMasterFighter",
+        20,
+        100,
+        0,
+        0,
+    );
+    add_test_npc(&mut world, 7022, 90533, "FriendlyNpc", 20, 100, 0, 0);
+    add_test_npc(&mut world, 7023, 90534, "SchemeBuffer", 20, 100, 0, 0);
+    add_test_npc(&mut world, 7024, 90535, "PetManager", 20, 100, 0, 0);
+    let found: Vec<i32> = admin::missing_htmls::scan_for_test(&mut world, None)
+        .into_iter()
+        .map(|(id, ..)| id)
+        .collect();
+    assert!(
+        found.contains(&90531) && found.contains(&90535),
+        "{found:?}"
+    );
+    for never in [90532, 90533, 90534] {
+        assert!(!found.contains(&never), "{never}: {found:?}");
+    }
+
+    // Object 4096 sits in bucket 0 and 4097 in bucket 1 for any table up to
+    // 4096 slots, so the higher npc id on 4096 is visited first.
+    let (mut world, ..) = admin_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
+    let mut gm_rx = ingame_player_access(&mut world, 1, 7801, 100);
+    add_test_npc(&mut world, 4097, 90541, "Folk", 20, 3000, 0, 0);
+    add_test_npc(&mut world, 4096, 90542, "Folk", 20, 6000, 0, 0);
+    drain(&mut gm_rx);
+    crate::game_loop::admin::use_admin_command(&mut world, 1, "admin_next_missing_html", false);
+    let texts: Vec<String> = drain(&mut gm_rx)
+        .iter()
+        .filter_map(|p| system_message_text(p))
+        .collect();
+    assert_eq!(texts, vec!["NPC 90542 does not have a default html."]);
+    let x = world.objects.get_component::<Position>(&7801).unwrap().x;
+    assert_eq!(x, 6000);
+
+    // The reports still sort by id.
+    crate::game_loop::admin::use_admin_command(&mut world, 1, "admin_world_missing_htmls", false);
+    let texts: Vec<String> = drain(&mut gm_rx)
+        .iter()
+        .filter_map(|p| system_message_text(p))
+        .collect();
+    let pos = |id: i32| {
+        texts
+            .iter()
+            .position(|t| t == &format!("NPC {id} does not have a default html."))
+            .unwrap()
+    };
+    assert!(pos(90541) < pos(90542));
 }

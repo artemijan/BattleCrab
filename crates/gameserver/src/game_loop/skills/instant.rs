@@ -7,6 +7,7 @@
 //! equivalent because the match was the last statement in the effect loop.
 
 use super::effects;
+use crate::game_loop::helpers::stat_value;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::npc::is_chest;
 use crate::game_loop::space::position;
@@ -15,6 +16,7 @@ use crate::model::components::skills::Buffs;
 use crate::model::components::stats::{CombatStats, Vitals};
 use crate::model::formulas;
 use crate::model::skill::Skill;
+use crate::model::stats::Stat;
 use crate::network::server_packets;
 use crate::world::World;
 
@@ -29,13 +31,15 @@ pub(super) struct CastCtx {
     /// Magic crit for this cast — Java rolls once per `instant()`; skills carry
     /// a single instant effect, so one roll covers them all.
     pub mcrit: bool,
-    /// Soulshot charged (physical/thrown skills).
-    pub ss: bool,
+    /// The soulshot the skill rides on (`PhysicalDamage`'s order: plain
+    /// first, then blessed). The blows only ask whether either is charged.
+    pub ss: formulas::physical::Soulshot,
     /// Spiritshot / blessed spiritshot charged (magic skills).
     pub sps: bool,
     pub bss: bool,
-    /// The spiritshot damage multiplier those two flags resolve to: 1, 2 or 4.
-    pub magic_shots_bonus: f64,
+    /// The caster's `Stat.SHOTS_BONUS` (`ShotsBonusFinalizer`) — each formula
+    /// folds it into its own spiritshot multiplier.
+    pub shots_bonus: f64,
     /// Which of `Heal.instant`'s three caster arms the effector answers to —
     /// `isPlayer() && isMageClass()`, `isSummon()` or `isNpc()`.
     pub heal_caster: formulas::heal::HealCaster,
@@ -50,7 +54,9 @@ pub(super) struct CastCtx {
 /// - `damage *= getValue(Stat.MAGICAL_SKILL_POWER, 1)`, which lives *inside*
 ///   Java's `calcMagicDam`, so every caller gets it — HpDrain included, even
 ///   though its own handler never mentions the stat;
-/// - the PvP/PvE bonus.
+/// - the PvP/PvE bonus;
+/// - on a crit, `calcCritDamageAdd`'s magic pair, and then the `max(1, …)`
+///   floor Salvation returns.
 ///
 /// `m_def` is a parameter rather than read from the target here because
 /// [`magical_attack_range`] folds a successful shield block into it first.
@@ -67,22 +73,45 @@ fn magic_damage(
     m_def: f64,
     is_drain: bool,
 ) -> f64 {
+    let m_atk = effects::caster_m_atk(world, ctx.caster_oid);
+    magic_damage_with(world, ctx, skill, m_atk, power, m_def, is_drain)
+}
+
+/// [`magic_damage`] with the caster's mAtk supplied — `MagicalSoulDamage`
+/// scales it by its souls before handing it to `calcMagicDam`.
+fn magic_damage_with(
+    world: &mut World,
+    ctx: &CastCtx,
+    skill: &Skill,
+    m_atk: f64,
+    power: f64,
+    m_def: f64,
+    is_drain: bool,
+) -> f64 {
     let CastCtx {
         caster_oid,
         target_oid,
         mcrit,
-        magic_shots_bonus,
+        sps,
+        bss,
+        shots_bonus,
         ..
     } = *ctx;
-    let m_atk = effects::caster_m_atk(world, caster_oid);
     let failure = effects::roll_magic_failure(world, caster_oid, target_oid, skill, is_drain);
-    formulas::magic::calc_magic_dam(
+    let damage = formulas::magic::calc_magic_dam(
         m_atk,
         m_def,
-        power,
+        // `power + SKILL_POWER_ADD`.
+        power + effects::skill_power_add(world, caster_oid),
         mcrit,
         crate::game_loop::combat::crit_damage_skill(world, caster_oid, target_oid, true),
-        magic_shots_bonus,
+        formulas::magic::spiritshot_bonus(
+            sps,
+            bss,
+            shots_bonus,
+            // `getValue(SPIRITSHOT_RESISTANCE, 1)` — default 1 here.
+            stat_value(world, target_oid, Stat::SpiritshotResistance, 1.0),
+        ),
         failure,
         // `randomMod` — Java multiplies a nuke by the caster's own random
         // damage spread exactly as it does a swing. Every class template
@@ -92,40 +121,169 @@ fn magic_damage(
     ) * effects::attribute_mod(world, caster_oid, target_oid, skill)
         * effects::skill_trait_mod(world, caster_oid, target_oid, skill, false)
         * effects::skill_power_mul(world, caster_oid, true)
-        * effects::pvp_pve_bonus(world, caster_oid, target_oid, Some(skill))
+        * effects::pvp_pve_bonus(world, caster_oid, target_oid, Some(skill));
+    let crit_add = if mcrit {
+        crate::game_loop::combat::crit_damage_add_skill(world, caster_oid, target_oid, true)
+    } else {
+        0.0
+    };
+    let damage = damage + crit_add;
+    // Essence's AoE term sits between the crit add and the floor.
+    formulas::magic::finish_magic_dam(effects::aoe_damage(
+        world, caster_oid, target_oid, skill, damage,
+    ))
 }
 
-/// The `apply_skill_damage` tail all four [`magic_damage`] callers share: a
+/// The `apply_skill_damage` tail every [`magic_damage`] caller shares: a
 /// magic hit crediting the cast's single magic-crit roll and carrying the
 /// skill's over-hit flag and id.
-fn apply_magic_hit(
-    world: &mut World,
-    ctx: &CastCtx,
-    skill: &Skill,
-    damage: f64,
-    caster_name: &str,
-) {
+fn apply_magic_hit(world: &mut World, ctx: &CastCtx, skill: &Skill, damage: f64) {
     effects::apply_skill_damage(
         world,
         ctx.caster_oid,
         ctx.target_oid,
         effects::SkillHit {
             damage,
+            physical: skill.magic_type == 0,
             crit: ctx.mcrit,
             is_magic: true,
-            caster_name,
             over_hit: skill.over_hit,
             skill_id: skill.id,
+            skill_level: skill.level,
+            skill_sub_level: skill.sub_level,
+            cast_range: skill.cast_range,
             ..Default::default()
         },
     );
 }
 
-pub(super) fn magical_attack(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) {
-    let caster_name = effects::caster_display_name(world, ctx.caster_oid);
+/// `MagicalDamage.instant` — `calcMagicDam`, then `debuffModifier` against a
+/// target carrying any debuff and `raceModifier` against one of `races`.
+pub(super) fn magical_attack(
+    world: &mut World,
+    ctx: &CastCtx,
+    skill: &Skill,
+    power: f64,
+    abnormal_modifier: f64,
+    debuff_modifier: f64,
+    races: &[crate::enums::Race],
+    race_modifier: f64,
+) {
+    let m_def = effects::target_m_def(world, ctx.target_oid);
+    let mut damage = magic_damage(world, ctx, skill, power, m_def, false) * abnormal_modifier;
+    // `getEffectList().getDebuffCount() > 0`.
+    if world
+        .objects
+        .get_component::<Buffs>(&ctx.target_oid)
+        .is_some_and(|b| {
+            // Passives live in Java's separate `_passives` list, never counted.
+            b.0.iter().any(|e| {
+                !e.passive
+                    && world
+                        .data
+                        .skill_data
+                        .get(e.skill_id, e.skill_level)
+                        .is_some_and(|s| s.is_debuff_type())
+            })
+        })
+    {
+        damage *= debuff_modifier;
+    }
+    if crate::game_loop::skills::conditions::race_of(world, ctx.target_oid)
+        .is_some_and(|r| races.contains(&r))
+    {
+        damage *= race_modifier;
+    }
+    apply_magic_hit(world, ctx, skill, damage);
+}
+
+/// `MagicalDamageByAbnormalSlot.instant` past its abnormal gate: the bare
+/// `calcMagicDam`, without `MagicalDamage`'s debuff and race terms.
+pub(super) fn magical_attack_by_abnormal_slot(
+    world: &mut World,
+    ctx: &CastCtx,
+    skill: &Skill,
+    power: f64,
+) {
     let m_def = effects::target_m_def(world, ctx.target_oid);
     let damage = magic_damage(world, ctx, skill, power, m_def, false);
-    apply_magic_hit(world, ctx, skill, damage, &caster_name);
+    apply_magic_hit(world, ctx, skill, damage);
+}
+
+/// `MagicalDamageByAbnormal.instant`: the bare `calcMagicDam`, then
+/// `× (buffCount · 0.3 + 1.3) / 4` over the target's good buffs — Java's
+/// `getBuffCount()` counts the `BUFF` type only (no dance, toggle, trigger,
+/// debuff or passive), less the stacked-out ones this port never keeps.
+pub(super) fn magical_attack_by_abnormal(
+    world: &mut World,
+    ctx: &CastCtx,
+    skill: &Skill,
+    power: f64,
+) {
+    let m_def = effects::target_m_def(world, ctx.target_oid);
+    let mut damage = magic_damage(world, ctx, skill, power, m_def, false);
+    let buff_count = world
+        .objects
+        .get_component::<Buffs>(&ctx.target_oid)
+        .map_or(0, |b| {
+            b.0.iter()
+                .filter(|e| !e.passive && e.slot == crate::model::skill::BuffSlot::Buff)
+                .count()
+        });
+    damage *= ((buff_count as f64 * 0.3) + 1.3) / 4.0;
+    apply_magic_hit(world, ctx, skill, damage);
+}
+
+/// The souls `PhysicalSoulDamage`/`MagicalSoulDamage` spend. Essence takes
+/// `min(maxLightSoulConsume, getCharges())` and then
+/// `min(maxShadowSoulConsume, getCharges())` out of the caster's
+/// **charges** pool, and refuses unless the two sum to at least 1. Since no
+/// Essence skill sets either cap, every carrier refuses, here as in Java.
+/// `None`, the effect landing nothing, also for a non-player caster (Java
+/// returns, or for the magic one dereferences a null player) and when
+/// `decreaseCharges` refuses.
+pub(super) fn spend_soul_charges(world: &mut World, caster_oid: i32, skill: &Skill) -> Option<i32> {
+    let refuse = |world: &World| {
+        helpers::send_sm_to_player(
+            world,
+            caster_oid,
+            sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS,
+            &[SmParam::SkillName {
+                id: skill.id,
+                level: skill.level,
+            }],
+        );
+    };
+    let mut spent = 0;
+    for cap in [skill.light_soul_max_consume, skill.shadow_soul_max_consume] {
+        let charges = world
+            .objects
+            .get_component::<crate::model::Player>(&caster_oid)?
+            .charges;
+        let souls = cap.min(charges);
+        if souls > 0 && !effects::decrease_charges(world, caster_oid, souls) {
+            refuse(world);
+            return None;
+        }
+        spent += souls.max(0);
+    }
+    if spent < 1 {
+        refuse(world);
+        return None;
+    }
+    Some(spent)
+}
+
+/// `MagicalSoulDamage.instant` — `calcMagicDam` with mAtk scaled by
+/// `1 + souls·0.022`.
+pub(super) fn magical_soul_attack(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) {
+    let Some(souls) = spend_soul_charges(world, ctx.caster_oid, skill) else {
+        return;
+    };
+    let m_atk = effects::caster_m_atk(world, ctx.caster_oid) * (1.0 + souls as f64 * 0.022);
+    let m_def = effects::target_m_def(world, ctx.target_oid);
+    let damage = magic_damage_with(world, ctx, skill, m_atk, power, m_def, false);
+    apply_magic_hit(world, ctx, skill, damage);
 }
 
 /// `MagicalAttackRange.instant` — `magical_attack`'s core with Java's shield
@@ -154,10 +312,10 @@ pub(super) fn magical_attack_range(
             crate::game_loop::combat::combatant(world, target_oid),
         );
         match (a, t) {
-            (Some(a), Some(t)) => {
-                let position = crate::model::movement::get_position(a.x, a.y, t.x, t.y, t.heading);
-                let from_behind = matches!(position, crate::model::movement::Position::Back)
-                    && !crate::game_loop::abnormal::shields_from_all_angles(world, target_oid);
+            (Some(_), Some(t)) => {
+                let from_behind = crate::game_loop::combat::attack::outside_shield_arc(
+                    world, caster_oid, target_oid,
+                );
                 (
                     formulas::physical::calc_shield_use(
                         t.shield_rate,
@@ -173,10 +331,7 @@ pub(super) fn magical_attack_range(
             _ => (formulas::physical::SHIELD_NONE, 0.0),
         }
     };
-    if shield != formulas::physical::SHIELD_NONE {
-        helpers::send_sm_bare_to_player(world, target_oid, sm_ids::SHIELD_DEFENSE_SUCCEEDED);
-    }
-    let caster_name = effects::caster_display_name(world, caster_oid);
+    crate::game_loop::combat::send_shield_message(world, target_oid, shield);
     let damage = if shield == formulas::physical::SHIELD_PERFECT {
         1.0
     } else {
@@ -186,7 +341,7 @@ pub(super) fn magical_attack_range(
         }
         magic_damage(world, ctx, skill, power, m_def, false)
     };
-    apply_magic_hit(world, ctx, skill, damage, &caster_name);
+    apply_magic_hit(world, ctx, skill, damage);
 }
 
 pub(super) fn magical_attack_mp(
@@ -201,7 +356,9 @@ pub(super) fn magical_attack_mp(
         caster_oid,
         target_oid,
         mcrit,
-        magic_shots_bonus,
+        sps,
+        bss,
+        shots_bonus,
         ..
     } = *ctx;
     // `calcSuccess`: `isMpBlocked()` refuses outright.
@@ -238,10 +395,11 @@ pub(super) fn magical_attack_mp(
         shield_rate,
         con_bonus,
         caster_ranged,
-        false,
+        crate::game_loop::combat::attack::outside_shield_arc(world, caster_oid, target_oid),
         rate_roll,
         perfect_roll,
     );
+    crate::game_loop::combat::send_shield_message(world, target_oid, shield);
 
     // Java: `mcrit = _critical && Formulas.calcCrit(skill.getMagicCriticalRate(), …)`.
     // All four skills are `<isMagic>1</isMagic>`, and `calcCrit`'s
@@ -249,7 +407,7 @@ pub(super) fn magical_attack_mp(
     // the caster's `MAGIC_CRITICAL_RATE` stat instead — so
     // `<magicCriticalRate>` is dead input here, and the roll is
     // exactly the per-cast `mcrit` already computed above (same
-    // stat, same `min(rate, isBad ? 200 : 320) > Rnd.get(1000)`).
+    // stat, same roll).
     // Only the effect's own `critical` flag gates it.
     let drain_crit = critical && mcrit;
     let target_max_mp = world
@@ -271,7 +429,14 @@ pub(super) fn magical_attack_mp(
                 },
             target_max_mp,
             power,
-            magic_shots_bonus,
+            formulas::magic::mana_spiritshot_bonus(
+                sps,
+                bss,
+                shots_bonus,
+                stat_value(world, target_oid, Stat::SpiritshotResistance, 0.0),
+                crate::game_loop::items::active_sapphire(world, caster_oid)
+                    .map_or(0.0, |j| j.bonus),
+            ),
             failure,
             drain_crit,
             critical_limit,
@@ -357,20 +522,26 @@ pub(super) fn blow(
         return;
     }
 
-    let (p_atk, str_bonus, random_dmg, blow_rate_mod, caster_name) = {
+    let (p_atk, random_dmg, blow_rate_mod) = {
         let cs = world.objects.get_component::<CombatStats>(&caster_oid);
         let p_atk = cs.map(|c| c.p_atk).unwrap_or(0.0);
         let random_dmg = cs.map(|c| c.random_dmg).unwrap_or(0);
-        let str_bonus = effects::caster_str_bonus(world, caster_oid);
         // `Stat.BLOW_RATE` (`FatalBlowRate` — Focus Death, Critical
         // Blow, Mortal Strike, Assassination), default 1.0.
+        // Essence's `Stat.BLOW_RATE_DEFENCE` (`FatalBlowRateDefence`) is read
+        // off the target with the same default and joins the same product.
         let blow_rate_mod =
-            helpers::stat_mul(world, caster_oid, crate::model::stats::Stat::BlowRate);
-        let name = effects::caster_display_name(world, caster_oid);
-        (p_atk, str_bonus, random_dmg, blow_rate_mod, name)
+            helpers::stat_mul(world, caster_oid, crate::model::stats::Stat::BlowRate)
+                * helpers::stat_value(
+                    world,
+                    target_oid,
+                    crate::model::stats::Stat::BlowRateDefence,
+                    1.0,
+                );
+        (p_atk, random_dmg, blow_rate_mod)
     };
     // Java `calcBlowSuccess` reads `weaponCritical` — the equipped weapon's
-    // raw `rCrit` stat (no DEX bonus, no ×10 finalize), falling back to the
+    // raw `critRate` stat (no DEX bonus, no ×10 finalize), falling back to the
     // template's `baseCritRate` bare-handed; NPC casters use their template's.
     let weapon_crit = {
         let rhand = world
@@ -432,6 +603,24 @@ pub(super) fn blow(
         effects::target_p_def(world, target_oid),
         false,
     );
+    // `balanceMod` on the damage and the target's `PV*_BLOW_SKILL_DEFENCE`
+    // on the defence (`Custom/ClassBalance.ini`).
+    let cb = &world.cfg.class_balance;
+    let blow_balance = crate::game_loop::combat::class_balance::playable_mul(
+        world,
+        caster_oid,
+        target_oid,
+        &cb.pvp_blow_skill_damage,
+        &cb.pve_blow_skill_damage,
+    );
+    let blow_defence = crate::game_loop::combat::class_balance::playable_mul(
+        world,
+        target_oid,
+        caster_oid,
+        &cb.pvp_blow_skill_defence,
+        &cb.pve_blow_skill_defence,
+    );
+    let defence = defence.map(|d| d * blow_defence);
     let rand_roll = if random_dmg > 0 {
         world.roll(2 * random_dmg + 1) - random_dmg
     } else {
@@ -442,14 +631,18 @@ pub(super) fn blow(
         Some(defence) => {
             let mut d = formulas::physical::calc_blow_damage(
                 p_atk,
-                power,
+                // `skillPower = power + SKILL_POWER_ADD`.
+                power + effects::skill_power_add(world, caster_oid),
                 defence,
                 position,
                 formulas::physical::random_damage_multiplier(rand_roll),
-                ss,
+                ss.any(),
                 // `Stat.SHOTS_BONUS` — the enchant-scaled shot multiplier
                 // (`ShotsBonusFinalizer`), read live off the attacker.
                 crate::game_loop::combat::shots_bonus_of(world, caster_oid),
+                // Java's blow formula takes the target's **spiritshot**
+                // resistance off a soulshot.
+                stat_value(world, target_oid, Stat::SpiritshotResistance, 0.0),
                 // `cdMult` and `cdPatk` — the crit-damage block a dagger
                 // scales with. Without them Death Whisper and its family did
                 // nothing to a blow while working on ordinary swings.
@@ -457,22 +650,39 @@ pub(super) fn blow(
             );
             // `calcBlowDamage`'s `attributeMod` + trait terms.
             d *= effects::attribute_mod(world, caster_oid, target_oid, skill);
-            d *= effects::skill_trait_mod(world, caster_oid, target_oid, skill, true);
+            d *= effects::skill_trait_mod_raw(world, caster_oid, target_oid, skill);
             d *= effects::pvp_pve_bonus(world, caster_oid, target_oid, Some(skill));
-            d
+            d * blow_balance
         }
     };
     // FatalBlow/Backstab double on a `calcCrit` roll; SoulBlow
-    // (`critical_chance == None`) doesn't. Java rolls this *after*
-    // the perfect-block shortcut, but on that path the 1 is
-    // returned before the crit is ever consulted — so the roll is
-    // kept here (it stays in the RNG stream either way) and simply
-    // has nothing to double.
+    // (`critical_chance == None`) doesn't. `calcCrit` is a separate call after
+    // `calcBlowDamage`, so a perfect block's 1 doubles to 2 on a crit.
     if let Some(cc) = critical_chance
-        && formulas::physical::calc_physical_skill_crit(cc, str_bonus, world.roll(100))
-        && defence.is_some()
+        && effects::roll_physical_skill_crit(world, caster_oid, target_oid, cc)
     {
         damage *= 2.0;
+    }
+    // `SoulBlow`'s boost: `1 + min(souls, maxConsume)·0.048` for a player
+    // caster, once per soul type whose cap is set. The cast already spent its
+    // souls at `finishSkill`, so this reads what is left — Java's order.
+    // Applied to the perfect-block 1 too, as Java multiplies whatever
+    // `calcBlowDamage` returned.
+    if critical_chance.is_none()
+        && world
+            .objects
+            .has_component::<crate::model::Player>(&caster_oid)
+    {
+        use crate::model::skill::SoulType;
+        for (kind, cap) in [
+            (SoulType::Light, skill.light_soul_max_consume),
+            (SoulType::Shadow, skill.shadow_soul_max_consume),
+        ] {
+            if cap > 0 {
+                let souls = effects::souls::charged_souls(world, caster_oid, kind).min(cap);
+                damage *= 1.0 + f64::from(souls) * 0.048;
+            }
+        }
     }
     // Java passes `critical = true` to `doAttack` for every blow, so
     // it always shows as a critical hit.
@@ -482,10 +692,15 @@ pub(super) fn blow(
         target_oid,
         effects::SkillHit {
             damage,
+            physical: skill.magic_type == 0,
             crit: true,
-            caster_name: &caster_name,
             over_hit: skill.over_hit,
             skill_id: skill.id,
+            skill_level: skill.level,
+            skill_sub_level: skill.sub_level,
+            cast_range: skill.cast_range,
+            // `Backstab` passes `directlyToHp = true` to `doAttack`.
+            ignore_cp: backstab,
             ..Default::default()
         },
     );
@@ -612,7 +827,12 @@ pub(super) fn lethal(
     // pair Lethal with FatalBlow/Backstab/PhysicalAttack — counters twice
     // there as well. Suppressing the second would be the deviation.
     crate::game_loop::skills::effects::damage::calc_counter_attack(
-        world, caster_oid, target_oid, skill.id, false,
+        world,
+        caster_oid,
+        target_oid,
+        skill.id,
+        skill.level,
+        false,
     );
 }
 
@@ -628,7 +848,6 @@ pub(super) fn hp_drain(
         target_oid,
         ..
     } = *ctx;
-    let caster_name = effects::caster_display_name(world, caster_oid);
     let m_def = effects::target_m_def(world, target_oid);
     let damage = magic_damage(world, ctx, skill, power, m_def, true);
 
@@ -678,7 +897,7 @@ pub(super) fn hp_drain(
             crate::game_loop::party::notify_party_vitals(world, caster_oid);
         }
     }
-    apply_magic_hit(world, ctx, skill, damage, &caster_name);
+    apply_magic_hit(world, ctx, skill, damage);
 }
 
 pub(super) fn open_door(
@@ -710,19 +929,10 @@ pub(super) fn open_door(
         .door_data
         .get(door_id)
         .is_some_and(|t| t.open_method == crate::data::door_data::DoorOpenMethod::BySkill);
-    // Java also refuses when `door.getFort() != null`. This port
-    // has no fort system, so that half cannot be evaluated — and
-    // for the *skill* path it is vacuous on this dist anyway: none
-    // of the 34 `BY_SKILL` doors is a fort door (they are Cruma,
-    // Devil's Isle, the Water Garden, Rune ToH and the Four
-    // Sepulchers). It is **not** vacuous for an item-cast unlock,
-    // which skips the `BY_SKILL` gate entirely.
-    // SKIP(off-chronicle): the fort half of Java's gate. Fort sieges are an
-    // explicit scope-out for this build (docs/SCOPE.md), so "once forts
-    // exist" is not a milestone that can arrive — and the argument above
-    // already shows the skill path is vacuous here regardless: none of the 34
-    // `BY_SKILL` doors belongs to a fort.
-    if !openable_by_skill && !is_item {
+    // `(!isOpenableBySkill() && !_isItem) || getFort() != null`.
+    if (!openable_by_skill && !is_item)
+        || crate::game_loop::combat::object_click::fort_of_door(world, target_oid).is_some()
+    {
         effects::send_sm(world, caster_oid, sm_ids::THIS_DOOR_CANNOT_BE_UNLOCKED);
         return;
     }
@@ -769,7 +979,14 @@ pub(super) fn open_chest(world: &mut World, ctx: &CastCtx) {
             .get_component::<Vitals>(&target_oid)
             .map(|v| v.max_hp as f64)
             .unwrap_or(0.0);
-        crate::game_loop::combat::npc_receive_damage(world, target_oid, caster_oid, max_hp, false);
+        // `chest.reduceCurrentHp(chest.getMaxHp(), player, skill)`.
+        crate::game_loop::combat::apply_physical_damage(
+            world,
+            caster_oid,
+            target_oid,
+            max_hp,
+            crate::game_loop::combat::DamageHit::SKILL,
+        );
     } else {
         // Out of band the box is a mimic: Java gives it a single
         // point of hate and points its AI at the caster.
@@ -832,9 +1049,8 @@ pub(super) fn death_link(world: &mut World, ctx: &CastCtx, skill: &Skill, power:
     }
     let scaled = power * (-((v.cur_hp * 2.0) / v.max_hp as f64) + 2.0);
     let m_def = effects::target_m_def(world, target_oid);
-    let caster_name = effects::caster_display_name(world, caster_oid);
     let damage = magic_damage(world, ctx, skill, scaled, m_def, false);
-    apply_magic_hit(world, ctx, skill, damage, &caster_name);
+    apply_magic_hit(world, ctx, skill, damage);
 }
 
 pub(super) fn cp_heal_percent(world: &mut World, ctx: &CastCtx, power: f64) {
@@ -861,7 +1077,12 @@ pub(super) fn cp_heal_percent(world: &mut World, ctx: &CastCtx, power: f64) {
         max_cp
     } else {
         max_cp * power / 100.0
-    };
+    } + effects::potion_bonus(
+        world,
+        target_oid,
+        crate::model::stats::Stat::AdditionalPotionCp,
+        world.skill_item_potion,
+    );
     let ceiling = effects::max_recoverable(
         world,
         target_oid,
@@ -884,7 +1105,7 @@ pub(super) fn cp_heal_percent(world: &mut World, ctx: &CastCtx, power: f64) {
 /// No system messages: there is nobody to send them to. A dead or already-gone
 /// target is a no-op, which is why every caller returns straight after.
 fn heal_npc(world: &mut World, target_oid: i32, amount: f64) {
-    let hp = {
+    {
         let Some(vitals) = world.objects.get_component_mut::<Vitals>(&target_oid) else {
             return;
         };
@@ -892,7 +1113,18 @@ fn heal_npc(world: &mut World, target_oid: i32, amount: f64) {
             return;
         }
         vitals.cur_hp = (vitals.cur_hp + amount).min(vitals.max_hp as f64);
-        (vitals.cur_hp as i32, vitals.max_hp)
+    }
+    broadcast_hp_bar(world, target_oid);
+}
+
+/// The HP bar (`MAX_HP`/`CUR_HP` `StatusUpdate`) to everyone near the object.
+pub(crate) fn broadcast_hp_bar(world: &mut World, target_oid: i32) {
+    let Some(hp) = world
+        .objects
+        .get_component::<Vitals>(&target_oid)
+        .map(|v| (v.cur_hp as i32, v.max_hp))
+    else {
+        return;
     };
     let Some(region) = position::region_cell_of(world, target_oid) else {
         return;
@@ -908,24 +1140,32 @@ fn heal_npc(world: &mut World, target_oid: i32, amount: f64) {
             ],
         ),
     );
+    crate::game_loop::servitor::on_status_update(world, target_oid);
 }
 
-/// Java `Heal`'s message tail: tell the healed player how much landed and who
-/// did it, refresh their HP bar, and push the new vitals to their party.
-///
-/// A self-heal reports the shorter `S1_HP_HAS_BEEN_RESTORED`. Offline targets
-/// fall through silently.
-fn notify_heal(world: &mut World, caster_oid: i32, target_oid: i32, healed: f64) {
-    // A heal can lift the target back **out** of an HP-conditioned passive's
-    // band (Final Frenzy / Final Fortress), which Java notices through
-    // `ON_CREATURE_HP_CHANGE`. Both heal writes funnel through here.
-    crate::game_loop::stats::passive_skills::refresh_on_hp_change(world, target_oid);
+/// Which line a heal reports to the healed player.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum HealSm {
+    /// `RECOVERS_HP` — `Heal` cast by skill 4051.
+    RecoversHp,
+    /// `S2_HP_HAS_BEEN_RECOVERED_BY_C1`, naming the caster.
+    ByCaster,
+    /// `YOU_VE_RECOVERED_S1_HP`.
+    Own,
+}
+
+/// The heal handlers' system message to the healed player (offline targets
+/// and NPCs fall through silently).
+fn send_hp_recovered(world: &mut World, caster_oid: i32, target_oid: i32, healed: f64, sm: HealSm) {
     let caster_name = effects::caster_display_name(world, caster_oid);
     let Some(client_id) = helpers::client_for_player(world, target_oid) else {
         return;
     };
-    if target_oid != caster_oid {
-        helpers::send_sm_to_client(
+    match sm {
+        HealSm::RecoversHp => {
+            helpers::send_sm_bare_to_client(world, client_id, sm_ids::RECOVERS_HP);
+        }
+        HealSm::ByCaster => helpers::send_sm_to_client(
             world,
             client_id,
             sm_ids::S2_HP_HAS_BEEN_RESTORED_BY_C1,
@@ -933,15 +1173,27 @@ fn notify_heal(world: &mut World, caster_oid: i32, target_oid: i32, healed: f64)
                 SmParam::PlayerName(caster_name),
                 SmParam::Int(healed as i32),
             ],
-        );
-    } else {
-        helpers::send_sm_to_client(
+        ),
+        HealSm::Own => helpers::send_sm_to_client(
             world,
             client_id,
             sm_ids::S1_HP_HAS_BEEN_RESTORED,
             &[SmParam::Int(healed as i32)],
-        );
+        ),
     }
+}
+
+/// `Heal`/`HealPercent`'s tail: the message, then the healed player's HP bar
+/// and their party's vitals.
+fn notify_heal(world: &mut World, caster_oid: i32, target_oid: i32, healed: f64, sm: HealSm) {
+    // A heal can lift the target back **out** of an HP-conditioned passive's
+    // band (Final Frenzy / Final Fortress), which Java notices through
+    // `ON_CREATURE_HP_CHANGE`. Both heal writes funnel through here.
+    crate::game_loop::stats::passive_skills::refresh_on_hp_change(world, target_oid);
+    send_hp_recovered(world, caster_oid, target_oid, healed, sm);
+    let Some(client_id) = helpers::client_for_player(world, target_oid) else {
+        return;
+    };
     let cur_hp = world
         .objects
         .get_component::<Vitals>(&target_oid)
@@ -958,7 +1210,12 @@ fn notify_heal(world: &mut World, caster_oid: i32, target_oid: i32, healed: f64)
     crate::game_loop::party::notify_party_vitals(world, target_oid);
 }
 
-pub(super) fn heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) {
+/// The non-static tail `Heal` and `HpCpHeal` share: `+ staticShotBonus +
+/// sqrt(mAtkMul · mAtk)`, the recipient's `HEAL_EFFECT` / `HEAL_EFFECT_ADD`
+/// (before the crit, so a crit triples the flat add too), the class-balance
+/// `PlayerHealingSkillMultipliers` term (not for an item's skill), then the magic
+/// crit's ×3 with its `M_CRITICAL` line and `ExMagicAttackInfo` popups.
+fn scaled_heal(world: &mut World, ctx: &CastCtx, skill: &Skill, mut amount: f64) -> f64 {
     let CastCtx {
         caster_oid,
         target_oid,
@@ -969,35 +1226,202 @@ pub(super) fn heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) 
         ..
     } = *ctx;
     let m_atk = effects::caster_m_atk(world, caster_oid);
-    let mut amount = formulas::heal::calc_heal(
-        power,
+    amount += formulas::heal::calc_heal(
         m_atk,
-        mcrit,
         sps,
         bss,
         skill.mp_consume,
         heal_caster,
-        // `Stat.SHOTS_BONUS` scales the spiritshot branch's mAtk multiplier —
-        // an enchanted weapon heals for more (`ShotsBonusFinalizer`).
-        crate::game_loop::combat::shots_bonus_of(world, caster_oid),
+        // `Stat.SHOTS_BONUS` scales the spiritshot branch's mAtk
+        // multiplier — an enchanted weapon heals for more.
+        ctx.shots_bonus,
+        // `effector.getActiveWeaponInstance()` — the right hand.
+        formulas::heal::weapon_grade_mul(
+            world
+                .objects
+                .get_component::<crate::model::inventory::Inventory>(&caster_oid)
+                .map(|inv| inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand))
+                .and_then(|id| world.data.item_data.get(id))
+                .map(|t| t.crystal_type),
+        ),
     );
-    // Java `Heal`: `amount *= effected.HEAL_EFFECT; amount +=
-    // effected.HEAL_EFFECT_ADD` — the *recipient's* stats decide
-    // how much of the heal they actually get.
-    if let Some(mods) = world
-        .objects
-        .get_component::<crate::model::components::stats::StatModifiers>(&target_oid)
+    amount *= helpers::stat_value(world, target_oid, Stat::HealEffect, 1.0);
+    amount += helpers::stat_value(world, target_oid, Stat::HealEffectAdd, 0.0);
+    // `(item == null) && effector.isPlayable()`: the caster's
+    // `PlayerHealingSkillMultipliers` class multiplier.
+    if !world.skill_from_item && helpers::is_playable(world, caster_oid) {
+        amount *= crate::game_loop::combat::class_balance::class_mul(
+            world,
+            caster_oid,
+            &world.cfg.class_balance.player_healing_skill,
+        );
+    }
+    // "Heal critic, since CT2.3 Gracia Final." `mcrit` is already gated on
+    // `skill.isMagic()`; `HPCPHEAL_CRITICAL`, `HpCpHeal`'s second way in, is
+    // set by no effect on this dist.
+    if mcrit {
+        amount *= 3.0;
+        helpers::send_sm_bare_to_player(world, caster_oid, sm_ids::M_CRITICAL);
+        let popup = server_packets::ex_magic_attack_info(
+            caster_oid,
+            target_oid,
+            server_packets::magic_attack_info::CRITICAL_HEAL,
+        );
+        if let Some(c) = helpers::client_for_player(world, caster_oid) {
+            helpers::send_to_client(world, c, popup.clone());
+        }
+        if target_oid != caster_oid
+            && let Some(c) = helpers::client_for_player(world, target_oid)
+        {
+            helpers::send_to_client(world, c, popup);
+        }
+    }
+    amount
+}
+
+/// `HpCpHeal`: a heal whose overflow past the HP cap spills into CP.
+///
+/// Java quirks kept:
+/// - the potion terms come **after** the crit, and `ADDITIONAL_POTION_HP` is
+///   added past the HP that the `S2`/`S1` line counts from — it is clamped to
+///   whatever cap room the main heal left;
+/// - the CP spill is `amount − healAmount`, where `healAmount` already carries
+///   the HP-percent potion bonus, and only then is the CP-percent bonus
+///   applied;
+/// - the CP line names the effector whenever it is someone else — an NPC or
+///   summon too — while the HP line does so only for a player effector.
+pub(super) fn hp_cp_heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) {
+    use crate::model::components::stats::PlayerVitals;
+    let CastCtx {
+        caster_oid,
+        target_oid,
+        ..
+    } = *ctx;
+    if helpers::is_dead(world, target_oid)
+        || world
+            .objects
+            .has_component::<crate::model::door::Door>(&target_oid)
+        || crate::game_loop::abnormal::is_hp_blocked(world, target_oid)
     {
-        amount *= mods
-            .mul
-            .get(&crate::model::stats::Stat::HealEffect)
-            .copied()
-            .unwrap_or(1.0);
-        amount += mods
-            .add
-            .get(&crate::model::stats::Stat::HealEffectAdd)
-            .copied()
-            .unwrap_or(0.0);
+        return;
+    }
+    let mut amount = power;
+    if !skill.is_static() {
+        amount = scaled_heal(world, ctx, skill, amount);
+    }
+    let potion = world.skill_item_potion;
+    let (mut additional_hp, hp_per, mut additional_cp, cp_per) = if potion {
+        let hp = effects::potion_bonus(world, target_oid, Stat::AdditionalPotionHp, true);
+        let cp = effects::potion_bonus(world, target_oid, Stat::AdditionalPotionCp, true);
+        let hp_per = stat_value(world, target_oid, Stat::AdditionalPotionHpPer, 0.0) / 100.0 + 1.0;
+        let cp_per = stat_value(world, target_oid, Stat::AdditionalPotionCpPer, 0.0) / 100.0 + 1.0;
+        amount *= effects::potion_mastery_mul(world, target_oid);
+        (hp, hp_per, cp, cp_per)
+    } else {
+        (0.0, 1.0, 0.0, 1.0)
+    };
+    let Some(vitals) = world.objects.get_component::<Vitals>(&target_oid).copied() else {
+        return;
+    };
+    let max_hp = effects::max_recoverable(
+        world,
+        target_oid,
+        Stat::MaxRecoverableHp,
+        vitals.max_hp as f64,
+    );
+    let heal_amount = (amount * hp_per).min(max_hp - vitals.cur_hp).max(0.0);
+    if heal_amount != 0.0 {
+        let new_hp = heal_amount + vitals.cur_hp;
+        if new_hp + additional_hp > max_hp {
+            additional_hp = (max_hp - new_hp).max(0.0);
+        }
+        if let Some(v) = world.objects.get_component_mut::<Vitals>(&target_oid) {
+            v.cur_hp = new_hp + additional_hp;
+        }
+        crate::game_loop::stats::passive_skills::refresh_on_hp_change(world, target_oid);
+        let by_caster = caster_oid != target_oid
+            && world
+                .objects
+                .has_component::<crate::model::Player>(&caster_oid);
+        let sm = if by_caster {
+            HealSm::ByCaster
+        } else {
+            HealSm::Own
+        };
+        send_hp_recovered(
+            world,
+            caster_oid,
+            target_oid,
+            heal_amount + additional_hp,
+            sm,
+        );
+    }
+    if let Some(cp) = world
+        .objects
+        .get_component::<PlayerVitals>(&target_oid)
+        .copied()
+    {
+        let max_cp =
+            effects::max_recoverable(world, target_oid, Stat::MaxRecoverableCp, cp.max_cp as f64);
+        let cp_amount = ((amount - heal_amount) * cp_per)
+            .min(max_cp - cp.cur_cp)
+            .max(0.0);
+        if cp_amount != 0.0 {
+            let new_cp = cp_amount + cp.cur_cp;
+            if new_cp + additional_cp > max_cp {
+                additional_cp = (max_cp - new_cp).max(0.0);
+            }
+            if let Some(v) = world.objects.get_component_mut::<PlayerVitals>(&target_oid) {
+                v.cur_cp = new_cp + additional_cp;
+            }
+            let recovered = (cp_amount + additional_cp) as i32;
+            if caster_oid != target_oid {
+                let name = effects::caster_display_name(world, caster_oid);
+                helpers::send_sm_to_player(
+                    world,
+                    target_oid,
+                    sm_ids::YOU_HAVE_RECOVERED_S2_CP_WITH_C1_S_HELP,
+                    &[SmParam::PlayerName(name), SmParam::Int(recovered)],
+                );
+            } else {
+                helpers::send_sm_to_player(
+                    world,
+                    target_oid,
+                    sm_ids::YOU_HAVE_RECOVERED_S1_CP,
+                    &[SmParam::Int(recovered)],
+                );
+            }
+        }
+    }
+    // `broadcastStatusUpdate`: the bar for everyone watching, and the
+    // healed player's own pools and party row.
+    broadcast_hp_bar(world, target_oid);
+    effects::broadcast_vitals(world, target_oid);
+}
+
+pub(super) fn heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) {
+    let CastCtx {
+        caster_oid,
+        target_oid,
+        ..
+    } = *ctx;
+    use crate::model::stats::Stat;
+    // `isDead() || isDoor() || isHpBlocked()`.
+    if helpers::is_dead(world, target_oid)
+        || world
+            .objects
+            .has_component::<crate::model::door::Door>(&target_oid)
+        || crate::game_loop::abnormal::is_hp_blocked(world, target_oid)
+    {
+        return;
+    }
+    let mut amount = power;
+    if world.skill_item_potion {
+        amount += effects::potion_bonus(world, target_oid, Stat::AdditionalPotionHp, true);
+        amount *= effects::potion_mastery_mul(world, target_oid);
+    }
+    if !skill.is_static() {
+        amount = scaled_heal(world, ctx, skill, amount);
     }
     if crate::game_loop::combat::is_npc_oid(target_oid) {
         heal_npc(world, target_oid, amount);
@@ -1027,7 +1451,18 @@ pub(super) fn heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) 
         vitals.cur_hp += amount;
         amount
     };
-    notify_heal(world, caster_oid, target_oid, healed);
+    let sm = if skill.id == 4051 {
+        HealSm::RecoversHp
+    } else if caster_oid != target_oid
+        && world
+            .objects
+            .has_component::<crate::model::Player>(&caster_oid)
+    {
+        HealSm::ByCaster
+    } else {
+        HealSm::Own
+    };
+    notify_heal(world, caster_oid, target_oid, healed, sm);
 }
 
 pub(super) fn heal_percent(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) {
@@ -1036,6 +1471,9 @@ pub(super) fn heal_percent(world: &mut World, ctx: &CastCtx, skill: &Skill, powe
         target_oid,
         ..
     } = *ctx;
+    if hp_effect_refused(world, target_oid) {
+        return;
+    }
     let Some(max_hp) = world
         .objects
         .get_component::<Vitals>(&target_oid)
@@ -1043,51 +1481,53 @@ pub(super) fn heal_percent(world: &mut World, ctx: &CastCtx, skill: &Skill, powe
     else {
         return;
     };
-    // Java `full = power == 100.0`, else `maxHp * power / 100`. No
-    // `HealEffect`/`HealEffectAdd` recipient scaling (unlike `Heal`).
-    let amount = if power == 100.0 {
+    use crate::model::stats::Stat;
+    // Java `full = power == 100.0`, else `maxHp * power / 100`; then the
+    // potion bonus, then — on a positive amount only — `HEAL_EFFECT` when it
+    // is above 1 and `HEAL_EFFECT_ADD` when it is above 0, and finally the
+    // recoverable-HP clamp (which a negative amount passes through).
+    let mut amount = if power == 100.0 {
         max_hp
     } else {
         max_hp * power / 100.0
     };
-    if amount < 0.0 {
-        // A negative-power instance (none learnable today) is
-        // damage, not healing — Java's `reduceCurrentHp` +
-        // `sendDamageMessage`, reusing the shared damage path.
-        let caster_name = effects::caster_display_name(world, caster_oid);
-        effects::apply_skill_damage(
-            world,
-            caster_oid,
-            target_oid,
-            effects::SkillHit {
-                damage: -amount,
-                is_magic: skill.magic_type == 1,
-                caster_name: &caster_name,
-                skill_id: skill.id,
-                ..Default::default()
-            },
-        );
-        return;
+    if world.skill_item_potion {
+        amount += effects::potion_bonus(world, target_oid, Stat::AdditionalPotionHp, true);
+        amount *= effects::potion_mastery_mul(world, target_oid);
     }
-    // `isHpBlocked()`: a landed `DamageBlock` refuses a positive
-    // heal too (the damage branch above already gets this for
-    // free through `apply_skill_damage`).
-    if crate::game_loop::abnormal::is_hp_blocked(world, target_oid) {
+    if amount > 0.0 {
+        let heal_effect = helpers::stat_value(world, target_oid, Stat::HealEffect, 1.0);
+        if heal_effect > 1.0 {
+            amount *= heal_effect;
+        }
+        let heal_effect_add = helpers::stat_value(world, target_oid, Stat::HealEffectAdd, 0.0);
+        if heal_effect_add > 0.0 {
+            amount += heal_effect_add;
+        }
+    }
+    if amount < 0.0 {
+        hp_effect_damage(world, caster_oid, target_oid, skill, -amount);
         return;
     }
     if crate::game_loop::combat::is_npc_oid(target_oid) {
         heal_npc(world, target_oid, amount);
         return;
     }
+    let ceiling = effects::max_recoverable(world, target_oid, Stat::MaxRecoverableHp, max_hp);
     let healed = {
         let Some(vitals) = world.objects.get_component_mut::<Vitals>(&target_oid) else {
             return;
         };
-        let amount = amount.min((vitals.max_hp as f64 - vitals.cur_hp).max(0.0));
+        let amount = amount.min((ceiling - vitals.cur_hp).max(0.0));
         vitals.cur_hp += amount;
         amount
     };
-    notify_heal(world, caster_oid, target_oid, healed);
+    let sm = if caster_oid != target_oid {
+        HealSm::ByCaster
+    } else {
+        HealSm::Own
+    };
+    notify_heal(world, caster_oid, target_oid, healed, sm);
 }
 
 pub(super) fn energy_attack(
@@ -1106,50 +1546,32 @@ pub(super) fn energy_attack(
         ss,
         ..
     } = *ctx;
-    // `charge = min(chargeConsume, player.charges)` — pre-clamped,
-    // so Java's `decreaseCharges` (which only fails when asked to
-    // remove more than the player has) never actually refuses here.
-    let charge = {
-        let cur = world
-            .objects
-            .get_component::<crate::model::Player>(&caster_oid)
-            .map(|p| p.charges)
-            .unwrap_or(0);
-        (charge_consume).min(cur)
-    };
-    if let Some(p) = world
+    // Player casters only. `charge = min(chargeConsume, player.charges)` —
+    // pre-clamped, so Java's `decreaseCharges` (which only fails when asked
+    // to remove more than the player has) never actually refuses here.
+    let Some(cur) = world
         .objects
-        .get_component_mut::<crate::model::Player>(&caster_oid)
-    {
-        p.charges -= charge;
-    }
-    if let Some(client_id) = helpers::client_for_player(world, caster_oid) {
-        crate::game_loop::helpers::send_etc_status_update(world, client_id, caster_oid);
-    }
-    let (p_atk, level, str_bonus, caster_name) = {
-        let p_atk = world
-            .objects
-            .get_component::<CombatStats>(&caster_oid)
-            .map(|c| c.p_atk)
-            .unwrap_or(0.0);
-        let str_bonus = effects::caster_str_bonus(world, caster_oid);
-        (
-            p_atk,
-            effects::player_or_npc_level(world, caster_oid),
-            str_bonus,
-            effects::caster_display_name(world, caster_oid),
-        )
+        .get_component::<crate::model::Player>(&caster_oid)
+        .map(|p| p.charges)
+    else {
+        return;
     };
-    let base_defence = effects::target_p_def(world, target_oid) * p_def_mod;
-    let defence = effects::defence_after_shield(
+    let charge = charge_consume.min(cur);
+    effects::decrease_charges(world, caster_oid, charge);
+    let p_atk = world
+        .objects
+        .get_component::<CombatStats>(&caster_oid)
+        .map(|c| c.p_atk)
+        .unwrap_or(0.0);
+    let level = effects::player_or_npc_level(world, caster_oid);
+    let defence = effects::defence_with_removal(
         world,
         caster_oid,
         target_oid,
-        base_defence,
+        p_def_mod,
         ignore_shield_defence,
     );
-    let crit =
-        formulas::physical::calc_physical_skill_crit(critical_chance, str_bonus, world.roll(100));
+    let crit = effects::roll_physical_skill_crit(world, caster_oid, target_oid, critical_chance);
     // `energyChargesBoost = 1 + (charge * 0.1)` — 10% bonus damage
     // per charge spent, the whole point of building Force first.
     let energy_charges_boost = 1.0 + charge as f64 * 0.1;
@@ -1161,59 +1583,90 @@ pub(super) fn energy_attack(
                 1.0, // no separate pAtkMod term in Java's EnergyAttack formula
                 defence,
                 1.0, // already folded into `defence` above
-                power,
+                power + effects::skill_power_add(world, caster_oid),
                 formulas::physical::level_mod(level),
                 1.0, // no random-damage term in Java's EnergyAttack formula
                 crit,
                 crate::game_loop::combat::crit_damage_skill(world, caster_oid, target_oid, false),
-                ss,
-                // `Stat.SHOTS_BONUS` — the enchant-scaled shot multiplier
-                // (`ShotsBonusFinalizer`), read live off the attacker.
-                crate::game_loop::combat::shots_bonus_of(world, caster_oid),
-                // Java's EnergyAttack has no ranged branch at all —
+                formulas::physical::skill_ss_mod(
+                    ss,
+                    crate::game_loop::combat::shots_bonus_of(world, caster_oid),
+                    crate::game_loop::combat::soulshot_resistance_of(world, target_oid),
+                ),
+                // Java's EnergyDamage has no ranged branch at all —
                 // its `weaponMod` is a flat 77.
                 false,
             ) * energy_charges_boost
-                // `EnergyAttack.instant`'s `attributeMod` + trait terms.
+                // `EnergyDamage.instant`'s `attributeMod` + raw trait terms.
                 * effects::attribute_mod(world, caster_oid, target_oid, skill)
-                * effects::skill_trait_mod(world, caster_oid, target_oid, skill, true)
+                * effects::skill_trait_mod_raw(world, caster_oid, target_oid, skill)
                 * effects::pvp_pve_bonus(world, caster_oid, target_oid, Some(skill))
         }
     };
+    // `Math.max(0, damage · PHYSICAL_SKILL_POWER) · balanceMod` — outside the
+    // shield branch, so a perfect block's 1 is scaled too. `balanceMod` is
+    // the caster's `PV*_ENERGY_SKILL_DAMAGE` class multiplier. Java also
+    // scales `defence` by the target's `PV*_ENERGY_SKILL_DEFENCE`, but only
+    // after the damage is computed, so that term changes nothing (kept out).
+    let cb = &world.cfg.class_balance;
+    let balance = crate::game_loop::combat::class_balance::playable_mul(
+        world,
+        caster_oid,
+        target_oid,
+        &cb.pvp_energy_skill_damage,
+        &cb.pve_energy_skill_damage,
+    );
+    let damage = (damage * effects::skill_power_mul(world, caster_oid, false)).max(0.0) * balance;
     effects::apply_skill_damage(
         world,
         caster_oid,
         target_oid,
         effects::SkillHit {
             damage,
+            physical: skill.magic_type == 0,
             crit,
-            caster_name: &caster_name,
             over_hit: skill.over_hit,
             skill_id: skill.id,
+            skill_level: skill.level,
+            skill_sub_level: skill.sub_level,
+            cast_range: skill.cast_range,
             ..Default::default()
         },
     );
 }
 
-pub(super) fn hp(world: &mut World, ctx: &CastCtx, amount: f64, percent: bool) {
-    let CastCtx { target_oid, .. } = *ctx;
+pub(super) fn hp(world: &mut World, ctx: &CastCtx, skill: &Skill, amount: f64, percent: bool) {
+    let CastCtx {
+        caster_oid,
+        target_oid,
+        ..
+    } = *ctx;
+    if hp_effect_refused(world, target_oid) {
+        return;
+    }
     let Some(v) = world.objects.get_component::<Vitals>(&target_oid).copied() else {
         return;
     };
-    let is_raid = npc::is_raid_npc(world, target_oid);
-    if v.dead
-        || is_raid
-        || world
-            .objects
-            .has_component::<crate::model::door::Door>(&target_oid)
-        || crate::game_loop::abnormal::is_hp_blocked(world, target_oid)
-    {
-        return;
+    // `int basicAmount = _amount`, then — from a potion or elixir —
+    // `basicAmount += ADDITIONAL_POTION_HP` (an int compound assignment, so the
+    // sum truncates) and the Potion Mastery multiplier.
+    let mut basic_amount = amount as i32;
+    if world.skill_item_potion {
+        basic_amount = (f64::from(basic_amount)
+            + effects::potion_bonus(
+                world,
+                target_oid,
+                crate::model::stats::Stat::AdditionalPotionHp,
+                true,
+            )) as i32;
+        basic_amount =
+            (f64::from(basic_amount) * effects::potion_mastery_mul(world, target_oid)) as i32;
     }
+    // `PER`: `(getMaxHp() * basicAmount) / 100` — int arithmetic, truncated.
     let basic = if percent {
-        v.max_hp as f64 * amount / 100.0
+        f64::from(v.max_hp * basic_amount / 100)
     } else {
-        amount
+        f64::from(basic_amount)
     };
     let ceiling = effects::max_recoverable(
         world,
@@ -1222,10 +1675,64 @@ pub(super) fn hp(world: &mut World, ctx: &CastCtx, amount: f64, percent: bool) {
         v.max_hp as f64,
     );
     let gain = basic.min((ceiling - v.cur_hp).max(0.0));
+    if gain < 0.0 {
+        hp_effect_damage(world, caster_oid, target_oid, skill, -gain);
+        return;
+    }
     if gain > 0.0 {
         helpers::absorb_into_hp(world, target_oid, gain);
         effects::broadcast_vitals(world, target_oid);
     }
+    let sm = if caster_oid != target_oid {
+        HealSm::ByCaster
+    } else {
+        HealSm::Own
+    };
+    send_hp_recovered(world, caster_oid, target_oid, gain, sm);
+}
+
+/// `Hp`/`HealPercent.instant`'s opening gate, ahead of both the heal and the
+/// damage branch: `isDead() || isDoor() || isHpBlocked() || isRaid()`.
+fn hp_effect_refused(world: &World, target_oid: i32) -> bool {
+    helpers::is_dead(world, target_oid)
+        || world
+            .objects
+            .has_component::<crate::model::door::Door>(&target_oid)
+        || crate::game_loop::abnormal::is_hp_blocked(world, target_oid)
+        || npc::is_raid_npc(world, target_oid)
+}
+
+/// `Hp`/`HealPercent`'s negative branch: `effected.reduceCurrentHp(damage,
+/// effector, skill, false, false, false, false)` — not `doAttack`, so no
+/// counter, absorb or reflect — then `effector.sendDamageMessage(effected,
+/// skill, (int) damage, false, false)`, the second damage line for the hit.
+fn hp_effect_damage(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+    damage: f64,
+) {
+    let hit = crate::game_loop::combat::DamageHit {
+        magic: skill.magic_type == 1,
+        physical: skill.magic_type == 0,
+        cast_range: skill.cast_range,
+        skill_id: skill.id,
+        skill_level: skill.level,
+        skill_sub_level: skill.sub_level,
+        ..crate::game_loop::combat::DamageHit::SKILL
+    };
+    world.quest_attack_skill = Some(skill.id);
+    crate::game_loop::combat::apply_physical_damage(world, caster_oid, target_oid, damage, hit);
+    world.quest_attack_skill = None;
+    crate::game_loop::combat::send_damage_message(
+        world,
+        caster_oid,
+        target_oid,
+        damage as i32,
+        hit,
+        Default::default(),
+    );
 }
 
 /// The `(skill_id, skill_level)` of every buff currently up on a target.
@@ -1293,49 +1800,6 @@ pub(super) fn dispel_by_slot(
             .any(|(ty, lvl)| ty == "TRANSFORM" && (*lvl < 0 || *lvl == transform_id))
     {
         crate::game_loop::admin::transforms::remove_transform(world, target_oid);
-    }
-}
-
-pub(super) fn dispel_by_slot_probability(
-    world: &mut World,
-    ctx: &CastCtx,
-    _skill: &Skill,
-    dispel: &[String],
-    rate: i32,
-) {
-    let CastCtx { target_oid, .. } = *ctx;
-    // Java `DispelBySlotProbability.instant`: the same cleanse as
-    // `DispelBySlot`, except the `rate`% roll is evaluated **per
-    // buff** inside the predicate — so a 40% Mass Warrior Bane
-    // strips roughly two of five matching buffs rather than all or
-    // nothing. The spec carries no per-type level, so every level
-    // of a listed abnormal type is a candidate.
-    //
-    // Java also skips `isIrreplacableBuff()` effects. Not modelled
-    // and not a gap: the tag appears only in the 22800+/23200+/
-    // 27800+ skill files, all off-chronicle for Interlude.
-    //
-    // Note this path deliberately does *not* consult the target's
-    // `ResistDispelBuff`: Java reads that stat only in
-    // `Formulas.calcCancelSuccess`, which `dispel_by_category` runs for the
-    // `DispelByCategory` family — never in the Bane handler.
-    let candidates = buffs_on(world, target_oid);
-    let mut to_dispel: Vec<i32> = Vec::new();
-    for (sid, slvl) in candidates {
-        let matches = world
-            .data
-            .skill_data
-            .get(sid, slvl)
-            .is_some_and(|bs| dispel.contains(&bs.abnormal_type));
-        // Roll per candidate, and only for candidates that match —
-        // keeping the roll count (and so the RNG stream) tied to the
-        // buffs actually at risk, as in Java's predicate.
-        if matches && world.roll(100) < rate {
-            to_dispel.push(sid);
-        }
-    }
-    for skill_id in to_dispel {
-        effects::handle_buff_expire(world, target_oid, skill_id);
     }
 }
 

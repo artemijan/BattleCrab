@@ -2,7 +2,7 @@
 //! starting rows, and the full player snapshot the autosave flushes.
 
 use super::super::ItemRow;
-use super::rows::{PetRow, SkillBuffRow, SkillReuseRow, SummonRow};
+use super::rows::{DailyMissionRow, ItemReuseRow, PetRow, SkillBuffRow, SkillReuseRow, SummonRow};
 
 /// A starting item, already slot-resolved by the game thread (see
 /// `game_loop::handle_character_create`) so the DB thread just persists rows.
@@ -42,6 +42,8 @@ pub struct NewCharacter {
     pub x: i32,
     pub y: i32,
     pub z: i32,
+    /// `setTitle(StartingTitle or "")`.
+    pub title: String,
     pub max_hp: i32,
     pub max_mp: i32,
     /// Initial `(skill_id, skill_level)` from the class skill tree.
@@ -56,12 +58,14 @@ pub struct NewCharacter {
     /// when `EnableVitality`, else the column default (0). Resolved on the game
     /// thread, which owns the config.
     pub vitality_points: i32,
+    /// `PlayerVariables` set at creation: `(var, val)`.
+    pub variables: Vec<(String, String)>,
 }
 
 /// The persistable slice of a `Player`, snapshotted on the game thread when the
 /// character leaves the world (restart / logout / disconnect) — Java
 /// `Disconnection.storeMe().deleteMe()`. Covers the `storeCharBase` columns the
-/// Rust `Player` actually tracks; the rest (clan, title, online time, faction,
+/// Rust `Player` actually tracks; the rest (clan, online time,
 /// …) keep their stored values. Java's companion stores — `storeCharSub`,
 /// `storeEffect` (`character_skills_save`), item reuse — write through their
 /// own paths rather than this one: subclasses landed with G17
@@ -71,6 +75,9 @@ pub struct NewCharacter {
 #[derive(Debug, Clone)]
 pub struct PlayerSnapshot {
     pub object_id: i32,
+    /// `characters.char_name` — Java `storeCharBase` writes it every save,
+    /// which is how `//changename` reaches the database.
+    pub name: String,
     pub level: i32,
     pub max_hp: i32,
     pub cur_hp: f64,
@@ -91,6 +98,8 @@ pub struct PlayerSnapshot {
     pub reputation: i32,
     pub pvp_kills: i32,
     pub pk_kills: i32,
+    pub total_kills: i32,
+    pub total_deaths: i32,
     pub raidboss_points: i32,
     pub rec_have: i32,
     pub rec_left: i32,
@@ -112,6 +121,14 @@ pub struct PlayerSnapshot {
     pub exp_before_death: i64,
     /// `characters.nobless` — Olympiad nobless, toggled by `//setnoble`.
     pub noble: bool,
+    /// `characters.title`, `title_color` and `faction` (Java
+    /// `storeCharBase`).
+    pub title: String,
+    pub title_color: i32,
+    pub faction: i32,
+    /// `characters.language` — Java writes `getLang()`, `NULL` with
+    /// `MultiLangEnable` off.
+    pub language: Option<String>,
 }
 
 impl PlayerSnapshot {
@@ -123,6 +140,7 @@ impl PlayerSnapshot {
     ) -> Self {
         Self {
             object_id: p.object_id,
+            name: p.name.clone(),
             level: p.level,
             max_hp: vitals.max_hp,
             cur_hp: vitals.cur_hp,
@@ -143,6 +161,8 @@ impl PlayerSnapshot {
             reputation: p.reputation,
             pvp_kills: p.pvp_kills,
             pk_kills: p.pk_kills,
+            total_kills: p.total_kills,
+            total_deaths: p.total_deaths,
             raidboss_points: p.raidboss_points,
             rec_have: p.rec_have,
             rec_left: p.rec_left,
@@ -161,6 +181,10 @@ impl PlayerSnapshot {
                 0
             },
             noble: p.is_noble,
+            title: p.title.clone(),
+            title_color: p.title_color,
+            faction: p.faction,
+            language: p.lang.clone(),
         }
     }
 }
@@ -216,6 +240,10 @@ pub struct PlayerSaveData {
     /// Live skill reuse cooldowns (`Reuses` component) as `character_skills_save`
     /// rows — empty when `StoreSkillCooltime` is off. See [`SkillReuseRow`].
     pub skill_reuses: Vec<SkillReuseRow>,
+    /// Live item reuse stamps (`ItemReuses`) as `character_item_reuse_save`
+    /// rows (Java `storeItemReuseDelay`: every stamp still running, no config
+    /// gate).
+    pub item_reuses: Vec<ItemReuseRow>,
     /// Active buffs (`Buffs` component) as `character_skills_save` rows —
     /// empty when `StoreSkillCooltime` is off. See [`SkillBuffRow`].
     pub skill_buffs: Vec<SkillBuffRow>,
@@ -231,4 +259,32 @@ pub struct PlayerSaveData {
     /// (unlike `pets`), because a servitor row is keyed by its **owner** and
     /// so cannot be traded away.
     pub summons: Vec<SummonRow>,
+    /// `character_daily_rewards` rows (`DailyMissions` component), replaced
+    /// as a set.
+    pub daily_missions: Vec<DailyMissionRow>,
+    /// `character_purge` rows (`PurgePoints` component), replaced as a set.
+    pub purge: Vec<crate::db::PurgeRow>,
+    /// `enchant_challenge_points` `(group, points)` and
+    /// `enchant_challenge_points_recharges` `(group, option, count)` rows
+    /// (`ChallengePoints` component), replaced as sets.
+    pub challenge_points: Vec<(i32, i32)>,
+    pub challenge_recharges: Vec<(i32, i32, i32)>,
+    /// `character_potens` `(slot, poten, level, exp, unlock)` rows (Java
+    /// `restoreDyePoten`/`storeDyePoten`).
+    pub henna_potens: Vec<(i32, i32, i32, i32, i32)>,
+    /// `character_spirits` rows, replaced as a set — `None` while the spirits
+    /// were never initialised, which leaves the table alone as Java's
+    /// `storeMe` does with a null `_spirits`.
+    pub spirits: Option<Vec<crate::db::SpiritRow>>,
+    /// `aden_laboratory` rows, one per boss in the data, each `REPLACE`d;
+    /// none with the laboratory off.
+    pub aden_lab: Vec<crate::db::AdenLabRow>,
+    /// The `character_random_craft` row, written over any held.
+    pub random_craft: crate::db::RandomCraftRow,
+    /// The `achievement_box` row, written over any held; `None` with the box
+    /// off, which leaves it alone.
+    pub achievement_box: Option<crate::db::AchievementBoxRow>,
+    /// The account and its `huntpass` row, `REPLACE`d; `None` with the pass
+    /// off.
+    pub hunt_pass: Option<(String, crate::db::HuntPassRow)>,
 }

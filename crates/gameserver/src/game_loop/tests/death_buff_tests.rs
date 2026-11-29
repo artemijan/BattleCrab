@@ -54,6 +54,10 @@ fn buff_skill(id: i32, effects: Vec<SkillEffect>, stay_after_death: bool) -> Ski
         activate_rate: -1,
         lvl_bonus_rate: 0,
         over_hit: false,
+        light_soul_max_consume: 0,
+        shadow_soul_max_consume: 0,
+        is_triggered_skill: false,
+        charge_consume_count: 0,
         abnormal_visuals: Vec::new(),
         toggle_group_id: 0,
         affect_scope: AffectScope::Single,
@@ -79,6 +83,7 @@ fn death_buff_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>)
         qualifier: None,
         two_handed: false,
         hp_percent: 0,
+        gate: None,
     });
     world
         .data

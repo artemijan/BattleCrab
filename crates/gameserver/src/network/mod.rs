@@ -16,6 +16,7 @@ pub mod masks;
 pub mod server_packets;
 pub mod trade;
 pub mod user_info;
+pub mod web;
 
 pub use connection_state::ConnectionState;
 
@@ -252,8 +253,8 @@ mod outbound_tests {
         bytes::Bytes::from(vec![opcode, 0, 0, 0, 0])
     }
 
-    /// `CharInfo` — a state-bearing packet the client cannot recover if lost.
-    const NOT_DROPPABLE: u8 = server_packets::opcodes::CHAR_INFO;
+    /// `NpcInfo` — a state-bearing packet the client cannot recover if lost.
+    const NOT_DROPPABLE: u8 = server_packets::opcodes::NPC_INFO;
 
     /// The six `canBeDropped` overrides, and nothing else nearby.
     #[test]

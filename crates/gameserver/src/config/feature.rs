@@ -1,6 +1,12 @@
 //! `Feature.ini` — the residence-feature keys the port reads. Only the wyvern
 //! riding gates so far (the siege calendar and clan-hall data come from their
 //! own sources); the rest of the file lands with the subsystems that read it.
+//!
+//! Not read: the fortress function keys (`Fortress*FunctionFeeRatio`,
+//! `Fortress*FunctionFeeLvl*`). Only `FortManager`'s bypasses read them, and
+//! its one Essence NPC, the Orc Fortress Gatekeeper 34146, has its first talk
+//! taken by the `GateKeeper` script, which shows the owning clan no page, so
+//! no `FortManager` bypass is ever offered.
 
 use commons::config::PropertiesParser;
 
@@ -78,14 +84,10 @@ pub struct FeatureConfig {
     pub castle_defended_points: i32,
     /// `LooseCastlePoints` — reputation the former owner loses.
     pub loose_castle_points: i32,
-    /// `LevelUp{20And25..81Plus}ReputationScore` — clan reputation granted per
-    /// level a member gains, by the level they reached. **Every band is 0 on
-    /// this dist**, so the whole grant is inert here; the bands are carried so
-    /// raising one works.
-    pub level_up_reputation: [i32; 13],
-    /// `LevelObtainedReputationScoreMultiplier` — applied to the band total,
-    /// rounded **up** (Java `Math.ceil`).
-    pub level_obtained_reputation_multiplier: f64,
+    /// `TakeFortPoints` and `LooseFortPoints` — the same for a fortress
+    /// (`Fort.updateClansReputation`), uncapped.
+    pub take_fort_points: i32,
+    pub loose_fort_points: i32,
     /// `ReputationScorePerKill` — moved between clans on a mutual-war kill.
     pub reputation_score_per_kill: i32,
     /// `CreateRoyalGuardCost` / `CreateKnightUnitCost` /
@@ -93,11 +95,57 @@ pub struct FeatureConfig {
     pub create_royal_guard_cost: i32,
     pub create_knight_unit_cost: i32,
     pub reinforce_knight_unit_cost: i32,
-    /// `FortressBloodOathCount` — Blood Oaths paid per fortress owned. Read by
-    /// `Clan` in Java, but forts do not exist on this dist, so nothing ever
-    /// asks.
+    /// `LevelUp20And25ReputationScore` … `LevelUp91PlusReputationScore` — the
+    /// clan reputation a member's new level earns, by band: 20–25, 26–30, …,
+    /// 76–80 in fives, then 81–90 and 91–120.
+    pub level_up_reputation_score: [i32; 14],
+    /// `LevelObtainedReputationScoreMultiplier` — scales the sum, rounded up.
+    pub level_obtained_reputation_score_multiplier: f64,
+    /// `ClanWarKillMessage` (dist **False**) — a mutual-war kill shows both
+    /// clans `ExEnemyKillLog` instead of the two system messages.
+    pub clan_war_kill_message: bool,
+    /// `FortressBloodOathCount` — Blood Oaths the fortress owner's clan gets
+    /// at each periodic update (dist 0).
     pub fortress_blood_oath_count: i32,
+    /// `FortressPeriodicUpdateFrequency` — minutes between the fortress
+    /// owner's periodic updates.
+    pub fortress_update_frequency: i32,
+    /// `FortressMaximumOwnTime` — hours a clan can hold a fortress; 0 for no
+    /// limit.
+    pub fortress_max_own_time: i32,
+    /// `GiranDayEffect` / `GiranNightEffect`: the `ExChangeClientEffectInfo`
+    /// value (`0, 0, value`) the Giran town zone shows by day and by night.
+    /// 1 Normal, 2 Petals, 3 Snow, 4 Flowers, 5 Water, 6 Autumn; anything
+    /// else is Normal. Dist: Normal by day, Flowers by night.
+    pub giran_day_effect: i32,
+    pub giran_night_effect: i32,
+    /// `PkPenaltyList` — keep the PK penalty list. **False** on this dist:
+    /// both list windows come back empty.
+    pub pk_penalty_list: bool,
+    /// `PkPenaltyMinimumCount` — a character joins the list above this many
+    /// PKs.
+    pub pk_penalty_list_minimum_count: i32,
+    /// `PkPenaltyRestoreAdenaCost` — a penalty item's adena price.
+    pub item_penalty_restore_adena: i32,
+    /// `PkPenaltyRestoreLCoinCost` — its L-Coin price.
+    pub item_penalty_restore_lcoin: i32,
 }
+
+/// `FeatureConfig`'s `GiranDayEffect` / `GiranNightEffect` switch.
+fn giran_effect(name: &str) -> i32 {
+    match name {
+        "Petals" => 2,
+        "Snow" => 3,
+        "Flowers" => 4,
+        "Water" => 5,
+        "Autumn" => 6,
+        _ => 1,
+    }
+}
+
+/// `ExChangeClientEffectInfo.GIRAN_WATER`'s value. The Giran square water
+/// zone is enabled only while this effect is showing.
+pub const GIRAN_WATER_EFFECT: i32 = 5;
 
 impl Default for FeatureConfig {
     fn default() -> Self {
@@ -135,48 +183,60 @@ impl Default for FeatureConfig {
             take_castle_points: 1500,
             castle_defended_points: 750,
             loose_castle_points: 3000,
-            level_up_reputation: [0; 13],
-            level_obtained_reputation_multiplier: 1.0,
+            take_fort_points: 200,
+            loose_fort_points: 0,
             reputation_score_per_kill: 1,
             create_royal_guard_cost: 5000,
             create_knight_unit_cost: 10_000,
             reinforce_knight_unit_cost: 5000,
+            level_up_reputation_score: [4, 8, 12, 16, 25, 30, 35, 40, 54, 63, 75, 90, 120, 150],
+            level_obtained_reputation_score_multiplier: 1.0,
+            clan_war_kill_message: false,
+            giran_day_effect: 1,
+            giran_night_effect: 1,
+            pk_penalty_list: false,
+            pk_penalty_list_minimum_count: 9,
+            item_penalty_restore_adena: 100,
+            item_penalty_restore_lcoin: 100,
             fortress_blood_oath_count: 1,
+            fortress_update_frequency: 360,
+            fortress_max_own_time: 168,
         }
     }
 }
 
-/// The `LevelUp…ReputationScore` bands, as `(min_level, max_level)` in Java's
-/// order. `level_up_reputation[i]` is the score for band `i`.
-pub const REPUTATION_LEVEL_BANDS: [(i32, i32); 13] = [
-    (20, 25),
-    (26, 30),
-    (31, 35),
-    (36, 40),
-    (41, 45),
-    (46, 50),
-    (51, 55),
-    (56, 60),
-    (61, 65),
-    (66, 70),
-    (71, 75),
-    (76, 80),
-    (81, 120),
+/// The `LevelUp*ReputationScore` keys, in band order.
+const LEVEL_UP_REPUTATION_KEYS: [&str; 14] = [
+    "LevelUp20And25ReputationScore",
+    "LevelUp26And30ReputationScore",
+    "LevelUp31And35ReputationScore",
+    "LevelUp36And40ReputationScore",
+    "LevelUp41And45ReputationScore",
+    "LevelUp46And50ReputationScore",
+    "LevelUp51And55ReputationScore",
+    "LevelUp56And60ReputationScore",
+    "LevelUp61And65ReputationScore",
+    "LevelUp66And70ReputationScore",
+    "LevelUp71And75ReputationScore",
+    "LevelUp76And80ReputationScore",
+    "LevelUp81And90ReputationScore",
+    "LevelUp91PlusReputationScore",
 ];
 
 impl FeatureConfig {
-    /// The reputation one level *at* `level` is worth, before the multiplier.
-    /// 0 outside every band — including below 20, which is most of the newbie
-    /// game.
-    pub fn reputation_for_level(&self, level: i32) -> i32 {
-        REPUTATION_LEVEL_BANDS
-            .iter()
-            .position(|&(lo, hi)| (lo..=hi).contains(&level))
-            .map_or(0, |i| self.level_up_reputation[i])
+    /// The `LevelUp*ReputationScore` value for reaching `level`; 0 outside
+    /// 20–120.
+    pub fn level_up_reputation(&self, level: i32) -> i32 {
+        let band = match level {
+            20..=25 => 0,
+            26..=80 => (level - 26) / 5 + 1,
+            81..=90 => 12,
+            91..=120 => 13,
+            _ => return 0,
+        };
+        self.level_up_reputation_score[band as usize]
     }
-}
 
-impl FeatureConfig {
     pub fn load_from(root: &str) -> Self {
         Self::from_parser(&PropertiesParser::load_rel(root, FEATURE_CONFIG_FILE))
     }
@@ -271,42 +331,42 @@ impl FeatureConfig {
             take_castle_points: p.get_int("TakeCastlePoints", d.take_castle_points),
             castle_defended_points: p.get_int("CastleDefendedPoints", d.castle_defended_points),
             loose_castle_points: p.get_int("LooseCastlePoints", d.loose_castle_points),
-            level_up_reputation: {
-                // The keys are named by band, not by index, so build the array
-                // from `REPUTATION_LEVEL_BANDS`' order.
-                let names = [
-                    "LevelUp20And25ReputationScore",
-                    "LevelUp26And30ReputationScore",
-                    "LevelUp31And35ReputationScore",
-                    "LevelUp36And40ReputationScore",
-                    "LevelUp41And45ReputationScore",
-                    "LevelUp46And50ReputationScore",
-                    "LevelUp51And55ReputationScore",
-                    "LevelUp56And60ReputationScore",
-                    "LevelUp61And65ReputationScore",
-                    "LevelUp66And70ReputationScore",
-                    "LevelUp71And75ReputationScore",
-                    "LevelUp76And80ReputationScore",
-                    "LevelUp81PlusReputationScore",
-                ];
-                let mut out = [0i32; 13];
-                for (slot, key) in out.iter_mut().zip(names) {
-                    *slot = p.get_int(key, 0);
-                }
-                out
-            },
-            level_obtained_reputation_multiplier: f64::from(p.get_float(
-                "LevelObtainedReputationScoreMultiplier",
-                d.level_obtained_reputation_multiplier as f32,
-            )),
+            take_fort_points: p.get_int("TakeFortPoints", d.take_fort_points),
+            loose_fort_points: p.get_int("LooseFortPoints", d.loose_fort_points),
             reputation_score_per_kill: p
                 .get_int("ReputationScorePerKill", d.reputation_score_per_kill),
             create_royal_guard_cost: p.get_int("CreateRoyalGuardCost", d.create_royal_guard_cost),
             create_knight_unit_cost: p.get_int("CreateKnightUnitCost", d.create_knight_unit_cost),
             reinforce_knight_unit_cost: p
                 .get_int("ReinforceKnightUnitCost", d.reinforce_knight_unit_cost),
+            level_up_reputation_score: {
+                let mut scores = d.level_up_reputation_score;
+                for (score, key) in scores.iter_mut().zip(LEVEL_UP_REPUTATION_KEYS) {
+                    *score = p.get_int(key, *score);
+                }
+                scores
+            },
+            level_obtained_reputation_score_multiplier: p.get_float(
+                "LevelObtainedReputationScoreMultiplier",
+                d.level_obtained_reputation_score_multiplier as f32,
+            ) as f64,
+            clan_war_kill_message: p.get_bool("ClanWarKillMessage", d.clan_war_kill_message),
             fortress_blood_oath_count: p
                 .get_int("FortressBloodOathCount", d.fortress_blood_oath_count),
+            fortress_update_frequency: p.get_int(
+                "FortressPeriodicUpdateFrequency",
+                d.fortress_update_frequency,
+            ),
+            fortress_max_own_time: p.get_int("FortressMaximumOwnTime", d.fortress_max_own_time),
+            giran_day_effect: giran_effect(&p.get_string("GiranDayEffect", "")),
+            giran_night_effect: giran_effect(&p.get_string("GiranNightEffect", "")),
+            pk_penalty_list: p.get_bool("PkPenaltyList", d.pk_penalty_list),
+            pk_penalty_list_minimum_count: p
+                .get_int("PkPenaltyMinimumCount", d.pk_penalty_list_minimum_count),
+            item_penalty_restore_adena: p
+                .get_int("PkPenaltyRestoreAdenaCost", d.item_penalty_restore_adena),
+            item_penalty_restore_lcoin: p
+                .get_int("PkPenaltyRestoreLCoinCost", d.item_penalty_restore_lcoin),
         }
     }
 }
@@ -319,31 +379,39 @@ mod row14_tests {
     #[test]
     fn the_reputation_block_matches_the_shipped_ini() {
         let f = FeatureConfig::load_from(crate::data::DIST_GAME);
-        assert_eq!(f.siege_hour_list, vec![16, 20]);
+        assert_eq!(f.siege_hour_list, vec![16]);
         assert_eq!(f.take_castle_points, 1500);
         assert_eq!(f.castle_defended_points, 750);
         assert_eq!(f.loose_castle_points, 3000);
+        assert_eq!((f.take_fort_points, f.loose_fort_points), (200, 0));
+        assert_eq!(
+            (
+                f.fortress_blood_oath_count,
+                f.fortress_update_frequency,
+                f.fortress_max_own_time
+            ),
+            (0, 360, 168)
+        );
         assert_eq!(f.reputation_score_per_kill, 1);
         assert_eq!(f.create_royal_guard_cost, 5000);
         assert_eq!(f.create_knight_unit_cost, 10_000);
         assert_eq!(f.reinforce_knight_unit_cost, 5000);
-        // **Every band is 0**, which is what makes the level-up grant inert.
-        assert_eq!(f.level_up_reputation, [0; 13], "no band pays anything");
-        assert_eq!(f.level_obtained_reputation_multiplier, 1.0);
-    }
-
-    /// The band lookup is by the level *reached*, and everything below 20 —
-    /// most of the newbie game — is worth nothing.
-    #[test]
-    fn reputation_bands_are_looked_up_by_level() {
-        let mut f = FeatureConfig::default();
-        f.level_up_reputation = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
-        assert_eq!(f.reputation_for_level(19), 0, "below every band");
-        assert_eq!(f.reputation_for_level(20), 1, "first band starts at 20");
-        assert_eq!(f.reputation_for_level(25), 1, "…and ends at 25");
-        assert_eq!(f.reputation_for_level(26), 2, "next band");
-        assert_eq!(f.reputation_for_level(80), 12);
-        assert_eq!(f.reputation_for_level(81), 13, "the 81+ band");
-        assert_eq!(f.reputation_for_level(121), 0, "past 120, nothing");
+        assert_eq!(
+            f.level_up_reputation_score,
+            FeatureConfig::default().level_up_reputation_score
+        );
+        assert_eq!(f.level_obtained_reputation_score_multiplier, 1.0);
+        assert!(!f.clan_war_kill_message);
+        assert_eq!((f.giran_day_effect, f.giran_night_effect), (1, 4));
+        assert_eq!(
+            (20..=26)
+                .map(|l| f.level_up_reputation(l))
+                .collect::<Vec<_>>(),
+            vec![4, 4, 4, 4, 4, 4, 8]
+        );
+        assert_eq!(
+            [19, 75, 76, 80, 81, 90, 91, 120, 121].map(|l| f.level_up_reputation(l)),
+            [0, 75, 90, 90, 120, 120, 150, 150, 0]
+        );
     }
 }

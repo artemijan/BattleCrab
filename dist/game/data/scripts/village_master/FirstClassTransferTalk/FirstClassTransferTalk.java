@@ -19,20 +19,19 @@ package village_master.FirstClassTransferTalk;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.l2jmobius.gameserver.enums.Race;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.instance.VillageMasterFighter;
-import org.l2jmobius.gameserver.model.actor.instance.VillageMasterPriest;
-
-import ai.AbstractNpcAI;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.enums.creature.Race;
+import org.l2jmobius.gameserver.entity.actor.instance.VillageMasterFighter;
+import org.l2jmobius.gameserver.entity.actor.instance.VillageMasterPriest;
+import org.l2jmobius.gameserver.mechanics.script.Script;
 
 /**
  * This script manages the dialogs of the headmasters of all newbie villages.<br>
  * None of them provide actual class transfers, they only talk about it.
  * @author jurchiks, xban1x
  */
-public class FirstClassTransferTalk extends AbstractNpcAI
+public class FirstClassTransferTalk extends Script
 {
 	private static final Map<Integer, Race> MASTERS = new HashMap<>();
 	static
@@ -72,7 +71,7 @@ public class FirstClassTransferTalk extends AbstractNpcAI
 		{
 			case HUMAN:
 			{
-				if (player.getClassId().level() == 0)
+				if (player.getPlayerClass().level() == 0)
 				{
 					if (player.isMageClass())
 					{
@@ -94,7 +93,7 @@ public class FirstClassTransferTalk extends AbstractNpcAI
 						htmltext += "no.html";
 					}
 				}
-				else if (player.getClassId().level() == 1)
+				else if (player.getPlayerClass().level() == 1)
 				{
 					htmltext += "transfer_1.html";
 				}
@@ -108,7 +107,7 @@ public class FirstClassTransferTalk extends AbstractNpcAI
 			case DARK_ELF:
 			case ORC:
 			{
-				if (player.getClassId().level() == 0)
+				if (player.getPlayerClass().level() == 0)
 				{
 					if (player.isMageClass())
 					{
@@ -119,7 +118,7 @@ public class FirstClassTransferTalk extends AbstractNpcAI
 						htmltext += "fighter.html";
 					}
 				}
-				else if (player.getClassId().level() == 1)
+				else if (player.getPlayerClass().level() == 1)
 				{
 					htmltext += "transfer_1.html";
 				}
@@ -131,11 +130,11 @@ public class FirstClassTransferTalk extends AbstractNpcAI
 			}
 			case DWARF:
 			{
-				if (player.getClassId().level() == 0)
+				if (player.getPlayerClass().level() == 0)
 				{
 					htmltext += "fighter.html";
 				}
-				else if (player.getClassId().level() == 1)
+				else if (player.getPlayerClass().level() == 1)
 				{
 					htmltext += "transfer_1.html";
 				}
@@ -151,6 +150,7 @@ public class FirstClassTransferTalk extends AbstractNpcAI
 				break;
 			}
 		}
+		
 		return htmltext;
 	}
 	

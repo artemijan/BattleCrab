@@ -22,6 +22,11 @@
 //! `lowLevel`, `lowLevelNoProof`, `afterClassChange`, `noProof` — so the whole
 //! matrix is a table rather than a wall of branches. Same 20+ level gate,
 //! proof-consumed and 15 D-grade shadow coupons as the other Change1 scripts.
+//!
+//! **Essence:** Java keeps the coupon call, but the Essence datapack declares
+//! no D-grade shadow coupon, so `give_items` drops it and nothing arrives.
+//! The proof items still exist as templates; Essence ships no quest that
+//! hands them out.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, echoed_page};
 
@@ -40,10 +45,10 @@ const RACE_ELF: i32 = 1;
 /// The four pages are `first_page ..= first_page + 3`, in Java's order.
 type Target = (i32, i32, i32, u32);
 
-/// Pabris, Rains, Ramos, Schule.
-const FIGHTER_NPCS: [i32; 4] = [30066, 30288, 30373, 32094];
+/// Pabris, Rains, Ramos.
+const FIGHTER_NPCS: [i32; 3] = [30066, 30288, 30373];
 /// Levian, Sylvain, Raymond, Marie, Celes.
-const WIZARD_NPCS: [i32; 5] = [30037, 30070, 30289, 32095, 32098];
+const WIZARD_NPCS: [i32; 3] = [30037, 30070, 30289];
 
 const FIGHTER_TARGETS: [Target; 5] = [
     (1, FIGHTER, 1145, 21),        // Warrior — Medallion of Warrior

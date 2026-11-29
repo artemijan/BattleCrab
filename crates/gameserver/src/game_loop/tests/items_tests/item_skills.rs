@@ -27,12 +27,17 @@ fn item_skill_potion_heals_and_enforces_reuse() {
         ..Default::default()
     });
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
+        attributes: Default::default(),
+        additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
         time: -1,
         duration: -1,
         immediate_effect: true,
@@ -53,6 +58,8 @@ fn item_skill_potion_heals_and_enforces_reuse() {
         price: 0,
         handler: ItemHandler::ItemSkills,
         crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -63,10 +70,16 @@ fn item_skill_potion_heals_and_enforces_reuse() {
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: vec![(2031, 1)],
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     if let Some(vitals) = world.objects.get_component_mut::<Vitals>(&3001) {
         vitals.max_hp = 100;
@@ -133,6 +146,8 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
     use crate::model::skill::effects::SkillEffect;
 
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    // Escapes land with Java's random offset; this checks the destination.
+    world.cfg.character.offset_on_teleport_enabled = false;
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     with_town(&mut world);
     world.data.skill_data.insert_for_test(Skill {
@@ -150,12 +165,17 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
         ..Default::default()
     });
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
+        attributes: Default::default(),
+        additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
         time: -1,
         duration: -1,
         immediate_effect: false,
@@ -176,6 +196,8 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
         price: 0,
         handler: ItemHandler::ItemSkills,
         crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -186,10 +208,16 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: vec![(2013, 1)],
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     if let Some(vitals) = world.objects.get_component_mut::<Vitals>(&3001) {
         vitals.cur_hp = 100.0;
@@ -271,12 +299,17 @@ fn skill_reduce_on_success_item_is_spent_only_when_the_cast_lands() {
         ..Default::default()
     });
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
+        attributes: Default::default(),
+        additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
         time: -1,
         duration: -1,
         immediate_effect: false,
@@ -297,6 +330,8 @@ fn skill_reduce_on_success_item_is_spent_only_when_the_cast_lands() {
         price: 0,
         handler: ItemHandler::ItemSkills,
         crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -307,10 +342,16 @@ fn skill_reduce_on_success_item_is_spent_only_when_the_cast_lands() {
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: vec![(2260, 1)],
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     // The finish phase re-checks HP (`cur_hp <= hp_consume` aborts), and the
     // bare fixture player starts at 0.

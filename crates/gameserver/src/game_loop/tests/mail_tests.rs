@@ -262,21 +262,19 @@ fn mail_off_suppresses_the_listings_entirely() {
     assert!(drain(&mut rx).is_empty());
 }
 
+/// Java's peace-zone check in `RequestPostItemList` is commented out: the list
+/// opens anywhere, with no refusal message.
 #[test]
-fn the_attachable_item_list_needs_a_peace_zone() {
+fn the_attachable_item_list_opens_outside_a_peace_zone() {
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
-    // `ingame_player` spawns outside any zone, so this is the non-peace path.
     on_packet(
         &mut world,
         1,
         ex_packet(cp::ex_opcodes::REQUEST_POST_ITEM_LIST, &[]),
     );
-    assert_eq!(
-        ids_after_opcode(&drain(&mut rx), opcodes::SYSTEM_MESSAGE),
-        vec![sm_ids::YOU_CANNOT_RECEIVE_OR_SEND_MAIL_WITH_ATTACHED_ITEMS_IN_NON_PEACE_ZONE_REGIONS]
-    );
+    assert!(ids_after_opcode(&drain(&mut rx), opcodes::SYSTEM_MESSAGE).is_empty());
 }
 
 #[test]
@@ -298,9 +296,18 @@ fn the_attachable_item_list_returns_unequipped_non_quest_items_in_a_peace_zone()
         1,
         ex_packet(cp::ex_opcodes::REQUEST_POST_ITEM_LIST, &[]),
     );
-    let pkt = ex_body_of(&drain(&mut rx), opcodes::EX_REPLY_POST_ITEM_LIST).expect("item list");
-    let mut r = commons::network::PacketReader::new(&pkt[3..]);
-    assert!(r.read_i32().unwrap() >= 1, "adena is attachable");
+    let lists: Vec<_> = drain(&mut rx)
+        .into_iter()
+        .filter(|p| is_ex(p, opcodes::EX_REPLY_POST_ITEM_LIST))
+        .collect();
+    assert_eq!(lists.len(), 2, "header then items");
+    assert_eq!(lists[0][3], 1);
+    assert_eq!(lists[0].len(), 8, "phase 1 is the count alone");
+    let mut r = commons::network::PacketReader::new(&lists[1][3..]);
+    assert_eq!(r.read_u8().unwrap(), 2);
+    let n = r.read_i32().unwrap();
+    assert!(n >= 1, "adena is attachable");
+    assert_eq!(r.read_i32().unwrap(), n);
 }
 
 #[test]
@@ -320,7 +327,12 @@ fn the_boot_load_installs_messages_attachments_and_the_name_table() {
             NOW,
         )],
         vec![(5, rows)],
-        vec![("Alice".to_lowercase(), 9001)],
+        vec![crate::db::CharInfoRow {
+            char_id: 9001,
+            name: "Alice".into(),
+            level: 1,
+            class_id: 0,
+        }],
         Vec::new(),
     );
 
@@ -334,7 +346,8 @@ fn the_boot_load_installs_messages_attachments_and_the_name_table() {
     );
     assert_eq!(
         crate::game_loop::mail::char_name_by_id(&world, 9001),
-        "alice"
+        "Alice",
+        "the name as stored (`CharInfoTable.getNameById`)"
     );
 }
 
@@ -794,8 +807,10 @@ fn a_delete_batch_aborts_on_a_message_that_still_has_attachments() {
         ),
     );
 
-    // Java returns out of the whole loop, so *neither* is deleted.
-    assert!(!world.mail.get(77).unwrap().deleted_by_receiver);
+    // Java flags each message as it walks the list and returns out of the loop
+    // at the first one with attachments: the earlier one stays deleted, and the
+    // client is told nothing.
+    assert!(world.mail.get(77).unwrap().deleted_by_receiver);
     assert!(!world.mail.get(78).unwrap().deleted_by_receiver);
     assert!(drain(&mut b_rx).is_empty());
 }
@@ -1041,8 +1056,10 @@ fn rejecting_returns_the_parcel_to_the_sender_as_a_new_message() {
     );
 }
 
+/// `RequestPostAttachment` has no peace-zone gate in Java: the items are taken
+/// wherever the receiver stands.
 #[test]
-fn attachment_actions_need_a_peace_zone() {
+fn an_attachment_can_be_taken_outside_a_peace_zone() {
     let (mut world, _a, mut b_rx, _db) = mail_world();
     mail_with_item(&mut world, 77, 3001, 3002, 1060, 1, 0);
     world
@@ -1057,11 +1074,7 @@ fn attachment_actions_need_a_peace_zone() {
         2,
         ex_packet(cp::ex_opcodes::REQUEST_POST_ATTACHMENT, &int_body(77)),
     );
-    assert_eq!(count_of(&world, 3002, 1060), 0);
-    assert!(
-        ids_after_opcode(&drain(&mut b_rx), opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::YOU_CANNOT_RECEIVE_IN_A_NON_PEACE_ZONE_LOCATION)
-    );
+    assert_eq!(count_of(&world, 3002, 1060), 1);
 }
 
 #[test]
@@ -1302,4 +1315,24 @@ fn a_birthday_gift_is_mailed_with_the_name_and_age_filled_in() {
             && i16::from_le_bytes([p[1], p[2]]) == server_packets::opcodes::EX_NOTICE_POST_ARRIVED),
         "ExNoticePostArrived"
     );
+}
+
+/// `MailManager.getMailsInProgress` (what blocks `CharacterDelete`): a regular
+/// mail with attachments counts for sender and receiver until that side
+/// deletes it or it is returned.
+#[test]
+fn mails_in_progress_count_unclaimed_parcels() {
+    let (mut world, ..) = mail_world();
+    put_mail(&mut world, 77, 3001, 3002, "parcel");
+    world.mail.get_mut(77).unwrap().has_attachments = true;
+    assert_eq!(crate::game_loop::mail::mails_in_progress(&world, 3001), 1);
+    assert_eq!(crate::game_loop::mail::mails_in_progress(&world, 3002), 1);
+    assert_eq!(crate::game_loop::mail::mails_in_progress(&world, 9999), 0);
+
+    world.mail.get_mut(77).unwrap().deleted_by_sender = true;
+    assert_eq!(crate::game_loop::mail::mails_in_progress(&world, 3001), 0);
+    assert_eq!(crate::game_loop::mail::mails_in_progress(&world, 3002), 1);
+
+    world.mail.get_mut(77).unwrap().returned = true;
+    assert_eq!(crate::game_loop::mail::mails_in_progress(&world, 3002), 0);
 }

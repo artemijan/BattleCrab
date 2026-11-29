@@ -246,7 +246,21 @@ pub(crate) fn falling_damage_tick(world: &mut World) {
         // null, false, true, false, false)` — attacker is the faller, and
         // `directlyToHp` is **true**, so a full CP bar does not absorb a fall.
         let applied = (damage as f64).min(cur_hp - 1.0);
+        // The faller is their own attacker, so an active spirit adds its PvP
+        // damage on top of the `hp - 1` cap (`calcSpiritElementalDamage`).
+        let spirit =
+            crate::game_loop::character::elemental_spirits::spirit_hit(world, oid, oid, applied);
+        let applied = applied + spirit.damage;
         crate::game_loop::combat::player_receive_damage_ex(world, oid, oid, applied, true);
+        // Its own attacker, so only an "attack has been blocked" can show.
+        crate::game_loop::combat::send_damage_message(
+            world,
+            oid,
+            oid,
+            applied as i32,
+            crate::game_loop::combat::DamageHit::default(),
+            spirit,
+        );
         send_sm_to_player(
             world,
             oid,

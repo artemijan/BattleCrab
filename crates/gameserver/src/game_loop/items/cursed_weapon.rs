@@ -27,12 +27,11 @@ use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
-use crate::game_loop::admin::cursed_weapons::{activate, end_of_life, idx_by_item, now_millis};
+use crate::game_loop::admin::cursed_weapons::{activate, end_of_life, idx_by_item};
 use crate::game_loop::character::inventory;
-use crate::game_loop::items::ground_items::{DropSource, despawn_ground_item, spawn_ground_item};
-use crate::game_loop::net::broadcast;
+use crate::game_loop::items::ground_items::{DropSource, spawn_ground_item};
 use crate::game_loop::npc::npc_template;
-use crate::game_loop::space::position::region_cell_of;
+use commons::util::now_millis;
 
 /// `CursedWeaponsManager.load()`'s first half: the `CursedWeapons.xml` config
 /// as runtime weapons, each with `skill_max_level` resolved off the loaded
@@ -152,29 +151,20 @@ pub(crate) fn is_dropped_cursed(world: &World, item_id: i32) -> bool {
     idx_by_item(world, item_id).is_some_and(|i| world.cursed_weapons[i].is_dropped)
 }
 
-/// `CursedWeaponsManager.activate(player, item)` for a picked-up drop: the
-/// pickup animation, despawn, then either curse an un-cursed picker (the common
-/// case) or silently consume the weapon if the picker already wields one.
+/// `CursedWeaponsManager.activate(player, item)` for a picked-up drop:
+/// `pickupMe`, then either curse an un-cursed picker (the common case) or
+/// silently consume the weapon if the picker already wields one.
 pub(crate) fn try_pickup(
     world: &mut World,
     client_id: u32,
     player_oid: i32,
     item_oid: i32,
-    region: (i32, i32),
     item_id: i32,
-    pos: Position,
 ) {
     let Some(idx) = idx_by_item(world, item_id) else {
         return;
     };
-
-    // Pickup animation to nearby, then remove the ground item.
-    broadcast::broadcast_near_region(
-        world,
-        region,
-        &server_packets::get_item(player_oid, item_oid, pos.x, pos.y, pos.z),
-    );
-    despawn_ground_item(world, item_oid, region);
+    crate::game_loop::items::ground_items::pickup_me(world, player_oid, item_oid);
     {
         let cw = &mut world.cursed_weapons[idx];
         cw.is_dropped = false;
@@ -190,8 +180,8 @@ pub(crate) fn try_pickup(
         // the weapon already held gets a **full stage bonus** — Java sets its
         // count to `stageKills - 1` and then calls `increaseKills`, so the very
         // next increment trips the stage boundary and levels the skill — and
-        // the newly grabbed one is erased (`setPlayer` + `endOfLife`, which for
-        // a non-activated weapon just destroys the item and resets it).
+        // the newly grabbed one is erased (`setPlayer` + `endOfLife`: the
+        // disappearance announced, the row dropped, the state reset).
         let held_id = world
             .objects
             .get_component::<Player>(&player_oid)
@@ -200,7 +190,8 @@ pub(crate) fn try_pickup(
             world.cursed_weapons[held].nb_kills = world.cursed_weapons[held].stage_kills - 1;
             increase_kills(world, held);
         }
-        world.cursed_weapons[idx].reset();
+        world.cursed_weapons[idx].player_id = player_oid;
+        end_of_life(world, idx);
         let _ = client_id;
         return;
     }
@@ -248,6 +239,7 @@ pub(crate) fn increase_kills(world: &mut World, idx: usize) {
         if let Some(p) = world.objects.get_component_mut::<Player>(&player_id) {
             p.pk_kills = nb_kills;
         }
+        crate::game_loop::character::pk_penalty::on_pk_kills_set(world, player_id);
         // Stage up: every `stageKills`-th kill, while a higher skill level
         // exists. Java's `_nbKills <= _stageKills * (_skillMaxLevel - 1)` is the
         // clamp — past it `giveSkill` would just re-grant the max level.
@@ -333,11 +325,15 @@ fn drop_from_wielder(world: &mut World, idx: usize, victim_oid: i32, killer_oid:
     // through the destroy protocol rather than a bare `remove_item`.
     crate::game_loop::items::destroy_item_by_id(world, victim_oid, item_id, 1);
     // Reset the wielder (Java does this in both `dropIt` and its caller).
+    let mut before = saved_rep;
     if let Some(p) = world.objects.get_component_mut::<Player>(&victim_oid) {
+        before = p.reputation;
         p.reputation = saved_rep;
         p.pk_kills = saved_pk;
         p.cursed_weapon_equipped_id = 0;
     }
+    crate::game_loop::character::pk_penalty::on_reputation_set(world, victim_oid, before);
+    crate::game_loop::character::pk_penalty::on_pk_kills_set(world, victim_oid);
     // `removeSkill()` — drop the weapon skill (with the passive stat pumps it
     // landed: taking only the book entry leaves the wielder with the cursed CP
     // bar) and revert the transform.
@@ -466,7 +462,7 @@ pub(crate) fn do_transform(world: &mut World, target: i32, item_id: i32) {
     {
         crate::game_loop::admin::transforms::remove_transform(world, target);
     }
-    crate::game_loop::admin::transforms::apply_transform(world, target, transform_id);
+    crate::game_loop::admin::transforms::transform(world, target, transform_id);
 }
 
 /// `CursedWeapon.giveSkill` — the weapon's own skill at Java's
@@ -553,22 +549,9 @@ fn destroy_stray_cursed_items(world: &mut World, client_id: u32, object_id: i32)
     if !removed {
         return;
     }
-    // Java's `destroyItem(…, sendMessage = true)` refreshes the client's bag;
-    // the weight/adena footers ride along (see `helpers::send_inventory_update`).
-    let max_load = crate::game_loop::stats::weight::max_load(world, object_id);
-    if let Some(inv) = world.objects.get_component::<Inventory>(&object_id) {
-        let list = crate::network::enter_world::item_list(inv, &world.data, false);
-        let adena = crate::network::enter_world::ex_adena_inven_count(inv);
-        let weight = crate::network::enter_world::ex_user_info_inven_weight(
-            object_id,
-            inv,
-            &world.data,
-            max_load,
-        );
-        send_to_client(world, client_id, list);
-        send_to_client(world, client_id, adena);
-        send_to_client(world, client_id, weight);
-    }
+    // Java's `destroyItem(…, sendMessage = true)` refreshes the client's bag
+    // with `sendItemList()`, adena and weight included.
+    crate::game_loop::character::inventory::send_inventory_item_list(world, object_id);
     // A stray weapon can still be *worn* — and `EnterWorld` already sent its
     // `ExUserInfoEquipSlot` before this sweep runs, so the client would render
     // the sword the sweep just deleted until the next equip change.
@@ -626,24 +609,12 @@ pub(crate) fn handle_expiry(world: &mut World, item_id: i32) {
     let Some(idx) = idx_by_item(world, item_id) else {
         return;
     };
-    let (active, dropped, end_time, ground_oid) = {
+    let (active, end_time) = {
         let cw = &world.cursed_weapons[idx];
-        (
-            cw.is_active(),
-            cw.is_dropped,
-            cw.end_time,
-            cw.dropped_item_oid,
-        )
+        (cw.is_active(), cw.end_time)
     };
     if !active || now_millis() < end_time {
         return; // already gone, or a superseded (re-armed) timer
-    }
-    if dropped {
-        // Despawn the un-grabbed ground item; `end_of_life` then announces +
-        // clears the DB row + resets state (its non-activated branch).
-        if let Some(region) = region_cell_of(world, ground_oid) {
-            despawn_ground_item(world, ground_oid, region);
-        }
     }
     end_of_life(world, idx);
 }

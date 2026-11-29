@@ -15,6 +15,11 @@
 //!    *opposite* pairing to `ElfHumanFighterChange1`'s
 //!    `low, lowNoProof, done, noProof`.
 //! 3. The pages are **`.html`**, not `.htm`.
+//!
+//! **Essence:** Java keeps the coupon call, but the Essence datapack declares
+//! no D-grade shadow coupon, so `give_items` drops it and nothing arrives.
+//! The proof items still exist as templates; Essence ships no quest that
+//! hands them out.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 

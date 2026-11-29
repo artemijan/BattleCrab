@@ -1,47 +1,17 @@
-//! GM flag toggles — `AdminInvul`/`AdminUndying`/`AdminHide`. Each flips a bit
-//! in [`AdminFlags`](AdminFlags) on the GM or the
-//! targeted player.
+//! GM flag toggles — `AdminInvul` (`//invul`, `//setinvul`, `//undying`,
+//! `//setundying`), `AdminHide` and `AdminAdmin`'s `//silence`. Each flips a
+//! bit in [`AdminFlags`](AdminFlags) on the GM or the target. `invul` and
+//! `undying` are Java's `Creature` fields, so the set forms reach NPCs too
+//! (undying) and players (invulnerability).
 
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers;
+use crate::game_loop::helpers::send_sm_bare_to_client;
 use crate::game_loop::helpers::send_to_client;
-use crate::game_loop::helpers::{nth_arg, send_sm_bare_to_client};
-use crate::game_loop::net::broadcast;
-use crate::game_loop::space::position::maybe_position;
 use crate::model::Player;
 use crate::model::components::player::AdminFlags;
 use crate::network::server_packets;
 use crate::world::World;
-/// The GM flags togglable via `AdminFlags`.
-#[derive(Clone, Copy)]
-pub(super) enum GmFlag {
-    Invul,
-    Undying,
-}
-
-impl GmFlag {
-    fn label(self) -> &'static str {
-        match self {
-            GmFlag::Invul => "Invulnerability",
-            GmFlag::Undying => "Undying",
-        }
-    }
-}
-
-/// Flip a GM flag on `target`, returning its new state.
-fn set_flag(world: &mut World, target: i32, flag: GmFlag) -> bool {
-    let mut now = false;
-    helpers::update_admin_flags(world, target, |flags| {
-        let bit = match flag {
-            GmFlag::Invul => &mut flags.invul,
-            GmFlag::Undying => &mut flags.undying,
-        };
-        *bit = !*bit;
-        now = *bit;
-    });
-    now
-}
-
 /// Send `ExUserInfoAbnormalVisualEffect` to the GM's own client so the
 /// invisible state is actually rendered on the character (the STEALTH glow),
 /// or cleared when visible again (Java sends it on every invis toggle).
@@ -64,42 +34,57 @@ fn send_invisible_visual(world: &World, client_id: u32, object_id: i32, invisibl
     );
 }
 
-/// `AdminHide`'s `//hide` — toggle the GM's visibility to other players (Java
-/// `setInvisible` + `decayMe`/`spawnMe`). Hiding sends `DeleteObject` to nearby
-/// players; unhiding re-runs the visibility exchange. While hidden, the
-/// visibility system won't describe the GM to anyone (see `send_char_info`).
-/// Either way the GM's own client gets the STEALTH abnormal-visual update so
-/// the invisible state shows on the character.
-pub(super) fn admin_hide(world: &mut World, client_id: u32, object_id: i32) {
-    let hidden = !world
+/// `AdminHide`'s `//hide on|off` — Java `Player.setHiding`: silence mode,
+/// invulnerability and invisibility together. Asking for the state already in
+/// force answers "Currently, …"; a missing or other word is the usage line.
+pub(super) fn admin_hide(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    let param = full.split_whitespace().nth(1);
+    let (hide, already, done) = match param {
+        Some("on") => (
+            true,
+            "Currently, you cannot be seen.",
+            "Now, you cannot be seen.",
+        ),
+        Some("off") => (
+            false,
+            "Currently, you can be seen.",
+            "Now, you can be seen.",
+        ),
+        _ => {
+            helpers::send_sys_message(world, client_id, "//hide [on|off]");
+            return;
+        }
+    };
+    let message = if set_hiding(world, client_id, object_id, hide) {
+        done
+    } else {
+        already
+    };
+    helpers::send_sys_message(world, client_id, message);
+}
+
+/// Java `Player.setHiding(hide)`: refused for a non-GM and when the state is
+/// already `hide`; otherwise silence, invulnerability and invisibility all
+/// follow `hide`, the user info is re-broadcast and the owner gets their
+/// abnormal-visual update.
+pub(crate) fn set_hiding(world: &mut World, client_id: u32, object_id: i32, hide: bool) -> bool {
+    if !helpers::is_gm(world, object_id) {
+        return false;
+    }
+    let flags = world
         .objects
         .get_component::<AdminFlags>(&object_id)
-        .is_some_and(|f| f.hidden);
-    set_hidden(world, client_id, object_id, hidden);
-}
-
-/// The gm_menu "Invis" button (`admin_invis_menu`): Java toggles on the
-/// current state and re-serves `gm_menu.htm` so the panel stays up
-/// (`AdminEffects` → `AdminHtml.showAdminHtml("gm_menu.htm")`).
-pub(super) fn admin_invis_menu(world: &mut World, client_id: u32, object_id: i32) {
-    admin_hide(world, client_id, object_id);
-    super::menu::show_admin_html(world, client_id, "gm_menu.htm");
-}
-
-/// `admin_setinvis` — toggle invisibility on the *targeted player* (Java
-/// flips any targeted Creature; NPC invisibility isn't modeled in the port,
-/// so non-player targets are refused like Java's null-target branch).
-pub(super) fn admin_setinvis(world: &mut World, client_id: u32, object_id: i32) {
-    let Some(target) = target::current_player(world, object_id) else {
-        helpers::send_message(world, client_id, "Invalid target.");
-        return;
-    };
-    let hidden = !world
-        .objects
-        .get_component::<AdminFlags>(&target)
-        .is_some_and(|f| f.hidden);
-    let target_client = helpers::client_for_player(world, target).unwrap_or(0);
-    set_hidden(world, target_client, target, hidden);
+        .copied()
+        .unwrap_or_default();
+    if flags.hidden == hide {
+        return false;
+    }
+    set_silence_mode(world, client_id, object_id, hide);
+    helpers::update_admin_flags(world, object_id, |f| f.invul = hide);
+    crate::game_loop::space::visibility::set_invisible(world, object_id, hide);
+    crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
+    send_invisible_visual(world, client_id, object_id, hide);
+    true
 }
 
 /// Java `WorldObject.setInvisible` + the `admin_invis`/`admin_vis` packet
@@ -118,37 +103,45 @@ pub(super) fn admin_setinvis(world: &mut World, client_id: u32, object_id: i32) 
 /// *sets* the state rather than toggling, so `//vis` while visible must stay
 /// visible (the old toggle alias here hid you instead).
 pub(super) fn set_hidden(world: &mut World, client_id: u32, object_id: i32, hidden: bool) {
-    let mut flags = world
-        .objects
-        .get_component::<AdminFlags>(&object_id)
-        .copied()
-        .unwrap_or_default();
-    flags.hidden = hidden;
-    world.objects.add_components(&object_id, flags);
-    if hidden {
-        // Everyone with the GM selected loses the selection first.
-        target::release_target_holders(world, object_id);
-        broadcast::broadcast_to_others(world, object_id, &server_packets::delete_object(object_id));
-        helpers::send_message(world, client_id, "Now, you cannot be seen.");
-    } else {
-        super::visibility::on_enter_world(world, client_id, object_id);
-        helpers::send_message(world, client_id, "Now, you can be seen.");
-    }
+    crate::game_loop::space::visibility::set_invisible(world, object_id, hidden);
+    // `broadcastUserInfo`, the owner's abnormal-visual update, then the notice —
+    // whether or not the state changed.
+    crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
     send_invisible_visual(world, client_id, object_id, hidden);
+    if hidden {
+        helpers::send_sys_message(world, client_id, "Now, you cannot be seen.");
+    } else {
+        // `stopAbnormalVisualEffect(STEALTH)` refreshes the visuals 50 ms on.
+        crate::game_loop::abnormal::schedule_visual_refresh(world, object_id);
+        helpers::send_sys_message(world, client_id, "Now, you can be seen.");
+    }
 }
 
-/// `AdminAdmin`'s `//silence` — toggle message-refusal (chat block) mode on the
-/// GM. Java `setSilenceMode` + the MESSAGE_REFUSAL/ACCEPTANCE_MODE system
-/// message; the whisper handler refuses PMs to a silenced player.
-pub(super) fn admin_silence(world: &mut World, client_id: u32, object_id: i32) {
+/// Java `Player.setSilenceMode`: the GM refuses whispers (`ChatWhisper`'s
+/// `isSilenceMode(id)`). Clears the whisper-back exclusions and redraws the
+/// chat-block icon.
+pub(crate) fn set_silence_mode(world: &mut World, client_id: u32, object_id: i32, on: bool) {
     let mut flags = world
         .objects
         .get_component::<AdminFlags>(&object_id)
         .copied()
         .unwrap_or_default();
-    flags.silence = !flags.silence;
-    let on = flags.silence;
+    flags.silence = on;
     world.objects.add_components(&object_id, flags);
+    if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
+        p.silence_mode_excluded.clear();
+    }
+    helpers::send_etc_status_update(world, client_id, object_id);
+}
+
+/// `AdminAdmin`'s `//silence` — toggle the GM's silence mode, then the
+/// MESSAGE_REFUSAL/ACCEPTANCE_MODE notice and the GM menu.
+pub(super) fn admin_silence(world: &mut World, client_id: u32, object_id: i32) {
+    let on = !world
+        .objects
+        .get_component::<AdminFlags>(&object_id)
+        .is_some_and(|f| f.silence);
+    set_silence_mode(world, client_id, object_id, on);
     send_sm_bare_to_client(
         world,
         client_id,
@@ -158,24 +151,70 @@ pub(super) fn admin_silence(world: &mut World, client_id: u32, object_id: i32) {
             server_packets::sm_ids::MESSAGE_ACCEPTANCE_MODE
         },
     );
-    // Java `setSilenceMode` → `EtcStatusUpdate`: redraw the chat-block icon.
-    helpers::send_etc_status_update(world, client_id, object_id);
     // Java re-shows the GM menu after toggling.
     super::menu::show_admin_html(world, client_id, "gm_menu.htm");
 }
 
-/// `//invul` / `//undying` — toggle the flag on the GM.
-pub(super) fn toggle_flag(world: &mut World, client_id: u32, object_id: i32, flag: GmFlag) {
-    let on = set_flag(world, object_id, flag);
-    helpers::send_message(
-        world,
-        client_id,
-        &format!(
-            "{} {}.",
-            flag.label(),
-            if on { "enabled" } else { "disabled" }
-        ),
-    );
+/// `AdminInvul`'s four commands, told apart by an exact `switch (command)`,
+/// so trailing text matches none of them and does nothing.
+pub(super) fn admin_invul(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    match full {
+        "admin_invul" => toggle_invul(world, client_id, object_id, object_id),
+        "admin_setinvul" => match target::current_player(world, object_id) {
+            Some(t) => toggle_invul(world, client_id, object_id, t),
+            None => helpers::send_sys_message(world, client_id, "You must target a player."),
+        },
+        "admin_undying" => {
+            toggle_undying(world, client_id, object_id, object_id);
+            super::menu::show_admin_html(world, client_id, "gm_menu.htm");
+        }
+        "admin_setundying" => match target::current(world, object_id)
+            .filter(|&t| super::editchar::is_creature(world, t))
+        {
+            Some(t) => toggle_undying(world, client_id, object_id, t),
+            None => helpers::send_sys_message(world, client_id, "You must target a creature."),
+        },
+        _ => {}
+    }
+}
+
+/// `toggleInvul`: the target hears its new state, and the GM too when it is
+/// someone else.
+fn toggle_invul(world: &mut World, client_id: u32, gm: i32, target: i32) {
+    let invul = !world
+        .objects
+        .get_component::<AdminFlags>(&target)
+        .is_some_and(|f| f.invul);
+    helpers::update_admin_flags(world, target, |f| f.invul = invul);
+    let state = if invul { "invulnerable." } else { "mortal." };
+    if let Some(cid) = helpers::client_for_player(world, target) {
+        helpers::send_sys_message(world, cid, &format!("You are now {state}"));
+    }
+    if gm != target {
+        let name = helpers::object_name(world, target);
+        helpers::send_sys_message(world, client_id, &format!("You made {name} {state}"));
+    }
+}
+
+/// `toggleUndying`: Java flips `!isUndying()`, and `isUndying` is also true
+/// while invulnerable, so an invulnerable target is made "mortal" (the flag
+/// set to false) rather than undying.
+fn toggle_undying(world: &mut World, client_id: u32, gm: i32, target: i32) {
+    let undying = !world
+        .objects
+        .get_component::<AdminFlags>(&target)
+        .is_some_and(|f| f.undying || f.invul);
+    helpers::update_admin_flags(world, target, |f| f.undying = undying);
+    let state = if undying { "undying." } else { "mortal." };
+    if world.objects.has_component::<Player>(&target)
+        && let Some(cid) = helpers::client_for_player(world, target)
+    {
+        helpers::send_sys_message(world, cid, &format!("You are now {state}"));
+    }
+    if gm != target {
+        let name = helpers::object_name(world, target);
+        helpers::send_sys_message(world, client_id, &format!("You made {name} {state}"));
+    }
 }
 
 /// Java `EnterWorld.runImpl`'s GM startup block (the `gmStartupProcess:`
@@ -206,11 +245,14 @@ pub(crate) fn apply_gm_startup(world: &mut World, client_id: u32, object_id: i32
     // notices, then **break** — Java deliberately skips the rest so the custom
     // L2J invul/invis/silence/diet flags aren't stacked on the builder default.
     if gm.startup_builder_hide && world.data.admin.has_access("admin_hide", access_level) {
+        // `setHiding(true)`: silence, invulnerability and invisibility together.
         flags.hidden = true;
+        flags.silence = true;
+        flags.invul = true;
         world.objects.add_components(&object_id, flags);
-        helpers::send_message(world, client_id, "hide is default for builder.");
-        helpers::send_message(world, client_id, "FriendAddOff is default for builder.");
-        helpers::send_message(world, client_id, "whisperoff is default for builder.");
+        helpers::send_sys_message(world, client_id, "hide is default for builder.");
+        helpers::send_sys_message(world, client_id, "FriendAddOff is default for builder.");
+        helpers::send_sys_message(world, client_id, "whisperoff is default for builder.");
         send_invisible_visual(world, client_id, object_id, true);
         register_gm(world, object_id, access_level);
         return;
@@ -284,12 +326,9 @@ fn grant_special_skills(world: &mut World, client_id: u32, object_id: i32) {
 /// hidden-from-`/gmlist` flag of
 /// `!GMStartupAutoList || !hasAccess("admin_gmliston")`.
 ///
-/// **This flag is observable, and an earlier note here said it was not.** That
-/// note claimed every `getAllGms` call site passes `includeHidden = true`;
-/// `AdminData.sendListToPlayer` passes `player.isGM()`, so a plain player's
-/// `/gmlist` filters on it. The rest of the note holds: nothing ever clears the
-/// flag (`showGm`/`hideGm` have no callers and `//gmliston` only prints), and
-/// the *broadcast* paths do pass `true`.
+/// `AdminData.sendListToPlayer` passes `player.isGM()` as `includeHidden`, so
+/// a plain player's `/gmlist` filters on this flag; `//gmliston` and
+/// `//gmlistoff` re-register the GM with it cleared or set.
 ///
 /// On this dist `GMStartupAutoList = False`, so the left disjunct is already
 /// true and **every GM is hidden** — which is why a normal player's `/gmlist`
@@ -303,89 +342,6 @@ fn register_gm(world: &mut World, object_id: i32, access_level: i32) {
     }
 }
 
-/// `//setinvul` / `//setundying` — toggle the flag on the targeted player.
-pub(super) fn toggle_flag_on_target(
-    world: &mut World,
-    client_id: u32,
-    object_id: i32,
-    flag: GmFlag,
-) {
-    let Some(target) = target::current_player(world, object_id) else {
-        helpers::send_message(world, client_id, "Select a player first.");
-        return;
-    };
-    let on = set_flag(world, target, flag);
-    helpers::send_message(
-        world,
-        client_id,
-        &format!(
-            "Target {} {}.",
-            flag.label().to_lowercase(),
-            if on { "enabled" } else { "disabled" }
-        ),
-    );
-}
-
-/// Entries per page of the effect list — Java's `PageBuilder.newBuilder(…, 100,
-/// …)`. The 206 effects page as 100/100/6, and a full page of Java's markup
-/// renders to ~11k characters, clear of the ~17k a `NpcHtmlMessage` may not
-/// exceed.
-const AVE_PAGE_SIZE: usize = 100;
-
-/// The `//ave_abnormal` menu — `data/html/admin/ave_abnormal.htm` filled with a
-/// button per `AbnormalVisualEffect` (Java pages `AbnormalVisualEffect.values()`
-/// through `PageBuilder` + `DefaultPageHandler`/`ButtonsStyle`). Each button
-/// re-enters the command with the effect name, which toggles it.
-///
-/// `AdminEffects` never calls `PageBuilder.pageHandler()`, so the pager is the
-/// builder's default — **numbered** page buttons, not the `<< < > >>` strip of
-/// `NextPrevPageHandler`, which this page never uses.
-fn show_ave_menu(world: &World, client_id: u32, page: i32) {
-    let all = crate::model::skill::abnormal::ABNORMAL_VISUAL_EFFECTS;
-    // Java `PageBuilder.build()`: pages = ceil(n / size), render the pager only
-    // past a single page, then clamp the page.
-    let pages =
-        (all.len() / AVE_PAGE_SIZE + usize::from(!all.len().is_multiple_of(AVE_PAGE_SIZE))) as i32;
-    let pager = if pages > 1 {
-        super::spawn::default_pager("bypass -h admin_ave_abnormal", page, pages)
-    } else {
-        String::new()
-    };
-    // Faithful to Java's `if (_currentPage > pages) _currentPage = pages - 1`:
-    // the clamp tests `>`, not `>=`, so a hand-typed page *equal* to the count
-    // (`//ave_abnormal 3` of 3) runs off the end and lists nothing. No pager
-    // button can reach it — they only ever link 0..pages-1.
-    let current = if page > pages { pages - 1 } else { page.max(0) };
-    let start = (AVE_PAGE_SIZE as i32 * current).max(0) as usize;
-
-    // Java's body handler: one full-width button per effect, no table around
-    // them — the htm's own `<center>` lays them out.
-    let mut body = String::new();
-    for (name, id) in all.iter().skip(start).take(AVE_PAGE_SIZE) {
-        body.push_str(&format!(
-            "<button action=\"bypass admin_ave_abnormal {name}\" align=left icon=teleport>\
-             {name}({id})</button>"
-        ));
-    }
-    // Java wraps the pager whenever the list is non-empty (`getPages() > 0`).
-    let pages_html = if pages > 0 {
-        format!("<table width=280 cellspacing=0><tr>{pager}</tr></table>")
-    } else {
-        String::new()
-    };
-    super::menu::show_admin_html_replace(
-        world,
-        client_id,
-        "ave_abnormal.htm",
-        &[("abnormals", body), ("pages", pages_html)],
-    );
-    helpers::send_message(
-        world,
-        client_id,
-        "Usage: //ave_abnormal <AbnormalVisualEffect> [radius]",
-    );
-}
-
 /// Java `Creature.updateAbnormalVisualEffects()` for a GM-pinned effect: the
 /// owner's own client needs `ExUserInfoAbnormalVisualEffect`, everyone else
 /// picks the set up from the `CharInfo` half of the `UserInfo` broadcast.
@@ -393,7 +349,7 @@ fn show_ave_menu(world: &World, client_id: u32, page: i32) {
 /// A `UserInfo` on its own is **not** enough — the abnormal set rides its own
 /// packet — which is why `//para` used to change nothing a player could see
 /// (GitHub #10).
-pub(super) fn push_admin_visuals(world: &mut World, target: i32) {
+pub(crate) fn push_admin_visuals(world: &mut World, target: i32) {
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
     let Some(cid) = helpers::client_for_player(world, target) else {
         return;
@@ -412,98 +368,6 @@ pub(super) fn push_admin_visuals(world: &mut World, target: i32) {
         cid,
         crate::network::user_info::ex_user_info_abnormal_visual_effect(
             target, hidden, transform, &visuals,
-        ),
-    );
-}
-
-/// `AdminEffects`' `//ave_abnormal <NAME> [radius]` — **toggle** an abnormal
-/// visual effect on the current target (or self when untargeted), or on
-/// everyone within `radius`. Java's `performAbnormalVisualEffect` starts the
-/// effect when absent and stops it when present, which is what makes the
-/// command a toggle.
-///
-/// Now that the visual runtime exists (G19), this is just a pinned entry in
-/// `AdminVisuals` folded alongside the buff-derived ones.
-pub(super) fn admin_ave_abnormal(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    use crate::model::components::player::AdminVisuals;
-
-    // Java: `if ((param1 != null) && !Util.isDigit(param1))` applies the
-    // effect; anything else — no argument at all, or a page number from the
-    // pager — opens the menu. The port only ever printed a usage line, so the
-    // Game panel's "Abnormal Visual Effects" button led to a dead end.
-    let first = args.first().copied();
-    let page = match first {
-        None => Some(0),
-        Some(a) => a.parse::<i32>().ok(),
-    };
-    if let Some(page) = page {
-        show_ave_menu(world, client_id, page);
-        return;
-    }
-    let name = first.unwrap_or_default();
-    let Some(ave) = crate::model::skill::abnormal::abnormal_visual_client_id(&name.to_uppercase())
-    else {
-        helpers::send_message(
-            world,
-            client_id,
-            &format!("Unknown abnormal visual effect: {name}"),
-        );
-        return;
-    };
-    let radius = nth_arg::<i32>(args, 1).unwrap_or(0);
-
-    // Target set: everyone in radius, else the target, else self.
-    let targets: Vec<i32> = if radius > 0 {
-        let Some(origin) = maybe_position(world, object_id) else {
-            return;
-        };
-        let mut out = Vec::new();
-        for cs in world.clients.values() {
-            if let crate::session::ClientSession::InGame(s) = cs {
-                let oid = s.player_object_id();
-                if crate::geo::distance::within_2d_xy(world, oid, origin.x, origin.y, radius as f64)
-                {
-                    out.push(oid);
-                }
-            }
-        }
-        out
-    } else {
-        vec![target::current(world, object_id).unwrap_or(object_id)]
-    };
-
-    let mut toggled_on = 0;
-    for target in &targets {
-        let now_on = {
-            let entry = world.objects.get_component_mut::<AdminVisuals>(target);
-            match entry {
-                Some(v) => {
-                    if let Some(pos) = v.0.iter().position(|&x| x == ave) {
-                        v.0.remove(pos);
-                        false
-                    } else {
-                        v.0.push(ave);
-                        true
-                    }
-                }
-                None => {
-                    world
-                        .objects
-                        .add_components(target, AdminVisuals(vec![ave]));
-                    true
-                }
-            }
-        };
-        toggled_on += i32::from(now_on);
-        push_admin_visuals(world, *target);
-    }
-    helpers::send_message(
-        world,
-        client_id,
-        &format!(
-            "{name}: enabled on {toggled_on}, disabled on {} of {} target(s).",
-            targets.len() as i32 - toggled_on,
-            targets.len()
         ),
     );
 }

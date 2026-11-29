@@ -51,10 +51,14 @@ pub(crate) fn effect_zone_tick(world: &mut World) {
         let Some(params) = world.data.zone_data.zones[idx].effect.clone() else {
             continue;
         };
-        // `ApplySkill.run`: a disabled zone does nothing. `casts_on_players`
+        // `ApplySkill.run`: a disabled zone does nothing (the runtime switch
+        // scripts flip, defaulting to `default_enabled`). `casts_on_players`
         // folds in Java's `targetClass`/`isPlayer()` pair — 27 zones target
         // NPCs and therefore reach nobody.
-        if !params.enabled || !params.casts_on_players || params.skills.is_empty() {
+        if !super::zones::zone_enabled(world, idx)
+            || !params.casts_on_players
+            || params.skills.is_empty()
+        {
             continue;
         }
 
@@ -176,7 +180,7 @@ pub(crate) fn damage_zone_tick(world: &mut World) {
         let Some(params) = world.data.zone_data.zones[idx].damage.clone() else {
             continue;
         };
-        if !params.enabled {
+        if !super::zones::zone_enabled(world, idx) {
             continue;
         }
         // Castle traps: only during that castle's siege.
@@ -209,9 +213,8 @@ pub(crate) fn damage_zone_tick(world: &mut World) {
                     oid,
                     oid,
                     params.hp_per_tick as f64 * vuln,
-                    false,
                     // Java's zone damage passes a null skill.
-                    false,
+                    crate::game_loop::combat::DamageHit::default(),
                 );
             }
             if params.mp_per_tick > 0 {
@@ -239,7 +242,7 @@ pub(crate) fn swamp_multiplier_at(world: &World, oid: i32) -> f64 {
         let Some(p) = zone.swamp.as_ref() else {
             continue;
         };
-        if !p.enabled {
+        if !super::zones::zone_enabled(world, idx) {
             continue;
         }
         if p.castle_id > 0 {

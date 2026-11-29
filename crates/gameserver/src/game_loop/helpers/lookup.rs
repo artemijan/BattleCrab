@@ -95,6 +95,136 @@ pub(crate) fn is_gm(world: &World, object_id: i32) -> bool {
         .is_some_and(|p| p.is_gm(&world.data))
 }
 
+/// Java `Player.hasItemRequest()`: an item request is open. Of Java's item
+/// requests the port has the enchant window (`EnchantItemRequest`), the
+/// appearance window (`ShapeShiftingItemRequest`) and the compound window
+/// (`CompoundRequest`) and the auto peel (`AutoPeelRequest`). The attribute
+/// request belongs to a system that cannot open here.
+pub(crate) fn has_item_request(world: &World, object_id: i32) -> bool {
+    world
+        .objects
+        .has_component::<model::components::commerce::EnchantRequest>(&object_id)
+        || world
+            .objects
+            .has_component::<model::components::commerce::ShapeShiftRequest>(&object_id)
+        || world
+            .objects
+            .has_component::<model::components::commerce::CompoundRequest>(&object_id)
+        || world
+            .objects
+            .has_component::<model::components::commerce::AutoPeelRequest>(&object_id)
+}
+
+/// Java `Player.isProcessingItem(objectId)`: some open request is using that
+/// item, per each request's `isUsing`. The enchant window (item, scroll,
+/// support), the appearance window (stone and extract item, both set), the
+/// compound window, the auto peel's box and the adena distribution's adena.
+pub(crate) fn is_processing_item(world: &World, player: i32, object_id: i32) -> bool {
+    use model::components::commerce::{
+        AutoPeelRequest, CompoundRequest, EnchantRequest, ShapeShiftRequest,
+    };
+    let o = &world.objects;
+    if let Some(r) = o.get_component::<EnchantRequest>(&player)
+        && object_id > 0
+        && (object_id == r.item_oid || object_id == r.scroll_oid || object_id == r.support_oid)
+    {
+        return true;
+    }
+    if let Some(r) = o.get_component::<ShapeShiftRequest>(&player)
+        && r.stone_oid != 0
+        && r.extract_oid != 0
+        && object_id > 0
+        && (object_id == r.stone_oid || object_id == r.extract_oid)
+    {
+        return true;
+    }
+    if let Some(r) = o.get_component::<CompoundRequest>(&player)
+        && object_id > 0
+        && (object_id == r.item_one || object_id == r.item_two)
+    {
+        return true;
+    }
+    if let Some(r) = o.get_component::<AutoPeelRequest>(&player)
+        && r.item_oid == object_id
+    {
+        return true;
+    }
+    o.get_component::<model::components::social::AdenaDistribution>(&player)
+        .is_some_and(|r| r.adena_object_id == object_id)
+}
+
+/// The legs of Java `Item.isAvailable(player, allowAdena, allowNonTradeable)`
+/// beyond "not equipped, not a quest item, tradable" — which the callers'
+/// own filters already apply:
+/// - the control item of the player's summoned pet is never available;
+/// - nor an item an open request is using (`isProcessingItem`);
+/// - nor anything at all while a cast is running whose skill consumes a
+///   *different* item (`isCastingNow(s -> s.getSkill().getItemConsumeId() !=
+///   _itemId)` — for every ordinary skill, `0 != itemId`, so a casting player
+///   sees an empty list; ported as written);
+/// - unless `allow_non_tradeable`, a pet collar while the pet carries items.
+pub(crate) fn item_available_extras(
+    world: &World,
+    player: i32,
+    item_object_id: i32,
+    item_id: i32,
+    allow_non_tradeable: bool,
+) -> bool {
+    use model::components::combat::Casting;
+    if crate::game_loop::servitor::active_pet_collar(world, player) == Some(item_object_id) {
+        return false;
+    }
+    if is_processing_item(world, player, item_object_id) {
+        return false;
+    }
+    if let Some(c) = world.objects.get_component::<Casting>(&player) {
+        let consume = world
+            .data
+            .skill_data
+            .get(c.0.skill_id, c.0.skill_level)
+            .map_or(0, |sk| sk.item_consume_id);
+        if consume != item_id {
+            return false;
+        }
+    }
+    allow_non_tradeable
+        || !(world.data.pet_data.is_pet_collar(item_id)
+            && world
+                .objects
+                .get_component::<model::inventory::PetInventory>(&player)
+                .is_some_and(|inv| !inv.0.items().is_empty()))
+}
+
+/// Java `getAccessLevel().allowTransaction()`: a banned or GM-restricted access
+/// level (`AccessLevels.xml` `allowTransaction="false"`) cannot trade, drop,
+/// run a store, use a warehouse or send mail. Anything that is not a player
+/// is let through.
+pub(crate) fn allow_transaction(world: &World, object_id: i32) -> bool {
+    world
+        .objects
+        .get_component::<Player>(&object_id)
+        .is_none_or(|p| p.access_level_def(&world.data).allow_transaction)
+}
+
+/// Java `Player.isInStoreMode()`: a private store or workshop is set up.
+pub(crate) fn is_in_store_mode(world: &World, object_id: i32) -> bool {
+    world
+        .objects
+        .get_component::<Player>(&object_id)
+        .is_some_and(|p| p.store_type != 0)
+}
+
+/// Java `Player.isProcessingTransaction()`: a request waits on either side
+/// (`getActiveRequester`, `_requestExpireTime`) or a trade is open.
+pub(crate) fn is_processing_transaction(world: &World, object_id: i32) -> bool {
+    world
+        .objects
+        .has_component::<model::components::social::PendingRequest>(&object_id)
+        || world
+            .objects
+            .has_component::<model::components::commerce::Trade>(&object_id)
+}
+
 /// Read-modify-write one object's [`AdminFlags`](model::components::player::AdminFlags),
 /// creating the component from its all-false default when absent.
 ///
@@ -214,6 +344,72 @@ pub(crate) fn unset_player_var(world: &mut World, object_id: i32, key: &str) {
     }
 }
 
+/// Java `player.getAccountVariables().getInt(key, default)`, or `getLong`
+/// with an `i64` default.
+pub(crate) fn account_var_int<T: std::str::FromStr>(
+    world: &World,
+    object_id: i32,
+    key: &str,
+    default: T,
+) -> T {
+    world
+        .objects
+        .get_component::<model::components::player::AccountVariables>(&object_id)
+        .and_then(|v| v.0.get(key))
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(default)
+}
+
+/// Java `player.getAccountVariables().set(key, value)` for a number,
+/// written through.
+pub(crate) fn set_account_var_int<T: ToString>(
+    world: &mut World,
+    object_id: i32,
+    key: &str,
+    value: T,
+) {
+    let Some(account) = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .map(|p| p.account.clone())
+    else {
+        return;
+    };
+    let Some(vars) = world
+        .objects
+        .get_component_mut::<model::components::player::AccountVariables>(&object_id)
+    else {
+        return;
+    };
+    vars.0.insert(key.to_string(), value.to_string());
+    let _ = world.db.send(crate::db::DbCommand::StoreAccountVar {
+        account_name: account,
+        var: key.to_string(),
+        value: value.to_string(),
+    });
+}
+
+/// Java `player.getAccountVariables().remove(key)`, written through.
+pub(crate) fn unset_account_var(world: &mut World, object_id: i32, key: &str) {
+    let Some(account) = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .map(|p| p.account.clone())
+    else {
+        return;
+    };
+    let removed = world
+        .objects
+        .get_component_mut::<model::components::player::AccountVariables>(&object_id)
+        .is_some_and(|v| v.0.remove(key).is_some());
+    if removed {
+        let _ = world.db.send(crate::db::DbCommand::DeleteAccountVar {
+            account_name: account,
+            var: key.to_string(),
+        });
+    }
+}
+
 /// Java `Creature.isPlayable()` — the `Playable` subtree: a player, their pet,
 /// or a summoned servitor. A monster, a guard, or a door is false.
 ///
@@ -229,6 +425,14 @@ pub(crate) fn is_playable(world: &World, object_id: i32) -> bool {
         || world
             .objects
             .has_component::<model::components::summons::ServitorOf>(&object_id)
+}
+
+/// Java `isNpc()`: an `Npc` — not a summon (a `Playable`) and not a door.
+pub(crate) fn is_npc(world: &World, oid: i32) -> bool {
+    world.objects.has_component::<Npc>(&oid)
+        && !world
+            .objects
+            .has_component::<model::components::summons::ServitorOf>(&oid)
 }
 
 /// A player's character name, or `None` once the object has left the world.
@@ -278,7 +482,7 @@ pub(crate) fn player_race(world: &World, object_id: i32) -> Option<crate::enums:
 }
 
 /// [`player_race`] with the port's established Human fallback, for the callers
-/// that need a race to index a table (`MapRegion::town_respawn`) and have no
+/// that need a race to index a table and have no
 /// meaningful branch for "no race" — Java's `getRace()` cannot fail there.
 pub(crate) fn player_race_or_human(world: &World, object_id: i32) -> crate::enums::Race {
     player_race(world, object_id).unwrap_or(crate::enums::Race::Human)
@@ -308,6 +512,33 @@ pub(crate) fn get_others_in_matching_room(
         .unwrap_or_default()
 }
 
+/// `World.getVisibleObjectsInRange(object, Player.class, range)`: the
+/// players in the 3×3×3 regions around `oid`, in its instance, within `range`
+/// in 3D.
+pub(crate) fn visible_players_in_range(world: &World, oid: i32, range: i32) -> Vec<i32> {
+    let Some(region) = crate::game_loop::space::position::region_cell_of(world, oid) else {
+        return Vec::new();
+    };
+    let Some(origin) = crate::game_loop::space::position::maybe_position(world, oid) else {
+        return Vec::new();
+    };
+    let instance = instance_of(world, oid);
+    world
+        .players_visible_from(region)
+        .filter(|&p| p != oid && instance_of(world, p) == instance)
+        .filter(|&p| {
+            crate::game_loop::space::position::maybe_position(world, p).is_some_and(|q| {
+                let (dx, dy, dz) = (
+                    f64::from(q.x - origin.x),
+                    f64::from(q.y - origin.y),
+                    f64::from(q.z - origin.z),
+                );
+                (dx * dx + dy * dy + dz * dz).sqrt() <= f64::from(range)
+            })
+        })
+        .collect()
+}
+
 /// Send `packet` to every in-game player that can see `from_object_id`,
 /// excluding the broadcaster — Java `Creature.broadcastPacket(packet)` via
 /// The instance (world partition) an object is in (Java
@@ -319,8 +550,88 @@ pub(crate) fn instance_of(world: &World, object_id: i32) -> i32 {
         .map_or(0, |i| i.0)
 }
 
+/// `StringBuilder.append(double)` — Java's `Double.toString`: a whole number
+/// keeps its `.0`, and from 10⁷ up (or under 10⁻³) it switches to `1.0E7`
+/// notation.
+pub(crate) fn java_double(v: f64) -> String {
+    let a = v.abs();
+    if v == 0.0 || (1e-3..1e7).contains(&a) {
+        let s = format!("{v}");
+        if s.contains('.') { s } else { format!("{s}.0") }
+    } else {
+        let s = format!("{v:E}");
+        let (mantissa, exp) = s.split_once('E').unwrap_or((&s, "0"));
+        if mantissa.contains('.') {
+            format!("{mantissa}E{exp}")
+        } else {
+            format!("{mantissa}.0E{exp}")
+        }
+    }
+}
+
+/// `StringBuilder.append(float)` — Java's `Float.toString`, the `float`
+/// sibling of [`java_double`].
+pub(crate) fn java_float(v: f32) -> String {
+    let a = v.abs();
+    if v == 0.0 || (1e-3..1e7).contains(&a) {
+        let s = format!("{v}");
+        if s.contains('.') { s } else { format!("{s}.0") }
+    } else {
+        let s = format!("{v:E}");
+        let (mantissa, exp) = s.split_once('E').unwrap_or((&s, "0"));
+        if mantissa.contains('.') {
+            format!("{mantissa}E{exp}")
+        } else {
+            format!("{mantissa}.0E{exp}")
+        }
+    }
+}
+
+/// `TimeUtil.formatDuration`.
+pub(crate) fn format_duration(millis: i64) -> String {
+    if millis < 1 {
+        return "0 milliseconds".to_string();
+    }
+    let mut rest = millis;
+    let mut parts = Vec::new();
+    for (unit, ms) in [
+        ("day", 24 * 60 * 60 * 1000),
+        ("hour", 60 * 60 * 1000),
+        ("minute", 60 * 1000),
+        ("second", 1000),
+        ("millisecond", 1),
+    ] {
+        let n = rest / ms;
+        rest %= ms;
+        if n > 0 {
+            parts.push(format!("{n} {unit}{}", if n > 1 { "s" } else { "" }));
+        }
+    }
+    parts.join(", ")
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn format_duration_is_java_s() {
+        assert_eq!(
+            crate::game_loop::helpers::format_duration(60_000),
+            "1 minute"
+        );
+        assert_eq!(
+            crate::game_loop::helpers::format_duration(61_500),
+            "1 minute, 1 second, 500 milliseconds"
+        );
+        assert_eq!(
+            crate::game_loop::helpers::format_duration(0),
+            "0 milliseconds"
+        );
+        assert_eq!(
+            crate::game_loop::helpers::format_duration(7_200_000),
+            "2 hours"
+        );
+    }
+
     use crate::game_loop::helpers::format_amount;
 
     #[test]

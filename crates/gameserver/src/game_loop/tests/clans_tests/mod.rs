@@ -1,7 +1,11 @@
 mod ally;
+mod bonus;
 mod clan_warehouse;
 mod crests;
+mod donation;
+mod level_reputation;
 mod membership;
+mod pledge_v3;
 mod ranks;
 mod recruit;
 mod residence;
@@ -27,6 +31,11 @@ fn install_clan(world: &mut World, clan_id: i32, member_oids: &[i32]) {
     world.clans.insert(
         clan_id,
         Clan {
+            sub_pledge_skills: Default::default(),
+            mercenaries: Default::default(),
+            exp: 0,
+            rank: 0,
+            vars: Default::default(),
             id: clan_id,
             name: format!("Clan{clan_id}"),
             leader_id: member_oids[0],
@@ -101,11 +110,5 @@ fn pad_clan(world: &mut World, clan_id: i32, to: usize) {
 fn name_body(name: &str) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_string(name);
-    w.into_bytes()
-}
-
-fn oid_body(oid: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(oid);
     w.into_bytes()
 }

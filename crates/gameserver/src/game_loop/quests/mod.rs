@@ -37,8 +37,17 @@ pub trait QuestScript: Send + Sync {
     fn spawn_npcs(&self) -> &[i32] {
         &[]
     }
-    /// NPCs that notify this quest when they *witness* a skill (`addSkillSeeId`)
-    /// — quest 350's Soul Crystal absorb.
+    /// Servitors and pets whose summoning notifies this quest
+    /// (`addSummonSpawnId`).
+    fn summon_spawn_npcs(&self) -> &[i32] {
+        &[]
+    }
+    /// NPCs whose decay or deletion notifies this quest (`addDespawnId`).
+    fn despawn_npcs(&self) -> &[i32] {
+        &[]
+    }
+    /// NPCs that notify this quest when a player enters their aggro range
+    /// (`addAggroRangeEnterId`).
     fn aggro_enter_npcs(&self) -> &[i32] {
         &[]
     }
@@ -119,8 +128,107 @@ pub trait QuestScript: Send + Sync {
     fn on_spawn(&self, ctx: &mut QuestCtx) {
         let _ = ctx;
     }
+    /// A registered summon came out (`onSummonSpawn`): `ctx.npc` is the
+    /// summon, `ctx.player` its owner.
+    fn on_summon_spawn(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
+    /// A registered NPC is leaving the world (`onNpcDespawn`, from Java's
+    /// `Npc.onDecay`: a corpse decaying or a `deleteMe`). No player is
+    /// involved; the NPC is still readable.
+    fn on_npc_despawn(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
     fn on_timer(&self, ctx: &mut QuestCtx, name: &str) {
         let _ = (ctx, name);
+    }
+    /// `onTimerEvent(event, params, npc, player)` — a [`timers`] holder
+    /// fired. `ctx.npc` / `ctx.player` are the holder's, either may be 0.
+    fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
+        let _ = (ctx, event);
+    }
+    /// NPCs whose scripted movement ending fires `on_move_finished`
+    /// (`addMoveFinishedId`).
+    fn move_finished_npcs(&self) -> &[i32] {
+        &[]
+    }
+    /// `onMoveFinished(npc)` — the NPC arrived at its move-to destination.
+    /// No player is involved.
+    fn on_move_finished(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
+    /// Zones whose entry fires `on_enter_zone` (`addEnterZoneId`).
+    fn enter_zone_ids(&self) -> &[i32] {
+        &[]
+    }
+    /// Zones by name whose entry fires `on_enter_zone`:
+    /// `addEnterZoneId(ZoneManager.getZoneByName(name).getId())`, for the
+    /// zones whose XML gives no id (their id is assigned at load).
+    fn enter_zone_names(&self) -> &[&'static str] {
+        &[]
+    }
+    /// Zones whose exit fires `on_exit_zone` (`addExitZoneId`).
+    fn exit_zone_ids(&self) -> &[i32] {
+        &[]
+    }
+    /// `onEnterZone(creature, zone)`. `ctx.player` is the creature when it is
+    /// a player, else 0; `ctx.npc` is 0.
+    fn on_enter_zone(&self, ctx: &mut QuestCtx, creature: i32, zone_id: i32) {
+        let _ = (ctx, creature, zone_id);
+    }
+    /// `onExitZone(creature, zone)`, same context as [`Self::on_enter_zone`].
+    fn on_exit_zone(&self, ctx: &mut QuestCtx, creature: i32, zone_id: i32) {
+        let _ = (ctx, creature, zone_id);
+    }
+    /// Instance templates whose lifecycle reaches the `on_instance_*` hooks
+    /// (`addInstanceCreatedId` / `EnterId` / `LeaveId` / `DestroyId`). A hook
+    /// left at its default listens to nothing.
+    fn instance_template_ids(&self) -> &[i32] {
+        &[]
+    }
+    /// `onInstanceCreated(instance, player)`: `ctx.player` is the creator,
+    /// 0 when there is none.
+    fn on_instance_created(&self, ctx: &mut QuestCtx, instance_id: i32) {
+        let _ = (ctx, instance_id);
+    }
+    /// `onInstanceEnter(player, instance)`: the player joined the instance
+    /// world.
+    fn on_instance_enter(&self, ctx: &mut QuestCtx, instance_id: i32) {
+        let _ = (ctx, instance_id);
+    }
+    /// `onInstanceLeave(player, instance)`: the player left it (not on
+    /// logout).
+    fn on_instance_leave(&self, ctx: &mut QuestCtx, instance_id: i32) {
+        let _ = (ctx, instance_id);
+    }
+    /// `onInstanceDestroy(instance)`, before anyone is ousted. No player.
+    fn on_instance_destroy(&self, ctx: &mut QuestCtx, instance_id: i32) {
+        let _ = (ctx, instance_id);
+    }
+    /// `setInstanceStatusChangeId`'s listener: `Instance.setStatus(status)`
+    /// on one of [`Self::instance_template_ids`]. No player.
+    fn on_instance_status_change(&self, ctx: &mut QuestCtx, instance_id: i32, status: i32) {
+        let _ = (ctx, instance_id, status);
+    }
+    /// `Script.onLoad`, once at boot after the world's spawns. No player.
+    fn on_load(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
+    /// The part of a grand-boss script's constructor that reads
+    /// `GrandBossManager`: Java loads the boss table before the scripts, the
+    /// port loads it from the DB after them, so it runs once the rows land.
+    fn on_grand_bosses_loaded(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
+    /// NPCs carrying an `ON_CREATURE_DEATH` listener (`@RegisterType(NPC)`).
+    fn creature_death_npcs(&self) -> &[i32] {
+        &[]
+    }
+    /// `OnCreatureDeath` on one of [`Self::creature_death_npcs`] — fired
+    /// whatever killed it. `ctx.npc` is the dead NPC, `ctx.player` the killer
+    /// when that is a player, else 0.
+    fn on_creature_death(&self, ctx: &mut QuestCtx, killer: i32) {
+        let _ = (ctx, killer);
     }
     /// A registered NPC witnessed `skill_id` being cast (`onSkillSee`).
     /// `ctx.npc` is the witnessing NPC and `ctx.player` the caster.
@@ -158,6 +266,11 @@ pub trait QuestScript: Send + Sync {
     fn on_login(&self, ctx: &mut QuestCtx) {
         let _ = ctx;
     }
+    /// `ON_CREATURE_TELEPORTED` for players (a `GLOBAL_PLAYERS` listener):
+    /// the player has arrived where a teleport sent them.
+    fn on_player_teleported(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
     /// `ON_PLAYER_PRESS_TUTORIAL_MARK` — the player clicked a shown tutorial
     /// question mark. The mark-id namespace is global across scripts.
     fn on_tutorial_mark(&self, ctx: &mut QuestCtx, mark_id: i32) {
@@ -168,18 +281,108 @@ pub trait QuestScript: Send + Sync {
     fn on_item_pickup(&self, ctx: &mut QuestCtx, item_id: i32) {
         let _ = (ctx, item_id);
     }
+    /// `ON_PLAYER_LEVEL_CHANGED` (global): `old_level` → `ctx.player`'s
+    /// current level.
+    fn on_level_changed(&self, ctx: &mut QuestCtx, old_level: i32, new_level: i32) {
+        let _ = (ctx, old_level, new_level);
+    }
+    /// `ON_PLAYER_CHANGE_TO_AWAKENED_CLASS` (global): the player accepted
+    /// the awakening dialog. `ctx.npc` is 0.
+    fn on_change_to_awakened_class(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
+    /// `ON_PLAYER_BYPASS` (global): every `RequestBypassToServer` command,
+    /// before it is routed. `ctx.npc` is 0.
+    fn on_player_bypass(&self, ctx: &mut QuestCtx, command: &str) {
+        let _ = (ctx, command);
+    }
+    /// `ON_PLAYER_QUEST_ACCEPT` (global): the player just started `quest_id`
+    /// (`QuestState.startQuest`), any quest. `ctx.npc` is 0.
+    fn on_quest_accept(&self, ctx: &mut QuestCtx, quest_id: i32) {
+        let _ = (ctx, quest_id);
+    }
+    /// `ON_PLAYER_QUEST_COMPLETE` (global): the player just finished
+    /// `quest_id` (`QuestState.exitQuest(repeatable, playExitQuest)`), any
+    /// quest. `ctx.npc` is 0.
+    fn on_quest_complete(&self, ctx: &mut QuestCtx, quest_id: i32) {
+        let _ = (ctx, quest_id);
+    }
+    /// `ON_PLAYER_PROFESSION_CHANGE` (global): the player's class changed.
+    /// `ctx.npc` is 0.
+    fn on_profession_change(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
+    /// Items whose arrival in the inventory fires [`Self::on_item_add`]
+    /// (`ON_PLAYER_ITEM_ADD` registered on the item template).
+    fn item_add_ids(&self) -> &[i32] {
+        &[]
+    }
+    /// `ON_PLAYER_ITEM_ADD`: one of [`Self::item_add_ids`] was added to the
+    /// player's inventory. `ctx.npc` is 0.
+    fn on_item_add(&self, ctx: &mut QuestCtx, item_id: i32) {
+        let _ = (ctx, item_id);
+    }
+    /// `onQuestAborted(player)`: the quest window's cancel button dropped
+    /// this quest (`RequestExQuestCancel`). `ctx.npc` is 0.
+    fn on_quest_aborted(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
+    /// `getNpcLogList(player)`: the quest window's kill counters, as
+    /// `(id, is_npc_string, count)`. Sent after every kill of a registered
+    /// monster while non-empty.
+    fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
+        let _ = ctx;
+        Vec::new()
+    }
+    /// Java `instanceof Event`: the script is an event the `//event_*`
+    /// commands and its `config.xml` schedule drive.
+    fn is_event(&self) -> bool {
+        false
+    }
+    /// `Event.eventStart(eventMaker)`. `ctx.player` is the GM who started it,
+    /// 0 for a schedule firing; `ctx.npc` is 0.
+    fn event_start(&self, ctx: &mut QuestCtx) -> bool {
+        let _ = ctx;
+        false
+    }
+    /// `Event.eventStop()`. `ctx.player` is the GM, 0 otherwise.
+    fn event_stop(&self, ctx: &mut QuestCtx) -> bool {
+        let _ = ctx;
+        false
+    }
+    /// `Event.eventBypass(player, bypass)` — `//event_bypass <name> <bypass>`.
+    fn event_bypass(&self, ctx: &mut QuestCtx, bypass: &str) -> bool {
+        let _ = (ctx, bypass);
+        false
+    }
+}
+
+/// Java `quest/QuestType`: how a quest was finished, as
+/// `OnPlayerQuestComplete` reports it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum QuestType {
+    OneTime,
+    Repeatable,
+    /// Only `exitQuest(QuestType.DAILY)`, which no Essence script calls.
+    Daily,
 }
 
 mod ctx;
+mod ctx_ai;
+mod ctx_instance;
 mod ctx_items;
+mod ctx_new_quest;
 mod ctx_npc;
 mod ctx_player;
 mod ctx_ui;
 pub(crate) mod dispatch;
+pub(crate) mod new_quest;
 mod registry;
 mod render;
+pub(crate) mod timers;
 
 pub(crate) use ctx::{QuestCtx, add_quest_exp_and_sp};
+pub(crate) use ctx_npc::add_spawn;
 pub(crate) use dispatch::{
     handle_creature_see_sweep, handle_quest_timer, handle_request_quest_abort,
     handle_request_quest_list, handle_tutorial_bypass, notify_aggro_range_enter, notify_attack,

@@ -1,478 +1,328 @@
-//! Moderation & session commands — disconnects (`//kick`,
-//! `//character_disconnect`), broadcasts (`//announce`, `//gmchat`), access-level
-//! management (`//changelvl`, `//gm`), targeting (`//target`), and
-//! `//serverinfo`.
+//! Moderation and session commands: `AdminKick`, `AdminDisconnect`,
+//! `AdminGmChat`, `AdminChangeAccessLevel`, `AdminGm`, `AdminTarget`,
+//! `AdminPunishment`, `AdminHwid`, `AdminRepairChar`, `AdminServerInfo`,
+//! `AdminMenu`'s kick and ban buttons, and `AdminEditChar`'s IP tools.
 
+use commons::audit;
+use serde_json::json;
+
+use crate::game_loop::combat::target;
 use crate::game_loop::helpers::player_name_or_empty;
-use crate::game_loop::helpers::{disconnect_player, nth_arg};
+use crate::game_loop::helpers::{
+    disconnect_player, send_message, send_sm_bare_to_client, send_sm_to_client,
+};
 use crate::model::Player;
+use crate::model::punishment::{PunishmentAffect, PunishmentType};
 use crate::network::server_packets::{self, sm_ids};
 use crate::session::ClientSession;
 use crate::world::World;
 
-use super::{find_online_player, send_message};
+use super::send_sys_message;
 
-/// `AdminKick`'s `//kick <name>` (or the targeted player) — the clean logout
-/// teardown: persist, despawn, and drop the session (Java `Disconnection.of`).
-pub(super) fn admin_kick(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let target = match args.first() {
-        Some(name) => find_online_player(world, name),
-        None => target::current_player(world, object_id),
-    };
-    let Some(target) = target else {
-        send_message(world, client_id, "Usage: //kick <player name>");
-        return;
-    };
-    disconnect_player(world, target);
+/// Java `World.getPlayers()`: every in-game player and every unattended shop.
+pub(super) fn world_player_oids(world: &World) -> Vec<i32> {
+    world
+        .in_game_player_oids()
+        .chain(world.offline_traders.keys().copied())
+        .collect()
 }
 
-/// `AdminDisconnect`'s `//character_disconnect` — disconnect the targeted
-/// player.
+/// Java `World.getPlayer(name)`: case-blind, offline shops included.
+pub(super) fn world_player(world: &World, name: &str) -> Option<i32> {
+    world_player_oids(world).into_iter().find(|oid| {
+        world
+            .objects
+            .get_component::<Player>(oid)
+            .is_some_and(|p| p.name.eq_ignore_ascii_case(name))
+    })
+}
+
+/// Java `Disconnection.of(player).storeAndDeleteWith(LeaveWorld)`. An
+/// unattended shop has no client to send `LeaveWorld` to and leaves the
+/// world as its owner logging back in would make it.
+fn disconnect(world: &mut World, oid: i32) {
+    if crate::game_loop::commerce::offline_trade::is_offline_trader(world, oid) {
+        crate::game_loop::commerce::offline_trade::remove_trader(world, oid);
+    } else {
+        disconnect_player(world, oid);
+    }
+}
+
+/// `AdminKick`'s `//kick <name>` and `//kick_non_gm`.
+///
+/// Kept from Java: both start with `admin_kick`, so `//kick_non_gm <name>`
+/// also kicks `name` first. An unknown name, or no name, says nothing.
+pub(super) fn admin_kick(world: &mut World, client_id: u32, full: &str) {
+    let tokens: Vec<&str> = full.split_whitespace().collect();
+    if tokens.len() > 1
+        && let Some(player) = world_player(world, tokens[1])
+    {
+        let name = player_name_or_empty(world, player);
+        disconnect(world, player);
+        send_sys_message(
+            world,
+            client_id,
+            &format!("You kicked {name} from the game."),
+        );
+    }
+    if full.starts_with("admin_kick_non_gm") {
+        let targets: Vec<i32> = world_player_oids(world)
+            .into_iter()
+            .filter(|oid| {
+                !world
+                    .objects
+                    .get_component::<Player>(oid)
+                    .is_some_and(|p| p.is_gm(&world.data))
+            })
+            .collect();
+        let counter = targets.len();
+        for oid in targets {
+            disconnect(world, oid);
+        }
+        send_sys_message(world, client_id, &format!("Kicked {counter} players."));
+    }
+}
+
+/// `AdminMenu`'s `//kick_menu <name>`: the kick, its line as a plain
+/// message, then the character menu.
+pub(super) fn admin_kick_menu(world: &mut World, client_id: u32, full: &str) {
+    let tokens: Vec<&str> = full.split_whitespace().collect();
+    if tokens.len() > 1 {
+        let text = match world_player(world, tokens[1]) {
+            Some(player) => {
+                let name = player_name_or_empty(world, player);
+                disconnect(world, player);
+                format!("You kicked {name} from the game.")
+            }
+            None => format!("Player {} was not found in the game.", tokens[1]),
+        };
+        send_message(world, client_id, &text);
+    }
+    super::menu::show_admin_html(world, client_id, "charmanage.htm");
+}
+
+/// `AdminDisconnect`'s `//character_disconnect`: the targeted player, never
+/// the GM. Without a player target it says nothing.
 pub(super) fn admin_character_disconnect(world: &mut World, client_id: u32, object_id: i32) {
-    let Some(target) = target::current_player(world, object_id) else {
-        send_message(world, client_id, "Select a player first.");
+    let Some(player) = target::current_player(world, object_id) else {
         return;
     };
-    disconnect_player(world, target);
-}
-
-/// `AdminAnnouncements`'s `//announce <message>` — broadcast to every online
-/// player. Java sends a `ChatType.ANNOUNCEMENT` `CreatureSay`; we send it as a
-/// system-message text line (documented simplification — the announce chat
-/// type isn't wired yet).
-pub(super) fn admin_announce(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    if args.is_empty() {
-        send_message(world, client_id, "Usage: //announce <message>");
+    if player == object_id {
+        send_sys_message(world, client_id, "You cannot logout your own character.");
         return;
     }
-    let packet = server_packets::system_message_with(
-        sm_ids::S1_TEXT,
-        &[server_packets::SmParam::Text(
-            super::gm_util::with_announcer_name(world, object_id, args.join(" ")),
-        )],
+    let name = player_name_or_empty(world, player);
+    send_sys_message(
+        world,
+        client_id,
+        &format!("Character {name} disconnected from server."),
     );
-    world.broadcast_to_all_online(&packet);
+    disconnect(world, player);
 }
 
-/// `AdminGmChat`'s `//gmchat <message>` — broadcast to every online GM
-/// (`AdminData.broadcastToGMs`, `ChatType.ALLIANCE`).
-pub(super) fn admin_gmchat(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    if args.is_empty() {
-        send_message(world, client_id, "Usage: //gmchat <message>");
-        return;
-    }
-    let text = args.join(" ");
-    let Some(name) = world
-        .objects
-        .get_component::<Player>(&object_id)
-        .map(|p| p.name.clone())
-    else {
-        return;
-    };
-    // Java passes a null sender (object id 0); the name carries the display.
-    let say = server_packets::creature_say(0, crate::enums::ChatType::Alliance, &name, &text, None);
-    for cs in world.clients.values() {
-        if let ClientSession::InGame(s) = cs
-            && world
-                .objects
-                .get_component::<Player>(&s.player_object_id())
-                .is_some_and(|p| p.is_gm(&world.data))
-        {
-            cs.send(say.clone());
+/// `AdminGmChat`'s `//gmchat <text>` and `//gmchat_menu <text>`: an
+/// `ALLIANCE` line from no one, under the GM's name, to every GM.
+///
+/// Kept from Java: the text is the command past its 13th (menu: 18th)
+/// character, so a bare `//gmchat` sends nothing and says nothing.
+/// `//gmchat_menu` also puts `gm_menu.htm` up, with or without text.
+pub(super) fn admin_gmchat(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    let menu = full.starts_with("admin_gmchat_menu");
+    let offset = if menu { 18 } else { 13 };
+    if let Some(text) = full.get(offset..) {
+        let name = player_name_or_empty(world, object_id);
+        let say = server_packets::creature_say(
+            0,
+            crate::enums::ChatType::Alliance,
+            &name,
+            text,
+            None,
+            None,
+        );
+        for cs in world.clients.values() {
+            if let ClientSession::InGame(s) = cs
+                && world
+                    .objects
+                    .get_component::<Player>(&s.player_object_id())
+                    .is_some_and(|p| p.is_gm(&world.data))
+            {
+                cs.send(say.clone());
+            }
         }
     }
+    if menu {
+        super::menu::show_admin_html(world, client_id, "gm_menu.htm");
+    }
 }
 
-/// `AdminChangeAccessLevel`'s `//changelvl <level>` (target/self) or
-/// `//changelvl <name> <level>` — set a character's GM access level. The
-/// change is applied in memory (colors + is_gm) and persisted immediately (Java
-/// `setAccessLevel(updateInDb=true)`). This sets the *character* access level;
-/// the login-server account-level relay is `//login_ban` (G31 slice 4).
-pub(super) fn admin_changelvl(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let (target, level) = match args {
-        [level_str] => {
-            let Some(level) = level_str.parse::<i32>().ok() else {
-                send_message(
+/// `AdminChangeAccessLevel`'s `//changelvl <level>` (the targeted player) and
+/// `//changelvl <name> <level>`.
+///
+/// Kept from Java:
+/// - The command is split on single spaces, so a doubled space is an extra
+///   part and the command does nothing.
+/// - A bad level in the two-part form is the usage line; in the three-part
+///   form it escapes the handler, which answers its exception line.
+/// - An offline character is updated in the database by name, and only the
+///   GM's line says whether that matched anyone.
+pub(super) fn admin_changelvl(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    let parts = commons::util::java_split(full, " ");
+    match parts.len() {
+        2 => {
+            let Ok(lvl) = parts[1].parse::<i32>() else {
+                send_sys_message(
                     world,
                     client_id,
-                    "Usage: //changelvl <level> | //changelvl <name> <level>",
+                    "Usage: //changelvl <target_new_level> | <player_name> <new_level>",
                 );
                 return;
             };
-            let target = target::current_player(world, object_id).unwrap_or(object_id);
-            (target, level)
+            match target::current_player(world, object_id) {
+                Some(player) => online_change(world, client_id, player, lvl),
+                None => send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET),
+            }
         }
-        [name, level_str] => {
-            let Some(target) = find_online_player(world, name) else {
-                send_message(world, client_id, &format!("Player '{name}' is not online."));
+        3 => {
+            let name = parts[1];
+            let Ok(lvl) = parts[2].parse::<i32>() else {
+                super::handler_exception(
+                    world,
+                    client_id,
+                    full,
+                    &format!(
+                        "java.lang.NumberFormatException: For input string: \"{}\"",
+                        parts[2]
+                    ),
+                );
                 return;
             };
-            let Some(level) = level_str.parse::<i32>().ok() else {
-                send_message(world, client_id, "Usage: //changelvl <name> <level>");
+            if let Some(player) = world_player(world, name) {
+                online_change(world, client_id, player, lvl);
                 return;
-            };
-            (target, level)
+            }
+            match crate::game_loop::mail::char_id_by_name(world, name) {
+                Some(char_id) => {
+                    let _ = world.db.send(crate::db::DbCommand::SetAccessLevel {
+                        char_id,
+                        level: lvl,
+                    });
+                    send_sys_message(
+                        world,
+                        client_id,
+                        &format!("Character's access level is now set to {lvl}"),
+                    );
+                }
+                None => send_sys_message(
+                    world,
+                    client_id,
+                    "Character not found or access level unaltered.",
+                ),
+            }
         }
-        _ => {
-            send_message(
-                world,
-                client_id,
-                "Usage: //changelvl <level> | //changelvl <name> <level>",
-            );
-            return;
+        _ => {}
+    }
+}
+
+/// `AdminChangeAccessLevel.onlineChange`. A negative level bans: the player
+/// is told and disconnected.
+fn online_change(world: &mut World, client_id: u32, player: i32, lvl: i32) {
+    if lvl < 0 {
+        set_access(world, player, lvl, false, true);
+        if let Some(pcid) = super::helpers::client_for_player(world, player) {
+            send_message(world, pcid, "Your character has been banned. Bye.");
         }
-    };
-    // Java `AdminData.getAccessLevel(level) != null` — the tier must exist.
-    if world.data.admin.access_level(level).level != level {
-        send_message(
+        disconnect(world, player);
+        return;
+    }
+    // `AdminData.getAccessLevel(lvl) != null`: a miss is the level-0 fallback.
+    let al = world.data.admin.access_level(lvl);
+    if al.level != lvl {
+        send_sys_message(
             world,
             client_id,
-            &format!("Access level {level} does not exist."),
+            &format!(
+                "You are trying to set unexisting access level: {lvl} please try again with a valid one!"
+            ),
         );
         return;
     }
-    set_access(world, target, level, true);
-    send_message(world, client_id, &format!("Access level set to {level}."));
+    let (al_name, al_level) = (al.name.clone(), al.level);
+    set_access(world, player, lvl, true, true);
+    if let Some(pcid) = super::helpers::client_for_player(world, player) {
+        send_message(
+            world,
+            pcid,
+            &format!("Your access level has been changed to {al_name} ({al_level})."),
+        );
+    }
+    let name = player_name_or_empty(world, player);
+    send_message(
+        world,
+        client_id,
+        &format!("{name}'s access level has been changed to {al_name} ({al_level})."),
+    );
 }
 
-/// `AdminGm`'s `//gm` — deactivate the caller's own GM access for this session
-/// (Java `setAccessLevel(0, broadcast=true, updateInDb=false)`), not persisted.
-pub(super) fn admin_gm(world: &mut World, client_id: u32, object_id: i32) {
-    set_access(world, object_id, 0, false);
-    send_message(world, client_id, "GM access deactivated for this session.");
+/// `AdminGm`'s `//gm`: the GM drops to level 0 for this session, without
+/// touching the database. Java's `AdminData.deleteGm` has no counterpart:
+/// the port's GM list is every in-game player whose level is a GM one, so
+/// the level change takes them off it.
+pub(super) fn admin_gm(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    if full != "admin_gm" || !super::helpers::is_gm(world, object_id) {
+        return;
+    }
+    set_access(world, object_id, 0, true, false);
+    send_sys_message(
+        world,
+        client_id,
+        "You deactivated your GM access for this session, if you login again you will be GM again, in order to remove your access completely please shift yourself and set your accesslevel to 0.",
+    );
 }
 
-/// Apply an access-level change: level + name/title colors in memory, an
-/// optional immediate DB persist, and a UserInfo rebroadcast (colors changed).
-fn set_access(world: &mut World, target: i32, level: i32, persist: bool) {
+/// `Player.setAccessLevel(level, broadcast, updateInDb)`: an undefined level
+/// is level 0, and level 0 is `DefaultAccessLevel` when that is set. The
+/// colours follow the level; the database gets the level actually set.
+fn set_access(world: &mut World, target: i32, level: i32, broadcast: bool, update_in_db: bool) {
+    let resolved = world.data.admin.access_level(level).level;
+    let level = world
+        .data
+        .admin
+        .effective_access_level(resolved, world.data.default_access_level);
     let (name_color, title_color) = {
         let al = world.data.admin.access_level(level);
-        if level != 0 {
-            (al.name_color, al.title_color)
-        } else {
-            (
-                crate::model::DEFAULT_NAME_COLOR,
-                crate::model::DEFAULT_TITLE_COLOR,
-            )
-        }
+        (al.name_color, al.title_color)
     };
     if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
         p.access_level = level;
         p.name_color = name_color;
         p.title_color = title_color;
     }
-    if persist {
+    if broadcast {
+        crate::game_loop::character::player_info::broadcast_user_info(world, target);
+    }
+    if update_in_db {
         let _ = world.db.send(crate::db::DbCommand::SetAccessLevel {
             char_id: target,
             level,
         });
     }
-    crate::game_loop::character::player_info::broadcast_user_info(world, target);
 }
 
-/// `AdminTarget`'s `//target <name>` — select a player by name (reuses the
-/// normal targeting flow, including its Z-distance guard).
-pub(super) fn admin_target(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(name) = args.first() else {
-        send_message(world, client_id, "Usage: //target <player name>");
+/// `AdminTarget`'s `//target <name>`: the named player is clicked on by the
+/// GM, as `player.onAction(gm)` does. The name is the command past its 13th
+/// character, spaces and all.
+pub(super) fn admin_target(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    let Some(name) = full.get(13..) else {
+        send_sys_message(world, client_id, "Please specify correct name.");
         return;
     };
-    let Some(target) = find_online_player(world, name) else {
-        send_message(world, client_id, &format!("Player '{name}' is not online."));
-        return;
-    };
-    super::target::set_target(world, client_id, object_id, Some(target));
-}
-
-/// `AdminPunishment`'s `//jail <name> [minutes]` — jail an online player
-/// (Java's `admin_jail` fixes CHARACTER/JAIL; the optional minutes come from the
-/// underlying `admin_punishment_add`, `0`/omitted = forever). The character's
-/// object id is the punishment key, so it survives relog.
-pub(super) fn admin_jail(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(name) = args.first() else {
-        send_message(world, client_id, "Usage: //jail <player name> [minutes]");
-        return;
-    };
-    let Some(target) = find_online_player(world, name) else {
-        send_message(world, client_id, &format!("Player '{name}' is not online."));
-        return;
-    };
-    let minutes = nth_arg::<i64>(args, 1).unwrap_or(0);
-    let by = world
-        .objects
-        .get_component::<Player>(&object_id)
-        .map(|p| p.name.clone())
-        .unwrap_or_else(|| "System".to_string());
-    let applied = super::super::moderation::punishment::jail_character(
-        world,
-        target,
-        minutes,
-        "Jailed by admin".to_string(),
-        by,
-    );
-    if applied {
-        send_message(
-            world,
-            client_id,
-            &format!("Player '{name}' has been jailed."),
-        );
-    } else {
-        send_message(
-            world,
-            client_id,
-            "Target is already affected by that punishment.",
-        );
+    match world_player(world, name) {
+        Some(player) => crate::game_loop::combat::target::player_click(
+            world, client_id, object_id, player, true,
+        ),
+        None => send_sys_message(world, client_id, &format!("Player {name} not found")),
     }
 }
-
-/// `AdminPunishment`'s `//unjail <name>` — release a jailed player.
-pub(super) fn admin_unjail(world: &mut World, client_id: u32, args: &[&str]) {
-    let Some(name) = args.first() else {
-        send_message(world, client_id, "Usage: //unjail <player name>");
-        return;
-    };
-    let Some(target) = find_online_player(world, name) else {
-        send_message(world, client_id, &format!("Player '{name}' is not online."));
-        return;
-    };
-    if super::super::moderation::punishment::unjail_character(world, target) {
-        send_message(
-            world,
-            client_id,
-            &format!("Player '{name}' has been released."),
-        );
-    } else {
-        send_message(world, client_id, &format!("Player '{name}' is not jailed."));
-    }
-}
-
-// --- Ban / chat-ban / party-ban (Java `AdminPunishment`, G31 slice 2) --------
-
-use crate::game_loop::combat::target;
-use crate::model::punishment::{PunishmentAffect, PunishmentType};
-
-/// The GM's display name for the `punishedBy` field.
-fn gm_name(world: &World, object_id: i32) -> String {
-    world
-        .objects
-        .get_component::<Player>(&object_id)
-        .map(|p| p.name.clone())
-        .unwrap_or_else(|| "System".to_string())
-}
-
-/// Resolve a character target for the un-ban commands: an online player by name,
-/// else a raw numeric char id — so a kicked/offline ban can still be lifted
-/// (this port has no offline name→id table like Java's `CharInfoTable`).
-fn resolve_char(world: &World, arg: &str) -> Option<i32> {
-    find_online_player(world, arg).or_else(|| arg.parse::<i32>().ok())
-}
-
-/// The stored key of a punishment: CHARACTER keys go by char id (Java
-/// `findCharId` swap), every other affect keys on the raw string. `None` means
-/// the character name/id did not resolve.
-fn punishment_key(world: &World, key: &str, affect: PunishmentAffect) -> Option<String> {
-    if affect == PunishmentAffect::Character {
-        resolve_char(world, key).map(|id| id.to_string())
-    } else {
-        Some(key.to_string())
-    }
-}
-
-/// Shared body for `//ban` / `//chatban` / `//partyban` on an online character.
-fn char_punish(
-    world: &mut World,
-    client_id: u32,
-    object_id: i32,
-    args: &[&str],
-    ptype: PunishmentType,
-    verb: &str,
-) {
-    let Some(name) = args.first() else {
-        send_message(
-            world,
-            client_id,
-            &format!("Usage: //{verb} <player name> [minutes]"),
-        );
-        return;
-    };
-    let Some(target) = find_online_player(world, name) else {
-        send_message(world, client_id, &format!("Player '{name}' is not online."));
-        return;
-    };
-    let minutes = nth_arg::<i64>(args, 1).unwrap_or(0);
-    let by = gm_name(world, object_id);
-    let applied = super::super::moderation::punishment::start_punishment(
-        world,
-        target.to_string(),
-        PunishmentAffect::Character,
-        ptype,
-        super::super::moderation::punishment::expiration_from_minutes(minutes),
-        format!("{verb} by admin"),
-        by,
-    );
-    if applied {
-        send_message(
-            world,
-            client_id,
-            &format!("Player '{name}' has been {verb}ned."),
-        );
-    } else {
-        send_message(
-            world,
-            client_id,
-            "Target is already affected by that punishment.",
-        );
-    }
-}
-
-/// Shared body for `//unban` / `//chatunban` / `//partyunban`.
-fn char_unpunish(
-    world: &mut World,
-    client_id: u32,
-    args: &[&str],
-    ptype: PunishmentType,
-    verb: &str,
-) {
-    let Some(arg) = args.first() else {
-        send_message(
-            world,
-            client_id,
-            &format!("Usage: //{verb} <player name | char id>"),
-        );
-        return;
-    };
-    let Some(target) = resolve_char(world, arg) else {
-        send_message(
-            world,
-            client_id,
-            &format!(
-                "'{arg}' is not online — pass the character id to lift an offline punishment."
-            ),
-        );
-        return;
-    };
-    if super::super::moderation::punishment::stop_character_punishment(world, target, ptype) {
-        send_message(world, client_id, &format!("Punishment lifted for '{arg}'."));
-    } else {
-        send_message(
-            world,
-            client_id,
-            &format!("'{arg}' has no such active punishment."),
-        );
-    }
-}
-
-/// `//ban_char <name> [minutes]` (Java `admin_ban_char`, CHARACTER/BAN) — kicks
-/// the player and blocks re-login.
-pub(super) fn admin_ban_char(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    char_punish(
-        world,
-        client_id,
-        object_id,
-        args,
-        PunishmentType::Ban,
-        "ban",
-    );
-}
-
-/// `//unban_char <name | id>`.
-pub(super) fn admin_unban_char(world: &mut World, client_id: u32, args: &[&str]) {
-    char_unpunish(world, client_id, args, PunishmentType::Ban, "unban");
-}
-
-/// `//ban_chat <name> [minutes]` (Java `admin_ban_chat`, CHARACTER/CHAT_BAN).
-pub(crate) fn admin_ban_chat(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    char_punish(
-        world,
-        client_id,
-        object_id,
-        args,
-        PunishmentType::ChatBan,
-        "chatban",
-    );
-}
-
-/// `//unban_chat <name | id>`.
-pub(crate) fn admin_unban_chat(world: &mut World, client_id: u32, args: &[&str]) {
-    char_unpunish(world, client_id, args, PunishmentType::ChatBan, "chatunban");
-}
-
-/// `//ban_party <name> [minutes]` (CHARACTER/PARTY_BAN) — a port convenience;
-/// Java only sets PARTY_BAN through the generic `admin_punishment_add` flow.
-pub(super) fn admin_ban_party(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    char_punish(
-        world,
-        client_id,
-        object_id,
-        args,
-        PunishmentType::PartyBan,
-        "partyban",
-    );
-}
-
-/// `//unban_party <name | id>`.
-pub(super) fn admin_unban_party(world: &mut World, client_id: u32, args: &[&str]) {
-    char_unpunish(
-        world,
-        client_id,
-        args,
-        PunishmentType::PartyBan,
-        "partyunban",
-    );
-}
-
-/// `//ban_acc <account> [minutes]` (Java `admin_ban_acc`, ACCOUNT/BAN).
-pub(super) fn admin_ban_acc(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(account) = args.first() else {
-        send_message(world, client_id, "Usage: //ban_acc <account> [minutes]");
-        return;
-    };
-    let minutes = nth_arg::<i64>(args, 1).unwrap_or(0);
-    let by = gm_name(world, object_id);
-    let applied = super::super::moderation::punishment::start_punishment(
-        world,
-        account.to_string(),
-        PunishmentAffect::Account,
-        PunishmentType::Ban,
-        super::super::moderation::punishment::expiration_from_minutes(minutes),
-        "ban by admin".to_string(),
-        by,
-    );
-    if applied {
-        send_message(
-            world,
-            client_id,
-            &format!("Account '{account}' has been banned."),
-        );
-    } else {
-        send_message(world, client_id, "That account is already banned.");
-    }
-}
-
-/// `//unban_acc <account>`.
-pub(super) fn admin_unban_acc(world: &mut World, client_id: u32, args: &[&str]) {
-    let Some(account) = args.first() else {
-        send_message(world, client_id, "Usage: //unban_acc <account>");
-        return;
-    };
-    if super::super::moderation::punishment::stop_punishment(
-        world,
-        account,
-        PunishmentAffect::Account,
-        PunishmentType::Ban,
-    ) {
-        send_message(
-            world,
-            client_id,
-            &format!("Account '{account}' has been unbanned."),
-        );
-    } else {
-        send_message(world, client_id, "That account is not banned.");
-    }
-}
-
-// --- Login-ban relay + IP tools (Java `Player.setAccountAccesslevel` +
-// `AdminEditChar` find_ip/find_dualbox/tracert, G31 slice 4) -----------------
 
 /// A player's live client IP (`Player.getIPAddress`), or `None` when offline.
 fn player_ip(world: &World, object_id: i32) -> Option<String> {
@@ -481,526 +331,668 @@ fn player_ip(world: &World, object_id: i32) -> Option<String> {
         .map(|cs| cs.addr().ip().to_string())
 }
 
-/// Every online player's `(object_id, ip)` (the IP tools' shared scan).
-fn online_ips(world: &World) -> Vec<(i32, String)> {
-    world
-        .clients
-        .values()
-        .filter_map(|cs| match cs {
-            ClientSession::InGame(s) => Some((s.player_object_id(), cs.addr().ip().to_string())),
-            _ => None,
-        })
-        .collect()
-}
-
-/// The online characters connected from `ip` (Java `findCharactersPerIp`).
-pub(crate) fn characters_from_ip(world: &World, ip: &str) -> Vec<i32> {
-    online_ips(world)
-        .into_iter()
-        .filter(|(_, pip)| pip == ip)
-        .map(|(oid, _)| oid)
-        .collect()
-}
-
-/// IPs with `threshold` or more online characters, most-populous first (Java
-/// `findDualbox`).
-pub(crate) fn dualbox_ips(world: &World, threshold: usize) -> Vec<(String, usize)> {
-    let mut counts: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
-    for (_, ip) in online_ips(world) {
-        *counts.entry(ip).or_default() += 1;
-    }
-    let mut hits: Vec<(String, usize)> = counts
-        .into_iter()
-        .filter(|(_, c)| *c >= threshold)
-        .collect();
-    hits.sort_by_key(|b| std::cmp::Reverse(b.1));
-    hits
-}
-
-/// Relay an account's new access level to the login server (Java
-/// `Player.setAccountAccesslevel` → `LoginServerThread.sendAccessLevel`).
-fn relay_account_access(world: &World, account: &str, level: i32) {
-    let _ = world
-        .login
-        .link
-        .send(crate::loginlink::LoginLinkCommand::SetAccountAccessLevel {
-            account: account.to_string(),
-            level,
-        });
-}
-
-/// `//login_ban <account>` — ban an account at the login server (relay access
-/// level −1), and kick anyone on it who is currently online. This is the
-/// login-link ban, distinct from the game-side `//ban_acc` punishment.
-pub(super) fn admin_login_ban(world: &mut World, client_id: u32, args: &[&str]) {
-    let Some(account) = args.first() else {
-        send_message(world, client_id, "Usage: //login_ban <account>");
-        return;
-    };
-    relay_account_access(world, account, -1);
-    // Kick any online characters on that account (Java sets the LS level; we
-    // also drop live sessions so the ban bites immediately, not just next login).
-    let online: Vec<i32> = world
-        .in_game_player_oids()
-        .filter(|oid| {
-            world
-                .objects
-                .get_component::<Player>(oid)
-                .is_some_and(|p| p.account == *account)
-        })
-        .collect();
-    for oid in online {
-        disconnect_player(world, oid);
-    }
-    send_message(
-        world,
-        client_id,
-        &format!("Login ban relayed for account '{account}'."),
-    );
-}
-
-/// `//login_unban <account>` — restore an account at the login server (relay
-/// access level 0).
-pub(super) fn admin_login_unban(world: &mut World, client_id: u32, args: &[&str]) {
-    let Some(account) = args.first() else {
-        send_message(world, client_id, "Usage: //login_unban <account>");
-        return;
-    };
-    relay_account_access(world, account, 0);
-    send_message(
-        world,
-        client_id,
-        &format!("Login ban lifted for account '{account}'."),
-    );
-}
-
-/// `AdminEditChar`'s `//find_ip <ip>` — list the online characters connected
-/// from a given IP.
-pub(super) fn admin_find_ip(world: &mut World, client_id: u32, args: &[&str]) {
-    let Some(ip) = args.first() else {
-        send_message(world, client_id, "Usage: //find_ip <a.b.c.d>");
-        return;
-    };
-    let matches = characters_from_ip(world, ip);
-    send_message(world, client_id, &format!("=== Characters from {ip} ==="));
-    if matches.is_empty() {
-        send_message(world, client_id, "None online.");
-        return;
-    }
-    for oid in matches {
-        if let Some(p) = world.objects.get_component::<Player>(&oid) {
-            send_message(world, client_id, &format!("{} (Lv {})", p.name, p.level));
-        }
-    }
-}
-
-/// `AdminEditChar`'s `//find_dualbox [n]` — IPs with `n` or more online
-/// characters (default 2). Java's default `multibox` is 2.
+/// `AdminGmChat`'s `//snoop [name]`: the player's chat is mirrored to the GM
+/// until either leaves.
 ///
-/// The result is the **`dualbox.htm` panel**, not chat lines: Java fills
-/// `%multibox%` and `%results%` and sends the page, where each IP is an
-/// `admin_find_ip` link and the footer buttons re-run the search at 2/3/4/5.
-/// Printing the hits to system chat (what this did) threw away both the links
-/// and the buttons (GitHub #6).
-///
-/// `strict` is the `//strict_find_dualbox` variant. Java groups by a wider key
-/// there (`IpPack`, i.e. IP plus the client's hardware hashes); the port has no
-/// hardware id, so the two searches find the same thing — but the panel still
-/// has to say which one it is, or its footer buttons send the GM back to the
-/// other command.
-pub(super) fn admin_find_dualbox(world: &mut World, client_id: u32, args: &[&str], strict: bool) {
-    let threshold = nth_arg::<usize>(args, 0).filter(|&n| n >= 1).unwrap_or(2);
-    let hits = dualbox_ips(world, threshold);
-    // Java's row: `<a action="bypass -h admin_find_ip <ip>"><ip> (<count>)</a><br1>`.
-    let results: String = hits
-        .iter()
-        .map(|(ip, count)| {
-            format!("<a action=\"bypass -h admin_find_ip {ip}\">{ip} ({count})</a><br1>")
-        })
-        .collect();
-    super::menu::show_admin_html_replace(
-        world,
-        client_id,
-        "dualbox.htm",
-        &[
-            ("multibox", threshold.to_string()),
-            ("results", results),
-            // `%strict%` picks which command the footer buttons re-run.
-            (
-                "strict",
-                if strict {
-                    "strict_".to_string()
-                } else {
-                    String::new()
-                },
-            ),
-        ],
-    );
-}
-
-/// `AdminEditChar`'s `//tracert <name>` — show a player's connecting IP (Java
-/// dumps the client's route trace; the port has only the peer address, so it
-/// reports that — a documented simplification).
-pub(super) fn admin_tracert(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let target = match args.first() {
-        Some(name) => find_online_player(world, name),
-        None => target::current_player(world, object_id),
-    };
-    let Some(target) = target else {
-        send_message(world, client_id, "Usage: //tracert <player name>");
+/// Kept from Java: the name is the command past its 12th character, an
+/// unknown name falls back to the GM's target, the GM may snoop themselves,
+/// and nothing is said on success.
+pub(super) fn admin_snoop(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    let named = full
+        .get(12..)
+        .filter(|n| !n.is_empty())
+        .and_then(|n| world_player(world, n));
+    let Some(target) = named.or_else(|| target::current(world, object_id)) else {
+        send_sm_bare_to_client(world, client_id, sm_ids::SELECT_TARGET);
         return;
     };
-    let name = player_name_or_empty(world, target);
-    match player_ip(world, target) {
-        Some(ip) => send_message(world, client_id, &format!("{name} — IP {ip}")),
-        None => send_message(world, client_id, "Client is null."),
-    }
-}
-
-/// `AdminGmChat`'s `//snoop <name>` (Java `AdminGmChat.snoop`, G31): begin
-/// eavesdropping on a player's chat — their outgoing lines are mirrored to this
-/// GM by a `Snoop` packet until they log out.
-pub(super) fn admin_snoop(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let target = match args.first() {
-        Some(name) => find_online_player(world, name),
-        None => target::current_player(world, object_id),
-    };
-    let Some(target) = target else {
-        send_message(world, client_id, "Usage: //snoop <player name>");
-        return;
-    };
-    if target == object_id {
-        send_message(world, client_id, "You cannot snoop yourself.");
+    if !world.objects.has_component::<Player>(&target) {
+        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     }
-    // Java `player.addSnooper(gm)` + `gm.addSnooped(player)` (both dedupe).
     if let Some(t) = world.objects.get_component_mut::<Player>(&target)
         && !t.snoop_listeners.contains(&object_id)
     {
         t.snoop_listeners.push(object_id);
     }
-    let name = player_name_or_empty(world, target);
     if let Some(gm) = world.objects.get_component_mut::<Player>(&object_id)
         && !gm.snooped.contains(&target)
     {
         gm.snooped.push(target);
     }
-    send_message(world, client_id, &format!("Now snooping '{name}'."));
 }
 
-/// `AdminHwid`'s `//hwid`/`//hwinfo` (Java, G31): show a target's client
-/// hardware fingerprint. Java renders `hwid.htm`; the port sends text lines.
-/// Empty unless `EnableHardwareInfo` is on and the client volunteered it.
-pub(super) fn admin_hwid(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let target = match args.first() {
-        Some(name) => find_online_player(world, name),
-        None => target::current_player(world, object_id),
-    };
-    let Some(target) = target else {
-        send_message(world, client_id, "Select a player first.");
+/// `AdminHwid`'s `//hwid` and `//hwinfo`: `charhwinfo.htm` for the targeted
+/// player's client hardware. Without a player target, a client or its
+/// hardware report, nothing happens.
+///
+/// Kept from Java: the page goes through `setHtml(getHtm(…))`, not
+/// `setFile`, so a missing `charhwinfo.htm` is the handler's
+/// `NullPointerException` line rather than the "text is missing" page.
+pub(super) fn admin_hwid(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    let Some(player) = target::current_player(world, object_id) else {
         return;
     };
-    let hw = super::helpers::client_for_player(world, target).and_then(|cid| world.hwids.get(&cid));
-    let Some(hw) = hw else {
-        send_message(world, client_id, "No hardware info for that player.");
+    let Some(hw) =
+        super::helpers::client_for_player(world, player).and_then(|cid| world.hwids.get(&cid))
+    else {
         return;
     };
-    send_message(world, client_id, "=== Hardware Info ===");
-    send_message(world, client_id, &format!("MAC: {}", hw.mac_address));
-    send_message(
-        world,
-        client_id,
-        &format!(
-            "Windows: {}.{}.{} (platform {})",
-            hw.windows_major_version,
-            hw.windows_minor_version,
-            hw.windows_build_number,
-            hw.windows_platform_id
-        ),
-    );
-    send_message(
-        world,
-        client_id,
-        &format!(
-            "CPU: {} @ {} MHz x{}",
-            hw.cpu_name, hw.cpu_speed, hw.cpu_core_count
-        ),
-    );
-    send_message(
-        world,
-        client_id,
-        &format!("VGA: {} ({})", hw.vga_name, hw.vga_driver_version),
-    );
+    let replacements = [
+        ("name", player_name_or_empty(world, player)),
+        ("macAddress", hw.mac_address.clone()),
+        ("windowsPlatformId", hw.windows_platform_id.to_string()),
+        ("windowsMajorVersion", hw.windows_major_version.to_string()),
+        ("windowsMinorVersion", hw.windows_minor_version.to_string()),
+        ("windowsBuildNumber", hw.windows_build_number.to_string()),
+        ("cpuName", hw.cpu_name.clone()),
+        ("cpuSpeed", hw.cpu_speed.to_string()),
+        ("cpuCoreCount", hw.cpu_core_count.to_string()),
+        ("vgaName", hw.vga_name.clone()),
+        ("vgaDriverVersion", hw.vga_driver_version.clone()),
+    ];
+    super::menu::send_admin_htm(world, client_id, full, 1, "charhwinfo.htm", &replacements);
 }
 
-/// `AdminRepairChar`'s `//repair <name>` / `//restore <name>` (Java, G33): unstick
-/// a broken **offline** character — teleport to Giran, wipe its shortcuts, and
-/// un-equip all items. Runs entirely on the DB (`RepairCharacter`). Refused for
-/// an online character (the memory-first autosave would overwrite the fix — a
-/// documented improvement over Java's racy version).
-pub(super) fn admin_repair_char(world: &mut World, client_id: u32, args: &[&str]) {
-    let Some(name) = args.first() else {
-        send_message(world, client_id, "Usage: //repair <character name>");
-        return;
-    };
-    if find_online_player(world, name).is_some() {
-        send_message(
-            world,
-            client_id,
-            &format!("'{name}' is online — repair only affects offline characters."),
-        );
+/// `AdminRepairChar`'s `//repair <name>` and `//restore <name>`: the
+/// character is moved to Giran in the database, its shortcuts deleted and
+/// every item of it put back in the inventory.
+///
+/// Kept from Java: nothing is said either way, an online character is
+/// repaired too (its next save writes over the position), and every item,
+/// warehouse ones included, goes to the inventory.
+pub(super) fn admin_repair_char(world: &mut World, full: &str) {
+    let parts = commons::util::java_split(full, " ");
+    if parts.len() != 2 {
         return;
     }
     let _ = world.db.send(crate::db::DbCommand::RepairCharacter {
-        char_name: name.to_string(),
+        char_name: parts[1].to_string(),
     });
-    send_message(
+}
+
+/// `AdminServerInfo`'s `//serverinfo`: `serverinfo.htm`.
+///
+/// The JVM figures have process ones in their place: the memory lines are
+/// the process's resident memory against the machine's, the thread lines
+/// all read the process's thread count with no daemon threads, and the
+/// collector lines read `None`, `0` and `0`. The clock is UTC, as
+/// everywhere in the port, and the uptime counts from the game loop's
+/// first tick.
+pub(super) fn admin_serverinfo(world: &World, client_id: u32, full: &str) {
+    if full != "admin_serverinfo" {
+        return;
+    }
+    let mb = 0x10_0000;
+    let used = crate::game_loop::upkeep::shutdown::process_memory_bytes();
+    let total = machine_memory_bytes();
+    let threads = process_thread_count();
+    let minutes = crate::game_loop::upkeep::game_time::game_time_minutes();
+    let now = commons::util::now_millis();
+    let (_, _, _, hour, minute, _) = commons::util::civil_from_millis(now);
+    let up_minutes = world.tick * crate::game_loop::TICK.as_millis() as u64 / 60_000;
+    let all = world_player_oids(world);
+    let detached = |oid: &i32| {
+        crate::game_loop::commerce::offline_trade::is_offline_trader(world, *oid)
+            || crate::game_loop::automation::offline_play::offline_play(world, *oid).is_some()
+    };
+    let gms = all
+        .iter()
+        .filter(|oid| !detached(oid) && super::helpers::is_gm(world, **oid))
+        .count();
+    let real: std::collections::HashSet<String> = all
+        .iter()
+        .filter(|oid| !detached(oid))
+        .filter_map(|oid| player_ip(world, *oid))
+        .collect();
+    let replacements = [
+        ("os_name", os_name().to_string()),
+        ("os_ver", os_version()),
+        (
+            "slots",
+            format!("{}/{}", all.len(), world.cfg.server.maximum_online_users),
+        ),
+        ("gameTime", format!("{}:{}", minutes / 60, minutes % 60)),
+        (
+            "dayNight",
+            if crate::game_loop::upkeep::game_time::is_night_at(now) {
+                "Night"
+            } else {
+                "Day"
+            }
+            .to_string(),
+        ),
+        (
+            "geodata",
+            if world.path_finding > 0 {
+                "Enabled"
+            } else {
+                "Disabled"
+            }
+            .to_string(),
+        ),
+        (
+            "serverTime",
+            format!(
+                "{:02}:{minute:02} {}",
+                if hour % 12 == 0 { 12 } else { hour % 12 },
+                if hour < 12 { "AM" } else { "PM" }
+            ),
+        ),
+        (
+            "serverUpTime",
+            format!(
+                "{} Days, {} Hours, {} Minutes",
+                up_minutes / 1440,
+                up_minutes % 1440 / 60,
+                up_minutes % 60
+            ),
+        ),
+        ("onlineAll", all.len().to_string()),
+        (
+            "offlineTrade",
+            all.iter().filter(|oid| detached(oid)).count().to_string(),
+        ),
+        ("onlineGM", gms.to_string()),
+        ("onlineReal", real.len().to_string()),
+        ("usedMem", format!("{} Mb", used / mb)),
+        ("freeMem", format!("{} Mb", total.saturating_sub(used) / mb)),
+        ("totalMem", format!("{} Mb", total / mb)),
+        ("live", threads.to_string()),
+        ("nondaemon", threads.to_string()),
+        ("daemon", "0".to_string()),
+        ("peak", threads.to_string()),
+        ("totalstarted", threads.to_string()),
+        ("gcol", "None".to_string()),
+        ("colcount", "0".to_string()),
+        ("coltime", "0".to_string()),
+    ];
+    // `new NpcHtmlMessage()`: item 0, unlike the other admin pages.
+    super::menu::send_admin_htm(world, client_id, full, 0, "serverinfo.htm", &replacements);
+}
+
+/// Java's `os.name`.
+fn os_name() -> &'static str {
+    match std::env::consts::OS {
+        "linux" => "Linux",
+        "macos" => "Mac OS X",
+        "windows" => "Windows",
+        other => other,
+    }
+}
+
+/// Java's `os.version`: the kernel release on Linux.
+fn os_version() -> String {
+    std::fs::read_to_string("/proc/sys/kernel/osrelease")
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default()
+}
+
+/// The machine's memory, from `/proc/meminfo`.
+fn machine_memory_bytes() -> u64 {
+    std::fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|s| {
+            s.lines()
+                .find(|l| l.starts_with("MemTotal:"))?
+                .split_whitespace()
+                .nth(1)?
+                .parse::<u64>()
+                .ok()
+        })
+        .map_or(0, |kb| kb * 1024)
+}
+
+/// The process's thread count, from `/proc/self/status`.
+fn process_thread_count() -> u64 {
+    std::fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|s| {
+            s.lines()
+                .find(|l| l.starts_with("Threads:"))?
+                .split_whitespace()
+                .nth(1)?
+                .parse::<u64>()
+                .ok()
+        })
+        .unwrap_or(0)
+}
+
+// ---------------------------------------------------------------------------
+// `AdminPunishment`
+// ---------------------------------------------------------------------------
+
+const PUNISHMENT_TYPES: [PunishmentType; 4] = [
+    PunishmentType::Ban,
+    PunishmentType::ChatBan,
+    PunishmentType::PartyBan,
+    PunishmentType::Jail,
+];
+const PUNISHMENT_AFFECTS: [PunishmentAffect; 4] = [
+    PunishmentAffect::Account,
+    PunishmentAffect::Character,
+    PunishmentAffect::Ip,
+    PunishmentAffect::Hwid,
+];
+
+fn implode_types() -> String {
+    PUNISHMENT_TYPES.map(|t| t.as_str()).join(";")
+}
+
+fn implode_affects() -> String {
+    PUNISHMENT_AFFECTS.map(|a| a.as_str()).join(";")
+}
+
+/// `AdminPunishment.findCharId`: a character name becomes its id, anything
+/// else stays as it is.
+fn find_char_id(world: &World, key: &str) -> String {
+    crate::game_loop::mail::char_id_by_name(world, key)
+        .filter(|id| *id > 0)
+        .map_or_else(|| key.to_string(), |id| id.to_string())
+}
+
+/// The CHARACTER affect's name check: `S1_DOES_NOT_EXIST` for a name no
+/// character has.
+fn char_name_exists(world: &World, client_id: u32, name: &str) -> bool {
+    if crate::game_loop::mail::char_id_by_name(world, name).is_some() {
+        return true;
+    }
+    send_sm_to_client(
         world,
         client_id,
-        &format!("Repair queued for offline character '{name}'."),
+        sm_ids::S1_DOES_NOT_EXIST,
+        &[server_packets::SmParam::Text(name.to_string())],
+    );
+    false
+}
+
+/// `dd/MM/yyyy HH:mm:ss`, UTC as everywhere in the port.
+pub(super) fn format_expiration(expiration: i64) -> String {
+    let (year, month, day, hour, minute, second) = commons::util::civil_from_millis(expiration);
+    format!("{day:02}/{month:02}/{year:04} {hour:02}:{minute:02}:{second:02}")
+}
+
+/// Java `GMAudit.logAction(gm, action, target, params)`, written whatever
+/// `GMAudit` says.
+pub(super) fn log_action(world: &World, gm: i32, action: &str, target: &str, params: &str) {
+    audit::record(
+        audit::Category::GmAudit,
+        json!({
+            "gm": format!("{} [{gm}]", player_name_or_empty(world, gm)),
+            "action": action,
+            "target": target,
+            "params": params,
+        }),
     );
 }
 
-/// `AdminServerInfo` — Java opens an HTML window; we send the key figures as
-/// text lines (a documented G13.A simplification; the HTML build waits for the
-/// admin-menu work in G13.B).
-pub(super) fn admin_serverinfo(world: &World, client_id: u32) {
-    let online = world
-        .clients
-        .values()
-        .filter(|c| matches!(c, ClientSession::InGame(_)))
-        .count();
-    send_message(world, client_id, "=== Server Info ===");
-    send_message(world, client_id, &format!("Online players: {online}"));
-    send_message(world, client_id, &format!("Server tick: {}", world.tick));
-}
-
-// ---------------------------------------------------------------------------
-// `AdminPunishment` panel (category-4 sweep): the generic punishment console
-// over the same `punishment::start/stop_punishment` engine the plain commands
-// use.
-// ---------------------------------------------------------------------------
-
-const PUNISHMENT_TYPES: &str = "BAN;CHAT_BAN;PARTY_BAN;JAIL";
-const PUNISHMENT_AFFECTS: &str = "ACCOUNT;CHARACTER;IP;HWID";
-
-/// Millis-epoch expiration → the panel's display string. Java renders a
-/// formatted date; without a date-time dependency the panel shows the
-/// remaining minutes, which is what a GM actually reads off it.
-fn format_expiration(expiration: i64) -> String {
-    if expiration <= 0 {
-        return "never".to_string();
-    }
-    let left = (expiration - commons::util::now_millis()) / 60_000;
-    format!("in {} min", left.max(0))
-}
-
-/// `//punishment` — the console (`punishment.htm`), `//punishment info <key>
-/// <affect>` — active punishments of one key (`punishment-info.htm`), and
-/// `//punishment player [name]` — the per-player quick page
-/// (`punishment-player.htm`).
-pub(super) fn admin_punishment(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    match args.first().copied() {
-        None => super::menu::show_admin_html_replace(
-            world,
-            client_id,
-            "punishment.htm",
-            &[
-                ("punishments", PUNISHMENT_TYPES.to_string()),
-                ("affects", PUNISHMENT_AFFECTS.to_string()),
-            ],
-        ),
-        Some("info") => {
-            let (Some(&key), Some(&af)) = (args.get(1), args.get(2)) else {
-                send_message(world, client_id, "Not enough data specified!");
-                return;
-            };
-            let Some(affect) = PunishmentAffect::from_name(af) else {
-                send_message(
+/// `AdminPunishment`: `//punishment [info <key> <affect> | player [name]]`,
+/// `//punishment_add <key> <affect> <type> <minutes> <reason>`,
+/// `//punishment_remove <key> <affect> <type>`, and the shortcuts
+/// `//ban_char`, `//ban_acc`, `//ban_hwid`, `//ban_chat`, `//jail` and their
+/// `un` forms, each `<key>` only.
+///
+/// Kept from Java:
+/// - The shortcuts are permanent, with Java's reasons; any token past the
+///   key is ignored, and without a key they do nothing.
+/// - A CHARACTER key is a name, swapped for the character's id; the pages
+///   and lines show the name.
+/// - The expiration is digits or `-1`; above zero it is minutes from now,
+///   otherwise it is stored as given, and either `0` or `-1` never ends.
+/// - An IP key is refused for a loopback address or one of the game
+///   server's own; a key that is no address is looked up as a host name.
+/// - `$` in the reason is escaped, `\r\n` becomes `<br1>` and the angle
+///   brackets are entities.
+/// - A successful add or remove puts the key's info page back up.
+/// - An unknown `//punishment` subcommand does nothing.
+pub(super) fn admin_punishment(world: &mut World, client_id: u32, object_id: i32, command: &str) {
+    let tokens: Vec<&str> = command.split_whitespace().collect();
+    let Some((&cmd, rest)) = tokens.split_first() else {
+        return;
+    };
+    let arg = |i: usize| rest.get(i).map(|s| s.to_string());
+    match cmd {
+        "admin_punishment" => match rest.first().copied() {
+            None => super::menu::show_admin_html_replace(
+                world,
+                client_id,
+                "punishments/punishment.htm",
+                &[
+                    ("punishments", implode_types()),
+                    ("affects", implode_affects()),
+                ],
+            ),
+            Some("info") => punishment_info(world, client_id, arg(1), arg(2)),
+            Some("player") => {
+                let named = rest.get(1).and_then(|n| world_player(world, n));
+                let Some(target) = named.or_else(|| target::current_player(world, object_id))
+                else {
+                    send_sys_message(world, client_id, "You must target player!");
+                    return;
+                };
+                let (name, account) = world
+                    .objects
+                    .get_component::<Player>(&target)
+                    .map(|p| (p.name.clone(), p.account.clone()))
+                    .unwrap_or_default();
+                let ip = player_ip(world, target).unwrap_or_default();
+                let hwid = super::helpers::client_for_player(world, target)
+                    .and_then(|cid| world.hwids.get(&cid))
+                    .map_or_else(|| "Unknown".to_string(), |h| h.mac_address.clone());
+                super::menu::show_admin_html_replace(
                     world,
                     client_id,
-                    "Incorrect value specified for affect type!",
+                    "punishments/punishment-player.htm",
+                    &[
+                        ("player_name", name.clone()),
+                        ("punishments", implode_types()),
+                        ("acc", account),
+                        ("char", name),
+                        ("ip", ip),
+                        ("hwid", hwid),
+                    ],
                 );
-                return;
-            };
-            let Some(key) = punishment_key(world, key, affect) else {
-                send_message(world, client_id, &format!("Player '{key}' not found."));
-                return;
-            };
-            let mut rows = String::new();
-            for ptype in [
-                PunishmentType::Ban,
-                PunishmentType::ChatBan,
-                PunishmentType::PartyBan,
-                PunishmentType::Jail,
-            ] {
-                if let Some(p) = world.punishments.get(&key, affect, ptype) {
-                    rows.push_str(&format!(
-                        "<tr><td>{}</td><td>{}</td><td><a action=\"bypass -h \
-                         admin_punishment_remove {key} {} {}\">Remove</a></td></tr>",
-                        ptype.as_str(),
-                        format_expiration(p.expiration),
-                        affect.as_str(),
-                        ptype.as_str(),
-                    ));
-                }
             }
-            if rows.is_empty() {
-                rows = "<tr><td>None</td><td></td><td></td></tr>".to_string();
-            }
-            super::menu::show_admin_html_replace(
+            Some(_) => {}
+        },
+        "admin_punishment_add" => {
+            let reason = (rest.len() > 4).then(|| {
+                rest[4..]
+                    .join(" ")
+                    .replace('$', "\\$")
+                    .replace("\r\n", "<br1>")
+                    .replace('<', "&lt;")
+                    .replace('>', "&gt;")
+            });
+            punishment_add(
                 world,
                 client_id,
-                "punishment-info.htm",
-                &[
-                    ("affect_type", af.to_string()),
-                    ("player_name", key),
-                    ("affects", PUNISHMENT_AFFECTS.to_string()),
-                    ("punishments", rows),
-                ],
+                object_id,
+                cmd,
+                [arg(0), arg(1), arg(2), arg(3), reason],
             );
         }
-        Some("player") => {
-            let target = args
-                .get(1)
-                .and_then(|name| find_online_player(world, name))
-                .or_else(|| target::current_player(world, object_id));
-            let Some(target) = target else {
-                send_message(world, client_id, "You must target player!");
+        "admin_punishment_remove" => {
+            punishment_remove(world, client_id, object_id, cmd, [arg(0), arg(1), arg(2)]);
+        }
+        _ => {
+            let Some((add, affect, ptype, reason)) = punishment_shortcut(cmd) else {
                 return;
             };
-            let (name, account) = world
-                .objects
-                .get_component::<Player>(&target)
-                .map(|p| (p.name.clone(), p.account.clone()))
-                .unwrap_or_default();
-            let ip = player_ip(world, target).unwrap_or_else(|| "Unknown".to_string());
-            let hwid = super::helpers::client_for_player(world, target)
-                .and_then(|cid| world.hwids.get(&cid))
-                .map(|h| h.mac_address.clone())
-                .unwrap_or_else(|| "Unknown".to_string());
-            super::menu::show_admin_html_replace(
-                world,
-                client_id,
-                "punishment-player.htm",
-                &[
-                    ("player_name", name.clone()),
-                    ("punishments", PUNISHMENT_TYPES.to_string()),
-                    ("acc", account),
-                    ("char", name),
-                    ("ip", ip),
-                    ("hwid", hwid),
-                ],
-            );
+            let Some(key) = rest.first() else {
+                return;
+            };
+            let line = if add {
+                format!(
+                    "admin_punishment_add {key} {} {} 0 {reason}",
+                    affect.as_str(),
+                    ptype.as_str()
+                )
+            } else {
+                format!(
+                    "admin_punishment_remove {key} {} {}",
+                    affect.as_str(),
+                    ptype.as_str()
+                )
+            };
+            admin_punishment(world, client_id, object_id, &line);
         }
-        _ => send_message(world, client_id, "Usage: //punishment [info|player]"),
     }
 }
 
-/// `//punishment_add <key> <affect> <type> <minutes> <reason…>` — Java
-/// `admin_punishment_add`; `-1`/`0` minutes = forever.
-pub(super) fn admin_punishment_add(
+/// The shortcut commands: add or remove, the affect, the type and the
+/// reason.
+fn punishment_shortcut(
+    cmd: &str,
+) -> Option<(bool, PunishmentAffect, PunishmentType, &'static str)> {
+    use PunishmentAffect as A;
+    use PunishmentType as T;
+    Some(match cmd {
+        "admin_ban_char" => (true, A::Character, T::Ban, "Banned by admin"),
+        "admin_unban_char" => (false, A::Character, T::Ban, ""),
+        "admin_ban_acc" => (true, A::Account, T::Ban, "Banned by admin"),
+        "admin_unban_acc" => (false, A::Account, T::Ban, ""),
+        "admin_ban_hwid" => (true, A::Hwid, T::Ban, "Banned by admin"),
+        "admin_unban_hwid" => (false, A::Hwid, T::Ban, ""),
+        "admin_ban_chat" => (true, A::Character, T::ChatBan, "Chat banned by admin"),
+        "admin_unban_chat" => (false, A::Character, T::ChatBan, ""),
+        "admin_jail" => (true, A::Character, T::Jail, "Jailed by admin"),
+        "admin_unjail" => (false, A::Character, T::Jail, ""),
+        _ => return None,
+    })
+}
+
+/// `//punishment info <key> <affect>`: `punishment-info.htm`, one row per
+/// type the key has.
+fn punishment_info(world: &mut World, client_id: u32, key: Option<String>, af: Option<String>) {
+    let (Some(name), Some(af)) = (key, af) else {
+        send_sys_message(world, client_id, "Not enough data specified!");
+        return;
+    };
+    let Some(affect) = PunishmentAffect::from_name(&af) else {
+        send_sys_message(
+            world,
+            client_id,
+            "Incorrect value specified for affect type!",
+        );
+        return;
+    };
+    let mut key = name.clone();
+    if affect == PunishmentAffect::Character {
+        if !char_name_exists(world, client_id, &name) {
+            return;
+        }
+        key = find_char_id(world, &key);
+    }
+    let mut rows = String::new();
+    for ptype in PUNISHMENT_TYPES {
+        if let Some(p) = world.punishments.get(&key, affect, ptype) {
+            let expire = if p.expiration > 0 {
+                format_expiration(p.expiration)
+            } else {
+                "never".to_string()
+            };
+            rows.push_str(&format!(
+                "<tr><td><font color=\"LEVEL\">{t}</font></td><td>{expire}</td><td><a action=\"bypass -h admin_punishment_remove {name} {a} {t}\">Remove</a></td></tr>",
+                t = ptype.as_str(),
+                a = affect.as_str(),
+            ));
+        }
+    }
+    super::menu::show_admin_html_replace(
+        world,
+        client_id,
+        "punishments/punishment-info.htm",
+        &[
+            ("player_name", name),
+            ("punishments", rows),
+            ("affects", implode_affects()),
+            ("affect_type", affect.as_str().to_string()),
+        ],
+    );
+}
+
+/// `admin_punishment_add`: key, affect, type, expiration and reason.
+fn punishment_add(
     world: &mut World,
     client_id: u32,
     object_id: i32,
-    args: &[&str],
+    cmd: &str,
+    fields: [Option<String>; 5],
 ) {
-    let (Some(&key), Some(&af), Some(&ty), Some(&exp)) =
-        (args.first(), args.get(1), args.get(2), args.get(3))
-    else {
-        send_message(world, client_id, "Please fill all the fields!");
+    let [Some(name), Some(af), Some(t), Some(exp), Some(reason)] = fields else {
+        send_sys_message(world, client_id, "Please fill all the fields!");
         return;
     };
-    let Ok(minutes) = exp.parse::<i64>() else {
-        send_message(
+    let numeric = !exp.is_empty() && exp.chars().all(|c| c.is_ascii_digit());
+    if !numeric && exp != "-1" {
+        send_sys_message(
             world,
             client_id,
             "Incorrect value specified for expiration time!",
         );
         return;
+    }
+    // `Integer.parseInt`: past `i32` it throws, and the command stops there.
+    let Ok(minutes) = exp.parse::<i32>() else {
+        tracing::warn!("//punishment_add: For input string: \"{exp}\"");
+        return;
+    };
+    let expiration = if minutes > 0 {
+        commons::util::now_millis() + i64::from(minutes) * 60 * 1000
+    } else {
+        i64::from(minutes)
     };
     let (Some(affect), Some(ptype)) = (
-        PunishmentAffect::from_name(af),
-        PunishmentType::from_name(ty),
+        PunishmentAffect::from_name(&af),
+        PunishmentType::from_name(&t),
     ) else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "Incorrect value specified for affect/punishment type!",
         );
         return;
     };
-    let reason = args[4..]
-        .join(" ")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;");
-    if reason.is_empty() {
-        send_message(world, client_id, "Please fill all the fields!");
+    let mut key = name.clone();
+    match affect {
+        PunishmentAffect::Character => {
+            if !char_name_exists(world, client_id, &name) {
+                return;
+            }
+            key = find_char_id(world, &key);
+        }
+        PunishmentAffect::Ip => {
+            if let Err(e) = check_ban_address(world, &key) {
+                send_sys_message(world, client_id, "You've entered an incorrect IP address!");
+                send_message(world, client_id, &e);
+                return;
+            }
+        }
+        _ => {}
+    }
+    if world.punishments.has_punishment(&key, affect, ptype) {
+        send_sys_message(
+            world,
+            client_id,
+            "Target is already affected by that punishment.",
+        );
         return;
     }
-    let Some(key) = punishment_key(world, key, affect) else {
-        send_message(world, client_id, &format!("Player '{key}' not found."));
-        return;
-    };
-    let expiration = super::super::moderation::punishment::expiration_from_minutes(minutes.max(0));
-    let by = gm_name(world, object_id);
-    if super::super::moderation::punishment::start_punishment(
+    let by = player_name_or_empty(world, object_id);
+    super::super::moderation::punishment::start_punishment(
+        world, key, affect, ptype, expiration, reason, by,
+    );
+    send_sys_message(
         world,
-        key.clone(),
-        affect,
-        ptype,
-        expiration,
-        reason,
-        by,
-    ) {
-        send_message(
-            world,
-            client_id,
-            &format!("Punishment {ty} added for {af} {key}."),
-        );
-    } else {
-        send_message(world, client_id, "That punishment is already in effect.");
-    }
+        client_id,
+        &format!(
+            "Punishment {} have been applied to: {} {name}!",
+            ptype.as_str(),
+            affect.as_str()
+        ),
+    );
+    log_action(world, object_id, cmd, affect.as_str(), &name);
+    punishment_info(
+        world,
+        client_id,
+        Some(name),
+        Some(affect.as_str().to_string()),
+    );
 }
 
-/// `//punishment_remove <key> <affect> <type>` — Java `admin_punishment_remove`.
-pub(super) fn admin_punishment_remove(world: &mut World, client_id: u32, args: &[&str]) {
-    let (Some(&key), Some(&af), Some(&ty)) = (args.first(), args.get(1), args.get(2)) else {
-        send_message(world, client_id, "Not enough data specified!");
+/// The IP affect's `InetAddress.getByName` check, with Java's exception
+/// messages.
+fn check_ban_address(world: &World, key: &str) -> Result<(), String> {
+    use std::net::ToSocketAddrs;
+    let addr = match key.parse::<std::net::IpAddr>() {
+        Ok(ip) => ip,
+        Err(_) => (key, 0)
+            .to_socket_addrs()
+            .map_err(|e| format!("{key}: {e}"))?
+            .next()
+            .map(|a| a.ip())
+            .ok_or_else(|| format!("{key}: Name or service not known"))?,
+    };
+    if addr.is_loopback() {
+        return Err("You cannot ban any local address!".to_string());
+    }
+    if world.cfg.game_server_hosts.contains(&addr.to_string()) {
+        return Err("You cannot ban your gameserver's address!".to_string());
+    }
+    Ok(())
+}
+
+/// `admin_punishment_remove`: key, affect and type.
+fn punishment_remove(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    cmd: &str,
+    fields: [Option<String>; 3],
+) {
+    let [Some(name), Some(af), Some(t)] = fields else {
+        send_sys_message(world, client_id, "Not enough data specified!");
         return;
     };
     let (Some(affect), Some(ptype)) = (
-        PunishmentAffect::from_name(af),
-        PunishmentType::from_name(ty),
+        PunishmentAffect::from_name(&af),
+        PunishmentType::from_name(&t),
     ) else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "Incorrect value specified for affect/punishment type!",
         );
         return;
     };
-    // Removal is lenient: an unresolvable name falls back to the raw key.
-    let key = punishment_key(world, key, affect).unwrap_or_else(|| key.to_string());
-    if super::super::moderation::punishment::stop_punishment(world, &key, affect, ptype) {
-        send_message(world, client_id, &format!("Punishment {ty} removed."));
+    let mut key = name.clone();
+    if affect == PunishmentAffect::Character {
+        if !char_name_exists(world, client_id, &name) {
+            return;
+        }
+        key = find_char_id(world, &key);
+    }
+    if !world.punishments.has_punishment(&key, affect, ptype) {
+        send_sys_message(
+            world,
+            client_id,
+            "Target is not affected by that punishment!",
+        );
+        return;
+    }
+    super::super::moderation::punishment::stop_punishment(world, &key, affect, ptype);
+    send_sys_message(
+        world,
+        client_id,
+        &format!(
+            "Punishment {} have been stopped to: {} {name}!",
+            ptype.as_str(),
+            affect.as_str()
+        ),
+    );
+    log_action(world, object_id, cmd, affect.as_str(), &name);
+    punishment_info(
+        world,
+        client_id,
+        Some(name),
+        Some(affect.as_str().to_string()),
+    );
+}
+
+/// `AdminMenu`'s `//ban_menu <name>` and `//unban_menu <name>`: the rest of
+/// the command goes to `//ban_char` (`//unban_char`) through the command
+/// handler, confirmation and all, then the character menu goes up.
+pub(super) fn admin_ban_menu(world: &mut World, client_id: u32, full: &str, unban: bool) {
+    let (sub, offset) = if unban {
+        ("admin_unban_char", 16)
     } else {
-        send_message(world, client_id, "No such punishment is in effect.");
-    }
-}
-
-/// `AdminMenu`'s `//ban_menu <name> [min]` / `//unban_menu <name>` — run the
-/// character ban/unban, then put the char-manage panel back up.
-pub(super) fn admin_ban_menu(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    if !args.is_empty() {
-        admin_ban_char(world, client_id, object_id, args);
-    }
-    super::menu::show_admin_html(world, client_id, "charmanage.htm");
-}
-
-pub(super) fn admin_unban_menu(world: &mut World, client_id: u32, args: &[&str]) {
-    if !args.is_empty() {
-        admin_unban_char(world, client_id, args);
+        ("admin_ban_char", 14)
+    };
+    if full.split_whitespace().count() > 1
+        && let Some(rest) = full.get(offset..)
+    {
+        super::use_admin_command(world, client_id, &format!("{sub}{rest}"), true);
     }
     super::menu::show_admin_html(world, client_id, "charmanage.htm");
 }

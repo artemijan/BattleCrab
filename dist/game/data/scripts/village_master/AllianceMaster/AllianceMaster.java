@@ -16,15 +16,14 @@
  */
 package village_master.AllianceMaster;
 
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-
-import ai.AbstractNpcAI;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.mechanics.script.Script;
 
 /**
  * @author UnAfraid
  */
-public class AllianceMaster extends AbstractNpcAI
+public class AllianceMaster extends Script
 {
 	// @formatter:off
 	private static final int[] NPCS =
@@ -51,6 +50,7 @@ public class AllianceMaster extends AbstractNpcAI
 		{
 			return "9001-04.htm";
 		}
+		
 		return event;
 	}
 	

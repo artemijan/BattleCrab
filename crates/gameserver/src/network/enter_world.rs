@@ -26,17 +26,52 @@ fn ex(sub: i16) -> PacketWriter {
     w
 }
 
-/// `AbstractItemPacket.writeItem`, shared by `ItemList` and `InventoryUpdate`:
-/// mask (always 0 — augmentation/elemental/enchant-effect/visual-id are later
-/// milestones), object id, item id, T1, count, type2, customType1, equipped,
-/// body part, enchant level, customType2, mana, time, available.
+/// `ItemListType.AUGMENT_BONUS` — the item carries three augmentation options.
+const ITEM_MASK_AUGMENT_BONUS: u16 = 0x01;
+/// `ItemListType.ELEMENTAL_ATTRIBUTE` — the item has an attack attribute or
+/// a defence one above 0.
+const ITEM_MASK_ELEMENTAL_ATTRIBUTE: u16 = 0x02;
+/// `ItemListType.VISUAL_ID` — an appearance stone changed the item's look.
+const ITEM_MASK_VISUAL_ID: u16 = 0x04;
+/// `ItemListType.SOUL_CRYSTAL` — the item carries soul crystal options.
+const ITEM_MASK_SOUL_CRYSTAL: u16 = 0x08;
+/// `ItemListType.BLESSED` — the item is blessed.
+const ITEM_MASK_BLESSED: u16 = 0x80;
+
+/// `AbstractItemPacket.writeItem` (Essence), shared by `ItemList`,
+/// `InventoryUpdate` and every store/trade/warehouse list: a short mask,
+/// object id, item id, T1, count, type2, customType1, equipped, body part, a
+/// short enchant level, mana, the protocol-270 zero byte, time, available, the
+/// short "locked", then the masked blocks. The augment, attribute, visual
+/// id, soul crystal and blessed blocks can be set today: pet evolve data is
+/// not ported, so its bit stays clear.
 pub(crate) fn write_item_entry(
     w: &mut PacketWriter,
     item: &ItemInstance,
     template: &ItemTemplate,
     equipped: bool,
 ) {
-    w.write_u8(0); // mask
+    let augmented = item.is_augmented();
+    let ensouled = item.ensoul_options != [0; 2] || item.ensoul_special_option != 0;
+    let attributes = item.attribute_block(template);
+    let attributed = attributes[0] >= 0 || attributes[2..].iter().any(|&d| d > 0);
+    let mut mask = 0;
+    if augmented {
+        mask |= ITEM_MASK_AUGMENT_BONUS;
+    }
+    if attributed {
+        mask |= ITEM_MASK_ELEMENTAL_ATTRIBUTE;
+    }
+    if item.visual_id > 0 {
+        mask |= ITEM_MASK_VISUAL_ID;
+    }
+    if ensouled {
+        mask |= ITEM_MASK_SOUL_CRYSTAL;
+    }
+    if item.blessed {
+        mask |= ITEM_MASK_BLESSED;
+    }
+    w.write_i16(mask as i16);
     w.write_i32(item.object_id);
     w.write_i32(item.item_id);
     w.write_u8(if equipped { 0xFF } else { 0 }); // T1
@@ -44,12 +79,53 @@ pub(crate) fn write_item_entry(
     w.write_u8(template.type2 as u8);
     w.write_u8(item.custom_type1 as u8);
     w.write_i16(equipped as i16);
-    w.write_i64(template.body_part as i64);
-    w.write_u8(item.enchant_level as u8);
-    w.write_u8(item.custom_type2 as u8);
-    w.write_i32(item.mana_left);
-    w.write_i32(item.time);
+    w.write_i64(template.body_part);
+    w.write_i16(item.enchant_level as i16);
+    w.write_i32(item.mana_left.max(0));
+    w.write_u8(0); // protocol 270
+    // `ItemInfo`: the remaining seconds of a time-limited item, else -9999.
+    w.write_i32(if item.is_time_limited() {
+        ((item.time - commons::util::now_millis()) / 1000) as i32
+    } else {
+        -9999
+    });
     w.write_u8(1); // available
+    w.write_i16(0); // locked
+    if augmented {
+        for option in item.augment_options() {
+            w.write_i32(option);
+        }
+    }
+    if attributed {
+        // `writeItemElemental`.
+        for value in attributes {
+            w.write_i16(value);
+        }
+    }
+    if item.visual_id > 0 {
+        w.write_i32(item.visual_id);
+    }
+    if ensouled {
+        // `writeItemEnsoulOptions`: each list is Java's non-null entries in
+        // slot order, so an empty slot is skipped rather than written as 0.
+        let regular: Vec<i32> = item
+            .ensoul_options
+            .into_iter()
+            .filter(|&id| id != 0)
+            .collect();
+        w.write_u8(regular.len() as u8);
+        for id in regular {
+            w.write_i32(id);
+        }
+        let special = item.ensoul_special_option;
+        w.write_u8(u8::from(special != 0));
+        if special != 0 {
+            w.write_i32(special);
+        }
+    }
+    if item.blessed {
+        w.write_u8(1);
+    }
 }
 
 /// Every inventory item paired with its template, dropping ids with no
@@ -68,14 +144,27 @@ pub(crate) fn templated_items<'a>(
 
 // ---- plain packets ----
 
-/// `ItemList` (0x11). Quest items are filtered out (none exist yet). `open`
-/// is Java's `_showWindow`: the enter-world burst sends it false; a client
-/// `RequestItemList` (inventory window opened) sends it true so the client
-/// pops the inventory window.
+/// `AbstractItemPacket.writeInventoryBlock`.
+fn write_inventory_block(w: &mut PacketWriter, inventory: &crate::model::inventory::Inventory) {
+    match inventory.inventory_block() {
+        Some(block) => {
+            w.write_i16(block.items.len() as i16);
+            w.write_u8(block.client_id());
+            for &id in &block.items {
+                w.write_i32(id);
+            }
+        }
+        None => w.write_i16(0),
+    }
+}
+
+/// `ItemList` (0x11), protocol 140: Java sends it twice, `send_type` 1 (the
+/// header: no items) and then 2 (the items). Quest items go in
+/// `ExQuestItemList` instead.
 pub fn item_list(
     inventory: &crate::model::inventory::Inventory,
     data: &GameData,
-    open: bool,
+    send_type: u8,
 ) -> Vec<u8> {
     let entries: Vec<_> = templated_items(inventory, data)
         .filter(|(_, t)| !t.is_quest_item)
@@ -83,20 +172,28 @@ pub fn item_list(
 
     let mut w = PacketWriter::new();
     w.write_u8(0x11);
-    w.write_i16(i16::from(open)); // show window
-    w.write_i16(entries.len() as i16);
-    for (item, template) in &entries {
-        let equipped = inventory.paperdoll_slot_of(item.object_id).is_some();
-        write_item_entry(&mut w, item, template, equipped);
+    if send_type == 2 {
+        w.write_u8(send_type);
+        w.write_i32(entries.len() as i32);
+        w.write_i32(entries.len() as i32);
+        for (item, template) in &entries {
+            let equipped = inventory.paperdoll_slot_of(item.object_id).is_some();
+            write_item_entry(&mut w, item, template, equipped);
+        }
+    } else {
+        w.write_u8(1);
+        w.write_i32(0);
+        w.write_i32(entries.len() as i32);
     }
-    w.write_i16(0); // inventory block (none)
+    write_inventory_block(&mut w, inventory);
     w.into_bytes()
 }
 
-/// `GMViewItemList` (0x9A) — the GM `//show_pet_inv` inventory dump. Java
-/// writes the owner-name string, the inventory limit, a constant 1, then the
-/// same item entries as `ItemList` (no quest-item filter for the GM view).
+/// `GMViewItemList` (0x9A) — a GM's view of a player's or pet's inventory.
+/// Protocol 140 sends it as `send_type` 1 (owner name and inventory limit) and
+/// 2 (the item count again); both carry the items, with no quest-item filter.
 pub fn gm_view_item_list(
+    send_type: u8,
     name: &str,
     inventory: &crate::model::inventory::Inventory,
     data: &GameData,
@@ -105,12 +202,14 @@ pub fn gm_view_item_list(
     let entries: Vec<_> = templated_items(inventory, data).collect();
     let mut w = PacketWriter::new();
     w.write_u8(0x9A);
-    w.write_string(name);
-    // `getInventoryLimit()` — `Config.INVENTORY_MAXIMUM_PET`
-    // (NPC.ini `MaximumSlotsForPet`).
-    w.write_i32(inventory_limit);
-    w.write_i16(1); // "show window ??" (Java constant)
-    w.write_i16(entries.len() as i16);
+    w.write_u8(send_type);
+    if send_type == 2 {
+        w.write_i32(entries.len() as i32);
+    } else {
+        w.write_string(name);
+        w.write_i32(inventory_limit);
+    }
+    w.write_i32(entries.len() as i32);
     for (item, template) in &entries {
         let equipped = inventory.paperdoll_slot_of(item.object_id).is_some();
         write_item_entry(&mut w, item, template, equipped);
@@ -139,19 +238,52 @@ pub fn inventory_update_changes(
     inventory: Option<&crate::model::inventory::Inventory>,
     changes: &[crate::model::inventory::ItemChange],
 ) -> Vec<u8> {
+    abstract_inventory_update(0x21, data, inventory, changes)
+}
+
+/// `PetInventoryUpdate` (0xB4): the same `AbstractInventoryUpdate` body over
+/// the pet's bag.
+pub fn pet_inventory_update(
+    data: &GameData,
+    inventory: Option<&crate::model::inventory::Inventory>,
+    changes: &[crate::model::inventory::ItemChange],
+) -> Vec<u8> {
+    abstract_inventory_update(
+        super::server_packets::opcodes::PET_INVENTORY_UPDATE,
+        data,
+        inventory,
+        changes,
+    )
+}
+
+/// `AbstractInventoryUpdate.writeItems` under `opcode`.
+fn abstract_inventory_update(
+    opcode: u8,
+    data: &GameData,
+    inventory: Option<&crate::model::inventory::Inventory>,
+    changes: &[crate::model::inventory::ItemChange],
+) -> Vec<u8> {
     use crate::model::inventory::ItemChange;
     let mut w = PacketWriter::new();
-    w.write_u8(0x21);
-    w.write_i16(changes.len() as i16);
-    for change in changes {
-        let (kind, item) = match change {
-            ItemChange::Added(item) => (1i16, item),
-            ItemChange::Modified(item) => (2i16, item),
-            ItemChange::Removed(item) => (3i16, item),
-        };
-        let Some(template) = data.item_data.get(item.item_id) else {
-            continue;
-        };
+    // A change whose template is missing is skipped, so count what is
+    // actually written.
+    let entries: Vec<_> = changes
+        .iter()
+        .filter_map(|change| {
+            let (kind, item) = match change {
+                ItemChange::Added(item) => (1i16, item),
+                ItemChange::Modified(item) => (2i16, item),
+                ItemChange::Removed(item) => (3i16, item),
+            };
+            data.item_data.get(item.item_id).map(|t| (kind, item, t))
+        })
+        .collect();
+    w.write_u8(opcode);
+    // Protocol 140: `byte 0, int 0, int n` in place of the `short n`.
+    w.write_u8(0);
+    w.write_i32(0);
+    w.write_i32(entries.len() as i32);
+    for (kind, item, template) in entries {
         let equipped = kind != 3
             && inventory.is_some_and(|inv| inv.paperdoll_slot_of(item.object_id).is_some());
         w.write_i16(kind);
@@ -162,13 +294,18 @@ pub fn inventory_update_changes(
 
 /// `SkillList` (0x5F), one entry per known skill (Java `Player.sendSkillList`
 /// via `SkillList.addSkill`): passive flag, level, sub-level, id, reuse-delay
-/// group (`Skill.reuseDelayGroup`, -1 when ungrouped), disabled (clan
-/// reputation gate — always false, no clans yet), enchanted (always false).
+/// group (`Skill.reuseDelayGroup`, -1 when ungrouped), disabled (a clan
+/// skill — on the pledge or squad tree — while `clan_negative`, the clan's
+/// reputation being below 0), and whether the skill is enchantable
+/// (`SkillEnchantData` lists it).
 pub fn skill_list(
     skills: &crate::model::components::skills::SkillBook,
     enchants: &crate::model::components::skills::SkillEnchants,
     clan_skills: &crate::model::components::skills::ClanSkills,
     option_skills: &crate::model::components::skills::OptionSkills,
+    replaced: &crate::model::components::skills::ReplacedSkills,
+    clan_negative: bool,
+    last_learned_skill_id: i32,
     data: &GameData,
 ) -> Vec<u8> {
     // Java `sendSkillList` writes the player's own skills *and* everything it
@@ -182,23 +319,41 @@ pub fn skill_list(
     for (&id, &lvl) in &option_skills.0 {
         merged.entry(id).or_insert(lvl);
     }
+    // `_skills.sort(comparingInt(isToggle ? 1 : 0))`: toggles last. Java's
+    // order before the stable sort is its skill map's; here it is the id.
+    let mut entries: Vec<(i32, i32)> = merged.into_iter().collect();
+    entries.sort_by_key(|&(id, level)| {
+        let toggle = data
+            .skill_data
+            .get(replaced.original_of(id), level)
+            .is_some_and(|s| s.operate_type == crate::model::skill::target::OperateType::Toggle);
+        (toggle, id)
+    });
     let mut w = PacketWriter::new();
     w.write_u8(0x5F);
-    w.write_i32(merged.len() as i32);
-    for (&skill_id, &level) in &merged {
+    w.write_i32(entries.len() as i32);
+    for &(book_id, level) in &entries {
+        // "Consider skill replacements": a replacement is written as its
+        // original, at the replacement's level, so the client keeps using the
+        // original's id.
+        let skill_id = replaced.original_of(book_id);
         let skill = data.skill_data.get(skill_id, level);
         let passive = skill
             .is_some_and(|s| s.operate_type == crate::model::skill::target::OperateType::Passive);
         w.write_i32(passive as i32);
         w.write_i16(level as i16);
         // The enchant sub-level (1001–3020) — how the client shows the +N.
-        w.write_i16(enchants.0.get(&skill_id).copied().unwrap_or(0) as i16);
+        w.write_i16(enchants.0.get(&book_id).copied().unwrap_or(0) as i16);
         w.write_i32(skill_id);
         w.write_i32(skill.map_or(-1, |s| s.reuse_delay_group));
-        w.write_u8(0); // disabled
-        w.write_u8(0); // enchanted
+        // `skill.isClanSkill() && (_clan.getReputationScore() < 0)`.
+        let clan_skill = data.pledge_skill_trees.contains(false, book_id, level)
+            || data.pledge_skill_trees.contains(true, book_id, level);
+        w.write_u8(u8::from(clan_negative && clan_skill));
+        w.write_u8(data.skill_enchant.is_enchantable(skill_id) as u8);
     }
-    w.write_i32(-1); // last learned skill id (none new this burst)
+    // `_lastLearnedSkillId`: 0 unless `sendSkillList(id)` named one.
+    w.write_i32(last_learned_skill_id);
     w.into_bytes()
 }
 
@@ -212,10 +367,10 @@ pub fn event_trigger(emitter_id: i32, enabled: bool) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `ExChangeNpcState` (0xFE 0xBF) — an NPC's display-effect state
+/// `ExChangeNpcState` (0xFE 0xC2) — an NPC's display-effect state
 /// (`//set_displayeffect`).
 pub fn ex_change_npc_state(object_id: i32, state: i32) -> Vec<u8> {
-    let mut w = ex(0xBF);
+    let mut w = ex(0xC2);
     w.write_i32(object_id);
     w.write_i32(state);
     w.into_bytes()
@@ -230,10 +385,10 @@ pub fn ex_start_scene_player(movie_id: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `ExStopScenePlayer` (0xFE 0xE7) — end the cinematic `movie_id` early
+/// `ExStopScenePlayer` (0xFE 0xEA) — end the cinematic `movie_id` early
 /// (Java `Player.stopMovie`, reached from the escape vote).
 pub fn ex_stop_scene_player(movie_id: i32) -> Vec<u8> {
-    let mut w = ex(0xE7);
+    let mut w = ex(0xEA);
     w.write_i32(movie_id);
     w.into_bytes()
 }
@@ -300,73 +455,167 @@ pub fn ex_enchant_skill_info_detail(
     w.into_bytes()
 }
 
-/// `ExEnchantSkillResult` (0xFE 0xA8).
+/// `ExEnchantSkillResult` (0xFE 0xA8). Essence inverts the flag: its
+/// `STATIC_PACKET_TRUE` writes 0.
 pub fn ex_enchant_skill_result(success: bool) -> Vec<u8> {
     let mut w = ex(0xA8);
-    w.write_i32(success as i32);
+    w.write_i32(i32::from(!success));
     w.into_bytes()
 }
 
-/// `AcquireSkillList` (0x90) — the class skills the player can currently
-/// learn (Java `SkillTreeData.getAvailableSkills`, `CLASS` type only — see
-/// `data/skill_tree.rs::available_skills`). No entry carries remove-skills or
-/// dual-class gates (confirmed absent from the class trees), so those two
-/// counts are always zero; the required-item block is real (Divine Inspiration's
-/// Ancient Books are the only `<item>` children in these trees).
+/// `ExSkillEnchantInfo` (0xFE 0x33F) — the star enchant window for one
+/// skill: its sub-level, the star's charged exp and cap, the next step's
+/// odds ×100, and the adena fee (Java writes 1000000 whatever the star's
+/// `feeAdena`).
+pub fn ex_skill_enchant_info(
+    skill_id: i32,
+    sub: i32,
+    exp: i32,
+    exp_max: i32,
+    chance: i32,
+) -> Vec<u8> {
+    let mut w = ex(0x33F);
+    w.write_i32(skill_id);
+    w.write_i32(sub);
+    w.write_i32(exp);
+    w.write_i32(exp_max);
+    w.write_i32(chance * 100);
+    // `calculatePacketSize` of a plain adena `ItemInfo`: the 45-byte fixed
+    // part, no mask bits.
+    w.write_i16(45);
+    w.write_i32(crate::data::item_data::ADENA_ID);
+    w.write_i64(1_000_000);
+    w.into_bytes()
+}
+
+/// `ExSkillEnchantCharge` (0xFE 0x340).
+pub fn ex_skill_enchant_charge(skill_id: i32, result: i32) -> Vec<u8> {
+    let mut w = ex(0x340);
+    w.write_i32(skill_id);
+    w.write_i32(result);
+    w.into_bytes()
+}
+
+/// `ExExtractSkillEnchant` (0xFE 0x38E) — 0 success, 1 failure.
+pub fn ex_extract_skill_enchant(result: u8, skill_id: i32, level: i32, sub: i32) -> Vec<u8> {
+    let mut w = ex(0x38E);
+    w.write_u8(result);
+    w.write_i32(skill_id);
+    w.write_i32(level);
+    w.write_i32(sub);
+    w.into_bytes()
+}
+
+/// `ExRequestSkillEnchantConfirm` (0xFE 0x38F) — 0 success, 1 failure.
+pub fn ex_request_skill_enchant_confirm(
+    result: u8,
+    skill_id: i32,
+    level: i32,
+    sub: i32,
+) -> Vec<u8> {
+    let mut w = ex(0x38F);
+    w.write_u8(result);
+    w.write_i32(skill_id);
+    w.write_i32(level);
+    w.write_i32(sub);
+    w.into_bytes()
+}
+
+/// `AcquireSkillList` (0x90, protocol 140) — `getAvailableSkills` followed by
+/// `getNextAvailableSkills`, or nothing while transformed. Per entry: int
+/// level, the dual-class level, whether the skill is new to the player, the
+/// required items, and the `<removeSkill>` entries the player knows.
+///
+/// Java's set order is unspecified; this keeps the tree's. Dual class is not
+/// modeled, so an Ertheia never counts as awakened here, and the
+/// `isSubclassLocked` skip has nothing to guard: a class switch finishes
+/// within one tick.
 pub fn acquire_skill_list(
     p: &Player,
     skills: &crate::model::components::skills::SkillBook,
+    replaced: Option<&crate::model::components::skills::ReplacedSkills>,
     data: &GameData,
+    // `Config.PLAYER_MAXIMUM_LEVEL` (already `+ 1`).
+    max_player_level: i32,
 ) -> Vec<u8> {
-    let learnable = data
-        .skill_trees
-        .available_skills(p.class_id, p.level, &skills.0);
+    let learner = crate::data::skill_tree::Learner {
+        class_id: p.class_id,
+        level: p.level,
+        known: &skills.0,
+        replaced,
+    };
+    let mut learnable = Vec::new();
+    if p.transform_id == 0 {
+        learnable = data
+            .skill_trees
+            .available_skills(&learner, |id| data.skill_data.max_level(id));
+        learnable.extend(
+            data.skill_trees
+                .next_available_skills(&learner, max_player_level),
+        );
+    }
     let mut w = PacketWriter::new();
     w.write_u8(0x90);
     w.write_i16(learnable.len() as i16);
     for s in &learnable {
-        w.write_i32(s.skill_id);
-        w.write_i16(s.skill_level as i16);
+        // "Consider skill replacements": the id the player casts.
+        let skill_id = replaced.map_or(s.skill_id, |r| r.replacement_of(s.skill_id));
+        w.write_i32(skill_id);
+        w.write_i32(s.skill_level);
         w.write_i64(s.level_up_sp);
         w.write_u8(s.get_level as u8);
-        w.write_u8(0); // dual class level
+        w.write_u8(s.get_dual_class_level as u8);
+        w.write_u8(!skills.0.contains_key(&skill_id) as u8); // new skill
         // `getRequiredItems()` — the books the client lists beside the skill.
         // Java writes them unconditionally here (unlike `AcquireSkillInfo`, which
         // drops Divine Inspiration's when `DivineInspirationSpBookNeeded` is
         // off), so they go out verbatim even on a dist that waives the cost.
+        // Each group's first alternative (`item.get(0)`).
         w.write_u8(s.required_items.len() as u8);
-        for &(item_id, count) in &s.required_items {
+        for &(item_id, count) in s.required_items.iter().filter_map(|g| g.first()) {
             w.write_i32(item_id);
             w.write_i64(count);
         }
-        w.write_u8(0); // remove-skill count
+        // The `<removeSkill>` entries the player knows, with their level.
+        let removed: Vec<(i32, i32)> = s
+            .remove_skills
+            .iter()
+            .filter_map(|&(id, _)| skills.0.get(&id).map(|&lvl| (id, lvl)))
+            .collect();
+        w.write_u8(removed.len() as u8);
+        for (id, lvl) in removed {
+            w.write_i32(id);
+            w.write_i32(lvl);
+        }
     }
     w.into_bytes()
 }
 
-/// `EtcStatusUpdate` (0xF9). Death-penalty and charged-souls are still 0 (not
-/// modeled); `charges` (G19, `Player.charges` — the Force resource), the
-/// weight penalty (`refresh_weight_penalty`) and the weapon/armor grade-penalty
-/// bytes (`refresh_expertise_penalty`) all carry real state.
+/// `EtcStatusUpdate` (0xF9). The grade-penalty bytes are always 0 (Essence has
+/// no expertise) and death-penalty is not modeled; `charges` (G19,
+/// `Player.charges` — the Force resource), the two soul pools and the
+/// weight penalty (`refresh_weight_penalty`) carry real state. The shadow
+/// and light souls follow the mask, shadow first.
 pub fn etc_status_update(
     charges: i32,
+    (light_souls, shadow_souls): (i32, i32),
     weight_penalty: i32,
-    weapon_grade_penalty: i32,
-    armor_grade_penalty: i32,
     message_refusal: bool,
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(0xF9);
     w.write_u8(charges as u8);
     w.write_i32(weight_penalty); // 0-4, drives the overweight icon
-    w.write_u8(weapon_grade_penalty as u8); // weapon grade penalty [1-4]
-    w.write_u8(armor_grade_penalty as u8); // armor grade penalty [1-4]
+    w.write_u8(0); // weapon grade penalty
+    w.write_u8(0); // armor grade penalty
     w.write_u8(0); // death penalty
-    w.write_u8(0); // charged souls
+    w.write_u8(0); // the old soul count
     // Mask (Java `EtcStatusUpdate._mask`): bit 0x01 = message-refusal / silence
     // / chat-ban, 0x02 = danger area, 0x04 = charm of courage. Only silence is
     // modeled; this is what draws the chat-block icon.
     w.write_u8(if message_refusal { 1 } else { 0 });
+    w.write_u8(shadow_souls as u8);
+    w.write_u8(light_souls as u8);
     w.into_bytes()
 }
 
@@ -417,30 +666,50 @@ pub fn abnormal_status_update(
     // Passive stand-ins (grade penalties) drive stats but never show as an
     // abnormal icon — Java adds them via `addSkill`, not the effect list.
     // `displayed` is Java's `isDisplayedForEffected()` gate on the same loop:
-    // a self-continuous skill's debuff is felt but never shown.
-    let shown = buffs.0.iter().filter(|b| !b.passive && b.displayed);
+    // a self-continuous skill's debuff is felt but never shown. A healing
+    // potion goes out as `ShortBuffStatusUpdate` instead.
+    let shown = buffs
+        .0
+        .iter()
+        .filter(|b| !b.passive && b.in_use && b.displayed && !b.is_healing_potion());
     w.write_i16(shown.clone().count() as i16);
     for buff in shown {
-        // Permanent (toggle / 0-`abnormalTime`) buffs carry a `u64::MAX`
-        // sentinel expiry → Java's `-1` "infinite" duration.
-        let remaining_secs = if buff.expires_at_tick == u64::MAX {
-            -1
-        } else {
-            (buff.expires_at_tick.saturating_sub(now_tick) / 10) as i32
-        };
         w.write_i32(buff.skill_id);
         w.write_i16(buff.skill_level as i16);
         w.write_i16(0); // sub-level
         w.write_i32(buff.abnormal_type_client_id);
-        w.write_i16(remaining_secs as i16);
+        // `writeOptionalInt(isAura() || isToggle() ? -1 : getTime())`.
+        w.write_optional_int(if buff.aura || buff.toggle {
+            -1
+        } else {
+            buff.time(now_tick)
+        });
     }
+    w.into_bytes()
+}
+
+/// `ShortBuffStatusUpdate` (0xFA): the healing-potion slot beside the buff
+/// bar (`EffectList.shortBuffStatusUpdate`). All zeros is Java's
+/// `RESET_SHORT_BUFF`, which clears it.
+pub fn short_buff_status_update(
+    skill_id: i32,
+    skill_level: i32,
+    skill_sub_level: i32,
+    duration: i32,
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(0xFA);
+    w.write_i32(skill_id);
+    w.write_i16(skill_level as i16);
+    w.write_i16(skill_sub_level as i16);
+    w.write_i32(duration);
     w.into_bytes()
 }
 
 /// `ExAbnormalStatusUpdateFromTarget` (0xFE:0xE6): the buff/debuff row shown in
 /// the *target window* — sent to every player who has `object_id` selected when
 /// its effects change (Java `EffectList.updateEffectIcons` → the status
-/// listeners). Toggles/passives are excluded, like the self bar. The effector
+/// listeners). Toggles and passive stand-ins are excluded. The effector
 /// (caster) id is written as 0 — `ActiveBuff` doesn't track it, and it only
 /// feeds the "cast by" tooltip.
 pub fn ex_abnormal_status_update_from_target(
@@ -448,35 +717,26 @@ pub fn ex_abnormal_status_update_from_target(
     buffs: &crate::model::components::skills::Buffs,
     now_tick: u64,
 ) -> Vec<u8> {
-    let mut w = ex(0xE6);
+    let mut w = ex(0xE9);
     w.write_i32(object_id);
     let shown: Vec<_> = buffs
         .0
         .iter()
-        .filter(|b| !b.passive && b.displayed)
+        // Java's constructor keeps every in-use info that is not a toggle —
+        // no `isDisplayedForEffected` gate and no healing-potion split here.
+        .filter(|b| !b.passive && !b.toggle)
         .collect();
     w.write_i16(shown.len() as i16);
     for buff in shown {
-        let remaining_secs = (buff.expires_at_tick.saturating_sub(now_tick) / 10) as i32;
+        let remaining_secs = if buff.aura { -1 } else { buff.time(now_tick) };
         w.write_i32(buff.skill_id); // displayId
         w.write_i16(buff.skill_level as i16); // displayLevel
         w.write_i16(0); // subLevel
         w.write_i16(buff.abnormal_type_client_id as i16); // abnormalType (short here)
-        write_optional_int(&mut w, remaining_secs); // writeOptionalInt(time)
+        w.write_optional_int(remaining_secs); // writeOptionalInt(isAura() ? -1 : getTime())
         w.write_i32(0); // effectorObjectId
     }
     w.into_bytes()
-}
-
-/// Java `ServerPacket.writeOptionalInt`: a value below `Short.MAX_VALUE` is one
-/// short; otherwise a `Short.MAX_VALUE` marker short followed by the full int.
-fn write_optional_int(w: &mut PacketWriter, value: i32) {
-    if value >= i16::MAX as i32 {
-        w.write_i16(i16::MAX);
-        w.write_i32(value);
-    } else {
-        w.write_i16(value as i16);
-    }
 }
 
 /// `MoveToLocation` (0x2F): destination == current position (Java sends this on
@@ -511,7 +771,7 @@ pub const SM_WELCOME: i16 = 34;
 
 // ---- extended packets ----
 
-/// `ExVitalityEffectInfo` (0x118) — the vitality gauge's tooltip block, sent
+/// `ExVitalityEffectInfo` (0x11B) — the vitality gauge's tooltip block, sent
 /// on enter-world when `EnableVitality`.
 ///
 /// `bonus` is Java's `(int) player.getStat().getVitalityExpBonus() * 100` —
@@ -519,12 +779,28 @@ pub const SM_WELCOME: i16 = 34;
 /// what gets scaled (×2.0 → 200; a hypothetical ×2.5 would also send 200, not
 /// 250). Faithful to Java, quirk included.
 pub fn ex_vitality_effect_info(p: &Player, bonus: f64, items_used: i32, max_items: i32) -> Vec<u8> {
-    let mut w = ex(0x118);
+    let mut w = ex(0x11B);
     w.write_i32(p.vitality_points);
     w.write_i32((bonus as i32) * 100);
     w.write_i16(0); // vitality additional bonus in % (Java hard-codes 0)
-    w.write_i16((max_items - items_used).max(0) as i16);
+    // Both are `int`s written as shorts, so `Integer.MAX_VALUE` goes out as -1.
+    w.write_i16(max_items.wrapping_sub(items_used) as i16);
     w.write_i16(max_items as i16);
+    w.into_bytes()
+}
+
+/// `BonusExpType.VITALITY` — the `ExUserBoostStat` row for the vitality bonus.
+pub const BOOST_VITALITY: u8 = 1;
+
+/// `ExUserBoostStat` (0x24E) — one row of the exp-bonus tooltip: the
+/// `BonusExpType` id, how many sources and the bonus in percent (Java writes
+/// it as a short). For VITALITY Java sends count 1 and
+/// `(int) (getVitalityExpBonus() * 100)` when that is positive, else 0/0.
+pub fn ex_user_boost_stat(kind: u8, count: u8, bonus: i16) -> Vec<u8> {
+    let mut w = ex(0x24E);
+    w.write_u8(kind);
+    w.write_u8(count);
+    w.write_i16(bonus);
     w.into_bytes()
 }
 
@@ -545,30 +821,57 @@ pub fn ex_get_bookmark_info() -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `ExQuestItemList` (0xC7) — the quest-inventory tab: the `is_quest_item`
-/// complement of `item_list`.
+/// `ExQuestItemList` (0xCA) — the quest-inventory tab, the `is_quest_item`
+/// complement of `item_list`. Sent as `send_type` 1 then 2 like `ItemList`,
+/// but both carry the items.
 pub fn ex_quest_item_list(
     inventory: &crate::model::inventory::Inventory,
     data: &GameData,
+    send_type: u8,
 ) -> Vec<u8> {
     let entries: Vec<_> = templated_items(inventory, data)
         .filter(|(_, t)| t.is_quest_item)
         .collect();
-    let mut w = ex(0xC7);
-    w.write_i16(entries.len() as i16);
+    let mut w = ex(0xCA);
+    w.write_u8(send_type);
+    if send_type == 2 {
+        w.write_i32(entries.len() as i32);
+    } else {
+        w.write_i16(0);
+    }
+    w.write_i32(entries.len() as i32);
     for (item, template) in &entries {
         write_item_entry(&mut w, item, template, false);
     }
-    w.write_i16(0); // inventory block (none)
+    write_inventory_block(&mut w, inventory);
     w.into_bytes()
+}
+
+/// The four packets of `Player.sendItemList` and the enter-world burst:
+/// `ItemList` 1 and 2, then `ExQuestItemList` 1 and 2.
+pub fn item_lists(inventory: &crate::model::inventory::Inventory, data: &GameData) -> [Vec<u8>; 4] {
+    [
+        item_list(inventory, data, 1),
+        item_list(inventory, data, 2),
+        ex_quest_item_list(inventory, data, 1),
+        ex_quest_item_list(inventory, data, 2),
+    ]
 }
 
 /// `ExRpItemLink` (0x6D) — the answer to `RequestExRqItemLink`: the item row
 /// behind a shift-clicked chat link, so the client can pop its description
-/// window. Java's `ExRpItemLink` is an `AbstractItemPacket` whose entire body
-/// is one `writeItem`.
-pub fn ex_rp_item_link(item: &ItemInstance, template: &ItemTemplate, equipped: bool) -> Vec<u8> {
+/// window. Essence prefixes the `writeItem` with whether the owner is online,
+/// their object id (both 0 when not), and a 0 Java guesses is a chat color.
+pub fn ex_rp_item_link(
+    owner: Option<i32>,
+    item: &ItemInstance,
+    template: &ItemTemplate,
+    equipped: bool,
+) -> Vec<u8> {
     let mut w = ex(0x6D);
+    w.write_u8(u8::from(owner.is_some()));
+    w.write_i32(owner.unwrap_or(0));
+    w.write_i32(0);
     write_item_entry(&mut w, item, template, equipped);
     w.into_bytes()
 }
@@ -592,10 +895,15 @@ pub fn ex_basic_action_list_ids(ids: &[i32]) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `ExSubjobInfo` (0xEA) — no subclasses (`NO_CHANGES`).
-pub fn ex_subjob_info(p: &Player) -> Vec<u8> {
-    let mut w = ex(0xEA);
-    w.write_u8(0); // type = NO_CHANGES
+/// `SubclassInfoType.NO_CHANGES`.
+pub const SUBJOB_NO_CHANGES: u8 = 0;
+/// `SubclassInfoType.CLASS_CHANGED`.
+pub const SUBJOB_CLASS_CHANGED: u8 = 2;
+
+/// `ExSubjobInfo` (0xED); `info_type` is the `SubclassInfoType` ordinal.
+pub fn ex_subjob_info(p: &Player, info_type: u8) -> Vec<u8> {
+    let mut w = ex(0xED);
+    w.write_u8(info_type);
     w.write_i32(p.class_id);
     w.write_i32(p.race);
 
@@ -622,7 +930,7 @@ pub fn ex_subjob_info(p: &Player) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `ExUserInfoInvenWeight` (0x166) — the client's weight bar: carried over
+/// `ExUserInfoInvenWeight` (0x169) — the client's weight bar: carried over
 /// limit. `max_load` comes from `weight::max_load`; it used to be a hard-coded
 /// 80000, so the bar was drawn against the wrong denominator for every
 /// character regardless of CON.
@@ -633,7 +941,7 @@ pub fn ex_user_info_inven_weight(
     max_load: i32,
 ) -> Vec<u8> {
     let load: i64 = total_load(inventory, data);
-    let mut w = ex(0x166);
+    let mut w = ex(0x169);
     w.write_i32(object_id);
     w.write_i32(load as i32);
     w.write_i32(max_load);
@@ -646,20 +954,17 @@ pub fn ex_user_info_inven_weight(
 /// the two limits this port actually enforces (`Inventory::non_quest_size`/
 /// `quest_size`). The inventory/warehouse/trade/recipe fields fold in the
 /// real `EnlargeSlot` passive bonuses (Expand Inventory/Warehouse/Trade/
-/// Common/Dwarven Craft) via `mods`; freight/clan-warehouse slots come from
-/// systems not implemented yet, so those two fields still carry Java's
-/// static config defaults. The numbers reported here are enforced at their
-/// use sites: the warehouse deposit's over-limit reject
+/// Common/Dwarven Craft) via `mods`; the clan-warehouse slots come from a
+/// system not implemented yet, so that field still carries Java's static
+/// config default. The numbers reported here are enforced at their use
+/// sites: the warehouse deposit's over-limit reject
 /// (`warehouse::handle_deposit`) and both private-store slot caps
 /// (`private_store::handle_set_list`/`handle_set_list_buy`).
 ///
-/// **Field order deviates from stock L2J Mobius**: upstream writes
-/// `_inventoryExtraSlots` *before* `_inventoryQuestItems`, which puts the belt
-/// bonus (0 for every character in this chronicle — no belt items exist) where
-/// the protocol-110 client reads the quest-tab capacity, so the Quest Items tab
-/// reported "N/0" and the real quest limit landed in the ignored belt field.
-/// The two are swapped here and in the Java reference tree
-/// (`ExStorageMaxCount.java`), which is the ground truth this port follows.
+/// Essence drops the freight field ("Removed with 152") and appends the fixed
+/// artifact capacity. The extra-slots bonus comes before the quest-tab
+/// capacity, as Essence Java writes them; the swap the Interlude port made
+/// for the protocol-110 client does not apply to this one.
 pub fn ex_storage_max_count(
     race: i32,
     is_gm: bool,
@@ -677,42 +982,56 @@ pub fn ex_storage_max_count(
         cfg.inventory_limit_for(race, is_gm),
     ));
     w.write_i32(f(Stat::StoragePrivate, if is_dwarf { 120 } else { 100 })); // warehouse (Java defaults)
-    w.write_i32(200); // freight (unimplemented; Java default)
-    w.write_i32(150); // clan warehouse (unimplemented; Java default)
+    w.write_i32(cfg.warehouse_slots_clan); // `WAREHOUSE_SLOTS_CLAN`
     w.write_i32(f(Stat::TradeSell, if is_dwarf { 4 } else { 3 })); // private sell (Java defaults)
     w.write_i32(f(Stat::TradeBuy, if is_dwarf { 5 } else { 4 })); // private buy (Java defaults)
     w.write_i32(f(Stat::RecipeDwarven, cfg.dwarf_recipe_limit)); // dwarf recipe book
     w.write_i32(f(Stat::RecipeCommon, cfg.common_recipe_limit)); // common recipe book
-    w.write_i32(cfg.inventory_max_quest_items); // quest-items tab capacity
     // Java `getStat().getValue(Stat.INVENTORY_NORMAL, 0)` — the *bonus alone*
-    // (the field above already includes it in the total). Belts don't exist in
-    // this chronicle, so the only contributor is the `EnlargeSlot` passive
-    // Expand Inventory (1372); it stays 0 until that skill is learned.
+    // (the first field already includes it in the total).
     w.write_i32(f(Stat::InventoryNormal, 0));
+    w.write_i32(cfg.inventory_max_quest_items); // quest-items tab capacity
     w.write_i32(40);
     w.write_i32(40);
+    w.write_i32(0x64); // artifact slots (fixed)
     w.into_bytes()
 }
 
-/// `ExAdenaInvenCount` (0x13E).
+/// `ExAdenaInvenCount` (0x141).
 pub fn ex_adena_inven_count(inventory: &crate::model::inventory::Inventory) -> Vec<u8> {
-    let mut w = ex(0x13E);
+    let mut w = ex(0x141);
     w.write_i64(inventory.adena());
     w.write_i16(inventory.items().len() as i16);
     w.into_bytes()
 }
 
-/// `ExUserInfoEquipSlot` (0x156) — masked, all 33 `InventorySlot` components,
-/// values read from the real paperdoll.
+/// `ExUserInfoEquipSlot` (0x159) — masked, all 60 `InventorySlot` components
+/// (an 8-byte mask), values read from the real paperdoll. Each block carries
+/// the three augment options.
 pub fn ex_user_info_equip_slot(
     object_id: i32,
     inventory: &crate::model::inventory::Inventory,
+    transmog: bool,
+    look: crate::model::inventory::StyleLook,
 ) -> Vec<u8> {
-    let mut w = ex(0x156);
+    // Java's `addAll=true` constructor: every slot component is in the mask.
+    ex_user_info_equip_slots(object_id, inventory, transmog, look, &InventorySlot::VALUES)
+}
+
+/// `ExUserInfoEquipSlot` built with `addAll=false` and then
+/// `addComponentType` for each of `slots`: the same packet with only those
+/// blocks.
+pub fn ex_user_info_equip_slots(
+    object_id: i32,
+    inventory: &crate::model::inventory::Inventory,
+    transmog: bool,
+    look: crate::model::inventory::StyleLook,
+    slots: &[InventorySlot],
+) -> Vec<u8> {
+    let mut w = ex(0x159);
     w.write_i32(object_id);
     w.write_i16(InventorySlot::VALUES.len() as i16);
-    // Java's `addAll=true` constructor: every slot component is in the mask.
-    let masks = masks::build_mask::<5>(InventorySlot::VALUES.iter().map(|s| s.mask()));
+    let masks = masks::build_mask::<8>(slots.iter().map(|s| s.mask()));
     w.write_bytes(&masks);
     for slot in InventorySlot::VALUES {
         // Match Java `writeImpl`: only write a block for slots set in the mask,
@@ -723,26 +1042,83 @@ pub fn ex_user_info_equip_slot(
         let pd = slot.slot();
         let augment = inventory.paperdoll_augmentation(pd);
         let object_id_val = inventory.paperdoll_object_id(pd);
-        let item_id = inventory.paperdoll_item_id(pd);
-        let visual_id = inventory.paperdoll_visual_id(pd);
-        w.write_i16(22); // block length: 10 + 4 * 3
+        // `getPaperdollItemId`, the transmog look first.
+        let item_id = inventory.paperdoll_display_id(pd, transmog);
+        let visual_id = inventory.paperdoll_visual_id(pd, look);
+        w.write_i16(26); // block length, itself included: 2 + 4 * 6
         w.write_i32(object_id_val);
         w.write_i32(item_id);
-        w.write_i32(augment.map_or(0, |(opt1, _)| opt1));
-        w.write_i32(augment.map_or(0, |(_, opt2)| opt2));
+        for option in augment.unwrap_or_default() {
+            w.write_i32(option);
+        }
         w.write_i32(visual_id);
     }
     w.into_bytes()
 }
 
-/// `ExPledgeWaitingListAlarm` (0x147) — no body.
-pub fn ex_pledge_waiting_list_alarm() -> Vec<u8> {
-    ex(0x147).into_bytes()
+/// `ExEnterWorld` (0x1CA): the server clock, so the client can show server
+/// time. Java writes the system zone's standard offset (negated) and its DST
+/// amount; this port keeps every clock in UTC, so both are 0.
+pub fn ex_enter_world(epoch_seconds: i32, max_free_teleport_level: i32) -> Vec<u8> {
+    let mut w = ex(0x1CA);
+    w.write_i32(epoch_seconds);
+    w.write_i32(0); // -standard offset
+    w.write_i32(0); // daylight saving
+    w.write_i32(max_free_teleport_level);
+    w.into_bytes()
 }
 
-/// `ExRotation` (0xC2).
+/// `ExBloodyCoinCount` (0x20A): the L-Coins in the bag.
+pub fn ex_bloody_coin_count(count: i64) -> Vec<u8> {
+    let mut w = ex(0x20A);
+    w.write_i64(count);
+    w.into_bytes()
+}
+
+/// `ExPledgeCoinInfo` (0x2B8): the honor coins (`HONOR_COINS` variable).
+pub fn ex_pledge_coin_info(count: i64) -> Vec<u8> {
+    let mut w = ex(0x2B8);
+    w.write_i64(count);
+    w.into_bytes()
+}
+
+/// `ExBrPremiumState` (0xDD): `premium` is Java's
+/// `hasPremiumStatus() || getVipTier() > 0`.
+pub fn ex_br_premium_state(object_id: i32, premium: bool) -> Vec<u8> {
+    let mut w = ex(0xDD);
+    w.write_i32(object_id);
+    w.write_u8(premium as u8);
+    w.into_bytes()
+}
+
+/// `ExItemAnnounceSetting` (0x24D): the client-settings announce flag.
+pub fn ex_item_announce_setting(announce_disabled: bool) -> Vec<u8> {
+    let mut w = ex(0x24D);
+    w.write_u8(announce_disabled as u8);
+    w.into_bytes()
+}
+
+/// `ItemDeletionInfo` (0x27D): `ItemDeletionInfoManager`'s item → epoch
+/// second deletions, then skills (always none).
+pub fn item_deletion_info(items: &std::collections::BTreeMap<i32, i32>) -> Vec<u8> {
+    let mut w = ex(0x27D);
+    w.write_i32(items.len() as i32);
+    for (&id, &date) in items {
+        w.write_i32(id);
+        w.write_i32(date);
+    }
+    w.write_i32(0); // skills
+    w.into_bytes()
+}
+
+/// `ExPledgeWaitingListAlarm` (0x14A) — no body.
+pub fn ex_pledge_waiting_list_alarm() -> Vec<u8> {
+    ex(0x14A).into_bytes()
+}
+
+/// `ExRotation` (0xC5).
 pub fn ex_rotation(object_id: i32, heading: i32) -> Vec<u8> {
-    let mut w = ex(0xC2);
+    let mut w = ex(0xC5);
     w.write_i32(object_id);
     w.write_i32(heading);
     w.into_bytes()
@@ -783,12 +1159,20 @@ mod tests {
         let mut inv = Inventory::new();
         inv.add_item(&catalog, 100, 501, 1);
         inv.add_item(&catalog, 101, 502, 1);
-        inv.equip_item(&catalog, 100);
-        inv.equip_item(&catalog, 101);
+        inv.equip_item(
+            &catalog,
+            100,
+            crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+        );
+        inv.equip_item(
+            &catalog,
+            101,
+            crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+        );
 
-        let bytes = ex_user_info_equip_slot(3001, &inv);
-        // ex(0x156): 1 (EX) + 2 (sub) = 3; + 4 (object id) + 2 (slot count) + 5 (mask) = 14.
-        let mut offset = 14usize;
+        let bytes = ex_user_info_equip_slot(3001, &inv, false, Default::default());
+        // ex(0x159): 1 (EX) + 2 (sub) = 3; + 4 (object id) + 2 (slot count) + 8 (mask) = 17.
+        let mut offset = 17usize;
         let mut found_rear = None;
         let mut found_lear = None;
         for slot in InventorySlot::VALUES {
@@ -821,21 +1205,17 @@ mod tests {
 
     // ---- Java ground-truth golden (jewelry-in-inventory differential) ----
     //
-    // Produced by `tests/java_golden/EquipMaskDump.java` (raw output kept in
-    // `tests/java_golden/equip_dump.json`), which runs against the real
-    // `InventorySlot` enum, `Inventory.PAPERDOLL_*` layout, and `ItemData.SLOTS`
-    // bodypart table in the interlude_classic reference. Regenerate from that
-    // repo with:
-    //   javac -cp target/classes -d out crates/.../EquipMaskDump.java
-    //   java  -cp target/classes:out EquipMaskDump
-    // If any assertion here fails, the Rust port diverged from the Java client
+    // Transcribed from Essence's `network/enums/InventorySlot.java` (wire
+    // order and backing slot) and `Inventory.PAPERDOLL_*` (slot indices), with
+    // the mask laid out as `AbstractMaskPacket.addComponentType` sets it. If
+    // any assertion here fails, the Rust port diverged from the Java client
     // wire format for equipped items (the reported jewelry display bug).
 
-    /// The ExUserInfoEquipSlot mask when every one of the 33 components is set.
-    const JAVA_MASK_ALL_SLOTS: [u8; 5] = [0xff, 0xff, 0xff, 0xff, 0x80];
+    /// The ExUserInfoEquipSlot mask when every one of the 60 components is set.
+    const JAVA_MASK_ALL_SLOTS: [u8; 8] = [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xf0];
 
     /// `(InventorySlot name, mask bit, backing paperdoll index)` in wire order.
-    const JAVA_SLOTS: [(&str, usize, usize); 33] = [
+    const JAVA_SLOTS: [(&str, usize, usize); 60] = [
         ("UNDER", 0, 0),
         ("REAR", 1, 8),
         ("LEAR", 2, 9),
@@ -849,31 +1229,58 @@ mod tests {
         ("CHEST", 10, 6),
         ("LEGS", 11, 11),
         ("FEET", 12, 12),
-        ("CLOAK", 13, 23),
+        ("CLOAK", 13, 28),
         ("LRHAND", 14, 5),
         ("HAIR", 15, 2),
         ("HAIR2", 16, 3),
         ("RBRACELET", 17, 16),
         ("LBRACELET", 18, 15),
-        ("DECO1", 19, 17),
-        ("DECO2", 20, 18),
-        ("DECO3", 21, 19),
-        ("DECO4", 22, 20),
-        ("DECO5", 23, 21),
-        ("DECO6", 24, 22),
-        ("BELT", 25, 24),
-        ("BROOCH", 26, 25),
-        ("BROOCH_JEWEL", 27, 26),
-        ("BROOCH_JEWEL2", 28, 27),
-        ("BROOCH_JEWEL3", 29, 28),
-        ("BROOCH_JEWEL4", 30, 29),
-        ("BROOCH_JEWEL5", 31, 30),
-        ("BROOCH_JEWEL6", 32, 31),
+        ("AGATHION1", 19, 17),
+        ("AGATHION2", 20, 18),
+        ("AGATHION3", 21, 19),
+        ("AGATHION4", 22, 20),
+        ("AGATHION5", 23, 21),
+        ("DECO1", 24, 22),
+        ("DECO2", 25, 23),
+        ("DECO3", 26, 24),
+        ("DECO4", 27, 25),
+        ("DECO5", 28, 26),
+        ("DECO6", 29, 27),
+        ("BELT", 30, 29),
+        ("BROOCH", 31, 30),
+        ("BROOCH_JEWEL", 32, 31),
+        ("BROOCH_JEWEL2", 33, 32),
+        ("BROOCH_JEWEL3", 34, 33),
+        ("BROOCH_JEWEL4", 35, 34),
+        ("BROOCH_JEWEL5", 36, 35),
+        ("BROOCH_JEWEL6", 37, 36),
+        ("ARTIFACT_BOOK", 38, 37),
+        ("ARTIFACT1", 39, 38),
+        ("ARTIFACT2", 40, 39),
+        ("ARTIFACT3", 41, 40),
+        ("ARTIFACT4", 42, 41),
+        ("ARTIFACT5", 43, 42),
+        ("ARTIFACT6", 44, 43),
+        ("ARTIFACT7", 45, 44),
+        ("ARTIFACT8", 46, 45),
+        ("ARTIFACT9", 47, 46),
+        ("ARTIFACT10", 48, 47),
+        ("ARTIFACT11", 49, 48),
+        ("ARTIFACT12", 50, 49),
+        ("ARTIFACT13", 51, 50),
+        ("ARTIFACT14", 52, 51),
+        ("ARTIFACT15", 53, 52),
+        ("ARTIFACT16", 54, 53),
+        ("ARTIFACT17", 55, 54),
+        ("ARTIFACT18", 56, 55),
+        ("ARTIFACT19", 57, 56),
+        ("ARTIFACT20", 58, 57),
+        ("ARTIFACT21", 59, 58),
     ];
 
     /// `(object_id, item_id)` block each component reports when paperdoll slot
     /// `i` holds `(1000 + i, 2000 + i)`. RHAND and LRHAND repeat paperdoll 5.
-    const JAVA_EQUIP_BLOCKS: [(i32, i32); 33] = [
+    const JAVA_EQUIP_BLOCKS: [(i32, i32); 60] = [
         (1000, 2000),
         (1008, 2008),
         (1009, 2009),
@@ -887,7 +1294,7 @@ mod tests {
         (1006, 2006),
         (1011, 2011),
         (1012, 2012),
-        (1023, 2023),
+        (1028, 2028),
         (1005, 2005),
         (1002, 2002),
         (1003, 2003),
@@ -899,14 +1306,41 @@ mod tests {
         (1020, 2020),
         (1021, 2021),
         (1022, 2022),
+        (1023, 2023),
         (1024, 2024),
         (1025, 2025),
         (1026, 2026),
         (1027, 2027),
-        (1028, 2028),
         (1029, 2029),
         (1030, 2030),
         (1031, 2031),
+        (1032, 2032),
+        (1033, 2033),
+        (1034, 2034),
+        (1035, 2035),
+        (1036, 2036),
+        (1037, 2037),
+        (1038, 2038),
+        (1039, 2039),
+        (1040, 2040),
+        (1041, 2041),
+        (1042, 2042),
+        (1043, 2043),
+        (1044, 2044),
+        (1045, 2045),
+        (1046, 2046),
+        (1047, 2047),
+        (1048, 2048),
+        (1049, 2049),
+        (1050, 2050),
+        (1051, 2051),
+        (1052, 2052),
+        (1053, 2053),
+        (1054, 2054),
+        (1055, 2055),
+        (1056, 2056),
+        (1057, 2057),
+        (1058, 2058),
     ];
 
     fn paperdoll_row(paperdoll_slot: i32, object_id: i32, item_id: i32) -> crate::db::ItemRow {
@@ -924,6 +1358,14 @@ mod tests {
             augment_mineral: 0,
             augment_option1: 0,
             augment_option2: 0,
+            augment_option3: 0,
+            ensoul_options: [0; 2],
+            ensoul_special_option: 0,
+            transmog_id: 0,
+            blessed: false,
+            visual_id: 0,
+            visual_stone_id: 0,
+            elementals: Default::default(),
         }
     }
 
@@ -941,7 +1383,7 @@ mod tests {
             );
         }
         assert_eq!(
-            masks::build_mask::<5>(InventorySlot::VALUES.iter().map(|s| s.mask())),
+            masks::build_mask::<8>(InventorySlot::VALUES.iter().map(|s| s.mask())),
             JAVA_MASK_ALL_SLOTS,
             "all-slots mask bytes"
         );
@@ -956,24 +1398,24 @@ mod tests {
             .collect();
         let inv = Inventory::from_rows(&rows);
 
-        let bytes = ex_user_info_equip_slot(3001, &inv);
+        let bytes = ex_user_info_equip_slot(3001, &inv, false, Default::default());
 
         // Header: 1 (EX) + 2 (sub) + 4 (object id) + 2 (component count).
         assert_eq!(
             i16::from_le_bytes([bytes[7], bytes[8]]),
-            33,
+            60,
             "component count"
         );
         // Mask bytes.
-        assert_eq!(&bytes[9..14], &JAVA_MASK_ALL_SLOTS, "mask bytes");
+        assert_eq!(&bytes[9..17], &JAVA_MASK_ALL_SLOTS, "mask bytes");
 
-        // 33 blocks of 22 bytes: len(2) + obj(4) + item(4) + aug1(4) + aug2(4) + visual(4).
-        let mut offset = 14usize;
+        // 60 blocks of 26 bytes: len(2) + obj(4) + item(4) + aug1..3(12) + visual(4).
+        let mut offset = 17usize;
         for (i, &(exp_obj, exp_item)) in JAVA_EQUIP_BLOCKS.iter().enumerate() {
             let block_len = i16::from_le_bytes([bytes[offset], bytes[offset + 1]]);
             let obj = i32::from_le_bytes(bytes[offset + 2..offset + 6].try_into().unwrap());
             let item = i32::from_le_bytes(bytes[offset + 6..offset + 10].try_into().unwrap());
-            assert_eq!(block_len, 22, "block {i} length");
+            assert_eq!(block_len, 26, "block {i} length");
             assert_eq!(
                 (obj, item),
                 (exp_obj, exp_item),
@@ -990,7 +1432,7 @@ mod tests {
         // AbstractItemPacket.writeItem writes `getBodyPart()` as the item's
         // "Slot" (the field the inventory window reads to place jewelry). Golden
         // bitmasks come straight from the Java ItemData.SLOTS table.
-        let cases: [(&str, i32, i32, i32); 3] = [
+        let cases: [(&str, i64, i32, i32); 3] = [
             // (label, body_part, expected slot long, expected type2)
             ("earring", item_data::SLOT_LR_EAR, 6, 2),
             ("ring", item_data::SLOT_LR_FINGER, 48, 2),
@@ -1004,10 +1446,10 @@ mod tests {
             let mut w = PacketWriter::new();
             write_item_entry(&mut w, &item, &t, true);
             let bytes = w.into_bytes();
-            // Layout (byte offsets): mask@0(1) obj@1(4) item@5(4) T1@9(1)
-            // count@10(8) type2@18(1) ct1@19(1) equipped@20(2) bodypart@22(8) ...
-            let type2 = bytes[18];
-            let slot = i64::from_le_bytes(bytes[22..30].try_into().unwrap());
+            // Layout (byte offsets): mask@0(2) obj@2(4) item@6(4) T1@10(1)
+            // count@11(8) type2@19(1) ct1@20(1) equipped@21(2) bodypart@23(8) ...
+            let type2 = bytes[19];
+            let slot = i64::from_le_bytes(bytes[23..31].try_into().unwrap());
             assert_eq!(type2 as i32, exp_type2, "{label} type2");
             assert_eq!(slot as i32, exp_slot, "{label} body-part slot field");
         }

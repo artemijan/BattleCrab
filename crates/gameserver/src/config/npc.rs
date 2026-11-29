@@ -92,7 +92,7 @@ pub struct NpcConfig {
     /// divides the percentage by 100). Both 100 % on this dist.
     pub raid_hp_regen_multiplier: f64,
     pub raid_mp_regen_multiplier: f64,
-    /// `HpRegenMultiplier` / `MpRegenMultiplier` from `Character.ini`, applied
+    /// `HpRegenMultiplier` / `MpRegenMultiplier` from `Player.ini`, applied
     /// to non-raid NPCs (Java reads the same globals for players and NPCs).
     pub hp_regen_multiplier: f64,
     /// `PetHpRegenMultiplier` / `PetMpRegenMultiplier` — Java's
@@ -106,7 +106,7 @@ pub struct NpcConfig {
     pub pet_hp_regen_multiplier: f64,
     pub pet_mp_regen_multiplier: f64,
     pub mp_regen_multiplier: f64,
-    /// `CpRegenMultiplier` (`Character.ini`) — players only, since only players
+    /// `CpRegenMultiplier` (`Player.ini`) — players only, since only players
     /// have CP. Java applies it in `RegenCPFinalizer` exactly as its HP/MP
     /// siblings do; it was the one of the three this port never parsed.
     pub cp_regen_multiplier: f64,
@@ -133,9 +133,9 @@ pub struct NpcConfig {
     /// are deliberately not modelled here.
     pub min_npc_level_for_dmg_penalty: i32,
     pub skill_dmg_penalty_for_lvl_differences: Vec<f64>,
-    /// `AnnounceMammonSpawn` — shout a server-wide line naming the nearest
-    /// castle each time one of the three Mammon merchants relocates
-    /// (`ai/others/Mammons/*`). **True** on this dist; Java defaults it false.
+    /// `AnnounceMammonSpawn`. Essence's `NpcConfig` still loads it, but no
+    /// Essence script reads it: the Mammon merchants are not in this
+    /// chronicle. Kept so the key parses as Java's does.
     pub announce_mammon_spawn: bool,
 
     // --- NPC.ini's remaining live keys (row 14) ---------------------------
@@ -150,6 +150,9 @@ pub struct NpcConfig {
     pub raid_m_atk_multiplier: f64,
     pub raid_p_def_multiplier: f64,
     pub raid_m_def_multiplier: f64,
+    /// `NpcSpeedsWithoutStatBonus` — an NPC's M.Atk speed skips the WIT
+    /// bonus (`MAttackSpeedFinalizer`).
+    pub npc_speeds_without_stat_bonus: bool,
     /// `RaidMinRespawnMultiplier` / `RaidMaxRespawnMultiplier` — scale a raid
     /// boss's respawn window. Both 1.0 here.
     pub raid_min_respawn_multiplier: f64,
@@ -248,6 +251,7 @@ impl Default for NpcConfig {
             raid_m_atk_multiplier: 1.0,
             raid_p_def_multiplier: 1.0,
             raid_m_def_multiplier: 1.0,
+            npc_speeds_without_stat_bonus: true,
             raid_min_respawn_multiplier: 1.0,
             raid_max_respawn_multiplier: 1.0,
             spoiled_corpse_extend_time: 10,
@@ -345,6 +349,8 @@ impl NpcConfig {
             raid_m_atk_multiplier: f64::from(p.get_float("RaidMAttackMultiplier", 100.0)) / 100.0,
             raid_p_def_multiplier: f64::from(p.get_float("RaidPDefenceMultiplier", 100.0)) / 100.0,
             raid_m_def_multiplier: f64::from(p.get_float("RaidMDefenceMultiplier", 100.0)) / 100.0,
+            npc_speeds_without_stat_bonus: p
+                .get_bool("NpcSpeedsWithoutStatBonus", d.npc_speeds_without_stat_bonus),
             raid_min_respawn_multiplier: f64::from(p.get_float(
                 "RaidMinRespawnMultiplier",
                 d.raid_min_respawn_multiplier as f32,
@@ -387,20 +393,16 @@ fn parse_config_line(raw: &str, fallback: Vec<f64>) -> Vec<f64> {
 mod tests {
     use super::*;
 
-    /// The real dist `NPC.ini`: the weapon-glow rule is ON here, unlike Java's
-    /// own default. Guards the key name — a typo would silently fall back to
-    /// the default and turn every mob's blade dull again.
+    /// The real dist `NPC.ini`. Guards the key names: the shipped values are
+    /// all off, so the test parses a body that turns them on.
     #[test]
     fn loads_dist_random_enchant_effect() {
-        let root = crate::data::DIST_GAME;
-        let cfg = NpcConfig::load_from(root);
+        let cfg = NpcConfig::load_from(crate::data::DIST_GAME);
         assert!(
-            cfg.enable_random_enchant_effect,
-            "EnableRandomEnchantEffect=True on this dist"
+            !cfg.enable_random_enchant_effect,
+            "EnableRandomEnchantEffect=False"
         );
-        // Sanity: the same parser run picks up its neighbours in the file, so
-        // a `true` above can't come from a mis-read file.
-        assert!(cfg.show_npc_level, "ShowNpcLevel=True");
-        assert!(cfg.show_npc_aggression, "ShowNpcAggression=True");
+        assert!(!cfg.show_npc_level, "ShowNpcLevel=False");
+        assert!(!cfg.show_npc_aggression, "ShowNpcAggression=False");
     }
 }

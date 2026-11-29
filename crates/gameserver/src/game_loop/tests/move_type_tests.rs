@@ -258,6 +258,7 @@ fn move_type_effects_route_to_their_own_map() {
             qualifier: Some(model::stats::StatQualifier::MoveType(MoveType::Running)),
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         },
     );
     assert!(
@@ -338,12 +339,12 @@ fn real_dist_stat_by_move_type_skills_parse() {
             .collect()
     };
 
-    // Vital Force 148 lvl 1: +1.9 HP *and* MP regen, while RUNNING.
+    // Vital Force 148 lvl 1: +1.9 HP *and* MP regen, while SITTING.
     assert_eq!(
         qualified(148, 1),
         vec![
-            (Stat::RegenerateHpRate, MoveType::Running, 1.9),
-            (Stat::RegenerateMpRate, MoveType::Running, 1.9),
+            (Stat::RegenerateHpRate, MoveType::Sitting, 1.9),
+            (Stat::RegenerateMpRate, MoveType::Sitting, 1.9),
         ]
     );
     // Clear Mind 1297 lvl 1: MP regen, split across two *different* states.
@@ -359,23 +360,17 @@ fn real_dist_stat_by_move_type_skills_parse() {
         qualified(225, 1),
         vec![(Stat::EvasionRate, MoveType::Running, 4.0)]
     );
-    // Esprit 171 — the same shape as Vital Force but its own values (2.5/1.8,
-    // not 1.9/1.9), alongside a `DefenceTrait` that must survive the parse too.
+    // Esprit 171 — Vital Force's shape while RUNNING, with its own values
+    // (2.5/1.8, not 1.9/1.9).
     assert_eq!(
         qualified(171, 1),
         vec![
             (Stat::RegenerateHpRate, MoveType::Running, 2.5),
             (Stat::RegenerateMpRate, MoveType::Running, 1.8),
+            // A STANDING entry whose level-1 value is 0 — merged as Java
+            // merges it, a no-op.
+            (Stat::RegenerateMpRate, MoveType::Standing, 0.0),
         ]
-    );
-    assert!(
-        skills
-            .get(171, 1)
-            .unwrap()
-            .effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::DefenceTrait { .. })),
-        "Esprit keeps its DefenceTrait"
     );
 }
 
@@ -396,7 +391,7 @@ fn vital_force_passive_folds_into_by_move_type() {
     let bare = Player::from_char(&world.data, &dummy_char(4201, "Bare"));
     assert_eq!(
         bare.stat_modifiers
-            .move_type_value(Stat::RegenerateHpRate, MoveType::Running),
+            .move_type_value(Stat::RegenerateHpRate, MoveType::Sitting),
         0.0
     );
 
@@ -406,9 +401,9 @@ fn vital_force_passive_folds_into_by_move_type() {
     assert_eq!(
         bundle
             .stat_modifiers
-            .move_type_value(Stat::RegenerateHpRate, MoveType::Running),
+            .move_type_value(Stat::RegenerateHpRate, MoveType::Sitting),
         1.9,
-        "the passive's RUNNING entry folded in"
+        "the passive's SITTING entry folded in"
     );
     assert!(
         !bundle

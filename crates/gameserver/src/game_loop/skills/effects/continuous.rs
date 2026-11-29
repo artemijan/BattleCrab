@@ -25,6 +25,7 @@ use crate::model::skill::abnormal::abnormal_type_client_id;
 use crate::model::skill::active_buff::ActiveBuff;
 use crate::model::skill::effects::SkillEffect;
 use crate::network::server_packets;
+use crate::network::server_packets::{SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
@@ -80,6 +81,9 @@ pub(crate) fn apply_continuous_effects(
     target_oid: i32,
     skill: &Skill,
     abnormal_time_override: Option<i32>,
+    // Java `BuffInfo._hideStartMessage` — `!instant` on `applyEffects`, so
+    // set for the login restore and a reflected debuff.
+    hide_start_message: bool,
 ) -> bool {
     // Continuous effects → one ActiveBuff on the target (`applyEffects`).
     let buff_effects = skill.stat_modifier_effects();
@@ -94,15 +98,20 @@ pub(crate) fn apply_continuous_effects(
         matches!(
             e,
             SkillEffect::DamOverTime { .. }
+                | SkillEffect::DamOverTimePercent { .. }
                 | SkillEffect::HealOverTime { .. }
                 | SkillEffect::ManaDamOverTime { .. }
                 | SkillEffect::ManaHealOverTime { .. }
+                | SkillEffect::CpHealOverTime { .. }
                 | SkillEffect::MpConsumePerLevel { .. }
                 | SkillEffect::Relax { .. }
                 | SkillEffect::ChameleonRest { .. }
                 | SkillEffect::Fear { .. }
                 | SkillEffect::FakeDeath { .. }
                 | SkillEffect::CallSkillOnActionTime { .. }
+                | SkillEffect::Synergy { .. }
+                | SkillEffect::SkillTurningOverTime { .. }
+                | SkillEffect::GetMomentum { .. }
         )
     });
     // Blessing of Protection, DefenceTrait (Mental Shield / Resist Shock) and
@@ -145,6 +154,9 @@ pub(crate) fn apply_continuous_effects(
                 // per-magicType map that only `handle_buff_expire` unmerges,
                 // so a dropped buff makes the dodge chance permanent.
                 | SkillEffect::SkillEvasion { .. }
+                // `ReplaceSkillBySkill`'s swap is undone by the buff's exit, so
+                // the buff has to land even when it is the only effect.
+                | SkillEffect::ReplaceSkillBySkill { .. }
             // `Lucky` is an empty effect in Java too — `Player.isLucky()` asks
             // whether the buff is *present*, so landing is the whole job.
             | SkillEffect::Lucky
@@ -159,15 +171,64 @@ pub(crate) fn apply_continuous_effects(
             // Its grant is written *after* the buff lands (by `night_stats`),
             // so at guard time it looks modifier-less. Tenth slice caught here.
             | SkillEffect::NightStatModify { .. }
-            // The two listener-shaped triggers: Java attaches their listener to
+            // The listener-shaped triggers: Java attaches their listener to
             // the **buff**, and this port finds them by scanning the bearer's
             // buff list, so a dropped buff means the trigger never fires at
-            // all. Seventh and eighth slices caught by this guard.
-            | SkillEffect::TriggerSkillByDamage { .. }
+            // all. Seventh and eighth slices caught by this guard; the dealt
+            // side joined when its dance carriers (A2) became reachable.
+            | SkillEffect::TriggerSkillByDamageDealt { .. }
+            | SkillEffect::TriggerSkillByDamageReceived { .. }
             | SkillEffect::TriggerSkillByMagicType { .. }
+            | SkillEffect::TriggerSkillBySkill { .. }
+            | SkillEffect::TriggerSkillBySkillDamage { .. }
+            | SkillEffect::TriggerSkillByKill { .. }
+            | SkillEffect::TriggerSkillByAvoid { .. }
+            | SkillEffect::TriggerSkillByHpPercent { .. }
+            | SkillEffect::TriggerSkillByStat { .. }
+            | SkillEffect::TriggerSkillByCombatPower { .. }
+            | SkillEffect::TriggerSkillByMaxHp { .. }
+            // Summed by `game_loop::character::combat_power` off the started
+            // skills.
+            | SkillEffect::CombatPower { .. }
+            // Pumped onto the summons by scanning the owner's buff list.
+            | SkillEffect::ServitorShare { .. }
+            // Its invisibility is undone by the buff's exit.
+            | SkillEffect::Hide
+            | SkillEffect::UnsummonGuardiansOnExit
+            // Listeners, found on the bearer when the event comes.
+            | SkillEffect::AssistOwnerCast { .. }
+            | SkillEffect::AssistOwnerAttack { .. }
+            | SkillEffect::AbsorbDamage { .. }
+            | SkillEffect::ReduceDamage { .. }
+            | SkillEffect::CheatDeath { .. }
+            | SkillEffect::ServitorShareSkills
+            | SkillEffect::BlockSkill { .. }
+            | SkillEffect::ResistSkill { .. }
+            | SkillEffect::CallSkillOnEnemyDeath { .. }
+            // Its lock is lifted by the buff's exit.
+            | SkillEffect::DisableSkill { .. }
+            | SkillEffect::Disarmor { .. }
+            | SkillEffect::Compelling
+            | SkillEffect::DamageEnabledByClass { .. }
         )
     });
-    if buff_effects.is_empty() && !has_periodic && !has_iconless_buff && !has_state_flag {
+    // A skill with no `<effect>` but an abnormal type is a bare abnormal
+    // (Forbidden to Die's `BLOCK_RESURRECTION`, 387 such on this dist):
+    // Java's `applyEffects` adds its `BuffInfo` all the same — as it does for
+    // any continuous skill without effects, abnormal type or not (Essence's
+    // Training Time, 48489, is only an icon and a timer).
+    let bare_abnormal = skill.effects.is_empty()
+        && ((!skill.abnormal_type.is_empty() && skill.abnormal_type != "NONE")
+            || skill.is_continuous
+            // `addContinuousEffects = isToggle() || (isContinuous() && …)`: a toggle
+            // is on the list whatever it does (Weapon Supply, 5432, has no effect).
+            || skill.operate_type == crate::model::skill::target::OperateType::Toggle);
+    if buff_effects.is_empty()
+        && !has_periodic
+        && !has_iconless_buff
+        && !has_state_flag
+        && !bare_abnormal
+    {
         return false;
     }
 
@@ -192,6 +253,49 @@ pub(crate) fn apply_continuous_effects(
     {
         return false;
     }
+    // `calcEffectSuccess`: a debuff meets `AbnormalShield` before anything else
+    // rolls — while it has blocks left, one is spent and the debuff is resisted.
+    if skill.is_debuff
+        && world
+            .objects
+            .get_component::<crate::model::components::player::AbnormalShieldBlocks>(&target_oid)
+            .is_some_and(|b| b.0 > 0)
+        && crate::game_loop::abnormal::flags_of(world, target_oid)
+            & crate::model::skill::effect_flag::ABNORMAL_SHIELD
+            != 0
+    {
+        if let Some(b) = world
+            .objects
+            .get_component_mut::<crate::model::components::player::AbnormalShieldBlocks>(
+                &target_oid,
+            )
+        {
+            b.0 -= 1;
+        }
+        let target_name = creature_name(world, target_oid);
+        helpers::send_sm_to_player(
+            world,
+            caster_oid,
+            sm_ids::C1_HAS_RESISTED_YOUR_S2,
+            &[
+                SmParam::Text(target_name),
+                SmParam::SkillName {
+                    id: skill.id,
+                    level: skill.level,
+                },
+            ],
+        );
+        helpers::send_to_player(
+            world,
+            caster_oid,
+            server_packets::ex_magic_attack_info(
+                caster_oid,
+                target_oid,
+                server_packets::magic_attack_info::RESISTED,
+            ),
+        );
+        return false;
+    }
     // Java gates this on **`activateRate != -1` alone** — not on `isBad()`.
     // `Skill.applyEffects` runs `_operateType.isContinuous() && calcEffectSuccess(…)`
     // for every continuous skill, and `calcEffectSuccess` returns early only for
@@ -207,7 +311,18 @@ pub(crate) fn apply_continuous_effects(
     //   the heal is cast on *someone else*. The instant heal is a separate
     //   (non-continuous) effect and always lands; it is the over-time half that
     //   rolls. Surprising, but it is what the formula says.
-    if caster_oid != target_oid && skill.activate_rate != -1 {
+    //
+    // Essence reads `traitMod` first and lets the always-land rates (`-1`,
+    // and anything above 99) through only when it is positive: a target
+    // **invulnerable** to the skill's trait falls through to the roll, where
+    // `finalRate` is 0, and resists even an effect that otherwise always lands.
+    let trait_mod = if caster_oid != target_oid {
+        calc_general_trait_bonus(world, caster_oid, target_oid, skill.trait_type, false)
+    } else {
+        1.0
+    };
+    let always_lands = trait_mod > 0.0 && (skill.activate_rate == -1 || skill.activate_rate > 99);
+    if caster_oid != target_oid && !always_lands {
         let target_level = creature_level(world, target_oid);
         // Java: `skill.isDebuff() ? target.getStat().getValue(RESIST_ABNORMAL_DEBUFF, 1) : 1`.
         let debuff_resist_mod = if skill.is_debuff {
@@ -228,7 +343,7 @@ pub(crate) fn apply_continuous_effects(
             // `calcEffectSuccess`'s `elementMod` — an elemental debuff lands
             // more easily on a target weak to its element.
             attribute_mod(world, caster_oid, target_oid, skill),
-            calc_general_trait_bonus(world, caster_oid, target_oid, skill.trait_type, false),
+            trait_mod,
             // The two `<basicProperty>` terms — a stat subtracted inside
             // `baseMod`, and the mesmerizing-debuff chain multiplied after the
             // clamp (G34 S2, `game_loop::stats::basic_property`).
@@ -288,6 +403,22 @@ pub(crate) fn apply_continuous_effects(
     {
         return false;
     }
+    // `EffectList.addActive`: a *bad* skill (`hasNegativeEffect`, effectPoint
+    // below 0 — wider than `isDebuff`) is refused by `isDebuffBlocked()`
+    // (DEBUFF_BLOCK **or invulnerability**), and when its caster is a GM whose
+    // access level cannot give damage.
+    if skill.is_bad() && caster_oid != target_oid {
+        let gm_cannot_hurt = world
+            .objects
+            .get_component::<crate::model::Player>(&caster_oid)
+            .is_some_and(|p| p.is_gm(&world.data) && !p.access_level_def(&world.data).give_damage);
+        if crate::game_loop::abnormal::is_debuff_blocked(world, target_oid)
+            || crate::game_loop::combat::damage_message::is_invul(world, target_oid)
+            || gm_cannot_hurt
+        {
+            return false;
+        }
+    }
     // The mirror image, from `EffectList.add`:
     // `if (info.getEffected().isBuffBlocked() && !skill.isBad()) return;`.
     // Note it keys on `isBad()` (effectPoint < 0) rather than `isDebuff()`, and
@@ -318,7 +449,8 @@ pub(crate) fn apply_continuous_effects(
     // pulsed skill's abnormal type, then block that type for as long as the
     // aura is up (`onExit` unblocks — here the block simply leaves with the
     // buff that carries it). It is what keeps a second knight's aura off an
-    // aura holder, and the holder's own pulse off themselves.
+    // aura holder, and the holder's own pulse off themselves. A synergy pulse
+    // is exempt: it is meant to land on the holder too.
     let pulsed_abnormals: Vec<String> = skill
         .effects
         .iter()
@@ -331,6 +463,7 @@ pub(crate) fn apply_continuous_effects(
                 .data
                 .skill_data
                 .get(*skill_id, *skill_level)
+                .filter(|s| !s.synergy)
                 .map(|s| s.abnormal_type.clone()),
             _ => None,
         })
@@ -386,16 +519,23 @@ pub(crate) fn apply_continuous_effects(
         abnormal_level: skill.abnormal_level,
         slot: skill.buff_slot(),
         expires_at_tick,
+        abnormal_time: if permanent { 0 } else { abnormal_time },
         // `BuffInfo.isDisplayedForEffected()`. A self-continuous skill that
         // also has `<selfEffects>` shows no icon to anyone but the caster.
-        displayed: !skill.self_continuous
-            || caster_oid == target_oid
-            || skill.self_effects.is_empty(),
+        displayed: is_displayed_for_effected(skill, caster_oid, target_oid),
         passive: false,
-        effect_flags: skill.effect_flags(),
+        effect_flags: skill.effect_flags_on(crate::game_loop::npc::is_raid_npc(world, target_oid)),
+        item_potion: world.skill_item_potion,
+        toggle: skill.operate_type == crate::model::skill::target::OperateType::Toggle,
+        aura: skill.aura,
         blocked_abnormals: [skill.blocked_abnormals(), pulsed_abnormals].concat(),
         abnormal_visuals: skill.abnormal_visuals.clone(),
         effects: buff_effects,
+        effector: caster_oid,
+        in_use: true,
+        subordination_abnormal_type: skill.subordination_abnormal_type.clone(),
+        abnormal_instant: skill.abnormal_instant,
+        irreplaceable: skill.irreplaceable_buff,
     };
 
     // Java `Skill.applyEffects`, inside the `if (addContinuousEffects)` branch
@@ -423,16 +563,13 @@ pub(crate) fn apply_continuous_effects(
     // self-terminates once this buff's `BuffExpire` removes it or the target
     // dies; done here so it covers both NPC and player targets.
     schedule_dam_over_time(world, caster_oid, target_oid, skill);
+    super::schedule_get_momentum(world, target_oid, skill);
 
     // Java's `ACTIVE_KNOCKBACKS`: a creature already held down by one
     // knock-down is not thrown again by another. A buff this skill is about to
     // replace does not count — Java exits it (clearing the entry) before the
     // new one starts.
-    //
-    // The set is static and only `onExit` clears it, so in Java the *instant*
-    // push — which has no exit — marks its victim for the life of the server
-    // and can never move them twice. That half is a leak, not a rule, and is
-    // not reproduced: an instant push is never guarded here.
+    // An instant push's own short hold lives in `knock_back`.
     let knocked_down = buffs_snapshot(world, target_oid, |b| {
         let replaced = if skill.abnormal_type == "NONE" {
             b.skill_id == skill.id
@@ -468,6 +605,34 @@ pub(crate) fn apply_continuous_effects(
             // `Grow.onStart` — `setCollisionHeight/Radius(getTemplate()
             // .getCollision*Grown())`, NPCs only.
             SkillEffect::Grow => set_collision_grown(world, target_oid, true),
+            SkillEffect::Disarm => crate::game_loop::items::disarm_start(world, target_oid),
+            // `continuousInstant`, run as the buff lands.
+            SkillEffect::Disarmor { slot } => {
+                crate::game_loop::items::disarmor_start(world, target_oid, *slot)
+            }
+            SkillEffect::Compelling => {
+                super::control::compelling_start(world, caster_oid, target_oid)
+            }
+            SkillEffect::DisableSkill { skill_ids } => {
+                crate::game_loop::skills::cast::disable_known_skills(world, target_oid, skill_ids);
+            }
+            SkillEffect::ServitorShareSkills => {
+                crate::game_loop::servitor::share_passives(world, target_oid);
+            }
+            SkillEffect::AbsorbDamage {
+                damage,
+                per,
+                caster_hp_mod,
+                ..
+            } => super::triggers::absorb_damage_start(
+                world,
+                caster_oid,
+                target_oid,
+                *damage,
+                *per,
+                *caster_hp_mod,
+            ),
+            SkillEffect::Hide => super::control::hide_start(world, target_oid),
             // `KnockBack.continuousInstant` — the knock-down push. The
             // `startParalyze()` beside it is the `BLOCK_ACTIONS` interrupt the
             // landed buff triggers below.
@@ -475,8 +640,12 @@ pub(crate) fn apply_continuous_effects(
                 distance,
                 knock_down: true,
                 fly_type,
+                timing,
+                ..
             } if !knocked_down => {
-                super::knock_back(world, caster_oid, target_oid, *distance, true, *fly_type);
+                super::knock_back(
+                    world, caster_oid, target_oid, *distance, true, *fly_type, *timing,
+                );
             }
             _ => {}
         }
@@ -508,6 +677,9 @@ pub(crate) fn apply_continuous_effects(
         return true;
     }
     {
+        let before = buffs_snapshot(world, target_oid, |b| {
+            Some((b.skill_id, b.skill_level, b.displayed, b.expires_at_tick))
+        });
         // A target missing any of the seven components can't hold a buff, which
         // is the same "didn't land" answer a refusal gives.
         let landed = crate::game_loop::stats::context::with_stat_ctx(world, target_oid, |ctx| {
@@ -518,7 +690,63 @@ pub(crate) fn apply_continuous_effects(
         // changes nothing — don't schedule its expiry (a stale `BuffExpire` on a
         // shared skill id would drop the surviving buff early) or rebroadcast.
         if !landed {
+            // `EffectList.add` ends in `updateEffectList(true)` whether or not
+            // the buff was taken: the icons are resent all the same.
+            super::damage::schedule_effect_icons(world, target_oid);
             return false;
+        }
+        // `EffectList.addActive` takes a stacked-over or slot-evicted buff off
+        // with `remove(existingInfo)` — `SkillFinishType.REMOVED` — before the
+        // new one starts, so its finish message comes first.
+        for (id, level, displayed, expires) in before {
+            let gone = buffs_snapshot(world, target_oid, |b| {
+                (b.skill_id == id && b.expires_at_tick == expires).then_some(())
+            })
+            .is_empty();
+            if gone {
+                super::ticks::send_finish_message(
+                    world,
+                    target_oid,
+                    id,
+                    level,
+                    displayed,
+                    super::FinishType::Removed,
+                );
+            }
+        }
+        if !hide_start_message {
+            send_start_message(world, caster_oid, target_oid, skill);
+        }
+        // `HealOverTime.onStart`: a player's `HP_RECOVER` regeneration shows
+        // its bar — `ExRegenMax(abnormalTime, ticks, power)`, the power raised
+        // by a potion's positive `ADDITIONAL_POTION_HP / ticks`.
+        for effect in &skill.effects {
+            if let SkillEffect::HealOverTime { power, ticks } = effect
+                && *ticks > 0
+                && skill.abnormal_type == "HP_RECOVER"
+            {
+                let mut power = *power;
+                let bonus = super::potion_bonus(
+                    world,
+                    target_oid,
+                    crate::model::stats::Stat::AdditionalPotionHp,
+                    world.skill_item_potion,
+                );
+                if bonus > 0.0 {
+                    power += bonus / f64::from(*ticks);
+                }
+                if let Some(c) = crate::game_loop::helpers::client_for_player(world, target_oid) {
+                    crate::game_loop::helpers::send_to_client(
+                        world,
+                        c,
+                        crate::network::server_packets::ex_regen_max(
+                            skill.abnormal_time,
+                            *ticks,
+                            power,
+                        ),
+                    );
+                }
+            }
         }
         if !permanent {
             world.scheduler.schedule(
@@ -529,14 +757,9 @@ pub(crate) fn apply_continuous_effects(
                 },
             );
         }
-        let now = world.tick;
-        if let Some(buffs) = world.objects.get_component::<Buffs>(&target_oid) {
-            helpers::send_to_player(
-                world,
-                target_oid,
-                crate::network::enter_world::abnormal_status_update(buffs, now),
-            );
-        }
+        // `EffectList.add` ends in `updateEffectIcons(false)`: the bar goes out 300 ms
+        // later, folded with any other change in that time.
+        super::damage::schedule_effect_icons(world, target_oid);
         // Max HP/MP/CP live on a separate path from `recalculate_stats`; fold
         // the buff's MaxHp/MaxMp/MaxCp modifiers into them too (e.g. a +MP buff).
         recompute_max_vitals(world, target_oid);
@@ -544,11 +767,18 @@ pub(crate) fn apply_continuous_effects(
             apply_block_actions_interrupt(world, target_oid);
         }
         apply_mute_interrupt(world, target_oid, skill);
-        // A stat buff changed pAtk/pDef/speed/…; Java's `recalculateStats(true)`
-        // follows with `broadcastUserInfo()`. Without this the client shows the
-        // buff icon but never the changed stats or movement speed (and other
-        // players never see the speed change).
-        crate::game_loop::character::player_info::broadcast_user_info(world, target_oid);
+        // A stat buff changed pAtk/pDef/speed/…; Java's `recalculateStats` task (50 ms)
+        // then sends the partial `UserInfo` of what moved, and other players the
+        // `CharInfo` when their view changed; it is the pump's job.
+        crate::game_loop::stats::stat_pump::request(world, target_oid);
+        // `Transform.onTransform` ends in `broadcastUserInfo()`: the full one.
+        if skill
+            .effects
+            .iter()
+            .any(|e| matches!(e, SkillEffect::Transform { .. }))
+        {
+            crate::game_loop::character::player_info::broadcast_user_info(world, target_oid);
+        }
         // Java pushes the visual set only from `startAbnormalVisualEffect` /
         // `stopAbnormalVisualEffect`, i.e. only when the set actually changed —
         // not on every buff. A skill with no `<abnormalVisualEffect>` can't have
@@ -571,6 +801,47 @@ pub(crate) fn apply_continuous_effects(
         }
     }
     true
+}
+
+/// Java `BuffInfo.initializeEffects`' start message, sent when the buff has
+/// landed: to a player effected that has entered the world (or always, with
+/// `ShowEffectMessagesOnLogin`), unless the skill hides its messages, is an
+/// aura, or the buff is not displayed to the effected. A toggle says
+/// `YOU_HAVE_USED_S1`, anything else `YOU_FEEL_THE_S1_EFFECT`.
+fn send_start_message(world: &World, caster_oid: i32, target_oid: i32, skill: &Skill) {
+    let Some(player) = world
+        .objects
+        .get_component::<crate::model::Player>(&target_oid)
+    else {
+        return;
+    };
+    if !(player.entered_world || world.cfg.character.show_effect_messages_on_login)
+        || skill.hiding_messages
+        || skill.aura
+        || !is_displayed_for_effected(skill, caster_oid, target_oid)
+    {
+        return;
+    }
+    let sm_id = if skill.operate_type == crate::model::skill::target::OperateType::Toggle {
+        sm_ids::YOU_USE_S1
+    } else {
+        sm_ids::YOU_FEEL_THE_S1_EFFECT
+    };
+    helpers::send_sm_to_player(
+        world,
+        target_oid,
+        sm_id,
+        &[SmParam::SkillName {
+            id: skill.id,
+            level: skill.level,
+        }],
+    );
+}
+
+/// Java `BuffInfo.isDisplayedForEffected()`: a self-continuous skill that also
+/// has `<selfEffects>` is shown to no one but its caster.
+pub(crate) fn is_displayed_for_effected(skill: &Skill, caster_oid: i32, target_oid: i32) -> bool {
+    !skill.self_continuous || caster_oid == target_oid || skill.self_effects.is_empty()
 }
 
 /// Java `Player.restoreEffects` (buff half): re-apply the buffs a character was
@@ -604,6 +875,9 @@ pub(crate) fn restore_persisted_buffs(
             object_id,
             &skill,
             Some(row.remaining_time_secs),
+            // `restoreEffects` runs `applyEffects(this, this, false, time)`:
+            // not instant, so `hideStartMessage`.
+            true,
         );
     }
 }

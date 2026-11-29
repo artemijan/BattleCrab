@@ -1,53 +1,65 @@
 /*
- * This file is part of the L2J Mobius project.
+ * Copyright (c) 2013 L2jMobius
  * 
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
  * 
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
- * General Public License for more details.
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
  * 
- * You should have received a copy of the GNU General Public License
- * along with this program. If not, see <http://www.gnu.org/licenses/>.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+ * IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 package events.WatermelonNinja;
 
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.l2jmobius.commons.util.CommonUtil;
-import org.l2jmobius.gameserver.enums.ChatType;
-import org.l2jmobius.gameserver.model.WorldObject;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.instance.Monster;
-import org.l2jmobius.gameserver.model.holders.ItemChanceHolder;
-import org.l2jmobius.gameserver.model.quest.LongTimeEvent;
-import org.l2jmobius.gameserver.model.skill.Skill;
+import org.l2jmobius.commons.util.Rnd;
+import org.l2jmobius.gameserver.entity.WorldObject;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.instance.Monster;
+import org.l2jmobius.gameserver.entity.item.holders.ItemChanceHolder;
+import org.l2jmobius.gameserver.mechanics.script.LongTimeEvent;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.network.enums.ChatType;
 import org.l2jmobius.gameserver.network.serverpackets.CreatureSay;
+import org.l2jmobius.gameserver.network.serverpackets.PlaySound;
+import org.l2jmobius.gameserver.util.ArrayUtil;
 
 /**
  * @URL https://eu.4gameforum.com/threads/653089/
- * @author Mobius, vGodFather
+ * @author Mobius, vGodFather, Galagard
  */
 public class WatermelonNinja extends LongTimeEvent
 {
 	// NPCs
 	private static final int MANAGER = 31860;
-	private static final int[] SQUASH_LIST =
+	private static final int[] INITIAL_WATERMELONS =
 	{
 		13271,
+		13275
+	};
+	private static final int[] WATERMELONS_LIST =
+	{
 		13272,
 		13273,
-		13274,
-		13275,
+		13274
+	};
+	private static final int[] HONEY_WATERMELONS_LIST =
+	{
 		13276,
 		13277,
 		13278
@@ -67,9 +79,33 @@ public class WatermelonNinja extends LongTimeEvent
 	private static final int NECTAR_SKILL = 2005;
 	
 	// Dialogs.
+	private static final String[] INITIAL_SPAWN_TEXT =
+	{
+		"What are you looking at?",
+		"Are you my mommy?",
+		"If you raise me well, you'll get prizes! Or not...",
+		"Impressive, aren't?",
+		"Obey me!!",
+		"Ta-da! Here i am",
+		"Please! Give me some nectar! I'm hungry!"
+	};
+	private static final String[] EVOLVE_SPAWN_TEXT =
+	{
+		"Look at you, you managed to evolve me!",
+		"Come, kill me if you can...",
+		"Are you feeling lucky today?",
+		"You wouldn't be able to hit a poor watermelon, would you?"
+	};
+	private static final String[] DIE_TEXT =
+	{
+		"Now look at that!!, you're done!",
+		"I'm not afraid of you.",
+		"Better luck next time",
+		"Argh, are you happy? Beating a poor watermelon..."
+	};
 	private static final String[] NOCHRONO_TEXT =
 	{
-		"You cannot kill me without Chrono",
+		"You cannot kill me without... Chrono",
 		"Hehe... keep trying...",
 		"Nice try...",
 		"Tired?",
@@ -83,9 +119,23 @@ public class WatermelonNinja extends LongTimeEvent
 		"Heeellpppp...",
 		"Somebody help me please..."
 	};
+	private static final String[] INITIAL_WATERMELONS_TEXT =
+	{
+		"Dont hit me! Gimme a nectar!!",
+		"There's no point in hitting me...\nyou know what to do...",
+		"Stop hitting me, i need nectar!!",
+		"God... ok, continue hitting me..."
+	};
+	private static final String[] WATERMELON_TEXT =
+	{
+		"Arghh you are killing me...",
+		"My end is coming...",
+		"Please leave me!",
+		"Heeellpppp...",
+		"Somebody help me please..."
+	};
 	private static final String[] NECTAR_TEXT =
 	{
-		"Yummie... Nectar...",
 		"Plase give me more...",
 		"Hmmm.. More.. I need more...",
 		"I would like you more, if you give me more...",
@@ -99,11 +149,8 @@ public class WatermelonNinja extends LongTimeEvent
 	{
 		// Defective Watermelon
 		final List<ItemChanceHolder> drops13272 = new ArrayList<>();
-		drops13272.add(new ItemChanceHolder(29011, 70, 1)); // 1st Class Buff Scroll
-		drops13272.add(new ItemChanceHolder(29584, 60, 1)); // Angel Cat's Blessing Chest
 		drops13272.add(new ItemChanceHolder(1539, 70, 1)); // Top-grade HP Replenishing Potion
 		drops13272.add(new ItemChanceHolder(49080, 60, 1)); // Rice Cake of Fighting Spirit
-		drops13272.add(new ItemChanceHolder(29648, 50, 1)); // XP/SP Scroll - Normal
 		drops13272.add(new ItemChanceHolder(1870, 50, 1)); // Coal
 		drops13272.add(new ItemChanceHolder(1872, 50, 1)); // Animal Bone
 		drops13272.add(new ItemChanceHolder(1865, 50, 1)); // Varnish
@@ -121,12 +168,8 @@ public class WatermelonNinja extends LongTimeEvent
 		
 		// Prime Watermelon
 		final List<ItemChanceHolder> drops13273 = new ArrayList<>();
-		drops13273.add(new ItemChanceHolder(29011, 70, 1)); // 1st Class Buff Scroll
-		drops13273.add(new ItemChanceHolder(29584, 60, 1)); // Angel Cat's Blessing Chest
 		drops13273.add(new ItemChanceHolder(1539, 70, 1)); // Top-grade HP Replenishing Potion
 		drops13273.add(new ItemChanceHolder(49080, 60, 1)); // Rice Cake of Fighting Spirit
-		drops13273.add(new ItemChanceHolder(29648, 50, 1)); // XP/SP Scroll - Normal
-		drops13273.add(new ItemChanceHolder(29519, 40, 1)); // XP/SP Scroll - Medium
 		drops13273.add(new ItemChanceHolder(1880, 50, 1)); // Steel
 		drops13273.add(new ItemChanceHolder(1877, 50, 1)); // Adamantite Nugget
 		drops13273.add(new ItemChanceHolder(1876, 50, 1)); // Mithril Ore
@@ -181,21 +224,15 @@ public class WatermelonNinja extends LongTimeEvent
 		drops13274.add(new ItemChanceHolder(356, 5, 1)); // Full Plate Armor
 		drops13274.add(new ItemChanceHolder(2414, 5, 1)); // Full Plate Helmet
 		drops13274.add(new ItemChanceHolder(2497, 5, 1)); // Full Plate Shield
-		drops13274.add(new ItemChanceHolder(29698, 50, 1)); // 2nd Class Buff Scroll
-		drops13274.add(new ItemChanceHolder(29584, 50, 1)); // Angel Cat's Blessing Chest
 		drops13274.add(new ItemChanceHolder(1538, 50, 1)); // Improved Scroll of Escape
 		drops13274.add(new ItemChanceHolder(3936, 50, 1)); // Blessed Scroll of Resurrection
 		drops13274.add(new ItemChanceHolder(5592, 50, 1)); // Greater CP Potion
 		drops13274.add(new ItemChanceHolder(1540, 50, 1)); // High-grade HP Recovery Potion
 		drops13274.add(new ItemChanceHolder(49081, 50, 1)); // XP Growth Scroll
 		drops13274.add(new ItemChanceHolder(49518, 50, 1)); // Special Pirate Fruit
-		drops13274.add(new ItemChanceHolder(29010, 50, 1)); // XP/SP Scroll - High
-		drops13274.add(new ItemChanceHolder(29519, 50, 1)); // XP/SP Scroll - Medium
 		drops13274.add(new ItemChanceHolder(1459, 50, 1)); // C-grade Crystal
 		drops13274.add(new ItemChanceHolder(952, 50, 1)); // Scroll: Enchant C-grade Armor
 		drops13274.add(new ItemChanceHolder(951, 50, 1)); // Scroll: Enchant C-grade Weapon
-		drops13274.add(new ItemChanceHolder(29014, 70, 1)); // Scroll: Dance of Fire
-		drops13274.add(new ItemChanceHolder(29013, 70, 1)); // Scroll: Song of Hunter
 		drops13274.add(new ItemChanceHolder(1890, 50, 1)); // Mithril Alloy
 		drops13274.add(new ItemChanceHolder(4041, 50, 1)); // Mold Hardener
 		drops13274.add(new ItemChanceHolder(1893, 50, 1)); // Oriharukon
@@ -210,26 +247,18 @@ public class WatermelonNinja extends LongTimeEvent
 		drops13276.add(new ItemChanceHolder(189, 20, 1)); // Staff of Life
 		drops13276.add(new ItemChanceHolder(129, 20, 1)); // Sword of Revolution
 		drops13276.add(new ItemChanceHolder(294, 20, 1)); // War Pick
-		drops13276.add(new ItemChanceHolder(29011, 50, 1)); // 1st Class Buff Scroll
-		drops13276.add(new ItemChanceHolder(29698, 50, 1)); // 2nd Class Buff Scroll
-		drops13276.add(new ItemChanceHolder(29584, 50, 1)); // Angel Cat's Blessing Chest
 		drops13276.add(new ItemChanceHolder(5592, 50, 1)); // Greater CP Potion
 		drops13276.add(new ItemChanceHolder(49080, 50, 1)); // Rice Cake of Fighting Spirit
 		drops13276.add(new ItemChanceHolder(49518, 50, 1)); // Special Pirate Fruit
-		drops13276.add(new ItemChanceHolder(29010, 50, 1)); // XP/SP Scroll - High
-		drops13276.add(new ItemChanceHolder(29519, 50, 1)); // XP/SP Scroll - Medium
 		drops13276.add(new ItemChanceHolder(1458, 50, 1)); // D-grade Crystal
 		drops13276.add(new ItemChanceHolder(956, 50, 1)); // Scroll: Enchant D-grade Armor
 		drops13276.add(new ItemChanceHolder(955, 50, 1)); // Scroll: Enchant D-grade Weapon
 		drops13276.add(new ItemChanceHolder(3929, 70, 1)); // Scroll: Acumen
 		drops13276.add(new ItemChanceHolder(49435, 70, 1)); // Scroll: Berserker Spirit
-		drops13276.add(new ItemChanceHolder(29690, 70, 1)); // Scroll: Blessed Body
 		drops13276.add(new ItemChanceHolder(3927, 70, 1)); // Scroll: Death Whisper
 		drops13276.add(new ItemChanceHolder(3926, 70, 1)); // Scroll: Guidance
 		drops13276.add(new ItemChanceHolder(3930, 70, 1)); // Scroll: Haste
-		drops13276.add(new ItemChanceHolder(29689, 70, 1)); // Scroll: Magic Barrier
 		drops13276.add(new ItemChanceHolder(4218, 70, 1)); // Scroll: Mana Regeneration
-		drops13276.add(new ItemChanceHolder(29688, 70, 1)); // Scroll: Regeneration
 		drops13276.add(new ItemChanceHolder(4042, 50, 1)); // Enria
 		drops13276.add(new ItemChanceHolder(1890, 50, 1)); // Mithril Alloy
 		drops13276.add(new ItemChanceHolder(4041, 50, 1)); // Mold Hardener
@@ -240,8 +269,6 @@ public class WatermelonNinja extends LongTimeEvent
 		
 		// Rain Honey Watermelon
 		final List<ItemChanceHolder> drops13277 = new ArrayList<>();
-		drops13277.add(new ItemChanceHolder(29011, 70, 1)); // 1st Class Buff Scroll
-		drops13277.add(new ItemChanceHolder(29584, 60, 1)); // Angel Cat's Blessing Chest
 		drops13277.add(new ItemChanceHolder(5592, 60, 1)); // Greater CP Potion
 		drops13277.add(new ItemChanceHolder(1540, 60, 1)); // High-grade HP Recovery Potion
 		drops13277.add(new ItemChanceHolder(49080, 60, 1)); // Rice Cake of Fighting Spirit
@@ -314,27 +341,17 @@ public class WatermelonNinja extends LongTimeEvent
 		drops13278.add(new ItemChanceHolder(601, 10, 1)); // Sealed Doom Boots
 		drops13278.add(new ItemChanceHolder(2475, 10, 1)); // Sealed Doom Gloves
 		drops13278.add(new ItemChanceHolder(2417, 10, 1)); // Sealed Doom Helmet
-		drops13278.add(new ItemChanceHolder(29698, 50, 1)); // 2nd Class Buff Scroll
-		drops13278.add(new ItemChanceHolder(29584, 50, 1)); // Angel Cat's Blessing Chest
 		drops13278.add(new ItemChanceHolder(1538, 50, 1)); // Improved Scroll of Escape
 		drops13278.add(new ItemChanceHolder(3936, 50, 1)); // Blessed Scroll of Resurrection
-		drops13278.add(new ItemChanceHolder(29022, 30, 1)); // Scroll: Enchant C-grade Armor
-		drops13278.add(new ItemChanceHolder(29020, 30, 1)); // Scroll: Enchant D-grade Armor
-		drops13278.add(new ItemChanceHolder(29021, 20, 1)); // Scroll: Enchant C-grade Weapon
-		drops13278.add(new ItemChanceHolder(29019, 20, 1)); // Scroll: Enchant D-grade Weapon
 		drops13278.add(new ItemChanceHolder(1460, 50, 1)); // B-grade Crystal
 		drops13278.add(new ItemChanceHolder(1459, 50, 1)); // C-grade Crystal
 		drops13278.add(new ItemChanceHolder(5592, 50, 1)); // Greater CP Potion
 		drops13278.add(new ItemChanceHolder(1539, 50, 1)); // Top-grade HP Replenishing Potion
 		drops13278.add(new ItemChanceHolder(1540, 70, 1)); // High-grade HP Recovery Potion
 		drops13278.add(new ItemChanceHolder(49081, 60, 1)); // XP Growth Scroll
-		drops13278.add(new ItemChanceHolder(29014, 60, 1)); // Scroll: Dance of Fire
-		drops13278.add(new ItemChanceHolder(29013, 60, 1)); // Scroll: Song of Hunter
 		drops13278.add(new ItemChanceHolder(952, 50, 1)); // Scroll: Enchant C-grade Armor
 		drops13278.add(new ItemChanceHolder(951, 40, 1)); // Scroll: Enchant C-grade Weapon
 		drops13278.add(new ItemChanceHolder(49518, 60, 1)); // Special Pirate Fruit
-		drops13278.add(new ItemChanceHolder(29010, 60, 1)); // XP/SP Scroll - High
-		drops13278.add(new ItemChanceHolder(29519, 60, 1)); // XP/SP Scroll - Medium
 		DROPLIST.put(13278, drops13278);
 	}
 	
@@ -343,10 +360,15 @@ public class WatermelonNinja extends LongTimeEvent
 	
 	public WatermelonNinja()
 	{
-		addAttackId(SQUASH_LIST);
-		addKillId(SQUASH_LIST);
-		addSpawnId(SQUASH_LIST);
-		addSkillSeeId(SQUASH_LIST);
+		addAttackId(INITIAL_WATERMELONS);
+		addAttackId(WATERMELONS_LIST);
+		addAttackId(HONEY_WATERMELONS_LIST);
+		addKillId(WATERMELONS_LIST);
+		addKillId(HONEY_WATERMELONS_LIST);
+		addSpawnId(INITIAL_WATERMELONS);
+		addSpawnId(WATERMELONS_LIST);
+		addSpawnId(HONEY_WATERMELONS_LIST);
+		addSkillSeeId(INITIAL_WATERMELONS);
 		
 		addStartNpc(MANAGER);
 		addFirstTalkId(MANAGER);
@@ -373,88 +395,112 @@ public class WatermelonNinja extends LongTimeEvent
 	}
 	
 	@Override
-	public String onAttack(Npc npc, Player attacker, int damage, boolean isPet)
+	public void onAttack(Npc npc, Player attacker, int damage, boolean isPet)
 	{
-		if ((attacker.getActiveWeaponItem() != null) && CommonUtil.contains(CHRONO_LIST, attacker.getActiveWeaponItem().getId()))
+		if (ArrayUtil.contains(INITIAL_WATERMELONS, npc.getId()))
 		{
-			if (getRandom(100) < 20)
-			{
-				npc.broadcastPacket(new CreatureSay(npc, ChatType.NPC_GENERAL, npc.getName(), getRandomEntry(CHRONO_TEXT)));
-			}
-			
-			npc.setInvul(false);
-			npc.setCurrentHp(Math.max(0, npc.getCurrentHp() - 10));
-			if (npc.getCurrentHp() <= 1)
-			{
-				npc.doDie(attacker);
-			}
-			npc.setInvul(true);
-		}
-		else if (getRandom(100) < 20)
-		{
-			npc.broadcastPacket(new CreatureSay(npc, ChatType.NPC_GENERAL, npc.getName(), getRandomEntry(NOCHRONO_TEXT)));
+			dontHitMeText(npc);
+			return;
 		}
 		
-		return super.onAttack(npc, attacker, damage, isPet);
+		if ((attacker.getActiveWeaponItem() != null) && ArrayUtil.contains(CHRONO_LIST, attacker.getActiveWeaponItem().getId()) && ArrayUtil.contains(HONEY_WATERMELONS_LIST, npc.getId()))
+		{
+			chronoText(npc);
+			npc.setInvul(false);
+			
+			// Rolls 10-30 per hit, but never less than 1 HP.
+			final double currentHp = npc.getCurrentHp();
+			final double newHp = Math.max(currentHp - 30, 1);
+			npc.getStatus().setCurrentHp(newHp);
+		}
+		else if ((attacker.getActiveWeaponItem() != null) && ArrayUtil.contains(WATERMELONS_LIST, npc.getId()))
+		{
+			watermelonText(npc);
+			npc.setInvul(false);
+			
+			// Rolls 10-30 per hit, but never less than 1 HP.
+			final double currentHp = npc.getCurrentHp();
+			final double newHp = Math.max(currentHp - 30, 1);
+			npc.getStatus().setCurrentHp(newHp);
+		}
+		else
+		{
+			noChronoText(npc);
+			npc.getStatus().setCurrentHp(Math.max(npc.getCurrentHp() - 30, 0));
+		}
 	}
 	
 	@Override
-	public String onSkillSee(Npc npc, Player caster, Skill skill, WorldObject[] targets, boolean isPet)
+	public void onSkillSee(Npc npc, Player caster, Skill skill, Collection<WorldObject> targets, boolean isPet)
 	{
+		nectarText(npc);
 		if ((skill.getId() == NECTAR_SKILL) && (caster.getTarget() == npc))
 		{
 			switch (npc.getId())
 			{
 				case 13271: // Watermelon Seed
 				{
-					randomSpawn(13274, 13273, 13272, npc);
+					randomSpawn(13274, 13273, 13272, npc, caster);
 					break;
 				}
 				case 13275: // Honey Watermelon Seed
 				{
-					randomSpawn(13278, 13277, 13276, npc);
+					randomSpawn(13278, 13277, 13276, npc, caster);
 					break;
 				}
 			}
 		}
-		
-		return super.onSkillSee(npc, caster, skill, targets, isPet);
 	}
 	
 	@Override
-	public String onSpawn(Npc npc)
+	public void onSpawn(Npc npc)
 	{
 		npc.setImmobilized(true);
 		npc.disableCoreAI(true);
 		npc.setInvul(true);
 		
-		return super.onSpawn(npc);
+		if (ArrayUtil.contains(INITIAL_WATERMELONS, npc.getId()))
+		{
+			initialSpawnText(npc);
+		}
+		else
+		{
+			evolveSpawnText(npc);
+		}
 	}
 	
 	@Override
-	public String onKill(Npc npc, Player killer, boolean isPet)
+	public void onKill(Npc npc, Player killer, boolean isPet)
 	{
-		final int npcId = npc.getId();
-		if (DROPLIST.containsKey(npcId))
+		// Early exit if no drops for this NPC.
+		final List<ItemChanceHolder> drops = DROPLIST.get(npc.getId());
+		if ((drops == null) || drops.isEmpty())
 		{
-			final List<ItemChanceHolder> randomList = new ArrayList<>(DROPLIST.get(npcId));
-			Collections.shuffle(randomList);
-			
-			int dropCount = 0;
-			for (ItemChanceHolder drop : randomList)
+			return;
+		}
+		
+		final int size = drops.size();
+		final int startIndex = Rnd.get(size); // Random starting index.
+		int dropCount = 0;
+		final int maxDrops = Rnd.get(1, MAX_DROP_COUNT);
+		final Monster monster = npc.asMonster();
+		
+		// Iterate through the list starting at random index.
+		for (int i = 0; (i < size) && (dropCount < maxDrops); i++)
+		{
+			final int currentIndex = (startIndex + i) % size; // Wrap around using modulo.
+			final ItemChanceHolder drop = drops.get(currentIndex);
+			if (Rnd.get(100) < drop.getChance())
 			{
-				if ((dropCount < MAX_DROP_COUNT) && (getRandom(100) < drop.getChance()))
-				{
-					npc.dropItem(killer, drop);
-					dropCount++;
-				}
+				monster.dropItem(killer, drop);
+				dropCount++;
 			}
 		}
 		
-		return super.onKill(npc, killer, isPet);
+		dieText(npc);
 	}
 	
-	private void randomSpawn(int low, int medium, int high, Npc npc)
+	private void randomSpawn(int low, int medium, int high, Npc npc, Player attacker)
 	{
 		final int npcId = npc.getId();
 		if ((npcId == 13274) || (npcId == 13278)) // Fully grown.
@@ -466,16 +512,70 @@ public class WatermelonNinja extends LongTimeEvent
 		if (random < 5)
 		{
 			spawnNext(low, npc);
+			attacker.sendPacket(new PlaySound("ItemSound3.sys_sow_success"));
 		}
 		else if (random < 10)
 		{
 			spawnNext(medium, npc);
+			attacker.sendPacket(new PlaySound("ItemSound3.sys_sow_success"));
 		}
 		else if (random < 30)
 		{
 			spawnNext(high, npc);
+			attacker.sendPacket(new PlaySound("ItemSound3.sys_sow_success"));
 		}
-		else if (getRandom(100) < 30)
+	}
+	
+	private void dontHitMeText(Npc npc)
+	{
+		if (getRandom(100) < 80)
+		{
+			npc.broadcastPacket(new CreatureSay(npc, ChatType.NPC_GENERAL, npc.getName(), getRandomEntry(INITIAL_WATERMELONS_TEXT)));
+		}
+	}
+	
+	private void initialSpawnText(Npc npc)
+	{
+		npc.broadcastPacket(new CreatureSay(npc, ChatType.NPC_GENERAL, npc.getName(), getRandomEntry(INITIAL_SPAWN_TEXT)));
+	}
+	
+	private void evolveSpawnText(Npc npc)
+	{
+		npc.broadcastPacket(new CreatureSay(npc, ChatType.NPC_GENERAL, npc.getName(), getRandomEntry(EVOLVE_SPAWN_TEXT)));
+	}
+	
+	private void dieText(Npc npc)
+	{
+		npc.broadcastPacket(new CreatureSay(npc, ChatType.NPC_GENERAL, npc.getName(), getRandomEntry(DIE_TEXT)));
+	}
+	
+	private void watermelonText(Npc npc)
+	{
+		if (getRandom(100) < 80)
+		{
+			npc.broadcastPacket(new CreatureSay(npc, ChatType.NPC_GENERAL, npc.getName(), getRandomEntry(WATERMELON_TEXT)));
+		}
+	}
+	
+	private void chronoText(Npc npc)
+	{
+		if (getRandom(100) < 80)
+		{
+			npc.broadcastPacket(new CreatureSay(npc, ChatType.NPC_GENERAL, npc.getName(), getRandomEntry(CHRONO_TEXT)));
+		}
+	}
+	
+	private void noChronoText(Npc npc)
+	{
+		if (getRandom(100) < 80)
+		{
+			npc.broadcastPacket(new CreatureSay(npc, ChatType.NPC_GENERAL, npc.getName(), getRandomEntry(NOCHRONO_TEXT)));
+		}
+	}
+	
+	private void nectarText(Npc npc)
+	{
+		if (getRandom(100) < 80)
 		{
 			npc.broadcastPacket(new CreatureSay(npc, ChatType.NPC_GENERAL, npc.getName(), getRandomEntry(NECTAR_TEXT)));
 		}

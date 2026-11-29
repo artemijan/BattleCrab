@@ -49,7 +49,8 @@ pub struct NetworkConfig {
     pub packet_encryption: bool,
     pub protocol_list: Vec<i32>,
     pub server_id: i32,
-    pub is_classic: bool,
+    /// `KeyPacket`'s server-type byte ([`super::server_packets::key_packet_server_type`]).
+    pub server_type: u8,
     /// `Security.ini` — the transport-level flood limits.
     pub security: SecurityConfig,
     /// `Network.ini` `DropPackets` — the outbound drop policy switch.
@@ -441,7 +442,7 @@ async fn on_packet<W: AsyncWrite + Unpin>(
                         0,
                         cfg.packet_encryption,
                         cfg.server_id,
-                        cfg.is_classic,
+                        cfg.server_type,
                     ),
                 )
                 .await?;
@@ -459,7 +460,7 @@ async fn on_packet<W: AsyncWrite + Unpin>(
                     1,
                     cfg.packet_encryption,
                     cfg.server_id,
-                    cfg.is_classic,
+                    cfg.server_type,
                 ),
             )
             .await?;
@@ -467,6 +468,11 @@ async fn on_packet<W: AsyncWrite + Unpin>(
                 "Client {} accepted protocol {}.",
                 client.client_id, pv.version
             );
+            // For `//charinfo`'s `%protocol%`.
+            let _ = net_tx.send(NetEvent::ProtocolVersion {
+                client_id: client.client_id,
+                version: pv.version,
+            });
             Ok(true)
         }
         // Past the handshake: hand the decrypted body to the game thread.

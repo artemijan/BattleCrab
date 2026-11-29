@@ -99,8 +99,8 @@ impl FloodProtectors {
         }
     }
 
-    /// Java `FloodProtectorAction.canPerformAction`, minus the GM
-    /// cond-override test (the caller does that — it needs the world) and minus
+    /// Java `FloodProtectorAction.canPerformAction`, minus the `isGM()` test
+    /// (the caller does that — it needs the world) and minus
     /// applying the punishment (returned instead).
     ///
     /// `client` only labels log lines.
@@ -173,12 +173,7 @@ impl FloodProtectors {
 /// The protector slot guarding a plain (single-byte) opcode, or `None` if Java
 /// does not flood-protect that packet.
 ///
-/// Every row is one Java `getFloodProtectors().canX()` call site. Four Java
-/// sites have no row because the port does not dispatch the packet:
-/// `RequestCrystallizeEstimate`, `RequestCrystallizeItemCancel`,
-/// `RequestPreviewItem` (Transaction) and `RequestOneDayRewardReceive`
-/// (PlayerAction) — each unported for its own reasons, and each will need a row
-/// here when it lands.
+/// Every row is one Java `getFloodProtectors().canX()` call site.
 pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
     Some(match opcode {
         // --- Transaction (Java: 24 sites, one shared protector) -------------
@@ -188,10 +183,9 @@ pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
         | cop::REQUEST_DESTROY_ITEM
         | cop::REQUEST_GET_ITEM_FROM_PET
         | cop::REQUEST_GIVE_ITEM_TO_PET
-        | cop::REQUEST_HENNA_EQUIP
-        | cop::REQUEST_HENNA_REMOVE
         | cop::REQUEST_PACKAGE_SEND
         | cop::REQUEST_PRIVATE_STORE_BUY
+        | cop::REQUEST_PREVIEW_ITEM
         | cop::REQUEST_PRIVATE_STORE_SELL
         | cop::REQUEST_RECIPE_BOOK_DESTROY
         | cop::REQUEST_SELL_ITEM
@@ -200,10 +194,7 @@ pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
         | cop::TRADE_DONE => FloodAction::Transaction,
 
         // --- PlayerAction ---------------------------------------------------
-        // `ATTACK` (0x01) and `ATTACK_REQUEST` (0x32) share one handler here;
-        // Java flood-protects `AttackRequest`, and the other opcode reaches the
-        // same code, so both are charged.
-        cop::ACTION | cop::ATTACK | cop::ATTACK_REQUEST => FloodAction::PlayerAction,
+        cop::ACTION | cop::ATTACK => FloodAction::PlayerAction,
 
         // --- CharacterSelect ------------------------------------------------
         cop::CHARACTER_DELETE | cop::CHARACTER_RESTORE | cop::CHARACTER_SELECT => {
@@ -220,7 +211,6 @@ pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
 
         // --- one-site slots -------------------------------------------------
         cop::REQUEST_DROP_ITEM => FloodAction::DropItem,
-        cop::REQUEST_BYPASS_TO_SERVER => FloodAction::ServerBypass,
         cop::MULTI_SELL_CHOOSE => FloodAction::MultiSell,
 
         _ => return None,
@@ -232,13 +222,19 @@ pub fn action_for_ex_opcode(sub: u16) -> Option<FloodAction> {
     Some(match sub {
         exop::REQUEST_BID_ITEM_AUCTION
         | exop::REQUEST_CANCEL_POST_ATTACHMENT
+        | exop::REQUEST_NEW_HENNA_EQUIP
+        | exop::REQUEST_NEW_HENNA_UNEQUIP
         | exop::REQUEST_POST_ATTACHMENT
         | exop::REQUEST_REFUND_ITEM
         | exop::REQUEST_REJECT_POST_ATTACHMENT => FloodAction::Transaction,
 
-        exop::REQUEST_EX_ENCHANT_SKILL => FloodAction::PlayerAction,
+        exop::REQUEST_EX_ENCHANT_SKILL
+        | exop::EX_TARGET
+        | exop::EX_MISSION_LEVEL_JUMP_LEVEL
+        | exop::EX_ONE_DAY_RECEIVE_REWARD => FloodAction::PlayerAction,
+        exop::EX_PET_EQUIP_ITEM | exop::EX_PET_UNEQUIP_ITEM => FloodAction::UseItem,
         exop::REQUEST_INFO_ITEM_AUCTION => FloodAction::ItemAuction,
-        exop::REQUEST_SEND_POST => FloodAction::SendMail,
+        exop::REQUEST_SEND_POST | exop::EX_REQUEST_INVITE_PARTY => FloodAction::SendMail,
 
         _ => return None,
     })
@@ -246,10 +242,7 @@ pub fn action_for_ex_opcode(sub: u16) -> Option<FloodAction> {
 
 /// The dispatch gate: `true` = run the handler, `false` = drop the packet.
 ///
-/// Java's `canPerformAction` opens with the GM escape hatch
-/// (`canOverrideCond(PlayerCondOverride.FLOOD_CONDITIONS)`); this port has no
-/// per-flag cond-override table, and `is_gm()` stands in for "all overrides
-/// enabled" everywhere else, so it stands in here too.
+/// Java's `canPerformAction` opens with the GM escape hatch, `isGM()`.
 pub(crate) fn gate(world: &mut World, client_id: u32, action: FloodAction) -> bool {
     // Java tests `_client.getPlayer() != null` first — a client with no player
     // attached is never exempt, however privileged the account.
@@ -364,7 +357,7 @@ fn apply_punishment(
 /// call sites for these live in the **datapack scripts**, not under `java/`
 /// (the same grep blind spot `game_loop::social::chat`'s module header describes).
 #[cfg(test)]
-const UNMAPPED_ACTIONS: [FloodAction; 5] = [
+const UNMAPPED_ACTIONS: [FloodAction; 6] = [
     // `handlers/itemhandlers/RollingDice.java` / `SummonItems.java` call these
     // two; the port's item handlers do not consult them yet.
     FloodAction::RollDice,
@@ -372,10 +365,14 @@ const UNMAPPED_ACTIONS: [FloodAction; 5] = [
     // `ChatShout`/`ChatTrade` call this only in their `GlobalChatAllowed =
     // global` branch; this dist ships `on`, so the slot is unreachable here.
     FloodAction::GlobalChat,
-    // Handler-driven, not packet-driven: `VillageMaster`'s subclass bypass and
-    // `ChatHeroVoice` (`game_loop::social::chat::hero_voice` calls `gate` directly).
+    // Salvation still loads `SubclassFloodProtector`, but nothing calls
+    // `canChangeSubclass` any more. `ChatHeroVoice` is handler-driven, not
+    // packet-driven (`game_loop::social::chat::hero_voice` calls `gate` directly).
     FloodAction::Subclass,
     FloodAction::HeroVoice,
+    // `RequestBypassToServer` charges it only after the bypass is validated,
+    // so `bypass::handle_request_bypass_to_server` calls `gate` itself.
+    FloodAction::ServerBypass,
 ];
 
 #[cfg(test)]
@@ -561,10 +558,7 @@ mod tests {
             action_for_opcode(cop::MULTI_SELL_CHOOSE),
             Some(FloodAction::MultiSell)
         );
-        assert_eq!(
-            action_for_opcode(cop::REQUEST_BYPASS_TO_SERVER),
-            Some(FloodAction::ServerBypass)
-        );
+        assert_eq!(action_for_opcode(cop::REQUEST_BYPASS_TO_SERVER), None);
         assert_eq!(
             action_for_ex_opcode(exop::REQUEST_SEND_POST),
             Some(FloodAction::SendMail)

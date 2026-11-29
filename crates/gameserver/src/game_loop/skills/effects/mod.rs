@@ -18,10 +18,7 @@
 //!   bonus, MP cost and reuse time.
 
 use crate::game_loop::helpers::client_for_player;
-use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::moderation::bot_report;
-use crate::game_loop::skills::skill_by_id;
-use crate::game_loop::space::position::maybe_position;
 use crate::model::components::skills::Buffs;
 use crate::model::components::stats::{BaseStats, CombatStats, StatModifiers, Vitals};
 use crate::model::formulas;
@@ -40,8 +37,9 @@ mod continuous;
 pub(crate) mod control;
 mod creature;
 pub(crate) mod damage;
-mod dispel;
+pub(crate) mod dispel;
 mod gathering;
+pub(crate) mod souls;
 pub(crate) mod summoning;
 mod support;
 mod ticks;
@@ -59,48 +57,60 @@ pub(crate) use continuous::{
 pub(crate) use control::{
     apply_block_actions_interrupt, apply_mute_interrupt, blink, bluff, break_fake_death_on_damage,
     casting_resists_abnormal, confuse_chance_passes, fake_death, fear_action, fear_can_start,
-    knock_back, random_bystander, retarget_onto, skill_turning, stop_effects_on_damage,
-    try_break_stun,
+    knock_back, pull_back, pull_to_target, random_bystander, retarget_onto, skill_turning,
+    stop_effects_on_damage, try_break_real_target, try_break_stun,
 };
 #[cfg(test)]
 pub(crate) use creature::creature_level_for_test;
 pub(crate) use creature::{creature_level, creature_name};
 pub(crate) use damage::{
-    SkillHit, apply_buff_to_npc, apply_skill_damage, attribute_mod, attribute_mod_no_skill,
-    broadcast_target_buffs, broadcast_vitals, caster_m_atk, defence_after_shield,
-    dot_interval_ticks, dot_tick_damage, physical_attack, recompute_max_vitals,
-    recompute_npc_buffed_stats, refresh_summon_info, schedule_dam_over_time, skill_trait_mod,
+    PhysicalSkill, SkillHit, apply_buff_to_npc, apply_skill_damage, attribute_mod,
+    attribute_mod_no_skill, broadcast_target_buffs, broadcast_vitals, caster_m_atk,
+    defence_after_shield, defence_with_removal, dot_interval_ticks, dot_tick_damage,
+    has_any_abnormal, physical_attack, recompute_max_vitals, recompute_npc_buffed_stats,
+    refresh_summon_info, schedule_dam_over_time, skill_trait_mod, skill_trait_mod_raw,
     target_m_def, target_p_def,
 };
-pub(crate) use dispel::{dispel_all, dispel_by_category, dispel_by_slot_myself};
+pub(crate) use dispel::{
+    dispel_all, dispel_by_category, dispel_by_skill_id, dispel_by_slot_myself,
+};
 pub(crate) use gathering::{
-    apply_consume_body, apply_harvesting, apply_sow, apply_spoil, apply_sweeper,
+    apply_consume_body, apply_harvesting, apply_sow, apply_spoil, apply_sweeper, is_spoil_owner,
+    sweep_fits,
 };
 #[cfg(test)]
 pub(crate) use gathering::{calc_harvest_success, calc_sow_success};
-pub(crate) use summoning::{betray, summon_npc};
+pub(crate) use summoning::{betray, summon_npc, teleport_to_summon};
 pub(crate) use summoning::{call_party, call_pc, call_pc_player, teleport_to_target};
 pub(crate) use support::send_sm;
 pub(crate) use support::{
-    broadcast_social_action, change_appearance, focus_momentum, give_item, give_item_random,
-    give_sp, grant_and_notify, magic_success_input, open_recipe_book, random_damage_multiplier_of,
-    roll_magic_failure, send_system_message_to_clan,
+    broadcast_social_action, change_appearance, focus_max_momentum, focus_momentum, get_momentum,
+    give_clan_reputation, give_exp_and_sp, give_item, give_item_random, give_pet_xp, give_sp,
+    give_xp, grant_and_notify, magic_success_input, open_recipe_book, pk_count,
+    random_damage_multiplier_of, reset_instance_entry, roll_magic_failure, sayha_grace_support,
+    send_system_message_to_clan, vitality_point_up,
 };
 pub(crate) use ticks::{
-    expire_active_buffs, expire_buffs_where, handle_buff_expire, handle_dam_over_time_tick,
+    FinishType, expire_active_buffs, expire_buffs_where, expire_one_of_many, finish_buff,
+    handle_buff_expire, handle_dam_over_time_tick, handle_get_momentum_tick, schedule_get_momentum,
 };
 #[cfg(test)]
 pub(crate) use traits::pvp_pve_bonus_for_test;
 pub(crate) use traits::{
     buff_level, calc_attack_trait_bonus, calc_general_trait_bonus, calc_weakness_bonus,
-    calc_weapon_trait_bonus, caster_display_name, caster_str_bonus, maybe_buff_level,
-    merge_attack_traits, merge_defence_traits, merge_skill_rates, mp_consume_for,
+    calc_weapon_trait_bonus, caster_display_name, maybe_buff_level, merge_attack_traits,
+    merge_defence_traits, merge_skill_rates, mp_consume_for, mp_consume_type_value,
     player_or_npc_level, pvp_pve_bonus, refresh_passive_skill_rates, remove_attack_traits,
-    remove_defence_traits, remove_skill_rates, reuse_time_for,
+    remove_defence_traits, remove_skill_rates, reuse_time_for, reuse_type_value,
+    roll_physical_skill_crit,
 };
 pub(crate) use triggers::{
-    fire_attack_triggers, fire_damage_received_triggers, fire_magic_type_triggers,
-    fire_option_attack_triggers, fire_option_cast_triggers,
+    absorb_damage, can_cheat_death, cheat_death, dual_range, dual_range_effect,
+    fire_assist_owner_attack, fire_assist_owner_cast, fire_avoid_triggers,
+    fire_damage_dealt_triggers, fire_damage_received_triggers, fire_hp_change_triggers,
+    fire_kill_triggers, fire_magic_type_triggers, fire_option_attack_triggers,
+    fire_option_cast_triggers, handle_call_skill_cast, is_cheap_shot, is_ignoring_skill_effects,
+    pump_stat_triggers, skill_use_blocked, started_skills, stop_stat_trigger,
 };
 #[cfg(test)]
 pub(crate) use vitals::recharge_level_penalty;
@@ -132,6 +142,17 @@ pub(crate) fn skill_power_mul(world: &World, caster_oid: i32, magic: bool) -> f6
         .unwrap_or(1.0)
 }
 
+/// `getStat().getValue(Stat.SKILL_POWER_ADD, 0)` — flat power the damage
+/// formulas add to a skill's own.
+pub(crate) fn skill_power_add(world: &World, caster_oid: i32) -> f64 {
+    world
+        .objects
+        .get_component::<StatModifiers>(&caster_oid)
+        .map_or(0.0, |m| {
+            crate::model::stat_finalize::finalize(m, crate::model::stats::Stat::SkillPowerAdd, 0.0)
+        })
+}
+
 /// Snapshot the target's buff list through `f` (`None` filters an entry out),
 /// collecting up front so the caller's loop can take `&mut World` — the
 /// borrow-splitting idiom the dispel/expiry family shares. A missing `Buffs`
@@ -155,12 +176,20 @@ pub(crate) fn buffs_snapshot<T>(
 fn is_damage_effect(effect: &SkillEffect) -> bool {
     matches!(
         effect,
-        SkillEffect::MagicalAttack { .. }
-            | SkillEffect::PhysicalAttack { .. }
-            | SkillEffect::PhysicalAttackHpLink { .. }
+        SkillEffect::MagicalDamage { .. }
+            | SkillEffect::PhysicalDamage { .. }
+            | SkillEffect::AdditionalPhysicalDamage { .. }
+            | SkillEffect::MagicalDamageByAbnormalSlot { .. }
+            | SkillEffect::MagicalDamageByAbnormal { .. }
+            | SkillEffect::PhysicalDamageByTargets { .. }
+            | SkillEffect::MagicalDamageRange { .. }
+            | SkillEffect::MagicalSoulDamage { .. }
+            | SkillEffect::PhysicalDamageHpLink { .. }
+            | SkillEffect::PhysicalSoulDamage { .. }
             | SkillEffect::Blow { .. }
-            | SkillEffect::EnergyAttack { .. }
+            | SkillEffect::EnergyDamage { .. }
             | SkillEffect::HpDrain { .. }
+            | SkillEffect::DeathLink { .. }
     )
 }
 
@@ -207,9 +236,8 @@ fn skill_evasion_dodges(
 ///
 /// `Stat.SKILL_MASTERY` holds the **ordinal of the `BaseStat`** that drives the
 /// chance, not a magnitude, and absent (`-1`) means no mastery. The chance is
-/// that stat's bonus times `SKILL_MASTERY_RATE`; Java then multiplies by a
-/// per-class `Config.SKILL_MASTERY_CHANCE_MULTIPLIERS` table that defaults to
-/// `1f` and which this dist does not populate, so it is left out.
+/// that stat's bonus times `SKILL_MASTERY_RATE`, times the caster's
+/// `SkillMasteryChanceMultipliers` class multiplier.
 pub(crate) fn calc_skill_mastery(world: &mut World, caster_oid: i32) -> bool {
     use crate::model::stats::{BaseStat, Stat};
     let Some(mods) = world.objects.get_component::<StatModifiers>(&caster_oid) else {
@@ -228,18 +256,10 @@ pub(crate) fn calc_skill_mastery(world: &mut World, caster_oid: i32) -> bool {
     let Some(base_stat) = BaseStat::from_ordinal(ordinal as i32) else {
         return false;
     };
-    let Some(base) =
-        world
-            .objects
-            .get_component::<BaseStats>(&caster_oid)
-            .map(|b| match base_stat {
-                BaseStat::Str => b.str_,
-                BaseStat::Dex => b.dex,
-                BaseStat::Con => b.con,
-                BaseStat::Int => b.int_,
-                BaseStat::Wit => b.wit,
-                BaseStat::Men => b.men,
-            })
+    let Some(base) = world
+        .objects
+        .get_component::<BaseStats>(&caster_oid)
+        .map(|b| b.get(base_stat))
     else {
         return false;
     };
@@ -254,7 +274,12 @@ pub(crate) fn calc_skill_mastery(world: &mut World, caster_oid: i32) -> bool {
     // mastery lands on 31 of 100 integers. The base-stat bonus table is full of
     // fractions (it is a per-point curve, not a per-point step), so almost every
     // real chance here has one.
-    (world.roll_f64() * 100.0) < chance
+    let class_mul = crate::game_loop::combat::class_balance::class_mul(
+        world,
+        caster_oid,
+        &world.cfg.class_balance.skill_mastery_chance,
+    );
+    (world.roll_f64() * 100.0) < (chance * class_mul)
 }
 
 /// Java `CreatureStat.getMaxRecoverableHp()` / `getMaxRecoverableCp()` —
@@ -265,6 +290,34 @@ pub(crate) fn calc_skill_mastery(world: &mut World, caster_oid: i32) -> bool {
 /// / Symphony (1327), which grant it `PER −30` / `−40`: you can be healed back
 /// to 70 % HP and 60 % CP and no further. Java uses it in every heal clamp, and
 /// also as the cap on HP/MP *absorbed* by vampiric attacks.
+/// Java's `if ((item != null) && (item.isPotion() || item.isElixir()))
+/// effected.getStat().getValue(stat, 0)` — the `ADDITIONAL_POTION_*` bonus a
+/// heal adds when its skill came from a potion or elixir, 0 otherwise.
+/// `potion` is that test: [`World::skill_item_potion`] for an instant, the
+/// buff's own flag for an over-time tick.
+pub(crate) fn potion_bonus(
+    world: &World,
+    object_id: i32,
+    stat: crate::model::stats::Stat,
+    potion: bool,
+) -> f64 {
+    if potion {
+        crate::game_loop::helpers::stat_value(world, object_id, stat, 0.0)
+    } else {
+        0.0
+    }
+}
+
+/// Java `CommonSkill.POTION_MASTERY` (45184).
+const POTION_MASTERY: i32 = 45184;
+
+/// "Classic Potion Mastery": `1 + (getAffectedSkillLevel(POTION_MASTERY) /
+/// 100)`. Both operands are `int`, so the quotient is 0 for any level under
+/// 100 and the multiplier is always 1 — Java's quirk, kept.
+pub(crate) fn potion_mastery_mul(world: &World, object_id: i32) -> f64 {
+    f64::from(1 + maybe_buff_level(world, object_id, POTION_MASTERY).unwrap_or(0) / 100)
+}
+
 pub(crate) fn max_recoverable(
     world: &World,
     object_id: i32,
@@ -278,12 +331,12 @@ pub(crate) fn max_recoverable(
         .unwrap_or(base)
 }
 
-/// Java's ten-minute Force decay: `restartChargeTask` on every gain or partial
-/// spend, `stopChargeTask` when the pool empties, `ResetChargesTask` clearing
-/// it when the timer runs out.
+/// Java's ten-minute Force decay: `restartChargeTask` (`restart`) on every
+/// `setCharges` or partial spend, `stopChargeTask` when a spend empties the
+/// pool, `ResetChargesTask` clearing it when the timer runs out.
 ///
 /// Arming and the stale check both live here so the two halves cannot drift.
-pub(crate) fn arm_charge_decay(world: &mut World, player_oid: i32) {
+pub(crate) fn arm_charge_decay(world: &mut World, player_oid: i32, restart: bool) {
     /// `ThreadPool.schedule(new ResetChargesTask(this), 600000)`.
     const CHARGE_DECAY_TICKS: u64 = 6_000;
 
@@ -297,13 +350,9 @@ pub(crate) fn arm_charge_decay(world: &mut World, player_oid: i32) {
     else {
         return;
     };
-    // The bump alone is `stopChargeTask`: an emptied pool invalidates the
-    // pending task and arms nothing, so nothing fires.
-    if world
-        .objects
-        .get_component::<crate::model::Player>(&player_oid)
-        .is_none_or(|p| p.charges <= 0)
-    {
+    // The bump alone is `stopChargeTask`: it invalidates the pending task and
+    // arms nothing, so nothing fires.
+    if !restart {
         return;
     }
     world.scheduler.schedule(
@@ -312,16 +361,43 @@ pub(crate) fn arm_charge_decay(world: &mut World, player_oid: i32) {
     );
 }
 
-/// `ResetChargesTask.run` — `clearCharges()` plus the `EtcStatusUpdate` that
-/// makes the Force gauge empty on screen.
+/// `Player.decreaseCharges(count)`: refuses (`false`) when the pool holds
+/// fewer than `count`, otherwise spends them, restarts or stops the decay
+/// timer, and sends the `EtcStatusUpdate` — even for a count of 0.
+pub(crate) fn decrease_charges(world: &mut World, player_oid: i32, count: i32) -> bool {
+    let Some(p) = world
+        .objects
+        .get_component_mut::<crate::model::Player>(&player_oid)
+    else {
+        return false;
+    };
+    if p.charges < count {
+        return false;
+    }
+    p.charges -= count;
+    let restart = p.charges != 0;
+    arm_charge_decay(world, player_oid, restart);
+    if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, player_oid) {
+        crate::game_loop::helpers::send_etc_status_update(world, client_id, player_oid);
+    }
+    true
+}
+
+/// `ResetChargesTask.run` → `clearCharges`, unless a later change replaced it.
 pub(crate) fn reset_charges(world: &mut World, player_oid: i32, seq: u64) {
     let stale = world
         .objects
         .get_component::<crate::model::Player>(&player_oid)
         .is_none_or(|p| p.charges_seq != seq);
-    if stale {
-        return;
+    if !stale {
+        clear_charges(world, player_oid);
     }
+}
+
+/// `Player.clearCharges` — the pool and the `EtcStatusUpdate` that empties
+/// the Force gauge on screen. Java leaves a pending `ResetChargesTask`
+/// running, so the seq is not bumped.
+pub(crate) fn clear_charges(world: &mut World, player_oid: i32) {
     if let Some(p) = world
         .objects
         .get_component_mut::<crate::model::Player>(&player_oid)
@@ -333,12 +409,67 @@ pub(crate) fn reset_charges(world: &mut World, player_oid: i32, seq: u64) {
     }
 }
 
+/// [`formulas::aoe_damage`] at Java's gate, `skill.hasNegativeEffect() &&
+/// skill.getAffectLimit() > 0` — `getAffectLimit()` **rolls** (`min +
+/// Rnd.get(max)`), so a `0-N` limit can come up 0 and skip the term, and the
+/// roll is spent only once the skill is known to be offensive.
+pub(crate) fn aoe_damage(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+    damage: f64,
+) -> f64 {
+    use crate::game_loop::helpers::{stat_mul, stat_value};
+    use crate::model::stats::Stat;
+    if !skill.is_bad() || skill.affect_limit(|n| world.roll(n)) <= 0 {
+        return damage;
+    }
+    formulas::aoe_damage(
+        damage,
+        stat_mul(world, caster_oid, Stat::AreaOfEffectDamageModify),
+        stat_value(world, target_oid, Stat::AreaOfEffectDamageDefence, 0.0),
+        stat_value(world, target_oid, Stat::AreaOfEffectDamageDefenceAdd, 0.0),
+    )
+}
+
+/// `(effected != effector) && effected.isAffected(EffectFlag.FACEOFF)`: the
+/// heals that refuse a gripped player someone else's healing.
+fn faced_off(world: &World, caster_oid: i32, target_oid: i32) -> bool {
+    caster_oid != target_oid
+        && world
+            .objects
+            .has_component::<crate::model::Player>(&target_oid)
+        && crate::game_loop::abnormal::flags_of(world, target_oid)
+            & crate::model::skill::effect_flag::FACEOFF
+            != 0
+}
+
 pub(crate) fn apply_skill_effects(
     world: &mut World,
     caster_oid: i32,
     target_oid: i32,
     skill: &Skill,
 ) {
+    apply_skill_effects_timed(world, caster_oid, target_oid, skill, None, false);
+}
+
+/// Java `Skill.applyEffects(effector, effected, instant, abnormalTime)`: as
+/// [`apply_skill_effects`], with the buff's duration (seconds) overridden when
+/// `abnormal_time` is positive (`BuffInfo.setAbnormalTime` ignores the rest).
+pub(crate) fn apply_skill_effects_timed(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+    abnormal_time: Option<i32>,
+    hide_start_message: bool,
+) {
+    // `applyEffects`' first gate: a `ResistSkill` on the effected drops the
+    // whole application.
+    if is_ignoring_skill_effects(world, target_oid, skill.id, skill.level) {
+        return;
+    }
     // Magic crit is rolled once per cast (Java rolls in each instant effect's
     // `instant()`; one roll covers the single instant effect skills have).
     let m_crit_rate = world
@@ -347,15 +478,31 @@ pub(crate) fn apply_skill_effects(
         .map(|c| c.m_crit_hit)
         .unwrap_or(0.0);
     let crit_roll = world.roll(1000);
-    // The bad-skill cap lifts from 200%o to 320%o once **both** sides are 78 or
-    // over, which the 80-level cap here makes reachable (Java's own level
-    // branch, `calcCrit`'s magic arm).
+    // `DEFENCE_MAGIC_CRITICAL_RATE`/`_ADD` are the **target's**, read only when
+    // the skill has a negative effect.
+    let (def_m_crit_rate, def_m_crit_add) =
+        crate::game_loop::combat::defence_magic_crit_rate(world, target_oid);
+    let cb = &world.cfg.class_balance;
+    let balance = crate::game_loop::combat::class_balance::playable_mul(
+        world,
+        caster_oid,
+        target_oid,
+        &cb.pvp_magical_skill_critical_chance,
+        &cb.pve_magical_skill_critical_chance,
+    );
     let mcrit = skill.magic_type == 1
         && formulas::magic::calc_magic_crit(
+            // `skill.getMagicCriticalRate()`, which every magic handler
+            // passes as `calcCrit`'s `baseRate`.
+            skill.magic_critical_rate,
             m_crit_rate,
             skill.is_bad(),
+            def_m_crit_rate,
+            def_m_crit_add,
             creature_level(world, caster_oid),
             creature_level(world, target_oid),
+            balance,
+            world.data.combat_caps.max_m_crit_rate,
             crit_roll,
         );
 
@@ -390,50 +537,34 @@ pub(crate) fn apply_skill_effects(
             None => HealCaster::Npc,
         }
     };
-    let (sps, bss) = if skill.magic_type != 1 {
-        (false, false)
-    } else if crate::game_loop::combat::is_npc_oid(caster_oid) {
-        // A **summon** charges Beast Spiritshots from its owner, the magic
-        // counterpart of the soulshot path. Spending is here rather than in the
-        // attack loop because a summon's magic shot is consumed by the *cast*,
-        // not by a swing. Blessed Beast Spiritshots do not exist on this dist,
-        // so only the ×2 tier is reachable.
+    // `skill.useSpiritShot() && effector.isChargedShot(…)`, as every magic
+    // effect reads it. The shot is spent once the whole skill has landed
+    // (`Skill.activateSkill`, see `charged::uncharge_skill_shots`).
+    use crate::game_loop::combat::charged;
+    use crate::model::ShotType;
+    let (sps, bss) = if skill.use_spirit_shot() {
         (
-            crate::game_loop::servitor::uncharge_spiritshot(world, caster_oid),
-            false,
+            charged::is_charged(world, caster_oid, ShotType::Spiritshots),
+            charged::is_charged(world, caster_oid, ShotType::BlessedSpiritshots),
         )
     } else {
-        world
-            .objects
-            .get_component::<crate::model::Player>(&caster_oid)
-            .map(|p| {
-                (
-                    p.is_charged_shot(crate::model::ShotType::Spiritshots),
-                    p.is_charged_shot(crate::model::ShotType::BlessedSpiritshots),
-                )
-            })
-            .unwrap_or((false, false))
+        (false, false)
     };
-    // Java: `bss ? 4 * shotsBonus : sps ? 2 * shotsBonus : 1` — the shotless
-    // arm takes no `SHOTS_BONUS`, so an enchanted weapon only pays while a
-    // spiritshot is actually charged (`ShotsBonusFinalizer`).
+    // `Stat.SHOTS_BONUS`, read once per cast: `calcMagicDam`, `calcManaDam`
+    // and `Heal` each fold it into their own spiritshot multiplier.
     let shots_bonus = crate::game_loop::combat::shots_bonus_of(world, caster_oid);
-    let magic_shots_bonus = if bss {
-        4.0 * shots_bonus
-    } else if sps {
-        2.0 * shots_bonus
-    } else {
-        1.0
-    };
 
-    // Soulshots (physical/thrown skills, Java `useSoulShot() == !isMagic`):
-    // charged flag read once for the ×2 physical-damage bonus; spent post-cast
-    // like spiritshots. Blessed soulshots don't exist in Interlude.
-    let ss = skill.magic_type != 1
-        && world
-            .objects
-            .get_component::<crate::model::Player>(&caster_oid)
-            .is_some_and(|p| p.is_charged_shot(crate::model::ShotType::Soulshots));
+    // `skill.useSoulShot()`, then the physical effects' order: the plain
+    // soulshot first, then the blessed one.
+    let ss = if !skill.use_soul_shot() {
+        formulas::physical::Soulshot::None
+    } else if charged::is_charged(world, caster_oid, ShotType::Soulshots) {
+        formulas::physical::Soulshot::Normal
+    } else if charged::is_charged(world, caster_oid, ShotType::BlessedSoulshots) {
+        formulas::physical::Soulshot::Blessed
+    } else {
+        formulas::physical::Soulshot::None
+    };
 
     let ctx = instant::CastCtx {
         caster_oid,
@@ -442,7 +573,7 @@ pub(crate) fn apply_skill_effects(
         ss,
         sps,
         bss,
-        magic_shots_bonus,
+        shots_bonus,
         heal_caster,
     };
 
@@ -456,6 +587,21 @@ pub(crate) fn apply_skill_effects(
         if is_damage_effect(effect) && skill_evasion_dodges(world, caster_oid, target_oid, skill) {
             continue;
         }
+        // `AdditionalPhysicalDamage.instant`: nothing from a sealed player,
+        // then the `chance` roll, then its `PhysicalDamage` core.
+        let effect = match effect {
+            SkillEffect::AdditionalPhysicalDamage { chance, damage } => {
+                let sealed = world
+                    .objects
+                    .has_component::<crate::model::Player>(&caster_oid)
+                    && has_any_abnormal(world, caster_oid, &["SEAL_OF_DAMAGE".to_string()]);
+                if sealed || world.roll(100) >= *chance {
+                    continue;
+                }
+                damage.as_ref()
+            }
+            _ => effect,
+        };
         match effect {
             // Pet food. Java branches on the *effected*: a pet's own bar is
             // filled through `servitor::apply_food_skill` (which targets the
@@ -485,18 +631,57 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::SummonCubic { cubic_id, cubic_level } => {
                 crate::game_loop::skills::cubic::summon_cubic(world, target_oid, *cubic_id, *cubic_level);
             }
-            SkillEffect::SummonNpc { npc_id, npc_count, despawn_delay } => {
-                summon_npc(world, target_oid, skill, *npc_id, *npc_count, *despawn_delay);
+            SkillEffect::SummonNpc { npc_id, npc_count, despawn_delay, options } => {
+                summon_npc(world, caster_oid, target_oid, skill, *npc_id, *npc_count, *despawn_delay, options);
             }
-            SkillEffect::MagicalAttack { power } => instant::magical_attack(world, &ctx, skill, *power),
-            SkillEffect::MagicalAttackRange { power, shield_def_percent } => {
+            SkillEffect::TeleportToSummon { summon_id, max_distance } => {
+                teleport_to_summon(world, caster_oid, target_oid, *summon_id, *max_distance);
+            }
+            SkillEffect::MagicalDamage {
+                power,
+                debuff_modifier,
+                races,
+                race_modifier,
+                abnormals,
+                abnormal_modifier,
+                repeat_count,
+                chance_to_repeat,
+            } => {
+                for i in 0..*repeat_count {
+                    if i > 0 && *chance_to_repeat > 0 && world.roll(100) >= *chance_to_repeat {
+                        break;
+                    }
+                    // `abnormalModifier`, before the debuff and race terms.
+                    let abnormal = if !abnormals.is_empty() && has_any_abnormal(world, target_oid, abnormals) {
+                        *abnormal_modifier
+                    } else {
+                        1.0
+                    };
+                    instant::magical_attack(world, &ctx, skill, *power, abnormal, *debuff_modifier, races, *race_modifier)
+                }
+            }
+            SkillEffect::MagicalSoulDamage { power } => instant::magical_soul_attack(world, &ctx, skill, *power),
+            SkillEffect::MagicalDamageByAbnormalSlot { power, abnormals } => {
+                if has_any_abnormal(world, target_oid, abnormals) {
+                    instant::magical_attack_by_abnormal_slot(world, &ctx, skill, *power);
+                }
+            }
+            SkillEffect::MagicalDamageByAbnormal { power } => {
+                instant::magical_attack_by_abnormal(world, &ctx, skill, *power);
+            }
+            SkillEffect::RealDamage { power, per } => {
+                damage::real_damage(world, caster_oid, target_oid, skill, *power, *per);
+            }
+            SkillEffect::MagicalDamageRange { power, shield_def_percent } => {
                 instant::magical_attack_range(world, &ctx, skill, *power, *shield_def_percent)
             }
             // The MP-restore family (`ManaHeal`, `ManaHealByLevel`,
             // `ManaHealPercent`, `Mp`) — see `control::mana_heal`/`restore_mp`.
+            SkillEffect::ManaHeal { .. } if faced_off(world, caster_oid, target_oid) => {}
             SkillEffect::ManaHeal { power } => {
                 mana_heal(world, caster_oid, target_oid, skill, *power, ManaHealKind::Flat);
             }
+            SkillEffect::ManaHealByLevel { .. } if faced_off(world, caster_oid, target_oid) => {}
             SkillEffect::ManaHealByLevel { power } => {
                 mana_heal(world, caster_oid, target_oid, skill, *power, ManaHealKind::ByLevel);
             }
@@ -562,29 +747,116 @@ pub(crate) fn apply_skill_effects(
                 randomize_hate(world, caster_oid, target_oid, skill, *chance);
             }
             // `KnockBack.instant` — the plain push, behind `calcSuccess`'s
-            // `Formulas.calcProbability(100, …)`. The knock-down form is not
+            // `Formulas.calcProbability(chance, …)`. The knock-down form is not
             // instant: it fires from `apply_continuous_effects` when the
             // skill lands.
-            SkillEffect::KnockBack { distance, knock_down, fly_type } => {
-                if !*knock_down && confuse_chance_passes(world, caster_oid, target_oid, skill, 100) {
-                    knock_back(world, caster_oid, target_oid, *distance, false, *fly_type);
+            SkillEffect::KnockBack { distance, knock_down, fly_type, timing, chance } => {
+                if !*knock_down && confuse_chance_passes(world, caster_oid, target_oid, skill, *chance) {
+                    knock_back(world, caster_oid, target_oid, *distance, false, *fly_type, *timing);
                 }
             }
             SkillEffect::Blink { angle, range, fly_type } => {
                 blink(world, target_oid, *angle, *range, *fly_type);
+            }
+            SkillEffect::PullBack { fly_type, timing } => {
+                if confuse_chance_passes(world, caster_oid, target_oid, skill, 100) {
+                    pull_back(world, caster_oid, target_oid, *fly_type, *timing);
+                }
+            }
+            SkillEffect::PullToTarget { fly_type, timing, radius } => {
+                if confuse_chance_passes(world, caster_oid, target_oid, skill, 100) {
+                    pull_to_target(world, caster_oid, target_oid, *radius, *fly_type, *timing);
+                }
+            }
+            // `SkillCaster.triggerCast(effector, effected, random pick)`.
+            SkillEffect::CallRandomSkill { skills } => {
+                let (id, level) = skills[world.roll(skills.len() as i32) as usize];
+                if let Some(called) = world.data.skill_data.get(id, level).cloned() {
+                    crate::game_loop::skills::cast::trigger_cast(world, caster_oid, target_oid, called);
+                }
             }
             // `MagicalAttackMp.instant()` — drain the target's **MP**, not HP.
             // Distinct from `MagicalAttack` in three ways: its own
             // `calcManaDam` formula (target max MP is a multiplier), a
             // per-skill `criticalLimit` cap on a crit, and its own
             // `calcSuccess` gate (`calcMagicAffected`).
-            SkillEffect::MagicalAttackMp { power, critical, critical_limit } => instant::magical_attack_mp(world, &ctx, skill, *power, *critical, *critical_limit),
-            SkillEffect::PhysicalAttack { power, p_atk_mod, p_def_mod, critical_chance, ignore_shield_defence }
-            // `PhysicalAttackHpLink` is the same formula with one extra
-            // multiplier at the end, so it shares this arm rather than
-            // duplicating forty lines of damage assembly.
-            | SkillEffect::PhysicalAttackHpLink { power, p_atk_mod, p_def_mod, critical_chance, ignore_shield_defence } => {
-                let hp_link = matches!(effect, SkillEffect::PhysicalAttackHpLink { .. });
+            SkillEffect::MagicalDamageMp { power, critical, critical_limit } => instant::magical_attack_mp(world, &ctx, skill, *power, *critical, *critical_limit),
+            SkillEffect::PhysicalDamage {
+                power,
+                p_atk_mod,
+                p_def_mod,
+                critical_chance,
+                ignore_shield_defence,
+                abnormals,
+                abnormal_damage_mod,
+                abnormal_power_mod,
+                races,
+                race_modifier,
+                repeat_count,
+                chance_to_repeat,
+            } => physical_attack(
+                world,
+                caster_oid,
+                target_oid,
+                skill,
+                ss,
+                *power,
+                *p_atk_mod,
+                *p_def_mod,
+                *critical_chance,
+                *ignore_shield_defence,
+                PhysicalSkill::Damage {
+                    abnormals,
+                    abnormal_damage_mod: *abnormal_damage_mod,
+                    abnormal_power_mod: *abnormal_power_mod,
+                    races,
+                    race_modifier: *race_modifier,
+                    repeat_count: *repeat_count,
+                    chance_to_repeat: *chance_to_repeat,
+                },
+            ),
+            SkillEffect::PhysicalDamageByTargets { damage, target_multiplier, max_target_multiplier } => {
+                if let SkillEffect::PhysicalDamage {
+                    power,
+                    p_atk_mod,
+                    p_def_mod,
+                    critical_chance,
+                    ignore_shield_defence,
+                    abnormals,
+                    abnormal_damage_mod,
+                    abnormal_power_mod,
+                    races,
+                    race_modifier,
+                    repeat_count,
+                    chance_to_repeat,
+                } = damage.as_ref()
+                {
+                    physical_attack(
+                        world,
+                        caster_oid,
+                        target_oid,
+                        skill,
+                        ss,
+                        *power,
+                        *p_atk_mod,
+                        *p_def_mod,
+                        *critical_chance,
+                        *ignore_shield_defence,
+                        PhysicalSkill::ByTargets {
+                            abnormals,
+                            abnormal_damage_mod: *abnormal_damage_mod,
+                            abnormal_power_mod: *abnormal_power_mod,
+                            races,
+                            race_modifier: *race_modifier,
+                            repeat_count: *repeat_count,
+                            chance_to_repeat: *chance_to_repeat,
+                            target_multiplier: *target_multiplier,
+                            max_target_multiplier: *max_target_multiplier,
+                        },
+                    );
+                }
+            }
+            SkillEffect::PhysicalDamageHpLink { power, p_atk_mod, p_def_mod, critical_chance, ignore_shield_defence } => {
                 physical_attack(
                     world,
                     caster_oid,
@@ -596,34 +868,77 @@ pub(crate) fn apply_skill_effects(
                     *p_def_mod,
                     *critical_chance,
                     *ignore_shield_defence,
-                    hp_link,
-                );
+                    PhysicalSkill::HpLink,
+                )
+            }
+            // `PhysicalSoulDamage.instant` — player casters only; the souls
+            // come out of the **charges** pool (light then shadow
+            // `min(maxConsume, getCharges())`), and a refused `decreaseCharges` reports the
+            // skill unusable and lands nothing.
+            SkillEffect::PhysicalSoulDamage { power, critical_chance, ignore_shield_defence } => {
+                if let Some(souls) = instant::spend_soul_charges(world, caster_oid, skill) {
+                    physical_attack(
+                        world,
+                        caster_oid,
+                        target_oid,
+                        skill,
+                        ss,
+                        *power,
+                        1.0,
+                        1.0,
+                        *critical_chance,
+                        *ignore_shield_defence,
+                        PhysicalSkill::Soul { souls },
+                    );
+                }
             }
             // `PolearmSingleTarget` is a pure stat toggle: `onStart` sets
             // `PHYSICAL_POLEARM_TARGET_SINGLE` as a **fixed** 1 and `onExit`
             // removes it. Both halves ride the buff lifecycle in
             // `apply_continuous_effects`, so the instant pass does nothing.
             SkillEffect::PolearmSingleTarget => {}
-            // `CallSkill.instant` — cast another skill outright, no cast time
-            // and no cost (`SkillCaster.triggerCast`'s shape). Java's
-            // self-reference guard is ported: a skill that calls itself at the
-            // same level returns rather than looping.
-            SkillEffect::CallSkill {
-                skill_id,
-                skill_level,
-                chance,
-            } => {
-                if *skill_id == skill.id && *skill_level == skill.level {
-                    continue;
-                }
-                if *chance < 100 && world.roll(100) > *chance {
-                    continue;
-                }
-                let Some(called) = skill_by_id(world, *skill_id, *skill_level)
-                else {
-                    continue;
-                };
-                apply_skill_effects(world, caster_oid, target_oid, &called);
+            // A player's own cast never gets here (`start_casting` swaps it);
+            // a `triggerCast` runs the instant directly.
+            SkillEffect::TriggerSkillByDualRange { .. } => {
+                triggers::dual_range(world, caster_oid, target_oid, skill, effect)
+            }
+            SkillEffect::ComboSkill { .. } => {
+                triggers::combo_skill(world, caster_oid, target_oid, skill, effect)
+            }
+            SkillEffect::TriggerSkill { .. } => {
+                triggers::trigger_skill(world, caster_oid, target_oid, skill, effect)
+            }
+            SkillEffect::TriggerSkillByTargetType { .. } => {
+                triggers::trigger_by_target_type(world, caster_oid, target_oid, effect)
+            }
+            SkillEffect::TriggerSkillWithDelay { .. } => {
+                triggers::trigger_with_delay(world, caster_oid, target_oid, effect)
+            }
+            SkillEffect::CallSkill { .. } => triggers::call_skill(world, caster_oid, target_oid, skill, effect),
+            // Listeners, found on the bearer when the damage comes.
+            SkillEffect::AbsorbDamage { .. }
+            | SkillEffect::ReduceDamage { .. }
+            | SkillEffect::CheatDeath { .. }
+            | SkillEffect::BlockSkill { .. }
+            | SkillEffect::ResistSkill { .. }
+            | SkillEffect::CallSkillOnEnemyDeath { .. } => {}
+            // `onStart`/`onExit` (the skill lock) and the periodic ticks —
+            // handled where the buff lands, ticks and expires.
+            SkillEffect::DisableSkill { .. }
+            | SkillEffect::Synergy { .. }
+            | SkillEffect::SkillTurningOverTime { .. }
+            | SkillEffect::Disarmor { .. }
+            | SkillEffect::Compelling
+            | SkillEffect::DamageEnabledByClass { .. } => {}
+            SkillEffect::ServitorShareSkills
+            | SkillEffect::Faceoff
+            | SkillEffect::CheapShot
+            | SkillEffect::BlockRush => {}
+            SkillEffect::AbnormalTimeChange { slots, time, debuff } => {
+                dispel::abnormal_time_change(world, target_oid, slots, *time, *debuff);
+            }
+            SkillEffect::CallSkillByEnemyRace { skills, skill_level } => {
+                triggers::call_skill_by_enemy_race(world, caster_oid, target_oid, skills, *skill_level);
             }
             // `NightStatModify` grants nothing at instant time; the buff's
             // stored modifiers are (re)written by `night_stats::refresh_one`,
@@ -660,7 +975,12 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::CallParty => {
                 call_party(world, caster_oid);
             }
-            SkillEffect::Blow { power, chance_boost, critical_chance, backstab } => instant::blow(world, &ctx, skill, *power, *chance_boost, *critical_chance, *backstab),
+            SkillEffect::Blow { power, chance_boost, critical_chance, backstab, abnormals, abnormal_power } => {
+                // `FatalBlow`: `power += abnormalPower` against a target
+                // carrying any of its abnormal types.
+                let power = if has_any_abnormal(world, target_oid, abnormals) { *power + *abnormal_power } else { *power };
+                instant::blow(world, &ctx, skill, power, *chance_boost, *critical_chance, *backstab)
+            }
             SkillEffect::Lethal { full_lethal, half_lethal } => instant::lethal(world, &ctx, skill, *full_lethal, *half_lethal),
             SkillEffect::HpDrain { power, percentage } => instant::hp_drain(world, &ctx, skill, *power, *percentage),
             // `CpHealPercent.instant` — a share of the target's **max CP**,
@@ -690,12 +1010,34 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::DeathLink { power } => instant::death_link(world, &ctx, skill, *power),
             SkillEffect::CpHealPercent { power } => instant::cp_heal_percent(world, &ctx, *power),
             SkillEffect::HpByLevel { power } => hp_by_level(world, caster_oid, *power),
+            SkillEffect::Heal { .. } if faced_off(world, caster_oid, target_oid) => {}
             SkillEffect::Heal { power } => instant::heal(world, &ctx, skill, *power),
+            SkillEffect::HpCpHeal { .. } if faced_off(world, caster_oid, target_oid) => {}
+            SkillEffect::HpCpHeal { power } => instant::hp_cp_heal(world, &ctx, skill, *power),
+            SkillEffect::ModifyVital { mode, hp, mp, cp } => {
+                vitals::modify_vital(world, target_oid, *mode, *hp, *mp, *cp)
+            }
+            SkillEffect::TransferHate { chance } => {
+                aggro::transfer_hate(world, caster_oid, target_oid, skill, *chance)
+            }
+            SkillEffect::ExceedingPhysicalAttackSpeed { percent } => {
+                support::exceeding_attack_speed(world, caster_oid, false, *percent)
+            }
+            SkillEffect::ExceedingMagicalAttackSpeed { percent } => {
+                support::exceeding_attack_speed(world, caster_oid, true, *percent)
+            }
+            SkillEffect::ConvertItem => crate::game_loop::items::convert_weapon(world, target_oid),
+            SkillEffect::BlinkSwap => summoning::blink_swap(world, caster_oid, target_oid),
             SkillEffect::HealPercent { power } => instant::heal_percent(world, &ctx, skill, *power),
             SkillEffect::FocusMomentum { amount, max_charges } => {
-                focus_momentum(world, target_oid, *amount, *max_charges);
+                focus_momentum(world, target_oid, skill, *amount, *max_charges);
             }
-            SkillEffect::EnergyAttack { power, critical_chance, p_def_mod, charge_consume, ignore_shield_defence } => instant::energy_attack(world, &ctx, skill, *power, *critical_chance, *p_def_mod, *charge_consume, *ignore_shield_defence),
+            SkillEffect::FocusMaxMomentum => focus_max_momentum(world, target_oid),
+            SkillEffect::FocusSouls { charge, kind } => souls::focus_souls(world, target_oid, *charge, *kind),
+            SkillEffect::ModifyClassPoints { pool, amount, max } => {
+                crate::game_loop::character::class_points::modify(world, target_oid, *pool, *amount, *max);
+            }
+            SkillEffect::EnergyDamage { power, critical_chance, p_def_mod, charge_consume, ignore_shield_defence } => instant::energy_attack(world, &ctx, skill, *power, *critical_chance, *p_def_mod, *charge_consume, *ignore_shield_defence),
             SkillEffect::GiveItem { item_id, item_count, item_enchant_level } => {
                 give_item(world, target_oid, *item_id, *item_count, *item_enchant_level);
             }
@@ -703,6 +1045,49 @@ pub(crate) fn apply_skill_effects(
                 give_item_random(world, target_oid, groups);
             }
             SkillEffect::GiveSp { sp } => give_sp(world, caster_oid, target_oid, *sp),
+            SkillEffect::GiveExpAndSp { xp, sp } => {
+                give_exp_and_sp(world, caster_oid, target_oid, *xp, *sp);
+            }
+            SkillEffect::GiveXp { xp, level, percentage } => {
+                give_xp(world, caster_oid, target_oid, *xp, *level, *percentage);
+            }
+            SkillEffect::GivePetXp { xp } => give_pet_xp(world, caster_oid, target_oid, *xp),
+            SkillEffect::GiveClanReputation { reputation } => {
+                give_clan_reputation(world, caster_oid, target_oid, *reputation);
+            }
+            SkillEffect::PkCount { amount } => pk_count(world, target_oid, *amount),
+            SkillEffect::VitalityPointUp { value } => vitality_point_up(world, target_oid, *value),
+            SkillEffect::SayhaGraceSupport => sayha_grace_support(world, target_oid),
+            SkillEffect::ResetInstanceEntry { instance_ids } => {
+                reset_instance_entry(world, caster_oid, instance_ids);
+            }
+            SkillEffect::ModifyMagicLampPoints { amount } => {
+                crate::game_loop::character::magic_lamp::modify_points(world, target_oid, *amount);
+            }
+            SkillEffect::VipUp { amount } => {
+                if world.objects.get_component::<crate::model::Player>(&target_oid).is_some() {
+                    crate::game_loop::character::vip::update_points(world, target_oid, *amount);
+                }
+            }
+            SkillEffect::ModifyCraftPoints { amount } => {
+                crate::game_loop::character::random_craft::add_craft_points(world, target_oid, *amount);
+            }
+            // `AddHuntingTime.instant`: a refused charge gives the stone back
+            // (`item.getId()` — every carrier consumes its own stone, so the
+            // skill's consume id stands in for it).
+            SkillEffect::AddHuntingTime { zone_id, time } => {
+                if world.objects.has_component::<crate::model::Player>(&target_oid)
+                    && world.data.timed_hunting_zones.get(*zone_id).is_some()
+                    && !crate::game_loop::space::timed_hunting::add_time(world, target_oid, *zone_id, *time)
+                {
+                    if let Some(changes) = crate::game_loop::character::inventory::add_inventory_item_changes(world, target_oid, skill.item_consume_id, 1) {
+                        crate::game_loop::character::inventory::send_inventory_update(world, target_oid, changes);
+                    }
+                    if let Some(cid) = crate::game_loop::helpers::client_for_player(world, target_oid) {
+                        crate::game_loop::helpers::send_message(world, cid, "You cannot exceed the time zone limit.");
+                    }
+                }
+            }
             // The appearance potions: one field, then `broadcastUserInfo`.
             SkillEffect::ChangeAppearance { part, value } => {
                 change_appearance(world, target_oid, *part, *value);
@@ -725,12 +1110,19 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::TeleportToTarget => {
                 teleport_to_target(world, caster_oid, target_oid);
             }
+            SkillEffect::TeleportToTeleportLocation => {
+                crate::game_loop::space::teleport_list::teleport_to_teleport_location(
+                    world, caster_oid,
+                );
+            }
             // `Escape.instant()` → `teleToLocation(TeleportWhereType)`. Players
-            // only — nothing else carries the effect.
+            // only — nothing else carries the effect. `canStart` refuses a
+            // prisoner.
             SkillEffect::Escape { dest } => {
                 if world
                     .objects
                     .has_component::<crate::model::Player>(&target_oid)
+                    && !crate::game_loop::character::prison::is_prisoner(world, target_oid)
                 {
                     escape_to(world, target_oid, *dest);
                 }
@@ -755,7 +1147,9 @@ pub(crate) fn apply_skill_effects(
             // Java also folds in `ADDITIONAL_POTION_HP` when the effect came
             // from a potion or elixir item; no skill on this dist grants that
             // stat, so the term is 1:1 with 0 and is not modelled.
-            SkillEffect::Hp { amount, percent } => instant::hp(world, &ctx, *amount, *percent),
+            SkillEffect::Hp { amount, percent } => {
+                instant::hp(world, &ctx, skill, *amount, *percent)
+            }
             SkillEffect::CallPc { item_id, item_count } => {
                 call_pc_player(world, caster_oid, target_oid, *item_id, *item_count);
                 call_pc(world, caster_oid, target_oid, skill);
@@ -773,6 +1167,15 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::TakeCastle { side } => {
                 crate::game_loop::siege::engrave(world, caster_oid, target_oid, *side);
             }
+            SkillEffect::TakeCastleStart => {
+                crate::game_loop::siege::take_castle_start(world, caster_oid, target_oid, skill.id);
+            }
+            SkillEffect::TakeFortStart => {
+                crate::game_loop::siege::fort_capture::take_fort_start(world, caster_oid);
+            }
+            SkillEffect::TakeFort => {
+                crate::game_loop::siege::fort_capture::take_fort(world, caster_oid);
+            }
             SkillEffect::OpenRecipeBook { dwarven } => {
                 open_recipe_book(world, caster_oid, *dwarven);
             }
@@ -781,6 +1184,74 @@ pub(crate) fn apply_skill_effects(
             }
             SkillEffect::Sweeper => {
                 apply_sweeper(world, caster_oid, target_oid);
+            }
+            SkillEffect::Plunder => {
+                gathering::apply_plunder(world, caster_oid, target_oid, skill);
+            }
+            SkillEffect::SummonShadow { npc_id, despawn_delay } => {
+                crate::game_loop::skills::shadow::summon_shadow(
+                    world,
+                    caster_oid,
+                    target_oid,
+                    *npc_id,
+                    *despawn_delay,
+                );
+            }
+            SkillEffect::ShadowBlast { skill_id, skill_level } => {
+                crate::game_loop::skills::shadow::shadow_blast(world, caster_oid, *skill_id, *skill_level);
+            }
+            SkillEffect::SummonGuardian {
+                npc_id,
+                npc_count,
+                despawn_delay,
+                single_instance,
+            } => crate::game_loop::skills::guardian::summon_guardian(
+                world,
+                caster_oid,
+                target_oid,
+                *npc_id,
+                *npc_count,
+                *despawn_delay,
+                *single_instance,
+            ),
+            // Ended with its buff (`ticks`).
+            SkillEffect::UnsummonGuardiansOnExit => {}
+            // `canStart`: a player; then `calcProbability(chance)`.
+            SkillEffect::DisarmShield { chance } => {
+                if world.objects.has_component::<crate::model::Player>(&target_oid)
+                    && control::confuse_chance_passes(world, caster_oid, target_oid, skill, *chance)
+                {
+                    crate::game_loop::items::disarm_shield(world, target_oid);
+                }
+            }
+            SkillEffect::HairAccessorySet => {
+                crate::game_loop::character::player_info::toggle_hair_accessory(
+                    world, caster_oid, target_oid,
+                );
+            }
+            // Continuous (`continuous`, `ticks`).
+            SkillEffect::Disarm | SkillEffect::CpHealOverTime { .. } => {}
+            // Listeners: found on the bearer when the event comes
+            // (`fire_assist_owner_cast`, `fire_assist_owner_attack`).
+            SkillEffect::AssistOwnerCast { .. } | SkillEffect::AssistOwnerAttack { .. } => {}
+            SkillEffect::UnsummonCubic { cubic_id } => {
+                crate::game_loop::skills::cubic::unsummon_cubic(world, caster_oid, *cubic_id);
+            }
+            SkillEffect::SummonAgathion { npc_id } => {
+                crate::game_loop::skills::cubic::summon_agathion(world, target_oid, *npc_id);
+            }
+            SkillEffect::UnsummonAgathion => {
+                crate::game_loop::skills::cubic::unsummon_agathion(world, caster_oid);
+            }
+            SkillEffect::Ride { npc_id } => {
+                // `if (!effected.isPlayer()) return; mount(_npcId, 0, false)`;
+                // the mount type is `MountType.findByNpcId`, NONE for an id
+                // in no mount category.
+                if world.objects.has_component::<crate::model::Player>(&target_oid) {
+                    let mount_type =
+                        crate::game_loop::admin::mounts::mount_type_of(world, *npc_id).unwrap_or(0);
+                    crate::game_loop::admin::mounts::mount(world, target_oid, *npc_id, mount_type, false);
+                }
             }
             SkillEffect::Sow => {
                 apply_sow(world, caster_oid, target_oid);
@@ -795,19 +1266,38 @@ pub(crate) fn apply_skill_effects(
             // Java puts it in `onStart`, which only runs once the effect is
             // added to the effect list — i.e. only if the debuff landed. It is
             // applied after `apply_continuous_effects` reports that, below.
-            SkillEffect::DamOverTime { .. } => {}
+            SkillEffect::DamOverTime { .. } | SkillEffect::DamOverTimePercent { .. } => {}
             SkillEffect::DispelBySlotMyself { dispel } => {
                 dispel_by_slot_myself(world, target_oid, dispel);
             }
-            SkillEffect::DispelAll => dispel_all(world, target_oid),
+            SkillEffect::DispelAll => dispel::dispel_all_effect(world, caster_oid, target_oid),
+            SkillEffect::DispelBySkillId { skill_id, rate } => {
+                dispel_by_skill_id(world, caster_oid, target_oid, *skill_id, *rate);
+            }
+            SkillEffect::ReuseSkillById { skill_id, amount } => {
+                crate::game_loop::skills::cast::reuse_skill_by_id(world, caster_oid, *skill_id, *amount);
+            }
+            SkillEffect::Detection => control::detection(world, caster_oid, target_oid),
+            // Started and ended with its buff (`continuous`, `ticks`).
+            SkillEffect::Hide => {}
+            // Unwrapped to its `PhysicalDamage` above the match.
+            SkillEffect::AdditionalPhysicalDamage { .. } => {}
+            // Pumped from the owner's buff by each summon's recompute
+            // (`servitor::ability_change_pump`).
+            SkillEffect::ServitorShare { .. } => {}
             // `Grow` is a continuous-only pair of hooks (onStart/onExit);
             // both live on the buff apply/expire path, so the instant
             // dispatch has nothing to do for it.
             SkillEffect::Grow => {}
             SkillEffect::DispelBySlot { dispel } => instant::dispel_by_slot(world, &ctx, skill, dispel),
-            SkillEffect::DispelBySlotProbability { dispel, rate } => instant::dispel_by_slot_probability(world, &ctx, skill, dispel, *rate),
+            SkillEffect::DispelBySlotProbability { dispel, rate } => {
+                dispel::dispel_by_slot_probability(world, caster_oid, target_oid, dispel, *rate);
+            }
             SkillEffect::DispelByCategory { slot, rate, max } => {
-                dispel_by_category(world, target_oid, skill, slot, *rate, *max);
+                dispel_by_category(world, caster_oid, target_oid, skill, slot, *rate, *max);
+            }
+            SkillEffect::StealAbnormal { slot, rate, max } => {
+                dispel::steal_abnormal(world, caster_oid, target_oid, skill, slot, *rate, *max);
             }
             // The bot-report punishments (`BotReportTable.handleReport` casts
             // these on the reported character). Each is a Java `onStart` that
@@ -837,6 +1327,13 @@ pub(crate) fn apply_skill_effects(
                 crate::game_loop::combat::pvp::update_pvp_flag(world, target_oid, 1);
             }
             SkillEffect::StatModifier(_) => {} // collected below
+            // `AbnormalShield.onStart`: `setAbnormalShieldBlocks(times)`.
+            SkillEffect::AbnormalShield { times } => {
+                world.objects.add_components(
+                    &target_oid,
+                    crate::model::components::player::AbnormalShieldBlocks(*times),
+                );
+            }
             // Blessing of Protection: no instant action — it lands purely as
             // the timed `PK_PROTECT` abnormal handled by the buff path below
             // (kept off the empty-`buff_effects` bail via `has_protection`);
@@ -869,25 +1366,34 @@ pub(crate) fn apply_skill_effects(
             | SkillEffect::Passive
             | SkillEffect::Untargetable
             | SkillEffect::DisableTargeting
-            | SkillEffect::PhysicalAttackMute
+            | SkillEffect::PhysicalDamageMute
             | SkillEffect::BlockResurrection
             | SkillEffect::BlockEscape
-            | SkillEffect::AbnormalShield
             // `BlockMove`: the whole mechanic is the `IMMOBILIZED` flag the
             // movement gate reads.
             | SkillEffect::BlockMove
             // `ReflectSkill` is a `pump` — a passive stat contribution folded
             // into `StatModifiers` below, nothing to do at application time.
             | SkillEffect::ReflectSkill { .. }
-            // A chance-on-hit trigger does nothing when the *carrying* skill is
-            // applied; the attack path reads it off the attacker's skill book
-            // (`fire_attack_triggers`).
-            | SkillEffect::TriggerSkillByAttack { .. }
-            // Same for the two other trigger shapes: the damage path
-            // (`fire_damage_received_triggers`) and the cast path
-            // (`fire_magic_type_triggers`) read them off the bearer's book.
-            | SkillEffect::TriggerSkillByDamage { .. }
+            // The trigger shapes do nothing when the *carrying* skill is
+            // applied: the damage events (`fire_damage_dealt_triggers`,
+            // `fire_damage_received_triggers`) and the cast path
+            // (`fire_magic_type_triggers`) find them on the bearer's live
+            // buffs and passives.
+            | SkillEffect::TriggerSkillByDamageDealt { .. }
+            | SkillEffect::TriggerSkillByDamageReceived { .. }
             | SkillEffect::TriggerSkillByMagicType { .. }
+            | SkillEffect::TriggerSkillBySkill { .. }
+            | SkillEffect::TriggerSkillBySkillDamage { .. }
+            | SkillEffect::TriggerSkillByKill { .. }
+            | SkillEffect::TriggerSkillByAvoid { .. }
+            | SkillEffect::TriggerSkillByHpPercent { .. }
+            | SkillEffect::TriggerSkillByStat { .. }
+            | SkillEffect::TriggerSkillByCombatPower { .. }
+            | SkillEffect::TriggerSkillByMaxHp { .. }
+            // Summed by `game_loop::character::combat_power` off the started
+            // skills.
+            | SkillEffect::CombatPower { .. }
             // Noblesse Blessing: nothing at application time either — the death
             // path reads its `NOBLESS_BLESSING` flag off the landed buff.
             | SkillEffect::NoblesseBless
@@ -933,6 +1439,20 @@ pub(crate) fn apply_skill_effects(
                 skill_turning(world, caster_oid, target_oid, skill, *chance, *static_chance);
             }
             SkillEffect::TargetMe => target_me(world, caster_oid, target_oid, skill, None),
+            // `TransferDamageToPlayer.onStart`: a playable under a player's
+            // buff starts sending its share to that player.
+            SkillEffect::TransferDamageToPlayer => {
+                if crate::game_loop::helpers::is_playable(world, target_oid)
+                    && world
+                        .objects
+                        .has_component::<crate::model::Player>(&caster_oid)
+                {
+                    world.objects.add_components(
+                        &target_oid,
+                        crate::model::components::combat::TransferDamageTo(caster_oid),
+                    );
+                }
+            }
             SkillEffect::TargetMeProbability { chance } => {
                 target_me(world, caster_oid, target_oid, skill, Some(*chance));
             }
@@ -953,7 +1473,12 @@ pub(crate) fn apply_skill_effects(
                 delete_hate_of_me(world, caster_oid, target_oid, skill, *chance);
             }
             // Periodic effects do nothing on application; their work happens on
-            // the tick chain armed by `schedule_dam_over_time`.
+            // the tick chain armed by `schedule_dam_over_time` (`GetMomentum`:
+            // `schedule_get_momentum`).
+            SkillEffect::GetMomentum { .. } => {}
+            // `SoulEating`'s listener is read off the skill book by
+            // `souls::on_exp_gained`; its `maxSouls` pump is a sibling stat.
+            SkillEffect::SoulEating { .. } => {}
             SkillEffect::HealOverTime { .. } | SkillEffect::ManaDamOverTime { .. } | SkillEffect::ManaHealOverTime { .. } | SkillEffect::MpConsumePerLevel { .. } | SkillEffect::CallSkillOnActionTime { .. } => {}
             // `Relax.onStart` — the toggle seats its holder. Java calls
             // `sitDown(false)`: the un-toggleable form, so the player cannot
@@ -1007,34 +1532,30 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::MagicMpCost { .. }
             | SkillEffect::Reuse { .. }
             | SkillEffect::DamageShield { .. } => {}
+            // `ReplaceSkillBySkill.onStart`; a passive carrier goes through
+            // the pump in `recompute_conditioned_passives` instead.
+            SkillEffect::ReplaceSkillBySkill { .. } => {
+                if skill.operate_type != crate::model::skill::target::OperateType::Passive {
+                    crate::game_loop::skills::replace::start(world, target_oid, effect);
+                }
+            }
         }
     }
 
-    // Spend the spiritshot now that every effect has been applied (Java
-    // `Skill`: `unchargeShot(isChargedShot(BLESSED_SPIRITSHOTS) ? BLESSED : SPIRITSHOTS)`).
-    if skill.magic_type == 1 && (sps || bss) {
-        let shot = if bss {
-            crate::model::ShotType::BlessedSpiritshots
-        } else {
-            crate::model::ShotType::Spiritshots
-        };
-        if let Some(p) = world
-            .objects
-            .get_component_mut::<crate::model::Player>(&caster_oid)
-        {
-            p.uncharge_shot(shot);
-        }
-    }
-    // Spend the soulshot on a physical/thrown skill (Java `unchargeShot(SOULSHOTS)`).
-    if ss
-        && let Some(p) = world
-            .objects
-            .get_component_mut::<crate::model::Player>(&caster_oid)
+    // Java `addContinuousEffects = isToggle || (isContinuous && ..)`: a passive
+    // (`P`) skill is neither, so applying one leaves no buff behind.
+    // `FirstLoginBuffs` applying Might (`P` in Essence) changes nothing.
+    let adds_continuous = skill.operate_type != crate::model::skill::target::OperateType::Passive;
+    if adds_continuous
+        && apply_continuous_effects(
+            world,
+            caster_oid,
+            target_oid,
+            skill,
+            abnormal_time,
+            hide_start_message,
+        )
     {
-        p.uncharge_shot(crate::model::ShotType::Soulshots);
-    }
-
-    if apply_continuous_effects(world, caster_oid, target_oid, skill, None) {
         dam_over_time_crit_burst(world, caster_oid, target_oid, skill, mcrit);
         share_with_servitor(world, caster_oid, target_oid, skill);
     }
@@ -1091,103 +1612,46 @@ fn set_skill(world: &mut World, player_oid: i32, skill_id: i32, skill_level: i32
     refresh_skill_list(world, player_oid);
 }
 
-/// `MapRegionManager.getTeleToLocation(player, where)` for the destinations
-/// [`SkillEffect::Escape`] can name.
-///
-/// The structure is Java's, and the important part of it is that the residence
-/// branches **fall through**: `getTeleToLocation` only returns early when it
-/// resolves a residence, so a Scroll of Escape: Castle used by a clanless
-/// player is not a wasted scroll — it is a town escape. Only the *blessed*
-/// scrolls refuse, and they refuse in their `OpHome` condition before the
-/// effect ever runs.
+/// `Escape.instant`: in Essence's Training Zone (instance template 228)
+/// back to the instance's enter location, else
+/// `teleToLocation(escapeType, null)`, `getTeleToLocation` with the random
+/// offset. The residence branches fall through to the town, so a Scroll of
+/// Escape: Castle used by a clanless player is a town escape. Only the
+/// blessed scrolls refuse, in their `OpHome` condition.
 fn escape_to(world: &mut World, player_oid: i32, dest: crate::model::skill::effects::EscapeDest) {
+    use crate::data::instance_data::EnterType;
+    use crate::game_loop::space::map_region::{TeleportWhereType, tele_to_location};
     use crate::model::skill::effects::EscapeDest;
 
-    if let Some((x, y, z)) = match dest {
-        EscapeDest::Town => None,
-        EscapeDest::ClanHall => clan_hall_escape(world, player_oid),
-        EscapeDest::Castle => castle_escape(world, player_oid),
-    } {
-        crate::game_loop::death::teleport_player(world, player_oid, x, y, z);
-        return;
-    }
-
-    // `TeleportWhereType.TOWN`: the enclosing map region's respawn, a random
-    // point when `RandomRespawnInTownEnabled`.
-    // The position check is `teleport_to_town`'s too, but bailing here keeps a
-    // positionless caster from consuming a roll off the world RNG.
-    if maybe_position(world, player_oid).is_none() {
-        return;
-    }
-    let pick = if world.cfg.character.random_respawn_in_town {
-        world.roll(64) as usize
-    } else {
-        0
-    };
-    crate::game_loop::death::teleport_to_town(world, player_oid, pick);
-}
-
-/// `ClanHallData.getClanHallByClan(clan).getOwnerLocation()` — the hall's
-/// `<ownerRestartPoint>`. `None` (→ town) when the player has no clan or the
-/// clan holds no hall.
-fn clan_hall_escape(world: &World, player_oid: i32) -> Option<(i32, i32, i32)> {
-    let clan_id = world
-        .objects
-        .get_component::<crate::model::Player>(&player_oid)?
-        .clan_id;
-    if clan_id == 0 {
-        return None;
-    }
-    world
-        .clan_halls
-        .values()
-        .find(|h| h.owner_id == clan_id)
-        .map(|h| h.owner_restart)
-}
-
-/// `CastleManager.getCastleByOwner(clan)`, falling back to "standing on the
-/// ground of a castle my clan is *defending* in a live siege" — Java accepts
-/// both. The point itself is the residence zone's `getSpawnLoc()`, or
-/// `getChaoticSpawnLoc()` for a player with negative reputation.
-fn castle_escape(world: &mut World, player_oid: i32) -> Option<(i32, i32, i32)> {
-    use crate::model::siege::SiegeClanType;
-
-    let (clan_id, reputation) = world
-        .objects
-        .get_component::<crate::model::Player>(&player_oid)
-        .map(|p| (p.clan_id, p.reputation))?;
-    if clan_id == 0 {
-        return None;
-    }
-    let owned = world
-        .clans
-        .get(&clan_id)
-        .map(|c| c.castle_id)
-        .filter(|id| *id > 0);
-    let castle_id = match owned {
-        Some(id) => id,
-        None => {
-            // Not the owner: only a defender standing on castle ground during
-            // a live siege qualifies.
-            let pos = world
-                .objects
-                .get_component::<crate::model::components::space::Position>(&player_oid)?;
-            let id = world.data.zone_data.siege_castle_at(pos.x, pos.y, pos.z)?;
-            let siege = world.sieges.get(&id)?;
-            let defending = siege.in_progress
-                && siege.clans.iter().any(|c| {
-                    c.clan_id == clan_id
-                        && matches!(c.kind, SiegeClanType::Owner | SiegeClanType::Defender)
-                });
-            defending.then_some(id)?
+    let instance_id = crate::game_loop::helpers::instance_of(world, player_oid);
+    let template = world
+        .instances
+        .get(instance_id)
+        .and_then(|i| world.data.instance_templates.get(i.template_id))
+        .filter(|t| t.id == 228)
+        .map(|t| (t.enter_type, t.enter_locations.clone()));
+    if let Some((enter_type, locations)) = template {
+        let loc = match enter_type {
+            EnterType::Fixed => locations.first().copied(),
+            EnterType::Random => {
+                let n = locations.len() as i32;
+                (n > 0).then(|| locations[world.roll(n) as usize])
+            }
+            EnterType::None => None,
+        };
+        if let Some((x, y, z)) = loc {
+            crate::game_loop::death::teleport_player(world, player_oid, x, y, z);
         }
+        return;
+    }
+    let where_ = match dest {
+        EscapeDest::Town => TeleportWhereType::Town,
+        EscapeDest::ClanHall => TeleportWhereType::ClanHall,
+        EscapeDest::Castle => TeleportWhereType::Castle,
     };
-    let pick = world.roll(64) as usize;
-    world
-        .data
-        .castle_restart_points
-        .get(&castle_id)?
-        .pick(reputation < 0, pick)
+    if let Some((x, y, z)) = tele_to_location(world, player_oid, where_) {
+        crate::game_loop::death::teleport_player_scattered(world, player_oid, x, y, z);
+    }
 }
 
 /// The recursion terminates: the servitor is an NPC, so the re-applied cast
@@ -1260,18 +1724,20 @@ fn dam_over_time_crit_burst(
             }
         }
         if damage > 0.0 {
-            let caster_name = player_name_or_empty(world, caster_oid);
             apply_skill_damage(
                 world,
                 caster_oid,
                 target_oid,
                 SkillHit {
                     damage,
+                    physical: skill.magic_type == 0,
                     crit: true,
                     is_magic: true,
-                    caster_name: &caster_name,
                     over_hit: skill.over_hit,
                     skill_id: skill.id,
+                    skill_level: skill.level,
+                    skill_sub_level: skill.sub_level,
+                    cast_range: skill.cast_range,
                     ..Default::default()
                 },
             );

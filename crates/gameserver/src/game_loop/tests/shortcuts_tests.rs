@@ -1,9 +1,9 @@
 use super::*;
 use crate::game_loop::client::shortcuts;
 
-/// Registering a skill shortcut echoes `ShortCutRegister` + a `SkillList`
-/// re-send (Java's quirk) and persists; deleting it re-sends the whole
-/// (now empty) `ShortCutInit` and deletes the row.
+/// Registering a skill shortcut echoes `ShortCutRegister`, its
+/// `ExActivateAutoShortcut` and a `SkillList` re-send (Java's quirk);
+/// deleting it is silent, as Essence's `deleteShortcut` is.
 #[test]
 fn register_and_delete_shortcut_round_trip() {
     let (mut world, _db_tx, mut db_rx, _link) = test_world();
@@ -11,14 +11,18 @@ fn register_and_delete_shortcut_round_trip() {
 
     shortcuts::handle_request_short_cut_reg(&mut world, 1, &shortcut_reg_body(2, 13, 1177, 1));
     let packets = drain(&mut rx);
-    assert_eq!(packets.len(), 2);
+    assert_eq!(packets.len(), 3);
     assert_eq!(packets[0][0], server_packets::opcodes::SHORT_CUT_REGISTER);
     assert_eq!(
         i32::from_le_bytes([packets[0][1], packets[0][2], packets[0][3], packets[0][4]]),
         2,
         "SKILL type"
     );
-    assert_eq!(packets[1][0], 0x5F, "SkillList re-send");
+    assert!(is_ex(
+        &packets[1],
+        server_packets::opcodes::EX_ACTIVATE_AUTO_SHORTCUT
+    ));
+    assert_eq!(packets[2][0], 0x5F, "SkillList re-send");
     let scs = player_shortcuts(&world, 3001);
     assert_eq!(scs.len(), 1);
     assert_eq!(
@@ -37,14 +41,7 @@ fn register_and_delete_shortcut_round_trip() {
         w.write_i32(13);
         w.into_bytes()
     });
-    let packets = drain(&mut rx);
-    assert_eq!(packets.len(), 1);
-    assert_eq!(packets[0][0], server_packets::opcodes::SHORT_CUT_INIT);
-    assert_eq!(
-        i32::from_le_bytes([packets[0][1], packets[0][2], packets[0][3], packets[0][4]]),
-        0,
-        "panel now empty"
-    );
+    assert!(drain(&mut rx).is_empty(), "no answer");
     assert!(player_shortcuts(&world, 3001).is_empty());
     assert!(
         drain_db(&mut db_rx).is_empty(),
@@ -53,8 +50,9 @@ fn register_and_delete_shortcut_round_trip() {
 }
 
 /// An ITEM shortcut referencing an object id not in the inventory isn't
-/// stored or persisted — but the `ShortCutRegister` echo and `SkillList`
-/// still go out, exactly like Java's unconditional replies.
+/// stored or persisted — but the `ShortCutRegister` echo, its
+/// `ExActivateAutoShortcut` and `SkillList` still go out, exactly like Java's
+/// unconditional replies.
 #[test]
 fn item_shortcut_without_item_not_stored_but_echoed() {
     let (mut world, _db_tx, mut db_rx, _link) = test_world();
@@ -62,7 +60,7 @@ fn item_shortcut_without_item_not_stored_but_echoed() {
 
     shortcuts::handle_request_short_cut_reg(&mut world, 1, &shortcut_reg_body(1, 0, 999_999, 0));
     let packets = drain(&mut rx);
-    assert_eq!(packets.len(), 2);
+    assert_eq!(packets.len(), 3);
     assert_eq!(packets[0][0], server_packets::opcodes::SHORT_CUT_REGISTER);
     assert!(player_shortcuts(&world, 3001).is_empty(), "not stored");
     assert!(drain_db(&mut db_rx).is_empty(), "not persisted");
@@ -246,14 +244,9 @@ fn delete_macro_cascades_panel_slots() {
         "macro slot cascade-deleted"
     );
     let packets = drain(&mut rx);
-    assert_eq!(packets.len(), 2);
-    assert_eq!(
-        packets[0][0],
-        server_packets::opcodes::SHORT_CUT_INIT,
-        "cascade re-sends the panel"
-    );
-    assert_eq!(packets[1][0], server_packets::opcodes::MACRO_LIST);
-    assert_eq!(packets[1][1], 0, "DELETE");
+    assert_eq!(packets.len(), 1, "the cascade is silent");
+    assert_eq!(packets[0][0], server_packets::opcodes::MACRO_LIST);
+    assert_eq!(packets[0][1], 0, "DELETE");
     // Memory-first: the macro removal + shortcut cascade are in-memory (asserted
     // above); nothing is written per action.
     assert!(
@@ -317,6 +310,7 @@ fn from_char_restores_and_prunes_shortcuts() {
         level: 1,
         character_type: 1,
         shared_reuse_group: -1,
+        auto_use: false,
     };
     chr.shortcuts = vec![
         sc(0, ShortcutType::Item, 500),
@@ -370,6 +364,7 @@ fn enter_world_sends_macros_and_shortcut_panel() {
         level: 0,
         character_type: 1,
         shared_reuse_group: -1,
+        auto_use: false,
     }];
     chr.macros = vec![Macro {
         id: 1000,
@@ -386,7 +381,7 @@ fn enter_world_sends_macros_and_shortcut_panel() {
         .clients
         .insert(1, ClientSession::Entering(Box::new(s)));
 
-    handle_enter_world(&mut world, 1);
+    handle_enter_world(&mut world, 1, &[]);
     let packets = drain(&mut rx);
     let pos = |op: u8| {
         packets
@@ -407,4 +402,36 @@ fn enter_world_sends_macros_and_shortcut_panel() {
     );
     let m_pkt = &packets[macro_pos];
     assert_eq!(m_pkt[6], 1, "one macro in the LIST burst");
+}
+
+/// `RequestMakeMacro`: a second macro with an existing name (any case) and a
+/// different id is refused with "Enter the name of the macro".
+#[test]
+fn a_macro_name_already_in_use_is_refused() {
+    let (mut world, _db_tx, _db_rx, _link) = test_world();
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    shortcuts::handle_request_make_macro(
+        &mut world,
+        1,
+        &make_macro_body(0, "Buff", "d", &[(1, 1177, 1, "")]),
+    );
+    drain(&mut rx);
+    shortcuts::handle_request_make_macro(
+        &mut world,
+        1,
+        &make_macro_body(0, "bUFF", "d", &[(1, 1177, 1, "")]),
+    );
+    assert_eq!(
+        sm_id(&rx.try_recv().unwrap()),
+        server_packets::sm_ids::ENTER_THE_NAME_OF_THE_MACRO
+    );
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Macros>(&3001)
+            .unwrap()
+            .entries
+            .len(),
+        1
+    );
 }

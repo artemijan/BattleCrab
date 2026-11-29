@@ -73,6 +73,25 @@ impl<'a> PacketReader<'a> {
         }
         Some(String::from_utf16_lossy(&units))
     }
+
+    /// Length-prefixed UTF-16LE string (`readSizedString`): a `short` char
+    /// count, then the chars. A non-positive count reads as empty. `None` when
+    /// the body runs short; Java swallows that into `""` too, so a caller
+    /// that matters can `unwrap_or_default`.
+    pub fn read_sized_string(&mut self) -> Option<String> {
+        let count = self.read_i16()?;
+        if count <= 0 {
+            return Some(String::new());
+        }
+        let units: Vec<u16> = self
+            .take(count as usize * 2)?
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| u16::from_le_bytes(*c))
+            .collect();
+        Some(String::from_utf16_lossy(&units))
+    }
 }
 
 /// Capacity a fresh [`PacketWriter`] starts with.
@@ -119,6 +138,18 @@ impl PacketWriter {
 
     pub fn write_i32(&mut self, v: i32) {
         self.data.extend_from_slice(&v.to_le_bytes());
+    }
+
+    /// Java `ServerPacket.writeOptionalInt`: a value below `Short.MAX_VALUE`
+    /// is one short; otherwise a `Short.MAX_VALUE` marker short followed by
+    /// the full int.
+    pub fn write_optional_int(&mut self, value: i32) {
+        if value >= i16::MAX as i32 {
+            self.write_i16(i16::MAX);
+            self.write_i32(value);
+        } else {
+            self.write_i16(value as i16);
+        }
     }
 
     pub fn write_i64(&mut self, v: i64) {

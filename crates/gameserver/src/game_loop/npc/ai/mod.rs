@@ -24,7 +24,7 @@
 //! `Summon` leg never applies to an `Attackable` recruit), run the
 //! `setRunning()` that event carries, and dispatch the
 //! `OnAttackableFactionCall` script event's two listeners on this dist —
-//! Queen Ant's nurses and Orfen's minions — via `on_faction_call_script`.
+//! Queen Ant's nurses — via `on_faction_call_script`.
 
 use crate::game_loop::time::TICKS_PER_SECOND;
 use std::collections::HashSet;
@@ -79,7 +79,7 @@ const SOCIAL_THROTTLE_TICKS: u64 = 60;
 /// checks for *objects*, not players, before deactivating. The port's
 /// neighbourhood is player-derived, which is the same intent and the same
 /// answer everywhere a player is what keeps a region interesting.
-pub(crate) fn refresh_active_regions(world: &mut World) -> HashSet<(i32, i32)> {
+pub(crate) fn refresh_active_regions(world: &mut World) -> HashSet<crate::world::Region> {
     let cfg = &world.cfg.general;
     if cfg.grids_always_on {
         return world.npc_regions.keys().copied().collect();
@@ -90,28 +90,25 @@ pub(crate) fn refresh_active_regions(world: &mut World) -> HashSet<(i32, i32)> {
 
     // Refresh: a player's own cell is awake now, its neighbours after the
     // turn-on delay. Both keep their liveness for `turn_off` past this tick.
-    let player_cells: Vec<(i32, i32)> = world.occupied_player_cells().collect();
+    let player_cells: Vec<crate::world::Region> = world.occupied_player_cells().collect();
     for cell in player_cells {
-        for dx in -1..=1 {
-            for dy in -1..=1 {
-                let key = (cell.0 + dx, cell.1 + dy);
-                let own = dx == 0 && dy == 0;
-                let entry =
-                    world
-                        .region_activation
-                        .entry(key)
-                        .or_insert(crate::world::RegionActivation {
-                            activate_at: now + turn_on,
-                            active_until: now,
-                        });
-                // Java schedules the eight neighbours and activates the
-                // player's own cell inline, so a cell already waiting out its
-                // turn-on delay wakes the moment a player steps into it.
-                if own {
-                    entry.activate_at = entry.activate_at.min(now);
-                }
-                entry.active_until = now + turn_off;
+        for key in crate::world::neighbor_regions(cell) {
+            let own = key == cell;
+            let entry =
+                world
+                    .region_activation
+                    .entry(key)
+                    .or_insert(crate::world::RegionActivation {
+                        activate_at: now + turn_on,
+                        active_until: now,
+                    });
+            // Java schedules the 26 neighbours and activates the
+            // player's own cell inline, so a cell already waiting out its
+            // turn-on delay wakes the moment a player steps into it.
+            if own {
+                entry.activate_at = entry.activate_at.min(now);
             }
+            entry.active_until = now + turn_off;
         }
     }
     // Expire, so the map tracks the live set rather than every cell ever
@@ -248,7 +245,21 @@ fn animation_delay_ticks(_world: &mut World, min_s: i32, max_s: i32) -> u64 {
 /// think immediately (Java `EVT_READY_TO_ACT`) so a fast attacker keeps swinging
 /// at its weapon rate instead of stalling until the next 1 s AI tick.
 pub(crate) fn on_npc_attack_ready(world: &mut World, npc_oid: i32) {
+    refresh_attack_timeout(world, npc_oid);
     think(world, npc_oid);
+}
+
+/// `AttackableAI.notifyActionReadyToAct` / `notifyActionFinishCasting`: "a
+/// landed attack keeps the fight alive, the timeout is only for targets that
+/// cannot be reached" — while the intention is ATTACK, the 2-minute timeout
+/// restarts.
+pub(crate) fn refresh_attack_timeout(world: &mut World, npc_oid: i32) {
+    let now = world.tick;
+    if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid)
+        && ai.intention == crate::model::npc::NpcIntention::Attack
+    {
+        ai.attack_timeout_tick = now + crate::game_loop::combat::ATTACK_TIMEOUT_TICKS;
+    }
 }
 
 /// `CtrlEvent.EVT_ARRIVED` → `CreatureAI.onEvtArrived` — an NPC reached its
@@ -280,20 +291,22 @@ pub(crate) fn on_npc_arrived(world: &mut World, npc_oid: i32) {
 }
 
 /// `WorldRegion.areNeighborsActive()`: a region is active exactly while some
-/// player's 3×3 block covers it, which is the same test `npc_ai_tick` builds
+/// player's 3×3×3 block covers it, which is the same test `npc_ai_tick` builds
 /// its active set from.
 fn region_active(world: &World, npc_oid: i32) -> bool {
     let Some(region) = region_cell_of(world, npc_oid) else {
         return false;
     };
-    // Adjacency is symmetric, so "some player's 3×3 block covers me" is the
-    // same question as "is any player inside my own 3×3 block" — one index
+    // Adjacency is symmetric, so "some player's 3×3×3 block covers me" is the
+    // same question as "is any player inside my own 3×3×3 block" — one index
     // lookup over nine cells instead of a scan of every connected client. This
     // runs per NPC arrival on the 100 ms movement tick.
     world.in_game_players_visible_from(region).next().is_some()
 }
 
 mod faction;
+pub(crate) mod follow;
+pub(crate) mod friendly;
 mod hate;
 mod intentions;
 mod movement;
@@ -304,10 +317,8 @@ mod think;
 use crate::game_loop::net::broadcast::broadcast_near_region_in;
 use faction::faction_call;
 pub(crate) use faction::faction_call_on_kill;
-#[cfg(test)]
-pub(crate) use faction::on_faction_call_script_for_test;
 use hate::check_hate;
-pub(crate) use hate::{clear_aggro, on_forget_object, stop_npc};
+pub(crate) use hate::{clear_aggro, go_calm, on_forget_object, stop_npc};
 pub(crate) use intentions::{
     force_attack_target, set_active_intention, set_attack_intention, set_move_to_intention,
 };
@@ -315,8 +326,8 @@ pub(crate) use movement::move_npc_to;
 use movement::{chase, npc_leash_return_home};
 pub(crate) use perception::notices_target;
 use perception::{
-    check_target, guard_aggro_scan, players_in_range_los, set_hate_for, target_reconsider,
-    target_reconsider_random,
+    check_target, guard_aggro_scan, players_in_range_los, set_hate_for, summons_in_range_los,
+    target_reconsider, target_reconsider_random,
 };
 use tactics::{
     ai_type_of, archer_backs_off, movement_disabled, raid_target_chaos, shuffle_off_a_stacked_mob,
@@ -352,16 +363,47 @@ pub(crate) fn set_running(world: &mut World, npc_oid: i32) {
     );
 }
 
+/// `Npc.setWalking()`: drop to the walking move type (no intention change).
+pub(crate) fn set_walking(world: &mut World, npc_oid: i32) {
+    if crate::game_loop::npc::fake_player::is_fake_player(world, npc_oid) {
+        return;
+    }
+    let was_running = match world.objects.get_component_mut::<Speeds>(&npc_oid) {
+        Some(speeds) if speeds.running => {
+            speeds.running = false;
+            true
+        }
+        _ => false,
+    };
+    if !was_running {
+        return;
+    }
+    if let Some(region) = region_cell_of(world, npc_oid) {
+        broadcast_near_region_in(
+            world,
+            region,
+            instance_of(world, npc_oid),
+            &server_packets::change_move_type(npc_oid, false),
+        );
+    }
+}
+
 /// Back to the scan loop: walking move type + Active intention (Java
 /// `setIntention(AI_INTENTION_ACTIVE)` + `setWalking`). `pub(crate)` so the
 /// `DeleteHate`/`DeleteHateOfMe` skill effects (`skills/effects.rs`) can
 /// disengage a target's AI the same way Java's handlers do.
 pub(crate) fn set_active(world: &mut World, npc_oid: i32) {
+    follow::stop_follow(world, npc_oid);
     let was_running = {
         let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) else {
             return;
         };
         ai.intention = NpcIntention::Active;
+        // Every `setWalking` beside Java's `setIntentionActive` is skipped for
+        // a fake player, which keeps running.
+        if crate::game_loop::npc::fake_player::is_fake_player(world, npc_oid) {
+            return;
+        }
         let Some(speeds) = world.objects.get_component_mut::<Speeds>(&npc_oid) else {
             return;
         };

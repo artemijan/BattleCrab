@@ -2,8 +2,6 @@
 //! owning module — the timer face of `dispatch.rs`'s packet routing.
 
 use super::activities::fishing;
-use super::activities::four_sepulchers;
-use super::activities::lottery;
 use super::activities::monster_race;
 use super::admin;
 use super::character::pc_cafe;
@@ -25,7 +23,6 @@ use super::olympiad;
 use super::party;
 use super::quests;
 use super::servitor;
-use super::servitor::tamed_beast;
 use super::siege;
 use super::siege::treasury;
 use super::skills;
@@ -41,17 +38,7 @@ use crate::game_loop::items::ground_items;
 use crate::game_loop::items::item_auction;
 use crate::game_loop::items::item_mana;
 use crate::game_loop::npc::area;
-use crate::game_loop::npc::bosses::antharas;
-use crate::game_loop::npc::bosses::baium;
 use crate::game_loop::npc::bosses::boss_respawn;
-use crate::game_loop::npc::bosses::core_boss;
-use crate::game_loop::npc::bosses::dr_chaos;
-use crate::game_loop::npc::bosses::frintezza;
-use crate::game_loop::npc::bosses::grand_boss;
-use crate::game_loop::npc::bosses::orfen;
-use crate::game_loop::npc::bosses::queen_ant;
-use crate::game_loop::npc::bosses::sailren;
-use crate::game_loop::npc::bosses::valakas;
 use crate::game_loop::npc::doors;
 use crate::game_loop::npc::minions;
 use crate::scheduler::ScheduledTask;
@@ -61,7 +48,6 @@ use skills::abnormal;
 use skills::cast::handle_cast_end;
 use skills::cast::handle_skill_finish;
 use skills::cast::handle_skill_launch;
-use skills::effects::handle_buff_expire;
 /// Dispatch every `Scheduler`-due task for this tick. Split from
 /// `World::drain_due_tasks` because task handlers need to send packets to
 /// `world.clients` — the same reason packet dispatch lives here too.
@@ -72,8 +58,11 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::ArrivedRevalidate { object_id } => {
                 crate::game_loop::combat::arrived_revalidate(world, object_id);
             }
-            ScheduledTask::ServerShutdownTick => {
-                admin::server_shutdown_tick(world);
+            ScheduledTask::ServerShutdownTick { thread } => {
+                super::upkeep::shutdown::step(world, thread);
+            }
+            ScheduledTask::PrecautionaryRestartCheck => {
+                super::upkeep::shutdown::precautionary_check(world);
             }
             ScheduledTask::ServerRestartSchedule => {
                 restart::handle_server_restart_schedule(world);
@@ -87,6 +76,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::DebugMoveTick { object_id } => {
                 admin::debug_draw::move_tick(world, object_id);
             }
+            ScheduledTask::DebugErase { object_id, kind } => {
+                admin::debug_draw::erase_tick(world, object_id, kind);
+            }
             ScheduledTask::SkillLaunch {
                 player_object_id,
                 cast_seq,
@@ -98,6 +90,52 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 cast_seq,
             } => {
                 handle_skill_finish(world, player_object_id, cast_seq);
+            }
+            ScheduledTask::FlyMoveStart { object_id, zone } => {
+                crate::game_loop::space::sayune::fly_move_start_task(world, object_id, zone);
+            }
+            ScheduledTask::StatPump { object_id } => {
+                crate::game_loop::stats::stat_pump::run(world, object_id);
+            }
+            ScheduledTask::StatIncreaseSkills { object_id } => {
+                crate::game_loop::character::status_bonus::run_stat_increase_skills(
+                    world, object_id,
+                );
+            }
+            ScheduledTask::ClanOnlineTime { object_id, seq } => {
+                crate::game_loop::clans::reward::handle_online_time(world, object_id, seq);
+            }
+            ScheduledTask::StoreClanVariables => {
+                crate::game_loop::clans::reward::handle_variable_store(world);
+            }
+            ScheduledTask::UpdateClanRanks => {
+                crate::game_loop::clans::pledge_v3::update_clan_ranks(world);
+            }
+            ScheduledTask::DestroyClanExpItem { object_id, count } => {
+                crate::game_loop::clans::pledge_v3::destroy_clan_exp_item(world, object_id, count);
+            }
+            ScheduledTask::SendItemScore { object_id } => {
+                crate::game_loop::character::combat_power::send_now(world, object_id);
+            }
+            ScheduledTask::BlessOptionReopen {
+                object_id,
+                scroll_item_id,
+            } => crate::game_loop::items::blessing::reopen(world, object_id, scroll_item_id),
+            ScheduledTask::CallSkillCast {
+                caster,
+                target,
+                skill_id,
+                skill_level,
+                skill_sub_level,
+            } => {
+                skills::effects::handle_call_skill_cast(
+                    world,
+                    caster,
+                    target,
+                    skill_id,
+                    skill_level,
+                    skill_sub_level,
+                );
             }
             ScheduledTask::CastEnd {
                 player_object_id,
@@ -117,6 +155,42 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::EffectPointDespawn { npc_oid } => {
                 effect_point::handle_effect_point_despawn(world, npc_oid);
             }
+            ScheduledTask::GuardianThink { npc_oid } => {
+                skills::guardian::handle_guardian_think(world, npc_oid);
+            }
+            ScheduledTask::ShadowCast { npc_oid } => {
+                skills::shadow::handle_shadow_cast(world, npc_oid);
+            }
+            ScheduledTask::AssistOwnerCast {
+                summon_oid,
+                skill_id,
+                skill_level,
+            } => {
+                skills::guardian::handle_assist_cast(world, summon_oid, skill_id, skill_level);
+            }
+            ScheduledTask::RefreshSkillList { object_id } => {
+                crate::game_loop::admin::refresh_skill_list(world, object_id);
+            }
+            ScheduledTask::TransformSkillList { object_id } => {
+                crate::game_loop::admin::send_skill_list(world, object_id);
+                if let Some(reuses) = world
+                    .objects
+                    .get_component::<crate::model::components::skills::Reuses>(&object_id)
+                {
+                    let packet =
+                        crate::network::server_packets::skill_cool_time(reuses, world.tick);
+                    crate::game_loop::helpers::send_to_player(world, object_id, packet);
+                }
+            }
+            ScheduledTask::SummonSkillPulse { npc_oid } => {
+                effect_point::handle_summon_skill_pulse(world, npc_oid);
+            }
+            ScheduledTask::RecallServitorUnsummon { owner_oid, npc_oid } => {
+                effect_point::handle_recall_servitor_unsummon(world, owner_oid, npc_oid);
+            }
+            ScheduledTask::ClearRecallCreature { owner_oid } => {
+                crate::game_loop::servitor::set_recall_creature(world, owner_oid, None);
+            }
             ScheduledTask::RefreshVisuals { object_id } => {
                 abnormal::refresh_visuals(world, object_id);
             }
@@ -128,13 +202,28 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 // and its own `BuffExpire`; only fire when the *current* buff has
                 // actually elapsed, so a stale task can't drop the refreshed buff.
                 let now = world.tick;
+                // Two casters' copies of one subordinated skill coexist: this
+                // timer ends only the first elapsed one.
+                if crate::game_loop::skills::effects::expire_one_of_many(
+                    world,
+                    player_object_id,
+                    skill_id,
+                ) {
+                    return;
+                }
                 let elapsed = world
                     .objects
                     .get_component::<crate::model::components::skills::Buffs>(&player_object_id)
                     .and_then(|b| b.0.iter().find(|b| b.skill_id == skill_id))
                     .is_some_and(|b| b.expires_at_tick <= now);
                 if elapsed {
-                    handle_buff_expire(world, player_object_id, skill_id);
+                    // `BuffFinishTask`: `remove(info, SkillFinishType.NORMAL, …)`.
+                    crate::game_loop::skills::effects::finish_buff(
+                        world,
+                        player_object_id,
+                        skill_id,
+                        crate::game_loop::skills::effects::FinishType::Normal,
+                    );
                 }
             }
             ScheduledTask::ItemManaTick {
@@ -146,6 +235,11 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::ServitorLifeTick { servitor_oid } => {
                 servitor::handle_life_tick(world, servitor_oid);
             }
+            ScheduledTask::VitalityItemsUpdate { player_oid } => {
+                crate::game_loop::character::vitality::send_vitality_items_update(
+                    world, player_oid,
+                );
+            }
             ScheduledTask::DismountWaterUserInfo { object_id } => {
                 // `if (isInWater()) broadcastUserInfo()` — the drowning task is
                 // Java's predicate here, so a rider who landed on the bank
@@ -154,18 +248,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                     player_info::broadcast_user_info(world, object_id);
                 }
             }
-            ScheduledTask::GrandBossRespawn { boss_id } => {
-                grand_boss::handle_grand_boss_respawn(world, boss_id);
-            }
-            ScheduledTask::QueenAntHeal { queen_oid } => {
-                queen_ant::handle_heal_tick(world, queen_oid);
-            }
             ScheduledTask::TomaRelocate => area::relocate_toma(world),
             ScheduledTask::AuthDeadline { client_id } => {
                 crate::game_loop::net::auth_guard::on_deadline(world, client_id);
-            }
-            ScheduledTask::MammonRelocate { npc_id } => {
-                area::relocate_mammon(world, npc_id);
             }
             ScheduledTask::SinEaterTalk { pet_oid } => {
                 crate::scripts::sin_eater::handle_talk_beat(world, pet_oid);
@@ -182,15 +267,45 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::EilhalderDespawnRetry => {
                 area::handle_eilhalder_despawn_retry(world);
             }
-            ScheduledTask::FogRefresh => area::handle_fog_refresh(world),
-            ScheduledTask::TamedBeastDuration { beast_oid } => {
-                tamed_beast::handle_duration(world, beast_oid);
-            }
-            ScheduledTask::TamedBeastFollow { beast_oid } => {
-                tamed_beast::handle_follow(world, beast_oid);
-            }
             ScheduledTask::BroadcastCharInfo { object_id } => {
                 player_info::broadcast_char_info_now(world, object_id);
+            }
+            ScheduledTask::UserBoostStat { object_id } => {
+                crate::game_loop::character::vitality::run_user_boost_stat(world, object_id);
+            }
+            ScheduledTask::SkillList { object_id } => {
+                crate::game_loop::admin::run_send_skill_list(world, object_id);
+            }
+            ScheduledTask::EffectIcons { object_id } => {
+                crate::game_loop::skills::effects::damage::run_effect_icons(world, object_id);
+            }
+            ScheduledTask::StorageMaxCount { object_id } => {
+                crate::game_loop::character::inventory::run_storage_max_count(world, object_id);
+            }
+            ScheduledTask::EquipSlotResend { object_id } => {
+                crate::game_loop::items::send_equip_slot_now(world, object_id);
+            }
+            ScheduledTask::MagicSkillUseGround {
+                object_id,
+                skill_id,
+                x,
+                y,
+                z,
+            } => {
+                if world
+                    .objects
+                    .has_component::<crate::model::Player>(&object_id)
+                {
+                    crate::game_loop::net::broadcast::broadcast_including_self(
+                        world,
+                        object_id,
+                        &crate::network::server_packets::ex_magic_skill_use_ground(
+                            object_id,
+                            skill_id,
+                            (x, y, z),
+                        ),
+                    );
+                }
             }
             ScheduledTask::SkillsReenable { object_id } => {
                 world
@@ -198,97 +313,6 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                     .remove_component::<crate::model::components::combat::SkillsDisabled>(
                         &object_id,
                     );
-            }
-            ScheduledTask::TamedBeastBuffCheck { beast_oid } => {
-                tamed_beast::handle_buff_check(world, beast_oid);
-            }
-            ScheduledTask::MadCowPolymorph {
-                cow_oid,
-                feeder_oid,
-            } => {
-                tamed_beast::handle_mad_cow_polymorph(world, cow_oid, feeder_oid);
-            }
-            ScheduledTask::SprigantTrap { npc_oid } => {
-                crate::scripts::primeval_isle::handle_sprigant_trap(world, npc_oid);
-            }
-            ScheduledTask::TrexAttack {
-                trex_oid,
-                player_oid,
-            } => {
-                crate::scripts::primeval_isle::handle_trex_attack(world, trex_oid, player_oid);
-            }
-            ScheduledTask::FsMysteriousChest { sepulcher } => {
-                four_sepulchers::handle_mysterious_chest(world, sepulcher);
-            }
-            ScheduledTask::FsWaveCheck { sepulcher } => {
-                four_sepulchers::handle_wave_check(world, sepulcher);
-            }
-            ScheduledTask::FsOust { sepulcher } => four_sepulchers::handle_oust(world, sepulcher),
-            ScheduledTask::FsVictimFlee { npc_oid } => {
-                crate::scripts::four_sepulchers::handle_victim_flee(world, npc_oid);
-            }
-            ScheduledTask::FsRemovePetrify { npc_oid } => {
-                crate::scripts::four_sepulchers::handle_remove_petrify(world, npc_oid);
-            }
-            ScheduledTask::QueenAntDistanceCheck { queen_oid } => {
-                queen_ant::handle_distance_check(world, queen_oid);
-            }
-            ScheduledTask::OrfenDistanceCheck { orfen_oid } => {
-                orfen::handle_distance_check(world, orfen_oid);
-            }
-            ScheduledTask::BaiumSelectTarget => baium::handle_select_target(world),
-            ScheduledTask::BaiumCinematic { step } => baium::handle_cinematic_step(world, step),
-            ScheduledTask::BaiumCheckAttack => baium::handle_check_attack(world),
-            ScheduledTask::BaiumClearZone => baium::clear_zone(world),
-            ScheduledTask::SailrenBeginFight => sailren::begin_fight(world),
-            ScheduledTask::SailrenSpawn => sailren::handle_spawn_sailren(world),
-            ScheduledTask::SailrenAttackEnable { sailren_oid } => {
-                sailren::handle_attack_enable(world, sailren_oid)
-            }
-            ScheduledTask::ValakasCinematic { valakas_oid, step } => {
-                valakas::handle_cinematic_step(world, valakas_oid, step);
-            }
-            ScheduledTask::ValakasBeginning => {
-                valakas::handle_beginning_timer(world);
-            }
-            ScheduledTask::ValakasDeathCinematic { valakas_oid, step } => {
-                valakas::handle_death_cinematic_step(world, valakas_oid, step);
-            }
-            ScheduledTask::ValakasRemovePlayers => {
-                valakas::handle_remove_players(world);
-            }
-            ScheduledTask::ValakasRegen { valakas_oid } => {
-                valakas::handle_regen(world, valakas_oid);
-            }
-            ScheduledTask::ValakasSkillTask { valakas_oid } => {
-                valakas::handle_skill_task(world, valakas_oid);
-            }
-            ScheduledTask::DrChaosParanoia { dr_chaos_oid } => {
-                dr_chaos::handle_paranoia(world, dr_chaos_oid);
-            }
-            ScheduledTask::DrChaosTransform { dr_chaos_oid, step } => {
-                dr_chaos::handle_transform(world, dr_chaos_oid, step);
-            }
-            ScheduledTask::DrChaosGolemDespawn { golem_oid } => {
-                dr_chaos::handle_golem_despawn(world, golem_oid);
-            }
-            ScheduledTask::DrChaosReset => {
-                dr_chaos::handle_reset(world);
-            }
-            ScheduledTask::AntharasSpawn => {
-                antharas::handle_spawn_timer(world);
-            }
-            ScheduledTask::AntharasMinionWave { antharas_oid } => {
-                antharas::handle_wave(world, antharas_oid);
-            }
-            ScheduledTask::AntharasCinematic { antharas_oid, step } => {
-                antharas::handle_cinematic_step(world, antharas_oid, step);
-            }
-            ScheduledTask::AntharasSocial { antharas_oid } => {
-                antharas::handle_social(world, antharas_oid);
-            }
-            ScheduledTask::AntharasClearZone => {
-                antharas::handle_clear_zone(world);
             }
             ScheduledTask::BuyListRestock { list_id, item_id } => {
                 shop::handle_restock(world, list_id, item_id);
@@ -305,20 +329,14 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::ClanHallFunctionExpire { hall_id, func_id } => {
                 clans::hall_function::handle_function_expiry(world, hall_id, func_id);
             }
-            ScheduledTask::AntharasSetRegen { antharas_oid } => {
-                antharas::handle_set_regen(world, antharas_oid);
-            }
-            ScheduledTask::AntharasCheckAttack { antharas_oid } => {
-                antharas::handle_check_attack(world, antharas_oid);
-            }
-            ScheduledTask::CoreMinionRespawn { npc_id } => {
-                core_boss::handle_minion_respawn(world, npc_id);
-            }
-            ScheduledTask::CoreDespawnMinions => {
-                core_boss::handle_despawn_minions(world);
-            }
             ScheduledTask::DespawnNpc { npc_oid } => {
                 npc::despawn_npc_by_oid(world, npc_oid);
+            }
+            ScheduledTask::ShuttleEngine { object_id } => {
+                super::space::shuttles::run_engine(world, object_id);
+            }
+            ScheduledTask::ShuttleArrive { object_id } => {
+                super::space::shuttles::handle_arrive(world, object_id);
             }
             ScheduledTask::BoatArrive { boat_object_id } => {
                 boats::handle_arrive(world, boat_object_id);
@@ -341,12 +359,14 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             }
             ScheduledTask::OlympiadCompStart => olympiad::handle_comp_start(world),
             ScheduledTask::OlympiadCompEnd => olympiad::handle_comp_end(world),
+            ScheduledTask::OlympiadRegistrationEnd => olympiad::handle_registration_end(world),
             ScheduledTask::OlympiadWeeklyChange => olympiad::handle_weekly_change(world),
             ScheduledTask::OlympiadGameManager => olympiad::handle_game_manager(world),
-            ScheduledTask::OlympiadCountdown { arena, step } => {
-                olympiad::handle_countdown(world, arena, step)
+            ScheduledTask::OlympiadGameTask { stadium } => {
+                olympiad::matches::handle_game_task(world, stadium)
             }
-            ScheduledTask::OlympiadMatchTick { arena } => olympiad::handle_match_tick(world, arena),
+            ScheduledTask::OlympiadCompEndWait => olympiad::finish_comp_end(world),
+            ScheduledTask::OlympiadAnnouncer => olympiad::matches::handle_announcer(world),
             ScheduledTask::OlympiadEnd => olympiad::handle_olympiad_end(world),
             ScheduledTask::OlympiadValidationEnd => olympiad::handle_validation_end(world),
             ScheduledTask::InstanceEjectDead { player_object_id } => {
@@ -355,24 +375,24 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::InstanceEmptyCheck { instance_id } => {
                 instances::handle_empty_check(world, instance_id)
             }
-            ScheduledTask::FrintezzaIntro { instance_id, step } => {
-                frintezza::handle_intro_step(world, instance_id, step)
+            ScheduledTask::InstanceCleanUp { instance_id, seq } => {
+                instances::handle_clean_up(world, instance_id, seq)
             }
-            ScheduledTask::FrintezzaFight { instance_id, step } => {
-                frintezza::handle_fight_step(world, instance_id, step)
+            ScheduledTask::InstanceDestroy { instance_id, seq } => {
+                instances::handle_timed_destroy(world, instance_id, seq)
             }
-            ScheduledTask::FrintezzaSong { instance_id } => {
-                frintezza::handle_song(world, instance_id)
-            }
-            ScheduledTask::FrintezzaDemons { instance_id } => {
-                frintezza::handle_demon_spawn(world, instance_id)
-            }
-            ScheduledTask::FrintezzaFinish { instance_id, step } => {
-                frintezza::handle_finish_step(world, instance_id, step)
-            }
-            ScheduledTask::ScarletSkill { instance_id } => {
-                frintezza::handle_scarlet_skill(world, instance_id)
-            }
+            ScheduledTask::InstanceNpcRespawn {
+                instance_id,
+                template_id,
+                group_idx,
+                npc_idx,
+                spawn_id,
+            } => instances::handle_respawn(
+                world,
+                instance_id,
+                (template_id, group_idx, npc_idx),
+                spawn_id,
+            ),
             ScheduledTask::FishingReel {
                 player_object_id,
                 cast_seq,
@@ -384,6 +404,17 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 cast_seq,
             } => {
                 fishing::handle_cast(world, player_object_id, cast_seq);
+            }
+            ScheduledTask::DelayedHwidCheck {
+                client_id,
+                player_object_id,
+            } => crate::game_loop::moderation::punishment::delayed_hwid_check(
+                world,
+                client_id,
+                player_object_id,
+            ),
+            ScheduledTask::FishingZonePoll { player_object_id } => {
+                fishing::fishing_zone_poll(world, player_object_id);
             }
             ScheduledTask::CubicAction {
                 owner_oid,
@@ -424,8 +455,18 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             } => {
                 combat::handle_attack_hit(world, attacker, target, damage, miss, crit, swing_seq);
             }
+            ScheduledTask::GetMomentumTick {
+                target,
+                skill_id,
+                skill_level,
+            } => {
+                skills::effects::handle_get_momentum_tick(world, target, skill_id, skill_level);
+            }
             ScheduledTask::ResetCharges { player_oid, seq } => {
                 skills::effects::reset_charges(world, player_oid, seq);
+            }
+            ScheduledTask::ResetSouls { player_oid, seq } => {
+                skills::effects::souls::reset_souls(world, player_oid, seq);
             }
             ScheduledTask::NpcSuicide { npc_oid } => {
                 // Java `doDie(null)`. Killer 0 is inert on every reward and
@@ -436,8 +477,67 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::SiegeFame { player_oid } => {
                 siege::handle_siege_fame(world, player_oid);
             }
+            ScheduledTask::TimedHuntingMinute { player_oid, seq } => {
+                crate::game_loop::space::timed_hunting::handle_minute(world, player_oid, seq);
+            }
+            ScheduledTask::OrcFortressCountdown { time, handle } => {
+                crate::game_loop::siege::orc_fortress::handle_countdown(world, time, handle);
+            }
+            ScheduledTask::OrcFortressGregSpawn { seq } => {
+                crate::game_loop::siege::orc_fortress::handle_greg_spawn(world, seq);
+            }
+            ScheduledTask::OrcFortressSiegeEnd { seq } => {
+                crate::game_loop::siege::orc_fortress::handle_siege_end(world, seq);
+            }
+            ScheduledTask::FortPeriodicUpdate { clan_id, seq } => {
+                crate::game_loop::siege::fort_updater::handle_periodic(world, clan_id, seq);
+            }
+            ScheduledTask::FortMaxOwnTime {
+                clan_id,
+                seq,
+                repeat,
+            } => {
+                crate::game_loop::siege::fort_updater::handle_max_own_time(
+                    world, clan_id, seq, repeat,
+                );
+            }
+            ScheduledTask::PrisonSentenceMinute { player_oid, seq } => {
+                crate::game_loop::character::prison::handle_minute(world, player_oid, seq);
+            }
+            ScheduledTask::PlayerDecay { player_oid, seq } => {
+                crate::game_loop::death::handle_player_decay(world, player_oid, seq);
+            }
+            ScheduledTask::AutoAnnouncement { id, generation } => {
+                crate::game_loop::social::announcements::run_auto(world, id, generation);
+            }
+            ScheduledTask::LangNpcInfo {
+                player_oid,
+                npc_oid,
+            } => {
+                crate::game_loop::social::lang::resend_npc_info(world, player_oid, npc_oid);
+            }
+            ScheduledTask::UpgradeSystemResult {
+                player_oid,
+                object_id,
+            } => {
+                crate::game_loop::items::equipment_upgrade::send_upgrade_result(
+                    world, player_oid, object_id,
+                );
+            }
+            ScheduledTask::TimedHuntingExit {
+                player_oid,
+                zone_id,
+            } => {
+                crate::game_loop::space::timed_hunting::handle_exit(world, player_oid, zone_id);
+            }
             ScheduledTask::AttackFinish { object_id } => {
                 crate::game_loop::combat::run_queued_action(world, object_id);
+            }
+            ScheduledTask::AttackShotRecharge {
+                attacker,
+                swing_seq,
+            } => {
+                crate::game_loop::combat::recharge_after_swing(world, attacker, swing_seq);
             }
             ScheduledTask::NpcAttackReady { npc_oid } => {
                 ai::on_npc_attack_ready(world, npc_oid);
@@ -464,6 +564,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             } => {
                 npc::handle_npc_respawn(world, spawn_idx, group_idx, npc_idx);
             }
+            ScheduledTask::RuntimeSpawnRespawn { spawn_id } => {
+                npc::spawn_table::handle_respawn(world, spawn_id);
+            }
             ScheduledTask::RequestTimeout { object_id, seq } => {
                 party::handle_request_timeout(world, object_id, seq);
             }
@@ -481,6 +584,7 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             }
             ScheduledTask::DuelCountdown { duel_id } => duel::handle_countdown(world, duel_id),
             ScheduledTask::DuelTick { duel_id } => duel::handle_tick(world, duel_id),
+            ScheduledTask::DuelEnd { duel_id, result } => duel::handle_end(world, duel_id, result),
             ScheduledTask::PartyLootChangeTimeout { party_id, seq } => {
                 party::handle_loot_change_timeout(world, party_id, seq);
             }
@@ -492,6 +596,26 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 seq,
             } => {
                 quests::handle_quest_timer(world, quest, &name, player, npc, seq);
+            }
+            ScheduledTask::QuestDialog {
+                player,
+                quest_id,
+                dialog_type,
+            } => {
+                quests::new_quest::send_quest_dialog(world, player, quest_id, dialog_type);
+            }
+            ScheduledTask::NpcFollow { npc_oid, seq } => {
+                crate::game_loop::npc::ai::follow::handle_npc_follow(world, npc_oid, seq);
+            }
+            ScheduledTask::ScriptTimer {
+                script,
+                event,
+                npc,
+                player,
+                seq,
+                period,
+            } => {
+                quests::timers::handle_script_timer(world, script, event, npc, player, seq, period);
             }
             ScheduledTask::DoorAutoClose {
                 door_object_id,
@@ -517,14 +641,125 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::DailyReset => {
                 daily_tasks::handle_daily_reset(world);
             }
+            ScheduledTask::DailySave => {
+                daily_tasks::handle_save(world);
+            }
+            ScheduledTask::LongTimeEventStart { idx } => {
+                crate::game_loop::events::long_time_event::handle_start(world, idx)
+            }
+            ScheduledTask::LongTimeEventEnd { idx } => {
+                crate::game_loop::events::long_time_event::stop_event(world, idx)
+            }
+            ScheduledTask::LeonasMondayReset => {
+                crate::game_loop::events::leonas_dungeon::handle_monday_reset(world)
+            }
+            ScheduledTask::ClanDungeonMondayReset => {
+                crate::game_loop::events::clan_dungeon::handle_monday_reset(world)
+            }
+            ScheduledTask::KeberStart => crate::game_loop::events::keber::handle_start(world),
+            ScheduledTask::KeberBossStage => {
+                crate::game_loop::events::keber::handle_boss_stage(world)
+            }
+            ScheduledTask::KeberEnd => crate::game_loop::events::keber::handle_end(world),
+            ScheduledTask::HolidayTreeBuff => {
+                crate::game_loop::events::holiday::handle_tree_buff(world)
+            }
+            ScheduledTask::HolidaySantaSpawn => {
+                crate::game_loop::events::holiday::handle_santa_spawn(world)
+            }
+            ScheduledTask::HolidaySantaDespawn => {
+                crate::game_loop::events::holiday::handle_santa_despawn(world)
+            }
+            task @ (ScheduledTask::BalthusInit { .. }
+            | ScheduledTask::BalthusRedeem { .. }
+            | ScheduledTask::BalthusNextRoll { .. }) => {
+                crate::game_loop::events::balthus::handle_task(
+                    world,
+                    task,
+                    commons::util::now_millis(),
+                )
+            }
+            task @ (ScheduledTask::SecretShopStart { .. }
+            | ScheduledTask::SecretShopStop
+            | ScheduledTask::SecretShopUpdate { .. }
+            | ScheduledTask::SecretShopQueue { .. }) => {
+                crate::game_loop::events::secret_shop::handle_task(
+                    world,
+                    task,
+                    commons::util::now_millis(),
+                )
+            }
+            ScheduledTask::BalokStart => crate::game_loop::npc::bosses::balok::handle_start(world),
+            ScheduledTask::BalokPreparation10 => {
+                crate::game_loop::npc::bosses::balok::handle_preparation_10(world)
+            }
+            ScheduledTask::BalokPreparationSoon => {
+                crate::game_loop::npc::bosses::balok::handle_preparation_soon(world)
+            }
+            ScheduledTask::BalokSpawnMobs => {
+                crate::game_loop::npc::bosses::balok::handle_spawn_mobs(world)
+            }
+            ScheduledTask::BalokFinish { id } => {
+                crate::game_loop::npc::bosses::balok::handle_finish(world, id)
+            }
+            ScheduledTask::BalokRankingReward => {
+                crate::game_loop::npc::bosses::balok::handle_ranking_reward(world)
+            }
+            ScheduledTask::GachaHistoryStore => {
+                crate::game_loop::events::unique_gacha::store_history(world);
+            }
+            ScheduledTask::CharRankingUpdate => {
+                crate::game_loop::upkeep::ranking::handle_update(world);
+            }
+            ScheduledTask::RankingPowerTick { seq } => {
+                crate::game_loop::upkeep::ranking_power::handle_tick(world, seq);
+            }
+            ScheduledTask::RankingPowerSocial { seq } => {
+                crate::game_loop::upkeep::ranking_power::handle_social(world, seq);
+            }
+            ScheduledTask::HuntPassSayhaEnd { object_id, seq } => {
+                crate::game_loop::character::hunt_pass::handle_sayha_end(world, object_id, seq);
+            }
+            ScheduledTask::TreasureUpdate => {
+                crate::game_loop::siege::treasure::handle_update(world)
+            }
+            ScheduledTask::ItemLifeTimeSweep => {
+                crate::game_loop::items::item_lifetime::handle_sweep(world);
+            }
+            ScheduledTask::DamageMeterPush => {
+                crate::game_loop::upkeep::damage_meter::handle_push(world);
+            }
+            ScheduledTask::RankingPowerReset { seq } => {
+                if seq == world.ranking_power.seq {
+                    crate::game_loop::upkeep::ranking_power::reset(world);
+                }
+            }
+            ScheduledTask::PurgeRankingUpdate => {
+                crate::game_loop::upkeep::purge_ranking::handle_update(world);
+            }
             ScheduledTask::BotReportPointsReset => {
                 bot_report::handle_points_reset(world);
             }
             ScheduledTask::SiegeEnd { castle_id } => {
                 siege::end_siege(world, castle_id);
             }
-            ScheduledTask::SiegeStart { castle_id } => {
-                siege::handle_scheduled_siege_start(world, castle_id);
+            ScheduledTask::SiegeStart { castle_id, seq } => {
+                siege::handle_scheduled_siege_start(world, castle_id, seq);
+            }
+            ScheduledTask::SiegeInfo { castle_id, seq } => {
+                siege::on_siege_info_task(world, castle_id, seq);
+            }
+            ScheduledTask::AttackerRespawn {
+                object_id,
+                point_type,
+                res_item_id,
+            } => {
+                crate::game_loop::combat::death::on_attacker_respawn(
+                    world,
+                    object_id,
+                    point_type,
+                    res_item_id,
+                );
             }
             ScheduledTask::ManorModeChange => {
                 manor::advance_manor_mode(world);
@@ -551,43 +786,30 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::MailExpire { message_id } => {
                 mail::handle_expiry(world, message_id);
             }
-            ScheduledTask::TvtTeleportToArena => {
-                events::tvt::teleport_to_arena(world);
+            ScheduledTask::EventTimer { event, timer, seq } => {
+                events::on_event_timer(world, event, timer, seq);
             }
-            ScheduledTask::TvtStartFight => {
-                events::tvt::start_fight(world);
-            }
-            ScheduledTask::TvtEndFight => {
-                events::tvt::end_fight(world);
-            }
-            ScheduledTask::TvtResurrect { player } => {
-                events::tvt::resurrect_player(world, player);
-            }
-            ScheduledTask::EventSchedule { index, pattern } => {
-                events::on_schedule_fired(world, index, pattern);
-            }
-            ScheduledTask::TvtInactivity {
+            ScheduledTask::EventPlayerTimer {
+                event,
+                timer,
                 player,
-                warning,
                 seq,
             } => {
-                events::tvt::inactivity_tick(world, player, warning, seq);
+                events::on_event_player_timer(world, event, timer, player, seq);
             }
-            ScheduledTask::TvtCountdown { seconds, seq } => {
-                events::tvt::countdown(world, seconds, seq);
+            ScheduledTask::EventSchedule {
+                event,
+                index,
+                pattern,
+            } => {
+                events::on_schedule_fired(world, event, index, pattern);
             }
-            ScheduledTask::TvtScoreBoard => {
-                events::tvt::score_board(world);
-            }
-            ScheduledTask::TvtTeleportOut => {
-                events::tvt::teleport_out(world);
-            }
-            ScheduledTask::LotteryStart => lottery::open_round(world),
-            ScheduledTask::LotteryStopSelling => lottery::stop_selling(world),
-            ScheduledTask::LotteryFinish => lottery::finish_begin(world),
             ScheduledTask::MonsterRaceTick => monster_race::tick(world),
             ScheduledTask::ItemAuctionState { auction_id } => {
                 item_auction::run_state_task(world, auction_id)
+            }
+            ScheduledTask::WorldExchangeCheck => {
+                crate::game_loop::commerce::world_exchange::check_bid_status(world)
             }
             ScheduledTask::PunishmentExpire { punishment_id } => {
                 punishment::on_expire(world, punishment_id)
@@ -609,6 +831,43 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 message,
                 punishment,
             } => punishment::on_illegal_action_punish(world, object_id, &message, punishment),
+            ScheduledTask::AttendanceNotify {
+                object_id,
+                login_tick,
+                day,
+            } => crate::game_loop::character::attendance::on_notify(
+                world, object_id, login_tick, day,
+            ),
+            ScheduledTask::CaptchaTimeout { object_id, token } => {
+                crate::game_loop::character::captcha::on_timeout(world, object_id, token)
+            }
+            ScheduledTask::WeddingTeleport {
+                object_id,
+                token,
+                to,
+            } => crate::game_loop::character::wedding::on_teleport(world, object_id, token, to),
+            ScheduledTask::FakePlayerDeny {
+                object_id,
+                seq,
+                request,
+            } => crate::game_loop::npc::fake_player::on_deny(world, object_id, seq, request),
+            ScheduledTask::FakePlayerFlag {
+                npc_oid,
+                event,
+                seq,
+            } => crate::game_loop::npc::fake_player::on_flag_timer(world, npc_oid, event, seq),
+            ScheduledTask::FakePlayerChat {
+                player_oid,
+                fpc_name,
+                message,
+            } => crate::game_loop::npc::fake_player::on_chat_task(
+                world, player_oid, &fpc_name, &message,
+            ),
+            ScheduledTask::CancelReturn { object_id, buffs } => {
+                crate::game_loop::skills::effects::dispel::on_cancel_return(
+                    world, object_id, &buffs,
+                )
+            }
         }
     }
 }

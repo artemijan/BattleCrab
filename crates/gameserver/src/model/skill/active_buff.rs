@@ -23,6 +23,9 @@ pub struct ActiveBuff {
     /// Absolute tick the buff expires at (for `AbnormalStatusUpdate`'s
     /// remaining-time field).
     pub expires_at_tick: u64,
+    /// Java `BuffInfo._abnormalTime`, in seconds (0 for a permanent entry):
+    /// the duration it landed with, which a debuff refresh resets it to.
+    pub abnormal_time: i32,
     /// Java `BuffInfo.isDisplayedForEffected()`:
     /// `!isSelfContinuous() || (effected == effector) || !hasEffects(SELF)`.
     ///
@@ -51,6 +54,29 @@ pub struct ActiveBuff {
     /// and folded on read, the same way `effect_flags` is.
     pub blocked_abnormals: Vec<String>,
     pub effects: Vec<StatModifierEffect>,
+    /// Java `BuffInfo._item` reduced to `isPotion() || isElixir()`: the
+    /// over-time heals add the `ADDITIONAL_POTION_*` bonus per tick.
+    pub item_potion: bool,
+    /// Java `Skill.isToggle()` (`T`/`TG`/`AU`): kept off `PartySpelled` and the
+    /// target window, and shown with an infinite time on the self bar.
+    pub toggle: bool,
+    /// Java `Skill.isAura()` (`A5`/`A6`/`AU`): its icon always shows an
+    /// infinite time.
+    pub aura: bool,
+    /// Java `BuffInfo.getEffectorObjectId()` — who cast it (0 when unknown, as
+    /// for a passive stand-in). The subordination rule compares these.
+    pub effector: i32,
+    /// Java `BuffInfo.isInUse()` — `false` while a higher buff of the same
+    /// abnormal type hides this one (herbs and irreplaceable buffs hide the
+    /// lesser instead of replacing it). A hidden buff keeps its timer but
+    /// pumps no stats, shows no icon and ticks nothing.
+    pub in_use: bool,
+    /// Java `Skill.getSubordinationAbnormalType()`, `"NONE"` when unset.
+    pub subordination_abnormal_type: String,
+    /// Java `Skill.isAbnormalInstant()`.
+    pub abnormal_instant: bool,
+    /// Java `Skill.isIrreplaceableBuff()`.
+    pub irreplaceable: bool,
 }
 
 impl ActiveBuff {
@@ -75,11 +101,36 @@ impl ActiveBuff {
             abnormal_level: 0,
             slot: BuffSlot::Uncapped,
             expires_at_tick: u64::MAX,
+            abnormal_time: 0,
             passive: true,
             effect_flags: 0,
+            item_potion: false,
+            toggle: false,
+            aura: false,
             blocked_abnormals: Vec::new(),
             abnormal_visuals: Vec::new(),
             effects,
+            effector: 0,
+            in_use: true,
+            subordination_abnormal_type: "NONE".to_string(),
+            abnormal_instant: false,
+            irreplaceable: false,
+        }
+    }
+
+    /// Java `Skill.isHealingPotionSkill()`: `abnormalType == HP_RECOVER`. Its
+    /// icon goes out as `ShortBuffStatusUpdate`, never in the buff rows.
+    pub fn is_healing_potion(&self) -> bool {
+        self.abnormal_type == "HP_RECOVER"
+    }
+
+    /// Java `BuffInfo.getTime()`: whole seconds left, `-1` for a permanent
+    /// entry (the `u64::MAX` sentinel expiry).
+    pub fn time(&self, now_tick: u64) -> i32 {
+        if self.expires_at_tick == u64::MAX {
+            -1
+        } else {
+            (self.expires_at_tick.saturating_sub(now_tick) / 10) as i32
         }
     }
 }

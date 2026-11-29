@@ -106,21 +106,28 @@ pub(crate) fn handle_net_event(world: &mut World, event: NetEvent) {
     }
 }
 
-/// Port of `Player.canLogout`: refuse a restart/logout while the player is
-/// fighting. Java also blocks on a pending item request, a subclass-change lock,
-/// and event registration — none of those systems are ported yet, so combat
-/// stance (`AttackStanceTaskManager.hasAttackStanceTask`) is the only guard.
-///
-/// `GMRestartFighting` (**True** here, and Java's own default) is the exemption:
-/// `!(isGM() && Config.GM_RESTART_FIGHTING)`. It reads the access level rather
-/// than a condition override — Java does too at this site, which is why it is
-/// the one member of the GM-restriction family that is not about
-/// `PlayerCondOverride`.
-fn can_logout(world: &World, object_id: i32) -> bool {
-    if !crate::game_loop::combat::has_attack_stance(world, object_id) {
-        return true;
+/// Port of `Player.canLogout`, in Java's order:
+/// * `hasItemRequest()` ([`crate::game_loop::helpers::has_item_request`]);
+/// * `isSubclassLocked()` — Java holds the lock across one `addSubClass` /
+///   `modifySubClass` / `setActiveClass` call, which on the single game
+///   thread no packet can interrupt, so it is never seen here;
+/// * the attack stance, with the `GMRestartFighting` exemption
+///   (`!(isGM() && GM_RESTART_FIGHTING)`);
+/// * `isRegisteredOnEvent()` — registered for, or taking part in, an event.
+pub(crate) fn can_logout(world: &World, object_id: i32) -> bool {
+    if crate::game_loop::helpers::has_item_request(world, object_id) {
+        return false;
     }
-    world.cfg.general.gm_restart_fighting && crate::game_loop::helpers::is_gm(world, object_id)
+    if crate::game_loop::combat::has_attack_stance(world, object_id)
+        && !(world.cfg.general.gm_restart_fighting
+            && crate::game_loop::helpers::is_gm(world, object_id))
+    {
+        return false;
+    }
+    !world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .is_some_and(|p| p.registered_on_event || p.on_event)
 }
 
 /// Port of `clientpackets/RequestRestart.runImpl`: save + leave the world, drop
@@ -136,6 +143,11 @@ pub(crate) fn handle_request_restart(world: &mut World, client_id: u32) {
         s.send(server_packets::action_failed());
         return;
     }
+    let oid = s.player_object_id();
+    // "Unregister from olympiad."
+    if world.olympiad.is_registered(oid) {
+        crate::game_loop::olympiad::unregister(world, oid);
+    }
     // Java: `if (!enteredOfflineMode(player)) { storeMe().deleteMe(); }` — a
     // player with a store open stays behind as an unattended shop. Java then
     // still writes RestartResponse/CharSelectionInfo to the now-closed client;
@@ -143,8 +155,16 @@ pub(crate) fn handle_request_restart(world: &mut World, client_id: u32) {
     if crate::game_loop::commerce::offline_trade::enter_offline_mode(world, client_id) {
         return;
     }
+    restart_to_character_select(world, client_id);
+}
+
+/// The tail of `RequestRestart`, which the class-change coupon's
+/// `clientRestart` also runs: `Disconnection.storeAndDelete`, the session
+/// back to `AUTHENTICATED`, `RestartResponse.TRUE` and a fresh
+/// `CharSelectionInfo`. No-op for a client that is not in game.
+pub(crate) fn restart_to_character_select(world: &mut World, client_id: u32) {
     let Some(ClientSession::InGame(s)) = world.clients.remove(&client_id) else {
-        unreachable!("checked above");
+        return;
     };
     store_and_remove_player(world, s.player_object_id());
     info!(
@@ -169,15 +189,16 @@ pub(crate) fn handle_request_restart(world: &mut World, client_id: u32) {
 
 /// Port of `clientpackets/Logout.runImpl`: save + leave the world, acknowledge
 /// with `LeaveWorld`, and close. Valid from the lobby too (Java gates by
-/// AUTHENTICATED + IN_GAME), where it just disconnects. In-game, `canLogout`
-/// gates it the same way as `handle_request_restart`.
+/// AUTHENTICATED + IN_GAME), where it just disconnects. Unlike restart,
+/// Essence has no `canLogout` gate here ("Protocol 338: You can exit game any
+/// time").
 pub(crate) fn handle_logout(world: &mut World, client_id: u32) {
     match world.clients.get(&client_id) {
         Some(ClientSession::InGame(s)) => {
-            // `!canLogout()` → just ActionFailed, no LeaveWorld, stay in-game.
-            if !can_logout(world, s.player_object_id()) {
-                s.send(server_packets::action_failed());
-                return;
+            // "Unregister from olympiad."
+            let oid = s.player_object_id();
+            if world.olympiad.is_registered(oid) {
+                crate::game_loop::olympiad::unregister(world, oid);
             }
             // Java `Logout`: a player with a store open becomes an offline
             // shop instead of leaving the world.
@@ -187,10 +208,7 @@ pub(crate) fn handle_logout(world: &mut World, client_id: u32) {
             let Some(ClientSession::InGame(s)) = world.clients.remove(&client_id) else {
                 unreachable!("checked above");
             };
-            // TvT: drop a logging-out participant + forfeit if a team emptied
-            // (Java's `onPlayerLogout` listener). No-op off-event.
-            crate::game_loop::events::tvt::on_player_logout(world, s.player_object_id());
-            store_and_remove_player(world, s.player_object_id());
+            leave_world(world, s.player_object_id());
             info!("GameLoop: '{}' logged out.", s.account());
             // Dropping the session closes the socket after the queued packet
             // is flushed; the resulting `Disconnected` event runs the login
@@ -248,12 +266,16 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
             let oid = s.player_object_id();
             // Java `GameClient.onDisconnection`: the account logout is sent
             // either way, but a player already in offline mode is *not*
-            // deleted. The session is gone before the socket event in the
-            // port's own offline path, so this only guards a redundant event.
+            // deleted. An offline shop's session is gone before the socket
+            // event, so that only guards a redundant event. An offline
+            // player keeps its detached session, so the client is not
+            // forgotten either.
+            if crate::game_loop::automation::offline_play::is_offline_play(world, oid) {
+                release_login_account(world, client_id);
+                return;
+            }
             if !crate::game_loop::commerce::offline_trade::is_offline_trader(world, oid) {
-                // TvT: same participant-drop / forfeit on an unexpected disconnect.
-                crate::game_loop::events::tvt::on_player_logout(world, oid);
-                store_and_remove_player(world, oid);
+                leave_world(world, oid);
             }
         }
         Some(ClientSession::Entering(s)) => {
@@ -262,6 +284,8 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
             // carry every child collection: `store_player` reconciles them, so an
             // items/skills-empty save here would wipe the just-loaded character.
             let b = s.player();
+            let (challenge_points, challenge_recharges) =
+                crate::game_loop::items::enchant::challenge_rows(&b.challenge_points);
             let _ = world.db.send(db::DbCommand::StorePlayer {
                 save: Box::new(db::PlayerSaveData {
                     // Unconditional here, unlike the periodic save: this is the
@@ -280,12 +304,33 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
                     // written back, since `store_player` reconciles.
                     pets: b.pets.0.values().cloned().collect(),
                     summons: b.summons.0.clone(),
+                    daily_missions: b.daily_missions.0.values().copied().collect(),
+                    purge: crate::game_loop::character::subjugation::rows_of(&b.purge),
+                    challenge_points,
+                    challenge_recharges,
+                    henna_potens: b.henna_potentials.rows(),
+                    spirits: b.elemental_spirits.rows(),
+                    // Java's `deleteMe` would store the unrestored defaults
+                    // over the rows; leaving them alone is the safe half.
+                    aden_lab: Vec::new(),
+                    // Restored at load, as Java's is.
+                    random_craft: crate::game_loop::character::random_craft::row(&b.random_craft),
+                    achievement_box: world.cfg.achievement_box.enabled.then(|| {
+                        crate::game_loop::character::achievement_box::row_of(&b.achievement_box)
+                    }),
+                    hunt_pass: world.cfg.hunt_pass.enabled.then(|| {
+                        (
+                            b.player.account.clone(),
+                            crate::game_loop::character::hunt_pass::row_of(&b.hunt_pass),
+                        )
+                    }),
                     items: b
                         .inventory
                         .to_rows()
                         .into_iter()
                         .chain(b.warehouse.to_rows())
                         .chain(b.freight.to_rows())
+                        .chain(b.penalty_items.to_rows())
                         .chain(b.pet_inventory.to_rows())
                         .collect(),
                     skills: b
@@ -318,6 +363,10 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
                     macros: b.macros.entries.clone(),
                     quests: b.quests.0.clone(),
                     skill_reuses: reuses_to_save(world, Some(&b.reuses)),
+                    item_reuses: crate::game_loop::items::item_reuse::rows_to_save(
+                        world,
+                        Some(&b.item_reuses),
+                    ),
                     // This character never spawned, so its buffs were never
                     // applied — they're still the untouched rows the select path
                     // loaded. Write them straight back: running them through
@@ -332,7 +381,27 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
     }
     world.clients.remove(&client_id);
     world.hwids.remove(&client_id); // Java `GameClient` hardware info dies with the connection (G31).
+    world.secondary_auth.remove(&client_id);
     world.protocol_versions.remove(&client_id); // same lifetime — it is the connection's, not the character's.
+    world.client_traces.remove(&client_id);
+    release_login_account(world, client_id);
+    debug!(
+        "GameLoop: client {client_id} disconnected ({} online).",
+        world.clients.len()
+    );
+}
+
+/// Java `Player.isInOfflineMode()` (`_client == null || isDetached()`) for a
+/// player in the world: an offline shop, which has no session, or an
+/// offline player, whose session reaches no one.
+pub(crate) fn is_in_offline_mode(world: &World, oid: i32) -> bool {
+    crate::game_loop::commerce::offline_trade::is_offline_trader(world, oid)
+        || crate::game_loop::automation::offline_play::is_offline_play(world, oid)
+}
+
+/// `LoginServerThread.sendLogout`: the account this client played leaves the
+/// login server's in-game list.
+pub(crate) fn release_login_account(world: &mut World, client_id: u32) {
     let account = world
         .login
         .accounts_in_gameserver
@@ -347,10 +416,47 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
             .link
             .send(LoginLinkCommand::PlayerLogout { account });
     }
-    debug!(
-        "GameLoop: client {client_id} disconnected ({} online).",
-        world.clients.len()
+}
+
+/// The team events' `onPlayerLogout` listeners (a participant dropped, a
+/// team left empty forfeits; nothing off-event), then `storeMe` and
+/// `deleteMe`. The session, if any, is already gone.
+fn leave_world(world: &mut World, oid: i32) {
+    crate::game_loop::events::tvt::on_player_logout(
+        world,
+        &crate::game_loop::events::ctf::CTF,
+        oid,
     );
+    crate::game_loop::events::tvt::on_player_logout(
+        world,
+        &crate::game_loop::events::tvt::TVT,
+        oid,
+    );
+    crate::game_loop::events::deathmatch::on_player_logout(world, oid);
+    store_and_remove_player(world, oid);
+}
+
+/// `Disconnection.of(player).storeAndDelete()`, or `storeAndDeleteWith(packet)`
+/// with one, for a player removed by the server: its session (detached or
+/// connected) is dropped after the packet, and an offline shop stops being
+/// one. Does nothing for a player not in the world.
+pub(crate) fn store_and_delete(world: &mut World, oid: i32, packet: Option<Vec<u8>>) {
+    if !world.objects.has_component::<crate::model::Player>(&oid) {
+        return;
+    }
+    if let Some(client_id) = world.clients.client_of_player(oid)
+        && let Some(s) = world.clients.remove(&client_id)
+    {
+        if let Some(packet) = packet {
+            s.send(packet);
+        }
+        world.hwids.remove(&client_id);
+        world.secondary_auth.remove(&client_id);
+        world.protocol_versions.remove(&client_id);
+        world.client_traces.remove(&client_id);
+    }
+    world.offline_traders.remove(&oid);
+    leave_world(world, oid);
 }
 
 /// One login-link event: registration, auth response, kick, char-count ask.
@@ -371,6 +477,12 @@ pub(crate) fn handle_login_link_event(world: &mut World, event: LoginLinkEvent) 
         LoginLinkEvent::RequestCharacters { account } => {
             // Ask the DB thread; reply on the CharCount event.
             let _ = world.db.send(db::DbCommand::CountCharacters { account });
+        }
+        // `ChangePasswordResponse`: `World.getPlayer(character).sendMessage`.
+        LoginLinkEvent::ChangePasswordResponse { character, message } => {
+            if let Some(oid) = crate::game_loop::social::chat::player_by_name(world, &character) {
+                crate::game_loop::helpers::send_message_to_player(world, oid, &message);
+            }
         }
         LoginLinkEvent::Failed { reason } => {
             warn!("GameLoop: login-server registration failed (reason {reason}).");
@@ -433,12 +545,16 @@ pub(crate) fn on_characters_loaded(
     // create command having to round-trip its freshly assigned id back.
     for c in &chars {
         crate::game_loop::mail::on_character_created(world, &c.name, c.object_id);
+        crate::game_loop::mail::set_char_info(world, c.object_id, &c.name, c.level, c.class_id);
     }
     // Java `CharSelectionInfo.loadCharacterSelectInfo`'s
     // `OFFLINE_DISCONNECT_SAME_ACCOUNT` branch: seeing the list for an account
-    // evicts that account's unattended shops. Off on this dist.
+    // evicts that account's unattended shops, and its
+    // `OFFLINE_PLAY_DISCONNECT_SAME_ACCOUNT` one its offline players. Both off
+    // on this dist.
     let ids: Vec<i32> = chars.iter().map(|c| c.object_id).collect();
     crate::game_loop::commerce::offline_trade::on_character_list(world, &ids);
+    crate::game_loop::automation::offline_play::on_character_list(world, &ids);
     let s = match world.clients.remove(&client_id) {
         Some(ClientSession::Authenticated(s)) => s.into_lobby(chars),
         Some(ClientSession::InLobby(mut s)) => {
@@ -459,9 +575,15 @@ pub(crate) fn on_characters_loaded(
             s.play_ok1(),
             &s.state.chars,
             -1,
-            world.max_characters_per_account,
-            &world.data.experience,
-            &world.cursed_weapons,
+            &server_packets::CharSelectCtx {
+                max_characters: world.max_characters_per_account,
+                exp: &world.data.experience,
+                olympiad: &world.olympiad,
+                rate_vitality_exp_multiplier: world.cfg.rates.rate_vitality_exp_multiplier,
+                server_id: world.login.server_id.unwrap_or_default(),
+                transmog: world.cfg.transmog.enabled,
+                styles: &world.data.character_styles,
+            },
         );
         s.send(body);
     }

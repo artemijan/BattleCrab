@@ -225,36 +225,31 @@ pub(crate) fn fear_action(world: &mut World, effector: Option<i32>, effected: i3
     }
 }
 
-/// `Mute.onStart` — silencing someone also drops the cast they were already
-/// mid-way through, otherwise a mute landing during a cast would let that cast
-/// finish. **Raid bosses are immune** (Java's `effected.isRaid()` bail), which
-/// is what stops a single silence from neutering a raid.
+/// The mute family's `onStart` side effects, keyed on the flags the landed
+/// skill carries:
 ///
-/// Unlike a stun this does not touch movement — a silenced character walks
+/// - `Mute` (`MUTED`) drops the cast the target was mid-way through, otherwise
+///   a mute landing during a cast would let that cast finish. **Raid bosses
+///   are immune** (Java's `effected.isRaid()` bail), which is what stops a
+///   single silence from neutering a raid.
+/// - `PhysicalDamageMute` (`PSYCHICAL_ATTACK_MUTED`) drops the swing in flight
+///   (`abortAttack()`), raid or not — its handler has no raid check.
+///
+/// `PhysicalMute`'s `onStart` only notifies the AI: it aborts neither the cast
+/// nor the swing. None of these touch movement — a silenced character walks
 /// normally.
 pub(crate) fn apply_mute_interrupt(world: &mut World, target_oid: i32, skill: &Skill) {
-    let mutes = skill.effect_flags()
-        & (crate::model::skill::effect_flag::MUTED
-            | crate::model::skill::effect_flag::PHYSICAL_MUTED)
-        != 0;
-    if !mutes {
-        return;
+    let flags = skill.effect_flags();
+    if flags & crate::model::skill::effect_flag::PSYCHICAL_ATTACK_MUTED != 0 {
+        crate::game_loop::combat::abort_attack(world, target_oid);
     }
-    let is_raid = npc::is_raid_npc(world, target_oid);
-    if is_raid {
+    if flags & crate::model::skill::effect_flag::MUTED == 0 || npc::is_raid_npc(world, target_oid) {
         return;
     }
     // Java's is `abortCast()` → `stopCasting(true)`, so the same
     // `MagicSkillCanceled` applies here: a silenced caster's animation has to
     // stop with the cast.
     crate::game_loop::skills::cast::abort_all_skill_casters(world, target_oid);
-    // `startPhysicalAttackMuted()` is `abortAttack()` and nothing else, so the
-    // swing in flight dies with a **physical** mute only. A plain silence
-    // stops the cast and leaves the swing alone — Java's `Mute.onStart` never
-    // calls `abortAttack`.
-    if skill.effect_flags() & crate::model::skill::effect_flag::PHYSICAL_MUTED != 0 {
-        crate::game_loop::combat::abort_attack(world, target_oid);
-    }
 }
 
 /// `BlockActions.onStart` — `startParalyze()` (`abortCast` + `stopMove`) plus
@@ -328,6 +323,19 @@ pub(crate) fn apply_block_actions_interrupt(world: &mut World, target_oid: i32) 
                 &server_packets::stop_move(target_oid, pos.x, pos.y, pos.z, pos.heading),
             );
         }
+    }
+    // `getAI().notifyActionBlocked()`: `AutoAttackStop` to everyone, and the
+    // attack stance ends.
+    broadcast::broadcast_including_self(
+        world,
+        target_oid,
+        &server_packets::auto_attack_stop(target_oid),
+    );
+    if let Some(st) = world
+        .objects
+        .get_component_mut::<crate::model::components::combat::AttackState>(&target_oid)
+    {
+        st.stance_until_tick = 0;
     }
     // Monsters additionally lose their chase leg; `think` will no-op while the
     // flag is up, and the AI resumes on its own once it expires.
@@ -419,7 +427,7 @@ pub(crate) fn bluff(
 /// `ChangeWaitType(WT_START_FAKEDEATH)`.
 ///
 /// Java's `FAKE_DEATH_UNTARGET` block (clearing the fake-dead player off
-/// everyone else's target) is **False** on this dist's `Character.ini`, so it
+/// everyone else's target) is **False** on this dist's `Player.ini`, so it
 /// is deliberately not ported.
 pub(crate) fn fake_death(world: &mut World, target_oid: i32) {
     // Players only — Java's `startFakeDeath` returns immediately for anything
@@ -480,18 +488,15 @@ pub(crate) fn skill_turning(
 /// chance to shake off a stun (`BreakStun`, **True** on this dist and `false`
 /// in Java's own default, so the dist opts *into* it).
 ///
-/// Java's removal is narrower than "every BLOCK_ACTIONS effect": it takes the
-/// ones whose `AbnormalType` is `STUN`, and only while
-/// `info.getTime() <= info.getSkill().getAbnormalTime()` — the guard that
-/// spares a stun whose duration was doubled by skill mastery until it has
-/// burned back down to the normal length. The port models no such doubling, so
-/// that second half is always true here; it is written down rather than
-/// silently dropped, because it becomes load-bearing the moment mastery
-/// durations land.
+/// Java's removal is narrower than "every BLOCK_ACTIONS effect": it needs a
+/// `STUN` whose `info.getTime() <= info.getSkill().getAbnormalTime()` — a stun
+/// doubled by a Skill Mastery proc is spared until it has burned back down to
+/// the normal length — and then takes every `STUN`.
 ///
 /// Sleep and paralyze also carry `BLOCK_ACTIONS` and are deliberately **not**
 /// removed — only `STUN` is, which is why this filters on the abnormal type
-/// rather than the flag.
+/// rather than the flag. `stopStunning`'s `notifyAction(THINK)` for an NPC is
+/// the AI's next tick.
 pub(crate) fn try_break_stun(world: &mut World, object_id: i32) {
     if !world.cfg.character.alt_game_stun_break {
         return;
@@ -506,8 +511,47 @@ pub(crate) fn try_break_stun(world: &mut World, object_id: i32) {
     if world.roll(14) != 0 {
         return;
     }
+    let now = world.tick;
+    let breakable = world
+        .objects
+        .get_component::<crate::model::components::skills::Buffs>(&object_id)
+        .is_some_and(|b| {
+            b.0.iter().any(|buff| {
+                buff.abnormal_type.eq_ignore_ascii_case("STUN")
+                    && (buff.expires_at_tick == u64::MAX
+                        || world
+                            .data
+                            .skill_data
+                            .get(buff.skill_id, buff.skill_level)
+                            .is_some_and(|skill| {
+                                // `getTime()`: the abnormal time less the whole
+                                // seconds elapsed, i.e. the remaining seconds
+                                // rounded up.
+                                let left = buff
+                                    .expires_at_tick
+                                    .saturating_sub(now)
+                                    .div_ceil(crate::scheduler::ms_to_ticks(1000u64));
+                                left <= skill.abnormal_time.max(0) as u64
+                            }))
+            })
+        });
+    if !breakable {
+        return;
+    }
     expire_buffs_where(world, object_id, |_, buff| {
         buff.abnormal_type.eq_ignore_ascii_case("STUN")
+    });
+}
+
+/// `Formulas.calcRealTargetBreak` + `stopEffects(AbnormalType.REAL_TARGET)`:
+/// every non-DoT hit rolls `Rnd.get(100) <= 3` and, on success, strips any
+/// Real Target mark.
+pub(crate) fn try_break_real_target(world: &mut World, object_id: i32) {
+    if world.roll(100) > 3 {
+        return;
+    }
+    expire_buffs_where(world, object_id, |_, buff| {
+        buff.abnormal_type.eq_ignore_ascii_case("REAL_TARGET")
     });
 }
 
@@ -519,11 +563,12 @@ fn fly_creature_to(
     object_id: i32,
     dest: (i32, i32, i32),
     fly_type: crate::enums::FlyType,
+    timing: crate::model::skill::effects::FlyTiming,
 ) {
     world
         .objects
         .remove_component::<crate::model::components::combat::Intent>(&object_id);
-    position::slide_to(world, object_id, dest, fly_type);
+    position::slide_to_timed(world, object_id, dest, fly_type, timing);
     if let Some(at) = maybe_position(world, object_id) {
         broadcast::broadcast_including_self(
             world,
@@ -535,9 +580,15 @@ fn fly_creature_to(
 }
 
 /// `KnockBack.knockBack` — throw `effected` `distance` straight away from
-/// `effector`, stopping at the last walkable point. Raids and non-attackable
-/// ("town") NPCs are never moved. A knock-down also turns the victim to face
-/// whoever floored them.
+/// `effector`, stopping at the last walkable point. The dead, raids,
+/// non-attackable ("town") NPCs, immobilized and invulnerable creatures are
+/// never moved. A knock-down also turns the victim to face whoever floored
+/// them.
+///
+/// Java's `ACTIVE_KNOCKBACKS` keeps one throw at a time. A knock-down holds
+/// its victim until the debuff ends (the caller's `knocked_down` check); an
+/// instant push holds it for `max(300, delay + animationSpeed + 200)` ms,
+/// and is also refused while a knock-down holds it.
 pub(crate) fn knock_back(
     world: &mut World,
     effector_oid: i32,
@@ -545,19 +596,26 @@ pub(crate) fn knock_back(
     distance: i32,
     knock_down: bool,
     fly_type: crate::enums::FlyType,
+    timing: crate::model::skill::effects::FlyTiming,
 ) {
-    // `effected.isRaid() || (effected.isNpc() && !effected.isAttackable())`.
-    // A servitor or pet is a `Playable` in Java, not an `Npc`.
-    let is_summon = world
-        .objects
-        .has_component::<crate::model::components::summons::ServitorOf>(&effected_oid)
+    use crate::model::components::combat::KnockbackLock;
+    if helpers::is_dead(world, effected_oid)
         || world
             .objects
-            .has_component::<crate::model::components::summons::PetOf>(&effected_oid);
-    if npc::is_raid_npc(world, effected_oid)
-        || (!is_summon
-            && npc::npc_template(world, effected_oid).is_some_and(|t| !t.is_attackable_class()))
+            .has_component::<crate::model::components::combat::Immobilized>(&effected_oid)
+        || crate::game_loop::combat::damage_message::is_invul(world, effected_oid)
     {
+        return;
+    }
+    if world
+        .objects
+        .get_component::<KnockbackLock>(&effected_oid)
+        .is_some_and(|l| l.until_tick > world.tick)
+        || (!knock_down && held_by_knock_down(world, effected_oid))
+    {
+        return;
+    }
+    if raid_or_town_npc(world, effected_oid) {
         return;
     }
     let (Some(from), Some(at)) = (
@@ -580,7 +638,240 @@ pub(crate) fn knock_back(
         );
         position::set_position_heading(world, effected_oid, (at.x, at.y, at.z), heading);
     }
-    fly_creature_to(world, effected_oid, dest, fly_type);
+    fly_creature_to(world, effected_oid, dest, fly_type, timing);
+    if !knock_down {
+        let unlock_ms = (timing.delay + timing.animation_speed + 200).max(300);
+        world.objects.add_components(
+            &effected_oid,
+            KnockbackLock {
+                until_tick: world.tick + crate::scheduler::ms_to_ticks(unlock_ms),
+            },
+        );
+    }
+}
+
+/// `effected.isRaid() || (effected.isNpc() && !effected.isAttackable())` —
+/// the creatures `KnockBack` and `PullBack` never move. A servitor or pet is
+/// a `Playable` in Java, not an `Npc`.
+fn raid_or_town_npc(world: &World, oid: i32) -> bool {
+    let is_summon = world
+        .objects
+        .has_component::<crate::model::components::summons::ServitorOf>(&oid)
+        || world
+            .objects
+            .has_component::<crate::model::components::summons::PetOf>(&oid);
+    npc::is_raid_npc(world, oid)
+        || (!is_summon && npc::npc_template(world, oid).is_some_and(|t| !t.is_attackable_class()))
+}
+
+/// `PullBack.instant` — drag `effected` to `effector`, 20 above it, when
+/// geo lets it walk there. Unlike `KnockBack` it leaves the victim's
+/// intention alone, and its `ValidateLocation` skips the victim itself.
+pub(crate) fn pull_back(
+    world: &mut World,
+    effector_oid: i32,
+    effected_oid: i32,
+    fly_type: crate::enums::FlyType,
+    timing: crate::model::skill::effects::FlyTiming,
+) {
+    if !pullable(world, effected_oid) {
+        return;
+    }
+    let (Some(to), Some(at)) = (
+        maybe_position(world, effector_oid),
+        maybe_position(world, effected_oid),
+    ) else {
+        return;
+    };
+    if !world
+        .geo
+        .can_move_to_target(at.x, at.y, at.z, to.x, to.y, to.z)
+    {
+        return;
+    }
+    let dest = world
+        .geo
+        .get_valid_location(at.x, at.y, at.z, to.x, to.y, to.z + 20);
+    fly_to(world, effected_oid, dest, fly_type, timing);
+}
+
+/// The pull effects' shared refusal: raids, town NPCs and debuff-blocked
+/// creatures stay put.
+fn pullable(world: &World, oid: i32) -> bool {
+    !raid_or_town_npc(world, oid) && !crate::game_loop::abnormal::is_debuff_blocked(world, oid)
+}
+
+/// The pull effects' landing: `FlyToLocation`, the move, a `ValidateLocation`
+/// to everyone but the flier, and the zone revalidation.
+fn fly_to(
+    world: &mut World,
+    oid: i32,
+    dest: (i32, i32, i32),
+    fly_type: crate::enums::FlyType,
+    timing: crate::model::skill::effects::FlyTiming,
+) {
+    position::slide_to_timed(world, oid, dest, fly_type, timing);
+    if let Some(at) = maybe_position(world, oid) {
+        broadcast::broadcast_to_others(
+            world,
+            oid,
+            &server_packets::validate_location(oid, at.x, at.y, at.z, at.heading),
+        );
+    }
+    crate::game_loop::space::zones::revalidate_zone(world, oid, true);
+}
+
+/// `PullToTarget.instant` — every creature within `radius` (3D) of the
+/// effected, bar the effected and the effector, flies onto the effected,
+/// 20 above the geo height there, when geo lets it walk there.
+pub(crate) fn pull_to_target(
+    world: &mut World,
+    effector_oid: i32,
+    effected_oid: i32,
+    radius: i32,
+    fly_type: crate::enums::FlyType,
+    timing: crate::model::skill::effects::FlyTiming,
+) {
+    let Some(to) = maybe_position(world, effected_oid) else {
+        return;
+    };
+    let instance = helpers::instance_of(world, effected_oid);
+    let nearby: Vec<i32> = crate::game_loop::skills::affect::candidates(world, effected_oid)
+        .into_iter()
+        .filter(|&oid| oid != effected_oid && oid != effector_oid)
+        .filter(|&oid| helpers::instance_of(world, oid) == instance)
+        .filter(|&oid| {
+            maybe_position(world, oid).is_some_and(|at| {
+                crate::geo::distance::dist3d_xyz(at.x, at.y, at.z, to.x, to.y, to.z)
+                    <= radius as f64
+            })
+        })
+        .collect();
+    for oid in nearby {
+        if !pullable(world, oid) {
+            continue;
+        }
+        let Some(at) = maybe_position(world, oid) else {
+            continue;
+        };
+        if world
+            .geo
+            .can_move_to_target(at.x, at.y, at.z, to.x, to.y, to.z)
+        {
+            let z = world.geo.get_height(to.x, to.y, to.z) + 20;
+            fly_to(world, oid, (to.x, to.y, z), fly_type, timing);
+        }
+    }
+}
+
+/// Whether a landed knock-down debuff holds the creature (Java's
+/// `ACTIVE_KNOCKBACKS` entry for it, cleared by the debuff's `onExit`).
+pub(crate) fn held_by_knock_down(world: &World, oid: i32) -> bool {
+    super::buffs_snapshot(world, oid, |b| Some((b.skill_id, b.skill_level)))
+        .into_iter()
+        .any(|(id, level)| {
+            world.data.skill_data.get(id, level).is_some_and(|s| {
+                s.effects.iter().any(|e| {
+                    matches!(
+                        e,
+                        crate::model::skill::effects::SkillEffect::KnockBack {
+                            knock_down: true,
+                            ..
+                        }
+                    )
+                })
+            })
+        })
+}
+
+/// `Hide.onStart` — a player goes invisible, and every creature that had them
+/// targeted lets go: a monster forgets its whole aggro list (and, with it
+/// empty, calms down), and each stops its swing and cast.
+///
+/// Java first idles the hider's own AI when its saved next intention is
+/// `ATTACK`; the port saves only moves, skills and item uses, so that arm
+/// cannot fire.
+pub(crate) fn hide_start(world: &mut World, oid: i32) {
+    use crate::model::components::combat::TargetRef;
+    if !world.objects.has_component::<crate::model::Player>(&oid) {
+        return;
+    }
+    // Read before `setInvisible`, which drops the players' selections.
+    let watchers: Vec<i32> = crate::game_loop::space::visibility::visible_creatures(world, oid)
+        .into_iter()
+        .filter(|&c| {
+            world
+                .objects
+                .get_component::<TargetRef>(&c)
+                .is_some_and(|t| t.0 == Some(oid))
+                || world
+                    .objects
+                    .get_component::<crate::model::npc::NpcAi>(&c)
+                    .is_some_and(|ai| ai.target == oid)
+                || world
+                    .objects
+                    .get_component::<crate::model::npc::AggroList>(&c)
+                    .is_some_and(|a| a.most_hated() == Some(oid))
+        })
+        .collect();
+    crate::game_loop::space::visibility::set_invisible(world, oid, true);
+    for watcher in watchers {
+        if world
+            .objects
+            .has_component::<crate::model::npc::AggroList>(&watcher)
+        {
+            // `clearAggroList()`, then `setTarget(null)` on the emptied list.
+            crate::game_loop::ai::go_calm(world, watcher);
+        }
+        if let Some(ai) = world
+            .objects
+            .get_component_mut::<crate::model::npc::NpcAi>(&watcher)
+            && ai.target == oid
+        {
+            ai.target = 0;
+        }
+        crate::game_loop::combat::abort_attack(world, watcher);
+        crate::game_loop::skills::cast::abort_cast(world, watcher);
+    }
+    // `WorldObject.setInvisible` sends the visual set to no one: it follows once, from
+    // the skill's own `abnormalVisualEffect` starting.
+}
+
+/// `Hide.onExit` — visible again, unless the player is spectating.
+pub(crate) fn hide_exit(world: &mut World, oid: i32) {
+    if !world.objects.has_component::<crate::model::Player>(&oid)
+        || crate::game_loop::space::observation::is_observing(world, oid)
+        || crate::game_loop::olympiad::is_observing(world, oid)
+    {
+        return;
+    }
+    crate::game_loop::space::visibility::set_invisible(world, oid, false);
+}
+
+/// `Detection.instant` — a player strips `HIDE` off an invisible player,
+/// unless the two share a party, a clan or an alliance.
+pub(crate) fn detection(world: &mut World, caster_oid: i32, target_oid: i32) {
+    use crate::model::Player;
+    let (Some(me), Some(them)) = (
+        world.objects.get_component::<Player>(&caster_oid),
+        world.objects.get_component::<Player>(&target_oid),
+    ) else {
+        return;
+    };
+    let (my_clan, my_ally, their_clan, their_ally) =
+        (me.clan_id, me.ally_id, them.clan_id, them.ally_id);
+    let invisible = world
+        .objects
+        .get_component::<crate::model::components::player::AdminFlags>(&target_oid)
+        .is_some_and(|f| f.hidden);
+    if !invisible
+        || crate::game_loop::party::same_party(world, caster_oid, target_oid)
+        || (my_clan > 0 && my_clan == their_clan)
+        || (my_ally > 0 && my_ally == their_ally)
+    {
+        return;
+    }
+    expire_buffs_where(world, target_oid, |_, buff| buff.abnormal_type == "HIDE");
 }
 
 /// `Blink.instant`, behind its `canStart` (`!effected.cannotEscape()`).
@@ -600,5 +891,76 @@ pub(crate) fn blink(
     let (x, y, z) =
         position::heading_offset(&at, at.heading, (angle as f64).to_radians(), range as f64);
     let dest = world.geo.get_valid_location(at.x, at.y, at.z, x, y, z);
-    fly_creature_to(world, effected_oid, dest, fly_type);
+    fly_creature_to(world, effected_oid, dest, fly_type, Default::default());
+}
+
+/// `SkillTurningOverTime.onActionTime` — each tick may break the effected's
+/// cast. Never against the effector itself or a raid; the roll is
+/// `calcProbability` with `staticChance`, else a flat `Rnd.get(100) <
+/// chance` (Java's naming is inverted: the *static* one is the formula). A
+/// landed roll on a creature that is casting aborts every cast it has running
+/// and sends `YOUR_CASTING_HAS_BEEN_INTERRUPTED`.
+pub(crate) fn skill_turning_tick(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+    chance: i32,
+    static_chance: bool,
+) {
+    if target_oid == caster_oid || npc::is_raid_npc(world, target_oid) {
+        return;
+    }
+    let success = if static_chance {
+        confuse_chance_passes(world, caster_oid, target_oid, skill, chance)
+    } else {
+        world.roll(100) < chance
+    };
+    if success
+        && world
+            .objects
+            .has_component::<crate::model::components::combat::Casting>(&target_oid)
+    {
+        crate::game_loop::skills::cast::abort_all_skill_casters(world, target_oid);
+        helpers::send_sm_bare_to_player(
+            world,
+            target_oid,
+            crate::network::server_packets::sm_ids::YOUR_CASTING_HAS_BEEN_INTERRUPTED,
+        );
+    }
+}
+
+/// `Compelling.onStart` — `setRunning()` and `setIntentionMoveTo` the
+/// effector's spot, after `canStart`: never a raid, never a non-attackable
+/// NPC, and only a playable or an attackable. `calcSuccess` is never asked:
+/// Java only consults it for instant effects. Its `onActionTime` is never
+/// scheduled (no `ticks`), and would throw on the `null` effector it passes.
+pub(crate) fn compelling_start(world: &mut World, caster_oid: i32, target_oid: i32) {
+    let attackable = npc::npc_template(world, target_oid).is_some_and(|t| t.is_attackable_class());
+    // `isNpc() && !isAttackable()` is subsumed by the closing
+    // `isPlayable() || isAttackable()` (a summon is playable, not an NPC).
+    if npc::is_raid_npc(world, target_oid)
+        || !(helpers::is_playable(world, target_oid) || attackable)
+    {
+        return;
+    }
+    let (Some(pos), Some(dest)) = (
+        maybe_position(world, target_oid),
+        maybe_position(world, caster_oid),
+    ) else {
+        return;
+    };
+    if let Some(client_id) = helpers::client_for_player(world, target_oid) {
+        crate::game_loop::client::actions::set_running(world, target_oid, true);
+        crate::game_loop::space::position::intention_move_to(
+            world,
+            client_id,
+            target_oid,
+            pos,
+            (dest.x, dest.y, dest.z),
+        );
+    } else {
+        npc::ai::set_running(world, target_oid);
+        npc::ai::set_move_to_intention(world, target_oid, dest.x, dest.y, dest.z);
+    }
 }

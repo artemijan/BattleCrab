@@ -1,7 +1,6 @@
 use super::grant_and_notify;
 use super::magic_success_input;
 use crate::game_loop::helpers::send_sm_bare_to_player as send_sm;
-use crate::game_loop::helpers::send_sm_bare_to_player;
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::npc::npc_template;
 use crate::model::components::stats::Vitals;
@@ -43,13 +42,7 @@ pub(crate) fn apply_spoil(world: &mut World, caster_oid: i32, target_oid: i32, s
     }
     // `calcSuccess` = `Formulas.calcMagicSuccess`, unconditional here — Spoil's
     // own handler calls it directly, so `MagicFailures` doesn't gate it.
-    let penalty = world
-        .cfg
-        .npc
-        .skill_chance_penalty_for_lvl_differences
-        .clone();
-    let input = magic_success_input(world, caster_oid, target_oid, skill, &penalty);
-    if !formulas::magic::calc_magic_success(&input, world.roll(100)) {
+    if !magic_succeeds(world, caster_oid, target_oid, skill) {
         // Magic resisted: `applyEffectScope` skips `instant()` — no effect,
         // and Java sends no message on a failed `calcSuccess`.
         return;
@@ -66,64 +59,163 @@ pub(crate) fn apply_spoil(world: &mut World, caster_oid: i32, target_oid: i32, s
     crate::game_loop::combat::npc_wake_on_attacked(world, target_oid, caster_oid);
 }
 
-/// `handlers/effecthandlers/Sweeper.java`: hand out the spoil loot rolled at
-/// death (`Attackable.takeSweep`). The dead/spoiled/owner gate is enforced up
-/// front by `resolve_cast_target` (the `OpSweeper` condition), so here we only
-/// re-check ownership defensively and distribute the claimed items.
+/// `Formulas.calcMagicSuccess` — the `calcSuccess` of `Spoil` and `Plunder`.
+fn magic_succeeds(world: &mut World, caster_oid: i32, target_oid: i32, skill: &Skill) -> bool {
+    let penalty = world
+        .cfg
+        .npc
+        .skill_chance_penalty_for_lvl_differences
+        .clone();
+    let input = magic_success_input(world, caster_oid, target_oid, skill, &penalty);
+    formulas::magic::calc_magic_success(&input, world.roll(100))
+}
+
+/// `handlers/skill/effects/Plunder.java` — spoil and sweep a **live** monster
+/// in one go: `setPlundered` rolls its `<spoil>` list now and claims it for
+/// the caster, then the loot is handed out as a sweep would. Short of the
+/// slots or the weight, it stays on the mob (no message), and its death
+/// won't roll another.
+pub(crate) fn apply_plunder(world: &mut World, caster_oid: i32, target_oid: i32, skill: &Skill) {
+    use crate::model::npc::Npc;
+    use server_packets::sm_ids;
+
+    if !magic_succeeds(world, caster_oid, target_oid, skill)
+        || !world
+            .objects
+            .has_component::<crate::model::Player>(&caster_oid)
+    {
+        return;
+    }
+    // `!effected.isMonster()` — no dead check, unlike Spoil.
+    let Some(t) = crate::game_loop::combat::is_npc_oid(target_oid)
+        .then(|| npc_template(world, target_oid))
+        .flatten()
+        .filter(|t| t.is_auto_attackable())
+        .cloned()
+    else {
+        send_sm(world, caster_oid, sm_ids::INVALID_TARGET);
+        return;
+    };
+    if world
+        .objects
+        .get_component::<Npc>(&target_oid)
+        .is_some_and(|n| n.spoiler_object_id != 0)
+    {
+        send_sm(
+            world,
+            caster_oid,
+            sm_ids::THE_TARGET_HAS_BEEN_ALREADY_ROBBED,
+        );
+        return;
+    }
+    let loot = crate::game_loop::death::roll_spoil_drops(world, &t, caster_oid);
+    if let Some(npc) = world.objects.get_component_mut::<Npc>(&target_oid) {
+        npc.plundered = true;
+        npc.spoiler_object_id = caster_oid;
+        npc.sweep_items = if loot.is_empty() {
+            None
+        } else {
+            Some(loot.clone())
+        };
+    }
+    if !sweep_fits(world, caster_oid, &loot) {
+        return;
+    }
+    if let Some(items) = world
+        .objects
+        .get_component_mut::<Npc>(&target_oid)
+        .and_then(|n| n.sweep_items.take())
+    {
+        hand_out_sweep(world, caster_oid, target_oid, items);
+    }
+    // `getAI().notifyActionAttacked(effector)`.
+    crate::game_loop::combat::npc_wake_on_attacked(world, target_oid, caster_oid);
+}
+
+/// `checkInventorySlotsAndWeight(getSpoilLootItems(), …)`: the slots and
+/// the carry weight for the sweep loot.
+///
+/// Java's `getSpoilLootItems` yields one *template* per line, so the count is
+/// never looked at: a line needs one slot when its item is not stackable or
+/// not yet held (even a non-stackable line of 3), and `lootWeight +=
+/// item.getWeight()` adds one unit's weight per line — quirks and all.
+pub(crate) fn sweep_fits(world: &World, caster_oid: i32, pending: &[(i32, i64)]) -> bool {
+    let mut slots = 0i64;
+    let mut loot_weight = 0i64;
+    let inventory = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&caster_oid);
+    for &(item_id, _) in pending {
+        let template = world.data.item_data.get(item_id);
+        let stackable = template.is_some_and(|t| t.is_stackable);
+        let held = inventory.map_or(0, |i| i.count_of(item_id));
+        slots += i64::from(!stackable || held <= 0);
+        loot_weight += template.map_or(0, |t| i64::from(t.weight));
+    }
+    crate::game_loop::stats::weight::validate_capacity(world, caster_oid, slots)
+        && crate::game_loop::stats::weight::validate_weight(world, caster_oid, loot_weight)
+}
+
+/// `Attackable.checkSpoilOwner`'s test: the sweeper spoiled it, or is in the
+/// spoiler's looter party (`isInLooterParty`: the command channel when there
+/// is one, else the party).
+pub(crate) fn is_spoil_owner(world: &World, sweeper: i32, spoiler: i32) -> bool {
+    sweeper == spoiler
+        || crate::game_loop::party::command_channel::is_in_looter_party(world, sweeper, spoiler)
+}
+
+/// The claimed sweep loot, item by item: the sweeper alone, or a party
+/// member under a `*_INCLUDING_SPOIL` loot rule.
+fn hand_out_sweep(world: &mut World, caster_oid: i32, target_oid: i32, items: Vec<(i32, i64)>) {
+    let party_id = world
+        .objects
+        .get_component::<crate::model::components::social::PartyRef>(&caster_oid)
+        .map(|r| r.0);
+    for (item_id, count) in items {
+        // Sweep loot always enters an inventory (Java `addItem(SWEEP)`),
+        // bypassing the auto-loot ground-drop toggle.
+        match party_id {
+            Some(pid) => crate::game_loop::party::distribute_item(
+                world, pid, caster_oid, item_id, count, true, target_oid,
+            ),
+            None => {
+                crate::game_loop::character::inventory::add_item_by_id(
+                    world, caster_oid, item_id, count, -1, true, true,
+                );
+            }
+        }
+    }
+}
+
+/// `handlers/skill/effects/Sweeper.java`: hand out the spoil loot rolled at
+/// death (`Attackable.takeSweep`). The `OpSweeper` cast condition already said
+/// why a sweep cannot happen; the effect re-runs the owner and room checks
+/// **silently** (`checkSpoilOwner(player, false)`,
+/// `checkInventorySlotsAndWeight(…, false, false)`) and distributes the items.
 pub(crate) fn apply_sweeper(world: &mut World, caster_oid: i32, target_oid: i32) {
-    use crate::model::components::space::Position;
     use crate::model::npc::Npc;
 
     if !crate::game_loop::combat::is_npc_oid(target_oid) {
         return;
     }
-    // `checkSpoilOwner(player, false)` — silent (the message-carrying check ran
-    // at cast start).
+    // `checkSpoilOwner(player, false)`.
     let spoiler = world
         .objects
         .get_component::<Npc>(&target_oid)
         .map(|n| n.spoiler_object_id)
         .unwrap_or(0);
-    if spoiler == 0
-        || (spoiler != caster_oid
-            && !crate::game_loop::party::same_party(world, caster_oid, spoiler))
-    {
+    if !is_spoil_owner(world, caster_oid, spoiler) {
         return;
     }
-    // `checkInventorySlotsAndWeight(spoilLootItems, true, true)` — refuse the
-    // whole sweep (loot stays on the corpse) when the sweeper lacks the slots
-    // or the carry weight for it, with Java's YOUR_INVENTORY_IS_FULL.
-    {
-        let pending: Vec<(i32, i64)> = world
-            .objects
-            .get_component::<Npc>(&target_oid)
-            .and_then(|n| n.sweep_items.clone())
-            .unwrap_or_default();
-        let mut slots = 0i64;
-        let mut loot_weight = 0i64;
-        for &(item_id, count) in &pending {
-            slots +=
-                crate::game_loop::stats::weight::slots_needed(world, caster_oid, item_id, count);
-            // Java's `getSpoilLootItems` yields one *template* per line, so
-            // `lootWeight += item.getWeight()` counts each line once — the
-            // stack count is deliberately NOT multiplied in, quirk and all.
-            let _ = count;
-            loot_weight += world
-                .data
-                .item_data
-                .get(item_id)
-                .map_or(0, |t| i64::from(t.weight));
-        }
-        if !crate::game_loop::stats::weight::validate_capacity(world, caster_oid, slots)
-            || !crate::game_loop::stats::weight::validate_weight(world, caster_oid, loot_weight)
-        {
-            send_sm_bare_to_player(
-                world,
-                caster_oid,
-                server_packets::sm_ids::YOUR_INVENTORY_IS_FULL,
-            );
-            return;
-        }
+    // `checkInventorySlotsAndWeight(spoilLootItems, false, false)` — the loot
+    // stays on the corpse when it does not fit.
+    let pending: Vec<(i32, i64)> = world
+        .objects
+        .get_component::<Npc>(&target_oid)
+        .and_then(|n| n.sweep_items.clone())
+        .unwrap_or_default();
+    if !sweep_fits(world, caster_oid, &pending) {
+        return;
     }
     // `takeSweep()` — atomically claim the loot (a second sweep gets nothing).
     let Some(items) = world
@@ -133,18 +225,7 @@ pub(crate) fn apply_sweeper(world: &mut World, caster_oid: i32, target_oid: i32)
     else {
         return;
     };
-    let corpse = world
-        .objects
-        .get_component::<Position>(&target_oid)
-        .map(|p| (p.x, p.y))
-        .unwrap_or((0, 0));
-    for (item_id, count) in items {
-        // Solo → the sweeper; partied `*_INCLUDING_SPOIL` → a party member.
-        // Sweep loot always enters the looter's inventory (Java `addItem`),
-        // bypassing the auto-loot ground-drop toggle.
-        let looter = crate::game_loop::party::spoil_looter(world, caster_oid, corpse);
-        grant_and_notify(world, looter, &[(item_id, count, 0)]);
-    }
+    hand_out_sweep(world, caster_oid, target_oid, items);
 }
 
 /// `handlers/effecthandlers/Sow.java` — the manor sow (skill 2097). The Seed

@@ -1,5 +1,5 @@
 //! The ownership change when a siege is won: `capture`, the post-siege
-//! bookkeeping (blood alliance, hero diary, ticket reset, hour-window reopen),
+//! bookkeeping (blood alliance, hero diary, ticket reset),
 //! and the battlefield teleports.
 
 use super::mercenaries;
@@ -12,49 +12,15 @@ use crate::game_loop::npc::npc_template;
 use crate::model::Player;
 use crate::model::siege::SiegeClanType;
 use crate::world::World;
-/// Java `Siege.saveCastleSiege()`'s registration half: when a siege ends, the
-/// castle's owner gets **24 hours** to pick the next siege's hour, so
-/// `regTimeEnd` is stamped `now + 1 day` and `regTimeOver` reopens.
-///
-/// Java also calls `setNextSiegeDate()` here to push the next siege two weeks
-/// out. That is deliberately not ported: this dist drives the date from
-/// `SiegeSchedule.xml` (weekday + hour per castle), which
-/// [`effective_siege_millis`] already reads — a stored "two weeks from now"
-/// would fight the schedule rather than agree with it.
-///
-/// This is the half that makes hour-picking reachable at all. `regTimeOver`
-/// defaults to `true` (closed) on a fresh castle row, so before this the window
-/// never opened on its own and `RequestSetCastleSiegeTime` stayed dormant.
-pub(super) fn reopen_time_registration(world: &mut World, castle_id: i32) {
-    const ONE_DAY_MS: i64 = 86_400_000;
-    let end = commons::util::now_millis() + ONE_DAY_MS;
-    let Some(c) = world.castle_mut(castle_id) else {
-        return;
-    };
-    c.siege_time_registration_end = end;
-    c.time_registration_over = false;
-    let siege_date = c.siege_date;
-    let _ = world.db.send(DbCommand::UpdateCastleSiegeTime {
-        castle_id,
-        siege_date,
-        time_registration_over: false,
-        siege_time_registration_end: Some(end),
-    });
-}
-
-/// `SiegeManager.getBloodAllianceReward()` — `Siege.ini BloodAllianceReward = 0`
-/// on this dist, so holding a castle awards nothing in Interlude Classic. Kept
-/// as the single knob: raising it lights up the whole [`increase_blood_alliance`]
-/// path without any other change.
-pub(crate) const BLOOD_ALLIANCE_REWARD: i32 = 0;
-
 /// Java `Clan.increaseBloodAllianceCount` — the owner held its castle through
 /// the siege, so bump (and persist) its blood-alliance count by the reward.
 pub(super) fn increase_blood_alliance(world: &mut World, clan_id: i32) {
+    // `SiegeManager.getBloodAllianceReward()` (`Siege.ini`, 0 on this dist).
+    let reward = world.cfg.siege.blood_alliance_reward;
     let Some(clan) = world.clans.get_mut(&clan_id) else {
         return;
     };
-    clan.blood_alliance_count += BLOOD_ALLIANCE_REWARD;
+    clan.blood_alliance_count += reward;
     let count = clan.blood_alliance_count;
     let _ = world
         .db
@@ -317,7 +283,7 @@ fn respawn_siege_towers(world: &mut World, castle_id: i32) {
 /// no respawn entry falls back to Human as the port does elsewhere.
 pub(super) fn teleport_all_to_town(world: &mut World, targets: Vec<i32>) {
     for oid in targets {
-        crate::game_loop::death::teleport_to_town(world, oid, 0);
+        crate::game_loop::death::teleport_to_town(world, oid);
     }
 }
 

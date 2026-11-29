@@ -20,12 +20,17 @@ fn extractable_pack_item_unpacks_into_its_contents() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
 
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
+        attributes: Default::default(),
+        additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
         time: -1,
         duration: -1,
         immediate_effect: false,
@@ -46,6 +51,8 @@ fn extractable_pack_item_unpacks_into_its_contents() {
         price: 0,
         handler: ItemHandler::ExtractableItems,
         crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -58,30 +65,43 @@ fn extractable_pack_item_unpacks_into_its_contents() {
                 min: 1,
                 max: 1,
                 chance: 100_000,
+                ..Default::default()
             },
             CapsuledItem {
                 item_id: 15270,
                 min: 1,
                 max: 1,
                 chance: 100_000,
+                ..Default::default()
             },
         ],
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: Vec::new(),
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     for item_id in [15230, 15270] {
         world.data.item_data.insert_for_test(ItemTemplate {
+            allow_self_resurrection: false,
+            attributes: Default::default(),
+            additional_name: String::new(),
             trade_flags: Default::default(),
             pre_conditions: Vec::new(),
             is_oly_restricted: false,
             is_event_restricted: false,
             for_npc: false,
             change_weapon_id: 0,
+            ensoul_normal_slots: 0,
+            ensoul_special_slots: 0,
             time: -1,
             duration: -1,
             immediate_effect: false,
@@ -102,6 +122,8 @@ fn extractable_pack_item_unpacks_into_its_contents() {
             price: 0,
             handler: ItemHandler::None,
             crystal_type: crate::data::item_data::kinds::CrystalType::None,
+            blessed: false,
+            immortality_weapon: false,
             crystal_count: 0,
             attack_radius: 40,
             attack_angle: 0,
@@ -112,10 +134,16 @@ fn extractable_pack_item_unpacks_into_its_contents() {
             extractable_count_min: 0,
             extractable_count_max: 0,
             item_skills: Vec::new(),
+            typed_skills: Vec::new(),
+            equip_reuse_delay_ms: 0,
+            reuse_delay: 0,
+            shared_reuse_group: 0,
             etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
             enchant_enabled: false,
             enchant_limit: 0,
+            gear_score: 0,
             is_magic_weapon: false,
+            is_appearanceable: false,
         });
     }
     {
@@ -173,12 +201,17 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
 
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
+        attributes: Default::default(),
+        additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
         time: -1,
         duration: -1,
         immediate_effect: false,
@@ -199,6 +232,8 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
         price: 0,
         handler: ItemHandler::ExtractableItems,
         crystal_type: item_data::kinds::CrystalType::None,
+        blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -210,22 +245,34 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
             min: 2,
             max: 2,
             chance: 100_000,
+            ..Default::default()
         }],
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: Vec::new(),
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         etc_item_type: item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
+        attributes: Default::default(),
+        additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
         time: -1,
         duration: -1,
         immediate_effect: false,
@@ -246,6 +293,8 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
         price: 0,
         handler: ItemHandler::None,
         crystal_type: item_data::kinds::CrystalType::None,
+        blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -256,10 +305,16 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: Vec::new(),
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         etc_item_type: item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     {
         let World { objects, data, .. } = &mut world;
@@ -298,16 +353,22 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
     }
 
     let packets = drain(&mut rx);
-    let obtained_two = ids_after_opcode(&packets, server_packets::opcodes::SYSTEM_MESSAGE)
+    // Java's map keys each instance, so each gets its own single message.
+    let obtained_one = ids_after_opcode(&packets, server_packets::opcodes::SYSTEM_MESSAGE)
         .into_iter()
-        .any(|id| id == server_packets::sm_ids::YOU_HAVE_OBTAINED_S2_S1);
-    assert!(obtained_two, "message reports the pair as a count-2 grant");
+        .filter(|&id| id == server_packets::sm_ids::YOU_HAVE_OBTAINED_S1)
+        .count();
+    assert_eq!(obtained_one, 2, "one message per instance");
 
     // Equipping one instance must not touch (or vanish) the other.
     {
         let World { objects, data, .. } = &mut world;
         let inv = objects.get_component_mut::<Inventory>(&3001).unwrap();
-        inv.equip_item(&data.item_data, earring_oids[0]);
+        inv.equip_item(
+            &data.item_data,
+            earring_oids[0],
+            crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+        );
     }
     let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
     assert!(
@@ -336,12 +397,17 @@ fn extractable_pack_item_blocked_when_inventory_is_over_80_percent() {
     );
 
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
+        attributes: Default::default(),
+        additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
         time: -1,
         duration: -1,
         immediate_effect: false,
@@ -362,6 +428,8 @@ fn extractable_pack_item_blocked_when_inventory_is_over_80_percent() {
         price: 0,
         handler: ItemHandler::ExtractableItems,
         crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -373,14 +441,21 @@ fn extractable_pack_item_blocked_when_inventory_is_over_80_percent() {
             min: 1,
             max: 1,
             chance: 100_000,
+            ..Default::default()
         }],
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: Vec::new(),
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
 
     {
@@ -408,9 +483,11 @@ fn extractable_pack_item_blocked_when_inventory_is_over_80_percent() {
     let packets = drain(&mut rx);
     let full_count = ids_after_opcode(&packets, server_packets::opcodes::SYSTEM_MESSAGE)
         .into_iter()
-        .filter(|&id| id == server_packets::sm_ids::YOUR_INVENTORY_IS_FULL)
+        .filter(|&id| {
+            id == server_packets::sm_ids::NOT_ENOUGH_SPACE_IN_INVENTORY_UNABLE_TO_PROCESS_THIS_REQUEST_UNTIL_YOUR_INVENTORY_S_WEIGHT_IS_LESS_THAN_80_AND_SLOT_COUNT_IS_LESS_THAN_90_OF_CAPACITY
+        })
         .count();
-    assert_eq!(full_count, 1, "YOUR_INVENTORY_IS_FULL sent");
+    assert_eq!(full_count, 1, "the 80% message sent");
 }
 
 /// The bug this guards: a `Restoration`-effect skill (e.g. the "Mysterious
@@ -442,12 +519,17 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
         ..Default::default()
     });
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
+        attributes: Default::default(),
+        additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
         time: -1,
         duration: -1,
         immediate_effect: true,
@@ -468,6 +550,8 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
         price: 0,
         handler: ItemHandler::ItemSkills,
         crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -478,18 +562,29 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: vec![(22490, 5)],
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
+        attributes: Default::default(),
+        additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
         time: -1,
         duration: -1,
         immediate_effect: false,
@@ -510,6 +605,8 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
         price: 0,
         handler: ItemHandler::None,
         crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -520,10 +617,16 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: Vec::new(),
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     {
         let World { objects, data, .. } = &mut world;
@@ -549,7 +652,7 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
     assert!(
         ids_after_opcode(&packets, server_packets::opcodes::SYSTEM_MESSAGE)
             .into_iter()
-            .any(|id| id == server_packets::sm_ids::YOU_HAVE_OBTAINED_S2_S1),
+            .any(|id| id == server_packets::sm_ids::YOU_HAVE_OBTAINED_S1_X_S2),
         "reward message sent"
     );
 }
@@ -615,12 +718,17 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
         ..Default::default()
     });
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
+        attributes: Default::default(),
+        additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
         time: -1,
         duration: -1,
         immediate_effect: false,
@@ -641,6 +749,8 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
         price: 0,
         handler: ItemHandler::None,
         crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -651,18 +761,29 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: Vec::new(),
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
+        attributes: Default::default(),
+        additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
         time: -1,
         duration: -1,
         immediate_effect: true,
@@ -683,6 +804,8 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
         price: 0,
         handler: ItemHandler::ItemSkills,
         crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -693,10 +816,16 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: vec![(323, 1)],
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     {
         let World { objects, data, .. } = &mut world;
@@ -758,12 +887,17 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
     });
     // The reward is a non-stackable weapon so it carries an enchant.
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
+        attributes: Default::default(),
+        additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
         time: -1,
         duration: -1,
         immediate_effect: false,
@@ -784,6 +918,8 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
         price: 0,
         handler: ItemHandler::None,
         crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -794,18 +930,29 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: Vec::new(),
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
+        attributes: Default::default(),
+        additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
         time: -1,
         duration: -1,
         immediate_effect: true,
@@ -826,6 +973,8 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
         price: 0,
         handler: ItemHandler::ItemSkills,
         crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -836,10 +985,16 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: vec![(324, 1)],
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     {
         let World { objects, data, .. } = &mut world;
@@ -861,7 +1016,7 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
     );
     assert!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_HAVE_OBTAINED_A_S1_S2),
+            .contains(&server_packets::sm_ids::YOU_HAVE_OBTAINED_S1_S2),
         "enchanted single grant uses the +S1 S2 message",
     );
 }

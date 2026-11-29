@@ -4,18 +4,29 @@
 use super::super::CharData;
 use super::super::ItemRow;
 use super::super::NpcRespawnRow;
-use super::super::OfflineTraderRow;
+use super::super::{OfflinePlayRow, OfflineTraderRow};
 use super::CreateResult;
 use super::rows::{
     BirthdayMatch, ClanHallBidRow, ClanHallRow, CursedWeaponRow, CustomMailRow, GroundItemRow,
-    HeroRow, ManorProcureRow, ManorProductionRow, OlympiadEomRow, OlympiadNobleRow,
-    ResidenceFunctionRow, SiegeClanRow,
+    HeroRow, ManorProcureRow, ManorProductionRow, OlyPlace, OlympiadEomRow, OlympiadNobleRow,
+    RankingRows, ResidenceFunctionRow, SiegeClanRow,
 };
 
 /// DB thread → game thread (drained in tick step 2).
 pub enum DbEvent {
     /// `GlobalVariablesManager.restoreMe()` — the whole table, at boot.
     GlobalVariablesLoaded { entries: Vec<(String, String)> },
+    /// `AnnouncementsTable.load`, pushed unprompted at boot.
+    AnnouncementsLoaded {
+        rows: Vec<super::rows::AnnouncementRow>,
+    },
+    /// The live `character_instance_time` rows, `(charId, instanceId, time)`,
+    /// pushed unprompted at boot.
+    InstanceTimesLoaded { rows: Vec<(i32, i32, i64)> },
+    /// `DbCommand::ReloadCrests`' answer: every `crests` row.
+    CrestsReloaded {
+        crests: Vec<crate::model::clan::Crest>,
+    },
     /// `ItemsOnGroundManager.load()` — every row of `itemsonground`, sent only
     /// when `SaveDroppedItem` is on (Java returns early otherwise).
     GroundItemsLoaded { items: Vec<GroundItemRow> },
@@ -37,8 +48,24 @@ pub enum DbEvent {
         count: u8,
         del_times: Vec<i64>,
     },
+    /// The `secauth_pwd` and `secauth_wte` rows of a client's account.
+    SecondaryAuthLoaded {
+        client_id: u32,
+        password: Option<String>,
+        wrong_attempts: Option<i32>,
+    },
     /// `ExIsCharNameCreatable` result: -1 = creatable, else a failure code.
     NameCreatable { client_id: u32, result: i32 },
+    /// Answer to [`DbCommand::SetOfflinePosition`](crate::db::DbCommand::SetOfflinePosition):
+    /// the update count, `None` when the statement failed.
+    OfflinePositionSet {
+        client_id: u32,
+        char_name: String,
+        x: i32,
+        y: i32,
+        z: i32,
+        updated: Option<u64>,
+    },
     /// A reserved object-id block `[start, end)` for the game thread's
     /// runtime allocations (loot items). One is pushed unprompted at boot.
     IdBlock { start: i64, end: i64 },
@@ -62,30 +89,71 @@ pub enum DbEvent {
     /// unprompted at boot (before `ClansLoaded`), like the other restores; the
     /// game thread applies the config gates and `OfflineMaxDays`.
     OfflineTradersLoaded { traders: Vec<OfflineTraderRow> },
+    /// `OfflinePlayTable`'s two tables, pushed unprompted at boot after the
+    /// shops; the game thread applies the config gates.
+    OfflinePlayersLoaded {
+        players: Vec<OfflinePlayRow>,
+        groups: Vec<(i32, Vec<(i32, i32)>)>,
+    },
     /// The whole `account_premium` table (Java `PremiumManager` cache),
     /// pushed unprompted at boot. `(account_name lowercase, enddate millis)`.
     PremiumLoaded { entries: Vec<(String, i64)> },
-    /// The most recent `lottery` row (Java `Lottery.SELECT_LAST_LOTTERY`) for the
-    /// lifecycle, plus every finished round's draw result (round id →
-    /// [`DrawnRound`](crate::model::lottery::DrawnRound)) for offline prize
-    /// claim. Pushed unprompted at boot; `row` is `None` on a first-ever boot.
-    LotteryLoaded {
-        row: Option<crate::model::lottery::LotteryRow>,
-        draws: Vec<(i32, crate::model::lottery::DrawnRound)>,
-    },
-    /// The persisted (offline) sold tickets of `round` for a draw — the reply to
-    /// [`super::command::DbCommand::LoadCustomMail`] — the pending rows, in table order.
+    /// The whole `rebirth_system` table: `(charId, rebirthCount,
+    /// selectedSkills)`.
+    RebirthsLoaded { rows: Vec<(i32, i32, String)> },
+    /// The reply to [`super::command::DbCommand::LoadCustomMail`]: the pending
+    /// rows, in table order.
     CustomMailLoaded { rows: Vec<CustomMailRow> },
     /// The reply to [`super::command::DbCommand::LoadBirthdays`]: one entry per character
     /// whose creation day matches a day that was asked for. The name comes
     /// from the same row rather than from a second lookup — Java reads it back
     /// out of `CharInfoTable`, which is that table's own index.
     BirthdaysLoaded { rows: Vec<BirthdayMatch> },
-    /// [`super::command::DbCommand::LoadLotteryTickets`]. `(object_id, enchant, custom_type2)`
-    /// per ticket item 4442; the draw dedupes these against online inventories.
-    LotteryTicketsLoaded {
-        round: i32,
-        rows: Vec<(i32, i32, i32)>,
+    /// The reply to [`super::command::DbCommand::LoadCharacterRanking`]: the
+    /// exp list, the PvP list and the clan list, best first.
+    CharacterRankingLoaded { lists: Box<RankingRows> },
+    /// The reply to [`super::command::DbCommand::CollectTreasures`]: each
+    /// castle's `(id, dynamicTreasury)` as read before the reset.
+    TreasuresCollected { rows: Vec<(i32, i64)> },
+    /// The reply to [`super::command::DbCommand::LoadOlympiadMyRanking`]:
+    /// the noble's place this cycle and last, and its `heroes` row's
+    /// `(count, legend_count)`.
+    /// The reply to [`super::command::DbCommand::LoadFriendDetail`]: the
+    /// friend's `(level, classid, clanid, create_date, lastAccess)` if the
+    /// row exists, and the memo row (`Some(None)` for a `NULL` memo, `None`
+    /// for no row).
+    FriendDetailLoaded {
+        client_id: u32,
+        friend_id: i32,
+        name: String,
+        row: Option<crate::db::FriendDetailRow>,
+        memo: Option<Option<String>>,
+        block: bool,
+    },
+    /// The reply to [`super::command::DbCommand::CheckPetName`].
+    PetNameChecked {
+        client_id: u32,
+        pet_oid: i32,
+        name: String,
+        exists: bool,
+    },
+    OlympiadMyRankingLoaded {
+        client_id: u32,
+        current: OlyPlace,
+        previous: OlyPlace,
+        hero: (i32, i32),
+    },
+    /// The reply to [`super::command::DbCommand::LoadRankingHistory`]: the
+    /// character's `(day, ranking, exp)` rows, latest day first.
+    RankingHistoryLoaded {
+        client_id: u32,
+        char_id: i32,
+        rows: Vec<(i32, i32, i64)>,
+    },
+    /// The reply to [`super::command::DbCommand::LoadPurgeRanking`]: per
+    /// category, `(charId, total)` best first.
+    PurgeRankingLoaded {
+        by_category: Vec<(i32, Vec<(i32, i32)>)>,
     },
     /// The Monster Race history + current lane bets (Java `MonsterRace
     /// .loadHistory`/`loadBets`), pushed unprompted at boot.
@@ -99,13 +167,55 @@ pub enum DbEvent {
         next_auction_id: i32,
         auctions: Vec<crate::model::item_auction::ItemAuction>,
     },
+    /// `PrivateStoreHistoryManager.restore`: every private store sale, pushed
+    /// unprompted at boot.
+    ItemTransactionsLoaded {
+        rows: Vec<crate::db::ItemTransactionRow>,
+    },
+    /// The reply to [`super::command::DbCommand::LoadPartyMatchingHistory`].
+    PartyMatchingHistoryLoaded { rows: Vec<(String, String)> },
+    /// The reply to [`super::command::DbCommand::LoadGachaHistory`].
+    GachaHistoryLoaded {
+        rows: Vec<crate::db::GachaHistoryRow>,
+    },
+    /// `LeonasDungeonManager.restoreDungeonRankingFromDatabase` at boot, with
+    /// each character's level for the ranking page: `(charId, points, level)`.
+    LeonasRankingLoaded { rows: Vec<(i32, i32, i32)> },
+    /// `ClanDungeonRankingManager.restoreDungeonRankingFromDatabase` at boot.
+    ClanDungeonRankingLoaded {
+        rows: Vec<crate::db::ClanDungeonRankingRow>,
+    },
+    /// The reply to [`super::command::DbCommand::LoadBlackCoupon`].
+    BlackCouponLoaded {
+        owner_id: i32,
+        rows: Vec<crate::db::BlackCouponRow>,
+    },
+    /// The reply to [`super::command::DbCommand::LoadGachaWarehouse`].
+    GachaWarehouseLoaded {
+        owner_id: i32,
+        items: Vec<crate::db::ItemRow>,
+    },
+    /// `MableGameData.load`'s `SELECT * FROM mable_game`, pushed unprompted
+    /// at boot; the game thread keeps it only with the game on.
+    MableGameLoaded { rows: Vec<crate::db::MableRow> },
+    /// `RevengeHistoryManager`'s constructor: every revenge entry, by
+    /// character, pushed unprompted at boot.
+    RevengeHistoryLoaded {
+        rows: Vec<(i32, crate::db::RevengeRow)>,
+    },
+    /// The world exchange's rows and the `EXCHANGE` items (Java
+    /// `WorldExchangeManager.firstLoad`), pushed unprompted at boot.
+    WorldExchangeLoaded {
+        rows: Vec<crate::db::WorldExchangeRow>,
+        items: Vec<crate::db::ItemRow>,
+    },
     /// Every mail message + its attachments, and the offline character
     /// name -> id table mail needs to address them (Java `MailManager.load`
     /// + `CharInfoTable`, G30). Pushed unprompted at boot.
     MailLoaded {
         messages: Vec<crate::model::mail::Message>,
         attachments: Vec<(i32, Vec<ItemRow>)>,
-        char_ids_by_name: Vec<(String, i32)>,
+        char_infos: Vec<crate::db::CharInfoRow>,
         /// Every character's ignore list (Java `BlockList`). Rides this event
         /// because it is wanted at the same moment and for the same reason as
         /// the name table: mail must be filtered against an addressee who need
@@ -123,6 +233,11 @@ pub enum DbEvent {
     /// `BotReportTable.loadReportedCharData`), pushed unprompted at boot as
     /// `(bot_id, reporter_id, report_date)`.
     BotReportsLoaded { rows: Vec<(i32, i32, i64)> },
+    /// `CoupleManager.load`: the `mods_wedding` rows by id, pushed unprompted
+    /// at boot; the game thread keeps them only with `AllowWedding`.
+    CouplesLoaded {
+        couples: Vec<crate::model::wedding::Couple>,
+    },
     /// The whole `buffer_schemes` table (Java `SchemeBufferTable.load`), pushed
     /// unprompted at boot. `(object_id, scheme_name, skill_ids)`; skills not in
     /// the available-buff table are filtered on the game thread.
@@ -147,6 +262,11 @@ pub enum DbEvent {
     /// The `castle` table (Java `CastleManager.load`), pushed unprompted at boot.
     CastlesLoaded {
         castles: Vec<crate::model::castle::Castle>,
+    },
+    /// The `fort` table (Java `FortManager.loadInstances`), pushed unprompted
+    /// at boot.
+    FortsLoaded {
+        forts: Vec<crate::model::fort::Fort>,
     },
     /// The `siege_clans` table (Java `Siege.loadSiegeClan`), pushed unprompted at
     /// boot after `CastlesLoaded`. Grouped into per-castle sieges on the game thread.
@@ -173,10 +293,13 @@ pub enum DbEvent {
         /// the Olympiad Manager's class leaderboard shows.
         eom: Vec<OlympiadEomRow>,
     },
-    /// The current heroes (`heroes` rows with `played = 1`) + every hero-diary
-    /// entry (`heroes_diary`, `(charId, time, action, param)`), loaded at boot.
+    /// The current heroes (`heroes` rows with `played = 1`), every hero's
+    /// `(charId, count)` (`Hero.getCompleteHeroes`, past heroes too) and every
+    /// hero-diary entry (`heroes_diary`, `(charId, time, action, param)`),
+    /// loaded at boot.
     HeroesLoaded {
         heroes: Vec<HeroRow>,
+        counts: Vec<(i32, i32)>,
         diary: Vec<(i32, i64, i8, i32)>,
     },
     /// The `castle_siege_guards` table (the stationed garrison, `isHired=0`),

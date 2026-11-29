@@ -161,23 +161,23 @@ fn the_shield_angle_flag_lets_a_shield_block_from_behind() {
 }
 
 /// `isStayAfterDeath()` is **one getter over three tags** —
-/// `_stayAfterDeath || _irreplacableBuff || _isNecessaryToggle` — and the port
-/// read only the first. On this dist **30 learnable skills** declare
-/// `<irreplacableBuff>` with no `<stayAfterDeath>` of their own (the whole
-/// Transform Grail Apostle / Unicorn / Lilim Knight / Golem Guardian family),
-/// so every one of them was being stripped on death when Java keeps it.
+/// `_stayAfterDeath || _irreplaceableBuff || _isNecessaryToggle` — and the port
+/// read only the first. On this dist **134 skills** declare
+/// `<irreplaceableBuff>` with no `<stayAfterDeath>` of their own (Shadow
+/// Veil, Servitor Share, the mounts…), so every one of them was being
+/// stripped on death when Java keeps it.
 ///
 /// Asserted against the real dist and against a skill where the *new* tag is
 /// the only source, so the assertion can only pass because of the fold.
 #[test]
 fn irreplacable_buffs_survive_death_like_stay_after_death_ones() {
-    const TRANSFORM_GRAIL_APOSTLE: i32 = 541;
+    const SHADOW_VEIL: i32 = 398;
     let sd = dist::skills();
     assert!(
-        sd.get(TRANSFORM_GRAIL_APOSTLE, 1)
-            .expect("Transform Grail Apostle 1")
+        sd.get(SHADOW_VEIL, 1)
+            .expect("Shadow Veil 1")
             .stay_after_death,
-        "declares <irreplacableBuff> and no <stayAfterDeath>, so it survives \
+        "declares <irreplaceableBuff> and no <stayAfterDeath>, so it survives \
          death only if the getter's three tags are folded"
     );
 }
@@ -207,6 +207,7 @@ fn enlarge_abnormal_slot_raises_the_buff_cap_and_gives_it_back() {
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         },
     )];
     boost.effect_point = 100;
@@ -248,7 +249,7 @@ fn enlarge_abnormal_slot_raises_the_buff_cap_and_gives_it_back() {
 }
 
 /// `DispelBySlotMyself` (Flames of Invincibility 1427) strips the bearer's own
-/// buffs of the listed abnormal types — but **spares an `irreplacableBuff`**,
+/// buffs of the listed abnormal types — but **spares an `irreplaceableBuff`**,
 /// which `DispelBySlot` does not. Both halves asserted, since a version that
 /// dispelled everything would look correct against ordinary buffs.
 #[test]
@@ -288,5 +289,65 @@ fn dispel_by_slot_myself_spares_irreplacable_buffs() {
     assert!(
         has(&world, 9382),
         "…but an irreplacable one of the same type stays"
+    );
+}
+
+/// `calcShldUse`'s arc is 120 degrees in front of the target: an attacker at
+/// more than 60 degrees off the target's facing cannot be blocked.
+#[test]
+fn the_shield_arc_is_a_120_degree_cone_in_front() {
+    use crate::model::components::space::Position;
+    let (mut world, _db, _l) = combat_test_world();
+    let _a = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let _b = ingame_caster(&mut world, 2, 3002, 0, 0);
+    // The target faces east (heading 0). The attacker stands east, north-east
+    // (45 degrees), north (90 degrees) and west of it.
+    world
+        .objects
+        .get_component_mut::<Position>(&3002)
+        .unwrap()
+        .x = 0;
+    world
+        .objects
+        .get_component_mut::<Position>(&3002)
+        .unwrap()
+        .y = 0;
+    world
+        .objects
+        .get_component_mut::<Position>(&3002)
+        .unwrap()
+        .heading = 0;
+    let mut outside = |x: i32, y: i32| {
+        let p = world.objects.get_component_mut::<Position>(&3001).unwrap();
+        p.x = x;
+        p.y = y;
+        crate::game_loop::combat::attack::outside_shield_arc(&world, 3001, 3002)
+    };
+    assert!(!outside(100, 0), "in front");
+    assert!(!outside(100, 100), "45 degrees off");
+    assert!(outside(0, 100), "90 degrees off");
+    assert!(outside(-100, 0), "behind");
+}
+
+/// `AbnormalShield`: the next `times` debuffs on the holder are resisted, then
+/// they land again.
+#[test]
+fn an_abnormal_shield_resists_its_count_of_debuffs() {
+    let (mut world, _db, _l) = cc2_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    land(&mut world, ASHIELD_ID, VICTIM);
+
+    for _ in 0..2 {
+        land(&mut world, STUN_ID, VICTIM);
+        assert!(
+            !abnormal::is_blocked_from_actions(&world, VICTIM),
+            "a shielded stun is resisted"
+        );
+    }
+    land(&mut world, STUN_ID, VICTIM);
+    assert!(
+        abnormal::is_blocked_from_actions(&world, VICTIM),
+        "the third lands once the blocks are spent"
     );
 }

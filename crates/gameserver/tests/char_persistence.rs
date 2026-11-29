@@ -37,6 +37,8 @@ fn new_char(name: &str) -> NewCharacter {
         shortcuts: vec![],
         macros: vec![],
         vitality_points: 0,
+        variables: Vec::new(),
+        title: String::new(),
     }
 }
 
@@ -49,6 +51,7 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
         store_items: true,
         base: db::PlayerSnapshot {
             object_id: c.object_id,
+            name: c.name.clone(),
             level: c.level,
             max_hp: c.max_hp,
             cur_hp: c.cur_hp,
@@ -71,6 +74,8 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
             sp: c.sp,
             reputation: c.reputation,
             pvp_kills: c.pvp_kills,
+            total_kills: c.total_kills,
+            total_deaths: c.total_deaths,
             pk_kills: c.pk_kills,
             raidboss_points: c.raidboss_points,
             rec_have: c.rec_have,
@@ -81,6 +86,10 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
             vitality_points: c.vitality_points,
             pccafe_points: c.pccafe_points,
             noble: false,
+            title: c.title.clone(),
+            title_color: c.title_color,
+            faction: c.faction,
+            language: c.language.clone(),
         },
         items: c.items.clone(),
         skills: c.skills.clone(),
@@ -93,10 +102,21 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
         variables: c.variables.clone(),
         pets: c.pets.clone(),
         summons: c.summons.clone(),
+        daily_missions: c.daily_missions.clone(),
+        purge: c.purge.clone(),
+        challenge_points: c.challenge_points.clone(),
+        challenge_recharges: c.challenge_recharges.clone(),
+        henna_potens: c.henna_potens.clone(),
+        spirits: None,
+        aden_lab: vec![],
+        random_craft: c.random_craft.unwrap_or_default(),
+        achievement_box: c.achievement_box,
+        hunt_pass: None,
         shortcuts: c.shortcuts.clone(),
         macros: c.macros.clone(),
         quests: c.quests.clone(),
         skill_reuses: c.skill_reuses.clone(),
+        item_reuses: c.item_reuses.clone(),
         skill_buffs: c.skill_buffs.clone(),
     }
 }
@@ -113,18 +133,28 @@ fn recv(rx: &std::sync::mpsc::Receiver<gameserver::events::GameEvent>) -> DbEven
             // clan tables), not part of any exchange.
             DbEvent::IdBlock { .. }
             | DbEvent::GlobalVariablesLoaded { .. }
+            | DbEvent::AnnouncementsLoaded { .. }
+            | DbEvent::InstanceTimesLoaded { .. }
             | DbEvent::ClansLoaded { .. }
             | DbEvent::PremiumLoaded { .. }
-            | DbEvent::LotteryLoaded { .. }
+            | DbEvent::RebirthsLoaded { .. }
             | DbEvent::MdtLoaded { .. }
             | DbEvent::ItemAuctionsLoaded { .. }
+            | DbEvent::WorldExchangeLoaded { .. }
+            | DbEvent::ItemTransactionsLoaded { .. }
+            | DbEvent::RevengeHistoryLoaded { .. }
+            | DbEvent::MableGameLoaded { .. }
+            | DbEvent::LeonasRankingLoaded { .. }
+            | DbEvent::ClanDungeonRankingLoaded { .. }
             | DbEvent::PunishmentsLoaded { .. }
             | DbEvent::BotReportsLoaded { .. }
+            | DbEvent::CouplesLoaded { .. }
             | DbEvent::BufferSchemesLoaded { .. }
             | DbEvent::FavoritesLoaded { .. }
             | DbEvent::GrandBossesLoaded { .. }
             | DbEvent::CursedWeaponsLoaded { .. }
             | DbEvent::CastlesLoaded { .. }
+            | DbEvent::FortsLoaded { .. }
             | DbEvent::SiegesLoaded { .. }
             | DbEvent::ManorLoaded { .. }
             | DbEvent::MailLoaded { .. }
@@ -137,7 +167,8 @@ fn recv(rx: &std::sync::mpsc::Receiver<gameserver::events::GameEvent>) -> DbEven
             | DbEvent::OlympiadLoaded { .. }
             | DbEvent::HeroesLoaded { .. }
             | DbEvent::NpcRespawnsLoaded { .. }
-            | DbEvent::OfflineTradersLoaded { .. } => continue,
+            | DbEvent::OfflineTradersLoaded { .. }
+            | DbEvent::OfflinePlayersLoaded { .. } => continue,
             other => return other,
         }
     }
@@ -158,7 +189,7 @@ async fn create_persist_delete_restore() {
         url.clone(),
         1,
         7,
-        false,
+        db::IdManagerBoot::dist(false),
         db::GroundItemBootConfig {
             save_dropped_item: false,
             clear_dropped_item_table: false,
@@ -168,11 +199,13 @@ async fn create_persist_delete_restore() {
         db::EventTx(event_tx),
     );
 
-    // Create a character.
+    // Create a character, with the first-login variable.
+    let mut hero = new_char("Hero");
+    hero.variables = vec![("FIRST_LOGIN_BUFF".into(), "true".into())];
     cmd_tx
         .send(DbCommand::CreateCharacter {
             client_id: 1,
-            data: new_char("Hero"),
+            data: hero,
         })
         .unwrap();
     match recv(&event_rx) {
@@ -186,6 +219,10 @@ async fn create_persist_delete_restore() {
             assert_eq!(chars[0].x, -71338);
             assert_eq!(chars[0].max_hp, 80);
             assert!(chars[0].object_id >= 0x10000000);
+            assert_eq!(
+                chars[0].variables,
+                vec![("FIRST_LOGIN_BUFF".to_string(), "true".to_string())]
+            );
             chars[0].object_id
         }
         _ => panic!("expected CharactersLoaded"),
@@ -291,7 +328,7 @@ async fn login_char_count_excludes_expired_deletions() {
         url.clone(),
         1,
         7,
-        false,
+        db::IdManagerBoot::dist(false),
         db::GroundItemBootConfig {
             save_dropped_item: false,
             clear_dropped_item_table: false,
@@ -415,7 +452,7 @@ async fn shortcuts_and_macros_persist() {
         url.clone(),
         1,
         7,
-        false,
+        db::IdManagerBoot::dist(false),
         db::GroundItemBootConfig {
             save_dropped_item: false,
             clear_dropped_item_table: false,
@@ -520,6 +557,28 @@ async fn shortcuts_and_macros_persist() {
     let mut save = save_from(&loaded);
     // A base `characters` column (pccafe_points) round-trips through the flush.
     save.base.pccafe_points = 4200;
+    save.base.title = "Good".to_string();
+    save.base.title_color = 0x00FF00;
+    save.base.faction = 1;
+    // The item's transmog look rides `item_variables`; the collection is
+    // written by owner, the character's and the account's.
+    save.items[0].transmog_id = 2;
+    // The blessed state rides `item_variables` too.
+    save.items[0].blessed = true;
+    for (owner, item_ids) in [
+        (loaded.object_id.to_string(), vec![4, 2]),
+        ("acc".into(), vec![6]),
+    ] {
+        cmd_tx
+            .send(DbCommand::StoreTransmogs { owner, item_ids })
+            .unwrap();
+    }
+    cmd_tx
+        .send(DbCommand::StoreTransmogs {
+            owner: loaded.object_id.to_string(),
+            item_ids: vec![2],
+        })
+        .unwrap();
     // Raid points ride the same `characters` row (G23).
     save.base.raidboss_points = 137;
     for sc in save
@@ -578,7 +637,19 @@ async fn shortcuts_and_macros_persist() {
                 "skill preserved"
             );
             assert_eq!(c.pccafe_points, 4200, "pccafe points persisted");
+            assert_eq!(
+                (c.title.as_str(), c.title_color, c.faction),
+                ("Good", 0x00FF00, 1),
+                "title, its color and the faction persisted"
+            );
             assert_eq!(c.raidboss_points, 137, "raid points persisted");
+            assert_eq!(c.items[0].transmog_id, 2, "the transmog look persisted");
+            assert!(c.items[0].blessed, "the blessed state persisted");
+            assert_eq!(
+                c.transmogs,
+                vec![(false, 2), (false, 4), (true, 6)],
+                "both owners' looks, by item id, the repeat kept once"
+            );
         }
         _ => panic!("expected CharactersLoaded"),
     }
@@ -607,7 +678,7 @@ async fn friendships_persist() {
         url.clone(),
         1,
         7,
-        false,
+        db::IdManagerBoot::dist(false),
         db::GroundItemBootConfig {
             save_dropped_item: false,
             clear_dropped_item_table: false,
@@ -716,7 +787,7 @@ async fn quest_states_persist() {
         url.clone(),
         1,
         7,
-        false,
+        db::IdManagerBoot::dist(false),
         db::GroundItemBootConfig {
             save_dropped_item: false,
             clear_dropped_item_table: false,
@@ -738,7 +809,7 @@ async fn quest_states_persist() {
         _ => panic!("expected CharactersLoaded"),
     };
 
-    let quest = "Q00258_BringWolfPelts";
+    let quest = "Q00623_TheFinestFood";
     // Flush the quest STARTED at cond 2 as one memory-first `StorePlayer`. The DB
     // thread writes one `<state>` row + a `cond` row inside the reconcile
     // transaction; the load path rebuilds the `QuestState`.
@@ -850,7 +921,7 @@ async fn recommendations_persist() {
         url.clone(),
         1,
         7,
-        false,
+        db::IdManagerBoot::dist(false),
         db::GroundItemBootConfig {
             save_dropped_item: false,
             clear_dropped_item_table: false,
@@ -959,7 +1030,7 @@ async fn skill_reuse_cooldowns_persist() {
         url.clone(),
         1,
         7,
-        false,
+        db::IdManagerBoot::dist(false),
         db::GroundItemBootConfig {
             save_dropped_item: false,
             clear_dropped_item_table: false,
@@ -997,6 +1068,14 @@ async fn skill_reuse_cooldowns_persist() {
             systime_ms: now - 5_000,
         },
     ];
+    // `character_item_reuse_save` rides the same flush; its load keeps every
+    // row (the restore applies the floor).
+    save.item_reuses = vec![db::ItemReuseRow {
+        item_id: 4625,
+        item_obj_id: 9001,
+        reuse_delay: 5_000,
+        systime_ms: now + 3_000,
+    }];
     cmd_tx
         .send(DbCommand::StorePlayer {
             save: Box::new(save),
@@ -1024,6 +1103,15 @@ async fn skill_reuse_cooldowns_persist() {
                 r[0].systime_ms >= now + 120_000 - 5_000,
                 "future systime preserved"
             );
+            assert_eq!(
+                chars[0].item_reuses,
+                vec![db::ItemReuseRow {
+                    item_id: 4625,
+                    item_obj_id: 9001,
+                    reuse_delay: 5_000,
+                    systime_ms: now + 3_000,
+                }]
+            );
         }
         _ => panic!("expected CharactersLoaded"),
     }
@@ -1041,7 +1129,10 @@ async fn skill_reuse_cooldowns_persist() {
         })
         .unwrap();
     match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => assert!(chars[0].skill_reuses.is_empty()),
+        DbEvent::CharactersLoaded { chars, .. } => {
+            assert!(chars[0].skill_reuses.is_empty());
+            assert!(chars[0].item_reuses.is_empty());
+        }
         _ => panic!("expected CharactersLoaded"),
     }
 
@@ -1073,7 +1164,7 @@ async fn active_buffs_persist_with_frozen_countdown() {
         url.clone(),
         1,
         7,
-        false,
+        db::IdManagerBoot::dist(false),
         db::GroundItemBootConfig {
             save_dropped_item: false,
             clear_dropped_item_table: false,
@@ -1136,7 +1227,9 @@ async fn active_buffs_persist_with_frozen_countdown() {
     match recv(&event_rx) {
         DbEvent::CharactersLoaded { chars, .. } => {
             let b = &chars[0].skill_buffs;
-            assert_eq!(b.len(), 2, "the zero-remaining buff is filtered on load");
+            // Java's `restoreEffects` has no filter: a non-positive time
+            // restores with the skill's own duration (a stored toggle).
+            assert_eq!(b.len(), 3, "the zero-remaining buff loads too");
             // `buff_index` order is preserved, so the bar comes back as stored.
             assert_eq!(
                 (b[0].skill_id, b[0].skill_level, b[0].remaining_time_secs),
@@ -1145,6 +1238,10 @@ async fn active_buffs_persist_with_frozen_countdown() {
             assert_eq!(
                 (b[1].skill_id, b[1].skill_level, b[1].remaining_time_secs),
                 (1068, 3, 5)
+            );
+            assert_eq!(
+                (b[2].skill_id, b[2].skill_level, b[2].remaining_time_secs),
+                (1085, 1, 0)
             );
             assert_eq!(
                 chars[0].skill_reuses.len(),
@@ -1199,7 +1296,7 @@ async fn pets_persist() {
         url.clone(),
         1,
         7,
-        false,
+        db::IdManagerBoot::dist(false),
         db::GroundItemBootConfig {
             save_dropped_item: false,
             clear_dropped_item_table: false,
@@ -1246,6 +1343,9 @@ async fn pets_persist() {
         // Java stores this as the literal string "true"/"false"; the reconnect
         // resummon reads it back to decide whether the pet was out at logout.
         restore: true,
+        // Essence `pet_evolves` and `pet_skills` ride with the row.
+        evolve: Some((35, 1)),
+        skills: vec![(49022, 4), (49201, 2)],
     }];
     // A servitor row rides along: unlike a pet it has no collar, so it is
     // rebuilt from the summoning skill id on the next login.
@@ -1261,6 +1361,88 @@ async fn pets_persist() {
             remaining_time_secs: 480,
         }],
     }];
+    // Essence daily mission entries ride with the character too.
+    let mission = db::DailyMissionRow {
+        reward_id: 2005,
+        status: 2,
+        progress: 417,
+        last_completed: 1_700_000_000_000,
+    };
+    save.daily_missions = vec![mission];
+    // And the purge points.
+    let purge = db::PurgeRow {
+        category: 3,
+        points: 412_000,
+        keys: 2,
+        remaining_keys: 37,
+    };
+    save.purge = vec![purge];
+    // And the enchant challenge points.
+    save.challenge_points = vec![(1, 42)];
+    save.challenge_recharges = vec![(1, 5, 2)];
+    // And the dye potentials.
+    save.henna_potens = vec![(1, 3, 2, 15, 2), (2, 0, 1, 0, 1)];
+    // And the elemental spirits.
+    let spirit = db::SpiritRow {
+        experience: 4321,
+        attack_points: 2,
+        crit_damage_points: 1,
+        in_use: true,
+        ..db::SpiritRow::new(3)
+    };
+    save.spirits = Some(vec![spirit]);
+    // And the Aden laboratory, written twice: the second replaces.
+    let lab = db::AdenLabRow {
+        boss_id: 1,
+        unlocked_page: 6,
+        opened_cards: 2,
+        drawn_options: Some(String::new()),
+        confirmed_options: Some("1,5,1,7".into()),
+        transcend_level: 0,
+    };
+    save.aden_lab = vec![
+        db::AdenLabRow {
+            unlocked_page: 3,
+            ..lab.clone()
+        },
+        lab.clone(),
+    ];
+    // And random craft's row.
+    let craft = db::RandomCraftRow {
+        full_points: 3,
+        points: 1_250_000,
+        sayha_roll: true,
+        slots: [
+            (92408, 1, true, 17),
+            (91912, 10_000, false, 20),
+            (0, 0, false, 20),
+            (0, 0, false, 20),
+            (0, 0, false, 20),
+        ],
+    };
+    save.random_craft = craft;
+    // And the achievement box's.
+    let boxes = db::AchievementBoxRow {
+        box_owned: 2,
+        monster_points: 412,
+        pvp_points: 3,
+        pending_slot: 2,
+        open_time: 1_800_000_000_000,
+        slots: [(4, 1), (3, 3), (0, 0), (0, 0)],
+    };
+    save.achievement_box = Some(boxes);
+    // And the account's hunt pass.
+    let pass = db::HuntPassRow {
+        current_step: 4,
+        points: 1200,
+        reward_step: 2,
+        premium: true,
+        premium_reward_step: 3,
+        sayha_available: 12_000,
+        sayha_used: 600,
+        reward_alert: true,
+    };
+    save.hunt_pass = Some(("acc".into(), pass));
     cmd_tx
         .send(DbCommand::StorePlayer {
             save: Box::new(save),
@@ -1275,6 +1457,16 @@ async fn pets_persist() {
     let reloaded = match recv(&event_rx) {
         DbEvent::CharactersLoaded { chars, .. } => {
             let c = &chars[0];
+            assert_eq!(c.daily_missions, vec![mission]);
+            assert_eq!(c.purge, vec![purge]);
+            assert_eq!(c.challenge_points, vec![(1, 42)]);
+            assert_eq!(c.challenge_recharges, vec![(1, 5, 2)]);
+            assert_eq!(c.henna_potens, vec![(1, 3, 2, 15, 2), (2, 0, 1, 0, 1)]);
+            assert_eq!(c.spirits, vec![spirit]);
+            assert_eq!(c.aden_lab, vec![lab.clone()]);
+            assert_eq!(c.random_craft, Some(craft));
+            assert_eq!(c.achievement_box, Some(boxes));
+            assert_eq!(c.hunt_pass, Some(pass));
             assert_eq!(c.pets.len(), 1, "the pet row came back");
             let p = &c.pets[0];
             assert_eq!(
@@ -1285,6 +1477,8 @@ async fn pets_persist() {
             assert_eq!(p.exp, 12_345);
             assert_eq!(p.sp, 67);
             assert_eq!(p.fed, 140);
+            assert_eq!(p.evolve, Some((35, 1)));
+            assert_eq!(p.skills, vec![(49022, 4), (49201, 2)]);
             assert_eq!(p.cur_hp, 91.5, "fractional HP survives the column type");
             assert!(
                 p.restore,
@@ -1339,6 +1533,19 @@ async fn pets_persist() {
         _ => panic!("expected CharactersLoaded"),
     }
 
+    // The season reset deletes every pass.
+    cmd_tx.send(DbCommand::DeleteAllHuntPass).unwrap();
+    cmd_tx
+        .send(DbCommand::LoadCharacters {
+            client_id: 1,
+            account: "acc".into(),
+        })
+        .unwrap();
+    match recv(&event_rx) {
+        DbEvent::CharactersLoaded { chars, .. } => assert_eq!(chars[0].hunt_pass, None),
+        _ => panic!("expected CharactersLoaded"),
+    }
+
     cmd_tx.send(DbCommand::Shutdown).unwrap();
     tokio::task::spawn_blocking(move || handle.join())
         .await
@@ -1364,7 +1571,7 @@ async fn current_cp_persists() {
         url.clone(),
         1,
         7,
-        false,
+        db::IdManagerBoot::dist(false),
         db::GroundItemBootConfig {
             save_dropped_item: false,
             clear_dropped_item_table: false,
@@ -1445,7 +1652,7 @@ async fn restorable_exp_survives_a_relog() {
         url.clone(),
         1,
         7,
-        false,
+        db::IdManagerBoot::dist(false),
         db::GroundItemBootConfig {
             save_dropped_item: false,
             clear_dropped_item_table: false,
@@ -1530,7 +1737,7 @@ fn boot_db_thread(
         url.to_string(),
         1,
         7,
-        false,
+        db::IdManagerBoot::dist(false),
         db::GroundItemBootConfig {
             save_dropped_item: false,
             clear_dropped_item_table: false,
@@ -1597,6 +1804,787 @@ async fn ids_resume_above_the_stored_ones_after_a_restart() {
     assert!(
         start > i64::from(char_id) + 1,
         "ids restart at {start}, but character {char_id} and its item already hold ids"
+    );
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+    test_db.remove().await;
+}
+
+/// Rows a character owns outside its own containers belong to their systems:
+/// a mail attachment stored under its sender neither loads into the sender's
+/// inventory (where it would exist twice) nor goes when the sender saves.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn mail_attachments_stay_out_of_the_senders_items() {
+    let test_db = commons::db::testing::TestDb::new("mailrows").await;
+    let url = test_db.url.clone();
+    migrate(&url).await;
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+    cmd_tx
+        .send(DbCommand::CreateCharacter {
+            client_id: 1,
+            data: new_char("Sender"),
+        })
+        .unwrap();
+    assert!(matches!(
+        recv(&event_rx),
+        DbEvent::CharacterCreated {
+            result: CreateResult::Ok,
+            ..
+        }
+    ));
+    let loaded = match recv(&event_rx) {
+        DbEvent::CharactersLoaded { chars, .. } => chars[0].clone(),
+        _ => panic!("expected CharactersLoaded"),
+    };
+    let attachment = db::ItemRow {
+        elementals: Default::default(),
+        object_id: 0x7000_0001,
+        item_id: 57,
+        count: 1000,
+        enchant_level: 0,
+        loc: "MAIL".into(),
+        loc_data: 5,
+        custom_type1: 0,
+        custom_type2: 0,
+        mana_left: -1,
+        time: -1,
+        augment_mineral: 0,
+        augment_option1: 0,
+        augment_option2: 0,
+        augment_option3: 0,
+        ensoul_options: [0; 2],
+        ensoul_special_option: 0,
+        transmog_id: 0,
+        blessed: false,
+        visual_id: 0,
+        visual_stone_id: 0,
+    };
+    cmd_tx
+        .send(DbCommand::StoreMailItems {
+            message_id: 5,
+            owner_id: loaded.object_id,
+            items: vec![attachment],
+        })
+        .unwrap();
+    cmd_tx
+        .send(DbCommand::StorePlayer {
+            save: Box::new(save_from(&loaded)),
+        })
+        .unwrap();
+    cmd_tx
+        .send(DbCommand::LoadCharacters {
+            client_id: 1,
+            account: "acc".into(),
+        })
+        .unwrap();
+    match recv(&event_rx) {
+        DbEvent::CharactersLoaded { chars, .. } => {
+            assert!(
+                chars[0].items.iter().all(|r| r.object_id != 0x7000_0001),
+                "the attachment is not the sender's item"
+            );
+        }
+        _ => panic!("expected CharactersLoaded"),
+    }
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+
+    use models::sea_orm::EntityTrait;
+    let conn = commons::db::connect(&url, 1).await.unwrap();
+    let row = models::entity::items::Entity::find_by_id(0x7000_0001)
+        .one(&conn)
+        .await
+        .unwrap();
+    assert_eq!(
+        row.and_then(|r| r.loc).as_deref(),
+        Some("MAIL"),
+        "the sender's save left the attachment alone"
+    );
+    conn.close().await.unwrap();
+    test_db.remove().await;
+}
+
+/// The world exchange's writes: a listed item is upserted at `EXCHANGE` with
+/// its augmentation, its listing row is replaced by id, and both come back
+/// at the next boot. A destroyed item takes its attribute rows with it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn world_exchange_rows_survive_a_restart() {
+    let test_db = commons::db::testing::TestDb::new("wxrows").await;
+    let url = test_db.url.clone();
+    migrate(&url).await;
+    let item = |object_id: i32, loc: &str, option: i32| db::ItemRow {
+        elementals: {
+            let mut e = gameserver::model::inventory::Elementals::default();
+            e.set(gameserver::model::stats::Element::Holy, 40);
+            e.set(gameserver::model::stats::Element::Fire, 10);
+            e
+        },
+        object_id,
+        item_id: 1060,
+        count: 4,
+        enchant_level: 0,
+        loc: loc.into(),
+        loc_data: 0,
+        custom_type1: 0,
+        custom_type2: 0,
+        mana_left: -1,
+        time: -1,
+        augment_mineral: 0,
+        augment_option1: option,
+        augment_option2: 0,
+        augment_option3: 0,
+        ensoul_options: [0; 2],
+        ensoul_special_option: 0,
+        transmog_id: 0,
+        blessed: false,
+        visual_id: 0,
+        visual_stone_id: 0,
+    };
+    let row = |status: i32| db::WorldExchangeRow {
+        world_exchange_id: 3,
+        item_object_id: 0x7000_0001,
+        item_status: status,
+        category_id: 3,
+        price: 5,
+        old_owner_id: 77,
+        start_time: 10,
+        end_time: 20,
+    };
+    let (cmd_tx, _event_rx, handle, _) = boot_db_thread(&url);
+    // Written first at the inventory, then moved to the exchange.
+    for loc in ["INVENTORY", "EXCHANGE"] {
+        cmd_tx
+            .send(DbCommand::StoreExchangeItem {
+                owner_id: 77,
+                item: item(0x7000_0001, loc, 9),
+            })
+            .unwrap();
+    }
+    cmd_tx
+        .send(DbCommand::StoreExchangeItem {
+            owner_id: 77,
+            item: item(0x7000_0002, "EXCHANGE", 8),
+        })
+        .unwrap();
+    cmd_tx
+        .send(DbCommand::DeleteItemRow {
+            object_id: 0x7000_0002,
+        })
+        .unwrap();
+    for status in [0, 1] {
+        cmd_tx
+            .send(DbCommand::StoreWorldExchange {
+                rows: vec![row(status)],
+            })
+            .unwrap();
+    }
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+    let (rows, items) = loop {
+        let gameserver::events::GameEvent::Db(event) = event_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("db event")
+        else {
+            unreachable!("the DB thread only sends DB events");
+        };
+        if let DbEvent::WorldExchangeLoaded { rows, items } = event {
+            break (rows, items);
+        }
+    };
+    assert_eq!(rows, [row(1)]);
+    assert_eq!(items.len(), 1);
+    assert_eq!(
+        (items[0].object_id, items[0].augment_option1, items[0].count),
+        (0x7000_0001, 9, 4)
+    );
+    // Loaded in `elemType` order, as the table's key reads back.
+    assert_eq!(
+        items[0].elementals.iter().collect::<Vec<_>>(),
+        [
+            (gameserver::model::stats::Element::Fire, 10),
+            (gameserver::model::stats::Element::Holy, 40)
+        ]
+    );
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+
+    use models::sea_orm::EntityTrait;
+    let conn = commons::db::connect(&url, 1).await.unwrap();
+    assert!(
+        models::entity::item_variations::Entity::find_by_id(0x7000_0002)
+            .one(&conn)
+            .await
+            .unwrap()
+            .is_none(),
+        "the destroyed item's augmentation went with it"
+    );
+    conn.close().await.unwrap();
+    test_db.remove().await;
+}
+
+/// `RankManager`'s character ranking reads the stored characters: recent,
+/// access level 0, above level 39, by exp, the race and class places beside;
+/// and `RankingHistory` keeps a day's rank and exp, read back latest first.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_character_ranking_and_its_history() {
+    let test_db = commons::db::testing::TestDb::new("rank").await;
+    let url = test_db.url.clone();
+    migrate(&url).await;
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+
+    // (name, race, level, exp, kills, deaths, pvp kills)
+    let chars = [
+        ("Low", 0, 39, 9_000_000_000, 9, 0, 0),
+        ("Second", 0, 60, 2_000_000, 5, 1, 4),
+        ("First", 1, 70, 5_000_000, 2, 3, 2),
+        ("Third", 0, 50, 1_000_000, 1, 7, 0),
+    ];
+    let mut loaded = Vec::new();
+    for (name, race, ..) in chars {
+        let mut c = new_char(name);
+        c.race = race;
+        cmd_tx
+            .send(DbCommand::CreateCharacter {
+                client_id: 1,
+                data: c,
+            })
+            .unwrap();
+        assert!(matches!(
+            recv(&event_rx),
+            DbEvent::CharacterCreated {
+                result: CreateResult::Ok,
+                ..
+            }
+        ));
+        if let DbEvent::CharactersLoaded { chars, .. } = recv(&event_rx) {
+            loaded = chars;
+        }
+    }
+    for (name, _, level, exp, kills, deaths, pvp) in chars {
+        let c = loaded.iter().find(|c| c.name == name).unwrap();
+        let mut save = save_from(c);
+        save.base.level = level;
+        save.base.exp = exp;
+        save.base.total_kills = kills;
+        save.base.total_deaths = deaths;
+        save.base.pvp_kills = pvp;
+        cmd_tx
+            .send(DbCommand::StorePlayer {
+                save: Box::new(save),
+            })
+            .unwrap();
+    }
+    let id = |name: &str| loaded.iter().find(|c| c.name == name).unwrap().object_id;
+    // Clans led by First and Second; Third leads one it is not in.
+    for (clan_id, name, leader, exp, member) in [
+        (501, "Alpha", "First", 100, true),
+        (502, "Beta", "Second", 300, true),
+        (503, "Gamma", "Third", 900, false),
+    ] {
+        cmd_tx
+            .send(DbCommand::InsertClan {
+                clan_id,
+                name: name.into(),
+                leader_id: id(leader),
+            })
+            .unwrap();
+        cmd_tx
+            .send(DbCommand::UpdateClanExp { clan_id, exp })
+            .unwrap();
+        if member {
+            cmd_tx
+                .send(DbCommand::UpdateCharClan {
+                    char_id: id(leader),
+                    clan_id,
+                    clan_privs: 0,
+                })
+                .unwrap();
+        }
+    }
+
+    cmd_tx
+        .send(DbCommand::LoadCharacterRanking {
+            since: commons::util::now_millis() - 60_000,
+        })
+        .unwrap();
+    let DbEvent::CharacterRankingLoaded { lists } = recv(&event_rx) else {
+        panic!("expected CharacterRankingLoaded");
+    };
+    let db::RankingRows {
+        chars: rows,
+        pvp,
+        clans,
+        ..
+    } = *lists;
+    // By total kills; the race place is the exp one.
+    let pvp: Vec<(i32, i32, i32, i32, i32, i32)> = pvp
+        .iter()
+        .map(|r| {
+            (
+                r.char_id,
+                r.kills,
+                r.deaths,
+                r.points,
+                r.race_rank,
+                r.clan_id,
+            )
+        })
+        .collect();
+    assert_eq!(
+        pvp,
+        vec![
+            (id("Second"), 5, 1, 4, 1, 502),
+            (id("First"), 2, 3, 2, 1, 501),
+            (id("Third"), 1, 7, 0, 2, 0),
+        ]
+    );
+    let clans: Vec<(i32, &str, &str, i32, i64)> = clans
+        .iter()
+        .map(|c| {
+            (
+                c.clan_id,
+                c.clan_name.as_str(),
+                c.leader_name.as_str(),
+                c.leader_level,
+                c.exp,
+            )
+        })
+        .collect();
+    assert_eq!(
+        clans,
+        vec![
+            (502, "Beta", "Second", 60, 300),
+            (501, "Alpha", "First", 70, 100)
+        ]
+    );
+    let ranked: Vec<(i32, i32, i32, i32)> = rows
+        .iter()
+        .map(|r| (r.char_id, r.level, r.race_rank, r.class_rank))
+        .collect();
+    assert_eq!(
+        ranked,
+        vec![
+            (id("First"), 70, 1, 1),
+            (id("Second"), 60, 1, 2),
+            (id("Third"), 50, 2, 3),
+        ]
+    );
+    // Nobody seen since a minute from now.
+    cmd_tx
+        .send(DbCommand::LoadCharacterRanking {
+            since: commons::util::now_millis() + 60_000,
+        })
+        .unwrap();
+    assert!(matches!(
+        recv(&event_rx),
+        DbEvent::CharacterRankingLoaded { lists } if lists.chars.is_empty()
+    ));
+
+    let first = id("First");
+    for (day, ranking, exp) in [(99, 3, 10), (105, 2, 20), (106, 1, 30), (106, 1, 40)] {
+        cmd_tx
+            .send(DbCommand::StoreRankingHistory {
+                char_id: first,
+                day,
+                ranking,
+                exp,
+                oldest_day: day - 6,
+            })
+            .unwrap();
+    }
+    cmd_tx
+        .send(DbCommand::LoadRankingHistory {
+            client_id: 7,
+            char_id: first,
+        })
+        .unwrap();
+    match recv(&event_rx) {
+        DbEvent::RankingHistoryLoaded {
+            client_id, rows, ..
+        } => {
+            assert_eq!(client_id, 7);
+            // Day 99 fell out of the week; the second day-106 store updated.
+            assert_eq!(rows, vec![(106, 1, 40), (105, 2, 20)]);
+        }
+        _ => panic!("expected RankingHistoryLoaded"),
+    }
+
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+    test_db.remove().await;
+}
+
+/// `RankManager`'s olympiad, hero and pet lists, `ExOlympiadMyRankingInfo`'s
+/// places this cycle and last, and a new crown keeping the old heroes'
+/// rows (uncrowned) and counts.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_olympiad_hero_and_pet_rankings() {
+    use gameserver::db::{HeroRow, OlympiadNobleRow};
+    use models::sea_orm::{ActiveModelTrait, IntoActiveModel};
+    let test_db = commons::db::testing::TestDb::new("rank_oly").await;
+    let url = test_db.url.clone();
+    migrate(&url).await;
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+
+    let mut loaded = Vec::new();
+    for (name, sex) in [("Ana", 1), ("Bo", 0)] {
+        let mut c = new_char(name);
+        c.sex = sex;
+        cmd_tx
+            .send(DbCommand::CreateCharacter {
+                client_id: 1,
+                data: c,
+            })
+            .unwrap();
+        assert!(matches!(
+            recv(&event_rx),
+            DbEvent::CharacterCreated {
+                result: CreateResult::Ok,
+                ..
+            }
+        ));
+        if let DbEvent::CharactersLoaded { chars, .. } = recv(&event_rx) {
+            loaded = chars;
+        }
+    }
+    let id = |name: &str| loaded.iter().find(|c| c.name == name).unwrap().object_id;
+    let (ana, bo) = (id("Ana"), id("Bo"));
+    for name in ["Ana", "Bo"] {
+        let c = loaded.iter().find(|c| c.name == name).unwrap();
+        let mut save = save_from(c);
+        save.base.level = 50;
+        save.base.base_class_id = 88;
+        cmd_tx
+            .send(DbCommand::StorePlayer {
+                save: Box::new(save),
+            })
+            .unwrap();
+    }
+    let noble = |char_id, points, won| OlympiadNobleRow {
+        char_id,
+        class_id: 88,
+        points,
+        comp_done: 8,
+        comp_won: won,
+        comp_lost: 1,
+        comp_drawn: 2,
+        comp_done_week: 0,
+    };
+    let save_olympiad = |nobles| DbCommand::SaveOlympiad {
+        current_cycle: 3,
+        period: 0,
+        olympiad_end: 0,
+        validation_end: 0,
+        next_weekly_change: 0,
+        nobles,
+    };
+    // Last cycle Bo led; this one Ana does.
+    cmd_tx
+        .send(save_olympiad(vec![noble(ana, 30, 5), noble(bo, 50, 7)]))
+        .unwrap();
+    cmd_tx.send(DbCommand::SnapshotOlympiadEom).unwrap();
+    cmd_tx
+        .send(save_olympiad(vec![noble(ana, 70, 5), noble(bo, 50, 7)]))
+        .unwrap();
+    let hero = |char_id| HeroRow {
+        char_id,
+        class_id: 88,
+        count: 1,
+        name: String::new(),
+        clan_id: 0,
+        message: String::new(),
+        claimed: false,
+    };
+    // Ana was crowned, then Bo: Ana's row stays, uncrowned.
+    cmd_tx
+        .send(DbCommand::SaveHeroes {
+            heroes: vec![hero(ana)],
+        })
+        .unwrap();
+    cmd_tx
+        .send(DbCommand::SaveHeroes {
+            heroes: vec![hero(bo)],
+        })
+        .unwrap();
+
+    cmd_tx
+        .send(DbCommand::LoadOlympiadMyRanking {
+            client_id: 4,
+            char_id: ana,
+            class_id: 88,
+        })
+        .unwrap();
+    match recv(&event_rx) {
+        DbEvent::OlympiadMyRankingLoaded {
+            client_id,
+            current,
+            previous,
+            hero,
+        } => {
+            assert_eq!(client_id, 4);
+            assert_eq!(current, (1, 5, 1, 2, 70));
+            assert_eq!(previous, (2, 5, 1, 2, 30));
+            assert_eq!(hero, (1, 0));
+        }
+        _ => panic!("expected OlympiadMyRankingLoaded"),
+    }
+
+    // Ana's pets: one evolved above level 39, one not evolved, one at 39.
+    let conn = commons::db::connect(&url, 1).await.unwrap();
+    for (collar, level, evolved) in [
+        (0x7100_0001, 45, true),
+        (0x7100_0002, 60, false),
+        (0x7100_0003, 39, true),
+    ] {
+        models::entity::items::Model {
+            owner_id: Some(ana),
+            object_id: collar,
+            item_id: Some(93_000),
+            count: 1,
+            enchant_level: Some(0),
+            loc: Some("INVENTORY".into()),
+            loc_data: Some(0),
+            time_of_use: None,
+            custom_type1: Some(0),
+            custom_type2: Some(0),
+            mana_left: -1,
+            time: -1,
+        }
+        .into_active_model()
+        .insert(&conn)
+        .await
+        .unwrap();
+        models::entity::pets::Model {
+            item_obj_id: collar,
+            name: Some("Swift Kitty".into()),
+            level,
+            cur_hp: None,
+            cur_mp: None,
+            exp: Some(i64::from(level) * 1000),
+            sp: Some(0),
+            fed: Some(0),
+            owner_id: ana,
+            restore: "false".into(),
+        }
+        .into_active_model()
+        .insert(&conn)
+        .await
+        .unwrap();
+        if evolved {
+            models::entity::pet_evolves::Model {
+                item_obj_id: i64::from(collar),
+                index: 2,
+                level: 1,
+            }
+            .into_active_model()
+            .insert(&conn)
+            .await
+            .unwrap();
+        }
+    }
+
+    cmd_tx
+        .send(DbCommand::LoadCharacterRanking {
+            since: commons::util::now_millis() - 60_000,
+        })
+        .unwrap();
+    let DbEvent::CharacterRankingLoaded { lists } = recv(&event_rx) else {
+        panic!("expected CharacterRankingLoaded");
+    };
+    let oly: Vec<(i32, i32, i32, i32)> = lists
+        .olympiad
+        .iter()
+        .map(|r| (r.char_id, r.points, r.class_id, r.hero_count))
+        .collect();
+    assert_eq!(oly, vec![(ana, 70, 88, 1), (bo, 50, 88, 1)]);
+    // Only the crowned hero, with last cycle's record.
+    let heroes: Vec<(&str, bool, i32, i32)> = lists
+        .heroes
+        .iter()
+        .map(|h| (h.name.as_str(), h.male, h.points, h.won))
+        .collect();
+    assert_eq!(heroes, vec![("Bo", true, 50, 7)]);
+    let pets: Vec<(i32, i32, i32, Option<&str>)> = lists
+        .pets
+        .iter()
+        .map(|p| (p.item_obj_id, p.item_id, p.owner_id, p.name.as_deref()))
+        .collect();
+    assert_eq!(pets, vec![(0x7100_0001, 93_000, ana, Some("Swift Kitty"))]);
+
+    conn.close().await.unwrap();
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+    test_db.remove().await;
+}
+
+/// The wedding mod's rows: a couple inserted, a second one married and a
+/// third deleted come back at the next boot — the married one engaged only,
+/// since `married` is stored `"1"` and read with `Boolean.parseBoolean`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn couples_survive_a_restart_unmarried() {
+    use gameserver::model::wedding::Couple;
+    let test_db = commons::db::testing::TestDb::new("couples").await;
+    let url = test_db.url.clone();
+    migrate(&url).await;
+    let couple = |id: i32| Couple {
+        id,
+        player1_id: 100 + id,
+        player2_id: 200 + id,
+        married: false,
+        affianced_date: 5,
+        wedding_date: 5,
+    };
+    let (cmd_tx, _event_rx, handle, _) = boot_db_thread(&url);
+    for id in [1, 2, 3] {
+        cmd_tx
+            .send(DbCommand::InsertCouple { couple: couple(id) })
+            .unwrap();
+    }
+    cmd_tx
+        .send(DbCommand::MarryCouple {
+            id: 2,
+            wedding_date: 9,
+        })
+        .unwrap();
+    cmd_tx.send(DbCommand::DeleteCouple { id: 3 }).unwrap();
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+    let couples = loop {
+        let gameserver::events::GameEvent::Db(event) = event_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("db event")
+        else {
+            unreachable!("the DB thread only sends DB events");
+        };
+        if let DbEvent::CouplesLoaded { couples } = event {
+            break couples;
+        }
+    };
+    let married = Couple {
+        wedding_date: 9,
+        ..couple(2)
+    };
+    assert_eq!(couples, [couple(1), married]);
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+    test_db.remove().await;
+}
+
+/// The boot read of `announcements`, from the shipped rows through the
+/// game thread's insert, update and delete.
+fn boot_announcements(
+    rx: &std::sync::mpsc::Receiver<gameserver::events::GameEvent>,
+) -> Vec<db::AnnouncementRow> {
+    loop {
+        if let gameserver::events::GameEvent::Db(DbEvent::AnnouncementsLoaded { rows }) =
+            rx.recv_timeout(Duration::from_secs(5)).expect("db event")
+        {
+            return rows;
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn announcements_load_store_and_delete() {
+    let test_db = commons::db::testing::TestDb::new("announcements").await;
+    let url = test_db.url.clone();
+    migrate(&url).await;
+
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+    let shipped = boot_announcements(&event_rx);
+    assert_eq!(
+        shipped
+            .iter()
+            .map(|r| r.content.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "Thanks for using L2jMobius!",
+            "[=http://www.l2jmobius.org/=]"
+        ]
+    );
+    assert!(
+        shipped
+            .iter()
+            .all(|r| r.kind == 0 && r.author == "L2jMobius")
+    );
+    let auto = db::AnnouncementRow {
+        id: 3,
+        kind: 3,
+        initial: 5000,
+        delay: 60_000,
+        repeat: -1,
+        author: "GM".into(),
+        content: "auto".into(),
+    };
+    cmd_tx
+        .send(DbCommand::InsertAnnouncement {
+            row: auto.clone(),
+            auto: true,
+        })
+        .unwrap();
+    cmd_tx
+        .send(DbCommand::UpdateAnnouncement {
+            row: db::AnnouncementRow {
+                kind: 1,
+                content: "edited".into(),
+                author: "GM".into(),
+                // Not written for a plain one.
+                initial: 99,
+                ..shipped[0].clone()
+            },
+            auto: false,
+        })
+        .unwrap();
+    cmd_tx
+        .send(DbCommand::DeleteAnnouncement { id: shipped[1].id })
+        .unwrap();
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+    let rows = boot_announcements(&event_rx);
+    assert_eq!(
+        rows,
+        [
+            db::AnnouncementRow {
+                kind: 1,
+                content: "edited".into(),
+                author: "GM".into(),
+                ..shipped[0].clone()
+            },
+            auto,
+        ]
     );
     cmd_tx.send(DbCommand::Shutdown).unwrap();
     tokio::task::spawn_blocking(move || handle.join())

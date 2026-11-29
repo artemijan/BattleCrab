@@ -16,28 +16,25 @@
  */
 package village_master.ElfHumanWizardChange1;
 
-import org.l2jmobius.gameserver.enums.CategoryType;
-import org.l2jmobius.gameserver.enums.ClassId;
-import org.l2jmobius.gameserver.enums.Race;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-
-import ai.AbstractNpcAI;
+import org.l2jmobius.gameserver.data.enums.CategoryType;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.enums.creature.Race;
+import org.l2jmobius.gameserver.entity.actor.enums.player.PlayerClass;
+import org.l2jmobius.gameserver.mechanics.script.Script;
 
 /**
  * Elf Human class transfer AI
  * @author Adry_85
  */
-public class ElfHumanWizardChange1 extends AbstractNpcAI
+public class ElfHumanWizardChange1 extends Script
 {
 	// NPCs
-	private static final int[] NPCS =
+	private static int[] NPCS =
 	{
 		30037, // Levian
 		30070, // Sylvain
 		30289, // Raymond
-		32095, // Marie
-		32098, // Celes
 	};
 	
 	// Items
@@ -46,6 +43,7 @@ public class ElfHumanWizardChange1 extends AbstractNpcAI
 	private static final int ETERNITY_DIAMOND = 1230;
 	private static final int LEAF_OF_ORACLE = 1235;
 	private static final int BEAD_OF_SEASON = 1292;
+	
 	// Classes
 	private static final int WIZARD = 11;
 	private static final int CLERIC = 15;
@@ -147,6 +145,7 @@ public class ElfHumanWizardChange1 extends AbstractNpcAI
 				break;
 			}
 		}
+		
 		return htmltext;
 	}
 	
@@ -165,7 +164,7 @@ public class ElfHumanWizardChange1 extends AbstractNpcAI
 		{
 			htmltext = "30037-34.htm"; // fnYouAreFourthClass
 		}
-		else if ((classId == WIZARD) && (player.getClassId() == ClassId.MAGE))
+		else if ((classId == WIZARD) && (player.getPlayerClass() == PlayerClass.MAGE))
 		{
 			if (player.getLevel() < 20)
 			{
@@ -181,9 +180,10 @@ public class ElfHumanWizardChange1 extends AbstractNpcAI
 			else if (hasQuestItems(player, BEAD_OF_SEASON))
 			{
 				takeItems(player, BEAD_OF_SEASON, -1);
-				player.setClassId(WIZARD);
+				player.setPlayerClass(WIZARD);
 				player.setBaseClass(WIZARD);
-				// SystemMessage and cast skill is done by setClassId
+				
+				// SystemMessage and cast skill is done by setClassId.
 				player.broadcastUserInfo();
 				giveItems(player, SHADOW_ITEM_EXCHANGE_COUPON_D_GRADE, 15);
 				htmltext = npc.getId() + "-20.htm"; // fnAfterClassChange11
@@ -193,7 +193,7 @@ public class ElfHumanWizardChange1 extends AbstractNpcAI
 				htmltext = npc.getId() + "-21.htm"; // fnNoProof11
 			}
 		}
-		else if ((classId == CLERIC) && (player.getClassId() == ClassId.MAGE))
+		else if ((classId == CLERIC) && (player.getPlayerClass() == PlayerClass.MAGE))
 		{
 			if (player.getLevel() < 20)
 			{
@@ -209,9 +209,10 @@ public class ElfHumanWizardChange1 extends AbstractNpcAI
 			else if (hasQuestItems(player, MARK_OF_FAITH))
 			{
 				takeItems(player, MARK_OF_FAITH, -1);
-				player.setClassId(CLERIC);
+				player.setPlayerClass(CLERIC);
 				player.setBaseClass(CLERIC);
-				// SystemMessage and cast skill is done by setClassId
+				
+				// SystemMessage and cast skill is done by setClassId.
 				player.broadcastUserInfo();
 				giveItems(player, SHADOW_ITEM_EXCHANGE_COUPON_D_GRADE, 15);
 				htmltext = npc.getId() + "-24.htm"; // fnAfterClassChange12
@@ -221,7 +222,7 @@ public class ElfHumanWizardChange1 extends AbstractNpcAI
 				htmltext = npc.getId() + "-25.htm"; // fnNoProof12
 			}
 		}
-		else if ((classId == ELVEN_WIZARD) && (player.getClassId() == ClassId.ELVEN_MAGE))
+		else if ((classId == ELVEN_WIZARD) && (player.getPlayerClass() == PlayerClass.ELVEN_MAGE))
 		{
 			if (player.getLevel() < 20)
 			{
@@ -237,9 +238,10 @@ public class ElfHumanWizardChange1 extends AbstractNpcAI
 			else if (hasQuestItems(player, ETERNITY_DIAMOND))
 			{
 				takeItems(player, ETERNITY_DIAMOND, -1);
-				player.setClassId(ELVEN_WIZARD);
+				player.setPlayerClass(ELVEN_WIZARD);
 				player.setBaseClass(ELVEN_WIZARD);
-				// SystemMessage and cast skill is done by setClassId
+				
+				// SystemMessage and cast skill is done by setClassId.
 				player.broadcastUserInfo();
 				giveItems(player, SHADOW_ITEM_EXCHANGE_COUPON_D_GRADE, 15);
 				htmltext = npc.getId() + "-28.htm"; // fnAfterClassChange21
@@ -249,7 +251,7 @@ public class ElfHumanWizardChange1 extends AbstractNpcAI
 				htmltext = npc.getId() + "-29.htm"; // fnNoProof21
 			}
 		}
-		else if ((classId == ORACLE) && (player.getClassId() == ClassId.ELVEN_MAGE))
+		else if ((classId == ORACLE) && (player.getPlayerClass() == PlayerClass.ELVEN_MAGE))
 		{
 			if (player.getLevel() < 20)
 			{
@@ -265,9 +267,10 @@ public class ElfHumanWizardChange1 extends AbstractNpcAI
 			else if (hasQuestItems(player, LEAF_OF_ORACLE))
 			{
 				takeItems(player, LEAF_OF_ORACLE, -1);
-				player.setClassId(ORACLE);
+				player.setPlayerClass(ORACLE);
 				player.setBaseClass(ORACLE);
-				// SystemMessage and cast skill is done by setClassId
+				
+				// SystemMessage and cast skill is done by setClassId.
 				player.broadcastUserInfo();
 				giveItems(player, SHADOW_ITEM_EXCHANGE_COUPON_D_GRADE, 15);
 				htmltext = npc.getId() + "-32.htm"; // fnAfterClassChange22
@@ -277,6 +280,7 @@ public class ElfHumanWizardChange1 extends AbstractNpcAI
 				htmltext = npc.getId() + "-33.htm"; // fnNoProof22
 			}
 		}
+		
 		return htmltext;
 	}
 	
@@ -300,6 +304,7 @@ public class ElfHumanWizardChange1 extends AbstractNpcAI
 		{
 			htmltext = npc.getId() + "-15.htm"; // fnClassMismatch
 		}
+		
 		return htmltext;
 	}
 	

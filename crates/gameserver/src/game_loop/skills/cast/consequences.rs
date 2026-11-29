@@ -68,6 +68,72 @@ pub(super) fn matchup_effects(
     attackable.then(|| skill.pve_effects.clone())
 }
 
+/// Essence `callSkill`'s raid-boss block: with `DisableRaidBossHealFromPlayers`
+/// or `DisableRaidBossBuffFromPlayers`, a heal or a buff from a player (or
+/// their servitor or pet) passes over every raid boss among the targets.
+/// `false` when that leaves none, where Java returns from `callSkill`.
+pub(crate) fn drop_supported_raids(
+    world: &World,
+    caster_oid: i32,
+    skill: &Skill,
+    affected: &mut Vec<i32>,
+) -> bool {
+    let cfg = &world.cfg.grand_boss;
+    if !cfg.disable_raidboss_heal_from_players && !cfg.disable_raidboss_buff_from_players {
+        return true;
+    }
+    let acting_player = world.objects.has_component::<Player>(&caster_oid)
+        || crate::game_loop::servitor::owner_of(world, caster_oid).is_some();
+    if !acting_player {
+        return true;
+    }
+    let heal = skill.has_heal_effect();
+    let buff = !heal
+        && !skill.is_bad()
+        && (skill.is_continuous
+            || skill.is_buff_dance_or_toggle_type()
+            || skill.has_blessing_or_rest_effect());
+    if !(heal && cfg.disable_raidboss_heal_from_players)
+        && !(buff && cfg.disable_raidboss_buff_from_players)
+    {
+        return true;
+    }
+    affected.retain(|&t| !npc_template(world, t).is_some_and(|tpl| tpl.is_raid()));
+    !affected.is_empty()
+}
+
+/// Essence `callSkill`, after `activateSkill`: with `FlagPlayerOnRaidAttack`
+/// or `FlagPlayerOnChampionAttack`, an offensive skill that reaches a raid or
+/// a champion flags the player. A servitor's or pet's owner is flagged only
+/// with `FlagPlayerOnSummonPetRaidChampionAttack`.
+pub(super) fn flag_on_raid_or_champion(
+    world: &mut World,
+    caster_oid: i32,
+    targets: &[i32],
+    skill: &Skill,
+) {
+    let cfg = &world.cfg.pvp;
+    if !skill.is_bad() || !(cfg.flag_player_on_raid_attack || cfg.flag_player_on_champion_attack) {
+        return;
+    }
+    let acting = if world.objects.has_component::<Player>(&caster_oid) {
+        Some(caster_oid)
+    } else if cfg.flag_player_on_summon_pet_raid_champion_attack {
+        crate::game_loop::servitor::owner_of(world, caster_oid)
+    } else {
+        None
+    };
+    let Some(acting) = acting else {
+        return;
+    };
+    if targets
+        .iter()
+        .any(|&t| crate::game_loop::combat::pvp::flags_on_raid_or_champion(world, t))
+    {
+        crate::game_loop::combat::pvp::update_pvp_status(world, acting);
+    }
+}
+
 #[cfg(test)]
 pub(crate) fn apply_bad_skill_aggro_for_test(
     world: &mut World,
@@ -130,6 +196,13 @@ pub(super) fn apply_cast_consequences(
             {
                 aggro.0.entry(player_object_id).or_default().hate += hate;
             }
+            // A bad skill on a fake player flags the caster (Java spares a
+            // cast on one's own servitor, which no fake player is).
+            if !world.cfg.fake_players.auto_attackable
+                && crate::game_loop::npc::fake_player::is_fake_player(world, target_oid)
+            {
+                crate::game_loop::combat::pvp::update_pvp_status(world, player_object_id);
+            }
         }
     } else if target_oid != player_object_id {
         // Good/support skill (not self-cast): "supporting monsters or players
@@ -143,8 +216,19 @@ pub(super) fn apply_cast_consequences(
                 .objects
                 .get_component::<Player>(&target_oid)
                 .is_some_and(|p| p.reputation < 0);
-        let flag_self = (skill.effect_point > 0 && target_is_monster)
-            || (target_is_player && target_is_flagged);
+        // Supporting a fake player flags only while it is flagged itself
+        // (script value) or chaotic — and never with it auto-attackable.
+        let fake_flagged = match world
+            .objects
+            .get_component::<crate::model::npc::Npc>(&target_oid)
+            .filter(|_| crate::game_loop::npc::fake_player::is_fake_player(world, target_oid))
+        {
+            Some(npc) => !world.cfg.fake_players.auto_attackable && npc.script_value != 0,
+            None => true,
+        };
+        let flag_self = ((skill.effect_point > 0 && target_is_monster)
+            || (target_is_player && target_is_flagged))
+            && fake_flagged;
         if flag_self {
             crate::game_loop::combat::pvp::update_pvp_status(world, player_object_id);
         }

@@ -117,7 +117,7 @@ fn inventory_under_80(ctx: &QuestCtx) -> bool {
 }
 
 /// `calculatePointsDone`: convert the banked points to Marks of Battle
-/// (`AltOlyMarkPerPoint` each) and clear the variable — refused while the
+/// (`OlympiadMarkPerPoint` each) and clear the variable — refused while the
 /// inventory is over 80 % full.
 fn calculate_points_done(ctx: &mut QuestCtx) {
     use crate::game_loop::olympiad::UNCLAIMED_POINTS_VAR;
@@ -125,14 +125,14 @@ fn calculate_points_done(ctx: &mut QuestCtx) {
         helpers::send_sm_bare_to_client(
             ctx.world,
             ctx.client_id,
-            sm_ids::UNABLE_TO_PROCESS_UNTIL_INVENTORY_UNDER_80_PERCENT,
+            sm_ids::UNABLE_TO_PROCESS_THIS_REQUEST_UNTIL_YOUR_INVENTORY_S_WEIGHT_AND_SLOT_COUNT_ARE_LESS_THAN_80_PERCENT_OF_CAPACITY,
         );
         return;
     }
     let points = unclaimed_points(ctx);
     if points > 0 {
         ctx.unset_player_var(UNCLAIMED_POINTS_VAR);
-        // `AltOlyCompRewItem` × `AltOlyMarkPerPoint`.
+        // `OlympiadCompRewItem` × `OlympiadMarkPerPoint`.
         let (item, per_point) = (
             ctx.world.cfg.olympiad.comp_reward_item,
             ctx.world.cfg.olympiad.mark_per_point,
@@ -195,7 +195,7 @@ fn register_1v1(ctx: &mut QuestCtx) -> Option<String> {
         helpers::send_sm_bare_to_client(
             ctx.world,
             ctx.client_id,
-            sm_ids::UNABLE_TO_PROCESS_UNTIL_INVENTORY_UNDER_80_PERCENT,
+            sm_ids::UNABLE_TO_PROCESS_THIS_REQUEST_UNTIL_YOUR_INVENTORY_S_WEIGHT_AND_SLOT_COUNT_ARE_LESS_THAN_80_PERCENT_OF_CAPACITY,
         );
         return None;
     }

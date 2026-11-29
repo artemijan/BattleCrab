@@ -1,14 +1,14 @@
-use super::add_exp_and_sp;
 use super::award_raid_points;
 use super::consume_kill_vitality;
 use super::overhit_bonus;
+use super::{add_exp_and_sp, add_hunting_points};
 use crate::data::item_data::ADENA_ID;
 use crate::data::npc_data::DropHolder;
 use crate::data::npc_data::NpcTemplate;
 use crate::game_loop::character::inventory;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers::client_for_player;
-use crate::game_loop::helpers::{send_sm_to_client, send_to_client};
+use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::items::ground_items::reserve_for;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
@@ -81,6 +81,11 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             .map(|(&oid, info)| (oid, info.damage))
             .collect()
     };
+    // `if (_aggroList.isEmpty()) return;` — a corpse nobody fought pays nothing,
+    // not even drops.
+    if entries.is_empty() {
+        return;
+    }
     for (dealer_oid, damage) in entries {
         let player_oid = crate::game_loop::combat::pvp::acting_player(world, dealer_oid);
         // Only players earn. A summon resolves to its owner; a mob to itself,
@@ -96,7 +101,8 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
         if damage <= 1.0 {
             continue;
         }
-        let dist = (((ppos.x - nx) as f64).powi(2) + ((ppos.y - ny) as f64).powi(2)).sqrt();
+        // `calculateDistance3D(attacker) > ALT_PARTY_RANGE`.
+        let dist = crate::geo::distance::dist3d_xyz(ppos.x, ppos.y, ppos.z, nx, ny, nz);
         if dist > reward_range {
             continue;
         }
@@ -130,22 +136,65 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
     if let Some(earner) = max_dealer.map(|(id, _)| id).or(Some(killer_oid)) {
         award_raid_points(world, npc_oid, earner);
     }
-    let looter = max_dealer.map(|(id, _)| id).or_else(|| {
-        world
+    // `mostDamageParty`: the party whose members' own aggro damage (counting
+    // only entries above 1) sums highest. When it beats the best single
+    // dealer, its leader gets the drops.
+    let leader_of_best_party = {
+        let direct: std::collections::HashMap<i32, f64> = world
             .objects
-            .has_component::<Player>(&killer_oid)
-            .then_some(killer_oid)
-    });
+            .get_component::<crate::model::npc::AggroList>(&npc_oid)
+            .map(|a| a.0.iter().map(|(&oid, info)| (oid, info.damage)).collect())
+            .unwrap_or_default();
+        let mut seen: Vec<u32> = Vec::new();
+        let mut best: Option<(i32, f64)> = None;
+        for &oid in direct.keys() {
+            let owner = crate::game_loop::combat::pvp::acting_player(world, oid);
+            let Some(party_id) = world
+                .objects
+                .get_component::<crate::model::components::social::PartyRef>(&owner)
+                .map(|r| r.0)
+            else {
+                continue;
+            };
+            if seen.contains(&party_id) {
+                continue;
+            }
+            seen.push(party_id);
+            let Some(party) = world.parties.get(&party_id) else {
+                continue;
+            };
+            let damage: f64 = party
+                .members
+                .iter()
+                .filter_map(|m| direct.get(m).copied())
+                .filter(|d| *d > 1.0)
+                .sum();
+            if best.is_none_or(|(_, d)| damage > d) {
+                best = Some((party.leader(), damage));
+            }
+        }
+        best.filter(|&(_, d)| d > max_dealer.map_or(0.0, |(_, m)| m))
+            .map(|(leader, _)| leader)
+    };
+    let looter = leader_of_best_party
+        .or(max_dealer.map(|(id, _)| id))
+        .or_else(|| {
+            world
+                .objects
+                .has_component::<Player>(&killer_oid)
+                .then_some(killer_oid)
+        });
     if let Some(looter) = looter {
         // `doItemDrop`: a mob that died spoiled rolls its `<spoil>` list into
         // the sweep loot (`DropType.SPOIL`), stashed on the corpse until a
         // `Sweeper` cast claims it. The level-gap gate uses the same main
         // damage dealer as the death drops (Java passes the same `player`).
+        // `isSpoiled() && !_plundered`: a plundered mob rolled its spoil
+        // while alive and keeps whatever Plunder left.
         let spoiled = world
             .objects
             .get_component::<crate::model::npc::Npc>(&npc_oid)
-            .map(|n| n.spoiler_object_id != 0)
-            .unwrap_or(false);
+            .is_some_and(|n| n.spoiler_object_id != 0 && !n.plundered);
         if spoiled {
             let sweep = roll_spoil_drops(world, &t, looter);
             if let Some(npc) = world
@@ -169,32 +218,47 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             looter,
             is_champion,
         );
-        let party_id = world
-            .objects
-            .get_component::<crate::model::components::social::PartyRef>(&looter)
-            .map(|r| r.0);
-        // A raid's drops follow `AutoLootRaids` (off on this dist — they hit
+        // Java's `_isRaid`: a raid or grand boss itself, not its minions. A
+        // raid's drops follow `AutoLootRaids` (off on this dist — they hit
         // the ground even though `AutoLoot` is on), everything else `AutoLoot`
         // (Java `Attackable.doItemDrop`).
-        let is_raid = crate::game_loop::raid_curse::gives_raid_curse(world, npc_oid);
-        // Loot protection (`ItemData.createItem("loot")`): a raid drop is
+        let is_raid = crate::game_loop::npc::is_raid_npc(world, npc_oid);
+        let announces = is_raid && !crate::game_loop::npc::minions::is_raid_minion(world, npc_oid);
+        // Loot protection (`ItemManager.createItem(LOOT)`): a raid drop is
         // owned by the privileged command channel's *leader* for
-        // `RaidLootRightsInterval`; an ordinary ground drop by the killer for
-        // 15 s. A raid without an active claim is owned by nobody.
+        // `RaidLootRightsInterval` unless `AutoLootRaids`; any other drop by
+        // the killer for 15 s, unless `AutoLoot`. Otherwise nobody owns it.
+        let cfg = &world.cfg.character;
         let (owner_id, protect_ticks) = if is_raid {
             match crate::game_loop::party::command_channel::loot_rights_cc(world, npc_oid)
                 .and_then(|cc| world.command_channels.get(&cc))
             {
-                Some(cc) => (
-                    cc.leader,
-                    world.cfg.character.raid_loot_rights_interval * 10,
-                ),
-                None => (0, 0),
+                Some(cc) if !cfg.auto_loot_raids => (cc.leader, cfg.raid_loot_rights_interval * 10),
+                _ => (0, 0),
             }
-        } else {
+        } else if !cfg.auto_loot {
             (looter, 150)
+        } else {
+            (0, 0)
         };
+        let mut announce_items: Vec<i32> = Vec::new();
         for (item_id, count) in drops {
+            // "Broadcast message if RaidBoss was defeated": each drop, and the
+            // first three listed ones for everybody.
+            if announces {
+                let sm = server_packets::system_message_with(
+                    sm_ids::C1_DIED_AND_DROPPED_S2_X_S3,
+                    &[
+                        SmParam::Text(crate::game_loop::npc::npc_name_or_empty(world, npc_oid)),
+                        SmParam::ItemName(item_id),
+                        SmParam::Long(count),
+                    ],
+                );
+                crate::game_loop::net::broadcast::broadcast_from(world, npc_oid, &sm);
+                if world.data.raid_drop_announce.is_announce(item_id) && announce_items.len() < 3 {
+                    announce_items.push(item_id);
+                }
+            }
             if !auto_loots(world, item_id, is_raid) {
                 let ground_oid = crate::game_loop::items::ground_items::spawn_ground_item(
                     world,
@@ -208,20 +272,77 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
                     crate::game_loop::items::ground_items::DropSource::Npc,
                 );
                 reserve_for(world, ground_oid, owner_id, protect_ticks);
+                // `Npc.dropItem(player, …)`'s `DropProtection.protect`.
+                crate::game_loop::items::ground_items::protect(world, ground_oid, looter);
                 continue;
             }
-            match party_id {
-                Some(pid) => crate::game_loop::party::distribute_item(
-                    world,
-                    pid,
-                    looter,
-                    item_id,
-                    count,
-                    (nx, ny),
-                ),
-                None => give_item(world, looter, item_id, count),
+            do_auto_loot(world, looter, npc_oid, item_id, count);
+        }
+        if !announce_items.is_empty() {
+            let packet = server_packets::ex_raid_drop_item_announce(
+                &crate::game_loop::helpers::player_name_or_empty(world, looter),
+                t.id,
+                &announce_items,
+            );
+            let clients: Vec<u32> = world.in_game_clients().map(|(c, _)| c).collect();
+            for client_id in clients {
+                send_to_client(world, client_id, packet.clone());
             }
         }
+        // "Items that can be obtained under the Fortune Time effect": a corpse
+        // carrying Fortune Seeker's Mark (47202) also rolls its fortune list.
+        const FORTUNE_SEEKER_MARK: i32 = 47202;
+        if crate::game_loop::abnormal::has_buff(world, npc_oid, FORTUNE_SEEKER_MARK) {
+            let fortune = roll_fortune_drops(world, &t, looter, is_champion);
+            for (item_id, count) in fortune {
+                if !auto_loots(world, item_id, is_raid) {
+                    let ground_oid = crate::game_loop::items::ground_items::spawn_ground_item(
+                        world,
+                        item_id,
+                        count,
+                        0,
+                        nx,
+                        ny,
+                        nz,
+                        npc_oid,
+                        crate::game_loop::items::ground_items::DropSource::Npc,
+                    );
+                    reserve_for(world, ground_oid, owner_id, protect_ticks);
+                    crate::game_loop::items::ground_items::protect(world, ground_oid, looter);
+                } else {
+                    do_auto_loot(world, looter, npc_oid, item_id, count);
+                }
+                if announces {
+                    let sm = server_packets::system_message_with(
+                        sm_ids::THANKS_TO_C1_S_FORTUNE_TIME_EFFECT_S2_X_S3_DROPPED,
+                        &[
+                            SmParam::Text(crate::game_loop::npc::npc_name_or_empty(world, npc_oid)),
+                            SmParam::ItemName(item_id),
+                            SmParam::Long(count),
+                        ],
+                    );
+                    crate::game_loop::net::broadcast::broadcast_from(world, npc_oid, &sm);
+                }
+            }
+        }
+    } else if world.cfg.fake_players.can_drop_items
+        && crate::game_loop::npc::fake_player::is_fake_player(world, killer_oid)
+    {
+        fake_player_item_drop(world, &t, npc_oid, killer_oid, is_champion, (nx, ny, nz));
+    }
+
+    // `EventDropManager.doEventDrop(lastAttacker, this)`; a fake player's
+    // corpse rolls none.
+    if !crate::game_loop::npc::fake_player::is_fake_player(world, npc_oid) {
+        // `doEventDrop(leader, this)` in the party branch, `lastAttacker`
+        // otherwise.
+        do_event_drop(
+            world,
+            &t,
+            npc_oid,
+            leader_of_best_party.unwrap_or(killer_oid),
+            (nx, ny, nz),
+        );
     }
 
     if total_damage <= 0.0 {
@@ -229,17 +350,19 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
     }
     // `Attackable.calculateRewards`: `if (!_mustRewardExpSp) return;` — an
     // unlocked chest hands out its loot but pays no exp or sp.
+    // `getMustRewardExpSP()` is also false for a fake player.
     if world
         .objects
         .get_component::<crate::model::npc::Npc>(&npc_oid)
         .is_some_and(|n| !n.must_reward_exp_sp)
+        || crate::game_loop::npc::fake_player::is_fake_player(world, npc_oid)
     {
         return;
     }
     // `calculateExpAndSp` per attacker: template reward × rate × damage
     // share × level-gap multiplier. Attackers in a party pool their shares
     // once (the Java party branch); the rest reward solo.
-    let (rate_xp, rate_sp) = (world.cfg.rates.rate_xp, world.cfg.rates.rate_sp);
+    let instance_rates = crate::game_loop::space::instances::rates_of(world, npc_oid);
     let champion_exp_sp = if is_champion {
         world.cfg.champion.rewards_exp_sp
     } else {
@@ -267,6 +390,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             }
             let player_level = p.level;
             let gap = formulas::progression::exp_sp_level_gap_multiplier(player_level, t.level);
+            let (rate_xp, rate_sp) = reward_rates(world, instance_rates, player_level);
             let mut exp = (t.exp * rate_xp * damage / total_damage * gap).max(0.0);
             let mut sp = (t.sp * rate_sp * damage / total_damage * gap).max(0.0);
             // Java multiplies both by `CHAMPION_REWARDS_EXP_SP` here — before
@@ -276,6 +400,19 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             // `Attackable.onKill`: the over-hit bonus rides on this attacker's
             // share, but only for whoever actually landed the killing blow.
             exp += overhit_bonus(world, npc_oid, player_oid, exp);
+            // `EXPSP_RATE` (pumped by nothing on Essence) times the class's
+            // `ExpAmountMultipliers` / `SpAmountMultipliers`.
+            let cb = &world.cfg.class_balance;
+            exp *= crate::game_loop::combat::class_balance::class_mul(
+                world,
+                player_oid,
+                &cb.exp_amount,
+            );
+            sp *= crate::game_loop::combat::class_balance::class_mul(
+                world,
+                player_oid,
+                &cb.sp_amount,
+            );
             // `Attackable.onKill`: premium rates apply *before* the vitality /
             // skill bonus multiplier `addExpAndSp` folds in.
             if crate::game_loop::admin::premium::has_premium_status(world, player_oid) {
@@ -283,17 +420,55 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
                 sp *= world.cfg.premium.rate_sp;
             }
             add_exp_and_sp(world, player_oid, exp, sp, use_vitality_rate);
+            if exp > 0.0 {
+                add_hunting_points(world, player_oid, exp, use_vitality_rate);
+            }
             // Java consumes vitality only when `exp > 0`, and keys the amount on
             // the *pre-bonus* exp — the same value it just handed to
             // `addExpAndSp`. A champion kill skips the whole block unless
             // `ChampionEnableVitality` (Java `useVitalityRate()`).
             if exp > 0.0 && use_vitality_rate {
-                consume_kill_vitality(world, player_oid, player_level, &t, exp);
+                // Essence: a running Sayha's Grace Support makes the solo
+                // kill free (`getSayhaGraceSupportEndTime() <
+                // currentTimeMillis()` gates the charge). The party share has
+                // no such check.
+                let support_until = world
+                    .objects
+                    .get_component::<crate::model::components::player::PlayerVariables>(&player_oid)
+                    .map_or(0, |v| {
+                        v.get_long(
+                            crate::model::components::player::SAYHA_GRACE_SUPPORT_ENDTIME,
+                            0,
+                        )
+                    });
+                if support_until < commons::util::now_millis() {
+                    consume_kill_vitality(world, player_oid, player_level, &t, exp);
+                }
                 // Java pairs the PA-point award with `updateVitalityPoints`
                 // inside `if (useVitalityRate())` — but it is *not* behind
                 // `Config.ENABLE_VITALITY`, which `consume_kill_vitality`
                 // early-returns on, so it has to sit out here.
                 crate::game_loop::character::pc_cafe::give_point(world, player_oid, exp);
+                crate::game_loop::character::magic_lamp::add_lamp_exp(
+                    world, player_oid, exp, t.level, true,
+                );
+                crate::game_loop::character::hunt_pass::add_pass_point(world, player_oid);
+                crate::game_loop::character::achievement_box::add_points(world, player_oid, 1);
+            }
+            // `rewardAttributeExp` closes Java's `!attacker.isDead()` block.
+            let dead = world
+                .objects
+                .get_component::<Vitals>(&player_oid)
+                .is_none_or(|v| v.dead);
+            if !dead {
+                crate::game_loop::character::elemental_spirits::reward_attribute_exp(
+                    world,
+                    player_oid,
+                    npc_oid,
+                    &t,
+                    damage,
+                    total_damage,
+                );
             }
             continue;
         };
@@ -319,7 +494,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             if dead {
                 continue; // their leftover share rewards nothing (Java parity)
             }
-            if !crate::geo::distance::within_2d_xy(world, m, nx, ny, reward_range) {
+            if !crate::geo::distance::within_3d_xyz(world, m, nx, ny, nz, reward_range) {
                 continue;
             }
             if let Some(&share) = share_of.get(&m) {
@@ -356,9 +531,22 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             1.0
         };
         let gap = formulas::progression::exp_sp_level_gap_multiplier(party_lvl, t.level);
-        let exp = (t.exp * rate_xp * party_dmg / total_damage * gap).max(0.0)
+        let (rate_xp, rate_sp) = reward_rates(world, instance_rates, party_lvl);
+        let mut exp = (t.exp * rate_xp * party_dmg / total_damage * gap).max(0.0)
             * party_mul
             * champion_exp_sp;
+        // "When in party, the over-hit exp bonus is given to the whole party":
+        // Java adds it to the party's pooled exp when the over-hitter is the
+        // member whose entry opened the branch. Which member that is depends on
+        // Java's map order, so any rewarded over-hitter counts here.
+        if let Some(over_hitter) = world
+            .objects
+            .get_component::<crate::model::components::combat::Overhit>(&npc_oid)
+            .map(|o| o.attacker)
+            && rewarded.iter().any(|&(m, _)| m == over_hitter)
+        {
+            exp += overhit_bonus(world, npc_oid, over_hitter, exp);
+        }
         let sp = (t.sp * rate_sp * party_dmg / total_damage * gap).max(0.0)
             * party_mul
             * champion_exp_sp;
@@ -369,8 +557,44 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             exp,
             sp,
             &t,
+            instance_rates,
             use_vitality_rate,
         );
+        // Every rewarded member gets spirit exp off the share of the attacker
+        // that opened the party branch, as Java's `damage` is.
+        for &(member, _) in &rewarded {
+            crate::game_loop::character::elemental_spirits::reward_attribute_exp(
+                world,
+                member,
+                npc_oid,
+                &t,
+                damage,
+                total_damage,
+            );
+        }
+    }
+}
+
+/// The rates of `Npc.getExpReward(level)` / `getSpReward(level)`: the
+/// dynamic table at `level` when it is enabled, else the instance's rates
+/// (`RateInstanceXp` / `RateInstanceSp` unless its template sets them), else
+/// `RateXp` / `RateSp`.
+pub(crate) fn reward_rates(
+    world: &World,
+    instance: Option<crate::data::instance_data::InstanceRates>,
+    level: i32,
+) -> (f64, f64) {
+    let dynamic = &world.data.dynamic_exp_rates;
+    if dynamic.is_enabled() {
+        return (dynamic.exp_rate(level), dynamic.sp_rate(level));
+    }
+    let rates = &world.cfg.rates;
+    match instance {
+        Some(r) => (
+            r.exp.unwrap_or(rates.rate_instance_xp),
+            r.sp.unwrap_or(rates.rate_instance_sp),
+        ),
+        None => (rates.rate_xp, rates.rate_sp),
     }
 }
 
@@ -448,8 +672,8 @@ fn chest_drop_template(world: &World, npc_oid: i32, t: &NpcTemplate) -> Option<N
 struct DropCtx {
     killer_level: i32,
     victim_level: i32,
-    adena_gap_chance: f64,
-    item_gap_chance: f64,
+    adena_max_level_difference: i32,
+    item_max_level_difference: i32,
     /// `victim.isRaid() ? DROP_MAX_OCCURRENCES_RAIDBOSS : DROP_MAX_OCCURRENCES_NORMAL`
     /// — **per list**: Java gives the grouped and ungrouped passes a counter
     /// each, so a template carrying both can pay out two random drops.
@@ -466,15 +690,24 @@ struct DropCtx {
     by_id_chance: std::collections::HashMap<i32, f64>,
     by_id_amount: std::collections::HashMap<i32, f64>,
     champion_cfg: crate::config::ChampionConfig,
+    /// The player killer's `getMul(BONUS_DROP_RATE, 1)`,
+    /// `getMul(BONUS_DROP_RATE_LCOIN, 1)` and `getMul(BONUS_DROP_ADENA, 1)`;
+    /// 1 for a fake player, which Java's `killer.asPlayer()` leaves null.
+    bonus_rate: f64,
+    bonus_rate_lcoin: f64,
+    bonus_adena: f64,
 }
 
 impl DropCtx {
-    fn gap_chance(&self, item_id: i32) -> f64 {
-        if item_id == ADENA_ID {
-            self.adena_gap_chance
+    /// "prevent to drop item if level of monster lower then level of player
+    /// by [Config]" — a hard cutoff on `killerLevel - victimLevel`, no roll.
+    fn level_gap_blocks(&self, item_id: i32) -> bool {
+        let max = if item_id == ADENA_ID {
+            self.adena_max_level_difference
         } else {
-            self.item_gap_chance
-        }
+            self.item_max_level_difference
+        };
+        self.killer_level - self.victim_level > max
     }
 }
 
@@ -511,10 +744,11 @@ fn death_rate_chance(world: &World, ctx: &DropCtx, item_id: i32) -> f64 {
     if ctx.premium {
         rate *= premium_drop_mult(world, item_id, ctx.is_raid, PremiumDropRate::Chance);
     }
-    // Java also folds `Stat.BONUS_DROP_RATE` in here for a player killer. No
-    // skill, item or option on this dist declares `bonusDropRate` (nor
-    // `bonusDropAmount`/`bonusDropAdena`/`bonusSpoilRate`), so the term is a
-    // fixed 1.0 and is left out rather than plumbed to nothing.
+    // "bonus drop rate effect", inside the same `player != null` block.
+    rate *= ctx.bonus_rate;
+    if item_id == crate::data::item_data::LCOIN_ID {
+        rate *= ctx.bonus_rate_lcoin;
+    }
     rate
 }
 
@@ -541,6 +775,11 @@ fn death_rate_amount(world: &World, ctx: &DropCtx, item_id: i32) -> f64 {
     };
     if ctx.premium {
         rate *= premium_drop_mult(world, item_id, ctx.is_raid, PremiumDropRate::Amount);
+    }
+    // "bonus drop amount effect": `BONUS_DROP_AMOUNT` (which no effect on
+    // this dist writes, so 1) and, on adena, `BONUS_DROP_ADENA`.
+    if item_id == ADENA_ID {
+        rate *= ctx.bonus_adena;
     }
     rate
 }
@@ -664,7 +903,7 @@ fn calculate_group_drops(world: &mut World, t: &NpcTemplate, ctx: &DropCtx) -> V
                 }
                 let group_item_chance = total_chance * (group.chance / 100.0) * rate_chance;
                 budget.make_room(group_item_chance, rate_chance == 1.0);
-                if world.roll_f64() * 100.0 > ctx.gap_chance(drop.item_id) {
+                if ctx.level_gap_blocks(drop.item_id) {
                     continue;
                 }
                 if world.roll_f64() * 100.0 >= group_item_chance {
@@ -721,7 +960,7 @@ fn calculate_ungrouped_drops(
     if ctx.occurrences > 0 {
         for drop in list {
             budget.make_room(drop.chance, true);
-            if world.roll_f64() * 100.0 > ctx.gap_chance(drop.item_id) {
+            if ctx.level_gap_blocks(drop.item_id) {
                 continue;
             }
             let rate_chance = if spoil {
@@ -809,38 +1048,59 @@ fn roll_drops(
     out
 }
 
+/// `calculateDrops(DropType.FORTUNE, …)`: the template's fortune list, rolled
+/// like the ordinary ungrouped one.
+fn roll_fortune_drops(
+    world: &mut World,
+    t: &NpcTemplate,
+    killer_oid: i32,
+    champion: bool,
+) -> Vec<(i32, i64)> {
+    if t.drop_list_fortune.is_empty() {
+        return Vec::new();
+    }
+    let Some(ctx) = drop_ctx(world, t, killer_oid, champion) else {
+        return Vec::new();
+    };
+    let list = t.drop_list_fortune.clone();
+    calculate_ungrouped_drops(world, &list, false, &ctx)
+}
+
 fn drop_ctx(
     world: &mut World,
     t: &NpcTemplate,
     killer_oid: i32,
     champion: bool,
 ) -> Option<DropCtx> {
+    // A fake player rolls at its own level (`FakePlayerCanDropItems`).
     let killer_level = world
         .objects
         .get_component::<Player>(&killer_oid)
-        .map(|p| p.level)?;
-    let level_diff = (t.level - killer_level) as f64;
+        .map(|p| p.level)
+        .or_else(|| {
+            crate::game_loop::npc::fake_player::is_fake_player(world, killer_oid)
+                .then(|| crate::game_loop::helpers::level_of(world, killer_oid))
+                .flatten()
+        })?;
+    let bonus = |stat| {
+        if world.objects.has_component::<Player>(&killer_oid) {
+            crate::game_loop::helpers::stat_mul(world, killer_oid, stat)
+        } else {
+            1.0
+        }
+    };
+    let (bonus_rate, bonus_rate_lcoin, bonus_adena) = (
+        bonus(crate::model::stats::Stat::BonusDropRate),
+        bonus(crate::model::stats::Stat::BonusDropRateLcoin),
+        bonus(crate::model::stats::Stat::BonusDropAdena),
+    );
     let r = &world.cfg.rates;
-    let adena_gap_chance = formulas::progression::map_range(
-        level_diff,
-        -(r.drop_adena_max_level_difference as f64),
-        -(r.drop_adena_min_level_difference as f64),
-        r.drop_adena_min_level_gap_chance,
-        100.0,
-    );
-    let item_gap_chance = formulas::progression::map_range(
-        level_diff,
-        -(r.drop_item_max_level_difference as f64),
-        -(r.drop_item_min_level_difference as f64),
-        r.drop_item_min_level_gap_chance,
-        100.0,
-    );
     let is_raid = t.is_raid();
     let ctx = DropCtx {
         killer_level,
         victim_level: t.level,
-        adena_gap_chance,
-        item_gap_chance,
+        adena_max_level_difference: r.drop_adena_max_level_lowest_difference,
+        item_max_level_difference: r.drop_item_max_level_lowest_difference,
         occurrences: if is_raid {
             r.drop_max_occurrences_raidboss
         } else {
@@ -859,21 +1119,25 @@ fn drop_ctx(
         by_id_chance: r.drop_chance_by_id.clone(),
         by_id_amount: r.drop_amount_by_id.clone(),
         champion_cfg: world.cfg.champion.clone(),
+        bonus_rate,
+        bonus_rate_lcoin,
+        bonus_adena,
     };
     Some(ctx)
 }
 
 /// The amount half of `calculateGroupDrop`/`calculateUngroupedDrop`: a uniform
 /// pick across the line's `[min, max]` (a one-sided line skips the roll), scaled
-/// by whichever amount rate the caller assembled. Rounded, then floored at 1, so
-/// a rate small enough to round the count away still drops a single item.
+/// by whichever amount rate the caller assembled, then cast to `long` — Java's
+/// `(long) (Rnd.get(min, max) * rateAmount)` truncates, so a fractional rate
+/// rounds down (to 0 below 1, kept from Java).
 fn rolled_count(world: &mut World, drop: &DropHolder, rate_amount: f64) -> i64 {
     let base = if drop.max > drop.min {
         drop.min + world.roll((drop.max - drop.min + 1) as i32) as i64
     } else {
         drop.min
     };
-    ((base as f64) * rate_amount).round().max(1.0) as i64
+    ((base as f64) * rate_amount) as i64
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -920,6 +1184,142 @@ pub(crate) fn premium_drop_mult(
     match which {
         PremiumDropRate::Chance => cfg.rate_drop_chance,
         PremiumDropRate::Amount => cfg.rate_drop_amount,
+    }
+}
+
+/// `Attackable.doItemDrop`'s fake-player arm (`FakePlayerCanDropItems`): a
+/// fake player that dealt the most damage (no player did) rolls the death
+/// drops at its own level. What auto-loot would take is lost; a herb under
+/// `AutoLootHerbs` fires its skills on the fake; the rest falls to the ground
+/// under the fake's loot protection, listed for it to pick up under
+/// `FakePlayerCanPickup`.
+///
+/// Java quirk kept: with `AutoLoot` on (this dist) only herbs reach the ground
+/// — every other drop takes the "do nothing" arm.
+fn fake_player_item_drop(
+    world: &mut World,
+    t: &NpcTemplate,
+    npc_oid: i32,
+    fake_oid: i32,
+    is_champion: bool,
+    (nx, ny, nz): (i32, i32, i32),
+) {
+    let drops = roll_drops(world, t, fake_oid, is_champion);
+    let is_raid = crate::game_loop::raid_curse::gives_raid_curse(world, npc_oid);
+    for (item_id, count) in drops {
+        if auto_loots(world, item_id, is_raid) {
+            if !is_herb(world, item_id) || world.cfg.character.auto_loot_item_ids.contains(&item_id)
+            {
+                continue;
+            }
+            let skills = world
+                .data
+                .item_data
+                .get(item_id)
+                .map(|i| i.item_skills.clone())
+                .unwrap_or_default();
+            for (skill_id, level) in skills {
+                if let Some(skill) = crate::game_loop::skills::skill_by_id(world, skill_id, level) {
+                    crate::game_loop::skills::cast::trigger_cast_at_own_target(
+                        world, fake_oid, fake_oid, skill,
+                    );
+                }
+            }
+            crate::game_loop::npc::broadcast_npc_info(world, fake_oid);
+            continue;
+        }
+        let ground_oid = crate::game_loop::items::ground_items::spawn_ground_item(
+            world,
+            item_id,
+            count,
+            0,
+            nx,
+            ny,
+            nz,
+            npc_oid,
+            crate::game_loop::items::ground_items::DropSource::Npc,
+        );
+        reserve_for(world, ground_oid, fake_oid, 150);
+        // `dropItem(mainDamageDealer, …)` protects it for the fake player.
+        crate::game_loop::items::ground_items::protect(world, ground_oid, fake_oid);
+        if world.cfg.fake_players.can_pickup
+            && let Some(npc) = world
+                .objects
+                .get_component_mut::<crate::model::npc::Npc>(&fake_oid)
+        {
+            npc.fake_player_drops.push(ground_oid);
+        }
+    }
+}
+
+/// `EventDropManager.doEventDrop`: every live event drop list, for a player
+/// killer within `EventItemMaxLevelLowestDifference` levels above the
+/// monster. Each entry rolls on its own; a hit goes to the killer's
+/// inventory (through the party) when auto-loot covers it, else to the
+/// ground under their loot protection.
+fn do_event_drop(
+    world: &mut World,
+    t: &NpcTemplate,
+    npc_oid: i32,
+    killer: i32,
+    (nx, ny, nz): (i32, i32, i32),
+) {
+    if world.long_time_events.drops_live.is_empty() {
+        return;
+    }
+    let Some(level) = world
+        .objects
+        .get_component::<Player>(&killer)
+        .map(|p| p.level)
+    else {
+        return;
+    };
+    if level - t.level > world.cfg.rates.event_item_max_level_lowest_difference {
+        return;
+    }
+    for drop in crate::game_loop::events::long_time_event::live_drops(world) {
+        if !drop.monster_ids.is_empty() && !drop.monster_ids.contains(&t.id) {
+            continue;
+        }
+        if t.level < drop.min_level
+            || t.level > drop.max_level
+            || world.roll_f64() * 100.0 >= drop.chance
+        {
+            continue;
+        }
+        let count = drop.min + world.roll_i64(drop.max - drop.min + 1);
+        drop_item_to(world, npc_oid, killer, drop.item_id, count, (nx, ny, nz));
+    }
+}
+
+/// `Attackable.dropItem(player, id, count)`, the non-herb, non-raid case:
+/// to the killer's inventory (through the party) when auto-loot covers the
+/// item, else to the ground at `(nx, ny, nz)` under their loot protection.
+pub(crate) fn drop_item_to(
+    world: &mut World,
+    npc_oid: i32,
+    killer: i32,
+    item_id: i32,
+    count: i64,
+    (nx, ny, nz): (i32, i32, i32),
+) {
+    let cfg = &world.cfg.character;
+    if cfg.auto_loot_item_ids.contains(&item_id) || cfg.auto_loot {
+        do_auto_loot(world, killer, npc_oid, item_id, count);
+    } else {
+        let ground_oid = crate::game_loop::items::ground_items::spawn_ground_item(
+            world,
+            item_id,
+            count,
+            0,
+            nx,
+            ny,
+            nz,
+            npc_oid,
+            crate::game_loop::items::ground_items::DropSource::Npc,
+        );
+        reserve_for(world, ground_oid, killer, 150);
+        crate::game_loop::items::ground_items::protect(world, ground_oid, killer);
     }
 }
 
@@ -971,7 +1371,11 @@ fn auto_loots(world: &World, item_id: i32, is_raid: bool) -> bool {
 /// the shared ungrouped pass, which is exactly what Java does: same loop, same
 /// occurrence budget and level-gap gate, with the `SPOIL` arm of
 /// `calculateUngroupedDrop` supplying the rates.
-fn roll_spoil_drops(world: &mut World, t: &NpcTemplate, killer_oid: i32) -> Vec<(i32, i64)> {
+pub(crate) fn roll_spoil_drops(
+    world: &mut World,
+    t: &NpcTemplate,
+    killer_oid: i32,
+) -> Vec<(i32, i64)> {
     if t.drop_list_spoil.is_empty() {
         return Vec::new();
     }
@@ -982,49 +1386,34 @@ fn roll_spoil_drops(world: &mut World, t: &NpcTemplate, killer_oid: i32) -> Vec<
     calculate_ungrouped_drops(world, &list, true, &ctx)
 }
 
-/// `Player.addItem` (auto-loot path): stack or create, persist, notify.
-/// Ground drops (`AutoLoot = False`) are not ported — with the dist config's
-/// `AutoLoot = True` this is the live path.
-pub(crate) fn give_item(world: &mut World, player_oid: i32, item_id: i32, count: i64) {
-    if !world.cfg.character.auto_loot {
-        return; // ground-drop path unported.
+/// `Player.doAutoLoot(target, itemId, count)`: through the party unless it
+/// is a herb, `addAdena` for adena, `addItem(LOOT)` otherwise — where a herb
+/// is cast on the looter rather than kept.
+pub(crate) fn do_auto_loot(world: &mut World, player: i32, npc_oid: i32, item_id: i32, count: i64) {
+    let party = world
+        .objects
+        .get_component::<crate::model::components::social::PartyRef>(&player)
+        .map(|r| r.0);
+    match party {
+        Some(pid) if !is_herb(world, item_id) => crate::game_loop::party::distribute_item(
+            world, pid, player, item_id, count, false, npc_oid,
+        ),
+        _ if item_id == ADENA_ID => inventory::add_adena(world, player, count, true),
+        _ => {
+            inventory::add_item_by_id(world, player, item_id, count, -1, false, true);
+        }
     }
-    let Some(changes) = inventory::add_inventory_item_changes(world, player_oid, item_id, count)
-    else {
-        tracing::warn!("give_item: object-id pool exhausted, dropping loot {item_id}×{count}");
-        return;
-    };
-
-    // "You have obtained …" + InventoryUpdate + the weight/adena footers.
-    let Some(client_id) = client_for_player(world, player_oid) else {
-        return;
-    };
-    if item_id == ADENA_ID {
-        send_sm_to_client(
-            world,
-            client_id,
-            sm_ids::YOU_HAVE_OBTAINED_S1_ADENA,
-            &[SmParam::Long(count)],
-        );
-    } else {
-        send_to_client(
-            world,
-            client_id,
-            server_packets::obtained_item_sm(item_id, count),
-        );
-    }
-    // Java `Player.addItem` funnels through `PlayerInventory.addItem` →
-    // `sendInventoryUpdate`, so the status-bar adena counter and weight bar
-    // refresh with the loot. Sending the bare `InventoryUpdate` left the bar
-    // stale until the next relog/item-list.
-    inventory::send_inventory_update(world, player_oid, changes);
 }
 
 // ---------------------------------------------------------------------------
 // XP/SP gain and level-ups (`PlayableStat.addExp` / `PlayerStat.addLevel`)
 // ---------------------------------------------------------------------------
 
-/// `Player.onDieDropItem` — scatter part of the victim's inventory.
+/// `Player.onDieDropItem` — part of the victim's inventory goes into their
+/// penalty bag (`addPenaltyItem`, see `items::penalty_items`), each with an
+/// `ExPenaltyItemDrop` at a spot up to 25 off. Nothing lands on the ground.
+/// The limit is checked after each item, as Java does, so a limit of 0
+/// still takes one.
 ///
 /// Two rate sets, per Java:
 /// * a **playable** killer only triggers drops when the victim is a PK past
@@ -1052,7 +1441,11 @@ pub(crate) fn give_item(world: &mut World, player_oid: i32, item_id: i32, count:
 /// the `KarmaListNonDroppableItems`/`..._PET_ITEMS` whitelists (neither is
 /// populated on this dist). The clan-war exemption — a clean victim killed by
 /// a war enemy drops nothing — is the first gate below.
-pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i32) {
+pub(crate) fn on_die_drop_item(
+    world: &mut World,
+    victim_oid: i32,
+    killer_oid: i32,
+) -> Vec<(i32, i32, i64)> {
     use crate::data::item_data;
 
     // `onDieDropItem`'s first gate: a clean (reputation >= 0) victim whose
@@ -1068,7 +1461,7 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
             && rep >= 0
             && crate::game_loop::clans::at_war_between(world, kc, victim_clan)
         {
-            return;
+            return Vec::new();
         }
     }
     let killer_is_player = world.objects.has_component::<Player>(&killer_oid);
@@ -1080,15 +1473,15 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
             crate::data::zone_data::ZoneKind::Pvp,
         )
     {
-        return;
+        return Vec::new();
     }
     let Some(victim) = world.objects.get_component::<Player>(&victim_oid) else {
-        return;
+        return Vec::new();
     };
     // `!isGM() || Config.KARMA_DROP_GM` — a GM's corpse drops only when the
     // config says it may. False on this dist, so a GM never drops.
     if victim.is_gm(&world.data) && !world.cfg.pvp.karma_drop_gm {
-        return;
+        return Vec::new();
     }
     let (reputation, pk_kills) = (victim.reputation, victim.pk_kills);
 
@@ -1096,7 +1489,7 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
     let (rate, item_pct, equip_pct, weapon_pct, limit) = if killer_is_player {
         // Karma drops only once the victim is a repeat PK.
         if reputation >= 0 || pk_kills < r.karma_pk_limit {
-            return;
+            return Vec::new();
         }
         (
             r.karma_rate_drop,
@@ -1114,18 +1507,18 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
             r.player_drop_limit,
         )
     } else {
-        return;
+        return Vec::new();
     };
 
     if rate <= 0 || world.roll(100) >= rate {
-        return;
+        return Vec::new();
     }
 
     // Snapshot first: dropping mutates the inventory underneath us. `mana_left`
     // rides along because `isShadowItem()` is a property of the **instance**
     // (Java `Item._mana >= 0`), not of the template — two copies of the same
     // item id can differ.
-    let candidates: Vec<(i32, i32, i64, i32, i32)> = world
+    let candidates: Vec<(i32, i32, bool, i32, bool)> = world
         .objects
         .get_component::<crate::model::inventory::Inventory>(&victim_oid)
         .map(|inv| {
@@ -1135,24 +1528,38 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
                     (
                         i.object_id,
                         i.item_id,
-                        i.count,
-                        i.enchant_level,
+                        // `isTimeLimitedItem`, per instance.
+                        i.is_time_limited(),
                         i.mana_left,
+                        // `isDropable`, per instance: the victim is dead, so a
+                        // sealed item drops with negative reputation.
+                        world.data.item_data.get(i.item_id).is_some_and(|t| {
+                            i.is_dropable(
+                                t,
+                                world.cfg.transmog.enabled,
+                                world.cfg.character.alt_allow_augment_trade,
+                                reputation < 0,
+                            )
+                        }),
                     )
                 })
                 .collect()
         })
         .unwrap_or_default();
     let Some(pos) = maybe_position(world, victim_oid) else {
-        return;
+        return Vec::new();
     };
 
-    let mut dropped = 0;
+    // `killer.isNpc() ? -1 : killer.getObjectId()`.
+    let killer_object_id = if crate::game_loop::combat::is_npc_oid(killer_oid) {
+        -1
+    } else {
+        killer_oid
+    };
+    // Java's `droppedItems`, which `ExDieInfo` lists: id, enchant, count.
+    let mut dropped_items: Vec<(i32, i32, i64)> = Vec::new();
     let mut dropped_equipped = false;
-    for (obj_id, item_id, count, enchant, mana_left) in candidates {
-        if limit > 0 && dropped >= limit {
-            break;
-        }
+    for (obj_id, item_id, time_limited, mana_left, dropable) in candidates {
         let Some(t) = world.data.item_data.get(item_id) else {
             continue;
         };
@@ -1171,8 +1578,8 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
         if item_id == ADENA_ID
             || t.is_quest_item
             || t.type2 == item_data::TYPE2_QUEST
-            || !t.is_dropable()
-            || t.is_time_limited()
+            || !dropable
+            || time_limited
             || crate::game_loop::items::item_mana::is_shadow_item(mana_left)
             // `PVP.ini`'s two lists (`KARMA_LIST_NONDROPPABLE_ITEMS` and its
             // pet twin): 30 ids a PK never scatters — adena, the hero
@@ -1227,35 +1634,37 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
         if equipped {
             crate::game_loop::stats::options::remove_item_options(world, victim_oid, obj_id);
         }
-        if let Some(inv) = world
-            .objects
-            .get_component_mut::<crate::model::inventory::Inventory>(&victim_oid)
-        {
-            inv.remove_item(item_id, count);
-        }
-        crate::game_loop::items::ground_items::spawn_ground_item(
+        // `ExPenaltyItemDrop` at a spot up to 25 off, then the item goes into
+        // the penalty bag rather than onto the ground.
+        let x = pos.x + world.roll(50) - 25;
+        let y = pos.y + world.roll(50) - 25;
+        crate::game_loop::net::broadcast::broadcast_from(
             world,
-            item_id,
-            count,
-            enchant,
-            pos.x,
-            pos.y,
-            pos.z,
             victim_oid,
-            crate::game_loop::items::ground_items::DropSource::Player,
+            &crate::network::server_packets::ex_penalty_item_drop(x, y, pos.z + 20, item_id),
         );
-        dropped += 1;
+        if let Some(item) = world
+            .objects
+            .get_component::<crate::model::inventory::Inventory>(&victim_oid)
+            .and_then(|inv| inv.by_object_id(obj_id))
+        {
+            dropped_items.push((item.item_id, item.enchant_level, item.count));
+        }
+        crate::game_loop::items::penalty_items::add_penalty_item(
+            world,
+            victim_oid,
+            obj_id,
+            killer_object_id,
+        );
+        if dropped_items.len() as i32 >= limit {
+            break;
+        }
     }
-    if dropped > 0
+    if !dropped_items.is_empty()
         && let Some(client_id) = client_for_player(world, victim_oid)
     {
-        if let Some(v) = crate::model::PlayerView::of_world(world, victim_oid) {
-            send_to_client(
-                world,
-                client_id,
-                crate::network::enter_world::item_list(v.inventory, &world.data, false),
-            );
-        }
+        crate::game_loop::items::penalty_items::send_info(world, client_id, victim_oid);
+        crate::game_loop::character::inventory::send_inventory_item_list(world, victim_oid);
         // Anything that came off the paperdoll needs the client's own equip
         // snapshot resent, or the corpse keeps rendering gear it just scattered
         // on the ground (`ExUserInfoEquipSlot`, not `ItemList`, drives it).
@@ -1267,4 +1676,5 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
             crate::game_loop::items::refresh_after_paperdoll_change(world, victim_oid);
         }
     }
+    dropped_items
 }

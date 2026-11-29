@@ -337,7 +337,7 @@ fn siege_zone_broadcasts_attackable_relation_on_enter() {
         .get_component_mut::<Position>(&3002)
         .unwrap()
         .x = 5500;
-    world.set_player_region(3002, crate::world::region_of(5500, 0));
+    world.set_player_region(3002, crate::world::region_of(5500, 0, 0));
     zones::revalidate_zone(&mut world, 3002, false);
 
     // (auto-attackable, relation bits) for the RelationChanged about `about`.
@@ -345,7 +345,7 @@ fn siege_zone_broadcasts_attackable_relation_on_enter() {
         pkts.iter().find_map(|p| {
             (p[0] == server_packets::opcodes::RELATION_CHANGED
                 && i32::from_le_bytes(p[2..6].try_into().unwrap()) == about)
-                .then(|| (p[10], i32::from_le_bytes(p[6..10].try_into().unwrap())))
+                .then(|| (p[14], i32::from_le_bytes(p[6..10].try_into().unwrap())))
         })
     };
     let (a_attackable, a_rel) = rc(&drain(&mut a_rx), 3002).expect("A is told about B");
@@ -414,7 +414,7 @@ fn siege_relation_carries_clan_leader_crown_bit() {
         .get_component_mut::<Position>(&3002)
         .unwrap()
         .x = 5500;
-    world.set_player_region(3002, crate::world::region_of(5500, 0));
+    world.set_player_region(3002, crate::world::region_of(5500, 0, 0));
     zones::revalidate_zone(&mut world, 3002, false);
 
     let leader_crown_rc = drain(&mut b_rx).iter().any(|p| {
@@ -661,6 +661,9 @@ fn enter_world_sends_static_object_info_nearby() {
             x: 100,
             y: 100,
             z: 0,
+            texture: "none".into(),
+            map_x: 0,
+            map_y: 0,
         },
     );
     world.data.static_object_data.objects.push(
@@ -671,6 +674,9 @@ fn enter_world_sends_static_object_info_nearby() {
             x: 60_000,
             y: 60_000,
             z: 0,
+            texture: "none".into(),
+            map_x: 0,
+            map_y: 0,
         },
     );
     model::static_object::spawn_static_objects(&mut world);

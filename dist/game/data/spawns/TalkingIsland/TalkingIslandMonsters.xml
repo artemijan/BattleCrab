@@ -9,7 +9,7 @@
 				<node x="-77148" y="253578" />
 			</territory>
 		</territories>
-		<npc id="20481" count="10" respawnTime="25sec" /> <!-- Bearded Keltir -->
+		<npc id="20481" count="9" respawnTime="3sec" /> <!-- Bearded Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -20,9 +20,9 @@
 				<node x="-83755" y="246659" />
 			</territory>
 		</territories>
-		<npc id="20432" count="6" respawnTime="25sec" /> <!-- Elpy -->
-		<npc id="20481" count="6" respawnTime="25sec" /> <!-- Bearded Keltir -->
-		<npc id="20544" count="8" respawnTime="25sec" /> <!-- Elder Keltir -->
+		<npc id="20432" count="8" respawnTime="3sec" /> <!-- Elpy -->
+		<npc id="20481" count="10" respawnTime="3sec" /> <!-- Bearded Keltir -->
+		<npc id="20544" count="14" respawnTime="3sec" /> <!-- Elder Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -33,9 +33,9 @@
 				<node x="-84049" y="251268" />
 			</territory>
 		</territories>
-		<npc id="20481" count="2" respawnTime="25sec" /> <!-- Bearded Keltir -->
-		<npc id="20544" count="2" respawnTime="25sec" /> <!-- Elder Keltir -->
-		<npc id="20120" count="2" respawnTime="25sec" /> <!-- Wolf -->
+		<npc id="20481" count="8" respawnTime="3sec" /> <!-- Bearded Keltir -->
+		<npc id="20544" count="8" respawnTime="3sec" /> <!-- Elder Keltir -->
+		<npc id="20120" count="8" respawnTime="3sec" /> <!-- Wolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -46,7 +46,7 @@
 				<node x="-87402" y="251080" />
 			</territory>
 		</territories>
-		<npc id="20481" count="3" respawnTime="25sec" /> <!-- Bearded Keltir -->
+		<npc id="20481" count="10" respawnTime="3sec" /> <!-- Bearded Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -57,8 +57,8 @@
 				<node x="-85755" y="252336" />
 			</territory>
 		</territories>
-		<npc id="20481" count="2" respawnTime="25sec" /> <!-- Bearded Keltir -->
-		<npc id="20544" count="3" respawnTime="25sec" /> <!-- Elder Keltir -->
+		<npc id="20481" count="8" respawnTime="3sec" /> <!-- Bearded Keltir -->
+		<npc id="20544" count="10" respawnTime="3sec" /> <!-- Elder Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -69,9 +69,9 @@
 				<node x="-87802" y="253270" />
 			</territory>
 		</territories>
-		<npc id="20481" count="2" respawnTime="25sec" /> <!-- Bearded Keltir -->
-		<npc id="20544" count="2" respawnTime="25sec" /> <!-- Elder Keltir -->
-		<npc id="20120" count="3" respawnTime="25sec" /> <!-- Wolf -->
+		<npc id="20481" count="8" respawnTime="3sec" /> <!-- Bearded Keltir -->
+		<npc id="20544" count="8" respawnTime="3sec" /> <!-- Elder Keltir -->
+		<npc id="20120" count="10" respawnTime="3sec" /> <!-- Wolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -83,9 +83,9 @@
 				<node x="-83339" y="238724" />
 			</territory>
 		</territories>
-		<npc id="20432" count="2" respawnTime="25sec" /> <!-- Elpy -->
-		<npc id="20481" count="2" respawnTime="25sec" /> <!-- Bearded Keltir -->
-		<npc id="20544" count="3" respawnTime="25sec" /> <!-- Elder Keltir -->
+		<npc id="20432" count="6" respawnTime="3sec" /> <!-- Elpy -->
+		<npc id="20481" count="8" respawnTime="3sec" /> <!-- Bearded Keltir -->
+		<npc id="20544" count="10" respawnTime="3sec" /> <!-- Elder Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -96,8 +96,8 @@
 				<node x="-87463" y="238775" />
 			</territory>
 		</territories>
-		<npc id="20544" count="3" respawnTime="25sec" /> <!-- Elder Keltir -->
-		<npc id="20120" count="4" respawnTime="25sec" /> <!-- Wolf -->
+		<npc id="20544" count="10" respawnTime="3sec" /> <!-- Elder Keltir -->
+		<npc id="20120" count="15" respawnTime="3sec" /> <!-- Wolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -108,9 +108,9 @@
 				<node x="-89542" y="242525" />
 			</territory>
 		</territories>
-		<npc id="20481" count="2" respawnTime="25sec" /> <!-- Bearded Keltir -->
-		<npc id="20544" count="2" respawnTime="25sec" /> <!-- Elder Keltir -->
-		<npc id="20120" count="2" respawnTime="25sec" /> <!-- Wolf -->
+		<npc id="20481" count="8" respawnTime="3sec" /> <!-- Bearded Keltir -->
+		<npc id="20544" count="8" respawnTime="3sec" /> <!-- Elder Keltir -->
+		<npc id="20120" count="8" respawnTime="3sec" /> <!-- Wolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -121,9 +121,9 @@
 				<node x="-91722" y="242405" />
 			</territory>
 		</territories>
-		<npc id="20481" count="2" respawnTime="25sec" /> <!-- Bearded Keltir -->
-		<npc id="20544" count="3" respawnTime="25sec" /> <!-- Elder Keltir -->
-		<npc id="20120" count="3" respawnTime="25sec" /> <!-- Wolf -->
+		<npc id="20481" count="8" respawnTime="3sec" /> <!-- Bearded Keltir -->
+		<npc id="20544" count="10" respawnTime="3sec" /> <!-- Elder Keltir -->
+		<npc id="20120" count="10" respawnTime="3sec" /> <!-- Wolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -134,8 +134,8 @@
 				<node x="-93848" y="245302" />
 			</territory>
 		</territories>
-		<npc id="20544" count="3" respawnTime="25sec" /> <!-- Elder Keltir -->
-		<npc id="20120" count="4" respawnTime="25sec" /> <!-- Wolf -->
+		<npc id="20544" count="10" respawnTime="3sec" /> <!-- Elder Keltir -->
+		<npc id="20120" count="15" respawnTime="3sec" /> <!-- Wolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -146,9 +146,9 @@
 				<node x="-95944" y="245024" />
 			</territory>
 		</territories>
-		<npc id="20120" count="2" respawnTime="25sec" /> <!-- Wolf -->
-		<npc id="20442" count="3" respawnTime="25sec" /> <!-- Elder Wolf -->
-		<npc id="20130" count="3" respawnTime="25sec" /> <!-- Orc -->
+		<npc id="20120" count="8" respawnTime="3sec" /> <!-- Wolf -->
+		<npc id="20442" count="10" respawnTime="3sec" /> <!-- Elder Wolf -->
+		<npc id="20130" count="8" respawnTime="3sec" /> <!-- Orc -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -159,10 +159,10 @@
 				<node x="-98187" y="243765" />
 			</territory>
 		</territories>
-		<npc id="20120" count="2" respawnTime="25sec" /> <!-- Wolf -->
-		<npc id="20442" count="3" respawnTime="25sec" /> <!-- Elder Wolf -->
-		<npc id="20130" count="2" respawnTime="25sec" /> <!-- Orc -->
-		<npc id="20131" count="3" respawnTime="25sec" /> <!-- Orc Grunt -->
+		<npc id="20120" count="8" respawnTime="3sec" /> <!-- Wolf -->
+		<npc id="20442" count="10" respawnTime="3sec" /> <!-- Elder Wolf -->
+		<npc id="20130" count="6" respawnTime="3sec" /> <!-- Orc -->
+		<npc id="20131" count="8" respawnTime="3sec" /> <!-- Orc Soldier -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -173,9 +173,9 @@
 				<node x="-94873" y="241267" />
 			</territory>
 		</territories>
-		<npc id="20120" count="3" respawnTime="25sec" /> <!-- Wolf -->
-		<npc id="20442" count="3" respawnTime="25sec" /> <!-- Elder Wolf -->
-		<npc id="20130" count="4" respawnTime="25sec" /> <!-- Orc -->
+		<npc id="20120" count="10" respawnTime="3sec" /> <!-- Wolf -->
+		<npc id="20442" count="10" respawnTime="3sec" /> <!-- Elder Wolf -->
+		<npc id="20130" count="12" respawnTime="3sec" /> <!-- Orc -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -186,10 +186,10 @@
 				<node x="-98002" y="241038" />
 			</territory>
 		</territories>
-		<npc id="20120" count="2" respawnTime="25sec" /> <!-- Wolf -->
-		<npc id="20442" count="3" respawnTime="25sec" /> <!-- Elder Wolf -->
-		<npc id="20130" count="3" respawnTime="25sec" /> <!-- Orc -->
-		<npc id="20131" count="2" respawnTime="25sec" /> <!-- Orc Grunt -->
+		<npc id="20120" count="8" respawnTime="3sec" /> <!-- Wolf -->
+		<npc id="20442" count="10" respawnTime="3sec" /> <!-- Elder Wolf -->
+		<npc id="20130" count="8" respawnTime="3sec" /> <!-- Orc -->
+		<npc id="20131" count="6" respawnTime="3sec" /> <!-- Orc Soldier -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -200,8 +200,8 @@
 				<node x="-96849" y="237616" />
 			</territory>
 		</territories>
-		<npc id="20130" count="2" respawnTime="25sec" /> <!-- Orc -->
-		<npc id="20131" count="2" respawnTime="25sec" /> <!-- Orc Grunt -->
+		<npc id="20130" count="6" respawnTime="3sec" /> <!-- Orc -->
+		<npc id="20131" count="6" respawnTime="3sec" /> <!-- Orc Soldier -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -212,8 +212,8 @@
 				<node x="-90950" y="238048" />
 			</territory>
 		</territories>
-		<npc id="20120" count="3" respawnTime="25sec" /> <!-- Wolf -->
-		<npc id="20442" count="4" respawnTime="25sec" /> <!-- Elder Wolf -->
+		<npc id="20120" count="10" respawnTime="3sec" /> <!-- Wolf -->
+		<npc id="20442" count="15" respawnTime="3sec" /> <!-- Elder Wolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -224,9 +224,9 @@
 				<node x="-94394" y="235274" />
 			</territory>
 		</territories>
-		<npc id="20120" count="2" respawnTime="25sec" /> <!-- Wolf -->
-		<npc id="20442" count="2" respawnTime="25sec" /> <!-- Elder Wolf -->
-		<npc id="20130" count="2" respawnTime="25sec" /> <!-- Orc -->
+		<npc id="20120" count="8" respawnTime="3sec" /> <!-- Wolf -->
+		<npc id="20442" count="8" respawnTime="3sec" /> <!-- Elder Wolf -->
+		<npc id="20130" count="6" respawnTime="3sec" /> <!-- Orc -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -238,7 +238,7 @@
 				<node x="-93850" y="245413" />
 			</territory>
 		</territories>
-		<npc id="20121" count="5" respawnTime="25sec" /> <!-- Giant Toad -->
+		<npc id="20121" count="14" respawnTime="3sec" /> <!-- Giant Toad -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -249,7 +249,7 @@
 				<node x="-96643" y="246176" />
 			</territory>
 		</territories>
-		<npc id="20121" count="4" respawnTime="25sec" /> <!-- Giant Toad -->
+		<npc id="20121" count="12" respawnTime="3sec" /> <!-- Giant Toad -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -260,7 +260,7 @@
 				<node x="-98263" y="245623" />
 			</territory>
 		</territories>
-		<npc id="20121" count="4" respawnTime="25sec" /> <!-- Giant Toad -->
+		<npc id="20121" count="12" respawnTime="3sec" /> <!-- Giant Toad -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -271,7 +271,7 @@
 				<node x="-98176" y="248122" />
 			</territory>
 		</territories>
-		<npc id="20121" count="4" respawnTime="25sec" /> <!-- Giant Toad -->
+		<npc id="20121" count="12" respawnTime="3sec" /> <!-- Giant Toad -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -282,8 +282,8 @@
 				<node x="-92021" y="254827" />
 			</territory>
 		</territories>
-		<npc id="20131" count="2" respawnTime="20sec" /> <!-- Orc Grunt -->
-		<npc id="20326" count="2" respawnTime="20sec" /> <!-- Goblin Scout -->
+		<npc id="20131" count="6" respawnTime="3sec" /> <!-- Orc Soldier -->
+		<npc id="20326" count="6" respawnTime="3sec" /> <!-- Goblin Scout -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -294,8 +294,8 @@
 				<node x="-93042" y="251920" />
 			</territory>
 		</territories>
-		<npc id="20131" count="2" respawnTime="20sec" /> <!-- Orc Grunt -->
-		<npc id="20326" count="3" respawnTime="20sec" /> <!-- Goblin Scout -->
+		<npc id="20131" count="6" respawnTime="3sec" /> <!-- Orc Soldier -->
+		<npc id="20326" count="8" respawnTime="3sec" /> <!-- Goblin Scout -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -307,8 +307,8 @@
 				<node x="-94965" y="252334" />
 			</territory>
 		</territories>
-		<npc id="20006" count="1" respawnTime="20sec" /> <!-- Orc Archer -->
-		<npc id="20326" count="2" respawnTime="20sec" /> <!-- Goblin Scout -->
+		<npc id="20006" count="2" respawnTime="3sec" /> <!-- Orc Archer -->
+		<npc id="20326" count="6" respawnTime="3sec" /> <!-- Goblin Scout -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -320,9 +320,9 @@
 				<node x="-94949" y="249330" />
 			</territory>
 		</territories>
-		<npc id="20131" count="2" respawnTime="20sec" /> <!-- Orc Grunt -->
-		<npc id="20006" count="1" respawnTime="20sec" /> <!-- Orc Archer -->
-		<npc id="20326" count="2" respawnTime="20sec" /> <!-- Goblin Scout -->
+		<npc id="20131" count="6" respawnTime="3sec" /> <!-- Orc Soldier -->
+		<npc id="20006" count="2" respawnTime="3sec" /> <!-- Orc Archer -->
+		<npc id="20326" count="6" respawnTime="3sec" /> <!-- Goblin Scout -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -333,9 +333,9 @@
 				<node x="-98209" y="252352" />
 			</territory>
 		</territories>
-		<npc id="20006" count="2" respawnTime="20sec" /> <!-- Orc Archer -->
-		<npc id="20326" count="1" respawnTime="20sec" /> <!-- Goblin Scout -->
-		<npc id="20093" count="2" respawnTime="20sec" /> <!-- Orc Fighter -->
+		<npc id="20006" count="6" respawnTime="3sec" /> <!-- Orc Archer -->
+		<npc id="20326" count="2" respawnTime="3sec" /> <!-- Goblin Scout -->
+		<npc id="20093" count="6" respawnTime="3sec" /> <!-- Orc Warrior -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -347,10 +347,10 @@
 				<node x="-96106" y="248712" />
 			</territory>
 		</territories>
-		<npc id="20326" count="2" respawnTime="20sec" /> <!-- Goblin Scout -->
-		<npc id="20132" count="2" respawnTime="20sec" /> <!-- Werewolf -->
-		<npc id="20132" count="2" respawnTime="20sec" /> <!-- Werewolf -->
-		<npc id="20093" count="3" respawnTime="20sec" /> <!-- Orc Fighter -->
+		<npc id="20326" count="6" respawnTime="3sec" /> <!-- Goblin Scout -->
+		<npc id="20132" count="6" respawnTime="3sec" /> <!-- Werewolf -->
+		<npc id="20132" count="6" respawnTime="3sec" /> <!-- Werewolf -->
+		<npc id="20093" count="8" respawnTime="3sec" /> <!-- Orc Warrior -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -361,11 +361,11 @@
 				<node x="-98218" y="230359" />
 			</territory>
 		</territories>
-		<npc id="20131" count="3" respawnTime="20sec" /> <!-- Orc Grunt -->
-		<npc id="20006" count="2" respawnTime="20sec" /> <!-- Orc Archer -->
-		<npc id="20326" count="3" respawnTime="20sec" /> <!-- Goblin Scout -->
-		<npc id="20132" count="3" respawnTime="20sec" /> <!-- Werewolf -->
-		<npc id="20132" count="3" respawnTime="20sec" /> <!-- Werewolf -->
+		<npc id="20131" count="8" respawnTime="3sec" /> <!-- Orc Soldier -->
+		<npc id="20006" count="6" respawnTime="3sec" /> <!-- Orc Archer -->
+		<npc id="20326" count="8" respawnTime="3sec" /> <!-- Goblin Scout -->
+		<npc id="20132" count="8" respawnTime="3sec" /> <!-- Werewolf -->
+		<npc id="20132" count="8" respawnTime="3sec" /> <!-- Werewolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -376,9 +376,9 @@
 				<node x="-108902" y="228236" />
 			</territory>
 		</territories>
-		<npc id="20098" count="8" respawnTime="20sec" /> <!-- Orc Fighter Leader -->
-		<npc id="20342" count="8" respawnTime="20sec" /> <!-- Werewolf Chieftain -->
-		<npc id="20016" count="4" respawnTime="20sec" /> <!-- Stone Golem -->
+		<npc id="20098" count="16" respawnTime="3sec" /> <!-- Orc Captain -->
+		<npc id="20342" count="16" respawnTime="3sec" /> <!-- Werewolf Chieftain -->
+		<npc id="20016" count="10" respawnTime="3sec" /> <!-- Stone Golem -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -389,8 +389,8 @@
 				<node x="-105570" y="222170" />
 			</territory>
 		</territories>
-		<npc id="20342" count="9" respawnTime="20sec" /> <!-- Werewolf Chieftain -->
-		<npc id="20016" count="2" respawnTime="20sec" /> <!-- Stone Golem -->
+		<npc id="20342" count="20" respawnTime="3sec" /> <!-- Werewolf Chieftain -->
+		<npc id="20016" count="6" respawnTime="3sec" /> <!-- Stone Golem -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -402,8 +402,8 @@
 				<node x="-101820" y="212285" />
 			</territory>
 		</territories>
-		<npc id="20016" count="7" respawnTime="20sec" /> <!-- Stone Golem -->
-		<npc id="20101" count="5" respawnTime="20sec" /> <!-- Crasher -->
+		<npc id="20016" count="18" respawnTime="3sec" /> <!-- Stone Golem -->
+		<npc id="20101" count="12" respawnTime="3sec" /> <!-- Crasher -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -414,8 +414,8 @@
 				<node x="-106813" y="215321" />
 			</territory>
 		</territories>
-		<npc id="20016" count="4" respawnTime="20sec" /> <!-- Stone Golem -->
-		<npc id="20101" count="3" respawnTime="20sec" /> <!-- Crasher -->
+		<npc id="20016" count="10" respawnTime="3sec" /> <!-- Stone Golem -->
+		<npc id="20101" count="8" respawnTime="3sec" /> <!-- Crasher -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -427,8 +427,8 @@
 				<node x="-109339" y="215079" />
 			</territory>
 		</territories>
-		<npc id="20101" count="4" respawnTime="20sec" /> <!-- Crasher -->
-		<npc id="20103" count="3" respawnTime="20sec" /> <!-- Giant Spider -->
+		<npc id="20101" count="10" respawnTime="3sec" /> <!-- Crasher -->
+		<npc id="20103" count="10" respawnTime="3sec" /> <!-- Giant Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -439,8 +439,8 @@
 				<node x="-114182" y="217830" />
 			</territory>
 		</territories>
-		<npc id="20101" count="4" respawnTime="20sec" /> <!-- Crasher -->
-		<npc id="20103" count="4" respawnTime="20sec" /> <!-- Giant Spider -->
+		<npc id="20101" count="10" respawnTime="3sec" /> <!-- Crasher -->
+		<npc id="20103" count="10" respawnTime="3sec" /> <!-- Giant Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -451,8 +451,8 @@
 				<node x="-116931" y="221387" />
 			</territory>
 		</territories>
-		<npc id="20101" count="3" respawnTime="20sec" /> <!-- Crasher -->
-		<npc id="20103" count="3" respawnTime="20sec" /> <!-- Giant Spider -->
+		<npc id="20101" count="8" respawnTime="3sec" /> <!-- Crasher -->
+		<npc id="20103" count="10" respawnTime="3sec" /> <!-- Giant Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -463,8 +463,8 @@
 				<node x="-118537" y="225708" />
 			</territory>
 		</territories>
-		<npc id="20103" count="4" respawnTime="20sec" /> <!-- Giant Spider -->
-		<npc id="20106" count="3" respawnTime="20sec" /> <!-- Talon Spider -->
+		<npc id="20103" count="10" respawnTime="3sec" /> <!-- Giant Spider -->
+		<npc id="20106" count="8" respawnTime="3sec" /> <!-- Giant Fang Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -475,9 +475,9 @@
 				<node x="-119616" y="229082" />
 			</territory>
 		</territories>
-		<npc id="20101" count="2" respawnTime="20sec" /> <!-- Crasher -->
-		<npc id="20103" count="3" respawnTime="20sec" /> <!-- Giant Spider -->
-		<npc id="20106" count="3" respawnTime="20sec" /> <!-- Talon Spider -->
+		<npc id="20101" count="4" respawnTime="3sec" /> <!-- Crasher -->
+		<npc id="20103" count="10" respawnTime="3sec" /> <!-- Giant Spider -->
+		<npc id="20106" count="10" respawnTime="3sec" /> <!-- Giant Fang Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -488,8 +488,8 @@
 				<node x="-106603" y="225203" />
 			</territory>
 		</territories>
-		<npc id="20101" count="3" respawnTime="20sec" /> <!-- Crasher -->
-		<npc id="20103" count="1" respawnTime="20sec" /> <!-- Giant Spider -->
+		<npc id="20101" count="8" respawnTime="3sec" /> <!-- Crasher -->
+		<npc id="20103" count="3" respawnTime="3sec" /> <!-- Giant Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -500,8 +500,8 @@
 				<node x="-105068" y="227850" />
 			</territory>
 		</territories>
-		<npc id="20016" count="2" respawnTime="20sec" /> <!-- Stone Golem -->
-		<npc id="20101" count="2" respawnTime="20sec" /> <!-- Crasher -->
+		<npc id="20016" count="4" respawnTime="3sec" /> <!-- Stone Golem -->
+		<npc id="20101" count="4" respawnTime="3sec" /> <!-- Crasher -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -513,9 +513,9 @@
 				<node x="-102169" y="253508" />
 			</territory>
 		</territories>
-		<npc id="20326" count="3" respawnTime="20sec" /> <!-- Goblin Scout -->
-		<npc id="20093" count="4" respawnTime="20sec" /> <!-- Orc Fighter -->
-		<npc id="20096" count="4" respawnTime="20sec" /> <!-- Orc Lieutenant -->
+		<npc id="20326" count="8" respawnTime="3sec" /> <!-- Goblin Scout -->
+		<npc id="20093" count="12" respawnTime="3sec" /> <!-- Orc Warrior -->
+		<npc id="20096" count="12" respawnTime="3sec" /> <!-- Orc Lieutenant -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -527,9 +527,9 @@
 				<node x="-104951" y="248324" />
 			</territory>
 		</territories>
-		<npc id="20093" count="2" respawnTime="20sec" /> <!-- Orc Fighter -->
-		<npc id="20096" count="4" respawnTime="20sec" /> <!-- Orc Lieutenant -->
-		<npc id="20098" count="3" respawnTime="20sec" /> <!-- Orc Fighter Leader -->
+		<npc id="20093" count="6" respawnTime="3sec" /> <!-- Orc Warrior -->
+		<npc id="20096" count="12" respawnTime="3sec" /> <!-- Orc Lieutenant -->
+		<npc id="20098" count="8" respawnTime="3sec" /> <!-- Orc Captain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -541,10 +541,10 @@
 				<node x="-102964" y="248193" />
 			</territory>
 		</territories>
-		<npc id="20006" count="3" respawnTime="20sec" /> <!-- Orc Archer -->
-		<npc id="20132" count="3" respawnTime="20sec" /> <!-- Werewolf -->
-		<npc id="20132" count="3" respawnTime="20sec" /> <!-- Werewolf -->
-		<npc id="20093" count="3" respawnTime="20sec" /> <!-- Orc Fighter -->
+		<npc id="20006" count="8" respawnTime="3sec" /> <!-- Orc Archer -->
+		<npc id="20132" count="8" respawnTime="3sec" /> <!-- Werewolf -->
+		<npc id="20132" count="8" respawnTime="3sec" /> <!-- Werewolf -->
+		<npc id="20093" count="8" respawnTime="3sec" /> <!-- Orc Warrior -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -556,8 +556,8 @@
 				<node x="-103475" y="244184" />
 			</territory>
 		</territories>
-		<npc id="20093" count="3" respawnTime="20sec" /> <!-- Orc Fighter -->
-		<npc id="20096" count="3" respawnTime="20sec" /> <!-- Orc Lieutenant -->
+		<npc id="20093" count="8" respawnTime="3sec" /> <!-- Orc Warrior -->
+		<npc id="20096" count="8" respawnTime="3sec" /> <!-- Orc Lieutenant -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -568,8 +568,8 @@
 				<node x="-111485" y="252780" />
 			</territory>
 		</territories>
-		<npc id="20096" count="4" respawnTime="20sec" /> <!-- Orc Lieutenant -->
-		<npc id="20098" count="5" respawnTime="20sec" /> <!-- Orc Fighter Leader -->
+		<npc id="20096" count="12" respawnTime="3sec" /> <!-- Orc Lieutenant -->
+		<npc id="20098" count="14" respawnTime="3sec" /> <!-- Orc Captain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -580,8 +580,8 @@
 				<node x="-107514" y="244905" />
 			</territory>
 		</territories>
-		<npc id="20096" count="5" respawnTime="20sec" /> <!-- Orc Lieutenant -->
-		<npc id="20098" count="3" respawnTime="20sec" /> <!-- Orc Fighter Leader -->
+		<npc id="20096" count="14" respawnTime="3sec" /> <!-- Orc Lieutenant -->
+		<npc id="20098" count="8" respawnTime="3sec" /> <!-- Orc Captain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -592,10 +592,10 @@
 				<node x="-103207" y="238139" />
 			</territory>
 		</territories>
-		<npc id="20326" count="2" respawnTime="20sec" /> <!-- Goblin Scout -->
-		<npc id="20132" count="5" respawnTime="20sec" /> <!-- Werewolf -->
-		<npc id="20132" count="5" respawnTime="20sec" /> <!-- Werewolf -->
-		<npc id="20343" count="4" respawnTime="20sec" /> <!-- Werewolf Hunter -->
+		<npc id="20326" count="6" respawnTime="3sec" /> <!-- Goblin Scout -->
+		<npc id="20132" count="12" respawnTime="3sec" /> <!-- Werewolf -->
+		<npc id="20132" count="12" respawnTime="3sec" /> <!-- Werewolf -->
+		<npc id="20343" count="8" respawnTime="3sec" /> <!-- Werewolf Hunter -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -606,10 +606,10 @@
 				<node x="-106463" y="236356" />
 			</territory>
 		</territories>
-		<npc id="20132" count="3" respawnTime="20sec" /> <!-- Werewolf -->
-		<npc id="20132" count="3" respawnTime="20sec" /> <!-- Werewolf -->
-		<npc id="20343" count="3" respawnTime="20sec" /> <!-- Werewolf Hunter -->
-		<npc id="20342" count="3" respawnTime="20sec" /> <!-- Werewolf Chieftain -->
+		<npc id="20132" count="8" respawnTime="3sec" /> <!-- Werewolf -->
+		<npc id="20132" count="8" respawnTime="3sec" /> <!-- Werewolf -->
+		<npc id="20343" count="8" respawnTime="3sec" /> <!-- Werewolf Hunter -->
+		<npc id="20342" count="8" respawnTime="3sec" /> <!-- Werewolf Chieftain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -620,8 +620,8 @@
 				<node x="-99895" y="233301" />
 			</territory>
 		</territories>
-		<npc id="20132" count="3" respawnTime="20sec" /> <!-- Werewolf -->
-		<npc id="20132" count="3" respawnTime="20sec" /> <!-- Werewolf -->
+		<npc id="20132" count="8" respawnTime="3sec" /> <!-- Werewolf -->
+		<npc id="20132" count="8" respawnTime="3sec" /> <!-- Werewolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -633,8 +633,8 @@
 				<node x="-101247" y="233524" />
 			</territory>
 		</territories>
-		<npc id="20343" count="5" respawnTime="20sec" /> <!-- Werewolf Hunter -->
-		<npc id="20342" count="5" respawnTime="20sec" /> <!-- Werewolf Chieftain -->
+		<npc id="20343" count="10" respawnTime="3sec" /> <!-- Werewolf Hunter -->
+		<npc id="20342" count="10" respawnTime="3sec" /> <!-- Werewolf Chieftain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -645,9 +645,9 @@
 				<node x="-106302" y="231263" />
 			</territory>
 		</territories>
-		<npc id="20343" count="2" respawnTime="20sec" /> <!-- Werewolf Hunter -->
-		<npc id="20342" count="3" respawnTime="20sec" /> <!-- Werewolf Chieftain -->
-		<npc id="20016" count="4" respawnTime="20sec" /> <!-- Stone Golem -->
+		<npc id="20343" count="6" respawnTime="3sec" /> <!-- Werewolf Hunter -->
+		<npc id="20342" count="8" respawnTime="3sec" /> <!-- Werewolf Chieftain -->
+		<npc id="20016" count="12" respawnTime="3sec" /> <!-- Stone Golem -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -659,9 +659,9 @@
 				<node x="-100993" y="229477" />
 			</territory>
 		</territories>
-		<npc id="20343" count="2" respawnTime="20sec" /> <!-- Werewolf Hunter -->
-		<npc id="20342" count="4" respawnTime="20sec" /> <!-- Werewolf Chieftain -->
-		<npc id="20016" count="2" respawnTime="20sec" /> <!-- Stone Golem -->
+		<npc id="20343" count="6" respawnTime="3sec" /> <!-- Werewolf Hunter -->
+		<npc id="20342" count="8" respawnTime="3sec" /> <!-- Werewolf Chieftain -->
+		<npc id="20016" count="6" respawnTime="3sec" /> <!-- Stone Golem -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -672,8 +672,8 @@
 				<node x="-107961" y="229497" />
 			</territory>
 		</territories>
-		<npc id="20342" count="3" respawnTime="20sec" /> <!-- Werewolf Chieftain -->
-		<npc id="20016" count="2" respawnTime="20sec" /> <!-- Stone Golem -->
+		<npc id="20342" count="8" respawnTime="3sec" /> <!-- Werewolf Chieftain -->
+		<npc id="20016" count="6" respawnTime="3sec" /> <!-- Stone Golem -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -684,8 +684,8 @@
 				<node x="-117323" y="247602" />
 			</territory>
 		</territories>
-		<npc id="20106" count="4" respawnTime="20sec" /> <!-- Talon Spider -->
-		<npc id="20108" count="6" respawnTime="20sec" /> <!-- Blade Spider -->
+		<npc id="20106" count="10" respawnTime="3sec" /> <!-- Giant Fang Spider -->
+		<npc id="20108" count="15" respawnTime="3sec" /> <!-- Giant Blade Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -697,9 +697,9 @@
 				<node x="-115772" y="242891" />
 			</territory>
 		</territories>
-		<npc id="20101" count="5" respawnTime="20sec" /> <!-- Crasher -->
-		<npc id="20106" count="3" respawnTime="20sec" /> <!-- Talon Spider -->
-		<npc id="20108" count="3" respawnTime="20sec" /> <!-- Blade Spider -->
+		<npc id="20101" count="12" respawnTime="3sec" /> <!-- Crasher -->
+		<npc id="20106" count="10" respawnTime="3sec" /> <!-- Giant Fang Spider -->
+		<npc id="20108" count="10" respawnTime="3sec" /> <!-- Giant Blade Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -710,8 +710,8 @@
 				<node x="-119941" y="237599" />
 			</territory>
 		</territories>
-		<npc id="20106" count="5" respawnTime="20sec" /> <!-- Talon Spider -->
-		<npc id="20108" count="5" respawnTime="20sec" /> <!-- Blade Spider -->
+		<npc id="20106" count="15" respawnTime="3sec" /> <!-- Giant Fang Spider -->
+		<npc id="20108" count="15" respawnTime="3sec" /> <!-- Giant Blade Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -722,9 +722,9 @@
 				<node x="-120271" y="232816" />
 			</territory>
 		</territories>
-		<npc id="20101" count="2" respawnTime="20sec" /> <!-- Crasher -->
-		<npc id="20106" count="3" respawnTime="20sec" /> <!-- Talon Spider -->
-		<npc id="20108" count="2" respawnTime="20sec" /> <!-- Blade Spider -->
+		<npc id="20101" count="6" respawnTime="3sec" /> <!-- Crasher -->
+		<npc id="20106" count="10" respawnTime="3sec" /> <!-- Giant Fang Spider -->
+		<npc id="20108" count="8" respawnTime="3sec" /> <!-- Giant Blade Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -735,7 +735,7 @@
 				<node x="-119579" y="229487" />
 			</territory>
 		</territories>
-		<npc id="20103" count="2" respawnTime="20sec" /> <!-- Giant Spider -->
-		<npc id="20106" count="3" respawnTime="20sec" /> <!-- Talon Spider -->
+		<npc id="20103" count="5" respawnTime="3sec" /> <!-- Giant Spider -->
+		<npc id="20106" count="10" respawnTime="3sec" /> <!-- Giant Fang Spider -->
 	</spawn>
 </list>

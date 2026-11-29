@@ -79,7 +79,7 @@ impl MacroType {
 pub struct Shortcut {
     /// Slot 0-11 within the page.
     pub slot: i32,
-    /// Page 0-9 in the UI (handlers accept 0-19, like Java).
+    /// Page 0-9 in the UI; handlers accept 0-25 (22-24 are the auto-play pages).
     pub page: i32,
     pub kind: ShortcutType,
     /// Item *object id* / skill id / action id / macro id.
@@ -91,6 +91,9 @@ pub struct Shortcut {
     /// -1 ungrouped; runtime ITEM registration copies the item template's
     /// `shared_reuse_group` (never set in this dist's XMLs, so 0).
     pub shared_reuse_group: i32,
+    /// `isAutoUse()` — the slot is switched on for auto use. Never stored in
+    /// the shortcut row; `AUTO_USE_SHORTCUTS` remembers the positions.
+    pub auto_use: bool,
 }
 
 impl Shortcut {
@@ -172,6 +175,16 @@ impl Shortcuts {
         self.0
             .values()
             .filter(|sc| sc.kind == ShortcutType::Macro && sc.id == macro_id)
+            .map(|sc| (sc.slot, sc.page))
+            .collect()
+    }
+
+    /// The panel slots holding a given recipe — `Player.unregisterRecipeList`'s
+    /// cascade scan.
+    pub fn slots_of_recipe(&self, recipe_id: i32) -> Vec<(i32, i32)> {
+        self.0
+            .values()
+            .filter(|sc| sc.kind == ShortcutType::Recipe && sc.id == recipe_id)
             .map(|sc| (sc.slot, sc.page))
             .collect()
     }
@@ -411,6 +424,7 @@ mod tests {
             level: 0,
             character_type: 1,
             shared_reuse_group: -1,
+            auto_use: false,
         };
         shortcuts.put(sc);
         assert_eq!(sc.client_slot(), 27);

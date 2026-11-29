@@ -139,26 +139,39 @@ pub(crate) fn open_deposit_window(world: &mut World, client_id: u32) {
         return;
     };
     let tgt = target(world, player_oid);
-    let wh_size = container_ref(world, player_oid, tgt)
-        .map(|c| c.items().len())
-        .unwrap_or(0) as i32;
     let Some(inv) = world.objects.get_component::<Inventory>(&player_oid) else {
         return;
     };
-    // Depositable = not equipped (Java `getAvailableItems`).
+    // Depositable = not equipped and not pinned by the inventory block (Java
+    // `getAvailableItems`).
     let items: Vec<(
         &ItemInstance,
         &crate::data::item_data::template::ItemTemplate,
     )> = inv
         .unequipped_with_templates(&world.data.item_data)
+        .filter(|(it, _)| {
+            inv.can_manipulate_with_item_id(it.item_id)
+                && crate::game_loop::helpers::item_available_extras(
+                    world,
+                    player_oid,
+                    it.object_id,
+                    it.item_id,
+                    wh_type(tgt) != sp::WH_TYPE_CLAN,
+                )
+        })
         .collect();
-    let packet = sp::warehouse_deposit_list(
-        wh_type(tgt),
-        inventory::adena(world, player_oid),
-        wh_size,
-        &items,
-    );
-    send_to_client(world, client_id, packet);
+    // Essence's header currency: the L-Coin count for a clan (or castle)
+    // warehouse, adena for the personal one.
+    let currency = if wh_type(tgt) == sp::WH_TYPE_CLAN {
+        inventory::count_of(world, player_oid, crate::data::item_data::LCOIN_ID)
+    } else {
+        inventory::adena(world, player_oid)
+    };
+    let packets = [1, 2]
+        .map(|send_type| sp::warehouse_deposit_list(send_type, wh_type(tgt), currency, &items));
+    for packet in packets {
+        send_to_client(world, client_id, packet);
+    }
 }
 
 /// `WithdrawP`/`WithdrawC`/`package_withdraw` — show the withdraw window (the
@@ -189,13 +202,13 @@ pub(crate) fn open_withdraw_window(world: &mut World, client_id: u32) {
         .iter()
         .filter_map(|it| world.data.item_data.get(it.item_id).map(|t| (it, t)))
         .collect();
-    let packet = sp::warehouse_withdrawal_list(
-        wh_type(tgt),
-        inventory::adena(world, player_oid),
-        inv_size,
-        &items,
-    );
-    send_to_client(world, client_id, packet);
+    let adena = inventory::adena(world, player_oid);
+    let packets = [1, 2].map(|send_type| {
+        sp::warehouse_withdrawal_list(send_type, wh_type(tgt), adena, inv_size, &items)
+    });
+    for packet in packets {
+        send_to_client(world, client_id, packet);
+    }
 }
 
 /// `Freight` bypass (`package_withdraw`): set the active warehouse to the
@@ -219,12 +232,20 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player_oid) = player_of(world, client_id) else {
         return;
     };
-    // Java `player.hasItemRequest()` — depositing while an enchant window is
-    // open is the classic scroll-duplication exploit and punishes.
-    if world
-        .objects
-        .has_component::<crate::model::components::commerce::EnchantRequest>(&player_oid)
+    // `!isPrivate && !allowTransaction`: the clan and freight warehouses.
+    if !matches!(target(world, player_oid), WhTarget::Private)
+        && !crate::game_loop::helpers::allow_transaction(world, player_oid)
     {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            player_oid,
+            "Transactions are disabled for your Access Level.",
+        );
+        return;
+    }
+    // Java `player.hasItemRequest()` — depositing while an item window is
+    // open is the classic scroll-duplication exploit and punishes.
+    if crate::game_loop::helpers::has_item_request(world, player_oid) {
         crate::game_loop::moderation::punishment::illegal_action(
             world,
             player_oid,
@@ -232,19 +253,45 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
+    // "Alt game - Karma punishment."
+    if !world.cfg.character.alt_karma_player_can_use_warehouse
+        && world
+            .objects
+            .get_component::<Player>(&player_oid)
+            .is_some_and(|p| p.reputation < 0)
+    {
+        return;
+    }
+    // Essence's fee: 30 adena per line into the personal warehouse, 100
+    // L-Coin per line into any other (Java's `isPrivate` is "a
+    // `PlayerWarehouse`"). Currency moving in the deposit itself does not
+    // count towards paying it.
+    let tgt = target(world, player_oid);
+    let is_private = tgt == WhTarget::Private;
+    let (fee, currency) = if is_private {
+        (pkt.items.len() as i64 * 30, ADENA_ID)
+    } else {
+        (
+            pkt.items.len() as i64 * 100,
+            crate::data::item_data::LCOIN_ID,
+        )
+    };
+    let mut current_currency = inventory::count_of(world, player_oid, currency);
     // Java's "Item Max Limit Check": count the slots this deposit needs — one
     // per unit for a non-stackable, one for a stackable the warehouse doesn't
     // hold yet — against the active container's cap, refusing the whole list
     // with SM 1036.
     {
-        let tgt = target(world, player_oid);
         let limit = warehouse_limit(world, player_oid, tgt);
         let mut slots: i64 = 0;
         for &(obj_id, count) in &pkt.items {
+            // `checkItemManipulation`: a line naming no item, or more than the
+            // stack holds, refuses the whole request before any fee is taken.
             let Some((item_id, stackable)) = world
                 .objects
                 .get_component::<Inventory>(&player_oid)
                 .and_then(|inv| inv.by_object_id(obj_id))
+                .filter(|i| count >= 1 && count <= i.count)
                 .and_then(|i| {
                     world
                         .data
@@ -253,8 +300,11 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
                         .map(|t| (i.item_id, t.is_stackable))
                 })
             else {
-                continue;
+                return;
             };
+            if item_id == currency {
+                current_currency -= count;
+            }
             if !stackable {
                 slots += count.max(1);
             } else if container_ref(world, player_oid, tgt)
@@ -275,6 +325,27 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
             );
             return;
         }
+    }
+    if current_currency < fee
+        || !inventory::destroy_item_by_item_id(world, client_id, player_oid, currency, fee, false)
+    {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            if is_private {
+                sp::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA
+            } else {
+                sp::sm_ids::NOT_ENOUGH_L2_COINS
+            },
+        );
+        return;
+    }
+    // "Get current tradelist if any" — after the fee, as Java has it.
+    if world
+        .objects
+        .has_component::<crate::model::components::commerce::Trade>(&player_oid)
+    {
+        return;
     }
     let mut moved = false;
     for (obj_id, count) in pkt.items {
@@ -329,9 +400,61 @@ pub(crate) fn handle_withdraw(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player_oid) = player_of(world, client_id) else {
         return;
     };
+    let tgt = target(world, player_oid);
+    if !matches!(tgt, WhTarget::Private)
+        && !crate::game_loop::helpers::allow_transaction(world, player_oid)
+    {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            player_oid,
+            "Transactions are disabled for your Access Level.",
+        );
+        return;
+    }
+    // "Alt game - Karma punishment."
+    if !world.cfg.character.alt_karma_player_can_use_warehouse
+        && world
+            .objects
+            .get_component::<Player>(&player_oid)
+            .is_some_and(|p| p.reputation < 0)
+    {
+        return;
+    }
+    // The clan warehouse asks again at the packet: the `ACCESS_WAREHOUSE`
+    // privilege with `AltMembersCanWithdrawFromClanWH`, else the leader only
+    // (with the fee message).
+    if let WhTarget::Clan(clan_id) = tgt {
+        let (privs, clan_leader) = world
+            .clans
+            .get(&clan_id)
+            .zip(world.objects.get_component::<Player>(&player_oid))
+            .map(|(c, p)| {
+                (
+                    c.has_privilege(
+                        player_oid,
+                        p.clan_privs,
+                        crate::model::clan::CL_VIEW_WAREHOUSE,
+                    ),
+                    c.leader_id == player_oid,
+                )
+            })
+            .unwrap_or((false, false));
+        if world.cfg.character.alt_members_can_withdraw_from_clan_wh {
+            if !privs {
+                return;
+            }
+        } else if !clan_leader {
+            crate::game_loop::helpers::send_sm_to_player(
+                world,
+                player_oid,
+                crate::network::server_packets::sm_ids::TO_STORE_AN_ITEM_AT_THE_CLAN_WAREHOUSE_YOU_HAVE_TO_PAY_A_FEE_IN_L_COINS_ONLY_THE_CLAN_LEADER_CAN_WITHDRAW_ITEMS_FROM_THERE_CONTINUE,
+                &[],
+            );
+            return;
+        }
+    }
     // Java's first pass: every requested line must exist in the warehouse with
     // enough count — a miss punishes and drops the whole batch.
-    let tgt = target(world, player_oid);
     let all_present = pkt.items.iter().all(|&(obj_id, count)| {
         container_ref(world, player_oid, tgt).is_some_and(|c| {
             c.items()
@@ -344,6 +467,47 @@ pub(crate) fn handle_withdraw(world: &mut World, client_id: u32, body: &[u8]) {
             world,
             player_oid,
             &format!("Player {player_oid} tried to withdraw non-existent item from warehouse."),
+        );
+        return;
+    }
+    // Slots and weight the batch needs: a slot per piece of a non-stackable and
+    // one for a stackable the bag does not hold, then the room check.
+    let (mut weight, mut slots) = (0i64, 0i64);
+    for &(obj_id, count) in &pkt.items {
+        let Some(item_id) = container_ref(world, player_oid, tgt)
+            .and_then(|c| c.by_object_id(obj_id).map(|i| i.item_id))
+        else {
+            continue;
+        };
+        let Some(t) = world.data.item_data.get(item_id) else {
+            continue;
+        };
+        weight += count * i64::from(t.weight);
+        if !t.is_stackable {
+            slots += count;
+        } else if !world
+            .objects
+            .get_component::<Inventory>(&player_oid)
+            .is_some_and(|inv| inv.items().iter().any(|i| i.item_id == item_id))
+        {
+            slots += 1;
+        }
+    }
+    if !crate::game_loop::stats::weight::validate_capacity(world, player_oid, slots) {
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            player_oid,
+            crate::network::server_packets::sm_ids::YOUR_INVENTORY_IS_FULL,
+            &[],
+        );
+        return;
+    }
+    if !crate::game_loop::stats::weight::validate_weight(world, player_oid, weight) {
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            player_oid,
+            crate::network::server_packets::sm_ids::WEIGHT_LIMIT_IS_EXCEEDED,
+            &[],
         );
         return;
     }
@@ -508,12 +672,20 @@ fn apply_move(
     dst_oid: i32,
     deposit: bool,
 ) {
-    if deposit {
-        inv.remove_by_object_id(obj_id, move_count);
-        container.insert_instance(catalog, dst_oid, item_id, move_count, enchant, mana);
+    let (src, dst) = if deposit {
+        (inv, container)
     } else {
-        container.remove_by_object_id(obj_id, move_count);
-        inv.insert_instance(catalog, dst_oid, item_id, move_count, enchant, mana);
+        (container, inv)
+    };
+    // `ItemContainer.transferItem`: the whole item moves as it is (its
+    // augment, attributes, soul crystals and lifetime with it); only a split
+    // stack creates a new item at the destination.
+    match src.remove_by_object_id(obj_id, move_count) {
+        Some(crate::model::inventory::ItemChange::Removed(mut moved)) => {
+            moved.object_id = dst_oid;
+            dst.restore_instance(catalog, moved);
+        }
+        _ => dst.insert_instance(catalog, dst_oid, item_id, move_count, enchant, mana),
     }
 }
 
@@ -574,15 +746,28 @@ pub(crate) fn handle_package_sendable_list(world: &mut World, client_id: u32, bo
         &crate::data::item_data::template::ItemTemplate,
     )> = inv
         .unequipped_with_templates(&world.data.item_data)
-        .filter(|(_, t)| t.is_freightable)
+        .filter(|(it, t)| {
+            t.is_freightable
+                && inv.can_manipulate_with_item_id(it.item_id)
+                && crate::game_loop::helpers::item_available_extras(
+                    world,
+                    player_oid,
+                    it.object_id,
+                    it.item_id,
+                    true,
+                )
+        })
         .collect();
-    let packet = sp::package_sendable_list(recipient, inv.adena(), &items);
-    send_to_client(world, client_id, packet);
+    let packets = [1, 2]
+        .map(|send_type| sp::package_sendable_list(send_type, recipient, inv.adena(), &items));
+    for packet in packets {
+        send_to_client(world, client_id, packet);
+    }
 }
 
 /// `RequestPackageSend` (0xA8): freight the listed items to another character
 /// on the account. Java's gate ladder, in order — the recipient must be one of
-/// the account's characters, the freight NPC must be in range, a negative
+/// the account's characters, a negative
 /// reputation is refused (`AltKarmaPlayerCanUseWarehouse`), the destination
 /// freight must have room, and the `FreightPrice`-per-slot fee must be paid
 /// *before* anything moves.
@@ -598,12 +783,9 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
     let Some(player_oid) = player_of(world, client_id) else {
         return;
     };
-    // Java `player.hasItemRequest()` — freighting while an enchant window is
+    // Java `player.hasItemRequest()` — freighting while an item window is
     // open punishes (the same scroll-duplication exploit as the deposit).
-    if world
-        .objects
-        .has_component::<crate::model::components::commerce::EnchantRequest>(&player_oid)
-    {
+    if crate::game_loop::helpers::has_item_request(world, player_oid) {
         crate::game_loop::moderation::punishment::illegal_action(
             world,
             player_oid,
@@ -617,14 +799,12 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
     {
         return;
     }
-    // Java: the freight manager must be the last folk NPC and in talk range.
-    let manager_in_range = world
+    // `player.getActiveTradeList() != null` → silent return. (Java sets no
+    // freight-NPC or range condition here, unlike the deposit.)
+    if world
         .objects
-        .get_component::<crate::model::components::player::LastFolkNpc>(&player_oid)
-        .is_some_and(|&crate::model::components::player::LastFolkNpc(npc)| {
-            crate::game_loop::combat::target::can_interact(world, player_oid, npc)
-        });
-    if !manager_in_range {
+        .has_component::<crate::model::components::commerce::Trade>(&player_oid)
+    {
         return;
     }
     if !world.cfg.character.alt_karma_player_can_use_warehouse
@@ -663,7 +843,14 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
 
     // Slot check against the destination freight, then the fee.
     let slots = destination_slots(world, recipient, &moving);
-    if slots > world.cfg.character.freight_slots {
+    // `PlayerFreight.validateCapacity`: `getSize() + slots <= AltFreightSlots`.
+    // An offline recipient's stored freight is not readable here, so its size
+    // counts as zero.
+    let held = world
+        .objects
+        .get_component::<Freight>(&recipient)
+        .map_or(0, |f| f.0.items().len() as i32);
+    if held + slots > world.cfg.character.freight_slots {
         send_sm_bare_to_client(
             world,
             client_id,

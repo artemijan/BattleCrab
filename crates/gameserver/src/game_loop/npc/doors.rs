@@ -26,7 +26,11 @@ pub(crate) fn send_door_info(world: &World, session: &ClientSession, door_oid: i
         return;
     };
     let open = door_open_state(world, door_oid, door.door_id);
-    session.send(server_packets::static_object_info_door(door, t, open));
+    // `new StaticObjectInfo(this, player.isGM())`.
+    let gm = world
+        .player_oid(session.client_id())
+        .is_some_and(|oid| crate::game_loop::helpers::is_gm(world, oid));
+    session.send(server_packets::static_object_info_door(door, t, open, gm));
     session.send(server_packets::door_status_update(door, t, open));
 }
 
@@ -56,7 +60,7 @@ pub(crate) fn broadcast_status(world: &World, door_oid: i32) {
     broadcast::broadcast_near_region(
         world,
         region.0,
-        &server_packets::static_object_info_door(door, t, open),
+        &server_packets::static_object_info_door(door, t, open, false),
     );
     broadcast::broadcast_near_region(
         world,
@@ -65,9 +69,6 @@ pub(crate) fn broadcast_status(world: &World, door_oid: i32) {
     );
 }
 
-/// `Door.openMe()`: no-op when already open; otherwise flip, broadcast, and
-/// arm the auto-close (script-triggered doors with a `closeTime` shut
-/// themselves — BY_TIME doors are driven by their cycle task instead).
 /// The object id of the **shared-grid** door carrying `door_id`.
 ///
 /// Door object ids are allocated dynamically, so this scans the door regions.
@@ -95,27 +96,10 @@ pub(crate) fn open_door_by_id(world: &mut World, door_id: i32) {
     }
 }
 
-/// Open a door by id and arm a scripted close `close_ticks` later — the
-/// `openDoor(id); startQuestTimer("Close_Door", …)` pattern (Pagan Temple's
-/// mark-gated doors). Rides the auto-close seq, so a newer open or close
-/// before the timer fires turns this close into a no-op.
-pub(crate) fn open_door_timed(world: &mut World, door_id: i32, close_ticks: u64) {
-    let Some(oid) = find_shared_door(world, door_id) else {
-        return;
-    };
-    open_door(world, oid);
-    if let Some(seq) = world
-        .objects
-        .get_component::<Door>(&oid)
-        .map(|d| d.auto_close_seq)
-    {
-        world.scheduler.schedule(
-            world.tick + close_ticks,
-            ScheduledTask::DoorAutoClose {
-                door_object_id: oid,
-                seq,
-            },
-        );
+/// Close the door with a given **door id** (Java `DoorData.getDoor(id).closeMe()`).
+pub(crate) fn close_door_by_id(world: &mut World, door_id: i32) {
+    if let Some(oid) = find_shared_door(world, door_id) {
+        close_door(world, oid);
     }
 }
 
@@ -131,6 +115,9 @@ pub(crate) fn set_door_by_id(world: &mut World, door_id: i32, open: bool) {
     }
 }
 
+/// `Door.openMe()`: no-op when already open; otherwise flip, broadcast, and
+/// arm the auto-close (script-triggered doors with a `closeTime` shut
+/// themselves — BY_TIME doors are driven by their cycle task instead).
 pub(crate) fn open_door(world: &mut World, door_oid: i32) {
     let Some((door_id, seq)) = world.objects.get_component_mut::<Door>(&door_oid).map(|d| {
         d.auto_close_seq += 1;
@@ -266,22 +253,4 @@ pub(crate) fn handle_door_timer_toggle(world: &mut World, door_oid: i32) {
             door_object_id: door_oid,
         },
     );
-}
-
-/// Convenience for scripts/systems: open or close a door by its template id
-/// (Java `DoorData.getDoor(id).openMe()` call sites).
-#[allow(dead_code)]
-pub(crate) fn open_close_by_door_id(world: &mut World, door_id: i32, open: bool) {
-    let mut door_oid = None;
-    world.objects.for_each_mut::<&Door>(|d| {
-        if d.door_id == door_id {
-            door_oid = Some(d.object_id);
-        }
-    });
-    let Some(oid) = door_oid else { return };
-    if open {
-        open_door(world, oid);
-    } else {
-        close_door(world, oid);
-    }
 }

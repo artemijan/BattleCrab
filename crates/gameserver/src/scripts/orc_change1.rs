@@ -5,10 +5,15 @@
 //! Medium), at level 20+, paying 15 D-grade shadow coupons. Dialog-only
 //! utility script (id ≤ 0), driven through `Quest OrcChange1 <event>`
 //! bypasses in the dist htmls.
+//!
+//! **Essence:** Java keeps the coupon call, but the Essence datapack declares
+//! no D-grade shadow coupon, so `give_items` drops it and nothing arrives.
+//! The proof items still exist as templates; Essence ships no quest that
+//! hands them out.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, echoed_page};
 
-const NPCS: [i32; 4] = [30500, 30505, 30508, 32097]; // Osborn, Drikus, Castor, Finker
+const NPCS: [i32; 3] = [30500, 30505, 30508]; // Osborn, Drikus, Castor
 
 const SHADOW_ITEM_EXCHANGE_COUPON_D_GRADE: i32 = 8869;
 const MARK_OF_RAIDER: i32 = 1592;

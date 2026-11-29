@@ -39,10 +39,9 @@
 //! # Who has it here
 //!
 //! `Creature.hasBasicPropertyResist()` returns `true` unconditionally;
-//! `Player` overrides it to `isInCategory(CategoryType.SIXTH_CLASS_GROUP)`,
-//! which on this datapack lists only awakened classes (148+) that Interlude
-//! does not have. So on this dist the chain is **live for every NPC, monster,
-//! pet and servitor, and off for every player** — retail PvE stun-lock
+//! Essence's `Player` overrides it to `false` (its `SIXTH_CLASS_GROUP` check
+//! is commented out). So the chain is **live for every NPC, monster, pet and
+//! servitor, and off for every player** — retail PvE stun-lock
 //! resistance, with PvP chain-CC unaffected. Getting that backwards silently
 //! rewrites PvP, so it is asserted in `basic_property_tests`.
 
@@ -57,21 +56,13 @@ pub(crate) const RESIST_DURATION_TICKS: u64 = 150;
 
 /// Java `Creature.hasBasicPropertyResist()`.
 ///
-/// `Player` overrides it to `isInCategory(SIXTH_CLASS_GROUP)`; that category
-/// holds only awakened (148+) classes, so it is always false for a player on
-/// this dist. Every other creature inherits `Creature`'s unconditional `true`.
+/// Essence's `Player` overrides it to `false`. Every other creature inherits
+/// `Creature`'s unconditional `true`.
 pub(crate) fn has_resist(world: &World, object_id: i32) -> bool {
-    match world
+    // NPCs, monsters, pets and servitors: `Creature`'s default.
+    !world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
-    {
-        Some(player) => world
-            .data
-            .categories
-            .contains("SIXTH_CLASS_GROUP", player.class_id),
-        // NPCs, monsters, pets and servitors: `Creature`'s default.
-        None => true,
-    }
+        .has_component::<crate::model::Player>(&object_id)
 }
 
 /// Java `Formulas.getBasicPropertyResistBonus` — the multiplier the *next*

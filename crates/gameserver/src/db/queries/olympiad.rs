@@ -84,6 +84,7 @@ async fn load_olympiad_eom(db: &DatabaseConnection) -> Vec<OlympiadEomRow> {
             points: r.olympiad_points,
             comp_done: r.competitions_done,
             comp_won: r.competitions_won,
+            comp_lost: r.competitions_lost,
         })
         .collect()
 }
@@ -116,6 +117,16 @@ pub(crate) async fn load_heroes(db: &DatabaseConnection) -> Vec<HeroRow> {
                 claimed: h.claimed == "true",
             }
         })
+        .collect()
+}
+/// `Hero.init`'s `GET_ALL_HEROES`: every hero ever crowned, `(charId, count)`.
+pub(crate) async fn load_hero_counts(db: &DatabaseConnection) -> Vec<(i32, i32)> {
+    entity::heroes::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|h| (h.char_id, h.count))
         .collect()
 }
 /// Every hero-diary entry (Java `Hero.loadDiary` per hero, batched here into one

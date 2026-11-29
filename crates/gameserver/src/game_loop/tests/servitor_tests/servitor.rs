@@ -573,7 +573,7 @@ fn the_party_window_carries_a_members_summon() {
         1,
         "the servitor shows up in the party window"
     );
-    assert_eq!(after.summons[0].summon_type, 2, "2 = servitor");
+    assert_eq!(after.summons[0].summon_type, 1, "1 = servitor");
     assert!(
         after.summons[0].max_hp > 0,
         "and carries real vitals for the HP bar"
@@ -615,8 +615,11 @@ fn a_partial_stack_buys_nothing() {
     let pet_oid = summoned_pet(&mut world);
     give_owner_shots(&mut world, 1); // level 1 costs 2
 
-    assert!(!crate::game_loop::servitor::recharge_shots(
-        &mut world, pet_oid, true
+    crate::game_loop::servitor::recharge_shots(&mut world, pet_oid, true, false);
+    assert!(!crate::game_loop::combat::charged::is_charged(
+        &world,
+        pet_oid,
+        model::ShotType::Soulshots
     ));
     assert_eq!(owner_shot_count(&world), 1, "the odd shot is not consumed");
 }
@@ -870,11 +873,165 @@ fn a_siege_weapon_pays_its_upkeep_four_times_as_often() {
         next
     };
 
-    // 10 game ticks a second.
-    assert_eq!(period(&mut world, GOLEM), 60 * 10, "siege weapon: 60 s");
+    // 10 game ticks a second. The run at spawn takes 5 s off before the check,
+    // so the first payment falls due 5 s short of the interval.
+    assert_eq!(period(&mut world, GOLEM), 55 * 10, "siege weapon: 60 s");
     assert_eq!(
         period(&mut world, PANTHER),
-        240 * 10,
+        235 * 10,
         "everything else: 240 s"
     );
+}
+
+/// `Player.sendInfo` relations: the viewer gets one multi `RelationChanged`
+/// with the owner's row and its servitor's; the owner, as the subject, gets
+/// the viewer's row back — without its own summons, since the viewer has none.
+#[test]
+fn send_info_relations_carry_the_summons() {
+    let (mut world, _db, _l) = servitor_world();
+    let mut owner_rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+    let mut viewer_rx = ingame_caster(&mut world, 2, OWNER + 1, 60, 0);
+    let _ = drain(&mut owner_rx);
+    let _ = drain(&mut viewer_rx);
+
+    crate::game_loop::space::visibility::on_enter_world(&world, 2, OWNER + 1);
+
+    let rows = |p: &[u8]| -> Vec<i32> {
+        assert_eq!(p[1], 0x04, "SEND_MULTI");
+        let n = i16::from_le_bytes(p[2..4].try_into().unwrap()) as usize;
+        (0..n)
+            .map(|i| i32::from_le_bytes(p[4 + i * 18..8 + i * 18].try_into().unwrap()))
+            .collect()
+    };
+    let to_viewer: Vec<_> = drain(&mut viewer_rx)
+        .into_iter()
+        .filter(|p| p[0] == server_packets::opcodes::RELATION_CHANGED)
+        .map(|p| rows(&p))
+        .collect();
+    assert!(to_viewer.contains(&vec![OWNER, servitor]), "{to_viewer:?}");
+    let to_owner: Vec<_> = drain(&mut owner_rx)
+        .into_iter()
+        .filter(|p| p[0] == server_packets::opcodes::RELATION_CHANGED)
+        .map(|p| rows(&p))
+        .collect();
+    assert!(to_owner.contains(&vec![OWNER + 1]), "{to_owner:?}");
+}
+
+/// `Summon.unSummon` / `deleteMe`: the owner's summon window closes with
+/// `PetDelete` (servitor type 1), and a party mate's party window drops it.
+#[test]
+fn unsummoning_sends_pet_delete_and_the_party_window_delete() {
+    let (mut world, _db, _l) = servitor_world();
+    let mut owner_rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let mut mate_rx = ingame_caster(&mut world, 2, OWNER + 1, 60, 0);
+    make_party(&mut world, &[OWNER, OWNER + 1], LootRule::FindersKeepers);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+    let _ = drain(&mut owner_rx);
+    let _ = drain(&mut mate_rx);
+
+    unsummon_servitor(&mut world, OWNER);
+
+    let delete = server_packets::pet_delete(1, servitor);
+    assert!(
+        drain(&mut owner_rx)
+            .iter()
+            .any(|p| p.as_slice() == delete.as_slice())
+    );
+    let window = server_packets::ex_party_pet_window_delete(servitor, 1, OWNER);
+    assert!(
+        drain(&mut mate_rx)
+            .iter()
+            .any(|p| p.as_slice() == window.as_slice())
+    );
+}
+
+/// `Summon.updateAndBroadcastStatus(1)` on a summon's HP change: the owner
+/// gets `PetStatusUpdate` and the party mate `ExPartyPetWindowUpdate`.
+#[test]
+fn a_summons_hp_change_updates_the_owner_and_the_party_window() {
+    let (mut world, _db, _l) = servitor_world();
+    let mut owner_rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let mut mate_rx = ingame_caster(&mut world, 2, OWNER + 1, 60, 0);
+    make_party(&mut world, &[OWNER, OWNER + 1], LootRule::FindersKeepers);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+    let _ = drain(&mut owner_rx);
+    let _ = drain(&mut mate_rx);
+
+    crate::game_loop::skills::instant::broadcast_hp_bar(&mut world, servitor);
+
+    assert!(drain(&mut owner_rx).iter().any(|p| {
+        p[0] == server_packets::opcodes::PET_STATUS_UPDATE
+            && i32::from_le_bytes(p[5..9].try_into().unwrap()) == servitor
+    }));
+    assert!(drain(&mut mate_rx).iter().any(|p| {
+        is_ex(p, server_packets::opcodes::EX_PARTY_PET_WINDOW_UPDATE)
+            && i32::from_le_bytes(p[3..7].try_into().unwrap()) == servitor
+    }));
+}
+
+/// `Party.addPartyMember`: the newcomer is sent every member's summon for
+/// the party window.
+#[test]
+fn joining_a_party_shows_the_members_summons() {
+    let (mut world, _db, _l) = servitor_world();
+    let _owner_rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let mut joiner_rx = ingame_caster(&mut world, 2, OWNER + 1, 60, 0);
+    let _third_rx = ingame_caster(&mut world, 3, OWNER + 2, 80, 0);
+    let party = make_party(&mut world, &[OWNER, OWNER + 2], LootRule::FindersKeepers);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+    let _ = drain(&mut joiner_rx);
+
+    crate::game_loop::party::add_party_member(&mut world, party, OWNER + 1);
+
+    assert!(drain(&mut joiner_rx).iter().any(|p| {
+        is_ex(p, server_packets::opcodes::EX_PARTY_PET_WINDOW_ADD)
+            && i32::from_le_bytes(p[3..7].try_into().unwrap()) == servitor
+    }));
+}
+
+/// A pet seen by another player is `ExPetInfo` (0xFE:0x161), not
+/// `SummonInfo`.
+#[test]
+fn a_bystander_sees_a_pet_through_ex_pet_info() {
+    let (mut world, _db, _l) = servitor_world();
+    let _owner_rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let mut other_rx = ingame_caster(&mut world, 2, OWNER + 1, 60, 0);
+    let _ = drain(&mut other_rx);
+
+    let pet = summoned_pet(&mut world);
+
+    let out = drain(&mut other_rx);
+    assert!(out.iter().any(|p| {
+        is_ex(p, server_packets::opcodes::EX_PET_INFO)
+            && i32::from_le_bytes(p[3..7].try_into().unwrap()) == pet
+    }));
+    assert!(
+        !out.iter()
+            .any(|p| p[0] == server_packets::opcodes::SUMMON_INFO)
+    );
+}
+
+/// `SummonAI.avoidAttack` + `run`: a passive summon next to its owner steps
+/// aside when attacked on its next AI run; one in the defending stance does
+/// not, and neither does one that was hit by its own owner.
+#[test]
+fn a_passive_summon_sidesteps_an_attack_next_to_its_owner() {
+    use crate::model::components::summons::StartAvoid;
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+    let attacker = 99_001;
+
+    // The owner's own blow does not arm it.
+    crate::game_loop::servitor::avoid_attack(&mut world, oid, OWNER);
+    assert!(!world.objects.has_component::<StartAvoid>(&oid));
+
+    // A stranger's does, because the owner is within 140.
+    crate::game_loop::servitor::avoid_attack(&mut world, oid, attacker);
+    assert!(world.objects.has_component::<StartAvoid>(&oid));
+
+    // The run consumes it.
+    servitor_follow_tick(&mut world, oid);
+    assert!(!world.objects.has_component::<StartAvoid>(&oid));
 }

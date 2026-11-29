@@ -13,6 +13,28 @@
 	</spawn>
 	<spawn>
 		<territories>
+			<territory name="gludio32_qm1725_02" minZ="-3200" maxZ="-3000">
+				<node x="-72719" y="257491" />
+				<node x="-72031" y="256897" />
+				<node x="-71480" y="257518" />
+				<node x="-72234" y="258119" />
+			</territory>
+		</territories>
+		<npc id="18342" count="15" respawnTime="2sec" /> <!-- Gremlin -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="gludio32_qm1725_01" minZ="-3200" maxZ="-3000">
+				<node x="-72719" y="257491" />
+				<node x="-72031" y="256897" />
+				<node x="-71480" y="257518" />
+				<node x="-72234" y="258119" />
+			</territory>
+		</territories>
+		<npc id="18342" count="15" respawnTime="2sec" /> <!-- Gremlin -->
+	</spawn>
+	<spawn>
+		<territories>
 			<territory name="gludio32_qm1725_03" minZ="-3635" maxZ="-3435">
 				<node x="-89391" y="248321" />
 				<node x="-88885" y="248663" />
@@ -46,22 +68,28 @@
 	</spawn>
 	<spawn>
 		<territories>
-			<territory name="rhion07_qm1814_00" minZ="-716" maxZ="-516">
-				<node x="-56808" y="-113944" />
-				<node x="-55732" y="-113948" />
-				<node x="-55748" y="-113264" />
-				<node x="-56804" y="-113268" />
+			<territory name="schttgart07_qm2312_00" minZ="-604" maxZ="-304">
+				<node x="108756" y="-175200" />
+				<node x="109716" y="-174268" />
+				<node x="108768" y="-172744" />
+				<node x="107540" y="-173300" />
 			</territory>
 		</territories>
 		<npc id="18342" count="20" respawnTime="2sec" /> <!-- Gremlin -->
 	</spawn>
 	<spawn>
 		<territories>
-			<territory name="schttgart07_qm2312_00" minZ="-604" maxZ="-304">
-				<node x="108756" y="-175200" />
-				<node x="109716" y="-174268" />
-				<node x="108768" y="-172744" />
-				<node x="107540" y="-173300" />
+			<territory name="aden48_qm1619_00" minZ="1132" maxZ="1432">
+				<node x="-124654" y="37332" />
+				<node x="-124260" y="37349" />
+				<node x="-124184" y="37581" />
+				<node x="-124191" y="37773" />
+				<node x="-124090" y="37881" />
+				<node x="-124089" y="38345" />
+				<node x="-124184" y="38581" />
+				<node x="-124142" y="38852" />
+				<node x="-124415" y="38957" />
+				<node x="-124639" y="38937" />
 			</territory>
 		</territories>
 		<npc id="18342" count="20" respawnTime="2sec" /> <!-- Gremlin -->

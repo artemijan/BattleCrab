@@ -1,10 +1,9 @@
 //! Mesmerizing-debuff resistance — G34 S2 (`game_loop::stats::basic_property`).
 //!
 //! Chain-stunning a mob gets harder and then stops working; chain-stunning a
-//! *player* does not, because `Player.hasBasicPropertyResist()` is
-//! `isInCategory(SIXTH_CLASS_GROUP)` and that category holds only awakened
-//! classes this chronicle doesn't have. Getting that asymmetry backwards
-//! silently rewrites PvP, so it is asserted directly.
+//! *player* does not, because Essence's `Player.hasBasicPropertyResist()`
+//! returns false. Getting that asymmetry backwards silently rewrites PvP, so
+//! it is asserted directly.
 
 use super::*;
 use crate::game_loop;
@@ -78,8 +77,7 @@ fn the_chain_decays_fifteen_seconds_after_the_last_landed_debuff() {
 }
 
 /// **The asymmetry.** `Creature.hasBasicPropertyResist()` is unconditionally
-/// true; `Player` overrides it to `isInCategory(SIXTH_CLASS_GROUP)`, which this
-/// dist populates with awakened classes (148+) only. So mobs accrue and players
+/// true; Essence's `Player` overrides it to false. So mobs accrue and players
 /// never do — PvE stun-lock resistance without touching PvP chain-CC.
 #[test]
 fn mobs_accrue_resistance_and_players_do_not() {
@@ -89,7 +87,7 @@ fn mobs_accrue_resistance_and_players_do_not() {
     assert!(has_resist(&world, MOB), "every Creature has it by default");
     assert!(
         !has_resist(&world, PLAYER),
-        "no Interlude class is in SIXTH_CLASS_GROUP, so no player accrues"
+        "Player.hasBasicPropertyResist() is false, so no player accrues"
     );
 
     for _ in 0..4 {
@@ -171,11 +169,11 @@ fn the_two_basic_property_terms_enter_the_formula_at_different_points() {
 /// `calcEffectSuccess`, precisely so a debuff you keep failing to land can't
 /// lock you out of it.
 ///
-/// Stun Attack (100): `<basicProperty>PHYSICAL`, `<abnormalType>STUN`,
+/// Stun Stump (452): `<basicProperty>PHYSICAL`, `<abnormalType>STUN`,
 /// `activateRate 50` — so the roll is live and `forced_rolls` decides it.
 #[test]
 fn a_landed_stun_accrues_and_a_resisted_one_does_not() {
-    const STUN_ATTACK: i32 = 100;
+    const STUN_STUMP: i32 = 452;
     let (mut world, ..) = test_world();
     world.data = dist::game_data_owned();
     add_test_npc(&mut world, MOB, 20001, "Monster", 20, 0, 0, 0);
@@ -183,8 +181,8 @@ fn a_landed_stun_accrues_and_a_resisted_one_does_not() {
     let skill = world
         .data
         .skill_data
-        .get(STUN_ATTACK, 1)
-        .expect("Stun Attack 1")
+        .get(STUN_STUMP, 1)
+        .expect("Stun Stump 1")
         .clone();
     assert_eq!(
         skill.basic_property,

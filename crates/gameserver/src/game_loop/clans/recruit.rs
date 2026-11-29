@@ -620,6 +620,8 @@ pub(crate) fn handle_request_pledge_waiting_user_accept(
         return;
     }
     add_clan_member(world, clan_id, player_id, 0);
+    // Java stamps the join time on the accepting player, not the new member.
+    super::pledge_donation::set_clan_join_time(world, player, now_millis());
     remove_player_application(world, clan_id, player_id);
 }
 
@@ -702,7 +704,14 @@ pub(crate) fn handle_request_pledge_draft_list_apply(
     let Some(p) = world.objects.get_component::<Player>(&player) else {
         return;
     };
-    if p.clan_id != 0 {
+    // `(clan == null) || (clan.getLeader().getObjectId() != player.getObjectId())`
+    // — as written, only a clan leader gets past this to the waiting list.
+    if p.clan_id == 0
+        || world
+            .clans
+            .get(&p.clan_id)
+            .is_none_or(|c| c.leader_id != player)
+    {
         send_sm_with(
             world,
             player,
@@ -790,8 +799,11 @@ pub(crate) fn handle_request_pledge_sign_in_for_open_joining_method(
         send_sm_with(
             world,
             player,
-            sm_ids::C1_CANNOT_JOIN_THE_CLAN_ONE_DAY_HAS_NOT_PASSED_SINCE_LEAVING,
-            &[SmParam::Text(p.name.clone())],
+            sm_ids::C1_WILL_BE_ABLE_TO_JOIN_YOUR_CLAN_IN_S2_MIN_AFTER_LEAVING_THE_PREVIOUS_ONE,
+            &[
+                SmParam::Text(p.name.clone()),
+                SmParam::Int(world.cfg.character.alt_clan_join_mins),
+            ],
         );
         return;
     }
@@ -805,5 +817,6 @@ pub(crate) fn handle_request_pledge_sign_in_for_open_joining_method(
         return;
     }
     add_clan_member(world, clan_id, player, 0);
+    super::pledge_donation::set_clan_join_time(world, player, now_millis());
     remove_player_application(world, clan_id, player);
 }

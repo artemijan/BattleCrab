@@ -157,15 +157,13 @@ pub(crate) fn engrave(world: &mut World, player_oid: i32, artifact_oid: i32, sid
         .castle(castle_id)
         .map(|c| c.name.clone())
         .unwrap_or_default();
-    let params = [SmParam::Text(clan_name), SmParam::Text(castle_name)];
-    for oid in super::registered_online_members(world, castle_id) {
-        crate::game_loop::helpers::send_sm_to_player(
-            world,
-            oid,
-            sm_ids::CLAN_S1_HAS_SUCCEEDED_IN_S2,
-            &params,
-        );
-    }
+    super::announce_to_player(
+        world,
+        castle_id,
+        sm_ids::CLAN_S1_HAS_SUCCEEDED_IN_S2,
+        &[SmParam::Text(clan_name), SmParam::Text(castle_name)],
+        true,
+    );
 }
 
 /// `Siege.teleportPlayer(NotOwner, TOWN)`: send every player standing in the
@@ -185,7 +183,7 @@ pub(super) fn teleport_non_owners(world: &mut World, castle_id: i32) {
             let Some(p) = world.objects.get_component::<Player>(&oid) else {
                 return false;
             };
-            // Owner clan stays; GMs (canOverrideCond CASTLE_CONDITIONS) stay.
+            // Owner clan stays; GMs (`isGM()`) stay.
             if (owner_clan_id != 0 && p.clan_id == owner_clan_id) || p.is_gm(&world.data) {
                 return false;
             }

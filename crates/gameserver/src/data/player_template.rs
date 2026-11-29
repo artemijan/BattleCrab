@@ -1,6 +1,14 @@
 //! Port of `data/xml/PlayerTemplateData` — per-class base data from
-//! `data/stats/chars/baseStats/*.xml`. G3 needs the creation-screen stats
-//! (base STR/DEX/…), the level-1 HP/MP, and the creation spawn points.
+//! `data/stats/players/templates/**/*.xml` (`StartingClass`, `1stClass` …
+//! `3rdClass`, and one directory per Essence family: `Kamael`, `DeathKnight`,
+//! `Sylph`, …). G3 needs the creation-screen
+//! stats (base STR/DEX/…), the level-1 HP/MP, and the creation spawn points.
+//!
+//! The per-level tables are sized by `ExperienceData.getMaxLevel()` (Java's
+//! `MAX_LEVEL`, one above the cap), and a `<level val>` past `MAX_LEVEL - 1`
+//! ends that file's `lvlUpgainData`. A file that stops short of the cap has its
+//! remaining levels extrapolated, exactly as Java's "Generate missing stats
+//! automatically" loop does.
 
 use std::collections::HashMap;
 
@@ -10,32 +18,12 @@ use tracing::info;
 
 use crate::enums::Race;
 
-pub const BASE_STATS_DIR: &str = "data/stats/chars/baseStats";
+pub const TEMPLATES_DIR: &str = "data/stats/players/templates";
 
-/// The creatable base classes and their race / mage flag (from `ClassId`).
-/// Only these can be created; `NewCharacter` offers exactly this set.
-pub const CREATABLE_CLASSES: &[(i32, Race, bool)] = &[
-    (0, Race::Human, false),     // Human Fighter
-    (10, Race::Human, true),     // Human Mystic
-    (18, Race::Elf, false),      // Elven Fighter
-    (25, Race::Elf, true),       // Elven Mystic
-    (31, Race::DarkElf, false),  // Dark Fighter
-    (38, Race::DarkElf, true),   // Dark Mystic
-    (44, Race::Orc, false),      // Orc Fighter
-    (49, Race::Orc, true),       // Orc Mystic
-    (53, Race::Dwarf, false),    // Dwarven Fighter
-    (123, Race::Kamael, false),  // Male Soldier
-    (124, Race::Kamael, false),  // Female Soldier
-    (182, Race::Ertheia, false), // Ertheia Fighter
-    (183, Race::Ertheia, true),  // Ertheia Wizard
-];
-
-pub fn creatable_race(class_id: i32) -> Option<Race> {
-    CREATABLE_CLASSES
-        .iter()
-        .find(|(id, _, _)| *id == class_id)
-        .map(|(_, r, _)| *r)
-}
+/// The templates `NewCharacter` offers, in its order. Java hardcodes the ten;
+/// the newer root classes are creatable all the same (the client draws its
+/// own creation screen for them).
+pub const NEW_CHARACTER_CLASSES: [i32; 10] = [0, 10, 18, 25, 31, 38, 44, 49, 53, 192];
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct PlayerTemplate {
@@ -63,6 +51,8 @@ pub struct PlayerTemplate {
     pub base_m_atk_spd: i32,
     pub base_crit_rate: i32,
     pub base_m_crit_rate: i32,
+    /// `basePSkillCritRate`; every Essence template sets Java's default of 5.
+    pub base_p_skill_crit_rate: i32,
     pub base_atk_range: i32,
     /// Sum of the base armor-slot defenses / jewel defenses.
     pub base_p_def: i32,
@@ -93,8 +83,9 @@ pub struct PlayerTemplate {
 }
 
 impl PlayerTemplate {
+    /// `PlayerTemplate.getRace()`, the class's race.
     pub fn race(&self) -> Option<Race> {
-        creatable_race(self.class_id)
+        crate::model::class_names::race(self.class_id)
     }
 
     /// `(radius, height)` for the given sex — Java
@@ -192,23 +183,29 @@ impl PlayerTemplateData {
     pub fn load() -> Self {
         Self::load_from("")
     }
+    /// The templates under this dist's shipped level cap.
     pub fn load_from(file_path: &str) -> Self {
+        Self::load_from_with(
+            file_path,
+            crate::data::experience::DIST_PLAYER_MAXIMUM_LEVEL as u8,
+        )
+    }
+
+    /// `max_level` is `ExperienceData.getMaxLevel()` (Java `MAX_LEVEL`).
+    pub fn load_from_with(file_path: &str, max_level: u8) -> Self {
         let mut templates = HashMap::new();
         // Deliberately **not** `xml::xml_files_in`: that helper answers an
         // unreadable directory with an empty list, and an empty player-template
         // set is not a degraded server, it is one where no character can be
         // created or loaded. The panic names the CWD because the usual cause is
         // a datapack path resolved from the wrong directory.
-        let dir = std::fs::read_dir(format!("{file_path}{BASE_STATS_DIR}")).unwrap_or_else(|e| {
+        let dir = format!("{file_path}{TEMPLATES_DIR}");
+        if let Err(e) = std::fs::read_dir(&dir) {
             let cwd = std::env::current_dir().unwrap();
-            panic!("PlayerTemplateData: cannot read {BASE_STATS_DIR}: {e}, CWD: {cwd:?}")
-        });
-        for entry in dir.flatten() {
-            let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) != Some("xml") {
-                continue;
-            }
-            if let Some(t) = parse_template(&path) {
+            panic!("PlayerTemplateData: cannot read {TEMPLATES_DIR}: {e}, CWD: {cwd:?}")
+        }
+        for path in crate::data::xml::xml_files_under(&dir) {
+            if let Some(t) = parse_template(&path, max_level as usize) {
                 templates.insert(t.class_id, t);
             }
         }
@@ -246,21 +243,26 @@ impl PlayerTemplateData {
     }
 }
 
-fn parse_template(path: &std::path::Path) -> Option<PlayerTemplate> {
+fn parse_template(path: &std::path::Path, max_level: usize) -> Option<PlayerTemplate> {
     let content = std::fs::read_to_string(path).ok()?;
     let mut reader = Reader::from_str(&content);
 
     let mut t = PlayerTemplate {
         class_id: -1,
+        base_p_skill_crit_rate: 5,
         ..Default::default()
     };
-    // Level tables sized to the classic max (85, +buffer); index by level.
-    t.hp_table = vec![0.0; 90];
-    t.mp_table = vec![0.0; 90];
-    t.cp_table = vec![0.0; 90];
-    t.hp_regen_table = vec![0.0; 90];
-    t.mp_regen_table = vec![0.0; 90];
-    t.cp_regen_table = vec![0.0; 90];
+    // Java `new double[ExperienceData.getMaxLevel()]`; index by level.
+    t.hp_table = vec![0.0; max_level];
+    t.mp_table = vec![0.0; max_level];
+    t.cp_table = vec![0.0; max_level];
+    t.hp_regen_table = vec![0.0; max_level];
+    t.mp_regen_table = vec![0.0; max_level];
+    t.cp_regen_table = vec![0.0; max_level];
+    // The last `<level val>` read, for the missing-level extrapolation; and
+    // whether a level past the cap ended the gain data (Java `return`s).
+    let mut last_level: usize = 0;
+    let mut gain_ended = false;
 
     let mut cur_tag = String::new();
     let mut in_creation_points = false;
@@ -276,13 +278,21 @@ fn parse_template(path: &std::path::Path) -> Option<PlayerTemplate> {
                     "creationPoints" => in_creation_points = true,
                     "basePDef" | "baseMDef" | "baseMoveSpd" | "collisionMale"
                     | "collisionFemale" => section = Some(name.clone()),
-                    "level" => {
+                    "level" if !gain_ended => {
                         cur_level = e
                             .attributes()
                             .flatten()
                             .find(|a| a.key.as_ref() == "val")
                             .and_then(|a| a.value.parse::<i32>().ok())
                             .unwrap_or(0);
+                        if cur_level as usize > max_level.saturating_sub(1) {
+                            // `if (level > (maxLevel - 1)) return;` — the rest
+                            // of the file, extrapolation included, is skipped.
+                            gain_ended = true;
+                            cur_level = 0;
+                        } else {
+                            last_level = cur_level.max(0) as usize;
+                        }
                     }
                     _ => {}
                 }
@@ -352,16 +362,16 @@ fn parse_template(path: &std::path::Path) -> Option<PlayerTemplate> {
                     }
                     Some("collisionMale") => {
                         match cur_tag.as_str() {
-                            "radius" => t.collision_radius = flt(),
-                            "height" => t.collision_height = flt(),
+                            "radius" => t.collision_radius = f32_wide(flt()),
+                            "height" => t.collision_height = f32_wide(flt()),
                             _ => {}
                         }
                         continue;
                     }
                     Some("collisionFemale") => {
                         match cur_tag.as_str() {
-                            "radius" => t.collision_radius_female = flt(),
-                            "height" => t.collision_height_female = flt(),
+                            "radius" => t.collision_radius_female = f32_wide(flt()),
+                            "height" => t.collision_height_female = f32_wide(flt()),
                             _ => {}
                         }
                         continue;
@@ -382,6 +392,7 @@ fn parse_template(path: &std::path::Path) -> Option<PlayerTemplate> {
                     "baseMAtkSpd" => t.base_m_atk_spd = int(),
                     "baseCritRate" => t.base_crit_rate = int(),
                     "baseMCritRate" => t.base_m_crit_rate = int(),
+                    "basePSkillCritRate" => t.base_p_skill_crit_rate = int(),
                     "baseAtkRange" => t.base_atk_range = int(),
                     _ => {}
                 }
@@ -403,13 +414,68 @@ fn parse_template(path: &std::path::Path) -> Option<PlayerTemplate> {
     if t.class_id < 0 {
         return None;
     }
+    if !gain_ended {
+        generate_missing_levels(&mut t, last_level, max_level);
+    }
     Some(t)
+}
+
+/// Java's "Generate missing stats automatically" loop, run when a template's
+/// `lvlUpgainData` stops short of `maxLevel - 1`.
+fn generate_missing_levels(t: &mut PlayerTemplate, mut level: usize, max_level: usize) {
+    while level >= 2 && level + 1 < max_level {
+        level += 1;
+        let l = level as f64;
+        let grow = |m1: f64| (((m1 * l) / (l - 1.0)) + ((m1 * (l + 1.0)) / (l - 1.0))) / 2.0;
+        t.hp_table[level] = grow(t.hp_table[level - 1]);
+        t.mp_table[level] = grow(t.mp_table[level - 1]);
+        t.cp_table[level] = grow(t.cp_table[level - 1]);
+        t.hp_regen_table[level] = t.hp_regen_table[level - 1] * 2.0 - t.hp_regen_table[level - 2];
+        t.mp_regen_table[level] = t.mp_regen_table[level - 1] * 2.0 - t.mp_regen_table[level - 2];
+        t.cp_regen_table[level] = t.cp_regen_table[level - 1] * 2.0 - t.cp_regen_table[level - 2];
+    }
+}
+
+/// A collision size as Java holds it: a `float` (`getFloat`), widened to a
+/// `double` where a packet writes it, so 22.8 goes out as 22.799999237060547.
+fn f32_wide(v: f64) -> f64 {
+    f64::from(v as f32)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::data::dist;
+
+    /// All 147 Essence templates load from the tiered and per-family
+    /// directories, and the tables reach the level-99 cap: Human Fighter (0,
+    /// `StartingClass/`) at level 99 is `hp 1857.23 / mp 850.26 / cp 742.892`.
+    /// Every class has a template, and every root class has the spawn points
+    /// it is created at.
+    #[test]
+    fn loads_every_essence_template_up_to_the_cap() {
+        let data = dist::player_templates();
+        assert_eq!(data.class_ids().len(), 147);
+        let hf = data.get(0).expect("Human Fighter");
+        assert_eq!(hf.base_hp_max(99), 1857.23);
+        assert_eq!(hf.base_mp_max(99), 850.26);
+        assert_eq!(hf.base_cp_max(99), 742.892);
+        assert_eq!(
+            hf.creation_points.first(),
+            Some(&(-71315, 257165, -3112)),
+            "Talking Island"
+        );
+        assert!(data.get(263).is_some(), "Samurai, from `Samurai/`");
+        for id in crate::model::class_names::root_classes() {
+            let t = data.get(id).unwrap_or_else(|| panic!("class {id}"));
+            assert!(!t.creation_points.is_empty(), "class {id} spawn points");
+        }
+        assert!(
+            data.class_ids()
+                .iter()
+                .all(|&id| data.get(id).unwrap().base_p_skill_crit_rate == 5)
+        );
+    }
 
     /// Every class ships **both** collision boxes and they differ, so reading
     /// the male one for a female character is a visible error — collision feeds
@@ -448,11 +514,8 @@ mod tests {
                 differing += 1;
             }
         }
-        assert_eq!(
-            differing,
-            all.len(),
-            "the two boxes differ for every class on this dist, so a test that \
-             passed while returning the male box for both would be vacuous"
-        );
+        // The two boxes differ for every Essence class, so a test that passed
+        // while returning the male box for both would still fail here.
+        assert_eq!(differing, all.len(), "the two boxes differ for every class");
     }
 }

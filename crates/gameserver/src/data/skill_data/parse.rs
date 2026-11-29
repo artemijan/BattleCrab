@@ -181,6 +181,9 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
                     }
                     skill_id = attr_i32(&e, "id").unwrap_or(-1);
                     skill_name = attr_str(&e, "name").unwrap_or_default();
+                    if let Some(display_id) = attr_i32(&e, "displayId") {
+                        out.display_ids.insert(skill_id, display_id);
+                    }
                     to_level = attr_i32(&e, "toLevel").unwrap_or(1).max(1);
                     values.clear();
                     effects.clear();
@@ -197,6 +200,12 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
                         in_effects = true;
                         cur_scope = EffectScope::from_xml(&name);
                     } else if name.ends_with("onditions") {
+                        // Salvation's legacy `<conditions msgId addName>`
+                        // blocks share this name with the skill-condition
+                        // block. Java's `SkillData` reads only `<condition>`
+                        // children of either, so a legacy block's `<and>`/
+                        // `<not>`/`<player>` tree yields nothing — the same
+                        // outcome here, since only `condition` is matched below.
                         cond_block = Some(name.clone());
                     }
                 } else if path.len() == 2 && name == "value" && !in_effects && cond_block.is_none()
@@ -438,7 +447,7 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
 ///   exact skill ids: someone can hit it in game today.
 /// * **Off-chronicle** — everything else, and it is the bulk. The dist's
 ///   `skills/*.xml` is shared with far later chronicles and carries Territory
-///   War / Gracia / Freya content (`StatUp`, `SummonAgathion`, `ExpModify`, …)
+///   War / Gracia / Freya content (`SummonAgathion`, …)
 ///   that no Interlude tree references. Ignoring those is a *decision*, so the
 ///   line is an `info!` — porting them would grow the port without changing
 ///   anything a player can reach.

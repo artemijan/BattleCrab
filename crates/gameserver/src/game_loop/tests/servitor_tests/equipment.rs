@@ -149,18 +149,18 @@ fn pet_equipment_round_trips_through_its_own_location() {
 // Reconnect resummon (slice 26)
 // ---------------------------------------------------------------------------
 
-/// **`RequestPetGetItem` (0x98) walks the pet to the item, then puts it in the
-/// pet's own bag.**
+/// **`RequestPetGetItem` (0x98) walks the pet to the item, then hands it to the
+/// owner** (Essence `Pet.doPickupItem`), with the Guardian line.
 ///
 /// The two-stage shape is the point: the order only sets the errand, and the
 /// lift happens on a later think once the pet is within 36 units. A test that
 /// dropped the item under the pet's feet would pass without the walk ever
 /// working.
 #[test]
-fn a_pet_fetches_a_ground_item_into_its_own_bag() {
+fn a_pet_fetches_a_ground_item_for_its_owner() {
     use crate::game_loop::items::ground_items::{DropSource, spawn_ground_item};
     let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let collar = give_collar(&mut world);
     park_collar(&mut world, collar);
     let pet = summon_pet(&mut world, OWNER).unwrap();
@@ -198,8 +198,16 @@ fn a_pet_fetches_a_ground_item_into_its_own_bag() {
         p.x = 600;
         p.y = 0;
     }
+    drain(&mut rx);
     crate::game_loop::servitor::pet_pickup_think(&mut world, pet);
 
+    assert!(
+        has_sm(
+            &drain(&mut rx),
+            crate::network::server_packets::sm_ids::YOUR_GUARDIAN_HAS_PICKED_UP_S1_ADENA
+        ),
+        "the Guardian line reaches the owner"
+    );
     assert!(
         !world
             .objects
@@ -221,8 +229,17 @@ fn a_pet_fetches_a_ground_item_into_its_own_bag() {
             .unwrap()
             .0
             .count_of(57),
+        0,
+        "nothing goes into the pet's bag"
+    );
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Inventory>(&OWNER)
+            .unwrap()
+            .count_of(57),
         100,
-        "the adena is in the pet's bag, not the owner's"
+        "the adena is the owner's"
     );
     assert!(
         !world

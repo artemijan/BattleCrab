@@ -3,11 +3,8 @@
 //!
 //! - `ArenaManager` — the Coliseum/MDT attendants' paid CP/HP recovery and buff
 //!   package.
-//! - `ToIVortex` — the Tower of Insolence floor teleports and the dimension
-//!   stone trade.
-//! - `SymbolMaker` — the dye NPCs' chat window (their `Draw`/`Remove` buttons
-//!   were already wired to `game_loop::character::henna`; without this the window that
-//!   holds the buttons never opened).
+//! - `SymbolMaker` — the dye NPCs' chat window and its `Draw`/`Remove` events
+//!   (`game_loop::character::henna`).
 //! - `RandomWalkingGuards` — the five village guards Java lets wander even
 //!   though `Guard`s have random walking off by default.
 
@@ -157,91 +154,6 @@ fn in_pvp_zone(ctx: &QuestCtx) -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// ToIVortex
-// ---------------------------------------------------------------------------
-
-pub struct ToIVortex;
-
-const TOI_NPCS: &[i32] = &[
-    30949, // Keplon
-    30950, // Euclie
-    30951, // Pithgon
-    30952, // Dimension Vortex 1
-    30953, // Dimension Vortex 2
-    30954, // Dimension Vortex 3
-];
-
-/// Dimension stones (Java flags a `4401` mismatch and keeps these anyway).
-const GREEN_DIMENSION_STONE: i32 = 4404;
-const BLUE_DIMENSION_STONE: i32 = 4405;
-const RED_DIMENSION_STONE: i32 = 4406;
-/// What one stone costs at the trade counter.
-const STONE_PRICE: i64 = 100_000;
-
-/// `TOI_FLOORS` + `TOI_FLOOR_ITEMS`: floor → destination and the stone it eats.
-const TOI_FLOORS: &[(&str, (i32, i32, i32), i32)] = &[
-    ("1", (114356, 13423, -5096), GREEN_DIMENSION_STONE),
-    ("2", (114666, 13380, -3608), GREEN_DIMENSION_STONE),
-    ("3", (111982, 16028, -2120), GREEN_DIMENSION_STONE),
-    ("4", (114636, 13413, -640), BLUE_DIMENSION_STONE),
-    ("5", (114152, 19902, 928), BLUE_DIMENSION_STONE),
-    ("6", (117131, 16044, 1944), BLUE_DIMENSION_STONE),
-    ("7", (113026, 17687, 2952), RED_DIMENSION_STONE),
-    ("8", (115571, 13723, 3960), RED_DIMENSION_STONE),
-    ("9", (114649, 14144, 4976), RED_DIMENSION_STONE),
-    ("10", (118507, 16605, 5984), RED_DIMENSION_STONE),
-];
-
-impl QuestScript for ToIVortex {
-    fn id(&self) -> i32 {
-        -1
-    }
-    fn name(&self) -> &'static str {
-        "ToIVortex"
-    }
-    fn html_dir(&self) -> &'static str {
-        "ai/others/ToIVortex"
-    }
-    fn start_npcs(&self) -> &[i32] {
-        TOI_NPCS
-    }
-    fn talk_npcs(&self) -> &[i32] {
-        TOI_NPCS
-    }
-
-    fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
-        None
-    }
-
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // A floor number: one stone of the floor's colour buys the ride.
-        if let Some(&(_, loc, item_id)) = TOI_FLOORS.iter().find(|(name, _, _)| *name == event) {
-            if ctx.quest_items_count(item_id) == 0 {
-                return Some("no-stones.htm".to_string());
-            }
-            ctx.take_items(item_id, 1);
-            ctx.teleport_to(loc.0, loc.1, loc.2);
-            return None;
-        }
-        // The trade counter: 100k adena for one stone of the named colour.
-        let stone = match event {
-            "GREEN" => GREEN_DIMENSION_STONE,
-            "BLUE" => BLUE_DIMENSION_STONE,
-            "RED" => RED_DIMENSION_STONE,
-            _ => return None,
-        };
-        if ctx.quest_items_count(ADENA_ID) < STONE_PRICE {
-            // Java builds this page name from the npc id — each of the three
-            // sellers has its own refusal html.
-            return Some(format!("{}no-adena.htm", ctx.npc_id));
-        }
-        ctx.take_items(ADENA_ID, STONE_PRICE);
-        ctx.give_items(stone, 1);
-        None
-    }
-}
-
-// ---------------------------------------------------------------------------
 // SymbolMaker
 // ---------------------------------------------------------------------------
 
@@ -252,8 +164,7 @@ const SYMBOL_MAKERS: &[i32] = &[
 ];
 
 /// The pages the window navigates between (Java's pass-through `case`s). The
-/// `Draw`/`Remove` buttons on them are handled by the bypass router
-/// (`game_loop::character::henna`).
+/// `Draw`/`Remove` buttons on them are the script's own events.
 const SYMBOL_PAGES: &[&str] = &[
     "symbol_maker.htm",
     "symbol_maker-1.htm",
@@ -289,8 +200,18 @@ impl QuestScript for SymbolMaker {
         Some("symbol_maker.htm".to_string())
     }
 
-    fn on_event(&self, _ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        SYMBOL_PAGES.contains(&event).then(|| event.to_string())
+    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
+        match event {
+            // `HennaEquipList` / `HennaRemoveList`.
+            "Draw" => {
+                crate::game_loop::character::henna::handle_item_list(ctx.world, ctx.client_id)
+            }
+            "Remove" => {
+                crate::game_loop::character::henna::handle_remove_list(ctx.world, ctx.client_id)
+            }
+            _ => return SYMBOL_PAGES.contains(&event).then(|| event.to_string()),
+        }
+        None
     }
 }
 

@@ -20,6 +20,11 @@ pub struct GroundItem {
     /// Expiry is lazy (checked at pickup) instead of Java's scheduled task.
     pub owner_id: i32,
     pub owner_until_tick: u64,
+    /// Java `Item._dropProtection` (`DropProtection`), a lock separate from
+    /// the owner above: `protect(creature)` holds the item for that creature
+    /// (or its party) for 15 s. `0`/`0` = unprotected; expiry is lazy.
+    pub protect_owner: i32,
+    pub protect_until_tick: u64,
     /// Java `Item._dropTime`, wall-clock ms — **`-1` means protected**, i.e.
     /// never auto-destroyed (`item.setProtected(dropTime == -1)`).
     ///
@@ -93,6 +98,9 @@ pub struct Trade {
     pub partner: i32,
     pub items: Vec<StoreItem>,
     pub confirmed: bool,
+    /// `TradeList._locked`: set when both sides confirmed. A locked trade
+    /// ignores `TradeDone`, whatever the answer.
+    pub locked: bool,
 }
 
 /// A pending trade *request* on the target (Java `Player._activeRequester`):
@@ -124,22 +132,81 @@ pub struct EnchantRequest {
     pub scroll_oid: i32,
     /// The item being enchanted (set by `RequestExTryToPutEnchantTargetItem`).
     pub item_oid: i32,
-    /// The support item, if any (`0` = none). Support items are not yet wired.
+    /// The support item, if any (`0` = none).
     pub support_oid: i32,
     /// `_isProcessing` — set once `RequestEnchantItem` starts, to reject
     /// re-entrant packets mid-roll.
     pub processing: bool,
-    /// Java `AbstractRequest._timestamp` — the tick of the **last window
-    /// interaction** (add scroll / put target / put or remove support).
-    /// `None` means the window was opened and never touched, which Java treats
-    /// as cheating outright. Read only by the anti-autoenchant guard in
-    /// `game_loop::enchant`.
-    ///
-    /// An `Option` rather than Java's `0` sentinel on purpose: Java compares
-    /// wall-clock milliseconds, which are never 0, but **tick 0 is a real
-    /// tick** — a server's first 100 ms would have read as "never stamped" and
-    /// punished an honest player.
-    pub stamped_tick: Option<u64>,
+}
+
+/// Java's `AutoPeelRequest`: the box being peeled (its id kept, as Java's
+/// `Item` outlives the last box), the counts the client
+/// last sent, and the processing flag the extract answer reads. An item
+/// request.
+#[derive(Component, Debug, Clone, Default)]
+pub struct AutoPeelRequest {
+    pub item_oid: i32,
+    pub item_id: i32,
+    pub total_peel_count: i64,
+    pub remaining_peel_count: i64,
+    pub processing: bool,
+}
+
+/// The multi-enchant half of Java's `EnchantItemRequest`: the slot -> item
+/// map, the fail rewards, and the results kept for a late announce. Read
+/// only while an [`EnchantRequest`] is up; reset whenever one is opened.
+#[derive(Component, Debug, Clone, Default)]
+pub struct MultiEnchant {
+    /// `_multiEnchantingItems`: slot -> item object id (0 once failed).
+    pub items: std::collections::BTreeMap<i32, i32>,
+    /// `_multiFailRewardItems`, in insertion order: (item id, count).
+    pub fail_rewards: Vec<(i32, i64)>,
+    /// `_successEnchant`: slot -> (item object id, enchant level).
+    pub success: std::collections::BTreeMap<i32, (i32, i32)>,
+    /// `_failureEnchant`: slot -> item object id.
+    pub failure: std::collections::BTreeMap<i32, i32>,
+}
+
+/// An open appearance window (Java `ShapeShiftingItemRequest`, an item
+/// request). Added by the `Appearance` item handler, removed by the cancel,
+/// a refusal or the change. Object ids, `0` for none.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct ShapeShiftRequest {
+    /// `_appearanceStone`: the stone used to open the window.
+    pub stone_oid: i32,
+    /// `_appearanceExtractItem`: the item whose look is taken, set by
+    /// `RequestExTryToPutShapeShiftingEnchantSupportItem`.
+    pub extract_oid: i32,
+}
+
+/// An open compound window (Java `CompoundRequest`, an item request). Added
+/// by `RequestNewEnchantPushOne` or `RequestNewEnchantRetryToPutItems`,
+/// removed by the close, a removal that empties it, a refusal or the try.
+/// Object ids, `0` for none.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct CompoundRequest {
+    pub item_one: i32,
+    pub item_two: i32,
+    /// `_isProcessing`, set by the try.
+    pub processing: bool,
+}
+
+/// Java `BlessingItemRequest`: a blessing scroll's window is open. Not an
+/// item request (`isItemRequest` is false), so nothing else checks it.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct BlessingRequest {
+    /// `_blessScrollId`: the item id of the scroll that opened the window.
+    pub scroll_item_id: i32,
+    /// `_isProcessing`.
+    pub processing: bool,
+}
+
+/// Java `PrimeShopRequest`, as the limit shop holds it: a purchase is under
+/// way until `until_tick` (Java drops it a second after a success, at once
+/// on a refusal).
+#[derive(Component, Debug, Clone, Copy)]
+pub struct PrimeShopRequest {
+    pub until_tick: u64,
 }
 
 /// A player's active private *manufacture* store (Java `Player._manufactureItems`
@@ -195,18 +262,32 @@ pub struct ActiveMultisell {
     /// indexes *this*, not the static list, which is what makes an
     /// inventory-only (`exc_multisell`) window addressable.
     pub rows: Vec<PreparedRow>,
+    /// Java `PreparedMultisellListHolder.isInventoryOnly()` — the window is
+    /// re-sent after an exchange.
+    pub inventory_only: bool,
 }
 
 /// One displayed multisell row: which entry of the static list it shows and,
 /// for an inventory-only window, which of the player's item instances it was
 /// paired with (Java `PreparedMultisellListHolder._itemInfos`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct PreparedRow {
     /// Index into `MultisellList.entries`.
     pub entry_index: usize,
     /// The paired inventory instance, `0` on a normal (non-inventory) window.
     pub item_object_id: i32,
+    /// That instance's item id (Java `itemEnchantment.getItem().getId()`),
+    /// named when the instance is gone by the exchange.
+    pub item_id: i32,
     /// That instance's enchant level (0 when unpaired) — displayed in the
     /// window and echoed back by the client on the choose.
     pub enchant_level: i32,
+    /// The rest of Java's `ItemInfo` snapshot that `MultiSellChoose` checks
+    /// the echo against: the attribute block (`ItemInstance::attribute_block`),
+    /// the augment options and the soul crystal options, taken when the window
+    /// opened (zeros when unpaired).
+    pub attributes: [i16; 8],
+    pub augment_options: [i32; 3],
+    pub ensoul_options: [i32; 2],
+    pub ensoul_special_option: i32,
 }

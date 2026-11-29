@@ -10,16 +10,16 @@ use crate::model::stats::Stat;
 /// One `<capsuled_items><item .../></capsuled_items>` entry (Java
 /// `ExtractableProduct`). `chance` is pre-scaled the same way Java's
 /// constructor does (`(int) (chance * 1000)`), so it compares directly
-/// against a `World::roll(100_000)` draw. `minEnchant`/`maxEnchant` are not
-/// parsed — none of the currently-loaded extractable items set them, and
-/// applying an enchant level to a freshly granted item needs an `Inventory`
-/// setter that doesn't exist yet.
-#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+/// against a `World::roll(100_000)` draw. `minEnchant`/`maxEnchant` default
+/// to 0, as Java's `parseInteger(..., 0)`.
+#[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub struct CapsuledItem {
     pub item_id: i32,
     pub min: i64,
     pub max: i64,
     pub chance: i32,
+    pub min_enchant: i32,
+    pub max_enchant: i32,
 }
 
 /// Parsed `<stats>` block of an equipable item (Java `ItemTemplate`'s
@@ -28,7 +28,7 @@ pub struct CapsuledItem {
 /// The stats engine distinguishes two application rules when the item is worn
 /// (see `Player::recalculate_stats`), matching the Java stat finalizers:
 ///   * **weapon-replace** (`calcWeaponBaseValue`): the equipped weapon's
-///     `pAtk`/`mAtk`/`pAtkSpd`/`rCrit`/`mCritRate` value *replaces* the wearer's
+///     `pAtk`/`mAtk`/`pAtkSpd`/`critRate`/`mCritRate` value *replaces* the wearer's
 ///     naked class base before the STR/level multipliers apply;
 ///   * **sum-add** (`calcWeaponPlusBaseValue` / paperdoll loop): `pDef`/`mDef`/
 ///     `accCombat`/`accMagic`/`rEvas`/`mEvas`/`maxHp`/`maxMp` are summed across
@@ -97,10 +97,22 @@ impl Default for TradeFlags {
 pub struct ItemTemplate {
     pub item_id: i32,
     pub name: String,
+    /// `<item additionalName>` (`getAdditionalName()`), empty when absent.
+    /// The Essence pet equip refuses one containing "event".
+    pub additional_name: String,
     pub kind: ItemKind,
     /// `<set name="crystal_type"/>` — the item's grade, `None` when undeclared.
     /// Drives the expertise/grade penalty (`refresh_expertise_penalty`).
     pub crystal_type: CrystalType,
+    /// `<set name="blessed"/>` — Java `ItemTemplate.isBlessed()`
+    /// (`set.getBoolean("blessed", false)`, so only `true` counts). A blessed
+    /// R-grade piece pays its enchant bonuses at the blessed rates.
+    #[serde(default)]
+    pub blessed: bool,
+    /// `<set name="is_immortality_weapon"/>` — an Immortality weapon pays a
+    /// flat enchant bonus per level.
+    #[serde(default)]
+    pub immortality_weapon: bool,
     /// `<set name="crystal_count"/>` — crystals yielded on crystallization (0 =
     /// not crystallizable).
     pub crystal_count: i32,
@@ -120,7 +132,7 @@ pub struct ItemTemplate {
     /// faithfulness (Java: `Rnd.get(100) < chance` swaps in the cheaper cost).
     pub reduced_mp_consume: i32,
     pub reduced_mp_consume_chance: i32,
-    pub body_part: i32,
+    pub body_part: i64,
     pub weight: i32,
     pub is_stackable: bool,
     /// `<set name="is_infinite">` (Java `EtcItem._infinite`) — ammunition that
@@ -147,22 +159,10 @@ pub struct ItemTemplate {
     /// on `ItemTemplate` yields Java's permissive defaults (everything allowed)
     /// instead of `false` (everything forbidden).
     pub trade_flags: TradeFlags,
-    /// `<set name="time">` — lifetime in minutes for a time-limited item
-    /// (Java `ItemTemplate.getTime()`, `-1`/absent = permanent). Only the
-    /// "is this time-limited at all" question is modelled: expiry itself is not
-    /// ported yet, but Java's `Player.onDieDropItem` refuses to scatter such
-    /// items and that guard is honoured.
-    /// SKIP(off-chronicle): actual expiry (`Item.scheduleLifeTimeTask`) is not
-    /// ported, and this is a decision rather than a deferral. All **3230**
-    /// items on this dist declaring a positive `time` sit in the 10015-47923
-    /// band — every one post-Interlude content, the lowest being Prison Gate
-    /// Key (10015). Nothing reachable on this chronicle expires, so the timer
-    /// would be machinery with no consumer.
-    ///
-    /// Re-verified 2026-08-05 against the datapack, not against this prose:
-    /// 3230 items, lowest id exactly 10015, none below it. Re-run that check
-    /// before porting the timer — the claim is about the *data*, so new data
-    /// is what would overturn it.
+    /// `<set name="time">`: the lifetime in minutes of a time-limited item
+    /// (Java `ItemTemplate.getTime()`, `-1`/absent = permanent). A new
+    /// instance's expiry is stamped from it; see
+    /// [`crate::game_loop::items::item_lifetime`].
     pub time: i32,
     /// `<set name="duration">` — a **shadow item**'s starting mana, in
     /// minutes of wear (Java `ItemTemplate.getDuration()`, `-1`/absent =
@@ -176,6 +176,9 @@ pub struct ItemTemplate {
     pub duration: i32,
     /// `<set name="price">` — the reference price (sell value = half of it;
     /// the `CorrectPrices` buylist floor uses it too). 0 when undeclared.
+    /// `allow_self_resurrection`: holding it offers the feather button (and
+    /// `RequestRestartPoint` type 5).
+    pub allow_self_resurrection: bool,
     pub price: i64,
     /// `<set name="handler">`, resolved to a typed dispatch target.
     pub handler: ItemHandler,
@@ -192,11 +195,23 @@ pub struct ItemTemplate {
     /// cap, grant every entry that hits"; `ExtractableItems` stops rolling
     /// once this many entries have been granted.
     pub extractable_count_max: i32,
-    /// `<skills><skill id=".." level=".." /></skills>` (Java
-    /// `EtcItem._skills`, read by `ItemSkillsTemplate.useItem` via
-    /// `getSkills(ItemSkillType.NORMAL)`) — `(skill_id, skill_level)` pairs,
+    /// `<skills><skill id=".." level=".." /></skills>` rows with no `type`
+    /// (Java `getSkills(ItemSkillType.NORMAL)`: what `ItemSkillsTemplate.useItem`
+    /// casts, and what a worn item grants) — `(skill_id, skill_level)` pairs,
     /// in document order.
     pub item_skills: Vec<(i32, i32)>,
+    /// The typed `<skill type="..">` rows, in document order. Java keeps both
+    /// halves in one `_skills` list; `getAllSkills` is the two chained.
+    pub typed_skills: Vec<super::kinds::ItemSkill>,
+    /// `<set name="equip_reuse_delay">` (Java `_equipReuseDelay`, seconds ×
+    /// 1000): the lock a worn item's active skills start under.
+    pub equip_reuse_delay_ms: i32,
+    /// `<set name="reuse_delay">` (Java `_reuseDelay`, ms): the item's own
+    /// reuse after a successful use.
+    pub reuse_delay: i32,
+    /// `<set name="shared_reuse_group">` (Java `_sharedReuseGroup`): items
+    /// of one group share their reuse.
+    pub shared_reuse_group: i32,
     /// `<set name="etcitem_type">`, narrowed to enchant classification.
     pub etc_item_type: EtcItemType,
     /// `<set name="enchant_enabled">` (Java `_enchantable`) — whether this item
@@ -205,9 +220,15 @@ pub struct ItemTemplate {
     /// `<set name="enchant_limit">` (Java `_enchantLimit`, 0 = no limit) — the
     /// cap an enchant scroll may not push past.
     pub enchant_limit: i32,
+    /// `<set name="gearScore">` (Java `_gearScore`, default 0) — the Combat
+    /// Power the item adds when worn, on top of its enchant's.
+    pub gear_score: i32,
     /// `<set name="is_magic_weapon">` (Java `Weapon._isMagicWeapon`; false for
     /// non-weapons) — splits the fighter/mage enchant rate groups.
     pub is_magic_weapon: bool,
+    /// `<set name="isAppearanceable">` (Java `_isAppearanceable`, default
+    /// false): an appearance stone may change or take this item's look.
+    pub is_appearanceable: bool,
     /// `<set name="immediate_effect">` / `<set name="ex_immediate_effect">`
     /// (Java `ItemTemplate.hasImmediateEffect`/`hasExImmediateEffect`, both
     /// default false). Either one makes `ItemSkillsTemplate` fire the item's
@@ -236,6 +257,19 @@ pub struct ItemTemplate {
     /// `<set name="change_weaponId">` (Java `Weapon._changeWeaponId`) — the
     /// item this weapon turns into under a change-weapon skill; 0 for none.
     pub change_weapon_id: i32,
+    /// `<set name="ensoulNormalSlots">` (Java `getEnsoulSlots`) — regular soul
+    /// crystal slots, 0-2.
+    #[serde(default)]
+    pub ensoul_normal_slots: i32,
+    /// `<set name="ensoulSpecialSlots">` (Java `getSpecialEnsoulSlots`) — the
+    /// special (mystic) soul crystal slot, 0 or 1.
+    #[serde(default)]
+    pub ensoul_special_slots: i32,
+    /// `ItemTemplate._elementals`: every `<stat type="firePower">`/`"fireRes">`
+    /// … through `setAttributes`, power and res alike keyed by element only
+    /// (`addFunctionTemplate`). Empty is Java's `null`.
+    #[serde(default)]
+    pub attributes: crate::model::inventory::Elementals,
 }
 
 #[cfg(test)]
@@ -269,17 +303,61 @@ impl ItemTemplate {
         self.kind != ItemKind::Etc && self.body_part != SLOT_NONE
     }
 
+    /// `ItemTemplate._heroItem` — an id range computed in the constructor, not a
+    /// datapack flag: the Interlude hero weapons (6611-6621), the hero circlet
+    /// (6842) and the three later hero accessories (9388-9390).
+    pub fn is_hero_item(&self) -> bool {
+        (6611..=6621).contains(&self.item_id)
+            || (9388..=9390).contains(&self.item_id)
+            || self.item_id == 6842
+    }
+
+    /// `ItemTemplate._common` — another constructor id range: 11605-12361 and
+    /// 20639-20653.
+    pub fn is_common(&self) -> bool {
+        (11605..=12361).contains(&self.item_id) || (20639..=20653).contains(&self.item_id)
+    }
+
+    /// `ItemTemplate.getCrystalCount(enchantLevel)`: the crystals an item at
+    /// this enchant yields, the grade's enchant bonus added per level (more
+    /// steeply past +3).
+    pub fn crystal_count_at(&self, enchant: i32) -> i32 {
+        let (armor, weapon) = self.crystal_type.crystal_enchant_bonus();
+        let bonus = match self.type2 {
+            super::TYPE2_SHIELD_ARMOR | super::TYPE2_ACCESSORY => armor,
+            super::TYPE2_WEAPON => weapon,
+            _ => return self.crystal_count,
+        };
+        if enchant > 3 {
+            let steps = if self.type2 == super::TYPE2_WEAPON {
+                2 * enchant - 3
+            } else {
+                3 * enchant - 6
+            };
+            self.crystal_count + bonus * steps
+        } else if enchant > 0 {
+            self.crystal_count + bonus * enchant
+        } else {
+            self.crystal_count
+        }
+    }
+
     /// `ItemTemplate.isEnchantable` — narrowed to the `enchant_enabled` flag
     /// (the `Config.ENCHANT_BLACKLIST` check isn't modelled).
     pub fn is_enchantable(&self) -> bool {
         self.enchant_enabled
     }
 
-    /// `Item.isDropable` — droppable on the ground and by a death drop.
-    /// (Java also refuses augmented / visual-transformed items; neither is a
-    /// state this port carries on the ground-drop path.)
+    /// `ItemTemplate.isDropable`: the template's flag. The instance's
+    /// `Item.isDropable` is [`crate::model::inventory::ItemInstance::is_dropable`].
     pub fn is_dropable(&self) -> bool {
         self.trade_flags.dropable
+    }
+
+    /// `ItemTemplate.isSealed`: `additionalName` is exactly "Sealed". Java
+    /// also reads `<set name="is_sealed">`, which no dist item sets.
+    pub fn is_sealed(&self) -> bool {
+        self.additional_name == "Sealed"
     }
 
     /// `Item.isTradeable` — may change owner (trade, private store, mail).
@@ -298,12 +376,6 @@ impl ItemTemplate {
     /// require tradability.
     pub fn is_depositable(&self, private_warehouse: bool) -> bool {
         self.trade_flags.depositable && (private_warehouse || self.is_tradable())
-    }
-
-    /// `Item.isTimeLimitedItem` — the template declares a `time` lifetime, so
-    /// the item expires. Java refuses to scatter such items on death.
-    pub fn is_time_limited(&self) -> bool {
-        self.time > 0
     }
 
     /// What a merchant pays for one of these: half the reference price (Java

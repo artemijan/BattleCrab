@@ -1,12 +1,13 @@
 //! `TwoHandedBluntBonus` / `TwoHandedSwordBonus` (G19).
 //!
-//! Rage 94, Frenzy 176 and Two-handed Weapon Mastery 293 grant extra pAtk and
-//! accuracy — but **only** while a matching *two-handed* weapon is equipped.
+//! Frenzy 176, Two-handed Weapon Mastery 293, Sword Expert 1609, Titanic
+//! Weapon 45414 and a few more grant extra stats — but **only** while a
+//! matching *two-handed* weapon is equipped.
 //! Both conditions are separate axes: a one-handed mace fails the slot test
 //! even though it passes the weapon-type one.
 
 use crate::model::skill::effects::SkillEffect;
-use crate::model::stats::Stat;
+use crate::model::stats::{Stat, StatModifierType};
 
 /// The `(stat, weapon_mask_set, two_handed)` triples a skill contributes.
 fn conditioned(
@@ -32,77 +33,107 @@ fn conditioned(
 // Parsing
 // ---------------------------------------------------------------------------
 
-/// All three carriers produce two-handed-conditioned modifiers. Rage 94 grants
-/// only pAtk; Frenzy 176 and Two-handed Weapon Mastery 293 grant pAtk and
-/// accuracy.
-#[test]
-fn the_three_carriers_produce_two_handed_modifiers() {
-    let skills = super::dist::skills_owned();
-    // Level 2: Rage 94's `pAtkAmount` is **0** at level 1 (see
-    // `rage_grants_nothing_at_level_one`), so level 1 would prove nothing.
-    for id in [94, 176, 293] {
-        let got = conditioned(&skills, id, 2);
-        assert!(
-            !got.is_empty(),
-            "skill {id} contributes something two-handed"
-        );
-        assert!(
-            got.iter().all(|(_, weapon_gated, _)| *weapon_gated),
-            "skill {id}: every one is weapon-gated too"
-        );
-        assert!(
-            got.iter().any(|(s, _, _)| *s == Stat::PhysicalAttack),
-            "skill {id} grants pAtk: {got:?}"
-        );
-    }
-    // Frenzy and the Mastery add accuracy on top; Rage does not.
-    for id in [176, 293] {
-        assert!(
-            conditioned(&skills, id, 2)
-                .iter()
-                .any(|(s, _, _)| *s == Stat::AccuracyCombat),
-            "skill {id} grants accuracy too"
-        );
-    }
+/// Every two-handed modifier a skill level contributes, as
+/// `(stat, mode, amount, weapon mask)`.
+fn two_handed(
+    skills: &crate::data::skill_data::SkillData,
+    id: i32,
+    level: i32,
+) -> Vec<(Stat, StatModifierType, f64, u32)> {
+    skills
+        .get(id, level)
+        .unwrap_or_else(|| panic!("skill {id} level {level} loads"))
+        .effects
+        .iter()
+        .filter_map(|e| match e {
+            SkillEffect::StatModifier(m) if m.two_handed => {
+                Some((m.stat, m.mode, m.amount, m.weapon_condition))
+            }
+            _ => None,
+        })
+        .collect()
 }
 
-/// Rage 94 declares `pAtkAmount = 0` at level 1 — the skill exists but grants
-/// nothing until level 2. A zero-amount modifier is dropped rather than stored,
-/// which is behaviourally identical to Java's `mergeAdd(stat, 0)` and keeps the
-/// effect list honest.
+fn sword() -> u32 {
+    crate::data::item_data::kinds::WeaponType::Sword.mask_bit()
+}
+
+fn blunt() -> u32 {
+    crate::data::item_data::kinds::WeaponType::Blunt.mask_bit()
+}
+
+/// Two-handed Weapon Mastery 293 level 1: a sword and a blunt bonus of
+/// +4.5 P. Atk. each. Its `<accuracyAmount>` is not a key the handler reads
+/// (Java's is `pAccuracyAmount`), so no accuracy lands — kept from Java.
 #[test]
-fn rage_grants_nothing_at_level_one() {
+fn the_mastery_covers_both_weapon_families() {
     let skills = super::dist::skills_owned();
-    assert!(conditioned(&skills, 94, 1).is_empty(), "level 1 is a no-op");
+    assert_eq!(
+        two_handed(&skills, 293, 1),
+        vec![
+            (Stat::PhysicalAttack, StatModifierType::Diff, 4.5, sword()),
+            (Stat::PhysicalAttack, StatModifierType::Diff, 4.5, blunt()),
+        ]
+    );
+    // `conditioned` sees every one weapon-gated too.
     assert!(
-        !conditioned(&skills, 94, 2).is_empty(),
-        "level 2 starts granting"
+        conditioned(&skills, 293, 1)
+            .iter()
+            .all(|&(_, gated, _)| gated)
     );
 }
 
-/// Rage 94 and Frenzy 176 carry **both** the Blunt and the Sword variant, so
-/// they cover either two-hander. (This is what made the naive per-effect
-/// cluster count read 5 when only 3 distinct skills are involved.)
+/// Frenzy 176: `pAtkMode PER` → +10 %, sword only.
 #[test]
-fn rage_and_frenzy_cover_both_weapon_families() {
+fn frenzy_is_a_sword_percentage() {
     let skills = super::dist::skills_owned();
-    for id in [94, 176] {
-        let masks: Vec<u32> = skills
-            .get(id, 2)
-            .unwrap()
-            .effects
-            .iter()
-            .filter_map(|e| match e {
-                SkillEffect::StatModifier(m) if m.two_handed => Some(m.weapon_condition),
-                _ => None,
-            })
-            .collect();
-        let distinct: std::collections::HashSet<u32> = masks.iter().copied().collect();
-        assert!(
-            distinct.len() >= 2,
-            "skill {id} carries both a blunt and a sword variant: {distinct:?}"
-        );
-    }
+    assert_eq!(
+        two_handed(&skills, 176, 1),
+        vec![(Stat::PhysicalAttack, StatModifierType::Per, 10.0, sword())]
+    );
+}
+
+/// The Essence handler's other pairs: Sword Expert 1609 adds attack speed,
+/// and Titanic Weapon 45414 the two ranges (`SkillBonusRange` is Java's
+/// `MAGIC_ATTACK_RANGE`) — the port read only pAtk and accuracy before.
+#[test]
+fn the_speed_and_range_pairs_land() {
+    let skills = super::dist::skills_owned();
+    assert_eq!(
+        two_handed(&skills, 1609, 1),
+        vec![
+            (Stat::PhysicalAttack, StatModifierType::Diff, 40.0, sword()),
+            (
+                Stat::PhysicalAttackSpeed,
+                StatModifierType::Diff,
+                30.0,
+                sword()
+            ),
+        ]
+    );
+    assert_eq!(
+        two_handed(&skills, 45414, 1),
+        vec![
+            (
+                Stat::PhysicalAttackSpeed,
+                StatModifierType::Diff,
+                100.0,
+                sword()
+            ),
+            (
+                Stat::PhysicalAttackRange,
+                StatModifierType::Diff,
+                100.0,
+                sword()
+            ),
+            (
+                Stat::MagicAttackRange,
+                StatModifierType::Diff,
+                100.0,
+                sword()
+            ),
+        ]
+    );
 }
 
 /// The two conditions are independent axes — the weapon-type mask is set *and*
@@ -141,7 +172,7 @@ fn the_slot_condition_reads_the_weapon_bodypart() {
     // A two-handed weapon really is marked `lrhand` in the datapack, and a
     // one-handed one is not — the premise the condition rests on.
     let first_in_slot =
-        |slot: i32| (1..=1000).find(|&id| items.get(id).is_some_and(|t| t.body_part == slot));
+        |slot: i64| (1..=1000).find(|&id| items.get(id).is_some_and(|t| t.body_part == slot));
     let two_handed = first_in_slot(crate::data::item_data::SLOT_LR_HAND);
     let one_handed = first_in_slot(crate::data::item_data::SLOT_R_HAND);
     assert!(two_handed.is_some(), "the dist has two-handed weapons");

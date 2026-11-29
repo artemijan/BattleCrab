@@ -1,23 +1,5 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/items.xsd">
-	<item id="6000" name="Blueprint: Tower of Insolence, 12th Floor" type="EtcItem">
-		<!-- Blueprint drafted by the architects of the Tower of Insolence. This is the blueprint of the 12th of 13 floors. -->
-		<set name="icon" val="icon.etc_letter_blue_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="400" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="6001" name="Blueprint: Tower of Insolence, 13th Floor" type="EtcItem">
-		<!-- Blueprint drafted by the architects of the Tower of Insolence. This is the blueprint of the 13th of 13 floors. -->
-		<set name="icon" val="icon.etc_letter_blue_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="400" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
 	<item id="6002" name="Ancient Porcelain" type="EtcItem">
 		<!-- Porcelain from the era of an ancient empire found in the Tower of Insolence. It Has not been evaluated by antique experts yet. -->
 		<set name="icon" val="icon.etc_oil_pot_white_i00" />
@@ -25,8 +7,8 @@
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="10" />
 		<set name="price" val="8000" />
-		<set name="is_questitem" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
+		<set name="is_questitem" val="true" />
 		<set name="is_stackable" val="true" />
 		<set name="is_depositable" val="false" />
 	</item>
@@ -37,20 +19,20 @@
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="10" />
 		<set name="price" val="80000" />
-		<set name="is_questitem" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
+		<set name="is_questitem" val="true" />
 		<set name="is_stackable" val="true" />
 		<set name="is_depositable" val="false" />
 	</item>
 	<item id="6004" name="Ancient Porcelain: High Quality" type="EtcItem">
-		<!-- Porcelain from the era of an ancient empire. Judged to be of "high grade" porcelain. -->
+		<!-- Porcelain from the era of an ancient empire. Considered of the high quality. -->
 		<set name="icon" val="icon.etc_oil_pot_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="10" />
 		<set name="price" val="16000" />
-		<set name="is_questitem" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
+		<set name="is_questitem" val="true" />
 		<set name="is_stackable" val="true" />
 		<set name="is_depositable" val="false" />
 	</item>
@@ -61,8 +43,8 @@
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="10" />
 		<set name="price" val="4000" />
-		<set name="is_questitem" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
+		<set name="is_questitem" val="true" />
 		<set name="is_stackable" val="true" />
 		<set name="is_depositable" val="false" />
 	</item>
@@ -73,334 +55,16 @@
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="10" />
 		<set name="price" val="2640" />
-		<set name="is_questitem" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
+		<set name="is_questitem" val="true" />
 		<set name="is_stackable" val="true" />
 		<set name="is_depositable" val="false" />
 	</item>
-	<item id="6007" name="Reagent Pouch" type="EtcItem">
-		<!-- Pouch that contains an alchemic reagent. Double-click to confirm contents. -->
-		<set name="icon" val="icon.etc_pouch_gray_i00" />
-		<set name="default_action" val="CAPSULE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="is_stackable" val="true" />
-		<set name="handler" val="ItemSkills" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_questitem" val="true" />
-		<set name="is_depositable" val="false" />
-		<skills>
-			<skill id="2174" level="1" /> <!-- Ingredient Bag -->
-		</skills>
-	</item>
-	<item id="6008" name="Reagent Pouch" type="EtcItem">
-		<!-- Pouch that contains an alchemic reagent. Double-click to confirm contents. -->
-		<set name="icon" val="icon.etc_pouch_yellow_i00" />
-		<set name="default_action" val="CAPSULE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="is_stackable" val="true" />
-		<set name="handler" val="ItemSkills" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_questitem" val="true" />
-		<set name="is_depositable" val="false" />
-		<skills>
-			<skill id="2174" level="2" /> <!-- Ingredient Bag -->
-		</skills>
-	</item>
-	<item id="6009" name="Reagent Pouch" type="EtcItem">
-		<!-- Pouch that contains an alchemic reagent. Double-click to confirm contents. -->
-		<set name="icon" val="icon.etc_pouch_brown_i00" />
-		<set name="default_action" val="CAPSULE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="is_stackable" val="true" />
-		<set name="handler" val="ItemSkills" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_questitem" val="true" />
-		<set name="is_depositable" val="false" />
-		<skills>
-			<skill id="2174" level="3" /> <!-- Ingredient Bag -->
-		</skills>
-	</item>
-	<item id="6010" name="Reagent Box" type="EtcItem">
-		<!-- Small box containing alchemic reagent. -->
-		<set name="icon" val="icon.etc_jewel_box_i00" />
-		<set name="default_action" val="CAPSULE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="is_stackable" val="true" />
-		<set name="handler" val="ItemSkills" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_questitem" val="true" />
-		<set name="is_depositable" val="false" />
-		<skills>
-			<skill id="2175" level="1" /> <!-- Ingredient Box -->
-		</skills>
-	</item>
-	<item id="6011" name="Wyrm's Blood" type="EtcItem">
-		<!-- Used to mix alchemic reagents. -->
-		<set name="icon" val="icon.etc_reagent_red_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="200" />
-		<set name="is_questitem" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-		<set name="is_depositable" val="false" />
-	</item>
-	<item id="6012" name="Lava Stone" type="EtcItem">
-		<!-- Used to mix alchemic reagents. -->
-		<set name="icon" val="icon.etc_inf_ore_high_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="200" />
-		<set name="is_questitem" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-		<set name="is_depositable" val="false" />
-	</item>
-	<item id="6013" name="Moonstone Shard" type="EtcItem">
-		<!-- Used to mix alchemic reagents. -->
-		<set name="icon" val="icon.etc_broken_crystal_silver_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="200" />
-		<set name="is_questitem" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-		<set name="is_depositable" val="false" />
-	</item>
-	<item id="6014" name="Rotten Bone Piece" type="EtcItem">
-		<!-- Used to mix alchemic reagents. -->
-		<set name="icon" val="icon.etc_piece_bone_black_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="200" />
-		<set name="is_questitem" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-		<set name="is_depositable" val="false" />
-	</item>
-	<item id="6015" name="Demon's Blood" type="EtcItem">
-		<!-- Used to mix alchemic reagents. -->
-		<set name="icon" val="icon.etc_reagent_green_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="200" />
-		<set name="is_questitem" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-		<set name="is_depositable" val="false" />
-	</item>
-	<item id="6016" name="Infernium Ore" type="EtcItem">
-		<!-- Used to mix alchemic reagents. -->
-		<set name="icon" val="icon.etc_inf_ore_least_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="200" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="6017" name="Blood Root" type="EtcItem">
-		<!-- Used to mix alchemic reagents. -->
-		<set name="icon" val="icon.etc_ginseng_red_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="200" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="6018" name="Volcanic Ash" type="EtcItem">
-		<!-- Used to mix alchemic reagents. -->
-		<set name="icon" val="icon.etc_powder_gray_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="100" />
-		<set name="is_questitem" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-		<set name="is_depositable" val="false" />
-	</item>
-	<item id="6019" name="Quicksilver" type="EtcItem">
-		<!-- Used to mix alchemic reagents. -->
-		<set name="icon" val="icon.etc_reagent_silver_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="200" />
-		<set name="is_questitem" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-		<set name="is_depositable" val="false" />
-	</item>
-	<item id="6020" name="Brimstone" type="EtcItem">
-		<!-- Used to mix alchemic reagents. -->
-		<set name="icon" val="icon.etc_powder_orange_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="200" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="6021" name="Dracoplasm" type="EtcItem">
-		<!-- Low-grade Reagent -->
-		<set name="icon" val="icon.etc_dragons_blood_i05" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="1200" />
-		<set name="is_questitem" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-		<set name="is_depositable" val="false" />
-	</item>
-	<item id="6022" name="Magma Dust" type="EtcItem">
-		<!-- Low-grade Reagent -->
-		<set name="icon" val="icon.etc_powder_red_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="2500" />
-		<set name="is_questitem" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-		<set name="is_depositable" val="false" />
-	</item>
-	<item id="6023" name="Moon Dust" type="EtcItem">
-		<!-- Low-grade Reagent -->
-		<set name="icon" val="icon.etc_powder_white_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="2500" />
-		<set name="is_questitem" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-		<set name="is_depositable" val="false" />
-	</item>
-	<item id="6024" name="Necroplasm" type="EtcItem">
-		<!-- Low-grade Reagent -->
-		<set name="icon" val="icon.etc_potion_purpel_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="2500" />
-		<set name="is_questitem" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-		<set name="is_depositable" val="false" />
-	</item>
-	<item id="6025" name="Demonplasm" type="EtcItem">
-		<!-- Low-grade Reagent -->
-		<set name="icon" val="icon.etc_potion_green_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="2500" />
-		<set name="is_questitem" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-		<set name="is_depositable" val="false" />
-	</item>
-	<item id="6026" name="Inferno Dust" type="EtcItem">
-		<!-- Low-grade Reagent -->
-		<set name="icon" val="icon.etc_powder_black_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="2500" />
-		<set name="is_questitem" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-		<set name="is_depositable" val="false" />
-	</item>
-	<item id="6027" name="Draconic Essence" type="EtcItem">
-		<!-- High-grade Reagent -->
-		<set name="icon" val="icon.etc_dragon_blood_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="2500" />
-		<set name="is_questitem" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-		<set name="is_depositable" val="false" />
-	</item>
-	<item id="6028" name="Fire Essence" type="EtcItem">
-		<!-- High-grade Reagent -->
-		<set name="icon" val="icon.etc_dragons_blood_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="2500" />
-		<set name="is_questitem" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-		<set name="is_depositable" val="false" />
-	</item>
-	<item id="6029" name="Lunargent" type="EtcItem">
-		<!-- High-grade Reagent -->
-		<set name="icon" val="icon.etc_mithril_ore_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="2500" />
-		<set name="is_questitem" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-		<set name="is_depositable" val="false" />
-	</item>
-	<item id="6030" name="Midnight Oil" type="EtcItem">
-		<!-- High-grade Reagent -->
-		<set name="icon" val="icon.etc_dragons_blood_i02" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="2500" />
-		<set name="is_questitem" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-		<set name="is_depositable" val="false" />
-	</item>
-	<item id="6031" name="Demonic Essence" type="EtcItem">
-		<!-- High-grade Reagent -->
-		<set name="icon" val="icon.etc_dragons_blood_i05" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="2500" />
-		<set name="is_questitem" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-		<set name="is_depositable" val="false" />
-	</item>
-	<item id="6032" name="Abyss Oil" type="EtcItem">
-		<!-- High-grade Reagent -->
-		<set name="icon" val="icon.etc_dragons_blood_i04" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="2500" />
-		<set name="is_questitem" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-		<set name="is_depositable" val="false" />
-	</item>
-	<item id="6033" name="Hellfire Oil" type="EtcItem">
-		<!-- Highest Grade Reagent -->
-		<set name="icon" val="icon.etc_luxury_wine_b_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="5000" />
-		<set name="is_questitem" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-		<set name="is_depositable" val="false" />
-	</item>
-	<item id="6034" name="Nightmare Oil" type="EtcItem">
-		<!-- Highest Grade Reagent -->
-		<set name="icon" val="icon.etc_luxury_wine_c_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="price" val="5000" />
-		<set name="is_questitem" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-		<set name="is_depositable" val="false" />
-	</item>
-	<item id="6035" name="Magic Haste Potion" type="EtcItem">
-		<!-- Casting Spd. is raised. -->
+	<item id="6035" name="Cast Quickening Potion" type="EtcItem">
+		<!-- Increases Casting Spd., when used. -->
 		<set name="icon" val="icon.etc_potion_of_acumen2_i00" />
 		<set name="default_action" val="SKILL_REDUCE" />
-		<set name="etcitem_type" val="POTION" />
+		<set name="etcitem_type" val="SCROLL" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="20" />
@@ -412,29 +76,29 @@
 		<set name="commissionItemType" val="POTION" />
 		<set name="for_npc" val="true" />
 		<skills>
-			<skill id="2169" level="1" /> <!-- Magic Haste Potion -->
+			<skill id="2169" level="1" /> <!-- Cast Quickening Potion -->
 		</skills>
 	</item>
 	<item id="6036" name="Greater Magic Haste Potion" type="EtcItem">
-		<!-- Casting Spd. is raised. -->
+		<!-- Increases Casting Spd., when used. Duration: 5 min. -->
 		<set name="icon" val="icon.etc_potion_of_acumen3_i00" />
 		<set name="default_action" val="SKILL_REDUCE" />
-		<set name="etcitem_type" val="POTION" />
+		<set name="etcitem_type" val="SCROLL" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="20" />
-		<set name="price" val="6000" />
+		<set name="price" val="3400" />
 		<set name="reuse_delay" val="500" />
 		<set name="is_stackable" val="true" />
 		<set name="is_oly_restricted" val="true" />
 		<set name="handler" val="ItemSkills" />
 		<set name="commissionItemType" val="POTION" />
 		<set name="for_npc" val="true" />
-		<cond addName="1" msgId="113">
+		<conditions addName="1" msgId="113">
 			<player flyMounted="false" />
-		</cond>
+		</conditions>
 		<skills>
-			<skill id="2169" level="2" /> <!-- Greater Magic Haste Potion -->
+			<skill id="2169" level="2" /> <!-- Greater Cast Quickening Potion -->
 		</skills>
 	</item>
 	<item id="6037" name="Scroll: Cancel Sleep" type="EtcItem">
@@ -453,9 +117,20 @@
 			<skill id="2170" level="1" /> <!-- Scroll: Cancel Sleep -->
 		</skills>
 	</item>
-	<item id="6038" name="Greater Mercenary Posting Ticket (Sword/Stationary)" type="EtcItem">
-		<!-- Gludio/Sword/Stationary. -->
-		<set name="icon" val="icon.mticket_sword_fix_i00" />
+	<item id="6038" name="Greater Mercenary Posting Ticket (Sword/Stationary)" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Cannot be used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
+		<set name="etcitem_type" val="CASTLE_GUARD" />
+		<set name="immediate_effect" val="true" />
+		<set name="material" val="PAPER" />
+		<set name="price" val="60000" />
+		<set name="is_stackable" val="true" />
+		<set name="commissionItemType" val="OTHER_ITEM" />
+		<set name="handler" val="MercTicket" />
+	</item>
+	<item id="6039" name="Greater Mercenary Posting Ticket (Spear/ Stationary)" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Cannot be used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -464,9 +139,9 @@
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
-	<item id="6039" name="Greater Mercenary Posting Ticket (Spear/Stationary)" type="EtcItem">
-		<!-- Gludio/Spear/Stationary. -->
-		<set name="icon" val="icon.mticket_pole_fix_i00" />
+	<item id="6040" name="Greater Mercenary Posting Ticket (Bow/Stationary)" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Cannot be used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -475,42 +150,42 @@
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
-	<item id="6040" name="Greater Mercenary Posting Ticket (Bow/Stationary)" type="EtcItem">
-		<!-- Gludio/Bow/Stationary. -->
-		<set name="icon" val="icon.mticket_bow_fix_i00" />
+	<item id="6041" name="Greater Mercenary Posting Ticket (Cleric/ Stationary)" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Cannot be used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="120000" />
+		<set name="price" val="200000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
-	<item id="6041" name="Greater Mercenary Posting Ticket (Cleric/Stationary)" type="EtcItem">
-		<!-- Gludio/Cleric/Stationary. -->
-		<set name="icon" val="icon.mticket_cleric_fix_i00" />
+	<item id="6042" name="Greater Mercenary Posting Ticket (Wizard/Stationary)" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Cannot be used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="250000" />
+		<set name="price" val="200000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
-	<item id="6042" name="Greater Mercenary Posting Ticket (Wizard/Stationary)" type="EtcItem">
-		<!-- Gludio/Wizard/Stationary. -->
-		<set name="icon" val="icon.mticket_wizard_fix_i00" />
+	<item id="6043" name="Greater Mercenary Posting Ticket (Sword/ Mobile)" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Cannot be used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="250000" />
+		<set name="price" val="60000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
-	<item id="6043" name="Greater Mercenary Posting Ticket (Sword/Mobile)" type="EtcItem">
-		<!-- Gludio/Sword/Mobile. -->
-		<set name="icon" val="icon.mticket_sword_move_i00" />
+	<item id="6044" name="Greater Mercenary Posting Ticket (Spear/ Mobile)" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Cannot be used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -519,9 +194,9 @@
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
-	<item id="6044" name="Greater Mercenary Posting Ticket (Spear/Mobile)" type="EtcItem">
-		<!-- Gludio/Spear/Mobile. -->
-		<set name="icon" val="icon.mticket_pole_move_i00" />
+	<item id="6045" name="Greater Mercenary Posting Ticket (Bow/ Mobile)" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Cannot be used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -530,535 +205,372 @@
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
-	<item id="6045" name="Greater Mercenary Posting Ticket (Bow/Mobile)" type="EtcItem">
-		<!-- Gludio/Bow/Mobile. -->
-		<set name="icon" val="icon.mticket_bow_move_i00" />
+	<item id="6046" name="Greater Mercenary Posting Ticket (Cleric/ Mobile)" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Cannot be used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="120000" />
+		<set name="price" val="200000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
-	<item id="6046" name="Greater Mercenary Posting Ticket (Cleric/Mobile)" type="EtcItem">
-		<!-- Gludio/Cleric/Mobile. -->
-		<set name="icon" val="icon.mticket_cleric_move_i00" />
+	<item id="6047" name="Greater Mercenary Posting Ticket (Wizard/Mobile)" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Cannot be used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="250000" />
+		<set name="price" val="200000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
-	</item>
-	<item id="6047" name="Greater Mercenary Posting Ticket (Wizard/Mobile)" type="EtcItem">
-		<!-- Gludio/Wizard/Mobile. -->
-		<set name="icon" val="icon.mticket_wizard_move_i00" />
-		<set name="etcitem_type" val="CASTLE_GUARD" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="price" val="250000" />
-		<set name="is_stackable" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="handler" val="MercTicket" />
-	</item>
-	<item id="6048" name="Trash" type="EtcItem">
-		<set name="icon" val="icon.mticket_sword_fix_i00" />
-		<set name="etcitem_type" val="CASTLE_GUARD" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="price" val="30000" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="6049" name="Trash" type="EtcItem">
-		<set name="icon" val="icon.mticket_pole_fix_i00" />
-		<set name="etcitem_type" val="CASTLE_GUARD" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="price" val="30000" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="6050" name="Trash" type="EtcItem">
-		<set name="icon" val="icon.mticket_bow_fix_i00" />
-		<set name="etcitem_type" val="CASTLE_GUARD" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="price" val="30000" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
 	</item>
 	<item id="6051" name="Greater Mercenary Posting Ticket (Sword/Stationary)" type="EtcItem">
-		<!-- Dion/Sword/Stationary. -->
+		<!-- Dion/ Sword/ Stationary. -->
 		<set name="icon" val="icon.mticket_sword_fix_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="80000" />
+		<set name="price" val="60000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6052" name="Greater Mercenary Posting Ticket (Spear/Stationary)" type="EtcItem">
-		<!-- Dion/Spear/Stationary. -->
+		<!-- Dion/ Spear/ Stationary. -->
 		<set name="icon" val="icon.mticket_pole_fix_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="100000" />
+		<set name="price" val="80000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6053" name="Greater Mercenary Posting Ticket (Bow/Stationary)" type="EtcItem">
-		<!-- Dion/Bow/Stationary. -->
+		<!-- Dion/ Bow/ Stationary. -->
 		<set name="icon" val="icon.mticket_bow_fix_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="120000" />
+		<set name="price" val="100000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6054" name="Greater Mercenary Posting Ticket (Cleric/Stationary)" type="EtcItem">
-		<!-- Dion/Cleric/Stationary. -->
+		<!-- Dion/ Healer/ Stationary. -->
 		<set name="icon" val="icon.mticket_cleric_fix_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="250000" />
+		<set name="price" val="200000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6055" name="Greater Mercenary Posting Ticket (Wizard/Stationary)" type="EtcItem">
-		<!-- Dion/Wizard/Stationary. -->
+		<!-- Dion/ Wizard/ Stationary. -->
 		<set name="icon" val="icon.mticket_wizard_fix_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="250000" />
+		<set name="price" val="200000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6056" name="Greater Mercenary Posting Ticket (Sword/Mobile)" type="EtcItem">
-		<!-- Dion/Sword/Mobile. -->
+		<!-- Dion/ Sword/ Mobile. -->
 		<set name="icon" val="icon.mticket_sword_move_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="80000" />
+		<set name="price" val="60000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6057" name="Greater Mercenary Posting Ticket (Spear/Mobile)" type="EtcItem">
-		<!-- Dion/Spear/Mobile. -->
+		<!-- Dion/ Spear/ Mobile. -->
 		<set name="icon" val="icon.mticket_pole_move_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="100000" />
+		<set name="price" val="80000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6058" name="Greater Mercenary Posting Ticket (Bow/Mobile)" type="EtcItem">
-		<!-- Dion/Bow/Mobile. -->
+		<!-- Dion/ Bow/ Mobile. -->
 		<set name="icon" val="icon.mticket_bow_move_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="120000" />
+		<set name="price" val="100000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6059" name="Greater Mercenary Posting Ticket (Cleric/Mobile)" type="EtcItem">
-		<!-- Dion/Cleric/Mobile. -->
+		<!-- Dion/ Healer/ Mobile. -->
 		<set name="icon" val="icon.mticket_cleric_move_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="250000" />
+		<set name="price" val="200000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6060" name="Greater Mercenary Posting Ticket (Wizard/Mobile)" type="EtcItem">
-		<!-- Dion/Wizard/Mobile. -->
+		<!-- Dion/ Wizard/ Mobile. -->
 		<set name="icon" val="icon.mticket_wizard_move_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="250000" />
+		<set name="price" val="200000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
-	<item id="6061" name="Trash" type="EtcItem">
-		<set name="icon" val="icon.mticket_cleric_fix_i00" />
-		<set name="etcitem_type" val="CASTLE_GUARD" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="price" val="30000" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="6062" name="Trash" type="EtcItem">
-		<set name="icon" val="icon.mticket_wizard_fix_i00" />
-		<set name="etcitem_type" val="CASTLE_GUARD" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="price" val="30000" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="6063" name="Trash" type="EtcItem">
-		<set name="icon" val="icon.mticket_sword_move_i00" />
-		<set name="etcitem_type" val="CASTLE_GUARD" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="price" val="30000" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
 	<item id="6064" name="Greater Mercenary Posting Ticket (Sword/Stationary)" type="EtcItem">
-		<!-- Giran/Sword/Stationary. -->
+		<!-- Giran/ Sword/ Stationary. -->
 		<set name="icon" val="icon.mticket_sword_fix_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="80000" />
+		<set name="price" val="60000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6065" name="Greater Mercenary Posting Ticket (Spear/Stationary)" type="EtcItem">
-		<!-- Giran/Spear/Stationary. -->
+		<!-- Giran/ Spear/ Stationary. -->
 		<set name="icon" val="icon.mticket_pole_fix_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="100000" />
+		<set name="price" val="80000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6066" name="Greater Mercenary Posting Ticket (Bow/Stationary)" type="EtcItem">
-		<!-- Giran/Bow/Stationary. -->
+		<!-- Giran/ Bow/ Stationary. -->
 		<set name="icon" val="icon.mticket_bow_fix_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="120000" />
+		<set name="price" val="100000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6067" name="Greater Mercenary Posting Ticket (Cleric/Stationary)" type="EtcItem">
-		<!-- Giran/Cleric/Stationary. -->
+		<!-- Giran/ Healer/ Stationary. -->
 		<set name="icon" val="icon.mticket_cleric_fix_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="250000" />
+		<set name="price" val="200000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6068" name="Greater Mercenary Posting Ticket (Wizard/Stationary)" type="EtcItem">
-		<!-- Giran/Wizard/Stationary. -->
+		<!-- Giran/ Wizard/ Stationary. -->
 		<set name="icon" val="icon.mticket_wizard_fix_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="250000" />
+		<set name="price" val="200000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6069" name="Greater Mercenary Posting Ticket (Sword/Mobile)" type="EtcItem">
-		<!-- Giran/Sword/Mobile. -->
+		<!-- Giran/ Sword/ Mobile. -->
 		<set name="icon" val="icon.mticket_sword_move_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="80000" />
+		<set name="price" val="60000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6070" name="Greater Mercenary Posting Ticket (Spear/Mobile)" type="EtcItem">
-		<!-- Giran/Spear/Mobile. -->
+		<!-- Giran/ Spear/ Mobile. -->
 		<set name="icon" val="icon.mticket_pole_move_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="100000" />
+		<set name="price" val="80000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6071" name="Greater Mercenary Posting Ticket (Bow/Mobile)" type="EtcItem">
-		<!-- Giran/Bow/Mobile. -->
+		<!-- Giran/ Bow/ Mobile. -->
 		<set name="icon" val="icon.mticket_bow_move_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="120000" />
+		<set name="price" val="100000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6072" name="Greater Mercenary Posting Ticket (Cleric/Mobile)" type="EtcItem">
-		<!-- Giran/Cleric/Mobile. -->
+		<!-- Giran/ Healer/ Mobile. -->
 		<set name="icon" val="icon.mticket_cleric_move_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="250000" />
+		<set name="price" val="200000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6073" name="Greater Mercenary Posting Ticket (Wizard/Mobile)" type="EtcItem">
-		<!-- Giran/Wizard/Mobile. -->
+		<!-- Giran/ Wizard/ Mobile. -->
 		<set name="icon" val="icon.mticket_wizard_move_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="250000" />
+		<set name="price" val="200000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
-	<item id="6074" name="Trash" type="EtcItem">
-		<set name="icon" val="icon.mticket_pole_move_i00" />
-		<set name="etcitem_type" val="CASTLE_GUARD" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="price" val="30000" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="6075" name="Trash" type="EtcItem">
-		<set name="icon" val="icon.mticket_bow_move_i00" />
-		<set name="etcitem_type" val="CASTLE_GUARD" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="price" val="30000" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="6076" name="Trash" type="EtcItem">
-		<set name="icon" val="icon.mticket_cleric_move_i00" />
-		<set name="etcitem_type" val="CASTLE_GUARD" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="price" val="30000" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
 	<item id="6077" name="Greater Mercenary Posting Ticket (Sword/Stationary)" type="EtcItem">
-		<!-- Oren/Sword/Stationary. -->
+		<!-- Oren/ Sword/ Stationary. -->
 		<set name="icon" val="icon.mticket_sword_fix_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="80000" />
+		<set name="price" val="60000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6078" name="Greater Mercenary Posting Ticket (Spear/Stationary)" type="EtcItem">
-		<!-- Oren/Spear/Stationary. -->
+		<!-- Oren/ Spear/ Stationary. -->
 		<set name="icon" val="icon.mticket_pole_fix_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="100000" />
+		<set name="price" val="80000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6079" name="Greater Mercenary Posting Ticket (Bow/Stationary)" type="EtcItem">
-		<!-- Oren/Bow/Stationary. -->
+		<!-- Oren/ Bow/ Stationary. -->
 		<set name="icon" val="icon.mticket_bow_fix_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="120000" />
+		<set name="price" val="100000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6080" name="Greater Mercenary Posting Ticket (Cleric/Stationary)" type="EtcItem">
-		<!-- Oren/Cleric/Stationary. -->
+		<!-- Oren/ Healer/ Stationary. -->
 		<set name="icon" val="icon.mticket_cleric_fix_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="250000" />
+		<set name="price" val="200000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6081" name="Greater Mercenary Posting Ticket (Wizard/Stationary)" type="EtcItem">
-		<!-- Oren/Wizard/Stationary. -->
+		<!-- Oren/ Wizard/ Stationary. -->
 		<set name="icon" val="icon.mticket_wizard_fix_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="250000" />
+		<set name="price" val="200000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6082" name="Greater Mercenary Posting Ticket (Sword/Mobile)" type="EtcItem">
-		<!-- Oren/Sword/Mobile. -->
+		<!-- Oren/ Sword/ Mobile. -->
 		<set name="icon" val="icon.mticket_sword_move_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="80000" />
+		<set name="price" val="60000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6083" name="Greater Mercenary Posting Ticket (Spear/Mobile)" type="EtcItem">
-		<!-- Oren/Spear/Mobile. -->
+		<!-- Oren/ Spear/ Mobile. -->
 		<set name="icon" val="icon.mticket_pole_move_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="100000" />
+		<set name="price" val="80000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6084" name="Greater Mercenary Posting Ticket (Bow/Mobile)" type="EtcItem">
-		<!-- Oren/Bow/Mobile. -->
+		<!-- Oren/ Bow/ Mobile. -->
 		<set name="icon" val="icon.mticket_bow_move_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="120000" />
+		<set name="price" val="100000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6085" name="Greater Mercenary Posting Ticket (Cleric/Mobile)" type="EtcItem">
-		<!-- Oren/Cleric/Mobile. -->
+		<!-- Oren/ Healer/ Mobile. -->
 		<set name="icon" val="icon.mticket_cleric_move_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="250000" />
+		<set name="price" val="200000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6086" name="Greater Mercenary Posting Ticket (Wizard/Mobile)" type="EtcItem">
-		<!-- Oren/Wizard/Mobile. -->
+		<!-- Oren/ Wizard/ Mobile. -->
 		<set name="icon" val="icon.mticket_wizard_move_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="250000" />
+		<set name="price" val="200000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
-	<item id="6087" name="Trash" type="EtcItem">
-		<set name="icon" val="icon.mticket_wizard_move_i00" />
-		<set name="etcitem_type" val="CASTLE_GUARD" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="price" val="30000" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="6088" name="Trash" type="EtcItem">
-		<set name="icon" val="icon.mticket_sword_fix_i00" />
-		<set name="etcitem_type" val="CASTLE_GUARD" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="price" val="30000" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="6089" name="Trash" type="EtcItem">
-		<set name="icon" val="icon.mticket_pole_fix_i00" />
-		<set name="etcitem_type" val="CASTLE_GUARD" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="price" val="30000" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
 	<item id="6090" name="Greater Mercenary Posting Ticket (Sword/Stationary)" type="EtcItem">
-		<!-- Aden/Sword/Stationary. -->
+		<!-- Aden/ Sword/ Stationary. -->
 		<set name="icon" val="icon.mticket_sword_fix_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="80000" />
+		<set name="price" val="60000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6091" name="Greater Mercenary Posting Ticket (Spear/Stationary)" type="EtcItem">
-		<!-- Aden/Spear/Stationary. -->
+		<!-- Aden/ Spear/ Stationary. -->
 		<set name="icon" val="icon.mticket_pole_fix_i00" />
-		<set name="etcitem_type" val="CASTLE_GUARD" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="price" val="100000" />
-		<set name="is_stackable" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="handler" val="MercTicket" />
-	</item>
-	<item id="6092" name="Greater Mercenary Posting Ticket (Bow/Stationary)" type="EtcItem">
-		<!-- Aden/Bow/Stationary. -->
-		<set name="icon" val="icon.mticket_bow_fix_i00" />
-		<set name="etcitem_type" val="CASTLE_GUARD" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="price" val="120000" />
-		<set name="is_stackable" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="handler" val="MercTicket" />
-	</item>
-	<item id="6093" name="Greater Mercenary Posting Ticket (Cleric/Stationary)" type="EtcItem">
-		<!-- Aden/Cleric/Stationary. -->
-		<set name="icon" val="icon.mticket_cleric_fix_i00" />
-		<set name="etcitem_type" val="CASTLE_GUARD" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="price" val="250000" />
-		<set name="is_stackable" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="handler" val="MercTicket" />
-	</item>
-	<item id="6094" name="Greater Mercenary Posting Ticket (Wizard/Stationary)" type="EtcItem">
-		<!-- Aden/Wizard/Stationary. -->
-		<set name="icon" val="icon.mticket_wizard_fix_i00" />
-		<set name="etcitem_type" val="CASTLE_GUARD" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="price" val="250000" />
-		<set name="is_stackable" val="true" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="handler" val="MercTicket" />
-	</item>
-	<item id="6095" name="Greater Mercenary Posting Ticket (Sword/Mobile)" type="EtcItem">
-		<!-- Aden/Sword/Mobile. -->
-		<set name="icon" val="icon.mticket_sword_move_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -1067,9 +579,9 @@
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
-	<item id="6096" name="Greater Mercenary Posting Ticket (Spear/Mobile)" type="EtcItem">
-		<!-- Aden/Spear/Mobile. -->
-		<set name="icon" val="icon.mticket_pole_move_i00" />
+	<item id="6092" name="Greater Mercenary Posting Ticket (Bow/Stationary)" type="EtcItem">
+		<!-- Aden/ Bow/ Stationary. -->
+		<set name="icon" val="icon.mticket_bow_fix_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -1078,35 +590,79 @@
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
+	<item id="6093" name="Greater Mercenary Posting Ticket (Cleric/Stationary)" type="EtcItem">
+		<!-- Aden/ Healer/ Stationary. -->
+		<set name="icon" val="icon.mticket_cleric_fix_i00" />
+		<set name="etcitem_type" val="CASTLE_GUARD" />
+		<set name="immediate_effect" val="true" />
+		<set name="material" val="PAPER" />
+		<set name="price" val="200000" />
+		<set name="is_stackable" val="true" />
+		<set name="commissionItemType" val="OTHER_ITEM" />
+		<set name="handler" val="MercTicket" />
+	</item>
+	<item id="6094" name="Greater Mercenary Posting Ticket (Wizard/Stationary)" type="EtcItem">
+		<!-- Aden/ Wizard/ Stationary. -->
+		<set name="icon" val="icon.mticket_wizard_fix_i00" />
+		<set name="etcitem_type" val="CASTLE_GUARD" />
+		<set name="immediate_effect" val="true" />
+		<set name="material" val="PAPER" />
+		<set name="price" val="200000" />
+		<set name="is_stackable" val="true" />
+		<set name="commissionItemType" val="OTHER_ITEM" />
+		<set name="handler" val="MercTicket" />
+	</item>
+	<item id="6095" name="Greater Mercenary Posting Ticket (Sword/Mobile)" type="EtcItem">
+		<!-- Aden/ Sword/ Mobile. -->
+		<set name="icon" val="icon.mticket_sword_move_i00" />
+		<set name="etcitem_type" val="CASTLE_GUARD" />
+		<set name="immediate_effect" val="true" />
+		<set name="material" val="PAPER" />
+		<set name="price" val="60000" />
+		<set name="is_stackable" val="true" />
+		<set name="commissionItemType" val="OTHER_ITEM" />
+		<set name="handler" val="MercTicket" />
+	</item>
+	<item id="6096" name="Greater Mercenary Posting Ticket (Spear/Mobile)" type="EtcItem">
+		<!-- Aden/ Spear/ Mobile. -->
+		<set name="icon" val="icon.mticket_pole_move_i00" />
+		<set name="etcitem_type" val="CASTLE_GUARD" />
+		<set name="immediate_effect" val="true" />
+		<set name="material" val="PAPER" />
+		<set name="price" val="80000" />
+		<set name="is_stackable" val="true" />
+		<set name="commissionItemType" val="OTHER_ITEM" />
+		<set name="handler" val="MercTicket" />
+	</item>
 	<item id="6097" name="Greater Mercenary Posting Ticket (Bow/Mobile)" type="EtcItem">
-		<!-- Aden/Bow/Mobile. -->
+		<!-- Aden/ Bow/ Mobile. -->
 		<set name="icon" val="icon.mticket_bow_move_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="120000" />
+		<set name="price" val="100000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6098" name="Greater Mercenary Posting Ticket (Cleric/Mobile)" type="EtcItem">
-		<!-- Aden/Cleric/Mobile. -->
+		<!-- Aden/ Healer/ Mobile. -->
 		<set name="icon" val="icon.mticket_cleric_move_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="250000" />
+		<set name="price" val="200000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />
 	</item>
 	<item id="6099" name="Greater Mercenary Posting Ticket (Wizard/Mobile)" type="EtcItem">
-		<!-- Aden/Wizard/Mobile. -->
+		<!-- Aden/ Wizard/ Mobile. -->
 		<set name="icon" val="icon.mticket_wizard_move_i00" />
 		<set name="etcitem_type" val="CASTLE_GUARD" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="price" val="250000" />
+		<set name="price" val="200000" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
 		<set name="handler" val="MercTicket" />

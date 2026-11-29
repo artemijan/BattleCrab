@@ -33,7 +33,7 @@ fn potion_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
         t.item_id = item_id;
         t.name = format!("Potion {item_id}");
         t.is_stackable = true;
-        t.handler = crate::data::item_data::kinds::ItemHandler::ItemSkills;
+        t.handler = crate::data::item_data::kinds::ItemHandler::ItemSkillsTemplate;
         t.item_skills = vec![(skill_id, 1)];
         // The dist's potions: `default_action = SKILL_REDUCE` +
         // `immediate_effect`, which is what makes the handler consume one.
@@ -233,7 +233,7 @@ fn an_olympiad_competitor_is_dropped() {
     give_to_player(&mut world, HP_GOOD, 5, 0x4B00_0014, PLAYER);
     world.cfg.auto_potions.in_olympiad = false;
     world.auto_potion_players.insert(PLAYER);
-    world.olympiad.in_competition.insert(PLAYER);
+    enter_olympiad_mode(&mut world, PLAYER);
 
     crate::game_loop::automation::potions::tick(&mut world);
     assert!(!world.auto_potion_players.contains(&PLAYER));
@@ -260,7 +260,7 @@ fn cp_has_its_own_pool() {
     t.item_id = CP_POTION;
     t.name = "CP Potion".into();
     t.is_stackable = true;
-    t.handler = crate::data::item_data::kinds::ItemHandler::ItemSkills;
+    t.handler = crate::data::item_data::kinds::ItemHandler::ItemSkillsTemplate;
     t.item_skills = vec![(9104, 1)];
     t.default_action = crate::data::item_data::kinds::ActionType::SkillReduce;
     t.immediate_effect = true;
@@ -299,4 +299,23 @@ fn cp_has_its_own_pool() {
         4,
         "25 % is below the 70 % mark"
     );
+}
+
+/// `ItemSkills` ("Item skills not allowed on Olympiad", and every potion on this
+/// dist uses it) refuses inside a match whatever the auto-potion config says.
+#[test]
+fn the_item_skills_handler_refuses_in_the_olympiad() {
+    let (mut world, mut rx) = potion_world();
+    give_to_player(&mut world, HP_GOOD, 5, 0x4B00_0015, PLAYER);
+    let mut t = world.data.item_data.get(HP_GOOD).unwrap().clone();
+    t.handler = crate::data::item_data::kinds::ItemHandler::ItemSkills;
+    world.data.item_data.insert_for_test(t);
+    enter_olympiad_mode(&mut world, PLAYER);
+    while rx.try_recv().is_ok() {}
+    let oid =
+        crate::game_loop::character::inventory::carried_item(&world, PLAYER, HP_GOOD).unwrap();
+
+    crate::game_loop::items::auto_use_item(&mut world, PLAYER, oid, false);
+
+    assert_eq!(count_of(&world, HP_GOOD), 5, "nothing was drunk");
 }

@@ -45,6 +45,10 @@ fn aoe_skill(id: i32, scope: AffectScope, object: AffectObject, range: i32) -> S
         activate_rate: -1,
         lvl_bonus_rate: 0,
         over_hit: false,
+        light_soul_max_consume: 0,
+        shadow_soul_max_consume: 0,
+        is_triggered_skill: false,
+        charge_consume_count: 0,
         abnormal_visuals: Vec::new(),
         toggle_group_id: 0,
         affect_scope: scope,
@@ -54,6 +58,9 @@ fn aoe_skill(id: i32, scope: AffectScope, object: AffectObject, range: i32) -> S
         can_be_dispelled: true,
         is_debuff: true,
         stay_after_death: false,
+        irreplaceable_buff: false,
+        subordination_abnormal_type: "NONE".to_owned(),
+        abnormal_instant: false,
         effects: vec![SkillEffect::StatModifier(StatModifierEffect {
             stat: Stat::PhysicalDefence,
             mode: StatModifierType::Per,
@@ -63,6 +70,7 @@ fn aoe_skill(id: i32, scope: AffectScope, object: AffectObject, range: i32) -> S
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         })],
         ..Default::default()
     }
@@ -219,21 +227,6 @@ fn dead_creatures_are_skipped() {
         !hit.contains(&b),
         "a corpse is not swept into a hostile AoE"
     );
-}
-
-/// Drop two players into one party directly — the invite/accept packet dance
-/// is exercised in `social_tests`; here only the resulting state matters.
-fn put_in_party(world: &mut World, leader: i32, member: i32) {
-    use crate::model::components::social::PartyRef;
-    use crate::model::party::{LootRule, Party};
-
-    let party_id = world.next_party_id;
-    world.next_party_id += 1;
-    let mut party = Party::new(leader, LootRule::FindersKeepers, 0);
-    party.members.push(member);
-    world.parties.insert(party_id, party);
-    world.objects.add_components(&leader, PartyRef(party_id));
-    world.objects.add_components(&member, PartyRef(party_id));
 }
 
 // ---------------------------------------------------------------------------
@@ -407,7 +400,16 @@ fn aoe_nuke_damages_the_whole_cluster() {
     let (mut world, _db, _l) = cast_test_world();
 
     let mut nuke = aoe_skill(9200, AffectScope::Range, AffectObject::NotFriend, 300);
-    nuke.effects = vec![SkillEffect::MagicalAttack { power: 50.0 }];
+    nuke.effects = vec![SkillEffect::MagicalDamage {
+        power: 50.0,
+        debuff_modifier: 1.0,
+        races: Vec::new(),
+        race_modifier: 1.0,
+        abnormals: Vec::new(),
+        abnormal_modifier: 1.0,
+        repeat_count: 1,
+        chance_to_repeat: 0,
+    }];
     nuke.hit_time = 100;
     world.data.skill_data.insert_for_test(nuke);
 
@@ -774,6 +776,22 @@ fn an_enemy_aura_debuffs_the_monsters_in_range() {
     assert!(!has_buff(&world, far, PULSE));
 }
 
+/// A synergy (`A6`) pulse is exempt from the aura's block (`onStart` skips
+/// it) and lands on the holder each pulse (`applyEffects(effector,
+/// effector)`), with nobody else around.
+#[test]
+fn a_synergy_pulse_lands_on_the_holder() {
+    let (mut world, _db, _l) = cast_test_world();
+    let mut pulse = party_pulse();
+    pulse.synergy = true;
+    let _out = switch_aura_on(&mut world, pulse);
+
+    use_magic(&mut world, CID, CASTER, AURA, false, false);
+    world.tick += PULSE_INTERVAL;
+    apply_due_tasks(&mut world);
+    assert!(has_buff(&world, CASTER, PULSE));
+}
+
 // ---------------------------------------------------------------------------
 // The four narrow affect objects
 // ---------------------------------------------------------------------------
@@ -861,12 +879,12 @@ fn hidden_place_passes_nothing_and_wyvern_object_reads_the_category() {
     let (mut world, _db, _l) = cast_test_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let (wyvern, mob, _far) = spawn_cluster(&mut world);
-    add_test_npc(&mut world, wyvern + 10, 12621, "Monster", 5, 50, 0, 0);
+    add_test_npc(&mut world, wyvern + 10, 15955, "Monster", 5, 50, 0, 0);
     let wyvern = wyvern + 10;
     world
         .data
         .categories
-        .insert_for_test("WYVERN_GROUP", &[12621]);
+        .insert_for_test("WYVERN_GROUP", &[15955]);
 
     for oid in [CASTER, wyvern, mob] {
         assert!(!passes_affect_object(
@@ -1006,12 +1024,12 @@ fn static_object_scope_sweeps_doors_only() {
     assert!(targets_affected(&mut world, CASTER, CASTER, &skill).is_empty());
 }
 
-/// `BALAKAS_SCOPE` and `WYVERN_SCOPE` are empty bodies in Java, so the cast
+/// `VALAKAS_SCOPE` and `WYVERN_SCOPE` are empty bodies in Java, so the cast
 /// affects nobody — not even its own `SELF` target. Valakas casts Meteor Storm
 /// (4690) from his skill AI; reading the scope as single-target landed it on
 /// Valakas himself.
 #[test]
-fn balakas_and_wyvern_scopes_affect_nobody() {
+fn valakas_and_wyvern_scopes_affect_nobody() {
     let (mut world, _db, _l) = cast_test_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 50, 0);
     let (valakas, _b, _far) = spawn_cluster(&mut world);
@@ -1020,7 +1038,7 @@ fn balakas_and_wyvern_scopes_affect_nobody() {
         .get(4690, 1)
         .cloned()
         .expect("Valakas Meteor Storm");
-    assert_eq!(meteor_storm.affect_scope, AffectScope::Balakas);
+    assert_eq!(meteor_storm.affect_scope, AffectScope::Valakas);
     assert!(targets_affected(&mut world, valakas, valakas, &meteor_storm).is_empty());
 
     let wyvern_breath = aoe_skill(4289, AffectScope::Wyvern, AffectObject::WyvernObject, 200);

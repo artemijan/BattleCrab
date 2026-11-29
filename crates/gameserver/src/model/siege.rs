@@ -92,6 +92,19 @@ pub struct Siege {
     /// (owning clan id + flag npc oid). A flag is an attacker's respawn point
     /// (`getTeleToLocation(SIEGEFLAG)`) until a defender destroys it.
     pub flags: Vec<(i32, i32)>,
+    /// Java `_isRegistrationOver`: set by the 24 h rung and by
+    /// `setNextSiegeDate` (true when the date is over `maxConcurrent`).
+    /// Only the owner's defender approval reads it.
+    pub registration_over: bool,
+    /// `CastleManager._castleSiegeDate`: the date `setNextSiegeDate` last
+    /// registered for this castle, counted against `maxConcurrent`.
+    pub registered_date: Option<i64>,
+    /// Generation of `_scheduledSiegeInfoTask`: re-arming bumps it, so a
+    /// superseded task fires as a no-op (Java's `cancel(false)`).
+    pub info_task_seq: u64,
+    /// Generation of `_scheduledStartSiegeTask`'s chain, bumped by
+    /// `startAutoTask` (Java's `cancel` of the previous chain).
+    pub auto_task_seq: u64,
 }
 
 impl Siege {
@@ -104,6 +117,10 @@ impl Siege {
             spawned_npcs: Vec::new(),
             control_tower_count: 0,
             flags: Vec::new(),
+            registration_over: false,
+            registered_date: None,
+            info_task_seq: 0,
+            auto_task_seq: 0,
         }
     }
 

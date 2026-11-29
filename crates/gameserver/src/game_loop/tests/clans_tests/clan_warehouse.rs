@@ -17,6 +17,11 @@ fn clan_warehouse_withdrawal_is_leader_only_at_the_shipped_setting() {
     world.clans.insert(
         clan_id,
         Clan {
+            sub_pledge_skills: Default::default(),
+            mercenaries: Default::default(),
+            exp: 0,
+            rank: 0,
+            vars: Default::default(),
             id: clan_id,
             name: "WhGate".into(),
             leader_id: 3001,
@@ -98,6 +103,11 @@ fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
     world.clans.insert(
         clan_id,
         Clan {
+            sub_pledge_skills: Default::default(),
+            mercenaries: Default::default(),
+            exp: 0,
+            rank: 0,
+            vars: Default::default(),
             id: clan_id,
             name: "WhClan".into(),
             leader_id: 3001,
@@ -140,8 +150,10 @@ fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
         .unwrap()
         .clan_privs = 0;
 
-    // Leader deposits 500 adena into the shared clan warehouse.
+    // Leader deposits 500 adena into the shared clan warehouse, paying
+    // Essence's 100 L-Coin per line.
     inventory::add_inventory_item(&mut world, 3001, 57, 500).unwrap();
+    inventory::add_inventory_item(&mut world, 3001, crate::data::item_data::LCOIN_ID, 100).unwrap();
     let adena_oid = item_oid(&world, 3001, 57);
     warehouse::open_clan(&mut world, 1, 3001, false); // keeper bypass → active = clan
     let deposit = {

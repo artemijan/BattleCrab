@@ -1,55 +1,194 @@
-//! Item commands — `AdminCreateItem`'s `//create_item`, `//give_item_target`,
-//! `//give_item_to_all`, `//create_coin`, the `//itemcreate`/`//enchant` HTML
-//! menus, and `AdminDestroyItems`' inventory-wipe commands.
+//! Item commands: `AdminCreateItem` and `AdminDestroyItems`, ported against
+//! Java.
+//!
+//! **`AdminCreateItem` is one if-chain over the raw command**
+//! ([`admin_create_item`]), in Java's order, each arm reading
+//! `command.substring(n)` (the prefix's length for the first four). An arm
+//! whose `substring` would run past the end throws to the command handler,
+//! which prints its `Exception during execution of  '…'` line, as do the
+//! bad numbers and missing items of the arms with no `catch`;
+//! `//create_item`, `//create_coin` and `//give_item_target` catch it, but
+//! their prefix is exactly `n` long, so their usage lines are never sent.
+//!
+//! Java's quirks, kept as written:
+//!
+//! - **`//create_item <id> <count> [enchant]`** reads the first three
+//!   tokens and ignores the rest. The enchant form says "This item is not
+//!   enchantable, no enchant applied." whenever no enchant is applied,
+//!   including an enchant of 0. Only the last item created is enchanted.
+//! - **`//create_coin`** knows `Adena`, `AncientAdena` and `LCoin`,
+//!   case-sensitively. One token with an unknown name is item 0, "This item
+//!   doesn't exist."; two tokens with an unknown name say nothing.
+//! - **`//give_item_to_all` and `//delete_item` change the inventory without
+//!   telling its owner**: Java calls the inventory's own `addItem` and
+//!   `destroyItem`, which send no `InventoryUpdate`.
+//! - **`//delete_item` on a ground item** reads the loot owner. A protected
+//!   drop's owner online answers that player's item list and "Item
+//!   deleted." with nothing deleted; an unprotected one "Item doesn't have
+//!   owner.".
+//! - **`AdminDestroyItems`** sends one `InventoryUpdate` and no message.
+//!
+//! Gap: `//delete_item <id> <negative>` grows the stack in Java
+//! (`Inventory.destroyItem` changes the count by `-count`); here the count is
+//! clamped to the stack.
 
 use crate::game_loop::character::inventory;
-use crate::game_loop::helpers::nth_arg;
+use crate::game_loop::combat::target;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_to_client;
-use crate::model::inventory::{Inventory, ItemChange};
+use crate::model::Player;
+use crate::model::components::commerce::GroundItem;
+use crate::model::inventory::Inventory;
 use crate::world::World;
 
-use super::send_message;
-use crate::game_loop::combat::target;
-/// `AdminCreateItem`'s `//create_item [id] [num]` — create `num` (default 1) of
-/// item `id` on the GM, then (always, exactly like Java) reopen
-/// `itemcreation.htm`. Java tokenizes `command.substring(17)`: 1 token → count 1,
-/// 2 tokens → given count, 0 or 3+ tokens → nothing created and no error (the
-/// "Item" main-menu button with an empty QuickBox sends 0 tokens, so it just
-/// opens the menu). A non-numeric id/count → "Specify a valid number.".
-pub(super) fn admin_create_item(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    if matches!(args.len(), 1 | 2) {
-        match parse_id_count(args) {
-            Some((id, num)) => create_item(world, client_id, object_id, object_id, id, num),
-            None => send_message(world, client_id, "Specify a valid number."),
+use super::{send_message, send_sys_message};
+
+/// `AdminCreateItem.useAdminCommand`.
+pub(super) fn admin_create_item(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    if full == "admin_itemcreate" {
+        super::menu::show_admin_html(world, client_id, "itemcreation.htm");
+    } else if let Some(val) = full.strip_prefix("admin_create_item") {
+        let st: Vec<&str> = val.split_whitespace().collect();
+        let parsed = (|| -> Result<(), std::num::ParseIntError> {
+            if st.len() >= 2 {
+                let id = st[0].parse::<i32>()?;
+                let num = st[1].parse::<i64>()?;
+                match st.get(2) {
+                    Some(enchant) => {
+                        let enchant = enchant.parse::<i32>()?;
+                        create_item(
+                            world,
+                            client_id,
+                            object_id,
+                            object_id,
+                            id,
+                            num,
+                            Some(enchant),
+                        );
+                    }
+                    None => create_item(world, client_id, object_id, object_id, id, num, None),
+                }
+            } else if st.len() == 1 {
+                let id = st[0].parse::<i32>()?;
+                create_item(world, client_id, object_id, object_id, id, 1, None);
+            }
+            Ok(())
+        })();
+        if parsed.is_err() {
+            send_sys_message(world, client_id, "Specify a valid number.");
+        }
+        super::menu::show_admin_html(world, client_id, "itemcreation.htm");
+    } else if let Some(val) = full.strip_prefix("admin_create_coin") {
+        let st: Vec<&str> = val.split_whitespace().collect();
+        let parsed = (|| -> Result<(), std::num::ParseIntError> {
+            if st.len() == 2 {
+                let id = coin_id(st[0]);
+                if id > 0 {
+                    let num = st[1].parse::<i64>()?;
+                    create_item(world, client_id, object_id, object_id, id, num, None);
+                }
+            } else if st.len() == 1 {
+                let id = coin_id(st[0]);
+                create_item(world, client_id, object_id, object_id, id, 1, None);
+            }
+            Ok(())
+        })();
+        if parsed.is_err() {
+            send_sys_message(world, client_id, "Specify a valid number.");
+        }
+        super::menu::show_admin_html(world, client_id, "itemcreation.htm");
+    } else if let Some(val) = full.strip_prefix("admin_give_item_target") {
+        let Some(target) =
+            target::current(world, object_id).filter(|t| world.objects.has_component::<Player>(t))
+        else {
+            send_sys_message(world, client_id, "Invalid target.");
+            return;
+        };
+        let st: Vec<&str> = val.split_whitespace().collect();
+        let parsed = (|| -> Result<(), std::num::ParseIntError> {
+            if st.len() == 2 {
+                let id = st[0].parse::<i32>()?;
+                let num = st[1].parse::<i64>()?;
+                create_item(world, client_id, object_id, target, id, num, None);
+            } else if st.len() == 1 {
+                let id = st[0].parse::<i32>()?;
+                create_item(world, client_id, object_id, target, id, 1, None);
+            }
+            Ok(())
+        })();
+        if parsed.is_err() {
+            send_sys_message(world, client_id, "Specify a valid number.");
+        }
+        super::menu::show_admin_html(world, client_id, "itemcreation.htm");
+    } else if let Some(val) = full.strip_prefix("admin_give_item_to_all") {
+        give_item_to_all(world, client_id, object_id, val, full);
+    } else if full.starts_with("admin_delete_item") {
+        match full.get(18..) {
+            Some(val) => delete_item(world, client_id, val, full),
+            None => sioobe(world, client_id, full, 18),
+        }
+    } else if full.starts_with("admin_use_item") {
+        match full.get(15..) {
+            Some(val) => use_item(world, client_id, val, full),
+            None => sioobe(world, client_id, full, 15),
         }
     }
-    super::menu::show_admin_html(world, client_id, "itemcreation.htm");
 }
 
-/// Java `AdminCreateItem.createItem` — give `num` of `id` to `target`, message
-/// the GM (and the target if it isn't the GM), and refresh the target's item
-/// list + adena counter.
-fn create_item(world: &mut World, gm_client: u32, gm_oid: i32, target: i32, id: i32, num: i64) {
+/// `AdminCreateItem.createItem`, both forms (`enchant` set is the
+/// five-argument one).
+fn create_item(
+    world: &mut World,
+    gm_client: u32,
+    gm_oid: i32,
+    target: i32,
+    id: i32,
+    num: i64,
+    enchant: Option<i32>,
+) {
     let Some(template) = world.data.item_data.get(id) else {
-        send_message(world, gm_client, "This item doesn't exist.");
+        send_sys_message(world, gm_client, "This item doesn't exist.");
         return;
     };
     let name = template.name.clone();
     if num > 10 && !template.is_stackable {
-        send_message(
+        send_sys_message(
             world,
             gm_client,
             "This item does not stack - Creation aborted.",
         );
         return;
     }
-    if inventory::add_inventory_item(world, target, id, num).is_none() {
-        return;
+    let added = inventory::add_inventory_item(world, target, id, num);
+    if let Some(enchant) = enchant {
+        // `addItem` returns the last item it made.
+        let item = added.as_ref().and_then(|oids| oids.last().copied());
+        let enchantable = world
+            .data
+            .item_data
+            .get(id)
+            .is_some_and(|t| t.is_enchantable());
+        match item {
+            Some(item_oid) if enchantable && enchant > 0 => {
+                let level = if world.cfg.character.over_enchant_protection {
+                    enchant.min(max_enchant(world, id))
+                } else {
+                    enchant
+                };
+                if let Some(inv) = world.objects.get_component_mut::<Inventory>(&target) {
+                    inv.set_item_enchant(item_oid, level);
+                }
+            }
+            _ => send_message(
+                world,
+                gm_client,
+                "This item is not enchantable, no enchant applied.",
+            ),
+        }
     }
-    // target.sendMessage(...) only when the target is another player.
+    let target_client = super::helpers::client_for_player(world, target);
     if target != gm_oid
-        && let Some(tcid) = super::helpers::client_for_player(world, target)
+        && let Some(tcid) = target_client
     {
         send_message(
             world,
@@ -57,326 +196,280 @@ fn create_item(world: &mut World, gm_client: u32, gm_oid: i32, target: i32, id: 
             &format!("Admin spawned {num} {name} in your inventory."),
         );
     }
-    // target.sendItemList(false) + ExAdenaInvenCount.
-    if let Some(tcid) = super::helpers::client_for_player(world, target)
-        && let Some(inv) = world.objects.get_component::<Inventory>(&target)
-    {
-        let list = crate::network::enter_world::item_list(inv, &world.data, false);
-        let adena = crate::network::enter_world::ex_adena_inven_count(inv);
-        send_to_client(world, tcid, list);
-        send_to_client(world, tcid, adena);
-    }
+    inventory::send_inventory_item_list(world, target);
     let target_name = player_name_or_empty(world, target);
-    send_message(
+    send_sys_message(
         world,
         gm_client,
         &format!("You have spawned {num} {name}({id}) in {target_name} inventory."),
     );
+    if let Some(tcid) = target_client
+        && let Some(inv) = world.objects.get_component::<Inventory>(&target)
+    {
+        let adena = crate::network::enter_world::ex_adena_inven_count(inv);
+        send_to_client(world, tcid, adena);
+    }
 }
 
-/// Parse Java's `<id> [num]` tokens (1 or 2). `None` on any non-numeric token
-/// (Java `NumberFormatException` → "Specify a valid number.").
-fn parse_id_count(args: &[&str]) -> Option<(i32, i64)> {
-    let id = args.first()?.parse::<i32>().ok()?;
-    let num = match args.get(1) {
-        Some(s) => s.parse::<i64>().ok()?,
+/// `AdminCreateItem.getMaxEnchant`: the weapon, accessory or armour ceiling.
+fn max_enchant(world: &World, id: i32) -> i32 {
+    let type2 = world.data.item_data.get(id).map_or(-1, |t| t.type2);
+    let e = &world.data.enchant;
+    if type2 == crate::data::item_data::TYPE2_WEAPON {
+        e.max_weapon_enchant
+    } else if type2 == crate::data::item_data::TYPE2_ACCESSORY {
+        e.max_accessory_enchant
+    } else {
+        e.max_armor_enchant
+    }
+}
+
+/// `AdminCreateItem.getCoinId`.
+fn coin_id(name: &str) -> i32 {
+    match name {
+        "Adena" => 57,
+        "AncientAdena" => 97145,
+        "LCoin" => 91663,
+        _ => 0,
+    }
+}
+
+/// `//give_item_to_all <id> [count]`: every other player with a live client
+/// gets the item (no `InventoryUpdate`) and a line. A token that is not a
+/// number throws to the command handler.
+fn give_item_to_all(world: &mut World, client_id: u32, object_id: i32, val: &str, full: &str) {
+    let Some((id, num)) = id_and_count(world, client_id, full, val) else {
+        return;
+    };
+    let Some(template) = world.data.item_data.get(id) else {
+        send_sys_message(world, client_id, "This item doesn't exist.");
+        return;
+    };
+    let name = template.name.clone();
+    if num > 10 && !template.is_stackable {
+        send_sys_message(
+            world,
+            client_id,
+            "This item does not stack - Creation aborted.",
+        );
+        return;
+    }
+    let players: Vec<(u32, i32)> = world
+        .in_game_clients()
+        .filter(|&(_, oid)| oid != object_id)
+        .collect();
+    let mut counter = 0;
+    for (cid, oid) in players {
+        inventory::add_inventory_item(world, oid, id, num);
+        send_message(
+            world,
+            cid,
+            &format!("Admin spawned {num} {name} in your inventory."),
+        );
+        counter += 1;
+    }
+    send_message(
+        world,
+        client_id,
+        &format!("{counter} players rewarded with {name}"),
+    );
+}
+
+/// `World.findObject(id)` cast to `Item`, then `getOwnerId()`: the player
+/// whose inventory holds it, or a ground item's loot owner while its
+/// protection lasts. `None` is the throw (no such object, or not an item).
+fn item_owner(world: &World, item_oid: i32) -> Option<i32> {
+    if let Some(ground) = world.objects.get_component::<GroundItem>(&item_oid) {
+        let protected = ground.owner_id > 0 && world.tick < ground.owner_until_tick;
+        return Some(if protected { ground.owner_id } else { 0 });
+    }
+    // `World.getPlayers()`: the connected players and the offline shops.
+    world
+        .in_game_player_oids()
+        .chain(world.offline_traders.keys().copied())
+        .find(|oid| {
+            world
+                .objects
+                .get_component::<Inventory>(oid)
+                .is_some_and(|inv| inv.by_object_id(item_oid).is_some())
+        })
+}
+
+/// The `StringTokenizer` id and count of `//give_item_to_all` and
+/// `//delete_item`: two tokens are both, one is the id with a count of 1,
+/// anything else is id 0 and count 0. A bad number throws to the handler.
+fn id_and_count(world: &World, client_id: u32, full: &str, val: &str) -> Option<(i32, i64)> {
+    let st: Vec<&str> = val.split_whitespace().collect();
+    if st.len() != 1 && st.len() != 2 {
+        return Some((0, 0));
+    }
+    let Ok(id) = st[0].parse::<i32>() else {
+        super::handler_nfe(world, client_id, full, st[0]);
+        return None;
+    };
+    let num = match st.get(1) {
         None => 1,
+        Some(n) => match n.parse::<i64>() {
+            Ok(num) => num,
+            Err(_) => {
+                super::handler_nfe(world, client_id, full, n);
+                return None;
+            }
+        },
     };
     Some((id, num))
 }
 
-/// `AdminCreateItem`'s `//give_item_target <id> [count]` — give to the targeted
-/// player (or the GM if none is selected).
-pub(super) fn admin_give_item_target(
-    world: &mut World,
-    client_id: u32,
-    object_id: i32,
-    args: &[&str],
-) {
-    let (Some(item_id), count) = parse_item_args(args) else {
-        send_message(world, client_id, "Usage: //give_item_target <id> [count]");
-        return;
-    };
-    if world.data.item_data.get(item_id).is_none() {
-        send_message(
-            world,
-            client_id,
-            &format!("Item id {item_id} does not exist."),
-        );
-        return;
+/// `(Item) World.findObject(id)` then `getOwnerId()`, with Java's throws: no
+/// object is the `NullPointerException`, another kind of object the
+/// `ClassCastException`.
+fn item_owner_or_throw(world: &World, client_id: u32, full: &str, item_oid: i32) -> Option<i32> {
+    if let Some(owner) = item_owner(world, item_oid) {
+        return Some(owner);
     }
-    let target = target::current_player(world, object_id).unwrap_or(object_id);
-    let Some(tcid) = super::helpers::client_for_player(world, target) else {
-        return;
+    const ITEM: &str = "org.l2jmobius.gameserver.entity.item.instance.Item";
+    let exception = match java_class(world, item_oid) {
+        Some(class) => format!(
+            "java.lang.ClassCastException: class {class} cannot be cast to class {ITEM} ({class} and {ITEM} are in unnamed module of loader 'app')"
+        ),
+        None => format!(
+            "java.lang.NullPointerException: Cannot invoke \"{ITEM}.getOwnerId()\" because \"item\" is null"
+        ),
     };
-    inventory::give_item_with_earned_message(world, tcid, target, item_id, count);
+    super::handler_exception(world, client_id, full, &exception);
+    None
 }
 
-/// `AdminCreateItem`'s `//give_item_to_all <id> [count]` — give to every online
-/// player.
-pub(super) fn admin_give_item_to_all(world: &mut World, client_id: u32, args: &[&str]) {
-    let (Some(item_id), count) = parse_item_args(args) else {
-        send_message(world, client_id, "Usage: //give_item_to_all <id> [count]");
-        return;
-    };
-    if world.data.item_data.get(item_id).is_none() {
-        send_message(
-            world,
-            client_id,
-            &format!("Item id {item_id} does not exist."),
-        );
-        return;
+/// The Java class of a world object that is not an item: a player, or an
+/// NPC by its template type. `None` for no object.
+fn java_class(world: &World, oid: i32) -> Option<String> {
+    if world.objects.has_component::<Player>(&oid) {
+        return Some("org.l2jmobius.gameserver.entity.actor.Player".into());
     }
-    let recipients: Vec<(u32, i32)> = world.in_game_clients().collect();
-    let count_given = recipients.len();
-    for (cid, oid) in recipients {
-        inventory::give_item_with_earned_message(world, cid, oid, item_id, count);
-    }
-    send_message(
-        world,
-        client_id,
-        &format!("Gave item {item_id} to {count_given} player(s)."),
-    );
-}
-
-/// `AdminCreateItem`'s `//create_coin <name> [amount]` — create a named coin
-/// (adena and the alt currencies) on the GM.
-pub(super) fn admin_create_coin(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(name) = args.first() else {
-        send_message(world, client_id, "Usage: //create_coin <name> [amount]");
-        return;
-    };
-    let Some(item_id) = coin_id(name) else {
-        send_message(world, client_id, "Unknown coin name.");
-        return;
-    };
-    let count = nth_arg::<i64>(args, 1).unwrap_or(1).max(1);
-    inventory::give_item_with_earned_message(world, client_id, object_id, item_id, count);
-}
-
-/// Java `AdminCreateItem.getCoinId` — the fixed name→item-id table.
-fn coin_id(name: &str) -> Option<i32> {
-    Some(match name.to_lowercase().as_str() {
-        "adena" => 57,
-        "ancientadena" => 5575,
-        "festivaladena" => 6673,
-        "blueeva" => 4355,
-        "goldeinhasad" => 4356,
-        "silvershilen" => 4357,
-        "bloodypaagrio" => 4358,
-        "fantasyislecoin" => 13067,
-        _ => return None,
+    let template = crate::game_loop::npc::npc_template(world, oid)?;
+    Some(if template.type_name == "Npc" {
+        "org.l2jmobius.gameserver.entity.actor.Npc".into()
+    } else {
+        format!(
+            "org.l2jmobius.gameserver.entity.actor.instance.{}",
+            template.type_name
+        )
     })
 }
 
-/// `AdminCreateItem`'s `//itemcreate` / `AdminEnchant`'s `//enchant` — open the
-/// corresponding admin HTML menu.
-pub(super) fn admin_item_menu(world: &mut World, client_id: u32, page: &str) {
-    super::menu::show_admin_html(world, client_id, page);
-}
-
-/// `AdminDestroyItems` — wipe the GM's own inventory. The `all` variants
-/// (`//destroy_all_items`, `//destroyallitems`) also destroy equipped items;
-/// the plain variants skip equipped gear (Java `command.contains("all")`).
-pub(super) fn admin_destroy_items(
-    world: &mut World,
-    client_id: u32,
-    object_id: i32,
-    include_equipped: bool,
-) {
-    let changes: Vec<ItemChange> = {
-        let Some(inv) = world.objects.get_component::<Inventory>(&object_id) else {
-            return;
-        };
-        // Snapshot the targets first (object_id + count), so we don't mutate the
-        // list while borrowing it.
-        let targets: Vec<(i32, i64)> = inv
-            .items()
-            .iter()
-            .filter(|it| include_equipped || inv.paperdoll_slot_of(it.object_id).is_none())
-            .map(|it| (it.object_id, it.count))
-            .collect();
-        let Some(inv) = world.objects.get_component_mut::<Inventory>(&object_id) else {
-            return;
-        };
-        targets
-            .into_iter()
-            .filter_map(|(oid, count)| inv.remove_by_object_id(oid, count))
-            .collect()
-    };
-    if changes.is_empty() {
-        send_message(world, client_id, "No items to destroy.");
-        return;
-    }
-    let changes_cnt = changes.len();
-    inventory::send_inventory_update(world, object_id, changes);
-    // Equipment/appearance may have changed (equipped gear destroyed). The
-    // GM's own paperdoll comes from `ExUserInfoEquipSlot`, which neither the
-    // `InventoryUpdate` above nor `broadcastUserInfo` carries.
-    if include_equipped {
-        crate::game_loop::items::refresh_equip_state(world, client_id, object_id);
-    }
-    crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
-    send_message(
+/// `command.substring(begin)` past the end, as the handler reports it.
+fn sioobe(world: &World, client_id: u32, full: &str, begin: usize) {
+    let len = full.encode_utf16().count();
+    super::handler_exception(
         world,
         client_id,
-        &format!("Destroyed {} item(s).", changes_cnt),
-    );
-}
-
-/// `AdminCreateItem`'s `//delete_item <objectId> [count]` — destroy part or all
-/// of a single stack from its owner's inventory.
-///
-/// The argument is the *item's object id*, not its template id: Java resolves it
-/// through `World.findObject(idval)` and then destroys by that same id. Object
-/// ids are what the `GMViewItemList` windows (`//show_pet_inv`) and the `items`
-/// table's `object_id` column carry. Java's token parse is 1 token → count 1,
-/// 2 tokens → the given count, and a count of 0 means the whole stack.
-///
-/// Deviation: Java looks the item up in the world object table and reports
-/// "Player is not online." when the owner is offline. The Rust world only holds
-/// items that live in a loaded inventory, so the owner scan *is* the lookup, and
-/// an unknown id and an offline owner collapse into one message.
-pub(super) fn admin_delete_item(world: &mut World, client_id: u32, args: &[&str]) {
-    let Some(item_oid) = nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //delete_item <objectId> [count]");
-        return;
-    };
-    let requested = nth_arg::<i64>(args, 1).unwrap_or(1);
-    let players: Vec<i32> = world.in_game_player_oids().collect();
-    let owned = players.into_iter().find_map(|oid| {
-        let inv = world.objects.get_component::<Inventory>(&oid)?;
-        let stack = inv.by_object_id(item_oid)?;
-        Some((oid, stack.count))
-    });
-    let Some((owner, stack_count)) = owned else {
-        send_message(
-            world,
-            client_id,
-            &format!("No online player owns item object {item_oid}."),
-        );
-        return;
-    };
-    // Java: `numval == 0` destroys the whole stack.
-    let count = if requested <= 0 {
-        stack_count
-    } else {
-        requested.min(stack_count)
-    };
-    let Some(change) = inventory::remove_inventory_item_change(world, owner, item_oid, count)
-    else {
-        send_message(world, client_id, "Item could not be destroyed.");
-        return;
-    };
-    // The owner's own client needs the InventoryUpdate; the GM gets the same
-    // refreshed item list Java answers with.
-    inventory::send_inventory_update(world, owner, vec![change]);
-    let limit = crate::game_loop::stats::weight::inventory_limit(world, owner);
-    if let Some(inv) = world.objects.get_component::<Inventory>(&owner) {
-        let name = player_name_or_empty(world, owner);
-        let pkt = crate::network::enter_world::gm_view_item_list(&name, inv, &world.data, limit);
-        send_to_client(world, client_id, pkt);
-    }
-    crate::game_loop::character::player_info::broadcast_user_info(world, owner);
-    send_message(world, client_id, "Item deleted.");
-}
-
-/// `//delete_quest_item <itemId> [count] [charName]` — destroy items by their
-/// *template* id, the counterpart to [`admin_delete_item`]'s object-id form.
-///
-/// `count` defaults to **everything** the holder has of that id, which is what
-/// clearing a quest reagent means; pass a count to trim a stack instead (`…
-/// 2716 1` takes one Ghoul's Skin off the pile). `charName` defaults to the
-/// GM's target, and to the GM when nothing playable is targeted. The count and
-/// name are told apart by parsing, so `… 2716 Ameno` and `… 2716 3 Ameno` both
-/// work.
-///
-/// Custom command — Java has no item-id destroyer other than
-/// `//destroy_all_items`, which wipes the whole inventory. Deliberately *not*
-/// gated on `is_quest_item`: most quest reagents (2716 Ghoul's Skin among them)
-/// carry no `is_questitem` flag in the item XML at all, so that gate would
-/// refuse exactly the items this exists for.
-///
-/// [`admin_delete_item`]: admin_delete_item
-pub(super) fn admin_delete_quest_item(
-    world: &mut World,
-    client_id: u32,
-    gm_oid: i32,
-    args: &[&str],
-) {
-    let Some(item_id) = nth_arg::<i32>(args, 0) else {
-        send_message(
-            world,
-            client_id,
-            "Usage: //delete_quest_item <itemId> [count] [charName] (no count = all)",
-        );
-        return;
-    };
-    // `[count] [name]`, either omitted: a numeric second token is the count.
-    let (count_arg, name_arg) = match (args.get(1), args.get(2)) {
-        (Some(a), Some(b)) => (a.parse::<i64>().ok(), Some(*b)),
-        (Some(a), None) => match a.parse::<i64>() {
-            Ok(n) => (Some(n), None),
-            Err(_) => (None, Some(*a)),
-        },
-        _ => (None, None),
-    };
-    let target = match name_arg {
-        Some(name) => match super::find_online_player(world, name) {
-            Some(oid) => oid,
-            None => {
-                send_message(world, client_id, &format!("Player '{name}' is not online."));
-                return;
-            }
-        },
-        None => target::current_player(world, gm_oid).unwrap_or(gm_oid),
-    };
-    let held = world
-        .objects
-        .get_component::<Inventory>(&target)
-        .map(|inv| inv.count_of(item_id))
-        .unwrap_or(0);
-    let name = player_name_or_empty(world, target);
-    if held <= 0 {
-        send_message(
-            world,
-            client_id,
-            &format!("{name} holds no item {item_id}."),
-        );
-        return;
-    }
-    // No count, or a non-positive one, clears the lot.
-    let count = match count_arg {
-        Some(n) if n > 0 => n.min(held),
-        _ => held,
-    };
-    // A GM can destroy gear the target is wearing, so this takes the destroy
-    // protocol rather than a bare removal.
-    let changes = crate::game_loop::items::destroy_item_by_id(world, target, item_id, count);
-    if changes.is_empty() {
-        send_message(world, client_id, "Item could not be destroyed.");
-        return;
-    }
-    inventory::send_inventory_update(world, target, changes);
-    let limit = crate::game_loop::stats::weight::inventory_limit(world, target);
-    if let Some(inv) = world.objects.get_component::<Inventory>(&target) {
-        let pkt = crate::network::enter_world::gm_view_item_list(&name, inv, &world.data, limit);
-        send_to_client(world, client_id, pkt);
-    }
-    crate::game_loop::character::player_info::broadcast_user_info(world, target);
-    send_message(
-        world,
-        client_id,
+        full,
         &format!(
-            "Destroyed {count} of item {item_id} on {name} ({} left).",
-            held - count
+            "java.lang.StringIndexOutOfBoundsException: begin {begin}, end {len}, length {len}"
         ),
     );
 }
 
-/// Parse `<id> [count]` — item id (required) and count (default 1, min 1).
-fn parse_item_args(args: &[&str]) -> (Option<i32>, i64) {
-    let item_id = nth_arg::<i32>(args, 0);
-    let count = nth_arg::<i64>(args, 1).unwrap_or(1).max(1);
-    (item_id, count)
+/// `GMViewItemList(1, player)` to the GM.
+fn send_gm_item_list(world: &World, client_id: u32, owner: i32) {
+    let limit = crate::game_loop::stats::weight::inventory_limit(world, owner);
+    if let Some(inv) = world.objects.get_component::<Inventory>(&owner) {
+        let name = player_name_or_empty(world, owner);
+        let pkt = crate::network::enter_world::gm_view_item_list(1, &name, inv, &world.data, limit);
+        send_to_client(world, client_id, pkt);
+    }
+}
+
+/// `//delete_item <objectId> [count]`: destroy from the owner's inventory
+/// (a count of 0 is the whole stack), answer the owner's item list and
+/// "Item deleted.". The owner gets no `InventoryUpdate`.
+fn delete_item(world: &mut World, client_id: u32, val: &str, full: &str) {
+    let Some((item_oid, mut num)) = id_and_count(world, client_id, full, val) else {
+        return;
+    };
+    let Some(owner) = item_owner_or_throw(world, client_id, full, item_oid) else {
+        return;
+    };
+    if owner <= 0 {
+        send_sys_message(world, client_id, "Item doesn't have owner.");
+        return;
+    }
+    if !world.objects.has_component::<Player>(&owner) {
+        send_sys_message(world, client_id, "Player is not online.");
+        return;
+    }
+    let stack = world
+        .objects
+        .get_component::<Inventory>(&owner)
+        .and_then(|inv| inv.by_object_id(item_oid))
+        .map(|it| it.count);
+    if let Some(stack) = stack {
+        if num == 0 {
+            num = stack;
+        }
+        crate::game_loop::items::destroy_item_by_object_id(
+            world,
+            owner,
+            item_oid,
+            num.clamp(0, stack),
+        );
+    }
+    send_gm_item_list(world, client_id, owner);
+    send_sys_message(world, client_id, "Item deleted.");
+}
+
+/// `//use_item <objectId>`: the owner equips or takes off the item, or uses
+/// it through its handler, then the GM gets the owner's item list. The
+/// remainder must be one number, or nothing is answered.
+///
+/// The use goes through the port's equip entry, which queues the change
+/// while the owner is mid-swing or casting; Java's `useEquippableItem`
+/// applies it at once.
+fn use_item(world: &mut World, client_id: u32, val: &str, full: &str) {
+    let Ok(item_oid) = val.parse::<i32>() else {
+        return super::handler_nfe(world, client_id, full, val);
+    };
+    let Some(owner) = item_owner_or_throw(world, client_id, full, item_oid) else {
+        return;
+    };
+    if owner <= 0 {
+        send_sys_message(world, client_id, "Item doesn't have owner.");
+        return;
+    }
+    if !world.objects.has_component::<Player>(&owner) {
+        send_sys_message(world, client_id, "Player is not online.");
+        return;
+    }
+    let in_bag = world
+        .objects
+        .get_component::<Inventory>(&owner)
+        .is_some_and(|inv| inv.by_object_id(item_oid).is_some());
+    if in_bag {
+        let owner_client = super::helpers::client_for_player(world, owner).unwrap_or(0);
+        crate::game_loop::items::use_equipable_item(world, owner_client, owner, item_oid);
+    }
+    send_gm_item_list(world, client_id, owner);
+}
+
+/// `AdminDestroyItems`: destroy the GM's items, equipped ones only when the
+/// command holds `all`, and send one `InventoryUpdate`.
+pub(super) fn admin_destroy_items(world: &mut World, object_id: i32, full: &str) {
+    let all = full.contains("all");
+    let items: Vec<(i32, i64)> = {
+        let Some(inv) = world.objects.get_component::<Inventory>(&object_id) else {
+            return;
+        };
+        inv.items()
+            .iter()
+            .filter(|it| all || inv.paperdoll_slot_of(it.object_id).is_none())
+            .map(|it| (it.object_id, it.count))
+            .collect()
+    };
+    let changes = items
+        .into_iter()
+        .filter_map(|(oid, count)| {
+            crate::game_loop::items::destroy_item_by_object_id(world, object_id, oid, count)
+        })
+        .collect();
+    inventory::send_inventory_update(world, object_id, changes);
 }

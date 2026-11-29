@@ -32,76 +32,6 @@
 		<node X="-86310" Y="241337" />
 		<node X="-85622" Y="240814" />
 	</zone>
-	<zone name="mage_start_peace_1" type="PeaceZone" shape="NPoly" minZ="-3699" maxZ="-2699"> <!-- [17_25] -->
-		<node X="-90034" Y="248143" />
-		<node X="-89960" Y="248698" />
-		<node X="-90520" Y="248847" />
-		<node X="-91136" Y="248445" />
-		<node X="-91270" Y="248296" />
-		<node X="-91328" Y="248092" />
-		<node X="-91250" Y="247867" />
-		<node X="-91063" Y="247704" />
-		<node X="-90863" Y="247676" />
-		<node X="-90638" Y="247748" />
-	</zone>
-	<zone name="mage_start_peace_2" type="PeaceZone" shape="NPoly" minZ="-4043" maxZ="-3043"> <!-- [17_25] -->
-		<node X="-90165" Y="247096" />
-		<node X="-88576" Y="248162" />
-		<node X="-89962" Y="250239" />
-		<node X="-91512" Y="249150" />
-	</zone>
-	<zone name="mage_start_peace_3" type="PeaceZone" shape="NPoly" minZ="-3659" maxZ="-2659"> <!-- [17_25] -->
-		<node X="-88457" Y="248867" />
-		<node X="-88611" Y="249099" />
-		<node X="-89054" Y="249756" />
-		<node X="-89279" Y="250048" />
-		<node X="-89684" Y="250143" />
-		<node X="-90008" Y="249970" />
-		<node X="-88864" Y="248209" />
-		<node X="-88542" Y="248446" />
-	</zone>
-	<zone name="mage_start_peace_4" type="PeaceZone" shape="NPoly" minZ="-3659" maxZ="-2659"> <!-- [17_25] -->
-		<node X="-88732" Y="248912" />
-		<node X="-88418" Y="249116" />
-		<node X="-89005" Y="249980" />
-		<node X="-89311" Y="249787" />
-	</zone>
-	<zone name="mage_start_peace_5" type="PeaceZone" shape="NPoly" minZ="-3659" maxZ="-2659"> <!-- [17_25] -->
-		<node X="-88612" Y="249461" />
-		<node X="-88559" Y="249539" />
-		<node X="-88581" Y="249649" />
-		<node X="-88680" Y="249708" />
-		<node X="-88761" Y="249704" />
-		<node X="-89050" Y="249513" />
-		<node X="-89073" Y="249332" />
-		<node X="-88895" Y="249273" />
-	</zone>
-	<zone name="fighter_start_peace_1" type="PeaceZone" shape="NPoly" minZ="-3284" maxZ="-2284"> <!-- [17_25] -->
-		<node X="-73436" Y="257725" />
-		<node X="-71668" Y="256229" />
-		<node X="-69952" Y="258077" />
-		<node X="-71896" Y="259701" />
-	</zone>
-	<zone name="fighter_start_peace_2" type="PeaceZone" shape="NPoly" minZ="-3272" maxZ="-2272"> <!-- [17_25] -->
-		<node X="-73180" Y="257663" />
-		<node X="-72460" Y="258619" />
-		<node X="-72720" Y="258831" />
-		<node X="-73284" Y="258115" />
-		<node X="-73260" Y="257855" />
-	</zone>
-	<zone name="fighter_start_peace_3" type="PeaceZone" shape="NPoly" minZ="-3272" maxZ="-2272"> <!-- [17_25] -->
-		<node X="-71279" Y="256408" />
-		<node X="-70679" Y="257116" />
-		<node X="-70939" Y="257328" />
-		<node X="-71575" Y="256612" />
-		<node X="-71634" Y="256392" />
-	</zone>
-	<zone name="fighter_start_peace_4" type="PeaceZone" shape="NPoly" minZ="-3306" maxZ="-2306"> <!-- [17_25] -->
-		<node X="-72596" Y="259181" />
-		<node X="-70363" Y="257272" />
-		<node X="-70041" Y="257631" />
-		<node X="-72303" Y="259545" />
-	</zone>
 	<zone name="darkelf_town_peace_zone" type="PeaceZone" shape="NPoly" minZ="-8507" maxZ="-1507"> <!-- [20_18] -->
 		<node X="15719" Y="16735" />
 		<node X="14885" Y="19139" />
@@ -115,22 +45,6 @@
 		<node X="12499" Y="12455" />
 		<node X="14684" Y="13625" />
 		<node X="15441" Y="15060" />
-	</zone>
-	<zone name="darkelf_start_peace_1" type="PeaceZone" shape="NPoly" minZ="-4571" maxZ="-2071"> <!-- [20_18] -->
-		<node X="28422" Y="8936" />
-		<node X="30282" Y="10670" />
-		<node X="29952" Y="11744" />
-		<node X="28457" Y="13117" />
-		<node X="27730" Y="13126" />
-		<node X="26435" Y="11893" />
-		<node X="26450" Y="10146" />
-		<node X="27792" Y="8929" />
-	</zone>
-	<zone name="darkelf_start_peace_2" type="PeaceZone" shape="NPoly" minZ="-4588" maxZ="-2088"> <!-- [20_18] -->
-		<node X="29434" Y="10233" />
-		<node X="31273" Y="10233" />
-		<node X="31273" Y="11827" />
-		<node X="29431" Y="11830" />
 	</zone>
 	<zone name="elf_town_peace1" type="PeaceZone" shape="NPoly" minZ="-3511" maxZ="-2011"> <!-- [21_19] -->
 		<node X="47758" Y="51443" />
@@ -151,47 +65,6 @@
 		<node X="48202" Y="48441" />
 		<node X="48400" Y="49391" />
 		<node X="48365" Y="50345" />
-	</zone>
-	<zone name="elf_start_peace1" type="PeaceZone" shape="NPoly" minZ="-4071" maxZ="-2571"> <!-- [21_19] -->
-		<node X="47987" Y="40688" />
-		<node X="47644" Y="41254" />
-		<node X="47139" Y="41756" />
-		<node X="46576" Y="42051" />
-		<node X="45590" Y="42006" />
-		<node X="44823" Y="41489" />
-		<node X="44355" Y="40860" />
-		<node X="44168" Y="40397" />
-		<node X="44319" Y="39900" />
-		<node X="44723" Y="39030" />
-		<node X="45366" Y="38626" />
-		<node X="46511" Y="38446" />
-		<node X="47292" Y="38808" />
-		<node X="47736" Y="39330" />
-		<node X="48079" Y="39911" />
-	</zone>
-	<zone name="elf_start_peace2" type="PeaceZone" shape="NPoly" minZ="-4082" maxZ="-2582"> <!-- [21_19] -->
-		<node X="44215" Y="39803" />
-		<node X="44497" Y="40504" />
-		<node X="43643" Y="41416" />
-		<node X="43398" Y="41419" />
-		<node X="42884" Y="41191" />
-		<node X="42475" Y="40529" />
-		<node X="42466" Y="40285" />
-		<node X="42762" Y="39658" />
-		<node X="43311" Y="39336" />
-		<node X="43546" Y="39327" />
-	</zone>
-	<zone name="elf_start_peace3" type="PeaceZone" shape="NPoly" minZ="-4082" maxZ="-2582"> <!-- [21_19] -->
-		<node X="49799" Y="39991" />
-		<node X="49812" Y="40226" />
-		<node X="48958" Y="41201" />
-		<node X="48724" Y="41204" />
-		<node X="48096" Y="40759" />
-		<node X="47883" Y="40159" />
-		<node X="48123" Y="39481" />
-		<node X="48636" Y="39123" />
-		<node X="48885" Y="39121" />
-		<node X="49368" Y="39360" />
 	</zone>
 	<zone name="guldiocastle_town_peace1" type="PeaceZone" shape="NPoly" minZ="-3245" maxZ="-2745"> <!-- [19_21] -->
 		<node X="-11998" Y="123905" />
@@ -387,12 +260,6 @@
 		<node X="85038" Y="143856" />
 		<node X="83111" Y="143859" />
 	</zone>
-	<zone name="orc_start_peace" type="PeaceZone" shape="NPoly" minZ="-1483" maxZ="516"> <!-- [18_14] -->
-		<node X="-58952" Y="-115543" />
-		<node X="-52769" Y="-115553" />
-		<node X="-52758" Y="-111736" />
-		<node X="-58952" Y="-111749" />
-	</zone>
 	<zone name="orc_town_peace1" type="PeaceZone" shape="NPoly" minZ="-397" maxZ="603"> <!-- [18_14] -->
 		<node X="-42044" Y="-113585" />
 		<node X="-42533" Y="-111862" />
@@ -414,18 +281,6 @@
 		<node X="-53401" Y="-112501" />
 		<node X="-53788" Y="-113966" />
 		<node X="-52931" Y="-115293" />
-	</zone>
-	<zone name="dwarf_start" type="PeaceZone" shape="NPoly" minZ="-652" maxZ="348"> <!-- [23_12] -->
-		<node X="110063" Y="-175794" />
-		<node X="110565" Y="-173944" />
-		<node X="110518" Y="-173426" />
-		<node X="109153" Y="-171575" />
-		<node X="106345" Y="-171905" />
-		<node X="104853" Y="-174391" />
-		<node X="105481" Y="-176144" />
-		<node X="106031" Y="-177035" />
-		<node X="107660" Y="-177623" />
-		<node X="109208" Y="-177140" />
 	</zone>
 	<zone name="dwarf_town_peace1" type="PeaceZone" shape="NPoly" minZ="-1600" maxZ="-400"> <!-- [23_12] -->
 		<node X="117520" Y="-181718" />
@@ -650,54 +505,6 @@
 		<node X="44221" Y="187269" />
 		<node X="46275" Y="191156" />
 		<node X="44031" Y="192413" />
-	</zone>
-	<zone name="dion_monster_race1" type="PeaceZone" shape="NPoly" minZ="-3652" maxZ="-3452"> <!-- [20_23] -->
-		<node X="11714" Y="181568" />
-		<node X="14406" Y="181571" />
-		<node X="14405" Y="182673" />
-		<node X="11714" Y="182673" />
-	</zone>
-	<zone name="dion_monster_race2" type="PeaceZone" shape="NPoly" minZ="-3610" maxZ="-3410"> <!-- [20_23] -->
-		<node X="13309" Y="181324" />
-		<node X="14061" Y="181324" />
-		<node X="14061" Y="181610" />
-		<node X="13309" Y="181610" />
-	</zone>
-	<zone name="dion_monster_race3" type="PeaceZone" shape="NPoly" minZ="-3608" maxZ="-3408"> <!-- [20_23] -->
-		<node X="13559" Y="182641" />
-		<node X="14073" Y="182640" />
-		<node X="14073" Y="182919" />
-		<node X="13560" Y="182918" />
-	</zone>
-	<zone name="dion_monster_race4" type="PeaceZone" shape="NPoly" minZ="-3612" maxZ="-3412"> <!-- [20_23] -->
-		<node X="12196" Y="182662" />
-		<node X="12447" Y="182663" />
-		<node X="12447" Y="182774" />
-		<node X="12197" Y="182774" />
-	</zone>
-	<zone name="dion_monster_race5" type="PeaceZone" shape="NPoly" minZ="-3624" maxZ="-3424"> <!-- [20_23] -->
-		<node X="11706" Y="182774" />
-		<node X="13194" Y="182774" />
-		<node X="13194" Y="183006" />
-		<node X="11701" Y="183017" />
-	</zone>
-	<zone name="dion_monster_race6" type="PeaceZone" shape="NPoly" minZ="-3616" maxZ="-3416"> <!-- [20_23] -->
-		<node X="11701" Y="184017" />
-		<node X="13188" Y="184011" />
-		<node X="13194" Y="184265" />
-		<node X="11701" Y="184260" />
-	</zone>
-	<zone name="dion_monster_race7" type="PeaceZone" shape="NPoly" minZ="-3660" maxZ="-3460"> <!-- [20_23] -->
-		<node X="11699" Y="182993" />
-		<node X="11949" Y="182990" />
-		<node X="11944" Y="184036" />
-		<node X="11697" Y="184032" />
-	</zone>
-	<zone name="dion_monster_race8" type="PeaceZone" shape="NPoly" minZ="-3636" maxZ="-3436"> <!-- [20_23] -->
-		<node X="12945" Y="182992" />
-		<node X="13193" Y="182987" />
-		<node X="13193" Y="184019" />
-		<node X="12945" Y="184029" />
 	</zone>
 	<zone name="heiness_peace1" type="PeaceZone" shape="NPoly" minZ="-4287" maxZ="-3287"> <!-- [23_24] -->
 		<node X="106085" Y="216119" />
@@ -930,36 +737,127 @@
 		<node X="-113768" Y="-150965" />
 		<node X="-115424" Y="-150965" />
 	</zone>
-	<zone name="The West Dungeon of Abyss" id="600000" type="PeaceZone" shape="Cuboid" minZ="-7000" maxZ="-6500"> <!-- [16_12] -->
-		<node X="-120448" Y="-182800" />
-		<node X="-117264" Y="-180288" />
+	
+	<!-- Classic Monster Race Track -->
+	<zone name="Monster_Race_Arena_Peace" type="PeaceZone" shape="NPoly" minZ="-3565" maxZ="-3200"> <!-- [20_23] -->
+		<node X="14398" Y="181581" />
+		<node X="14056" Y="181560" />
+		<node X="14060" Y="181325" />
+		<node X="13306" Y="181325" />
+		<node X="13306" Y="181575" />
+		<node X="11710" Y="181562" />
+		<node X="11715" Y="182745" />
+		<node X="11541" Y="182743" />
+		<node X="11541" Y="184629" />
+		<node X="11842" Y="184630" />
+		<node X="11839" Y="184821" />
+		<node X="13250" Y="184819" />
+		<node X="13252" Y="184619" />
+		<node X="13545" Y="184628" />
+		<node X="13549" Y="182916" />
+		<node X="14073" Y="182918" />
+		<node X="14072" Y="182673" />
+		<node X="14404" Y="182674" />
 	</zone>
-	<zone name="The West Dungeon of Abyss Boss Room" id="600004" type="PeaceZone" shape="Cuboid" minZ="-7000" maxZ="-6500"> <!-- [16_12] -->
-		<node X="-117096" Y="-181856" />
-		<node X="-115562" Y="-181080" />
+	
+	<!-- Death Knight Base -->
+	<zone name="Death_Knight_Base_Peace" type="PeaceZone" shape="NPoly" minZ="-3054" maxZ="-1849"> <!-- [21_22] -->
+		<node X="46007" Y="150756" />
+		<node X="45355" Y="151090" />
+		<node X="44488" Y="151093" />
+		<node X="43562" Y="151509" />
+		<node X="42760" Y="151930" />
+		<node X="41967" Y="151950" />
+		<node X="42056" Y="152457" />
+		<node X="43882" Y="153046" />
+		<node X="44642" Y="153335" />
+		<node X="46869" Y="155987" />
+		<node X="50249" Y="156861" />
+		<node X="51740" Y="156167" />
+		<node X="50949" Y="154572" />
+		<node X="50850" Y="153697" />
+		<node X="49592" Y="151775" />
+		<node X="49175" Y="150811" />
+		<node X="48511" Y="150149" />
+		<node X="47505" Y="149939" />
 	</zone>
-	<zone name="The West Dungeon of Abyss 2nd" id="600001" type="PeaceZone" shape="Cuboid" minZ="-7000" maxZ="-6500"> <!-- [16_12] -->
-		<node X="-120448" Y="-180093" />
-		<node X="-117264" Y="-177472" />
+	
+	<zone name="Antharas_Lair_Peace" type="PeaceZone" shape="NPoly" minZ="-4700" maxZ="-2700">
+		<node X="136065" Y="115416" />
+		<node X="136099" Y="113511" />
+		<node X="131989" Y="114036" />
+		<node X="131895" Y="114820" />
 	</zone>
-	<zone name="The West Dungeon of Abyss 2nd Boss Room" id="600005" type="PeaceZone" shape="Cuboid" minZ="-7000" maxZ="-6500"> <!-- [16_12] -->
-		<node X="-117097" Y="-179108" />
-		<node X="-115565" Y="-178261" />
+	
+	<!-- Sylph Village -->
+	<zone name="Wind_Village" type="PeaceZone" shape="Cylinder" minZ="-5000" maxZ="-2800" rad="3000">
+		<node X="103781" Y="58005" />
 	</zone>
-	<zone name="The East Dungeon of Abyss" id="600002" type="PeaceZone" shape="Cuboid" minZ="-7000" maxZ="-6500"> <!-- [16_12] -->
-		<node X="-109037" Y="-180186" />
-		<node X="-112257" Y="-182758" />
+	<!-- Frost Lord -->
+	<zone name="Castle_Area_Peace" type="PeaceZone" shape="Cylinder" minZ="-13071" maxZ="-11005" rad="900">
+		<node X="144665" Y="147259" />
 	</zone>
-	<zone name="The East Dungeon of Abyss Boss Room" id="600006" type="PeaceZone" shape="Cuboid" minZ="-7000" maxZ="-6500"> <!-- [16_12] -->
-		<node X="-112508" Y="-181094" />
-		<node X="-114023" Y="-181929" />
+	
+	<!-- Mother Tree Village -->
+	<zone name="Mother_Tree_Village_Peace" type="PeaceZone" shape="NPoly" minZ="-12735" maxZ="-12160">
+		<node X="17190" Y="46018" />
+		<node X="17445" Y="45508" />
+		<node X="17764" Y="45009" />
+		<node X="17878" Y="44427" />
+		<node X="17750" Y="43831" />
+		<node X="17436" Y="43355" />
+		<node X="17209" Y="43194" />
+		<node X="16374" Y="43073" />
+		<node X="15550" Y="43201" />
+		<node X="15319" Y="43387" />
+		<node X="14994" Y="43853" />
+		<node X="14884" Y="44432" />
+		<node X="14994" Y="45016" />
+		<node X="14453" Y="46479" />
+		<node X="14712" Y="47171" />
+		<node X="15786" Y="48854" />
+		<node X="16958" Y="48790" />
+		<node X="17211" Y="47360" />
+		<node X="16960" Y="46997" />
+		<node X="16964" Y="46335" />
 	</zone>
-	<zone name="The East Dungeon of Abyss 2nd" id="600003" type="PeaceZone" shape="Cuboid" minZ="-7000" maxZ="-6500"> <!-- [16_12] -->
-		<node X="-109152" Y="-177408" />
-		<node X="-112336" Y="-179920" />
+	<zone name="Mother_Tree_Village_Training_Peace" type="PeaceZone" shape="NPoly" minZ="-12735" maxZ="-12160">
+		<node X="17110" Y="45984" />
+		<node X="16907" Y="46286" />
+		<node X="16889" Y="46733" />
+		<node X="16953" Y="47034" />
+		<node X="17164" Y="47354" />
+		<node X="17473" Y="47543" />
+		<node X="17792" Y="47599" />
+		<node X="18175" Y="47511" />
+		<node X="18460" Y="47347" />
+		<node X="18658" Y="47028" />
+		<node X="18708" Y="46678" />
+		<node X="18633" Y="46315" />
+		<node X="18446" Y="46036" />
+		<node X="18141" Y="45839" />
+		<node X="17778" Y="45754" />
+		<node X="17416" Y="45835" />
 	</zone>
-	<zone name="The East Dungeon of Abyss 2nd Boss Room" id="600007" type="PeaceZone" shape="Cuboid" minZ="-7000" maxZ="-6500"> <!-- [16_12] -->
-		<node X="-112495" Y="-178268" />
-		<node X="-114025" Y="-179108" />
+	
+	<!-- Ancient Ruins -->
+	<zone name="ancient_ruins_entrance_peace" type="PeaceZone" shape="Cylinder" minZ="-14300" maxZ="-11300" rad="5000">
+		<node X="80426" Y="234442" />
+	</zone>
+	
+	<!-- Crow Village -->
+	<zone name="Crow_Village_Peace" type="PeaceZone" shape="NPoly" minZ="-3500" maxZ="-1000">
+		<node X="149819" Y="211444" />
+		<node X="144053" Y="204829" />
+		<node X="140376" Y="204032" />
+		<node X="143255" Y="209901" />
+		<node X="143928" Y="211873" />
+		<node X="145187" Y="212857" />
+		<node X="145205" Y="213930" />
+		<node X="145528" Y="214849" />
+		<node X="146108" Y="214476" />
+		<node X="147899" Y="217226" />
+		<node X="151998" Y="214549" />
+		<node X="150252" Y="211653" />
 	</zone>
 </list>

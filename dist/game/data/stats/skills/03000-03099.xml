@@ -1,48 +1,48 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/skills.xsd">
-	<skill id="3001" toLevel="1" name="int_1">
+	<skill id="3001" toLevel="1" name="Not used - int_1">
 		<icon>icon.skill0000</icon>
-		<magicLevel>0</magicLevel>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
-	</skill>
-	<skill id="3002" toLevel="1" name="int_2">
-		<icon>icon.skill0000</icon>
 		<magicLevel>0</magicLevel>
+	</skill>
+	<skill id="3002" toLevel="1" name="Not used - int_2">
+		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
-	</skill>
-	<skill id="3003" toLevel="1" name="str_2">
-		<icon>icon.skill0000</icon>
 		<magicLevel>0</magicLevel>
+	</skill>
+	<skill id="3003" toLevel="1" name="Not used - str_2">
+		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
-	</skill>
-	<skill id="3004" toLevel="1" name="maxmp_5">
-		<icon>icon.skill0000</icon>
 		<magicLevel>0</magicLevel>
+	</skill>
+	<skill id="3004" toLevel="1" name="Not used - maxmp_5">
+		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>0</magicLevel>
 	</skill>
-	<skill id="3005" toLevel="1" name="Bleed">
-		<!-- Causes a scar that decreases HP. Effect 5. -->
+	<skill id="3005" toLevel="1" name="Not used - Bleed">
+		<!-- Decreases HP every sec. -->
 		<icon>icon.skill0223</icon>
+		<operateType>A2</operateType>
+		<targetType>TARGET</targetType>
 		<abnormalLevel>5</abnormalLevel>
 		<abnormalTime>20</abnormalTime>
-		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
 		<abnormalType>BLEEDING</abnormalType>
 		<abnormalVisualEffect>DOT_BLEEDING</abnormalVisualEffect>
 		<activateRate>50</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<lvlBonusRate>1</lvlBonusRate>
-		<magicLevel>40</magicLevel>
-		<operateType>A2</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<trait>BLEED</trait>
-		<targetType>NONE</targetType>
-		<affectScope>NONE</affectScope>
+		<magicLevel>40</magicLevel>
+		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>44</power>
@@ -50,23 +50,16 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3006" toLevel="1" name="Equip Set Items">
-		<!-- Additionally enhances stats when equipped with a set item -->
+	<skill id="3006" toLevel="1" name="Equipping a Set">
+		<!-- Gives additional effects when using a full equipment set. -->
 		<icon>icon.skill0042</icon>
-		<magicLevel>0</magicLevel>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>0</magicLevel>
 	</skill>
-	<skill id="3007" toLevel="6" name="Special Ability: Guidance">
-		<!-- Increases Accuracy. -->
-		<icon>
-			<value level="1">icon.skill1240</value>
-			<value level="2">icon.ensoul_big_old</value>
-			<value level="3">icon.ensoul_big_old</value>
-			<value level="4">icon.skill1240</value>
-			<value level="5">icon.ensoul_big_old</value>
-			<value level="6">icon.skill1240</value>
-		</icon>
+	<skill id="3007" toLevel="6" name="Not used - Special Property: Guidance">
+		<!-- Increases P. Accuracy -->
+		<icon>icon.skill1240</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
@@ -91,16 +84,9 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3008" toLevel="6" name="Special Ability: Guidance">
-		<!-- Increases Accuracy by 5.42. -->
-		<icon>
-			<value level="1">icon.ensoul_big_old</value>
-			<value level="2">icon.ensoul_big_old</value>
-			<value level="3">icon.ensoul_big_old</value>
-			<value level="4">icon.ensoul_big_old</value>
-			<value level="5">icon.skill1240</value>
-			<value level="6">icon.ensoul_big_old</value>
-		</icon>
+	<skill id="3008" toLevel="6" name="Not used - Special Property: Guidance">
+		<!-- Increases P. Accuracy -->
+		<icon>icon.skill1240</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
@@ -125,19 +111,9 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3009" toLevel="9" name="Special Ability: Evasion">
-		<!-- Increases Evasion by 2.95. -->
-		<icon>
-			<value level="1">icon.ensoul_big_old</value>
-			<value level="2">icon.ensoul_big_old</value>
-			<value level="3">icon.ensoul_big_old</value>
-			<value level="4">icon.skill0198</value>
-			<value level="5">icon.ensoul_big_old</value>
-			<value level="6">icon.skill0198</value>
-			<value level="7">icon.skill0198</value>
-			<value level="8">icon.skill0198</value>
-			<value level="9">icon.ensoul_big_old</value>
-		</icon>
+	<skill id="3009" toLevel="8" name="Not used - Special Property: Evasion">
+		<!-- Increases P. Evasion -->
+		<icon>icon.skill0198</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
@@ -149,7 +125,6 @@
 			<value level="6">61</value>
 			<value level="7">80</value>
 			<value level="8">80</value>
-			<value level="9">80</value> <!-- FIXME: AUTO GENERATED LEVEL -->
 		</magicLevel>
 		<effects>
 			<effect name="PhysicalEvasion">
@@ -162,15 +137,14 @@
 					<value level="6">2.28</value>
 					<value level="7">7.5</value>
 					<value level="8">5.31</value>
-					<value level="9">5.31</value> <!-- FIXME: AUTO GENERATED LEVEL -->
 				</amount>
 				<mode>DIFF</mode>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3010" toLevel="6" name="Special Ability: Focus">
-		<!-- Increases Critical Rate by 86.7. -->
-		<icon>icon.ensoul_big_old</icon>
+	<skill id="3010" toLevel="9" name="Not used - Special Property: Focus">
+		<!-- Increases P. Critical Rate. -->
+		<icon>icon.skill1077</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
@@ -180,6 +154,9 @@
 			<value level="4">55</value>
 			<value level="5">58</value>
 			<value level="6">61</value>
+			<value level="7">63</value>
+			<value level="8">65</value>
+			<value level="9">67</value>
 		</magicLevel>
 		<effects>
 			<effect name="CriticalRate">
@@ -190,21 +167,17 @@
 					<value level="4">73.3</value>
 					<value level="5">68.9</value>
 					<value level="6">64.5</value>
+					<value level="7">64.5</value>
+					<value level="8">67.5</value>
+					<value level="9">69.5</value>
 				</amount>
 				<mode>DIFF</mode>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3011" toLevel="6" name="Special Ability: Focus">
-		<!-- Increases Critical Rate by 90.5. -->
-		<icon>
-			<value level="1">icon.ensoul_big_old</value>
-			<value level="2">icon.skill1077</value>
-			<value level="3">icon.ensoul_big_old</value>
-			<value level="4">icon.skill1077</value>
-			<value level="5">icon.ensoul_big_old</value>
-			<value level="6">icon.skill1077</value>
-		</icon>
+	<skill id="3011" toLevel="7" name="Not used - Special Property: Focus">
+		<!-- Increases P. Critical Rate. -->
+		<icon>icon.skill1077</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
@@ -214,6 +187,7 @@
 			<value level="4">55</value>
 			<value level="5">58</value>
 			<value level="6">61</value>
+			<value level="7">63</value>
 		</magicLevel>
 		<effects>
 			<effect name="CriticalRate">
@@ -224,12 +198,13 @@
 					<value level="4">76.6</value>
 					<value level="5">71.9</value>
 					<value level="6">67.3</value>
+					<value level="7">70.3</value>
 				</amount>
 				<mode>DIFF</mode>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3012" toLevel="6" name="Special Ability: Anger">
+	<skill id="3012" toLevel="6" name="Not used - Special Property: Anger">
 		<!-- Decreases Max HP and increases P. Atk. -->
 		<icon>icon.skill1062</icon>
 		<operateType>P</operateType>
@@ -247,7 +222,7 @@
 				<amount>-15</amount>
 				<mode>PER</mode>
 			</effect>
-			<effect name="PAtk">
+			<effect name="PhysicalAttack">
 				<amount>
 					<value level="1">20.44</value>
 					<value level="2">22.64</value>
@@ -260,23 +235,15 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3013" toLevel="5" name="Special Ability: Health">
-		<!-- Increases Max HP by 25%. -->
-		<icon>
-			<value level="1">icon.ensoul_big_old</value>
-			<value level="2">icon.skill0211</value>
-			<value level="3">icon.ensoul_big_old</value>
-			<value level="4">icon.skill0211</value>
-			<value level="5">icon.skill0211</value>
-		</icon>
+	<skill id="3013" toLevel="2" name="Not used - Special Property: Health">
+		<!-- Level 1: Increases Max HP. -->
+		<!-- Level 2: Increases Max HP and the number of targets hit on attack. -->
+		<icon>icon.skill0211</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">1</value>
 			<value level="2">1</value>
-			<value level="3">64</value>
-			<value level="4">64</value>
-			<value level="5">70</value>
 		</magicLevel>
 		<effects>
 			<effect name="MaxHp">
@@ -287,9 +254,6 @@
 				<amount>
 					<value level="1">0</value>
 					<value level="2">4</value>
-					<value level="3">0</value>
-					<value level="4">4</value>
-					<value level="5">0</value>
 				</amount>
 				<mode>DIFF</mode>
 				<weaponType>
@@ -300,9 +264,6 @@
 				<amount>
 					<value level="1">0</value>
 					<value level="2">0</value>
-					<value level="3">5</value>
-					<value level="4">5</value>
-					<value level="5">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
@@ -310,9 +271,6 @@
 				<amount>
 					<value level="1">0</value>
 					<value level="2">0</value>
-					<value level="3">5</value>
-					<value level="4">5</value>
-					<value level="5">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
@@ -320,27 +278,18 @@
 				<amount>
 					<value level="1">0</value>
 					<value level="2">0</value>
-					<value level="3">5</value>
-					<value level="4">5</value>
-					<value level="5">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3014" toLevel="3" name="Special Ability: Mana Up">
-		<!-- Increases Max MP by 30%. -->
-		<icon>
-			<value level="1">icon.ensoul_big_old</value>
-			<value level="2">icon.skill0213</value>
-			<value level="3">icon.skill0213</value>
-		</icon>
+	<skill id="3014" toLevel="1" name="Not used - Special Property: Mana Reserve Boost">
+		<!-- Increases Max MP. -->
+		<icon>icon.skill0213</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">1</value>
-			<value level="2">64</value>
-			<value level="3">70</value>
 		</magicLevel>
 		<effects>
 			<effect name="MaxMp">
@@ -350,33 +299,28 @@
 			<effect name="PvpPhysicalAttackDamageBonus">
 				<amount>
 					<value level="1">0</value>
-					<value level="2">5</value>
-					<value level="3">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
 			<effect name="PvpMagicalSkillDamageBonus">
 				<amount>
 					<value level="1">0</value>
-					<value level="2">5</value>
-					<value level="3">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
 			<effect name="PvpPhysicalSkillDamageBonus">
 				<amount>
 					<value level="1">0</value>
-					<value level="2">5</value>
-					<value level="3">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3016" toLevel="6" name="Special Ability: Critical Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
-		<icon>icon.skill0100</icon>
+	<skill id="3016" toLevel="7" name="Not used - Special Property: Critical Stun">
+		<!-- Immobilizes and stuns the target. -->
+		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>9</abnormalTime>
 		<abnormalType>STUN</abnormalType>
@@ -388,11 +332,16 @@
 			<value level="4">29</value>
 			<value level="5">27</value>
 			<value level="6">25</value>
+			<value level="7">30</value>
 		</activateRate>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
 		<effectPoint>-92</effectPoint>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<lvlBonusRate>10</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -400,29 +349,32 @@
 			<value level="4">55</value>
 			<value level="5">58</value>
 			<value level="6">61</value>
+			<value level="7">63</value>
 		</magicLevel>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
 		<trait>SHOCK</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
-	<skill id="3018" toLevel="6" name="Special Ability: Back Blow">
-		<!-- Increases Critical Rate by 71% when attacking a target from behind. -->
-		<icon>
-			<value level="1">icon.skill1077</value>
-			<value level="2">icon.ensoul_big_old</value>
-			<value level="3">icon.skill1077</value>
-			<value level="4">icon.skill1077</value>
-			<value level="5">icon.ensoul_big_old</value>
-			<value level="6">icon.skill1077</value>
-		</icon>
+	<skill id="3017" toLevel="4" name="Not used - Special Property: Magic Regeneration">
+		<!-- Level 1: MP Recovery Rate +12% for 10 min. -->
+		<!-- Level 2: MP Recovery Rate +14% for 10 min. -->
+		<!-- Level 3: MP Recovery Rate +16% for 10 min. -->
+		<!-- Level 4: MP Recovery Rate +20% for 10 min. -->
+		<icon>icon.skill1044</icon>
+		<operateType>A1</operateType>
+		<effectPoint>
+			<value level="1">379</value>
+			<value level="2">379</value>
+			<value level="3">457</value>
+			<value level="4">566</value>
+		</effectPoint>
+		<hitTime>3000</hitTime>
+		<reuseDelay>10000</reuseDelay>
+	</skill>
+	<skill id="3018" toLevel="6" name="Not used - Special Property: Backstab">
+		<!-- Increases P. Critical Rate when attacking the target from behind. -->
+		<icon>icon.skill1077</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
@@ -448,16 +400,9 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3019" toLevel="6" name="Special Ability: Back Blow">
-		<!-- Increases Critical Rate by 50% when attacking a target from behind. -->
-		<icon>
-			<value level="1">icon.ensoul_big_old</value>
-			<value level="2">icon.skill1077</value>
-			<value level="3">icon.ensoul_big_old</value>
-			<value level="4">icon.skill1077</value>
-			<value level="5">icon.ensoul_big_old</value>
-			<value level="6">icon.skill1077</value>
-		</icon>
+	<skill id="3019" toLevel="6" name="Not used - Special Property: Backstab">
+		<!-- Increases P. Critical Rate when attacking the target from behind. -->
+		<icon>icon.skill1077</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
@@ -483,10 +428,11 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3020" toLevel="6" name="Special Ability: Critical Bleed">
-		<!-- Causes target to bleed, momentarily reducing HP. Effect 5. -->
+	<skill id="3020" toLevel="6" name="Not used - Special Property: Critical Bleed">
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.skill0223</icon>
 		<operateType>A2</operateType>
+		<targetType>NONE</targetType>
 		<abnormalLevel>
 			<value level="1">5</value>
 			<value level="2">5</value>
@@ -496,7 +442,6 @@
 			<value level="6">7</value>
 		</abnormalLevel>
 		<abnormalTime>20</abnormalTime>
-		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
 		<abnormalType>BLEEDING</abnormalType>
 		<abnormalVisualEffect>DOT_BLEEDING</abnormalVisualEffect>
 		<activateRate>
@@ -507,9 +452,12 @@
 			<value level="5">14</value>
 			<value level="6">12</value>
 		</activateRate>
+		<affectScope>NONE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<lvlBonusRate>1</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -518,11 +466,8 @@
 			<value level="5">58</value>
 			<value level="6">61</value>
 		</magicLevel>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<trait>BLEED</trait>
-		<targetType>NONE</targetType>
-		<affectScope>NONE</affectScope>
+		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -537,13 +482,13 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3021" toLevel="6" name="Special Ability: Critical Bleed">
-		<!-- Causes target to bleed, momentarily reducing HP. Effect 5. -->
+	<skill id="3021" toLevel="6" name="Not used - Special Property: Critical Bleed">
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.skill0223</icon>
 		<operateType>A2</operateType>
+		<targetType>NONE</targetType>
 		<abnormalLevel>5</abnormalLevel>
 		<abnormalTime>20</abnormalTime>
-		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
 		<abnormalType>BLEEDING</abnormalType>
 		<abnormalVisualEffect>DOT_BLEEDING</abnormalVisualEffect>
 		<activateRate>
@@ -554,9 +499,12 @@
 			<value level="5">41</value>
 			<value level="6">35</value>
 		</activateRate>
+		<affectScope>NONE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<lvlBonusRate>1</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -565,11 +513,8 @@
 			<value level="5">58</value>
 			<value level="6">61</value>
 		</magicLevel>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<trait>BLEED</trait>
-		<targetType>NONE</targetType>
-		<affectScope>NONE</affectScope>
+		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -584,9 +529,11 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3022" toLevel="6" name="Special Ability: Critical Drain">
+	<skill id="3022" toLevel="6" name="Not used - Special Property: Critical Absorption">
 		<icon>icon.skill0070</icon>
 		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>600</castRange>
 		<effectPoint>
 			<value level="1">-209</value>
@@ -597,7 +544,9 @@
 			<value level="6">-234</value>
 		</effectPoint>
 		<effectRange>1100</effectRange>
+		<hitTime>3000</hitTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -607,10 +556,6 @@
 			<value level="6">61</value>
 		</magicLevel>
 		<reuseDelay>15000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitTime>3000</hitTime>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
 			<effect name="HpDrain">
 				<power>
@@ -632,9 +577,9 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3023" toLevel="6" name="Special Ability: Critical Damage">
-		<!-- Increases Critical Damage. -->
-		<icon>icon.skill0193</icon>
+	<skill id="3023" toLevel="9" name="Not used - Special Property: P. Critical Damage">
+		<!-- Increases P. Critical Damage. -->
+		<icon>icon.skill1242</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
@@ -644,6 +589,9 @@
 			<value level="4">55</value>
 			<value level="5">58</value>
 			<value level="6">61</value>
+			<value level="7">63</value>
+			<value level="8">65</value>
+			<value level="9">67</value>
 		</magicLevel>
 		<effects>
 			<effect name="CriticalDamage">
@@ -654,15 +602,19 @@
 					<value level="4">231.29</value>
 					<value level="5">247.98</value>
 					<value level="6">262.57</value>
+					<value level="7">269.57</value>
+					<value level="8">275.57</value>
+					<value level="9">290.57</value>
 				</amount>
 				<mode>DIFF</mode>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3024" toLevel="6" name="Special Ability: Critical Poison">
-		<!-- Poisons a target, momentarily decreasing HP. Effect 5. -->
+	<skill id="3024" toLevel="6" name="Not used - Special Property: Critical Poison">
+		<!-- Instantly decreases HP. -->
 		<icon>icon.skill1168</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>
 			<value level="1">5</value>
 			<value level="2">5</value>
@@ -672,7 +624,6 @@
 			<value level="6">7</value>
 		</abnormalLevel>
 		<abnormalTime>30</abnormalTime>
-		<subordinationAbnormalType>POISON</subordinationAbnormalType>
 		<abnormalType>POISON</abnormalType>
 		<abnormalVisualEffect>DOT_POISON</abnormalVisualEffect>
 		<activateRate>
@@ -683,6 +634,7 @@
 			<value level="5">12</value>
 			<value level="6">10</value>
 		</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>600</castRange>
 		<effectPoint>
@@ -694,9 +646,11 @@
 			<value level="6">-582</value>
 		</effectPoint>
 		<effectRange>1100</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<lvlBonusRate>1</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -706,11 +660,8 @@
 			<value level="6">61</value>
 		</magicLevel>
 		<reuseDelay>12000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<trait>POISON</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
+		<subordinationAbnormalType>POISON</subordinationAbnormalType>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -725,9 +676,12 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3025" toLevel="6" name="Special Ability: Critical Anger">
+	<skill id="3025" toLevel="6" name="Not used - Special Property: Critical Anger">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
+		<targetType>NONE</targetType>
+		<affectScope>NONE</affectScope>
+		<hitCancelTime>0</hitCancelTime>
 		<hpConsume>
 			<value level="1">12</value>
 			<value level="2">13</value>
@@ -736,22 +690,7 @@
 			<value level="5">16</value>
 			<value level="6">17</value>
 		</hpConsume>
-		<magicLevel>
-			<value level="1">46</value>
-			<value level="2">49</value>
-			<value level="3">52</value>
-			<value level="4">55</value>
-			<value level="5">58</value>
-			<value level="6">61</value>
-		</magicLevel>
 		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<targetType>NONE</targetType>
-		<affectScope>NONE</affectScope>
-	</skill>
-	<skill id="3026" toLevel="6" name="Special Ability: Critical Anger">
-		<!-- Inflicts additional damage during a critical attack while reducing one's own HP. -->
-		<icon>icon.skill1062</icon>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -760,8 +699,20 @@
 			<value level="5">58</value>
 			<value level="6">61</value>
 		</magicLevel>
+	</skill>
+	<skill id="3026" toLevel="6" name="Not used - Special Property: Critical Anger">
+		<!-- Inflicts additional P. Critical Damage while reducing one's own HP. -->
+		<icon>icon.skill1062</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>
+			<value level="1">46</value>
+			<value level="2">49</value>
+			<value level="3">52</value>
+			<value level="4">55</value>
+			<value level="5">58</value>
+			<value level="6">61</value>
+		</magicLevel>
 		<effects>
 			<effect name="CriticalDamage">
 				<amount>
@@ -776,17 +727,9 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3027" toLevel="7" name="Special Ability: Rsk. Focus">
-		<!-- Increases Critical Rate by 138.7 when in danger. -->
-		<icon>
-			<value level="1">icon.ensoul_big_old</value>
-			<value level="2">icon.skill1077</value>
-			<value level="3">icon.skill1077</value>
-			<value level="4">icon.ensoul_big_old</value>
-			<value level="5">icon.ensoul_big_old</value>
-			<value level="6">icon.ensoul_big_old</value>
-			<value level="7">icon.ensoul_big_old</value>
-		</icon>
+	<skill id="3027" toLevel="7" name="Not used - Special Property: Rsk. Focus">
+		<!-- Increases P. Critical Rate in critical situation. -->
+		<icon>icon.skill1077</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
@@ -850,16 +793,9 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3028" toLevel="6" name="Special Ability: Rsk. Evasion">
-		<!-- Increases Evasion by 7.63 when in danger. -->
-		<icon>
-			<value level="1">icon.skill0198</value>
-			<value level="2">icon.ensoul_big_old</value>
-			<value level="3">icon.skill0198</value>
-			<value level="4">icon.skill0198</value>
-			<value level="5">icon.skill0198</value>
-			<value level="6">icon.skill0198</value>
-		</icon>
+	<skill id="3028" toLevel="6" name="Not used - Special Property: Rsk. Evasion">
+		<!-- Increases P. Evasion in critical situation -->
+		<icon>icon.skill0198</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
@@ -885,8 +821,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3029" toLevel="6" name="Special Ability: Rsk. Evasion">
-		<!-- Increases Evasion by 4.44 when in danger. -->
+	<skill id="3029" toLevel="6" name="Not used - Special Property: Rsk. Evasion">
+		<!-- Increases P. Evasion in critical situation -->
 		<icon>icon.skill0198</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
@@ -913,16 +849,9 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3030" toLevel="6" name="Special Ability: Rsk. Evasion">
-		<!-- Increases Evasion by 7.63 when in danger. -->
-		<icon>
-			<value level="1">icon.skill0198</value>
-			<value level="2">icon.ensoul_big_old</value>
-			<value level="3">icon.ensoul_big_old</value>
-			<value level="4">icon.skill0198</value>
-			<value level="5">icon.ensoul_big_old</value>
-			<value level="6">icon.skill0198</value>
-		</icon>
+	<skill id="3030" toLevel="6" name="Not used - Special Property: Rsk. Evasion">
+		<!-- Increases P. Evasion in critical situation -->
+		<icon>icon.skill0198</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
@@ -948,16 +877,9 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3031" toLevel="6" name="Special Ability: Rsk. Evasion">
-		<!-- Increases Evasion by 7.63 when in danger. -->
-		<icon>
-			<value level="1">icon.ensoul_big_old</value>
-			<value level="2">icon.skill0198</value>
-			<value level="3">icon.ensoul_big_old</value>
-			<value level="4">icon.ensoul_big_old</value>
-			<value level="5">icon.skill0198</value>
-			<value level="6">icon.skill0198</value>
-		</icon>
+	<skill id="3031" toLevel="6" name="Not used - Special Property: Rsk. Evasion">
+		<!-- Increases P. Evasion in critical situation -->
+		<icon>icon.skill0198</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
@@ -983,8 +905,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3032" toLevel="6" name="Special Ability: Rsk. Haste">
-		<!-- Increases Atk. Spd. when in danger. -->
+	<skill id="3032" toLevel="6" name="Not used - Special Property: Rsk. Haste">
+		<!-- Increases Atk. Spd. in critical situation. -->
 		<icon>icon.skill1086</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
@@ -1010,16 +932,9 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3033" toLevel="6" name="Special Ability: Rsk. Haste">
-		<!-- Increases Atk. Spd. when in danger by 13%. -->
-		<icon>
-			<value level="1">icon.ensoul_big_old</value>
-			<value level="2">icon.ensoul_big_old</value>
-			<value level="3">icon.skill1086</value>
-			<value level="4">icon.skill1086</value>
-			<value level="5">icon.skill1086</value>
-			<value level="6">icon.skill1086</value>
-		</icon>
+	<skill id="3033" toLevel="6" name="Not used - Special Property: Rsk. Haste">
+		<!-- Increases Atk. Spd. in critical situation. -->
+		<icon>icon.skill1086</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
@@ -1044,17 +959,9 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3034" toLevel="7" name="Special Ability: Rsk. Haste">
-		<!-- Increases Atk. Spd. when in danger by 13%. -->
-		<icon>
-			<value level="1">icon.ensoul_big_old</value>
-			<value level="2">icon.ensoul_big_old</value>
-			<value level="3">icon.ensoul_big_old</value>
-			<value level="4">icon.ensoul_big_old</value>
-			<value level="5">icon.ensoul_big_old</value>
-			<value level="6">icon.ensoul_big_old</value>
-			<value level="7">icon.skill1086</value>
-		</icon>
+	<skill id="3034" toLevel="6" name="Not used - Special Property: Rsk. Haste">
+		<!-- Increases Atk. Spd. in critical situation. -->
+		<icon>icon.skill1086</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
@@ -1064,7 +971,6 @@
 			<value level="4">55</value>
 			<value level="5">58</value>
 			<value level="6">61</value>
-			<value level="7">80</value>
 		</magicLevel>
 		<effects>
 			<effect name="PhysicalAttackSpeed">
@@ -1075,7 +981,6 @@
 					<value level="4">11</value>
 					<value level="5">10</value>
 					<value level="6">9</value>
-					<value level="7">9</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
@@ -1087,7 +992,6 @@
 					<value level="4">0</value>
 					<value level="5">0</value>
 					<value level="6">0</value>
-					<value level="7">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
@@ -1099,7 +1003,6 @@
 					<value level="4">0</value>
 					<value level="5">0</value>
 					<value level="6">0</value>
-					<value level="7">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
@@ -1111,21 +1014,20 @@
 					<value level="4">0</value>
 					<value level="5">0</value>
 					<value level="6">0</value>
-					<value level="7">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3035" toLevel="6" name="Special Ability: Mighty Mortal">
-		<!-- Increases success rate of attacks targeting the enemy's vital parts by 50%. -->
+	<skill id="3035" toLevel="6" name="Not used - Special Property: Mortal Strike">
+		<!-- Increases Vital Point Attack Rate. -->
 		<icon>
-			<value level="1">icon.ensoul_big_old</value>
-			<value level="2">icon.ensoul_big_old</value>
+			<value level="1">icon.skill0410</value>
+			<value level="2">icon.skill0410</value>
 			<value level="3">icon.skill0016</value>
-			<value level="4">icon.ensoul_big_old</value>
-			<value level="5">icon.ensoul_big_old</value>
-			<value level="6">icon.ensoul_big_old</value>
+			<value level="4">icon.skill0016</value>
+			<value level="5">icon.skill0016</value>
+			<value level="6">icon.skill0016</value>
 		</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
@@ -1151,7 +1053,41 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3036" toLevel="6" name="Special Ability: Haste">
+	<skill id="3036" toLevel="6" name="Not used - Special Property: Haste">
+		<!-- Increases Atk. Spd. -->
+		<icon>
+			<value level="1">icon.skill1241</value>
+			<value level="2">icon.skill1241</value>
+			<value level="3">icon.skill1086</value>
+			<value level="4">icon.skill1086</value>
+			<value level="5">icon.skill1086</value>
+			<value level="6">icon.skill1086</value>
+		</icon>
+		<operateType>P</operateType>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>
+			<value level="1">46</value>
+			<value level="2">49</value>
+			<value level="3">52</value>
+			<value level="4">55</value>
+			<value level="5">58</value>
+			<value level="6">61</value>
+		</magicLevel>
+		<effects>
+			<effect name="PhysicalAttackSpeed">
+				<amount>
+					<value level="1">8</value>
+					<value level="2">7</value>
+					<value level="3">7</value>
+					<value level="4">7</value>
+					<value level="5">6</value>
+					<value level="6">6</value>
+				</amount>
+				<mode>PER</mode>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="3037" toLevel="6" name="Not used - Special Property: Haste">
 		<!-- Increases Atk. Spd. -->
 		<icon>icon.skill1086</icon>
 		<operateType>P</operateType>
@@ -1178,9 +1114,16 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3037" toLevel="6" name="Special Ability: Haste">
+	<skill id="3038" toLevel="6" name="Not used - Special Property: Haste">
 		<!-- Increases Atk. Spd. -->
-		<icon>icon.skill1086</icon>
+		<icon>
+			<value level="1">icon.skill1241</value>
+			<value level="2">icon.skill1086</value>
+			<value level="3">icon.skill1086</value>
+			<value level="4">icon.skill1086</value>
+			<value level="5">icon.skill1086</value>
+			<value level="6">icon.skill1086</value>
+		</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
@@ -1205,45 +1148,11 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3038" toLevel="6" name="Special Ability: Haste">
-		<!-- Increases Atk. Spd. -->
-		<icon>icon.skill1086</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>
-			<value level="1">46</value>
-			<value level="2">49</value>
-			<value level="3">52</value>
-			<value level="4">55</value>
-			<value level="5">58</value>
-			<value level="6">61</value>
-		</magicLevel>
-		<effects>
-			<effect name="PhysicalAttackSpeed">
-				<amount>
-					<value level="1">8</value>
-					<value level="2">7</value>
-					<value level="3">7</value>
-					<value level="4">7</value>
-					<value level="5">6</value>
-					<value level="6">6</value>
-				</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="3039" toLevel="7" name="Special Ability: Critical Drain">
+	<skill id="3039" toLevel="7" name="Not used - Special Property: Critical Absorption">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
-		<mpConsume>
-			<value level="1">0</value>
-			<value level="2">0</value>
-			<value level="3">0</value>
-			<value level="4">12</value>
-			<value level="5">0</value>
-			<value level="6">0</value>
-			<value level="7">0</value>
-		</mpConsume>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>600</castRange>
 		<effectPoint>
 			<value level="1">-239</value>
@@ -1255,7 +1164,9 @@
 			<value level="7">-266</value>
 		</effectPoint>
 		<effectRange>1100</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -1265,10 +1176,7 @@
 			<value level="6">61</value>
 			<value level="7">70</value>
 		</magicLevel>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
+		<mpConsume>12</mpConsume>
 		<effects>
 			<effect name="HpDrain">
 				<power>
@@ -1292,10 +1200,11 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3040" toLevel="6" name="Special Ability: Critical Poison">
-		<!-- Poisons a target, momentarily decreasing HP. Effect 5. -->
+	<skill id="3040" toLevel="6" name="Not used - Special Property: Critical Poison">
+		<!-- Instantly decreases HP. -->
 		<icon>icon.skill1168</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>
 			<value level="1">5</value>
 			<value level="2">5</value>
@@ -1305,7 +1214,6 @@
 			<value level="6">7</value>
 		</abnormalLevel>
 		<abnormalTime>30</abnormalTime>
-		<subordinationAbnormalType>POISON</subordinationAbnormalType>
 		<abnormalType>POISON</abnormalType>
 		<abnormalVisualEffect>DOT_POISON</abnormalVisualEffect>
 		<activateRate>
@@ -1316,6 +1224,7 @@
 			<value level="5">14</value>
 			<value level="6">12</value>
 		</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>600</castRange>
 		<effectPoint>
@@ -1327,11 +1236,11 @@
 			<value level="6">-582</value>
 		</effectPoint>
 		<effectRange>1100</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -1340,9 +1249,8 @@
 			<value level="5">58</value>
 			<value level="6">61</value>
 		</magicLevel>
-		<trait>POISON</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
+		<subordinationAbnormalType>POISON</subordinationAbnormalType>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -1357,10 +1265,11 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3041" toLevel="6" name="Special Ability: Critical Poison">
-		<!-- Poisons a target, momentarily decreasing HP. Effect 5. -->
+	<skill id="3041" toLevel="6" name="Not used - Special Property: Critical Poison">
+		<!-- Instantly decreases HP. -->
 		<icon>icon.skill1168</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>
 			<value level="1">5</value>
 			<value level="2">5</value>
@@ -1370,7 +1279,6 @@
 			<value level="6">7</value>
 		</abnormalLevel>
 		<abnormalTime>30</abnormalTime>
-		<subordinationAbnormalType>POISON</subordinationAbnormalType>
 		<abnormalType>POISON</abnormalType>
 		<abnormalVisualEffect>DOT_POISON</abnormalVisualEffect>
 		<activateRate>
@@ -1381,6 +1289,7 @@
 			<value level="5">7</value>
 			<value level="6">6</value>
 		</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>600</castRange>
 		<effectPoint>
@@ -1392,11 +1301,11 @@
 			<value level="6">-582</value>
 		</effectPoint>
 		<effectRange>1100</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -1405,9 +1314,8 @@
 			<value level="5">58</value>
 			<value level="6">61</value>
 		</magicLevel>
-		<trait>POISON</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
+		<subordinationAbnormalType>POISON</subordinationAbnormalType>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -1422,186 +1330,25 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3042" toLevel="20" name="Special Ability: Critical Damage">
-		<!-- Increases Critical Damage. -->
-		<icon>icon.skill0193</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>
-			<value level="1">48</value>
-			<value level="2">49</value>
-			<value level="3">50</value>
-			<value level="4">51</value>
-			<value level="5">52</value>
-			<value level="6">53</value>
-			<value level="7">54</value>
-			<value level="8">55</value>
-			<value level="9">56</value>
-			<value level="10">57</value>
-			<value level="11">58</value>
-			<value level="12">59</value>
-			<value level="13">60</value>
-			<value level="14">61</value>
-			<value level="15">62</value>
-			<value level="16">63</value>
-			<value level="17">64</value>
-			<value level="18">65</value>
-			<value level="19">66</value>
-			<value level="20">67</value>
-		</magicLevel>
-		<effects>
-			<effect name="CriticalDamage">
-				<amount>
-					<value level="1">81.6</value>
-					<value level="2">61.4</value>
-					<value level="3">84.14</value>
-					<value level="4">75.49</value>
-					<value level="5">66.77</value>
-					<value level="6">58.01</value>
-					<value level="7">49.42</value>
-					<value level="8">84.11</value>
-					<value level="9">166.26</value>
-					<value level="10">146.88</value>
-					<value level="11">127</value>
-					<value level="12">107.01</value>
-					<value level="13">133.97</value>
-					<value level="14">124.79</value>
-					<value level="15">275.26</value>
-					<value level="16">267.13</value>
-					<value level="17">257.98</value>
-					<value level="18">297.21</value>
-					<value level="19">331.38</value>
-					<value level="20">361.06</value>
-				</amount>
-				<mode>DIFF</mode>
-			</effect>
-			<effect name="PvpPhysicalAttackDamageBonus">
-				<amount>
-					<value level="1">0</value>
-					<value level="2">0</value>
-					<value level="3">0</value>
-					<value level="4">0</value>
-					<value level="5">0</value>
-					<value level="6">0</value>
-					<value level="7">0</value>
-					<value level="8">0</value>
-					<value level="9">0</value>
-					<value level="10">0</value>
-					<value level="11">0</value>
-					<value level="12">0</value>
-					<value level="13">0</value>
-					<value level="14">0</value>
-					<value level="15">0</value>
-					<value level="16">0</value>
-					<value level="17">5</value>
-					<value level="18">5</value>
-					<value level="19">5</value>
-					<value level="20">5</value>
-				</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpMagicalSkillDamageBonus">
-				<amount>
-					<value level="1">0</value>
-					<value level="2">0</value>
-					<value level="3">0</value>
-					<value level="4">0</value>
-					<value level="5">0</value>
-					<value level="6">0</value>
-					<value level="7">0</value>
-					<value level="8">0</value>
-					<value level="9">0</value>
-					<value level="10">0</value>
-					<value level="11">0</value>
-					<value level="12">0</value>
-					<value level="13">0</value>
-					<value level="14">0</value>
-					<value level="15">0</value>
-					<value level="16">0</value>
-					<value level="17">5</value>
-					<value level="18">5</value>
-					<value level="19">5</value>
-					<value level="20">5</value>
-				</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpPhysicalSkillDamageBonus">
-				<amount>
-					<value level="1">0</value>
-					<value level="2">0</value>
-					<value level="3">0</value>
-					<value level="4">0</value>
-					<value level="5">0</value>
-					<value level="6">0</value>
-					<value level="7">0</value>
-					<value level="8">0</value>
-					<value level="9">0</value>
-					<value level="10">0</value>
-					<value level="11">0</value>
-					<value level="12">0</value>
-					<value level="13">0</value>
-					<value level="14">0</value>
-					<value level="15">0</value>
-					<value level="16">0</value>
-					<value level="17">5</value>
-					<value level="18">5</value>
-					<value level="19">5</value>
-					<value level="20">5</value>
-				</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="3043" toLevel="6" name="Special Ability: Critical Damage">
-		<!-- Increases Critical Damage. -->
-		<icon>icon.skill0193</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>
-			<value level="1">46</value>
-			<value level="2">49</value>
-			<value level="3">52</value>
-			<value level="4">55</value>
-			<value level="5">58</value>
-			<value level="6">61</value>
-		</magicLevel>
-		<effects>
-			<effect name="CriticalDamage">
-				<amount>
-					<value level="1">106.45</value>
-					<value level="2">118.22</value>
-					<value level="3">129.81</value>
-					<value level="4">140.87</value>
-					<value level="5">151.04</value>
-					<value level="6">159.93</value>
-				</amount>
-				<mode>DIFF</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="3044" toLevel="20" name="Special Ability: Focus">
-		<!-- Increases Critical Rate by 53.6. -->
+	<skill id="3042" toLevel="16" name="Not used - Special Property: P. Critical Damage">
+		<!-- Increases P. Critical Damage. -->
 		<icon>
-			<value level="1">icon.skill1077</value>
-			<value level="2">icon.skill1077</value>
-			<value level="3">icon.ensoul_big_old</value>
-			<value level="4">icon.skill1077</value>
-			<value level="5">icon.skill1077</value>
-			<value level="6">icon.skill1077</value>
-			<value level="7">icon.ensoul_big_old</value>
-			<value level="8">icon.ensoul_big_old</value>
-			<value level="9">icon.ensoul_big_old</value>
-			<value level="10">icon.ensoul_big_old</value>
-			<value level="11">icon.ensoul_big_old</value>
-			<value level="12">icon.ensoul_big_old</value>
-			<value level="13">icon.ensoul_big_old</value>
-			<value level="14">icon.skill1077</value>
-			<value level="15">icon.skill1077</value>
-			<value level="16">icon.skill1077</value>
-			<value level="17">icon.skill1077</value>
-			<value level="18">icon.skill1077</value>
-			<value level="19">icon.skill1077</value>
-			<value level="20">icon.skill1077</value>
+			<value level="1">icon.skill0193</value>
+			<value level="2">icon.skill0193</value>
+			<value level="3">icon.skill0193</value>
+			<value level="4">icon.skill1242</value>
+			<value level="5">icon.skill1242</value>
+			<value level="6">icon.skill1242</value>
+			<value level="7">icon.skill1242</value>
+			<value level="8">icon.skill1242</value>
+			<value level="9">icon.skill1242</value>
+			<value level="10">icon.skill1242</value>
+			<value level="11">icon.skill1242</value>
+			<value level="12">icon.skill1242</value>
+			<value level="13">icon.skill1242</value>
+			<value level="14">icon.skill0193</value>
+			<value level="15">icon.skill0193</value>
+			<value level="16">icon.skill0193</value>
 		</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
@@ -1622,12 +1369,29 @@
 			<value level="14">61</value>
 			<value level="15">62</value>
 			<value level="16">63</value>
-			<value level="17">64</value>
-			<value level="18">65</value>
-			<value level="19">66</value>
-			<value level="20">67</value>
 		</magicLevel>
 		<effects>
+			<effect name="CriticalDamage">
+				<amount>
+					<value level="1">81.6</value>
+					<value level="2">61.4</value>
+					<value level="3">84.14</value>
+					<value level="4">75.49</value>
+					<value level="5">66.77</value>
+					<value level="6">58.01</value>
+					<value level="7">49.42</value>
+					<value level="8">84.11</value>
+					<value level="9">166.26</value>
+					<value level="10">146.88</value>
+					<value level="11">127</value>
+					<value level="12">107.01</value>
+					<value level="13">133.97</value>
+					<value level="14">124.79</value>
+					<value level="15">275.26</value>
+					<value level="16">267.13</value>
+				</amount>
+				<mode>DIFF</mode>
+			</effect>
 			<effect name="PvpPhysicalAttackDamageBonus">
 				<amount>
 					<value level="1">0</value>
@@ -1646,10 +1410,6 @@
 					<value level="14">0</value>
 					<value level="15">0</value>
 					<value level="16">0</value>
-					<value level="17">5</value>
-					<value level="18">5</value>
-					<value level="19">5</value>
-					<value level="20">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
@@ -1671,10 +1431,6 @@
 					<value level="14">0</value>
 					<value level="15">0</value>
 					<value level="16">0</value>
-					<value level="17">5</value>
-					<value level="18">5</value>
-					<value level="19">5</value>
-					<value level="20">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
@@ -1696,10 +1452,126 @@
 					<value level="14">0</value>
 					<value level="15">0</value>
 					<value level="16">0</value>
-					<value level="17">5</value>
-					<value level="18">5</value>
-					<value level="19">5</value>
-					<value level="20">5</value>
+				</amount>
+				<mode>PER</mode>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="3043" toLevel="8" name="Not used - Special Property: P. Critical Damage">
+		<!-- Increases P. Critical Damage. -->
+		<icon>icon.skill0193</icon>
+		<operateType>P</operateType>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>
+			<value level="1">46</value>
+			<value level="2">49</value>
+			<value level="3">52</value>
+			<value level="4">55</value>
+			<value level="5">58</value>
+			<value level="6">61</value>
+			<value level="7">63</value>
+			<value level="8">65</value>
+		</magicLevel>
+		<effects>
+			<effect name="CriticalDamage">
+				<amount>
+					<value level="1">106.45</value>
+					<value level="2">118.22</value>
+					<value level="3">129.81</value>
+					<value level="4">140.87</value>
+					<value level="5">151.04</value>
+					<value level="6">159.93</value>
+					<value level="7">169.93</value>
+					<value level="8">189.93</value>
+				</amount>
+				<mode>DIFF</mode>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="3044" toLevel="16" name="Not used - Special Property: Focus">
+		<!-- Increases P. Critical Rate. -->
+		<icon>icon.skill1077</icon>
+		<operateType>P</operateType>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>
+			<value level="1">48</value>
+			<value level="2">49</value>
+			<value level="3">50</value>
+			<value level="4">51</value>
+			<value level="5">52</value>
+			<value level="6">53</value>
+			<value level="7">54</value>
+			<value level="8">55</value>
+			<value level="9">56</value>
+			<value level="10">57</value>
+			<value level="11">58</value>
+			<value level="12">59</value>
+			<value level="13">60</value>
+			<value level="14">61</value>
+			<value level="15">62</value>
+			<value level="16">63</value>
+		</magicLevel>
+		<effects>
+			<effect name="PvpPhysicalAttackDamageBonus">
+				<amount>
+					<value level="1">0</value>
+					<value level="2">0</value>
+					<value level="3">0</value>
+					<value level="4">0</value>
+					<value level="5">0</value>
+					<value level="6">0</value>
+					<value level="7">0</value>
+					<value level="8">0</value>
+					<value level="9">0</value>
+					<value level="10">0</value>
+					<value level="11">0</value>
+					<value level="12">0</value>
+					<value level="13">0</value>
+					<value level="14">0</value>
+					<value level="15">0</value>
+					<value level="16">0</value>
+				</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="PvpMagicalSkillDamageBonus">
+				<amount>
+					<value level="1">0</value>
+					<value level="2">0</value>
+					<value level="3">0</value>
+					<value level="4">0</value>
+					<value level="5">0</value>
+					<value level="6">0</value>
+					<value level="7">0</value>
+					<value level="8">0</value>
+					<value level="9">0</value>
+					<value level="10">0</value>
+					<value level="11">0</value>
+					<value level="12">0</value>
+					<value level="13">0</value>
+					<value level="14">0</value>
+					<value level="15">0</value>
+					<value level="16">0</value>
+				</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="PvpPhysicalSkillDamageBonus">
+				<amount>
+					<value level="1">0</value>
+					<value level="2">0</value>
+					<value level="3">0</value>
+					<value level="4">0</value>
+					<value level="5">0</value>
+					<value level="6">0</value>
+					<value level="7">0</value>
+					<value level="8">0</value>
+					<value level="9">0</value>
+					<value level="10">0</value>
+					<value level="11">0</value>
+					<value level="12">0</value>
+					<value level="13">0</value>
+					<value level="14">0</value>
+					<value level="15">0</value>
+					<value level="16">0</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
@@ -1721,38 +1593,30 @@
 					<value level="14">47.2</value>
 					<value level="15">98.7</value>
 					<value level="16">92.4</value>
-					<value level="17">86.2</value>
-					<value level="18">96</value>
-					<value level="19">103.5</value>
-					<value level="20">109.2</value>
 				</amount>
 				<mode>DIFF</mode>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3045" toLevel="20" name="Special Ability: Haste">
+	<skill id="3045" toLevel="16" name="Not used - Special Property: Haste">
 		<!-- Increases Atk. Spd. -->
 		<icon>
 			<value level="1">icon.skill1086</value>
 			<value level="2">icon.skill1086</value>
 			<value level="3">icon.skill1086</value>
-			<value level="4">icon.skill1086</value>
+			<value level="4">icon.skill1241</value>
 			<value level="5">icon.skill1086</value>
 			<value level="6">icon.skill1086</value>
 			<value level="7">icon.skill1086</value>
 			<value level="8">icon.skill1086</value>
 			<value level="9">icon.skill1086</value>
-			<value level="10">icon.skill1086</value>
+			<value level="10">icon.skill1241</value>
 			<value level="11">icon.skill1086</value>
 			<value level="12">icon.skill1086</value>
 			<value level="13">icon.skill1086</value>
 			<value level="14">icon.skill1086</value>
 			<value level="15">icon.skill1086</value>
 			<value level="16">icon.skill1086</value>
-			<value level="17">icon.ensoul_big_old</value>
-			<value level="18">icon.skill1086</value>
-			<value level="19">icon.skill1086</value>
-			<value level="20">icon.skill1086</value>
 		</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
@@ -1773,10 +1637,6 @@
 			<value level="14">61</value>
 			<value level="15">62</value>
 			<value level="16">63</value>
-			<value level="17">64</value>
-			<value level="18">65</value>
-			<value level="19">66</value>
-			<value level="20">67</value>
 		</magicLevel>
 		<effects>
 			<effect name="PhysicalAttackSpeed">
@@ -1797,10 +1657,6 @@
 					<value level="14">4</value>
 					<value level="15">9</value>
 					<value level="16">8</value>
-					<value level="17">8</value>
-					<value level="18">9</value>
-					<value level="19">9</value>
-					<value level="20">10</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
@@ -1818,30 +1674,9 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3046" toLevel="20" name="Special Ability: Guidance">
-		<!-- Increases Accuracy. -->
-		<icon>
-			<value level="1">icon.skill1240</value>
-			<value level="2">icon.skill1240</value>
-			<value level="3">icon.skill1240</value>
-			<value level="4">icon.skill1240</value>
-			<value level="5">icon.skill1240</value>
-			<value level="6">icon.skill1240</value>
-			<value level="7">icon.skill1240</value>
-			<value level="8">icon.skill1240</value>
-			<value level="9">icon.skill1240</value>
-			<value level="10">icon.skill1240</value>
-			<value level="11">icon.skill1240</value>
-			<value level="12">icon.skill1240</value>
-			<value level="13">icon.skill1240</value>
-			<value level="14">icon.skill1240</value>
-			<value level="15">icon.skill1240</value>
-			<value level="16">icon.skill1240</value>
-			<value level="17">icon.skill1240</value>
-			<value level="18">icon.skill1240</value>
-			<value level="19">icon.skill1240</value>
-			<value level="20">icon.ensoul_big_old</value>
-		</icon>
+	<skill id="3046" toLevel="16" name="Not used - Special Property: Guidance">
+		<!-- Increases P. Accuracy -->
+		<icon>icon.skill1240</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
@@ -1861,10 +1696,6 @@
 			<value level="14">61</value>
 			<value level="15">62</value>
 			<value level="16">63</value>
-			<value level="17">64</value>
-			<value level="18">65</value>
-			<value level="19">66</value>
-			<value level="20">67</value>
 		</magicLevel>
 		<effects>
 			<effect name="Accuracy">
@@ -1885,10 +1716,6 @@
 					<value level="14">3.4</value>
 					<value level="15">6.5</value>
 					<value level="16">6.5</value>
-					<value level="17">6.5</value>
-					<value level="18">6.5</value>
-					<value level="19">6.5</value>
-					<value level="20">6.5</value>
 				</amount>
 				<mode>DIFF</mode>
 			</effect>
@@ -1910,10 +1737,6 @@
 					<value level="14">0</value>
 					<value level="15">0</value>
 					<value level="16">0</value>
-					<value level="17">5</value>
-					<value level="18">5</value>
-					<value level="19">5</value>
-					<value level="20">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
@@ -1935,10 +1758,6 @@
 					<value level="14">0</value>
 					<value level="15">0</value>
 					<value level="16">0</value>
-					<value level="17">5</value>
-					<value level="18">5</value>
-					<value level="19">5</value>
-					<value level="20">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
@@ -1960,28 +1779,19 @@
 					<value level="14">0</value>
 					<value level="15">0</value>
 					<value level="16">0</value>
-					<value level="17">5</value>
-					<value level="18">5</value>
-					<value level="19">5</value>
-					<value level="20">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3047" toLevel="3" name="Special Ability: Acumen">
-		<!-- Increases Casting Spd. by 15%. -->
-		<icon>
-			<value level="1">icon.ensoul_big_old</value>
-			<value level="2">icon.skill1085</value>
-			<value level="3">icon.skill1085</value>
-		</icon>
+	<skill id="3047" toLevel="2" name="Not used - Special Property: Acumen">
+		<!-- Increases Casting Spd. -->
+		<icon>icon.skill1085</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">64</value>
 			<value level="2">64</value>
-			<value level="3">70</value>
 		</magicLevel>
 		<effects>
 			<effect name="MagicalAttackSpeed">
@@ -1992,7 +1802,6 @@
 				<amount>
 					<value level="1">0</value>
 					<value level="2">5</value>
-					<value level="3">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
@@ -2000,7 +1809,6 @@
 				<amount>
 					<value level="1">0</value>
 					<value level="2">5</value>
-					<value level="3">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
@@ -2008,21 +1816,18 @@
 				<amount>
 					<value level="1">0</value>
 					<value level="2">5</value>
-					<value level="3">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3048" toLevel="3" name="Special Ability: Conversion">
-		<!-- Decreases Max HP by 40% and increases Max MP by 60%. -->
-		<icon>icon.ensoul_big_old</icon>
+	<skill id="3048" toLevel="1" name="Not used - Special Property: Conversion">
+		<!-- Decreases Max HP and increases Max MP. -->
+		<icon>icon.skill1048</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">64</value>
-			<value level="2">64</value>
-			<value level="3">70</value>
 		</magicLevel>
 		<effects>
 			<effect name="MaxHp">
@@ -2036,128 +1841,66 @@
 			<effect name="PvpPhysicalAttackDamageBonus">
 				<amount>
 					<value level="1">0</value>
-					<value level="2">5</value>
-					<value level="3">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
 			<effect name="PvpMagicalSkillDamageBonus">
 				<amount>
 					<value level="1">0</value>
-					<value level="2">5</value>
-					<value level="3">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
 			<effect name="PvpPhysicalSkillDamageBonus">
 				<amount>
 					<value level="1">0</value>
-					<value level="2">5</value>
-					<value level="3">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3049" toLevel="2" name="Special Ability: Magic Damage">
+	<skill id="3049" toLevel="2" name="Not used - Special Property: Magic Damage">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>1000</castRange>
 		<effectPoint>-100</effectPoint>
 		<effectRange>1500</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">64</value>
 			<value level="2">67</value>
 		</magicLevel>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
-			<effect name="MagicalAttack">
+			<effect name="MagicalDamage">
 				<power>8.39</power>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3050" toLevel="2" name="Special Ability: Focus">
-		<!-- Increases Critical Rate by 61.6. Inflicts additional damage by 5% during PvP. -->
-		<icon>icon.ensoul_big_old</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>
-			<value level="1">64</value>
-			<value level="2">70</value>
-		</magicLevel>
-		<effects>
-			<effect name="PvpPhysicalAttackDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpMagicalSkillDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpPhysicalSkillDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="CriticalRate">
-				<amount>61.6</amount>
-				<mode>DIFF</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="3051" toLevel="2" name="Special Ability: Focus">
-		<!-- Increases Critical Rate by 67.3. Inflicts additional damage by 5% during PvP. -->
-		<icon>icon.ensoul_big_old</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>
-			<value level="1">67</value>
-			<value level="2">70</value>
-		</magicLevel>
-		<effects>
-			<effect name="PvpPhysicalAttackDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpMagicalSkillDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpPhysicalSkillDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="CriticalRate">
-				<amount>67.3</amount>
-				<mode>DIFF</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="3052" toLevel="2" name="Special Ability: Critical Bleed">
-		<!-- Causes target to bleed, momentarily reducing HP. Effect 7. -->
+	<skill id="3052" toLevel="2" name="Not used - Special Property: Critical Bleed">
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.skill0223</icon>
 		<operateType>A2</operateType>
+		<targetType>NONE</targetType>
 		<abnormalLevel>7</abnormalLevel>
 		<abnormalTime>20</abnormalTime>
-		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
 		<abnormalType>BLEEDING</abnormalType>
 		<abnormalVisualEffect>DOT_BLEEDING</abnormalVisualEffect>
 		<activateRate>42</activateRate>
+		<affectScope>NONE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<lvlBonusRate>1</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">64</value>
 			<value level="2">67</value>
 		</magicLevel>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<trait>BLEED</trait>
-		<targetType>NONE</targetType>
-		<affectScope>NONE</affectScope>
+		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>74</power>
@@ -2165,28 +1908,28 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3053" toLevel="2" name="Special Ability: Critical Bleed">
-		<!-- Causes target to bleed, momentarily reducing HP. Effect 7. -->
+	<skill id="3053" toLevel="2" name="Not used - Special Property: Critical Bleed">
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.skill0223</icon>
 		<operateType>A2</operateType>
+		<targetType>NONE</targetType>
 		<abnormalLevel>7</abnormalLevel>
 		<abnormalTime>20</abnormalTime>
-		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
 		<abnormalType>BLEEDING</abnormalType>
 		<abnormalVisualEffect>DOT_BLEEDING</abnormalVisualEffect>
 		<activateRate>35</activateRate>
+		<affectScope>NONE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<lvlBonusRate>1</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">64</value>
 			<value level="2">67</value>
 		</magicLevel>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<trait>BLEED</trait>
-		<targetType>NONE</targetType>
-		<affectScope>NONE</affectScope>
+		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>88</power>
@@ -2198,28 +1941,28 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3054" toLevel="2" name="Special Ability: Critical Bleed">
-		<!-- Causes target to bleed, momentarily reducing HP. Effect 7. -->
+	<skill id="3054" toLevel="2" name="Not used - Special Property: Critical Bleed">
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.skill0223</icon>
 		<operateType>A2</operateType>
+		<targetType>NONE</targetType>
 		<abnormalLevel>7</abnormalLevel>
 		<abnormalTime>20</abnormalTime>
-		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
 		<abnormalType>BLEEDING</abnormalType>
 		<abnormalVisualEffect>DOT_BLEEDING</abnormalVisualEffect>
 		<activateRate>12</activateRate>
+		<affectScope>NONE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<lvlBonusRate>1</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">64</value>
 			<value level="2">67</value>
 		</magicLevel>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<trait>BLEED</trait>
-		<targetType>NONE</targetType>
-		<affectScope>NONE</affectScope>
+		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>256</power>
@@ -2231,28 +1974,28 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3055" toLevel="2" name="Special Ability: Critical Bleed">
-		<!-- Causes target to bleed, momentarily reducing HP. Effect 7. -->
+	<skill id="3055" toLevel="2" name="Not used - Special Property: Critical Bleed">
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.skill0223</icon>
 		<operateType>A2</operateType>
+		<targetType>NONE</targetType>
 		<abnormalLevel>7</abnormalLevel>
 		<abnormalTime>20</abnormalTime>
-		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
 		<abnormalType>BLEEDING</abnormalType>
 		<abnormalVisualEffect>DOT_BLEEDING</abnormalVisualEffect>
 		<activateRate>24</activateRate>
+		<affectScope>NONE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<lvlBonusRate>1</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">64</value>
 			<value level="2">67</value>
 		</magicLevel>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<trait>BLEED</trait>
-		<targetType>NONE</targetType>
-		<affectScope>NONE</affectScope>
+		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>128</power>
@@ -2264,19 +2007,13 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3056" toLevel="3" name="Special Ability: Rsk. Haste">
-		<!-- Increases Atk. Spd. when in danger. -->
-		<icon>
-			<value level="1">icon.skill1086</value>
-			<value level="2">icon.ensoul_big_old</value>
-			<value level="3">icon.ensoul_big_old</value>
-		</icon>
+	<skill id="3056" toLevel="1" name="Not used - Special Property: Rsk. Haste">
+		<!-- Increases Atk. Spd. in critical situation. -->
+		<icon>icon.skill1086</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">64</value>
-			<value level="2">64</value>
-			<value level="3">70</value>
 		</magicLevel>
 		<effects>
 			<effect name="PhysicalAttackSpeed">
@@ -2286,117 +2023,37 @@
 			<effect name="PvpPhysicalAttackDamageBonus">
 				<amount>
 					<value level="1">0</value>
-					<value level="2">5</value>
-					<value level="3">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
 			<effect name="PvpMagicalSkillDamageBonus">
 				<amount>
 					<value level="1">0</value>
-					<value level="2">5</value>
-					<value level="3">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
 			<effect name="PvpPhysicalSkillDamageBonus">
 				<amount>
 					<value level="1">0</value>
-					<value level="2">5</value>
-					<value level="3">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3057" toLevel="4" name="Special Ability: Anger">
-		<!-- Decreases Max HP and increases P. Atk. Inflicts additional damage during PvP. -->
-		<icon>icon.skill1062</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>
-			<value level="1">64</value>
-			<value level="2">67</value>
-			<value level="3">70</value>
-			<value level="4">80</value>
-		</magicLevel>
-		<effects>
-			<effect name="MaxHp">
-				<amount>-15</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PAtk">
-				<amount>
-					<value level="1">31.3</value>
-					<value level="2">32.05</value>
-					<value level="3">32.05</value>
-					<value level="4">78.33</value>
-				</amount>
-				<mode>DIFF</mode>
-			</effect>
-			<effect name="PvpPhysicalAttackDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpMagicalSkillDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpPhysicalSkillDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="3058" toLevel="2" name="Special Ability: Anger">
-		<!-- Decreases Max HP and increases P. Atk. Inflicts additional damage during PvP. -->
-		<icon>icon.skill1062</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>
-			<value level="1">64</value>
-			<value level="2">67</value>
-		</magicLevel>
-		<effects>
-			<effect name="MaxHp">
-				<amount>-15</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PAtk">
-				<amount>
-					<value level="1">38.09</value>
-					<value level="2">39</value>
-				</amount>
-				<mode>DIFF</mode>
-			</effect>
-			<effect name="PvpPhysicalAttackDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpMagicalSkillDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpPhysicalSkillDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="3059" toLevel="2" name="Special Ability: Critical Drain">
+	<skill id="3059" toLevel="2" name="Not used - Special Property: Critical Absorption">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>600</castRange>
 		<effectRange>1100</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">64</value>
 			<value level="2">67</value>
 		</magicLevel>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
 			<effect name="HpDrain">
 				<power>
@@ -2407,20 +2064,20 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3060" toLevel="2" name="Special Ability: Critical Drain">
+	<skill id="3060" toLevel="2" name="Not used - Special Property: Critical Absorption">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>600</castRange>
 		<effectRange>1100</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">64</value>
 			<value level="2">67</value>
 		</magicLevel>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
 			<effect name="HpDrain">
 				<power>
@@ -2431,32 +2088,32 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3061" toLevel="3" name="Special Ability: Critical Poison">
-		<!-- Poisons a target, momentarily decreasing HP. Effect 7. -->
+	<skill id="3061" toLevel="3" name="Not used - Special Property: Critical Poison">
+		<!-- Instantly decreases HP. -->
 		<icon>icon.skill1168</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>7</abnormalLevel>
 		<abnormalTime>30</abnormalTime>
-		<subordinationAbnormalType>POISON</subordinationAbnormalType>
 		<abnormalType>POISON</abnormalType>
 		<abnormalVisualEffect>DOT_POISON</abnormalVisualEffect>
 		<activateRate>10</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>600</castRange>
 		<effectRange>1100</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
 		<magicLevel>
 			<value level="1">64</value>
 			<value level="2">67</value>
 			<value level="3">70</value>
 		</magicLevel>
-		<trait>POISON</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
+		<subordinationAbnormalType>POISON</subordinationAbnormalType>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -2468,31 +2125,31 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3062" toLevel="2" name="Special Ability: Critical Poison">
-		<!-- Poisons a target, momentarily decreasing HP. Effect 7. -->
+	<skill id="3062" toLevel="2" name="Not used - Special Property: Critical Poison">
+		<!-- Instantly decreases HP. -->
 		<icon>icon.skill1168</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>7</abnormalLevel>
 		<abnormalTime>30</abnormalTime>
-		<subordinationAbnormalType>POISON</subordinationAbnormalType>
 		<abnormalType>POISON</abnormalType>
 		<abnormalVisualEffect>DOT_POISON</abnormalVisualEffect>
 		<activateRate>18</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>600</castRange>
 		<effectRange>1100</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
 		<magicLevel>
 			<value level="1">64</value>
 			<value level="2">67</value>
 		</magicLevel>
-		<trait>POISON</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
+		<subordinationAbnormalType>POISON</subordinationAbnormalType>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>224</power>
@@ -2500,205 +2157,44 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3063" toLevel="2" name="Special Ability: Back Blow">
-		<!-- Increases Critical Rate when attacking a target from behind. Inflicts additional damage by 5% during PvP. -->
-		<icon>
-			<value level="1">icon.ensoul_big_old</value>
-			<value level="2">icon.skill1077</value>
-		</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>
-			<value level="1">64</value>
-			<value level="2">70</value>
-		</magicLevel>
-		<effects>
-			<effect name="CriticalRatePositionBonus">
-				<amount>37</amount>
-				<mode>PER</mode>
-				<position>BACK</position>
-			</effect>
-			<effect name="PvpPhysicalAttackDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpMagicalSkillDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpPhysicalSkillDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="3064" toLevel="1" name="Special Ability: Guidance">
-		<!-- Accuracy +3.95. Damage dealt in PvP +5%. -->
-		<icon>icon.ensoul_big_old</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>64</magicLevel>
-		<effects>
-			<effect name="Accuracy">
-				<amount>3.95</amount>
-				<mode>DIFF</mode>
-			</effect>
-			<effect name="PvpPhysicalAttackDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpMagicalSkillDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpPhysicalSkillDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="3065" toLevel="1" name="Special Ability: Guidance">
-		<!-- Accuracy +5.41. Damage dealt in PvP +5%. -->
-		<icon>icon.ensoul_big_old</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>67</magicLevel>
-		<effects>
-			<effect name="Accuracy">
-				<amount>5.41</amount>
-				<mode>DIFF</mode>
-			</effect>
-			<effect name="PvpPhysicalAttackDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpMagicalSkillDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpPhysicalSkillDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="3066" toLevel="4" name="Special Ability: Critical Damage">
-		<!-- Increases Critical Damage. Inflicts additional damage during PvP. -->
-		<icon>icon.skill0193</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>
-			<value level="1">64</value>
-			<value level="2">67</value>
-			<value level="3">70</value>
-			<value level="4">80</value>
-		</magicLevel>
-		<effects>
-			<effect name="CriticalDamage">
-				<amount>
-					<value level="1">180.94</value>
-					<value level="2">200.79</value>
-					<value level="3">200.79</value>
-					<value level="4">559</value>
-				</amount>
-				<mode>DIFF</mode>
-			</effect>
-			<effect name="PvpPhysicalAttackDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpMagicalSkillDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpPhysicalSkillDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="3067" toLevel="2" name="Special Ability: Critical Damage">
-		<!-- Increases Critical Damage. Inflicts additional damage during PvP. -->
-		<icon>icon.skill0193</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>
-			<value level="1">64</value>
-			<value level="2">67</value>
-		</magicLevel>
-		<effects>
-			<effect name="CriticalDamage">
-				<amount>
-					<value level="1">297.68</value>
-					<value level="2">326.28</value>
-				</amount>
-				<mode>DIFF</mode>
-			</effect>
-			<effect name="PvpPhysicalAttackDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpMagicalSkillDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpPhysicalSkillDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="3068" toLevel="3" name="Special Ability: Haste">
+	<skill id="3068" toLevel="1" name="Not used - Special Property: Haste">
 		<!-- Increases Atk. Spd. -->
 		<icon>icon.skill1086</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">64</value>
-			<value level="2">64</value>
-			<value level="3">70</value>
 		</magicLevel>
 		<effects>
 			<effect name="PhysicalAttackSpeed">
 				<amount>
 					<value level="1">6</value>
-					<value level="2">6</value>
-					<value level="3">6</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
 			<effect name="PvpPhysicalAttackDamageBonus">
 				<amount>
 					<value level="1">0</value>
-					<value level="2">5</value>
-					<value level="3">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
 			<effect name="PvpMagicalSkillDamageBonus">
 				<amount>
 					<value level="1">0</value>
-					<value level="2">5</value>
-					<value level="3">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
 			<effect name="PvpPhysicalSkillDamageBonus">
 				<amount>
 					<value level="1">0</value>
-					<value level="2">5</value>
-					<value level="3">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3069" toLevel="2" name="Special Ability: Rsk. Evasion">
-		<!-- Increases Evasion when in danger. -->
-		<icon>
-			<value level="1">icon.skill0198</value>
-			<value level="2">icon.ensoul_big_old</value>
-		</icon>
+	<skill id="3069" toLevel="1" name="Not used - Special Property: Rsk. Evasion">
+		<!-- Increases P. Evasion in critical situation -->
+		<icon>icon.skill0198</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -2710,10 +2206,11 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3070" toLevel="4" name="Special Ability: Critical Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+	<skill id="3070" toLevel="4" name="Not used - Special Property: Critical Stun">
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>9</abnormalTime>
 		<abnormalType>STUN</abnormalType>
@@ -2724,34 +2221,28 @@
 			<value level="3">25</value>
 			<value level="4">48</value>
 		</activateRate>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
 		<effectPoint>-100</effectPoint>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<lvlBonusRate>10</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">64</value>
 			<value level="2">67</value>
 			<value level="3">70</value>
 			<value level="4">82</value>
 		</magicLevel>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
 		<trait>SHOCK</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
-	<skill id="3071" toLevel="2" name="Special Ability: Rsk. Focus">
-		<!-- Increases Critical Rate when in danger. -->
-		<icon>
-			<value level="1">icon.skill1077</value>
-			<value level="2">icon.ensoul_big_old</value>
-		</icon>
+	<skill id="3071" toLevel="1" name="Not used - Special Property: Rsk. Focus">
+		<!-- Increases P. Critical Rate in critical situation. -->
+		<icon>icon.skill1077</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>64</magicLevel>
@@ -2764,146 +2255,76 @@
 			<effect name="PvpPhysicalAttackDamageBonus">
 				<amount>
 					<value level="1">0</value>
-					<value level="2">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
 			<effect name="PvpMagicalSkillDamageBonus">
 				<amount>
 					<value level="1">0</value>
-					<value level="2">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
 			<effect name="PvpPhysicalSkillDamageBonus">
 				<amount>
 					<value level="1">0</value>
-					<value level="2">5</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3072" toLevel="2" name="Special Ability: Empower">
-		<!-- Increases M. Atk. Inflicts additional damage during PvP. -->
-		<icon>icon.skill1059</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>
-			<value level="1">64</value>
-			<value level="2">67</value>
-		</magicLevel>
-		<effects>
-			<effect name="MAtk">
-				<amount>
-					<value level="1">30.76</value>
-					<value level="2">31.38</value>
-				</amount>
-				<mode>DIFF</mode>
-			</effect>
-			<effect name="PvpPhysicalAttackDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpMagicalSkillDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpPhysicalSkillDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="3073" toLevel="2" name="Special Ability: M. Atk.">
-		<!-- Increases MP Consumption and M. Atk. Inflicts additional damage during PvP. -->
-		<icon>icon.skill1059</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>
-			<value level="1">64</value>
-			<value level="2">67</value>
-		</magicLevel>
-		<effects>
-			<effect name="MAtk">
-				<amount>
-					<value level="1">153.28</value>
-					<value level="2">167.02</value>
-				</amount>
-				<mode>DIFF</mode>
-			</effect>
-			<effect name="PvpPhysicalAttackDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpMagicalSkillDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpPhysicalSkillDamageBonus">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="MagicMpCost">
-				<amount>15</amount>
-				<mode>PER</mode>
-				<magicType>1</magicType>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="3074" toLevel="2" name="Special Ability: Magic Silence">
-		<!-- Temporarily blocks the ability to use magic skills. -->
+	<skill id="3074" toLevel="2" name="Not used - Special Property: Magic Silence">
+		<!-- Temporarily prevents you from using magic skills. -->
 		<icon>icon.skill1064</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>120</abnormalTime>
 		<abnormalType>SILENCE</abnormalType>
 		<abnormalVisualEffect>SILENCE</abnormalVisualEffect>
 		<activateRate>80</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<castRange>1000</castRange>
 		<effectPoint>-100</effectPoint>
 		<effectRange>1500</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<lvlBonusRate>10</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">64</value>
 			<value level="2">67</value>
 		</magicLevel>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<trait>DERANGEMENT</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
+		<trait>SILENCE</trait>
 		<effects>
 			<effect name="Mute" />
 		</effects>
 	</skill>
-	<skill id="3075" toLevel="2" name="Special Ability: Magic Paralyze">
-		<!-- Body is rigid with paralysis. -->
+	<skill id="3075" toLevel="2" name="Not used - Special Property: Magic Paralysis">
+		<!-- The enemy is slowing down for 15 sec. After that, they become paralyzed for 10 sec. -->
 		<icon>icon.skill1170</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>15</abnormalTime>
 		<abnormalType>PARALYZE</abnormalType>
 		<activateRate>20</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<castRange>1000</castRange>
 		<effectPoint>-100</effectPoint>
 		<effectRange>1500</effectRange>
+		<hitCancelTime>0</hitCancelTime>
+		<isDebuff>true</isDebuff>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<lvlBonusRate>10</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">64</value>
 			<value level="2">67</value>
 		</magicLevel>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<isDebuff>true</isDebuff>
 		<trait>PARALYZE</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
 			<effect name="Speed">
 				<amount>-50</amount>
@@ -2920,12 +2341,12 @@
 		</effects>
 		<endEffects>
 			<effect name="CallSkill">
-				<skillId>6126</skillId> <!-- Paralysis -->
+				<skillId>6126</skillId> <!-- Not used - Paralysis -->
 				<skillLevel>1</skillLevel>
 			</effect>
 		</endEffects>
 	</skill>
-	<skill id="3076" toLevel="6" name="Special Ability: Empower">
+	<skill id="3076" toLevel="9" name="Not used - Special Property: Empower">
 		<!-- Increases M. Atk. -->
 		<icon>icon.skill1059</icon>
 		<operateType>P</operateType>
@@ -2937,9 +2358,12 @@
 			<value level="4">55</value>
 			<value level="5">28</value>
 			<value level="6">61</value>
+			<value level="7">63</value>
+			<value level="8">65</value>
+			<value level="9">67</value>
 		</magicLevel>
 		<effects>
-			<effect name="MAtk">
+			<effect name="MagicalAttack">
 				<amount>
 					<value level="1">20.36</value>
 					<value level="2">22.51</value>
@@ -2947,13 +2371,16 @@
 					<value level="4">26.53</value>
 					<value level="5">28.27</value>
 					<value level="6">29.7</value>
+					<value level="7">30.7</value>
+					<value level="8">32.7</value>
+					<value level="9">34.7</value>
 				</amount>
 				<mode>DIFF</mode>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3077" toLevel="6" name="Special Ability: M. Atk.">
-		<!-- Increases MP Consumption and M. Atk. -->
+	<skill id="3077" toLevel="6" name="Not used - Special Property: Magic Might">
+		<!-- Increases M. Atk. and MP Consumption. -->
 		<icon>icon.skill1059</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
@@ -2966,7 +2393,7 @@
 			<value level="6">61</value>
 		</magicLevel>
 		<effects>
-			<effect name="MAtk">
+			<effect name="MagicalAttack">
 				<amount>
 					<value level="1">75.86</value>
 					<value level="2">87.22</value>
@@ -2984,22 +2411,26 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3078" toLevel="6" name="Special Ability: Magic Silence">
-		<!-- Temporarily blocks the ability to use magic skills. -->
+	<skill id="3078" toLevel="6" name="Not used - Special Property: Magic Silence">
+		<!-- Temporarily prevents you from using magic skills. -->
 		<icon>icon.skill1064</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>120</abnormalTime>
 		<abnormalType>SILENCE</abnormalType>
 		<abnormalVisualEffect>SILENCE</abnormalVisualEffect>
 		<activateRate>80</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<castRange>1000</castRange>
 		<effectPoint>-100</effectPoint>
 		<effectRange>1500</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<lvlBonusRate>10</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -3008,30 +2439,30 @@
 			<value level="5">28</value>
 			<value level="6">61</value>
 		</magicLevel>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<trait>DERANGEMENT</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
+		<trait>SILENCE</trait>
 		<effects>
 			<effect name="Mute" />
 		</effects>
 	</skill>
-	<skill id="3079" toLevel="6" name="Special Ability: Magic Paralyze">
-		<!-- Body is rigid with paralysis. -->
+	<skill id="3079" toLevel="6" name="Not used - Special Property: Magic Paralysis">
+		<!-- Slows the enemy down for 15 sec., after that the enemy is fully paralysed for 10 sec. -->
 		<icon>icon.skill1170</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>15</abnormalTime>
 		<abnormalType>PARALYZE</abnormalType>
 		<activateRate>20</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<castRange>1000</castRange>
 		<effectPoint>-100</effectPoint>
 		<effectRange>1500</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<lvlBonusRate>10</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -3040,11 +2471,7 @@
 			<value level="5">28</value>
 			<value level="6">61</value>
 		</magicLevel>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
 		<trait>PARALYZE</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
 			<effect name="Speed">
 				<amount>-50</amount>
@@ -3061,15 +2488,31 @@
 		</effects>
 		<endEffects>
 			<effect name="CallSkill">
-				<skillId>6126</skillId> <!-- Paralysis -->
+				<skillId>6126</skillId> <!-- Not used - Paralysis -->
 				<skillLevel>1</skillLevel>
 			</effect>
 		</endEffects>
 	</skill>
-	<skill id="3080" toLevel="15" name="Item Skill: Aggression">
-		<!-- Chance: Provokes a target to attack during an standard physical attack. Power 438. -->
+	<skill id="3080" toLevel="15" name="Not used - Item Skill: Aggression">
+		<!-- Level 1: When triggered: Increases the target's aggression after a regular physical attack. Power 438. -->
+		<!-- Level 2: When triggered: Increases the target's aggression after a regular physical attack. Power 467. -->
+		<!-- Level 3: When triggered: Increases the target's aggression after a regular physical attack. Power 495. -->
+		<!-- Level 4: When triggered: Increases the target's aggression after a regular physical attack. Power 523. -->
+		<!-- Level 5: When triggered: Increases the target's aggression after a regular physical attack. Power 549. -->
+		<!-- Level 6: When triggered: Increases the target's aggression after a regular physical attack. Power 574. -->
+		<!-- Level 7: When triggered: Increases the target's aggression after a regular physical attack. Power 597. -->
+		<!-- Level 8: When triggered: Increases the target's aggression after a regular physical attack. Power 617. -->
+		<!-- Level 9: When triggered: Increases the target's aggression after a regular physical attack. Power 635. -->
+		<!-- Level 10: When triggered: Increases the target's aggression after a regular physical attack. Power 659. -->
+		<!-- Level 11: When triggered: Increases the target's aggression after a regular physical attack. Power 659. -->
+		<!-- Level 12: When triggered: Increases the target's aggression after a regular physical attack. Power 659. -->
+		<!-- Level 13: When triggered: Increases the target's aggression after a regular physical attack. Power 659. -->
+		<!-- Level 14: When triggered: Increases the target's aggression after a regular physical attack. Power 659. -->
+		<!-- Level 15: When triggered: Increases the target's aggression after a regular physical attack. Power 659. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A1</operateType>
+		<targetType>ENEMY_ONLY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>40</castRange>
 		<effectPoint>
 			<value level="1">-438</value>
@@ -3089,7 +2532,9 @@
 			<value level="15">-659</value>
 		</effectPoint>
 		<effectRange>400</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isMagic>2</isMagic> <!-- Static Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -3108,23 +2553,37 @@
 			<value level="15">99</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
 			<effect name="TargetMeProbability">
 				<chance>40</chance>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3081" toLevel="15" name="Item Skill: Charm (Attack Active)">
-		<!-- Chance: Decreases the target's urge to attack during a standard physical attack. Power 219. -->
+	<skill id="3081" toLevel="15" name="Not used - Item Skill: Charm">
+		<!-- Level 1: When triggered: Decreases the target's aggression after a regular physical attack. Power 219. -->
+		<!-- Level 2: When triggered: Decreases the target's aggression after a regular physical attack. Power 234. -->
+		<!-- Level 3: When triggered: Decreases the target's aggression after a regular physical attack. Power 248. -->
+		<!-- Level 4: When triggered: Decreases the target's aggression after a regular physical attack. Power 262. -->
+		<!-- Level 5: When triggered: Decreases the target's aggression after a regular physical attack. Power 275. -->
+		<!-- Level 6: When triggered: Decreases the target's aggression after a regular physical attack. Power 287. -->
+		<!-- Level 7: When triggered: Decreases the target's aggression after a regular physical attack. Power 299. -->
+		<!-- Level 8: When triggered: Decreases the target's aggression after a regular physical attack. Power 309. -->
+		<!-- Level 9: When triggered: Decreases the target's aggression after a regular physical attack. Power 318. -->
+		<!-- Level 10: When triggered: Decreases the target's aggression after a regular physical attack. Power 330. -->
+		<!-- Level 11: When triggered: Decreases the target's aggression after a regular physical attack. Power 342. -->
+		<!-- Level 12: When triggered: Decreases the target's aggression after a regular physical attack. Power 354. -->
+		<!-- Level 13: When triggered: Decreases the target's aggression after a regular physical attack. Power 366. -->
+		<!-- Level 14: When triggered: Decreases the target's aggression after a regular physical attack. Power 378. -->
+		<!-- Level 15: When triggered: Decreases the target's aggression after a regular physical attack. Power 390. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A1</operateType>
+		<targetType>ENEMY_ONLY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>40</castRange>
 		<effectRange>400</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isMagic>2</isMagic> <!-- Static Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -3143,11 +2602,7 @@
 			<value level="15">99</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<trait>DERANGEMENT</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
+		<trait>PARALYZE</trait>
 		<effects>
 			<effect name="AddHate">
 				<power>
@@ -3170,13 +2625,26 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3082" toLevel="10" name="Item Skill: Mana Burn">
-		<!-- Chance: Burns up the target's MP during an standard physical attack. Power 49. -->
+	<skill id="3082" toLevel="10" name="Not used - Item Skill: Mana Burn">
+		<!-- Level 1: When triggered: Burns up the target's MP on a basic physical attack. Power 49. -->
+		<!-- Level 2: When triggered: Burns up the target's MP on a basic physical attack. Power 53. -->
+		<!-- Level 3: When triggered: Burns up the target's MP on a basic physical attack. Power 57. -->
+		<!-- Level 4: When triggered: Burns up the target's MP on a basic physical attack. Power 61. -->
+		<!-- Level 5: When triggered: Burns up the target's MP on a basic physical attack. Power 66. -->
+		<!-- Level 6: When triggered: Burns up the target's MP on a basic physical attack. Power 70. -->
+		<!-- Level 7: When triggered: Burns up the target's MP on a basic physical attack. Power 74. -->
+		<!-- Level 8: When triggered: Burns up the target's MP on a basic physical attack. Power 78. -->
+		<!-- Level 9: When triggered: Burns up the target's MP on a basic physical attack. Power 82. -->
+		<!-- Level 10: When triggered: Burns up the target's MP on a basic physical attack. Power 88. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A1</operateType>
+		<targetType>ENEMY_ONLY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>40</castRange>
 		<effectRange>400</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isMagic>2</isMagic> <!-- Static Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -3190,12 +2658,8 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
-			<effect name="MagicalAttackMp">
+			<effect name="MagicalDamageMp">
 				<power>
 					<value level="1">49</value>
 					<value level="2">53</value>
@@ -3213,20 +2677,24 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3083" toLevel="15" name="Item Skill: Slow (Attack Active)">
-		<!-- Chance: Momentarily decreases the target's Speed during an standard physical attack. Effect 3. -->
+	<skill id="3083" toLevel="15" name="Not used - Item Skill: Slow">
+		<!-- When triggered: Momentarily the target's Speed -30% after a regular physical attack. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>3</abnormalLevel>
 		<abnormalTime>15</abnormalTime>
 		<abnormalType>SPEED_DOWN</abnormalType>
 		<activateRate>40</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<castRange>40</castRange>
 		<effectRange>400</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<lvlBonusRate>10</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -3245,10 +2713,6 @@
 			<value level="15">99</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
 			<effect name="Speed">
 				<amount>-30</amount>
@@ -3256,20 +2720,24 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3084" toLevel="10" name="Item Skill: Winter (Attack Active)">
-		<!-- Chance: Momentarily decreases the target's Atk. Spd. during an standard physical attack. Effect 3. -->
+	<skill id="3084" toLevel="10" name="Not used - Item Skill: Winter">
+		<!-- When triggered: Momentarily the target's Atk. Spd. -23% after a regular physical attack. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>3</abnormalLevel>
 		<abnormalTime>15</abnormalTime>
 		<abnormalType>ATTACK_TIME_UP</abnormalType>
 		<activateRate>40</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<castRange>40</castRange>
 		<effectRange>400</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<lvlBonusRate>10</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -3283,10 +2751,6 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
 			<effect name="PhysicalAttackSpeed">
 				<amount>-23</amount>
@@ -3294,21 +2758,25 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3085" toLevel="10" name="Item Skill: Stun">
-		<!-- Activated skill: Causes a target to enter the Stun state momentarily when dealing general physical attacks. -->
+	<skill id="3085" toLevel="10" name="Not used - Item Skill: Stun">
+		<!-- When triggered: Momentarily stuns the target on a basic physical attack. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>10</abnormalTime>
 		<abnormalType>STUN</abnormalType>
 		<abnormalVisualEffect>STUN</abnormalVisualEffect>
 		<activateRate>40</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>40</castRange>
 		<effectRange>400</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<lvlBonusRate>10</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -3322,32 +2790,30 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
 		<trait>SHOCK</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
-	<skill id="3086" toLevel="15" name="Item Skill: Hold">
-		<!-- Chance: Momentarily inflicts Hold on the target during an standard physical attack. The target cannot be affected by any additional hold attacks while the effect lasts. -->
+	<skill id="3086" toLevel="15" name="Not used - Item Skill: Hold">
+		<!-- When triggered: Momentarily inflicts Hold on the target on a physical attack. The target cannot be affected by any Hold attacks while the effect is active. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>15</abnormalTime>
 		<abnormalType>ROOT_MAGICALLY</abnormalType>
 		<abnormalVisualEffect>ROOT</abnormalVisualEffect>
 		<activateRate>40</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<castRange>40</castRange>
 		<effectRange>400</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<lvlBonusRate>10</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -3366,11 +2832,7 @@
 			<value level="15">99</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
 		<trait>HOLD</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
 			<effect name="Root" />
 			<effect name="DefenceTrait">
@@ -3378,21 +2840,25 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3087" toLevel="10" name="Item Skill: Sleep">
-		<!-- Chance: Momentarily inflicts Sleep on the target during a standard physical attack. Additional chance to be put into sleep greatly decreases while the effect lasts. -->
+	<skill id="3087" toLevel="10" name="Not used - Item Skill: Sleep">
+		<!-- When triggered: Momentarily inflicts Sleep on the target on a basic physical attack. The target cannot be affected by any Sleep attacks while the effect is active. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>15</abnormalTime>
 		<abnormalType>SLEEP</abnormalType>
 		<abnormalVisualEffect>SLEEP</abnormalVisualEffect>
 		<activateRate>40</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<castRange>40</castRange>
 		<effectRange>400</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<lvlBonusRate>10</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -3406,34 +2872,32 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
 		<trait>SLEEP</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 			<effect name="DefenceTrait">
 				<SLEEP>100</SLEEP>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3088" toLevel="10" name="Item Skill: Paralyze">
-		<!-- Chance: Momentarily paralyzes the target during an standard physical attack. -->
+	<skill id="3088" toLevel="10" name="Not used - Item Skill: Paralysis">
+		<!-- When triggered: Regular physical attacks slow the enemy down for 15 sec., after that the enemy is fully paralysed for 10 sec. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>15</abnormalTime>
 		<abnormalType>PARALYZE</abnormalType>
 		<activateRate>40</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<castRange>40</castRange>
 		<effectRange>400</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<lvlBonusRate>10</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -3447,11 +2911,7 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
 		<trait>PARALYZE</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
 			<effect name="Speed">
 				<amount>-50</amount>
@@ -3468,28 +2928,32 @@
 		</effects>
 		<endEffects>
 			<effect name="CallSkill">
-				<skillId>6126</skillId> <!-- Paralysis -->
+				<skillId>6126</skillId> <!-- Not used - Paralysis -->
 				<skillLevel>1</skillLevel>
 			</effect>
 		</endEffects>
 	</skill>
-	<skill id="3089" toLevel="10" name="Item Skill: Medusa">
-		<!-- Chance: Momentarily petrifies the target during a standard physical attack. -->
+	<skill id="3089" toLevel="10" name="Not used - Item Skill: Medusa">
+		<!-- When triggered: Momentarily petrifies the target on a basic physical attack. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>10</abnormalTime>
 		<abnormalType>TURN_STONE</abnormalType>
 		<abnormalVisualEffect>FLESH_STONE</abnormalVisualEffect>
 		<activateRate>40</activateRate>
+		<affectScope>SINGLE</affectScope>
+		<attributeType>EARTH</attributeType>
+		<attributeValue>20</attributeValue>
 		<basicProperty>MAGIC</basicProperty>
 		<castRange>40</castRange>
 		<effectRange>400</effectRange>
-		<attributeType>EARTH</attributeType>
-		<attributeValue>20</attributeValue>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<lvlBonusRate>10</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -3503,29 +2967,29 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
 			<effect name="BlockActions" />
 		</effects>
 	</skill>
-	<skill id="3090" toLevel="10" name="Item Skill: Fear">
-		<!-- Chance: Momentarily inflicts Fear on the target and causes him to flee during a standard physical attack. -->
+	<skill id="3090" toLevel="10" name="Not used - Item Skill: Fear">
+		<!-- When triggered: Momentarily inflicts Fear on the target forcing them to flee, on a basic physical attack. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>10</abnormalTime>
 		<abnormalType>TURN_FLEE</abnormalType>
 		<abnormalVisualEffect>TURN_FLEE</abnormalVisualEffect>
 		<activateRate>40</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<castRange>40</castRange>
 		<effectRange>400</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<lvlBonusRate>10</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -3539,20 +3003,17 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<trait>DERANGEMENT</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
+		<trait>FEAR</trait>
 		<effects>
 			<effect name="BlockControl" />
 			<effect name="Fear" />
 		</effects>
 	</skill>
-	<skill id="3091" toLevel="15" name="Item Skill: Poison (Attack Active)">
-		<!-- Chance: Momentarily inflicts Poison on the target during a standard physical attack. Effect 5. -->
+	<skill id="3091" toLevel="15" name="Not used - Item Skill: Poison">
+		<!-- When triggered: Momentarily poisons the target on a basic physical attack. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>
 			<value level="1">5</value>
 			<value level="2">5</value>
@@ -3571,16 +3032,18 @@
 			<value level="15">8</value>
 		</abnormalLevel>
 		<abnormalTime>30</abnormalTime>
-		<subordinationAbnormalType>POISON</subordinationAbnormalType>
 		<abnormalType>POISON</abnormalType>
 		<abnormalVisualEffect>DOT_POISON</abnormalVisualEffect>
 		<activateRate>40</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>40</castRange>
 		<effectRange>400</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<lvlBonusRate>1</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -3599,11 +3062,8 @@
 			<value level="15">99</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<trait>POISON</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
+		<subordinationAbnormalType>POISON</subordinationAbnormalType>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -3627,10 +3087,11 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3092" toLevel="15" name="Item Skill: Bleed (Attack Active)">
-		<!-- Chance: Momentarily inflicts Bleed on the target during a standard physical attack. Effect 5. -->
+	<skill id="3092" toLevel="15" name="Not used - Item Skill: Bleed">
+		<!-- When triggered: Momentarily inflicts Bleed on the target after a regular physical attack. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>
 			<value level="1">5</value>
 			<value level="2">5</value>
@@ -3649,16 +3110,18 @@
 			<value level="15">8</value>
 		</abnormalLevel>
 		<abnormalTime>20</abnormalTime>
-		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
 		<abnormalType>BLEEDING</abnormalType>
 		<abnormalVisualEffect>DOT_BLEEDING</abnormalVisualEffect>
 		<activateRate>40</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>40</castRange>
 		<effectRange>400</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<lvlBonusRate>1</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -3678,11 +3141,8 @@
 		</magicLevel>
 		<nextAction>ATTACK</nextAction>
 		<reuseDelay>30000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<trait>BLEED</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
+		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -3706,21 +3166,25 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3093" toLevel="10" name="Item Skill: Silence">
-		<!-- Chance: Momentarily blocks the target's magic skill during a standard physical attack. -->
+	<skill id="3093" toLevel="10" name="Not used - Item Skill: Silence">
+		<!-- When triggered: Momentarily blocks the target's M. skills on a basic physical attack. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>10</abnormalTime>
 		<abnormalType>SILENCE</abnormalType>
 		<abnormalVisualEffect>SILENCE</abnormalVisualEffect>
 		<activateRate>40</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<castRange>40</castRange>
 		<effectRange>400</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<lvlBonusRate>10</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -3734,30 +3198,30 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<trait>DERANGEMENT</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
+		<trait>SILENCE</trait>
 		<effects>
 			<effect name="Mute" />
 		</effects>
 	</skill>
-	<skill id="3094" toLevel="10" name="Item Skill: Doom">
-		<!-- Chance: Momentarily blocks all of the target's physical and magic skills during a standard physical attack. -->
+	<skill id="3094" toLevel="10" name="Not used - Item Skill: Doom">
+		<!-- When triggered: Momentarily blocks the target's P./ M. skills after a regular physical attack. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>10</abnormalTime>
 		<abnormalType>SILENCE_ALL</abnormalType>
 		<abnormalVisualEffect>SILENCE</abnormalVisualEffect>
 		<activateRate>40</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<castRange>40</castRange>
 		<effectRange>400</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<lvlBonusRate>10</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -3771,24 +3235,33 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<trait>DERANGEMENT</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
+		<trait>SILENCE</trait>
 		<effects>
 			<effect name="Mute" />
 			<effect name="PhysicalMute" />
 		</effects>
 	</skill>
-	<skill id="3095" toLevel="10" name="Item Skill: Mana Burn">
-		<!-- Chance: Burns up the target's MP during magic use. Power 49. -->
+	<skill id="3095" toLevel="10" name="Not used - Item Skill: Mana Burn">
+		<!-- Level 1: When triggered: Burns up the target's MP when using magic. Power 49. -->
+		<!-- Level 2: When triggered: Burns up the target's MP when using magic. Power 53. -->
+		<!-- Level 3: When triggered: Burns up the target's MP when using magic. Power 57. -->
+		<!-- Level 4: When triggered: Burns up the target's MP when using magic. Power 61. -->
+		<!-- Level 5: When triggered: Burns up the target's MP when using magic. Power 66. -->
+		<!-- Level 6: When triggered: Burns up the target's MP when using magic. Power 70. -->
+		<!-- Level 7: When triggered: Burns up the target's MP when using magic. Power 74. -->
+		<!-- Level 8: When triggered: Burns up the target's MP when using magic. Power 78. -->
+		<!-- Level 9: When triggered: Burns up the target's MP when using magic. Power 82. -->
+		<!-- Level 10: When triggered: Burns up the target's MP when using magic. Power 88. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A1</operateType>
+		<targetType>ENEMY_ONLY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>1000</castRange>
 		<effectPoint>-100</effectPoint>
 		<effectRange>1500</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isMagic>2</isMagic> <!-- Static Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -3802,12 +3275,8 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
-			<effect name="MagicalAttackMp">
+			<effect name="MagicalDamageMp">
 				<power>
 					<value level="1">49</value>
 					<value level="2">53</value>
@@ -3825,21 +3294,25 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3096" toLevel="15" name="Item Skill: Slow (Magic Active)">
-		<!-- Chance: Momentarily decreases the target's Speed during magic use. Effect 3. -->
+	<skill id="3096" toLevel="15" name="Not used - Item Skill: Slow">
+		<!-- When triggered: Momentarily target's Speed -30% when using magic. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>3</abnormalLevel>
 		<abnormalTime>15</abnormalTime>
 		<abnormalType>SPEED_DOWN</abnormalType>
 		<activateRate>40</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<castRange>1000</castRange>
 		<effectPoint>-100</effectPoint>
 		<effectRange>1500</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<lvlBonusRate>10</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -3858,10 +3331,6 @@
 			<value level="15">99</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
 			<effect name="Speed">
 				<amount>-30</amount>
@@ -3869,21 +3338,25 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3097" toLevel="10" name="Item Skill: Winter (Magic Active)">
-		<!-- Chance: Momentarily decreases the target's Atk. Spd. during magic use. Effect 3. -->
+	<skill id="3097" toLevel="10" name="Not used - Item Skill: Winter">
+		<!-- When triggered: Momentarily target's Atk. Spd. -23% when using magic. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>3</abnormalLevel>
 		<abnormalTime>15</abnormalTime>
 		<abnormalType>ATTACK_TIME_UP</abnormalType>
 		<activateRate>40</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<castRange>1000</castRange>
 		<effectPoint>-100</effectPoint>
 		<effectRange>1500</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<lvlBonusRate>10</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -3897,10 +3370,6 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
 			<effect name="PhysicalAttackSpeed">
 				<amount>-23</amount>
@@ -3908,22 +3377,26 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3098" toLevel="10" name="Item Skill: Stun">
-		<!-- Activated skill: Causes a target to enter the Stun state momentarily when using this magic. -->
+	<skill id="3098" toLevel="10" name="Not used - Item Skill: Stun">
+		<!-- When triggered: Momentarily stuns the target when using magic. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>10</abnormalTime>
 		<abnormalType>STUN</abnormalType>
 		<abnormalVisualEffect>STUN</abnormalVisualEffect>
 		<activateRate>40</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>1000</castRange>
 		<effectPoint>-100</effectPoint>
 		<effectRange>1500</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<lvlBonusRate>10</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -3937,33 +3410,31 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
 		<trait>SHOCK</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
-	<skill id="3099" toLevel="15" name="Item Skill: Hold">
-		<!-- Chance: Momentarily inflicts Hold on the target during magic use. The target cannot be affected by any additional hold attacks while the effect lasts. -->
+	<skill id="3099" toLevel="15" name="Not used - Item Skill: Hold">
+		<!-- When triggered: Momentarily inflicts Hold on the target when using magic. The target cannot be affected by any Hold attacks while the effect is active. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>15</abnormalTime>
 		<abnormalType>ROOT_MAGICALLY</abnormalType>
 		<abnormalVisualEffect>ROOT</abnormalVisualEffect>
 		<activateRate>40</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<castRange>1000</castRange>
 		<effectPoint>-100</effectPoint>
 		<effectRange>1500</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<lvlBonusRate>10</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">46</value>
 			<value level="2">49</value>
@@ -3982,11 +3453,7 @@
 			<value level="15">99</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
 		<trait>HOLD</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
 			<effect name="Root" />
 			<effect name="DefenceTrait">

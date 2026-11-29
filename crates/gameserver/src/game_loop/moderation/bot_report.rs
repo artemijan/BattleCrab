@@ -14,11 +14,9 @@
 //! shipped in `dist/game/data/scripts/handlers/playeractions/`. Grepping only
 //! the Java source tree makes this feature look dead.
 //!
-//! Not modelled: **fake players** as report targets (Java accepts an
-//! `isFakePlayer()` NPC whose template is `fakePlayerTalkable`, and merely
-//! counts the report without punishing since the punish path needs a `Player`).
+//! A talkable **fake player** may be reported too: the report is counted (and
+//! stored) like any other, but only a player is punished.
 
-use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::skills::skill_by_id;
 use std::collections::HashMap;
 
@@ -113,11 +111,10 @@ enum Refusal {
 /// Java `handlers/playeractions/BotReport.useAction` — the button itself.
 pub(crate) fn handle_bot_report_action(world: &mut World, client_id: u32, player_oid: i32) {
     if !world.cfg.bot_report.enabled {
-        crate::game_loop::helpers::send_sm_to_player(
+        crate::game_loop::helpers::send_message_to_player(
             world,
             player_oid,
-            sm_ids::S1_TEXT,
-            &[SmParam::Text("This feature is disabled.".into())],
+            "This feature is disabled.",
         );
         return;
     }
@@ -166,7 +163,8 @@ pub(crate) fn report_bot(world: &mut World, client_id: u32, reporter_oid: i32) -
         rep.points
     };
 
-    let bot_name = player_name_or_empty(world, target_oid);
+    let bot_name =
+        crate::game_loop::helpers::maybe_object_name(world, target_oid).unwrap_or_default();
     crate::game_loop::helpers::send_sm_to_player(
         world,
         reporter_oid,
@@ -180,7 +178,9 @@ pub(crate) fn report_bot(world: &mut World, client_id: u32, reporter_oid: i32) -
         &[SmParam::Text(bot_name), SmParam::Int(points_left as i32)],
     );
 
-    handle_report(world, target_oid);
+    if world.objects.has_component::<Player>(&target_oid) {
+        handle_report(world, target_oid);
+    }
     let _ = client_id;
     true
 }
@@ -190,7 +190,10 @@ pub(crate) fn report_bot(world: &mut World, client_id: u32, reporter_oid: i32) -
 fn check_report(world: &World, reporter_oid: i32, target_oid: i32) -> Result<(), Refusal> {
     // Java: the target must be a player (or a talkable fake player) and not
     // the reporter themselves.
-    if target_oid == reporter_oid || world.objects.get_component::<Player>(&target_oid).is_none() {
+    let reportable = world.objects.has_component::<Player>(&target_oid)
+        || crate::game_loop::npc::fake_player::holder(world, target_oid)
+            .is_some_and(|f| f.talkable);
+    if target_oid == reporter_oid || !reportable {
         return Err(Refusal::Silent);
     }
 
@@ -209,7 +212,9 @@ fn check_report(world: &World, reporter_oid: i32, target_oid: i32) -> Result<(),
         }
     }
 
-    if world.olympiad.is_in_competition(target_oid) || world.olympiad.is_registered(target_oid) {
+    if crate::game_loop::olympiad::in_match(world, target_oid)
+        || world.olympiad.is_registered(target_oid)
+    {
         return Err(Refusal::Sm(sm_ids::THIS_CHARACTER_CANNOT_MAKE_A_REPORT));
     }
 
@@ -381,6 +386,34 @@ fn handle_report(world: &mut World, bot_oid: i32) {
             crate::game_loop::helpers::send_sm_to_player(world, bot_oid, id, &[]);
         }
     }
+}
+
+/// `CommonSkill.BOT_REPORT_STATUS`: the captcha's penalty.
+const BOT_REPORT_STATUS: (i32, i32) = (55031, 1);
+
+/// `punishBotDueUnsolvedCaptcha`: Bot Report Status on the player, the
+/// captcha dropped, the penalty line and the failed result.
+pub(crate) fn punish_bot_due_unsolved_captcha(world: &mut World, bot_oid: i32) {
+    if let Some(skill) = skill_by_id(world, BOT_REPORT_STATUS.0, BOT_REPORT_STATUS.1) {
+        crate::game_loop::skills::effects::apply_skill_effects(world, bot_oid, bot_oid, &skill);
+    }
+    world
+        .objects
+        .remove_component::<crate::model::components::player::CaptchaRequest>(&bot_oid);
+    crate::game_loop::helpers::send_sm_to_player(
+        world,
+        bot_oid,
+        sm_ids::IF_A_USER_ENTERS_A_WRONG_AUTHENTICATION_CODE_3_TIMES_IN_A_ROW_OR_DOES_NOT_ENTER_THE_CODE_IN_TIME_THE_SYSTEM_WILL_QUALIFY_HIM_AS_A_RULE_BREAKER_AND_CHARGE_HIS_ACCOUNT_WITH_A_PENALTY_S1,
+        &[SmParam::SkillName {
+            id: BOT_REPORT_STATUS.0,
+            level: BOT_REPORT_STATUS.1,
+        }],
+    );
+    crate::game_loop::helpers::send_to_player(
+        world,
+        bot_oid,
+        crate::network::server_packets::receive_bot_captcha_result(false),
+    );
 }
 
 /// Java `scheduleResetPointTask`: the first reset at the next

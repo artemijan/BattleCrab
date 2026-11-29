@@ -28,8 +28,9 @@ fn admin_command_ignored_for_non_gm() {
 
 /// A GM whose tier lacks the required access level is refused with the Java
 /// message. We synthesize a right the master tier's childAccess cannot reach by
-/// using a real command but a mid-tier GM: `admin_serverinfo` needs level 100,
-/// and a level-70 Admin's chain descends (never ascends) so it is denied.
+/// using a real command but a mid-tier GM: `admin_heal` needs level 100 (and
+/// has no `confirmDlg`), and a level-70 Admin's chain descends (never ascends)
+/// so it is denied.
 #[test]
 fn admin_command_access_denied_for_insufficient_level() {
     let (mut world, ..) = admin_world();
@@ -41,14 +42,10 @@ fn admin_command_access_denied_for_insufficient_level() {
     on_packet(
         &mut world,
         1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("serverinfo"),
-        ]
-        .concat(),
+        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("heal")].concat(),
     );
     let pkts = drain(&mut rx);
-    // One system message: the "no access rights" refusal, not the 3 info lines.
+    // One system message: the "no access rights" refusal, nothing from heal.
     assert_eq!(
         count_system_messages(&pkts),
         1,
@@ -81,15 +78,14 @@ fn admin_unknown_vs_unimplemented() {
         "does-not-exist line"
     );
 
-    // In AdminCommands.xml (admin_fakechat, level 100) but no body: it drives
-    // the FakePlayers subsystem, which this dist disables outright → the
-    // not-implemented path, which must answer rather than crash. (The command
-    // has to be one **without** `confirmDlg`, or the reply is a ConfirmDlg
-    // rather than a system message.)
+    // In AdminCommands.xml (admin_cam3, level 100) but no body: the camera
+    // commands are not ported → the not-implemented path, which must answer
+    // rather than crash. (The command has to be one **without** `confirmDlg`,
+    // or the reply is a ConfirmDlg rather than a system message.)
     on_packet(
         &mut world,
         1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("fakechat")].concat(),
+        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("cam3")].concat(),
     );
     assert_eq!(
         count_system_messages(&drain(&mut rx)),
@@ -98,8 +94,8 @@ fn admin_unknown_vs_unimplemented() {
     );
 }
 
-/// A GM's name/title color comes from the access-level table; a normal player
-/// keeps the client defaults.
+/// A GM's name/title color comes from the access-level table, and so does a
+/// normal player's (`User`: `FFFFFF` / `ECF9A2`).
 #[test]
 fn access_level_colors_applied() {
     let (world, ..) = admin_world();
@@ -110,7 +106,7 @@ fn access_level_colors_applied() {
     assert_eq!(gm.player.name_color, 0x0F_F000);
     assert_eq!(gm.player.title_color, 0x0F_F000);
 
-    // Level 0 keeps the client defaults (real-capture parity).
+    // Level 0 takes the `User` row.
     let user = Player::from_char(&world.data, &dummy_char(6002, "Joe"));
     assert_eq!(user.player.name_color, model::DEFAULT_NAME_COLOR);
     assert_eq!(user.player.title_color, model::DEFAULT_TITLE_COLOR);
@@ -235,12 +231,12 @@ fn user_info_isgm_byte_reflects_access_level() {
     let (mut world, ..) = admin_world();
 
     // Offset to the isGM byte: opcode(1) + object_id(4) + init_size(4) +
-    // mask-count(2) + mask(3) + relation(4) + basic_info-len(2) +
+    // mask-count(2) + mask(4) + relation(4) + basic_info-len(2) +
     // name-len(2) + name(2·units) — the next byte is isGM.
     let isgm_byte = |world: &World, oid: i32, name: &str| -> u8 {
         let view = model::PlayerView::of(&world.objects, oid).unwrap();
         let pkt = crate::network::user_info::user_info(&view, &world.data, &world.cfg.character, 0);
-        let off = 1 + 4 + 4 + 2 + 3 + 4 + 2 + 2 + name.encode_utf16().count() * 2;
+        let off = 1 + 4 + 4 + 2 + 4 + 4 + 2 + 2 + name.encode_utf16().count() * 2;
         pkt[off]
     };
 
@@ -504,6 +500,10 @@ fn punishment_console_add_info_remove() {
         .unwrap()
         .name
         .clone();
+    // `CharInfoTable`: the names the server knows, offline or not.
+    world
+        .char_ids_by_name
+        .insert(victim_name.to_lowercase(), 7502);
     on_packet(
         &mut world,
         1,
@@ -542,7 +542,7 @@ fn punishment_console_add_info_remove() {
     on_packet(
         &mut world,
         1,
-        build_admin("punishment_remove 7502 CHARACTER JAIL"),
+        build_admin(&format!("punishment_remove {victim_name} CHARACTER JAIL")),
     );
     on_packet(
         &mut world,
@@ -563,203 +563,34 @@ fn punishment_console_add_info_remove() {
     );
 }
 
-/// **`//setcharquest` edits a quest state var and `//charquestmenu` lists
-/// it**; `state DELETE` removes the state.
+/// **A hidden GM is described to a GM observer and to no one else** —
+/// `WorldObject.isVisibleFor`'s `!isInvisible() || player.isGM()`.
 #[test]
-fn setcharquest_and_menu_roundtrip() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7821, 100);
-    let mut p_rx = ingame_player_access(&mut world, 2, 7822, 0);
-    let name = world
-        .objects
-        .get_component::<Player>(&7822)
-        .unwrap()
-        .name
-        .clone();
-    drain(&mut gm_rx);
-    drain(&mut p_rx);
-
-    on_packet(
-        &mut world,
-        1,
-        build_admin(&format!(
-            "setcharquest {name} Q00101_SwordOfSolidarity cond 3"
-        )),
-    );
-    // Java closes setQuestVar with QuestList + ExShowQuestMark on the edited
-    // player: the journal must move without a relog.
-    let to_target = drain(&mut p_rx);
-    assert!(
-        to_target
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::QUEST_LIST),
-        "QuestList pushed to the edited player"
-    );
-    on_packet(
-        &mut world,
-        1,
-        build_admin(&format!(
-            "setcharquest {name} Q00101_SwordOfSolidarity state STARTED"
-        )),
-    );
-    {
-        let q = world
-            .objects
-            .get_component::<model::components::social::Quests>(&7822)
-            .unwrap();
-        let st = q.0.get("Q00101_SwordOfSolidarity").expect("state created");
-        assert_eq!(st.vars.get("cond").map(String::as_str), Some("3"));
-        assert_eq!(st.state, model::quest::state::STARTED);
-    }
-    drain(&mut gm_rx);
-    // Java's menu is three pages deep, and the bare command lands on the first:
-    // buttons for CREATED/STARTED/COMPLETED/All, no quest list yet.
-    on_packet(&mut world, 1, build_admin(&format!("charquestmenu {name}")));
-    let html = drain(&mut gm_rx)
-        .iter()
-        .filter_map(|p| decode_npc_html(p))
-        .next()
-        .expect("quest panel served");
-    assert!(
-        html.contains("Quest Menu for") && html.contains("admin_charquestmenu"),
-        "the landing menu, got: {html}"
-    );
-
-    // "All" (`3`) lists the quests, each linking to its own editor.
-    on_packet(
-        &mut world,
-        1,
-        build_admin(&format!("charquestmenu {name} 3")),
-    );
-    let html = drain(&mut gm_rx)
-        .iter()
-        .filter_map(|p| decode_npc_html(p))
-        .next()
-        .expect("quest list served");
-    assert!(
-        html.contains("Full Quest List") && html.contains("Q00101_SwordOfSolidarity"),
-        "the quest is listed, got: {html}"
-    );
-
-    // The quest's own page carries its state and every var with Set/Del.
-    on_packet(
-        &mut world,
-        1,
-        build_admin(&format!("charquestmenu {name} Q00101_SwordOfSolidarity")),
-    );
-    let html = drain(&mut gm_rx)
-        .iter()
-        .filter_map(|p| decode_npc_html(p))
-        .next()
-        .expect("quest editor served");
-    assert!(
-        html.contains("State: <font color=\"LEVEL\">STARTED")
-            && html.contains("<td>cond</td><td>3</td>")
-            && html.contains("admin_setcharquest")
-            && html.contains("Quest Complete"),
-        "the editor shows state, vars and the action buttons, got: {html}"
-    );
-
-    on_packet(
-        &mut world,
-        1,
-        build_admin(&format!(
-            "setcharquest {name} Q00101_SwordOfSolidarity state DELETE"
-        )),
-    );
-    assert!(
-        !world
-            .objects
-            .get_component::<model::components::social::Quests>(&7822)
-            .unwrap()
-            .0
-            .contains_key("Q00101_SwordOfSolidarity"),
-        "state removed"
-    );
-}
-
-/// **`//exceptions`/`//set_exception` toggle cond-override bits, and
-/// SEE_ALL_PLAYERS lets its holder be described a hidden GM.**
-///
-/// The watcher starts by *disabling* everything. That step used to be
-/// unnecessary — the port gave every character 0 overrides at load — but Java
-/// defaults a **GM** to `getAllExceptionsMask()` in `Player.restore`, and the
-/// port now does too, so an access-100 character already holds SEE_ALL_PLAYERS
-/// before anything is toggled. Testing a toggle means starting from a known
-/// state, and for a GM that state has to be set rather than assumed.
-#[test]
-fn cond_overrides_and_see_all_players() {
+fn a_hidden_gm_is_described_only_to_a_gm() {
     let (mut world, ..) = admin_world();
     world.data.root = crate::data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7911, 100);
     let mut watcher_rx = ingame_player_access(&mut world, 2, 7912, 100);
-    assert!(
-        world
-            .objects
-            .get_component::<Player>(&7912)
-            .unwrap()
-            .can_override_cond(13),
-        "a GM logs in overriding everything (Java's `Player.restore` default)"
-    );
-    on_packet(&mut world, 2, build_admin("set_exception disable_all"));
-    // Admin commands land behind a confirm dialog, same as the enable below.
-    on_packet(
-        &mut world,
-        2,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
-    );
-    assert!(
-        !world
-            .objects
-            .get_component::<Player>(&7912)
-            .unwrap()
-            .can_override_cond(13),
-        "…and `disable_all` clears the lot"
-    );
+    let mut player_rx = ingame_player_access(&mut world, 3, 7913, 0);
+    on_packet(&mut world, 1, build_admin("hide on"));
     drain(&mut gm_rx);
     drain(&mut watcher_rx);
+    drain(&mut player_rx);
 
-    // GM 7911 hides; watcher 7912 (no override) re-enters — no CharInfo.
-    on_packet(&mut world, 1, build_admin("hide"));
-    drain(&mut watcher_rx);
+    // CharInfo: opcode, a byte, x/y/z, vehicle id, then the object id.
+    let describes_hidden = |pkts: Vec<Vec<u8>>| {
+        pkts.iter()
+            .any(|p| is_char_info(p) && char_info_object_id(p) == 7911)
+    };
+    visibility::on_enter_world(&world, 3, 7913);
+    assert!(
+        !describes_hidden(drain(&mut player_rx)),
+        "hidden GM not described to a player"
+    );
     visibility::on_enter_world(&world, 2, 7912);
     assert!(
-        !drain(&mut watcher_rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::CHAR_INFO),
-        "hidden GM not described without the override"
-    );
-
-    // The watcher enables SEE_ALL_PLAYERS (ordinal 13) — now described.
-    on_packet(&mut world, 2, build_admin("set_exception 13"));
-    on_packet(
-        &mut world,
-        2,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
-    );
-    assert!(
-        world
-            .objects
-            .get_component::<Player>(&7912)
-            .unwrap()
-            .can_override_cond(13),
-        "override bit set"
-    );
-    drain(&mut watcher_rx);
-    visibility::on_enter_world(&world, 2, 7912);
-    assert!(
-        drain(&mut watcher_rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::CHAR_INFO),
-        "SEE_ALL_PLAYERS holder is described the hidden GM"
+        describes_hidden(drain(&mut watcher_rx)),
+        "a GM observer is described the hidden GM"
     );
 }
 
@@ -804,5 +635,45 @@ fn premium_commands_use_the_target_when_no_account_is_given() {
     assert!(
         crate::game_loop::admin::premium::has_premium_status(&world, 7404),
         "the targeted character's account ({account}) got the premium month"
+    );
+}
+
+/// `AdminPremium` (Essence): the entity word follows `AccountWidePremium`,
+/// the replies are `sendMessage`s, a bare command with no target asks for a
+/// name, and `//premium_menu` sends the page twice.
+#[test]
+fn premium_follows_java() {
+    let (mut world, ..) = admin_world();
+    world.cfg.premium.enabled = true;
+    let mut gm_rx = ingame_player_access(&mut world, 1, 7405, 100);
+    drain(&mut gm_rx);
+    let texts = |pkts: &[Vec<u8>]| -> Vec<String> {
+        pkts.iter().filter_map(|p| system_message_text(p)).collect()
+    };
+    let htmls = |pkts: &[Vec<u8>]| {
+        pkts.iter()
+            .filter(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)
+            .count()
+    };
+
+    on_packet(&mut world, 1, build_admin("premium_menu"));
+    assert_eq!(htmls(&drain(&mut gm_rx)), 2);
+
+    on_packet(&mut world, 1, build_admin("premium_info someone"));
+    let pkts = drain(&mut gm_rx);
+    assert_eq!(texts(&pkts), ["Account someone has no premium status."]);
+    assert_eq!(htmls(&pkts), 1);
+
+    world.cfg.premium.account_wide = false;
+    on_packet(&mut world, 1, build_admin("premium_info someone"));
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        ["Player someone has no premium status."]
+    );
+
+    on_packet(&mut world, 1, build_admin("premium_info"));
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        ["Please enter a valid account name."]
     );
 }

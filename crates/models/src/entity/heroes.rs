@@ -12,6 +12,7 @@ pub struct Model {
     pub played: i32,
     pub claimed: String,
     pub message: String,
+    pub legend_count: i32,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

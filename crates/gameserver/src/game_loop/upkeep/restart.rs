@@ -1,8 +1,27 @@
 //! Scheduled restart — Java's `ServerRestartManager`.
 //!
-//! Writes into the same place as `//server_restart`: `pending_shutdown` plus a
-//! `ServerShutdownTick`, so a scheduled restart and a GM one share one
-//! countdown and one abort (`//server_abort`).
+//! At boot it works out the restart moment from `ServerRestartSchedule` and
+//! `ServerRestartDays`, and starts a `ServerRestartScheduleCountdown`-second
+//! restart (`Shutdown.startShutdown`) that long before it. It schedules once
+//! and never again: an aborted scheduled restart stays aborted until the next
+//! boot.
+//!
+//! Kept from Java:
+//! - One calendar is reused for every entry. Each entry sets the hour and
+//!   minute on the date the previous entry left, so an entry can be pushed a
+//!   day later than its own time needs.
+//! - The time shown at login ("Next restart is scheduled at ...") is that
+//!   calendar after the last entry, not the entry that won.
+//! - The calendar is lenient: "25:00" is 01:00 the next day.
+//! - Any bad entry ("8", "x:00") drops the whole schedule with "The
+//!   scheduled server restart config is not set properly, please correct
+//!   it!".
+//! - Seconds are zeroed but the milliseconds of now are kept.
+//!
+//! Where Java differs:
+//! - The times are UTC (the port keeps no time zone).
+//! - A day list naming no weekday loops for ever in Java. Here it counts as
+//!   a bad schedule.
 //!
 //! **Java's `DeadLockDetector` is deliberately not ported**, and the reason is
 //! structural rather than a deferral. It calls
@@ -39,118 +58,125 @@ use crate::scheduler::ScheduledTask;
 use crate::scheduler::ms_to_ticks;
 use crate::world::World;
 
-/// `ServerRestartManager`'s constructor: of every `HH:MM` in
-/// `ServerRestartSchedule`, pick the **soonest** future occurrence — skipping
-/// forward to a permitted weekday when `ServerRestartDays` is non-empty — and
-/// return how many milliseconds away it is.
-///
-/// Java's day numbering is `Calendar.DAY_OF_WEEK`: Sunday = 1 … Saturday = 7.
-/// `now_millis` is epoch-based and 1970-01-01 was a **Thursday**, so the
-/// weekday is `((days + 4) % 7) + 1`.
-///
-/// Returns `None` when the schedule is empty or every entry is unparseable —
-/// Java logs "the scheduled server restart config is not set properly" and
-/// schedules nothing.
-pub(crate) fn next_restart_delay_ms(
-    now_millis: i64,
-    schedule: &[String],
-    days: &[i32],
-) -> Option<i64> {
-    let day_start = now_millis - now_millis.rem_euclid(MILLIS_PER_DAY);
-    let mut best: Option<i64> = None;
+/// The constructor's loop: `(lastDelay, lastRestart)`, the delay to the
+/// soonest entry and the calendar's final value. `None` on any bad entry.
+pub(crate) fn plan_restart(now: i64, schedule: &[String], days: &[i32]) -> Option<(i64, i64)> {
+    let mut cal = now;
+    let mut last_delay = 0;
     for entry in schedule {
-        let mut parts = entry.trim().split(':');
-        let (Some(h), Some(m)) = (parts.next(), parts.next()) else {
-            continue;
-        };
-        let (Ok(h), Ok(m)) = (h.trim().parse::<i64>(), m.trim().parse::<i64>()) else {
-            continue;
-        };
-        if !(0..24).contains(&h) || !(0..60).contains(&m) {
-            continue;
-        }
-        let mut at = day_start + h * MILLIS_PER_HOUR + m * MILLIS_PER_MINUTE;
-        // `if (restartTime < currentTime) add(DAY_OF_WEEK, 1)` — today's slot
-        // has passed, so take tomorrow's.
-        if at < now_millis {
-            at += MILLIS_PER_DAY;
+        let split = commons::util::java_split(entry.trim(), ":");
+        let h: i64 = split.first()?.parse::<i32>().ok()?.into();
+        let m: i64 = split.get(1)?.parse::<i32>().ok()?.into();
+        // `set(HOUR_OF_DAY, h)`, `set(MINUTE, m)`, `set(SECOND, 0)`.
+        cal = cal - cal.rem_euclid(MILLIS_PER_DAY)
+            + h * MILLIS_PER_HOUR
+            + m * MILLIS_PER_MINUTE
+            + cal.rem_euclid(1000);
+        if cal < now {
+            cal += MILLIS_PER_DAY;
         }
         if !days.is_empty() {
-            // `while (!SERVER_RESTART_DAYS.contains(day)) add(DAY_OF_WEEK, 1)`.
-            // Bounded at 7 hops: an unmatchable day list would spin forever in
-            // Java, and there are only seven to try.
             let mut hops = 0;
-            while !days.contains(&calendar_day_of_week(at)) && hops < 7 {
-                at += MILLIS_PER_DAY;
+            while !days.contains(&calendar_day_of_week(cal)) {
+                if hops == 7 {
+                    return None;
+                }
+                cal += MILLIS_PER_DAY;
                 hops += 1;
             }
-            if !days.contains(&calendar_day_of_week(at)) {
-                continue; // no permitted day — this entry can never fire
-            }
         }
-        let delay = at - now_millis;
-        if best.is_none_or(|b| delay < b) {
-            best = Some(delay);
+        let delay = cal - now;
+        if last_delay == 0 || delay < last_delay {
+            last_delay = delay;
         }
     }
-    best
+    if schedule.is_empty() {
+        return None;
+    }
+    Some((last_delay, cal))
 }
 
 /// `Calendar.DAY_OF_WEEK` for an epoch-millis instant: Sunday = 1 … Saturday
 /// = 7.
-fn calendar_day_of_week(millis: i64) -> i32 {
+pub(crate) fn calendar_day_of_week(millis: i64) -> i32 {
     let days = millis.div_euclid(MILLIS_PER_DAY);
     ((days + 4).rem_euclid(7) + 1) as i32
 }
 
-/// Arm the scheduled restart at boot (Java builds `ServerRestartManager` when
+const MONTHS: [&str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+];
+
+/// `nextRestartTime`: `HH:mm` with no day list or all seven, otherwise
+/// `MMMM d'st' HH:mm` (`Locale.UK`).
+pub(crate) fn format_next_restart(at: i64, day_count: usize) -> String {
+    let hm = format!(
+        "{:02}:{:02}",
+        at.rem_euclid(MILLIS_PER_DAY) / MILLIS_PER_HOUR,
+        at.rem_euclid(MILLIS_PER_HOUR) / MILLIS_PER_MINUTE
+    );
+    if day_count == 0 || day_count == 7 {
+        return hm;
+    }
+    let (_, month, day) = commons::util::civil_from_days(at.div_euclid(MILLIS_PER_DAY));
+    let suffix = match day {
+        1 | 21 | 31 => "st",
+        2 | 22 => "nd",
+        3 | 23 => "rd",
+        _ => "th",
+    };
+    format!("{} {day}{suffix} {hm}", MONTHS[(month - 1) as usize])
+}
+
+/// `ServerRestartManager`'s constructor (built at boot when
 /// `ServerRestartScheduleEnabled`).
-///
-/// Java schedules the *task* `countdown` seconds before the restart moment and
-/// the task then runs a `countdown`-second shutdown, so the server actually
-/// goes down at the configured time rather than `countdown` past it. The same
-/// arithmetic is kept here, including the case where the countdown is longer
-/// than the delay: Java would schedule at a negative delay (firing at once),
-/// which `saturating_sub` reproduces as "fire on the next tick".
 pub(crate) fn schedule_server_restart(world: &mut World) {
     let cfg = &world.cfg.server;
     if !cfg.server_restart_schedule_enabled {
         return;
     }
     let now = commons::util::now_millis();
-    let Some(delay_ms) =
-        next_restart_delay_ms(now, &cfg.server_restart_schedule, &cfg.server_restart_days)
+    let Some((delay, at)) =
+        plan_restart(now, &cfg.server_restart_schedule, &cfg.server_restart_days)
     else {
-        info!(
-            "ServerRestartManager: the scheduled server restart config is not set properly, please correct it!"
-        );
+        info!("The scheduled server restart config is not set properly, please correct it!");
         return;
     };
-    let countdown_ms = cfg.server_restart_schedule_countdown as i64 * 1000;
-    let fire_in_ms = (delay_ms - countdown_ms).max(0);
-    let at = world.tick + ms_to_ticks(fire_in_ms);
-    world
-        .scheduler
-        .schedule(at, ScheduledTask::ServerRestartSchedule);
-    info!(
-        "ServerRestartManager: scheduled server restart in {} minutes.",
-        delay_ms / MILLIS_PER_MINUTE
+    let shown = format_next_restart(at, cfg.server_restart_days.len());
+    // `ThreadPool.schedule` runs a negative delay at once.
+    let fire_in = (delay - i64::from(cfg.server_restart_schedule_countdown) * 1000).max(0);
+    world.scheduler.schedule(
+        world.tick + ms_to_ticks(fire_in),
+        ScheduledTask::ServerRestartSchedule,
     );
+    info!("Scheduled server restart at {shown} (UTC).");
+    world.shutdown.next_restart_time = Some(shown);
 }
 
-/// The scheduled moment arrived: start the countdown, then re-arm for the next
-/// slot so the schedule repeats (Java re-creates the manager on restart; here
-/// the process may outlive an aborted countdown, so re-arming keeps the
-/// schedule alive either way).
+/// `ServerRestartTask`.
 pub(crate) fn handle_server_restart_schedule(world: &mut World) {
     let countdown = world.cfg.server.server_restart_schedule_countdown;
-    crate::game_loop::admin::begin_shutdown(world, countdown, true);
-    schedule_server_restart(world);
+    super::shutdown::start(world, None, countdown, true);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn sched(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
 
     /// 1970-01-01 was a Thursday, which `Calendar.DAY_OF_WEEK` numbers 5.
     #[test]
@@ -161,47 +187,45 @@ mod tests {
         assert_eq!(calendar_day_of_week(9 * MILLIS_PER_DAY), 7); // Sat
     }
 
-    /// The **soonest** entry wins, not the first one listed.
+    /// The soonest entry wins the delay; the shown time is where the shared
+    /// calendar ended, and the milliseconds of now are kept.
     #[test]
-    fn the_soonest_scheduled_time_is_chosen() {
-        // 1970-01-01 06:00 UTC.
-        let now = 6 * MILLIS_PER_HOUR;
-        let sched: Vec<String> = ["23:00", "08:00", "12:00"]
-            .iter()
-            .map(|s| s.to_string())
-            .collect();
-        let delay = next_restart_delay_ms(now, &sched, &[]).unwrap();
-        assert_eq!(delay, 2 * MILLIS_PER_HOUR, "08:00 is two hours out");
+    fn the_soonest_wins_and_the_last_calendar_is_shown() {
+        let now = 7 * MILLIS_PER_HOUR + 250; // Thu 07:00:00.250
+        let (delay, at) = plan_restart(now, &sched(&["08:00", "06:00"]), &[]).unwrap();
+        assert_eq!(delay, MILLIS_PER_HOUR);
+        assert_eq!(at, MILLIS_PER_DAY + 6 * MILLIS_PER_HOUR + 250);
+        assert_eq!(format_next_restart(at, 0), "06:00");
     }
 
-    /// A time already past today rolls to tomorrow rather than reading as
-    /// "overdue" — Java's `add(DAY_OF_WEEK, 1)`.
+    /// The calendar carries over: after "06:00" rolled to tomorrow, "08:00"
+    /// is set on tomorrow too, and today's 08:00 is never tried.
     #[test]
-    fn a_time_already_past_rolls_to_tomorrow() {
-        let now = 20 * MILLIS_PER_HOUR; // 20:00
-        let sched = vec!["08:00".to_string()];
-        let delay = next_restart_delay_ms(now, &sched, &[]).unwrap();
-        assert_eq!(delay, 12 * MILLIS_PER_HOUR, "tomorrow 08:00");
+    fn a_later_entry_inherits_the_rolled_date() {
+        let now = 7 * MILLIS_PER_HOUR;
+        let (delay, _) = plan_restart(now, &sched(&["06:00", "08:00"]), &[]).unwrap();
+        assert_eq!(delay, 23 * MILLIS_PER_HOUR);
     }
 
-    /// With `ServerRestartDays` set, the slot skips forward to a permitted
-    /// weekday. From Thursday 06:00, a Monday-only schedule is four days out.
+    /// Lenient fields, and any bad entry drops the whole schedule.
     #[test]
-    fn restart_days_skip_forward_to_a_permitted_weekday() {
-        let now = 6 * MILLIS_PER_HOUR; // Thu 06:00
-        let sched = vec!["08:00".to_string()];
-        let delay = next_restart_delay_ms(now, &sched, &[2]).unwrap(); // Monday
+    fn lenient_hours_and_bad_entries() {
+        let (delay, _) = plan_restart(0, &sched(&["25:00"]), &[]).unwrap();
+        assert_eq!(delay, 25 * MILLIS_PER_HOUR);
+        assert!(plan_restart(0, &sched(&["08:00", "8"]), &[]).is_none());
+        assert!(plan_restart(0, &sched(&["x:00"]), &[]).is_none());
+        assert!(plan_restart(0, &sched(&[""]), &[]).is_none());
+        assert!(plan_restart(0, &sched(&["08:00"]), &[99]).is_none());
+    }
+
+    /// With a day list the slot skips to a permitted weekday and shows the
+    /// date: from Thursday 1970-01-01 06:00, Monday is the 5th.
+    #[test]
+    fn restart_days_skip_and_show_the_date() {
+        let (delay, at) = plan_restart(6 * MILLIS_PER_HOUR, &sched(&["08:00"]), &[2]).unwrap();
         assert_eq!(delay, 4 * MILLIS_PER_DAY + 2 * MILLIS_PER_HOUR);
-    }
-
-    /// An empty or malformed schedule schedules nothing, which is Java's
-    /// "config is not set properly" path rather than a restart at midnight.
-    #[test]
-    fn a_malformed_schedule_arms_nothing() {
-        assert!(next_restart_delay_ms(0, &[], &[]).is_none());
-        assert!(next_restart_delay_ms(0, &["nonsense".to_string()], &[]).is_none());
-        assert!(next_restart_delay_ms(0, &["25:00".to_string()], &[]).is_none());
-        // A day list that no weekday satisfies cannot fire either.
-        assert!(next_restart_delay_ms(0, &["08:00".to_string()], &[99]).is_none());
+        assert_eq!(format_next_restart(at, 1), "January 5th 08:00");
+        assert_eq!(format_next_restart(0, 1), "January 1st 00:00");
+        assert_eq!(format_next_restart(22 * MILLIS_PER_DAY, 7), "00:00");
     }
 }

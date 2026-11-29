@@ -14,6 +14,7 @@ use crate::game_loop::commerce::multisell;
 use crate::model::components::skills::{Buffs, OptionSkills, OptionTriggers, SkillBook};
 use crate::model::skill::Skill;
 use crate::model::skill::effects::SkillEffect;
+use crate::model::skill::target::TargetType;
 
 const PLAYER: i32 = 8001;
 const CID: u32 = 1;
@@ -34,7 +35,8 @@ fn augment_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     t.collision_radius = 10.0;
     world.data.npc_data.insert_for_test(t);
 
-    // Both skills are plain 60s self-buffs, so "did it land" is "is it up".
+    // Both skills are plain 60s buffs, so "did it land" is "is it up". The
+    // proc is `TARGET`: it lands on whoever the bearer has selected.
     for id in [ACTIVE, PROC] {
         world.data.skill_data.insert_for_test(Skill {
             id,
@@ -42,11 +44,18 @@ fn augment_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
             is_continuous: true,
             abnormal_time: 60,
             abnormal_type: format!("AUG{id}"),
+            target_type: TargetType::Target,
             effects: vec![SkillEffect::StatModifier(Default::default())],
             ..Default::default()
         });
     }
     (world, db, l)
+}
+
+/// The bearer selects the mob, as they would to swing at or cast on it — an
+/// option proc resolves its own target from that selection.
+fn select_mob(world: &mut World) {
+    crate::game_loop::combat::target::set_ref(world, PLAYER, Some(MOB_OID));
 }
 
 fn has_buff(world: &World, oid: i32, skill_id: i32) -> bool {
@@ -122,7 +131,7 @@ fn equip_augmented(
         let World { objects, data, .. } = world;
         let inv = objects.get_component_mut::<Inventory>(&PLAYER).unwrap();
         inv.add_item(&data.item_data, ITEM_OID, ITEM_ID, 1);
-        inv.set_augmentation(ITEM_OID, 8723, options[0], options[1]);
+        inv.set_augmentation(ITEM_OID, 8723, [options[0], options[1], 0]);
     }
     drain(rx);
     items::handle_use_item(world, CID, &use_item_body(ITEM_OID));
@@ -240,8 +249,12 @@ fn equipped_augments_are_reapplied_at_enter_world() {
         let World { objects, data, .. } = &mut world;
         let inv = objects.get_component_mut::<Inventory>(&PLAYER).unwrap();
         inv.add_item(&data.item_data, 9501, 601, 1);
-        inv.set_augmentation(9501, 8723, 4001, 0);
-        inv.equip_item(&data.item_data, 9501);
+        inv.set_augmentation(9501, 8723, [4001, 0, 0]);
+        inv.equip_item(
+            &data.item_data,
+            9501,
+            crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+        );
     }
     assert!(
         !world
@@ -311,6 +324,7 @@ fn attack_and_critical_procs_split_on_criticality() {
             ..Default::default()
         });
         equip_augmented(&mut world, &mut rx, [4003, 4004]);
+        select_mob(&mut world);
         assert!(
             world
                 .objects
@@ -335,6 +349,7 @@ fn a_zero_chance_proc_never_fires() {
     let (mut world, ..) = augment_world();
     let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 5, 60, 0, 0);
+    select_mob(&mut world);
     arm_trigger(&mut world, OptionSkillType::Attack, 0.0);
 
     for _ in 0..20 {
@@ -360,6 +375,7 @@ fn cast_procs_split_magic_from_physical_and_skip_static() {
         let (mut world, ..) = augment_world();
         let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
         add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 5, 60, 0, 0);
+        select_mob(&mut world);
         arm_trigger(&mut world, kind, 100.0);
 
         effects::fire_option_cast_triggers(&mut world, PLAYER, MOB_OID, magic_type);
@@ -372,6 +388,42 @@ fn cast_procs_split_magic_from_physical_and_skip_static() {
     }
 }
 
+/// A proc is `triggerCast(..., ignoreTargetType = false)`: the fired skill
+/// resolves its **own** `targetType`. A `SELF` proc lands on the bearer though
+/// the hit was on the mob, and a `TARGET` proc with nothing selected fires at
+/// nobody.
+#[test]
+fn a_proc_resolves_its_own_target_type() {
+    for (target_type, selected, on_bearer, on_mob) in [
+        (TargetType::Self_, true, true, false),
+        (TargetType::Target, false, false, false),
+    ] {
+        let (mut world, ..) = augment_world();
+        let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
+        add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 5, 60, 0, 0);
+        if selected {
+            select_mob(&mut world);
+        }
+        let mut proc_skill = world.data.skill_data.get(PROC, 1).unwrap().clone();
+        proc_skill.target_type = target_type;
+        world.data.skill_data.insert_for_test(proc_skill);
+        arm_trigger(&mut world, OptionSkillType::Attack, 100.0);
+
+        combat::handle_attack_hit(&mut world, PLAYER, MOB_OID, 50, false, false, 0);
+
+        assert_eq!(
+            has_buff(&world, PLAYER, PROC),
+            on_bearer,
+            "{target_type:?} bearer"
+        );
+        assert_eq!(
+            has_buff(&world, MOB_OID, PROC),
+            on_mob,
+            "{target_type:?} mob"
+        );
+    }
+}
+
 /// A `CRITICAL` proc belongs to the attack path only — a cast never fires it,
 /// whatever the skill's type.
 #[test]
@@ -380,6 +432,7 @@ fn a_critical_proc_never_fires_from_a_cast() {
         let (mut world, ..) = augment_world();
         let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
         add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 5, 60, 0, 0);
+        select_mob(&mut world);
         arm_trigger(&mut world, OptionSkillType::Critical, 100.0);
 
         effects::fire_option_cast_triggers(&mut world, PLAYER, MOB_OID, magic_type);
@@ -475,11 +528,12 @@ fn admin_destroy_takes_the_options_off_a_worn_item() {
 
 /// A multisell that consumes a **worn** ingredient takes its options with it.
 ///
-/// Reachable because the by-item-id branch is Java's `destroyItemByItemId`,
-/// whose `getItemByItemId` returns the first match equipped or not. The window's
-/// equipped filter only decides which rows are *offered*; an equippable named as
-/// a second, non-paired ingredient never passes through it. Here the row is
-/// unpaired (`item_object_id: 0`) and the only copy of the item is worn.
+/// Java's by-item-id branch never reaches a worn copy: `checkIngredients`
+/// counts unequipped instances only, and `destroyItemByItemId` prefers them.
+/// The enchanted-ingredient branch is what consumes a worn item — its check
+/// and its take both go through `getAllItemsByItemId(id, enchant)`, equipped
+/// included. So first a +0 row is refused with the worn copy kept, then a +3
+/// row naming the same (now +3) weapon consumes it.
 #[test]
 fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
     use crate::data::multisell_data::{Ingredient, MultisellEntry, MultisellList, Product};
@@ -500,7 +554,7 @@ fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
     );
 
     const LIST_ID: i32 = 990_501;
-    world.data.multisells.insert_for_test(MultisellList {
+    let list = |enchant_level: i16| MultisellList {
         list_id: LIST_ID,
         is_chance_multisell: false,
         apply_taxes: false,
@@ -511,7 +565,7 @@ fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
             ingredients: vec![Ingredient {
                 id: item_id,
                 count: 1,
-                enchant_level: 0,
+                enchant_level,
                 maintain: false,
             }],
             products: vec![Product {
@@ -522,33 +576,44 @@ fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
             }],
             stackable: false,
         }],
-        npcs_allowed: None,
-    });
-    // An *unpaired* row: the removal takes the by-item-id branch and so picks
-    // the worn instance, which is the only copy.
-    world.objects.add_components(
-        &PLAYER,
-        ActiveMultisell {
-            list_id: LIST_ID,
-            npc_oid: 0,
-            tax_rate: 0.0,
-            rows: vec![PreparedRow {
-                entry_index: 0,
-                item_object_id: 0,
-                enchant_level: 0,
-            }],
-        },
-    );
-
-    multisell::handle_multi_sell_choose(&mut world, CID, &multisell_choose_body(LIST_ID, 1, 1));
-
-    assert!(
+        npcs_allowed: Some([-1].into()),
+    };
+    world.data.multisells.insert_for_test(list(0));
+    let open = |world: &mut World| {
+        world.objects.add_components(
+            &PLAYER,
+            ActiveMultisell {
+                list_id: LIST_ID,
+                npc_oid: 0,
+                tax_rate: 0.0,
+                rows: vec![PreparedRow::default()],
+                inventory_only: false,
+            },
+        );
+    };
+    let held = |world: &World| {
         world
             .objects
             .get_component::<Inventory>(&PLAYER)
-            .is_some_and(|inv| inv.first_of_item(item_id).is_none()),
-        "the worn ingredient was consumed"
-    );
+            .is_some_and(|inv| inv.first_of_item(item_id).is_some())
+    };
+
+    // The +0 row: the only copy is worn, so the check refuses it.
+    open(&mut world);
+    multisell::handle_multi_sell_choose(&mut world, CID, &multisell_choose_body(LIST_ID, 1, 1));
+    assert!(held(&world), "a worn copy does not pay a by-id ingredient");
+    assert_eq!(known_skill_level(&world, PLAYER, ACTIVE), Some(1));
+
+    // The +3 row, with the worn weapon at +3.
+    world
+        .objects
+        .get_component_mut::<Inventory>(&PLAYER)
+        .unwrap()
+        .set_enchant_level(item_oid, 3);
+    world.data.multisells.insert_for_test(list(3));
+    open(&mut world);
+    multisell::handle_multi_sell_choose(&mut world, CID, &multisell_choose_body(LIST_ID, 1, 1));
+    assert!(!held(&world), "the worn enchanted ingredient was consumed");
     assert_eq!(
         known_skill_level(&world, PLAYER, ACTIVE),
         None,

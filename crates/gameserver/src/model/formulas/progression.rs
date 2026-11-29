@@ -1,28 +1,21 @@
 //! Formulas that scale a result by the level gap or the config multipliers
 //! rather than by combat stats, plus `calcAtkBreak`.
 
-/// `Attackable.calculateExpAndSp`'s level-gap multiplier (the
-/// "4gameforum" table): full reward through +2 levels above the mob,
-/// tapering to 5% at +10 and beyond.
+/// `Attackable.calculateExpAndSp`'s level gap, Essence's whole rule:
+///
+/// ```java
+/// // According to https://l2central.info/essence/articles/409.html?lang=ru
+/// if ((charLevel - getLevel()) > 14) return new double[] { 0, 0 };
+/// ```
+///
+/// Full reward up to 14 levels above the mob, nothing past it; no penalty for
+/// hunting above your level.
 pub fn exp_sp_level_gap_multiplier(attacker_level: i32, npc_level: i32) -> f64 {
-    match attacker_level - npc_level {
-        i32::MIN..=2 => 1.0,
-        3 => 0.97,
-        4 => 0.80,
-        5 => 0.61,
-        6 => 0.37,
-        7 => 0.22,
-        8 => 0.13,
-        9 => 0.08,
-        _ => 0.05,
+    if attacker_level - npc_level > 14 {
+        0.0
+    } else {
+        1.0
     }
-}
-
-/// `Util.map(value, min, max, targetMin, targetMax)` with the clamping Java's
-/// `constrain` performs first — used by the drop level-gap chances.
-pub fn map_range(value: f64, from_min: f64, from_max: f64, to_min: f64, to_max: f64) -> f64 {
-    let value = value.clamp(from_min.min(from_max), from_min.max(from_max));
-    (value - from_min) * (to_max - to_min) / (from_max - from_min) + to_min
 }
 
 /// `Formulas.calcAtkBreak`. `men_bonus` is the target's `BaseStat.MEN` bonus;
@@ -76,15 +69,16 @@ pub fn calc_atk_break(
 /// `*_PHYSICAL_ATTACK_*` pair, a magic skill the `*_MAGICAL_SKILL_*` pair, and
 /// a physical skill the `*_PHYSICAL_SKILL_*` one.
 ///
-/// Two upstream slips are ported as written because changing them would be a
-/// silent divergence, and both are inert on this dist:
-/// - Java binds `targetPlayer = attacker.getActingPlayer()` — the *attacker*
-///   again — and then uses it only to index class-balance config arrays, which
-///   are empty here (`Custom/ClassBalance.ini` ships every multiplier blank),
-///   so every class multiplier is 1.0 and the slip cannot be observed.
+/// Two upstream slips are ported as written:
+/// - Java binds `targetPlayer = attacker.asPlayer()` — the *attacker* again —
+///   so the `Custom/ClassBalance.ini` defence multiplier is read for the
+///   attacker's class (the caller folds both class multipliers into
+///   `attack_mul`/`defence_mul`);
 /// - the raid `*_DEFENCE` terms are read off the **attacker**, not the target.
 ///
-/// Dragon weapons (`DRAGON_WEAPON_DEFENCE`) do not exist in Interlude.
+/// Both arms' `Math.max(0.05, …)` floor is applied by the caller,
+/// `effects::pvp_pve_bonus`. (Essence dropped Salvation's PvP `dragonDefense`
+/// factor along with dragon weapons.)
 #[allow(clippy::too_many_arguments)]
 pub fn calculate_pvp_pve_bonus(
     attack_mul: f64,
@@ -127,30 +121,14 @@ pub fn npc_level_damage_penalty(
 mod tests {
     use super::*;
 
-    /// The level-gap XP table: full through +2, tapering to 5%.
+    /// Essence's level gap: full reward through +14, nothing past it.
     #[test]
     fn exp_gap_table() {
-        assert_eq!(exp_sp_level_gap_multiplier(10, 20), 1.0);
-        assert_eq!(exp_sp_level_gap_multiplier(12, 10), 1.0);
-        assert_eq!(exp_sp_level_gap_multiplier(13, 10), 0.97);
-        assert_eq!(exp_sp_level_gap_multiplier(19, 10), 0.08);
-        assert_eq!(exp_sp_level_gap_multiplier(40, 10), 0.05);
-    }
-
-    /// `Util.map` with constrain: the drop level-gap scaling from 100% at
-    /// −min to the floor at −max, clamped outside.
-    #[test]
-    fn map_range_matches_util_map() {
-        assert!((map_range(-8.0, -15.0, -8.0, 10.0, 100.0) - 100.0).abs() < 1e-9);
-        assert!((map_range(-15.0, -15.0, -8.0, 10.0, 100.0) - 10.0).abs() < 1e-9);
-        assert!(
-            (map_range(-20.0, -15.0, -8.0, 10.0, 100.0) - 10.0).abs() < 1e-9,
-            "clamped below"
-        );
-        assert!(
-            (map_range(3.0, -15.0, -8.0, 10.0, 100.0) - 100.0).abs() < 1e-9,
-            "clamped above"
-        );
+        assert_eq!(exp_sp_level_gap_multiplier(10, 40), 1.0);
+        assert_eq!(exp_sp_level_gap_multiplier(13, 10), 1.0);
+        assert_eq!(exp_sp_level_gap_multiplier(24, 10), 1.0);
+        assert_eq!(exp_sp_level_gap_multiplier(25, 10), 0.0);
+        assert_eq!(exp_sp_level_gap_multiplier(80, 10), 0.0);
     }
 
     /// Neutral MEN (bonus 1.0): rate = 15 + √(13·dmg), clamped to [1, 99].

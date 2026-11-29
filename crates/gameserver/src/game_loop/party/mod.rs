@@ -6,8 +6,6 @@
 
 use crate::game_loop::helpers::send_to_player;
 
-use crate::geo::distance::within_2d_xy;
-
 use crate::model::Player;
 
 use crate::model::components::social::PartyRef;
@@ -33,6 +31,23 @@ const LOOT_CHANGE_TIMEOUT_TICKS: u64 = 15 * 10;
 // ---------------------------------------------------------------------------
 
 /// `World.getPlayer(name)` — case-insensitive scan over in-game players.
+/// `new Party(leader, distributionType)`: a party of its leader alone,
+/// counted in `World._partyNumber`. The leader is not linked to it here.
+pub(crate) fn create_party(
+    world: &mut World,
+    leader: i32,
+    rule: crate::model::party::LootRule,
+) -> u32 {
+    let party_id = world.next_party_id;
+    world.next_party_id += 1;
+    let seq = world.next_request_seq();
+    world
+        .parties
+        .insert(party_id, crate::model::party::Party::new(leader, rule, seq));
+    world.party_count += 1;
+    party_id
+}
+
 pub(crate) fn find_player_by_name(world: &World, name: &str) -> Option<(u32, i32)> {
     world.in_game_clients().find(|&(_, oid)| {
         world
@@ -69,34 +84,31 @@ pub(crate) fn member_view(world: &World, object_id: i32) -> Option<PartyMemberVi
 /// sweeping — which is what makes this callable from `&World`.
 fn summon_views(world: &World, owner_oid: i32) -> Vec<server_packets::PartySummonView> {
     use crate::game_loop::servitor::{pet_of, servitor_of};
-    [
-        (pet_of(world, owner_oid), 1u8),
-        (servitor_of(world, owner_oid), 2u8),
-    ]
-    .into_iter()
-    .filter_map(|(oid, summon_type)| {
-        let oid = oid?;
-        let npc = world
-            .objects
-            .get_component::<crate::model::npc::Npc>(&oid)?;
-        let v = world.objects.get_component::<Vitals>(&oid)?;
-        let name = npc
-            .template(world)
-            .map(|t| t.name.clone())
-            .unwrap_or_default();
-        Some(server_packets::PartySummonView {
-            object_id: oid,
-            npc_id: npc.npc_id,
-            summon_type,
-            name,
-            hp: v.cur_hp as i32,
-            max_hp: v.max_hp,
-            mp: v.cur_mp as i32,
-            max_mp: v.max_mp,
-            level: npc.template(world).map(|t| t.level).unwrap_or(1),
+    [pet_of(world, owner_oid), servitor_of(world, owner_oid)]
+        .into_iter()
+        .filter_map(|oid| {
+            let oid = oid?;
+            let npc = world
+                .objects
+                .get_component::<crate::model::npc::Npc>(&oid)?;
+            let v = world.objects.get_component::<Vitals>(&oid)?;
+            let name = npc
+                .template(world)
+                .map(|t| t.name.clone())
+                .unwrap_or_default();
+            Some(server_packets::PartySummonView {
+                object_id: oid,
+                npc_id: npc.npc_id,
+                summon_type: crate::game_loop::servitor::summon_type(world, oid),
+                name,
+                hp: v.cur_hp as i32,
+                max_hp: v.max_hp,
+                mp: v.cur_mp as i32,
+                max_mp: v.max_mp,
+                level: npc.template(world).map(|t| t.level).unwrap_or(1),
+            })
         })
-    })
-    .collect()
+        .collect()
 }
 
 /// `Party.broadcastPacket` — every member, or all but `exclude`.
@@ -117,8 +129,9 @@ pub(crate) fn broadcast_to_party(
     }
 }
 
+pub(crate) mod adena_distribution;
 pub(crate) mod command_channel;
-mod invite;
+pub(crate) mod invite;
 mod loot;
 mod membership;
 mod rewards;
@@ -131,8 +144,8 @@ pub(crate) use invite::{
 };
 
 pub(crate) use loot::{
-    distribute_item, handle_answer_party_loot_modification, handle_loot_change_timeout,
-    handle_request_party_loot_modification, spoil_looter,
+    distribute_item, distribute_picked_item, handle_answer_party_loot_modification,
+    handle_loot_change_timeout, handle_request_party_loot_modification,
 };
 pub(crate) use membership::{
     LeaveType, add_party_member, handle_request_change_party_leader,
@@ -176,8 +189,13 @@ pub(crate) fn handle_position_broadcast(world: &mut World, party_id: u32, seq: u
 /// The `PartySmallWindowUpdate` piggyback: whenever a party member's vitals
 /// `StatusUpdate` goes out, the other members' windows refresh too (Java
 /// `Player.broadcastStatusUpdate`, hysteresis dropped).
+///
+/// The same task's olympiad tail rides along: a started fighter's vitals go
+/// to the stadium (`OlympiadStadium.broadcastStatusUpdate`).
 pub(crate) fn notify_party_vitals(world: &World, object_id: i32) {
     notify_party_window(world, object_id, server_packets::party_window_flags::VITALS);
+    crate::game_loop::olympiad::matches::broadcast_status_update(world, object_id);
+    crate::game_loop::combat::duel::broadcast_status_update(world, object_id);
 }
 
 /// The all-flags variant (level-ups — Java `PartySmallWindowUpdate(this, true)`).
@@ -207,21 +225,6 @@ fn notify_party_window(world: &World, object_id: i32, flags: u16) {
     broadcast_to_party(world, party_id, &pkt, Some(object_id));
 }
 
-// ---------------------------------------------------------------------------
-// Party chat (`ChatParty`)
-// ---------------------------------------------------------------------------
-
-/// Broadcast a party line to every member (speaker included). Returns false
-/// when the speaker has no party (caller answers SM 4201).
-pub(crate) fn party_say(world: &World, speaker: i32, packet: &[u8]) -> bool {
-    let Some(PartyRef(party_id)) = world.objects.get_component::<PartyRef>(&speaker).copied()
-    else {
-        return false;
-    };
-    broadcast_to_party(world, party_id, packet, None);
-    true
-}
-
 /// The members of `object_id`'s party, or `None` when they are not in one.
 ///
 /// The honest lookup. What "solo" *means* differs by caller and the three
@@ -249,16 +252,6 @@ pub(crate) fn group_or_self(world: &World, object_id: i32) -> Vec<i32> {
     party_members(world, object_id).unwrap_or_else(|| vec![object_id])
 }
 
-/// `(leader, members)` of `object_id`'s party, `None` when solo.
-///
-/// The shape the raid-entry gates want: they check the leader carries the
-/// portal item and then admit the whole group.
-pub(crate) fn leader_and_members(world: &World, object_id: i32) -> Option<(i32, Vec<i32>)> {
-    let party_id = world.objects.get_component::<PartyRef>(&object_id)?.0;
-    let party = world.parties.get(&party_id)?;
-    Some((party.leader(), party.members.clone()))
-}
-
 /// Whether `a` and `b` are in the same party (`Player.isInLooterParty` half —
 /// the party-membership test, minus the online/proximity filtering the caller
 /// doesn't need for the spoil-owner check).
@@ -270,18 +263,4 @@ pub(crate) fn same_party(world: &World, a: i32, b: i32) -> bool {
         (Some(pa), Some(pb)) => pa == pb,
         _ => false,
     }
-}
-
-/// `Party.getActualLooter(sweeper, itemId, spoil=true, corpse)` — who receives
-/// a Sweeper loot item. Solo (or a party rule that doesn't spread spoil) → the
-/// sweeper. `*_INCLUDING_SPOIL` rules pick a random / by-turn member in loot
-/// range of the corpse, falling back to the sweeper when none qualifies.
-/// The party members standing within `range` (2D) of a corpse — Java's
-/// `getPartyMembersInRange` check that gates both spoil and drop distribution.
-fn members_within(world: &World, members: &[i32], corpse: (i32, i32), range: f64) -> Vec<i32> {
-    members
-        .iter()
-        .copied()
-        .filter(|&m| within_2d_xy(world, m, corpse.0, corpse.1, range))
-        .collect()
 }

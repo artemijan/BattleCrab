@@ -4,7 +4,7 @@ use crate::game_loop;
 /// The queue slot is last-click-wins, both ways: a skill click supersedes a
 /// queued move (Java: the `stopCasting` skill launch makes the new cast
 /// forget `_nextIntention`), and a later move click wipes a queued skill
-/// (Java `MoveBackwardToLocation.runImpl`'s "remove queued skill upon move
+/// (Java `MoveToLocation.runImpl`'s "remove queued skill upon move
 /// request").
 #[test]
 fn queued_action_slot_is_last_click_wins() {
@@ -28,7 +28,7 @@ fn queued_action_slot_is_last_click_wins() {
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
     drain(&mut a_rx);
 
-    handle_move_backward_to_location(&mut world, 1, &move_body((500, 0, 0), (0, 0, 0), 1));
+    handle_move_to_location(&mut world, 1, &move_body((500, 0, 0), (0, 0, 0), 1));
     assert!(matches!(
         world.objects.get_component::<QueuedAction>(&3001),
         Some(QueuedAction::Move { .. })
@@ -38,7 +38,7 @@ fn queued_action_slot_is_last_click_wins() {
         world.objects.get_component::<QueuedAction>(&3001),
         Some(QueuedAction::Skill { skill_id: 1015, .. })
     ));
-    handle_move_backward_to_location(&mut world, 1, &move_body((600, 0, 0), (0, 0, 0), 1));
+    handle_move_to_location(&mut world, 1, &move_body((600, 0, 0), (0, 0, 0), 1));
     match world.objects.get_component::<QueuedAction>(&3001) {
         Some(&QueuedAction::Move { x, .. }) => {
             assert_eq!(x, 600, "move click wipes the queued skill")
@@ -98,13 +98,28 @@ fn action_selects_switches_and_cancels_target() {
         "target never gets MyTargetSelected"
     );
 
-    // Re-click the same target: no-op besides the ActionFailed terminator.
+    // Re-click the same peaceful player: `PlayerClick` follows — its own
+    // ActionFailed, then the terminator. Standing on them, the first follow
+    // pass does not move.
     handle_action(&mut world, 1, &action_body(3002, 0));
-    assert_eq!(
-        a_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACTION_FAIL
-    );
+    for _ in 0..2 {
+        assert_eq!(
+            a_rx.try_recv().unwrap()[0],
+            server_packets::opcodes::ACTION_FAIL
+        );
+    }
     assert!(a_rx.try_recv().is_err());
+    assert!(matches!(
+        world
+            .objects
+            .get_component::<crate::model::components::combat::Intent>(&3001),
+        Some(crate::model::components::combat::Intent(
+            crate::model::PlayerIntent::Follow {
+                target_object_id: 3002,
+                ..
+            }
+        ))
+    ));
     assert!(
         b_rx.try_recv().is_err(),
         "no TargetSelected rebroadcast on re-click"
@@ -151,7 +166,7 @@ fn action_selects_switches_and_cancels_target() {
     );
 }
 
-/// Entering the world sends `NpcInfo` for NPCs in the 3×3 region block and
+/// Entering the world sends `NpcInfo` for NPCs in the 3×3×3 region block and
 /// nothing for NPCs beyond it (Java `addVisibleObject` over the region grid).
 #[test]
 fn enter_world_sends_npc_info_for_nearby_npcs_only() {
@@ -171,7 +186,29 @@ fn enter_world_sends_npc_info_for_nearby_npcs_only() {
     assert_eq!(described, NPC_OID);
 }
 
-/// Crossing a region boundary introduces NPCs entering the 3×3 block
+/// Essence's regions are 3D: 2000-unit Z layers, visible one layer up and
+/// down. From z 0 (layer 8, [0, 2000)) an NPC at -2000 (layer 7) is seen
+/// and one at -2001 (layer 6) is not, though both stand on the same spot.
+#[test]
+fn enter_world_sees_one_z_layer_up_and_down() {
+    let (mut world, ..) = test_world();
+    add_test_npc(&mut world, NPC_OID, 30001, "Folk", 5, 500, 0, -2000);
+    add_test_npc(&mut world, NPC_OID + 1, 30002, "Folk", 5, 500, 0, -2001);
+    add_test_npc(&mut world, NPC_OID + 2, 30003, "Folk", 5, 500, 0, 3999);
+    add_test_npc(&mut world, NPC_OID + 3, 30004, "Folk", 5, 500, 0, 4000);
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    visibility::on_enter_world(&world, 1, 3001);
+
+    let mut described: Vec<i32> = drain(&mut rx)
+        .iter()
+        .filter(|p| p[0] == server_packets::opcodes::NPC_INFO)
+        .map(|p| i32::from_le_bytes(p[1..5].try_into().unwrap()))
+        .collect();
+    described.sort_unstable();
+    assert_eq!(described, vec![NPC_OID, NPC_OID + 2]);
+}
+
+/// Crossing a region boundary introduces NPCs entering the 3×3×3 block
 /// (`NpcInfo`) and removes NPCs leaving it (`DeleteObject`), dropping a
 /// dangling NPC target like Java's forget event does.
 #[test]
@@ -446,8 +483,10 @@ fn gm_npc_info_names_the_spawn_file() {
         file: "Other/Filler.xml".to_string(),
         name: None,
         ai: None,
+        spawn_by_default: true,
         parameters: Default::default(),
         territories: Vec::new(),
+        banned_territories: Vec::new(),
         groups: Vec::new(),
     });
     let template_idx = world.data.spawn_data.spawns.len();
@@ -455,20 +494,26 @@ fn gm_npc_info_names_the_spawn_file() {
         file: "Giran/Giran.xml".to_string(),
         name: Some("Giran".to_string()),
         ai: None,
+        spawn_by_default: true,
         parameters: Default::default(),
         territories: Vec::new(),
+        banned_territories: Vec::new(),
         groups: vec![SpawnGroup {
             name: Some("dayTime".to_string()),
             spawn_by_default: true,
             territories: Vec::new(),
+            banned_territories: Vec::new(),
             npcs: vec![NpcSpawnDef {
                 npc_id: 30001,
                 count: 1,
                 loc: None,
                 respawn_secs: 60,
                 respawn_random_secs: 0,
+                respawn_pattern: None,
                 chase_range: 0,
                 db_save: false,
+                locations: Vec::new(),
+                minions: Vec::new(),
             }],
         }],
     });
@@ -648,38 +693,71 @@ fn npc_view_verbs_fall_back_to_the_current_target() {
     );
 }
 
-/// The drop page is a **community-board** html (Java `Util.sendCBHtml`), each
-/// row carrying the item's own icon and a `DecimalFormat("0.00##")` chance.
-/// All three were wrong: it went out as an `NpcHtmlMessage`, every row used
-/// the question-mark placeholder icon, and chances were truncated to two
-/// decimals (so a 0.0123% drop read "0.01").
+/// `ExMonsterDropList` rows as `(tab, item, min, max, chance text)`, with the
+/// NPC id the packet carries (less the client's 1 000 000 offset).
+pub(super) fn decode_monster_drop_list(
+    pkt: &[u8],
+) -> Option<(i32, Vec<(u8, i32, i64, i64, String)>)> {
+    if pkt[0] != server_packets::opcodes::EX
+        || i16::from_le_bytes([pkt[1], pkt[2]]) != server_packets::opcodes::EX_UI_FEATURES
+        || pkt[3] != 0x01
+    {
+        return None;
+    }
+    let mut r = commons::network::PacketReader::new(&pkt[4..]);
+    let npc_id = r.read_i32().unwrap() - 1_000_000;
+    let n = r.read_i32().unwrap();
+    let mut rows = Vec::new();
+    for _ in 0..n {
+        let tab = r.read_u8().unwrap();
+        let item = r.read_i32().unwrap();
+        let min = r.read_i64().unwrap();
+        let max = r.read_i64().unwrap();
+        let len = r.read_i16().unwrap() as usize;
+        let units: Vec<u16> = (0..len).map(|_| r.read_i16().unwrap() as u16).collect();
+        for _ in 0..4 {
+            assert_eq!(r.read_i32().unwrap(), 0, "no daily/weekly limits");
+        }
+        rows.push((tab, item, min, max, String::from_utf16(&units).unwrap()));
+    }
+    assert_eq!(r.remaining(), 0);
+    Some((npc_id, rows))
+}
+
+/// Essence's `dropList` opens the client drop window whatever its scope token:
+/// the Drop tab (death drops and the group's lines, chance folded, sorted by
+/// item id) then the Spoil tab, at the viewer's rates, chances as
+/// `0.####` plus `%`. A line whose item has no template is left out.
 #[test]
-fn npc_view_drop_page_uses_board_channel_real_icons_and_java_chance_format() {
+fn npc_view_drop_list_opens_the_client_drop_window() {
     let (mut world, ..) = admin_world();
     world.data.root = crate::data::DIST_GAME.to_string();
-    world.cfg.rates.death_drop_chance_multiplier = 1.0;
-    world.cfg.rates.death_drop_amount_multiplier = 1.0;
-    // The real item catalogue, so the rows carry real `<set name="icon">`
-    // values (the synthetic test data has none).
     world.data.item_data = dist::items_owned();
+    let rates = &mut world.cfg.rates;
+    rates.death_drop_chance_multiplier = 2.0;
+    rates.death_drop_amount_multiplier = 1.5;
+    rates.spoil_drop_chance_multiplier = 1.0;
+    rates.spoil_drop_amount_multiplier = 1.0;
+    rates.drop_chance_by_id.clear();
+    rates.drop_amount_by_id.clear();
+    let holder = |item_id, min, max, chance| crate::data::npc_data::DropHolder {
+        item_id,
+        min,
+        max,
+        chance,
+    };
     let mut t = crate::data::npc_data::default_template(30001);
-    t.name = "Test Mob".into();
     t.type_name = "Monster".into();
-    // Adena (57) has a real `<set name="icon">` in the dist item data.
     t.drop_list_death = vec![
-        crate::data::npc_data::DropHolder {
-            item_id: 57,
-            min: 1,
-            max: 1,
-            chance: 0.0123,
-        },
-        crate::data::npc_data::DropHolder {
-            item_id: 57,
-            min: 10,
-            max: 20,
-            chance: 1.5,
-        },
+        holder(1864, 1, 1, 0.0123),
+        holder(57, 10, 21, 60.0),
+        holder(999_999, 1, 1, 50.0),
     ];
+    t.drop_groups = vec![crate::data::npc_data::DropGroup {
+        chance: 50.0,
+        items: vec![holder(1865, 2, 2, 10.0)],
+    }];
+    t.drop_list_spoil = vec![holder(1866, 1, 3, 12.5)];
     world.data.npc_data.insert_for_test(t);
     add_test_npc(&mut world, NPC_OID, 30001, "Monster", 5, 100, 0, 0);
     let mut rx = ingame_player_access(&mut world, 1, 3001, 70);
@@ -687,41 +765,74 @@ fn npc_view_drop_page_uses_board_channel_real_icons_and_java_chance_format() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("NpcViewMod dropList DROP {NPC_OID}")),
+        &bypass_body(&format!("NpcViewMod dropList SPOIL {NPC_OID} 3")),
     );
 
-    let pkts = drain(&mut rx);
-    assert!(
-        pkts.iter().all(|p| decode_npc_html(p).is_none()),
-        "the drop list must not go out as an NPC dialog"
-    );
-    let board: Vec<_> = pkts
+    let (npc_id, rows) = drain(&mut rx)
         .iter()
-        .filter(|p| p[0] == server_packets::opcodes::SHOW_BOARD)
-        .collect();
-    assert_eq!(board.len(), 3, "sendCBHtml sends three ShowBoard chunks");
-    let html = {
-        let mut r = commons::network::PacketReader::new(&board[0][2..]);
-        for _ in 0..8 {
-            r.read_string().unwrap();
-        }
-        r.read_string().unwrap()
+        .find_map(|p| decode_monster_drop_list(p))
+        .expect("the drop window");
+    assert_eq!(npc_id, 30001);
+    assert_eq!(
+        rows,
+        vec![
+            (1, 57, 15, 31, "100%".to_string()),
+            (1, 1864, 1, 1, "0.0246%".to_string()),
+            (1, 1865, 3, 3, "10%".to_string()),
+            (2, 1866, 1, 3, "12.5%".to_string()),
+        ]
+    );
+}
+
+/// `Say2`'s `UI_EVENT=SHOWDROPLIST;<npcId>` on `MSNCHAT`: the drop window of
+/// the targeted NPC when the id matches, for a GM or with `AltGameViewNpc`.
+/// It is never said as chat.
+#[test]
+fn show_drop_list_answers_for_the_targeted_npc() {
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    let mut t = crate::data::npc_data::default_template(30001);
+    t.type_name = "Monster".into();
+    t.drop_list_death = vec![crate::data::npc_data::DropHolder {
+        item_id: 57,
+        min: 1,
+        max: 1,
+        chance: 50.0,
+    }];
+    world.data.npc_data.insert_for_test(t);
+    add_test_npc(&mut world, NPC_OID, 30001, "Monster", 5, 100, 0, 0);
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let ui = |world: &mut World, text: &str| {
+        game_loop::social::chat::handle_say2(
+            world,
+            1,
+            &say2_body(text, crate::enums::ChatType::MsnChat.client_id(), None),
+        )
     };
-    assert!(html.contains("Test Mob"), "%name% substituted");
-    let adena_icon = world.data.item_data.icon(57).to_string();
-    assert_ne!(adena_icon, "icon.etc_question_mark_i00", "dist has an icon");
-    assert!(
-        html.contains(&adena_icon),
-        "the item's own icon is used, got: {html}"
-    );
-    assert!(
-        html.contains("0.0123%"),
-        "4-decimal chance kept (0.00## ), got: {html}"
-    );
-    assert!(
-        html.contains("1.50%"),
-        "trailing zeros trimmed only to 2 decimals, got: {html}"
-    );
+    let windows = |rx: &mut UnboundedReceiver<bytes::Bytes>| {
+        drain(rx)
+            .iter()
+            .filter_map(|p| decode_monster_drop_list(p))
+            .count()
+    };
+
+    // Not targeted yet.
+    world.cfg.npc.alt_game_view_npc = true;
+    ui(&mut world, "UI_EVENT=SHOWDROPLIST;30001");
+    assert_eq!(windows(&mut rx), 0);
+
+    crate::game_loop::combat::target::set_target(&mut world, 1, 3001, Some(NPC_OID));
+    drain(&mut rx);
+    ui(&mut world, "UI_EVENT=SHOWDROPLIST;30002");
+    assert_eq!(windows(&mut rx), 0, "another npc id");
+    ui(&mut world, "UI_EVENT=SHOWDROPLIST; 30001 ");
+    assert_eq!(windows(&mut rx), 1);
+
+    // A plain player without `AltGameViewNpc`.
+    world.cfg.npc.alt_game_view_npc = false;
+    ui(&mut world, "UI_EVENT=SHOWDROPLIST;30001");
+    assert_eq!(windows(&mut rx), 0);
+    assert!(world.clients.contains_key(&1));
 }
 
 /// `Action` on a talkable NPC outside `INTERACTION_DISTANCE`: the second
@@ -845,17 +956,23 @@ fn bypass_routes_npc_commands_and_tracks_last_folk_npc() {
         assert!(rx.try_recv().is_err(), "for {cmd}");
     }
 
-    // Empty and unknown bare commands drop silently (deviation: Java
-    // disconnects on empty; unhandled prefixes only log there too).
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body(""));
+    // An unknown bare command only logs.
     handle_request_bypass_to_server(&mut world, 1, &bypass_body("no_such_command"));
     assert!(rx.try_recv().is_err());
 
-    // Bare `Quest` with no LastFolkNpc (fresh player who never clicked an
-    // NPC): dropped, no packets, no panic.
+    // Bare `Script` with no origin (fresh player who never clicked an NPC):
+    // `ScriptLink` needs an NPC, so nothing happens.
     let mut rx2 = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    handle_request_bypass_to_server(&mut world, 2, &bypass_body("Quest"));
+    handle_request_bypass_to_server(&mut world, 2, &bypass_body("Script"));
     assert!(rx2.try_recv().is_err());
+
+    // An empty bypass disconnects the client.
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body(""));
+    assert_eq!(
+        rx.try_recv().unwrap()[0],
+        server_packets::opcodes::LOG_OUT_OK
+    );
+    assert!(!world.clients.contains_key(&1));
 }
 
 /// `bypasshandlers/ChatLink` end to end against the real datapack: talking to
@@ -907,7 +1024,7 @@ fn chat_bypass_walks_merchant_dialog_pages() {
     );
 }
 
-/// Walking across a region boundary out of / back into an observer's 3×3
+/// Walking across a region boundary out of / back into an observer's 3×3×3
 /// block sends `DeleteObject` / `CharInfo` (Java `World.switchRegion`), and a
 /// newly visible mover is introduced mid-move (`describeStateToPlayer` →
 /// `MoveToLocation`).
@@ -928,7 +1045,7 @@ fn region_crossing_exchanges_delete_object_and_char_info() {
         .0 = Some(6201);
 
     // Walk west: region 0 → -1 → -2; (−1,0) is no longer adjacent to (1,0).
-    handle_move_backward_to_location(&mut world, 1, &move_body((-2500, 0, 0), (0, 0, 0), 1));
+    handle_move_to_location(&mut world, 1, &move_body((-2500, 0, 0), (0, 0, 0), 1));
     assert_eq!(
         mover_rx.try_recv().unwrap()[0],
         server_packets::opcodes::MOVE_TO_LOCATION
@@ -977,7 +1094,7 @@ fn region_crossing_exchanges_delete_object_and_char_info() {
 
     // Walk back east: crossing into region 0 re-enters the watcher's block —
     // CharInfo, then the in-flight move (describeStateToPlayer).
-    handle_move_backward_to_location(&mut world, 1, &move_body((500, 0, 0), (-2500, 0, 0), 1));
+    handle_move_to_location(&mut world, 1, &move_body((500, 0, 0), (-2500, 0, 0), 1));
     assert_eq!(
         mover_rx.try_recv().unwrap()[0],
         server_packets::opcodes::MOVE_TO_LOCATION
@@ -986,20 +1103,34 @@ fn region_crossing_exchanges_delete_object_and_char_info() {
         world.tick += 1;
         visibility::movement_tick(&mut world);
     }
-    // CharInfo, its paired RelationChanged (Java `sendInfo`), then the in-flight move.
+    // CharInfo, its paired RelationChanged (Java `sendInfo`), the in-flight
+    // move, then the reverse relation the mover's own `sendInfo` of the
+    // watcher sends back to its subject.
     let to_watcher = drain(&mut watcher_rx);
-    assert_eq!(to_watcher.len(), 3);
+    assert_eq!(to_watcher.len(), 4);
     assert_eq!(char_info_object_id(&to_watcher[0]), 6201);
     assert_eq!(to_watcher[1][0], server_packets::opcodes::RELATION_CHANGED);
     assert_eq!(to_watcher[2][0], server_packets::opcodes::MOVE_TO_LOCATION);
+    assert_eq!(to_watcher[3][0], server_packets::opcodes::RELATION_CHANGED);
+    assert_eq!(
+        i32::from_le_bytes(to_watcher[3][4..8].try_into().unwrap()),
+        6201
+    );
     let to_mover = drain(&mut mover_rx);
+    // The watcher's view of the mover comes first, so the mover (its subject)
+    // gets the reverse relation before its own CharInfo + RelationChanged.
     assert_eq!(
         to_mover.len(),
-        2,
-        "watcher isn't moving → CharInfo + RelationChanged only"
+        3,
+        "watcher isn't moving → reverse relation, CharInfo + RelationChanged only"
     );
-    assert_eq!(char_info_object_id(&to_mover[0]), 6202);
-    assert_eq!(to_mover[1][0], server_packets::opcodes::RELATION_CHANGED);
+    assert_eq!(to_mover[0][0], server_packets::opcodes::RELATION_CHANGED);
+    assert_eq!(
+        i32::from_le_bytes(to_mover[0][4..8].try_into().unwrap()),
+        6202
+    );
+    assert_eq!(char_info_object_id(&to_mover[1]), 6202);
+    assert_eq!(to_mover[2][0], server_packets::opcodes::RELATION_CHANGED);
 }
 
 /// A shift-click is not an attack. `Action` case 1 sends a plain player to
@@ -1116,4 +1247,146 @@ fn npc_weapon_glow_rolls_per_instance_when_enabled() {
     // Rolled per instance, not once per template: 60 draws over 18 values
     // practically never collapse to one (p < 18 * (1/18)^59).
     assert!(seen.len() > 1, "each instance rolls its own glow");
+}
+
+fn spawn_line_template(
+    def: crate::data::spawn_data::NpcSpawnDef,
+) -> crate::data::spawn_data::SpawnTemplate {
+    crate::data::spawn_data::SpawnTemplate {
+        file: "test/lines.xml".to_string(),
+        name: None,
+        ai: None,
+        spawn_by_default: true,
+        parameters: Default::default(),
+        territories: Vec::new(),
+        banned_territories: Vec::new(),
+        groups: vec![crate::data::spawn_data::SpawnGroup {
+            name: None,
+            spawn_by_default: true,
+            territories: Vec::new(),
+            banned_territories: Vec::new(),
+            npcs: vec![def],
+        }],
+    }
+}
+
+fn spawn_line(npc_id: i32) -> crate::data::spawn_data::NpcSpawnDef {
+    crate::data::spawn_data::NpcSpawnDef {
+        npc_id,
+        count: 1,
+        loc: None,
+        respawn_secs: 60,
+        respawn_random_secs: 0,
+        respawn_pattern: None,
+        chase_range: 0,
+        db_save: false,
+        locations: Vec::new(),
+        minions: Vec::new(),
+    }
+}
+
+/// `<locations>` (`NpcSpawnTemplate.getSpawnLocation`): a point is picked by
+/// cumulative chance, so a 0% point is passed over and the 100% one taken.
+#[test]
+fn a_chance_location_line_spawns_where_its_roll_lands() {
+    use crate::data::spawn_data::{ChanceLoc, FixedLoc};
+    let (mut world, ..) = admin_world();
+    register_npc_kind(&mut world, 90301, "Folk");
+    let at = |x: i32, chance: f64| ChanceLoc {
+        loc: FixedLoc {
+            x,
+            y: 0,
+            z: 0,
+            heading: 0,
+        },
+        chance,
+    };
+    let mut def = spawn_line(90301);
+    def.locations = vec![at(100, 0.0), at(2000, 100.0)];
+    world.data.spawn_data.spawns.push(spawn_line_template(def));
+    let idx = world.data.spawn_data.spawns.len() - 1;
+    for _ in 0..5 {
+        let oid = game_loop::npc::spawn_one(&mut world, idx, 0, 0).expect("spawned");
+        let pos = world.objects.get_component::<Position>(&oid).unwrap();
+        assert_eq!(pos.x, 2000);
+    }
+}
+
+/// `<banned_territory>`: a territory spawn re-rolls points that land inside a
+/// banned area. The square's west half is banned, so every spawn lands east.
+#[test]
+fn a_territory_spawn_avoids_its_banned_territory() {
+    use crate::data::spawn_data::{Territory, ZoneForm};
+    let (mut world, ..) = admin_world();
+    register_npc_kind(&mut world, 90302, "Folk");
+    let square = |x1: i32, x2: i32| Territory {
+        name: None,
+        form: ZoneForm::Cuboid {
+            x1,
+            x2,
+            y1: 0,
+            y2: 1000,
+        },
+        min_z: -20000,
+        max_z: 20000,
+    };
+    let mut t = spawn_line_template(spawn_line(90302));
+    t.groups[0].territories = vec![square(0, 1000)];
+    t.groups[0].banned_territories = vec![square(0, 500)];
+    world.data.spawn_data.spawns.push(t);
+    let idx = world.data.spawn_data.spawns.len() - 1;
+    for _ in 0..20 {
+        let oid = game_loop::npc::spawn_one(&mut world, idx, 0, 0).expect("spawned");
+        let pos = world.objects.get_component::<Position>(&oid).unwrap();
+        assert!(pos.x > 500, "spawned inside the banned half at x={}", pos.x);
+    }
+}
+
+/// `SpawnData.init` places only `spawnByDefault` templates: a `<spawn
+/// spawnByDefault="false">` stays empty at boot whatever its groups say.
+#[test]
+fn boot_skips_a_template_that_is_off_by_default() {
+    let (mut world, ..) = admin_world();
+    world.data.spawn_data.spawns.clear();
+    for id in [90311, 90312] {
+        register_npc_kind(&mut world, id, "Folk");
+        let mut def = spawn_line(id);
+        def.loc = Some(crate::data::spawn_data::FixedLoc {
+            x: 100,
+            y: 0,
+            z: 0,
+            heading: 0,
+        });
+        let mut template = spawn_line_template(def);
+        template.spawn_by_default = id == 90311;
+        world.data.spawn_data.spawns.push(template);
+    }
+    game_loop::npc::spawn_all(&mut world);
+    assert_eq!(world.npcs_with_id(90311).len(), 1);
+    assert!(world.npcs_with_id(90312).is_empty());
+}
+
+/// `RequestTargetCanceld` while a taunt locks the target: "Failed to remove
+/// enmity", and the target (and any cast) is left alone.
+#[test]
+fn target_cancel_is_refused_while_the_target_is_locked() {
+    let (mut world, ..) = test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
+    handle_action(&mut world, 1, &action_body(NPC_OID, 0));
+    world.objects.add_components(
+        &3001,
+        crate::model::components::combat::LockedTarget(NPC_OID),
+    );
+    drain(&mut a_rx);
+    handle_request_target_canceld(&mut world, 1, &target_canceld_body(true));
+    assert_eq!(
+        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
+        Some(NPC_OID),
+        "the target stays"
+    );
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::FAILED_TO_REMOVE_ENMITY)
+    );
 }

@@ -1,4 +1,5 @@
 use super::creature_level;
+use crate::game_loop::combat::class_balance;
 use crate::game_loop::npc::npc_name_or_empty;
 use crate::game_loop::npc::npc_template;
 use crate::model::components::skills::Buffs;
@@ -35,20 +36,98 @@ pub(crate) fn player_or_npc_level(world: &World, oid: i32) -> i32 {
     npc_template(world, oid).map(|t| t.level).unwrap_or(1)
 }
 
-/// The caster's STR bonus for `calcPhysicalSkillCrit`'s `critical_chance ×
-/// STR bonus`. A caster without `BaseStats` (nothing in the dist, but the
-/// component is optional) falls back to the neutral 1.0.
-pub(crate) fn caster_str_bonus(world: &World, oid: i32) -> f64 {
-    world
+/// The `statBonus` of `calcCrit`'s physical-skill branch:
+/// `BaseStat.values()[(byte) getValue(STAT_BONUS_SKILL_CRITICAL)]
+/// .calcBonus(creature)` — STR unless `StatBonusSkillCritical` picked another
+/// stat, and STR again for any ordinal outside `0..6` (two DEX effects sum to
+/// WIT's ordinal; Java's arithmetic, kept). A player reads its live
+/// `BaseStats`; an NPC or summon its template's base, which is what
+/// `getSTR()` & co. return for one.
+pub(crate) fn skill_crit_stat_bonus(world: &World, oid: i32) -> f64 {
+    use crate::model::stats::BaseStat;
+    let stat = match crate::game_loop::helpers::stat_value(
+        world,
+        oid,
+        crate::model::stats::Stat::StatBonusSkillCritical,
+        0.0,
+    ) as i8
+    {
+        1 => BaseStat::Int,
+        2 => BaseStat::Dex,
+        3 => BaseStat::Wit,
+        4 => BaseStat::Con,
+        5 => BaseStat::Men,
+        _ => BaseStat::Str,
+    };
+    let value = match world.objects.get_component::<BaseStats>(&oid) {
+        Some(b) => Some(match stat {
+            BaseStat::Str => b.str_,
+            BaseStat::Int => b.int_,
+            BaseStat::Dex => b.dex,
+            BaseStat::Wit => b.wit,
+            BaseStat::Con => b.con,
+            BaseStat::Men => b.men,
+        }),
+        None => npc_template(world, oid).map(|t| match stat {
+            BaseStat::Str => t.base_str,
+            BaseStat::Int => t.base_int,
+            BaseStat::Dex => t.base_dex,
+            BaseStat::Wit => t.base_wit,
+            BaseStat::Con => t.base_con,
+            BaseStat::Men => t.base_men,
+        }),
+    };
+    value.map_or(1.0, |v| world.data.stat_bonus.bonus(stat, v))
+}
+
+/// `Formulas.calcCrit(criticalChance, caster, target, skill)` for a physical
+/// skill, rolled here: the caster's finalized `CRITICAL_RATE_SKILL`, its STR
+/// bonus, the target's physical-skill crit defence, and `MaxPSkillCritRate`,
+/// against `Rnd.get(1000)`.
+pub(crate) fn roll_physical_skill_crit(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    critical_chance: f64,
+) -> bool {
+    use crate::game_loop::helpers::stat_value;
+    use crate::model::stats::Stat;
+    let skill_crit_rate = world
         .objects
-        .get_component::<BaseStats>(&oid)
-        .map(|b| {
-            world
-                .data
-                .stat_bonus
-                .bonus(crate::model::stats::BaseStat::Str, b.str_)
-        })
-        .unwrap_or(1.0)
+        .get_component::<crate::model::components::stats::CombatStats>(&caster_oid)
+        .map_or(0.0, |c| c.p_skill_crit_rate);
+    let str_bonus = skill_crit_stat_bonus(world, caster_oid);
+    let max_rate = world.data.combat_caps.max_p_skill_crit_rate;
+    let cb = &world.cfg.class_balance;
+    let balance = crate::game_loop::combat::class_balance::playable_mul(
+        world,
+        caster_oid,
+        target_oid,
+        &cb.pvp_physical_skill_critical_chance,
+        &cb.pve_physical_skill_critical_chance,
+    );
+    crate::model::formulas::physical::calc_physical_skill_crit(
+        critical_chance,
+        skill_crit_rate,
+        str_bonus,
+        // The target's `DEFENCE_PHYSICAL_SKILL_CRITICAL_RATE` (default 1)
+        // and `_ADD` (default 0).
+        stat_value(
+            world,
+            target_oid,
+            Stat::DefencePhysicalSkillCriticalRate,
+            1.0,
+        ),
+        stat_value(
+            world,
+            target_oid,
+            Stat::DefencePhysicalSkillCriticalRateAdd,
+            0.0,
+        ),
+        balance,
+        max_rate,
+        world.roll(1000),
+    )
 }
 
 /// Java `Formulas.calcGeneralTraitBonus(attacker, target, traitType, false)` —
@@ -236,6 +315,32 @@ pub(crate) fn pvp_pve_bonus(
     target_oid: i32,
     skill: Option<&Skill>,
 ) -> f64 {
+    let bonus = pvp_pve_modifier(world, attacker_oid, target_oid, skill);
+    // "Damage received from multiattack skills (2+ hits)."
+    if skill.is_some_and(|s| s.is_multi_hit()) {
+        let defence = world
+            .objects
+            .get_component::<StatModifiers>(&target_oid)
+            .map(|m| {
+                crate::model::stat_finalize::finalize(
+                    m,
+                    crate::model::stats::Stat::MultiHitSkillDefence,
+                    1.0,
+                )
+            })
+            .unwrap_or(1.0);
+        return bonus * (2.0 - defence).max(0.0);
+    }
+    bonus
+}
+
+/// `Formulas.calculatePvpPveModifier`.
+fn pvp_pve_modifier(
+    world: &World,
+    attacker_oid: i32,
+    target_oid: i32,
+    skill: Option<&Skill>,
+) -> f64 {
     use crate::model::stats::Stat;
 
     let mul = |oid: i32, stat: Stat| -> f64 {
@@ -269,58 +374,108 @@ pub(crate) fn pvp_pve_bonus(
             }
             Some(_) => (Stat::PvpPhysicalSkillDamage, Stat::PvpPhysicalSkillDefence),
         };
-        // Java folds in the class-balance config multipliers and a dragon
-        // weapon's `DRAGON_WEAPON_DEFENCE` here; the former are blank on this
-        // dist (every class 1.0) and dragon weapons post-date Interlude.
-        return formulas::progression::calculate_pvp_pve_bonus(
-            mul(attacker_oid, atk_stat),
-            mul(target_oid, def_stat),
+        let cb = &world.cfg.class_balance;
+        let (atk_table, def_table) = match skill {
+            None => (
+                &cb.pvp_physical_attack_damage,
+                &cb.pvp_physical_attack_defence,
+            ),
+            Some(s) if s.magic_type == 1 => {
+                (&cb.pvp_magical_skill_damage, &cb.pvp_magical_skill_defence)
+            }
+            Some(_) => (
+                &cb.pvp_physical_skill_damage,
+                &cb.pvp_physical_skill_defence,
+            ),
+        };
+        // Both class multipliers are read for the **attacker's** class: Java
+        // binds `targetPlayer = attacker.asPlayer()` (kept).
+        let class_mul = |table| class_balance::class_mul(world, attacker_oid, table);
+        return (formulas::progression::calculate_pvp_pve_bonus(
+            mul(attacker_oid, atk_stat) * class_mul(atk_table),
+            mul(target_oid, def_stat) * class_mul(def_table),
             1.0,
             1.0,
             1.0,
-        )
+        ))
         .max(0.05);
     }
 
     // PvE: either side is an `Attackable`.
     if is_attackable(target_oid) || is_attackable(attacker_oid) {
-        let (atk_stat, def_stat, raid_def_stat) = match skill {
+        let (atk_stat, def_stat, raid_atk_stat, raid_def_stat) = match skill {
             None => (
                 Stat::PvePhysicalAttackDamage,
                 Stat::PvePhysicalAttackDefence,
+                Stat::PveRaidPhysicalAttackDamage,
                 Stat::PveRaidPhysicalAttackDefence,
             ),
             Some(s) if s.magic_type == 1 => (
                 Stat::PveMagicalSkillDamage,
                 Stat::PveMagicalSkillDefence,
+                Stat::PveRaidMagicalSkillDamage,
                 Stat::PveRaidMagicalSkillDefence,
             ),
             Some(_) => (
                 Stat::PvePhysicalSkillDamage,
                 Stat::PvePhysicalSkillDefence,
+                Stat::PveRaidPhysicalSkillDamage,
                 Stat::PveRaidPhysicalSkillDefence,
             ),
         };
-        // Java reads the raid pair off the **attacker** for both halves; there
-        // is no `PVE_RAID_*_DAMAGE` source on this dist, so only the defence
-        // half can ever move, and only while the attacker is a raid.
+        // Java reads the raid pair off the **attacker** for both halves, and
+        // only while the attacker is a raid: a player's `PveRaid*` passives
+        // never count.
         let attacker_is_raid = template(attacker_oid).is_some_and(|t| t.is_raid());
-        let raid_defence = if attacker_is_raid {
-            mul(attacker_oid, raid_def_stat)
+        let (raid_attack, raid_defence) = if attacker_is_raid {
+            (
+                mul(attacker_oid, raid_atk_stat),
+                mul(attacker_oid, raid_def_stat),
+            )
         } else {
-            1.0
+            (1.0, 1.0)
         };
-        let penalty = formulas::progression::npc_level_damage_penalty(
-            &world.cfg.npc.skill_dmg_penalty_for_lvl_differences,
-            creature_level(world, target_oid),
-            creature_level(world, attacker_oid),
-            template(target_oid).is_some_and(|t| t.is_raid()),
-            world.cfg.npc.min_npc_level_for_dmg_penalty,
-        );
+        // The penalty needs `attackerPlayer` (a player, or a summon's owner,
+        // whose level it reads) and spares raids and raid minions.
+        let attacker_player = if world
+            .objects
+            .has_component::<crate::model::Player>(&attacker_oid)
+        {
+            Some(attacker_oid)
+        } else {
+            crate::game_loop::servitor::owner_of(world, attacker_oid)
+        };
+        let penalty = attacker_player.map_or(1.0, |player_oid| {
+            formulas::progression::npc_level_damage_penalty(
+                &world.cfg.npc.skill_dmg_penalty_for_lvl_differences,
+                creature_level(world, target_oid),
+                creature_level(world, player_oid),
+                template(target_oid).is_some_and(|t| t.is_raid())
+                    || crate::game_loop::npc::minions::is_raid_minion(world, target_oid),
+                world.cfg.npc.min_npc_level_for_dmg_penalty,
+            )
+        });
+        let cb = &world.cfg.class_balance;
+        let (atk_table, def_table) = match skill {
+            None => (
+                &cb.pve_physical_attack_damage,
+                &cb.pve_physical_attack_defence,
+            ),
+            Some(s) if s.magic_type == 1 => {
+                (&cb.pve_magical_skill_damage, &cb.pve_magical_skill_defence)
+            }
+            Some(_) => (
+                &cb.pve_physical_skill_damage,
+                &cb.pve_physical_skill_defence,
+            ),
+        };
+        // `attackerPlayer == null ? 1 : table[class]`, the defence one again
+        // for the attacker's class.
+        let class_mul = |table| class_balance::class_mul(world, attacker_oid, table);
         return formulas::progression::calculate_pvp_pve_bonus(
-            mul(attacker_oid, atk_stat),
-            mul(target_oid, def_stat),
-            1.0,
+            mul(attacker_oid, atk_stat) * class_mul(atk_table),
+            mul(target_oid, def_stat) * class_mul(def_table),
+            raid_attack,
             raid_defence,
             penalty,
         )
@@ -658,15 +813,42 @@ pub(crate) fn mp_consume_for(world: &World, caster_oid: i32, skill: &Skill) -> i
 /// skills return before the multiply**, which is what keeps Super Haste's −99 %
 /// off the fixed cooldowns.
 pub(crate) fn reuse_time_for(world: &World, caster_oid: i32, skill: &Skill) -> i32 {
+    // `PlayerStat.getReuseTime`: a teleport recharges 10 s slower per
+    // Einhasad's Overseeing level from 6 (20 s) up to 10 (60 s).
+    let level = world
+        .objects
+        .get_component::<crate::model::Player>(&caster_oid)
+        .map_or(0, |p| p.einhasad_overseeing_level);
+    let added = if skill.has_teleport_effect() && (6..=10).contains(&level) {
+        (level - 4) * 10_000
+    } else {
+        0
+    };
     if skill.static_reuse || skill.is_static() {
-        return skill.reuse_delay;
+        return skill.reuse_delay + added;
     }
     (skill.reuse_delay as f64 * skill_rate(world, caster_oid, skill, RateKind::Reuse)) as i32
+        + added
 }
 
-/// `getMpConsumeTypeValue` / `getReuseTypeValue`: the bearer's factor for the
-/// bucket this skill belongs to, defaulting to 1.
+/// `getMpConsumeTypeValue` / `getReuseTypeValue` for the bucket this skill
+/// belongs to.
 fn skill_rate(world: &World, caster_oid: i32, skill: &Skill, kind: RateKind) -> f64 {
+    type_value(world, caster_oid, skill.magic_type, kind)
+}
+
+/// Java `CreatureStat.getReuseTypeValue(magicType)`.
+pub(crate) fn reuse_type_value(world: &World, oid: i32, magic_type: i32) -> f64 {
+    type_value(world, oid, magic_type, RateKind::Reuse)
+}
+
+/// Java `CreatureStat.getMpConsumeTypeValue(magicType)`.
+pub(crate) fn mp_consume_type_value(world: &World, oid: i32, magic_type: i32) -> f64 {
+    type_value(world, oid, magic_type, RateKind::MpConsume)
+}
+
+/// The bearer's factor for one `magicType` bucket, defaulting to 1.
+fn type_value(world: &World, caster_oid: i32, magic_type: i32, kind: RateKind) -> f64 {
     world
         .objects
         .get_component::<crate::model::components::stats::SkillRateStats>(&caster_oid)
@@ -677,8 +859,8 @@ fn skill_rate(world: &World, caster_oid: i32, skill: &Skill, kind: RateKind) -> 
             };
             // Passive and buff contributions compound, as Java's stacked
             // effects on the same stat do.
-            buffs.get(&skill.magic_type).copied().unwrap_or(1.0)
-                * passives.get(&skill.magic_type).copied().unwrap_or(1.0)
+            buffs.get(&magic_type).copied().unwrap_or(1.0)
+                * passives.get(&magic_type).copied().unwrap_or(1.0)
         })
         .unwrap_or(1.0)
 }

@@ -1,21 +1,29 @@
 //! The class-transfer scripts themselves (first and second change, per
-//! race) and the alliance master menu that sits beside them.
+//! race). The alliance master menu that once sat beside them has its own
+//! file.
+//!
+//! The Essence datapack declares neither shadow coupon (8869 D-grade, 8870
+//! C-grade), so the masters' `giveItems` hands out nothing; the tests run on
+//! that real absence instead of minting a template.
 
 use super::*;
 
+fn set_level_race_class(world: &mut World, object_id: i32, level: i32, race: i32, class_id: i32) {
+    set_level_class(world, object_id, level, class_id);
+    world
+        .objects
+        .get_component_mut::<Player>(&object_id)
+        .unwrap()
+        .race = race;
+}
+
 /// OrcChange1: an eligible Orc Fighter with the Mark of Raider becomes an
-/// Orc Raider — proof consumed, 15 coupons paid, class persisted; the
+/// Orc Raider — proof consumed, no coupon, class persisted; the
 /// category gates refuse a player who already transferred.
 #[test]
 fn orc_change1_first_class_transfer() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    add_quest_items(
-        &mut world,
-        &[
-            (1592, "Mark of Raider", true),
-            (8869, "Shadow Coupon (D)", false),
-        ],
-    );
+    add_quest_items(&mut world, &[(1592, "Mark of Raider", true)]);
     world
         .data
         .categories
@@ -44,7 +52,7 @@ fn orc_change1_first_class_transfer() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest OrcChange1")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script OrcChange1")),
     );
     let html = drain(&mut rx)
         .iter()
@@ -56,7 +64,7 @@ fn orc_change1_first_class_transfer() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest OrcChange1 45")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script OrcChange1 45")),
     );
     {
         let p = world.objects.get_component::<Player>(&3001).unwrap();
@@ -64,7 +72,7 @@ fn orc_change1_first_class_transfer() {
         assert_eq!(p.base_class_id, 45);
     }
     assert_eq!(item_count(&world, 3001, 1592), 0, "proof consumed");
-    assert_eq!(item_count(&world, 3001, 8869), 15, "shadow coupons");
+    assert_eq!(item_count(&world, 3001, 8869), 0, "no coupon template");
     // The change persisted immediately.
     let cmds = drain_db(&mut db_rx);
     assert!(
@@ -82,7 +90,7 @@ fn orc_change1_first_class_transfer() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest OrcChange1 45")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script OrcChange1 45")),
     );
     let html = drain(&mut rx)
         .iter()
@@ -106,13 +114,7 @@ fn orc_change1_first_class_transfer() {
 #[test]
 fn dwarf_warehouse_change1_first_class_transfer() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    add_quest_items(
-        &mut world,
-        &[
-            (1642, "Ring of Raven", true),
-            (8869, "Shadow Coupon (D)", false),
-        ],
-    );
+    add_quest_items(&mut world, &[(1642, "Ring of Raven", true)]);
     world
         .data
         .categories
@@ -139,7 +141,7 @@ fn dwarf_warehouse_change1_first_class_transfer() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest DwarfWarehouseChange1 54")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script DwarfWarehouseChange1 54")),
     );
 
     let p = world.objects.get_component::<Player>(&3001).unwrap();
@@ -149,20 +151,14 @@ fn dwarf_warehouse_change1_first_class_transfer() {
         "on the base slot the base class moves too"
     );
     assert_eq!(item_count(&world, 3001, 1642), 0, "proof consumed");
-    assert_eq!(item_count(&world, 3001, 8869), 15, "shadow coupons paid");
+    assert_eq!(item_count(&world, 3001, 8869), 0, "no coupon template");
 }
 
 /// The level gate: 19 is refused, the proof is kept, and nothing is paid.
 #[test]
 fn dwarf_change1_refuses_below_level_20() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    add_quest_items(
-        &mut world,
-        &[
-            (1635, "Final Pass Certificate", true),
-            (8869, "Shadow Coupon (D)", false),
-        ],
-    );
+    add_quest_items(&mut world, &[(1635, "Final Pass Certificate", true)]);
     world
         .data
         .categories
@@ -189,7 +185,7 @@ fn dwarf_change1_refuses_below_level_20() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest DwarfBlacksmithChange1 56")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script DwarfBlacksmithChange1 56")),
     );
 
     let p = world.objects.get_component::<Player>(&3001).unwrap();
@@ -206,13 +202,7 @@ fn dwarf_change1_refuses_below_level_20() {
 #[test]
 fn dwarf_change1_refuses_without_the_proof_item() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    add_quest_items(
-        &mut world,
-        &[
-            (1635, "Final Pass Certificate", true),
-            (8869, "Shadow Coupon (D)", false),
-        ],
-    );
+    add_quest_items(&mut world, &[(1635, "Final Pass Certificate", true)]);
     world
         .data
         .categories
@@ -238,7 +228,7 @@ fn dwarf_change1_refuses_without_the_proof_item() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest DwarfBlacksmithChange1 56")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script DwarfBlacksmithChange1 56")),
     );
 
     assert_eq!(
@@ -261,12 +251,12 @@ fn dwarf_change1_html_pages_exist_in_dist() {
     for (dir, npcs, extra) in [
         (
             "village_master/DwarfBlacksmithChange1",
-            [30499, 30504, 30595, 32093],
+            [30499, 30504, 30595],
             "30499-12.htm",
         ),
         (
             "village_master/DwarfWarehouseChange1",
-            [30498, 30503, 30594, 32092],
+            [30498, 30503, 30594],
             "30498-12.htm",
         ),
     ] {
@@ -294,13 +284,7 @@ fn dwarf_change1_html_pages_exist_in_dist() {
 #[test]
 fn elf_human_fighter_change1_transfers_by_race() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    add_quest_items(
-        &mut world,
-        &[
-            (1145, "Medallion of Warrior", true),
-            (8869, "Coupon", false),
-        ],
-    );
+    add_quest_items(&mut world, &[(1145, "Medallion of Warrior", true)]);
     world
         .data
         .categories
@@ -328,7 +312,7 @@ fn elf_human_fighter_change1_transfers_by_race() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest ElfHumanFighterChange1 19")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script ElfHumanFighterChange1 19")),
     );
     assert_eq!(
         world
@@ -349,23 +333,20 @@ fn elf_human_fighter_change1_transfers_by_race() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest ElfHumanFighterChange1 1")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script ElfHumanFighterChange1 1")),
     );
     let p = world.objects.get_component::<Player>(&3001).unwrap();
     assert_eq!(p.class_id, 1, "now a Warrior");
     assert_eq!(p.base_class_id, 1);
     assert_eq!(item_count(&world, 3001, 1145), 0, "proof consumed");
-    assert_eq!(item_count(&world, 3001, 8869), 15, "coupons paid");
+    assert_eq!(item_count(&world, 3001, 8869), 0, "no coupon template");
 }
 
 /// ElfHumanWizardChange1: an Elven Mage becomes an Oracle.
 #[test]
 fn elf_human_wizard_change1_elf_branch() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    add_quest_items(
-        &mut world,
-        &[(1235, "Leaf of Oracle", true), (8869, "Coupon", false)],
-    );
+    add_quest_items(&mut world, &[(1235, "Leaf of Oracle", true)]);
     world
         .data
         .categories
@@ -392,13 +373,13 @@ fn elf_human_wizard_change1_elf_branch() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest ElfHumanWizardChange1 29")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script ElfHumanWizardChange1 29")),
     );
 
     let p = world.objects.get_component::<Player>(&3001).unwrap();
     assert_eq!(p.class_id, 29, "now an Oracle");
     assert_eq!(item_count(&world, 3001, 1235), 0, "proof consumed");
-    assert_eq!(item_count(&world, 3001, 8869), 15, "coupons paid");
+    assert_eq!(item_count(&world, 3001, 8869), 0, "no coupon template");
 }
 
 /// Every page the two scripts can return must exist in the dist. The matrix is
@@ -411,14 +392,14 @@ fn elf_human_change1_html_pages_exist_in_dist() {
     let sets: [(&str, &[i32], &[u32], &[u32], &str); 2] = [
         (
             "village_master/ElfHumanFighterChange1",
-            &[30066, 30288, 30373, 32094],
+            &[30066, 30288, 30373],
             &[21, 25, 29, 33, 37],
             &[1, 11, 18, 19, 20],
             "30066-41.htm",
         ),
         (
             "village_master/ElfHumanWizardChange1",
-            &[30037, 30070, 30289, 32095, 32098],
+            &[30037, 30070, 30289],
             &[18, 22, 26, 30],
             &[1, 8, 15, 16, 17],
             "30037-34.htm",
@@ -450,10 +431,7 @@ fn elf_human_change1_html_pages_exist_in_dist() {
 #[test]
 fn dark_elf_change1_transfers_by_row_index() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    add_quest_items(
-        &mut world,
-        &[(1244, "Gaze of Abyss", true), (8869, "Coupon", false)],
-    );
+    add_quest_items(&mut world, &[(1244, "Gaze of Abyss", true)]);
     world
         .data
         .categories
@@ -476,13 +454,13 @@ fn dark_elf_change1_transfers_by_row_index() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest DarkElfChange1 0")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script DarkElfChange1 0")),
     );
 
     let p = world.objects.get_component::<Player>(&3001).unwrap();
     assert_eq!(p.class_id, 32, "row 0 is Palus Knight");
     assert_eq!(item_count(&world, 3001, 1244), 0, "proof consumed");
-    assert_eq!(item_count(&world, 3001, 8869), 15, "coupons paid");
+    assert_eq!(item_count(&world, 3001, 8869), 0, "no coupon template");
 }
 
 /// A Dark Mage cannot take a Dark Fighter row, even though the same NPC
@@ -490,10 +468,7 @@ fn dark_elf_change1_transfers_by_row_index() {
 #[test]
 fn dark_elf_change1_rejects_the_wrong_source_class() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    add_quest_items(
-        &mut world,
-        &[(1244, "Gaze of Abyss", true), (8869, "Coupon", false)],
-    );
+    add_quest_items(&mut world, &[(1244, "Gaze of Abyss", true)]);
     world
         .data
         .categories
@@ -508,7 +483,7 @@ fn dark_elf_change1_rejects_the_wrong_source_class() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest DarkElfChange1 0")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script DarkElfChange1 0")),
     );
 
     assert_eq!(
@@ -545,7 +520,7 @@ fn dark_elf_change1_refuses_while_a_subclass_is_active() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest DarkElfChange1")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script DarkElfChange1")),
     );
 
     let html = drain(&mut rx)
@@ -637,7 +612,7 @@ fn first_class_transfer_talk_picks_the_page_by_race_and_progress() {
         handle_request_bypass_to_server(
             &mut world,
             1,
-            &bypass_body(&format!("npc_{NPC_OID}_Quest FirstClassTransferTalk")),
+            &bypass_body(&format!("npc_{NPC_OID}_Script FirstClassTransferTalk")),
         );
 
         let html = drain(&mut rx)
@@ -675,7 +650,7 @@ fn first_class_transfer_talk_refuses_another_race() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest FirstClassTransferTalk")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script FirstClassTransferTalk")),
     );
 
     let html = drain(&mut rx)
@@ -734,7 +709,7 @@ fn first_class_transfer_talk_pages_exist_in_dist() {
 }
 
 /// DwarfBlacksmithChange2: an Artisan with **all three** marks becomes a
-/// Warsmith at level 40, paying C-grade coupons.
+/// Warsmith at level 40.
 #[test]
 fn dwarf_change2_second_class_transfer() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
@@ -744,7 +719,6 @@ fn dwarf_change2_second_class_transfer() {
             (3119, "Mark of Guildsman", true),
             (3238, "Mark of Prosperity", true),
             (2867, "Mark of Maestro", true),
-            (8870, "Coupon C", false),
         ],
     );
     world
@@ -771,7 +745,7 @@ fn dwarf_change2_second_class_transfer() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest DwarfBlacksmithChange2 57")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script DwarfBlacksmithChange2 57")),
     );
 
     let p = world.objects.get_component::<Player>(&3001).unwrap();
@@ -779,7 +753,7 @@ fn dwarf_change2_second_class_transfer() {
     for id in [3119, 3238, 2867] {
         assert_eq!(item_count(&world, 3001, id), 0, "mark {id} consumed");
     }
-    assert_eq!(item_count(&world, 3001, 8870), 15, "C-grade coupons");
+    assert_eq!(item_count(&world, 3001, 8870), 0, "no coupon template");
 }
 
 /// Holding only *some* of the marks is not enough — Java's
@@ -794,7 +768,6 @@ fn dwarf_change2_requires_all_three_marks() {
             (3119, "Mark of Guildsman", true),
             (3238, "Mark of Prosperity", true),
             (2867, "Mark of Maestro", true),
-            (8870, "Coupon C", false),
         ],
     );
     world
@@ -821,7 +794,7 @@ fn dwarf_change2_requires_all_three_marks() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest DwarfBlacksmithChange2 57")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script DwarfBlacksmithChange2 57")),
     );
 
     assert_eq!(
@@ -851,7 +824,6 @@ fn dwarf_change2_requires_level_40() {
             (3119, "Mark of Guildsman", true),
             (3238, "Mark of Prosperity", true),
             (2809, "Mark of Searcher", true),
-            (8870, "Coupon C", false),
         ],
     );
     world
@@ -878,7 +850,7 @@ fn dwarf_change2_requires_level_40() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest DwarfWarehouseChange2 55")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script DwarfWarehouseChange2 55")),
     );
 
     assert_eq!(
@@ -893,7 +865,7 @@ fn dwarf_change2_requires_level_40() {
     assert_eq!(item_count(&world, 3001, 3119), 1, "marks kept");
 }
 
-/// One 12-page set serves all eight masters per script — every page the
+/// One 12-page set serves all the masters of a script — every page the
 /// scripts can name belongs to the *first* NPC's id.
 #[test]
 fn dwarf_change2_pages_exist_in_dist() {
@@ -915,10 +887,10 @@ fn dwarf_change2_pages_exist_in_dist() {
     }
 }
 
-/// OrcChange2: an Orc Raider with the three marks becomes a Destroyer and is
-/// paid C-grade coupons.
+/// OrcChange2: an Orc Raider with the three marks becomes a Destroyer; no
+/// coupon arrives (the template is gone).
 #[test]
-fn orc_change2_transfer_pays_coupons() {
+fn orc_change2_second_class_transfer() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
     add_quest_items(
         &mut world,
@@ -926,7 +898,6 @@ fn orc_change2_transfer_pays_coupons() {
             (2627, "Challenger", true),
             (3203, "Glory", true),
             (3276, "Champion", true),
-            (8870, "Coupon C", false),
         ],
     );
     world
@@ -954,20 +925,16 @@ fn orc_change2_transfer_pays_coupons() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest OrcChange2 46")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script OrcChange2 46")),
     );
 
     let p = world.objects.get_component::<Player>(&3001).unwrap();
     assert_eq!(p.class_id, 46, "now a Destroyer");
-    assert_eq!(
-        item_count(&world, 3001, 8870),
-        15,
-        "Orc masters pay coupons"
-    );
+    assert_eq!(item_count(&world, 3001, 8870), 0, "no coupon template");
 }
 
 /// DarkElfChange2 takes the **row index**, and — unlike every other Change2 —
-/// pays **no coupon at all**.
+/// does not even call `giveItems`.
 #[test]
 fn dark_elf_change2_uses_row_index_and_pays_nothing() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
@@ -977,7 +944,6 @@ fn dark_elf_change2_uses_row_index_and_pays_nothing() {
             (2633, "Duty", true),
             (3172, "Fate", true),
             (3307, "Witchcraft", true),
-            (8870, "Coupon C", false),
         ],
     );
     world
@@ -1001,7 +967,7 @@ fn dark_elf_change2_uses_row_index_and_pays_nothing() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest DarkElfChange2 0")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script DarkElfChange2 0")),
     );
 
     let p = world.objects.get_component::<Player>(&3001).unwrap();
@@ -1050,7 +1016,7 @@ fn change2_scripts_require_all_three_marks() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest OrcChange2 46")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script OrcChange2 46")),
     );
 
     assert_eq!(
@@ -1096,7 +1062,7 @@ fn change2_pages_exist_in_dist() {
 }
 
 /// ElfHumanFighterChange2: a Warrior with all three marks becomes a Gladiator
-/// at level 40 and is paid 15 C-grade coupons.
+/// at level 40.
 #[test]
 fn elf_human_change2_second_class_transfer() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
@@ -1106,7 +1072,6 @@ fn elf_human_change2_second_class_transfer() {
             (2627, "Challenger", true),
             (2734, "Trust", true),
             (2762, "Duelist", true),
-            (8870, "Coupon C", false),
         ],
     );
     world
@@ -1138,7 +1103,7 @@ fn elf_human_change2_second_class_transfer() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest ElfHumanFighterChange2 2")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script ElfHumanFighterChange2 2")),
     );
 
     let p = world.objects.get_component::<Player>(&3001).unwrap();
@@ -1147,7 +1112,7 @@ fn elf_human_change2_second_class_transfer() {
     for id in [2627, 2734, 2762] {
         assert_eq!(item_count(&world, 3001, id), 0, "mark {id} consumed");
     }
-    assert_eq!(item_count(&world, 3001, 8870), 15, "15 C-grade coupons");
+    assert_eq!(item_count(&world, 3001, 8870), 0, "no coupon template");
 }
 
 /// The `from_class` half of each row is load-bearing. All ten Fighter targets
@@ -1191,7 +1156,7 @@ fn elf_human_change2_rejects_the_wrong_source_class() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest ElfHumanFighterChange2 20")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script ElfHumanFighterChange2 20")),
     );
 
     let p = world.objects.get_component::<Player>(&3001).unwrap();
@@ -1240,7 +1205,7 @@ fn elf_human_change2_requires_all_three_marks() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest ElfHumanClericChange2 16")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script ElfHumanClericChange2 16")),
     );
 
     let p = world.objects.get_component::<Player>(&3001).unwrap();
@@ -1368,7 +1333,7 @@ fn elf_human_change2_talk_picks_the_class_list() {
         handle_request_bypass_to_server(
             &mut world,
             1,
-            &bypass_body(&format!("npc_{NPC_OID}_Quest {script}")),
+            &bypass_body(&format!("npc_{NPC_OID}_Script {script}")),
         );
 
         let html = drain(&mut rx)
@@ -1432,108 +1397,5 @@ fn elf_human_change2_pages_exist_in_dist() {
         }
         let p = format!("{DIST}{script}/{other}-01.htm");
         assert!(!ships(&p), "only {npc} ships {script} pages");
-    }
-}
-
-/// AllianceMaster's dist page, run through the same strip the cache applies.
-fn alliance_page(name: &str) -> String {
-    dist_page(
-        &format!("data/scripts/village_master/AllianceMaster/{name}"),
-        NPC_OID,
-    )
-}
-
-/// Talking to any village master opens the alliance menu — with no clan check,
-/// so a clanless player does see the two buttons.
-#[test]
-fn alliance_master_talk_opens_the_menu_without_a_clan() {
-    let (mut world, _db_rx, _link_rx) = quest_test_world();
-    add_test_npc(&mut world, NPC_OID, 30026, "VillageMaster", 70, 100, 0, 0);
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .clan_id,
-        0,
-        "fixture player is clanless"
-    );
-    drain(&mut rx);
-
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest AllianceMaster")),
-    );
-
-    let html = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("a reply");
-    assert_eq!(
-        html,
-        alliance_page("9001-01.htm"),
-        "the menu, not the clan refusal"
-    );
-}
-
-/// Every page *except* the menu needs a clan. The asymmetry is the whole
-/// script: the clanless player is refused on click, not on open.
-#[test]
-fn alliance_master_gates_every_page_but_the_menu_on_having_a_clan() {
-    // (clan id, requested page, expected page)
-    let cases: [(i32, &str, &str); 6] = [
-        (0, "9001-02.htm", "9001-04.htm"), // create, clanless → refused
-        (0, "9001-03.htm", "9001-04.htm"), // dissolve, clanless → refused
-        (0, "9001-01.htm", "9001-01.htm"), // the menu is NOT gated
-        (7, "9001-02.htm", "9001-02.htm"), // in a clan → the real page
-        (7, "9001-03.htm", "9001-03.htm"),
-        (7, "9001-01.htm", "9001-01.htm"),
-    ];
-    for (clan_id, requested, expected) in cases {
-        let (mut world, _db_rx, _link_rx) = quest_test_world();
-        add_test_npc(&mut world, NPC_OID, 30026, "VillageMaster", 70, 100, 0, 0);
-        let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-        world
-            .objects
-            .get_component_mut::<Player>(&3001)
-            .unwrap()
-            .clan_id = clan_id;
-        drain(&mut rx);
-
-        handle_request_bypass_to_server(
-            &mut world,
-            1,
-            &bypass_body(&format!("npc_{NPC_OID}_Quest AllianceMaster {requested}")),
-        );
-
-        let html = drain(&mut rx)
-            .iter()
-            .find_map(|p| decode_npc_html(p))
-            .expect("a reply");
-        assert_eq!(
-            html,
-            alliance_page(expected),
-            "clan {clan_id} asking for {requested} should get {expected}"
-        );
-    }
-}
-
-/// The four pages exist, and they are numbered against the **virtual** NPC id
-/// 9001 — no real master ships a page of its own.
-#[test]
-fn alliance_master_pages_exist_in_dist() {
-    const DIST: &str = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../dist/game/data/scripts/village_master/AllianceMaster/"
-    );
-    for n in 1..=4 {
-        let p = format!("{DIST}9001-{n:02}.htm");
-        assert!(ships(&p), "missing 9001-{n:02}.htm");
-    }
-    for npc in [30026, 30031, 30913] {
-        let p = format!("{DIST}{npc}-01.htm");
-        assert!(!ships(&p), "pages are 9001-*, not per-NPC");
     }
 }

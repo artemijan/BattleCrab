@@ -11,10 +11,9 @@ use super::*;
 fn siege_doors_close_on_start_and_breach_on_damage() {
     use crate::data::door_data::DoorOpenMethod;
     use model::door::Door;
-    use model::siege::Siege;
     let (mut world, ..) = test_world();
     insert_siege_zone(&mut world, 3, 0, 1000, -1000, 1000); // covers the door at (100, 0)
-    world.sieges.insert(3, Siege::new(3));
+    world.sieges.insert(3, siege_with_attacker(3));
     let door =
         model::door::spawn_door_for_test(&mut world, test_door(24190001, DoorOpenMethod::None)); // closed, hp 1000
     crate::game_loop::npc::doors::open_door(&mut world, door);
@@ -71,9 +70,9 @@ fn siege_doors_close_on_start_and_breach_on_damage() {
 fn siege_door_can_be_targeted_and_breached_by_attack() {
     use crate::data::door_data::DoorOpenMethod;
     use model::door::Door;
-    use model::siege::Siege;
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     insert_siege_zone(&mut world, 3, 0, 1000, -1000, 1000); // covers the door at (100, 0)
+    use model::siege::Siege;
     let mut siege = Siege::new(3);
     siege.in_progress = true;
     world.sieges.insert(3, siege);
@@ -142,9 +141,9 @@ fn siege_door_out_of_reach_chases_and_breaches() {
     use crate::data::door_data::DoorOpenMethod;
     use model::components::space::{Movement, Position};
     use model::door::Door;
-    use model::siege::Siege;
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     insert_siege_zone(&mut world, 3, 0, 2000, -1000, 1000); // covers the gate at (100, 0)
+    use model::siege::Siege;
     let mut siege = Siege::new(3);
     siege.in_progress = true;
     world.sieges.insert(3, siege);
@@ -210,9 +209,9 @@ fn siege_door_out_of_reach_chases_and_breaches() {
 fn siege_door_second_action_click_starts_attack() {
     use crate::data::door_data::DoorOpenMethod;
     use model::door::Door;
-    use model::siege::Siege;
     let (mut world, ..) = combat_test_world();
     insert_siege_zone(&mut world, 3, 0, 1000, -1000, 1000);
+    use model::siege::Siege;
     let mut siege = Siege::new(3);
     siege.in_progress = true;
     world.sieges.insert(3, siege);
@@ -313,10 +312,10 @@ fn door_click_does_not_attack_outside_siege() {
 #[test]
 fn siege_control_tower_destruction_decrements_the_count() {
     use crate::game_loop::npc;
-    use model::siege::{Siege, SiegeSpawn};
+    use model::siege::SiegeSpawn;
     let (mut world, ..) = test_world();
     insert_siege_zone(&mut world, 3, 0, 1000, -1000, 1000);
-    world.sieges.insert(3, Siege::new(3));
+    world.sieges.insert(3, siege_with_attacker(3));
     // A control-tower template (type ControlTower) + its spawn point in the zone.
     let mut t = crate::data::npc_data::default_template(13002);
     t.type_name = "ControlTower".into();
@@ -361,6 +360,8 @@ fn siege_attacker_hq_flag_is_respawn_point_and_destructible() {
     use model::clan::{Clan, ClanMember};
     use model::siege::{Siege, SiegeClanType};
     let (mut world, _db_rx, _link_rx) = combat_test_world();
+    // Restarts land with Java's random offset; this checks the destination.
+    world.cfg.character.offset_on_teleport_enabled = false;
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
     // `BuildCampSkillCondition`'s HQ patch — the camp may only go up in one.
     insert_hq_zone(&mut world, 3, -1000, 1000, -1000, 1000);
@@ -373,6 +374,11 @@ fn siege_attacker_hq_flag_is_respawn_point_and_destructible() {
     world.clans.insert(
         700,
         Clan {
+            sub_pledge_skills: Default::default(),
+            mercenaries: Default::default(),
+            exp: 0,
+            rank: 0,
+            vars: Default::default(),
             id: 700,
             name: "Attackers".into(),
             leader_id: 3001,
@@ -456,9 +462,9 @@ fn siege_attacker_hq_flag_is_respawn_point_and_destructible() {
 /// for castle 3, plus an attacker clan (700, owns no castle) whose member is
 /// `player_oid`. Returns the guard oid.
 fn setup_siege_with_guard(world: &mut World, guard_oid: i32, gx: i32, gy: i32) {
-    use model::siege::Siege;
     insert_siege_zone(world, 3, -2000, 2000, -2000, 2000);
     world.sieges.insert(3, {
+        use model::siege::Siege;
         let mut s = Siege::new(3);
         s.in_progress = true;
         s
@@ -477,6 +483,11 @@ fn attacker_clan(world: &mut World, player_oid: i32) {
     world.clans.insert(
         700,
         Clan {
+            sub_pledge_skills: Default::default(),
+            mercenaries: Default::default(),
+            exp: 0,
+            rank: 0,
+            vars: Default::default(),
             id: 700,
             name: "Attackers".into(),
             leader_id: player_oid,
@@ -536,7 +547,7 @@ fn siege_guard_attackable_by_attacker_not_defender() {
 
     // Clicking the already-targeted guard attacks it (not a menu).
     set_target(&mut world, 1, 3001, Some(guard));
-    interact_with_npc(&mut world, 1, 3001, guard);
+    npc_on_action(&mut world, 1, 3001, guard, true);
     assert!(
         matches!(
             world.objects.get_component::<Intent>(&3001),
@@ -585,15 +596,12 @@ fn siege_guard_aggros_intruding_attacker() {
     );
 }
 
-/// **An advanced HQ takes half damage** — skill 326's flag versus skill 247's.
+/// **An advanced HQ takes 1.5x damage** — skill 326's flag versus skill 247's.
 ///
-/// Java's `SiegeFlagStatus.reduceHp` omits an `else`, so upstream the advanced
-/// camp takes `value/2 + value` — 1.5x, making the noble-only skill *worse*
-/// than the basic one. This port halves instead, a deliberate deviation
-/// recorded in `docs/CUSTOM_DIST_DEVIATIONS.md`; the test pins the intended
-/// behaviour so a future "fix toward Java" has to argue with it.
+/// Java's `SiegeFlagStatus.reduceHp` omits an `else`, so the advanced camp takes
+/// `value/2 + value`, as written.
 #[test]
-fn an_advanced_headquarters_takes_half_damage() {
+fn an_advanced_headquarters_takes_one_and_a_half_times_damage() {
     use model::components::player::AdvancedHeadquarter;
     use model::components::stats::Vitals;
 
@@ -610,14 +618,14 @@ fn an_advanced_headquarters_takes_half_damage() {
             world.objects.add_components(&flag, AdvancedHeadquarter);
         }
         let _rx = ingame_player(&mut world, 1, 3001, 100, 100, 0);
-        combat::npc_receive_damage(&mut world, flag, 3001, 100.0, false);
+        combat::npc_receive_damage(&mut world, flag, 3001, 100.0, combat::DamageHit::SKILL);
         hp_of(&world, flag)
     };
 
     assert_eq!(hp_after_hit(false), 900.0, "a basic camp takes it all");
     assert_eq!(
         hp_after_hit(true),
-        950.0,
-        "an advanced camp takes half — not 1.5x, which is Java's missing-else bug"
+        850.0,
+        "an advanced camp takes value/2 + value, Java's missing else"
     );
 }

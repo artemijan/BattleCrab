@@ -16,29 +16,26 @@
  */
 package village_master.ElfHumanClericChange2;
 
-import org.l2jmobius.gameserver.enums.CategoryType;
-import org.l2jmobius.gameserver.enums.ClassId;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-
-import ai.AbstractNpcAI;
+import org.l2jmobius.gameserver.data.enums.CategoryType;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.enums.player.PlayerClass;
+import org.l2jmobius.gameserver.mechanics.script.Script;
 
 /**
  * Elf Human class transfer AI.
  * @author Adry_85
  */
-public class ElfHumanClericChange2 extends AbstractNpcAI
+public class ElfHumanClericChange2 extends Script
 {
 	// NPCs
-	private static final int[] NPCS =
+	private static int[] NPCS =
 	{
 		30120, // Maximilian
 		30191, // Hollint
 		30857, // Orven
 		30905, // Squillari
 		31279, // Gregory
-		31328, // Innocentin
-		31968, // Baryl
 	};
 	
 	// Items
@@ -48,6 +45,7 @@ public class ElfHumanClericChange2 extends AbstractNpcAI
 	private static final int MARK_OF_HEALER = 2820; // proof11z, proof21z
 	private static final int MARK_OF_REFORMER = 2821; // proof12z
 	private static final int MARK_OF_LIFE = 3140; // proof21y
+	
 	// Classes
 	private static final int BISHOP = 16;
 	private static final int PROPHET = 17;
@@ -87,6 +85,7 @@ public class ElfHumanClericChange2 extends AbstractNpcAI
 				break;
 			}
 		}
+		
 		return htmltext;
 	}
 	
@@ -97,7 +96,7 @@ public class ElfHumanClericChange2 extends AbstractNpcAI
 		{
 			htmltext = "30120-15.htm"; // fnYouAreThirdClass
 		}
-		else if ((classId == BISHOP) && (player.getClassId() == ClassId.CLERIC))
+		else if ((classId == BISHOP) && (player.getPlayerClass() == PlayerClass.CLERIC))
 		{
 			if (player.getLevel() < 40)
 			{
@@ -113,9 +112,10 @@ public class ElfHumanClericChange2 extends AbstractNpcAI
 			else if (hasQuestItems(player, MARK_OF_PILGRIM, MARK_OF_TRUST, MARK_OF_HEALER))
 			{
 				takeItems(player, -1, MARK_OF_PILGRIM, MARK_OF_TRUST, MARK_OF_HEALER);
-				player.setClassId(BISHOP);
+				player.setPlayerClass(BISHOP);
 				player.setBaseClass(BISHOP);
-				// SystemMessage and cast skill is done by setClassId
+				
+				// SystemMessage and cast skill is done by setClassId.
 				player.broadcastUserInfo();
 				giveItems(player, SHADOW_ITEM_EXCHANGE_COUPON_C_GRADE, 15);
 				htmltext = "30120-18.htm"; // fnAfterClassChange11
@@ -125,7 +125,7 @@ public class ElfHumanClericChange2 extends AbstractNpcAI
 				htmltext = "30120-19.htm"; // fnNoProof11
 			}
 		}
-		else if ((classId == PROPHET) && (player.getClassId() == ClassId.CLERIC))
+		else if ((classId == PROPHET) && (player.getPlayerClass() == PlayerClass.CLERIC))
 		{
 			if (player.getLevel() < 40)
 			{
@@ -141,9 +141,10 @@ public class ElfHumanClericChange2 extends AbstractNpcAI
 			else if (hasQuestItems(player, MARK_OF_PILGRIM, MARK_OF_TRUST, MARK_OF_REFORMER))
 			{
 				takeItems(player, -1, MARK_OF_PILGRIM, MARK_OF_TRUST, MARK_OF_REFORMER);
-				player.setClassId(PROPHET);
+				player.setPlayerClass(PROPHET);
 				player.setBaseClass(PROPHET);
-				// SystemMessage and cast skill is done by setClassId
+				
+				// SystemMessage and cast skill is done by setClassId.
 				player.broadcastUserInfo();
 				giveItems(player, SHADOW_ITEM_EXCHANGE_COUPON_C_GRADE, 15);
 				htmltext = "30120-22.htm"; // fnAfterClassChange12
@@ -153,7 +154,7 @@ public class ElfHumanClericChange2 extends AbstractNpcAI
 				htmltext = "30120-23.htm"; // fnNoProof12
 			}
 		}
-		else if ((classId == ELDER) && (player.getClassId() == ClassId.ORACLE))
+		else if ((classId == ELDER) && (player.getPlayerClass() == PlayerClass.ORACLE))
 		{
 			if (player.getLevel() < 40)
 			{
@@ -169,9 +170,10 @@ public class ElfHumanClericChange2 extends AbstractNpcAI
 			else if (hasQuestItems(player, MARK_OF_PILGRIM, MARK_OF_LIFE, MARK_OF_HEALER))
 			{
 				takeItems(player, -1, MARK_OF_PILGRIM, MARK_OF_LIFE, MARK_OF_HEALER);
-				player.setClassId(ELDER);
+				player.setPlayerClass(ELDER);
 				player.setBaseClass(ELDER);
-				// SystemMessage and cast skill is done by setClassId
+				
+				// SystemMessage and cast skill is done by setClassId.
 				player.broadcastUserInfo();
 				giveItems(player, SHADOW_ITEM_EXCHANGE_COUPON_C_GRADE, 15);
 				htmltext = "30120-26.htm"; // fnAfterClassChange21
@@ -181,6 +183,7 @@ public class ElfHumanClericChange2 extends AbstractNpcAI
 				htmltext = "30120-27.htm"; // fnNoProof21
 			}
 		}
+		
 		return htmltext;
 	}
 	
@@ -194,12 +197,12 @@ public class ElfHumanClericChange2 extends AbstractNpcAI
 		}
 		else if (player.isInCategory(CategoryType.CLERIC_GROUP) && (player.isInCategory(CategoryType.HUMAN_CALL_CLASS) || player.isInCategory(CategoryType.ELF_CALL_CLASS)))
 		{
-			final ClassId classId = player.getClassId();
-			if ((classId == ClassId.CLERIC) || (classId == ClassId.BISHOP) || (classId == ClassId.PROPHET))
+			final PlayerClass playerClass = player.getPlayerClass();
+			if ((playerClass == PlayerClass.CLERIC) || (playerClass == PlayerClass.BISHOP) || (playerClass == PlayerClass.PROPHET))
 			{
 				htmltext = "30120-02.htm"; // fnClassList1
 			}
-			else if ((classId == ClassId.ORACLE) || (classId == ClassId.ELDER))
+			else if ((playerClass == PlayerClass.ORACLE) || (playerClass == PlayerClass.ELDER))
 			{
 				htmltext = "30120-09.htm"; // fnClassList2
 			}
@@ -212,6 +215,7 @@ public class ElfHumanClericChange2 extends AbstractNpcAI
 		{
 			htmltext = "30120-14.htm"; // fnClassMismatch
 		}
+		
 		return htmltext;
 	}
 	

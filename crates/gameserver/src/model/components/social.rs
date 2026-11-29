@@ -32,6 +32,62 @@ pub enum RequestKind {
     /// accept if the requestor's party isn't in one yet — Java re-derives
     /// everything from the requestor, so no channel id rides along).
     CommandChannelInvite,
+    /// An `ExDuelAskStart` is on the target's screen (the party flag rides on
+    /// the answer packet, as in Java).
+    Duel,
+    /// Java `Player.blockRequest()`: a request to a talkable fake player,
+    /// which no one will answer. `other` is 0; the `FakePlayerDeny` task
+    /// clears it.
+    FakePlayer,
+    /// A `TradeRequest` is on the target's screen (`onTransactionRequest`):
+    /// the requester is busy for the timeout, the target holds a
+    /// `PendingTrade`.
+    Trade,
+}
+
+/// Java `Player._surveillanceList`: the ids a player watches, at most 10, in
+/// the order they joined (see `social::surveillance` for the shown order).
+#[derive(Component, Debug, Clone, Default)]
+pub struct Surveillance(pub Vec<i32>);
+
+/// Java `ContactList._contacts`: the mail window's favourite names, at most
+/// 100, restored at load.
+#[derive(Component, Debug, Clone, Default)]
+pub struct Contacts(pub Vec<String>);
+
+/// Java `Player._multiSocialAction` / `_multiSocialTarget`: the couple
+/// social this player asked `partner` for, until the answer clears it (only
+/// the answer does, so an unanswered ask stays).
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CoupleRequest {
+    pub social_id: i32,
+    pub partner: i32,
+}
+
+/// The `NextAction(ARRIVED, MOVE_TO, …)` a couple ask waits on while either
+/// side is busy: `ExAskCoupleAction` goes to `partner` when this player's
+/// walk ends.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PendingCoupleAsk {
+    pub social_id: i32,
+    pub partner: i32,
+}
+
+/// Which request a fake player turns down, for its deny message
+/// (`scheduleDeny` in each Java packet).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FakePlayerRequest {
+    Party,
+    Trade {
+        name: String,
+    },
+    Duel {
+        name: String,
+    },
+    Friend,
+    /// Java names whatever the inviter targets when the denial fires.
+    Clan,
+    CoupleAction,
 }
 
 /// Display mirror of "this player is in a party matching room" (G30), for the
@@ -65,19 +121,38 @@ pub struct PendingRequest {
 #[derive(Component, Debug, Clone, Default)]
 pub struct Friends(pub Vec<crate::db::FriendInfo>);
 
-/// The duel this player is currently in (`Player._isInDuel` → the duel id).
-/// Present from the countdown until the duel ends.
-#[derive(Component, Debug, Clone, Copy, Default)]
-pub struct DuelRef(pub u32);
-
-/// An outstanding duel challenge awaiting this player's answer
-/// (`ExDuelAskStart` sent, `RequestDuelAnswerStart` pending).
-#[derive(Component, Debug, Clone, Copy, Default)]
-pub struct PendingDuel {
-    pub challenger: i32,
-    /// A party-duel challenge (the answerer is the target party's leader).
-    pub party: bool,
+/// `Player._duelState` while in a duel (`DUELSTATE_NODUEL` is the absence
+/// of [`DuelRef`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DuelState {
+    #[default]
+    Duelling,
+    Dead,
+    Winner,
+    Interrupted,
 }
+
+/// `Player._isInDuel`, `_duelId` and `_duelState`: set by `setInDuel(id)`
+/// when the duel starts (not during the countdown, which is
+/// [`StartingDuel`]) and cleared by `setInDuel(0)`.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct DuelRef {
+    pub id: u32,
+    pub state: DuelState,
+}
+
+impl DuelRef {
+    pub fn duelling(id: u32) -> Self {
+        Self {
+            id,
+            state: DuelState::Duelling,
+        }
+    }
+}
+
+/// `Player._startingDuel`: from the duel's creation until `setInDuel`.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct StartingDuel;
 
 /// Quest progress (Java `Player._quests`), keyed by quest name — the same
 /// key the `character_quests` rows and the `Quest <Name> …` bypasses use.
@@ -92,3 +167,14 @@ pub struct Quests(pub HashMap<String, crate::model::quest::QuestState>);
 /// cancelling (Java's `QuestTimer.cancel`). Not persisted, like Java.
 #[derive(Component, Debug, Clone, Default)]
 pub struct QuestTimerSeqs(pub HashMap<(&'static str, String), u64>);
+
+/// Java `AdenaDistributionRequest`, one per participant: who opened the
+/// window, the members it opened for, and the distributor's adena instance
+/// and count at the time. No timeout is ever scheduled for it.
+#[derive(Component, Debug, Clone, PartialEq, Eq)]
+pub struct AdenaDistribution {
+    pub distributor: i32,
+    pub players: Vec<i32>,
+    pub adena_object_id: i32,
+    pub adena_count: i64,
+}

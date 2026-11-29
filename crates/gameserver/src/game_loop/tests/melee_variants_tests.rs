@@ -15,12 +15,17 @@ const SWORD_ID: i32 = 8202;
 
 fn weapon_template(item_id: i32, name: &str, radius: i32, angle: i32) -> ItemTemplate {
     ItemTemplate {
+        allow_self_resurrection: false,
+        attributes: Default::default(),
+        additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
         time: -1,
         duration: -1,
         immediate_effect: false,
@@ -30,6 +35,8 @@ fn weapon_template(item_id: i32, name: &str, radius: i32, angle: i32) -> ItemTem
         name: name.into(),
         kind: ItemKind::Weapon,
         crystal_type: CrystalType::None,
+        blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: radius,
         attack_angle: angle,
@@ -51,10 +58,16 @@ fn weapon_template(item_id: i32, name: &str, radius: i32, angle: i32) -> ItemTem
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: Vec::new(),
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         etc_item_type: EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     }
 }
 
@@ -95,7 +108,11 @@ fn equip(world: &mut World, item_id: i32) {
         .get_component_mut::<Inventory>(&ATTACKER)
         .expect("inventory");
     inv.add_item(&data.item_data, obj_id, item_id, 1);
-    inv.equip_item(&data.item_data, obj_id);
+    inv.equip_item(
+        &data.item_data,
+        obj_id,
+        crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+    );
 }
 
 /// Grant Polearm Mastery's `ATTACK_COUNT_MAX` bonus directly (skill 216 is
@@ -333,4 +350,38 @@ fn focus_attack_gives_up_the_polearm_sweep() {
         !targets.contains(&(NPC_OID + 1)),
         "but the neighbour is not swept — that is the whole cost: {targets:?}"
     );
+}
+
+/// Each swept target rolls its own hit: a neighbour with a huge P.Def takes far
+/// less than the clicked target, where the old shape copied the main damage.
+#[test]
+fn a_swept_target_takes_damage_against_its_own_defence() {
+    let (mut world, _db, _l) = melee_world();
+    let mut out = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
+    equip(&mut world, POLE_ID);
+    grant_hit_number(&mut world, 4.0);
+    let mut tough = crate::data::npc_data::default_template(20002);
+    tough.type_name = "Monster".into();
+    tough.level = 5;
+    tough.base_p_def = 100_000.0;
+    world.data.npc_data.insert_for_test(tough);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 40, 0, 0);
+    add_test_npc(&mut world, NPC_OID + 1, 20002, "Monster", 5, 55, 0, 0);
+    world
+        .objects
+        .get_component_mut::<Position>(&ATTACKER)
+        .unwrap()
+        .heading = 0;
+    drain(&mut out);
+
+    // Per target: miss roll 0 (a hit), the two shield rolls high (no block), a
+    // crit roll of 999 (none), then the random-damage roll.
+    world.force_rolls([0, 99, 99, 999, 0, 0, 99, 99, 999, 0]);
+    combat::do_auto_attack(&mut world, ATTACKER, NPC_OID);
+    world.clear_forced_rolls();
+    let hits = attack_hits(&drain(&mut out));
+    let main = hits.iter().find(|(t, _)| *t == NPC_OID).unwrap().1;
+    let swept = hits.iter().find(|(t, _)| *t == NPC_OID + 1).unwrap().1;
+    // The tough neighbour is floored at 1; the clicked target took its own roll.
+    assert!(swept <= 1 && main >= swept, "main {main} vs swept {swept}");
 }

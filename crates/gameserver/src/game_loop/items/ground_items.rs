@@ -43,6 +43,82 @@ const DROP_MAX_Z_DIFF: i32 = 50;
 /// their own window to [`reserve_for`] rather than this.
 pub(crate) const LOOT_PROTECTION_TICKS: u64 = 150;
 
+/// `DropProtection.PROTECTED_MILLIS_TIME`.
+const DROP_PROTECTION_MS: u64 = 15_000;
+
+/// `DropProtection.protect(creature)`: hold the item for `owner` (and its
+/// party) for 15 s, replacing any earlier protection.
+pub(crate) fn protect(world: &mut World, ground_oid: i32, owner: i32) {
+    let until = world.tick + crate::scheduler::ms_to_ticks(DROP_PROTECTION_MS);
+    if let Some(g) = world.objects.get_component_mut::<GroundItem>(&ground_oid) {
+        g.protect_owner = owner;
+        g.protect_until_tick = until;
+    }
+}
+
+/// `DropProtection.tryPickUp(actor)`: free when unprotected, else only the
+/// protecting creature or a member of its party. (`tryPickUp(Pet)` asks with
+/// the owner.) Java's clan clause is commented out.
+pub(crate) fn try_pick_up(world: &World, g: &GroundItem, actor: i32) -> bool {
+    if g.protect_owner == 0 || world.tick >= g.protect_until_tick {
+        return true;
+    }
+    if g.protect_owner == actor {
+        return true;
+    }
+    let party_of = |oid: i32| {
+        world
+            .objects
+            .get_component::<crate::model::components::social::PartyRef>(&oid)
+            .map(|r| r.0)
+    };
+    party_of(g.protect_owner).is_some_and(|p| party_of(actor) == Some(p))
+}
+
+/// `Item.pickupMe(creature)`: a player's `MaintainEnchantment` multisell
+/// closes, `GetItem` goes out from the picker, a mercenary ticket's posting is
+/// undone, the item leaves the world, and a player's pickup reaches the
+/// scripts (`ON_PLAYER_ITEM_PICKUP`).
+pub(crate) fn pickup_me(world: &mut World, creature: i32, item_oid: i32) {
+    let Some(g) = world
+        .objects
+        .get_component::<GroundItem>(&item_oid)
+        .cloned()
+    else {
+        return;
+    };
+    let Some(pos) = maybe_position(world, item_oid) else {
+        return;
+    };
+    let is_player = world
+        .objects
+        .has_component::<crate::model::Player>(&creature);
+    if is_player
+        && world
+            .objects
+            .get_component::<crate::model::components::commerce::ActiveMultisell>(&creature)
+            .and_then(|m| world.data.multisells.get(m.list_id))
+            .is_some_and(|l| l.maintain_enchantment)
+    {
+        world
+            .objects
+            .remove_component::<crate::model::components::commerce::ActiveMultisell>(&creature);
+    }
+    let region = region_cell_of(world, item_oid).unwrap_or_else(|| region_of(pos.x, pos.y, pos.z));
+    broadcast::broadcast_near_region(
+        world,
+        region,
+        &server_packets::get_item(creature, item_oid, pos.x, pos.y, pos.z),
+    );
+    crate::game_loop::siege::remove_mercenary_ticket(world, item_oid, pos.x, pos.y, pos.z);
+    despawn_ground_item(world, item_oid, region);
+    if is_player
+        && let Some(client_id) = crate::game_loop::helpers::client_for_player(world, creature)
+    {
+        quests::notify_item_pickup(world, client_id, creature, g.item_id);
+    }
+}
+
 /// Reserve a freshly dropped stack for `owner_oid` for `ticks`.
 ///
 /// A no-op when `owner_oid` is 0 — Java's "owned by nobody", which is what a
@@ -161,7 +237,7 @@ pub(crate) fn spawn_ground_item(
 ) -> i32 {
     let object_id = world.next_npc_object_id;
     world.next_npc_object_id += 1;
-    let region = region_of(x, y);
+    let region = region_of(x, y, z);
     world
         .ground_item_regions
         .entry(region)
@@ -177,6 +253,8 @@ pub(crate) fn spawn_ground_item(
                 enchant,
                 owner_id: 0,
                 owner_until_tick: 0,
+                protect_owner: 0,
+                protect_until_tick: 0,
                 // Java stamps `System.currentTimeMillis()` and flips it to -1
                 // for a protected item; the auto-destroy decision below is the
                 // same one, so reuse it rather than recomputing the gates.
@@ -230,7 +308,7 @@ pub(crate) fn handle_ground_item_decay(world: &mut World, item_object_id: i32) {
 
 /// Remove a ground item from the world (despawn + drop from the region index +
 /// `DeleteObject` to nearby).
-pub(crate) fn despawn_ground_item(world: &mut World, item_oid: i32, region: (i32, i32)) {
+pub(crate) fn despawn_ground_item(world: &mut World, item_oid: i32, region: crate::world::Region) {
     world.objects.despawn(&item_oid);
     if let Some(ids) = world.ground_item_regions.get_mut(&region) {
         ids.retain(|&id| id != item_oid);
@@ -238,20 +316,20 @@ pub(crate) fn despawn_ground_item(world: &mut World, item_oid: i32, region: (i32
     broadcast::broadcast_near_region(world, region, &server_packets::delete_object(item_oid));
 }
 
-/// `Player.doPickupItem`: pick a ground item up into `player_oid`'s inventory —
-/// the pickup animation to nearby, remove from the world, and add to inventory
-/// with the "you obtained" message + `InventoryUpdate`.
+/// `Player.doPickupItem`: the checks, `pickupMe`, then where the item goes —
+/// a herb is used on the spot, a cursed weapon or combat flag activates, and
+/// anything else goes through the party's distribution or to the picker.
 ///
-/// The **enchant level survives the round trip**. Java gets that for free —
-/// drop and pickup move one `Item` instance between containers — while this
-/// port mints a fresh instance on the give path, so `GroundItem::enchant` is
-/// passed across explicitly. Without it a dropped `+7` weapon came back `+0`.
+/// The **enchant level survives the round trip**. Java moves one `Item`
+/// instance between containers; this port mints a fresh instance on the give
+/// path, so `GroundItem::enchant` is passed across explicitly.
 pub(crate) fn pickup_ground_item(
     world: &mut World,
     client_id: u32,
     player_oid: i32,
     item_oid: i32,
 ) {
+    use crate::network::server_packets::{SmParam, sm_ids};
     // `CreatureAI.onIntentionPickUp`'s REST branch. The click path enforces it
     // up front in `combat::start_pickup_intent` (where Java has it); repeating
     // it here covers the callers that reach `doPickupItem` without an
@@ -261,34 +339,91 @@ pub(crate) fn pickup_ground_item(
         send_action_failed(world, client_id);
         return;
     }
+    // `isAlikeDead() || isFakeDeath()`.
+    if crate::game_loop::helpers::is_alike_dead(world, player_oid) {
+        return;
+    }
+    // `getActiveTradeList() != null`.
+    if world
+        .objects
+        .has_component::<crate::model::components::commerce::Trade>(&player_oid)
+    {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_CANNOT_PICK_UP_OR_USE_ITEMS_WHILE_TRADING,
+        );
+        send_action_failed(world, client_id);
+        return;
+    }
+    // `ActionFailed` and `StopMove` to the picker, whatever comes next.
+    send_action_failed(world, client_id);
+    if let Some(pos) = maybe_position(world, player_oid) {
+        send_to_client(
+            world,
+            client_id,
+            server_packets::stop_move(player_oid, pos.x, pos.y, pos.z, pos.heading),
+        );
+    }
     let Some(g) = world
         .objects
         .get_component::<GroundItem>(&item_oid)
         .cloned()
     else {
+        send_action_failed(world, client_id);
         return;
     };
-    let Some(pos) = maybe_position(world, item_oid) else {
-        return;
+    let failed_s1 = |world: &World| {
+        send_action_failed(world, client_id);
+        send_to_client(
+            world,
+            client_id,
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1,
+                &[SmParam::ItemName(g.item_id)],
+            ),
+        );
     };
-    let region = region_cell_of(world, item_oid).unwrap_or_else(|| region_of(pos.x, pos.y));
-    // A cursed weapon lying on the ground curses whoever grabs it — route into
-    // the cursed-weapon pickup path (its own get-item broadcast + despawn +
-    // activation) instead of the plain give.
-    if cursed_weapon::is_dropped_cursed(world, g.item_id) {
-        cursed_weapon::try_pickup(
-            world, client_id, player_oid, item_oid, region, g.item_id, pos,
+    if !try_pick_up(world, &g, player_oid) {
+        failed_s1(world);
+        return;
+    }
+    let party = world
+        .objects
+        .get_component::<crate::model::components::social::PartyRef>(&player_oid)
+        .map(|r| r.0);
+    let finders_keepers = party.is_none_or(|pid| {
+        world
+            .parties
+            .get(&pid)
+            .is_some_and(|p| p.distribution == crate::model::party::LootRule::FindersKeepers)
+    });
+    if finders_keepers
+        && !crate::game_loop::stats::weight::validate_capacity_item(world, player_oid, g.item_id)
+    {
+        send_action_failed(world, client_id);
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOUR_INVENTORY_IS_FULL,
         );
         return;
     }
-    // Loot protection (`Player.doPickupItem`): while owned, only the owner,
-    // their party, or their command channel (raid drops) may take it.
+    let is_gm = world
+        .objects
+        .get_component::<crate::model::Player>(&player_oid)
+        .is_some_and(|p| p.is_gm(&world.data));
+    if crate::game_loop::combat::damage_message::is_invul(world, player_oid) && !is_gm {
+        failed_s1(world);
+        return;
+    }
+    // Loot protection: while owned, only the owner, their party, or their
+    // command channel (raid drops) may take it.
     if g.owner_id != 0
         && world.tick < g.owner_until_tick
         && g.owner_id != player_oid
         && !command_channel::is_in_looter_party(world, player_oid, g.owner_id)
     {
-        use crate::network::server_packets::{SmParam, sm_ids};
         let sm = if g.item_id == crate::data::item_data::ADENA_ID {
             server_packets::system_message_with(
                 sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1_ADENA,
@@ -309,17 +444,80 @@ pub(crate) fn pickup_ground_item(
         send_to_client(world, client_id, sm);
         return;
     }
-    broadcast::broadcast_near_region(
-        world,
-        region,
-        &server_packets::get_item(player_oid, item_oid, pos.x, pos.y, pos.z),
-    );
-    despawn_ground_item(world, item_oid, region);
-    inventory::give_item_with_earned_message_enchanted(
-        world, client_id, player_oid, g.item_id, g.count, g.enchant,
-    );
-    // Java `ON_PLAYER_ITEM_PICKUP` (the tutorial's Blue Gemstone listener).
-    quests::notify_item_pickup(world, client_id, player_oid, g.item_id);
+    // "You can pickup only 1 combat flag."
+    let combat_flag = crate::game_loop::siege::combat_flag::is_combat(g.item_id);
+    if combat_flag && !crate::game_loop::siege::combat_flag::check_if_can_pickup(world, player_oid)
+    {
+        return;
+    }
+    // A cursed weapon lying on the ground curses whoever grabs it: its own
+    // `pickupMe` and activation.
+    if cursed_weapon::is_dropped_cursed(world, g.item_id) {
+        cursed_weapon::try_pickup(world, client_id, player_oid, item_oid, g.item_id);
+        return;
+    }
+    pickup_me(world, player_oid, item_oid);
+
+    let Some((herb, kind)) = world
+        .data
+        .item_data
+        .get(g.item_id)
+        .map(|t| (t.ex_immediate_effect, t.kind))
+    else {
+        return;
+    };
+    if herb {
+        // Auto-use herbs; the item itself is destroyed either way.
+        crate::game_loop::items::etc_item::use_picked_herb(world, player_oid, g.item_id);
+        return;
+    }
+    if combat_flag {
+        inventory::add_picked_item(world, player_oid, g.item_id, g.count, g.enchant, true);
+        crate::game_loop::siege::combat_flag::on_picked_up(world, client_id, player_oid, item_oid);
+        return;
+    }
+    // "Attention: C1 has picked up …" for a weapon or armour, to everyone
+    // who sees the picker.
+    if matches!(
+        kind,
+        crate::data::item_data::kinds::ItemKind::Weapon
+            | crate::data::item_data::kinds::ItemKind::Armor
+    ) {
+        let name = crate::game_loop::helpers::player_name_or_empty(world, player_oid);
+        let sm = if g.enchant > 0 {
+            server_packets::system_message_with(
+                sm_ids::ATTENTION_C1_HAS_PICKED_UP_S2_S3,
+                &[
+                    SmParam::Text(name),
+                    SmParam::Int(g.enchant),
+                    SmParam::ItemName(g.item_id),
+                ],
+            )
+        } else {
+            server_packets::system_message_with(
+                sm_ids::ATTENTION_C1_HAS_PICKED_UP_S2,
+                &[SmParam::Text(name), SmParam::ItemName(g.item_id)],
+            )
+        };
+        broadcast::broadcast_from(world, player_oid, &sm);
+    }
+    if let Some(pid) = party {
+        crate::game_loop::party::distribute_picked_item(
+            world, pid, player_oid, g.item_id, g.count, g.enchant,
+        );
+    } else if g.item_id == crate::data::item_data::ADENA_ID
+        && world
+            .objects
+            .get_component::<crate::model::inventory::Inventory>(&player_oid)
+            .is_some_and(|inv| {
+                inv.first_of_item(crate::data::item_data::ADENA_ID)
+                    .is_some()
+            })
+    {
+        inventory::add_adena(world, player_oid, g.count, true);
+    } else {
+        inventory::add_picked_item(world, player_oid, g.item_id, g.count, g.enchant, true);
+    }
 }
 
 /// Port of `clientpackets/RequestDropItem.runImpl`: drop `count` of an
@@ -346,9 +544,29 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     if is_dead(world, player_oid) {
         return;
     }
-    // Java's `_count < 0` branch punishes (`handleIllegalPlayerAction`);
-    // `_count == 0` falls into the big refusal below. Neither may reach the
-    // inventory.
+    // Java's first refusal: no such item or `_count == 0` says "That item cannot
+    // be discarded" (the augment variant for an augmented item). A negative
+    // count of a real item is the punishment further on, so it falls through.
+    let held_item = world
+        .objects
+        .get_component::<Inventory>(&player_oid)
+        .and_then(|inv| inv.by_object_id(pkt.object_id).copied());
+    if held_item.is_none() || pkt.count == 0 {
+        let augmented = held_item.is_some_and(|it| it.is_augmented());
+        send_to_client(
+            world,
+            client_id,
+            server_packets::system_message_with(
+                if augmented {
+                    server_packets::sm_ids::AUGMENTED_ITEMS_CANNOT_BE_DROPPED
+                } else {
+                    server_packets::sm_ids::THAT_ITEM_CANNOT_BE_DISCARDED
+                },
+                &[],
+            ),
+        );
+        return;
+    }
     if pkt.count < 0 {
         punishment::illegal_action(
             world,
@@ -360,25 +578,62 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
         );
         return;
     }
-    if pkt.count == 0 {
+    if !crate::game_loop::helpers::allow_transaction(world, player_oid) {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            player_oid,
+            "Transactions are disabled for your Access Level.",
+        );
+        send_to_client(
+            world,
+            client_id,
+            server_packets::system_message_with(server_packets::sm_ids::NOTHING_HAPPENED, &[]),
+        );
+        return;
+    }
+    // `validateItemManipulation`'s `isProcessingItem` leg: an item an open
+    // window is using cannot be dropped. Java answers with the discard
+    // refusal (or the augment one).
+    if crate::game_loop::helpers::is_processing_item(world, player_oid, pkt.object_id) {
+        let augmented = world
+            .objects
+            .get_component::<Inventory>(&player_oid)
+            .and_then(|inv| inv.by_object_id(pkt.object_id))
+            .is_some_and(|it| it.is_augmented());
+        send_to_client(
+            world,
+            client_id,
+            server_packets::system_message_with(
+                if augmented {
+                    server_packets::sm_ids::AUGMENTED_ITEMS_CANNOT_BE_DROPPED
+                } else {
+                    server_packets::sm_ids::THAT_ITEM_CANNOT_BE_DISCARDED
+                },
+                &[],
+            ),
+        );
         return;
     }
     let Some((item_id, held, enchant, is_stackable, is_quest, dropable)) = world
         .objects
         .get_component::<Inventory>(&player_oid)
-        .and_then(|inv| {
-            inv.by_object_id(pkt.object_id)
-                .map(|it| (it.item_id, it.count, it.enchant_level))
-        })
-        .map(|(id, cnt, ench)| {
-            let t = world.data.item_data.get(id);
+        .and_then(|inv| inv.by_object_id(pkt.object_id).copied())
+        .map(|it| {
+            let t = world.data.item_data.get(it.item_id);
             (
-                id,
-                cnt,
-                ench,
+                it.item_id,
+                it.count,
+                it.enchant_level,
                 t.map(|t| t.is_stackable).unwrap_or(false),
                 t.map(|t| t.is_quest_item).unwrap_or(false),
-                t.map(|t| t.is_dropable()).unwrap_or(false),
+                t.is_some_and(|t| {
+                    it.is_dropable(
+                        t,
+                        world.cfg.transmog.enabled,
+                        world.cfg.character.alt_allow_augment_trade,
+                        false,
+                    )
+                }),
             )
         })
     else {
@@ -387,25 +642,21 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     let Some(ppos) = maybe_position(world, player_oid) else {
         return;
     };
-    // `PlayerCondOverride.DROP_ALL_ITEMS` — the drop path's override, and note
-    // it is **not** the `ITEM_CONDITIONS` the trade window reads for the same
-    // config key.
-    //
-    // Bound once because the three gates below combine it *differently*: the
-    // undroppable and quest-item gates want it together with
-    // `Config.GM_TRADE_RESTRICTED_ITEMS` (**False** here), the `TYPE2_QUEST`
-    // gate wants the override on its own. Keeping both spellings next to each
+    // `player.isGM()`, bound once because the three gates below combine it
+    // *differently*: the undroppable and quest-item gates want it together
+    // with `Config.GM_TRADE_RESTRICTED_ITEMS` (**False** here), the
+    // `TYPE2_QUEST` gate wants it on its own. Keeping both spellings next to each
     // other is what makes that asymmetry visible instead of looking like a
     // typo at one of the sites.
-    let can_drop_all = world
+    let is_gm = world
         .objects
         .get_component::<crate::model::Player>(&player_oid)
-        .is_some_and(|p| p.can_override_cond(crate::game_loop::admin::DROP_ALL_ITEMS_ORDINAL));
-    let gm_bound_exempt = world.cfg.general.gm_trade_restricted_items && can_drop_all;
-    // `!Config.ALLOW_DISCARDITEM && !canOverrideCond(DROP_ALL_ITEMS)` — the
+        .is_some_and(|p| p.is_gm(&world.data));
+    let gm_bound_exempt = world.cfg.general.gm_trade_restricted_items && is_gm;
+    // `!Config.ALLOW_DISCARDITEM && !player.isGM()` — the
     // first clause of Java's big refusal, and the only one that turns dropping
     // off wholesale.
-    if !world.cfg.general.allow_discard_item && !can_drop_all {
+    if !world.cfg.general.allow_discard_item && !is_gm {
         send_to_client(
             world,
             client_id,
@@ -445,7 +696,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
         );
         return;
     }
-    // `item.isQuestItem() && !(canOverrideCond(DROP_ALL_ITEMS) &&
+    // `item.isQuestItem() && !(player.isGM() &&
     // GM_TRADE_RESTRICTED_ITEMS)` — the quest-item gate takes the same
     // exemption, unlike the trade window's, where `isQuestItem()` sits outside
     // the exempted parenthesis and refuses even a GM.
@@ -459,7 +710,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
             .get_component::<crate::model::Player>(&player_oid)
             .is_some_and(|p| p.jailed)
     {
-        items::send_item_message(world, client_id, "You cannot drop items in Jail.");
+        crate::game_loop::helpers::send_message(world, client_id, "You cannot drop items in Jail.");
         return;
     }
     // `player.getPrivateStoreType() != PrivateStoreType.NONE` — a shop owner
@@ -468,21 +719,30 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
         .objects
         .get_component::<crate::model::Player>(&player_oid)
         .is_some_and(|p| p.store_type != 0)
+        || crate::game_loop::helpers::is_processing_transaction(world, player_oid)
     {
         send_to_client(world, client_id, server_packets::system_message_with( server_packets::sm_ids::WHILE_OPERATING_A_PRIVATE_STORE_OR_WORKSHOP_YOU_CANNOT_DISCARD_DESTROY_OR_TRADE_AN_ITEM, &[], ));
         return;
     }
     // `player.isFishing()` — "You cannot do that while fishing."
-    if world
-        .objects
-        .get_component::<crate::model::components::player::FishingSession>(&player_oid)
-        .is_some_and(|f| f.is_fishing)
-    {
+    if crate::game_loop::activities::fishing::is_fishing(world, player_oid) {
         send_to_client(
             world,
             client_id,
             server_packets::system_message_with(
                 server_packets::sm_ids::YOU_CANNOT_DO_THAT_WHILE_FISHING_2,
+                &[],
+            ),
+        );
+        return;
+    }
+    // "Cannot discard item that the skill is consuming."
+    if casting_consumes_item(world, player_oid, item_id, true) {
+        send_to_client(
+            world,
+            client_id,
+            server_packets::system_message_with(
+                server_packets::sm_ids::THAT_ITEM_CANNOT_BE_DISCARDED,
                 &[],
             ),
         );
@@ -496,12 +756,9 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     {
         return;
     }
-    // `player.hasItemRequest()` — an enchant window is open, so the inventory
+    // `player.hasItemRequest()` — an item window is open, so the inventory
     // is pinned until it resolves.
-    if world
-        .objects
-        .has_component::<crate::model::components::commerce::EnchantRequest>(&player_oid)
-    {
+    if crate::game_loop::helpers::has_item_request(world, player_oid) {
         send_to_client(world, client_id, server_packets::system_message_with( server_packets::sm_ids::YOU_CANNOT_DESTROY_OR_CRYSTALLIZE_ITEMS_WHILE_ENCHANTING_ATTRIBUTES, &[], ));
         return;
     }
@@ -509,8 +766,8 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     // wider quest gate than the `isQuestItem()` flag above: it catches the
     // quest-typed items whose template never sets that flag.
     //
-    // **Its exemption is `can_drop_all` alone.** Java writes
-    // `&& !player.canOverrideCond(DROP_ALL_ITEMS)` here, with no
+    // **Its exemption is `is_gm` alone.** Java writes
+    // `&& !player.isGM()` here, with no
     // `GM_TRADE_RESTRICTED_ITEMS`, unlike the two gates above which require
     // both. So on this dist's `False` a GM clears this gate and is still
     // stopped by the `isQuestItem()` one. Ported as written; the port
@@ -520,7 +777,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
         .item_data
         .get(item_id)
         .is_some_and(|t| t.type2 == TYPE2_QUEST)
-        && !can_drop_all
+        && !is_gm
     {
         send_to_client(
             world,
@@ -550,6 +807,12 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
         );
         return;
     }
+    // `!player.getInventory().canManipulateWithItemId(item.getId())` — an
+    // event's inventory block (CtF flag carriers) pins everything but adena.
+    if !inventory::can_manipulate(world, player_oid, item_id) {
+        crate::game_loop::helpers::send_message(world, client_id, "You cannot use this item.");
+        return;
+    }
     // "Do not drop items when casting known skills to avoid exploits." Java
     // walks the player's `SkillCaster`s and refuses if any of them is a skill
     // the character actually knows, then repeats the test for the *queued*
@@ -572,7 +835,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
             Some(name) => format!("You cannot drop an item while casting {name}."),
             None => "You cannot drop an item while casting.".to_string(),
         };
-        items::send_item_message(world, client_id, &text);
+        crate::game_loop::helpers::send_message(world, client_id, &text);
         return;
     }
     let count = pkt.count;
@@ -604,6 +867,40 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
         player_oid,
         DropSource::Player,
     );
+    // A million adena or more on the ground is announced to the GMs.
+    if item_id == crate::data::item_data::ADENA_ID && count >= 1_000_000 {
+        let name = crate::game_loop::helpers::player_name_or_empty(world, player_oid);
+        let msg = format!(
+            "Character ({name}) has dropped ({count})adena at ({},{},{})",
+            pkt.x, pkt.y, pkt.z
+        );
+        tracing::warn!("{msg}");
+        crate::game_loop::admin::reload::broadcast_message_to_gms(world, &msg);
+    }
+}
+
+/// `player.isCastingNow(s -> s.getSkill().getItemConsumeId() == itemId [&&
+/// item.defaultAction == SKILL_REDUCE_ON_SKILL_SUCCESS])`: the item an
+/// in-flight cast is going to consume. `reduce_on_success_only` is the drop
+/// handler's narrower test.
+pub(crate) fn casting_consumes_item(
+    world: &World,
+    player_oid: i32,
+    item_id: i32,
+    reduce_on_success_only: bool,
+) -> bool {
+    if reduce_on_success_only
+        && !world.data.item_data.get(item_id).is_some_and(|t| {
+            t.default_action == crate::data::item_data::kinds::ActionType::SkillReduceOnSkillSuccess
+        })
+    {
+        return false;
+    }
+    world
+        .objects
+        .get_component::<crate::model::components::combat::Casting>(&player_oid)
+        .and_then(|c| world.data.skill_data.get(c.0.skill_id, c.0.skill_level))
+        .is_some_and(|sk| sk.item_consume_id == item_id)
 }
 
 /// `ItemsOnGroundManager.load()`'s world half: put every persisted row back on
@@ -626,7 +923,7 @@ pub(crate) fn restore_from_db(world: &mut World, rows: &[crate::db::GroundItemRo
         if world.data.item_data.get(row.item_id).is_none() {
             continue;
         }
-        let region = region_of(row.x, row.y);
+        let region = region_of(row.x, row.y, row.z);
         world
             .ground_item_regions
             .entry(region)
@@ -645,6 +942,8 @@ pub(crate) fn restore_from_db(world: &mut World, rows: &[crate::db::GroundItemRo
                     // frees a reserved drop for anyone. Ported as written.
                     owner_id: 0,
                     owner_until_tick: 0,
+                    protect_owner: 0,
+                    protect_until_tick: 0,
                     drop_time_ms: row.drop_time_ms,
                 },
                 Position {

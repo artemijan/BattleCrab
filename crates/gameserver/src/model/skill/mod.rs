@@ -55,6 +55,18 @@ pub struct Skill {
     /// proportional to the *excess* damage (`Attackable.calculateOverhitExp`).
     /// 59 learnable skills carry it (Triple Slash, Power Strike, Sonic Storm…).
     pub over_hit: bool,
+    /// Essence `<lightSoulMaxConsume>` / `<shadowSoulMaxConsume>`
+    /// (`getMaxLight/ShadowSoulConsumeCount`): the souls of each type a cast
+    /// spends, and the caps `PhysicalSoulDamage`/`MagicalSoulDamage`/
+    /// `SoulBlow` put on their soul boost. Essence dropped
+    /// `soulMaxConsumeCount`; no E skill sets either new key, though 35
+    /// still carry the dead old one.
+    pub light_soul_max_consume: i32,
+    pub shadow_soul_max_consume: i32,
+    /// Java `<chargeConsume>` at skill level (`getChargeConsumeCount`): the
+    /// charges a cast spends. `EnergyDamage` reads its own effect-level
+    /// `<chargeConsume>` instead.
+    pub charge_consume_count: i32,
     /// Java `<abnormalVisualEffect>` as resolved client ids — what the client
     /// draws on anyone carrying this skill's abnormal. Cosmetic only.
     pub abnormal_visuals: Vec<i16>,
@@ -92,6 +104,10 @@ pub struct Skill {
     /// `Formulas.calcMagicSuccess` when `CalculateMagicSuccessBySkillMagicLevel`
     /// is on (the dist default), used by the Spoil landing roll.
     pub magic_level: i32,
+    /// Java `magicCriticalRate` (default 0) — `calcCrit`'s `baseRate` for a
+    /// magic skill, a percentage on the caster's `MAGIC_CRITICAL_RATE`
+    /// (`× (rate / 100 + 1)`). The dist sets 5 or −5 on most magic skills.
+    pub magic_critical_rate: f64,
     /// Java `activateRate` (default -1) — a debuff's base landing rate before the
     /// level/resist math in `Formulas.calcEffectSuccess`. `-1` means the effect
     /// always lands (no resist roll). Feeds `formulas::land_rate::calc_effect_land_rate`.
@@ -174,6 +190,9 @@ pub struct Skill {
     /// Java `Skill.isDebuff()` (`<isDebuff>`, default false). A debuff can't be
     /// self-dispelled via alt+click even when `can_be_dispelled` is set.
     pub is_debuff: bool,
+    /// Java `<isTriggeredSkill>` (default false): the `TRIGGER` buff type,
+    /// which wins over `isDebuff` in [`Skill::is_debuff_type`].
+    pub is_triggered_skill: bool,
     /// Java `Skill.isExcludedFromCheck()` (`<excludedFromCheck>`, default
     /// false) — the first arm of `SkillTreeData.isSkillAllowed`: a skill
     /// flagged here is legitimate no matter which tree does or does not list
@@ -193,12 +212,25 @@ pub struct Skill {
     /// buff survives its holder's death (`EffectList
     /// .stopAllEffectsExceptThoseThatLastThroughDeath`).
     ///
-    /// Java's getter is `_stayAfterDeath || _irreplacableBuff ||
+    /// Java's getter is `_stayAfterDeath || _irreplaceableBuff ||
     /// _isNecessaryToggle` — **one getter over three tags** — and all three are
-    /// folded into this field at parse (G34 S3). `<irreplacableBuff>` alone is
+    /// folded into this field at parse (G34 S3). `<irreplaceableBuff>` alone is
     /// on 30 learnable skills, so reading only `<stayAfterDeath>` stripped the
     /// clan/pledge and noblesse buffs on every death.
     pub stay_after_death: bool,
+    /// `<irreplaceableBuff>` on its own (it is also folded into
+    /// `stay_after_death`): a buff that cannot be stolen or cancelled away.
+    pub irreplaceable_buff: bool,
+    /// Java `Skill.getSubordinationAbnormalType()` (`"NONE"` when unset): two
+    /// skills sharing one stack with each other unless the same caster cast both.
+    pub subordination_abnormal_type: String,
+    /// Java `Skill.isAbnormalInstant()` (`<abnormalInstant>`, herbs): landing
+    /// over a lower buff hides it instead of removing it.
+    pub abnormal_instant: bool,
+    /// Java `Skill.canCastWhileDisabled()` (`<canCastWhileDisabled>`, default
+    /// false) — `isSkillDisabled` skips its `isAllSkillsDisabled()` leg for
+    /// such a skill, so a stun does not stop it.
+    pub can_cast_while_disabled: bool,
     /// Java `Skill.isRemovedOnDamage()` (`<removedOnDamage>`, default false) —
     /// the buff drops the moment its holder takes damage
     /// (`CreatureStatus.reduceHp` → `EffectList.stopEffectsOnDamage`). This is
@@ -207,16 +239,30 @@ pub struct Skill {
     /// `FORCE_MEDITATION` and a few transforms. Without it a slept player stays
     /// action-blocked while the mob beats on them.
     pub removed_on_damage: bool,
+    /// `<blockActionUseSkill>`: the skill cannot be used from the action bar
+    /// (`RequestMagicSkillUse` answers ActionFailed).
+    pub block_action_use_skill: bool,
     pub effects: Vec<SkillEffect>,
     /// Java `SkillOperateType.isSelfContinuous()` — true for `A3` alone.
     /// Read only by [`active_buff::ActiveBuff::displayed`]; the effects themselves behave
     /// exactly like any other active skill's.
     pub self_continuous: bool,
-    /// Java `SkillOperateType.isNotBroadcastable()`, for the `AU` and `TG`
-    /// toggles: switching one on sends no `MagicSkillUse`. Java's predicate
-    /// names `T`, `A5` and `A6` as well; a plain `T` toggle keeps its
-    /// `MagicSkillUse` here (see `cast::request`), and this stays false for it.
+    /// Java `SkillOperateType.isSynergy()` — true for `A6` alone: the party
+    /// synergy an aura pulses, which also lands on the aura's own holder.
+    pub synergy: bool,
+    /// Java `SkillOperateType.isNotBroadcastable()` — `T`, `TG`, `AU`, `A5`
+    /// and `A6`: the cast sends no `MagicSkillUse` (nor `MagicSkillLaunched`).
     pub not_broadcastable: bool,
+    /// Java `SkillOperateType.isAura()` — `A5`, `A6` and `AU`. Its buffs land
+    /// without the "You feel the effect" message.
+    pub aura: bool,
+    /// Java `Skill.isHidingMessages()` — the `isHidingMessages` tag, or an
+    /// operate type that hides them (`P`, `A5`, `A6`, `TG`): no start or
+    /// finish system message for its buffs.
+    pub hiding_messages: bool,
+    /// Java `set.getBoolean("deleteAbnormalOnLeave", false)` — the buff is not
+    /// stored at logout.
+    pub delete_abnormal_on_leave: bool,
     /// Java `Skill.isNecessaryToggle()` — a toggle that recasting does not
     /// switch off; only a sibling in its toggle group replaces it.
     pub necessary_toggle: bool,
@@ -239,6 +285,9 @@ pub struct Skill {
     /// `SkillChannelizer` tick to each swept target while a `CA1` cast runs
     /// (Volcano's `MagicalAttack power=500`), never at cast finish.
     pub channeling_effects: Vec<SkillEffect>,
+    /// Java `EffectScope.START` (`<startEffects>`) — applied as the cast
+    /// starts, after the consumes (`SkillCaster.startCasting`).
+    pub start_effects: Vec<SkillEffect>,
     /// Java `EffectScope.END` (`<endEffects>`) — applied when the buff comes
     /// **off**, as the last thing `EffectList` does on removal. Anchor (1170)
     /// is the learnable carrier: its first stage holds the body rigid, and the
@@ -296,6 +345,25 @@ pub struct Skill {
     pub conditions: Vec<SkillCondition>,
     pub target_conditions: Vec<SkillCondition>,
     pub passive_conditions: Vec<SkillCondition>,
+}
+
+/// Essence `SoulType`: a player's two soul pools. Every soul param
+/// defaults to `LIGHT`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub enum SoulType {
+    #[default]
+    Light,
+    Shadow,
+}
+
+impl SoulType {
+    /// `params.getEnum("type", SoulType.class, SoulType.LIGHT)`.
+    pub fn from_xml(raw: Option<&str>) -> Self {
+        match raw {
+            Some("SHADOW") => Self::Shadow,
+            _ => Self::Light,
+        }
+    }
 }
 
 /// Java `BasicProperty` — the "mesmerizing debuff" family a skill belongs to.
@@ -413,6 +481,10 @@ impl Default for Skill {
             is_continuous: false,
             target_type: TargetType::Self_,
             over_hit: false,
+            light_soul_max_consume: 0,
+            shadow_soul_max_consume: 0,
+            is_triggered_skill: false,
+            charge_consume_count: 0,
             abnormal_visuals: Vec::new(),
             toggle_group_id: 0,
             affect_scope: AffectScope::Single,
@@ -422,6 +494,7 @@ impl Default for Skill {
             fan_range: [0; 4],
             magic_type: 0,
             magic_level: 0,
+            magic_critical_rate: 0.0,
             // Java's "no declared rate", which several gates test for
             // explicitly (a skill with -1 always lands and is never reflected).
             activate_rate: -1,
@@ -452,16 +525,26 @@ impl Default for Skill {
             excluded_from_check: false,
             shared_with_summon: true,
             stay_after_death: false,
+            irreplaceable_buff: false,
+            subordination_abnormal_type: "NONE".to_owned(),
+            abnormal_instant: false,
+            can_cast_while_disabled: false,
             removed_on_damage: false,
+            block_action_use_skill: false,
             effects: Vec::new(),
             self_continuous: false,
+            synergy: false,
             not_broadcastable: false,
+            aura: false,
+            hiding_messages: false,
+            delete_abnormal_on_leave: false,
             necessary_toggle: false,
             fly: None,
             self_effects: Vec::new(),
             pve_effects: Vec::new(),
             pvp_effects: Vec::new(),
             channeling_effects: Vec::new(),
+            start_effects: Vec::new(),
             end_effects: Vec::new(),
             mp_per_channeling: 0,
             channeling_skill_id: 0,
@@ -492,6 +575,37 @@ pub enum BuffSlot {
 }
 
 impl Skill {
+    /// `Skill.isMultiHit`: more than one general-scope damage effect
+    /// (`PHYSICAL_ATTACK`, `PHYSICAL_ATTACK_HP_LINK`, `MAGICAL_ATTACK`,
+    /// `HP_DRAIN` or `DEATH_LINK` effect types). A single effect that repeats
+    /// does not count — Java counts effect objects.
+    pub fn is_multi_hit(&self) -> bool {
+        use effects::SkillEffect as E;
+        self.effects
+            .iter()
+            .filter(|e| {
+                matches!(
+                    e,
+                    E::DeathLink { .. }
+                        | E::EnergyDamage { .. }
+                        | E::HpDrain { .. }
+                        | E::MagicalDamage { .. }
+                        | E::MagicalDamageMp { .. }
+                        | E::MagicalSoulDamage { .. }
+                        | E::MagicalDamageByAbnormalSlot { .. }
+                        | E::MagicalDamageByAbnormal { .. }
+                        | E::MagicalDamageRange { .. }
+                        | E::PhysicalDamage { .. }
+                        | E::PhysicalDamageByTargets { .. }
+                        | E::PhysicalSoulDamage { .. }
+                        | E::PhysicalDamageHpLink { .. }
+                        | E::Blow { .. }
+                )
+            })
+            .count()
+            > 1
+    }
+
     /// Java `Skill.isBad()`: `effectPoint < 0` (aggro/debuff/damage skills).
     pub fn is_bad(&self) -> bool {
         self.effect_point < 0
@@ -521,9 +635,34 @@ impl Skill {
         self.magic_type == 2
     }
 
+    /// Java `Skill.hasEffectType(EffectType.TELEPORT)`: one of the teleporting
+    /// effect handlers.
+    pub fn has_teleport_effect(&self) -> bool {
+        self.effects.iter().any(|e| {
+            matches!(
+                e,
+                SkillEffect::Teleport { .. }
+                    | SkillEffect::TeleportToSummon { .. }
+                    | SkillEffect::Escape { .. }
+                    | SkillEffect::TeleportToTarget
+            )
+        })
+    }
+
     /// Java `Skill.isDance()` — `isMagic == 3`, the dance/song pool.
     pub fn is_dance(&self) -> bool {
         self.magic_type == 3
+    }
+
+    /// Java `getBuffType() == SkillBuffType.DEBUFF` — what
+    /// `EffectList.getDebuffCount` counts. `_buffType` tests trigger, toggle
+    /// and dance before `isDebuff`, so a debuff of one of those kinds is not
+    /// counted.
+    pub fn is_debuff_type(&self) -> bool {
+        self.is_debuff
+            && !self.is_triggered_skill
+            && self.operate_type != OperateType::Toggle
+            && !self.is_dance()
     }
 
     /// Java `Skill.getBuffType()` collapsed to the [`BuffSlot`] pools: a
@@ -571,16 +710,7 @@ impl Skill {
     /// `DeleteTopAgro` has no port variant: its sole carrier is Mischief
     /// (10526), an off-chronicle skill no class learns.
     pub fn has_hate_effect(&self) -> bool {
-        [
-            &self.effects,
-            &self.self_effects,
-            &self.pve_effects,
-            &self.pvp_effects,
-            &self.channeling_effects,
-        ]
-        .into_iter()
-        .flatten()
-        .any(|e| {
+        self.has_effect(|e| {
             matches!(
                 e,
                 SkillEffect::DeleteHate { .. } | SkillEffect::DeleteHateOfMe { .. }
@@ -588,59 +718,191 @@ impl Skill {
         })
     }
 
+    /// Java `hasEffectType`'s scan: any effect in any scope.
+    pub fn has_effect(&self, f: impl Fn(&SkillEffect) -> bool) -> bool {
+        [
+            &self.effects,
+            &self.start_effects,
+            &self.self_effects,
+            &self.pve_effects,
+            &self.pvp_effects,
+            &self.channeling_effects,
+            &self.end_effects,
+        ]
+        .into_iter()
+        .flatten()
+        .any(f)
+    }
+
+    /// `Skill.useSoulShot()`: `hasEffectType(PHYSICAL_ATTACK,
+    /// PHYSICAL_ATTACK_HP_LINK)`.
+    pub fn use_soul_shot(&self) -> bool {
+        self.has_effect(|e| {
+            matches!(
+                e,
+                SkillEffect::PhysicalDamage { .. }
+                    | SkillEffect::AdditionalPhysicalDamage { .. }
+                    | SkillEffect::Blow { .. }
+                    | SkillEffect::EnergyDamage { .. }
+                    | SkillEffect::PhysicalSoulDamage { .. }
+                    | SkillEffect::PhysicalDamageByTargets { .. }
+                    | SkillEffect::PhysicalDamageHpLink { .. }
+            )
+        })
+    }
+
+    /// `Skill.useSpiritShot()`: `isMagic == 1`.
+    pub fn use_spirit_shot(&self) -> bool {
+        self.magic_type == 1
+    }
+
+    /// `hasEffectType(PHYSICAL_ATTACK, MAGICAL_ATTACK)`: the damage effects
+    /// (`AdditionalPhysicalDamage` inherits `PhysicalDamage`'s type).
+    pub fn has_attack_effect(&self) -> bool {
+        self.has_effect(|e| {
+            matches!(
+                e,
+                SkillEffect::PhysicalDamage { .. }
+                    | SkillEffect::AdditionalPhysicalDamage { .. }
+                    | SkillEffect::Blow { .. }
+                    | SkillEffect::EnergyDamage { .. }
+                    | SkillEffect::PhysicalSoulDamage { .. }
+                    | SkillEffect::MagicalDamage { .. }
+                    | SkillEffect::MagicalDamageByAbnormalSlot { .. }
+                    | SkillEffect::MagicalDamageByAbnormal { .. }
+                    | SkillEffect::PhysicalDamageByTargets { .. }
+                    | SkillEffect::MagicalDamageRange { .. }
+                    | SkillEffect::MagicalSoulDamage { .. }
+                    | SkillEffect::MagicalDamageMp { .. }
+            )
+        })
+    }
+
+    /// `hasEffectType(HEAL, CPHEAL, MANAHEAL_BY_LEVEL, MANAHEAL_PERCENT,
+    /// REBALANCE_HP)` — `HpCpHeal` reports `HEAL`. `CpHeal`,
+    /// `RebalanceHPSummon` and `TriggerHealPercentBySkill` have no port
+    /// variant.
+    pub fn has_heal_effect(&self) -> bool {
+        self.has_effect(|e| {
+            matches!(
+                e,
+                SkillEffect::Heal { .. }
+                    | SkillEffect::HpCpHeal { .. }
+                    | SkillEffect::HealPercent { .. }
+                    | SkillEffect::ManaHealByLevel { .. }
+                    | SkillEffect::ManaHealPercent { .. }
+                    | SkillEffect::RebalanceHp
+            )
+        })
+    }
+
+    /// `hasEffectType(NOBLESSE_BLESSING, CHARM_OF_LUCK, RELAXING)`.
+    /// `CharmOfLuck` has no port variant.
+    pub fn has_blessing_or_rest_effect(&self) -> bool {
+        self.has_effect(|e| {
+            matches!(
+                e,
+                SkillEffect::NoblesseBless
+                    | SkillEffect::Relax { .. }
+                    | SkillEffect::ChameleonRest { .. }
+            )
+        })
+    }
+
+    /// `getBuffType().isBuff() || isDance() || isToggle()`. Java's `_buffType`
+    /// tests trigger, toggle, dance and debuff in that order, and a healing
+    /// potion (`HP_RECOVER`) is `NONE`.
+    pub fn is_buff_dance_or_toggle_type(&self) -> bool {
+        if self.is_triggered_skill {
+            false
+        } else if self.operate_type == OperateType::Toggle || self.is_dance() {
+            true
+        } else {
+            !self.is_debuff && self.abnormal_type != "HP_RECOVER"
+        }
+    }
+
     /// OR of the [`effect_flag`] bits this skill's effects contribute — Java's
     /// `AbstractEffect.getEffectFlags()` summed over the effect list.
     pub fn effect_flags(&self) -> u32 {
-        self.effects.iter().fold(0, |acc, e| {
-            acc | match e {
-                // Java splits these into BLOCK_ACTIONS vs
-                // CONDITIONAL_BLOCK_ACTIONS, but `hasBlockActions()` ORs them,
-                // so a single bit is behaviourally identical here.
-                SkillEffect::BlockActions { .. } => effect_flag::BLOCK_ACTIONS,
-                // `KnockBack.getEffectFlags()`: `_knockDown ? BLOCK_ACTIONS : 0`.
-                SkillEffect::KnockBack {
-                    knock_down: true, ..
-                } => effect_flag::BLOCK_ACTIONS,
-                SkillEffect::Root => effect_flag::ROOTED,
-                SkillEffect::Mute => effect_flag::MUTED,
-                SkillEffect::PhysicalMute => effect_flag::PHYSICAL_MUTED,
-                SkillEffect::DebuffBlock => effect_flag::DEBUFF_BLOCK,
-                SkillEffect::BlockControl => effect_flag::BLOCK_CONTROL,
-                SkillEffect::Fear { .. } => effect_flag::FEAR,
-                SkillEffect::Confuse { .. } => effect_flag::CONFUSED,
-                SkillEffect::BlockMove | SkillEffect::ImmobilePetBuff => effect_flag::IMMOBILIZED,
-                SkillEffect::Betray => effect_flag::BETRAYED,
-                SkillEffect::BlockChat => effect_flag::CHAT_BLOCK,
-                SkillEffect::ResurrectionSpecial { .. } => effect_flag::RESURRECTION_SPECIAL,
-                SkillEffect::SilentMove => effect_flag::SILENT_MOVE,
-                // `ChameleonRest.getEffectFlags()` returns SILENT_MOVE **and**
-                // RELAXING. The stealth half is what the skill is for — resting
-                // under it hides you from a monster's pre-emptive aggro — and
-                // it is the half with a consumer here; `RELAXING` is read in
-                // Java only by `Player.standUp`, which this port expresses
-                // through `sit_stand::stop_relaxing` instead.
-                SkillEffect::ChameleonRest { .. } => effect_flag::SILENT_MOVE,
-                SkillEffect::FakeDeath { .. } => effect_flag::FAKE_DEATH,
-                SkillEffect::NoblesseBless => effect_flag::NOBLESS_BLESSING,
-                // G34 S3 — flag-only effects: the whole mechanic is the bit,
-                // so `apply_skill_effects`' empty-effects guard keeps them
-                // alive via `has_state_flag` and nothing else is needed.
-                SkillEffect::BuffBlock => effect_flag::BUFF_BLOCK,
-                SkillEffect::PhysicalShieldAngleAll => effect_flag::PHYSICAL_SHIELD_ANGLE_ALL,
-                SkillEffect::Passive => effect_flag::PASSIVE,
-                SkillEffect::Untargetable => effect_flag::UNTARGETABLE,
-                SkillEffect::DisableTargeting => effect_flag::TARGETING_DISABLED,
-                SkillEffect::PhysicalAttackMute => effect_flag::PSYCHICAL_ATTACK_MUTED,
-                SkillEffect::BlockResurrection => effect_flag::BLOCK_RESURRECTION,
-                SkillEffect::BlockEscape => effect_flag::CANNOT_ESCAPE,
-                SkillEffect::AbnormalShield => effect_flag::ABNORMAL_SHIELD,
-                SkillEffect::DamageBlock { block_hp, block_mp } => {
-                    (if *block_hp { effect_flag::HP_BLOCK } else { 0 })
-                        | (if *block_mp { effect_flag::MP_BLOCK } else { 0 })
-                }
-                _ => 0,
+        self.effects
+            .iter()
+            .fold(0, |acc, e| acc | Self::effect_flag(e))
+    }
+
+    /// [`Self::effect_flags`] for the buff as it lands on a target. Essence's
+    /// `KnockBack.canStart` refuses a raid, so a knock-down adds no
+    /// `BLOCK_ACTIONS` there.
+    pub fn effect_flags_on(&self, target_is_raid: bool) -> u32 {
+        self.effects
+            .iter()
+            .filter(|e| {
+                !(target_is_raid
+                    && matches!(
+                        e,
+                        SkillEffect::KnockBack {
+                            knock_down: true,
+                            ..
+                        }
+                    ))
+            })
+            .fold(0, |acc, e| acc | Self::effect_flag(e))
+    }
+
+    /// One effect's `getEffectFlags()`.
+    fn effect_flag(e: &SkillEffect) -> u32 {
+        match e {
+            // Java splits these into BLOCK_ACTIONS vs
+            // CONDITIONAL_BLOCK_ACTIONS, but `hasBlockActions()` ORs them,
+            // so a single bit is behaviourally identical here.
+            SkillEffect::BlockActions { .. } => effect_flag::BLOCK_ACTIONS,
+            // `KnockBack.getEffectFlags()`: `_knockDown ? BLOCK_ACTIONS : 0`.
+            SkillEffect::KnockBack {
+                knock_down: true, ..
+            } => effect_flag::BLOCK_ACTIONS,
+            SkillEffect::Root => effect_flag::ROOTED,
+            SkillEffect::Mute => effect_flag::MUTED,
+            SkillEffect::PhysicalMute => effect_flag::PHYSICAL_MUTED,
+            SkillEffect::DebuffBlock => effect_flag::DEBUFF_BLOCK,
+            SkillEffect::BlockControl => effect_flag::BLOCK_CONTROL,
+            SkillEffect::Fear { .. } => effect_flag::FEAR,
+            SkillEffect::Confuse { .. } => effect_flag::CONFUSED,
+            SkillEffect::BlockMove | SkillEffect::ImmobilePetBuff => effect_flag::IMMOBILIZED,
+            SkillEffect::Betray => effect_flag::BETRAYED,
+            SkillEffect::BlockChat => effect_flag::CHAT_BLOCK,
+            SkillEffect::Disarm => effect_flag::DISARMED,
+            SkillEffect::Faceoff => effect_flag::FACEOFF,
+            SkillEffect::CheapShot => effect_flag::CHEAPSHOT,
+            SkillEffect::BlockRush => effect_flag::BLOCK_RUSH,
+            SkillEffect::ResurrectionSpecial { .. } => effect_flag::RESURRECTION_SPECIAL,
+            SkillEffect::SilentMove => effect_flag::SILENT_MOVE,
+            // `ChameleonRest.getEffectFlags()` returns SILENT_MOVE **and**
+            // RELAXING. The stealth half is what the skill is for — resting
+            // under it hides you from a monster's pre-emptive aggro — and
+            // it is the half with a consumer here; `RELAXING` is read in
+            // Java only by `Player.standUp`, which this port expresses
+            // through `sit_stand::stop_relaxing` instead.
+            SkillEffect::ChameleonRest { .. } => effect_flag::SILENT_MOVE,
+            SkillEffect::FakeDeath { .. } => effect_flag::FAKE_DEATH,
+            SkillEffect::NoblesseBless => effect_flag::NOBLESS_BLESSING,
+            // G34 S3 — flag-only effects: the whole mechanic is the bit,
+            // so `apply_skill_effects`' empty-effects guard keeps them
+            // alive via `has_state_flag` and nothing else is needed.
+            SkillEffect::BuffBlock => effect_flag::BUFF_BLOCK,
+            SkillEffect::PhysicalShieldAngleAll => effect_flag::PHYSICAL_SHIELD_ANGLE_ALL,
+            SkillEffect::Passive => effect_flag::PASSIVE,
+            SkillEffect::Untargetable => effect_flag::UNTARGETABLE,
+            SkillEffect::DisableTargeting => effect_flag::TARGETING_DISABLED,
+            SkillEffect::PhysicalDamageMute => effect_flag::PSYCHICAL_ATTACK_MUTED,
+            SkillEffect::BlockResurrection => effect_flag::BLOCK_RESURRECTION,
+            SkillEffect::BlockEscape => effect_flag::CANNOT_ESCAPE,
+            SkillEffect::AbnormalShield { .. } => effect_flag::ABNORMAL_SHIELD,
+            SkillEffect::DamageBlock { block_hp, block_mp } => {
+                (if *block_hp { effect_flag::HP_BLOCK } else { 0 })
+                    | (if *block_mp { effect_flag::MP_BLOCK } else { 0 })
             }
-        })
+            _ => 0,
+        }
     }
 
     /// The abnormal types this skill blocks while active — Java
@@ -666,6 +928,7 @@ impl Skill {
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         };
         self.effects
             .iter()

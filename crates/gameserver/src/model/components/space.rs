@@ -35,6 +35,20 @@ pub struct InstanceId(pub i32);
 #[derive(Component, Debug, Clone, Copy)]
 pub struct InstanceDoorOpen(pub bool);
 
+/// The template spawn line an instance NPC came from (its template, and group
+/// and NPC index into that template's `groups`), for its `respawnTime` respawn
+/// back into the same instance. The template is the instance's own unless a
+/// script spawned another template's group into it (Java
+/// `SpawnGroup.spawnAll(instance)`). `spawn_id` is the line's Java `Spawn`
+/// object: a respawn keeps it, a fresh `spawnGroup` makes a new one.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct InstanceSpawn {
+    pub template_id: i32,
+    pub group_idx: usize,
+    pub npc_idx: usize,
+    pub spawn_id: u64,
+}
+
 /// The world-region cell this object is registered in (Java
 /// `WorldObject._worldRegion`). Kept in sync with `Position` by the
 /// visibility/movement systems (Java `updateWorldRegion`/`switchRegion`) —
@@ -42,7 +56,7 @@ pub struct InstanceDoorOpen(pub bool);
 /// coordinates. Separate from `Position` because it changes on a different
 /// cadence (cell crossings) and has different readers (visibility, not math).
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RegionCell(pub (i32, i32));
+pub struct RegionCell(pub crate::world::Region);
 
 /// Java `Creature._seenCreatures` — the fire-once set behind
 /// `addCreatureSeeId`: creature object ids this watcher NPC has already
@@ -50,6 +64,12 @@ pub struct RegionCell(pub (i32, i32));
 /// entity) starts blank, like Java.
 #[derive(Component, Debug, Default)]
 pub struct SeenCreatures(pub rustc_hash::FxHashSet<i32>);
+
+/// The script-listened zones (`addEnterZoneId` / `addExitZoneId`) a player is
+/// listed in — their slice of Java's `ZoneType._characterList`, so the
+/// enter/exit notifications fire on edges only.
+#[derive(Component, Debug, Default)]
+pub struct ScriptZones(pub Vec<i32>);
 
 /// Collision cylinder (template `collision_radius`/`collision_height`) —
 /// reach/range gates and packet fields.
@@ -87,6 +107,23 @@ pub struct ClientPos {
     pub heading: i32,
 }
 
+/// `Player._lastServerPosition`: the last spot the server trusts the player
+/// stood at (set on teleport, keyboard steering and a door-free
+/// `ValidatePosition`). Absent is Java's `null`.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct LastServerPos {
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+}
+
+/// `Creature._cursorKeyMovement`: the player is steering with the keyboard
+/// (`MoveToward`, or `MoveToLocation` mode 0). `ValidatePosition` then adopts
+/// the client's position outright and rebroadcasts it. Cleared by a mouse
+/// click (`MoveToLocation` mode 1).
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct CursorKeyMovement;
+
 /// `AbstractAI.isFollowing()` — an attack-follow toward `target_object_id` is
 /// registered (Java: the actor sits in `CreatureFollowTaskManager`'s
 /// `ATTACK_FOLLOW_CREATURES` map, put there by `startFollow`, taken out by
@@ -105,6 +142,16 @@ pub struct ClientPos {
 pub struct Following {
     pub target_object_id: i32,
     pub offset: i32,
+}
+
+/// An NPC in `CreatureFollowTaskManager`'s normal-follow map
+/// (`getAI().startFollow(target)` with no range). `seq` keys the 1 s
+/// [`ScheduledTask::NpcFollow`](crate::scheduler::ScheduledTask) chain, so a
+/// stopped or restarted follow leaves the old chain inert.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NpcFollow {
+    pub target_object_id: i32,
+    pub seq: u64,
 }
 
 /// The 2 s `notifyActionArrivedRevalidate` fired for a running follow: the
@@ -162,16 +209,42 @@ pub struct ZoneFlags {
     /// the transition — a `SiegeZone` is only a combat zone while active, which
     /// the plain zone mask (membership only) can't express.
     pub in_active_siege: bool,
-    /// Whether the last `ExAutoFishAvailable` we sent was YES — so the fishing
-    /// availability packet only fires on a real transition (G32). FishingZone
-    /// has no membership bit, so this can't ride the plain mask either.
-    pub fishing_available: bool,
+    /// Java `isInsideZone(ZoneId.FISHING)` as of the last revalidate — the
+    /// edge `FishingZone.onEnter`/`onExit` fire on. FishingZone has no
+    /// membership bit, so this can't ride the plain mask.
+    pub fishing_zone: bool,
     /// Which TvT headquarters peace zone the player was last inside — `1` blue
     /// (`colosseum_peace1`), `2` red (`colosseum_peace2`), `0` neither. The
     /// event's `onEnterZone`/`onExitZone` hooks are edge-triggered off this;
     /// the zone mask is per *kind*, so a named-zone transition needs its own
     /// field.
     pub tvt_hq_zone: u8,
+    /// The Sayune zone (index into `ZoneData::zones`) the player is listed in
+    /// — Java's `SayuneZone._characterList` membership, edge-triggering its
+    /// `onEnter`/`onExit`.
+    pub sayune_zone: Option<usize>,
+    /// Java `isInsideZone(ZoneId.SAYUNE)`. Set by `SayuneZone.onEnter` only
+    /// for a player who qualified on entry, so it is not the geometry.
+    pub sayune: bool,
+    /// Java `isInsideZone(ZoneId.TIMED_HUNTING)`, edge-triggering
+    /// `TimedHuntingZone.onEnter`/`onExit`.
+    pub timed_hunting: bool,
+    /// Java `isInsideZone(ZoneId.PRISON)`, edge-triggering
+    /// `PrisonZone.onEnter`/`onExit`.
+    pub prison: bool,
+    /// Listed in a `NoPvPZone` (its `_characterList`), edge-triggering
+    /// `NoPvPZone.onEnter`/`onExit`.
+    pub no_pvp_zone: bool,
+    /// Java `isInsideZone(ZoneId.NO_PVP)`. Not the membership: `onEnter`
+    /// skips a siege participant under `PeaceZoneMode` 1, and mode 2 never
+    /// sets it.
+    pub no_pvp: bool,
+    /// The olympiad stadium's own `setInsideZone(PVP, …)` count
+    /// (`updateZoneStatusForCharactersInside`): one while its battle runs.
+    pub olympiad_pvp: u8,
+    /// The `OlympiadStadiumZone` (zone id) the player is listed in,
+    /// edge-triggering its `onEnter`/`onExit`.
+    pub olympiad_stadium_zone: Option<i32>,
 }
 
 impl Default for ZoneFlags {
@@ -184,7 +257,15 @@ impl Default for ZoneFlags {
             last_compass: 0,
             in_active_siege: false,
             tvt_hq_zone: 0,
-            fishing_available: false,
+            fishing_zone: false,
+            sayune_zone: None,
+            sayune: false,
+            timed_hunting: false,
+            prison: false,
+            no_pvp_zone: false,
+            no_pvp: false,
+            olympiad_pvp: 0,
+            olympiad_stadium_zone: None,
         }
     }
 }
@@ -232,8 +313,8 @@ pub struct FallingDamage {
 }
 
 /// Java `Player._movieHolder` — a client cinematic is playing for this
-/// player. On this dist the only route in is the GM's `//playmovie` (no
-/// quest or boss script calls `playMovie`). Present from `ExStartScenePlayer`
+/// player, started by the GM's `//playmovie` or a script's `playMovie`.
+/// Present from `ExStartScenePlayer`
 /// until the client's own `EndScenePlayer` notice, or until a
 /// `RequestExEscapeScene` vote when the movie is escapable; a second
 /// `playMovie` while one is running is refused, as in Java.
@@ -261,4 +342,15 @@ pub struct DebugDraw {
     pub move_anchor: (i32, i32, i32),
     pub last_dest: Option<(i32, i32, i32)>,
     pub last_path: Option<Vec<(i32, i32, i32)>>,
+}
+
+/// Java `SayuneRequest` — a Sayune flight in progress, present from the jump
+/// button until the path runs out.
+#[derive(Component, Debug, Clone)]
+pub struct SayuneRequest {
+    pub map_id: i32,
+    /// `_isSelecting` — the player stands on a junction choosing a branch.
+    pub selecting: bool,
+    /// `_possibleEntries`.
+    pub possible: std::collections::VecDeque<crate::data::sayune_data::SayuneEntry>,
 }

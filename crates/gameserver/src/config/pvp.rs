@@ -27,11 +27,11 @@ pub struct PvpConfig {
     /// `PvPVsPvPTime` (ms) — the shorter flag when the target is already a PK
     /// or flagged (`checkIfPvP`).
     pub pvp_pvp_time_ms: i32,
-    /// `MaxReputation` — the ceiling `Player.setReputation` clamps to. **0 on
-    /// this dist**, which is why reputation can never go positive here.
+    /// `MaxReputation` — the ceiling `Player.setReputation` clamps to (**0**
+    /// here: reputation never goes positive).
     pub max_reputation: i32,
-    /// `ReputationIncrease` — what killing a PK within ±10 levels pays back.
-    /// **0 on this dist**, so the reward is currently nothing.
+    /// `ReputationIncrease` — what killing a PK within ±10 levels pays back
+    /// (0).
     pub reputation_increase: i32,
     /// `CanGMDropEquipment` (Java `KARMA_DROP_GM`) — whether a GM's corpse
     /// drops like anyone else's. False here, so a GM never drops.
@@ -43,6 +43,13 @@ pub struct PvpConfig {
     pub antifeed_disconnected_as_dualbox: bool,
     /// `AntiFeedInterval` (ms).
     pub antifeed_interval_ms: i32,
+    /// `FlagPlayerOnRaidAttack` — hitting a raid boss flags the attacker.
+    pub flag_player_on_raid_attack: bool,
+    /// `FlagPlayerOnChampionAttack` — likewise for a champion.
+    pub flag_player_on_champion_attack: bool,
+    /// `FlagPlayerOnSummonPetRaidChampionAttack` — a servitor's or pet's
+    /// offensive skill flags its owner too.
+    pub flag_player_on_summon_pet_raid_champion_attack: bool,
 }
 
 impl Default for PvpConfig {
@@ -59,6 +66,9 @@ impl Default for PvpConfig {
             antifeed_dualbox: true,
             antifeed_disconnected_as_dualbox: true,
             antifeed_interval_ms: 120,
+            flag_player_on_raid_attack: false,
+            flag_player_on_champion_attack: false,
+            flag_player_on_summon_pet_raid_champion_attack: false,
         }
     }
 }
@@ -80,6 +90,16 @@ impl PvpConfig {
                 d.antifeed_disconnected_as_dualbox,
             ),
             antifeed_interval_ms: p.get_int("AntiFeedInterval", d.antifeed_interval_ms),
+            flag_player_on_raid_attack: p
+                .get_bool("FlagPlayerOnRaidAttack", d.flag_player_on_raid_attack),
+            flag_player_on_champion_attack: p.get_bool(
+                "FlagPlayerOnChampionAttack",
+                d.flag_player_on_champion_attack,
+            ),
+            flag_player_on_summon_pet_raid_champion_attack: p.get_bool(
+                "FlagPlayerOnSummonPetRaidChampionAttack",
+                d.flag_player_on_summon_pet_raid_champion_attack,
+            ),
         }
     }
 
@@ -105,7 +125,7 @@ mod tests {
         let loaded = PvpConfig::load_from(crate::data::DIST_GAME);
         assert_eq!(loaded, PvpConfig::default());
         // The two that decide observable behaviour today.
-        assert_eq!(loaded.max_reputation, 0, "reputation cannot go positive");
+        assert_eq!(loaded.max_reputation, 0, "reputation never goes positive");
         assert!(
             !loaded.antifeed_enable,
             "the anti-feed manager is inert here"

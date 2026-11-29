@@ -5,9 +5,15 @@
 //! (`//grandboss_skip|respawn|minions|abort`) drive the grand-boss AI, which is
 //! unported (G21) — in this dist Java's `antharasAi()`/`baiumAi()` return null,
 //! so those buttons throw an NPE the dispatcher catches; that outcome is
-//! reproduced here until the AI lands.
+//! reproduced here, in Java's helpful-NPE wording.
+//!
+//! A boss with no `grandboss_data` row NPEs too: `manageHtml` formats
+//! `getStatSet(id).getLong("respawn_time")` before choosing whether to show
+//! it, so even an "alive" boss without a row gets the exception and no page.
+//! The nest zone is `getZoneById(id, NoRestartZone.class)` — a missing zone,
+//! or one of another type, reads "Zone not found!".
 
-use super::send_message;
+use super::send_sys_message;
 use crate::world::World;
 
 // Boss NPC ids (Java `AdminGrandBoss` constants).
@@ -27,21 +33,21 @@ const PANEL_BOSSES: [i32; 6] = [ANTHARAS, VALAKAS, BAIUM, QUEENANT, ORFEN, CORE]
 
 /// `//grandboss` — no arg opens the boss list; `//grandboss <id>` shows one
 /// boss's status page (Java `AdminGrandBoss.admin_grandboss`).
-pub(super) fn admin_grandboss(world: &mut World, client_id: u32, args: &[&str]) {
+pub(super) fn admin_grandboss(world: &mut World, client_id: u32, full: &str, args: &[&str]) {
     match args.first() {
         None => super::menu::show_admin_html(world, client_id, "grandboss/grandboss.htm"),
         Some(id_str) => match id_str.parse::<i32>() {
-            Ok(id) => manage_html(world, client_id, id),
+            Ok(id) => manage_html(world, client_id, full, id),
             // Java `Integer.parseInt` throws → dispatcher catch (no page shown).
-            Err(_) => exec_exception_nfe(world, client_id, "admin_grandboss", args, id_str),
+            Err(_) => super::handler_nfe(world, client_id, full, id_str),
         },
     }
 }
 
 /// Java `AdminGrandBoss.manageHtml`: render one boss's status page.
-fn manage_html(world: &mut World, client_id: u32, boss_id: i32) {
+fn manage_html(world: &mut World, client_id: u32, full: &str, boss_id: i32) {
     if !PANEL_BOSSES.contains(&boss_id) {
-        send_message(world, client_id, "Wrong ID!");
+        send_sys_message(world, client_id, "Wrong ID!");
         return;
     }
 
@@ -51,11 +57,15 @@ fn manage_html(world: &mut World, client_id: u32, boss_id: i32) {
         .get(&boss_id)
         .map(|b| b.status)
         .unwrap_or(-1);
-    let respawn = world
-        .grand_bosses
-        .get(&boss_id)
-        .map(|b| b.respawn_time)
-        .unwrap_or(0);
+    let Some(respawn) = world.grand_bosses.get(&boss_id).map(|b| b.respawn_time) else {
+        super::handler_exception(
+            world,
+            client_id,
+            full,
+            "java.lang.NullPointerException: Cannot invoke \"org.l2jmobius.gameserver.util.StatSet.getLong(String)\" because \"info\" is null",
+        );
+        return;
+    };
 
     let html_patch = match boss_id {
         ANTHARAS => "grandboss/grandboss_antharas.htm",
@@ -113,10 +123,9 @@ fn manage_html(world: &mut World, client_id: u32, boss_id: i32) {
     // — only Antharas and Baium have a nest zone in Java's table, so every
     // other boss shows the fallback string, which is Java's behaviour and not a
     // gap.
-    let players_inside = match boss_zone_id(boss_id) {
-        Some(zone_id) => players_in_zone(world, zone_id).to_string(),
-        None => "Zone not found!".to_string(),
-    };
+    let players_inside = boss_zone_id(boss_id)
+        .and_then(|zone_id| players_in_zone(world, zone_id))
+        .map_or_else(|| "Zone not found!".to_string(), |n| n.to_string());
 
     let replacements = [
         ("bossStatus", text),
@@ -137,27 +146,23 @@ fn boss_zone_id(boss_id: i32) -> Option<i32> {
     }
 }
 
-/// `ZoneManager.getZoneById(id).getPlayersInside().size()` — the port has no
-/// per-zone occupancy list, so the players are tested against the zone's
-/// territory instead. Same answer, since Java's list is maintained by exactly
-/// these enter/exit tests.
-fn players_in_zone(world: &World, zone_id: i32) -> usize {
-    let Some(zone) = world.data.zone_data.zones.iter().find(|z| z.id == zone_id) else {
-        return 0;
-    };
-    world
-        .in_game_player_oids()
-        .filter(|oid| {
-            world
-                .objects
-                .get_component::<crate::model::components::space::Position>(oid)
-                .is_some_and(|p| {
-                    p.z >= zone.territory.min_z
-                        && p.z <= zone.territory.max_z
-                        && zone.territory.contains_2d(p.x, p.y)
-                })
-        })
-        .count()
+/// `getZoneById(id, NoRestartZone.class).getPlayersInside().size()`, `None`
+/// when no zone of that id and type exists. The port keeps no per-zone
+/// occupancy list, so players are tested against the zone instead — the same
+/// test Java's list is maintained by (a `NoRestartZone` affects everyone).
+fn players_in_zone(world: &World, zone_id: i32) -> Option<usize> {
+    let zone = world
+        .data
+        .zone_data
+        .zones
+        .iter()
+        .find(|z| z.id == zone_id && z.kind == crate::data::zone_data::ZoneKind::NoRestart)?;
+    Some(
+        world
+            .in_game_player_oids()
+            .filter(|&oid| crate::game_loop::helpers::in_zone(world, oid, zone))
+            .count(),
+    )
 }
 
 /// `//grandboss_skip|respawn|minions|abort <id>` — the per-boss panel's action
@@ -168,16 +173,17 @@ pub(super) fn admin_grandboss_action(
     world: &mut World,
     client_id: u32,
     command: &str,
+    full: &str,
     args: &[&str],
 ) {
     // "admin_grandboss_skip" → "grandboss_skip" for the usage line.
     let usage_name = command.strip_prefix("admin_").unwrap_or(command);
     let Some(id_str) = args.first() else {
-        send_message(world, client_id, &format!("Usage: //{usage_name} Id"));
+        send_sys_message(world, client_id, &format!("Usage: //{usage_name} Id"));
         return;
     };
     let Ok(id) = id_str.parse::<i32>() else {
-        exec_exception_nfe(world, client_id, command, args, id_str);
+        super::handler_nfe(world, client_id, full, id_str);
         return;
     };
     // `skip` is Antharas-only; respawn/minions/abort also handle Baium.
@@ -193,40 +199,22 @@ pub(super) fn admin_grandboss_action(
         // Java too, whatever the boss AI does. The port reproduces the NPE
         // rather than wiring the (ported) Antharas/Baium AI behind a button
         // that is dead upstream.
-        exec_exception_npe(world, client_id, command, args);
+        let ai = if id == ANTHARAS {
+            "antharasAi"
+        } else {
+            "baiumAi"
+        };
+        super::handler_exception(
+            world,
+            client_id,
+            full,
+            &format!(
+                "java.lang.NullPointerException: Cannot invoke \"org.l2jmobius.gameserver.mechanics.script.Quest.notifyEvent(String, org.l2jmobius.gameserver.entity.actor.Npc, org.l2jmobius.gameserver.entity.actor.Player)\" because the return value of \"handlers.chat.commands.admin.AdminGrandBoss.{ai}()\" is null"
+            ),
+        );
     } else {
-        send_message(world, client_id, "Wrong ID!");
+        send_sys_message(world, client_id, "Wrong ID!");
     }
-}
-
-/// Reproduce `AdminCommandHandler`'s `catch (RuntimeException)` message for the
-/// null-AI `NullPointerException` (Java prints `"Exception during execution of
-/// '<full>': " + e` — note the two spaces after "of").
-fn exec_exception_npe(world: &World, client_id: u32, command: &str, args: &[&str]) {
-    let full = if args.is_empty() {
-        command.to_string()
-    } else {
-        format!("{command} {}", args.join(" "))
-    };
-    send_message(
-        world,
-        client_id,
-        &format!("Exception during execution of  '{full}': java.lang.NullPointerException"),
-    );
-}
-
-/// As above for the `Integer.parseInt` `NumberFormatException` (unreachable via
-/// the panel buttons, which hardcode numeric ids, but faithful to a typed
-/// non-numeric arg).
-fn exec_exception_nfe(world: &World, client_id: u32, command: &str, args: &[&str], bad: &str) {
-    let full = format!("{command} {}", args.join(" "));
-    send_message(
-        world,
-        client_id,
-        &format!(
-            "Exception during execution of  '{full}': java.lang.NumberFormatException: For input string: \"{bad}\""
-        ),
-    );
 }
 
 /// Format epoch millis as `yyyy-MM-dd HH:mm:ss` (Java `SimpleDateFormat`). UTC,

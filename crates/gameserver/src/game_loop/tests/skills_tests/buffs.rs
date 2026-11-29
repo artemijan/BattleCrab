@@ -2,6 +2,7 @@
 //! dances and toggles, relog survival, and transformation.
 
 use super::*;
+use crate::model::skill::active_buff::ActiveBuff;
 
 /// G6 cast-pipeline gate: learn a class skill (SP spend + level gate),
 /// cast it, watch the buff land (P.Def +8%) and the right packet sequence
@@ -48,7 +49,11 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         .insert_for_test(0, skill_learn(91, 1, "Defense Aura", 5, 100));
     data.skill_data.insert_for_test(Skill {
         self_continuous: false,
+        synergy: false,
         not_broadcastable: false,
+        aura: false,
+        hiding_messages: false,
+        delete_abnormal_on_leave: false,
         necessary_toggle: false,
         fly: None,
         basic_property: model::skill::BasicProperty::None,
@@ -70,6 +75,7 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         target_type: TargetType::Self_,
         magic_type: 1,
         magic_level: 0,
+        magic_critical_rate: 0.0,
         effect_point: 0,
         cast_range: 0,
         effect_range: 0,
@@ -89,6 +95,10 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         activate_rate: -1,
         lvl_bonus_rate: 0,
         over_hit: false,
+        light_soul_max_consume: 0,
+        shadow_soul_max_consume: 0,
+        is_triggered_skill: false,
+        charge_consume_count: 0,
         abnormal_visuals: Vec::new(),
         toggle_group_id: 0,
         affect_scope: AffectScope::Single,
@@ -99,6 +109,7 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         attribute_type: None,
         sub_level: 0,
         attribute_value: 0,
+        start_effects: Vec::new(),
         end_effects: Vec::new(),
         channeling_effects: Vec::new(),
         mp_per_channeling: 0,
@@ -110,7 +121,12 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         excluded_from_check: false,
         shared_with_summon: true,
         stay_after_death: false,
+        irreplaceable_buff: false,
+        subordination_abnormal_type: "NONE".to_owned(),
+        abnormal_instant: false,
+        can_cast_while_disabled: false,
         removed_on_damage: false,
+        block_action_use_skill: false,
         self_effects: Vec::new(),
         pve_effects: Vec::new(),
         pvp_effects: Vec::new(),
@@ -123,6 +139,7 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         })],
     });
 
@@ -136,9 +153,9 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
     chr.cur_mp = 50.0;
     let bundle = Player::from_char(&world.data, &chr);
     // Naked P.Def = base(80) × levelMod((5+89)/100 = 0.94) = 75.2 (no gear,
-    // so no slot subtraction); stored unrounded, the display truncates to 75.
+    // so no slot subtraction); `getPDef()` is an `int`, so it is 75.
     assert!(
-        (bundle.combat.p_def - 75.2).abs() < 1e-9,
+        (bundle.combat.p_def - 75.0).abs() < 1e-9,
         "naked P.Def before any buff: {}",
         bundle.combat.p_def
     );
@@ -170,13 +187,21 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         100,
         "200 SP - levelUpSp(100)"
     );
-    assert_eq!(
-        out_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACQUIRE_SKILL_DONE
+    // `checkPlayerSkill`'s SP `UserInfo`, then `giveSkill`: item list,
+    // `ShortcutInit`, `ExBasicActionList`, the success result, `SkillList`
+    // naming 91 as the last learned, `AcquireSkillList`, …
+    let learned = drain(&mut out_rx);
+    assert!(
+        learned
+            .iter()
+            .any(|p| is_ex(p, server_packets::opcodes::EX_ACQUIRE_SKILL_RESULT) && p[11] == 0)
     );
-    assert_eq!(out_rx.try_recv().unwrap()[0], 0x5F); // SkillList
-    let _ = out_rx.try_recv().unwrap(); // AcquireSkillList
-    let _ = out_rx.try_recv().unwrap(); // UserInfo
+    let skill_list = learned.iter().find(|p| p[0] == 0x5F).expect("SkillList");
+    assert_eq!(
+        i32::from_le_bytes(skill_list[skill_list.len() - 4..].try_into().unwrap()),
+        91,
+        "the last learned skill"
+    );
 
     // --- Cast: RequestMagicSkillUse(91). ---
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(91, false));
@@ -220,8 +245,18 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         out_rx.try_recv().unwrap()[0],
         server_packets::opcodes::STATUS_UPDATE
     ); // final MP consume
-    assert_eq!(out_rx.try_recv().unwrap()[0], 0x85); // AbnormalStatusUpdate
-    let _ = out_rx.try_recv().unwrap(); // UserInfo (buff changed pDef → broadcastUserInfo)
+    // Java sends no full `UserInfo` for a buff: the `AbnormalStatusUpdate` follows
+    // 300 ms later and the stats as a partial one from the 50 ms recalculation.
+    advance_ticks(&mut world, 40);
+    let mut rest = Vec::new();
+    while let Ok(p) = out_rx.try_recv() {
+        rest.push(p);
+    }
+    assert!(rest.iter().any(|p| p[0] == 0x85), "AbnormalStatusUpdate");
+    assert!(
+        rest.iter().all(|p| p[..3] != [0xFE, 0xB0, 0x02]),
+        "no stat sheets: Java sends no full UserInfo for a buff"
+    );
 
     {
         assert!(
@@ -230,19 +265,40 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         );
         assert_eq!(pbuffs(&world, 2001), 1);
         assert!(
-            (pcs(&world, 2001).p_def - 75.2 * 1.08).abs() < 1e-9,
-            "75.2 × 1.08 (PhysicalDefence +8%): {}",
+            (pcs(&world, 2001).p_def - (75.2f64 * 1.08).trunc()).abs() < 1e-9,
+            "75.2 × 1.08 (PhysicalDefence +8%), truncated: {}",
             pcs(&world, 2001).p_def
         );
     }
     assert_eq!(pvit(&world, 2001).cur_mp, 45.0, "49 - mpConsume(4)");
 
+    // The recompute's own follow-ups (the 50 ms stat broadcast, the 300 ms
+    // boost stats) come first; they are not what this test is about.
+    world.tick += 5;
+    apply_due_tasks(&mut world);
+    drain(&mut out_rx);
+
     // --- Advance past expiry (abnormalTime 20 s = 200 ticks) and drain again. ---
     world.tick += 200;
     apply_due_tasks(&mut world);
+    // The bar follows 300 ms after the removal (`updateEffectIcons`), and no full
+    // `UserInfo` goes out: the stats return in the 50 ms partial one.
+    world.tick += 10;
+    apply_due_tasks(&mut world);
 
-    let _ = out_rx.try_recv().unwrap(); // UserInfo (buff removal reverted pDef → broadcastUserInfo)
-    let expired = out_rx.try_recv().unwrap();
+    let mut rest = Vec::new();
+    while let Ok(p) = out_rx.try_recv() {
+        rest.push(p);
+    }
+    assert!(
+        rest.iter().all(|p| p[..3] != [0xFE, 0xB0, 0x02]),
+        "no stat sheets for a removal"
+    );
+    let expired = rest
+        .iter()
+        .find(|p| p[0] == 0x85)
+        .expect("AbnormalStatusUpdate")
+        .clone();
     assert_eq!(expired[0], 0x85);
     assert_eq!(
         &expired[1..3],
@@ -252,7 +308,7 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
 
     assert_eq!(pbuffs(&world, 2001), 0);
     assert!(
-        (pcs(&world, 2001).p_def - 75.2).abs() < 1e-9,
+        (pcs(&world, 2001).p_def - 75.0).abs() < 1e-9,
         "P.Def restored after the buff expired: {}",
         pcs(&world, 2001).p_def
     );
@@ -270,7 +326,7 @@ fn buff_on_other_player_lands_on_target() {
     let base_p_atk = pcs(&world, 3002).p_atk;
 
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1068, false));
-    advance_ticks(&mut world, 10);
+    advance_ticks(&mut world, 40);
 
     {
         assert_eq!(pbuffs(&world, 3002), 1);
@@ -289,6 +345,40 @@ fn buff_on_other_player_lands_on_target() {
     advance_ticks(&mut world, 200);
     assert_eq!(pbuffs(&world, 3002), 0);
     assert_eq!(pcs(&world, 3002).p_atk, base_p_atk, "restored after expiry");
+}
+
+/// `RequestMagicSkillUse`: a non-combat transform casts only the skills the
+/// form grants (`!canUseWeaponStats() && !hasTransformSkill`); a combat form
+/// keeps its skills.
+#[test]
+fn a_non_combat_form_refuses_skills_it_did_not_grant() {
+    let (mut world, ..) = cast_test_world();
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
+    handle_action(&mut world, 1, &action_body(3002, 0));
+    drain(&mut b_rx);
+    drain(&mut a_rx);
+
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&3001)
+        .unwrap()
+        .transform_id = 165; // NON_COMBAT
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1068, false));
+    assert_eq!(
+        a_rx.try_recv().unwrap()[0],
+        server_packets::opcodes::ACTION_FAIL
+    );
+    assert!(!world.objects.has_component::<Casting>(&3001));
+
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&3001)
+        .unwrap()
+        .transform_id = 300; // COMBAT
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1068, false));
+    assert!(world.objects.has_component::<Casting>(&3001));
 }
 
 /// Bug fix: casting a beneficial (`Target`-type) skill on a monster requires
@@ -400,7 +490,7 @@ fn buff_on_monster_shows_in_target_window() {
 
     let pkt = drain(&mut a_rx)
         .into_iter()
-        .find(|p| p.len() >= 13 && is_ex(p, 0x00E6))
+        .find(|p| p.len() >= 13 && is_ex(p, 0xE9))
         .expect("ExAbnormalStatusUpdateFromTarget sent to the observer");
     assert_eq!(
         i32::from_le_bytes(pkt[3..7].try_into().unwrap()),
@@ -475,38 +565,60 @@ fn buff_survives_relog_without_offline_countdown() {
 }
 
 /// Java `storeEffect`'s skip list: a dance/song is dropped at logout unless
-/// `AltStoreDances`, and a toggle (no expiry) is never stored at all.
+/// `AltStoreDances`, a toggle unless `AltStoreToggles` (or it is a necessary
+/// one), and a `deleteAbnormalOnLeave` skill always. A no-expiry buff that is
+/// none of those is stored with Java's non-positive `getTime()`.
 #[test]
-fn dances_and_toggles_are_not_stored_by_default() {
+fn store_effect_skips_dances_toggles_and_leave_deleted_buffs() {
     use crate::game_loop::skills::effects::apply_skill_effects;
+    use model::skill::target::OperateType;
 
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
 
     // magic_type 3 = dance/song.
     let dance = synthetic_buff(9600, 1, "DANCE", 1, 3);
-    // A toggle-ish buff: 0 `abnormal_time` → no expiry (the `u64::MAX` sentinel).
     let mut toggle = synthetic_buff(9601, 1, "TOGGLE", 1, 1);
+    toggle.operate_type = OperateType::Toggle;
     toggle.abnormal_time = 0;
-    apply_skill_effects(&mut world, 3001, 3001, &dance);
-    apply_skill_effects(&mut world, 3001, 3001, &toggle);
-    assert_eq!(pbuffs(&world, 3001), 2, "both landed");
+    let mut permanent = synthetic_buff(9602, 1, "PERMANENT", 1, 1);
+    permanent.abnormal_time = 0;
+    let mut leaving = synthetic_buff(9603, 1, "LEAVING", 1, 1);
+    leaving.delete_abnormal_on_leave = true;
+    for s in [&dance, &toggle, &permanent, &leaving] {
+        world.data.skill_data.insert_for_test(s.clone());
+        apply_skill_effects(&mut world, 3001, 3001, s);
+    }
+    assert_eq!(pbuffs(&world, 3001), 4, "all landed");
+    let stored = |world: &World| {
+        let mut rows: Vec<(i32, i32)> = build_save_data(world, 3001)
+            .expect("save data")
+            .skill_buffs
+            .iter()
+            .map(|r| (r.skill_id, r.remaining_time_secs))
+            .collect();
+        rows.sort();
+        rows
+    };
 
     world.cfg.character.alt_store_dances = false;
-    let save = build_save_data(&world, 3001).expect("save data");
-    assert!(
-        save.skill_buffs.is_empty(),
-        "dance dropped, toggle never stored"
+    world.cfg.character.alt_store_toggles = false;
+    assert_eq!(
+        stored(&world),
+        vec![(9602, -1)],
+        "only the plain permanent buff"
     );
 
-    // AltStoreDances=True (this dist) keeps the dance — but still not the toggle.
+    // This dist: both on.
     world.cfg.character.alt_store_dances = true;
-    let save = build_save_data(&world, 3001).expect("save data");
-    assert_eq!(save.skill_buffs.len(), 1);
-    assert_eq!(
-        save.skill_buffs[0].skill_id, 9600,
-        "only the dance came through"
-    );
+    world.cfg.character.alt_store_toggles = true;
+    assert_eq!(stored(&world), vec![(9600, 100), (9601, -1), (9602, -1)]);
+
+    // A necessary toggle is stored with the key off.
+    world.cfg.character.alt_store_toggles = false;
+    toggle.necessary_toggle = true;
+    world.data.skill_data.insert_for_test(toggle);
+    assert_eq!(stored(&world), vec![(9600, 100), (9601, -1), (9602, -1)]);
 }
 
 // --- Buff-slot stacking & count caps (Java `EffectList.addActive`) -----------
@@ -607,10 +719,10 @@ fn buff_slot_cap_drops_oldest() {
     assert!(has_buff(&world, 3001, 9301), "dance landed");
 }
 
-/// G19 `Transformation` effect: casting "Transform Doom Wraith" (618, real
-/// dist data → `transformationId` 2) polymorphs the caster — durable
-/// transform id + display id, the transform template's granted skill (586,
-/// Rolling Attack) in the `SkillBook` — exactly like `//transform` (the admin
+/// G19 `Transformation` effect: casting "Orfen Transformation" (48104, real
+/// dist data → `transformationId` 211) polymorphs the caster — durable
+/// transform id + display id, the transform template's granted skill (48111,
+/// Orfen's Poisonous Sound) in the `SkillBook` — exactly like `//transform` (the admin
 /// runtime `admin_ride_bike_transforms_and_reverts` covers), but reached
 /// through the ordinary cast pipeline instead of the GM command. Re-casting
 /// while transformed is refused (`ConditionPlayerCanTransform`'s
@@ -631,34 +743,32 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
         .get_component_mut::<SkillBook>(&5001)
         .unwrap()
         .0
-        .insert(618, 1);
-    // A second, independent transform skill: Doom Wraith's own 4 h reuse means
-    // re-clicking *it* is refused by the reuse gate long before any condition
-    // runs (Java checks `isSkillDisabled` at `useMagic`'s top, well ahead of
-    // `checkCondition`), so the already-polymorphed refusal below has to come
-    // from a skill that is not on cooldown.
+        .insert(48104, 1);
+    // A second, independent transform skill (Queen Ant 48103), so the
+    // already-polymorphed refusal below comes from `CanTransform` rather than
+    // anything particular to the first skill.
     world
         .objects
         .get_component_mut::<SkillBook>(&5001)
         .unwrap()
         .0
-        .insert(617, 1);
+        .insert(48103, 1);
     let base_run = world
         .objects
         .get_component::<Speeds>(&5001)
         .unwrap()
         .run_spd;
 
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(618, false));
-    advance_world(&mut world, 40); // hitTime 2500 ms + finish, well inside 40 × 100 ms ticks
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(48104, false));
+    advance_world(&mut world, 40); // no hitTime: lands at once, well inside 40 ticks
 
     {
         let p = world.objects.get_component::<Player>(&5001).unwrap();
         assert_eq!(
-            p.transform_id, 2,
-            "transformed into Doom Wraith (transformationId 2)"
+            p.transform_id, 211,
+            "transformed into Orfen (transformationId 211)"
         );
-        assert_eq!(p.transform_display_id, 2, "display id == id on this dist");
+        assert_eq!(p.transform_display_id, 211, "display id == id on this dist");
     }
     assert!(
         world
@@ -666,8 +776,8 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
             .get_component::<SkillBook>(&5001)
             .unwrap()
             .0
-            .contains_key(&586),
-        "transform's granted skill (Rolling Attack) present"
+            .contains_key(&48111),
+        "transform's granted skill (Orfen's Poisonous Sound) present"
     );
     assert_ne!(
         world
@@ -684,27 +794,18 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
         "lands as one TRANSFORM buff (drives the expiry-based revert)"
     );
 
-    // Transforming *again* while transformed is refused by the `CanTransform`
-    // skill condition (G34 S1 — it used to be an inline block in `cast.rs`).
-    // Java's `Skill.checkCondition` sends the handler's own message **and** the
-    // generic "cannot be used due to unsuitable terms"; the inline version sent
-    // only the first, which is the behaviour change this assertion pins.
+    // Orfen is a `RIDING_MODE` form, so `RequestMagicSkillUse` refuses every
+    // skill the form did not grant with a bare `ActionFailed` before the
+    // `CanTransform` condition is ever reached.
     drain(&mut rx);
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(617, false));
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(48103, false));
     let refused = drain(&mut rx);
     assert!(
-        has_system_message(
+        !has_system_message(
             &refused,
             server_packets::sm_ids::YOU_ALREADY_POLYMORPHED_AND_CANNOT_POLYMORPH_AGAIN
         ),
-        "already-polymorphed refusal sent"
-    );
-    assert!(
-        has_system_message(
-            &refused,
-            server_packets::sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS
-        ),
-        "…followed by the generic condition refusal, as Java sends both"
+        "the transform guard answers first, silently"
     );
     assert!(
         !world.objects.has_component::<Casting>(&5001),
@@ -712,36 +813,10 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
     );
 
     // Expiry (natural `BuffExpire`, dispel, or death all route through this).
-    effects::handle_buff_expire(&mut world, 5001, 618);
-    // A TvT entrant cannot transform at all — Java's `isRegisteredOnEvent()`
-    // leg, which sends a plain text line rather than a SystemMessage.
-    {
-        let p = world.objects.get_component::<Player>(&5001).unwrap();
-        assert_eq!(p.transform_id, 0, "reverted before the event check");
-    }
-    // Clear the reuse the first cast left, or the refusal below would be the
-    // cooldown talking rather than the event gate (it was, on the first
-    // attempt at this test — the sabotage caught it).
-    if let Some(r) = world.objects.get_component_mut::<Reuses>(&5001) {
-        r.0.clear();
-    }
-    world.events.tvt.player_list.push(5001);
-    drain(&mut rx);
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(618, false));
-    assert!(
-        !world.objects.has_component::<Casting>(&5001),
-        "an event entrant's transform click never starts a cast"
-    );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&5001)
-            .unwrap()
-            .transform_id,
-        0,
-        "…and they stay themselves"
-    );
-    world.events.tvt.player_list.clear();
+    effects::handle_buff_expire(&mut world, 5001, 48104);
+    // Java's `isRegisteredOnEvent()` leg lives in the item-side
+    // `ConditionPlayerCanTransform` only; no item on this dist declares
+    // `canTransform`, and `CanTransformSkillCondition` has no event leg.
     let p = world.objects.get_component::<Player>(&5001).unwrap();
     assert_eq!(p.transform_id, 0, "reverted");
     assert_eq!(p.transform_display_id, 0, "display cleared");
@@ -751,7 +826,7 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
             .get_component::<SkillBook>(&5001)
             .unwrap()
             .0
-            .contains_key(&586),
+            .contains_key(&48111),
         "transform skill removed"
     );
     assert_eq!(
@@ -770,12 +845,12 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
     // `mount_type`, not `transform_id`, so the polymorph leg alone misses it).
     crate::game_loop::admin::mounts::mount_player(&mut world, 5001, 12526, 1);
     drain(&mut rx);
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(618, false));
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(48104, false));
     let refused = drain(&mut rx);
     assert!(
         has_system_message(
             &refused,
-            server_packets::sm_ids::YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_PET
+            server_packets::sm_ids::YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_GUARDIAN
         ),
         "mounted refusal sent"
     );
@@ -803,7 +878,7 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
         .unwrap()
         .sitting = true;
     drain(&mut rx);
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(618, false));
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(48104, false));
     let refused = drain(&mut rx);
     assert!(
         has_system_message(
@@ -823,11 +898,49 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
     );
 }
 
+/// `CanTransformSkillCondition`'s `transformId` legs: Orfen 211 is a riding
+/// form, so a VANGUARD_ALL_CLASS caster (Orc Lancer 217) is refused with
+/// SM 2063 before the form is ever applied.
+#[test]
+fn a_vanguard_class_is_refused_a_riding_transform() {
+    let (mut world, ..) = test_world();
+    world.data = dist::game_data_owned();
+    let mut rx = ingame_player_access(&mut world, 1, 5001, 0);
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&5001)
+        .unwrap()
+        .0
+        .insert(48104, 1);
+    world
+        .objects
+        .get_component_mut::<Player>(&5001)
+        .unwrap()
+        .class_id = 217;
+    drain(&mut rx);
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(48104, false));
+    advance_world(&mut world, 40);
+    assert!(
+        has_system_message(
+            &drain(&mut rx),
+            server_packets::sm_ids::YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_GUARDIAN
+        ),
+        "riding refusal sent"
+    );
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Player>(&5001)
+            .unwrap()
+            .transform_id,
+        0
+    );
+}
+
 /// G19 `MpConsumePerLevel` effect: the fighter-toggle upkeep half of
-/// "Accuracy" (256, real dist data — `<effects>` carries both a real
-/// `+3 Accuracy` `StatModifier`, already landing before this slice, and an
-/// `MpConsumePerLevel` that previously fell through unrecognised, so the
-/// toggle was a free buff). Toggling it on lands the stat *and* starts a
+/// "Hard March" (479, real dist data — `<effects>` carries both a real
+/// `+20 Speed` `StatModifier` and an `MpConsumePerLevel` that previously fell
+/// through unrecognised, so the toggle was a free buff). Toggling it on lands the stat *and* starts a
 /// periodic MP drain; running the MP pool dry switches the toggle back off
 /// (Java's `false`-return-cancels-a-toggle path, SM 140) and reverts the
 /// stat, exactly like the DoT/ManaDamOverTime tick chain this effect shares.
@@ -843,18 +956,21 @@ fn mp_consume_per_level_toggle_drains_mp_and_self_deactivates() {
         .get_component_mut::<SkillBook>(&5101)
         .unwrap()
         .0
-        .insert(256, 1);
-    let base_accuracy = pcs(&world, 5101).accuracy;
+        .insert(479, 1);
+    let run = |world: &World| {
+        world
+            .objects
+            .get_component::<Speeds>(&5101)
+            .unwrap()
+            .run_spd
+    };
+    let base_run = run(&world);
     let mp_before = pvit(&world, 5101).cur_mp;
 
-    // Toggle on: instant (no cast bar) — `+3 Accuracy` lands immediately.
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(256, false));
+    // Toggle on: instant (no cast bar) — `+20 Speed` lands immediately.
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(479, false));
     assert_eq!(pbuffs(&world, 5101), 1, "toggle landed as one buff");
-    assert_eq!(
-        pcs(&world, 5101).accuracy,
-        base_accuracy + 3,
-        "Accuracy +3 (DIFF) applied"
-    );
+    assert_eq!(run(&world), base_run + 20.0, "Speed +20 (DIFF) applied");
     assert_eq!(
         pvit(&world, 5101).cur_mp,
         mp_before,
@@ -886,11 +1002,7 @@ fn mp_consume_per_level_toggle_drains_mp_and_self_deactivates() {
         0,
         "toggle switched itself off once MP ran dry"
     );
-    assert_eq!(
-        pcs(&world, 5101).accuracy,
-        base_accuracy,
-        "Accuracy reverted"
-    );
+    assert_eq!(run(&world), base_run, "Speed reverted");
     let packets = drain(&mut rx);
     assert!(
         has_system_message(
@@ -899,4 +1011,78 @@ fn mp_consume_per_level_toggle_drains_mp_and_self_deactivates() {
         ),
         "deactivation SystemMessage sent"
     );
+}
+
+/// `EffectList.addActive`'s subordination rule: two skills carrying the same
+/// `subordinationAbnormalType` stack with each other **unless the same caster
+/// cast both** — two casters' bleeds coexist, one caster's replaces its own.
+#[test]
+fn subordinated_buffs_from_two_casters_coexist() {
+    let (mut world, ..) = cast_test_world();
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let bleed = |effector: i32| ActiveBuff {
+        skill_id: 688,
+        abnormal_type: "BLEEDING".to_owned(),
+        abnormal_level: 1,
+        subordination_abnormal_type: "BLEEDING".to_owned(),
+        effector,
+        ..super::test_buff()
+    };
+    let apply = |world: &mut World, b: ActiveBuff| {
+        crate::game_loop::stats::context::with_stat_ctx(world, 3001, |ctx| ctx.apply(b)).unwrap()
+    };
+    assert!(apply(&mut world, bleed(10)));
+    assert!(apply(&mut world, bleed(20)));
+    assert_eq!(pbuffs(&world, 3001), 2, "two casters' bleeds stack");
+    assert!(apply(&mut world, bleed(10)));
+    assert_eq!(pbuffs(&world, 3001), 2, "the same caster replaces its own");
+
+    // Without the subordination type the second one just replaces the first.
+    let plain = |effector: i32| ActiveBuff {
+        subordination_abnormal_type: "NONE".to_owned(),
+        ..bleed(effector)
+    };
+    crate::game_loop::stats::context::with_stat_ctx(&mut world, 3001, |ctx| ctx.remove(688));
+    assert!(apply(&mut world, plain(10)));
+    assert!(apply(&mut world, plain(20)));
+    assert_eq!(pbuffs(&world, 3001), 1);
+}
+
+/// `EffectList.addActive`: a buff landing over a lower **irreplaceable** one of
+/// another skill hides it instead of removing it, and it comes back into use
+/// when the higher one goes.
+#[test]
+fn an_irreplaceable_buff_is_hidden_then_restored() {
+    let (mut world, ..) = cast_test_world();
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let lesser = ActiveBuff {
+        skill_id: 100,
+        abnormal_type: "LIFE_GAIN".to_owned(),
+        abnormal_level: 1,
+        irreplaceable: true,
+        ..super::test_buff()
+    };
+    let higher = ActiveBuff {
+        skill_id: 200,
+        abnormal_type: "LIFE_GAIN".to_owned(),
+        abnormal_level: 2,
+        ..super::test_buff()
+    };
+    crate::game_loop::stats::context::with_stat_ctx(&mut world, 3001, |ctx| {
+        ctx.apply(lesser);
+        ctx.apply(higher);
+    });
+    let in_use = |w: &World, id: i32| {
+        w.objects
+            .get_component::<crate::model::components::skills::Buffs>(&3001)
+            .unwrap()
+            .0
+            .iter()
+            .find(|b| b.skill_id == id)
+            .map(|b| b.in_use)
+    };
+    assert_eq!(in_use(&world, 100), Some(false), "the lesser is hidden");
+    assert_eq!(in_use(&world, 200), Some(true));
+    crate::game_loop::stats::context::with_stat_ctx(&mut world, 3001, |ctx| ctx.remove(200));
+    assert_eq!(in_use(&world, 100), Some(true), "and returns when it goes");
 }

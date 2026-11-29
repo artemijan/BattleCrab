@@ -16,31 +16,30 @@
  */
 package village_master.DwarfWarehouseChange1;
 
-import org.l2jmobius.gameserver.enums.CategoryType;
-import org.l2jmobius.gameserver.enums.ClassId;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-
-import ai.AbstractNpcAI;
+import org.l2jmobius.gameserver.data.enums.CategoryType;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.enums.player.PlayerClass;
+import org.l2jmobius.gameserver.mechanics.script.Script;
 
 /**
  * Dwarf class transfer AI.
  * @author Adry_85
  */
-public class DwarfWarehouseChange1 extends AbstractNpcAI
+public class DwarfWarehouseChange1 extends Script
 {
 	// NPCs
-	private static final int[] NPCS =
+	private static int[] NPCS =
 	{
 		30498, // Moke
 		30503, // Rikadio
 		30594, // Ranspo
-		32092, // Alder
 	};
 	
 	// Items
 	private static final int SHADOW_ITEM_EXCHANGE_COUPON_D_GRADE = 8869;
 	private static final int RING_OF_RAVEN = 1642;
+	
 	// Class
 	private static final int SCAVENGER = 54;
 	
@@ -82,6 +81,7 @@ public class DwarfWarehouseChange1 extends AbstractNpcAI
 				break;
 			}
 		}
+		
 		return htmltext;
 	}
 	
@@ -100,7 +100,7 @@ public class DwarfWarehouseChange1 extends AbstractNpcAI
 		{
 			htmltext = "30498-12.htm"; // fnYouAreFourthClass
 		}
-		else if ((classId == SCAVENGER) && (player.getClassId() == ClassId.DWARVEN_FIGHTER))
+		else if ((classId == SCAVENGER) && (player.getPlayerClass() == PlayerClass.DWARVEN_FIGHTER))
 		{
 			if (player.getLevel() < 20)
 			{
@@ -116,9 +116,10 @@ public class DwarfWarehouseChange1 extends AbstractNpcAI
 			else if (hasQuestItems(player, RING_OF_RAVEN))
 			{
 				takeItems(player, RING_OF_RAVEN, -1);
-				player.setClassId(SCAVENGER);
+				player.setPlayerClass(SCAVENGER);
 				player.setBaseClass(SCAVENGER);
-				// SystemMessage and cast skill is done by setClassId
+				
+				// SystemMessage and cast skill is done by setClassId.
 				player.broadcastUserInfo();
 				giveItems(player, SHADOW_ITEM_EXCHANGE_COUPON_D_GRADE, 15);
 				htmltext = npc.getId() + "-10.htm"; // fnAfterClassChange11
@@ -128,6 +129,7 @@ public class DwarfWarehouseChange1 extends AbstractNpcAI
 				htmltext = npc.getId() + "-11.htm"; // fnNoProof11
 			}
 		}
+		
 		return htmltext;
 	}
 	
@@ -143,6 +145,7 @@ public class DwarfWarehouseChange1 extends AbstractNpcAI
 		{
 			htmltext = npc.getId() + "-05.htm"; // fnClassMismatch
 		}
+		
 		return htmltext;
 	}
 	

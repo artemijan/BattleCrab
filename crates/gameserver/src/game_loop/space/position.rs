@@ -1,4 +1,4 @@
-//! Movement/position handlers (`MoveBackwardToLocation`, `RequestStopMove`,
+//! Movement/position handlers (`MoveToLocation`, `RequestStopMove`,
 //! `ValidatePosition`) and the path-worker reply handler (`handle_path_result`).
 
 use crate::game_loop::helpers;
@@ -15,7 +15,7 @@ use crate::world::World;
 use crate::game_loop::net::broadcast;
 use crate::model;
 
-/// Port of `clientpackets/MoveBackwardToLocation.runImpl` +
+/// Port of `clientpackets/MoveToLocation.runImpl` +
 /// `Creature.moveToLocation`'s geodata movement checks: the requested
 /// destination is clamped to the last walkable cell via
 /// `GeoEngine.getValidLocation`, and when the clamp shortens the move by
@@ -26,8 +26,8 @@ use crate::model;
 /// ported (see [`take_admin_tele_mode`]). Java's "remove queued skill upon move request" is
 /// covered by the busy branch overwriting the `QueuedAction` slot — outside
 /// a cast/swing the slot is always empty, so there is nothing to clear.
-pub(crate) fn handle_move_backward_to_location(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(pkt) = cp::movement::MoveBackwardToLocation::read(body) else {
+pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(pkt) = cp::movement::MoveToLocation::read(body) else {
         return;
     };
     let Some(object_id) = world.player_oid(client_id) else {
@@ -36,9 +36,22 @@ pub(crate) fn handle_move_backward_to_location(world: &mut World, client_id: u32
     if world.objects.get_component::<Player>(&object_id).is_none() {
         return;
     }
-    let Some(cur) = maybe_position(world, object_id) else {
+    let Some(mut cur) = maybe_position(world, object_id) else {
         return;
     };
+    // `isOverloaded()`: no move at all, with the reason.
+    if crate::game_loop::stats::weight::is_overloaded(world, object_id) {
+        helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            server_packets::sm_ids::YOU_CANNOT_MOVE_DUE_TO_THE_WEIGHT_OF_YOUR_INVENTORY,
+            &[],
+        );
+        return;
+    }
+    if talk_blocks_move(world, client_id, object_id) {
+        return;
+    }
 
     if pkt.target_x == pkt.origin_x && pkt.target_y == pkt.origin_y && pkt.target_z == pkt.origin_z
     {
@@ -51,21 +64,58 @@ pub(crate) fn handle_move_backward_to_location(world: &mut World, client_id: u32
         return;
     }
 
-    // Java `MoveBackwardToLocation`: "Correcting targetZ from floor level to
-    // head level." The client sends the destination z at *floor* level, which
-    // does not resolve to the right geodata layer (on stacked terrain — bridges
-    // — the raw floor z can snap to the surface *under* the deck). Bumping it up
-    // by the player's collision height gives head level, matching what
-    // `ValidatePosition` reports and what the geodata queries expect. Applied
-    // before the intention/geodata logic, exactly like Java (after the
-    // origin==target stop check, before `setIntention`).
-    let collision_height = world
-        .objects
-        .get_component::<components::space::Collision>(&object_id)
-        .map_or(0.0, |c| c.height);
-    let target_z = (pkt.target_z as f64 + collision_height) as i32;
+    // `_movementMode == 0` is the cursor keys: ignored unless keyboard movement
+    // is enabled (or the player is observing).
+    if pkt.movement_mode == 0
+        && !world.cfg.character.keyboard_movement
+        && !crate::game_loop::space::observation::is_observing(world, object_id)
+    {
+        return;
+    }
+    if pkt.movement_mode == 0 {
+        // Keyboard steering: adopt the client's origin when it is within 1000
+        // units, and remember the mode for `ValidatePosition`.
+        let dx = (pkt.origin_x - cur.x) as i64;
+        let dy = (pkt.origin_y - cur.y) as i64;
+        if dx * dx + dy * dy < 1_000_000 {
+            set_synced_xyz(world, object_id, (pkt.origin_x, pkt.origin_y, pkt.origin_z));
+            cur = maybe_position(world, object_id).unwrap_or(cur);
+        }
+        world
+            .objects
+            .add_components(&object_id, components::space::CursorKeyMovement);
+    } else {
+        world
+            .objects
+            .remove_component::<components::space::CursorKeyMovement>(&object_id);
+    }
+    // The destination goes through at the z the client sent (Essence 10.1 has no
+    // floor-to-head correction).
+    let target_z = pkt.target_z;
 
-    // Java `MoveBackwardToLocation`'s `switch (player.getTeleMode())`, armed
+    // "Check for possible door logout and move over exploit": a closed door
+    // between the last trusted spot and where the player stands stops the move
+    // and puts the player back.
+    if let Some(last) = world
+        .objects
+        .get_component::<components::space::LastServerPos>(&object_id)
+        .copied()
+        && world
+            .geo
+            .doors
+            .check_doors_between(last.x, last.y, last.z, cur.x, cur.y, cur.z, false)
+    {
+        set_position_heading(world, object_id, (last.x, last.y, last.z), cur.heading);
+        broadcast::broadcast_including_self(
+            world,
+            object_id,
+            &server_packets::stop_move(object_id, last.x, last.y, last.z, cur.heading),
+        );
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+
+    // Java `MoveToLocation`'s `switch (player.getTeleMode())`, armed
     // from the GM "Additional Movement Options" window (`//instant_move`,
     // `//teleto sayune|charge`). It sits here — *before* the movement-disabled
     // / rest / dead gates, which live inside `PlayerAI.onIntentionMoveTo`, i.e.
@@ -80,6 +130,65 @@ pub(crate) fn handle_move_backward_to_location(world: &mut World, client_id: u32
         return;
     }
 
+    on_intention_move_to(
+        world,
+        client_id,
+        object_id,
+        cur,
+        (pkt.target_x, pkt.target_y, target_z),
+    );
+}
+
+/// `Player.setLastServerPosition`.
+pub(crate) fn set_last_server_position(world: &mut World, object_id: i32, x: i32, y: i32, z: i32) {
+    world
+        .objects
+        .add_components(&object_id, components::space::LastServerPos { x, y, z });
+}
+
+/// `MoveToLocation`'s `PLAYER_MOVEMENT_BLOCK_TIME` gate: with
+/// `NpcTalkBlockingTime` above zero, a non-GM still inside the
+/// [`NotMoveUntil`](components::player::NotMoveUntil) window an NPC talk
+/// stamped is told to wait. Sends the refusal and answers `true`.
+pub(crate) fn talk_blocks_move(world: &World, client_id: u32, object_id: i32) -> bool {
+    let blocked = world.cfg.character.player_movement_block_time_ms > 0
+        && !helpers::is_gm(world, object_id)
+        && world
+            .objects
+            .get_component::<components::player::NotMoveUntil>(&object_id)
+            .is_some_and(|u| u.0 > world.tick);
+    if blocked {
+        helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            server_packets::sm_ids::YOU_CANNOT_MOVE_WHILE_SPEAKING_TO_AN_NPC_ONE_MOMENT_PLEASE,
+            &[],
+        );
+    }
+    blocked
+}
+
+/// Java `Player.updateNotMoveUntil`: no move before `now +
+/// NpcTalkBlockingTime`. Stamped whatever the config says, as in Java; only
+/// [`talk_blocks_move`] looks at the config.
+pub(crate) fn update_not_move_until(world: &mut World, object_id: i32) {
+    let until = world.tick
+        + crate::scheduler::ms_to_ticks(world.cfg.character.player_movement_block_time_ms);
+    world
+        .objects
+        .add_components(&object_id, components::player::NotMoveUntil(until));
+}
+
+/// `PlayerAI.onIntentionMoveTo` for a player's own move request: the
+/// movement-disabled, resting, dead and busy gates, then the move. Shared by
+/// the click (`MoveToLocation`) and the keyboard (`MoveToward`).
+fn on_intention_move_to(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    cur: components::space::Position,
+    target: (i32, i32, i32),
+) {
     // Stunned/asleep/paralyzed or rooted players can't move either — the rest
     // of `isMovementDisabled`'s effect-driven terms.
     if crate::game_loop::abnormal::is_movement_disabled(world, object_id) {
@@ -128,9 +237,9 @@ pub(crate) fn handle_move_backward_to_location(world: &mut World, client_id: u32
         world.objects.add_components(
             &object_id,
             components::combat::QueuedAction::Move {
-                x: pkt.target_x,
-                y: pkt.target_y,
-                z: target_z,
+                x: target.0,
+                y: target.1,
+                z: target.2,
             },
         );
         helpers::send_action_failed(world, client_id);
@@ -146,17 +255,91 @@ pub(crate) fn handle_move_backward_to_location(world: &mut World, client_id: u32
             .remove_component::<components::combat::Intent>(&object_id);
     }
 
-    intention_move_to(
+    intention_move_to(world, client_id, object_id, cur, target);
+}
+
+/// Port of Essence's `MoveToward` (0x4A) — keyboard movement: one step of
+/// the player's move speed along the client's heading, clamped by geodata
+/// inside the move itself, as a move intention.
+pub(crate) fn handle_move_toward(world: &mut World, client_id: u32, body: &[u8]) {
+    if !world.cfg.character.keyboard_movement {
+        return;
+    }
+    let Some(heading) = commons::network::PacketReader::new(body).read_i32() else {
+        return;
+    };
+    let Some(object_id) = world.player_oid(client_id) else {
+        return;
+    };
+    let tele_mode = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .map(|p| p.tele_mode);
+    if tele_mode != Some(crate::enums::AdminTeleportType::Normal)
+        || crate::game_loop::skills::abnormal::is_control_blocked(world, object_id)
+    {
+        return;
+    }
+    let Some(cur) = maybe_position(world, object_id) else {
+        return;
+    };
+    world
+        .objects
+        .add_components(&object_id, components::space::CursorKeyMovement);
+    set_last_server_position(world, object_id, cur.x, cur.y, cur.z);
+    let front_distance = world
+        .objects
+        .get_component::<components::stats::Speeds>(&object_id)
+        .map_or(0.0, |s| s.move_speed());
+    // `LocationUtil.convertHeadingToDegree`, then Java's own trigonometry.
+    let radian = (heading as f64 / 182.044444444).to_radians();
+    let course = 180f64.to_radians();
+    let pi = std::f64::consts::PI;
+    let x1 = ((pi + radian + course).cos() * front_distance) as i32;
+    let y1 = ((pi + radian + course).sin() * front_distance) as i32;
+    on_intention_move_to(
         world,
         client_id,
         object_id,
         cur,
-        (pkt.target_x, pkt.target_y, target_z),
+        (cur.x + x1, cur.y + y1, cur.z),
+    );
+}
+
+/// Port of Essence's `StopMoveToward` (0x33) — the movement key released:
+/// `MoveToLocation` from where the player is to where it was headed, then
+/// `stopMove(getLocation())`, whose `StopMove` goes out moving or not.
+pub(crate) fn handle_stop_move_toward(world: &mut World, client_id: u32) {
+    let Some(object_id) = world.player_oid(client_id) else {
+        return;
+    };
+    let Some(cur) = maybe_position(world, object_id) else {
+        return;
+    };
+    let (dx, dy, dz) = world
+        .objects
+        .get_component::<components::space::Movement>(&object_id)
+        .map_or((cur.x, cur.y, cur.z), |m| {
+            (m.0.dest_x, m.0.dest_y, m.0.dest_z)
+        });
+    broadcast::broadcast_including_self(
+        world,
+        object_id,
+        &server_packets::move_to_location(object_id, dx, dy, dz, cur.x, cur.y, cur.z),
+    );
+    world
+        .objects
+        .remove_component::<components::space::Movement>(&object_id);
+    crate::game_loop::space::zones::revalidate_zone(world, object_id, true);
+    broadcast::broadcast_including_self(
+        world,
+        object_id,
+        &server_packets::stop_move(object_id, cur.x, cur.y, cur.z, cur.heading),
     );
 }
 
 /// The GM click-to-move latch (`Player.getTeleMode()`) armed from the
-/// "Additional Movement Options" window — `MoveBackwardToLocation`'s
+/// "Additional Movement Options" window — `MoveToLocation`'s
 /// `switch (teleMode)`. Returns `true` when the click was consumed by a mode
 /// and must not start an ordinary walk.
 ///
@@ -166,7 +349,7 @@ pub(crate) fn handle_move_backward_to_location(world: &mut World, client_id: u32
 /// | mode | travel | latch after |
 /// |---|---|---|
 /// | `DEMONIC` | `teleToLocation` — full teleport, loading screen | cleared |
-/// | `SAYUNE` | `setXYZ` — silent slide, no loading screen | cleared |
+/// | `SAYUNE` | `ExFlyMove` jump + `setXYZ`, no loading screen | cleared |
 /// | `CHARGE` | `setXYZ` + charge animation (skill 30012) | **kept** |
 ///
 /// `CHARGE` keeping the latch is Java's, not an oversight here: its arm is the
@@ -191,19 +374,31 @@ fn take_admin_tele_mode(
             set_tele_mode(world, object_id, crate::enums::AdminTeleportType::Normal);
         }
         crate::enums::AdminTeleportType::Sayune => {
-            // Java sends `ExFlyMove` to the GM and `ExFlyMoveBroadcast` to
-            // everyone else around the Sayune hop, then `setXYZ`.
-            //
-            // SKIP(protocol): those two are `0xFE:0xE8` / `0xFE:0x108`,
-            // Ertheia-era ex-opcodes with no counterpart in the Interlude
-            // protocol this server speaks. This is not deferred work — the
-            // client on the other end has no handler for them, so there is
-            // nothing to send and nothing a later milestone could change. The
-            // hop itself (the `setXYZ` half) is ported; the port substitutes a
-            // `FlyToLocation(DUMMY)` — the Interlude "slide, no animation"
-            // packet — so the client actually follows the server instead of
-            // staying put and being snapped back.
-            slide_to(world, object_id, dest, crate::enums::FlyType::Dummy);
+            // `ExFlyMove` to the GM, `setXYZ`, then `ExFlyMoveBroadcast` to
+            // the known players. The broadcast is built after the move, so
+            // its "current" location is already the destination, as in Java.
+            helpers::send_to_client(
+                world,
+                client_id,
+                server_packets::ex_fly_move(
+                    object_id,
+                    server_packets::SAYUNE_ONE_WAY_LOC,
+                    -1,
+                    &[(-1, x, y, z)],
+                ),
+            );
+            set_xyz(world, object_id, dest);
+            broadcast::broadcast_to_others(
+                world,
+                object_id,
+                &server_packets::ex_fly_move_broadcast(
+                    object_id,
+                    server_packets::SAYUNE_ONE_WAY_LOC,
+                    -1,
+                    dest,
+                    dest,
+                ),
+            );
             set_tele_mode(world, object_id, crate::enums::AdminTeleportType::Normal);
         }
         crate::enums::AdminTeleportType::Charge => {
@@ -247,6 +442,10 @@ fn take_admin_tele_mode(
                 &[object_id],
             );
             broadcast::broadcast_including_self(world, object_id, &launched);
+            helpers::send_action_failed(world, client_id);
+        }
+        crate::enums::AdminTeleportType::ZonePoint => {
+            crate::game_loop::admin::zone_build::add_point(world, client_id, object_id, dest);
             helpers::send_action_failed(world, client_id);
         }
     }
@@ -295,11 +494,21 @@ pub(crate) fn slide_to(
     dest: (i32, i32, i32),
     fly_type: crate::enums::FlyType,
 ) {
+    slide_to_timed(world, object_id, dest, fly_type, Default::default());
+}
+
+/// [`slide_to`] with `FlyToLocation`'s speed, delay and animation speed.
+pub(crate) fn slide_to_timed(
+    world: &mut World,
+    object_id: i32,
+    dest: (i32, i32, i32),
+    fly_type: crate::enums::FlyType,
+    timing: crate::model::skill::effects::FlyTiming,
+) {
     let Some(from) = maybe_position(world, object_id) else {
         return;
     };
-    let (x, y, z) = dest;
-    set_position(world, object_id, (x, y, z));
+    set_position(world, object_id, dest);
     if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
         p.blink_active = true;
     }
@@ -314,8 +523,25 @@ pub(crate) fn slide_to(
     broadcast::broadcast_including_self(
         world,
         object_id,
-        &server_packets::fly_to_location(object_id, (from.x, from.y, from.z), dest, fly_type),
+        &server_packets::fly_to_location_timed(
+            object_id,
+            (from.x, from.y, from.z),
+            dest,
+            fly_type,
+            timing,
+        ),
     );
+    carry_region_and_zones(world, object_id);
+}
+
+/// Java `Creature.setXYZ` — move the creature in place, carrying its world
+/// region and zones along, with nothing sent.
+pub(crate) fn set_xyz(world: &mut World, object_id: i32, dest: (i32, i32, i32)) {
+    set_position(world, object_id, dest);
+    carry_region_and_zones(world, object_id);
+}
+
+fn carry_region_and_zones(world: &mut World, object_id: i32) {
     if world.objects.has_component::<Player>(&object_id) {
         super::visibility::update_region(world, object_id);
     } else {
@@ -337,6 +563,12 @@ pub(crate) fn handle_request_stop_move(world: &mut World, client_id: u32) {
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
+    stop_move_in_place(world, object_id);
+}
+
+/// Java `Creature.stopMove(null)`: drop the movement and broadcast `StopMove`
+/// whether or not anything was moving (unlike [`stop_movement`]).
+pub(crate) fn stop_move_in_place(world: &mut World, object_id: i32) {
     let Some(cur) = maybe_position(world, object_id) else {
         return;
     };
@@ -673,8 +905,7 @@ pub(crate) fn start_move(
 
 /// Port of `clientpackets/ValidatePosition.runImpl` — reconcile the client's
 /// periodic position report with the server's authoritative position.
-/// Narrowing: no vehicles, and the trailing door-exploit check is skipped (no
-/// doors). Flying (wyvern) and swimming take Java's trust-the-client-Z branch
+/// Narrowing: the trailing door-exploit check is skipped (no doors). Flying (wyvern) and swimming take Java's trust-the-client-Z branch
 /// below.
 pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::movement::ValidatePosition::read(body) else {
@@ -713,11 +944,33 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
         return;
     }
 
+    if world
+        .objects
+        .has_component::<crate::model::boat::InVehicle>(&object_id)
+    {
+        return;
+    }
+
     // "Disable validations during fall to avoid jumping" — and, on the report
     // that *opens* the fall, arm the damage. Java runs this here, after the
     // (0,0) guard and before any reconciliation, and it needs `&mut World`, so
     // it must precede the split borrow below.
     if super::falling::is_falling(world, object_id, pkt.z) {
+        return;
+    }
+
+    // "Abnormal z read from client": send the player back to the last trusted
+    // spot (nothing at all when there is none).
+    if !(-20000..=20000).contains(&pkt.z) {
+        if let Some(last) = world
+            .objects
+            .get_component::<components::space::LastServerPos>(&object_id)
+            .copied()
+        {
+            crate::game_loop::combat::death::teleport_player(
+                world, object_id, last.x, last.y, last.z,
+            );
+        }
         return;
     }
 
@@ -737,6 +990,7 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
         return;
     };
 
+    let (real_x, real_y) = (pos.x, pos.y);
     let dx = (pkt.x - pos.x) as f64;
     let dy = (pkt.y - pos.y) as f64;
     let dz = (pkt.z - pos.z) as f64;
@@ -784,6 +1038,9 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
     // reporting its pre-fly position, and adopting it would undo the slide the
     // server just performed — so the first such report is swallowed and only
     // clears the flag.
+    // Java's `realZ`: the server z after the reconciliation above, before the
+    // out-of-sync snap.
+    let real_z = pos.z;
     let sdx = (pkt.x - pos.x) as f64;
     let sdy = (pkt.y - pos.y) as f64;
     let sdz = (pkt.z - pos.z) as f64;
@@ -812,6 +1069,31 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
         cs.send(pkt_bytes);
     }
 
+    // "Check for possible door logout and move over exploit": a door-free hop
+    // refreshes the last trusted position.
+    if !world
+        .geo
+        .doors
+        .check_doors_between(real_x, real_y, real_z, pkt.x, pkt.y, pkt.z, false)
+    {
+        set_last_server_position(world, object_id, real_x, real_y, real_z);
+    }
+
+    // `isCursorKeyMovement()`: `setSyncedXYZ` (the live move is rebased, so the
+    // next tick does not snap back) and a `ValidateLocation` broadcast.
+    if world
+        .objects
+        .has_component::<components::space::CursorKeyMovement>(&object_id)
+    {
+        set_synced_xyz(world, object_id, (pkt.x, pkt.y, pkt.z));
+        if let Some(p) = maybe_position(world, object_id) {
+            broadcast::broadcast_including_self(
+                world,
+                object_id,
+                &server_packets::validate_location(object_id, p.x, p.y, p.z, p.heading),
+            );
+        }
+    }
     // The out-of-sync snap above may have moved the player across a region
     // boundary (Java `setXYZ` → `updateWorldRegion`), and Java's
     // `ValidatePosition` ends with `player.revalidateZone(false)`.
@@ -888,9 +1170,8 @@ pub(crate) fn handle_start_rotating(world: &mut World, client_id: u32, body: &[u
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
-    // `broadcastPacket` — onlookers only; the turning client is already
-    // drawing its own rotation.
-    broadcast::broadcast_to_others(
+    // `Creature.broadcastPacket(packet)` includes the sender.
+    broadcast::broadcast_including_self(
         world,
         object_id,
         &server_packets::start_rotation(object_id, degree, side, 0),
@@ -947,10 +1228,11 @@ pub(crate) fn handle_cannot_move_anymore_in_vehicle(
     };
     // `player.isInBoat() && player.getBoat().getObjectId() == _boatId`.
     use crate::model::boat::InVehicle;
-    let aboard = world
-        .objects
-        .get_component::<InVehicle>(&object_id)
-        .is_some_and(|v| v.boat_object_id == boat_id);
+    let aboard = crate::game_loop::space::boats::is_in_boat(world, object_id)
+        && world
+            .objects
+            .get_component::<InVehicle>(&object_id)
+            .is_some_and(|v| v.boat_object_id == boat_id);
     if !aboard {
         return;
     }
@@ -1008,6 +1290,31 @@ pub(crate) fn set_position(world: &mut World, object_id: i32, (x, y, z): (i32, i
     }
 }
 
+/// Java `setSyncedXYZ`: place the creature and, when it is mid-move, rebase the
+/// move on the new spot (start there, same speed, remaining distance), so the
+/// next movement tick continues from here instead of the stale interpolation.
+pub(crate) fn set_synced_xyz(world: &mut World, object_id: i32, (x, y, z): (i32, i32, i32)) {
+    set_position(world, object_id, (x, y, z));
+    let now = world.tick;
+    if let Some(m) = world
+        .objects
+        .get_component_mut::<components::space::Movement>(&object_id)
+    {
+        let m = &mut m.0;
+        let full = (((m.dest_x - m.start_x) as f64).powi(2)
+            + ((m.dest_y - m.start_y) as f64).powi(2))
+        .sqrt();
+        let left = (((m.dest_x - x) as f64).powi(2) + ((m.dest_y - y) as f64).powi(2)).sqrt();
+        if full > 0.0 {
+            m.total_ticks = ((m.total_ticks as f64 * left / full).round() as u64).max(1);
+        }
+        m.start_x = x;
+        m.start_y = y;
+        m.start_z = z;
+        m.start_tick = now;
+    }
+}
+
 /// [`set_position`] that also faces the object — Java's
 /// `setXYZ` + `setHeading` pair, which the respawn and summon paths do
 /// together because a creature placed without a heading faces due east.
@@ -1060,7 +1367,7 @@ pub(crate) fn stop_movement(world: &mut World, object_id: i32) {
 ///
 /// Distinct from [`crate::world::region_of`], which derives a region from raw
 /// coordinates; this reads the cell the object is actually registered in.
-pub(crate) fn region_cell_of(world: &World, object_id: i32) -> Option<(i32, i32)> {
+pub(crate) fn region_cell_of(world: &World, object_id: i32) -> Option<crate::world::Region> {
     world
         .objects
         .get_component::<components::space::RegionCell>(&object_id)

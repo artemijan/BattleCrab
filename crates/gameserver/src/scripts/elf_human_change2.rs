@@ -27,6 +27,11 @@
 //! Dark Elf uses). `THIRD_CLASS_GROUP` is checked *before* the source-class
 //! match, so a third-class player asking for anything gets the refusal page
 //! rather than silence.
+//!
+//! **Essence:** Java keeps the coupon call, but the Essence datapack declares
+//! no C-grade shadow coupon, so `give_items` drops it and nothing arrives.
+//! The proof items still exist as templates; Essence ships no quest that
+//! hands them out.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, echoed_page};
 
@@ -80,8 +85,8 @@ struct Spec {
 const FIGHTER: Spec = Spec {
     name: "ElfHumanFighterChange2",
     html_dir: "village_master/ElfHumanFighterChange2",
-    // Hannavalt, Klaus, Siria, Sedrick, Marcus, Bernhard, Siegmund, Hector.
-    npcs: &[30109, 30187, 30689, 30849, 30900, 31276, 31321, 31965],
+    // Hannavalt, Klaus, Siria, Sedrick, Marcus, Bernhard.
+    npcs: &[30109, 30187, 30689, 30849, 30900, 31276],
     page_npc: 30109,
     group: "FIGHTER_GROUP",
     human_class: "HUMAN_FALL_CLASS",
@@ -138,8 +143,8 @@ const FIGHTER: Spec = Spec {
 const WIZARD: Spec = Spec {
     name: "ElfHumanWizardChange2",
     html_dir: "village_master/ElfHumanWizardChange2",
-    // Jurek, Arkenias, Valleria, Scraide, Drikiyan, Valdis, Halaster, Javier.
-    npcs: &[30115, 30174, 30176, 30694, 30854, 31331, 31755, 31996],
+    // Jurek, Arkenias, Valleria, Scraide, Drikiyan, Halaster.
+    npcs: &[30115, 30174, 30176, 30694, 30854, 31587],
     page_npc: 30115,
     group: "WIZARD_GROUP",
     human_class: "HUMAN_MALL_CLASS",
@@ -178,8 +183,8 @@ const WIZARD: Spec = Spec {
 const CLERIC: Spec = Spec {
     name: "ElfHumanClericChange2",
     html_dir: "village_master/ElfHumanClericChange2",
-    // Maximilian, Hollint, Orven, Squillari, Gregory, Innocentin, Baryl.
-    npcs: &[30120, 30191, 30857, 30905, 31279, 31328, 31968],
+    // Maximilian, Hollint, Orven, Squillari, Gregory.
+    npcs: &[30120, 30191, 30857, 30905, 31279],
     page_npc: 30120,
     group: "CLERIC_GROUP",
     human_class: "HUMAN_CALL_CLASS",

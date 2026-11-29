@@ -191,7 +191,13 @@ fn damage_breaks_fake_death() {
         "playing dead to begin with"
     );
 
-    combat::apply_physical_damage(&mut world, MOB_OID, PLAYER, 10.0, false, false);
+    combat::apply_physical_damage(
+        &mut world,
+        MOB_OID,
+        PLAYER,
+        10.0,
+        combat::DamageHit::default(),
+    );
 
     assert_eq!(
         abnormal::flags_of(&world, PLAYER) & effect_flag::FAKE_DEATH,
@@ -209,7 +215,13 @@ fn a_zero_damage_hit_does_not_break_fake_death() {
     add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 20, 300, 0, 0);
     give_flag_buff(&mut world, PLAYER, 60, effect_flag::FAKE_DEATH);
 
-    combat::apply_physical_damage(&mut world, MOB_OID, PLAYER, 0.0, false, false);
+    combat::apply_physical_damage(
+        &mut world,
+        MOB_OID,
+        PLAYER,
+        0.0,
+        combat::DamageHit::default(),
+    );
 
     assert_ne!(
         abnormal::flags_of(&world, PLAYER) & effect_flag::FAKE_DEATH,
@@ -280,8 +292,8 @@ fn real_dist_fake_death_parses_both_halves() {
 #[test]
 fn real_dist_silent_move_skills_contribute_the_flag() {
     let skills = dist::skills();
-    // Silent Move 221, Dance of Shadows 366, Stealth 411.
-    for id in [221, 366, 411] {
+    // Silent Move 221, Stealth 411, Hide 922.
+    for id in [221, 411, 922] {
         let skill = skills
             .get(id, 1)
             .unwrap_or_else(|| panic!("skill {id} loads"));
@@ -304,4 +316,59 @@ fn real_dist_silent_move_skills_contribute_the_flag() {
             "skill {id} keeps its other effects too"
         );
     }
+}
+
+/// `SeeThroughSilentMove` (Essence): a monster the script marks notices a
+/// silent-moving player, as a raid boss does.
+#[test]
+fn a_marked_monster_sees_through_silent_move() {
+    let (mut world, _db, _l) = stealth_world();
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 20, 300, 0, 0);
+    world.objects.add_components(
+        &MOB_OID,
+        crate::model::components::combat::SeesThroughSilentMove,
+    );
+    give_flag_buff(&mut world, PLAYER, 221, effect_flag::SILENT_MOVE);
+
+    advance_world(&mut world, AGGRO_WARMUP);
+    assert!(hate_on(&world, MOB_OID, PLAYER) > 0.0);
+}
+
+/// `thinkActive`'s sweep covers every `Creature` that `isPlayable()` — a
+/// summoned servitor standing in an aggressive monster's aggro range draws its
+/// interest even with its owner far outside it.
+#[test]
+fn an_aggressive_monster_notices_a_servitor_whose_owner_is_out_of_range() {
+    const SUMMON: i32 = NPC_OID + 50;
+    let (mut world, _db, _l) = stealth_world();
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 20, 700, 0, 0);
+    add_test_npc(&mut world, SUMMON, MOB_ID, "Servitor", 20, 800, 0, 0);
+    world.objects.add_components(
+        &SUMMON,
+        crate::model::components::summons::ServitorOf {
+            owner_object_id: PLAYER,
+            reference_skill: 0,
+            expires_at_tick: u64::MAX,
+            life_time_secs: 0,
+            life_remaining_ms: 0,
+            following: true,
+            defending: false,
+            consume_item_id: 0,
+            consume_item_count: 0,
+            next_consume_tick: u64::MAX,
+        },
+    );
+
+    advance_world(&mut world, AGGRO_WARMUP);
+    assert_eq!(
+        hate_on(&world, MOB_OID, PLAYER),
+        0.0,
+        "owner is out of range"
+    );
+    assert!(
+        hate_on(&world, MOB_OID, SUMMON) > 0.0,
+        "the servitor inside the range is noticed"
+    );
 }

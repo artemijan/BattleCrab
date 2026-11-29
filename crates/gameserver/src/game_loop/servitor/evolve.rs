@@ -378,6 +378,8 @@ fn summon_evolved(
                 sp: 0,
                 fed: i32::MAX,
                 restore: true,
+                evolve: None,
+                skills: Vec::new(),
             },
         );
     }
@@ -391,13 +393,7 @@ fn summon_evolved(
     // one stood, not beside the owner. The region index has to follow the move
     // or the pet would stay listed in the cell `spawn_npc_at` chose.
     if let Some(pos) = at {
-        if let Some(p) = world
-            .objects
-            .get_component_mut::<crate::model::components::space::Position>(&pet_oid)
-        {
-            *p = pos;
-        }
-        crate::game_loop::space::visibility::update_npc_region(world, pet_oid);
+        crate::game_loop::servitor::pet::place_pet(world, pet_oid, pos);
     }
     // `item.setEnchantLevel(petSummon.getLevel())` — the collar records the
     // level, which is what a later `restore` reads back out.

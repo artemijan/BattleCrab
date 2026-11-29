@@ -135,9 +135,8 @@ pub(super) fn aggro_range_candidates(world: &mut World, npc_oid: i32) -> Vec<i32
 ///
 /// - **`SILENT_MOVE`** (Silent Move 221, Stealth 411, Dance of Shadows 366):
 ///   `!me.isRaid() && !me.canSeeThroughSilentMove() && target.isSilentMovingAffected()`.
-///   Raid bosses see through stealth; `canSeeThroughSilentMove` is always false
-///   on this dist (`setSeeThroughSilentMove` has no callers in the whole Java
-///   tree), so only the raid exemption is ported.
+///   Raid bosses see through stealth, and so do the monsters the
+///   `SeeThroughSilentMove` script marks (`SeesThroughSilentMove`).
 /// - **`FAKE_DEATH`** via `isAlikeDead()`, which `Player` overrides to include
 ///   it — the very first check in the method.
 ///
@@ -169,7 +168,10 @@ pub(crate) fn notices_target(world: &World, npc_oid: i32, target_oid: i32) -> bo
     }
     if flags & effect_flag::SILENT_MOVE != 0 {
         let is_raid = is_raid_npc(world, npc_oid);
-        if !is_raid {
+        let sees_through = world
+            .objects
+            .has_component::<crate::model::components::combat::SeesThroughSilentMove>(&npc_oid);
+        if !is_raid && !sees_through {
             return false;
         }
     }
@@ -184,7 +186,7 @@ pub(crate) fn notices_target(world: &World, npc_oid: i32, target_oid: i32) -> bo
 /// includes unattended shops — they are `Player` objects in the region index.
 pub(super) fn players_in_range_los(
     world: &World,
-    region: (i32, i32),
+    region: crate::world::Region,
     nx: i32,
     ny: i32,
     nz: i32,
@@ -212,6 +214,46 @@ pub(super) fn players_in_range_los(
     out
 }
 
+/// The summon half of `thinkActive`'s `forEachVisibleObjectInRange(npc,
+/// Creature.class, range, …)` sweep: `t.isPlayable()` covers servitors and
+/// pets as well as players, so an aggressive mob takes an interest in a
+/// summoned creature standing inside its aggro sphere.
+pub(super) fn summons_in_range_los(
+    world: &World,
+    region: crate::world::Region,
+    nx: i32,
+    ny: i32,
+    nz: i32,
+    range: f64,
+) -> Vec<i32> {
+    use crate::model::components::summons::{PetOf, ServitorOf};
+    let range_sq = range * range;
+    let mut out = Vec::new();
+    for oid in world.npcs_visible_from(region) {
+        if !world.objects.has_component::<ServitorOf>(&oid)
+            && !world.objects.has_component::<PetOf>(&oid)
+        {
+            continue;
+        }
+        let (Some(pos), Some(v)) = (
+            world.objects.get_component::<Position>(&oid),
+            world.objects.get_component::<Vitals>(&oid),
+        ) else {
+            continue;
+        };
+        if !v.dead
+            && ((pos.x - nx) as f64).powi(2)
+                + ((pos.y - ny) as f64).powi(2)
+                + ((pos.z - nz) as f64).powi(2)
+                <= range_sq
+            && world.geo.can_see_target(nx, ny, nz, pos.x, pos.y, pos.z)
+        {
+            out.push(oid);
+        }
+    }
+    out
+}
+
 /// Java `AttackableAI.isAggressiveTowards`, `me instanceof Guard` branch.
 /// Guards seed hate on nearby **PKs** (reputation < 0) so the ordinary attack
 /// loop takes over from there.
@@ -231,7 +273,7 @@ pub(super) fn set_hate_for(world: &mut World, npc_oid: i32, in_range: Vec<i32>) 
         }
     }
 }
-pub(super) fn guard_aggro_scan(world: &mut World, npc_oid: i32, region: (i32, i32)) {
+pub(super) fn guard_aggro_scan(world: &mut World, npc_oid: i32, region: crate::world::Region) {
     let (nx, ny, nz) = {
         let Some(pos) = maybe_position(world, npc_oid) else {
             return;
@@ -239,16 +281,60 @@ pub(super) fn guard_aggro_scan(world: &mut World, npc_oid: i32, region: (i32, i3
         (pos.x, pos.y, pos.z)
     };
     let mut pks = players_in_range_los(world, region, nx, ny, nz, GUARD_AGGRO_RANGE);
-    // `getReputation() < 0` is the whole test: a clean player walks past a
-    // guard untouched no matter how close.
+    // `getReputation() < 0`, or, past it, `Player.isAutoAttackable(guard)`:
+    // the faction guards' arm, then the same reputation test. A clean player
+    // walks past a guard of no side untouched no matter how close.
     pks.retain(|&pid| {
         world
             .objects
             .get_component::<crate::model::Player>(&pid)
             .is_some_and(|p| p.reputation < 0)
+            || crate::game_loop::character::faction::guard_is_enemy(world, npc_oid, pid)
     });
     // Guards run the same `isAggressiveTowards` (Java `Guard extends
     // Attackable`), so stealth and fake death hide a PK from them too.
     pks.retain(|&pid| notices_target(world, npc_oid, pid));
     set_hate_for(world, npc_oid, pks);
+    fake_players_aggro_scan(world, npc_oid, region, GUARD_AGGRO_RANGE);
+}
+
+/// `AttackableAI.thinkActive`'s `t.isFakePlayer()` arm of the aggro scan: a
+/// visible fake player in `range` that clears `isAggressiveTowards` (alive,
+/// line of sight, `isAutoAttackable(me)`) gets first-sight hate. The scanning
+/// NPC is never a fake one here: an aggressive fake runs its own pick.
+pub(super) fn fake_players_aggro_scan(
+    world: &mut World,
+    npc_oid: i32,
+    region: crate::world::Region,
+    range: f64,
+) {
+    let Some(me) = maybe_position(world, npc_oid) else {
+        return;
+    };
+    let range_sq = range * range;
+    let fakes: Vec<i32> = world
+        .npcs_visible_from(region)
+        .into_iter()
+        .filter(|&oid| {
+            oid != npc_oid && crate::game_loop::npc::fake_player::is_fake_player(world, oid)
+        })
+        .filter(|&oid| {
+            let (Some(pos), Some(v)) = (
+                world.objects.get_component::<Position>(&oid),
+                world.objects.get_component::<Vitals>(&oid),
+            ) else {
+                return false;
+            };
+            !v.dead
+                && ((pos.x - me.x) as f64).powi(2)
+                    + ((pos.y - me.y) as f64).powi(2)
+                    + ((pos.z - me.z) as f64).powi(2)
+                    <= range_sq
+                && crate::game_loop::combat::target::is_auto_attackable(world, npc_oid, oid)
+                && world
+                    .geo
+                    .can_see_target(me.x, me.y, me.z, pos.x, pos.y, pos.z)
+        })
+        .collect();
+    set_hate_for(world, npc_oid, fakes);
 }

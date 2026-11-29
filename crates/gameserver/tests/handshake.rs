@@ -15,7 +15,7 @@ use gameserver::network::connection::{NetworkConfig, accept_loop};
 use gameserver::network::{NetEvent, NetEventTx};
 use tokio::net::TcpStream;
 
-const PROTOCOL: i32 = 110;
+const PROTOCOL: i32 = 542;
 
 async fn start_server(
     cfg: NetworkConfig,
@@ -37,7 +37,7 @@ fn cfg() -> NetworkConfig {
         packet_encryption: true,
         protocol_list: vec![PROTOCOL],
         server_id: 1,
-        is_classic: true,
+        server_type: 4,
         // The shipped `Security.ini` defaults, so the transport limits are
         // exercised by the end-to-end tests rather than bypassed by them.
         security: gameserver::config::SecurityConfig::default(),
@@ -78,7 +78,10 @@ async fn accepts_protocol_and_sends_keypacket() {
     assert_eq!(r.read_i32().unwrap(), 1, "server id");
     assert_eq!(r.read_u8().unwrap(), 1);
     assert_eq!(r.read_i32().unwrap(), 0, "obfuscation key");
-    assert_eq!(r.read_u8().unwrap(), 1, "isClassic");
+    assert_eq!(r.read_u8().unwrap(), 4, "server type: Essence");
+    assert_eq!(r.read_u8().unwrap(), 0);
+    assert_eq!(r.read_u8().unwrap(), 0);
+    assert_eq!(r.remaining(), 0);
 
     // The game thread must have been told the client connected.
     let ev = net_rx.recv_timeout(Duration::from_secs(1)).unwrap();
@@ -103,7 +106,11 @@ async fn accepts_protocol_and_sends_keypacket() {
     write_frame(&mut stream, &wire).await.unwrap();
 
     // The server must decrypt it back to the original bytes and forward it.
-    let ev = net_rx.recv_timeout(Duration::from_secs(1)).unwrap();
+    let mut ev = net_rx.recv_timeout(Duration::from_secs(1)).unwrap();
+    // The accepted protocol version is forwarded first (for `//charinfo`).
+    if matches!(ev, GameEvent::Net(NetEvent::ProtocolVersion { .. })) {
+        ev = net_rx.recv_timeout(Duration::from_secs(1)).unwrap();
+    }
     match ev {
         GameEvent::Net(NetEvent::Received { data, .. }) => {
             assert_eq!(data, plain, "server decrypt must match client plaintext")

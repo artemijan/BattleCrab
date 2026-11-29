@@ -1,113 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
 <list enabled="true" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../xsd/zones.xsd">
 	<!-- No Bookmark Zones -->
-	<zone name="no_boormark_boss_area_valakas" type="ConditionZone" shape="NPoly" minZ="-3753" maxZ="32767">
+	<zone name="no_bookmark_boss_area_valakas" type="ConditionZone" shape="NPoly" minZ="-3753" maxZ="32767">
 		<stat name="NoBookmark" val="true" />
 		<node X="196710" Y="-130845" />
 		<node X="228895" Y="-130845" />
 		<node X="229126" Y="-96162" />
 		<node X="196478" Y="-98187" />
 	</zone>
-	<zone name="no_boormark_oracle_of_dusk_waitroom" type="ConditionZone" shape="NPoly" minZ="-5383" maxZ="-4883">
+	<zone name="no_bookmark_oracle_of_dusk_waitroom" type="ConditionZone" shape="NPoly" minZ="-5383" maxZ="-4883">
 		<stat name="NoBookmark" val="true" />
 		<node X="-82064" Y="85608" />
 		<node X="-75832" Y="85626" />
 		<node X="-75832" Y="88068" />
 		<node X="-82099" Y="88080" />
 	</zone>
-	<zone name="no_boormark_oracle_of_dawn_waitroom" type="ConditionZone" shape="NPoly" minZ="-5118" maxZ="-4618">
+	<zone name="no_bookmark_oracle_of_dawn_waitroom" type="ConditionZone" shape="NPoly" minZ="-5118" maxZ="-4618">
 		<stat name="NoBookmark" val="true" />
 		<node X="-80884" Y="110475" />
 		<node X="-74529" Y="110476" />
 		<node X="-74524" Y="113224" />
 		<node X="-80892" Y="113211" />
 	</zone>
-	<zone name="no_boormark_rift_between_worlds_waitroom" type="ConditionZone" shape="NPoly" minZ="-6949" maxZ="-6449">
+	<zone name="no_bookmark_rift_between_worlds_waitroom" type="ConditionZone" shape="NPoly" minZ="-6949" maxZ="-6449">
 		<stat name="NoBookmark" val="true" />
 		<node X="-115608" Y="-182374" />
 		<node X="-113976" Y="-182380" />
 		<node X="-113990" Y="-177851" />
 		<node X="-115606" Y="-177858" />
 	</zone>
-	<zone name="no_boormark_monster_derby_track" type="ConditionZone" shape="NPoly" minZ="-3668" maxZ="-3168">
-		<stat name="NoBookmark" val="true" />
-		<node X="14566" Y="182997" />
-		<node X="13257" Y="182976" />
-		<node X="13250" Y="184333" />
-		<node X="11629" Y="184316" />
-		<node X="11621" Y="181298" />
-		<node X="14486" Y="181302" />
-	</zone>
-	<zone name="no_boormark_gm_prison" type="ConditionZone" shape="NPoly" minZ="-2992" maxZ="-2792">
+	<zone name="no_bookmark_gm_prison" type="ConditionZone" shape="NPoly" minZ="-2992" maxZ="-2792">
 		<stat name="NoBookmark" val="true" />
 		<node X="-116390" Y="-251581" />
 		<node X="-112756" Y="-251617" />
 		<node X="-112720" Y="-248199" />
 		<node X="-116354" Y="-248217" />
 	</zone>
-	<zone name="no_boormark_boss_area_valakas" type="ConditionZone" shape="NPoly" minZ="-3753" maxZ="32767">
+	<zone name="no_bookmark_boss_area_valakas" type="ConditionZone" shape="NPoly" minZ="-3753" maxZ="32767">
 		<stat name="NoBookmark" val="true" />
 		<node X="196710" Y="-130845" />
 		<node X="228895" Y="-130845" />
 		<node X="229126" Y="-96162" />
 		<node X="196478" Y="-98187" />
 	</zone>
-	<zone name="no_boormark_boss_area_valakas2" type="ConditionZone" shape="NPoly" minZ="-3388" maxZ="-3188">
+	<zone name="no_bookmark_boss_area_valakas2" type="ConditionZone" shape="NPoly" minZ="-3388" maxZ="-3188">
 		<stat name="NoBookmark" val="true" />
 		<node X="183634" Y="-115085" />
 		<node X="183634" Y="-114885" />
 		<node X="184000" Y="-115085" />
 		<node X="184000" Y="-114885" />
 	</zone>
-	<zone name="no_boormark_20_26_basetower_inner_01" type="ConditionZone" shape="NPoly" minZ="-10736" maxZ="-5736">
+	<zone name="no_bookmark_20_26_basetower_inner_01" type="ConditionZone" shape="NPoly" minZ="-10736" maxZ="-5736">
 		<stat name="NoBookmark" val="true" />
 		<node X="12080" Y="274633" />
 		<node X="20523" Y="274633" />
 		<node X="20553" Y="284567" />
 		<node X="11947" Y="284600" />
 	</zone>
-	<zone name="no_boormark_19_26_tower_a_inner_01" type="ConditionZone" shape="NPoly" minZ="-15364" maxZ="-6864">
+	<zone name="no_bookmark_19_26_tower_a_inner_01" type="ConditionZone" shape="NPoly" minZ="-15364" maxZ="-6864">
 		<stat name="NoBookmark" val="true" />
 		<node X="-23324" Y="276243" />
 		<node X="-17912" Y="276243" />
 		<node X="-17912" Y="280871" />
 		<node X="-23324" Y="280871" />
 	</zone>
-	<zone name="no_boormark_19_26_tower_b_inner_01" type="ConditionZone" shape="NPoly" minZ="-15504" maxZ="-7904">
+	<zone name="no_bookmark_19_26_tower_b_inner_01" type="ConditionZone" shape="NPoly" minZ="-15504" maxZ="-7904">
 		<stat name="NoBookmark" val="true" />
 		<node X="-15081" Y="271397" />
 		<node X="-9858" Y="271401" />
 		<node X="-9809" Y="282115" />
 		<node X="-15085" Y="282131" />
 	</zone>
-	<zone name="no_boormark_18_25_tower_c_inner_01" type="ConditionZone" shape="NPoly" minZ="-16148" maxZ="-4648">
+	<zone name="no_bookmark_18_25_tower_c_inner_01" type="ConditionZone" shape="NPoly" minZ="-16148" maxZ="-4648">
 		<stat name="NoBookmark" val="true" />
 		<node X="-58700" Y="238125" />
 		<node X="-39128" Y="238125" />
 		<node X="-39128" Y="253515" />
 		<node X="-58700" Y="253515" />
 	</zone>
-	<zone name="no_boormark_20_24_beres_01" type="ConditionZone" shape="NPoly" minZ="-10412" maxZ="-5112">
+	<zone name="no_bookmark_20_24_beres_01" type="ConditionZone" shape="NPoly" minZ="-10412" maxZ="-5112">
 		<stat name="NoBookmark" val="true" />
 		<node X="11214" Y="205578" />
 		<node X="20607" Y="205578" />
 		<node X="20648" Y="220271" />
 		<node X="11172" Y="220271" />
 	</zone>
-	<zone name="no_boormark_20_21_cruma_tower" type="ConditionZone" shape="NPoly" minZ="-14581" maxZ="-4581">
+	<zone name="no_bookmark_20_21_cruma_tower" type="ConditionZone" shape="NPoly" minZ="-14581" maxZ="-4581">
 		<stat name="NoBookmark" val="true" />
 		<node X="9951" Y="106537" />
 		<node X="25483" Y="106522" />
 		<node X="25456" Y="121770" />
 		<node X="9991" Y="121797" />
 	</zone>
-	<zone name="no_boormark_b_tower_bascule_bridge" type="ConditionZone" shape="NPoly" minZ="10956" maxZ="1956">
+	<zone name="no_bookmark_b_tower_bascule_bridge" type="ConditionZone" shape="NPoly" minZ="10956" maxZ="1956">
 		<stat name="NoBookmark" val="true" />
 		<node X="17887" Y="244199" />
 		<node X="20797" Y="243918" />
 		<node X="20808" Y="244101" />
 		<node X="17900" Y="244403" />
 	</zone>
-	<zone name="no_boormark_kerthang_area1" type="ConditionZone" shape="NPoly" minZ="-11624" maxZ="-11224">
+	<zone name="no_bookmark_kerthang_area1" type="ConditionZone" shape="NPoly" minZ="-11624" maxZ="-11224">
 		<stat name="NoBookmark" val="true" />
 		<node X="-85850" Y="-45960" />
 		<node X="-86761" Y="-45935" />
@@ -122,7 +114,7 @@
 		<node X="-84291" Y="-47449" />
 		<node X="-84711" Y="-47094" />
 	</zone>
-	<zone name="no_boormark_kerthang_area2" type="ConditionZone" shape="NPoly" minZ="-11620" maxZ="-11220">
+	<zone name="no_bookmark_kerthang_area2" type="ConditionZone" shape="NPoly" minZ="-11620" maxZ="-11220">
 		<stat name="NoBookmark" val="true" />
 		<node X="-84112" Y="-50103" />
 		<node X="-84830" Y="-51342" />
@@ -137,7 +129,7 @@
 		<node X="-82732" Y="-50575" />
 		<node X="-83454" Y="-49986" />
 	</zone>
-	<zone name="no_boormark_kerthang_area3" type="ConditionZone" shape="NPoly" minZ="-11716" maxZ="-11316">
+	<zone name="no_bookmark_kerthang_area3" type="ConditionZone" shape="NPoly" minZ="-11716" maxZ="-11316">
 		<stat name="NoBookmark" val="true" />
 		<node X="-79843" Y="-49874" />
 		<node X="-81401" Y="-50399" />
@@ -152,7 +144,7 @@
 		<node X="-78890" Y="-51583" />
 		<node X="-79378" Y="-50568" />
 	</zone>
-	<zone name="no_boormark_kerthang_area4" type="ConditionZone" shape="NPoly" minZ="-11592" maxZ="-11192">
+	<zone name="no_bookmark_kerthang_area4" type="ConditionZone" shape="NPoly" minZ="-11592" maxZ="-11192">
 		<stat name="NoBookmark" val="true" />
 		<node X="-79343" Y="-47478" />
 		<node X="-80117" Y="-47109" />
@@ -167,7 +159,7 @@
 		<node X="-76946" Y="-46451" />
 		<node X="-77668" Y="-45794" />
 	</zone>
-	<zone name="no_boormark_kerthang_area5" type="ConditionZone" shape="NPoly" minZ="-11640" maxZ="-11240">
+	<zone name="no_bookmark_kerthang_area5" type="ConditionZone" shape="NPoly" minZ="-11640" maxZ="-11240">
 		<stat name="NoBookmark" val="true" />
 		<node X="-82326" Y="-43857" />
 		<node X="-83361" Y="-43681" />
@@ -181,62 +173,6 @@
 		<node X="-79968" Y="-44123" />
 		<node X="-80245" Y="-43614" />
 		<node X="-81544" Y="-43878" />
-	</zone>
-	<zone name="no_bookmark_dion_monster_race1" type="ConditionZone" shape="NPoly" minZ="-3652" maxZ="-3452">
-		<stat name="NoBookmark" val="true" />
-		<node X="11714" Y="181568" />
-		<node X="14406" Y="181571" />
-		<node X="14405" Y="182673" />
-		<node X="11714" Y="182673" />
-	</zone>
-	<zone name="no_bookmark_dion_monster_race2" type="ConditionZone" shape="NPoly" minZ="-3610" maxZ="-3410">
-		<stat name="NoBookmark" val="true" />
-		<node X="13309" Y="181324" />
-		<node X="14061" Y="181324" />
-		<node X="14061" Y="181610" />
-		<node X="13309" Y="181610" />
-	</zone>
-	<zone name="no_bookmark_dion_monster_race3" type="ConditionZone" shape="NPoly" minZ="-3608" maxZ="-3408">
-		<stat name="NoBookmark" val="true" />
-		<node X="13559" Y="182641" />
-		<node X="14073" Y="182640" />
-		<node X="14073" Y="182919" />
-		<node X="13560" Y="182918" />
-	</zone>
-	<zone name="no_bookmark_dion_monster_race4" type="ConditionZone" shape="NPoly" minZ="-3612" maxZ="-3412">
-		<stat name="NoBookmark" val="true" />
-		<node X="12196" Y="182662" />
-		<node X="12447" Y="182663" />
-		<node X="12447" Y="182774" />
-		<node X="12197" Y="182774" />
-	</zone>
-	<zone name="no_bookmark_dion_monster_race5" type="ConditionZone" shape="NPoly" minZ="-3624" maxZ="-3424">
-		<stat name="NoBookmark" val="true" />
-		<node X="11706" Y="182774" />
-		<node X="13194" Y="182774" />
-		<node X="13194" Y="183006" />
-		<node X="11701" Y="183017" />
-	</zone>
-	<zone name="no_bookmark_dion_monster_race6" type="ConditionZone" shape="NPoly" minZ="-3616" maxZ="-3416">
-		<stat name="NoBookmark" val="true" />
-		<node X="11701" Y="184017" />
-		<node X="13188" Y="184011" />
-		<node X="13194" Y="184265" />
-		<node X="11701" Y="184260" />
-	</zone>
-	<zone name="no_bookmark_dion_monster_race7" type="ConditionZone" shape="NPoly" minZ="-3660" maxZ="-3460">
-		<stat name="NoBookmark" val="true" />
-		<node X="11699" Y="182993" />
-		<node X="11949" Y="182990" />
-		<node X="11944" Y="184036" />
-		<node X="11697" Y="184032" />
-	</zone>
-	<zone name="no_bookmark_dion_monster_race8" type="ConditionZone" shape="NPoly" minZ="-3636" maxZ="-3436">
-		<stat name="NoBookmark" val="true" />
-		<node X="12945" Y="182992" />
-		<node X="13193" Y="182987" />
-		<node X="13193" Y="184019" />
-		<node X="12945" Y="184029" />
 	</zone>
 	<zone name="no_bookmark_gludin_pvp_peace_1" type="ConditionZone" shape="NPoly" minZ="-3723" maxZ="-3223">
 		<stat name="NoBookmark" val="true" />
@@ -530,7 +466,7 @@
 		<node X="-113293" Y="-182247" />
 		<node X="-116217" Y="-182247" />
 	</zone>
-	<zone name="no_bookmark_balakas_no_restart" type="ConditionZone" shape="NPoly" minZ="-2572" maxZ="5428">
+	<zone name="no_bookmark_valakas_no_restart" type="ConditionZone" shape="NPoly" minZ="-2572" maxZ="5428">
 		<stat name="NoBookmark" val="true" />
 		<node X="196866" Y="-130845" />
 		<node X="229289" Y="-130860" />
@@ -604,21 +540,21 @@
 		<node X="-98826" Y="-197290" />
 		<node X="-130890" Y="-197075" />
 	</zone>
-	<zone name="no_boormark_olympiad_no_restart1" type="ConditionZone" shape="NPoly" minZ="-5000" maxZ="32767">
+	<zone name="no_bookmark_olympiad_no_restart1" type="ConditionZone" shape="NPoly" minZ="-5000" maxZ="32767">
 		<stat name="NoBookmark" val="true" />
 		<node X="-155585" Y="-253925" />
 		<node X="-139294" Y="-253916" />
 		<node X="-139298" Y="-237620" />
 		<node X="-155615" Y="-237611" />
 	</zone>
-	<zone name="no_boormark_olympiad_no_restart1" type="ConditionZone" shape="NPoly" minZ="-4968" maxZ="32767">
+	<zone name="no_bookmark_olympiad_no_restart1" type="ConditionZone" shape="NPoly" minZ="-4968" maxZ="32767">
 		<stat name="NoBookmark" val="true" />
 		<node X="-155584" Y="-221153" />
 		<node X="-139293" Y="-221144" />
 		<node X="-139297" Y="-204849" />
 		<node X="-155614" Y="-204839" />
 	</zone>
-	<zone name="no_boormark_olympiad_no_restart1" type="ConditionZone" shape="NPoly" minZ="-4936" maxZ="32767">
+	<zone name="no_bookmark_olympiad_no_restart1" type="ConditionZone" shape="NPoly" minZ="-4936" maxZ="32767">
 		<stat name="NoBookmark" val="true" />
 		<node X="-155577" Y="-188340" />
 		<node X="-139287" Y="-188331" />
@@ -752,7 +688,7 @@
 		<node X="190324" Y="-115548" />
 		<node X="188992" Y="-116344" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_1" type="ConditionZone" shape="NPoly" minZ="-1700" maxZ="-1500">
+	<zone name="no_bookmark_valakas_lava_1" type="ConditionZone" shape="NPoly" minZ="-1700" maxZ="-1500">
 		<stat name="NoBookmark" val="true" />
 		<node X="212916" Y="-117204" />
 		<node X="213404" Y="-117248" />
@@ -760,7 +696,7 @@
 		<node X="213012" Y="-116444" />
 		<node X="212828" Y="-116928" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_2" type="ConditionZone" shape="NPoly" minZ="-1800" maxZ="-1600">
+	<zone name="no_bookmark_valakas_lava_2" type="ConditionZone" shape="NPoly" minZ="-1800" maxZ="-1600">
 		<stat name="NoBookmark" val="true" />
 		<node X="212304" Y="-116608" />
 		<node X="212708" Y="-116660" />
@@ -768,14 +704,14 @@
 		<node X="212416" Y="-116144" />
 		<node X="212140" Y="-116336" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_3" type="ConditionZone" shape="NPoly" minZ="-1772" maxZ="-1572">
+	<zone name="no_bookmark_valakas_lava_3" type="ConditionZone" shape="NPoly" minZ="-1772" maxZ="-1572">
 		<stat name="NoBookmark" val="true" />
 		<node X="214032" Y="-116748" />
 		<node X="214488" Y="-116652" />
 		<node X="214548" Y="-116352" />
 		<node X="214064" Y="-116232" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_4" type="ConditionZone" shape="NPoly" minZ="-1800" maxZ="-1600">
+	<zone name="no_bookmark_valakas_lava_4" type="ConditionZone" shape="NPoly" minZ="-1800" maxZ="-1600">
 		<stat name="NoBookmark" val="true" />
 		<node X="214424" Y="-115452" />
 		<node X="214776" Y="-115520" />
@@ -784,7 +720,7 @@
 		<node X="214460" Y="-114824" />
 		<node X="214412" Y="-115080" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_5" type="ConditionZone" shape="NPoly" minZ="-1820" maxZ="-1620">
+	<zone name="no_bookmark_valakas_lava_5" type="ConditionZone" shape="NPoly" minZ="-1820" maxZ="-1620">
 		<stat name="NoBookmark" val="true" />
 		<node X="214668" Y="-114276" />
 		<node X="214948" Y="-113876" />
@@ -792,7 +728,7 @@
 		<node X="214228" Y="-113884" />
 		<node X="214340" Y="-114148" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_6" type="ConditionZone" shape="NPoly" minZ="-1768" maxZ="-1568">
+	<zone name="no_bookmark_valakas_lava_6" type="ConditionZone" shape="NPoly" minZ="-1768" maxZ="-1568">
 		<stat name="NoBookmark" val="true" />
 		<node X="213916" Y="-115660" />
 		<node X="214220" Y="-114648" />
@@ -804,14 +740,14 @@
 		<node X="212696" Y="-116036" />
 		<node X="213200" Y="-116136" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_7" type="ConditionZone" shape="NPoly" minZ="-1764" maxZ="-1564">
+	<zone name="no_bookmark_valakas_lava_7" type="ConditionZone" shape="NPoly" minZ="-1764" maxZ="-1564">
 		<stat name="NoBookmark" val="true" />
 		<node X="210524" Y="-114376" />
 		<node X="211144" Y="-114604" />
 		<node X="211148" Y="-114340" />
 		<node X="210764" Y="-114116" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_8" type="ConditionZone" shape="NPoly" minZ="-1716" maxZ="-1516">
+	<zone name="no_bookmark_valakas_lava_8" type="ConditionZone" shape="NPoly" minZ="-1716" maxZ="-1516">
 		<stat name="NoBookmark" val="true" />
 		<node X="212276" Y="-113016" />
 		<node X="212932" Y="-112836" />
@@ -820,7 +756,7 @@
 		<node X="212188" Y="-112604" />
 		<node X="212144" Y="-112820" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_9" type="ConditionZone" shape="NPoly" minZ="-1720" maxZ="-1520">
+	<zone name="no_bookmark_valakas_lava_9" type="ConditionZone" shape="NPoly" minZ="-1720" maxZ="-1520">
 		<stat name="NoBookmark" val="true" />
 		<node X="211608" Y="-113560" />
 		<node X="211944" Y="-113408" />
@@ -828,7 +764,7 @@
 		<node X="211220" Y="-112780" />
 		<node X="211204" Y="-113400" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_10" type="ConditionZone" shape="NPoly" minZ="-1732" maxZ="-1532">
+	<zone name="no_bookmark_valakas_lava_10" type="ConditionZone" shape="NPoly" minZ="-1732" maxZ="-1532">
 		<stat name="NoBookmark" val="true" />
 		<node X="210596" Y="-116292" />
 		<node X="210904" Y="-116088" />
@@ -836,7 +772,7 @@
 		<node X="210784" Y="-115612" />
 		<node X="210308" Y="-115904" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_11" type="ConditionZone" shape="NPoly" minZ="-1736" maxZ="-1536">
+	<zone name="no_bookmark_valakas_lava_11" type="ConditionZone" shape="NPoly" minZ="-1736" maxZ="-1536">
 		<stat name="NoBookmark" val="true" />
 		<node X="211272" Y="-117352" />
 		<node X="211660" Y="-117220" />
@@ -849,7 +785,7 @@
 		<node X="210928" Y="-116296" />
 		<node X="210872" Y="-117028" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_12" type="ConditionZone" shape="NPoly" minZ="-1748" maxZ="-1548">
+	<zone name="no_bookmark_valakas_lava_12" type="ConditionZone" shape="NPoly" minZ="-1748" maxZ="-1548">
 		<stat name="NoBookmark" val="true" />
 		<node X="211528" Y="-117312" />
 		<node X="212828" Y="-117884" />
@@ -858,7 +794,7 @@
 		<node X="212300" Y="-116812" />
 		<node X="211796" Y="-117168" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_13" type="ConditionZone" shape="NPoly" minZ="-1792" maxZ="-1592">
+	<zone name="no_bookmark_valakas_lava_13" type="ConditionZone" shape="NPoly" minZ="-1792" maxZ="-1592">
 		<stat name="NoBookmark" val="true" />
 		<node X="213224" Y="-117956" />
 		<node X="213204" Y="-117548" />
@@ -866,14 +802,14 @@
 		<node X="212792" Y="-117456" />
 		<node X="212836" Y="-117916" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_14" type="ConditionZone" shape="NPoly" minZ="-1812" maxZ="-1612">
+	<zone name="no_bookmark_valakas_lava_14" type="ConditionZone" shape="NPoly" minZ="-1812" maxZ="-1612">
 		<stat name="NoBookmark" val="true" />
 		<node X="213440" Y="-118004" />
 		<node X="213852" Y="-118004" />
 		<node X="213728" Y="-117728" />
 		<node X="213584" Y="-117748" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_15" type="ConditionZone" shape="NPoly" minZ="-1764" maxZ="-1564">
+	<zone name="no_bookmark_valakas_lava_15" type="ConditionZone" shape="NPoly" minZ="-1764" maxZ="-1564">
 		<stat name="NoBookmark" val="true" />
 		<node X="213988" Y="-117184" />
 		<node X="213808" Y="-117232" />
@@ -883,7 +819,7 @@
 		<node X="214232" Y="-117560" />
 		<node X="214224" Y="-117412" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_16" type="ConditionZone" shape="NPoly" minZ="-1716" maxZ="-1516">
+	<zone name="no_bookmark_valakas_lava_16" type="ConditionZone" shape="NPoly" minZ="-1716" maxZ="-1516">
 		<stat name="NoBookmark" val="true" />
 		<node X="214564" Y="-117840" />
 		<node X="214844" Y="-117352" />
@@ -891,14 +827,14 @@
 		<node X="214436" Y="-117300" />
 		<node X="214304" Y="-117592" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_17" type="ConditionZone" shape="NPoly" minZ="-1700" maxZ="-1500">
+	<zone name="no_bookmark_valakas_lava_17" type="ConditionZone" shape="NPoly" minZ="-1700" maxZ="-1500">
 		<stat name="NoBookmark" val="true" />
 		<node X="215148" Y="-117144" />
 		<node X="215300" Y="-117208" />
 		<node X="215516" Y="-116568" />
 		<node X="215296" Y="-116592" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_18" type="ConditionZone" shape="NPoly" minZ="-1684" maxZ="-1484">
+	<zone name="no_bookmark_valakas_lava_18" type="ConditionZone" shape="NPoly" minZ="-1684" maxZ="-1484">
 		<stat name="NoBookmark" val="true" />
 		<node X="215356" Y="-116304" />
 		<node X="215584" Y="-116508" />
@@ -912,7 +848,7 @@
 		<node X="215420" Y="-115756" />
 		<node X="215296" Y="-115852" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_19" type="ConditionZone" shape="NPoly" minZ="-1740" maxZ="-1540">
+	<zone name="no_bookmark_valakas_lava_19" type="ConditionZone" shape="NPoly" minZ="-1740" maxZ="-1540">
 		<stat name="NoBookmark" val="true" />
 		<node X="214888" Y="-114200" />
 		<node X="216164" Y="-114560" />
@@ -921,14 +857,14 @@
 		<node X="214240" Y="-113388" />
 		<node X="215420" Y="-113568" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_20" type="ConditionZone" shape="NPoly" minZ="-1792" maxZ="-1592">
+	<zone name="no_bookmark_valakas_lava_20" type="ConditionZone" shape="NPoly" minZ="-1792" maxZ="-1592">
 		<stat name="NoBookmark" val="true" />
 		<node X="213792" Y="-112592" />
 		<node X="214948" Y="-111748" />
 		<node X="213932" Y="-111516" />
 		<node X="213624" Y="-112404" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_21" type="ConditionZone" shape="NPoly" minZ="-1772" maxZ="-1572">
+	<zone name="no_bookmark_valakas_lava_21" type="ConditionZone" shape="NPoly" minZ="-1772" maxZ="-1572">
 		<stat name="NoBookmark" val="true" />
 		<node X="212408" Y="-112372" />
 		<node X="212800" Y="-111924" />
@@ -938,7 +874,7 @@
 		<node X="211904" Y="-112736" />
 		<node X="212280" Y="-112092" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_22" type="ConditionZone" shape="NPoly" minZ="-1744" maxZ="-1544">
+	<zone name="no_bookmark_valakas_lava_22" type="ConditionZone" shape="NPoly" minZ="-1744" maxZ="-1544">
 		<stat name="NoBookmark" val="true" />
 		<node X="211120" Y="-112784" />
 		<node X="211300" Y="-112484" />
@@ -950,14 +886,14 @@
 		<node X="211088" Y="-113220" />
 		<node X="210720" Y="-112888" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_23" type="ConditionZone" shape="NPoly" minZ="-1600" maxZ="-1400">
+	<zone name="no_bookmark_valakas_lava_23" type="ConditionZone" shape="NPoly" minZ="-1600" maxZ="-1400">
 		<stat name="NoBookmark" val="true" />
 		<node X="209504" Y="-113076" />
 		<node X="209808" Y="-113412" />
 		<node X="210004" Y="-112864" />
 		<node X="209596" Y="-112916" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_24" type="ConditionZone" shape="NPoly" minZ="-1528" maxZ="-1328">
+	<zone name="no_bookmark_valakas_lava_24" type="ConditionZone" shape="NPoly" minZ="-1528" maxZ="-1328">
 		<stat name="NoBookmark" val="true" />
 		<node X="210400" Y="-112656" />
 		<node X="210308" Y="-112356" />
@@ -969,14 +905,14 @@
 		<node X="209772" Y="-112672" />
 		<node X="209968" Y="-112884" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_25" type="ConditionZone" shape="NPoly" minZ="-1564" maxZ="-1364">
+	<zone name="no_bookmark_valakas_lava_25" type="ConditionZone" shape="NPoly" minZ="-1564" maxZ="-1364">
 		<stat name="NoBookmark" val="true" />
 		<node X="210032" Y="-112148" />
 		<node X="210392" Y="-112060" />
 		<node X="210104" Y="-111444" />
 		<node X="209496" Y="-112008" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_26" type="ConditionZone" shape="NPoly" minZ="-1572" maxZ="-1372">
+	<zone name="no_bookmark_valakas_lava_26" type="ConditionZone" shape="NPoly" minZ="-1572" maxZ="-1372">
 		<stat name="NoBookmark" val="true" />
 		<node X="211096" Y="-112400" />
 		<node X="211436" Y="-111804" />
@@ -984,7 +920,7 @@
 		<node X="210628" Y="-111792" />
 		<node X="210600" Y="-112004" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_27" type="ConditionZone" shape="NPoly" minZ="-1488" maxZ="-1288">
+	<zone name="no_bookmark_valakas_lava_27" type="ConditionZone" shape="NPoly" minZ="-1488" maxZ="-1288">
 		<stat name="NoBookmark" val="true" />
 		<node X="210552" Y="-111368" />
 		<node X="210904" Y="-111412" />
@@ -993,7 +929,7 @@
 		<node X="210100" Y="-111432" />
 		<node X="210408" Y="-111488" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_28" type="ConditionZone" shape="NPoly" minZ="-1492" maxZ="-1292">
+	<zone name="no_bookmark_valakas_lava_28" type="ConditionZone" shape="NPoly" minZ="-1492" maxZ="-1292">
 		<stat name="NoBookmark" val="true" />
 		<node X="212136" Y="-110836" />
 		<node X="212552" Y="-110896" />
@@ -1001,14 +937,14 @@
 		<node X="212724" Y="-110460" />
 		<node X="212064" Y="-110576" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_29" type="ConditionZone" shape="NPoly" minZ="-1476" maxZ="-1276">
+	<zone name="no_bookmark_valakas_lava_29" type="ConditionZone" shape="NPoly" minZ="-1476" maxZ="-1276">
 		<stat name="NoBookmark" val="true" />
 		<node X="212620" Y="-111604" />
 		<node X="213060" Y="-111604" />
 		<node X="212740" Y="-111304" />
 		<node X="212436" Y="-111620" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_30" type="ConditionZone" shape="NPoly" minZ="-1452" maxZ="-1252">
+	<zone name="no_bookmark_valakas_lava_30" type="ConditionZone" shape="NPoly" minZ="-1452" maxZ="-1252">
 		<stat name="NoBookmark" val="true" />
 		<node X="213416" Y="-110968" />
 		<node X="213716" Y="-110772" />
@@ -1016,14 +952,14 @@
 		<node X="213356" Y="-110388" />
 		<node X="213328" Y="-110760" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_31" type="ConditionZone" shape="NPoly" minZ="-1548" maxZ="-1348">
+	<zone name="no_bookmark_valakas_lava_31" type="ConditionZone" shape="NPoly" minZ="-1548" maxZ="-1348">
 		<stat name="NoBookmark" val="true" />
 		<node X="214228" Y="-111556" />
 		<node X="214196" Y="-111120" />
 		<node X="213972" Y="-111020" />
 		<node X="213624" Y="-111248" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_32" type="ConditionZone" shape="NPoly" minZ="-1484" maxZ="-1284">
+	<zone name="no_bookmark_valakas_lava_32" type="ConditionZone" shape="NPoly" minZ="-1484" maxZ="-1284">
 		<stat name="NoBookmark" val="true" />
 		<node X="215120" Y="-112132" />
 		<node X="215460" Y="-112124" />
@@ -1031,21 +967,21 @@
 		<node X="215376" Y="-111736" />
 		<node X="214924" Y="-111792" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_33" type="ConditionZone" shape="NPoly" minZ="-1456" maxZ="-1256">
+	<zone name="no_bookmark_valakas_lava_33" type="ConditionZone" shape="NPoly" minZ="-1456" maxZ="-1256">
 		<stat name="NoBookmark" val="true" />
 		<node X="215564" Y="-111380" />
 		<node X="215764" Y="-111380" />
 		<node X="215764" Y="-111180" />
 		<node X="215564" Y="-111180" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_34" type="ConditionZone" shape="NPoly" minZ="-1616" maxZ="-1416">
+	<zone name="no_bookmark_valakas_lava_34" type="ConditionZone" shape="NPoly" minZ="-1616" maxZ="-1416">
 		<stat name="NoBookmark" val="true" />
 		<node X="215776" Y="-112812" />
 		<node X="216348" Y="-112536" />
 		<node X="216268" Y="-112392" />
 		<node X="215684" Y="-112660" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_35" type="ConditionZone" shape="NPoly" minZ="-1480" maxZ="-1280">
+	<zone name="no_bookmark_valakas_lava_35" type="ConditionZone" shape="NPoly" minZ="-1480" maxZ="-1280">
 		<stat name="NoBookmark" val="true" />
 		<node X="216040" Y="-114340" />
 		<node X="216868" Y="-114436" />
@@ -1053,7 +989,7 @@
 		<node X="216148" Y="-113132" />
 		<node X="215996" Y="-113324" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_36" type="ConditionZone" shape="NPoly" minZ="-1520" maxZ="-1320">
+	<zone name="no_bookmark_valakas_lava_36" type="ConditionZone" shape="NPoly" minZ="-1520" maxZ="-1320">
 		<stat name="NoBookmark" val="true" />
 		<node X="216136" Y="-115280" />
 		<node X="216760" Y="-115372" />
@@ -1063,14 +999,14 @@
 		<node X="216364" Y="-114832" />
 		<node X="216068" Y="-114768" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_37" type="ConditionZone" shape="NPoly" minZ="-1568" maxZ="-1368">
+	<zone name="no_bookmark_valakas_lava_37" type="ConditionZone" shape="NPoly" minZ="-1568" maxZ="-1368">
 		<stat name="NoBookmark" val="true" />
 		<node X="215964" Y="-115796" />
 		<node X="216592" Y="-115892" />
 		<node X="216592" Y="-115580" />
 		<node X="216032" Y="-115452" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_38" type="ConditionZone" shape="NPoly" minZ="-1444" maxZ="-1244">
+	<zone name="no_bookmark_valakas_lava_38" type="ConditionZone" shape="NPoly" minZ="-1444" maxZ="-1244">
 		<stat name="NoBookmark" val="true" />
 		<node X="216040" Y="-117792" />
 		<node X="216088" Y="-117536" />
@@ -1079,7 +1015,7 @@
 		<node X="215600" Y="-117324" />
 		<node X="215692" Y="-117736" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_39" type="ConditionZone" shape="NPoly" minZ="-1448" maxZ="-1248">
+	<zone name="no_bookmark_valakas_lava_39" type="ConditionZone" shape="NPoly" minZ="-1448" maxZ="-1248">
 		<stat name="NoBookmark" val="true" />
 		<node X="214896" Y="-117908" />
 		<node X="215156" Y="-118020" />
@@ -1087,14 +1023,14 @@
 		<node X="215204" Y="-117084" />
 		<node X="214744" Y="-117508" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_40" type="ConditionZone" shape="NPoly" minZ="-1516" maxZ="-1316">
+	<zone name="no_bookmark_valakas_lava_40" type="ConditionZone" shape="NPoly" minZ="-1516" maxZ="-1316">
 		<stat name="NoBookmark" val="true" />
 		<node X="214468" Y="-118700" />
 		<node X="214748" Y="-118780" />
 		<node X="214484" Y="-117908" />
 		<node X="214188" Y="-118000" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_41" type="ConditionZone" shape="NPoly" minZ="-1508" maxZ="-1308">
+	<zone name="no_bookmark_valakas_lava_41" type="ConditionZone" shape="NPoly" minZ="-1508" maxZ="-1308">
 		<stat name="NoBookmark" val="true" />
 		<node X="213396" Y="-118452" />
 		<node X="213652" Y="-118588" />
@@ -1102,7 +1038,7 @@
 		<node X="213776" Y="-118092" />
 		<node X="213312" Y="-118056" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_42" type="ConditionZone" shape="NPoly" minZ="-1480" maxZ="-1280">
+	<zone name="no_bookmark_valakas_lava_42" type="ConditionZone" shape="NPoly" minZ="-1480" maxZ="-1280">
 		<stat name="NoBookmark" val="true" />
 		<node X="212684" Y="-118456" />
 		<node X="213148" Y="-118436" />
@@ -1110,7 +1046,7 @@
 		<node X="213008" Y="-118204" />
 		<node X="212668" Y="-118300" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_43" type="ConditionZone" shape="NPoly" minZ="-1500" maxZ="-1300">
+	<zone name="no_bookmark_valakas_lava_43" type="ConditionZone" shape="NPoly" minZ="-1500" maxZ="-1300">
 		<stat name="NoBookmark" val="true" />
 		<node X="212156" Y="-118020" />
 		<node X="212424" Y="-118208" />
@@ -1119,21 +1055,21 @@
 		<node X="211676" Y="-118104" />
 		<node X="211880" Y="-118132" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_44" type="ConditionZone" shape="NPoly" minZ="-1576" maxZ="-1376">
+	<zone name="no_bookmark_valakas_lava_44" type="ConditionZone" shape="NPoly" minZ="-1576" maxZ="-1376">
 		<stat name="NoBookmark" val="true" />
 		<node X="210792" Y="-117952" />
 		<node X="211464" Y="-117376" />
 		<node X="210832" Y="-116852" />
 		<node X="210296" Y="-117456" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_45" type="ConditionZone" shape="NPoly" minZ="-1556" maxZ="-1356">
+	<zone name="no_bookmark_valakas_lava_45" type="ConditionZone" shape="NPoly" minZ="-1556" maxZ="-1356">
 		<stat name="NoBookmark" val="true" />
 		<node X="209932" Y="-116124" />
 		<node X="210112" Y="-116340" />
 		<node X="210756" Y="-116432" />
 		<node X="210080" Y="-115704" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_46" type="ConditionZone" shape="NPoly" minZ="-1508" maxZ="-1308">
+	<zone name="no_bookmark_valakas_lava_46" type="ConditionZone" shape="NPoly" minZ="-1508" maxZ="-1308">
 		<stat name="NoBookmark" val="true" />
 		<node X="209604" Y="-115832" />
 		<node X="209676" Y="-115672" />
@@ -1141,21 +1077,21 @@
 		<node X="209064" Y="-115396" />
 		<node X="209064" Y="-116060" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_47" type="ConditionZone" shape="NPoly" minZ="-1544" maxZ="-1344">
+	<zone name="no_bookmark_valakas_lava_47" type="ConditionZone" shape="NPoly" minZ="-1544" maxZ="-1344">
 		<stat name="NoBookmark" val="true" />
 		<node X="209596" Y="-114804" />
 		<node X="209880" Y="-114812" />
 		<node X="209852" Y="-114156" />
 		<node X="209528" Y="-114576" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_48" type="ConditionZone" shape="NPoly" minZ="-1656" maxZ="-1456">
+	<zone name="no_bookmark_valakas_lava_48" type="ConditionZone" shape="NPoly" minZ="-1656" maxZ="-1456">
 		<stat name="NoBookmark" val="true" />
 		<node X="209452" Y="-113908" />
 		<node X="209720" Y="-114032" />
 		<node X="209648" Y="-113588" />
 		<node X="209452" Y="-113708" />
 	</zone>
-	<zone name="no_bookmark_balakas_lava_49" type="ConditionZone" shape="NPoly" minZ="-1608" maxZ="-1408">
+	<zone name="no_bookmark_valakas_lava_49" type="ConditionZone" shape="NPoly" minZ="-1608" maxZ="-1408">
 		<stat name="NoBookmark" val="true" />
 		<node X="211652" Y="-111708" />
 		<node X="212000" Y="-111640" />
@@ -7449,13 +7385,24 @@
 		<node X="74691" Y="93089" />
 		<node X="76675" Y="89735" />
 	</zone>
-	<zone name="no_bookmark_a_o_g_fort" type="ConditionZone" shape="NPoly" minZ="-2505" maxZ="2495">
+	<zone name="no_bookmark_a_o_g_fort" id="50001" type="ConditionZone" shape="NPoly" minZ="-2505" maxZ="2495">
 		<stat name="NoBookmark" val="true" />
-		<node X="106731" Y="-19032" />
-		<node X="115932" Y="-19301" />
-		<node X="115716" Y="-11679" />
-		<node X="111792" Y="-9682" />
-		<node X="106440" Y="-13306" />
+		<node X="117768" Y="-20200" />
+		<node X="118232" Y="-19096" />
+		<node X="118760" Y="-13816" />
+		<node X="118760" Y="-11848" />
+		<node X="116936" Y="-10056" />
+		<node X="115000" Y="-7512" />
+		<node X="113128" Y="-5384" />
+		<node X="110312" Y="-5432" />
+		<node X="108040" Y="-5048" />
+		<node X="106744" Y="-6392" />
+		<node X="105888" Y="-7902" />
+		<node X="106856" Y="-9336" />
+		<node X="107351" Y="-11501" />
+		<node X="106968" Y="-14968" />
+		<node X="107418" Y="-16755" />
+		<node X="107043" Y="-18404" />
 	</zone>
 	<zone name="no_bookmark_aden_gi_fort" type="ConditionZone" shape="NPoly" minZ="-3988" maxZ="1012">
 		<stat name="NoBookmark" val="true" />
@@ -8269,9 +8216,176 @@
 	</zone>
 
 	<!-- High five zone -->
-	<zone name="no_boormark_olympiad_stadiums" type="ConditionZone" shape="Cuboid" minZ="-8485" maxZ="1149">
+	<zone name="no_bookmark_olympiad_stadiums" type="ConditionZone" shape="Cuboid" minZ="-8485" maxZ="1149">
 		<stat name="NoBookmark" val="true" />
 		<node X="-98296" Y="-262136" />
 		<node X="-65544" Y="-229384" />
+	</zone>
+	
+	<!-- Classic Monster Race Track Arena -->
+	<zone name="Monster_Race_Arena_No_Bookmark" type="ConditionZone" shape="NPoly" minZ="-3800" maxZ="-3550">
+		<stat name="NoBookmark" val="true" />
+		<node X="13081" Y="183060" />
+		<node X="13302" Y="183285" />
+		<node X="13300" Y="184089" />
+		<node X="13086" Y="184308" />
+		<node X="11993" Y="184308" />
+		<node X="11774" Y="184091" />
+		<node X="11773" Y="183287" />
+		<node X="11994" Y="183055" />
+	</zone>
+	
+	<!-- Battle with Balok -->
+	<zone name="balok_area" type="ConditionZone" shape="Cuboid" minZ="-2000" maxZ="-4600">
+		<stat name="NoBookmark" val="true" />
+		<node X="-9095" Y="191592" />
+		<node X="-26826" Y="176629" />
+	</zone>
+	
+	<zone name="orc_fortress_general_area" type="ConditionZone" shape="NPoly" minZ="-3000" maxZ="2495">
+		<stat name="NoBookmark" val="true" />
+		<node X="106736" Y="-6753" />
+		<node X="108477" Y="-9140" />
+		<node X="107420" Y="-18236" />
+		<node X="115767" Y="-17903" />
+		<node X="112821" Y="-6067" />
+		<node X="106725" Y="-6742" />
+	</zone>
+
+	<!-- Timed Hunting Zones -->
+	<zone name="primeval_isle_no_bookmark" type="ConditionZone" shape="NPoly" minZ="-5000" maxZ="2000">
+		<node X="20" Y="-20" />
+		<node X="20" Y="-32745" />
+		<node X="32745" Y="-32745" />
+		<node X="32745" Y="-20" />
+	</zone>
+	<zone name="alligator_island_no_bookmark" type="ConditionZone" shape="NPoly" minZ="-5000" maxZ="3350">
+		<node X="100275" Y="166011" />
+		<node X="128461" Y="164511" />
+		<node X="131253" Y="192880" />
+		<node X="100219" Y="193094" />
+	</zone>
+	<zone name="antharas_lair_no_bookmark" type="ConditionZone" shape="Cuboid" minZ="-6000" maxZ="1000">
+		<node X="132000" Y="107000" />
+		<node X="156000" Y="124000" />
+	</zone>
+	<zone name="frost_castle_zone" type="ConditionZone" shape="Cuboid" minZ="-16000" maxZ="10000">
+		<stat name="NoBookmark" val="true" />
+		<node X="130224" Y="170000" />
+		<node X="172224" Y="137000" />
+	</zone>
+	<zone name="frost_castle_zone2" type="ConditionZone" shape="Cuboid" minZ="-16000" maxZ="10000">
+		<stat name="NoBookmark" val="true" />
+		<node X="130224" Y="170000" />
+		<node X="172224" Y="137000" />
+	</zone>
+	<zone name="tower_of_elmoreden_no_bookmark" type="ConditionZone" shape="Cuboid" minZ="-16041" maxZ="-8475">
+		<node X="-88888" Y="9480" />
+		<node X="-74955" Y="23280" />
+	</zone>
+	<zone name="fg_entrance_no_bookmark" type="ConditionZone" shape="Cuboid" minZ="-14300" maxZ="-11300">
+		<node X="89000" Y="230000" />
+		<node X="93000" Y="239000" />
+	</zone>
+	<zone name="fg_garden_of_eva_no_bookmark" type="ConditionZone" shape="Cuboid" minZ="-14000" maxZ="-5100">
+		<node X="74000" Y="257000" />
+		<node X="90000" Y="245000" />
+	</zone>
+	<zone name="toi_thz_no_bookmark" type="ConditionZone" shape="Cylinder" minZ="-6000" maxZ="12500" rad="5000">
+		<node X="114599" Y="15980" />
+	</zone>
+	<zone name="fg_primeval_garden_no_bookmark" type="ConditionZone" shape="Cuboid" minZ="-14000" maxZ="-10500">
+		<node X="-122615" Y="220400" />
+		<node X="-107780" Y="206100" />
+	</zone>
+	<zone name="fg_authority_no_bookmark" type="ConditionZone" shape="Cuboid" minZ="-6000" maxZ="-3000">
+		<node X="-62683" Y="74862" />
+		<node X="-42266" Y="87907" />
+	</zone>
+	<zone name="kelbim_zone_1_no_bookmark" type="ConditionZone" shape="NPoly" minZ="-4500" maxZ="3000">
+		<node X="-43636" Y="59877" />
+		<node X="-42992" Y="59517" />
+		<node X="-42465" Y="59203" />
+		<node X="-41793" Y="58751" />
+		<node X="-41165" Y="57922" />
+		<node X="-40792" Y="57087" />
+		<node X="-40720" Y="56296" />
+		<node X="-40881" Y="54557" />
+		<node X="-40972" Y="54386" />
+		<node X="-38813" Y="52450" />
+		<node X="-38704" Y="52195" />
+		<node X="-38381" Y="51209" />
+		<node X="-38334" Y="49624" />
+		<node X="-38810" Y="48172" />
+		<node X="-39468" Y="47439" />
+		<node X="-39581" Y="47300" />
+		<node X="-38819" Y="45260" />
+		<node X="-38477" Y="43746" />
+		<node X="-39120" Y="41744" />
+		<node X="-39983" Y="40617" />
+		<node X="-41259" Y="39812" />
+		<node X="-42870" Y="38997" />
+		<node X="-43652" Y="38775" />
+		<node X="-44787" Y="38620" />
+		<node X="-45230" Y="38649" />
+		<node X="-45438" Y="38700" />
+		<node X="-45785" Y="38890" />
+		<node X="-46751" Y="39322" />
+		<node X="-47442" Y="39889" />
+		<node X="-48407" Y="41846" />
+		<node X="-59073" Y="42921" />
+		<node X="-60583" Y="44175" />
+		<node X="-61590" Y="46477" />
+		<node X="-60311" Y="50418" />
+		<node X="-59578" Y="55243" />
+		<node X="-57825" Y="64245" />
+		<node X="-48270" Y="60728" />
+		<node X="-45862" Y="60329" />
+	</zone>
+	<zone name="pagan_temple_no_bookmark" type="ConditionZone" shape="NPoly" minZ="-11500" maxZ="-9000">
+		<node X="-24234" Y="-37505" />
+		<node X="-24652" Y="-44381" />
+		<node X="-18627" Y="-44601" />
+		<node X="-18493" Y="-57494" />
+		<node X="-14009" Y="-57731" />
+		<node X="-13999" Y="-44807" />
+		<node X="-8517" Y="-44536" />
+		<node X="-8256" Y="-36544" />
+	</zone>
+	<zone name="aztacan_temple_no_bookmark" id="2922800" type="ConditionZone" shape="NPoly" minZ="-15900" maxZ="-12000">
+		<stat name="NoBookmark" val="true" />
+		<node X="25402" Y="226161" />
+		<node X="25793" Y="213368" />
+		<node X="7582" Y="213285" />
+		<node X="7742" Y="226214" />
+	</zone>
+	<zone name="Garden Authority Cube1" type="ConditionZone" shape="Cylinder" minZ="-4300" maxZ="-3900" rad="100">
+		<node X="-57019" Y="76458" />
+	</zone>
+	<zone name="Garden Authority Cube2" type="ConditionZone" shape="Cylinder" minZ="-3900" maxZ="-1200" rad="100">
+		<node X="-60599" Y="76600" />
+	</zone>
+	<zone name="Garden Authority Cube3" type="ConditionZone" shape="Cylinder" minZ="-4800" maxZ="-1200" rad="100">
+		<node X="-58044" Y="84568" />
+	</zone>
+	<zone name="Garden Authority Cube4" type="ConditionZone" shape="Cylinder" minZ="-3910" maxZ="-1200" rad="100">
+		<node X="-54756" Y="91101" />
+	</zone>
+	<zone name="Garden Authority Cube5" type="ConditionZone" shape="Cylinder" minZ="-3990" maxZ="-3600" rad="100">
+		<node X="-44696" Y="90333" />
+	</zone>
+	
+	<!-- Bosses portals -->
+	<zone name="zaken_portal_enter" type="ConditionZone" shape="Cylinder" minZ="-16000" maxZ="-3000" rad="120">
+		<node X="42325" Y="207883" />
+	</zone>
+	<zone name="queen_ant_portal_enter" type="ConditionZone" shape="Cylinder" minZ="-6000" maxZ="-5400" rad="150">
+		<node X="-21573" Y="181112" />
+	</zone>
+	<zone name="orfen_portal_enter" type="ConditionZone" shape="Cylinder" minZ="-4800" maxZ="-3800" rad="150">
+		<node X="43061" Y="16297" />
+	</zone>
+	<zone name="core_portal_enter" type="ConditionZone" shape="Cylinder" minZ="-7000" maxZ="-6000" rad="180">
+		<node X="18367" Y="109134" />
 	</zone>
 </list>

@@ -6,10 +6,15 @@ use commons::network::PacketWriter;
 use super::opcodes;
 
 /// `ExSetCompassZoneCode` values this slice can produce (Java declares
-/// seven; the siege/PvP/altered codes wait for their zone types).
+/// seven; the siege/PvP/altered codes wait for their zone types). Essence
+/// moves PEACE down to 11.
 pub mod compass_zone {
-    pub const PEACE: i32 = 0x0C;
-    pub const GENERAL: i32 = 0x0F;
+    pub const ALTERED: i32 = 7;
+    pub const SIEGE_WAR: i32 = 10;
+    pub const PEACE: i32 = 11;
+    pub const NO_PVP: i32 = 13;
+    pub const PVP: i32 = 14;
+    pub const GENERAL: i32 = 15;
 }
 
 /// Port of `serverpackets/ExSetCompassZoneCode` — the client's compass zone

@@ -24,7 +24,7 @@ use crate::world::World;
 pub(crate) struct StatCtx<'a> {
     data: &'a GameData,
     player: &'a Player,
-    base: &'a components::stats::BaseStats,
+    base: &'a mut components::stats::BaseStats,
     mods: &'a mut components::stats::StatModifiers,
     inventory: &'a Inventory,
     buffs: &'a mut components::skills::Buffs,
@@ -62,6 +62,45 @@ impl StatCtx<'_> {
         );
     }
 
+    /// Java's bare `mergeAdd`/`mergeMul` outside a pump: edit the live maps
+    /// and recompute the derived stats from them **without** refolding, so
+    /// the merge lasts until the next rebuild wipes it.
+    pub(crate) fn merge_unpumped(
+        &mut self,
+        add: Option<(crate::model::stats::Stat, f64)>,
+        mul: Option<(crate::model::stats::Stat, f64)>,
+    ) {
+        if let Some((stat, v)) = add {
+            *self.mods.add.entry(stat).or_insert(0.0) += v;
+        }
+        if let Some((stat, v)) = mul {
+            *self.mods.mul.entry(stat).or_insert(1.0) *= v;
+        }
+        self.player.recalculate_stats(
+            self.data,
+            self.base,
+            self.mods,
+            self.inventory,
+            self.speeds,
+            self.combat,
+        );
+    }
+
+    /// [`Player::remove_buff_entry`] — one copy of a skill that sits twice.
+    pub(crate) fn remove_entry(&mut self, skill_id: i32, index: usize) {
+        self.player.remove_buff_entry(
+            self.data,
+            self.base,
+            self.mods,
+            self.inventory,
+            self.buffs,
+            self.speeds,
+            self.combat,
+            skill_id,
+            index,
+        );
+    }
+
     /// [`Player::remove_buff`] — a no-op when the skill isn't up.
     pub(crate) fn remove(&mut self, skill_id: i32) {
         self.player.remove_buff(
@@ -90,26 +129,31 @@ pub(crate) fn with_stat_ctx<R>(
     object_id: i32,
     f: impl FnOnce(&mut StatCtx<'_>) -> R,
 ) -> Option<R> {
-    let World { objects, data, .. } = world;
-    let (player, base, mut mods, inventory, mut buffs, mut speeds, mut combat) = objects
-        .get_many_mut::<(
-            &Player,
-            &components::stats::BaseStats,
-            &mut components::stats::StatModifiers,
-            &Inventory,
-            &mut components::skills::Buffs,
-            &mut components::stats::Speeds,
-            &mut components::stats::CombatStats,
-        )>(&object_id)?;
-    let mut ctx = StatCtx {
-        data,
-        player,
-        base,
-        mods: &mut mods,
-        inventory,
-        buffs: &mut buffs,
-        speeds: &mut speeds,
-        combat: &mut combat,
+    let out = {
+        let World { objects, data, .. } = world;
+        let (player, mut base, mut mods, inventory, mut buffs, mut speeds, mut combat) = objects
+            .get_many_mut::<(
+                &Player,
+                &mut components::stats::BaseStats,
+                &mut components::stats::StatModifiers,
+                &Inventory,
+                &mut components::skills::Buffs,
+                &mut components::stats::Speeds,
+                &mut components::stats::CombatStats,
+            )>(&object_id)?;
+        let mut ctx = StatCtx {
+            data,
+            player,
+            base: &mut base,
+            mods: &mut mods,
+            inventory,
+            buffs: &mut buffs,
+            speeds: &mut speeds,
+            combat: &mut combat,
+        };
+        f(&mut ctx)
     };
-    Some(f(&mut ctx))
+    // Every buff change ends a recompute: queue the delayed pumps.
+    super::stat_pump::request(world, object_id);
+    Some(out)
 }

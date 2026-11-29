@@ -9,16 +9,16 @@
 //! success, reward or send the failure message. `StoreRecipeShopList = False`,
 //! so manufacture stores are transient (no persistence).
 //!
-//! Deferred (identity in the ported set): `Stat.CRAFT_RATE` (success bonus),
-//! `Stat.CRAFTING_CRITICAL` (double-output crit) — no item/skill grants either,
-//! so they stay `+0`. `Stat.RECIPE_DWARVEN/COMMON` (Expand Dwarven/Common
-//! Craft, G19 `EnlargeSlot`) *is* wired — see `learn_recipe`'s limit lookup.
+//! `Stat.CRAFT_RATE` adds to the success roll and `Stat.CRAFTING_CRITICAL`
+//! doubles a single equipable, both the crafter's (see [`craft_rates`]).
+//! `Stat.RECIPE_DWARVEN/COMMON` (Expand Dwarven/Common Craft, G19
+//! `EnlargeSlot`) — see `learn_recipe`'s limit lookup.
 
 use crate::data::item_data::ADENA_ID;
 use crate::data::recipe_data::RecipeList;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{
-    is_dead, player_name_or_empty, player_of, send_to_client, send_to_player,
+    is_dead, player_name_or_empty, player_of, send_action_failed, send_to_client, send_to_player,
 };
 use crate::game_loop::net::broadcast;
 use crate::model::components;
@@ -35,7 +35,7 @@ use crate::world::World;
 const SKILL_CREATE_DWARVEN: i32 = 172;
 const SKILL_CREATE_COMMON: i32 = 1320;
 /// `PrivateStoreType.MANUFACTURE` (the CharInfo/UserInfo store byte).
-const STORE_TYPE_MANUFACTURE: u8 = 5;
+pub(crate) const STORE_TYPE_MANUFACTURE: u8 = 5;
 
 // --- small accessors -------------------------------------------------------
 
@@ -87,6 +87,32 @@ pub(crate) fn request_book_open(world: &mut World, client_id: u32, is_dwarven: b
     let Some(oid) = player_of(world, client_id) else {
         return;
     };
+    // `RequestRecipeBookOpen`: not mid-cast, and not with a request pending.
+    if world
+        .objects
+        .has_component::<components::combat::Casting>(&oid)
+    {
+        send_to_client(
+            world,
+            client_id,
+            sp::system_message_with(
+                sm_ids::YOUR_RECIPE_BOOK_MAY_NOT_BE_ACCESSED_WHILE_USING_A_SKILL,
+                &[],
+            ),
+        );
+        return;
+    }
+    if world
+        .objects
+        .has_component::<crate::model::components::social::PendingRequest>(&oid)
+    {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            oid,
+            "You may not alter your recipe book while trading.",
+        );
+        return;
+    }
     send_recipe_book(world, client_id, oid, is_dwarven);
 }
 
@@ -125,6 +151,20 @@ pub(crate) fn handle_book_destroy(world: &mut World, client_id: u32, recipe_id: 
         book.dwarven.retain(|&id| id != recipe_id);
         book.common.retain(|&id| id != recipe_id);
     }
+    // `unregisterRecipeList` also drops every RECIPE shortcut pointing at it.
+    let slots = world
+        .objects
+        .get_component::<components::player::Shortcuts>(&oid)
+        .map(|s| s.slots_of_recipe(recipe_id))
+        .unwrap_or_default();
+    for (slot, page) in slots {
+        if let Some(s) = world
+            .objects
+            .get_component_mut::<components::player::Shortcuts>(&oid)
+        {
+            s.remove(slot, page);
+        }
+    }
     send_recipe_book(world, client_id, oid, is_dwarven);
 }
 
@@ -147,26 +187,31 @@ fn book_ids(world: &World, oid: i32, is_dwarven: bool) -> Vec<i32> {
 /// Port of `handlers/itemhandlers/Recipes.useItem`: register the recipe the
 /// used item teaches (craft-ability / level / limit / duplicate gates), consume
 /// the item on success.
-pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) {
+pub(crate) fn learn_recipe(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    item_object_id: i32,
+) -> bool {
     let send = |world: &World, msg: i16, params: &[SmParam]| {
         send_to_client(world, client_id, sp::system_message_with(msg, params));
     };
 
     if !world.cfg.character.crafting_enabled {
-        return;
+        return false;
     }
 
     let item_id = {
         let Some(inv) = world.objects.get_component::<Inventory>(&object_id) else {
-            return;
+            return false;
         };
         let Some(item) = inv.by_object_id(item_object_id) else {
-            return;
+            return false;
         };
         item.item_id
     };
     let Some(recipe) = world.data.recipes.by_recipe_item_id(item_id).cloned() else {
-        return;
+        return false;
     };
 
     // Already registered?
@@ -176,7 +221,7 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
         .is_some_and(|b| b.contains(recipe.id))
     {
         send(world, sm_ids::THAT_RECIPE_IS_ALREADY_REGISTERED, &[]);
-        return;
+        return false;
     }
 
     let craft_level = craft_skill_level(world, object_id, recipe.is_dwarven);
@@ -216,7 +261,7 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
             sm_ids::THE_RECIPE_CANNOT_BE_REGISTERED_YOU_DO_NOT_HAVE_THE_ABILITY_TO_CREATE_ITEMS,
             &[],
         );
-        return;
+        return false;
     }
     if recipe.level > craft_level {
         send(
@@ -224,7 +269,7 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
             sm_ids::YOUR_CREATE_ITEM_LEVEL_IS_TOO_LOW_TO_REGISTER_THIS_RECIPE,
             &[],
         );
-        return;
+        return false;
     }
     if book_len as i32 >= limit {
         send(
@@ -232,7 +277,7 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
             sm_ids::UP_TO_S1_RECIPES_CAN_BE_REGISTERED,
             &[SmParam::Int(limit)],
         );
-        return;
+        return false;
     }
 
     // Register (memory-first; persists on the next flush).
@@ -266,6 +311,7 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
         sm_ids::S1_HAS_BEEN_ADDED,
         &[SmParam::ItemName(item_id)],
     );
+    true
 }
 
 // --- self-craft ------------------------------------------------------------
@@ -282,7 +328,14 @@ pub(crate) fn handle_make_info(world: &mut World, client_id: u32, id: i32) {
     send_to_client(
         world,
         client_id,
-        sp::recipe_item_make_info(id, is_dwarven, cur_mp, max_mp, true),
+        sp::recipe_item_make_info(
+            id,
+            is_dwarven,
+            cur_mp,
+            max_mp,
+            true,
+            craft_rates(world, oid),
+        ),
     );
 }
 
@@ -294,6 +347,26 @@ pub(crate) fn handle_make_self(world: &mut World, client_id: u32, id: i32) {
     // Java: refuse while running a store or mid-craft. Crafts finish inline, so
     // only the store guard is observable here.
     if store_type(world, oid) != 0 {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            oid,
+            "You cannot create items while trading.",
+        );
+        return;
+    }
+    // `RecipeManager.requestMakeItem`: `(isInCombat() && !CRAFTING_IN_COMBAT) || isInDuel()`.
+    if (crate::game_loop::combat::has_attack_stance(world, oid)
+        && !world.cfg.character.crafting_in_combat)
+        || crate::game_loop::combat::duel::is_in_duel(world, oid)
+    {
+        send_to_client(
+            world,
+            client_id,
+            sp::system_message_with(
+                sm_ids::WHILE_YOU_ARE_ENGAGED_IN_COMBAT_YOU_CANNOT_OPERATE_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP,
+                &[],
+            ),
+        );
         return;
     }
     do_craft(world, oid, oid, client_id, id, 0);
@@ -302,22 +375,30 @@ pub(crate) fn handle_make_self(world: &mut World, client_id: u32, id: i32) {
 // --- manufacture store -----------------------------------------------------
 
 /// `RequestRecipeShopManageList` — open the manufacture-store setup window.
-/// Java always passes `isDwarven = true`; the packet builder falls back to the
-/// common book when the seller has no dwarven craft.
-pub(crate) fn open_manage(world: &mut World, client_id: u32) {
+/// Java's request passes `isDwarven = true`; the packet builder falls back to
+/// the common book when the seller has no dwarven craft. Action 51 passes
+/// `false` and always gets the common book.
+pub(crate) fn open_manage(world: &mut World, client_id: u32, dwarven: bool) {
     let Some(oid) = player_of(world, client_id) else {
         return;
     };
-    if is_dead(world, oid) {
+    // "Player shouldn't be able to set stores if he/she is alike dead (dead or
+    // fake death)."
+    if crate::game_loop::helpers::is_alike_dead(world, oid) {
+        send_action_failed(world, client_id);
         return;
     }
-    // Leaving a different store type when opening the manage window.
+    // Leaving a different store type when opening the manage window: the store
+    // closes and a seated owner stands up.
     if store_type(world, oid) != 0 {
         set_store_type(world, oid, 0);
         crate::game_loop::character::player_info::broadcast_user_info(world, oid);
+        if crate::game_loop::character::sit_stand::is_sitting(world, oid) {
+            crate::game_loop::character::sit_stand::stand_up(world, oid);
+        }
     }
     // `_isDwarven && hasDwarvenCraft()` selects the book.
-    let is_dwarven = craft_skill_level(world, oid, true) >= 1;
+    let is_dwarven = dwarven && craft_skill_level(world, oid, true) >= 1;
     let recipes = book_ids(world, oid, is_dwarven);
     let store = active_store_items(world, oid, is_dwarven);
     send_to_client(
@@ -369,14 +450,12 @@ pub(crate) fn handle_list_set(
     let Some(oid) = player_of(world, client_id) else {
         return;
     };
-    // Combat guard (Java `hasAttackStanceTask || isInDuel`). No duels yet; the
-    // attack-stance check maps to a live attack window.
-    let in_combat = world
-        .objects
-        .get_component::<crate::model::components::combat::AttackState>(&oid)
-        .is_some_and(|st| st.attack_end_tick > world.tick);
-    if in_combat {
+    // `hasAttackStanceTask(player) || player.isInDuel()`.
+    if crate::game_loop::combat::has_attack_stance(world, oid)
+        || crate::game_loop::combat::duel::is_in_duel(world, oid)
+    {
         send_to_client(world, client_id, sp::system_message_with(sm_ids::WHILE_YOU_ARE_ENGAGED_IN_COMBAT_YOU_CANNOT_OPERATE_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP, &[]));
+        send_action_failed(world, client_id);
         return;
     }
     // `isInsideZone(ZoneId.NO_STORE)` — a workshop is a store like any other.
@@ -384,8 +463,9 @@ pub(crate) fn handle_list_set(
         send_to_client(
             world,
             client_id,
-            sp::system_message_with(sm_ids::YOU_CANNOT_OPEN_A_PRIVATE_STORE_HERE, &[]),
+            sp::system_message_with(sm_ids::YOU_CANNOT_OPEN_A_PRIVATE_WORKSHOP_HERE, &[]),
         );
+        send_action_failed(world, client_id);
         return;
     }
 
@@ -402,6 +482,17 @@ pub(crate) fn handle_list_set(
                 world,
                 oid,
                 &format!("Player {oid} tried to set recipe which he dont have."),
+            );
+            return;
+        }
+        // `i.getCost() > MAX_ADENA` punishes and aborts.
+        if line.cost > 99_900_000_000 {
+            crate::game_loop::moderation::punishment::illegal_action(
+                world,
+                oid,
+                &format!(
+                    "Player {oid} tried to set price more than 99900000000 adena in Private Manufacture."
+                ),
             );
             return;
         }
@@ -451,6 +542,8 @@ pub(crate) fn handle_manage_quit(world: &mut World, client_id: u32) {
     broadcast::broadcast_including_self(world, oid, &sp::recipe_shop_msg(oid, ""));
     crate::game_loop::character::player_info::broadcast_user_info(world, oid);
     crate::game_loop::commerce::offline_trade::on_store_type_cleared(world, oid);
+    // `player.standUp()`.
+    crate::game_loop::character::sit_stand::stand_up(world, oid);
 }
 
 /// A customer clicked a manufacture-store owner (`Action`): show their list.
@@ -469,8 +562,18 @@ pub(crate) fn open_sell_list(world: &mut World, client_id: u32, buyer: i32, manu
             max_mp,
             inventory::adena(world, buyer),
             &store,
+            craft_rates(world, manufacturer),
         ),
     );
+}
+
+/// The crafter's `(CRAFT_RATE, CRAFTING_CRITICAL)`, both over a base of 0, for
+/// the rolls and the recipe windows.
+fn craft_rates(world: &World, oid: i32) -> (f64, f64) {
+    (
+        crate::game_loop::helpers::stat_value(world, oid, Stat::CraftRate, 0.0),
+        crate::game_loop::helpers::stat_value(world, oid, Stat::CraftingCritical, 0.0),
+    )
 }
 
 /// `(curMp as int, maxMp)` — the crafter's MP gauge, as every recipe packet in
@@ -504,7 +607,13 @@ pub(crate) fn handle_shop_make_info(
     send_to_client(
         world,
         client_id,
-        sp::recipe_shop_item_info(shop_oid, recipe_id, cur_mp, max_mp),
+        sp::recipe_shop_item_info(
+            shop_oid,
+            recipe_id,
+            cur_mp,
+            max_mp,
+            craft_rates(world, shop_oid),
+        ),
     );
 }
 
@@ -518,7 +627,27 @@ pub(crate) fn handle_shop_make_item(
     let Some(buyer) = player_of(world, client_id) else {
         return;
     };
-    if buyer == manufacturer || store_type(world, manufacturer) != STORE_TYPE_MANUFACTURE {
+    if buyer == manufacturer {
+        return;
+    }
+    // `player.isInStoreMode()`: the customer's own store or workshop is open.
+    if store_type(world, buyer) != 0 {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            buyer,
+            "You cannot create items while trading.",
+        );
+        return;
+    }
+    if store_type(world, manufacturer) != STORE_TYPE_MANUFACTURE {
+        return;
+    }
+    if is_crafting(world, buyer) || is_crafting(world, manufacturer) {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            buyer,
+            "You are currently in Craft Mode.",
+        );
         return;
     }
     // `Util.checkIfInRange(150, player, manufacturer, true)`.
@@ -967,8 +1096,9 @@ fn settle_and_reward(
         }
     }
 
-    // Roll success (`Rnd.get(100) < successRate`, `CRAFT_RATE` = 0 here).
-    let success = world.roll(100) < recipe.success_rate;
+    // `Rnd.get(100) < successRate + CRAFT_RATE`, the crafter's.
+    let success =
+        f64::from(world.roll(100)) < f64::from(recipe.success_rate) + craft_rates(world, crafter).0;
     if success {
         reward(world, crafter, customer, customer_client, recipe, price);
     } else if crafter != customer {
@@ -1028,16 +1158,29 @@ fn reward(
     let mut item_id = recipe.item_id;
     let mut count = recipe.count;
     // Masterwork: `(rareProdId != -1) && (rareProdId == itemId || CRAFT_MASTERWORK)`
-    // then `Rnd.get(100) <= rarity`.
+    // then `Rnd.get(100) < rarity * CRAFT_MASTERWORK_CHANCE_RATE`.
     if let Some(rare) = recipe.rare
         && (rare.item_id == item_id || world.cfg.character.craft_masterwork)
-        && world.roll(100) <= rare.rarity
+        && f64::from(world.roll(100))
+            < f64::from(rare.rarity) * world.cfg.character.craft_masterwork_chance_rate
     {
         item_id = rare.item_id;
         count = rare.count;
     }
 
     inventory::add_inventory_item(world, customer, item_id, count as i64);
+    // A single equipable comes out twice on a `CRAFTING_CRITICAL` roll, with
+    // no message of its own.
+    if count == 1
+        && world
+            .data
+            .item_data
+            .get(item_id)
+            .is_some_and(|t| t.is_equipable())
+        && f64::from(world.roll(100)) < craft_rates(world, crafter).1
+    {
+        inventory::add_inventory_item(world, customer, item_id, count as i64);
+    }
     // `rewardPlayer`'s ALT_GAME_CREATION tail: the crafter earns XP/SP scaled
     // by the recipe level, the rare production, and the creation-speed knobs.
     if world.cfg.character.alt_game_creation {
@@ -1069,10 +1212,6 @@ fn reward(
             crate::game_loop::death::add_exp_and_sp(world, crafter, exp, sp, false);
         }
     }
-    // `Stat.CRAFTING_CRITICAL` (double output) is not modelled. Not a
-    // deferral: nothing in `dist/game/data/stats` grants the stat, so the roll
-    // would always be against zero.
-
     // Cross-player profit/receipt messages (manufacture only).
     if crafter != customer {
         let crafter_name = player_name_or_empty(world, crafter);
@@ -1169,14 +1308,27 @@ fn update_make_info(
         send_to_client(
             world,
             customer_client,
-            sp::recipe_item_make_info(recipe_id, is_dwarven, cur_mp, max_mp, success),
+            sp::recipe_item_make_info(
+                recipe_id,
+                is_dwarven,
+                cur_mp,
+                max_mp,
+                success,
+                craft_rates(world, customer),
+            ),
         );
     } else {
         let (cur_mp, max_mp) = mp_gauge(world, crafter);
         send_to_client(
             world,
             customer_client,
-            sp::recipe_shop_item_info(crafter, recipe_id, cur_mp, max_mp),
+            sp::recipe_shop_item_info(
+                crafter,
+                recipe_id,
+                cur_mp,
+                max_mp,
+                craft_rates(world, crafter),
+            ),
         );
     }
 }

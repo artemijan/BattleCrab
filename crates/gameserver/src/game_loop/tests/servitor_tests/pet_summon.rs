@@ -143,7 +143,7 @@ fn a_collar_not_in_the_inventory_cannot_summon() {
     assert_eq!(summon_pet(&mut world, OWNER), None, "no collar, no pet");
 }
 
-/// A pet's `PetInfo` declares `summonType` **1**, where a servitor's is 2 —
+/// A pet's `PetInfo` declares `summonType` **2**, where a servitor's is 1 —
 /// that byte is how the client decides to offer the pet inventory and food bar.
 #[test]
 fn a_pet_declares_the_pet_summon_type() {
@@ -158,9 +158,9 @@ fn a_pet_declares_the_pet_summon_type() {
         .into_iter()
         .find(|p| p.first() == Some(&server_packets::opcodes::PET_INFO))
         .expect("PetInfo sent");
-    assert_eq!(pkt[1], 1, "summonType 1 = pet");
+    assert_eq!(pkt[1], 2, "summonType 2 = pet");
 
-    // And the servitor path still says 2.
+    // And the servitor path says 1.
     let mut rx2 = ingame_caster(&mut world, 3, OWNER + 2, 0, 0);
     let _ = drain(&mut rx2);
     summon_servitor(&mut world, OWNER + 2, PANTHER, 283, 0, 0, 0).unwrap();
@@ -168,7 +168,7 @@ fn a_pet_declares_the_pet_summon_type() {
         .into_iter()
         .find(|p| p.first() == Some(&server_packets::opcodes::PET_INFO))
         .expect("PetInfo sent");
-    assert_eq!(s_pkt[1], 2, "summonType 2 = servitor");
+    assert_eq!(s_pkt[1], 1, "summonType 1 = servitor");
 }
 
 // ---------------------------------------------------------------------------
@@ -214,7 +214,7 @@ fn a_pet_reports_the_pet_summon_type_in_the_party_window() {
 
     let view = crate::game_loop::party::member_view(&world, OWNER).unwrap();
     assert_eq!(view.summons.len(), 1);
-    assert_eq!(view.summons[0].summon_type, 1, "1 = pet");
+    assert_eq!(view.summons[0].summon_type, 2, "2 = pet");
 }
 
 /// **A pet is not a servitor.** Java's handler returns `getAnyServitor()`,
@@ -302,8 +302,15 @@ fn the_summoned_pets_collar_is_not_offered_for_sale() {
     // itself. Sabotage caught it.
     let sell_entry_count = |world: &World, active: Option<i32>| -> i16 {
         let inv = world.objects.get_component::<Inventory>(&OWNER).unwrap();
-        let pkt =
-            crate::network::trade::ex_buy_sell_list_sell(inv, &[], &world.data, false, active);
+        let pkt = crate::network::trade::ex_buy_sell_list_sell(
+            inv,
+            &[],
+            &world.data,
+            false,
+            active,
+            false,
+            false,
+        );
         // u8 opcode + i16 ex-opcode + i32 type + i32 slots, then the i16 count.
         i16::from_le_bytes([pkt[11], pkt[12]])
     };
@@ -451,24 +458,24 @@ fn unsummoning_a_pet_refuses_in_combat_and_otherwise_stores_it() {
 // ---------------------------------------------------------------------------
 
 /// **The pet system's way in.** Every pet collar on this dist declares
-/// `handler="SummonItems"` — the Wolf Collar included — and that name used to
+/// `handler="SummonItems"` — the Wolf Necklace included — and that name used to
 /// fall through `ItemHandler`'s match to `None`, so using a collar consumed the
 /// click and did nothing. Summoning worked in every test because the tests set
 /// `pending_pet_collar` by hand; no client could reach it.
 ///
 /// This drives the real path: a real collar item, the real `UseItem` dispatch,
-/// the real `Summon Pet` (2046) skill off the item's own `<skills>`.
+/// the real Summon Guardian (2046) skill off the item's own `<skills>`.
 #[test]
 fn using_a_collar_item_summons_the_pet() {
     let (mut world, _db, _l) = servitor_world();
     world.data.item_data = dist::items_owned();
     world.data.skill_data = dist::skills_owned();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
+    let collar = give_collar_item(&mut world, WOLF_NECKLACE);
 
     assert!(pet_of(&world, OWNER).is_none(), "no pet before the click");
     items::use_equipable_item(&mut world, CID, OWNER, collar);
-    // Summon Pet (2046) has `hitTime 5000`, so the effect lands 50 ticks out.
+    // Summon Guardian (2046) has `hitTime 1000`, so the effect lands 10 ticks out.
     advance_ticks(&mut world, 60);
 
     assert!(
@@ -485,7 +492,7 @@ fn a_second_collar_click_is_refused_while_a_pet_is_out() {
     world.data.item_data = dist::items_owned();
     world.data.skill_data = dist::skills_owned();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
+    let collar = give_collar_item(&mut world, WOLF_NECKLACE);
     items::use_equipable_item(&mut world, CID, OWNER, collar);
     advance_ticks(&mut world, 60);
     let first = pet_of(&world, OWNER).expect("summoned");
@@ -514,7 +521,7 @@ fn a_seated_player_cannot_use_a_collar() {
     world.data.item_data = dist::items_owned();
     world.data.skill_data = dist::skills_owned();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
+    let collar = give_collar_item(&mut world, WOLF_NECKLACE);
     world
         .objects
         .get_component_mut::<Player>(&OWNER)

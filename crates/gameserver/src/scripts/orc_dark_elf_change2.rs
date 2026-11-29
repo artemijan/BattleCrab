@@ -15,6 +15,11 @@
 //! The page owner is also not the first NPC in either list: Orc pages belong to
 //! 30513 (which *is* first) but Dark Elf pages belong to **30474 — the third**.
 //! One page set serves every master in both cases.
+//!
+//! **Essence:** Java keeps the Orc branch's coupon call, but the Essence datapack declares
+//! no C-grade shadow coupon, so `give_items` drops it and nothing arrives.
+//! The proof items still exist as templates; Essence ships no quest that
+//! hands them out.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -44,9 +49,7 @@ const RACE_DARK_ELF: i32 = 2;
 /// `(to, from, first_page, [three proofs])`.
 type Row = (i32, i32, u32, [i32; 3]);
 
-const ORC_NPCS: [i32; 9] = [
-    30513, 30681, 30704, 30865, 30913, 31288, 31326, 31336, 31977,
-];
+const ORC_NPCS: [i32; 6] = [30513, 30681, 30704, 30865, 30913, 31288];
 const ORC_PAGE_NPC: i32 = 30513;
 const ORC_ROWS: [Row; 4] = [
     (
@@ -70,9 +73,7 @@ const ORC_ROWS: [Row; 4] = [
     ), // Warcryer ← Orc Shaman
 ];
 
-const DE_NPCS: [i32; 10] = [
-    30195, 30699, 30474, 31324, 30862, 30910, 31285, 31334, 31974, 32096,
-];
+const DE_NPCS: [i32; 6] = [30195, 30699, 30474, 30862, 30910, 31285];
 const DE_PAGE_NPC: i32 = 30474;
 /// Java's `CLASSES` rows, keeping its `lowNoProof, low, noProof, done` order.
 const DE_ROWS: [Row; 7] = [

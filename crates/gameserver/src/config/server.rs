@@ -1,4 +1,6 @@
-//! `Server.ini` — port of the `SERVER_CONFIG_FILE` block of `Config.java`.
+//! `Server.ini` — Java's `ServerConfig`, plus the database keys of
+//! `Database.ini` (`DatabaseConfig`) and the pool keys of `Threads.ini`
+//! (`ThreadConfig`), which Salvation split out of it.
 //!
 //! # The seven keys with no field here, and why each one has none
 //!
@@ -6,26 +8,12 @@
 //! prose instead, because a field would imply something consults them — and
 //! each was checked against the Java tree rather than assumed:
 //!
-//! * **`Driver`** (`org.sqlite.JDBC`) — a JDBC driver class name, loaded with
+//! * **`Driver`** (`Database.ini`, `org.sqlite.JDBC`) — a JDBC driver class name, loaded with
 //!   `Class.forName`. This server talks to SQLite through `sqlx`, so there is
 //!   no class to name; the connection string (`URL`) is the whole config.
-//! * **`MySqlBinLocation`** — where `mysqldump` lives, and Java reads it only
+//! * **`MySqlBinLocation`** (`Database.ini`) — where `mysqldump` lives, and Java reads it only
 //!   on Windows and only from `DatabaseBackup`. There is no MySQL here, and
 //!   `BackupDatabase` is `False` on this dist besides.
-//! * **`KickMissingHWID`** (False) and **`MaxPlayersPerHWID`** (0) — both gate
-//!   on `client.getHardwareInfo()`, which is only ever set by
-//!   `RequestHardWareInfo`, an Ex packet this chronicle's client does not
-//!   send. With no fingerprint to compare, and both keys off, they are inert
-//!   in Java too. (`EnableHardwareInfo` — the key that reads like their
-//!   switch — is itself assigned and read nowhere outside `Config.java`.)
-//! * **`PrecautionaryRestartCpu`** (True) and **`PrecautionaryRestartMemory`**
-//!   (False) — read only by `PrecautionaryRestartManager`, which `GameServer`
-//!   creates only `if (Config.PRECAUTIONARY_RESTART_ENABLED)`. That key is
-//!   **False** on this dist, so the manager never starts and neither value is
-//!   ever read. The three keys that *are* fields below
-//!   (`PrecautionaryRestartEnabled`/`Percentage`/`Delay`) are carried so that
-//!   switching it on is a change in one place rather than a hunt — the same
-//!   treatment `config::pvp` gives the anti-feed block.
 //! * **`PrecautionaryRestartChecks`** (True) — assigned to a `Config` field
 //!   that nothing outside `Config.java` reads, in Java as much as here.
 
@@ -42,6 +30,10 @@ use commons::config::PropertiesParser;
 /// the database is shared with the login server and so must be addressed
 /// neither relative to this server's datapack nor to its working directory.
 pub const SERVER_CONFIG_FILE: &str = "config/Server.ini";
+/// The database keys — Java's `DatabaseConfig` (`commons/config`).
+pub const DATABASE_CONFIG_FILE: &str = "config/Database.ini";
+/// The thread-pool keys — Java's `ThreadConfig` (`commons/config`).
+pub const THREADS_CONFIG_FILE: &str = "config/Threads.ini";
 
 #[derive(Debug, Clone, Default)]
 pub struct ServerConfig {
@@ -53,10 +45,16 @@ pub struct ServerConfig {
     pub packet_encryption: bool,
     pub request_id: i32,
     pub accept_alternate_id: bool,
-    /// `EnableHardwareInfo` (Server.ini): whether the server collects client
-    /// hardware fingerprints (False on this dist). Java gates the server-side
-    /// request on it; HWID punishments only bite when it is on (G31).
+    /// `EnableHardwareInfo` (Server.ini, False): whether `EnterWorld` runs
+    /// its delayed HWID checks (5 s after entering: resolve the fingerprint,
+    /// store it, then the ban, `KickMissingHWID` and `MaxPlayersPerHWID`
+    /// kicks).
     pub enable_hardware_info: bool,
+    /// `KickMissingHWID` (False): kick a player with no fingerprint. Forced
+    /// on when `MaxPlayersPerHWID` is above 0, as Java does.
+    pub kick_missing_hwid: bool,
+    /// `MaxPlayersPerHWID` (0 = unlimited): online players allowed per MAC.
+    pub max_players_per_hwid: i32,
 
     // Database.
     pub database_url: String,
@@ -93,7 +91,7 @@ pub struct ServerConfig {
     pub threads_for_loading: bool,
 
     // Stability.
-    /// **Parsed and deliberately unread.** Java's `DeadLockDetector` calls
+    /// **Parsed and deliberately unread.** Java's `DeadlockWatcher` calls
     /// `ThreadMXBean.findDeadlockedThreads()`, which reports cycles in monitor
     /// ownership — a real hazard in Mobius, where game state is shared across a
     /// thread pool behind `synchronized`. This port owns all mutable game state
@@ -107,7 +105,7 @@ pub struct ServerConfig {
     /// A stall watchdog behind this key — restarting when the game loop stops
     /// advancing — **will not be ported**: it answers a different question
     /// (wedged loop, not lock cycle), and putting it here would tell an
-    /// operator who set `DeadLockDetector = True` that they have Java's
+    /// operator who set `DeadlockWatcher = True` that they have Java's
     /// guarantee. If wanted, it is a separate feature under its own key.
     ///
     /// Kept because an operator's `Server.ini` sets it and a silently-dropped
@@ -127,6 +125,8 @@ pub struct ServerConfig {
 
     // Precautionary restart.
     pub precautionary_restart_enabled: bool,
+    pub precautionary_restart_cpu: bool,
+    pub precautionary_restart_memory: bool,
     pub precautionary_restart_percentage: i32,
     pub precautionary_restart_delay: i32,
 }
@@ -138,6 +138,8 @@ impl ServerConfig {
 
     pub fn load_from(root: &str) -> Self {
         let p = PropertiesParser::load_rel(root, SERVER_CONFIG_FILE);
+        let db = PropertiesParser::load_rel(root, DATABASE_CONFIG_FILE);
+        let threads = PropertiesParser::load_rel(root, THREADS_CONFIG_FILE);
 
         let protocol_list = split_ints(
             &p.get_string("AllowedProtocolRevisions", "603;606;607"),
@@ -148,7 +150,14 @@ impl ServerConfig {
             .split(',')
             .map(|s| s.trim().to_string())
             .collect();
-        let server_restart_days = split_ints(p.get_string("ServerRestartDays", "").trim(), ',');
+        // Java keeps a day only when the piece is all digits: " 2" is dropped.
+        let server_restart_days = p
+            .get_string("ServerRestartDays", "")
+            .trim()
+            .split(',')
+            .filter(|d| commons::util::is_numeric(d))
+            .filter_map(|d| d.parse::<i32>().ok())
+            .collect();
 
         Self {
             gameserver_hostname: p.get_string("GameserverHostname", "0.0.0.0"),
@@ -159,15 +168,18 @@ impl ServerConfig {
             request_id: p.get_int("RequestServerID", 0),
             accept_alternate_id: p.get_bool("AcceptAlternateID", true),
             enable_hardware_info: p.get_bool("EnableHardwareInfo", false),
+            kick_missing_hwid: p.get_bool("KickMissingHWID", false)
+                || p.get_int("MaxPlayersPerHWID", 0) > 0,
+            max_players_per_hwid: p.get_int("MaxPlayersPerHWID", 0),
 
-            database_url: p.get_string("URL", "jdbc:sqlite:./data/l2jmobius.db"),
-            database_login: p.get_string("Login", "root"),
-            database_password: p.get_string("Password", ""),
-            database_max_connections: p.get_int("MaximumDatabaseConnections", 10).max(1) as u32,
-            database_test_connections: p.get_bool("TestDatabaseConnections", false),
-            backup_database: p.get_bool("BackupDatabase", false),
-            backup_path: super::datapack_path(root, &p.get_string("BackupPath", "../backup/")),
-            backup_days: p.get_int("BackupDays", 30),
+            database_url: db.get_string("URL", "jdbc:sqlite:./data/l2jmobius.db"),
+            database_login: db.get_string("Login", "root"),
+            database_password: db.get_string("Password", ""),
+            database_max_connections: db.get_int("MaximumDatabaseConnections", 10).max(1) as u32,
+            database_test_connections: db.get_bool("TestDatabaseConnections", false),
+            backup_database: db.get_bool("BackupDatabase", false),
+            backup_path: super::datapack_path(root, &db.get_string("BackupPath", "../backup/")),
+            backup_days: db.get_int("BackupDays", 30),
 
             datapack_root: super::datapack_path(root, &p.get_string("DatapackRoot", ".")),
             script_root: super::datapack_path(root, &p.get_string("ScriptRoot", "./data/scripts")),
@@ -183,12 +195,12 @@ impl ServerConfig {
             server_list_age: p.get_int("ServerListAge", 0),
             server_list_bracket: p.get_bool("ServerListBrackets", false),
 
-            scheduled_thread_pool_size: p.get_int("ScheduledThreadPoolSize", -1),
-            instant_thread_pool_size: p.get_int("InstantThreadPoolSize", -1),
-            threads_for_loading: p.get_bool("ThreadsForLoading", false),
+            scheduled_thread_pool_size: threads.get_int("ScheduledThreadPoolSize", -1),
+            instant_thread_pool_size: threads.get_int("InstantThreadPoolSize", -1),
+            threads_for_loading: threads.get_bool("ThreadsForLoading", false),
 
-            deadlock_detector: p.get_bool("DeadLockDetector", true),
-            deadlock_check_interval: p.get_int("DeadLockCheckInterval", 20),
+            deadlock_detector: p.get_bool("DeadlockWatcher", true),
+            deadlock_check_interval: p.get_int("DeadlockCheckInterval", 20),
             restart_on_deadlock: p.get_bool("RestartOnDeadlock", false),
 
             server_restart_schedule_enabled: p.get_bool("ServerRestartScheduleEnabled", false),
@@ -198,6 +210,8 @@ impl ServerConfig {
             server_restart_days,
 
             precautionary_restart_enabled: p.get_bool("PrecautionaryRestartEnabled", false),
+            precautionary_restart_cpu: p.get_bool("PrecautionaryRestartCpu", true),
+            precautionary_restart_memory: p.get_bool("PrecautionaryRestartMemory", false),
             precautionary_restart_percentage: p.get_int("PrecautionaryRestartPercentage", 95),
             precautionary_restart_delay: p.get_int("PrecautionaryRestartDelay", 60) * 1000,
         }
@@ -214,8 +228,13 @@ fn split_ints(s: &str, sep: char) -> Vec<i32> {
 
 /// Port of `Config.getServerTypeId` — comma-separated type names → bitmask.
 fn parse_server_type(types: &str) -> i32 {
+    server_type_id(&types.split(',').collect::<Vec<_>>())
+}
+
+/// `ServerConfig.getServerTypeId`: the named types OR-ed, unknown names 0.
+pub(crate) fn server_type_id(types: &[&str]) -> i32 {
     let mut server_type = 0;
-    for c_type in types.split(',') {
+    for c_type in types {
         server_type |= match c_type.trim().to_lowercase().as_str() {
             "normal" => 0x01,
             "relax" => 0x02,
@@ -227,8 +246,24 @@ fn parse_server_type(types: &str) -> i32 {
             "world" => 0x100,
             "new" => 0x200,
             "classic" => 0x400,
+            "essence" => 0x1000,
+            "eva" => 0x2000,
             _ => 0,
         };
     }
     server_type
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The dist advertises itself as an Essence server speaking protocol 542.
+    #[test]
+    fn the_dist_is_an_essence_542_server() {
+        let c = ServerConfig::load_from(crate::data::DIST_GAME);
+        assert_eq!(c.server_list_type, 0x1000, "ServerListType = Essence");
+        assert_eq!(c.protocol_list, vec![542], "AllowedProtocolRevisions");
+        assert_eq!(parse_server_type("Classic, Eva"), 0x2400);
+    }
 }

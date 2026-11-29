@@ -82,7 +82,7 @@ fn ally_create_join_and_interlocks() {
         model::clan::ClanWarState::Mutual,
         1,
     ));
-    clans::handle_request_join_ally(&mut world, 1, &oid_body(3003));
+    clans::handle_request_join_ally(&mut world, 1, &name_body("Clan5001"));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
             .contains(&server_packets::sm_ids::YOU_MAY_NOT_ALLY_WITH_A_CLAN_YOU_ARE_AT_WAR_WITH)
@@ -90,7 +90,7 @@ fn ally_create_join_and_interlocks() {
     world.clan_wars.clear();
 
     // Invite → dialog; decline → both notified.
-    clans::handle_request_join_ally(&mut world, 1, &oid_body(3003));
+    clans::handle_request_join_ally(&mut world, 1, &name_body("Clan5001"));
     let b_pkts = drain(&mut b_rx);
     assert!(
         b_pkts
@@ -114,7 +114,7 @@ fn ally_create_join_and_interlocks() {
     );
 
     // Accept: the whole clan joins.
-    clans::handle_request_join_ally(&mut world, 1, &oid_body(3003));
+    clans::handle_request_join_ally(&mut world, 1, &name_body("Clan5001"));
     drain(&mut b_rx);
     clans::handle_request_answer_join_ally(&mut world, 2, &answer_body(1));
     assert_eq!(world.clans[&5001].ally_id, 5000);
@@ -137,7 +137,7 @@ fn ally_create_join_and_interlocks() {
     let mut c_rx = ingame_player(&mut world, 3, 3007, 0, 0, 0);
     install_clan(&mut world, 5003, &[3007]);
     world.clans.get_mut(&5002).unwrap().ally_id = 5000;
-    clans::handle_request_join_ally(&mut world, 1, &oid_body(3007));
+    clans::handle_request_join_ally(&mut world, 1, &name_body("Clan5003"));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
             .contains(&server_packets::sm_ids::YOU_HAVE_EXCEEDED_THE_LIMIT)
@@ -213,7 +213,7 @@ fn ally_leave_dismiss_dissolve_penalties() {
     );
 
     // The leave penalty blocks rejoining.
-    clans::handle_request_join_ally(&mut world, 1, &oid_body(3003));
+    clans::handle_request_join_ally(&mut world, 1, &name_body("Clan5001"));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
             .contains(&server_packets::sm_ids::S1_CLAN_CANNOT_JOIN_ALLIANCE_ONE_DAY_NOT_PASSED)
@@ -248,7 +248,7 @@ fn ally_leave_dismiss_dissolve_penalties() {
         c.ally_penalty_expiry_time = 0;
         c.ally_penalty_type = 0;
     }
-    clans::handle_request_join_ally(&mut world, 1, &oid_body(3003));
+    clans::handle_request_join_ally(&mut world, 1, &name_body("Clan5001"));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
             &server_packets::sm_ids::MAY_NOT_ACCEPT_ANY_CLAN_WITHIN_A_DAY_AFTER_EXPELLING

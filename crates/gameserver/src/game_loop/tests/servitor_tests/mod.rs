@@ -7,8 +7,10 @@
 
 mod death;
 mod equipment;
+mod essence;
 mod feeding;
 mod persistence;
+mod pet_name;
 mod pet_summon;
 mod progression;
 mod pvp;
@@ -62,12 +64,10 @@ fn teach_summon_skill(world: &mut World, skill_id: i32) {
         .insert(skill_id, 1);
 }
 
-/// Add `skill_id` at level 1 to [`PANTHER`]'s template, so the servitor
-/// summoned from it can cast the skill.
+/// Give [`PANTHER`] a `PetSkillData` row for `skill_id` at level 1, so its
+/// skill button casts it.
 fn give_panther_skill(world: &mut World, skill_id: i32) {
-    let mut tpl = world.data.npc_data.get(PANTHER).unwrap().clone();
-    tpl.skill_list.push((skill_id, 1));
-    world.data.npc_data.insert_for_test(tpl);
+    world.data.pet_skills.insert_for_test(PANTHER, skill_id, 1);
 }
 
 /// A distinct object id for the sparring dummy.
@@ -101,11 +101,22 @@ fn servitor_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 
 const WOLF_NPC: i32 = 12077;
 
+/// Java `PetManager`'s hardcoded Wolf collar (its `evolve 1` take id). This
+/// dist has no item 2375, so the fixtures register the pet template by hand.
 const WOLF_COLLAR: i32 = 2375;
+
+/// Wolf Necklace — the dist's real `PET_COLLAR` with `handler="SummonItems"`
+/// and Summon Guardian 2046.
+const WOLF_NECKLACE: i32 = 93960;
 
 /// Register the Wolf's pet template + NPC template, and give the owner a
 /// collar. Returns the collar's **object id**, which is the pet's identity.
 fn give_collar(world: &mut World) -> i32 {
+    give_collar_item(world, WOLF_COLLAR)
+}
+
+/// [`give_collar`] with the collar's item id chosen by the caller.
+fn give_collar_item(world: &mut World, collar_item: i32) -> i32 {
     let mut t = crate::data::npc_data::default_template(WOLF_NPC);
     t.type_name = "Pet".into();
     t.name = "Wolf".into();
@@ -119,10 +130,13 @@ fn give_collar(world: &mut World) -> i32 {
         .pet_data
         .insert_for_test(crate::data::pet_data::PetTemplate {
             npc_id: WOLF_NPC,
-            item_id: WOLF_COLLAR,
+            item_id: collar_item,
             food_item_id: 2515,
             hungry_limit: 55,
             load: 54_510,
+            pet_type: 0,
+            index: 0,
+            evolve_level: 0,
             levels: [(
                 1,
                 crate::data::pet_data::PetLevel {
@@ -140,14 +154,14 @@ fn give_collar(world: &mut World) -> i32 {
     objects
         .get_component_mut::<Inventory>(&OWNER)
         .unwrap()
-        .add_item(&data.item_data, 7_100_001, WOLF_COLLAR, 1);
+        .add_item(&data.item_data, 7_100_001, collar_item, 1);
     world
         .objects
         .get_component::<Inventory>(&OWNER)
         .unwrap()
         .items()
         .iter()
-        .find(|i| i.item_id == WOLF_COLLAR)
+        .find(|i| i.item_id == collar_item)
         .unwrap()
         .object_id
 }
@@ -187,6 +201,8 @@ fn saved_row(collar_oid: i32, level: i32, exp: i64, fed: i32, cur_hp: f64) -> db
         sp: 7,
         fed,
         restore: false,
+        evolve: None,
+        skills: Vec::new(),
     }
 }
 
@@ -246,12 +262,21 @@ fn fed(world: &World, pet_oid: i32) -> i32 {
 
 /// Extend the Wolf with a level-2 row that costs 5000 exp and a real
 /// `get_exp_type`, so the split and the level-up both have somewhere to go.
+///
+/// The table runs to level 4, and `MAX_PET_LEVEL` is set to 4, the dist's
+/// shape in small: the top row only bounds the exp, so a pet stops at 3.
 fn wolf_with_exp_curve(world: &mut World) {
     let mut t = world.data.pet_data.get(WOLF_NPC).unwrap().clone();
-    // Three levels, not two: with only two, a level-2 pet sits at the species
+    // Three reachable levels, not two: with only two, a level-2 pet sits at the
     // cap and the death penalty's level *band* is empty — which made the first
     // draft of the death tests measure nothing.
-    for (lvl, exp, meal) in [(1, 0i64, 248), (2, 5_000, 300), (3, 20_000, 340)] {
+    world.data.experience.max_pet_level = 4;
+    for (lvl, exp, meal) in [
+        (1, 0i64, 248),
+        (2, 5_000, 300),
+        (3, 20_000, 340),
+        (4, 80_000, 380),
+    ] {
         t.levels.insert(
             lvl,
             crate::data::pet_data::PetLevel {
@@ -307,6 +332,7 @@ fn register_beast_soulshot(world: &mut World) {
     t.is_stackable = true;
     t.handler = crate::data::item_data::kinds::ItemHandler::BeastSoulShot;
     t.default_action = crate::data::item_data::kinds::ActionType::SummonSoulshot;
+    t.item_skills = vec![(2033, 1)];
     world.data.item_data.insert_for_test(t);
 }
 
@@ -363,6 +389,9 @@ fn add_great_wolf(world: &mut World) {
             food_item_id: 2515,
             hungry_limit: 55,
             load: 54_510,
+            pet_type: 0,
+            index: 0,
+            evolve_level: 0,
             levels: [(55, lvl(1_000_000)), (56, lvl(1_200_000))]
                 .into_iter()
                 .collect(),
@@ -372,7 +401,13 @@ fn add_great_wolf(world: &mut World) {
 
 /// Hit `summon_oid` for 50, as an auto-attack from `attacker`.
 fn hit(world: &mut World, summon_oid: i32, attacker: i32) {
-    combat::npc_receive_damage(world, summon_oid, attacker, 50.0, true);
+    combat::npc_receive_damage(
+        world,
+        summon_oid,
+        attacker,
+        50.0,
+        combat::DamageHit::default(),
+    );
 }
 
 fn hate_for(world: &World, summon_oid: i32, foe: i32) -> f64 {

@@ -99,6 +99,11 @@ pub(crate) fn relation_to(world: &World, subject_oid: i32, viewer_oid: i32) -> i
             relation |= party_slot_bits(i);
         }
     }
+    // `target.getSurveillanceList().contains(getObjectId())`: the viewer
+    // watches the subject.
+    if crate::game_loop::social::surveillance::watches(world, viewer_oid, subject_oid) {
+        relation |= crate::game_loop::social::surveillance::RELATION_SURVEILLANCE;
+    }
     relation
 }
 
@@ -137,13 +142,171 @@ pub(crate) fn user_info_packet(world: &World, object_id: i32) -> Option<Vec<u8>>
 /// Send the player their own fresh `UserInfo` — Java's plain
 /// `sendPacket(new UserInfo(player))`, without [`broadcast_user_info`]'s
 /// CharInfo half.
-pub(crate) fn send_user_info(world: &World, object_id: i32) {
+pub(crate) fn send_user_info(world: &mut World, object_id: i32) {
     if let Some(pkt) = user_info_packet(world, object_id) {
         send_to_player(world, object_id, pkt);
+        // `UserInfo.runImpl`: a packet with the `VITA_FAME` block, which every
+        // full one has, sends the boost stats once it is out.
+        crate::game_loop::character::vitality::send_user_boost_stat(world, object_id);
     }
 }
 
-/// `Player.broadcastUserInfo()` — fresh `UserInfo` to self, and Java's
+/// Java `Player.updateUserInfo()`: the player's own `UserInfo`, then
+/// `ExUserViewInfoParameter`, `ExUserInfoAddPDefend` and
+/// `ExUserInfoAddMDefend`. No `CharInfo` — that is `broadcastUserInfo`.
+pub(crate) fn update_user_info(world: &mut World, object_id: i32) {
+    send_user_info(world, object_id);
+    send_user_info_extras(world, object_id);
+}
+
+/// What `updateUserInfo` sends after the `UserInfo`.
+fn send_user_info_extras(world: &World, object_id: i32) {
+    use crate::game_loop::character::user_view_info;
+    if let Some(values) = user_view_info::values(world, object_id) {
+        send_to_player(
+            world,
+            object_id,
+            crate::network::user_info::ex_user_view_info_parameter(
+                user_view_info::PARAMETER_COUNT,
+                &values,
+            ),
+        );
+    }
+    if let Some(mods) = world
+        .objects
+        .get_component::<crate::model::components::stats::StatModifiers>(&object_id)
+    {
+        for (magical, types) in [
+            (false, &mods.physical_defence_types[..]),
+            (true, &mods.magical_defence_types[..]),
+        ] {
+            send_to_player(
+                world,
+                object_id,
+                crate::network::user_info::ex_user_info_add_defend(magical, object_id, types),
+            );
+        }
+    }
+}
+
+/// `CreatureStat.recalculateStats`' tail for a player: an
+/// `ExUserInfoAddPDefend` when the physical defence types moved, an
+/// `ExUserInfoAddMDefend` when the magical ones did.
+pub(crate) fn send_defence_type_changes(world: &mut World, object_id: i32) {
+    use crate::model::components::stats::{DefenceTypesSeen, StatModifiers};
+    if !world.objects.has_component::<Player>(&object_id) {
+        return;
+    }
+    let Some((physical, magical)) = world
+        .objects
+        .get_component::<StatModifiers>(&object_id)
+        .map(|m| (m.physical_defence_types, m.magical_defence_types))
+    else {
+        return;
+    };
+    let seen = world
+        .objects
+        .get_component::<DefenceTypesSeen>(&object_id)
+        .copied()
+        .unwrap_or_default();
+    if seen.physical != physical {
+        send_to_player(
+            world,
+            object_id,
+            crate::network::user_info::ex_user_info_add_defend(false, object_id, &physical),
+        );
+    }
+    if seen.magical != magical {
+        send_to_player(
+            world,
+            object_id,
+            crate::network::user_info::ex_user_info_add_defend(true, object_id, &magical),
+        );
+    }
+    world
+        .objects
+        .add_components(&object_id, DefenceTypesSeen { physical, magical });
+}
+
+/// `HairAccessorySet.instant`: between live players, flip the effected's
+/// `HAIR_ACCESSORY_ENABLED` (absent = shown), broadcast the new look and say
+/// which way it went.
+pub(crate) fn toggle_hair_accessory(world: &mut World, effector: i32, effected: i32) {
+    use crate::model::components::player::{HAIR_ACCESSORY_ENABLED, PlayerVariables};
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&effector)
+        || !world
+            .objects
+            .has_component::<crate::model::Player>(&effected)
+        || crate::game_loop::helpers::is_alike_dead(world, effected)
+    {
+        return;
+    }
+    if !world.objects.has_component::<PlayerVariables>(&effected) {
+        world
+            .objects
+            .add_components(&effected, PlayerVariables::default());
+    }
+    let Some(enabled) = world
+        .objects
+        .get_component_mut::<PlayerVariables>(&effected)
+        .map(|vars| {
+            let enabled = !vars.get_bool(HAIR_ACCESSORY_ENABLED, true);
+            vars.set(HAIR_ACCESSORY_ENABLED, enabled);
+            enabled
+        })
+    else {
+        return;
+    };
+    broadcast_user_info(world, effected);
+    crate::game_loop::helpers::send_sm_bare_to_player(
+        world,
+        effected,
+        if enabled {
+            server_packets::sm_ids::HEAD_ACCESSORIES_ARE_VISIBLE_FROM_NOW_ON
+        } else {
+            server_packets::sm_ids::HEAD_ACCESSORIES_ARE_NO_LONGER_SHOWN
+        },
+    );
+}
+
+/// `Player.broadcastTitleInfo`: the wearer's `UserInfo` (Java's `CLAN`
+/// block; the port sends the whole packet) and a `NicknameChanged` to
+/// everyone who can see them, the wearer included.
+pub(crate) fn broadcast_title_info(world: &mut World, object_id: i32) {
+    broadcast_user_info_types(world, object_id, &[crate::enums::UserInfoType::Clan]);
+    let title = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .map(|p| p.title.clone())
+        .unwrap_or_default();
+    broadcast::broadcast_including_self(
+        world,
+        object_id,
+        &server_packets::nickname_changed(object_id, &title),
+    );
+}
+
+/// `Player.broadcastUserInfo(UserInfoType...)`: a `UserInfo` of just those
+/// blocks to the player, then the coalesced `CharInfo`.
+pub(crate) fn broadcast_user_info_types(
+    world: &mut World,
+    object_id: i32,
+    types: &[crate::enums::UserInfoType],
+) {
+    if let Some(full) = user_info_packet(world, object_id) {
+        send_to_player(
+            world,
+            object_id,
+            crate::network::user_info::user_info_partial(&full, types),
+        );
+    }
+    broadcast_char_info(world, object_id);
+}
+
+/// `Player.broadcastUserInfo()` — `updateUserInfo` (a fresh `UserInfo` and
+/// what follows it) to self, and Java's
 /// **coalesced** `CharInfo` to everyone who can see them:
 /// `broadcastCharInfo` never sends inline, it schedules
 /// `_broadcastCharInfoTask` 50 ms out and folds every call made in that
@@ -151,10 +314,51 @@ pub(crate) fn send_user_info(world: &World, object_id: i32) {
 /// update in a burst and lands the packet *after* whatever actor swap (a
 /// `Ride`, a transform) preceded it.
 pub(crate) fn broadcast_user_info(world: &mut World, object_id: i32) {
-    let Some(pkt) = user_info_packet(world, object_id) else {
+    update_user_info(world, object_id);
+    broadcast_char_info(world, object_id);
+}
+
+/// `Creature.broadcastModifiedStats(changed)` for a player: a `UserInfo` of the
+/// blocks the stat changes touch, then the coalesced `CharInfo`. Java asks which
+/// stats moved, but its test counts a stat whose add or multiplier still sits at
+/// the reset value as moved — nearly every stat — so every stat block goes out
+/// each time, with the always-present `SLOTS` and `ENCHANTLEVEL`. Not sent
+/// before the character has entered the world (Java's "don't broadcast modified
+/// stats on login").
+pub(crate) fn broadcast_modified_stats(world: &mut World, object_id: i32) {
+    use crate::enums::UserInfoType as T;
+    if !world
+        .objects
+        .get_component::<Player>(&object_id)
+        .is_some_and(|p| p.entered_world)
+    {
+        return;
+    }
+    let Some(full) = user_info_packet(world, object_id) else {
         return;
     };
-    send_to_player(world, object_id, pkt);
+    let partial = crate::network::user_info::user_info_partial(
+        &full,
+        &[
+            T::BaseStats,
+            T::MaxHpCpMp,
+            T::CurrentHpMpCpExpSp,
+            T::EnchantLevel,
+            T::Stats,
+            T::Elementals,
+            T::Multiplier,
+            T::AtkElemental,
+            T::Slots,
+            T::AttSpirits,
+        ],
+    );
+    send_to_player(world, object_id, partial);
+    broadcast_char_info(world, object_id);
+}
+
+/// `Player.broadcastCharInfo()` — the coalesced `CharInfo` alone, for the
+/// changes the owner learns of by another packet (`ExUserInfoCubic`).
+pub(crate) fn broadcast_char_info(world: &mut World, object_id: i32) {
     // `if (_broadcastCharInfoTask == null) { schedule(50ms) }`.
     let pending = world
         .objects
@@ -189,7 +393,7 @@ pub(crate) fn broadcast_char_info_now(world: &mut World, object_id: i32) {
     // A hidden GM's CharInfo must not reach other players: Java's
     // `broadcastCharInfo` checks `isVisibleFor` per recipient; the port
     // suppresses wholesale, same as `visibility::send_char_info` (the
-    // SEE_ALL_PLAYERS cond-override isn't modeled). Without this gate any
+    // `isGM()` and same-party arms aren't modeled). Without this gate any
     // UserInfo-broadcasting action (transform, title, store, buff…) popped a
     // hidden GM back onto every nearby client.
     if world
@@ -199,7 +403,7 @@ pub(crate) fn broadcast_char_info_now(world: &mut World, object_id: i32) {
     {
         return;
     }
-    let char_info = server_packets::char_info(
+    let char_info = server_packets::ex_char_info(
         &v,
         &crate::game_loop::abnormal::visual_effects(world, object_id),
         &cubics,
@@ -208,7 +412,7 @@ pub(crate) fn broadcast_char_info_now(world: &mut World, object_id: i32) {
     broadcast::broadcast_to_others(world, object_id, &char_info);
 }
 
-/// Gather the manager-sourced `CharInfo` fields Java reads inside the packet
+/// Gather the manager-sourced `ExCharInfo` fields Java reads inside the packet
 /// ctor (`CursedWeaponsManager`, `AttackStanceTaskManager`, the clan, death,
 /// the fishing session) — see [`server_packets::CharInfoState`].
 pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::CharInfoState {
@@ -217,10 +421,13 @@ pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::
         .filter(|p| p.clan_id != 0)
         .and_then(|p| world.clans.get(&p.clan_id));
     server_packets::CharInfoState {
+        transmog: world.cfg.transmog.enabled,
+        style: crate::game_loop::character::character_style::style_look(world, object_id),
         in_combat: crate::game_loop::combat::has_attack_stance(world, object_id),
         // Java gates the byte on `!isInOlympiadMode()` so a downed Olympiad
         // fighter keeps standing until the match ends.
-        alike_dead: !world.olympiad.is_in_competition(object_id) && is_dead(world, object_id),
+        alike_dead: !crate::game_loop::olympiad::in_match(world, object_id)
+            && is_dead(world, object_id),
         cursed_weapon_level: p
             .filter(|p| p.cursed_weapon_equipped_id != 0)
             .and_then(|p| {
@@ -237,7 +444,9 @@ pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::
             .get_component::<crate::model::components::player::FishingSession>(&object_id)
             .filter(|f| f.is_fishing)
             .map(|f| (f.bait_x, f.bait_y, f.bait_z)),
-        armor_min_enchant: crate::game_loop::items::armor_sets::max_set_enchant(world, object_id)
+        armor_set_enchant: crate::game_loop::items::armor_sets::max_set_enchant(world, object_id)
             .clamp(0, u8::MAX as i32) as u8,
+        server_id: world.login.server_id.unwrap_or_default(),
+        team_aves: world.cfg.general.team_abnormal_effects(),
     }
 }

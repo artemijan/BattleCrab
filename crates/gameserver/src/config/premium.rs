@@ -6,8 +6,7 @@
 //! It also carries the **PC-café (PA) point** block, which the same ini owns —
 //! `game_loop::character::pc_cafe` is the subsystem that reads it.
 //!
-//! Only the keys the ported subsystems read are loaded. Not here (no backing
-//! subsystem yet): `PremiumOnlyFishing` (G32).
+//! Only the keys the ported subsystems read are loaded.
 
 use commons::config::PropertiesParser;
 
@@ -19,6 +18,9 @@ pub struct PremiumConfig {
     /// `Player.hasPremiumStatus()` is always false and every rate below is
     /// inert.
     pub enabled: bool,
+    /// `AccountWidePremium` (**True** here) — premium is keyed by account,
+    /// else by character name.
+    pub account_wide: bool,
     /// `PremiumRateXp` / `PremiumRateSp` — multipliers applied to a premium
     /// killer's exp/sp reward, *before* the vitality/skill bonus multiplier
     /// (`Attackable.onKill`). Both **2** on this dist.
@@ -43,6 +45,9 @@ pub struct PremiumConfig {
     /// flat ×2 amount would otherwise have given.
     pub rate_drop_chance_by_id: std::collections::HashMap<i32, f64>,
     pub rate_drop_amount_by_id: std::collections::HashMap<i32, f64>,
+    /// `PremiumOnlyFishing` (True) — with the system on, `Fishing.castLine`
+    /// refuses a player without premium.
+    pub only_fishing: bool,
 
     // --- PC-café (PA) points -------------------------------------------
     /// `PcCafeEnabled` — master switch for earning PA points. **False on this
@@ -50,6 +55,9 @@ pub struct PremiumConfig {
     pub pc_cafe_enabled: bool,
     /// `PcCafeOnlyPremium` (**True** here) — only premium accounts earn.
     pub pc_cafe_only_premium: bool,
+    /// `PcCafeOnlyVip` (False here) — only a VIP tier above 0 earns, on the
+    /// non-retail path.
+    pub pc_cafe_only_vip: bool,
     /// `PcCafeRetailLike` (**True** here) — which of the two earning modes is
     /// live. Retail-like pays a flat amount on a timer and *disables* the
     /// exp-proportional path entirely (`givePcCafePoint` returns immediately
@@ -93,6 +101,7 @@ impl Default for PremiumConfig {
     fn default() -> Self {
         Self {
             enabled: false,
+            account_wide: true,
             rate_xp: 2.0,
             rate_sp: 2.0,
             rate_drop_chance: 2.0,
@@ -103,8 +112,10 @@ impl Default for PremiumConfig {
             rate_quest_sp: 1.0,
             rate_drop_chance_by_id: std::collections::HashMap::new(),
             rate_drop_amount_by_id: std::collections::HashMap::new(),
+            only_fishing: true,
             pc_cafe_enabled: false,
             pc_cafe_only_premium: false,
+            pc_cafe_only_vip: false,
             pc_cafe_retail_like: true,
             // Java's field default is 0 (never assigned); the dist ini's value.
             pc_cafe_reward_time: 300_000,
@@ -136,6 +147,7 @@ impl PremiumConfig {
         let d = Self::default();
         Self {
             enabled: p.get_bool("EnablePremiumSystem", d.enabled),
+            account_wide: p.get_bool("AccountWidePremium", d.account_wide),
             rate_xp: p.get_float("PremiumRateXp", d.rate_xp as f32) as f64,
             rate_sp: p.get_float("PremiumRateSp", d.rate_sp as f32) as f64,
             rate_drop_chance: p.get_float("PremiumRateDropChance", d.rate_drop_chance as f32)
@@ -154,8 +166,10 @@ impl PremiumConfig {
             rate_drop_amount_by_id: super::rates::parse_id_multiplier_list(
                 &p.get_string("PremiumRateDropAmountByItemId", ""),
             ),
+            only_fishing: p.get_bool("PremiumOnlyFishing", d.only_fishing),
             pc_cafe_enabled: p.get_bool("PcCafeEnabled", d.pc_cafe_enabled),
             pc_cafe_only_premium: p.get_bool("PcCafeOnlyPremium", d.pc_cafe_only_premium),
+            pc_cafe_only_vip: p.get_bool("PcCafeOnlyVip", d.pc_cafe_only_vip),
             pc_cafe_retail_like: p.get_bool("PcCafeRetailLike", d.pc_cafe_retail_like),
             pc_cafe_reward_time: p.get_int("PcCafeRewardTime", d.pc_cafe_reward_time),
             // Java: `if (PC_CAFE_MAX_POINTS < 0) PC_CAFE_MAX_POINTS = 0;`

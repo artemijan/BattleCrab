@@ -27,27 +27,28 @@ pub fn door_status_update(
     w.into_bytes()
 }
 
-/// Port of `serverpackets/StaticObjectInfo`'s door constructor
-/// (`type = 1`, mesh index 1 — `Door._meshindex` default; the GM
-/// forced-targetable variant is not ported).
+/// Port of `serverpackets/StaticObjectInfo(Door, targetable)` (`type = 1`,
+/// mesh index 1, `Door._meshindex`'s default). `targetable` is the forced
+/// flag a GM gets (`isTargetable() || targetable`). `isEnemy` stays 0.
 pub fn static_object_info_door(
     door: &crate::model::door::Door,
     t: &crate::data::door_data::DoorTemplate,
     open: bool,
+    targetable: bool,
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::STATIC_OBJECT);
     w.write_i32(door.door_id); // staticObjectId
     w.write_i32(door.object_id);
     w.write_i32(1); // type: door
-    w.write_i32(t.targetable as i32);
+    w.write_i32(i32::from(t.targetable || targetable));
     w.write_i32(1); // mesh index
     w.write_i32(!open as i32); // isClosed
     w.write_i32(0); // isEnemy
-    w.write_i32(t.hp_max); // current HP
-    w.write_i32(t.hp_max); // max HP
+    w.write_i32(door.current_hp);
+    w.write_i32(t.hp_max);
     w.write_i32(t.show_hp as i32);
-    w.write_i32(0); // damage grade
+    w.write_i32(damage_grade(door.current_hp, t.hp_max));
     w.into_bytes()
 }
 
@@ -71,6 +72,16 @@ pub fn static_object_info(static_id: i32, object_id: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `ShowTownMap` (0xEA): the town-map picture a type-0 static object shows.
+pub fn show_town_map(texture: &str, x: i32, y: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::SHOW_TOWN_MAP);
+    w.write_string(texture);
+    w.write_i32(x);
+    w.write_i32(y);
+    w.into_bytes()
+}
+
 /// Java `Door.getDamage()`: `6 - ceil(cur / max * 6)`, clamped to `0..=6` — the
 /// visible damage grade, not a percentage. A full-HP gate is 0, a breached one 6.
 fn damage_grade(current_hp: i32, max_hp: i32) -> i32 {
@@ -79,6 +90,26 @@ fn damage_grade(current_hp: i32, max_hp: i32) -> i32 {
     }
     let ratio = current_hp as f64 / max_hp as f64;
     ((6.0 - (ratio * 6.0).ceil()) as i32).clamp(0, 6)
+}
+
+/// Port of `serverpackets/ExColosseumFenceInfo`: a fence (or one of its
+/// stacked height copies) and its client state.
+pub fn ex_colosseum_fence_info(
+    object_id: i32,
+    client_state: i32,
+    (x, y, z): (i32, i32, i32),
+    width: i32,
+    length: i32,
+) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_COLOSSEUM_FENCE_INFO);
+    w.write_i32(object_id);
+    w.write_i32(client_state);
+    w.write_i32(x);
+    w.write_i32(y);
+    w.write_i32(z);
+    w.write_i32(width);
+    w.write_i32(length);
+    w.into_bytes()
 }
 
 #[cfg(test)]

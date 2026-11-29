@@ -16,21 +16,20 @@
  */
 package village_master.DwarfBlacksmithChange2;
 
-import org.l2jmobius.gameserver.enums.CategoryType;
-import org.l2jmobius.gameserver.enums.ClassId;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-
-import ai.AbstractNpcAI;
+import org.l2jmobius.gameserver.data.enums.CategoryType;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.enums.player.PlayerClass;
+import org.l2jmobius.gameserver.mechanics.script.Script;
 
 /**
  * Dwarf class transfer AI.
  * @author Adry_85
  */
-public class DwarfBlacksmithChange2 extends AbstractNpcAI
+public class DwarfBlacksmithChange2 extends Script
 {
 	// NPCs
-	private static final int[] NPCS =
+	private static int[] NPCS =
 	{
 		30512, // Kusto
 		30677, // Flutter
@@ -38,8 +37,6 @@ public class DwarfBlacksmithChange2 extends AbstractNpcAI
 		30847, // Ferris
 		30897, // Roman
 		31272, // Noel
-		31317, // Lombert
-		31961, // Newyear
 	};
 	
 	// Items
@@ -47,6 +44,7 @@ public class DwarfBlacksmithChange2 extends AbstractNpcAI
 	private static final int MARK_OF_MAESTRO = 2867; // proof11z
 	private static final int MARK_OF_GUILDSMAN = 3119; // proof11x
 	private static final int MARK_OF_PROSPERITY = 3238; // proof11y
+	
 	// Class
 	private static final int WARSMITH = 57;
 	
@@ -75,6 +73,7 @@ public class DwarfBlacksmithChange2 extends AbstractNpcAI
 				break;
 			}
 		}
+		
 		return htmltext;
 	}
 	
@@ -85,7 +84,7 @@ public class DwarfBlacksmithChange2 extends AbstractNpcAI
 		{
 			htmltext = "30512-08.htm"; // fnYouAreThirdClass
 		}
-		else if ((classId == WARSMITH) && (player.getClassId() == ClassId.ARTISAN))
+		else if ((classId == WARSMITH) && (player.getPlayerClass() == PlayerClass.ARTISAN))
 		{
 			if (player.getLevel() < 40)
 			{
@@ -101,9 +100,10 @@ public class DwarfBlacksmithChange2 extends AbstractNpcAI
 			else if (hasQuestItems(player, MARK_OF_GUILDSMAN, MARK_OF_PROSPERITY, MARK_OF_MAESTRO))
 			{
 				takeItems(player, -1, MARK_OF_GUILDSMAN, MARK_OF_PROSPERITY, MARK_OF_MAESTRO);
-				player.setClassId(WARSMITH);
+				player.setPlayerClass(WARSMITH);
 				player.setBaseClass(WARSMITH);
-				// SystemMessage and cast skill is done by setClassId
+				
+				// SystemMessage and cast skill is done by setClassId.
 				player.broadcastUserInfo();
 				giveItems(player, SHADOW_ITEM_EXCHANGE_COUPON_C_GRADE, 15);
 				htmltext = "30512-11.htm"; // fnAfterClassChange11
@@ -113,6 +113,7 @@ public class DwarfBlacksmithChange2 extends AbstractNpcAI
 				htmltext = "30512-12.htm"; // fnNoProof11
 			}
 		}
+		
 		return htmltext;
 	}
 	
@@ -126,8 +127,8 @@ public class DwarfBlacksmithChange2 extends AbstractNpcAI
 		}
 		else if (player.isInCategory(CategoryType.WARSMITH_GROUP))
 		{
-			final ClassId classId = player.getClassId();
-			if ((classId == ClassId.ARTISAN) || (classId == ClassId.WARSMITH))
+			final PlayerClass playerClass = player.getPlayerClass();
+			if ((playerClass == PlayerClass.ARTISAN) || (playerClass == PlayerClass.WARSMITH))
 			{
 				htmltext = "30512-02.htm"; // fnClassList1
 			}
@@ -140,6 +141,7 @@ public class DwarfBlacksmithChange2 extends AbstractNpcAI
 		{
 			htmltext = "30512-07.htm"; // fnClassMismatch
 		}
+		
 		return htmltext;
 	}
 	

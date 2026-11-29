@@ -109,25 +109,28 @@ pub struct PrivateStoreItemList {
 }
 
 impl PrivateStoreItemList {
-    /// `SetPrivateStoreListSell`: `packageSale(int)` then the item lines.
-    /// Returns the leading **package-sale** flag alongside the lines: `1` opens
-    /// a `PACKAGE_SELL` store (Java `SetPrivateStoreListSell._packageSale`).
+    /// `SetPrivateStoreListSell`: `packageSale(int)` then the item lines,
+    /// each closed by an unknown string in Essence. Returns the leading
+    /// **package-sale** flag alongside the lines: `1` opens a `PACKAGE_SELL`
+    /// store (Java `SetPrivateStoreListSell._packageSale`).
     pub fn read_set_list(body_after_opcode: &[u8]) -> Option<(bool, Self)> {
         let mut r = PacketReader::new(body_after_opcode);
         let packaged = r.read_i32()? == 1;
-        Self::read_lines(&mut r, 0).map(|lines| (packaged, lines))
+        Self::read_lines(&mut r, 0, true).map(|lines| (packaged, lines))
     }
 
     /// `RequestPrivateStoreBuy`: `storePlayerId(int)` then the item lines.
     pub fn read_buy(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         let seller = r.read_i32()?;
-        Self::read_lines(&mut r, seller)
+        Self::read_lines(&mut r, seller, false)
     }
 
     /// `SetPrivateStoreListBuy`: the wanted lines, keyed by **item id** (the
-    /// owner doesn't own them yet) with the client's enchant/augment/element
-    /// tail that this port ignores.
+    /// owner doesn't own them yet) with the client's enchant/augment/element/
+    /// ensoul tail that this port ignores. The two ensoul arrays are p140's,
+    /// the third option and the five bytes and string after them Essence's:
+    /// without them every line after the first is misread.
     pub fn read_set_list_buy(body_after_opcode: &[u8]) -> Option<Vec<WantedLine>> {
         let mut r = PacketReader::new(body_after_opcode);
         let count = r.read_i32()?;
@@ -143,11 +146,24 @@ impl PrivateStoreItemList {
             let price = r.read_i64()?;
             let _option1 = r.read_i32()?;
             let _option2 = r.read_i32()?;
+            let _option3 = r.read_i32()?;
             // attack element (id + power) then the six defence elements.
             for _ in 0..8 {
                 r.read_i16()?;
             }
             let _visual_id = r.read_i32()?;
+            // Regular then special soul-crystal option ids.
+            for _ in 0..2 {
+                let options = r.read_u8()?;
+                for _ in 0..options {
+                    r.read_i32()?;
+                }
+            }
+            // Unknown.
+            for _ in 0..5 {
+                r.read_u8()?;
+            }
+            r.read_string()?;
             if item_id < 1 || cnt < 1 || price < 0 {
                 return None;
             }
@@ -206,7 +222,7 @@ impl PrivateStoreItemList {
         })
     }
 
-    fn read_lines(r: &mut PacketReader, target: i32) -> Option<Self> {
+    fn read_lines(r: &mut PacketReader, target: i32, with_text: bool) -> Option<Self> {
         let count = r.read_i32()?;
         if !(1..=500).contains(&count) {
             return None;
@@ -218,6 +234,9 @@ impl PrivateStoreItemList {
             let price = r.read_i64()?;
             if object_id < 1 || cnt < 1 || price < 0 {
                 return None;
+            }
+            if with_text {
+                r.read_string()?; // unknown
             }
             items.push((object_id, cnt, price));
         }
@@ -290,20 +309,22 @@ pub struct ManufactureLine {
 }
 
 /// `RequestRecipeShopListSet` (0xBB): the manufacture recipes + prices the
-/// seller set. Java: `count(int)` then `count × (id:int, cost:long)`; a
-/// negative cost aborts the whole read (Java nulls `_items`).
+/// seller set. Java: `count(int)` then `count × (id:int, cost:long)`. A bad
+/// count, a body length that is not `count × 12` or a negative cost leaves
+/// Java's `_items` null, and `runImpl` then closes the store: that is an empty
+/// list here. Only a body too short to hold the count is dropped.
 pub fn read_recipe_shop_list_set(body: &[u8]) -> Option<Vec<ManufactureLine>> {
     let mut r = PacketReader::new(body);
     let count = r.read_i32()?;
-    if !(0..=500).contains(&count) {
-        return None;
+    if !(1..=500).contains(&count) || (count as usize * 12) != body.len() - 4 {
+        return Some(Vec::new());
     }
     let mut items = Vec::with_capacity(count as usize);
     for _ in 0..count {
         let recipe_id = r.read_i32()?;
         let cost = r.read_i64()?;
         if cost < 0 {
-            return None;
+            return Some(Vec::new());
         }
         items.push(ManufactureLine { recipe_id, cost });
     }
@@ -335,4 +356,87 @@ pub fn read_recipe_single_int(body: &[u8]) -> Option<i32> {
 /// `RequestRecipeShopMessageSet` (0xBA): the store title string.
 pub fn read_recipe_shop_message_set(body: &[u8]) -> Option<String> {
     PacketReader::new(body).read_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use commons::network::PacketWriter;
+
+    /// Java leaves `_items` null for a bad count, a length mismatch or a
+    /// negative cost, and `runImpl` then closes the store: an empty list.
+    #[test]
+    fn a_malformed_manufacture_list_reads_as_empty() {
+        let line = |w: &mut PacketWriter, cost: i64| {
+            w.write_i32(1459);
+            w.write_i64(cost);
+        };
+        let mut w = PacketWriter::new();
+        w.write_i32(1);
+        line(&mut w, 5);
+        assert_eq!(read_recipe_shop_list_set(&w.into_bytes()).unwrap().len(), 1);
+        let mut w = PacketWriter::new();
+        w.write_i32(1);
+        line(&mut w, -1);
+        assert!(
+            read_recipe_shop_list_set(&w.into_bytes())
+                .unwrap()
+                .is_empty()
+        );
+        let mut w = PacketWriter::new();
+        w.write_i32(2);
+        line(&mut w, 5);
+        assert!(
+            read_recipe_shop_list_set(&w.into_bytes())
+                .unwrap()
+                .is_empty()
+        );
+        let mut w = PacketWriter::new();
+        w.write_i32(0);
+        assert!(
+            read_recipe_shop_list_set(&w.into_bytes())
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    /// Two wanted lines, the first carrying soul-crystal options: the second
+    /// line still reads correctly because both ensoul arrays are consumed.
+    #[test]
+    fn buy_list_lines_skip_their_ensoul_arrays() {
+        let mut w = PacketWriter::new();
+        w.write_i32(2);
+        for (item_id, regular, special) in [(1458, 2, 1), (1459, 0, 0)] {
+            w.write_i32(item_id);
+            w.write_i16(0);
+            w.write_i16(0);
+            w.write_i64(3);
+            w.write_i64(100);
+            w.write_i32(0);
+            w.write_i32(0);
+            w.write_i32(0);
+            for _ in 0..8 {
+                w.write_i16(0);
+            }
+            w.write_i32(0);
+            w.write_u8(regular);
+            for _ in 0..regular {
+                w.write_i32(7);
+            }
+            w.write_u8(special);
+            for _ in 0..special {
+                w.write_i32(8);
+            }
+            for _ in 0..5 {
+                w.write_u8(0);
+            }
+            w.write_string("");
+        }
+        let lines = PrivateStoreItemList::read_set_list_buy(&w.into_bytes()).unwrap();
+        assert_eq!(
+            lines.iter().map(|l| l.item_id).collect::<Vec<_>>(),
+            [1458, 1459]
+        );
+        assert!(lines.iter().all(|l| l.count == 3 && l.price == 100));
+    }
 }

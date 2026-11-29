@@ -74,9 +74,10 @@ pub(super) fn finalize_speed(mods: &StatModifiers, stat: Stat, base: f64) -> f64
 /// `ActiveBuff` (Java's `Player.addSkill` passive effects, re-evaluated at pump
 /// time). Skills whose effects are all gated out contribute nothing. Shared by
 /// `from_char` (enter-world) and `game_loop::stats::passive_skills` (equip changes).
-/// `BaseStats` = the class template's six values **plus every flat bonus that
-/// stacks onto them**: worn hennas (Java `recalcHennaStats`) and complete armor
-/// sets (`BaseStatFinalizer`'s `getBaseStatValue`).
+/// `BaseStats` = the class template's eight values **plus every flat bonus that
+/// stacks onto them**: worn hennas (Java `recalcHennaStats`), complete armor
+/// sets (`BaseStatFinalizer`'s `getBaseStatValue`) and the stat points spent
+/// through `ExSetStatusBonus` (its `PlayerVariables.STAT_*` switch).
 ///
 /// This exists because the composition had drifted into three hand-rolled
 /// copies — the login build, the henna redraw, and (once sets landed) the
@@ -102,7 +103,16 @@ pub(crate) fn compose_base_stats(world: &crate::world::World, oid: i32) -> Optio
         .unwrap_or_default();
     let hs = world.data.hennas.stat_sums(&slots);
     let sets = game_loop::items::armor_sets::set_stat_sums(world, oid);
-    Some(compose_base_stats_from(&t, &hs, &sets))
+    let points = world
+        .objects
+        .get_component::<components::player::PlayerVariables>(&oid)
+        .map(stat_points)
+        .unwrap_or_default();
+    let mut base = compose_base_stats_from(&t, &hs, &sets, points);
+    if let Some(mods) = world.objects.get_component::<StatModifiers>(&oid) {
+        base.refinalize(mods);
+    }
+    Some(base)
 }
 
 /// [`compose_base_stats`]'s arithmetic, for the login path that has the three
@@ -115,15 +125,22 @@ pub(crate) fn compose_base_stats_from(
     t: &crate::data::player_template::PlayerTemplate,
     hs: &crate::data::henna_data::HennaStatSums,
     sets: &crate::data::armor_set_data::ArmorSetStats,
+    points: [i32; 6],
 ) -> BaseStats {
-    BaseStats {
-        str_: t.base_str + hs.str_ + sets.str_ as i32,
-        dex: t.base_dex + hs.dex + sets.dex as i32,
-        con: t.base_con + hs.con + sets.con as i32,
-        int_: t.base_int + hs.int_ + sets.int_ as i32,
-        wit: t.base_wit + hs.wit + sets.wit as i32,
-        men: t.base_men + hs.men + sets.men as i32,
-    }
+    BaseStats::composed([
+        t.base_str + hs.str_ + sets.str_ as i32 + points[0],
+        t.base_dex + hs.dex + sets.dex as i32 + points[1],
+        t.base_con + hs.con + sets.con as i32 + points[2],
+        t.base_int + hs.int_ + sets.int_ as i32 + points[3],
+        t.base_wit + hs.wit + sets.wit as i32 + points[4],
+        t.base_men + hs.men + sets.men as i32 + points[5],
+    ])
+}
+
+/// `PlayerVariables.STAT_STR` … `STAT_MEN`, in [`BaseStats::composed`]'s
+/// order.
+pub(crate) fn stat_points(vars: &components::player::PlayerVariables) -> [i32; 6] {
+    components::player::STAT_POINT_KEYS.map(|key| vars.get_int(key, 0))
 }
 
 /// Java `CreatureStat.mergeAdd`/`mergeMul`/`mergeMoveTypeValue`/

@@ -88,12 +88,15 @@ mod tests {
 
 const SIEGE_SCHEDULE_FILE: &str = "config/SiegeSchedule.xml";
 
-/// One castle's siege slot: the weekday (`Mon=0..Sun=6`), the hour of day, and
-/// whether sieges are enabled for it.
+/// One castle's siege slot (`SiegeScheduleDate`): the weekday
+/// (`Mon=0..Sun=6`; Java's default Sunday), the hour (16), how many castles
+/// may share the date (`maxConcurrent`, 5) and whether sieges run at all
+/// (`siegeEnabled`, false).
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct SiegeScheduleEntry {
     pub weekday: u32,
     pub hour: u32,
+    pub max_concurrent: i32,
     pub enabled: bool,
 }
 
@@ -110,19 +113,34 @@ pub fn load_siege_schedule(file_path: &str) -> HashMap<i32, SiegeScheduleEntry> 
                 if e.name().as_ref() == "schedule" =>
             {
                 let attr = |k: &str| attr_str(&e, k);
-                let (Some(castle_id), Some(day), Some(hour)) = (
-                    attr("castleId").and_then(|v| v.parse::<i32>().ok()),
-                    attr("day").and_then(|v| weekday_from_name(&v)),
-                    attr("hour").and_then(|v| v.parse::<u32>().ok()),
-                ) else {
+                let Some(castle_id) = attr("castleId").and_then(|v| v.parse::<i32>().ok()) else {
                     continue;
                 };
-                let enabled = attr("siegeEnabled").is_none_or(|v| v.eq_ignore_ascii_case("true"));
+                // A day name, or Java's `Calendar` number (SUNDAY=1..SATURDAY=7).
+                let day = attr("day").map_or(Some(6), |v| {
+                    weekday_from_name(&v).or_else(|| {
+                        v.parse::<u32>()
+                            .ok()
+                            .filter(|d| (1..=7).contains(d))
+                            .map(|d| (d + 5) % 7)
+                    })
+                });
+                let Some(weekday) = day else {
+                    continue;
+                };
+                let hour = attr("hour").map_or(Some(16), |v| v.parse::<u32>().ok());
+                let max_concurrent =
+                    attr("maxConcurrent").map_or(Some(5), |v| v.parse::<i32>().ok());
+                let (Some(hour), Some(max_concurrent)) = (hour, max_concurrent) else {
+                    continue;
+                };
+                let enabled = attr("siegeEnabled").is_some_and(|v| v.eq_ignore_ascii_case("true"));
                 out.insert(
                     castle_id,
                     SiegeScheduleEntry {
-                        weekday: day,
+                        weekday,
                         hour,
+                        max_concurrent,
                         enabled,
                     },
                 );

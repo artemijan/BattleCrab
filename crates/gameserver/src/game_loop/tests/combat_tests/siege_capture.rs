@@ -201,8 +201,7 @@ fn siege_defenders_hold_awards_blood_alliance() {
     crate::game_loop::siege::end_siege(&mut world, 3);
 
     assert_eq!(
-        world.clans[&500].blood_alliance_count,
-        crate::game_loop::siege::BLOOD_ALLIANCE_REWARD,
+        world.clans[&500].blood_alliance_count, world.cfg.siege.blood_alliance_reward,
         "the defender was awarded the blood-alliance reward"
     );
     assert_eq!(
@@ -415,6 +414,7 @@ fn tax_zone_npc_wears_owner_crest_when_display_is_on() {
         name: format!("test_tax_{castle_id}"),
         kind: ZoneKind::Tax,
         territory: Territory {
+            name: None,
             form: crate::data::spawn_data::ZoneForm::Cuboid {
                 x1: -500,
                 x2: 500,
@@ -425,12 +425,16 @@ fn tax_zone_npc_wears_owner_crest_when_display_is_on() {
             max_z: 1000,
         },
         castle_id,
+        fort_id: 0,
         clan_hall_id: 0,
         effect: None,
         damage: None,
         swamp: None,
         condition: None,
         mother_tree: None,
+        sayune_map_id: -1,
+        gate: crate::data::zone_data::ZoneGate::default(),
+        teleport: None,
     };
     world.data.zone_data.insert(tax_zone(3));
     insert_zone(&mut world, ZoneKind::Peace, -500, 500, -500, 500);

@@ -14,20 +14,19 @@
 //! the conditions as a robe is worn or removed — mirroring [`expertise`].
 //! No-op when the applicable set is unchanged; resends `UserInfo` when it flips.
 
-use crate::model::components::skills::SkillBook;
+use crate::model::components::skills::{OptionSkills, SkillBook};
 use crate::model::inventory::Inventory;
 use crate::model::skill::effects::StatModifierEffect;
 use crate::world::World;
 
 /// Re-derive the armor-conditioned passive buffs from the player's known
-/// passives versus currently-worn gear and (re)apply them. Resends `UserInfo`
-/// only when the applied set actually changed (a robe swap moving
-/// casting/attack speed). Call after any equip/unequip. Sends a fresh
-/// `UserInfo` only when the applied set actually changed — a no-op otherwise.
+/// passives versus currently-worn gear and (re)apply them. Call after any
+/// equip/unequip. Nothing is sent from here: Java's passive pump rides the
+/// 50 ms recalculation, whose `broadcastModifiedStats` carries the new values
+/// to the client ([`stat_pump`](super::stat_pump)); an extra full `UserInfo`
+/// would be traffic Java never sends.
 pub(crate) fn refresh_conditioned_passives(world: &mut World, object_id: i32) {
-    if recompute_conditioned_passives(world, object_id) {
-        crate::game_loop::character::player_info::send_user_info(world, object_id);
-    }
+    recompute_conditioned_passives(world, object_id);
 }
 
 /// The HP-conditioned half of the same mechanism —
@@ -41,6 +40,8 @@ pub(crate) fn refresh_conditioned_passives(world: &mut World, object_id: i32) {
 /// single pass over the skill book with no allocation and no recompute.
 pub(crate) fn refresh_on_hp_change(world: &mut World, object_id: i32) {
     use crate::model::skill::effects::SkillEffect;
+    // The same paths are Java's `ON_CREATURE_HP_CHANGE` notifications.
+    crate::game_loop::skills::effects::fire_hp_change_triggers(world, object_id);
     let carries = world
         .objects
         .get_component::<SkillBook>(&object_id)
@@ -70,16 +71,25 @@ pub(crate) fn recompute_conditioned_passives(world: &mut World, object_id: i32) 
     // buff diff below — which returns early when the *stat* set is unchanged
     // and would skip them. Idempotent, so the extra calls cost nothing.
     crate::game_loop::skills::effects::refresh_passive_skill_rates(world, object_id);
+    // `ReplaceSkillBySkill.pump` — the passive replacements, re-run with every
+    // recompute as Java's pump is.
+    crate::game_loop::skills::replace::pump_passives(world, object_id);
 
     // --- read phase: the buffs that should be applied now, and the ones that
-    // currently are (passive buffs whose skill is in the book — the expertise
-    // penalty buffs 6209/6213 aren't learned skills, so they're left alone). ---
+    // currently are (passive buffs whose skill is in the book or among the
+    // option grants — the expertise penalty buffs 6209/6213 are neither, so
+    // they're left alone). ---
     let Some(book) = world.objects.get_component::<SkillBook>(&object_id) else {
         return false;
     };
     let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
         return false;
     };
+    let no_options = OptionSkills::default();
+    let options = world
+        .objects
+        .get_component::<OptionSkills>(&object_id)
+        .unwrap_or(&no_options);
     // `AbstractConditionalHpEffect` reads the live HP percentage, so this
     // recompute is also what turns Final Frenzy / Final Fortress on and off as
     // the bar crosses 30 %.
@@ -91,6 +101,7 @@ pub(crate) fn recompute_conditioned_passives(world: &mut World, object_id: i32) 
     let desired = crate::model::equip_conditions::conditioned_passive_buffs(
         &world.data,
         book,
+        options,
         inventory,
         hp_percent,
     );
@@ -99,10 +110,16 @@ pub(crate) fn recompute_conditioned_passives(world: &mut World, object_id: i32) 
         .map(|b| (b.skill_id, b.effects.clone()))
         .collect();
 
+    let armor_set_skills = &world.data.armor_sets;
     let current: Vec<(i32, Vec<StatModifierEffect>)> =
         crate::game_loop::skills::effects::buffs_snapshot(world, object_id, |buff| {
-            (buff.passive && book.0.contains_key(&buff.skill_id))
-                .then(|| (buff.skill_id, buff.effects.clone()))
+            // An armor set's skill leaves the book when the set breaks; its
+            // buff is still ours to drop, so it counts as managed too.
+            (buff.passive
+                && (book.0.contains_key(&buff.skill_id)
+                    || options.0.contains_key(&buff.skill_id)
+                    || armor_set_skills.is_armor_set_skill(buff.skill_id)))
+            .then(|| (buff.skill_id, buff.effects.clone()))
         });
     if same_buff_set(&current, &desired_pairs) {
         return false;
@@ -140,6 +157,8 @@ pub(crate) fn recompute_conditioned_passives(world: &mut World, object_id: i32) 
     // unnoticed until some *other* recompute folds it in, which is how a
     // cursed weapon's `+MaxCp` first appeared at the moment the curse *ended*.
     crate::game_loop::skills::effects::recompute_max_vitals(world, object_id);
+    // Each passive that came or went is an `EffectList` add or remove.
+    crate::game_loop::skills::effects::damage::schedule_effect_icons(world, object_id);
     true
 }
 

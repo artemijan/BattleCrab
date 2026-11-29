@@ -9,12 +9,12 @@ use crate::model::clan_hall::{ClanHallGrade, ClanHallType};
 
 const DIST: &str = crate::data::DIST_GAME;
 
-/// **All 48 clan halls load, with their auction terms, agents and doors.**
+/// **All 46 clan halls load, with their auction terms, agents and doors.**
 /// Onyx Hall (id 27) is the fixture — a Gludin GRADE_B auctionable hall.
 #[test]
-fn all_forty_eight_clan_halls_load() {
+fn all_forty_six_clan_halls_load() {
     let halls = load_clan_halls(DIST);
-    assert_eq!(halls.len(), 48, "every clan hall parsed");
+    assert_eq!(halls.len(), 46, "every clan hall parsed");
 
     let onyx = halls.get(&27).expect("Onyx Hall (id 27)");
     assert_eq!(onyx.name, "Onyx Hall");
@@ -51,7 +51,7 @@ fn ownership_overlays_at_boot() {
         },
     );
 
-    assert_eq!(world.clan_halls.len(), 48, "the defs are in the world");
+    assert_eq!(world.clan_halls.len(), 46, "the defs are in the world");
     let onyx = world.clan_halls.get(&27).unwrap();
     assert_eq!(onyx.owner_id, 500, "clan 500 owns Onyx Hall");
     assert_eq!(onyx.paid_until, 1_700_000_000_000);
@@ -100,6 +100,11 @@ const OTHER_HALL: i32 = 22;
 
 fn mk_clan(id: i32, level: i32) -> Clan {
     Clan {
+        sub_pledge_skills: Default::default(),
+        mercenaries: Default::default(),
+        exp: 0,
+        rank: 0,
+        vars: Default::default(),
         id,
         name: format!("Clan{id}"),
         leader_id: id * 10,
@@ -933,7 +938,8 @@ fn player_has_buff(world: &World, player: i32, skill_id: i32) -> bool {
     has_buff(world, player, skill_id)
 }
 
-/// **A hall buff is cast and paid for from the manager's MP.**
+/// **A hall buff is cast and paid for from the manager's MP.** It is a real
+/// `doCast`, so it lands once the cast time has run.
 #[test]
 fn a_hall_buff_is_cast_and_costs_the_managers_mp() {
     let (mut world, _db, _l, npc, player) = buff_world(300.0);
@@ -942,6 +948,8 @@ fn a_hall_buff_is_cast_and_costs_the_managers_mp() {
         cast_hall_buff(&mut world, npc, player, "4342_2"),
         BuffCastOutcome::Cast
     );
+    let hit_time = world.data.skill_data.get(4342, 2).unwrap().hit_time;
+    advance_ticks(&mut world, crate::scheduler::ms_to_ticks(hit_time) + 10);
     assert!(
         player_has_buff(&world, player, 4342),
         "the player got the buff"
@@ -1014,13 +1022,7 @@ fn only_listed_buffs_are_castable() {
 #[test]
 fn the_item_functions_map_to_the_managers_buylists() {
     let items = dist::items();
-    let buy_lists = crate::data::BuyListData::load_from(
-        DIST,
-        items,
-        crate::data::item_data::kinds::CrystalType::S,
-        true,
-        true,
-    );
+    let buy_lists = crate::data::BuyListData::load_from(DIST, items, true, true);
     let npc_id = 35447; // Korgen (Aden)
 
     for level in 1..=3 {
@@ -1062,7 +1064,7 @@ fn a_manager_serves_its_item_buylist() {
     // The ExBuySellList packet (0xFE 0xB8) reaches the client.
     let sent = drain(&mut rx);
     assert!(
-        sent.iter().any(|p| is_ex(p, 0xB8)),
+        sent.iter().any(|p| is_ex(p, 0xBB)),
         "the buy window was sent"
     );
 }
@@ -1076,6 +1078,8 @@ fn a_manager_serves_its_item_buylist() {
 /// = the EXP_RESTORE function level to buy (0 = none).
 fn respawn_at_hall(restore_level: i32, exp: i64, lost: i64) -> (i64, i64, (i32, i32, i32)) {
     let (mut world, _db, _l) = combat_test_world();
+    // Restarts land with Java's random offset; this checks the destination.
+    world.cfg.character.offset_on_teleport_enabled = false;
     world.clan_halls = load_clan_halls(DIST);
     world.data.residence_functions = ResidenceFunctionData::load_from(DIST);
     world.clan_halls.get_mut(&ONYX).unwrap().owner_id = 42;
@@ -1246,5 +1250,140 @@ fn the_bid_form_shows_clan_adena() {
     assert!(
         html.contains("id=27"),
         "the hall id is baked into the bypass"
+    );
+}
+
+/// `RequestAllAgitInfo`: per hall the id, owner clan name and leader name
+/// ("" unowned) and type; the first packet is kept, so an owner changed
+/// afterwards is not shown (Java's `STATIC_PACKET`).
+#[test]
+fn the_agit_info_is_built_once() {
+    let (mut world, ..) = test_world();
+    world.clan_halls.insert(22, hall(22, 0, (0, 0, 0)));
+    let mut owned = hall(21, 7, (0, 0, 0));
+    owned.hall_type = ClanHallType::Siegeable;
+    world.clan_halls.insert(21, owned);
+    world.clans.insert(7, test_clan(7, 0));
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    drain(&mut rx);
+
+    crate::game_loop::clans::hall_auction::handle_all_agit_info(&mut world, 1);
+    let first = drain(&mut rx)
+        .into_iter()
+        .find(|p| {
+            p[0] == server_packets::opcodes::EX
+                && i16::from_le_bytes([p[1], p[2]]) == server_packets::opcodes::EX_SHOW_AGIT_INFO
+        })
+        .expect("ExShowAgitInfo");
+    let mut r = commons::network::PacketReader::new(&first[3..]);
+    assert_eq!(r.read_i32(), Some(2));
+    let rows: Vec<(i32, String, String, i32)> = (0..2)
+        .map(|_| {
+            (
+                r.read_i32().unwrap(),
+                r.read_string().unwrap(),
+                r.read_string().unwrap(),
+                r.read_i32().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        vec![
+            (21, "Clan7".into(), String::new(), 1),
+            (22, String::new(), String::new(), 0)
+        ]
+    );
+
+    world.clan_halls.get_mut(&22).unwrap().owner_id = 7;
+    crate::game_loop::clans::hall_auction::handle_all_agit_info(&mut world, 1);
+    assert_eq!(drain(&mut rx).last(), Some(&first), "the same packet");
+}
+
+// ---------------------------------------------------------------------------
+// AgitDecoInfo
+// ---------------------------------------------------------------------------
+
+/// The `AgitDecoInfo` bytes for Onyx Hall (GRADE_B) with an HP_REGEN level.
+fn onyx_deco(hp_regen: i32) -> Vec<u8> {
+    server_packets::agit_deco_info(ONYX, ClanHallGrade::B, |t| {
+        if t == "HP_REGEN" { hp_regen } else { 0 }
+    })
+}
+
+/// The wire shape: GRADE_B grades HP_REGEN below level 5 as the small
+/// fireplace and from 5 on as the large one; every other slot is empty.
+#[test]
+fn agit_deco_info_grades_the_fireplace() {
+    let mut want = vec![0xFD];
+    want.extend_from_slice(&ONYX.to_le_bytes());
+    want.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    assert_eq!(onyx_deco(4), want);
+    want[5] = 2;
+    assert_eq!(onyx_deco(5), want);
+    want[5] = 0;
+    assert_eq!(onyx_deco(0), want);
+}
+
+/// `ClanHallManager`: a player coming into the manager's sight gets the
+/// hall's decorations, a purchase or removal re-sends them to the players
+/// around the manager, and a function that lapses unpaid sends them to the
+/// owning clan.
+#[test]
+fn the_hall_decorations_follow_its_functions() {
+    let (mut world, _db, _l) = quest_test_world();
+    world.clan_halls = load_clan_halls(DIST);
+    world.data.residence_functions = ResidenceFunctionData::load_from(DIST);
+    let (owner, watcher) = (8810, 8811);
+    let mut clan = test_clan(10, owner);
+    clan.members.push(member(owner));
+    world.clans.insert(10, clan);
+    world.clan_halls.get_mut(&ONYX).unwrap().owner_id = 10;
+    // Kalis (35394), Onyx Hall's manager.
+    add_test_npc(&mut world, NPC_OID, 35394, "Folk", 70, 100, 100, 0);
+    let mut owner_rx = ingame_player(&mut world, 1, owner, 140, 100, 0);
+    let mut watcher_rx = ingame_player(&mut world, 2, watcher, 100, 140, 0);
+    {
+        let p = world.objects.get_component_mut::<Player>(&owner).unwrap();
+        p.clan_id = 10;
+        p.clan_leader = true;
+    }
+    fund_inventory(&mut world, owner, 5_000);
+    drain(&mut owner_rx);
+    drain(&mut watcher_rx);
+
+    crate::game_loop::quests::dispatch::handle_creature_see_sweep(&mut world);
+    assert!(drain(&mut watcher_rx).contains(&onyx_deco(0)), "on sight");
+
+    let bypass = |world: &mut World, cmd: &str| {
+        handle_request_bypass_to_server(
+            world,
+            1,
+            &bypass_body(&format!("npc_{NPC_OID}_Script ClanHallManager {cmd}")),
+        );
+    };
+    bypass(&mut world, "manageFunctions setFunction 1 1");
+    assert_eq!(function_level(&world, ONYX, HP_REGEN), 1);
+    assert!(drain(&mut watcher_rx).contains(&onyx_deco(1)), "bought");
+
+    bypass(&mut world, "manageFunctions removeFunction remove HP_REGEN");
+    assert_eq!(function_level(&world, ONYX, HP_REGEN), 0);
+    assert!(drain(&mut watcher_rx).contains(&onyx_deco(0)), "removed");
+
+    // The clan's warehouse is empty, so the lapsed function goes.
+    set_function(
+        &mut world,
+        ONYX,
+        HP_REGEN,
+        1,
+        commons::util::now_millis() - 1000,
+    );
+    drain(&mut owner_rx);
+    handle_function_expiry(&mut world, ONYX, HP_REGEN);
+    assert_eq!(function_level(&world, ONYX, HP_REGEN), 0);
+    assert!(drain(&mut owner_rx).contains(&onyx_deco(0)), "lapsed");
+    assert!(
+        !drain(&mut watcher_rx).contains(&onyx_deco(0)),
+        "only the clan hears of a lapse"
     );
 }

@@ -50,6 +50,31 @@ pub(super) async fn insert_friend_pair(db: &DatabaseConnection, a: i32, b: i32) 
     );
 }
 
+/// `ExRequestUserWatcherAdd`'s row.
+pub(super) async fn insert_surveillance(db: &DatabaseConnection, char_id: i32, target_id: i32) {
+    warn_err(
+        entity::character_surveillances::Entity::insert(
+            entity::character_surveillances::ActiveModel {
+                char_id: Set(char_id),
+                target_id: Set(target_id),
+            },
+        )
+        .exec_without_returning(db)
+        .await,
+    );
+}
+
+/// `ExRequestUserWatcherDelete`'s `DELETE … WHERE (charId=? AND targetId=?)`.
+pub(super) async fn delete_surveillance(db: &DatabaseConnection, char_id: i32, target_id: i32) {
+    warn_err(
+        entity::character_surveillances::Entity::delete_many()
+            .filter(entity::character_surveillances::Column::CharId.eq(char_id))
+            .filter(entity::character_surveillances::Column::TargetId.eq(target_id))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn insert_block(db: &DatabaseConnection, owner: i32, target: i32) {
     // Java `BlockList.updateInDB(add)` — one row, one direction,
     // `relation = 1`. Unlike a friendship, blocking is not mutual.
@@ -353,4 +378,191 @@ pub(super) async fn store_petition_feedback(
         .exec(db)
         .await,
     );
+}
+
+/// `new Couple(player1, player2)`'s insert: not married, both dates now.
+/// MySQL's `setBoolean` writes the flag as `"0"`/`"1"`.
+pub(super) async fn insert_couple(db: &DatabaseConnection, couple: crate::model::wedding::Couple) {
+    warn_err(
+        entity::mods_wedding::Entity::insert(entity::mods_wedding::ActiveModel {
+            id: Set(couple.id),
+            player1_id: Set(couple.player1_id),
+            player2_id: Set(couple.player2_id),
+            married: Set(Some(if couple.married { "1" } else { "0" }.to_string())),
+            affiance_date: Set(Some(couple.affianced_date)),
+            wedding_date: Set(Some(couple.wedding_date)),
+        })
+        .exec_without_returning(db)
+        .await,
+    );
+}
+
+/// `Couple.marry`: `married = true` (stored `"1"`) and the wedding date.
+pub(super) async fn marry_couple(db: &DatabaseConnection, id: i32, wedding_date: i64) {
+    warn_err(
+        entity::mods_wedding::Entity::update_many()
+            .col_expr(
+                entity::mods_wedding::Column::Married,
+                models::sea_orm::sea_query::Expr::value("1"),
+            )
+            .col_expr(
+                entity::mods_wedding::Column::WeddingDate,
+                models::sea_orm::sea_query::Expr::value(wedding_date),
+            )
+            .filter(entity::mods_wedding::Column::Id.eq(id))
+            .exec(db)
+            .await,
+    );
+}
+
+/// `Couple.divorce`: the row deleted.
+pub(super) async fn delete_couple(db: &DatabaseConnection, id: i32) {
+    warn_err(
+        entity::mods_wedding::Entity::delete_by_id(id)
+            .exec(db)
+            .await,
+    );
+}
+
+/// `ContactList.add`: `REPLACE INTO character_contacts` — the row has no
+/// other column, so an existing one is kept as is.
+pub(super) async fn add_contact(db: &DatabaseConnection, char_id: i32, contact_id: i32) {
+    warn_err(
+        entity::character_contacts::Entity::insert(entity::character_contacts::ActiveModel {
+            char_id: Set(char_id),
+            contact_id: Set(contact_id),
+        })
+        .on_conflict(
+            OnConflict::columns([
+                entity::character_contacts::Column::CharId,
+                entity::character_contacts::Column::ContactId,
+            ])
+            .do_nothing()
+            .to_owned(),
+        )
+        .exec_without_returning(db)
+        .await,
+    );
+}
+
+/// `ContactList.remove`.
+pub(super) async fn remove_contact(db: &DatabaseConnection, char_id: i32, contact_id: i32) {
+    warn_err(
+        entity::character_contacts::Entity::delete_many()
+            .filter(entity::character_contacts::Column::CharId.eq(char_id))
+            .filter(entity::character_contacts::Column::ContactId.eq(contact_id))
+            .exec(db)
+            .await,
+    );
+}
+
+/// `ExFriendDetailInfo`'s `CharInfoTable` reads (`getLevelById`,
+/// `getClassIdById`, `getClanIdById`, `getCharacterCreationDate`, and for
+/// `ExBlockDetailInfo` `getLastAccessDelay`) and `getFriendMemo`'s
+/// `SELECT memo FROM character_friends`.
+pub(super) async fn load_friend_detail(
+    db: &DatabaseConnection,
+    event_tx: &EventTx,
+    (client_id, owner_id, friend_id): (u32, i32, i32),
+    name: String,
+    block: bool,
+) {
+    let row = entity::characters::Entity::find_by_id(friend_id)
+        .one(db)
+        .await
+        .ok()
+        .flatten()
+        .map(|c| crate::db::FriendDetailRow {
+            level: c.level.unwrap_or(0),
+            class_id: c.classid.unwrap_or(0),
+            clan_id: c.clanid.unwrap_or(0),
+            create_date: c.create_date,
+            last_access: c.last_access,
+        });
+    let memo = entity::character_friends::Entity::find()
+        .filter(entity::character_friends::Column::CharId.eq(owner_id))
+        .filter(entity::character_friends::Column::FriendId.eq(friend_id))
+        .one(db)
+        .await
+        .ok()
+        .flatten()
+        .map(|f| f.memo);
+    let _ = event_tx.send(DbEvent::FriendDetailLoaded {
+        client_id,
+        friend_id,
+        name,
+        row,
+        memo,
+        block,
+    });
+}
+
+/// `Player.updateFriendMemo`'s write: the memo as sent (the cache gets the
+/// cleaned one).
+pub(super) async fn update_friend_memo(
+    db: &DatabaseConnection,
+    owner_id: i32,
+    friend_id: i32,
+    memo: String,
+) {
+    warn_err(
+        entity::character_friends::Entity::update_many()
+            .col_expr(entity::character_friends::Column::Memo, Some(memo).into())
+            .filter(entity::character_friends::Column::CharId.eq(owner_id))
+            .filter(entity::character_friends::Column::FriendId.eq(friend_id))
+            .exec(db)
+            .await,
+    );
+}
+
+/// `Player.updatePremiumItem`: `UPDATE character_premium_items SET itemCount`.
+pub(super) async fn update_premium_item(
+    db: &DatabaseConnection,
+    char_id: i32,
+    item_num: i32,
+    count: i64,
+) {
+    warn_err(
+        entity::character_premium_items::Entity::update_many()
+            .col_expr(
+                entity::character_premium_items::Column::ItemCount,
+                count.into(),
+            )
+            .filter(entity::character_premium_items::Column::CharId.eq(char_id))
+            .filter(entity::character_premium_items::Column::ItemNum.eq(item_num))
+            .exec(db)
+            .await,
+    );
+}
+
+/// `Player.deletePremiumItem`.
+pub(super) async fn delete_premium_item(db: &DatabaseConnection, char_id: i32, item_num: i32) {
+    warn_err(
+        entity::character_premium_items::Entity::delete_many()
+            .filter(entity::character_premium_items::Column::CharId.eq(char_id))
+            .filter(entity::character_premium_items::Column::ItemNum.eq(item_num))
+            .exec(db)
+            .await,
+    );
+}
+
+/// `PartyMatchingHistoryTable.storeMe`: the table emptied, then each entry
+/// inserted in the history's order.
+pub(super) async fn store_party_matching_history(
+    db: &DatabaseConnection,
+    rows: Vec<(String, String)>,
+) {
+    use entity::party_matching_history::{ActiveModel, Entity};
+    warn_err(Entity::delete_many().exec(db).await);
+    for (title, leader) in rows {
+        warn_err(
+            Entity::insert(ActiveModel {
+                title: Set(Some(title)),
+                leader: Set(Some(leader)),
+                ..Default::default()
+            })
+            .exec(db)
+            .await,
+        );
+    }
 }

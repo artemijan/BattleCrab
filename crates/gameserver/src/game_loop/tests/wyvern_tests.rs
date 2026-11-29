@@ -11,13 +11,16 @@ use crate::network::server_packets::sm_ids;
 const CRYSTAL_B: i32 = 1460;
 
 /// **`//ride_wyvern` produces a flying mount moving at the wyvern's
-/// `speed_on_ride`, and dismounting mid-air is refused.** The speed is the
-/// ride row's 250 plus the class `RunSpdBoost` 35 (Java `SpeedFinalizer
-/// .getBaseSpeed`); hanging above z 10000 the dismount is blocked until the
-/// rider lands (Java `Player.dismount`).
+/// `speed_on_ride`, and dismounting mid-air is refused to anyone but a GM.**
+/// The speed is the ride row's 300 plus the class `RunSpdBoost` 35 (Java
+/// `SpeedFinalizer.getBaseSpeed`), past the run-speed cap a GM ignores; hanging above
+/// z 10000 a player's dismount is blocked until they land, while Java's
+/// `!isGM()` lets the GM step off (Java `Player.dismount`).
 #[test]
 fn admin_ride_wyvern_flies_at_ride_speed_and_gates_dismount() {
     let (mut world, ..) = admin_world();
+    // `//ride_*` reads the mount type from the categories (`MountType.findByNpcId`).
+    world.data.categories = crate::data::CategoryData::load_from(crate::data::DIST_GAME);
     world.data.pet_data = dist::pets_owned();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8920, 100);
     drain(&mut gm_rx);
@@ -26,7 +29,7 @@ fn admin_ride_wyvern_flies_at_ride_speed_and_gates_dismount() {
     {
         let p = world.objects.get_component::<Player>(&8920).unwrap();
         assert_eq!(p.mount_type, 2, "wyvern = MountType 2");
-        assert_eq!(p.mount_npc_id, 12621);
+        assert_eq!(p.mount_npc_id, 15955);
         assert!(p.is_flying(), "a wyvern rider is flying");
     }
     assert_eq!(
@@ -35,8 +38,8 @@ fn admin_ride_wyvern_flies_at_ride_speed_and_gates_dismount() {
             .get_component::<Speeds>(&8920)
             .unwrap()
             .run_spd,
-        285.0,
-        "speed_on_ride 250 + RunSpdBoost 35 replaces the class run speed"
+        335.0,
+        "speed_on_ride 300 + RunSpdBoost 35 replaces the class run speed (a GM is uncapped)"
     );
     assert!(
         drain(&mut gm_rx)
@@ -45,46 +48,71 @@ fn admin_ride_wyvern_flies_at_ride_speed_and_gates_dismount() {
         "Ride broadcast sent"
     );
 
-    // Hanging in the sky (z > 10000, no water below): dismount refused.
+    // The GM in the sky: exempt, the dismount goes through.
     world
         .objects
         .get_component_mut::<Position>(&8920)
         .unwrap()
         .z = 15000;
     on_packet(&mut world, 1, build_admin("unride"));
-    assert!(
+    assert_eq!(
         world
             .objects
             .get_component::<Player>(&8920)
             .unwrap()
+            .mount_type,
+        0,
+        "a GM dismounts mid-air"
+    );
+
+    // A player in the sky (z > 10000, no water below): refused.
+    let mut rx = ingame_player_access(&mut world, 2, 8921, 0);
+    crate::game_loop::admin::mounts::mount(&mut world, 8921, 15955, 2, false);
+    world
+        .objects
+        .get_component_mut::<Position>(&8921)
+        .unwrap()
+        .z = 15000;
+    drain(&mut rx);
+    crate::game_loop::admin::mounts::dismount(&mut world, 8921);
+    assert!(
+        world
+            .objects
+            .get_component::<Player>(&8921)
+            .unwrap()
             .is_flying(),
         "mid-air dismount is refused"
     );
+    let pkts = drain(&mut rx);
     assert!(
-        drain(&mut gm_rx)
-            .iter()
+        pkts.iter()
             .any(|pk| pk[0] == server_packets::opcodes::SYSTEM_MESSAGE
                 && i16::from_le_bytes(pk[1..3].try_into().unwrap())
                     == sm_ids::YOU_ARE_NOT_ALLOWED_TO_DISMOUNT_IN_THIS_LOCATION),
         "the Java refusal SM is sent"
     );
+    assert!(
+        pkts.iter()
+            .any(|pk| pk[..] == server_packets::action_failed()[..]),
+        "with an ActionFailed"
+    );
 
     // Landed: the dismount goes through and the class speed comes back.
     world
         .objects
-        .get_component_mut::<Position>(&8920)
+        .get_component_mut::<Position>(&8921)
         .unwrap()
         .z = 0;
-    on_packet(&mut world, 1, build_admin("unride"));
-    let p = world.objects.get_component::<Player>(&8920).unwrap();
+    crate::game_loop::admin::mounts::dismount(&mut world, 8921);
+    let p = world.objects.get_component::<Player>(&8921).unwrap();
     assert_eq!(p.mount_type, 0, "dismounted on the ground");
     assert_ne!(
         world
             .objects
-            .get_component::<Speeds>(&8920)
+            .get_component::<Speeds>(&8921)
             .unwrap()
             .run_spd,
-        285.0,
+        300.0,
         "class speed restored"
     );
 }
@@ -97,6 +125,8 @@ fn admin_ride_wyvern_flies_at_ride_speed_and_gates_dismount() {
 #[test]
 fn mounting_disarms_the_weapon_and_cursed_refuses() {
     let (mut world, ..) = admin_world();
+    // `//ride_*` reads the mount type from the categories (`MountType.findByNpcId`).
+    world.data.categories = crate::data::CategoryData::load_from(crate::data::DIST_GAME);
     world.data.item_data = dist::items_owned();
     world.data.pet_data = dist::pets_owned();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8920, 100);
@@ -111,7 +141,11 @@ fn mounting_disarms_the_weapon_and_cursed_refuses() {
         .objects
         .get_component_mut::<Inventory>(&8920)
         .unwrap()
-        .equip_item(&world.data.item_data, 991_001);
+        .equip_item(
+            &world.data.item_data,
+            991_001,
+            crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+        );
     assert!(!changed.is_empty(), "the sword equips");
     drain(&mut gm_rx);
 
@@ -161,8 +195,7 @@ fn mounting_disarms_the_weapon_and_cursed_refuses() {
     assert!(
         pkts.iter()
             .any(|pk| pk[0] == server_packets::opcodes::SYSTEM_MESSAGE
-                && i16::from_le_bytes(pk[1..3].try_into().unwrap())
-                    == sm_ids::S1_HAS_BEEN_UNEQUIPPED),
+                && i16::from_le_bytes(pk[1..3].try_into().unwrap()) == sm_ids::S1_UNEQUIPPED),
         "the unequip SM reaches the rider"
     );
     assert!(
@@ -190,12 +223,12 @@ fn flying_move_ignores_geodata_and_allows_vertical_flight() {
     {
         let p = world.objects.get_component_mut::<Player>(&4001).unwrap();
         p.mount_type = 2;
-        p.mount_npc_id = 12621;
+        p.mount_npc_id = 15955;
     }
     drain(&mut rx);
 
     // Across the wall at cell 10 — a walker would get PathWait, no Movement.
-    handle_move_backward_to_location(&mut world, 1, &move_body((328, 8, 0), (8, 8, 0), 1));
+    handle_move_to_location(&mut world, 1, &move_body((328, 8, 0), (8, 8, 0), 1));
     let md = world
         .objects
         .get_component::<Movement>(&4001)
@@ -223,7 +256,7 @@ fn flying_move_ignores_geodata_and_allows_vertical_flight() {
 
     // Straight up: dx = dy = 0, dz > 0 — Java's verticalMovementOnly.
     world.objects.remove_component::<Movement>(&4001);
-    handle_move_backward_to_location(&mut world, 1, &move_body((8, 8, 500), (8, 8, 0), 1));
+    handle_move_to_location(&mut world, 1, &move_body((8, 8, 500), (8, 8, 0), 1));
     let md = world
         .objects
         .get_component::<Movement>(&4001)
@@ -248,7 +281,7 @@ fn validate_position_trusts_flying_client_z() {
     {
         let p = world.objects.get_component_mut::<Player>(&4001).unwrap();
         p.mount_type = 2;
-        p.mount_npc_id = 12621;
+        p.mount_npc_id = 15955;
     }
     zones::revalidate_zone(&mut world, 4001, true);
     drain(&mut rx);
@@ -290,7 +323,7 @@ fn wyvern_manager_gates_on_ownership_and_seal_of_strife() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body("npc_701_Quest WyvernManager Return"),
+        &bypass_body("npc_701_Script WyvernManager Return"),
     );
     let html = served_html(&mut rx).expect("a page for the non-owner");
     assert!(
@@ -302,7 +335,7 @@ fn wyvern_manager_gates_on_ownership_and_seal_of_strife() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body("npc_701_Quest WyvernManager Return"),
+        &bypass_body("npc_701_Script WyvernManager Return"),
     );
     let html = served_html(&mut rx).expect("a page for the lord");
     assert!(
@@ -315,7 +348,7 @@ fn wyvern_manager_gates_on_ownership_and_seal_of_strife() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body("npc_701_Quest WyvernManager Return"),
+        &bypass_body("npc_701_Script WyvernManager Return"),
     );
     let html = served_html(&mut rx).expect("a page for the wrong lord");
     assert!(
@@ -340,7 +373,7 @@ fn wyvern_manager_exchanges_strider_and_crystals_for_wyvern() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body("npc_701_Quest WyvernManager RideWyvern"),
+        &bypass_body("npc_701_Script WyvernManager RideWyvern"),
     );
     let html = served_html(&mut rx).expect("the strider-requirement page");
     assert!(
@@ -358,7 +391,7 @@ fn wyvern_manager_exchanges_strider_and_crystals_for_wyvern() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body("npc_701_Quest WyvernManager RideWyvern"),
+        &bypass_body("npc_701_Script WyvernManager RideWyvern"),
     );
     assert!(
         world
@@ -380,12 +413,12 @@ fn wyvern_manager_exchanges_strider_and_crystals_for_wyvern() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body("npc_701_Quest WyvernManager RideWyvern"),
+        &bypass_body("npc_701_Script WyvernManager RideWyvern"),
     );
     {
         let p = world.objects.get_component::<Player>(&100).unwrap();
         assert_eq!(p.mount_type, 2, "now on the wyvern");
-        assert_eq!(p.mount_npc_id, 12621);
+        assert_eq!(p.mount_npc_id, 15955);
         assert!(p.is_flying());
     }
     assert_eq!(
@@ -399,8 +432,8 @@ fn wyvern_manager_exchanges_strider_and_crystals_for_wyvern() {
     );
     assert_eq!(
         world.objects.get_component::<Speeds>(&100).unwrap().run_spd,
-        285.0,
-        "wyvern ride speed applied (250 + 35 boost, under the 300 cap)"
+        300.0,
+        "wyvern ride speed applied (300 + 35 boost, held at the 300 cap)"
     );
     let pkts = drain(&mut rx);
     assert!(
@@ -410,7 +443,7 @@ fn wyvern_manager_exchanges_strider_and_crystals_for_wyvern() {
     assert!(
         pkts.iter()
             .filter_map(|p| decode_npc_html(p))
-            .any(|h| h.contains("ready to go")),
+            .any(|h| h.contains("You have ridden the wyvern!")),
         "wyvernmanager-04 (success) served"
     );
 }
@@ -426,7 +459,7 @@ fn glow_offsets(world: &mut World, oid: i32) -> (usize, usize) {
         let relation = crate::game_loop::character::player_info::calculate_relation(world, v.p);
         (
             crate::network::user_info::user_info(&v, &world.data, &world.cfg.character, relation),
-            server_packets::char_info(&v, &[], &[], &Default::default()),
+            server_packets::ex_char_info(&v, &[], &[], &Default::default()),
         )
     };
     let was = world
@@ -469,6 +502,8 @@ fn glow_offsets(world: &mut World, oid: i32) -> (usize, usize) {
 #[test]
 fn hero_glow_survives_mount_for_gm_and_hero() {
     let (mut world, ..) = admin_world();
+    // `//ride_*` reads the mount type from the categories (`MountType.findByNpcId`).
+    world.data.categories = crate::data::CategoryData::load_from(crate::data::DIST_GAME);
     world.data.pet_data = dist::pets_owned();
     world.data.npc_data = dist::npcs_owned();
     world.data.gm.hero_aura = true;
@@ -503,16 +538,17 @@ fn hero_glow_survives_mount_for_gm_and_hero() {
             drain(own_rx).into_iter().find(|p| p[0] == 0x32).unwrap(),
             drain(&mut ob_rx)
                 .into_iter()
-                .find(|p| p[0] == server_packets::opcodes::CHAR_INFO)
+                .find(|p| is_char_info(p))
                 .unwrap(),
         );
-        assert_eq!((ui[ui_off], ci[ci_off]), (1, 1), "{oid}: glows on foot");
+        // UserInfo and ExCharInfo both write Essence's 2.
+        assert_eq!((ui[ui_off], ci[ci_off]), (2, 2), "{oid}: glows on foot");
 
         // On the wyvern: the mount swaps speeds/collision, the glow stays.
         if is_gm {
             on_packet(&mut world, 1, build_admin("ride_wyvern"));
         } else {
-            crate::game_loop::admin::mounts::mount_player(&mut world, oid, 12621, 2);
+            crate::game_loop::admin::mounts::mount_player(&mut world, oid, 15955, 2);
         }
         assert!(
             world
@@ -535,7 +571,7 @@ fn hero_glow_survives_mount_for_gm_and_hero() {
                 drain(ob_rx)
                     .into_iter()
                     .rev()
-                    .find(|p| p[0] == server_packets::opcodes::CHAR_INFO)
+                    .find(|p| is_char_info(p))
                     .unwrap(),
             )
         }
@@ -543,7 +579,7 @@ fn hero_glow_survives_mount_for_gm_and_hero() {
         let (ui, ci) = drain_ob_and_own(own_rx, &mut ob_rx);
         assert_eq!(
             (ui[ui_off], ci[ci_off]),
-            (1, 1),
+            (2, 2),
             "{oid}: the glow byte is still set while mounted"
         );
 
@@ -566,7 +602,7 @@ fn hero_glow_survives_mount_for_gm_and_hero() {
         let (ui, ci) = drain_ob_and_own(own_rx, &mut ob_rx);
         assert_eq!(
             (ui[ui_off], ci[ci_off]),
-            (1, 1),
+            (2, 2),
             "{oid}: the glow byte survives the dismount"
         );
     }
@@ -588,12 +624,17 @@ fn settruehero_is_a_separate_flag_from_sethero() {
     // Java's `settruehero` needs a target (INVALID_TARGET otherwise); self.
     world.objects.add_components(&8950, TargetRef(Some(8950)));
 
-    let true_hero_byte = |pk: &[u8]| pk[pk.len() - 3]; // …trueHero, hairAccessory, abilityPoints
+    // trueHero sits 32 bytes before the end of ExCharInfo's cached block
+    // (hair accessory, ability points, then eight fields of 4/2 bytes).
+    let true_hero_byte = |pk: &[u8]| {
+        let cached = i16::from_le_bytes([pk[3], pk[4]]) as usize;
+        pk[3 + cached - 33]
+    };
     crate::game_loop::character::player_info::broadcast_user_info(&mut world, 8950);
     advance_ticks(&mut world, 1);
     let before = drain(&mut ob_rx)
         .into_iter()
-        .find(|p| p[0] == server_packets::opcodes::CHAR_INFO)
+        .find(|p| is_char_info(p))
         .unwrap();
     assert_eq!(true_hero_byte(&before), 0, "off by default, as in Java");
 
@@ -607,7 +648,7 @@ fn settruehero_is_a_separate_flag_from_sethero() {
     let after = drain(&mut ob_rx)
         .into_iter()
         .rev()
-        .find(|p| p[0] == server_packets::opcodes::CHAR_INFO)
+        .find(|p| is_char_info(p))
         .unwrap();
     assert_eq!(true_hero_byte(&after), 100, "Java writes 100, not 1");
 
@@ -648,7 +689,7 @@ fn char_info_reflects_live_player_state() {
         drain(rx)
             .into_iter()
             .rev()
-            .find(|p| p[0] == server_packets::opcodes::CHAR_INFO)
+            .find(|p| is_char_info(p))
             .expect("CharInfo")
     };
     let base = snapshot(&mut world, &mut ob_rx);
@@ -701,12 +742,14 @@ fn char_info_reflects_live_player_state() {
 fn mounting_and_dismounting_resend_the_visual_effects() {
     use crate::model::skill::abnormal::STEALTH_CLIENT_ID;
     let (mut world, ..) = admin_world();
+    // `//ride_*` reads the mount type from the categories (`MountType.findByNpcId`).
+    world.data.categories = crate::data::CategoryData::load_from(crate::data::DIST_GAME);
     world.data.pet_data = dist::pets_owned();
     world.data.npc_data = dist::npcs_owned();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8980, 100);
 
     // Hide: the GM is invisible and their client knows to draw STEALTH.
-    on_packet(&mut world, 1, build_admin("hide"));
+    on_packet(&mut world, 1, build_admin("hide on"));
     drain(&mut gm_rx);
 
     let stealth_packet = |pkts: &[Vec<u8>]| {

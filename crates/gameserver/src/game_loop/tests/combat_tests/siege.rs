@@ -40,17 +40,21 @@ fn siege_zone_makes_participants_attackable_only_during_siege() {
 #[test]
 fn siege_start_evicts_non_owners_to_town() {
     use model::clan::{Clan, ClanMember};
-    use model::siege::Siege;
     const ROOT: &str = crate::data::DIST_GAME;
     let (mut world, ..) = test_world();
     world.data.map_region = crate::data::MapRegionData::load_from(ROOT);
     insert_siege_zone(&mut world, 3, 0, 1000, 0, 1000);
     world.castles = vec![castle_row(3, "Giran")];
-    world.sieges.insert(3, Siege::new(3));
+    world.sieges.insert(3, siege_with_attacker(3));
     // Owner clan 500 holds castle 3.
     world.clans.insert(
         500,
         Clan {
+            sub_pledge_skills: Default::default(),
+            mercenaries: Default::default(),
+            exp: 0,
+            rank: 0,
+            vars: Default::default(),
             id: 500,
             name: "Owners".into(),
             leader_id: 9002,
@@ -108,14 +112,14 @@ fn siege_start_evicts_non_owners_to_town() {
 /// ending it despawns them. Port of Siege.spawnSiegeGuard / removeSiegeGuards.
 #[test]
 fn siege_spawns_and_despawns_the_stationed_guards() {
-    use model::siege::{Siege, SiegeSpawn};
+    use model::siege::SiegeSpawn;
     let (mut world, ..) = test_world();
     // Register a guard NPC template so spawn_npc_at can build it.
     world
         .data
         .npc_data
         .insert_for_test(crate::data::npc_data::default_template(35085));
-    world.sieges.insert(3, Siege::new(3));
+    world.sieges.insert(3, siege_with_attacker(3));
     world.siege_guards.insert(
         3,
         vec![
@@ -169,8 +173,9 @@ fn siege_spawns_and_despawns_the_stationed_guards() {
 #[test]
 fn siege_defender_respawns_at_castle_on_to_castle() {
     use model::clan::{Clan, ClanMember};
-    use model::siege::Siege;
     let (mut world, _db_rx, _link_rx) = combat_test_world();
+    // Restarts land with Java's random offset; this checks the destination.
+    world.cfg.character.offset_on_teleport_enabled = false;
     // Town fallback: one region covering the death spot, respawn at (1000, 1000).
     with_town_at(&mut world, 0, (1000, 1000, 7));
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
@@ -186,6 +191,11 @@ fn siege_defender_respawns_at_castle_on_to_castle() {
     world.clans.insert(
         700,
         Clan {
+            sub_pledge_skills: Default::default(),
+            mercenaries: Default::default(),
+            exp: 0,
+            rank: 0,
+            vars: Default::default(),
             id: 700,
             name: "Defenders".into(),
             leader_id: 3001,
@@ -213,6 +223,7 @@ fn siege_defender_respawns_at_castle_on_to_castle() {
             blood_alliance_count: 0,
         },
     );
+    use model::siege::Siege;
     let mut siege = Siege::new(3);
     siege.in_progress = true;
     world.sieges.insert(3, siege);
@@ -238,7 +249,9 @@ fn siege_defender_respawns_at_castle_on_to_castle() {
         "defender respawns inside the castle (z +5)"
     );
 
-    // "To village" → the ordinary town respawn (siege role doesn't hijack it).
+    // "To village" is `getTeleToLocation(TOWN)`, which sends a siege
+    // participant to the castle zone's `getOtherSpawnLoc()`: with no other
+    // points declared, the spawn list.
     world
         .objects
         .get_component_mut::<Vitals>(&3001)
@@ -249,8 +262,8 @@ fn siege_defender_respawns_at_castle_on_to_castle() {
     let pos = world.objects.get_component::<Position>(&3001).unwrap();
     assert_eq!(
         (pos.x, pos.y, pos.z),
-        (1000, 1000, 12),
-        "to-village goes to town, not the castle"
+        (500, 600, 105),
+        "to-village sends a participant to the castle's other point"
     );
 }
 
@@ -262,11 +275,11 @@ fn siege_sides_world(
     b_kind: model::siege::SiegeClanType,
 ) -> World {
     use model::clan::Clan;
-    use model::siege::Siege;
 
     let (mut world, ..) = test_world();
     insert_siege_zone(&mut world, 3, 0, 1000, 0, 1000);
     world.castles = vec![castle_row(3, "Giran")];
+    use model::siege::Siege;
     let mut siege = Siege::new(3);
     siege.add_clan(500, a_kind);
     siege.add_clan(700, b_kind);
@@ -274,6 +287,11 @@ fn siege_sides_world(
     world.sieges.insert(3, siege);
     for (id, leader) in [(500, 4001), (700, 4002)] {
         let clan = Clan {
+            sub_pledge_skills: Default::default(),
+            mercenaries: Default::default(),
+            exp: 0,
+            rank: 0,
+            vars: Default::default(),
             id,
             name: format!("Clan{id}"),
             leader_id: leader,

@@ -5,6 +5,15 @@ explain **how it is built and why it was built that way**. They are not a
 backlog: the port is finished, and the work now is finding and fixing places
 where the server diverges from Java.
 
+**`main` is being ported to Salvation** — see
+[PLAN_SALVATION.md](PLAN_SALVATION.md) and its appendices in
+[salvation/](salvation/). Until that lands, these documents describe the
+Interlude server, which lives on the `interlude` branch.
+
+**The `essense-samurai-crow` branch tracks Essence 10.1 Samurai Crow**
+(protocol 542) — see [PLAN_ESSENCE.md](PLAN_ESSENCE.md) and its appendices in
+[essence/](essence/).
+
 ## Architecture — why it looks like this
 
 | Document | What it answers |

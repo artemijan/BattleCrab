@@ -16,27 +16,25 @@
  */
 package village_master.OrcChange1;
 
-import org.l2jmobius.gameserver.enums.CategoryType;
-import org.l2jmobius.gameserver.enums.ClassId;
-import org.l2jmobius.gameserver.enums.Race;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-
-import ai.AbstractNpcAI;
+import org.l2jmobius.gameserver.data.enums.CategoryType;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.enums.creature.Race;
+import org.l2jmobius.gameserver.entity.actor.enums.player.PlayerClass;
+import org.l2jmobius.gameserver.mechanics.script.Script;
 
 /**
  * Orc class transfer AI.
  * @author Adry_85
  */
-public class OrcChange1 extends AbstractNpcAI
+public class OrcChange1 extends Script
 {
 	// NPCs
-	private static final int[] NPCS =
+	private static int[] NPCS =
 	{
 		30500, // Osborn
 		30505, // Drikus
 		30508, // Castor
-		32097, // Finker
 	};
 	
 	// Items
@@ -101,6 +99,7 @@ public class OrcChange1 extends AbstractNpcAI
 				break;
 			}
 		}
+		
 		return htmltext;
 	}
 	
@@ -119,7 +118,7 @@ public class OrcChange1 extends AbstractNpcAI
 		{
 			htmltext = "30500-24.htm"; // fnYouAreFourthClass
 		}
-		else if ((classId == 45) && (player.getClassId() == ClassId.ORC_FIGHTER))
+		else if ((classId == PlayerClass.ORC_RAIDER.getId()) && (player.getPlayerClass() == PlayerClass.ORC_FIGHTER))
 		{
 			if (player.getLevel() < 20)
 			{
@@ -135,9 +134,10 @@ public class OrcChange1 extends AbstractNpcAI
 			else if (hasQuestItems(player, MARK_OF_RAIDER))
 			{
 				takeItems(player, MARK_OF_RAIDER, -1);
-				player.setClassId(45);
+				player.setPlayerClass(45);
 				player.setBaseClass(45);
-				// SystemMessage and cast skill is done by setClassId
+				
+				// SystemMessage and cast skill is done by setClassId.
 				player.broadcastUserInfo();
 				giveItems(player, SHADOW_ITEM_EXCHANGE_COUPON_D_GRADE, 15);
 				htmltext = npc.getId() + "-14.htm"; // fnAfterClassChange11
@@ -147,7 +147,7 @@ public class OrcChange1 extends AbstractNpcAI
 				htmltext = npc.getId() + "-13.htm"; // fnNoProof11
 			}
 		}
-		else if ((classId == 47) && (player.getClassId() == ClassId.ORC_FIGHTER))
+		else if ((classId == PlayerClass.ORC_MONK.getId()) && (player.getPlayerClass() == PlayerClass.ORC_FIGHTER))
 		{
 			if (player.getLevel() < 20)
 			{
@@ -163,9 +163,10 @@ public class OrcChange1 extends AbstractNpcAI
 			else if (hasQuestItems(player, KHAVATARI_TOTEM))
 			{
 				takeItems(player, KHAVATARI_TOTEM, -1);
-				player.setClassId(47);
+				player.setPlayerClass(47);
 				player.setBaseClass(47);
-				// SystemMessage and cast skill is done by setClassId
+				
+				// SystemMessage and cast skill is done by setClassId.
 				player.broadcastUserInfo();
 				giveItems(player, SHADOW_ITEM_EXCHANGE_COUPON_D_GRADE, 15);
 				htmltext = npc.getId() + "-18.htm"; // fnAfterClassChange12
@@ -175,7 +176,7 @@ public class OrcChange1 extends AbstractNpcAI
 				htmltext = npc.getId() + "-17.htm"; // fnNoProof12
 			}
 		}
-		else if ((classId == 50) && (player.getClassId() == ClassId.ORC_MAGE))
+		else if ((classId == PlayerClass.ORC_SHAMAN.getId()) && (player.getPlayerClass() == PlayerClass.ORC_MAGE))
 		{
 			if (player.getLevel() < 20)
 			{
@@ -191,9 +192,10 @@ public class OrcChange1 extends AbstractNpcAI
 			else if (hasQuestItems(player, MASK_OF_MEDIUM))
 			{
 				takeItems(player, MASK_OF_MEDIUM, -1);
-				player.setClassId(50);
+				player.setPlayerClass(50);
 				player.setBaseClass(50);
-				// SystemMessage and cast skill is done by setClassId
+				
+				// SystemMessage and cast skill is done by setClassId.
 				player.broadcastUserInfo();
 				giveItems(player, SHADOW_ITEM_EXCHANGE_COUPON_D_GRADE, 15);
 				htmltext = npc.getId() + "-22.htm"; // fnAfterClassChange21
@@ -203,6 +205,7 @@ public class OrcChange1 extends AbstractNpcAI
 				htmltext = npc.getId() + "-21.htm"; // fnNoProof21
 			}
 		}
+		
 		return htmltext;
 	}
 	
@@ -225,6 +228,7 @@ public class OrcChange1 extends AbstractNpcAI
 		{
 			htmltext = npc.getId() + "-23.htm"; // fnClassMismatch
 		}
+		
 		return htmltext;
 	}
 	

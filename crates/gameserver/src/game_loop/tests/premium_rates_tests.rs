@@ -76,10 +76,10 @@ fn herbs_and_raid_drops_get_no_premium_bonus() {
     // A herb — `ex_immediate_effect` on the item template is what marks one.
     let herb_id = {
         let dist_items = dist::items();
-        let herb = dist_items.get(8600).expect("Herb of Life");
-        assert!(herb.ex_immediate_effect, "8600 really is a herb");
+        let herb = dist_items.get(49757).expect("Sayha's Holy Water");
+        assert!(herb.ex_immediate_effect, "49757 is herb-like");
         world.data.item_data.insert_for_test(herb.clone());
-        8600
+        49757
     };
     assert_eq!(
         premium_drop_mult(&world, herb_id, false, PremiumDropRate::Chance),
@@ -193,7 +193,7 @@ fn the_premium_chance_multiplier_can_turn_a_miss_into_a_drop() {
     // adena's ×2 override takes it to 140.
     let loot = |world: &mut World| {
         let t = world.data.npc_data.get(40001).unwrap().clone();
-        world.force_rolls([0, 800_000]); // level-gap pass, then the chance roll
+        world.force_roll(800_000); // the chance roll (Essence rolls no level gap)
         crate::game_loop::death::roll_drops_for_test(world, &t, PLAYER)
     };
 
@@ -217,7 +217,7 @@ fn the_premium_chance_multiplier_can_turn_a_miss_into_a_drop() {
 fn spoil_uses_the_flat_premium_spoil_rates() {
     let spoil = |world: &mut World| {
         let t = world.data.npc_data.get(40001).unwrap().clone();
-        world.force_rolls([0, 800_000]); // level-gap pass, then the chance roll
+        world.force_roll(800_000); // the chance roll (Essence rolls no level gap)
         crate::game_loop::death::roll_spoil_drops_for_test(world, &t, PLAYER)
     };
 
@@ -267,6 +267,7 @@ fn say(world: &mut World, text: &str) {
     let mut w = PacketWriter::new();
     w.write_string(text);
     w.write_i32(0); // ChatType::General
+    w.write_u8(0); // share location
     crate::game_loop::social::chat::handle_say2(world, CID, &w.into_bytes());
 }
 

@@ -61,14 +61,30 @@ pub(super) async fn save_clan_skill(
     skill_id: i32,
     skill_level: i32,
     skill_name: String,
+    sub_pledge_id: i32,
+    relevel: bool,
 ) {
+    if relevel {
+        warn_err(
+            entity::clan_skills::Entity::update_many()
+                .col_expr(
+                    entity::clan_skills::Column::SkillLevel,
+                    models::sea_orm::sea_query::Expr::value(skill_level),
+                )
+                .filter(entity::clan_skills::Column::SkillId.eq(skill_id))
+                .filter(entity::clan_skills::Column::ClanId.eq(clan_id))
+                .exec(db)
+                .await,
+        );
+        return;
+    }
     warn_err(
         entity::clan_skills::Entity::insert(entity::clan_skills::ActiveModel {
             clan_id: Set(clan_id),
             skill_id: Set(skill_id),
             skill_level: Set(skill_level),
             skill_name: Set(Some(skill_name)),
-            sub_pledge_id: Set(-2),
+            sub_pledge_id: Set(sub_pledge_id),
         })
         .on_conflict(
             OnConflict::columns([
@@ -82,6 +98,33 @@ pub(super) async fn save_clan_skill(
             ])
             .to_owned(),
         )
+        .exec(db)
+        .await,
+    );
+}
+
+pub(super) async fn store_clan_variables(
+    db: &DatabaseConnection,
+    clan_id: i32,
+    values: Vec<(String, String)>,
+) {
+    warn_err(
+        entity::clan_variables::Entity::delete_many()
+            .filter(entity::clan_variables::Column::ClanId.eq(clan_id))
+            .exec(db)
+            .await,
+    );
+    if values.is_empty() {
+        return;
+    }
+    warn_err(
+        entity::clan_variables::Entity::insert_many(values.into_iter().map(|(var, val)| {
+            entity::clan_variables::ActiveModel {
+                clan_id: Set(clan_id),
+                var: Set(var),
+                val: Set(val),
+            }
+        }))
         .exec(db)
         .await,
     );
@@ -152,6 +195,20 @@ pub(super) async fn update_clan_blood_alliance(db: &DatabaseConnection, clan_id:
     .await;
 }
 
+pub(super) async fn add_clan_blood_oath(db: &DatabaseConnection, clan_id: i32, count: i32) {
+    use models::sea_orm::sea_query::{Expr, ExprTrait as _};
+    warn_err(
+        entity::clan_data::Entity::update_many()
+            .col_expr(
+                entity::clan_data::Column::BloodOathCount,
+                Expr::col(entity::clan_data::Column::BloodOathCount).add(count),
+            )
+            .filter(entity::clan_data::Column::ClanId.eq(clan_id))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn update_clan_level(db: &DatabaseConnection, clan_id: i32, level: i32) {
     set_clan_col(
         db,
@@ -160,6 +217,10 @@ pub(super) async fn update_clan_level(db: &DatabaseConnection, clan_id: i32, lev
         level.into(),
     )
     .await;
+}
+
+pub(super) async fn update_clan_exp(db: &DatabaseConnection, clan_id: i32, exp: i32) {
+    set_clan_col(db, clan_id, entity::clan_data::Column::Exp, exp.into()).await;
 }
 
 pub(super) async fn update_clan_reputation(db: &DatabaseConnection, clan_id: i32, reputation: i32) {
@@ -715,4 +776,41 @@ pub(super) async fn store_clan_warehouse(
                 .await,
         );
     }
+}
+
+pub(super) async fn insert_clan_mercenary(
+    db: &DatabaseConnection,
+    player_id: i32,
+    clan_id: i32,
+    name: String,
+    class_id: i32,
+) {
+    warn_err(
+        entity::clan_mercenary::Entity::insert(entity::clan_mercenary::ActiveModel {
+            player_id: Set(player_id),
+            clan_id: Set(clan_id),
+            player_name: Set(name),
+            classid: Set(class_id),
+        })
+        .exec(db)
+        .await,
+    );
+}
+
+pub(super) async fn delete_clan_mercenary_by_player(db: &DatabaseConnection, player_id: i32) {
+    warn_err(
+        entity::clan_mercenary::Entity::delete_many()
+            .filter(entity::clan_mercenary::Column::PlayerId.eq(player_id))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn delete_clan_mercenary_by_clan(db: &DatabaseConnection, clan_id: i32) {
+    warn_err(
+        entity::clan_mercenary::Entity::delete_many()
+            .filter(entity::clan_mercenary::Column::ClanId.eq(clan_id))
+            .exec(db)
+            .await,
+    );
 }

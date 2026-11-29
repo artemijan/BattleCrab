@@ -1,7 +1,7 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/items.xsd">
 	<item id="7300" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -11,9 +11,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7301" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -23,9 +24,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7302" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -35,9 +37,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7303" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -47,9 +50,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7304" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -59,9 +63,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7305" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -71,9 +76,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7306" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -83,9 +89,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7307" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -95,9 +102,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7308" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -107,9 +115,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7309" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -119,9 +128,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7310" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -131,9 +141,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7311" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -143,9 +154,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7312" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -155,9 +167,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7313" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -167,9 +180,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7314" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -179,9 +193,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7315" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -191,9 +206,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7316" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -203,9 +219,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7317" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -215,9 +232,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7318" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -227,9 +245,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7319" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -239,9 +258,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7320" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -251,9 +271,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7321" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -263,9 +284,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7322" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -275,9 +297,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7323" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -287,9 +310,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7324" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -299,9 +323,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7325" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -311,9 +336,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7326" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -323,9 +349,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7327" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -335,9 +362,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7328" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -347,9 +375,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7329" name="Resonance Amulet: 2" type="EtcItem">
-		<!-- Item needed to communicate with the second mystery slate. -->
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -359,9 +388,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7330" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7330" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -371,9 +401,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7331" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7331" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -383,9 +414,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7332" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7332" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -395,9 +427,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7333" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7333" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -407,9 +440,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7334" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7334" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -419,9 +453,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7335" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7335" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -431,9 +466,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7336" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7336" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -443,9 +479,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7337" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7337" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -455,9 +492,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7338" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7338" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -467,9 +505,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7339" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7339" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -479,9 +518,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7340" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7340" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -491,9 +531,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7341" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7341" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -503,9 +544,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7342" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7342" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -515,9 +557,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7343" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7343" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -527,9 +570,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7344" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7344" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -539,9 +583,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7345" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7345" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -551,9 +596,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7346" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7346" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -563,9 +609,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7347" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7347" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -575,9 +622,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7348" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7348" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -587,9 +635,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7349" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7349" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -599,9 +648,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7350" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7350" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -611,9 +661,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7351" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7351" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -623,9 +674,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7352" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7352" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -635,9 +687,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7353" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7353" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -647,9 +700,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7354" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7354" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -659,9 +713,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7355" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7355" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -671,9 +726,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7356" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7356" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -683,9 +739,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7357" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7357" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -695,9 +752,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7358" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7358" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -707,9 +765,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7359" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7359" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -719,9 +778,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
-	<item id="7360" name="Resonance Amulet: 3" type="EtcItem">
-		<!-- Item needed to communicate with the third mystery slate. -->
+	<item id="7360" name="Resonance Amulet: 2" type="EtcItem">
+		<!-- An item that enables communication with the second mysterious monument. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -731,9 +791,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7361" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -743,9 +804,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7362" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -755,9 +817,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7363" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -767,9 +830,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7364" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -779,9 +843,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7365" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -791,9 +856,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7366" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -803,9 +869,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7367" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -815,9 +882,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7368" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -827,9 +895,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7369" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -839,9 +908,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7370" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -851,9 +921,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7371" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -863,9 +934,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7372" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -875,9 +947,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7373" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -887,9 +960,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7374" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -899,9 +973,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7375" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -911,9 +986,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7376" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -923,9 +999,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7377" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -935,9 +1012,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7378" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -947,9 +1025,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7379" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -959,9 +1038,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7380" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -971,9 +1051,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7381" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -983,9 +1064,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7382" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -995,9 +1077,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7383" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -1007,9 +1090,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7384" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -1019,9 +1103,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7385" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -1031,9 +1116,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7386" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -1043,9 +1129,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7387" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -1055,9 +1142,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7388" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -1067,9 +1155,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7389" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -1079,9 +1168,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7390" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -1091,9 +1181,10 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 	<item id="7391" name="Resonance Amulet: 4" type="EtcItem">
-		<!-- Item needed to communicate with the fourth mystery slate. -->
+		<!-- An item required for communicating with the fourth mysterious slate. -->
 		<set name="icon" val="icon.etc_resonance_amulet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -1103,101 +1194,6 @@
 		<set name="is_depositable" val="false" />
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
-	</item>
-	<item id="7392" name="Resonance Amulet: 5" type="EtcItem">
-		<!-- Item needed to communicate with the fifth mystery slate. -->
-		<set name="icon" val="icon.etc_resonance_amulet_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_sellable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="is_stackable" val="true" />
-		<set name="is_questitem" val="true" />
-	</item>
-	<item id="7393" name="Resonance Amulet: 5" type="EtcItem">
-		<!-- Item needed to communicate with the fifth mystery slate. -->
-		<set name="icon" val="icon.etc_resonance_amulet_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_sellable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="is_stackable" val="true" />
-		<set name="is_questitem" val="true" />
-	</item>
-	<item id="7394" name="Resonance Amulet: 5" type="EtcItem">
-		<!-- Item needed to communicate with the fifth mystery slate. -->
-		<set name="icon" val="icon.etc_resonance_amulet_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_sellable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="is_stackable" val="true" />
-		<set name="is_questitem" val="true" />
-	</item>
-	<item id="7395" name="Resonance Amulet: 5" type="EtcItem">
-		<!-- Item needed to communicate with the fifth mystery slate. -->
-		<set name="icon" val="icon.etc_resonance_amulet_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_sellable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="is_stackable" val="true" />
-		<set name="is_questitem" val="true" />
-	</item>
-	<item id="7396" name="Resonance Amulet: 5" type="EtcItem">
-		<!-- Item needed to communicate with the fifth mystery slate. -->
-		<set name="icon" val="icon.etc_resonance_amulet_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_sellable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="is_stackable" val="true" />
-		<set name="is_questitem" val="true" />
-	</item>
-	<item id="7397" name="Resonance Amulet: 5" type="EtcItem">
-		<!-- Item needed to communicate with the fifth mystery slate. -->
-		<set name="icon" val="icon.etc_resonance_amulet_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_sellable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="is_stackable" val="true" />
-		<set name="is_questitem" val="true" />
-	</item>
-	<item id="7398" name="Resonance Amulet: 5" type="EtcItem">
-		<!-- Item needed to communicate with the fifth mystery slate. -->
-		<set name="icon" val="icon.etc_resonance_amulet_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_sellable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="is_stackable" val="true" />
-		<set name="is_questitem" val="true" />
-	</item>
-	<item id="7399" name="Resonance Amulet: 5" type="EtcItem">
-		<!-- Item needed to communicate with the fifth mystery slate. -->
-		<set name="icon" val="icon.etc_resonance_amulet_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_sellable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="is_stackable" val="true" />
-		<set name="is_questitem" val="true" />
+		<set name="is_destroyable" val="false" />
 	</item>
 </list>

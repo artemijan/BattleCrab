@@ -166,14 +166,14 @@ fn admin_cursed_weapons_info_add_remove() {
     );
 }
 
-/// The `cwinfo.htm` panel draws its buttons from the weapon's live state —
-/// "Give to Target" while it is nowhere, "Remove"/"Go" once it is live. Java
-/// returns from `//cw_add` without touching the window, so the page kept
-/// offering "Give to Target" and could not remove the sword it had just handed
-/// out; the GM had to back out and re-enter `//cw_info_menu`. Both commands now
-/// redraw the panel from the state they just changed.
+/// `AdminCursedWeapons` as Java has it: `//cw_add` and `//cw_remove` leave
+/// the panel alone; a missing name is the usage line then "Unknown cursed
+/// weapon ID.", an unknown one the second line alone; and a second weapon
+/// given to a wielder is the manager's "cannot own two" branch — a full stage
+/// on the held weapon, the new one erased, then flagged active by
+/// `reActivate` with no wielder.
 #[test]
-fn cursed_weapon_panel_redraws_after_give_and_remove() {
+fn cursed_weapon_commands_follow_java() {
     const ROOT: &str = crate::data::DIST_GAME;
     let (mut world, _db_tx, _db_rx, _link) = admin_world();
     world.data.root = ROOT.to_string();
@@ -182,70 +182,61 @@ fn cursed_weapon_panel_redraws_after_give_and_remove() {
     world.id_pool = 0x3000_0000..0x3000_0100;
     let mut rx = ingame_player_access(&mut world, 1, 7003, 100);
     drain(&mut rx);
+    let texts = |pkts: &[Vec<u8>]| -> Vec<String> {
+        pkts.iter().filter_map(|p| system_message_text(p)).collect()
+    };
+    let confirm = |world: &mut World| {
+        on_packet(
+            world,
+            1,
+            [
+                vec![cop::DLG_ANSWER],
+                dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
+            ]
+            .concat(),
+        );
+    };
 
-    // The panel as the GM first sees it: nothing in the world, so the only
-    // button on offer is "Give to Target".
-    on_packet(
-        &mut world,
-        1,
+    on_packet(&mut world, 1, build_admin("cw_goto"));
+    assert_eq!(
+        texts(&drain(&mut rx)),
         [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("cw_info_menu"),
+            "Usage: //cw_remove|//cw_goto|//cw_add <itemid|name>",
+            "Unknown cursed weapon ID."
         ]
-        .concat(),
     );
-    let first = last_admin_html(&drain(&mut rx)).expect("the panel opens");
-    assert!(
-        first.contains("admin_cw_add 8190") && !first.contains("admin_cw_remove 8190"),
-        "a weapon that is nowhere offers only Give to Target"
-    );
+    on_packet(&mut world, 1, build_admin("cw_goto nosuch"));
+    assert_eq!(texts(&drain(&mut rx)), ["Unknown cursed weapon ID."]);
 
-    // "Give to Target" → confirm → the weapon is live on the GM.
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("cw_add 8190"),
-        ]
-        .concat(),
-    );
+    let zariche = game_loop::admin::cursed_weapons::idx_by_item(&world, 8190).unwrap();
+    let akamanah = game_loop::admin::cursed_weapons::idx_by_item(&world, 8689).unwrap();
+    on_packet(&mut world, 1, build_admin("cw_add 8190"));
     drain(&mut rx);
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
-    );
-    let after_add = last_admin_html(&drain(&mut rx))
-        .expect("the give redraws the panel instead of leaving it stale");
-    assert!(
-        after_add.contains("admin_cw_remove 8190"),
-        "the redrawn page can remove what it just gave out"
-    );
-    assert!(
-        after_add.contains("Weilder:"),
-        "and shows the wielder row rather than the not-in-world one"
-    );
+    confirm(&mut world);
+    let pkts = drain(&mut rx);
+    assert!(last_admin_html(&pkts).is_none(), "no panel redraw");
+    assert!(world.cursed_weapons[zariche].is_activated);
+    assert_eq!(world.cursed_weapons[zariche].player_id, 7003);
 
-    // "Remove" → the row goes back to offering the weapon.
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("cw_remove 8190"),
-        ]
-        .concat(),
+    // A second weapon for the same wielder.
+    on_packet(&mut world, 1, build_admin("cw_add 8689"));
+    drain(&mut rx);
+    confirm(&mut world);
+    drain(&mut rx);
+    let held = &world.cursed_weapons[zariche];
+    assert_eq!(
+        held.nb_kills, held.stage_kills,
+        "a full stage on the held weapon"
     );
-    let after_remove = last_admin_html(&drain(&mut rx)).expect("the remove redraws the panel too");
+    let erased = &world.cursed_weapons[akamanah];
     assert!(
-        after_remove.contains("admin_cw_add 8190")
-            && !after_remove.contains("admin_cw_remove 8190"),
-        "back to Give to Target once the weapon is gone"
+        erased.is_activated && erased.player_id == 0,
+        "reActivate's quirk"
+    );
+    assert_eq!(
+        crate::game_loop::character::inventory::count_of(&world, 7003, 8689),
+        0,
+        "the new weapon left the bag"
     );
 }
 

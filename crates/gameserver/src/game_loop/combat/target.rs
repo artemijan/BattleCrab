@@ -1,6 +1,8 @@
 //! Target selection handlers (`Action`, `RequestTargetCanceld`), the
-//! `Player.setTarget` port, and (G8) the `NpcAction` interact path — talking
-//! to a targeted NPC opens its chat window.
+//! `Player.setTarget` port, and the click handlers `Action` dispatches to:
+//! `PlayerClick`/`PlayerShiftClick`, `NpcClick`/`NpcShiftClick` with the NPC
+//! classes' own `onAction` overrides, `PetClick`, `SummonClick` and
+//! `SummonShiftClick` ([`npc_on_action`]).
 
 use crate::game_loop::combat::pvp;
 use crate::game_loop::helpers;
@@ -26,6 +28,7 @@ pub(crate) const INTERACTION_DISTANCE: f64 = 250.0;
 /// place stops the melee and cast paths from drifting apart.
 ///
 /// * **Player** → the PvP/karma relation (`Player.isAutoAttackable`).
+/// * **Pet or servitor** → as its owner is (`Summon.isAutoAttackable`).
 /// * **Door** → only a castle door during an active siege (`Door.isAuto
 ///   Attackable`; Interlude ships no always-`isAttackable` doors).
 /// * **NPC** → an auto-attackable template (monsters), or a siege
@@ -42,12 +45,68 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     {
         return crate::game_loop::siege::attackable_door(world, target_oid);
     }
+    // `Shadow.isAutoAttackable`: never.
+    if crate::game_loop::skills::shadow::is_shadow(world, target_oid) {
+        return false;
+    }
+    // `Guardian.isAutoAttackable`: as its owner is.
+    if let Some(owner) = crate::game_loop::skills::guardian::guardian_owner(world, target_oid) {
+        return is_auto_attackable(world, attacker_oid, owner);
+    }
+    // `Summon.isAutoAttackable`: `_owner != null && _owner.isAutoAttackable
+    // (attacker)` — a pet or servitor is as open as its owner.
+    if world
+        .objects
+        .has_component::<components::summons::ServitorOf>(&target_oid)
+    {
+        return crate::game_loop::servitor::owner_of(world, target_oid)
+            .is_some_and(|owner| is_auto_attackable(world, attacker_oid, owner));
+    }
+    // `FriendlyNpc.isAutoAttackable`: open to anything but a playable or
+    // another friendly.
+    let friendly =
+        |oid: i32| npc_template(world, oid).is_some_and(|t| t.type_name == "FriendlyNpc");
+    if friendly(target_oid) {
+        return !helpers::is_playable(world, attacker_oid) && !friendly(attacker_oid);
+    }
+    // `Npc.setAutoAttackable(false)`: the `_isAutoAttackable` answer a
+    // player gets (summons, guardians, shadows and attackables take the
+    // branches before it in Java and are not affected).
+    if world
+        .objects
+        .has_component::<components::combat::NotAutoAttackable>(&target_oid)
+        && world.objects.has_component::<model::Player>(&attacker_oid)
+    {
+        return false;
+    }
+    // `Monster.isAutoAttackable`'s fake player arm: a fake monster is fair
+    // game only with `FakePlayerAutoAttackable`, while it fights, to another
+    // monster, or while flagged (its script value).
+    if npc_template(world, target_oid).is_some_and(|t| t.is_monster())
+        && let Some(npc) = world.objects.get_component::<npc::Npc>(&target_oid)
+        && crate::game_loop::npc::fake_player::is_fake_player(world, target_oid)
+    {
+        return world.cfg.fake_players.auto_attackable
+            || crate::game_loop::combat::has_attack_stance(world, target_oid)
+            || npc_template(world, attacker_oid).is_some_and(|t| t.is_monster())
+            || npc.script_value > 0;
+    }
+    // `Npc.isAutoAttackable`: a guardian or a shadow may attack any NPC.
+    if (world
+        .objects
+        .has_component::<components::summons::Guardian>(&attacker_oid)
+        || crate::game_loop::skills::shadow::is_shadow(world, attacker_oid))
+        && npc_template(world, target_oid).is_some()
+    {
+        return true;
+    }
     // `Monster.isAutoAttackable`: `if (attacker.isMonster()) return
-    // attacker.isFakePlayer();` — for a plain monster attacker that is `false`.
+    // attacker.isFakePlayer();` — for a plain monster attacker that is `false`,
+    // and a fake one is no wild monster.
     // Only ever consulted for an NPC attacker, so no player path changes.
     //
     // This became reachable when NPC casts started resolving through the
-    // target-type handlers (`npc_cast::resolve_npc_cast_target`): `Enemy.java`
+    // target-type handlers (`skills::cast::resolve_handler_target`): `Enemy.java`
     // asks exactly this question, and without the rule a mob's offensive skill
     // would happily accept a faction-mate the AI handed it. Siege towers, HQ
     // flags and stationed guards keep their own relations below — Java gates
@@ -62,7 +121,20 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
             .has_component::<components::summons::ServitorOf>(&attacker_oid)
         && !world
             .objects
-            .has_component::<components::summons::PetOf>(&attacker_oid);
+            .has_component::<components::summons::PetOf>(&attacker_oid)
+        && !crate::game_loop::npc::fake_player::is_fake_player(world, attacker_oid);
+
+    // `Guard.isAutoAttackable`'s faction arm: a playable of the other side.
+    if helpers::is_playable(world, attacker_oid)
+        && npc_template(world, target_oid).is_some_and(|t| t.is_guard())
+        && crate::game_loop::character::faction::guard_is_enemy(
+            world,
+            target_oid,
+            pvp::acting_player(world, attacker_oid),
+        )
+    {
+        return true;
+    }
 
     (!attacker_is_wild_monster
         && npc_template(world, target_oid).is_some_and(|t| t.is_auto_attackable()))
@@ -96,18 +168,31 @@ pub(crate) fn npc_can_be_attacked(world: &World, target_oid: i32) -> bool {
     }
 }
 
-/// `Npc.canInteract(player)`: 3D distance vs `INTERACTION_DISTANCE` between two
-/// world objects, plus the seated refusal. Shared by the interact path here and
-/// the bypass router (Java re-checks it on every `npc_…` bypass).
+/// `Npc.canInteract(player)`, in Java's order: not while casting, dead or
+/// faking death, seated, or keeping a store; strictly inside
+/// `INTERACTION_DISTANCE` in 3D; in the same instance. Shared by the interact
+/// path here and the bypass router (Java re-checks it on every `npc_…`
+/// bypass). Java's last term, `_isBusy`, is never set anywhere in this
+/// revision, so it always passes.
+///
+/// A seated player is refused, and `combat::start_interact_intent` refuses
+/// the walk-over a failed `canInteract` would otherwise start, so the click
+/// is inert rather than an approach.
 pub(crate) fn can_interact(world: &World, player_object_id: i32, npc_object_id: i32) -> bool {
-    // `else if (player.isSitting()) return false;` — you talk to nobody from a
-    // chair. `combat::start_interact_intent` refuses the walk-over that a
-    // failed `canInteract` would otherwise trigger, so the click is inert
-    // rather than turning into an approach.
-    if crate::game_loop::character::sit_stand::is_resting(world, player_object_id) {
-        return false;
-    }
-    crate::geo::distance::within_3d(world, player_object_id, npc_object_id, INTERACTION_DISTANCE)
+    !world
+        .objects
+        .has_component::<components::combat::Casting>(&player_object_id)
+        && !helpers::is_alike_dead(world, player_object_id)
+        && !crate::game_loop::character::sit_stand::is_resting(world, player_object_id)
+        && !helpers::is_in_store_mode(world, player_object_id)
+        && crate::geo::distance::inside_radius_3d(
+            world,
+            player_object_id,
+            npc_object_id,
+            INTERACTION_DISTANCE,
+        )
+        && helpers::instance_of(world, player_object_id)
+            == helpers::instance_of(world, npc_object_id)
 }
 
 /// Port of `clientpackets/Action.runImpl`, now resolving both players and NPCs.
@@ -143,11 +228,178 @@ fn cursed_weapon_blocks_attack(world: &World, attacker: i32, target: i32) -> boo
         || (a.cursed_weapon_equipped_id != 0 && t.level < CURSED_WEAPON_VICTIM_MIN_LEVEL)
 }
 
+/// `PlayerClick.onAction(player, target, interact)`:
+/// - A control-blocked clicker does nothing.
+/// - A taunted one may not click away from the taunter ("Failed to change
+///   enmity").
+/// - The first click selects.
+/// - An interact click on the selected player walks over to a store and opens
+///   it on arrival ([`do_interact_with_player`]).
+/// - Otherwise it attacks an auto-attackable player, unless the cursed-weapon
+///   level rule forbids it.
+/// - Otherwise it follows them.
+///
+/// The `Action` packet's own `ActionFailed` closes every branch.
+pub(in crate::game_loop) fn player_click(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    target: i32,
+    interact: bool,
+) {
+    if crate::game_loop::abnormal::is_control_blocked(world, object_id) {
+        return;
+    }
+    if let Some(locked) = world
+        .objects
+        .get_component::<components::combat::LockedTarget>(&object_id)
+        .map(|l| l.0)
+        && locked != target
+    {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            server_packets::sm_ids::FAILED_TO_CHANGE_ENMITY,
+        );
+        return;
+    }
+    if !is_targeting(world, object_id, target) {
+        set_target(world, client_id, object_id, Some(target));
+        return;
+    }
+    if !interact {
+        return;
+    }
+    let in_store_mode = world
+        .objects
+        .get_component::<model::Player>(&target)
+        .is_some_and(|p| p.store_type != 0);
+    if in_store_mode {
+        crate::game_loop::combat::start_interact_intent(world, object_id, target);
+    } else if is_auto_attackable(world, object_id, target) {
+        if !cursed_weapon_blocks_attack(world, object_id, target) {
+            crate::game_loop::combat::start_attack_intent(world, client_id, object_id, target);
+            crate::game_loop::combat::spawn_protection::on_action_request(
+                world, client_id, object_id,
+            );
+        }
+    } else {
+        // "This Action Failed packet avoids player getting stuck when
+        // clicking three or more times."
+        helpers::send_action_failed(world, client_id);
+        crate::game_loop::combat::start_follow_intent(world, client_id, object_id, target);
+    }
+}
+
+/// `PlayerShiftClick` for a GM: select the player, then
+/// `//character_info <name>`.
+fn player_shift_click(world: &mut World, client_id: u32, object_id: i32, target: i32) {
+    if !is_targeting(world, object_id, target) {
+        set_target(world, client_id, object_id, Some(target));
+    }
+    let name = helpers::player_name_or_empty(world, target);
+    crate::game_loop::admin::use_admin_command(
+        world,
+        client_id,
+        &format!("admin_character_info {name}"),
+        true,
+    );
+}
+
+/// `Player.doInteract(target)` for a player target, once the interact walk
+/// has arrived:
+/// - A sell or package-sell store opens the buff menu when the **clicker**
+///   sells buffs (Java reads `this._isSellingBuffs`), else
+///   `PrivateStoreListSell`, which itself turns into the buff menu for a
+///   seller who sells buffs. The buff menu needs the target to sell buffs,
+///   so a clicker who sells buffs opens nothing at an ordinary store.
+/// - A buy store opens `PrivateStoreListBuy`.
+/// - A workshop opens `RecipeShopSellList`.
+pub(crate) fn do_interact_with_player(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    target: i32,
+) {
+    use crate::game_loop::commerce::{crafting, private_store, sell_buffs};
+    helpers::send_action_failed(world, client_id);
+    let store_type = world
+        .objects
+        .get_component::<model::Player>(&target)
+        .map_or(0, |p| p.store_type);
+    if store_type == private_store::STORE_TYPE_SELL
+        || store_type == private_store::STORE_TYPE_PACKAGE_SELL
+    {
+        if sell_buffs::is_selling(world, object_id) || sell_buffs::is_selling(world, target) {
+            sell_buffs::send_buff_menu(world, client_id, object_id, target, 0);
+        } else {
+            private_store::open_buyer_view(world, client_id, object_id, target);
+        }
+    } else if store_type == private_store::STORE_TYPE_BUY {
+        private_store::open_seller_view(world, client_id, object_id, target);
+    } else if crafting::is_manufacture_owner(world, target) {
+        crafting::open_sell_list(world, client_id, object_id, target);
+    }
+}
+
 /// Java's `player.getTarget() == this` — the test that turns the *second*
 /// click on an already-selected object into the interaction (open the store,
 /// talk to the NPC, engage the door) rather than another select.
-fn is_targeting(world: &World, object_id: i32, other_object_id: i32) -> bool {
+pub(super) fn is_targeting(world: &World, object_id: i32, other_object_id: i32) -> bool {
     current(world, object_id) == Some(other_object_id)
+}
+
+/// Java `obj.isTargetable()`: an NPC or door template's `targetable="false"`
+/// (their constructors' `setTargetable`), the runtime `setTargetable(false)`
+/// flag, and the `UNTARGETABLE` effect (`Creature.isTargetable`).
+fn is_targetable(world: &World, object_id: i32) -> bool {
+    !(npc_template(world, object_id).is_some_and(|t| !t.targetable)
+        || world
+            .objects
+            .get_component::<model::door::Door>(&object_id)
+            .and_then(|d| world.data.door_data.get(d.door_id))
+            .is_some_and(|t| !t.targetable)
+        || world
+            .objects
+            .get_component::<components::player::AdminFlags>(&object_id)
+            .is_some_and(|f| f.untargetable)
+        || crate::game_loop::abnormal::is_untargetable(world, object_id))
+}
+
+/// `RequestTargetActionMenu` (0xD0:0x100): `objectId`, an unread short. The
+/// object is looked for among the player's visible ones (the surrounding
+/// regions, same instance, any kind); one that is targetable and
+/// auto-attackable becomes the target, any other found one is left alone
+/// without an `ActionFailed`. The flood refusal's `ActionFailed` is sent at
+/// the dispatch gate.
+pub(crate) fn handle_target_action_menu(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(object_id) = commons::network::PacketReader::new(body).read_i32() else {
+        return;
+    };
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    if crate::game_loop::abnormal::is_targeting_disabled(world, player) {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+    let visible = object_id != player
+        && helpers::instance_of(world, object_id) == helpers::instance_of(world, player)
+        && crate::game_loop::space::position::region_cell_of(world, player).is_some_and(|r| {
+            world.players_visible_from(r).any(|o| o == object_id)
+                || world.npcs_visible_from(r).contains(&object_id)
+                || world.doors_visible_from(r).contains(&object_id)
+                || world.ground_items_visible_from(r).contains(&object_id)
+                || world.fences_visible_from(r).contains(&object_id)
+                || world.statics_visible_from(r).contains(&object_id)
+        });
+    if !visible {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+    if is_targetable(world, object_id) && is_auto_attackable(world, player, object_id) {
+        set_target(world, client_id, player, Some(object_id));
+    }
 }
 
 pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
@@ -163,237 +415,144 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
     // free-look camera would otherwise let a viewer target and act on whatever
     // it is pointed at.
     if crate::game_loop::space::observation::is_observing(world, object_id) {
-        helpers::send_action_failed(world, client_id);
-        return;
-    }
-
-    // `Npc.canTarget`: `if (player.isLockedTarget() && getLockedTarget() != this)`
-    // — a taunted playable may not click *away* from the taunter onto another
-    // NPC. Java refuses with "Failed to change enmity" and an ActionFailed,
-    // and the check is NPC-side only, so the victim can still click players
-    // and items (G34 S4).
-    if let Some(locked) = world
-        .objects
-        .get_component::<components::combat::LockedTarget>(&object_id)
-        .map(|l| l.0)
-        && locked != pkt.object_id
-        && world.objects.has_component::<npc::Npc>(&pkt.object_id)
-    {
         helpers::send_sm_and_action_failed(
             world,
             client_id,
-            server_packets::sm_ids::FAILED_TO_CHANGE_ENMITY,
+            server_packets::sm_ids::YOU_CANNOT_USE_THIS_FUNCTION_IN_THE_SPECTATOR_MODE,
             &[],
         );
         return;
     }
+    // The bot-report penalty: a `BOT_PENALTY` effect refusing action -4.
+    if crate::game_loop::moderation::bot_report::is_action_blocked(world, object_id, -4) {
+        helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            server_packets::sm_ids::YOU_HAVE_BEEN_REPORTED_AS_AN_ILLEGAL_PROGRAM_USER_SO_YOUR_ACTIONS_HAVE_BEEN_RESTRICTED,
+            &[],
+        );
+        return;
+    }
+    let is_gm = helpers::is_gm(world, object_id);
+    // `(!obj.isTargetable() || player.isTargetingDisabled()) && !player.isGM()`:
+    // an NPC or door template's `targetable="false"` (their constructors'
+    // `setTargetable`), the runtime `setTargetable(false)` flag, and the
+    // `UNTARGETABLE` effect on the clicked object; `TARGETING_DISABLED` on
+    // the clicker.
+    let untargetable = !is_targetable(world, pkt.object_id)
+        || crate::game_loop::abnormal::is_targeting_disabled(world, object_id);
+    // "Players can't interact with objects in the other instances."
+    let other_instance =
+        helpers::instance_of(world, pkt.object_id) != helpers::instance_of(world, object_id);
+    // "Only GMs can directly interact with invisible characters." A player
+    // also sees a hidden party member (`Player.isVisibleFor`).
+    let hidden = crate::game_loop::space::visibility::is_hidden(world, pkt.object_id)
+        && !is_gm
+        && !crate::game_loop::party::same_party(world, object_id, pkt.object_id);
+    // "Actions prohibited when in trade": a request waits for this player's
+    // answer (`getActiveRequester`).
+    let answering = crate::game_loop::party::invite::active_requester(world, object_id).is_some();
+    if (untargetable && !is_gm) || other_instance || hidden || answering {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+    // `Action`'s `default:` arm — an action id other than 0 (click) or 1
+    // (shift-click) is "probably client cheating": ActionFailed, no action.
+    if !matches!(pkt.action_id, 0 | 1) {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+
     if world
         .objects
         .has_component::<components::commerce::GroundItem>(&pkt.object_id)
     {
-        // `handlers.actionhandlers.ItemAction`: `if (!player.isFlying())
-        // player.getAI().setIntention(AI_INTENTION_PICK_UP, target)`. The click
-        // does *not* pick the item up — it starts a walk to it, and
-        // `PlayerAI.thinkPickUp` lifts it once inside `maybeMoveToPawn(target,
-        // 36)`. A wyvern rider gets nothing at all (no ActionFailed either;
-        // the handler returns `true` having done nothing).
-        //
-        // First, though, `ItemAction` refuses a mercenary posting ticket lying
-        // inside a castle's zone (`CastleManager.getCastle` = the siege zone)
-        // to anyone who is not in the owning clan with `CS_MERCENARIES` — the
-        // hiring system isn't modelled, but a bought ticket dropped on castle
-        // grounds must still be protected. No siege-active check, as in Java.
-        let ticket_refused = (|| {
-            let pos = world
-                .objects
-                .get_component::<components::space::Position>(&pkt.object_id)?;
-            let castle_id = world.data.zone_data.siege_castle_at(pos.x, pos.y, pos.z)?;
-            let item_id = world
-                .objects
-                .get_component::<components::commerce::GroundItem>(&pkt.object_id)
-                .map(|g| g.item_id)?;
-            if !world
-                .data
-                .castle_siege_guards
-                .is_ticket_of(castle_id, item_id)
-            {
-                return None;
-            }
-            let clan_id = world
-                .objects
-                .get_component::<model::Player>(&object_id)
-                .map(|p| p.clan_id)?;
-            let owns = clan_id != 0
-                && world
-                    .clans
-                    .get(&clan_id)
-                    .is_some_and(|c| c.castle_id == castle_id);
-            let privileged = owns
-                && crate::game_loop::clans::has_clan_privilege(
-                    world,
-                    object_id,
-                    model::clan::CS_MERCENARIES,
-                );
-            (!privileged).then_some(())
-        })()
-        .is_some();
-        if ticket_refused {
-            helpers::send_sm_and_action_failed(
-                world,
-                client_id,
-                server_packets::sm_ids::YOU_DO_NOT_HAVE_THE_AUTHORITY_TO_CANCEL_MERCENARY_POSITIONING,
-                &[],
-            );
-        } else if !world
-            .objects
-            .get_component::<model::Player>(&object_id)
-            .is_some_and(model::Player::is_flying)
-        {
-            crate::game_loop::combat::start_pickup_intent(world, object_id, pkt.object_id);
+        // `Action` case 1: a GM's shift-click is `ItemShiftClick`; anyone
+        // else's is `onAction(player, false)`, and `ItemClick` ignores
+        // `interact`, so it picks up like a plain click.
+        if shift && is_gm {
+            super::object_click::item_shift_click(world, client_id, pkt.object_id);
+        } else {
+            super::object_click::item_click(world, client_id, object_id, pkt.object_id);
+        }
+    } else if world.objects.has_component::<model::Player>(&pkt.object_id) {
+        // `Action` case 1: a GM's shift-click is `PlayerShiftClick`; anyone
+        // else's is `onAction(player, false)`, a select.
+        if shift && is_gm {
+            player_shift_click(world, client_id, object_id, pkt.object_id);
+        } else {
+            player_click(world, client_id, object_id, pkt.object_id, !shift);
         }
     } else if world
         .objects
-        .get_component::<components::player::AdminFlags>(&pkt.object_id)
-        .is_some_and(|f| f.untargetable)
-        // Java `Action`: `if ((!obj.isTargetable() || player.isTargetingDisabled())
-        // && !canOverrideCond(TARGET_ALL))` — the two effect-driven halves of the
-        // same gate the `//settargetable` admin flag already stands in for
-        // (G34 S3). `UNTARGETABLE` is on the *clicked* object,
-        // `TARGETING_DISABLED` on the *clicker*.
-        || crate::game_loop::abnormal::is_untargetable(world, pkt.object_id)
-        || crate::game_loop::abnormal::is_targeting_disabled(world, object_id)
+        .has_component::<components::summons::ServitorOf>(&pkt.object_id)
     {
-        // `//settargetable` off — Java's `isTargetable()` gate in `canTarget`.
-        helpers::send_action_failed(world, client_id);
-    } else if world.objects.has_component::<model::Player>(&pkt.object_id) {
-        // A player running a private store, clicked while already targeted, opens
-        // their store window for the customer (Java `Player.onAction`).
-        let already_targeted = is_targeting(world, object_id, pkt.object_id);
-        // Java `Player.onActionRequest` tests the sell-buff shop *before* the
-        // ordinary store, because a buff seller wears the `PACKAGE_SELL` type
-        // and would otherwise open an empty package-sale window.
-        if already_targeted
-            && pkt.object_id != object_id
-            && crate::game_loop::commerce::sell_buffs::on_action(
-                world,
-                client_id,
-                object_id,
-                pkt.object_id,
-            )
-        {
-            // handled — the buff menu went out
-        } else if already_targeted
-            && pkt.object_id != object_id
-            && crate::game_loop::commerce::private_store::is_store_owner(world, pkt.object_id)
-        {
-            crate::game_loop::commerce::private_store::open_buyer_view(
-                world,
-                client_id,
-                object_id,
-                pkt.object_id,
-            );
-        } else if already_targeted
-            && pkt.object_id != object_id
-            && crate::game_loop::commerce::private_store::is_buy_store_owner(world, pkt.object_id)
-        {
-            // A buy store reads the other way round: the clicker is the seller.
-            crate::game_loop::commerce::private_store::open_seller_view(
-                world,
-                client_id,
-                object_id,
-                pkt.object_id,
-            );
-        } else if already_targeted
-            && pkt.object_id != object_id
-            && crate::game_loop::commerce::crafting::is_manufacture_owner(world, pkt.object_id)
-        {
-            crate::game_loop::commerce::crafting::open_sell_list(
-                world,
-                client_id,
-                object_id,
-                pkt.object_id,
-            );
-        } else {
-            set_target(world, client_id, object_id, Some(pkt.object_id));
-        }
-    } else if let Some(npc) = world.objects.get_component::<npc::Npc>(&pkt.object_id) {
-        // Java `Npc.canTarget` → `WorldObject.isTargetable` (template flag).
-        let targetable = npc.template(world).is_none_or(|t| t.targetable);
-        if targetable {
-            // `NpcAction.action`: every click on an NPC records it as the
-            // player's last folk NPC (bare-bypass origin resolution).
-            world
-                .objects
-                .add_components(&object_id, components::player::LastFolkNpc(pkt.object_id));
-            // `Action` case 1 → `Npc.onActionShift` → `NpcActionShift`: a GM
-            // always gets the admin `npcinfo.htm` window (whatever
-            // `AltGameViewNpc` says), everyone else only the player-facing
-            // view, and only when that config is on.
-            let is_gm = world
-                .objects
-                .get_component::<model::Player>(&object_id)
-                .is_some_and(|p| p.is_gm(&world.data));
-            if shift && is_gm {
+        // A summon is no `Npc` in Java, so neither `NpcShiftClick` nor the
+        // `AltGameViewNpc` view applies: a GM's shift-click is
+        // `SummonShiftClick` (a pet has no shift handler of its own and finds
+        // the `Summon` one up the instance-type chain), anyone else's is
+        // `onAction(player, false)`.
+        if shift && is_gm {
+            if !is_targeting(world, object_id, pkt.object_id) {
                 set_target(world, client_id, object_id, Some(pkt.object_id));
-                crate::game_loop::admin::npc_info::send_npc_info(
-                    world,
-                    client_id,
-                    object_id,
-                    pkt.object_id,
-                );
-            } else if shift && world.cfg.npc.alt_game_view_npc {
-                // `NpcActionShift`: set the target, then open the info window.
-                set_target(world, client_id, object_id, Some(pkt.object_id));
-                view::send_npc_view(world, client_id, pkt.object_id);
-            } else {
-                let already_targeted = is_targeting(world, object_id, pkt.object_id);
-                // `NpcAction.action(player, target, interact)`: an unselected
-                // NPC is selected, and only an **interact** click goes on to
-                // attack or talk (`else if (interact)`). A shift-click that
-                // misses both `onActionShift` branches lands here through
-                // `Action`'s own `obj.onAction(player, false)` — select only,
-                // never an attack. So shift is not "an attack that refuses to
-                // move"; it is not an attack at all.
-                if !already_targeted {
-                    set_target(world, client_id, object_id, Some(pkt.object_id));
-                } else if !shift {
-                    interact_with_npc(world, client_id, object_id, pkt.object_id);
-                }
             }
+            crate::game_loop::admin::use_admin_command(world, client_id, "admin_summon_info", true);
+        } else {
+            npc_on_action(world, client_id, object_id, pkt.object_id, !shift);
+            return;
+        }
+    } else if world.objects.has_component::<npc::Npc>(&pkt.object_id) {
+        let fake = crate::game_loop::npc::fake_player::is_fake_player(world, pkt.object_id);
+        if shift && is_gm {
+            // `NpcShiftClick`'s GM branch: select, then the admin
+            // `npcinfo.htm`.
+            set_target(world, client_id, object_id, Some(pkt.object_id));
+            crate::game_loop::admin::npc_info::send_npc_info(
+                world,
+                client_id,
+                object_id,
+                pkt.object_id,
+            );
+        } else if shift && world.cfg.npc.alt_game_view_npc && !fake {
+            // `NpcShiftClick`'s `AltGameViewNpc` branch: select, and show the
+            // view only while the NPC lives. A fake player never gets here:
+            // `Action` sends its shift-click to `onAction(player, false)`.
+            set_target(world, client_id, object_id, Some(pkt.object_id));
+            if !helpers::is_dead(world, pkt.object_id) {
+                view::send_npc_view(world, client_id, pkt.object_id);
+            }
+        } else {
+            npc_on_action(world, client_id, object_id, pkt.object_id, !shift);
+            return;
         }
     } else if world
         .objects
         .has_component::<model::door::Door>(&pkt.object_id)
     {
-        // `DoorAction.action`: the first click selects the door; a second click
-        // (already targeted, non-shift `interact`) engages it when it's auto-
-        // attackable — a castle gate during a siege — gated on the 400-unit
-        // z-difference Java checks before `AI_INTENTION_ATTACK`.
-        let already_targeted = is_targeting(world, object_id, pkt.object_id);
-        let z_ok = matches!(
-            (
-                world.objects.get_component::<components::space::Position>(&object_id),
-                world.objects.get_component::<components::space::Position>(&pkt.object_id),
-            ),
-            (Some(a), Some(d)) if (a.z - d.z).abs() < 400
-        );
-        if already_targeted && !shift && z_ok && is_auto_attackable(world, object_id, pkt.object_id)
-        {
-            // Java `PlayerAction`: a cursed-weapon wielder and anyone under
-            // level 21 are mutually untouchable — the newbie can't attack the
-            // demon, and the demon can't farm newbies. Java answers with a bare
-            // ActionFailed (sent unconditionally at the end of this handler),
-            // so the click is simply swallowed.
-            if !cursed_weapon_blocks_attack(world, object_id, pkt.object_id) {
-                crate::game_loop::combat::start_attack_intent(
-                    world,
-                    client_id,
-                    object_id,
-                    pkt.object_id,
-                );
-            }
+        if shift && is_gm {
+            super::object_click::door_shift_click(world, client_id, object_id, pkt.object_id);
         } else {
-            set_target(world, client_id, object_id, Some(pkt.object_id));
+            super::object_click::door_click(world, client_id, object_id, pkt.object_id, !shift);
+        }
+    } else if world
+        .objects
+        .has_component::<model::static_object::StaticObj>(&pkt.object_id)
+    {
+        if shift && is_gm {
+            super::object_click::static_object_shift_click(
+                world,
+                client_id,
+                object_id,
+                pkt.object_id,
+            );
+        } else {
+            super::object_click::static_object_click(
+                world,
+                client_id,
+                object_id,
+                pkt.object_id,
+                !shift,
+            );
         }
     }
     helpers::send_action_failed(world, client_id);
@@ -402,8 +561,8 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
 /// Port of `clientpackets/RequestTargetCanceld.runImpl`: clear a queued
 /// skill (`setQueuedSkill(null, …)`), abort an in-flight cast (Java
 /// `abortAllSkillCasters`, regardless of the `targetLost` flag), then clear
-/// the target if `targetLost`. The locked-target/air-ship guards are
-/// features that don't exist yet.
+/// the target if `targetLost`. A locked target (taunt) refuses first; the
+/// air-ship broadcast has no carrier here.
 ///
 /// The client sends this packet on a plain target *switch* too, not just
 /// Esc — Java's handler never touches the AI intention, so a walk-to-cast
@@ -419,6 +578,18 @@ pub(crate) fn handle_request_target_canceld(world: &mut World, client_id: u32, b
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
+    // `isLockedTarget()` (a taunt holds the target): "Failed to remove enmity."
+    if world
+        .objects
+        .has_component::<components::combat::LockedTarget>(&object_id)
+    {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            server_packets::sm_ids::FAILED_TO_REMOVE_ENMITY,
+        );
+        return;
+    }
     if matches!(
         world
             .objects
@@ -457,6 +628,8 @@ struct TargetInfo {
     /// `MyTargetSelected` color: level diff for auto-attackable targets.
     color: i16,
     is_npc: bool,
+    /// `MyTargetSelected`'s trailing `isDead` byte.
+    dead: bool,
     heading: i32,
     x: i32,
     y: i32,
@@ -480,6 +653,7 @@ fn target_info(world: &World, viewer_level: i32, target_id: i32) -> Option<Targe
             cur_hp: vitals.cur_hp as i32,
             color: 0,
             is_npc: false,
+            dead: vitals.dead,
             heading: pos.heading,
             x: pos.x,
             y: pos.y,
@@ -503,6 +677,27 @@ fn target_info(world: &World, viewer_level: i32, target_id: i32) -> Option<Targe
             cur_hp: door.current_hp,
             color: 0,
             is_npc: true,
+            dead: door.current_hp <= 0,
+            heading: pos.heading,
+            x: pos.x,
+            y: pos.y,
+        });
+    }
+    if world
+        .objects
+        .has_component::<model::static_object::StaticObj>(&target_id)
+    {
+        // `StaticObject` is a creature on an empty template: no HP to show.
+        let pos = world
+            .objects
+            .get_component::<components::space::Position>(&target_id)?;
+        return Some(TargetInfo {
+            z: pos.z,
+            max_hp: 0,
+            cur_hp: 0,
+            color: 0,
+            is_npc: true,
+            dead: false,
             heading: pos.heading,
             x: pos.x,
             y: pos.y,
@@ -526,6 +721,7 @@ fn target_info(world: &World, viewer_level: i32, target_id: i32) -> Option<Targe
             0
         },
         is_npc: true,
+        dead: vitals.dead,
         heading: pos.heading,
         x: pos.x,
         y: pos.y,
@@ -582,7 +778,7 @@ pub(crate) fn set_target(
         helpers::send_to_client(
             world,
             client_id,
-            server_packets::my_target_selected(t, info.color),
+            server_packets::my_target_selected(t, info.color, info.dead),
         );
         helpers::send_to_client(
             world,
@@ -625,7 +821,7 @@ pub(crate) fn set_target(
     set_ref(world, object_id, new_target);
 }
 
-/// Server-initiated `Player.setTarget(null)` (target left the 3×3 visibility
+/// Server-initiated `Player.setTarget(null)` (target left the 3×3×3 visibility
 /// block, logged out, …): clear `TargetRef` and broadcast `TargetUnselected`
 /// **including the holder's own client** — Java's `broadcastPacket` defaults
 /// to includeSelf, and the self-directed copy is load-bearing: our client
@@ -670,17 +866,33 @@ pub(crate) fn release_target_holders(world: &mut World, object_id: i32) {
     }
 }
 
-/// The `NpcAction` interact branch (second click on the current NPC target):
-/// monsters start the auto-attack loop (G9); everything else in interaction
-/// range opens its chat window (`Npc.showChatWindow`). Out of range, the
-/// player walks in first (`combat::start_interact_intent`, Java's
-/// `AI_INTENTION_INTERACT`) and this function is re-entered on arrival —
-/// matching Java's `Player.doInteract` re-dispatching `onAction`.
-pub(crate) fn interact_with_npc(
+/// `WorldObject.onAction(player, interact)` for an NPC or a summon: the
+/// instance class's own `onAction` override when it has one, else the click
+/// handler registered for its instance type, followed by `WorldObject`'s
+/// trailing `ActionFailed`. The overrides send their own (or none), so the
+/// `ActionFailed` count follows Java branch by branch.
+///
+/// Also `Player.doInteract`'s `target.onAction(this)`: an interact walk that
+/// arrives re-runs the whole click.
+///
+/// | instance class | Java |
+/// |---|---|
+/// | Pet | `PetClick` |
+/// | Servitor | `SummonClick` |
+/// | Guard | `Guard.onAction` |
+/// | Defender, FortCommander | `Defender.onAction` |
+/// | ControlTower, FlameTower | `Tower.onAction` |
+/// | TamedBeast, SiegeFlag | their identical `onAction` |
+/// | FriendlyNpc | `FriendlyNpc.onAction` |
+/// | TerrainObject, FlyTerrainObject, EffectPoint | a bare `ActionFailed` |
+/// | Artefact | `ArtefactClick` |
+/// | anything else | `NpcClick` |
+pub(crate) fn npc_on_action(
     world: &mut World,
     client_id: u32,
     object_id: i32,
-    npc_object_id: i32,
+    target: i32,
+    interact: bool,
 ) {
     if world
         .objects
@@ -689,58 +901,423 @@ pub(crate) fn interact_with_npc(
     {
         return;
     }
-    // `PetAction`/`SummonAction`: the owner interacting with their **own**
-    // summon never reaches the NPC talk/attack flow — Java shows the status
-    // window and fires `ON_PLAYER_SUMMON_TALK`, whose only listener on this
-    // dist is the Sin Eater's grumbling.
-    if crate::game_loop::servitor::owner_of(world, npc_object_id) == Some(object_id) {
-        crate::scripts::sin_eater::on_summon_talk(world, npc_object_id);
+    if world
+        .objects
+        .has_component::<components::summons::ServitorOf>(&target)
+    {
+        if world
+            .objects
+            .has_component::<components::summons::PetOf>(&target)
+        {
+            pet_click(world, client_id, object_id, target, interact);
+        } else {
+            summon_click(world, client_id, object_id, target, interact);
+        }
+        helpers::send_action_failed(world, client_id);
         return;
     }
-    let Some(npc) = world.objects.get_component::<npc::Npc>(&npc_object_id) else {
+    let type_name = npc_template(world, target)
+        .map(|t| t.type_name.clone())
+        .unwrap_or_default();
+    match type_name.as_str() {
+        "TerrainObject" | "FlyTerrainObject" | "EffectPoint" => {
+            helpers::send_action_failed(world, client_id);
+        }
+        "Guard" => guard_on_action(world, client_id, object_id, target, interact),
+        "Defender" | "FortCommander" => {
+            defender_on_action(world, client_id, object_id, target, interact);
+        }
+        "ControlTower" | "FlameTower" => {
+            tower_on_action(world, client_id, object_id, target, interact);
+        }
+        "TamedBeast" | "SiegeFlag" => {
+            beast_or_flag_on_action(world, client_id, object_id, target, interact);
+        }
+        "FriendlyNpc" => friendly_on_action(world, client_id, object_id, target, interact),
+        "Artefact" => {
+            artefact_click(world, client_id, object_id, target, interact);
+            helpers::send_action_failed(world, client_id);
+        }
+        _ => {
+            npc_click(world, client_id, object_id, target, interact);
+            helpers::send_action_failed(world, client_id);
+        }
+    }
+}
+
+/// `Npc.canTarget(player)`: a control-blocked player gets an
+/// `ActionFailed`; a taunted one may not click away from the taunter
+/// ("Failed to change enmity" and an `ActionFailed`).
+fn can_target(world: &World, client_id: u32, object_id: i32, npc: i32) -> bool {
+    if crate::game_loop::abnormal::is_control_blocked(world, object_id) {
+        helpers::send_action_failed(world, client_id);
+        return false;
+    }
+    if locked_elsewhere(world, object_id, npc) {
+        helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            server_packets::sm_ids::FAILED_TO_CHANGE_ENMITY,
+            &[],
+        );
+        return false;
+    }
+    true
+}
+
+/// `player.isLockedTarget() && player.getLockedTarget() != target`.
+fn locked_elsewhere(world: &World, object_id: i32, target: i32) -> bool {
+    world
+        .objects
+        .get_component::<components::combat::LockedTarget>(&object_id)
+        .is_some_and(|l| l.0 != target)
+}
+
+/// `Math.abs(player.getZ() - npc.getZ())`; `i32::MAX` once either has left
+/// the world, so every height gate fails.
+pub(super) fn z_gap(world: &World, a: i32, b: i32) -> i32 {
+    match (
+        crate::geo::distance::position_of(world, a),
+        crate::geo::distance::position_of(world, b),
+    ) {
+        (Some((_, _, az)), Some((_, _, bz))) => (az - bz).abs(),
+        _ => i32::MAX,
+    }
+}
+
+/// The talk tail `NpcClick`, `Guard` and `FriendlyNpc` share: remember a
+/// quest-start NPC (`setLastQuestNpcObject`), then an `ON_NPC_FIRST_TALK`
+/// listener replaces the chat window outright. The listener check sits before
+/// `showChatWindow`, so it also fires for a non-talkable NPC.
+fn talk_to_npc(world: &mut World, client_id: u32, object_id: i32, npc: i32) {
+    let Some(npc_id) = npc_template(world, npc).map(|t| t.id) else {
         return;
     };
-    let Some(t) = npc.template(world) else { return };
-    // `Defender.onAction`: a siege guard is attacked on click (not talked to)
-    // when the clicker is an attacker — same gate as the monster auto-attack.
-    if t.is_auto_attackable()
-        || crate::game_loop::siege::attackable_siege_guard(world, npc_object_id, object_id)
-    {
-        let dead = helpers::is_dead(world, object_id);
-        if !dead {
-            // No dontMove for melee: Java's `onAction` path has no shift
-            // to carry (case 1 goes to `onActionShift`), and `AttackRequest`
-            // reads its shift byte only to discard it.
-            crate::game_loop::combat::start_attack_intent(
-                world,
-                client_id,
-                object_id,
-                npc_object_id,
-            );
+    if world.quests.has_start_npc(npc_id) {
+        world
+            .objects
+            .add_components(&object_id, components::player::LastQuestNpc(npc));
+    }
+    if !crate::game_loop::quests::notify_first_talk(world, client_id, object_id, npc, npc_id) {
+        show_chat_window(world, client_id, npc, 0);
+    }
+}
+
+/// `NpcClick.onAction(player, target, interact)`:
+/// - `canTarget`, then every click records the NPC as the last folk NPC.
+/// - The first click selects. Java also calls `npc.getAI()` on an
+///   auto-attackable NPC to wake its AI; the port's NPC AI runs from spawn,
+///   so there is nothing to wake.
+/// - An interact click on the selected NPC attacks it when auto-attackable and
+///   not alike-dead (a corpse gets nothing), and otherwise walks over
+///   (`canInteract` fails) or talks.
+/// - Talking: a moving player already inside the interaction distance stops
+///   (`setIntentionActive`, which `PlayerAI` turns into idle); a moving NPC
+///   makes the player `stopMove(null)` (a `StopMove` broadcast even for a
+///   player standing still); the talk itself; `updateNotMoveUntil` when
+///   `NpcTalkBlockingTime` is set; and a fake player in sight is followed.
+fn npc_click(world: &mut World, client_id: u32, object_id: i32, npc: i32, interact: bool) {
+    if !can_target(world, client_id, object_id, npc) {
+        return;
+    }
+    world
+        .objects
+        .add_components(&object_id, components::player::LastFolkNpc(npc));
+    if !is_targeting(world, object_id, npc) {
+        set_target(world, client_id, object_id, Some(npc));
+        return;
+    }
+    if !interact {
+        return;
+    }
+    if is_auto_attackable(world, object_id, npc) {
+        if !helpers::is_alike_dead(world, npc) {
+            crate::game_loop::combat::start_attack_intent(world, client_id, object_id, npc);
         }
         return;
     }
-    if !can_interact(world, object_id, npc_object_id) {
-        crate::game_loop::combat::start_interact_intent(world, object_id, npc_object_id);
+    if !can_interact(world, object_id, npc) {
+        crate::game_loop::combat::start_interact_intent(world, object_id, npc);
         return;
     }
-    // Everything below hands `world` out mutably, so take what we need off the
-    // template first.
-    let npc_id = t.id;
-    // `NpcAction`: an `ON_NPC_FIRST_TALK` listener replaces the chat window
-    // outright. The check sits *before* `showChatWindow` in Java, so it also
-    // fires for a non-talkable NPC (where `showChatWindow` would have bailed).
-    if crate::game_loop::quests::notify_first_talk(
-        world,
-        client_id,
-        object_id,
-        npc_object_id,
-        npc_id,
-    ) {
+    let moving = |world: &World, oid: i32| {
+        world
+            .objects
+            .has_component::<components::space::Movement>(&oid)
+    };
+    if moving(world, object_id)
+        && crate::geo::distance::inside_radius_3d(world, npc, object_id, INTERACTION_DISTANCE)
+    {
+        world
+            .objects
+            .remove_component::<components::combat::Intent>(&object_id);
+        crate::game_loop::space::position::stop_movement(world, object_id);
+    }
+    if moving(world, npc) {
+        world
+            .objects
+            .remove_component::<components::space::Movement>(&object_id);
+        if let Some(pos) = maybe_position(world, object_id) {
+            broadcast::broadcast_including_self(
+                world,
+                object_id,
+                &server_packets::stop_move(object_id, pos.x, pos.y, pos.z, pos.heading),
+            );
+        }
+    }
+    talk_to_npc(world, client_id, object_id, npc);
+    if world.cfg.character.player_movement_block_time_ms > 0 {
+        crate::game_loop::space::position::update_not_move_until(world, object_id);
+    }
+    if crate::game_loop::npc::fake_player::is_fake_player(world, npc)
+        && crate::geo::distance::can_see(world, object_id, npc)
+    {
+        crate::game_loop::combat::start_follow_intent(world, client_id, object_id, npc);
+    }
+}
+
+/// `Guard.onAction`. A guard of the enemy faction, or a fake-player guard in
+/// combat, is attacked on any click, the first included, and the click
+/// stops counting as an interact. An interact click on the selected guard
+/// attacks it while the clicker is on its aggro list, else walks over or
+/// talks. Unlike `NpcClick`, the last folk NPC is recorded only on a talk.
+fn guard_on_action(world: &mut World, client_id: u32, object_id: i32, guard: i32, interact: bool) {
+    if !can_target(world, client_id, object_id, guard) {
         return;
     }
-    // `Npc.showChatWindow(player, 0)`.
-    show_chat_window(world, client_id, npc_object_id, 0);
+    let mut interact = interact;
+    if crate::game_loop::character::faction::guard_is_enemy(world, guard, object_id) {
+        interact = false;
+        crate::game_loop::combat::start_attack_intent(world, client_id, object_id, guard);
+    }
+    if crate::game_loop::npc::fake_player::is_fake_player(world, guard)
+        && crate::game_loop::client::user_commands::in_combat(world, guard)
+    {
+        interact = false;
+        crate::game_loop::combat::start_attack_intent(world, client_id, object_id, guard);
+    }
+    if !is_targeting(world, object_id, guard) {
+        set_target(world, client_id, object_id, Some(guard));
+    } else if interact {
+        let hated = world
+            .objects
+            .get_component::<npc::AggroList>(&guard)
+            .is_some_and(|a| a.0.contains_key(&object_id));
+        if hated {
+            crate::game_loop::combat::start_attack_intent(world, client_id, object_id, guard);
+        } else if !can_interact(world, object_id, guard) {
+            crate::game_loop::combat::start_interact_intent(world, object_id, guard);
+        } else {
+            world
+                .objects
+                .add_components(&object_id, components::player::LastFolkNpc(guard));
+            talk_to_npc(world, client_id, object_id, guard);
+        }
+    }
+    helpers::send_action_failed(world, client_id);
+}
+
+/// `Defender.onAction` (and `FortCommander`, which inherits it). A failed
+/// `canTarget` gets a second `ActionFailed`. An interact click on the selected
+/// defender attacks it when auto-attackable, alive, and within 600 in height;
+/// a peaceful one out of reach is walked to, and on arrival nothing happens:
+/// a defender is never talked to.
+fn defender_on_action(world: &mut World, client_id: u32, object_id: i32, npc: i32, interact: bool) {
+    if !can_target(world, client_id, object_id, npc) {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+    if !is_targeting(world, object_id, npc) {
+        set_target(world, client_id, object_id, Some(npc));
+    } else if interact {
+        let auto = is_auto_attackable(world, object_id, npc);
+        if auto && !helpers::is_alike_dead(world, npc) && z_gap(world, object_id, npc) < 600 {
+            crate::game_loop::combat::start_attack_intent(world, client_id, object_id, npc);
+        }
+        if !auto && !can_interact(world, object_id, npc) {
+            crate::game_loop::combat::start_interact_intent(world, object_id, npc);
+        }
+    }
+    helpers::send_action_failed(world, client_id);
+}
+
+/// `Tower.onAction` (control and flame towers): an interact click on the
+/// selected tower attacks it when auto-attackable, within 100 in height and in
+/// sight.
+fn tower_on_action(world: &mut World, client_id: u32, object_id: i32, npc: i32, interact: bool) {
+    if !can_target(world, client_id, object_id, npc) {
+        return;
+    }
+    if !is_targeting(world, object_id, npc) {
+        set_target(world, client_id, object_id, Some(npc));
+    } else if interact
+        && is_auto_attackable(world, object_id, npc)
+        && z_gap(world, object_id, npc) < 100
+        && crate::geo::distance::can_see(world, object_id, npc)
+    {
+        crate::game_loop::combat::start_attack_intent(world, client_id, object_id, npc);
+    }
+    helpers::send_action_failed(world, client_id);
+}
+
+/// `TamedBeast.onAction` and `SiegeFlag.onAction`, the same code twice: an
+/// interact click on the selected NPC attacks it when auto-attackable and
+/// within 100 in height, else answers `ActionFailed`. Nothing else sends
+/// one: a plain select gets none.
+fn beast_or_flag_on_action(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    npc: i32,
+    interact: bool,
+) {
+    if !can_target(world, client_id, object_id, npc) {
+        return;
+    }
+    if !is_targeting(world, object_id, npc) {
+        set_target(world, client_id, object_id, Some(npc));
+    } else if interact {
+        if is_auto_attackable(world, object_id, npc) && z_gap(world, object_id, npc) < 100 {
+            crate::game_loop::combat::start_attack_intent(world, client_id, object_id, npc);
+        } else {
+            helpers::send_action_failed(world, client_id);
+        }
+    }
+}
+
+/// `FriendlyNpc.onAction`: never attacked from a click; an interact click
+/// walks over or talks, recording the last folk NPC on the talk.
+fn friendly_on_action(world: &mut World, client_id: u32, object_id: i32, npc: i32, interact: bool) {
+    if !can_target(world, client_id, object_id, npc) {
+        return;
+    }
+    if !is_targeting(world, object_id, npc) {
+        set_target(world, client_id, object_id, Some(npc));
+    } else if interact {
+        if !can_interact(world, object_id, npc) {
+            crate::game_loop::combat::start_interact_intent(world, object_id, npc);
+        } else {
+            world
+                .objects
+                .add_components(&object_id, components::player::LastFolkNpc(npc));
+            talk_to_npc(world, client_id, object_id, npc);
+        }
+    }
+    helpers::send_action_failed(world, client_id);
+}
+
+/// `ArtefactClick`: select, or walk over when out of reach. Arriving does
+/// nothing; engraving is the `PossessHolything` skill.
+fn artefact_click(world: &mut World, client_id: u32, object_id: i32, npc: i32, interact: bool) {
+    if !can_target(world, client_id, object_id, npc) {
+        return;
+    }
+    if !is_targeting(world, object_id, npc) {
+        set_target(world, client_id, object_id, Some(npc));
+    } else if interact && !can_interact(world, object_id, npc) {
+        crate::game_loop::combat::start_interact_intent(world, object_id, npc);
+    }
+}
+
+/// `isInsideRadius2D(other, 150)`, the summon clicks' reach.
+fn within_summon_reach(world: &World, a: i32, b: i32) -> bool {
+    crate::geo::distance::distance_2d(world, a, b).is_some_and(|d| d < 150.0)
+}
+
+/// `PetClick.onAction`. A taunted player gets "Failed to change enmity". The
+/// first click selects. An interact click on the selected pet:
+/// - attacks it when auto-attackable and not the clicker's own;
+/// - otherwise, beyond 150 (2D), walks over;
+/// - otherwise, for the owner, opens the status window (`PetStatusShow`) and
+///   fires `ON_PLAYER_SUMMON_TALK`; for anyone, `updateNotMoveUntil`.
+///
+/// The attack and the walk also count as an action request (spawn
+/// protection). Java's `updateRefOwner` re-points the pet at the clicking
+/// `Player` object when the ids match; the port keys owners by id, so there
+/// is nothing to re-point.
+fn pet_click(world: &mut World, client_id: u32, object_id: i32, pet: i32, interact: bool) {
+    if locked_elsewhere(world, object_id, pet) {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            server_packets::sm_ids::FAILED_TO_CHANGE_ENMITY,
+        );
+        return;
+    }
+    let is_owner = crate::game_loop::servitor::owner_of(world, pet) == Some(object_id);
+    if !is_targeting(world, object_id, pet) {
+        set_target(world, client_id, object_id, Some(pet));
+        return;
+    }
+    if !interact {
+        return;
+    }
+    if is_auto_attackable(world, object_id, pet) && !is_owner {
+        crate::game_loop::combat::start_attack_intent(world, client_id, object_id, pet);
+        crate::game_loop::combat::spawn_protection::on_action_request(world, client_id, object_id);
+    } else if !within_summon_reach(world, pet, object_id) {
+        crate::game_loop::combat::start_interact_intent(world, object_id, pet);
+        crate::game_loop::combat::spawn_protection::on_action_request(world, client_id, object_id);
+    } else {
+        if is_owner {
+            let summon_type = crate::game_loop::servitor::summon_type(world, pet);
+            helpers::send_to_client(
+                world,
+                client_id,
+                server_packets::pet_status_show(summon_type, pet),
+            );
+            crate::scripts::sin_eater::on_summon_talk(world, pet);
+        }
+        crate::game_loop::space::position::update_not_move_until(world, object_id);
+    }
+}
+
+/// `SummonClick.onAction`. A taunted player gets "Failed to change enmity".
+/// The owner clicking their selected servitor opens its status window, with
+/// `updateNotMoveUntil`, an `ActionFailed`, and `ON_PLAYER_SUMMON_TALK`; that
+/// branch comes first, so the owner never attacks or follows it. Otherwise
+/// the first click selects, and an interact click attacks an auto-attackable
+/// servitor (an action request too) or else answers `ActionFailed`, pins the
+/// clicker within 150 (2D) with `updateNotMoveUntil`, and follows the
+/// servitor.
+fn summon_click(world: &mut World, client_id: u32, object_id: i32, summon: i32, interact: bool) {
+    if locked_elsewhere(world, object_id, summon) {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            server_packets::sm_ids::FAILED_TO_CHANGE_ENMITY,
+        );
+        return;
+    }
+    let targeting = is_targeting(world, object_id, summon);
+    if crate::game_loop::servitor::owner_of(world, summon) == Some(object_id) && targeting {
+        let summon_type = crate::game_loop::servitor::summon_type(world, summon);
+        helpers::send_to_client(
+            world,
+            client_id,
+            server_packets::pet_status_show(summon_type, summon),
+        );
+        crate::game_loop::space::position::update_not_move_until(world, object_id);
+        helpers::send_action_failed(world, client_id);
+        crate::scripts::sin_eater::on_summon_talk(world, summon);
+    } else if !targeting {
+        set_target(world, client_id, object_id, Some(summon));
+    } else if interact {
+        if is_auto_attackable(world, object_id, summon) {
+            crate::game_loop::combat::start_attack_intent(world, client_id, object_id, summon);
+            crate::game_loop::combat::spawn_protection::on_action_request(
+                world, client_id, object_id,
+            );
+        } else {
+            // "This Action Failed packet avoids player getting stuck when
+            // clicking three or more times."
+            helpers::send_action_failed(world, client_id);
+            if within_summon_reach(world, summon, object_id) {
+                crate::game_loop::space::position::update_not_move_until(world, object_id);
+            }
+            crate::game_loop::combat::start_follow_intent(world, client_id, object_id, summon);
+        }
+    }
 }
 
 /// Port of `Npc.showChatWindow(player, value)`: send the NPC dialog page
@@ -852,7 +1429,8 @@ fn load_chat_window_html(
         "Warehouse" => Some("warehouse"),
         "Guard" => Some("guard"),
         "PetManager" => Some("petmanager"),
-        t if t.starts_with("VillageMaster") => Some("villagemaster"),
+        "SchemeBuffer" => Some("mods/SchemeBuffer"),
+        t if crate::game_loop::npc::is_village_master_type(t) => Some("villagemaster"),
         _ => None,
     };
     let read = |p: String| crate::data::htm_cache::read_htm_for_client(world, client_id, p);

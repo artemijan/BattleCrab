@@ -1,21 +1,20 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/skills.xsd">
 	<skill id="500" toLevel="2" name="True Berserker">
-		<!-- Decreases P. Def. by 10% and Evasion by 2. Increases P. Atk. and Atk. Spd. by 5% and Accuracy by 2. Continuously consumes MP proportionately to your level. -->
-		<icon>icon.skill0500</icon>
+		<!-- P. Def. -$s1 and P. Evasion -$s2. P. Atk. and Atk. Spd. +$s3 and P. Accuracy +$s4. Continuously consumes MP proportionately to your level. -->
+		<operateType>T</operateType>
+		<targetType>NONE</targetType>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">40</value>
 			<value level="2">52</value>
 		</magicLevel>
-		<operateType>T</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>NONE</targetType>
 		<effects>
 			<effect name="MpConsumePerLevel">
 				<power>0.4</power>
 				<ticks>5</ticks>
 			</effect>
-			<effect name="PAtk">
+			<effect name="PhysicalAttack">
 				<amount>
 					<value level="1">5</value>
 					<value level="2">8</value>
@@ -49,80 +48,63 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="501" toLevel="12" name="Violent Temper">
-		<!-- Decreases the enemy's P. Def. by 23% and Casting Spd. by 15% for 30 seconds. -->
-		<icon>icon.skill0501</icon>
-		<abnormalLevel>3</abnormalLevel>
+	<skill id="501" toLevel="5" name="Magic Break">
+		<!-- Weakens the target's magic abilities. M. Atk. -23% -->
+		<icon>icon.iconskill30517</icon>
+		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
+		<abnormalLevel>
+			<value level="1">1</value>
+			<value level="2">2</value>
+			<value level="3">3</value>
+			<value level="4">4</value>
+			<value level="5">5</value>
+		</abnormalLevel>
 		<abnormalTime>30</abnormalTime>
-		<abnormalType>PD_DOWN</abnormalType>
+		<abnormalType>MA_DOWN</abnormalType>
 		<activateRate>80</activateRate>
-		<basicProperty>MAGIC</basicProperty>
-		<castRange>600</castRange>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>PHYSICAL</basicProperty>
+		<castRange>150</castRange>
 		<effectPoint>
-			<value level="1">-234</value>
-			<value level="2">-248</value>
-			<value level="3">-262</value>
-			<value level="4">-275</value>
-			<value level="5">-283</value>
-			<value level="6">-291</value>
-			<value level="7">-299</value>
-			<value level="8">-306</value>
-			<value level="9">-312</value>
-			<value level="10">-318</value>
-			<value level="11">-323</value>
-			<value level="12">-328</value>
+			<value level="1">-460</value>
+			<value level="2">-470</value>
+			<value level="3">-480</value>
+			<value level="4">-490</value>
+			<value level="5">-500</value>
 		</effectPoint>
 		<effectRange>1100</effectRange>
 		<hitTime>1800</hitTime>
 		<isDebuff>true</isDebuff>
-		<lvlBonusRate>30</lvlBonusRate>
+		<lvlBonusRate>20</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
-			<value level="1">49</value>
-			<value level="2">52</value>
-			<value level="3">55</value>
-			<value level="4">58</value>
-			<value level="5">60</value>
-			<value level="6">62</value>
-			<value level="7">64</value>
-			<value level="8">66</value>
-			<value level="9">68</value>
-			<value level="10">70</value>
-			<value level="11">72</value>
-			<value level="12">74</value>
+			<value level="1">76</value>
+			<value level="2">78</value>
+			<value level="3">80</value>
+			<value level="4">82</value>
+			<value level="5">84</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">22</value>
-			<value level="2">24</value>
-			<value level="3">25</value>
-			<value level="4">27</value>
-			<value level="5">28</value>
-			<value level="6">29</value>
-			<value level="7">30</value>
-			<value level="8">31</value>
-			<value level="9">32</value>
-			<value level="10">33</value>
-			<value level="11">34</value>
-			<value level="12">34</value>
+			<value level="1">40</value>
+			<value level="2">45</value>
+			<value level="3">50</value>
+			<value level="4">55</value>
+			<value level="5">60</value>
 		</mpConsume>
-		<operateType>A2</operateType>
 		<reuseDelay>2000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
-			<effect name="PhysicalDefence">
+			<effect name="MagicalAttack">
 				<amount>-23</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="MagicalAttackSpeed">
-				<amount>-15</amount>
 				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="502" toLevel="5" name="Life to Soul">
-		<!-- Cannibalizes your own life to increase your soul by 1. -->
-		<icon>icon.skill0502</icon>
+		<!-- Cannibalizes your own life to increase your soul by $s1. -->
+		<operateType>A1</operateType>
+		<targetType>SELF</targetType>
+		<affectScope>SINGLE</affectScope>
 		<effectPoint>150</effectPoint>
 		<hitTime>900</hitTime>
 		<hpConsume>
@@ -132,6 +114,7 @@
 			<value level="4">311</value>
 			<value level="5">328</value>
 		</hpConsume>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">40</value>
 			<value level="2">49</value>
@@ -139,11 +122,7 @@
 			<value level="4">66</value>
 			<value level="5">72</value>
 		</magicLevel>
-		<operateType>A1</operateType>
 		<reuseDelay>11000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
 		<conditions>
 			<condition name="OpSoulMax" />
 		</conditions>
@@ -160,41 +139,50 @@
 		</effects>
 	</skill>
 	<skill id="503" toLevel="3" name="Scorn">
-		<!-- Provokes the enemies to the front with 1630 Power. -->
+		<!-- Level 1: Provokes nearby monsters with 11,000 power. -->
+		<!-- Level 2: Provokes nearby monsters with 13,000 power. -->
+		<!-- Level 3: Provokes nearby monsters with 15,000 power. -->
 		<icon>icon.skill0503</icon>
+		<operateType>A2</operateType>
+		<targetType>ENEMY</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>3</abnormalTime>
+		<abnormalType>TARGET_LOCK</abnormalType>
 		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
 		<affectRange>80</affectRange>
+		<affectScope>FAN</affectScope>
+		<basicProperty>NONE</basicProperty>
 		<castRange>40</castRange>
 		<coolTime>720</coolTime>
 		<effectPoint>
-			<value level="1">-1632</value>
-			<value level="2">-2091</value>
-			<value level="3">-2386</value>
+			<value level="1">-13000</value>
+			<value level="2">-15000</value>
+			<value level="3">-20000</value>
 		</effectPoint>
 		<effectRange>400</effectRange>
 		<fanRange>0;0;80;300</fanRange>
 		<hitTime>1080</hitTime>
+		<isDebuff>true</isDebuff>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">43</value>
-			<value level="2">55</value>
-			<value level="3">64</value>
+			<value level="2">56</value>
+			<value level="3">70</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">21</value>
-			<value level="2">28</value>
-			<value level="3">33</value>
+			<value level="1">50</value>
+			<value level="2">60</value>
+			<value level="3">70</value>
 		</mpConsume>
 		<nextAction>ATTACK</nextAction>
-		<operateType>A1</operateType>
 		<reuseDelay>4000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>FAN</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
 	</skill>
 	<skill id="504" toLevel="37" name="Triple Thrust">
-		<!-- Rapidly jabs the enemy three times with 620 Power added to P. Atk. Increases Power upon the consumption of up to 5 souls. Requires a short sword to be equipped. Over-hit. -->
-		<icon>icon.skill0504</icon>
+		<!-- Rapidly jabs the enemy three times with $s1 Power added to P. Atk. Increases Power upon the consumption of up to $s2 souls. Requires a short sword to be equipped. Over-hit. -->
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>40</castRange>
 		<coolTime>300</coolTime>
 		<effectPoint>
@@ -238,6 +226,7 @@
 		</effectPoint>
 		<effectRange>400</effectRange>
 		<hitTime>1500</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">38</value>
 			<value level="2">39</value>
@@ -317,12 +306,8 @@
 			<value level="37">60</value>
 		</mpConsume>
 		<nextAction>ATTACK</nextAction>
-		<operateType>A1</operateType>
 		<reuseDelay>3000</reuseDelay>
 		<soulMaxConsumeCount>5</soulMaxConsumeCount>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<conditions>
 			<condition name="EquipWeapon">
 				<weaponType>
@@ -331,7 +316,7 @@
 			</condition>
 		</conditions>
 		<effects>
-			<effect name="PhysicalSoulAttack">
+			<effect name="PhysicalSoulDamage">
 				<power>
 					<value level="1">620</value>
 					<value level="2">659</value>
@@ -376,8 +361,10 @@
 		</effects>
 	</skill>
 	<skill id="505" toLevel="28" name="Shining Edge">
-		<!-- Attacks the target's vital points with 1853 Power added to P. Atk. Increases Power upon the consumption of up to 5 souls. Requires a short sword to be equipped. Over-hit. -->
-		<icon>icon.skill0505</icon>
+		<!-- Attacks the target's vital points with $s1 Power added to P. Atk. Increases Power upon the consumption of up to $s2 souls. Requires a short sword to be equipped. Over-hit. -->
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>40</castRange>
 		<coolTime>300</coolTime>
 		<effectPoint>
@@ -412,6 +399,7 @@
 		</effectPoint>
 		<effectRange>400</effectRange>
 		<hitTime>1500</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">47</value>
 			<value level="2">48</value>
@@ -473,12 +461,8 @@
 			<value level="28">60</value>
 		</mpConsume>
 		<nextAction>ATTACK</nextAction>
-		<operateType>A1</operateType>
 		<reuseDelay>3000</reuseDelay>
 		<soulMaxConsumeCount>5</soulMaxConsumeCount>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<conditions>
 			<condition name="EquipWeapon">
 				<weaponType>
@@ -524,8 +508,10 @@
 		</effects>
 	</skill>
 	<skill id="506" toLevel="4" name="Checkmate">
-		<!-- Attacks the enemy bearing a Death Mark with 2388 Power added to P. Atk. Increases Power upon the consumption of up to 5 souls. Requires a short sword to be equipped. Ignores Shield Defense. Critical. -->
-		<icon>icon.skill0506</icon>
+		<!-- Attacks the enemy bearing a Death Mark with $s1 Power added to P. Atk. Increases Power upon the consumption of up to $s2 souls. Requires a short sword to be equipped. Ignores Shield Defense. Critical. -->
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>40</castRange>
 		<coolTime>300</coolTime>
 		<effectPoint>
@@ -536,6 +522,7 @@
 		</effectPoint>
 		<effectRange>400</effectRange>
 		<hitTime>1500</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">52</value>
 			<value level="2">60</value>
@@ -549,12 +536,8 @@
 			<value level="4">51</value>
 		</mpConsume>
 		<nextAction>ATTACK</nextAction>
-		<operateType>A1</operateType>
 		<reuseDelay>3000</reuseDelay>
 		<soulMaxConsumeCount>5</soulMaxConsumeCount>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<targetConditions>
 			<condition name="OpCheckAbnormal">
 				<type>DEATH_MARK</type>
@@ -570,7 +553,7 @@
 			</condition>
 		</conditions>
 		<effects>
-			<effect name="PhysicalSoulAttack">
+			<effect name="PhysicalSoulDamage">
 				<power>
 					<value level="1">2388</value>
 					<value level="2">3408</value>
@@ -583,8 +566,10 @@
 		</effects>
 	</skill>
 	<skill id="507" toLevel="37" name="Twin Shot">
-		<!-- Fires 2 powerful bolts with 984 Power added to P. Atk. Increases Power upon the consumption of up to 5 souls. Requires a crossbow. Over-hit. Critical. -->
-		<icon>icon.skill0507</icon>
+		<!-- Fires $s1 powerful bolts with $s2 Power added to P. Atk. Increases Power upon the consumption of up to $s3 souls. Requires a crossbow. Critical. Over-hit. -->
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>900</castRange>
 		<coolTime>1000</coolTime>
 		<effectPoint>
@@ -628,6 +613,7 @@
 		</effectPoint>
 		<effectRange>1400</effectRange>
 		<hitTime>3000</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">38</value>
 			<value level="2">39</value>
@@ -706,12 +692,8 @@
 			<value level="36">133</value>
 			<value level="37">135</value>
 		</mpConsume>
-		<operateType>A1</operateType>
 		<reuseDelay>3000</reuseDelay>
 		<soulMaxConsumeCount>5</soulMaxConsumeCount>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<conditions>
 			<condition name="EquipWeapon">
 				<weaponType>
@@ -721,7 +703,7 @@
 			</condition>
 		</conditions>
 		<effects>
-			<effect name="PhysicalSoulAttack">
+			<effect name="PhysicalSoulDamage">
 				<power>
 					<value level="1">984</value>
 					<value level="2">1046</value>
@@ -767,10 +749,13 @@
 		</effects>
 	</skill>
 	<skill id="508" toLevel="31" name="Rising Shot">
-		<!-- Fires a soaring bolt at the enemy's position with 350 Power added to P. Atk. Increases Power upon the consumption of up to 5 souls. Requires a crossbow. Over-hit. -->
-		<icon>icon.skill0508</icon>
+		<!-- Fires a soaring bolt at the enemy's position with $s1 Power added to P. Atk. Increases Power upon the consumption of up to $s2 souls. Requires a crossbow. Over-hit. -->
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
 		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
 		<affectRange>150</affectRange>
+		<affectScope>RANGE</affectScope>
 		<castRange>500</castRange>
 		<coolTime>800</coolTime>
 		<effectPoint>
@@ -808,6 +793,7 @@
 		</effectPoint>
 		<effectRange>1000</effectRange>
 		<hitTime>3200</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">44</value>
 			<value level="2">45</value>
@@ -874,13 +860,8 @@
 			<value level="30">199</value>
 			<value level="31">202</value>
 		</mpConsume>
-		<operateType>A1</operateType>
 		<reuseDelay>6000</reuseDelay>
 		<soulMaxConsumeCount>5</soulMaxConsumeCount>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>RANGE</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
 		<conditions>
 			<condition name="EquipWeapon">
 				<weaponType>
@@ -890,7 +871,7 @@
 			</condition>
 		</conditions>
 		<effects>
-			<effect name="PhysicalSoulAttack">
+			<effect name="PhysicalSoulDamage">
 				<power>
 					<value level="1">350</value>
 					<value level="2">370</value>
@@ -929,14 +910,15 @@
 		</effects>
 	</skill>
 	<skill id="509" toLevel="34" name="Bleeding Shot">
-		<!-- Fires a specially crafted bolt at the enemy with 530 Power added to P. Atk., causing 44 HP of bleeding damage per second for up to 20 seconds. Increases Power upon the consumption of up to 5 souls. Requires a crossbow. Consumes 1 Special Bolt. Over-hit. -->
-		<icon>icon.skill0509</icon>
+		<!-- Fires a specially crafted bolt at the enemy with $s1 Power added to P. Atk., causing $s3 HP of bleeding damage per sec. for up to $s2. Increases Power upon the consumption of up to $s4 souls. Requires a crossbow. Consumes $s5 Special Bolt. Over-hit. -->
+		<operateType>A2</operateType>
+		<targetType>ENEMY</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>20</abnormalTime>
-		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
 		<abnormalType>BLEEDING</abnormalType>
 		<abnormalVisualEffect>DOT_BLEEDING</abnormalVisualEffect>
 		<activateRate>50</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>900</castRange>
 		<coolTime>1000</coolTime>
@@ -978,10 +960,11 @@
 		</effectPoint>
 		<effectRange>1400</effectRange>
 		<hitTime>3000</hitTime>
+		<isDebuff>true</isDebuff>
 		<itemConsumeCount>1</itemConsumeCount>
 		<itemConsumeId>10113</itemConsumeId> <!-- Special Bolt -->
-		<isDebuff>true</isDebuff>
 		<lvlBonusRate>20</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">41</value>
 			<value level="2">42</value>
@@ -1054,13 +1037,10 @@
 			<value level="33">108</value>
 			<value level="34">109</value>
 		</mpConsume>
-		<operateType>A2</operateType>
 		<reuseDelay>8000</reuseDelay>
 		<soulMaxConsumeCount>5</soulMaxConsumeCount>
-		<magicCriticalRate>5</magicCriticalRate>
-		<trait>BLEED</trait>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
+		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
+		<trait>INFECTION</trait>
 		<conditions>
 			<condition name="EquipWeapon">
 				<weaponType>
@@ -1070,7 +1050,7 @@
 			</condition>
 		</conditions>
 		<effects>
-			<effect name="PhysicalSoulAttack">
+			<effect name="PhysicalSoulDamage">
 				<power>
 					<value level="1">530</value>
 					<value level="2">562</value>
@@ -1152,14 +1132,17 @@
 		</effects>
 	</skill>
 	<skill id="510" toLevel="5" name="Deadly Roulette">
-		<!-- Initiates a deadly game of chance. Requires a crossbow. Consumes 1 Special Bolt. Can be used when HP is under 10%. Lethal Strike is possible. -->
-		<icon>icon.skill0510</icon>
+		<!-- Initiates a deadly game of chance. Requires a crossbow. Consumes $s1 Special Bolt. Can be used when HP is under $s2. Lethal Strike is possible. -->
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>900</castRange>
 		<effectPoint>-897</effectPoint>
 		<effectRange>1400</effectRange>
 		<hitTime>3000</hitTime>
 		<itemConsumeCount>1</itemConsumeCount>
 		<itemConsumeId>10113</itemConsumeId> <!-- Special Bolt -->
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">66</value>
 			<value level="2">68</value>
@@ -1174,12 +1157,8 @@
 			<value level="4">109</value>
 			<value level="5">112</value>
 		</mpConsume>
-		<operateType>A1</operateType>
 		<reuseDelay>150000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
 		<trait>DEATH</trait>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<conditions>
 			<condition name="EquipWeapon">
 				<weaponType>
@@ -1207,18 +1186,17 @@
 	</skill>
 	<skill id="511" toLevel="1" name="Temptation">
 		<!-- Quietly lures the enemy. -->
-		<icon>icon.skill0511</icon>
+		<operateType>A1</operateType>
+		<targetType>ENEMY_ONLY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>400</castRange>
 		<effectRange>900</effectRange>
 		<hitTime>1500</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>52</magicLevel>
 		<mpConsume>44</mpConsume>
-		<operateType>A1</operateType>
 		<reuseDelay>3000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
 		<trait>DERANGEMENT</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
 			<effect name="AddHate">
 				<power>500</power>
@@ -1226,10 +1204,13 @@
 		</effects>
 	</skill>
 	<skill id="512" toLevel="10" name="Create Bio Potion">
-		<!-- Create a potion that instantly replenishes 5% of health when used. Consumes 1 Soul. -->
-		<icon>icon.skill0512</icon>
+		<!-- Create a potion that instantly replenishes $s1 of health when used. Consumes $s2 Soul. -->
+		<operateType>A1</operateType>
+		<targetType>SELF</targetType>
+		<affectScope>SINGLE</affectScope>
 		<hitTime>3000</hitTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">20</value>
 			<value level="2">28</value>
@@ -1243,11 +1224,7 @@
 			<value level="10">72</value>
 		</magicLevel>
 		<mpInitialConsume>1</mpInitialConsume>
-		<operateType>A1</operateType>
 		<soulMaxConsumeCount>1</soulMaxConsumeCount>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
 		<conditions>
 			<condition name="OpEncumbered">
 				<weightPercent>20</weightPercent>
@@ -1257,431 +1234,11 @@
 				<amount>1</amount>
 			</condition>
 		</conditions>
-	</skill>
-	<skill id="513" toLevel="1" name="Create Dark Seed">
-		<!-- Transform a soul into a seed of darkness. Consumes 1 Soul. -->
-		<icon>icon.skill0513</icon>
-		<hitTime>3000</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicLevel>62</magicLevel>
-		<mpConsume>58</mpConsume>
-		<operateType>A1</operateType>
-		<reuseDelay>150000</reuseDelay>
-		<soulMaxConsumeCount>1</soulMaxConsumeCount>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="OpEncumbered">
-				<weightPercent>20</weightPercent>
-				<slotsPercent>10</slotsPercent>
-			</condition>
-			<condition name="SoulSaved">
-				<amount>1</amount>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Restoration">
-				<itemId>10112</itemId>
-				<itemCount>1</itemCount>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="514" toLevel="9" name="Fire Trap">
-		<!-- Summon a trap that damages a single target. -->
-		<icon>icon.skill0514</icon>
-		<effectPoint>-1</effectPoint>
-		<hitTime>1500</hitTime>
-		<magicLevel>
-			<value level="1">28</value>
-			<value level="2">36</value>
-			<value level="3">43</value>
-			<value level="4">49</value>
-			<value level="5">55</value>
-			<value level="6">60</value>
-			<value level="7">64</value>
-			<value level="8">68</value>
-			<value level="9">72</value>
-		</magicLevel>
-		<mpConsume>40</mpConsume>
-		<mpInitialConsume>10</mpInitialConsume>
-		<operateType>A1</operateType>
-		<reuseDelay>45000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="OpExistNpc">
-				<npcIds>
-					<value level="1">
-						<item>13037</item>
-					</value>
-					<value level="2">
-						<item>13038</item>
-					</value>
-					<value level="3">
-						<item>13039</item>
-					</value>
-					<value level="4">
-						<item>13040</item>
-					</value>
-					<value level="5">
-						<item>13041</item>
-					</value>
-					<value level="6">
-						<item>13042</item>
-					</value>
-					<value level="7">
-						<item>13043</item>
-					</value>
-					<value level="8">
-						<item>13044</item>
-					</value>
-					<value level="9">
-						<item>13045</item>
-					</value>
-				</npcIds>
-				<range>150</range>
-				<isAround>false</isAround>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="SummonTrap">
-				<npcId>
-					<value level="1">13037</value>
-					<value level="2">13038</value>
-					<value level="3">13039</value>
-					<value level="4">13040</value>
-					<value level="5">13041</value>
-					<value level="6">13042</value>
-					<value level="7">13043</value>
-					<value level="8">13044</value>
-					<value level="9">13045</value>
-				</npcId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="515" toLevel="6" name="Poison Trap">
-		<!-- Summon a trap that sprays poison around. -->
-		<icon>icon.skill0515</icon>
-		<effectPoint>-1</effectPoint>
-		<hitTime>1500</hitTime>
-		<magicLevel>
-			<value level="1">49</value>
-			<value level="2">55</value>
-			<value level="3">60</value>
-			<value level="4">64</value>
-			<value level="5">68</value>
-			<value level="6">72</value>
-		</magicLevel>
-		<mpConsume>40</mpConsume>
-		<mpInitialConsume>10</mpInitialConsume>
-		<operateType>A1</operateType>
-		<reuseDelay>45000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="OpExistNpc">
-				<npcIds>
-					<value level="1">
-						<item>13046</item>
-					</value>
-					<value level="2">
-						<item>13047</item>
-					</value>
-					<value level="3">
-						<item>13048</item>
-					</value>
-					<value level="4">
-						<item>13049</item>
-					</value>
-					<value level="5">
-						<item>13050</item>
-					</value>
-					<value level="6">
-						<item>13051</item>
-					</value>
-				</npcIds>
-				<range>150</range>
-				<isAround>false</isAround>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="SummonTrap">
-				<npcId>
-					<value level="1">13046</value>
-					<value level="2">13047</value>
-					<value level="3">13048</value>
-					<value level="4">13049</value>
-					<value level="5">13050</value>
-					<value level="6">13051</value>
-				</npcId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="516" toLevel="6" name="Slow Trap">
-		<!-- Summons a trap that slows nearby enemies. -->
-		<icon>icon.skill0516</icon>
-		<effectPoint>-1</effectPoint>
-		<hitTime>1500</hitTime>
-		<magicLevel>
-			<value level="1">52</value>
-			<value level="2">58</value>
-			<value level="3">62</value>
-			<value level="4">66</value>
-			<value level="5">70</value>
-			<value level="6">74</value>
-		</magicLevel>
-		<mpConsume>40</mpConsume>
-		<mpInitialConsume>10</mpInitialConsume>
-		<operateType>A1</operateType>
-		<reuseDelay>45000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="OpExistNpc">
-				<npcIds>
-					<value level="1">
-						<item>13065</item>
-					</value>
-					<value level="2">
-						<item>13066</item>
-					</value>
-					<value level="3">
-						<item>13067</item>
-					</value>
-					<value level="4">
-						<item>13068</item>
-					</value>
-					<value level="5">
-						<item>13069</item>
-					</value>
-					<value level="6">
-						<item>13070</item>
-					</value>
-				</npcIds>
-				<range>150</range>
-				<isAround>false</isAround>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="SummonTrap">
-				<npcId>
-					<value level="1">13065</value>
-					<value level="2">13066</value>
-					<value level="3">13067</value>
-					<value level="4">13068</value>
-					<value level="5">13069</value>
-					<value level="6">13070</value>
-				</npcId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="517" toLevel="5" name="Flash Trap">
-		<!-- Summons a Trap which Stuns nearby targets momentarily with intense light. -->
-		<icon>icon.skill0517</icon>
-		<effectPoint>-1</effectPoint>
-		<hitTime>1500</hitTime>
-		<magicLevel>
-			<value level="1">55</value>
-			<value level="2">60</value>
-			<value level="3">64</value>
-			<value level="4">68</value>
-			<value level="5">72</value>
-		</magicLevel>
-		<mpConsume>40</mpConsume>
-		<mpInitialConsume>10</mpInitialConsume>
-		<operateType>A1</operateType>
-		<reuseDelay>45000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="OpExistNpc">
-				<npcIds>
-					<value level="1">
-						<item>13052</item>
-					</value>
-					<value level="2">
-						<item>13053</item>
-					</value>
-					<value level="3">
-						<item>13054</item>
-					</value>
-					<value level="4">
-						<item>13055</item>
-					</value>
-					<value level="5">
-						<item>13056</item>
-					</value>
-				</npcIds>
-				<range>150</range>
-				<isAround>false</isAround>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="SummonTrap">
-				<npcId>
-					<value level="1">13052</value>
-					<value level="2">13053</value>
-					<value level="3">13054</value>
-					<value level="4">13055</value>
-					<value level="5">13056</value>
-				</npcId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="518" toLevel="8" name="Binding Trap">
-		<!-- Summon a trap to ensnare the enemy. -->
-		<icon>icon.skill0518</icon>
-		<effectPoint>-1</effectPoint>
-		<hitTime>1500</hitTime>
-		<magicLevel>
-			<value level="1">40</value>
-			<value level="2">46</value>
-			<value level="3">52</value>
-			<value level="4">58</value>
-			<value level="5">62</value>
-			<value level="6">66</value>
-			<value level="7">70</value>
-			<value level="8">74</value>
-		</magicLevel>
-		<mpConsume>40</mpConsume>
-		<mpInitialConsume>10</mpInitialConsume>
-		<operateType>A1</operateType>
-		<reuseDelay>45000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="OpExistNpc">
-				<npcIds>
-					<value level="1">
-						<item>13057</item>
-					</value>
-					<value level="2">
-						<item>13058</item>
-					</value>
-					<value level="3">
-						<item>13059</item>
-					</value>
-					<value level="4">
-						<item>13060</item>
-					</value>
-					<value level="5">
-						<item>13061</item>
-					</value>
-					<value level="6">
-						<item>13062</item>
-					</value>
-					<value level="7">
-						<item>13063</item>
-					</value>
-					<value level="8">
-						<item>13064</item>
-					</value>
-				</npcIds>
-				<range>150</range>
-				<isAround>false</isAround>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="SummonTrap">
-				<npcId>
-					<value level="1">13057</value>
-					<value level="2">13058</value>
-					<value level="3">13059</value>
-					<value level="4">13060</value>
-					<value level="5">13061</value>
-					<value level="6">13062</value>
-					<value level="7">13063</value>
-					<value level="8">13064</value>
-				</npcId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="519" toLevel="1" name="Quiver of Bolts (A-grade)">
-		<!-- Summons between 700 and 2800 Mithril bolts. Consumes 1 A-grade Crystal. -->
-		<icon>icon.skill0519</icon>
-		<hitTime>3000</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>1461</itemConsumeId> <!-- Crystal (A-Grade) -->
-		<magicLevel>60</magicLevel>
-		<mpConsume>366</mpConsume>
-		<operateType>A1</operateType>
-		<reuseDelay>600000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="OpEncumbered">
-				<weightPercent>20</weightPercent>
-				<slotsPercent>10</slotsPercent>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="RestorationRandom">
-				<items>
-					<item chance="30">
-						<item id="9636" count="700" /> <!-- Mithril Bolt -->
-					</item>
-					<item chance="50">
-						<item id="9636" count="1400" /> <!-- Mithril Bolt -->
-					</item>
-					<item chance="20">
-						<item id="9636" count="2800" /> <!-- Mithril Bolt -->
-					</item>
-				</items>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="520" toLevel="1" name="Quiver of Bolts (S-grade)">
-		<!-- Summons between 900 and 3600 bolts of light. Consumes 1 S-grade Crystal. -->
-		<icon>icon.skill0520</icon>
-		<hitTime>3000</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>1462</itemConsumeId> <!-- Crystal (S-Grade) -->
-		<magicLevel>74</magicLevel>
-		<mpConsume>398</mpConsume>
-		<operateType>A1</operateType>
-		<reuseDelay>600000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="OpEncumbered">
-				<weightPercent>20</weightPercent>
-				<slotsPercent>10</slotsPercent>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="RestorationRandom">
-				<items>
-					<item chance="30">
-						<item id="9637" count="900" /> <!-- Bolt of Light -->
-					</item>
-					<item chance="50">
-						<item id="9637" count="1800" /> <!-- Bolt of Light -->
-					</item>
-					<item chance="20">
-						<item id="9637" count="3600" /> <!-- Bolt of Light -->
-					</item>
-				</items>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="521" toLevel="8" name="Sharpshooting">
-		<!-- For 2 minutes, when using a crossbow, P. Atk. + 124, Critical Rate + 20%, Accuracy + 3, and Range + 50. User cannot move while skill is in effect. Requires a crossbow. -->
-		<icon>icon.skill0521</icon>
+		<!-- For $s1, when using a crossbow, P. Atk. +$s2, P. Critical Rate +$s3, P. Accuracy +$s4, and Range +$s5. User cannot move while skill is in effect. Requires a crossbow. -->
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>
 			<value level="1">1</value>
 			<value level="2">2</value>
@@ -1694,6 +1251,8 @@
 		</abnormalLevel>
 		<abnormalTime>120</abnormalTime>
 		<abnormalType>SNIPE</abnormalType>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>NONE</basicProperty>
 		<effectPoint>
 			<value level="1">566</value>
 			<value level="2">582</value>
@@ -1705,6 +1264,7 @@
 			<value level="8">655</value>
 		</effectPoint>
 		<hitTime>2000</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">62</value>
@@ -1725,12 +1285,7 @@
 			<value level="7">34</value>
 			<value level="8">34</value>
 		</mpConsume>
-		<operateType>A2</operateType>
 		<reuseDelay>75000</reuseDelay>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
 		<conditions>
 			<condition name="EquipWeapon">
 				<weaponType>
@@ -1741,7 +1296,7 @@
 		</conditions>
 		<effects>
 			<effect name="BlockMove" />
-			<effect name="PAtk">
+			<effect name="PhysicalAttack">
 				<amount>
 					<value level="1">124</value>
 					<value level="2">134</value>
@@ -1799,80 +1354,92 @@
 		</effects>
 	</skill>
 	<skill id="522" toLevel="4" name="Real Target">
-		<!-- Decreases Bow Resistance by 12% and Crossbow Resistance by 16% for 30 seconds. -->
+		<!-- Level 1: When using a bow, P. Atk. +1%. Applies <font color="FFBB00">Bow Vulnerability</font> to the target on attack. <font color="FFBB00">Bow Vulnerability</font>. Debuff: The target's Bow Resistance -15%. Duration: 10 sec. Trigger cooldown: 10 sec. -->
+		<!-- Level 2: When using a bow, P. Atk. +2%. Applies <font color="FFBB00">Bow Vulnerability</font> to the target on attack. <font color="FFBB00">Bow Vulnerability</font>. Debuff: The target's Bow Resistance -20%. Duration: 10 sec. Trigger cooldown: 10 sec. -->
+		<!-- Level 3: When using a bow, P. Atk. +3%. Applies <font color="FFBB00">Bow Vulnerability</font> to the target on attack. <font color="FFBB00">Bow Vulnerability</font>. Debuff: The target's Bow Resistance -25%. Duration: 10 sec. Trigger cooldown: 10 sec. -->
+		<!-- Level 4: When using a bow, P. Atk. +5%. Applies <font color="FFBB00">Bow Vulnerability</font> to the target on attack. <font color="FFBB00">Bow Vulnerability</font>. Debuff: The target's Bow Resistance -30%. Duration: 10 sec. Trigger cooldown: 10 sec. -->
 		<icon>icon.skill0522</icon>
-		<abnormalLevel>
-			<value level="1">1</value>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
+		<abnormalTime>1200</abnormalTime>
+		<abnormalType>REAL_TARGET</abnormalType>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>NONE</basicProperty>
+		<castRange>-1</castRange>
+		<hitTime>1500</hitTime>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<itemConsumeCount>
+			<value level="1">2</value>
 			<value level="2">2</value>
 			<value level="3">3</value>
-			<value level="4">4</value>
-		</abnormalLevel>
-		<abnormalTime>30</abnormalTime>
-		<abnormalType>REAL_TARGET</abnormalType>
-		<abnormalVisualEffect>REAL_TARGET</abnormalVisualEffect>
-		<castRange>
-			<value level="1">600</value>
-			<value level="2">700</value>
-			<value level="3">800</value>
-			<value level="4">900</value>
-		</castRange>
-		<effectPoint>
-			<value level="1">-193</value>
-			<value level="2">-252</value>
-			<value level="3">-296</value>
-			<value level="4">-323</value>
-		</effectPoint>
-		<effectRange>
-			<value level="1">1100</value>
-			<value level="2">1200</value>
-			<value level="3">1300</value>
-			<value level="4">1400</value>
-		</effectRange>
-		<hitTime>1500</hitTime>
-		<isDebuff>true</isDebuff>
+			<value level="4">3</value>
+		</itemConsumeCount>
+		<itemConsumeId>3031</itemConsumeId> <!-- Spirit Ore -->
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
-			<value level="1">40</value>
-			<value level="2">52</value>
-			<value level="3">62</value>
-			<value level="4">70</value>
+			<value level="1">76</value>
+			<value level="2">78</value>
+			<value level="3">80</value>
+			<value level="4">82</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">11</value>
-			<value level="2">14</value>
-			<value level="3">19</value>
-			<value level="4">22</value>
+			<value level="1">55</value>
+			<value level="2">58</value>
+			<value level="3">61</value>
+			<value level="4">64</value>
 		</mpConsume>
-		<operateType>A2</operateType>
-		<reuseDelay>3000</reuseDelay>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
+		<reuseDelay>10000</reuseDelay>
 		<effects>
-			<effect name="DefenceTrait">
-				<BOW>
-					<value level="1">-12</value>
-					<value level="2">-16</value>
-					<value level="3">-20</value>
-					<value level="4">-24</value>
-				</BOW>
-				<CROSSBOW>
-					<value level="1">-16</value>
-					<value level="2">-24</value>
-					<value level="3">-32</value>
-					<value level="4">-40</value>
-				</CROSSBOW>
+			<effect name="AttackTrait">
+				<SHOCK>
+					<value level="1">1</value>
+					<value level="2">2</value>
+					<value level="3">3</value>
+					<value level="4">5</value>
+				</SHOCK>
+			</effect>
+			<effect name="TriggerSkillBySkillDamage">
+				<attackSkillId>19</attackSkillId> <!-- Double Shot -->
+				<attackerType>Creature</attackerType>
+				<minDamage>100</minDamage>
+				<chance>100</chance>
+				<targetType>ENEMY</targetType>
+				<allowWeapons>BOW</allowWeapons>
+				<skillId>45476</skillId> <!-- Bow Vulnerability -->
+				<skillLevel>
+					<value level="1">1</value>
+					<value level="2">2</value>
+					<value level="3">3</value>
+					<value level="4">4</value>
+				</skillLevel>
+			</effect>
+			<effect name="TriggerSkillBySkillDamage">
+				<attackSkillId>343</attackSkillId> <!-- Lethal Shot -->
+				<attackerType>Creature</attackerType>
+				<minDamage>100</minDamage>
+				<chance>100</chance>
+				<targetType>ENEMY</targetType>
+				<allowWeapons>BOW</allowWeapons>
+				<skillId>45476</skillId> <!-- Bow Vulnerability -->
+				<skillLevel>
+					<value level="1">1</value>
+					<value level="2">2</value>
+					<value level="3">3</value>
+					<value level="4">4</value>
+				</skillLevel>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="523" toLevel="7" name="Imbue Dark Seed">
-		<!-- Plants a Seed of Darkness in the enemy's body. For 20 seconds, 76 HP is consumed per second. Once fully grown, the seed paralyzes the host body. -->
-		<icon>icon.skill0523</icon>
+		<!-- Plants a Seed of Darkness in the enemy's body. For $s1, $s2 HP is consumed per sec. Once fully grown, the seed paralyzes the host body. -->
+		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>8</abnormalLevel>
 		<abnormalTime>20</abnormalTime>
 		<abnormalType>DARK_SEED</abnormalType>
 		<abnormalVisualEffect>DOT_BLEEDING</abnormalVisualEffect>
 		<activateRate>80</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>40</castRange>
 		<coolTime>720</coolTime>
@@ -1887,10 +1454,11 @@
 		</effectPoint>
 		<effectRange>400</effectRange>
 		<hitTime>1800</hitTime>
+		<isDebuff>true</isDebuff>
 		<itemConsumeCount>1</itemConsumeCount>
 		<itemConsumeId>10112</itemConsumeId> <!-- Dark Seed -->
-		<isDebuff>true</isDebuff>
 		<lvlBonusRate>30</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">62</value>
 			<value level="2">64</value>
@@ -1902,12 +1470,8 @@
 		</magicLevel>
 		<mpConsume>30</mpConsume>
 		<nextAction>ATTACK</nextAction>
-		<operateType>A2</operateType>
 		<reuseDelay>15000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<trait>BLEED</trait>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -1939,16 +1503,15 @@
 	</skill>
 	<skill id="524" toLevel="1" name="Cure Dark Seed">
 		<!-- Eliminates the affliction caused by a dark seed. -->
-		<icon>icon.skill0524</icon>
-		<effectPoint>204</effectPoint>
-		<hitTime>1500</hitTime>
-		<magicLevel>64</magicLevel>
-		<mpConsume>59</mpConsume>
 		<operateType>A1</operateType>
-		<reuseDelay>1000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
+		<effectPoint>204</effectPoint>
+		<hitTime>1500</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>64</magicLevel>
+		<mpConsume>59</mpConsume>
+		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="DispelBySlot">
 				<dispel>DARK_SEED,9</dispel>
@@ -1957,9 +1520,12 @@
 	</skill>
 	<skill id="525" toLevel="6" name="Decoy">
 		<!-- Summon a mirror image to take the damage. No effect if used in the Dimensional Space. -->
-		<icon>icon.skill0525</icon>
+		<operateType>A1</operateType>
+		<targetType>SELF</targetType>
+		<affectScope>SINGLE</affectScope>
 		<hitTime>2000</hitTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">43</value>
 			<value level="2">52</value>
@@ -1984,11 +1550,7 @@
 			<value level="5">26</value>
 			<value level="6">28</value>
 		</mpInitialConsume>
-		<operateType>A1</operateType>
 		<reuseDelay>600000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
 			<effect name="SummonNpc">
 				<npcId>
@@ -2005,27 +1567,26 @@
 	</skill>
 	<skill id="526" toLevel="1" name="Enuma Elish">
 		<!-- Attacks enemies in front using the Sword of Creation that divides heaven and Earth with 6060 Power added to P. Atk. Increases Power upon the consumption of up to 5 souls. Over-hit. -->
-		<icon>icon.skill0526</icon>
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
 		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
 		<affectRange>400</affectRange>
+		<affectScope>FAN</affectScope>
 		<castRange>40</castRange>
 		<coolTime>720</coolTime>
 		<effectPoint>-1</effectPoint>
 		<effectRange>400</effectRange>
 		<fanRange>0;0;400;90</fanRange>
 		<hitTime>1080</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>78</magicLevel>
 		<mpConsume>78</mpConsume>
 		<nextAction>ATTACK</nextAction>
-		<operateType>A1</operateType>
 		<reuseDelay>75000</reuseDelay>
 		<soulMaxConsumeCount>5</soulMaxConsumeCount>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>FAN</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
 		<effects>
-			<effect name="PhysicalSoulAttack">
+			<effect name="PhysicalSoulDamage">
 				<power>6060</power>
 				<overHit>true</overHit>
 			</effect>
@@ -2033,25 +1594,24 @@
 	</skill>
 	<skill id="527" toLevel="1" name="Iron Shield">
 		<!-- Increases Shield Defense with a certain chance when attacked. -->
-		<icon>icon.skill0527</icon>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>1200</abnormalTime>
 		<abnormalType>IRON_SHIELD</abnormalType>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>NONE</basicProperty>
 		<effectPoint>673</effectPoint>
 		<hitTime>1000</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>79</magicLevel>
 		<mpConsume>43</mpConsume>
-		<operateType>A2</operateType>
 		<reuseDelay>150000</reuseDelay>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
 		<conditions>
 			<condition name="EquipShield" />
 		</conditions>
 		<effects>
-			<effect name="TriggerSkillByDamage">
+			<effect name="TriggerSkillByDamageReceived">
 				<!-- Iron Shield -->
 				<attackerType>Creature</attackerType>
 				<chance>30</chance>
@@ -2063,27 +1623,31 @@
 		</effects>
 	</skill>
 	<skill id="528" toLevel="1" name="Shield of Faith">
-		<!-- For 15 seconds, party members' P. Def. + 3600 and M. Def. + 2700. For the duration, absorbs 90% of any damage received by a party member. -->
+		<!-- <font color="FF0000">Note</font>. The effect is cancelled when using Shelter or Shelter: Master. P. Def. +3600. M. Def. +2700. Transfers 90% of party members' received damage to the caster. -->
 		<icon>icon.skill0528</icon>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>15</abnormalTime>
 		<abnormalType>TRANSFER_DAMAGE</abnormalType>
+		<affectObject>FRIEND</affectObject>
 		<affectRange>1000</affectRange>
-		<effectPoint>673</effectPoint>
-		<hitTime>1000</hitTime>
+		<affectScope>PARTY</affectScope>
+		<basicProperty>NONE</basicProperty>
+		<effectPoint>0</effectPoint>
+		<hitTime>1500</hitTime>
+		<itemConsumeCount>5</itemConsumeCount>
+		<itemConsumeId>3031</itemConsumeId> <!-- Spirit Ore -->
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>79</magicLevel>
 		<mpConsume>43</mpConsume>
-		<operateType>A2</operateType>
 		<reuseDelay>900000</reuseDelay>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>PARTY</affectScope>
-		<affectObject>FRIEND</affectObject>
-		<effects>
+		<selfEffects>
 			<effect name="TransferDamageToPlayer">
 				<amount>90</amount>
 			</effect>
+		</selfEffects>
+		<effects>
 			<effect name="MagicalDefence">
 				<amount>2700</amount>
 				<mode>DIFF</mode>
@@ -2095,24 +1659,23 @@
 		</effects>
 	</skill>
 	<skill id="529" toLevel="1" name="Elemental Song">
-		<!-- Increases all party members' Fire/Water/Wind/Earth Resistance by 30 for 2 minutes. Additionally increases MP Consumption when singing while song/dance is in effect. -->
-		<icon>icon.skill0529</icon>
+		<!-- All party members' elemental resistance +30 for 2 min. MP Consumption is additionally increased if the skill is used while song/ dance effect is in place. -->
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>120</abnormalTime>
 		<abnormalType>SONG_OF_ELEMENTAL</abnormalType>
+		<affectObject>FRIEND</affectObject>
 		<affectRange>1000</affectRange>
+		<affectScope>PARTY</affectScope>
+		<basicProperty>NONE</basicProperty>
 		<effectPoint>507</effectPoint>
 		<hitTime>2500</hitTime>
 		<isMagic>3</isMagic> <!-- Dance Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>79</magicLevel>
 		<mpConsume>54</mpConsume>
-		<operateType>A2</operateType>
 		<reuseDelay>150000</reuseDelay>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>PARTY</affectScope>
-		<affectObject>FRIEND</affectObject>
 		<effects>
 			<effect name="DefenceAttribute">
 				<amount>30</amount>
@@ -2133,29 +1696,27 @@
 		</effects>
 	</skill>
 	<skill id="530" toLevel="1" name="Dance of Alignment">
-		<!-- Increases all party members' Holy/Dark Attack Resistance by 30 for 2 minutes. Additionally increases MP Consumption when dancing while song/dance is in effect. Requires a dualsword. -->
-		<icon>icon.skill0530</icon>
+		<!-- Party members' Holy/ Dark Attack Resistance +30 for 2 min. Additionally increases MP Consumption when dancing while song/ dance is in effect. Requires a dual sword. -->
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>120</abnormalTime>
 		<abnormalType>DANCE_OF_ALIGNMENT</abnormalType>
+		<affectObject>FRIEND</affectObject>
 		<affectRange>1000</affectRange>
+		<affectScope>PARTY</affectScope>
+		<basicProperty>NONE</basicProperty>
 		<effectPoint>507</effectPoint>
 		<hitTime>2500</hitTime>
 		<isMagic>3</isMagic> <!-- Dance Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>79</magicLevel>
 		<mpConsume>54</mpConsume>
-		<operateType>A2</operateType>
 		<reuseDelay>150000</reuseDelay>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>PARTY</affectScope>
-		<affectObject>FRIEND</affectObject>
 		<conditions>
 			<condition name="EquipWeapon">
 				<weaponType>
 					<item>DUAL</item>
-					<item>DUALBLUNT</item>
 				</weaponType>
 			</condition>
 		</conditions>
@@ -2170,85 +1731,88 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="531" toLevel="8" name="Critical Wound">
-		<!-- Increases a target's P. Critical Damage Received by 30% for 30 seconds by giving painful wounds. Requires a dagger/dual dagger. -->
+	<skill id="531" toLevel="5" name="Critical Wound">
+		<!-- Level 1: Makes the target receive more damage. Received Basic Critical Damage +10%. Received Vital Point Attack Rate +10% -->
+		<!-- Level 2: Makes the target receive more damage. Received Basic Critical Damage +15%. Received Vital Point Attack Rate +20% -->
+		<!-- Level 3: Makes the target receive more damage. Received Basic Critical Damage +16%. Received Vital Point Attack Rate +21% -->
+		<!-- Level 4: Makes the target receive more damage. Received Basic Critical Damage +17%. Received Vital Point Attack Rate +22% -->
+		<!-- Level 5: Makes the target receive more damage. Received Basic Critical Damage +20%. Received Vital Point Attack Rate +25% -->
 		<icon>icon.skill0531</icon>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>
-			<value fromLevel="1" toLevel="8">30</value>
-			<value fromLevel="4" toLevel="8" fromSubLevel="2001" toSubLevel="2010">{base + subIndex}</value>
-			<value fromLevel="4" toLevel="8" fromSubLevel="2011" toSubLevel="2020">{base + 10 + 0.5 * subIndex}</value>
-		</abnormalTime>
+		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
+		<abnormalLevel>2</abnormalLevel>
+		<abnormalTime>10</abnormalTime>
 		<abnormalType>T_CRT_RATE_UP</abnormalType>
-		<activateRate>
-			<value fromLevel="1" toLevel="8">80</value>
-			<value fromLevel="4" toLevel="8" fromSubLevel="1001" toSubLevel="1020">{base + base / 100 * subIndex}</value>
-		</activateRate>
+		<activateRate>80</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>40</castRange>
-		<effectPoint>-671</effectPoint>
+		<coolTime>500</coolTime>
+		<effectPoint>
+			<value level="1">-760</value>
+			<value level="2">-800</value>
+			<value level="3">-830</value>
+			<value level="4">-860</value>
+			<value level="5">-900</value>
+		</effectPoint>
 		<effectRange>400</effectRange>
-		<hitTime>1500</hitTime>
+		<hitTime>1000</hitTime>
 		<isDebuff>true</isDebuff>
 		<lvlBonusRate>30</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
-			<value level="1">79</value>
-			<value level="2">85</value>
-			<value level="3">90</value>
-			<value level="4">95</value>
-			<value level="5">99</value>
-			<value level="6">101</value>
-			<value level="7">103</value>
-			<value level="8">105</value>
+			<value level="1">76</value>
+			<value level="2">80</value>
+			<value level="3">83</value>
+			<value level="4">86</value>
+			<value level="5">90</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">43</value>
-			<value level="2">46</value>
-			<value level="3">49</value>
-			<value level="4">52</value>
-			<value level="5">55</value>
-			<value level="6">49</value>
-			<value level="7">52</value>
-			<value level="8">55</value>
+			<value level="1">30</value>
+			<value level="2">35</value>
+			<value level="3">40</value>
+			<value level="4">45</value>
+			<value level="5">50</value>
 		</mpConsume>
 		<nextAction>ATTACK</nextAction>
-		<operateType>A2</operateType>
 		<reuseDelay>8000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<conditions>
 			<condition name="EquipWeapon">
 				<weaponType>
 					<item>DAGGER</item>
-					<item>DUALDAGGER</item>
 				</weaponType>
 			</condition>
 		</conditions>
 		<effects>
 			<effect name="DefenceCriticalDamage">
 				<amount>
-					<value level="1">30</value>
-					<value level="2">32</value>
-					<value level="3">33</value>
-					<value level="4">34</value>
-					<value level="5">35</value>
-					<value level="6">35</value>
-					<value level="7">35</value>
-					<value level="8">35</value>
+					<value level="1">10</value>
+					<value level="2">15</value>
+					<value level="3">16</value>
+					<value level="4">17</value>
+					<value level="5">20</value>
+				</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="FatalBlowRateDefence">
+				<amount>
+					<value level="1">-10</value>
+					<value level="2">-20</value>
+					<value level="3">-21</value>
+					<value level="4">-22</value>
+					<value level="5">-25</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="532" toLevel="1" name="Counter Chance">
-		<!-- When attacked, Casting Spd. + 15% and MP Consumption - 5% for 1 minute. -->
-		<icon>icon.skill0532</icon>
-		<magicLevel>79</magicLevel>
+		<!-- When attacked, Casting Spd. -15% and MP Consumption -5% for 1 min. -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>79</magicLevel>
 		<effects>
-			<effect name="TriggerSkillByDamage">
+			<effect name="TriggerSkillByDamageReceived">
 				<!-- Counter Chance -->
 				<attackerType>Creature</attackerType>
 				<chance>5</chance>
@@ -2260,13 +1824,12 @@
 		</effects>
 	</skill>
 	<skill id="533" toLevel="1" name="Counter Rapid Shot">
-		<!-- When attacked, party members' bow Atk. Spd.+15% for 1 minute. -->
-		<icon>icon.skill0533</icon>
-		<magicLevel>79</magicLevel>
+		<!-- When attacked, character's bow Atk. Spd.+ 15% for 1 min. -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>79</magicLevel>
 		<effects>
-			<effect name="TriggerSkillByDamage">
+			<effect name="TriggerSkillByDamageReceived">
 				<!-- Counter Rapid Shot -->
 				<attackerType>Creature</attackerType>
 				<chance>5</chance>
@@ -2278,13 +1841,12 @@
 		</effects>
 	</skill>
 	<skill id="534" toLevel="1" name="Counter Dash">
-		<!-- When attacked, party members' Speed +40 for 1 minute. -->
-		<icon>icon.skill0534</icon>
-		<magicLevel>79</magicLevel>
+		<!-- When attacked, party members' Speed +40 for 1 min. -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>79</magicLevel>
 		<effects>
-			<effect name="TriggerSkillByDamage">
+			<effect name="TriggerSkillByDamageReceived">
 				<!-- Counter Dash -->
 				<attackerType>Creature</attackerType>
 				<chance>5</chance>
@@ -2297,12 +1859,11 @@
 	</skill>
 	<skill id="535" toLevel="1" name="Counter Mind">
 		<!-- When attacked, recovers MP at a certain rate. -->
-		<icon>icon.skill0535</icon>
-		<magicLevel>79</magicLevel>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>79</magicLevel>
 		<effects>
-			<effect name="TriggerSkillByDamage">
+			<effect name="TriggerSkillByDamageReceived">
 				<!-- Counter Mind -->
 				<attackerType>Creature</attackerType>
 				<chance>5</chance>
@@ -2314,67 +1875,50 @@
 		</effects>
 	</skill>
 	<skill id="536" toLevel="1" name="Over the Body">
-		<!-- Expends spirit points so that for 60 seconds, Increases Max HP by 35%, HP Recovery Bonus by 15%, P. Atk. by 25%, P. Def. by 30%, Atk. Spd. 10%, and Speed by 10%. Can be used when CP is more than 80%. -->
+		<!-- P. Atk. +10%. Atk. Spd. +15%. P. Def. +20%. Speed +20% -->
 		<icon>icon.skill0536</icon>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>60</abnormalTime>
-		<abnormalType>MULTI_BUFF</abnormalType>
-		<effectPoint>673</effectPoint>
-		<hitTime>2000</hitTime>
-		<magicLevel>79</magicLevel>
-		<mpConsume>143</mpConsume>
 		<operateType>A2</operateType>
-		<reuseDelay>900000</reuseDelay>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
 		<targetType>SELF</targetType>
+		<abnormalTime>60</abnormalTime>
 		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="RemainCpPer">
-				<amount>80</amount>
-				<percentType>MORE</percentType>
-			</condition>
-		</conditions>
+		<basicProperty>NONE</basicProperty>
+		<hitTime>2000</hitTime>
+		<itemConsumeCount>2</itemConsumeCount>
+		<itemConsumeId>3031</itemConsumeId> <!-- Spirit Ore -->
+		<magicLevel>78</magicLevel>
+		<mpConsume>65</mpConsume>
+		<reuseDelay>900000</reuseDelay>
 		<effects>
-			<effect name="MaxHp">
-				<amount>35</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PAtk">
-				<amount>25</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="Speed">
+			<effect name="PhysicalAttack">
 				<amount>10</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PhysicalDefence">
-				<amount>30</amount>
 				<mode>PER</mode>
 			</effect>
 			<effect name="PhysicalAttackSpeed">
-				<amount>10</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="HpRegen">
 				<amount>15</amount>
 				<mode>PER</mode>
 			</effect>
-			<effect name="Cp">
-				<amount>-100</amount>
+			<effect name="PhysicalDefence">
+				<amount>20</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="Speed">
+				<amount>20</amount>
 				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="537" toLevel="1" name="Spoil Bomb">
 		<!-- Puts nearby enemies into a spoil state, exploding and inflicting damage after a set time. -->
-		<icon>icon.skill0537</icon>
+		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>10</abnormalTime>
 		<abnormalType>SPOIL_BOMB</abnormalType>
 		<activateRate>80</activateRate>
 		<affectLimit>6-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
 		<affectRange>200</affectRange>
+		<affectScope>RANGE</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<castRange>40</castRange>
 		<effectPoint>-673</effectPoint>
@@ -2382,16 +1926,12 @@
 		<hitTime>1800</hitTime>
 		<isDebuff>true</isDebuff>
 		<lvlBonusRate>20</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>79</magicLevel>
 		<mpConsume>72</mpConsume>
 		<nextAction>ATTACK</nextAction>
-		<operateType>A2</operateType>
 		<reuseDelay>15000</reuseDelay>
 		<staticReuse>true</staticReuse>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>RANGE</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
 		<effects>
 			<effect name="Spoil" />
 		</effects>
@@ -2402,65 +1942,16 @@
 			</effect>
 		</endEffects>
 	</skill>
-	<skill id="538" toLevel="1" name="Final Form">
-		<!-- Transform into a final battle form. Consumes 20 souls. -->
-		<icon>icon.skill0538</icon>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>300</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<effectPoint>1</effectPoint>
-		<hitTime>2500</hitTime>
-		<hpConsume>200</hpConsume>
-		<magicLevel>-1</magicLevel>
-		<mpConsume>70</mpConsume>
-		<operateType>A2</operateType>
-		<reuseDelay>3600000</reuseDelay>
-		<soulMaxConsumeCount>20</soulMaxConsumeCount>
-		<staticReuse>true</staticReuse>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplacableBuff>true</irreplacableBuff>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>251</transformId>
-			</condition>
-			<condition name="SoulSaved">
-				<amount>20</amount>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>251</transformationId>
-			</effect>
-			<effect name="PAtk">
-				<amount>100</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="MAtk">
-				<amount>100</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="MagicalDefence">
-				<amount>100</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PhysicalDefence">
-				<amount>100</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
 	<skill id="539" toLevel="2" name="Nail Attack">
-		<!-- A demonic clawed combo attack. Power 2583. -->
-		<icon>icon.skill0539</icon>
+		<!-- A demonic clawed combo attack. Power $s1. -->
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<coolTime>720</coolTime>
 		<effectPoint>-1</effectPoint>
 		<effectRange>400</effectRange>
 		<hitTime>1080</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">79</value>
 			<value level="2">85</value>
@@ -2470,13 +1961,9 @@
 			<value level="2">72</value>
 		</mpConsume>
 		<nextAction>ATTACK</nextAction>
-		<operateType>A1</operateType>
 		<reuseDelay>3000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
-			<effect name="PhysicalSoulAttack">
+			<effect name="PhysicalSoulDamage">
 				<power>
 					<value level="1">2583</value>
 					<value level="2">8772</value>
@@ -2485,15 +1972,19 @@
 		</effects>
 	</skill>
 	<skill id="540" toLevel="2" name="Wing Assault">
-		<!-- Charges with outspread wings. Strikes around the attacking target. Power 2067. -->
-		<icon>icon.skill0540</icon>
+		<!-- Charges with outspread wings. Strikes around the attacking target. Power $s1. -->
+		<operateType>DA1</operateType>
+		<targetType>ENEMY</targetType>
 		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
 		<affectRange>150</affectRange>
+		<affectScope>RANGE</affectScope>
 		<castRange>600</castRange>
 		<coolTime>200</coolTime>
 		<effectPoint>-676</effectPoint>
 		<effectRange>600</effectRange>
 		<hitTime>800</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">79</value>
 			<value level="2">85</value>
@@ -2503,18 +1994,13 @@
 			<value level="2">72</value>
 		</mpConsume>
 		<nextAction>ATTACK</nextAction>
-		<operateType>DA1</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>RANGE</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
 		<conditions>
 			<condition name="OpCheckCastRange">
 				<distance>200</distance>
 			</condition>
 		</conditions>
 		<effects>
-			<effect name="PhysicalSoulAttack">
+			<effect name="PhysicalSoulDamage">
 				<power>
 					<value level="1">2067</value>
 					<value level="2">2112</value>
@@ -2522,603 +2008,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="541" toLevel="1" name="Transform Grail Apostle">
-		<!-- Transform into a Grail Apostle. -->
-		<icon>icon.skilltransform1</icon>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<blockedInOlympiad>true</blockedInOlympiad>
-		<effectPoint>1</effectPoint>
-		<hitTime>2500</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicLevel>-1</magicLevel>
-		<mpConsume>31</mpConsume>
-		<operateType>A2</operateType>
-		<reuseDelay>14400000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplacableBuff>true</irreplacableBuff>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>201</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>201</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="542" toLevel="1" name="Transform Grail Apostle">
-		<!-- Transform into a Grail Apostle. -->
-		<icon>icon.skilltransform2</icon>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<blockedInOlympiad>true</blockedInOlympiad>
-		<effectPoint>1</effectPoint>
-		<hitTime>2500</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicLevel>-1</magicLevel>
-		<mpConsume>31</mpConsume>
-		<operateType>A2</operateType>
-		<reuseDelay>14400000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplacableBuff>true</irreplacableBuff>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>202</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>202</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="543" toLevel="1" name="Transform Grail Apostle">
-		<!-- Transform into a Grail Apostle. -->
-		<icon>icon.skilltransform3</icon>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<blockedInOlympiad>true</blockedInOlympiad>
-		<effectPoint>1</effectPoint>
-		<hitTime>2500</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicLevel>-1</magicLevel>
-		<mpConsume>31</mpConsume>
-		<operateType>A2</operateType>
-		<reuseDelay>14400000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplacableBuff>true</irreplacableBuff>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>203</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>203</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="544" toLevel="1" name="Transform Unicorn">
-		<!-- Transform into a Unicorn. -->
-		<icon>icon.skilltransform1</icon>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<blockedInOlympiad>true</blockedInOlympiad>
-		<effectPoint>1</effectPoint>
-		<hitTime>2500</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicLevel>-1</magicLevel>
-		<mpConsume>31</mpConsume>
-		<operateType>A2</operateType>
-		<reuseDelay>14400000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplacableBuff>true</irreplacableBuff>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>204</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>204</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="545" toLevel="1" name="Transform Unicorn">
-		<!-- Transform into a Unicorn. -->
-		<icon>icon.skilltransform2</icon>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<blockedInOlympiad>true</blockedInOlympiad>
-		<effectPoint>1</effectPoint>
-		<hitTime>2500</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicLevel>-1</magicLevel>
-		<mpConsume>31</mpConsume>
-		<operateType>A2</operateType>
-		<reuseDelay>14400000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplacableBuff>true</irreplacableBuff>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>205</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>205</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="546" toLevel="1" name="Transform Unicorn">
-		<!-- Transform into a Unicorn. -->
-		<icon>icon.skilltransform3</icon>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<blockedInOlympiad>true</blockedInOlympiad>
-		<effectPoint>1</effectPoint>
-		<hitTime>2500</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicLevel>-1</magicLevel>
-		<mpConsume>31</mpConsume>
-		<operateType>A2</operateType>
-		<reuseDelay>14400000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplacableBuff>true</irreplacableBuff>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>206</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>206</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="547" toLevel="1" name="Transform Lilim Knight">
-		<!-- Transform into a Lilim Knight. -->
-		<icon>icon.skilltransform1</icon>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<blockedInOlympiad>true</blockedInOlympiad>
-		<effectPoint>1</effectPoint>
-		<hitTime>2500</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicLevel>-1</magicLevel>
-		<mpConsume>31</mpConsume>
-		<operateType>A2</operateType>
-		<reuseDelay>14400000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplacableBuff>true</irreplacableBuff>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>207</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>207</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="548" toLevel="1" name="Transform Lilim Knight">
-		<!-- Transform into a Lilim Knight. -->
-		<icon>icon.skilltransform2</icon>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<blockedInOlympiad>true</blockedInOlympiad>
-		<effectPoint>1</effectPoint>
-		<hitTime>2500</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicLevel>-1</magicLevel>
-		<mpConsume>31</mpConsume>
-		<operateType>A2</operateType>
-		<reuseDelay>14400000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplacableBuff>true</irreplacableBuff>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>208</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>208</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="549" toLevel="1" name="Transform Lilim Knight">
-		<!-- Transform into a Lilim Knight. -->
-		<icon>icon.skilltransform3</icon>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<blockedInOlympiad>true</blockedInOlympiad>
-		<effectPoint>1</effectPoint>
-		<hitTime>2500</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicLevel>-1</magicLevel>
-		<mpConsume>31</mpConsume>
-		<operateType>A2</operateType>
-		<reuseDelay>14400000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplacableBuff>true</irreplacableBuff>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>209</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>209</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="550" toLevel="1" name="Transform Golem Guardian">
-		<!-- Transform into a Golem Guardian. -->
-		<icon>icon.skilltransform1</icon>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<blockedInOlympiad>true</blockedInOlympiad>
-		<effectPoint>1</effectPoint>
-		<hitTime>2500</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicLevel>-1</magicLevel>
-		<mpConsume>31</mpConsume>
-		<operateType>A2</operateType>
-		<reuseDelay>14400000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplacableBuff>true</irreplacableBuff>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>210</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>210</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="551" toLevel="1" name="Transform Golem Guardian">
-		<!-- Transform into a Golem Guardian. -->
-		<icon>icon.skilltransform2</icon>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<blockedInOlympiad>true</blockedInOlympiad>
-		<effectPoint>1</effectPoint>
-		<hitTime>2500</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicLevel>-1</magicLevel>
-		<mpConsume>31</mpConsume>
-		<operateType>A2</operateType>
-		<reuseDelay>14400000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplacableBuff>true</irreplacableBuff>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>211</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>211</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="552" toLevel="1" name="Transform Golem Guardian">
-		<!-- Transform into a Golem Guardian. -->
-		<icon>icon.skilltransform3</icon>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<blockedInOlympiad>true</blockedInOlympiad>
-		<effectPoint>1</effectPoint>
-		<hitTime>2500</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicLevel>-1</magicLevel>
-		<mpConsume>31</mpConsume>
-		<operateType>A2</operateType>
-		<reuseDelay>14400000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplacableBuff>true</irreplacableBuff>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>212</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>212</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="553" toLevel="1" name="Transform Inferno Drake">
-		<!-- Transform into a Inferno Drake. -->
-		<icon>icon.skilltransform1</icon>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<blockedInOlympiad>true</blockedInOlympiad>
-		<effectPoint>1</effectPoint>
-		<hitTime>2500</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicLevel>-1</magicLevel>
-		<mpConsume>31</mpConsume>
-		<operateType>A2</operateType>
-		<reuseDelay>14400000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplacableBuff>true</irreplacableBuff>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>213</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>213</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="554" toLevel="1" name="Transform Inferno Drake">
-		<!-- Transform into a Inferno Drake. -->
-		<icon>icon.skilltransform2</icon>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<blockedInOlympiad>true</blockedInOlympiad>
-		<effectPoint>1</effectPoint>
-		<hitTime>2500</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicLevel>-1</magicLevel>
-		<mpConsume>31</mpConsume>
-		<operateType>A2</operateType>
-		<reuseDelay>14400000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplacableBuff>true</irreplacableBuff>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>214</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>214</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="555" toLevel="1" name="Transform Inferno Drake">
-		<!-- Transform into a Inferno Drake. -->
-		<icon>icon.skilltransform3</icon>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<blockedInOlympiad>true</blockedInOlympiad>
-		<effectPoint>1</effectPoint>
-		<hitTime>2500</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicLevel>-1</magicLevel>
-		<mpConsume>31</mpConsume>
-		<operateType>A2</operateType>
-		<reuseDelay>14400000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplacableBuff>true</irreplacableBuff>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>215</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>215</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="556" toLevel="1" name="Transform Dragon Bomber">
-		<!-- Transform into a Dragon Bomber. -->
-		<icon>icon.skilltransform1</icon>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<blockedInOlympiad>true</blockedInOlympiad>
-		<effectPoint>1</effectPoint>
-		<hitTime>2500</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicLevel>-1</magicLevel>
-		<mpConsume>31</mpConsume>
-		<operateType>A2</operateType>
-		<reuseDelay>14400000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplacableBuff>true</irreplacableBuff>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>216</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>216</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="557" toLevel="1" name="Transform Dragon Bomber">
-		<!-- Transform into a Dragon Bomber. -->
-		<icon>icon.skilltransform2</icon>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<blockedInOlympiad>true</blockedInOlympiad>
-		<effectPoint>1</effectPoint>
-		<hitTime>2500</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicLevel>-1</magicLevel>
-		<mpConsume>31</mpConsume>
-		<operateType>A2</operateType>
-		<reuseDelay>14400000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplacableBuff>true</irreplacableBuff>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>217</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>217</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="558" toLevel="1" name="Transform Dragon Bomber">
-		<!-- Transform into a Dragon Bomber. -->
-		<icon>icon.skilltransform3</icon>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<blockedInOlympiad>true</blockedInOlympiad>
-		<effectPoint>1</effectPoint>
-		<hitTime>2500</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicLevel>-1</magicLevel>
-		<mpConsume>31</mpConsume>
-		<operateType>A2</operateType>
-		<reuseDelay>14400000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplacableBuff>true</irreplacableBuff>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>218</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>218</transformationId>
-			</effect>
-		</effects>
-	</skill>
 	<skill id="559" toLevel="4" name="Spear">
-		<!-- A strong polearm thrust that has a chance of causing the enemy to bleed. Over-hit. Power 900.. Effect 6. -->
-		<icon>icon.skill_transform_debuff</icon>
+		<!-- Strikes the enemy with a spear, making them bleed with a certain chance. Over-hit. -->
+		<operateType>A2</operateType>
+		<targetType>ENEMY</targetType>
 		<abnormalLevel>
 			<value level="1">6</value>
 			<value level="2">6</value>
@@ -3126,10 +2019,10 @@
 			<value level="4">7</value>
 		</abnormalLevel>
 		<abnormalTime>10</abnormalTime>
-		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
 		<abnormalType>BLEEDING</abnormalType>
 		<abnormalVisualEffect>DOT_BLEEDING</abnormalVisualEffect>
 		<activateRate>50</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>40</castRange>
 		<coolTime>720</coolTime>
@@ -3143,6 +2036,7 @@
 		<hitTime>1080</hitTime>
 		<isDebuff>true</isDebuff>
 		<lvlBonusRate>20</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">63</value>
@@ -3156,14 +2050,11 @@
 			<value level="4">70</value>
 		</mpConsume>
 		<nextAction>ATTACK</nextAction>
-		<operateType>A2</operateType>
 		<reuseDelay>3000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<trait>BLEED</trait>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
+		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
+		<trait>INFECTION</trait>
 		<effects>
-			<effect name="PhysicalAttack">
+			<effect name="PhysicalDamage">
 				<power>
 					<value level="1">900</value>
 					<value level="2">1013</value>
@@ -3179,9 +2070,12 @@
 		</effects>
 	</skill>
 	<skill id="560" toLevel="4" name="Power Slash">
-		<!-- A powerful frontal attack that involves swinging a polearm to assault enemies. Over-hit. Power 1250. -->
-		<icon>icon.skill_transform_s_attack</icon>
+		<!-- Powerful frontal attack that involves swinging a polearm to assault enemies. Power $s1 Over-hit. -->
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectObject>NOT_FRIEND</affectObject>
 		<affectRange>200</affectRange>
+		<affectScope>FAN</affectScope>
 		<castRange>40</castRange>
 		<effectPoint>
 			<value level="1">-566</value>
@@ -3192,6 +2086,7 @@
 		<effectRange>400</effectRange>
 		<fanRange>0;0;200;180</fanRange>
 		<hitTime>2500</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">63</value>
@@ -3205,14 +2100,9 @@
 			<value level="4">70</value>
 		</mpConsume>
 		<nextAction>ATTACK</nextAction>
-		<operateType>A1</operateType>
 		<reuseDelay>15000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>FAN</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
 		<effects>
-			<effect name="PhysicalAttack">
+			<effect name="PhysicalDamage">
 				<power>
 					<value level="1">1250</value>
 					<value level="2">1406</value>
@@ -3225,11 +2115,15 @@
 	</skill>
 	<skill id="561" toLevel="4" name="Angel's Blessing">
 		<!-- A divine blessing that increases P. Atk. of all party members. -->
-		<icon>icon.skill_transform_buff</icon>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>120</abnormalTime>
 		<abnormalType>DANCE_OF_WARRIOR</abnormalType>
+		<affectObject>FRIEND</affectObject>
 		<affectRange>400</affectRange>
+		<affectScope>PARTY</affectScope>
+		<basicProperty>NONE</basicProperty>
 		<effectPoint>
 			<value level="1">566</value>
 			<value level="2">590</value>
@@ -3237,6 +2131,7 @@
 			<value level="4">630</value>
 		</effectPoint>
 		<hitTime>2500</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">63</value>
@@ -3249,27 +2144,25 @@
 			<value level="3">67</value>
 			<value level="4">70</value>
 		</mpConsume>
-		<operateType>A2</operateType>
 		<reuseDelay>15000</reuseDelay>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>PARTY</affectScope>
-		<affectObject>FRIEND</affectObject>
 		<effects>
-			<effect name="PAtk">
+			<effect name="PhysicalAttack">
 				<amount>12</amount>
 				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="562" toLevel="4" name="Wind of Angel">
-		<!-- A divine Wind that increases Evasion of all party members. -->
-		<icon>icon.skill_transform_buff</icon>
+		<!-- A divine Wind that increases P. Evasion of all party members. -->
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>120</abnormalTime>
 		<abnormalType>SONG_OF_WATER</abnormalType>
+		<affectObject>FRIEND</affectObject>
 		<affectRange>400</affectRange>
+		<affectScope>PARTY</affectScope>
+		<basicProperty>NONE</basicProperty>
 		<effectPoint>
 			<value level="1">566</value>
 			<value level="2">590</value>
@@ -3277,6 +2170,7 @@
 			<value level="4">630</value>
 		</effectPoint>
 		<hitTime>2500</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">63</value>
@@ -3289,13 +2183,7 @@
 			<value level="3">67</value>
 			<value level="4">70</value>
 		</mpConsume>
-		<operateType>A2</operateType>
 		<reuseDelay>15000</reuseDelay>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>PARTY</affectScope>
-		<affectObject>FRIEND</affectObject>
 		<effects>
 			<effect name="PhysicalEvasion">
 				<amount>3</amount>
@@ -3304,8 +2192,10 @@
 		</effects>
 	</skill>
 	<skill id="563" toLevel="4" name="Horn of Doom">
-		<!-- Uses a horn to charge the enemy with a powerful ram attack. Over-hit. Power 1250. -->
-		<icon>icon.skill_transform_s_attack</icon>
+		<!-- Uses a horn to charge at the enemy with a powerful ram attack. Power $s1 Over-hit. -->
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>40</castRange>
 		<coolTime>720</coolTime>
 		<effectPoint>
@@ -3316,6 +2206,7 @@
 		</effectPoint>
 		<effectRange>400</effectRange>
 		<hitTime>1080</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">63</value>
@@ -3329,13 +2220,9 @@
 			<value level="4">70</value>
 		</mpConsume>
 		<nextAction>ATTACK</nextAction>
-		<operateType>A1</operateType>
 		<reuseDelay>3000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
-			<effect name="PhysicalAttack">
+			<effect name="PhysicalDamage">
 				<power>
 					<value level="1">1250</value>
 					<value level="2">1406</value>
@@ -3348,13 +2235,16 @@
 	</skill>
 	<skill id="564" toLevel="4" name="Gravity Control">
 		<!-- Uses the horn to decrease speed and Atk. Spd. of nearby enemies. -->
-		<icon>icon.skill_transform_debuff</icon>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>15</abnormalTime>
 		<abnormalType>SPEED_DOWN</abnormalType>
 		<activateRate>60</activateRate>
 		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
 		<affectRange>400</affectRange>
+		<affectScope>POINT_BLANK</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<effectPoint>
 			<value level="1">-566</value>
@@ -3365,6 +2255,7 @@
 		<hitTime>2500</hitTime>
 		<isDebuff>true</isDebuff>
 		<lvlBonusRate>30</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">63</value>
@@ -3377,12 +2268,7 @@
 			<value level="3">67</value>
 			<value level="4">70</value>
 		</mpConsume>
-		<operateType>A2</operateType>
 		<reuseDelay>15000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>POINT_BLANK</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
 		<effects>
 			<effect name="Speed">
 				<amount>
@@ -3405,8 +2291,10 @@
 		</effects>
 	</skill>
 	<skill id="565" toLevel="4" name="Horn Assault">
-		<!-- Releases the energy of a horn to attack a distant enemy. Over-hit. Power 938. -->
-		<icon>icon.skill_transform_s_attack</icon>
+		<!-- Releases the energy of a horn to attack a distant enemy. Power $s1 Over-hit. -->
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>900</castRange>
 		<coolTime>200</coolTime>
 		<effectPoint>
@@ -3417,6 +2305,7 @@
 		</effectPoint>
 		<effectRange>1400</effectRange>
 		<hitTime>2500</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">63</value>
@@ -3429,13 +2318,9 @@
 			<value level="3">62</value>
 			<value level="4">70</value>
 		</mpConsume>
-		<operateType>A1</operateType>
 		<reuseDelay>8000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
-			<effect name="PhysicalAttack">
+			<effect name="PhysicalDamage">
 				<power>
 					<value level="1">938</value>
 					<value level="2">1055</value>
@@ -3446,14 +2331,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="567" toLevel="4" name="Light Heal">
-		<!-- Draws from the force of light to bestow the ability of recovery. Power 690. -->
-		<icon>icon.skill_transform_etc</icon>
+	<skill id="567" toLevel="4" name="Radiant Heal">
+		<!-- Calls upon holy light to restore HP. Power $s1 -->
+		<operateType>A1</operateType>
+		<targetType>TARGET</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>600</castRange>
 		<effectPoint>1</effectPoint>
 		<effectRange>1100</effectRange>
 		<hitTime>2500</hitTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">63</value>
@@ -3472,11 +2360,7 @@
 			<value level="3">20</value>
 			<value level="4">23</value>
 		</mpInitialConsume>
-		<operateType>A1</operateType>
 		<reuseDelay>3000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>TARGET</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
 			<effect name="Heal">
 				<power>
@@ -3489,8 +2373,10 @@
 		</effects>
 	</skill>
 	<skill id="568" toLevel="4" name="Attack Buster">
-		<!-- Detonates a Momentum charge to attack the enemy. Requires Level 2 Momentum charge. Power 1250. -->
-		<icon>icon.skill_transform_s_attack</icon>
+		<!-- Detonates a Momentum charge to attack the enemy. Requires level $s1 Momentum charge. Power $s2 -->
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>40</castRange>
 		<coolTime>720</coolTime>
 		<effectPoint>
@@ -3501,6 +2387,7 @@
 		</effectPoint>
 		<effectRange>400</effectRange>
 		<hitTime>1080</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">63</value>
@@ -3514,19 +2401,15 @@
 			<value level="4">70</value>
 		</mpConsume>
 		<nextAction>ATTACK</nextAction>
-		<operateType>A1</operateType>
 		<reuseDelay>3000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<chargeConsume>2</chargeConsume>
 		<conditions>
 			<condition name="EnergySaved">
 				<amount>2</amount>
 			</condition>
 		</conditions>
 		<effects>
-			<effect name="EnergyAttack">
+			<effect name="EnergyDamage">
+				<chargeConsume>2</chargeConsume>
 				<criticalChance>10</criticalChance>
 				<power>
 					<value level="1">1250</value>
@@ -3538,10 +2421,13 @@
 		</effects>
 	</skill>
 	<skill id="569" toLevel="4" name="Attack Storm">
-		<!-- Unleash a magical attack on distant enemies. Requires Level 3 Momentum charge. Power 625. -->
-		<icon>icon.skill_transform_s_attack</icon>
+		<!-- Unleash a magical attack on distant enemies. Requires level $s1 Momentum charge. Power $s2 -->
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
 		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
 		<affectRange>150</affectRange>
+		<affectScope>RANGE</affectScope>
 		<castRange>500</castRange>
 		<effectPoint>
 			<value level="1">-566</value>
@@ -3551,6 +2437,7 @@
 		</effectPoint>
 		<effectRange>1000</effectRange>
 		<hitTime>2500</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">63</value>
@@ -3563,20 +2450,15 @@
 			<value level="3">67</value>
 			<value level="4">70</value>
 		</mpConsume>
-		<operateType>A1</operateType>
 		<reuseDelay>15000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>RANGE</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
-		<chargeConsume>3</chargeConsume>
 		<conditions>
 			<condition name="EnergySaved">
 				<amount>3</amount>
 			</condition>
 		</conditions>
 		<effects>
-			<effect name="EnergyAttack">
+			<effect name="EnergyDamage">
+				<chargeConsume>3</chargeConsume>
 				<criticalChance>10</criticalChance>
 				<power>
 					<value level="1">625</value>
@@ -3588,8 +2470,10 @@
 		</effects>
 	</skill>
 	<skill id="570" toLevel="4" name="Attack Rage">
-		<!-- Gathers force while attacking the enemy. Can be charged up to Level 1. Critical. Over-hit. -->
-		<icon>icon.skill_transform_etc</icon>
+		<!-- Gathers force while attacking the enemy. Can be charged up to Level $s1. Critical. Over-hit. -->
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>600</castRange>
 		<effectPoint>
 			<value level="1">-288</value>
@@ -3600,6 +2484,7 @@
 		<effectRange>1100</effectRange>
 		<hitTime>1500</hitTime>
 		<hpConsume>50</hpConsume>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">63</value>
@@ -3607,12 +2492,8 @@
 			<value level="4">69</value>
 		</magicLevel>
 		<mpConsume>5</mpConsume>
-		<operateType>A1</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
-			<effect name="PhysicalAttack">
+			<effect name="PhysicalDamage">
 				<power>1</power>
 				<overHit>true</overHit>
 				<criticalChance>10</criticalChance>
@@ -3630,8 +2511,9 @@
 		</selfEffects>
 	</skill>
 	<skill id="571" toLevel="4" name="Poison Dust">
-		<!-- Sprays a poisonous powder all over nearby enemies. Effect 6. -->
-		<icon>icon.skill_transform_debuff</icon>
+		<!-- Sprays poisonous powder all over nearby enemies. -->
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>
 			<value level="1">6</value>
 			<value level="2">6</value>
@@ -3639,12 +2521,13 @@
 			<value level="4">7</value>
 		</abnormalLevel>
 		<abnormalTime>30</abnormalTime>
-		<subordinationAbnormalType>POISON</subordinationAbnormalType>
 		<abnormalType>POISON</abnormalType>
 		<abnormalVisualEffect>DOT_POISON</abnormalVisualEffect>
 		<activateRate>70</activateRate>
 		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
 		<affectRange>400</affectRange>
+		<affectScope>POINT_BLANK</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
 		<effectPoint>
 			<value level="1">-566</value>
@@ -3656,6 +2539,7 @@
 		<isDebuff>true</isDebuff>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<lvlBonusRate>20</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">63</value>
@@ -3674,13 +2558,9 @@
 			<value level="3">6</value>
 			<value level="4">7</value>
 		</mpInitialConsume>
-		<operateType>A2</operateType>
 		<reuseDelay>2000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<trait>POISON</trait>
-		<targetType>SELF</targetType>
-		<affectScope>POINT_BLANK</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
+		<subordinationAbnormalType>POISON</subordinationAbnormalType>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>58</power>
@@ -3689,8 +2569,10 @@
 		</effects>
 	</skill>
 	<skill id="572" toLevel="4" name="Double Slasher">
-		<!-- Attacks a distant enemy by using Momentum. Over-hit. Power 938. -->
-		<icon>icon.skill_transform_s_attack</icon>
+		<!-- Releases the energy of a sword to attack a distant enemy. Power $s1 Over-hit. -->
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>600</castRange>
 		<effectPoint>
 			<value level="1">-288</value>
@@ -3700,6 +2582,7 @@
 		</effectPoint>
 		<effectRange>1100</effectRange>
 		<hitTime>1900</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">63</value>
@@ -3713,13 +2596,9 @@
 			<value level="4">70</value>
 		</mpConsume>
 		<nextAction>ATTACK</nextAction>
-		<operateType>A1</operateType>
 		<reuseDelay>3000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
-			<effect name="PhysicalAttack">
+			<effect name="PhysicalDamage">
 				<power>
 					<value level="1">938</value>
 					<value level="2">1055</value>
@@ -3731,15 +2610,20 @@
 		</effects>
 	</skill>
 	<skill id="573" toLevel="4" name="Earthquake">
-		<!-- Makes the Earth shake and stuns nearby enemies. Over-hit. Power 625. -->
-		<icon>icon.skill_transform_debuff</icon>
+		<!-- Ground shakes, knocks down enemies around and stuns them. Power $s1 -->
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>9</abnormalTime>
 		<abnormalType>STUN</abnormalType>
 		<abnormalVisualEffect>STUN</abnormalVisualEffect>
 		<activateRate>50</activateRate>
 		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
 		<affectRange>150</affectRange>
+		<affectScope>POINT_BLANK</affectScope>
+		<attributeType>EARTH</attributeType>
+		<attributeValue>20</attributeValue>
 		<basicProperty>PHYSICAL</basicProperty>
 		<effectPoint>
 			<value level="1">-566</value>
@@ -3747,11 +2631,10 @@
 			<value level="3">-611</value>
 			<value level="4">-630</value>
 		</effectPoint>
-		<attributeType>EARTH</attributeType>
-		<attributeValue>20</attributeValue>
 		<hitTime>3000</hitTime>
 		<isDebuff>true</isDebuff>
 		<lvlBonusRate>20</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">63</value>
@@ -3764,15 +2647,10 @@
 			<value level="3">67</value>
 			<value level="4">70</value>
 		</mpConsume>
-		<operateType>A2</operateType>
 		<reuseDelay>15000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
 		<trait>SHOCK</trait>
-		<targetType>SELF</targetType>
-		<affectScope>POINT_BLANK</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
 		<effects>
-			<effect name="PhysicalAttack">
+			<effect name="PhysicalDamage">
 				<power>
 					<value level="1">625</value>
 					<value level="2">703</value>
@@ -3783,42 +2661,15 @@
 				<criticalChance>15</criticalChance>
 			</effect>
 			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="574" toLevel="4" name="Bomb Installation">
-		<!-- Installs a bomb in the ground. -->
-		<icon>icon.skill_transform_etc</icon>
-		<effectPoint>-1</effectPoint>
-		<hitTime>3000</hitTime>
-		<magicLevel>
-			<value level="1">60</value>
-			<value level="2">63</value>
-			<value level="3">66</value>
-			<value level="4">69</value>
-		</magicLevel>
-		<mpConsume>40</mpConsume>
-		<mpInitialConsume>10</mpInitialConsume>
-		<operateType>A1</operateType>
-		<reuseDelay>30000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="SummonTrap">
-				<npcId>
-					<value level="1">13040</value>
-					<value level="2">13041</value>
-					<value level="3">13042</value>
-					<value level="4">13043</value>
-				</npcId>
+				<allowedSkills>10279;10517;11264;11093;1904;1912;13314;13542;30010;30018;30516;461;35016;35045</allowedSkills>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="575" toLevel="4" name="Steel Cutter">
-		<!-- Attacks with a sharp steel blade. Over-hit. Power 1250. -->
-		<icon>icon.skill_transform_s_attack</icon>
+		<!-- Attacks with a sharp steel blade. Power $s1 Over-hit. -->
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>40</castRange>
 		<coolTime>720</coolTime>
 		<effectPoint>
@@ -3829,6 +2680,7 @@
 		</effectPoint>
 		<effectRange>400</effectRange>
 		<hitTime>1080</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">63</value>
@@ -3842,13 +2694,9 @@
 			<value level="4">70</value>
 		</mpConsume>
 		<nextAction>ATTACK</nextAction>
-		<operateType>A1</operateType>
 		<reuseDelay>3000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
-			<effect name="PhysicalAttack">
+			<effect name="PhysicalDamage">
 				<power>
 					<value level="1">1250</value>
 					<value level="2">1406</value>
@@ -3860,8 +2708,10 @@
 		</effects>
 	</skill>
 	<skill id="576" toLevel="4" name="Paw Strike">
-		<!-- Inflict a powerful attack with your forefeet. Over-hit. Power 1250. -->
-		<icon>icon.skill_transform_s_attack</icon>
+		<!-- Inflicts a powerful attack. Power $s1 Over-hit. -->
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>40</castRange>
 		<coolTime>720</coolTime>
 		<effectPoint>
@@ -3872,6 +2722,7 @@
 		</effectPoint>
 		<effectRange>400</effectRange>
 		<hitTime>1080</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">63</value>
@@ -3885,13 +2736,9 @@
 			<value level="4">70</value>
 		</mpConsume>
 		<nextAction>ATTACK</nextAction>
-		<operateType>A1</operateType>
 		<reuseDelay>3000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
-			<effect name="PhysicalAttack">
+			<effect name="PhysicalDamage">
 				<power>
 					<value level="1">1250</value>
 					<value level="2">1406</value>
@@ -3903,10 +2750,15 @@
 		</effects>
 	</skill>
 	<skill id="577" toLevel="4" name="Fire Breath">
-		<!-- Spouts out a Fire attack that strikes enemies in front of you. Over-hit. Power 875. -->
-		<icon>icon.skill_transform_s_attack</icon>
+		<!-- Spouts out a fire attack that strikes enemies at the front. Power $s1 Over-hit. -->
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
 		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
 		<affectRange>250</affectRange>
+		<affectScope>SQUARE</affectScope>
+		<attributeType>FIRE</attributeType>
+		<attributeValue>20</attributeValue>
 		<castRange>100</castRange>
 		<coolTime>720</coolTime>
 		<effectPoint>
@@ -3916,10 +2768,9 @@
 			<value level="4">-959</value>
 		</effectPoint>
 		<effectRange>400</effectRange>
-		<attributeType>FIRE</attributeType>
-		<attributeValue>20</attributeValue>
 		<fanRange>0;0;250;60</fanRange>
 		<hitTime>1080</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">63</value>
@@ -3932,14 +2783,9 @@
 			<value level="3">67</value>
 			<value level="4">70</value>
 		</mpConsume>
-		<operateType>A1</operateType>
 		<reuseDelay>30000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>SQUARE</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
 		<effects>
-			<effect name="PhysicalAttack">
+			<effect name="PhysicalDamage">
 				<power>
 					<value level="1">875</value>
 					<value level="2">984</value>
@@ -3951,8 +2797,9 @@
 		</effects>
 	</skill>
 	<skill id="578" toLevel="4" name="Blaze Quake">
-		<!-- Inflict a burning Fire attack on nearby enemies. Over-hit. Power 625.. Effect 6. -->
-		<icon>icon.skill_transform_debuff</icon>
+		<!-- Inflict a burning Fire attack on nearby enemies. Over-hit. -->
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>
 			<value level="1">6</value>
 			<value level="2">6</value>
@@ -3963,7 +2810,11 @@
 		<abnormalType>DOT_ATTR</abnormalType>
 		<activateRate>60</activateRate>
 		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
 		<affectRange>150</affectRange>
+		<affectScope>POINT_BLANK</affectScope>
+		<attributeType>FIRE</attributeType>
+		<attributeValue>20</attributeValue>
 		<basicProperty>MAGIC</basicProperty>
 		<coolTime>720</coolTime>
 		<effectPoint>
@@ -3972,10 +2823,10 @@
 			<value level="3">-582</value>
 			<value level="4">-630</value>
 		</effectPoint>
-		<attributeType>FIRE</attributeType>
-		<attributeValue>20</attributeValue>
 		<hitTime>1080</hitTime>
+		<isDebuff>true</isDebuff>
 		<lvlBonusRate>30</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">63</value>
@@ -3988,15 +2839,9 @@
 			<value level="3">67</value>
 			<value level="4">70</value>
 		</mpConsume>
-		<operateType>A2</operateType>
 		<reuseDelay>15000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<isDebuff>true</isDebuff>
-		<targetType>SELF</targetType>
-		<affectScope>POINT_BLANK</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
 		<effects>
-			<effect name="PhysicalAttack">
+			<effect name="PhysicalDamage">
 				<power>
 					<value level="1">625</value>
 					<value level="2">703</value>
@@ -4018,7 +2863,8 @@
 	</skill>
 	<skill id="579" toLevel="4" name="Fire Armor">
 		<!-- An intense flame ignites and protects the body. Immobilized while in effect. -->
-		<icon>icon.skill_transform_buff</icon>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>
 			<value level="1">1</value>
 			<value level="2">2</value>
@@ -4027,6 +2873,10 @@
 		</abnormalLevel>
 		<abnormalTime>30</abnormalTime>
 		<abnormalType>PD_UP_SPECIAL</abnormalType>
+		<affectScope>SINGLE</affectScope>
+		<attributeType>FIRE</attributeType>
+		<attributeValue>20</attributeValue>
+		<basicProperty>NONE</basicProperty>
 		<effectPoint>
 			<value level="1">477</value>
 			<value level="2">532</value>
@@ -4034,6 +2884,7 @@
 			<value level="4">630</value>
 		</effectPoint>
 		<hitTime>1000</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">63</value>
@@ -4046,14 +2897,7 @@
 			<value level="3">67</value>
 			<value level="4">70</value>
 		</mpConsume>
-		<operateType>A2</operateType>
 		<reuseDelay>135000</reuseDelay>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<attributeType>FIRE</attributeType>
-		<attributeValue>20</attributeValue>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
 			<effect name="BlockMove" />
 			<effect name="MagicalDefence">
@@ -4082,7 +2926,9 @@
 	</skill>
 	<skill id="580" toLevel="4" name="Death Blow">
 		<!-- Inflicts a deadly blow. Lethal Strike is possible. Over-hit. -->
-		<icon>icon.skill_transform_s_attack</icon>
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>40</castRange>
 		<coolTime>720</coolTime>
 		<effectPoint>
@@ -4093,6 +2939,7 @@
 		</effectPoint>
 		<effectRange>400</effectRange>
 		<hitTime>1080</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">63</value>
@@ -4106,11 +2953,7 @@
 			<value level="4">70</value>
 		</mpConsume>
 		<nextAction>ATTACK</nextAction>
-		<operateType>A1</operateType>
 		<reuseDelay>3000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
 			<effect name="FatalBlow">
 				<power>
@@ -4122,27 +2965,27 @@
 				<overHit>true</overHit>
 				<chanceBoost>200</chanceBoost>
 			</effect>
-			<effect name="Lethal">
-				<fullLethal>0</fullLethal>
-				<halfLethal>10</halfLethal>
-			</effect>
 		</effects>
 	</skill>
 	<skill id="581" toLevel="4" name="Sand Cloud">
-		<!-- Uses blinding sand to decrease nearby enemies' Accuracy. -->
-		<icon>icon.skill_transform_debuff</icon>
+		<!-- Uses blinding sand to decrease nearby enemies' P. Accuracy. -->
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>60</abnormalTime>
 		<abnormalType>HIT_DOWN</abnormalType>
 		<activateRate>60</activateRate>
 		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
 		<affectRange>150</affectRange>
+		<affectScope>POINT_BLANK</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<effectPoint>-100</effectPoint>
 		<effectRange>360</effectRange>
 		<hitTime>3000</hitTime>
 		<isDebuff>true</isDebuff>
 		<lvlBonusRate>30</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">63</value>
@@ -4155,12 +2998,7 @@
 			<value level="3">67</value>
 			<value level="4">70</value>
 		</mpConsume>
-		<operateType>A2</operateType>
 		<reuseDelay>15000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>POINT_BLANK</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
 		<effects>
 			<effect name="Accuracy">
 				<amount>
@@ -4174,8 +3012,9 @@
 		</effects>
 	</skill>
 	<skill id="582" toLevel="4" name="Scope Bleed">
-		<!-- Attacks nearby enemies with a lethal blow and causes them to bleed. Over-hit. Power 875.. Effect 6. -->
-		<icon>icon.skill_transform_debuff</icon>
+		<!-- Attacks nearby enemies with a lethal blow making them bleed. Over-hit. -->
+		<operateType>A2</operateType>
+		<targetType>ENEMY</targetType>
 		<abnormalLevel>
 			<value level="1">6</value>
 			<value level="2">6</value>
@@ -4183,11 +3022,12 @@
 			<value level="4">7</value>
 		</abnormalLevel>
 		<abnormalTime>10</abnormalTime>
-		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
 		<abnormalType>BLEEDING</abnormalType>
 		<activateRate>50</activateRate>
 		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
 		<affectRange>240</affectRange>
+		<affectScope>FAN</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>40</castRange>
 		<coolTime>720</coolTime>
@@ -4202,6 +3042,7 @@
 		<hitTime>1080</hitTime>
 		<isDebuff>true</isDebuff>
 		<lvlBonusRate>20</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">63</value>
@@ -4214,15 +3055,11 @@
 			<value level="3">67</value>
 			<value level="4">70</value>
 		</mpConsume>
-		<operateType>A2</operateType>
 		<reuseDelay>3000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<trait>BLEED</trait>
-		<targetType>ENEMY</targetType>
-		<affectScope>FAN</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
+		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
+		<trait>INFECTION</trait>
 		<effects>
-			<effect name="PhysicalAttack">
+			<effect name="PhysicalDamage">
 				<power>
 					<value level="1">875</value>
 					<value level="2">984</value>
@@ -4239,11 +3076,14 @@
 	</skill>
 	<skill id="583" toLevel="4" name="Assimilation">
 		<!-- Blend in with enemies to avoid their notice. If you attack in this state, the entire party becomes exposed. -->
-		<icon>icon.skill_transform_etc</icon>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>120</abnormalTime>
 		<abnormalType>STEALTH</abnormalType>
 		<abnormalVisualEffect>STEALTH</abnormalVisualEffect>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>NONE</basicProperty>
 		<effectPoint>
 			<value level="1">566</value>
 			<value level="2">590</value>
@@ -4251,6 +3091,7 @@
 			<value level="4">630</value>
 		</effectPoint>
 		<hitTime>2000</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">60</value>
 			<value level="2">63</value>
@@ -4263,23 +3104,18 @@
 			<value level="3">67</value>
 			<value level="4">70</value>
 		</mpConsume>
-		<operateType>A2</operateType>
 		<reuseDelay>4000</reuseDelay>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
 			<effect name="SilentMove" />
 			<effect name="TriggerSkillByMagicType">
 				<!-- Cancel Shadow Move -->
 				<magicTypes>0;1;2;3;4;22</magicTypes>
-				<skillId>7097</skillId> <!-- Cancel Shadow Move -->
+				<skillId>7097</skillId> <!-- Remove Trick -->
 				<skillLevel>1</skillLevel>
 				<chance>100</chance>
 				<targetType>MY_PARTY</targetType>
 			</effect>
-			<effect name="TriggerSkillByAttack">
+			<effect name="TriggerSkillByDamageDealt">
 				<!-- Cancel Shadow Move -->
 				<attackerType>Creature</attackerType>
 				<minDamage>1</minDamage>
@@ -4287,16 +3123,16 @@
 				<targetType>MY_PARTY</targetType>
 				<isCritical>true</isCritical>
 				<allowWeapons>SWORD,BLUNT</allowWeapons>
-				<skillId>7097</skillId> <!-- Cancel Shadow Move -->
+				<skillId>7097</skillId> <!-- Remove Trick -->
 				<skillLevel>1</skillLevel>
 			</effect>
-			<effect name="TriggerSkillByAttack">
+			<effect name="TriggerSkillByDamageDealt">
 				<!-- Cancel Shadow Move -->
 				<attackerType>Creature</attackerType>
 				<minDamage>1</minDamage>
 				<chance>100</chance>
 				<targetType>MY_PARTY</targetType>
-				<skillId>7097</skillId> <!-- Cancel Shadow Move -->
+				<skillId>7097</skillId> <!-- Remove Trick -->
 				<skillLevel>1</skillLevel>
 				<isCritical>false</isCritical>
 				<allowWeapons>SWORD,BLUNT</allowWeapons>
@@ -4305,22 +3141,21 @@
 	</skill>
 	<skill id="584" toLevel="1" name="Power Claw">
 		<!-- Attacks the enemy with powerful claws. Over-hit. Power 1008. -->
-		<icon>icon.skill_transform_s_attack</icon>
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>40</castRange>
 		<coolTime>720</coolTime>
 		<effectPoint>-475</effectPoint>
 		<effectRange>400</effectRange>
 		<hitTime>1080</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>55</magicLevel>
 		<mpConsume>55</mpConsume>
 		<nextAction>ATTACK</nextAction>
-		<operateType>A1</operateType>
 		<reuseDelay>3000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
-			<effect name="PhysicalAttack">
+			<effect name="PhysicalDamage">
 				<power>1008</power>
 				<overHit>true</overHit>
 			</effect>
@@ -4328,20 +3163,19 @@
 	</skill>
 	<skill id="585" toLevel="1" name="Fast Moving">
 		<!-- Momentarily increases Speed greatly. -->
-		<icon>icon.skill_transform_buff</icon>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>2</abnormalLevel>
 		<abnormalTime>15</abnormalTime>
 		<abnormalType>SPEED_UP_SPECIAL</abnormalType>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>NONE</basicProperty>
 		<effectPoint>477</effectPoint>
 		<hitTime>1000</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>55</magicLevel>
 		<mpConsume>55</mpConsume>
-		<operateType>A2</operateType>
 		<reuseDelay>30000</reuseDelay>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
 			<effect name="Speed">
 				<amount>66</amount>
@@ -4350,12 +3184,16 @@
 		</effects>
 	</skill>
 	<skill id="586" toLevel="2" name="Rolling Attack">
-		<!-- Quickly swings your polearm around, attacking nearby enemies. Over-hit. Power 840. -->
-		<icon>icon.skill_transform_s_attack</icon>
+		<!-- Quickly swings the polearm around, attacking nearby enemies. Power $s1 Over-hit. -->
+		<operateType>A1</operateType>
+		<targetType>SELF</targetType>
 		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
 		<affectRange>150</affectRange>
+		<affectScope>POINT_BLANK</affectScope>
 		<effectPoint>-100</effectPoint>
 		<hitTime>2500</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">59</value>
 			<value level="2">63</value>
@@ -4364,14 +3202,9 @@
 			<value level="1">54</value>
 			<value level="2">58</value>
 		</mpConsume>
-		<operateType>A1</operateType>
 		<reuseDelay>4000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>SELF</targetType>
-		<affectScope>POINT_BLANK</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
 		<effects>
-			<effect name="PhysicalAttack">
+			<effect name="PhysicalDamage">
 				<power>
 					<value level="1">840</value>
 					<value level="2">984</value>
@@ -4382,8 +3215,10 @@
 		</effects>
 	</skill>
 	<skill id="587" toLevel="2" name="Earth Storm">
-		<!-- Create a vortex of Earth that physically attacks your target. Over-hit. Power 1200. -->
-		<icon>icon.skill_transform_s_attack</icon>
+		<!-- Creates an earth vortex that physically attacks the target. Power $s1 Over-hit. -->
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>40</castRange>
 		<effectPoint>
 			<value level="1">-530</value>
@@ -4391,6 +3226,7 @@
 		</effectPoint>
 		<effectRange>400</effectRange>
 		<hitTime>1000</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">59</value>
 			<value level="2">63</value>
@@ -4400,13 +3236,9 @@
 			<value level="2">58</value>
 		</mpConsume>
 		<nextAction>ATTACK</nextAction>
-		<operateType>A1</operateType>
 		<reuseDelay>3000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
-			<effect name="PhysicalAttack">
+			<effect name="PhysicalDamage">
 				<power>
 					<value level="1">1200</value>
 					<value level="2">1406</value>
@@ -4417,11 +3249,13 @@
 	</skill>
 	<skill id="588" toLevel="2" name="Curse of Darkness">
 		<!-- Casts a powerful curse on your enemy. -->
-		<icon>icon.skill_transform_debuff</icon>
+		<operateType>A2</operateType>
+		<targetType>ENEMY</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>15</abnormalTime>
 		<abnormalType>SPEED_DOWN</abnormalType>
 		<activateRate>80</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>40</castRange>
 		<effectPoint>-100</effectPoint>
@@ -4429,6 +3263,7 @@
 		<hitTime>1200</hitTime>
 		<isDebuff>true</isDebuff>
 		<lvlBonusRate>30</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">59</value>
 			<value level="2">63</value>
@@ -4437,11 +3272,7 @@
 			<value level="1">54</value>
 			<value level="2">58</value>
 		</mpConsume>
-		<operateType>A2</operateType>
 		<reuseDelay>11000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -4454,10 +3285,13 @@
 	</skill>
 	<skill id="589" toLevel="2" name="Darkness Energy Drain">
 		<!-- Absorbs energy from corpses to recover HP. -->
-		<icon>icon.skill_transform_etc</icon>
+		<operateType>A1</operateType>
+		<targetType>NPC_BODY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>20</castRange>
 		<effectRange>400</effectRange>
 		<hitTime>1500</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">59</value>
 			<value level="2">63</value>
@@ -4466,11 +3300,7 @@
 			<value level="1">54</value>
 			<value level="2">58</value>
 		</mpConsume>
-		<operateType>A1</operateType>
 		<reuseDelay>8000</reuseDelay>
-		<magicCriticalRate>5</magicCriticalRate>
-		<targetType>NPC_BODY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<conditions>
 			<condition name="ConsumeBody" />
 		</conditions>
@@ -4485,11 +3315,10 @@
 		</effects>
 	</skill>
 	<skill id="590" toLevel="1" name="Residence Body">
-		<!-- The Max HP of clan members in residence increases by 222. -->
-		<icon>icon.skill0370</icon>
-		<magicLevel>1</magicLevel>
+		<!-- The Max HP of clan members in residence +222. -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="MaxHp">
 				<amount>222</amount>
@@ -4498,11 +3327,10 @@
 		</effects>
 	</skill>
 	<skill id="591" toLevel="1" name="Residence Spirit">
-		<!-- The Max CP of clan members in residence increases by 444. -->
-		<icon>icon.skill0371</icon>
-		<magicLevel>1</magicLevel>
+		<!-- The Max CP of clan members in residence +444. -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="MaxCp">
 				<amount>444</amount>
@@ -4511,11 +3339,10 @@
 		</effects>
 	</skill>
 	<skill id="592" toLevel="1" name="Residence Soul">
-		<!-- The Max MP of clan members in residence increases by 168. -->
-		<icon>icon.skill0372</icon>
-		<magicLevel>1</magicLevel>
+		<!-- The Max MP of clan members in residence +168. -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="MaxMp">
 				<amount>168</amount>
@@ -4524,11 +3351,10 @@
 		</effects>
 	</skill>
 	<skill id="593" toLevel="1" name="Residence Health">
-		<!-- The HP Recovery Bonus of clan members in residence increases by 1.09. -->
-		<icon>icon.skill0373</icon>
-		<magicLevel>1</magicLevel>
+		<!-- HP recovery bonus of clan members in residence +1.09. -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="HpRegen">
 				<amount>1.09</amount>
@@ -4537,11 +3363,10 @@
 		</effects>
 	</skill>
 	<skill id="594" toLevel="1" name="Residence Moral">
-		<!-- CP recovery bonus of clan members in residence increases by 1.09. -->
-		<icon>icon.skill0374</icon>
-		<magicLevel>1</magicLevel>
+		<!-- CP recovery bonus of clan members in residence +1.09. -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="CpRegen">
 				<amount>1.09</amount>
@@ -4550,11 +3375,10 @@
 		</effects>
 	</skill>
 	<skill id="595" toLevel="1" name="Residence Clarity">
-		<!-- The MP Recovery Bonus of clan members in residence increases by 0.47. -->
-		<icon>icon.skill0375</icon>
-		<magicLevel>1</magicLevel>
+		<!-- MP recovery bonus of clan members in residence +0.47. -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="MpRegen">
 				<amount>0.47</amount>
@@ -4563,24 +3387,22 @@
 		</effects>
 	</skill>
 	<skill id="596" toLevel="1" name="Residence Might">
-		<!-- P. Atk. of clan members in residence increases by 34.6. -->
-		<icon>icon.skill0376</icon>
-		<magicLevel>1</magicLevel>
+		<!-- P. Atk. of clan members in residence +34.6. -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>1</magicLevel>
 		<effects>
-			<effect name="PAtk">
+			<effect name="PhysicalAttack">
 				<amount>34.6</amount>
 				<mode>DIFF</mode>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="597" toLevel="1" name="Residence Shield">
-		<!-- P. Def. of clan members in residence increases by 54.7. -->
-		<icon>icon.skill0377</icon>
-		<magicLevel>1</magicLevel>
+		<!-- P. Def. of clan members in residence +54.7. -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="PhysicalDefence">
 				<amount>54.7</amount>
@@ -4589,24 +3411,22 @@
 		</effects>
 	</skill>
 	<skill id="598" toLevel="1" name="Residence Empower">
-		<!-- M. Atk. of clan members in residence increases by 40.4. -->
-		<icon>icon.skill0378</icon>
-		<magicLevel>1</magicLevel>
+		<!-- M. Atk. of clan members in residence +40.4. -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>1</magicLevel>
 		<effects>
-			<effect name="MAtk">
+			<effect name="MagicalAttack">
 				<amount>40.4</amount>
 				<mode>DIFF</mode>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="599" toLevel="1" name="Residence Magic Barrier">
-		<!-- The M. Def. of clan members in residence increases by 44. -->
-		<icon>icon.skill0379</icon>
-		<magicLevel>1</magicLevel>
+		<!-- The M. Def. of clan members in residence +44. -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="MagicalDefence">
 				<amount>44</amount>

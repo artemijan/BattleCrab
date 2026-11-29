@@ -12,8 +12,8 @@
 //! `Player.useMagic` resolves the target *first*, then calls
 //! `skill.checkCondition(caster, target)`, which:
 //!
-//! 1. lets a fake player, or a GM with `PlayerCondOverride.SKILL_CONDITIONS`,
-//!    through unconditionally;
+//! 1. lets a fake player, or a GM (unless `GMSkillRestriction`), through
+//!    unconditionally;
 //! 2. refuses a **bad** skill cast while mounted, unless the skill is on
 //!    `MountEnabledSkillList`;
 //! 3. evaluates `GENERAL` then `TARGET`, stopping at the first failure;
@@ -57,12 +57,33 @@ const MOUNT_WYVERN: u8 = 2;
 /// `None` means the generic message is the only one — Java's silent handlers.
 pub(crate) struct Refusal(pub Option<RefusalLine>);
 
-/// Most handlers send a `SystemMessageId`; a couple use Java's plain
-/// `player.sendMessage`, which is a `S1_TEXT` system message carrying a literal
-/// string.
+/// The handlers send a `SystemMessageId`.
 pub(crate) enum RefusalLine {
     Sm(i16),
-    Text(&'static str),
+    /// A message naming the skill.
+    SmSkillName(i16),
+    /// Several lines, in order (`CanTakeFort` can send two).
+    Lines(Vec<RefusalLine>),
+}
+
+fn send_refusal_line(world: &World, client_id: u32, skill: &skill::Skill, line: &RefusalLine) {
+    match line {
+        RefusalLine::Sm(sm) => helpers::send_sm_bare_to_client(world, client_id, *sm),
+        RefusalLine::SmSkillName(sm) => helpers::send_sm_to_client(
+            world,
+            client_id,
+            *sm,
+            &[server_packets::SmParam::SkillName {
+                id: skill.id,
+                level: skill.level,
+            }],
+        ),
+        RefusalLine::Lines(lines) => {
+            for l in lines {
+                send_refusal_line(world, client_id, skill, l);
+            }
+        }
+    }
 }
 
 /// Java `Skill.checkCondition(caster, target)`: GENERAL then TARGET, first
@@ -76,23 +97,18 @@ pub(crate) fn check_cast(
     skill: &skill::Skill,
     target_oid: i32,
 ) -> Result<(), Refusal> {
-    // Java: `creature.canOverrideCond(SKILL_CONDITIONS) && !Config.GM_SKILL_RESTRICTION`.
+    // Java: `creature.isFakePlayer() || (creature.isGM() &&
+    // !Config.GM_SKILL_RESTRICTION)`.
     //
-    // **Both halves of this used to be wrong.** The port read "is this an
-    // access-level GM" instead of the override — there was no override grid at
-    // load — and the comment justifying it stated `GM_SKILL_RESTRICTION` was
-    // off in this dist's `General.ini`. It is **True**, which is precisely the
-    // value that *stops* the override exempting anyone, so every GM here
-    // skipped every skill condition on a server configured to allow none of
-    // that.
-    //
-    // The override is now real (`Player.restore` seeds a GM with the whole
-    // exception mask), so this reads the thing Java reads, and `//set_exception 2`
-    // turns it off for one GM without touching the config.
+    // `GM_SKILL_RESTRICTION` is **True** in this dist's `General.ini`, which is
+    // precisely the value that *stops* a GM being exempt.
+    if crate::game_loop::npc::fake_player::is_fake_player(world, caster_oid) {
+        return Ok(());
+    }
     if world
         .objects
         .get_component::<Player>(&caster_oid)
-        .is_some_and(|p| p.can_override_cond(crate::game_loop::admin::SKILL_CONDITIONS_ORDINAL))
+        .is_some_and(|p| p.is_gm(&world.data))
         && !world.cfg.general.gm_skill_restriction
     {
         return Ok(());
@@ -117,6 +133,15 @@ pub(crate) fn check_cast(
         eval(world, caster_oid, skill, target_oid, cond)?;
     }
     Ok(())
+}
+
+/// `checkConditions(SkillConditionScope.GENERAL, creature, creature)`: the
+/// skill's general conditions, with the creature as its own target.
+pub(crate) fn general_conditions_hold(world: &World, oid: i32, skill: &skill::Skill) -> bool {
+    skill
+        .conditions
+        .iter()
+        .all(|c| eval(world, oid, skill, oid, c).is_ok())
 }
 
 /// `checkConditions(PASSIVE, …)` — whether a passive skill's stat modifiers
@@ -172,10 +197,6 @@ pub(crate) fn passive_stat_gate(
 
 /// Send the refusal Java sends: the condition's own message (if any), then the
 /// generic one, then `ActionFailed`.
-///
-/// The generic message is suppressed when the caster aimed a **bad** skill at
-/// themselves — Java's `!((creature == object) && isBad())` guard, which exists
-/// so the AoE-on-self resolution of an offensive skill doesn't spam the caster.
 pub(crate) fn send_refusal(
     world: &World,
     client_id: u32,
@@ -184,15 +205,28 @@ pub(crate) fn send_refusal(
     target_oid: i32,
     refusal: &Refusal,
 ) {
-    match &refusal.0 {
-        Some(RefusalLine::Sm(sm)) => helpers::send_sm_bare_to_client(world, client_id, *sm),
-        Some(RefusalLine::Text(text)) => helpers::send_sm_to_client(
-            world,
-            client_id,
-            sm_ids::S1_TEXT,
-            &[server_packets::SmParam::Text((*text).into())],
-        ),
-        None => {}
+    send_refusal_lines(world, client_id, caster_oid, skill, target_oid, refusal);
+    helpers::send_action_failed(world, client_id);
+}
+
+/// What `Skill.checkCondition` itself sends on a refusal: the condition's own
+/// message (if any), then the generic one. `ActionFailed` is the casting
+/// path's addition, so a trigger cast (`SkillCaster.triggerCast`) sends only
+/// this.
+///
+/// The generic message is suppressed when the caster aimed a **bad** skill at
+/// themselves — Java's `!((creature == object) && isBad())` guard, which exists
+/// so the AoE-on-self resolution of an offensive skill doesn't spam the caster.
+pub(crate) fn send_refusal_lines(
+    world: &World,
+    client_id: u32,
+    caster_oid: i32,
+    skill: &skill::Skill,
+    target_oid: i32,
+    refusal: &Refusal,
+) {
+    if let Some(line) = &refusal.0 {
+        send_refusal_line(world, client_id, skill, line);
     }
     if !(caster_oid == target_oid && skill.is_bad()) {
         helpers::send_sm_to_client(
@@ -205,7 +239,6 @@ pub(crate) fn send_refusal(
             }],
         );
     }
-    helpers::send_action_failed(world, client_id);
 }
 
 /// Evaluate one condition on its own — the dispatcher's per-condition step,
@@ -273,6 +306,16 @@ fn eval(
         skill::condition::SkillCondition::EnergySaved { amount } => {
             ok(charges(world, caster) >= *amount)
         }
+        skill::condition::SkillCondition::SoulSaved { kind, amount } => {
+            ok(is_player(world, caster)
+                && crate::game_loop::skills::effects::souls::charged_souls(world, caster, *kind)
+                    >= *amount)
+        }
+        // Java's `isPlayable() && asPlayer().getChargedSouls(type) < MAX_SOULS`;
+        // a summon's `asPlayer()` is null there, so only a player can pass.
+        skill::condition::SkillCondition::SoulMax { kind } => ok(is_player(world, caster)
+            && crate::game_loop::skills::effects::souls::charged_souls(world, caster, *kind)
+                < crate::game_loop::skills::effects::souls::max_souls(world, caster)),
         // The inverse, and the one with its own message: refuse *at* the cap.
         skill::condition::SkillCondition::EnergyMax { amount } => {
             if charges(world, caster) >= *amount {
@@ -324,7 +367,9 @@ fn eval(
                 .and_then(|oid| helpers::level_of(world, oid))
                 .is_some_and(|lvl| lvl >= *min && lvl <= *max))
         }
-        skill::condition::SkillCondition::CanTransform => can_transform(world, caster),
+        skill::condition::SkillCondition::CanTransform { transform_id } => {
+            can_transform(world, caster, *transform_id)
+        }
         skill::condition::SkillCondition::CanSummon => ok(can_summon(world, caster)),
         skill::condition::SkillCondition::CanSummonPet => can_summon_pet(world, caster),
         // `caster.isPlayer() && !isSubClassActive()`.
@@ -353,6 +398,11 @@ fn eval(
         skill::condition::SkillCondition::CanSummonCubic => {
             ok(!helpers::is_dead(world, caster) && can_summon(world, caster))
         }
+        skill::condition::SkillCondition::OpSweeper => op_sweeper(world, caster, target),
+        skill::condition::SkillCondition::NeedAgathion => ok(world
+            .objects
+            .get_component::<crate::model::Player>(&caster)
+            .is_some_and(|p| p.agathion_id != 0)),
         skill::condition::SkillCondition::CanSummonSiegeGolem
         | skill::condition::SkillCondition::BuildCamp => ok(siege_deployable(world, caster)),
         // ---- the narrow ones (PLAN_G34: the off-chronicle tail) -----------
@@ -425,7 +475,7 @@ fn eval(
             ok(can_blink(world, caster, *angle, *range))
         }
         skill::condition::SkillCondition::NotOlympiad => {
-            ok(is_player(world, caster) && !world.olympiad.is_in_competition(caster))
+            ok(is_player(world, caster) && !crate::game_loop::olympiad::in_match(world, caster))
         }
         skill::condition::SkillCondition::NotCursed => {
             ok(helpers::player(world, caster).is_some_and(|p| p.cursed_weapon_equipped_id == 0))
@@ -465,6 +515,10 @@ fn eval(
         skill::condition::SkillCondition::HaveSummon => {
             ok(crate::game_loop::servitor::servitor_of(world, caster).is_some())
         }
+        // `caster.isPlayer() && getRecallCreature() != null`.
+        skill::condition::SkillCondition::HasRecallCreature => {
+            ok(crate::game_loop::servitor::recall_creature(world, caster).is_some())
+        }
         skill::condition::SkillCondition::NeedSummonOrPet { npc_ids } => {
             ok(crate::game_loop::servitor::pet_of(world, caster)
                 .into_iter()
@@ -495,6 +549,54 @@ fn eval(
                     e.skill_id == *skill_id && (*skill_level <= 0 || e.skill_level >= *skill_level)
                 })
             })),
+        skill::condition::SkillCondition::NotAffectedBySkill {
+            skill_id,
+            skill_level,
+        } => ok(not_affected_by_skill(
+            world,
+            caster,
+            *skill_id,
+            *skill_level,
+        )),
+        // `(target == null) || !target.isCreature()` refuses.
+        skill::condition::SkillCondition::TargetNotAffectedBySkill {
+            skill_id,
+            skill_level,
+        } => ok(crate::game_loop::npc::is_creature(world, target)
+            && not_affected_by_skill(world, target, *skill_id, *skill_level)),
+        // `caster.asPlayer()` — a non-player caster has no pools and fails.
+        skill::condition::SkillCondition::ClassPoints { pool, amount, less } => {
+            use skill::condition::PointPool;
+            if !is_player(world, caster) {
+                return ok(false);
+            }
+            let p = crate::game_loop::character::class_points::points(world, caster);
+            let have = match pool {
+                PointPool::Death => p.death,
+                PointPool::Assassination => p.assassination,
+                PointPool::Beast => p.beast,
+                PointPool::Light => p.light,
+                PointPool::Wolf => p.wolf,
+            };
+            ok(if *less {
+                have <= *amount
+            } else {
+                have >= *amount
+            })
+        }
+        skill::condition::SkillCondition::HasVitalityPoints { amount } => {
+            ok(is_player(world, caster)
+                && crate::game_loop::character::vitality::vitality_points(world, caster) >= *amount)
+        }
+        skill::condition::SkillCondition::NotFeared => ok(world
+            .objects
+            .has_component::<components::stats::Vitals>(&target)
+            && flags_of(world, target) & skill::effect_flag::FEAR == 0),
+        skill::condition::SkillCondition::InZone { zone_id } => ok(world
+            .data
+            .zone_data
+            .by_id(*zone_id)
+            .is_some_and(|z| helpers::in_zone(world, caster, z))),
         skill::condition::SkillCondition::CheckCrtEffect => {
             ok(crate::game_loop::npc::npc_template(world, target).is_some_and(|t| t.ex_crt_effect))
         }
@@ -536,6 +638,9 @@ fn eval(
                 <= crate::model::MAX_VITALITY_POINTS),
         skill::condition::SkillCondition::PossessHolything => {
             possess_holything(world, caster, skill, target)
+        }
+        skill::condition::SkillCondition::CanTakeFort => {
+            crate::game_loop::siege::fort_capture::can_take_fort(world, caster, target)
         }
         skill::condition::SkillCondition::CallPc => call_pc(world, caster),
         skill::condition::SkillCondition::CanUntransform => can_untransform(world, caster),
@@ -601,7 +706,9 @@ fn eval(
             }))
         }
         skill::condition::SkillCondition::Companion { kind } => ok(match kind {
-            skill::condition::CompanionKind::Pet => is_pet(world, target),
+            skill::condition::CompanionKind::Pet => {
+                crate::game_loop::servitor::is_pet(world, target)
+            }
             // `caster.getServitor(target.getObjectId()) != null` — *my*
             // servitor, not merely any summon.
             skill::condition::CompanionKind::MySummon => {
@@ -676,13 +783,6 @@ fn is_npc(world: &World, object_id: i32) -> bool {
     world
         .objects
         .has_component::<crate::model::npc::Npc>(&object_id)
-}
-
-/// `WorldObject.isPet()` — a collar pet, as opposed to a summoner's servitor.
-fn is_pet(world: &World, object_id: i32) -> bool {
-    world
-        .objects
-        .has_component::<components::summons::PetOf>(&object_id)
 }
 
 // ---------------------------------------------------------------------------
@@ -774,7 +874,7 @@ fn vital_percent(world: &World, object_id: i32, vital: skill::Vital) -> Option<i
 
 /// `Creature.getRace()`: the NPC template's race for a monster, the character
 /// race for a player.
-fn race_of(world: &World, object_id: i32) -> Option<crate::enums::Race> {
+pub(crate) fn race_of(world: &World, object_id: i32) -> Option<crate::enums::Race> {
     if object_id == 0 {
         return None;
     }
@@ -873,13 +973,35 @@ fn is_clan_leader(world: &World, p: &Player) -> bool {
 /// `CanTransformSkillCondition`, in Java's own order. Each leg has its own
 /// message; the generic refusal follows it, which is the behaviour change from
 /// the inline block this replaces (that one sent only the specific message).
-fn can_transform(world: &World, caster: i32) -> Result<(), Refusal> {
+fn can_transform(world: &World, caster: i32, transform_id: i32) -> Result<(), Refusal> {
     let Some(p) = helpers::player(world, caster) else {
         return Err(Refusal(None));
     };
     // `isAlikeDead() || isCursedWeaponEquipped()` — silent.
     if helpers::is_dead(world, caster) || p.cursed_weapon_equipped_id != 0 {
         return Err(Refusal(None));
+    }
+    // The `transformId` template's own legs (an unknown id is Java's `null`).
+    if let Some(tf) = (transform_id > 0)
+        .then(|| world.data.transforms.get(transform_id))
+        .flatten()
+    {
+        let x = crate::game_loop::space::position::maybe_position(world, caster).map_or(0, |p| p.x);
+        if tf.flying && x > crate::game_loop::admin::transforms::GRACIA_MAX_X {
+            return Err(Refusal(Some(RefusalLine::Sm(
+                sm_ids::YOU_CANNOT_TRANSFORM_IN_THIS_LOCATION,
+            ))));
+        }
+        if tf.riding
+            && world
+                .data
+                .categories
+                .contains("VANGUARD_ALL_CLASS", p.class_id)
+        {
+            return Err(Refusal(Some(RefusalLine::Sm(
+                sm_ids::YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_GUARDIAN,
+            ))));
+        }
     }
     if p.sitting {
         return Err(Refusal(Some(RefusalLine::Sm(
@@ -897,28 +1019,17 @@ fn can_transform(world: &World, caster: i32) -> Result<(), Refusal> {
         .is_some_and(|s| s.swimming)
     {
         return Err(Refusal(Some(RefusalLine::Sm(
-            sm_ids::YOU_CANNOT_POLYMORPH_INTO_THE_DESIRED_FORM_IN_WATER,
+            sm_ids::YOU_CANNOT_TRANSFORM_WHILE_IN_THE_WATER,
         ))));
     }
     if p.is_mounted() {
         return Err(Refusal(Some(RefusalLine::Sm(
-            sm_ids::YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_PET,
+            sm_ids::YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_GUARDIAN,
         ))));
     }
-    // **Deliberate deviation, carried over from the inline block this replaces.**
-    // Java has *two* transform gates: `ConditionPlayerCanTransform` (the
-    // `DocumentBase` item-condition system) ends with this
-    // registered-on-an-event leg, while `CanTransformSkillCondition` — the one
-    // a `<skill><conditions>` block actually resolves to — does not. Java would
-    // therefore let a TvT entrant transform via a skill. The port keeps the
-    // stricter leg on the skill path too rather than silently opening it up;
-    // the divergence is here, in one place, instead of implied by a merged
-    // block. Java's own text line, not a SystemMessageId.
-    if world.events.tvt.player_list.contains(&caster) {
-        return Err(Refusal(Some(RefusalLine::Text(
-            "You cannot transform while registered on an event.",
-        ))));
-    }
+    // Java's `CanTransformSkillCondition` stops here: the
+    // registered-on-an-event leg belongs to `ConditionPlayerCanTransform`
+    // (item conditions) alone.
     Ok(())
 }
 
@@ -952,6 +1063,75 @@ fn can_transform(world: &World, caster: i32) -> Result<(), Refusal> {
 /// `isTeleportProtected()` is narrowed away rather than dropped:
 /// `PlayerTeleportProtection` is **0** on this dist, so that window never arms.
 /// `isInAirShip()` has no Interlude analogue.
+/// `getBuffInfoBySkillId(skill_id)` → none, or below `skill_level` when that
+/// is positive — `OpNotAffectedBySkill` on the caster,
+/// `TargetNotAffectedBySkill` on the target.
+fn not_affected_by_skill(world: &World, oid: i32, skill_id: i32, skill_level: i32) -> bool {
+    world
+        .objects
+        .get_component::<components::skills::Buffs>(&oid)
+        .and_then(|b| b.0.iter().find(|e| e.skill_id == skill_id))
+        .is_none_or(|e| skill_level > 0 && e.skill_level < skill_level)
+}
+
+/// `OpSweeperSkillCondition.canUse`. Java walks `getTargetsAffected`; the one
+/// carrier (Sweeper 42) is `SINGLE`, so that is the cast target. A live or
+/// non-monster target leaves the answer false with no line of its own. On a
+/// spoiled corpse every check sends its own line as it fails — no priority
+/// rights, too old (`isOldCorpse` against
+/// `CorpseConsumeSkillAllowedTimeBeforeDecay`), then YOUR_INVENTORY_IS_FULL
+/// and the skill's weight line; an unspoiled corpse sends "the target is not
+/// spoiled".
+fn op_sweeper(world: &World, caster: i32, target: i32) -> Result<(), Refusal> {
+    use crate::model::npc::Npc;
+    let refuse = |lines: Vec<RefusalLine>| Err(Refusal(Some(RefusalLine::Lines(lines))));
+    if !is_player(world, caster) {
+        return Err(Refusal(None));
+    }
+    let Some(npc) = world.objects.get_component::<Npc>(&target) else {
+        return Err(Refusal(None));
+    };
+    let attackable =
+        crate::game_loop::npc::npc_template(world, target).is_some_and(|t| t.is_attackable_class());
+    if !attackable || !helpers::is_dead(world, target) {
+        return Err(Refusal(None));
+    }
+    if npc.spoiler_object_id == 0 {
+        return refuse(vec![RefusalLine::Sm(
+            sm_ids::SWEEPER_FAILED_TARGET_NOT_SPOILED,
+        )]);
+    }
+    if !crate::game_loop::skills::effects::is_spoil_owner(world, caster, npc.spoiler_object_id) {
+        return refuse(vec![RefusalLine::Sm(
+            sm_ids::THERE_ARE_NO_PRIORITY_RIGHTS_ON_A_SWEEPER,
+        )]);
+    }
+    // `DecayTaskManager.getRemainingTime` answers `Long.MAX_VALUE` for a
+    // creature with no decay pending (`decay_at_tick == 0` here), which is
+    // never "old".
+    let ticks_left = match npc.decay_at_tick {
+        0 => u64::MAX,
+        at => at.saturating_sub(world.tick),
+    };
+    let min_ticks =
+        crate::scheduler::ms_to_ticks(world.cfg.npc.corpse_consume_skill_allowed_time_before_decay);
+    if ticks_left < min_ticks {
+        return refuse(vec![RefusalLine::Sm(
+            sm_ids::THE_CORPSE_IS_TOO_OLD_THE_SKILL_CANNOT_BE_USED,
+        )]);
+    }
+    let loot = npc.sweep_items.clone().unwrap_or_default();
+    if !crate::game_loop::skills::effects::sweep_fits(world, caster, &loot) {
+        return refuse(vec![
+            RefusalLine::Sm(sm_ids::YOUR_INVENTORY_IS_FULL),
+            RefusalLine::Sm(
+                sm_ids::WEIGHT_AND_VOLUME_LIMIT_HAVE_BEEN_EXCEEDED_THAT_SKILL_IS_CURRENTLY_UNAVAILABLE,
+            ),
+        ]);
+    }
+    Ok(())
+}
+
 fn can_summon(world: &World, caster: i32) -> bool {
     if crate::game_loop::combat::spawn_protection::is_protected(world, caster) {
         return false;
@@ -963,6 +1143,8 @@ fn can_summon(world: &World, caster: i32) -> bool {
                 .objects
                 .has_component::<components::player::OlympiadObserver>(&caster)
     })
+        // Essence: no summoning while a guardian is out.
+        && crate::game_loop::skills::guardian::guardians_of(world, caster).is_empty()
 }
 
 /// `CanSummonSiegeGolemSkillCondition` / `BuildCampSkillCondition` — the same
@@ -979,12 +1161,12 @@ fn siege_deployable(world: &World, caster: i32) -> bool {
     // for the residence the caster stands in, then requires that residence's
     // siege to be running with the caster's clan on the **attacker** side.
     // Here the standing-in-a-residence half is the `SiegeZone` the caster is
-    // inside, which carries the `castle_id` the siege is keyed by. Forts have
-    // no port, so only the castle leg exists.
+    // inside, which carries the `castle_id` the siege is keyed by; the
+    // fortress's is its own battlefield, and its attackers are its list.
     let Some(pos) = maybe_position(world, caster) else {
         return false;
     };
-    world
+    let in_castle_siege = world
         .data
         .zone_data
         .zones_at(pos.x, pos.y, pos.z)
@@ -997,7 +1179,13 @@ fn siege_deployable(world: &World, caster: i32) -> bool {
                             && c.kind == crate::model::siege::SiegeClanType::Attacker
                     })
             })
-        })
+        });
+    in_castle_siege
+        || (crate::game_loop::siege::orc_fortress::in_active_zone(world, pos.x, pos.y, pos.z)
+            && world
+                .orc_fortress
+                .as_ref()
+                .is_some_and(|f| f.attackers.contains(&p.clan_id)))
 }
 
 /// `isInsideZone(ZoneId.SIEGE)` — the flag a siege zone hands out only while
@@ -1195,12 +1383,7 @@ fn call_pc(world: &World, caster: i32) -> Result<(), Refusal> {
     let Some(p) = helpers::player(world, caster) else {
         return Err(Refusal(None));
     };
-    if world
-        .olympiad
-        .matches
-        .iter()
-        .any(|m| m.player_a == caster || m.player_b == caster)
-    {
+    if crate::game_loop::olympiad::in_match(world, caster) {
         return Err(Refusal(Some(RefusalLine::Sm(
             sm_ids::A_USER_PARTICIPATING_IN_THE_OLYMPIAD_CANNOT_USE_SUMMONING_OR_TELEPORTING,
         ))));
@@ -1214,13 +1397,9 @@ fn call_pc(world: &World, caster: i32) -> Result<(), Refusal> {
     // `isInsideZone(NO_SUMMON_FRIEND) || isInsideZone(JAIL) || isFlyingMounted()`
     // — plus the jail *punishment* state, which the port tracks separately from
     // the zone and which Java reaches through `PunishmentAffect` instead.
-    let in_blocked_zone = maybe_position(world, caster).is_some_and(|pos| {
-        world
-            .data
-            .zone_data
-            .in_no_summon_friend_zone(pos.x, pos.y, pos.z)
-            || world.data.zone_data.in_jail_zone(pos.x, pos.y, pos.z)
-    });
+    let in_blocked_zone = crate::game_loop::space::zones::in_no_summon_friend_zone(world, caster)
+        || maybe_position(world, caster)
+            .is_some_and(|pos| world.data.zone_data.in_jail_zone(pos.x, pos.y, pos.z));
     if p.jailed || in_blocked_zone {
         return Err(Refusal(Some(RefusalLine::Sm(
             sm_ids::YOU_CANNOT_USE_SUMMONING_OR_TELEPORTING_IN_THIS_AREA,

@@ -116,3 +116,90 @@ pub fn l2_friend_say(sender: &str, receiver: &str, message: &str) -> Vec<u8> {
     w.write_string(message);
     w.into_bytes()
 }
+
+/// `serverpackets/friend/FriendList` (0x58): `RequestExFriendListExtended`'s
+/// roster — like `L2FriendList` but class before level and no trailer.
+pub fn friend_list(entries: &[FriendEntry]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::FRIEND_LIST);
+    w.write_i32(entries.len() as i32);
+    for e in entries {
+        w.write_i32(e.char_id);
+        w.write_string(&e.name);
+        w.write_i32(e.online as i32);
+        w.write_i32(if e.online { e.char_id } else { 0 });
+        w.write_i32(e.class_id);
+        w.write_i32(e.level);
+    }
+    w.into_bytes()
+}
+
+/// `ExShowContactList` (0xFE:0xD7): the names.
+pub fn ex_show_contact_list(names: &[String]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_SHOW_POST_FRIEND);
+    w.write_i32(names.len() as i32);
+    for n in names {
+        w.write_string(n);
+    }
+    w.into_bytes()
+}
+
+/// `ExConfirmAddingContact` (0xFE:0xD5, Java's `EX_AGITAUCTION_CMD` id):
+/// the name and whether it was added.
+pub fn ex_confirm_adding_contact(name: &str, added: bool) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_AGITAUCTION_CMD);
+    w.write_string(name);
+    w.write_i32(added as i32);
+    w.into_bytes()
+}
+
+/// `ExFriendDetailInfo`'s fields.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct FriendDetail {
+    pub owner_id: i32,
+    pub name: String,
+    pub online: bool,
+    pub friend_id: i32,
+    pub level: i32,
+    pub class_id: i32,
+    pub clan_id: i32,
+    pub clan_crest_id: i32,
+    pub clan_name: String,
+    pub ally_id: i32,
+    pub ally_crest_id: i32,
+    pub ally_name: String,
+    /// `createDate`'s month (1–12) and day.
+    pub created: (u8, u8),
+    /// The last access: -1 on the friend card, `_lastAccessDelay` on the
+    /// block card.
+    pub last_access: i32,
+    pub memo: String,
+}
+
+/// `ExFriendDetailInfo` (0xFE:0xEF).
+pub fn ex_friend_detail_info(d: &FriendDetail) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_FRIEND_DETAIL_INFO);
+    w.write_i32(d.owner_id);
+    w.write_string(&d.name);
+    w.write_i32(d.online as i32);
+    w.write_i32(d.friend_id);
+    w.write_i16(d.level as i16);
+    w.write_i16(d.class_id as i16);
+    w.write_i32(d.clan_id);
+    w.write_i32(d.clan_crest_id);
+    w.write_string(&d.clan_name);
+    w.write_i32(d.ally_id);
+    w.write_i32(d.ally_crest_id);
+    w.write_string(&d.ally_name);
+    w.write_u8(d.created.0);
+    w.write_u8(d.created.1);
+    w.write_i32(d.last_access);
+    w.write_string(&d.memo);
+    w.into_bytes()
+}

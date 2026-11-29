@@ -1,9 +1,8 @@
 //! `data/ItemAuctions.xml` — the item-auction auctioneer instances (G30.5, Java
 //! `ItemAuctionManager.parseDocument` + `ItemAuctionInstance`'s XML constructor).
 //! Each `<instance>` is one auctioneer NPC with a schedule and a rotating list
-//! of `<item>`s to auction. This dist ships the file with every instance
-//! commented out, so it loads empty; the engine exists so an operator can add
-//! auctions (`AltItemAuctionEnabled` is already `True`).
+//! of `<item>`s to auction. Essence's file ships none; the parse is pinned
+//! on synthetic instances.
 
 use crate::data::xml;
 use crate::data::xml::attr_i32_trimmed as attr_i32;
@@ -176,11 +175,11 @@ fn parse_item(e: &BytesStart) -> Option<AuctionItem> {
 mod tests {
     use super::*;
 
-    /// The dist ships every instance commented out → nothing loads.
+    /// Essence's `ItemAuctions.xml` is documentation only: no auctioneer.
     #[test]
-    fn dist_file_is_empty() {
+    fn dist_ships_no_auctioneer() {
         let data = ItemAuctionData::load_from(crate::data::DIST_GAME);
-        assert!(data.is_empty(), "ItemAuctions.xml ships with no instances");
+        assert_eq!(data.len(), 0);
     }
 
     #[test]

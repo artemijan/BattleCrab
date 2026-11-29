@@ -12,6 +12,8 @@ use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
 use crate::game_loop::npc::{cast, npc_template, set_npc_title};
+use crate::game_loop::servitor;
+use crate::model::skill::effects::SummonNpcOptions;
 use crate::scheduler::ms_to_ticks;
 
 /// The `SummonNpc` effect's `EffectPoint` branch: spawn the totem at the
@@ -20,6 +22,7 @@ use crate::scheduler::ms_to_ticks;
 ///
 /// Java also `setInvul(true)`; the port's totems are unattackable already
 /// (`EffectPoint` is not a monster type), so no invul flag is modeled.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn spawn_effect_point(
     world: &mut World,
     owner_oid: i32,
@@ -28,6 +31,7 @@ pub(crate) fn spawn_effect_point(
     y: i32,
     z: i32,
     effect_despawn_ms: i32,
+    options: &SummonNpcOptions,
 ) {
     let Some(npc_oid) = crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, 0) else {
         return;
@@ -44,6 +48,8 @@ pub(crate) fn spawn_effect_point(
     if let Some(name) = owner_name {
         set_npc_title(world, npc_oid, name);
     }
+    arm_skill_pulse(world, npc_oid, options);
+    servitor::set_recall_creature(world, owner_oid, Some(npc_oid));
 
     let Some(template) = world.data.npc_data.get(npc_id) else {
         return;
@@ -68,6 +74,12 @@ pub(crate) fn spawn_effect_point(
         effect_despawn_ms
     };
     if despawn_ms > 0 {
+        // The same timer takes the owner's recall creature away, whatever it
+        // is by then.
+        world.scheduler.schedule(
+            world.tick + ms_to_ticks(despawn_ms),
+            ScheduledTask::ClearRecallCreature { owner_oid },
+        );
         world.scheduler.schedule(
             world.tick + ms_to_ticks(despawn_ms),
             ScheduledTask::EffectPointDespawn { npc_oid },
@@ -82,8 +94,8 @@ pub(crate) fn spawn_effect_point(
 /// `new Spawn(template)` at the point with the summoner's heading,
 /// `stopRespawn()`, `doSpawn()`, `player.addSummonedNpc(npc)`, name *and*
 /// title set to the template's name, then `scheduleDespawn(despawnDelay)`.
-/// (None of the carriers set `randomOffset`/`singleInstance`/`isSummonSpawn`,
-/// so those Java params have nothing to model here.)
+/// Rose Thorns and the Mother Tree also land here.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn spawn_plain_summon(
     world: &mut World,
     owner_oid: i32,
@@ -92,6 +104,7 @@ pub(crate) fn spawn_plain_summon(
     y: i32,
     z: i32,
     despawn_ms: i32,
+    options: &SummonNpcOptions,
 ) {
     let heading = world
         .objects
@@ -120,6 +133,10 @@ pub(crate) fn spawn_plain_summon(
     if let Some(name) = template_name {
         set_npc_title(world, npc_oid, name);
     }
+    arm_skill_pulse(world, npc_oid, options);
+    // Java sets the recall creature and, with a despawn delay, clears it again
+    // straight away, so only a spawn that stays becomes one.
+    servitor::set_recall_creature(world, owner_oid, (despawn_ms <= 0).then_some(npc_oid));
     if despawn_ms > 0 {
         world.scheduler.schedule(
             world.tick + ms_to_ticks(despawn_ms),
@@ -164,4 +181,152 @@ pub(crate) fn handle_effect_point_cast(world: &mut World, npc_oid: i32) {
 /// task dies with it (its next fire finds no living NPC).
 pub(crate) fn handle_effect_point_despawn(world: &mut World, npc_oid: i32) {
     crate::game_loop::npc::despawn_npc_by_oid(world, npc_oid);
+}
+
+/// `SummonNpc`'s `Servitor` branch, the Elemental Globe. Java builds a real
+/// `Servitor` and `addServitor`s it beside any other; here it is a recall-only
+/// extra servitor (see [`crate::model::components::summons::ExtraServitors`]):
+/// it carries its owner as summoner and their name as title, starts full, and
+/// becomes the owner's recall creature. Java's `setInvul(true)` is moot, since
+/// the Globe's template is unattackable and untargetable.
+pub(crate) fn spawn_recall_servitor(
+    world: &mut World,
+    owner_oid: i32,
+    npc_id: i32,
+    (x, y, z): (i32, i32, i32),
+    despawn_ms: i32,
+    options: &SummonNpcOptions,
+) {
+    let Some(npc_oid) = crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, 0) else {
+        return;
+    };
+    world
+        .objects
+        .add_components(&npc_oid, SummonerRef(owner_oid));
+    crate::game_loop::helpers::restore_hp_mp(world, npc_oid);
+    {
+        use crate::model::components::summons::ExtraServitors;
+        match world
+            .objects
+            .get_component_mut::<ExtraServitors>(&owner_oid)
+        {
+            Some(list) => list.0.push(npc_oid),
+            None => world
+                .objects
+                .add_components(&owner_oid, ExtraServitors(vec![npc_oid])),
+        }
+    }
+    servitor::set_recall_creature(world, owner_oid, Some(npc_oid));
+    let owner_name = world
+        .objects
+        .get_component::<crate::model::Player>(&owner_oid)
+        .map(|p| p.name.clone());
+    if let Some(name) = owner_name {
+        set_npc_title(world, npc_oid, name);
+    }
+    arm_skill_pulse(world, npc_oid, options);
+    if despawn_ms > 0 {
+        world.scheduler.schedule(
+            world.tick + ms_to_ticks(despawn_ms),
+            ScheduledTask::RecallServitorUnsummon { owner_oid, npc_oid },
+        );
+    }
+}
+
+/// The recall servitor's despawn timer: `setRecallCreature(null)` then
+/// `unSummon`. Like Java it clears the recall creature even when a newer
+/// Globe has replaced this one.
+pub(crate) fn handle_recall_servitor_unsummon(world: &mut World, owner_oid: i32, npc_oid: i32) {
+    servitor::set_recall_creature(world, owner_oid, None);
+    servitor::unsummon_extra_servitor(world, owner_oid, npc_oid);
+}
+
+/// Start `SummonNpc`'s `skillTask` when the effect lists skills: first run
+/// after 1 s, then every `skillDelay`.
+fn arm_skill_pulse(world: &mut World, npc_oid: i32, options: &SummonNpcOptions) {
+    if options.skills.is_empty() {
+        return;
+    }
+    world.objects.add_components(
+        &npc_oid,
+        crate::model::components::summons::SummonSkillPulse {
+            skills: options.skills.clone(),
+            delay_ms: options.skill_delay,
+        },
+    );
+    world.scheduler.schedule(
+        world.tick + ms_to_ticks(1000),
+        ScheduledTask::SummonSkillPulse { npc_oid },
+    );
+}
+
+/// One `skillTask` run: each player within 300 of the NPC gets every listed
+/// skill it lacks, or holds with less than `abnormalTime - 60` seconds left,
+/// with a `MagicSkillUse` from the NPC broadcast around that player. The
+/// series ends with the NPC; Java cancels it at the despawn delay, which is
+/// when the NPC goes too.
+pub(crate) fn handle_summon_skill_pulse(world: &mut World, npc_oid: i32) {
+    use crate::model::components::summons::SummonSkillPulse;
+    let Some(pulse) = world
+        .objects
+        .get_component::<SummonSkillPulse>(&npc_oid)
+        .cloned()
+    else {
+        return;
+    };
+    if !world
+        .objects
+        .has_component::<crate::model::npc::Npc>(&npc_oid)
+    {
+        return;
+    }
+    let Some(region) = crate::game_loop::space::position::region_cell_of(world, npc_oid) else {
+        return;
+    };
+    let players: Vec<i32> = world
+        .players_visible_from(region)
+        .filter(|&p| crate::geo::distance::within_3d(world, p, npc_oid, 300.0))
+        .collect();
+    for player in players {
+        for &(skill_id, skill_level) in &pulse.skills {
+            let Some(skill) = skill_by_id(world, skill_id, skill_level) else {
+                continue;
+            };
+            // `BuffInfo.getTime()`: the seconds left on the buff.
+            let left = world
+                .objects
+                .get_component::<crate::model::components::skills::Buffs>(&player)
+                .and_then(|b| {
+                    b.0.iter()
+                        .find(|e| e.skill_id == skill_id)
+                        .map(|e| e.expires_at_tick)
+                })
+                .map(|expires| {
+                    (expires.saturating_sub(world.tick) / crate::game_loop::time::TICKS_PER_SECOND)
+                        as i32
+                });
+            if left.is_some_and(|secs| secs >= skill.abnormal_time - 60) {
+                continue;
+            }
+            let (Some(from), Some(to)) = (
+                crate::game_loop::space::position::maybe_position(world, npc_oid),
+                crate::game_loop::space::position::maybe_position(world, player),
+            ) else {
+                continue;
+            };
+            let pkt = crate::network::server_packets::magic_skill_use_raw(
+                (npc_oid, from.x, from.y, from.z),
+                (player, to.x, to.y, to.z),
+                skill_id,
+                skill_level,
+                0,
+            );
+            crate::game_loop::net::broadcast::broadcast_including_self(world, player, &pkt);
+            crate::game_loop::skills::effects::apply_skill_effects(world, npc_oid, player, &skill);
+        }
+    }
+    world.scheduler.schedule(
+        world.tick + ms_to_ticks(pulse.delay_ms).max(1),
+        ScheduledTask::SummonSkillPulse { npc_oid },
+    );
 }

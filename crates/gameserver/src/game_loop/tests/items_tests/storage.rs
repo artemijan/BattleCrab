@@ -30,14 +30,14 @@ fn warehouse_deposit_withdraw_and_persist() {
     };
     let adena_oid = item_oid(&world, 9400, 57);
 
-    // Deposit 400.
+    // Deposit 400, paying Essence's 30-adena-per-line fee.
     let mut w = PacketWriter::new();
     w.write_u8(cop::SEND_WARE_HOUSE_DEPOSIT_LIST);
     w.write_i32(1);
     w.write_i32(adena_oid);
     w.write_i64(400);
     on_packet(&mut world, 1, w.into_bytes());
-    assert_eq!(inv_adena(&world), 600, "400 left inventory");
+    assert_eq!(inv_adena(&world), 570, "400 left inventory, 30 paid");
     assert_eq!(wh_adena(&world), 400, "400 in warehouse");
 
     // The whole persisted set carries both containers with distinct locs.
@@ -52,7 +52,7 @@ fn warehouse_deposit_withdraw_and_persist() {
         .iter()
         .find(|r| r.item_id == 57 && r.loc == "WAREHOUSE")
         .expect("wh adena row");
-    assert_eq!((inv_row.count, wh_row.count), (600, 400));
+    assert_eq!((inv_row.count, wh_row.count), (570, 400));
 
     // Withdraw 150 back.
     let wh_oid = world
@@ -72,60 +72,116 @@ fn warehouse_deposit_withdraw_and_persist() {
     w.write_i64(150);
     on_packet(&mut world, 1, w.into_bytes());
     assert_eq!(wh_adena(&world), 250, "150 withdrawn");
-    assert_eq!(inv_adena(&world), 750, "back in inventory");
+    assert_eq!(inv_adena(&world), 720, "back in inventory");
 }
 
-/// Crystallizing a D-grade item destroys it and yields its `crystal_count` of
-/// Crystal (D-grade) (1458) — but only with the Crystallize skill.
+/// Crystallizing a D-grade item: the estimate opens the window (and the
+/// flag the crystallize needs), then the item is destroyed for its
+/// enchant-aware `getCrystalCount()` of Crystal (D-grade) (1458); the cancel
+/// clears the flag. Without the Crystallize skill both refuse.
 #[test]
 fn crystallize_item_yields_crystals_when_skilled() {
+    use crate::model::components::player::InCrystallize;
     use crate::model::inventory::Inventory;
+    use crate::network::client_packets::ex_opcodes as exop;
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0000..0x4000_0100;
     // Leather Boots (40): D-grade with a crystal count.
-    let cc = world.data.item_data.get(40).unwrap().crystal_count;
-    assert!(cc > 0, "test item is crystallizable");
+    let t = world.data.item_data.get(40).unwrap();
+    let (cc, cc4) = (t.crystal_count, t.crystal_count_at(4));
+    assert!(cc > 0 && cc4 > cc, "test item is crystallizable");
 
     let mut rx = ingame_player_access(&mut world, 1, 9500, 0);
     drain(&mut rx);
     inventory::add_inventory_item(&mut world, 9500, 40, 1).expect("boots");
     let boots_oid = item_oid(&world, 9500, 40);
-    let crystallize = |oid: i32| -> Vec<u8> {
+    let body = |oid: i32| -> Vec<u8> {
         let mut w = PacketWriter::new();
-        w.write_u8(cop::REQUEST_CRYSTALLIZE_ITEM);
         w.write_i32(oid);
         w.write_i64(1);
         w.into_bytes()
     };
-
-    // No skill → refused, boots keep.
-    on_packet(&mut world, 1, crystallize(boots_oid));
-    assert_eq!(
+    let crystallize = |oid: i32| [vec![cop::REQUEST_CRYSTALLIZE_ITEM], body(oid)].concat();
+    let estimate = |oid: i32| ex_packet(exop::EX_REQUEST_CRYSTALITEM_INFO, &body(oid));
+    let boots = |world: &World| {
         world
             .objects
             .get_component::<Inventory>(&9500)
             .unwrap()
-            .count_of(40),
-        1,
-        "no skill, no crystallize"
-    );
+            .count_of(40)
+    };
 
-    // Grant Crystallize (248) level 1, then crystallize.
+    // No skill → the estimate refuses with 562.
+    on_packet(&mut world, 1, estimate(boots_oid));
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::YOU_MAY_NOT_CRYSTALLIZE_THIS_ITEM_YOUR_CRYSTALLIZATION_SKILL_LEVEL_IS_TOO_LOW
+    ));
     world
         .objects
         .get_component_mut::<SkillBook>(&9500)
         .unwrap()
         .0
         .insert(248, 1);
+
+    // No estimate yet → 1065, the boots stay.
     on_packet(&mut world, 1, crystallize(boots_oid));
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::WHILE_OPERATING_A_PRIVATE_STORE_OR_WORKSHOP_YOU_CANNOT_DISCARD_DESTROY_OR_TRADE_AN_ITEM
+    ));
+    assert_eq!(boots(&world), 1);
+
+    // The estimate at +4: one row, the crystal at 100% (100 000), cc4 of them.
+    world
+        .objects
+        .get_component_mut::<Inventory>(&9500)
+        .unwrap()
+        .set_item_enchant(boots_oid, 4);
+    on_packet(&mut world, 1, estimate(boots_oid));
+    let out = drain(&mut rx);
+    let est = out
+        .iter()
+        .find(|p| {
+            p[0] == server_packets::opcodes::EX
+                && i16::from_le_bytes([p[1], p[2]])
+                    == server_packets::opcodes::EX_RESPONSE_CRYSTALITEM_INFO
+        })
+        .expect("estimate");
+    let mut r = commons::network::PacketReader::new(&est[3..]);
+    assert_eq!(
+        (r.read_i32(), r.read_i32(), r.read_i64(), r.read_i32()),
+        (Some(1), Some(1458), Some(i64::from(cc4)), Some(100_000))
+    );
+    assert!(world.objects.has_component::<InCrystallize>(&9500));
+    // A second estimate while open is silent.
+    on_packet(&mut world, 1, estimate(boots_oid));
+    assert!(drain(&mut rx).is_empty());
+
+    // The cancel closes it.
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(exop::EX_REQUEST_CRYSTALITEM_CANCEL, &[]),
+    );
+    assert!(!world.objects.has_component::<InCrystallize>(&9500));
+
+    on_packet(&mut world, 1, estimate(boots_oid));
+    on_packet(&mut world, 1, crystallize(boots_oid));
+    let out = drain(&mut rx);
+    assert!(has_sm(
+        &out,
+        server_packets::sm_ids::YOU_HAVE_OBTAINED_S1_X_S2
+    ));
+    assert!(has_sm(
+        &out,
+        server_packets::sm_ids::S1_HAS_BEEN_CRYSTALLIZED
+    ));
     let inv = world.objects.get_component::<Inventory>(&9500).unwrap();
     assert_eq!(inv.count_of(40), 0, "boots crystallized away");
-    assert_eq!(
-        inv.count_of(1458),
-        cc as i64,
-        "got crystal_count Crystal (D-grade)"
-    );
+    assert_eq!(inv.count_of(1458), i64::from(cc4), "the +4 crystal count");
+    assert!(!world.objects.has_component::<InCrystallize>(&9500));
 }
 
 /// Freight (the account-package warehouse): the `package_withdraw` half. Seed
@@ -360,4 +416,114 @@ fn freight_send_refuses_bad_items_and_strangers() {
     let inv = world.objects.get_component::<Inventory>(&9903).unwrap();
     assert_eq!(inv.count_of(10649), 5, "nothing was sent to a stranger");
     assert_eq!(inv.count_of(57), 5_000, "and no fee was taken");
+}
+
+/// The premium item list: the enter-world-loaded rows spent by
+/// `RequestWithDrawPremiumItem` — a part (the row updated, the list resent),
+/// the rest (the row deleted, 2335), and the busy refusal.
+#[test]
+fn premium_items_are_withdrawn_and_persisted() {
+    use crate::model::components::player::{PremiumItem, PremiumItems};
+    use crate::model::inventory::Inventory;
+    use crate::network::client_packets::ex_opcodes as exop;
+    let (mut world, _tx, mut db, _l) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0100;
+    let mut rx = ingame_player_access(&mut world, 1, 9700, 0);
+    world.objects.add_components(
+        &9700,
+        PremiumItems(std::collections::BTreeMap::from([(
+            3,
+            PremiumItem {
+                item_id: 1458,
+                count: 10,
+                sender: "Shop".into(),
+            },
+        )])),
+    );
+    drain(&mut rx);
+    drain_db(&mut db);
+    let withdraw = |num: i32, count: i64| {
+        let mut w = PacketWriter::new();
+        w.write_i32(num);
+        w.write_i32(9700);
+        w.write_i64(count);
+        ex_packet(exop::EX_WITHDRAW_PREMIUM_ITEM, &w.into_bytes())
+    };
+    let held = |world: &World| {
+        world
+            .objects
+            .get_component::<Inventory>(&9700)
+            .unwrap()
+            .count_of(1458)
+    };
+
+    // Unknown number, too many: nothing.
+    on_packet(&mut world, 1, withdraw(4, 1));
+    on_packet(&mut world, 1, withdraw(3, 11));
+    assert_eq!(held(&world), 0);
+
+    on_packet(&mut world, 1, withdraw(3, 4));
+    assert_eq!(held(&world), 4);
+    let out = drain(&mut rx);
+    let list = out
+        .iter()
+        .find(|p| {
+            p[0] == server_packets::opcodes::EX
+                && i16::from_le_bytes([p[1], p[2]]) == server_packets::opcodes::EX_PREMIUM_ITEM_LIST
+        })
+        .expect("list resent");
+    let mut r = commons::network::PacketReader::new(&list[3..]);
+    assert_eq!(
+        (
+            r.read_i32(),
+            r.read_i64(),
+            r.read_i32(),
+            r.read_i64(),
+            r.read_i32()
+        ),
+        (Some(1), Some(3), Some(1458), Some(6), Some(0))
+    );
+    assert_eq!(r.read_string().as_deref(), Some("Shop"));
+    assert!(drain_db(&mut db).iter().any(|c| matches!(
+        c,
+        crate::db::DbCommand::UpdatePremiumItem {
+            char_id: 9700,
+            item_num: 3,
+            count: 6
+        }
+    )));
+
+    // Busy: a request pending.
+    world.objects.add_components(
+        &9700,
+        crate::model::components::social::PendingRequest {
+            other: 1,
+            answerer: false,
+            kind: crate::model::components::social::RequestKind::FriendInvite,
+            seq: 0,
+        },
+    );
+    on_packet(&mut world, 1, withdraw(3, 6));
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::ITEMS_FROM_GAME_ASSISTANTS_CANNOT_BE_EXCHANGED
+    ));
+    world
+        .objects
+        .remove_component::<crate::model::components::social::PendingRequest>(&9700);
+
+    on_packet(&mut world, 1, withdraw(3, 6));
+    assert_eq!(held(&world), 10);
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::THERE_ARE_NO_MORE_DIMENSIONAL_ITEMS_TO_BE_FOUND
+    ));
+    assert!(drain_db(&mut db).iter().any(|c| matches!(
+        c,
+        crate::db::DbCommand::DeletePremiumItem {
+            char_id: 9700,
+            item_num: 3
+        }
+    )));
 }

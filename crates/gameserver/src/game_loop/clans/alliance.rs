@@ -153,11 +153,11 @@ pub(crate) fn handle_create_ally(world: &mut World, client_id: u32, player_oid: 
         );
         return;
     }
-    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric()) {
+    if !super::is_alphanumeric_name(name) {
         send_sm(world, client_id, sm_ids::INCORRECT_ALLIANCE_NAME);
         return;
     }
-    if name.len() > 16 || name.len() < 2 {
+    if name.chars().count() > 16 || name.chars().count() < 2 {
         send_sm(
             world,
             client_id,
@@ -184,12 +184,50 @@ pub(crate) fn handle_create_ally(world: &mut World, client_id: u32, player_oid: 
     refresh_ally_on_members(world, clan_id);
     // Java notes it does not know the right message id here and sends a plain
     // text line instead; ported as written.
-    send_sm_with(
+    crate::game_loop::helpers::send_message_to_player(
         world,
         player_oid,
-        sm_ids::S1_TEXT,
-        &[SmParam::Text(format!("Alliance {name} has been created."))],
+        &format!("Alliance {name} has been created."),
     );
+    helpers::send_to_client(
+        world,
+        client_id,
+        server_packets::ex_alliance_create_result(1),
+    );
+}
+
+/// Essence's `AllyCreate` (ex 0x2D7, the alliance window): its own guards
+/// answer `ExAllianceCreateResult(0)`, then `Clan.createAlly` as the village
+/// master's bypass runs it. Java's last guard (`clanId == allyId`) cannot
+/// pass the one before it and is left out.
+pub(crate) fn handle_alliance_create(world: &mut World, client_id: u32, ex_body: &[u8]) {
+    let Some(player_oid) = world.player_oid(client_id) else {
+        return;
+    };
+    let mut r = PacketReader::new(ex_body);
+    let _object_id = r.read_i32();
+    let name = r.read_sized_string().unwrap_or_default();
+    let refuse = |world: &World, sm_id| {
+        send_sm(world, client_id, sm_id);
+        helpers::send_to_client(
+            world,
+            client_id,
+            server_packets::ex_alliance_create_result(0),
+        );
+    };
+    let Some((clan_id, _, is_leader)) = super::clan_membership(world, player_oid) else {
+        refuse(world, sm_ids::YOU_ARE_NOT_A_CLAN_MEMBER_2);
+        return;
+    };
+    if !is_leader {
+        refuse(world, sm_ids::ONLY_CLAN_LEADERS_MAY_CREATE_ALLIANCES);
+        return;
+    }
+    if world.clans.get(&clan_id).is_some_and(|c| c.ally_id != 0) {
+        refuse(world, sm_ids::YOU_ALREADY_BELONG_TO_ANOTHER_ALLIANCE);
+        return;
+    }
+    handle_create_ally(world, client_id, player_oid, &name);
 }
 
 /// `Clan.dissolveAlly` (the `dissolve_ally` bypass and `RequestDismissAlly`).
@@ -290,10 +328,11 @@ fn check_ally_join_condition(world: &World, requestor_oid: i32, target_oid: i32)
         return false;
     };
     let leader_clan_id = rp.clan_id;
-    let Some(leader_clan) = world.clans.get(&leader_clan_id) else {
-        return false;
-    };
-    if leader_clan.ally_id == 0 || !rp.clan_leader || leader_clan_id != leader_clan.ally_id {
+    let leader_clan = world.clans.get(&leader_clan_id);
+    // A clanless requester has ally id 0, so it takes this message too.
+    let Some(leader_clan) =
+        leader_clan.filter(|c| c.ally_id != 0 && rp.clan_leader && leader_clan_id == c.ally_id)
+    else {
         send_sm_with(
             world,
             requestor_oid,
@@ -301,7 +340,7 @@ fn check_ally_join_condition(world: &World, requestor_oid: i32, target_oid: i32)
             &[],
         );
         return false;
-    }
+    };
     let now = now_millis();
     if leader_clan.ally_penalty_expiry_time > now
         && leader_clan.ally_penalty_type == ALLY_PENALTY_TYPE_DISMISS_CLAN
@@ -318,7 +357,7 @@ fn check_ally_join_condition(world: &World, requestor_oid: i32, target_oid: i32)
         send_sm_with(
             world,
             requestor_oid,
-            sm_ids::YOU_HAVE_INVITED_THE_WRONG_TARGET,
+            sm_ids::THE_TARGET_CANNOT_BE_INVITED,
             &[],
         );
         return false;
@@ -433,27 +472,25 @@ fn check_ally_join_condition(world: &World, requestor_oid: i32, target_oid: i32)
     true
 }
 
-/// `RequestJoinAlly` (0x8C): the alliance leader invites another clan's leader.
+/// `RequestJoinAlly` (0x8C): the alliance leader invites another clan's
+/// leader. Essence names the clan; its leader must be online.
 pub(crate) fn handle_request_join_ally(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player) = world.player_oid(client_id) else {
         return;
     };
-    let Some(target_oid) = PacketReader::new(body).read_i32() else {
+    let Some(clan_name) = PacketReader::new(body).read_string() else {
+        return;
+    };
+    let Some(target_oid) = super::by_name(world, &clan_name).map(|c| c.leader_id) else {
+        send_sm_with(world, player, sm_ids::CLAN_NAME_IS_INVALID, &[]);
         return;
     };
     if helpers::client_for_player(world, target_oid).is_none() {
-        send_sm_with(
-            world,
-            player,
-            sm_ids::YOU_HAVE_INVITED_THE_WRONG_TARGET,
-            &[],
-        );
+        // Essence's THE_TARGET_CANNOT_BE_INVITED, the same id 152.
+        send_sm_with(world, player, sm_ids::THE_TARGET_CANNOT_BE_INVITED, &[]);
         return;
     }
     let clan_id = clan_of_or_zero(world, player);
-    if refuse_if_clanless(world, player, clan_id) {
-        return;
-    }
     if !check_ally_join_condition(world, player, target_oid) {
         return;
     }

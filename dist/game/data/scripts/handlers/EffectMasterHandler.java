@@ -1,18 +1,22 @@
 /*
- * This file is part of the L2J Mobius project.
+ * Copyright (c) 2013 L2jMobius
  * 
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
  * 
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
- * General Public License for more details.
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
  * 
- * You should have received a copy of the GNU General Public License
- * along with this program. If not, see <http://www.gnu.org/licenses/>.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+ * IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 package handlers;
 
@@ -20,11 +24,11 @@ import java.util.logging.Logger;
 
 import org.l2jmobius.gameserver.handler.EffectHandler;
 
-import handlers.effecthandlers.*;
+import handlers.skill.effects.*;
 
 /**
  * Effect Master handler.
- * @author NosBit
+ * @author NosBit, Mobius
  */
 public class EffectMasterHandler
 {
@@ -34,19 +38,35 @@ public class EffectMasterHandler
 	{
 		EffectHandler.getInstance().registerHandler("AbnormalShield", AbnormalShield::new);
 		EffectHandler.getInstance().registerHandler("AbnormalTimeChange", AbnormalTimeChange::new);
+		EffectHandler.getInstance().registerHandler("AbnormalTimeChangeBySkillId", AbnormalTimeChangeBySkillId::new);
 		EffectHandler.getInstance().registerHandler("AbsorbDamage", AbsorbDamage::new);
 		EffectHandler.getInstance().registerHandler("Accuracy", Accuracy::new);
+		EffectHandler.getInstance().registerHandler("AccuracyBonus", AccuracyBonus::new);
 		EffectHandler.getInstance().registerHandler("AddHate", AddHate::new);
+		EffectHandler.getInstance().registerHandler("AddHuntingTime", AddHuntingTime::new);
+		EffectHandler.getInstance().registerHandler("AdditionalPhysicalDamage", AdditionalPhysicalDamage::new);
 		EffectHandler.getInstance().registerHandler("AdditionalPotionCp", AdditionalPotionCp::new);
+		EffectHandler.getInstance().registerHandler("AdditionalPotionCpPer", AdditionalPotionCpPer::new);
 		EffectHandler.getInstance().registerHandler("AdditionalPotionHp", AdditionalPotionHp::new);
+		EffectHandler.getInstance().registerHandler("AdditionalPotionHpPer", AdditionalPotionHpPer::new);
 		EffectHandler.getInstance().registerHandler("AdditionalPotionMp", AdditionalPotionMp::new);
-		EffectHandler.getInstance().registerHandler("AddPcCafePoints", AddPcCafePoints::new);
-		EffectHandler.getInstance().registerHandler("AddMaxPhysicalCriticalRate", AddMaxPhysicalCriticalRate::new);
+		EffectHandler.getInstance().registerHandler("AdditionalPotionMpPer", AdditionalPotionMpPer::new);
 		EffectHandler.getInstance().registerHandler("AddMaxMagicCriticalRate", AddMaxMagicCriticalRate::new);
+		EffectHandler.getInstance().registerHandler("AddMaxPhysicalCriticalRate", AddMaxPhysicalCriticalRate::new);
+		EffectHandler.getInstance().registerHandler("AddMaxPhysicalSkillCriticalRate", AddMaxPhysicalSkillCriticalRate::new);
+		EffectHandler.getInstance().registerHandler("AddPcCafePoints", AddPcCafePoints::new);
 		EffectHandler.getInstance().registerHandler("AddSkillBySkill", AddSkillBySkill::new);
 		EffectHandler.getInstance().registerHandler("AddTeleportBookmarkSlot", AddTeleportBookmarkSlot::new);
-		EffectHandler.getInstance().registerHandler("AirBind", AirBind::new);
+		EffectHandler.getInstance().registerHandler("AgathionSlot", AgathionSlot::new);
+		EffectHandler.getInstance().registerHandler("ApplySkillEffects", ApplySkillEffects::new);
 		EffectHandler.getInstance().registerHandler("AreaDamage", AreaDamage::new);
+		EffectHandler.getInstance().registerHandler("AreaOfEffectDamageDefence", AreaOfEffectDamageDefence::new);
+		EffectHandler.getInstance().registerHandler("AreaOfEffectDamageModify", AreaOfEffectDamageModify::new);
+		EffectHandler.getInstance().registerHandler("ArmorBonusMagicalDefence", ArmorBonusMagicalDefence::new);
+		EffectHandler.getInstance().registerHandler("ArmorBonusPhysicalDefence", ArmorBonusPhysicalDefence::new);
+		EffectHandler.getInstance().registerHandler("ArtifactSlot", ArtifactSlot::new);
+		EffectHandler.getInstance().registerHandler("AssistOwnerAttack", AssistOwnerAttack::new);
+		EffectHandler.getInstance().registerHandler("AssistOwnerCast", AssistOwnerCast::new);
 		EffectHandler.getInstance().registerHandler("AttackAttribute", AttackAttribute::new);
 		EffectHandler.getInstance().registerHandler("AttackAttributeAdd", AttackAttributeAdd::new);
 		EffectHandler.getInstance().registerHandler("AttackBehind", AttackBehind::new);
@@ -62,15 +82,21 @@ public class EffectMasterHandler
 		EffectHandler.getInstance().registerHandler("BlockChat", BlockChat::new);
 		EffectHandler.getInstance().registerHandler("BlockControl", BlockControl::new);
 		EffectHandler.getInstance().registerHandler("BlockEscape", BlockEscape::new);
+		EffectHandler.getInstance().registerHandler("ExceedingPhysicalAttackSpeed", ExceedingPhysicalAttackSpeed::new);
+		EffectHandler.getInstance().registerHandler("ExceedingMagicalAttackSpeed", ExceedingMagicalAttackSpeed::new);
+		EffectHandler.getInstance().registerHandler("BlockFrontalRangedDamage", BlockFrontalRangedDamage::new);
 		EffectHandler.getInstance().registerHandler("BlockMove", BlockMove::new);
 		EffectHandler.getInstance().registerHandler("BlockParty", BlockParty::new);
 		EffectHandler.getInstance().registerHandler("BlockResurrection", BlockResurrection::new);
+		EffectHandler.getInstance().registerHandler("BlockRush", BlockRush::new);
 		EffectHandler.getInstance().registerHandler("BlockSkill", BlockSkill::new);
 		EffectHandler.getInstance().registerHandler("BlockTarget", BlockTarget::new);
 		EffectHandler.getInstance().registerHandler("Bluff", Bluff::new);
 		EffectHandler.getInstance().registerHandler("BonusDropAdena", BonusDropAdena::new);
 		EffectHandler.getInstance().registerHandler("BonusDropAmount", BonusDropAmount::new);
 		EffectHandler.getInstance().registerHandler("BonusDropRate", BonusDropRate::new);
+		EffectHandler.getInstance().registerHandler("BonusDropRateLCoin", BonusDropRateLCoin::new);
+		EffectHandler.getInstance().registerHandler("BonusRaidPoints", BonusRaidPoints::new);
 		EffectHandler.getInstance().registerHandler("BonusSpoilRate", BonusSpoilRate::new);
 		EffectHandler.getInstance().registerHandler("Breath", Breath::new);
 		EffectHandler.getInstance().registerHandler("BuffBlock", BuffBlock::new);
@@ -79,16 +105,23 @@ public class EffectMasterHandler
 		EffectHandler.getInstance().registerHandler("CallPc", CallPc::new);
 		EffectHandler.getInstance().registerHandler("CallRandomSkill", CallRandomSkill::new);
 		EffectHandler.getInstance().registerHandler("CallSkill", CallSkill::new);
+		EffectHandler.getInstance().registerHandler("CallSkillByEnemyRace", CallSkillByEnemyRace::new);
+		EffectHandler.getInstance().registerHandler("CallSkillByKill", CallSkillByKill::new);
+		EffectHandler.getInstance().registerHandler("ComboSkill", ComboSkill::new);
 		EffectHandler.getInstance().registerHandler("CallSkillOnActionTime", CallSkillOnActionTime::new);
+		EffectHandler.getInstance().registerHandler("CallSkillOnEnemyDeath", CallSkillOnEnemyDeath::new);
 		EffectHandler.getInstance().registerHandler("CallTargetParty", CallTargetParty::new);
-		EffectHandler.getInstance().registerHandler("CheapShot", CheapShot::new);
 		EffectHandler.getInstance().registerHandler("ChameleonRest", ChameleonRest::new);
 		EffectHandler.getInstance().registerHandler("ChangeBody", ChangeBody::new);
 		EffectHandler.getInstance().registerHandler("ChangeFace", ChangeFace::new);
 		EffectHandler.getInstance().registerHandler("ChangeFishingMastery", ChangeFishingMastery::new);
 		EffectHandler.getInstance().registerHandler("ChangeHairColor", ChangeHairColor::new);
 		EffectHandler.getInstance().registerHandler("ChangeHairStyle", ChangeHairStyle::new);
+		EffectHandler.getInstance().registerHandler("CheapShot", CheapShot::new);
+		EffectHandler.getInstance().registerHandler("CheatDeath", CheatDeath::new);
+		EffectHandler.getInstance().registerHandler("ChargingSkillPower", ChargingSkillPower::new);
 		EffectHandler.getInstance().registerHandler("ClassChange", ClassChange::new);
+		EffectHandler.getInstance().registerHandler("CombatPower", CombatPower::new);
 		EffectHandler.getInstance().registerHandler("Compelling", Compelling::new);
 		EffectHandler.getInstance().registerHandler("Confuse", Confuse::new);
 		EffectHandler.getInstance().registerHandler("ConsumeBody", ConsumeBody::new);
@@ -105,10 +138,10 @@ public class EffectMasterHandler
 		EffectHandler.getInstance().registerHandler("CriticalDamagePosition", CriticalDamagePosition::new);
 		EffectHandler.getInstance().registerHandler("CriticalRate", CriticalRate::new);
 		EffectHandler.getInstance().registerHandler("CriticalRatePositionBonus", CriticalRatePositionBonus::new);
-		EffectHandler.getInstance().registerHandler("CrystalGradeModify", CrystalGradeModify::new);
 		EffectHandler.getInstance().registerHandler("CubicMastery", CubicMastery::new);
 		EffectHandler.getInstance().registerHandler("DamageBlock", DamageBlock::new);
 		EffectHandler.getInstance().registerHandler("DamageByAttack", DamageByAttack::new);
+		EffectHandler.getInstance().registerHandler("DamageEnabledByClass", DamageEnabledByClass::new);
 		EffectHandler.getInstance().registerHandler("DamageShield", DamageShield::new);
 		EffectHandler.getInstance().registerHandler("DamageShieldResist", DamageShieldResist::new);
 		EffectHandler.getInstance().registerHandler("DamOverTime", DamOverTime::new);
@@ -118,9 +151,11 @@ public class EffectMasterHandler
 		EffectHandler.getInstance().registerHandler("DefenceAttribute", DefenceAttribute::new);
 		EffectHandler.getInstance().registerHandler("DefenceCriticalDamage", DefenceCriticalDamage::new);
 		EffectHandler.getInstance().registerHandler("DefenceCriticalRate", DefenceCriticalRate::new);
+		EffectHandler.getInstance().registerHandler("DefenceIgnoreRemoval", DefenceIgnoreRemoval::new);
 		EffectHandler.getInstance().registerHandler("DefenceMagicCriticalDamage", DefenceMagicCriticalDamage::new);
 		EffectHandler.getInstance().registerHandler("DefenceMagicCriticalRate", DefenceMagicCriticalRate::new);
 		EffectHandler.getInstance().registerHandler("DefencePhysicalSkillCriticalDamage", DefencePhysicalSkillCriticalDamage::new);
+		EffectHandler.getInstance().registerHandler("DefencePhysicalSkillCriticalRate", DefencePhysicalSkillCriticalRate::new);
 		EffectHandler.getInstance().registerHandler("DefenceTrait", DefenceTrait::new);
 		EffectHandler.getInstance().registerHandler("DeleteHate", DeleteHate::new);
 		EffectHandler.getInstance().registerHandler("DeleteHateOfMe", DeleteHateOfMe::new);
@@ -131,21 +166,27 @@ public class EffectMasterHandler
 		EffectHandler.getInstance().registerHandler("DisableTargeting", DisableTargeting::new);
 		EffectHandler.getInstance().registerHandler("Disarm", Disarm::new);
 		EffectHandler.getInstance().registerHandler("Disarmor", Disarmor::new);
+		EffectHandler.getInstance().registerHandler("DisarmShield", DisarmShield::new);
 		EffectHandler.getInstance().registerHandler("DispelAll", DispelAll::new);
 		EffectHandler.getInstance().registerHandler("DispelByCategory", DispelByCategory::new);
+		EffectHandler.getInstance().registerHandler("DispelBySkillId", DispelBySkillId::new);
 		EffectHandler.getInstance().registerHandler("DispelBySlot", DispelBySlot::new);
 		EffectHandler.getInstance().registerHandler("DispelBySlotMyself", DispelBySlotMyself::new);
 		EffectHandler.getInstance().registerHandler("DispelBySlotProbability", DispelBySlotProbability::new);
+		EffectHandler.getInstance().registerHandler("Distrust", Distrust::new);
 		EffectHandler.getInstance().registerHandler("DoubleCast", DoubleCast::new);
-		EffectHandler.getInstance().registerHandler("DragonWeaponDefence", DragonWeaponDefence::new);
 		EffectHandler.getInstance().registerHandler("DuelistFury", DuelistFury::new);
+		EffectHandler.getInstance().registerHandler("ElementalSpiritAttack", ElementalSpiritAttack::new);
+		EffectHandler.getInstance().registerHandler("ElementalSpiritDefense", ElementalSpiritDefense::new);
+		EffectHandler.getInstance().registerHandler("ElixirUsageLimit", ElixirUsageLimit::new);
 		EffectHandler.getInstance().registerHandler("EnableCloak", EnableCloak::new);
 		EffectHandler.getInstance().registerHandler("EnchantRate", EnchantRate::new);
-		EffectHandler.getInstance().registerHandler("EnergyAttack", EnergyAttack::new);
+		EffectHandler.getInstance().registerHandler("EnergyDamage", EnergyDamage::new);
 		EffectHandler.getInstance().registerHandler("EnlargeAbnormalSlot", EnlargeAbnormalSlot::new);
 		EffectHandler.getInstance().registerHandler("EnlargeSlot", EnlargeSlot::new);
 		EffectHandler.getInstance().registerHandler("Escape", Escape::new);
 		EffectHandler.getInstance().registerHandler("ExpModify", ExpModify::new);
+		EffectHandler.getInstance().registerHandler("ExpModifyPet", ExpModifyPet::new);
 		EffectHandler.getInstance().registerHandler("Faceoff", Faceoff::new);
 		EffectHandler.getInstance().registerHandler("FakeDeath", FakeDeath::new);
 		EffectHandler.getInstance().registerHandler("FatalBlow", FatalBlow::new);
@@ -153,11 +194,13 @@ public class EffectMasterHandler
 		EffectHandler.getInstance().registerHandler("FatalBlowRateDefence", FatalBlowRateDefence::new);
 		EffectHandler.getInstance().registerHandler("Fear", Fear::new);
 		EffectHandler.getInstance().registerHandler("Feed", Feed::new);
+		EffectHandler.getInstance().registerHandler("FeedModify", FeedModify::new);
 		EffectHandler.getInstance().registerHandler("FishingExpSpBonus", FishingExpSpBonus::new);
 		EffectHandler.getInstance().registerHandler("Flag", Flag::new);
+		EffectHandler.getInstance().registerHandler("FlyAway", FlyAway::new);
 		EffectHandler.getInstance().registerHandler("FocusEnergy", FocusEnergy::new);
-		EffectHandler.getInstance().registerHandler("FocusMomentum", FocusMomentum::new);
 		EffectHandler.getInstance().registerHandler("FocusMaxMomentum", FocusMaxMomentum::new);
+		EffectHandler.getInstance().registerHandler("FocusMomentum", FocusMomentum::new);
 		EffectHandler.getInstance().registerHandler("FocusSouls", FocusSouls::new);
 		EffectHandler.getInstance().registerHandler("GetAgro", GetAgro::new);
 		EffectHandler.getInstance().registerHandler("GetDamageLimit", GetDamageLimit::new);
@@ -165,7 +208,9 @@ public class EffectMasterHandler
 		EffectHandler.getInstance().registerHandler("GiveClanReputation", GiveClanReputation::new);
 		EffectHandler.getInstance().registerHandler("GiveExpAndSp", GiveExpAndSp::new);
 		EffectHandler.getInstance().registerHandler("GiveFame", GiveFame::new);
+		EffectHandler.getInstance().registerHandler("GiveHonorCoins", GiveHonorCoins::new);
 		EffectHandler.getInstance().registerHandler("GiveItemByExp", GiveItemByExp::new);
+		EffectHandler.getInstance().registerHandler("GivePetXp", GivePetXp::new);
 		EffectHandler.getInstance().registerHandler("GiveRecommendation", GiveRecommendation::new);
 		EffectHandler.getInstance().registerHandler("GiveSp", GiveSp::new);
 		EffectHandler.getInstance().registerHandler("GiveXp", GiveXp::new);
@@ -189,6 +234,7 @@ public class EffectMasterHandler
 		EffectHandler.getInstance().registerHandler("HpRegen", HpRegen::new);
 		EffectHandler.getInstance().registerHandler("HpToOwner", HpToOwner::new);
 		EffectHandler.getInstance().registerHandler("IgnoreDeath", IgnoreDeath::new);
+		EffectHandler.getInstance().registerHandler("IgnoreReduceDamage", IgnoreReduceDamage::new);
 		EffectHandler.getInstance().registerHandler("ImmobileDamageBonus", ImmobileDamageBonus::new);
 		EffectHandler.getInstance().registerHandler("ImmobileDamageResist", ImmobileDamageResist::new);
 		EffectHandler.getInstance().registerHandler("ImmobilePetBuff", ImmobilePetBuff::new);
@@ -202,21 +248,26 @@ public class EffectMasterHandler
 		EffectHandler.getInstance().registerHandler("LimitMp", LimitMp::new);
 		EffectHandler.getInstance().registerHandler("Lucky", Lucky::new);
 		EffectHandler.getInstance().registerHandler("MagicAccuracy", MagicAccuracy::new);
-		EffectHandler.getInstance().registerHandler("MagicalAbnormalDispelAttack", MagicalAbnormalDispelAttack::new);
+		EffectHandler.getInstance().registerHandler("MagicalAbnormalDispelDamage", MagicalAbnormalDispelDamage::new);
 		EffectHandler.getInstance().registerHandler("MagicalAbnormalResist", MagicalAbnormalResist::new);
 		EffectHandler.getInstance().registerHandler("MagicalAttack", MagicalAttack::new);
-		EffectHandler.getInstance().registerHandler("MagicalAttackByAbnormal", MagicalAttackByAbnormal::new);
-		EffectHandler.getInstance().registerHandler("MagicalAttackByAbnormalSlot", MagicalAttackByAbnormalSlot::new);
-		EffectHandler.getInstance().registerHandler("MagicalAttackMp", MagicalAttackMp::new);
-		EffectHandler.getInstance().registerHandler("MagicalAttackRange", MagicalAttackRange::new);
+		EffectHandler.getInstance().registerHandler("MagicalAttackByPhysicalAttack", MagicalAttackByPhysicalAttack::new);
 		EffectHandler.getInstance().registerHandler("MagicalAttackSpeed", MagicalAttackSpeed::new);
-		EffectHandler.getInstance().registerHandler("MagicalDamOverTime", MagicalDamOverTime::new);
+		EffectHandler.getInstance().registerHandler("MagicalDamage", MagicalDamage::new);
+		EffectHandler.getInstance().registerHandler("MagicalDamageByAbnormal", MagicalDamageByAbnormal::new);
+		EffectHandler.getInstance().registerHandler("MagicalDamageByAbnormalSlot", MagicalDamageByAbnormalSlot::new);
+		EffectHandler.getInstance().registerHandler("MagicalDamageMp", MagicalDamageMp::new);
+		EffectHandler.getInstance().registerHandler("MagicalDamageOverTime", MagicalDamageOverTime::new);
+		EffectHandler.getInstance().registerHandler("MagicalDamageRange", MagicalDamageRange::new);
 		EffectHandler.getInstance().registerHandler("MagicalDefence", MagicalDefence::new);
 		EffectHandler.getInstance().registerHandler("MagicalEvasion", MagicalEvasion::new);
 		EffectHandler.getInstance().registerHandler("MagicalSkillPower", MagicalSkillPower::new);
-		EffectHandler.getInstance().registerHandler("MagicalSoulAttack", MagicalSoulAttack::new);
+		EffectHandler.getInstance().registerHandler("MagicalSoulDamage", MagicalSoulDamage::new);
+		EffectHandler.getInstance().registerHandler("MagicalSuccessResistance", MagicalSuccessResistance::new);
 		EffectHandler.getInstance().registerHandler("MagicCriticalDamage", MagicCriticalDamage::new);
 		EffectHandler.getInstance().registerHandler("MagicCriticalRate", MagicCriticalRate::new);
+		EffectHandler.getInstance().registerHandler("MagicCriticalRateByCriticalRate", MagicCriticalRateByCriticalRate::new);
+		EffectHandler.getInstance().registerHandler("MagicLampExpRate", MagicLampExpRate::new);
 		EffectHandler.getInstance().registerHandler("MagicMpCost", MagicMpCost::new);
 		EffectHandler.getInstance().registerHandler("ManaCharge", ManaCharge::new);
 		EffectHandler.getInstance().registerHandler("ManaDamOverTime", ManaDamOverTime::new);
@@ -224,33 +275,46 @@ public class EffectMasterHandler
 		EffectHandler.getInstance().registerHandler("ManaHealByLevel", ManaHealByLevel::new);
 		EffectHandler.getInstance().registerHandler("ManaHealOverTime", ManaHealOverTime::new);
 		EffectHandler.getInstance().registerHandler("ManaHealPercent", ManaHealPercent::new);
-		EffectHandler.getInstance().registerHandler("MAtk", MAtk::new);
 		EffectHandler.getInstance().registerHandler("MaxCp", MaxCp::new);
 		EffectHandler.getInstance().registerHandler("MaxHp", MaxHp::new);
 		EffectHandler.getInstance().registerHandler("MaxMp", MaxMp::new);
+		EffectHandler.getInstance().registerHandler("ModifyAssassinationPoints", ModifyAssassinationPoints::new);
+		EffectHandler.getInstance().registerHandler("ModifyAssassinationPointsMax", ModifyAssassinationPointsMax::new);
+		EffectHandler.getInstance().registerHandler("ModifyBeastPoints", ModifyBeastPoints::new);
+		EffectHandler.getInstance().registerHandler("ModifyBeastPointsMax", ModifyBeastPointsMax::new);
+		EffectHandler.getInstance().registerHandler("ModifyCraftPoints", ModifyCraftPoints::new);
+		EffectHandler.getInstance().registerHandler("ModifyDeathPoints", ModifyDeathPoints::new);
+		EffectHandler.getInstance().registerHandler("ModifyLightPoints", ModifyLightPoints::new);
+		EffectHandler.getInstance().registerHandler("ModifyLightPointsMax", ModifyLightPointsMax::new);
+		EffectHandler.getInstance().registerHandler("ModifyMagicLampPoints", ModifyMagicLampPoints::new);
 		EffectHandler.getInstance().registerHandler("ModifyVital", ModifyVital::new);
+		EffectHandler.getInstance().registerHandler("ModifyWolfPoints", ModifyWolfPoints::new);
+		EffectHandler.getInstance().registerHandler("ModifyWolfPointsMax", ModifyWolfPointsMax::new);
 		EffectHandler.getInstance().registerHandler("Mp", Mp::new);
 		EffectHandler.getInstance().registerHandler("MpConsumePerLevel", MpConsumePerLevel::new);
 		EffectHandler.getInstance().registerHandler("MpRegen", MpRegen::new);
 		EffectHandler.getInstance().registerHandler("MpShield", MpShield::new);
 		EffectHandler.getInstance().registerHandler("MpVampiricAttack", MpVampiricAttack::new);
 		EffectHandler.getInstance().registerHandler("Mute", Mute::new);
+		EffectHandler.getInstance().registerHandler("NewHennaSlot", NewHennaSlot::new);
 		EffectHandler.getInstance().registerHandler("NightStatModify", NightStatModify::new);
 		EffectHandler.getInstance().registerHandler("NoblesseBless", NoblesseBless::new);
 		EffectHandler.getInstance().registerHandler("OpenChest", OpenChest::new);
 		EffectHandler.getInstance().registerHandler("OpenCommonRecipeBook", OpenCommonRecipeBook::new);
 		EffectHandler.getInstance().registerHandler("OpenDoor", OpenDoor::new);
 		EffectHandler.getInstance().registerHandler("OpenDwarfRecipeBook", OpenDwarfRecipeBook::new);
+		EffectHandler.getInstance().registerHandler("PartyHuntingBonusXp", PartyHuntingBonusXp::new);
 		EffectHandler.getInstance().registerHandler("Passive", Passive::new);
-		EffectHandler.getInstance().registerHandler("PAtk", PAtk::new);
 		EffectHandler.getInstance().registerHandler("PhysicalAbnormalResist", PhysicalAbnormalResist::new);
 		EffectHandler.getInstance().registerHandler("PhysicalAttack", PhysicalAttack::new);
-		EffectHandler.getInstance().registerHandler("PhysicalAttackHpLink", PhysicalAttackHpLink::new);
-		EffectHandler.getInstance().registerHandler("PhysicalAttackMute", PhysicalAttackMute::new);
 		EffectHandler.getInstance().registerHandler("PhysicalAttackRange", PhysicalAttackRange::new);
-		EffectHandler.getInstance().registerHandler("PhysicalAttackSaveHp", PhysicalAttackSaveHp::new);
 		EffectHandler.getInstance().registerHandler("PhysicalAttackSpeed", PhysicalAttackSpeed::new);
-		EffectHandler.getInstance().registerHandler("PhysicalAttackWeaponBonus", PhysicalAttackWeaponBonus::new);
+		EffectHandler.getInstance().registerHandler("PhysicalDamage", PhysicalDamage::new);
+		EffectHandler.getInstance().registerHandler("PhysicalDamageByTargets", PhysicalDamageByTargets::new);
+		EffectHandler.getInstance().registerHandler("PhysicalDamageHpLink", PhysicalDamageHpLink::new);
+		EffectHandler.getInstance().registerHandler("PhysicalDamageMute", PhysicalDamageMute::new);
+		EffectHandler.getInstance().registerHandler("PhysicalDamageSaveHp", PhysicalDamageSaveHp::new);
+		EffectHandler.getInstance().registerHandler("PhysicalDamageWeaponBonus", PhysicalDamageWeaponBonus::new);
 		EffectHandler.getInstance().registerHandler("PhysicalDefence", PhysicalDefence::new);
 		EffectHandler.getInstance().registerHandler("PhysicalEvasion", PhysicalEvasion::new);
 		EffectHandler.getInstance().registerHandler("PhysicalMute", PhysicalMute::new);
@@ -258,13 +322,14 @@ public class EffectMasterHandler
 		EffectHandler.getInstance().registerHandler("PhysicalSkillCriticalDamage", PhysicalSkillCriticalDamage::new);
 		EffectHandler.getInstance().registerHandler("PhysicalSkillCriticalRate", PhysicalSkillCriticalRate::new);
 		EffectHandler.getInstance().registerHandler("PhysicalSkillPower", PhysicalSkillPower::new);
-		EffectHandler.getInstance().registerHandler("PhysicalSoulAttack", PhysicalSoulAttack::new);
+		EffectHandler.getInstance().registerHandler("PhysicalSoulDamage", PhysicalSoulDamage::new);
 		EffectHandler.getInstance().registerHandler("PkCount", PkCount::new);
 		EffectHandler.getInstance().registerHandler("Plunder", Plunder::new);
 		EffectHandler.getInstance().registerHandler("PolearmSingleTarget", PolearmSingleTarget::new);
-		EffectHandler.getInstance().registerHandler("ProtectionBlessing", ProtectionBlessing::new);
 		EffectHandler.getInstance().registerHandler("ProtectDeathPenalty", ProtectDeathPenalty::new);
+		EffectHandler.getInstance().registerHandler("ProtectionBlessing", ProtectionBlessing::new);
 		EffectHandler.getInstance().registerHandler("PullBack", PullBack::new);
+		EffectHandler.getInstance().registerHandler("PullToTarget", PullToTarget::new);
 		EffectHandler.getInstance().registerHandler("PveMagicalSkillDamageBonus", PveMagicalSkillDamageBonus::new);
 		EffectHandler.getInstance().registerHandler("PveMagicalSkillDefenceBonus", PveMagicalSkillDefenceBonus::new);
 		EffectHandler.getInstance().registerHandler("PvePhysicalAttackDamageBonus", PvePhysicalAttackDamageBonus::new);
@@ -290,37 +355,44 @@ public class EffectMasterHandler
 		EffectHandler.getInstance().registerHandler("RebalanceHP", RebalanceHP::new);
 		EffectHandler.getInstance().registerHandler("RebalanceHPSummon", RebalanceHPSummon::new);
 		EffectHandler.getInstance().registerHandler("RecoverVitalityInPeaceZone", RecoverVitalityInPeaceZone::new);
-		EffectHandler.getInstance().registerHandler("Recovery", Recovery::new);
-		EffectHandler.getInstance().registerHandler("ReduceDamage", ReduceDamage::new);
 		EffectHandler.getInstance().registerHandler("ReduceCancel", ReduceCancel::new);
+		EffectHandler.getInstance().registerHandler("ReduceDamage", ReduceDamage::new);
 		EffectHandler.getInstance().registerHandler("ReduceDropPenalty", ReduceDropPenalty::new);
 		EffectHandler.getInstance().registerHandler("ReflectMagic", ReflectMagic::new);
 		EffectHandler.getInstance().registerHandler("ReflectSkill", ReflectSkill::new);
 		EffectHandler.getInstance().registerHandler("RefuelAirship", RefuelAirship::new);
 		EffectHandler.getInstance().registerHandler("Relax", Relax::new);
+		EffectHandler.getInstance().registerHandler("ReplaceSkillBySkill", ReplaceSkillBySkill::new);
 		EffectHandler.getInstance().registerHandler("ResetInstanceEntry", ResetInstanceEntry::new);
 		EffectHandler.getInstance().registerHandler("ResistAbnormalByCategory", ResistAbnormalByCategory::new);
-		EffectHandler.getInstance().registerHandler("ResistDDMagic", ResistDDMagic::new);
 		EffectHandler.getInstance().registerHandler("ResistDispelByCategory", ResistDispelByCategory::new);
 		EffectHandler.getInstance().registerHandler("ResistSkill", ResistSkill::new);
 		EffectHandler.getInstance().registerHandler("Restoration", Restoration::new);
 		EffectHandler.getInstance().registerHandler("RestorationRandom", RestorationRandom::new);
 		EffectHandler.getInstance().registerHandler("Resurrection", Resurrection::new);
+		EffectHandler.getInstance().registerHandler("ResurrectionFeeModifier", ResurrectionFeeModifier::new);
 		EffectHandler.getInstance().registerHandler("ResurrectionSpecial", ResurrectionSpecial::new);
 		EffectHandler.getInstance().registerHandler("Reuse", Reuse::new);
 		EffectHandler.getInstance().registerHandler("ReuseSkillById", ReuseSkillById::new);
+		EffectHandler.getInstance().registerHandler("ReuseSkillIdByDamage", ReuseSkillIdByDamage::new);
+		EffectHandler.getInstance().registerHandler("Ride", Ride::new);
 		EffectHandler.getInstance().registerHandler("Root", Root::new);
 		EffectHandler.getInstance().registerHandler("SacrificeSummon", SacrificeSummon::new);
 		EffectHandler.getInstance().registerHandler("SafeFallHeight", SafeFallHeight::new);
+		EffectHandler.getInstance().registerHandler("SayhaGraceSupport", SayhaGraceSupport::new);
 		EffectHandler.getInstance().registerHandler("SendSystemMessageToClan", SendSystemMessageToClan::new);
 		EffectHandler.getInstance().registerHandler("ServitorShare", ServitorShare::new);
-		EffectHandler.getInstance().registerHandler("SetHp", SetHp::new);
+		EffectHandler.getInstance().registerHandler("ServitorShareSkills", ServitorShareSkills::new);
 		EffectHandler.getInstance().registerHandler("SetCp", SetCp::new);
+		EffectHandler.getInstance().registerHandler("SetHp", SetHp::new);
 		EffectHandler.getInstance().registerHandler("SetSkill", SetSkill::new);
 		EffectHandler.getInstance().registerHandler("ShieldDefence", ShieldDefence::new);
+		EffectHandler.getInstance().registerHandler("ShieldDefenceIgnoreRemoval", ShieldDefenceIgnoreRemoval::new);
 		EffectHandler.getInstance().registerHandler("ShieldDefenceRate", ShieldDefenceRate::new);
+		EffectHandler.getInstance().registerHandler("ShadowBlast", ShadowBlast::new);
 		EffectHandler.getInstance().registerHandler("ShotsBonus", ShotsBonus::new);
 		EffectHandler.getInstance().registerHandler("SilentMove", SilentMove::new);
+		EffectHandler.getInstance().registerHandler("SkillBonusRange", SkillBonusRange::new);
 		EffectHandler.getInstance().registerHandler("SkillEvasion", SkillEvasion::new);
 		EffectHandler.getInstance().registerHandler("SkillMastery", SkillMastery::new);
 		EffectHandler.getInstance().registerHandler("SkillMasteryRate", SkillMasteryRate::new);
@@ -329,27 +401,37 @@ public class EffectMasterHandler
 		EffectHandler.getInstance().registerHandler("SkillTurningOverTime", SkillTurningOverTime::new);
 		EffectHandler.getInstance().registerHandler("SoulBlow", SoulBlow::new);
 		EffectHandler.getInstance().registerHandler("SoulEating", SoulEating::new);
+		EffectHandler.getInstance().registerHandler("SoulshotResistance", SoulshotResistance::new);
 		EffectHandler.getInstance().registerHandler("Sow", Sow::new);
 		EffectHandler.getInstance().registerHandler("Speed", Speed::new);
-		EffectHandler.getInstance().registerHandler("SphericBarrier", SphericBarrier::new);
 		EffectHandler.getInstance().registerHandler("SpeedLimit", SpeedLimit::new);
+		EffectHandler.getInstance().registerHandler("SphericBarrier", SphericBarrier::new);
+		EffectHandler.getInstance().registerHandler("SpiritExpModify", SpiritExpModify::new);
+		EffectHandler.getInstance().registerHandler("SpiritshotResistance", SpiritshotResistance::new);
 		EffectHandler.getInstance().registerHandler("SpModify", SpModify::new);
 		EffectHandler.getInstance().registerHandler("Spoil", Spoil::new);
 		EffectHandler.getInstance().registerHandler("StatAddForLevel", StatAddForLevel::new);
+		EffectHandler.getInstance().registerHandler("StatAddForMp", StatAddForMp::new);
+		EffectHandler.getInstance().registerHandler("StatAddForStat", StatAddForStat::new);
 		EffectHandler.getInstance().registerHandler("StatBonusSkillCritical", StatBonusSkillCritical::new);
 		EffectHandler.getInstance().registerHandler("StatBonusSpeed", StatBonusSpeed::new);
 		EffectHandler.getInstance().registerHandler("StatByMoveType", StatByMoveType::new);
+		EffectHandler.getInstance().registerHandler("StaticMagicalAttackSpeed", StaticMagicalAttackSpeed::new);
+		EffectHandler.getInstance().registerHandler("StaticPhysicalAttackSpeed", StaticPhysicalAttackSpeed::new);
+		EffectHandler.getInstance().registerHandler("StaticSpeed", StaticSpeed::new);
 		EffectHandler.getInstance().registerHandler("StatMulForLevel", StatMulForLevel::new);
 		EffectHandler.getInstance().registerHandler("StatUp", StatUp::new);
 		EffectHandler.getInstance().registerHandler("StealAbnormal", StealAbnormal::new);
 		EffectHandler.getInstance().registerHandler("Summon", Summon::new);
 		EffectHandler.getInstance().registerHandler("SummonAgathion", SummonAgathion::new);
 		EffectHandler.getInstance().registerHandler("SummonCubic", SummonCubic::new);
+		EffectHandler.getInstance().registerHandler("SummonGuardian", SummonGuardian::new);
 		EffectHandler.getInstance().registerHandler("SummonHallucination", SummonHallucination::new);
 		EffectHandler.getInstance().registerHandler("SummonMulti", SummonMulti::new);
 		EffectHandler.getInstance().registerHandler("SummonNpc", SummonNpc::new);
 		EffectHandler.getInstance().registerHandler("SummonPet", SummonPet::new);
 		EffectHandler.getInstance().registerHandler("SummonPoints", SummonPoints::new);
+		EffectHandler.getInstance().registerHandler("SummonShadow", SummonShadow::new);
 		EffectHandler.getInstance().registerHandler("SummonTrap", SummonTrap::new);
 		EffectHandler.getInstance().registerHandler("Sweeper", Sweeper::new);
 		EffectHandler.getInstance().registerHandler("Synergy", Synergy::new);
@@ -366,34 +448,51 @@ public class EffectMasterHandler
 		EffectHandler.getInstance().registerHandler("TeleportToPlayer", TeleportToPlayer::new);
 		EffectHandler.getInstance().registerHandler("TeleportToSummon", TeleportToSummon::new);
 		EffectHandler.getInstance().registerHandler("TeleportToTarget", TeleportToTarget::new);
-		EffectHandler.getInstance().registerHandler("FlyAway", FlyAway::new);
+		EffectHandler.getInstance().registerHandler("TeleportToTeleportLocation", TeleportToTeleportLocation::new);
 		EffectHandler.getInstance().registerHandler("TransferDamageToPlayer", TransferDamageToPlayer::new);
 		EffectHandler.getInstance().registerHandler("TransferDamageToSummon", TransferDamageToSummon::new);
 		EffectHandler.getInstance().registerHandler("TransferHate", TransferHate::new);
 		EffectHandler.getInstance().registerHandler("Transformation", Transformation::new);
 		EffectHandler.getInstance().registerHandler("TrapDetect", TrapDetect::new);
 		EffectHandler.getInstance().registerHandler("TrapRemove", TrapRemove::new);
+		EffectHandler.getInstance().registerHandler("TriggerHealPercentBySkill", TriggerHealPercentBySkill::new);
 		EffectHandler.getInstance().registerHandler("TriggerSkill", TriggerSkill::new);
-		EffectHandler.getInstance().registerHandler("TriggerSkillByAttack", TriggerSkillByAttack::new);
 		EffectHandler.getInstance().registerHandler("TriggerSkillByAvoid", TriggerSkillByAvoid::new);
-		EffectHandler.getInstance().registerHandler("TriggerSkillByDamage", TriggerSkillByDamage::new);
+		EffectHandler.getInstance().registerHandler("TriggerSkillByCombatPower", TriggerSkillByCombatPower::new);
+		EffectHandler.getInstance().registerHandler("TriggerSkillByDamageDealt", TriggerSkillByDamageDealt::new);
+		EffectHandler.getInstance().registerHandler("TriggerSkillByDamageReceived", TriggerSkillByDamageReceived::new);
 		EffectHandler.getInstance().registerHandler("TriggerSkillByDeathBlow", TriggerSkillByDeathBlow::new);
+		EffectHandler.getInstance().registerHandler("TriggerSkillByDualRange", TriggerSkillByDualRange::new);
 		EffectHandler.getInstance().registerHandler("TriggerSkillByHpPercent", TriggerSkillByHpPercent::new);
 		EffectHandler.getInstance().registerHandler("TriggerSkillByKill", TriggerSkillByKill::new);
 		EffectHandler.getInstance().registerHandler("TriggerSkillByMagicType", TriggerSkillByMagicType::new);
+		EffectHandler.getInstance().registerHandler("TriggerSkillByMaxHp", TriggerSkillByMaxHp::new);
 		EffectHandler.getInstance().registerHandler("TriggerSkillBySkill", TriggerSkillBySkill::new);
-		EffectHandler.getInstance().registerHandler("TriggerSkillBySkillAttack", TriggerSkillBySkillAttack::new);
+		EffectHandler.getInstance().registerHandler("TriggerSkillBySkillDamage", TriggerSkillBySkillDamage::new);
+		EffectHandler.getInstance().registerHandler("TriggerSkillByStat", TriggerSkillByStat::new);
+		EffectHandler.getInstance().registerHandler("TriggerSkillByTargetType", TriggerSkillByTargetType::new);
+		EffectHandler.getInstance().registerHandler("TriggerSkillByTripleRange", TriggerSkillByTripleRange::new);
+		EffectHandler.getInstance().registerHandler("TriggerSkillWithDelay", TriggerSkillWithDelay::new);
 		EffectHandler.getInstance().registerHandler("TwoHandedBluntBonus", TwoHandedBluntBonus::new);
+		EffectHandler.getInstance().registerHandler("TwoHandedStance", TwoHandedStance::new);
 		EffectHandler.getInstance().registerHandler("TwoHandedSwordBonus", TwoHandedSwordBonus::new);
 		EffectHandler.getInstance().registerHandler("Unsummon", Unsummon::new);
 		EffectHandler.getInstance().registerHandler("UnsummonAgathion", UnsummonAgathion::new);
+		EffectHandler.getInstance().registerHandler("UnsummonCubic", UnsummonCubic::new);
+		EffectHandler.getInstance().registerHandler("UnsummonGuardiansOnExit", UnsummonGuardiansOnExit::new);
 		EffectHandler.getInstance().registerHandler("UnsummonServitors", UnsummonServitors::new);
 		EffectHandler.getInstance().registerHandler("Untargetable", Untargetable::new);
 		EffectHandler.getInstance().registerHandler("VampiricAttack", VampiricAttack::new);
 		EffectHandler.getInstance().registerHandler("VampiricDefence", VampiricDefence::new);
+		EffectHandler.getInstance().registerHandler("VipUp", VipUp::new);
 		EffectHandler.getInstance().registerHandler("VitalityExpRate", VitalityExpRate::new);
 		EffectHandler.getInstance().registerHandler("VitalityPointsRate", VitalityPointsRate::new);
 		EffectHandler.getInstance().registerHandler("VitalityPointUp", VitalityPointUp::new);
+		EffectHandler.getInstance().registerHandler("WeaponAttackAngleBonus", WeaponAttackAngleBonus::new);
+		EffectHandler.getInstance().registerHandler("WeaponBonusMagicalAttack", WeaponBonusMagicalAttack::new);
+		EffectHandler.getInstance().registerHandler("WeaponBonusMagicalAttackMultiplier", WeaponBonusMagicalAttackMultiplier::new);
+		EffectHandler.getInstance().registerHandler("WeaponBonusPhysicalAttack", WeaponBonusPhysicalAttack::new);
+		EffectHandler.getInstance().registerHandler("WeaponBonusPhysicalAttackMultiplier", WeaponBonusPhysicalAttackMultiplier::new);
 		EffectHandler.getInstance().registerHandler("WeightLimit", WeightLimit::new);
 		EffectHandler.getInstance().registerHandler("WeightPenalty", WeightPenalty::new);
 		EffectHandler.getInstance().registerHandler("WorldChatPoints", WorldChatPoints::new);

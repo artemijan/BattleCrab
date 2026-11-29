@@ -503,8 +503,8 @@ fn heal_percent_restores_a_share_of_max_hp() {
     );
 }
 
-/// G19 `Lethal` effect: Lethal Blow (344, real dist data — pairs `FatalBlow`
-/// with `fullLethal` 0 / `halfLethal` 15) sets the target's CP to 1 on a
+/// G19 `Lethal` effect: Divine Rogue Deadly Blow (689, real dist data — pairs
+/// `FatalBlow` with `fullLethal` 0 / `halfLethal` 10) sets the target's CP to 1 on a
 /// landed half-kill — previously dropped, so Backstab/Lethal Blow/Deadly
 /// Blow/Critical Blow/Lethal Shot dealt their (already-ported) damage but
 /// never rolled the bonus kill chance. Force-targets a second player (`ctrl`)
@@ -532,14 +532,14 @@ fn lethal_half_kill_sets_player_cp_to_1() {
         .get_component_mut::<SkillBook>(&5601)
         .unwrap()
         .0
-        .insert(344, 1);
-    // `EquipWeapon` DAGGER/DUALDAGGER — Bone Dagger satisfies it.
+        .insert(689, 1);
+    // Deadly Blow has no weapon condition; the Bone Dagger is incidental.
     arm(&mut world, 5601, 11);
     world
         .objects
         .get_component_mut::<Vitals>(&5601)
         .unwrap()
-        .cur_mp = 200.0;
+        .cur_mp = 200.0; // Deadly Blow costs 72
     // A level-1 default has a tiny naked CP pool (possibly already ≤ 1) —
     // give the target real headroom so "drained to 1" is an observable drop.
     {
@@ -554,7 +554,7 @@ fn lethal_half_kill_sets_player_cp_to_1() {
     handle_action(&mut world, 1, &action_body(5602, 0));
     drain(&mut a_rx);
     world.force_rolls(std::iter::repeat_n(0, 30));
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(344, true)); // ctrl: force a clean player target
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(689, true)); // ctrl: force a clean player target
     advance_world(&mut world, 30); // hitTime 1080 ms
 
     assert_eq!(
@@ -602,13 +602,13 @@ fn a_lethal_cast_counters_twice_because_java_rolls_it_from_both_sites() {
         .get_component_mut::<SkillBook>(&5621)
         .unwrap()
         .0
-        .insert(344, 1);
+        .insert(689, 1);
     arm(&mut world, 5621, 11);
     world
         .objects
         .get_component_mut::<Vitals>(&5621)
         .unwrap()
-        .cur_mp = 200.0;
+        .cur_mp = 200.0; // Deadly Blow costs 72
     // Survive the blow: the counter bails on a dead target, so a one-shot
     // victim would silently lose the second roll and look like a missing
     // call site.
@@ -637,7 +637,7 @@ fn a_lethal_cast_counters_twice_because_java_rolls_it_from_both_sites() {
     drain(&mut a_rx);
     drain(&mut b_rx);
     world.force_rolls(std::iter::repeat_n(0, 40));
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(344, true));
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(689, true));
     advance_world(&mut world, 30);
 
     let counters = drain(&mut b_rx)
@@ -658,8 +658,8 @@ fn a_lethal_cast_counters_twice_because_java_rolls_it_from_both_sites() {
 
 /// The other half of `Lethal`: raid bosses are immune (`isLethalable()`),
 /// mirroring the same raid-immunity check `Mute`'s cast-interrupt already
-/// has. A real dist raid boss (3404 "Tracker Captain Sharuk", level 23 — well
-/// under Lethal Blow's magicLevel 76, so the separate level gate doesn't
+/// has. A real dist raid boss (25372 "Discarded Guard", level 20 — well
+/// under Deadly Blow's magicLevel 80, so the separate level gate doesn't
 /// interfere) takes `FatalBlow`'s damage but keeps its Force/CP-equivalent
 /// untouched: HP drops from the blow, but never gets forced to 1 or halved
 /// again on top of that by a landed Lethal.
@@ -675,17 +675,17 @@ fn lethal_spares_a_raid_boss() {
         .get_component_mut::<SkillBook>(&5611)
         .unwrap()
         .0
-        .insert(344, 1);
-    // `EquipWeapon` DAGGER/DUALDAGGER — Bone Dagger satisfies it.
+        .insert(689, 1);
+    // Deadly Blow has no weapon condition; the Bone Dagger is incidental.
     arm(&mut world, 5611, 11);
     world
         .objects
         .get_component_mut::<Vitals>(&5611)
         .unwrap()
-        .cur_mp = 200.0;
+        .cur_mp = 200.0; // Deadly Blow costs 72
 
     let npc_oid = NPC_OID + 10;
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 3404, 30, 0, 0, 1_000_000, 100);
+    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 25372, 30, 0, 0, 1_000_000, 100);
     world
         .npc_regions
         .entry(extra.1.0)
@@ -693,20 +693,20 @@ fn lethal_spares_a_raid_boss() {
         .push(npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
     let cs = game_loop::npc::npc_combat_stats(
-        world.data.npc_data.get(3404).unwrap(),
+        world.data.npc_data.get(25372).unwrap(),
         &world.data.stat_bonus,
     );
     world.objects.add_components(&npc_oid, cs);
     assert!(
-        world.data.npc_data.get(3404).unwrap().is_raid(),
-        "sanity: 3404 really is a RaidBoss template"
+        world.data.npc_data.get(25372).unwrap().is_raid(),
+        "sanity: 25372 really is a RaidBoss template"
     );
     let hp_before = pvit(&world, npc_oid).cur_hp;
 
     handle_action(&mut world, 1, &action_body(npc_oid, 0));
     drain(&mut a_rx);
     world.force_rolls(std::iter::repeat_n(0, 30));
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(344, false));
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(689, false));
     advance_world(&mut world, 30); // hitTime 1080 ms
 
     let hp_after = pvit(&world, npc_oid).cur_hp;
@@ -799,6 +799,72 @@ fn the_skill_power_stats_scale_finished_skill_damage() {
     assert!(
         (boosted_m - plain_m * 2.0).abs() < 1.0,
         "MAGICAL_SKILL_POWER ×2 doubles it ({plain_m} → {boosted_m})"
+    );
+}
+
+/// **`SKILL_POWER_ADD` is added to a skill's power before the formula runs.**
+/// A nuke's damage is proportional to its power, so adding the skill's own
+/// power doubles it exactly; a physical skill's is `k·(pAtk·levelMod + power)`,
+/// so each equal step of the add raises it by the same amount.
+#[test]
+fn skill_power_add_raises_a_skills_power() {
+    use crate::game_loop;
+    use model::components::stats::StatModifiers;
+    use model::stats::Stat;
+
+    const POWER_STRIKE: i32 = 3;
+    const WIND_STRIKE: i32 = 1177;
+    const CASTER: i32 = 6402;
+    let npc = game_loop::npc::FIRST_NPC_OBJECT_ID + 7802;
+
+    let (mut world, ..) = test_world();
+    world.data = dist::game_data_owned();
+    let _rx = ingame_player_access(&mut world, 1, CASTER, 0);
+    add_test_npc(&mut world, npc, 20001, "Monster", 20, 0, 0, 0);
+
+    let measure = |world: &mut World, skill_id: i32, add: f64| -> f64 {
+        let mut mods = world
+            .objects
+            .get_component::<StatModifiers>(&CASTER)
+            .cloned()
+            .expect("modifiers");
+        mods.add.insert(Stat::SkillPowerAdd, add);
+        world.objects.add_components(&CASTER, mods);
+        if let Some(v) = world.objects.get_component_mut::<Vitals>(&npc) {
+            v.max_hp = 1_000_000;
+            v.cur_hp = 1_000_000.0;
+        }
+        let skill = skill_by_id(world, skill_id, 1).expect("skill");
+        world.clear_forced_rolls();
+        world.force_rolls([50; 12]);
+        effects::apply_skill_effects(world, CASTER, npc, &skill);
+        1_000_000.0 - hp_of(world, npc)
+    };
+
+    let wind_power = skill_by_id(&world, WIND_STRIKE, 1)
+        .expect("Wind Strike")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            model::skill::effects::SkillEffect::MagicalDamage { power, .. } => Some(*power),
+            _ => None,
+        })
+        .expect("MagicalDamage");
+    let plain_m = measure(&mut world, WIND_STRIKE, 0.0);
+    let added_m = measure(&mut world, WIND_STRIKE, wind_power);
+    assert!(plain_m > 0.0, "the nuke deals damage at all: {plain_m}");
+    assert!(
+        (added_m - plain_m * 2.0).abs() < 1.0,
+        "SKILL_POWER_ADD = power doubles a nuke ({plain_m} → {added_m})"
+    );
+
+    let d0 = measure(&mut world, POWER_STRIKE, 0.0);
+    let d1 = measure(&mut world, POWER_STRIKE, 100.0);
+    let d2 = measure(&mut world, POWER_STRIKE, 200.0);
+    assert!(d1 > d0 + 1.0, "the add raises the skill ({d0} → {d1})");
+    assert!(
+        ((d2 - d1) - (d1 - d0)).abs() < 1.0,
+        "and linearly in power ({d0}, {d1}, {d2})"
     );
 }
 

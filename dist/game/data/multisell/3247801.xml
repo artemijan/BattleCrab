@@ -1,77 +1,59 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../xsd/multisell.xsd">
 	<npcs>
-		<npc>32478</npc> <!-- Dimensional Merchant -->
+		<npc>-1</npc> <!-- Dimensional Merchant / Everywhere -->
 	</npcs>
 	<item>
-		<!-- Attendance Coin -->
-		<ingredient count="7" id="29564" />
-		<!-- Soulshots (No-grade) -->
-		<production count="100" id="1835" />
+		<!-- Soulshot Ticket -->
+		<ingredient count="1" id="90907" />
+		<!-- Soulshots -->
+		<production count="500" id="91927" />
 	</item>
 	<item>
-		<!-- Attendance Coin -->
-		<ingredient count="10" id="29564" />
-		<!-- Soulshots (D-grade) -->
-		<production count="100" id="1463" />
+		<!-- Soulshot Ticket -->
+		<ingredient count="1" id="90907" />
+		<!-- Spiritshot -->
+		<production count="334" id="91928" />
 	</item>
 	<item>
-		<!-- Attendance Coin -->
-		<ingredient count="15" id="29564" />
-		<!-- Soulshots (C-grade) -->
-		<production count="100" id="1464" />
+		<!-- Soulshot Ticket -->
+		<ingredient count="1" id="90907" />
+		<!-- Blessed SoulShots -->
+		<production count="200" id="91929" />
 	</item>
 	<item>
-		<!-- Attendance Coin -->
-		<ingredient count="35" id="29564" />
-		<!-- Blessed Spiritshot (No-grade) -->
-		<production count="100" id="3947" />
+		<!-- Soulshot Ticket -->
+		<ingredient count="1" id="90907" />
+		<!-- Blessed Spiritshot -->
+		<production count="134" id="91930" />
 	</item>
 	<item>
-		<!-- Attendance Coin -->
-		<ingredient count="45" id="29564" />
-		<!-- Blessed Spiritshot (D-grade) -->
-		<production count="100" id="3948" />
-	</item>
-	<item>
-		<!-- Attendance Coin -->
-		<ingredient count="90" id="29564" />
-		<!-- Blessed Spiritshot (C-grade) -->
-		<production count="100" id="3949" />
-	</item>
-	<item>
-		<!-- Attendance Coin -->
-		<ingredient count="600" id="29564" />
+		<!-- Soulshot Ticket -->
+		<ingredient count="300" id="90907" />
 		<!-- Red Party Mask -->
 		<production count="1" id="6394" />
 	</item>
 	<item>
-		<!-- Attendance Coin -->
-		<ingredient count="600" id="29564" />
-		<!-- Top Hat -->
-		<production count="1" id="23482" />
-	</item>
-	<item>
-		<!-- Attendance Coin -->
-		<ingredient count="600" id="29564" />
+		<!-- Soulshot Ticket -->
+		<ingredient count="300" id="90907" />
 		<!-- Jester Hat -->
 		<production count="1" id="8562" />
 	</item>
 	<item>
-		<!-- Attendance Coin -->
-		<ingredient count="600" id="29564" />
+		<!-- Soulshot Ticket -->
+		<ingredient count="300" id="90907" />
 		<!-- Jester Hat -->
 		<production count="1" id="8563" />
 	</item>
 	<item>
-		<!-- Attendance Coin -->
-		<ingredient count="600" id="29564" />
+		<!-- Soulshot Ticket -->
+		<ingredient count="300" id="90907" />
 		<!-- Dapper Cap -->
 		<production count="1" id="8564" />
 	</item>
 	<item>
-		<!-- Attendance Coin -->
-		<ingredient count="600" id="29564" />
+		<!-- Soulshot Ticket -->
+		<ingredient count="300" id="90907" />
 		<!-- Cat Ears -->
 		<production count="1" id="6843" />
 	</item>

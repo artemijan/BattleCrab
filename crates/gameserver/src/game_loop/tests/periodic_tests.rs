@@ -55,6 +55,10 @@ fn periodic_skill(id: i32, effects: Vec<SkillEffect>, toggle: bool) -> Skill {
         activate_rate: -1,
         lvl_bonus_rate: 0,
         over_hit: false,
+        light_soul_max_consume: 0,
+        shadow_soul_max_consume: 0,
+        is_triggered_skill: false,
+        charge_consume_count: 0,
         abnormal_visuals: Vec::new(),
         toggle_group_id: 0,
         affect_scope: AffectScope::Single,
@@ -64,6 +68,9 @@ fn periodic_skill(id: i32, effects: Vec<SkillEffect>, toggle: bool) -> Skill {
         can_be_dispelled: true,
         is_debuff: false,
         stay_after_death: false,
+        irreplaceable_buff: false,
+        subordination_abnormal_type: "NONE".to_owned(),
+        abnormal_instant: false,
         effects,
         ..Default::default()
     }
@@ -265,6 +272,7 @@ fn heal_effect_scales_received_healing() {
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         })],
         false,
     ));

@@ -53,6 +53,12 @@ pub struct PvpState {
 #[derive(Component, Debug, Clone, Copy)]
 pub struct LockedTarget(pub i32);
 
+/// Java `Playable._transferDmgTo`: the player a `TransferDamageToPlayer`
+/// buff sends this playable's damage share to. Set by the effect's
+/// `onStart`, cleared by its `onExit`.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct TransferDamageTo(pub i32);
+
 /// Currently targeted object id (Java `Creature._target`), player-only —
 /// NPC targeting goes through the aggro list.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -76,7 +82,7 @@ pub struct Intent(pub crate::model::PlayerIntent);
 /// Written while a cast or attack swing is in flight, consumed when it stops
 /// (`stop_casting` / the `AttackFinish` task), dropped on death/teleport.
 /// The slot is last-click-wins, matching Java's observable outcomes: a move
-/// packet wipes `_queuedSkill` (`MoveBackwardToLocation.runImpl`), and a
+/// packet wipes `_queuedSkill` (`MoveToLocation.runImpl`), and a
 /// queued skill's `stopCasting` launch supersedes the saved move. Known
 /// narrowing: Java keeps the equip in its own slot and can fire it
 /// *alongside* a queued move; this single slot keeps only the last click.
@@ -120,19 +126,15 @@ pub struct RangedReload {
     pub ready_at_tick: u64,
 }
 
-/// A **summon's** charged shots — Java's `Creature._chargedShots`.
+/// A non-player creature's charged shots — Java's `Creature._chargedShots`.
 ///
-/// Java keeps that field on `Creature`, so players and summons share it; this
-/// port grew the player half first (`Player.is_charged_shot`) and only needs
-/// the summon half now. Kept as a separate component **deliberately** rather
-/// than unified: folding `Player`'s shot bits in would touch every player-shot
-/// call site for no behavioural gain — revisit only if a third shot carrier
-/// ever appears.
+/// Java keeps that field on `Creature`. A player's bits live on
+/// [`Player::charged_shots`](crate::model::Player); this is every other
+/// creature's (summons, fake players, monsters with template shots). Read and
+/// write it through [`crate::game_loop::combat::charged`], which picks the
+/// right one.
 #[derive(Component, Debug, Clone, Copy, Default)]
-pub struct ChargedShots {
-    pub soulshot: bool,
-    pub spiritshot: bool,
-}
+pub struct ChargedShots(pub u8);
 
 /// Java `Creature.setLethalable(false)` — this NPC cannot be finished by a
 /// lethal blow (`Lethal`/`HalfKill`). Raid bosses are immune by template; this
@@ -148,6 +150,35 @@ pub struct NotLethalable;
 /// like Core, which melee adjacent attackers but never chase.
 #[derive(Component, Debug, Clone, Copy)]
 pub struct Immobilized;
+
+/// Java `Creature.disableCoreAI(true)`: the attackable AI never fights.
+/// `thinkAttack` returns at once and `onEvtAttacked` sets no attack
+/// intention, so a hit draws no counterattack; the script drives the NPC.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct CoreAiDisabled;
+
+/// Java `Attackable.setCanReturnToSpawnPoint(false)`: with no target,
+/// `thinkActive` returns before the walk home and the random walk.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct NoReturnToSpawn;
+
+/// Java `Attackable.setSeeThroughSilentMove(true)`: this monster notices a
+/// silent-moving player, as a raid boss does.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct SeesThroughSilentMove;
+
+/// Java `Npc.setAutoAttackable(false)` on an NPC whose class would be
+/// auto-attackable (a `Monster`): a player has to force the attack.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct NotAutoAttackable;
+
+/// An instant `KnockBack` push's hold on its victim (Java's
+/// `ACTIVE_KNOCKBACKS` entry, unlocked after `max(300, delay +
+/// animationSpeed + 200)` ms): no second throw lands before `until_tick`.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct KnockbackLock {
+    pub until_tick: u64,
+}
 
 /// Java `Creature.disableAllSkills()` — the `_allSkillsDisabled` flag, set
 /// directly by scripts rather than by any abnormal.
@@ -165,3 +196,49 @@ pub struct SkillsDisabled;
 /// scheduled clear, exactly like `Casting`/`Movement`.
 #[derive(Component, Debug, Clone, Copy)]
 pub struct SitBlock;
+
+/// `PvpFlaggingStopTask`'s three quest timers on one fake player — the seq of
+/// the pending one, `None` with none pending. Java's `startQuestTimer`
+/// ignores a start while a timer of that name already waits, and drops a
+/// timer as it fires.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct FakePlayerFlagTimers {
+    pub check: Option<u64>,
+    pub finish: Option<u64>,
+    pub remove: Option<u64>,
+}
+
+/// One of the [`FakePlayerFlagTimers`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FakePlayerFlagEvent {
+    /// `FLAG_CHECK`: still fighting a playable? Keep the flag.
+    Check,
+    /// `FINISH_FLAG`: start blinking.
+    Finish,
+    /// `REMOVE_FLAG`: clear it.
+    Remove,
+}
+
+/// Who dealt one [`DamageTaken`] hit, as `ExDieInfo` writes it: an NPC by
+/// template id, anything else (a player, a summon) by name and clan name.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DamageTakenBy {
+    Npc(i32),
+    Player { name: String, clan: String },
+}
+
+/// Java `DamageTakenHolder`: one hit in a player's damage log.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DamageTaken {
+    pub by: DamageTakenBy,
+    /// The skill's display id, 0 for a plain hit.
+    pub skill_id: i32,
+    pub damage: f64,
+    /// `DamageTakenType.getClientId()`.
+    pub kind: i16,
+}
+
+/// Java `Player._lastDamageTaken`: the last 20 hits, oldest first. Cleared on
+/// revive and when the combat stance of a player with a summon ends.
+#[derive(Component, Debug, Clone, Default)]
+pub struct LastDamageTaken(pub std::collections::VecDeque<DamageTaken>);

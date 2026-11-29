@@ -30,7 +30,6 @@ use crate::model::clan::{
     CS_DISMISS, CS_MANAGE_SIEGE, CS_MANOR_ADMIN, CS_OPEN_DOOR, CS_SET_FUNCTIONS, CS_TAXES,
     CS_USE_FUNCTIONS,
 };
-use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
 
 /// The Lord's Crown and the two side cloaks.
@@ -146,6 +145,8 @@ impl QuestScript for CastleChamberlain {
             "manage_vault" => vault_page(ctx, "castlemanagevault.html"),
             "manage_vault_deposit" => vault_page(ctx, "castlemanagevault_deposit.html"),
             "manage_vault_withdraw" => vault_page(ctx, "castlemanagevault_withdraw.html"),
+            "manage_taxes" => manage_taxes(ctx),
+            "change_tax" => change_tax(ctx, &mut tokens),
             "deposit" => deposit(ctx, amount_token(&mut tokens)),
             "withdraw" => withdraw(ctx, amount_token(&mut tokens)),
             "fort_status" => fort_status(ctx),
@@ -212,6 +213,45 @@ fn vault_page(ctx: &mut QuestCtx, file: &str) -> Option<String> {
     Some(ctx.get_htm(file).replace("%tax_income%", &balance))
 }
 
+/// Java `case "manage_taxes"`: the owner's `TAX_RATE_<id>`, for a vault
+/// holder.
+fn manage_taxes(ctx: &mut QuestCtx) -> Option<String> {
+    if !vault_access(ctx) {
+        return Some("chamberlain-21.html".to_string());
+    }
+    let current = chamberlain_castle_id(ctx.npc_id).map_or(0, |id| {
+        crate::game_loop::upkeep::global_vars::get_i64(
+            ctx.world,
+            &crate::game_loop::siege::treasury::tax_rate_var(id),
+            0,
+        )
+    });
+    Some(
+        ctx.get_htm("castle_tax_manage.html")
+            .replace("%current_tax%", &current.to_string()),
+    )
+}
+
+/// Java `case "change_tax"`: the new percent, capped at `MAX_TAX_RATE` (and
+/// not floored, as Java). A missing or non-numeric amount throws in Java;
+/// either way the player gets no page.
+fn change_tax<'a>(
+    ctx: &mut QuestCtx,
+    tokens: &mut impl Iterator<Item = &'a str>,
+) -> Option<String> {
+    if !vault_access(ctx) {
+        return Some("chamberlain-21.html".to_string());
+    }
+    let new_tax = tokens.next()?.parse::<i32>().ok()?;
+    let castle_id = chamberlain_castle_id(ctx.npc_id)?;
+    crate::game_loop::upkeep::global_vars::set(
+        ctx.world,
+        &crate::game_loop::siege::treasury::tax_rate_var(castle_id),
+        new_tax.min(crate::game_loop::siege::treasury::MAX_TAX_RATE),
+    );
+    None
+}
+
 /// Java `case "deposit"`: `0 < amount < MAX_ADENA`, the player must hold it,
 /// and it lands in the treasury untaxed. Java always returns the main page —
 /// including when the amount was out of range or unaffordable (the "not enough
@@ -275,11 +315,10 @@ fn castle_treasury(ctx: &QuestCtx) -> i64 {
 /// the player just gets the "deactivated" chat line.
 fn manor(ctx: &mut QuestCtx) -> Option<String> {
     if !ctx.world.cfg.general.allow_manor {
-        crate::game_loop::helpers::send_sm_to_client(
+        crate::game_loop::helpers::send_message(
             ctx.world,
             ctx.client_id,
-            sm_ids::S1_TEXT,
-            &[SmParam::Text("Manor system is deactivated.".to_string())],
+            "Manor system is deactivated.",
         );
         return None;
     }
@@ -409,7 +448,7 @@ fn operate_door<'a>(
         if open {
             crate::game_loop::npc::doors::open_door_by_id(ctx.world, door_id);
         } else {
-            close_door_by_id(ctx.world, door_id);
+            crate::game_loop::npc::doors::close_door_by_id(ctx.world, door_id);
         }
     }
     Some(
@@ -420,23 +459,6 @@ fn operate_door<'a>(
         }
         .to_string(),
     )
-}
-
-/// `Door.closeMe` by door id (the mirror of `open_door_by_id`).
-fn close_door_by_id(world: &mut crate::world::World, door_id: i32) {
-    let oid = world.door_regions.values().flatten().copied().find(|oid| {
-        world
-            .objects
-            .get_component::<crate::model::components::space::InstanceDoorOpen>(oid)
-            .is_none()
-            && world
-                .objects
-                .get_component::<crate::model::door::Door>(oid)
-                .is_some_and(|d| d.door_id == door_id)
-    });
-    if let Some(oid) = oid {
-        crate::game_loop::npc::doors::close_door(world, oid);
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -664,7 +686,7 @@ fn func_replace(ctx: &QuestCtx, html: String, func: i32, tag: &str) -> String {
             .replace(
                 &format!("%{tag}Reset%"),
                 &format!(
-                    "[<a action=\"bypass -h Quest CastleChamberlain {tag} 0\">Deactivate</a>]"
+                    "[<a action=\"bypass -h Script CastleChamberlain {tag} 0\">Deactivate</a>]"
                 ),
             )
         }
@@ -788,7 +810,7 @@ fn teleport(ctx: &mut QuestCtx) -> Option<String> {
         player,
         npc,
         &format!("tel{}", func.level),
-        "Quest CastleChamberlain goto",
+        "Script CastleChamberlain goto",
     );
     None
 }
@@ -1010,7 +1032,7 @@ fn castle_name(ctx: &QuestCtx) -> String {
         .unwrap_or_default()
 }
 
-/// Java `isOwner`: `canOverrideCond(CASTLE_CONDITIONS)` (a GM here) or the
+/// Java `isOwner`: `isGM()` or the
 /// player's clan owns this chamberlain's castle.
 fn is_owner(ctx: &QuestCtx) -> bool {
     let Some(player) = ctx.world.objects.get_component::<Player>(&ctx.player) else {

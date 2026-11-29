@@ -32,7 +32,8 @@ pub struct PartySummonView {
     pub object_id: i32,
     /// Java writes `getId() + 1000000` — the client's summon-template space.
     pub npc_id: i32,
-    /// 1 = pet, 2 = servitor (the same discriminator `PetInfo` carries).
+    /// `Summon.getSummonType()`: 2 = pet, 1 = servitor (the same
+    /// discriminator `PetInfo` carries).
     pub summon_type: u8,
     pub name: String,
     pub hp: i32,
@@ -69,14 +70,19 @@ pub fn ask_join_party(requestor_name: &str, loot_rule_id: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `serverpackets/JoinParty` — the answer echoed to the requestor. The
-/// trailing int is a field Java labels "Find me!" and does not identify;
-/// written 0 there too.
-pub fn join_party(response: i32) -> Vec<u8> {
+/// `serverpackets/JoinParty` — the answer echoed to the requestor, with the
+/// requestor's `ClientSettings` party contribution type; a non-zero type adds
+/// two ints Java labels "Find me!" and writes 0.
+pub fn join_party(response: i32, contribution_type: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::JOIN_PARTY);
     w.write_i32(response);
-    w.write_i32(0);
+    w.write_i32(contribution_type);
+    if contribution_type != 0 {
+        // Java's two unknown zeros.
+        w.write_i32(0);
+        w.write_i32(0);
+    }
     w.into_bytes()
 }
 
@@ -110,6 +116,7 @@ pub fn party_small_window_all(
         write_party_member(&mut w, m);
         w.write_u8(1); // unk
         w.write_i16(m.race as i16);
+        w.write_i32(0); // 228
         write_summons(&mut w, &m.summons);
     }
     w.into_bytes()
@@ -129,6 +136,7 @@ pub fn party_small_window_add(
     write_party_member(&mut w, member);
     w.write_u8(0);
     w.write_i16(member.race as i16);
+    w.write_i32(0); // 228
     w.into_bytes()
 }
 
@@ -249,17 +257,109 @@ pub fn ex_tactical_sign(target: i32, token_id: i32) -> Vec<u8> {
 /// `ExInzoneWaiting` — the `/instancezone` re-enter window: the template id of
 /// the instance the player is standing in (`-1` for the overworld) and one
 /// `(templateId, secondsLeft)` pair per instance still on cooldown. Java's
-/// leading byte is `!hide`, and the command always passes `hide = false`.
-pub fn ex_inzone_waiting(current_template_id: i32, reuse: &[(i32, i32)]) -> Vec<u8> {
+/// leading byte is `!hide`; the `/instancezone` command passes `false`,
+/// `RequestInzoneWaitingTime` (0xD0:0xBD) its own flag.
+pub fn ex_inzone_waiting(current_template_id: i32, reuse: &[(i32, i32)], hide: bool) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EX);
     w.write_i16(opcodes::EX_INZONE_WAITING_INFO);
-    w.write_u8(1); // !hide
+    w.write_u8(u8::from(!hide));
     w.write_i32(current_template_id);
     w.write_i32(reuse.len() as i32);
     for (template_id, seconds) in reuse {
         w.write_i32(*template_id);
         w.write_i32(*seconds);
+    }
+    w.into_bytes()
+}
+
+/// `ExDivideAdenaStart` — opens the distribution window.
+pub fn ex_divide_adena_start() -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_DIVIDE_ADENA_START);
+    w.into_bytes()
+}
+
+/// `ExDivideAdenaCancel` — closes it; Java's byte is an unknown 0.
+pub fn ex_divide_adena_cancel() -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_DIVIDE_ADENA_CANCEL);
+    w.write_u8(0);
+    w.into_bytes()
+}
+
+/// `ExDivideAdenaDone` — one member's share.
+pub fn ex_divide_adena_done(
+    is_party_leader: bool,
+    is_cc_leader: bool,
+    adena_count: i64,
+    share: i64,
+    member_count: i32,
+    distributor: &str,
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_DIVIDE_ADENA_DONE);
+    w.write_u8(u8::from(is_party_leader));
+    w.write_u8(u8::from(is_cc_leader));
+    w.write_i32(member_count);
+    w.write_i64(share);
+    w.write_i64(adena_count);
+    w.write_string(distributor);
+    w.into_bytes()
+}
+
+/// `ExRequestNewInvitePartyInquiry`'s fields.
+pub struct InvitePartyInquiryView<'a> {
+    pub name: &'a str,
+    pub req_type: u8,
+    pub say_type: u8,
+    pub rank_grade: u8,
+    /// Written as a byte, as Java's `writeByte(int)` truncates it.
+    pub castle_id: i32,
+    pub busy: bool,
+    pub object_id: i32,
+}
+
+/// `ExRequestNewInvitePartyInquiry`: a "looking for a party" line.
+pub fn ex_request_new_invite_party_inquiry(v: &InvitePartyInquiryView) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_REQUEST_INVITE_PARTY);
+    w.write_sized_string(v.name);
+    w.write_u8(v.req_type);
+    w.write_u8(v.say_type);
+    w.write_u8(v.rank_grade);
+    w.write_u8(v.castle_id as u8);
+    w.write_u8(u8::from(v.busy));
+    w.write_i32(0); // chat background
+    w.write_i32(v.object_id);
+    w.into_bytes()
+}
+
+/// `PartySpelled` (0xF4): a party member's — or a summon's — buff row in the
+/// party window (Java `EffectList.updateEffectIcons`). `kind` is Java's
+/// `isServitor() ? 2 : isPet() ? 1 : 0`. The caller has already dropped
+/// toggles, healing potions and rows hidden by `isDisplayedForEffected`.
+pub fn party_spelled(
+    kind: i32,
+    object_id: i32,
+    buffs: &[&crate::model::skill::active_buff::ActiveBuff],
+    now_tick: u64,
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::PARTY_SPELLED_INFO);
+    w.write_i32(kind);
+    w.write_i32(object_id);
+    w.write_i32(buffs.len() as i32);
+    for b in buffs {
+        w.write_i32(b.skill_id);
+        w.write_i16(b.skill_level as i16);
+        w.write_i16(0); // Sub level
+        w.write_i32(b.abnormal_type_client_id);
+        w.write_optional_int(b.time(now_tick));
     }
     w.into_bytes()
 }

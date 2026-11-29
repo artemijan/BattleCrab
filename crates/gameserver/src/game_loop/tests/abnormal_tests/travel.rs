@@ -76,7 +76,7 @@ fn every_destination_escape_scroll_now_carries_a_teleport() {
     );
     assert_eq!(
         a,
-        Some((-114558, 253605, -1536)),
+        Some((-84200, 244566, -3728)),
         "Talking Island, straight out of the datapack"
     );
 }

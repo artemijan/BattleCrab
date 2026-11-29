@@ -46,6 +46,31 @@ pub(crate) fn warn_err<T>(res: Result<T, DbErr>) {
         warn!("DB thread: query failed: {e}");
     }
 }
+/// `ItemVariables.TRANSMOG_ID`: the `item_variables` row the Transmog NPC
+/// writes.
+pub(crate) const TRANSMOG_VAR: &str = "transmogId";
+/// `ItemVariables.BLESSED`: the `item_variables` row a blessing scroll
+/// writes, `"true"` (`StatSet.getBoolean` reads it with `parseBoolean`).
+pub(crate) const BLESSED_VAR: &str = "blessed";
+/// `ItemVariables.VISUAL_ID`: the look an appearance stone put on the item.
+pub(crate) const VISUAL_ID_VAR: &str = "visualId";
+/// `ItemVariables.VISUAL_APPEARANCE_STONE_ID`: the fixed stone that put it.
+pub(crate) const VISUAL_STONE_VAR: &str = "visualAppearanceStoneId";
+
+/// The `items` locations a character's load reads and its save rewrites:
+/// the inventory, the warehouse, freight, the penalty bag and the pet's bag. Java restores
+/// each container by its own location; rows a character owns elsewhere
+/// (mail attachments, world exchange listings) belong to those systems.
+pub(crate) const CHARACTER_ITEM_LOCS: [&str; 7] = [
+    "INVENTORY",
+    "PAPERDOLL",
+    "WAREHOUSE",
+    "FREIGHT",
+    "PENALTY",
+    "PET",
+    "PET_EQUIP",
+];
+
 /// One `items` row as every container flush writes it (player inventory, clan
 /// warehouse, offline warehouse, mail attachments). `loc_override` replaces the
 /// row's own `(loc, loc_data)` for containers that store a fixed location.
@@ -69,7 +94,7 @@ pub(crate) fn item_row_model(
         custom_type1: Set(Some(it.custom_type1)),
         custom_type2: Set(Some(it.custom_type2)),
         mana_left: Set(it.mana_left),
-        time: Set(it.time.into()),
+        time: Set(it.time),
         ..Default::default()
     }
 }

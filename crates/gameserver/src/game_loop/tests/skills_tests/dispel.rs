@@ -24,7 +24,11 @@ fn cure_poison_dispels_matching_poison_debuff() {
     // lvl 4, a DamOverTime debuff) and Cure Poison 1012 (DispelBySlot POISON,3).
     let poison = |level: i32, abnormal_level: i32| Skill {
         self_continuous: false,
+        synergy: false,
         not_broadcastable: false,
+        aura: false,
+        hiding_messages: false,
+        delete_abnormal_on_leave: false,
         necessary_toggle: false,
         fly: None,
         basic_property: model::skill::BasicProperty::None,
@@ -46,6 +50,7 @@ fn cure_poison_dispels_matching_poison_debuff() {
         target_type: TargetType::EnemyOnly,
         magic_type: 1,
         magic_level: 20,
+        magic_critical_rate: 0.0,
         effect_point: -204,
         cast_range: 600,
         effect_range: 1100,
@@ -65,6 +70,10 @@ fn cure_poison_dispels_matching_poison_debuff() {
         activate_rate: -1,
         lvl_bonus_rate: 0,
         over_hit: false,
+        light_soul_max_consume: 0,
+        shadow_soul_max_consume: 0,
+        is_triggered_skill: false,
+        charge_consume_count: 0,
         abnormal_visuals: Vec::new(),
         toggle_group_id: 0,
         affect_scope: AffectScope::Single,
@@ -75,6 +84,7 @@ fn cure_poison_dispels_matching_poison_debuff() {
         attribute_type: None,
         sub_level: 0,
         attribute_value: 0,
+        start_effects: Vec::new(),
         end_effects: Vec::new(),
         channeling_effects: Vec::new(),
         mp_per_channeling: 0,
@@ -86,7 +96,12 @@ fn cure_poison_dispels_matching_poison_debuff() {
         excluded_from_check: false,
         shared_with_summon: true,
         stay_after_death: false,
+        irreplaceable_buff: false,
+        subordination_abnormal_type: "NONE".to_owned(),
+        abnormal_instant: false,
+        can_cast_while_disabled: false,
         removed_on_damage: false,
+        block_action_use_skill: false,
         self_effects: Vec::new(),
         pve_effects: Vec::new(),
         pvp_effects: Vec::new(),
@@ -100,7 +115,11 @@ fn cure_poison_dispels_matching_poison_debuff() {
     world.data.skill_data.insert_for_test(poison(4, 7));
     world.data.skill_data.insert_for_test(Skill {
         self_continuous: false,
+        synergy: false,
         not_broadcastable: false,
+        aura: false,
+        hiding_messages: false,
+        delete_abnormal_on_leave: false,
         necessary_toggle: false,
         fly: None,
         basic_property: model::skill::BasicProperty::None,
@@ -122,6 +141,7 @@ fn cure_poison_dispels_matching_poison_debuff() {
         target_type: TargetType::Target,
         magic_type: 1,
         magic_level: 7,
+        magic_critical_rate: 0.0,
         effect_point: 121,
         cast_range: 600,
         effect_range: 1100,
@@ -141,6 +161,10 @@ fn cure_poison_dispels_matching_poison_debuff() {
         activate_rate: -1,
         lvl_bonus_rate: 0,
         over_hit: false,
+        light_soul_max_consume: 0,
+        shadow_soul_max_consume: 0,
+        is_triggered_skill: false,
+        charge_consume_count: 0,
         abnormal_visuals: Vec::new(),
         toggle_group_id: 0,
         affect_scope: AffectScope::Single,
@@ -151,6 +175,7 @@ fn cure_poison_dispels_matching_poison_debuff() {
         attribute_type: None,
         sub_level: 0,
         attribute_value: 0,
+        start_effects: Vec::new(),
         end_effects: Vec::new(),
         channeling_effects: Vec::new(),
         mp_per_channeling: 0,
@@ -162,7 +187,12 @@ fn cure_poison_dispels_matching_poison_debuff() {
         excluded_from_check: false,
         shared_with_summon: true,
         stay_after_death: false,
+        irreplaceable_buff: false,
+        subordination_abnormal_type: "NONE".to_owned(),
+        abnormal_instant: false,
+        can_cast_while_disabled: false,
         removed_on_damage: false,
+        block_action_use_skill: false,
         self_effects: Vec::new(),
         pve_effects: Vec::new(),
         pvp_effects: Vec::new(),
@@ -234,7 +264,11 @@ mod dispel_by_category {
     fn base_skill(id: i32, name: &str) -> Skill {
         Skill {
             self_continuous: false,
+            synergy: false,
             not_broadcastable: false,
+            aura: false,
+            hiding_messages: false,
+            delete_abnormal_on_leave: false,
             necessary_toggle: false,
             fly: None,
             basic_property: model::skill::BasicProperty::None,
@@ -256,6 +290,7 @@ mod dispel_by_category {
             target_type: TargetType::Target,
             magic_type: 1,
             magic_level: 20,
+            magic_critical_rate: 0.0,
             effect_point: 100,
             cast_range: 600,
             effect_range: 900,
@@ -275,6 +310,10 @@ mod dispel_by_category {
             activate_rate: -1,
             lvl_bonus_rate: 0,
             over_hit: false,
+            light_soul_max_consume: 0,
+            shadow_soul_max_consume: 0,
+            is_triggered_skill: false,
+            charge_consume_count: 0,
             abnormal_visuals: Vec::new(),
             toggle_group_id: 0,
             affect_scope: AffectScope::Single,
@@ -285,6 +324,7 @@ mod dispel_by_category {
             attribute_type: None,
             sub_level: 0,
             attribute_value: 0,
+            start_effects: Vec::new(),
             end_effects: Vec::new(),
             channeling_effects: Vec::new(),
             mp_per_channeling: 0,
@@ -296,7 +336,12 @@ mod dispel_by_category {
             excluded_from_check: false,
             shared_with_summon: true,
             stay_after_death: false,
+            irreplaceable_buff: false,
+            subordination_abnormal_type: "NONE".to_owned(),
+            abnormal_instant: false,
+            can_cast_while_disabled: false,
             removed_on_damage: false,
+            block_action_use_skill: false,
             self_effects: Vec::new(),
             pve_effects: Vec::new(),
             pvp_effects: Vec::new(),
@@ -314,6 +359,7 @@ mod dispel_by_category {
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         })
     }
 
@@ -352,7 +398,7 @@ mod dispel_by_category {
 
         for s in [&buff, &undispellable, &dance] {
             world.data.skill_data.insert_for_test(s.clone());
-            effects::apply_continuous_effects(&mut world, 3001, npc_oid, s, None);
+            effects::apply_continuous_effects(&mut world, 3001, npc_oid, s, None, false);
         }
         assert_eq!(
             world
@@ -404,8 +450,8 @@ mod dispel_by_category {
 
         world.data.skill_data.insert_for_test(buff.clone());
         world.data.skill_data.insert_for_test(debuff.clone());
-        effects::apply_continuous_effects(&mut world, 3001, npc_oid, &buff, None);
-        effects::apply_continuous_effects(&mut world, 3001, npc_oid, &debuff, None);
+        effects::apply_continuous_effects(&mut world, 3001, npc_oid, &buff, None, false);
+        effects::apply_continuous_effects(&mut world, 3001, npc_oid, &debuff, None, false);
         assert_eq!(
             world
                 .objects
@@ -425,6 +471,176 @@ mod dispel_by_category {
             vec![9001],
             "the debuff is stripped, the buff stays"
         );
+    }
+
+    /// `StealAbnormal`: from another player only, the picked buff moves to
+    /// the caster with its remaining time, and an unstealable abnormal type
+    /// is picked but stays put.
+    #[test]
+    fn steal_abnormal_moves_the_buff_to_the_caster() {
+        let (mut world, _db_rx, _link_rx) = combat_test_world();
+        let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+        let _b_rx = ingame_caster(&mut world, 2, 3002, 50, 0);
+
+        let mut buff = base_skill(9001, "Regular Buff");
+        buff.abnormal_time = 600;
+        buff.effects = vec![stat_buff(Stat::MaxHp, 100.0)];
+        let mut stat_skill = base_skill(9002, "Stat Skill");
+        stat_skill.abnormal_type = "STAT_SKILL".into();
+        stat_skill.effects = vec![stat_buff(Stat::MaxMp, 100.0)];
+        let mut steal = base_skill(1440, "Soul Steal");
+        steal.target_type = TargetType::Target;
+        steal.magic_level = 40;
+        steal.effects = vec![SkillEffect::StealAbnormal {
+            slot: DispelSlot::Buff,
+            rate: 100,
+            max: 5,
+        }];
+        for s in [&buff, &stat_skill] {
+            world.data.skill_data.insert_for_test(s.clone());
+            effects::apply_continuous_effects(&mut world, 3002, 3002, s, None, false);
+        }
+        advance_ticks(&mut world, 100);
+
+        effects::apply_skill_effects(&mut world, 3001, 3002, &steal);
+        assert_eq!(live_buffs(&world, 3002), vec![9002]);
+        assert_eq!(live_buffs(&world, 3001), vec![9001]);
+        let expires = world.objects.get_component::<Buffs>(&3001).unwrap().0[0].expires_at_tick;
+        // 600 s less the 10 s that had run.
+        assert_eq!(
+            expires,
+            world.tick + 590 * crate::game_loop::time::TICKS_PER_SECOND
+        );
+
+        // Not from oneself.
+        effects::apply_skill_effects(&mut world, 3001, 3001, &steal);
+        assert_eq!(live_buffs(&world, 3001), vec![9001]);
+    }
+
+    /// The two players, a 600 s buff and a `STAT_SKILL` one on 3002 with
+    /// 10 s gone, and a `DispelByCategory` cancel at rate 100.
+    fn cancel_return_world(enabled: bool) -> (World, Skill) {
+        let (mut world, _db_rx, _link_rx) = combat_test_world();
+        world.cfg.cancel_return.enabled = enabled;
+        let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+        let _b_rx = ingame_caster(&mut world, 2, 3002, 50, 0);
+        let mut buff = base_skill(9001, "Regular Buff");
+        buff.abnormal_time = 600;
+        buff.effects = vec![stat_buff(Stat::MaxHp, 100.0)];
+        let mut stat_skill = base_skill(9002, "Stat Skill");
+        stat_skill.abnormal_type = "STAT_SKILL".into();
+        stat_skill.effects = vec![stat_buff(Stat::MaxMp, 100.0)];
+        for s in [&buff, &stat_skill] {
+            world.data.skill_data.insert_for_test(s.clone());
+            effects::apply_continuous_effects(&mut world, 3002, 3002, s, None, false);
+        }
+        advance_ticks(&mut world, 100);
+        let mut cancel = base_skill(1056, "Cancellation");
+        cancel.magic_level = 40;
+        cancel.effects = vec![SkillEffect::DispelByCategory {
+            slot: DispelSlot::Buff,
+            rate: 100,
+            max: 5,
+        }];
+        (world, cancel)
+    }
+
+    /// `CancelReturn` off: the cancel leaves the `STAT_SKILL` buff on and
+    /// nothing comes back.
+    #[test]
+    fn a_plain_cancel_spares_stat_skills() {
+        let (mut world, cancel) = cancel_return_world(false);
+        effects::apply_skill_effects(&mut world, 3001, 3002, &cancel);
+        assert_eq!(live_buffs(&world, 3002), vec![9002]);
+        advance_ticks(&mut world, 200);
+        assert_eq!(live_buffs(&world, 3002), vec![9002]);
+    }
+
+    /// `CancelReturn` on: both go; after `TimeToReturn` the regular buff is
+    /// back with the time it had left, the `STAT_SKILL` one is lost.
+    #[test]
+    fn a_returning_cancel_gives_the_buff_back_with_its_time() {
+        let (mut world, cancel) = cancel_return_world(true);
+        effects::apply_skill_effects(&mut world, 3001, 3002, &cancel);
+        assert!(live_buffs(&world, 3002).is_empty());
+        advance_ticks(&mut world, 99);
+        assert!(live_buffs(&world, 3002).is_empty());
+        advance_ticks(&mut world, 1);
+        assert_eq!(live_buffs(&world, 3002), vec![9001]);
+        let expires = world.objects.get_component::<Buffs>(&3002).unwrap().0[0].expires_at_tick;
+        // 600 s less the 20 s that had run.
+        assert_eq!(
+            expires,
+            world.tick + 580 * crate::game_loop::time::TICKS_PER_SECOND
+        );
+    }
+
+    /// The give-back skips a skill the target has again, and a player's
+    /// cancel with `ReturnPlayer` off is a plain one.
+    #[test]
+    fn the_return_gates() {
+        let (mut world, cancel) = cancel_return_world(true);
+        world.cfg.cancel_return.player = false;
+        effects::apply_skill_effects(&mut world, 3001, 3002, &cancel);
+        assert_eq!(live_buffs(&world, 3002), vec![9002]);
+        assert!(
+            !world
+                .scheduler
+                .pending_tasks_for_test()
+                .iter()
+                .any(|t| matches!(t, crate::scheduler::ScheduledTask::CancelReturn { .. }))
+        );
+
+        let (mut world, cancel) = cancel_return_world(true);
+        effects::apply_skill_effects(&mut world, 3001, 3002, &cancel);
+        let buff = world.data.skill_data.get(9001, 1).unwrap().clone();
+        effects::apply_continuous_effects(&mut world, 3002, 3002, &buff, None, false);
+        advance_ticks(&mut world, 100);
+        let expires = world.objects.get_component::<Buffs>(&3002).unwrap().0[0].expires_at_tick;
+        assert_eq!(
+            expires,
+            world.tick + 590 * crate::game_loop::time::TICKS_PER_SECOND,
+            "the recast stands"
+        );
+    }
+
+    /// A monster's buffs never come back: Java's give-back throws on
+    /// `asPlayer()`.
+    #[test]
+    fn a_monster_gets_nothing_back() {
+        let (mut world, _db_rx, _link_rx) = combat_test_world();
+        world.cfg.cancel_return.enabled = true;
+        let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+        let npc_oid = NPC_OID + 42;
+        spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 50);
+        let mut buff = base_skill(9001, "Regular Buff");
+        buff.effects = vec![stat_buff(Stat::MaxHp, 100.0)];
+        world.data.skill_data.insert_for_test(buff.clone());
+        effects::apply_continuous_effects(&mut world, 3001, npc_oid, &buff, None, false);
+        let mut cancel = base_skill(1056, "Cancellation");
+        cancel.effects = vec![SkillEffect::DispelAll];
+        effects::apply_skill_effects(&mut world, 3001, npc_oid, &cancel);
+        assert!(all_buff_ids(&world, npc_oid).is_empty());
+        advance_ticks(&mut world, 120);
+        assert!(all_buff_ids(&world, npc_oid).is_empty());
+    }
+
+    /// `DispelBySlotProbability`: the listed types go, `STAT_SKILL` is
+    /// dropped from the list, and the returning form gives them back.
+    #[test]
+    fn slot_probability_skips_stat_skills_and_returns() {
+        let (mut world, _) = cancel_return_world(true);
+        let mut bane = base_skill(1500, "Bane");
+        bane.effects = vec![SkillEffect::DispelBySlotProbability {
+            dispel: vec!["NONE".into(), "STAT_SKILL".into()],
+            rate: 100,
+        }];
+        effects::apply_skill_effects(&mut world, 3001, 3002, &bane);
+        assert_eq!(live_buffs(&world, 3002), vec![9002]);
+        advance_ticks(&mut world, 100);
+        let mut back = live_buffs(&world, 3002);
+        back.sort();
+        assert_eq!(back, vec![9001, 9002]);
     }
 }
 
@@ -500,7 +716,7 @@ fn dispel_refuses_undispellable_buff() {
 }
 
 /// A dance/song (`magic_type == 3`) is only strippable when `DanceCancelBuff`
-/// is on — this dist's Character.ini sets it True.
+/// is on — this dist's Player.ini sets it True.
 #[test]
 fn dispel_dance_gated_by_config() {
     use crate::game_loop::skills::{effects::apply_skill_effects, handle_request_dispel};

@@ -45,8 +45,6 @@ use std::sync::{OnceLock, RwLock};
 /// uninitialised test still behaves like a stock server.
 #[derive(Debug, Clone, Copy)]
 pub struct HtmlSettings {
-    /// `HideBypassRemoval` — strip `-h` from the three named bypasses.
-    pub hide_bypass_removal: bool,
     /// `CheckHtmlEncoding` — warn when a file is not pure ASCII.
     pub check_encoding: bool,
 }
@@ -54,7 +52,6 @@ pub struct HtmlSettings {
 impl Default for HtmlSettings {
     fn default() -> Self {
         Self {
-            hide_bypass_removal: true,
             check_encoding: true,
         }
     }
@@ -75,10 +72,6 @@ fn settings() -> HtmlSettings {
 /// Apply the `HtmCache.loadFile` text normalization: strip html comments, then
 /// tabs and newlines. Carriage returns are left alone, matching Java's
 /// character class.
-///
-/// Then `HideBypassRemoval`'s three replacements, in Java's order and on the
-/// already-stripped text — which matters, because a `-h` inside an html comment
-/// is gone by the time this runs.
 pub fn strip_htm(content: &str) -> String {
     strip_htm_with(content, settings(), "")
 }
@@ -87,24 +80,6 @@ pub fn strip_htm(content: &str) -> String {
 /// the form the tests drive, so neither behaviour depends on boot order.
 pub fn strip_htm_with(content: &str, settings: HtmlSettings, path: &str) -> String {
     let out = strip_htm_inner(content);
-    let out = if settings.hide_bypass_removal {
-        // Java's three literal replacements, verbatim. Note the trailing space
-        // on the first: `_Chat ` takes an argument, the other two do not.
-        out.replace(
-            "bypass -h npc_%objectId%_Chat ",
-            "bypass npc_%objectId%_Chat ",
-        )
-        .replace(
-            "bypass -h npc_%objectId%_Quest",
-            "bypass npc_%objectId%_Quest",
-        )
-        .replace(
-            "bypass -h npc_%objectId%_showTeleports",
-            "bypass npc_%objectId%_showTeleports",
-        )
-    } else {
-        out
-    };
     // `Config.CHECK_HTML_ENCODING && !filePath.startsWith("data/lang")` — a
     // load-time diagnostic, not a refusal: the file is served either way.
     if settings.check_encoding && !path.is_empty() && !out.is_ascii() {
@@ -316,11 +291,31 @@ pub fn read_htm_for(
     player_object_id: i32,
     path: impl AsRef<std::path::Path>,
 ) -> Option<String> {
-    let content = read_htm(&path);
+    // `player.getHtmlPrefix() + path` first, then the path itself "in case
+    // localisation does not exist". The prefix goes after the datapack root,
+    // where Java's cache key starts.
+    let path = path.as_ref();
+    let mut content = None;
+    let mut shown_path = path.to_path_buf();
+    if let Some(prefix) = crate::game_loop::social::lang::html_prefix(world, player_object_id) {
+        let full = path.to_string_lossy();
+        let root = world.data.root.as_str();
+        let localised = match full.strip_prefix(root) {
+            Some(rel) => format!("{root}{prefix}{rel}"),
+            None => format!("{prefix}{full}"),
+        };
+        content = read_htm(&localised);
+        if content.is_some() {
+            shown_path = localised.into();
+        }
+    }
+    if content.is_none() {
+        content = read_htm(path);
+    }
     if world.cfg.general.gm_debug_html_paths
         && crate::game_loop::helpers::is_gm(world, player_object_id)
     {
-        let shown = path.as_ref().to_string_lossy().into_owned();
+        let shown = shown_path.to_string_lossy().into_owned();
         // The port reads under the datapack root rather than Java's cache key,
         // so strip whatever prefix precedes `data/` instead of a fixed 5.
         let shown = match shown.find("data/") {
@@ -330,9 +325,14 @@ pub fn read_htm_for(
         crate::game_loop::helpers::send_to_player(
             world,
             player_object_id,
-            crate::network::server_packets::system_message_with(
-                crate::network::server_packets::sm_ids::S1_TEXT,
-                &[crate::network::server_packets::SmParam::Text(shown)],
+            // `new CreatureSay(null, ChatType.GENERAL, "HTML", path)`.
+            crate::network::server_packets::creature_say(
+                0,
+                crate::enums::ChatType::General,
+                "HTML",
+                &shown,
+                None,
+                None,
             ),
         );
     }
@@ -449,9 +449,10 @@ mod tests {
             stats.megabytes(),
             started.elapsed()
         );
-        assert!(stats.files > 9000, "dist html present? {}", stats.files);
-        let page = PathBuf::from(format!("{root}data/html/villagemaster/30026.htm"));
-        let html = files.get(&page).expect("villagemaster 30026 preloaded");
+        // Every `.htm`/`.html` under Essence's `data/`.
+        assert_eq!(stats.files, 3971);
+        let page = PathBuf::from(format!("{root}data/html/villagemaster/30031.htm"));
+        let html = files.get(&page).expect("villagemaster 30031 preloaded");
         assert!(!html.contains('\n') && !html.contains("<!--"));
     }
 

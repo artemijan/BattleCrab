@@ -189,8 +189,12 @@ fn is_heal(e: &SkillEffect) -> bool {
 fn is_attack(e: &SkillEffect) -> bool {
     matches!(
         e,
-        SkillEffect::PhysicalAttack { .. }
-            | SkillEffect::MagicalAttack { .. }
+        SkillEffect::PhysicalDamage { .. }
+            | SkillEffect::AdditionalPhysicalDamage { .. }
+            | SkillEffect::MagicalDamage { .. }
+            | SkillEffect::MagicalDamageByAbnormalSlot { .. }
+            | SkillEffect::MagicalDamageByAbnormal { .. }
+            | SkillEffect::PhysicalDamageByTargets { .. }
             | SkillEffect::HpDrain { .. }
             | SkillEffect::Blow { .. }
             | SkillEffect::VampiricAttack { .. }

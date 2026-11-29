@@ -63,11 +63,11 @@ fn giving_adena_refreshes_the_adena_counter() {
 
     let pkts = drain(&mut rx);
     assert!(
-        pkts.iter().any(|p| is_ex(p, 0x13E)),
+        pkts.iter().any(|p| is_ex(p, 0x141)),
         "ExAdenaInvenCount (status-bar adena) sent"
     );
     assert!(
-        pkts.iter().any(|p| is_ex(p, 0x166)),
+        pkts.iter().any(|p| is_ex(p, 0x169)),
         "ExUserInfoInvenWeight sent"
     );
     assert_eq!(
@@ -391,6 +391,7 @@ fn drop_inside_a_no_item_drop_zone_is_refused() {
         name: "test_no_drop".into(),
         kind: crate::data::zone_data::ZoneKind::Condition,
         territory: Territory {
+            name: None,
             form: crate::data::spawn_data::ZoneForm::Cuboid {
                 x1: -1000,
                 x2: 1000,
@@ -401,6 +402,7 @@ fn drop_inside_a_no_item_drop_zone_is_refused() {
             max_z: 1000,
         },
         castle_id: 0,
+        fort_id: 0,
         clan_hall_id: 0,
         effect: None,
         damage: None,
@@ -410,6 +412,9 @@ fn drop_inside_a_no_item_drop_zone_is_refused() {
             no_bookmark: false,
         }),
         mother_tree: None,
+        sayune_map_id: -1,
+        gate: crate::data::zone_data::ZoneGate::default(),
+        teleport: None,
     });
     let ground_oid = world.next_npc_object_id;
 
@@ -470,6 +475,8 @@ fn drop_while_casting_a_known_skill_is_refused_by_name() {
             cancel_ms: 0,
             cool_ms: 0,
             trigger_item_object_id: 0,
+            from_item: false,
+            item_potion: false,
         }),
     );
     let ground_oid = world.next_npc_object_id;
@@ -826,8 +833,8 @@ fn herbs_decay_on_their_own_shorter_clock() {
     world.id_pool = 0x4000_0000..0x4000_0100;
     let _rx = ingame_player_access(&mut world, 1, 9300, 0);
 
-    // 8600 "Herb of Life" carries `ex_immediate_effect`; 57 adena does not.
-    let herb = spawn_ground_item(&mut world, 8600, 1, 0, 100, 200, 0, 0, DropSource::Npc);
+    // 49757 "Sayha's Holy Water" carries `ex_immediate_effect`; 57 adena does not.
+    let herb = spawn_ground_item(&mut world, 49757, 1, 0, 100, 200, 0, 0, DropSource::Npc);
     let coin = spawn_ground_item(&mut world, 57, 100, 0, 100, 200, 0, 0, DropSource::Npc);
 
     // Past 60 s: the herb is gone, the coin is not.
@@ -863,7 +870,7 @@ fn herbs_decay_even_with_the_ordinary_destroyer_off() {
     world.id_pool = 0x4000_0000..0x4000_0100;
     let _rx = ingame_player_access(&mut world, 1, 9300, 0);
 
-    let herb = spawn_ground_item(&mut world, 8600, 1, 0, 100, 200, 0, 0, DropSource::Npc);
+    let herb = spawn_ground_item(&mut world, 49757, 1, 0, 100, 200, 0, 0, DropSource::Npc);
     let coin = spawn_ground_item(&mut world, 57, 100, 0, 100, 200, 0, 0, DropSource::Npc);
     world.tick += 60 * 10 + 1;
     apply_due_tasks(&mut world);
@@ -875,4 +882,143 @@ fn herbs_decay_even_with_the_ordinary_destroyer_off() {
         world.objects.has_component::<GroundItem>(&coin),
         "and the coin is never scheduled at all"
     );
+}
+
+/// `Player.isProcessingItem` (`validateItemManipulation`): an item an open
+/// enchant window is using cannot be dropped, though an item it is not using
+/// still can.
+#[test]
+fn an_item_an_open_window_uses_cannot_be_dropped() {
+    use crate::model::components::commerce::EnchantRequest;
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0100;
+    let mut rx = ingame_player_access(&mut world, 1, 9300, 0);
+    drain(&mut rx);
+    let adena_oid = give_adena(&mut world, 9300, 100);
+    world.objects.add_components(
+        &9300,
+        EnchantRequest {
+            scroll_oid: adena_oid,
+            ..Default::default()
+        },
+    );
+    assert!(crate::game_loop::helpers::is_processing_item(
+        &world, 9300, adena_oid
+    ));
+    let ground_oid = world.next_npc_object_id;
+
+    on_packet(
+        &mut world,
+        1,
+        drop_item_packet(adena_oid, 100, DROP_AT.0, DROP_AT.1, DROP_AT.2),
+    );
+
+    assert!(
+        world
+            .objects
+            .get_component::<Position>(&ground_oid)
+            .is_none(),
+        "the scroll in use stays in the bag"
+    );
+    assert_eq!(inventory::count_of(&world, 9300, 57), 100);
+    assert!(!crate::game_loop::helpers::is_processing_item(
+        &world,
+        9300,
+        adena_oid + 1
+    ));
+}
+
+/// `AccessLevel.allowTransaction`: a level that cannot transact (the dist's -1,
+/// banned) cannot drop, and is told nothing happened.
+#[test]
+fn an_access_level_without_transactions_cannot_drop() {
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0100;
+    let mut rx = ingame_player_access(&mut world, 1, 9300, -1);
+    drain(&mut rx);
+    assert!(!crate::game_loop::helpers::allow_transaction(&world, 9300));
+    let adena_oid = give_adena(&mut world, 9300, 100);
+    let ground_oid = world.next_npc_object_id;
+
+    on_packet(
+        &mut world,
+        1,
+        drop_item_packet(adena_oid, 100, DROP_AT.0, DROP_AT.1, DROP_AT.2),
+    );
+
+    assert!(
+        world
+            .objects
+            .get_component::<Position>(&ground_oid)
+            .is_none()
+    );
+    assert_eq!(inventory::count_of(&world, 9300, 57), 100);
+}
+
+/// A drop of a million adena or more is announced to every GM.
+#[test]
+fn dropping_a_million_adena_tells_the_gms() {
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0100;
+    let mut rx = ingame_player_access(&mut world, 1, 9300, 0);
+    let mut gm_rx = ingame_player_access(&mut world, 2, 9301, 100);
+    drain(&mut rx);
+    drain(&mut gm_rx);
+    let adena_oid = give_adena(&mut world, 9300, 1_000_000);
+    on_packet(
+        &mut world,
+        1,
+        drop_item_packet(adena_oid, 1_000_000, DROP_AT.0, DROP_AT.1, DROP_AT.2),
+    );
+    let needle: Vec<u8> = "has dropped (1000000)adena"
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    assert!(
+        drain(&mut gm_rx)
+            .iter()
+            .any(|p| p.windows(needle.len()).any(|w| w == needle)),
+        "the GM hears about it"
+    );
+}
+
+/// `isCastingNow(skill.itemConsumeId == item)`: the item an in-flight cast
+/// consumes is recognised (the drop handler additionally needs the item's
+/// default action to be `SKILL_REDUCE_ON_SKILL_SUCCESS`).
+#[test]
+fn an_item_consumed_by_the_running_cast_is_recognised() {
+    let (mut world, ..) = admin_world();
+    let _rx = ingame_player_access(&mut world, 1, 9300, 0);
+    let sk = crate::model::skill::Skill {
+        id: 9361,
+        level: 1,
+        item_consume_id: 3031,
+        ..Default::default()
+    };
+    world.data.skill_data.insert_for_test(sk);
+    world.objects.add_components(
+        &9300,
+        Casting(model::CastState {
+            skill_id: 9361,
+            skill_level: 1,
+            skill_sub_level: 0,
+            target_object_id: 0,
+            seq: 0,
+            launched: false,
+            cancel_ms: 0,
+            cool_ms: 0,
+            trigger_item_object_id: 0,
+            from_item: false,
+            item_potion: false,
+        }),
+    );
+    assert!(items::ground_items::casting_consumes_item(
+        &world, 9300, 3031, false
+    ));
+    assert!(!items::ground_items::casting_consumes_item(
+        &world, 9300, 57, false
+    ));
 }

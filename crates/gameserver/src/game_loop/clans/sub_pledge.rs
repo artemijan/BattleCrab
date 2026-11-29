@@ -20,7 +20,7 @@ use crate::world::World;
 /// the retail regex itself is not ported — same simplification `create_clan`
 /// makes).
 fn valid_pledge_name(name: &str) -> bool {
-    name.chars().all(|c| c.is_ascii_alphanumeric()) && (2..=16).contains(&name.len())
+    super::is_alphanumeric_name(name) && (2..=16).contains(&name.chars().count())
 }
 
 /// `VillageMaster.createSubPledge`: the shared academy/royal-guard/knight
@@ -106,11 +106,10 @@ fn create_sub_pledge(
     // `Clan.createSubPledge`'s own reject: the clan leader can't also
     // captain a sub-unit ("Leader is not correct" — a plain message, no SM).
     if leader_id != 0 && leader_id == clan.leader_id {
-        send_sm_with(
+        crate::game_loop::helpers::send_message_to_player(
             world,
             player_oid,
-            sm_ids::S1_TEXT,
-            &[SmParam::Text("Leader is not correct".to_string())],
+            "Leader is not correct",
         );
         return;
     }
@@ -126,13 +125,10 @@ fn create_sub_pledge(
                 sm_ids::YOUR_CLAN_HAS_ALREADY_ESTABLISHED_A_CLAN_ACADEMY,
             );
         } else {
-            send_sm_with(
+            crate::game_loop::helpers::send_message_to_player(
                 world,
                 player_oid,
-                sm_ids::S1_TEXT,
-                &[SmParam::Text(
-                    "You can't create any more sub-units of this type".to_string(),
-                )],
+                "You can't create any more sub-units of this type",
             );
         }
         return;
@@ -151,6 +147,7 @@ fn create_sub_pledge(
     }
 
     let sub_pledge = SubPledge {
+        skills: Default::default(),
         id: pledge_type,
         name: name.to_string(),
         leader_id,
@@ -173,8 +170,10 @@ fn create_sub_pledge(
             reputation,
         });
     }
-    let info =
-        server_packets::pledge_show_info_update(world.clans.get(&clan_id).expect("checked above"));
+    let info = server_packets::pledge_show_info_update(
+        world.clans.get(&clan_id).expect("checked above"),
+        super::pledge_standing(world, clan_id),
+    );
     let leader_display_name = if leader_id != 0 {
         player_name_or_empty(world, leader_id)
     } else {

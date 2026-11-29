@@ -68,6 +68,17 @@ pub fn player_logout(account: &str) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `PlayerTracert` (0x07): account, the PC's address, then hops one to four.
+pub fn player_tracert(account: &str, hops: &[String; 5]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(0x07);
+    w.write_string(account);
+    for hop in hops {
+        w.write_string(hop);
+    }
+    w.into_bytes()
+}
+
 /// `ChangeAccessLevel` (0x04, G31): set an account's access level on the login
 /// server — a negative level bans it (`LoginController.setAccountAccessLevel`),
 /// so the login server refuses that account's next login.
@@ -77,6 +88,48 @@ pub fn change_access_level(account: &str, level: i32) -> Vec<u8> {
     w.write_i32(level);
     w.write_string(account);
     w.into_bytes()
+}
+
+/// `ChangePassword` (0x0B): the login server checks `old_pass` against the
+/// account and answers with `ChangePasswordResponse` for `character`.
+pub fn change_password(account: &str, character: &str, old_pass: &str, new_pass: &str) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(0x0B);
+    w.write_string(account);
+    w.write_string(character);
+    w.write_string(old_pass);
+    w.write_string(new_pass);
+    w.into_bytes()
+}
+
+/// `SendMail` (0x09): the account, the mail template and its arguments.
+pub fn send_mail(account: &str, mail_id: &str, args: &[String]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(0x09);
+    w.write_string(account);
+    w.write_string(mail_id);
+    w.write_u8(args.len() as u8);
+    for a in args {
+        w.write_string(a);
+    }
+    w.into_bytes()
+}
+
+/// `TempBan` (0x0A): the account, its address, the ban's end and no reason.
+pub fn temp_ban(account: &str, ip: &str, expires_at: i64) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(0x0A);
+    w.write_string(account);
+    w.write_string(ip);
+    w.write_i64(expires_at);
+    w.write_u8(0);
+    w.into_bytes()
+}
+
+/// `ChangePasswordResponse` (0x06): the character to tell and the message.
+pub fn read_change_password_response(after_opcode: &[u8]) -> Option<(String, String)> {
+    let mut r = PacketReader::new(after_opcode);
+    Some((r.read_string()?, r.read_string()?))
 }
 
 /// `PlayerAuthRequest` (0x05). Note the field order: playOk first, then loginOk.

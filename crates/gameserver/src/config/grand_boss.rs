@@ -1,15 +1,10 @@
 //! `GrandBoss.ini` — the per-boss respawn windows.
 //!
 //! Every grand boss respawns a configured number of **hours** after death,
-//! plus or minus a random spread: Java's
-//! `(INTERVAL + getRandom(-RANDOM, RANDOM)) * 3600000L`. Baium ships an
-//! interval with no `Random` key, so the spread defaults to 0 rather than
-//! being assumed symmetric — and Java's `Config` reads no `RandomOfBaiumSpawn`
-//! either, so the key is *expected* absent. The `Random` lookup therefore uses
-//! [`PropertiesParser::get_int_opt`], which stays quiet on an absent key: with
-//! plain `get_int` every boot logged a missing-property warning for a key that
-//! is correctly missing, which is exactly the noise that trains an operator to
-//! ignore the ones that matter.
+//! plus or minus a random spread, which the boss scripts roll in
+//! milliseconds: `INTERVAL * 3600000 + getRandom(-RANDOM * 3600000,
+//! RANDOM * 3600000)`. A missing `Random` key reads as no spread
+//! ([`PropertiesParser::get_int_opt`] stays quiet on an absent key).
 
 use commons::config::PropertiesParser;
 
@@ -29,15 +24,23 @@ pub struct GrandBossConfig {
     /// `AntharasWaitTime` — minutes between the first group entering the lair
     /// (WAITING) and Antharas teleporting in (`SPAWN_ANTHARAS`).
     pub antharas_wait_minutes: i32,
-    pub valakas: RespawnWindow,
-    /// `ValakasWaitTime` — minutes between the first player entering the lair
-    /// (WAITING) and the `"beginning"` cinematic/spawn.
-    pub valakas_wait_minutes: i32,
     pub baium: RespawnWindow,
+    /// `BaiumRecognizeHero`: the wake-up scene names a hero on the rooftop.
+    pub baium_recognize_hero: bool,
     pub core: RespawnWindow,
     pub orfen: RespawnWindow,
     pub queen_ant: RespawnWindow,
     pub zaken: RespawnWindow,
+    /// `BalokTime`'s hour and minute: the daily start of the Balok battle.
+    pub balok_hour: i32,
+    pub balok_minute: i32,
+    /// `BalokPointsPerMonster`.
+    pub balok_points_per_monster: i32,
+    /// `DisableRaidBossHealFromPlayers` — a player's heal passes over raid
+    /// bosses (`SkillCaster.callSkill`).
+    pub disable_raidboss_heal_from_players: bool,
+    /// `DisableRaidBossBuffFromPlayers` — likewise for a buff.
+    pub disable_raidboss_buff_from_players: bool,
 }
 
 impl Default for GrandBossConfig {
@@ -54,15 +57,11 @@ impl Default for GrandBossConfig {
                 random_hours: 72,
             },
             antharas_wait_minutes: 20,
-            valakas: RespawnWindow {
-                interval_hours: 264,
-                random_hours: 72,
-            },
-            valakas_wait_minutes: 30,
             baium: RespawnWindow {
                 interval_hours: 168,
-                random_hours: 0,
+                random_hours: 48,
             },
+            baium_recognize_hero: true,
             core: RespawnWindow {
                 interval_hours: 60,
                 random_hours: 24,
@@ -79,6 +78,11 @@ impl Default for GrandBossConfig {
                 interval_hours: 168,
                 random_hours: 48,
             },
+            balok_hour: 20,
+            balok_minute: 30,
+            balok_points_per_monster: 10,
+            disable_raidboss_heal_from_players: false,
+            disable_raidboss_buff_from_players: false,
         }
     }
 }
@@ -97,38 +101,39 @@ impl GrandBossConfig {
                 .get_int_opt(&format!("RandomOf{name}Spawn"))
                 .unwrap_or(def.random_hours),
         };
+        // `BalokTime`: "HH:MM". Java throws on a malformed value; here the
+        // half that does not parse keeps the default.
+        let balok_time = p.get_string("BalokTime", "20:30");
+        let mut balok = balok_time.trim().split(':');
+        let mut part = |def: i32| {
+            balok
+                .next()
+                .and_then(|v| v.trim().parse().ok())
+                .unwrap_or(def)
+        };
+        let balok_hour = part(d.balok_hour);
+        let balok_minute = part(d.balok_minute);
         Self {
             antharas: w("Antharas", d.antharas),
             antharas_wait_minutes: p.get_int("AntharasWaitTime", d.antharas_wait_minutes),
-            valakas: w("Valakas", d.valakas),
-            valakas_wait_minutes: p.get_int("ValakasWaitTime", d.valakas_wait_minutes),
             baium: w("Baium", d.baium),
+            baium_recognize_hero: p.get_bool("BaiumRecognizeHero", d.baium_recognize_hero),
             core: w("Core", d.core),
             orfen: w("Orfen", d.orfen),
             queen_ant: w("QueenAnt", d.queen_ant),
             zaken: w("Zaken", d.zaken),
+            balok_hour,
+            balok_minute,
+            balok_points_per_monster: p
+                .get_int("BalokPointsPerMonster", d.balok_points_per_monster),
+            disable_raidboss_heal_from_players: p.get_bool(
+                "DisableRaidBossHealFromPlayers",
+                d.disable_raidboss_heal_from_players,
+            ),
+            disable_raidboss_buff_from_players: p.get_bool(
+                "DisableRaidBossBuffFromPlayers",
+                d.disable_raidboss_buff_from_players,
+            ),
         }
-    }
-
-    /// The window for a boss NPC id, or `None` for an id with no configured
-    /// window — which is how a non-grand-boss reaches this by mistake.
-    ///
-    /// **The ids here are the ones `grandboss_data` tracks, which are not
-    /// always the obvious ones.** Antharas is **29068** (the "strong" variant
-    /// the script actually uses), not 29019 — that id exists as an NPC
-    /// template but has no boss row, so keying off it meant Antharas's respawn
-    /// window never resolved at all. Verified against both
-    /// `Antharas.java`'s `ANTHARAS = 29068` and the `grandboss_data` rows.
-    pub fn window_for(&self, boss_npc_id: i32) -> Option<RespawnWindow> {
-        Some(match boss_npc_id {
-            29068 => self.antharas,
-            29028 => self.valakas,
-            29020 => self.baium,
-            29006 => self.core,
-            29014 => self.orfen,
-            29001 => self.queen_ant,
-            29022 => self.zaken,
-            _ => return None,
-        })
     }
 }

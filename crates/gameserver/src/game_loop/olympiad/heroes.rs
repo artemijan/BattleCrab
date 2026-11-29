@@ -12,14 +12,16 @@ use crate::network::server_packets as sp;
 use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
 use crate::world::World;
-/// Apply the boot-loaded `heroes` rows (Java `Hero.init`) into the live crown.
+/// Apply the boot-loaded `heroes` rows (Java `Hero.init`) into the live crown;
+/// `counts` are every hero's, past ones too, as a new crown adds to them.
 pub(crate) fn apply_heroes_loaded(
     world: &mut World,
     heroes: Vec<HeroRow>,
+    counts: Vec<(i32, i32)>,
     diary: Vec<(i32, i64, i8, i32)>,
 ) {
     world.olympiad.heroes = heroes.iter().map(|h| (h.char_id, h.class_id)).collect();
-    world.olympiad.hero_counts = heroes.iter().map(|h| (h.char_id, h.count)).collect();
+    world.olympiad.hero_counts = counts.into_iter().collect();
     world.olympiad.claimed_heroes = heroes
         .iter()
         .filter(|h| h.claimed)
@@ -142,10 +144,43 @@ pub(crate) fn compute_heroes(world: &World) -> Vec<(i32, i32)> {
     heroes
 }
 
+/// `RequestWriteHeroWords` (0xD0:0x05): a hero's words, at most 300 UTF-16
+/// units, kept in memory (`Hero.setHeroMessage`) until the shutdown save.
+/// Java's map takes any hero; here they land on the hero's `hero_info`
+/// entry, which every crowned hero has.
+pub(crate) fn handle_write_hero_words(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(words) = commons::network::PacketReader::new(body).read_string() else {
+        return;
+    };
+    let Some(oid) = world.player_oid(client_id) else {
+        return;
+    };
+    let is_hero = world
+        .objects
+        .get_component::<Player>(&oid)
+        .is_some_and(|p| p.is_hero);
+    if !is_hero || words.encode_utf16().count() > 300 {
+        return;
+    }
+    if let Some(info) = world.olympiad.hero_info.get_mut(&oid) {
+        info.message = words;
+    }
+}
+
+/// `Hero.shutdown`: `saveHeroMessage` for every hero's words.
+pub(crate) fn store_hero_messages(world: &World) {
+    for (&char_id, info) in &world.olympiad.hero_info {
+        let _ = world.db.send(DbCommand::SaveHeroMessage {
+            char_id,
+            message: info.message.clone(),
+        });
+    }
+}
+
 /// Java `Hero.showHeroDiary` (`_diary?class=<classId>&page=<n>`): render the
-/// paginated notable-deeds log of the hero holding `classId`, in the clicked
-/// NPC's window.
-pub(crate) fn show_hero_diary(world: &mut World, client_id: u32, npc_oid: i32, args: &str) {
+/// paginated notable-deeds log of the hero holding `classId`. Java builds the
+/// window with no npc (`new NpcHtmlMessage()`) and with `disableValidation`.
+pub(crate) fn show_hero_diary(world: &mut World, client_id: u32, args: &str) {
     const PER_PAGE: usize = 10;
     let class_id = query_param(args, "class").unwrap_or(0);
     let page = query_param(args, "page").unwrap_or(1).max(1) as usize;
@@ -220,7 +255,11 @@ pub(crate) fn show_hero_diary(world: &mut World, client_id: u32, npc_oid: i32, a
         .replace("%list%", &list)
         .replace("%buttprev%", &prev)
         .replace("%buttnext%", &next);
-    send_to_client(world, client_id, sp::npc_html_message(npc_oid, &html));
+    crate::game_loop::client::html_actions::send_unvalidated(
+        world,
+        client_id,
+        sp::npc_html_message(0, &html),
+    );
 }
 
 /// Format one diary entry's action (Java `showHeroDiary`'s three `ACTION_*`
@@ -259,8 +298,8 @@ fn diary_date(millis: i64) -> String {
 }
 
 /// Java `ExHeroList` (`Hero.getHeroes`): send the current heroes' roll — name,
-/// class, and (resolved from the live clan registry) clan/ally names + crests +
-/// the times-been-a-hero count.
+/// class, (resolved from the live clan registry) clan/ally names, and the
+/// times-been-a-hero count.
 pub(crate) fn send_hero_list(world: &World, client_id: u32) {
     let rows: Vec<sp::HeroListRow> = world
         .olympiad
@@ -270,20 +309,16 @@ pub(crate) fn send_hero_list(world: &World, client_id: u32) {
             let info = world.olympiad.hero_info.get(&char_id);
             let name = info.map(|i| i.name.clone()).unwrap_or_default();
             let clan = info.and_then(|i| world.clans.get(&i.clan_id));
-            let (clan_name, clan_crest) = clan
-                .map(|c| (c.name.clone(), c.crest_id))
-                .unwrap_or_default();
-            let (ally_name, ally_crest) = clan
+            let clan_name = clan.map(|c| c.name.clone()).unwrap_or_default();
+            let ally_name = clan
                 .filter(|c| c.ally_id != 0)
-                .map(|c| (c.ally_name.clone(), c.ally_crest_id))
+                .map(|c| c.ally_name.clone())
                 .unwrap_or_default();
             sp::HeroListRow {
                 name,
                 class_id,
                 clan_name,
-                clan_crest,
                 ally_name,
-                ally_crest,
                 count: world
                     .olympiad
                     .hero_counts
@@ -293,7 +328,8 @@ pub(crate) fn send_hero_list(world: &World, client_id: u32) {
             }
         })
         .collect();
-    send_to_client(world, client_id, sp::ex_hero_list(&rows));
+    let server_id = world.login.server_id.unwrap_or_default();
+    send_to_client(world, client_id, sp::ex_hero_list(&rows, server_id));
 }
 
 #[cfg(test)]

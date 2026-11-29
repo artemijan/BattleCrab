@@ -44,28 +44,14 @@ fn land(world: &mut World, skill: &Skill, caster: i32, target: i32) {
 // Escape — the residence destinations
 // ---------------------------------------------------------------------------
 
-/// A hall owned by `owner_id`, restarting at `owner_restart`.
-fn hall(id: i32, owner_id: i32, owner_restart: (i32, i32, i32)) -> model::clan_hall::ClanHall {
-    model::clan_hall::ClanHall {
-        id,
-        name: format!("Hall {id}"),
-        grade: model::clan_hall::ClanHallGrade::None,
-        hall_type: model::clan_hall::ClanHallType::Auctionable,
-        min_bid: 0,
-        lease: 0,
-        deposit: 0,
-        npcs: Vec::new(),
-        doors: Vec::new(),
-        owner_restart,
-        banish: (0, 0, 0),
-        owner_id,
-        paid_until: 0,
-    }
-}
-
 /// The bare minimum clan these tests read: an id and a castle.
 fn clan_owning(id: i32, castle_id: i32) -> Clan {
     Clan {
+        sub_pledge_skills: Default::default(),
+        mercenaries: Default::default(),
+        exp: 0,
+        rank: 0,
+        vars: Default::default(),
         id,
         name: format!("C{id}"),
         leader_id: 0,
@@ -102,6 +88,8 @@ fn pos_of(world: &World, oid: i32) -> (i32, i32) {
 #[test]
 fn clan_hall_escape_lands_at_the_owned_halls_restart_point() {
     let (mut world, ..) = cast_test_world();
+    // Restarts land with Java's random offset; this checks the destination.
+    world.cfg.character.offset_on_teleport_enabled = false;
     with_town(&mut world);
     let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
     world
@@ -134,6 +122,8 @@ fn clan_hall_escape_lands_at_the_owned_halls_restart_point() {
 #[test]
 fn clan_hall_escape_falls_through_to_town_without_a_hall() {
     let (mut world, ..) = cast_test_world();
+    // Restarts land with Java's random offset; this checks the destination.
+    world.cfg.character.offset_on_teleport_enabled = false;
     with_town(&mut world);
     let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
 
@@ -153,6 +143,8 @@ fn clan_hall_escape_falls_through_to_town_without_a_hall() {
 fn castle_escape_honours_ownership_and_reputation() {
     for (reputation, expect) in [(0, (700, 800)), (-5, (900, 1000))] {
         let (mut world, ..) = cast_test_world();
+        // Restarts land with Java's random offset; this checks the destination.
+        world.cfg.character.offset_on_teleport_enabled = false;
         with_town(&mut world);
         let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
         {
@@ -189,6 +181,8 @@ fn castle_escape_honours_ownership_and_reputation() {
 #[test]
 fn castle_escape_falls_through_to_town_without_a_castle() {
     let (mut world, ..) = cast_test_world();
+    // Restarts land with Java's random offset; this checks the destination.
+    world.cfg.character.offset_on_teleport_enabled = false;
     with_town(&mut world);
     let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
 
@@ -207,7 +201,7 @@ fn castle_escape_falls_through_to_town_without_a_castle() {
 // ---------------------------------------------------------------------------
 
 /// `stopAllEffects()` strips the buff bar wholesale, but spares an
-/// `irreplacableBuff`. Until S9 the raid bosses that cast Cancellation stripped
+/// `irreplaceableBuff`. Until S9 the raid bosses that cast Cancellation stripped
 /// nothing at all.
 #[test]
 fn dispel_all_strips_every_buff_but_spares_the_irreplacable_ones() {
@@ -215,7 +209,7 @@ fn dispel_all_strips_every_buff_but_spares_the_irreplacable_ones() {
     let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
 
     // Two buffs: an ordinary one and one Java would keep (the port folds
-    // `<irreplacableBuff>` into `stay_after_death`).
+    // `<irreplaceableBuff>` into `stay_after_death`).
     for (id, stays) in [(9401, false), (9402, true)] {
         let mut s = instant(id, SkillEffect::StatModifier(Default::default()));
         s.abnormal_type = format!("T{id}");
@@ -637,31 +631,23 @@ fn the_vitality_consume_rate_scales_only_the_loss() {
 
     // No buff: the loss lands in full.
     set(&mut world, 10_000);
-    crate::game_loop::character::vitality::update_vitality_points(
-        &mut world, CASTER, -1000, true, true,
-    );
+    crate::game_loop::character::vitality::update_vitality_points(&mut world, CASTER, -1000, true);
     assert_eq!(vit(&world), 9_000);
 
     // -50 %: half of it.
     set_mul_modifier(&mut world, CASTER, Stat::VitalityConsumeRate, 0.5);
     set(&mut world, 10_000);
-    crate::game_loop::character::vitality::update_vitality_points(
-        &mut world, CASTER, -1000, true, true,
-    );
+    crate::game_loop::character::vitality::update_vitality_points(&mut world, CASTER, -1000, true);
     assert_eq!(vit(&world), 9_500);
 
     // …and the gain side is untouched by it.
     set(&mut world, 10_000);
-    crate::game_loop::character::vitality::update_vitality_points(
-        &mut world, CASTER, 1000, true, true,
-    );
+    crate::game_loop::character::vitality::update_vitality_points(&mut world, CASTER, 1000, true);
     assert_eq!(vit(&world), 11_000, "the rate is loss-only");
 
     // A rate of 0 bails out before anything is spent.
     set_mul_modifier(&mut world, CASTER, Stat::VitalityConsumeRate, 0.0);
     set(&mut world, 10_000);
-    crate::game_loop::character::vitality::update_vitality_points(
-        &mut world, CASTER, -1000, true, true,
-    );
+    crate::game_loop::character::vitality::update_vitality_points(&mut world, CASTER, -1000, true);
     assert_eq!(vit(&world), 10_000, "no consumption at all");
 }

@@ -34,6 +34,7 @@ pub mod status {
     pub const SERVER_AGE: i32 = 0x05;
 
     pub const STATUS_AUTO: i32 = 0x00;
+    pub const STATUS_DOWN: i32 = 0x04;
     pub const STATUS_GM_ONLY: i32 = 0x05;
     pub const ON: i32 = 0x01;
     pub const OFF: i32 = 0x00;
@@ -83,20 +84,74 @@ pub enum LoginLinkCommand {
         account: String,
         level: i32,
     },
+    /// `LoginServerThread.sendClientTracert`: the route trace a client sends
+    /// with `EnterWorld` — the PC's address and four hops, dotted.
+    PlayerTracert {
+        account: String,
+        hops: [String; 5],
+    },
     /// `AdminLogin`'s runtime `ServerStatus` updates (`//server_gm_only`,
     /// `//server_max_player`, `//server_list_age`, `//server_list_type`).
     ServerStatus {
         attrs: Vec<(i32, i32)>,
     },
+    /// `AdminLogin` changing the statics the link reads when it registers
+    /// again: `GeneralConfig.SERVER_GMONLY`, `ServerConfig.SERVER_LIST_TYPE`
+    /// and `_maxPlayer`. Nothing is sent, and it applies even while the link
+    /// is down.
+    Reconfigure {
+        gmonly: Option<bool>,
+        server_list_type: Option<i32>,
+        max_players: Option<i32>,
+    },
+    /// `LoginServerThread.sendTempBan`: ban the account until `expires_at`
+    /// (epoch ms) and its address with it.
+    TempBan {
+        account: String,
+        ip: String,
+        expires_at: i64,
+    },
+    /// `LoginServerThread.sendMail`: a mail template and its arguments. The
+    /// login server reads and drops it, as Java's does.
+    SendMail {
+        account: String,
+        mail_id: String,
+        args: Vec<String>,
+    },
+    /// `LoginServerThread.sendChangePassword` — the `.changepassword` voiced
+    /// command.
+    ChangePassword {
+        account: String,
+        character: String,
+        old_pass: String,
+        new_pass: String,
+    },
 }
 
 /// Events the link reports to the game thread (LS → game).
 pub enum LoginLinkEvent {
-    Registered { server_id: i32, server_name: String },
-    PlayerAuthResponse { account: String, authed: bool },
-    KickPlayer { account: String },
-    RequestCharacters { account: String },
-    Failed { reason: u8 },
+    Registered {
+        server_id: i32,
+        server_name: String,
+    },
+    PlayerAuthResponse {
+        account: String,
+        authed: bool,
+    },
+    KickPlayer {
+        account: String,
+    },
+    RequestCharacters {
+        account: String,
+    },
+    /// `ChangePasswordResponse`: a message for the named character.
+    ChangePasswordResponse {
+        character: String,
+        message: String,
+    },
+    Failed {
+        reason: u8,
+    },
 }
 
 pub type CommandTx = tokio::sync::mpsc::UnboundedSender<LoginLinkCommand>;
@@ -125,7 +180,7 @@ impl EventTx {
 /// world is fully populated. Mirrors Java running `LoginServerThread.start()`
 /// dead-last in `GameServer`, after `ClanTable`.
 pub async fn run(
-    cfg: LoginLinkConfig,
+    mut cfg: LoginLinkConfig,
     mut cmd_rx: CommandRx,
     event_tx: EventTx,
     ready: tokio::sync::oneshot::Receiver<()>,
@@ -143,7 +198,7 @@ pub async fn run(
         );
         match TcpStream::connect((cfg.host.as_str(), cfg.port)).await {
             Ok(stream) => {
-                if let Err(e) = session(&cfg, stream, &mut cmd_rx, &event_tx).await {
+                if let Err(e) = session(&mut cfg, stream, &mut cmd_rx, &event_tx).await {
                     warn!("LoginServerThread: Disconnected from Login: {e}");
                 } else {
                     info!("LoginServerThread: Login terminated the connection.");
@@ -156,7 +211,7 @@ pub async fn run(
 }
 
 async fn session(
-    cfg: &LoginLinkConfig,
+    cfg: &mut LoginLinkConfig,
     stream: TcpStream,
     cmd_rx: &mut CommandRx,
     event_tx: &EventTx,
@@ -230,11 +285,27 @@ async fn session(
                             let _ = event_tx.send(LoginLinkEvent::RequestCharacters { account });
                         }
                     }
-                    0x06 => {} // ChangePasswordResponse — ignored
+                    0x06 => { // ChangePasswordResponse
+                        if let Some((character, message)) = packets::read_change_password_response(body) {
+                            let _ = event_tx.send(LoginLinkEvent::ChangePasswordResponse { character, message });
+                        }
+                    }
                     other => warn!("LoginServerThread: Unknown opcode 0x{other:02X} from login."),
                 }
             }
             Some(cmd) = cmd_rx.recv() => {
+                if let LoginLinkCommand::Reconfigure { gmonly, server_list_type, max_players } = cmd {
+                    if let Some(v) = gmonly {
+                        cfg.gmonly = v;
+                    }
+                    if let Some(v) = server_list_type {
+                        cfg.server_list_type = v;
+                    }
+                    if let Some(v) = max_players {
+                        cfg.max_players = v;
+                    }
+                    continue;
+                }
                 if !authed {
                     // Socket/crypto not ready — Java's sendPacket no-ops here too.
                     continue;
@@ -249,7 +320,18 @@ async fn session(
                     LoginLinkCommand::SetAccountAccessLevel { account, level } => {
                         packets::change_access_level(&account, level)
                     }
+                    LoginLinkCommand::PlayerTracert { account, hops } => packets::player_tracert(&account, &hops),
                     LoginLinkCommand::ServerStatus { attrs } => packets::server_status(&attrs),
+                    LoginLinkCommand::ChangePassword { account, character, old_pass, new_pass } => {
+                        packets::change_password(&account, &character, &old_pass, &new_pass)
+                    }
+                    LoginLinkCommand::TempBan { account, ip, expires_at } => {
+                        packets::temp_ban(&account, &ip, expires_at)
+                    }
+                    LoginLinkCommand::SendMail { account, mail_id, args } => {
+                        packets::send_mail(&account, &mail_id, &args)
+                    }
+                    LoginLinkCommand::Reconfigure { .. } => continue,
                 };
                 send(&mut write, &crypt, body).await?;
             }

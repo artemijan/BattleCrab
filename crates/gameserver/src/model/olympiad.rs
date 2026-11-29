@@ -18,22 +18,116 @@ pub enum CompetitionType {
     NonClassed,
 }
 
-/// A running 1v1 match (Java an `OlympiadGameNormal` attached to a stadium).
+/// Java `OlympiadGameState`, in its declaration order (`isGameStarted` compares
+/// ordinals).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
+pub enum GameState {
+    Begin,
+    TeleportToArena,
+    GameStarted,
+    BattleCountdownFirst,
+    BattleCountdownSecond,
+    BattleStarted,
+    BattleInProgress,
+    GameStopped,
+    TeleportToTown,
+    Cleanup,
+    #[default]
+    Idle,
+}
+
+/// Java `Participant`: a fighter's snapshot taken when the game is created.
+/// The points live in the noble record (`getNobleStats` hands Java the live
+/// `StatSet`), so they are read from [`OlympiadState::nobles`] instead.
+///
+/// `_className` is left out: it is only shown under `OlympiadHideNames`,
+/// which is off on this dist.
 #[derive(Debug, Clone)]
-pub struct OlympiadMatch {
-    /// The stadium index the match runs in (Java the `OlympiadGameTask` slot).
-    pub arena: usize,
-    pub player_a: i32,
-    pub player_b: i32,
-    /// The private instance this bout runs in (G27), so concurrent matches at
-    /// the same arena coordinates don't see each other.
+pub struct Participant {
+    pub object_id: i32,
+    pub name: String,
+    /// 1 blue, 2 red (`OlympiadMode` ordinal).
+    pub side: i32,
+    pub base_class: i32,
+    pub clan_name: String,
+    pub clan_id: i32,
+    pub level: i32,
+    pub disconnected: bool,
+    pub defaulted: bool,
+}
+
+/// Java `OlympiadGameNormal` (a non-classed 1v1): the two participants and the
+/// damage each has dealt.
+///
+/// Java's `_aborted` is never set, so every `if (_aborted)` branch is dead and
+/// the flag is not kept.
+#[derive(Debug, Clone)]
+pub struct OlympiadGame {
+    pub stadium_id: usize,
+    pub one: Participant,
+    pub two: Participant,
+    pub damage_one: i32,
+    pub damage_two: i32,
+    /// `_startTime`: wall-clock millis the battle began.
+    pub start_time_ms: i64,
+}
+
+impl OlympiadGame {
+    /// `containsParticipant`.
+    pub fn contains(&self, object_id: i32) -> bool {
+        self.one.object_id == object_id || self.two.object_id == object_id
+    }
+}
+
+/// One NPC of a stadium's buffer spawns (`OlympiadStadium._buffers`).
+#[derive(Debug, Clone, Copy)]
+pub struct BufferSpawn {
+    pub npc_id: i32,
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+    pub heading: i32,
+}
+
+/// Java `OlympiadStadium` with its `OlympiadGameTask`: a permanent instance
+/// of the zone's template, its doors and buffers, and the task's state.
+#[derive(Debug, Clone)]
+pub struct OlympiadStadium {
+    /// Index into `ZoneData::olympiad_stadiums`.
+    pub zone: usize,
     pub instance_id: i32,
-    /// Game tick at which an undecided battle is called a draw (Java
-    /// `ALT_OLY_BATTLE`).
-    pub deadline_tick: u64,
-    /// Where each fighter was before the match, to port them back afterward.
-    pub return_a: (i32, i32, i32),
-    pub return_b: (i32, i32, i32),
+    /// The template's doors (`_instance.getDoors()`).
+    pub doors: Vec<i32>,
+    pub buffers: Vec<BufferSpawn>,
+    /// The live buffer NPCs (`Spawn.getLastSpawn`), while spawned.
+    pub buffer_oids: Vec<i32>,
+    pub state: GameState,
+    /// `_countDown`: seconds before the battle, milliseconds during it.
+    pub countdown: i32,
+    pub need_announce: bool,
+    pub game: Option<OlympiadGame>,
+}
+
+impl OlympiadStadium {
+    /// `OlympiadGameTask.isRunning`.
+    pub fn is_running(&self) -> bool {
+        self.state != GameState::Idle
+    }
+
+    /// `isGameStarted`: `GAME_STARTED` through `CLEANUP`.
+    pub fn is_game_started(&self) -> bool {
+        self.state >= GameState::GameStarted && self.state <= GameState::Cleanup
+    }
+
+    /// `isBattleStarted`.
+    pub fn is_battle_started(&self) -> bool {
+        self.state == GameState::BattleInProgress
+    }
+
+    /// `isBattleFinished`.
+    pub fn is_battle_finished(&self) -> bool {
+        self.state == GameState::TeleportToTown
+    }
 }
 
 /// A noble's persistent Olympiad record (Java `Olympiad.NOBLES` `StatSet`).
@@ -50,7 +144,7 @@ pub struct NobleStats {
 }
 
 impl NobleStats {
-    /// A noble's very first record: `AltOlyStartPoints`, no matches yet
+    /// A noble's very first record: `OlympiadStartPoints`, no matches yet
     /// (Java `registerNoble`'s fresh `StatSet`).
     pub fn fresh(class_id: i32, name: String, start_points: i32) -> Self {
         Self {
@@ -72,18 +166,18 @@ impl NobleStats {
 /// gates `/olympiadstat` (and the manager's registration menus).
 pub const OLYMPIAD_ENABLED: bool = true;
 
-/// `AltOlyStartPoints` — a noble's starting Olympiad points.
-/// `AltOlyStartPoints`'s shipped value, kept for the tests that assert a fresh
+/// `OlympiadStartPoints` — a noble's starting Olympiad points.
+/// `OlympiadStartPoints`'s shipped value, kept for the tests that assert a fresh
 /// noble's balance without loading a config.
 pub const DEFAULT_POINTS: i32 = 10;
-/// `AltOlyMaxWeeklyMatches` — matches a noble may enter per week.
-/// `AltOlyClassedParticipants` — cap per class-based queue.
+/// `OlympiadMaxWeeklyMatches` — matches a noble may enter per week.
+/// `OlympiadClassedParticipants` — cap per class-based queue.
 pub const CLASSED_PARTICIPANTS: usize = 20;
-/// `AltOlyNonClassedParticipants` — cap on the non-class queue.
+/// `OlympiadNonClassedParticipants` — cap on the non-class queue.
 pub const NONCLASSED_PARTICIPANTS: usize = 20;
 /// Registration closes this long before the competition window ends (Java
 /// `getMillisToCompEnd() < 1_200_000`, i.e. 20 minutes).
-pub const REG_CLOSE_BEFORE_END_MS: u64 = 1_200_000;
+pub const REG_CLOSE_BEFORE_END_MS: i64 = 1_200_000;
 
 /// The Grand Olympiad Manager NPC (`ai/others/OlyManager` `MANAGER`).
 pub const OLYMPIAD_MANAGER_NPC: i32 = 31688;
@@ -99,9 +193,11 @@ pub struct OlympiadState {
     pub current_cycle: i32,
     /// Whether the daily competition window is open (Java `_inCompPeriod`).
     pub in_comp_period: bool,
-    /// The game tick at which the current competition window closes; the
-    /// "registration closed" gate compares against it.
-    pub comp_end_tick: u64,
+    /// Wall-clock start and end of the current or next competition window
+    /// (Java `_compStart` / `_compEnd`), shown on `//checkolympiad`. Zero
+    /// until the first window is scheduled.
+    pub comp_start_ms: i64,
+    pub comp_end_ms: i64,
     /// Persisted wall-clock milestones (Java `olympiad_data`): the current
     /// month's end, the validation-period end, and the next weekly refresh.
     /// Loaded/saved as-is; the window scheduler (a later slice) consumes them.
@@ -114,15 +210,18 @@ pub struct OlympiadState {
     pub non_class_registers: HashSet<i32>,
     /// Object ids waiting in each class-group queue, keyed by class group.
     pub class_registers: HashMap<i32, HashSet<i32>>,
-    /// The matches currently running, one per busy stadium (Java the
-    /// `OlympiadGameManager._tasks` with an attached game).
-    pub matches: Vec<OlympiadMatch>,
-    /// Everyone currently in a running match (Java `isInCompetition`): they
-    /// can't register or unregister while fighting.
-    pub in_competition: HashSet<i32>,
+    /// Java `OlympiadGameManager._tasks`: the stadiums, created on first use.
+    pub stadiums: Vec<OlympiadStadium>,
+    /// `OlympiadGameManager._battleStarted`: a game reached `startGame` this
+    /// window; `endCompetition` waits for it to clear.
+    pub battle_started: bool,
+    /// `OlympiadGameManager._delay`: sweeps in a row with too few registered.
+    pub delay: i32,
+    /// `OlympiadAnnouncer._currentStadium`: where the next sweep starts.
+    pub announcer_stadium: usize,
     /// The **previous** cycle's noble snapshot (`olympiad_nobles_eom`), which is
     /// what the Olympiad Manager's class leaderboard shows —
-    /// `AltOlyShowMonthlyWinners = True` on this dist, so the board is the last
+    /// `OlympiadShowMonthlyWinners = True` on this dist, so the board is the last
     /// completed cycle, not the live one. Refreshed at each round end.
     pub eom_nobles: Vec<crate::db::OlympiadEomRow>,
     /// The heroes crowned for the current cycle — `(char_id, hero_class_id)`
@@ -196,7 +295,7 @@ impl OlympiadState {
 
     /// A noble's points, creating the record with the starting points if this
     /// is the first time it is asked for (Java `getNoblePoints`).
-    /// `start_points` is `AltOlyStartPoints`, used only when the record has to
+    /// `start_points` is `OlympiadStartPoints`, used only when the record has to
     /// be created.
     pub fn noble_points_or_create(
         &mut self,
@@ -220,16 +319,21 @@ impl OlympiadState {
 
     /// Matches a noble may still enter this week (Java
     /// `getRemainingWeeklyMatches`). An unknown noble has the full allowance.
-    /// `max` is `AltOlyMaxWeeklyMatches`.
+    /// `max` is `OlympiadMaxWeeklyMatches`.
     pub fn remaining_weekly_matches(&self, object_id: i32, max: i32) -> i32 {
         let done = self.nobles.get(&object_id).map_or(0, |n| n.comp_done_week);
         (max - done).max(0)
     }
 
-    /// Whether `object_id` is currently fighting a match (Java
-    /// `OlympiadManager.isInCompetition`).
+    /// Java `OlympiadManager.isInCompetition`: inside the competition window,
+    /// a game attached to some stadium names the player. The game stays
+    /// attached from its creation to the end of `CLEANUP`.
     pub fn is_in_competition(&self, object_id: i32) -> bool {
-        self.in_competition.contains(&object_id)
+        self.in_comp_period
+            && self
+                .stadiums
+                .iter()
+                .any(|s| s.game.as_ref().is_some_and(|g| g.contains(object_id)))
     }
 
     /// Whether `object_id` sits in either registration queue (Java

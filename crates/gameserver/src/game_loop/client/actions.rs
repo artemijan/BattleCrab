@@ -21,7 +21,9 @@
 //! in `private_store.rs`/`crafting.rs` — and this module is the router, exactly
 //! as `PlayerActionHandler` is in Java.
 
-use crate::game_loop::helpers::{is_dead, send_action_failed, send_sm_bare_to_client};
+use crate::game_loop::helpers::{
+    is_alike_dead, is_dead, is_fake_death, send_action_failed, send_sm_bare_to_client,
+};
 use crate::model::Player;
 use crate::model::components;
 
@@ -47,17 +49,6 @@ pub mod action {
     /// **outside** the table, in `runImpl`'s fallback switch — `ActionData.xml`
     /// declares no row for it.
     pub const GENERAL_MANUFACTURE: i32 = 51;
-}
-
-/// Java `Creature.isAlikeDead()` — really dead, or playing dead.
-fn is_alike_dead(world: &World, object_id: i32) -> bool {
-    is_dead(world, object_id) || is_fake_death(world, object_id)
-}
-
-fn is_fake_death(world: &World, object_id: i32) -> bool {
-    crate::game_loop::abnormal::flags_of(world, object_id)
-        & crate::model::skill::effect_flag::FAKE_DEATH
-        != 0
 }
 
 /// Port of `RequestActionUse.runImpl`.
@@ -117,6 +108,43 @@ pub(crate) fn handle_request_action_use(world: &mut World, client_id: u32, body:
     };
 
     dispatch(world, client_id, object_id, &row, &pkt);
+}
+
+/// `IPlayerActionHandler.isPetAction()`: the pet and servitor orders.
+pub(crate) fn is_pet_action(handler: &str) -> bool {
+    matches!(
+        handler,
+        "PetHold"
+            | "PetAttack"
+            | "PetStop"
+            | "PetMove"
+            | "PetSkillUse"
+            | "UnsummonPet"
+            | "ServitorHold"
+            | "ServitorAttack"
+            | "ServitorStop"
+            | "ServitorSkillUse"
+            | "ServitorMove"
+            | "ServitorMode"
+            | "UnsummonServitor"
+    )
+}
+
+/// `actionHandler.onAction(player, holder, false, false)` — an action run
+/// without the packet's guards, as auto use runs them.
+pub(crate) fn use_action(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    row: &crate::data::action_data::ActionRow,
+    action_id: i32,
+) {
+    let pkt = RequestActionUse {
+        action_id,
+        ctrl_pressed: false,
+        shift_pressed: false,
+    };
+    dispatch(world, client_id, object_id, row, &pkt);
 }
 
 /// Handler name → behaviour. Java's `PlayerActionHandler.getHandler(name)`.
@@ -179,7 +207,7 @@ fn dispatch(
 
 /// Java's transform gate: `template.getBasicActionList()`, searched for this
 /// id. Untransformed players are unrestricted.
-fn transform_allows(world: &World, object_id: i32, action_id: i32) -> bool {
+pub(crate) fn transform_allows(world: &World, object_id: i32, action_id: i32) -> bool {
     let Some(player) = world.objects.get_component::<Player>(&object_id) else {
         return true;
     };
@@ -265,14 +293,9 @@ fn social_action(world: &mut World, client_id: u32, object_id: i32, option: i32)
                 crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
             }
         }
-        // SKIP(census): 16/17/18 — Exchange Bows, High Five, Couple Dance.
-        // Java's `useCoupleSocial` asks the target to agree over
-        // `ExAskCoupleAction` and completes on `RequestAnswerCoupleAction`,
-        // neither of which exists before Gracia; an Interlude client has no
-        // way to answer, so the negotiation could only ever time out. The
-        // three rows ship in `ActionData.xml` regardless, which is why they
-        // are named here rather than left to the fallback warn.
-        16..=18 => {}
+        // 16/17/18 — Exchange Bows, High Five, Couple Dance: Java's
+        // `useCoupleSocial`, which negotiates with the partner.
+        16..=18 => super::couple_action::use_couple_social(world, client_id, object_id, option),
         other => {
             warn!("player_actions: SocialAction with unknown option {other}");
         }
@@ -282,11 +305,7 @@ fn social_action(world: &mut World, client_id: u32, object_id: i32, option: i32)
 /// Java `SocialAction.useSocial` — the guarded broadcast. Returns whether the
 /// emote played, which is what the Show Off branch keys its info refresh on.
 fn use_social(world: &mut World, client_id: u32, object_id: i32, social_id: i32) -> bool {
-    if world
-        .objects
-        .get_component::<components::player::FishingSession>(&object_id)
-        .is_some_and(|f| f.is_fishing)
-    {
+    if crate::game_loop::activities::fishing::is_fishing(world, object_id) {
         send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_DO_THAT_WHILE_FISHING_3);
         return false;
     }
@@ -326,9 +345,15 @@ fn can_make_social_action(world: &World, object_id: i32) -> bool {
         && !world
             .objects
             .has_component::<components::combat::Casting>(&object_id)
-        && !world
-            .objects
-            .has_component::<components::combat::Intent>(&object_id)
+        && ai_idle(world, object_id)
+}
+
+/// `getAI().getIntention() == IDLE`, read as its parts (see
+/// [`can_make_social_action`]).
+pub(super) fn ai_idle(world: &World, object_id: i32) -> bool {
+    !world
+        .objects
+        .has_component::<components::combat::Intent>(&object_id)
         && !world
             .objects
             .has_component::<components::space::Movement>(&object_id)
@@ -357,7 +382,7 @@ fn private_store(world: &mut World, client_id: u32, option: i32) {
         // BUY(3) / BUY_MANAGE(4)
         3 | 4 => crate::game_loop::commerce::private_store::open_manage_buy(world, client_id),
         // MANUFACTURE(5)
-        5 => crate::game_loop::commerce::crafting::open_manage(world, client_id),
+        5 => crate::game_loop::commerce::crafting::open_manage(world, client_id, true),
         other => warn!("player_actions: incorrect private store type: {other}"),
     }
 }
@@ -365,16 +390,14 @@ fn private_store(world: &mut World, client_id: u32, option: i32) {
 /// `RequestActionUse.runImpl`'s fallback for action 51 — the manufacture
 /// window opened by `/generalmanufacture` rather than by a store type.
 ///
-/// SKIP(census): Java sends `new RecipeShopManageList(player, false)` — the
-/// *common* book — where the port's opener derives the book from the player's
-/// craft skill. The two agree for everyone without Create Item; a dwarf gets
-/// their dwarven book here and the common one in Java.
+/// Java sends `new RecipeShopManageList(player, false)` — the *common* book,
+/// even for a dwarf.
 fn general_manufacture(world: &mut World, client_id: u32, object_id: i32) {
     if is_alike_dead(world, object_id) {
         send_action_failed(world, client_id);
         return;
     }
-    crate::game_loop::commerce::crafting::open_manage(world, client_id);
+    crate::game_loop::commerce::crafting::open_manage(world, client_id, false);
 }
 
 // ---------------------------------------------------------------------------

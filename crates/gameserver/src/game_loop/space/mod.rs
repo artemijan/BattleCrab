@@ -10,9 +10,15 @@
 pub(crate) mod boats;
 pub(crate) mod effect_zones;
 pub(crate) mod falling;
+pub(crate) mod fences;
 pub(crate) mod instances;
+pub(crate) mod map_region;
 pub(crate) mod observation;
 pub(crate) mod position;
-pub(in crate::game_loop) mod visibility;
+pub(crate) mod sayune;
+pub(crate) mod shuttles;
+pub(crate) mod teleport_list;
+pub(crate) mod timed_hunting;
+pub(crate) mod visibility;
 pub(crate) mod water;
 pub(crate) mod zones;

@@ -21,13 +21,14 @@ pub(crate) use db_events::handle_db_event;
 #[cfg(test)]
 pub(crate) use persistence::build_save_data;
 pub(crate) use persistence::{
-    autosave_tick, save_all_players, store_and_remove_player, store_player_now,
+    autosave_tick, save_all_players, spawn_stored, store_and_remove_player, store_player_now,
 };
 
 use persistence::{henna_rows, reuses_to_save};
 pub(crate) use session::{
-    handle_login_link_event, handle_logout, handle_net_event, handle_request_restart,
-    on_characters_loaded,
+    can_logout, handle_login_link_event, handle_logout, handle_net_event, handle_request_restart,
+    is_in_offline_mode, on_characters_loaded, release_login_account, restart_to_character_select,
+    store_and_delete,
 };
 #[cfg(test)]
 pub(crate) use session::{handle_player_auth_response, on_disconnect};
@@ -42,6 +43,7 @@ pub(crate) fn handle_game_event(world: &mut World, event: GameEvent) {
         GameEvent::Db(e) => handle_db_event(world, e),
         GameEvent::Path(e) => super::space::position::handle_path_result(world, e),
         GameEvent::Monitor(request) => clients::answer(world, request),
+        GameEvent::Timeline(request) => super::upkeep::timeline::answer(world, request),
     }
 }
 

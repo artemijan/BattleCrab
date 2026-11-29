@@ -34,6 +34,14 @@ pub(crate) fn points_of(world: &World, object_id: i32) -> i32 {
         .unwrap_or(0)
 }
 
+/// Java `Player.setPcCafePoints` — store the value capped at the max.
+pub(crate) fn set_points(world: &mut World, object_id: i32, value: i32) {
+    let capped = value.min(world.cfg.premium.pc_cafe_max_points);
+    if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
+        p.pccafe_points = capped;
+    }
+}
+
 /// Award `points`, announce it, and refresh the client's counter — the tail
 /// both Java methods share verbatim: clamp to the ceiling, `addLong(points)`
 /// on the already-chosen message, `setPcCafePoints`, `ExPCCafePointInfo`.
@@ -153,7 +161,7 @@ pub(crate) fn give_retail_point(world: &mut World, player_object_id: i32) {
     // Java's `isOnlineInt() == 0` / `isInOfflineMode()` pair: an offline-shop
     // character is still in the world but must not earn.
     if client_for_player(world, player_object_id).is_none()
-        || world.offline_traders.contains_key(&player_object_id)
+        || crate::game_loop::net::is_in_offline_mode(world, player_object_id)
     {
         return;
     }
@@ -220,6 +228,11 @@ pub(crate) fn give_point(world: &mut World, player_object_id: i32, exp: f64) {
     {
         return;
     }
+    if world.cfg.premium.pc_cafe_only_vip
+        && crate::game_loop::character::vip::tier_of(world, player_object_id) <= 0
+    {
+        return;
+    }
     // Unlike the retail-like path, *this* max check reads the balance.
     if points_of(world, player_object_id) >= world.cfg.premium.pc_cafe_max_points {
         send_to_player(
@@ -266,4 +279,44 @@ pub(crate) fn give_point(world: &mut World, player_object_id: i32, exp: f64) {
 /// Java `EnterWorld.runImpl`'s `PcCafePointsManager.getInstance().run(player)`.
 pub(crate) fn on_enter_world(world: &mut World, player_object_id: i32) {
     run(world, player_object_id);
+}
+
+/// `ExOpenHtml` (0xD0:0x166): `type`. 1 opens `data/html/pccafe.htm` with
+/// PC café points on; 5 opens the Dimensional Merchant's page in the premium
+/// window with `GameAssistantEnabled`. Any other type, or a switch that is
+/// off, does nothing.
+pub(crate) fn handle_open_html(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(&kind) = body.first() else {
+        return;
+    };
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let root = world.data.root.clone();
+    match kind {
+        1 if world.cfg.premium.pc_cafe_enabled => {
+            let path = "data/html/pccafe.htm";
+            let html = crate::data::htm_cache::read_htm_for(world, player, format!("{root}{path}"))
+                .unwrap_or_else(|| {
+                    format!("<html><body>My text is missing:<br>{path}</body></html>")
+                });
+            send_to_player(world, player, server_packets::npc_html_message(0, &html));
+        }
+        5 if world.cfg.game_assistant.enabled => {
+            // `HtmCache.getHtm`: null for a missing file, written as "".
+            let html = crate::data::htm_cache::read_htm_for(
+                world,
+                player,
+                format!("{root}data/scripts/ai/others/GameAssistant/32478.html"),
+            )
+            .unwrap_or_default();
+            send_to_player(
+                world,
+                player,
+                server_packets::ex_premium_manager_show_html(&html),
+            );
+        }
+        1 | 5 => {}
+        _ => tracing::warn!("Unknown ExOpenHtml type ({kind})"),
+    }
 }

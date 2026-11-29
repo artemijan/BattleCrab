@@ -1,29 +1,19 @@
 //! Packet handlers: item list, use-item entry, destroy, crystallize and
 //! inventory-order save.
 
-use super::cursed_weapon_blocks_equip;
 use super::finish_equip_change;
 use super::unequip_if_worn;
 use super::use_equipable_item;
+use super::{cursed_weapon_blocks_equip, hand_slot_blocked};
 use crate::game_loop::character::inventory;
-use crate::game_loop::character::inventory::add_inventory_item;
 use crate::game_loop::helpers::send_action_failed;
-use crate::game_loop::helpers::send_to_client;
 use crate::model::inventory::Inventory;
 use crate::network::client_packets as cp;
-use crate::network::enter_world as ew;
-use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
 use crate::world::World;
 /// Port of `clientpackets/RequestItemList.runImpl`: the client opened its
-/// inventory window and wants the current contents. Java calls
-/// `player.sendItemList(true)`, which (after a 300 ms debounce we don't
-/// replicate — there's no per-client timer here) sends `ItemList` with the
-/// show-window flag set, then `ExQuestItemList`, `ExAdenaInvenCount` and
-/// `ExUserInfoInvenWeight`. The `isInventoryDisabled` guard is a no-op: nothing
-/// in this port blocks the inventory yet (set only by trades/some skills, both
-/// unported).
+/// inventory window and wants the current contents, which Java answers with
+/// `player.sendItemList()`.
 pub(crate) fn handle_request_item_list(world: &mut World, client_id: u32) {
     let Some(object_id) = world.player_oid(client_id) else {
         return;
@@ -34,26 +24,7 @@ pub(crate) fn handle_request_item_list(world: &mut World, client_id: u32) {
     if world.inventory_blocked.contains(&object_id) {
         return;
     }
-    let max_load = crate::game_loop::stats::weight::max_load(world, object_id);
-    let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
-        return;
-    };
-    send_to_client(
-        world,
-        client_id,
-        ew::item_list(inventory, &world.data, true),
-    );
-    send_to_client(
-        world,
-        client_id,
-        ew::ex_quest_item_list(inventory, &world.data),
-    );
-    send_to_client(world, client_id, ew::ex_adena_inven_count(inventory));
-    send_to_client(
-        world,
-        client_id,
-        ew::ex_user_info_inven_weight(object_id, inventory, &world.data, max_load),
-    );
+    inventory::send_inventory_item_list(world, object_id);
 }
 
 /// Port of `clientpackets/UseItem.runImpl`: right-clicking a `Weapon`/`Armor`
@@ -66,12 +37,69 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
+    // `isInsideZone(JAIL)`, then an open trade, then store mode: each a refusal
+    // before the item is even looked up.
+    if crate::game_loop::moderation::punishment::in_jail_zone(world, object_id) {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            object_id,
+            "You cannot use items while jailed.",
+        );
+        return;
+    }
+    if world
+        .objects
+        .has_component::<crate::model::components::commerce::Trade>(&object_id)
+    {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_CANNOT_PICK_UP_OR_USE_ITEMS_WHILE_TRADING,
+        );
+        return;
+    }
+    if crate::game_loop::helpers::is_in_store_mode(world, object_id) {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::ITEMS_IN_A_PRIVATE_STORE_OR_A_PRIVATE_WORKSHOP_CANNOT_BE_USED,
+        );
+        send_action_failed(world, client_id);
+        return;
+    }
+    // A quest item that is not quest-usable and has a default action cannot
+    // be used (no dist item is `is_questusable`).
+    if let Some(t) = inventory::item_id_of(world, object_id, pkt.object_id)
+        .and_then(|id| world.data.item_data.get(id))
+        && t.is_quest_item
+        && t.default_action != crate::data::item_data::kinds::ActionType::None
+    {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_CANNOT_USE_QUEST_ITEMS,
+        );
+        return;
+    }
     // `UseItem.runImpl`: `hasBlockActions() || isControlBlocked() ||
     // isAlikeDead()` refuses the use outright. (Death is gated further in.)
     if crate::game_loop::abnormal::is_blocked_from_actions(world, object_id)
         || crate::game_loop::abnormal::is_control_blocked(world, object_id)
     {
         send_action_failed(world, client_id);
+        return;
+    }
+    // `isDead() || !canManipulateWithItemId(item.getId())` (death is gated
+    // further in).
+    if let Some(item_id) = inventory::item_id_of(world, object_id, pkt.object_id)
+        && !inventory::can_manipulate(world, object_id, item_id)
+    {
+        crate::game_loop::helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS,
+            &[crate::network::server_packets::SmParam::ItemName(item_id)],
+        );
         return;
     }
     // `if (!item.isEquipped() && !item.getTemplate().checkCondition(player,
@@ -84,38 +112,236 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
     {
         return;
     }
+    // While fishing only the fishing shots (6535–6540) may be used.
+    if crate::game_loop::activities::fishing::is_fishing(world, object_id)
+        && inventory::item_id_of(world, object_id, pkt.object_id)
+            .is_some_and(|id| !(6535..=6540).contains(&id))
+    {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_CANNOT_DO_THAT_WHILE_FISHING_3,
+        );
+        return;
+    }
+    // "If the item has reuse time and it has not passed": the item's own
+    // stamp, then its shared group's, ahead of every equip guard.
+    if crate::game_loop::items::item_reuse::blocks_use(world, client_id, object_id, pkt.object_id) {
+        return;
+    }
+    // `FortSiegeManager.isCombat(_itemId)`, then `isCombatFlagEquipped()`:
+    // the Combat Flag is never put on or taken off here, and its holder
+    // changes no equipment. No message.
+    if let Some(item_id) = inventory::item_id_of(world, object_id, pkt.object_id)
+        && world
+            .data
+            .item_data
+            .get(item_id)
+            .is_some_and(|t| t.is_equipable())
+        && (crate::game_loop::siege::combat_flag::is_combat(item_id)
+            || crate::game_loop::siege::combat_flag::is_equipped(world, object_id))
+    {
+        return;
+    }
+    // `isItemSlotBlocked(bodyPart)` — a slot `Disarmor` holds.
+    if let Some(item_id) = inventory::item_id_of(world, object_id, pkt.object_id)
+        && let Some(t) = world.data.item_data.get(item_id)
+        && t.is_equipable()
+        && super::equip::item_slot_blocked(world, object_id, t.body_part)
+    {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_DO_NOT_MEET_THE_REQUIRED_CONDITION_TO_EQUIP_THAT_ITEM,
+        );
+        return;
+    }
+    // Essence's `!player.canUseEquipment(item)` refusal, inside Java's
+    // `isEquipable()` branch, so it applies to taking an item off through
+    // this packet too. It runs before the cursed-weapon hand-slot guard,
+    // which is silent. The formal-wear half of that guard comes first in
+    // Java, but formal wear passes `canUseEquipment`, so the order is moot.
+    if let Some(item_id) = inventory::item_id_of(world, object_id, pkt.object_id)
+        && world
+            .data
+            .item_data
+            .get(item_id)
+            .is_some_and(|t| t.is_equipable())
+        && !crate::game_loop::character::class_change::can_use_equipment(world, object_id, item_id)
+    {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_DO_NOT_MEET_THE_REQUIRED_CONDITION_TO_EQUIP_THAT_ITEM,
+        );
+        return;
+    }
+    // The hand-slot block: no weapon or shield while mounted or disarmed.
+    if hand_slot_blocked(world, object_id, pkt.object_id) {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_DO_NOT_MEET_THE_REQUIRED_CONDITION_TO_EQUIP_THAT_ITEM,
+        );
+        return;
+    }
     if cursed_weapon_blocks_equip(world, object_id, pkt.object_id) {
         return; // Java returns with no packet at all.
+    }
+    // The open-slot gates: a talisman, agathion, brooch jewel or artifact that
+    // is not already worn needs a slot for it. Java says "no equipment slot
+    // available" for the first two, "cannot equip S1 without a brooch" for the
+    // jewel, and "do not meet the required condition" for an artifact.
+    if !item_is_equipped(world, object_id, pkt.object_id)
+        && let Some(item_id) = inventory::item_id_of(world, object_id, pkt.object_id)
+        && let Some(t) = world.data.item_data.get(item_id)
+        && t.is_equipable()
+    {
+        use crate::data::item_data::{SLOT_AGATHION, SLOT_ARTIFACT, SLOT_BROOCH_JEWEL, SLOT_DECO};
+        let slots = super::equip::open_slots(world, object_id);
+        let entered = world
+            .objects
+            .get_component::<crate::model::Player>(&object_id)
+            .is_some_and(|p| p.entered_world);
+        let refusal = match t.body_part {
+            b if b == SLOT_DECO && slots.talisman == 0 => {
+                Some((sm_ids::NO_EQUIPMENT_SLOT_AVAILABLE, None))
+            }
+            b if b == SLOT_AGATHION && slots.agathion == 0 => {
+                Some((sm_ids::NO_EQUIPMENT_SLOT_AVAILABLE, None))
+            }
+            b if b == SLOT_BROOCH_JEWEL && slots.brooch_jewel == 0 => Some((
+                sm_ids::YOU_CANNOT_EQUIP_S1_WITHOUT_EQUIPPING_A_BROOCH,
+                Some(item_id),
+            )),
+            b if b == SLOT_ARTIFACT
+                && crate::model::inventory::OpenSlots::artifact_slots(entered) == 0 =>
+            {
+                Some((
+                    sm_ids::YOU_DO_NOT_MEET_THE_REQUIRED_CONDITION_TO_EQUIP_THAT_ITEM,
+                    None,
+                ))
+            }
+            _ => None,
+        };
+        if let Some((message, item)) = refusal {
+            match item {
+                Some(id) => crate::game_loop::helpers::send_sm_to_client(
+                    world,
+                    client_id,
+                    message,
+                    &[crate::network::server_packets::SmParam::ItemName(id)],
+                ),
+                None => {
+                    crate::game_loop::helpers::send_sm_bare_to_client(world, client_id, message)
+                }
+            }
+            return;
+        }
+    }
+    // "Over-enchant protection." — the last guard of `UseItem`'s equipable
+    // branch, ahead of the casting check. Only this packet runs it: the
+    // queued replay and the admin paths call `useEquippableItem` directly.
+    if super::enchant::over_enchant_blocks_use(world, object_id, pkt.object_id) {
+        return;
     }
     use_equipable_item(world, client_id, object_id, pkt.object_id);
 }
 
-/// Port of `clientpackets/RequestUnEquipItem.runImpl` (the mid-attack /
-/// mid-cast guards are still skipped).
+/// Port of `clientpackets/RequestUnEquipItem.runImpl`. (`isForceEquip` is on no
+/// weapon of this dist.)
+///
+/// The client sends a paperdoll index, which Java turns into a body part
+/// (`BodyPart.fromPaperdollSlot`) and then back into that part's own slot. A
+/// multi-slot run therefore always answers its first slot: dragging the third
+/// talisman off clears the first one, and does nothing if the first is empty.
 pub(crate) fn handle_request_un_equip_item(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(body_part) = cp::session::read_char_slot(body) else {
+    use crate::model::inventory::PaperdollSlot;
+
+    let Some(index) = cp::session::read_char_slot(body) else {
         return;
     };
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
-    // "Prevent of unequipping a cursed weapon." Java tests the *requested slot*
-    // (`_slot == SLOT_LR_HAND`), not the item, so the two-hand slot is frozen
-    // outright while cursed. (`isCombatFlagEquipped` shares the branch; the
-    // combat flag isn't modelled yet.) Without it a cursed player could simply
-    // take the sword off and walk away un-transformed.
+    // An index outside the paperdoll is Java's `null` body part, and
+    // `getPaperdollItemByBodyPart(null)` finds nothing.
+    let Some(slot) = usize::try_from(index)
+        .ok()
+        .and_then(PaperdollSlot::from_index)
+    else {
+        return;
+    };
+    let body_part = Inventory::body_part_of_slot(slot);
+    let worn = world
+        .objects
+        .get_component::<Inventory>(&object_id)
+        .and_then(|inv| {
+            Inventory::body_part_index(body_part)
+                .and_then(|s| inv.paperdoll_item(s).map(|i| i.item_id))
+        });
+    // "Wear-items are not to be unequipped" — nothing there, nothing to do.
+    let Some(worn_item_id) = worn else {
+        return;
+    };
+    // "The English system message say weapon, but it's applied to any equipped
+    // item."
+    let swinging = world
+        .objects
+        .get_component::<crate::model::components::combat::AttackState>(&object_id)
+        .is_some_and(|st| st.attack_end_tick > world.tick);
+    if swinging
+        || world
+            .objects
+            .has_component::<crate::model::components::combat::Casting>(&object_id)
+    {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_CANNOT_EQUIP_ITEMS_WHEN_USING_SKILLS,
+        );
+        return;
+    }
+    // "Arrows and bolts." stay in the left hand.
+    if body_part == crate::data::item_data::SLOT_L_HAND
+        && world
+            .data
+            .item_data
+            .get(worn_item_id)
+            .is_some_and(|t| t.kind == crate::data::item_data::kinds::ItemKind::Etc)
+    {
+        return;
+    }
+    // "Prevent of unequipping a cursed weapon" (or a Combat Flag). Java tests the body part
+    // (`_slot == BodyPart.LR_HAND`), and `fromPaperdollSlot` answers `R_HAND`
+    // for the right hand, never `LR_HAND`, so this guard cannot fire on
+    // Salvation. Kept because Java keeps it.
     if body_part == crate::data::item_data::SLOT_LR_HAND
         && world
             .objects
             .get_component::<crate::model::Player>(&object_id)
-            .is_some_and(|p| p.cursed_weapon_equipped_id != 0)
+            .is_some_and(|p| p.cursed_weapon_equipped_id != 0 || p.combat_flag_equipped)
     {
+        return;
+    }
+    // "Prevent player from unequipping items in special conditions."
+    if crate::game_loop::abnormal::is_blocked_from_actions(world, object_id)
+        || crate::game_loop::helpers::is_alike_dead(world, object_id)
+    {
+        return;
+    }
+    if !inventory::can_manipulate(world, object_id, worn_item_id) {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::THE_ITEM_CANNOT_BE_DROPPED_2,
+        );
         return;
     }
     let Some(inventory) = world.objects.get_component_mut::<Inventory>(&object_id) else {
         return;
     };
-    let changed = inventory.unequip_slot(body_part);
+    let changed = inventory.unequip_body_part(body_part);
     finish_equip_change(world, client_id, object_id, &changed);
 }
 
@@ -131,7 +357,14 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
-    // Java: `_count < 0` punishes; `_count == 0` is a plain refusal.
+    // Java: `_count < 1` says the number is wrong, and `< 0` punishes too.
+    if pkt.count < 1 {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_CANNOT_DESTROY_IT_BECAUSE_THE_NUMBER_IS_INCORRECT,
+        );
+    }
     if pkt.count < 0 {
         crate::game_loop::moderation::punishment::illegal_action(
             world,
@@ -144,6 +377,25 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
         return;
     }
     if pkt.count == 0 {
+        return;
+    }
+    // `isProcessingTransaction() || isInStoreMode()`, then an open item window.
+    if crate::game_loop::helpers::is_processing_transaction(world, object_id)
+        || crate::game_loop::helpers::is_in_store_mode(world, object_id)
+    {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::WHILE_OPERATING_A_PRIVATE_STORE_OR_WORKSHOP_YOU_CANNOT_DISCARD_DESTROY_OR_TRADE_AN_ITEM,
+        );
+        return;
+    }
+    if crate::game_loop::helpers::has_item_request(world, object_id) {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_CANNOT_DESTROY_OR_CRYSTALLIZE_ITEMS_WHILE_ENCHANTING_ATTRIBUTES,
+        );
         return;
     }
     // Locate the item + its template facts.
@@ -167,31 +419,55 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
             )
         })
     else {
-        send_item_message(world, client_id, "This item cannot be destroyed.");
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::THE_ITEM_CANNOT_BE_DROPPED,
+        );
         return;
     };
+    // "Cannot discard item that the skill is consuming."
+    if super::ground_items::casting_consumes_item(world, object_id, item_id, false) {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::THE_ITEM_CANNOT_BE_DROPPED,
+        );
+        return;
+    }
     // Java's whole refusal is one expression:
     //
     // ```java
     // if (!Config.DESTROY_ALL_ITEMS
-    //     && ((!canOverrideCond(DESTROY_ALL_ITEMS) && !itemToRemove.isDestroyable())
+    //     && ((!player.isGM() && !itemToRemove.isDestroyable())
     //         || CursedWeaponsManager.getInstance().isCursed(itemId)))
     // ```
     //
     // Two things fall out of that shape. `DestroyAllItems` (**False** here)
-    // switches off the gate *entirely*, cursed weapons included. And the
-    // `DESTROY_ALL_ITEMS` override exempts a holder from the undestroyable
-    // half only — `isCursed` sits outside its parenthesis, so a GM still
-    // cannot delete their way out of a curse and strand the manager's row.
+    // switches off the gate *entirely*, cursed weapons included. And a GM is
+    // exempt from the undestroyable half only — `isCursed` sits outside its
+    // parenthesis, so a GM still cannot delete their way out of a curse and
+    // strand the manager's row.
     if !world.cfg.general.destroy_all_items {
-        let overrides = world
+        let is_gm = world
             .objects
             .get_component::<crate::model::Player>(&object_id)
-            .is_some_and(|p| {
-                p.can_override_cond(crate::game_loop::admin::DESTROY_ALL_ITEMS_ORDINAL)
-            });
-        if (undestroyable && !overrides) || super::cursed_weapon::is_cursed_item(world, item_id) {
-            send_item_message(world, client_id, "This item cannot be destroyed.");
+            .is_some_and(|p| p.is_gm(&world.data));
+        if (undestroyable && !is_gm) || super::cursed_weapon::is_cursed_item(world, item_id) {
+            let hero = world
+                .data
+                .item_data
+                .get(item_id)
+                .is_some_and(|t| t.is_hero_item());
+            crate::game_loop::helpers::send_sm_bare_to_client(
+                world,
+                client_id,
+                if hero {
+                    sm_ids::HERO_S_WEAPONS_CANNOT_BE_DESTROYED
+                } else {
+                    sm_ids::THE_ITEM_CANNOT_BE_DROPPED
+                },
+            );
             return;
         }
     }
@@ -208,6 +484,10 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
         );
         return;
     }
+    if !inventory::can_manipulate(world, object_id, item_id) {
+        crate::game_loop::helpers::send_message(world, client_id, "You cannot use this item.");
+        return;
+    }
     let count = pkt.count.min(held);
 
     // Unequip first if it's worn (Java unequips, sending its own InventoryUpdate).
@@ -218,6 +498,22 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
     // saved row. Object ids are recycled, so an orphan row would eventually
     // bind a stale pet to an unrelated item.
     if world.data.pet_data.is_pet_collar(item_id) {
+        // A collar whose pet is out (or a mounted strider's) cannot be destroyed.
+        let summoned =
+            crate::game_loop::servitor::pet_of(world, object_id).is_some_and(|pet_oid| {
+                world
+                    .objects
+                    .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+                    .is_some_and(|p| p.collar_object_id == pkt.object_id)
+            });
+        if summoned {
+            crate::game_loop::helpers::send_sm_bare_to_client(
+                world,
+                client_id,
+                sm_ids::THE_GUARDIAN_CANNOT_BE_DESTROYED_AS_IT_IS_CURRENTLY_SUMMONED,
+            );
+            return;
+        }
         if let Some(pet_oid) = crate::game_loop::servitor::pet_of(world, object_id) {
             let bound = world
                 .objects
@@ -249,121 +545,25 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
     // `drain_item_audit` turns it into a record on the next tick. Recording it
     // here as well would double-count exactly the destroys people look at most.
     inventory::send_inventory_update(world, object_id, vec![change]);
-}
-
-/// The `Crystallize` common skill (`CommonSkill.CRYSTALLIZE`).
-const CRYSTALLIZE_SKILL_ID: i32 = 248;
-
-/// Port of `clientpackets/RequestCrystallizeItem.runImpl` (narrowed): destroy a
-/// crystallizable item and yield its grade's crystals. Gated on the player's
-/// `Crystallize` (248) skill level vs the item grade (D→1 … S→5). With no
-/// `ItemCrystallizationData`, Java's fallback is `crystalCount` of the grade's
-/// crystal at 100% — that's what we award. Hero/augment guards skipped; the
-/// shadow-item one is enforced.
-pub(crate) fn handle_request_crystallize_item(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(pkt) = cp::items::RequestDestroyItem::read(body) else {
-        return;
-    }; // same layout (objectId, count)
-    let Some(player_oid) = world.player_oid(client_id) else {
-        return;
-    };
-    // Java: `_count <= 0` is a punish ("[RequestCrystallizeItem] count <= 0!").
-    if pkt.count <= 0 {
-        crate::game_loop::moderation::punishment::illegal_action(
-            world,
-            player_oid,
-            &format!(
-                "[RequestCrystallizeItem] count <= 0! ban! oid: {} owner: {player_oid}",
-                pkt.object_id
-            ),
-        );
-        return;
-    }
-    // Locate the item + its crystallization facts.
-    let Some((item_id, held, is_stackable)) = world
-        .objects
-        .get_component::<Inventory>(&player_oid)
-        .and_then(|inv| {
-            inv.by_object_id(pkt.object_id)
-                // Java's first guard: `itemToRemove.isShadowItem() ||
-                // isTimeLimitedItem()` → plain `ActionFailed`, no message.
-                // Without it a coupon-bought shadow weapon could be melted
-                // into free D-grade crystals the minute it was handed over.
-                .filter(|it| !crate::game_loop::items::item_mana::is_shadow_item(it.mana_left))
-                .map(|it| (it.item_id, it.count))
-        })
-        .map(|(id, cnt)| {
-            (
-                id,
-                cnt,
-                world
-                    .data
-                    .item_data
-                    .get(id)
-                    .map(|t| t.is_stackable)
-                    .unwrap_or(false),
-            )
-        })
-    else {
-        return;
-    };
-    let Some(t) = world.data.item_data.get(item_id) else {
-        return;
-    };
-    let (Some(crystal_item), crystal_count) = (t.crystal_type.crystal_item_id(), t.crystal_count)
-    else {
-        send_item_message(world, client_id, "This item cannot be crystallized.");
-        return;
-    };
-    if crystal_count <= 0 {
-        send_item_message(world, client_id, "This item cannot be crystallized.");
-        return;
-    }
-    let required = t.crystal_type.required_crystallize_level();
-    let skill_level = world
-        .objects
-        .get_component::<crate::model::components::skills::SkillBook>(&player_oid)
-        .and_then(|b| b.0.get(&CRYSTALLIZE_SKILL_ID).copied())
-        .unwrap_or(0);
-    if skill_level < required {
-        send_item_message(
+    // `S1_X_S2_DISAPPEARED` for a stack, `S1_HAS_DISAPPEARED` for one.
+    if count > 1 {
+        crate::game_loop::helpers::send_sm_to_client(
             world,
             client_id,
-            "Your crystallization skill level is too low.",
+            sm_ids::S1_X_S2_DISAPPEARED,
+            &[
+                crate::network::server_packets::SmParam::ItemName(item_id),
+                crate::network::server_packets::SmParam::Long(count),
+            ],
         );
-        return;
+    } else {
+        crate::game_loop::helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S1_HAS_DISAPPEARED,
+            &[crate::network::server_packets::SmParam::ItemName(item_id)],
+        );
     }
-    if !is_stackable && pkt.count > 1 {
-        return;
-    }
-    let count = pkt.count.min(held);
-
-    // Unequip first if worn, then destroy, then award the crystals.
-    unequip_if_worn(world, client_id, player_oid, pkt.object_id);
-    let Some(removed) =
-        inventory::remove_inventory_item_change(world, player_oid, pkt.object_id, count)
-    else {
-        return;
-    };
-    let total = crystal_count as i64 * count;
-    add_inventory_item(world, player_oid, crystal_item, total);
-    // InventoryUpdate: the destroyed item + the crystal stack (as a modify).
-    let mut changes = vec![removed];
-    if let Some(inv) = world.objects.get_component::<Inventory>(&player_oid)
-        && let Some(stack) = inv.first_of_item(crystal_item)
-    {
-        changes.push(crate::model::inventory::ItemChange::Modified(*stack));
-    }
-    inventory::send_inventory_update(world, player_oid, changes);
-}
-
-/// Send a bare `$s1` system-message line to one client.
-pub(crate) fn send_item_message(world: &World, client_id: u32, text: &str) {
-    send_to_client(
-        world,
-        client_id,
-        server_packets::system_message_with(sm_ids::S1_TEXT, &[SmParam::Text(text.to_string())]),
-    );
 }
 
 /// Port of `clientpackets/RequestSaveInventoryOrder.runImpl`: persist the

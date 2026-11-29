@@ -1,14 +1,15 @@
 //! `ArmorSetData` — the set bonuses a player gets for wearing matching armor.
 //!
 //! Driven against the **real dist data** rather than fixtures, because the
-//! whole point of the port is the 37 sets a player can actually assemble here,
+//! whole point of the port is the sets a player can actually assemble here,
 //! and a synthetic set would not prove the parser reads them.
 //!
-//! Set 1 (Mithril) is the workhorse: `minimumPieces=3`, required
+//! Set 1 (Mithril) is the workhorse: `minimumPieces=2`, required
 //! Helmet 47 (head) / Mithril Breastplate 58 (chest) / Mithril Gaiters 59
-//! (legs), optional shield Hoplon 628, and four skills that between them
-//! exercise every gate — two plain (`3006`, `3502`), one `optional="true"`
-//! (`3543`), and one `minimumEnchant="6"` (`3612`).
+//! (legs), optional shield Hoplon 628, and skills that between them exercise
+//! every gate — `3006` and `3502` level 1 at two pieces, `3502` level 2 at
+//! three, one `optional="true"` (`3543`), and `13339` levels 1–5 at
+//! `minimumEnchant` 6–10 with three pieces.
 
 use super::*;
 
@@ -27,7 +28,7 @@ const HOPLON: i32 = 628;
 const SKILL_PLAIN_A: i32 = 3006;
 const SKILL_PLAIN_B: i32 = 3502;
 const SKILL_OPTIONAL: i32 = 3543;
-const SKILL_PLUS_SIX: i32 = 3612;
+const SKILL_PLUS_SIX: i32 = 13339;
 
 /// Object ids for the worn pieces; arbitrary but stable per item.
 fn oid_of(item_id: i32) -> i32 {
@@ -66,10 +67,15 @@ fn unequip(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, item_id:
 }
 
 fn has_skill(world: &World, skill_id: i32) -> bool {
+    skill_level(world, skill_id) > 0
+}
+
+fn skill_level(world: &World, skill_id: i32) -> i32 {
     world
         .objects
         .get_component::<SkillBook>(&PLAYER)
-        .is_some_and(|b| b.0.contains_key(&skill_id))
+        .and_then(|b| b.0.get(&skill_id).copied())
+        .unwrap_or(0)
 }
 
 /// Set the enchant level of an already-owned instance.
@@ -84,30 +90,81 @@ fn set_enchant(world: &mut World, item_id: i32, level: i32) {
     );
 }
 
-/// **The headline.** A set's passives arrive only once `minimumPieces` are
-/// worn, and leave the moment the set breaks.
+/// **The headline.** A set's passives arrive once their `minimumPieces` are
+/// worn — the set's own two for the plain skills, three for the set skill's
+/// second level — and leave the moment the set breaks.
 #[test]
-fn set_passives_arrive_on_the_last_piece_and_leave_with_the_first() {
+fn set_passives_arrive_by_piece_count_and_leave_when_the_set_breaks() {
     let (mut world, _db, _l) = armor_set_world();
     let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
 
     equip(&mut world, &mut rx, HELMET);
+    assert!(!has_skill(&world, SKILL_PLAIN_A), "one piece is not a set");
+
     equip(&mut world, &mut rx, BREASTPLATE);
     assert!(
-        !has_skill(&world, SKILL_PLAIN_A),
-        "two of three pieces is not a set"
+        has_skill(&world, SKILL_PLAIN_A) && skill_level(&world, SKILL_PLAIN_B) == 1,
+        "the second piece completes the set: both plain skills, the set skill at level 1"
     );
 
     equip(&mut world, &mut rx, GAITERS);
-    assert!(
-        has_skill(&world, SKILL_PLAIN_A) && has_skill(&world, SKILL_PLAIN_B),
-        "the third piece completes the set and grants both plain skills"
+    assert_eq!(
+        skill_level(&world, SKILL_PLAIN_B),
+        2,
+        "the third piece raises the set skill to level 2"
     );
 
     unequip(&mut world, &mut rx, GAITERS);
+    unequip(&mut world, &mut rx, BREASTPLATE);
     assert!(
         !has_skill(&world, SKILL_PLAIN_A) && !has_skill(&world, SKILL_PLAIN_B),
         "breaking the set takes the passives back"
+    );
+}
+
+/// A broken set takes its passives' **stat effects** back, not just the skills
+/// from the book. Found by the parity recorder: after the Wooden set broke the
+/// player kept its +41 max HP and +3 P. Def, because the buff of a skill no
+/// longer in the book was nobody's to drop.
+#[test]
+fn breaking_a_set_drops_the_stat_effects_its_skills_carried() {
+    let (mut world, _db, _l) = armor_set_world();
+    let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
+    let has_buff = |world: &World, id: i32| {
+        world
+            .objects
+            .get_component::<Buffs>(&PLAYER)
+            .is_some_and(|b| b.0.iter().any(|x| x.skill_id == id))
+    };
+
+    equip(&mut world, &mut rx, HELMET);
+    equip(&mut world, &mut rx, BREASTPLATE);
+    equip(&mut world, &mut rx, GAITERS);
+    let with_set = world
+        .objects
+        .get_component::<Vitals>(&PLAYER)
+        .unwrap()
+        .max_hp;
+    assert!(
+        has_buff(&world, SKILL_PLAIN_B),
+        "the completed set's passive is in effect"
+    );
+
+    unequip(&mut world, &mut rx, BREASTPLATE);
+    unequip(&mut world, &mut rx, GAITERS);
+    assert!(!has_skill(&world, SKILL_PLAIN_B));
+    assert!(
+        !has_buff(&world, SKILL_PLAIN_B),
+        "the passive's effects left with the set"
+    );
+    let without = world
+        .objects
+        .get_component::<Vitals>(&PLAYER)
+        .unwrap()
+        .max_hp;
+    assert!(
+        without <= with_set,
+        "max HP did not grow when the set broke"
     );
 }
 
@@ -178,15 +235,26 @@ fn the_plus_six_skill_needs_every_piece_at_six() {
 
     set_enchant(&mut world, GAITERS, 6);
     crate::game_loop::items::armor_sets::refresh_armor_sets(&mut world, PLAYER);
-    assert!(
-        has_skill(&world, SKILL_PLUS_SIX),
+    assert_eq!(
+        skill_level(&world, SKILL_PLUS_SIX),
+        1,
         "every piece at +6 grants the set's enchant skill"
+    );
+
+    for id in [HELMET, BREASTPLATE, GAITERS] {
+        set_enchant(&mut world, id, 7);
+    }
+    crate::game_loop::items::armor_sets::refresh_armor_sets(&mut world, PLAYER);
+    assert_eq!(
+        skill_level(&world, SKILL_PLUS_SIX),
+        2,
+        "+7 everywhere reaches the next tier"
     );
 }
 
 /// Java `Inventory.getArmorMinEnchant` — the byte `UserInfo`/`CharInfo` carry,
 /// and what draws the +6 glow. It is 0 while the set is incomplete even if the
-/// worn pieces are enchanted, because `getLowestSetEnchant` bails on the piece
+/// worn piece is enchanted, because `getLowestSetEnchant` bails on the piece
 /// count first.
 #[test]
 fn the_armor_min_enchant_byte_follows_the_completed_set() {
@@ -194,18 +262,15 @@ fn the_armor_min_enchant_byte_follows_the_completed_set() {
     let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
 
     equip(&mut world, &mut rx, HELMET);
-    equip(&mut world, &mut rx, BREASTPLATE);
-    for id in [HELMET, BREASTPLATE] {
-        set_enchant(&mut world, id, 6);
-    }
+    set_enchant(&mut world, HELMET, 6);
     assert_eq!(
         crate::game_loop::items::armor_sets::max_set_enchant(&world, PLAYER),
         0,
-        "an incomplete set reports 0 however enchanted its pieces are"
+        "an incomplete set reports 0 however enchanted its piece is"
     );
 
-    equip(&mut world, &mut rx, GAITERS);
-    set_enchant(&mut world, GAITERS, 4);
+    equip(&mut world, &mut rx, BREASTPLATE);
+    set_enchant(&mut world, BREASTPLATE, 4);
     assert_eq!(
         crate::game_loop::items::armor_sets::max_set_enchant(&world, PLAYER),
         4,
@@ -214,42 +279,42 @@ fn the_armor_min_enchant_byte_follows_the_completed_set() {
 }
 
 /// `<stats>` — flat base-stat bonuses, folded into `BaseStats` the way a henna
-/// is. Set 13 is STR +4 / CON −1 over items 398 / 418 / 2431.
+/// is. Set 15 (Elven Mithril) is INT −1 / WIT +1 over Mithril Tunic 437 /
+/// Mithril Stockings 470 / Elven Mithril Gloves 2450, two pieces making it.
 #[test]
 fn a_complete_set_adds_its_flat_base_stats() {
+    const TUNIC: i32 = 437;
+    const STOCKINGS: i32 = 470;
     let (mut world, _db, _l) = armor_set_world();
     let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
 
-    let set = world.data.armor_sets.get(13).expect("set 13 loaded");
-    assert_eq!(set.stats.str_, 4.0, "set 13 is the STR +4 one");
-    assert_eq!(set.stats.con, -1.0);
-    let pieces = set.required_items.clone();
-    assert_eq!(pieces.len(), 3);
+    let set = world.data.armor_sets.get(15).expect("set 15 loaded");
+    assert_eq!(set.stats.int_, -1.0, "set 15 is the INT −1 one");
+    assert_eq!(set.stats.wit, 1.0);
+    assert_eq!(set.minimum_pieces, 2);
 
     let before = *world
         .objects
         .get_component::<BaseStats>(&PLAYER)
         .expect("base stats");
 
-    for id in &pieces[..2] {
-        equip(&mut world, &mut rx, *id);
-    }
+    equip(&mut world, &mut rx, TUNIC);
     assert_eq!(
-        world
-            .objects
-            .get_component::<BaseStats>(&PLAYER)
-            .unwrap()
-            .str_,
-        before.str_,
+        *world.objects.get_component::<BaseStats>(&PLAYER).unwrap(),
+        before,
         "an incomplete set contributes nothing"
     );
 
-    equip(&mut world, &mut rx, pieces[2]);
+    equip(&mut world, &mut rx, STOCKINGS);
     let after = *world.objects.get_component::<BaseStats>(&PLAYER).unwrap();
-    assert_eq!(after.str_, before.str_ + 4, "STR +4 on completion");
-    assert_eq!(after.con, before.con - 1, "and the CON −1 that pays for it");
+    assert_eq!(after.wit, before.wit + 1, "WIT +1 on completion");
+    assert_eq!(
+        after.int_,
+        before.int_ - 1,
+        "and the INT −1 that pays for it"
+    );
 
-    unequip(&mut world, &mut rx, pieces[2]);
+    unequip(&mut world, &mut rx, STOCKINGS);
     assert_eq!(
         *world.objects.get_component::<BaseStats>(&PLAYER).unwrap(),
         before,
@@ -336,20 +401,18 @@ fn a_worn_set_survives_a_relog() {
 }
 
 /// Pin what the dist actually loads. `armor_set_world`'s `is_empty` check would
-/// pass on a parser that read one set out of 317; these numbers are the ones
-/// the reachability census was computed against, so a change here means the
-/// census needs redoing, not just the assertion.
+/// pass on a parser that read one set out of 51.
 #[test]
 fn the_dist_armor_sets_load_as_censused() {
     let (world, _db, _l) = armor_set_world();
     let sets = &world.data.armor_sets;
-    assert_eq!(sets.len(), 317, "every <set> in data/stats/armorsets");
+    assert_eq!(sets.len(), 51, "every <set> in data/stats/armorsets");
 
     let mithril = sets.get(1).expect("set 1");
-    assert_eq!(mithril.minimum_pieces, 3);
+    assert_eq!(mithril.minimum_pieces, 2);
     assert_eq!(mithril.required_items, vec![BREASTPLATE, GAITERS, HELMET]);
     assert_eq!(mithril.optional_items, vec![HOPLON]);
-    assert_eq!(mithril.skills.len(), 4);
+    assert_eq!(mithril.skills.len(), 9);
 
     // The by-item index has to reach a set from any of its pieces, the shield
     // included — Java builds it from `concat(required, optional)`.
@@ -359,4 +422,163 @@ fn the_dist_armor_sets_load_as_censused() {
             "item {piece} indexes back to set 1"
         );
     }
+}
+
+/// A passive skill the worn item grants itself **and** its enchant option
+/// grants again pumps once: Java's `addSkill` keys the skill map by id, so two
+/// sources are one skill. The Dragon Pendant Lv. 2 (91245) carries skill 45041
+/// on its own `<skills>` row and in its +0 enchant option; the port folded the
+/// option's copy into a buff of its own and applied the +20 M. Def. twice.
+/// Found by the parity recorder (jewelry scenario).
+#[test]
+fn a_skill_granted_by_the_item_and_its_option_pumps_once() {
+    let (mut world, _db, _l) = armor_set_world();
+    // The enchant options are what grant the second copy.
+    world.data.options = crate::data::option_data::OptionData::load_from(crate::data::DIST_GAME);
+    world.data.enchant_item_options =
+        crate::data::enchant_item_options_data::EnchantItemOptionsData::load_from(
+            crate::data::DIST_GAME,
+            &world.data.item_data,
+            &world.data.options,
+        );
+    let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
+    let m_def = |w: &World| {
+        w.objects
+            .get_component::<crate::model::components::stats::CombatStats>(&PLAYER)
+            .unwrap()
+            .m_def
+    };
+    let before = m_def(&world);
+    equip(&mut world, &mut rx, 91245);
+    assert_eq!(
+        m_def(&world) - before,
+        20.0,
+        "the pendant's M. Def. +20, once"
+    );
+    // Taking it off takes both grants away.
+    unequip(&mut world, &mut rx, 91245);
+    assert_eq!(m_def(&world), before);
+}
+
+/// A shield whose only stats are its block rate and defence still has them: the
+/// Young Knight's Shield (95689, every new fighter's) lost both because its
+/// `<stats>` block held no other stat, so the block and the `UserInfo` sheet
+/// read 0. Found by the parity recorder (`ExUserViewInfoParameter`).
+#[test]
+fn a_shield_with_only_block_stats_keeps_them() {
+    let items = dist::items_owned();
+    let stats = items.item_stats(95689).expect("the shield's stats");
+    assert_eq!((stats.shield_def, stats.shield_rate), (Some(47), Some(20)));
+}
+
+/// Everything the client hears when it puts an item on and takes it off, in
+/// Java's `useEquippableItem` order. Found by the parity recorder, which
+/// replayed the same clicks on the Java server: the port sent a bare
+/// `ExUserInfoEquipSlot`, `UserInfo`, `InventoryUpdate` and nothing else.
+#[test]
+fn an_equip_click_sends_javas_traffic() {
+    use crate::network::server_packets::sm_ids;
+    let (mut world, _db, _l) = armor_set_world();
+    let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
+    // The stat broadcast is not sent before the character has entered the world.
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .unwrap()
+        .entered_world = true;
+    let ops = |packets: &[Vec<u8>]| -> Vec<String> {
+        packets
+            .iter()
+            .map(|p| {
+                if p[0] == 0xFE {
+                    format!("fe:{:02x}{:02x}", p[2], p[1])
+                } else {
+                    format!("{:02x}", p[0])
+                }
+            })
+            .collect()
+    };
+
+    // Equip: the equip slots, the line, `updateUserInfo` (a `UserInfo` and its
+    // three sheets), the `InventoryUpdate`…
+    let oid = oid_of(HELMET);
+    {
+        let World { objects, data, .. } = &mut world;
+        let inv = objects.get_component_mut::<Inventory>(&PLAYER).unwrap();
+        inv.add_item(&data.item_data, oid, HELMET, 1);
+    }
+    drain(&mut rx);
+    items::handle_use_item(&mut world, CID, &use_item_body(oid));
+    let on = drain(&mut rx);
+    let kinds = ops(&on);
+    assert_eq!(kinds[0], "fe:0159", "the equip slots first: {kinds:?}");
+    assert_eq!(sm_id(&on[1]), sm_ids::YOU_HAVE_EQUIPPED_YOUR_S1);
+    assert_eq!(
+        &kinds[2..6],
+        ["32", "fe:02b0", "fe:034d", "fe:034e"],
+        "UserInfo, then updateUserInfo's three sheets: {kinds:?}"
+    );
+    assert!(kinds.contains(&"21".to_string()), "the InventoryUpdate");
+
+    // …then, as Java's tasks fall due: the stat broadcast (50 ms) and the
+    // equip slots once more (100 ms); the boost stats 300 ms out.
+    world.tick += 2;
+    apply_due_tasks(&mut world);
+    let later = ops(&drain(&mut rx));
+    assert!(
+        later.contains(&"32".to_string()),
+        "the partial UserInfo: {later:?}"
+    );
+    assert!(
+        later.contains(&"fe:0159".to_string()),
+        "the delayed equip slots: {later:?}"
+    );
+    world.tick += 30;
+    apply_due_tasks(&mut world);
+    let boosts = ops(&drain(&mut rx));
+    assert_eq!(
+        boosts.iter().filter(|k| *k == "fe:024e").count(),
+        3,
+        "the three boost rows once the 300 ms task runs: {boosts:?}"
+    );
+
+    // Unequip: the line goes out *first*.
+    items::handle_use_item(&mut world, CID, &use_item_body(oid));
+    let off = drain(&mut rx);
+    assert_eq!(sm_id(&off[0]), sm_ids::S1_UNEQUIPPED);
+    assert_eq!(ops(&off)[1], "fe:0159");
+}
+
+/// A skill a worn item grants goes to the client in `SkillList` and
+/// `AcquireSkillList`, once, 300 ms later (`Player.sendSkillList` folds calls).
+#[test]
+fn an_option_skill_list_goes_out_once_after_300_ms() {
+    let (mut world, _db, _l) = armor_set_world();
+    world.data.options = crate::data::option_data::OptionData::load_from(crate::data::DIST_GAME);
+    world.data.enchant_item_options =
+        crate::data::enchant_item_options_data::EnchantItemOptionsData::load_from(
+            crate::data::DIST_GAME,
+            &world.data.item_data,
+            &world.data.options,
+        );
+    let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
+    equip(&mut world, &mut rx, 91245);
+    let immediate = drain(&mut rx);
+    assert!(
+        !immediate.iter().any(|p| p[0] == 0x5F),
+        "no SkillList inside the click"
+    );
+    world.tick += 4;
+    apply_due_tasks(&mut world);
+    let list = drain(&mut rx);
+    assert_eq!(
+        list.iter().filter(|p| p[0] == 0x5F).count(),
+        1,
+        "one SkillList"
+    );
+    assert_eq!(
+        list.iter().filter(|p| p[0] == 0x90).count(),
+        1,
+        "and one AcquireSkillList"
+    );
 }

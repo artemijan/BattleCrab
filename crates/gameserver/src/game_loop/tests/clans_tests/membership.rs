@@ -4,7 +4,7 @@
 
 use super::*;
 
-/// The `create_clan` bypass: Java's guard matrix (SM ids in `ClanTable.
+/// `RequestCreatePledge`: Java's guard matrix (SM ids in `ClanTable.
 /// createClan` order), then the success path — clan registered + persisted,
 /// leader flags/privileges set, the pledge-window packet trio + SM 189, and
 /// duplicate-name/already-in-clan rejects afterward.
@@ -15,30 +15,20 @@ fn clan_create_guards_and_success() {
     let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain_db(&mut db_rx);
 
+    // `create_clan` only opens the dialog; the name arrives as
+    // `RequestCreatePledge`, checked against the dist's `ClanNameTemplate`.
+    world.cfg.server.clan_name_template = ".*".into();
     let create = |world: &mut World, client: u32, name: &str| {
-        handle_request_bypass_to_server(
-            world,
-            client,
-            &bypass_body(&format!("npc_{NPC_OID}_create_clan {name}")),
-        );
+        crate::game_loop::clans::handle_create_pledge(world, client, &{
+            let mut w = PacketWriter::new();
+            w.write_string(name);
+            w.into_bytes()
+        });
     };
 
-    // Level < 10.
-    create(&mut world, 1, "Myclan");
-    let pkts = drain(&mut a_rx);
-    assert!(
-        ids_after_opcode(&pkts, server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::YOU_DO_NOT_MEET_THE_CRITERIA_IN_ORDER_TO_CREATE_A_CLAN
-        )
-    );
-
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 10;
-
-    // Name with a space arrives as two tokens → invalid.
+    // Java's `ClanTable.createClan` has the level-10 gate commented out: this
+    // level-5 character is not refused for its level.
+    // A space is not alphanumeric → invalid.
     create(&mut world, 1, "My clan");
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
@@ -164,7 +154,7 @@ fn clan_master_dialog_gates_on_leadership() {
     };
 
     // Talk → the root menu (ClanMaster id -1 ⇒ plain NpcHtmlMessage).
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Quest ClanMaster"));
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script ClanMaster"));
     let pkts = drain(&mut rx);
     let html = pkts
         .iter()
@@ -173,7 +163,7 @@ fn clan_master_dialog_gates_on_leadership() {
     assert_eq!(html, page("9000-01.htm"));
 
     // Leader-gated page as a non-leader → the -no variant.
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Quest ClanMaster 9000-03.htm"));
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script ClanMaster 9000-03.htm"));
     let html = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
@@ -186,12 +176,93 @@ fn clan_master_dialog_gates_on_leadership() {
         .get_component_mut::<Player>(&3001)
         .unwrap()
         .clan_leader = true;
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Quest ClanMaster 9000-03.htm"));
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script ClanMaster 9000-03.htm"));
     let html = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
         .expect("leader html");
     assert_eq!(html, page("9000-03.htm"));
+}
+
+/// **The Essence roster is one packet per unit.** Each founded sub-unit gets
+/// its own `PledgeShowMemberListAll` listing only its members, then the main
+/// clan follows with the sub-pledge flag set (Java `sendAllTo`). An online
+/// member carries their sex and race; an offline one reads 1/1.
+#[test]
+fn the_roster_is_one_packet_per_unit() {
+    use commons::network::PacketReader;
+
+    let (mut world, _db_rx, _link_rx) = quest_test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let clan_id = 5001;
+    let mut guard = clan_member_p(3002);
+    guard.pledge_type = 100;
+    let mut clan = test_clan(clan_id, 3001);
+    clan.members = vec![clan_member_p(3001), guard];
+    clan.sub_pledges.insert(
+        100,
+        crate::model::clan::SubPledge {
+            skills: Default::default(),
+            id: 100,
+            name: "Guard".into(),
+            leader_id: 3002,
+        },
+    );
+    world.clans.insert(clan_id, clan);
+
+    let packets =
+        crate::game_loop::clans::member_list_packets(&world, world.clans.get(&clan_id).unwrap());
+    assert_eq!(packets.len(), 2, "the royal guard, then the main clan");
+
+    // Reads one roster through its header; returns the member count.
+    let header = |r: &mut PacketReader, sub_flag: i32, unit: i32, name: &str, leader: &str| {
+        assert_eq!(r.read_i32().unwrap(), sub_flag, "!isSubPledge");
+        assert_eq!(r.read_i32().unwrap(), clan_id);
+        r.read_i32().unwrap(); // server id
+        assert_eq!(r.read_i32().unwrap(), unit);
+        assert_eq!(r.read_string().unwrap(), name);
+        assert_eq!(r.read_string().unwrap(), leader);
+        for _ in 0..11 {
+            r.read_i32().unwrap(); // crest … ally id
+        }
+        r.read_string().unwrap(); // ally name
+        r.read_i32().unwrap(); // ally crest
+        for _ in 0..3 {
+            assert_eq!(r.read_string().unwrap(), "", "no alliance");
+        }
+        r.read_i32().unwrap(); // at war
+        r.read_i32().unwrap(); // territory castle
+        r.read_i32().unwrap()
+    };
+
+    let mut r = PacketReader::new(&packets[0][1..]);
+    assert_eq!(header(&mut r, 1, 100, "Guard", "P3002"), 1);
+    assert_eq!(r.read_string().unwrap(), "P3002");
+    r.read_i32().unwrap(); // level
+    r.read_i32().unwrap(); // class
+    assert_eq!(r.read_i32().unwrap(), 1, "offline sex");
+    assert_eq!(r.read_i32().unwrap(), 1, "offline race");
+    assert_eq!(r.read_i32().unwrap(), 0, "offline");
+    assert_eq!(r.read_i32().unwrap(), 0, "no sponsor");
+    assert_eq!(r.read_u8().unwrap(), 0);
+    assert_eq!(r.remaining(), 0);
+
+    let (female, race) = {
+        let p = world.objects.get_component::<Player>(&3001).unwrap();
+        (i32::from(p.is_female), p.race)
+    };
+    let mut r = PacketReader::new(&packets[1][1..]);
+    assert_eq!(header(&mut r, 0, 0, "Clan5001", "P3001"), 1);
+    assert_eq!(r.read_string().unwrap(), "P3001");
+    r.read_i32().unwrap();
+    r.read_i32().unwrap();
+    assert_eq!(r.read_i32().unwrap(), female);
+    assert_eq!(r.read_i32().unwrap(), race);
+    assert_eq!(r.read_i32().unwrap(), 3001, "online");
+    assert_eq!(r.read_i32().unwrap(), 0);
+    assert_eq!(r.read_u8().unwrap(), 1, "online status");
+    assert_eq!(r.remaining(), 0);
+    drain(&mut a_rx);
 }
 
 /// Clan roster notifications + clan chat: enter-world sends the pledge
@@ -209,6 +280,11 @@ fn clan_roster_notifications_and_chat() {
     world.clans.insert(
         clan_id,
         Clan {
+            sub_pledge_skills: Default::default(),
+            mercenaries: Default::default(),
+            exp: 0,
+            rank: 0,
+            vars: Default::default(),
             id: clan_id,
             name: "Testers".into(),
             leader_id: 3001,
@@ -319,7 +395,7 @@ fn clan_invite_guards_decline_and_accept() {
     clans::handle_request_join_pledge(&mut world, 1, &invite_body(9999, 0));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_HAVE_INVITED_THE_WRONG_TARGET)
+            .contains(&server_packets::sm_ids::THE_TARGET_CANNOT_BE_INVITED)
     );
 
     // Self-invite.
@@ -354,7 +430,7 @@ fn clan_invite_guards_decline_and_accept() {
     clans::handle_request_join_pledge(&mut world, 1, &invite_body(3002, 0));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::C1_CANNOT_JOIN_THE_CLAN_ONE_DAY_HAS_NOT_PASSED_SINCE_LEAVING
+            &server_packets::sm_ids::C1_WILL_BE_ABLE_TO_JOIN_YOUR_CLAN_IN_S2_MIN_AFTER_LEAVING_THE_PREVIOUS_ONE
         )
     );
     world
@@ -496,9 +572,8 @@ fn clan_withdraw_and_oust() {
     let mut c_rx = ingame_player(&mut world, 3, 3003, 0, 0, 0);
     clans::handle_request_withdrawal_pledge(&mut world, 3);
     assert!(
-        ids_after_opcode(&drain(&mut c_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::YOU_ARE_NOT_A_CLAN_MEMBER_AND_CANNOT_PERFORM_THIS_ACTION
-        )
+        ids_after_opcode(&drain(&mut c_rx), server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::YOU_ARE_NOT_A_CLAN_MEMBER_2)
     );
 
     // The leader cannot withdraw.
@@ -631,7 +706,7 @@ fn clan_dissolve_and_recover() {
     bypass(&mut world, 1, "dissolve_clan");
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::YOU_HAVE_ALREADY_REQUESTED_THE_DISSOLUTION_OF_YOUR_CLAN
+            &server_packets::sm_ids::YOU_HAVE_ALREADY_REQUESTED_THE_DISSOLUTION_OF_S1_CLAN
         )
     );
 
@@ -870,6 +945,11 @@ fn a_castleless_clan_takes_nothing() {
 /// A minimal clan for the circlet tests.
 fn castle_owning_clan(id: i32) -> Clan {
     Clan {
+        sub_pledge_skills: Default::default(),
+        mercenaries: Default::default(),
+        exp: 0,
+        rank: 0,
+        vars: Default::default(),
         id,
         name: format!("Clan{id}"),
         leader_id: 3001,
@@ -893,4 +973,86 @@ fn castle_owning_clan(id: i32) -> Clan {
         ally_crest_id: 0,
         blood_alliance_count: 0,
     }
+}
+
+/// **The pledge windows carry the clan's castle, hall and war state** (Java
+/// `getCastleId`, `getHideoutId`, `isAtWar`), not hard zeros.
+#[test]
+fn pledge_info_reports_residences_and_war() {
+    use commons::network::PacketReader;
+
+    let (mut world, _db_rx, _link_rx) = quest_test_world();
+    let clan_id = 5002;
+    let mut clan = test_clan(clan_id, 3001);
+    clan.castle_id = 3;
+    world.clans.insert(clan_id, clan);
+    world.clan_halls.insert(36, hall(36, clan_id, (0, 0, 0)));
+    world.clan_wars.push(crate::model::clan::ClanWar::new(
+        clan_id,
+        5003,
+        crate::model::clan::ClanWarState::Declaration,
+        0,
+    ));
+
+    let standing = crate::game_loop::clans::pledge_standing(&world, clan_id);
+    let info =
+        server_packets::pledge_show_info_update(world.clans.get(&clan_id).unwrap(), standing);
+    let mut r = PacketReader::new(&info[1..]);
+    for _ in 0..4 {
+        r.read_i32().unwrap(); // id, server, crest, level
+    }
+    assert_eq!(r.read_i32().unwrap(), 3, "castle");
+    r.read_i32().unwrap();
+    assert_eq!(r.read_i32().unwrap(), 36, "hideout");
+    for _ in 0..6 {
+        r.read_i32().unwrap(); // fort, rank, reputation, 0, 0, ally
+    }
+    r.read_string().unwrap();
+    r.read_i32().unwrap(); // ally crest
+    assert_eq!(r.read_i32().unwrap(), 1, "at war");
+}
+
+/// `RequestClanAskJoinByName`: the named online player gets the ask; an
+/// unknown name is the wrong target; a clanless asker is ignored.
+#[test]
+fn clan_invite_by_name() {
+    let (mut world, _db_rx, _link_rx) = quest_test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
+    let mut c_rx = ingame_player(&mut world, 3, 3003, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001]);
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+    let body = |n: &str| {
+        let mut b = name_body(n);
+        b.extend(0i32.to_le_bytes());
+        b
+    };
+
+    clans::handle_clan_ask_join_by_name(&mut world, 1, &body("Nobody"));
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::THE_TARGET_CANNOT_BE_INVITED)
+    );
+    clans::handle_clan_ask_join_by_name(&mut world, 3, &body("P3002"));
+    assert!(drain(&mut c_rx).is_empty());
+    assert!(drain(&mut b_rx).is_empty());
+
+    clans::handle_clan_ask_join_by_name(&mut world, 1, &body("P3002"));
+    assert!(
+        drain(&mut b_rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::ASK_JOIN_PLEDGE)
+    );
+}
+
+/// `StringUtil.isAlphaNumeric` is `Character.isLetterOrDigit`: a Cyrillic name
+/// passes, a space or punctuation does not, and length counts characters.
+#[test]
+fn clan_names_accept_any_letters_or_digits() {
+    use crate::game_loop::clans::is_alphanumeric_name;
+    assert!(is_alphanumeric_name("Клан7"));
+    assert!(!is_alphanumeric_name("Кл ан"));
+    assert!(!is_alphanumeric_name("Cl@n"));
+    assert!(!is_alphanumeric_name(""));
 }

@@ -126,7 +126,7 @@ fn logging_in_arms_the_timer() {
     world.cfg.premium.pc_cafe_enabled = true;
     world.cfg.premium.pc_cafe_retail_like = true;
 
-    handle_enter_world(&mut world, CID);
+    handle_enter_world(&mut world, CID, &[]);
     assert!(
         world
             .scheduler
@@ -230,7 +230,12 @@ fn the_exp_award_is_refused_in_the_guarded_states() {
         let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
         enable(&mut world, false);
         if let Some(f) = world.objects.get_component_mut::<ZoneFlags>(&PLAYER) {
-            f.mask |= kind.bit();
+            // SIEGE is the active-siege flag, not the zone's geometry.
+            if kind == ZoneKind::Siege {
+                f.in_active_siege = true;
+            } else {
+                f.mask |= kind.bit();
+            }
         }
         pc_cafe::give_point(&mut world, PLAYER, 100_000.0);
         assert_eq!(points(&world), 0, "{kind:?} pays nothing");
@@ -525,6 +530,7 @@ fn a_party_kill_pays_each_member_from_their_own_share() {
         200_000.0,
         0.0,
         &t,
+        None,
         true, // not a champion kill → vitality/PA points apply as before
     );
 

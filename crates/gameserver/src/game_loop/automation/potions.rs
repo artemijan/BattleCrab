@@ -4,9 +4,10 @@
 //!
 //! Once a second, each opted-in player is topped up from their own potions:
 //! CP, HP and MP each have a threshold, an enable flag, and an ordered list of
-//! acceptable items. The potion is *used* through the normal item-skill path,
-//! so its cast, cooldown and item consumption are the same as drinking it by
-//! hand.
+//! acceptable items. The potion goes straight to its item handler (Java's
+//! bare `onItemUse`): the skill's own cooldown and the consumption apply, but
+//! not the item's reuse stamp or `OnItemUse`, which only `UseItem` and the
+//! auto-use task add.
 //!
 //! **Java's "out of potions" message is noisier than it looks.** Its `success`
 //! flag is set when a configured potion is merely *present* in the bag — not
@@ -49,10 +50,11 @@ pub(crate) fn handle_voiced(world: &mut World, client_id: u32, player_oid: i32, 
             world.auto_potion_players.insert(player_oid);
             send_message(world, client_id, "Auto potions is enabled.");
         }
-        _ => {
+        "apoff" | "potionoff" => {
             world.auto_potion_players.remove(&player_oid);
             send_message(world, client_id, "Auto potions is disabled.");
         }
+        _ => {}
     }
 }
 
@@ -67,13 +69,17 @@ pub(crate) fn tick(world: &mut World) {
     for player_oid in players {
         // Java drops (not skips) anyone dead, offline, or in the Olympiad
         // without `AutoPotionsInOlympiad` — so re-enabling means typing `.apon`
-        // again.
+        // again. Offline is `isOnlineInt() == 0`: no session, or an offline
+        // player restored at boot, which has no client. A detached one (2)
+        // stays.
         let alive = world
             .objects
             .get_component::<Vitals>(&player_oid)
             .is_some_and(|v| !v.dead);
-        let online = client_for_player(world, player_oid).is_some();
-        let in_oly = world.olympiad.in_competition.contains(&player_oid);
+        let online = client_for_player(world, player_oid).is_some()
+            && super::offline_play::offline_play(world, player_oid)
+                != Some(crate::model::OfflinePlay::Restored);
+        let in_oly = crate::game_loop::olympiad::in_match(world, player_oid);
         if !alive || !online || (!world.cfg.auto_potions.in_olympiad && in_oly) {
             world.auto_potion_players.remove(&player_oid);
             continue;
@@ -112,7 +118,7 @@ fn run_for_player(world: &mut World, player_oid: i32, cfg: &crate::config::AutoP
             };
             carries_any = true;
             if below {
-                crate::game_loop::items::use_item_by_object_id(world, player_oid, item_object_id);
+                crate::game_loop::items::use_item_handler(world, player_oid, item_object_id);
                 if let Some(cid) = client_for_player(world, player_oid) {
                     send_message(world, cid, &format!("Auto potion: Restored {label}."));
                 }

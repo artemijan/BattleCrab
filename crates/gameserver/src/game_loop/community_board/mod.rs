@@ -11,9 +11,6 @@
 //!     `_bbsbuff` (direct buff list);
 //!   - `_bbspremium` — buy account premium (reuses the `PremiumManager` store
 //!     also driving `//premium_*`);
-//!   - the scheme buffer (`_bbs_buff_scheme_create`/`_delete`/`_execute`),
-//!     backed by the `buffer_schemes` table + the `SchemeBufferSkills.xml`
-//!     available-buff levels;
 //!   - the `FavoriteBoard` (`_bbsgetfav`/`bbs_add_fav`/`_bbsdelfav_`) backed by
 //!     the `bbs_favorites` table, and the `HomepageBoard` (`_bbslink`) — the two
 //!     client-toolbar buttons that live outside `HomeBoard`;
@@ -48,10 +45,52 @@ use tracing::warn;
 /// `Util.sendCBHtml`'s single-packet chunk size (client reassembles 101/102/103).
 const CHUNK: usize = 16250;
 
-/// `Config.BUFFER_MAX_SCHEMES` from `config/Custom/SchemeBuffer.ini`
-/// (`BufferMaxSchemesPerChar = 5`). Inlined like the premium flag — a dedicated
-/// SchemeBuffer.ini loader isn't ported and the dist value is authoritative.
-const MAX_SCHEMES: usize = 5;
+/// The command lists of the registered board handlers (`ClanBoard`,
+/// `FavoriteBoard`, `FriendsBoard`, `HomeBoard`'s fixed pair, `HomepageBoard`,
+/// `MailBoard`, `MemoBoard`, `RegionBoard`, `DropSearchBoard`).
+const BOARD_COMMANDS: &[&str] = &[
+    "_bbsclan",
+    "_bbsclan_list",
+    "_bbsclan_clanhome",
+    "_bbsgetfav",
+    "bbs_add_fav",
+    "_bbsdelfav_",
+    "_friendlist",
+    "_friendblocklist",
+    "_bbshome",
+    "_bbstop",
+    "_bbslink",
+    "_maillist",
+    "_bbsmemo",
+    "_bbstopics",
+    "_bbsloc",
+    "_bbs_search_item",
+    "_bbs_search_drop",
+    "_bbs_npc_trace",
+];
+
+/// `CommunityBoardHandler.isCommunityBoardCommand`: some handler's command
+/// starts the bypass, compared lower-cased. `HomeBoard`'s custom commands
+/// count only when their config switch is on.
+pub(crate) fn is_community_board_command(world: &World, command: &str) -> bool {
+    let lower = command.to_lowercase();
+    let cfg = &world.cfg.community_board;
+    let custom = [
+        (
+            world.cfg.premium.enabled && cfg.community_premium_system,
+            "_bbspremium",
+        ),
+        (cfg.enable_multisells, "_bbsexcmultisell"),
+        (cfg.enable_multisells, "_bbsmultisell"),
+        (cfg.enable_multisells, "_bbssell"),
+        (cfg.enable_teleports, "_bbsteleport"),
+        (cfg.enable_buffs, "_bbsbuff"),
+        (cfg.enable_heal, "_bbsheal"),
+        (cfg.enable_delevel, "_bbsdelevel"),
+    ];
+    BOARD_COMMANDS.iter().any(|c| lower.starts_with(c))
+        || custom.iter().any(|&(on, c)| on && lower.starts_with(c))
+}
 
 /// Entry point for `RequestShowBoard` and every `_bbs*` bypass — port of
 /// `CommunityBoardHandler.handleParseCommand` + `HomeBoard.parseCommunityBoardCommand`.
@@ -83,9 +122,13 @@ pub(crate) fn handle_parse_command(world: &mut World, client_id: u32, command: &
         _ => {}
     }
 
-    // `HomeBoard.COMBAT_CHECK`: the custom action commands are refused while the
-    // player is busy — every clause of Java's predicate, see `is_busy`.
-    if is_custom_action(command) && is_busy(world, object_id) {
+    // `HomeBoard.COMBAT_CHECK`, behind `CommunityCombatDisabled`: the custom
+    // action commands are refused while the player is busy — every clause of
+    // Java's predicate, see `is_busy`.
+    if world.cfg.community_board.combat_disabled
+        && is_custom_action(command)
+        && is_busy(world, object_id)
+    {
         send_message(
             world,
             client_id,
@@ -104,15 +147,28 @@ pub(crate) fn handle_parse_command(world: &mut World, client_id: u32, command: &
         return;
     }
 
+    // `COMMUNITYBOARD_PEACE_ONLY && !player.isInsideZone(ZoneId.PEACE)`.
+    if world.cfg.community_board.peace_only
+        && !crate::game_loop::space::zones::has_zone_flag(
+            world,
+            object_id,
+            crate::data::zone_data::ZoneKind::Peace,
+        )
+    {
+        send_message(
+            world,
+            client_id,
+            "Community Board cannot be used out of peace zone.",
+        );
+        return;
+    }
+
     match first_token(command) {
         "_bbshome" | "_bbstop" => show_home(world, client_id, object_id, command),
         "_bbsheal" => do_heal(world, client_id, object_id, command),
         "_bbsteleport" => do_teleport(world, client_id, object_id, command),
         "_bbsbuff" => do_buff(world, client_id, object_id, command),
         "_bbspremium" => do_premium(world, client_id, object_id, command),
-        "_bbs_buff_scheme_create" | "_bbs_buff_scheme_delete" | "_bbs_buff_scheme_execute" => {
-            do_scheme(world, client_id, object_id, command)
-        }
         // `HomeBoard`'s merchant branches: open a multisell (`_bbsmultisell`
         // full / `_bbsexcmultisell` exchange) or the sell window (`_bbssell`),
         // re-rendering the accompanying Custom page when one is named.
@@ -195,7 +251,6 @@ mod drop_search;
 mod favorites;
 mod home;
 mod merchant;
-mod scheme;
 mod util;
 
 use crate::game_loop::clans;
@@ -206,9 +261,6 @@ use favorites::{add_favorite, del_favorite, show_favorites, show_homepage};
 pub(crate) use home::open_home_for_admin;
 use home::{show_home, show_shell};
 use merchant::{do_multisell, do_sell};
-#[cfg(test)]
-pub(crate) use scheme::apply_scheme;
-use scheme::{do_scheme, render_scheme_names};
 use util::{
     account_of, charge, charge_item, finalize_custom, first_token, is_busy, is_custom_action,
     read_html, reputation, serve_page,
@@ -218,6 +270,7 @@ use util::{
 /// and send each as a `ShowBoard`. Split by char boundaries (htmls are ASCII,
 /// so this matches Java's UTF-16-length branches for the content we serve).
 pub(crate) fn send_cb_html(world: &World, client_id: u32, html: &str) {
+    crate::game_loop::client::html_actions::build_comm_board(world, client_id, html);
     for packet in build_cb_packets(html) {
         send_to_client(world, client_id, packet);
     }

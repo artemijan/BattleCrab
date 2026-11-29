@@ -1,10 +1,9 @@
+use super::add_level;
 use super::die_options;
 use super::level_for_exp;
 use super::on_die_drop_item;
-use super::set_level;
 use crate::game_loop::abnormal::has_buff;
 use crate::game_loop::clans::clan_of_or_zero;
-use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::net::broadcast;
 use crate::model::Player;
 use crate::model::components::combat::Intent;
@@ -12,13 +11,13 @@ use crate::model::components::space::Movement;
 use crate::model::components::stats::StatModifiers;
 use crate::model::components::stats::Vitals;
 use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
 
 /// `Player.doDie`: mark dead, stop everything, apply the XP penalty,
 /// broadcast `Die` with the to-village flag.
 pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32) {
+    // `Player.doDie`: "Stop auto peel."
+    crate::game_loop::items::auto_peel::stop(world, player_oid);
     // Every consequence of this death is Java's `killer.getActingPlayer()`, not
     // "the killer object": a kill landed by someone's **summon** carries the
     // same PK counter, karma, clan-war credit and exp-penalty relief as one
@@ -28,6 +27,7 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     // shadowed part-way down, which happened to cover everything below it —
     // but any code added *above* that point would silently have used the raw
     // id, and there is no signal when that goes wrong.
+    let raw_killer_oid = killer_oid;
     let killer_oid = crate::game_loop::combat::pvp::acting_player(world, killer_oid);
     {
         // The `Player` half is the "is this actually a player?" test —
@@ -51,6 +51,13 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
             .remove_component::<crate::model::components::combat::QueuedAction>(&player_oid);
         crate::game_loop::combat::target::set_ref(world, player_oid, None);
     }
+    // `Creature.doDie`'s `ON_CREATURE_KILLED`, notified on the killer itself.
+    crate::game_loop::skills::effects::fire_kill_triggers(world, raw_killer_oid, player_oid);
+    // `Creature.doDie`'s player-killer block: the kill effect style first.
+    crate::game_loop::character::character_style::on_kill(world, raw_killer_oid, player_oid);
+    // `Creature.doDie`'s `killer.isPlayer()` block (Brutality): the killer
+    // itself, so a summon's kill does not count.
+    crate::game_loop::character::class_points::on_kill(world, raw_killer_oid);
     // Any cast dies with the caster (`abortCast`; also stops pre-launch
     // packets via the seq mismatch).
     crate::game_loop::skills::cast::abort_cast(world, player_oid);
@@ -64,15 +71,70 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     // would still be on screen at the death dialog.
     crate::game_loop::space::water::stop_water_task(world, player_oid);
 
+    // `Player.doDie`: `if (_agathionId != 0) setAgathionId(0);` — the field
+    // only, with no packet; the client catches up on the next `CharInfo`.
+    if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
+        p.agathion_id = 0;
+    }
+
     // `Player.doDie`'s reputation block: a player killer takes the PvP/PK
     // consequences (counters, karma) for this death.
     if world.objects.has_component::<Player>(&killer_oid) {
+        // `setTotalDeaths`: any player's kill, a self-kill too, wherever.
+        if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
+            p.total_deaths += 1;
+        }
+        if killer_oid != player_oid {
+            crate::game_loop::character::revenge::add_new_kill(world, player_oid, killer_oid);
+        }
         crate::game_loop::combat::pvp::on_kill_update_pvp_reputation(world, killer_oid, player_oid);
         // `Player.doDie`'s pvp/pk item reward (`Custom/PvpRewardItem.ini`),
         // paid to the killer and chosen by whether the victim was flagged. Its
         // own zone/instance guards live in the config, so it runs even where
         // the reputation block above bails out.
         crate::game_loop::combat::pvp::pay_kill_reward(world, killer_oid, player_oid);
+    }
+    // `Player.doDie`'s announce (`Custom/PvpAnnounce.ini`): a non-GM player
+    // killer, or a fake player. The PK line names the acting player, the PvP
+    // line the raw killer (a summon's own name), as Java does.
+    let fpc_kill = crate::game_loop::npc::fake_player::is_fake_player(world, raw_killer_oid);
+    let pk = world.objects.has_component::<Player>(&killer_oid);
+    if world.cfg.pvp_announce.enabled
+        && ((pk && !crate::game_loop::helpers::is_gm(world, killer_oid)) || fpc_kill)
+    {
+        let victim_name = crate::game_loop::helpers::object_name(world, player_oid);
+        let flagged = world
+            .objects
+            .get_component::<crate::model::components::combat::PvpState>(&player_oid)
+            .is_some_and(|f| f.flag != 0);
+        let killer_name = if flagged {
+            crate::game_loop::helpers::object_name(world, raw_killer_oid)
+        } else {
+            crate::game_loop::helpers::object_name(
+                world,
+                if pk { killer_oid } else { raw_killer_oid },
+            )
+        };
+        crate::game_loop::combat::pvp::announce_kill(world, !flagged, &killer_name, &victim_name);
+    }
+    // `fpcKill && FAKE_PLAYER_KILL_KARMA && _pvpFlag == 0 && getReputation() >= 0`:
+    // the fake player that killed a lawful, unflagged player turns red.
+    if fpc_kill && world.cfg.fake_players.kill_karma {
+        let lawful_unflagged = world
+            .objects
+            .get_component::<crate::model::components::combat::PvpState>(&player_oid)
+            .is_none_or(|f| f.flag == 0)
+            && world
+                .objects
+                .get_component::<Player>(&player_oid)
+                .is_some_and(|p| p.reputation >= 0);
+        if lawful_unflagged
+            && let Some(npc) = world
+                .objects
+                .get_component_mut::<crate::model::npc::Npc>(&raw_killer_oid)
+        {
+            npc.reputation -= 150;
+        }
     }
 
     // Java `Player.doDie`: losing a cursed weapon on death is an if/else-if
@@ -82,44 +144,78 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
         .objects
         .get_component::<Player>(&player_oid)
         .is_some_and(|p| p.cursed_weapon_equipped_id != 0);
+    // Java's `droppedItems`, for `ExDieInfo`.
+    let mut dropped_items = Vec::new();
     if was_cursed {
         crate::game_loop::items::cursed_weapon::on_wielder_death(world, player_oid, killer_oid);
+    } else if crate::game_loop::siege::combat_flag::on_holder_death(world, player_oid) {
+        // A Combat Flag holder loses the flag instead.
     } else {
-        // `onDieDropItem` — a PK (or anyone a monster killed) can scatter part
-        // of their inventory on the ground. Runs before the XP penalty.
-        on_die_drop_item(world, player_oid, killer_oid);
+        // Java's final `else`: with no cursed weapon and no flag, and a
+        // killer who does not wield a cursed weapon, the victim loses items,
+        // the clan war counts the kill, and the exp penalty runs.
+        let killer_cursed = world
+            .objects
+            .get_component::<Player>(&killer_oid)
+            .is_some_and(|p| p.cursed_weapon_equipped_id != 0);
+        if !killer_cursed {
+            // `onDieDropItem` — a PK (or anyone a monster killed) can lose
+            // part of their inventory to the penalty bag.
+            dropped_items = on_die_drop_item(world, player_oid, killer_oid);
+
+            // Clan-war kill bookkeeping (`ClanWar.onKill`): only outside
+            // PVP/siege zones, killer and victim both clanned players.
+            // (`clan_war_on_kill` itself exempts academy members; the AntiFeed
+            // check stays unported.)
+            let in_free_death_zone = crate::game_loop::space::zones::has_zone_flag(
+                world,
+                player_oid,
+                crate::data::zone_data::ZoneKind::Pvp,
+            ) || crate::game_loop::space::zones::has_zone_flag(
+                world,
+                player_oid,
+                crate::data::zone_data::ZoneKind::Siege,
+            );
+            if !in_free_death_zone && world.objects.has_component::<Player>(&killer_oid) {
+                crate::game_loop::clans::clan_war_on_kill(world, killer_oid, player_oid);
+            }
+            // `!isLucky() && !insidePvpZone && !isOnEvent()`: arena, siege and
+            // event deaths are free. `calculateDeathExpPenalty(killer)`
+            // quarters the loss when the killer is a clan-war enemy.
+            if !in_free_death_zone
+                && !crate::game_loop::events::arena::is_on_event(world, player_oid)
+            {
+                let at_war = {
+                    let kc = clan_of_or_zero(world, killer_oid);
+                    let vc = clan_of_or_zero(world, player_oid);
+                    crate::game_loop::clans::at_war_between(world, kc, vc)
+                };
+                apply_death_exp_penalty_ex(world, player_oid, at_war, Some(killer_oid));
+            }
+        }
     }
 
-    // Clan-war kill bookkeeping (Java `Player.doDie` → `ClanWar.onKill`):
-    // only outside PVP/siege zones, killer and victim both clanned players.
-    // (`clan_war_on_kill` itself exempts academy members, as Java does; the
-    // AntiFeed check stays unported.)
+    // `Player.doDie`'s "Karma reduction tempfix": a negative reputation loses a
+    // quarter on each death, and snaps to 0 when that leaves it above -20.
+    if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid)
+        && p.reputation < 0
+    {
+        let new_rep = p.reputation - p.reputation / 4;
+        p.reputation = if new_rep < -20 { new_rep } else { 0 };
+    }
 
-    // Death XP penalty — Java skips it entirely when the victim died inside a
-    // PVP or siege zone (`!isLucky() && !insidePvpZone && !isOnEvent()`).
-    // Arena and siege deaths are free.
-    let in_free_death_zone = crate::game_loop::space::zones::has_zone_flag(
+    // `sendPacket(new ExDieInfo(droppedItems, lastDamageTaken))`: the log is
+    // copied, not cleared — only a revive or a stance end empties it.
+    let log: Vec<_> = world
+        .objects
+        .get_component::<crate::model::components::combat::LastDamageTaken>(&player_oid)
+        .map(|l| l.0.iter().cloned().collect())
+        .unwrap_or_default();
+    crate::game_loop::helpers::send_to_player(
         world,
         player_oid,
-        crate::data::zone_data::ZoneKind::Pvp,
-    ) || crate::game_loop::space::zones::has_zone_flag(
-        world,
-        player_oid,
-        crate::data::zone_data::ZoneKind::Siege,
+        server_packets::ex_die_info(&dropped_items, &log),
     );
-    if !in_free_death_zone && world.objects.has_component::<Player>(&killer_oid) {
-        crate::game_loop::clans::clan_war_on_kill(world, killer_oid, player_oid);
-    }
-    if !in_free_death_zone {
-        // Java `calculateDeathExpPenalty(killer)` quarters the loss when the
-        // killer is a clan-war enemy (`atWarWith`, any war state).
-        let at_war = {
-            let kc = clan_of_or_zero(world, killer_oid);
-            let vc = clan_of_or_zero(world, player_oid);
-            crate::game_loop::clans::at_war_between(world, kc, vc)
-        };
-        apply_death_exp_penalty_ex(world, player_oid, at_war, Some(killer_oid));
-    }
 
     let opts = die_options(world, player_oid);
     broadcast::broadcast_including_self(world, player_oid, &server_packets::die(player_oid, opts));
@@ -135,7 +231,16 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     // TvT scoring + respawn (Java's `onPlayerDeath` `ON_CREATURE_DEATH`
     // listener): a kill on the enemy team scores, and the victim is queued for
     // a timed arena respawn. `killer_oid` is already the acting player.
-    crate::game_loop::events::tvt::on_player_death(world, player_oid, killer_oid);
+    {
+        use crate::game_loop::events::{ctf, tvt};
+        tvt::on_player_death(world, &ctf::CTF, player_oid, killer_oid);
+        tvt::on_player_death(world, &tvt::TVT, player_oid, killer_oid);
+    }
+    crate::game_loop::events::deathmatch::on_player_death(world, player_oid, killer_oid);
+
+    // `Player.doDie`'s tail: the corpse clock of a timed hunting zone, or of
+    // `DisconnectAfterDeath`.
+    super::decay::on_player_death(world, player_oid);
 
     // `Instance.onDeath`: a corpse in an instance is expelled after
     // `EjectDeadPlayerTime` minutes unless it is resurrected first.
@@ -169,20 +274,29 @@ fn stop_effects_on_death(world: &mut World, player_oid: i32) {
     // stop that one effect, keep the rest.
     let sparing = effect_flag::NOBLESS_BLESSING | effect_flag::RESURRECTION_SPECIAL;
     let blessed = crate::game_loop::abnormal::flags_of(world, player_oid) & sparing != 0;
-    crate::game_loop::skills::effects::expire_buffs_where(world, player_oid, |world, buff| {
+    if !blessed {
+        stop_all_effects_except_those_that_last_through_death(world, player_oid);
+        return;
+    }
+    // `stopEffects(EffectFlag.NOBLESS_BLESSING)` /
+    // `stopEffects(EffectFlag.RESURRECTION_SPECIAL)` — that effect and nothing
+    // else.
+    crate::game_loop::skills::effects::expire_buffs_where(world, player_oid, |_, buff| {
+        !buff.passive && buff.effect_flags & sparing != 0
+    });
+}
+
+/// `Creature.stopAllEffectsExceptThoseThatLastThroughDeath`: every active
+/// effect whose skill isn't `<stayAfterDeath>` (passives are skipped, as
+/// above).
+pub(crate) fn stop_all_effects_except_those_that_last_through_death(world: &mut World, oid: i32) {
+    crate::game_loop::skills::effects::expire_buffs_where(world, oid, |world, buff| {
         !buff.passive
-            && if blessed {
-                // `stopEffects(EffectFlag.NOBLESS_BLESSING)` /
-                // `stopEffects(EffectFlag.RESURRECTION_SPECIAL)` — that effect
-                // and nothing else.
-                buff.effect_flags & sparing != 0
-            } else {
-                !world
-                    .data
-                    .skill_data
-                    .get(buff.skill_id, buff.skill_level)
-                    .is_some_and(|s| s.stay_after_death)
-            }
+            && !world
+                .data
+                .skill_data
+                .get(buff.skill_id, buff.skill_level)
+                .is_some_and(|s| s.stay_after_death)
     });
 }
 
@@ -263,7 +377,7 @@ pub(crate) fn apply_death_exp_penalty_ex(
         (p.level, p.exp)
     };
     let max_level = world.data.experience.max_level as i32;
-    let percent = world.data.xp_lost.xp_percent(level);
+    let percent = world.data.experience_loss.percent_lost(level);
     let (lo, hi) = if level < max_level {
         (
             world.data.experience.exp_for_level(level),
@@ -288,9 +402,20 @@ pub(crate) fn apply_death_exp_penalty_ex(
     {
         percent *= world.cfg.rates.rate_karma_exp_lost;
     }
-    let mut lost = (((hi - lo) as f64) * percent / 100.0).round() as i64;
-    if at_war_with_killer {
-        lost /= 4;
+    // `currentLevelExp` is 0 for an event player, so nothing is lost.
+    let current_level_exp = if crate::game_loop::events::arena::is_on_event(world, player_oid) {
+        0
+    } else {
+        hi - lo
+    };
+    let mut lost = 0;
+    if current_level_exp > 0 {
+        lost = ((current_level_exp as f64) * percent / 100.0).round() as i64;
+        // "Capping loss to 10% of current level experience."
+        lost = lost.min(current_level_exp / 10);
+        if at_war_with_killer {
+            lost /= 4;
+        }
     }
 
     // `removeExp`'s delevel clamp: without delevel (or at/below the floor)
@@ -312,14 +437,9 @@ pub(crate) fn apply_death_exp_penalty_ex(
         // only thing a resurrection reads, so record that directly.
         p.lost_exp_on_death = lost;
     }
-    send_sm_to_player(
-        world,
-        player_oid,
-        sm_ids::YOUR_XP_HAS_DECREASED_BY_S1,
-        &[SmParam::Long(lost)],
-    );
+    // `getStat().removeExp(lostExp)` sends no message.
     let new_level = level_for_exp(world, new_exp, max_level);
     if new_level != level {
-        set_level(world, player_oid, new_level);
+        add_level(world, player_oid, level, new_level);
     }
 }

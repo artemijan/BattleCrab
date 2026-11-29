@@ -6,9 +6,8 @@
 //! "mana" (`Item._mana`, our [`ItemInstance::mana_left`]), and Java's
 //! `isShadowItem()` is nothing more than `mana >= 0`. Mana is spent one point
 //! per minute **while the item is worn**, and at zero the item unequips itself
-//! and is destroyed. That is what keeps the free weapon a class-transfer coupon
-//! buys (see [`crate::scripts::shadow_weapons`]) from being a permanent one:
-//! 90 minutes of wear for the D-grade set, 300 for the C-grade.
+//! and is destroyed. Essence's datapack declares no `duration`, so no item
+//! uses this yet; Essence's Java keeps the clock.
 //!
 //! ## The beat
 //!
@@ -126,8 +125,9 @@ pub(crate) fn on_mana_tick(world: &mut World, player_oid: i32, item_oid: i32) {
         return;
     }
     // "if ((player == null) || player.isInOfflineMode()) continue" — an
-    // offline shop's wares don't burn down while their owner is away.
-    let offline = world.offline_traders.contains_key(&player_oid);
+    // offline shop's or player's gear doesn't burn down while its owner is
+    // away.
+    let offline = crate::game_loop::net::is_in_offline_mode(world, player_oid);
     if offline || helpers::client_for_player(world, player_oid).is_none() {
         return;
     }
@@ -234,8 +234,8 @@ pub(crate) fn on_item_equipped(world: &mut World, player_oid: i32, item_oid: i32
 
 /// `EnterWorld.runImpl`'s inventory sweep: "if (item.isShadowItem() &&
 /// item.isEquipped()) item.decreaseMana(false)" — one point for the login, and
-/// the beat starts from there. (Java's `isTimeLimitedItem` half of the same
-/// loop is still unported; see `ItemTemplate.time`.)
+/// the beat starts from there. The `isTimeLimitedItem` half of the same loop
+/// is [`super::item_lifetime::on_enter_world`], run just before.
 pub(crate) fn on_enter_world(world: &mut World, player_oid: i32) {
     let worn: Vec<i32> = world
         .objects

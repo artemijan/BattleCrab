@@ -39,14 +39,18 @@ fn ground_item_count(world: &World) -> usize {
 }
 
 /// `(object_id, item_id)` reported for one paperdoll slot by the most recent
-/// `ExUserInfoEquipSlot` (Ex 0x156) in `packets` — the packet that actually
+/// `ExUserInfoEquipSlot` (Ex 0x159) in `packets` — the packet that actually
 /// paints the client's own paperdoll. `None` when no such packet was sent.
 fn equip_slot(packets: &[Vec<u8>], want: crate::enums::InventorySlot) -> Option<(i32, i32)> {
-    let pkt = packets.iter().rev().find(|p| is_ex(p, 0x156))?;
-    // 1 (Ex) + 2 (sub) + 4 (object id) + 2 (slot count) + 5 (mask) = 14.
-    let mut offset = 14usize;
+    let pkt = packets.iter().rev().find(|p| is_ex(p, 0x159))?;
+    // 1 (Ex) + 2 (sub) + 4 (object id) + 2 (slot count) + 8 (mask) = 17.
+    let masks = &pkt[9..17];
+    let mut offset = 17usize;
     let mut found = None;
     for slot in crate::enums::InventorySlot::VALUES {
+        if !crate::network::masks::contains_mask(masks, slot.mask()) {
+            continue; // only the slots in the mask carry a block
+        }
         let block_len = u16::from_le_bytes([pkt[offset], pkt[offset + 1]]) as usize;
         if slot == want {
             found = Some((
@@ -507,7 +511,7 @@ fn a_gm_granted_cursed_weapon_arms_its_expiry() {
 const DIST: &str = crate::data::DIST_GAME;
 const AKAMANAH: i32 = 8689; // Blood Sword Akamanah
 /// Squire's Sword — an ordinary one-hand weapon to try swapping to.
-const SQUIRES_SWORD: i32 = 7816;
+const SHORT_SWORD: i32 = 1;
 
 /// Load the data the login restore actually reads: skills (the cursed skill and
 /// its max level), transforms (301/302) and items (body parts for the equip
@@ -516,9 +520,35 @@ fn load_curse_data(world: &mut World) {
     world.data.skill_data = dist::skills_owned();
     world.data.transforms = crate::data::TransformData::load_from(DIST);
     world.data.item_data = dist::items_owned();
+    add_cursed_item_templates(world);
     // After the skills, so the weapons resolve their real `skill_max_level`
     // on the first pass.
     load_cursed_weapons(world);
+}
+
+/// Essence ships `CursedWeapons.xml` but no item templates for its two swords,
+/// with `AllowCursedWeapons = False`, so Java would fail on `activate` too. A
+/// server that turns the feature on has to add the templates; these are the
+/// shape Salvation gives them — a two-handed sword (Claymore 70 stands in for
+/// the stats) carrying the weapon's own skill, bound to its owner.
+fn add_cursed_item_templates(world: &mut World) {
+    let base = world.data.item_data.get(70).expect("Claymore").clone();
+    for (id, name, skill) in [
+        (ZARICHE, "Demonic Sword Zariche", 3603),
+        (AKAMANAH, "Blood Sword Akamanah", 3629),
+    ] {
+        assert!(
+            world.data.item_data.get(id).is_none(),
+            "Essence has no {name} template"
+        );
+        let mut t = base.clone();
+        t.item_id = id;
+        t.name = name.to_string();
+        t.item_skills = vec![(skill, 1)];
+        t.is_sellable = false;
+        t.is_freightable = false;
+        world.data.item_data.insert_for_test(t);
+    }
 }
 
 /// The object id of `item_id` in `owner`'s bag, but only when it is worn.
@@ -651,11 +681,12 @@ fn relog_destroys_a_stray_cursed_weapon() {
     );
 }
 
-/// The curse is not something you can take off: `RequestUnEquipItem` on the
-/// two-hand slot is refused outright while cursed (Java tests the requested
-/// slot, not the item).
+/// Salvation's `RequestUnEquipItem` cannot keep a cursed weapon in hand: its
+/// guard tests the body part for `LR_HAND`, but the client sends a paperdoll
+/// index and `BodyPart.fromPaperdollSlot` answers `R_HAND` for the right hand.
+/// Zariche is not `isForceEquip` either, so the drag takes it off, as in Java.
 #[test]
-fn cursed_wielder_cannot_unequip_the_weapon() {
+fn salvation_lets_a_cursed_wielder_drag_the_weapon_off() {
     let (mut world, _db, _db_rx, _l) = test_world();
     load_curse_data(&mut world);
     world.id_pool = 0x3000_0000..0x3000_0100;
@@ -667,13 +698,12 @@ fn cursed_wielder_cannot_unequip_the_weapon() {
         "activate equipped the weapon"
     );
 
-    let mut body = Vec::new();
-    body.extend_from_slice(&crate::data::item_data::SLOT_LR_HAND.to_le_bytes());
+    let body = (crate::model::inventory::PaperdollSlot::RHand as i32).to_le_bytes();
     items::handle_request_un_equip_item(&mut world, 1, &body);
 
     assert!(
-        equipped_oid(&world, PICKER_OID, ZARICHE).is_some(),
-        "the cursed weapon stays in hand"
+        equipped_oid(&world, PICKER_OID, ZARICHE).is_none(),
+        "the cursed weapon comes off"
     );
 }
 
@@ -687,7 +717,7 @@ fn cursed_wielder_cannot_equip_another_weapon() {
     let _rx = ingame_player_access(&mut world, 1, PICKER_OID, 0);
     let idx = cw_idx(&world, ZARICHE);
     admin::cursed_weapons::activate(&mut world, idx, PICKER_OID);
-    let sword_oid = inventory::add_inventory_item(&mut world, PICKER_OID, SQUIRES_SWORD, 1)
+    let sword_oid = inventory::add_inventory_item(&mut world, PICKER_OID, SHORT_SWORD, 1)
         .expect("spare sword added")[0];
 
     let mut body = Vec::new();
@@ -718,7 +748,7 @@ fn uncursed_player_can_still_equip_a_weapon() {
     load_curse_data(&mut world);
     world.id_pool = 0x3000_0000..0x3000_0100;
     let _rx = ingame_player_access(&mut world, 1, PICKER_OID, 0);
-    let sword_oid = inventory::add_inventory_item(&mut world, PICKER_OID, SQUIRES_SWORD, 1)
+    let sword_oid = inventory::add_inventory_item(&mut world, PICKER_OID, SHORT_SWORD, 1)
         .expect("sword added")[0];
 
     let mut body = Vec::new();
@@ -777,9 +807,9 @@ fn offline_expiry_restores_the_owner_in_the_db() {
         "the weapon's own skill is dropped"
     );
     assert!(
-        skill_ids.contains(&3630) && skill_ids.contains(&3631),
-        "and so are the transform's Void Burst / Void Flow — this port persists \
-         the whole SkillBook, unlike Java's non-storing addSkill"
+        !skill_ids.contains(&3630) && !skill_ids.contains(&3631),
+        "Essence's transform 301 grants no skills, so the older chronicles' \
+         Void Burst / Void Flow are not there to drop"
     );
     assert!(
         !world.cursed_weapons[idx].is_activated,
@@ -1138,59 +1168,6 @@ fn gm_grant_starts_a_fresh_life() {
             .iter()
             .any(|t| matches!(t, crate::scheduler::ScheduledTask::CursedWeaponExpiry { item_id } if *item_id == ZARICHE)),
         "and its removal task is armed against that deadline"
-    );
-}
-
-/// The character-selection screen shows the demon form for a character who
-/// logged out holding a cursed weapon, so the owner can tell at a glance that
-/// the curse is still on them before entering the world.
-///
-/// This is a **deliberate deviation from Java**, which hard-codes 0 into the
-/// transform field with the comment "on retail when you are on character select
-/// you don't see your transformation". The field itself is the one the client
-/// reads for a polymorphed model — L2J just declines to fill it.
-#[test]
-fn char_selection_shows_the_cursed_transform() {
-    let (mut world, _db, _db_rx, _l) = test_world();
-    load_curse_data(&mut world);
-    let chars = vec![dummy_char(PICKER_OID, "Cursed")];
-
-    let plain =
-        server_packets::char_selection_info("acct", 1, &chars, -1, 7, &world.data.experience, &[]);
-
-    restore_activated_on(&mut world, AKAMANAH, PICKER_OID);
-    let cursed = server_packets::char_selection_info(
-        "acct",
-        1,
-        &chars,
-        -1,
-        7,
-        &world.data.experience,
-        &world.cursed_weapons,
-    );
-
-    assert_eq!(
-        plain.len(),
-        cursed.len(),
-        "only a field value changes, never the layout"
-    );
-    let diffs: Vec<usize> = (0..plain.len())
-        .filter(|&i| plain[i] != cursed[i])
-        .collect();
-    assert!(
-        !diffs.is_empty(),
-        "the cursed character's selection entry must differ — a hard 0 would \
-         make these packets identical and the screen would look un-cursed"
-    );
-    // The differing bytes are one little-endian i32 holding Akamanah's
-    // transform (302); locate it rather than hard-coding a packet offset.
-    let at = diffs[0];
-    let field = i32::from_le_bytes([cursed[at], cursed[at + 1], cursed[at + 2], cursed[at + 3]]);
-    assert_eq!(field, 302, "Akamanah's transform id is sent");
-    assert_eq!(
-        i32::from_le_bytes([plain[at], plain[at + 1], plain[at + 2], plain[at + 3]]),
-        0,
-        "and an un-cursed character still gets 0, as Java always does"
     );
 }
 

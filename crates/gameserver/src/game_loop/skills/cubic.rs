@@ -5,8 +5,9 @@
 //! no AI, and lives entirely on the player as a [`Cubics`] component. Other
 //! players see it only as an id in the owner's `CharInfo`.
 //!
-//! 12 of the 28 `SummonCubic` skills are learnable on this dist — which is what
-//! put cubics ahead of agathions (166 skills, none of them learnable).
+//! Agathions (`SummonAgathion`/`UnsummonAgathion`) live here too: Java keeps
+//! only an NPC id on the player, shown through the same `ExUserInfoCubic` +
+//! `CharInfo` pair as the cubics.
 
 use crate::data::cubic_data::{CubicSkill, CubicTargetType, CubicTemplate};
 use crate::game_loop::combat::target;
@@ -32,8 +33,8 @@ const MAX_CUBIC: usize = 1;
 pub struct ActiveCubic {
     pub id: i32,
     pub level: i32,
-    /// Written at summon time; no reader until the cubic display packet
-    /// (`ExUserInfoCubic`-shaped) stops hard-coding its count.
+    /// Written at summon time and never read: `ExUserInfoCubic` and
+    /// `ExCharInfo` list the cubic ids only.
     #[allow(dead_code)]
     pub slot: i32,
     /// The cubic's own object id.
@@ -208,6 +209,31 @@ pub(crate) fn remove_cubic(world: &mut World, owner_oid: i32, cubic_id: i32) {
         world.objects.despawn(&caster);
     }
     broadcast_cubic_change(world, owner_oid);
+}
+
+/// `UnsummonCubic.instant` — a player's cubic `cubic_id`, or all of them at
+/// -1 (each `deactivate` re-sends the owner's info, and the -1 form once
+/// more after).
+pub(crate) fn unsummon_cubic(world: &mut World, owner_oid: i32, cubic_id: i32) {
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&owner_oid)
+    {
+        return;
+    }
+    let ids: Vec<i32> = world
+        .objects
+        .get_component::<Cubics>(&owner_oid)
+        .map(|c| c.0.iter().map(|c| c.id).collect())
+        .unwrap_or_default();
+    if cubic_id < 0 {
+        for id in ids {
+            remove_cubic(world, owner_oid, id);
+        }
+        broadcast_cubic_change(world, owner_oid);
+    } else if ids.contains(&cubic_id) {
+        remove_cubic(world, owner_oid, cubic_id);
+    }
 }
 
 /// Cubics do not survive their owner leaving the world (Java drops them in
@@ -436,10 +462,55 @@ fn cast(world: &mut World, owner_oid: i32, caster_oid: i32, target: i32, cubic_s
     crate::game_loop::skills::effects::apply_skill_effects(world, caster_oid, target, &skill);
 }
 
-fn broadcast_cubic_change(world: &mut World, owner_oid: i32) {
-    // Other players learn a cubic's existence from the owner's `CharInfo`,
-    // which carries the id list — this chronicle has no incremental cubic
-    // packet, so the whole record is re-sent. `UserInfo` carries no cubic
-    // field, so the owner's own client learns of it from the cast animation.
-    crate::game_loop::space::visibility::refresh_char_info(world, owner_oid);
+/// `sendPacket(new ExUserInfoCubic(player)); broadcastCharInfo();` — the pair
+/// every cubic and agathion change sends: the owner's own client reads its
+/// agathion and cubics from `ExUserInfoCubic` (`UserInfo` has neither), the
+/// onlookers from the `CharInfo`.
+pub(crate) fn broadcast_cubic_change(world: &mut World, owner_oid: i32) {
+    let agathion_id = world
+        .objects
+        .get_component::<crate::model::Player>(&owner_oid)
+        .map_or(0, |p| p.agathion_id);
+    let cubics = world
+        .objects
+        .get_component::<Cubics>(&owner_oid)
+        .map(|c| c.ids())
+        .unwrap_or_default();
+    crate::game_loop::helpers::send_to_player(
+        world,
+        owner_oid,
+        crate::network::user_info::ex_user_info_cubic(owner_oid, agathion_id, &cubics),
+    );
+    crate::game_loop::character::player_info::broadcast_char_info(world, owner_oid);
+}
+
+/// `SummonAgathion.instant`: a player effected gets agathion `npc_id` (any
+/// earlier one is simply replaced) and the change is shown. Java then fires
+/// `ON_PLAYER_SUMMON_AGATHION`, which no script on this dist listens to.
+pub(crate) fn summon_agathion(world: &mut World, effected: i32, npc_id: i32) {
+    let Some(p) = world
+        .objects
+        .get_component_mut::<crate::model::Player>(&effected)
+    else {
+        return;
+    };
+    p.agathion_id = npc_id;
+    broadcast_cubic_change(world, effected);
+}
+
+/// `UnsummonAgathion.instant` — on the **effector**: a player with an agathion
+/// out loses it and the change is shown (the unsummon event has no listener
+/// either).
+pub(crate) fn unsummon_agathion(world: &mut World, effector: i32) {
+    let Some(p) = world
+        .objects
+        .get_component_mut::<crate::model::Player>(&effector)
+    else {
+        return;
+    };
+    if p.agathion_id <= 0 {
+        return;
+    }
+    p.agathion_id = 0;
+    broadcast_cubic_change(world, effector);
 }

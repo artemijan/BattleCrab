@@ -2,6 +2,420 @@
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/spawns.xsd">
 	<spawn>
 		<territories>
+			<territory name="oren_t21_20_002" minZ="-3784" maxZ="-3384">
+				<node x="47348" y="65716" />
+				<node x="53396" y="65652" />
+				<node x="52464" y="67284" />
+			</territory>
+		</territories>
+		<npc id="20470" count="5" respawnTime="3sec" /> <!-- Kaboo Orc Soldier -->
+		<npc id="20336" count="2" respawnTime="27sec" /> <!-- Green Dryad -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_003" minZ="-3800" maxZ="-3400">
+				<node x="54552" y="65632" />
+				<node x="58764" y="65620" />
+				<node x="60580" y="70164" />
+				<node x="56516" y="69612" />
+				<node x="53668" y="67608" />
+			</territory>
+		</territories>
+		<npc id="20468" count="10" respawnTime="3sec" /> <!-- Kaboo Orc -->
+		<npc id="20470" count="10" respawnTime="3sec" /> <!-- Kaboo Orc Soldier -->
+		<npc id="20336" count="4" respawnTime="27sec" /> <!-- Green Dryad -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_004" minZ="-3780" maxZ="-3380">
+				<node x="58976" y="70676" />
+				<node x="60504" y="70176" />
+				<node x="61028" y="73880" />
+				<node x="59904" y="74344" />
+				<node x="58888" y="72948" />
+			</territory>
+		</territories>
+		<npc id="20470" count="8" respawnTime="3sec" /> <!-- Kaboo Orc Soldier -->
+		<npc id="20336" count="2" respawnTime="27sec" /> <!-- Green Dryad -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_005" minZ="-3788" maxZ="-3238">
+				<node x="54284" y="69472" />
+				<node x="57332" y="71724" />
+				<node x="57852" y="74800" />
+				<node x="57120" y="75764" />
+				<node x="53724" y="75496" />
+				<node x="53108" y="70720" />
+			</territory>
+		</territories>
+		<npc id="20470" count="10" respawnTime="3sec" /> <!-- Kaboo Orc Soldier -->
+		<npc id="20469" count="3" respawnTime="27sec" /> <!-- Kaboo Orc Archer -->
+		<npc id="20336" count="5" respawnTime="27sec" /> <!-- Green Dryad -->
+		<npc id="20509" count="4" respawnTime="27sec" /> <!-- Spore Fungus -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_006" minZ="-3700" maxZ="-3300">
+				<node x="57948" y="74832" />
+				<node x="61208" y="76588" />
+				<node x="60140" y="80780" />
+				<node x="56932" y="81004" />
+				<node x="54980" y="79120" />
+			</territory>
+		</territories>
+		<npc id="20509" count="6" respawnTime="27sec" /> <!-- Spore Fungus -->
+		<npc id="20471" count="5" respawnTime="27sec" /> <!-- Kaboo Orc Warrior -->
+		<npc id="20473" count="5" respawnTime="27sec" /> <!-- Kaboo Orc Warrior Lieutenant -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_007" minZ="-3708" maxZ="-3308">
+				<node x="56972" y="81092" />
+				<node x="60016" y="80868" />
+				<node x="60536" y="81712" />
+				<node x="59768" y="83732" />
+				<node x="58068" y="84768" />
+				<node x="56444" y="84904" />
+				<node x="56200" y="83340" />
+			</territory>
+		</territories>
+		<npc id="20509" count="2" respawnTime="27sec" /> <!-- Spore Fungus -->
+		<npc id="20471" count="2" respawnTime="27sec" /> <!-- Kaboo Orc Warrior -->
+		<npc id="20473" count="2" respawnTime="27sec" /> <!-- Kaboo Orc Warrior Lieutenant -->
+		<npc id="20013" count="2" respawnTime="27sec" /> <!-- Dryad -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_008" minZ="-3828" maxZ="-3428">
+				<node x="54788" y="87612" />
+				<node x="59056" y="87960" />
+				<node x="61096" y="92960" />
+				<node x="56740" y="92912" />
+				<node x="51984" y="92012" />
+			</territory>
+		</territories>
+		<npc id="20509" count="9" respawnTime="27sec" /> <!-- Spore Fungus -->
+		<npc id="20471" count="5" respawnTime="27sec" /> <!-- Kaboo Orc Warrior -->
+		<npc id="20473" count="7" respawnTime="27sec" /> <!-- Kaboo Orc Warrior Lieutenant -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_009" minZ="-3788" maxZ="-3388">
+				<node x="49860" y="89976" />
+				<node x="53416" y="89648" />
+				<node x="51744" y="92164" />
+				<node x="49012" y="93432" />
+			</territory>
+		</territories>
+		<npc id="20471" count="2" respawnTime="27sec" /> <!-- Kaboo Orc Warrior -->
+		<npc id="20473" count="2" respawnTime="27sec" /> <!-- Kaboo Orc Warrior Lieutenant -->
+		<npc id="20013" count="2" respawnTime="27sec" /> <!-- Dryad -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_011" minZ="-3812" maxZ="-3412">
+				<node x="46620" y="87800" />
+				<node x="49712" y="89932" />
+				<node x="48848" y="93488" />
+				<node x="44496" y="94904" />
+				<node x="42576" y="93980" />
+				<node x="41220" y="90484" />
+			</territory>
+		</territories>
+		<npc id="20471" count="6" respawnTime="27sec" /> <!-- Kaboo Orc Warrior -->
+		<npc id="20473" count="8" respawnTime="27sec" /> <!-- Kaboo Orc Warrior Lieutenant -->
+		<npc id="20013" count="10" respawnTime="27sec" /> <!-- Dryad -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_012" minZ="-3808" maxZ="-3158">
+				<node x="38392" y="88972" />
+				<node x="41016" y="90068" />
+				<node x="42280" y="93676" />
+				<node x="38468" y="93408" />
+				<node x="36460" y="91872" />
+			</territory>
+		</territories>
+		<npc id="20471" count="3" respawnTime="27sec" /> <!-- Kaboo Orc Warrior -->
+		<npc id="20473" count="3" respawnTime="27sec" /> <!-- Kaboo Orc Warrior Lieutenant -->
+		<npc id="20013" count="4" respawnTime="27sec" /> <!-- Dryad -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_013" minZ="-3756" maxZ="-3156">
+				<node x="35804" y="87764" />
+				<node x="38132" y="88916" />
+				<node x="36284" y="91840" />
+				<node x="32972" y="90360" />
+				<node x="33052" y="87676" />
+			</territory>
+		</territories>
+		<npc id="20471" count="2" respawnTime="27sec" /> <!-- Kaboo Orc Warrior -->
+		<npc id="20473" count="3" respawnTime="27sec" /> <!-- Kaboo Orc Warrior Lieutenant -->
+		<npc id="20013" count="2" respawnTime="27sec" /> <!-- Dryad -->
+		<npc id="20019" count="3" respawnTime="27sec" /> <!-- Dryad Elder -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_014" minZ="-3644" maxZ="-3244">
+				<node x="38040" y="87980" />
+				<node x="41148" y="87040" />
+				<node x="43256" y="88384" />
+				<node x="41816" y="89344" />
+				<node x="40072" y="89164" />
+			</territory>
+		</territories>
+		<npc id="20471" count="2" respawnTime="27sec" /> <!-- Kaboo Orc Warrior -->
+		<npc id="20473" count="2" respawnTime="27sec" /> <!-- Kaboo Orc Warrior Lieutenant -->
+		<npc id="20013" count="2" respawnTime="27sec" /> <!-- Dryad -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_015" minZ="-3648" maxZ="-3248">
+				<node x="32988" y="83192" />
+				<node x="41760" y="83160" />
+				<node x="42436" y="83924" />
+				<node x="41064" y="86984" />
+				<node x="37980" y="87956" />
+				<node x="33024" y="86460" />
+			</territory>
+		</territories>
+		<npc id="20509" count="7" respawnTime="27sec" /> <!-- Spore Fungus -->
+		<npc id="20471" count="6" respawnTime="27sec" /> <!-- Kaboo Orc Warrior -->
+		<npc id="20473" count="6" respawnTime="27sec" /> <!-- Kaboo Orc Warrior Lieutenant -->
+		<npc id="20013" count="7" respawnTime="27sec" /> <!-- Dryad -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_016" minZ="-3748" maxZ="-3298">
+				<node x="33004" y="78680" />
+				<node x="37372" y="79728" />
+				<node x="38244" y="83040" />
+				<node x="33060" y="83048" />
+			</territory>
+		</territories>
+		<npc id="20509" count="4" respawnTime="27sec" /> <!-- Spore Fungus -->
+		<npc id="20471" count="3" respawnTime="27sec" /> <!-- Kaboo Orc Warrior -->
+		<npc id="20473" count="4" respawnTime="27sec" /> <!-- Kaboo Orc Warrior Lieutenant -->
+		<npc id="20013" count="4" respawnTime="27sec" /> <!-- Dryad -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_017" minZ="-3796" maxZ="-3296">
+				<node x="33032" y="71956" />
+				<node x="37292" y="70972" />
+				<node x="40136" y="74304" />
+				<node x="38940" y="78236" />
+				<node x="37492" y="79736" />
+				<node x="33060" y="78536" />
+			</territory>
+		</territories>
+		<npc id="20470" count="18" respawnTime="3sec" /> <!-- Kaboo Orc Soldier -->
+		<npc id="20469" count="5" respawnTime="27sec" /> <!-- Kaboo Orc Archer -->
+		<npc id="20336" count="9" respawnTime="27sec" /> <!-- Green Dryad -->
+		<npc id="20509" count="9" respawnTime="27sec" /> <!-- Spore Fungus -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_018" minZ="-3772" maxZ="-3372">
+				<node x="33016" y="67584" />
+				<node x="36580" y="67752" />
+				<node x="37420" y="68892" />
+				<node x="37176" y="70688" />
+				<node x="33088" y="71736" />
+			</territory>
+		</territories>
+		<npc id="20336" count="4" respawnTime="27sec" /> <!-- Green Dryad -->
+		<npc id="20509" count="4" respawnTime="27sec" /> <!-- Spore Fungus -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_019" minZ="-3736" maxZ="-3236">
+				<node x="42340" y="67164" />
+				<node x="46504" y="67172" />
+				<node x="46340" y="70956" />
+				<node x="44532" y="72920" />
+				<node x="40348" y="70948" />
+				<node x="38792" y="68384" />
+				<node x="39504" y="67828" />
+			</territory>
+		</territories>
+		<npc id="20470" count="10" respawnTime="3sec" /> <!-- Kaboo Orc Soldier -->
+		<npc id="20469" count="3" respawnTime="27sec" /> <!-- Kaboo Orc Archer -->
+		<npc id="20336" count="7" respawnTime="27sec" /> <!-- Green Dryad -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_020" minZ="-3748" maxZ="-3298">
+				<node x="49688" y="68060" />
+				<node x="52236" y="69396" />
+				<node x="51988" y="71508" />
+				<node x="49036" y="73016" />
+				<node x="48028" y="72672" />
+				<node x="46708" y="70272" />
+				<node x="46712" y="67224" />
+			</territory>
+		</territories>
+		<npc id="20470" count="10" respawnTime="3sec" /> <!-- Kaboo Orc Soldier -->
+		<npc id="20469" count="2" respawnTime="27sec" /> <!-- Kaboo Orc Archer -->
+		<npc id="20336" count="5" respawnTime="27sec" /> <!-- Green Dryad -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_021" minZ="-3740" maxZ="-3440">
+				<node x="55584" y="66728" />
+				<node x="58040" y="66764" />
+				<node x="58756" y="67928" />
+				<node x="57900" y="69080" />
+				<node x="55924" y="68404" />
+			</territory>
+		</territories>
+		<npc id="20336" count="3" respawnTime="27sec" /> <!-- Green Dryad -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_022" minZ="-3652" maxZ="-3252">
+				<node x="53424" y="71004" />
+				<node x="54500" y="70268" />
+				<node x="56228" y="71608" />
+				<node x="54508" y="71884" />
+			</territory>
+		</territories>
+		<npc id="20509" count="2" respawnTime="27sec" /> <!-- Spore Fungus -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_023" minZ="-3656" maxZ="-3356">
+				<node x="56804" y="77312" />
+				<node x="58504" y="76840" />
+				<node x="58780" y="80240" />
+				<node x="56760" y="80072" />
+				<node x="56016" y="78784" />
+			</territory>
+		</territories>
+		<npc id="20013" count="3" respawnTime="27sec" /> <!-- Dryad -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_024" minZ="-3760" maxZ="-3360">
+				<node x="54360" y="89456" />
+				<node x="56616" y="88576" />
+				<node x="58152" y="90164" />
+				<node x="56556" y="91636" />
+				<node x="53564" y="91028" />
+			</territory>
+		</territories>
+		<npc id="20013" count="3" respawnTime="27sec" /> <!-- Dryad -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_025" minZ="-3772" maxZ="-3372">
+				<node x="46508" y="89244" />
+				<node x="48304" y="90876" />
+				<node x="47488" y="92304" />
+				<node x="45004" y="92160" />
+			</territory>
+		</territories>
+		<npc id="20019" count="3" respawnTime="27sec" /> <!-- Dryad Elder -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_026" minZ="-3632" maxZ="-3332">
+				<node x="43036" y="89900" />
+				<node x="44376" y="90388" />
+				<node x="43632" y="92172" />
+				<node x="41904" y="91152" />
+			</territory>
+		</territories>
+		<npc id="20019" count="2" respawnTime="27sec" /> <!-- Dryad Elder -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_027" minZ="-3596" maxZ="-3196">
+				<node x="38620" y="89932" />
+				<node x="40224" y="90448" />
+				<node x="40772" y="92268" />
+				<node x="37736" y="91832" />
+			</territory>
+		</territories>
+		<npc id="20019" count="3" respawnTime="27sec" /> <!-- Dryad Elder -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_028" minZ="-3548" maxZ="-3248">
+				<node x="38876" y="84332" />
+				<node x="41132" y="83724" />
+				<node x="40832" y="86328" />
+				<node x="39368" y="86336" />
+			</territory>
+		</territories>
+		<npc id="20019" count="2" respawnTime="27sec" /> <!-- Dryad Elder -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_029" minZ="-3744" maxZ="-3444">
+				<node x="34160" y="77080" />
+				<node x="36148" y="76712" />
+				<node x="37924" y="78016" />
+				<node x="36288" y="78996" />
+				<node x="34172" y="78328" />
+			</territory>
+		</territories>
+		<npc id="20336" count="2" respawnTime="27sec" /> <!-- Green Dryad -->
+		<npc id="20509" count="2" respawnTime="27sec" /> <!-- Spore Fungus -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_030" minZ="-3664" maxZ="-3264">
+				<node x="35280" y="73096" />
+				<node x="37540" y="72916" />
+				<node x="37868" y="75376" />
+				<node x="34936" y="76100" />
+			</territory>
+		</territories>
+		<npc id="20336" count="2" respawnTime="27sec" /> <!-- Green Dryad -->
+		<npc id="20509" count="2" respawnTime="27sec" /> <!-- Spore Fungus -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_031" minZ="-3788" maxZ="-3488">
+				<node x="34496" y="69360" />
+				<node x="36352" y="68236" />
+				<node x="36756" y="69380" />
+				<node x="36492" y="70424" />
+				<node x="34712" y="70912" />
+			</territory>
+		</territories>
+		<npc id="20509" count="2" respawnTime="27sec" /> <!-- Spore Fungus -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_032" minZ="-3548" maxZ="-3148">
+				<node x="40444" y="68984" />
+				<node x="43596" y="68888" />
+				<node x="44672" y="69892" />
+				<node x="44072" y="71904" />
+				<node x="41112" y="70332" />
+			</territory>
+		</territories>
+		<npc id="20509" count="2" respawnTime="27sec" /> <!-- Spore Fungus -->
+		<npc id="20471" count="2" respawnTime="27sec" /> <!-- Kaboo Orc Warrior -->
+	</spawn>
+	<spawn>
+		<territories>
+			<territory name="oren_t21_20_033" minZ="-3616" maxZ="-3216">
+				<node x="48752" y="68412" />
+				<node x="50692" y="69100" />
+				<node x="51264" y="70916" />
+				<node x="48596" y="71560" />
+				<node x="47560" y="69940" />
+			</territory>
+		</territories>
+		<npc id="20509" count="3" respawnTime="27sec" /> <!-- Spore Fungus -->
+	</spawn>
+	<spawn>
+		<territories>
 			<territory name="oren02_2119_01" minZ="-3764" maxZ="-3464">
 				<node x="49544" y="40940" />
 				<node x="50360" y="43672" />
@@ -10,9 +424,9 @@
 				<node x="46276" y="42400" />
 			</territory>
 		</territories>
-		<npc id="20530" count="2" respawnTime="20sec" /> <!-- Young Red Keltir -->
-		<npc id="20534" count="3" respawnTime="20sec" /> <!-- Red Keltir -->
-		<npc id="20537" count="2" respawnTime="20sec" /> <!-- Elder Red Keltir -->
+		<npc id="20530" count="6" respawnTime="3sec" /> <!-- Young Red Keltir -->
+		<npc id="20534" count="8" respawnTime="3sec" /> <!-- Red Keltir -->
+		<npc id="20537" count="6" respawnTime="3sec" /> <!-- Elder Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -23,7 +437,7 @@
 				<node x="47708" y="43292" />
 			</territory>
 		</territories>
-		<npc id="20534" count="4" respawnTime="20sec" /> <!-- Red Keltir -->
+		<npc id="20534" count="12" respawnTime="3sec" /> <!-- Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -35,9 +449,9 @@
 				<node x="51628" y="38928" />
 			</territory>
 		</territories>
-		<npc id="20530" count="3" respawnTime="20sec" /> <!-- Young Red Keltir -->
-		<npc id="20534" count="3" respawnTime="20sec" /> <!-- Red Keltir -->
-		<npc id="20537" count="1" respawnTime="20sec" /> <!-- Elder Red Keltir -->
+		<npc id="20530" count="8" respawnTime="3sec" /> <!-- Young Red Keltir -->
+		<npc id="20534" count="8" respawnTime="3sec" /> <!-- Red Keltir -->
+		<npc id="20537" count="2" respawnTime="3sec" /> <!-- Elder Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -48,7 +462,7 @@
 				<node x="50540" y="42044" />
 			</territory>
 		</territories>
-		<npc id="20534" count="3" respawnTime="20sec" /> <!-- Red Keltir -->
+		<npc id="20534" count="8" respawnTime="3sec" /> <!-- Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -59,9 +473,9 @@
 				<node x="52684" y="42304" />
 			</territory>
 		</territories>
-		<npc id="20525" count="1" respawnTime="20sec" /> <!-- Gray Wolf -->
-		<npc id="20534" count="1" respawnTime="20sec" /> <!-- Red Keltir -->
-		<npc id="20537" count="1" respawnTime="20sec" /> <!-- Elder Red Keltir -->
+		<npc id="20525" count="2" respawnTime="3sec" /> <!-- Gray Wolf -->
+		<npc id="20534" count="2" respawnTime="3sec" /> <!-- Red Keltir -->
+		<npc id="20537" count="2" respawnTime="3sec" /> <!-- Elder Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -72,8 +486,8 @@
 				<node x="50284" y="40168" />
 			</territory>
 		</territories>
-		<npc id="20534" count="2" respawnTime="20sec" /> <!-- Red Keltir -->
-		<npc id="20537" count="2" respawnTime="20sec" /> <!-- Elder Red Keltir -->
+		<npc id="20534" count="6" respawnTime="3sec" /> <!-- Red Keltir -->
+		<npc id="20537" count="6" respawnTime="3sec" /> <!-- Elder Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -84,8 +498,8 @@
 				<node x="45216" y="38304" />
 			</territory>
 		</territories>
-		<npc id="20534" count="3" respawnTime="20sec" /> <!-- Red Keltir -->
-		<npc id="20537" count="3" respawnTime="20sec" /> <!-- Elder Red Keltir -->
+		<npc id="20534" count="8" respawnTime="3sec" /> <!-- Red Keltir -->
+		<npc id="20537" count="8" respawnTime="3sec" /> <!-- Elder Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -96,7 +510,7 @@
 				<node x="47292" y="38208" />
 			</territory>
 		</territories>
-		<npc id="20534" count="2" respawnTime="20sec" /> <!-- Red Keltir -->
+		<npc id="20534" count="6" respawnTime="3sec" /> <!-- Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -108,8 +522,8 @@
 				<node x="42104" y="36548" />
 			</territory>
 		</territories>
-		<npc id="20534" count="3" respawnTime="20sec" /> <!-- Red Keltir -->
-		<npc id="20537" count="3" respawnTime="20sec" /> <!-- Elder Red Keltir -->
+		<npc id="20534" count="8" respawnTime="3sec" /> <!-- Red Keltir -->
+		<npc id="20537" count="8" respawnTime="3sec" /> <!-- Elder Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -120,7 +534,7 @@
 				<node x="42892" y="37512" />
 			</territory>
 		</territories>
-		<npc id="20534" count="2" respawnTime="20sec" /> <!-- Red Keltir -->
+		<npc id="20534" count="6" respawnTime="3sec" /> <!-- Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -132,9 +546,9 @@
 				<node x="39984" y="37912" />
 			</territory>
 		</territories>
-		<npc id="20530" count="2" respawnTime="20sec" /> <!-- Young Red Keltir -->
-		<npc id="20534" count="3" respawnTime="20sec" /> <!-- Red Keltir -->
-		<npc id="20537" count="2" respawnTime="20sec" /> <!-- Elder Red Keltir -->
+		<npc id="20530" count="6" respawnTime="3sec" /> <!-- Young Red Keltir -->
+		<npc id="20534" count="8" respawnTime="3sec" /> <!-- Red Keltir -->
+		<npc id="20537" count="6" respawnTime="3sec" /> <!-- Elder Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -145,7 +559,7 @@
 				<node x="40604" y="39184" />
 			</territory>
 		</territories>
-		<npc id="20534" count="2" respawnTime="20sec" /> <!-- Red Keltir -->
+		<npc id="20534" count="6" respawnTime="3sec" /> <!-- Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -156,9 +570,9 @@
 				<node x="41292" y="43608" />
 			</territory>
 		</territories>
-		<npc id="20530" count="2" respawnTime="20sec" /> <!-- Young Red Keltir -->
-		<npc id="20534" count="3" respawnTime="20sec" /> <!-- Red Keltir -->
-		<npc id="20537" count="2" respawnTime="20sec" /> <!-- Elder Red Keltir -->
+		<npc id="20530" count="6" respawnTime="3sec" /> <!-- Young Red Keltir -->
+		<npc id="20534" count="8" respawnTime="3sec" /> <!-- Red Keltir -->
+		<npc id="20537" count="6" respawnTime="3sec" /> <!-- Elder Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -169,7 +583,7 @@
 				<node x="41664" y="42104" />
 			</territory>
 		</territories>
-		<npc id="20534" count="2" respawnTime="20sec" /> <!-- Red Keltir -->
+		<npc id="20534" count="6" respawnTime="3sec" /> <!-- Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -181,9 +595,9 @@
 				<node x="41440" y="43564" />
 			</territory>
 		</territories>
-		<npc id="20530" count="2" respawnTime="20sec" /> <!-- Young Red Keltir -->
-		<npc id="20534" count="3" respawnTime="20sec" /> <!-- Red Keltir -->
-		<npc id="20537" count="3" respawnTime="20sec" /> <!-- Elder Red Keltir -->
+		<npc id="20530" count="6" respawnTime="3sec" /> <!-- Young Red Keltir -->
+		<npc id="20534" count="8" respawnTime="3sec" /> <!-- Red Keltir -->
+		<npc id="20537" count="8" respawnTime="3sec" /> <!-- Elder Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -194,7 +608,7 @@
 				<node x="43372" y="43260" />
 			</territory>
 		</territories>
-		<npc id="20534" count="3" respawnTime="20sec" /> <!-- Red Keltir -->
+		<npc id="20534" count="4" respawnTime="3sec" /> <!-- Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -205,8 +619,8 @@
 				<node x="38480" y="42760" />
 			</territory>
 		</territories>
-		<npc id="20525" count="4" respawnTime="20sec" /> <!-- Gray Wolf -->
-		<npc id="20537" count="2" respawnTime="20sec" /> <!-- Elder Red Keltir -->
+		<npc id="20525" count="12" respawnTime="3sec" /> <!-- Gray Wolf -->
+		<npc id="20537" count="6" respawnTime="3sec" /> <!-- Elder Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -217,8 +631,8 @@
 				<node x="38796" y="42568" />
 			</territory>
 		</territories>
-		<npc id="20525" count="1" respawnTime="20sec" /> <!-- Gray Wolf -->
-		<npc id="20537" count="1" respawnTime="20sec" /> <!-- Elder Red Keltir -->
+		<npc id="20525" count="2" respawnTime="3sec" /> <!-- Gray Wolf -->
+		<npc id="20537" count="2" respawnTime="3sec" /> <!-- Elder Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -229,8 +643,8 @@
 				<node x="36608" y="40472" />
 			</territory>
 		</territories>
-		<npc id="20525" count="3" respawnTime="20sec" /> <!-- Gray Wolf -->
-		<npc id="20537" count="5" respawnTime="20sec" /> <!-- Elder Red Keltir -->
+		<npc id="20525" count="8" respawnTime="3sec" /> <!-- Gray Wolf -->
+		<npc id="20537" count="14" respawnTime="3sec" /> <!-- Elder Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -241,8 +655,8 @@
 				<node x="37584" y="39980" />
 			</territory>
 		</territories>
-		<npc id="20525" count="1" respawnTime="20sec" /> <!-- Gray Wolf -->
-		<npc id="20537" count="1" respawnTime="20sec" /> <!-- Elder Red Keltir -->
+		<npc id="20525" count="2" respawnTime="3sec" /> <!-- Gray Wolf -->
+		<npc id="20537" count="2" respawnTime="3sec" /> <!-- Elder Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -253,8 +667,8 @@
 				<node x="36840" y="36020" />
 			</territory>
 		</territories>
-		<npc id="20525" count="5" respawnTime="20sec" /> <!-- Gray Wolf -->
-		<npc id="20537" count="3" respawnTime="20sec" /> <!-- Elder Red Keltir -->
+		<npc id="20525" count="14" respawnTime="3sec" /> <!-- Gray Wolf -->
+		<npc id="20537" count="8" respawnTime="3sec" /> <!-- Elder Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -265,8 +679,8 @@
 				<node x="38876" y="36504" />
 			</territory>
 		</territories>
-		<npc id="20525" count="1" respawnTime="20sec" /> <!-- Gray Wolf -->
-		<npc id="20537" count="1" respawnTime="20sec" /> <!-- Elder Red Keltir -->
+		<npc id="20525" count="2" respawnTime="3sec" /> <!-- Gray Wolf -->
+		<npc id="20537" count="2" respawnTime="3sec" /> <!-- Elder Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -276,8 +690,8 @@
 				<node x="42084" y="36468" />
 			</territory>
 		</territories>
-		<npc id="20525" count="4" respawnTime="20sec" /> <!-- Gray Wolf -->
-		<npc id="20537" count="3" respawnTime="20sec" /> <!-- Elder Red Keltir -->
+		<npc id="20525" count="12" respawnTime="3sec" /> <!-- Gray Wolf -->
+		<npc id="20537" count="8" respawnTime="3sec" /> <!-- Elder Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -288,8 +702,8 @@
 				<node x="43600" y="35012" />
 			</territory>
 		</territories>
-		<npc id="20525" count="5" respawnTime="20sec" /> <!-- Gray Wolf -->
-		<npc id="20537" count="3" respawnTime="20sec" /> <!-- Elder Red Keltir -->
+		<npc id="20525" count="14" respawnTime="3sec" /> <!-- Gray Wolf -->
+		<npc id="20537" count="8" respawnTime="3sec" /> <!-- Elder Red Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -300,9 +714,9 @@
 				<node x="53404" y="47940" />
 			</territory>
 		</territories>
-		<npc id="20525" count="4" respawnTime="20sec" /> <!-- Gray Wolf -->
-		<npc id="20325" count="4" respawnTime="20sec" /> <!-- Goblin Raider -->
-		<npc id="20468" count="3" respawnTime="20sec" /> <!-- Kaboo Orc -->
+		<npc id="20525" count="12" respawnTime="3sec" /> <!-- Gray Wolf -->
+		<npc id="20325" count="15" respawnTime="3sec" /> <!-- Goblin Raider -->
+		<npc id="20468" count="10" respawnTime="3sec" /> <!-- Kaboo Orc -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -313,9 +727,9 @@
 				<node x="52680" y="45772" />
 			</territory>
 		</territories>
-		<npc id="20525" count="1" respawnTime="20sec" /> <!-- Gray Wolf -->
-		<npc id="20325" count="1" respawnTime="20sec" /> <!-- Goblin Raider -->
-		<npc id="20468" count="1" respawnTime="20sec" /> <!-- Kaboo Orc -->
+		<npc id="20525" count="2" respawnTime="3sec" /> <!-- Gray Wolf -->
+		<npc id="20325" count="3" respawnTime="3sec" /> <!-- Goblin Raider -->
+		<npc id="20468" count="3" respawnTime="3sec" /> <!-- Kaboo Orc -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -326,8 +740,8 @@
 				<node x="50436" y="48324" />
 			</territory>
 		</territories>
-		<npc id="20525" count="4" respawnTime="20sec" /> <!-- Gray Wolf -->
-		<npc id="20325" count="7" respawnTime="20sec" /> <!-- Goblin Raider -->
+		<npc id="20525" count="12" respawnTime="3sec" /> <!-- Gray Wolf -->
+		<npc id="20325" count="25" respawnTime="3sec" /> <!-- Goblin Raider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -338,9 +752,9 @@
 				<node x="52836" y="52764" />
 			</territory>
 		</territories>
-		<npc id="20470" count="3" respawnTime="20sec" /> <!-- Kaboo Orc Grunt -->
-		<npc id="20468" count="4" respawnTime="20sec" /> <!-- Kaboo Orc -->
-		<npc id="20325" count="3" respawnTime="20sec" /> <!-- Goblin Raider -->
+		<npc id="20470" count="10" respawnTime="3sec" /> <!-- Kaboo Orc Soldier -->
+		<npc id="20468" count="15" respawnTime="3sec" /> <!-- Kaboo Orc -->
+		<npc id="20325" count="10" respawnTime="3sec" /> <!-- Goblin Raider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -351,9 +765,9 @@
 				<node x="54104" y="52448" />
 			</territory>
 		</territories>
-		<npc id="20470" count="1" respawnTime="20sec" /> <!-- Kaboo Orc Grunt -->
-		<npc id="20468" count="1" respawnTime="20sec" /> <!-- Kaboo Orc -->
-		<npc id="20325" count="1" respawnTime="20sec" /> <!-- Goblin Raider -->
+		<npc id="20470" count="3" respawnTime="3sec" /> <!-- Kaboo Orc Soldier -->
+		<npc id="20468" count="3" respawnTime="3sec" /> <!-- Kaboo Orc -->
+		<npc id="20325" count="3" respawnTime="3sec" /> <!-- Goblin Raider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -364,9 +778,9 @@
 				<node x="50180" y="52828" />
 			</territory>
 		</territories>
-		<npc id="20470" count="4" respawnTime="20sec" /> <!-- Kaboo Orc Grunt -->
-		<npc id="20468" count="4" respawnTime="20sec" /> <!-- Kaboo Orc -->
-		<npc id="20325" count="4" respawnTime="20sec" /> <!-- Goblin Raider -->
+		<npc id="20470" count="15" respawnTime="3sec" /> <!-- Kaboo Orc Soldier -->
+		<npc id="20468" count="15" respawnTime="3sec" /> <!-- Kaboo Orc -->
+		<npc id="20325" count="15" respawnTime="3sec" /> <!-- Goblin Raider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -378,9 +792,9 @@
 				<node x="50188" y="52924" />
 			</territory>
 		</territories>
-		<npc id="20525" count="5" respawnTime="20sec" /> <!-- Gray Wolf -->
-		<npc id="20468" count="3" respawnTime="20sec" /> <!-- Kaboo Orc -->
-		<npc id="20325" count="4" respawnTime="20sec" /> <!-- Goblin Raider -->
+		<npc id="20525" count="14" respawnTime="3sec" /> <!-- Gray Wolf -->
+		<npc id="20468" count="10" respawnTime="3sec" /> <!-- Kaboo Orc -->
+		<npc id="20325" count="15" respawnTime="3sec" /> <!-- Goblin Raider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -391,8 +805,8 @@
 				<node x="51556" y="56528" />
 			</territory>
 		</territories>
-		<npc id="20468" count="2" respawnTime="20sec" /> <!-- Kaboo Orc -->
-		<npc id="20325" count="2" respawnTime="20sec" /> <!-- Goblin Raider -->
+		<npc id="20468" count="8" respawnTime="3sec" /> <!-- Kaboo Orc -->
+		<npc id="20325" count="8" respawnTime="3sec" /> <!-- Goblin Raider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -403,8 +817,8 @@
 				<node x="48740" y="58608" />
 			</territory>
 		</territories>
-		<npc id="20525" count="3" respawnTime="20sec" /> <!-- Gray Wolf -->
-		<npc id="20325" count="3" respawnTime="20sec" /> <!-- Goblin Raider -->
+		<npc id="20525" count="8" respawnTime="3sec" /> <!-- Gray Wolf -->
+		<npc id="20325" count="10" respawnTime="3sec" /> <!-- Goblin Raider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -415,8 +829,8 @@
 				<node x="48924" y="56188" />
 			</territory>
 		</territories>
-		<npc id="20525" count="1" respawnTime="20sec" /> <!-- Gray Wolf -->
-		<npc id="20325" count="1" respawnTime="20sec" /> <!-- Goblin Raider -->
+		<npc id="20525" count="2" respawnTime="3sec" /> <!-- Gray Wolf -->
+		<npc id="20325" count="3" respawnTime="3sec" /> <!-- Goblin Raider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -429,9 +843,9 @@
 				<node x="48792" y="58660" />
 			</territory>
 		</territories>
-		<npc id="20525" count="3" respawnTime="20sec" /> <!-- Gray Wolf -->
-		<npc id="20325" count="3" respawnTime="20sec" /> <!-- Goblin Raider -->
-		<npc id="20468" count="3" respawnTime="20sec" /> <!-- Kaboo Orc -->
+		<npc id="20525" count="8" respawnTime="3sec" /> <!-- Gray Wolf -->
+		<npc id="20325" count="10" respawnTime="3sec" /> <!-- Goblin Raider -->
+		<npc id="20468" count="10" respawnTime="3sec" /> <!-- Kaboo Orc -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -442,9 +856,9 @@
 				<node x="50888" y="60768" />
 			</territory>
 		</territories>
-		<npc id="20525" count="1" respawnTime="20sec" /> <!-- Gray Wolf -->
-		<npc id="20325" count="1" respawnTime="20sec" /> <!-- Goblin Raider -->
-		<npc id="20468" count="1" respawnTime="20sec" /> <!-- Kaboo Orc -->
+		<npc id="20525" count="2" respawnTime="3sec" /> <!-- Gray Wolf -->
+		<npc id="20325" count="3" respawnTime="3sec" /> <!-- Goblin Raider -->
+		<npc id="20468" count="3" respawnTime="3sec" /> <!-- Kaboo Orc -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -456,9 +870,9 @@
 				<node x="40784" y="63092" />
 			</territory>
 		</territories>
-		<npc id="20336" count="6" respawnTime="15sec" /> <!-- Green Dryad -->
-		<npc id="20469" count="2" respawnTime="15sec" /> <!-- Kaboo Orc Archer -->
-		<npc id="20470" count="8" respawnTime="15sec" /> <!-- Kaboo Orc Grunt -->
+		<npc id="20336" count="16" respawnTime="3sec" /> <!-- Green Dryad -->
+		<npc id="20469" count="6" respawnTime="3sec" /> <!-- Kaboo Orc Archer -->
+		<npc id="20470" count="28" respawnTime="3sec" /> <!-- Kaboo Orc Soldier -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -469,9 +883,9 @@
 				<node x="42356" y="61040" />
 			</territory>
 		</territories>
-		<npc id="20336" count="1" respawnTime="15sec" /> <!-- Green Dryad -->
-		<npc id="20469" count="1" respawnTime="15sec" /> <!-- Kaboo Orc Archer -->
-		<npc id="20470" count="1" respawnTime="15sec" /> <!-- Kaboo Orc Grunt -->
+		<npc id="20336" count="2" respawnTime="3sec" /> <!-- Green Dryad -->
+		<npc id="20469" count="2" respawnTime="3sec" /> <!-- Kaboo Orc Archer -->
+		<npc id="20470" count="3" respawnTime="3sec" /> <!-- Kaboo Orc Soldier -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -483,10 +897,10 @@
 				<node x="38136" y="64216" />
 			</territory>
 		</territories>
-		<npc id="20336" count="3" respawnTime="15sec" /> <!-- Green Dryad -->
-		<npc id="20469" count="2" respawnTime="15sec" /> <!-- Kaboo Orc Archer -->
-		<npc id="20509" count="4" respawnTime="15sec" /> <!-- Spore Fungus -->
-		<npc id="20471" count="3" respawnTime="15sec" /> <!-- Kaboo Orc Fighter -->
+		<npc id="20336" count="8" respawnTime="3sec" /> <!-- Green Dryad -->
+		<npc id="20469" count="6" respawnTime="3sec" /> <!-- Kaboo Orc Archer -->
+		<npc id="20509" count="12" respawnTime="3sec" /> <!-- Spore Fungus -->
+		<npc id="20471" count="8" respawnTime="3sec" /> <!-- Kaboo Orc Warrior -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -497,9 +911,9 @@
 				<node x="32920" y="65292" />
 			</territory>
 		</territories>
-		<npc id="20469" count="3" respawnTime="15sec" /> <!-- Kaboo Orc Archer -->
-		<npc id="20509" count="10" respawnTime="15sec" /> <!-- Spore Fungus -->
-		<npc id="20471" count="8" respawnTime="15sec" /> <!-- Kaboo Orc Fighter -->
+		<npc id="20469" count="8" respawnTime="3sec" /> <!-- Kaboo Orc Archer -->
+		<npc id="20509" count="14" respawnTime="3sec" /> <!-- Spore Fungus -->
+		<npc id="20471" count="11" respawnTime="3sec" /> <!-- Kaboo Orc Warrior -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -510,10 +924,10 @@
 				<node x="40768" y="63004" />
 			</territory>
 		</territories>
-		<npc id="20336" count="3" respawnTime="15sec" /> <!-- Green Dryad -->
-		<npc id="20469" count="2" respawnTime="15sec" /> <!-- Kaboo Orc Archer -->
-		<npc id="20509" count="4" respawnTime="15sec" /> <!-- Spore Fungus -->
-		<npc id="20471" count="3" respawnTime="15sec" /> <!-- Kaboo Orc Fighter -->
+		<npc id="20336" count="8" respawnTime="3sec" /> <!-- Green Dryad -->
+		<npc id="20469" count="6" respawnTime="3sec" /> <!-- Kaboo Orc Archer -->
+		<npc id="20509" count="12" respawnTime="3sec" /> <!-- Spore Fungus -->
+		<npc id="20471" count="8" respawnTime="3sec" /> <!-- Kaboo Orc Warrior -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -524,10 +938,10 @@
 				<node x="36452" y="61704" />
 			</territory>
 		</territories>
-		<npc id="20336" count="4" respawnTime="15sec" /> <!-- Green Dryad -->
-		<npc id="20469" count="2" respawnTime="15sec" /> <!-- Kaboo Orc Archer -->
-		<npc id="20509" count="5" respawnTime="15sec" /> <!-- Spore Fungus -->
-		<npc id="20471" count="5" respawnTime="15sec" /> <!-- Kaboo Orc Fighter -->
+		<npc id="20336" count="12" respawnTime="3sec" /> <!-- Green Dryad -->
+		<npc id="20469" count="6" respawnTime="3sec" /> <!-- Kaboo Orc Archer -->
+		<npc id="20509" count="14" respawnTime="3sec" /> <!-- Spore Fungus -->
+		<npc id="20471" count="14" respawnTime="3sec" /> <!-- Kaboo Orc Warrior -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -539,9 +953,9 @@
 				<node x="38248" y="56852" />
 			</territory>
 		</territories>
-		<npc id="20336" count="7" respawnTime="15sec" /> <!-- Green Dryad -->
-		<npc id="20469" count="3" respawnTime="15sec" /> <!-- Kaboo Orc Archer -->
-		<npc id="20470" count="8" respawnTime="15sec" /> <!-- Kaboo Orc Grunt -->
+		<npc id="20336" count="10" respawnTime="3sec" /> <!-- Green Dryad -->
+		<npc id="20469" count="8" respawnTime="3sec" /> <!-- Kaboo Orc Archer -->
+		<npc id="20470" count="28" respawnTime="3sec" /> <!-- Kaboo Orc Soldier -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -552,8 +966,8 @@
 				<node x="38288" y="56736" />
 			</territory>
 		</territories>
-		<npc id="20525" count="6" respawnTime="15sec" /> <!-- Gray Wolf -->
-		<npc id="20325" count="3" respawnTime="15sec" /> <!-- Goblin Raider -->
+		<npc id="20525" count="12" respawnTime="3sec" /> <!-- Gray Wolf -->
+		<npc id="20325" count="10" respawnTime="3sec" /> <!-- Goblin Raider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -564,10 +978,10 @@
 				<node x="32872" y="56848" />
 			</territory>
 		</territories>
-		<npc id="20470" count="4" respawnTime="15sec" /> <!-- Kaboo Orc Grunt -->
-		<npc id="20469" count="2" respawnTime="15sec" /> <!-- Kaboo Orc Archer -->
-		<npc id="20509" count="6" respawnTime="15sec" /> <!-- Spore Fungus -->
-		<npc id="20471" count="2" respawnTime="15sec" /> <!-- Kaboo Orc Fighter -->
+		<npc id="20470" count="15" respawnTime="3sec" /> <!-- Kaboo Orc Soldier -->
+		<npc id="20469" count="6" respawnTime="3sec" /> <!-- Kaboo Orc Archer -->
+		<npc id="20509" count="16" respawnTime="3sec" /> <!-- Spore Fungus -->
+		<npc id="20471" count="6" respawnTime="3sec" /> <!-- Kaboo Orc Warrior -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -578,9 +992,9 @@
 				<node x="32980" y="52116" />
 			</territory>
 		</territories>
-		<npc id="20470" count="4" respawnTime="15sec" /> <!-- Kaboo Orc Grunt -->
-		<npc id="20509" count="4" respawnTime="15sec" /> <!-- Spore Fungus -->
-		<npc id="20471" count="4" respawnTime="15sec" /> <!-- Kaboo Orc Fighter -->
+		<npc id="20470" count="15" respawnTime="3sec" /> <!-- Kaboo Orc Soldier -->
+		<npc id="20509" count="12" respawnTime="3sec" /> <!-- Spore Fungus -->
+		<npc id="20471" count="12" respawnTime="3sec" /> <!-- Kaboo Orc Warrior -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -590,8 +1004,8 @@
 				<node x="40548" y="52564" />
 			</territory>
 		</territories>
-		<npc id="20525" count="4" respawnTime="15sec" /> <!-- Gray Wolf -->
-		<npc id="20325" count="2" respawnTime="15sec" /> <!-- Goblin Raider -->
+		<npc id="20525" count="12" respawnTime="3sec" /> <!-- Gray Wolf -->
+		<npc id="20325" count="8" respawnTime="3sec" /> <!-- Goblin Raider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -602,9 +1016,9 @@
 				<node x="37036" y="53512" />
 			</territory>
 		</territories>
-		<npc id="20336" count="4" respawnTime="15sec" /> <!-- Green Dryad -->
-		<npc id="20469" count="3" respawnTime="15sec" /> <!-- Kaboo Orc Archer -->
-		<npc id="20470" count="7" respawnTime="15sec" /> <!-- Kaboo Orc Grunt -->
+		<npc id="20336" count="12" respawnTime="3sec" /> <!-- Green Dryad -->
+		<npc id="20469" count="8" respawnTime="3sec" /> <!-- Kaboo Orc Archer -->
+		<npc id="20470" count="25" respawnTime="3sec" /> <!-- Kaboo Orc Soldier -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -615,10 +1029,10 @@
 				<node x="36164" y="48924" />
 			</territory>
 		</territories>
-		<npc id="20336" count="3" respawnTime="15sec" /> <!-- Green Dryad -->
-		<npc id="20469" count="3" respawnTime="15sec" /> <!-- Kaboo Orc Archer -->
-		<npc id="20509" count="5" respawnTime="15sec" /> <!-- Spore Fungus -->
-		<npc id="20471" count="2" respawnTime="15sec" /> <!-- Kaboo Orc Fighter -->
+		<npc id="20336" count="8" respawnTime="3sec" /> <!-- Green Dryad -->
+		<npc id="20469" count="8" respawnTime="3sec" /> <!-- Kaboo Orc Archer -->
+		<npc id="20509" count="14" respawnTime="3sec" /> <!-- Spore Fungus -->
+		<npc id="20471" count="6" respawnTime="3sec" /> <!-- Kaboo Orc Warrior -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -629,9 +1043,9 @@
 				<node x="32908" y="49628" />
 			</territory>
 		</territories>
-		<npc id="20469" count="3" respawnTime="15sec" /> <!-- Kaboo Orc Archer -->
-		<npc id="20509" count="6" respawnTime="15sec" /> <!-- Spore Fungus -->
-		<npc id="20471" count="5" respawnTime="15sec" /> <!-- Kaboo Orc Fighter -->
+		<npc id="20469" count="8" respawnTime="3sec" /> <!-- Kaboo Orc Archer -->
+		<npc id="20509" count="16" respawnTime="3sec" /> <!-- Spore Fungus -->
+		<npc id="20471" count="14" respawnTime="3sec" /> <!-- Kaboo Orc Warrior -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -643,7 +1057,7 @@
 				<node x="36240" y="46164" />
 			</territory>
 		</territories>
-		<npc id="20471" count="2" respawnTime="15sec" /> <!-- Kaboo Orc Fighter -->
+		<npc id="20471" count="6" respawnTime="3sec" /> <!-- Kaboo Orc Warrior -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -655,9 +1069,9 @@
 				<node x="29284" y="49260" />
 			</territory>
 		</territories>
-		<npc id="20473" count="4" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Lieutenant -->
-		<npc id="20509" count="5" respawnTime="15sec" /> <!-- Spore Fungus -->
-		<npc id="20471" count="4" respawnTime="15sec" /> <!-- Kaboo Orc Fighter -->
+		<npc id="20473" count="12" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Lieutenant -->
+		<npc id="20509" count="14" respawnTime="3sec" /> <!-- Spore Fungus -->
+		<npc id="20471" count="12" respawnTime="3sec" /> <!-- Kaboo Orc Warrior -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -670,9 +1084,9 @@
 				<node x="22228" y="49220" />
 			</territory>
 		</territories>
-		<npc id="20473" count="6" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Lieutenant -->
-		<npc id="20013" count="4" respawnTime="15sec" /> <!-- Dryad -->
-		<npc id="20472" count="4" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Leader -->
+		<npc id="20473" count="16" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Lieutenant -->
+		<npc id="20013" count="12" respawnTime="3sec" /> <!-- Dryad -->
+		<npc id="20472" count="12" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Captain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -683,8 +1097,8 @@
 				<node x="24172" y="51904" />
 			</territory>
 		</territories>
-		<npc id="20013" count="1" respawnTime="15sec" /> <!-- Dryad -->
-		<npc id="20472" count="2" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Leader -->
+		<npc id="20013" count="2" respawnTime="3sec" /> <!-- Dryad -->
+		<npc id="20472" count="6" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Captain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -696,9 +1110,9 @@
 				<node x="19580" y="45916" />
 			</territory>
 		</territories>
-		<npc id="20473" count="5" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Lieutenant -->
-		<npc id="20013" count="4" respawnTime="15sec" /> <!-- Dryad -->
-		<npc id="20472" count="5" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Leader -->
+		<npc id="20473" count="14" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Lieutenant -->
+		<npc id="20013" count="12" respawnTime="3sec" /> <!-- Dryad -->
+		<npc id="20472" count="14" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Captain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -709,8 +1123,8 @@
 				<node x="21628" y="46656" />
 			</territory>
 		</territories>
-		<npc id="20013" count="1" respawnTime="15sec" /> <!-- Dryad -->
-		<npc id="20472" count="2" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Leader -->
+		<npc id="20013" count="2" respawnTime="3sec" /> <!-- Dryad -->
+		<npc id="20472" count="6" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Captain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -722,9 +1136,9 @@
 				<node x="22128" y="42740" />
 			</territory>
 		</territories>
-		<npc id="20473" count="3" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Lieutenant -->
-		<npc id="20509" count="4" respawnTime="15sec" /> <!-- Spore Fungus -->
-		<npc id="20471" count="4" respawnTime="15sec" /> <!-- Kaboo Orc Fighter -->
+		<npc id="20473" count="8" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Lieutenant -->
+		<npc id="20509" count="12" respawnTime="3sec" /> <!-- Spore Fungus -->
+		<npc id="20471" count="12" respawnTime="3sec" /> <!-- Kaboo Orc Warrior -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -736,9 +1150,9 @@
 				<node x="23524" y="41876" />
 			</territory>
 		</territories>
-		<npc id="20473" count="2" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Lieutenant -->
-		<npc id="20509" count="2" respawnTime="15sec" /> <!-- Spore Fungus -->
-		<npc id="20472" count="2" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Leader -->
+		<npc id="20473" count="6" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Lieutenant -->
+		<npc id="20509" count="6" respawnTime="3sec" /> <!-- Spore Fungus -->
+		<npc id="20472" count="6" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Captain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -750,9 +1164,9 @@
 				<node x="21532" y="37788" />
 			</territory>
 		</territories>
-		<npc id="20469" count="3" respawnTime="15sec" /> <!-- Kaboo Orc Archer -->
-		<npc id="20509" count="4" respawnTime="15sec" /> <!-- Spore Fungus -->
-		<npc id="20471" count="5" respawnTime="15sec" /> <!-- Kaboo Orc Fighter -->
+		<npc id="20469" count="8" respawnTime="3sec" /> <!-- Kaboo Orc Archer -->
+		<npc id="20509" count="12" respawnTime="3sec" /> <!-- Spore Fungus -->
+		<npc id="20471" count="14" respawnTime="3sec" /> <!-- Kaboo Orc Warrior -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -763,8 +1177,8 @@
 				<node x="22864" y="38776" />
 			</territory>
 		</territories>
-		<npc id="20509" count="2" respawnTime="15sec" /> <!-- Spore Fungus -->
-		<npc id="20471" count="2" respawnTime="15sec" /> <!-- Kaboo Orc Fighter -->
+		<npc id="20509" count="6" respawnTime="3sec" /> <!-- Spore Fungus -->
+		<npc id="20471" count="6" respawnTime="3sec" /> <!-- Kaboo Orc Warrior -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -776,9 +1190,9 @@
 				<node x="17224" y="41256" />
 			</territory>
 		</territories>
-		<npc id="20473" count="4" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Lieutenant -->
-		<npc id="20509" count="4" respawnTime="15sec" /> <!-- Spore Fungus -->
-		<npc id="20472" count="4" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Leader -->
+		<npc id="20473" count="12" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Lieutenant -->
+		<npc id="20509" count="12" respawnTime="3sec" /> <!-- Spore Fungus -->
+		<npc id="20472" count="12" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Captain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -789,9 +1203,9 @@
 				<node x="19984" y="40536" />
 			</territory>
 		</territories>
-		<npc id="20473" count="1" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Lieutenant -->
-		<npc id="20509" count="1" respawnTime="15sec" /> <!-- Spore Fungus -->
-		<npc id="20471" count="1" respawnTime="15sec" /> <!-- Kaboo Orc Fighter -->
+		<npc id="20473" count="2" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Lieutenant -->
+		<npc id="20509" count="2" respawnTime="3sec" /> <!-- Spore Fungus -->
+		<npc id="20471" count="2" respawnTime="3sec" /> <!-- Kaboo Orc Warrior -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -802,10 +1216,10 @@
 				<node x="19560" y="45904" />
 			</territory>
 		</territories>
-		<npc id="20473" count="2" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Lieutenant -->
-		<npc id="20013" count="2" respawnTime="15sec" /> <!-- Dryad -->
-		<npc id="20472" count="3" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Leader -->
-		<npc id="20509" count="3" respawnTime="15sec" /> <!-- Spore Fungus -->
+		<npc id="20473" count="6" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Lieutenant -->
+		<npc id="20013" count="6" respawnTime="3sec" /> <!-- Dryad -->
+		<npc id="20472" count="8" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Captain -->
+		<npc id="20509" count="8" respawnTime="3sec" /> <!-- Spore Fungus -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -816,8 +1230,8 @@
 				<node x="19040" y="44252" />
 			</territory>
 		</territories>
-		<npc id="20473" count="1" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Lieutenant -->
-		<npc id="20013" count="2" respawnTime="15sec" /> <!-- Dryad -->
+		<npc id="20473" count="2" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Lieutenant -->
+		<npc id="20013" count="6" respawnTime="3sec" /> <!-- Dryad -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -830,9 +1244,9 @@
 				<node x="21168" y="49744" />
 			</territory>
 		</territories>
-		<npc id="20019" count="4" respawnTime="15sec" /> <!-- Dryad Elder -->
-		<npc id="20013" count="3" respawnTime="15sec" /> <!-- Dryad -->
-		<npc id="20472" count="6" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Leader -->
+		<npc id="20019" count="12" respawnTime="3sec" /> <!-- Dryad Elder -->
+		<npc id="20013" count="8" respawnTime="3sec" /> <!-- Dryad -->
+		<npc id="20472" count="16" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Captain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -843,8 +1257,8 @@
 				<node x="16056" y="46308" />
 			</territory>
 		</territories>
-		<npc id="20013" count="1" respawnTime="15sec" /> <!-- Dryad -->
-		<npc id="20472" count="1" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Leader -->
+		<npc id="20013" count="2" respawnTime="3sec" /> <!-- Dryad -->
+		<npc id="20472" count="2" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Captain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -855,9 +1269,9 @@
 				<node x="15188" y="50072" />
 			</territory>
 		</territories>
-		<npc id="20019" count="3" respawnTime="15sec" /> <!-- Dryad Elder -->
-		<npc id="20013" count="3" respawnTime="15sec" /> <!-- Dryad -->
-		<npc id="20472" count="4" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Leader -->
+		<npc id="20019" count="8" respawnTime="3sec" /> <!-- Dryad Elder -->
+		<npc id="20013" count="8" respawnTime="3sec" /> <!-- Dryad -->
+		<npc id="20472" count="12" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Captain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -870,9 +1284,9 @@
 				<node x="13200" y="51224" />
 			</territory>
 		</territories>
-		<npc id="20019" count="4" respawnTime="15sec" /> <!-- Dryad Elder -->
-		<npc id="20013" count="4" respawnTime="15sec" /> <!-- Dryad -->
-		<npc id="20472" count="6" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Leader -->
+		<npc id="20019" count="12" respawnTime="3sec" /> <!-- Dryad Elder -->
+		<npc id="20013" count="12" respawnTime="3sec" /> <!-- Dryad -->
+		<npc id="20472" count="16" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Captain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -883,8 +1297,8 @@
 				<node x="15304" y="53352" />
 			</territory>
 		</territories>
-		<npc id="20019" count="1" respawnTime="15sec" /> <!-- Dryad Elder -->
-		<npc id="20460" count="2" respawnTime="15sec" /> <!-- Crimson Spider -->
+		<npc id="20019" count="2" respawnTime="3sec" /> <!-- Dryad Elder -->
+		<npc id="20460" count="8" respawnTime="3sec" /> <!-- Crimson Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -896,9 +1310,9 @@
 				<node x="8452" y="58332" />
 			</territory>
 		</territories>
-		<npc id="20019" count="4" respawnTime="15sec" /> <!-- Dryad Elder -->
-		<npc id="20460" count="4" respawnTime="15sec" /> <!-- Crimson Spider -->
-		<npc id="20308" count="5" respawnTime="15sec" /> <!-- Hook Spider -->
+		<npc id="20019" count="12" respawnTime="3sec" /> <!-- Dryad Elder -->
+		<npc id="20460" count="15" respawnTime="3sec" /> <!-- Crimson Spider -->
+		<npc id="20308" count="18" respawnTime="3sec" /> <!-- Hook Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -909,8 +1323,8 @@
 				<node x="10868" y="56616" />
 			</territory>
 		</territories>
-		<npc id="20019" count="1" respawnTime="15sec" /> <!-- Dryad Elder -->
-		<npc id="20460" count="1" respawnTime="15sec" /> <!-- Crimson Spider -->
+		<npc id="20019" count="2" respawnTime="3sec" /> <!-- Dryad Elder -->
+		<npc id="20460" count="3" respawnTime="3sec" /> <!-- Crimson Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -921,9 +1335,9 @@
 				<node x="6224" y="63080" />
 			</territory>
 		</territories>
-		<npc id="20036" count="4" respawnTime="15sec" /> <!-- Lirein -->
-		<npc id="20466" count="4" respawnTime="15sec" /> <!-- Pincer Spider -->
-		<npc id="20308" count="5" respawnTime="15sec" /> <!-- Hook Spider -->
+		<npc id="20036" count="12" respawnTime="3sec" /> <!-- Lirein -->
+		<npc id="20466" count="15" respawnTime="3sec" /> <!-- Pincer Spider -->
+		<npc id="20308" count="18" respawnTime="3sec" /> <!-- Hook Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -934,9 +1348,9 @@
 				<node x="6108" y="61564" />
 			</territory>
 		</territories>
-		<npc id="20036" count="1" respawnTime="15sec" /> <!-- Lirein -->
-		<npc id="20466" count="1" respawnTime="15sec" /> <!-- Pincer Spider -->
-		<npc id="20308" count="1" respawnTime="15sec" /> <!-- Hook Spider -->
+		<npc id="20036" count="2" respawnTime="3sec" /> <!-- Lirein -->
+		<npc id="20466" count="3" respawnTime="3sec" /> <!-- Pincer Spider -->
+		<npc id="20308" count="3" respawnTime="3sec" /> <!-- Hook Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -948,9 +1362,9 @@
 				<node x="708" y="65312" />
 			</territory>
 		</territories>
-		<npc id="20036" count="4" respawnTime="15sec" /> <!-- Lirein -->
-		<npc id="20466" count="7" respawnTime="15sec" /> <!-- Pincer Spider -->
-		<npc id="20044" count="3" respawnTime="15sec" /> <!-- Lirein Elder -->
+		<npc id="20036" count="12" respawnTime="3sec" /> <!-- Lirein -->
+		<npc id="20466" count="25" respawnTime="3sec" /> <!-- Pincer Spider -->
+		<npc id="20044" count="8" respawnTime="3sec" /> <!-- Lirein Elder -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -961,8 +1375,8 @@
 				<node x="1720" y="62940" />
 			</territory>
 		</territories>
-		<npc id="20466" count="1" respawnTime="15sec" /> <!-- Pincer Spider -->
-		<npc id="20044" count="1" respawnTime="15sec" /> <!-- Lirein Elder -->
+		<npc id="20466" count="3" respawnTime="3sec" /> <!-- Pincer Spider -->
+		<npc id="20044" count="2" respawnTime="3sec" /> <!-- Lirein Elder -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -975,9 +1389,9 @@
 				<node x="3428" y="52980" />
 			</territory>
 		</territories>
-		<npc id="20036" count="5" respawnTime="15sec" /> <!-- Lirein -->
-		<npc id="20466" count="3" respawnTime="15sec" /> <!-- Pincer Spider -->
-		<npc id="20308" count="3" respawnTime="15sec" /> <!-- Hook Spider -->
+		<npc id="20036" count="14" respawnTime="3sec" /> <!-- Lirein -->
+		<npc id="20466" count="10" respawnTime="3sec" /> <!-- Pincer Spider -->
+		<npc id="20308" count="10" respawnTime="3sec" /> <!-- Hook Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -989,8 +1403,8 @@
 				<node x="2916" y="55960" />
 			</territory>
 		</territories>
-		<npc id="20036" count="1" respawnTime="15sec" /> <!-- Lirein -->
-		<npc id="20466" count="1" respawnTime="15sec" /> <!-- Pincer Spider -->
+		<npc id="20036" count="2" respawnTime="3sec" /> <!-- Lirein -->
+		<npc id="20466" count="3" respawnTime="3sec" /> <!-- Pincer Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1001,9 +1415,9 @@
 				<node x="3424" y="52924" />
 			</territory>
 		</territories>
-		<npc id="20019" count="5" respawnTime="15sec" /> <!-- Dryad Elder -->
-		<npc id="20460" count="2" respawnTime="15sec" /> <!-- Crimson Spider -->
-		<npc id="20308" count="3" respawnTime="15sec" /> <!-- Hook Spider -->
+		<npc id="20019" count="14" respawnTime="3sec" /> <!-- Dryad Elder -->
+		<npc id="20460" count="8" respawnTime="3sec" /> <!-- Crimson Spider -->
+		<npc id="20308" count="10" respawnTime="3sec" /> <!-- Hook Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1014,8 +1428,8 @@
 				<node x="6924" y="53820" />
 			</territory>
 		</territories>
-		<npc id="20019" count="1" respawnTime="15sec" /> <!-- Dryad Elder -->
-		<npc id="20460" count="1" respawnTime="15sec" /> <!-- Crimson Spider -->
+		<npc id="20019" count="2" respawnTime="3sec" /> <!-- Dryad Elder -->
+		<npc id="20460" count="3" respawnTime="3sec" /> <!-- Crimson Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1026,9 +1440,9 @@
 				<node x="6492" y="49696" />
 			</territory>
 		</territories>
-		<npc id="20019" count="4" respawnTime="15sec" /> <!-- Dryad Elder -->
-		<npc id="20013" count="3" respawnTime="15sec" /> <!-- Dryad -->
-		<npc id="20460" count="5" respawnTime="15sec" /> <!-- Crimson Spider -->
+		<npc id="20019" count="12" respawnTime="3sec" /> <!-- Dryad Elder -->
+		<npc id="20013" count="8" respawnTime="3sec" /> <!-- Dryad -->
+		<npc id="20460" count="18" respawnTime="3sec" /> <!-- Crimson Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1039,7 +1453,7 @@
 				<node x="8980" y="50620" />
 			</territory>
 		</territories>
-		<npc id="20019" count="1" respawnTime="15sec" /> <!-- Dryad Elder -->
+		<npc id="20019" count="2" respawnTime="3sec" /> <!-- Dryad Elder -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1051,9 +1465,9 @@
 				<node x="10640" y="45128" />
 			</territory>
 		</territories>
-		<npc id="20019" count="3" respawnTime="15sec" /> <!-- Dryad Elder -->
-		<npc id="20013" count="2" respawnTime="15sec" /> <!-- Dryad -->
-		<npc id="20472" count="4" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Leader -->
+		<npc id="20019" count="8" respawnTime="3sec" /> <!-- Dryad Elder -->
+		<npc id="20013" count="6" respawnTime="3sec" /> <!-- Dryad -->
+		<npc id="20472" count="12" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Captain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1064,8 +1478,8 @@
 				<node x="25144" y="65264" />
 			</territory>
 		</territories>
-		<npc id="20473" count="6" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Lieutenant -->
-		<npc id="20472" count="5" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Leader -->
+		<npc id="20473" count="16" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Lieutenant -->
+		<npc id="20472" count="14" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Captain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1076,7 +1490,7 @@
 				<node x="26724" y="64908" />
 			</territory>
 		</territories>
-		<npc id="20509" count="3" respawnTime="15sec" /> <!-- Spore Fungus -->
+		<npc id="20509" count="8" respawnTime="3sec" /> <!-- Spore Fungus -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1087,9 +1501,9 @@
 				<node x="21428" y="58564" />
 			</territory>
 		</territories>
-		<npc id="20019" count="4" respawnTime="15sec" /> <!-- Dryad Elder -->
-		<npc id="20013" count="3" respawnTime="15sec" /> <!-- Dryad -->
-		<npc id="20472" count="6" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Leader -->
+		<npc id="20019" count="12" respawnTime="3sec" /> <!-- Dryad Elder -->
+		<npc id="20013" count="8" respawnTime="3sec" /> <!-- Dryad -->
+		<npc id="20472" count="16" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Captain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1100,8 +1514,8 @@
 				<node x="24956" y="60272" />
 			</territory>
 		</territories>
-		<npc id="20013" count="1" respawnTime="15sec" /> <!-- Dryad -->
-		<npc id="20472" count="1" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Leader -->
+		<npc id="20013" count="2" respawnTime="3sec" /> <!-- Dryad -->
+		<npc id="20472" count="2" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Captain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1113,10 +1527,10 @@
 				<node x="12616" y="58324" />
 			</territory>
 		</territories>
-		<npc id="20019" count="4" respawnTime="15sec" /> <!-- Dryad Elder -->
-		<npc id="20013" count="3" respawnTime="15sec" /> <!-- Dryad -->
-		<npc id="20472" count="4" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Leader -->
-		<npc id="20460" count="2" respawnTime="15sec" /> <!-- Crimson Spider -->
+		<npc id="20019" count="12" respawnTime="3sec" /> <!-- Dryad Elder -->
+		<npc id="20013" count="8" respawnTime="3sec" /> <!-- Dryad -->
+		<npc id="20472" count="12" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Captain -->
+		<npc id="20460" count="8" respawnTime="3sec" /> <!-- Crimson Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1127,7 +1541,7 @@
 				<node x="16180" y="56244" />
 			</territory>
 		</territories>
-		<npc id="20460" count="3" respawnTime="15sec" /> <!-- Crimson Spider -->
+		<npc id="20460" count="10" respawnTime="3sec" /> <!-- Crimson Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1138,9 +1552,9 @@
 				<node x="11192" y="60712" />
 			</territory>
 		</territories>
-		<npc id="20019" count="3" respawnTime="15sec" /> <!-- Dryad Elder -->
-		<npc id="20460" count="2" respawnTime="15sec" /> <!-- Crimson Spider -->
-		<npc id="20308" count="2" respawnTime="15sec" /> <!-- Hook Spider -->
+		<npc id="20019" count="8" respawnTime="3sec" /> <!-- Dryad Elder -->
+		<npc id="20460" count="8" respawnTime="3sec" /> <!-- Crimson Spider -->
+		<npc id="20308" count="8" respawnTime="3sec" /> <!-- Hook Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1152,9 +1566,9 @@
 				<node x="5868" y="65212" />
 			</territory>
 		</territories>
-		<npc id="20036" count="5" respawnTime="15sec" /> <!-- Lirein -->
-		<npc id="20466" count="3" respawnTime="15sec" /> <!-- Pincer Spider -->
-		<npc id="20308" count="4" respawnTime="15sec" /> <!-- Hook Spider -->
+		<npc id="20036" count="14" respawnTime="3sec" /> <!-- Lirein -->
+		<npc id="20466" count="10" respawnTime="3sec" /> <!-- Pincer Spider -->
+		<npc id="20308" count="15" respawnTime="3sec" /> <!-- Hook Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1166,8 +1580,8 @@
 				<node x="8876" y="63800" />
 			</territory>
 		</territories>
-		<npc id="20466" count="2" respawnTime="15sec" /> <!-- Pincer Spider -->
-		<npc id="20308" count="1" respawnTime="15sec" /> <!-- Hook Spider -->
+		<npc id="20466" count="8" respawnTime="3sec" /> <!-- Pincer Spider -->
+		<npc id="20308" count="3" respawnTime="3sec" /> <!-- Hook Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1178,9 +1592,9 @@
 				<node x="30040" y="65284" />
 			</territory>
 		</territories>
-		<npc id="20473" count="5" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Lieutenant -->
-		<npc id="20509" count="4" respawnTime="15sec" /> <!-- Spore Fungus -->
-		<npc id="20471" count="4" respawnTime="15sec" /> <!-- Kaboo Orc Fighter -->
+		<npc id="20473" count="14" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Lieutenant -->
+		<npc id="20509" count="12" respawnTime="3sec" /> <!-- Spore Fungus -->
+		<npc id="20471" count="12" respawnTime="3sec" /> <!-- Kaboo Orc Warrior -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1191,8 +1605,8 @@
 				<node x="30360" y="63228" />
 			</territory>
 		</territories>
-		<npc id="20473" count="1" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Lieutenant -->
-		<npc id="20471" count="1" respawnTime="15sec" /> <!-- Kaboo Orc Fighter -->
+		<npc id="20473" count="2" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Lieutenant -->
+		<npc id="20471" count="2" respawnTime="3sec" /> <!-- Kaboo Orc Warrior -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1204,8 +1618,8 @@
 				<node x="24856" y="55652" />
 			</territory>
 		</territories>
-		<npc id="20473" count="7" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Lieutenant -->
-		<npc id="20471" count="6" respawnTime="15sec" /> <!-- Kaboo Orc Fighter -->
+		<npc id="20473" count="10" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Lieutenant -->
+		<npc id="20471" count="16" respawnTime="3sec" /> <!-- Kaboo Orc Warrior -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1216,7 +1630,7 @@
 				<node x="28316" y="59252" />
 			</territory>
 		</territories>
-		<npc id="20013" count="3" respawnTime="15sec" /> <!-- Dryad -->
+		<npc id="20013" count="8" respawnTime="3sec" /> <!-- Dryad -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1227,7 +1641,7 @@
 				<node x="26708" y="55092" />
 			</territory>
 		</territories>
-		<npc id="20472" count="3" respawnTime="15sec" /> <!-- Kaboo Orc Fighter Leader -->
+		<npc id="20472" count="8" respawnTime="3sec" /> <!-- Kaboo Orc Warrior Captain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1238,7 +1652,7 @@
 				<node x="31324" y="57548" />
 			</territory>
 		</territories>
-		<npc id="20509" count="3" respawnTime="15sec" /> <!-- Spore Fungus -->
+		<npc id="20509" count="8" respawnTime="3sec" /> <!-- Spore Fungus -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1249,9 +1663,9 @@
 				<node x="7800" y="67508" />
 			</territory>
 		</territories>
-		<npc id="20036" count="2" respawnTime="15sec" /> <!-- Lirein -->
-		<npc id="20466" count="3" respawnTime="15sec" /> <!-- Pincer Spider -->
-		<npc id="20308" count="2" respawnTime="15sec" /> <!-- Hook Spider -->
+		<npc id="20036" count="6" respawnTime="3sec" /> <!-- Lirein -->
+		<npc id="20466" count="10" respawnTime="3sec" /> <!-- Pincer Spider -->
+		<npc id="20308" count="8" respawnTime="3sec" /> <!-- Hook Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1262,9 +1676,9 @@
 				<node x="208" y="69640" />
 			</territory>
 		</territories>
-		<npc id="20036" count="3" respawnTime="15sec" /> <!-- Lirein -->
-		<npc id="20466" count="5" respawnTime="15sec" /> <!-- Pincer Spider -->
-		<npc id="20044" count="4" respawnTime="15sec" /> <!-- Lirein Elder -->
+		<npc id="20036" count="8" respawnTime="3sec" /> <!-- Lirein -->
+		<npc id="20466" count="18" respawnTime="3sec" /> <!-- Pincer Spider -->
+		<npc id="20044" count="12" respawnTime="3sec" /> <!-- Lirein Elder -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1275,9 +1689,9 @@
 				<node x="5728" y="74060" />
 			</territory>
 		</territories>
-		<npc id="20036" count="5" respawnTime="15sec" /> <!-- Lirein -->
-		<npc id="20466" count="4" respawnTime="15sec" /> <!-- Pincer Spider -->
-		<npc id="20308" count="2" respawnTime="15sec" /> <!-- Hook Spider -->
+		<npc id="20036" count="14" respawnTime="3sec" /> <!-- Lirein -->
+		<npc id="20466" count="15" respawnTime="3sec" /> <!-- Pincer Spider -->
+		<npc id="20308" count="8" respawnTime="3sec" /> <!-- Hook Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1288,9 +1702,9 @@
 				<node x="264" y="74820" />
 			</territory>
 		</territories>
-		<npc id="20036" count="3" respawnTime="15sec" /> <!-- Lirein -->
-		<npc id="20466" count="4" respawnTime="15sec" /> <!-- Pincer Spider -->
-		<npc id="20044" count="3" respawnTime="15sec" /> <!-- Lirein Elder -->
+		<npc id="20036" count="8" respawnTime="3sec" /> <!-- Lirein -->
+		<npc id="20466" count="15" respawnTime="3sec" /> <!-- Pincer Spider -->
+		<npc id="20044" count="8" respawnTime="3sec" /> <!-- Lirein Elder -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1301,9 +1715,9 @@
 				<node x="4052" y="75508" />
 			</territory>
 		</territories>
-		<npc id="20036" count="2" respawnTime="15sec" /> <!-- Lirein -->
-		<npc id="20466" count="2" respawnTime="15sec" /> <!-- Pincer Spider -->
-		<npc id="20308" count="2" respawnTime="15sec" /> <!-- Hook Spider -->
+		<npc id="20036" count="6" respawnTime="3sec" /> <!-- Lirein -->
+		<npc id="20466" count="8" respawnTime="3sec" /> <!-- Pincer Spider -->
+		<npc id="20308" count="8" respawnTime="3sec" /> <!-- Hook Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1314,8 +1728,8 @@
 				<node x="276" y="77908" />
 			</territory>
 		</territories>
-		<npc id="20036" count="5" respawnTime="15sec" /> <!-- Lirein -->
-		<npc id="20044" count="6" respawnTime="15sec" /> <!-- Lirein Elder -->
+		<npc id="20036" count="14" respawnTime="3sec" /> <!-- Lirein -->
+		<npc id="20044" count="16" respawnTime="3sec" /> <!-- Lirein Elder -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1326,12 +1740,12 @@
 				<node x="3704" y="78528" />
 			</territory>
 		</territories>
-		<npc id="20044" count="3" respawnTime="15sec" /> <!-- Lirein Elder -->
-		<npc id="20466" count="3" respawnTime="15sec" /> <!-- Pincer Spider -->
+		<npc id="20044" count="8" respawnTime="3sec" /> <!-- Lirein Elder -->
+		<npc id="20466" count="10" respawnTime="3sec" /> <!-- Pincer Spider -->
 	</spawn>
 	<spawn>
 		<territories>
-			<territory name="oren04_2020_08" minZ="-3664" maxZ="-3364">
+			<territory name="oren04_2020_08" minZ="-3664" maxZ="-3164">
 				<node x="3736" y="78528" />
 				<node x="5336" y="78796" />
 				<node x="7104" y="84200" />
@@ -1339,8 +1753,8 @@
 				<node x="3216" y="81580" />
 			</territory>
 		</territories>
-		<npc id="20044" count="7" respawnTime="15sec" /> <!-- Lirein Elder -->
-		<npc id="20466" count="8" respawnTime="15sec" /> <!-- Pincer Spider -->
+		<npc id="20044" count="10" respawnTime="3sec" /> <!-- Lirein Elder -->
+		<npc id="20466" count="28" respawnTime="3sec" /> <!-- Pincer Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1351,7 +1765,7 @@
 				<node x="4232" y="83340" />
 			</territory>
 		</territories>
-		<npc id="20044" count="1" respawnTime="15sec" /> <!-- Lirein Elder -->
-		<npc id="20466" count="1" respawnTime="15sec" /> <!-- Pincer Spider -->
+		<npc id="20044" count="2" respawnTime="3sec" /> <!-- Lirein Elder -->
+		<npc id="20466" count="3" respawnTime="3sec" /> <!-- Pincer Spider -->
 	</spawn>
 </list>

@@ -79,16 +79,9 @@ pub(crate) fn cast_hall_buff(
     if on_reuse {
         return BuffCastOutcome::OnReuse;
     }
-    // Trigger-cast (animation + effects), then charge the NPC's MP and arm its
-    // reuse — Java `npc.doCast` does both as part of the cast.
-    crate::game_loop::npc::support_magic::cast_from_npc(
-        world,
-        npc_oid,
-        player_oid,
-        (skill_id, skill_lvl),
-    );
-    crate::game_loop::helpers::spend_mp(world, npc_oid, cost);
-    crate::game_loop::skills::cast::set_skill_reuse(world, npc_oid, &skill);
+    // `castSkill(npc, player, skill)`: `npc.setTarget(player); npc.doCast(skill)`
+    // — a real cast with its cast time, MP cost and reuse.
+    crate::game_loop::npc::cast::cast_checked(world, npc_oid, player_oid, &skill);
     BuffCastOutcome::Cast
 }
 
@@ -212,6 +205,42 @@ pub(crate) fn remove_function(world: &mut World, hall_id: i32, func_id: i32) -> 
     removed
 }
 
+/// `new AgitDecoInfo(clanHall)` for `hall_id`, or `None` for an unknown hall.
+pub(crate) fn deco_info(world: &World, hall_id: i32) -> Option<Vec<u8>> {
+    let grade = world.clan_halls.get(&hall_id)?.grade;
+    Some(crate::network::server_packets::agit_deco_info(
+        hall_id,
+        grade,
+        |type_name| {
+            world
+                .data
+                .residence_functions
+                .id_of_type(type_name)
+                .map_or(0, |func_id| function_level(world, hall_id, func_id))
+        },
+    ))
+}
+
+/// `ClanHallManager.updateVisualEffects`: `AgitDecoInfo` to every player the
+/// manager NPC's regions can see.
+pub(crate) fn update_visual_effects(world: &World, hall_id: i32, npc_oid: i32) {
+    let Some(pkt) = deco_info(world, hall_id) else {
+        return;
+    };
+    for player in crate::game_loop::helpers::visible_players_in_range(world, npc_oid, i32::MAX) {
+        crate::game_loop::helpers::send_to_player(world, player, pkt.clone());
+    }
+}
+
+/// `ResidenceFunction.onFunctionExpiration` when `reactivate` fails: the
+/// function goes, and the owning clan's online members get `AgitDecoInfo`.
+fn expire_function(world: &mut World, hall_id: i32, func_id: i32, owner_id: i32) {
+    remove_function(world, hall_id, func_id);
+    if let Some(pkt) = deco_info(world, hall_id) {
+        crate::game_loop::clans::broadcast_to_clan(world, owner_id, &pkt);
+    }
+}
+
 /// Arm the function's expiry check at its `expiration` (immediately if past).
 pub(crate) fn arm_function_expiry(world: &mut World, hall_id: i32, func_id: i32) {
     let now = commons::util::now_millis();
@@ -245,20 +274,20 @@ pub(crate) fn handle_function_expiry(world: &mut World, hall_id: i32, func_id: i
     else {
         return;
     };
+    let owner_id = world
+        .clan_halls
+        .get(&hall_id)
+        .map(|h| h.owner_id)
+        .unwrap_or(0);
     let Some(tpl) = world
         .data
         .residence_functions
         .level(func_id, level)
         .copied()
     else {
-        remove_function(world, hall_id, func_id);
+        expire_function(world, hall_id, func_id, owner_id);
         return;
     };
-    let owner_id = world
-        .clan_halls
-        .get(&hall_id)
-        .map(|h| h.owner_id)
-        .unwrap_or(0);
     let can_pay = owner_id != 0
         && world
             .clans
@@ -266,7 +295,7 @@ pub(crate) fn handle_function_expiry(world: &mut World, hall_id: i32, func_id: i
             .is_some_and(|c| c.warehouse.0.count_of(ADENA_ID) >= tpl.cost_count);
 
     if !can_pay {
-        remove_function(world, hall_id, func_id);
+        expire_function(world, hall_id, func_id, owner_id);
         return;
     }
     if let Some(clan) = world.clans.get_mut(&owner_id) {

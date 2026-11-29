@@ -1,32 +1,38 @@
 /*
- * This file is part of the L2J Mobius project.
+ * Copyright (c) 2013 L2jMobius
  * 
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
  * 
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
- * General Public License for more details.
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
  * 
- * You should have received a copy of the GNU General Public License
- * along with this program. If not, see <http://www.gnu.org/licenses/>.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+ * IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 package handlers;
 
 import org.l2jmobius.gameserver.handler.SkillConditionHandler;
 
-import handlers.skillconditionhandlers.*;
+import handlers.skill.conditions.*;
 
 /**
- * @author NosBit
+ * @author NosBit, Mobius
  */
 public class SkillConditionMasterHandler
 {
 	public static void main(String[] args)
 	{
+		SkillConditionHandler.getInstance().registerHandler("AssassinationPoints", AssassinationPointsSkillCondition::new);
+		SkillConditionHandler.getInstance().registerHandler("BeastPoints", BeastPointsSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("BuildAdvanceBase", BuildAdvanceBaseSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("BuildCamp", BuildCampSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CanAddMaxEntranceInzone", CanAddMaxEntranceInzoneSkillCondition::new);
@@ -41,16 +47,21 @@ public class SkillConditionMasterHandler
 		SkillConditionHandler.getInstance().registerHandler("CanSummonMulti", CanSummonMultiSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CanSummonPet", CanSummonPetSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CanSummonSiegeGolem", CanSummonSiegeGolemSkillCondition::new);
+		SkillConditionHandler.getInstance().registerHandler("CanTakeFort", CanTakeFortSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CanTransform", CanTransformSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CanTransformInDominion", CanTransformInDominionSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CanUntransform", CanUntransformSkillCondition::new);
+		SkillConditionHandler.getInstance().registerHandler("CanUseHuntingTimeIncreaseItem", CanUseHuntingTimeIncreaseItemSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CanUseInBattlefield", CanUseInBattlefieldSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CanUseInDragonLair", CanUseInDragonLairSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CanUseSwoopCannon", CanUseSwoopCannonSkillCondition::new);
+		SkillConditionHandler.getInstance().registerHandler("HasVitalityPoints", HasVitalityPointsSkillCondition::new);
+		SkillConditionHandler.getInstance().registerHandler("LightPoints", LightPointsSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CanUseVitalityIncreaseItem", CanUseVitalityIncreaseItemSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CheckLevel", CheckLevelSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CheckSex", CheckSexSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("ConsumeBody", ConsumeBodySkillCondition::new);
+		SkillConditionHandler.getInstance().registerHandler("DeathPoints", DeathPointsSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("EnergySaved", EnergySavedSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("EquipArmor", EquipArmorSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("EquippedCloakEnchant", EquippedCloakEnchantSkillCondition::new);
@@ -93,6 +104,7 @@ public class SkillConditionMasterHandler
 		SkillConditionHandler.getInstance().registerHandler("OpFishingCast", OpFishingCastSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("OpFishingPumping", OpFishingPumpingSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("OpFishingReeling", OpFishingReelingSkillCondition::new);
+		SkillConditionHandler.getInstance().registerHandler("OpHasRecallCreature", OpHasRecallCreatureSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("OpHaveSummon", OpHaveSummonSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("OpHaveSummonedNpc", OpHaveSummonedNpcSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("OpHome", OpHomeSkillCondition::new);
@@ -148,5 +160,6 @@ public class SkillConditionMasterHandler
 		SkillConditionHandler.getInstance().registerHandler("TargetMyPledge", TargetMyPledgeSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("TargetNotAffectedBySkill", TargetNotAffectedBySkillSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("TargetRace", TargetRaceSkillCondition::new);
+		SkillConditionHandler.getInstance().registerHandler("WolfPoints", WolfPointsSkillCondition::new);
 	}
 }

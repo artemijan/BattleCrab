@@ -38,7 +38,7 @@ pub(super) fn parse_file(
     stats_out: &mut HashMap<i32, ItemStats>,
     armor_out: &mut HashMap<i32, ArmorType>,
     weapon_out: &mut HashMap<i32, WeaponType>,
-    weapon_shots_out: &mut HashMap<i32, (i32, i32)>,
+    weapon_shots_out: &mut HashMap<i32, (i32, i32, i32, i32)>,
     icons_out: &mut HashMap<i32, String>,
 ) {
     let Ok(content) = std::fs::read_to_string(path) else {
@@ -47,15 +47,18 @@ pub(super) fn parse_file(
 
     let mut cur_id: Option<i32> = None;
     let mut cur_name = String::new();
+    let mut cur_additional_name = String::new();
     let mut cur_kind = ItemKind::Etc;
     let mut attrs: HashMap<String, String> = HashMap::new();
     let mut in_capsules = false;
     let mut cur_capsules: Vec<CapsuledItem> = Vec::new();
     let mut in_skills = false;
     let mut cur_item_skills: Vec<(i32, i32)> = Vec::new();
+    let mut cur_typed_skills: Vec<super::kinds::ItemSkill> = Vec::new();
     let mut in_stats = false;
     let mut cur_stat_type: Option<String> = None;
     let mut cur_stats = ItemStats::default();
+    let mut cur_attributes = crate::model::inventory::Elementals::default();
     let mut cur_conditions: Vec<ItemCondition> = Vec::new();
     let mut conds = CondBuilder::default();
 
@@ -64,6 +67,7 @@ pub(super) fn parse_file(
             Event::Start(e) if e.name().as_ref() == "item" => {
                 cur_id = attr_i32(&e, "id");
                 cur_name = attr_str(&e, "name").unwrap_or_default();
+                cur_additional_name = attr_str(&e, "additionalName").unwrap_or_default();
                 cur_kind = match attr_str(&e, "type").as_deref() {
                     Some("Weapon") => ItemKind::Weapon,
                     Some("Armor") => ItemKind::Armor,
@@ -72,8 +76,10 @@ pub(super) fn parse_file(
                 attrs.clear();
                 cur_capsules.clear();
                 cur_item_skills.clear();
+                cur_typed_skills.clear();
                 cur_conditions.clear();
                 cur_stats = ItemStats::default();
+                cur_attributes.clear();
             }
             Event::Start(e) if e.name().as_ref() == "stats" => {
                 in_stats = true;
@@ -96,6 +102,9 @@ pub(super) fn parse_file(
                         "sDef" => cur_stats.shield_def = Some(val as i32),
                         "rShld" => cur_stats.shield_rate = Some(val as i32),
                         _ => {
+                            if let Some(el) = attribute_from_xml(ty) {
+                                cur_attributes.set(el, val as i32);
+                            }
                             if let Some(stat) = stat_from_xml(ty) {
                                 cur_stats.bonuses.push((stat, val));
                             }
@@ -129,6 +138,8 @@ pub(super) fn parse_file(
                         min,
                         max,
                         chance: (chance * 1000.0) as i32,
+                        min_enchant: attr_i32(&e, "minEnchant").unwrap_or(0),
+                        max_enchant: attr_i32(&e, "maxEnchant").unwrap_or(0),
                     });
                 }
             }
@@ -140,20 +151,30 @@ pub(super) fn parse_file(
             }
             Event::Empty(e) if in_skills && e.name().as_ref() == "skill" => {
                 if let (Some(id), Some(level)) = (attr_i32(&e, "id"), attr_i32(&e, "level")) {
-                    cur_item_skills.push((id, level));
+                    match super::kinds::ItemSkillType::from_name(attr_str(&e, "type").as_deref()) {
+                        None => cur_item_skills.push((id, level)),
+                        Some(kind) => cur_typed_skills.push(super::kinds::ItemSkill {
+                            skill_id: id,
+                            level,
+                            kind,
+                            chance: attr_i32(&e, "type_chance").unwrap_or(100),
+                            value: attr_i32(&e, "type_value").unwrap_or(0),
+                        }),
+                    }
                 }
             }
-            // `<cond msgId="113" addName="1"><and><player …/></and></cond>` —
-            // Java `DocumentItem`'s `cond` arm. The block's message lives on
-            // the `<cond>` element; the tree is assembled by [`CondBuilder`].
-            Event::Start(e) if e.name().as_ref() == "cond" => {
+            // `<conditions msgId="113" addName="1"><and><player …/></and>
+            // </conditions>` — Java `DocumentItem`'s `conditions` arm
+            // (Interlude's `<cond>`). The block's message lives on the
+            // `<conditions>` element; the tree is assembled by [`CondBuilder`].
+            Event::Start(e) if e.name().as_ref() == "conditions" => {
                 conds.begin(item_cond::message_from(
                     attr_str(&e, "msg"),
                     attr_str(&e, "msgId").as_deref(),
                     attr_str(&e, "addName").as_deref(),
                 ));
             }
-            Event::End(e) if e.name().as_ref() == "cond" => {
+            Event::End(e) if e.name().as_ref() == "conditions" => {
                 if let Some(condition) = conds.finish() {
                     cur_conditions.push(condition);
                 }
@@ -180,22 +201,27 @@ pub(super) fn parse_file(
             }
             Event::End(e) if e.name().as_ref() == "item" => {
                 if let Some(item_id) = cur_id.take() {
-                    out.insert(
+                    let mut template = make_template(
                         item_id,
-                        make_template(
-                            item_id,
-                            std::mem::take(&mut cur_name),
-                            cur_kind,
-                            &attrs,
-                            std::mem::take(&mut cur_capsules),
-                            std::mem::take(&mut cur_item_skills),
-                            std::mem::take(&mut cur_conditions),
-                        ),
+                        std::mem::take(&mut cur_name),
+                        cur_kind,
+                        &attrs,
+                        std::mem::take(&mut cur_capsules),
+                        std::mem::take(&mut cur_item_skills),
+                        std::mem::take(&mut cur_conditions),
                     );
+                    template.additional_name = std::mem::take(&mut cur_additional_name);
+                    template.typed_skills = std::mem::take(&mut cur_typed_skills);
+                    template.attributes = cur_attributes;
+                    out.insert(item_id, template);
                     let stats = std::mem::take(&mut cur_stats);
+                    // A shield may carry nothing but its block rate and defence
+                    // (the Young Knight's Shield has no other stat).
                     if !stats.bonuses.is_empty()
                         || stats.atk_range.is_some()
                         || stats.random_damage.is_some()
+                        || stats.shield_def.is_some()
+                        || stats.shield_rate.is_some()
                     {
                         stats_out.insert(item_id, stats);
                     }
@@ -207,6 +233,14 @@ pub(super) fn parse_file(
                     if let Some(wt) = attrs.get("weapon_type").map(|s| WeaponType::from_name(s))
                         && wt != WeaponType::None
                     {
+                        // `Weapon`'s constructor: a ranged weapon with no
+                        // `reuse_delay` gets 1500.
+                        if wt.is_ranged()
+                            && let Some(t) = out.get_mut(&item_id)
+                            && t.reuse_delay == 0
+                        {
+                            t.reuse_delay = 1500;
+                        }
                         weapon_out.insert(item_id, wt);
                     }
                     // `Weapon._soulShotCount`/`_spiritShotCount` — only weapons
@@ -219,8 +253,18 @@ pub(super) fn parse_file(
                         .get("spiritshots")
                         .and_then(|v| v.parse().ok())
                         .unwrap_or(0);
-                    if ss != 0 || sps != 0 {
-                        weapon_shots_out.insert(item_id, (ss, sps));
+                    // `reduced_soulshot="chance,count"`: Java takes it only
+                    // when the split gives exactly two parts.
+                    let reduced: Vec<i32> = attrs
+                        .get("reduced_soulshot")
+                        .map(|v| v.split(',').filter_map(|p| p.trim().parse().ok()).collect())
+                        .unwrap_or_default();
+                    let (reduced_chance, reduced_count) = match reduced[..] {
+                        [chance, count] => (chance, count),
+                        _ => (0, 0),
+                    };
+                    if ss != 0 || sps != 0 || reduced_count != 0 {
+                        weapon_shots_out.insert(item_id, (ss, sps, reduced_chance, reduced_count));
                     }
                     if let Some(icon) = attrs.get("icon") {
                         icons_out.insert(item_id, icon.clone());
@@ -287,12 +331,19 @@ fn make_template(
 
     let handler = match attrs.get("handler").map(|s| s.as_str()) {
         Some("ExtractableItems") => ItemHandler::ExtractableItems,
-        Some("ItemSkills") | Some("ItemSkillsTemplate") => ItemHandler::ItemSkills,
+        Some("ItemSkills") => ItemHandler::ItemSkills,
+        Some("ItemSkillsTemplate") => ItemHandler::ItemSkillsTemplate,
         Some("Seed") => ItemHandler::Seed,
         Some("SoulShots") => ItemHandler::SoulShots,
         Some("SpiritShot") => ItemHandler::SpiritShot,
         Some("BlessedSpiritShot") => ItemHandler::BlessedSpiritShot,
+        Some("BlessedSoulShots") => ItemHandler::BlessedSoulShots,
+        Some("Calculator") => ItemHandler::Calculator,
+        Some("NicknameColor") => ItemHandler::NicknameColor,
+        Some("ChallengePointsCoupon") => ItemHandler::ChallengePointsCoupon,
         Some("EnchantScrolls") => ItemHandler::EnchantScrolls,
+        Some("BlessingScrolls") => ItemHandler::BlessingScrolls,
+        Some("Appearance") => ItemHandler::Appearance,
         Some("Recipes") => ItemHandler::Recipes,
         Some("BeastSoulShot") => ItemHandler::BeastSoulShot,
         Some("BeastSpiritShot") => ItemHandler::BeastSpiritShot,
@@ -301,20 +352,32 @@ fn make_template(
         Some("Book") => ItemHandler::Book,
         Some("RollingDice") => ItemHandler::RollingDice,
         Some("PetFood") => ItemHandler::PetFood,
+        Some("ClassChangeCoupon") => ItemHandler::ClassChangeCoupon,
+        Some("AddSpiritExp") => ItemHandler::AddSpiritExp,
+        Some("RelicSummonCoupon") => ItemHandler::RelicSummonCoupon,
+        Some("BlackCoupon") => ItemHandler::BlackCoupon,
         Some("MercTicket") => ItemHandler::MercTicket,
-        // `Elixir extends ItemSkills` and adds one guard — "not a pet" — which
-        // the port gets for free: an etc-item use always arrives from a player's
-        // own inventory. So it collapses onto `ItemSkills`, the same way
-        // `ItemSkillsTemplate` does above.
-        Some("Elixir") => ItemHandler::ItemSkills,
+        Some("Elixir") => ItemHandler::Elixir,
+        Some("Bypass") => ItemHandler::Bypass,
+        Some("LimitedSayha") => ItemHandler::LimitedSayha,
+        Some("Maps") => ItemHandler::Maps,
         _ => ItemHandler::None,
     };
 
     ItemTemplate {
+        additional_name: String::new(),
+        attributes: Default::default(),
         item_id,
         name,
         kind,
         crystal_type: CrystalType::from_name(attrs.get("crystal_type").map(|s| s.as_str())),
+        // `Boolean.parseBoolean`: case-insensitive "true", anything else false.
+        blessed: attrs
+            .get("blessed")
+            .is_some_and(|v| v.eq_ignore_ascii_case("true")),
+        immortality_weapon: attrs
+            .get("is_immortality_weapon")
+            .is_some_and(|v| v.eq_ignore_ascii_case("true")),
         attack_radius: damage_range_part(attrs.get("damage_range"), 2, 40),
         attack_angle: damage_range_part(attrs.get("damage_range"), 3, 0),
         mp_consume: attrs
@@ -358,19 +421,21 @@ fn make_template(
                 .get("is_destroyable")
                 .map(|v| v == "true")
                 .unwrap_or(true),
-            // Java: quest items are never depositable (barring the
-            // `CustomDepositableQuestItems` config, which this dist leaves off).
-            depositable: !is_quest_item
-                && attrs
-                    .get("is_depositable")
-                    .map(|v| v == "true")
-                    .unwrap_or(true),
+            // Java's `is_depositable` as written; a quest item is refused by
+            // the warehouse's `isAvailable` (type2 quest) instead.
+            depositable: attrs
+                .get("is_depositable")
+                .map(|v| v == "true")
+                .unwrap_or(true),
         },
         time: attrs.get("time").and_then(|v| v.parse().ok()).unwrap_or(-1),
         duration: attrs
             .get("duration")
             .and_then(|v| v.parse().ok())
             .unwrap_or(-1),
+        allow_self_resurrection: attrs
+            .get("allow_self_resurrection")
+            .is_some_and(|v| v == "true"),
         price: attrs.get("price").and_then(|v| v.parse().ok()).unwrap_or(0),
         handler,
         capsuled_items,
@@ -383,6 +448,20 @@ fn make_template(
             .and_then(|v| v.parse().ok())
             .unwrap_or(0),
         item_skills,
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: attrs
+            .get("equip_reuse_delay")
+            .and_then(|v| v.parse::<i32>().ok())
+            .unwrap_or(0)
+            .wrapping_mul(1000),
+        reuse_delay: attrs
+            .get("reuse_delay")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0),
+        shared_reuse_group: attrs
+            .get("shared_reuse_group")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0),
         etc_item_type: EtcItemType::from_name(attrs.get("etcitem_type").map(|s| s.as_str())),
         enchant_enabled: attrs
             .get("enchant_enabled")
@@ -392,11 +471,16 @@ fn make_template(
             .get("enchant_limit")
             .and_then(|v| v.parse().ok())
             .unwrap_or(0),
+        gear_score: attrs
+            .get("gearScore")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0),
         is_magic_weapon: kind == ItemKind::Weapon
             && attrs
                 .get("is_magic_weapon")
                 .map(|v| v == "true")
                 .unwrap_or(false),
+        is_appearanceable: attrs.get("isAppearanceable").is_some_and(|v| v == "true"),
         immediate_effect: attrs
             .get("immediate_effect")
             .map(|v| v == "true")
@@ -420,7 +504,30 @@ fn make_template(
             .get("change_weaponId")
             .and_then(|v| v.parse().ok())
             .unwrap_or(0),
+        ensoul_normal_slots: attrs
+            .get("ensoulNormalSlots")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0),
+        ensoul_special_slots: attrs
+            .get("ensoulSpecialSlots")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0),
     }
+}
+
+/// `addFunctionTemplate`'s attribute stats: the element of a `*Power` or
+/// `*Res` stat.
+fn attribute_from_xml(name: &str) -> Option<crate::model::stats::Element> {
+    use crate::model::stats::Element;
+    Some(match name {
+        "firePower" | "fireRes" => Element::Fire,
+        "waterPower" | "waterRes" => Element::Water,
+        "windPower" | "windRes" => Element::Wind,
+        "earthPower" | "earthRes" => Element::Earth,
+        "holyPower" | "holyRes" => Element::Holy,
+        "darkPower" | "darkRes" => Element::Dark,
+        _ => return None,
+    })
 }
 
 /// Map an item `<stat type="..">` name to the engine [`Stat`] it feeds.
@@ -436,7 +543,7 @@ fn stat_from_xml(name: &str) -> Option<Stat> {
         "mDef" => Stat::MagicalDefence,
         "pAtkSpd" => Stat::PhysicalAttackSpeed,
         "mAtkSpd" => Stat::MagicAttackSpeed,
-        "rCrit" => Stat::CriticalRate,
+        "critRate" => Stat::CriticalRate,
         "mCritRate" => Stat::MagicCriticalRate,
         "accCombat" => Stat::AccuracyCombat,
         "accMagic" => Stat::AccuracyMagic,

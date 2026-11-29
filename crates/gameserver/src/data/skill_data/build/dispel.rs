@@ -91,7 +91,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // 342 (BUFF, rate 25, max 5), Cleanse 1409/Purification
         // Field 1425 (DEBUFF, rate 100, max 10). `slot` defaults
         // to BUFF (Java's `DispelSlotType` default) when absent.
-        "DispelByCategory" => {
+        "DispelByCategory" | "StealAbnormal" => {
             let slot = match value_at(params, "slot", level) {
                 Some("DEBUFF") => skill::effects::DispelSlot::Debuff,
                 Some("ALL") => skill::effects::DispelSlot::All,
@@ -99,9 +99,59 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             };
             let rate = cx.int_param("rate", 0);
             let max = cx.int_param("max", 0);
-            vec![skill::effects::SkillEffect::DispelByCategory { slot, rate, max }]
+            vec![if xml_name == "StealAbnormal" {
+                skill::effects::SkillEffect::StealAbnormal { slot, rate, max }
+            } else {
+                skill::effects::SkillEffect::DispelByCategory { slot, rate, max }
+            }]
         }
         "DispelAll" => vec![skill::effects::SkillEffect::DispelAll],
+        // `skillId` is a required `getInt`, so a missing one fails the
+        // effect. `rate` defaults to 100.
+        "DispelBySkillId" => {
+            match value_at(params, "skillId", level).and_then(|v| v.parse().ok()) {
+                Some(skill_id) => vec![skill::effects::SkillEffect::DispelBySkillId {
+                    skill_id,
+                    rate: cx.int_param("rate", 100),
+                }],
+                None => Vec::new(),
+            }
+        }
+        "ReuseSkillById" => vec![skill::effects::SkillEffect::ReuseSkillById {
+            skill_id: cx.int_param("skillId", 0),
+            amount: cx.int_param("amount", 0),
+        }],
+        // Java's handler only has `onStart`/`onExit`, and `applyEffects`
+        // starts continuous effects only for a continuous or toggle
+        // `operateType`. Its one carrier, 47657 Blade Assault, is A1 with no
+        // `abnormalTime`, so the modifier is never added and
+        // `calcEffectAbnormalTime` always reads zero. Handled as the no-op
+        // it is.
+        "AbnormalTimeChangeBySkillId" => Vec::new(),
+        // Any `mode` but `DIFF`/`DEBUFF` throws in the constructor, which
+        // drops the effect (Rainbow Dispersion's and Dreams Come True's `PER`).
+        "AbnormalTimeChange" => {
+            let debuff = match super::super::value_at(params, "mode", level).unwrap_or("DEBUFF") {
+                "DIFF" => false,
+                "DEBUFF" => true,
+                _ => return Some(Vec::new()),
+            };
+            vec![skill::effects::SkillEffect::AbnormalTimeChange {
+                slots: super::super::value_at(params, "slot", level)
+                    .unwrap_or("")
+                    .split(';')
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .collect(),
+                time: cx.int_param("time", -1),
+                debuff,
+            }]
+        }
+        // `DuelistFury` starts only as a continuous effect, and its carriers
+        // (47493 Flame Grip, 47497 Frost Grip) are A1 skills that list it in
+        // `<selfEffects>`: Java makes self effects continuous only for A3 or
+        // a toggle, so it never starts.
+        "DuelistFury" => Vec::new(),
         _ => return None,
     })
 }

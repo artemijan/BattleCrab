@@ -31,7 +31,7 @@ use tracing::info;
 
 use crate::model::skill::Skill;
 use crate::model::skill::condition::{CompanionKind, ResidenceType, SkillCondition};
-use crate::model::skill::effects::RestorationGroup;
+use crate::model::skill::effects::{RestorationGroup, SkillEffect};
 use crate::model::skill::target::OperateType;
 use crate::model::stats::Stat;
 
@@ -67,9 +67,12 @@ pub fn stat_for_effect_name(name: &str) -> Option<Stat> {
 }
 
 pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
-    ("PAtk", Stat::PhysicalAttack),
+    // Salvation's `PhysicalAttack`/`MagicalAttack` are the P.Atk/M.Atk stat
+    // effects (Interlude's `PAtk`/`MAtk`); the damage handlers that used to
+    // carry these names are now `PhysicalDamage`/`MagicalDamage`.
+    ("PhysicalAttack", Stat::PhysicalAttack),
     ("PhysicalDefence", Stat::PhysicalDefence),
-    ("MAtk", Stat::MagicalAttack),
+    ("MagicalAttack", Stat::MagicalAttack),
     ("MagicalDefence", Stat::MagicalDefence),
     ("PhysicalAttackSpeed", Stat::PhysicalAttackSpeed),
     ("MagicalAttackSpeed", Stat::MagicAttackSpeed),
@@ -121,10 +124,9 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
     // registry wiring is all it needs.
     ("ManaCharge", Stat::ManaCharge),
     // Anti Magic (146), M. Def. (147): `ResistDDMagic` →
-    // `Stat.MAGIC_SUCCESS_RES`. An `AbstractStatPercentEffect`, so it is always
-    // `PER` and the generic registry wiring (which honours the effect's own
-    // `<mode>`, `PER` here) is all it needs.
-    ("ResistDDMagic", Stat::MagicSuccessRes),
+    // `Stat.MAGIC_SUCCESS_RES` (Interlude's `ResistDDMagic`). One of the
+    // [`PERCENT_EFFECTS`], so always `PER`.
+    ("MagicalSuccessResistance", Stat::MagicSuccessRes),
     // `PhysicalAbnormalResist` / `MagicalAbnormalResist` — both plain
     // `AbstractStatAddEffect`s over `Stat.ABNORMAL_RESIST_{PHYSICAL,MAGICAL}`,
     // which `Formulas.getAbnormalResist` subtracts from a mesmerizing debuff's
@@ -149,6 +151,24 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
     // deliberately no consumer, because Java has none either.
     ("CubicMastery", Stat::MaxCubic),
     ("LimitHp", Stat::MaxRecoverableHp),
+    ("LimitMp", Stat::MaxRecoverableMp),
+    (
+        "AddMaxPhysicalCriticalRate",
+        Stat::AddMaxPhysicalCriticalRate,
+    ),
+    ("FeedModify", Stat::FeedModify),
+    ("IgnoreReduceDamage", Stat::IgnoreReduceDamage),
+    ("WorldChatPoints", Stat::WorldChatPoints),
+    // `AbstractStatPercentEffect`s (see [`PERCENT_EFFECTS`]).
+    ("BonusDropRate", Stat::BonusDropRate),
+    ("MultiHitSkillDefence", Stat::MultiHitSkillDefence),
+    ("BonusDropAdena", Stat::BonusDropAdena),
+    ("BonusDropRateLCoin", Stat::BonusDropRateLcoin),
+    ("FishingExpSpBonus", Stat::FishingExpSpBonus),
+    ("ImmobileDamageBonus", Stat::ImmobileDamageBonus),
+    ("ImmobileDamageResist", Stat::ImmobileDamageResist),
+    ("RearDamage", Stat::RearDamageRate),
+    ("RealDamageResist", Stat::RealDamageResist),
     // The PvP/PvE balance family — every one an `AbstractStatPercentEffect`,
     // all consumed by `formulas::progression::calculate_pvp_pve_bonus`.
     (
@@ -193,6 +213,19 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
         "PveRaidMagicalSkillDefenceBonus",
         Stat::PveRaidMagicalSkillDefence,
     ),
+    (
+        "PveRaidPhysicalAttackDamageBonus",
+        Stat::PveRaidPhysicalAttackDamage,
+    ),
+    (
+        "PveRaidPhysicalSkillDamageBonus",
+        Stat::PveRaidPhysicalSkillDamage,
+    ),
+    (
+        "PveRaidMagicalSkillDamageBonus",
+        Stat::PveRaidMagicalSkillDamage,
+    ),
+    ("ShotsBonus", Stat::ShotsBonus),
     ("LimitCp", Stat::MaxRecoverableCp),
     ("AreaDamage", Stat::DamageZoneVuln),
     ("TransferDamageToSummon", Stat::TransferDamageSummonPercent),
@@ -200,16 +233,14 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
     ("HateAttack", Stat::HateAttack),
     ("PhysicalSkillPower", Stat::PhysicalSkillPower),
     ("MagicalSkillPower", Stat::MagicalSkillPower),
-    (
-        "PhysicalSkillCriticalDamage",
-        Stat::PhysicalSkillCriticalDamage,
-    ),
-    (
-        "DefencePhysicalSkillCriticalDamage",
-        Stat::DefencePhysicalSkillCriticalDamage,
-    ),
+    // `SkillPowerAdd` — an `AbstractStatAddEffect` over `SKILL_POWER_ADD`.
+    ("SkillPowerAdd", Stat::SkillPowerAdd),
+    ("PhysicalSkillCriticalRate", Stat::CriticalRateSkill),
     ("Breath", Stat::Breath),
     ("VitalityPointsRate", Stat::VitalityConsumeRate),
+    // `VitalityExpRate` also counts the skill into `VITALITY_SKILLS` and sends
+    // `ExUserBoostStat`; neither is ported, only the multiplier.
+    ("VitalityExpRate", Stat::VitalityExpRate),
     // Acrobatics (173), the one learnable source: `SafeFallHeight` →
     // `Stat.FALL`, a plain single-stat `AbstractStatEffect` consumed by
     // `game_loop::space::falling`'s `calc_fall_dam`. It reduces fall *damage*, not
@@ -218,9 +249,109 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
     // `WeightLimit` (Weight Limit 150, Quiver of Holding 418, Super Haste 7029)
     // and `WeightPenalty` (Decrease Weight 1257, Master's Blessing 7049).
     ("WeightLimit", Stat::WeightLimit),
+    // `AbstractStatAddEffect`s: crafting (`game_loop::commerce::crafting`) and
+    // the dye slots (`game_loop::character::henna`).
+    ("CraftRate", Stat::CraftRate),
+    ("CraftingCritical", Stat::CraftingCritical),
+    ("NewHennaSlot", Stat::HennaSlotsAvailable),
     ("WeightPenalty", Stat::WeightPenalty),
     ("PhysicalAbnormalResist", Stat::AbnormalResistPhysical),
     ("MagicalAbnormalResist", Stat::AbnormalResistMagical),
+    // `GetDamageLimit` — an `AbstractStatAddEffect` over `DAMAGE_LIMIT`, read
+    // by `combat::damage::damage_taken`.
+    ("GetDamageLimit", Stat::DamageLimit),
+    // `FocusEnergy` — an `AbstractStatAddEffect` over `MAX_MOMENTUM`.
+    ("FocusEnergy", Stat::MaxMomentum),
+    // Essence's single-stat `AbstractStatPercentEffect`s (listed in
+    // [`PERCENT_EFFECTS`]) and `AbstractStatEffect`s.
+    ("SoulshotResistance", Stat::SoulshotResistance),
+    ("SpiritExpModify", Stat::ElementalSpiritBonusExp),
+    ("SpiritshotResistance", Stat::SpiritshotResistance),
+    ("AreaOfEffectDamageModify", Stat::AreaOfEffectDamageModify),
+    (
+        "WeaponBonusPhysicalAttackMultiplier",
+        Stat::WeaponBonusPhysicalAttackMultiplier,
+    ),
+    (
+        "WeaponBonusMagicalAttackMultiplier",
+        Stat::WeaponBonusMagicAttackMultiplier,
+    ),
+    (
+        "MagicalAttackByPhysicalAttack",
+        Stat::MagicAttackByPhysicalAttack,
+    ),
+    (
+        "MagicCriticalRateByCriticalRate",
+        Stat::MagicCriticalRateByCriticalRate,
+    ),
+    ("ArmorBonusPhysicalDefence", Stat::ArmorBonusPhysicalDefence),
+    ("ArmorBonusMagicalDefence", Stat::ArmorBonusMagicalDefence),
+    (
+        "AddMaxPhysicalSkillCriticalRate",
+        Stat::AddMaxPhysicalSkillCriticalRate,
+    ),
+    ("AddMaxMagicCriticalRate", Stat::AddMaxMagicCriticalRate),
+    ("SpeedLimit", Stat::SpeedLimit),
+    ("FatalBlowRateDefence", Stat::BlowRateDefence),
+    // The next three are `AbstractStatAddEffect`s; none declares a `<mode>`
+    // but `DIFF` on this dist.
+    ("SkillBonusRange", Stat::MagicAttackRange),
+    ("ReflectMagic", Stat::VengeanceSkillMagicDamage),
+    ("DamageShieldResist", Stat::ReflectDamagePercentDefense),
+    ("ResurrectionFeeModifier", Stat::ResurrectionFeeModifier),
+];
+
+/// Java's `AbstractStatPercentEffect` subclasses. Their constructor rejects
+/// any `<mode>` but `PER` and defaults to it, and `pump` is always
+/// `mergeMul(stat, (amount / 100) + 1)` with `amount` defaulting to 1 — so a
+/// registry entry named here is built as `PER` whatever the XML declares.
+/// (Two `PvpMagicalSkillDamageBonus` effects on this dist omit `<mode>`, which
+/// the ordinary path would read as `DIFF`.)
+pub(crate) const PERCENT_EFFECTS: &[&str] = &[
+    "AutoAttackDamageBonus",
+    "BonusDropAmount",
+    "BonusDropAdena",
+    "BonusRaidPoints",
+    "BonusDropRate",
+    "MultiHitSkillDefence",
+    "BonusDropRateLCoin",
+    "BonusSpoilRate",
+    "FishingExpSpBonus",
+    "HateAttack",
+    "ImmobileDamageResist",
+    "ImmobileDamageBonus",
+    "MagicalSuccessResistance",
+    "PveMagicalSkillDefenceBonus",
+    "PveMagicalSkillDamageBonus",
+    "PvePhysicalAttackDefenceBonus",
+    "PvePhysicalSkillDefenceBonus",
+    "PvePhysicalAttackDamageBonus",
+    "PvePhysicalSkillDamageBonus",
+    "PveRaidMagicalSkillDefenceBonus",
+    "PveRaidPhysicalAttackDefenceBonus",
+    "PveRaidMagicalSkillDamageBonus",
+    "PveRaidPhysicalAttackDamageBonus",
+    "PveRaidPhysicalSkillDefenceBonus",
+    "PvpMagicalSkillDefenceBonus",
+    "PveRaidPhysicalSkillDamageBonus",
+    "PvpMagicalSkillDamageBonus",
+    "PvpPhysicalAttackDefenceBonus",
+    "PvpPhysicalSkillDefenceBonus",
+    "PvpPhysicalAttackDamageBonus",
+    "PvpPhysicalSkillDamageBonus",
+    "RearDamage",
+    "RealDamageResist",
+    "SkillMasteryRate",
+    "VitalityPointsRate",
+    "VampiricDefence",
+    "VitalityExpRate",
+    "SoulshotResistance",
+    "SpiritshotResistance",
+    "AreaOfEffectDamageModify",
+    "WeaponBonusPhysicalAttackMultiplier",
+    "WeaponBonusMagicalAttackMultiplier",
+    "MagicalAttackByPhysicalAttack",
+    "MagicCriticalRateByCriticalRate",
 ];
 
 /// One category of "the datapack said something this parser doesn't act on",
@@ -255,8 +386,7 @@ pub struct SkillGaps {
     /// genuinely unported.
     pub effects: GapMap,
     /// Effects declared in an `<*Effects>` block this port does not build at
-    /// all (`startEffects`/`endEffects` — Java's `START`/`END` scopes, which
-    /// hang off lifecycle hooks that don't exist here). Keyed by
+    /// all. Every scope is built today, so this stays empty. Keyed by
     /// `"<block>/<effect name>"`, since the *scope* is the reason it was
     /// dropped, not the name.
     pub effect_scopes: GapMap,
@@ -297,33 +427,33 @@ pub struct SkillGaps {
 /// Adding an entry is therefore a deliberate act with a test behind it, which
 /// is the property the census was built for; what changes is only that the
 /// running server can now tell a decision from an unrecorded gap.
-pub const RECORDED_OUT_OF_SCOPE: &[(i32, &str)] = &[
-    // `StatUp` — the nine "<Town> Territory Benefaction" skills, i.e.
-    // Territory War content, which this chronicle has none of.
-    (848, "StatUp: Gludio Territory Benefaction (Territory War)"),
-    (849, "StatUp: Dion Territory Benefaction (Territory War)"),
-    (850, "StatUp: Giran Territory Benefaction (Territory War)"),
-    (851, "StatUp: Oren Territory Benefaction (Territory War)"),
-    (852, "StatUp: Aden Territory Benefaction (Territory War)"),
-    (
-        853,
-        "StatUp: Innadril Territory Benefaction (Territory War)",
-    ),
-    (854, "StatUp: Goddard Territory Benefaction (Territory War)"),
-    (855, "StatUp: Rune Territory Benefaction (Territory War)"),
-    (
-        856,
-        "StatUp: Schuttgart Territory Benefaction (Territory War)",
-    ),
-    // `OpSweeper` — Sweeper (42), deliberate: Java's cast condition re-runs
-    // the whole per-corpse sweep that `effects::sweep` already does at apply
-    // time, with the right per-corpse messages. Gating the cast on it too
-    // would double every one of them.
-    (42, "OpSweeper: Sweeper — enforced at apply time instead"),
-];
+///
+/// Empty since E13.1d ported its last entry, `OpSweeper` on Sweeper (42): the
+/// Essence target is every Java handler, so a new entry needs a reason Java
+/// itself gives.
+pub const RECORDED_OUT_OF_SCOPE: &[(i32, &str)] = &[];
+
+/// `StatUp`'s `<stat>`: one name or a `,` list, each Java's
+/// `Stat.valueOf("STAT_" + name)`. `None` for a name that would throw, which
+/// fails the effect.
+pub(crate) fn stat_up_stats(names: &str) -> Option<Vec<crate::model::stats::Stat>> {
+    use crate::model::stats::Stat;
+    names
+        .split(',')
+        .map(|n| match n {
+            "STR" => Some(Stat::StatStr),
+            "DEX" => Some(Stat::StatDex),
+            "CON" => Some(Stat::StatCon),
+            "INT" => Some(Stat::StatInt),
+            "WIT" => Some(Stat::StatWit),
+            "MEN" => Some(Stat::StatMen),
+            _ => None,
+        })
+        .collect()
+}
 
 /// The recorded reason skill `id` is out of scope, if it is on
-/// [`RECORDED_OUT_OF_SCOPE`]. A linear scan over ten entries, called once per
+/// [`RECORDED_OUT_OF_SCOPE`]. A linear scan over a short list, called once per
 /// learnable carrier of a reachable gap at boot.
 pub fn recorded_reason(id: i32) -> Option<&'static str> {
     RECORDED_OUT_OF_SCOPE
@@ -382,15 +512,20 @@ pub struct SkillData {
     /// one `Skill` per declared sub-level (routes 1001–1020 / 2001–2020 /
     /// 3001–3020) exactly like this (PLAN_G19_SKILL_ENCHANT.md).
     enchanted: HashMap<(i32, i32, i32), Skill>,
-    /// `EnchantSkillGroupsData`'s route map: which sub-level ranges each
-    /// `(id, level)` can enchant into. Non-empty = `Skill.isEnchantable()`.
-    routes: HashMap<(i32, i32), Vec<(i32, i32)>>,
+    /// `EnchantSkillGroupsData._enchantSkillTrees`: the routes of each
+    /// `(id, level)` — every built sub-level with `subLevel % 1000 == 1`
+    /// (1001, 2001, …), in Java's `HashSet<Integer>` order. Non-empty =
+    /// `isEnchantable`.
+    routes: HashMap<(i32, i32), Vec<i32>>,
     /// `Skill.getName()` — `<skill name="…">`, keyed by **id alone**: the name
     /// sits on the `<skill>` element, so every level and enchant sub-level of
     /// that skill shares it. Java hangs a copy off each `Skill` instance;
     /// one entry per id is the same data for a fraction of the strings. Read
     /// by the packets that name a skill back to the player.
     names: HashMap<i32, String>,
+    /// `Skill.getDisplayId()` — `<skill displayId="…">`, keyed by id like
+    /// `names`; only the ids that set one (the rest show as themselves).
+    display_ids: HashMap<i32, i32>,
     /// What the parse dropped — see [`SkillGaps`].
     gaps: SkillGaps,
 }
@@ -401,8 +536,9 @@ pub struct SkillData {
 pub(crate) struct ParsedSkills {
     pub(crate) skills: HashMap<(i32, i32), Skill>,
     pub(crate) enchanted: HashMap<(i32, i32, i32), Skill>,
-    pub(crate) routes: HashMap<(i32, i32), Vec<(i32, i32)>>,
+    pub(crate) routes: HashMap<(i32, i32), Vec<i32>>,
     pub(crate) names: HashMap<i32, String>,
+    pub(crate) display_ids: HashMap<i32, i32>,
     /// `RefCell` because the recording sites sit inside `build_skill`'s
     /// `build_scope` closure, which is called once per effect scope and would
     /// otherwise have to become `FnMut` and fight the borrow checker for a
@@ -454,6 +590,7 @@ impl SkillData {
             enchanted: out.enchanted,
             routes: out.routes,
             names: out.names,
+            display_ids: out.display_ids,
             gaps,
         }
     }
@@ -463,6 +600,12 @@ impl SkillData {
     /// for an id that never parsed.
     pub fn name(&self, id: i32) -> Option<&str> {
         self.names.get(&id).map(String::as_str)
+    }
+
+    /// Java `Skill.getDisplayId()` — the id the client shows for a skill:
+    /// its `displayId` attribute, else the id itself.
+    pub fn display_id(&self, id: i32) -> i32 {
+        self.display_ids.get(&id).copied().unwrap_or(id)
     }
 
     /// What the parse dropped — see [`SkillGaps`].
@@ -483,13 +626,47 @@ impl SkillData {
         }
     }
 
-    /// The enchant routes available to `(id, level)` as `(first, last)`
-    /// sub-level bounds — empty for a non-enchantable skill.
-    pub fn enchant_routes(&self, id: i32, level: i32) -> &[(i32, i32)] {
+    /// `getRouteForSkill(id, level)`: the route ids (1001, 2001, …) — empty
+    /// for a non-enchantable skill.
+    pub fn enchant_routes(&self, id: i32, level: i32) -> &[i32] {
         self.routes
             .get(&(id, level))
             .map(Vec::as_slice)
             .unwrap_or(&[])
+    }
+
+    /// Every `ReplaceSkillBySkill` pair as `(existing, replacement)`, in skill
+    /// order (id, level, then sub-level), each scope's list scanned.
+    pub fn replace_skill_pairs(&self) -> Vec<(i32, i32)> {
+        let mut skills: Vec<&Skill> = self
+            .skills
+            .values()
+            .chain(self.enchanted.values())
+            .collect();
+        skills.sort_by_key(|s| (s.id, s.level, s.sub_level));
+        let mut out = Vec::new();
+        for s in skills {
+            let lists = [
+                &s.effects,
+                &s.self_effects,
+                &s.pve_effects,
+                &s.pvp_effects,
+                &s.channeling_effects,
+                &s.start_effects,
+                &s.end_effects,
+            ];
+            for e in lists.into_iter().flatten() {
+                if let SkillEffect::ReplaceSkillBySkill {
+                    existing_id,
+                    replacement_id,
+                    ..
+                } = e
+                {
+                    out.push((*existing_id, *replacement_id));
+                }
+            }
+        }
+        out
     }
 
     /// Java `SkillData.getMaxLevel(id)` — the highest loaded level for a skill
@@ -534,6 +711,7 @@ impl SkillData {
             enchanted: HashMap::new(),
             routes: HashMap::new(),
             names: HashMap::new(),
+            display_ids: HashMap::new(),
             gaps: SkillGaps::default(),
         }
     }
@@ -541,6 +719,11 @@ impl SkillData {
     #[doc(hidden)]
     pub fn insert_for_test(&mut self, skill: Skill) {
         self.skills.insert((skill.id, skill.level), skill);
+    }
+
+    #[doc(hidden)]
+    pub fn insert_display_id_for_test(&mut self, id: i32, display_id: i32) {
+        self.display_ids.insert(id, display_id);
     }
 
     #[doc(hidden)]
@@ -555,8 +738,8 @@ impl SkillData {
     }
 
     #[doc(hidden)]
-    pub fn insert_route_for_test(&mut self, id: i32, level: i32, range: (i32, i32)) {
-        self.routes.entry((id, level)).or_default().push(range);
+    pub fn insert_route_for_test(&mut self, id: i32, level: i32, route: i32) {
+        self.routes.entry((id, level)).or_default().push(route);
     }
 }
 
@@ -684,8 +867,9 @@ pub(crate) fn record_dropped_scope(
 /// first stage holds the body rigid, the end-effect fires skill 6091 for the
 /// paralysis its own description promises.
 ///
-/// `START` is still parsed as [`Self::Other`] and dropped — no reachable skill
-/// on this dist declares one. `CHANNELING` feeds `Skill.channeling_effects`,
+/// `START` feeds `Skill.start_effects`, applied as the cast starts
+/// (`SkillCaster.startCasting`); the Combat Flag's display skills announce
+/// themselves through it. `CHANNELING` feeds `Skill.channeling_effects`,
 /// applied per `ChannelingTick` (PLAN_G19_GROUND_CHANNELING.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum EffectScope {
@@ -694,7 +878,15 @@ pub(crate) enum EffectScope {
     Pve,
     Pvp,
     Channeling,
+    Start,
     End,
+    /// `<petEffects>` (Einhasad's Pendant 50341). Java's
+    /// `EffectScope.findByXmlNodeName` does not know it, so `SkillData` hands
+    /// the block to `parseInfo` and its effects never exist. The port drops
+    /// it the same way, and it is not a gap.
+    Pet,
+    /// Any other `<*Effects>` block: not a Java scope either, but one nobody
+    /// has looked at yet, so it is recorded as a dropped scope.
     Other,
 }
 
@@ -706,7 +898,9 @@ impl EffectScope {
             "pveEffects" => Self::Pve,
             "pvpEffects" => Self::Pvp,
             "channelingEffects" => Self::Channeling,
+            "startEffects" => Self::Start,
             "endEffects" => Self::End,
+            "petEffects" => Self::Pet,
             _ => Self::Other,
         }
     }
@@ -832,13 +1026,11 @@ pub(crate) fn finalize_skill(
         );
 
         // The enchanted variants — one instance per declared sub-level, like
-        // Java's parse loop, plus the route registration `addRouteForSkill`
-        // does per instance.
+        // Java's parse loop, plus `addRouteForSkill(id, level, subLevel)` for
+        // each instance whose `subLevel % 1000 == 1`.
+        let mut routes = Vec::new();
         for (from_sub, to_sub) in declared_sub_ranges(field_rows, effects, level) {
-            out.routes
-                .entry((id, level))
-                .or_default()
-                .push((from_sub, to_sub));
+            routes.extend((from_sub..=to_sub).filter(|sub| sub % 1000 == 1));
             for sub in from_sub..=to_sub {
                 let vals = patched_values(values, field_rows, level, sub);
                 let effs = patched_effects(effects, level, sub);
@@ -847,6 +1039,12 @@ pub(crate) fn finalize_skill(
                     build_skill(id, name, level, sub, &vals, &effs, conditions, &out.gaps),
                 );
             }
+        }
+        routes.sort_unstable();
+        routes.dedup();
+        if !routes.is_empty() {
+            out.routes
+                .insert((id, level), crate::data::pet_data::java_hash_order(routes));
         }
     }
 }
@@ -1080,7 +1278,9 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         "OpUnlock" => Some(SkillCondition::Unlock),
         "OpTargetPc" => Some(SkillCondition::TargetPc),
         "OpCallPc" => Some(SkillCondition::CallPc),
-        "CanTransform" => Some(SkillCondition::CanTransform),
+        "CanTransform" => Some(SkillCondition::CanTransform {
+            transform_id: num("transformId").unwrap_or(-1),
+        }),
         "CanUntransform" => Some(SkillCondition::CanUntransform),
         "CanSummon" => Some(SkillCondition::CanSummon),
         "CanSummonPet" => Some(SkillCondition::CanSummonPet),
@@ -1112,6 +1312,7 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         }),
         "BuildCamp" => Some(SkillCondition::BuildCamp),
         "PossessHolything" => Some(SkillCondition::PossessHolything),
+        "CanTakeFort" => Some(SkillCondition::CanTakeFort),
         "OpSkillAcquire" => num("skillId").map(|skill_id| SkillCondition::SkillAcquire {
             skill_id,
             has_learned: flag("hasLearned", false),
@@ -1192,20 +1393,21 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         | "CanChangeVitalItemCount"
         | "BuildAdvanceBase" => Some(SkillCondition::Constant { passes: true }),
         // `OpCheckAccountType` is `return false`. The rest read state that is
-        // pinned here: `getAgathionId() != 0` with no agathions; a
-        // `ControllableAirShip` to refuel; a mentee; a fortress under siege
+        // pinned here: a `ControllableAirShip` to refuel; a mentee; a fortress under siege
         // (`OpCheckFlag`, whose own "unsuitable terms" line is the generic one
-        // every refusal already sends); an instance of a given template; and
-        // `getChargedSouls() < MAX_SOULS` with both at zero.
-        "OpCheckAccountType" | "OpNeedAgathion" | "CanRefuelAirship" | "TargetMyMentee"
-        | "OpCheckFlag" | "OpInstantzone" | "OpSoulMax" => {
-            Some(SkillCondition::Constant { passes: false })
-        }
+        // every refusal already sends); and an instance of a given template.
+        "OpNeedAgathion" => Some(SkillCondition::NeedAgathion),
+        "OpSweeper" => Some(SkillCondition::OpSweeper),
+        "OpCheckAccountType" | "CanRefuelAirship" | "TargetMyMentee" | "OpCheckFlag"
+        | "OpInstantzone" => Some(SkillCondition::Constant { passes: false }),
         // `caster.getInstanceId() == 0` — nobody is ever in an instance.
         "OpNotInstantzone" => Some(SkillCondition::Constant { passes: true }),
-        // `getChargedSouls() >= amount` with no souls to charge.
-        "SoulSaved" => Some(SkillCondition::Constant {
-            passes: num("amount").unwrap_or(0) <= 0,
+        "SoulSaved" => Some(SkillCondition::SoulSaved {
+            kind: crate::model::skill::SoulType::from_xml(value_at(&params, "type", level)),
+            amount: num("amount").unwrap_or(0),
+        }),
+        "OpSoulMax" => Some(SkillCondition::SoulMax {
+            kind: crate::model::skill::SoulType::from_xml(value_at(&params, "type", level)),
         }),
         // `getBookMarkSlot() + slots > 18` refuses; the slot count is always 0.
         "CanBookmarkAddSlot" => Some(SkillCondition::Constant {
@@ -1279,6 +1481,7 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         }),
         "OpCannotUseTargetWithPrivateStore" => Some(SkillCondition::TargetNoPrivateStore),
         "OpHaveSummon" => Some(SkillCondition::HaveSummon),
+        "OpHasRecallCreature" => Some(SkillCondition::HasRecallCreature),
         "OpNeedSummonOrPet" => Some(SkillCondition::NeedSummonOrPet {
             npc_ids: id_list(c, "npcIds"),
         }),
@@ -1290,6 +1493,38 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
             skill_id: num("skillId").unwrap_or(-1),
             skill_level: num("skillLevel").unwrap_or(-1),
         }),
+        "OpNotAffectedBySkill" => Some(SkillCondition::NotAffectedBySkill {
+            skill_id: num("skillId").unwrap_or(-1),
+            skill_level: num("skillLevel").unwrap_or(-1),
+        }),
+        "TargetNotAffectedBySkill" => Some(SkillCondition::TargetNotAffectedBySkill {
+            skill_id: num("skillId").unwrap_or(-1),
+            skill_level: num("skillLevel").unwrap_or(-1),
+        }),
+        // `AssassinationPoints` scales its `amount` by 10000 and, like
+        // `BeastPoints`, has no `less` param.
+        "DeathPoints" | "LightPoints" | "WolfPoints" | "BeastPoints" | "AssassinationPoints" => {
+            use crate::model::skill::condition::PointPool;
+            let (pool, scale, has_less) = match c.name.as_str() {
+                "DeathPoints" => (PointPool::Death, 1, true),
+                "LightPoints" => (PointPool::Light, 1, true),
+                "WolfPoints" => (PointPool::Wolf, 1, true),
+                "BeastPoints" => (PointPool::Beast, 1, false),
+                _ => (PointPool::Assassination, 10000, false),
+            };
+            Some(SkillCondition::ClassPoints {
+                pool,
+                amount: num("amount").unwrap_or(0) * scale,
+                less: has_less && flag("less", false),
+            })
+        }
+        "HasVitalityPoints" => Some(SkillCondition::HasVitalityPoints {
+            amount: num("amount").unwrap_or(1),
+        }),
+        "NotFeared" => Some(SkillCondition::NotFeared),
+        "OpInZone" => num("zoneId").map(|zone_id| SkillCondition::InZone { zone_id }),
+        // Java's handler is `return true; // TODO`.
+        "CanAddMaxEntranceInzone" => Some(SkillCondition::Constant { passes: true }),
         "OpCheckCrtEffect" => Some(SkillCondition::CheckCrtEffect),
         "OpInSiege" => Some(SkillCondition::InSiege {
             residence_ids: id_list(c, "residenceIds"),

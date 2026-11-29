@@ -3,9 +3,10 @@
 use crate::model::inventory::PaperdollSlot;
 use enum_ordinalize::Ordinalize;
 
-/// Port of `enums/Race` (ordinals matter — sent on the wire). The six
-/// playable races (plus Ertheia, unused by this dist's char-creation but
-/// present in the shared Java enum) were the only ones this port needed
+/// Port of `enums/Race` (ordinals matter — sent on the wire). The playable
+/// races are the first six plus Essence's Sylph (30) and High Elf (31);
+/// Ertheia stays in the shared Java enum though no Essence class uses it.
+/// The playable races were the only ones this port needed
 /// until G19's `AttackTrait` — Java's `Race` is one enum shared by players
 /// *and* the creature-category values every NPC's `<race>` also carries
 /// (`Npc.getRace()`/`TraitType`'s `*_WEAKNESS` family checks `target.
@@ -48,6 +49,12 @@ pub enum Race {
     SiegeWeapon = 23,
     Undead = 24,
     Friend = 25,
+    Unk26 = 26,
+    Unk27 = 27,
+    Unk28 = 28,
+    Unk29 = 29,
+    Sylph = 30,
+    HighElf = 31,
 }
 
 impl Race {
@@ -82,12 +89,57 @@ impl Race {
             "SIEGE_WEAPON" => Race::SiegeWeapon,
             "UNDEAD" => Race::Undead,
             "FRIEND" => Race::Friend,
+            "UNK_26" => Race::Unk26,
+            "UNK_27" => Race::Unk27,
+            "UNK_28" => Race::Unk28,
+            "UNK_29" => Race::Unk29,
+            "SYLPH" => Race::Sylph,
+            "HIGH_ELF" => Race::HighElf,
             _ => return None,
         })
     }
+
+    /// Java `name()`, the inverse of [`Race::from_name`].
+    pub fn name(self) -> &'static str {
+        const NAMES: [&str; 32] = [
+            "HUMAN",
+            "ELF",
+            "DARK_ELF",
+            "ORC",
+            "DWARF",
+            "KAMAEL",
+            "ERTHEIA",
+            "ANIMAL",
+            "BEAST",
+            "BUG",
+            "CASTLE_GUARD",
+            "CONSTRUCT",
+            "DEMONIC",
+            "DIVINE",
+            "DRAGON",
+            "ELEMENTAL",
+            "ETC",
+            "FAIRY",
+            "GIANT",
+            "HUMANOID",
+            "MERCENARY",
+            "NONE",
+            "PLANT",
+            "SIEGE_WEAPON",
+            "UNDEAD",
+            "FRIEND",
+            "UNK_26",
+            "UNK_27",
+            "UNK_28",
+            "UNK_29",
+            "SYLPH",
+            "HIGH_ELF",
+        ];
+        NAMES[self.ordinal() as usize]
+    }
 }
 
-/// Port of `enums/InventorySlot` — the client's 33 equip-slot components, in
+/// Port of `enums/InventorySlot` — the client's 60 equip-slot components, in
 /// wire order (`LRHand` is a display slot backed by the `RHand` paperdoll
 /// entry). The declaration order **is** the mask: `getMask()` = ordinal.
 ///
@@ -118,6 +170,11 @@ pub enum InventorySlot {
     Hair2,
     RBracelet,
     LBracelet,
+    Agathion1,
+    Agathion2,
+    Agathion3,
+    Agathion4,
+    Agathion5,
     Deco1,
     Deco2,
     Deco3,
@@ -132,6 +189,28 @@ pub enum InventorySlot {
     BroochJewel4,
     BroochJewel5,
     BroochJewel6,
+    ArtifactBook,
+    Artifact1,
+    Artifact2,
+    Artifact3,
+    Artifact4,
+    Artifact5,
+    Artifact6,
+    Artifact7,
+    Artifact8,
+    Artifact9,
+    Artifact10,
+    Artifact11,
+    Artifact12,
+    Artifact13,
+    Artifact14,
+    Artifact15,
+    Artifact16,
+    Artifact17,
+    Artifact18,
+    Artifact19,
+    Artifact20,
+    Artifact21,
 }
 
 impl InventorySlot {
@@ -156,6 +235,11 @@ impl InventorySlot {
             Self::Hair2 => PaperdollSlot::Hair2,
             Self::RBracelet => PaperdollSlot::RBracelet,
             Self::LBracelet => PaperdollSlot::LBracelet,
+            Self::Agathion1 => PaperdollSlot::Agathion1,
+            Self::Agathion2 => PaperdollSlot::Agathion2,
+            Self::Agathion3 => PaperdollSlot::Agathion3,
+            Self::Agathion4 => PaperdollSlot::Agathion4,
+            Self::Agathion5 => PaperdollSlot::Agathion5,
             Self::Deco1 => PaperdollSlot::Deco1,
             Self::Deco2 => PaperdollSlot::Deco2,
             Self::Deco3 => PaperdollSlot::Deco3,
@@ -170,11 +254,33 @@ impl InventorySlot {
             Self::BroochJewel4 => PaperdollSlot::BroochJewel4,
             Self::BroochJewel5 => PaperdollSlot::BroochJewel5,
             Self::BroochJewel6 => PaperdollSlot::BroochJewel6,
+            Self::ArtifactBook => PaperdollSlot::ArtifactBook,
+            Self::Artifact1 => PaperdollSlot::Artifact1,
+            Self::Artifact2 => PaperdollSlot::Artifact2,
+            Self::Artifact3 => PaperdollSlot::Artifact3,
+            Self::Artifact4 => PaperdollSlot::Artifact4,
+            Self::Artifact5 => PaperdollSlot::Artifact5,
+            Self::Artifact6 => PaperdollSlot::Artifact6,
+            Self::Artifact7 => PaperdollSlot::Artifact7,
+            Self::Artifact8 => PaperdollSlot::Artifact8,
+            Self::Artifact9 => PaperdollSlot::Artifact9,
+            Self::Artifact10 => PaperdollSlot::Artifact10,
+            Self::Artifact11 => PaperdollSlot::Artifact11,
+            Self::Artifact12 => PaperdollSlot::Artifact12,
+            Self::Artifact13 => PaperdollSlot::Artifact13,
+            Self::Artifact14 => PaperdollSlot::Artifact14,
+            Self::Artifact15 => PaperdollSlot::Artifact15,
+            Self::Artifact16 => PaperdollSlot::Artifact16,
+            Self::Artifact17 => PaperdollSlot::Artifact17,
+            Self::Artifact18 => PaperdollSlot::Artifact18,
+            Self::Artifact19 => PaperdollSlot::Artifact19,
+            Self::Artifact20 => PaperdollSlot::Artifact20,
+            Self::Artifact21 => PaperdollSlot::Artifact21,
         }
     }
 }
 
-/// Port of `enums/UserInfoType` — the 23 `UserInfo` blocks: component bit
+/// Port of `enums/UserInfoType` — the 30 `UserInfo` blocks: component bit
 /// (declaration order = `getMask()`) and fixed block length. `BasicInfo` and
 /// `Clan` additionally carry `name.len()*2` / `title.len()*2` bytes.
 ///
@@ -208,6 +314,13 @@ pub enum UserInfoType {
     Color,
     InventoryLimit,
     TrueHero,
+    AttSpirits,
+    Ranking,
+    StatPoints,
+    StatAbilities,
+    ElixirUsed,
+    VanguardMount,
+    Unk414,
 }
 
 impl UserInfoType {
@@ -216,14 +329,14 @@ impl UserInfoType {
     pub fn block_length(self) -> i32 {
         match self {
             Self::Relation => 4,
-            Self::BasicInfo => 16,
+            Self::BasicInfo => 23,
             Self::BaseStats => 18,
             Self::MaxHpCpMp => 14,
-            Self::CurrentHpMpCpExpSp => 38,
-            Self::EnchantLevel => 4,
-            Self::Appearance => 15,
+            Self::CurrentHpMpCpExpSp => 39,
+            Self::EnchantLevel => 7,
+            Self::Appearance => 19,
             Self::Status => 6,
-            Self::Stats => 56,
+            Self::Stats => 76,
             Self::Elementals => 14,
             Self::Position => 18,
             Self::Speed => 18,
@@ -231,13 +344,19 @@ impl UserInfoType {
             Self::ColRadiusHeight => 18,
             Self::AtkElemental => 5,
             Self::Clan => 32,
-            Self::Social => 22,
-            Self::VitaFame => 15,
-            Self::Slots => 9,
+            Self::Social => 34,
+            Self::VitaFame => 19,
+            Self::Slots => 16,
             Self::Movements => 4,
             Self::Color => 10,
-            Self::InventoryLimit => 9,
+            Self::InventoryLimit => 17,
             Self::TrueHero => 9,
+            Self::AttSpirits => 34,
+            Self::Ranking => 6,
+            Self::StatPoints => 28,
+            Self::StatAbilities => 18,
+            // The last three write no length prefix; Java counts each as 1.
+            Self::ElixirUsed | Self::VanguardMount | Self::Unk414 => 1,
         }
     }
 }
@@ -258,8 +377,8 @@ pub enum NpcInfoType {
     AtkCastSpeed = 0x07,
     SpeedMultiplier = 0x08,
     Equipped = 0x09,
-    StopMode = 0x0A,
-    MoveMode = 0x0B,
+    Alive = 0x0A,
+    Running = 0x0B,
     SwimOrFly = 0x0E,
     Team = 0x0F,
     Enchant = 0x10,
@@ -282,6 +401,7 @@ pub enum NpcInfoType {
     Clan = 0x23,
     Abnormals = 0x24,
     VisualState = 0x25,
+    ShowName = 0x26,
 }
 
 impl NpcInfoType {
@@ -296,7 +416,7 @@ impl NpcInfoType {
         match self {
             Self::Id => 4,
             Self::Attackable => 1,
-            Self::Relations => 4,
+            Self::Relations => 8,
             Self::Name => 2,
             Self::Position => 12,
             Self::Heading => 4,
@@ -304,8 +424,8 @@ impl NpcInfoType {
             Self::AtkCastSpeed => 8,
             Self::SpeedMultiplier => 8,
             Self::Equipped => 12,
-            Self::StopMode => 1,
-            Self::MoveMode => 1,
+            Self::Alive => 1,
+            Self::Running => 1,
             Self::SwimOrFly => 1,
             Self::Team => 1,
             Self::Enchant => 4,
@@ -314,9 +434,9 @@ impl NpcInfoType {
             Self::PetEvolutionId => 4,
             Self::DisplayEffect => 4,
             Self::Transformation => 4,
-            Self::CurrentHp => 4,
+            Self::CurrentHp => 8,
             Self::CurrentMp => 4,
-            Self::MaxHp => 4,
+            Self::MaxHp => 8,
             Self::MaxMp => 4,
             Self::Summoned => 1,
             Self::FollowInfo => 8,
@@ -328,63 +448,62 @@ impl NpcInfoType {
             Self::Clan => 20,
             Self::Abnormals => 0,
             Self::VisualState => 1,
+            Self::ShowName => 1,
         }
     }
 }
 
 /// Port of `enums/ChatType` — the `Say2` channel ids the client sends and
-/// `CreatureSay` echoes back. Only the channels the chat slice handles are
-/// listed; unknown ids are dropped by the handler (Java disconnects — see the
-/// G10 plan's deviations).
-///
-/// The variants are declared out of numeric order (they are grouped by the
-/// slice that introduced them), so the discriminants carry the ids and
-/// `Ordinalize` derives the lookup from them — a hand-written inverse would
-/// have to be re-sorted by hand every time a channel joins the list.
+/// `CreatureSay` echoes back. Every Java constant is here: `Say2` accepts any
+/// of them and only then looks for a handler, so a channel without one is
+/// dropped there rather than disconnecting the client.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Ordinalize)]
 #[repr(i32)]
-#[ordinalize(ordinal(pub const fn client_id, doc = "The `Say2`/`CreatureSay` channel id (Java `ChatType.getClientId()`, which on this chronicle is the ordinal)."))]
-#[ordinalize(from_ordinal(pub const fn from_client_id, doc = "Inverse of [`ChatType::client_id`] — `None` for a channel this port doesn't handle."))]
+#[ordinalize(ordinal(pub const fn client_id, doc = "The `Say2`/`CreatureSay` channel id (Java `ChatType.getClientId()`)."))]
+#[ordinalize(from_ordinal(pub const fn from_client_id, doc = "Java `ChatType.findByClientId` — `None` for an id no constant has."))]
 pub enum ChatType {
     General = 0,
     Shout = 1,
     Whisper = 2,
     Party = 3,
     Clan = 4,
-    /// Petitioner→GM line during a petition consultation (G31).
+    Gm = 5,
+    /// Petitioner→GM line during a petition consultation.
     PetitionPlayer = 6,
-    /// GM→petitioner line during a petition consultation (G31).
+    /// GM→petitioner line during a petition consultation.
     PetitionGm = 7,
     Trade = 8,
-    /// `ChatType.PARTYMATCH_ROOM` — chat inside a party matching room (G30).
-    PartyMatchRoom = 14,
-    /// `ChatType.PARTYROOM_COMMANDER` — the "Command Channel" chat line only
-    /// the CC leader may speak on; every channel member hears it.
-    PartyroomCommander = 15,
-    /// `ChatType.PARTYROOM_ALL` — the CC chat line any party leader in the
-    /// channel may speak on; every channel member hears it.
-    PartyroomAll = 16,
     Alliance = 9,
-    /// `ChatType.HERO_VOICE` — used server-side for the "Petition System"
-    /// broadcast to GMs (G31); also hero global chat.
-    HeroVoice = 17,
-    /// Server-wide announcements (`Broadcast.toAllOnlinePlayers(String)` →
-    /// `CreatureSay(ChatType.ANNOUNCEMENT, ...)`) — server-sent only (G28).
+    /// Server-wide announcements (`Broadcast.toAllOnlinePlayers(String)`).
     Announcement = 10,
-    /// Ferry announcements (`CreatureSay(ChatType.BOAT, ...)`) — server-sent only.
+    /// Ferry announcements.
     Boat = 11,
-    /// `ChatType.WORLD` — the server-wide channel handled by
-    /// `handlers/chathandlers/ChatWorld.java`: a minimum level, a daily point
-    /// quota and a per-speaker reuse window, then a broadcast to every online
-    /// player. Enabled on this dist (`WorldChatEnabled = True`).
-    ///
-    /// **Chronicle caveat:** the client half is Grand-Crusade-era —
-    /// `ExWorldChatCnt` is ex-opcode `0x175`, and the Interlude client's chat
-    /// selector has no World entry — so a stock Interlude client is not
-    /// expected to reach this. Ported because the dist ships it enabled and
-    /// the server half is chronicle-agnostic; the reachable consumer today is
-    /// `BanChatChannels`, which names `WORLD` and could not parse without it.
+    Friend = 12,
+    /// `MSNCHAT`: the client also sends its `UI_EVENT=` requests on it.
+    MsnChat = 13,
+    /// `PARTYMATCH_ROOM` — chat inside a party matching room.
+    PartyMatchRoom = 14,
+    /// `PARTYROOM_COMMANDER` — the command channel line only the channel
+    /// leader may speak on.
+    PartyroomCommander = 15,
+    /// `PARTYROOM_ALL` — the command channel line any party leader in the
+    /// channel may speak on.
+    PartyroomAll = 16,
+    /// `HERO_VOICE` — hero global chat, and the "Petition System" line to GMs.
+    HeroVoice = 17,
+    CriticalAnnounce = 18,
+    ScreenAnnounce = 19,
+    Battlefield = 20,
+    /// `MPCC_ROOM` — the Race event's manager talks to the racers on it.
+    MpccRoom = 21,
+    NpcGeneral = 22,
+    NpcShout = 23,
+    NpcWhisper = 24,
+    /// `WORLD` — `ChatWorld`: a level, a daily quota and a reuse window.
     World = 25,
+    /// `UNIVERSAL` — `ChatUniversal`: premium accounts only, the world
+    /// chat's reuse window, no quota.
+    Universal = 29,
 }
 
 /// Port of `enums/FlyType`, written into `FlyToLocation` as its ordinal. Every
@@ -427,7 +546,7 @@ impl FlyType {
 
 /// Port of `enums/AdminTeleportType` — the GM "Additional Movement Options"
 /// click-to-move modes (`html/admin/move.htm`). The mode is a *latch* on the
-/// GM: once armed, the next `MoveBackwardToLocation` click is consumed by the
+/// GM: once armed, the next `MoveToLocation` click is consumed by the
 /// matching branch instead of starting an ordinary walk. Never persisted
 /// (Java: a plain `Player` field defaulting to `NORMAL`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -445,15 +564,17 @@ pub enum AdminTeleportType {
     /// the charge animation. **Sticky**: Java never resets this one, so every
     /// subsequent click charges until `//teleto end`.
     Charge,
+    /// `//zone_build_toggle` ("Draw zone") — each click records a zone
+    /// point instead of moving. Sticky until toggled off.
+    ZonePoint,
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// `ChatType`'s discriminants are the `Say2`/`CreatureSay` channel ids and
-    /// the variants are *not* declared in numeric order, so the ids are pinned
-    /// against Java here rather than left to be read off the declaration.
+    /// `ChatType`'s discriminants are the `Say2`/`CreatureSay` channel ids,
+    /// pinned against Java.
     #[test]
     fn chat_type_ids_match_java_and_round_trip() {
         let expected = [
@@ -462,24 +583,34 @@ mod tests {
             (ChatType::Whisper, 2),
             (ChatType::Party, 3),
             (ChatType::Clan, 4),
+            (ChatType::Gm, 5),
             (ChatType::PetitionPlayer, 6),
             (ChatType::PetitionGm, 7),
             (ChatType::Trade, 8),
             (ChatType::Alliance, 9),
             (ChatType::Announcement, 10),
             (ChatType::Boat, 11),
+            (ChatType::Friend, 12),
+            (ChatType::MsnChat, 13),
             (ChatType::PartyMatchRoom, 14),
             (ChatType::PartyroomCommander, 15),
             (ChatType::PartyroomAll, 16),
             (ChatType::HeroVoice, 17),
+            (ChatType::CriticalAnnounce, 18),
+            (ChatType::ScreenAnnounce, 19),
+            (ChatType::Battlefield, 20),
+            (ChatType::MpccRoom, 21),
+            (ChatType::NpcGeneral, 22),
+            (ChatType::NpcShout, 23),
+            (ChatType::NpcWhisper, 24),
             (ChatType::World, 25),
+            (ChatType::Universal, 29),
         ];
         for (channel, id) in expected {
             assert_eq!(channel.client_id(), id, "{channel:?}");
             assert_eq!(ChatType::from_client_id(id), Some(channel));
         }
-        // The gaps Java fills with channels this port drops, plus either end.
-        for id in [i32::MIN, -1, 5, 12, 13, 18, 24, 26, i32::MAX] {
+        for id in [i32::MIN, -1, 26, 27, 28, 30, i32::MAX] {
             assert_eq!(ChatType::from_client_id(id), None, "{id}");
         }
     }
@@ -489,20 +620,24 @@ mod tests {
     /// a reordered or inserted variant shifts every later block's bit.
     #[test]
     fn mask_enums_are_index_aligned() {
-        assert_eq!(InventorySlot::VALUES.len(), 33);
+        assert_eq!(InventorySlot::VALUES.len(), 60);
         for (i, slot) in InventorySlot::VALUES.iter().enumerate() {
             assert_eq!(slot.mask(), i, "{slot:?}");
         }
         assert_eq!(InventorySlot::Under.mask(), 0);
         assert_eq!(InventorySlot::LRHand.mask(), 14);
-        assert_eq!(InventorySlot::BroochJewel6.mask(), 32);
+        assert_eq!(InventorySlot::Agathion1.mask(), 19);
+        assert_eq!(InventorySlot::Deco1.mask(), 24);
+        assert_eq!(InventorySlot::BroochJewel6.mask(), 37);
+        assert_eq!(InventorySlot::Artifact21.mask(), 59);
 
-        assert_eq!(UserInfoType::VALUES.len(), 23);
+        assert_eq!(UserInfoType::VALUES.len(), 30);
         for (i, block) in UserInfoType::VALUES.iter().enumerate() {
             assert_eq!(block.mask(), i, "{block:?}");
         }
         assert_eq!(UserInfoType::Relation.mask(), 0);
         assert_eq!(UserInfoType::TrueHero.mask(), 22);
+        assert_eq!(UserInfoType::Unk414.mask(), 0x1D);
     }
 
     /// `Race`'s ordinal is the wire value and the stored `Player.race` byte;
@@ -518,13 +653,15 @@ mod tests {
             (Race::Dwarf, 4),
             (Race::Kamael, 5),
             (Race::Ertheia, 6),
+            (Race::Sylph, 30),
+            (Race::HighElf, 31),
         ];
         for (race, ordinal) in playable {
             assert_eq!(race.ordinal(), ordinal, "{race:?}");
             assert_eq!(Race::from_ordinal(ordinal), Some(race));
         }
         assert_eq!(Race::Friend.ordinal(), 25);
-        assert_eq!(Race::from_ordinal(26), None);
+        assert_eq!(Race::from_ordinal(32), None);
         assert_eq!(Race::from_ordinal(-1), None);
     }
 }

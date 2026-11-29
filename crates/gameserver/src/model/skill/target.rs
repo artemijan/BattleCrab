@@ -29,8 +29,9 @@ pub enum OperateType {
 /// active cast that additionally moves its caster.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SkillFly {
-    /// `DA1`/`DA2`: onto the target — or `castRange` straight ahead when the
-    /// skill targets the caster.
+    /// `DA1`/`DA2`: up to the target, stopping both collision radii and 10
+    /// short of it — or `castRange` straight ahead when the skill targets the
+    /// caster.
     ToTarget,
     /// `DA3`: `castRange` straight back from where the caster stands,
     /// whatever the target.
@@ -120,6 +121,17 @@ pub enum TargetType {
     /// owner had clicked — or refused with "invalid target" when they had
     /// clicked nothing.
     OwnerPet,
+    /// Essence `PET` (`targets/Pet.java`): the caster itself when it is a
+    /// pet, else the caster's pet; nothing when there is none.
+    Pet,
+    /// Essence `TARGET_OR_SELF` (`targets/TargetOrSelf.java`): the selected
+    /// creature when it is friendly, visible and (under shift) in range;
+    /// otherwise the caster, never a refusal. Force-use takes the selection
+    /// as is.
+    TargetOrSelf,
+    /// Essence `RECALL_CREATURE` (`targets/RecallCreature.java`): the caster's
+    /// recall creature, the last NPC its `SummonNpc` set (the Elemental Globe).
+    RecallCreature,
     /// `HOLYTHING` (`targethandlers/HolyThing.java`): the selection, if it is
     /// a castle's Holy Artifact (`isArtefact()`). What the clan leader's
     /// Imprint of Light / Darkness (19034 / 19035) and Seal of Ruler (246) are
@@ -220,10 +232,10 @@ pub enum AffectScope {
     SummonExceptMaster,
     /// `STATIC_OBJECT_SCOPE` (Nornil's Power 2353): doors in range.
     StaticObject,
-    /// `BALAKAS_SCOPE` (Valakas Meteor Storm 4690) / `WYVERN_SCOPE` (Wyvern
+    /// `VALAKAS_SCOPE` (Valakas Meteor Storm 4690) / `WYVERN_SCOPE` (Wyvern
     /// Breath 4289): both Java handlers are an empty body under a "TODO
     /// Unknown affect scope", so the cast affects **nobody**.
-    Balakas,
+    Valakas,
     Wyvern,
     /// A name with no Java handler — treated as [`AffectScope::Single`].
     /// Nothing on this dist reads as this.

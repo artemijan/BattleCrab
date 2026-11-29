@@ -1,10 +1,8 @@
 //! PvP flagging — the ported subset of `Player.updatePvPStatus` /
 //! `updatePvPFlag` / `isAutoAttackable` plus the `PvpFlagTaskManager` sweep.
 //!
-//! Systems that don't exist yet (clans, parties, duels, olympiad, sieges,
-//! faction, dark-side) are dropped from the ported checks, so the relations
-//! reduce to karma (`Player.reputation`) + the runtime flag. PVP-zone (arena)
-//! exemptions land with Phase 2, when those zones are loaded.
+//! The relations are karma (`Player.reputation`), the runtime flag, the
+//! zones, sieges, clan wars and the faction system's sides.
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::clans::clan_of_or_zero;
@@ -44,7 +42,7 @@ fn is_pk(world: &World, oid: i32) -> bool {
         .is_some_and(|p| p.reputation < 0)
 }
 
-fn flag_of(world: &World, oid: i32) -> u8 {
+pub(crate) fn flag_of(world: &World, oid: i32) -> u8 {
     world
         .objects
         .get_component::<PvpState>(&oid)
@@ -59,8 +57,10 @@ fn in_peace(world: &World, oid: i32) -> bool {
     )
 }
 
-/// In an `ArenaZone` (`ZoneId.PVP`): free-for-all, and hostile actions there
-/// don't raise a flag.
+/// `isInsideZone(ZoneId.PVP)`: free-for-all, and hostile actions there
+/// don't raise a flag. See [`has_zone_flag`] for the overrides.
+///
+/// [`has_zone_flag`]: crate::game_loop::space::zones::has_zone_flag
 pub(crate) fn in_pvp_zone(world: &World, oid: i32) -> bool {
     crate::game_loop::space::zones::has_zone_flag(world, oid, crate::data::zone_data::ZoneKind::Pvp)
 }
@@ -184,8 +184,36 @@ pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target
     if combat::is_npc_oid(attacker_oid) {
         return true;
     }
-    // A target standing in a peace zone is never auto-attackable.
-    if in_peace(world, target_oid) {
+    // "Is AutoAttackable if both players are in the same duel and the duel is
+    // still going on."
+    if crate::game_loop::combat::duel::auto_attackable_in_duel(world, attacker_oid, target_oid) {
+        return true;
+    }
+    // "Party checks goes before oly checks in order to prevent party member
+    // autoattack at oly." (`_party.getMembers().contains(attacker)`: a party
+    // member, never their summon.)
+    if crate::game_loop::party::same_party(world, attacker_oid, target_oid) {
+        return false;
+    }
+    // A player attacker in olympiad mode: only the started opponent of the
+    // same game.
+    if world.objects.has_component::<Player>(&attacker_oid)
+        && crate::game_loop::olympiad::in_match(world, attacker_oid)
+    {
+        return crate::game_loop::olympiad::matches::auto_attackable_in_match(
+            world,
+            attacker_oid,
+            target_oid,
+        );
+    }
+    // A target standing in a peace or no-PvP zone is never auto-attackable
+    // (`isInsideZone(PEACE) || isInsideZone(NO_PVP)`).
+    if in_peace(world, target_oid)
+        || world
+            .objects
+            .get_component::<crate::model::components::space::ZoneFlags>(&target_oid)
+            .is_some_and(|f| f.no_pvp)
+    {
         return false;
     }
     // `AltCommandChannelFriends` — "Same Command Channel are friends". Java
@@ -195,6 +223,11 @@ pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target
     if world.cfg.character.alt_command_channel_friends
         && same_command_channel(world, attacker_oid, target_oid)
     {
+        return false;
+    }
+    // The castle war mercenary arm: a mercenary spares the clan that hired
+    // them and its other mercenaries, and that clan spares its mercenaries.
+    if crate::game_loop::siege::castle_war::refuses_attack(world, attacker_oid, target_oid) {
         return false;
     }
     // Arena: both in a PVP zone → freely attackable (Java's `isInsideZone(PVP)`
@@ -241,6 +274,21 @@ pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target
     let target_clan = clan_of_or_zero(world, target_oid);
     if clans::mutual_war_between(world, attacker_clan, target_clan) {
         return true;
+    }
+    // The faction arm, after Java's same-clan and same-ally refusals: the
+    // other side is always fair game.
+    if world.cfg.faction.enabled
+        && crate::game_loop::character::faction::opposed(world, target_oid, attacker_oid)
+    {
+        let ally = |oid: i32| {
+            world
+                .objects
+                .get_component::<Player>(&oid)
+                .map_or(0, |p| p.ally_id)
+        };
+        let same_clan = target_clan != 0 && target_clan == attacker_clan;
+        let same_ally = ally(attacker_oid) != 0 && ally(attacker_oid) == ally(target_oid);
+        return !same_clan && !same_ally;
     }
     is_pk(world, target_oid) || flag_of(world, target_oid) > 0
 }
@@ -316,6 +364,18 @@ pub(crate) fn update_pvp_status(world: &mut World, object_id: i32) {
 /// Java `Player.updatePvPStatus(Creature target)`: flag the actor for a hostile
 /// action toward a player `target`. Duration is `PVP_PVP_TIME` when the target
 /// is already in PvP (`checkIfPvP`), else `PVP_NORMAL_TIME`.
+/// Essence's `FlagPlayerOnRaidAttack` / `FlagPlayerOnChampionAttack`: hitting
+/// a raid or a champion flags the attacker outright.
+pub(crate) fn flags_on_raid_or_champion(world: &World, target_oid: i32) -> bool {
+    let cfg = &world.cfg.pvp;
+    let raid = crate::game_loop::npc::npc_template(world, target_oid).is_some_and(|t| t.is_raid());
+    let champion = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&target_oid)
+        .is_some_and(|n| n.champion);
+    (raid && cfg.flag_player_on_raid_attack) || (champion && cfg.flag_player_on_champion_attack)
+}
+
 pub(crate) fn update_pvp_status_target(world: &mut World, object_id: i32, target_oid: i32) {
     // Java flags `getActingPlayer()`, and a `Summon`'s is its **owner** — so
     // setting your pet or servitor on another player flags *you*. Resolving
@@ -325,6 +385,16 @@ pub(crate) fn update_pvp_status_target(world: &mut World, object_id: i32, target
 
     // The target must resolve to a player, and can't be the actor itself.
     if object_id == target_oid || !world.objects.has_component::<Player>(&target_oid) {
+        return;
+    }
+    // The other faction is fought without a flag.
+    if world.cfg.faction.enabled
+        && crate::game_loop::character::faction::opposed(world, object_id, target_oid)
+    {
+        return;
+    }
+    // Nor for hitting your own duel's opponent.
+    if crate::game_loop::combat::duel::same_duel(world, object_id, target_oid) {
         return;
     }
     // `(!isInsideZone(PVP) || !target.isInsideZone(PVP)) && target.reputation >= 0`:
@@ -394,38 +464,79 @@ fn both_in_same_active_siege(world: &World, a_oid: i32, b_oid: i32) -> Option<i3
     }
 }
 
-/// Java `Player.sendInfo`'s `RelationChanged` half: how `subject` relates to
-/// `viewer` right now — the clan-leader crown (`RELATION_LEADER`), clan/party
-/// bits, the siege enemy state — plus whether `subject` is attackable by
-/// `viewer`. Emitted next to every `CharInfo` so a clan leader's crown shows the
-/// moment they come into view, not only inside a siege zone (the crown rides
-/// `RelationChanged`, since `CharInfo` carries no is-leader field).
-pub(crate) fn sendinfo_relation_changed(
+/// `Player.getRelation(viewer)`: the party/clan bits, the siege state and the
+/// war swords of `subject` as `viewer` sees them.
+fn relation_of(world: &World, subject_oid: i32, viewer_oid: i32) -> i32 {
+    player_info::relation_to(world, subject_oid, viewer_oid)
+        | siege_relation_bits(world, subject_oid, viewer_oid)
+        | clans::war_relation_bits(world, subject_oid, viewer_oid)
+}
+
+/// `subject`'s pet, then its servitors (`hasSummon()`'s two halves).
+/// `getPet()` then `getServitors().values()`.
+pub(crate) fn summons_of(world: &World, subject_oid: i32) -> Vec<i32> {
+    crate::game_loop::servitor::pet::pet_of(world, subject_oid)
+        .into_iter()
+        .chain(crate::game_loop::servitor::all_servitors(
+            world,
+            subject_oid,
+        ))
+        .collect()
+}
+
+/// `Player.sendInfo`'s first `RelationChanged`, to the viewer: `subject` and
+/// its summons with `subject.getRelation(viewer)`. Java's attackable bit here
+/// is `!isInsideZone(PEACE) || !isInsideZone(NO_PVP)`, not
+/// `isAutoAttackable` — set everywhere but a zone that is both. A summon
+/// carries its owner's reputation and flag; an invisible one is left out.
+pub(crate) fn send_info_relations(world: &World, subject_oid: i32, viewer_oid: i32) -> Vec<u8> {
+    let relation = relation_of(world, subject_oid, viewer_oid);
+    let no_pvp = world
+        .objects
+        .get_component::<crate::model::components::space::ZoneFlags>(&subject_oid)
+        .is_some_and(|f| f.no_pvp);
+    let attackable = !in_peace(world, subject_oid) || !no_pvp;
+    let (reputation, flag) = relation_parts(world, subject_oid);
+    let rows: Vec<_> = std::iter::once(subject_oid)
+        .chain(summons_of(world, subject_oid))
+        .filter(|&oid| !crate::game_loop::space::visibility::is_hidden(world, oid))
+        .map(|oid| (oid, relation, attackable, reputation, flag))
+        .collect();
+    server_packets::relation_changed_multi(&rows)
+}
+
+/// `Player.sendInfo`'s second `RelationChanged`, to `subject`: the viewer with
+/// `viewer.getRelation(subject)` and `!viewer.isInsideZone(PEACE)`; and, when
+/// the viewer has a summon, `subject`'s own pet and servitors with the same
+/// bits (Java reads `_pet` and `getServitors()` of `this`, not the viewer's).
+pub(crate) fn send_info_reverse_relations(
     world: &World,
     subject_oid: i32,
     viewer_oid: i32,
 ) -> Vec<u8> {
-    let base = player_info::relation_to(world, subject_oid, viewer_oid);
-    let siege = siege_relation_bits(world, subject_oid, viewer_oid);
-    let war = clans::war_relation_bits(world, subject_oid, viewer_oid);
-    let reputation = world
-        .objects
-        .get_component::<Player>(&subject_oid)
-        .map_or(0, |p| p.reputation);
-    server_packets::relation_changed(
-        subject_oid,
-        base | siege | war,
-        is_player_auto_attackable(world, viewer_oid, subject_oid),
-        reputation,
-        flag_of(world, subject_oid),
-    )
+    let relation = relation_of(world, viewer_oid, subject_oid);
+    let attackable = !in_peace(world, viewer_oid);
+    let mut rows = Vec::new();
+    if !crate::game_loop::space::visibility::is_hidden(world, viewer_oid) {
+        let (reputation, flag) = relation_parts(world, viewer_oid);
+        rows.push((viewer_oid, relation, attackable, reputation, flag));
+    }
+    if !summons_of(world, viewer_oid).is_empty() {
+        let (reputation, flag) = relation_parts(world, subject_oid);
+        for oid in summons_of(world, subject_oid) {
+            if !crate::game_loop::space::visibility::is_hidden(world, oid) {
+                rows.push((oid, relation, attackable, reputation, flag));
+            }
+        }
+    }
+    server_packets::relation_changed_multi(&rows)
 }
 
 /// The two viewer-**independent** halves of a `RelationChanged` — reputation
 /// and pvp flag. The relation bitmask itself is not here: it depends on who is
 /// looking (`player_info::relation_to`), so hoisting it out of a per-viewer loop is
 /// what made every onlooker see a player's party membership.
-fn relation_parts(world: &World, oid: i32) -> (i32, u8) {
+pub(crate) fn relation_parts(world: &World, oid: i32) -> (i32, u8) {
     let Some(p) = world.objects.get_component::<Player>(&oid) else {
         return (0, 0);
     };
@@ -509,6 +620,17 @@ fn set_flag_lasts(world: &mut World, object_id: i32, ticks: u64) {
     if st.flag == 0 {
         update_pvp_flag(world, object_id, 1);
     }
+}
+
+/// `setPvpFlagLasts(now + ticks)` + `startPvPFlag()`: unlike
+/// [`set_flag_lasts`], the flag goes to 1 even when it was blinking.
+pub(crate) fn start_pvp_flag(world: &mut World, object_id: i32, ticks: u64) {
+    let expires = world.tick + ticks;
+    let Some(st) = world.objects.get_component_mut::<PvpState>(&object_id) else {
+        return;
+    };
+    st.expires_tick = expires;
+    update_pvp_flag(world, object_id, 1);
 }
 
 /// Java `Player.updatePvPFlag(value)`: set the flag byte (if changed) and
@@ -657,6 +779,18 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
     if cursed_weapon::on_player_kill(world, killer_oid, victim_oid) {
         return;
     }
+    // "Olympiad support."
+    if crate::game_loop::olympiad::in_match(world, killer_oid)
+        || crate::game_loop::olympiad::in_match(world, victim_oid)
+    {
+        return;
+    }
+    // "Duel support."
+    if crate::game_loop::combat::duel::is_in_duel(world, killer_oid)
+        && crate::game_loop::combat::duel::is_in_duel(world, victim_oid)
+    {
+        return;
+    }
     if in_pvp_zone(world, killer_oid) || in_pvp_zone(world, victim_oid) {
         return; // "Do nothing when in PVP zone."
     }
@@ -688,6 +822,12 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
         world.cfg.pvp.reputation_increase,
         world.cfg.pvp.max_reputation,
     );
+    // The karma branch. With the faction system on, only a kill on one's own
+    // side is a PK, and the prison never follows.
+    let karma_branch = !legitimate && !(killer_rep > 0 && killer_pk == 0);
+    let faction_on = world.cfg.faction.enabled;
+    let same_side = crate::game_loop::character::faction::same_side(world, killer_oid, victim_oid);
+    let karma_gain = karma_branch && !faction_on;
     if let Some(p) = world.objects.get_component_mut::<Player>(&killer_oid) {
         if legitimate {
             // Killing a PK within ±10 levels earns reputation back.
@@ -695,20 +835,34 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
                 p.reputation = (killer_rep + reputation_increase).min(max_reputation);
             }
             p.pvp_kills += 1;
+            p.total_kills += 1;
         } else if killer_rep > 0 && killer_pk == 0 {
             // First offence with positive reputation: reset rather than punish.
             p.reputation = 0;
             p.pk_kills += 1;
-        } else {
+            p.total_kills += 1;
+        } else if !faction_on || same_side {
             p.reputation = killer_rep - calculate_karma_gain(killer_pk);
             p.pk_kills += 1;
+            p.total_kills += 1;
         }
     }
+    // `setReputation` then `setPkKills`: the PK penalty list's two checks.
+    crate::game_loop::character::pk_penalty::on_reputation_set(world, killer_oid, killer_rep);
+    if !legitimate && (killer_rep > 0 && killer_pk == 0 || !faction_on || same_side) {
+        crate::game_loop::character::pk_penalty::on_pk_kills_set(world, killer_oid);
+    }
 
-    // `updatePvpTitleAndColor(true)` — the `Custom/PvpTitleColor.ini` ladder,
-    // applied right after the counter moves so a player crossing a threshold
-    // is renamed on the spot.
-    update_pvp_title_and_color(world, killer_oid, false);
+    if legitimate {
+        // `updatePvpTitleAndColor(true)` — the `Custom/PvpTitleColor.ini`
+        // ladder, applied right after the counter moves so a player crossing a
+        // threshold is renamed on the spot.
+        update_pvp_title_and_color(world, killer_oid, false);
+        crate::game_loop::character::achievement_box::add_pvp_points(world, killer_oid, 1);
+    }
+    if karma_gain {
+        crate::game_loop::character::prison::on_pk(world, killer_oid);
+    }
 
     // `broadcastUserInfo(UserInfoType.SOCIAL)` — the name/title colour and the
     // karma flag other clients draw come from here.
@@ -728,6 +882,10 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
 /// `broadcast` mirrors Java's parameter: the kill path broadcasts through its
 /// own `broadcastUserInfo` a line later, the enter-world path does not.
 pub(crate) fn update_pvp_title_and_color(world: &mut World, player_oid: i32, broadcast: bool) {
+    // "Faction system uses title colors."
+    if world.cfg.faction.enabled {
+        return;
+    }
     let Some(kills) = world
         .objects
         .get_component::<Player>(&player_oid)
@@ -799,11 +957,31 @@ pub(crate) fn pay_kill_reward(world: &mut World, killer_oid: i32, victim_oid: i3
         send_sm_to_player(
             world,
             killer_oid,
-            server_packets::sm_ids::YOU_HAVE_OBTAINED_S2_S1,
+            server_packets::sm_ids::YOU_HAVE_OBTAINED_S1_X_S2,
             &[
                 server_packets::SmParam::ItemName(item_id),
                 server_packets::SmParam::Long(amount),
             ],
         );
+    }
+}
+
+/// The `Custom/PvpAnnounce.ini` line shared by `Player.doDie` and the fake
+/// player's `Npc.doDie`: `$killer`/`$target` filled in, then the `S1_3` system
+/// message to everyone (`AnnouncePkPvPNormalMessage`) or a yellow
+/// announcement. The callers check `AnnouncePkPvP` and the GM exemption.
+pub(crate) fn announce_kill(world: &World, pk: bool, killer_name: &str, target_name: &str) {
+    let cfg = &world.cfg.pvp_announce;
+    let template = if pk { &cfg.pk_msg } else { &cfg.pvp_msg };
+    let msg = template
+        .replace("$killer", killer_name)
+        .replace("$target", target_name);
+    if cfg.normal_message {
+        world.broadcast_to_all_online(&server_packets::system_message_with(
+            server_packets::S1_3_MESSAGE_ID as i16,
+            &[server_packets::SmParam::Text(msg)],
+        ));
+    } else {
+        crate::game_loop::helpers::announce_to_all_online(world, &msg);
     }
 }

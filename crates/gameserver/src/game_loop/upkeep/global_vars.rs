@@ -16,11 +16,9 @@ use crate::world::World;
 /// Java `GlobalVariablesManager.DAILY_TASK_RESET`.
 pub(crate) const DAILY_TASK_RESET: &str = "DAILY_TASK_RESET";
 
-/// The per-hall Four Sepulchers entry stamp, keyed as Java composes it:
-/// `"FourSepulchers" + npcId`.
-pub(crate) fn four_sepulchers_key(manager_npc_id: i32) -> String {
-    format!("FourSepulchers{manager_npc_id}")
-}
+/// Java `GlobalVariablesManager.MONSTER_ARENA_VARIABLE`, suffixed with a
+/// clan id: the clan's Monster Arena progress.
+pub(crate) const MONSTER_ARENA_VARIABLE: &str = "MA_C";
 
 /// `getLong(name, default)`.
 pub(crate) fn get_i64(world: &World, name: &str, default: i64) -> i64 {
@@ -39,6 +37,15 @@ pub(crate) fn get_bool(world: &World, name: &str, default: bool) -> bool {
         .get(name)
         .map(|v| v.eq_ignore_ascii_case("true"))
         .unwrap_or(default)
+}
+
+/// `remove(name)` — drop it from the map and the table.
+pub(crate) fn remove(world: &mut World, name: &str) {
+    if world.global_vars.remove(name).is_some() {
+        let _ = world.db.send(DbCommand::DeleteGlobalVariable {
+            var: name.to_string(),
+        });
+    }
 }
 
 /// `set(name, value)` — update the in-memory map and persist.

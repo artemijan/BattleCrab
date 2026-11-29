@@ -17,8 +17,7 @@ use crate::model::components::summons::ServitorOf;
 use crate::network::server_packets;
 use crate::world::World;
 /// How close a servitor trails its owner before it stops — Java's
-/// `AI_INTENTION_FOLLOW` keeps roughly this spacing, and the port's own
-/// `FOLLOW_RANGE` for GM-controlled mobs uses the same figure.
+/// `AI_INTENTION_FOLLOW` keeps roughly this spacing.
 const FOLLOW_RANGE: f64 = 150.0;
 
 /// Java `SummonAI.onIntentionActive` → `setIntention(AI_INTENTION_FOLLOW,
@@ -28,7 +27,90 @@ const FOLLOW_RANGE: f64 = 150.0;
 /// the ordinary NPC attack think drives it from that point, exactly as it does
 /// for a mob, because "attack whoever is on the aggro list" is the same
 /// behaviour once the owner's order has seeded that list.
+/// `SummonAI.AVOID_RADIUS`.
+const AVOID_RADIUS: i32 = 70;
+
+/// `SummonAI.avoidAttack`, from `notifyActionAttacked` / `notifyActionEvaded`
+/// when the summon is not in the defending stance: not while casting, never
+/// from the owner's own blow, and only when the owner stands within twice the
+/// avoid radius. It arms [`StartAvoid`] for the next AI run.
+pub(crate) fn avoid_attack(world: &mut World, summon_oid: i32, attacker_oid: i32) {
+    use crate::model::components::combat::Casting;
+    use crate::model::components::summons::StartAvoid;
+    let Some(link) = world
+        .objects
+        .get_component::<ServitorOf>(&summon_oid)
+        .copied()
+    else {
+        return;
+    };
+    if world.objects.has_component::<Casting>(&summon_oid) || link.owner_object_id == attacker_oid {
+        return;
+    }
+    let (Some(owner), Some(me)) = (
+        maybe_position(world, link.owner_object_id),
+        maybe_position(world, summon_oid),
+    ) else {
+        return;
+    };
+    let (dx, dy, dz) = (
+        (owner.x - me.x) as f64,
+        (owner.y - me.y) as f64,
+        (owner.z - me.z) as f64,
+    );
+    let r = (2 * AVOID_RADIUS) as f64;
+    if dx * dx + dy * dy + dz * dz <= r * r {
+        world.objects.add_components(&summon_oid, StartAvoid);
+    }
+}
+
+/// `SummonAI.run`: a pending avoid steps the summon to a spot on a ring round
+/// its owner, within 90 degrees of the line from the summon to the owner, if
+/// the geodata lets it walk there.
+fn avoid_tick(world: &mut World, summon_oid: i32) {
+    use crate::model::components::summons::StartAvoid;
+    if !world.objects.has_component::<StartAvoid>(&summon_oid) {
+        return;
+    }
+    world.objects.remove_component::<StartAvoid>(&summon_oid);
+    let Some(link) = world
+        .objects
+        .get_component::<ServitorOf>(&summon_oid)
+        .copied()
+    else {
+        return;
+    };
+    let moving = world
+        .objects
+        .has_component::<crate::model::components::space::Movement>(&summon_oid);
+    let speed = world
+        .objects
+        .get_component::<crate::model::components::stats::Speeds>(&summon_oid)
+        .map_or(0.0, |s| s.run_spd.max(s.walk_spd));
+    if moving
+        || helpers::is_dead(world, summon_oid)
+        || skills::abnormal::is_movement_disabled(world, summon_oid)
+        || speed <= 0.0
+    {
+        return;
+    }
+    let (Some(owner), Some(me)) = (
+        maybe_position(world, link.owner_object_id),
+        maybe_position(world, summon_oid),
+    ) else {
+        return;
+    };
+    let angle = f64::from(commons::util::rnd::get(181) - 90).to_radians()
+        + f64::atan2(f64::from(owner.y - me.y), f64::from(owner.x - me.x));
+    let tx = owner.x + (f64::from(AVOID_RADIUS) * angle.cos()) as i32;
+    let ty = owner.y + (f64::from(AVOID_RADIUS) * angle.sin()) as i32;
+    if world.geo.can_move_to_target(me.x, me.y, me.z, tx, ty, me.z) {
+        crate::game_loop::ai::move_npc_to(world, summon_oid, tx, ty, me.z);
+    }
+}
+
 pub(crate) fn servitor_follow_tick(world: &mut World, servitor_oid: i32) {
+    avoid_tick(world, servitor_oid);
     let Some(link) = world
         .objects
         .get_component::<ServitorOf>(&servitor_oid)
@@ -86,6 +168,14 @@ pub(crate) fn summon_attack(world: &mut World, summon_oid: i32, target_oid: i32)
     let Some(owner_oid) = super::owner_of(world, summon_oid) else {
         return false;
     };
+    // `Summon.canAttack`: "If owner is in Olympiad and the match isn't
+    // already start, send a Server->Client packet ActionFailed."
+    if crate::game_loop::olympiad::matches::waiting_for_start(world, owner_oid) {
+        if let Some(cid) = helpers::client_for_player(world, owner_oid) {
+            helpers::send_action_failed(world, cid);
+        }
+        return false;
+    }
     let Some(distance) = crate::geo::distance::distance_3d(world, owner_oid, target_oid) else {
         return false;
     };
@@ -96,13 +186,25 @@ pub(crate) fn summon_attack(world: &mut World, summon_oid: i32, target_oid: i32)
         }
         return false;
     }
+    summon_set_attack(world, summon_oid, target_oid);
+    true
+}
+
+/// `Summon.doAttack(target)` / `getAI().setIntentionAttack(target)`.
+pub(crate) fn summon_set_attack(world: &mut World, summon_oid: i32, target_oid: i32) {
     // An ordered attack stops the follow, or the summon would drift home
     // between swings.
     if let Some(l) = world.objects.get_component_mut::<ServitorOf>(&summon_oid) {
         l.following = false;
     }
     force_attack_target(world, summon_oid, target_oid);
-    true
+    // Ordering an attack on a fake player flags the owner.
+    if !world.cfg.fake_players.auto_attackable
+        && crate::game_loop::npc::fake_player::is_fake_player(world, target_oid)
+        && let Some(owner) = super::owner_of(world, summon_oid)
+    {
+        crate::game_loop::combat::pvp::update_pvp_status(world, owner);
+    }
 }
 
 /// `Summon.cancelAction()`: drop the target, stop moving, and go back to
@@ -330,7 +432,12 @@ pub(crate) fn handle_pet_action(
     // `player.getPet() == null || !player.getPet().isPet()`. A skill-summoned
     // servitor is not a pet, and these buttons do not reach it.
     let Some(pet_oid) = pet_of(world, owner_oid) else {
-        helpers::send_sm_and_action_failed(world, client_id, sm_ids::YOU_DO_NOT_HAVE_A_PET, &[]);
+        helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            sm_ids::YOU_DO_NOT_HAVE_A_GUARDIAN,
+            &[],
+        );
         return;
     };
     // `Pet.isUncontrollable()` — the hunger gauge is at 0.
@@ -502,10 +609,9 @@ fn use_pet_skill(world: &mut World, client_id: u32, owner_oid: i32, pet_oid: i32
 /// `handlers/actionhandlers/ServitorSkillUse` — the owner presses one of the
 /// summon's action-bar buttons and the **servitor** casts it.
 ///
-/// The skill must be one the servitor actually knows: the bindings in
-/// `ActionData.xml` cover every summon in the game, so most of the 105 rows
-/// name a skill this particular servitor has never had. Casting one anyway
-/// would let any summon use any other summon's abilities.
+/// The level is `PetSkillData`'s for this servitor's npc id: the bindings in
+/// `ActionData.xml` cover every summon in the game, so most rows name a skill
+/// this particular servitor has no row for, and those cast nothing.
 ///
 /// The cast itself goes through `npc_cast::start_cast`, the same path the AI
 /// uses, so an ordered skill obeys the same MP cost, mute gates and cooldowns
@@ -516,19 +622,19 @@ pub(crate) fn use_servitor_skill(world: &mut World, owner_oid: i32, skill_id: i3
         return;
     };
 
-    let known_level = npc_template_id(world, servitor_oid)
-        .and_then(|id| world.data.npc_data.get(id))
-        .and_then(|t| {
-            t.skill_list
-                .iter()
-                .find(|(sid, _)| *sid == skill_id)
-                .map(|(_, lvl)| *lvl)
-        });
-    let Some(level) = known_level else {
-        // Not this summon's skill — Java's handler simply finds nothing to
-        // cast. Silent, as it is: the client only shows buttons the summon has.
+    // `PetSkillData.getAvailableLevel(servitor, optionId)`: 0 when this
+    // summon has no such row, and Java's handler casts nothing, silently.
+    let level = npc_template_id(world, servitor_oid).map_or(0, |npc_id| {
+        world.data.pet_skills.available_level(
+            npc_id,
+            skill_id,
+            helpers::level_of(world, servitor_oid).unwrap_or(0),
+            world.data.skill_data.max_level(skill_id),
+        )
+    });
+    if level <= 0 {
         return;
-    };
+    }
     let Some(skill) = skills::skill_by_id(world, skill_id, level) else {
         return;
     };

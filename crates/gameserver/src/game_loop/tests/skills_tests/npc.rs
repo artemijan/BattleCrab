@@ -2,12 +2,11 @@
 
 use super::*;
 
-/// `NpcBody` targeting: the `OpSweeper` spoil gate belongs to the Sweeper
-/// family alone — on this dist only Sweeper 42 carries the condition. A
-/// corpse skill without the `Sweeper` effect (Corpse Burst 1155, Corpse Life
-/// Drain 1151, Life Scavenge 46, Corpse Plague 103 — all learnable) casts on
-/// any dead NPC, spoiled or not; Sweeper is still refused at cast time on an
-/// unspoiled corpse and passes on the caster's own spoil.
+/// `NpcBody` targeting takes any dead NPC; the spoil gate is Sweeper 42's own
+/// `OpSweeper` cast condition. A corpse skill without it (Corpse Burst 1155,
+/// Corpse Life Drain 1151, Life Scavenge 46, Corpse Plague 103) casts on any
+/// corpse; Sweeper is refused at cast time on an unspoiled corpse, with
+/// "the target is not spoiled", and passes on the caster's own spoil.
 #[test]
 fn npc_body_spoil_gate_only_for_sweeper() {
     use crate::network::server_packets::sm_ids;
@@ -29,12 +28,22 @@ fn npc_body_spoil_gate_only_for_sweeper() {
     let corpse_burst = Skill {
         id: 1155,
         target_type: TargetType::NpcBody,
-        effects: vec![SkillEffect::MagicalAttack { power: 10.0 }],
+        effects: vec![SkillEffect::MagicalDamage {
+            power: 10.0,
+            debuff_modifier: 1.0,
+            races: Vec::new(),
+            race_modifier: 1.0,
+            abnormals: Vec::new(),
+            abnormal_modifier: 1.0,
+            repeat_count: 1,
+            chance_to_repeat: 0,
+        }],
         ..Default::default()
     };
     let sweeper = Skill {
         id: 42,
         target_type: TargetType::NpcBody,
+        conditions: vec![model::skill::condition::SkillCondition::OpSweeper],
         effects: vec![SkillEffect::Sweeper, SkillEffect::ConsumeBody],
         ..Default::default()
     };
@@ -56,18 +65,24 @@ fn npc_body_spoil_gate_only_for_sweeper() {
     );
     assert_eq!(
         resolve_cast_target(&world, caster, &pos, Some(npc_oid), &sweeper, false, false),
-        Err(sm_ids::SWEEPER_FAILED_TARGET_NOT_SPOILED),
-        "Sweeper is still refused on an unspoiled corpse at cast time"
+        Ok(npc_oid),
+        "the target handler takes any corpse"
+    );
+    let check = |world: &World| {
+        crate::game_loop::skills::conditions::check_cast(world, 3001, &sweeper, npc_oid)
+    };
+    assert_eq!(
+        refusal_sms(&check(&world)),
+        [sm_ids::SWEEPER_FAILED_TARGET_NOT_SPOILED],
+        "Sweeper is refused on an unspoiled corpse at cast time"
     );
     world
         .objects
         .get_component_mut::<model::npc::Npc>(&npc_oid)
         .unwrap()
         .spoiler_object_id = 3001;
-    let caster = world.objects.get_component::<Player>(&3001).unwrap();
-    assert_eq!(
-        resolve_cast_target(&world, caster, &pos, Some(npc_oid), &sweeper, false, false),
-        Ok(npc_oid),
+    assert!(
+        check(&world).is_ok(),
         "the caster's own spoil passes the Sweeper gate"
     );
 }
@@ -91,6 +106,7 @@ fn own_summon_interact_fires_summon_talk() {
             reference_skill: 0,
             expires_at_tick: u64::MAX,
             life_time_secs: 0,
+            life_remaining_ms: 0,
             following: true,
             defending: false,
             consume_item_id: 0,
@@ -101,8 +117,11 @@ fn own_summon_interact_fires_summon_talk() {
     drain(&mut rx);
 
     // 10 % roll hits (0 < 10), then the 25 % band picks string 42240.
+    // `SummonClick`: the owner clicking their selected servitor.
+    set_target(&mut world, 1, 3001, Some(pet_oid));
+    drain(&mut rx);
     world.force_rolls([5, 30]);
-    interact_with_npc(&mut world, 1, 3001, pet_oid);
+    npc_on_action(&mut world, 1, 3001, pet_oid, true);
     let pkts = drain(&mut rx);
     let said = pkts.iter().any(|p| {
         is_for(p, server_packets::opcodes::NPC_SAY, pet_oid)
@@ -112,7 +131,7 @@ fn own_summon_interact_fires_summon_talk() {
 
     // The 90 % miss stays quiet.
     world.force_roll(50);
-    interact_with_npc(&mut world, 1, 3001, pet_oid);
+    npc_on_action(&mut world, 1, 3001, pet_oid, true);
     assert!(
         !drain(&mut rx)
             .iter()

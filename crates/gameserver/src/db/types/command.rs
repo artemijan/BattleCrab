@@ -76,6 +76,14 @@ pub enum DbCommand {
     /// `!SaveDroppedItem && ClearDroppedItemTable`, and for
     /// `EmptyDroppedItemTableAfterLoad`.
     ClearGroundItems,
+    /// `CrestTable.load` again (`//reload crest`): answers `CrestsReloaded`.
+    ReloadCrests,
+    /// `CursedWeaponsManager.restore` again (`//reload cw`): answers
+    /// `CursedWeaponsLoaded`, as the boot load does.
+    ReloadCursedWeapons,
+    /// `InstanceManager.restoreInstanceTimes` again (`//reload instance`):
+    /// answers `InstanceTimesLoaded`.
+    ReloadInstanceTimes,
     /// `Config.AUTODELETE_INVALID_QUEST_DATA`'s half of
     /// `Quest.restoreQuestStates`: delete the `character_quests` rows naming a
     /// quest the server no longer has. Java deletes the state row and the
@@ -236,6 +244,11 @@ pub enum DbCommand {
         clan_id: i32,
         count: i32,
     },
+    /// `Clan.increaseBloodOathCount` — add `count` to the clan's blood oaths.
+    AddClanBloodOath {
+        clan_id: i32,
+        count: i32,
+    },
     /// `Castle.setTicketBuyCount` — persist the mercenary ticket-buy count.
     UpdateCastleTicketCount {
         castle_id: i32,
@@ -302,6 +315,23 @@ pub enum DbCommand {
     ClearOfflineTrader {
         char_id: i32,
     },
+    /// `OfflinePlayTable.storeOfflinePlay` — replace one character's
+    /// `character_offline_play` rows with these `(type, id)` entries.
+    StoreOfflinePlay {
+        char_id: i32,
+        entries: Vec<(i32, i32)>,
+    },
+    /// `OfflinePlayTable.removeOfflinePlay` — drop one character's rows.
+    RemoveOfflinePlay {
+        char_id: i32,
+    },
+    /// `OfflinePlayTable.storeOfflineGroups` — `(leaderId, charId, type)`
+    /// rows added to `character_offline_play_group`.
+    StoreOfflinePlayGroups {
+        rows: Vec<(i32, i32, i32)>,
+    },
+    /// `restoreOfflinePlayers`' `TRUNCATE TABLE character_offline_play_group`.
+    ClearOfflinePlayGroups,
     /// `CastleManorManager.storeMe` for one castle — replace both manor tables'
     /// rows for it (all four period lists) in one shot. Java rewrites every
     /// castle's rows after the daily rollover; the port stores the castle it
@@ -317,6 +347,54 @@ pub enum DbCommand {
     UpdateCastleTreasury {
         castle_id: i32,
         treasury: i64,
+    },
+    /// `Castle.updateTempTreasure` — `castle.dynamicTreasury`.
+    UpdateCastleDynamicTreasury {
+        castle_id: i32,
+        amount: i64,
+    },
+    /// `TreasureManager.updateTreasure`'s two statements: every castle's
+    /// `dynamicTreasury` (answered with
+    /// [`super::event::DbEvent::TreasuresCollected`]), then all of them set
+    /// to 0.
+    CollectTreasures,
+    /// `Clan.createMercenary` — a `clan_mercenary` row.
+    InsertClanMercenary {
+        player_id: i32,
+        clan_id: i32,
+        name: String,
+        class_id: i32,
+    },
+    /// `Clan.removeMercenaryByPlayerId`.
+    DeleteClanMercenaryByPlayer {
+        player_id: i32,
+    },
+    /// `Clan.removeMercenaryByClanId`'s table half.
+    DeleteClanMercenaryByClan {
+        clan_id: i32,
+    },
+    /// `FortSiege.saveSiegeClan` — a `fortsiege_clans` row.
+    InsertFortSiegeClan {
+        fort_id: i32,
+        clan_id: i32,
+    },
+    /// `FortSiege.clearSiegeClan` — every `fortsiege_clans` row of the
+    /// fortress, then (with `owner` non-zero) every row of its owner.
+    ClearFortSiegeClans {
+        fort_id: i32,
+        owner: i32,
+    },
+    /// `FortSiege.saveSiegeDate` — `fort.siegeDate`.
+    UpdateFortSiegeDate {
+        fort_id: i32,
+        siege_date: i64,
+    },
+    /// `Fort.updateOwnerInDB` — `fort.owner` and `lastOwnedTime`, with
+    /// `state` and `castleId` reset to 0.
+    UpdateFortOwner {
+        fort_id: i32,
+        owner: i32,
+        last_owned_time: i64,
     },
     /// `Siege.saveSiegeDate` — persist the owner-chosen siege time + that the
     /// time-registration window has closed.
@@ -339,6 +417,27 @@ pub enum DbCommand {
         var: String,
         value: String,
     },
+    /// `GlobalVariablesManager.remove` — drop one `global_variables` row
+    /// (Java's next `onSave` rewrites the table without it).
+    /// `Announcement.storeMe` / `AutoAnnouncement.storeMe`.
+    InsertAnnouncement {
+        row: super::rows::AnnouncementRow,
+        auto: bool,
+    },
+    /// `Announcement.updateMe` / `AutoAnnouncement.updateMe`.
+    UpdateAnnouncement {
+        row: super::rows::AnnouncementRow,
+        auto: bool,
+    },
+    /// `Announcement.deleteMe`.
+    DeleteAnnouncement {
+        id: i32,
+    },
+    DeleteGlobalVariable {
+        var: String,
+    },
+    /// `DailyResetManager.resetHuntPass`: `DELETE FROM huntpass`.
+    DeleteAllHuntPass,
     /// `Siege.saveSiegeClan` — register a clan for a castle's siege.
     SaveSiegeClan {
         castle_id: i32,
@@ -394,6 +493,18 @@ pub enum DbCommand {
         next_weekly_change: i64,
         nobles: Vec<OlympiadNobleRow>,
     },
+    /// `OlympiadGameNormal.saveResults`: one `olympiad_fights` row. `winner`
+    /// is 0 for a tie, else the winning side (1 or 2).
+    InsertOlympiadFight {
+        char_one_id: i32,
+        char_two_id: i32,
+        char_one_class: i32,
+        char_two_class: i32,
+        winner: i32,
+        start: i64,
+        time: i64,
+        classed: i32,
+    },
     /// `Hero.computeNewHeroes` — replace the `heroes` table with the new crown
     /// (all `played = 1`, `claimed = 'false'`).
     SaveHeroes {
@@ -404,6 +515,11 @@ pub enum DbCommand {
     ClaimHero {
         char_id: i32,
     },
+    /// `Olympiad.removeNobleStats`'s persistence half: drop the character's
+    /// `olympiad_nobles` and `olympiad_nobles_eom` rows.
+    RemoveNobleStats {
+        char_id: i32,
+    },
     /// `Olympiad.updateMonthlyData` — replace `olympiad_nobles_eom` with a copy
     /// of the live `olympiad_nobles`, run at the round end right after the
     /// nobles themselves are saved (so it must stay ordered behind
@@ -411,6 +527,50 @@ pub enum DbCommand {
     SnapshotOlympiadEom,
     /// `Hero.setDiaryData` — append a `heroes_diary` row (a noble's notable
     /// action, e.g. `ACTION_CASTLE_TAKEN`).
+    /// `Hero.saveHeroMessage`: `UPDATE heroes SET message=? WHERE charId=?`.
+    /// `ExFriendDetailInfo`'s and `ExBlockDetailInfo`'s reads: the friend's
+    /// `characters` row (level, class, clan, create date, last access) and
+    /// the owner's `character_friends.memo` for them. Replies with
+    /// [`super::event::DbEvent::FriendDetailLoaded`].
+    LoadFriendDetail {
+        client_id: u32,
+        owner_id: i32,
+        friend_id: i32,
+        name: String,
+        /// For `ExBlockDetailInfo`.
+        block: bool,
+    },
+    /// `Player.updateFriendMemo`'s `UPDATE character_friends SET memo=?`.
+    UpdateFriendMemo {
+        owner_id: i32,
+        friend_id: i32,
+        memo: String,
+    },
+    /// `ContactList.add`'s `REPLACE INTO character_contacts`.
+    AddContact {
+        char_id: i32,
+        contact_id: i32,
+    },
+    /// `Player.updatePremiumItem`.
+    UpdatePremiumItem {
+        char_id: i32,
+        item_num: i32,
+        count: i64,
+    },
+    /// `Player.deletePremiumItem`.
+    DeletePremiumItem {
+        char_id: i32,
+        item_num: i32,
+    },
+    /// `ContactList.remove`'s `DELETE FROM character_contacts`.
+    RemoveContact {
+        char_id: i32,
+        contact_id: i32,
+    },
+    SaveHeroMessage {
+        char_id: i32,
+        message: String,
+    },
     SaveHeroDiary {
         char_id: i32,
         time: i64,
@@ -422,6 +582,12 @@ pub enum DbCommand {
         clan_id: i32,
         level: i32,
     },
+    /// `clan_data.exp` — Essence's clan exp (`Clan._exp`). Java leaves it to
+    /// the next `updateClanInDB`; here every change writes through.
+    UpdateClanExp {
+        clan_id: i32,
+        exp: i32,
+    },
     /// `Clan.addNewSkill` — upsert a learned clan skill (`sub_pledge_id = -2`,
     /// the main pledge). Keyed on `(clan_id, skill_id)`, so a re-grant at a
     /// higher level replaces the row.
@@ -430,12 +596,24 @@ pub enum DbCommand {
         skill_id: i32,
         skill_level: i32,
         skill_name: String,
+        /// -2 the clan's own set, 0 the main clan's squad skills, else a unit.
+        sub_pledge_id: i32,
+        /// Java `addNewSkill` replaced an existing level: its
+        /// `UPDATE clan_skills SET skill_level=? WHERE skill_id=? AND clan_id=?`
+        /// matches the skill's rows of every sub type, kept as written.
+        relevel: bool,
     },
     /// Delete one learned clan skill row (`sub_pledge_id = -2`). Used to purge a
     /// residence skill wrongly stored on the clan by a pre-fix `//give_clan_skills`.
     DeleteClanSkill {
         clan_id: i32,
         skill_id: i32,
+    },
+    /// `ClanVariables.storeMe`: the clan's whole `clan_variables` set, which
+    /// replaces the stored rows.
+    StoreClanVariables {
+        clan_id: i32,
+        values: Vec<(String, String)>,
     },
     /// Fire-and-forget clan reputation persist (`Clan.setReputationScore`, which
     /// Java writes via `updateClanScoreInDb`).
@@ -651,6 +829,59 @@ pub enum DbCommand {
         var: String,
         value: String,
     },
+    /// `SecondaryPasswordAuth.loadPassword`: the account's `secauth_%`
+    /// rows, answered by [`DbEvent::SecondaryAuthLoaded`](super::DbEvent).
+    LoadSecondaryAuth {
+        client_id: u32,
+        account: String,
+    },
+    /// Delete one `account_gsdata` row (Java `AccountVariables.remove`).
+    DeleteAccountVar {
+        account_name: String,
+        var: String,
+    },
+    /// Every account's `account_gsdata` rows whose `var` starts with
+    /// `prefix` (the limit shop's resets). Java spares online accounts; the
+    /// port drops theirs too, their counters living in memory.
+    DeleteAccountVarsWithPrefix {
+        prefix: String,
+    },
+    /// Every account's `account_gsdata` row named `var` (Java
+    /// `AccountVariables.deleteVipPurchases`).
+    DeleteAccountVarForAll {
+        var: String,
+    },
+    /// `REPLACE INTO collections` for one registered item (Java
+    /// `storeCollections`, which runs with the character store).
+    StoreCollection {
+        account_name: String,
+        item_id: i32,
+        collection_id: i32,
+        index: i32,
+    },
+    /// `PrisonManager.savePrisoners`: `DELETE FROM prisoners`, then a row
+    /// per prisoner held.
+    ReplacePrisoners {
+        rows: Vec<crate::db::PrisonerRow>,
+    },
+    /// `Player.storeRelics`: `REPLACE INTO relics` for each of the
+    /// account's relics.
+    StoreRelics {
+        account_name: String,
+        rows: Vec<crate::db::RelicRow>,
+    },
+    /// `Player.storeRelicCollections`: `REPLACE INTO relic_collections` for
+    /// each registered relic.
+    StoreRelicCollections {
+        account_name: String,
+        rows: Vec<crate::db::RelicCollectionRow>,
+    },
+    /// Rewrite the account's `collection_favorites` (Java
+    /// `storeCollectionFavorites`: delete all, then insert each).
+    StoreCollectionFavorites {
+        account_name: String,
+        collection_ids: Vec<i32>,
+    },
     /// Upsert a single `character_variables` row for a (possibly offline)
     /// character — a targeted replace (delete + insert), unlike the wholesale
     /// rewrite in the player flush. Used to bank Olympiad trade points for
@@ -669,8 +900,22 @@ pub enum DbCommand {
     DeletePremium {
         account_name: String,
     },
-    /// Insert a fresh Lucky Lottery round (Java `Lottery.INSERT_LOTTERY`, G26.5).
-    /// `newprize` starts equal to `prize`.
+    /// `RebirthManager.insertFirst`: `INSERT INTO rebirth_system (charId,
+    /// rebirthCount) VALUES (?,1)`.
+    InsertFirstRebirth {
+        char_id: i32,
+    },
+    /// `RebirthManager.updateCount`.
+    UpdateRebirthCount {
+        char_id: i32,
+        count: i32,
+    },
+    /// `RebirthManager.saveSelectedSkills`: an `UPDATE`, so nothing without
+    /// a row.
+    SaveRebirthSkills {
+        char_id: i32,
+        skills: String,
+    },
     /// Persist a whole mail message (Java `Message.getStatement` INSERT) —
     /// G30. Attachments are separate `items` rows, written by `StoreMailItems`.
     StoreMail {
@@ -697,6 +942,32 @@ pub enum DbCommand {
         owner_id: i32,
         items: Vec<ItemRow>,
     },
+    /// `ExRequestUserWatcherAdd`'s `INSERT INTO character_surveillances`.
+    InsertSurveillance {
+        char_id: i32,
+        target_id: i32,
+    },
+    /// `ExRequestUserWatcherDelete`'s row delete.
+    DeleteSurveillance {
+        char_id: i32,
+        target_id: i32,
+    },
+    /// `Player.addPenaltyItem`'s `INSERT INTO item_restore`.
+    InsertItemRestore {
+        owner_id: i32,
+        object_id: i32,
+        date_lost: String,
+        killer_obj: i32,
+    },
+    /// `Player.removePenaltyItem`'s `DELETE FROM item_restore WHERE objectId=?`.
+    DeleteItemRestore {
+        object_id: i32,
+    },
+    /// `item.setOwnerId(0); item.updateDatabase(true)`: the oldest penalty
+    /// item, pushed out of a full list, left in the table with no owner.
+    OrphanItem {
+        object_id: i32,
+    },
     /// Replace the `loc = 'MAIL'` item rows of one message (delete-then-insert,
     /// the house style for a whole container).
     StoreMailItems {
@@ -704,36 +975,61 @@ pub enum DbCommand {
         owner_id: i32,
         items: Vec<ItemRow>,
     },
-    StoreLottery {
-        idnr: i32,
-        enddate: i64,
-        prize: i64,
-    },
-    /// Mark a lottery round drawn (Java `Lottery.UPDATE_LOTTERY`): winning
-    /// numbers + per-tier prizes + the pot carried to the next round.
-    FinishLottery {
-        idnr: i32,
-        prize: i64,
-        newprize: i64,
-        number1: i32,
-        number2: i32,
-        prize1: i64,
-        prize2: i64,
-        prize3: i64,
-    },
-    /// Grow the current round's pot after a ticket sale (Java
-    /// `Lottery.UPDATE_PRICE`).
-    IncreaseLotteryPrize {
-        idnr: i32,
-        prize: i64,
-    },
-    /// Query the sold tickets of a round for the draw (Java
-    /// `Lottery.SELECT_LOTTERY_ITEM`): the persisted item 4442 rows. Replies with
-    /// [`super::event::DbEvent::LotteryTicketsLoaded`].
     /// `CustomMailManager`'s poll: read every pending `custom_mail` row. The
     /// rows an operator (or a web shop) writes straight into the table are the
     /// whole interface — the game server only ever reads and deletes them.
     LoadCustomMail,
+    /// `RankManager.update`'s character list: characters seen since `since`
+    /// (epoch ms), of access level 0 and above level 39, by exp then online
+    /// time, the first 500, each with its race and class place; the same
+    /// characters by total kills; and the clans by exp. Replies with
+    /// [`super::event::DbEvent::CharacterRankingLoaded`].
+    LoadCharacterRanking {
+        since: i64,
+    },
+    /// `ExOlympiadMyRankingInfo`'s reads: the noble's place among its base
+    /// class in `olympiad_nobles` and `olympiad_nobles_eom` (by points then
+    /// wins, the first 500) and its `heroes` counts. Replies with
+    /// [`super::event::DbEvent::OlympiadMyRankingLoaded`].
+    /// `PetNameTable.doesPetNameExist`: is `name` stored for a `pets` row
+    /// whose collar is of `collar_item_id`. Replies with
+    /// [`super::event::DbEvent::PetNameChecked`].
+    CheckPetName {
+        client_id: u32,
+        pet_oid: i32,
+        name: String,
+        collar_item_id: i32,
+    },
+    LoadOlympiadMyRanking {
+        client_id: u32,
+        char_id: i32,
+        class_id: i32,
+    },
+    /// `RankingHistory.store`: today's rank and exp for the character, and
+    /// the days before `oldest_day` dropped.
+    StoreRankingHistory {
+        char_id: i32,
+        day: i32,
+        ranking: i32,
+        exp: i64,
+        oldest_day: i32,
+    },
+    /// `RankingHistory.getData`'s read. Replies with
+    /// [`super::event::DbEvent::RankingHistoryLoaded`].
+    LoadRankingHistory {
+        client_id: u32,
+        char_id: i32,
+    },
+    /// `PurgeRankingManager.restoreByCategories` for categories 1–9: the
+    /// `character_purge` rows ranked by `points + keys * 1000000`, best
+    /// first. Replies with [`super::event::DbEvent::PurgeRankingLoaded`].
+    LoadPurgeRanking,
+    /// One character's `character_purge` row of a category (the weekly
+    /// purge reward's `DELETE_SUBJUGATION`).
+    DeletePurgeRow {
+        char_id: i32,
+        category: i32,
+    },
     /// `TaskBirthday`'s query: every character whose `create_date` ends in one
     /// of these `MM-DD` day keys, with the year that day belongs to (the task
     /// catches up a day at a time, so a run can carry several). Replies with
@@ -746,9 +1042,6 @@ pub enum DbCommand {
     DeleteCustomMail {
         date: String,
         receiver: i32,
-    },
-    LoadLotteryTickets {
-        round: i32,
     },
     /// Upsert a finished Monster Race result (Java `MonsterRace.saveHistory`).
     SaveMdtHistory {
@@ -787,6 +1080,140 @@ pub enum DbCommand {
     /// Delete an auction + all its bids (Java `ItemAuctionManager.deleteAuction`).
     DeleteItemAuction {
         auction_id: i32,
+    },
+    /// `REPLACE INTO world_exchange_items` for each row (Java
+    /// `WorldExchangeManager.insert` and `storeMe`).
+    StoreWorldExchange {
+        rows: Vec<crate::db::WorldExchangeRow>,
+    },
+    /// `ItemHistoryTransaction.storeInDB`: one private store sale.
+    InsertItemTransaction {
+        row: crate::db::ItemTransactionRow,
+    },
+    /// `PrivateStoreHistoryManager.reset`'s `TRUNCATE`.
+    TruncateItemTransactions,
+    /// `UniqueGachaManager.restoreGachaHistory`: the first 110 rows of
+    /// `character_gacha_history` by `receive_time`, across every character.
+    /// Replies with [`super::event::DbEvent::GachaHistoryLoaded`].
+    LoadGachaHistory,
+    /// `PartyMatchingHistoryTable`'s restore: the newest 100 rows, newest
+    /// first. Replies with
+    /// [`super::event::DbEvent::PartyMatchingHistoryLoaded`].
+    LoadPartyMatchingHistory,
+    /// `PartyMatchingHistoryTable.storeMe`: every row deleted, then the
+    /// history inserted as (title, leader) in order.
+    StorePartyMatchingHistory {
+        rows: Vec<(String, String)>,
+    },
+    /// `UniqueGachaManager.storeGachaHistory`: the entries not stored yet,
+    /// each inserted; one hitting the primary key is logged.
+    StoreGachaHistory {
+        rows: Vec<crate::db::GachaHistoryRow>,
+    },
+    /// `LongTimeEvent.destroyItemsOnEnd`'s `DELETE FROM items WHERE
+    /// item_id=?`, whoever holds them.
+    DeleteItemsByItemId {
+        item_id: i32,
+    },
+    /// `LeonasDungeonManager.deleteAllDungeonRankingData`.
+    ClearLeonasRanking,
+    /// `LeonasDungeonManager.saveDungeonRankingToDatabase`: (char id,
+    /// points) for every held entry.
+    SaveLeonasRanking {
+        rows: Vec<(i32, i32)>,
+    },
+    /// `ClanDungeonRankingManager.deleteAllDungeonRankingData`.
+    ClearClanDungeonRanking,
+    /// `ClanDungeonRankingManager.saveDungeonRankingToDatabase`: (char id,
+    /// points) for every held entry.
+    SaveClanDungeonRanking {
+        rows: Vec<(i32, i32)>,
+    },
+    /// `GachaWarehouse.restore`: the owner's `loc = 'GACHA'` items. Replies
+    /// with [`super::event::DbEvent::GachaWarehouseLoaded`].
+    LoadGachaWarehouse {
+        owner_id: i32,
+    },
+    /// `BlackCouponManager.restorePlayerRecords`' select: the owner's
+    /// destroyed items, by primary key. Replies with
+    /// [`super::event::DbEvent::BlackCouponLoaded`].
+    LoadBlackCoupon {
+        owner_id: i32,
+    },
+    /// `BlackCouponManager`'s writes: the restored rows deleted, then the new
+    /// ones put in (`REPLACE INTO` over a table whose columns are all key,
+    /// so a present row stays as it is).
+    FlushBlackCoupon {
+        delete: Vec<crate::db::BlackCouponRow>,
+        store: Vec<crate::db::BlackCouponRow>,
+    },
+    /// The gacha warehouse's item writes: every `loc = 'GACHA'` row of the
+    /// owner deleted, then the current set inserted.
+    StoreGachaWarehouse {
+        owner_id: i32,
+        items: Vec<ItemRow>,
+    },
+    /// `MableGameData.getPlayerState`'s `INSERT` of a new account's state.
+    InsertMableGame {
+        row: crate::db::MableRow,
+    },
+    /// `MableGameData.save`: an `UPDATE` per account, by name.
+    SaveMableGame {
+        rows: Vec<crate::db::MableRow>,
+    },
+    /// `RevengeHistoryManager.storeMe`: the table emptied, then every entry
+    /// written, by character.
+    StoreRevengeHistory {
+        rows: Vec<(i32, crate::db::RevengeRow)>,
+    },
+    /// Write one item where the world exchange put it (`Item.updateDatabase`
+    /// for a listed, cloned or returned item): its `items` row by object id,
+    /// and its augmentation and soul crystal rows.
+    StoreExchangeItem {
+        owner_id: i32,
+        item: ItemRow,
+    },
+    /// `Item.setBlessed`: the item's `blessed` variable rewritten at once.
+    SetItemBlessed {
+        object_id: i32,
+        blessed: bool,
+    },
+    /// An appearance change's `storeMe`: the item's `visualId` and
+    /// `visualAppearanceStoneId` variables rewritten at once.
+    SetItemVisual {
+        object_id: i32,
+        visual_id: i32,
+        stone_id: i32,
+    },
+    /// `Item.setTransmogId` / `removeTransmog` (`0`): the item's
+    /// `transmogId` variable rewritten at once.
+    SetItemTransmog {
+        object_id: i32,
+        transmog_id: i32,
+    },
+    /// `Transmog.onPlayerLogout`: the appearance collection, by owner (the
+    /// character id, or the account with `TransmogShareAccount`).
+    StoreTransmogs {
+        owner: String,
+        item_ids: Vec<i32>,
+    },
+    /// `new Couple(player1, player2)`: the `mods_wedding` insert.
+    InsertCouple {
+        couple: crate::model::wedding::Couple,
+    },
+    /// `Couple.marry`.
+    MarryCouple {
+        id: i32,
+        wedding_date: i64,
+    },
+    /// `Couple.divorce`.
+    DeleteCouple {
+        id: i32,
+    },
+    /// Java `Item.removeFromDb`: the `items` row and the item's attribute
+    /// rows.
+    DeleteItemRow {
+        object_id: i32,
     },
     /// Insert a punishment row (Java `PunishmentTask.onStart`'s INSERT, G31).
     /// The `id` is allocated on the game thread so the row can be deleted by id
@@ -882,6 +1309,43 @@ pub enum DbCommand {
     /// Harmless there and here: the online half runs straight after and writes
     /// the same 0 into memory.
     ResetWorldChatPoints,
+    /// `AbstractDailyMissionHandler.reset`'s
+    /// `DELETE FROM character_daily_rewards WHERE rewardId = ? AND status = 3`.
+    ResetDailyMission {
+        reward_id: i32,
+    },
+    /// `Instance.setReenterTime`'s `INSERT IGNORE INTO character_instance_time`
+    /// — an existing row keeps its time.
+    StoreInstanceTime {
+        char_id: i32,
+        template_id: i32,
+        time: i64,
+    },
+    /// `InstanceManager.deleteInstanceTime`.
+    DeleteInstanceTime {
+        char_id: i32,
+        template_id: i32,
+    },
+    /// Every character's `var` row (Java `resetClanDonationPoints`'s
+    /// offline DELETE). Java filters on `characters.online = 0`, a column the
+    /// port does not keep; an online character's variables live in memory
+    /// and the autosave writes them back, so dropping their row too is safe.
+    DeleteCharVarForAll {
+        var: String,
+    },
+    /// Every `character_skills_save` row of `skill_id`, whatever its restore
+    /// type (Java `resetDailySkills`' offline DELETE; the online filter
+    /// dropped as for [`DbCommand::DeleteCharVarForAll`] — an online
+    /// player's live reuse is cleared in memory and the autosave rewrites
+    /// the rest).
+    DeleteSkillSaveForAll {
+        skill_id: i32,
+    },
+    /// Every `character_item_reuse_save` row of `item_id` (Java
+    /// `resetDailyItems`' offline DELETE, same online-filter note).
+    DeleteItemReuseForAll {
+        item_id: i32,
+    },
     /// The offline-population vitality refill (Java `DailyTaskManager
     /// .resetVitalityDaily`/`resetVitalityWeekly`, G33): `weekly` sets the pool
     /// to max, otherwise adds `MAX/4`. Online players are refilled in memory on
@@ -897,6 +1361,18 @@ pub enum DbCommand {
     /// no-op if the name doesn't exist.
     RepairCharacter {
         char_name: String,
+    },
+    /// `AdminTeleport.changeCharacterPosition` (`//recall <name>` on an
+    /// **offline** character): `UPDATE characters SET x=?, y=?, z=? WHERE
+    /// char_name=?`. The update count comes back as
+    /// [`DbEvent::OfflinePositionSet`](crate::db::DbEvent::OfflinePositionSet)
+    /// so the GM gets Java's line for each outcome.
+    SetOfflinePosition {
+        client_id: u32,
+        char_name: String,
+        x: i32,
+        y: i32,
+        z: i32,
     },
     Shutdown,
 }

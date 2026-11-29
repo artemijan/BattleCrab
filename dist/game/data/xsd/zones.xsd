@@ -57,6 +57,7 @@
 												<xs:enumeration value="territoryId" />
 												<xs:enumeration value="townId" />
 												<xs:enumeration value="mapId" />
+												<xs:enumeration value="teleportLoc" />
 											</xs:restriction>
 										</xs:simpleType>
 									</xs:attribute>
@@ -146,6 +147,7 @@
 									<xs:enumeration value="DerbyTrackZone" />
 									<xs:enumeration value="EffectZone" />
 									<xs:enumeration value="FishingZone" />
+									<xs:enumeration value="FlagPvPZone" />
 									<xs:enumeration value="FortZone" />
 									<xs:enumeration value="HqZone" />
 									<xs:enumeration value="JailZone" />
@@ -160,6 +162,7 @@
 									<xs:enumeration value="NpcSpawnTerritory" />
 									<xs:enumeration value="OlympiadStadiumZone" />
 									<xs:enumeration value="PeaceZone" />
+									<xs:enumeration value="PrisonZone" />
 									<xs:enumeration value="ResidenceHallTeleportZone" />
 									<xs:enumeration value="ResidenceTeleportZone" />
 									<xs:enumeration value="RespawnZone" />
@@ -174,6 +177,7 @@
 									<xs:enumeration value="SayuneZone" />
 									<xs:enumeration value="UndyingZone" />
 									<xs:enumeration value="TeleportZone" />
+									<xs:enumeration value="TimedHuntingZone" />
 								</xs:restriction>
 							</xs:simpleType>
 						</xs:attribute>

@@ -39,66 +39,70 @@ fn count_stat(
 // fromLevel / toLevel
 // ---------------------------------------------------------------------------
 
-/// Frenzy 176 — the clearest case. Two extra `PAtk` and two extra
-/// `CriticalRate` effects are declared `fromLevel="6" toLevel="9"`, on top of
-/// the ungated ones every level has. Before this fix all four were live from
-/// level 1, silently over-buffing every low-level Frenzy.
+/// Guts 139 — the clearest case. A `MagicalDefence` and a `MaxHp` effect are
+/// declared `fromLevel="8" toLevel="10"`, and Guts has no ungated copy of
+/// either, so levels 1–7 carry none and 8–10 one each. Without the gate both
+/// would be live from level 1.
 #[test]
-fn frenzy_gains_its_extra_patk_effects_only_from_level_six() {
+fn guts_gains_its_gated_effects_only_from_level_eight() {
     let skills = super::dist::skills_owned();
-    let low_patk = count_stat(&skills, 176, 1, Stat::PhysicalAttack);
-    let low_crit = count_stat(&skills, 176, 1, Stat::CriticalRate);
     assert!(
-        low_patk > 0,
-        "sanity: the ungated PAtk effects are still there at level 1"
+        count_stat(&skills, 139, 1, Stat::PhysicalDefence) > 0,
+        "sanity: the ungated PDef effects are there at level 1"
     );
-
-    for level in 1..=5 {
+    for level in 1..=7 {
         assert_eq!(
-            count_stat(&skills, 176, level, Stat::PhysicalAttack),
-            low_patk,
-            "level {level}: no extra PAtk"
+            count_stat(&skills, 139, level, Stat::MagicalDefence),
+            0,
+            "level {level}: no MDef yet"
         );
         assert_eq!(
-            count_stat(&skills, 176, level, Stat::CriticalRate),
-            low_crit,
-            "level {level}: no extra CriticalRate"
+            count_stat(&skills, 139, level, Stat::MaxHp),
+            0,
+            "level {level}: no MaxHp yet"
         );
     }
-    for level in 6..=9 {
+    for level in 8..=10 {
         assert_eq!(
-            count_stat(&skills, 176, level, Stat::PhysicalAttack),
-            low_patk + 2,
-            "level {level}: the two gated PAtk effects joined"
+            count_stat(&skills, 139, level, Stat::MagicalDefence),
+            1,
+            "level {level}: the gated MDef joined"
         );
         assert_eq!(
-            count_stat(&skills, 176, level, Stat::CriticalRate),
-            low_crit + 2,
-            "level {level}: the two gated CriticalRate effects joined"
+            count_stat(&skills, 139, level, Stat::MaxHp),
+            1,
+            "level {level}: the gated MaxHp joined"
         );
     }
 }
 
 /// The boundaries are inclusive on both ends (`from <= level && to >= level`),
-/// which is where an off-by-one would hide.
+/// which is where an off-by-one would hide: Guts' 8–10 gate at 7, 8 and 10.
+/// A gate that also names sub-levels needs both: Sword Shield 483's
+/// `PhysicalAttack` is `fromLevel="7" toLevel="8" fromSubLevel="2001"
+/// toSubLevel="2030"`, so the base level 7 does not carry it.
 #[test]
 fn the_level_range_is_inclusive_at_both_ends() {
     let skills = super::dist::skills_owned();
-    let base = count_stat(&skills, 176, 1, Stat::PhysicalAttack);
     assert_eq!(
-        count_stat(&skills, 176, 5, Stat::PhysicalAttack),
-        base,
+        count_stat(&skills, 139, 7, Stat::MaxHp),
+        0,
         "one below the range: not yet"
     );
     assert_eq!(
-        count_stat(&skills, 176, 6, Stat::PhysicalAttack),
-        base + 2,
+        count_stat(&skills, 139, 8, Stat::MaxHp),
+        1,
         "the first level in range: included"
     );
     assert_eq!(
-        count_stat(&skills, 176, 9, Stat::PhysicalAttack),
-        base + 2,
+        count_stat(&skills, 139, 10, Stat::MaxHp),
+        1,
         "the last level in range: still included"
+    );
+    assert_eq!(
+        count_stat(&skills, 483, 7, Stat::PhysicalAttack),
+        0,
+        "sub-level 0 is outside 2001–2030"
     );
 }
 
@@ -182,29 +186,29 @@ fn guts_keeps_its_ungated_effect_and_drops_the_enchant_only_one() {
 
 /// A guard on the whole datapack: no loaded skill level may carry an effect
 /// whose declared range excludes it. Rather than re-parse the XML here, this
-/// asserts the *outcome* on the two weapon-mastery skills whose
-/// `TriggerSkillByAttack` is `fromLevel="9" toLevel="45"` — they have levels
-/// below 9, which must come out clean.
+/// asserts the *outcome* on the two weapon masteries whose
+/// `TriggerSkillByDamageDealt` is level-gated — Sword / Blunt Weapon Mastery
+/// 205 from 9, Fist Weapon Mastery 210 (two triggers) from 11. Their lower
+/// levels must come out clean.
 ///
-/// (`TriggerSkillByAttack` is itself unported, so what is asserted is that the
-/// *count* of effects differs across the boundary — the gate ran.)
+/// What is asserted is that the *count* of effects grows across the boundary by
+/// exactly the triggers — the gate ran.
 #[test]
 fn weapon_mastery_effect_count_changes_at_its_boundary() {
     let skills = super::dist::skills_owned();
-    for id in [205, 209] {
-        let below = skills.get(id, 8).map(|s| s.effects.len());
-        let at = skills.get(id, 9).map(|s| s.effects.len());
+    for (id, first, triggers) in [(205, 9, 1), (210, 11, 2)] {
+        let below = skills.get(id, first - 1).map(|s| s.effects.len());
+        let at = skills.get(id, first).map(|s| s.effects.len());
         // Both levels must exist for the comparison to mean anything.
         assert!(
             below.is_some() && at.is_some(),
-            "skill {id} has levels 8 and 9"
+            "skill {id} has levels {} and {first}",
+            first - 1
         );
-        // `TriggerSkillByAttack` is unported, so it contributes no
-        // `SkillEffect` either way — the assertion is simply that gating did
-        // not corrupt the surrounding effects.
-        assert!(
-            below.unwrap() <= at.unwrap(),
-            "skill {id}: level 8 carries no more effects than level 9"
+        assert_eq!(
+            below.unwrap() + triggers,
+            at.unwrap(),
+            "skill {id}: level {first} adds the triggers to the level below's effects"
         );
     }
 }

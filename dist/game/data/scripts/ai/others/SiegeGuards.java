@@ -1,18 +1,22 @@
 /*
- * This file is part of the L2J Mobius project.
+ * Copyright (c) 2013 L2jMobius
  * 
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
  * 
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
- * General Public License for more details.
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
  * 
- * You should have received a copy of the GNU General Public License
- * along with this program. If not, see <http://www.gnu.org/licenses/>.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+ * IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 package ai.others;
 
@@ -20,28 +24,32 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.l2jmobius.commons.threads.ThreadPool;
+import org.l2jmobius.gameserver.entity.World;
+import org.l2jmobius.gameserver.entity.WorldObject;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Playable;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.item.type.WeaponType;
+import org.l2jmobius.gameserver.entity.spawns.Spawn;
 import org.l2jmobius.gameserver.geoengine.GeoEngine;
-import org.l2jmobius.gameserver.instancemanager.CastleManager;
-import org.l2jmobius.gameserver.model.World;
-import org.l2jmobius.gameserver.model.WorldObject;
-import org.l2jmobius.gameserver.model.actor.Attackable;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Playable;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.item.type.WeaponType;
-import org.l2jmobius.gameserver.model.siege.Castle;
-import org.l2jmobius.gameserver.model.siege.Fort;
-import org.l2jmobius.gameserver.model.skill.Skill;
-
-import ai.AbstractNpcAI;
+import org.l2jmobius.gameserver.managers.CastleManager;
+import org.l2jmobius.gameserver.mechanics.events.EventType;
+import org.l2jmobius.gameserver.mechanics.events.ListenerRegisterType;
+import org.l2jmobius.gameserver.mechanics.events.annotations.RegisterEvent;
+import org.l2jmobius.gameserver.mechanics.events.annotations.RegisterType;
+import org.l2jmobius.gameserver.mechanics.events.holders.sieges.OnCastleSiegeFinish;
+import org.l2jmobius.gameserver.mechanics.script.Script;
+import org.l2jmobius.gameserver.mechanics.siege.Castle;
+import org.l2jmobius.gameserver.mechanics.siege.Fort;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
 
 /**
  * @author Mobius
  */
-public class SiegeGuards extends AbstractNpcAI
+public class SiegeGuards extends Script
 {
-	//@formatter:off
+	// @formatter:off
 	// NPCs
 	private static final int[] CASTLE_GUARDS = 
 	{
@@ -64,10 +72,10 @@ public class SiegeGuards extends AbstractNpcAI
 		35010, 35011, 35012, 35013, 35014, 35020, 35021, 35022, 35023, 35024, 35030, 35031, 35032, 35033, 35034, 35040, 35041, 35042, 35043, 35044, 35050, 35051, 35052, 35053, 35054, 35092, 35093, 35094,
 		35134, 35135, 35136, 35176, 35177, 35178, 35218, 35219, 35220, 35261, 35262, 35263, 35264, 35265, 35308, 35309, 35310, 35352, 35353, 35354, 35497, 35498, 35499, 35500, 35501, 35544, 35545, 35546
 	};
-	//@formatter:on
+	// @formatter:on
 	@SuppressWarnings("unchecked")
-	protected static final List<Npc>[] RESIDENCE_GUARD_MAP = new CopyOnWriteArrayList[122];
-	protected static final boolean[] RESIDENCE_WORKING = new boolean[122];
+	protected static final List<Npc>[] RESIDENCE_GUARD_MAP = new CopyOnWriteArrayList[123];
+	protected static final boolean[] RESIDENCE_WORKING = new boolean[123];
 	
 	public SiegeGuards()
 	{
@@ -90,7 +98,7 @@ public class SiegeGuards extends AbstractNpcAI
 		{
 			final int residenceId = castle.getResidenceId();
 			RESIDENCE_GUARD_MAP[residenceId] = new CopyOnWriteArrayList<>();
-			ThreadPool.scheduleAtFixedRate(new AggroCheckTask(residenceId), residenceId * 100L, 3000);
+			ThreadPool.scheduleAtFixedRate(new AggroCheckTask(residenceId), residenceId * 100, 3000);
 		}
 	}
 	
@@ -112,6 +120,7 @@ public class SiegeGuards extends AbstractNpcAI
 				{
 					return;
 				}
+				
 				RESIDENCE_WORKING[_residenceId] = true;
 			}
 			
@@ -124,10 +133,9 @@ public class SiegeGuards extends AbstractNpcAI
 					continue;
 				}
 				
-				// Remove dead guards.
+				// Ignore dead guards.
 				if (guard.isDead())
 				{
-					guards.remove(guard);
 					continue;
 				}
 				
@@ -139,32 +147,22 @@ public class SiegeGuards extends AbstractNpcAI
 				
 				// Skip if guard has an active target (not dead/invis/invul and is within range).
 				final WorldObject target = guard.getTarget();
-				final Creature targetCreature = (target != null) && target.isCreature() ? (Creature) target : null;
+				final Creature targetCreature = target == null ? null : target.asCreature();
 				if ((targetCreature != null) && !targetCreature.isDead() && !targetCreature.isInvisible() && !targetCreature.isInvul() && (guard.calculateDistance2D(targetCreature) < guard.getAggroRange()))
 				{
 					continue;
 				}
 				
-				// Iterate all players/summons within aggro range...
-				for (Playable nearby : World.getInstance().getVisibleObjectsInRange(guard, Playable.class, guard.getAggroRange()))
+				// Find first valid target within aggro range and start attacking it.
+				World.forFirstVisibleObjectInRange(guard, Playable.class, guard.getAggroRange(), nearby ->
 				{
-					// Do not attack players/summons who are dead/invis/invul or cannot be seen.
 					if (nearby.isDead() || nearby.isInvisible() || nearby.isInvul() || !GeoEngine.getInstance().canSeeTarget(guard, nearby))
 					{
-						continue;
+						return false;
 					}
-					
-					// Do not attack defenders who are registered to this castle.
-					final Player player = nearby.getActingPlayer();
-					if ((player.getSiegeState() == 2) && player.isRegisteredOnThisSiegeField(guard.getScriptValue()))
-					{
-						continue;
-					}
-					
-					// Attack the target and stop searching.
-					((Attackable) guard).addDamageHate(nearby, 0, 999);
-					break;
-				}
+					final Player player = nearby.asPlayer();
+					return !((player.getSiegeState() == 2) && player.isRegisteredOnThisSiegeField(guard.getScriptValue()));
+				}, nearby -> guard.asAttackable().addDamageHate(nearby, 0, 999));
 			}
 			
 			synchronized (RESIDENCE_WORKING)
@@ -175,34 +173,26 @@ public class SiegeGuards extends AbstractNpcAI
 	}
 	
 	@Override
-	public String onAttack(Npc npc, Player attacker, int damage, boolean isSummon, Skill skill)
+	public void onAttack(Npc npc, Player attacker, int damage, boolean isSummon, Skill skill)
 	{
 		if ((attacker.getSiegeState() == 2) && !attacker.isRegisteredOnThisSiegeField(npc.getScriptValue()))
 		{
-			((Attackable) npc).stopHating(attacker);
-			return null;
+			npc.asAttackable().stopHating(attacker);
 		}
-		return super.onAttack(npc, attacker, damage, isSummon, skill);
 	}
 	
 	@Override
-	public String onKill(Npc npc, Player killer, boolean isSummon)
+	public void onKill(Npc npc, Player killer, boolean isSummon)
 	{
 		final int residenceId = npc.getScriptValue();
-		final List<Npc> guardList = RESIDENCE_GUARD_MAP[residenceId];
-		if (guardList != null)
-		{
-			guardList.remove(npc);
-		}
-		else
+		if (residenceId == 0)
 		{
 			RESIDENCE_GUARD_MAP[0].remove(npc);
 		}
-		return super.onKill(npc, killer, isSummon);
 	}
 	
 	@Override
-	public String onSpawn(Npc npc)
+	public void onSpawn(Npc npc)
 	{
 		npc.setRandomWalking(false);
 		if ((npc.getTemplate().getBaseAttackType() != WeaponType.SWORD) && (npc.getTemplate().getBaseAttackType() != WeaponType.POLE))
@@ -215,16 +205,46 @@ public class SiegeGuards extends AbstractNpcAI
 		final int residenceId = fortress != null ? fortress.getResidenceId() : (castle != null ? castle.getResidenceId() : 0);
 		npc.setScriptValue(residenceId);
 		final List<Npc> guardList = RESIDENCE_GUARD_MAP[residenceId];
-		if (guardList != null)
+		if ((residenceId > 0) && (guardList != null))
 		{
-			guardList.add(npc);
+			if (!guardList.contains(npc))
+			{
+				guardList.add(npc);
+			}
 		}
 		else // Residence id not found.
 		{
 			RESIDENCE_GUARD_MAP[0].add(npc);
 		}
+	}
+	
+	@RegisterEvent(EventType.ON_CASTLE_SIEGE_FINISH)
+	@RegisterType(ListenerRegisterType.GLOBAL)
+	public void onCastleSiegeFinish(OnCastleSiegeFinish event)
+	{
+		final Castle castle = event.getSiege().getCastle();
+		final int residenceId = castle != null ? castle.getResidenceId() : 0;
+		final List<Npc> guardList = RESIDENCE_GUARD_MAP[residenceId];
+		if (guardList == null)
+		{
+			return;
+		}
 		
-		return super.onSpawn(npc);
+		for (Npc guard : guardList)
+		{
+			final Spawn spawn = guard.getSpawn();
+			if (spawn != null)
+			{
+				spawn.stopRespawn();
+			}
+			
+			if (guard.isSpawned())
+			{
+				guard.deleteMe();
+			}
+		}
+		
+		guardList.clear();
 	}
 	
 	public static void main(String[] args)

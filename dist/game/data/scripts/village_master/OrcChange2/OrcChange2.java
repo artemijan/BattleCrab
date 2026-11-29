@@ -16,21 +16,20 @@
  */
 package village_master.OrcChange2;
 
-import org.l2jmobius.gameserver.enums.CategoryType;
-import org.l2jmobius.gameserver.enums.ClassId;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-
-import ai.AbstractNpcAI;
+import org.l2jmobius.gameserver.data.enums.CategoryType;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.enums.player.PlayerClass;
+import org.l2jmobius.gameserver.mechanics.script.Script;
 
 /**
  * Orc class transfer AI.
  * @author Adry_85
  */
-public class OrcChange2 extends AbstractNpcAI
+public class OrcChange2 extends Script
 {
 	// NPCs
-	private static final int[] NPCS =
+	private static int[] NPCS =
 	{
 		30513, // Penatus
 		30681, // Karia
@@ -38,9 +37,6 @@ public class OrcChange2 extends AbstractNpcAI
 		30865, // Ladanza
 		30913, // Tushku
 		31288, // Aklan
-		31326, // Lambac
-		31336, // Rahorakti
-		31977, // Shaka
 	};
 	
 	// Items
@@ -52,6 +48,7 @@ public class OrcChange2 extends AbstractNpcAI
 	private static final int MARK_OF_GLORY = 3203; // proof11y, proof21y, proof31y, proof32y
 	private static final int MARK_OF_CHAMPION = 3276; // proof11z
 	private static final int MARK_OF_LORD = 3390; // proof31z
+	
 	// Classes
 	private static final int DESTROYER = 46;
 	private static final int TYRANT = 48;
@@ -96,6 +93,7 @@ public class OrcChange2 extends AbstractNpcAI
 				break;
 			}
 		}
+		
 		return htmltext;
 	}
 	
@@ -106,7 +104,7 @@ public class OrcChange2 extends AbstractNpcAI
 		{
 			htmltext = "30513-19.htm"; // fnYouAreThirdClass
 		}
-		else if ((classId == DESTROYER) && (player.getClassId() == ClassId.ORC_RAIDER))
+		else if ((classId == DESTROYER) && (player.getPlayerClass() == PlayerClass.ORC_RAIDER))
 		{
 			if (player.getLevel() < 40)
 			{
@@ -122,9 +120,10 @@ public class OrcChange2 extends AbstractNpcAI
 			else if (hasQuestItems(player, MARK_OF_CHALLENGER, MARK_OF_GLORY, MARK_OF_CHAMPION))
 			{
 				takeItems(player, -1, MARK_OF_CHALLENGER, MARK_OF_GLORY, MARK_OF_CHAMPION);
-				player.setClassId(DESTROYER);
+				player.setPlayerClass(DESTROYER);
 				player.setBaseClass(DESTROYER);
-				// SystemMessage and cast skill is done by setClassId
+				
+				// SystemMessage and cast skill is done by setClassId.
 				player.broadcastUserInfo();
 				giveItems(player, SHADOW_ITEM_EXCHANGE_COUPON_C_GRADE, 15);
 				htmltext = "30513-22.htm"; // fnAfterClassChange11
@@ -134,7 +133,7 @@ public class OrcChange2 extends AbstractNpcAI
 				htmltext = "30513-23.htm"; // fnNoProof11
 			}
 		}
-		else if ((classId == TYRANT) && (player.getClassId() == ClassId.ORC_MONK))
+		else if ((classId == TYRANT) && (player.getPlayerClass() == PlayerClass.ORC_MONK))
 		{
 			if (player.getLevel() < 40)
 			{
@@ -150,9 +149,10 @@ public class OrcChange2 extends AbstractNpcAI
 			else if (hasQuestItems(player, MARK_OF_CHALLENGER, MARK_OF_GLORY, MARK_OF_DUELIST))
 			{
 				takeItems(player, -1, MARK_OF_CHALLENGER, MARK_OF_GLORY, MARK_OF_DUELIST);
-				player.setClassId(TYRANT);
+				player.setPlayerClass(TYRANT);
 				player.setBaseClass(TYRANT);
-				// SystemMessage and cast skill is done by setClassId
+				
+				// SystemMessage and cast skill is done by setClassId.
 				player.broadcastUserInfo();
 				giveItems(player, SHADOW_ITEM_EXCHANGE_COUPON_C_GRADE, 15);
 				htmltext = "30513-26.htm"; // fnAfterClassChange21
@@ -162,7 +162,7 @@ public class OrcChange2 extends AbstractNpcAI
 				htmltext = "30513-27.htm"; // fnNoProof21
 			}
 		}
-		else if ((classId == OVERLORD) && (player.getClassId() == ClassId.ORC_SHAMAN))
+		else if ((classId == OVERLORD) && (player.getPlayerClass() == PlayerClass.ORC_SHAMAN))
 		{
 			if (player.getLevel() < 40)
 			{
@@ -178,9 +178,10 @@ public class OrcChange2 extends AbstractNpcAI
 			else if (hasQuestItems(player, MARK_OF_PILGRIM, MARK_OF_GLORY, MARK_OF_LORD))
 			{
 				takeItems(player, -1, MARK_OF_PILGRIM, MARK_OF_GLORY, MARK_OF_LORD);
-				player.setClassId(OVERLORD);
+				player.setPlayerClass(OVERLORD);
 				player.setBaseClass(OVERLORD);
-				// SystemMessage and cast skill is done by setClassId
+				
+				// SystemMessage and cast skill is done by setClassId.
 				player.broadcastUserInfo();
 				giveItems(player, SHADOW_ITEM_EXCHANGE_COUPON_C_GRADE, 15);
 				htmltext = "30513-30.htm"; // fnAfterClassChange31
@@ -190,7 +191,7 @@ public class OrcChange2 extends AbstractNpcAI
 				htmltext = "30513-31.htm"; // fnNoProof31
 			}
 		}
-		else if ((classId == WARCRYER) && (player.getClassId() == ClassId.ORC_SHAMAN))
+		else if ((classId == WARCRYER) && (player.getPlayerClass() == PlayerClass.ORC_SHAMAN))
 		{
 			if (player.getLevel() < 40)
 			{
@@ -206,9 +207,10 @@ public class OrcChange2 extends AbstractNpcAI
 			else if (hasQuestItems(player, MARK_OF_PILGRIM, MARK_OF_GLORY, MARK_OF_WARSPIRIT))
 			{
 				takeItems(player, -1, MARK_OF_PILGRIM, MARK_OF_GLORY, MARK_OF_WARSPIRIT);
-				player.setClassId(WARCRYER);
+				player.setPlayerClass(WARCRYER);
 				player.setBaseClass(WARCRYER);
-				// SystemMessage and cast skill is done by setClassId
+				
+				// SystemMessage and cast skill is done by setClassId.
 				player.broadcastUserInfo();
 				giveItems(player, SHADOW_ITEM_EXCHANGE_COUPON_C_GRADE, 15);
 				htmltext = "30513-34.htm"; // fnAfterClassChange32
@@ -218,6 +220,7 @@ public class OrcChange2 extends AbstractNpcAI
 				htmltext = "30513-35.htm"; // fnNoProof32
 			}
 		}
+		
 		return htmltext;
 	}
 	
@@ -231,16 +234,16 @@ public class OrcChange2 extends AbstractNpcAI
 		}
 		else if (player.isInCategory(CategoryType.ORC_MALL_CLASS) || player.isInCategory(CategoryType.ORC_FALL_CLASS))
 		{
-			final ClassId classId = player.getClassId();
-			if ((classId == ClassId.ORC_RAIDER) || (classId == ClassId.DESTROYER))
+			final PlayerClass playerClass = player.getPlayerClass();
+			if ((playerClass == PlayerClass.ORC_RAIDER) || (playerClass == PlayerClass.DESTROYER))
 			{
 				htmltext = "30513-02.htm"; // fnClassList1
 			}
-			else if ((classId == ClassId.ORC_MONK) || (classId == ClassId.TYRANT))
+			else if ((playerClass == PlayerClass.ORC_MONK) || (playerClass == PlayerClass.TYRANT))
 			{
 				htmltext = "30513-06.htm"; // fnClassList2
 			}
-			else if ((classId == ClassId.ORC_SHAMAN) || (classId == ClassId.OVERLORD) || (classId == ClassId.WARCRYER))
+			else if ((playerClass == PlayerClass.ORC_SHAMAN) || (playerClass == PlayerClass.OVERLORD) || (playerClass == PlayerClass.WARCRYER))
 			{
 				htmltext = "30513-10.htm"; // fnClassList3
 			}
@@ -253,6 +256,7 @@ public class OrcChange2 extends AbstractNpcAI
 		{
 			htmltext = "30513-18.htm"; // fnClassMismatch
 		}
+		
 		return htmltext;
 	}
 	

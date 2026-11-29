@@ -4,38 +4,21 @@
 	<xpRate min="0.033" max="0.033" /> <!-- XP modification rate -->
 	<spRate min="0.033" max="0.033" /> <!-- SP modification rate -->
 	<baits>
-		<bait itemId="47547" minPlayerLevel="1" chance="40" timeMin="105000" waitMin="15000"> <!-- Bait -->
-			<catch itemId="47550" chance="70" multiplier="1" /> <!-- Ugly Fish -->
-			<catch itemId="47551" chance="25" multiplier="1" /> <!-- Nimble Fish -->
-			<catch itemId="47552" chance="3" multiplier="1" /> <!-- Powerful Fish -->
-			<catch itemId="47553" chance="2" multiplier="1" /> <!-- Blueish Box -->
+		<!-- Common Bait -->
+		<bait itemId="45495" level="1" minPlayerLevel="20" chance="64" timeMin="45000" timeMax="45000" waitMin="15000" waitMax="15000"> <!-- Normal Bait -->
+			<catch itemId="45473" chance="65" multiplier="1" /> <!-- Blue Mackerel -->
+			<catch itemId="45481" chance="34" multiplier="1" /> <!-- Fresh Blue Mackerel -->
+			<catch itemId="45488" chance="1" multiplier="1" /> <!-- Golden Treasure Chest -->
 		</bait>
-		<bait itemId="47548" minPlayerLevel="1" chance="40" timeMin="105000" waitMin="15000"> <!-- Bait(R99) -->
-			<catch itemId="47550" chance="70" multiplier="1476" /> <!-- Ugly Fish -->
-			<catch itemId="47551" chance="25" multiplier="1804" /> <!-- Nimble Fish -->
-			<catch itemId="47552" chance="3" multiplier="1968" /> <!-- Powerful Fish -->
-			<catch itemId="47554" chance="2" multiplier="1" /> <!-- Reddish Box -->
-		</bait>
-		<bait itemId="47549" minPlayerLevel="1" chance="40" timeMin="105000" waitMin="15000"> <!-- PA Bait -->
-			<catch itemId="47550" chance="70" multiplier="1" /> <!-- Ugly Fish -->
-			<catch itemId="47551" chance="25" multiplier="1" /> <!-- Nimble Fish -->
-			<catch itemId="47552" chance="3" multiplier="1" /> <!-- Powerful Fish -->
-			<catch itemId="47554" chance="2" multiplier="1" /> <!-- Purplish Box -->
+		<!-- Event Bait -->
+		<bait itemId="49508" level="1" minPlayerLevel="20" chance="64" timeMin="45000" timeMax="45000" waitMin="15000" waitMax="15000"> <!-- Normal Bait -->
+			<catch itemId="45473" chance="65" multiplier="1" /> <!-- Blue Mackerel -->
+			<catch itemId="45481" chance="34" multiplier="1" /> <!-- Fresh Blue Mackerel -->
+			<catch itemId="45488" chance="1" multiplier="1" /> <!-- Golden Treasure Chest -->
 		</bait>
 	</baits>
 	<rods>
-		<rod itemId="45492" /> <!-- Normal Fishing Rod - 30-day -->
-		<rod itemId="45494" /> <!-- Sturdy Fishing Rod -->
-		<rod itemId="46738" /> <!-- Practice Fishing Rod -->
-		<rod itemId="46740" /> <!-- Reward Fishing Rod - 7-day -->
-		<rod itemId="27632" reduceFishingTime="100" xpMultiplier="1.5" spMultiplier="1.5" /> <!-- Fancy Fishing Rod -->
-		<rod itemId="27633" reduceFishingTime="100" xpMultiplier="1.5" spMultiplier="1.5" /> <!-- Fancy Fishing Rod - 1-day -->
-		<rod itemId="27635" reduceFishingTime="100" xpMultiplier="1.5" spMultiplier="1.5" /> <!-- Fancy Fishing Rod - 7-day -->
-		<rod itemId="27637" reduceFishingTime="100" xpMultiplier="1.5" spMultiplier="1.5" /> <!-- Fancy Fishing Rod - 30-day -->
-		<rod itemId="47557" reduceFishingTime="10" /> <!-- Master Fishing Rod - Stage 1 -->
-		<rod itemId="47558" reduceFishingTime="15" /> <!-- Master Fishing Rod - Stage 2 -->
-		<rod itemId="47559" reduceFishingTime="20" /> <!-- Master Fishing Rod - Stage 3 -->
-		<rod itemId="47560" reduceFishingTime="25" /> <!-- Master Fishing Rod - Stage 4 -->
-		<rod itemId="47561" reduceFishingTime="30" /> <!-- Master Fishing Rod - Stage 5 -->
+		<rod itemId="45492" /> <!-- Normal Fishing Rod - 1-day -->
+		<rod itemId="49506" /> <!-- Normal Fishing Rod - 10-day -->
 	</rods>
 </list>

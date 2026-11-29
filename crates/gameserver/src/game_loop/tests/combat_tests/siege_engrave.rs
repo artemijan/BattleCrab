@@ -4,7 +4,8 @@
 //! selection-testing target types that share its resolver.
 
 use super::*;
-use crate::game_loop::skills::cast::{resolve_cast_target, selection_fits, use_magic_on};
+use crate::game_loop::skills::cast::target::selection_fits;
+use crate::game_loop::skills::cast::{resolve_cast_target, use_magic_on};
 use crate::model::castle::CastleSide;
 use crate::model::siege::{Siege, SiegeClanType};
 use crate::model::skill::target::TargetType;
@@ -140,7 +141,8 @@ fn engraving_the_holy_artifact_takes_the_castle() {
 #[test]
 fn touching_the_holy_artifact_takes_nothing() {
     let (mut world, _rx) = engrave_world();
-    interact_with_npc(&mut world, CID, LEADER, ARTIFACT);
+    set_target(&mut world, CID, LEADER, Some(ARTIFACT));
+    npc_on_action(&mut world, CID, LEADER, ARTIFACT, true);
     assert_eq!(world.clans[&700].castle_id, 0);
     assert_eq!(world.clans[&500].castle_id, 3);
 }

@@ -23,6 +23,10 @@ use super::stats::Stat;
 /// the player's paperdoll check. Armor-conditioned ones stay skipped: an NPC
 /// wears no armor pieces, and Java's `<using kind="Heavy">` evaluates false
 /// there too.
+///
+/// A `StatAddForLevel` gate reads the template level. The delayed
+/// `StatAddFor*` gates read stats NPCs keep no map of, so those
+/// contributions are left out.
 fn npc_passive_mods(data: &GameData, t: &crate::data::npc_data::NpcTemplate) -> StatModifiers {
     use crate::model::skill::effects::SkillEffect;
     use crate::model::skill::target::OperateType;
@@ -36,6 +40,7 @@ fn npc_passive_mods(data: &GameData, t: &crate::data::npc_data::NpcTemplate) -> 
         }
         for effect in &skill.effects {
             if let SkillEffect::StatModifier(m) = effect
+                && npc_gate_passes(t, m)
                 && m.armor_condition == 0
                 && (m.weapon_condition == 0
                     || (t.rhand != 0
@@ -71,6 +76,13 @@ pub(crate) struct NpcStatMods {
     /// `P|MDefenseFinalizer`. All four are 1.0 on this dist.
     pub raid_p_def: f64,
     pub raid_m_def: f64,
+    /// `!creature.isNpc() || !NPC_SPEEDS_WITHOUT_STAT_BONUS` false: the M.Atk
+    /// speed keeps its template base. Off for a summon, which is no `Npc`.
+    pub speeds_without_stat_bonus: bool,
+    /// `creature.isPlayable()` — a summon. `PCriticalRateFinalizer` caps a
+    /// playable at `MaxPCritRate + ADD_MAX_PHYSICAL_CRITICAL_RATE` and leaves
+    /// everyone else uncapped.
+    pub playable: bool,
 }
 
 impl Default for NpcStatMods {
@@ -82,6 +94,8 @@ impl Default for NpcStatMods {
             raid_m_atk: 1.0,
             raid_p_def: 1.0,
             raid_m_def: 1.0,
+            speeds_without_stat_bonus: false,
+            playable: false,
         }
     }
 }
@@ -98,7 +112,10 @@ impl NpcStatMods {
     /// a raid boss's escort scales like the boss. Only the spawn site knows
     /// whether it is building a minion.
     pub(crate) fn of(cfg: &crate::config::CombatConfig, champion: bool, is_raid: bool) -> Self {
-        let mut m = Self::default();
+        let mut m = Self {
+            speeds_without_stat_bonus: cfg.npc.npc_speeds_without_stat_bonus,
+            ..Self::default()
+        };
         if cfg.champion.enable && champion {
             m.atk = cfg.champion.atk;
             m.spd_atk = cfg.champion.spd_atk;
@@ -119,6 +136,26 @@ impl NpcStatMods {
 /// like Java's `Max{Hp,Mp}Finalizer` (`base × statBonus`, then the passive/buff
 /// `mul`/`add`) — NPCs are uncapped there (the HP_LIMIT branch is player-only).
 /// Shared by spawn ([`crate::model::npc::spawn`]) and buff recompute.
+/// Java `getValue(stat, base)` on an NPC for a stat with no finalizer of its
+/// own: the template passives and the live buffs, folded the way
+/// [`npc_finalized_stats`] folds them. NPCs keep no modifier map, so a stat
+/// outside the finalized set is read through here.
+pub(crate) fn npc_stat_value(
+    data: &GameData,
+    t: &crate::data::npc_data::NpcTemplate,
+    buffs: Option<&Buffs>,
+    stat: Stat,
+    base: f64,
+) -> f64 {
+    let mut mods = npc_passive_mods(data, t);
+    for buff in buffs.map_or(&[][..], |b| &b.0[..]) {
+        for effect in buff.effects.iter().filter(|e| npc_gate_passes(t, e)) {
+            apply_modifier(&mut mods, effect);
+        }
+    }
+    finalize(&mods, stat, base)
+}
+
 pub(crate) fn npc_finalized_stats(
     data: &GameData,
     t: &crate::data::npc_data::NpcTemplate,
@@ -128,6 +165,9 @@ pub(crate) fn npc_finalized_stats(
     let sb = &data.stat_bonus;
     let caps = &data.combat_caps;
     let mut base = game_loop::npc::npc_combat_stats(t, sb);
+    if mods_in.speeds_without_stat_bonus {
+        base.m_atk_spd = t.base_m_atk_spd;
+    }
     // `PAttackFinalizer`/`MAttackFinalizer`/`P|MAttackSpeedFinalizer`:
     // `baseValue *= CHAMPION_ATK | CHAMPION_SPD_ATK` **before** the STR/DEX
     // bonus and before the buff mul/add. Multiplication commutes with the
@@ -146,27 +186,64 @@ pub(crate) fn npc_finalized_stats(
     // (buffs.0) stack on top through the same maps.
     let mut mods = npc_passive_mods(data, t);
     for buff in &buffs.0 {
-        for effect in &buff.effects {
+        for effect in buff.effects.iter().filter(|e| npc_gate_passes(t, e)) {
             apply_modifier(&mut mods, effect);
         }
     }
+    // `getValue(stat, 0)` for a stat with no finalizer: its flat add. A
+    // positive `STATIC_*` speed replaces the finalized one, uncapped.
+    let value = |stat: Stat| finalize(&mods, stat, 0.0);
+    let static_or = |stat: Stat, finalized: f64| {
+        let fixed = value(stat);
+        if fixed > 0.0 { fixed } else { finalized }
+    };
+    let p_atk = finalize(&mods, Stat::PhysicalAttack, base.p_atk).clamp(0.0, caps.max_p_atk);
+    // `(mul(MAGIC_ATTACK_BY_PHYSICAL_ATTACK) − 1) × getPAtk()` joins the M.Atk
+    // base. NPCs hold no weapon instance, so the weapon bonuses never apply.
+    let physical_bonus = (mods
+        .mul
+        .get(&Stat::MagicAttackByPhysicalAttack)
+        .copied()
+        .unwrap_or(1.0)
+        - 1.0)
+        * p_atk.trunc();
     let combat = CombatStats {
-        p_atk: finalize(&mods, Stat::PhysicalAttack, base.p_atk).clamp(0.0, caps.max_p_atk),
-        m_atk: finalize(&mods, Stat::MagicalAttack, base.m_atk).clamp(0.0, caps.max_m_atk),
+        p_atk,
+        m_atk: finalize(&mods, Stat::MagicalAttack, base.m_atk + physical_bonus)
+            .clamp(0.0, caps.max_m_atk),
         // NPCs carry no naked-base/gear split, so the defense floor is a fifth
         // of the template value (mirrors the player's `base × 0.2`).
         p_def: finalize_def(&mods, Stat::PhysicalDefence, base.p_def, base.p_def * 0.2),
         m_def: finalize_def(&mods, Stat::MagicalDefence, base.m_def, base.m_def * 0.2),
-        p_atk_spd: finalize_speed(&mods, Stat::PhysicalAttackSpeed, base.p_atk_spd as f64)
-            .clamp(1.0, caps.max_p_atk_speed) as i32,
-        m_atk_spd: finalize_speed(&mods, Stat::MagicAttackSpeed, base.m_atk_spd as f64)
-            .clamp(1.0, caps.max_m_atk_speed) as i32,
-        crit_hit: finalize(&mods, Stat::CriticalRate, base.crit_hit)
-            .clamp(0.0, caps.max_p_crit_rate),
-        m_crit_hit: base.m_crit_hit,
+        atk_speed_mult: 0.0,
+        atk_speed_mult_calc: 0.0,
+        p_atk_spd: static_or(
+            Stat::StaticPhysicalAttackSpeed,
+            finalize_speed(&mods, Stat::PhysicalAttackSpeed, base.p_atk_spd as f64)
+                .clamp(1.0, caps.max_p_atk_speed),
+        ) as i32,
+        m_atk_spd: static_or(
+            Stat::StaticMagicalAttackSpeed,
+            finalize_speed(&mods, Stat::MagicAttackSpeed, base.m_atk_spd as f64)
+                .clamp(1.0, caps.max_m_atk_speed),
+        ) as i32,
+        crit_hit: finalize(&mods, Stat::CriticalRate, base.crit_hit).clamp(
+            0.0,
+            if mods_in.playable {
+                caps.max_p_crit_rate + finalize(&mods, Stat::AddMaxPhysicalCriticalRate, 0.0)
+            } else {
+                f64::MAX
+            },
+        ),
+        m_crit_hit: finalize(&mods, Stat::MagicCriticalRate, base.m_crit_hit)
+            .clamp(0.0, caps.max_m_crit_rate),
+        p_skill_crit_rate: finalize(&mods, Stat::CriticalRateSkill, base.p_skill_crit_rate)
+            .clamp(0.0, caps.max_p_skill_crit_rate),
         accuracy: finalize(&mods, Stat::AccuracyCombat, base.accuracy as f64) as i32,
-        evasion: finalize(&mods, Stat::EvasionRate, base.evasion as f64)
-            .clamp(0.0, caps.max_evasion) as i32,
+        // `validateValue(…, NEGATIVE_INFINITY, …)`: a ceiling only — from a
+        // zero base, an evasion debuff takes it below 0.
+        evasion: finalize(&mods, Stat::EvasionRate, base.evasion as f64).min(caps.max_evasion)
+            as i32,
         magic_evasion: base.magic_evasion,
         magic_accuracy: base.magic_accuracy,
         // Range / random-damage aren't buffable here — keep the template values.
@@ -178,19 +255,25 @@ pub(crate) fn npc_finalized_stats(
     };
     let speeds = Speeds {
         // No `RUN_SPD_BOOST` for NPCs (that's a player-only base add).
-        run_spd: finalize(&mods, Stat::RunSpeed, t.base_run_spd),
-        walk_spd: finalize(&mods, Stat::WalkSpeed, t.base_walk_spd),
-        swim_run_spd: 0.0,
-        swim_walk_spd: 0.0,
+        run_spd: static_or(
+            Stat::StaticSpeed,
+            finalize(&mods, Stat::RunSpeed, t.base_run_spd),
+        ),
+        walk_spd: static_or(
+            Stat::StaticSpeed,
+            finalize(&mods, Stat::WalkSpeed, t.base_walk_spd),
+        ),
+        swim_run_spd: 120.0,
+        swim_walk_spd: 50.0,
         move_multiplier: 1.0,
         base_run_spd: t.base_run_spd,
         base_walk_spd: t.base_walk_spd,
-        // NPC templates on this dist declare no `<speed><…swim=…>`, so the
-        // swim bases are 0 — `client_move_multiplier` falls back to 1.0 for
-        // them, and nothing flips `swimming` on an NPC anyway (zone
+        // NPC templates on this dist declare no `<speed><…swim=…>`, so the swim
+        // bases are `CreatureTemplate`'s defaults, 120 and 50 (the summon info
+        // carries them), and nothing flips `swimming` on an NPC anyway (zone
         // revalidation is player-only in the port).
-        base_swim_run_spd: 0.0,
-        base_swim_walk_spd: 0.0,
+        base_swim_run_spd: 120.0,
+        base_swim_walk_spd: 50.0,
         running: false,
         swimming: false,
         swamp_multiplier: 1.0,
@@ -241,4 +324,13 @@ pub(crate) fn recompute_npc_stats_from_buffs(
     vitals.max_mp = max_mp as i32;
     vitals.cur_hp = vitals.cur_hp.min(max_hp);
     vitals.cur_mp = vitals.cur_mp.min(max_mp);
+}
+
+/// Whether an NPC folds `m`: ungated, or level-gated on its own level.
+fn npc_gate_passes(
+    t: &crate::data::npc_data::NpcTemplate,
+    m: &crate::model::skill::effects::StatModifierEffect,
+) -> bool {
+    m.gate
+        .is_none_or(|g| g == crate::model::skill::effects::PumpGate::Level(t.level))
 }

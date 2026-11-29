@@ -299,6 +299,7 @@ fn say2_body(chat_type: crate::enums::ChatType, text: &str) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_string(text);
     w.write_i32(chat_type.client_id());
+    w.write_u8(0); // share location
     w.into_bytes()
 }
 

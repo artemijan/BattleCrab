@@ -21,19 +21,17 @@
 //! picking **no** message of their own: which system message a failed
 //! precondition sends is Java-fidelity data that differs per call site (the very
 //! same "no clan" check answers `THE_TARGET_MUST_BE_A_CLAN_MEMBER` in
-//! `AdminSkill` and a plain "Target player has no clan!" in `AdminPledge`).
+//! `AdminSkill` and a plain "Target player has no clan!" elsewhere).
 //! Baking a message into the resolver would let the next ported command silently
 //! send the wrong one, so the message stays at the call site where a reviewer
 //! diffs it against the Java.
 //!
 //! Handlers that adopt this return [`Guard<()>`] and get wrapped by a thin
 //! public function that hands the rejection to [`finish`]. Keeping the wrapper
-//! separate is what lets a command run its own tail — `AdminPledge` re-shows the
-//! Game panel after *both* outcomes — without pushing that tail into the shared
-//! helper.
+//! separate is what lets a command run its own tail without pushing that tail
+//! into the shared helper.
 
 use crate::game_loop::helpers;
-use crate::network::server_packets::{SmParam, sm_ids};
 use crate::world::World;
 
 /// Why a handler stopped early, and what the client should be told about it.
@@ -46,16 +44,6 @@ use crate::world::World;
 pub(crate) enum Reject {
     /// A bare `SystemMessage(id)` — the overwhelmingly common case.
     Sm(i16),
-    /// A parameterised system message, e.g. `S1_IS_NOT_A_CLAN_LEADER` + name.
-    SmWith(i16, Vec<SmParam>),
-    /// Java `Player.sendMessage(String)` — free text through `S1_TEXT`.
-    Msg(String),
-    /// An exception that escaped the handler into Java's `AdminCommandHandler`.
-    ///
-    /// Distinct from [`Reject::Msg`] because the dispatcher catching a throw
-    /// also skips whatever the command would have run afterwards — a menu
-    /// re-show, typically. Callers that have such a tail check for this variant.
-    Abort(String),
     /// Java returns without telling the player anything.
     Silent,
 }
@@ -69,12 +57,6 @@ pub(crate) type Guard<T> = Result<T, Reject>;
 pub(crate) trait OrReject<T> {
     /// Bail with a bare system message.
     fn or_sm(self, message_id: i16) -> Guard<T>;
-    /// Bail with a parameterised system message.
-    fn or_sm_with(self, message_id: i16, params: Vec<SmParam>) -> Guard<T>;
-    /// Bail with free text (Java `sendMessage`).
-    fn or_msg(self, text: impl Into<String>) -> Guard<T>;
-    /// Bail the way a Java exception would: print, and skip the command's tail.
-    fn or_abort(self, text: impl Into<String>) -> Guard<T>;
     /// Bail without telling the player anything.
     fn or_silent(self) -> Guard<T>;
 }
@@ -82,18 +64,6 @@ pub(crate) trait OrReject<T> {
 impl<T> OrReject<T> for Option<T> {
     fn or_sm(self, message_id: i16) -> Guard<T> {
         self.ok_or(Reject::Sm(message_id))
-    }
-
-    fn or_sm_with(self, message_id: i16, params: Vec<SmParam>) -> Guard<T> {
-        self.ok_or(Reject::SmWith(message_id, params))
-    }
-
-    fn or_msg(self, text: impl Into<String>) -> Guard<T> {
-        self.ok_or_else(|| Reject::Msg(text.into()))
-    }
-
-    fn or_abort(self, text: impl Into<String>) -> Guard<T> {
-        self.ok_or_else(|| Reject::Abort(text.into()))
     }
 
     fn or_silent(self) -> Guard<T> {
@@ -105,10 +75,6 @@ impl<T> OrReject<T> for Option<T> {
 pub(crate) fn report(world: &World, client_id: u32, reject: Reject) {
     match reject {
         Reject::Sm(id) => helpers::send_sm_to_client(world, client_id, id, &[]),
-        Reject::SmWith(id, params) => helpers::send_sm_to_client(world, client_id, id, &params),
-        Reject::Msg(text) | Reject::Abort(text) => {
-            helpers::send_sm_to_client(world, client_id, sm_ids::S1_TEXT, &[SmParam::Text(text)])
-        }
         Reject::Silent => {}
     }
 }

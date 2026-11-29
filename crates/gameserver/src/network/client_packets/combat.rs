@@ -58,14 +58,13 @@ impl RequestExMagicSkillUseGround {
     }
 }
 
-/// Port of `clientpackets/RequestAcquireSkill`. `sub_type` is only meaningful
-/// for `AcquireSkillType::Subpledge` (id `3`) — out of scope here (see the G6
-/// plan's "only `CLASS`" note), read anyway to keep the reader positioned
-/// correctly if the client ever sends it.
+/// Port of `clientpackets/RequestAcquireSkill`. `sub_type` is read only for
+/// `AcquireSkillType.SUBPLEDGE` (id `3`), and is 0 otherwise.
 pub struct RequestAcquireSkill {
     pub skill_id: i32,
     pub skill_level: i32,
     pub acquire_type: i32,
+    pub sub_type: i32,
 }
 
 impl RequestAcquireSkill {
@@ -76,15 +75,21 @@ impl RequestAcquireSkill {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         let skill_id = r.read_i32()?;
-        let skill_level = r.read_i32()?;
+        // Essence splits the level int into level and sub-level shorts; the
+        // sub-level is unused, as in Java.
+        let skill_level = r.read_i16()? as i32;
+        r.read_i16()?;
         let acquire_type = r.read_i32()?;
-        if acquire_type == Self::SUBPLEDGE {
-            r.read_i32()?; // sub_type — unused (see doc comment)
-        }
+        let sub_type = if acquire_type == Self::SUBPLEDGE {
+            r.read_i32()?
+        } else {
+            0
+        };
         Some(Self {
             skill_id,
             skill_level,
             acquire_type,
+            sub_type,
         })
     }
 }
@@ -139,13 +144,20 @@ impl AttackRequest {
 /// systems that don't exist yet).
 pub struct RequestRestartPoint {
     pub point_type: i32,
+    /// The item a paid resurrection (type 9) is paid with, sent only by the
+    /// death window's payment buttons; the count after it goes unread.
+    pub res_item_id: i32,
 }
 
 impl RequestRestartPoint {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         let point_type = r.read_i32()?;
-        Some(Self { point_type })
+        let res_item_id = r.read_i32().unwrap_or(0);
+        Some(Self {
+            point_type,
+            res_item_id,
+        })
     }
 }
 
@@ -191,10 +203,23 @@ impl RequestDispel {
     }
 }
 
-/// The single-int henna packets (`RequestHennaEquip`/`Remove`/`ItemInfo`/
-/// `ItemRemoveInfo`): one int `symbolId`.
+/// The single-int henna packets (`RequestHennaItemInfo`/`ItemRemoveInfo`,
+/// `RequestNewHennaUnequipInfo`): one int `symbolId`.
 pub fn read_symbol_id(body: &[u8]) -> Option<i32> {
     PacketReader::new(body).read_i32()
+}
+
+/// `RequestNewHennaEquip`: `(slot, dye item object id, cost item id)`. The slot
+/// is Java's signed `readByte`.
+pub fn read_new_henna_equip(body: &[u8]) -> Option<(i32, i32, i32)> {
+    let mut r = PacketReader::new(body);
+    Some((r.read_u8()? as i8 as i32, r.read_i32()?, r.read_i32()?))
+}
+
+/// `RequestNewHennaUnequip`: `(slot, cost item id)`.
+pub fn read_new_henna_unequip(body: &[u8]) -> Option<(i32, i32)> {
+    let mut r = PacketReader::new(body);
+    Some((r.read_u8()? as i8 as i32, r.read_i32()?))
 }
 
 /// `RequestDuelStart` — the challenged player's name and the party-duel flag.
@@ -207,11 +232,11 @@ pub fn read_duel_start(body: &[u8]) -> Option<(String, i32)> {
 
 /// `RequestDuelAnswerStart` — reads `partyDuel`, an unused field, then the
 /// response (1 accepts, anything else declines).
-pub fn read_duel_answer(body: &[u8]) -> Option<i32> {
+pub fn read_duel_answer(body: &[u8]) -> Option<(i32, i32)> {
     let mut r = PacketReader::new(body);
-    let _party_duel = r.read_i32()?;
+    let party_duel = r.read_i32()?;
     let _unused = r.read_i32().unwrap_or(0);
-    Some(r.read_i32().unwrap_or(0))
+    Some((party_duel, r.read_i32().unwrap_or(0)))
 }
 
 /// Port of `clientpackets/RequestActionUse` — the action bar's non-skill

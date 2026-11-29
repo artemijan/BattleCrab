@@ -28,7 +28,7 @@ pub fn calc_resurrect_restore_percent(base: f64, wit_bonus: f64) -> f64 {
 /// `Formulas.calcEffectSuccess` — a continuous skill's landing chance in percent.
 ///
 /// ```java
-/// if (activateRate == -1) return true;
+/// if ((activateRate == -1) || (activateRate > 99)) return true;
 /// int magicLevel = skill.getMagicLevel();
 /// if (magicLevel <= -1) magicLevel = target.getLevel() + 3;
 /// final double targetBasicProperty = getAbnormalResist(skill.getBasicProperty(), target);
@@ -45,7 +45,7 @@ pub fn calc_resurrect_restore_percent(base: f64, wit_bonus: f64) -> f64 {
 /// STATE_SUCCESS_RATE` and are overridden by no skill this dist can reach — the
 /// 15 that declare their own bounds are all id ≥ 11537 and none is learnable —
 /// so [`LandRateBounds`] carries the config pair alone.
-/// `Character.ini`'s `MinAbnormalStateSuccessRate` / `MaxAbnormalStateSuccessRate`
+/// `Player.ini`'s `MinAbnormalStateSuccessRate` / `MaxAbnormalStateSuccessRate`
 /// — the `constrain(rate, minChance, maxChance)` bounds in
 /// `Formulas.calcEffectLandRate`. Carried as a struct for the same reason
 /// [`crate::model::npc_stats::NpcStatMods`] is: the formula stays a pure function of its
@@ -105,7 +105,11 @@ pub fn calc_effect_land_rate(
     // `Config.MIN_/MAX_ABNORMAL_STATE_SUCCESS_RATE`, the `constrain` bounds.
     bounds: LandRateBounds,
 ) -> f64 {
-    if activate_rate == -1 {
+    // Anything above 99 goes through unrolled (an `activateRate` of 100 used
+    // to be clamped down to `MaxAbnormalStateSuccessRate`) — but Essence
+    // grants that only when `traitMod > 0`; an invulnerable target falls
+    // through to the 0 below even for `-1`.
+    if trait_mod > 0.0 && (activate_rate == -1 || activate_rate > 99) {
         return 100.0;
     }
     let magic_level = if magic_level <= -1 {
@@ -180,6 +184,14 @@ mod tests {
                 .abs()
                 < 1e-9
         );
+        // So is anything above 99, which the 90 cap would otherwise clip, even
+        // against a target 75 levels up.
+        assert!(
+            (calc_effect_land_rate(5, 100, 30, 80, 1.0, 1.0, 1.0, 0.0, 1.0, Default::default())
+                - 100.0)
+                .abs()
+                < 1e-9
+        );
         // magicLevel <= -1 falls back to targetLevel + 3, so the level term is
         // (23 - 20 + 3) = 6: 6·5 + 10 + 30 = 70.
         assert!(
@@ -232,12 +244,40 @@ mod tests {
                 .abs()
                 < 1e-9
         );
-        // The always-lands escape hatch is checked first, so even immunity
-        // cannot stop an `activateRate == -1` debuff (Java returns true before
-        // computing any mod).
-        assert_eq!(
-            calc_effect_land_rate(20, -1, 5, 20, 1.0, 1.0, 0.0, 0.0, 1.0, Default::default()),
-            100.0
-        );
+        // Essence gates the always-lands escape hatch on `traitMod > 0`, so an
+        // immune target refuses even an `activateRate == -1` (or 100) debuff:
+        // it falls through to the `traitMod > 0 ? … : 0` and lands never.
+        for activate_rate in [-1, 100] {
+            assert_eq!(
+                calc_effect_land_rate(
+                    20,
+                    activate_rate,
+                    5,
+                    20,
+                    1.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    Default::default()
+                ),
+                0.0
+            );
+            assert_eq!(
+                calc_effect_land_rate(
+                    20,
+                    activate_rate,
+                    5,
+                    20,
+                    1.0,
+                    1.0,
+                    0.7,
+                    0.0,
+                    1.0,
+                    Default::default()
+                ),
+                100.0
+            );
+        }
     }
 }

@@ -12,12 +12,12 @@ use crate::model::Player;
 use crate::model::punishment::{
     IllegalActionPunishment, Punishment, PunishmentAffect, PunishmentType,
 };
-use crate::network::server_packets::{SmParam, sm_ids};
+
 use crate::scheduler::ScheduledTask;
 use crate::session::ClientSession;
 use crate::world::World;
 
-use crate::game_loop::helpers::{client_for_player, send_sm_to_player};
+use crate::game_loop::helpers::client_for_player;
 
 /// Java `JailZone.JAIL_IN_LOC` — where a jailed player is teleported.
 const JAIL_IN_LOC: (i32, i32, i32) = (-114356, -249645, -2984);
@@ -87,6 +87,9 @@ pub(crate) fn start_punishment(
     if world.punishments.has_punishment(&key, affect, ptype) {
         return false;
     }
+    if ptype == PunishmentType::Ban {
+        ban_access_level(world, &key, affect, -1);
+    }
     let id = world.punishments.alloc_id();
     let task = Punishment {
         id,
@@ -123,9 +126,36 @@ pub(crate) fn stop_punishment(
     let Some(task) = world.punishments.remove(key, affect, ptype) else {
         return false;
     };
+    if ptype == PunishmentType::Ban {
+        ban_access_level(world, key, affect, 0);
+    }
     let _ = world.db.send(DbCommand::DeletePunishment { id: task.id });
     end_effect(world, &task);
     true
+}
+
+/// `PunishmentManager.startPunishment`/`stopPunishment`'s BAN side: an
+/// account's access level goes to the login server, a character's to the
+/// database (`-1` to ban, `0` to lift). The other affects have none.
+fn ban_access_level(world: &World, key: &str, affect: PunishmentAffect, level: i32) {
+    match affect {
+        PunishmentAffect::Account => {
+            let _ =
+                world
+                    .login
+                    .link
+                    .send(crate::loginlink::LoginLinkCommand::SetAccountAccessLevel {
+                        account: key.to_string(),
+                        level,
+                    });
+        }
+        PunishmentAffect::Character => {
+            if let Ok(char_id) = key.parse::<i32>() {
+                let _ = world.db.send(DbCommand::SetAccessLevel { char_id, level });
+            }
+        }
+        PunishmentAffect::Ip | PunishmentAffect::Hwid => {}
+    }
 }
 
 /// A punishment's onStart effect on every affected online player (Java handler
@@ -155,49 +185,8 @@ fn end_effect(world: &mut World, task: &Punishment) {
 }
 
 // ---------------------------------------------------------------------------
-// Jail (Java `JailHandler`) — the type-specific wrappers stay for the admin
-// layer and the login re-apply.
+// Jail (Java `JailHandler`).
 // ---------------------------------------------------------------------------
-
-/// `//jail <name> [minutes]` for an online character (CHARACTER/JAIL).
-/// `minutes == 0` jails forever.
-pub(crate) fn jail_character(
-    world: &mut World,
-    char_id: i32,
-    minutes: i64,
-    reason: String,
-    punished_by: String,
-) -> bool {
-    start_punishment(
-        world,
-        char_id.to_string(),
-        PunishmentAffect::Character,
-        PunishmentType::Jail,
-        expiration_from_minutes(minutes),
-        reason,
-        punished_by,
-    )
-}
-
-/// `//unjail <name>` — drop a character's jail.
-pub(crate) fn unjail_character(world: &mut World, char_id: i32) -> bool {
-    stop_punishment(
-        world,
-        &char_id.to_string(),
-        PunishmentAffect::Character,
-        PunishmentType::Jail,
-    )
-}
-
-/// `minutes > 0` → absolute expiry stamp; `0` → forever (Java's `admin_
-/// punishment_add`: `exp * 60 * 1000` added to now, `0` left as-is).
-pub(crate) fn expiration_from_minutes(minutes: i64) -> i64 {
-    if minutes > 0 {
-        commons::util::now_millis() + minutes * 60_000
-    } else {
-        0
-    }
-}
 
 /// The online players a punishment currently affects (Java handler's per-affect
 /// player lookup). For CHARACTER it is the one object id; for ACCOUNT/IP it is
@@ -285,7 +274,7 @@ fn apply_jail_to_player(world: &mut World, player_oid: i32, expiration: i64) {
     } else {
         "You've been jailed forever.".to_string()
     };
-    send_text(world, player_oid, &text);
+    crate::game_loop::helpers::send_message_to_player(world, player_oid, &text);
 }
 
 /// Java `JailHandler.removeFromPlayer`: clear the flag and teleport the player
@@ -301,7 +290,7 @@ fn remove_jail_from_player(world: &mut World, player_oid: i32) {
         JAIL_OUT_LOC.1,
         JAIL_OUT_LOC.2,
     );
-    send_text(
+    crate::game_loop::helpers::send_message_to_player(
         world,
         player_oid,
         "You are free for now, respect server rules!",
@@ -339,28 +328,18 @@ fn apply_chatban_to_player(world: &mut World, player_oid: i32, expiration: i64) 
     } else {
         "You've been chat banned forever.".to_string()
     };
-    send_text(world, player_oid, &text);
+    crate::game_loop::helpers::send_message_to_player(world, player_oid, &text);
     refresh_etc_status(world, player_oid);
 }
 
 /// Java `ChatBanHandler.removeFromPlayer`.
 fn remove_chatban_from_player(world: &mut World, player_oid: i32) {
-    send_text(world, player_oid, "Your Chat ban has been lifted");
-    refresh_etc_status(world, player_oid);
-}
-
-/// Drop a character-affect punishment of `ptype` (the `//un*` commands).
-pub(crate) fn stop_character_punishment(
-    world: &mut World,
-    char_id: i32,
-    ptype: PunishmentType,
-) -> bool {
-    stop_punishment(
+    crate::game_loop::helpers::send_message_to_player(
         world,
-        &char_id.to_string(),
-        PunishmentAffect::Character,
-        ptype,
-    )
+        player_oid,
+        "Your Chat ban has been lifted",
+    );
+    refresh_etc_status(world, player_oid);
 }
 
 // ---------------------------------------------------------------------------
@@ -417,31 +396,77 @@ pub(crate) fn is_banned(
         .player_has(PunishmentType::Ban, char_id, account, ip, hwid)
 }
 
-/// The HWID-ban / HWID-jail re-check when a client's fingerprint arrives after
-/// enter-world (`RequestHardWareInfo` timing is client-driven). Kicks a
-/// HWID-banned session and jails a HWID-jailed one.
-pub(crate) fn on_hwid_received(world: &mut World, client_id: u32) {
-    let Some(object_id) = world.player_oid(client_id) else {
-        return;
-    };
-    let hwid = world.hwids.get(&client_id).map(|h| h.mac_address.clone());
-    let Some(hwid) = hwid else { return };
-    if world
-        .punishments
-        .has_punishment(&hwid, PunishmentAffect::Hwid, PunishmentType::Ban)
-    {
-        disconnect_player(world, object_id);
+/// `EnterWorld`'s delayed HWID checks, 5 s after entering with
+/// `EnableHardwareInfo` on. The fingerprint comes from the client, else from
+/// the last one seen behind the same route trace, else from the account's
+/// stored `HWID` variable; whichever it is gets stored and remembered. Then:
+/// a HWID-banned fingerprint is kicked; `KickMissingHWID` kicks a player with
+/// none; otherwise past `MaxPlayersPerHWID` online players (offline traders
+/// aside) on the same MAC, this one included, the newcomer is kicked.
+pub(crate) fn delayed_hwid_check(world: &mut World, client_id: u32, player: i32) {
+    if world.player_oid(client_id) != Some(player) {
         return;
     }
-    if !world
-        .objects
-        .get_component::<Player>(&object_id)
-        .is_some_and(|p| p.jailed)
-        && world
-            .punishments
-            .has_punishment(&hwid, PunishmentAffect::Hwid, PunishmentType::Jail)
+    let trace: String = world
+        .client_traces
+        .get(&client_id)
+        .copied()
+        .unwrap_or_default()
+        .iter()
+        .flatten()
+        .map(|b| format!("{b}."))
+        .collect();
+    let mut hw_info = world.hwids.get(&client_id).cloned();
+    if let Some(hw) = &hw_info {
+        crate::game_loop::helpers::set_account_var_int(world, player, "HWID", hw.to_stored());
+        world.trace_hwinfo.insert(trace, hw.clone());
+    } else if let Some(hw) = world.trace_hwinfo.get(&trace).cloned() {
+        crate::game_loop::helpers::set_account_var_int(world, player, "HWID", hw.to_stored());
+        world.hwids.insert(client_id, hw.clone());
+        hw_info = Some(hw);
+    } else {
+        let stored =
+            crate::game_loop::helpers::account_var_int(world, player, "HWID", String::new());
+        if !stored.is_empty()
+            && let Some(hw) =
+                crate::network::client_packets::session::HardwareInfo::from_stored(&stored)
+        {
+            world.trace_hwinfo.insert(trace, hw.clone());
+            world.hwids.insert(client_id, hw.clone());
+            hw_info = Some(hw);
+        }
+    }
+
+    if let Some(hw) = &hw_info
+        && world.punishments.has_punishment(
+            &hw.mac_address,
+            PunishmentAffect::Hwid,
+            PunishmentType::Ban,
+        )
     {
-        apply_jail_to_player(world, object_id, 0);
+        disconnect_player(world, player);
+        return;
+    }
+    let max = world.cfg.server.max_players_per_hwid;
+    match hw_info {
+        None if world.cfg.server.kick_missing_hwid => disconnect_player(world, player),
+        Some(hw) if max > 0 => {
+            let count = world
+                .clients
+                .iter()
+                .filter(|(_, s)| matches!(s, ClientSession::InGame(_)))
+                .filter(|(cid, _)| {
+                    world
+                        .hwids
+                        .get(cid)
+                        .is_some_and(|h| h.mac_address == hw.mac_address)
+                })
+                .count();
+            if count > max as usize {
+                disconnect_player(world, player);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -509,7 +534,7 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
 }
 
 /// Whether the player is currently standing in a JailZone.
-fn in_jail_zone(world: &World, object_id: i32) -> bool {
+pub(crate) fn in_jail_zone(world: &World, object_id: i32) -> bool {
     world
         .objects
         .get_component::<crate::model::components::space::Position>(&object_id)
@@ -541,7 +566,7 @@ pub(crate) fn enforce_jail_keep_in(world: &mut World, object_id: i32) {
         JAIL_IN_LOC.1,
         JAIL_IN_LOC.2,
     );
-    send_text(
+    crate::game_loop::helpers::send_message_to_player(
         world,
         object_id,
         "You cannot cheat your way out of here. You must wait until your jail time is over.",
@@ -585,7 +610,7 @@ pub(crate) fn handle_illegal_player_action(
         .is_some_and(|p| p.is_gm(&world.data));
     match punishment {
         IllegalActionPunishment::Kick => {
-            send_text(
+            crate::game_loop::helpers::send_message_to_player(
                 world,
                 object_id,
                 "You will be kicked for illegal action, GM informed.",
@@ -613,15 +638,19 @@ pub(crate) fn handle_illegal_player_action(
                     );
                 }
             }
-            send_text(
+            crate::game_loop::helpers::send_message_to_player(
                 world,
                 object_id,
                 "You are banned for illegal action, GM informed.",
             );
         }
         IllegalActionPunishment::Jail => {
-            send_text(world, object_id, "Illegal action performed!");
-            send_text(
+            crate::game_loop::helpers::send_message_to_player(
+                world,
+                object_id,
+                "Illegal action performed!",
+            );
+            crate::game_loop::helpers::send_message_to_player(
                 world,
                 object_id,
                 "You will be teleported to GM Consultation Service area and jailed.",
@@ -684,7 +713,7 @@ pub(crate) fn on_illegal_action_punish(
                 })
                 .collect();
             for gm in gms {
-                send_text(world, gm, message);
+                crate::game_loop::helpers::send_message_to_player(world, gm, message);
             }
         }
         IllegalActionPunishment::Kick => disconnect_player(world, object_id),
@@ -712,16 +741,6 @@ pub(crate) fn on_illegal_action_punish(
             );
         }
     }
-}
-
-/// Send a plain-text system line to a player's client (Java `sendMessage`).
-fn send_text(world: &World, player_oid: i32, text: &str) {
-    send_sm_to_player(
-        world,
-        player_oid,
-        sm_ids::S1_TEXT,
-        &[SmParam::Text(text.to_string())],
-    );
 }
 
 /// Redraw the chat-block icon (Java `sendPacket(new EtcStatusUpdate(this))`) —

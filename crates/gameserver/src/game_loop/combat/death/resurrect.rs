@@ -294,7 +294,7 @@ pub(crate) fn do_revive_with(
 ) {
     do_revive(world, player_oid);
     {
-        let Some((mut p, mut vitals, mut pvitals)) = revive_target(world, player_oid) else {
+        let Some((_, mut vitals, mut pvitals)) = revive_target(world, player_oid) else {
             return;
         };
         // The skill's percentages override `do_revive`'s config defaults.
@@ -305,16 +305,42 @@ pub(crate) fn do_revive_with(
             mp_percent as f64,
             cp_percent as f64,
         );
-        let restored = ((p.lost_exp_on_death as f64 * restore_percent) / 100.0).round() as i64;
-        p.exp += restored;
-        p.lost_exp_on_death = 0;
     }
+    restore_exp(world, player_oid, restore_percent);
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
 }
 
+/// `Player.restoreExp(restorePercent)`: give back that share of the exp the
+/// last death cost, once. Goes through `PlayableStat.addExp` (only when there
+/// was a loss to restore), so `ON_PLAYABLE_EXP_CHANGED` fires.
+pub(crate) fn restore_exp(world: &mut World, player_oid: i32, restore_percent: f64) {
+    let restored = {
+        let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
+            return;
+        };
+        let had_loss = p.lost_exp_on_death > 0;
+        let restored = ((p.lost_exp_on_death as f64 * restore_percent) / 100.0).round() as i64;
+        p.exp += restored;
+        p.lost_exp_on_death = 0;
+        had_loss.then_some(restored)
+    };
+    if let Some(restored) = restored {
+        crate::game_loop::skills::effects::souls::on_exp_gained(world, player_oid, restored);
+    }
+}
+
 /// `Player.doRevive`: restore the configured percentages (`RespawnRestoreHP`
-/// = 65% on the stock config) and broadcast `Revive`.
+/// = 65% on the stock config) and broadcast `Revive`. Nothing for a living
+/// player, as in Java, which leaves a pending revive set: the paid
+/// resurrection revives before its second teleport marks one.
 pub(crate) fn do_revive(world: &mut World, player_oid: i32) {
+    if !world
+        .objects
+        .get_component::<Vitals>(&player_oid)
+        .is_some_and(|v| v.dead)
+    {
+        return;
+    }
     {
         let c = &world.cfg.character;
         let (hp, mp, cp) = (
@@ -329,6 +355,11 @@ pub(crate) fn do_revive(world: &mut World, player_oid: i32) {
         p.pending_revive = false;
         restore_pools(&mut vitals, &mut pvitals, hp, mp, cp);
     }
+    super::decay::on_player_revive(world, player_oid);
+    // `clearDamageTaken()`, the last line of `Player.doRevive`.
+    world
+        .objects
+        .remove_component::<crate::model::components::combat::LastDamageTaken>(&player_oid);
     broadcast::broadcast_including_self(world, player_oid, &server_packets::revive(player_oid));
     crate::game_loop::party::notify_party_vitals(world, player_oid);
     let Some((vitals, pvitals)) = helpers::vitals_pair(world, player_oid) else {
@@ -386,7 +417,7 @@ fn revive_pet(
         pet_oid,
         crate::game_loop::servitor::PetInfoKind::Default,
     );
-    crate::game_loop::servitor::broadcast_summon_info(world, pet_oid, false);
+    crate::game_loop::servitor::broadcast_summon_info(world, pet_oid, 1, false);
     // The revived state is what should persist if the owner logs out now.
     crate::game_loop::servitor::sync_pet_row(world, owner_oid);
 }
@@ -420,7 +451,9 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
         return;
     };
     // Only a real raid boss, never its minions.
-    if !matches!(t.type_name.as_str(), "RaidBoss" | "GrandBoss") || t.raid_points <= 0.0 {
+    // (A boss worth no points still announces the win and pays Java's floor
+    // of one point each.)
+    if !matches!(t.type_name.as_str(), "RaidBoss" | "GrandBoss") {
         return;
     }
     if world
@@ -466,9 +499,26 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
     }
     // `Math.max(points / size, 1)` — a split never rounds anyone down to zero.
     let each = (total / members.len() as i32).max(1);
+    let npc_template_id = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&npc_oid)
+        .map_or(0, |n| n.npc_id);
     for m in members {
+        let noble = world
+            .objects
+            .get_component::<Player>(&m)
+            .is_some_and(|p| p.is_noble);
         if let Some(p) = world.objects.get_component_mut::<Player>(&m) {
             p.raidboss_points += each;
+        }
+        // `Hero.setRBkilled`: a noble's diary notes the raid boss.
+        if noble {
+            let _ = world.db.send(crate::db::DbCommand::SaveHeroDiary {
+                char_id: m,
+                time: commons::util::now_millis(),
+                action: 1, // ACTION_RAID_KILLED
+                param: npc_template_id,
+            });
         }
         helpers::send_sm_to_player(
             world,

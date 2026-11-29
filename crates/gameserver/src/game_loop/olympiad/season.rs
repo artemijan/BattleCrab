@@ -234,13 +234,14 @@ fn snapshot_eom(world: &mut World) {
             points: n.points,
             comp_done: n.comp_done,
             comp_won: n.comp_won,
+            comp_lost: n.comp_lost,
         })
         .collect();
     let _ = world.db.send(DbCommand::SnapshotOlympiadEom);
 }
 
 /// Java `Olympiad.getClassLeaderBoard(classId)` — the top ten of the last
-/// completed cycle for one class: at least `AltOlyMinMatchesForPoints` matches,
+/// completed cycle for one class: at least `OlympiadMinMatchesForPoints` matches,
 /// ordered by points, then matches played, then wins, all descending. The
 /// Soulhound branch (class 132/133) is Kamael-only and unreachable here.
 pub(crate) fn class_leader_board(world: &World, class_id: i32) -> Vec<String> {

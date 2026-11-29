@@ -138,10 +138,12 @@ mod tests {
     fn reads_the_real_datapack() {
         let catalog = Catalog::load(concat!(env!("CARGO_MANIFEST_DIR"), "/../../dist/game"));
 
-        let arcana = catalog.get(12000).expect("item 12000 exists");
-        assert_eq!(arcana.name, "Common Item - Arcana Mace");
-        assert_eq!(arcana.kind, "Weapon");
-        assert_eq!(arcana.icon.as_deref(), Some("icon.weapon_arcana_mace_i00"));
+        // A weapon: `additionalName` sits between `name` and `type` in the
+        // tag, and skipping it silently dropped most of the catalog.
+        let dagger = catalog.get(10).expect("item 10 exists");
+        assert_eq!(dagger.name, "Dagger - Sealed");
+        assert_eq!(dagger.kind, "Weapon");
+        assert_eq!(dagger.icon.as_deref(), Some("icon.weapon_dagger_i00"));
 
         // Adena, the one row every database has.
         let adena = catalog.get(57).expect("item 57 exists");
@@ -149,15 +151,9 @@ mod tests {
         assert!(!adena.quest);
 
         // A quest item: `is_questitem` puts it on its own tab.
-        let book = catalog.get(1001).expect("item 1001 exists");
-        assert_eq!(book.name, "Book of Aklantoth - Part 4");
-        assert!(book.quest);
-
-        // A soul-crystal weapon: `additionalName` sits between `name` and
-        // `type` in the tag, and skipping it silently dropped 14k+ items.
-        let acumen = catalog.get(6608).expect("item 6608 exists");
-        assert_eq!(acumen.name, "Arcana Mace - Acumen");
-        assert_eq!(acumen.icon.as_deref(), Some("icon.weapon_arcana_mace_i01"));
+        let crown = catalog.get(3468).expect("item 3468 exists");
+        assert_eq!(crown.name, "Ancient Crown - Not Available");
+        assert!(crown.quest);
     }
 
     #[test]

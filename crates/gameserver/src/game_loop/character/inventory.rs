@@ -13,25 +13,98 @@ use crate::data::item_data::ADENA_ID;
 use crate::game_loop::helpers::client_for_player;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::send_to_player;
+use crate::game_loop::helpers::{send_sm_bare_to_client, send_sm_to_client};
 use crate::game_loop::items;
 use crate::model;
-use crate::model::inventory::Inventory;
+use crate::model::inventory::{Inventory, ItemChange, ItemInstance};
 use crate::network::server_packets;
 use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
 use crate::world::World;
 use tracing::warn;
 
+/// `Player.sendStorageMaxCount`: the capacities, 300 ms out and folded into one
+/// while a send is pending. `EnlargeSlot.pump` asks on every recompute, and an
+/// equip asks when the inventory limit moved.
+pub(crate) fn send_storage_max_count(world: &mut World, object_id: i32) {
+    use crate::model::components::stats::StorageCountPending;
+    if world
+        .objects
+        .has_component::<StorageCountPending>(&object_id)
+    {
+        return;
+    }
+    world
+        .objects
+        .add_components(&object_id, StorageCountPending);
+    world.scheduler.schedule(
+        world.tick + crate::scheduler::ms_to_ticks(300),
+        crate::scheduler::ScheduledTask::StorageMaxCount { object_id },
+    );
+}
+
+/// `Player.getInventoryLimit()`: the race (or GM) cap with the `EnlargeSlot`
+/// bonus folded in — the figure `UserInfo` carries in its `INVENTORY_LIMIT`
+/// block.
+pub(crate) fn inventory_limit(world: &World, object_id: i32) -> i32 {
+    let Some(v) = model::PlayerView::of_world(world, object_id) else {
+        return 0;
+    };
+    crate::model::stat_finalize::finalize(
+        v.mods,
+        crate::model::stats::Stat::InventoryNormal,
+        world
+            .cfg
+            .character
+            .inventory_limit_for(v.p.race, v.p.is_gm(&world.data)) as f64,
+    ) as i32
+}
+
+/// The task body.
+pub(crate) fn run_storage_max_count(world: &mut World, object_id: i32) {
+    world
+        .objects
+        .remove_component::<crate::model::components::stats::StorageCountPending>(&object_id);
+    let Some(v) = model::PlayerView::of_world(world, object_id) else {
+        return;
+    };
+    let pkt = crate::network::enter_world::ex_storage_max_count(
+        v.p.race,
+        v.p.is_gm(&world.data),
+        &world.cfg.character,
+        v.mods,
+    );
+    send_to_player(world, object_id, pkt);
+}
+
 // ---------------------------------------------------------------------------
 // Reads and the `InventoryUpdate` change builders.
 // ---------------------------------------------------------------------------
 
+/// Java `Player.sendItemList`: `ItemList` 1 and 2, `ExQuestItemList` 1 and 2,
+/// then `updateAdenaAndWeight` (the adena counter and the weight bar). Java
+/// debounces both steps (250 ms and 800 ms, the last call winning); here they
+/// go out at once.
 pub(crate) fn send_inventory_item_list(world: &World, player: i32) {
+    let max_load = crate::game_loop::stats::weight::max_load(world, player);
     if let Some(inv) = world.objects.get_component::<Inventory>(&player) {
+        for pkt in crate::network::enter_world::item_lists(inv, &world.data) {
+            send_to_player(world, player, pkt);
+        }
         send_to_player(
             world,
             player,
-            crate::network::enter_world::item_list(inv, &world.data, false),
+            crate::network::enter_world::ex_adena_inven_count(inv),
+        );
+        send_to_player(
+            world,
+            player,
+            crate::network::enter_world::ex_user_info_inven_weight(
+                player,
+                inv,
+                &world.data,
+                max_load,
+            ),
         );
     }
 }
@@ -93,10 +166,13 @@ pub(crate) fn item_id_of(world: &World, owner_object_id: i32, item_object_id: i3
 /// Ported paths that only sent the bare `InventoryUpdate` left the adena display
 /// stale (e.g. `//create_coin Adena`). `iu` is the already-built InventoryUpdate.
 pub(crate) fn send_inventory_update(
-    world: &World,
+    world: &mut World,
     player_id: i32,
     changes: Vec<model::inventory::ItemChange>,
 ) {
+    // A boss doll arriving or leaving gives or takes its passives
+    // (`Item.setOwnerId`/`setItemLocation`), before the update goes out.
+    crate::game_loop::items::item_skills::reconcile_runes(world, player_id);
     let Some(client_id) = client_for_player(world, player_id) else {
         return;
     };
@@ -203,10 +279,12 @@ pub(crate) fn remove_inventory_item_change(
         .and_then(|inv| inv.remove_by_object_id(item_object_id, count))
 }
 
-/// Hand `receiver` a fresh instance of an item that changed hands, preserving
-/// its enchant. The receiving half of every player-to-player transfer (trade,
-/// private sell store, private buy store): the sender's instance is removed and
-/// the receiver gets a newly-allocated object id, never the sender's.
+/// Hand `receiver` an item that changed hands. The receiving half of every
+/// player-to-player transfer (trade, private sell store, private buy store):
+/// `taken` is the sender's removal. A whole item moves as it is
+/// (`ItemContainer.transferItem`), lifetime, augment and attributes with it;
+/// a split stack is a new item preserving the enchant. Either way the receiver
+/// gets a newly-allocated object id, never the sender's.
 ///
 /// A no-op when object ids are exhausted or `receiver` holds no inventory.
 ///
@@ -215,6 +293,7 @@ pub(crate) fn remove_inventory_item_change(
 pub(crate) fn give_transferred_item(
     world: &mut World,
     receiver: i32,
+    taken: Option<&ItemChange>,
     item_id: i32,
     count: i64,
     enchant: i32,
@@ -222,7 +301,20 @@ pub(crate) fn give_transferred_item(
     if let Some(new_oid) = world.alloc_object_id()
         && let Some(inv) = world.objects.get_component_mut::<Inventory>(&receiver)
     {
-        inv.insert_instance(&world.data.item_data, new_oid, item_id, count, enchant, -1);
+        match taken {
+            Some(ItemChange::Removed(whole)) => {
+                inv.restore_instance(
+                    &world.data.item_data,
+                    ItemInstance {
+                        object_id: new_oid,
+                        ..*whole
+                    },
+                );
+            }
+            _ => {
+                inv.insert_instance(&world.data.item_data, new_oid, item_id, count, enchant, -1);
+            }
+        }
     }
 }
 
@@ -287,6 +379,11 @@ pub(crate) fn add_inventory_item_tracked(
     // source from silently escaping the audit.
     if added.is_some() {
         record_item_change(world, player_oid, item_id, count, "add");
+        if item_id == crate::data::item_data::CLAN_EXP_ID {
+            crate::game_loop::clans::pledge_v3::clan_exp_item_added(world, player_oid);
+        }
+        crate::game_loop::quests::dispatch::notify_item_add(world, player_oid, item_id);
+        crate::game_loop::character::transmog::item_added(world, player_oid, item_id);
     }
     added
 }
@@ -466,6 +563,8 @@ pub(crate) fn give_item_with_earned_message(
 /// has to be carried across explicitly. It must be stamped *before* the
 /// `InventoryUpdate` below is built, or the client is told about a `+0` item
 /// the server considers enchanted.
+///
+/// Returns the object ids it touched (Java's returned `Item`).
 pub(crate) fn give_item_with_earned_message_enchanted(
     world: &mut World,
     client_id: u32,
@@ -473,10 +572,10 @@ pub(crate) fn give_item_with_earned_message_enchanted(
     item_id: i32,
     count: i64,
     enchant: i32,
-) {
+) -> Vec<i32> {
     let Some(added) = add_inventory_item_tracked(world, player, item_id, count) else {
         warn!("quest give_items: object-id pool exhausted, dropping {item_id}×{count}");
-        return;
+        return Vec::new();
     };
     if enchant != 0
         && let Some(inv) = world.objects.get_component_mut::<Inventory>(&player)
@@ -491,7 +590,7 @@ pub(crate) fn give_item_with_earned_message_enchanted(
     let changes = added_changes(world, player, &added);
     let sm = if item_id == ADENA_ID {
         server_packets::system_message_with(
-            sm_ids::YOU_HAVE_EARNED_S1_ADENA,
+            sm_ids::YOU_HAVE_OBTAINED_S1_ADENA_2,
             &[SmParam::Long(count)],
         )
     } else if count > 1 {
@@ -509,6 +608,315 @@ pub(crate) fn give_item_with_earned_message_enchanted(
     // `InventoryUpdate` + adena counter + weight bar (Java `sendInventoryUpdate`),
     // so the status-bar adena count refreshes on adena gains (`//create_coin`).
     send_inventory_update(world, player, changes);
+    added.iter().map(|&(oid, _)| oid).collect()
+}
+
+/// `PlayerInventory.addItem(process, Item, actor, reference)` for an item
+/// coming off the ground: stack or create (the enchant carried across, since
+/// the port mints a fresh instance), then the actor's `InventoryUpdate`.
+/// Returns the inventory line and whether it is a new one.
+pub(crate) fn add_ground_item(
+    world: &mut World,
+    player: i32,
+    item_id: i32,
+    count: i64,
+    enchant: i32,
+) -> Option<(i32, bool)> {
+    let added = add_inventory_item_tracked(world, player, item_id, count)?;
+    if enchant != 0
+        && let Some(inv) = world.objects.get_component_mut::<Inventory>(&player)
+    {
+        for &(oid, _) in &added {
+            inv.set_enchant_level(oid, enchant);
+        }
+    }
+    let changes = added_changes(world, player, &added);
+    send_inventory_update(world, player, changes);
+    added.first().copied()
+}
+
+/// `Player.addItem(process, Item, reference, sendMessage)`: the "obtained"
+/// line, the add, and the over-capacity drop: a non-GM whose inventory is now
+/// past its limit drops a droppable line it did not already hold, with
+/// protection. Returns the inventory line.
+///
+/// Kept from Java: the over-capacity test is `validateCapacity(0, quest)`,
+/// which `AutoLootSlotLimit = True` turns into "already over the limit".
+pub(crate) fn add_picked_item(
+    world: &mut World,
+    player: i32,
+    item_id: i32,
+    count: i64,
+    enchant: i32,
+    send_message: bool,
+) -> Option<i32> {
+    if count <= 0 {
+        return None;
+    }
+    if send_message && let Some(client_id) = client_for_player(world, player) {
+        let sm = if count > 1 {
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_OBTAINED_S1_X_S2,
+                &[SmParam::ItemName(item_id), SmParam::Long(count)],
+            )
+        } else if enchant > 0 {
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_OBTAINED_S1_S2,
+                &[SmParam::Int(enchant), SmParam::ItemName(item_id)],
+            )
+        } else {
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_OBTAINED_S1,
+                &[SmParam::ItemName(item_id)],
+            )
+        };
+        send_to_client(world, client_id, sm);
+    }
+    let (oid, is_new) = add_ground_item(world, player, item_id, count, enchant)?;
+    let is_gm = world
+        .objects
+        .get_component::<model::Player>(&player)
+        .is_some_and(|p| p.is_gm(&world.data));
+    let Some(t) = world.data.item_data.get(item_id) else {
+        return Some(oid);
+    };
+    let dropable = world
+        .objects
+        .get_component::<Inventory>(&player)
+        .and_then(|inv| inv.by_object_id(oid))
+        .is_some_and(|it| {
+            it.is_dropable(
+                t,
+                world.cfg.transmog.enabled,
+                world.cfg.character.alt_allow_augment_trade,
+                false,
+            )
+        });
+    if !is_gm
+        && !crate::game_loop::stats::weight::validate_capacity_for(
+            world,
+            player,
+            0,
+            t.is_quest_item,
+        )
+        && dropable
+        && (!t.is_stackable || is_new)
+    {
+        drop_item_at_feet(world, player, oid, true);
+        return None;
+    }
+    Some(oid)
+}
+
+/// `Player.dropItem(DROP, item, null, true, protect)`: the whole line onto the
+/// ground within 25 of the player, 20 up, protected for them when asked; the
+/// update and "You have dropped".
+fn drop_item_at_feet(world: &mut World, player: i32, oid: i32, protect: bool) {
+    let Some(pos) = crate::game_loop::space::position::maybe_position(world, player) else {
+        return;
+    };
+    let Some((item_id, count, enchant)) = world
+        .objects
+        .get_component::<Inventory>(&player)
+        .and_then(|inv| inv.by_object_id(oid))
+        .map(|it| (it.item_id, it.count, it.enchant_level))
+    else {
+        return;
+    };
+    let Some(change) = remove_inventory_item_change(world, player, oid, count) else {
+        return;
+    };
+    let x = pos.x + world.roll(50) - 25;
+    let y = pos.y + world.roll(50) - 25;
+    let ground = crate::game_loop::items::ground_items::spawn_ground_item(
+        world,
+        item_id,
+        count,
+        enchant,
+        x,
+        y,
+        pos.z + 20,
+        player,
+        crate::game_loop::items::ground_items::DropSource::Player,
+    );
+    if protect {
+        crate::game_loop::items::ground_items::protect(world, ground, player);
+    }
+    send_inventory_update(world, player, vec![change]);
+    if let Some(client_id) = client_for_player(world, player) {
+        send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_HAVE_DROPPED_S1,
+            &[SmParam::ItemName(item_id)],
+        );
+    }
+}
+
+/// `Player.addItem(process, itemId, count, enchantLevel, reference,
+/// sendMessage)`. `sweep_or_quest` is the `SWEEP`/`QUEST` process, which picks
+/// the message variants; `enchant` is -1 for "leave it".
+///
+/// A herb (`ex_immediate_effect` etc item) never reaches the bag: each of its
+/// skills fires through `triggerCast` on the player, then `broadcastInfo`. Its
+/// "obtained" line is skipped while the player is casting.
+///
+/// Kept from Java: the over-capacity drop here is the unprotected
+/// `dropItem(…, sendMessage = true)`. Not ported: the cursed-weapon
+/// activation, since no cursed weapon reaches the bag by id.
+pub(crate) fn add_item_by_id(
+    world: &mut World,
+    player: i32,
+    item_id: i32,
+    count: i64,
+    enchant: i32,
+    sweep_or_quest: bool,
+    send_message: bool,
+) -> Option<i32> {
+    if count <= 0 {
+        return None;
+    }
+    let Some(t) = world.data.item_data.get(item_id) else {
+        warn!("Item doesn't exist so cannot be added. Item ID: {item_id}");
+        return None;
+    };
+    let herb = t.ex_immediate_effect;
+    let etc = t.kind == crate::data::item_data::kinds::ItemKind::Etc;
+    let quest = t.is_quest_item;
+    let skills = t.item_skills.clone();
+    let casting = world
+        .objects
+        .has_component::<crate::model::components::combat::Casting>(&player);
+    if send_message
+        && (!herb || !casting)
+        && let Some(client_id) = client_for_player(world, player)
+    {
+        let sm = if count > 1 {
+            if !sweep_or_quest && enchant > 0 {
+                server_packets::system_message_with(
+                    sm_ids::YOU_HAVE_OBTAINED_S1_S2_X_S3,
+                    &[
+                        SmParam::Int(enchant),
+                        SmParam::ItemName(item_id),
+                        SmParam::Long(count),
+                    ],
+                )
+            } else {
+                server_packets::system_message_with(
+                    sm_ids::YOU_HAVE_OBTAINED_S1_X_S2,
+                    &[SmParam::ItemName(item_id), SmParam::Long(count)],
+                )
+            }
+        } else if sweep_or_quest {
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_EARNED_S1,
+                &[SmParam::ItemName(item_id)],
+            )
+        } else {
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_OBTAINED_S1,
+                &[SmParam::ItemName(item_id)],
+            )
+        };
+        send_to_client(world, client_id, sm);
+    }
+    if herb && etc {
+        for (skill_id, level) in skills {
+            if let Some(skill) = crate::game_loop::skills::skill_by_id(world, skill_id, level) {
+                crate::game_loop::skills::cast::trigger_cast_at_own_target(
+                    world, player, player, skill,
+                );
+            }
+        }
+        crate::game_loop::character::player_info::broadcast_user_info(world, player);
+        return None;
+    }
+    let (oid, is_new) = add_ground_item(world, player, item_id, count, enchant.max(0))?;
+    let is_gm = world
+        .objects
+        .get_component::<model::Player>(&player)
+        .is_some_and(|p| p.is_gm(&world.data));
+    let stackable = world
+        .data
+        .item_data
+        .get(item_id)
+        .is_some_and(|t| t.is_stackable);
+    let dropable = world
+        .objects
+        .get_component::<Inventory>(&player)
+        .and_then(|inv| inv.by_object_id(oid))
+        .zip(world.data.item_data.get(item_id))
+        .is_some_and(|(it, t)| {
+            it.is_dropable(
+                t,
+                world.cfg.transmog.enabled,
+                world.cfg.character.alt_allow_augment_trade,
+                false,
+            )
+        });
+    if !is_gm
+        && !crate::game_loop::stats::weight::validate_capacity_for(world, player, 0, quest)
+        && dropable
+        && (!stackable || is_new)
+    {
+        drop_item_at_feet(world, player, oid, false);
+        return None;
+    }
+    Some(oid)
+}
+
+/// `Player.addAdena(process, count, reference, sendMessage)`: capped at
+/// `MaxAdena`, the "obtained" (or "failed to acquire") line, then the
+/// adena line's update, or the whole item list when the add created it.
+pub(crate) fn add_adena(world: &mut World, player: i32, count: i64, send_message: bool) {
+    let amount_to_add = count;
+    let limit_remaining = world.cfg.character.max_adena - adena(world, player);
+    let count = count.min(limit_remaining);
+    let client_id = client_for_player(world, player);
+    if send_message && let Some(client_id) = client_id {
+        if count == 0 && amount_to_add > 0 {
+            send_sm_to_client(
+                world,
+                client_id,
+                sm_ids::YOU_HAVE_FAILED_TO_ACQUIRE_S1_ADENA,
+                &[SmParam::Long(amount_to_add)],
+            );
+        } else {
+            send_sm_to_client(
+                world,
+                client_id,
+                sm_ids::YOU_HAVE_OBTAINED_S1_ADENA_2,
+                &[SmParam::Long(count)],
+            );
+        }
+    }
+    if count > 0 {
+        let Some(added) = add_inventory_item_tracked(world, player, ADENA_ID, count) else {
+            return;
+        };
+        if count == adena(world, player) {
+            send_inventory_item_list(world, player);
+        } else {
+            let changes = added_changes(world, player, &added)
+                .into_iter()
+                .map(|c| match c {
+                    ItemChange::Added(i) => ItemChange::Modified(i),
+                    other => other,
+                })
+                .collect();
+            send_inventory_update(world, player, changes);
+        }
+    }
+    if send_message
+        && adena(world, player) == world.cfg.character.max_adena
+        && let Some(client_id) = client_id
+    {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_HAVE_EXCEEDED_YOUR_OUT_OF_POCKET_ADENA_LIMIT,
+        );
+    }
 }
 
 /// The game-loop half of `takeItems`: `Inventory::remove_item` + DB deletes/
@@ -552,6 +960,116 @@ pub(crate) fn take_items(
     true
 }
 
+/// Java `Player.destroyItemByItemId(…, sendMessage)`: adena through
+/// `reduceAdena` (a count of 0 succeeds, a short purse sends "Not enough
+/// adena"); any other item needs a positive count it can cover (a negative
+/// count takes the whole stack). The messages are the destroy lines.
+pub(crate) fn destroy_item_by_item_id(
+    world: &mut World,
+    client_id: u32,
+    oid: i32,
+    item_id: i32,
+    count: i64,
+    send_message: bool,
+) -> bool {
+    if item_id == ADENA_ID {
+        if count > adena(world, oid) {
+            if send_message {
+                send_sm_bare_to_client(world, client_id, sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA);
+            }
+            return false;
+        }
+        if count > 0 {
+            take_items(world, client_id, oid, ADENA_ID, count);
+            if send_message {
+                send_sm_to_client(
+                    world,
+                    client_id,
+                    sm_ids::YOU_HAVE_SPENT_S1_ADENA,
+                    &[SmParam::Long(count)],
+                );
+            }
+        }
+        return true;
+    }
+    let held = count_of(world, oid, item_id);
+    let take = if count < 0 { held } else { count };
+    if held <= 0 || take <= 0 || held < take || !take_items(world, client_id, oid, item_id, take) {
+        if send_message {
+            send_sm_bare_to_client(world, client_id, sm_ids::INCORRECT_ITEM_COUNT_2);
+        }
+        return false;
+    }
+    if send_message {
+        send_disappeared(world, client_id, item_id, take);
+    }
+    true
+}
+
+/// `player.addItem(ItemProcessType.REWARD, id, count, player, true)`: the
+/// item, its "You have obtained" line and the `InventoryUpdate`. Returns
+/// the object ids it touched (Java's returned `Item` is the last).
+pub(crate) fn give_reward(
+    world: &mut World,
+    client_id: u32,
+    oid: i32,
+    item_id: i32,
+    count: i64,
+) -> Vec<i32> {
+    let Some(changes) = add_inventory_item_changes(world, oid, item_id, count) else {
+        tracing::warn!("item reward: object-id pool exhausted, dropping {item_id}x{count}");
+        return Vec::new();
+    };
+    let oids = changes.iter().map(|c| c.instance().object_id).collect();
+    crate::game_loop::helpers::send_to_client(
+        world,
+        client_id,
+        crate::network::server_packets::obtained_item_sm(item_id, count),
+    );
+    send_inventory_update(world, oid, changes);
+    oids
+}
+
+/// Java `Player.destroyItem(…, item, count, …, sendMessage = true)`: its own
+/// `InventoryUpdate`, then the disappear message. Returns the change, or
+/// `None` when nothing was taken (Java's `INCORRECT_ITEM_COUNT_2` branch).
+pub(crate) fn destroy_item_with_message(
+    world: &mut World,
+    client_id: u32,
+    player_oid: i32,
+    item_oid: i32,
+    count: i64,
+) -> Option<crate::model::inventory::ItemChange> {
+    let item_id = item_id_of(world, player_oid, item_oid)?;
+    let Some(change) = items::destroy_item_by_object_id(world, player_oid, item_oid, count) else {
+        send_sm_bare_to_client(world, client_id, sm_ids::INCORRECT_ITEM_COUNT_2);
+        return None;
+    };
+    send_inventory_update(world, player_oid, vec![change]);
+    send_disappeared(world, client_id, item_id, count);
+    Some(change)
+}
+
+/// The destroy lines: `S2_S1_S_DISAPPEARED` for more than one,
+/// `S1_DISAPPEARED` otherwise.
+pub(crate) fn send_disappeared(world: &World, client_id: u32, item_id: i32, count: i64) {
+    if count > 1 {
+        send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S2_S1_S_DISAPPEARED,
+            &[SmParam::ItemName(item_id), SmParam::Long(count)],
+        );
+    } else {
+        send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S1_DISAPPEARED,
+            &[SmParam::ItemName(item_id)],
+        );
+    }
+}
+
 // ---------------------------------------------------------------------------
 // The inventory-refresh block.
 // ---------------------------------------------------------------------------
@@ -568,4 +1086,13 @@ pub(crate) fn block_inventory(world: &mut World, object_id: i32) {
         world.tick + crate::scheduler::ms_to_ticks(1500),
         crate::scheduler::ScheduledTask::InventoryEnable { object_id },
     );
+}
+
+/// `getInventory().canManipulateWithItemId(itemId)` — false only under an
+/// inventory block (`blockAllItems`, the CtF flag carrier).
+pub(crate) fn can_manipulate(world: &World, player: i32, item_id: i32) -> bool {
+    world
+        .objects
+        .get_component::<Inventory>(&player)
+        .is_none_or(|inv| inv.can_manipulate_with_item_id(item_id))
 }

@@ -16,28 +16,24 @@
  */
 package ai.others.ArenaManager;
 
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.holders.SkillHolder;
-import org.l2jmobius.gameserver.model.itemcontainer.Inventory;
-import org.l2jmobius.gameserver.model.skill.SkillCaster;
-import org.l2jmobius.gameserver.model.zone.ZoneId;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.itemcontainer.Inventory;
+import org.l2jmobius.gameserver.entity.zone.ZoneId;
+import org.l2jmobius.gameserver.mechanics.script.Script;
+import org.l2jmobius.gameserver.mechanics.skill.SkillCaster;
+import org.l2jmobius.gameserver.mechanics.skill.holders.SkillHolder;
 import org.l2jmobius.gameserver.network.SystemMessageId;
-
-import ai.AbstractNpcAI;
 
 /**
  * Arena Manager AI.
  * @author St3eT
  */
-public class ArenaManager extends AbstractNpcAI
+public class ArenaManager extends Script
 {
-	// NPCs
-	private static final int[] ARENA_MANAGER =
-	{
-		31225, // Arena Director (MDT)
-		31226, // Arena Manager (Coliseum)
-	};
+	// NPC
+	private static final int ARENA_MANAGER = 31226;
+	
 	// Skills
 	private static final SkillHolder[] BUFFS =
 	{
@@ -76,7 +72,7 @@ public class ArenaManager extends AbstractNpcAI
 				}
 				else
 				{
-					player.sendPacket(SystemMessageId.YOU_DO_NOT_HAVE_ENOUGH_ADENA);
+					player.sendPacket(SystemMessageId.NOT_ENOUGH_ADENA);
 				}
 				break;
 			}
@@ -89,7 +85,7 @@ public class ArenaManager extends AbstractNpcAI
 				}
 				else
 				{
-					player.sendPacket(SystemMessageId.YOU_DO_NOT_HAVE_ENOUGH_ADENA);
+					player.sendPacket(SystemMessageId.NOT_ENOUGH_ADENA);
 				}
 				break;
 			}
@@ -105,7 +101,7 @@ public class ArenaManager extends AbstractNpcAI
 				}
 				else
 				{
-					player.sendPacket(SystemMessageId.YOU_DO_NOT_HAVE_ENOUGH_ADENA);
+					player.sendPacket(SystemMessageId.NOT_ENOUGH_ADENA);
 				}
 				break;
 			}
@@ -128,7 +124,14 @@ public class ArenaManager extends AbstractNpcAI
 				break;
 			}
 		}
+		
 		return super.onEvent(event, npc, player);
+	}
+	
+	@Override
+	public String onFirstTalk(Npc npc, Player player)
+	{
+		return npc.getId() + ".html";
 	}
 	
 	public static void main(String[] args)

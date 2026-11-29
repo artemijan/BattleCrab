@@ -127,21 +127,29 @@ fn duplicate_account_login_is_rejected() {
 #[test]
 fn shutdown_saves_all_online_players() {
     let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
-    let _o1 = ingame_player(&mut world, 1, 5001, 100, 200, 0);
+    let mut o1 = ingame_player(&mut world, 1, 5001, 100, 200, 0);
     let _o2 = ingame_player(&mut world, 2, 5002, 300, 400, 0);
     {
         let p = world.objects.get_component_mut::<Player>(&5001).unwrap();
         p.level = 7;
         p.exp = 9999;
     }
+    while o1.try_recv().is_ok() {}
 
     save_all_players(&mut world);
+
+    // `Disconnection.of(player).storeAndDeleteWith(ServerClose)`.
+    assert_eq!(
+        o1.try_recv().unwrap().to_vec(),
+        server_packets::server_close()
+    );
 
     // A StorePlayer snapshot per online player (ECS iteration order isn't
     // fixed, so collect by object id).
     let mut snaps = std::collections::HashMap::new();
     for _ in 0..2 {
         let s = expect_store_player(&mut db_rx);
+        expect_ranking_history(&mut db_rx, s.base.object_id);
         snaps.insert(s.base.object_id, s);
     }
     assert_eq!(snaps.len(), 2, "both online players saved");
@@ -178,7 +186,7 @@ fn restart_then_reenter_world() {
         out_rx.try_recv().unwrap()[0],
         server_packets::opcodes::CHAR_SELECTED
     );
-    handle_enter_world(&mut world, 1);
+    handle_enter_world(&mut world, 1, &[]);
     assert!(
         world.objects.has_component::<Player>(&5001),
         "player re-entered the world"
@@ -187,6 +195,55 @@ fn restart_then_reenter_world() {
         world.clients.get(&1),
         Some(ClientSession::InGame(_))
     ));
+}
+
+/// Essence `EnterWorld` sends its own packets (the server clock, the coin
+/// counts, the premium state, the olympiad window, the collections, the purge
+/// sidebar and the item deletions) and no `QuestList`.
+#[test]
+fn enter_world_sends_the_essence_packets_and_no_quest_list() {
+    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    let mut out_rx = ingame_player(&mut world, 1, 5001, 100, 200, 0);
+    handle_request_restart(&mut world, 1);
+    on_characters_loaded(
+        &mut world,
+        1,
+        "bob".into(),
+        vec![dummy_char(5001, "P5001")],
+        true,
+    );
+    let mut w = PacketWriter::new();
+    w.write_i32(0); // slot
+    handle_character_select(&mut world, 1, &w.into_bytes());
+    while out_rx.try_recv().is_ok() {}
+
+    handle_enter_world(&mut world, 1, &[]);
+    let burst = drain(&mut out_rx);
+    for (sub, name) in [
+        (0x1CA, "ExEnterWorld"),
+        (0x20A, "ExBloodyCoinCount"),
+        (0x2B8, "ExPledgeCoinInfo"),
+        (0xDD, "ExBrPremiumState"),
+        (0x2E7, "ExEnchantChallengePointInfo"),
+        (0x1FD, "ExOlympiadInfo"),
+        (0x24D, "ExItemAnnounceSetting"),
+        (0x29C, "ExCollectionActiveEvent"),
+        (0x2AB, "ExSubjugationSidebar"),
+        (0x27D, "ItemDeletionInfo"),
+    ] {
+        assert!(burst.iter().any(|p| is_ex(p, sub)), "{name} is sent");
+    }
+    assert_eq!(
+        burst.iter().filter(|p| is_ex(p, 0x291)).count(),
+        7,
+        "one ExCollectionInfo per category"
+    );
+    assert!(
+        !burst
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::QUEST_LIST),
+        "no QuestList"
+    );
 }
 
 /// `Player.canLogout` refuses a restart while the player is in combat stance:
@@ -224,12 +281,12 @@ fn restart_blocked_while_in_combat_stance() {
     );
 }
 
-/// `Player.canLogout` refuses a logout while in combat stance: `ActionFailed`
-/// only, no `LeaveWorld`, and the player stays in the world.
+/// Essence's `Logout` has no `canLogout` gate ("Protocol 338: You can exit
+/// game any time"): a player in combat stance leaves the world.
 #[test]
-fn logout_blocked_while_in_combat_stance() {
-    let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
-    let mut out_rx = ingame_player(&mut world, 1, 5002, 100, 200, 0);
+fn logout_ignores_combat_stance() {
+    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    let _out_rx = ingame_player(&mut world, 1, 5002, 100, 200, 0);
     world
         .objects
         .get_component_mut::<model::components::combat::AttackState>(&5002)
@@ -238,21 +295,49 @@ fn logout_blocked_while_in_combat_stance() {
 
     handle_logout(&mut world, 1);
 
-    assert_eq!(
-        world.objects.count::<Player>(),
-        1,
-        "player stays in the world"
-    );
-    assert!(
-        matches!(world.clients.get(&1), Some(ClientSession::InGame(_))),
-        "still in game"
-    );
-    assert!(db_rx.try_recv().is_err(), "no store while refused");
-    assert_eq!(
-        out_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACTION_FAIL
-    );
-    assert!(out_rx.try_recv().is_err(), "no LeaveWorld");
+    assert_eq!(world.objects.count::<Player>(), 0, "left the world");
+    assert!(world.clients.get(&1).is_none(), "session closed");
+}
+
+/// `Player.canLogout`'s other refusals, which still gate `RequestRestart`: an
+/// open enchant window (`hasItemRequest`) and an event registration or
+/// participation.
+#[test]
+fn restart_blocked_by_an_item_request_or_an_event() {
+    for setup in 0..3 {
+        let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+        let mut out_rx = ingame_player(&mut world, 1, 5002, 100, 200, 0);
+        match setup {
+            0 => world.objects.add_components(
+                &5002,
+                model::components::commerce::EnchantRequest::default(),
+            ),
+            1 => {
+                world
+                    .objects
+                    .get_component_mut::<Player>(&5002)
+                    .unwrap()
+                    .registered_on_event = true
+            }
+            _ => {
+                world
+                    .objects
+                    .get_component_mut::<Player>(&5002)
+                    .unwrap()
+                    .on_event = true
+            }
+        }
+        handle_request_restart(&mut world, 1);
+        assert!(
+            matches!(world.clients.get(&1), Some(ClientSession::InGame(_))),
+            "case {setup}: still in game"
+        );
+        assert_eq!(out_rx.try_recv().unwrap()[1], 0, "RestartResponse.FALSE");
+        assert_eq!(
+            out_rx.try_recv().unwrap()[0],
+            server_packets::opcodes::ACTION_FAIL
+        );
+    }
 }
 
 /// The staggered periodic autosave (Java `PlayerAutoSaveTaskManager`): a due
@@ -278,6 +363,7 @@ fn autosave_flushes_one_due_player_and_reschedules() {
         save.base.object_id, 5001,
         "lowest due object id flushed first"
     );
+    expect_ranking_history(&mut db_rx, 5001);
     assert!(
         db_rx.try_recv().is_err(),
         "only one player flushed per sweep"
@@ -294,6 +380,7 @@ fn autosave_flushes_one_due_player_and_reschedules() {
     // Next sweep flushes the other player; a third finds nothing due.
     autosave_tick(&mut world);
     assert_eq!(expect_store_player(&mut db_rx).base.object_id, 5002);
+    expect_ranking_history(&mut db_rx, 5002);
     autosave_tick(&mut world);
     assert!(
         db_rx.try_recv().is_err(),
@@ -311,17 +398,22 @@ fn enter_world_exchanges_char_info_with_nearby_players_only() {
     let mut far_rx = ingame_player(&mut world, 2, 6002, 10_000, 10_000, 0);
     let mut new_rx = entering_player(&mut world, 3, 6003, 0, 0, 0);
 
-    handle_enter_world(&mut world, 3);
+    handle_enter_world(&mut world, 3, &[]);
 
     // The nearby player learns about the newcomer — CharInfo then the paired
-    // RelationChanged (Java `sendInfo`), and nothing more.
+    // RelationChanged (Java `sendInfo`)…
     let pkt = near_rx.try_recv().expect("nearby player must get CharInfo");
     assert_eq!(char_info_object_id(&pkt), 6003);
     let rc = near_rx
         .try_recv()
         .expect("nearby player must get the paired RelationChanged");
     assert_eq!(rc[0], server_packets::opcodes::RELATION_CHANGED);
-    assert_eq!(i32::from_le_bytes(rc[2..6].try_into().unwrap()), 6003);
+    assert_eq!(i32::from_le_bytes(rc[4..8].try_into().unwrap()), 6003);
+    // …and, as the subject of the newcomer's view of it, the reverse relation
+    // with the newcomer's row.
+    let rc2 = near_rx.try_recv().expect("reverse RelationChanged");
+    assert_eq!(rc2[0], server_packets::opcodes::RELATION_CHANGED);
+    assert_eq!(i32::from_le_bytes(rc2[4..8].try_into().unwrap()), 6003);
     assert!(near_rx.try_recv().is_err());
     // …the far one (regions (4,4) vs (0,0)) hears nothing…
     assert!(
@@ -332,7 +424,7 @@ fn enter_world_exchanges_char_info_with_nearby_players_only() {
     let to_newcomer = drain(&mut new_rx);
     let char_infos: Vec<i32> = to_newcomer
         .iter()
-        .filter(|p| p[0] == server_packets::opcodes::CHAR_INFO)
+        .filter(|p| is_char_info(p))
         .map(|p| char_info_object_id(p))
         .collect();
     assert_eq!(char_infos, vec![6001]);
@@ -358,7 +450,7 @@ fn enter_world_replays_the_saved_key_layout() {
     let mut w = PacketWriter::new();
     w.write_i32(0);
     handle_character_select(&mut world, 1, &w.into_bytes());
-    handle_enter_world(&mut world, 1);
+    handle_enter_world(&mut world, 1, &[]);
 
     let ui = find_ex_opcode(&mut out_rx, server_packets::opcodes::EX_UI_SETTING)
         .expect("the enter-world burst carries ExUISetting");

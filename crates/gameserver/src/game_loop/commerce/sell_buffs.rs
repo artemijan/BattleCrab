@@ -23,6 +23,7 @@ use crate::game_loop::helpers::{is_dead, nth_arg, player_name_or_empty, send_mes
 use crate::game_loop::net::broadcast;
 use crate::game_loop::skills::skill_by_id;
 use crate::model::Player;
+use crate::model::components::commerce::PrivateStore;
 use crate::network::server_packets as sp;
 use crate::world::World;
 
@@ -122,6 +123,17 @@ fn start(world: &mut World, client_id: u32, player_oid: i32, args: &[&str]) {
         p.selling_buffs = true;
         p.store_type = STORE_TYPE_PACKAGE_SELL;
     }
+    // `getSellList().setTitle(title); setPackaged(true)` — the port's sell list
+    // lives only while a store is open, so the buff shop wears an empty one;
+    // `sendInfo` reads its title for players who arrive later.
+    world.objects.add_components(
+        &player_oid,
+        PrivateStore {
+            items: Vec::new(),
+            title: title.clone(),
+            packaged: true,
+        },
+    );
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
     let packet = sp::ex_private_store_whole_msg(player_oid, &title);
     broadcast::broadcast_including_self(world, player_oid, &packet);
@@ -138,6 +150,7 @@ fn stop(world: &mut World, client_id: u32, player_oid: i32) {
         p.selling_buffs = false;
         p.store_type = 0;
     }
+    world.objects.remove_component::<PrivateStore>(&player_oid);
     crate::game_loop::character::sit_stand::stand_up(world, player_oid);
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
     send_sell_menu(world, client_id, player_oid);
@@ -157,7 +170,7 @@ fn can_start(world: &World, client_id: u32, player_oid: i32) -> bool {
     if dead {
         return refuse("You can't sell buffs in fake death!");
     }
-    if world.olympiad.in_competition.contains(&player_oid)
+    if crate::game_loop::olympiad::in_match(world, player_oid)
         || world.olympiad.is_registered(player_oid)
     {
         return refuse("You can't sell buffs with Olympiad status!");
@@ -171,11 +184,7 @@ fn can_start(world: &World, client_id: u32, player_oid: i32) -> bool {
     if duel::is_in_duel(world, player_oid) {
         return refuse("You can't sell buffs in Duel state!");
     }
-    if world
-        .objects
-        .get_component::<crate::model::components::player::FishingSession>(&player_oid)
-        .is_some_and(|f| f.is_fishing)
-    {
+    if crate::game_loop::activities::fishing::is_fishing(world, player_oid) {
         return refuse("You can't sell buffs while fishing.");
     }
     if p.is_mounted() {
@@ -563,16 +572,6 @@ fn read_page(world: &World, viewer_oid: i32, file: &str) -> String {
         format!("{}{HTML_FOLDER}{file}", world.data.root),
     )
     .unwrap_or_else(|| "<html><body>%list%</body></html>".to_string())
-}
-
-/// Java `Player.onActionRequest`'s sell-buff branch: clicking a seller opens
-/// their buff shop instead of the ordinary private store.
-pub(crate) fn on_action(world: &World, client_id: u32, buyer_oid: i32, seller_oid: i32) -> bool {
-    if !world.cfg.sell_buffs.enabled || !is_selling(world, seller_oid) {
-        return false;
-    }
-    send_buff_menu(world, client_id, buyer_oid, seller_oid, 0);
-    true
 }
 
 /// The seller must lose the shop when they stop being able to hold one — Java

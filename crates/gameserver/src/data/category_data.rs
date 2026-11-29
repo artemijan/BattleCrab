@@ -75,6 +75,13 @@ impl CategoryData {
         self.by_name.get(category).is_some_and(|s| s.contains(&id))
     }
 
+    /// Whether `category` names a `CategoryType` — every enum constant has its
+    /// list in `CategoryData.xml`, so a name missing here is one Java's
+    /// `Enum.valueOf` refuses.
+    pub fn knows(&self, category: &str) -> bool {
+        self.by_name.contains_key(category)
+    }
+
     /// `CategoryData.getCategoryByType(type)` — every class id in a category.
     pub fn ids(&self, category: &str) -> Vec<i32> {
         self.by_name
@@ -99,17 +106,15 @@ mod tests {
     #[test]
     fn loads_real_dist_file() {
         let data = CategoryData::load_from(crate::data::DIST_GAME);
-        assert!(
-            data.len() > 50,
-            "expected many categories, got {}",
-            data.len()
-        );
+        assert_eq!(data.len(), 44, "Essence's CategoryType has 44 groups");
         // Orc Fighter (44) is a fighter, not yet second class.
         assert!(data.contains("FIGHTER_GROUP", 44));
         assert!(!data.contains("SECOND_CLASS_GROUP", 44));
         // Orc Raider (45) has done the first transfer.
         assert!(data.contains("SECOND_CLASS_GROUP", 45));
-        // Orc Mystic (49) is a mage.
+        // Orc Mystic (49) is a mage, and so is the Samurai line.
         assert!(data.contains("MAGE_GROUP", 49));
+        assert!(data.contains("MAGE_GROUP", 260));
+        assert_eq!(data.ids("FIRST_CLASS_GROUP").len(), 22);
     }
 }

@@ -16,27 +16,25 @@
  */
 package village_master.ElfHumanFighterChange1;
 
-import org.l2jmobius.gameserver.enums.CategoryType;
-import org.l2jmobius.gameserver.enums.ClassId;
-import org.l2jmobius.gameserver.enums.Race;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-
-import ai.AbstractNpcAI;
+import org.l2jmobius.gameserver.data.enums.CategoryType;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.enums.creature.Race;
+import org.l2jmobius.gameserver.entity.actor.enums.player.PlayerClass;
+import org.l2jmobius.gameserver.mechanics.script.Script;
 
 /**
  * Elf Human class transfer AI
  * @author Adry_85
  */
-public class ElfHumanFighterChange1 extends AbstractNpcAI
+public class ElfHumanFighterChange1 extends Script
 {
 	// NPCs
-	private static final int[] NPCS =
+	private static int[] NPCS =
 	{
 		30066, // Pabris
 		30288, // Rains
 		30373, // Ramos
-		32094, // Schule
 	};
 	
 	// Items
@@ -46,6 +44,7 @@ public class ElfHumanFighterChange1 extends AbstractNpcAI
 	private static final int BEZIQUES_RECOMMENDATION = 1190;
 	private static final int ELVEN_KNIGHT_BROOCH = 1204;
 	private static final int REISAS_RECOMMENDATION = 1217;
+	
 	// Classes
 	private static final int WARRIOR = 1;
 	private static final int KNIGHT = 4;
@@ -147,6 +146,7 @@ public class ElfHumanFighterChange1 extends AbstractNpcAI
 				break;
 			}
 		}
+		
 		return htmltext;
 	}
 	
@@ -165,7 +165,7 @@ public class ElfHumanFighterChange1 extends AbstractNpcAI
 		{
 			htmltext = "30066-41.htm"; // fnYouAreFourthClass
 		}
-		else if ((classId == WARRIOR) && (player.getClassId() == ClassId.FIGHTER))
+		else if ((classId == WARRIOR) && (player.getPlayerClass() == PlayerClass.FIGHTER))
 		{
 			if (player.getLevel() < 20)
 			{
@@ -181,9 +181,10 @@ public class ElfHumanFighterChange1 extends AbstractNpcAI
 			else if (hasQuestItems(player, MEDALLION_OF_WARRIOR))
 			{
 				takeItems(player, MEDALLION_OF_WARRIOR, -1);
-				player.setClassId(WARRIOR);
+				player.setPlayerClass(WARRIOR);
 				player.setBaseClass(WARRIOR);
-				// SystemMessage and cast skill is done by setClassId
+				
+				// SystemMessage and cast skill is done by setClassId.
 				player.broadcastUserInfo();
 				giveItems(player, SHADOW_ITEM_EXCHANGE_COUPON_D_GRADE, 15);
 				htmltext = npc.getId() + "-23.htm"; // fnAfterClassChange11
@@ -193,7 +194,7 @@ public class ElfHumanFighterChange1 extends AbstractNpcAI
 				htmltext = npc.getId() + "-24.htm"; // fnNoProof11
 			}
 		}
-		else if ((classId == KNIGHT) && (player.getClassId() == ClassId.FIGHTER))
+		else if ((classId == KNIGHT) && (player.getPlayerClass() == PlayerClass.FIGHTER))
 		{
 			if (player.getLevel() < 20)
 			{
@@ -209,9 +210,10 @@ public class ElfHumanFighterChange1 extends AbstractNpcAI
 			else if (hasQuestItems(player, SWORD_OF_RITUAL))
 			{
 				takeItems(player, SWORD_OF_RITUAL, -1);
-				player.setClassId(KNIGHT);
+				player.setPlayerClass(KNIGHT);
 				player.setBaseClass(KNIGHT);
-				// SystemMessage and cast skill is done by setClassId
+				
+				// SystemMessage and cast skill is done by setClassId.
 				player.broadcastUserInfo();
 				giveItems(player, SHADOW_ITEM_EXCHANGE_COUPON_D_GRADE, 15);
 				htmltext = npc.getId() + "-27.htm"; // fnAfterClassChange12
@@ -221,7 +223,7 @@ public class ElfHumanFighterChange1 extends AbstractNpcAI
 				htmltext = npc.getId() + "-28.htm"; // fnNoProof12
 			}
 		}
-		else if ((classId == ROGUE) && (player.getClassId() == ClassId.FIGHTER))
+		else if ((classId == ROGUE) && (player.getPlayerClass() == PlayerClass.FIGHTER))
 		{
 			if (player.getLevel() < 20)
 			{
@@ -237,9 +239,10 @@ public class ElfHumanFighterChange1 extends AbstractNpcAI
 			else if (hasQuestItems(player, BEZIQUES_RECOMMENDATION))
 			{
 				takeItems(player, BEZIQUES_RECOMMENDATION, -1);
-				player.setClassId(ROGUE);
+				player.setPlayerClass(ROGUE);
 				player.setBaseClass(ROGUE);
-				// SystemMessage and cast skill is done by setClassId
+				
+				// SystemMessage and cast skill is done by setClassId.
 				player.broadcastUserInfo();
 				giveItems(player, SHADOW_ITEM_EXCHANGE_COUPON_D_GRADE, 15);
 				htmltext = npc.getId() + "-31.htm"; // fnAfterClassChange13
@@ -249,7 +252,7 @@ public class ElfHumanFighterChange1 extends AbstractNpcAI
 				htmltext = npc.getId() + "-32.htm"; // fnNoProof13
 			}
 		}
-		else if ((classId == ELVEN_KNIGHT) && (player.getClassId() == ClassId.ELVEN_FIGHTER))
+		else if ((classId == ELVEN_KNIGHT) && (player.getPlayerClass() == PlayerClass.ELVEN_FIGHTER))
 		{
 			if (player.getLevel() < 20)
 			{
@@ -265,9 +268,10 @@ public class ElfHumanFighterChange1 extends AbstractNpcAI
 			else if (hasQuestItems(player, ELVEN_KNIGHT_BROOCH))
 			{
 				takeItems(player, ELVEN_KNIGHT_BROOCH, -1);
-				player.setClassId(ELVEN_KNIGHT);
+				player.setPlayerClass(ELVEN_KNIGHT);
 				player.setBaseClass(ELVEN_KNIGHT);
-				// SystemMessage and cast skill is done by setClassId
+				
+				// SystemMessage and cast skill is done by setClassId.
 				player.broadcastUserInfo();
 				giveItems(player, SHADOW_ITEM_EXCHANGE_COUPON_D_GRADE, 15);
 				htmltext = npc.getId() + "-35.htm"; // fnAfterClassChange21
@@ -277,7 +281,7 @@ public class ElfHumanFighterChange1 extends AbstractNpcAI
 				htmltext = npc.getId() + "-36.htm"; // fnNoProof21
 			}
 		}
-		else if ((classId == ELVEN_SCOUT) && (player.getClassId() == ClassId.ELVEN_FIGHTER))
+		else if ((classId == ELVEN_SCOUT) && (player.getPlayerClass() == PlayerClass.ELVEN_FIGHTER))
 		{
 			if (player.getLevel() < 20)
 			{
@@ -293,9 +297,10 @@ public class ElfHumanFighterChange1 extends AbstractNpcAI
 			else if (hasQuestItems(player, REISAS_RECOMMENDATION))
 			{
 				takeItems(player, REISAS_RECOMMENDATION, -1);
-				player.setClassId(ELVEN_SCOUT);
+				player.setPlayerClass(ELVEN_SCOUT);
 				player.setBaseClass(ELVEN_SCOUT);
-				// SystemMessage and cast skill is done by setClassId
+				
+				// SystemMessage and cast skill is done by setClassId.
 				player.broadcastUserInfo();
 				giveItems(player, SHADOW_ITEM_EXCHANGE_COUPON_D_GRADE, 15);
 				htmltext = npc.getId() + "-39.htm"; // fnAfterClassChange22
@@ -305,6 +310,7 @@ public class ElfHumanFighterChange1 extends AbstractNpcAI
 				htmltext = npc.getId() + "-40.htm"; // fnNoProof22
 			}
 		}
+		
 		return htmltext;
 	}
 	
@@ -328,6 +334,7 @@ public class ElfHumanFighterChange1 extends AbstractNpcAI
 		{
 			htmltext = npc.getId() + "-18.htm"; // fnClassMismatch
 		}
+		
 		return htmltext;
 	}
 	

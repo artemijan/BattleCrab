@@ -1,5 +1,49 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list enabled="true" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../xsd/zones.xsd">
+	<zone name="Giran Castle Town Event" id="11020" type="ScriptZone" shape="NPoly" minZ="-3800" maxZ="-3300">
+		<node X="77170" Y="147420" />
+		<node X="79200" Y="147420" />
+		<node X="79200" Y="144780" />
+		<node X="80310" Y="144780" />
+		<node X="80310" Y="143630" />
+		<node X="83120" Y="143630" />
+		<node X="83120" Y="143505" />
+		<node X="83700" Y="143505" />
+		<node X="83700" Y="141500" />
+		<node X="84070" Y="141500" />
+		<node X="84070" Y="143505" />
+		<node X="85040" Y="143505" />
+		<node X="85040" Y="145760" />
+		<node X="86115" Y="145760" />
+		<node X="86115" Y="146910" />
+		<node X="88425" Y="146910" />
+		<node X="88425" Y="147175" />
+		<node X="90430" Y="147175" />
+		<node X="90430" Y="147540" />
+		<node X="88425" Y="147540" />
+		<node X="88425" Y="150050" />
+		<node X="86495" Y="150050" />
+		<node X="86495" Y="150250" />
+		<node X="85995" Y="150250" />
+		<node X="85995" Y="152250" />
+		<node X="86780" Y="152250" />
+		<node X="86780" Y="153600" />
+		<node X="84850" Y="153600" />
+		<node X="84850" Y="152250" />
+		<node X="85625" Y="152250" />
+		<node X="85265" Y="150250" />
+		<node X="85085" Y="150250" />
+		<node X="85085" Y="149875" />
+		<node X="83680" Y="149875" />
+		<node X="83680" Y="149920" />
+		<node X="83500" Y="149920" />
+		<node X="83500" Y="151270" />
+		<node X="82705" Y="151270" />
+		<node X="82705" Y="152820" />
+		<node X="79195" Y="152820" />
+		<node X="79195" Y="149805" />
+		<node X="77170" Y="149805" />
+	</zone>
 	<zone name="Emerald Square 1st Secret Room" id="20105" type="ScriptZone" shape="Cuboid" minZ="-11900" maxZ="-11800">
 		<node X="144175" Y="142396" />
 		<node X="144251" Y="142588" />
@@ -51,22 +95,6 @@
 		<node X="-16600" Y="-36620" />
 		<node X="-16600" Y="-36925" />
 		<node X="-16100" Y="-36925" />
-	</zone>
-	<zone name="Hellbound" id="40101" type="ScriptZone" shape="NPoly" minZ="-30000" maxZ="30000">
-		<node X="-32768" Y="229376" />
-		<node X="32768" Y="229376" />
-		<node X="32768" Y="262143" />
-		<node X="-32768" Y="262143" />
-	</zone>
-	<zone name="Hellbound Dolmen" id="40107" type="ScriptZone" shape="Cuboid" minZ="-3200" maxZ="-3000">
-		<node X="-6230" Y="249000" />
-		<node X="-5230" Y="249880" />
-	</zone>
-	<zone name="Hellbound Quarry" id="40108" type="ScriptZone" shape="NPoly" minZ="-2509" maxZ="-1509">
-		<node X="-9675" Y="240402" />
-		<node X="-2401" Y="240307" />
-		<node X="-2393" Y="246927" />
-		<node X="-9590" Y="246820" />
 	</zone>
 	<zone name="Seed of Infinity AirShips dock" id="50600" type="ScriptZone" shape="Cylinder" minZ="-1000" maxZ="6200" rad="2900">
 		<node X="-212855" Y="209819" />
@@ -272,23 +300,6 @@
 		<node X="-20570" Y="183381" />
 		<node X="-20310" Y="182673" />
 		<node X="-20762" Y="179129" />
-	</zone>
-	<zone name="Orfen Boss" id="12013" type="ScriptZone" shape="NPoly" minZ="-5796" maxZ="-3796"> <!-- Not Verified -->
-		<stat name="default_enabled" val="false" />
-		<node X="43976" Y="24664" />
-		<node X="43284" Y="18952" />
-		<node X="42476" Y="18164" />
-		<node X="42480" Y="16448" />
-		<node X="43084" Y="15944" />
-		<node X="45140" Y="15816" />
-		<node X="48800" Y="15112" />
-		<node X="56556" Y="12040" />
-		<node X="59068" Y="14288" />
-		<node X="61064" Y="18492" />
-		<node X="60380" Y="23672" />
-		<node X="58724" Y="27412" />
-		<node X="55696" Y="28496" />
-		<node X="43976" Y="24664" />
 	</zone>
 	<zone name="Labyrinth of Belis" id="12014" type="ScriptZone" shape="NPoly" minZ="-8000" maxZ="-8700">
 		<node X="-117832" Y="214584" />
@@ -584,6 +595,19 @@
 		<node X="-58058" Y="59760" />
 		<node X="-57430" Y="62356" />
 	</zone>
+	<zone name="kelbimStage1" id="60024" type="ScriptZone" shape="NPoly" minZ="-2336" maxZ="-1936">
+		<node X="-54955" Y="52873" />
+		<node X="-55166" Y="52869" />
+		<node X="-55327" Y="53159" />
+		<node X="-55540" Y="53146" />
+		<node X="-55495" Y="55030" />
+		<node X="-57816" Y="55068" />
+		<node X="-57810" Y="56784" />
+		<node X="-53580" Y="56789" />
+		<node X="-53540" Y="55039" />
+		<node X="-54577" Y="55066" />
+		<node X="-54578" Y="53167" />
+	</zone>
 	<zone name="Apherus Zone" id="60060" type="ScriptZone" shape="NPoly" minZ="-877" maxZ="-857">
 		<node X="214323" Y="115889" />
 		<node X="214324" Y="114625" />
@@ -685,5 +709,23 @@
 	</zone>
 	<zone name="Harnak Underground Ruins Room 24" id="60165" type="ScriptZone" shape="Cylinder" minZ="-7736" maxZ="-7576" rad="1000">
 		<node X="-114700" Y="143834" />
+	</zone>
+	<zone name="LandsOfShadow_1" type="ScriptZone" shape="Cylinder" minZ="-13000" maxZ="-10000" rad="1100">
+		<node X="13106" Y="49873" />
+	</zone>
+	<zone name="LandsOfShadow_2" type="ScriptZone" shape="Cylinder" minZ="-13000" maxZ="-10000" rad="1100">
+		<node X="10699" Y="49686" />
+	</zone>
+	<zone name="LandsOfShadow_3" type="ScriptZone" shape="Cylinder" minZ="-13000" maxZ="-10000" rad="1100">
+		<node X="11163" Y="52104" />
+	</zone>
+	<zone name="LandsOfShadow_4" type="ScriptZone" shape="Cylinder" minZ="-13000" maxZ="-10000" rad="1100">
+		<node X="9132" Y="53316" />
+	</zone>
+	<zone name="LandsOfShadow_5" type="ScriptZone" shape="Cylinder" minZ="-13000" maxZ="-10000" rad="1100">
+		<node X="10678" Y="56939" />
+	</zone>
+	<zone name="Seal of Shillien Teleport" type="ScriptZone" shape="Cylinder" minZ="-3700" maxZ="-3500" rad="500">
+		<node X="194018" Y="22904" />
 	</zone>
 </list>

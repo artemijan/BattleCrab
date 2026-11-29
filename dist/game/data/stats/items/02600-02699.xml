@@ -1,818 +1,872 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/items.xsd">
 	<item id="2600" name="Raid Sword*Caliburs" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="108" />
+		<set name="crystal_count" val="1044" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2190" />
-		<set name="price" val="1204520" />
+		<set name="price" val="7830000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3046" level="10" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Guidance -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">204</stat>
-			<stat type="mAtk">89</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">100</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2601" name="Raid Sword*Ultimate Sword" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="108" />
+		<set name="crystal_count" val="1044" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2170" />
-		<set name="price" val="1204520" />
+		<set name="price" val="7830000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3042" level="10" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Critical Damage -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">204</stat>
-			<stat type="mAtk">89</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">100</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2602" name="Raid Sword*Sword of Delusion" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="108" />
+		<set name="crystal_count" val="1044" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2180" />
-		<set name="price" val="1204520" />
+		<set name="price" val="7830000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3013" level="1" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Health -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">204</stat>
-			<stat type="mAtk">89</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">100</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2603" name="Raid Sword*Sword of Nightmare" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="108" />
+		<set name="crystal_count" val="1044" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2170" />
-		<set name="price" val="1204520" />
+		<set name="price" val="7830000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3044" level="10" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Focus -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">204</stat>
-			<stat type="mAtk">89</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">100</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2604" name="Raid Sword*Tsurugi" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="108" />
+		<set name="crystal_count" val="1044" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2170" />
-		<set name="price" val="1204520" />
+		<set name="price" val="7830000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3045" level="10" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Haste -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">204</stat>
-			<stat type="mAtk">89</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">100</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2605" name="Raid Sword*Samurai Long Sword" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="131" />
+		<set name="crystal_count" val="1273" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2130" />
-		<set name="price" val="1468880" />
+		<set name="price" val="9550000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3044" level="12" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Focus -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">220</stat>
-			<stat type="mAtk">94</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">106</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2606" name="Caliburs*Caliburs" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2140" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3042" level="11" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Critical Damage -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">213</stat>
-			<stat type="mAtk">91</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">102</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2607" name="Caliburs*Ultimate Sword" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2150" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3013" level="1" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Health -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">213</stat>
-			<stat type="mAtk">91</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">102</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2608" name="Caliburs*Sword of Delusion" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2140" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3044" level="11" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Focus -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">213</stat>
-			<stat type="mAtk">91</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">102</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2609" name="Caliburs*Sword of Nightmare" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2170" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3045" level="11" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Haste -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">213</stat>
-			<stat type="mAtk">91</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">102</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2610" name="Caliburs*Tsurugi" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2150" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3046" level="11" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Guidance -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">213</stat>
-			<stat type="mAtk">91</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">102</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2611" name="Caliburs*Samurai Long Sword" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="156" />
+		<set name="crystal_count" val="1506" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2120" />
-		<set name="price" val="1745920" />
+		<set name="price" val="11300000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3045" level="13" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Haste -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">228</stat>
-			<stat type="mAtk">97</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">109</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2612" name="Ultimate Sword*Ultimate Sword" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2140" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3042" level="11" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Critical Damage -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">213</stat>
-			<stat type="mAtk">91</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">102</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2613" name="Ultimate Sword*Sword of Delusion" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2140" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3013" level="1" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Health -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">213</stat>
-			<stat type="mAtk">91</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">102</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2614" name="Ultimate Sword*Sword of Nightmare" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2130" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3044" level="11" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Focus -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">213</stat>
-			<stat type="mAtk">91</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">102</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2615" name="Ultimate Sword*Tsurugi" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2120" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3045" level="11" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Haste -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">213</stat>
-			<stat type="mAtk">91</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">102</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2616" name="Ultimate Sword*Samurai Long Sword" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="156" />
+		<set name="crystal_count" val="1506" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2100" />
-		<set name="price" val="1745920" />
+		<set name="price" val="11300000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3046" level="13" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Guidance -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">228</stat>
-			<stat type="mAtk">97</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">109</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2617" name="Sword of Delusion*Sword of Delusion" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2150" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3046" level="11" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Guidance -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">213</stat>
-			<stat type="mAtk">91</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">102</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2618" name="Sword of Delusion*Sword of Nightmare" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2130" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3042" level="11" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Critical Damage -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">213</stat>
-			<stat type="mAtk">91</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">102</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2619" name="Sword of Delusion*Tsurugi" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2140" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3013" level="1" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Health -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">213</stat>
-			<stat type="mAtk">91</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">102</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2620" name="Sword of Delusion*Samurai Long Sword" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="156" />
+		<set name="crystal_count" val="1506" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2110" />
-		<set name="price" val="1745920" />
+		<set name="price" val="11300000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3042" level="13" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Critical Damage -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">228</stat>
-			<stat type="mAtk">97</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">109</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2621" name="Sword of Nightmare*Sword of Nightmare" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2130" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3044" level="11" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Focus -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">213</stat>
-			<stat type="mAtk">91</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">102</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2622" name="Sword of Nightmare*Tsurugi" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2140" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3045" level="11" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Haste -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">213</stat>
-			<stat type="mAtk">91</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">102</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2623" name="Sword of Nightmare*Samurai Long Sword" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="156" />
+		<set name="crystal_count" val="1506" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2080" />
-		<set name="price" val="1745920" />
+		<set name="price" val="11300000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
-		<skills>
-			<skill id="3013" level="1" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Health -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">228</stat>
-			<stat type="mAtk">97</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">109</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2624" name="Tsurugi*Tsurugi" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2120" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3044" level="11" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Focus -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">213</stat>
-			<stat type="mAtk">91</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">102</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2625" name="Tsurugi*Samurai Long Sword" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="156" />
+		<set name="crystal_count" val="1506" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2090" />
-		<set name="price" val="1745920" />
+		<set name="price" val="11300000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3044" level="13" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Focus -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">228</stat>
-			<stat type="mAtk">97</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">109</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="2626" name="Samurai Long Sword*Samurai Long Sword" type="Weapon">
-		<!-- When enchanted, P. Atk. of a dualsword increases more significantly than that of one-handed or fist weapon. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dual_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUAL" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="180" />
+		<set name="crystal_count" val="1746" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2080" />
-		<set name="price" val="2018280" />
+		<set name="price" val="13100000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="DUALSWORD" />
-		<skills>
-			<skill id="3045" level="14" type="ON_ENCHANT" type_value="4" /> <!-- Special Ability: Haste -->
-		</skills>
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">236</stat>
-			<stat type="mAtk">99</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="mAtk">111</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
-	<item id="2627" name="Mark of Challenger" type="EtcItem">
-		<!-- Mark given to those who have passed the Trial of the Challenger. Item for occupational change. -->
-		<set name="icon" val="icon.etc_jewel_silver_i00" />
+	<item id="2627" name="Mark of Challenger" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A mark given to those who have passed the Trial of the Challenger. Use it to change your class. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -822,9 +876,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2628" name="Letter of Kash" type="EtcItem">
-		<!-- Kash's introduction letter. Take this letter to Martien in Town of Giran. -->
-		<set name="icon" val="icon.etc_scroll_gray_i00" />
+	<item id="2628" name="Letter of Kash" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Kash's letter. Take it to Martien in Giran. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -834,9 +888,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2629" name="Watcher's 1st Eye" type="EtcItem">
-		<!-- Item obtained from the monster, Gorr. Take this to Martien in Town of Giran. -->
-		<set name="icon" val="icon.etc_eyeball_i00" />
+	<item id="2629" name="Watcher's Eye" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Obtained from Gorr. Take it to Martien in Giran. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -846,9 +900,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2630" name="Watcher's 2nd Eye" type="EtcItem">
-		<!-- Item obtained from the monster Baraham. Show this to Raldo and... -->
-		<set name="icon" val="icon.etc_eyeball_i00" />
+	<item id="2630" name="Watcher's Eye" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Obtained from Baraham. Show it to Raldo and... -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -858,9 +912,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2631" name="Scroll of Shyslassys" type="EtcItem">
-		<!-- Ancient scroll obtained by slaying Shyslassys. Take this to Kash in the Town of Dion. -->
-		<set name="icon" val="icon.etc_scroll_of_enchant_weapon_i01" />
+	<item id="2631" name="Scroll of Shyslassys" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. An ancient scroll obtained by slaying Shyslassys. Take it to Kash in Dion. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -870,9 +924,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2632" name="Broken Key" type="EtcItem">
-		<!-- Key obtained by slaying Shyslassys. This key is needed in order to open the Chest of Shyslassys. -->
-		<set name="icon" val="icon.etc_mold_i00" />
+	<item id="2632" name="Broken Key" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A key obtained by slaying Shyslassys. Opens the Chest of Shyslassys. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -882,9 +936,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2633" name="Mark of Duty" type="EtcItem">
-		<!-- Mark given to those who have passed the Trial of Duty. Item for occupational change. -->
-		<set name="icon" val="icon.accessary_necklace_of_holy_spirit_i00" />
+	<item id="2633" name="Mark of Duty" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A mark given to those who have passed the Trial of Duty. Use it to change your class. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -894,9 +948,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2634" name="Letter of Dustin" type="EtcItem">
-		<!-- Letter given by Dustin. Deliver the letter to Grand Master Hannavalt in Town of Giran. -->
-		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
+	<item id="2634" name="Dustin's Letter" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A letter written by Dustin. Deliver it to Grand Master Hannavalt in Giran. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -906,9 +960,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2635" name="Knight's Tear" type="EtcItem">
-		<!-- Obtained from the spirit of Sir Herod. Take this to Sir Aaron Tanford. -->
-		<set name="icon" val="icon.etc_crystal_ball_red_i00" />
+	<item id="2635" name="Knight's Tear" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Obtained from Spirit of Sir Herod. Take it to Sir Aron Tanford who is waiting for you in a house near Ol Mahum Checkpoint in the southern Wasteland. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -918,9 +972,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2636" name="Mirror of Orpic" type="EtcItem">
-		<!-- This is needed in order to speak with the ghost of Sir Talianus. Use this to defeat the hangman tree. -->
-		<set name="icon" val="icon.etc_mirror_i00" />
+	<item id="2636" name="Mirror of Orpic" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Required for speaking with Spirit of Sir Talianus. Follow him to the Execution Grounds and destroy Hangman Tree. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -930,9 +984,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2637" name="Tear of Confession" type="EtcItem">
-		<!-- Obtained from the ghost of Sir Talianus. Take this to Sir Kiel Nighthawk. -->
-		<set name="icon" val="icon.etc_crystal_ball_white_i00" />
+	<item id="2637" name="Tear of Confession" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A tear from Spirit of Sir Talianus. Take it to Sir Kiel Nighthawk to the Dark Elf Guild in Dion. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -942,9 +996,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2638" name="Report Piece" type="EtcItem">
-		<!-- You may obtain this by hunting strains and ghouls. Gather 10 pieces and put them together to create Talianus' report. -->
-		<set name="icon" val="icon.etc_leather_gray_i00" />
+	<item id="2638" name="Report Piece" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A report piece obtained from killing Lesser Ghoul or Lesser Strain in the Execution Grounds. Collect 10 pieces to get the full Report of Sir Talianus. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -954,9 +1008,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2639" name="Talianus' Report" type="EtcItem">
-		<!-- The completed report. After speaking with Sir Kiel Nighthawk, deliver the report to the ghost of Sir Talianus. -->
-		<set name="icon" val="icon.etc_letter_white_i00" />
+	<item id="2639" name="Report of Sir Talianus" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. The whole report. Talk to Sir Kiel Nighthawk of the Dark Elf Guild in Dion and take the report to Spirit of Sir Talianus. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -966,9 +1020,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2640" name="Tear of Loyalty" type="EtcItem">
-		<!-- This item can be obtained from Isael Silvershadow. Take it to Priest Dustin. -->
-		<set name="icon" val="icon.etc_crystal_ball_silver_i00" />
+	<item id="2640" name="Tear of Loyalty" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A tear from Isael Silvershadow in Hunters' Village. Take it to Priest Dustin in the Temple of Einhasad in Giran. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -978,9 +1032,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2641" name="Militas Article" type="EtcItem">
-		<!-- You can receive this item when you catch a Leto lizardman. Collect 20 of them and take them to Isael Silvershadow. -->
-		<set name="icon" val="icon.etc_jewel_box_i00" />
+	<item id="2641" name="Militas Article" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Obtained from killing Leto Lizardmen on the Plains of the Lizardmen. Collect 20 of these and take them to Isael Silvershadow in Hunters' Village. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -990,9 +1044,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2642" name="Saint's Ash Urn" type="EtcItem">
-		<!-- Object received from Priest Dustin. Deliver this to Sir Windawood. -->
-		<set name="icon" val="icon.etc_oil_pot_white_i00" />
+	<item id="2642" name="Saint's Ash Urn" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Obtained from Priest Dustin of the Temple of Einhasad in Giran. Take it to Sir Windawood who is waiting for you near the Obelisk of Victory on Talking Island. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1002,9 +1056,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2643" name="Athebaldt's Skull" type="EtcItem">
-		<!-- You can obtain this item from a Breka Orc Overlord. Take it to Priest Dustin along with Athebaldt's ribs and Athebaldt's shin. -->
-		<set name="icon" val="icon.etc_skull_white_i00" />
+	<item id="2643" name="Athebaldt's Skull" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Obtained after killing Breka Orc Prefect in Breka's Stronghold. Take it, along with the ribs and the shin, to Priest Dustin of the Temple of Einhasad in Giran. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1014,9 +1068,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2644" name="Athebaldt's Ribs" type="EtcItem">
-		<!-- You can obtain this item from a Breka Orc Overlord. Take it to Priest Dustin along with Athebaldt's skull and Athebaldt's shin. -->
-		<set name="icon" val="icon.etc_rib_white_i00" />
+	<item id="2644" name="Athebaldt's Ribs" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Obtained after killing Breka Orc Prefect in Breka's Stronghold. Take it, along with the skull and the shin, to Priest Dustin of the Temple of Einhasad in Giran. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1026,9 +1080,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2645" name="Athebaldt's Shin" type="EtcItem">
-		<!-- You can obtain this item from a Breka Orc Overlord. Take it to Priest Dustin along with Athebaldt's ribs and Athebaldt's skull. -->
-		<set name="icon" val="icon.etc_piece_bone_white_i00" />
+	<item id="2645" name="Athebaldt's Shin" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Obtained after killing Breka Orc Prefect in Breka's Stronghold. Take it, along with the skull and the ribs, to Priest Dustin of the Temple of Einhasad in Giran. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1038,9 +1092,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2646" name="Letter of Windawood" type="EtcItem">
-		<!-- Letter received from Sir Colin Windawood. Show this to Priest Dustin. -->
-		<set name="icon" val="icon.etc_letter_blue_i00" />
+	<item id="2646" name="Letter of Windawood" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A letter from Sir Windawood near the Obelisk of Victory on Talking Island. Show it to Priest Dustin of the Temple of Einhasad in Giran. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1050,9 +1104,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2647" name="Dufner's Letter" type="EtcItem">
-		<!-- Letter sent from Master Dufner to Master Terry in the Town of Dion. -->
-		<set name="icon" val="icon.etc_scroll_white_i00" />
+	<item id="2647" name="Dufner's Letter" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A letter sent by Master Genwitter from the Warrior Guild of Giran to Master Terry in Dion. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1062,9 +1116,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2648" name="Terry's 1st Order" type="EtcItem">
-		<!-- Investigate the Neer Ghoul Berserkers of the Execution Grounds. -->
-		<set name="icon" val="icon.etc_scroll_of_resurrection_i01" />
+	<item id="2648" name="Terry's Order" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. 'Kill Ghoul Berserkers in the Execution Grounds.' -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1074,9 +1128,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2649" name="Terry's 2nd Order" type="EtcItem">
-		<!-- Investigate the Ol Mahum Captain, Turek Orc Warlord, Ant Captain and Turak Bugbear Warrior. -->
-		<set name="icon" val="icon.etc_scroll_of_return_i00" />
+	<item id="2649" name="Terry's Order" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. 'Kill Ol Mahum Chieftain in the Partisan Hideaway, Turek Orc Overlord in the Orc Barracks, Head Ant in the Wasteland or the Ant Nest, Turek Bugbear Warrior in the Gorgon Flower Garden.' -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1086,9 +1140,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2650" name="Terry's Letter" type="EtcItem">
-		<!-- Letter sent by Master Terry to Trader Viktor of Hunter's Village. -->
-		<set name="icon" val="icon.etc_letter_blue_i00" />
+	<item id="2650" name="Terry's Letter" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A letter from Master Terry of Dion's Warrior Guild to Merchant Viktor from Hunters' Village. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1098,9 +1152,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2651" name="Viktor's Letter" type="EtcItem">
-		<!-- Letter sent by Trader Viktor to Master Terry in the Town of Dion. The letter Has Terry's seal. -->
-		<set name="icon" val="icon.etc_letter_red_i00" />
+	<item id="2651" name="Viktor's Letter" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A letter from Merchant Viktor to Master Terry in Dion. It has Terry's seal. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1110,9 +1164,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2652" name="Hawkeye's Letter" type="EtcItem">
-		<!-- Letter sent by Hawkeye to Trader Viktor of the Hunter's Village. -->
-		<set name="icon" val="icon.etc_letter_white_i00" />
+	<item id="2652" name="Hawkeye's Letter" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A letter from Hawkeye to Merchant Viktor from Hunters' Village. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1122,9 +1176,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2653" name="Mysterious Spirit Ore" type="EtcItem">
-		<!-- Mysterious Spirit Ore obtained after slaying Neer Ghoul Berserkers. Take this to Master Terry. -->
-		<set name="icon" val="icon.etc_crystal_blue_i00" />
+	<item id="2653" name="Bezoar" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A mysterious rune stone obtained from killing Ghoul Berserkers in the Execution Grounds. Take it to Master Terry. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1134,9 +1188,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2654" name="Ol Mahum Spirit Ore" type="EtcItem">
-		<!-- Mysterious Spirit Ore obtained after slaying the Ol Mahum Captain. Take this to Master Terry. -->
-		<set name="icon" val="icon.etc_crystal_red_i00" />
+	<item id="2654" name="Ol Mahum Stone" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A mysterious rune stone obtained from killing Ol Mahum Chieftain in the Partisan Hideaway. Take it to Master Terry of the Warrior Guild in Dion. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1146,9 +1200,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2655" name="Turek Spirit Ore" type="EtcItem">
-		<!-- Mysterious Spirit Ore obtained after slaying the Turek orc overlord. Take this to Master Terry. -->
-		<set name="icon" val="icon.etc_crystal_silver_i00" />
+	<item id="2655" name="Turek Stone" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A mysterious rune stone obtained from killing Turek Orc Overlord in the Orc Barracks. Take it to Master Terry of the Warrior Guild in Dion. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1158,9 +1212,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2656" name="Ant Spirit Ore" type="EtcItem">
-		<!-- Mysterious Spirit Ore obtained after slaying the Ant Captain. Take this to Master Terry. -->
-		<set name="icon" val="icon.etc_crystal_white_i00" />
+	<item id="2656" name="Ant Stone" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A mysterious rune stone obtained from killing Head Ant in the Ant Nest. Take it to Master Terry of the Warrior Guild in Dion. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1170,9 +1224,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2657" name="Turak Bugbear Spirit Ore" type="EtcItem">
-		<!-- Mysterious Spirit Ore obtained after slaying the Turak Bugbear Warrior. Take this to Master Terry. -->
-		<set name="icon" val="icon.etc_crystal_gold_i00" />
+	<item id="2657" name="Turak Bugbear Stone" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A mysterious rune stone obtained after slaying Turak Bugbear Warrior. Take it to Master Terry of the Warrior Guild in Dion. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1182,9 +1236,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2658" name="Terry's Box" type="EtcItem">
-		<!-- Chest containing the mysterious Spirit Ore. Take this to Trader Viktor of the Hunter's Village. -->
-		<set name="icon" val="icon.etc_jewel_box_i00" />
+	<item id="2658" name="Terry's Box" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A chest containing mysterious rune stones. Take it to Merchant Viktor in Hunters' Village. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1194,9 +1248,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2659" name="Viktor's Request" type="EtcItem">
-		<!-- Request issued by Trader Viktor. "Please gather 10 medusa scales. -->
-		<set name="icon" val="icon.etc_scroll_of_enchant_armor_i01" />
+	<item id="2659" name="Viktor's Request" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A request issued by Merchant Viktor. 'Please kill Medusa in the Gorgon Flower Garden and collect 10 Medusa Scales.' -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1206,9 +1260,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2660" name="Medusa Scales" type="EtcItem">
-		<!-- The scales of the medusa. Gather 10 of these and take them to Trader Viktor. -->
-		<set name="icon" val="icon.etc_parasite_i00" />
+	<item id="2660" name="Medusa Scales" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Scales obtained from killing Medusa in the Gorgon Flower Garden. Collect 10 of these and take them to Merchant Viktor. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1218,9 +1272,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2661" name="Abyss Spirit Ore" type="EtcItem">
-		<!-- Strange Spirit Ore obtained from the bodies of mutant species. They seem to be related to Shilen, the goddess of death. -->
-		<set name="icon" val="icon.etc_crystal_green_i00" />
+	<item id="2661" name="Dark Bezoar" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A strange rune stone obtained from the bodies of mutant species. They seem to be related to Shillien, the Goddess of Death. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1230,9 +1284,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2662" name="Analysis Request" type="EtcItem">
-		<!-- Request letter sent to Magister Marina of the Ivory Tower from Trader Viktor. The letter asks Marina to analyze the dark bezoar. -->
-		<set name="icon" val="icon.etc_recipe_blue_i00" />
+	<item id="2662" name="Analysis Request" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A request for analyzing Dark Rune Stone. Written by Merchant Viktor to Magister Marina of the Ivory Tower. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1242,9 +1296,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2663" name="Marina's Letter" type="EtcItem">
-		<!-- Letter sent by Magister Marina to Blacksmith Brunon of the Dwarven Village. -->
-		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
+	<item id="2663" name="Marina's Letter" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A letter from Magister Marina to Blacksmith Brunon of Dwarven Village. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1254,9 +1308,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2664" name="Experiment Tools" type="EtcItem">
-		<!-- ExperiMental tools crafted by Blacksmith Brunon. Deliver these to Magister Marina of the Ivory Tower. -->
-		<set name="icon" val="icon.etc_squares_wood_i00" />
+	<item id="2664" name="Experiment Tools" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Tools for experiments crafted by Blacksmith Brunon. Take them to Magister Marina in the Ivory Tower. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1266,9 +1320,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2665" name="Analysis Result" type="EtcItem">
-		<!-- Document where Magister Marina Has organized the analyzed results of the Abyss Spirit Ore. Deliver this to Master Terry in the Town of Dion. -->
-		<set name="icon" val="icon.etc_recipe_red_i00" />
+	<item id="2665" name="Analysis Result" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A document with results of the Dark Rune Stone analysis. Take it to Master Terry in Dion. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1278,9 +1332,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2666" name="Terry's 3rd Order" type="EtcItem">
-		<!-- Master Terry's orders. The orders give instructions to come back for the next task after reaching level 36. -->
-		<set name="icon" val="icon.etc_scroll_of_enchant_weapon_i01" />
+	<item id="2666" name="Terry's Order" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Master Terry's order to come back for the next task after reaching Lv. 36. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1290,9 +1344,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2667" name="Host List" type="EtcItem">
-		<!-- List of the bezoar hosts. "Marsh stakato drone, Breka Orc Overlord, ant warrior captain, Leto lizardman warrior -->
-		<set name="icon" val="icon.etc_piece_of_paper_black_i00" />
+	<item id="2667" name="Host List" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. The list of rune stone hosts: Marsh Stakato Drone from Cruma Marshlands, Breka Orc Prefect from Breka's Stronghold, Ant Warrior Captain from the Ant Nest, Leto Lizardman Warrior from the Plains of the Lizardmen. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1302,9 +1356,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2668" name="Abyss Spirit Ore" type="EtcItem">
-		<!-- The dark bezoar retrieved from the body of a Marsh Stakato Drone. Take this to Master Terry. -->
-		<set name="icon" val="icon.etc_crystal_blue_i00" />
+	<item id="2668" name="Dark Bezoar" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A rune stone retrieved from the body of Marsh Stakato Drone in Cruma Marshlands. Take it to Master Terry of the Warrior Guild in Dion. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1314,9 +1368,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2669" name="Abyss Spirit Ore" type="EtcItem">
-		<!-- The Spirit Ore retrieved from the body of the Breka Orc Overlord. Take this to Master Terry. -->
-		<set name="icon" val="icon.etc_crystal_silver_i00" />
+	<item id="2669" name="Dark Bezoar" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A rune stone retrieved from the body of Breka Orc Prefect in Breka's Stronghold. Take it to Master Terry of the Warrior Guild in Dion. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1326,9 +1380,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2670" name="Abyss Spirit Ore" type="EtcItem">
-		<!-- The Spirit Ore retrieved from the body of the Ant Captain. Take this to Master Terry. -->
-		<set name="icon" val="icon.etc_crystal_white_i00" />
+	<item id="2670" name="Dark Bezoar" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A rune stone retrieved from the body of Ant Warrior Captain in the Ant Nest. Take it to Master Terry of the Warrior Guild in Dion. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1338,9 +1392,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2671" name="Abyss Spirit Ore" type="EtcItem">
-		<!-- The Spirit Ore retrieved from the body of the Leto lizardman warrior. Take this to Master Terry. -->
-		<set name="icon" val="icon.etc_crystal_green_i00" />
+	<item id="2671" name="Dark Bezoar" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A rune stone retrieved from the body of Leto Lizardman Warrior in the Plains of the Lizardmen. Take it to Master Terry of the Warrior Guild in Dion. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1350,9 +1404,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2672" name="Terry's Report" type="EtcItem">
-		<!-- Report detailing information about the Spirit Ore incident. Take this to Master Dufner of Town of Giran. -->
-		<set name="icon" val="icon.etc_scroll_of_enchant_weapon_i00" />
+	<item id="2672" name="Terry's Report" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A report detailing information about the rune stone incident. Take it to Master Dufner of the Warrior Guild in Giran. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1362,9 +1416,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2673" name="Mark of Seeker" type="EtcItem">
-		<!-- Mark given to those who have passed the Trial of the Seeker. Occupation change related item. -->
-		<set name="icon" val="icon.etc_jewel_green_i00" />
+	<item id="2673" name="Mark of Seeker" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. The mark given to those who have passed the Trial of the Seeker. Required for changing your class. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1374,9 +1428,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2674" name="Mark of Scholar" type="EtcItem">
-		<!-- Mark given to those who have passed the Trial of the Scholar. Occupation change related item. -->
-		<set name="icon" val="icon.etc_jewel_blue_i00" />
+	<item id="2674" name="Mark of Scholar" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. The mark given to those who have passed the Trial of the Scholar. Required for changing your class. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1386,9 +1440,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2675" name="Mirien's 1st Badge" type="EtcItem">
-		<!-- A badge given by Magister Mirien while giving orders to complete High Priest Sylvain's request. -->
-		<set name="icon" val="icon.shield_shield_of_mana_i00" />
+	<item id="2675" name="Mirien's Badge" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A badge given by Magister Mirien from Dion while giving orders to complete High Priest Sylvain's request. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1398,9 +1452,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2676" name="Mirien's 2nd Badge" type="EtcItem">
-		<!-- A badge given by Magister Mirien while giving orders to complete Grand Magister Jurek's request. -->
-		<set name="icon" val="icon.shield_shield_of_pledge_i00" />
+	<item id="2676" name="Mirien's Badge" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A badge given by Magister Mirien from Dion while giving orders to complete Grand Magister Jurek's request. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1410,9 +1464,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2677" name="Mirien's 3rd Badge" type="EtcItem">
-		<!-- A badge given by Magister Mirien when giving orders to complete Elder Cronos' request. -->
-		<set name="icon" val="icon.shield_round_shield_i00" />
+	<item id="2677" name="Mirien's Badge" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A badge given by Magister Mirien from Dion when giving orders to complete Elder Cronos' request. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1422,9 +1476,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2678" name="Mirien's Instruction" type="EtcItem">
-		<!-- Note that contains Magister Mirien's instructions. The note gives instructions to come back for the next task after reaching level 36. -->
-		<set name="icon" val="icon.etc_scroll_gray_i00" />
+	<item id="2678" name="Mirien's Instruction" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A note with instructions from Magister Mirien of Dion. You must come back for the next task after reaching Lv. 36. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1434,9 +1488,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2679" name="Maria's Letter" type="EtcItem">
-		<!-- Letter sent by Maria to Captain Lucas in the Town of Dion. -->
-		<set name="icon" val="icon.etc_letter_blue_i00" />
+	<item id="2679" name="Maria's Letter" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A letter sent by Maria from the grocery to Guard Captain Lucas in Dion. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1446,9 +1500,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2680" name="Maria's Letter" type="EtcItem">
-		<!-- Letter sent by Maria to Astrologer Creta of the village of Floran. -->
-		<set name="icon" val="icon.etc_letter_red_i00" />
+	<item id="2680" name="Maria's Letter" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A letter sent by Maria from the grocery in Dion to Astrologer Creta in Floran Village. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1458,9 +1512,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2681" name="Lucas' Letter" type="EtcItem">
-		<!-- Letter sent by Captain Lucas in the Town of Dion to Maria. -->
-		<set name="icon" val="icon.etc_letter_white_i00" />
+	<item id="2681" name="Lucas' Letter" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A letter from Guard Captain Lucas to Maria from the grocery in Dion. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1470,9 +1524,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2682" name="Lucilla's Handbag" type="EtcItem">
-		<!-- The handbag left by Maria's friend Lucillas on the night of the theft. Take this to Astrologer Creta. -->
-		<set name="icon" val="icon.etc_pouch_yellow_i00" />
+	<item id="2682" name="Lucilla's Handbag" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A handbag lost by Lucilla, friend of Maria from the grocery of Dion, on the night of the theft. Take it to Astrologer Creta. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1482,9 +1536,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2683" name="Creta's 1st Letter" type="EtcItem">
-		<!-- Letter sent by the Astrologer Creta to Maria in the Town of Dion. -->
-		<set name="icon" val="icon.etc_letter_blue_i00" />
+	<item id="2683" name="Creta's Letter" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A letter from Astrologer Creta to Maria from the grocery in Dion. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1494,9 +1548,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2684" name="Creta's Painting1" type="EtcItem">
-		<!-- Painting by Astrologer Creta. It contains a shadow presumed to be that of the thief. Take this to Maria. -->
-		<set name="icon" val="icon.etc_scroll_of_enchant_armor_i00" />
+	<item id="2684" name="Creta's Painting" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A drawing made by Astrologer Creta. It shows a shadow presumed to be that of the thief. Take it to Maria from the grocery in Dion. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1506,9 +1560,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2685" name="Creta's Painting2" type="EtcItem">
-		<!-- Painting by Astrologer Creta. It contains a shadow presumed to be that of the thief. Take this to Captain Lucas. -->
-		<set name="icon" val="icon.etc_scroll_of_resurrection_i00" />
+	<item id="2685" name="Creta's Painting" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A drawing made by Astrologer Creta. It shows a shadow presumed to be that of the thief. Take it to Guard Captain Lucas. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1518,9 +1572,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2686" name="Creta's Painting3" type="EtcItem">
-		<!-- Painting painted by Astrologer Creta. The shadow in the painting is that of a Leto lizardman warrior. -->
-		<set name="icon" val="icon.etc_scroll_of_return_i00" />
+	<item id="2686" name="Creta's Painting" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A drawing made by Astrologer Creta. The shadow there is that of a Leto Lizardman Warrior from the Plains of the Lizardmen. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1530,9 +1584,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2687" name="Brown Scroll Scrap" type="EtcItem">
-		<!-- Scrap of a scroll that contains directions on how to create the crystal of purity. Gather 5 of these and take them to Maria. -->
-		<set name="icon" val="icon.etc_map_piece_yellow_i00" />
+	<item id="2687" name="Brown Scroll Scrap" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A scrap of the scroll with the instructions on how to create Cleansing Crystal. Collect 5 of these and take them to Maria from the grocery in Dion. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1542,9 +1596,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2688" name="Crystal of Purity" type="EtcItem">
-		<!-- Crystal used to purify the earth. Take this to High Priest Sylvain in the Town of Dion. -->
-		<set name="icon" val="icon.etc_gem_clear_i00" />
+	<item id="2688" name="Crystal of Purity" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. The crystal used for purifying the earth. Take it to High Priest Sylvain. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1554,9 +1608,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2689" name="High Priest's Badge" type="EtcItem">
-		<!-- A badge received from High Priest Sylvain. Proof given to those who are carrying out the orders of the High Priest. -->
-		<set name="icon" val="icon.shield_sages_shield_i01" />
+	<item id="2689" name="High Priest's Badge" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A badge received from High Priest Sylvain. It is given to those who are carrying out the orders of the High Priest. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1566,9 +1620,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2690" name="Grand Magister's Badge" type="EtcItem">
-		<!-- A badge received from Grand Magister Jurek. Proof given to those who are carrying out the orders of the Grand Magister. -->
-		<set name="icon" val="icon.shield_doom_shield_i00" />
+	<item id="2690" name="Grand Magister's Badge" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A badge received from Grand Magister Jurek. It is given to those who are carrying out the orders of the Grand Magister. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1578,9 +1632,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2691" name="Crono's Badge" type="EtcItem">
-		<!-- A badge received from Elder Cronos. This signifies proof that someone is carrying out orders from Elder Cronos. -->
-		<set name="icon" val="icon.shield_another_worlds_shield_i01" />
+	<item id="2691" name="Elder's Badge" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A badge received from Elder Cronos. It is given to those who are carrying out the orders of the Elder. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1590,9 +1644,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2692" name="Sylvain's Letter" type="EtcItem">
-		<!-- High Priest Sylvain's letter. Take this to Maria in the Town of Dion. -->
-		<set name="icon" val="icon.etc_piece_of_paper_gray_i00" />
+	<item id="2692" name="Sylvain's Letter" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. High Priest Sylvain's letter. Take it to Maria from the grocery in Dion. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1602,9 +1656,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2693" name="Mark of Sylvain" type="EtcItem">
-		<!-- Mark given to those who have passed High Priest Sylvain's test. Take this to Magister Mirien in the Town of Dion. -->
-		<set name="icon" val="icon.etc_coins_blue_i00" />
+	<item id="2693" name="Mark of Sylvain" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. The mark given to those who have passed High Priest Sylvain's test. Take it to Magister Mirien in Dion. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1614,9 +1668,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2694" name="Jurek's List" type="EtcItem">
-		<!-- The list of evil creatures that Grand Magister Jurek asked you to investigate: Monster eye destroyer, Breka orc shaman, and shackle. -->
-		<set name="icon" val="icon.etc_piece_of_paper_black_i00" />
+	<item id="2694" name="Jurek's List" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A list of evil creatures that Grand Magister Jurek asks you to investigate: Monster Eye Destroyer from the Plains of Dion, Breka Orc Shaman from Breka's Stronghold, Convict from Ivory Tower Crater. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1626,9 +1680,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2695" name="Monster Eye Destroyer's Skin" type="EtcItem">
-		<!-- Beamer's skin. Gather 5 of these and take them to Grand Magister Jurek of Town of Giran. -->
-		<set name="icon" val="icon.etc_leather_yellow_i00" />
+	<item id="2695" name="Monster Eye Destroyer's Skin" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Skin of Monster Eye Destroyer from the Plains of Dion. Collect 5 of these and take them to Grand Magister Jurek in Giran. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1638,9 +1692,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2696" name="Shaman's Necklace" type="EtcItem">
-		<!-- A Breka orc shaman's necklace. Gather 5 of these and take them to Grand Magister Jurek in Town of Giran. -->
-		<set name="icon" val="icon.etc_totem_necklace_red_i00" />
+	<item id="2696" name="Shaman's Necklace" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A necklace of Breka Orc Shaman from Breka's Stronghold. Collect 5 of these and take them to Grand Magister Jurek in Giran. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1650,9 +1704,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2697" name="Shackle's Scalp" type="EtcItem">
-		<!-- Skin of the shackle's head. Gather 2 of these and take them to Grand Magister Jurek of Town of Giran. -->
-		<set name="icon" val="icon.etc_leather_brown_i00" />
+	<item id="2697" name="Convict's Scalp" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Skin of the Convict's head from Ivory Tower Crater. Collect 2 of these and take them to Grand Magister Jurek in Giran. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1662,9 +1716,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2698" name="Mark of Jurek" type="EtcItem">
-		<!-- Mark given to those who have passed Grand Magister Jurek's test. Take this to Magister Mirien in the Town of Dion. -->
-		<set name="icon" val="icon.etc_coins_gold_i00" />
+	<item id="2698" name="Mark of Jurek" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. The mark given to those who have passed Grand Magister Jurek's test. Take it to Magister Mirien in Dion. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1674,9 +1728,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="2699" name="Cronos Letter" type="EtcItem">
-		<!-- Letter sent by Elder Cronos to Magister Dieter in the Town of Giran. -->
-		<set name="icon" val="icon.etc_letter_red_i00" />
+	<item id="2699" name="Cronos Letter" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A letter from Elder Cronos to Magister Dieter in Giran. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />

@@ -36,16 +36,6 @@ const CLAN_IMPERIUM_SKILL_ID: i32 = 391;
 const FORMING_CLAN_LEVEL: i32 = 5;
 const FORMING_PLEDGE_CLASS: u8 = 5;
 
-/// Java `Player.sendMessage` — the plain-text `$s1` system message.
-fn send_text(world: &World, object_id: i32, text: &str) {
-    send_sm(
-        world,
-        object_id,
-        sm_ids::S1_TEXT,
-        &[SmParam::Text(text.to_string())],
-    );
-}
-
 pub(crate) fn party_id_of(world: &World, object_id: i32) -> Option<u32> {
     world
         .objects
@@ -198,7 +188,7 @@ pub(crate) fn handle_request_ex_ask_join_mpcc(world: &mut World, client_id: u32,
 
     // Target-side checks.
     let Some(target_party) = party_id_of(world, target) else {
-        send_text(
+        crate::game_loop::helpers::send_message_to_player(
             world,
             requestor,
             &format!(
@@ -222,7 +212,7 @@ pub(crate) fn handle_request_ex_ask_join_mpcc(world: &mut World, client_id: u32,
         send_sm(
             world,
             requestor,
-            sm_ids::COMMAND_CHANNELS_CAN_ONLY_BE_FORMED_BY_A_PARTY_LEADER_WHO_IS_ALSO_THE_LEADER_OF_A_LEVEL_5_CLAN,
+            sm_ids::ONLY_A_PARTY_LEADER_WHO_IS_ALSO_A_LV_5_CLAN_LEADER_CAN_CREATE_A_COMMAND_CHANNEL,
             &[],
         );
         return;
@@ -269,7 +259,7 @@ pub(crate) fn handle_request_ex_ask_join_mpcc(world: &mut World, client_id: u32,
         target_leader,
         server_packets::ex_ask_join_mpcc(&requestor_name),
     );
-    send_text(
+    crate::game_loop::helpers::send_message_to_player(
         world,
         requestor,
         &format!(
@@ -347,7 +337,7 @@ pub(crate) fn handle_request_ex_accept_join_mpcc(world: &mut World, client_id: u
     let requestor = req.other;
 
     if pkt.response != 1 {
-        send_text(
+        crate::game_loop::helpers::send_message_to_player(
             world,
             requestor,
             "The player declined to join your Command Channel.",
@@ -736,6 +726,12 @@ pub(crate) fn create_cc_room(world: &mut World, leader: i32, party_id: u32) {
     );
     world.matching_rooms.remove_from_waiting_list(leader);
     super::rooms::set_in_room_flag(world, leader, true);
+    let leader_name = crate::game_loop::helpers::player_name_or_empty(world, leader);
+    let title = world
+        .matching_rooms
+        .get(room_id)
+        .map_or_else(String::new, |r| r.title.clone());
+    world.matching_rooms.add_room_history(title, leader_name);
     crate::game_loop::character::player_info::broadcast_user_info(world, leader);
     // `onRoomCreation` (SM 3000) + `notifyNewMember`'s new-player half.
     send_sm(
@@ -1152,6 +1148,7 @@ pub(crate) fn on_raid_attacked_loot_rights(world: &mut World, npc_oid: i32, atta
                     crate::enums::ChatType::PartyroomAll,
                     "",
                     "You have looting rights!",
+                    None,
                     None,
                 ),
             );

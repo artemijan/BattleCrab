@@ -12,6 +12,7 @@ use crate::game_loop::helpers::is_dead;
 use crate::game_loop::net::broadcast;
 use crate::network::server_packets;
 use crate::world::World;
+use tracing::warn;
 /// Java `Config.ALT_PARTY_RANGE` — the pet only earns while it is near enough
 /// to its owner to have plausibly helped.
 const PET_EXP_RANGE: f64 = 1500.0;
@@ -80,18 +81,44 @@ pub(crate) fn add_pet_exp(world: &mut World, owner_oid: i32, exp: f64, sp: f64) 
     } else {
         world.cfg.rates.pet_xp_rate
     };
-    let exp = exp * rate;
+    // Essence `PetStat.addExpAndSp`: `BONUS_EXP_PET`, read off the pet, scales
+    // the exp before it is rounded. The owner-side carriers (Guardian Ring,
+    // the pendants) pump the owner, so they never reach it.
+    let pet_bonus = 1.0
+        + crate::game_loop::helpers::stat_value(
+            world,
+            pet_oid,
+            crate::model::stats::Stat::BonusExpPet,
+            0.0,
+        ) / 100.0;
+    let exp = exp * rate * pet_bonus;
     let sp = sp * rate;
     let gained = exp.round() as i64;
     if gained <= 0 && sp.round() as i64 <= 0 {
         return;
     }
-    let max_level = max_pet_level(world, pet_oid);
+    // `PetStat.getMaxLevel()`: the pet's exp stops one short of the species'
+    // row for `MAX_PET_LEVEL`, so its level stops one below it.
+    let max_level = i32::from(world.data.experience.max_pet_level);
+    let npc_id = npc_template_id(world, pet_oid);
+    let Some(exp_cap) = npc_id
+        .and_then(|id| world.data.pet_data.get(id))
+        .and_then(|t| t.levels.get(&max_level))
+        .map(|l| l.exp)
+    else {
+        // Java's `getPetLevelData(...).getPetMaxExp()` throws here, so the
+        // exp is never added.
+        warn!(
+            "Pet objectId:{pet_oid}, NpcId:{}, level:{max_level} is missing data from pets_stats table!",
+            npc_id.unwrap_or(0)
+        );
+        return;
+    };
     if let Some(p) = world
         .objects
         .get_component_mut::<crate::model::components::summons::PetOf>(&pet_oid)
     {
-        p.exp += gained.max(0);
+        p.exp = (p.exp + gained.max(0)).min(exp_cap - 1);
         p.sp += (sp.round() as i64).max(0);
     }
     notify_owner(
@@ -102,16 +129,6 @@ pub(crate) fn add_pet_exp(world: &mut World, owner_oid: i32, exp: f64, sp: f64) 
     );
     level_up_pet(world, owner_oid, pet_oid, max_level);
     send_pet_info(world, owner_oid, pet_oid, PetInfoKind::Default);
-}
-
-/// The highest level this species has a row for. Java caps at
-/// `ExperienceData.getMaxPetLevel() - 1`; here the species table is the
-/// authority, and it is what every per-level lookup needs anyway.
-fn max_pet_level(world: &World, pet_oid: i32) -> i32 {
-    npc_template_id(world, pet_oid)
-        .and_then(|id| world.data.pet_data.get(id))
-        .and_then(|t| t.levels.keys().copied().max())
-        .unwrap_or(1)
 }
 
 /// Advance the pet through every level its new exp total has earned.
@@ -128,7 +145,8 @@ fn level_up_pet(world: &mut World, owner_oid: i32, pet_oid: i32, max_level: i32)
         else {
             return;
         };
-        if pet.level >= max_level {
+        // `PetStat.addLevel` refuses past `getMaxLevel() - 1`.
+        if pet.level >= max_level - 1 {
             break;
         }
         let next = pet.level + 1;
@@ -191,3 +209,201 @@ pub(crate) fn sync_collar_enchant(world: &mut World, owner_oid: i32, pet_oid: i3
 
 /// `SocialAction.LEVEL_UP`.
 const SOCIAL_LEVEL_UP: i32 = 15;
+
+/// `PetStat.addLevel(value)` through `PlayableStat.addLevel`, for
+/// `//add_level`: refused past `MAX_PET_LEVEL - 1`. `setLevel` takes the
+/// level's food bar and moves the collar's enchant (with the owner's item
+/// list); the exp is put back inside the level's row; a level gained fills
+/// HP and MP and plays the animation. A level the species has no data for
+/// stops it, as Java's `IllegalArgumentException` does. The level is floored
+/// at 1, where Java would go to zero or less.
+pub(crate) fn add_pet_level(world: &mut World, owner_oid: i32, pet_oid: i32, value: i32) {
+    let max_level = i32::from(world.data.experience.max_pet_level);
+    let Some(pet) = world
+        .objects
+        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+        .copied()
+    else {
+        return;
+    };
+    if pet.level + value > max_level - 1 {
+        return;
+    }
+    let new_level = (pet.level + value).max(1);
+    let Some(npc_id) = npc_template_id(world, pet_oid) else {
+        return;
+    };
+    let Some(t) = world.data.pet_data.get(npc_id) else {
+        return;
+    };
+    if !t.levels.contains_key(&new_level) {
+        warn!("No pet data for npc: {npc_id} level: {new_level}");
+        return;
+    }
+    let (floor, ceiling, max_fed) = (
+        t.exp_for_level(new_level),
+        t.levels.get(&(new_level + 1)).map_or(i64::MAX, |l| l.exp),
+        t.max_meal(new_level),
+    );
+    let increased = new_level > pet.level;
+    if let Some(p) = world
+        .objects
+        .get_component_mut::<crate::model::components::summons::PetOf>(&pet_oid)
+    {
+        p.level = new_level;
+        p.max_fed = max_fed;
+        p.fed = p.fed.min(max_fed);
+        if p.exp >= ceiling || floor > p.exp {
+            p.exp = floor;
+        }
+    }
+    recalculate_pet_stats(world, pet_oid);
+    sync_collar_enchant(world, owner_oid, pet_oid);
+    crate::game_loop::character::inventory::send_inventory_item_list(world, owner_oid);
+    if increased {
+        if let Some(v) = world
+            .objects
+            .get_component_mut::<crate::model::components::stats::Vitals>(&pet_oid)
+        {
+            v.cur_hp = f64::from(v.max_hp);
+            v.cur_mp = f64::from(v.max_mp);
+        }
+        let pkt = server_packets::social_action(pet_oid, SOCIAL_LEVEL_UP);
+        broadcast::broadcast_including_self(world, owner_oid, &pkt);
+    }
+    send_pet_info(world, owner_oid, pet_oid, PetInfoKind::Default);
+}
+
+/// `PlayableStat`'s level scan, shared by `addExp` and `removeExp`: the first
+/// level from the species' floor whose exp the pet has not reached, less one.
+/// Kept from Java: a pet past every row ends on the floor level, not the top.
+/// `None` is a missing row, where Java's `getExpForLevel` throws.
+fn pet_level_for_exp(
+    t: &crate::data::pet_data::PetTemplate,
+    exp: i64,
+    max_level: i32,
+) -> Option<i32> {
+    let min = t.min_level();
+    let mut level = min;
+    for tmp in min..=max_level {
+        if exp >= t.levels.get(&tmp)?.exp {
+            continue;
+        }
+        level = tmp - 1;
+        break;
+    }
+    Some(level)
+}
+
+/// The pet's species row, its exp and level, and the max pet level.
+fn pet_stat(
+    world: &World,
+    pet_oid: i32,
+) -> Option<(crate::model::components::summons::PetOf, i32, i32)> {
+    let pet = world
+        .objects
+        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+        .copied()?;
+    let npc_id = npc_template_id(world, pet_oid)?;
+    Some((pet, npc_id, i32::from(world.data.experience.max_pet_level)))
+}
+
+/// Set the pet's exp, then move its level to what the exp is worth.
+fn settle_pet_exp(
+    world: &mut World,
+    owner_oid: i32,
+    pet_oid: i32,
+    npc_id: i32,
+    exp: i64,
+    max_level: i32,
+) {
+    if let Some(p) = world
+        .objects
+        .get_component_mut::<crate::model::components::summons::PetOf>(&pet_oid)
+    {
+        p.exp = exp;
+    }
+    let Some(t) = world.data.pet_data.get(npc_id) else {
+        return;
+    };
+    let min = t.min_level();
+    let Some(level) = pet_level_for_exp(t, exp, max_level) else {
+        return;
+    };
+    let current = world
+        .objects
+        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+        .map_or(level, |p| p.level);
+    if level != current && level >= min {
+        add_pet_level(world, owner_oid, pet_oid, level - current);
+    }
+}
+
+/// `PlayableStat.addExp(long)` on a pet, the overload `//summon_setlvl` calls:
+/// no rate, no `BONUS_EXP_PET`, no starving check and no "acquired" line —
+/// those belong to `PetStat.addExp(int)` and `addExpAndSp`. The exp stops one
+/// short of the top level's row.
+pub(crate) fn add_pet_exp_raw(world: &mut World, owner_oid: i32, pet_oid: i32, amount: i64) {
+    let Some((pet, npc_id, max_level)) = pet_stat(world, pet_oid) else {
+        return;
+    };
+    let Some(cap) = world
+        .data
+        .pet_data
+        .get(npc_id)
+        .and_then(|t| t.levels.get(&max_level))
+        .map(|l| l.exp)
+    else {
+        return;
+    };
+    if pet.exp + amount < 0 || (amount > 0 && pet.exp == cap - 1) {
+        return;
+    }
+    let value = if pet.exp + amount >= cap {
+        cap - 1 - pet.exp
+    } else {
+        amount
+    };
+    settle_pet_exp(
+        world,
+        owner_oid,
+        pet_oid,
+        npc_id,
+        pet.exp + value,
+        max_level,
+    );
+}
+
+/// `PlayableStat.removeExp` on a pet: without `Delevel` (or at
+/// `DelevelMinimum` and below) the exp stops at the current level's floor,
+/// and it never goes under 1.
+pub(crate) fn remove_pet_exp(world: &mut World, owner_oid: i32, pet_oid: i32, amount: i64) {
+    let Some((pet, npc_id, max_level)) = pet_stat(world, pet_oid) else {
+        return;
+    };
+    let Some(floor) = world
+        .data
+        .pet_data
+        .get(npc_id)
+        .and_then(|t| t.levels.get(&pet.level))
+        .map(|l| l.exp)
+    else {
+        return;
+    };
+    let cfg = &world.cfg.character;
+    let mut value = amount;
+    if pet.exp - value < floor && (!cfg.player_delevel || pet.level <= cfg.delevel_minimum) {
+        value = pet.exp - floor;
+    }
+    if pet.exp - value < 0 {
+        value = pet.exp - 1;
+    }
+    settle_pet_exp(
+        world,
+        owner_oid,
+        pet_oid,
+        npc_id,
+        pet.exp - value,
+        max_level,
+    );
+}

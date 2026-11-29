@@ -2,10 +2,13 @@
 //! recipes from `dist/game/data/Recipes.xml`. The runtime flow (recipe book,
 //! self-craft, manufacture stores) lives in `game_loop/commerce/crafting.rs`.
 //!
+//! Essence went back to this Interlude `RecipeList` shape (`<item>` with
+//! `<ingredient>`, `<production>`, `<productionRare>`, `<statUse>`,
+//! `<altStatChange>`), without Interlude's max-equipable-grade filter: every
+//! recipe loads.
+//!
 //! `altStatChange` (XP/SP/GIM) feeds the `AltGameCreation` staged craft —
-//! inert while the config ships `False`, parsed for when it doesn't. The Java `production`-block
-//! max-equipable-grade filter (`MAX_EQUIPABLE_ITEM_GRADE`) is a no-op here
-//! (`MaxEquipableItemGrade = S`, the top grade), so every recipe loads.
+//! inert while the config ships `False`, parsed for when it doesn't.
 
 use std::collections::HashMap;
 
@@ -221,8 +224,8 @@ mod tests {
     #[test]
     fn loads_real_dist_recipes() {
         let data = load();
-        // 631 `<item>` entries in Recipes.xml.
-        assert_eq!(data.len(), 631);
+        // 594 `<item>` entries in Recipes.xml.
+        assert_eq!(data.len(), 594);
 
         // Recipe list 1 = Wooden Arrow, taught by item 1666, dwarven, 100%.
         let r = data.get(1).expect("recipe 1");

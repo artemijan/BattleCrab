@@ -35,10 +35,18 @@ fn any_gm_online(world: &World) -> bool {
     })
 }
 
-/// Java `AdminData.broadcastToGMs(new CreatureSay(...))` — a `HeroVoice` line to
-/// every online GM, authored by `author`.
-fn broadcast_to_gms(world: &World, author: &str, text: &str) {
-    let say = sp::creature_say(0, ChatType::HeroVoice, author, text, None);
+/// Java `AdminData.broadcastToGMs(new CreatureSay(player, HERO_VOICE, author,
+/// text))` — a `HeroVoice` line to every online GM, spoken by `speaker`
+/// under the name `author`.
+fn broadcast_to_gms(world: &World, speaker: i32, author: &str, text: &str) {
+    let say = sp::creature_say(
+        speaker,
+        ChatType::HeroVoice,
+        author,
+        text,
+        None,
+        crate::game_loop::social::chat::player_say_tail(world, speaker, ChatType::HeroVoice),
+    );
     for cs in world.clients.values() {
         if let ClientSession::InGame(s) = cs
             && is_gm(world, s.player_object_id())
@@ -113,11 +121,16 @@ pub(crate) fn on_request_petition(world: &mut World, client_id: u32, body: &[u8]
         return;
     }
     if content.chars().count() > MAX_CONTENT_LEN {
-        return; // Java answers a "800 chars" SM; the client caps input already.
+        send_sm(
+            world,
+            sender,
+            sm_ids::YOUR_GLOBAL_SUPPORT_REQUEST_CAN_CONTAIN_UP_TO_800_CHARACTERS,
+            &[],
+        );
+        return;
     }
 
-    let name = player_name_or_empty(world, sender);
-    let id = world.petitions.submit(sender, name.clone(), content, ptype);
+    let id = submit_petition(world, sender, content, ptype);
     send_sm(
         world,
         sender,
@@ -138,11 +151,6 @@ pub(crate) fn on_request_petition(world: &mut World, client_id: u32, body: &[u8]
         sender,
         sm_ids::THERE_ARE_S1_PETITIONS_CURRENTLY_ON_THE_WAITING_LIST,
         &[SmParam::Int(world.petitions.pending_count() as i32)],
-    );
-    broadcast_to_gms(
-        world,
-        "Petition System",
-        &format!("{name} has submitted a new petition."),
     );
 }
 
@@ -175,6 +183,7 @@ pub(crate) fn on_request_petition_cancel(world: &mut World, client_id: u32) {
             let name = player_name_or_empty(world, sender);
             broadcast_to_gms(
                 world,
+                sender,
                 "Petition System",
                 &format!("{name} has canceled a pending petition."),
             );
@@ -240,7 +249,14 @@ pub(crate) fn send_active_petition_message(world: &mut World, speaker: i32, text
     } else {
         ChatType::PetitionGm
     };
-    let cs = sp::creature_say(speaker, chat_type, &name, text, None);
+    let cs = sp::creature_say(
+        speaker,
+        chat_type,
+        &name,
+        text,
+        None,
+        crate::game_loop::social::chat::player_say_tail(world, speaker, chat_type),
+    );
     let (petitioner, responder) = {
         let p = world.petitions.pending.get_mut(&id).expect("found above");
         p.log.push(cs.clone());
@@ -255,45 +271,111 @@ pub(crate) fn send_active_petition_message(world: &mut World, speaker: i32, text
 
 // --- GM actions (Java `AdminPetition` + the manager) ------------------------
 
-/// Java `AdminPetition` accept path + `PetitionManager.acceptPetition`: a GM
-/// takes a pending petition into consultation.
-pub(crate) fn accept_petition(world: &mut World, gm: i32, id: i32) {
-    if world.petitions.is_player_in_consultation(gm) {
-        send_sm(
-            world,
-            gm,
-            sm_ids::YOU_MAY_ONLY_SUBMIT_ONE_PETITION_ACTIVE_AT_A_TIME,
-            &[],
-        );
-        return;
-    }
-    // Already under consultation (has a responder)?
-    let taken = world
-        .petitions
-        .pending
-        .get(&id)
-        .map(|p| p.state == PetitionState::InProcess || p.responder.is_some());
-    match taken {
-        None => {
-            send_sm(world, gm, sm_ids::NOT_UNDER_PETITION_CONSULTATION, &[]);
+/// Java `AdminPetition.onCommand`. The petition id is
+/// `parseInt(command.split(" ")[1])`, -1 when missing or bad, and every
+/// branch but the two `equals` ones runs with it anyway. The branches test
+/// `equals` / `startsWith` in Java's order, so `//view_petitions 5` (no
+/// longer equal) falls to `startsWith("admin_view_petition")` and views
+/// petition 5.
+///
+/// `//force_peti` takes `command.substring(15)` as the text. `admin_force_peti`
+/// is 16 characters long, so the text keeps the command's last `i` and the
+/// `StringIndexOutOfBoundsException` behind "Usage: //force_peti text" can't
+/// happen. The petition is submitted as type 9 (OTHER) with no check for one
+/// the player already has, then accepted for the GM.
+pub(crate) fn admin_petition(world: &mut World, client_id: u32, gm: i32, full: &str) {
+    let petition_id = full
+        .split(' ')
+        .nth(1)
+        .and_then(|t| t.parse::<i32>().ok())
+        .unwrap_or(-1);
+    if full == "admin_view_petitions" {
+        send_pending_list(world, gm);
+    } else if full.starts_with("admin_view_petition") {
+        view_petition(world, client_id, gm, petition_id);
+    } else if full.starts_with("admin_accept_petition") {
+        if world.petitions.is_player_in_consultation(gm) {
+            send_sm(
+                world,
+                gm,
+                sm_ids::YOU_MAY_ONLY_SUBMIT_ONE_PETITION_ACTIVE_AT_A_TIME,
+                &[],
+            );
             return;
         }
-        Some(true) => {
+        if world
+            .petitions
+            .pending
+            .get(&petition_id)
+            .is_some_and(|p| p.state == PetitionState::InProcess)
+        {
             send_sm(world, gm, sm_ids::YOUR_PETITION_IS_BEING_PROCESSED, &[]);
             return;
         }
-        Some(false) => {}
+        if !accept_petition(world, gm, petition_id) {
+            send_sm(world, gm, sm_ids::NOT_UNDER_PETITION_CONSULTATION, &[]);
+        }
+    } else if full.starts_with("admin_reject_petition") {
+        if !reject_petition(world, gm, petition_id) {
+            send_sm(world, gm, sm_ids::FAILED_TO_CANCEL_PETITION, &[]);
+        }
+        send_pending_list(world, gm);
+    } else if full == "admin_reset_petitions" {
+        if world.petitions.any_in_process() {
+            send_sm(world, gm, sm_ids::YOUR_PETITION_IS_BEING_PROCESSED, &[]);
+            return;
+        }
+        world.petitions.pending.clear();
+        send_pending_list(world, gm);
+    } else if full.starts_with("admin_force_peti") {
+        let Some(target) = crate::game_loop::combat::target::current_player(world, gm) else {
+            send_sm(world, gm, sm_ids::THAT_IS_AN_INCORRECT_TARGET, &[]);
+            return;
+        };
+        let text = full.get(15..).unwrap_or_default().to_string();
+        let id = submit_petition(world, target, text, PetitionType::Other);
+        accept_petition(world, gm, id);
     }
+}
 
+/// Java `PetitionManager.submitPetition`: queue the petition and tell every
+/// GM, the line spoken as the petitioner under the name "Petition System".
+pub(crate) fn submit_petition(
+    world: &mut World,
+    petitioner: i32,
+    content: String,
+    ptype: PetitionType,
+) -> i32 {
+    let name = player_name_or_empty(world, petitioner);
+    let id = world
+        .petitions
+        .submit(petitioner, name.clone(), content, ptype);
+    broadcast_to_gms(
+        world,
+        petitioner,
+        "Petition System",
+        &format!("{name} has submitted a new petition."),
+    );
+    id
+}
+
+/// Java `PetitionManager.acceptPetition`: false for an unknown id or one with
+/// a responder already. The responder is the GM issuing the command, so
+/// `sendResponderPacket`'s offline branch (ending the petition as
+/// RESPONDER_MISSING) can't fire here.
+pub(crate) fn accept_petition(world: &mut World, gm: i32, id: i32) -> bool {
     let gm_name = player_name_or_empty(world, gm);
-    let petitioner = {
-        let p = world.petitions.pending.get_mut(&id).expect("checked above");
-        p.responder = Some(gm);
-        p.responder_name = Some(gm_name.clone());
-        p.state = PetitionState::InProcess;
-        p.petitioner
+    let Some(p) = world.petitions.pending.get_mut(&id) else {
+        return false;
     };
-    // Petitioner: application accepted. Responder: receipt + consultation start.
+    if p.responder.is_some() {
+        return false;
+    }
+    p.responder = Some(gm);
+    p.responder_name = Some(gm_name.clone());
+    p.state = PetitionState::InProcess;
+    let (petitioner, petitioner_name) = (p.petitioner, p.petitioner_name.clone());
+    // Petition application accepted (to the petitioner, if online).
     send_sm(
         world,
         petitioner,
@@ -306,7 +388,6 @@ pub(crate) fn accept_petition(world: &mut World, gm: i32, id: i32) {
         sm_ids::YOUR_PETITION_APPLICATION_HAS_BEEN_ACCEPTED_RECEIPT_NO_IS_S1,
         &[SmParam::Int(id)],
     );
-    let petitioner_name = player_name_or_empty(world, petitioner);
     send_sm(
         world,
         gm,
@@ -316,97 +397,123 @@ pub(crate) fn accept_petition(world: &mut World, gm: i32, id: i32) {
     if let Some(p) = world.objects.get_component_mut::<Player>(&petitioner) {
         p.last_petition_gm_name = Some(gm_name);
     }
+    true
 }
 
-/// Java `AdminPetition` reject path + `PetitionManager.rejectPetition`.
-pub(crate) fn reject_petition(world: &mut World, gm: i32, id: i32) {
-    let ok = world
-        .petitions
-        .pending
-        .get(&id)
-        .is_some_and(|p| p.responder.is_none());
-    if !ok {
-        send_sm(world, gm, sm_ids::FAILED_TO_CANCEL_PETITION, &[]);
+/// Java `PetitionManager.rejectPetition`: false for an unknown id or one with
+/// a responder already; otherwise the GM becomes the responder and the
+/// petition ends as RESPONDER_REJECT.
+pub(crate) fn reject_petition(world: &mut World, gm: i32, id: i32) -> bool {
+    let gm_name = player_name_or_empty(world, gm);
+    let Some(p) = world.petitions.pending.get_mut(&id) else {
+        return false;
+    };
+    if p.responder.is_some() {
+        return false;
+    }
+    p.responder = Some(gm);
+    p.responder_name = Some(gm_name);
+    end_consultation(world, id, PetitionState::ResponderReject);
+    true
+}
+
+/// Java `DATE_FORMAT` (`yyyy-MM-dd HH:mm`) on a submit time. UTC, as the
+/// port is throughout; Java uses the system zone.
+fn format_submit_time(millis: i64) -> String {
+    let (y, m, d, hh, mm, _) = commons::util::civil_from_millis(millis);
+    format!("{y:04}-{m:02}-{d:02} {hh:02}:{mm:02}")
+}
+
+/// Java `isOnline()` as a font colour: green online, grey not.
+fn online_color(world: &World, object_id: i32) -> &'static str {
+    if is_online(world, object_id) {
+        "00FF00"
     } else {
-        let gm_name = player_name_or_empty(world, gm);
-        if let Some(p) = world.petitions.pending.get_mut(&id) {
-            p.responder = Some(gm);
-            p.responder_name = Some(gm_name);
-        }
-        end_consultation(world, id, PetitionState::ResponderReject);
+        "999999"
     }
-    send_pending_list(world, gm);
 }
 
-/// Java `AdminPetition` `admin_reset_petitions`: clear the pending queue (unless
-/// one is under consultation).
-pub(crate) fn reset_petitions(world: &mut World, gm: i32) {
-    if world.petitions.any_in_process() {
-        send_sm(world, gm, sm_ids::YOUR_PETITION_IS_BEING_PROCESSED, &[]);
-        return;
-    }
-    world.petitions.pending.clear();
-    send_pending_list(world, gm);
-}
-
-/// Java `PetitionManager.viewPetition`: show the petition's content to the GM.
-pub(crate) fn view_petition(world: &World, gm: i32, id: i32) {
+/// Java `PetitionManager.viewPetition`: `petition.htm` for a pending
+/// petition, GMs only. A missing page is `setFile`'s "My Text is missing"
+/// page.
+pub(crate) fn view_petition(world: &World, client_id: u32, gm: i32, id: i32) {
     if !is_gm(world, gm) {
         return;
     }
     let Some(p) = world.petitions.pending.get(&id) else {
         return;
     };
-    let html = format!(
-        "<html><body><center>Petition #{id}</center><br>\
-         Petitioner: <font color=\"LEVEL\">{name}</font><br>\
-         Type: {ptype}<br><br>{content}<br><br>\
-         <center>\
-         <button value=\"Accept\" action=\"bypass -h admin_accept_petition {id}\" width=80 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\">\
-         <button value=\"Reject\" action=\"bypass -h admin_reject_petition {id}\" width=80 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\">\
-         <button value=\"Back\" action=\"bypass -h admin_view_petitions\" width=80 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\">\
-         </center></body></html>",
-        name = p.petitioner_name,
-        ptype = p.ptype.as_label(),
-        content = p.content,
-    );
+    let path = "data/html/admin/petition.htm";
+    let html = crate::data::htm_cache::read_htm_for_client(
+        world,
+        client_id,
+        format!("{}{path}", world.data.root),
+    )
+    .unwrap_or_else(|| format!("<html><body>My Text is missing:<br>{path}</body></html>"))
+    .replace("%petition%", &p.id.to_string())
+    .replace("%time%", &format_submit_time(p.submit_time))
+    .replace("%type%", p.ptype.as_label())
+    .replace("%petitioner%", &p.petitioner_name)
+    .replace("%online%", online_color(world, p.petitioner))
+    .replace("%text%", &p.content);
     send_to_player(world, gm, sp::npc_html_message(0, &html));
 }
 
 /// Java `PetitionManager.sendPendingPetitionList`: the GM's pending-petition
-/// menu. Trimmed of Java's table styling; the actions are the same.
+/// table, at most 11 rows, then "There is more pending petition...". Java's
+/// row tail writes the type twice, once bare between `</td>` and the next
+/// `<td>`; that is kept. Rows go in id order where Java walks a `HashMap`.
 pub(crate) fn send_pending_list(world: &World, gm: i32) {
-    let mut body = String::from(
-        "<html><body><center>Petition Menu</center><br>\
-         <button value=\"Reset\" action=\"bypass -h admin_reset_petitions\" width=80 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\">\
-         <button value=\"Refresh\" action=\"bypass -h admin_view_petitions\" width=80 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"><br>",
+    let mut html = String::from(
+        "<html><body><center><table width=270><tr><td width=45><button value=\"Main\" action=\"bypass admin_admin\" width=45 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td><td width=180><center>Petition Menu</center></td><td width=45><button value=\"Back\" action=\"bypass admin_admin7\" width=45 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr></table><br><table width=\"270\"><tr><td><table width=\"270\"><tr><td><button value=\"Reset\" action=\"bypass -h admin_reset_petitions\" width=\"80\" height=\"21\" back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td><td align=right><button value=\"Refresh\" action=\"bypass -h admin_view_petitions\" width=\"80\" height=\"21\" back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr></table><br></td></tr>",
     );
     if world.petitions.pending.is_empty() {
-        body.push_str("There are no currently pending petitions.");
+        html.push_str("<tr><td>There are no currently pending petitions.</td></tr>");
     } else {
-        body.push_str("<font color=\"LEVEL\">Current Petitions:</font><br>");
-        let mut ids: Vec<i32> = world.petitions.pending.keys().copied().collect();
-        ids.sort_unstable();
-        for id in ids {
-            let p = &world.petitions.pending[&id];
-            if p.state == PetitionState::InProcess {
-                body.push_str(&format!(
-                    "#{id} {} — in process ({})<br>",
-                    p.petitioner_name,
-                    p.responder_name.as_deref().unwrap_or("?"),
-                ));
-            } else {
-                body.push_str(&format!(
-                    "#{id} {} [{}] <a action=\"bypass -h admin_view_petition {id}\">View</a> \
-                     <a action=\"bypass -h admin_reject_petition {id}\">Reject</a><br>",
-                    p.petitioner_name,
-                    p.ptype.as_label(),
-                ));
-            }
+        html.push_str("<tr><td><font color=\"LEVEL\">Current Petitions:</font><br></td></tr>");
+    }
+    let mut ids: Vec<i32> = world.petitions.pending.keys().copied().collect();
+    ids.sort_unstable();
+    let mut color = true;
+    for (count, id) in ids.into_iter().enumerate() {
+        let p = &world.petitions.pending[&id];
+        html.push_str(&format!(
+            "<tr><td width=\"270\"><table width=\"270\" cellpadding=\"2\" bgcolor={}><tr><td width=\"130\">{}",
+            if color { "131210" } else { "444444" },
+            format_submit_time(p.submit_time),
+        ));
+        html.push_str(&format!(
+            "</td><td width=\"140\" align=right><font color=\"{}\">{}</font></td></tr>",
+            online_color(world, p.petitioner),
+            p.petitioner_name,
+        ));
+        html.push_str("<tr><td width=\"130\">");
+        if p.state != PetitionState::InProcess {
+            html.push_str(&format!(
+                "<table width=\"130\" cellpadding=\"2\"><tr><td><button value=\"View\" action=\"bypass -h admin_view_petition {id}\" width=\"50\" height=\"21\" back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td><td><button value=\"Reject\" action=\"bypass -h admin_reject_petition {id}\" width=\"50\" height=\"21\" back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr></table>"
+            ));
+        } else {
+            let responder = p.responder.unwrap_or(0);
+            html.push_str(&format!(
+                "<font color=\"{}\">{}</font>",
+                online_color(world, responder),
+                p.responder_name.as_deref().unwrap_or_default(),
+            ));
+        }
+        let label = p.ptype.as_label();
+        html.push_str(&format!(
+            "</td>{label}<td width=\"140\" align=right>{label}</td></tr></table></td></tr>"
+        ));
+        color = !color;
+        if count + 1 > 10 {
+            html.push_str(
+                "<tr><td><font color=\"LEVEL\">There is more pending petition...</font><br></td></tr>",
+            );
+            break;
         }
     }
-    body.push_str("</body></html>");
-    send_to_player(world, gm, sp::npc_html_message(0, &body));
+    html.push_str("</table></center></body></html>");
+    send_to_player(world, gm, sp::npc_html_message(0, &html));
 }
 
 // --- shared internals -------------------------------------------------------
@@ -443,13 +550,10 @@ fn end_consultation(world: &mut World, id: i32, end_state: PetitionState) {
     {
         if end_state == PetitionState::ResponderReject {
             // Java sends the petitioner a plain "rejected" line here.
-            send_sm(
+            crate::game_loop::helpers::send_message_to_player(
                 world,
                 petitioner,
-                sm_ids::S1_TEXT,
-                &[SmParam::Text(
-                    "Your petition was rejected. Please try again later.".to_string(),
-                )],
+                "Your petition was rejected. Please try again later.",
             );
         } else {
             send_sm(
@@ -480,22 +584,4 @@ fn end_consultation(world: &mut World, id: i32, end_state: PetitionState) {
     }
 
     world.petitions.completed.insert(id, petition);
-}
-
-/// `AdminPetition`'s `//force_peti <text>` — submit a petition *as the
-/// targeted player* (Java type 9, "GM consultation") and immediately accept
-/// it as the issuing GM, opening the consultation chat.
-pub(crate) fn force_petition(world: &mut World, gm: i32, target: i32, text: &str) -> bool {
-    if world.petitions.is_player_petition_pending(target) {
-        return false;
-    }
-    let Some(ptype) = PetitionType::from_wire(9) else {
-        return false;
-    };
-    let name = player_name_or_empty(world, target);
-    let id = world
-        .petitions
-        .submit(target, name, text.to_string(), ptype);
-    accept_petition(world, gm, id);
-    true
 }

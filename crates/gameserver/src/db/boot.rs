@@ -2,11 +2,12 @@ use super::DbEvent;
 use super::EventTx;
 use super::clear_ground_items;
 use super::load_all_block_lists;
+use super::load_announcements;
 use super::load_bot_reports;
 use super::load_buffer_schemes;
 use super::load_buy_list_stock;
 use super::load_castles;
-use super::load_char_ids_by_name;
+use super::load_char_infos;
 use super::load_clan_hall_bidders;
 use super::load_clan_hall_owners;
 use super::load_clan_notices;
@@ -15,31 +16,39 @@ use super::load_clans;
 use super::load_crests;
 use super::load_cursed_weapons;
 use super::load_favorites;
+use super::load_forts;
 use super::load_global_variables;
 use super::load_grandboss_data;
 use super::load_ground_items;
+use super::load_hero_counts;
 use super::load_hero_diary;
 use super::load_heroes;
 use super::load_hired_siege_guards;
+use super::load_instance_times;
 use super::load_item_auctions;
-use super::load_lottery;
-use super::load_lottery_draws;
 use super::load_mail;
 use super::load_manor_procure;
 use super::load_manor_production;
 use super::load_mdt_bets;
 use super::load_mdt_history;
 use super::load_npc_respawns;
+use super::load_offline_players;
 use super::load_offline_traders;
 use super::load_olympiad;
 use super::load_premium;
 use super::load_punishments;
+use super::load_rebirths;
 use super::load_recruit_applicants;
 use super::load_recruit_clans;
 use super::load_recruit_waiting;
 use super::load_residence_functions;
 use super::load_siege_clans;
 use super::load_siege_guards;
+use super::load_world_exchange;
+use super::{
+    load_clan_dungeon_ranking, load_item_transactions, load_leonas_ranking, load_mable_game,
+    load_revenge_history,
+};
 use models::sea_orm::DatabaseConnection;
 use tracing::info;
 use tracing::warn;
@@ -89,6 +98,16 @@ pub(crate) async fn send_boot_events(
         entries: load_global_variables(db).await,
     });
 
+    // `AnnouncementsTable`'s constructor load.
+    let _ = event_tx.send(DbEvent::AnnouncementsLoaded {
+        rows: load_announcements(db).await,
+    });
+
+    // `InstanceManager.restoreInstanceTimes` — the live re-entry penalties.
+    let _ = event_tx.send(DbEvent::InstanceTimesLoaded {
+        rows: load_instance_times(db, commons::util::now_millis()).await,
+    });
+
     // `ItemsOnGroundManager` construction, in Java's own order: the
     // clear-on-disabled case first, then the load, then the empty-after-load.
     if !cfg.save_dropped_item {
@@ -112,16 +131,14 @@ pub(crate) async fn send_boot_events(
         entries: load_premium(db).await,
     });
 
+    // The `rebirth_system` mirror (`RebirthManager`), likewise before clans.
+    let _ = event_tx.send(DbEvent::RebirthsLoaded {
+        rows: load_rebirths(db).await,
+    });
+
     // `SchemeBufferTable.load` — likewise unprompted, before `ClansLoaded`.
     let _ = event_tx.send(DbEvent::BufferSchemesLoaded {
         entries: load_buffer_schemes(db).await,
-    });
-
-    // Last lottery round (Java `Lottery.startLottery`'s restore) + the drawn
-    // rounds cache — likewise unprompted, before `ClansLoaded`.
-    let _ = event_tx.send(DbEvent::LotteryLoaded {
-        row: load_lottery(db).await,
-        draws: load_lottery_draws(db).await,
     });
 
     // Monster Race history + lane bets (Java `MonsterRace` constructor) —
@@ -139,13 +156,31 @@ pub(crate) async fn send_boot_events(
         auctions,
     });
 
+    // `WorldExchangeManager.firstLoad` — likewise unprompted, before
+    // `ClansLoaded`. Read whatever `EnableWorldExchange` says: the game thread
+    // gates on it.
+    let (rows, items) = load_world_exchange(db).await;
+    let _ = event_tx.send(DbEvent::WorldExchangeLoaded { rows, items });
+    // `PrivateStoreHistoryManager.restore`, then `RevengeHistoryManager`, in
+    // `GameServer`'s order.
+    let rows = load_item_transactions(db).await;
+    let _ = event_tx.send(DbEvent::ItemTransactionsLoaded { rows });
+    let rows = load_mable_game(db).await;
+    let _ = event_tx.send(DbEvent::MableGameLoaded { rows });
+    let rows = load_revenge_history(db).await;
+    let _ = event_tx.send(DbEvent::RevengeHistoryLoaded { rows });
+    let rows = load_leonas_ranking(db).await;
+    let _ = event_tx.send(DbEvent::LeonasRankingLoaded { rows });
+    let rows = load_clan_dungeon_ranking(db).await;
+    let _ = event_tx.send(DbEvent::ClanDungeonRankingLoaded { rows });
+
     // Mail + attachments + the offline name->id table (Java `MailManager.load`
     // and `CharInfoTable`, G30) — likewise unprompted, before `ClansLoaded`.
     let (messages, attachments) = load_mail(db).await;
     let _ = event_tx.send(DbEvent::MailLoaded {
         messages,
         attachments,
-        char_ids_by_name: load_char_ids_by_name(db).await,
+        char_infos: load_char_infos(db).await,
         block_lists: load_all_block_lists(db).await,
     });
 
@@ -160,6 +195,11 @@ pub(crate) async fn send_boot_events(
     // Java `BotReportTable`'s constructor load — likewise unprompted.
     let _ = event_tx.send(DbEvent::BotReportsLoaded {
         rows: load_bot_reports(db).await,
+    });
+
+    // `CoupleManager`'s constructor load — likewise unprompted.
+    let _ = event_tx.send(DbEvent::CouplesLoaded {
+        couples: super::queries::social::load_couples(db).await,
     });
 
     // `FavoriteBoard` favorites cache — likewise unprompted, before `ClansLoaded`.
@@ -179,6 +219,11 @@ pub(crate) async fn send_boot_events(
         traders: load_offline_traders(db).await,
     });
 
+    // `OfflinePlayTable.restoreOfflinePlayers`, which `GameServer` runs right
+    // after the shops.
+    let (players, groups) = load_offline_players(db).await;
+    let _ = event_tx.send(DbEvent::OfflinePlayersLoaded { players, groups });
+
     // `GrandBossManager.init` — likewise unprompted, before `ClansLoaded`.
     let _ = event_tx.send(DbEvent::GrandBossesLoaded {
         bosses: load_grandboss_data(db).await,
@@ -192,6 +237,11 @@ pub(crate) async fn send_boot_events(
     // `CastleManager.load` — likewise unprompted, before `ClansLoaded`.
     let _ = event_tx.send(DbEvent::CastlesLoaded {
         castles: load_castles(db).await,
+    });
+
+    // `FortManager.loadInstances` — likewise unprompted.
+    let _ = event_tx.send(DbEvent::FortsLoaded {
+        forts: load_forts(db).await,
     });
 
     // `Siege.loadSiegeClan` — after castles (the game loop keys sieges off them).
@@ -223,9 +273,11 @@ pub(crate) async fn send_boot_events(
     // `Olympiad.load` — the period/cycle row + every noble's record.
     let _ = event_tx.send(load_olympiad(db).await);
 
-    // `Hero.init` — the currently-crowned heroes (`played = 1`) + their diaries.
+    // `Hero.init` — the currently-crowned heroes (`played = 1`), every hero's
+    // count, and the diaries.
     let _ = event_tx.send(DbEvent::HeroesLoaded {
         heroes: load_heroes(db).await,
+        counts: load_hero_counts(db).await,
         diary: load_hero_diary(db).await,
     });
 
@@ -297,6 +349,7 @@ pub(crate) async fn clean_up_database(db: &DatabaseConnection) {
         ("character_instance_time", "charId", "characters", "charId"),
         ("item_auction_bid", "playerObjId", "characters", "charId"),
         ("item_variations", "itemId", "items", "object_id"),
+        ("item_special_abilities", "objectId", "items", "object_id"),
         ("item_elementals", "itemId", "items", "object_id"),
         ("item_variables", "id", "items", "object_id"),
         ("cursed_weapons", "charId", "characters", "charId"),

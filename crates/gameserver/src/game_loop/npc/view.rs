@@ -11,31 +11,29 @@
 //! picks between the two exactly like Java's `isGM()` test.
 //!
 //! All four verbs are handled: `view` (Info.htm), `skills` (Skills.htm),
-//! `aggrolist` (AggroList.htm) and `droplist` (DropList.htm) — the last three
-//! reached from the admin `npcinfo.htm` buttons and the info window's own
-//! "Show Drop"/"Show Spoil" pair. `dropList` covers both the `DROP` and
-//! `SPOIL` scopes.
+//! `aggrolist` (AggroList.htm) and `dropList`. Essence's `dropList` ignores
+//! its scope token and opens the client drop window (`ExMonsterDropList`,
+//! [`send_monster_drop_list`]) with the Drop and Spoil tabs, which is also
+//! what `Say2`'s `UI_EVENT=SHOWDROPLIST` sends; the page argument is gone.
 //!
-//! Two channel details that are easy to get wrong and were, until 2026-08-01:
-//! - Info/Skills/AggroList go out as `new NpcHtmlMessage()` — the **no-arg**
-//!   ctor, i.e. npcObjId `0`, not the NPC's object id.
-//! - The drop list is **not** an NPC dialog at all: Java sends it through
-//!   `Util.sendCBHtml`, the chunked community-board channel that `DropList.htm`
-//!   is laid out for and whose ceiling the 16000-char row budget assumes.
+//! Info/Skills/AggroList go out as `new NpcHtmlMessage()` — the **no-arg**
+//! ctor, i.e. npcObjId `0`, not the NPC's object id.
+//!
+//! Quirks kept: the respawn line multiplies every NPC's delay by the *raid*
+//! respawn multipliers, and the info window's single "Show Drop" button
+//! appears when any of the three lists exists, spoil included.
 
 use crate::data::npc_data::{DropHolder, NpcTemplate};
 use crate::game_loop::combat::target;
-use crate::game_loop::community_board;
-use crate::game_loop::helpers::{format_amount, send_to_client};
+use crate::game_loop::helpers::send_to_client;
+use crate::model::stats::{Element, Stat};
 use crate::network::server_packets;
 use crate::world::World;
 
-const DROP_LIST_ITEMS_PER_PAGE: usize = 10;
-
 /// `NpcViewMod.sendNpcView`: the `data/html/mods/NpcView/Info.htm` window —
-/// name, HP/MP gauges, respawn, the combat-stat block, and (Interlude Classic
-/// has no elemental system) an all-`NONE`/`0` attribute block. The caller has
-/// already set the player's target, matching `NpcActionShift`.
+/// name, HP/MP gauges, respawn, the combat-stat block and the attribute
+/// block. The caller has already set the player's target, matching
+/// `NpcActionShift`.
 pub(crate) fn send_npc_view(world: &World, client_id: u32, npc_object_id: i32) {
     use crate::model::components::stats::{Speeds, Vitals};
     let Some(npc) = world
@@ -56,7 +54,7 @@ pub(crate) fn send_npc_view(world: &World, client_id: u32, npc_object_id: i32) {
     };
 
     // Java `NpcHtmlMessage.setFile`: a missing file still sends the packet
-    // (empty content, logged) — mirror `interact_with_npc`'s stub fallback so
+    // (empty content, logged) — mirror `show_chat_window`'s stub fallback so
     // the window always opens even when the datapack html is absent.
     let mut html = crate::data::htm_cache::read_htm_for_client(
         world,
@@ -85,7 +83,7 @@ pub(crate) fn send_npc_view(world: &World, client_id: u32, npc_object_id: i32) {
             GaugeKind::Mp,
         ),
     );
-    set("%respawn%", &respawn_text(npc));
+    set("%respawn%", &respawn_text(world, npc));
     set("%atktype%", &attack_type_name(world, t));
     set("%atkrange%", &stats.atk_range.to_string());
     set("%patk%", &(stats.p_atk as i64).to_string());
@@ -98,15 +96,22 @@ pub(crate) fn send_npc_view(world: &World, client_id: u32, npc_object_id: i32) {
     set("%evasion%", &stats.evasion.to_string());
     set("%accuracy%", &stats.accuracy.to_string());
     set("%speed%", &(speeds.move_speed() as i64).to_string());
-    // Interlude Classic has no elemental attributes (`AttributeType.NONE`, 0).
-    set("%attributeatktype%", "NONE");
-    set("%attributeatkvalue%", "0");
-    set("%attributefire%", "0");
-    set("%attributewater%", "0");
-    set("%attributewind%", "0");
-    set("%attributeearth%", "0");
-    set("%attributedark%", "0");
-    set("%attributeholy%", "0");
+    let element_value = |el: Element, defence: bool| {
+        crate::game_loop::skills::effects::damage::element_value(world, npc_object_id, el, defence)
+            .to_string()
+    };
+    let attack = crate::game_loop::skills::effects::damage::attack_element(world, npc_object_id);
+    set("%attributeatktype%", attack.map_or("NONE", element_name));
+    set(
+        "%attributeatkvalue%",
+        &attack.map_or_else(|| "0".to_string(), |el| element_value(el, false)),
+    );
+    set("%attributefire%", &element_value(Element::Fire, true));
+    set("%attributewater%", &element_value(Element::Water, true));
+    set("%attributewind%", &element_value(Element::Wind, true));
+    set("%attributeearth%", &element_value(Element::Earth, true));
+    set("%attributedark%", &element_value(Element::Dark, true));
+    set("%attributeholy%", &element_value(Element::Holy, true));
     set("%dropListButtons%", &drop_list_buttons(t, npc_object_id));
 
     // Java `new NpcHtmlMessage()` — the **no-arg** ctor, so the window carries
@@ -125,18 +130,21 @@ pub(crate) fn handle_npc_view_bypass(world: &World, client_id: u32, object_id: i
     let Some(verb) = it.next() else { return };
     let verb = verb.to_ascii_lowercase();
     if verb == "droplist" {
-        // `dropList <DROP|SPOIL> <objId> [page]` — Java bails when fewer than
-        // two tokens follow.
-        let scope = it.next().unwrap_or("");
+        // `dropList <type> <objId>`: Java bails when fewer than two tokens
+        // follow, then skips the type — "The client drop window shows drop
+        // and spoil in its own tabs."
+        if it.clone().count() < 2 {
+            return;
+        }
+        it.next();
         let Some(npc_object_id) = it.next().and_then(|s| s.parse::<i32>().ok()) else {
             return;
         };
-        let page = it.next().and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
         if world
             .objects
             .has_component::<crate::model::npc::Npc>(&npc_object_id)
         {
-            send_npc_drop_list(world, client_id, npc_object_id, scope, page);
+            send_monster_drop_list(world, client_id, object_id, npc_object_id);
         }
         return;
     }
@@ -264,79 +272,45 @@ fn read_view_htm(world: &World, client_id: u32, file: &str) -> String {
     .unwrap_or_else(|| format!("<html><body>{file}<br>%npc_name%</body></html>"))
 }
 
-/// `NpcViewMod.getDropListButtons`: a "Show Drop" button when the NPC has any
-/// death drops (grouped or ungrouped) and a "Show Spoil" button when it carries
-/// a `<spoil>` list — side by side, each present only if its list is non-empty
-/// (Java builds the same two-cell row).
+/// `NpcViewMod.getDropListButtons`: one "Show Drop" button whenever the NPC
+/// has death drops, drop groups or a spoil list.
 fn drop_list_buttons(t: &NpcTemplate, npc_object_id: i32) -> String {
-    let has_drops = !t.drop_list_death.is_empty() || !t.drop_groups.is_empty();
-    let has_spoil = !t.drop_list_spoil.is_empty();
-    if !has_drops && !has_spoil {
+    if t.drop_list_death.is_empty() && t.drop_groups.is_empty() && t.drop_list_spoil.is_empty() {
         return String::new();
     }
-    let mut cells = String::new();
-    if has_drops {
-        cells.push_str(&format!(
-            "<td align=center><button value=\"Show Drop\" width=100 height=25 \
-             action=\"bypass NpcViewMod dropList DROP {npc_object_id}\" \
-             back=\"L2UI_CT1.Button_DF_Calculator_Down\" fore=\"L2UI_CT1.Button_DF_Calculator\"></td>"
-        ));
-    }
-    if has_spoil {
-        cells.push_str(&format!(
-            "<td align=center><button value=\"Show Spoil\" width=100 height=25 \
-             action=\"bypass NpcViewMod dropList SPOIL {npc_object_id}\" \
-             back=\"L2UI_CT1.Button_DF_Calculator_Down\" fore=\"L2UI_CT1.Button_DF_Calculator\"></td>"
-        ));
-    }
-    format!("<table width=275 cellpadding=0 cellspacing=0><tr>{cells}</tr></table>")
+    format!(
+        "<table width=275 cellpadding=0 cellspacing=0><tr>\
+         <td align=center><button value=\"Show Drop\" width=100 height=25 \
+         action=\"bypass NpcViewMod dropList DROP {npc_object_id}\" \
+         back=\"L2UI_CT1.Button_DF_Calculator_Down\" fore=\"L2UI_CT1.Button_DF_Calculator\"></td>\
+         </tr></table>"
+    )
 }
 
-/// `NpcViewMod.sendNpcDropList` for the `DROP` and `SPOIL` scopes: the death
-/// drop list (ungrouped drops plus every group's drops scaled by the group
-/// chance) or the spoil list, sorted by item id, paginated 10-per-page, each
-/// row showing the server-rate amount and chance.
-///
-/// Rate math mirrors Java for the default/stock config. `DROP` applies the
-/// per-item overrides then the raid or death multiplier; `SPOIL` uses the
-/// spoil multipliers (no per-item overrides — Java's `SPOIL` branch doesn't
-/// read them). The premium system, the herb special case
-/// (`hasExImmediateEffect`), and the player's `BONUS_DROP_*` effects are not
-/// ported, so those factors stay at ×1 — exact for the stock rates.
-fn send_npc_drop_list(
-    world: &World,
-    client_id: u32,
-    npc_object_id: i32,
-    scope: &str,
-    page_value: usize,
-) {
-    let is_spoil = scope.eq_ignore_ascii_case("SPOIL");
-    if !is_spoil && !scope.eq_ignore_ascii_case("DROP") {
-        return; // unknown scope: nothing to show.
+/// `AttributeType.name()`.
+fn element_name(el: Element) -> &'static str {
+    match el {
+        Element::Fire => "FIRE",
+        Element::Water => "WATER",
+        Element::Wind => "WIND",
+        Element::Earth => "EARTH",
+        Element::Holy => "HOLY",
+        Element::Dark => "DARK",
     }
-    // The scope token echoed back into paging bypasses (upper-case, like Java).
-    let scope_token = if is_spoil { "SPOIL" } else { "DROP" };
-    let Some(npc) = world
-        .objects
-        .get_component::<crate::model::npc::Npc>(&npc_object_id)
-    else {
-        return;
-    };
-    let Some(t) = npc.template(world) else { return };
+}
 
-    // The list to show: the spoil list, or the combined death list (ungrouped
-    // drops, then each group's drops with the group chance folded into the item
-    // chance — Java `chance / 100`).
-    let mut drop_list: Vec<DropHolder> = if is_spoil {
+/// `NpcDropListUtil.getDropList`: the spoil list, or the death drops followed
+/// by every group's drops with the group chance folded in (`chance / 100`),
+/// sorted by item id (a stable sort, so equal ids keep that order).
+pub(crate) fn drop_list(t: &NpcTemplate, spoil: bool) -> Vec<DropHolder> {
+    let mut list = if spoil {
         t.drop_list_spoil.clone()
     } else {
-        t.drop_list_death.clone()
-    };
-    if !is_spoil {
+        let mut list = t.drop_list_death.clone();
         for group in &t.drop_groups {
             let group_chance = group.chance / 100.0;
             for d in &group.items {
-                drop_list.push(DropHolder {
+                list.push(DropHolder {
                     item_id: d.item_id,
                     min: d.min,
                     max: d.max,
@@ -344,161 +318,132 @@ fn send_npc_drop_list(
                 });
             }
         }
-    }
-    drop_list.sort_by_key(|d| d.item_id);
-
-    let mut pages = drop_list.len() / DROP_LIST_ITEMS_PER_PAGE;
-    if DROP_LIST_ITEMS_PER_PAGE * pages < drop_list.len() {
-        pages += 1;
-    }
-
-    let mut pages_sb = String::new();
-    if pages > 1 {
-        pages_sb.push_str("<table><tr>");
-        for i in 0..pages {
-            pages_sb.push_str(&format!(
-                "<td align=center><button value=\"{}\" width=20 height=20 \
-                 action=\"bypass NpcViewMod dropList {} {} {}\" \
-                 back=\"L2UI_CT1.Button_DF_Calculator_Down\" fore=\"L2UI_CT1.Button_DF_Calculator\"></td>",
-                i + 1,
-                scope_token,
-                npc_object_id,
-                i
-            ));
-        }
-        pages_sb.push_str("</tr></table>");
-    }
-
-    let page = if page_value >= pages {
-        pages.saturating_sub(1)
-    } else {
-        page_value
+        list
     };
-    let start = page * DROP_LIST_ITEMS_PER_PAGE;
-    let end = (start + DROP_LIST_ITEMS_PER_PAGE).min(drop_list.len());
-
-    let rate_chance_base = if is_spoil {
-        world.cfg.rates.spoil_drop_chance_multiplier
-    } else if t.is_raid() {
-        world.cfg.rates.raid_drop_chance_multiplier
-    } else {
-        world.cfg.rates.death_drop_chance_multiplier
-    };
-    let rate_amount_base = if is_spoil {
-        world.cfg.rates.spoil_drop_amount_multiplier
-    } else if t.is_raid() {
-        world.cfg.rates.raid_drop_amount_multiplier
-    } else {
-        world.cfg.rates.death_drop_amount_multiplier
-    };
-
-    // Two balanced columns, like Java (`leftHeight`/`rightHeight`).
-    let mut left_sb = String::new();
-    let mut right_sb = String::new();
-    let (mut left_h, mut right_h) = (0i32, 0i32);
-    let mut limit_reached = "";
-    for d in &drop_list[start..end] {
-        // Per-item overrides apply to death drops only (Java's `SPOIL` branch
-        // seeds the rates from the spoil multipliers and never reads them).
-        let (chance_by_id, amount_by_id) = if is_spoil {
-            (1.0, 1.0)
-        } else {
-            (
-                world
-                    .cfg
-                    .rates
-                    .drop_chance_by_id
-                    .get(&d.item_id)
-                    .copied()
-                    .unwrap_or(1.0),
-                world
-                    .cfg
-                    .rates
-                    .drop_amount_by_id
-                    .get(&d.item_id)
-                    .copied()
-                    .unwrap_or(1.0),
-            )
-        };
-        let rate_chance = rate_chance_base * chance_by_id;
-        let rate_amount = rate_amount_base * amount_by_id;
-        let name = world
-            .data
-            .item_data
-            .get(d.item_id)
-            .map(|i| i.name.as_str())
-            .unwrap_or("Unknown item");
-
-        let min = (d.min as f64 * rate_amount) as i64;
-        let max = (d.max as f64 * rate_amount) as i64;
-        let amount = if min == max {
-            format_amount(min)
-        } else {
-            format!("{} - {}", format_amount(min), format_amount(max))
-        };
-        let chance = format_chance((d.chance * rate_chance).min(100.0));
-        // Java `item.getIcon()`, with `icon.etc_question_mark_i00` only when the
-        // template declares none (`ItemData::icon` applies that same fallback).
-        let icon = world.data.item_data.icon(d.item_id);
-
-        let row = format!(
-            "<table width=332 cellpadding=2 cellspacing=0 background=\"L2UI_CT1.Windows.Windows_DF_TooltipBG\">\
-             <tr><td width=32 valign=top>\
-             <button width=\"32\" height=\"32\" back=\"{icon}\" fore=\"{icon}\" itemtooltip=\"{}\"></td>\
-             <td fixwidth=300 align=center><font name=\"hs9\" color=\"CD9000\">{}</font></td></tr>\
-             <tr><td width=32></td><td width=300><table width=295 cellpadding=0 cellspacing=0>\
-             <tr><td width=48 align=right valign=top><font color=\"LEVEL\">Amount:</font></td>\
-             <td width=247 align=center>{}</td></tr>\
-             <tr><td width=48 align=right valign=top><font color=\"LEVEL\">Chance:</font></td>\
-             <td width=247 align=center>{}%</td></tr></table></td></tr>\
-             <tr><td width=32></td><td width=300>&nbsp;</td></tr></table>",
-            d.item_id, name, amount, chance
-        );
-
-        if row.len() + left_sb.len() + right_sb.len() < 16000 {
-            if left_h >= right_h + 64 {
-                right_sb.push_str(&row);
-                right_h += 64;
-            } else {
-                left_sb.push_str(&row);
-                left_h += 64;
-            }
-        } else {
-            limit_reached = "<br><center>Too many drops! Could not display them all!</center>";
-        }
-    }
-
-    let Some(template_html) = crate::data::htm_cache::read_htm_for_client(
-        world,
-        client_id,
-        format!("{}data/html/mods/NpcView/DropList.htm", world.data.root),
-    ) else {
-        return;
-    };
-    let body =
-        format!("<table><tr><td>{left_sb}</td><td>{right_sb}</td></tr></table>{limit_reached}");
-    let html = template_html
-        .replace("%name%", &t.name)
-        .replace("%dropListButtons%", &drop_list_buttons(t, npc_object_id))
-        .replace("%pages%", &pages_sb)
-        .replace("%items%", &body);
-    // Java `Util.sendCBHtml` — the drop list is a **community-board** page, not
-    // an NPC dialog: DropList.htm is laid out for the wide board window, and
-    // the 16000-char budget above is sized for the chunked `ShowBoard` channel
-    // rather than `NpcHtmlMessage`'s much smaller ceiling.
-    community_board::send_cb_html(world, client_id, &html);
+    list.sort_by_key(|d| d.item_id);
+    list
 }
 
-/// Java `DecimalFormat("0.00##")` — at least 2 decimals, at most 4, with the
-/// 3rd/4th dropped when they are zero (`1.5` → `1.50`, `0.012345` → `0.0123`).
-fn format_chance(value: f64) -> String {
-    let mut s = format!("{value:.4}");
-    let dot = s.find('.').expect("{:.4} always writes a decimal point");
-    // Trim trailing zeros, but never below two decimals ("1.5000" → "1.50").
-    while s.ends_with('0') && (s.len() - dot - 1) > 2 {
-        s.pop();
+/// `NpcDropListUtil.getDropRates`: the chance and amount multipliers `player`
+/// sees on one line — the config rates (per-item, herb, raid or death; the
+/// spoil pair for spoil), the premium rates, then the player's drop-bonus
+/// stats. `BONUS_DROP_AMOUNT` and `BONUS_SPOIL_RATE` are read in Java too, but
+/// no skill on this dist writes either, so both are 1. The death branch caps
+/// a per-item adena chance at 100 before the other factors.
+pub(crate) fn drop_rates(
+    world: &World,
+    player: i32,
+    is_raid: bool,
+    spoil: bool,
+    item_id: i32,
+    herb: bool,
+) -> (f64, f64) {
+    use crate::data::item_data::{ADENA_ID, LCOIN_ID};
+    use crate::game_loop::combat::death::{PremiumDropRate, premium_drop_mult};
+    let rates = &world.cfg.rates;
+    let premium = world.cfg.premium.enabled
+        && crate::game_loop::admin::premium::has_premium_status(world, player);
+    let mul = |stat| crate::game_loop::helpers::stat_mul(world, player, stat);
+    if spoil {
+        let (mut chance, mut amount) = (
+            rates.spoil_drop_chance_multiplier,
+            rates.spoil_drop_amount_multiplier,
+        );
+        if premium {
+            chance *= world.cfg.premium.rate_spoil_chance;
+            amount *= world.cfg.premium.rate_spoil_amount;
+        }
+        return (chance, amount);
     }
-    s
+    let mut chance = 1.0;
+    if let Some(&by_id) = rates.drop_chance_by_id.get(&item_id) {
+        chance *= by_id;
+        if item_id == ADENA_ID && chance > 100.0 {
+            chance = 100.0;
+        }
+    } else if herb {
+        chance *= rates.herb_drop_chance_multiplier;
+    } else if is_raid {
+        chance *= rates.raid_drop_chance_multiplier;
+    } else {
+        chance *= rates.death_drop_chance_multiplier;
+    }
+    let mut amount = 1.0;
+    if let Some(&by_id) = rates.drop_amount_by_id.get(&item_id) {
+        amount *= by_id;
+    } else if herb {
+        amount *= rates.herb_drop_amount_multiplier;
+    } else if is_raid {
+        amount *= rates.raid_drop_amount_multiplier;
+    } else {
+        amount *= rates.death_drop_amount_multiplier;
+    }
+    if premium {
+        chance *= premium_drop_mult(world, item_id, is_raid, PremiumDropRate::Chance);
+        amount *= premium_drop_mult(world, item_id, is_raid, PremiumDropRate::Amount);
+    }
+    if item_id == ADENA_ID {
+        amount *= mul(Stat::BonusDropAdena);
+    }
+    chance *= mul(Stat::BonusDropRate);
+    if item_id == LCOIN_ID {
+        chance *= mul(Stat::BonusDropRateLcoin);
+    }
+    (chance, amount)
+}
+
+/// `NpcDropListUtil.sendMonsterDropList`: the client drop window for
+/// `npc_object_id`, its Drop tab then its Spoil tab, each line at `player`'s
+/// rates. A line whose item has no template, or whose rate comes to exactly
+/// 0, is left out; the chance is capped at 100 and the amounts truncated.
+pub(crate) fn send_monster_drop_list(
+    world: &World,
+    client_id: u32,
+    player: i32,
+    npc_object_id: i32,
+) {
+    use server_packets::{MONSTER_DROP_TAB_DROP, MONSTER_DROP_TAB_SPOIL, MonsterDropRow};
+    let Some(npc) = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&npc_object_id)
+    else {
+        return;
+    };
+    let Some(t) = npc.template(world) else { return };
+    let mut rows = Vec::new();
+    for (spoil, tab) in [
+        (false, MONSTER_DROP_TAB_DROP),
+        (true, MONSTER_DROP_TAB_SPOIL),
+    ] {
+        for d in drop_list(t, spoil) {
+            let Some(item) = world.data.item_data.get(d.item_id) else {
+                continue;
+            };
+            let (chance, amount) = drop_rates(
+                world,
+                player,
+                t.is_raid(),
+                spoil,
+                d.item_id,
+                item.ex_immediate_effect,
+            );
+            if chance == 0.0 {
+                continue;
+            }
+            rows.push(MonsterDropRow {
+                tab,
+                item_id: d.item_id,
+                min: (d.min as f64 * amount) as i64,
+                max: (d.max as f64 * amount) as i64,
+                chance: (d.chance * chance).min(100.0),
+            });
+        }
+    }
+    send_to_client(
+        world,
+        client_id,
+        server_packets::ex_monster_drop_list(t.id, &rows),
+    );
 }
 
 /// `Creature.getAttackType`: the equipped weapon's type, else `FIST`,
@@ -526,41 +471,47 @@ fn capitalize_first(s: &str) -> String {
     }
 }
 
-/// `NpcViewMod.sendNpcView`'s respawn line: "None" when the spawn never
-/// respawns, else the delay in the coarsest whole time unit (Java's
-/// `TimeUnit` sweep), with a `min-max` range when randomised.
-fn respawn_text(npc: &crate::model::npc::Npc) -> String {
+/// `NpcViewMod.sendNpcView`'s respawn line. `Spawn.setRespawnDelay` keeps
+/// `max(1, delay ∓ random)` seconds in ms (0 for no respawn); the unit is the
+/// coarsest `TimeUnit` both raw delays convert to exactly, and the delays
+/// shown are the raid-multiplied ones, truncated into it.
+fn respawn_text(world: &World, npc: &crate::model::npc::Npc) -> String {
     if npc.respawn_secs == 0 {
         return "None".to_string();
     }
-    // Match `death.rs`'s in-repo convention for the randomised window.
-    let min_s = (npc.respawn_secs - npc.respawn_random_secs).max(0) as i64;
-    let max_s = (npc.respawn_secs + npc.respawn_random_secs) as i64;
-    const UNITS: [(i64, &str); 4] = [
-        (86400, "Days"),
-        (3600, "Hours"),
-        (60, "Minutes"),
-        (1, "Seconds"),
+    let min_ms = i64::from((npc.respawn_secs - npc.respawn_random_secs).max(1)) * 1000;
+    let max_ms = i64::from((npc.respawn_secs + npc.respawn_random_secs).max(1)) * 1000;
+    const UNITS: [(i64, &str); 5] = [
+        (86_400_000, "Days"),
+        (3_600_000, "Hours"),
+        (60_000, "Minutes"),
+        (1000, "Seconds"),
+        (1, "Milliseconds"),
     ];
     let (div, unit) = UNITS
         .into_iter()
-        .find(|(u, _)| min_s % u == 0 && max_s % u == 0)
-        .unwrap_or((1, "Seconds"));
-    if npc.respawn_random_secs > 0 {
-        format!("{}-{} {unit}", min_s / div, max_s / div)
+        .find(|(u, _)| min_ms % u == 0 && max_ms % u == 0)
+        .unwrap_or((1, "Milliseconds"));
+    let cfg = &world.cfg.npc;
+    let min = (min_ms as f64 * cfg.raid_min_respawn_multiplier) as i64 / div;
+    let max = (max_ms as f64 * cfg.raid_max_respawn_multiplier) as i64 / div;
+    if min_ms != max_ms {
+        format!("{min}-{max} {unit}")
     } else {
-        format!("{} {unit}", min_s / div)
+        format!("{min} {unit}")
     }
 }
 
-enum GaugeKind {
+pub(crate) enum GaugeKind {
     Hp,
     Mp,
 }
 
 /// `HtmlUtil.getGauge` with `displayAsPercentage = false` — a filled bar over a
-/// `current / max` label, as `getHpGauge`/`getMpGauge` call it in `sendNpcView`.
-fn gauge(width: i64, current_value: i64, max: i64, kind: GaugeKind) -> String {
+/// `current / max` label, as `getHpGauge`/`getMpGauge` call it in `sendNpcView`
+/// and `DoorShiftClick`. With `max` 0 (a door's MP) Java's fill is
+/// `(long) NaN`, so 0, under a `0 / 0` label.
+pub(crate) fn gauge(width: i64, current_value: i64, max: i64, kind: GaugeKind) -> String {
     let (bg, fg) = match kind {
         GaugeKind::Hp => (
             "L2UI_CT1.Gauges.Gauge_DF_Large_HP_bg_Center",
@@ -576,9 +527,12 @@ fn gauge(width: i64, current_value: i64, max: i64, kind: GaugeKind) -> String {
     } else {
         17
     };
-    let max = max.max(1); // guard div-by-zero (Java NPCs always have max hp/mp).
     let current = current_value.min(max);
-    let fill = ((current as f64 / max as f64) * width as f64) as i64;
+    let fill = if max == 0 {
+        0
+    } else {
+        ((current as f64 / max as f64) * width as f64) as i64
+    };
     let td_width = (width - 10) / 2;
     format!(
         "<table width={width} cellpadding=0 cellspacing=0><tr>\

@@ -1,8 +1,5 @@
-//! Monster Race Track runtime state — the World-side counterpart of the Java
-//! `MonsterRace` singleton (G26.5). This slice is the data + the pure odds/speed
-//! math + the `MonRaceInfo` packet; the 1-second race-cycle state machine, the
-//! Derby-zone broadcast, the monster spawns, and betting/payout via the
-//! `RaceManager` NPC are later slices.
+//! Monster Race Track runtime state: the fields of Java's
+//! `MonsterRaceManager` singleton (`game_loop::activities::monster_race`).
 
 use std::collections::HashMap;
 
@@ -24,7 +21,7 @@ pub enum RaceState {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct HistoryInfo {
     pub race_id: i32,
-    /// Winning / runner-up lane (1..=8).
+    /// Winning / runner-up lane index (0..=7), as Java stores it.
     pub first: i32,
     pub second: i32,
     /// The winning lane's odds at race time.
@@ -43,7 +40,8 @@ pub struct MonsterRaceState {
     /// Adena bet on each lane this race (Java `_betsPerLane`, lane 1..=8 →
     /// amount; reset to 0 after each race).
     pub bets: HashMap<i32, i64>,
-    /// Odds per lane in lane order (Java `_odds`), recomputed when sales close.
+    /// One odd per stored lane, in lane order (Java `_odds`), recomputed when
+    /// sales close.
     pub odds: Vec<f64>,
     /// Past race records (Java `_history`).
     pub history: Vec<HistoryInfo>,
@@ -56,8 +54,8 @@ pub struct MonsterRaceState {
     pub monster_templates: [i32; LANES],
     /// Per-lane 20-step speed table for this race (Java `_speeds`).
     pub speeds: [[i32; 20]; LANES],
-    /// `(lane, total_speed)` of the fastest / second-fastest racer, decided at
-    /// speed roll (Java `_first`/`_second`).
-    pub first: (i32, i32),
-    pub second: (i32, i32),
+    /// The first and second place as lane indices 0..=7, decided at the
+    /// speed roll (Java `_firstPlace`/`_secondPlace`).
+    pub first: usize,
+    pub second: usize,
 }

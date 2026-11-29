@@ -105,6 +105,11 @@ pub struct Castle {
     /// through [`crate::game_loop::siege::treasury::add_to_treasury_no_tax`], which
     /// persists every change like Java's per-call `UPDATE castle SET treasury`.
     pub treasury: i64,
+    /// Java `Castle._tempTreasury` (`castle.dynamicTreasury`): Giran's and
+    /// Goddard's tax income, which pays the castle war mercenaries and moves
+    /// into the treasury weekly (`TreasureManager`). Paying the mercenaries
+    /// and the weekly move rewrite the column only.
+    pub temp_treasury: i64,
 }
 
 /// Java `Castle.FUNC_*` — the five rentable castle functions.

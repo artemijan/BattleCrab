@@ -5,7 +5,7 @@
 //! target can never claim — Java's own outcome on a server with no crowned hero.
 
 use crate::game_loop::combat::target;
-use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
+use crate::game_loop::helpers::{send_sm_bare_to_client, send_sys_message};
 use crate::model::Player;
 use crate::model::components::skills::SkillBook;
 use crate::network::server_packets::sm_ids;
@@ -50,17 +50,7 @@ pub(super) fn admin_settruehero(world: &mut World, client_id: u32, gm_object_id:
         return;
     };
     p.true_hero = !p.true_hero;
-    let now = p.true_hero;
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
-    send_message(
-        world,
-        client_id,
-        if now {
-            "True hero status is now on."
-        } else {
-            "True hero status is now off."
-        },
-    );
 }
 
 /// `//givehero` (confirmDlg) — the Olympiad hero-claim path.
@@ -69,13 +59,10 @@ pub(super) fn admin_givehero(world: &mut World, client_id: u32, gm_object_id: i3
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     };
-    // Java: `Hero.isHero(objectId)` → already claimed.
-    if world
-        .objects
-        .get_component::<Player>(&target)
-        .is_some_and(|p| p.is_hero)
-    {
-        send_message(
+    // Java: `Hero.isHero(objectId)` — the hero table, not the player flag
+    // `//sethero` toggles.
+    if world.olympiad.is_hero(target) {
+        send_sys_message(
             world,
             client_id,
             "This player has already claimed the hero status.",
@@ -85,7 +72,7 @@ pub(super) fn admin_givehero(world: &mut World, client_id: u32, gm_object_id: i3
     // Java: `!Hero.isUnclaimedHero(objectId)` → cannot claim. Anyone off the
     // current Olympiad crown lands here.
     if !world.olympiad.is_unclaimed_hero(target) {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "This player cannot claim the hero status.",
@@ -127,29 +114,6 @@ pub(crate) fn set_hero(world: &mut World, target: i32, hero: bool) {
     }
     super::skills::refresh_skill_list(world, target);
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
-}
-
-/// `//setnoble` — toggle the target's nobless (Java `AdminEditChar`'s
-/// `admin_setnoble`, which flips `setNoble(!isNoble())` on the target or self).
-pub(super) fn admin_setnoble(world: &mut World, client_id: u32, gm_object_id: i32) {
-    // Java reuses the same target resolution as the hero commands.
-    let Some(target) = hero_target(world, gm_object_id) else {
-        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
-        return;
-    };
-    let now = world
-        .objects
-        .get_component::<Player>(&target)
-        .is_some_and(|p| p.is_noble);
-    set_noble(world, target, !now);
-    let msg = if now {
-        "You are no longer a noblesse."
-    } else {
-        "You are now a noblesse."
-    };
-    if let Some(cid) = crate::game_loop::helpers::client_for_player(world, target) {
-        send_message(world, cid, msg);
-    }
 }
 
 /// Java `Player.setNoble`: grant the noble skill tree when turning nobless on

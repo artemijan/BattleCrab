@@ -9,6 +9,8 @@ pub struct RequestShortCutReg {
     pub kind: crate::model::shortcut::ShortcutType,
     pub slot: i32,
     pub page: i32,
+    /// Essence's auto-use toggle (`_active`); the auto-use system is E9.
+    pub active: bool,
     pub id: i32,
     pub level: i32,
     pub sub_level: i32,
@@ -20,6 +22,7 @@ impl RequestShortCutReg {
         let mut r = PacketReader::new(body_after_opcode);
         let kind = crate::model::shortcut::ShortcutType::from_ordinal(r.read_i32()?);
         let slot_raw = r.read_i32()?;
+        let active = r.read_u8()? == 1;
         let id = r.read_i32()?;
         let level = r.read_i16()? as i32;
         let sub_level = r.read_i16()? as i32;
@@ -28,6 +31,7 @@ impl RequestShortCutReg {
             kind,
             slot: slot_raw % 12,
             page: slot_raw / 12,
+            active,
             id,
             level,
             sub_level,

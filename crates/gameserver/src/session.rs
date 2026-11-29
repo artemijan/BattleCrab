@@ -51,6 +51,11 @@ pub struct Session<S> {
     /// logged for. On the connection for the same reason `flood` is: the cap
     /// must survive a bounce to character select and back, or it is not a cap.
     pub probes: ProbeLog,
+    /// The player's language when it is not `en`, with the tables its
+    /// packets are rewritten through on the way out — Java's
+    /// `client.getPlayer().getLang()` in `writeImpl`. Set at `EnterWorld` and
+    /// by `.lang`; `None` outside the game.
+    pub recipient: Option<crate::data::localisation::Recipient>,
     pub state: S,
 }
 
@@ -63,6 +68,17 @@ impl<S> Session<S> {
     /// recipient a cheap `Bytes` clone.
     pub fn send(&self, body: impl Into<bytes::Bytes>) {
         let body = body.into();
+        let body = match &self.recipient {
+            Some(r) => r.localise(body),
+            None => body,
+        };
+        self.send_as_is(body);
+    }
+
+    /// [`send`](Self::send) without the language rewrite: for a broadcast's
+    /// shared bytes, which Java writes once, for the first recipient, and
+    /// hands every other one as they are (`sendInBroadcast`).
+    pub fn send_as_is(&self, body: bytes::Bytes) {
         tracing::trace!(
             "client {} ← opcode 0x{:02x}{} ({} B)",
             self.client_id,
@@ -107,6 +123,7 @@ impl Session<Connecting> {
             addr,
             flood: FloodProtectors::new(),
             probes: ProbeLog::default(),
+            recipient: None,
             state: Connecting,
         }
     }
@@ -123,6 +140,7 @@ impl Session<Connecting> {
             addr: self.addr,
             flood: self.flood,
             probes: self.probes,
+            recipient: None,
             state: Authenticated {
                 account,
                 session_key,
@@ -144,6 +162,7 @@ impl Session<Authenticated> {
             addr: self.addr,
             flood: self.flood,
             probes: self.probes,
+            recipient: None,
             state: InLobby {
                 account: self.state.account,
                 session_key: self.state.session_key,
@@ -194,6 +213,7 @@ impl Session<InLobby> {
             addr: self.addr,
             flood: self.flood,
             probes: self.probes,
+            recipient: None,
             state: Entering {
                 account: self.state.account,
                 session_key: self.state.session_key,
@@ -229,6 +249,12 @@ pub struct InGame {
     /// admin command awaiting a `ConfirmDlg` "yes" (`None` = no pending
     /// confirm). Consumed by the `DlgAnswer` reply.
     pub pending_admin_confirm: Option<String>,
+    /// Java `Player._htmlActionCaches` and its origin ids, filled as html
+    /// packets go out (see [`crate::game_loop::client::html_actions`]). Behind
+    /// a lock because every send holds the world only by shared reference,
+    /// and boxed to keep every `ClientSession` small.
+    pub(crate) html_actions:
+        Box<std::sync::Mutex<crate::game_loop::client::html_actions::HtmlActions>>,
 }
 
 impl Session<Entering> {
@@ -251,12 +277,14 @@ impl Session<Entering> {
             addr: self.addr,
             flood: self.flood,
             probes: self.probes,
+            recipient: None,
             state: InGame {
                 account: self.state.account,
                 session_key: self.state.session_key,
                 player_object_id: object_id,
                 account_chars: self.state.account_chars,
                 pending_admin_confirm: None,
+                html_actions: Default::default(),
             },
         };
         (session, self.state.player)
@@ -281,10 +309,42 @@ impl Session<InGame> {
         self.state.pending_admin_confirm = Some(command);
     }
 
+    /// `hasAction(PlayerAction.ADMIN_COMMAND)`.
+    pub fn has_admin_confirm(&self) -> bool {
+        self.state.pending_admin_confirm.is_some()
+    }
+
     /// Take the pending confirm command (clears it), like Java
     /// `removeAction(ADMIN_COMMAND)` + `getAdminConfirmCmd()`.
     pub fn take_admin_confirm(&mut self) -> Option<String> {
         self.state.pending_admin_confirm.take()
+    }
+
+    /// A session with no client behind it, for a player Java holds with
+    /// `_client == null` that must still act through the client-id paths (an
+    /// offline player restored at boot). Its queue has no reader, so every
+    /// send is dropped. The id counts down from `u32::MAX`, apart from the
+    /// connection ids, which count up from 1.
+    pub fn without_client(account: String, player_object_id: i32) -> Self {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static NEXT_ID: AtomicU32 = AtomicU32::new(u32::MAX);
+        let (tx, _) = tokio::sync::mpsc::unbounded_channel();
+        Session {
+            client_id: NEXT_ID.fetch_sub(1, Ordering::Relaxed),
+            out: OutboundTx::new(tx, false, 0),
+            addr: SocketAddr::from(([0, 0, 0, 0], 0)),
+            flood: FloodProtectors::new(),
+            probes: ProbeLog::default(),
+            recipient: None,
+            state: InGame {
+                account,
+                session_key: SessionKey::new(0, 0, 0, 0),
+                player_object_id,
+                account_chars: Vec::new(),
+                pending_admin_confirm: None,
+                html_actions: Default::default(),
+            },
+        }
     }
 
     /// `RequestRestart`: back to the character-selection lifecycle (Java
@@ -298,6 +358,7 @@ impl Session<InGame> {
             addr: self.addr,
             flood: self.flood,
             probes: self.probes,
+            recipient: None,
             state: Authenticated {
                 account: self.state.account,
                 session_key: self.state.session_key,
@@ -392,6 +453,16 @@ impl ClientSession {
         }
     }
 
+    /// The html action cache; only an in-game client has one.
+    pub(crate) fn html_actions(
+        &self,
+    ) -> Option<&std::sync::Mutex<crate::game_loop::client::html_actions::HtmlActions>> {
+        match self {
+            ClientSession::InGame(s) => Some(&*s.state.html_actions),
+            _ => None,
+        }
+    }
+
     /// Queue a packet regardless of state.
     pub fn send(&self, body: impl Into<bytes::Bytes>) {
         let body = body.into();
@@ -401,6 +472,37 @@ impl ClientSession {
             ClientSession::InLobby(s) => s.send(body),
             ClientSession::Entering(s) => s.send(body),
             ClientSession::InGame(s) => s.send(body),
+        }
+    }
+
+    /// [`Session::send_as_is`] regardless of state.
+    pub fn send_as_is(&self, body: bytes::Bytes) {
+        match self {
+            ClientSession::Connecting(s) => s.send_as_is(body),
+            ClientSession::Authenticated(s) => s.send_as_is(body),
+            ClientSession::InLobby(s) => s.send_as_is(body),
+            ClientSession::Entering(s) => s.send_as_is(body),
+            ClientSession::InGame(s) => s.send_as_is(body),
+        }
+    }
+
+    /// The client's language rewrite, if its player's language is not `en`.
+    pub fn recipient(&self) -> Option<&crate::data::localisation::Recipient> {
+        match self {
+            ClientSession::Connecting(s) => s.recipient.as_ref(),
+            ClientSession::Authenticated(s) => s.recipient.as_ref(),
+            ClientSession::InLobby(s) => s.recipient.as_ref(),
+            ClientSession::Entering(s) => s.recipient.as_ref(),
+            ClientSession::InGame(s) => s.recipient.as_ref(),
+        }
+    }
+
+    /// The packet as this client would be written it: what a broadcast
+    /// shares with the rest once its first recipient has it.
+    pub fn localise(&self, body: bytes::Bytes) -> bytes::Bytes {
+        match self.recipient() {
+            Some(r) => r.localise(body),
+            None => body,
         }
     }
 
@@ -566,12 +668,14 @@ mod client_table_tests {
             addr: "127.0.0.1:0".parse().unwrap(),
             flood: FloodProtectors::new(),
             probes: ProbeLog::default(),
+            recipient: None,
             state: InGame {
                 account: String::new(),
                 session_key: SessionKey::new(0, 0, 0, 0),
                 player_object_id,
                 account_chars: Vec::new(),
                 pending_admin_confirm: None,
+                html_actions: Default::default(),
             },
         })
     }

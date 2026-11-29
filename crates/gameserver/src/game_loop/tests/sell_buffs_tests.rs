@@ -150,6 +150,16 @@ fn starting_the_shop_seats_the_seller() {
     let p = world.objects.get_component::<Player>(&SELLER).unwrap();
     assert!(p.sitting, "a seller sits");
     assert_eq!(p.store_type, 8, "PACKAGE_SELL");
+    // `getSellList().setTitle(title)`: a player who arrives later is told the
+    // shop's title by `sendInfo`.
+    let mut late_rx = ingame_player(&mut world, 3, 3003, 100, 0, 0);
+    crate::game_loop::space::visibility::on_enter_world(&world, 3, 3003);
+    let msg = server_packets::ex_private_store_whole_msg(SELLER, "BUFF SELL: My Shop");
+    assert!(
+        drain(&mut late_rx)
+            .iter()
+            .any(|p| p.as_slice() == msg.as_slice())
+    );
 
     // …and stopping puts it all back.
     bypass(&mut world, 1, "sellbuffstop");

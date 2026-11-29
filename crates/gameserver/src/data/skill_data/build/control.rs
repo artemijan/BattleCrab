@@ -39,6 +39,110 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // 6038/6039/6040/6055/6056). Each is a pure state
         // effect: the work happens on the buff's start and
         // exit, not at parse time.
+        // Java throws when both lists are empty, dropping the effect.
+        "BlockSkill" => {
+            let ints = |key: &str| -> Vec<i32> {
+                value_at(params, key, level)
+                    .map(|v| v.split(';').filter_map(|t| t.trim().parse().ok()).collect())
+                    .unwrap_or_default()
+            };
+            let (magic_types, skill_ids) = (ints("magicTypes"), ints("skillIds"));
+            if magic_types.is_empty() && skill_ids.is_empty() {
+                Vec::new()
+            } else {
+                vec![skill::effects::SkillEffect::BlockSkill {
+                    magic_types,
+                    skill_ids,
+                }]
+            }
+        }
+        // `getString("disable")` has no default: no `disable`, no effect.
+        "DisableSkill" => match value_at(params, "disable", level) {
+            Some(v) => vec![skill::effects::SkillEffect::DisableSkill {
+                skill_ids: v.split(';').filter_map(|t| t.trim().parse().ok()).collect(),
+            }],
+            None => Vec::new(),
+        },
+        // `skillId1`/`skillLevel1`, `skillId2`/…, up to the first missing id;
+        // none at all throws.
+        "ResistSkill" => {
+            let mut skills = Vec::new();
+            for i in 1.. {
+                let id = cx.int_param(&format!("skillId{i}"), 0);
+                if id == 0 {
+                    break;
+                }
+                skills.push((id, cx.int_param(&format!("skillLevel{i}"), 0)));
+            }
+            if skills.is_empty() {
+                Vec::new()
+            } else {
+                vec![skill::effects::SkillEffect::ResistSkill { skills }]
+            }
+        }
+        // `getEnum("type")` has no default: no type, no effect.
+        "ModifyVital" => {
+            let mode = match value_at(params, "type", level) {
+                Some("DIFF") => Some(skill::effects::VitalModify::Diff),
+                Some("SET") => Some(skill::effects::VitalModify::Set),
+                Some("PER") => Some(skill::effects::VitalModify::Per),
+                _ => None,
+            };
+            match mode {
+                Some(mode) => {
+                    let unset = if mode == skill::effects::VitalModify::Set {
+                        -1
+                    } else {
+                        0
+                    };
+                    vec![skill::effects::SkillEffect::ModifyVital {
+                        mode,
+                        hp: cx.int_param("hp", unset),
+                        mp: cx.int_param("mp", unset),
+                        cp: cx.int_param("cp", unset),
+                    }]
+                }
+                None => Vec::new(),
+            }
+        }
+        // `slot` is `BodyPart.fromName(params.getString("slot", "chest"))`;
+        // an unknown name leaves `canStart` false, so nothing is built.
+        "Disarmor" => {
+            let slot = crate::data::item_data::slot_mask(
+                value_at(params, "slot", level).unwrap_or("chest"),
+            );
+            if slot == crate::data::item_data::SLOT_NONE {
+                Vec::new()
+            } else {
+                vec![skill::effects::SkillEffect::Disarmor { slot }]
+            }
+        }
+        // `PlayerClass.valueOf` per `;`-separated name.
+        "DamageEnabledByClass" => vec![skill::effects::SkillEffect::DamageEnabledByClass {
+            allowed_classes: value_at(params, "allowedClasses", level)
+                .unwrap_or("")
+                .split(';')
+                .filter_map(crate::model::class_names::class_id_by_name)
+                .collect(),
+        }],
+        "Compelling" => vec![skill::effects::SkillEffect::Compelling],
+        "BlinkSwap" => vec![skill::effects::SkillEffect::BlinkSwap],
+        "ConvertItem" => vec![skill::effects::SkillEffect::ConvertItem],
+        // `percent` (default 100). The one carrier, Mastery of Haste 88116,
+        // spells it `<percentage>`, which Java never reads: it runs at 100.
+        "ExceedingPhysicalAttackSpeed" => {
+            vec![skill::effects::SkillEffect::ExceedingPhysicalAttackSpeed {
+                percent: cx.int_param("percent", 100),
+            }]
+        }
+        "ExceedingMagicalAttackSpeed" => {
+            vec![skill::effects::SkillEffect::ExceedingMagicalAttackSpeed {
+                percent: cx.int_param("percent", 100),
+            }]
+        }
+        "TransferHate" => vec![skill::effects::SkillEffect::TransferHate {
+            chance: cx.int_param("chance", 100),
+        }],
         "BlockChat" => vec![skill::effects::SkillEffect::BlockChat],
         "BlockParty" => vec![skill::effects::SkillEffect::BlockParty],
         "BlockAction" => {
@@ -67,16 +171,16 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // mechanic is entirely the flag.
         "Mute" => vec![skill::effects::SkillEffect::Mute],
         "PhysicalMute" => vec![skill::effects::SkillEffect::PhysicalMute],
-        "PhysicalAttackMute" => {
-            vec![skill::effects::SkillEffect::PhysicalAttackMute]
-        }
+        "PhysicalDamageMute" => vec![skill::effects::SkillEffect::PhysicalDamageMute],
         "DebuffBlock" => vec![skill::effects::SkillEffect::DebuffBlock],
         "BuffBlock" => vec![skill::effects::SkillEffect::BuffBlock],
         "Untargetable" => vec![skill::effects::SkillEffect::Untargetable],
         "DisableTargeting" => vec![skill::effects::SkillEffect::DisableTargeting],
         "BlockResurrection" => vec![skill::effects::SkillEffect::BlockResurrection],
         "BlockEscape" => vec![skill::effects::SkillEffect::BlockEscape],
-        "AbnormalShield" => vec![skill::effects::SkillEffect::AbnormalShield],
+        "AbnormalShield" => vec![skill::effects::SkillEffect::AbnormalShield {
+            times: cx.int_param("times", -1),
+        }],
         "BlockControl" => vec![skill::effects::SkillEffect::BlockControl],
         "BlockMove" => vec![skill::effects::SkillEffect::BlockMove],
         // Fear (65/405/450/1092/1169/1272/1381/1400): forced flight.
@@ -89,9 +193,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // the `BLOCK_CONTROL` flag); what was missing was the flight
         // itself, so the debuff simply never moved anyone.
         "Fear" => vec![skill::effects::SkillEffect::Fear { ticks: FEAR_TICKS }],
-        // Java defaults `chance` to 100 when the tag is absent —
-        // which is every Confuse skill on this dist (only the two
-        // `RandomizeHate` ones declare 80).
+        // Java defaults `chance` to 100 when the tag is absent; both
+        // Confuse skills on this dist (1163, 1213) declare one.
         "Confuse" => vec![skill::effects::SkillEffect::Confuse {
             chance: cx.int_param("chance", 100),
         }],
@@ -118,6 +221,12 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             vec![skill::effects::SkillEffect::KnockBack {
                 distance: cx.int_param("distance", 50),
                 knock_down,
+                timing: skill::effects::FlyTiming {
+                    speed: cx.int_param("speed", 0),
+                    delay: cx.int_param("delay", 0),
+                    animation_speed: cx.int_param("animationSpeed", 0),
+                },
+                chance: cx.int_param("chance", 100),
                 fly_type: value_at(params, "type", level)
                     .and_then(FlyType::from_name)
                     .unwrap_or(if knock_down {
@@ -135,6 +244,37 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 .and_then(crate::enums::FlyType::from_name)
                 .unwrap_or(crate::enums::FlyType::Dummy),
         }],
+        // `PullBack.java` — `delay` defaults to `speed`, `type` to
+        // `WARP_FORWARD`.
+        "PullBack" => {
+            let speed = cx.int_param("speed", 0);
+            vec![skill::effects::SkillEffect::PullBack {
+                fly_type: value_at(params, "type", level)
+                    .and_then(crate::enums::FlyType::from_name)
+                    .unwrap_or(crate::enums::FlyType::WarpForward),
+                timing: skill::effects::FlyTiming {
+                    speed,
+                    delay: cx.int_param("delay", speed),
+                    animation_speed: cx.int_param("animationSpeed", 0),
+                },
+            }]
+        }
+        "PullToTarget" => {
+            let speed = cx.int_param("speed", 0);
+            vec![skill::effects::SkillEffect::PullToTarget {
+                fly_type: value_at(params, "type", level)
+                    .and_then(crate::enums::FlyType::from_name)
+                    .unwrap_or(crate::enums::FlyType::WarpForward),
+                timing: skill::effects::FlyTiming {
+                    speed,
+                    delay: cx.int_param("delay", speed),
+                    animation_speed: cx.int_param("animationSpeed", 0),
+                },
+                radius: cx.int_param("radius", 100),
+            }]
+        }
+        "Hide" => vec![skill::effects::SkillEffect::Hide],
+        "Detection" => vec![skill::effects::SkillEffect::Detection],
         "Bluff" => vec![skill::effects::SkillEffect::Bluff {
             chance: param("chance").unwrap_or(100.0) as i32,
         }],

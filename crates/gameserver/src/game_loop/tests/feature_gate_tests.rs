@@ -41,11 +41,10 @@ fn gated_world() -> (World, db::CmdRx) {
 }
 
 /// `AllowDiscardItem` (**True** here) gates `RequestDropItem` wholesale, and
-/// Java exempts a `DROP_ALL_ITEMS` override holder — the same override the
-/// bound-item gates read, so the two must not be conflated.
+/// Java exempts a GM (`!isGM()`).
 #[test]
-fn allow_discard_item_off_refuses_the_drop_unless_overridden() {
-    for (key, overrides, expect_dropped) in [
+fn allow_discard_item_off_refuses_the_drop_unless_gm() {
+    for (key, is_gm, expect_dropped) in [
         (true, false, true),
         (false, false, false),
         (false, true, true),
@@ -55,12 +54,13 @@ fn allow_discard_item_off_refuses_the_drop_unless_overridden() {
         install_wall_region(&mut world);
         let mut rx = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
         give_item(&mut world, 100, 90_101, ADENA, 10);
-        if overrides {
+        if is_gm {
+            world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
             world
                 .objects
                 .get_component_mut::<Player>(&100)
                 .unwrap()
-                .cond_overrides |= 1u64 << crate::game_loop::admin::DROP_ALL_ITEMS_ORDINAL;
+                .access_level = 100;
         }
         drain(&mut rx);
 
@@ -77,31 +77,44 @@ fn allow_discard_item_off_refuses_the_drop_unless_overridden() {
             .unwrap_or(false);
         assert_eq!(
             gone, expect_dropped,
-            "AllowDiscardItem = {key}, override = {overrides}"
+            "AllowDiscardItem = {key}, gm = {is_gm}"
         );
     }
 }
 
-/// `AllowBoat` (**True**) gates `BoatManager.load()`, so with it off no boat is
-/// registered at all — the ferries do not exist rather than existing and
-/// standing still.
+/// `AllowBoat` (**True**) gates `BoatManager.getNewBoat`: with it off no
+/// boat is made, with it on the route's ferry spawns.
 #[test]
-fn allow_boat_off_registers_no_ferries() {
+fn allow_boat_off_makes_no_boat() {
+    use crate::model::boat::{RouteDef, VehiclePathPoint};
+    let route = |world: &mut World| {
+        let point = |x| VehiclePathPoint {
+            x,
+            y: 0,
+            z: 0,
+            move_speed: 300,
+            rotation_speed: 0,
+            dock: false,
+            schedule: None,
+        };
+        world.boat_routes.register(RouteDef {
+            waypoints: vec![point(0), point(1000)],
+            schedules: Vec::new(),
+        })
+    };
     let (mut world, _rx) = gated_world();
     world.cfg.general.allow_boat = false;
-    crate::game_loop::space::boats::spawn_boats(&mut world);
+    let id = route(&mut world);
     assert_eq!(
-        world.objects.count::<Boat>(),
-        0,
-        "no boat exists with AllowBoat off"
+        crate::game_loop::space::boats::spawn_boat(&mut world, id),
+        None
     );
+    assert_eq!(world.objects.count::<Boat>(), 0);
 
     let (mut world, _rx) = gated_world();
-    crate::game_loop::space::boats::spawn_boats(&mut world);
-    assert!(
-        world.objects.count::<Boat>() > 0,
-        "…and the ferries are back with it on"
-    );
+    let id = route(&mut world);
+    assert!(crate::game_loop::space::boats::spawn_boat(&mut world, id).is_some());
+    assert_eq!(world.objects.count::<Boat>(), 1);
 }
 
 /// `AllowRefund` (**True**) has two Java sites, and only testing one would
@@ -177,32 +190,34 @@ fn the_refund_tab_hides_rows_left_over_from_when_it_was_on() {
     );
 }
 
-/// **`TradeChat`/`GlobalChat` are not on/off switches.** Three values each:
-/// `on` is region-scoped, `global` is server-wide, and `gm` is region-scoped
-/// *only* for a `CHAT_CONDITIONS` holder — everyone else falls through and the
-/// line is dropped in silence, which is Java's own shape and the reason "off"
-/// has no spelling of its own.
+/// **`TradeChat`/`GlobalChat` are not on/off switches**, and `ChatTrade`
+/// reads both: its region branch (`on`, or `gm` for a GM) is keyed on
+/// **`GlobalChat`**, its server-wide branch on `TradeChat = global`. Anything
+/// else drops the line in silence.
 #[test]
 fn the_chat_scopes_route_by_region_globally_or_not_at_all() {
     // Two players in deliberately different map regions.
     let far = (-80_000, 250_000);
-    for (scope, overrides, expect_heard) in [
-        (ChatScope::Region, false, false),
-        (ChatScope::Global, false, true),
-        (ChatScope::GmOnly, false, false),
-        (ChatScope::GmOnly, true, false),
-        (ChatScope::Off, false, false),
+    for (global, trade, is_gm, expect_heard) in [
+        (ChatScope::Region, ChatScope::Global, false, false),
+        (ChatScope::Off, ChatScope::Global, false, true),
+        (ChatScope::GmOnly, ChatScope::Global, false, true),
+        (ChatScope::GmOnly, ChatScope::Global, true, false),
+        (ChatScope::Off, ChatScope::Region, false, false),
+        (ChatScope::Off, ChatScope::Off, false, false),
     ] {
         let (mut world, _rx) = gated_world();
-        world.cfg.general.trade_chat = scope;
+        world.cfg.general.global_chat = global;
+        world.cfg.general.trade_chat = trade;
         let mut speaker_rx = ingame_player(&mut world, 1, 100, 83_400, 148_500, -3_400);
         let mut listener_rx = ingame_player(&mut world, 2, 101, far.0, far.1, 0);
-        if overrides {
+        if is_gm {
+            world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
             world
                 .objects
                 .get_component_mut::<Player>(&100)
                 .unwrap()
-                .cond_overrides |= 1u64 << 8;
+                .access_level = 100;
         }
         // Trade needs level 20 (Java's own literal).
         for oid in [100, 101] {
@@ -225,7 +240,7 @@ fn the_chat_scopes_route_by_region_globally_or_not_at_all() {
             .any(|p| p[0] == server_packets::opcodes::SAY2);
         assert_eq!(
             heard, expect_heard,
-            "scope {scope:?}, override {overrides}: a far-region listener"
+            "GlobalChat {global:?}, TradeChat {trade:?}, gm {is_gm}: a far-region listener"
         );
     }
 }
@@ -303,18 +318,18 @@ fn minimum_chat_level_gates_three_channels_with_their_own_messages() {
     }
 }
 
-/// A `CHAT_CONDITIONS` holder is exempt from the level gate — the same override
-/// the scope branches read, so a GM is not silenced by a level floor meant for
-/// new accounts.
+/// A GM is exempt from the level gate — the same `isGM()` the scope branches
+/// read, so a GM is not silenced by a level floor meant for new accounts.
 #[test]
-fn the_chat_level_gate_exempts_a_chat_conditions_holder() {
+fn the_chat_level_gate_exempts_a_gm() {
     let (mut world, _rx) = gated_world();
     world.cfg.general.minimum_chat_level = 30;
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
     let mut rx = ingame_player(&mut world, 1, 100, 83_400, 148_500, -3_400);
     {
         let p = world.objects.get_component_mut::<Player>(&100).unwrap();
         p.level = 29;
-        p.cond_overrides |= 1u64 << 8;
+        p.access_level = 100;
     }
     drain(&mut rx);
     crate::game_loop::social::chat::handle_say2(

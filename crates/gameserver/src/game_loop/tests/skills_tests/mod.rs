@@ -3,23 +3,26 @@
 
 mod buffs;
 mod cast;
+mod caster_drift;
 mod charges;
 mod damage;
+mod damage_mods;
 mod debuffs;
 mod dispel;
 mod fly;
 mod hate;
 mod learning;
+mod messages;
 mod npc;
 mod passives;
 mod reuse;
+mod souls;
 mod targeting;
 
 use super::*;
 use crate::game_loop;
 use crate::game_loop::abnormal::has_buff;
 use crate::game_loop::combat::death;
-use crate::game_loop::skills::expertise;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::stats::passive_skills;
 use commons::system_messages::generated::{
@@ -61,7 +64,11 @@ fn synthetic_buff(
     use model::stats::{Stat, StatModifierType};
     Skill {
         self_continuous: false,
+        synergy: false,
         not_broadcastable: false,
+        aura: false,
+        hiding_messages: false,
+        delete_abnormal_on_leave: false,
         necessary_toggle: false,
         fly: None,
         basic_property: model::skill::BasicProperty::None,
@@ -83,6 +90,7 @@ fn synthetic_buff(
         target_type: TargetType::Self_,
         magic_type,
         magic_level: 0,
+        magic_critical_rate: 0.0,
         activate_rate: -1,
         lvl_bonus_rate: 0,
         effect_point: 100, // >= 0 → not a debuff
@@ -102,6 +110,10 @@ fn synthetic_buff(
         abnormal_level,
         abnormal_type: abnormal_type.into(),
         over_hit: false,
+        light_soul_max_consume: 0,
+        shadow_soul_max_consume: 0,
+        is_triggered_skill: false,
+        charge_consume_count: 0,
         abnormal_visuals: Vec::new(),
         toggle_group_id: 0,
         affect_scope: AffectScope::Single,
@@ -112,6 +124,7 @@ fn synthetic_buff(
         attribute_type: None,
         sub_level: 0,
         attribute_value: 0,
+        start_effects: Vec::new(),
         end_effects: Vec::new(),
         channeling_effects: Vec::new(),
         mp_per_channeling: 0,
@@ -123,7 +136,12 @@ fn synthetic_buff(
         excluded_from_check: false,
         shared_with_summon: true,
         stay_after_death: false,
+        irreplaceable_buff: false,
+        subordination_abnormal_type: "NONE".to_owned(),
+        abnormal_instant: false,
+        can_cast_while_disabled: false,
         removed_on_damage: false,
+        block_action_use_skill: false,
         self_effects: Vec::new(),
         pve_effects: Vec::new(),
         pvp_effects: Vec::new(),
@@ -136,6 +154,7 @@ fn synthetic_buff(
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         })],
     }
 }
@@ -156,6 +175,10 @@ fn arm(world: &mut World, object_id: i32, item_id: i32) {
         .expect("test player has an inventory")
         .clone();
     let oid = inv.add_item(&world.data.item_data, 0x5000_0001, item_id, 1);
-    inv.equip_item(&world.data.item_data, oid);
+    inv.equip_item(
+        &world.data.item_data,
+        oid,
+        crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+    );
     world.objects.add_components(&object_id, inv);
 }

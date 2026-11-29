@@ -80,12 +80,16 @@ pub struct AdminCommandAccessRight {
     /// Required access level (Java default 7 when the attribute is absent).
     pub access_level: i32,
     pub require_confirm: bool,
+    /// `description` (Java default `""`), listed by `//commands`.
+    pub description: String,
 }
 
 #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct AdminData {
     access_levels: HashMap<i32, AccessLevel>,
     command_rights: HashMap<String, AdminCommandAccessRight>,
+    /// The `command_rights` keys in file order (Java's `LinkedHashMap`).
+    command_order: Vec<String>,
     highest_level: i32,
     /// The level-0 "User" fallback, handed out by [`AdminData::access_level`]
     /// when a lookup misses (mirrors Java handing back a fresh `AccessLevel()`).
@@ -180,29 +184,34 @@ impl AdminData {
                 continue;
             }
             let attr = |key: &str| attr_str(&e, key);
-            let Some(command) = attr("command") else {
+            // Salvation's XML drops the prefix (`command="givehero"`);
+            // `AccessRight` puts it back: `"admin_" + set.getString("command")`.
+            let Some(command) = attr("command").map(|c| format!("admin_{c}")) else {
                 continue;
             };
+            // `set.getInt("accessLevel", 100)`.
             let access_level = attr("accessLevel")
                 .and_then(|v| v.parse::<i32>().ok())
-                .unwrap_or(7);
+                .unwrap_or(100);
             let require_confirm = attr("confirmDlg")
                 .map(|v| v.eq_ignore_ascii_case("true"))
                 .unwrap_or(false);
             // Key on the lowercased command: L2J's handlers dispatch on
             // `actualCommand.toLowerCase()`, and some XML entries are camelCase
-            // (e.g. `admin_deleteNpcByObjectId`, the `admin_chsiege_*` family)
+            // (e.g. `deleteNpcByObjectId`, the `chsiege_*` family)
             // while the bypass/`//` bar that triggers them may use any case.
             // Lookups (`has_command`/`has_access`/`require_confirm`) match the
             // already-lowercased incoming command word.
-            self.command_rights.insert(
-                command.to_ascii_lowercase(),
-                AdminCommandAccessRight {
-                    command,
-                    access_level,
-                    require_confirm,
-                },
-            );
+            let key = command.to_ascii_lowercase();
+            let right = AdminCommandAccessRight {
+                command,
+                access_level,
+                require_confirm,
+                description: attr("description").unwrap_or_default(),
+            };
+            if self.command_rights.insert(key.clone(), right).is_none() {
+                self.command_order.push(key);
+            }
         }
     }
 
@@ -251,6 +260,15 @@ impl AdminData {
         self.command_rights.contains_key(command)
     }
 
+    /// Java `getAdminCommandAccessRights()`: every right in file order. The
+    /// rights Java adds at runtime for undefined commands are not listed,
+    /// since [`AdminData::has_access`] grants without that insert.
+    pub fn command_rights(&self) -> impl Iterator<Item = &AdminCommandAccessRight> {
+        self.command_order
+            .iter()
+            .filter_map(|k| self.command_rights.get(k))
+    }
+
     /// Java `AdminData.requireConfirm` — undefined commands do not confirm.
     pub fn require_confirm(&self, command: &str) -> bool {
         self.command_rights
@@ -297,6 +315,12 @@ impl AdminData {
         false
     }
 
+    /// Define (or replace) one access level — tests only.
+    #[cfg(test)]
+    pub fn insert_level_for_test(&mut self, access: AccessLevel) {
+        self.access_levels.insert(access.level, access);
+    }
+
     #[doc(hidden)]
     pub fn empty() -> Self {
         Self {
@@ -321,7 +345,7 @@ mod tests {
         assert_eq!(data.access_levels.len(), 10);
         assert_eq!(data.highest_level(), 100);
         // AdminCommands.xml command count (verified against the raw file).
-        assert_eq!(data.command_rights.len(), 458);
+        assert_eq!(data.command_rights.len(), 494);
     }
 
     #[test]
@@ -375,7 +399,7 @@ mod tests {
     #[test]
     fn camelcase_commands_resolve_case_insensitively() {
         let data = real();
-        // AdminCommands.xml registers `admin_deleteNpcByObjectId` (camelCase,
+        // AdminCommands.xml registers `deleteNpcByObjectId` (camelCase,
         // confirmDlg="true"), but the scan list's Delete link and the dispatch
         // arm are lowercase. The table keys on the lowercased command so all
         // three agree — otherwise the command would be unreachable.

@@ -137,9 +137,11 @@ fn a_pet_survives_an_unsummon_round_trip() {
     );
 }
 
-/// Destroying the collar destroys the pet bound to it — Java unsummons it and
-/// deletes the row. Object ids are recycled, so a surviving row would
-/// eventually hand a stale pet to an unrelated item.
+/// `RequestDestroyItem` refuses the collar of a summoned pet ("The guardian
+/// cannot be destroyed as it is currently summoned"); once the pet is put away,
+/// destroying the collar deletes the pet bound to it and its saved row. Object
+/// ids are recycled, so a surviving row would eventually hand a stale pet to an
+/// unrelated item.
 #[test]
 fn destroying_the_collar_drops_the_saved_pet() {
     let (mut world, _db, _l) = servitor_world();
@@ -161,11 +163,13 @@ fn destroying_the_collar_drops_the_saved_pet() {
     body.extend_from_slice(&collar.to_le_bytes());
     body.extend_from_slice(&1i64.to_le_bytes());
     items::handle_request_destroy_item(&mut world, CID, &body);
-
     assert!(
-        pet_of(&world, OWNER).is_none(),
-        "the summoned pet is unsummoned with its collar"
+        pet_of(&world, OWNER).is_some(),
+        "the summoned pet's collar cannot be destroyed"
     );
+
+    crate::game_loop::servitor::unsummon_servitor(&mut world, OWNER);
+    items::handle_request_destroy_item(&mut world, CID, &body);
     assert!(
         !world
             .objects
@@ -496,6 +500,9 @@ fn restore_reads_the_level_off_the_collar_enchant() {
             food_item_id: 2515,
             hungry_limit: 55,
             load: 54_510,
+            pet_type: 0,
+            index: 0,
+            evolve_level: 0,
             levels: [(
                 55,
                 crate::data::pet_data::PetLevel {

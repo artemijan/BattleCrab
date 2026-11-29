@@ -17,12 +17,17 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
         .data
         .item_data
         .insert_for_test(crate::data::item_data::template::ItemTemplate {
+            allow_self_resurrection: false,
+            attributes: Default::default(),
+            additional_name: String::new(),
             trade_flags: Default::default(),
             pre_conditions: Vec::new(),
             is_oly_restricted: false,
             is_event_restricted: false,
             for_npc: false,
             change_weapon_id: 0,
+            ensoul_normal_slots: 0,
+            ensoul_special_slots: 0,
             time: -1,
             duration: -1,
             immediate_effect: false,
@@ -43,6 +48,8 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
             price: 0,
             handler: crate::data::item_data::kinds::ItemHandler::None,
             crystal_type: crate::data::item_data::kinds::CrystalType::None,
+            blessed: false,
+            immortality_weapon: false,
             crystal_count: 0,
             attack_radius: 40,
             attack_angle: 0,
@@ -53,10 +60,16 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
             extractable_count_min: 0,
             extractable_count_max: 0,
             item_skills: Vec::new(),
+            typed_skills: Vec::new(),
+            equip_reuse_delay_ms: 0,
+            reuse_delay: 0,
+            shared_reuse_group: 0,
             etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
             enchant_enabled: false,
             enchant_limit: 0,
+            gear_score: 0,
             is_magic_weapon: false,
+            is_appearanceable: false,
         });
     {
         let World { objects, data, .. } = &mut world;
@@ -106,7 +119,7 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
 
 /// End-to-end guard for the ring/earring paperdoll bug: equipping, then
 /// swapping, a dual-slot item (earring) must resend `ExUserInfoEquipSlot`
-/// (Ex 0x156) — the packet that actually paints the client's own paperdoll —
+/// (Ex 0x159) — the packet that actually paints the client's own paperdoll —
 /// with the correct REar/LEar object ids on *every* click, not just at
 /// enter-world.
 #[test]
@@ -121,12 +134,17 @@ fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
             .data
             .item_data
             .insert_for_test(crate::data::item_data::template::ItemTemplate {
+                allow_self_resurrection: false,
+                attributes: Default::default(),
+                additional_name: String::new(),
                 trade_flags: Default::default(),
                 pre_conditions: Vec::new(),
                 is_oly_restricted: false,
                 is_event_restricted: false,
                 for_npc: false,
                 change_weapon_id: 0,
+                ensoul_normal_slots: 0,
+                ensoul_special_slots: 0,
                 time: -1,
                 duration: -1,
                 immediate_effect: false,
@@ -147,6 +165,8 @@ fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
                 price: 0,
                 handler: crate::data::item_data::kinds::ItemHandler::None,
                 crystal_type: crate::data::item_data::kinds::CrystalType::None,
+                blessed: false,
+                immortality_weapon: false,
                 crystal_count: 0,
                 attack_radius: 40,
                 attack_angle: 0,
@@ -157,10 +177,16 @@ fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
                 extractable_count_min: 0,
                 extractable_count_max: 0,
                 item_skills: Vec::new(),
+                typed_skills: Vec::new(),
+                equip_reuse_delay_ms: 0,
+                reuse_delay: 0,
+                shared_reuse_group: 0,
                 etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
                 enchant_enabled: false,
                 enchant_limit: 0,
+                gear_score: 0,
                 is_magic_weapon: false,
+                is_appearanceable: false,
             });
     }
     {
@@ -176,9 +202,9 @@ fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
         let pkt = packets
             .iter()
             .rev()
-            .find(|p| is_ex(p, 0x156))
+            .find(|p| is_ex(p, 0x159))
             .expect("ExUserInfoEquipSlot not sent");
-        let mut offset = 14usize;
+        let mut offset = 17usize;
         let (mut rear, mut lear) = ((0, 0), (0, 0));
         for slot in InventorySlot::VALUES {
             let block_len = u16::from_le_bytes([pkt[offset], pkt[offset + 1]]) as usize;
@@ -263,17 +289,22 @@ fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
     let (mut world, ..) = cast_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
+        attributes: Default::default(),
+        additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
         time: -1,
         duration: -1,
         immediate_effect: true,
         ex_immediate_effect: false,
-        default_action: crate::data::item_data::kinds::ActionType::Other,
+        default_action: crate::data::item_data::kinds::ActionType::None,
         item_id: SWORD,
         name: "Sword of Seal".to_string(),
         kind: ItemKind::Weapon,
@@ -290,6 +321,8 @@ fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
         price: 0,
         handler: ItemHandler::None,
         crystal_type: CrystalType::None,
+        blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -300,10 +333,16 @@ fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: Vec::new(),
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     {
         let World { objects, data, .. } = &mut world;
@@ -316,9 +355,9 @@ fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
         let pkt = packets
             .iter()
             .rev()
-            .find(|p| is_ex(p, 0x156))
+            .find(|p| is_ex(p, 0x159))
             .expect("ExUserInfoEquipSlot not sent");
-        let mut offset = 14usize;
+        let mut offset = 17usize;
         for slot in InventorySlot::VALUES {
             let block_len = u16::from_le_bytes([pkt[offset], pkt[offset + 1]]) as usize;
             if slot == InventorySlot::RHand {
@@ -366,13 +405,18 @@ fn equipping_gear_updates_combat_stats() {
     let (mut world, ..) = cast_test_world();
     let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
 
-    let template = |item_id: i32, kind: ItemKind, body_part: i32| ItemTemplate {
+    let template = |item_id: i32, kind: ItemKind, body_part: i64| ItemTemplate {
+        allow_self_resurrection: false,
+        attributes: Default::default(),
+        additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
         time: -1,
         duration: -1,
         immediate_effect: false,
@@ -393,6 +437,8 @@ fn equipping_gear_updates_combat_stats() {
         price: 0,
         handler: ItemHandler::None,
         crystal_type: CrystalType::None,
+        blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -403,10 +449,16 @@ fn equipping_gear_updates_combat_stats() {
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: Vec::new(),
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     };
     // Weapon P.Atk 500 (well above the class base of 100, so equip must raise
     // P.Atk); chest armor P.Def 30 (class base P.Def is 0, so it must appear).
@@ -492,7 +544,9 @@ fn evasion_may_go_negative_but_never_past_the_ceiling() {
 
     let base_evasion = pcs(&world, 3001).evasion;
     let base_magic_evasion = pcs(&world, 3001).magic_evasion;
-    assert!(base_evasion > 0, "the fixture starts with some evasion");
+    // Essence's finalizers have no DEX or level term: a naked character
+    // starts from nothing.
+    assert_eq!(base_evasion, 0, "no gear, no evasion");
 
     let set_mods = |world: &mut World, evasion: f64, magic: f64| {
         let mut mods = world
@@ -506,15 +560,12 @@ fn evasion_may_go_negative_but_never_past_the_ceiling() {
         crate::game_loop::helpers::recalculate_player_stats(world, 3001);
     };
 
-    // A debuff bigger than the whole base drives it under zero rather than to it.
-    // The exact landing point is ±1 because the *stored* base is truncated
-    // toward zero (`as i32`) while the finalizer works in f64, so this asserts
-    // the band rather than a single number — the point is the sign.
-    set_mods(&mut world, -(base_evasion as f64) - 40.0, 0.0);
-    let sunk = pcs(&world, 3001).evasion;
-    assert!(
-        (-41..=-39).contains(&sunk),
-        "no floor — Java's minValue is NEGATIVE_INFINITY, got {sunk}"
+    // A debuff drives it under zero rather than to it.
+    set_mods(&mut world, -40.0, 0.0);
+    assert_eq!(
+        pcs(&world, 3001).evasion,
+        -40,
+        "no floor — Java's minValue is NEGATIVE_INFINITY"
     );
 
     // And both stats stop at `MaxEvasion` (250 on this dist).
@@ -536,9 +587,9 @@ fn evasion_may_go_negative_but_never_past_the_ceiling() {
 ///
 /// ```java
 /// // calcEnchantedPAtkBonus, S-grade, two-handed non-polearm melee
-/// return (6 * enchant) + (12 * Math.max(0, enchant - 3));
-/// // calcEnchantDefBonus, every grade Interlude ships
-/// return enchant + (3 * Math.max(0, enchant - 3));
+/// return (19 * enchant) + (38 * Math.max(0, enchant - 3));
+/// // calcEnchantDefBonus, S-grade
+/// return ((7 * enchant) + (14 * Math.max(0, enchant - 3)));
 /// ```
 ///
 /// Java folds it into the weapon base *before* STR and the level mod, so this
@@ -562,13 +613,18 @@ fn enchanting_gear_raises_attack_and_defence() {
     let (mut world, ..) = cast_test_world();
     let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
 
-    let template = |item_id: i32, kind: ItemKind, body_part: i32| ItemTemplate {
+    let template = |item_id: i32, kind: ItemKind, body_part: i64| ItemTemplate {
+        allow_self_resurrection: false,
+        attributes: Default::default(),
+        additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
         time: -1,
         duration: -1,
         immediate_effect: false,
@@ -588,8 +644,10 @@ fn enchanting_gear_raises_attack_and_defence() {
         is_freightable: false,
         price: 0,
         handler: ItemHandler::None,
-        // S-grade: the top arm of both weapon tables that Interlude can reach.
+        // S-grade: the top arm of the Essence tables.
         crystal_type: CrystalType::S,
+        blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -600,10 +658,16 @@ fn enchanting_gear_raises_attack_and_defence() {
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: Vec::new(),
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: true,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     };
 
     world
@@ -611,7 +675,7 @@ fn enchanting_gear_raises_attack_and_defence() {
         .item_data
         .insert_for_test(template(SWORD, ItemKind::Weapon, SLOT_LR_HAND));
     // A two-handed **sword**: `SLOT_LR_HAND && itemType != POLE` is the arm that
-    // pays 6/12 rather than the one-handed 5/10.
+    // pays 19/38 rather than the one-handed 15/30.
     world
         .data
         .item_data
@@ -655,37 +719,39 @@ fn enchanting_gear_raises_attack_and_defence() {
         crate::game_loop::helpers::recalculate_player_stats(world, 3001);
     };
 
-    // +3 is still on the cheap half of both curves: 6·3 = 18 P.Atk, 3 P.Def.
+    // +3 is still on the cheap half of both curves: 19·3 = 57 P.Atk, 7·3 = 21
+    // P.Def.
     enchant_to(&mut world, 3);
     let p_atk_3 = pcs(&world, 3001).p_atk;
+    // `getPAtk()` is an `int`, so the ratio holds only to the truncation.
     assert!(
-        ((p_atk_3 / plain_p_atk) - (WEAPON_P_ATK + 18.0) / WEAPON_P_ATK).abs() < 1e-9,
-        "+3 S-grade two-hander adds 6·3 = 18 P.Atk (ratio {})",
+        ((p_atk_3 / plain_p_atk) - (WEAPON_P_ATK + 57.0) / WEAPON_P_ATK).abs() < 0.02,
+        "+3 S-grade two-hander adds 19·3 = 57 P.Atk (ratio {})",
         p_atk_3 / plain_p_atk
     );
     assert!(
-        ((pcs(&world, 3001).p_def / plain_p_def) - (ARMOUR_P_DEF + 3.0) / ARMOUR_P_DEF).abs()
-            < 1e-9,
-        "+3 armour adds a flat 3 P.Def"
+        ((pcs(&world, 3001).p_def / plain_p_def) - (ARMOUR_P_DEF + 21.0) / ARMOUR_P_DEF).abs()
+            < 0.02,
+        "+3 S-grade armour adds 7·3 = 21 P.Def"
     );
 
-    // +6 crosses the +3 wall: 6·6 + 12·3 = 72 P.Atk, 6 + 3·3 = 15 P.Def.
+    // +6 crosses the +3 wall: 19·6 + 38·3 = 228 P.Atk, 7·6 + 14·3 = 84 P.Def.
     enchant_to(&mut world, 6);
     assert!(
-        ((pcs(&world, 3001).p_atk / plain_p_atk) - (WEAPON_P_ATK + 72.0) / WEAPON_P_ATK).abs()
-            < 1e-9,
-        "past +3 each level pays triple — 6·6 + 12·3 = 72"
+        ((pcs(&world, 3001).p_atk / plain_p_atk) - (WEAPON_P_ATK + 228.0) / WEAPON_P_ATK).abs()
+            < 0.02,
+        "past +3 each level pays triple — 19·6 + 38·3 = 228"
     );
     assert!(
-        ((pcs(&world, 3001).p_def / plain_p_def) - (ARMOUR_P_DEF + 15.0) / ARMOUR_P_DEF).abs()
-            < 1e-9,
-        "and the defence curve steps the same way — 6 + 3·3 = 15"
+        ((pcs(&world, 3001).p_def / plain_p_def) - (ARMOUR_P_DEF + 84.0) / ARMOUR_P_DEF).abs()
+            < 0.02,
+        "and the defence curve steps the same way — 7·6 + 14·3 = 84"
     );
 
-    // `ShotsBonusFinalizer` rides the same enchant: `1 + level·0.003`.
+    // `ShotsBonusFinalizer` rides the same enchant: S-grade `1 + level·0.016`.
     assert!(
-        (pcs(&world, 3001).shots_bonus() - 1.018).abs() < 1e-12,
-        "a +6 weapon lifts every soulshot by 1.8 %, got {}",
+        (pcs(&world, 3001).shots_bonus() - 1.096).abs() < 1e-12,
+        "a +6 S-grade weapon lifts the shots bonus by 9.6 %, got {}",
         pcs(&world, 3001).shots_bonus()
     );
 
@@ -713,12 +779,17 @@ fn equipping_gear_updates_max_hp_mp() {
 
     // A necklace granting +100 Max MP.
     world.data.item_data.insert_for_test(ItemTemplate {
+        allow_self_resurrection: false,
+        attributes: Default::default(),
+        additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
         time: -1,
         duration: -1,
         immediate_effect: false,
@@ -739,6 +810,8 @@ fn equipping_gear_updates_max_hp_mp() {
         price: 0,
         handler: ItemHandler::None,
         crystal_type: CrystalType::None,
+        blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -749,10 +822,16 @@ fn equipping_gear_updates_max_hp_mp() {
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: Vec::new(),
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     world.data.item_data.set_item_stats_for_test(
         520,
@@ -788,11 +867,10 @@ fn equipping_gear_updates_max_hp_mp() {
 }
 
 /// `UserInfo`'s STATS block leads with the character's physical attack range —
-/// Java's `getActiveWeaponItem() != null ? 40 : 20`. The client walks to that
-/// distance before swinging, so an armed player reporting the unarmed 20 closes
-/// further than they need to.
-///
-/// It was hard-coded to 20. The branch is weapon *presence*, not type.
+/// Java's `getActiveWeaponItem() != null ? 40 : 20`. A player's
+/// `getActiveWeaponItem()` is never null (the class's fist item stands in for
+/// an empty hand), so the value is always 40; the branch is dead in Java. The
+/// parity recorder found the port reporting 20 for a weaponless character.
 ///
 /// Asserted by **diffing** the armed and unarmed packets rather than seeking a
 /// byte offset: a first draft searched for the STATS block length (56) and
@@ -820,22 +898,15 @@ fn the_user_info_stats_block_reports_weapon_attack_range() {
     let diffs: Vec<usize> = (0..unarmed.len())
         .filter(|&i| unarmed[i] != armed[i])
         .collect();
-    // Equipping also fills the paperdoll and enchant blocks, so isolate the
-    // one i16 that flips 20 -> 40.
-    let range_at = diffs
-        .iter()
-        .copied()
-        .find(|&i| {
-            i + 1 < unarmed.len()
-                && i16::from_le_bytes([unarmed[i], unarmed[i + 1]]) == 20
-                && i16::from_le_bytes([armed[i], armed[i + 1]]) == 40
-        })
-        .expect("an i16 that reads 20 unarmed and 40 armed");
-    assert_eq!(
-        i16::from_le_bytes([armed[range_at], armed[range_at + 1]]),
-        40,
-        "the armed attack range reaches the client"
-    );
+    // `getActiveWeaponItem()` returns the class's fist item when the right
+    // hand is empty, so the range is 40 whether or not a weapon is held: no
+    // i16 flips between the two packets.
+    let flips = diffs.iter().any(|&i| {
+        i + 1 < unarmed.len()
+            && i16::from_le_bytes([unarmed[i], unarmed[i + 1]]) == 20
+            && i16::from_le_bytes([armed[i], armed[i + 1]]) == 40
+    });
+    assert!(!flips, "an unarmed player reports the fists' range, 40");
 }
 
 /// **`enchantHPBonus.xml` was read by nothing**, so an enchanted set was worth
@@ -936,4 +1007,228 @@ fn enchanted_jewellery_pays_no_hp_bonus() {
     let enchanted = world.objects.get_component::<Vitals>(&8902).unwrap().max_hp;
 
     assert_eq!(plain, enchanted, "a +12 necklace grants no HP");
+}
+
+/// In the world, an agathion goes on only once `AGATHION_SLOTS` opens a slot,
+/// and dragging any agathion slot off answers the first one (Java
+/// `fromPaperdollSlot` folds the run onto `AGATHION`, whose slot is the first).
+#[test]
+fn agathions_need_an_open_slot_and_unequip_by_their_first() {
+    use crate::model::components::stats::StatModifiers;
+    use crate::model::inventory::PaperdollSlot;
+    use crate::model::stats::Stat;
+
+    // Agathion Virgo and Agathion Capricorn.
+    const CHARMS: [i32; 2] = [48048, 48049];
+    let (mut world, ..) = test_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4800_0000..0x4800_0200;
+    let _rx = ingame_player(&mut world, 1, 8903, 0, 0, 0);
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&8903)
+        .unwrap()
+        .entered_world = true;
+    let oids = CHARMS.map(|id| {
+        inventory::add_inventory_item(&mut world, 8903, id, 1).unwrap();
+        item_oid(&world, 8903, id)
+    });
+    let worn = |world: &World, slot| {
+        world
+            .objects
+            .get_component::<Inventory>(&8903)
+            .unwrap()
+            .paperdoll_object_id(slot)
+    };
+
+    items::use_equipable_item(&mut world, 1, 8903, oids[0]);
+    assert_eq!(worn(&world, PaperdollSlot::Agathion1), 0, "no slot is open");
+
+    world
+        .objects
+        .get_component_mut::<StatModifiers>(&8903)
+        .unwrap()
+        .add
+        .insert(Stat::AgathionSlots, 2.0);
+    for oid in oids {
+        items::use_equipable_item(&mut world, 1, 8903, oid);
+    }
+    assert_eq!(worn(&world, PaperdollSlot::Agathion1), oids[0]);
+    assert_eq!(worn(&world, PaperdollSlot::Agathion2), oids[1]);
+
+    let body = (PaperdollSlot::Agathion2 as i32).to_le_bytes();
+    items::handle_request_un_equip_item(&mut world, 1, &body);
+    assert_eq!(worn(&world, PaperdollSlot::Agathion1), 0);
+    assert_eq!(worn(&world, PaperdollSlot::Agathion2), oids[1]);
+}
+
+/// `RequestUnEquipItem` leaves ammunition in the left hand ("Arrows and
+/// bolts."), which only an older save can put there, and an index past the
+/// paperdoll is ignored.
+#[test]
+fn unequip_by_index_spares_arrows_and_ignores_a_bad_index() {
+    use crate::model::inventory::PaperdollSlot;
+
+    const WOODEN_ARROW: i32 = 17;
+    let (mut world, ..) = test_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4800_0000..0x4800_0200;
+    let _rx = ingame_player(&mut world, 1, 8904, 0, 0, 0);
+    inventory::add_inventory_item(&mut world, 8904, WOODEN_ARROW, 10).unwrap();
+    let arrows = item_oid(&world, 8904, WOODEN_ARROW);
+    world
+        .objects
+        .get_component_mut::<Inventory>(&8904)
+        .unwrap()
+        .seat_for_test(PaperdollSlot::LHand, arrows);
+
+    for index in [PaperdollSlot::LHand as i32, 37, -1] {
+        items::handle_request_un_equip_item(&mut world, 1, &index.to_le_bytes());
+    }
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Inventory>(&8904)
+            .unwrap()
+            .paperdoll_object_id(PaperdollSlot::LHand),
+        arrows
+    );
+}
+
+/// Essence's finalizer terms that ride on stats alone: the static speeds win
+/// outright (uncapped), M.Atk gains `(mul − 1) × P.Atk`, the magic crit rate
+/// `(mul − 1) × crit rate`, and the physical skill crit rate is ×10 with its
+/// cap raised by `ADD_MAX_PHYSICAL_SKILL_CRITICAL_RATE`.
+#[test]
+fn essence_stat_terms_reach_the_finalizers() {
+    use crate::model::components::stats::StatModifiers;
+    use crate::model::stats::Stat;
+
+    let (mut world, ..) = cast_test_world();
+    let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let set_mods = |world: &mut World, edit: &dyn Fn(&mut StatModifiers)| {
+        let mut mods = StatModifiers::default();
+        edit(&mut mods);
+        world.objects.add_components(&3001, mods);
+        crate::game_loop::helpers::recalculate_player_stats(world, 3001);
+    };
+    set_mods(&mut world, &|_| {});
+    let base = pcs(&world, 3001);
+
+    set_mods(&mut world, &|m| {
+        m.add.insert(Stat::StaticSpeed, 500.0);
+        m.add.insert(Stat::StaticPhysicalAttackSpeed, 5000.0);
+        m.add.insert(Stat::StaticMagicalAttackSpeed, 777.0);
+    });
+    let speeds = world
+        .objects
+        .get_component::<crate::model::components::stats::Speeds>(&3001)
+        .cloned()
+        .unwrap();
+    assert_eq!((speeds.run_spd, speeds.walk_spd), (500.0, 500.0));
+    assert_eq!(pcs(&world, 3001).p_atk_spd, 5000, "past MaxPAtkSpeed");
+    assert_eq!(pcs(&world, 3001).m_atk_spd, 777);
+
+    set_mods(&mut world, &|m| {
+        m.mul.insert(Stat::MagicAttackByPhysicalAttack, 1.5);
+        m.mul.insert(Stat::MagicCriticalRateByCriticalRate, 2.0);
+    });
+    let c = pcs(&world, 3001);
+    assert!((c.m_atk - (base.m_atk + 0.5 * base.p_atk.trunc())).abs() < 1e-9);
+    assert!((c.m_crit_hit - (base.m_crit_hit + base.crit_hit.trunc())).abs() < 1e-9);
+
+    set_mods(&mut world, &|m| {
+        m.add.insert(Stat::CriticalRateSkill, 10_000.0);
+    });
+    let capped = pcs(&world, 3001).p_skill_crit_rate;
+    set_mods(&mut world, &|m| {
+        m.add.insert(Stat::CriticalRateSkill, 10_000.0);
+        m.add.insert(Stat::AddMaxPhysicalSkillCriticalRate, 100.0);
+    });
+    assert_eq!(pcs(&world, 3001).p_skill_crit_rate, capped + 100.0);
+}
+
+/// `UseItem`: a quest item that is not quest-usable and whose `default_action`
+/// is anything but `NONE` is refused with "You cannot use quest items."
+#[test]
+fn a_quest_item_with_a_default_action_cannot_be_used() {
+    use crate::data::item_data::kinds::ActionType;
+    const BOOK: i32 = 7082;
+    let (mut world, ..) = cast_test_world();
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let mut t = crate::game_loop::tests::henna_tests::etc_template(BOOK, "Book");
+    t.is_quest_item = true;
+    t.default_action = ActionType::Other;
+    world.data.item_data.insert_for_test(t);
+    give_item(&mut world, 3001, 9201, BOOK, 1);
+    items::handle_use_item(&mut world, 1, &use_item_body(9201));
+    let out = drain(&mut rx);
+    assert!(has_sm(
+        &out,
+        server_packets::sm_ids::YOU_CANNOT_USE_QUEST_ITEMS
+    ));
+}
+
+/// `RequestUnEquipItem` refuses mid-swing/mid-cast ("You cannot equip items
+/// when using skills") and while dead (silently).
+#[test]
+fn unequip_is_refused_mid_swing_and_while_dead() {
+    use crate::model::components::stats::StatModifiers;
+    use crate::model::inventory::PaperdollSlot;
+    use crate::model::stats::Stat;
+
+    let (mut world, ..) = test_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4800_0000..0x4800_0200;
+    let mut rx = ingame_player(&mut world, 1, 8905, 0, 0, 0);
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&8905)
+        .unwrap()
+        .entered_world = true;
+    world
+        .objects
+        .get_component_mut::<StatModifiers>(&8905)
+        .unwrap()
+        .add
+        .insert(Stat::AgathionSlots, 1.0);
+    inventory::add_inventory_item(&mut world, 8905, 48048, 1).unwrap();
+    let oid = item_oid(&world, 8905, 48048);
+    items::use_equipable_item(&mut world, 1, 8905, oid);
+    let worn = |w: &World| {
+        w.objects
+            .get_component::<Inventory>(&8905)
+            .unwrap()
+            .paperdoll_object_id(PaperdollSlot::Agathion1)
+    };
+    assert_eq!(worn(&world), oid, "sanity: it is worn");
+    drain(&mut rx);
+
+    let tick = world.tick;
+    world.objects.add_components(
+        &8905,
+        crate::model::components::combat::AttackState {
+            attack_end_tick: tick + 50,
+            stance_until_tick: tick + 100,
+            swing_seq: 0,
+        },
+    );
+    let body = (PaperdollSlot::Agathion1 as i32).to_le_bytes();
+    items::handle_request_un_equip_item(&mut world, 1, &body);
+    assert_eq!(worn(&world), oid, "mid-swing: still worn");
+    assert!(
+        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::YOU_CANNOT_EQUIP_ITEMS_WHEN_USING_SKILLS)
+    );
+    world
+        .objects
+        .remove_component::<crate::model::components::combat::AttackState>(&8905);
+
+    world
+        .objects
+        .get_component_mut::<crate::model::components::stats::Vitals>(&8905)
+        .unwrap()
+        .dead = true;
+    items::handle_request_un_equip_item(&mut world, 1, &body);
+    assert_eq!(worn(&world), oid, "dead: still worn");
 }

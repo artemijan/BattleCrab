@@ -19,19 +19,18 @@ package custom.NpcLocationInfo;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.l2jmobius.commons.util.StringUtil;
 import org.l2jmobius.gameserver.data.SpawnTable;
-import org.l2jmobius.gameserver.model.Spawn;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.util.Util;
-
-import ai.AbstractNpcAI;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.spawns.Spawn;
+import org.l2jmobius.gameserver.mechanics.script.Script;
 
 /**
  * Npc Location Info AI.
  * @author Nyaran
  */
-public class NpcLocationInfo extends AbstractNpcAI
+public class NpcLocationInfo extends Script
 {
 	private static final List<Integer> NPC = new ArrayList<>();
 	static
@@ -218,7 +217,7 @@ public class NpcLocationInfo extends AbstractNpcAI
 	public String onEvent(String event, Npc npc, Player player)
 	{
 		String htmltext = event;
-		if (Util.isDigit(event))
+		if (StringUtil.isNumeric(event))
 		{
 			htmltext = null;
 			final int npcId = Integer.parseInt(event);
@@ -234,10 +233,12 @@ public class NpcLocationInfo extends AbstractNpcAI
 					y = spawn.getY();
 					z = spawn.getZ();
 				}
+				
 				addRadar(player, x, y, z);
 				htmltext = "MoveToLoc.htm";
 			}
 		}
+		
 		return htmltext;
 	}
 	
@@ -250,6 +251,7 @@ public class NpcLocationInfo extends AbstractNpcAI
 		{
 			htmltext = npcId + ".htm";
 		}
+		
 		return htmltext;
 	}
 	

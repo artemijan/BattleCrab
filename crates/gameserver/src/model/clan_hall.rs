@@ -40,6 +40,15 @@ pub enum ClanHallType {
 }
 
 impl ClanHallType {
+    /// `getClientVal()`.
+    pub fn client_val(self) -> i32 {
+        match self {
+            Self::Auctionable => 0,
+            Self::Siegeable => 1,
+            Self::Other => 2,
+        }
+    }
+
     pub fn from_name(name: &str) -> Self {
         match name {
             "SIEGEABLE" => Self::Siegeable,

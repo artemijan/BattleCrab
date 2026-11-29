@@ -28,6 +28,7 @@ fn boss_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
         .push(crate::data::spawn_data::SpawnTemplate {
             file: "test/boss.xml".to_string(),
             ai: None,
+            spawn_by_default: true,
             parameters: Default::default(),
             groups: vec![crate::data::spawn_data::SpawnGroup {
                 name: None,
@@ -43,13 +44,18 @@ fn boss_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
                     }),
                     respawn_secs: 86_400,
                     respawn_random_secs: 0,
+                    respawn_pattern: None,
                     chase_range: 0,
                     db_save: true,
+                    locations: Vec::new(),
+                    minions: Vec::new(),
                 }],
                 territories: Vec::new(),
+                banned_territories: Vec::new(),
             }],
             name: Some("test_raidboss".into()),
             territories: Vec::new(),
+            banned_territories: Vec::new(),
         });
     world.id_pool = 0x2100_0000..0x2100_1000;
     (world, db, l)
@@ -379,9 +385,131 @@ fn real_dist_flags_raid_bosses_as_db_save() {
         .flat_map(|g| g.npcs.iter())
         .filter(|d| d.db_save)
         .count();
-    // 225 `dbSave="true"` lines on this dist, all in RaidbossSpawns.xml.
+    // 107 `dbSave="true"` lines on this dist: 103 in RaidbossSpawns.xml and
+    // 4 in Hellbound/Hellbound.xml.
     assert_eq!(
-        db_save_count, 225,
-        "expected the dist's 225 dbSave raid-boss spawns"
+        db_save_count, 107,
+        "expected the dist's 107 dbSave raid-boss spawns"
     );
+}
+
+/// `DatabaseSpawnManager.updateStatus`'s pattern arm: a `dbSave` boss with a
+/// `respawnPattern` (Essence raids, `0 1-23/2 * * *`) is due back at the
+/// pattern's next match, not after its `respawnTime`, and the raid
+/// multipliers do not touch it.
+#[test]
+fn a_respawn_pattern_brings_the_boss_back_at_the_next_match() {
+    let (mut world, _db, _l) = boss_world();
+    world.cfg.npc.raid_min_respawn_multiplier = 0.5;
+    world.cfg.npc.raid_max_respawn_multiplier = 0.5;
+    let pattern = "0 1-23/2 * * *";
+    world.data.spawn_data.spawns[0].groups[0].npcs[0].respawn_pattern = Some(pattern.into());
+    game_loop::npc::spawn_all(&mut world);
+    crate::game_loop::boss_respawn::resolve_boot(&mut world, Vec::new());
+    let oid = live_boss(&mut world).expect("boss placed");
+    crate::game_loop::npc::npc_do_die(&mut world, oid, 0);
+    let before = now_ms();
+    crate::game_loop::npc::handle_npc_decay(&mut world, oid);
+    let after = now_ms();
+
+    let p = commons::cron::SchedulingPattern::parse(pattern).unwrap();
+    let (lo, hi) = (p.delay_from(after).unwrap(), p.delay_from(before).unwrap());
+    let delay = npc_respawn_delay(&world);
+    assert!(
+        (crate::scheduler::ms_to_ticks(lo)..=crate::scheduler::ms_to_ticks(hi)).contains(&delay),
+        "{delay} ticks, expected the pattern's delay ({lo}..={hi} ms)"
+    );
+    assert!(
+        delay <= 2 * 3600 * 10,
+        "the next odd hour is at most 2 h away"
+    );
+}
+
+/// The `(id, status)` pairs of the `ExRaidBossSpawnInfo` answering `ids`.
+fn spawn_info(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    ids: &[i32],
+) -> Vec<(i32, i32)> {
+    let mut body = (ids.len() as i32).to_le_bytes().to_vec();
+    for id in ids {
+        body.extend(id.to_le_bytes());
+    }
+    on_packet(
+        world,
+        1,
+        ex_packet(
+            crate::network::client_packets::ex_opcodes::EX_RAID_BOSS_SPAWN_INFO,
+            &body,
+        ),
+    );
+    let pkt = find_ex_opcode(
+        rx,
+        crate::network::server_packets::opcodes::EX_RAID_BOSS_SPAWN_INFO,
+    )
+    .unwrap();
+    let ints: Vec<i32> = pkt[3..]
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&c| i32::from_le_bytes(c))
+        .collect();
+    assert_eq!(ints[0], 0);
+    assert_eq!(ints[1] as usize * 3, ints.len() - 2);
+    ints[2..].chunks(3).map(|e| (e[0], e[1])).collect()
+}
+
+/// **`RequestRaidBossSpawnInfo`**: a standing `dbSave` boss is alive, in
+/// combat with a hate list, dead once killed; an unknown id reads dead.
+/// A registered grand boss that is gone reads dead, but Baium asleep
+/// (status 0) reads alive.
+#[test]
+fn the_raid_boss_spawn_info_reads_each_status() {
+    const BAIUM: i32 = 29020;
+    let (mut world, _db, _l) = boss_world();
+    game_loop::npc::spawn_all(&mut world);
+    crate::game_loop::boss_respawn::resolve_boot(&mut world, Vec::new());
+    let mut rx = ingame_player(&mut world, 1, 7001, 0, 0, 0);
+    drain(&mut rx);
+    let oid = live_boss(&mut world).unwrap();
+
+    assert_eq!(
+        spawn_info(&mut world, &mut rx, &[BOSS_ID, 12345, BOSS_ID]),
+        [(12345, 0), (BOSS_ID, 1)],
+        "each id once, in HashMap order"
+    );
+    world
+        .objects
+        .get_component_mut::<model::npc::AggroList>(&oid)
+        .unwrap()
+        .0
+        .insert(7001, Default::default());
+    assert_eq!(spawn_info(&mut world, &mut rx, &[BOSS_ID]), [(BOSS_ID, 2)]);
+    world
+        .objects
+        .get_component_mut::<model::npc::AggroList>(&oid)
+        .unwrap()
+        .0
+        .clear();
+    crate::game_loop::npc::npc_do_die(&mut world, oid, 0);
+    assert_eq!(spawn_info(&mut world, &mut rx, &[BOSS_ID]), [(BOSS_ID, 0)]);
+
+    // A grand boss whose NPC is gone.
+    world.grand_boss_npcs.insert(BAIUM, 0x2100_0FFF);
+    let mut baium = crate::model::grand_boss::GrandBoss {
+        boss_id: BAIUM,
+        loc_x: 0,
+        loc_y: 0,
+        loc_z: 0,
+        heading: 0,
+        respawn_time: 0,
+        current_hp: 0.0,
+        current_mp: 0.0,
+        status: 0,
+    };
+    world.grand_bosses.insert(BAIUM, baium.clone());
+    assert_eq!(spawn_info(&mut world, &mut rx, &[BAIUM]), [(BAIUM, 1)]);
+    baium.status = 3;
+    world.grand_bosses.insert(BAIUM, baium);
+    assert_eq!(spawn_info(&mut world, &mut rx, &[BAIUM]), [(BAIUM, 0)]);
 }

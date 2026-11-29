@@ -96,22 +96,41 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Java: Config.load(ServerMode.GAME).
     let config = Config::load_from(&datapack_root);
 
-    print_section("Data");
+    let mut sections = Sections {
+        log_times: config.general.log_server_load_times,
+        previous: None,
+    };
+    sections.print("Data");
     let mut data = GameData::load_from_with(
         &datapack_root,
         gameserver::data::DataOptions {
-            max_equipable_item_grade: config.character.max_equipable_item_grade,
             maximum_player_level: config.character.maximum_player_level,
             correct_prices: config.general.correct_prices,
-            initial_equipment_event: config.character.initial_equipment_event,
             custom_npc_data: config.general.custom_npc_data,
             custom_skills_load: config.general.custom_skills_load,
             custom_items_load: config.general.custom_items_load,
             custom_multisell_load: config.general.custom_multisell_load,
             custom_buylist_load: config.general.custom_buylist_load,
+            relic_system_enabled: config.relic_system.enabled,
+            aden_lab_enabled: config.aden_laboratory.enabled,
+            hunt_pass_enabled: config.hunt_pass.enabled,
+            vip_enabled: config.vip.enabled,
+            attendance_enabled: config.attendance.enabled,
+            drop_random_craft_materials: config.random_craft.drop_materials,
+            fake_players_enabled: config.fake_players.enabled,
+            fake_player_chat: config.fake_players.chat,
         },
     );
-    // Stat ceilings + run-speed boost live in Character.ini; fold them into the
+    // `CustomDepositableItems.ini` / `NpcStatMultipliers.ini`, which Java's
+    // template constructors read.
+    if config.custom_depositable_items.enabled {
+        data.item_data
+            .apply_custom_depositable(config.custom_depositable_items.quest_items);
+    }
+    data.npc_data
+        .apply_stat_multipliers(&config.npc_stat_multipliers);
+    data.npc_data.apply_config_drops(&config.rates);
+    // Stat ceilings + run-speed boost live in Player.ini; fold them into the
     // read-only data bundle the stat finalizers read (`GameData::combat_caps`).
     data.combat_caps = gameserver::data::CombatCaps {
         run_spd_boost: config.character.run_spd_boost,
@@ -121,6 +140,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         max_m_atk: config.character.max_m_atk,
         max_p_crit_rate: config.character.max_p_crit_rate,
         max_m_crit_rate: config.character.max_m_crit_rate,
+        max_p_skill_crit_rate: config.character.max_p_skill_crit_rate,
         max_p_atk_speed: config.character.max_p_atk_speed,
         max_m_atk_speed: config.character.max_m_atk_speed,
         max_evasion: config.character.max_evasion,
@@ -147,11 +167,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         gm: config.general.skill_check_gm,
     };
     data.default_access_level = config.general.default_access_level;
-    // `HtmCache.loadFile`'s two content-affecting keys, installed before any
-    // html is read.
+    // `HtmCache.loadFile`'s content-affecting key, installed before any
+    // html is read. `MultilingualSupportConfig.load` turns it off.
     gameserver::data::htm_cache::set_html_settings(gameserver::data::htm_cache::HtmlSettings {
-        hide_bypass_removal: config.general.hide_bypass_removal,
-        check_encoding: config.general.check_html_encoding,
+        check_encoding: config.general.check_html_encoding && !config.multilingual.enable,
     });
     // `HtmCache.getInstance()`: on `HtmCache = True` every html file is loaded
     // now, so no dialog open ever reads the disk on the game thread.
@@ -165,7 +184,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         info!("Cache[HTML]: Running lazy cache.");
     }
-    // Character.ini `EnableModifySkillDuration`/`SkillDurationList`: bake the
+    // Player.ini `EnableModifySkillDuration`/`SkillDurationList`: bake the
     // per-skill `abnormalTime` overrides into the loaded skills (Java does this
     // in the `Skill` constructor). No-op when the list is empty/disabled.
     data.skill_data
@@ -173,7 +192,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Java: print_section("Geodata") → GeoEngine.getInstance() (scans
     // GeoDataPath for `{x}_{y}.l2j` regions; missing files just stay null).
-    print_section("Geodata");
+    sections.print("Geodata");
     let mut geo_engine =
         gameserver::geo::GeoEngine::load(std::path::Path::new(&config.geoengine.geodata_path));
     // Door collision polygons register before the engine is shared — the
@@ -222,6 +241,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             Some(rx)
         },
     );
+    let timeline_tx = events_tx.clone();
     let path_event_tx = gameserver::geo::worker::PathEventTx(events_tx);
     let (link_tx, link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, db_cmd_rx) = tokio::sync::mpsc::unbounded_channel::<DbCommand>();
@@ -241,12 +261,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         path_event_tx,
     );
 
-    print_section("Database");
+    sections.print("Database");
     let db_thread = db::spawn(
         config.server.database_url.clone(),
         config.server.database_max_connections,
         config.server.max_characters_number_per_account,
-        config.general.database_clean_up,
+        gameserver::db::IdManagerBoot {
+            clean_up: config.general.database_clean_up,
+            first_object_id: config.general.first_object_id.into(),
+            last_object_id: config.general.last_object_id.into(),
+        },
         gameserver::db::GroundItemBootConfig {
             save_dropped_item: config.general.save_dropped_item,
             clear_dropped_item_table: config.general.clear_dropped_item_table,
@@ -256,7 +280,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         db_event_tx,
     );
 
-    print_section("ThreadPool");
+    sections.print("ThreadPool");
     info!(
         "ThreadPool: game thread + DB thread + tokio runtime (config sizes scheduled={}, instant={} kept for parity).",
         config.server.scheduled_thread_pool_size, config.server.instant_thread_pool_size
@@ -310,7 +334,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         packet_encryption: config.server.packet_encryption,
         protocol_list: config.server.protocol_list.clone(),
         server_id: config.server_id,
-        is_classic: (config.server.server_list_type & 0x400) == 0x400,
+        server_type: gameserver::network::server_packets::key_packet_server_type(
+            config.server.server_list_type,
+        ),
         security: config.security.clone(),
         drop_packets: config.network.drop_packets,
         drop_packet_threshold: config.network.drop_packet_threshold,
@@ -330,6 +356,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
     tokio::spawn(connection::accept_loop(listener, net_tx, net_cfg, ban_db));
+    // `TimelineWebServer.getInstance().start()`.
+    if config.timeline.enabled {
+        tokio::spawn(gameserver::network::web::timeline::run(
+            config.timeline.clone(),
+            timeline_tx,
+        ));
+    }
 
     info!(
         "GameServer: started in {} seconds. Listening on {bind}. Max online users: {}.",
@@ -443,10 +476,66 @@ fn resolve_datapack_root() -> (String, RootSource) {
     (String::new(), RootSource::NotFound)
 }
 
-fn print_section(section: &str) {
-    let mut s = format!("=[ {section} ]");
-    while s.len() < 61 {
-        s.insert(0, '-');
+/// Java `GameServer.printSection`: the section header, and with
+/// `LogServerLoadTimes` how long the previous section took.
+struct Sections {
+    log_times: bool,
+    previous: Option<(&'static str, Instant)>,
+}
+
+impl Sections {
+    fn print(&mut self, section: &'static str) {
+        if self.log_times {
+            let now = Instant::now();
+            if let Some((name, start)) = self.previous {
+                let elapsed = format_duration(now.duration_since(start).as_millis() as u64);
+                info!("...section [ {name} ] loaded in {elapsed}.");
+            }
+            self.previous = Some((section, now));
+        }
+        let mut s = format!("=[ {section} ]");
+        while s.len() < 61 {
+            s.insert(0, '-');
+        }
+        info!("{s}");
     }
-    info!("{s}");
+}
+
+/// Java `TimeUtil.formatDuration`: "1 minute, 2 seconds, 5 milliseconds".
+fn format_duration(millis: u64) -> String {
+    if millis < 1 {
+        return "0 milliseconds".to_string();
+    }
+    let parts = [
+        (millis / 86_400_000, "day"),
+        (millis % 86_400_000 / 3_600_000, "hour"),
+        (millis % 3_600_000 / 60_000, "minute"),
+        (millis % 60_000 / 1000, "second"),
+        (millis % 1000, "millisecond"),
+    ];
+    parts
+        .iter()
+        .filter(|(n, _)| *n > 0)
+        .map(|(n, unit)| format!("{n} {unit}{}", if *n > 1 { "s" } else { "" }))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+#[cfg(test)]
+mod tests {
+    /// Java `TimeUtil.formatDuration`.
+    #[test]
+    fn format_duration_matches_java() {
+        assert_eq!(super::format_duration(0), "0 milliseconds");
+        assert_eq!(super::format_duration(1), "1 millisecond");
+        assert_eq!(super::format_duration(1000), "1 second");
+        assert_eq!(
+            super::format_duration(62_005),
+            "1 minute, 2 seconds, 5 milliseconds"
+        );
+        assert_eq!(
+            super::format_duration(2 * 86_400_000 + 3_600_000),
+            "2 days, 1 hour"
+        );
+    }
 }

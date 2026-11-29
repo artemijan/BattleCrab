@@ -1,4 +1,4 @@
-//! `Character.ini`'s caps and clamps (row 14).
+//! `Player.ini`'s caps and clamps (row 14).
 //!
 //! Ten keys that were hardcoded to this dist's value — several inside a
 //! comment quoting the key, which is exactly the shape the audit's "Effect in
@@ -9,7 +9,6 @@
 
 use super::*;
 use crate::config::character::CharacterConfig;
-use crate::data::item_data::kinds::CrystalType;
 
 /// The parse, against the shipped file.
 #[test]
@@ -17,18 +16,13 @@ fn the_cap_keys_parse_to_the_shipped_values() {
     let c = CharacterConfig::load_from(crate::data::DIST_GAME);
     assert_eq!(c.max_run_speed_summon, 350.0, "MaxRunSpeedSummon");
     assert_eq!(c.max_hp, 150_000.0, "MaxHP");
-    assert_eq!(c.max_sp, 50_000_000_000, "MaxSp");
+    assert_eq!(c.max_sp, 100_000_000, "MaxSp");
     assert_eq!(c.min_abnormal_state_success_rate, 10.0);
     assert_eq!(c.max_abnormal_state_success_rate, 90.0);
     assert_eq!(c.warehouse_slots_dwarf, 120);
     assert_eq!(c.warehouse_slots_no_dwarf, 100);
     assert_eq!(c.max_num_of_clans_in_ally, 3);
-    assert_eq!(c.clan_members_for_war, 15);
-    assert_eq!(
-        c.max_equipable_item_grade,
-        CrystalType::S,
-        "MaxEquipableItemGrade — the value that makes the shop filter bite"
-    );
+    assert_eq!(c.clan_members_for_war, 1);
 }
 
 /// Java: `getLong("MaxSp", …) >= 0 ? value : Long.MAX_VALUE`. A negative value
@@ -42,74 +36,6 @@ fn a_negative_max_sp_means_unlimited_not_zero() {
     assert_eq!(c.sp_ceiling(), i64::MAX, "negative MaxSp lifts the ceiling");
     c.max_sp = 0;
     assert_eq!(c.sp_ceiling(), 0, "…but zero really is zero");
-}
-
-/// `Enum.valueOf(CrystalType.class, …)`. Java throws on an unknown name; the
-/// port keeps the permissive end (EVENT = no filter), because the failure mode
-/// of guessing `None` would be an empty shop catalogue server-wide.
-#[test]
-fn the_grade_name_parses_and_fails_open() {
-    assert_eq!(CrystalType::from_config_name("S"), CrystalType::S);
-    assert_eq!(CrystalType::from_config_name("  s  "), CrystalType::S);
-    assert_eq!(CrystalType::from_config_name("EVENT"), CrystalType::Event);
-    assert_eq!(CrystalType::from_config_name("NONE"), CrystalType::None);
-    assert_eq!(
-        CrystalType::from_config_name("nonsense"),
-        CrystalType::Event,
-        "an unreadable grade must not filter the whole catalogue away"
-    );
-}
-
-/// `MaxEquipableItemGrade` filters products out of every buy list at load.
-/// Lowering it to A must drop the S-grade lines the shipped S keeps.
-///
-/// This exercises the loader, not the config plumbing: it calls
-/// `BuyListData::load_from` directly, because going through
-/// `GameData::load_from_with` would re-parse the whole datapack twice. The
-/// plumbing above it is one call site each (`main.rs` and `//reload buylist`),
-/// both of which read `cfg.character.max_equipable_item_grade`.
-#[test]
-fn the_grade_filter_follows_the_config_key() {
-    use crate::data::BuyListData;
-    let items = dist::items();
-    let count_above = |lists: &BuyListData, limit: i32| {
-        lists
-            .lists()
-            .flat_map(|l| l.products.iter())
-            .filter(|p| {
-                items
-                    .get(p.item_id)
-                    .is_some_and(|t| t.crystal_type.level() > limit)
-            })
-            .count()
-    };
-    let at_s = BuyListData::load_from(crate::data::DIST_GAME, items, CrystalType::S, true, true);
-    let at_a = BuyListData::load_from(crate::data::DIST_GAME, items, CrystalType::A, true, true);
-
-    // At S the catalogue carries S-grade lines…
-    let s_lines = count_above(&at_s, CrystalType::A.level());
-    assert!(s_lines > 0, "the dist sells S-grade goods at MaxGrade=S");
-    // …and at A they are gone, while the A-and-below stock is untouched.
-    assert_eq!(
-        count_above(&at_a, CrystalType::A.level()),
-        0,
-        "MaxEquipableItemGrade=A must drop every S line"
-    );
-    let below = |l: &BuyListData| {
-        l.lists()
-            .flat_map(|x| x.products.iter())
-            .filter(|p| {
-                items
-                    .get(p.item_id)
-                    .is_some_and(|t| t.crystal_type.level() <= CrystalType::A.level())
-            })
-            .count()
-    };
-    assert_eq!(
-        below(&at_a),
-        below(&at_s),
-        "lowering the grade must not disturb anything at or below it"
-    );
 }
 
 /// `Formulas.calcEffectLandRate`'s `constrain(rate, minChance, maxChance)`.
@@ -156,12 +82,26 @@ fn player_max_hp_is_capped_by_the_config_key() {
 
     // Uncapped: raise the ceiling far above anything a level-80 can reach.
     data.combat_caps.max_hp = 10_000_000.0;
-    let uncapped = model::max_vitals::calc_max_hp(&data, &t, 80, None, &mods);
+    let uncapped = model::max_vitals::calc_max_hp(
+        &data,
+        &t,
+        &crate::model::components::stats::BaseStats::from_template(&t),
+        80,
+        None,
+        &mods,
+    );
     assert!(uncapped > 0.0);
 
     // Now drop the ceiling under it and the total lands exactly on the cap.
     data.combat_caps.max_hp = uncapped / 2.0;
-    let capped = model::max_vitals::calc_max_hp(&data, &t, 80, None, &mods);
+    let capped = model::max_vitals::calc_max_hp(
+        &data,
+        &t,
+        &crate::model::components::stats::BaseStats::from_template(&t),
+        80,
+        None,
+        &mods,
+    );
     assert_eq!(
         capped,
         uncapped / 2.0,
@@ -202,7 +142,7 @@ fn the_protection_and_karma_keys_parse_to_the_shipped_values() {
     assert!(!c.alt_karma_player_can_be_killed_in_peace_zone);
     assert!(c.alt_karma_player_can_teleport, "criminals teleport freely");
     assert!(c.alt_karma_player_can_trade, "criminals trade freely");
-    assert!(!c.disconnect_after_death);
+    assert!(c.disconnect_after_death);
     assert_eq!(c.teleport_offset(), 50, "enabled → the radius");
 }
 
@@ -301,11 +241,9 @@ fn the_enchant_and_augment_keys_parse_to_the_shipped_values() {
     );
     assert!(c.enchant_black_list.contains(&7816), "a listed id");
     assert!(
-        c.augmentation_black_list.len() >= 60,
-        "AugmentationBlackList ships a real list, got {}",
-        c.augmentation_black_list.len()
+        c.augmentation_black_list.is_empty(),
+        "AugmentationBlackList ships empty"
     );
-    assert!(c.augmentation_black_list.contains(&6656));
     // Java sorts both so it can `binarySearch`; the port relies on that too.
     assert!(c.enchant_black_list.windows(2).all(|w| w[0] < w[1]));
     assert!(c.augmentation_black_list.windows(2).all(|w| w[0] < w[1]));
@@ -346,10 +284,7 @@ fn no_item_on_this_dist_is_pvp_flagged() {
 fn the_enchant_blacklist_vetoes_an_otherwise_enchantable_item() {
     use crate::data::enchant_data::TargetGates;
     let plain = TargetGates::default();
-    let listed = TargetGates {
-        blacklisted: true,
-        ..TargetGates::default()
-    };
+    let listed = TargetGates { blacklisted: true };
     assert!(!plain.blacklisted);
     assert!(listed.blacklisted);
     // The dist's own list is what feeds it.
@@ -358,30 +293,34 @@ fn the_enchant_blacklist_vetoes_an_otherwise_enchantable_item() {
     assert!(c.enchant_black_list.binary_search(&57).is_err(), "adena");
 }
 
-/// **The deviation.** Java infers the three ceilings from enchant-group names;
-/// this dist names no accessory group, so retail leaves the accessory ceiling
-/// at 0 and destroys every enchanted ring/earring/necklace on login. The port
-/// reads a derived 0 as "no group data" instead. See
-/// `docs/CUSTOM_DIST_DEVIATIONS.md`.
+/// Java infers the three ceilings from enchant-group names, takes the armour
+/// one for accessories when no accessory group matched, then adds 1 to each.
+/// On Essence: FIGHTER_WEAPON_GROUP tops out at +15, ARMOR_GROUP and
+/// D_C_B_A_ACCESSORIES at +9 — so 16, 10 and 10.
 #[test]
-fn the_accessory_ceiling_is_absent_on_this_dist_and_is_not_read_as_zero() {
-    use crate::data::item_data::{TYPE2_ACCESSORY, TYPE2_SHIELD_ARMOR, TYPE2_WEAPON};
+fn the_enchant_ceilings_derive_from_the_group_names_plus_one() {
+    use crate::data::item_data::{TYPE2_ACCESSORY, TYPE2_SHIELD_ARMOR, kinds::ItemKind};
     let e = &dist::game_data().enchant;
-    assert_eq!(e.max_weapon_enchant, 29, "derived from the WEAPON groups");
-    assert_eq!(e.max_armor_enchant, 29, "derived from the ARMOR groups");
+    assert_eq!(e.max_weapon_enchant, 16, "derived from the WEAPON groups");
+    assert_eq!(e.max_armor_enchant, 10, "derived from the other groups");
     assert_eq!(
-        e.max_accessory_enchant, 0,
-        "no group name matches ACCESSORIES/RING/EARRING/NECK on this dist"
+        e.max_accessory_enchant, 10,
+        "derived from ACCESSORIES/RING/EARRING/NECK"
     );
 
-    assert_eq!(e.max_enchant_for_type2(TYPE2_WEAPON), Some(29));
-    assert_eq!(e.max_enchant_for_type2(TYPE2_SHIELD_ARMOR), Some(29));
-    assert_eq!(
-        e.max_enchant_for_type2(TYPE2_ACCESSORY),
-        None,
-        "a derived 0 is absent data, not a ceiling of zero — reading it as \
-         zero would destroy every enchanted accessory on the server"
-    );
+    let mut t = dist::items().get(2).expect("Long Sword").clone();
+    assert_eq!(t.kind, ItemKind::Weapon);
+    assert!(!e.is_over_enchanted(&t, 16));
+    assert!(e.is_over_enchanted(&t, 17));
+    t.kind = ItemKind::Armor;
+    t.type2 = TYPE2_ACCESSORY;
+    assert!(!e.is_over_enchanted(&t, 10));
+    assert!(e.is_over_enchanted(&t, 11));
+    t.type2 = TYPE2_SHIELD_ARMOR;
+    assert!(e.is_over_enchanted(&t, 11));
+    // An armour template with any other type2 still takes the armour ceiling.
+    t.type2 = 5;
+    assert!(e.is_over_enchanted(&t, 11));
 }
 
 // ---------------------------------------------------------------------------
@@ -394,12 +333,9 @@ fn the_accessory_ceiling_is_absent_on_this_dist_and_is_not_read_as_zero() {
 #[test]
 fn the_clan_and_ally_keys_parse_to_the_shipped_values() {
     let c = CharacterConfig::load_from(crate::data::DIST_GAME);
-    assert_eq!(c.alt_clan_join_days, 1, "DaysBeforeJoinAClan");
+    assert_eq!(c.alt_clan_join_mins, 1, "MinutesBeforeJoinAClan");
     assert_eq!(c.alt_clan_create_days, 10, "DaysBeforeCreateAClan");
-    assert_eq!(
-        c.alt_clan_dissolve_days, 1,
-        "DaysToPassToDissolveAClan — the port hardcoded 7"
-    );
+    assert_eq!(c.alt_clan_dissolve_days, 7, "DaysToPassToDissolveAClan");
     assert_eq!(c.alt_ally_join_days_when_leaved, 1);
     assert_eq!(c.alt_ally_join_days_when_dismissed, 1);
     assert_eq!(c.alt_accept_clan_days_when_dismissed, 1);
@@ -414,22 +350,20 @@ fn the_clan_and_ally_keys_parse_to_the_shipped_values() {
         30 * 60 * 1000,
         "`30mins` parsed as a duration"
     );
-    assert!(c.alt_command_channel_friends);
+    assert!(!c.alt_command_channel_friends);
     assert!(c.life_crystal_needed);
 }
 
-/// **The bug this cluster found.** The port's `CLAN_DISSOLVE_DELAY_MS` was
-/// `7 * 86_400_000`, and its doc comment claimed *"`DaysToPassToDissolveAClan`
-/// = 7 on this dist"*. The dist ships **1**, so dissolving a clan took seven
-/// times as long as configured.
+/// The port once hardcoded `CLAN_DISSOLVE_DELAY_MS`; the delay must follow
+/// `DaysToPassToDissolveAClan` (7 on this dist).
 #[test]
-fn the_clan_dissolve_delay_follows_the_config_and_is_not_seven_days() {
+fn the_clan_dissolve_delay_follows_the_config() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let day = crate::game_loop::time::MILLIS_PER_DAY;
     assert_eq!(
         crate::game_loop::clans::clan_dissolve_delay_ms(&world),
-        day,
-        "the shipped DaysToPassToDissolveAClan is 1, not 7"
+        7 * day,
+        "the shipped DaysToPassToDissolveAClan is 7"
     );
     world.cfg.character.alt_clan_dissolve_days = 3;
     assert_eq!(
@@ -438,21 +372,30 @@ fn the_clan_dissolve_delay_follows_the_config_and_is_not_seven_days() {
     );
 }
 
-/// The other two clan day-keys, which were also constants.
+/// The clan join and create keys, which were also constants. Essence's join
+/// key counts minutes for the member and days for the ousting clan.
 #[test]
 fn the_clan_join_and_create_penalties_follow_their_keys() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let day = crate::game_loop::time::MILLIS_PER_DAY;
-    assert_eq!(crate::game_loop::clans::clan_join_penalty_ms(&world), day);
+    assert_eq!(
+        crate::game_loop::clans::clan_join_penalty_ms(&world),
+        60_000
+    );
+    assert_eq!(crate::game_loop::clans::clan_oust_penalty_ms(&world), day);
     assert_eq!(
         crate::game_loop::clans::clan_create_cooldown_ms(&world),
         10 * day,
         "DaysBeforeCreateAClan is the one that is not 1"
     );
-    world.cfg.character.alt_clan_join_days = 4;
+    world.cfg.character.alt_clan_join_mins = 4;
     world.cfg.character.alt_clan_create_days = 2;
     assert_eq!(
         crate::game_loop::clans::clan_join_penalty_ms(&world),
+        4 * 60_000
+    );
+    assert_eq!(
+        crate::game_loop::clans::clan_oust_penalty_ms(&world),
         4 * day
     );
     assert_eq!(
@@ -527,7 +470,7 @@ fn the_over_enchant_sweep_destroys_only_the_offending_instance() {
     // A real equipable weapon (type2 = WEAPON). `combat_test_world` carries no
     // enchant groups, so set the ceiling directly — the *derivation* from
     // `EnchantItemGroups.xml` is pinned by
-    // `the_accessory_ceiling_is_absent_on_this_dist_and_is_not_read_as_zero`.
+    // `the_enchant_ceilings_derive_from_the_group_names_plus_one`.
     const SWORD: i32 = 2; // Long Sword
     let ceiling = 29;
     world.data.enchant.max_weapon_enchant = ceiling;
@@ -563,6 +506,39 @@ fn the_over_enchant_sweep_destroys_only_the_offending_instance() {
     );
 }
 
+/// `UseItem` runs the same test on the item being used: one past the ceiling
+/// is destroyed instead of equipped, and one at the ceiling goes on.
+#[test]
+fn using_an_over_enchanted_item_destroys_it_instead() {
+    use crate::model::inventory::Inventory;
+
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    world.data.item_data = dist::items_owned();
+    world.cfg.character.over_enchant_punishment =
+        crate::model::punishment::IllegalActionPunishment::None;
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    const SWORD: i32 = 2; // Long Sword
+    world.data.enchant.max_weapon_enchant = 16;
+    {
+        let World { data, objects, .. } = &mut world;
+        let inv = objects
+            .get_component_mut::<Inventory>(&3001)
+            .expect("inventory");
+        inv.add_item(&data.item_data, 9_000_001, SWORD, 1);
+        inv.add_item(&data.item_data, 9_000_002, SWORD, 1);
+        inv.set_enchant_level(9_000_001, 17);
+        inv.set_enchant_level(9_000_002, 16);
+    }
+
+    on_packet(&mut world, 1, use_item_packet(9_000_001));
+    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    assert!(inv.by_object_id(9_000_001).is_none(), "+17 is destroyed");
+
+    on_packet(&mut world, 1, use_item_packet(9_000_002));
+    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    assert!(inv.paperdoll_slot_of(9_000_002).is_some(), "+16 is worn");
+}
+
 // ---------------------------------------------------------------------------
 // Cluster 5 — interruption and fake death
 // ---------------------------------------------------------------------------
@@ -574,11 +550,10 @@ fn the_interruption_keys_parse_to_the_shipped_values() {
     let c = CharacterConfig::load_from(crate::data::DIST_GAME);
     assert!(c.alt_game_cancel_cast, "`cast` enables the cast branch");
     assert!(!c.alt_game_cancel_bow, "…and leaves the bow branch off");
-    assert!(
-        c.alt_game_stun_break,
-        "BreakStun — Java's own default is false"
-    );
+    assert!(c.alt_game_stun_break, "BreakStun");
     assert!(c.fake_death_damage_stand);
+    // Shipped as `FakeDeathUntarget = False ` (trailing space), which
+    // `Boolean.parseBoolean` reads as false either way.
     assert!(!c.fake_death_untarget);
     assert_eq!(c.player_fake_death_up_protection, 0, "never arms");
     assert_eq!(c.effect_tick_ratio_ms, 666);
@@ -677,7 +652,7 @@ fn the_cooldown_and_persistence_keys_parse_to_the_shipped_values() {
     assert!(c.store_ui_settings);
     assert!(!c.enable_modify_skill_reuse, "the override map is off…");
     assert!(c.skill_reuse_list.is_empty(), "…and empty besides");
-    assert!(c.subclass_store_skill_cooltime);
+    assert!(!c.subclass_store_skill_cooltime);
     assert!(c.summon_store_skill_cooltime);
     assert!(
         !c.store_recipe_shop_list,
@@ -768,7 +743,6 @@ fn the_creation_and_loot_keys_parse_to_the_shipped_values() {
     let c = CharacterConfig::load_from(crate::data::DIST_GAME);
     assert_eq!(c.starting_level, 1, "Java's `> 1` guard never fires");
     assert_eq!(c.starting_sp, 0, "…nor its `> 0`");
-    assert!(c.initial_equipment_event);
     assert!(
         c.forbidden_names.contains(&"annou".to_string()),
         "the announcement lookalikes ship: {:?}",
@@ -776,10 +750,7 @@ fn the_creation_and_loot_keys_parse_to_the_shipped_values() {
     );
     assert!(!c.auto_loot_herbs, "herbs fall to the ground here");
     assert!(c.auto_loot_slot_limit);
-    assert!(
-        !c.auto_loot_item_ids.contains(&57),
-        "the list ships as `0`, which is not an item id"
-    );
+    assert!(c.auto_loot_item_ids.contains(&57), "AutoLootItemIds = 57");
 }
 
 /// **The divergence.** Java's ordinary auto-loot arm carries
@@ -896,6 +867,80 @@ fn character_create_refuses_a_forbidden_name() {
     );
 }
 
+/// Essence's `CharacterCreate` rules after the template check: the race is
+/// the class's, some families are one sex only, a Divine Templar keeps the
+/// default hair, and `AllowedPlayerRaces.ini` can turn off a race or a family.
+#[test]
+fn character_create_applies_the_essence_family_rules() {
+    use crate::game_loop::client::lobby::handle_character_create;
+    use crate::network::server_packets::opcodes;
+
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let human = world.data.player_templates.get(0).unwrap().clone();
+    world.data.player_templates = crate::data::PlayerTemplateData::from_vec(
+        [0, 193, 225, 240, 247]
+            .into_iter()
+            .map(|class_id| crate::data::player_template::PlayerTemplate {
+                class_id,
+                ..human.clone()
+            })
+            .collect(),
+    );
+    for (category, ids) in [
+        ("ASSASSIN_ALL_CLASS", &[225][..]),
+        ("HIGH_ELF_TEMPLAR", &[240]),
+        ("WARG_ALL_CLASS", &[247]),
+    ] {
+        world.data.categories.insert_for_test(category, ids);
+    }
+    let (out_tx, mut out_rx) = tokio::sync::mpsc::unbounded_channel();
+    world.clients.insert(
+        9,
+        ClientSession::InLobby(lobby_session(9, out_tx, "acct", vec![])),
+    );
+    let mut refused = |world: &mut World, class_id: i32, female: bool, hair: i32| {
+        let mut w = PacketWriter::new();
+        w.write_string("Kain");
+        w.write_i32(0); // race: ignored
+        w.write_i32(i32::from(female));
+        w.write_i32(class_id);
+        for _ in 0..6 {
+            w.write_i32(0);
+        }
+        w.write_i32(hair); // hairStyle
+        w.write_i32(0); // hairColor
+        w.write_i32(0); // face
+        handle_character_create(world, 9, &w.into_bytes());
+        drain(&mut out_rx)
+            .iter()
+            .any(|p| p[0] == opcodes::CHAR_CREATE_FAIL)
+    };
+
+    assert!(!refused(&mut world, 0, true, 11), "a female Human Fighter");
+    assert!(
+        refused(&mut world, 0, true, 12),
+        "female hair style past 11"
+    );
+    assert!(refused(&mut world, 193, false, 0), "not a root class");
+    assert!(
+        refused(&mut world, 225, false, 0),
+        "the Dark Elf Assassin is female"
+    );
+    assert!(!refused(&mut world, 225, true, 0));
+    assert!(
+        refused(&mut world, 240, false, 1),
+        "a Divine Templar keeps hair 0"
+    );
+    assert!(!refused(&mut world, 240, false, 0));
+    assert!(!refused(&mut world, 247, false, 0));
+    world.cfg.allowed_races.warg = false;
+    assert!(refused(&mut world, 247, false, 0), "AllowWarg = False");
+    world.cfg.allowed_races = crate::config::AllowedRacesConfig::with_allowed_for_test([
+        true, true, false, true, true, true, true, true,
+    ]);
+    assert!(refused(&mut world, 225, true, 0), "AllowDarkElf = False");
+}
+
 // ---------------------------------------------------------------------------
 // Cluster 8 — subclasses, and what may be learned
 // ---------------------------------------------------------------------------
@@ -905,9 +950,8 @@ fn the_subclass_keys_parse_to_the_shipped_values() {
     let c = CharacterConfig::load_from(crate::data::DIST_GAME);
     assert_eq!(c.base_subclass_level, 40);
     assert_eq!(c.max_subclass_level, 80);
-    assert_eq!(c.base_dualclass_level, 80, "Ertheia, unreachable here");
-    assert!(c.alt_game_subclass_everywhere);
-    assert!(c.auto_learn_fs_skills);
+    assert_eq!(c.base_dualclass_level, 85);
+    assert!(!c.auto_learn_fs_skills);
     assert!(!c.allow_transform_without_quest);
 }
 
@@ -960,16 +1004,13 @@ fn a_subclass_stops_at_its_own_ceiling_and_the_base_class_does_not() {
 }
 
 // ---------------------------------------------------------------------------
-// Cluster 9 — the last of Character.ini
+// Cluster 9 — the last of Player.ini
 // ---------------------------------------------------------------------------
 
 #[test]
 fn the_last_character_keys_parse_to_the_shipped_values() {
     let c = CharacterConfig::load_from(crate::data::DIST_GAME);
-    assert_eq!(
-        c.max_personal_fame_points, 0,
-        "0 disables fame — it is not a 'no limit' sentinel"
-    );
+    assert_eq!(c.max_personal_fame_points, 0, "fame is clamped to nothing");
     assert_eq!(c.fortress_zone_fame_task_frequency, 300);
     assert_eq!(c.fortress_zone_fame_acquire_points, 0);
     assert_eq!(c.max_bonus_exp, 0.0, "Java's `> 0` guard never fires");
@@ -978,12 +1019,10 @@ fn the_last_character_keys_parse_to_the_shipped_values() {
     assert!(!c.silence_mode_exclude);
 }
 
-/// `Player.setFame` clamps every write to `[0, MaxPersonalFamePoints]`, and
-/// this dist ships **0** — Java's own default is 100000, so the 0 is a
-/// deliberate override that disables fame. The port added the castle-zone
-/// award unclamped, so players banked fame Java would have zeroed on the spot
-/// (and again on the next login, since even the DB restore goes through
-/// `setFame`).
+/// `Player.setFame` clamps every write to `[0, MaxPersonalFamePoints]`
+/// (100000 on this dist; 0 disables fame). The port once added the
+/// castle-zone award unclamped, past the ceiling (and again on the next login,
+/// since even the DB restore goes through `setFame`).
 #[test]
 fn fame_is_clamped_to_max_personal_fame_points() {
     use crate::game_loop::siege::set_fame_clamped;
@@ -997,8 +1036,8 @@ fn fame_is_clamped_to_max_personal_fame_points() {
             .fame
     };
 
-    // Shipped: the award is clamped straight back to zero.
-    assert_eq!(world.cfg.character.max_personal_fame_points, 0);
+    // A 0 ceiling: the award is clamped straight back to zero.
+    world.cfg.character.max_personal_fame_points = 0;
     set_fame_clamped(&mut world, 3001, |cur| cur + 125);
     assert_eq!(fame(&world), 0, "a 0 ceiling disables fame entirely");
 
@@ -1028,21 +1067,20 @@ fn capped_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 
 /// Java reads the key and increments it on the very next line
 /// (`PLAYER_MAXIMUM_LEVEL++`), and every comparison in the tree is written
-/// against the incremented value — so the field carries 81 for a shipped 80.
+/// against the incremented value — so the field carries 100 for a shipped 99.
 #[test]
 fn maximum_player_level_is_stored_incremented_as_java_stores_it() {
     let c = CharacterConfig::load_from(crate::data::DIST_GAME);
     assert_eq!(
-        c.maximum_player_level, 81,
-        "`MaximumPlayerLevel = 80` in Character.ini, plus Java's `++`"
+        c.maximum_player_level, 100,
+        "`MaximumPlayerLevel = 99` in Player.ini, plus Java's `++`"
     );
 }
 
-/// The cap itself: all the exp in the world stops a character at **80**, one
-/// point short of level 81's threshold. The port used to run the same flood up
-/// to 84, because it read `maxLevel="85"` raw and clamped to nothing.
+/// The cap itself: all the exp in the world stops a character at **99**, one
+/// point short of level 100's threshold.
 #[test]
-fn a_character_stops_at_the_interlude_cap_of_80() {
+fn a_character_stops_at_the_essence_cap_of_99() {
     let (mut world, _db, _l) = capped_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
 
@@ -1052,10 +1090,10 @@ fn a_character_stops_at_the_interlude_cap_of_80() {
         .objects
         .get_component::<Player>(&3001)
         .expect("player");
-    assert_eq!(p.level, 80, "the chronicle's cap, not the table's 85");
+    assert_eq!(p.level, 99, "the chronicle's cap");
     assert_eq!(
         p.exp,
-        world.data.experience.exp_for_level(81) - 1,
+        world.data.experience.exp_for_level(100) - 1,
         "`getExpForLevel(MAX_LEVEL) - 1` — one point short of the row above"
     );
 }
@@ -1068,14 +1106,14 @@ fn setting_a_level_outright_is_clamped_to_the_cap() {
     let (mut world, _db, _l) = capped_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
 
-    crate::game_loop::death::set_level(&mut world, 3001, 99);
+    crate::game_loop::death::set_level(&mut world, 3001, 120);
     assert_eq!(
         world
             .objects
             .get_component::<Player>(&3001)
             .expect("player")
             .level,
-        80
+        99
     );
 
     // The lower bound is Java's too — `setLevel` never goes below 1.
@@ -1116,4 +1154,76 @@ fn the_subclass_ceiling_sits_under_the_main_cap() {
             .level,
         75
     );
+}
+
+/// 10b-1's keys, against the shipped files.
+#[test]
+fn the_effect_store_newbie_and_multisell_keys_parse_to_the_shipped_values() {
+    let c = CharacterConfig::load_from(crate::data::DIST_GAME);
+    assert!(
+        !c.show_effect_messages_on_login,
+        "ShowEffectMessagesOnLogin"
+    );
+    assert!(c.alt_store_toggles, "AltStoreToggles");
+    assert_eq!(c.max_newbie_buff_level, 0, "MaxNewbieBuffLevel");
+    let g = crate::config::GeneralConfig::load_from(crate::data::DIST_GAME);
+    assert_eq!(g.multisell_amount_limit, 10_000, "MultisellAmountLimit");
+    assert!(!g.log_server_load_times, "LogServerLoadTimes");
+}
+
+/// `MultiSellChoose`: `(_amount < 1) || (_amount > MULTISELL_AMOUNT_LIMIT)`
+/// answers "exceeded the quantity" before any list is looked at.
+#[test]
+fn a_multisell_amount_past_the_limit_is_refused() {
+    let (mut world, ..) = test_world();
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    drain(&mut rx);
+    let refused = |world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, amount| {
+        crate::game_loop::commerce::multisell::handle_multi_sell_choose(
+            world,
+            1,
+            &multisell_choose_body(1, 1, amount),
+        );
+        has_sm(
+            &drain(rx),
+            server_packets::sm_ids::YOU_HAVE_EXCEEDED_THE_QUANTITY_THAT_CAN_BE_INPUTTED,
+        )
+    };
+    assert!(refused(&mut world, &mut rx, 10_001));
+    assert!(!refused(&mut world, &mut rx, 10_000));
+    world.cfg.general.multisell_amount_limit = 20_000;
+    assert!(!refused(&mut world, &mut rx, 10_001));
+}
+
+/// `SupportMagic`: `level > MAX_NEWBIE_BUFF_LEVEL` answers the high-level
+/// page, which at this dist's 0 is every level past the low-level gate.
+#[test]
+fn support_magic_is_closed_at_newbie_buff_level_zero() {
+    let (mut world, ..) = test_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
+    add_test_npc(&mut world, 9_000_001, 30598, "Folk", 70, 0, 0, 0);
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .level = 10;
+    drain(&mut rx);
+    crate::game_loop::npc::support_magic::support_magic(&mut world, 1, 3001, 9_000_001, false);
+    let html = drain(&mut rx)
+        .iter()
+        .find_map(|p| decode_npc_html(p))
+        .expect("a window");
+    assert!(
+        html.contains("level 40 or below"),
+        "high-level page: {html}"
+    );
+
+    // The servitor verb with no servitor: "no summon" first.
+    crate::game_loop::npc::support_magic::support_magic(&mut world, 1, 3001, 9_000_001, true);
+    let html = drain(&mut rx)
+        .iter()
+        .find_map(|p| decode_npc_html(p))
+        .expect("a window");
+    assert!(html.contains("Only servitors"), "no-summon page: {html}");
 }

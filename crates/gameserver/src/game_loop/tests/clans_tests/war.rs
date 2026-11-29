@@ -4,8 +4,10 @@
 use super::*;
 
 /// War declaration: the guard chain, the BLOOD_DECLARATION creation with both
-/// sides' SMs + persistence, the counter-declaration turning it MUTUAL, and
-/// the PvP consequences (lawful kills, war relation bits, free attackability).
+/// sides' SMs + persistence, the counter-declarations turning it MUTUAL once
+/// both sides have answered (`mutualClanWarAccepted` marks the side it is
+/// handed as `attacker`, which is the clan declared on), and the PvP
+/// consequences (lawful kills, war relation bits, free attackability).
 #[test]
 fn clan_war_declare_and_mutual() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
@@ -79,7 +81,7 @@ fn clan_war_declare_and_mutual() {
     assert!(!clans::mutual_war_between(&world, 5000, 5001));
     assert_eq!(
         clans::war_relation_bits(&world, 3001, 3003),
-        0x4000,
+        0x2000,
         "attacker shows the declared sword"
     );
     assert_eq!(
@@ -88,8 +90,17 @@ fn clan_war_declare_and_mutual() {
         "attacked side shows nothing"
     );
 
-    // The attacked side declares back → MUTUAL.
+    // The attacked side declares back: that marks the attacker as declared,
+    // so the war still waits on the attacked side.
     clans::handle_request_start_pledge_war(&mut world, 2, &name_body("Clan5000"));
+    let war = clans::war_between(&world, 5000, 5001).expect("war kept");
+    assert_eq!(war.state, model::clan::ClanWarState::BloodDeclaration);
+    assert!(war.attacker_declared && !war.attacked_declared);
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+
+    // The attacker declares again: now both sides have → MUTUAL.
+    clans::handle_request_start_pledge_war(&mut world, 1, &name_body("Clan5001"));
     let war = clans::war_between(&world, 5000, 5001).expect("war kept");
     assert_eq!(war.state, model::clan::ClanWarState::Mutual);
     assert!(
@@ -105,8 +116,8 @@ fn clan_war_declare_and_mutual() {
     assert!(clans::mutual_war_between(&world, 5000, 5001));
     assert!(pvp::check_if_pvp(&world, 3001, 3003));
     assert!(pvp::is_player_auto_attackable(&world, 3001, 3003));
-    assert_eq!(clans::war_relation_bits(&world, 3001, 3003), 0xC000);
-    assert_eq!(clans::war_relation_bits(&world, 3003, 3001), 0xC000);
+    assert_eq!(clans::war_relation_bits(&world, 3001, 3003), 0x6000);
+    assert_eq!(clans::war_relation_bits(&world, 3003, 3001), 0x6000);
 
     // Redeclaring against a mutual war is refused (plain-text SM 1983).
     clans::handle_request_start_pledge_war(&mut world, 1, &name_body("Clan5001"));
@@ -313,3 +324,146 @@ fn clan_war_stop_surrender_timeout() {
 }
 
 // --- G18 slice 5: alliances ---
+
+/// A mutual-war kill: by default both clans hear it, killer and victim
+/// included (Essence's `broadcastToOnlineMembers`); with
+/// `ClanWarKillMessage` both get `ExEnemyKillLog` instead, and the killer's
+/// streak counts the kill.
+#[test]
+fn a_mutual_war_kill_tells_the_whole_clans() {
+    use crate::model::components::player::{PVP_STREAK, PlayerVariables};
+    let (mut world, _db_rx, _link_rx) = quest_test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut b_rx = ingame_player(&mut world, 2, 3003, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001]);
+    install_clan(&mut world, 5001, &[3003]);
+    world.clan_wars.push(model::clan::ClanWar::new(
+        5000,
+        5001,
+        model::clan::ClanWarState::Mutual,
+        1,
+    ));
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .level = 40;
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+
+    clans::clan_war_on_kill(&mut world, 3003, 3001);
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
+            &server_packets::sm_ids::C1_IS_KILLED_BY_A_MEMBER_OF_THE_S2_CLAN_CLAN_REPUTATION_POINTS_1
+        ),
+        "the victim hears it"
+    );
+    assert!(
+        ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
+            &server_packets::sm_ids::A_MEMBER_OF_THE_S1_CLAN_IS_KILLED_BY_C2_CLAN_REPUTATION_POINTS_1
+        ),
+        "the killer hears it"
+    );
+
+    world.cfg.feature.clan_war_kill_message = true;
+    clans::clan_war_on_kill(&mut world, 3003, 3001);
+    clans::clan_war_on_kill(&mut world, 3003, 3001);
+    let log = |pkts: Vec<Vec<u8>>| {
+        pkts.into_iter()
+            .filter(|p| {
+                p[0] == 0xFE
+                    && i16::from_le_bytes([p[1], p[2]])
+                        == server_packets::opcodes::EX_ENEMY_KILL_LOG
+            })
+            .collect::<Vec<_>>()
+    };
+    let killer_side = log(drain(&mut b_rx));
+    assert_eq!(killer_side.len(), 2);
+    assert_eq!(killer_side[1][3], 1, "is_enemy for the killer's clan");
+    assert_eq!(log(drain(&mut a_rx))[1][3], 0);
+    let streak = world
+        .objects
+        .get_component::<PlayerVariables>(&3003)
+        .unwrap()
+        .get_int(PVP_STREAK, 0);
+    assert_eq!(streak, 2);
+}
+
+fn reply_body(answer: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_string("Clan5000");
+    w.write_i32(answer);
+    w.into_bytes()
+}
+
+/// The three war replies act on the player's active requester (here a
+/// pending trade request): a refused start tells the requestor, an accepted
+/// one on a BLOOD_DECLARATION war stores it and clears the request; with no
+/// war the request stays (Java throws first). A yes to stop ends the war;
+/// the surrender reply swaps the request round instead of clearing it.
+#[test]
+fn the_war_replies_answer_the_active_requester() {
+    use crate::model::components::commerce::PendingTrade;
+    let (mut world, mut db_rx, _link_rx) = quest_test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let _b_rx = ingame_player(&mut world, 2, 3003, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001]);
+    install_clan(&mut world, 5001, &[3003]);
+    let ask = |w: &mut World| w.objects.add_components(&3003, PendingTrade { from: 3001 });
+    let pending = |w: &World| w.objects.has_component::<PendingTrade>(&3003);
+
+    // No requester: nothing.
+    clans::handle_reply_start_pledge_war(&mut world, 2, &reply_body(0));
+    assert!(drain(&mut a_rx).is_empty());
+
+    ask(&mut world);
+    clans::handle_reply_start_pledge_war(&mut world, 2, &reply_body(0));
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
+            &server_packets::sm_ids::THE_S1_CLAN_DID_NOT_RESPOND_WAR_PROCLAMATION_HAS_BEEN_REFUSED_2
+        )
+    );
+    assert!(!pending(&world), "cleared");
+
+    ask(&mut world);
+    clans::handle_reply_start_pledge_war(&mut world, 2, &reply_body(1));
+    assert!(pending(&world), "no war: Java throws before clearing");
+
+    for id in [5000, 5001] {
+        world.clans.get_mut(&id).unwrap().level = 3;
+        pad_clan(&mut world, id, 15);
+    }
+    clans::handle_request_start_pledge_war(&mut world, 1, &name_body("Clan5001"));
+    drain_db(&mut db_rx);
+    clans::handle_reply_start_pledge_war(&mut world, 2, &reply_body(1));
+    assert!(!pending(&world));
+    assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
+        c,
+        db::DbCommand::SaveClanWar {
+            attacker: 5000,
+            attacked: 5001,
+            ..
+        }
+    )));
+
+    ask(&mut world);
+    clans::handle_reply_surrender_pledge_war(&mut world, 2, &reply_body(0));
+    assert!(
+        clans::war_between(&world, 5000, 5001).is_some(),
+        "a no is only logged"
+    );
+    assert!(!pending(&world));
+    assert_eq!(
+        world
+            .objects
+            .get_component::<PendingTrade>(&3001)
+            .map(|t| t.from),
+        Some(3003),
+        "the requestor now waits on the player"
+    );
+
+    ask(&mut world);
+    clans::handle_reply_stop_pledge_war(&mut world, 2, &reply_body(1));
+    assert!(clans::war_between(&world, 5000, 5001).is_none());
+    assert!(!pending(&world));
+}

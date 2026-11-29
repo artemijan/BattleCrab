@@ -22,13 +22,13 @@
 //! (1), `RANGE_SORT_BY_HP` (4 — Chain Heal and later-chronicle heals),
 //! `SUMMON_EXCEPT_MASTER` (22 — the Freya-era Mass Servitor buffs),
 //! `STATIC_OBJECT_SCOPE` (2 — Nornil's Power and a `Test - …` debug skill),
-//! and `BALAKAS_SCOPE`/`WYVERN_SCOPE`, whose Java handlers are empty bodies.
+//! and `VALAKAS_SCOPE`/`WYVERN_SCOPE`, whose Java handlers are empty bodies.
 //! The last matters on this chronicle: Valakas casts Meteor Storm (4690), and
 //! like Java's it lands on nobody.
 //!
 //! **Deviation worth knowing:** Java sweeps `World.forEachVisibleObjectInRange`,
 //! which walks the region grid and so is bounded by *visibility*, not just the
-//! numeric radius. This port sweeps the same 3×3 region block
+//! numeric radius. This port sweeps the same 3×3×3 region block
 //! (`npcs_visible_from` + the in-game player list) and then applies the radius,
 //! which is the same set for every `affect_range` the dist actually uses (the
 //! largest is 2000, comfortably inside a region block).
@@ -137,9 +137,9 @@ pub(crate) fn targets_affected(
         AffectScope::StaticObject => {
             sweep_static_objects(world, caster_oid, target_oid, skill, limit)
         }
-        // `BalakasScope.java` / `WyvernScope.java` — `// TODO Unknown affect
+        // `ValakasScope.java` / `WyvernScope.java` — `// TODO Unknown affect
         // scope.` and nothing else: `forEachAffected` never calls `action`.
-        AffectScope::Balakas | AffectScope::Wyvern => Vec::new(),
+        AffectScope::Valakas | AffectScope::Wyvern => Vec::new(),
     }
 }
 
@@ -866,7 +866,7 @@ pub(crate) fn heading_to_degree(heading: i32) -> f64 {
 
 /// Java `Util.calculateAngleFrom` — the world-plane bearing from `a` to `b`
 /// in degrees, normalized to [0, 360).
-fn angle_from(a: &Position, b: &Position) -> f64 {
+pub(crate) fn angle_from(a: &Position, b: &Position) -> f64 {
     let mut deg = ((b.y - a.y) as f64).atan2((b.x - a.x) as f64).to_degrees();
     if deg < 0.0 {
         deg += 360.0;
@@ -882,7 +882,7 @@ fn within_2d(a: &Position, b: &Position, range: i32) -> bool {
 
 /// Every creature (player or NPC) that could be swept up around `centre_oid` —
 /// the port's stand-in for `World.forEachVisibleObjectInRange`'s candidate set.
-fn candidates(world: &World, centre_oid: i32) -> Vec<i32> {
+pub(crate) fn candidates(world: &World, centre_oid: i32) -> Vec<i32> {
     let Some(region) = region_cell_of(world, centre_oid) else {
         return Vec::new();
     };
@@ -947,9 +947,8 @@ pub(crate) fn passes_affect_object(
                     world, caster_oid, candidate,
                 )
         }
-        // `Invisible.checkAffectedObject` — `target.isInvisible()`. `//hide`
-        // (and the olympiad observer, which sets the same flag) is the only
-        // source of invisibility in this port.
+        // `Invisible.checkAffectedObject` — `target.isInvisible()`: `//hide`,
+        // the `Hide` effect and the olympiad observer all set the same flag.
         AffectObject::Invisible => world
             .objects
             .get_component::<crate::model::components::player::AdminFlags>(&candidate)
@@ -1040,8 +1039,7 @@ fn not_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
         return false;
     }
     // `isOnEvent() && !isOnSoloEvent() && (getTeam() == target.getTeam())` —
-    // the TvT team check. `events::tvt::team_of` answers 0 for anyone not in a
-    // running event, so two bystanders never read as team-mates.
+    // the event team check.
     if crate::game_loop::events::tvt::same_team(world, caster, target) {
         return false;
     }
@@ -1066,7 +1064,7 @@ fn not_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
         world
             .objects
             .get_component::<crate::model::components::social::DuelRef>(&oid)
-            .map(|d| d.0)
+            .map(|d| d.id)
     };
     if matches!((duel_of(caster), duel_of(target)), (Some(a), Some(b)) if a == b) {
         return true;

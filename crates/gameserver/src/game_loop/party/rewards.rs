@@ -19,6 +19,9 @@ pub(crate) fn distribute_xp_and_sp(
     // The killed monster's template — needed for the per-member vitality
     // charge (`target.getVitalityPoints(...)` in Java's loop).
     target: &crate::data::npc_data::NpcTemplate,
+    // The `<rates>` of the instance the target died in (`getInstanceWorld()`),
+    // `None` outside one: `getExpBonus` / `getSpBonus` read its party rates.
+    instance: Option<crate::data::instance_data::InstanceRates>,
     // Java `Attackable.useVitalityRate()` — false for a champion unless
     // `ChampionEnableVitality`. It gates three things at once: the bonus
     // multiplier inside `addExpAndSp`, the vitality charge, and the PA points.
@@ -32,10 +35,16 @@ pub(crate) fn distribute_xp_and_sp(
         cfg.party_xp_cutoff_level,
         cfg.party_xp_cutoff_percent,
     );
-    let xp_reward =
-        base_exp * crate::model::party::exp_sp_bonus(valid.len(), world.cfg.rates.rate_party_xp);
-    let sp_reward =
-        base_sp * crate::model::party::exp_sp_bonus(valid.len(), world.cfg.rates.rate_party_sp);
+    let rates = &world.cfg.rates;
+    let (party_xp, party_sp) = match instance {
+        Some(r) => (
+            r.party_exp.unwrap_or(rates.rate_instance_party_xp),
+            r.party_sp.unwrap_or(rates.rate_instance_party_sp),
+        ),
+        None => (rates.rate_party_xp, rates.rate_party_sp),
+    };
+    let xp_reward = base_exp * crate::model::party::exp_sp_bonus(valid.len(), party_xp);
+    let sp_reward = base_sp * crate::model::party::exp_sp_bonus(valid.len(), party_sp);
     let sq_level_sum: f64 = rewarded
         .iter()
         .filter(|(id, _)| valid.contains(id))
@@ -57,11 +66,20 @@ pub(crate) fn distribute_xp_and_sp(
         let pre = (level as f64) * (level as f64) / sq_level_sum;
         let mut xp = xp_reward * pre;
         let mut sp = sp_reward * pre;
-        // `calculateExpSpPartyCutoff`: premium rates first, then the cutoff.
+        // `calculateExpSpPartyCutoff`: the class multipliers, premium rates,
+        // then the cutoff.
+        let cb = &world.cfg.class_balance;
+        xp *= crate::game_loop::combat::class_balance::class_mul(world, member, &cb.exp_amount);
+        sp *= crate::game_loop::combat::class_balance::class_mul(world, member, &cb.sp_amount);
         if crate::game_loop::admin::premium::has_premium_status(world, member) {
             xp *= world.cfg.premium.rate_xp;
             sp *= world.cfg.premium.rate_sp;
         }
+        // `calculateExpSpPartyCutoff`: a member inside a gap gets the scaled
+        // share, one outside every gap gets **nothing granted** (`addExpAndSp`
+        // is never called) — yet Java still returns the unscaled exp, so the
+        // hunting-point, vitality, lamp and pass legs below run on it anyway.
+        let mut grant = true;
         if highfive {
             match crate::model::party::highfive_cutoff_percent(top_level - level, &gaps, &percents)
             {
@@ -69,16 +87,34 @@ pub(crate) fn distribute_xp_and_sp(
                     xp = xp * pct as f64 / 100.0;
                     sp = sp * pct as f64 / 100.0;
                 }
-                None => continue, // outside every gap range: nothing at all
+                None => grant = false,
             }
         }
-        crate::game_loop::death::add_exp_and_sp(world, member, xp, sp, use_vitality_rate);
+        if grant {
+            crate::game_loop::death::add_exp_and_sp(world, member, xp, sp, use_vitality_rate);
+        }
+        if xp > 0.0 {
+            crate::game_loop::death::add_hunting_points(world, member, xp, use_vitality_rate);
+        }
         // Java charges each rewarded member's vitality on the post-cutoff xp,
         // and awards that member's PA points from the same value — both inside
         // the same `if (useVitalityRate())`.
         if xp > 0.0 && use_vitality_rate {
             crate::game_loop::death::consume_kill_vitality(world, member, level, target, xp);
             crate::game_loop::character::pc_cafe::give_point(world, member, xp);
+        }
+        // `distributeXpAndSp` charges the magic lamp and adds the hunt pass's
+        // and the box's points on any exp, vitality rate or not.
+        if xp > 0.0 {
+            crate::game_loop::character::magic_lamp::add_lamp_exp(
+                world,
+                member,
+                xp,
+                target.level,
+                true,
+            );
+            crate::game_loop::character::hunt_pass::add_pass_point(world, member);
+            crate::game_loop::character::achievement_box::add_points(world, member, 1);
         }
     }
 }

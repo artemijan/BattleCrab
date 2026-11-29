@@ -3,7 +3,7 @@
 
 use super::*;
 
-/// `//show_characters` and `//character_info` render HTML windows (Java
+/// `//character_list` and `//character_info` render HTML windows (Java
 /// `listCharacters`/`showCharacterInfo`), not text lines: the regression the
 /// user flagged.
 #[test]
@@ -13,13 +13,13 @@ fn admin_editchar_info_commands_use_html() {
     let mut rx = ingame_player_access(&mut world, 1, 6432, 100);
     drain(&mut rx);
 
-    // //show_characters → charlist.htm (with the caller's own row).
+    // //character_list → charlist.htm (with the caller's own row).
     on_packet(
         &mut world,
         1,
         [
             vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("show_characters"),
+            build_cmd_body("character_list"),
         ]
         .concat(),
     );
@@ -124,7 +124,8 @@ fn admin_heal_restores_targeted_player() {
     );
 }
 
-/// `//res` revives a dead targeted player and fully restores them.
+/// `//res` revives a dead targeted player with `doRevive`'s configured
+/// share (`RespawnRestoreHP`, 65% here).
 #[test]
 fn admin_res_revives_and_restores_target() {
     let (mut world, ..) = admin_world();
@@ -142,7 +143,11 @@ fn admin_res_revives_and_restores_target() {
 
     let v = pvit(&world, 7102);
     assert!(!v.dead, "victim revived");
-    assert_eq!(v.cur_hp, v.max_hp as f64, "victim fully restored");
+    assert_eq!(
+        v.cur_hp,
+        v.max_hp as f64 * world.cfg.character.respawn_restore_hp / 100.0,
+        "victim restored to the respawn share"
+    );
 }
 
 /// `//kick <name>` persists + despawns the target and drops their session.
@@ -266,13 +271,24 @@ fn admin_add_exp_sp_without_target_is_invalid() {
     );
 }
 
-/// `//set_level N` sets the target's level; `//add_level N` adds to it.
+/// `//set_level N` sets the target's level and says by how much the exp
+/// moved; `//add_level N` adds to it, refuses past the top, and needs a
+/// target as much as `//set_level` does.
 #[test]
 fn admin_set_and_add_level() {
+    use model::components::combat::TargetRef;
     let (mut world, ..) = admin_world();
     world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME);
     let mut gm_rx = ingame_player_access(&mut world, 1, 7305, 100);
     drain(&mut gm_rx);
+    on_packet(&mut world, 1, build_admin("set_level 20"));
+    assert!(has_system_message(
+        &drain(&mut gm_rx),
+        server_packets::sm_ids::THAT_IS_AN_INCORRECT_TARGET
+    ));
+    on_packet(&mut world, 1, build_admin("add_level 5"));
+    assert!(drain(&mut gm_rx).is_empty(), "no target: nothing");
+    world.objects.add_components(&7305, TargetRef(Some(7305)));
 
     on_packet(&mut world, 1, build_admin("set_level 20"));
     assert_eq!(
@@ -287,18 +303,35 @@ fn admin_set_and_add_level() {
         25,
         "added 5"
     );
+    on_packet(&mut world, 1, build_admin("add_level 500"));
+    on_packet(&mut world, 1, build_admin("add_level x"));
+    assert_eq!(
+        world.objects.get_component::<Player>(&7305).unwrap().level,
+        25,
+        "past the top: refused"
+    );
+    assert!(
+        drain(&mut gm_rx)
+            .iter()
+            .filter_map(|p| system_message_text(p))
+            .any(|t| t == "Wrong Number Format")
+    );
 }
 
 /// `AdminLevel`'s accept range for `//set_level`: `1..=ExperienceData
 /// .getMaxLevel()`, narrowed to `MaxSubclassLevel` while a subclass is active.
 /// A value outside it is refused with the usage line and nothing changes;
-/// **inside** it, `setLevel`'s own clamp still applies — which is why asking
-/// for the top of the range (81) lands on 80.
+/// **inside** it, the exp is added, and the exp cap stops one point short of
+/// the top row — which is why asking for the top of the range (99) lands on
+/// 98.
 #[test]
 fn admin_set_level_refuses_past_the_cap_and_clamps_at_it() {
     let (mut world, ..) = admin_world();
     world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME);
     let mut gm_rx = ingame_player_access(&mut world, 1, 7306, 100);
+    world
+        .objects
+        .add_components(&7306, model::components::combat::TargetRef(Some(7306)));
     on_packet(&mut world, 1, build_admin("set_level 20"));
     drain(&mut gm_rx);
 
@@ -313,16 +346,16 @@ fn admin_set_level_refuses_past_the_cap_and_clamps_at_it() {
         "…and said so"
     );
 
-    on_packet(&mut world, 1, build_admin("set_level 81"));
+    on_packet(&mut world, 1, build_admin("set_level 99"));
     let p = world.objects.get_component::<Player>(&7306).unwrap();
     assert_eq!(
-        p.level, 80,
-        "the top of the range is accepted, then clamped by setLevel"
+        p.level, 98,
+        "the top of the range is accepted, then capped by the exp"
     );
     assert_eq!(
         p.exp,
-        world.data.experience.exp_for_level(80),
-        "and the exp that goes with the level it settled on, not the one asked for"
+        world.data.experience.exp_for_level(99) - 1,
+        "one point short of the row asked for"
     );
 
     // A subclass lowers the range itself, so the same value is now refused.
@@ -336,7 +369,7 @@ fn admin_set_level_refuses_past_the_cap_and_clamps_at_it() {
     on_packet(&mut world, 1, build_admin("set_level 80"));
     assert_eq!(
         world.objects.get_component::<Player>(&7306).unwrap().level,
-        80,
+        98,
         "refused: 80 is past MaxSubclassLevel"
     );
     on_packet(&mut world, 1, build_admin("set_level 70"));
@@ -523,7 +556,7 @@ fn admin_editchar_field_setters() {
     assert!(p(&world).is_female, "gender flipped");
 }
 
-/// `//set_hp <n>` sets the caster's current HP (clamped to max).
+/// `//set_hp <n>` sets the target's current HP (clamped to max).
 #[test]
 fn admin_set_hp_sets_current_hp() {
     let (mut world, ..) = admin_world();
@@ -534,6 +567,14 @@ fn admin_set_hp_sets_current_hp() {
         v.cur_hp = 500.0;
         v.dead = false;
     }
+    // Java acts on the target only.
+    on_packet(&mut world, 1, build_admin("set_hp 100"));
+    assert_eq!(
+        pvit(&world, 8303).cur_hp,
+        500.0,
+        "nothing targeted, nothing set"
+    );
+    set_target(&mut world, 1, 8303, Some(8303));
 
     on_packet(&mut world, 1, build_admin("set_hp 100"));
     assert_eq!(pvit(&world, 8303).cur_hp, 100.0, "HP set to 100");
@@ -557,6 +598,7 @@ fn admin_setclass_changes_class() {
             .class_id,
         0
     );
+    set_target(&mut world, 1, 8701, Some(8701));
 
     on_packet(&mut world, 1, build_admin("setclass 1"));
     let p = world.objects.get_component::<Player>(&8701).unwrap();
@@ -566,8 +608,8 @@ fn admin_setclass_changes_class() {
 
 /// `//setclass` to an advanced class recalculates the skill set: with
 /// `AutoLearnSkills`, the target gains the new class's reachable skills —
-/// including ancestor-tier and common (Expertise) skills through the complete
-/// class tree — not just the base-class ones.
+/// including ancestor-tier skills (Warrior's Shock Mastery) through the
+/// complete class tree — not just the base-class ones.
 #[test]
 fn admin_setclass_grants_advanced_class_skills() {
     let (mut world, ..) = admin_world();
@@ -578,16 +620,17 @@ fn admin_setclass_grants_advanced_class_skills() {
     drain(&mut gm_rx);
     // Warlord's 2nd-class skills gate at getLevel 40.
     set_level(&mut world, 8703, 40);
+    set_target(&mut world, 1, 8703, Some(8703));
 
     on_packet(&mut world, 1, build_admin("setclass 3")); // Warlord (2nd class)
 
     let p = world.objects.get_component::<Player>(&8703).unwrap();
     assert_eq!(p.class_id, 3);
     let book = world.objects.get_component::<SkillBook>(&8703).unwrap();
-    assert!(book.0.contains_key(&36), "gained Warlord's Whirlwind (36)");
+    assert!(book.0.contains_key(&36), "gained Warlord's Vortex (36)");
     assert!(
-        book.0.contains_key(&239),
-        "gained common Expertise (239) via the complete tree"
+        book.0.contains_key(&100),
+        "gained Warrior's Shock Mastery (100) via the complete tree"
     );
 }
 
@@ -687,7 +730,7 @@ fn admin_set_vitality_sets_points() {
             .get_component::<Player>(&8908)
             .unwrap()
             .vitality_points,
-        140_000,
+        crate::model::MAX_VITALITY_POINTS,
         "clamped to max"
     );
 }
@@ -758,32 +801,27 @@ fn setclass_drops_a_dye_the_new_class_cannot_wear() {
     use model::components::skills::HennaSlots;
     let (mut world, ..) = admin_world();
     world.data.hennas = crate::data::HennaData::load_from(crate::data::DIST_GAME);
+    world.data.categories = crate::data::CategoryData::load_from(crate::data::DIST_GAME);
     world.data.player_templates = dist::player_templates_owned();
     let _rx = ingame_player_access(&mut world, 1, 7140, 100);
 
-    // Find a dye this dist restricts, and a class that may not wear it. Driven
-    // off `list_for_class`: a dye that some class can wear and another cannot is
-    // exactly the case the removal exists for.
-    let (dye_id, forbidden_class) = (0..88)
-        .filter(|c| world.data.player_templates.get(*c).is_some())
-        .find_map(|allowed_class| {
-            let dye = world
-                .data
-                .hennas
-                .list_for_class(allowed_class)
-                .first()?
-                .dye_id;
-            let h = world.data.hennas.get(dye)?;
-            let bad = (0..88).find(|c| {
-                world.data.player_templates.get(*c).is_some() && !h.is_allowed_class(*c)
-            })?;
-            Some((dye, bad))
+    // Essence ships no class-restricted dye, so restrict one to 3rd-transfer
+    // classes (level 2) and move the base-class player to a 1st-transfer class.
+    let mut dye = world.data.hennas.get(181).expect("henna 181").clone();
+    dye.wear_classes = vec![2];
+    let dye_id = dye.dye_id;
+    world.data.hennas.insert_for_test(dye);
+    let forbidden_class = (0..300)
+        .find(|c| {
+            world.data.player_templates.get(*c).is_some()
+                && crate::game_loop::helpers::class_level(&world, *c) == 1
         })
-        .expect("some dye is class-restricted on this dist");
+        .expect("a 1st-transfer class");
 
     world
         .objects
-        .add_components(&7140, HennaSlots([Some(dye_id), None, None]));
+        .add_components(&7140, HennaSlots([Some(dye_id), None, None, None]));
+    set_target(&mut world, 1, 7140, Some(7140));
     on_packet(
         &mut world,
         1,
@@ -895,12 +933,12 @@ fn vitality_commands_report_the_outcome() {
             .collect::<Vec<_>>()
     };
 
-    // A number outside 0..=140000 still succeeds — say so, rather than leave
+    // A number outside 0..=3500000 still succeeds — say so, rather than leave
     // the GM reading the difference as a failure.
-    let texts = run(&mut world, "set_vitality 999999", &mut gm_rx);
+    let texts = run(&mut world, "set_vitality 9999999", &mut gm_rx);
     assert!(
         texts.iter().any(|t| t.contains("Vitality is enabled")
-            && t.contains("set to 140000")
+            && t.contains("set to 3500000")
             && t.contains("clamped")),
         "the clamp is reported as a success: {texts:?}"
     );
@@ -919,7 +957,7 @@ fn vitality_commands_report_the_outcome() {
     assert!(
         texts.iter().any(|t| t.contains("Vitality is enabled")
             && t.contains("set to 0")
-            && t.contains("was 140000")),
+            && t.contains("was 3500000")),
         "the before/after pair is reported: {texts:?}"
     );
 
@@ -934,37 +972,74 @@ fn vitality_commands_report_the_outcome() {
     );
 }
 
-/// The main menu's "Find" button is `admin_find_character $qbox`. An empty box
-/// with a player targeted searches for *them*, the same quick-box fallback
-/// `//list_spawns` uses; with nothing targeted it still answers with Java's
-/// usage line and the full character list.
+/// The main menu's "Find" button is `admin_find_character $qbox`. An empty
+/// box sends the command with its trailing space, and Java's
+/// `substring(21)` is then the empty string, which every name contains: the
+/// whole roster is listed.
 #[test]
-fn find_character_with_an_empty_quick_box_uses_the_target() {
+fn find_character_with_an_empty_quick_box_lists_everyone() {
     let (mut world, ..) = admin_world();
     world.data.root = crate::data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7310, 100);
     let _victim_rx = ingame_player_access(&mut world, 2, 7311, 0);
     set_target(&mut world, 1, 7310, Some(7311));
-    assert_eq!(current(&world, 7310), Some(7311), "target selected");
     drain(&mut gm_rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("find_character"),
-        ]
-        .concat(),
-    );
-
+    crate::game_loop::admin::use_admin_command(&mut world, 1, "admin_find_character ", false);
     let html = last_admin_html(&drain(&mut gm_rx)).expect("charfind page");
-    assert!(
-        html.contains("P7311"),
-        "the targeted player is the search result: {html}"
+    assert!(html.contains("P7311") && html.contains("P7310"), "{html}");
+    assert!(html.contains("Found 2 characters."), "two found: {html}");
+}
+
+/// `AdminExpSp`: `//add_exp_sp_to_character` reads its own suffix as the
+/// values, so it says the usage line before the page; the target hears what
+/// was added; two zeros say nothing.
+#[test]
+fn admin_exp_sp_quirks() {
+    use model::components::combat::TargetRef;
+    let (mut world, ..) = admin_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME);
+    let mut gm_rx = ingame_player_access(&mut world, 1, 7310, 100);
+    let mut user = ingame_player_access(&mut world, 2, 7311, 0);
+    drain(&mut gm_rx);
+    drain(&mut user);
+    let texts = |pkts: &[Vec<u8>]| -> Vec<String> {
+        pkts.iter().filter_map(|p| system_message_text(p)).collect()
+    };
+
+    on_packet(&mut world, 1, build_admin("add_exp_sp 10 0"));
+    let pkts = drain(&mut gm_rx);
+    assert_eq!(
+        pkts.iter()
+            .filter(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
+                && sm_id(p) == server_packets::sm_ids::INVALID_TARGET)
+            .count(),
+        2,
+        "once for the change, once for the page"
     );
-    assert!(
-        !html.contains("P7310"),
-        "and only them — not the whole roster: {html}"
+    assert_eq!(texts(&pkts), ["Usage: //add_exp_sp exp sp"]);
+
+    world.objects.add_components(&7310, TargetRef(Some(7311)));
+    on_packet(&mut world, 1, build_admin("add_exp_sp_to_character"));
+    let pkts = drain(&mut gm_rx);
+    assert_eq!(texts(&pkts), ["Usage: //add_exp_sp exp sp"]);
+    assert!(last_admin_html(&pkts).is_some_and(|h| h.contains("P7311")));
+
+    on_packet(&mut world, 1, build_admin("add_exp_sp 0 0"));
+    assert!(texts(&drain(&mut gm_rx)).is_empty());
+
+    on_packet(&mut world, 1, build_admin("add_exp_sp 100 5"));
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        ["Added 100 xp and 5 sp to P7311."]
+    );
+    assert!(texts(&drain(&mut user)).contains(&"Admin is adding you 100 xp and 5 sp.".to_string()));
+
+    on_packet(&mut world, 1, build_admin("remove_exp_sp 1 9999999999"));
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        ["Usage: //remove_exp_sp exp sp"],
+        "the removed SP is an int"
     );
 }

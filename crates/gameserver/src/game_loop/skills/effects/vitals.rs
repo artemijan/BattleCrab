@@ -53,10 +53,7 @@ pub(crate) fn recharge_level_penalty(target_level: i32, skill_magic_level: i32) 
 /// system message.
 ///
 /// Java clamps against `getMaxRecoverableMp()` (`MAX_RECOVERABLE_MP` over
-/// `maxMp`). Two skills declare `LimitMp` — Seal of Limit (1509) and Mass
-/// Restriction (11603) — but **neither is reachable**: 1509 appears on no
-/// skill tree, NPC or item, and 11603 is post-Interlude. So the stat is
-/// identity and the ceiling is plain `maxMp` here.
+/// `maxMp`, which `LimitMp` lowers).
 pub(crate) fn restore_mp(world: &mut World, caster_oid: i32, target_oid: i32, amount: f64) {
     use server_packets::{SmParam, sm_ids};
     // `effected.isDead() || effected.isDoor() || effected.isMpBlocked()`.
@@ -67,11 +64,21 @@ pub(crate) fn restore_mp(world: &mut World, caster_oid: i32, target_oid: i32, am
         return;
     }
     // "Prevents overheal and negative amount".
+    let max_mp = world
+        .objects
+        .get_component::<Vitals>(&target_oid)
+        .map_or(0.0, |v| f64::from(v.max_mp));
+    let ceiling = super::max_recoverable(
+        world,
+        target_oid,
+        crate::model::stats::Stat::MaxRecoverableMp,
+        max_mp,
+    );
     let restored = {
         let Some(v) = world.objects.get_component_mut::<Vitals>(&target_oid) else {
             return;
         };
-        let headroom = (v.max_mp as f64 - v.cur_mp).max(0.0);
+        let headroom = (ceiling - v.cur_mp).max(0.0);
         let restored = amount.min(headroom).max(0.0);
         if restored != 0.0 {
             v.cur_mp += restored;
@@ -217,15 +224,33 @@ pub(crate) fn mana_heal(
         .get_component::<Vitals>(&target_oid)
         .map(|v| v.max_mp as f64)
         .unwrap_or(0.0);
+    use crate::model::stats::Stat;
+    let potion = world.skill_item_potion;
     let amount = match kind {
-        // `ManaHealPercent`: a straight share of the pool. Java special-cases
-        // `power == 100` to the full pool, which is the same number the
-        // multiply gives — kept as one branch.
-        ManaHealKind::Percent => (max_mp * power) / 100.0,
-        // `ManaHeal`: flat power, then the recipient's `MANA_CHARGE`. Java
-        // skips that for a *static* skill; no skill in this family is static,
-        // so it always applies.
-        ManaHealKind::Flat => mana_charge_of(world, target_oid, power),
+        // `ManaHealPercent`: a straight share of the pool (Java special-cases
+        // `power == 100` to the full pool, the same number the multiply
+        // gives), plus `ADDITIONAL_POTION_MP` from a potion or elixir.
+        ManaHealKind::Percent => {
+            (max_mp * power) / 100.0
+                + super::potion_bonus(world, target_oid, Stat::AdditionalPotionMp, potion)
+        }
+        // `ManaHeal`: from a potion or elixir, `× (ADDITIONAL_POTION_MP_PER /
+        // 100 + 1)` then `+ ADDITIONAL_POTION_MP`; then, unless the skill is
+        // static, the recipient's `MANA_CHARGE`.
+        ManaHealKind::Flat => {
+            let mut amount = power;
+            if potion {
+                amount *= super::potion_bonus(world, target_oid, Stat::AdditionalPotionMpPer, true)
+                    / 100.0
+                    + 1.0;
+                amount += super::potion_bonus(world, target_oid, Stat::AdditionalPotionMp, true);
+            }
+            if skill.is_static() {
+                amount
+            } else {
+                mana_charge_of(world, target_oid, amount)
+            }
+        }
         // `ManaHealByLevel`: `MANA_CHARGE` first, *then* the level-gap
         // penalty.
         ManaHealKind::ByLevel => {
@@ -237,7 +262,10 @@ pub(crate) fn mana_heal(
     restore_mp(world, caster_oid, target_oid, amount);
 }
 
-/// Java's `Mp` handler: `amount`, flat or as a share of max MP.
+/// Java's `Mp` handler: `int basicAmount = _amount` (plus, from a potion or
+/// elixir, `ADDITIONAL_POTION_MP` — an int compound assignment, so the sum
+/// truncates), flat or as `(getMaxMp() * basicAmount) / 100` in int
+/// arithmetic.
 pub(crate) fn mp_restore(
     world: &mut World,
     caster_oid: i32,
@@ -248,13 +276,19 @@ pub(crate) fn mp_restore(
     let max_mp = world
         .objects
         .get_component::<Vitals>(&target_oid)
-        .map(|v| v.max_mp as f64)
-        .unwrap_or(0.0);
-    let amount = if percent {
-        (max_mp * amount) / 100.0
+        .map_or(0, |v| v.max_mp);
+    let basic_amount = (amount as i32 as f64
+        + super::potion_bonus(
+            world,
+            target_oid,
+            crate::model::stats::Stat::AdditionalPotionMp,
+            world.skill_item_potion,
+        )) as i32;
+    let amount = f64::from(if percent {
+        max_mp * basic_amount / 100
     } else {
-        amount
-    };
+        basic_amount
+    });
     restore_mp(world, caster_oid, target_oid, amount);
 }
 
@@ -322,11 +356,21 @@ pub(crate) fn cp(world: &mut World, target_oid: i32, amount: f64, percent: bool)
     else {
         return; // NPCs have no CP pool
     };
-    let basic = if percent {
-        pv.max_cp as f64 * amount / 100.0
+    // `int basicAmount = _amount`, plus `ADDITIONAL_POTION_CP` from a potion
+    // or elixir (an int compound assignment, so the sum truncates); `PER` is
+    // `(getMaxCp() * basicAmount) / 100` in int arithmetic.
+    let basic_amount = (amount as i32 as f64
+        + super::potion_bonus(
+            world,
+            target_oid,
+            crate::model::stats::Stat::AdditionalPotionCp,
+            world.skill_item_potion,
+        )) as i32;
+    let basic = f64::from(if percent {
+        pv.max_cp * basic_amount / 100
     } else {
-        amount
-    };
+        basic_amount
+    });
     let ceiling = super::max_recoverable(
         world,
         target_oid,
@@ -348,4 +392,61 @@ pub(crate) fn cp(world: &mut World, target_oid: i32, amount: f64, percent: bool)
         }
         broadcast_vitals(world, target_oid);
     }
+}
+
+/// `ModifyVital.instant` — set or shift the effected's CP/HP/MP outright,
+/// never through the heal pipeline (no `HEAL_EFFECT`, no recoverable cap, no
+/// system message). `calcSuccess` refuses a raid or a raid minion, and a dead
+/// target is left alone.
+///
+/// Java quirks kept:
+/// - `PER` adds `max × (value / 100)` with `value` an `int`, so only whole
+///   hundreds move anything — `hp=50` is `+0`;
+/// - `SET` treats any negative value (the parse default) as "leave it";
+/// - the writes go through `setCurrentCp/Hp/Mp`, which clamp to the max and
+///   floor at zero but never kill.
+///
+/// The `DUELIST_FURY` guard is unreachable on this dist: no effect raises
+/// that flag.
+pub(crate) fn modify_vital(
+    world: &mut World,
+    target_oid: i32,
+    mode: crate::model::skill::effects::VitalModify,
+    hp: i32,
+    mp: i32,
+    cp: i32,
+) {
+    use crate::model::components::stats::PlayerVitals;
+    use crate::model::skill::effects::VitalModify;
+    if crate::game_loop::npc::is_raid_npc(world, target_oid)
+        || crate::game_loop::npc::minions::is_raid_minion(world, target_oid)
+        || helpers::is_dead(world, target_oid)
+    {
+        return;
+    }
+    let next = |cur: f64, max: i32, value: i32| -> Option<f64> {
+        let v = match mode {
+            VitalModify::Diff => cur + f64::from(value),
+            VitalModify::Set if value >= 0 => f64::from(value),
+            VitalModify::Set => return None,
+            VitalModify::Per => cur + f64::from(max) * f64::from(value / 100),
+        };
+        Some(v.clamp(0.0, f64::from(max)))
+    };
+    if let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&target_oid)
+        && let Some(v) = next(pv.cur_cp, pv.max_cp, cp)
+    {
+        pv.cur_cp = v;
+    }
+    if let Some(vitals) = world.objects.get_component_mut::<Vitals>(&target_oid) {
+        if let Some(v) = next(vitals.cur_hp, vitals.max_hp, hp) {
+            vitals.cur_hp = v;
+        }
+        if let Some(v) = next(vitals.cur_mp, vitals.max_mp, mp) {
+            vitals.cur_mp = v;
+        }
+    }
+    crate::game_loop::stats::passive_skills::refresh_on_hp_change(world, target_oid);
+    crate::game_loop::skills::instant::broadcast_hp_bar(world, target_oid);
+    broadcast_vitals(world, target_oid);
 }

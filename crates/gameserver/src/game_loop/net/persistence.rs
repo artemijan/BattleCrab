@@ -5,6 +5,43 @@ use crate::db;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::world::World;
 use tracing::info;
+/// `Player.load` + `spawnMe` + `restoreEffects` for a character brought back
+/// at boot with no client (an offline shop or player): the same bundle
+/// character select builds, `prepare` run on it before the spawn, and the
+/// post-spawn wiring enter-world does minus everything that talks to a
+/// client. The stat pumps must run or the player stands with raw base stats.
+/// Java's `PlayerAutoSaveTaskManager` sweeps `World.getPlayers()`, so the
+/// player joins the autosave rotation.
+pub(crate) fn spawn_stored(
+    world: &mut World,
+    char: &db::CharData,
+    prepare: impl FnOnce(&mut crate::model::PlayerData),
+) {
+    let object_id = char.object_id;
+    let mut bundle = crate::model::Player::from_char(&world.data, char);
+    bundle.player.lang =
+        crate::game_loop::social::lang::resolve(&world.cfg.multilingual, char.language.as_deref())
+            .0;
+    bundle.restore_reuses(char, world.tick, commons::util::now_millis());
+    crate::game_loop::items::item_reuse::restore(
+        &world.data,
+        &mut bundle,
+        &char.item_reuses,
+        world.tick,
+        commons::util::now_millis(),
+    );
+    bundle.restore_buffs(char);
+    prepare(&mut bundle);
+    let pending_buffs = std::mem::take(&mut bundle.pending_buffs);
+    bundle.spawn_into(world);
+    crate::game_loop::stats::weight::refresh_weight_penalty(world, object_id);
+    crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, object_id);
+    crate::game_loop::skills::effects::restore_persisted_buffs(world, object_id, &pending_buffs);
+    crate::game_loop::space::zones::revalidate_zone(world, object_id, true);
+    let due = world.tick + world.cfg.character.character_data_store_interval_ticks;
+    world.player_autosave_due.insert(object_id, due);
+}
+
 /// Take the player out of the world and persist them — Java
 /// `Disconnection.storeMe().deleteMe()`. Shared by restart, logout, and
 /// unexpected disconnects. Scheduled tasks holding the dead object id no-op.
@@ -14,6 +51,9 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     // with it off, Java moves them to the instance's exit location instead so
     // they do not wake up inside a world that no longer exists.
     crate::game_loop::space::instances::on_player_logout(world, player_object_id);
+    // `Player.deleteMe`: `removeFromZones`, then the timer-holder loop.
+    crate::game_loop::space::zones::leave_script_zones(world, player_object_id);
+    crate::game_loop::quests::timers::stop_timer_holders(world, player_object_id);
     // deleteMe → leaveParty (DISCONNECTED semantics: leadership transfers)
     // + pending party/friend request cleanup on both sides.
     crate::game_loop::party::on_player_leave_world(world, player_object_id);
@@ -24,11 +64,20 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     // instances, so their chat links stop resolving (Java: the objects leave
     // the world with them).
     crate::game_loop::social::chat::on_player_leave_world(world, player_object_id);
+    // `World.removeObject`: out of the faction's player map.
+    crate::game_loop::character::faction::on_leave_world(world, player_object_id);
+    // The wedding fields go with the `Player`.
+    crate::game_loop::character::wedding::on_leave_world(world, player_object_id);
+    // The Transmog script's logout listener.
+    crate::game_loop::character::transmog::on_leave_world(world, player_object_id);
     // A servitor does not outlive its owner's session. Java stores it in
     // `CharSummonTable` for `RestoreServitorOnReconnect`; persistence is a
     // later slice, so for now it simply goes away with them — which is at
     // least better than leaking an ownerless NPC into the world.
     crate::game_loop::servitor::on_owner_leave_world(world, player_object_id);
+    // `Player.deleteMe`: `removeDisconnectedCompetitor` for a registered
+    // noble or one a game names.
+    crate::game_loop::olympiad::matches::remove_disconnected_competitor(world, player_object_id);
     // Cubics do not outlive their owner; nothing persists them.
     crate::game_loop::skills::cubic::on_owner_leave_world(world, player_object_id);
     // deleteMe → clan.broadcastToOnlineMembers(PledgeShowMemberListUpdate offline).
@@ -36,6 +85,8 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
         let clan_id = clan_of_or_zero(world, player_object_id);
         crate::game_loop::clans::on_leave_world(world, player_object_id, clan_id);
     }
+    // `Player.deleteMe`'s "Remove combat flag".
+    crate::game_loop::siege::combat_flag::on_leave_or_enter(world, player_object_id, false);
     // deleteMe → World.removeVisibleObject: DeleteObject to everyone watching.
     crate::game_loop::space::visibility::on_leave_world(world, player_object_id);
     // `.apon` does not survive a logout — Java's task manager holds `Player`
@@ -45,6 +96,9 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     // A buff shop dies with its seller — the flag also gates `canOpenPrivateStore`,
     // so a stale one would follow the character into their next session.
     crate::game_loop::commerce::sell_buffs::clear(world, player_object_id);
+    // `Player.deleteMe`: the class point pool goes into the variables the
+    // logout flush below writes.
+    crate::game_loop::character::class_points::on_leave_world(world, player_object_id);
     // Stop tracking the player for the periodic autosave; the logout flush below
     // is the final save.
     world.player_autosave_due.remove(&player_object_id);
@@ -58,6 +112,23 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     // dropped by hand or the weapon's 60 s beat never re-arms again. Runs
     // before the despawn below — it reads the inventory.
     crate::game_loop::items::item_mana::on_player_leave_world(world, player_object_id);
+    // `CharSummonTable.storeGuardians`, before the variables are stored.
+    crate::game_loop::skills::guardian::store_guardians(world, player_object_id);
+    // `Player.deleteMe`: the relics and the relic collections, which no
+    // autosave stores.
+    crate::game_loop::character::relics::store(world, player_object_id);
+    crate::game_loop::character::pk_penalty::on_logout(world, player_object_id);
+    crate::game_loop::mail::remember_char_info(world, player_object_id);
+    crate::game_loop::social::surveillance::on_logout(world, player_object_id);
+    // `UniqueGachaManager`'s logout listener: the gacha warehouse.
+    crate::game_loop::events::unique_gacha::on_logout(world, player_object_id);
+    // `GoldenWheel`'s logout listener: the payback progress leaves memory.
+    crate::game_loop::events::golden_wheel::on_logout(world, player_object_id);
+    // `BlackCoupon`'s logout listener: the owner's records written and
+    // dropped.
+    crate::game_loop::events::black_coupon::on_logout(world, player_object_id);
+    crate::game_loop::events::cross_event::on_logout(world, player_object_id);
+    crate::game_loop::events::secret_shop::on_logout(world, player_object_id);
     // Gather everything persistence needs before despawn — components drop
     // with the entity (PLAN_ECS_STAGE2 §7 risk 3).
     if let Some(save) = build_save_data(world, player_object_id) {
@@ -65,11 +136,45 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
         // still there to locate it — and only on the branch that actually
         // despawns, so a player left in the world keeps receiving broadcasts.
         world.unindex_player(player_object_id);
+        // `getExp()`: the active class's.
+        let exp = world
+            .objects
+            .get_component::<crate::model::Player>(&player_object_id)
+            .map_or(0, |p| p.exp);
         world.objects.despawn(&player_object_id);
         let _ = world.db.send(db::DbCommand::StorePlayer {
             save: Box::new(save),
         });
+        // `Player.store`'s `_rankingHistory.store()`.
+        crate::game_loop::upkeep::ranking::store_history(
+            world,
+            player_object_id,
+            exp,
+            commons::util::now_millis(),
+        );
     }
+}
+
+/// Java `Player._lastLoc`: the spot an olympiad fighter or an observer goes
+/// back to.
+fn last_location(world: &World, object_id: i32) -> Option<(i32, i32, i32)> {
+    use crate::model::components::player::{Observing, OlympiadFighter, OlympiadObserver};
+    world
+        .objects
+        .get_component::<OlympiadFighter>(&object_id)
+        .and_then(|f| f.last_loc)
+        .or_else(|| {
+            world
+                .objects
+                .get_component::<OlympiadObserver>(&object_id)
+                .map(|o| o.return_pos)
+        })
+        .or_else(|| {
+            world
+                .objects
+                .get_component::<Observing>(&object_id)
+                .map(|o| o.return_pos)
+        })
 }
 
 /// Gather a player's full persistable state into a [`db::PlayerSaveData`] for a
@@ -94,7 +199,12 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
     let pos = world.objects.get_component::<Position>(&object_id)?;
     let vitals = world.objects.get_component::<Vitals>(&object_id)?;
     let pvitals = world.objects.get_component::<PlayerVitals>(&object_id)?;
-    let base = db::PlayerSnapshot::of(p, pos, vitals, pvitals);
+    let mut base = db::PlayerSnapshot::of(p, pos, vitals, pvitals);
+    // `storeCharBase`: `_lastLoc` when set, else where the player stands.
+    // Java's one field is set by an olympiad port and by both observer modes.
+    if let Some((x, y, z)) = last_location(world, object_id) {
+        (base.x, base.y, base.z) = (x, y, z);
+    }
 
     // The whole persisted item set = inventory + warehouse + freight (the save
     // deletes any `items` row not present, so every container must be included).
@@ -114,6 +224,12 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         .get_component::<crate::model::inventory::Freight>(&object_id)
     {
         items.extend(fr.to_rows());
+    }
+    if let Some(pen) = world
+        .objects
+        .get_component::<crate::model::inventory::PenaltyItems>(&object_id)
+    {
+        items.extend(pen.to_rows());
     }
     // Pet-held items persist against the player (Java `PetInventory.getOwnerId`
     // returns the *owner's* id), so they join the same reconciled set.
@@ -140,6 +256,8 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
                 .filter(|(id, _)| {
                     !world.data.transforms.is_transform_skill(**id)
                         && !world.data.armor_sets.is_armor_set_skill(**id)
+                        && !world.data.hennas.is_henna_skill(**id)
+                        && !world.data.henna_potential.is_potential_skill(**id)
                 })
                 // The GM convenience kits are the same shape: granted at
                 // enter-world with Java's `addSkill(skill, false)`, so they
@@ -154,7 +272,22 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
                 // `nobless` column in `from_char` — so a row here would
                 // outlive the status that justified it.
                 .filter(|(id, _)| !world.data.skill_trees.is_hero_or_noble_skill(**id))
-                .map(|(id, lvl)| (*id, *lvl, skill_enchants.get(id).copied().unwrap_or(0)))
+                // `FreeMounts.ini`'s skills are `addSkill(skill, false)` too.
+                .filter(|(id, _)| {
+                    use crate::game_loop::combat::death::progression as prog;
+                    !((**id == prog::FREE_STRIDER_SKILL && world.cfg.free_mounts.strider)
+                        || (**id == prog::FREE_WYVERN_SKILL && world.cfg.free_mounts.wyvern))
+                })
+                // A `ReplaceSkillBySkill` replacement is session-only: Java
+                // adds it with `store = false` and never deletes the
+                // original's row, so the row stays the original's.
+                .map(|(id, lvl)| {
+                    (
+                        crate::game_loop::skills::replace::original_skill(world, object_id, *id),
+                        *lvl,
+                        skill_enchants.get(id).copied().unwrap_or(0),
+                    )
+                })
                 .collect()
         })
         .unwrap_or_default();
@@ -179,6 +312,12 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         world
             .objects
             .get_component::<crate::model::components::skills::Reuses>(&object_id),
+    );
+    let item_reuses = crate::game_loop::items::item_reuse::rows_to_save(
+        world,
+        world
+            .objects
+            .get_component::<crate::model::components::skills::ItemReuses>(&object_id),
     );
     let skill_buffs = buffs_to_save(
         world,
@@ -224,6 +363,33 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         .map(|p| p.0.values().cloned().collect())
         .unwrap_or_default();
 
+    let daily_missions = world
+        .objects
+        .get_component::<crate::model::components::player::DailyMissions>(&object_id)
+        .map(|m| m.0.values().copied().collect())
+        .unwrap_or_default();
+
+    let purge = world
+        .objects
+        .get_component::<crate::model::components::player::PurgePoints>(&object_id)
+        .map(crate::game_loop::character::subjugation::rows_of)
+        .unwrap_or_default();
+
+    let (challenge_points, challenge_recharges) = world
+        .objects
+        .get_component::<crate::model::components::player::ChallengePoints>(&object_id)
+        .map(crate::game_loop::items::enchant::challenge_rows)
+        .unwrap_or_default();
+    let henna_potens = world
+        .objects
+        .get_component::<crate::model::components::skills::HennaPotentials>(&object_id)
+        .map(|p| p.rows())
+        .unwrap_or_default();
+    let spirits = world
+        .objects
+        .get_component::<crate::model::components::player::ElementalSpirits>(&object_id)
+        .and_then(|s| s.rows());
+
     // `PlayerVariables.storeMe` — the whole map, flushed with the character.
     let variables = world
         .objects
@@ -253,6 +419,8 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         book.retain(|&(id, _, _)| {
             !world.data.transforms.is_transform_skill(id)
                 && !world.data.armor_sets.is_armor_set_skill(id)
+                && !world.data.hennas.is_henna_skill(id)
+                && !world.data.henna_potential.is_potential_skill(id)
         });
     }
     // The banked maps are a **login-time** snapshot, refreshed only when a
@@ -286,6 +454,20 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         base,
         pets,
         summons,
+        daily_missions,
+        purge,
+        challenge_points,
+        challenge_recharges,
+        henna_potens,
+        spirits,
+        aden_lab: crate::game_loop::character::aden_lab::rows(world, object_id),
+        random_craft: world
+            .objects
+            .get_component::<crate::model::components::player::RandomCraft>(&object_id)
+            .map(crate::game_loop::character::random_craft::row)
+            .unwrap_or_else(|| crate::game_loop::character::random_craft::row(&Default::default())),
+        achievement_box: crate::game_loop::character::achievement_box::row(world, object_id),
+        hunt_pass: crate::game_loop::character::hunt_pass::row(world, object_id),
         items,
         skills,
         skills_by_index,
@@ -299,11 +481,12 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         macros,
         quests,
         skill_reuses,
+        item_reuses,
         skill_buffs,
     })
 }
 
-/// Worn henna dyes → `character_hennas` rows as `(slot 1-3, dye_id)`.
+/// Worn henna dyes → `character_hennas` rows as `(slot 1-4, dye_id)`.
 pub(super) fn henna_rows(henna: &crate::model::components::skills::HennaSlots) -> Vec<(i32, i32)> {
     henna
         .0
@@ -350,32 +533,31 @@ pub(super) fn reuses_to_save(
 /// value straight to `applyEffects` as a custom `abnormalTime`), unlike a
 /// cooldown, which keeps decaying. Java's skip list is reproduced here:
 ///
-/// * dances/songs, unless `AltStoreDances` — not kept in retail;
-/// * toggles (Java `isToggle() && !isNecessaryToggle()`) — modelled here as
-///   buffs with no expiry, which is also what a 0-`abnormalTime` skill looks
-///   like; neither should come back on its own after a relog. Java *does*
-///   save a necessary toggle; this drops it with the rest, since a no-expiry
-///   row has no remaining time to store. The ten carriers (the Borna and
-///   elemental/Holy/Dark Stances) are all off-chronicle and unobtainable;
+/// * `deleteAbnormalOnLeave` skills;
 /// * `LIFE_FORCE_OTHERS` — Java refuses to persist heal-over-time herbs;
+/// * toggles, unless `AltStoreToggles` or the toggle is a necessary one;
+/// * dances/songs, unless `AltStoreDances` — not kept in retail;
 /// * one row per skill id, first occurrence wins (Java dedupes on
 ///   `getReuseHashCode()`).
 ///
-/// Passive stand-in entries (the grade-penalty pumps) are skipped too: they
-/// carry no real buff, and enter-world re-derives them via
-/// `refresh_expertise_penalty` — persisting them would double-apply the pump.
+/// Kept from Java: the time stored is `BuffInfo.getTime()`, the abnormal time
+/// less the seconds elapsed, with no floor. A toggle or other no-expiry buff
+/// (Java's `-1`/`0` abnormal time) stores a non-positive value, and so does a
+/// timed buff in its last second; the restore treats any non-positive time as
+/// "use the skill's own", so the toggle comes back on and the dying buff comes
+/// back whole. (`isMentoring` is the other Java skip; no skill on this dist
+/// sets it.)
 ///
-/// Java also skips `isDeleteAbnormalOnLeave()` skills. Not ported, and not a
-/// gap: the whole datapack declares `<deleteAbnormalOnLeave>` on eight skills —
-/// 8244, 6035/6036 (the TvT team transforms), 23019/23022 and 23387–23389 —
-/// every one of them off-chronicle or event-only, and none reachable as a buff
-/// a player could still be holding at logout. Parse the flag here if a
-/// reachable carrier ever appears.
+/// Passive stand-in entries (the penalty and option pumps) are skipped too:
+/// they carry no real buff, and enter-world re-derives them — persisting them
+/// would double-apply the pump.
+///
 fn buffs_to_save(
     world: &World,
     buffs: Option<&crate::model::components::skills::Buffs>,
 ) -> Vec<db::SkillBuffRow> {
     use crate::model::skill::BuffSlot;
+    use crate::model::skill::target::OperateType;
     let Some(buffs) = buffs.filter(|_| world.cfg.character.store_skill_cooltime) else {
         return Vec::new();
     };
@@ -385,17 +567,26 @@ fn buffs_to_save(
         .0
         .iter()
         .filter(|b| !b.passive)
-        .filter(|b| b.slot != BuffSlot::Dance || world.cfg.character.alt_store_dances)
+        .filter(|b| {
+            let Some(skill) = world.data.skill_data.get(b.skill_id, b.skill_level) else {
+                return true;
+            };
+            !skill.delete_abnormal_on_leave
+                && (world.cfg.character.alt_store_toggles
+                    || skill.operate_type != OperateType::Toggle
+                    || skill.necessary_toggle)
+        })
         .filter(|b| b.abnormal_type != "LIFE_FORCE_OTHERS")
+        .filter(|b| b.slot != BuffSlot::Dance || world.cfg.character.alt_store_dances)
         .filter_map(|b| {
-            // `u64::MAX` is the no-expiry sentinel (toggle / 0-`abnormalTime`);
-            // `saturating_sub` keeps it enormous, and the `> 0` seconds check
-            // below can't reject it, so screen it out explicitly.
-            if b.expires_at_tick == u64::MAX {
-                return None;
-            }
-            let remaining_time_secs = (b.expires_at_tick.saturating_sub(now_tick) / 10) as i32;
-            if remaining_time_secs <= 0 || !seen.insert(b.skill_id) {
+            // `u64::MAX` is the no-expiry sentinel (toggle / 0-`abnormalTime`):
+            // Java's `getTime()` is negative there.
+            let remaining_time_secs = if b.expires_at_tick == u64::MAX {
+                -1
+            } else {
+                (b.expires_at_tick.saturating_sub(now_tick) / 10) as i32
+            };
+            if !seen.insert(b.skill_id) {
                 return None;
             }
             Some(db::SkillBuffRow {
@@ -414,11 +605,26 @@ pub(crate) fn store_player_now(world: &mut World, player_object_id: i32) {
     // autosave persists the row as it was at summon time and discards
     // everything the pet did this session.
     crate::game_loop::servitor::sync_pet_row(world, player_object_id);
+    // `CharSummonTable.storeGuardians`, before the variables are stored.
+    crate::game_loop::skills::guardian::store_guardians(world, player_object_id);
     if let Some(save) = build_save_data(world, player_object_id) {
+        // `getExp()`: the active class's.
+        let exp = world
+            .objects
+            .get_component::<crate::model::Player>(&player_object_id)
+            .map_or(0, |p| p.exp);
         let _ = world.db.send(db::DbCommand::StorePlayer {
             save: Box::new(save),
         });
+        // `Player.store`'s `_rankingHistory.store()`.
+        crate::game_loop::upkeep::ranking::store_history(
+            world,
+            player_object_id,
+            exp,
+            commons::util::now_millis(),
+        );
     }
+    crate::game_loop::character::subjugation::after_store(world, player_object_id);
 }
 
 /// Server-shutdown save-all (Java `Shutdown` → `GameServer` disconnect-all →
@@ -436,7 +642,16 @@ pub(crate) fn save_all_players(world: &mut World) {
         .for_each_mut::<&crate::model::Player>(|p| ids.push(p.object_id));
     let count = ids.len();
     for oid in ids {
+        // `Disconnection.of(player).storeAndDeleteWith(ServerClose)`.
+        if let Some(cid) = crate::game_loop::helpers::client_for_player(world, oid)
+            && let Some(session) = world.clients.get(&cid)
+        {
+            session.send(crate::network::server_packets::server_close());
+        }
         store_player_now(world, oid);
+        // The shutdown's `deleteMe`.
+        crate::game_loop::character::relics::store(world, oid);
+        crate::game_loop::events::unique_gacha::on_logout(world, oid);
     }
     if count > 0 {
         info!("GameLoop: saved {count} online player(s) on shutdown.");

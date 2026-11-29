@@ -275,7 +275,7 @@ async fn start_game(
         db_url,
         1,
         7,
-        false,
+        db::IdManagerBoot::dist(false),
         db::GroundItemBootConfig {
             save_dropped_item: false,
             clear_dropped_item_table: false,
@@ -337,7 +337,7 @@ async fn start_game(
         packet_encryption: true,
         protocol_list: vec![110],
         server_id: 1,
-        is_classic: true,
+        server_type: 4,
         // The shipped `Security.ini` defaults, so the transport limits are
         // exercised by the end-to-end tests rather than bypassed by them.
         security: gameserver::config::SecurityConfig::default(),
@@ -383,6 +383,18 @@ impl GameClient {
         self.crypt.decrypt(&mut d);
         d
     }
+    /// Reads until `want` accepts a packet. The enter-world tail (a second
+    /// `UserInfo`, announcements, timers) can still be on the wire when a
+    /// request is answered.
+    async fn recv_until(&mut self, want: impl Fn(&[u8]) -> bool) -> Vec<u8> {
+        for _ in 0..400 {
+            let pkt = self.recv().await;
+            if want(&pkt) {
+                return pkt;
+            }
+        }
+        panic!("the awaited packet never arrived");
+    }
     /// Like `recv`, but skips unsolicited packets a live world can push at any
     /// time, so a reply-then-assert exchange isn't derailed by background world
     /// activity that happens to land on the wire first:
@@ -401,11 +413,16 @@ impl GameClient {
         // This is the most likely cause of the intermittent failures this test
         // showed before minions existed; adding escorts near the spawn made it
         // near-deterministic rather than introducing it.
-        const SKIP: &[u8] = &[0x18, 0x0C, 0x08, 0x2F, 0x47, 0x27];
+        // 0x4A CreatureSay: the enter-world tail (announcements) and NPC chat
+        // bubbles near the spawn.
+        const SKIP: &[u8] = &[0x18, 0x0C, 0x08, 0x2F, 0x47, 0x27, 0x4A];
         loop {
             let pkt = self.recv().await;
-            let compass =
-                pkt[0] == 0xFE && pkt.len() >= 3 && u16::from_le_bytes([pkt[1], pkt[2]]) == 0x33;
+            // FE:0x33 compass zone code; FE:0x336 `ExDualInventoryInfo`, which
+            // the enter-world tail can leave on the wire.
+            let compass = pkt[0] == 0xFE
+                && pkt.len() >= 3
+                && matches!(u16::from_le_bytes([pkt[1], pkt[2]]), 0x33 | 0x336);
             if !SKIP.contains(&pkt[0]) && !compass {
                 return pkt;
             }
@@ -415,8 +432,8 @@ impl GameClient {
 
 /// Walk the UserInfo mask blocks to MAX_HPCPMP and return (maxHp, maxMp).
 fn parse_userinfo_hpmp(ui: &[u8]) -> (i32, i32) {
-    // opcode(1) + objectId(4) + initSize(4) + maskCount(2) + mask(3) = 14.
-    let mut pos = 14;
+    // opcode(1) + objectId(4) + initSize(4) + maskCount(2) + mask(4) = 15.
+    let mut pos = 15;
     pos += 4; // RELATION block: a bare int, no length prefix.
     let block_len = |b: &[u8], p: usize| u16::from_le_bytes([b[p], b[p + 1]]) as usize;
     pos += block_len(ui, pos); // BASIC_INFO
@@ -428,11 +445,10 @@ fn parse_userinfo_hpmp(ui: &[u8]) -> (i32, i32) {
 }
 
 /// Walk the UserInfo mask blocks to the STATS block and return
-/// `(p_atk, p_def, m_atk_spd)`. STATS layout: len(2) + i16(20 no-weapon) + 13
-/// i32s (p_atk[0], p_atk_spd[1], p_def[2], …, m_atk_spd[7], …).
+/// `(p_atk, p_def, m_atk_spd)`.
 fn parse_userinfo_stats(ui: &[u8]) -> (i32, i32, i32) {
     let block_len = |b: &[u8], p: usize| u16::from_le_bytes([b[p], b[p + 1]]) as usize;
-    let mut pos = 14;
+    let mut pos = 15;
     pos += 4; // RELATION
     pos += block_len(ui, pos); // BASIC_INFO
     pos += block_len(ui, pos); // BASE_STATS
@@ -441,15 +457,126 @@ fn parse_userinfo_stats(ui: &[u8]) -> (i32, i32, i32) {
     pos += block_len(ui, pos); // ENCHANTLEVEL
     pos += block_len(ui, pos); // APPEARANCE
     pos += block_len(ui, pos); // STATUS
-    let field =
-        |i: usize| i32::from_le_bytes(ui[pos + 4 + i * 4..pos + 8 + i * 4].try_into().unwrap());
-    (field(0), field(2), field(7)) // p_atk, p_def, m_atk_spd
+    // Essence STATS: len(2) + i16(20/40) + i64 p_atk, then i32 p_atk_spd,
+    // p_def, evasion, accuracy, crit, then i64 m_atk and i32 m_atk_spd.
+    let at = |off: usize| &ui[pos + off..];
+    let p_atk = i64::from_le_bytes(at(4)[..8].try_into().unwrap()) as i32;
+    let p_def = i32::from_le_bytes(at(16)[..4].try_into().unwrap());
+    let m_atk_spd = i32::from_le_bytes(at(40)[..4].try_into().unwrap());
+    (p_atk, p_def, m_atk_spd)
 }
 
 fn u16str(s: &str) -> Vec<u8> {
     let mut v: Vec<u8> = s.encode_utf16().flat_map(|c| c.to_le_bytes()).collect();
     v.extend_from_slice(&[0, 0]);
     v
+}
+
+/// Log `account` in and authenticate on the game server; returns the client
+/// after `LOGIN_SUCCESS`, with `CharSelectionInfo` still unread.
+async fn enter_lobby(
+    login_addr: std::net::SocketAddr,
+    game_addr: std::net::SocketAddr,
+    account: &str,
+) -> GameClient {
+    let (lo1, lo2, po1, po2) = do_login(login_addr, account, "pw").await;
+    let mut g = GameClient::connect(game_addr).await;
+    let mut w = PacketWriter::new();
+    w.write_u8(0x2B); // AuthLogin
+    w.write_bytes(&u16str(account));
+    w.write_i32(po2);
+    w.write_i32(po1);
+    w.write_i32(lo1);
+    w.write_i32(lo2);
+    g.send(&w.into_bytes()).await;
+    assert_eq!(g.recv().await[0], 0x0A, "LOGIN_SUCCESS");
+    g
+}
+
+/// The E3 gate: a level-1 character of every Essence root class (the 22
+/// creatable bases, all eight races) is created, persists, and enters the
+/// world, and its UserInfo carries the race and class, and LUC/CHA as 0.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn every_starting_class_creates_and_enters_the_world() {
+    let test_db = migrated_db("e2e_classes").await;
+    std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../dist/game")).unwrap();
+    let (login_addr, gs_addr) = start_login().await;
+    let game_addr = start_game(gs_addr, test_db.url.clone(), {
+        let mut cfg = gameserver::config::CombatConfig::default();
+        cfg.character.disable_tutorial = true;
+        cfg
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(600)).await;
+
+    for (n, class_id) in gameserver::model::class_names::root_classes().enumerate() {
+        let race = gameserver::model::class_names::race(class_id)
+            .unwrap()
+            .ordinal();
+        // The female Assassin, the Blood Rose and the Element Weaver are
+        // female-only; every other family takes a male.
+        let female = matches!(class_id, 225 | 236 | 251);
+        let account = format!("cls{}x{n}", std::process::id() % 10000);
+        let name = format!("C{}x{n}", std::process::id() % 10000);
+
+        let mut g = enter_lobby(login_addr, game_addr, &account).await;
+        assert_eq!(g.recv().await[0], 0x09, "CharSelectionInfo");
+        let mut w = PacketWriter::new();
+        w.write_u8(0x0C); // CharacterCreate
+        w.write_bytes(&u16str(&name));
+        w.write_i32(race);
+        w.write_i32(i32::from(female));
+        w.write_i32(class_id);
+        for _ in 0..9 {
+            w.write_i32(0); // six stats, hair style, hair colour, face
+        }
+        g.send(&w.into_bytes()).await;
+        let created = g.recv().await;
+        assert_eq!(created[0], 0x0F, "class {class_id}: CharCreateOk");
+        drop(g);
+        tokio::time::sleep(Duration::from_millis(300)).await;
+
+        let mut g = enter_lobby(login_addr, game_addr, &account).await;
+        let sel = g.recv().await;
+        assert_eq!(sel[0], 0x09, "CharSelectionInfo on relogin");
+        assert_eq!(i32::from_le_bytes(sel[1..5].try_into().unwrap()), 1);
+        let mut w = PacketWriter::new();
+        w.write_u8(0x12); // CharacterSelect
+        w.write_i32(0);
+        w.write_i16(0);
+        w.write_i32(0);
+        w.write_i32(0);
+        w.write_i32(0);
+        g.send(&w.into_bytes()).await;
+        assert_eq!(g.recv().await[0], 0x0B, "class {class_id}: CharSelected");
+        g.send(&[0xD0, 0x21, 0x00]).await;
+        assert_eq!(g.recv().await[0], 0xFE, "ExUISetting");
+        g.send(&[0x11]).await; // EnterWorld
+        let ui = g.recv().await;
+        assert_eq!(ui[0], 0x32, "class {class_id}: UserInfo");
+
+        // The 4-byte mask, RELATION (4), then BASIC_INFO: len, name, gm, race,
+        // sex, root class, class, level, class again; then BASE_STATS: len and
+        // eight shorts, LUC/CHA last (0).
+        let short = |p: usize| i16::from_le_bytes([ui[p], ui[p + 1]]);
+        let basic = 19;
+        let name_units = short(basic + 2) as usize;
+        let p = basic + 4 + name_units * 2;
+        assert_eq!(i32::from(ui[p + 1]), race, "class {class_id}: race");
+        assert_eq!(ui[p + 2] != 0, female, "class {class_id}: sex");
+        let class = |o: usize| i32::from_le_bytes(ui[p + o..p + o + 4].try_into().unwrap());
+        assert_eq!((class(3), class(7)), (class_id, class_id));
+        assert_eq!(class(11), 1, "class {class_id}: level 1");
+        assert_eq!(class(15), class_id, "class {class_id}: the class again");
+        let stats = basic + short(basic) as usize;
+        assert_eq!(
+            (short(stats + 14), short(stats + 16)),
+            (0, 0),
+            "class {class_id}: LUC/CHA"
+        );
+        drop(g);
+        tokio::time::sleep(Duration::from_millis(300)).await;
+    }
 }
 
 // This test was broken (a 120 s timeout, not an assertion failure) from its
@@ -538,18 +665,18 @@ async fn full_login_to_character_create() {
         "creatable templates offered"
     );
 
-    // The client checks name availability first (extended 0xD0/0xA9 packet).
+    // The client checks name availability first (extended 0xD0/0xAC packet).
     let name = format!("Hero{}", std::process::id() % 10000);
     let mut w = PacketWriter::new();
     w.write_u8(0xD0);
-    w.write_i16(0xA9); // REQUEST_CHARACTER_NAME_CREATABLE
+    w.write_i16(0xAC); // REQUEST_CHARACTER_NAME_CREATABLE
     w.write_bytes(&u16str(&name));
     g.send(&w.into_bytes()).await;
     let creatable = g.recv().await;
     assert_eq!(creatable[0], 0xFE, "ExIsCharNameCreatable (EX opcode)");
     assert_eq!(
         i16::from_le_bytes([creatable[1], creatable[2]]),
-        0x10B,
+        0x10E,
         "EX_IS_CHAR_NAME_CREATABLE"
     );
     assert_eq!(
@@ -558,8 +685,9 @@ async fn full_login_to_character_create() {
         "name should be creatable"
     );
 
-    // CharacterCreate: Human Mystic (class 10) — has 7 level-1 skills (the 5
-    // from the class tree plus Lucky + Common Craft from the common tree).
+    // CharacterCreate: Human Mystic (class 10) — has 8 level-1 skills (the 5
+    // from the class tree plus Lucky, Common Craft and Change Hair Accessory
+    // from the common tree).
     let mut w = PacketWriter::new();
     w.write_u8(0x0C);
     w.write_bytes(&u16str(&name));
@@ -631,12 +759,20 @@ async fn full_login_to_character_create() {
     g2.send(&[0x11]).await; // EnterWorld
     let ui = g2.recv().await;
     assert_eq!(ui[0], 0x32, "UserInfo");
-    // The real enter-world UserInfo STATS block must match the Java client:
-    // p_atk 2, p_def 52, and casting speed 499 (333 × Spellcraft 1.5 in a robe).
+    // The enter-world UserInfo STATS block, worked by hand from Essence's
+    // finalizers for a level-1 Human Mystic (STR 22 → 0.63, WIT 20 → 1.0,
+    // level mod (1 + 89)/100 = 0.9) in its starting gear, with the level-1
+    // Weapon Mastery 249 (PhysicalAttack +1.5) and Armor Mastery 244
+    // (PhysicalDefence +6.7):
+    // - p_atk: Apprentice's Wand 5 · 0.63 · 0.9 = 2.835, + 1.5 = 4.3 → 4;
+    // - p_def: tunic 17 + stockings 10 + the template's other slots (head 12,
+    //   feet 7, gloves 8, underwear 3, cloak 1) = 58, · 0.9 = 52.2, + 6.7 =
+    //   58.9 → 58;
+    // - casting speed: 333 · 1.0 (no Spellcraft yet) = 333.
     let (p_atk, p_def, cast_speed) = parse_userinfo_stats(&ui);
     assert_eq!(
         (p_atk, p_def, cast_speed),
-        (2, 52, 499),
+        (4, 58, 333),
         "enter-world UserInfo STATS block"
     );
     // Walk the masked blocks to MAX_HPCPMP and check the computed HP/MP match the
@@ -662,6 +798,7 @@ async fn full_login_to_character_create() {
     let expected_hp = (gameserver::model::max_vitals::calc_max_hp(
         &data,
         mystic,
+        &gameserver::model::components::stats::BaseStats::from_template(mystic),
         1,
         None,
         &gameserver::model::components::stats::StatModifiers::default(),
@@ -669,6 +806,7 @@ async fn full_login_to_character_create() {
     let expected_mp = (gameserver::model::max_vitals::calc_max_mp(
         &data,
         mystic,
+        &gameserver::model::components::stats::BaseStats::from_template(mystic),
         1,
         None,
         &gameserver::model::components::stats::StatModifiers::default(),
@@ -690,6 +828,7 @@ async fn full_login_to_character_create() {
             > gameserver::model::max_vitals::calc_max_mp(
                 &data,
                 mystic,
+                &gameserver::model::components::stats::BaseStats::from_template(mystic),
                 1,
                 None,
                 &gameserver::model::components::stats::StatModifiers::default()
@@ -709,25 +848,28 @@ async fn full_login_to_character_create() {
             continue; // NpcInfo for the starting village's NPCs (G8) — unbounded, uncounted
         }
         opcodes.push(pkt[0]);
-        if pkt[0] == 0x11 {
+        // p140 sends ItemList twice: `sendType` 1 is the header (`byte 1, int
+        // 0, int n`), 2 carries the items (`byte 2, int n, int n, items…`).
+        if pkt[0] == 0x11 && pkt[1] == 2 {
             item_list_pkt = Some(pkt.clone());
         }
         if pkt[0] == 0x45 {
             shortcut_init_pkt = Some(pkt.clone());
         }
-        if pkt[0] == 0xFE && pkt.len() >= 3 && i16::from_le_bytes([pkt[1], pkt[2]]) == 0x156 {
+        if pkt[0] == 0xFE && pkt.len() >= 3 && i16::from_le_bytes([pkt[1], pkt[2]]) == 0x159 {
             equip_slot_pkt = Some(pkt.clone());
         }
         if pkt[0] == 0x62 {
             break; // welcome SystemMessage
         }
-        assert!(opcodes.len() < 60, "enter-world burst did not terminate");
+        assert!(opcodes.len() < 400, "enter-world burst did not terminate");
     }
     // Key packets the client needs must be present.
     assert!(opcodes.contains(&0x11), "ItemList");
     assert!(opcodes.contains(&0x45), "ShortCutInit");
     assert!(opcodes.contains(&0xE8), "SendMacroList");
-    assert!(opcodes.contains(&0x86), "QuestList");
+    // Essence 10.1's `EnterWorld` sends no `QuestList`.
+    assert!(!opcodes.contains(&0x86), "no QuestList");
     assert!(opcodes.contains(&0x5F), "SkillList");
     assert!(opcodes.contains(&0x75), "L2FriendList");
     assert!(
@@ -735,12 +877,12 @@ async fn full_login_to_character_create() {
         "UserInfo sent twice"
     );
 
-    // G9.6: a fresh Human Mystic gets the initialShortcuts.xml panel — the 4
-    // global actions plus the class page's Wind Strike/Self Heal, minus one:
-    // Self Heal lands on slot 10, the same slot as the global Sit/Stand, and
-    // the class list overwrites the global entry (Java map-put order). The
-    // stock MACRO example slot is dropped too (its preset ships
-    // enabled="false").
+    // A fresh Human Mystic gets the initialShortcuts.xml panel: the five
+    // global actions (slots 0, 3, 4, 5, 10) with the class page laid over
+    // them in Java's map-put order — Fireball replaces Attack on slot 0 and
+    // Self Heal replaces Sit/Stand on slot 10, Wind Strike and Ice Bolt take
+    // slots 1 and 2 — so 7 entries. The stock MACRO example slot is dropped
+    // (its preset ships disabled).
     let shortcut_init = shortcut_init_pkt.expect("ShortCutInit packet");
     let shortcut_count = i32::from_le_bytes([
         shortcut_init[1],
@@ -748,12 +890,12 @@ async fn full_login_to_character_create() {
         shortcut_init[3],
         shortcut_init[4],
     ]);
-    assert_eq!(shortcut_count, 5, "Human Mystic starting panel");
+    assert_eq!(shortcut_count, 7, "Human Mystic starting panel");
 
     // The Human Mystic's starting gear (initialEquipment.xml classId=10: wand,
     // tunic, stockings, all equipped) shows up in ItemList and the paperdoll.
     let item_list = item_list_pkt.expect("ItemList packet");
-    let item_count = i16::from_le_bytes([item_list[3], item_list[4]]);
+    let item_count = i32::from_le_bytes(item_list[2..6].try_into().unwrap());
     assert!(
         item_count >= 3,
         "Human Mystic should start with at least 3 items, got {item_count}"
@@ -764,7 +906,7 @@ async fn full_login_to_character_create() {
         .iter()
         .position(|s| matches!(s, gameserver::enums::InventorySlot::RHand))
         .unwrap();
-    let block_start = 14 + rhand_wire_index * 22; // marker+sub+objectId+count+mask(5) header
+    let block_start = 17 + rhand_wire_index * 26; // marker+sub+objectId+count+mask(8) header, 26-byte blocks
     let rhand_item_id = i32::from_le_bytes(
         equip_slot[block_start + 6..block_start + 10]
             .try_into()
@@ -774,7 +916,9 @@ async fn full_login_to_character_create() {
 
     // In-game, the client requests the manor list (0xD0 / 0x01) → ExSendManorList.
     g2.send(&[0xD0, 0x01, 0x00]).await;
-    let manor = g2.recv_skip_status_update().await;
+    let manor = g2
+        .recv_until(|p| p[0] == 0xFE && p.len() >= 3 && u16::from_le_bytes([p[1], p[2]]) == 0x22)
+        .await;
     assert_eq!(manor[0], 0xFE, "ExSendManorList EX opcode");
     assert_eq!(
         i16::from_le_bytes([manor[1], manor[2]]),
@@ -787,13 +931,13 @@ async fn full_login_to_character_create() {
     // (the stream stays aligned) and the cooltime request is answered.
     g2.send(&[0xD0, 0x38, 0x01]).await;
     g2.send(&[0xA6]).await;
-    let cool = g2.recv_skip_status_update().await;
+    let cool = g2.recv_until(|p| p[0] == 0xC7).await;
     assert_eq!(cool[0], 0xC7, "SkillCoolTime reply to RequestSkillCoolTime");
 
     // --- RequestRestart (0x57): back to character selection on the SAME
     // connection — RestartResponse.TRUE, then a fresh CharSelectionInfo.
     g2.send(&[0x57]).await;
-    let restart = g2.recv_skip_status_update().await;
+    let restart = g2.recv_until(|p| p[0] == 0x71).await;
     assert_eq!(restart[0], 0x71, "RestartResponse");
     assert_eq!(
         i32::from_le_bytes(restart[1..5].try_into().unwrap()),
@@ -851,17 +995,17 @@ async fn full_login_to_character_create() {
             continue; // NpcInfo burst, uncounted (see above)
         }
         n += 1;
-        assert!(n < 60, "re-enter burst did not terminate");
+        assert!(n < 400, "re-enter burst did not terminate");
     }
 
     // --- Logout (0x00): LeaveWorld, then the server closes the connection.
     g2.send(&[0x00]).await;
-    assert_eq!(g2.recv_skip_status_update().await[0], 0x84, "LeaveWorld");
+    assert_eq!(g2.recv_until(|p| p[0] == 0x84).await[0], 0x84, "LeaveWorld");
     tokio::time::sleep(Duration::from_millis(300)).await; // let the store land
 
-    // The Mystic's 7 initial skills were written to character_skills: the class
-    // tree's 5 level-1 autoGet skills plus the common tree's Lucky + Common Craft
-    // (Java getCompleteClassSkillTree unions in Commons.xml at creation).
+    // The Mystic's 16 initial skills were written to character_skills: the
+    // StartingClass tree's 12 level-1 autoGet skills plus four from the common
+    // tree (Java getCompleteClassSkillTree unions it in at creation).
     use models::entity::{character_skills, characters};
     use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter};
     let check = commons::db::connect(&db_url, 1).await.unwrap();
@@ -876,7 +1020,25 @@ async fn full_login_to_character_create() {
         .count(&check)
         .await
         .unwrap();
-    assert_eq!(skill_count, 7, "Human Mystic should start with 7 skills");
+    let ids: Vec<i32> = character_skills::Entity::find()
+        .filter(character_skills::Column::CharId.eq(stored.char_id))
+        .all(&check)
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| r.skill_id)
+        .collect();
+    let mut ids = ids;
+    ids.sort_unstable();
+    assert_eq!(skill_count, 16, "Human Mystic should start with 16 skills");
+    assert_eq!(
+        ids,
+        [
+            118, 194, 244, 249, 1147, 1177, 1184, 1216, 1370, 1371, 1372, 17192, 45240, 45475,
+            52042, 87925
+        ],
+        "the class's level-1 autoGet skills plus the common tree's"
+    );
 
     // The logout stored the character (storeCharBase + updateOnlineStatus):
     // marked offline with a fresh lastAccess.

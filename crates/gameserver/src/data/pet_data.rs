@@ -93,6 +93,15 @@ pub struct PetTemplate {
     pub hungry_limit: i32,
     /// Inventory weight limit.
     pub load: i32,
+    /// Essence `type`: the pet type `PetSummonInfo` reports, 0 when absent.
+    /// It also keys `PetAcquireList` and `PetExtractData`.
+    pub pet_type: i32,
+    /// Essence `index`: which species of the collar's line this is, stored
+    /// in `pet_evolves` so an evolved collar summons the same one again.
+    pub index: i32,
+    /// Essence `evolveLevel`: 0 `None`, 1 `First`, 2 `Second`; -1 when the
+    /// file has none (Java's `null`, which matches no evolve lookup).
+    pub evolve_level: i32,
     /// Per-level rows, indexed by level.
     pub levels: HashMap<i32, PetLevel>,
     /// `<skills>` — what this species can be ordered to cast from the pet
@@ -191,8 +200,32 @@ impl PetTemplate {
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct PetData {
     by_npc: HashMap<i32, PetTemplate>,
-    /// `getPetDataByItemId` — the lookup `SummonPet` uses.
+    /// `getPetDataByItemId`: the first species of each collar in `order`.
     by_item: HashMap<i32, i32>,
+    /// The npc ids in Java's `HashMap<Integer, PetData>` iteration order,
+    /// which every "first match" lookup walks.
+    order: Vec<i32>,
+}
+
+/// `HashMap<Integer, V>` iteration order for `ids`: by bucket, ties by id.
+/// Within a bucket Java keeps insertion (file) order; ascending id stands in
+/// for it.
+pub(crate) fn java_hash_order(mut ids: Vec<i32>) -> Vec<i32> {
+    ids.sort_unstable();
+    java_hash_insertion_order(ids)
+}
+
+/// `HashMap<Integer, V>` iteration order for keys put in the order given:
+/// by bucket (`HashMap.hash` — the id with its high half folded into the low
+/// — masked to the table size the entries grow it to), then insertion order.
+pub(crate) fn java_hash_insertion_order(mut ids: Vec<i32>) -> Vec<i32> {
+    let mut cap = 16usize;
+    while ids.len() * 4 > cap * 3 {
+        cap *= 2;
+    }
+    let mask = cap as i32 - 1;
+    ids.sort_by_key(|&id| (id ^ ((id as u32) >> 16) as i32) & mask);
+    ids
 }
 
 impl PetData {
@@ -202,16 +235,65 @@ impl PetData {
 
     pub fn load_from(file_path: &str) -> Self {
         let mut by_npc: HashMap<i32, PetTemplate> = HashMap::new();
-        let mut by_item: HashMap<i32, i32> = HashMap::new();
-        {
-            for path in crate::data::xml::xml_files_in(format!("{file_path}{PETS_DIR}")) {
-                if let Ok(content) = std::fs::read_to_string(&path) {
-                    parse_str(&content, &mut by_npc, &mut by_item);
-                }
+        for path in crate::data::xml::xml_files_in(format!("{file_path}{PETS_DIR}")) {
+            if let Ok(content) = std::fs::read_to_string(&path) {
+                parse_str(&content, &mut by_npc);
             }
         }
         info!("PetData: Loaded {} pet templates.", by_npc.len());
-        Self { by_npc, by_item }
+        let mut data = Self {
+            by_npc,
+            ..Self::default()
+        };
+        data.reindex();
+        data
+    }
+
+    fn reindex(&mut self) {
+        self.order = java_hash_order(self.by_npc.keys().copied().collect());
+        self.by_item.clear();
+        for npc_id in &self.order {
+            let item_id = self.by_npc[npc_id].item_id;
+            if item_id > 0 {
+                self.by_item.entry(item_id).or_insert(*npc_id);
+            }
+        }
+    }
+
+    fn in_order(&self) -> impl Iterator<Item = &PetTemplate> {
+        self.order.iter().filter_map(|id| self.by_npc.get(id))
+    }
+
+    /// `getPetDataByEvolve(itemId, evolveLevel)`: the first species of the
+    /// collar at that evolve level.
+    pub fn by_evolve(&self, item_id: i32, evolve_level: i32) -> Option<&PetTemplate> {
+        self.in_order()
+            .find(|t| t.item_id == item_id && t.evolve_level == evolve_level)
+    }
+
+    /// `getPetDataByEvolve(itemId, evolveLevel, index)`.
+    pub fn by_evolve_index(
+        &self,
+        item_id: i32,
+        evolve_level: i32,
+        index: i32,
+    ) -> Option<&PetTemplate> {
+        self.in_order()
+            .find(|t| t.item_id == item_id && t.evolve_level == evolve_level && t.index == index)
+    }
+
+    /// `getPetDatasByEvolve`: every species of the collar at that level.
+    pub fn all_by_evolve(&self, item_id: i32, evolve_level: i32) -> Vec<&PetTemplate> {
+        self.in_order()
+            .filter(|t| t.item_id == item_id && t.evolve_level == evolve_level)
+            .collect()
+    }
+
+    /// `getTypeByIndex`: the first species of that index's type, 0 for none.
+    pub fn type_by_index(&self, index: i32) -> i32 {
+        self.in_order()
+            .find(|t| t.index == index)
+            .map_or(0, |t| t.pet_type)
     }
 
     pub fn get(&self, npc_id: i32) -> Option<&PetTemplate> {
@@ -232,8 +314,8 @@ impl PetData {
 
     #[cfg(test)]
     pub fn insert_for_test(&mut self, t: PetTemplate) {
-        self.by_item.insert(t.item_id, t.npc_id);
         self.by_npc.insert(t.npc_id, t);
+        self.reindex();
     }
 
     pub fn len(&self) -> usize {
@@ -245,11 +327,7 @@ impl PetData {
     }
 }
 
-fn parse_str(
-    content: &str,
-    by_npc: &mut HashMap<i32, PetTemplate>,
-    by_item: &mut HashMap<i32, i32>,
-) {
+fn parse_str(content: &str, by_npc: &mut HashMap<i32, PetTemplate>) {
     let mut cur: Option<PetTemplate> = None;
     let mut cur_level: i32 = 0;
     let mut in_stats = false;
@@ -260,12 +338,25 @@ fn parse_str(
                 let name = e.name().as_ref().to_owned();
                 match name.as_str() {
                     "pet" => {
-                        let mut t = PetTemplate::default();
+                        let mut t = PetTemplate {
+                            evolve_level: -1,
+                            ..PetTemplate::default()
+                        };
                         for a in e.attributes().flatten() {
                             let v = a.value.parse::<i32>().unwrap_or(0);
                             match a.key.as_ref() {
                                 "id" => t.npc_id = v,
                                 "itemId" => t.item_id = v,
+                                "type" => t.pet_type = v,
+                                "index" => t.index = v,
+                                "evolveLevel" => {
+                                    t.evolve_level = match a.value.as_ref() {
+                                        "None" => 0,
+                                        "First" => 1,
+                                        "Second" => 2,
+                                        _ => -1,
+                                    }
+                                }
                                 _ => {}
                             }
                         }
@@ -382,9 +473,6 @@ fn parse_str(
                     if let Some(t) = cur.take()
                         && t.npc_id > 0
                     {
-                        if t.item_id > 0 {
-                            by_item.insert(t.item_id, t.npc_id);
-                        }
                         by_npc.insert(t.npc_id, t);
                     }
                 }
@@ -399,43 +487,45 @@ fn parse_str(
 mod tests {
     use crate::data::dist;
 
-    /// The whole dist loads, and the Wolf (the starter pet) reads back the
-    /// values its XML declares.
+    /// The Essence lookups walk Java's `HashMap` order: 54 templates make a
+    /// 128-bucket table, so 16128 (bucket 0) comes before 16125 (bucket 125)
+    /// and is `getPetDataByItemId(103576)`.
+    #[test]
+    fn essence_lookups_follow_java_hash_order() {
+        let d = super::PetData::load_from(crate::data::DIST_GAME);
+        assert_eq!(d.by_item_id(103576).map(|t| t.npc_id), Some(16128));
+        assert_eq!(d.by_evolve(98829, 0).map(|t| t.npc_id), Some(16109));
+        assert_eq!(
+            d.by_evolve_index(93962, 1, 15).map(|t| t.npc_id),
+            Some(16085)
+        );
+        let first: Vec<i32> = d.all_by_evolve(93960, 1).iter().map(|t| t.npc_id).collect();
+        assert_eq!(first, vec![16105, 16106]);
+        let wyvern = d.get(15955).unwrap();
+        assert_eq!((wyvern.index, wyvern.evolve_level), (99, -1));
+    }
+
+    /// The whole dist loads, and the Wolf Cub (Essence's starter pet) reads
+    /// back the values its XML declares.
     #[test]
     fn real_dist_pets_load() {
         let d = dist::pets();
-        assert!(
-            d.len() >= 50,
-            "56 pet files ship on this dist, got {}",
-            d.len()
-        );
+        assert_eq!(d.len(), 54, "54 pet files ship on this dist");
 
-        let wolf = d.get(12077).expect("Wolf 12077 loads");
-        assert_eq!(wolf.item_id, 2375, "summoned by the Wolf Collar");
-        assert_eq!(wolf.food_item_id, 2515, "eats Pet Food");
-        assert_eq!(wolf.hungry_limit, 55);
+        let wolf = d.get(16104).expect("Wolf Cub 16104 loads");
+        assert_eq!(wolf.item_id, 93960, "summoned by its collar");
+        assert_eq!(wolf.food_item_id, 93966);
+        assert_eq!(wolf.hungry_limit, 50);
 
         // The per-level combat stats (slice 13) — a pet's real bases, which
         // the finalizers substitute for the NPC template's. Fixtures can't
-        // catch a parse-arm slip here, so read the shipped Wolf.
-        let l1 = wolf.levels.get(&1).expect("Wolf level 1");
-        assert!(
-            (l1.p_atk - 2.118_644_068).abs() < 1e-6,
-            "org_pattack: {}",
-            l1.p_atk
-        );
-        assert!(
-            (l1.m_atk - 1.446_759_259).abs() < 1e-6,
-            "org_mattack: {}",
-            l1.m_atk
-        );
-        assert!(
-            (l1.p_def - 11.111_111_11).abs() < 1e-6,
-            "org_pdefend: {}",
-            l1.p_def
-        );
-        assert!((l1.max_hp - 19.873).abs() < 1e-6, "org_hp: {}", l1.max_hp);
-        assert_eq!(l1.max_mp, 20.0, "org_mp");
+        // catch a parse-arm slip here, so read the shipped Wolf Cub.
+        let l1 = wolf.levels.get(&1).expect("Wolf Cub level 1");
+        assert_eq!(l1.p_atk, 167.83, "org_pattack");
+        assert_eq!(l1.m_atk, 109.93, "org_mattack");
+        assert_eq!(l1.p_def, 72.0, "org_pdefend");
+        assert_eq!(l1.max_hp, 80.0, "org_hp");
+        assert_eq!(l1.max_mp, 30.0, "org_mp");
         assert_eq!(l1.regen_hp, 2.0, "org_hp_regen");
         assert!(
             (l1.regen_mp - 0.9).abs() < 1e-9,
@@ -445,12 +535,14 @@ mod tests {
         assert_eq!(l1.soulshot_count, 1, "soulshot_count");
         assert_eq!(l1.spiritshot_count, 1, "spiritshot_count");
         assert_eq!(
-            l1.owner_exp_taken, 73,
+            l1.owner_exp_taken, 65,
             "get_exp_type is the owner's percentage share"
         );
 
-        // Growth is the whole point: a higher level must be strictly stronger.
+        // Growth is the whole point: level 100 (p.atk 500, HP 6548.86, HP regen
+        // 8.5, two shots) is strictly stronger.
         let top = wolf.levels.keys().copied().max().expect("levels");
+        assert_eq!(top, 100);
         let ltop = wolf.levels.get(&top).unwrap();
         assert!(
             ltop.p_atk > l1.p_atk,
@@ -476,11 +568,11 @@ mod tests {
             l1.soulshot_count,
             ltop.soulshot_count
         );
-        assert_eq!(wolf.max_meal(1), 248, "level 1 food capacity");
+        assert_eq!(wolf.max_meal(1), 3000, "level 1 food capacity");
 
         // The collar lookup is what `SummonPet` uses.
-        assert_eq!(d.by_item_id(2375).map(|t| t.npc_id), Some(12077));
-        assert!(d.is_pet_collar(2375));
+        assert_eq!(d.by_item_id(93960).map(|t| t.npc_id), Some(16104));
+        assert!(d.is_pet_collar(93960));
         assert!(!d.is_pet_collar(57), "adena is not a collar");
     }
 
@@ -489,7 +581,7 @@ mod tests {
     #[test]
     fn species_and_level_sets_do_not_bleed_into_each_other() {
         let d = dist::pets();
-        let wolf = d.get(12077).unwrap();
+        let wolf = d.get(16104).unwrap();
         assert!(wolf.levels.len() > 1, "several levels parsed");
         // `food` is species-wide and must not have landed in a level row.
         assert!(
@@ -504,12 +596,12 @@ mod tests {
     #[test]
     fn wyvern_ride_speeds_parse() {
         let d = dist::pets();
-        let wyvern = d.get(12621).expect("wyvern 12621 loads");
+        let wyvern = d.get(15955).expect("wyvern 15955 loads");
         let row = wyvern.level_row(1).expect("level 1 row");
-        assert_eq!(row.ride_run_spd, 250.0);
-        assert_eq!(row.ride_walk_spd, 250.0);
-        assert_eq!(row.ride_fast_swim_spd, 140.0);
-        assert_eq!(row.ride_slow_swim_spd, 140.0);
+        assert_eq!(row.ride_run_spd, 300.0);
+        assert_eq!(row.ride_walk_spd, 300.0);
+        assert_eq!(row.ride_fast_swim_spd, 190.0);
+        assert_eq!(row.ride_slow_swim_spd, 190.0);
         let top = wyvern.levels.keys().copied().max().unwrap();
         assert!(
             wyvern.level_row(top + 40).is_some(),
@@ -526,7 +618,7 @@ mod tests {
     #[test]
     fn max_meal_clamps_to_the_table() {
         let d = dist::pets();
-        let wolf = d.get(12077).unwrap();
+        let wolf = d.get(16104).unwrap();
         let top = wolf.levels.keys().copied().max().unwrap();
         assert_eq!(
             wolf.max_meal(top + 50),
@@ -536,43 +628,29 @@ mod tests {
     }
 
     /// `<skills>` reaches the template, and `available_level` reproduces both
-    /// shapes Java's `getAvailableLevel` handles. The Baby Buffalo is the
-    /// auto-scaling case (`skillLevel="0"`), which is also what makes its
-    /// heal-trick pair castable at all.
+    /// shapes Java's `getAvailableLevel` handles. The Wyvern's Wyvern Breath
+    /// (4289, `skillLevel="0"`) is the only auto-scaling row on Essence.
     #[test]
     fn real_dist_pet_skills_load_and_scale() {
         let d = dist::pets();
-        let buffalo = d.get(12780).expect("Baby Buffalo 12780 loads");
-        assert!(
-            buffalo.skills.iter().any(|s| s.skill_id == 4717),
-            "Heal Trick is declared"
-        );
-        assert!(
-            buffalo.skills.iter().any(|s| s.skill_id == 4718),
-            "Greater Heal Trick too"
-        );
-        assert!(
-            buffalo.skills.iter().all(|s| s.skill_level == 0),
-            "both auto-scale off the pet's level"
-        );
+        let wyvern = d.get(15955).expect("Wyvern 15955 loads");
+        let breath = wyvern
+            .skills
+            .iter()
+            .find(|s| s.skill_id == 4289)
+            .expect("Wyvern Breath is declared");
+        assert_eq!(breath.skill_level, 0, "auto-scales off the pet's level");
 
-        // `skillLevel="0"` → lvl/10 below 70, floored at 1, then 7 + (lvl-70)/5.
-        // 12 is the real `getMaxLevel(4717)` on this dist, and the clamp is
-        // what keeps the formula from overshooting it.
-        assert_eq!(buffalo.available_level(4717, 5, 12), 1, "floored at 1");
-        assert_eq!(buffalo.available_level(4717, 40, 12), 4);
-        assert_eq!(buffalo.available_level(4717, 75, 12), 8);
-        assert_eq!(buffalo.available_level(4717, 99, 12), 12, "12 is its top");
-        // And the clamp bites when the skill has fewer levels than the formula
-        // assumes — Java's "formula usable for skill that have 10 or more skill
-        // levels" caveat.
+        // Wyvern Breath has one level on this dist, so the clamp holds it at 1.
+        assert_eq!(wyvern.available_level(4289, 99, 1), 1);
+        // `skillLevel="0"` → lvl/10 below 70, floored at 1, then 7 + (lvl-70)/5,
+        // clamped to the skill's max — here a 12-level max to see the formula.
+        assert_eq!(wyvern.available_level(4289, 5, 12), 1, "floored at 1");
+        assert_eq!(wyvern.available_level(4289, 40, 12), 4);
+        assert_eq!(wyvern.available_level(4289, 75, 12), 8);
+        assert_eq!(wyvern.available_level(4289, 99, 12), 12, "clamped at 12");
         assert_eq!(
-            buffalo.available_level(4717, 99, 3),
-            3,
-            "clamped to the skill's own max"
-        );
-        assert_eq!(
-            buffalo.available_level(1234, 40, 12),
+            wyvern.available_level(1234, 40, 12),
             0,
             "not this pet's skill"
         );

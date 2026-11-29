@@ -15,10 +15,9 @@
 //! and drops the ticket alongside, because the ground item is player-visible
 //! and `ItemAction`'s pickup refusal already expects to find one there.
 //!
-//! SKIP(census): Java's `spawnMercenary` calls `scheduleDespawn(3000)` on the
-//! guard it spawns from `addTicket` — a 3-second preview of the mercenary at
-//! the moment of posting. The siege-start spawn is the real one and is
-//! unaffected.
+//! `SiegeGuardManager.spawnMercenary`, run by `addTicket`: the guard stands
+//! at the ticket's spot (z + 20) for 3 seconds (`scheduleDespawn(3000)`), a
+//! preview of the posting. The siege-start spawn is the real one.
 
 use crate::db::DbCommand;
 use crate::game_loop::character::inventory;
@@ -46,9 +45,9 @@ pub(crate) fn use_ticket(
     object_id: i32,
     item_object_id: i32,
     item_id: i32,
-) {
+) -> bool {
     let Some(pos) = position::maybe_position(world, object_id) else {
-        return;
+        return false;
     };
     // `CastleManager.getCastle(player)` — which castle's grounds is this?
     let castle_id = world.data.zone_data.siege_castle_at(pos.x, pos.y, pos.z);
@@ -73,7 +72,7 @@ pub(crate) fn use_ticket(
             sm_ids::YOU_DO_NOT_HAVE_THE_AUTHORITY_TO_POSITION_MERCENARIES,
             &[],
         );
-        return;
+        return false;
     }
     let castle_id = castle_id.unwrap_or(0);
 
@@ -91,7 +90,7 @@ pub(crate) fn use_ticket(
             sm_ids::MERCENARIES_CANNOT_BE_POSITIONED_HERE,
             &[],
         );
-        return;
+        return false;
     };
     if world.sieges.get(&castle_id).is_some_and(|s| s.in_progress) {
         send_sm_and_action_failed(
@@ -100,7 +99,7 @@ pub(crate) fn use_ticket(
             sm_ids::THIS_MERCENARY_CANNOT_BE_POSITIONED_ANYMORE,
             &[],
         );
-        return;
+        return false;
     }
     if too_close_to_another_ticket(world, pos.x, pos.y, pos.z) {
         send_sm_and_action_failed(
@@ -109,7 +108,7 @@ pub(crate) fn use_ticket(
             sm_ids::POSITIONING_CANNOT_BE_DONE_HERE_BECAUSE_THE_DISTANCE_BETWEEN_MERCENARIES_IS_TOO_SHORT,
             &[],
         );
-        return;
+        return false;
     }
     if at_npc_limit(world, castle_id, item_id, holder.max_npc_amount) {
         send_sm_and_action_failed(
@@ -118,7 +117,7 @@ pub(crate) fn use_ticket(
             sm_ids::THIS_MERCENARY_CANNOT_BE_POSITIONED_ANYMORE,
             &[],
         );
-        return;
+        return false;
     }
 
     // `player.addAction(PlayerAction.MERCENARY_CONFIRM)` + the prompt. The
@@ -137,6 +136,7 @@ pub(crate) fn use_ticket(
             0,
         ),
     );
+    true
 }
 
 /// `MercTicket.onPlayerDlgAnswer` — the confirmation came back.
@@ -231,6 +231,17 @@ fn place(
         0,
         crate::game_loop::items::ground_items::DropSource::Npc,
     );
+    // `spawnMercenary`: the guard from `addTicket`, gone after 3 s.
+    if let Some(oid) =
+        crate::game_loop::npc::spawn_npc_at(world, holder.npc_id, x, y, z + 20, heading)
+    {
+        crate::game_loop::npc::introduce_npc(world, oid);
+        let fire_at = world.tick + crate::scheduler::ms_to_ticks(3000);
+        world.scheduler.schedule(
+            fire_at,
+            crate::scheduler::ScheduledTask::DespawnNpc { npc_oid: oid },
+        );
+    }
     world
         .mercenaries
         .entry(castle_id)
@@ -295,6 +306,28 @@ pub(super) fn spawn_hired(world: &mut World, castle_id: i32) {
         return;
     }
     super::spawn_siege_npcs(world, castle_id, &spawns);
+}
+
+/// `SiegeGuardManager.removeTicket(item)`, from `Item.pickupMe`: a posting
+/// ticket picked up off castle ground undoes that posting, its row matched
+/// by npc id and the ticket's position.
+pub(crate) fn remove_ticket(world: &mut World, ticket_oid: i32, x: i32, y: i32, z: i32) {
+    let mut removed = None;
+    for list in world.mercenaries.values_mut() {
+        if let Some(i) = list.iter().position(|m| m.ticket_oid == ticket_oid) {
+            removed = Some(list.remove(i));
+            break;
+        }
+    }
+    let Some(m) = removed else {
+        return;
+    };
+    let _ = world.db.send(DbCommand::RemoveHiredSiegeGuard {
+        npc_id: m.npc_id,
+        x,
+        y,
+        z,
+    });
 }
 
 /// `SiegeGuardManager.deleteTickets` + `removeSiegeGuards` — every posting for

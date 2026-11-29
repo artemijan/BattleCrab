@@ -100,6 +100,13 @@ pub(crate) fn is_physical_attack_muted(world: &World, object_id: i32) -> bool {
     flags_of(world, object_id) & effect_flag::PSYCHICAL_ATTACK_MUTED != 0
 }
 
+/// Java `Creature.isDisabled()`: dead, action-blocked or physically muted.
+pub(crate) fn is_disabled(world: &World, object_id: i32) -> bool {
+    crate::game_loop::helpers::is_dead(world, object_id)
+        || is_blocked_from_actions(world, object_id)
+        || is_physical_attack_muted(world, object_id)
+}
+
 /// Java `Creature.cannotEscape()` — read by the `OpCanEscape` skill condition
 /// and the escape/teleport paths. See [`effect_flag::CANNOT_ESCAPE`] for why
 /// nothing raises it yet.
@@ -165,7 +172,7 @@ pub(crate) fn refresh_visuals(world: &mut World, object_id: i32) {
             object_id, hidden, transform, &visuals,
         ),
     );
-    crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
+    crate::game_loop::character::player_info::broadcast_char_info(world, object_id);
 }
 
 /// Arm Java's `_abnormalVisualEffectTask`: the visual list goes out **one tick
@@ -221,12 +228,10 @@ pub(crate) fn is_control_blocked(world: &World, object_id: i32) -> bool {
 }
 
 /// Java `Creature.isHpBlocked()` — incoming HP damage is refused outright
-/// (Celestial Shield, Flames of Invincibility, …). (Java also ORs
-/// `isInvul()`; GM invulnerability is checked separately at the one real
-/// consumer, `game_loop::combat::player_receive_damage`, which already has
-/// its own `AdminFlags.invul` gate right next to this one.)
+/// (Celestial Shield, Flames of Invincibility, …), or `isInvul()`.
 pub(crate) fn is_hp_blocked(world: &World, object_id: i32) -> bool {
     flags_of(world, object_id) & effect_flag::HP_BLOCK != 0
+        || crate::game_loop::combat::damage_message::is_invul(world, object_id)
 }
 
 /// Java `Creature.isMovementDisabled()`, effect-driven terms only: a stun
@@ -264,4 +269,14 @@ pub(crate) fn is_movement_disabled(world: &World, object_id: i32) -> bool {
         || flags_of(world, object_id)
             & (effect_flag::BLOCK_ACTIONS | effect_flag::ROOTED | effect_flag::IMMOBILIZED)
             != 0
+        // `Player.isMovementDisabled()` adds a line in the water.
+        || crate::game_loop::activities::fishing::is_fishing(world, object_id)
+}
+
+/// Java `Creature.hasAbnormalType(type)` — a live buff of that abnormal type.
+pub(crate) fn has_abnormal_type(world: &World, object_id: i32, abnormal_type: &str) -> bool {
+    world
+        .objects
+        .get_component::<Buffs>(&object_id)
+        .is_some_and(|b| b.0.iter().any(|x| x.abnormal_type == abnormal_type))
 }

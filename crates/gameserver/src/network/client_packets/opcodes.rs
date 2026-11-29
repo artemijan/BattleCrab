@@ -1,7 +1,7 @@
 //! `ClientPackets` opcodes (single-byte `_id`).
 
 pub const LOGOUT: u8 = 0x00;
-pub const MOVE_BACKWARD_TO_LOCATION: u8 = 0x0F;
+pub const MOVE_TO_LOCATION: u8 = 0x0F;
 pub const PROTOCOL_VERSION: u8 = 0x0E;
 /// `ObserverReturn` — leave the Broadcasting Tower's spectator mode.
 pub const OBSERVER_RETURN: u8 = 0xC1;
@@ -75,6 +75,8 @@ pub const REQUEST_SET_CASTLE_SIEGE_TIME: u8 = 0xAF;
 /// `RequestGetItemFromPet` — move an item from the pet's inventory back
 /// to the owner's.
 pub const REQUEST_GET_ITEM_FROM_PET: u8 = 0x2C;
+/// `RequestChangePetName` — name an unnamed pet.
+pub const CHANGE_PET_NAME: u8 = 0x93;
 /// `RequestPetUseItem` — the owner clicks an item in the pet's window.
 pub const REQUEST_PET_USE_ITEM: u8 = 0x94;
 /// `RequestGiveItemToPet` — move an item from the owner's inventory into
@@ -86,12 +88,16 @@ pub const REQUEST_ACQUIRE_SKILL_INFO: u8 = 0x73;
 /// `RequestEnchantItem` — perform the enchant (`objectId`, `supportId`).
 pub const REQUEST_ENCHANT_ITEM: u8 = 0x5F;
 pub const REQUEST_SKILL_LIST: u8 = 0x50;
-/// Force attack / target switch (Ctrl-click). Java's `ClientPackets`
-/// binds both this and `ATTACK_REQUEST` (0x32) to `AttackRequest`; the
-/// Interlude client sends this one on a Ctrl-click, so both must route to
-/// the same handler.
+/// Force attack / target switch (Ctrl-click), `AttackRequest`. Essence
+/// binds only this opcode to it.
 pub const ATTACK: u8 = 0x01;
-pub const ATTACK_REQUEST: u8 = 0x32;
+/// `PRIVATE_STORE_MANAGE_CANCEL` — a null handler in Essence (it was the
+/// second `AttackRequest` opcode before).
+pub const PRIVATE_STORE_MANAGE_CANCEL: u8 = 0x32;
+/// `StopMoveToward` — the keyboard-movement key released.
+pub const STOP_MOVE_TOWARD: u8 = 0x33;
+/// `MoveToward` — keyboard movement along a heading.
+pub const MOVE_TOWARD: u8 = 0x4A;
 pub const APPEARING: u8 = 0x3A;
 pub const REQUEST_RESTART_POINT: u8 = 0x7D;
 pub const REQUEST_SHORT_CUT_REG: u8 = 0x3D;
@@ -151,6 +157,18 @@ pub const REQUEST_SET_ALLY_CREST: u8 = 0x91;
 pub const REQUEST_ALLY_CREST: u8 = 0x92;
 pub const REQUEST_STOP_PLEDGE_WAR: u8 = 0x05;
 pub const REQUEST_SURRENDER_PLEDGE_WAR: u8 = 0x07;
+/// The three war-request replies: answers to a `StartPledgeWar` /
+/// `StopPledgeWar` / `SurrenderPledgeWar` ask no Essence path sends.
+pub const REPLY_START_PLEDGE_WAR: u8 = 0x04;
+pub const REPLY_STOP_PLEDGE_WAR: u8 = 0x06;
+pub const REPLY_SURRENDER_PLEDGE_WAR: u8 = 0x08;
+/// `MoveWithDelta`, `RequestPledgeExtendedInfo`, `GameGuardReply`: read and
+/// dropped (Java's `runImpl` is empty or sets a flag nothing reads).
+pub const MOVE_WITH_DELTA: u8 = 0x52;
+pub const REQUEST_PLEDGE_EXTENDED_INFO: u8 = 0x66;
+pub const GAME_GUARD_REPLY: u8 = 0xCB;
+/// `RequestNetPing` — answered with `NetPing` (the game time).
+pub const REQUEST_NET_PING: u8 = 0xB1;
 /// `RequestPledgeMemberList` — the clan window's roster tab, re-requested.
 /// Empty body.
 pub const REQUEST_PLEDGE_MEMBER_LIST: u8 = 0x4D;
@@ -196,10 +214,12 @@ pub const REQUEST_SHOW_MINI_MAP: u8 = 0x6C;
 /// `RequestRecipeBookOpen` — the "Common Craft" / "Dwarven Craft" action;
 /// body is one int (`0` = dwarven craft, else common).
 pub const REQUEST_RECIPE_BOOK_OPEN: u8 = 0xB5;
-pub const REQUEST_HENNA_EQUIP: u8 = 0x6F;
+/// `HENNA_EQUIP` / `HENNA_UNEQUIP` — null handlers in Essence, which draws and
+/// removes through the `RequestNewHenna*` ex packets.
+pub const HENNA_EQUIP: u8 = 0x6F;
 pub const REQUEST_HENNA_REMOVE_LIST: u8 = 0x70;
 pub const REQUEST_HENNA_ITEM_REMOVE_INFO: u8 = 0x71;
-pub const REQUEST_HENNA_REMOVE: u8 = 0x72;
+pub const HENNA_UNEQUIP: u8 = 0x72;
 pub const REQUEST_HENNA_ITEM_LIST: u8 = 0xC3;
 pub const REQUEST_HENNA_ITEM_INFO: u8 = 0xC4;
 pub const REQUEST_RECIPE_BOOK_DESTROY: u8 = 0xB6;

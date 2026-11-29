@@ -59,6 +59,239 @@ pub(crate) fn l2_friend_list_packet(world: &World, friends: &Friends) -> Vec<u8>
     server_packets::l2_friend_list(&entries)
 }
 
+/// `RequestExFriendListExtended` (0xD0:0x87): the 0x58 `FriendList`, with
+/// `AllowMail` on.
+pub(crate) fn handle_friend_list_extended(world: &mut World, client_id: u32) {
+    if !world.cfg.general.allow_mail {
+        return;
+    }
+    let Some(oid) = world.player_oid(client_id) else {
+        return;
+    };
+    let Some(friends) = world.objects.get_component::<Friends>(&oid) else {
+        return;
+    };
+    let entries: Vec<FriendEntry> = friends.0.iter().map(|f| entry_of(world, f)).collect();
+    crate::game_loop::helpers::send_to_client(
+        world,
+        client_id,
+        server_packets::friend_list(&entries),
+    );
+}
+
+// ---------------------------------------------------------------------------
+// The friend card (`ExFriendDetailInfo`) and its memo
+// ---------------------------------------------------------------------------
+//
+// Java reads `CharInfoTable`, which answers a stored character from its
+// caches or the database on the spot. Here the card waits on one
+// `LoadFriendDetail` read of the friend's row and memo row; the memo cache
+// (`World.friend_memos`, Java's `_memos`) is consulted first, as Java does,
+// so a memo set on someone who is no friend (an `UPDATE` of no row) still
+// shows from the cache until a restart. An unknown name's card is never
+// sent: Java's creation date is `null` there and the write throws.
+
+/// `RequestFriendDetailInfo` (0xD0:0x97): `name`.
+pub(crate) fn handle_friend_detail_info(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(name) = commons::network::PacketReader::new(body).read_string() else {
+        return;
+    };
+    request_friend_detail(world, client_id, name, false);
+}
+
+/// `RequestBlockDetailInfo` (0xD0:0x129): `name`. The same card as a
+/// friend's (`ExBlockDetailInfo` writes `EX_FRIEND_DETAIL_INFO`), with the
+/// last access where the friend's card has -1.
+pub(crate) fn handle_block_detail_info(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(name) = commons::network::PacketReader::new(body).read_string() else {
+        return;
+    };
+    request_friend_detail(world, client_id, name, true);
+}
+
+fn request_friend_detail(world: &mut World, client_id: u32, name: String, block: bool) {
+    let Some(owner_id) = world.player_oid(client_id) else {
+        return;
+    };
+    let friend_id = crate::game_loop::social::chat::player_by_name(world, &name)
+        .or_else(|| crate::game_loop::mail::char_id_by_name(world, &name))
+        .unwrap_or(-1);
+    let _ = world.db.send(crate::db::DbCommand::LoadFriendDetail {
+        client_id,
+        owner_id,
+        friend_id,
+        name,
+        block,
+    });
+}
+
+/// `RequestUpdateFriendMemo` / `RequestBlockMemo`: `name`, `memo`. Over 50
+/// units nothing is stored, but the card is still sent.
+pub(crate) fn handle_update_friend_memo(world: &mut World, client_id: u32, body: &[u8]) {
+    let mut r = commons::network::PacketReader::new(body);
+    let (Some(name), Some(memo)) = (r.read_string(), r.read_string()) else {
+        return;
+    };
+    let Some(owner_id) = world.player_oid(client_id) else {
+        return;
+    };
+    if memo.encode_utf16().count() <= 50 {
+        let friend_id = crate::game_loop::mail::char_id_by_name(world, &name).unwrap_or(-1);
+        let _ = world.db.send(crate::db::DbCommand::UpdateFriendMemo {
+            owner_id,
+            friend_id,
+            memo: memo.clone(),
+        });
+        set_friend_memo(world, owner_id, friend_id, &memo);
+    }
+    request_friend_detail(world, client_id, name, false);
+}
+
+/// `CharInfoTable.setFriendMemo`: a memo naming both "action" and "bypass"
+/// is cached empty, any other with its tags stripped.
+fn set_friend_memo(world: &mut World, owner_id: i32, friend_id: i32, memo: &str) {
+    static TAGS: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new("<.*?>").expect("tag pattern"));
+    let lower = memo.to_lowercase();
+    let text = if lower.contains("action") && lower.contains("bypass") {
+        String::new()
+    } else {
+        TAGS.replace_all(memo, "").into_owned()
+    };
+    world
+        .friend_memos
+        .entry(owner_id)
+        .or_default()
+        .insert(friend_id, text);
+}
+
+/// `CharInfoTable.getFriendMemo`: the cached memo, else the row's (cached,
+/// `NULL` as ""), else "" cached for next time.
+fn friend_memo(
+    world: &mut World,
+    owner_id: i32,
+    friend_id: i32,
+    row: Option<Option<String>>,
+) -> String {
+    let memos = world.friend_memos.entry(owner_id).or_default();
+    if let Some(m) = memos.get(&friend_id) {
+        return m.clone();
+    }
+    let memo = row.flatten().unwrap_or_default();
+    memos.insert(friend_id, memo.clone());
+    memo
+}
+
+/// `createDate`'s month and day from `YYYY-MM-DD`.
+fn month_day(date: &str) -> Option<(u8, u8)> {
+    let mut parts = date.split('-').skip(1);
+    Some((
+        parts.next()?.parse().ok()?,
+        parts.next()?.get(..2)?.parse().ok()?,
+    ))
+}
+
+/// The rest of `new ExFriendDetailInfo(player, name)` (or, with `block`,
+/// `ExBlockDetailInfo`) once the read answers.
+///
+/// The block card's last access, as Java computes it: for a player in the
+/// world, 0 when the requester blocks them (or refuses all messages), else
+/// the epoch millis cast to `int` (a wrapped value). For a stored
+/// character, the seconds since its `lastAccess`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn on_friend_detail_loaded(
+    world: &mut World,
+    client_id: u32,
+    friend_id: i32,
+    name: String,
+    row: Option<crate::db::FriendDetailRow>,
+    memo_row: Option<Option<String>>,
+    block: bool,
+) {
+    let Some(owner_id) = world.player_oid(client_id) else {
+        return;
+    };
+    let clan_view = |world: &World, clan_id: i32| {
+        world.clans.get(&clan_id).map_or_else(
+            || (0, 0, String::new(), 0, 0, String::new()),
+            |c| {
+                (
+                    c.id,
+                    c.crest_id,
+                    c.name.clone(),
+                    c.ally_id,
+                    c.ally_crest_id,
+                    c.ally_name.clone(),
+                )
+            },
+        )
+    };
+    let live = crate::game_loop::social::chat::player_by_name(world, &name).and_then(|oid| {
+        let p = world.objects.get_component::<Player>(&oid)?;
+        // `isOnlineInt() == 1`: a client, not detached or restored offline.
+        let online = client_for_player(world, oid).is_some()
+            && !world.offline_traders.contains_key(&oid)
+            && p.offline_play.is_none();
+        let last_access =
+            if crate::game_loop::social::chat::block_list::is_blocked(world, owner_id, oid) {
+                0
+            } else {
+                world.now_millis() as i32
+            };
+        Some((
+            oid,
+            p.level,
+            p.class_id,
+            p.clan_id,
+            p.create_date.clone(),
+            online,
+            last_access,
+        ))
+    });
+    let (friend_id, level, class_id, clan_id, create_date, online, last_access) = match live {
+        Some(l) => l,
+        None => {
+            let Some(r) = row else {
+                return;
+            };
+            let delay = ((world.now_millis() - r.last_access) / 1000) as i32;
+            (
+                friend_id,
+                r.level,
+                r.class_id,
+                r.clan_id,
+                r.create_date,
+                false,
+                delay,
+            )
+        }
+    };
+    let Some(created) = month_day(&create_date) else {
+        return;
+    };
+    let (clan_id, clan_crest_id, clan_name, ally_id, ally_crest_id, ally_name) =
+        clan_view(world, clan_id);
+    let memo = friend_memo(world, owner_id, friend_id, memo_row);
+    let pkt = server_packets::ex_friend_detail_info(&server_packets::FriendDetail {
+        owner_id,
+        name,
+        online,
+        friend_id,
+        level,
+        class_id,
+        clan_id,
+        clan_crest_id,
+        clan_name,
+        ally_id,
+        ally_crest_id,
+        ally_name,
+        created,
+        last_access: if block { last_access } else { -1 },
+        memo,
+    });
+    crate::game_loop::helpers::send_to_client(world, client_id, pkt);
+}
+
 // ---------------------------------------------------------------------------
 // Enter / leave world notifications
 // ---------------------------------------------------------------------------
@@ -110,7 +343,36 @@ pub(crate) fn handle_request_friend_invite(world: &mut World, client_id: u32, bo
         return;
     };
 
-    let Some((_, friend)) = find_player_by_name(world, &name) else {
+    // A talkable fake player: asked, and the add fails 10 s later. Java
+    // names it as typed, not by its proper name.
+    if crate::game_loop::npc::fake_player::talkable_name(world, &name).is_some() {
+        use crate::game_loop::npc::fake_player;
+        if fake_player::is_processing_request(world, player) {
+            send_sm_to_player(
+                world,
+                player,
+                sm_ids::C1_IS_ON_ANOTHER_TASK_PLEASE_TRY_AGAIN_LATER,
+                &[SmParam::Text(name)],
+            );
+        } else {
+            send_sm_to_player(
+                world,
+                player,
+                sm_ids::YOU_VE_REQUESTED_C1_TO_BE_ON_YOUR_FRIENDS_LIST,
+                &[SmParam::Text(name)],
+            );
+            fake_player::block_request_and_deny(
+                world,
+                player,
+                crate::model::components::social::FakePlayerRequest::Friend,
+            );
+        }
+        return;
+    }
+
+    let found = find_player_by_name(world, &name)
+        .filter(|&(_, friend)| !crate::game_loop::space::visibility::is_hidden(world, friend));
+    let Some((_, friend)) = found else {
         send_sm_to_player(world, player, sm_ids::FRIEND_INVITE_TARGET_NOT_FOUND, &[]);
         return;
     };
@@ -120,6 +382,25 @@ pub(crate) fn handle_request_friend_invite(world: &mut World, client_id: u32, bo
             player,
             sm_ids::YOU_CANNOT_ADD_YOURSELF_TO_YOUR_OWN_FRIEND_LIST,
             &[],
+        );
+        return;
+    }
+    if crate::game_loop::olympiad::in_match(world, player)
+        || crate::game_loop::olympiad::in_match(world, friend)
+    {
+        send_sm_to_player(
+            world,
+            player,
+            sm_ids::A_USER_CURRENTLY_PARTICIPATING_IN_THE_OLYMPIAD_CANNOT_SEND_PARTY_AND_FRIEND_INVITATIONS,
+            &[],
+        );
+        return;
+    }
+    if crate::game_loop::events::arena::is_on_event(world, player) {
+        send_message(
+            world,
+            client_id,
+            "You cannot request friendship while participating in an event.",
         );
         return;
     }
@@ -161,6 +442,16 @@ pub(crate) fn handle_request_friend_invite(world: &mut World, client_id: u32, bo
             player,
             sm_ids::C1_IS_ON_ANOTHER_TASK_PLEASE_TRY_AGAIN_LATER,
             &[SmParam::Text(name.clone())],
+        );
+        return;
+    }
+
+    if crate::game_loop::character::client_settings::refuses_friend_invite(world, friend, player) {
+        send_sm_to_player(
+            world,
+            player,
+            sm_ids::PREFERENCES_IS_CONFIGURED_TO_REFUSE_FRIEND_REQUESTS_AND_THE_FRIEND_INVITATION_OF_C1_IS_AUTOMATICALLY_REJECTED,
+            &[SmParam::PlayerName(player_name_or_empty(world, friend))],
         );
         return;
     }
@@ -318,6 +609,10 @@ pub(crate) fn handle_request_friend_del(world: &mut World, client_id: u32, body:
     });
     if let Some(fl) = world.objects.get_component_mut::<Friends>(&player) {
         fl.0.retain(|f| f.char_id != friend.char_id);
+    }
+    // `CharInfoTable.removeFriendMemo`.
+    if let Some(memos) = world.friend_memos.get_mut(&player) {
+        memos.remove(&friend.char_id);
     }
     send_sm_to_player(
         world,

@@ -22,6 +22,11 @@ fn clan_entry_queries() {
     world.clans.insert(
         clan_id,
         Clan {
+            sub_pledge_skills: Default::default(),
+            mercenaries: Default::default(),
+            exp: 0,
+            rank: 0,
+            vars: Default::default(),
             id: clan_id,
             name: "Recruiters".into(),
             leader_id: 3001,
@@ -52,7 +57,7 @@ fn clan_entry_queries() {
     let pkts = drain(&mut rx);
     let apply = pkts
         .iter()
-        .find(|p| is_ex(p, 0x0140))
+        .find(|p| is_ex(p, 0x143))
         .expect("ExPledgeRecruitApplyInfo");
     assert_eq!(&apply[3..7], &0i32.to_le_bytes());
 
@@ -61,7 +66,7 @@ fn clan_entry_queries() {
     let pkts = drain(&mut rx);
     let info = pkts
         .iter()
-        .find(|p| is_ex(p, 0x013f))
+        .find(|p| is_ex(p, 0x142))
         .expect("ExPledgeRecruitInfo");
     let mut r = commons::network::PacketReader::new(&info[3..]);
     assert_eq!(r.read_string().unwrap(), "Recruiters");
@@ -100,7 +105,7 @@ fn clan_recruit_board_search() {
     let pkts = drain(&mut rx);
     let page = pkts
         .iter()
-        .find(|p| is_ex(p, 0x0141))
+        .find(|p| is_ex(p, 0x144))
         .expect("ExPledgeRecruitBoardSearch");
     let mut r = commons::network::PacketReader::new(&page[3..]);
     assert_eq!(r.read_i32().unwrap(), 3); // current page echoed
@@ -201,10 +206,7 @@ fn recruit_board_register_update_remove_and_search() {
     body.extend(0i32.to_le_bytes());
     clans::handle_request_pledge_recruit_board_search(&world, 1, &body);
     let pkts = drain(&mut a_rx);
-    let page = pkts
-        .iter()
-        .find(|p| is_ex(p, 0x0141))
-        .expect("board search");
+    let page = pkts.iter().find(|p| is_ex(p, 0x144)).expect("board search");
     let mut r = commons::network::PacketReader::new(&page[3..]);
     assert_eq!(r.read_i32().unwrap(), 1); // page
     assert_eq!(r.read_i32().unwrap(), 1); // total pages
@@ -216,10 +218,7 @@ fn recruit_board_register_update_remove_and_search() {
     db2.extend(5000i32.to_le_bytes());
     clans::handle_request_pledge_recruit_board_detail(&world, 1, &db2);
     let pkts = drain(&mut a_rx);
-    let detail = pkts
-        .iter()
-        .find(|p| is_ex(p, 0x0142))
-        .expect("board detail");
+    let detail = pkts.iter().find(|p| is_ex(p, 0x145)).expect("board detail");
     let mut r = commons::network::PacketReader::new(&detail[3..]);
     assert_eq!(r.read_i32().unwrap(), 5000);
     assert_eq!(r.read_i32().unwrap(), 3);
@@ -229,7 +228,7 @@ fn recruit_board_register_update_remove_and_search() {
     clans::handle_request_pledge_recruit_apply_info(&world, 1);
     let apply = drain(&mut a_rx)
         .into_iter()
-        .find(|p| is_ex(p, 0x0140))
+        .find(|p| is_ex(p, 0x143))
         .expect("ExPledgeRecruitApplyInfo");
     assert_eq!(&apply[3..7], &1i32.to_le_bytes(), "ORDERED");
 
@@ -276,12 +275,9 @@ fn recruit_applicant_apply_and_accept() {
             .is_some_and(|m| m.contains_key(&3003))
     );
     let b_pkts = drain(&mut b_rx);
+    assert!(b_pkts.iter().any(|p| is_ex(p, 0x143)), "WAITING status ack");
     assert!(
-        b_pkts.iter().any(|p| is_ex(p, 0x0140)),
-        "WAITING status ack"
-    );
-    assert!(
-        drain(&mut a_rx).iter().any(|p| is_ex(p, 0x0147)),
+        drain(&mut a_rx).iter().any(|p| is_ex(p, 0x14A)),
         "leader gets the alarm"
     );
     assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
@@ -297,7 +293,7 @@ fn recruit_applicant_apply_and_accept() {
     clans::handle_request_pledge_waiting_applied(&world, 2);
     let applied = drain(&mut b_rx)
         .into_iter()
-        .find(|p| is_ex(p, 0x0143))
+        .find(|p| is_ex(p, 0x146))
         .expect("applied");
     let mut r = commons::network::PacketReader::new(&applied[3..]);
     assert_eq!(r.read_i32().unwrap(), 5000);
@@ -308,7 +304,7 @@ fn recruit_applicant_apply_and_accept() {
     clans::handle_request_pledge_waiting_list(&world, 1, &lb);
     let list = drain(&mut a_rx)
         .into_iter()
-        .find(|p| is_ex(p, 0x0144))
+        .find(|p| is_ex(p, 0x147))
         .expect("waiting list");
     let mut r = commons::network::PacketReader::new(&list[3..]);
     assert_eq!(r.read_i32().unwrap(), 1);
@@ -380,6 +376,9 @@ fn recruit_reject_and_draft_list_lifecycle() {
     );
 
     // Draft list: apply, search finds it, remove locks re-entry for 5 minutes.
+    // As written in Java only a clan *leader* gets past the first check, so the
+    // applicant leads a clan of their own.
+    install_clan(&mut world, 5001, &[3003]);
     clans::handle_request_pledge_draft_list_apply(&mut world, 2, &draft_list_apply_body(1, 0));
     assert!(world.recruit_waiting.contains_key(&3003));
     assert!(
@@ -398,7 +397,7 @@ fn recruit_reject_and_draft_list_lifecycle() {
     clans::handle_request_pledge_draft_list_search(&world, 1, &search);
     let found = drain(&mut a_rx)
         .into_iter()
-        .find(|p| is_ex(p, 0x0146))
+        .find(|p| is_ex(p, 0x149))
         .expect("draft search");
     let mut r = commons::network::PacketReader::new(&found[3..]);
     assert_eq!(r.read_i32().unwrap(), 1);

@@ -1,5 +1,5 @@
 //! `General.ini`'s quest keys — `OrderQuestListByQuestId`,
-//! `AutoDeleteInvalidQuestData`, and the two `AltDev*` switches.
+//! `AutoDeleteInvalidQuestData`, and the two `Development.ini` switches.
 //!
 //! `StoryQuestRewardBuff` has no test because it has no consumer to test:
 //! `Quest.giveStoryQuestReward` has **zero callers** in the Java tree and zero
@@ -14,18 +14,33 @@ use super::*;
 /// looks incidental and is not: a map keyed by id cannot hold two.
 #[test]
 fn the_quest_list_is_ordered_by_id_and_deduplicated() {
-    let registry = crate::scripts::build_registry(Vec::new());
-    // Real scripts, taken out of registry order and deliberately shuffled, with
-    // one repeated so the dedup has something to do.
-    let mut names: Vec<&'static str> = registry.names();
-    names.sort_by_key(|n| std::cmp::Reverse(registry.quest_id(n).unwrap_or(0)));
-    let mut picked: Vec<_> = names
-        .iter()
-        .filter_map(|n| registry.by_name(n))
-        .filter(|q| q.id() > 0)
-        .take(4)
+    // Quests out of id order, with one repeated so the dedup has something
+    // to do.
+    struct ById(i32);
+    impl crate::game_loop::quests::QuestScript for ById {
+        fn id(&self) -> i32 {
+            self.0
+        }
+        fn name(&self) -> &'static str {
+            "ById"
+        }
+        fn html_dir(&self) -> &'static str {
+            ""
+        }
+        fn start_npcs(&self) -> &[i32] {
+            &[]
+        }
+        fn talk_npcs(&self) -> &[i32] {
+            &[]
+        }
+        fn on_talk(&self, _ctx: &mut crate::game_loop::quests::QuestCtx) -> Option<String> {
+            None
+        }
+    }
+    let mut picked: Vec<Arc<dyn crate::game_loop::quests::QuestScript>> = [620, 255, 641, 33]
+        .into_iter()
+        .map(|id| Arc::new(ById(id)) as Arc<dyn crate::game_loop::quests::QuestScript>)
         .collect();
-    assert!(picked.len() >= 3, "need a few real quests to order");
     let dup = picked[0].clone();
     picked.push(dup);
     let before: Vec<i32> = picked.iter().map(|q| q.id()).collect();
@@ -126,12 +141,12 @@ fn a_known_quest_state_is_left_alone() {
     assert!(!bundle.quests.0.contains_key("NoSuchQuest"));
 }
 
-/// `AltDevNoQuests` empties the registry. Despite the name it is **not**
+/// `NoQuests` empties the registry. Despite the name it is **not**
 /// quests-only: Java returns from `executeScriptList()` before loading
 /// anything, so AI and event scripts go with them.
 #[test]
-fn alt_dev_no_quests_registers_nothing() {
-    let full = crate::scripts::build_registry(Vec::new());
+fn no_quests_registers_nothing() {
+    let full = crate::scripts::build_registry();
     assert!(
         !full.names().is_empty(),
         "sanity: the real registry has scripts"

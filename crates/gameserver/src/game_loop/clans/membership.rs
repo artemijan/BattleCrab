@@ -69,7 +69,7 @@ fn check_clan_join_condition(
         send_sm_with(
             world,
             requestor_oid,
-            sm_ids::YOU_HAVE_INVITED_THE_WRONG_TARGET,
+            sm_ids::THE_TARGET_CANNOT_BE_INVITED,
             &[],
         );
         return false;
@@ -105,8 +105,11 @@ fn check_clan_join_condition(
         send_sm_with(
             world,
             requestor_oid,
-            sm_ids::C1_CANNOT_JOIN_THE_CLAN_ONE_DAY_HAS_NOT_PASSED_SINCE_LEAVING,
-            &[SmParam::Text(target.name.clone())],
+            sm_ids::C1_WILL_BE_ABLE_TO_JOIN_YOUR_CLAN_IN_S2_MIN_AFTER_LEAVING_THE_PREVIOUS_ONE,
+            &[
+                SmParam::Text(target.name.clone()),
+                SmParam::Int(world.cfg.character.alt_clan_join_mins),
+            ],
         );
         return false;
     }
@@ -144,6 +147,48 @@ fn check_clan_join_condition(
 /// `RequestJoinPledge` (0x26): a clan member invites the target player. Guards,
 /// then parks the invite in the `PendingRequest` slot and puts `AskJoinPledge`
 /// on the target's screen.
+/// `RequestJoinPledge`'s fake player branch, read off the inviter's *target*
+/// rather than the packet: a talkable fake player in a clan refuses at once;
+/// one without lets the invitation lapse 10 s later. `false` when the target
+/// is no talkable fake player.
+fn invite_fake_player(world: &mut World, player: i32) -> bool {
+    use crate::game_loop::npc::fake_player;
+    let Some(target) = crate::game_loop::combat::target::current(world, player) else {
+        return false;
+    };
+    let Some(holder) = fake_player::holder(world, target) else {
+        return false;
+    };
+    let clan_id = holder.clan_id;
+    let Some(name) = crate::game_loop::helpers::maybe_object_name(world, target)
+        .and_then(|n| fake_player::talkable_name(world, &n))
+    else {
+        return false;
+    };
+    if clan_id > 0 {
+        send_sm_with(
+            world,
+            player,
+            sm_ids::THIS_CHARACTER_IS_A_MEMBER_OF_ANOTHER_CLAN,
+            &[],
+        );
+    } else if fake_player::is_processing_request(world, player) {
+        send_sm_with(
+            world,
+            player,
+            sm_ids::C1_IS_ON_ANOTHER_TASK_PLEASE_TRY_AGAIN_LATER,
+            &[crate::network::server_packets::SmParam::Text(name)],
+        );
+    } else {
+        fake_player::block_request_and_deny(
+            world,
+            player,
+            crate::model::components::social::FakePlayerRequest::Clan,
+        );
+    }
+    true
+}
+
 pub(crate) fn handle_request_join_pledge(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -160,16 +205,45 @@ pub(crate) fn handle_request_join_pledge(world: &mut World, client_id: u32, body
     if clan_id == 0 {
         return; // Java: getClan() == null → silent
     }
-    // Java resolves the target through `World.getPlayer(objectId)` (online only).
-    if client_for_player(world, target_oid).is_none() {
-        send_sm_with(
-            world,
-            player,
-            sm_ids::YOU_HAVE_INVITED_THE_WRONG_TARGET,
-            &[],
-        );
+    if invite_fake_player(world, player) {
         return;
     }
+    // Java resolves the target through `World.getPlayer(objectId)` (online only).
+    if client_for_player(world, target_oid).is_none() {
+        send_sm_with(world, player, sm_ids::THE_TARGET_CANNOT_BE_INVITED, &[]);
+        return;
+    }
+    invite_to_pledge(world, player, clan_id, target_oid, pledge_type);
+}
+
+/// `RequestClanAskJoinByName` (0xD0:0xBC): `name`, `pledgeType`. Unlike the
+/// by-target request there is no fake player branch and no separate
+/// "not online" message: an unknown name is `checkClanJoinCondition`'s
+/// null target (152, after the privilege check).
+pub(crate) fn handle_clan_ask_join_by_name(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let mut r = PacketReader::new(body);
+    let (Some(name), Some(pledge_type)) = (r.read_string(), r.read_i32()) else {
+        return;
+    };
+    let clan_id = clan_of_or_zero(world, player);
+    if clan_id == 0 {
+        return;
+    }
+    let target_oid = crate::game_loop::social::chat::player_by_name(world, &name).unwrap_or(-1);
+    invite_to_pledge(world, player, clan_id, target_oid, pledge_type);
+}
+
+/// The shared tail: `checkClanJoinCondition`, `setRequest`, `AskJoinPledge`.
+fn invite_to_pledge(
+    world: &mut World,
+    player: i32,
+    clan_id: i32,
+    target_oid: i32,
+    pledge_type: i32,
+) {
     if !check_clan_join_condition(world, player, target_oid, pledge_type) {
         return;
     }
@@ -205,12 +279,7 @@ pub(crate) fn handle_request_join_pledge(world: &mut World, client_id: u32, body
     send_to_member(
         world,
         target_oid,
-        server_packets::ask_join_pledge(
-            player,
-            &player_name_or_empty(world, player),
-            pledge_type,
-            &clan_name,
-        ),
+        server_packets::ask_join_pledge(player, &player_name_or_empty(world, player), &clan_name),
     );
 }
 
@@ -296,6 +365,7 @@ pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, 
             return;
         };
         ClanMember {
+            online_time_ms: 0,
             char_id: player_oid,
             name: p.name.clone(),
             level: p.level,
@@ -375,8 +445,10 @@ pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, 
     }
 
     let add = server_packets::pledge_show_member_list_add(&member);
-    let info =
-        server_packets::pledge_show_info_update(world.clans.get(&clan_id).expect("inserted above"));
+    let info = server_packets::pledge_show_info_update(
+        world.clans.get(&clan_id).expect("inserted above"),
+        super::pledge_standing(world, clan_id),
+    );
     let count = server_packets::ex_pledge_count(
         world
             .clans
@@ -392,13 +464,13 @@ pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, 
         send_to_member(world, oid, count.clone());
     }
     // "this activates the clan tab on the new member".
-    for pkt in server_packets::pledge_show_member_list_all_tabs(
-        world.clans.get(&clan_id).expect("inserted above"),
-        &world.objects,
-    ) {
+    for pkt in super::member_list_packets(world, world.clans.get(&clan_id).expect("inserted above"))
+    {
         send_to_member(world, player_oid, pkt);
     }
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
+    // `ON_PLAYER_CLAN_JOIN`.
+    crate::game_loop::character::daily_missions::on_clan_join(world, player_oid);
 }
 
 /// Java `Clan.removeClanMember(objectId, clanJoinExpiryTime)`, narrowed to the
@@ -499,6 +571,8 @@ pub(crate) fn remove_clan_member(
         // clan fields zeroed, join penalty stamped, window closed.
         remove_clan_advent(world, member_oid);
         remove_clan_skills_from_member(world, member_oid);
+        // `MonsterArena`'s `ON_PLAYER_CLAN_LEFT` listener.
+        crate::scripts::monster_arena::on_player_clan_left(world, member_oid);
         if let Some(p) = world.objects.get_component_mut::<Player>(&member_oid) {
             if !p.is_noble {
                 p.title.clear();
@@ -540,7 +614,13 @@ pub(crate) fn handle_request_withdrawal_pledge(world: &mut World, client_id: u32
         return;
     };
     let clan_id = p.clan_id;
-    if refuse_if_clanless(world, player, clan_id) {
+    // Java answers a clanless caller with its own message (3858).
+    if clan_id == 0 {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_ARE_NOT_A_CLAN_MEMBER_2,
+        );
         return;
     }
     if p.clan_leader {
@@ -640,8 +720,14 @@ pub(crate) fn handle_request_oust_pledge_member(world: &mut World, client_id: u3
         return;
     }
 
-    let penalty_until = now_millis() + clan_join_penalty_ms(world);
-    remove_clan_member(world, clan_id, member.char_id, penalty_until);
+    let now = now_millis();
+    remove_clan_member(
+        world,
+        clan_id,
+        member.char_id,
+        now + clan_join_penalty_ms(world),
+    );
+    let penalty_until = now + super::clan_oust_penalty_ms(world);
     let dissolving = world
         .clans
         .get(&clan_id)
@@ -723,7 +809,10 @@ pub(crate) fn handle_dissolve_clan(world: &mut World, client_id: u32, player_oid
         );
         return;
     }
-    if clan.castle_id != 0 {
+    if clan.castle_id != 0
+        || super::hideout_of(world, clan_id) != 0
+        || crate::game_loop::siege::orc_fortress::fort_id_of_clan(world, clan_id) != 0
+    {
         // Java folds castle/clan-hall/fort ownership into SM 266.
         send_sm(
             world,
@@ -732,7 +821,11 @@ pub(crate) fn handle_dissolve_clan(world: &mut World, client_id: u32, player_oid
         );
         return;
     }
-    if world.sieges.values().any(|s| s.is_registered(clan_id)) {
+    // Every castle's registrations, then every fortress's
+    // (`FortSiegeManager.checkIsRegistered`, a `fortsiege_clans` row).
+    if world.sieges.values().any(|s| s.is_registered(clan_id))
+        || crate::game_loop::siege::orc_fortress::is_registered(world, clan_id)
+    {
         send_sm(
             world,
             client_id,
@@ -749,10 +842,12 @@ pub(crate) fn handle_dissolve_clan(world: &mut World, client_id: u32, player_oid
         return;
     }
     if clan.dissolving_expiry_time > now_millis() {
-        send_sm(
+        // Essence names the clan.
+        send_sm_with(
             world,
-            client_id,
-            sm_ids::YOU_HAVE_ALREADY_REQUESTED_THE_DISSOLUTION_OF_YOUR_CLAN,
+            player_oid,
+            sm_ids::YOU_HAVE_ALREADY_REQUESTED_THE_DISSOLUTION_OF_S1_CLAN,
+            &[SmParam::Text(clan.name.clone())],
         );
         return;
     }

@@ -33,7 +33,7 @@ pub(crate) fn give_item(
     use server_packets::sm_ids;
 
     if item_id <= 0 || item_count <= 0 {
-        send_sm(world, target_oid, sm_ids::THERE_WAS_NOTHING_FOUND_INSIDE);
+        send_sm(world, target_oid, sm_ids::FAILED_TO_CHANGE_THE_ITEM);
         return;
     }
     // Java `Restoration`: `if (_itemEnchantmentLevel > 0) setEnchantLevel(...)`.
@@ -63,7 +63,7 @@ pub(crate) fn give_item_random(world: &mut World, target_oid: i32, groups: &[Res
         chance_from += group.chance;
     }
     let Some(items) = picked else {
-        send_sm(world, target_oid, sm_ids::THERE_WAS_NOTHING_FOUND_INSIDE);
+        send_sm(world, target_oid, sm_ids::FAILED_TO_CHANGE_THE_ITEM);
         return;
     };
     // Java `RestorationRandom`: roll `Rnd.get(minEnchant, maxEnchant)` (inclusive)
@@ -118,7 +118,7 @@ pub(crate) fn grant_and_notify(world: &mut World, target_oid: i32, grants: &[(i3
             // single enchanted → "obtained a +S1 S2"; else "obtained S1".
             let sm = if amount <= 1 && enchant > 0 {
                 server_packets::system_message_with(
-                    sm_ids::YOU_HAVE_OBTAINED_A_S1_S2,
+                    sm_ids::YOU_HAVE_OBTAINED_S1_S2,
                     &[SmParam::Int(enchant), SmParam::ItemName(item_id)],
                 )
             } else {
@@ -259,19 +259,9 @@ pub(crate) fn roll_magic_failure(
                 // in the terms of the skill that caused it.
                 send_sm(world, caster_oid, sm_ids::DRAIN_WAS_ONLY_50_SUCCESSFUL);
             } else {
-                // Java `Formulas.calcMagicDam`: the caster is told whose
-                // resistance halved it, target first then attacker, both as
-                // plain names.
-                use commons::system_messages::generated::DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC;
-                let message = DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC::new(
-                    creature_name(world, target_oid),
-                    creature_name(world, caster_oid),
-                );
-                helpers::send_to_player(
-                    world,
-                    caster_oid,
-                    server_packets::system_message(&message),
-                );
+                // Java `Formulas.calcMagicDam`: a halved non-drain hit says
+                // "Your attack has failed."
+                send_sm(world, caster_oid, sm_ids::YOUR_ATTACK_HAS_FAILED);
             }
             formulas::magic::MagicFailure::Half
         } else {
@@ -327,9 +317,198 @@ pub(crate) fn give_sp(world: &mut World, caster_oid: i32, target_oid: i32, sp: i
         && world
             .objects
             .has_component::<crate::model::Player>(&target_oid);
-    let dead = helpers::is_dead(world, target_oid);
+    let dead = helpers::is_alike_dead(world, target_oid);
     if both_players && !dead {
         crate::game_loop::death::add_exp_and_sp(world, caster_oid, 0.0, sp as f64, false);
+    }
+}
+
+/// The guard `GiveSp`, `GiveExpAndSp`, `GiveXp` and `GiveClanReputation`
+/// share: both ends players, the effected not alike-dead.
+fn players_and_effected_alive(world: &World, caster_oid: i32, target_oid: i32) -> bool {
+    world
+        .objects
+        .has_component::<crate::model::Player>(&caster_oid)
+        && world
+            .objects
+            .has_component::<crate::model::Player>(&target_oid)
+        && !helpers::is_alike_dead(world, target_oid)
+}
+
+/// `GiveExpAndSp.instant`: only when both amounts are non-zero, the bare
+/// `stat.addExp(xp)` and `stat.addSp(sp)` on the **effector** — `addSp`
+/// broadcasts the exp/SP UserInfo when it took — then
+/// `YOU_HAVE_ACQUIRED_S1_XP_BONUS_S2_AND_S3_SP_BONUS_S4(xp, 0, sp, 0)`.
+pub(crate) fn give_exp_and_sp(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    xp: i32,
+    sp: i32,
+) {
+    if !players_and_effected_alive(world, caster_oid, target_oid) || sp == 0 || xp == 0 {
+        return;
+    }
+    crate::game_loop::death::add_exp(world, caster_oid, xp as i64);
+    if crate::game_loop::death::add_sp(world, caster_oid, sp as i64) {
+        crate::game_loop::character::player_info::broadcast_user_info(world, caster_oid);
+    }
+    send_sm_with(
+        world,
+        caster_oid,
+        server_packets::sm_ids::YOU_HAVE_ACQUIRED_S1_XP_BONUS_S2_AND_S3_SP_BONUS_S4,
+        &[
+            server_packets::SmParam::Long(xp as i64),
+            server_packets::SmParam::Long(0),
+            server_packets::SmParam::Long(sp as i64),
+            server_packets::SmParam::Long(0),
+        ],
+    );
+}
+
+/// `GiveXp.instant`: below `level` the scroll pays `xp / 100.0 ·
+/// percentage`, otherwise `xp`, through the two-argument `addExpAndSp`.
+pub(crate) fn give_xp(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    xp: i64,
+    level: i32,
+    percentage: f64,
+) {
+    if !players_and_effected_alive(world, caster_oid, target_oid) {
+        return;
+    }
+    let player_level = helpers::level_of(world, caster_oid).unwrap_or(0);
+    let amount = if player_level < level {
+        (xp as f64 / 100.0) * percentage
+    } else {
+        xp as f64
+    };
+    crate::game_loop::death::add_exp_and_sp(world, caster_oid, amount, 0.0, false);
+}
+
+/// `GivePetXp.instant`: `effector.hasPet()` gates, then
+/// `effected.asPlayer().getPet()` earns. The crystals target the `PET`, and a
+/// summon's `asPlayer()` is its owner, so the pet reached is the one the
+/// skill landed on.
+pub(crate) fn give_pet_xp(world: &mut World, caster_oid: i32, target_oid: i32, xp: i32) {
+    if crate::game_loop::servitor::pet_of(world, caster_oid).is_none() {
+        return;
+    }
+    let owner = crate::game_loop::servitor::owner_of(world, target_oid).unwrap_or(target_oid);
+    crate::game_loop::servitor::add_pet_exp(world, owner, xp as f64, 0.0);
+}
+
+/// `GiveClanReputation.instant`: `clan.addReputationScore(reputation)`, then
+/// `CLAN_REPUTATION_POINTS_S1` to every online member.
+pub(crate) fn give_clan_reputation(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    reputation: i32,
+) {
+    if !players_and_effected_alive(world, caster_oid, target_oid) {
+        return;
+    }
+    let Some(clan_id) = crate::game_loop::clans::clan_of(world, caster_oid) else {
+        return;
+    };
+    crate::game_loop::clans::add_clan_reputation(world, clan_id, reputation);
+    let sm = server_packets::system_message_with(
+        server_packets::sm_ids::CLAN_REPUTATION_POINTS_S1,
+        &[server_packets::SmParam::Int(reputation)],
+    );
+    let members: Vec<i32> = world
+        .clans
+        .get(&clan_id)
+        .map(|c| c.members.iter().map(|m| m.char_id).collect())
+        .unwrap_or_default();
+    for member in members {
+        helpers::send_to_player(world, member, sm.clone());
+    }
+}
+
+/// `PkCount.instant`: a player with PK kills moves by `amount`, floored at
+/// 0, then `updateUserInfo`. A clean record is left alone.
+pub(crate) fn pk_count(world: &mut World, target_oid: i32, amount: i32) {
+    let Some(p) = world
+        .objects
+        .get_component_mut::<crate::model::Player>(&target_oid)
+    else {
+        return;
+    };
+    if p.pk_kills > 0 {
+        p.pk_kills = (p.pk_kills + amount).max(0);
+        crate::game_loop::character::pk_penalty::on_pk_kills_set(world, target_oid);
+        crate::game_loop::character::player_info::send_user_info(world, target_oid);
+    }
+}
+
+/// `VitalityPointUp.instant`: the quiet, rate-free `updateVitalityPoints`,
+/// the `VITA_FAME` UserInfo, and the vitality items' InventoryUpdate 1 s on.
+pub(crate) fn vitality_point_up(world: &mut World, target_oid: i32, value: i32) {
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&target_oid)
+    {
+        return;
+    }
+    crate::game_loop::character::vitality::update_vitality_points(world, target_oid, value, false);
+    crate::game_loop::character::player_info::send_user_info(world, target_oid);
+    world.scheduler.schedule(
+        world.tick + crate::scheduler::ms_to_ticks(1000),
+        crate::scheduler::ScheduledTask::VitalityItemsUpdate {
+            player_oid: target_oid,
+        },
+    );
+}
+
+/// `SayhaGraceSupport.instant`: one `Rnd.nextDouble() * 100` roll — up to
+/// 0.1 → 4 h, 0.3 → 3 h, 0.6 → 2 h, 1.1 → 1 h, otherwise nothing.
+pub(crate) fn sayha_grace_support(world: &mut World, target_oid: i32) {
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&target_oid)
+    {
+        return;
+    }
+    let rnd = world.roll_f64() * 100.0;
+    let hours = if rnd <= 0.1 {
+        4
+    } else if rnd <= 0.3 {
+        3
+    } else if rnd <= 0.6 {
+        2
+    } else if rnd <= 1.1 {
+        1
+    } else {
+        return;
+    };
+    crate::game_loop::character::vitality::set_sayha_grace_support_end_time(
+        world,
+        target_oid,
+        commons::util::now_millis() + 3_600_000 * hours,
+    );
+}
+
+/// `ResetInstanceEntry.instant`: per id, `deleteInstanceTime` and
+/// `"<name> entry has been reset."` — `getInstanceName` of an unknown id is
+/// `null`, which Java's concatenation prints as the word.
+pub(crate) fn reset_instance_entry(world: &mut World, caster_oid: i32, instance_ids: &[i32]) {
+    for &id in instance_ids {
+        crate::game_loop::space::instances::delete_instance_time(world, caster_oid, id);
+        let name = world
+            .data
+            .instance_templates
+            .instance_name(id)
+            .unwrap_or("null")
+            .to_string();
+        helpers::send_message_to_player(
+            world,
+            caster_oid,
+            &format!("{name} entry has been reset."),
+        );
     }
 }
 
@@ -360,40 +539,37 @@ pub(crate) fn open_recipe_book(world: &mut World, caster_oid: i32, dwarven: bool
     }
 }
 
-/// `FocusMomentum.instant` — the "Force" charge gain (Force Meditation and
-/// friends), capped at Java's hardcoded fallback for the never-set
-/// `MAX_MOMENTUM` stat.
-pub(crate) fn focus_momentum(world: &mut World, target_oid: i32, amount: i32, max_charges: i32) {
-    use server_packets::{SmParam, sm_ids};
-    let max = max_charges.min(8);
-    let current = world
+/// `(int) getStat().getValue(Stat.MAX_MOMENTUM, 1)` — all three readers
+/// (`FocusMomentum`, `FocusMaxMomentum`, `GetMomentum`) pass base 1, so the
+/// cap is `mul × 1 + add`: one more than the `FocusEnergy` passives' sum, and
+/// 1 with none of them.
+fn max_momentum(world: &World, player_oid: i32) -> i32 {
+    world
         .objects
-        .get_component::<crate::model::Player>(&target_oid)
-        .map(|p| p.charges)
-        .unwrap_or(0);
-    let Some(client_id) = helpers::client_for_player(world, target_oid) else {
-        return;
-    };
-    if current >= max {
-        helpers::send_to_client(
-            world,
-            client_id,
-            server_packets::system_message_with(
-                sm_ids::YOUR_FORCE_HAS_REACHED_MAXIMUM_CAPACITY,
-                &[],
-            ),
-        );
-        return;
-    }
-    let new_charge = (current + amount).min(max);
+        .get_component::<crate::model::components::stats::StatModifiers>(&player_oid)
+        .map_or(1.0, |m| {
+            crate::model::stat_finalize::finalize(m, crate::model::stats::Stat::MaxMomentum, 1.0)
+        }) as i32
+}
+
+/// `Player.setCharges` — which also restarts the decay clock.
+fn set_charges(world: &mut World, player_oid: i32, charges: i32) {
     if let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::Player>(&target_oid)
+        .get_component_mut::<crate::model::Player>(&player_oid)
     {
-        p.charges = new_charge;
+        p.charges = charges;
     }
-    // `setCharges` restarts the decay clock.
-    arm_charge_decay(world, target_oid);
+    arm_charge_decay(world, player_oid, true);
+}
+
+/// The shared tail of `FocusMomentum`/`GetMomentum`: SM 324 at the cap, else
+/// SM 323 with the new count, then `EtcStatusUpdate`.
+fn send_force_level(world: &World, player_oid: i32, new_charge: i32, max: i32) {
+    use server_packets::{SmParam, sm_ids};
+    let Some(client_id) = helpers::client_for_player(world, player_oid) else {
+        return;
+    };
     if new_charge == max {
         helpers::send_sm_bare_to_client(
             world,
@@ -408,7 +584,81 @@ pub(crate) fn focus_momentum(world: &mut World, target_oid: i32, amount: i32, ma
             &[SmParam::Int(new_charge)],
         );
     }
-    crate::game_loop::helpers::send_etc_status_update(world, client_id, target_oid);
+    helpers::send_etc_status_update(world, client_id, player_oid);
+}
+
+/// `FocusMomentum.instant` — the "Force" charge gain (Force Meditation and
+/// friends), capped at `min(maxCharges, MAX_MOMENTUM)`.
+pub(crate) fn focus_momentum(
+    world: &mut World,
+    target_oid: i32,
+    skill: &Skill,
+    amount: i32,
+    max_charges: i32,
+) {
+    let Some(current) = world
+        .objects
+        .get_component::<crate::model::Player>(&target_oid)
+        .map(|p| p.charges)
+    else {
+        return;
+    };
+    let max = max_charges.min(max_momentum(world, target_oid));
+    if current >= max {
+        if !skill.is_triggered_skill
+            && let Some(client_id) = helpers::client_for_player(world, target_oid)
+        {
+            helpers::send_sm_bare_to_client(
+                world,
+                client_id,
+                server_packets::sm_ids::YOUR_FORCE_HAS_REACHED_MAXIMUM_CAPACITY,
+            );
+        }
+        return;
+    }
+    let new_charge = (current + amount).min(max);
+    set_charges(world, target_oid, new_charge);
+    send_force_level(world, target_oid, new_charge, max);
+}
+
+/// `FocusMaxMomentum.instant` — charges straight to `MAX_MOMENTUM`. Always
+/// SM 323, even when that is the cap.
+pub(crate) fn focus_max_momentum(world: &mut World, target_oid: i32) {
+    use server_packets::{SmParam, sm_ids};
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&target_oid)
+    {
+        return;
+    }
+    let count = max_momentum(world, target_oid);
+    set_charges(world, target_oid, count);
+    if let Some(client_id) = helpers::client_for_player(world, target_oid) {
+        helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::YOUR_FORCE_HAS_INCREASED_TO_LEVEL_S1,
+            &[SmParam::Int(count)],
+        );
+        helpers::send_etc_status_update(world, client_id, target_oid);
+    }
+}
+
+/// `GetMomentum.onActionTime` — one charge per tick, up to `MAX_MOMENTUM`.
+/// Unlike `FocusMomentum` there is no early refusal: at the cap it still
+/// re-sets the count and sends SM 324.
+pub(crate) fn get_momentum(world: &mut World, target_oid: i32) {
+    let Some(current) = world
+        .objects
+        .get_component::<crate::model::Player>(&target_oid)
+        .map(|p| p.charges)
+    else {
+        return;
+    };
+    let max = max_momentum(world, target_oid);
+    let new_charge = (current + 1).min(max);
+    set_charges(world, target_oid, new_charge);
+    send_force_level(world, target_oid, new_charge, max);
 }
 
 /// `ChangeFace` / `ChangeHairStyle` / `ChangeHairColor` — the appearance
@@ -468,4 +718,56 @@ pub(crate) fn random_damage_multiplier_of(world: &mut World, oid: i32) -> f64 {
     }
     let roll = world.roll(2 * r + 1) - r;
     crate::model::formulas::physical::random_damage_multiplier(roll)
+}
+
+/// `ExceedingPhysicalAttackSpeed` / `ExceedingMagicalAttackSpeed.instant` on
+/// the **effector**: `bonus = speed × percent / 100`. Under the cap
+/// (`MaxPAtkSpeed` / `MaxMAtkSpeed`) the whole bonus is added to the speed;
+/// over it, the speed is raised to exactly the cap and the excess becomes a
+/// P.Atk/M.Atk multiplier of `atk + excess` — Java's literal
+/// `mergeMul(stat, currentAtk + excessBonusSpeed)`, kept.
+///
+/// Both merges are made outside `pump`, so they hold only until the
+/// effector's next stat rebuild (any buff or gear change) folds them away.
+/// Only a player's maps are kept live between rebuilds here: an NPC
+/// effector's stats are refolded from its template and buffs whole, which
+/// has nowhere to hold an un-pumped merge (no NPC carries these).
+pub(crate) fn exceeding_attack_speed(world: &mut World, effector: i32, magic: bool, percent: i32) {
+    use crate::model::stats::Stat;
+    let Some(c) = world
+        .objects
+        .get_component::<CombatStats>(&effector)
+        .copied()
+    else {
+        return;
+    };
+    let caps = &world.data.combat_caps;
+    let (speed, atk, cap, speed_stat, atk_stat) = if magic {
+        (
+            c.m_atk_spd,
+            c.m_atk,
+            caps.max_m_atk_speed,
+            Stat::MagicAttackSpeed,
+            Stat::MagicalAttack,
+        )
+    } else {
+        (
+            c.p_atk_spd,
+            c.p_atk,
+            caps.max_p_atk_speed,
+            Stat::PhysicalAttackSpeed,
+            Stat::PhysicalAttack,
+        )
+    };
+    let speed = f64::from(speed);
+    let bonus = speed * f64::from(percent) / 100.0;
+    let (add, mul) = if speed + bonus > cap {
+        let to_cap = cap - speed;
+        (to_cap, Some((atk_stat, atk + (bonus - to_cap))))
+    } else {
+        (bonus, None)
+    };
+    crate::game_loop::stats::context::with_stat_ctx(world, effector, |ctx| {
+        ctx.merge_unpumped(Some((speed_stat, add)), mul);
+    });
 }

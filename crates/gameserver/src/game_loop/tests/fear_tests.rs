@@ -54,6 +54,10 @@ fn fear_skill(id: i32) -> Skill {
         activate_rate: -1,
         lvl_bonus_rate: 0,
         over_hit: false,
+        light_soul_max_consume: 0,
+        shadow_soul_max_consume: 0,
+        is_triggered_skill: false,
+        charge_consume_count: 0,
         abnormal_visuals: Vec::new(),
         toggle_group_id: 0,
         affect_scope: AffectScope::Single,
@@ -63,6 +67,9 @@ fn fear_skill(id: i32) -> Skill {
         can_be_dispelled: true,
         is_debuff: true,
         stay_after_death: false,
+        irreplaceable_buff: false,
+        subordination_abnormal_type: "NONE".to_owned(),
+        abnormal_instant: false,
         effects: vec![SkillEffect::Fear { ticks: 5 }],
         ..Default::default()
     }

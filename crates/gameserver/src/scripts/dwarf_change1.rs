@@ -8,14 +8,19 @@
 //!
 //! | Script | Target | Proof |
 //! |---|---|---|
-//! | Blacksmith (Tapoy, Mendio, Opix, Bolin) | Artisan (56) | Final Pass Certificate |
-//! | Warehouse (Moke, Rikadio, Ranspo, Alder) | Scavenger (54) | Ring of Raven |
+//! | Blacksmith (Tapoy, Mendio, Opix) | Artisan (56) | Final Pass Certificate |
+//! | Warehouse (Moke, Rikadio, Ranspo) | Scavenger (54) | Ring of Raven |
 //!
 //! The two scripts are identical bar the NPC list, target class, proof item
 //! and the category their `onTalk` gates on, so they share one implementation
 //! parameterised by [`Branch`]. Dialog-only utility scripts (id ≤ 0), driven
 //! through `Quest <name> <event>` bypasses in the dist htmls — the same shape
 //! as [`super::orc_change1`].
+//!
+//! **Essence:** Java keeps the coupon call, but the Essence datapack declares
+//! no D-grade shadow coupon, so `give_items` drops it and nothing arrives.
+//! The proof items still exist as templates; Essence ships no quest that
+//! hands them out.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, echoed_page};
 
@@ -28,10 +33,10 @@ const ARTISAN: i32 = 56;
 const FINAL_PASS_CERTIFICATE: i32 = 1635;
 const RING_OF_RAVEN: i32 = 1642;
 
-/// Tapoy, Mendio, Opix, Bolin.
-const BLACKSMITH_NPCS: [i32; 4] = [30499, 30504, 30595, 32093];
-/// Moke, Rikadio, Ranspo, Alder.
-const WAREHOUSE_NPCS: [i32; 4] = [30498, 30503, 30594, 32092];
+/// Tapoy, Mendio, Opix.
+const BLACKSMITH_NPCS: [i32; 3] = [30499, 30504, 30595];
+/// Moke, Rikadio, Ranspo.
+const WAREHOUSE_NPCS: [i32; 3] = [30498, 30503, 30594];
 
 /// Java uses `30499-12.htm` / `30498-12.htm` for the fourth-class refusal —
 /// the *first* NPC's page, whichever NPC you are actually talking to.

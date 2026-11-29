@@ -113,7 +113,9 @@ fn a_melee_hit_absorbs_hp_for_the_attacker() {
 
     // The absorb rolls `roll_f64` (< chance); 0 always wins.
     world.force_rolls([0]);
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 40.0, false, None);
+    combat::apply_attack_damage(
+        &mut world, ATTACKER, mob, 40.0, false, false, None, false, 0,
+    );
     assert_eq!(hp(&world, ATTACKER), 30.0, "50% of 40 damage came back");
 }
 
@@ -142,7 +144,9 @@ fn the_vampiric_cap_is_recoverable_hp_and_the_victim_scales_it() {
     // Baseline: 50 % of 40 damage, uncapped.
     set_hp(&mut world, ATTACKER, 10.0);
     world.force_rolls([0]);
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 40.0, false, None);
+    combat::apply_attack_damage(
+        &mut world, ATTACKER, mob, 40.0, false, false, None, false, 0,
+    );
     assert_eq!(hp(&world, ATTACKER), 30.0, "20 absorbed");
 
     // `LimitHp`-style cap at 70 %: with max 100 the ceiling is 70, so from 60
@@ -163,7 +167,9 @@ fn the_vampiric_cap_is_recoverable_hp_and_the_victim_scales_it() {
     let ceiling = (max_hp * 0.7).floor();
     set_hp(&mut world, ATTACKER, ceiling - 9.0);
     world.force_rolls([0]);
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 40.0, false, None);
+    combat::apply_attack_damage(
+        &mut world, ATTACKER, mob, 40.0, false, false, None, false, 0,
+    );
     assert_eq!(
         hp(&world, ATTACKER),
         ceiling,
@@ -185,14 +191,16 @@ fn the_vampiric_cap_is_recoverable_hp_and_the_victim_scales_it() {
     }
     set_hp(&mut world, ATTACKER, 10.0);
     world.force_rolls([0]);
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 40.0, false, None);
+    combat::apply_attack_damage(
+        &mut world, ATTACKER, mob, 40.0, false, false, None, false, 0,
+    );
     assert_eq!(hp(&world, ATTACKER), 40.0, "20 x 1.5 = 30 absorbed");
 }
 
-/// **A bow drains nothing** — Java's "Do not absorb if weapon is ranged" is the
-/// first gate, ahead of the chance roll.
+/// **A bow drains too** — Essence 10.1's `reduceCurrentHp` has no ranged-weapon
+/// gate, only the PvP and skill ones.
 #[test]
-fn a_ranged_weapon_absorbs_nothing() {
+fn a_ranged_weapon_absorbs_like_any_other() {
     let (mut world, mob) = onhit_world();
     world.data.item_data = dist::items_owned();
     add_stat(&mut world, ATTACKER, Stat::AbsorbDamagePercent, 0.5);
@@ -202,12 +210,18 @@ fn a_ranged_weapon_absorbs_nothing() {
         let World { objects, data, .. } = &mut world;
         let inv = objects.get_component_mut::<Inventory>(&ATTACKER).unwrap();
         let oid = inv.add_item(&data.item_data, 0x5200_0001, 13, 1); // Short Bow
-        inv.equip_item(&data.item_data, oid);
+        inv.equip_item(
+            &data.item_data,
+            oid,
+            crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+        );
     }
 
     world.force_rolls([0]);
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 40.0, false, None);
-    assert_eq!(hp(&world, ATTACKER), 10.0, "a bow feeds no vampire");
+    combat::apply_attack_damage(
+        &mut world, ATTACKER, mob, 40.0, false, false, None, false, 0,
+    );
+    assert_eq!(hp(&world, ATTACKER), 30.0, "20 x 1.0 of the 40 is absorbed");
 }
 
 /// `VampiricAttackWorkWithSkills` is **False** on this dist, so a *skill* hit
@@ -221,13 +235,33 @@ fn a_skill_hit_absorbs_nothing_on_this_dists_config() {
     set_hp(&mut world, ATTACKER, 10.0);
 
     world.force_rolls([0]);
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 40.0, false, Some(false));
+    combat::apply_attack_damage(
+        &mut world,
+        ATTACKER,
+        mob,
+        40.0,
+        false,
+        false,
+        Some(false),
+        false,
+        0,
+    );
     assert_eq!(hp(&world, ATTACKER), 10.0);
 
     // Flip the config and the same skill hit does feed.
     world.cfg.character.vampiric_attack_works_with_skills = true;
     world.force_rolls([0]);
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 40.0, false, Some(false));
+    combat::apply_attack_damage(
+        &mut world,
+        ATTACKER,
+        mob,
+        40.0,
+        false,
+        false,
+        Some(false),
+        false,
+        0,
+    );
     assert_eq!(hp(&world, ATTACKER), 30.0);
 }
 
@@ -251,14 +285,18 @@ fn the_absorb_never_overheals_and_is_capped_by_the_victim() {
         .max_hp as f64;
     set_hp(&mut world, ATTACKER, max - 3.0);
     world.force_rolls([0]);
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 100.0, false, None);
+    combat::apply_attack_damage(
+        &mut world, ATTACKER, mob, 100.0, false, false, None, false, 0,
+    );
     assert_eq!(hp(&world, ATTACKER), max, "no overheal");
 
     // Victim down to 2 HP: a 100-damage swing can only take those 2.
     set_hp(&mut world, ATTACKER, 10.0);
     set_hp(&mut world, mob, 2.0);
     world.force_rolls([0]);
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 100.0, false, None);
+    combat::apply_attack_damage(
+        &mut world, ATTACKER, mob, 100.0, false, false, None, false, 0,
+    );
     assert_eq!(hp(&world, ATTACKER), 12.0, "capped at the victim's HP");
 }
 
@@ -266,15 +304,15 @@ fn the_absorb_never_overheals_and_is_capped_by_the_victim() {
 // DamageShield
 // ---------------------------------------------------------------------------
 
-/// Song of Vengeance (305) and friends grant `REFLECT_DAMAGE_PERCENT`, which
+/// Riposte Stance (340) and friends grant `REFLECT_DAMAGE_PERCENT`, which
 /// the target reads when it takes a hit.
 #[test]
 fn damage_shield_grants_the_reflect_stat() {
     let sd = dist::skills();
     for (id, name, pct) in [
-        (305, "Song of Vengeance", 20.0),
         (340, "Riposte Stance", 30.0),
-        (86, "Reflect Damage", 10.0),
+        (447, "Counterattack", 20.0),
+        (86, "Damage Reflection", 3.0),
     ] {
         let s = sd.get(id, 1).unwrap_or_else(|| panic!("{name}"));
         assert!(
@@ -300,7 +338,9 @@ fn a_shielded_target_reflects_damage_at_its_attacker() {
     add_stat(&mut world, mob, Stat::ReflectDamagePercent, 25.0);
     let before = hp(&world, ATTACKER);
 
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 40.0, false, None);
+    combat::apply_attack_damage(
+        &mut world, ATTACKER, mob, 40.0, false, false, None, false, 0,
+    );
     assert_eq!(
         before - hp(&world, ATTACKER),
         10.0,
@@ -318,7 +358,9 @@ fn a_reflected_hit_does_not_bounce_back() {
     let attacker_before = hp(&world, ATTACKER);
     let mob_before = hp(&world, mob);
 
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 40.0, false, None);
+    combat::apply_attack_damage(
+        &mut world, ATTACKER, mob, 40.0, false, false, None, false, 0,
+    );
     assert_eq!(attacker_before - hp(&world, ATTACKER), 20.0, "one bounce");
     assert_eq!(
         mob_before - hp(&world, mob),
@@ -336,11 +378,21 @@ fn a_dead_target_and_a_dot_reflect_nothing() {
 
     // DoT: no bounce.
     let before = hp(&world, ATTACKER);
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 20.0, true, None);
+    combat::apply_attack_damage(&mut world, ATTACKER, mob, 20.0, true, false, None, false, 0);
     assert_eq!(hp(&world, ATTACKER), before, "a DoT tick never reflects");
 
     // Killing blow: no bounce either.
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 1_000_000.0, false, None);
+    combat::apply_attack_damage(
+        &mut world,
+        ATTACKER,
+        mob,
+        1_000_000.0,
+        false,
+        false,
+        None,
+        false,
+        0,
+    );
     assert!(
         world.objects.get_component::<Vitals>(&mob).unwrap().dead,
         "the mob died"
@@ -371,14 +423,26 @@ fn the_reflected_amount_is_capped_by_the_reflectors_defence() {
 
     // A huge physical hit bounces back at most `pDef`.
     let before = hp(&world, ATTACKER);
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 100_000.0, false, None);
+    combat::apply_attack_damage(
+        &mut world, ATTACKER, mob, 100_000.0, false, false, None, false, 0,
+    );
     assert_eq!(before - hp(&world, ATTACKER), p_def.trunc());
 
     // The same through a *magic* skill caps at `mDef * 1.5` instead.
     let (mut world, mob) = onhit_world();
     add_stat(&mut world, mob, Stat::ReflectDamagePercent, 100.0);
     let before = hp(&world, ATTACKER);
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 100_000.0, false, Some(true));
+    combat::apply_attack_damage(
+        &mut world,
+        ATTACKER,
+        mob,
+        100_000.0,
+        false,
+        false,
+        Some(true),
+        false,
+        0,
+    );
     assert_eq!(before - hp(&world, ATTACKER), (m_def * 1.5).trunc());
 }
 
@@ -392,7 +456,9 @@ fn the_reflect_percentage_is_clamped_by_its_config_limit() {
     world.cfg.character.non_player_reflect_percent_limit = 50.0;
     let before = hp(&world, ATTACKER);
 
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 40.0, false, None);
+    combat::apply_attack_damage(
+        &mut world, ATTACKER, mob, 40.0, false, false, None, false, 0,
+    );
     assert_eq!(
         before - hp(&world, ATTACKER),
         20.0,
@@ -405,8 +471,8 @@ fn the_reflect_percentage_is_clamped_by_its_config_limit() {
 fn the_vampiric_and_reflect_config_is_read_from_the_dist() {
     let cfg = crate::config::character::CharacterConfig::load_from(DIST);
     assert!(
-        !cfg.vampiric_attack_works_with_skills,
-        "VampiricAttackWorkWithSkills = False"
+        cfg.vampiric_attack_works_with_skills,
+        "VampiricAttackWorkWithSkills = True"
     );
     assert!(
         cfg.vampiric_attack_affects_pvp,
@@ -429,11 +495,94 @@ fn the_absorb_rolls_its_chance() {
 
     // `roll_f64` reads a forced value as `v / 1_000_000`: 0.6 loses the 0.5 roll.
     world.force_rolls([600_000]);
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 40.0, false, None);
+    combat::apply_attack_damage(
+        &mut world, ATTACKER, mob, 40.0, false, false, None, false, 0,
+    );
     assert_eq!(hp(&world, ATTACKER), 10.0, "the roll was lost");
 
     // 0.4 wins it.
     world.force_rolls([400_000]);
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 40.0, false, None);
+    combat::apply_attack_damage(
+        &mut world, ATTACKER, mob, 40.0, false, false, None, false, 0,
+    );
     assert_eq!(hp(&world, ATTACKER), 30.0, "and won on the next swing");
+}
+
+/// `DamageShieldResist`: the **attacker's** `REFLECT_DAMAGE_PERCENT_DEFENSE`
+/// comes off the target's reflect percent before the clamp.
+#[test]
+fn damage_shield_resist_cuts_the_reflected_share() {
+    let (mut world, mob) = onhit_world();
+    add_stat(&mut world, mob, Stat::ReflectDamagePercent, 25.0);
+    add_stat(
+        &mut world,
+        ATTACKER,
+        Stat::ReflectDamagePercentDefense,
+        15.0,
+    );
+    let before = hp(&world, ATTACKER);
+    combat::apply_attack_damage(
+        &mut world, ATTACKER, mob, 40.0, false, false, None, false, 0,
+    );
+    assert_eq!(
+        before - hp(&world, ATTACKER),
+        4.0,
+        "10% of the 40 came back"
+    );
+
+    add_stat(
+        &mut world,
+        ATTACKER,
+        Stat::ReflectDamagePercentDefense,
+        10.0,
+    );
+    let before = hp(&world, ATTACKER);
+    combat::apply_attack_damage(
+        &mut world, ATTACKER, mob, 40.0, false, false, None, false, 0,
+    );
+    assert_eq!(hp(&world, ATTACKER), before, "nothing left to reflect");
+}
+
+/// Shield Deflect Magic (`ReflectMagic`): a magic skill the target rolls
+/// under its `VENGEANCE_SKILL_MAGIC_DAMAGE` for hits the caster instead, and
+/// the target takes nothing. A physical skill is never deflected.
+#[test]
+fn reflect_magic_turns_a_magic_skill_back_on_its_caster() {
+    use crate::game_loop::skills::effects::{SkillHit, apply_skill_damage};
+    let (mut world, mob) = onhit_world();
+    add_stat(&mut world, mob, Stat::VengeanceSkillMagicDamage, 50.0);
+    let hit = |skill_id: i32| SkillHit {
+        damage: 40.0,
+        crit: false,
+        is_magic: true,
+        physical: false,
+        over_hit: false,
+        is_dot: false,
+        skill_id,
+        cast_range: 600,
+        ..Default::default()
+    };
+    let wind_strike = dist::skills().get(1177, 1).unwrap().magic_type;
+    assert_eq!(wind_strike, 1);
+
+    // A 60 roll loses the 50% chance: the mob takes the hit.
+    let (mob_hp, caster_hp) = (hp(&world, mob), hp(&world, ATTACKER));
+    world.force_rolls([60]);
+    apply_skill_damage(&mut world, ATTACKER, mob, hit(1177));
+    assert!(hp(&world, mob) < mob_hp);
+    assert_eq!(hp(&world, ATTACKER), caster_hp);
+
+    // A 10 roll wins it: the caster takes the 40 instead.
+    let (mob_hp, caster_hp) = (hp(&world, mob), hp(&world, ATTACKER));
+    world.force_rolls([10]);
+    apply_skill_damage(&mut world, ATTACKER, mob, hit(1177));
+    assert_eq!(hp(&world, mob), mob_hp);
+    assert_eq!(caster_hp - hp(&world, ATTACKER), 40.0);
+
+    // Power Strike (3) is `magicType 0`: no roll, the mob is hit.
+    assert_eq!(dist::skills().get(3, 1).unwrap().magic_type, 0);
+    let mob_hp = hp(&world, mob);
+    world.force_rolls([0]);
+    apply_skill_damage(&mut world, ATTACKER, mob, hit(3));
+    assert!(hp(&world, mob) < mob_hp);
 }

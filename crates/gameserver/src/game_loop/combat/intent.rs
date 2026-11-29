@@ -54,12 +54,14 @@ pub(crate) fn handle_attack_request(world: &mut World, client_id: u32, body: &[u
     // predicate also ORs `isPhysicalAttackMuted()` — the auto-attack lock,
     // distinct from `PHYSICAL_MUTED`'s skill lock (G34 S3).
     // Java `AttackRequest`: `if ((!target.isTargetable() ||
-    // player.isTargetingDisabled()) && !canOverrideCond(TARGET_ALL))` — the
-    // force-attack path has the same targeting gate as `Action`.
+    // player.isTargetingDisabled()) && !player.isGM())` — the force-attack
+    // path has the same targeting gate as `Action`, GM exemption included.
+    // The exemption covers the targeting pair only, not the disabled check.
     if crate::game_loop::abnormal::is_blocked_from_actions(world, object_id)
         || crate::game_loop::abnormal::is_physical_attack_muted(world, object_id)
-        || crate::game_loop::abnormal::is_targeting_disabled(world, object_id)
-        || crate::game_loop::abnormal::is_untargetable(world, pkt.object_id)
+        || ((crate::game_loop::abnormal::is_targeting_disabled(world, object_id)
+            || crate::game_loop::abnormal::is_untargetable(world, pkt.object_id))
+            && !helpers::is_gm(world, object_id))
     {
         helpers::send_action_failed(world, client_id);
         return;
@@ -72,6 +74,31 @@ pub(crate) fn handle_attack_request(world: &mut World, client_id: u32, body: &[u
     // mid-swing, `start_attack_intent` parks the attack as the intention that
     // fires when the cast/swing ends — Java's `onForcedAttack` →
     // `setIntention(ATTACK)`, deferred to `_nextIntention` while busy.
+    // Java's remaining gates: no such object, another instance, or an invisible
+    // one (GMs and party members excepted) is ActionFailed.
+    let is_gm = helpers::is_gm(world, object_id);
+    if world
+        .objects
+        .get_component::<crate::model::components::space::Position>(&pkt.object_id)
+        .is_none()
+        || helpers::instance_of(world, pkt.object_id) != helpers::instance_of(world, object_id)
+        || (crate::game_loop::space::visibility::is_hidden(world, pkt.object_id)
+            && !is_gm
+            && !crate::game_loop::party::same_party(world, object_id, pkt.object_id))
+    {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+    // Already selected, then forced: not at oneself, not from a store, not
+    // while a request waits for an answer.
+    if target::current(world, object_id) == Some(pkt.object_id)
+        && (pkt.object_id == object_id
+            || helpers::is_in_store_mode(world, object_id)
+            || crate::game_loop::party::invite::active_requester(world, object_id).is_some())
+    {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
     if target::current(world, object_id) != Some(pkt.object_id) {
         target::set_target(world, client_id, object_id, Some(pkt.object_id));
     }
@@ -171,14 +198,33 @@ fn attack_intent(
             return;
         }
     } else {
-        // NPCs: monsters (auto-attackable template) — plus siege towers/flags,
-        // which combatants tear down during a siege, and the stationed guards,
-        // which attackers (anyone but a defender) may attack. Anything else
-        // needs a forced attack (Ctrl) and passes `Creature.onForcedAttack`'s
-        // `!target.canBeAttacked() && !allowPeaceAttack` refusal.
-        let attackable = super::target::is_auto_attackable(world, object_id, target_object_id)
-            || (forced && forced_npc_attack_allowed(world, object_id, target_object_id));
+        // A forced attack (Ctrl) on an NPC that is not auto-attackable must
+        // pass `Creature.onForcedAttack`'s `!target.canBeAttacked() &&
+        // !allowPeaceAttack` refusal. The click path is Java's bare
+        // `setIntentionAttack`, which checks nothing: each click handler
+        // decides for itself, and `Guard.onAction` attacks a guard that
+        // hates the clicker, or a fake-player guard in combat, whatever
+        // `isAutoAttackable` says.
+        let attackable = !forced
+            || super::target::is_auto_attackable(world, object_id, target_object_id)
+            || forced_npc_attack_allowed(world, object_id, target_object_id);
         if !attackable || target_dead {
+            helpers::send_action_failed(world, client_id);
+            return;
+        }
+    }
+    // `onForcedAttack`'s olympiad gate: in olympiad mode a playable target
+    // must have a player behind it, and one in olympiad mode must be the
+    // opponent of a started game.
+    if crate::game_loop::olympiad::in_match(world, object_id)
+        && helpers::is_playable(world, target_object_id)
+    {
+        let t = super::pvp::acting_player(world, target_object_id);
+        let refused = !world.objects.has_component::<crate::model::Player>(&t)
+            || (crate::game_loop::olympiad::in_match(world, t)
+                && (crate::game_loop::olympiad::matches::waiting_for_start(world, object_id)
+                    || !crate::game_loop::olympiad::matches::same_match(world, object_id, t)));
+        if refused {
             helpers::send_action_failed(world, client_id);
             return;
         }
@@ -256,13 +302,15 @@ fn do_door_swing(world: &mut World, attacker_oid: i32, door_oid: i32) {
         false,
         // A door swing never crits, so the crit stats are never read.
         formulas::physical::CritDamage::default(),
-        false,
-        // No shot is spent on a door, so `SHOTS_BONUS` never multiplies
-        // anything — Java's `ssBonus` is a flat 1 on the `ss == false` arm.
+        formulas::physical::Soulshot::None,
+        // No shot is spent on a door, so `SHOTS_BONUS` and the resistance
+        // never multiply anything — Java's `ssBonus` is a flat 1 on the
+        // `ss == false` arm.
         1.0,
+        0.0,
         // Doors are hit with whatever is in hand; the weapon mod still
         // applies, so a bow batters a gate on 154 like it does anything else.
-        super::ranged::is_ranged(
+        crate::data::item_data::kinds::WeaponType::is_ranged(
             super::ranged::equipped_weapon_type(world, attacker_oid).unwrap_or_default(),
         ),
         // A door is not a creature: it carries no traits, no elements and no
@@ -304,7 +352,9 @@ fn do_door_swing(world: &mut World, attacker_oid: i32, door_oid: i32) {
     // schedules `onHitTimeNotDual`); the shared `AttackHit` task carries the
     // door branch, and the seq guard drops it if the swing is aborted.
     let two_handed = wields_two_handed(world, attacker_oid);
-    let time_to_hit = formulas::timing::calculate_time_to_hit(time_atk, two_handed);
+    let weapon_type = super::ranged::equipped_weapon_type(world, attacker_oid).unwrap_or_default();
+    let time_to_hit =
+        formulas::timing::calculate_time_to_hit(time_atk, weapon_type, two_handed, false);
     world.scheduler.schedule(
         now + ms_to_ticks(time_to_hit),
         ScheduledTask::AttackHit {
@@ -328,6 +378,7 @@ fn do_door_swing(world: &mut World, attacker_oid: i32, door_oid: i32) {
     };
     let pkt = server_packets::attack(
         attacker_oid,
+        crate::game_loop::combat::charged::soulshot_visual(world, attacker_oid),
         std::slice::from_ref(&hit),
         attacker.x,
         attacker.y,
@@ -344,7 +395,27 @@ fn do_door_swing(world: &mut World, attacker_oid: i32, door_oid: i32) {
 /// clients (`StatusUpdate`); a breach opens the gate (`siege::damage_door`).
 /// Shared by the melee swing (`do_door_swing`) and offensive skills
 /// (`skills::effects::apply_skill_damage`).
-pub(crate) fn apply_door_damage(world: &mut World, door_oid: i32, damage: i32) {
+///
+/// `Door.reduceCurrentHp` hands a non-wall door straight to
+/// `Creature.reduceCurrentHp`, so a gate hit publishes the damage events like
+/// any other.
+pub(crate) fn apply_door_damage(
+    world: &mut World,
+    attacker_oid: i32,
+    door_oid: i32,
+    damage: i32,
+    hit: super::DamageHit,
+) {
+    // A door carries no buffs, so nothing overrides the amount.
+    let _ = super::fire_damage_events(world, attacker_oid, door_oid, f64::from(damage), hit);
+    // The spirit block runs for a door too, its element `NONE`.
+    let spirit = crate::game_loop::character::elemental_spirits::spirit_hit(
+        world,
+        attacker_oid,
+        door_oid,
+        f64::from(damage),
+    );
+    let damage = (f64::from(damage) + spirit.damage) as i32;
     crate::game_loop::siege::damage_door(world, door_oid, damage);
     let (cur_hp, max_hp) = {
         let d = world
@@ -369,6 +440,16 @@ pub(crate) fn apply_door_damage(world: &mut World, door_oid: i32, damage: i32) {
                     (server_packets::status_update_type::CUR_HP, cur_hp),
                 ],
             ),
+        );
+    }
+    super::send_damage_message(world, attacker_oid, door_oid, damage, hit, spirit);
+    if helpers::is_playable(world, attacker_oid) {
+        crate::game_loop::upkeep::damage_meter::on_damage(
+            world,
+            attacker_oid,
+            door_oid,
+            f64::from(damage),
+            hit,
         );
     }
 }
@@ -418,6 +499,9 @@ pub(crate) fn player_combat_tick(world: &mut World) {
             }
             Some(components::combat::Intent(PlayerIntent::PickUp { .. })) => {
                 player_pickup_think(world, object_id)
+            }
+            Some(components::combat::Intent(PlayerIntent::Follow { .. })) => {
+                player_follow_think(world, object_id)
             }
             None => {}
         }
@@ -1002,7 +1086,7 @@ pub(crate) fn player_cast_think(world: &mut World, object_id: i32) {
         .get_component::<crate::model::components::skills::SkillBook>(&object_id)
         .and_then(|book| book.0.get(&skill_id))
         .and_then(|&level| world.data.skill_data.get(skill_id, level))
-        .map(|s| s.cast_range);
+        .map(|s| crate::game_loop::skills::cast::magical_attack_range(world, object_id, s));
     let Some(cast_range) = cast_range else {
         world
             .objects
@@ -1037,6 +1121,111 @@ pub(crate) fn player_cast_think(world: &mut World, object_id: i32) {
     );
 }
 
+/// `CreatureFollowNormalTask`'s period.
+const FOLLOW_PERIOD_TICKS: u64 = 10;
+
+/// `CreatureAI.setIntentionFollow(target)` for a player. Refused with an
+/// `ActionFailed` while seated (REST), with every skill disabled or a cast
+/// running, rooted or without move speed, dead, or for oneself; otherwise the
+/// intention becomes FOLLOW and the first follow pass runs at once
+/// (`addNormalFollow`).
+///
+/// `clientStopAutoAttack` adds an attack stance task only for a client
+/// still showing auto-attack without one; the port keeps no client
+/// auto-attack flag outside the stance itself, so it has nothing to do.
+pub(crate) fn start_follow_intent(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    target_object_id: i32,
+) {
+    let refused = crate::game_loop::character::sit_stand::is_resting(world, object_id)
+        || crate::game_loop::abnormal::all_skills_disabled(world, object_id)
+        || world
+            .objects
+            .has_component::<components::combat::Casting>(&object_id)
+        || crate::game_loop::abnormal::is_movement_disabled(world, object_id)
+        || world
+            .objects
+            .get_component::<components::stats::Speeds>(&object_id)
+            .is_none_or(|s| s.move_speed() <= 0.0)
+        || helpers::is_dead(world, object_id)
+        || object_id == target_object_id;
+    if refused {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+    stop_follow(world, object_id);
+    world.objects.add_components(
+        &object_id,
+        components::combat::Intent(PlayerIntent::Follow {
+            target_object_id,
+            next_pass_tick: world.tick,
+        }),
+    );
+    player_follow_think(world, object_id);
+}
+
+/// One `CreatureFollowTaskManager.follow(creature, -1)` pass, once a second:
+/// inside a fresh `Rnd.get(50, 100)` of the target (3D, centre to centre)
+/// nothing happens; past 3000 or with the target gone the intention drops to
+/// IDLE; otherwise a `moveToPawn` at that range. A dead follower drops it
+/// (`clientNotifyDead`).
+fn player_follow_think(world: &mut World, object_id: i32) {
+    let Some(components::combat::Intent(PlayerIntent::Follow {
+        target_object_id,
+        next_pass_tick,
+    })) = world
+        .objects
+        .get_component::<components::combat::Intent>(&object_id)
+        .copied()
+    else {
+        return;
+    };
+    if helpers::is_dead(world, object_id) {
+        world
+            .objects
+            .remove_component::<components::combat::Intent>(&object_id);
+        return;
+    }
+    if world.tick < next_pass_tick {
+        return;
+    }
+    if let Some(components::combat::Intent(PlayerIntent::Follow { next_pass_tick, .. })) = world
+        .objects
+        .get_component_mut::<components::combat::Intent>(&object_id)
+    {
+        *next_pass_tick = world.tick + FOLLOW_PERIOD_TICKS;
+    }
+    let (Some(actor), Some(target)) = (
+        combatant(world, object_id),
+        combatant(world, target_object_id),
+    ) else {
+        world
+            .objects
+            .remove_component::<components::combat::Intent>(&object_id);
+        return;
+    };
+    // `Rnd.get(50, 100)`.
+    let range = 50 + world.roll(51);
+    let (dx, dy, dz) = (
+        f64::from(target.x - actor.x),
+        f64::from(target.y - actor.y),
+        f64::from(target.z - actor.z),
+    );
+    let distance = (dx * dx + dy * dy + dz * dz).sqrt();
+    if distance <= f64::from(range) {
+        return;
+    }
+    if distance > FOLLOW_ABANDON_DISTANCE {
+        world
+            .objects
+            .remove_component::<components::combat::Intent>(&object_id);
+        return;
+    }
+    chase_pawn(world, object_id, target_object_id, &target, range);
+}
+
 /// Shared entry for "the player wants to talk to this NPC but
 /// `Npc.canInteract` failed" (out of `target::INTERACTION_DISTANCE`): Java's
 /// `NpcAction` sets `AI_INTENTION_INTERACT`, which `CreatureAI.onIntentionInteract`
@@ -1061,7 +1250,7 @@ pub(crate) fn start_interact_intent(world: &mut World, object_id: i32, target_ob
 }
 
 /// `PlayerAI.thinkInteract`: chase to `maybeMoveToPawn(target, 36)` range,
-/// then hand back to `interact_with_npc` for a fully re-validated interaction
+/// then hand back to `npc_on_action` for a fully re-validated interaction
 /// — Java's `Player.doInteract` re-dispatches `target.onAction(this)`, which
 /// re-runs the same click handler now that `canInteract` (250 units) passes
 /// comfortably inside this 36-unit arrival range.
@@ -1105,10 +1294,27 @@ fn player_interact_think(world: &mut World, object_id: i32) {
     let Some(client_id) = helpers::client_for_player(world, object_id) else {
         return;
     };
-    // Re-entry after walking into interaction range: only the chat/interact
-    // branch reaches here (attackable targets chase via the attack loop, not
-    // this walk-to-interact path), so the dontMove flag is moot.
-    super::target::interact_with_npc(world, client_id, object_id, target_object_id);
+    // `thinkInteract` skips `doInteract` for a static object. Otherwise
+    // `Player.doInteract`: a player target opens its store; anything else
+    // re-runs its click through `onAction` (handler plus `ActionFailed`).
+    if world
+        .objects
+        .has_component::<crate::model::static_object::StaticObj>(&target_object_id)
+    {
+    } else if world
+        .objects
+        .has_component::<crate::model::Player>(&target_object_id)
+    {
+        super::target::do_interact_with_player(world, client_id, object_id, target_object_id);
+    } else if world
+        .objects
+        .has_component::<crate::model::door::Door>(&target_object_id)
+    {
+        super::object_click::door_click(world, client_id, object_id, target_object_id, true);
+        helpers::send_action_failed(world, client_id);
+    } else {
+        super::target::npc_on_action(world, client_id, object_id, target_object_id, true);
+    }
 }
 
 /// `maybeMoveToPawn`'s offset for the pick-up/interact think loops — Java
@@ -1237,7 +1443,6 @@ pub(crate) fn stationary_pawn(pos: components::space::Position) -> Combatant {
         accuracy: 0,
         evasion: 0,
         p_atk_spd: 0,
-        random_dmg: 0,
         atk_range: 0,
         shield_def: 0.0,
         shield_rate: 0.0,
@@ -1292,6 +1497,18 @@ pub(crate) fn run_queued_action(world: &mut World, object_id: i32) {
             ctrl,
             shift,
         } => {
+            // `PlayerAI.thinkAttack`'s queued skill: with the MP to start it,
+            // soulshots are recharged (unless either is charged) first.
+            let mp_ok =
+                crate::game_loop::skills::cast::known_skill_level(world, object_id, skill_id)
+                    .and_then(|level| world.data.skill_data.get(skill_id, level))
+                    .is_some_and(|skill| {
+                        super::vitals_of(world, object_id)
+                            .is_some_and(|v| v.cur_mp >= skill.mp_initial_consume as f64)
+                    });
+            if mp_ok && !super::charged::has_soulshot(world, object_id) {
+                super::charged::recharge_shots(world, object_id, true, false, false);
+            }
             crate::game_loop::skills::cast::use_magic(
                 world, client_id, object_id, skill_id, ctrl, shift,
             );
@@ -1305,4 +1522,13 @@ pub(crate) fn run_queued_action(world: &mut World, object_id: i32) {
             );
         }
     }
+}
+
+/// `PlayerAI.setIntentionIdle` (and `setIntentionActive`, which is the same
+/// for a player): the intent drops and the movement stops.
+pub(crate) fn set_intention_idle(world: &mut World, oid: i32) {
+    world
+        .objects
+        .remove_component::<crate::model::components::combat::Intent>(&oid);
+    crate::game_loop::space::position::stop_movement(world, oid);
 }

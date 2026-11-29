@@ -4,7 +4,7 @@
 //! branch) the `handler`/`<capsuled_items>` pair `ExtractableItems` reads, plus
 //! the combat-stat bonuses under `<stats>` (Java `ItemTemplate._funcTemplates`)
 //! the stats engine folds in when the item is equipped ([`ItemStats`], applied
-//! by `Player::recalculate_stats`), plus the `<cond>` blocks
+//! by `Player::recalculate_stats`), plus the `<conditions>` blocks
 //! ([`crate::data::item_cond`]) that gate whether the item may be equipped or
 //! used at all — Java `ItemTemplate._preConditions`, evaluated by
 //! [`crate::game_loop::items::conditions`].
@@ -26,46 +26,54 @@ pub const ITEMS_DIR: &str = "data/stats/items";
 
 /// `Inventory.ADENA_ID` / `ANCIENT_ADENA_ID`.
 pub const ADENA_ID: i32 = 57;
+/// `Inventory.LCOIN_ID`, the L-Coin item.
+pub const LCOIN_ID: i32 = 91663;
+/// `Inventory.CLAN_EXP`: an item that turns into clan exp as it arrives.
+pub const CLAN_EXP_ID: i32 = 94481;
 pub(super) const ANCIENT_ADENA_ID: i32 = 5575;
 
-// `ItemTemplate.SLOT_*` (bodypart bitmask constants).
-pub const SLOT_NONE: i32 = 0x0000;
-pub const SLOT_UNDERWEAR: i32 = 0x0001;
-pub const SLOT_R_EAR: i32 = 0x0002;
-pub const SLOT_L_EAR: i32 = 0x0004;
+// `BodyPart.getMask()` (the bodypart bitmask). Salvation widened it to a
+// `long` for `AGATHION`, the only part past bit 31.
+pub const SLOT_NONE: i64 = 0x0000;
+pub const SLOT_UNDERWEAR: i64 = 0x0001;
+pub const SLOT_R_EAR: i64 = 0x0002;
+pub const SLOT_L_EAR: i64 = 0x0004;
 /// Combined `rear;lear` bodypart value (both bits set) — the dual-slot ear
 /// items actually carry this, not the single `SLOT_*_EAR` bits.
-pub const SLOT_LR_EAR: i32 = 0x0006;
-pub const SLOT_NECK: i32 = 0x0008;
-pub const SLOT_R_FINGER: i32 = 0x0010;
-pub const SLOT_L_FINGER: i32 = 0x0020;
+pub const SLOT_LR_EAR: i64 = 0x0006;
+pub const SLOT_NECK: i64 = 0x0008;
+pub const SLOT_R_FINGER: i64 = 0x0010;
+pub const SLOT_L_FINGER: i64 = 0x0020;
 /// Combined `rfinger;lfinger` bodypart value, see `SLOT_LR_EAR`.
-pub const SLOT_LR_FINGER: i32 = 0x0030;
-pub const SLOT_HEAD: i32 = 0x0040;
-pub const SLOT_R_HAND: i32 = 0x0080;
-pub const SLOT_L_HAND: i32 = 0x0100;
-pub const SLOT_GLOVES: i32 = 0x0200;
-pub const SLOT_CHEST: i32 = 0x0400;
-pub const SLOT_LEGS: i32 = 0x0800;
-pub const SLOT_FEET: i32 = 0x1000;
-pub const SLOT_BACK: i32 = 0x2000;
-pub const SLOT_LR_HAND: i32 = 0x4000;
-pub const SLOT_FULL_ARMOR: i32 = 0x8000;
-pub const SLOT_HAIR: i32 = 0x010000;
-pub const SLOT_ALLDRESS: i32 = 0x020000;
-pub const SLOT_HAIR2: i32 = 0x040000;
-pub const SLOT_HAIRALL: i32 = 0x080000;
-pub const SLOT_R_BRACELET: i32 = 0x100000;
-pub const SLOT_L_BRACELET: i32 = 0x200000;
-pub const SLOT_DECO: i32 = 0x400000;
-pub const SLOT_BELT: i32 = 0x1000_0000_u32 as i32;
-pub const SLOT_BROOCH: i32 = 0x2000_0000_u32 as i32;
-pub const SLOT_BROOCH_JEWEL: i32 = 0x4000_0000_u32 as i32;
-pub const SLOT_WOLF: i32 = -100;
-pub const SLOT_HATCHLING: i32 = -101;
-pub const SLOT_STRIDER: i32 = -102;
-pub const SLOT_BABYPET: i32 = -103;
-pub const SLOT_GREATWOLF: i32 = -104;
+pub const SLOT_LR_FINGER: i64 = 0x0030;
+pub const SLOT_HEAD: i64 = 0x0040;
+pub const SLOT_R_HAND: i64 = 0x0080;
+pub const SLOT_L_HAND: i64 = 0x0100;
+pub const SLOT_GLOVES: i64 = 0x0200;
+pub const SLOT_CHEST: i64 = 0x0400;
+pub const SLOT_LEGS: i64 = 0x0800;
+pub const SLOT_FEET: i64 = 0x1000;
+pub const SLOT_BACK: i64 = 0x2000;
+pub const SLOT_LR_HAND: i64 = 0x4000;
+pub const SLOT_FULL_ARMOR: i64 = 0x8000;
+pub const SLOT_HAIR: i64 = 0x010000;
+pub const SLOT_ALLDRESS: i64 = 0x020000;
+pub const SLOT_HAIR2: i64 = 0x040000;
+pub const SLOT_HAIRALL: i64 = 0x080000;
+pub const SLOT_R_BRACELET: i64 = 0x100000;
+pub const SLOT_L_BRACELET: i64 = 0x200000;
+pub const SLOT_DECO: i64 = 0x400000;
+pub const SLOT_BELT: i64 = 0x1000_0000;
+pub const SLOT_BROOCH: i64 = 0x2000_0000;
+pub const SLOT_BROOCH_JEWEL: i64 = 0x4000_0000;
+pub const SLOT_AGATHION: i64 = 0x30_0000_0000;
+pub const SLOT_ARTIFACT_BOOK: i64 = 0x200_0000_0000;
+pub const SLOT_ARTIFACT: i64 = 0x400_0000_0000;
+pub const SLOT_WOLF: i64 = -100;
+pub const SLOT_HATCHLING: i64 = -101;
+pub const SLOT_STRIDER: i64 = -102;
+pub const SLOT_BABYPET: i64 = -103;
+pub const SLOT_GREATWOLF: i64 = -104;
 
 // `ItemTemplate.TYPE1_*` / `TYPE2_*`.
 pub const TYPE1_WEAPON_RING_EARRING_NECKLACE: i32 = 0;
@@ -78,12 +86,17 @@ pub const TYPE2_QUEST: i32 = 3;
 pub const TYPE2_MONEY: i32 = 4;
 pub const TYPE2_OTHER: i32 = 5;
 
-/// `ItemData.SLOTS` — the `bodypart` XML attribute string → slot bitmask table.
+/// `BodyPart.fromName` — the `bodypart` XML attribute string → slot bitmask.
 /// Also serves callers outside this module (the enchant loader resolves
-/// `<item slot=…>` strings the same way).
-pub(crate) fn slot_mask(name: &str) -> i32 {
+/// `<item slot=…>` strings the same way). An unknown name is Java's `null`
+/// body part, which nothing can equip: `SLOT_NONE` here.
+pub(crate) fn slot_mask(name: &str) -> i64 {
     match name {
         "shirt" | "underwear" => SLOT_UNDERWEAR,
+        "rear" => SLOT_R_EAR,
+        "lear" => SLOT_L_EAR,
+        "rfinger" => SLOT_R_FINGER,
+        "lfinger" => SLOT_L_FINGER,
         "lbracelet" => SLOT_L_BRACELET,
         "rbracelet" => SLOT_R_BRACELET,
         "talisman" | "deco1" => SLOT_DECO,
@@ -97,7 +110,6 @@ pub(crate) fn slot_mask(name: &str) -> i32 {
         "legs" => SLOT_LEGS,
         "feet" => SLOT_FEET,
         "gloves" => SLOT_GLOVES,
-        "chest,legs" => SLOT_CHEST | SLOT_LEGS,
         "belt" | "waist" => SLOT_BELT,
         "rhand" => SLOT_R_HAND,
         "lhand" => SLOT_L_HAND,
@@ -113,6 +125,9 @@ pub(crate) fn slot_mask(name: &str) -> i32 {
         "brooch_jewel" => SLOT_BROOCH_JEWEL,
         "hair2" => SLOT_HAIR2,
         "alldress" => SLOT_ALLDRESS,
+        "agathion" => SLOT_AGATHION,
+        "artifactbook" => SLOT_ARTIFACT_BOOK,
+        "artifact" => SLOT_ARTIFACT,
         _ => SLOT_NONE,
     }
 }
@@ -136,7 +151,10 @@ pub struct ItemData {
     /// / `<set name="spiritshots"/>`) by weapon item id — how many shots one
     /// charge consumes, and (non-zero ⇒) whether the weapon can use that shot
     /// kind at all. Sparse: only weapons that declared a non-zero count.
-    weapon_shots: HashMap<i32, (i32, i32)>,
+    /// The last pair is `reduced_soulshot="chance,count"` (Java
+    /// `_reducedSoulshotChance` / `_reducedSoulshot`, both 0 unless the value
+    /// has exactly two parts).
+    weapon_shots: HashMap<i32, (i32, i32, i32, i32)>,
     /// `<set name="icon"/>` by item id, side-mapped like the others. Read by the
     /// community-board drop search's item-icon buttons (Java `ItemTemplate
     /// .getIcon()`); missing → the question-mark fallback (see [`ItemData::icon`]).
@@ -158,6 +176,15 @@ impl ItemData {
     /// inert here — wired anyway, because an operator adding custom items is
     /// exactly who would set the key, and a silently-ignored directory is the
     /// hardest kind of missing feature to diagnose.
+    /// `Custom/CustomDepositableItems.ini` as `ItemTemplate`'s constructor
+    /// reads it: every template's `is_depositable` replaced by "not a quest
+    /// item", or by `true` with `DepositableQuestItems`.
+    pub fn apply_custom_depositable(&mut self, quest_items: bool) {
+        for t in self.by_id.values_mut() {
+            t.trade_flags.depositable = !t.is_quest_item || quest_items;
+        }
+    }
+
     pub fn load_from_with(file_path: &str, custom: bool) -> Self {
         let mut by_id = HashMap::new();
         let mut stat_bonuses = HashMap::new();
@@ -201,6 +228,12 @@ impl ItemData {
             .get(&item_id)
             .map(String::as_str)
             .unwrap_or("icon.etc_question_mark_i00")
+    }
+
+    /// `ItemTemplate.getIcon()` as Java returns it: `None` (Java `null`) when
+    /// the item sets no icon.
+    pub fn template_icon(&self, item_id: i32) -> Option<&str> {
+        self.icons.get(&item_id).map(String::as_str)
     }
 
     /// Every loaded template (Java `ItemData.getAllItems`), unordered.
@@ -254,6 +287,15 @@ impl ItemData {
             .unwrap_or(0)
     }
 
+    /// `Weapon.getReducedSoulShotChance()` / `getReducedSoulShot()`: the
+    /// `(chance %, count)` of spending fewer soulshots per charge.
+    pub fn reduced_soulshot(&self, weapon_item_id: i32) -> (i32, i32) {
+        self.weapon_shots
+            .get(&weapon_item_id)
+            .map(|s| (s.2, s.3))
+            .unwrap_or((0, 0))
+    }
+
     #[doc(hidden)]
     pub fn empty() -> Self {
         Self {
@@ -297,7 +339,7 @@ impl ItemData {
         spiritshots: i32,
     ) {
         self.weapon_shots
-            .insert(weapon_item_id, (soulshots, spiritshots));
+            .insert(weapon_item_id, (soulshots, spiritshots, 0, 0));
     }
 
     /// Synthetic catalog for unit tests that need specific templates without

@@ -34,19 +34,19 @@ fn the_custom_npc_directory_is_loaded() {
         "Kadmos must be reachable through //spawn"
     );
     // …and the main tree is still there.
-    assert!(npcs.get(31324).is_some(), "a retail NPC still loads");
+    assert!(npcs.get(1533).is_some(), "a retail NPC still loads");
 }
 
 /// `CustomNpcData = False` leaves the retail tree intact and drops only the
 /// overlay — the two halves are separate directories, not a merged read.
 #[test]
 fn custom_npc_data_off_drops_only_the_overlay() {
-    let off = crate::data::NpcData::load_from_with(crate::data::DIST_GAME, false);
+    let off = crate::data::NpcData::load_from_with(crate::data::DIST_GAME, false, true);
     assert!(
         off.get(TVT_MANAGER).is_none(),
         "the overlay is gone with the key off"
     );
-    assert!(off.get(31324).is_some(), "the retail tree is untouched");
+    assert!(off.get(1533).is_some(), "the retail tree is untouched");
 }
 
 /// `CustomSkillsLoad` — one file here, and it belongs to the same event as the
@@ -60,87 +60,12 @@ fn the_custom_skill_directory_is_loaded() {
     );
 }
 
-/// `HideBypassRemoval` (**True** here) strips `-h` from exactly three bypasses
-/// as the file is read. It is safe to do to content because the *client*
-/// consumes the flag — Java's `RequestBypassToServer` never sees a `-h` — so
-/// this changes what the chat box shows, not what the server parses.
-///
-/// The negative half matters as much as the positive: an unrelated `-h` bypass
-/// must survive, or every other link in the datapack silently changes meaning.
-#[test]
-fn hide_bypass_removal_strips_only_the_three_named_bypasses() {
-    let on = HtmlSettings {
-        hide_bypass_removal: true,
-        check_encoding: false,
-    };
-    let html = "<a action=\"bypass -h npc_%objectId%_Chat 1\">a</a>\
-                <a action=\"bypass -h npc_%objectId%_Quest\">b</a>\
-                <a action=\"bypass -h npc_%objectId%_showTeleports\">c</a>\
-                <a action=\"bypass -h npc_%objectId%_Buy 3\">d</a>\
-                <a action=\"bypass -h admin_help\">e</a>";
-    let out = strip_htm_with(html, on, "");
-    assert!(out.contains("bypass npc_%objectId%_Chat 1"));
-    assert!(out.contains("bypass npc_%objectId%_Quest\""));
-    assert!(out.contains("bypass npc_%objectId%_showTeleports"));
-    assert!(
-        out.contains("bypass -h npc_%objectId%_Buy 3"),
-        "an unlisted npc bypass keeps its -h"
-    );
-    assert!(
-        out.contains("bypass -h admin_help"),
-        "an admin bypass keeps its -h"
-    );
-
-    // Off: nothing is touched.
-    let off = HtmlSettings {
-        hide_bypass_removal: false,
-        check_encoding: false,
-    };
-    let out = strip_htm_with(html, off, "");
-    assert_eq!(
-        out.matches("bypass -h ").count(),
-        5,
-        "with the key off every -h survives"
-    );
-}
-
-/// The replacements run **after** the comment/whitespace strip, as Java's do,
-/// and the newline case is where that is observable.
-///
-/// Datapack authors wrap long tags across lines. Java removes `[\t\n]` first,
-/// which *joins* `…_Chat` and ` 1` into the literal the replacement looks for;
-/// run the replacement first and the same file keeps its `-h`. A commented-out
-/// link cannot show this — it is deleted either way — which is what the first
-/// version of this test asserted, and why it survived reversing the order.
-#[test]
-fn the_bypass_replacement_runs_after_the_whitespace_strip() {
-    let on = HtmlSettings {
-        hide_bypass_removal: true,
-        check_encoding: false,
-    };
-    let wrapped = "<a action=\"bypass -h npc_%objectId%_Chat\n 1\">ask</a>";
-    let out = strip_htm_with(wrapped, on, "");
-    assert_eq!(
-        out, "<a action=\"bypass npc_%objectId%_Chat 1\">ask</a>",
-        "the newline is removed first, so the joined text matches and loses -h"
-    );
-
-    // And the plainer property: a commented-out link is gone entirely.
-    let out = strip_htm_with(
-        "<!-- <a action=\"bypass -h npc_%objectId%_Chat 9\">hidden</a> -->keep",
-        on,
-        "",
-    );
-    assert_eq!(out, "keep");
-}
-
 /// `CheckHtmlEncoding` is a **diagnostic**: a non-ASCII file still loads and is
 /// still served. Pinned because the obvious wrong implementation — refusing the
 /// file — would blank every dialog an operator localised.
 #[test]
 fn the_encoding_check_does_not_change_the_content() {
     let on = HtmlSettings {
-        hide_bypass_removal: false,
         check_encoding: true,
     };
     let html = "<html><body>Grüße</body></html>";
@@ -149,4 +74,53 @@ fn the_encoding_check_does_not_change_the_content() {
         html,
         "the file is served unchanged; the key only logs"
     );
+}
+
+/// `NoblessMaster`'s `ItemId`/`ItemCount` fee: short of it, SM 2961 and the
+/// `-4` page; with it, the fee goes and the nobless comes.
+#[test]
+fn the_noblesse_master_charges_its_fee() {
+    use crate::game_loop::tests::*;
+    let (mut world, ..) = quest_test_world();
+    world.cfg.custom_npc.nobless_master_enabled = true;
+    world.cfg.custom_npc.nobless_master_item_count = 1000;
+    world.cfg.custom_npc.nobless_master_tiara = false;
+    add_test_npc(&mut world, 900_100, NOBLESS_MASTER, "Folk", 70, 0, 0, 0);
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    world.objects.add_components(&3001, LastFolkNpc(900_100));
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&3001)
+        .unwrap()
+        .level = 80;
+    drain(&mut rx);
+    let noblesse = |world: &mut World| {
+        handle_request_bypass_to_server(world, 1, &bypass_body("Script NoblessMaster noblesse"));
+    };
+
+    noblesse(&mut world);
+    let out = drain(&mut rx);
+    assert!(has_sm(&out, server_packets::sm_ids::YOU_NEED_S2_S1_S));
+    let html = out.iter().find_map(|p| decode_npc_html(p)).expect("page");
+    assert!(
+        !world
+            .objects
+            .get_component::<crate::model::Player>(&3001)
+            .unwrap()
+            .is_noble
+    );
+    assert!(!html.is_empty());
+
+    crate::game_loop::character::inventory::give_item_with_earned_message(
+        &mut world, 1, 3001, 57, 1500,
+    );
+    noblesse(&mut world);
+    assert!(
+        world
+            .objects
+            .get_component::<crate::model::Player>(&3001)
+            .unwrap()
+            .is_noble
+    );
+    assert_eq!(item_count(&world, 3001, 57), 500);
 }

@@ -12,10 +12,21 @@ use crate::network::masks;
 /// NPC_GENERAL, npcStringId)`): chat bubble over an NPC with a client-side
 /// localized string (no parameters).
 pub fn npc_say(npc_object_id: i32, npc_id: i32, npc_string_id: i32) -> Vec<u8> {
+    npc_say_typed(npc_object_id, npc_id, 22, npc_string_id) // ChatType.NPC_GENERAL
+}
+
+/// [`npc_say`] with an explicit `ChatType` client id (`NPC_SHOUT` 23,
+/// `WHISPER` 2, …).
+pub fn npc_say_typed(
+    npc_object_id: i32,
+    npc_id: i32,
+    chat_type: i32,
+    npc_string_id: i32,
+) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::NPC_SAY);
     w.write_i32(npc_object_id);
-    w.write_i32(22); // ChatType.NPC_GENERAL client id
+    w.write_i32(chat_type);
     w.write_i32(1_000_000 + npc_id);
     w.write_i32(npc_string_id);
     w.into_bytes()
@@ -52,10 +63,15 @@ pub fn npc_say_param_typed(
 /// `broadcastSay(type, "some English line")` sends (Dr. Chaos's paranoid
 /// barks are literal, not client-localized string ids).
 pub fn npc_say_text(npc_object_id: i32, npc_id: i32, text: &str) -> Vec<u8> {
+    npc_say_text_typed(npc_object_id, npc_id, 22, text) // ChatType.NPC_GENERAL
+}
+
+/// [`npc_say_text`] with an explicit `ChatType` client id.
+pub fn npc_say_text_typed(npc_object_id: i32, npc_id: i32, chat_type: i32, text: &str) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::NPC_SAY);
     w.write_i32(npc_object_id);
-    w.write_i32(22); // ChatType.NPC_GENERAL
+    w.write_i32(chat_type);
     w.write_i32(1_000_000 + npc_id);
     w.write_i32(-1); // literal string follows
     w.write_string(text);
@@ -65,6 +81,7 @@ pub fn npc_say_text(npc_object_id: i32, npc_id: i32, text: &str) -> Vec<u8> {
 /// Java `enums/Team`: `NONE(0)`, `BLUE(1)`, `RED(2)`. Only the two the
 /// champion aura needs are named here.
 const TEAM_NONE: u8 = 0;
+const TEAM_BLUE: u8 = 1;
 const TEAM_RED: u8 = 2;
 
 /// Port of `Creature.getTitle()`'s monster branch: with `ShowNpcLevel` /
@@ -165,8 +182,13 @@ impl<'a> Blocks<'a> {
         masks::add_mask(&mut self.mask_bytes, ty.mask());
         match ty {
             T::Attackable | T::Relations => self.init_size += ty.block_length(),
-            T::Title => self.init_size += ty.block_length() + self.title.len() as i32 * 2,
-            T::Name => self.block_size += ty.block_length() + self.name.len() as i32 * 2,
+            // Java's `String.length()`: UTF-16 units.
+            T::Title => {
+                self.init_size += ty.block_length() + self.title.encode_utf16().count() as i32 * 2
+            }
+            T::Name => {
+                self.block_size += ty.block_length() + self.name.encode_utf16().count() as i32 * 2
+            }
             _ => self.block_size += ty.block_length(),
         }
     }
@@ -176,11 +198,62 @@ impl<'a> Blocks<'a> {
     }
 }
 
-/// Port of `serverpackets/NpcInfo` (masked, 5 mask bytes / "mask_bits_37").
+/// Java `Creature.getTeam()` for an NPC.
+///
+/// `Attackable.onRespawn`: `setTeam(champion ? RED : NONE)`, and only when
+/// `ChampionAura` is on — an operator can run champions invisibly. The
+/// champion aura *overrides* the stored `Npc.team` (what `//setteam` writes)
+/// rather than living beside it, so the byte has one source.
+pub fn team_of(npc: &crate::model::npc::Npc, champion_cfg: &crate::config::ChampionConfig) -> u8 {
+    // `Config.CHAMPION_ENABLE && isChampion()`.
+    if npc.champion && champion_cfg.enable && champion_cfg.aura {
+        TEAM_RED
+    } else {
+        npc.team
+    }
+}
+
+/// The team's abnormal visual effect, when the config turns them on.
+pub fn team_ave(team: u8, team_aves: Option<[i16; 2]>) -> Option<i16> {
+    team_aves.and_then(|[blue, red]| match team {
+        TEAM_BLUE => Some(blue),
+        TEAM_RED => Some(red),
+        _ => None,
+    })
+}
+
+/// `NpcInfoAbnormalVisualEffect` (0x4B): the object, its transformation
+/// display id, then the visual list with the team's effect last.
+pub fn npc_info_abnormal_visual_effect(
+    object_id: i32,
+    transform_display_id: i32,
+    abnormal_visuals: &[i16],
+    team_ave: Option<i16>,
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::NPC_INFO_ABNORMAL_VISUAL_EFFECT);
+    w.write_i32(object_id);
+    w.write_i32(transform_display_id);
+    w.write_i16((abnormal_visuals.len() + usize::from(team_ave.is_some())) as i16);
+    for id in abnormal_visuals {
+        w.write_i16(*id);
+    }
+    if let Some(id) = team_ave {
+        w.write_i16(id);
+    }
+    w.into_bytes()
+}
+
+/// Port of `serverpackets/NpcInfo` (masked, 5 mask bytes / "mask_bits_40").
 /// Component selection follows the Java constructor with the not-yet-modeled
-/// state at its defaults: no summon animation, no water/fly/clone/transform,
-/// no clan, reputation 0, pvp flag 0. The localisation
-/// pass (`MULTILANG_ENABLE`) is skipped.
+/// state at its defaults: no summon animation, no water/fly/transform,
+/// no clan, reputation 0, pvp flag 0.
+/// `localisation` is the viewer's `NpcNameLocalisation` entry (`[name,
+/// title]`, see `data::localisation`): its name replaces the template's and
+/// turns NAME on, and a non-empty title turns TITLE on and replaces the
+/// template title inside the shown one (or is the whole title when that is
+/// empty). Java resizes its blocks by the difference, which is the same as
+/// sizing them with the strings it writes.
 /// `abnormal_visuals` are the mob's live `AbnormalVisualEffect` client ids
 /// (`abnormal::visual_effects`). Java adds the `ABNORMALS` component whenever
 /// that list is non-empty, and the block is a count plus one short each — the
@@ -195,6 +268,10 @@ pub fn npc_info(
     // component, resolved by `visibility::npc_clan_block` (the tax-zone
     // castle-owner crest; `None` for the overwhelming case of no crest).
     clan_block: Option<[i32; 5]>,
+    // `GeneralConfig::team_abnormal_effects`: with both set, a team shows as
+    // an abnormal visual effect rather than the TEAM byte.
+    team_aves: Option<[i16; 2]>,
+    localisation: Option<&[String; 2]>,
 ) -> Vec<u8> {
     let crate::model::npc::NpcView {
         npc,
@@ -208,31 +285,32 @@ pub fn npc_info(
     // Java repeats the master gate rather than trusting the stored flag.
     let is_champion = npc.champion && champion_cfg.enable;
     let champion_title = is_champion.then_some(champion_cfg.title.as_str());
-    // `Attackable.onRespawn`: `setTeam(champion ? RED : NONE)`, and only when
-    // `ChampionAura` is on — an operator can run champions invisibly. The
-    // champion aura *overrides* the stored `Npc.team` (what `//setteam` writes)
-    // rather than living beside it, so the byte has one source.
-    let team = if is_champion && champion_cfg.aura {
-        TEAM_RED
-    } else {
-        npc.team
-    };
+    let team = team_of(npc, champion_cfg);
 
     // A per-instance `setTitle` (an EffectPoint seal naming its caster) wins
     // over the template + level/aggression decoration.
-    let title = match &npc.title_override {
+    let mut title = match &npc.title_override {
         Some(custom) => custom.clone(),
         None => npc_title(t, cfg, champion_title),
     };
+    let localised_title = localisation.is_some_and(|l| !l[1].is_empty());
+    if let Some(l) = localisation.filter(|_| localised_title) {
+        title = if title.is_empty() {
+            l[1].clone()
+        } else {
+            title.replace(&t.title, &l[1])
+        };
+    }
+    let name = localisation.map_or(t.name.as_str(), |l| l[0].as_str());
 
-    let mut b = Blocks::new(&title, &t.name);
+    let mut b = Blocks::new(&title, name);
 
     b.add(T::Attackable);
     b.add(T::Relations);
     b.add(T::Id);
     b.add(T::Position);
-    b.add(T::StopMode);
-    b.add(T::MoveMode);
+    b.add(T::Alive);
+    b.add(T::Running);
     if pos.heading > 0 {
         b.add(T::Heading);
     }
@@ -242,8 +320,14 @@ pub fn npc_info(
     if t.base_run_spd > 0.0 {
         b.add(T::SpeedMultiplier);
     }
-    if t.rhand > 0 || t.lhand > 0 {
+    // `npc.getRHandId()` / `getLHandId()`: a script's `setRHandId` wins.
+    let rhand = npc.rhand_override.unwrap_or(t.rhand);
+    let lhand = npc.lhand_override.unwrap_or(t.lhand);
+    if rhand > 0 || lhand > 0 {
         b.add(T::Equipped);
+    }
+    if npc.clone_obj_id > 0 {
+        b.add(T::CloneObj);
     }
     if vitals.max_hp > 0 {
         b.add(T::MaxHp);
@@ -259,6 +343,12 @@ pub fn npc_info(
     }
     if t.server_side_name {
         b.add(T::Name);
+    }
+    if t.show_name {
+        b.add(T::ShowName);
+    }
+    if v.npc.title_string.is_some() {
+        b.add(T::TitleNpcStringId);
     }
     // Java: `isUsingServerSideTitle() || (isMonster() && (SHOW_NPC_LEVEL ||
     // SHOW_NPC_AGGRESSION)) || npc.isChampion() || npc.isTrap()`. The champion
@@ -283,8 +373,13 @@ pub fn npc_info(
     // — the aura and the model's visual state. Both are *stored* on the NPC, so
     // an observer who arrives later still sees them; broadcasting only the
     // change packet would leave them out of sync.
+    let team_ave = team_ave(team, team_aves);
     if team != TEAM_NONE {
-        b.add(T::Team);
+        if team_aves.is_some() {
+            b.add(T::Abnormals);
+        } else {
+            b.add(T::Team);
+        }
     }
     if npc.display_effect > 0 {
         b.add(T::DisplayEffect);
@@ -304,13 +399,18 @@ pub fn npc_info(
         status_mask |= 0x08;
     }
     // Java: `if (!_abnormalVisualEffects.isEmpty() || npc.isInvisible())`.
-    // Declared before VISUAL_STATE because that is the order the blocks are
-    // written in below, and the client reads them positionally.
     if !abnormal_visuals.is_empty() {
         b.add(T::Abnormals);
     }
     if status_mask != 0 {
         b.add(T::VisualState);
+    }
+    // `writeImpl`'s localisation turns on what it writes.
+    if localisation.is_some() && !b.contains(T::Name) {
+        b.add(T::Name);
+    }
+    if localised_title && !b.contains(T::Title) {
+        b.add(T::Title);
     }
 
     // One per NPC entering a player's 3×3 block, so a region crossing sends
@@ -319,13 +419,13 @@ pub fn npc_info(
     w.write_u8(opcodes::NPC_INFO);
     w.write_i32(npc.object_id);
     w.write_u8(0); // 0=teleported 1=default 2=summoned
-    w.write_i16(37); // mask_bits_37
+    w.write_i16(40); // mask_bits_40
     w.write_bytes(&b.mask_bytes);
 
     // Block 1.
     w.write_u8(b.init_size as u8);
     w.write_u8(u8::from(t.is_attackable_class() && t.type_name != "Guard"));
-    w.write_i32(0); // relations
+    w.write_i64(0); // relations
     if b.contains(T::Title) {
         w.write_string(&title);
     }
@@ -349,9 +449,9 @@ pub fn npc_info(
         w.write_f32(1.0); // attack speed multiplier
     }
     if b.contains(T::Equipped) {
-        w.write_i32(t.rhand);
+        w.write_i32(rhand);
         w.write_i32(0); // armor id (Java writes 0)
-        w.write_i32(t.lhand);
+        w.write_i32(lhand);
     }
     w.write_u8(1); // STOP_MODE: !isDead
     w.write_u8(speeds.running as u8); // MOVE_MODE
@@ -365,24 +465,30 @@ pub fn npc_info(
     if b.contains(T::Enchant) {
         w.write_i32(npc.enchant_effect);
     }
+    if b.contains(T::CloneObj) {
+        w.write_i32(npc.clone_obj_id); // the player shown
+    }
     w.write_i32(0); // PET_EVOLUTION_ID
     if b.contains(T::DisplayEffect) {
         w.write_i32(npc.display_effect);
     }
     if b.contains(T::CurrentHp) {
-        w.write_i32(vitals.cur_hp as i32);
+        w.write_i64(vitals.cur_hp as i64);
     }
     if b.contains(T::CurrentMp) {
         w.write_i32(vitals.cur_mp as i32);
     }
     if b.contains(T::MaxHp) {
-        w.write_i32(vitals.max_hp);
+        w.write_i64(vitals.max_hp as i64);
     }
     if b.contains(T::MaxMp) {
         w.write_i32(vitals.max_mp);
     }
     if b.contains(T::Name) {
-        w.write_string(&t.name);
+        w.write_string(name);
+    }
+    if b.contains(T::TitleNpcStringId) {
+        w.write_i32(v.npc.title_string.unwrap_or(-1));
     }
     if b.contains(T::Clan) {
         // clanId, clanCrest, clanLargeCrest, allyId, allyCrest.
@@ -390,14 +496,20 @@ pub fn npc_info(
             w.write_i32(v);
         }
     }
+    if b.contains(T::VisualState) {
+        w.write_u8(status_mask);
+    }
+    if b.contains(T::ShowName) {
+        w.write_u8(1);
+    }
     if b.contains(T::Abnormals) {
-        w.write_i16(abnormal_visuals.len() as i16);
+        w.write_i16((abnormal_visuals.len() + usize::from(team_ave.is_some())) as i16);
         for id in abnormal_visuals {
             w.write_i16(*id);
         }
-    }
-    if b.contains(T::VisualState) {
-        w.write_u8(status_mask);
+        if let Some(id) = team_ave {
+            w.write_i16(id);
+        }
     }
     w.into_bytes()
 }
@@ -413,12 +525,37 @@ pub fn npc_html_message(npc_object_id: i32, html: &str) -> Vec<u8> {
 /// clicked — Java's `AdminHtml` sends every admin page as
 /// `NpcHtmlMessage(0, 1)` so the GM menu survives its own buttons.
 pub fn npc_html_message_item(npc_object_id: i32, item_id: i32, html: &str) -> Vec<u8> {
+    npc_html_message_sized(npc_object_id, item_id, html, 0)
+}
+
+/// `NpcHtmlMessage(npcObjId, itemId, html, windowSize)`: the dialog with a
+/// window size other than the default 0.
+pub fn npc_html_message_sized(
+    npc_object_id: i32,
+    item_id: i32,
+    html: &str,
+    window_size: u8,
+) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::NPC_HTML_MESSAGE);
     w.write_i32(npc_object_id);
     w.write_string(clip_html(html));
     w.write_i32(item_id);
     w.write_i32(0); // show common board
+    w.write_u8(window_size);
+    w.into_bytes()
+}
+
+/// `ExPremiumManagerShowHtml(html)`: an html page in the premium manager
+/// window. Java builds it without an npc, so the object id is 0.
+pub fn ex_premium_manager_show_html(html: &str) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_PREMIUM_MANAGER_SHOW_HTML);
+    w.write_i32(0);
+    w.write_string(clip_html(html));
+    w.write_i32(-1);
+    w.write_i32(0);
     w.into_bytes()
 }
 
@@ -439,7 +576,7 @@ pub(super) fn clip_html(html: &str) -> &str {
     }
 }
 
-/// Port of `serverpackets/SummonInfo` (masked, same 37-bit `NpcInfoType`
+/// Port of `serverpackets/SummonInfo` (masked, same 40-bit `NpcInfoType`
 /// format as [`npc_info`]) — a servitor as seen by players **other than** its
 /// owner. The owner gets `PetSummonInfo` (`PET_INFO`) instead, which is a flat
 /// packet with the fed/lifetime bar.
@@ -466,10 +603,17 @@ pub fn summon_info(
     combat: &crate::model::components::stats::CombatStats,
     owner_name: &str,
     relation: i32,
-    summoned: bool,
+    // The header byte: 0 = teleported (`sendInfo`), 1 = default, 2 = summoned.
+    value: u8,
+    // `isShowSummonAnimation()` → the `SUMMONED` block.
+    show_animation: bool,
     // `Summon.isBetrayed()` — Betray (1380) sets status bit `0x01`, which is
     // what makes a servitor auto-attackable by its own owner.
     betrayed: bool,
+    // A pet goes out as `ExPetInfo` (0xFE:0x161): the same body under its own
+    // opcode, without `SummonInfo`'s team/stealth abnormal extras (which
+    // this writer does not model either).
+    pet: bool,
 ) -> Vec<u8> {
     use NpcInfoType as T;
 
@@ -481,9 +625,10 @@ pub fn summon_info(
     b.add(T::Title);
     b.add(T::Id);
     b.add(T::Position);
-    b.add(T::StopMode);
-    b.add(T::MoveMode);
+    b.add(T::Alive);
+    b.add(T::Running);
     b.add(T::PvpFlag);
+    b.add(T::ShowName);
     if t.display_id != t.id {
         b.add(T::Name);
     }
@@ -508,7 +653,7 @@ pub fn summon_info(
     if vitals.cur_mp <= vitals.max_mp as f64 {
         b.add(T::CurrentMp);
     }
-    if summoned {
+    if show_animation {
         b.add(T::Summoned);
     }
     if t.weapon_enchant > 0 {
@@ -529,11 +674,16 @@ pub fn summon_info(
     }
     b.add(T::VisualState);
 
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SUMMON_INFO);
+    let mut w = if pet {
+        super::ex(opcodes::EX_PET_INFO)
+    } else {
+        let mut w = PacketWriter::new();
+        w.write_u8(opcodes::SUMMON_INFO);
+        w
+    };
     w.write_i32(object_id);
-    w.write_u8(if summoned { 2 } else { 1 }); // 0=teleported 1=default 2=summoned
-    w.write_i16(37); // mask_bits_37
+    w.write_u8(value); // 0=teleported 1=default 2=summoned
+    w.write_i16(40); // mask_bits_40
     w.write_bytes(&b.mask_bytes);
 
     // Block 1.
@@ -541,7 +691,7 @@ pub fn summon_info(
     // `isAutoAttackable(attacker)` — a servitor is only auto-attackable in a
     // PvP state this port doesn't resolve per-viewer yet, so 0.
     w.write_u8(0);
-    w.write_i32(relation);
+    w.write_i64(relation as u32 as i64);
     w.write_string(owner_name);
 
     // Block 2.
@@ -568,13 +718,13 @@ pub fn summon_info(
     }
     w.write_i32(0); // PET_EVOLUTION_ID
     if b.contains(T::CurrentHp) {
-        w.write_i32(vitals.cur_hp as i32);
+        w.write_i64(vitals.cur_hp as i64);
     }
     if b.contains(T::CurrentMp) {
         w.write_i32(vitals.cur_mp as i32);
     }
     if b.contains(T::MaxHp) {
-        w.write_i32(vitals.max_hp);
+        w.write_i64(vitals.max_hp as i64);
     }
     if b.contains(T::MaxMp) {
         w.write_i32(vitals.max_mp);
@@ -587,6 +737,88 @@ pub fn summon_info(
     }
     w.write_u8(0); // PVP_FLAG
     w.write_u8(status_mask); // VISUAL_STATE
+    w.write_u8(1); // SHOW_NAME
+    w.into_bytes()
+}
+
+/// `PetStatusUpdate` (0xB6): the owner's summon window — position, the
+/// owner-name title, the fed pair (a servitor's remaining/total lifetime),
+/// HP/MP, level and the exp band.
+#[allow(clippy::too_many_arguments)]
+pub fn pet_status_update(
+    summon_type: u8,
+    object_id: i32,
+    pos: &crate::model::components::space::Position,
+    title: &str,
+    fed: (i32, i32),
+    vitals: &crate::model::components::stats::Vitals,
+    level: i32,
+    exp: (i64, i64, i64),
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::PET_STATUS_UPDATE);
+    w.write_i32(i32::from(summon_type));
+    w.write_i32(object_id);
+    w.write_i32(pos.x);
+    w.write_i32(pos.y);
+    w.write_i32(pos.z);
+    w.write_string(title);
+    w.write_i32(fed.0);
+    w.write_i32(fed.1);
+    w.write_i32(vitals.cur_hp as i32);
+    w.write_i32(vitals.max_hp);
+    w.write_i32(vitals.cur_mp as i32);
+    w.write_i32(vitals.max_mp);
+    w.write_i32(level);
+    w.write_i64(exp.0);
+    w.write_i64(exp.1);
+    w.write_i64(exp.2);
+    w.write_i32(1); // "TODO: Find me!"
+    w.into_bytes()
+}
+
+/// `PetDelete` (0xB7): the owner's summon window closes.
+pub fn pet_delete(summon_type: u8, object_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::PET_DELETE);
+    w.write_i32(i32::from(summon_type));
+    w.write_i32(object_id);
+    w.into_bytes()
+}
+
+/// `ExPartyPetWindowAdd` (0xFE:0x18) / `ExPartyPetWindowUpdate` (0xFE:0x19):
+/// a party mate's summon in the party window. The two share one body.
+#[allow(clippy::too_many_arguments)]
+pub fn ex_party_pet_window(
+    update: bool,
+    object_id: i32,
+    display_id: i32,
+    summon_type: u8,
+    owner_oid: i32,
+    vitals: &crate::model::components::stats::Vitals,
+) -> Vec<u8> {
+    let mut w = super::ex(if update {
+        opcodes::EX_PARTY_PET_WINDOW_UPDATE
+    } else {
+        opcodes::EX_PARTY_PET_WINDOW_ADD
+    });
+    w.write_i32(object_id);
+    w.write_i32(display_id + 1_000_000);
+    w.write_u8(summon_type);
+    w.write_i32(owner_oid);
+    w.write_i32(vitals.cur_hp as i32);
+    w.write_i32(vitals.max_hp);
+    w.write_i32(vitals.cur_mp as i32);
+    w.write_i32(vitals.max_mp);
+    w.into_bytes()
+}
+
+/// `ExPartyPetWindowDelete` (0xFE:0x6B).
+pub fn ex_party_pet_window_delete(object_id: i32, summon_type: u8, owner_oid: i32) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_PARTY_PET_WINDOW_DELETE);
+    w.write_i32(object_id);
+    w.write_u8(summon_type);
+    w.write_i32(owner_oid);
     w.into_bytes()
 }
 
@@ -597,6 +829,16 @@ pub fn set_summon_remain_time(max_time: i32, remaining: i32) -> Vec<u8> {
     w.write_u8(opcodes::SET_SUMMON_REMAIN_TIME);
     w.write_i32(max_time);
     w.write_i32(remaining);
+    w.into_bytes()
+}
+
+/// `PetStatusShow` (0xB1): opens the summon's status window on its owner's
+/// client. `summon_type` is `Summon.getSummonType()` (2 pet, 1 servitor).
+pub fn pet_status_show(summon_type: u8, summon_object_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::PET_STATUS_SHOW);
+    w.write_i32(i32::from(summon_type));
+    w.write_i32(summon_object_id);
     w.into_bytes()
 }
 
@@ -611,7 +853,7 @@ pub fn pet_item_list(
     let entries: Vec<_> = crate::network::enter_world::templated_items(inventory, data).collect();
 
     let mut w = PacketWriter::new();
-    w.write_u8(0xB3);
+    w.write_u8(opcodes::PET_ITEM_LIST);
     w.write_i16(entries.len() as i16);
     for (item, template) in &entries {
         crate::network::enter_world::write_item_entry(&mut w, item, template, false);
@@ -632,7 +874,7 @@ pub fn pet_item_list(
 /// each other's slots, so a caller's *range* is what gets written as the
 /// duration. **The datapack uses it 38 times** — this doc used to claim nothing
 /// did — and every one of them is `LastImperialTomb`. The swap is applied there,
-/// at `game_loop::frintezza::camera_packet`, rather than here, so this function
+/// in `scripts::last_imperial_tomb`'s `camera`, rather than here, so this function
 /// stays the canonical 12-arg order that Antharas, Valakas and Dr. Chaos (all
 /// 12-arg upstream, 36 sites) transcribe directly.
 #[allow(clippy::too_many_arguments)]
@@ -677,13 +919,30 @@ pub fn nickname_changed(object_id: i32, title: &str) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `ShowCalculator` (0xE2): the calculator item's id.
+pub fn show_calculator(calculator_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::SHOW_CALC);
+    w.write_i32(calculator_id);
+    w.into_bytes()
+}
+
+/// `ExChangeNicknameEmote` (0xFE:0x2C8): the title item's id.
+pub fn ex_change_nickname_emote(item_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_CHANGE_NICKNAME_COLOR_ICON);
+    w.write_i32(item_id);
+    w.into_bytes()
+}
+
 /// Port of `serverpackets/ShopPreviewInfo` — the "try on" outfit.
 ///
 /// `slots` is the previewed item id per paperdoll slot; anything absent is 0
 /// (the client draws what the character actually wears there).
 ///
 /// The wire layout is Java's, quirks included: it leads with
-/// `PAPERDOLL_TOTALSLOTS` (**32**) but then writes only **19** ints, and the
+/// `PAPERDOLL_TOTALSLOTS` (**37**) but then writes only **19** ints, and the
 /// right hand is written **twice** — at the r-hand position and again where a
 /// second weapon slot would go. Neither is a transcription slip; the client
 /// reads a fixed 19 and this is the order it reads them in.
@@ -691,7 +950,7 @@ pub fn shop_preview_info(slots: &std::collections::HashMap<PaperdollSlot, i32>) 
     use PaperdollSlot as P;
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::SHOP_PREVIEW_INFO);
-    w.write_i32(32); // Java's PAPERDOLL_TOTALSLOTS, not the count that follows
+    w.write_i32(crate::model::inventory::PAPERDOLL_TOTAL_SLOTS as i32); // not the count that follows
     let at = |s: PaperdollSlot| slots.get(&s).copied().unwrap_or(0);
     for slot in [
         P::Under,
@@ -750,16 +1009,16 @@ mod tests {
         w.write_u8(0x0C); // NPC_INFO
         w.write_i32(0x4000_0001);
         w.write_u8(0); // no summon animation
-        w.write_i16(37);
+        w.write_i16(40);
         // Components: Id, Attackable, Relations, Name, Position, Heading,
-        // AtkCastSpeed | SpeedMultiplier, StopMode, MoveMode (+ pre-set
+        // AtkCastSpeed | SpeedMultiplier, Alive, Running (+ pre-set
         // 0x0C/0x0D) | PetEvolutionId (+ pre-set 0x14/0x15) | CurrentHp,
-        // CurrentMp, MaxHp, MaxMp | VisualState(37).
-        w.write_bytes(&[0xFD, 0xBC, 0x1C, 0xF0, 0x04]);
-        w.write_u8(5); // init size: attackable(1) + relations(4)
+        // CurrentMp, MaxHp, MaxMp | VisualState, ShowName.
+        w.write_bytes(&[0xFD, 0xBC, 0x1C, 0xF0, 0x06]);
+        w.write_u8(9); // init size: attackable(1) + relations(8)
         w.write_u8(0); // Folk is not in the Attackable subtree
-        w.write_i32(0); // relations
-        w.write_i16(69); // block 2 size
+        w.write_i64(0); // relations
+        w.write_i16(78); // block 2 size
         w.write_i32(1_030_001); // display id + 1000000
         w.write_i32(100);
         w.write_i32(200);
@@ -772,12 +1031,13 @@ mod tests {
         w.write_u8(1); // stop mode: alive
         w.write_u8(0); // move mode: walking
         w.write_i32(0); // pet evolution id
-        w.write_i32(100); // cur hp
+        w.write_i64(100); // cur hp
         w.write_i32(50); // cur mp
-        w.write_i32(100); // max hp
+        w.write_i64(100); // max hp
         w.write_i32(50); // max mp
         w.write_string("Gina");
         w.write_u8(0x0C); // visual state: targetable | show name
+        w.write_u8(1); // SHOW_NAME
         let expected = w.into_bytes();
 
         assert_eq!(
@@ -787,6 +1047,8 @@ mod tests {
                 &crate::config::NpcConfig::default(),
                 &crate::config::ChampionConfig::default(),
                 &[],
+                None,
+                None,
                 None
             ),
             expected
@@ -820,14 +1082,14 @@ mod tests {
         w.write_u8(0x0C); // NPC_INFO
         w.write_i32(0x4000_0001);
         w.write_u8(0);
-        w.write_i16(37);
+        w.write_i16(40);
         // Byte 2 gains 0x80 over the no-glow layout: ENCHANT is component
         // 0x10, i.e. bit 0 of byte 2, and the mask order is reversed.
-        w.write_bytes(&[0xFD, 0xBC, 0x9C, 0xF0, 0x04]);
-        w.write_u8(5);
+        w.write_bytes(&[0xFD, 0xBC, 0x9C, 0xF0, 0x06]);
+        w.write_u8(9);
         w.write_u8(0);
-        w.write_i32(0);
-        w.write_i16(73); // block 2 size: 69 + the 4-byte ENCHANT block
+        w.write_i64(0);
+        w.write_i16(82); // block 2 size: 78 + the 4-byte ENCHANT block
         w.write_i32(1_030_001);
         w.write_i32(100);
         w.write_i32(200);
@@ -841,12 +1103,13 @@ mod tests {
         w.write_u8(0); // move mode
         w.write_i32(12); // ENCHANT — before pet evolution id, like Java
         w.write_i32(0); // pet evolution id
-        w.write_i32(100);
+        w.write_i64(100);
         w.write_i32(50);
-        w.write_i32(100);
+        w.write_i64(100);
         w.write_i32(50);
         w.write_string("Gina");
         w.write_u8(0x0C);
+        w.write_u8(1);
         let expected = w.into_bytes();
 
         assert_eq!(
@@ -856,10 +1119,48 @@ mod tests {
                 &crate::config::NpcConfig::default(),
                 &crate::config::ChampionConfig::default(),
                 &[],
+                None,
+                None,
                 None
             ),
             expected
         );
+    }
+
+    /// With both team abnormal effects configured, a team shows as one more
+    /// ABNORMALS entry and the TEAM byte is not sent; without them, the
+    /// byte.
+    #[test]
+    fn npc_info_team_rides_the_abnormals_when_configured() {
+        let t = crate::data::npc_data::default_template(30001);
+        let (mut npc, (pos, _region, vitals, speeds, _collision, _attack, _ai, _aggro, _buffs)) =
+            crate::model::npc::Npc::for_test(0x4000_0001, 30001, 0, 0, 0, 100, 50);
+        npc.team = super::TEAM_RED;
+        let v = crate::model::npc::NpcView {
+            npc: &npc,
+            pos: &pos,
+            vitals: &vitals,
+            speeds: &speeds,
+        };
+        let build = |aves| {
+            super::npc_info(
+                &v,
+                &t,
+                &crate::config::NpcConfig::default(),
+                &crate::config::ChampionConfig::default(),
+                &[7],
+                None,
+                aves,
+                None,
+            )
+        };
+        let with = build(Some([477, 29]));
+        assert_eq!(with[with.len() - 6..], [2, 0, 7, 0, 29, 0]);
+        let without = build(None);
+        assert_eq!(without[without.len() - 4..], [1, 0, 7, 0]);
+        // TEAM is mask bit 0x0F: mask byte 1 (packet offset 9), lowest bit.
+        assert_eq!(with[9] & 0x01, 0);
+        assert_eq!(without[9] & 0x01, 0x01);
     }
 
     /// `Creature.getTitle()` monster branch, per config combination.

@@ -1,6 +1,32 @@
 //! The plain row structs the `queries` readers hand back — one per table
 //! shape, with no behaviour beyond what the loader needs.
 
+/// The `characters` columns `ExFriendDetailInfo` and `ExBlockDetailInfo`
+/// read for a stored character.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FriendDetailRow {
+    pub level: i32,
+    pub class_id: i32,
+    pub clan_id: i32,
+    /// `createDate`, `YYYY-MM-DD`.
+    pub create_date: String,
+    /// `lastAccess`, epoch ms.
+    pub last_access: i64,
+}
+
+/// One `announcements` row (`Announcement`/`AutoAnnouncement`'s columns).
+#[derive(Debug, Clone, PartialEq)]
+pub struct AnnouncementRow {
+    pub id: i32,
+    /// `AnnouncementType` ordinal.
+    pub kind: i32,
+    pub initial: i64,
+    pub delay: i64,
+    pub repeat: i32,
+    pub author: String,
+    pub content: String,
+}
+
 /// One `itemsonground` row (Java `ItemsOnGroundManager`'s insert/select tuple).
 ///
 /// `drop_time_ms` carries Java's `-1 = protected` convention verbatim; the
@@ -43,6 +69,138 @@ pub struct SummonRow {
     pub buffs: Vec<SkillBuffRow>,
 }
 
+/// One `character_daily_rewards` row (Java `DailyMissionPlayerEntry`):
+/// `status` is `DailyMissionStatus`'s client id.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DailyMissionRow {
+    pub reward_id: i32,
+    pub status: i32,
+    pub progress: i32,
+    pub last_completed: i64,
+}
+
+/// One `character_purge` row, as `storeSubjugation` writes it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PurgeRow {
+    pub category: i32,
+    pub points: i32,
+    pub keys: i32,
+    pub remaining_keys: i32,
+}
+
+/// One `aden_laboratory` row: a boss's progress (Java
+/// `AdenLaboratoryManager.restorePlayerData`). The option strings hold
+/// `boss,page,option,level` entries joined by `;`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AdenLabRow {
+    pub boss_id: i32,
+    pub unlocked_page: i32,
+    pub opened_cards: i32,
+    pub drawn_options: Option<String>,
+    pub confirmed_options: Option<String>,
+    pub transcend_level: i32,
+}
+
+/// The `character_random_craft` row (Java `PlayerRandomCraft`): the
+/// points, the Sayha roll flag and five `(item id, count, locked, lock left)`
+/// slots.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct RandomCraftRow {
+    pub full_points: i32,
+    pub points: i32,
+    pub sayha_roll: bool,
+    pub slots: [(i32, i64, bool, i32); 5],
+}
+
+/// The `achievement_box` row (Java `AchievementBoxHolder`): the slots
+/// owned, the kill points, the slot being opened and when it opens, and four
+/// `(state, type)` ordinal pairs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct AchievementBoxRow {
+    pub box_owned: i32,
+    pub monster_points: i32,
+    pub pvp_points: i32,
+    pub pending_slot: i32,
+    pub open_time: i64,
+    pub slots: [(i32, i32); 4],
+}
+
+/// The `huntpass` row (Java `HuntPass`), keyed by account: the Season Pass
+/// steps, points, claimed rewards, premium flag, Sayha's Grace sustention
+/// seconds earned and used, and the unclaimed-reward alert.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct HuntPassRow {
+    pub current_step: i32,
+    pub points: i32,
+    pub reward_step: i32,
+    pub premium: bool,
+    pub premium_reward_step: i32,
+    pub sayha_available: i32,
+    pub sayha_used: i32,
+    pub reward_alert: bool,
+}
+
+/// A `characters` row as `CharInfoTable` keeps it: id, name, and the level
+/// and class `getLevelById` / `getClassIdById` read for an offline one.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct CharInfoRow {
+    pub char_id: i32,
+    pub name: String,
+    pub level: i32,
+    pub class_id: i32,
+}
+
+/// An `item_restore` row (Java `ItemPenaltyHolder`'s table).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ItemRestoreRow {
+    pub object_id: i32,
+    pub killer_obj: i32,
+    /// `dateLost`, as the DATETIME text.
+    pub date_lost: String,
+}
+
+/// A `prisoners` row (Java `PrisonManager`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PrisonerRow {
+    pub char_id: i32,
+    pub zone_id: i32,
+    pub sentence_time: i64,
+    pub time_spent: i64,
+}
+
+/// One `character_spirits` row — Java's `ElementalSpiritDataHolder`, which
+/// is also the live spirit's state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpiritRow {
+    /// `ElementalSpiritType` id, 1 (fire) to 4 (earth).
+    pub spirit_type: i32,
+    pub level: i32,
+    pub stage: i32,
+    pub experience: i64,
+    pub attack_points: i32,
+    pub defense_points: i32,
+    pub crit_rate_points: i32,
+    pub crit_damage_points: i32,
+    pub in_use: bool,
+}
+
+impl SpiritRow {
+    /// `new ElementalSpiritDataHolder(type, objectId)`: level 1, stage 1.
+    pub fn new(spirit_type: i32) -> Self {
+        Self {
+            spirit_type,
+            level: 1,
+            stage: 1,
+            experience: 0,
+            attack_points: 0,
+            defense_points: 0,
+            crit_rate_points: 0,
+            crit_damage_points: 0,
+            in_use: false,
+        }
+    }
+}
+
 /// One `pets` row — a pet's saved state, keyed by the **object id of its
 /// collar** (`item_obj_id`), which is what makes two collars of the same kind
 /// two different pets.
@@ -61,6 +219,24 @@ pub struct PetRow {
     /// pet was **out** at logout, so the next login brings it back
     /// (`CharSummonTable.INIT_PET` reads exactly `restore = 'true'`).
     pub restore: bool,
+    /// Essence `pet_evolves` (`Player._petEvolves`): `(index, evolve level)`
+    /// once the pet has evolved. `SummonPet` picks the species by it; `None`
+    /// is `EvolveLevel.None`, the collar's base species.
+    pub evolve: Option<(i32, i32)>,
+    /// Essence `pet_skills`: the pet's skill map as `Summon.unSummon` stores
+    /// it, `(id, level)`. `Pet.restoreSkills` reads the rows and deletes them,
+    /// so a summoned pet's row holds none until it is stored again.
+    pub skills: Vec<(i32, i32)>,
+}
+
+/// One `character_item_reuse_save` row (Java `storeItemReuseDelay`):
+/// `systime_ms` is the absolute wall-clock end (`TimeStamp.getStamp()`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemReuseRow {
+    pub item_id: i32,
+    pub item_obj_id: i32,
+    pub reuse_delay: i32,
+    pub systime_ms: i64,
 }
 
 /// One `character_skills_save` reuse row (Java `Player.storeEffect`'s
@@ -206,6 +382,126 @@ pub struct BirthdayDay {
     pub year: i32,
 }
 
+/// One character of `RankManager`'s total ranking, best first, as
+/// [`super::command::DbCommand::LoadCharacterRanking`] reads it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct CharRankRow {
+    pub char_id: i32,
+    pub name: String,
+    pub level: i32,
+    /// `characters.base_class`.
+    pub class_id: i32,
+    pub race: i32,
+    pub clan_id: i32,
+    /// The place in the same query over the character's race alone
+    /// (`loadRaceRank`).
+    pub race_rank: i32,
+    /// The place in the same query over the character's base class alone
+    /// (`loadClassRank`).
+    pub class_rank: i32,
+}
+
+/// One character of `RankManager`'s PvP ranking, by total kills then online
+/// time.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PvpRankRow {
+    pub char_id: i32,
+    pub name: String,
+    pub level: i32,
+    /// `characters.base_class`.
+    pub class_id: i32,
+    pub race: i32,
+    pub clan_id: i32,
+    /// `characters.kills` / `.deaths`.
+    pub kills: i32,
+    pub deaths: i32,
+    /// `characters.pvpkills`, the list's points.
+    pub points: i32,
+    /// The place in the exp ranking over the character's race alone.
+    pub race_rank: i32,
+}
+
+/// One noble of `RankManager`'s olympiad ranking, by this cycle's points.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct OlyRankRow {
+    pub char_id: i32,
+    pub name: String,
+    pub clan_id: i32,
+    pub level: i32,
+    /// `characters.base_class`.
+    pub class_id: i32,
+    pub won: i32,
+    pub lost: i32,
+    pub drawn: i32,
+    pub points: i32,
+    /// The `heroes` row's `count` and `legend_count`, 0 for a noble never
+    /// a hero.
+    pub hero_count: i32,
+    pub legend_count: i32,
+}
+
+/// One hero of `RankManager`'s hero list, with the last cycle's record.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct HeroRankRow {
+    pub name: String,
+    pub clan_id: i32,
+    pub race: i32,
+    pub male: bool,
+    pub base_class: i32,
+    pub level: i32,
+    pub legend_count: i32,
+    pub won: i32,
+    pub lost: i32,
+    pub drawn: i32,
+    pub points: i32,
+}
+
+/// One pet of `RankManager`'s pet ranking, by pet exp.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PetRankRow {
+    /// The collar's object id.
+    pub item_obj_id: i32,
+    /// The collar's item id.
+    pub item_id: i32,
+    /// `pets.name`, `None` when unset.
+    pub name: Option<String>,
+    pub level: i32,
+    pub owner_id: i32,
+    pub owner_name: String,
+    pub owner_race: i32,
+    pub owner_level: i32,
+    pub clan_id: i32,
+}
+
+/// Every list `RankManager.update` reads, best first.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RankingRows {
+    /// By exp.
+    pub chars: Vec<CharRankRow>,
+    /// The same characters by total kills.
+    pub pvp: Vec<PvpRankRow>,
+    pub clans: Vec<ClanRankRow>,
+    pub olympiad: Vec<OlyRankRow>,
+    pub heroes: Vec<HeroRankRow>,
+    pub pets: Vec<PetRankRow>,
+}
+
+/// The ranks `ExOlympiadMyRankingInfo` reads for one noble:
+/// `(place, won, lost, drawn, points)` in its base class's first 500, all 0
+/// when absent.
+pub type OlyPlace = (i32, i32, i32, i32, i32);
+
+/// One clan of `RankManager`'s clan ranking, by clan exp.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ClanRankRow {
+    pub clan_id: i32,
+    pub clan_name: String,
+    pub clan_level: i32,
+    pub leader_name: String,
+    pub leader_level: i32,
+    pub exp: i64,
+}
+
 /// One character found by [`super::command::DbCommand::LoadBirthdays`].
 #[derive(Debug, Clone)]
 pub struct BirthdayMatch {
@@ -232,7 +528,7 @@ pub struct CustomMailRow {
 }
 
 /// One `olympiad_nobles_eom` row — the end-of-cycle snapshot the Grand Olympiad
-/// Manager's class leaderboard reads (`AltOlyShowMonthlyWinners = True` here, so
+/// Manager's class leaderboard reads (`OlympiadShowMonthlyWinners = True` here, so
 /// the board shows the *last completed* cycle rather than the live one). `name`
 /// comes from the `characters` join Java's query does.
 #[derive(Debug, Clone)]
@@ -242,6 +538,7 @@ pub struct OlympiadEomRow {
     pub points: i32,
     pub comp_done: i32,
     pub comp_won: i32,
+    pub comp_lost: i32,
 }
 
 /// One `heroes` row (`played = 1`) — a currently-crowned hero.
@@ -273,5 +570,134 @@ pub struct CursedWeaponRow {
     pub player_reputation: i32,
     pub player_pk_kills: i32,
     pub nb_kills: i32,
+    pub end_time: i64,
+}
+
+/// One `relics` row (Java `PlayerRelicData`): an account's relic, keyed by
+/// id and index. `count` is the copies beyond the first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RelicRow {
+    pub relic_id: i32,
+    pub level: i32,
+    pub count: i32,
+    pub index: i32,
+    pub summon_time: i64,
+}
+
+/// One `relic_collections` row (Java `PlayerRelicCollectionData`): a relic
+/// registered in a collection's slot `index`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RelicCollectionRow {
+    pub collection_id: i32,
+    pub relic_id: i32,
+    pub level: i32,
+    pub index: i32,
+}
+
+/// One `item_transaction_history` row: a private store sale (Java
+/// `PrivateStoreHistoryManager.ItemHistoryTransaction`). Also the in-memory
+/// record, `World::store_history`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemTransactionRow {
+    /// Epoch ms; the table's primary key.
+    pub created_time: i64,
+    pub item_id: i32,
+    /// 0 a sell store's sale, 1 a buy store's.
+    pub transaction_type: i32,
+    pub enchant_level: i32,
+    /// The whole sale's price.
+    pub price: i64,
+    pub count: i64,
+}
+
+/// One `character_gacha_history` row (Java `GachaItemTimeStampHolder`'s
+/// stored half): a unique gacha roll's reward.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct GachaHistoryRow {
+    pub char_id: i32,
+    pub item_id: i32,
+    pub count: i64,
+    pub enchant: i32,
+    /// `UniqueGachaRank`'s client id: 1 UR, 2 SR, 3 R.
+    pub rank: i32,
+    /// The roll's second, times 1000, plus the roll's index in its game.
+    pub receive_time: i64,
+}
+
+/// One `black_coupon` row (Java `ItemRestoreHolder`'s stored half): an item
+/// a failed enchant destroyed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct BlackCouponRow {
+    pub owner_id: i32,
+    pub item_id: i32,
+    pub enchant_level: i32,
+    /// When it was destroyed, epoch millis.
+    pub add_time: i64,
+}
+
+/// One `clan_dungeon_ranking` row with what `CharInfoTable` would tell
+/// about its character (0s for a deleted one).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ClanDungeonRankingRow {
+    pub char_id: i32,
+    pub points: i32,
+    pub class_id: i32,
+    pub race: i32,
+    pub level: i32,
+    pub clan_id: i32,
+}
+
+/// One `mable_game` row (Java `MableGamePlayerState`'s stored half), by
+/// account.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct MableRow {
+    pub account_name: String,
+    pub round: i32,
+    pub current_cell_id: i32,
+    pub remain_common_dice: i32,
+    pub remain_prison_rolls: i32,
+}
+
+/// One side of a revenge entry: the killer or the victim as they were.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct RevengePlayer {
+    pub name: String,
+    /// The clan's name, empty without one.
+    pub clan: String,
+    pub level: i32,
+    pub race: i32,
+    pub class_id: i32,
+}
+
+/// One `character_revenge_history` row without its `charId` (Java
+/// `RevengeHistoryHolder`). Also the in-memory entry,
+/// `World::revenge_history`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct RevengeRow {
+    /// `RevengeType` ordinal: 0 own help request, 1 revenge, 2 help request.
+    pub kind: i32,
+    pub killer: RevengePlayer,
+    pub victim: RevengePlayer,
+    pub shared: bool,
+    pub show_location_remaining: i32,
+    pub teleport_remaining: i32,
+    pub shared_teleport_remaining: i32,
+    /// Epoch ms.
+    pub kill_time: i64,
+    /// Epoch ms, 0 if never shared.
+    pub share_time: i64,
+}
+
+/// One `world_exchange_items` row (Java `WorldExchangeManager`'s
+/// `REPLACE INTO`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorldExchangeRow {
+    pub world_exchange_id: i64,
+    pub item_object_id: i32,
+    pub item_status: i32,
+    pub category_id: i32,
+    pub price: i64,
+    pub old_owner_id: i32,
+    pub start_time: i64,
     pub end_time: i64,
 }

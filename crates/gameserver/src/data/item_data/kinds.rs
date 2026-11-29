@@ -82,6 +82,8 @@ pub enum WeaponType {
     AncientSword,
     TwoHandCrossbow,
     FishingRod,
+    /// Essence's Sylph pistols.
+    Pistols,
 }
 
 impl WeaponType {
@@ -105,7 +107,20 @@ impl WeaponType {
             WeaponType::AncientSword => 1 << 12,
             WeaponType::TwoHandCrossbow => 1 << 13,
             WeaponType::FishingRod => 1 << 14,
+            WeaponType::Pistols => 1 << 15,
         }
+    }
+
+    /// Java `WeaponType.isRanged()`: bows, crossbows in both variants and
+    /// Essence's pistols.
+    pub fn is_ranged(self) -> bool {
+        matches!(
+            self,
+            WeaponType::Bow
+                | WeaponType::Crossbow
+                | WeaponType::TwoHandCrossbow
+                | WeaponType::Pistols
+        )
     }
 
     /// `<set name="weapon_type"/>` / `<weaponType><item>..</item>` value →
@@ -127,6 +142,7 @@ impl WeaponType {
             "ANCIENTSWORD" => WeaponType::AncientSword,
             "TWOHANDCROSSBOW" => WeaponType::TwoHandCrossbow,
             "FISHINGROD" => WeaponType::FishingRod,
+            "PISTOLS" => WeaponType::Pistols,
             _ => WeaponType::None,
         }
     }
@@ -187,9 +203,22 @@ impl CrystalType {
         }
     }
 
+    /// `CrystalType`'s `(crystalEnchantBonusArmor, crystalEnchantBonusWeapon)`.
+    pub fn crystal_enchant_bonus(self) -> (i32, i32) {
+        match self {
+            CrystalType::D => (11, 90),
+            CrystalType::C => (6, 45),
+            CrystalType::B => (11, 67),
+            CrystalType::A => (20, 145),
+            CrystalType::S | CrystalType::S80 | CrystalType::S84 => (25, 250),
+            CrystalType::R | CrystalType::R95 | CrystalType::R99 => (30, 500),
+            CrystalType::None | CrystalType::Event => (0, 0),
+        }
+    }
+
     /// `CrystalType.getCrystalItemId()` — the crystal item the grade yields on
-    /// crystallization (`Crystal (D-grade)` 1458 … `S-grade` 1462). `None` for
-    /// un-crystallizable grades (NONE and R+, which the ported set doesn't use).
+    /// crystallization (`Crystal (D-grade)` 1458 … `S-grade` 1462, `R-grade`
+    /// 17371). `None` for NONE and EVENT, whose id is 0.
     pub fn crystal_item_id(self) -> Option<i32> {
         Some(match self {
             CrystalType::D => 1458,
@@ -197,47 +226,28 @@ impl CrystalType {
             CrystalType::B => 1460,
             CrystalType::A => 1461,
             CrystalType::S | CrystalType::S80 | CrystalType::S84 => 1462,
-            _ => return None,
+            CrystalType::R | CrystalType::R95 | CrystalType::R99 => 17371,
+            CrystalType::None | CrystalType::Event => return None,
         })
     }
 
-    /// The minimum `CRYSTALLIZE` (skill 248) level needed to crystallize this
-    /// grade (Java's `RequestCrystallizeItem` per-grade gate): D→1 … S→5.
+    /// The minimum `CRYSTALLIZE` (skill 248) level the crystallize requests'
+    /// switch on `getCrystalTypePlus()` asks for: D→1 … S→5, R→6. NONE and
+    /// EVENT have no case, so 0.
     pub fn required_crystallize_level(self) -> i32 {
-        self.plus().level().min(5)
+        match self.plus() {
+            CrystalType::D => 1,
+            CrystalType::C => 2,
+            CrystalType::B => 3,
+            CrystalType::A => 4,
+            CrystalType::S => 5,
+            CrystalType::R => 6,
+            _ => 0,
+        }
     }
 
     /// `<set name="crystal_type" val="..."/>` → variant (Java
     /// `CrystalType.valueOf(name.toUpperCase())`). Unknown/absent → `None`.
-    /// `Enum.valueOf(CrystalType.class, …)` for `Character.ini`'s
-    /// `MaxEquipableItemGrade`. Separate from [`Self::from_name`] because that
-    /// one reads a datapack attribute and answers `None` for anything it does
-    /// not know; an unreadable *config* value must not silently become "no
-    /// grade", which would filter the entire shop catalogue away. Java throws
-    /// here, so the port keeps the permissive end of the enum and says so.
-    pub fn from_config_name(name: &str) -> Self {
-        match name.trim().to_ascii_uppercase().as_str() {
-            "NONE" => CrystalType::None,
-            "D" => CrystalType::D,
-            "C" => CrystalType::C,
-            "B" => CrystalType::B,
-            "A" => CrystalType::A,
-            "S" => CrystalType::S,
-            "S80" => CrystalType::S80,
-            "S84" => CrystalType::S84,
-            "R" => CrystalType::R,
-            "R95" => CrystalType::R95,
-            "R99" => CrystalType::R99,
-            "EVENT" => CrystalType::Event,
-            other => {
-                tracing::warn!(
-                    "MaxEquipableItemGrade: unknown crystal type {other:?}; using EVENT (no filter)"
-                );
-                CrystalType::Event
-            }
-        }
-    }
-
     pub(crate) fn from_name(name: Option<&str>) -> Self {
         match name.map(|s| s.to_ascii_uppercase()).as_deref() {
             Some("D") => CrystalType::D,
@@ -264,16 +274,67 @@ impl CrystalType {
 /// more handlers get ported; unrecognized/absent names fall back to `None`
 /// and the item is consumed as a no-op, same as Java's "Unmanaged Item
 /// handler" branch.
+/// Java `ItemSkillType` less `NORMAL`, whose rows stay in
+/// [`ItemTemplate::item_skills`](super::template::ItemTemplate::item_skills).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum ItemSkillType {
+    OnEnchant,
+    OnBlessing,
+    OnEquip,
+    OnUnequip,
+    OnCriticalSkill,
+    OnMagicSkill,
+}
+
+impl ItemSkillType {
+    /// `parseEnum(attrs, ItemSkillType.class, "type", NORMAL)`: `None` is
+    /// `NORMAL`.
+    pub fn from_name(name: Option<&str>) -> Option<Self> {
+        match name? {
+            "ON_ENCHANT" => Some(Self::OnEnchant),
+            "ON_BLESSING" => Some(Self::OnBlessing),
+            "ON_EQUIP" => Some(Self::OnEquip),
+            "ON_UNEQUIP" => Some(Self::OnUnequip),
+            "ON_CRITICAL_SKILL" => Some(Self::OnCriticalSkill),
+            "ON_MAGIC_SKILL" => Some(Self::OnMagicSkill),
+            _ => None,
+        }
+    }
+}
+
+/// Java `ItemSkillHolder` for a typed row: `type_chance` (default 100) and
+/// `type_value` (default 0; the minimum enchant of an `ON_ENCHANT` row).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ItemSkill {
+    pub skill_id: i32,
+    pub level: i32,
+    pub kind: ItemSkillType,
+    pub chance: i32,
+    pub value: i32,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum ItemHandler {
     #[default]
     None,
+    /// `handlers/items/ItemSkillsTemplate` — `ItemSkills` without the Olympiad
+    /// refusal.
+    ItemSkillsTemplate,
+    /// `handlers/items/Bypass` — shows `data/html/item/<id>.htm`.
+    Bypass,
+    /// `handlers/items/LimitedSayha` — a 1, 7 or 30 day Limited Sayha's Grace.
+    LimitedSayha,
+    /// `handlers/items/Maps` — opens the item's map (`ShowMiniMap`).
+    Maps,
     ExtractableItems,
     /// `ItemSkills`/`ItemSkillsTemplate` — casts the item's `<skills>` list
     /// (potions, buff scrolls, …) via `ItemTemplate::item_skills`. Both Java
     /// classes collapse to one variant: the only difference between them is
     /// an Olympiad-mode guard, and there's no Olympiad here.
     ItemSkills,
+    /// `handlers/items/Elixir` — `ItemSkills` behind the stat-point elixir
+    /// count (`ELIXIRS_AVAILABLE`, capped by `ELIXIR_USAGE_LIMIT`).
+    Elixir,
     /// `handlers/itemhandlers/Seed` — sow a manor seed on a monster: flags the
     /// mob with the seed, then casts the item's `<skills>` (the Sow skill).
     Seed,
@@ -286,9 +347,15 @@ pub enum ItemHandler {
     /// `handlers/itemhandlers/BlessedSpiritShot` — the blessed magic shot
     /// (`ShotType::BLESSED_SPIRITSHOTS`, ×4 magic bonus vs. ×2).
     BlessedSpiritShot,
+    /// `handlers/items/BlessedSoulShots` — the blessed physical shot
+    /// (`ShotType::BLESSED_SOULSHOTS`, ×4 instead of ×2 where Java reads it).
+    BlessedSoulShots,
     /// `handlers/itemhandlers/EnchantScrolls` — opens the enchant window for an
     /// enchant scroll (adds an `EnchantRequest` + `ChooseInventoryItem`).
     EnchantScrolls,
+    /// `handlers/items/BlessingScrolls` — opens the blessing window for a
+    /// blessing scroll.
+    BlessingScrolls,
     /// `handlers/itemhandlers/Recipes` — registers the recipe the item teaches
     /// into the player's dwarven/common recipe book (G15.7).
     Recipes,
@@ -322,29 +389,26 @@ pub enum ItemHandler {
     /// (`RequestPetUseItem`, already ported); this arm is Java's other branch,
     /// where a mounted rider feeds the mount they are sitting on.
     PetFood,
-}
-
-impl ItemHandler {
-    /// Whether this handler charges a physical (soulshot) shot — the
-    /// `rechargeShots(physical=…)` category (Java `ActionType.SOULSHOT`).
-    pub fn is_soulshot(self) -> bool {
-        matches!(self, ItemHandler::SoulShots | ItemHandler::BeastSoulShot)
-    }
-
-    /// Whether this handler charges a magic (spirit/blessed) shot — the
-    /// `rechargeShots(magic=…)` category (Java `ActionType.SPIRITSHOT`).
-    pub fn is_spiritshot(self) -> bool {
-        matches!(
-            self,
-            ItemHandler::SpiritShot | ItemHandler::BlessedSpiritShot | ItemHandler::BeastSpiritShot
-        )
-    }
-
-    /// Whether this handler charges a fishing shot — the
-    /// `rechargeShots(fish=…)` category (Java `ActionType.FISHINGSHOT`).
-    pub fn is_fishshot(self) -> bool {
-        matches!(self, ItemHandler::FishShots)
-    }
+    /// `handlers/items/ClassChangeCoupon` — Essence's class-change coupon:
+    /// arms the coupon and opens the class-change window.
+    ClassChangeCoupon,
+    /// `handlers/items/AddSpiritExp` — Essence's spirit exp items: 9300 exp
+    /// for the item's elemental spirit.
+    AddSpiritExp,
+    /// `handlers/items/RelicSummonCoupon` — Essence's relic summon coupons.
+    RelicSummonCoupon,
+    /// `handlers/items/BlackCoupon` — opens the Black Coupon restore window.
+    BlackCoupon,
+    /// `handlers/items/Calculator` — opens the client's calculator.
+    Calculator,
+    /// `handlers/items/NicknameColor` — opens the title colour/emote window
+    /// ([`crate::game_loop::items::nickname_emote`]).
+    NicknameColor,
+    /// `handlers/items/ChallengePointsCoupon` — adds enchant challenge points.
+    ChallengePointsCoupon,
+    /// `handlers/items/Appearance` — opens the appearance window for a stone
+    /// ([`crate::game_loop::items::appearance`]).
+    Appearance,
 }
 
 /// `<set name="etcitem_type">`, narrowed to the enchant-scroll kinds and the
@@ -355,23 +419,29 @@ impl ItemHandler {
 /// `EnchantScroll`'s `_isWeapon`/`_isBlessed`/`_isBlessedDown`/`_isSafe`/
 /// `_isGiant` classification.
 /// `<set name="default_action">` (Java `ActionType`), narrowed to the three
-/// values `ItemSkillsTemplate.checkConsume` branches on. Everything else —
-/// `EQUIP`, `PEEL`, `RECIPE`, … — collapses to [`ActionType::Other`], which
-/// takes `checkConsume`'s fallthrough (`return hasConsumeSkill`) exactly like
+/// values `ItemSkillsTemplate.checkConsume` branches on and the five shot
+/// kinds the shot code filters by. Everything else — `EQUIP`, `PEEL`,
+/// `RECIPE`, … — collapses to [`ActionType::Other`], which takes
+/// `checkConsume`'s fallthrough (`return hasConsumeSkill`) exactly like
 /// Java's unlisted cases.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum ActionType {
     #[default]
     Other,
+    /// `ActionType.NONE` — also what an item without the key gets.
+    None,
     Capsule,
     SkillReduce,
     /// The item is destroyed by `SkillCaster.finishSkill` when the cast
     /// actually lands, never by the item handler.
     SkillReduceOnSkillSuccess,
-    /// Beast Soulshot / Beast Spiritshot — a **summon's** shots, charged from
-    /// the owner's inventory before the summon swings (Java
-    /// `Summon.rechargeShots`). Distinct from the player's own shots, which
-    /// carry no `default_action` of this kind.
+    /// The player shots: `RequestAutoSoulShot.isPlayerShot` and the
+    /// `Player.rechargeShots` / `Summon.rechargeShots` filters.
+    Soulshot,
+    Spiritshot,
+    Fishingshot,
+    /// Beast Soulshot / Beast Spiritshot — a **summon's** shots
+    /// (`RequestAutoSoulShot.isSummonShot`).
     SummonSoulshot,
     SummonSpiritshot,
 }
@@ -379,9 +449,13 @@ pub enum ActionType {
 impl ActionType {
     pub fn from_name(name: Option<&str>) -> Self {
         match name {
+            None | Some("NONE") => ActionType::None,
             Some("CAPSULE") => ActionType::Capsule,
             Some("SKILL_REDUCE") => ActionType::SkillReduce,
             Some("SKILL_REDUCE_ON_SKILL_SUCCESS") => ActionType::SkillReduceOnSkillSuccess,
+            Some("SOULSHOT") => ActionType::Soulshot,
+            Some("SPIRITSHOT") => ActionType::Spiritshot,
+            Some("FISHINGSHOT") => ActionType::Fishingshot,
             Some("SUMMON_SOULSHOT") => ActionType::SummonSoulshot,
             Some("SUMMON_SPIRITSHOT") => ActionType::SummonSpiritshot,
             _ => ActionType::Other,
@@ -393,10 +467,21 @@ impl ActionType {
 pub enum EtcItemType {
     #[default]
     Other,
-    /// `ARROW` / `BOLT` — bow and crossbow ammunition. Matched to the weapon by
-    /// crystal grade (`findArrowForBow`) and auto-equipped into the left hand.
+    /// `ARROW` / `BOLT` / `ELEMENTAL_ORB` — bow, crossbow and pistol
+    /// ammunition. Found in the bag by the weapon's grade (`findArrowForBow`
+    /// and its siblings); Essence never equips it.
     Arrow,
     Bolt,
+    ElementalOrb,
+    /// `POTION` — `ItemTemplate.isPotion()`, which the auto-play shortcut
+    /// pages check.
+    Potion,
+    /// `ELIXIR` — `ItemTemplate.isElixir()`. The heal handlers treat it as a
+    /// potion for the `ADDITIONAL_POTION_*` bonuses.
+    Elixir,
+    /// `SCROLL` — `ItemTemplate.isScroll()`, read by the private store
+    /// search.
+    Scroll,
     /// `CASTLE_GUARD` — the mercenary posting tickets. The only thing that
     /// reads it is `Product.getPrice`'s `RateSiegeGuardsPrice` multiply.
     CastleGuard,
@@ -405,6 +490,10 @@ pub enum EtcItemType {
     BlessEnchtWp,
     BlessEnchtAm,
     BlessEnchtAmDown,
+    /// `CURSED_ENCHT_WP`/`AM` — Essence's cursed scrolls: a success takes
+    /// one enchant level off, a failure too.
+    CursedEnchtWp,
+    CursedEnchtAm,
     GiantEnchtWp,
     GiantEnchtAm,
     EnchtAttrCrystalEnchantWp,
@@ -421,6 +510,10 @@ pub enum EtcItemType {
     GiantEnchtAttrIncPropEnchtAm,
     BlessedGiantEnchtAttrIncPropEnchtWp,
     BlessedGiantEnchtAttrIncPropEnchtAm,
+    /// `ENCHT_ATTR_RUNE` — the boss dolls: `Item.hasPassiveSkills` gives
+    /// their untyped rows' passives from the bag
+    /// ([`crate::game_loop::items::item_skills`]).
+    EnchtAttrRune,
 }
 
 impl EtcItemType {
@@ -428,12 +521,18 @@ impl EtcItemType {
         match name {
             Some("ARROW") => EtcItemType::Arrow,
             Some("BOLT") => EtcItemType::Bolt,
+            Some("ELEMENTAL_ORB") => EtcItemType::ElementalOrb,
             Some("CASTLE_GUARD") => EtcItemType::CastleGuard,
+            Some("POTION") => EtcItemType::Potion,
+            Some("ELIXIR") => EtcItemType::Elixir,
+            Some("SCROLL") => EtcItemType::Scroll,
             Some("ENCHT_WP") => EtcItemType::EnchtWp,
             Some("ENCHT_AM") => EtcItemType::EnchtAm,
             Some("BLESS_ENCHT_WP") => EtcItemType::BlessEnchtWp,
             Some("BLESS_ENCHT_AM") => EtcItemType::BlessEnchtAm,
             Some("BLESS_ENCHT_AM_DOWN") => EtcItemType::BlessEnchtAmDown,
+            Some("CURSED_ENCHT_WP") => EtcItemType::CursedEnchtWp,
+            Some("CURSED_ENCHT_AM") => EtcItemType::CursedEnchtAm,
             Some("GIANT_ENCHT_WP") => EtcItemType::GiantEnchtWp,
             Some("GIANT_ENCHT_AM") => EtcItemType::GiantEnchtAm,
             Some("ENCHT_ATTR_CRYSTAL_ENCHANT_WP") => EtcItemType::EnchtAttrCrystalEnchantWp,
@@ -460,6 +559,7 @@ impl EtcItemType {
             Some("BLESSED_GIANT_ENCHT_ATTR_INC_PROP_ENCHT_AM") => {
                 EtcItemType::BlessedGiantEnchtAttrIncPropEnchtAm
             }
+            Some("ENCHT_ATTR_RUNE") => EtcItemType::EnchtAttrRune,
             _ => EtcItemType::Other,
         }
     }
@@ -467,7 +567,9 @@ impl EtcItemType {
     /// Any of the enchant-scroll kinds (Java `AbstractEnchantItem.isEnchantScroll`,
     /// narrowed to the scroll — not the support — types).
     pub fn is_enchant_scroll(self) -> bool {
-        self != EtcItemType::Other && !self.is_enchant_support()
+        self != EtcItemType::Other
+            && self != EtcItemType::EnchtAttrRune
+            && !self.is_enchant_support()
     }
 
     /// An `EnchantSupportItem` type (the `INC_PROP` family).
@@ -526,6 +628,7 @@ impl EtcItemType {
                 | EtcItemType::BlessEnchtWp
                 | EtcItemType::GiantEnchtWp
                 | EtcItemType::EnchtAttrAncientCrystalEnchantWp
+                | EtcItemType::CursedEnchtWp
         )
     }
 
@@ -537,6 +640,14 @@ impl EtcItemType {
     /// `EnchantScroll._isBlessedDown` — item survives, enchant drops by 1.
     pub fn is_blessed_down(self) -> bool {
         self == EtcItemType::BlessEnchtAmDown
+    }
+
+    /// `EnchantScroll._isCursed`.
+    pub fn is_cursed(self) -> bool {
+        matches!(
+            self,
+            EtcItemType::CursedEnchtWp | EtcItemType::CursedEnchtAm
+        )
     }
 
     /// `EnchantScroll._isGiant`.

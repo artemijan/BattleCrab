@@ -443,3 +443,22 @@ fn give_clan_adena(world: &mut World, clan_id: i32, amount: i64) {
         clan.warehouse.0.add_item(catalog, oid, ADENA_ID, amount);
     }
 }
+
+/// `RequestAllAgitInfo` (0xD0:0x3B): `ExShowAgitInfo.STATIC_PACKET`. Java
+/// builds it in the class's static initialiser, i.e. at the first request,
+/// so every later one gets the halls and owners as they stood then; the
+/// port keeps that first packet the same way.
+pub(crate) fn handle_all_agit_info(world: &mut World, client_id: u32) {
+    if world.player_oid(client_id).is_none() {
+        return;
+    }
+    let pkt = match &world.agit_info_packet {
+        Some(p) => p.clone(),
+        None => {
+            let p = crate::network::server_packets::ex_show_agit_info(world);
+            world.agit_info_packet = Some(p.clone());
+            p
+        }
+    };
+    crate::game_loop::helpers::send_to_client(world, client_id, pkt);
+}

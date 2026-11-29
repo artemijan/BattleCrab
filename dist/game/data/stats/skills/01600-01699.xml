@@ -1,31 +1,30 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/skills.xsd">
 	<skill id="1600" toLevel="1" name="Soul Instinct">
-		<!-- For 15 seconds, awakens party members' destructive instincts to increase P. Atk., P. Critical Rate, M. Atk., and M. Critical Rate by 50%, and Atk. Spd. and Casting Spd. by 20%. -->
-		<icon>icon.skill1600</icon>
+		<!-- For 15 sec., P. Atk., P. Critical Rate, M. Atk., and M. Critical Rate +50%, Atk. Spd. and Casting Spd. +20%. -->
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>15</abnormalTime>
 		<abnormalType>INSTINCT</abnormalType>
+		<affectObject>FRIEND</affectObject>
 		<affectRange>600</affectRange>
-		<operateType>A2</operateType>
-		<mpConsume>148</mpConsume>
-		<hitTime>2500</hitTime>
-		<reuseDelay>300000</reuseDelay>
-		<effectPoint>549</effectPoint>
+		<affectScope>PARTY</affectScope>
 		<basicProperty>NONE</basicProperty>
+		<effectPoint>549</effectPoint>
+		<hitTime>2500</hitTime>
+		<isMagic>1</isMagic>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>83</magicLevel>
-		<isMagic>1</isMagic>
+		<mpConsume>148</mpConsume>
+		<reuseDelay>300000</reuseDelay>
 		<staticReuse>true</staticReuse>
-		<targetType>SELF</targetType>
-		<affectScope>PARTY</affectScope>
-		<affectObject>FRIEND</affectObject>
 		<effects>
-			<effect name="PAtk">
+			<effect name="PhysicalAttack">
 				<amount>50</amount>
 				<mode>PER</mode>
 			</effect>
-			<effect name="MAtk">
+			<effect name="MagicalAttack">
 				<amount>50</amount>
 				<mode>PER</mode>
 			</effect>
@@ -49,1766 +48,1895 @@
 	</skill>
 	<skill id="1601" toLevel="1" name="Fishing">
 		<!-- Attempt to fish at the dock. Put on a fishing rod and bait. -->
-		<icon>icon.skill1312</icon>
 		<operateType>A1</operateType>
 		<mpConsume>1</mpConsume>
 	</skill>
 	<skill id="1602" toLevel="13" name="Reeling">
-		<!-- Reel the fishing line. Use it when the fish is fighting hard. -->
-		<icon>icon.skill1314</icon>
+		<!-- Loosen the fishing line when the fish is struggling. -->
 		<operateType>A1</operateType>
 		<mpConsume>2</mpConsume>
 		<reuseDelay>2000</reuseDelay>
 	</skill>
 	<skill id="1603" toLevel="13" name="Pumping">
-		<!-- Pump the fishing line. Use it when the fish is tired. -->
-		<icon>icon.skill1313</icon>
+		<!-- Tighten the fishing line when the fish is tired. -->
 		<operateType>A1</operateType>
 		<mpConsume>2</mpConsume>
 		<reuseDelay>2000</reuseDelay>
 	</skill>
 	<skill id="1604" toLevel="13" name="Fishing Expertise">
-		<!-- Expertise skill for fishing. -->
-		<icon>icon.skill1315</icon>
+		<!-- Higher expertise gets you better fish. -->
 		<operateType>P</operateType>
 	</skill>
-	<skill id="1627" toLevel="1" name="Power Strike">
-		<!-- Monster attack! Power 60580. -->
-		<icon>icon.skill0003</icon>
-		<operateType>A1</operateType>
-		<castRange>40</castRange>
-		<hitTime>2000</hitTime>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>400</effectRange>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>5000</reuseDelay>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>60580</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1628" toLevel="1" name="Super Strike">
-		<!-- Monster attack! Power 277440. -->
-		<icon>icon.skill0003</icon>
-		<operateType>A1</operateType>
-		<castRange>40</castRange>
-		<hitTime>3000</hitTime>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>400</effectRange>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>5000</reuseDelay>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>277440</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1629" toLevel="1" name="Might">
-		<!-- Increases P. Atk. by 100%. -->
-		<icon>icon.skill1068</icon>
+	<skill id="1605" toLevel="5" name="Dual Weapon Defense">
+		<!-- Level 1: P. Skill Evasion +15%. M. Skill Evasion +15% -->
+		<!-- Level 2: P. Skill Evasion +20%. M. Skill Evasion +20% -->
+		<!-- Level 3: P. Skill Evasion +25%. M. Skill Evasion +25% -->
+		<!-- Level 4: P. Skill Evasion +30%. M. Skill Evasion +25% -->
+		<!-- Level 5: P. Skill Evasion +30%. M. Skill Evasion +30% -->
+		<icon>icon.skill1605</icon>
 		<operateType>A2</operateType>
-		<hitTime>1000</hitTime>
-		<effectPoint>1</effectPoint>
-		<abnormalType>PA_UP</abnormalType>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1200</abnormalTime>
-		<isMagic>1</isMagic>
 		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalDefence">
-				<amount>100</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1630" toLevel="1" name="Focus">
-		<!-- Increases Critical Rate/Damage by 100%. -->
-		<icon>icon.skill1077</icon>
-		<operateType>A2</operateType>
-		<hitTime>1000</hitTime>
-		<effectPoint>1</effectPoint>
-		<abnormalType>CRITICAL_PROB_UP</abnormalType>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1200</abnormalTime>
-		<isMagic>1</isMagic>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="CriticalDamage">
-				<amount>100</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="CriticalRate">
-				<amount>100</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1631" toLevel="1" name="Absolute Defense">
-		<!-- Monster absolute defense. P. Def. and M. Def. +5000. -->
-		<icon>icon.skill0110</icon>
-		<operateType>A2</operateType>
-		<effectPoint>1</effectPoint>
-		<abnormalType>PD_UP_SPECIAL</abnormalType>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>30</abnormalTime>
-		<abnormalVisualEffect>ULTIMATE_DEFENCE</abnormalVisualEffect>
-		<hitTime>1000</hitTime>
-		<targetType>SELF</targetType>
+		<abnormalType>AVOID_SKILL</abnormalType>
 		<affectScope>SINGLE</affectScope>
+		<basicProperty>NONE</basicProperty>
+		<hitTime>1000</hitTime>
+		<magicLevel>
+			<value level="1">41</value>
+			<value level="2">54</value>
+			<value level="3">67</value>
+			<value level="4">80</value>
+			<value level="5">85</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">15</value>
+			<value level="2">18</value>
+			<value level="3">21</value>
+			<value level="4">30</value>
+			<value level="5">40</value>
+		</mpConsume>
+		<reuseDelay>240000</reuseDelay>
+		<conditions>
+			<condition name="EquipWeapon">
+				<weaponType>
+					<item>DUAL</item>
+				</weaponType>
+			</condition>
+		</conditions>
 		<effects>
-			<effect name="BlockMove">
+			<effect name="SkillEvasion">
+				<magicType>0</magicType>
+				<amount>
+					<value level="1">15</value>
+					<value level="2">20</value>
+					<value level="3">25</value>
+					<value level="4">30</value>
+					<value level="5">30</value>
+				</amount>
 			</effect>
-			<effect name="MagicalDefence">
-				<amount>5000</amount>
-				<mode>DIFF</mode>
-			</effect>
-			<effect name="PhysicalDefence">
-				<amount>5000</amount>
-				<mode>DIFF</mode>
-			</effect>
-			<effect name="ResistDispelByCategory">
-				<amount>-80</amount>
-				<slot>BUFF</slot>
+			<effect name="SkillEvasion">
+				<magicType>1</magicType>
+				<amount>
+					<value level="1">15</value>
+					<value level="2">20</value>
+					<value level="3">25</value>
+					<value level="4">25</value>
+					<value level="5">30</value>
+				</amount>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="1632" toLevel="1" name="Shield">
-		<!-- P. Def. and M. Def. +20%. -->
-		<icon>icon.skill1040</icon>
-		<operateType>A2</operateType>
-		<hitTime>1000</hitTime>
-		<effectPoint>1</effectPoint>
-		<abnormalType>PD_UP</abnormalType>
-		<basicProperty>NONE</basicProperty>
+	<skill id="1606" toLevel="13" name="Quick Spear">
+		<!-- Level 1: <Shock skill>. Attacks the target and nearby enemies. Power 801. Stuns for 3 sec. Ignores Shield Defense. -->
+		<!-- Level 2: <Shock skill>. Attacks the target and nearby enemies. Power 1002. Stuns for 3 sec. Ignores Shield Defense. -->
+		<!-- Level 3: <Shock skill>. Attacks the target and nearby enemies. Power 1234. Stuns for 3 sec. Ignores Shield Defense. -->
+		<!-- Level 4: <Shock skill>. Attacks the target and nearby enemies. Power 1497. Stuns for 3 sec. Ignores Shield Defense. -->
+		<!-- Level 5: <Shock skill>. Attacks the target and nearby enemies. Power 1788. Stuns for 3 sec. Ignores Shield Defense. -->
+		<!-- Level 6: <Shock skill>. Attacks the target and nearby enemies. Power 2104. Stuns for 3 sec. Ignores Shield Defense. -->
+		<!-- Level 7: <Shock skill>. Attacks the target and nearby enemies. Power 2437. Stuns for 3 sec. Ignores Shield Defense. -->
+		<!-- Level 8: <Shock skill>. Attacks the target and nearby enemies. Power 2726. Stuns for 3 sec. Ignores Shield Defense. -->
+		<!-- Level 9: <Shock skill>. Attacks the target and nearby enemies. Power 3123. Stuns for 3 sec. Ignores Shield Defense. -->
+		<!-- Level 10: <Shock skill>. Attacks the target and nearby enemies. Power 3435. Stuns for 3 sec. Ignores Shield Defense. -->
+		<!-- Level 11: <Shock skill>. Attacks the target and nearby enemies. Power 3846. Stuns for 3 sec. Ignores Shield Defense. -->
+		<!-- Level 12: <Shock skill>. Attacks the target and nearby enemies. Power 4280. Stuns for 3 sec. Ignores Shield Defense. -->
+		<!-- Level 13: <Shock skill>. Attacks the target and nearby enemies. Power 4737. Stuns for 3 sec. Ignores Shield Defense. -->
+		<icon>icon.skill1606</icon>
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectRange>150</affectRange>
+		<affectScope>RANGE</affectScope>
+		<basicProperty>PHYSICAL</basicProperty>
+		<castRange>700</castRange>
+		<coolTime>500</coolTime>
+		<effectPoint>
+			<value level="1">-650</value>
+			<value level="2">-710</value>
+			<value level="3">-770</value>
+			<value level="4">-830</value>
+			<value level="5">-890</value>
+			<value level="6">-950</value>
+			<value level="7">-1010</value>
+			<value level="8">-1070</value>
+			<value level="9">-1130</value>
+			<value level="10">-1190</value>
+			<value level="11">-1250</value>
+			<value level="12">-1310</value>
+			<value level="13">-1370</value>
+		</effectPoint>
+		<effectRange>1000</effectRange>
+		<hitTime>2500</hitTime>
 		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
+		<magicLevel>
+			<value level="1">42</value>
+			<value level="2">46</value>
+			<value level="3">50</value>
+			<value level="4">54</value>
+			<value level="5">58</value>
+			<value level="6">62</value>
+			<value level="7">66</value>
+			<value level="8">70</value>
+			<value level="9">74</value>
+			<value level="10">78</value>
+			<value level="11">82</value>
+			<value level="12">86</value>
+			<value level="13">90</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">51</value>
+			<value level="2">55</value>
+			<value level="3">60</value>
+			<value level="4">64</value>
+			<value level="5">69</value>
+			<value level="6">73</value>
+			<value level="7">78</value>
+			<value level="8">82</value>
+			<value level="9">87</value>
+			<value level="10">91</value>
+			<value level="11">95</value>
+			<value level="12">97</value>
+			<value level="13">101</value>
+		</mpConsume>
+		<reuseDelay>60000</reuseDelay>
+		<conditions>
+			<condition name="EquipWeapon">
+				<weaponType>
+					<item>POLE</item>
+				</weaponType>
+			</condition>
+		</conditions>
+		<effects>
+			<effect name="PhysicalDamage">
+				<power>
+					<value level="1">801</value>
+					<value level="2">1002</value>
+					<value level="3">1234</value>
+					<value level="4">1497</value>
+					<value level="5">1788</value>
+					<value level="6">2104</value>
+					<value level="7">2437</value>
+					<value level="8">2726</value>
+					<value level="9">3123</value>
+					<value level="10">3435</value>
+					<value level="11">3846</value>
+					<value level="12">4280</value>
+					<value level="13">4737</value>
+				</power>
+				<ignoreShieldDefence>true</ignoreShieldDefence>
+				<overHit>true</overHit>
+			</effect>
+			<effect name="CallSkill">
+				<skillId>45491</skillId> <!-- Quick Spear -->
+				<skillLevel>
+					<value level="1">1</value>
+					<value level="2">2</value>
+					<value level="3">3</value>
+					<value level="4">4</value>
+					<value level="5">5</value>
+					<value level="6">6</value>
+					<value level="7">7</value>
+					<value level="8">8</value>
+					<value level="9">9</value>
+					<value level="10">10</value>
+					<value level="11">11</value>
+					<value level="12">12</value>
+					<value level="13">13</value>
+				</skillLevel>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1607" toLevel="45" name="Excruciating Strike">
+		<!-- Level 1: Attacks nearby targets. Power 465. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 2: Attacks nearby targets. Power 494. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 3: Attacks nearby targets. Power 525. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 4: Attacks nearby targets. Power 557. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 5: Attacks nearby targets. Power 590. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 6: Attacks nearby targets. Power 625. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 7: Attacks nearby targets. Power 662. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 8: Attacks nearby targets. Power 699. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 9: Attacks nearby targets. Power 738. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 10: Attacks nearby targets. Power 779. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 11: Attacks nearby targets. Power 821. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 12: Attacks nearby targets. Power 864. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 13: Attacks nearby targets. Power 909. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 14: Attacks nearby targets. Power 956. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 15: Attacks nearby targets. Power 1004. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 16: Attacks nearby targets. Power 1052. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 17: Attacks nearby targets. Power 1103. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 18: Attacks nearby targets. Power 1155. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 19: Attacks nearby targets. Power 1208. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 20: Attacks nearby targets. Power 1262. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 21: Attacks nearby targets. Power 1318. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 22: Attacks nearby targets. Power 1374. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 23: Attacks nearby targets. Power 1432. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 24: Attacks nearby targets. Power 1490. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 25: Attacks nearby targets. Power 1550. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 26: Attacks nearby targets. Power 1610. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 27: Attacks nearby targets. Power 1671. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 28: Attacks nearby targets. Power 1733. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 29: Attacks nearby targets. Power 1796. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 30: Attacks nearby targets. Power 1859. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 31: Attacks nearby targets. Power 1922. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 32: Attacks nearby targets. Power 1985. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 33: Attacks nearby targets. Power 2049. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 34: Attacks nearby targets. Power 2112. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 35: Attacks nearby targets. Power 2175. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 36: Attacks nearby targets. Power 2239. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 37: Attacks nearby targets. Power 2301. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 38: Attacks nearby targets. Power 2361. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 39: Attacks nearby targets. Power 2420. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 40: Attacks nearby targets. Power 2478. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 41: Attacks nearby targets. Power 2592. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 42: Attacks nearby targets. Power 2649. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 43: Attacks nearby targets. Power 2706. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 44: Attacks nearby targets. Power 2763. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<!-- Level 45: Attacks nearby targets. Power 2820. Ignores Shield Defense. Ignores 30% of the targets' defense. No critical. -->
+		<icon>icon.skill1607</icon>
+		<operateType>A1</operateType>
+		<targetType>SELF</targetType>
+		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectRange>150</affectRange>
+		<affectScope>POINT_BLANK</affectScope>
+		<basicProperty>PHYSICAL</basicProperty>
+		<coolTime>500</coolTime>
+		<effectPoint>
+			<value level="1">-590</value>
+			<value level="2">-605</value>
+			<value level="3">-620</value>
+			<value level="4">-635</value>
+			<value level="5">-650</value>
+			<value level="6">-665</value>
+			<value level="7">-680</value>
+			<value level="8">-695</value>
+			<value level="9">-710</value>
+			<value level="10">-725</value>
+			<value level="11">-740</value>
+			<value level="12">-755</value>
+			<value level="13">-770</value>
+			<value level="14">-785</value>
+			<value level="15">-800</value>
+			<value level="16">-815</value>
+			<value level="17">-830</value>
+			<value level="18">-845</value>
+			<value level="19">-860</value>
+			<value level="20">-875</value>
+			<value level="21">-890</value>
+			<value level="22">-905</value>
+			<value level="23">-920</value>
+			<value level="24">-935</value>
+			<value level="25">-950</value>
+			<value level="26">-965</value>
+			<value level="27">-980</value>
+			<value level="28">-995</value>
+			<value level="29">-1010</value>
+			<value level="30">-1025</value>
+			<value level="31">-1040</value>
+			<value level="32">-1055</value>
+			<value level="33">-1070</value>
+			<value level="34">-1085</value>
+			<value level="35">-1100</value>
+			<value level="36">-1115</value>
+			<value level="37">-1130</value>
+			<value level="38">-1160</value>
+			<value level="39">-1175</value>
+			<value level="40">-1190</value>
+			<value level="41">-1220</value>
+			<value level="42">-1235</value>
+			<value level="43">-1250</value>
+			<value level="44">-1265</value>
+			<value level="45">-1280</value>
+		</effectPoint>
+		<hitTime>1900</hitTime>
+		<isMagic>0</isMagic>
+		<magicLevel>
+			<value level="1">40</value>
+			<value level="2">40</value>
+			<value level="3">40</value>
+			<value level="4">41</value>
+			<value level="5">42</value>
+			<value level="6">43</value>
+			<value level="7">44</value>
+			<value level="8">45</value>
+			<value level="9">46</value>
+			<value level="10">47</value>
+			<value level="11">48</value>
+			<value level="12">49</value>
+			<value level="13">50</value>
+			<value level="14">51</value>
+			<value level="15">52</value>
+			<value level="16">53</value>
+			<value level="17">54</value>
+			<value level="18">55</value>
+			<value level="19">56</value>
+			<value level="20">57</value>
+			<value level="21">58</value>
+			<value level="22">59</value>
+			<value level="23">60</value>
+			<value level="24">61</value>
+			<value level="25">62</value>
+			<value level="26">63</value>
+			<value level="27">64</value>
+			<value level="28">65</value>
+			<value level="29">66</value>
+			<value level="30">67</value>
+			<value level="31">68</value>
+			<value level="32">69</value>
+			<value level="33">70</value>
+			<value level="34">71</value>
+			<value level="35">72</value>
+			<value level="36">73</value>
+			<value level="37">74</value>
+			<value level="38">76</value>
+			<value level="39">77</value>
+			<value level="40">80</value>
+			<value level="41">80</value>
+			<value level="42">81</value>
+			<value level="43">82</value>
+			<value level="44">83</value>
+			<value level="45">84</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">46</value>
+			<value level="2">48</value>
+			<value level="3">49</value>
+			<value level="4">49</value>
+			<value level="5">51</value>
+			<value level="6">52</value>
+			<value level="7">54</value>
+			<value level="8">54</value>
+			<value level="9">55</value>
+			<value level="10">57</value>
+			<value level="11">58</value>
+			<value level="12">58</value>
+			<value level="13">60</value>
+			<value level="14">61</value>
+			<value level="15">63</value>
+			<value level="16">63</value>
+			<value level="17">64</value>
+			<value level="18">66</value>
+			<value level="19">67</value>
+			<value level="20">67</value>
+			<value level="21">69</value>
+			<value level="22">70</value>
+			<value level="23">72</value>
+			<value level="24">72</value>
+			<value level="25">73</value>
+			<value level="26">75</value>
+			<value level="27">76</value>
+			<value level="28">76</value>
+			<value level="29">78</value>
+			<value level="30">79</value>
+			<value level="31">81</value>
+			<value level="32">81</value>
+			<value level="33">82</value>
+			<value level="34">84</value>
+			<value level="35">85</value>
+			<value level="36">85</value>
+			<value level="37">87</value>
+			<value level="38">90</value>
+			<value level="39">90</value>
+			<value level="40">91</value>
+			<value level="41">94</value>
+			<value level="42">94</value>
+			<value level="43">96</value>
+			<value level="44">97</value>
+			<value level="45">99</value>
+		</mpConsume>
+		<reuseDelay>3000</reuseDelay>
+		<conditions>
+			<condition name="EquipWeapon">
+				<weaponType>
+					<item>SWORD</item>
+				</weaponType>
+			</condition>
+		</conditions>
+		<effects>
+			<effect name="PhysicalDamage">
+				<power>
+					<value level="1">465</value>
+					<value level="2">494</value>
+					<value level="3">525</value>
+					<value level="4">557</value>
+					<value level="5">590</value>
+					<value level="6">625</value>
+					<value level="7">662</value>
+					<value level="8">699</value>
+					<value level="9">738</value>
+					<value level="10">779</value>
+					<value level="11">821</value>
+					<value level="12">864</value>
+					<value level="13">909</value>
+					<value level="14">956</value>
+					<value level="15">1004</value>
+					<value level="16">1052</value>
+					<value level="17">1103</value>
+					<value level="18">1155</value>
+					<value level="19">1208</value>
+					<value level="20">1262</value>
+					<value level="21">1318</value>
+					<value level="22">1374</value>
+					<value level="23">1432</value>
+					<value level="24">1490</value>
+					<value level="25">1550</value>
+					<value level="26">1610</value>
+					<value level="27">1671</value>
+					<value level="28">1733</value>
+					<value level="29">1796</value>
+					<value level="30">1859</value>
+					<value level="31">1922</value>
+					<value level="32">1985</value>
+					<value level="33">2049</value>
+					<value level="34">2112</value>
+					<value level="35">2175</value>
+					<value level="36">2239</value>
+					<value level="37">2301</value>
+					<value level="38">2361</value>
+					<value level="39">2420</value>
+					<value level="40">2478</value>
+					<value level="41">2592</value>
+					<value level="42">2649</value>
+					<value level="43">2706</value>
+					<value level="44">2763</value>
+					<value level="45">2820</value>
+				</power>
+				<criticalChance>0</criticalChance>
+				<ignoreShieldDefence>true</ignoreShieldDefence>
+				<pDefMod>0.7</pDefMod>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1608" toLevel="2" name="Not used - Dynamic Recovery">
+		<!-- Level 1: Recovers 20% HP to the character. -->
+		<!-- Level 2: Recovers 30% HP to the character. -->
+		<icon>icon.skill1915</icon>
+		<operateType>A1</operateType>
+		<targetType>SELF</targetType>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>NONE</basicProperty>
+		<coolTime>500</coolTime>
+		<effectPoint>0</effectPoint>
+		<hitCancelTime>0</hitCancelTime>
+		<hitTime>500</hitTime>
+		<magicLevel>
+			<value level="1">52</value>
+			<value level="2">76</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">38</value>
+			<value level="2">42</value>
+		</mpConsume>
+		<reuseDelay>300000</reuseDelay>
+		<endEffects>
+			<effect name="HealPercent">
+				<power>
+					<value level="1">20</value>
+					<value level="2">30</value>
+				</power>
+			</effect>
+		</endEffects>
+	</skill>
+	<skill id="1609" toLevel="4" name="Sword Expert">
+		<!-- Level 1: <font color="00FF00">When using a two-handed sword:</font>. Atk. Spd. +30. P. Atk. +40. P. Accuracy +2 -->
+		<!-- Level 2: <font color="00FF00">When using a two-handed sword:</font>. Atk. Spd. +40. P. Atk. +50. P. Accuracy +3 -->
+		<!-- Level 3: <font color="00FF00">When using a two-handed sword:</font>. Atk. Spd. +50. P. Atk. +60. P. Accuracy +4 -->
+		<!-- Level 4: <font color="00FF00">When using a two-handed sword:</font>. Atk. Spd. +80. P. Atk. +90. P. Accuracy +5 -->
+		<icon>icon.skill1609</icon>
+		<operateType>P</operateType>
+		<magicLevel>
+			<value level="1">46</value>
+			<value level="2">58</value>
+			<value level="3">70</value>
+			<value level="4">82</value>
+		</magicLevel>
+		<effects>
+			<effect name="TwoHandedSwordBonus">
+				<pAtkSpeedAmount>
+					<value level="1">30</value>
+					<value level="2">40</value>
+					<value level="3">50</value>
+					<value level="4">80</value>
+				</pAtkSpeedAmount>
+				<pAtkAmount>
+					<value level="1">40</value>
+					<value level="2">50</value>
+					<value level="3">60</value>
+					<value level="4">90</value>
+				</pAtkAmount>
+				<pAtkMode>DIFF</pAtkMode>
+				<accuracyAmount>
+					<value level="1">2</value>
+					<value level="2">3</value>
+					<value level="3">4</value>
+					<value level="4">5</value>
+				</accuracyAmount>
+				<accuracyMode>DIFF</accuracyMode>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1610" toLevel="29" name="Life Rescue">
+		<!-- Level 1: Recovers 127 of the target's HP. -->
+		<!-- Level 2: Recovers 160 of the target's HP. -->
+		<!-- Level 3: Recovers 186 of the target's HP. -->
+		<!-- Level 4: Recovers 220 of the target's HP. -->
+		<!-- Level 5: Recovers 240 of the target's HP. -->
+		<!-- Level 6: Recovers 273 of the target's HP. -->
+		<!-- Level 7: Recovers 306 of the target's HP. -->
+		<!-- Level 8: Recovers 326 of the target's HP. -->
+		<!-- Level 9: Recovers 360 of the target's HP. -->
+		<!-- Level 10: Recovers 393 of the target's HP. -->
+		<!-- Level 11: Recovers 413 of the target's HP. -->
+		<!-- Level 12: Recovers 446 of the target's HP. -->
+		<!-- Level 13: Recovers 480 of the target's HP. -->
+		<!-- Level 14: Recovers 500 of the target's HP. -->
+		<!-- Level 15: Recovers 533 of the target's HP. -->
+		<!-- Level 16: Recovers 559 of the target's HP. -->
+		<!-- Level 17: Recovers 593 of the target's HP. -->
+		<!-- Level 18: Recovers 626 of the target's HP. -->
+		<!-- Level 19: Recovers 633 of the target's HP. -->
+		<!-- Level 20: Recovers 659 of the target's HP. -->
+		<!-- Level 21: Recovers 679 of the target's HP. -->
+		<!-- Level 22: Recovers 686 of the target's HP. -->
+		<!-- Level 23: Recovers 699 of the target's HP. -->
+		<!-- Level 24: Recovers 713 of the target's HP. -->
+		<!-- Level 25: Recovers 719 of the target's HP. -->
+		<!-- Level 26: Recovers 733 of the target's HP. -->
+		<!-- Level 27: Recovers 746 of the target's HP. -->
+		<!-- Level 28: Recovers 753 of the target's HP. -->
+		<!-- Level 29: Recovers 766 of the target's HP. -->
+		<icon>icon.skill1610</icon>
+		<operateType>A2</operateType>
+		<targetType>TARGET</targetType>
+		<abnormalLevel>
+			<value level="1">1</value>
+			<value level="2">2</value>
+			<value level="3">3</value>
+			<value level="4">4</value>
+			<value level="5">5</value>
+			<value level="6">6</value>
+			<value level="7">7</value>
+			<value level="8">8</value>
+			<value level="9">9</value>
+			<value level="10">10</value>
+			<value level="11">11</value>
+			<value level="12">12</value>
+			<value level="13">13</value>
+			<value level="14">14</value>
+			<value level="15">15</value>
+			<value level="16">16</value>
+			<value level="17">17</value>
+			<value level="18">18</value>
+			<value level="19">19</value>
+			<value level="20">20</value>
+			<value level="21">21</value>
+			<value level="22">22</value>
+			<value level="23">23</value>
+			<value level="24">24</value>
+			<value level="25">25</value>
+			<value level="26">26</value>
+			<value level="27">27</value>
+			<value level="28">28</value>
+			<value level="29">29</value>
+		</abnormalLevel>
+		<abnormalTime>10</abnormalTime>
+		<abnormalType>LIFE_FORCE_ORC</abnormalType>
+		<affectLimit>50-50</affectLimit>
+		<affectRange>1000</affectRange>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>NONE</basicProperty>
+		<castRange>600</castRange>
+		<effectPoint>
+			<value level="1">204</value>
+			<value level="2">243</value>
+			<value level="3">285</value>
+			<value level="4">331</value>
+			<value level="5">379</value>
+			<value level="6">418</value>
+			<value level="7">457</value>
+			<value level="8">495</value>
+			<value level="9">532</value>
+			<value level="10">549</value>
+			<value level="11">566</value>
+			<value level="12">582</value>
+			<value level="13">597</value>
+			<value level="14">611</value>
+			<value level="15">624</value>
+			<value level="16">635</value>
+			<value level="17">646</value>
+			<value level="18">655</value>
+			<value level="19">659</value>
+			<value level="20">663</value>
+			<value level="21">667</value>
+			<value level="22">670</value>
+			<value level="23">673</value>
+			<value level="24">675</value>
+			<value level="25">677</value>
+			<value level="26">678</value>
+			<value level="27">679</value>
+			<value level="28">680</value>
+			<value level="29">681</value>
+		</effectPoint>
+		<hitTime>3500</hitTime>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>
+			<value level="1">20</value>
+			<value level="2">22</value>
+			<value level="3">26</value>
+			<value level="4">30</value>
+			<value level="5">34</value>
+			<value level="6">40</value>
+			<value level="7">42</value>
+			<value level="8">46</value>
+			<value level="9">50</value>
+			<value level="10">54</value>
+			<value level="11">56</value>
+			<value level="12">58</value>
+			<value level="13">60</value>
+			<value level="14">62</value>
+			<value level="15">64</value>
+			<value level="16">66</value>
+			<value level="17">68</value>
+			<value level="18">70</value>
+			<value level="19">72</value>
+			<value level="20">74</value>
+			<value level="21">76</value>
+			<value level="22">77</value>
+			<value level="23">78</value>
+			<value level="24">79</value>
+			<value level="25">80</value>
+			<value level="26">81</value>
+			<value level="27">82</value>
+			<value level="28">83</value>
+			<value level="29">84</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">32</value>
+			<value level="2">39</value>
+			<value level="3">45</value>
+			<value level="4">51</value>
+			<value level="5">58</value>
+			<value level="6">62</value>
+			<value level="7">67</value>
+			<value level="8">72</value>
+			<value level="9">75</value>
+			<value level="10">81</value>
+			<value level="11">85</value>
+			<value level="12">88</value>
+			<value level="13">90</value>
+			<value level="14">91</value>
+			<value level="15">92</value>
+			<value level="16">93</value>
+			<value level="17">95</value>
+			<value level="18">96</value>
+			<value level="19">97</value>
+			<value level="20">99</value>
+			<value level="21">100</value>
+			<value level="22">101</value>
+			<value level="23">102</value>
+			<value level="24">103</value>
+			<value level="25">105</value>
+			<value level="26">106</value>
+			<value level="27">107</value>
+			<value level="28">108</value>
+			<value level="29">109</value>
+		</mpConsume>
+		<reuseDelay>3000</reuseDelay>
+		<effects>
+			<effect name="HealOverTime">
+				<power>
+					<value level="1">19</value>
+					<value level="2">24</value>
+					<value level="3">28</value>
+					<value level="4">33</value>
+					<value level="5">36</value>
+					<value level="6">41</value>
+					<value level="7">46</value>
+					<value level="8">49</value>
+					<value level="9">54</value>
+					<value level="10">59</value>
+					<value level="11">62</value>
+					<value level="12">67</value>
+					<value level="13">72</value>
+					<value level="14">75</value>
+					<value level="15">80</value>
+					<value level="16">84</value>
+					<value level="17">89</value>
+					<value level="18">94</value>
+					<value level="19">95</value>
+					<value level="20">99</value>
+					<value level="21">102</value>
+					<value level="22">103</value>
+					<value level="23">105</value>
+					<value level="24">107</value>
+					<value level="25">108</value>
+					<value level="26">110</value>
+					<value level="27">112</value>
+					<value level="28">113</value>
+					<value level="29">115</value>
+				</power>
+				<ticks>1</ticks>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1611" toLevel="6" name="Power Supremacy">
+		<!-- Level 1: When activated. P. Atk. +10%. Max HP -10% -->
+		<!-- Level 2: When activated. P. Atk. +12%. Max HP -11% -->
+		<!-- Level 3: When activated. P. Atk. +14%. Max HP -12% -->
+		<!-- Level 4: When activated. P. Atk. +16%. Max HP -13% -->
+		<!-- Level 5: When activated. P. Atk. +20%. Max HP -14% -->
+		<!-- Level 6: When activated. P. Atk. +25%. Max HP -15% -->
+		<icon>icon.skill1611</icon>
+		<operateType>T</operateType>
+		<targetType>NONE</targetType>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>
+			<value level="1">48</value>
+			<value level="2">56</value>
+			<value level="3">64</value>
+			<value level="4">72</value>
+			<value level="5">80</value>
+			<value level="6">84</value>
+		</magicLevel>
+		<mpInitialConsume>0</mpInitialConsume>
+		<effects>
+			<effect name="PhysicalAttack">
+				<amount>
+					<value level="1">10</value>
+					<value level="2">12</value>
+					<value level="3">14</value>
+					<value level="4">16</value>
+					<value level="5">20</value>
+					<value level="6">25</value>
+				</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="MaxHp">
+				<amount>
+					<value level="1">-10</value>
+					<value level="2">-11</value>
+					<value level="3">-12</value>
+					<value level="4">-13</value>
+					<value level="5">-14</value>
+					<value level="6">-15</value>
+				</amount>
+				<mode>PER</mode>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1612" toLevel="1" name="Slowing Power">
+		<!-- Speed -20% -->
+		<icon>icon.skill0210</icon>
+		<operateType>A2</operateType>
+		<targetType>ENEMY</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>10</abnormalTime>
+		<activateRate>-1</activateRate>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>NONE</basicProperty>
+		<effectPoint>-204</effectPoint>
+		<isDebuff>true</isDebuff>
+		<isMagic>0</isMagic>
+		<lvlBonusRate>3</lvlBonusRate>
+		<magicLevel>76</magicLevel>
+		<trait>ANOMALY</trait>
+		<effects>
+			<effect name="Speed">
+				<amount>-20</amount>
+				<mode>PER</mode>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1613" toLevel="12" name="Body Crush">
+		<!-- Level 1: <Shock skill with fixed cooldown>. Attacks the target. Power 1014. With a certain chance, stuns for 3 sec. With a certain chance, removes up to 1 buff(s) from the target. Ignores Shield Defense. No critical. -->
+		<!-- Level 2: <Shock skill with fixed cooldown>. Attacks the target. Power 1279. With a certain chance, stuns for 3 sec. With a certain chance, removes up to 1 buff(s) from the target. Ignores Shield Defense. No critical. -->
+		<!-- Level 3: <Shock skill with fixed cooldown>. Attacks the target. Power 1548. With a certain chance, stuns for 3 sec. With a certain chance, removes up to 1 buff(s) from the target. Ignores Shield Defense. No critical. -->
+		<!-- Level 4: <Shock skill with fixed cooldown>. Attacks the target. Power 1820. With a certain chance, stuns for 3 sec. With a certain chance, removes up to 1 buff(s) from the target. Ignores Shield Defense. No critical. -->
+		<!-- Level 5: <Shock skill with fixed cooldown>. Attacks the target. Power 2097. With a certain chance, stuns for 3 sec. With a certain chance, removes up to 1 buff(s) from the target. Ignores Shield Defense. No critical. -->
+		<!-- Level 6: <Shock skill with fixed cooldown>. Attacks the target. Power 2376. With a certain chance, stuns for 3 sec. With a certain chance, removes up to 1 buff(s) from the target. Ignores Shield Defense. No critical. -->
+		<!-- Level 7: <Shock skill with fixed cooldown>. Attacks the target. Power 2658. With a certain chance, stuns for 3 sec. With a certain chance, removes up to 1 buff(s) from the target. Ignores Shield Defense. No critical. -->
+		<!-- Level 8: <Shock skill with fixed cooldown>. Attacks the target. Power 2944. With a certain chance, stuns for 3 sec. With a certain chance, removes up to 1 buff(s) from the target. Ignores Shield Defense. No critical. -->
+		<!-- Level 9: <Shock skill with fixed cooldown>. Attacks the target. Power 3232. With a certain chance, stuns for 3 sec. With a certain chance, removes up to 1 buff(s) from the target. Ignores Shield Defense. No critical. -->
+		<!-- Level 10: <Shock skill with fixed cooldown>. Attacks the target. Power 4129. With a certain chance, stuns for 3 sec. With a certain chance, removes up to 2 buff(s) from the target. Ignores Shield Defense. No critical. -->
+		<!-- Level 11: <Shock skill with fixed cooldown>. Attacks the target. Power 4359. With a certain chance, stuns for 3 sec. With a certain chance, removes up to 2 buff(s) from the target. Ignores Shield Defense. No critical. -->
+		<!-- Level 12: <Shock skill with fixed cooldown>. Attacks the target. Power 4474. With a certain chance, stuns for 3 sec. With a certain chance, removes up to 2 buff(s) from the target. Ignores Shield Defense. No critical. -->
+		<icon>icon.skill1613</icon>
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>PHYSICAL</basicProperty>
+		<castRange>40</castRange>
+		<coolTime>500</coolTime>
+		<effectPoint>
+			<value level="1">-230</value>
+			<value level="2">-250</value>
+			<value level="3">-270</value>
+			<value level="4">-290</value>
+			<value level="5">-310</value>
+			<value level="6">-330</value>
+			<value level="7">-350</value>
+			<value level="8">-370</value>
+			<value level="9">-390</value>
+			<value level="10">-410</value>
+			<value level="11">-430</value>
+			<value level="12">-450</value>
+		</effectPoint>
+		<hitTime>1200</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>
+			<value level="1">42</value>
+			<value level="2">46</value>
+			<value level="3">50</value>
+			<value level="4">54</value>
+			<value level="5">58</value>
+			<value level="6">62</value>
+			<value level="7">66</value>
+			<value level="8">70</value>
+			<value level="9">74</value>
+			<value level="10">78</value>
+			<value level="11">82</value>
+			<value level="12">84</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">34</value>
+			<value level="2">37</value>
+			<value level="3">40</value>
+			<value level="4">43</value>
+			<value level="5">46</value>
+			<value level="6">49</value>
+			<value level="7">52</value>
+			<value level="8">55</value>
+			<value level="9">58</value>
+			<value level="10">61</value>
+			<value level="11">64</value>
+			<value level="12">66</value>
+		</mpConsume>
+		<nextAction>ATTACK</nextAction>
+		<reuseDelay>20000</reuseDelay>
+		<staticReuse>true</staticReuse>
+		<conditions>
+			<condition name="EquipWeapon">
+				<weaponType>
+					<item>SWORD</item>
+					<item>BLUNT</item>
+					<item>POLE</item>
+				</weaponType>
+			</condition>
+		</conditions>
+		<effects>
+			<effect name="PhysicalDamage">
+				<power>
+					<value level="1">1014</value>
+					<value level="2">1279</value>
+					<value level="3">1548</value>
+					<value level="4">1820</value>
+					<value level="5">2097</value>
+					<value level="6">2376</value>
+					<value level="7">2658</value>
+					<value level="8">2944</value>
+					<value level="9">3232</value>
+					<value level="10">4129</value>
+					<value level="11">4359</value>
+					<value level="12">4474</value>
+				</power>
+				<ignoreShieldDefence>true</ignoreShieldDefence>
+				<overHit>true</overHit>
+			</effect>
+			<effect name="CallSkill">
+				<skillId>45492</skillId> <!-- Body Crush -->
+				<skillLevel>
+					<value level="1">1</value>
+					<value level="2">2</value>
+					<value level="3">3</value>
+					<value level="4">4</value>
+					<value level="5">5</value>
+					<value level="6">6</value>
+					<value level="7">7</value>
+					<value level="8">8</value>
+					<value level="9">9</value>
+					<value level="10">10</value>
+					<value level="11">11</value>
+					<value level="12">12</value>
+				</skillLevel>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1615" toLevel="6" name="Weapon Reinforcement">
+		<!-- Level 1: <font color="00FF00">When using a sword, a blunt weapon, or a spear:</font>. P. Atk. +3%. With a certain chance, applies the <font color="FFFF00">Physical Damage</font> debuff on a basic attack. <font color="FFFF00">Physical Damage</font>. Debuff: Atk. Spd./ Casting Spd. -10%. Duration: 15 sec. Trigger cooldown: 15 sec. -->
+		<!-- Level 2: <font color="00FF00">When using a sword, a blunt weapon, or a spear:</font>. P. Atk. +7%. With a certain chance, applies the <font color="FFFF00">Physical Damage</font> debuff on a basic attack. <font color="FFFF00">Physical Damage</font>. Debuff: Atk. Spd./ Casting Spd. -10%. Duration: 15 sec. Trigger cooldown: 15 sec. -->
+		<!-- Level 3: <font color="00FF00">When using a sword, a blunt weapon, or a spear:</font>. P. Atk. +10%. With a certain chance, applies the <font color="FFFF00">Physical Damage</font> debuff on a basic attack. <font color="FFFF00">Physical Damage</font>. Debuff: Atk. Spd./ Casting Spd. -10%. Duration: 15 sec. Trigger cooldown: 15 sec. -->
+		<!-- Level 4: <font color="00FF00">When using a sword, a blunt weapon, or a spear:</font>. P. Atk. +12%. With a certain chance, applies the <font color="FFFF00">Physical Damage</font> debuff on a basic attack. <font color="FFFF00">Physical Damage</font>. Debuff: Atk. Spd./ Casting Spd. -10%. Duration: 15 sec. Trigger cooldown: 15 sec. -->
+		<!-- Level 5: <font color="00FF00">When using a sword, a blunt weapon, or a spear:</font>. P. Atk. +20%. With a certain chance, applies the <font color="FFFF00">Physical Damage</font> debuff on a basic attack. <font color="FFFF00">Physical Damage</font>. Debuff: Atk. Spd./ Casting Spd. -10%. Duration: 15 sec. Trigger cooldown: 15 sec. -->
+		<!-- Level 6: <font color="00FF00">When using a sword, a blunt weapon, or a spear:</font>. P. Atk. +20%. With a certain chance, applies the <font color="FFFF00">Physical Damage</font> debuff on a basic attack. <font color="FFFF00">Physical Damage</font>. Debuff: Atk. Spd./ Casting Spd. -15%. Duration: 15 sec. Trigger cooldown: 15 sec. -->
+		<icon>icon.skill1615</icon>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>1200</abnormalTime>
-		<isMagic>1</isMagic>
-		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
+		<coolTime>500</coolTime>
+		<hitTime>2000</hitTime>
+		<magicLevel>
+			<value level="1">42</value>
+			<value level="2">52</value>
+			<value level="3">62</value>
+			<value level="4">77</value>
+			<value level="5">82</value>
+			<value level="6">85</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">25</value>
+			<value level="2">30</value>
+			<value level="3">35</value>
+			<value level="4">40</value>
+			<value level="5">45</value>
+			<value level="6">50</value>
+		</mpConsume>
+		<reuseDelay>10000</reuseDelay>
 		<effects>
-			<effect name="MagicalDefence">
-				<amount>20</amount>
+			<effect name="PhysicalAttack">
+				<amount>
+					<value level="1">3</value>
+					<value level="2">7</value>
+					<value level="3">10</value>
+					<value level="4">12</value>
+					<value level="5">20</value>
+					<value level="6">20</value>
+				</amount>
+				<mode>PER</mode>
+				<weaponType>
+					<item>SWORD</item>
+					<item>POLE</item>
+					<item>BLUNT</item>
+				</weaponType>
+			</effect>
+			<effect name="TriggerSkillByDamageDealt" fromLevel="1" toLevel="1">
+				<attackerType>Creature</attackerType>
+				<minDamage>1</minDamage>
+				<chance>10</chance>
+				<targetType>TARGET</targetType>
+				<isCritical>false</isCritical>
+				<allowWeapons>BLUNT,POLE</allowWeapons>
+				<skillId>1616</skillId> <!-- Physical Damage -->
+				<skillLevel>1</skillLevel>
+			</effect>
+			<effect name="TriggerSkillByDamageDealt" fromLevel="1" toLevel="1">
+				<attackerType>Creature</attackerType>
+				<minDamage>1</minDamage>
+				<chance>20</chance>
+				<targetType>TARGET</targetType>
+				<isCritical>true</isCritical>
+				<allowWeapons>BLUNT,POLE</allowWeapons>
+				<skillId>1616</skillId> <!-- Physical Damage -->
+				<skillLevel>1</skillLevel>
+			</effect>
+			<effect name="TriggerSkillByDamageDealt" fromLevel="2" toLevel="2">
+				<attackerType>Creature</attackerType>
+				<minDamage>1</minDamage>
+				<chance>10</chance>
+				<targetType>TARGET</targetType>
+				<isCritical>false</isCritical>
+				<allowWeapons>BLUNT,POLE</allowWeapons>
+				<skillId>1616</skillId> <!-- Physical Damage -->
+				<skillLevel>2</skillLevel>
+			</effect>
+			<effect name="TriggerSkillByDamageDealt" fromLevel="2" toLevel="2">
+				<attackerType>Creature</attackerType>
+				<minDamage>1</minDamage>
+				<chance>20</chance>
+				<targetType>TARGET</targetType>
+				<isCritical>true</isCritical>
+				<allowWeapons>BLUNT,POLE</allowWeapons>
+				<skillId>1616</skillId> <!-- Physical Damage -->
+				<skillLevel>2</skillLevel>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1616" toLevel="2" name="Physical Damage">
+		<!-- Level 1: Atk. Spd. -10%. Casting Spd. -10% -->
+		<!-- Level 2: Atk. Spd. -15%. Casting Spd. -15% -->
+		<icon>icon.skill1615</icon>
+		<operateType>A2</operateType>
+		<targetType>ENEMY</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>15</abnormalTime>
+		<affectScope>SINGLE</affectScope>
+		<castRange>600</castRange>
+		<effectPoint>
+			<value level="1">-190</value>
+			<value level="2">-250</value>
+		</effectPoint>
+		<isDebuff>true</isDebuff>
+		<isTriggeredSkill>true</isTriggeredSkill>
+		<reuseDelay>15000</reuseDelay>
+		<effects>
+			<effect name="MagicalAttackSpeed">
+				<amount>
+					<value level="1">-10</value>
+					<value level="2">-15</value>
+				</amount>
 				<mode>PER</mode>
 			</effect>
-			<effect name="PhysicalDefence">
-				<amount>20</amount>
+			<effect name="PhysicalAttackSpeed">
+				<amount>
+					<value level="1">-10</value>
+					<value level="2">-15</value>
+				</amount>
 				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="1633" toLevel="1" name="Heal">
-		<!-- Monster heal. Power 1024. -->
-		<icon>icon.skill1401</icon>
-		<operateType>A1</operateType>
-		<castRange>600</castRange>
-		<hitTime>2000</hitTime>
-		<effectPoint>403</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>1100</effectRange>
-		<magicLevel>85</magicLevel>
-		<isMagic>1</isMagic>
-		<targetType>TARGET</targetType>
+	<skill id="1617" toLevel="4" name="Tenacity">
+		<!-- Level 1: Enhances the body. Shock Resistance +3%. With a certain chance, recovers HP when hit. (Trigger cooldown: 5 sec.) -->
+		<!-- Level 2: Enhances the body. Shock Resistance +4%. With a certain chance, recovers HP when hit. (Trigger cooldown: 5 sec.) -->
+		<!-- Level 3: Enhances the body. Shock Resistance +5%. With a certain chance, recovers HP when hit. (Trigger cooldown: 5 sec.) -->
+		<!-- Level 4: Enhances the body. Shock Resistance +10%. With a certain chance, recovers HP when hit. (Trigger cooldown: 5 sec.) -->
+		<icon>icon.skill1617</icon>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>1200</abnormalTime>
 		<affectScope>SINGLE</affectScope>
+		<coolTime>500</coolTime>
+		<effectPoint>0</effectPoint>
+		<hitTime>2000</hitTime>
+		<isMagic>0</isMagic>
+		<itemConsumeCount>
+			<value level="1">0</value>
+			<value level="2">1</value>
+			<value level="3">2</value>
+			<value level="4">3</value>
+		</itemConsumeCount>
+		<itemConsumeId>3031</itemConsumeId> <!-- Spirit Ore -->
+		<magicLevel>
+			<value level="1">44</value>
+			<value level="2">56</value>
+			<value level="3">64</value>
+			<value level="4">80</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">24</value>
+			<value level="2">30</value>
+			<value level="3">36</value>
+			<value level="4">72</value>
+		</mpConsume>
+		<reuseDelay>10000</reuseDelay>
+		<effects>
+			<effect name="DefenceTrait">
+				<SHOCK>
+					<value level="1">3</value>
+					<value level="2">4</value>
+					<value level="3">5</value>
+					<value level="4">10</value>
+				</SHOCK>
+			</effect>
+			<effect name="TriggerSkillByDamageReceived" fromLevel="1" toLevel="1">
+				<attackerType>Creature</attackerType>
+				<chance>5</chance>
+				<targetType>SELF</targetType>
+				<minDamage>1</minDamage>
+				<skillId>1618</skillId> <!-- Body Reconstruction -->
+				<skillLevel>1</skillLevel>
+			</effect>
+			<effect name="TriggerSkillByDamageReceived" fromLevel="2" toLevel="2">
+				<attackerType>Creature</attackerType>
+				<chance>10</chance>
+				<targetType>SELF</targetType>
+				<minDamage>1</minDamage>
+				<skillId>1618</skillId> <!-- Body Reconstruction -->
+				<skillLevel>2</skillLevel>
+			</effect>
+			<effect name="TriggerSkillByDamageReceived" fromLevel="3" toLevel="3">
+				<attackerType>Creature</attackerType>
+				<chance>15</chance>
+				<targetType>SELF</targetType>
+				<minDamage>1</minDamage>
+				<skillId>1618</skillId> <!-- Body Reconstruction -->
+				<skillLevel>3</skillLevel>
+			</effect>
+			<effect name="TriggerSkillByDamageReceived" fromLevel="4" toLevel="4">
+				<attackerType>Creature</attackerType>
+				<chance>20</chance>
+				<targetType>SELF</targetType>
+				<minDamage>1</minDamage>
+				<skillId>1618</skillId> <!-- Body Reconstruction -->
+				<skillLevel>4</skillLevel>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1618" toLevel="4" name="Body Reconstruction">
+		<!-- Level 1: Recovers HP. Power 188. -->
+		<!-- Level 2: Recovers HP. Power 289. -->
+		<!-- Level 3: Recovers HP. Power 361. -->
+		<!-- Level 4: Recovers HP. Power 431. -->
+		<icon>icon.skill0045</icon>
+		<operateType>A1</operateType>
+		<targetType>SELF</targetType>
+		<affectScope>SINGLE</affectScope>
+		<effectPoint>204</effectPoint>
+		<magicLevel>
+			<value level="1">44</value>
+			<value level="2">56</value>
+			<value level="3">64</value>
+			<value level="4">80</value>
+		</magicLevel>
+		<reuseDelay>5000</reuseDelay>
 		<effects>
 			<effect name="Heal">
-				<power>1024</power>
+				<power>
+					<value level="1">188</value>
+					<value level="2">289</value>
+					<value level="3">361</value>
+					<value level="4">431</value>
+				</power>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="1634" toLevel="1" name="Spinning Slasher">
-		<!-- Monster attack! Power 36675. -->
-		<icon>icon.skill0036</icon>
+	<skill id="1619" toLevel="8" name="Not used - Maximum Sonic Focus">
+		<!-- Level 1: Max Energy 1 -->
+		<!-- Level 2: Max Energy 2 -->
+		<!-- Level 3: Max Energy 3 -->
+		<!-- Level 4: Max Energy 4 -->
+		<!-- Level 5: Max Energy 5 -->
+		<!-- Level 6: Max Energy 6 -->
+		<!-- Level 7: Max Energy 7 -->
+		<!-- Level 8: Max Energy 8 -->
+		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
-		<hitTime>3000</hitTime>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>95</magicLevel>
-		<affectRange>150</affectRange>
-		<affectLimit>6-12</affectLimit>
 		<reuseDelay>10000</reuseDelay>
-		<targetType>SELF</targetType>
-		<affectScope>POINT_BLANK</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>36675</power>
-			</effect>
-		</effects>
 	</skill>
-	<skill id="1635" toLevel="1" name="Blood Siphon">
-		<!-- Damage blood siphon 100%. -->
-		<icon>icon.skill1268</icon>
-		<operateType>A2</operateType>
-		<hitTime>1000</hitTime>
-		<effectPoint>1</effectPoint>
-		<abnormalType>VAMPIRIC_ATTACK</abnormalType>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1200</abnormalTime>
-		<isMagic>1</isMagic>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="VampiricAttack">
-				<amount>300</amount>
-				<chance>30</chance>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1636" toLevel="1" name="(Petrify)">
-		<!-- Petrify -->
-		<icon>icon.skill1540</icon>
-		<operateType>A2</operateType>
-		<hitTime>1000</hitTime>
-		<effectPoint>343</effectPoint>
-		<abnormalType>TURN_STONE</abnormalType>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>8</abnormalTime>
-		<trait>TURN_STONE</trait>
-		<abnormalVisualEffect>FLESH_STONE</abnormalVisualEffect>
-		<isDebuff>true</isDebuff>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="BlockActions" />
-			<effect name="DamageBlock">
-				<type>BLOCK_HP</type>
-			</effect>
-			<effect name="DamageBlock">
-				<type>BLOCK_MP</type>
-			</effect>
-			<effect name="BuffBlock" />
-			<effect name="DebuffBlock" />
-			<effect name="HpRegen">
-				<amount>-100</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1637" toLevel="1" name="Stun">
-		<!-- Inflicts stun on the enemy for 7 seconds. -->
-		<icon>icon.skill0092</icon>
-		<operateType>A2</operateType>
-		<castRange>40</castRange>
-		<hitTime>1200</hitTime>
-		<coolTime>300</coolTime>
-		<effectPoint>-1</effectPoint>
-		<abnormalType>STUN</abnormalType>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>400</effectRange>
-		<activateRate>99</activateRate>
-		<magicLevel>95</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>7</abnormalTime>
-		<trait>SHOCK</trait>
-		<abnormalVisualEffect>STUN</abnormalVisualEffect>
-		<isDebuff>true</isDebuff>
-		<nextAction>ATTACK</nextAction>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1638" toLevel="1" name="Stun">
-		<!-- Inflicts stun on the enemy for 7 seconds. -->
-		<icon>icon.skill0092</icon>
-		<operateType>A2</operateType>
-		<castRange>40</castRange>
-		<hitTime>1200</hitTime>
-		<coolTime>300</coolTime>
-		<effectPoint>-1</effectPoint>
-		<abnormalType>STUN</abnormalType>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>1200</effectRange>
-		<activateRate>99</activateRate>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>7</abnormalTime>
-		<trait>SHOCK</trait>
-		<abnormalVisualEffect>STUN</abnormalVisualEffect>
-		<isDebuff>true</isDebuff>
-		<nextAction>ATTACK</nextAction>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>FAN</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
-		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1639" toLevel="1" name="Stun">
-		<!-- Inflicts stun on the enemy for 7 seconds. -->
-		<icon>icon.skill0092</icon>
-		<operateType>A2</operateType>
-		<hitTime>1000</hitTime>
-		<effectPoint>-1</effectPoint>
-		<abnormalType>STUN</abnormalType>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<activateRate>99</activateRate>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>7</abnormalTime>
-		<trait>SHOCK</trait>
-		<affectRange>1000</affectRange>
-		<abnormalVisualEffect>STUN</abnormalVisualEffect>
-		<isDebuff>true</isDebuff>
-		<nextAction>ATTACK</nextAction>
-		<targetType>SELF</targetType>
-		<affectScope>POINT_BLANK</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
-		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1640" toLevel="1" name="Hold">
-		<!-- Inflicts Hold on the enemy for 15 seconds. -->
-		<icon>icon.skill1201</icon>
-		<operateType>A2</operateType>
-		<castRange>600</castRange>
-		<hitTime>1200</hitTime>
-		<coolTime>300</coolTime>
-		<isMagic>1</isMagic>
-		<effectPoint>-1</effectPoint>
-		<abnormalType>ROOT_MAGICALLY</abnormalType>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>1100</effectRange>
-		<activateRate>99</activateRate>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>15</abnormalTime>
-		<trait>HOLD</trait>
-		<abnormalVisualEffect>ROOT</abnormalVisualEffect>
-		<isDebuff>true</isDebuff>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="Root" />
-			<effect name="DefenceTrait">
-				<HOLD>100</HOLD>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1641" toLevel="1" name="Hold">
-		<!-- Inflicts Hold on the enemy for 15 seconds. -->
-		<icon>icon.skill1201</icon>
-		<operateType>A2</operateType>
-		<castRange>600</castRange>
-		<hitTime>1200</hitTime>
-		<coolTime>300</coolTime>
-		<isMagic>1</isMagic>
-		<effectPoint>-1</effectPoint>
-		<abnormalType>ROOT_MAGICALLY</abnormalType>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>1200</effectRange>
-		<activateRate>99</activateRate>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>15</abnormalTime>
-		<trait>HOLD</trait>
-		<abnormalVisualEffect>ROOT</abnormalVisualEffect>
-		<isDebuff>true</isDebuff>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>FAN</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
-		<effects>
-			<effect name="Root" />
-			<effect name="DefenceTrait">
-				<HOLD>100</HOLD>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1642" toLevel="1" name="Hold">
-		<!-- Inflicts Hold on the enemy for 15 seconds. -->
-		<icon>icon.skill1201</icon>
-		<operateType>A2</operateType>
-		<hitTime>1000</hitTime>
-		<isMagic>1</isMagic>
-		<effectPoint>-1</effectPoint>
-		<abnormalType>ROOT_MAGICALLY</abnormalType>
-		<basicProperty>MAGIC</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<activateRate>99</activateRate>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>15</abnormalTime>
-		<trait>HOLD</trait>
-		<affectRange>1000</affectRange>
-		<abnormalVisualEffect>ROOT</abnormalVisualEffect>
-		<isDebuff>true</isDebuff>
-		<targetType>SELF</targetType>
-		<affectScope>POINT_BLANK</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
-		<effects>
-			<effect name="Root" />
-			<effect name="DefenceTrait">
-				<HOLD>100</HOLD>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1643" toLevel="1" name="Paralysis">
-		<!-- Causes the enemy's body to go completely rigid for 15 seconds and causes paralysis for 10 seconds. -->
-		<icon>icon.skill1170</icon>
-		<operateType>A2</operateType>
-		<castRange>400</castRange>
-		<hitTime>1200</hitTime>
-		<coolTime>300</coolTime>
-		<isMagic>1</isMagic>
-		<effectPoint>-1</effectPoint>
-		<abnormalType>PARALYZE</abnormalType>
-		<basicProperty>MAGIC</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>900</effectRange>
-		<lvlBonusRate>20</lvlBonusRate>
-		<activateRate>99</activateRate>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>15</abnormalTime>
-		<trait>PARALYZE</trait>
-		<isDebuff>true</isDebuff>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="Speed">
-				<amount>-50</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PhysicalAttackSpeed">
-				<amount>-50</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="MagicalAttackSpeed">
-				<amount>-50</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-		<endEffects>
-			<effect name="CallSkill">
-				<skillId>6091</skillId> <!-- Anchor -->
-				<skillLevel>1</skillLevel>
-			</effect>
-		</endEffects>
-	</skill>
-	<skill id="1644" toLevel="1" name="Damage Reflect">
-		<!-- Reflect damage 50% -->
-		<icon>icon.skill0086</icon>
-		<operateType>A2</operateType>
-		<hitTime>1000</hitTime>
-		<effectPoint>379</effectPoint>
-		<abnormalType>DMG_SHIELD</abnormalType>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1200</abnormalTime>
-		<isMagic>1</isMagic>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="DamageShield">
-				<amount>50</amount>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1645" toLevel="1" name="Debuff Invincibility">
-		<!-- Becomes invincible from debuffs for 30 seconds. Can only be used on party members. -->
-		<icon>icon.skill1411</icon>
-		<operateType>A2</operateType>
-		<hitTime>1000</hitTime>
-		<effectPoint>1</effectPoint>
-		<abnormalType>ABNORMAL_INVINCIBILITY</abnormalType>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>3</abnormalLevel>
-		<abnormalTime>30</abnormalTime>
-		<isMagic>1</isMagic>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="DebuffBlock" />
-		</effects>
-	</skill>
-	<skill id="1646" toLevel="1" name="Mana Burn">
-		<!-- Mana burn. Power 110. -->
-		<icon>icon.skill1398</icon>
-		<operateType>A1</operateType>
-		<castRange>900</castRange>
-		<hitTime>4000</hitTime>
-		<effectPoint>-655</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>1400</effectRange>
-		<magicLevel>85</magicLevel>
-		<affectRange>500</affectRange>
-		<isMagic>1</isMagic>
-		<targetType>ENEMY</targetType>
-		<affectScope>RANGE</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
-		<effects>
-			<effect name="MagicalAttackMp">
-				<power>110</power>
-				<critical>true</critical>
-				<criticalLimit>1600</criticalLimit>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1647" toLevel="1" name="50% Instant Herb of Mana">
+	<skill id="1620" toLevel="8" name="Not used - Maximum Force Focus">
+		<!-- Level 1: Max Energy 1 -->
+		<!-- Level 2: Max Energy 2 -->
+		<!-- Level 3: Max Energy 3 -->
+		<!-- Level 4: Max Energy 4 -->
+		<!-- Level 5: Max Energy 5 -->
+		<!-- Level 6: Max Energy 6 -->
+		<!-- Level 7: Max Energy 7 -->
+		<!-- Level 8: Max Energy 8 -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
-		<hitTime>100</hitTime>
-		<effectPoint>100</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<affectRange>300</affectRange>
-		<isMagic>2</isMagic>
-		<reuseDelay>2000</reuseDelay>
-		<targetType>SELF</targetType>
-		<affectScope>PARTY</affectScope>
-		<effects>
-			<effect name="ManaHealPercent">
-				<power>50</power>
-			</effect>
-		</effects>
+		<reuseDelay>10000</reuseDelay>
 	</skill>
-	<skill id="1648" toLevel="1" name="MP Recovery Herb">
-		<!-- Herb's effect increases MP Recovery. -->
-		<icon>icon.etc_herb_red_i00</icon>
+	<skill id="1621" toLevel="5" name="Phoenix Protection">
+		<!-- <Skill with fixed cooldown>. Phoenix protects your party members. P. Def. +15%. M. Def. +20%. Received Healing +20%. If the caster is far, the skill is cancelled. -->
+		<icon>icon.skill19201</icon>
 		<operateType>A2</operateType>
-		<hitTime>100</hitTime>
-		<effectPoint>100</effectPoint>
-		<abnormalType>PA_UP_HERB</abnormalType>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>10</abnormalTime>
-		<affectRange>300</affectRange>
-		<isMagic>2</isMagic>
-		<reuseDelay>2000</reuseDelay>
 		<targetType>SELF</targetType>
-		<affectScope>PARTY</affectScope>
+		<abnormalLevel>
+			<value level="1">1</value>
+			<value level="2">2</value>
+			<value level="3">3</value>
+			<value level="4">4</value>
+			<value level="5">5</value>
+		</abnormalLevel>
+		<abnormalTime>300</abnormalTime>
+		<affectLimit>5-0</affectLimit>
 		<affectObject>FRIEND</affectObject>
-		<effects>
-			<effect name="MpRegen">
-				<amount>263</amount>
-				<mode>DIFF</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1649" toLevel="1" name="MP Regen">
-		<!-- Increases MP recovery for 10 seconds. -->
-		<icon>icon.skill4106</icon>
-		<operateType>A2</operateType>
-		<effectPoint>-100</effectPoint>
-		<abnormalType>PA_UP_HERB</abnormalType>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>17</abnormalTime>
-		<affectRange>1100</affectRange>
-		<isDebuff>true</isDebuff>
-		<targetType>SELF</targetType>
-		<affectScope>RANGE</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
-		<effects>
-			<effect name="MpRegen">
-				<amount>263</amount>
-				<mode>DIFF</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1650" toLevel="1" name="Absolute Defense">
-		<!-- Monster absolute defense. Defense increased 50000. -->
-		<icon>icon.skill0110</icon>
-		<operateType>A2</operateType>
-		<effectPoint>1</effectPoint>
-		<abnormalType>PD_UP_SPECIAL</abnormalType>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>30</abnormalTime>
-		<abnormalVisualEffect>ULTIMATE_DEFENCE</abnormalVisualEffect>
-		<hitTime>1000</hitTime>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalDefence">
-				<amount>50000</amount>
-				<mode>DIFF</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1651" toLevel="1" name="Melee Weapon Resistance">
-		<!-- Resistant to melee weapon attacks. -->
-		<icon>icon.skill4071</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="DefenceTrait">
-				<BLUNT>100</BLUNT>
-				<SWORD>100</SWORD>
-				<DUAL>100</DUAL>
-				<ANCIENTSWORD>100</ANCIENTSWORD>
-				<DAGGER>100</DAGGER>
-				<RAPIER>100</RAPIER>
-				<DUALFIST>100</DUALFIST>
-				<DUALDAGGER>100</DUALDAGGER>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1652" toLevel="1" name="Strike">
-		<!-- Monster attack! Power 54355. -->
-		<icon>icon.skill0003</icon>
-		<operateType>A1</operateType>
-		<castRange>40</castRange>
-		<hitTime>2000</hitTime>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>400</effectRange>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>1000</reuseDelay>
-		<nextAction>ATTACK</nextAction>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>54355</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1653" toLevel="1" name="Super Strike">
-		<!-- Monster attack! Power 50937. -->
-		<icon>icon.skill0003</icon>
-		<operateType>A1</operateType>
-		<castRange>40</castRange>
-		<hitTime>3000</hitTime>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>400</effectRange>
-		<magicLevel>95</magicLevel>
-		<reuseDelay>1000</reuseDelay>
-		<nextAction>ATTACK</nextAction>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>50937</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1654" toLevel="1" name="Long Strike">
-		<!-- Monster attack! Power 49414. -->
-		<icon>icon.skill0056</icon>
-		<operateType>A1</operateType>
-		<castRange>900</castRange>
-		<hitTime>2000</hitTime>
-		<coolTime>500</coolTime>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>1400</effectRange>
-		<magicLevel>95</magicLevel>
-		<reuseDelay>1000</reuseDelay>
-		<nextAction>ATTACK</nextAction>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>49414</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1655" toLevel="1" name="Long Strike">
-		<!-- Monster attack! Power 50937. -->
-		<icon>icon.skill0056</icon>
-		<operateType>A1</operateType>
-		<castRange>900</castRange>
-		<hitTime>3000</hitTime>
-		<coolTime>500</coolTime>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>1400</effectRange>
-		<magicLevel>95</magicLevel>
-		<reuseDelay>1000</reuseDelay>
-		<nextAction>ATTACK</nextAction>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>50937</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1656" toLevel="1" name="Mass Shot">
-		<!-- Monster attack! Power 54355. -->
-		<icon>icon.skill1181</icon>
-		<operateType>A1</operateType>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<effectRange>2500</effectRange>
-		<magicLevel>85</magicLevel>
-		<attributeType>FIRE</attributeType>
-		<attributeValue>20</attributeValue>
-		<affectRange>300</affectRange>
-		<affectLimit>5-12</affectLimit>
-		<castRange>2000</castRange>
-		<nextAction>ATTACK</nextAction>
-		<targetType>ENEMY</targetType>
-		<affectScope>RANGE</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>54355</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1657" toLevel="1" name="Self-destruction">
-		<!-- Monster attack! Power 237492. -->
-		<icon>icon.skill1181</icon>
-		<operateType>A1</operateType>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>5</hitCancelTime>
-		<magicLevel>85</magicLevel>
-		<attributeType>FIRE</attributeType>
-		<attributeValue>20</attributeValue>
-		<affectRange>500</affectRange>
-		<affectLimit>5-12</affectLimit>
-		<hitTime>5000</hitTime>
-		<isSuicideAttack>true</isSuicideAttack>
-		<targetType>SELF</targetType>
-		<affectScope>RANGE</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>237492</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1658" toLevel="1" name="Self-destruction">
-		<!-- Monster attack! Power 500000. -->
-		<icon>icon.skill1181</icon>
-		<operateType>A1</operateType>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>5</hitCancelTime>
-		<magicLevel>85</magicLevel>
-		<affectRange>500</affectRange>
-		<affectLimit>5-12</affectLimit>
-		<hitTime>5000</hitTime>
-		<isSuicideAttack>true</isSuicideAttack>
-		<targetType>SELF</targetType>
-		<affectScope>RANGE</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>500000</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1659" toLevel="1" name="Wild Sweep">
-		<!-- Monster attack! Power 54355. -->
-		<icon>icon.skill0245</icon>
-		<operateType>A1</operateType>
-		<castRange>40</castRange>
-		<hitTime>1080</hitTime>
-		<coolTime>720</coolTime>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>400</effectRange>
-		<magicLevel>85</magicLevel>
-		<affectLimit>5-12</affectLimit>
-		<fanRange>0;0;1000;90</fanRange>
-		<reuseDelay>4000</reuseDelay>
-		<nextAction>ATTACK</nextAction>
-		<targetType>ENEMY</targetType>
-		<affectScope>FAN</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>54355</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1660" toLevel="1" name="Spinning Slasher">
-		<!-- Monster attack! Power 100000. -->
-		<icon>icon.skill0036</icon>
-		<operateType>A1</operateType>
-		<mpConsume>1</mpConsume>
-		<hitTime>1067</hitTime>
-		<coolTime>733</coolTime>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<affectRange>150</affectRange>
-		<affectLimit>6-12</affectLimit>
-		<reuseDelay>4000</reuseDelay>
-		<targetType>SELF</targetType>
-		<affectScope>POINT_BLANK</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>100000</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1661" toLevel="1" name="Strike">
-		<!-- Monster attack! Power 54355. -->
-		<icon>icon.skill0003</icon>
-		<operateType>A1</operateType>
-		<castRange>40</castRange>
-		<hitTime>2000</hitTime>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>400</effectRange>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>1000</reuseDelay>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>54355</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1662" toLevel="1" name="Super Strike">
-		<!-- Monster attack! Power 296865. -->
-		<icon>icon.skill0003</icon>
-		<operateType>A1</operateType>
-		<castRange>40</castRange>
-		<hitTime>3000</hitTime>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>400</effectRange>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>1000</reuseDelay>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>296865</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1663" toLevel="1" name="Berserker">
-		<!-- Triples Atk. Spd. for 1 minute. -->
-		<icon>icon.skill1092</icon>
-		<operateType>A2</operateType>
-		<mpConsume>2</mpConsume>
-		<reuseDelay>2000</reuseDelay>
-		<effectPoint>1</effectPoint>
-		<abnormalType>BERSERKER</abnormalType>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>60</abnormalTime>
-		<isMagic>1</isMagic>
-		<targetType>TARGET</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttackSpeed">
-				<amount>200</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1664" toLevel="1" name="Strike">
-		<!-- Monster attack! Power 6984. -->
-		<icon>icon.skill0003</icon>
-		<operateType>A1</operateType>
-		<mpConsume>2</mpConsume>
-		<castRange>40</castRange>
-		<hitTime>4000</hitTime>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>400</effectRange>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>1000</reuseDelay>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>6984</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1665" toLevel="1" name="Mana Burn">
-		<!-- Mana burn. Power 110. -->
-		<icon>icon.skill1398</icon>
-		<operateType>A1</operateType>
-		<castRange>900</castRange>
-		<hitTime>4000</hitTime>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>1400</effectRange>
-		<magicLevel>85</magicLevel>
-		<isMagic>1</isMagic>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="MagicalAttackMp">
-				<power>110</power>
-				<critical>true</critical>
-				<criticalLimit>1600</criticalLimit>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1666" toLevel="1" name="Cancellation">
-		<!-- Cancels multiple enemy buffs. -->
-		<icon>icon.skill1056</icon>
-		<operateType>A1</operateType>
-		<mpConsume>2</mpConsume>
-		<castRange>600</castRange>
-		<hitTime>700</hitTime>
-		<coolTime>300</coolTime>
-		<reuseDelay>30000</reuseDelay>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>1100</effectRange>
-		<magicLevel>85</magicLevel>
-		<affectRange>1000</affectRange>
-		<isMagic>1</isMagic>
-		<targetType>ENEMY</targetType>
-		<affectScope>RANGE</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
-		<effect name="DispelByCategory">
-			<slot>BUFF</slot>
-			<rate>30</rate>
-			<max>5</max>
-		</effect>
-	</skill>
-	<skill id="1667" toLevel="1" name="Long Strike">
-		<!-- Monster attack! Power 6984. -->
-		<icon>icon.skill0056</icon>
-		<operateType>A1</operateType>
-		<castRange>900</castRange>
-		<hitTime>2000</hitTime>
-		<coolTime>500</coolTime>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>1400</effectRange>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>1000</reuseDelay>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>6984</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1668" toLevel="1" name="Vampiric Touch">
-		<!-- Monster Blood Siphon Range Attack -->
-		<icon>icon.skill1668</icon>
-		<operateType>A1</operateType>
-		<castRange>1000</castRange>
-		<hitTime>500</hitTime>
-		<reuseDelay>3000</reuseDelay>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>1500</effectRange>
-		<magicLevel>85</magicLevel>
-		<affectRange>500</affectRange>
-		<isMagic>1</isMagic>
-		<targetType>ENEMY</targetType>
-		<affectScope>RANGE</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
-		<effects>
-			<effect name="HpDrain">
-				<power>18</power>
-				<percentage>100</percentage>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1669" toLevel="1" name="Sleep">
-		<!-- Sleep -->
-		<icon>icon.skill1669</icon>
-		<operateType>A2</operateType>
-		<castRange>1000</castRange>
-		<isMagic>1</isMagic>
-		<effectPoint>-1</effectPoint>
-		<abnormalType>SLEEP</abnormalType>
-		<basicProperty>MAGIC</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>1500</effectRange>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>60</abnormalTime>
-		<trait>SLEEP</trait>
-		<abnormalVisualEffect>SLEEP</abnormalVisualEffect>
-		<isDebuff>true</isDebuff>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
-			<effect name="DefenceTrait">
-				<SLEEP>100</SLEEP>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1670" toLevel="1" name="Silence">
-		<!-- No magic use -->
-		<icon>icon.skill1670</icon>
-		<operateType>A2</operateType>
-		<castRange>1000</castRange>
-		<hitTime>1000</hitTime>
-		<reuseDelay>8000</reuseDelay>
-		<isMagic>1</isMagic>
-		<effectPoint>-1</effectPoint>
-		<abnormalType>SILENCE</abnormalType>
-		<basicProperty>MAGIC</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>1500</effectRange>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>60</abnormalTime>
-		<trait>DERANGEMENT</trait>
-		<abnormalVisualEffect>SILENCE</abnormalVisualEffect>
-		<isDebuff>true</isDebuff>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="Mute" />
-		</effects>
-	</skill>
-	<skill id="1671" toLevel="1" name="Disarm">
-		<!-- Disarms equipment. -->
-		<icon>icon.skill01671</icon>
-		<operateType>A2</operateType>
-		<trait>DISARM</trait>
-		<mpConsume>1</mpConsume>
-		<castRange>1000</castRange>
-		<hitTime>1000</hitTime>
-		<reuseDelay>8000</reuseDelay>
-		<effectPoint>-1</effectPoint>
-		<abnormalType>DISARM</abnormalType>
-		<basicProperty>PHYSICAL</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>1500</effectRange>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>5</abnormalTime>
-		<abnormalVisualEffect>DOT_BLEEDING</abnormalVisualEffect>
-		<isDebuff>true</isDebuff>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="Disarm" />
-			<effect name="PAtk">
-				<amount>-40</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1672" toLevel="1" name="Gust">
-		<!-- Blow -->
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<effectPoint>1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>0</hitCancelTime>
-		<magicLevel>85</magicLevel>
-		<affectRange>300</affectRange>
-		<targetType>SELF</targetType>
-		<affectScope>POINT_BLANK</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
-		<effects>
-			<effect name="FlyAway"> <!-- TODO: {i_fly_away;curve;push;300} -->
-				<radius>300</radius>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1673" toLevel="1" name="Death">
-		<!-- 1 HP after 15 seconds -->
-		<icon>icon.skill1673</icon>
-		<operateType>A2</operateType>
-		<castRange>1000</castRange>
-		<hitTime>1000</hitTime>
-		<isMagic>1</isMagic>
-		<effectPoint>-1</effectPoint>
-		<abnormalType>PARALYZE</abnormalType>
-		<basicProperty>MAGIC</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>1500</effectRange>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>15</abnormalTime>
-		<trait>PARALYZE</trait>
-		<isDebuff>true</isDebuff>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<endEffects>
-			<effect name="CallSkill">
-				<skillId>1674</skillId> <!-- Death -->
-				<skillLevel>1</skillLevel>
-			</effect>
-		</endEffects>
-	</skill>
-	<skill id="1674" toLevel="1" name="Death">
-		<!-- hp1 -->
-		<icon>icon.skill1170</icon>
-		<operateType>A1</operateType>
-		<effectPoint>1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<isMagic>2</isMagic>
-		<isDebuff>true</isDebuff>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="Lethal">
-				<fullLethal>100</fullLethal>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1675" toLevel="1" name="Flood">
-		<!-- Increases P. Atk., Critical rage/damage, and Atk. Spd. by 100%. -->
-		<icon>icon.skill1068</icon>
-		<operateType>A2</operateType>
-		<hitTime>1000</hitTime>
-		<effectPoint>1</effectPoint>
-		<abnormalType>PA_UP</abnormalType>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>5</abnormalTime>
-		<isMagic>1</isMagic>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PAtk">
-				<amount>100</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="CriticalRate">
-				<amount>100</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="CriticalDamage">
-				<amount>100</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PhysicalAttackSpeed">
-				<amount>100</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-		<endEffects>
-			<effect name="CallSkill">
-				<skillId>1676</skillId> <!-- Crazy After-effect -->
-				<skillLevel>1</skillLevel>
-			</effect>
-		</endEffects>
-	</skill>
-	<skill id="1676" toLevel="1" name="Crazy After-effect">
-		<!-- Aftereffect of going insane. -->
-		<icon>icon.skill1170</icon>
-		<operateType>A2</operateType>
-		<effectPoint>1</effectPoint>
-		<abnormalType>PARALYZE</abnormalType>
-		<abnormalVisualEffect>PARALYZE</abnormalVisualEffect>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>44</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>10</abnormalTime>
-		<trait>PARALYZE</trait>
-		<isMagic>2</isMagic>
-		<isDebuff>true</isDebuff>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
-			<effect name="PhysicalDefence">
-				<amount>-50</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1677" toLevel="1" name="Spinning Slasher">
-		<!-- Monster attack! Power 54355. -->
-		<icon>icon.skill0036</icon>
-		<operateType>A1</operateType>
-		<mpConsume>1</mpConsume>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<affectRange>1000</affectRange>
-		<affectLimit>6-12</affectLimit>
-		<hitTime>300</hitTime>
-		<targetType>SELF</targetType>
-		<affectScope>POINT_BLANK</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>54355</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1678" toLevel="1" name="Self-destruction">
-		<!-- Self-destruction after 5 seconds -->
-		<icon>icon.skill1678</icon>
-		<operateType>A2</operateType>
-		<castRange>1000</castRange>
-		<hitTime>1000</hitTime>
-		<isMagic>1</isMagic>
-		<effectPoint>-1</effectPoint>
-		<abnormalType>PUBLIC_SLOT</abnormalType>
-		<basicProperty>MAGIC</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>1500</effectRange>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>15</abnormalTime>
-		<isDebuff>true</isDebuff>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<endEffects>
-			<effect name="CallSkill">
-				<skillId>1679</skillId> <!-- Self-destruction -->
-				<skillLevel>1</skillLevel>
-			</effect>
-		</endEffects>
-	</skill>
-	<skill id="1679" toLevel="1" name="Self-destruction">
-		<!-- Self-destruction -->
-		<icon>icon.skill1170</icon>
-		<operateType>A1</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<affectRange>500</affectRange>
-		<isMagic>2</isMagic>
-		<isDebuff>true</isDebuff>
-		<targetType>SELF</targetType>
+		<affectRange>900</affectRange>
 		<affectScope>PARTY</affectScope>
-		<affectObject>FRIEND</affectObject>
-		<isSuicideAttack>true</isSuicideAttack>
-		<effects>
-			<effect name="Lethal">
-				<fullLethal>100</fullLethal>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1680" toLevel="1" name="Smokescreen">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<hitTime>1000</hitTime>
-		<coolTime>500</coolTime>
-		<effectPoint>-689</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<affectRange>1000</affectRange>
-		<reuseDelay>3000</reuseDelay>
-		<targetType>SELF</targetType>
-		<affectScope>POINT_BLANK</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
-		<effects>
-			<effect name="TargetCancel">
-				<chance>90</chance>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1681" toLevel="1" name="Haste">
-		<!-- Increases Atk. Spd. -->
-		<icon>icon.skill1681</icon>
-		<operateType>A2</operateType>
-		<mpConsume>2</mpConsume>
-		<castRange>400</castRange>
-		<hitTime>4000</hitTime>
-		<reuseDelay>2000</reuseDelay>
-		<effectPoint>1</effectPoint>
-		<abnormalType>ATTACK_TIME_DOWN</abnormalType>
 		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>900</effectRange>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1200</abnormalTime>
-		<isMagic>1</isMagic>
-		<targetType>TARGET</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttackSpeed">
-				<amount>200</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1682" toLevel="1" name="Aggression">
-		<!-- Look at me -->
-		<icon>icon.skill0028</icon>
-		<operateType>A2</operateType>
-		<castRange>400</castRange>
-		<hitTime>700</hitTime>
-		<coolTime>200</coolTime>
-		<reuseDelay>6000</reuseDelay>
-		<effectPoint>-1</effectPoint>
-		<abnormalType>TARGET_LOCK</abnormalType>
-		<basicProperty>NONE</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>900</effectRange>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3</abnormalTime>
+		<hitTime>2000</hitTime>
+		<itemConsumeCount>10</itemConsumeCount>
+		<itemConsumeId>3031</itemConsumeId> <!-- Spirit Ore -->
+		<magicLevel>
+			<value level="1">80</value>
+			<value level="2">81</value>
+			<value level="3">82</value>
+			<value level="4">83</value>
+			<value level="5">84</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">38</value>
+			<value level="2">45</value>
+			<value level="3">52</value>
+			<value level="4">59</value>
+			<value level="5">66</value>
+		</mpConsume>
+		<reuseDelay>450000</reuseDelay>
 		<staticReuse>true</staticReuse>
+		<conditions>
+			<condition name="EquipShield" />
+		</conditions>
+		<effects>
+			<effect name="PhysicalDefence">
+				<amount>
+					<value level="1">15</value>
+					<value level="2">16</value>
+					<value level="3">17</value>
+					<value level="4">18</value>
+					<value level="5">20</value>
+				</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="MagicalDefence">
+				<amount>
+					<value level="1">20</value>
+					<value level="2">21</value>
+					<value level="3">22</value>
+					<value level="4">23</value>
+					<value level="5">25</value>
+				</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="HealEffect">
+				<amount>
+					<value level="1">20</value>
+					<value level="2">22</value>
+					<value level="3">24</value>
+					<value level="4">26</value>
+					<value level="5">30</value>
+				</amount>
+				<mode>PER</mode>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1622" toLevel="5" name="Not used - Blood of Sacrifice">
+		<!-- Level 1: Max HP -20% -->
+		<!-- Level 2: Max HP -18% -->
+		<!-- Level 3: Max HP -16% -->
+		<!-- Level 4: Max HP -14% -->
+		<!-- Level 5: Max HP -12% -->
+		<icon>icon.skill1621</icon>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
+		<abnormalLevel>6</abnormalLevel>
+		<abnormalTime>180</abnormalTime>
+		<abnormalType>POSSESSION_SPECIAL</abnormalType>
+		<affectScope>SINGLE</affectScope>
+		<canBeDispelled>false</canBeDispelled>
+		<effectPoint>1</effectPoint>
 		<isDebuff>true</isDebuff>
+		<isMagic>4</isMagic>
+		<magicLevel>-1</magicLevel>
+		<effects>
+			<effect name="MaxHp">
+				<amount>
+					<value level="1">-20</value>
+					<value level="2">-18</value>
+					<value level="3">-16</value>
+					<value level="4">-14</value>
+					<value level="5">-12</value>
+				</amount>
+				<mode>PER</mode>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1623" toLevel="5" name="Eva's Defense">
+		<!-- Level 1: <Skill with fixed cooldown>. Eva grants her protection. P. Def. +15%. M. Def. +10%. Speed +4 -->
+		<!-- Level 2: <Skill with fixed cooldown>. Eva grants her protection. P. Def. +16%. M. Def. +11%. Speed +5 -->
+		<!-- Level 3: <Skill with fixed cooldown>. Eva grants her protection. P. Def. +17%. M. Def. +12%. Speed +6 -->
+		<!-- Level 4: <Skill with fixed cooldown>. Eva grants her protection. P. Def. +18%. M. Def. +13%. Speed +8 -->
+		<!-- Level 5: <Skill with fixed cooldown>. Eva grants her protection. P. Def. +20%. M. Def. +15%. Speed +10 -->
+		<icon>icon.skill1623</icon>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
+		<abnormalLevel>
+			<value level="1">1</value>
+			<value level="2">2</value>
+			<value level="3">3</value>
+			<value level="4">4</value>
+			<value level="5">5</value>
+		</abnormalLevel>
+		<abnormalTime>300</abnormalTime>
+		<abnormalType>POSSESSION_SPECIAL</abnormalType>
+		<affectObject>FRIEND</affectObject>
+		<affectScope>PARTY</affectScope>
+		<basicProperty>NONE</basicProperty>
+		<effectRange>900</effectRange>
+		<hitTime>1000</hitTime>
+		<isMagic>1</isMagic>
+		<itemConsumeCount>2</itemConsumeCount>
+		<itemConsumeId>3031</itemConsumeId> <!-- Spirit Ore -->
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>
+			<value level="1">76</value>
+			<value level="2">78</value>
+			<value level="3">80</value>
+			<value level="4">82</value>
+			<value level="5">84</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">114</value>
+			<value level="2">116</value>
+			<value level="3">118</value>
+			<value level="4">120</value>
+			<value level="5">122</value>
+		</mpConsume>
+		<reuseDelay>450000</reuseDelay>
+		<conditions>
+			<condition name="EquipShield" />
+		</conditions>
+		<effects>
+			<effect name="MagicalDefence">
+				<amount>
+					<value level="1">10</value>
+					<value level="2">11</value>
+					<value level="3">12</value>
+					<value level="4">13</value>
+					<value level="5">15</value>
+				</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="PhysicalDefence">
+				<amount>
+					<value level="1">15</value>
+					<value level="2">16</value>
+					<value level="3">17</value>
+					<value level="4">18</value>
+					<value level="5">20</value>
+				</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="Speed">
+				<amount>
+					<value level="1">4</value>
+					<value level="2">5</value>
+					<value level="3">6</value>
+					<value level="4">8</value>
+					<value level="5">10</value>
+				</amount>
+				<mode>DIFF</mode>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1624" toLevel="7" name="Indestructible Seal">
+		<!-- Level 1: <Imprisonment skill>. Attacks the target. Power 1091. With a certain chance, inflicts Imprisonment on the target for 5 sec. Imprisoned targets cannot move, attack, teleport, use skills, recover HP/ MP/ CP. When Imprisonment expires, P. Def. -10% for 5 sec. -->
+		<!-- Level 2: <Imprisonment skill>. Attacks the target. Power 1183. With a certain chance, inflicts Imprisonment on the target for 5 sec. Imprisoned targets cannot move, attack, teleport, use skills, recover HP/ MP/ CP. When Imprisonment expires, P. Def. -10% for 5 sec. -->
+		<!-- Level 3: <Imprisonment skill>. Attacks the target. Power 1278. With a certain chance, inflicts Imprisonment on the target for 5 sec. Imprisoned targets cannot move, attack, teleport, use skills, recover HP/ MP/ CP. When Imprisonment expires, P. Def. -10% for 5 sec. -->
+		<!-- Level 4: <Imprisonment skill>. Attacks the target. Power 1376. With a certain chance, inflicts Imprisonment on the target for 5 sec. Imprisoned targets cannot move, attack, teleport, use skills, recover HP/ MP/ CP. When Imprisonment expires, P. Def. -10% for 5 sec. -->
+		<!-- Level 5: <Imprisonment skill>. Attacks the target. Power 1477. With a certain chance, inflicts Imprisonment on the target for 5 sec. Imprisoned targets cannot move, attack, teleport, use skills, recover HP/ MP/ CP. When Imprisonment expires, P. Def. -10% for 5 sec. -->
+		<!-- Level 6: <Imprisonment skill>. Attacks the target. Power 1581. With a certain chance, inflicts Imprisonment on the target for 5 sec. Imprisoned targets cannot move, attack, teleport, use skills, recover HP/ MP/ CP. When Imprisonment expires, P. Def. -10% for 5 sec. -->
+		<!-- Level 7: <Imprisonment skill>. Attacks the target. Power 1688. With a certain chance, inflicts Imprisonment on the target for 5 sec. Imprisoned targets cannot move, attack, teleport, use skills, recover HP/ MP/ CP. When Imprisonment expires, P. Def. -10% for 5 sec. -->
+		<icon>icon.skill1624</icon>
+		<operateType>A1</operateType>
 		<targetType>ENEMY_ONLY</targetType>
 		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="TargetMe" />
-			<effect name="GetAgro" />
-		</effects>
-	</skill>
-	<skill id="1683" toLevel="1" name="Strike">
-		<!-- Monster attack! Power 45844. -->
-		<icon>icon.skill0003</icon>
-		<operateType>A1</operateType>
-		<castRange>40</castRange>
-		<hitTime>2000</hitTime>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>400</effectRange>
-		<magicLevel>95</magicLevel>
-		<reuseDelay>15000</reuseDelay>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>45844</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1684" toLevel="2" name="Strike">
-		<!-- Monster attack! Power 60580. -->
-		<icon>icon.skill0003</icon>
-		<operateType>A1</operateType>
-		<castRange>40</castRange>
-		<hitTime>2000</hitTime>
-		<reuseDelay>15000</reuseDelay>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>400</effectRange>
-		<magicLevel>85</magicLevel>
-		<isDebuff>false</isDebuff>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>174752</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1685" toLevel="3" name="Strike">
-		<!-- Monster attack! Power 60580. -->
-		<icon>icon.skill0003</icon>
-		<operateType>A1</operateType>
-		<castRange>40</castRange>
-		<hitTime>2000</hitTime>
-		<reuseDelay>15000</reuseDelay>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>400</effectRange>
-		<magicLevel>85</magicLevel>
-		<isDebuff>false</isDebuff>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>139802</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1686" toLevel="4" name="Strike">
-		<!-- Monster attack! Power 60580. -->
-		<icon>icon.skill0003</icon>
-		<operateType>A1</operateType>
-		<castRange>40</castRange>
-		<hitTime>2000</hitTime>
-		<reuseDelay>15000</reuseDelay>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>400</effectRange>
-		<magicLevel>85</magicLevel>
-		<isDebuff>false</isDebuff>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>116501</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1687" toLevel="1" name="Strike">
-		<!-- Monster attack! Power 50937. -->
-		<icon>icon.skill0003</icon>
-		<operateType>A1</operateType>
-		<castRange>40</castRange>
-		<hitTime>3000</hitTime>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>400</effectRange>
-		<magicLevel>95</magicLevel>
-		<reuseDelay>15000</reuseDelay>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>50937</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1688" toLevel="2" name="Strike">
-		<!-- Monster attack! Power 60580. -->
-		<icon>icon.skill0003</icon>
-		<operateType>A1</operateType>
-		<castRange>40</castRange>
-		<hitTime>3000</hitTime>
-		<reuseDelay>15000</reuseDelay>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>400</effectRange>
-		<magicLevel>85</magicLevel>
-		<isDebuff>false</isDebuff>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>174752</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1689" toLevel="3" name="Strike">
-		<!-- Monster attack! Power 60580. -->
-		<icon>icon.skill0003</icon>
-		<operateType>A1</operateType>
-		<castRange>40</castRange>
-		<hitTime>3000</hitTime>
-		<reuseDelay>15000</reuseDelay>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>400</effectRange>
-		<magicLevel>85</magicLevel>
-		<isDebuff>false</isDebuff>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>139802</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1690" toLevel="4" name="Strike">
-		<!-- Monster attack! Power 60580. -->
-		<icon>icon.skill0003</icon>
-		<operateType>A1</operateType>
-		<castRange>40</castRange>
-		<hitTime>3000</hitTime>
-		<reuseDelay>15000</reuseDelay>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>400</effectRange>
-		<magicLevel>85</magicLevel>
-		<isDebuff>false</isDebuff>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>116501</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1691" toLevel="1" name="Strike">
-		<!-- Monster Rush -->
-		<icon>icon.skill0493</icon>
-		<operateType>DA1</operateType>
-		<castRange>400</castRange>
-		<hitTime>3000</hitTime>
-		<coolTime>200</coolTime>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>600</effectRange>
-		<magicLevel>95</magicLevel>
-		<affectRange>150</affectRange>
-		<affectLimit>5-12</affectLimit>
-		<reuseDelay>15000</reuseDelay>
-		<targetType>ENEMY</targetType>
-		<affectScope>RANGE</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
+		<basicProperty>PHYSICAL</basicProperty>
+		<castRange>600</castRange>
+		<coolTime>500</coolTime>
+		<effectPoint>
+			<value level="1">-1560</value>
+			<value level="2">-1600</value>
+			<value level="3">-1640</value>
+			<value level="4">-1680</value>
+			<value level="5">-1720</value>
+			<value level="6">-1760</value>
+			<value level="7">-1800</value>
+		</effectPoint>
+		<effectRange>900</effectRange>
+		<hitTime>2500</hitTime>
+		<isMagic>0</isMagic>
+		<itemConsumeCount>1</itemConsumeCount>
+		<itemConsumeId>3031</itemConsumeId> <!-- Spirit Ore -->
+		<magicLevel>
+			<value level="1">78</value>
+			<value level="2">80</value>
+			<value level="3">82</value>
+			<value level="4">84</value>
+			<value level="5">86</value>
+			<value level="6">88</value>
+			<value level="7">90</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">61</value>
+			<value level="2">63</value>
+			<value level="3">64</value>
+			<value level="4">66</value>
+			<value level="5">67</value>
+			<value level="6">68</value>
+			<value level="7">69</value>
+		</mpConsume>
+		<reuseDelay>60000</reuseDelay>
 		<conditions>
 			<condition name="EquipWeapon">
 				<weaponType>
-					<item>ANCIENTSWORD</item>
-				</weaponType>
-			</condition>
-			<condition name="OpCheckCastRange">
-				<distance>200</distance>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>50937</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1692" toLevel="1" name="Power Shot">
-		<!-- Monster attack! Power 50937. -->
-		<icon>icon.skill0056</icon>
-		<operateType>A1</operateType>
-		<castRange>900</castRange>
-		<hitTime>3000</hitTime>
-		<coolTime>500</coolTime>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>1400</effectRange>
-		<magicLevel>95</magicLevel>
-		<reuseDelay>15000</reuseDelay>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>50937</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1693" toLevel="2" name="Power Shot">
-		<!-- Monster attack! Power 49414. -->
-		<icon>icon.skill0056</icon>
-		<operateType>A1</operateType>
-		<castRange>900</castRange>
-		<hitTime>3000</hitTime>
-		<coolTime>500</coolTime>
-		<reuseDelay>15000</reuseDelay>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>1400</effectRange>
-		<magicLevel>85</magicLevel>
-		<isDebuff>false</isDebuff>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>49414</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1694" toLevel="3" name="Power Shot">
-		<!-- Monster attack! Power 49414. -->
-		<icon>icon.skill0056</icon>
-		<operateType>A1</operateType>
-		<castRange>900</castRange>
-		<hitTime>3000</hitTime>
-		<coolTime>500</coolTime>
-		<reuseDelay>15000</reuseDelay>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>1400</effectRange>
-		<magicLevel>85</magicLevel>
-		<isDebuff>false</isDebuff>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>49414</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1695" toLevel="4" name="Power Shot">
-		<!-- Monster attack! Power 49414. -->
-		<icon>icon.skill0056</icon>
-		<operateType>A1</operateType>
-		<castRange>900</castRange>
-		<hitTime>3000</hitTime>
-		<coolTime>500</coolTime>
-		<reuseDelay>15000</reuseDelay>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>1400</effectRange>
-		<magicLevel>85</magicLevel>
-		<isDebuff>false</isDebuff>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="PhysicalAttack">
-				<power>49414</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1696" toLevel="1" name="Power Shot">
-		<!-- slowly -->
-		<icon>icon.skill0354</icon>
-		<operateType>A2</operateType>
-		<castRange>900</castRange>
-		<hitTime>3000</hitTime>
-		<reuseDelay>15000</reuseDelay>
-		<effectPoint>-507</effectPoint>
-		<abnormalType>SPEED_DOWN</abnormalType>
-		<basicProperty>MAGIC</basicProperty>
-		<magicCriticalRate>5</magicCriticalRate>
-		<effectRange>1400</effectRange>
-		<lvlBonusRate>20</lvlBonusRate>
-		<activateRate>40</activateRate>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>3</abnormalLevel>
-		<abnormalTime>60</abnormalTime>
-		<isDebuff>true</isDebuff>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<conditions>
-			<condition name="EquipWeapon">
-				<weaponType>
-					<item>BOW</item>
+					<item>DUAL</item>
 				</weaponType>
 			</condition>
 		</conditions>
 		<effects>
-			<effect name="PhysicalAttack">
-				<power>1973</power>
+			<effect name="PhysicalDamage">
+				<power>
+					<value level="1">1091</value>
+					<value level="2">1183</value>
+					<value level="3">1278</value>
+					<value level="4">1376</value>
+					<value level="5">1477</value>
+					<value level="6">1581</value>
+					<value level="7">1688</value>
+				</power>
 				<criticalChance>15</criticalChance>
 			</effect>
-			<effect name="Speed">
-				<amount>-30</amount>
-				<mode>PER</mode>
+			<effect name="CallSkill">
+				<skillId>45500</skillId> <!-- Indestructible Seal -->
+				<skillLevel>
+					<value level="1">1</value>
+					<value level="2">2</value>
+					<value level="3">3</value>
+					<value level="4">4</value>
+					<value level="5">5</value>
+					<value level="6">6</value>
+					<value level="7">7</value>
+				</skillLevel>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="1697" toLevel="1" name="Prominence">
-		<icon>icon.skill1230</icon>
+	<skill id="1625" toLevel="4" name="Throwing Spear">
+		<!-- Level 1: <Hold skill>. Attacks the target. Power 801. Holds for 5 sec. Ignores Shield Defense. No critical. -->
+		<!-- Level 2: <Hold skill>. Attacks the target. Power 961. Holds for 5 sec. Ignores Shield Defense. No critical. -->
+		<!-- Level 3: <Hold skill>. Attacks the target. Power 1069. Holds for 5 sec. Ignores Shield Defense. No critical. -->
+		<!-- Level 4: <Hold skill>. Attacks the target. Power 1184. Holds for 5 sec. Ignores Shield Defense. No critical. -->
+		<icon>icon.skill1625</icon>
 		<operateType>A1</operateType>
-		<mpConsume>2</mpConsume>
-		<castRange>900</castRange>
-		<hitTime>4000</hitTime>
-		<reuseDelay>1200</reuseDelay>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>4</hitCancelTime>
-		<effectRange>1400</effectRange>
-		<magicLevel>95</magicLevel>
-		<attributeType>FIRE</attributeType>
-		<attributeValue>20</attributeValue>
-		<isMagic>1</isMagic>
 		<targetType>ENEMY</targetType>
 		<affectScope>SINGLE</affectScope>
-		<effects>
-			<effect name="MagicalAttackRange">
-				<power>318</power>
-				<shieldDefPercent>40</shieldDefPercent>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1698" toLevel="1" name="Rain of Fire">
-		<icon>icon.skill1296</icon>
-		<operateType>A1</operateType>
-		<mpConsume>2</mpConsume>
-		<castRange>500</castRange>
-		<hitTime>4000</hitTime>
-		<reuseDelay>5000</reuseDelay>
-		<effectPoint>-1</effectPoint>
-		<magicCriticalRate>5</magicCriticalRate>
-		<hitCancelTime>4</hitCancelTime>
-		<effectRange>1000</effectRange>
-		<magicLevel>95</magicLevel>
-		<attributeType>FIRE</attributeType>
-		<attributeValue>20</attributeValue>
-		<affectRange>100</affectRange>
-		<affectLimit>5-12</affectLimit>
-		<isMagic>1</isMagic>
-		<targetType>ENEMY</targetType>
-		<affectScope>RANGE</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
-		<effects>
-			<effect name="MagicalAttack">
-				<power>254</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="1699" toLevel="1" name="Blink">
-		<icon>icon.skill1448</icon>
-		<operateType>A2</operateType>
-		<mpConsume>2</mpConsume>
-		<hitTime>300</hitTime>
-		<coolTime>200</coolTime>
-		<reuseDelay>15000</reuseDelay>
-		<isMagic>1</isMagic>
-		<effectPoint>-1</effectPoint>
-		<abnormalType>STUN</abnormalType>
 		<basicProperty>PHYSICAL</basicProperty>
+		<castRange>700</castRange>
+		<coolTime>500</coolTime>
+		<effectPoint>
+			<value level="1">-400</value>
+			<value level="2">-450</value>
+			<value level="3">-500</value>
+			<value level="4">-550</value>
+		</effectPoint>
+		<effectRange>1400</effectRange>
+		<hitTime>1500</hitTime>
 		<magicCriticalRate>5</magicCriticalRate>
-		<lvlBonusRate>20</lvlBonusRate>
-		<activateRate>99</activateRate>
-		<magicLevel>85</magicLevel>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>2</abnormalTime>
-		<trait>SHOCK</trait>
-		<affectRange>150</affectRange>
-		<affectLimit>6-12</affectLimit>
-		<abnormalVisualEffect>STUN</abnormalVisualEffect>
-		<isDebuff>true</isDebuff>
-		<targetType>SELF</targetType>
-		<affectScope>POINT_BLANK</affectScope>
-		<affectObject>NOT_FRIEND</affectObject>
+		<magicLevel>
+			<value level="1">78</value>
+			<value level="2">82</value>
+			<value level="3">86</value>
+			<value level="4">90</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">48</value>
+			<value level="2">51</value>
+			<value level="3">54</value>
+			<value level="4">58</value>
+		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">12</value>
+			<value level="2">13</value>
+			<value level="3">14</value>
+			<value level="4">14</value>
+		</mpInitialConsume>
+		<nextAction>ATTACK</nextAction>
+		<reuseDelay>10000</reuseDelay>
 		<conditions>
-			<condition name="OpBlink">
-				<direction>BACK</direction>
-				<range>400</range>
+			<condition name="EquipWeapon">
+				<weaponType>
+					<item>POLE</item>
+				</weaponType>
 			</condition>
 		</conditions>
-		<selfEffects>
-			<effect name="Blink">
-				<angle>0</angle> <!-- Teleport to Back -->
-				<range>400</range>
-			</effect>
-		</selfEffects>
 		<effects>
-			<effect name="PhysicalAttack">
-				<power>1</power>
+			<effect name="PhysicalDamage">
+				<power>
+					<value level="1">801</value>
+					<value level="2">961</value>
+					<value level="3">1069</value>
+					<value level="4">1184</value>
+				</power>
+				<ignoreShieldDefence>true</ignoreShieldDefence>
+				<overHit>true</overHit>
 			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
+			<effect name="CallSkill">
+				<skillId>45504</skillId> <!-- Throwing Spear -->
+				<skillLevel>
+					<value level="1">1</value>
+					<value level="2">2</value>
+					<value level="3">3</value>
+					<value level="4">4</value>
+				</skillLevel>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1626" toLevel="1" name="Spear Howl">
+		<!-- Attacks nearby enemies. Power 2911. Removes the Wind Walk buff from the target. Ignores Shield Defense. No critical. -->
+		<icon>icon.skill1626</icon>
+		<operateType>A1</operateType>
+		<targetType>SELF</targetType>
+		<affectLimit>6-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectRange>150</affectRange>
+		<affectScope>POINT_BLANK</affectScope>
+		<basicProperty>PHYSICAL</basicProperty>
+		<coolTime>500</coolTime>
+		<effectPoint>-1190</effectPoint>
+		<hitTime>1000</hitTime>
+		<isDebuff>true</isDebuff>
+		<lvlBonusRate>20</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>80</magicLevel>
+		<mpConsume>91</mpConsume>
+		<reuseDelay>8000</reuseDelay>
+		<conditions>
+			<condition name="EquipWeapon">
+				<weaponType>
+					<item>POLE</item>
+				</weaponType>
+			</condition>
+		</conditions>
+		<effects>
+			<effect name="PhysicalDamage">
+				<power>2911</power>
+				<ignoreShieldDefence>true</ignoreShieldDefence>
+				<overHit>true</overHit>
+			</effect>
+			<effect name="DispelBySlotProbability">
+				<dispel>IMPROVE_SPEED_AVOID_UP;SPEED_UP;SPEED_UP_SPECIAL;SONG_OF_WIND</dispel>
+				<rate>100</rate>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1627" toLevel="1" name="Destroyer's Roar">
+		<!-- Attacks the target and nearby enemies. Power 4725. Ignores Shield Defense. Ignores 10% of the target's defense. PvP: Attacks up to 6 targets. PvE: Attacks up to 6 targets. -->
+		<icon>icon.skill1627</icon>
+		<operateType>A1</operateType>
+		<targetType>SELF</targetType>
+		<affectLimit>6-0</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectRange>250</affectRange>
+		<affectScope>POINT_BLANK</affectScope>
+		<basicProperty>PHYSICAL</basicProperty>
+		<coolTime>500</coolTime>
+		<effectPoint>-137</effectPoint>
+		<hitTime>1000</hitTime>
+		<isMagic>0</isMagic>
+		<mpConsume>57</mpConsume>
+		<reuseDelay>10000</reuseDelay>
+		<conditions>
+			<condition name="Op2hWeapon">
+				<weaponType>
+					<item>SWORD</item>
+				</weaponType>
+			</condition>
+		</conditions>
+		<effects>
+			<effect name="PhysicalDamage">
+				<power>4725</power>
+				<criticalChance>15</criticalChance>
+				<ignoreShieldDefence>true</ignoreShieldDefence>
+				<pDefMod>0.9</pDefMod>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1628" toLevel="4" name="Two-handed Weapon's Ranged Attack">
+		<!-- Level 1: <font color="00FF00">When using two-handed swords:</font>. Basic attack range +50 -->
+		<!-- Level 2: <font color="00FF00">When using two-handed swords:</font>. Basic attack range +65 -->
+		<!-- Level 3: <font color="00FF00">When using two-handed swords:</font>. Basic attack range +80 -->
+		<!-- Level 4: <font color="00FF00">When using two-handed swords:</font>. Basic attack range +100 -->
+		<icon>icon.skill1628</icon>
+		<operateType>P</operateType>
+		<magicLevel>
+			<value level="1">76</value>
+			<value level="2">78</value>
+			<value level="3">80</value>
+			<value level="4">82</value>
+		</magicLevel>
+		<passiveConditions>
+			<condition name="Op2hWeapon">
+				<weaponType>
+					<item>SWORD</item>
+				</weaponType>
+			</condition>
+		</passiveConditions>
+		<effects>
+			<effect name="PhysicalAttackRange">
+				<amount>
+					<value level="1">50</value>
+					<value level="2">65</value>
+					<value level="3">80</value>
+					<value level="4">100</value>
+				</amount>
+				<mode>DIFF</mode>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1629" toLevel="1" name="Not used - Throw Dagger in Wrist">
+		<!-- Attacks the enemy with 396 power. For the target affected by the skill:. There is a certain chance to interrupt spellcasting for 30 sec. because of a deep wound on the wrist. -->
+		<icon>icon.skill1629</icon>
+		<operateType>A2</operateType>
+		<targetType>ENEMY</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>30</abnormalTime>
+		<activateRate>80</activateRate>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>PHYSICAL</basicProperty>
+		<castRange>600</castRange>
+		<coolTime>500</coolTime>
+		<effectPoint>-400</effectPoint>
+		<effectRange>900</effectRange>
+		<hitTime>1500</hitTime>
+		<isDebuff>true</isDebuff>
+		<isMagic>0</isMagic>
+		<lvlBonusRate>20</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>76</magicLevel>
+		<mpConsume>60</mpConsume>
+		<nextAction>ATTACK</nextAction>
+		<reuseDelay>20000</reuseDelay>
+		<conditions>
+			<condition name="EquipWeapon">
+				<weaponType>
+					<item>DAGGER</item>
+					<item>DUALDAGGER</item>
+				</weaponType>
+			</condition>
+		</conditions>
+		<effects>
+			<effect name="PhysicalDamage">
+				<power>396</power>
+				<overHit>true</overHit>
+			</effect>
+			<effect name="SkillTurningOverTime">
+				<chance>65</chance>
+				<ticks>1</ticks>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1630" toLevel="1" name="Not used - Throwing Blood Dagger">
+		<!-- Attacks the enemy with 396 power. For the target affected by the skill:. With a certain chance, for 30 sec., decreases HP when using skills. -->
+		<icon>icon.skill1630</icon>
+		<operateType>A2</operateType>
+		<targetType>ENEMY</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>30</abnormalTime>
+		<abnormalType>CRITICAL_PROB_UP</abnormalType>
+		<activateRate>80</activateRate>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>PHYSICAL</basicProperty>
+		<castRange>600</castRange>
+		<coolTime>500</coolTime>
+		<effectPoint>-400</effectPoint>
+		<effectRange>900</effectRange>
+		<hitTime>1500</hitTime>
+		<isDebuff>true</isDebuff>
+		<isMagic>0</isMagic>
+		<lvlBonusRate>20</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>76</magicLevel>
+		<mpConsume>60</mpConsume>
+		<nextAction>ATTACK</nextAction>
+		<reuseDelay>20000</reuseDelay>
+		<conditions>
+			<condition name="EquipWeapon">
+				<weaponType>
+					<item>DAGGER</item>
+					<item>DUALDAGGER</item>
+				</weaponType>
+			</condition>
+		</conditions>
+		<pvpEffects>
+			<effect name="HealOverTime">
+				<power>-50</power>
+				<ticks>5</ticks>
+			</effect>
+		</pvpEffects>
+		<effects>
+			<effect name="PhysicalDamage">
+				<power>396</power>
+				<overHit>true</overHit>
+			</effect>
+			<effect name="TriggerSkillByMagicType">
+				<!-- PvP Weapon - Attack Rate -->
+				<magicTypes>0</magicTypes>
+				<skillId>5684</skillId> <!-- PvP Weapon - Attack Rate -->
+				<skillLevel>1</skillLevel>
+				<chance>50</chance>
+				<targetType>SELF</targetType>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1631" toLevel="2" name="Clear Movements">
+		<!-- Hide/ Seclusion/ Shadow Step. Resets cooldowns. -->
+		<icon>icon.skill10518</icon>
+		<operateType>A1</operateType>
+		<targetType>SELF</targetType>
+		<affectScope>SINGLE</affectScope>
+		<coolTime>500</coolTime>
+		<effectPoint>
+			<value level="1">669</value>
+			<value level="2">675</value>
+		</effectPoint>
+		<hitTime>1000</hitTime>
+		<isMagic>0</isMagic>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>
+			<value level="1">77</value>
+			<value level="2">81</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">80</value>
+			<value level="2">104</value>
+		</mpConsume>
+		<reuseDelay>
+			<value level="1">600000</value>
+			<value level="2">420000</value>
+		</reuseDelay>
+		<conditions>
+			<condition name="EquipWeapon">
+				<weaponType>
+					<item>DAGGER</item>
+					<item>DUALDAGGER</item>
+				</weaponType>
+			</condition>
+		</conditions>
+		<effects>
+			<effect name="ReuseSkillById">
+				<skillId>821</skillId> <!-- Shadow Step -->
+			</effect>
+			<effect name="ReuseSkillById">
+				<skillId>922</skillId> <!-- Hide -->
+			</effect>
+			<effect name="ReuseSkillById">
+				<skillId>47339</skillId> <!-- Seclusion -->
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1632" toLevel="15" name="Deadly Strike">
+		<!-- Level 1: Attacks the target. Power 4615. For 10 sec., P. Def. -23%. Ignores Shield Defense. Ignores 10% of the target's defense. -->
+		<!-- Level 2: Attacks the target. Power 4680. For 10 sec., P. Def. -23%. Ignores Shield Defense. Ignores 10% of the target's defense. -->
+		<!-- Level 3: Attacks the target. Power 4743. For 10 sec., P. Def. -23%. Ignores Shield Defense. Ignores 10% of the target's defense. -->
+		<!-- Level 4: Attacks the target. Power 4805. For 10 sec., P. Def. -23%. Ignores Shield Defense. Ignores 10% of the target's defense. -->
+		<!-- Level 5: Attacks the target. Power 4870. For 10 sec., P. Def. -23%. Ignores Shield Defense. Ignores 10% of the target's defense. -->
+		<!-- Level 6: Attacks the target. Power 4935. For 10 sec., P. Def. -23%. Ignores Shield Defense. Ignores 10% of the target's defense. -->
+		<!-- Level 7: Attacks the target. Power 4998. For 10 sec., P. Def. -23%. Ignores Shield Defense. Ignores 10% of the target's defense. -->
+		<!-- Level 8: Attacks the target. Power 5062. For 10 sec., P. Def. -23%. Ignores Shield Defense. Ignores 10% of the target's defense. -->
+		<!-- Level 9: Attacks the target. Power 5125. For 10 sec., P. Def. -23%. Ignores Shield Defense. Ignores 10% of the target's defense. -->
+		<!-- Level 10: Attacks the target. Power 5190. For 10 sec., P. Def. -23%. Ignores Shield Defense. Ignores 10% of the target's defense. -->
+		<!-- Level 11: Attacks the target. Power 5253. For 10 sec., P. Def. -23%. Ignores Shield Defense. Ignores 10% of the target's defense. -->
+		<!-- Level 12: Attacks the target. Power 5318. For 10 sec., P. Def. -23%. Ignores Shield Defense. Ignores 10% of the target's defense. -->
+		<!-- Level 13: Attacks the target. Power 5382. For 10 sec., P. Def. -23%. Ignores Shield Defense. Ignores 10% of the target's defense. -->
+		<!-- Level 14: Attacks the target. Power 5445. For 10 sec., P. Def. -23%. Ignores Shield Defense. Ignores 10% of the target's defense. -->
+		<!-- Level 15: Attacks the target. Power 5510. For 10 sec., P. Def. -23%. Ignores Shield Defense. Ignores 10% of the target's defense. -->
+		<icon>icon.s_deadly_beat_classic1</icon>
+		<operateType>A2</operateType>
+		<targetType>ENEMY</targetType>
+		<abnormalLevel>3</abnormalLevel>
+		<abnormalTime>10</abnormalTime>
+		<abnormalType>PD_DOWN</abnormalType>
+		<abnormalType>SWORD_SYMPHONY</abnormalType>
+		<activateRate>80</activateRate>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>PHYSICAL</basicProperty>
+		<castRange>40</castRange>
+		<coolTime>500</coolTime>
+		<effectPoint>
+			<value level="1">-400</value>
+			<value level="2">-405</value>
+			<value level="3">-410</value>
+			<value level="4">-420</value>
+			<value level="5">-425</value>
+			<value level="6">-430</value>
+			<value level="7">-435</value>
+			<value level="8">-440</value>
+			<value level="9">-440</value>
+			<value level="10">-440</value>
+			<value level="11">-440</value>
+			<value level="12">-440</value>
+			<value level="13">-440</value>
+			<value level="14">-440</value>
+			<value level="15">-440</value>
+		</effectPoint>
+		<effectRange>400</effectRange>
+		<hitTime>1200</hitTime>
+		<isDebuff>true</isDebuff>
+		<isMagic>0</isMagic>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>
+			<value level="1">76</value>
+			<value level="2">77</value>
+			<value level="3">78</value>
+			<value level="4">80</value>
+			<value level="5">81</value>
+			<value level="6">82</value>
+			<value level="7">83</value>
+			<value level="8">84</value>
+			<value level="9">85</value>
+			<value level="10">86</value>
+			<value level="11">87</value>
+			<value level="12">88</value>
+			<value level="13">89</value>
+			<value level="14">90</value>
+			<value level="15">91</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">48</value>
+			<value level="2">48</value>
+			<value level="3">49</value>
+			<value level="4">50</value>
+			<value level="5">50</value>
+			<value level="6">50</value>
+			<value level="7">51</value>
+			<value level="8">52</value>
+			<value level="9">53</value>
+			<value level="10">53</value>
+			<value level="11">54</value>
+			<value level="12">54</value>
+			<value level="13">55</value>
+			<value level="14">55</value>
+			<value level="15">56</value>
+		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">12</value>
+			<value level="2">12</value>
+			<value level="3">12</value>
+			<value level="4">12</value>
+			<value level="5">13</value>
+			<value level="6">13</value>
+			<value level="7">13</value>
+			<value level="8">13</value>
+			<value level="9">13</value>
+			<value level="10">13</value>
+			<value level="11">13</value>
+			<value level="12">14</value>
+			<value level="13">14</value>
+			<value level="14">14</value>
+			<value level="15">14</value>
+		</mpInitialConsume>
+		<reuseDelay>1000</reuseDelay>
+		<conditions>
+			<condition name="EquipWeapon">
+				<weaponType>
+					<item>SWORD</item>
+					<item>BLUNT</item>
+					<item>DUAL</item>
+				</weaponType>
+			</condition>
+		</conditions>
+		<effects>
+			<effect name="PhysicalDamage">
+				<power>
+					<value level="1">3692</value>
+					<value level="2">3744</value>
+					<value level="3">3795</value>
+					<value level="4">3845</value>
+					<value level="5">3897</value>
+					<value level="6">3948</value>
+					<value level="7">3999</value>
+					<value level="8">4050</value>
+					<value level="9">4101</value>
+					<value level="10">4152</value>
+					<value level="11">4203</value>
+					<value level="12">4255</value>
+					<value level="13">4306</value>
+					<value level="14">4357</value>
+					<value level="15">4408</value>
+				</power>
+				<ignoreShieldDefence>true</ignoreShieldDefence>
+				<pDefMod>0.9</pDefMod>
+				<criticalChance>15</criticalChance>
+				<overHit>true</overHit>
+				<abnormalType>ROOT_PHYSICALLY;ROOT_MAGICALLY</abnormalType>
+				<powerModifier>1.5</powerModifier>
+			</effect>
+			<effect name="PhysicalDefence">
+				<amount>-23</amount>
+				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>

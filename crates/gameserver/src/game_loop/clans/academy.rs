@@ -22,12 +22,8 @@
 //! are online* — "since both must match" — so the port does the same rather
 //! than waiting for an autosave.
 //!
-//! Out of scope, with reasons: **squad skills** (`subPledgeSkillTree.xml`) need
-//! clan level 8+ and Knight's Epaulettes (item 9910/9911), and the file's own
-//! comment marks the tree "Confirmed CT2.5" — later-chronicle content that no
-//! Interlude clan can reach (documented at the `RequestAcquireSkillInfo`
-//! SUBPLEDGE arm rather than deferred — it is a *verified skip*, not a
-//! gap).
+//! The squad skills (`subPledgeSkillTree.xml`) live in `ranks.rs` with the
+//! other pledge-skill learning.
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::clans::clan_of;
@@ -289,13 +285,10 @@ pub(crate) fn handle_set_academy_master(world: &mut World, client_id: u32, body:
         let (s_app, s_spon) = links_of(world, sponsor);
         if a_spon != 0 || s_app != 0 || a_app != 0 || s_spon != 0 {
             // Java has no retail message here and sends plain text.
-            crate::game_loop::clans::send_to_member(
+            crate::game_loop::helpers::send_message_to_player(
                 world,
                 player_oid,
-                server_packets::system_message_with(
-                    sm_ids::S1_TEXT,
-                    &[SmParam::Text("Remove previous connections first.".into())],
-                ),
+                "Remove previous connections first.",
             );
             return;
         }

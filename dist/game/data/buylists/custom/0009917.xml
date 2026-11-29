@@ -1,19 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/buylist.xsd">
-	<item id="6656" price="0" /> <!-- Earring of Antharas -->
-	<item id="6657" price="0" /> <!-- Necklace of Valakas -->
-	<item id="6658" price="0" /> <!-- Ring of Baium -->
-	<item id="22173" price="0" /> <!-- Improved Ring of Baium -->
-	<item id="6659" price="0" /> <!-- Earring of Zaken -->
-	<item id="21712" price="0" /> <!-- Blessed Earring of Zaken -->
-	<item id="22175" price="0" /> <!-- Improved Blessed Earring of Zaken -->
+	<item id="90993" price="0" /> <!-- Damaged Antharas' Earring -->
+	<item id="90992" price="0" /> <!-- Antharas' Earring -->
+	<item id="91006" price="0" /> <!-- Damaged Zaken's Earring -->
+	<item id="90763" price="0" /> <!-- Zaken's Earring -->
+	<item id="90764" price="0" /> <!-- Enhanced Zaken's Earring -->
+	<item id="90765" price="0" /> <!-- Refined Zaken's Earring -->
+	<item id="6661" price="0" /> <!-- Orfen's Earring -->
+	<item id="49575" price="0" /> <!-- Enhanced Orfen's Earring -->
+	<item id="49578" price="0" /> <!-- Refined Orfen's Earring -->
+	<item id="90987" price="0" /> <!-- Savior's Earring -->
+	<item id="90988" price="0" /> <!-- Shining Savior's Earring -->
 	<item id="6660" price="0" /> <!-- Queen Ant's Ring -->
-	<item id="22174" price="0" /> <!-- Improved Ring of Queen Ant -->
-	<item id="6661" price="0" /> <!-- Earring of Orfen -->
+	<item id="49574" price="0" /> <!-- Enhanced Queen Ant's Ring -->
+	<item id="49577" price="0" /> <!-- Refined Queen Ant's Ring -->
 	<item id="6662" price="0" /> <!-- Ring of Core -->
-	<item id="8191" price="0" /> <!-- Necklace of Frintezza -->
-	<item id="10170" price="0" /> <!-- Baylor's Earring -->
-	<item id="10314" price="0" /> <!-- Ring of Beleth -->
-	<item id="16025" price="0" /> <!-- Necklace of Freya -->
-	<item id="16026" price="0" /> <!-- Blessed Necklace of Freya -->
+	<item id="49576" price="0" /> <!-- Enhanced Ring of Core -->
+	<item id="49579" price="0" /> <!-- Refined Ring of Core -->
+	<item id="90994" price="0" /> <!-- Damaged Baium's Ring -->
+	<item id="49580" price="0" /> <!-- Baium's Ring -->
+	<item id="49581" price="0" /> <!-- Reinforced Baium's Ring -->
+	<item id="49582" price="0" /> <!-- Refined Baium's Ring -->
 </list>

@@ -123,6 +123,15 @@ impl EntityStore {
         query.iter_mut(&mut self.ecs).for_each(f);
     }
 
+    /// How many objects exist — Java's `World.getVisibleObjectsCount()`.
+    pub fn len(&self) -> usize {
+        self.index.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.index.is_empty()
+    }
+
     /// Objects carrying component `C` (e.g. `count::<Player>()` = players
     /// online). Same per-call `QueryState` note as `for_each_mut`.
     pub fn count<C: Component>(&mut self) -> usize {

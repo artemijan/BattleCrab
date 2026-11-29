@@ -1,10 +1,10 @@
-//! `General.ini`'s GM-restriction family — the keys that decide what a GM's
-//! `PlayerCondOverride` grid actually exempts them from.
+//! `General.ini`'s GM-restriction family — the keys that decide what being a
+//! GM actually exempts a character from.
 //!
 //! Three of them (`GMSkillRestriction`, `GMItemRestriction`,
 //! `GMTradeRestrictedItems`) read as though they *grant* GM powers and in fact
-//! **withdraw** them: Java's guard is `canOverrideCond(...) && !Config.KEY`, so
-//! setting the key to `True` is what stops the override applying. This dist
+//! **withdraw** them: Java's guard is `isGM() && !Config.KEY`, so setting the
+//! key to `True` is what stops the exemption applying. This dist
 //! sets two of the three, which is why the port letting GMs bypass everything
 //! was a divergence rather than a convenience.
 
@@ -43,25 +43,6 @@ fn drop_packet(item_oid: i32, count: i64, x: i32, y: i32, z: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// The `S1_TEXT` payload of a `SystemMessage`, or `None` for any other shape.
-fn sm_text(pkt: &[u8]) -> Option<String> {
-    if pkt[0] != server_packets::opcodes::SYSTEM_MESSAGE {
-        return None;
-    }
-    // opcode, i16 id, u8 param count, u8 param type, then a UTF-16LE string.
-    let mut units = Vec::new();
-    let mut i = 5;
-    while i + 1 < pkt.len() {
-        let u = u16::from_le_bytes([pkt[i], pkt[i + 1]]);
-        if u == 0 {
-            break;
-        }
-        units.push(u);
-        i += 2;
-    }
-    Some(String::from_utf16_lossy(&units))
-}
-
 fn gm_world() -> World {
     let (mut world, ..) = test_world();
     world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
@@ -94,34 +75,6 @@ fn gm_skill_restriction_true_binds_a_gm_to_skill_conditions() {
             if expect_allowed { "" } else { "not" }
         );
     }
-}
-
-/// The override is what the key gates, not the access level — so a GM who
-/// clears `SKILL_CONDITIONS` with `//set_exception 2` is bound by conditions
-/// even with `GMSkillRestriction` off.
-///
-/// Pinned because reading the access level directly (which the port did) gives
-/// the same answer in every test above and a different one here.
-#[test]
-fn the_exemption_follows_the_override_not_the_access_level() {
-    let mut world = gm_world();
-    world.cfg.general.gm_skill_restriction = false;
-    let _rx = ingame_player_access(&mut world, 1, 7303, GM_LEVEL);
-    let _t = ingame_player(&mut world, 2, 7304, 0, 0, 0);
-    let skill = level_gated_skill();
-    assert!(
-        conditions::check_cast(&world, 7303, &skill, 7304).is_ok(),
-        "exempt while the override is held"
-    );
-
-    // Drop just the SKILL_CONDITIONS bit.
-    if let Some(p) = world.objects.get_component_mut::<Player>(&7303) {
-        p.cond_overrides &= !(1u64 << crate::game_loop::admin::SKILL_CONDITIONS_ORDINAL);
-    }
-    assert!(
-        conditions::check_cast(&world, 7303, &skill, 7304).is_err(),
-        "and bound once it is cleared, though the access level never changed"
-    );
 }
 
 /// `GMRestartFighting` (**True** here) — the one key in the family that grants
@@ -157,7 +110,7 @@ fn gm_restart_fighting_exempts_only_a_gm_and_only_while_set() {
 }
 
 /// `GMTradeRestrictedItems` (**False** here) and the drop gate. Java exempts on
-/// `canOverrideCond(DROP_ALL_ITEMS) && GM_TRADE_RESTRICTED_ITEMS`, covering
+/// `isGM() && GM_TRADE_RESTRICTED_ITEMS`, covering
 /// **both** the undroppable gate and the quest-item gate.
 ///
 /// The dist value means a GM currently may not drop either, which is what the
@@ -208,8 +161,8 @@ fn the_announcer_name_is_appended_only_when_set_and_never_on_screen() {
     on_packet(&mut world, 1, build_admin("announce hello"));
     let saw = drain(&mut other_rx)
         .iter()
-        .filter_map(|p| sm_text(p))
-        .any(|t| t.contains("[P7307]"));
+        .filter(|p| p[0] == server_packets::opcodes::SAY2)
+        .any(|p| parse_creature_say(p).3 == "hello [P7307]");
     assert!(saw, "the announcer's name rides along");
 
     // …and the screen variant does not carry it.
@@ -277,10 +230,13 @@ fn a_gm_is_shown_the_path_of_every_html_served_to_them() {
             7311,
             format!("{}data/html/npcdefault.htm", world.data.root),
         );
-        let saw = drain(&mut rx)
-            .iter()
-            .filter_map(|p| sm_text(p))
-            .any(|t| t == "html/npcdefault.htm");
+        // `CreatureSay(null, GENERAL, "HTML", path)`: sender name, then the text.
+        let saw = drain(&mut rx).iter().filter(|p| p[0] == 0x4A).any(|p| {
+            let utf16 =
+                |t: &str| -> Vec<u8> { t.encode_utf16().flat_map(u16::to_le_bytes).collect() };
+            let has = |needle: Vec<u8>| p.windows(needle.len()).any(|w| w == needle.as_slice());
+            has(utf16("HTML")) && has(utf16("html/npcdefault.htm"))
+        });
         assert_eq!(saw, expect_line, "access {access}");
     }
 }

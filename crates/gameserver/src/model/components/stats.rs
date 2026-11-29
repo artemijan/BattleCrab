@@ -164,10 +164,23 @@ pub struct CombatStats {
     pub p_def: f64,
     pub m_def: f64,
     pub p_atk_spd: i32,
+    /// Java `CreatureStat._attackSpeedMultiplier` (`Formulas.calcAtkSpdMultiplier`),
+    /// kept unrounded: `dexBonus × (weaponBase / 333) × mul + add / 333`. Zero
+    /// where nothing computed it (NPCs), which falls back to `p_atk_spd / 333`.
+    pub atk_speed_mult: f64,
+    /// The multiplier as the latest recompute left it. Java publishes it from
+    /// the 50 ms recalculation task, so a `UserInfo` sent before the task runs
+    /// still carries the old one; [`atk_speed_mult`](Self::atk_speed_mult)
+    /// takes this value when the stat pump runs.
+    pub atk_speed_mult_calc: f64,
     pub m_atk_spd: i32,
     /// Per-mille (×10), like Java's `PCriticalRateFinalizer` output.
     pub crit_hit: f64,
     pub m_crit_hit: f64,
+    /// `Stat.CRITICAL_RATE_SKILL` as `PSkillCritRateFinalizer` leaves it —
+    /// `basePSkillCritRate` (5) × STR bonus, through the buff mul/add. The
+    /// physical-skill crit roll scales it by the effect's `criticalChance`.
+    pub p_skill_crit_rate: f64,
     pub evasion: i32,
     pub accuracy: i32,
     pub magic_evasion: i32,
@@ -196,22 +209,31 @@ impl CombatStats {
     /// every player here. Sending a bare `1.0` (the old value) left the swing
     ///   animation at base cadence while Super Haste quadrupled the actual p_atk_spd.
     pub fn client_atk_speed_multiplier(&self) -> f64 {
-        self.p_atk_spd as f64 / 333.0
+        if self.atk_speed_mult > 0.0 {
+            self.atk_speed_mult
+        } else {
+            self.p_atk_spd as f64 / 333.0
+        }
     }
 
     /// `Stat.SHOTS_BONUS` as the damage formulas read it — Java's
-    /// `ShotsBonusFinalizer` returns `1 + enchantLevel·0.003` for an enchanted
-    /// weapon and a flat 1 otherwise, and every `ssmod`/`mAtkMul` in the game
-    /// multiplies by it.
+    /// `ShotsBonusFinalizer` returns `1 + enchantLevel·0.007` for a player's
+    /// enchanted weapon and a flat 1 otherwise. The damage formulas add
+    /// `SHOTS_BONUS / 100` to their flat shot multiplier; `Heal` multiplies by it.
     pub fn shots_bonus(&self) -> f64 {
         1.0 + self.shots_bonus_add
     }
 }
 
-/// STR/DEX/CON/INT/WIT/MEN (player-only for now — NPC base stats stay on the
-/// template until something buffs them). Inputs to the stat finalizers and
-/// the regen bonuses.
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+/// STR/DEX/CON/INT/WIT/MEN (player-only for now — NPC base stats stay
+/// on the template until something buffs them). Inputs to the stat finalizers
+/// and the regen bonuses.
+///
+/// The six public fields are Java's `getSTR()` … `getMEN()`: the
+/// `BaseStatFinalizer` value. `composed` is what it starts from — template,
+/// hennas and armor sets — and [`BaseStats::refinalize`] folds the `StatUp`
+/// modifiers onto it whenever the modifier maps are rebuilt.
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct BaseStats {
     pub str_: i32,
     pub dex: i32,
@@ -219,6 +241,75 @@ pub struct BaseStats {
     pub int_: i32,
     pub wit: i32,
     pub men: i32,
+    composed: [i32; 6],
+}
+
+impl BaseStats {
+    /// A class template's own six values, before dyes and armor sets.
+    pub fn from_template(t: &crate::data::player_template::PlayerTemplate) -> Self {
+        Self::composed([
+            t.base_str, t.base_dex, t.base_con, t.base_int, t.base_wit, t.base_men,
+        ])
+    }
+
+    /// Composed `[STR, DEX, CON, INT, WIT, MEN]`, with no `StatUp` on top yet.
+    pub fn composed(v: [i32; 6]) -> Self {
+        Self {
+            str_: v[0],
+            dex: v[1],
+            con: v[2],
+            int_: v[3],
+            wit: v[4],
+            men: v[5],
+            composed: v,
+        }
+    }
+
+    /// `BaseStatFinalizer`'s tail over the composed values: `mul × base +
+    /// add`, validated to `1..=MAX_STAT_VALUE − 1` and read back as Java's
+    /// `(int)` getters do.
+    ///
+    /// With no `STAT_*` modifier at all the composed values stand as they are,
+    /// unclamped — every real template is inside the range, and the tests'
+    /// zeroed bases stay zero.
+    pub fn refinalize(&mut self, mods: &StatModifiers) {
+        use crate::model::stats::Stat;
+        const STATS: [Stat; 6] = [
+            Stat::StatStr,
+            Stat::StatDex,
+            Stat::StatCon,
+            Stat::StatInt,
+            Stat::StatWit,
+            Stat::StatMen,
+        ];
+        let modified = STATS.iter().any(|s| {
+            mods.add.contains_key(s) || mods.mul.contains_key(s) || mods.fixed.contains_key(s)
+        });
+        let mut v = self.composed;
+        if modified {
+            for (value, stat) in v.iter_mut().zip(STATS) {
+                let finalized =
+                    crate::model::stat_finalize::finalize(mods, stat, f64::from(*value));
+                *value = finalized.clamp(1.0, 200.0) as i32;
+            }
+        }
+        let composed = self.composed;
+        *self = Self::composed(v);
+        self.composed = composed;
+    }
+
+    /// The value of one base stat (Java `getSTR()` … `getMEN()`).
+    pub fn get(&self, stat: crate::model::stats::BaseStat) -> i32 {
+        use crate::model::stats::BaseStat;
+        match stat {
+            BaseStat::Str => self.str_,
+            BaseStat::Dex => self.dex,
+            BaseStat::Con => self.con,
+            BaseStat::Int => self.int_,
+            BaseStat::Wit => self.wit,
+            BaseStat::Men => self.men,
+        }
+    }
 }
 
 /// Java `CreatureStat`'s two modifier maps — buffs/gear push entries here;
@@ -238,6 +329,13 @@ pub struct StatModifiers {
     /// map rather than a `Stat` because Java keeps it that way: a buff that
     /// dodges physical skills must not dodge magic.
     pub skill_evasion: HashMap<i32, f64>,
+    /// Java `CreatureStat._physicalDefenceTypes`, by `ArmorPhysicalDefenceType`
+    /// ordinal: the `(int)` amounts of the `ArmorBonusPhysicalDefence` effects
+    /// that pumped. Refilled by every rebuild; `ExUserInfoAddPDefend` writes it.
+    pub physical_defence_types: [i32; 14],
+    /// `_magicalDefenceTypes`, by `ArmorMagicalDefenceType` ordinal, for
+    /// `ExUserInfoAddMDefend`.
+    pub magical_defence_types: [i32; 9],
     /// Java `CreatureStat._moveTypeStats` (`mergeMoveTypeValue`): flat
     /// contributions that only count in a particular locomotion state, from
     /// `StatByMoveType`. **Additive**, identity `0.0`.
@@ -380,9 +478,7 @@ pub struct SkillRateStats {
     pub passive_reuse: HashMap<i32, f64>,
 }
 
-/// The currently-applied grade-penalty levels (Java `Player._expertiseWeaponPenalty`
-/// / `_expertiseArmorPenalty`, each 0-4). Cached so `refresh_expertise_penalty`
-/// can no-op when nothing changed, and read by `EtcStatusUpdate`. Player-only.
+/// The currently-applied weight penalty (`refresh_weight_penalty`). Player-only.
 #[derive(Component, Debug, Clone, Copy, Default)]
 pub struct WeightPenalty {
     /// 0-4, the level of Java's `CommonSkill.WEIGHT_PENALTY` (4270) currently
@@ -394,8 +490,98 @@ pub struct WeightPenalty {
     pub overloaded: bool,
 }
 
+/// A [`ScheduledTask::StatPump`] is on its way for this creature — Java's
+/// `_recalculateStatsTask != null`, which folds every recompute requested
+/// meanwhile into the one already scheduled.
+///
+/// [`ScheduledTask::StatPump`]: crate::scheduler::ScheduledTask::StatPump
 #[derive(Component, Debug, Clone, Copy, Default)]
-pub struct ExpertisePenalty {
-    pub weapon: i32,
-    pub armor: i32,
+pub struct StatPumpPending;
+
+/// `Player._userBoostStatTask`: the 300 ms-coalesced `ExUserBoostStat` triple
+/// is on its way.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct UserBoostStatPending;
+
+/// `EffectList._updateEffectIconTask`: the 300 ms-coalesced icon update is on
+/// its way.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct EffectIconsPending;
+
+/// `Player._skillListTask`: the 300 ms-coalesced `SkillList` is on its way.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct SkillListPending;
+
+/// `Player._storageCountTask`: the 300 ms-coalesced `ExStorageMaxCount` is on
+/// its way.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct StorageCountPending;
+
+/// `Player._statIncreaseSkillTask`: a stat-increase skill pass is on its way
+/// (`game_loop::character::status_bonus`).
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct StatIncreaseSkillPending;
+
+/// The final STR, INT, DEX, WIT, CON and MEN the last stat refold left, so a
+/// refold that moves one of them asks for a stat-increase skill pass, as
+/// Java's `broadcastModifiedStats` does on a changed `STAT_*`.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct StatIncreaseSeen(pub [i32; 6]);
+
+/// Which `CombatPowerHolder` counter an equipped item was added to. Java
+/// picks it on each add and each remove from the item as it stands then, so
+/// an item ensouled or blessed while worn leaves from a different counter
+/// than it came into; the ledger keeps that drift.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CombatPowerBucket {
+    Item,
+    Ensoul,
+    Bless,
+}
+
+/// Java `Player._combatPowerHolder`: the Combat Power counters `ExItemScore`
+/// shows.
+#[derive(Component, Debug, Clone, Default)]
+pub struct CombatPower {
+    /// `_itemCP`.
+    pub item: i32,
+    /// `_ensoulCP`.
+    pub ensoul: i32,
+    /// `_blessCP`.
+    pub bless: i32,
+    /// `_skillCP` — the `CombatPower` effects started on the player.
+    pub skill: i32,
+    /// `_relicEffectCP` and `_relicCollectionCP`, set whole by
+    /// `game_loop::character::relics`.
+    pub relic_effect: i32,
+    pub relic_collection: i32,
+    /// `_adenLabCollectionCP`, set whole by `game_loop::character::aden_lab`.
+    pub aden_lab: i32,
+    /// The equipped items counted in, by object id: the counter each went
+    /// into and the amount it added.
+    pub worn: HashMap<i32, (CombatPowerBucket, i32)>,
+    /// `_sendItemScoreTask != null` — an `ExItemScore` is already scheduled.
+    pub send_pending: bool,
+}
+
+impl CombatPower {
+    /// `getTotalCombatPower`.
+    pub fn total(&self) -> i32 {
+        self.item
+            + self.bless
+            + self.ensoul
+            + self.relic_effect
+            + self.relic_collection
+            + self.aden_lab
+            + self.skill
+    }
+}
+
+/// The armor defence types as the last recalculation left them — Java's
+/// `previousPhysicalDefenceTypes` / `previousMagicalDefenceTypes`, kept
+/// between the port's refolds so the deferred tail can tell what moved.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct DefenceTypesSeen {
+    pub physical: [i32; 14],
+    pub magical: [i32; 9],
 }

@@ -18,12 +18,29 @@ pub struct ItemRow {
     pub custom_type1: i32,
     pub custom_type2: i32,
     pub mana_left: i32,
-    pub time: i32,
-    /// Augmentation from `item_variations` (life stone id + two option ids);
+    /// Java `Item._time`: the epoch millis a time-limited item expires at,
+    /// `-1` (or `0` on old rows) when permanent.
+    pub time: i64,
+    /// Augmentation from `item_variations` (life stone id + three option ids);
     /// all `0` when unaugmented.
     pub augment_mineral: i32,
     pub augment_option1: i32,
     pub augment_option2: i32,
+    pub augment_option3: i32,
+    /// Soul crystal options from `item_special_abilities`: the two regular
+    /// slots (`type` 1) and the special slot (`type` 2), `0` when empty.
+    pub ensoul_options: [i32; 2],
+    pub ensoul_special_option: i32,
+    /// `item_variables` "transmogId", `0` when unset.
+    pub transmog_id: i32,
+    /// `item_variables` "blessed".
+    pub blessed: bool,
+    /// `item_variables` "visualId", `0` when unset.
+    pub visual_id: i32,
+    /// `item_variables` "visualAppearanceStoneId", `0` when unset.
+    pub visual_stone_id: i32,
+    /// `item_elementals`, in `elemType` order.
+    pub elementals: crate::model::inventory::Elementals,
 }
 
 /// One `character_friends` row joined with the friend's character row
@@ -70,6 +87,9 @@ pub struct CharData {
     /// `characters.raidbossPoints`.
     pub raidboss_points: i32,
     pub pvp_kills: i32,
+    /// `characters.kills` / `.deaths`.
+    pub total_kills: i32,
+    pub total_deaths: i32,
     /// `character_reco_bonus.rec_have` / `.rec_left` (a separate table, not
     /// `characters`). Loaded by `db::load_reco_bonus`; 0/0 when the row is
     /// absent (Java `Player.loadRecommendations` leaves the field defaults).
@@ -104,9 +124,46 @@ pub struct CharData {
     /// `characters.pccafe_points` (PC bang loyalty points; capped by
     /// `PC_CAFE_MAX_POINTS`). Character-scoped like vitality.
     pub pccafe_points: i32,
+    /// `characters.title` and `title_color` (Java `restore`: the title, and the
+    /// color when it is not `PlayerAppearance.DEFAULT_TITLE_COLOR`).
+    pub title: String,
+    pub title_color: i32,
+    /// `characters.faction`: 1 Good, 2 Evil, else neither.
+    pub faction: i32,
+    /// `characters.language`, as stored (`NULL` for a character that never
+    /// had one).
+    pub language: Option<String>,
+    /// `character_transmogs` rows by item id: `true` for the account's rows,
+    /// `false` for the character's; enter-world keeps the side
+    /// `TransmogShareAccount` names.
+    pub transmogs: Vec<(bool, i32)>,
     /// Account-scoped `account_gsdata` "PRIME_POINTS" (NCoin balance). Loaded at
     /// selection alongside the character row; not a `characters` column.
     pub prime_points: i32,
+    /// Every `account_gsdata` row of the account (Java `AccountVariables`),
+    /// loaded beside `prime_points`.
+    pub account_vars: Vec<(String, String)>,
+    /// The account's `collections` rows as `(collectionId, itemId, index)`,
+    /// ordered by index (Java `restoreCollections`).
+    pub collections: Vec<(i32, i32, i32)>,
+    /// The account's `collection_favorites` ids.
+    pub collection_favorites: Vec<i32>,
+    /// The account's `relics` and `relic_collections` rows.
+    pub relics: Vec<crate::db::RelicRow>,
+    pub relic_collections: Vec<crate::db::RelicCollectionRow>,
+    /// `aden_laboratory` rows (Java `restorePlayerData`).
+    pub aden_lab: Vec<crate::db::AdenLabRow>,
+    /// The `character_random_craft` row, if any (Java
+    /// `PlayerRandomCraft.restore`).
+    pub random_craft: Option<crate::db::RandomCraftRow>,
+    /// The `achievement_box` row, if any (Java `AchievementBoxHolder.restore`).
+    pub achievement_box: Option<crate::db::AchievementBoxRow>,
+    /// The account's `huntpass` row, if any (Java `HuntPass.restoreHuntPass`).
+    pub hunt_pass: Option<crate::db::HuntPassRow>,
+    /// The `prisoners` row, if any (Java `PrisonManager.loadPrisonerFromDB`).
+    pub prisoner: Option<crate::db::PrisonerRow>,
+    /// `item_restore` rows (Java `restoreItemPenaltyList`), in table order.
+    pub item_restore: Vec<crate::db::ItemRestoreRow>,
     pub access_level: i32,
     pub noble: bool,
     /// `character_subclasses` rows for this character (class index 1..N).
@@ -137,6 +194,20 @@ pub struct CharData {
     pub pets: Vec<crate::db::PetRow>,
     /// `character_summons` rows — the servitor that was out at logout.
     pub summons: Vec<crate::db::SummonRow>,
+    /// `character_daily_rewards` rows.
+    pub daily_missions: Vec<crate::db::DailyMissionRow>,
+    /// `character_purge` rows (Java `restoreSubjugation`).
+    pub purge: Vec<crate::db::PurgeRow>,
+    /// `enchant_challenge_points` `(group, points)` and
+    /// `enchant_challenge_points_recharges` `(group, option, count)` rows
+    /// (Java `restoreChallengePoints`).
+    pub challenge_points: Vec<(i32, i32)>,
+    pub challenge_recharges: Vec<(i32, i32, i32)>,
+    /// `character_potens` `(slot, poten, level, exp, unlock)` rows (Java
+    /// `restoreDyePoten`/`storeDyePoten`).
+    pub henna_potens: Vec<(i32, i32, i32, i32, i32)>,
+    /// `character_spirits` rows (Java `tryLoadSpirits`).
+    pub spirits: Vec<crate::db::SpiritRow>,
     /// `character_shortcuts` rows (class_index 0).
     pub shortcuts: Vec<crate::model::shortcut::Shortcut>,
     /// `character_macroses` rows, commands already decoded.
@@ -144,12 +215,21 @@ pub struct CharData {
     /// `character_friends` joined with each friend's character row
     /// (`relation = 0`).
     pub friends: Vec<FriendInfo>,
+    /// `ContactList.restore`'s names (`character_contacts`).
+    pub contacts: Vec<String>,
+    /// `restoreSurveillanceList`'s target ids (`character_surveillances`).
+    pub surveillances: Vec<i32>,
+    /// `loadPremiumItemList`: `(itemNum, itemId, itemCount, itemSender)`.
+    pub premium_items: Vec<(i32, i32, i64, String)>,
     /// `character_quests` rows grouped by quest name (Java
     /// `Quest.playerEnter`); only quests with a `<state>` row count.
     pub quests: std::collections::HashMap<String, crate::model::quest::QuestState>,
     /// `character_skills_save` reuse rows (Java `restoreEffects`, skill-reuse
     /// half). Non-expired only; converted to live `Reuses` at enter-world.
     pub skill_reuses: Vec<crate::db::SkillReuseRow>,
+    /// `character_item_reuse_save` rows (Java `restoreItemReuse`), unfiltered:
+    /// the restore applies Java's 10 ms floor.
+    pub item_reuses: Vec<crate::db::ItemReuseRow>,
     /// `character_skills_save` buff rows (Java `restoreEffects`, buff half).
     /// Re-applied as live `Buffs` once the character has spawned at
     /// enter-world, each with its stored remaining time.

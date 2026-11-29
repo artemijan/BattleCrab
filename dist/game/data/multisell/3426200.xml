@@ -4,97 +4,43 @@
 		<npc>34262</npc> <!-- Sibi Manager -->
 	</npcs>
 	<item>
-		<ingredient id="57" count="110000" />
-		<ingredient id="49783" count="200" />
-		<production id="21606" count="1" /> <!-- Xp Rune 50% (7 - Days) -->
-		<production id="20559" count="1" /> <!-- Sp Rune 50% (7 - Days) -->
+		<ingredient id="57" count="50000" /> <!-- Adena -->
+		<ingredient id="49783" count="20" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="91641" count="5" /> <!-- Sayha's Blessing - Sealed -->
 	</item>
 	<item>
-		<!-- Sibi's Coin -->
-		<ingredient id="49783" count="2" />
-		<!-- Mysterious No-grade Soulshot -->
-		<production id="34603" count="571" />
+		<ingredient id="57" count="50000" /> <!-- Adena -->
+		<ingredient id="49783" count="20" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="91713" count="15" /> <!-- Sayha's Storm (Time-limited) -->
 	</item>
 	<item>
-		<!-- Sibi's Coin -->
-		<ingredient id="49783" count="2" />
-		<!-- Mysterious D-grade Soulshot -->
-		<production id="34604" count="400" />
+		<ingredient id="57" count="50000" /> <!-- Adena -->
+		<ingredient id="49783" count="20" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="49674" count="15" /> <!-- XP Growth Scroll - Sealed -->
 	</item>
 	<item>
-		<!-- Sibi's Coin -->
-		<ingredient id="49783" count="2" />
-		<!-- Mysterious C-grade Soulshot -->
-		<production id="34605" count="267" />
+		<ingredient id="57" count="50000" /> <!-- Adena -->
+		<ingredient id="49783" count="50" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="94777" count="15" /> <!-- Berserker's Scroll - Sealed -->
 	</item>
 	<item>
-		<!-- Sibi's Coin -->
-		<ingredient id="49783" count="2" />
-		<!-- Mysterious B-grade Soulshot -->
-		<production id="34606" count="80" />
+		<ingredient id="57" count="50000" /> <!-- Adena -->
+		<ingredient id="49783" count="20" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="94269" count="15" /> <!-- Scroll: Boost Attack - Sealed -->
 	</item>
 	<item>
-		<!-- Sibi's Coin -->
-		<ingredient id="49783" count="2" />
-		<!-- Mysterious A-grade Soulshot -->
-		<production id="34607" count="50" />
+		<ingredient id="57" count="50000" /> <!-- Adena -->
+		<ingredient id="49783" count="20" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="94271" count="15" /> <!-- Scroll: Boost Defense - Sealed -->
 	</item>
 	<item>
-		<ingredient id="49783" count="2" />
-		<production id="21845" count="267" /> <!-- Mysterious Soulshots (No Grade) -->
+		<ingredient id="57" count="10000000" /> <!-- Adena -->
+		<ingredient id="49783" count="500" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="13015" count="1" /> <!-- My Teleport Book -->
 	</item>
 	<item>
-		<ingredient id="49783" count="2" />
-		<production id="21846" count="160" /> <!-- Mysterious Soulshots (D - Grade) -->
-	</item>
-	<item>
-		<ingredient id="49783" count="2" />
-		<production id="21847" count="103" /> <!-- Mysterious Soulshots (C - Grade) -->
-	</item>
-	<item>
-		<ingredient id="49783" count="2" />
-		<production id="21848" count="30" /> <!-- Mysterious Soulshots (B - Grade) -->
-	</item>
-	<item>
-		<ingredient id="49783" count="2" />
-		<production id="21849" count="18" /> <!-- Mysterious Soulshots (A - Grade) -->
-	</item>
-	<item>
-		<!-- Sibi's Coin -->
-		<ingredient id="49783" count="2" />
-		<!-- Mysterious Blessed No-grade Spiritshot -->
-		<production id="34610" count="114" />
-	</item>
-	<item>
-		<!-- Sibi's Coin -->
-		<ingredient id="49783" count="2" />
-		<!-- Mysterious Blessed D-grade Spiritshot -->
-		<production id="34611" count="89" />
-	</item>
-	<item>
-		<!-- Sibi's Coin -->
-		<ingredient id="49783" count="2" />
-		<!-- Mysterious Blessed C-grade Spiritshot -->
-		<production id="34612" count="44" />
-	</item>
-	<item>
-		<!-- Sibi's Coin -->
-		<ingredient id="49783" count="2" />
-		<!-- Mysterious Blessed B-grade Spiritshot -->
-		<production id="34613" count="16" />
-	</item>
-	<item>
-		<!-- Sibi's Coin -->
-		<ingredient id="49783" count="2" />
-		<!-- Mysterious Blessed A-grade Spiritshot -->
-		<production id="34614" count="14" />
-	</item>
-	<item>
-		<ingredient id="49783" count="50" />
-		<production id="3936" count="1" /> <!-- Blessed Scroll Resurrection -->
-	</item>
-	<item>
-		<ingredient id="49783" count="60" />
-		<production id="46740" count="1" /> <!-- Reward Fishing Rod (30 - Days) -->
+		<ingredient id="57" count="2000000" /> <!-- Adena -->
+		<ingredient id="49783" count="500" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="13016" count="10" /> <!-- My Teleport Scroll -->
 	</item>
 </list>

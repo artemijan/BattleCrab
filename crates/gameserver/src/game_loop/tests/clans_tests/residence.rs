@@ -10,6 +10,11 @@ const DIST_RES: &str = crate::data::DIST_GAME;
 fn owner_clan(id: i32, leader: i32, castle: i32) -> Clan {
     use crate::model::clan::Clan;
     Clan {
+        sub_pledge_skills: Default::default(),
+        mercenaries: Default::default(),
+        exp: 0,
+        rank: 0,
+        vars: Default::default(),
         id,
         name: format!("Clan{id}"),
         leader_id: leader,
@@ -46,6 +51,7 @@ fn residence_learn() -> crate::data::pledge_skill_tree::PledgeSkillLearn {
         residencial: true,
         residence_ids: vec![3],
         level_up_sp: 0,
+        required_items: Vec::new(),
     }
 }
 

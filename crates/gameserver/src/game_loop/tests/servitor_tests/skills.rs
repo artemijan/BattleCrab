@@ -18,13 +18,13 @@ fn real_dist_summon_skills_parse_per_level_npc_ids() {
             })
         })
     };
-    // Summon Dark Panther 283 walks its template id up with the skill level.
-    let l1 = npc_of(283, 1).expect("level 1 summons something");
-    let l2 = npc_of(283, 2).expect("level 2 summons something");
+    // Summon Kat the Cat 1111 walks its template id up with the skill level.
+    let l1 = npc_of(1111, 1).expect("level 1 summons something");
+    let l2 = npc_of(1111, 2).expect("level 2 summons something");
     assert_ne!(l1, l2, "a different template per level: {l1} vs {l2}");
 
-    // Summon Siege Golem 13 has a flat npcId and a real consume item.
-    let golem = skills.get(13, 1).expect("Siege Golem loads");
+    // Summon Swoop Cannon 448 has a flat npcId and a real consume item.
+    let golem = skills.get(448, 1).expect("Swoop Cannon loads");
     let effect = golem.effects.iter().find_map(|e| match e {
         SkillEffect::Summon {
             npc_id,
@@ -36,17 +36,17 @@ fn real_dist_summon_skills_parse_per_level_npc_ids() {
     });
     assert_eq!(
         effect,
-        Some((14737, 1200, 2131)),
+        Some((14839, 1200, 2132)),
         "npcId / lifeTime / gemstone"
     );
 }
 
-/// All 24 learnable summon skills produce a usable effect — none is dropped for
-/// want of an `npcId`.
+/// The summon skills produce a usable effect — none is dropped for want of an
+/// `npcId`.
 #[test]
 fn every_learnable_summon_skill_parses() {
     let skills = dist::skills();
-    for id in [13, 25, 283, 299, 301, 448, 1111, 1128] {
+    for id in [13, 25, 299, 301, 448, 1111, 1128, 1406] {
         let skill = skills
             .get(id, 1)
             .unwrap_or_else(|| panic!("skill {id} loads"));
@@ -161,7 +161,7 @@ fn a_stat_buff_on_a_servitor_changes_its_stats() {
 
     let skill = servitor_wind_walk(1200);
     world.data.skill_data.insert_for_test(skill.clone());
-    effects::apply_continuous_effects(&mut world, OWNER, servitor, &skill, None);
+    effects::apply_continuous_effects(&mut world, OWNER, servitor, &skill, None, false);
 
     let after = world
         .objects
@@ -185,7 +185,7 @@ fn buffing_a_servitor_refreshes_its_client_info() {
     while rx.try_recv().is_ok() {} // drain the summon packets
 
     let skill = servitor_wind_walk(1200);
-    effects::apply_continuous_effects(&mut world, OWNER, servitor, &skill, None);
+    effects::apply_continuous_effects(&mut world, OWNER, servitor, &skill, None, false);
 
     // `PetInfo` is 0xB2 — the packet that carries the summon's speeds.
     let mut saw_pet_info = false;
@@ -251,18 +251,18 @@ fn an_npc_skill_on_cooldown_cannot_be_recast() {
     };
 
     assert!(
-        crate::game_loop::npc::cast::check_use_conditions_for_test(&world, FOE, &skill),
+        crate::game_loop::npc::cast::check_use_conditions(&world, FOE, &skill),
         "ready before the first cast"
     );
     set_skill_reuse(&mut world, FOE, &skill);
     assert!(
-        !crate::game_loop::npc::cast::check_use_conditions_for_test(&world, FOE, &skill),
+        !crate::game_loop::npc::cast::check_use_conditions(&world, FOE, &skill),
         "refused while on cooldown"
     );
 
     world.tick += 10_000 / 100 + 1; // past the 10 s reuse
     assert!(
-        crate::game_loop::npc::cast::check_use_conditions_for_test(&world, FOE, &skill),
+        crate::game_loop::npc::cast::check_use_conditions(&world, FOE, &skill),
         "ready again once it expires"
     );
 }
@@ -308,7 +308,7 @@ fn a_servitors_buffs_survive_a_relog() {
     world.data.skill_data.insert_for_test(buff.clone());
 
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, summon_skill, 1200, 0, 0).unwrap();
-    effects::apply_continuous_effects(&mut world, OWNER, servitor, &buff, None);
+    effects::apply_continuous_effects(&mut world, OWNER, servitor, &buff, None, false);
     let buffed_speed = world
         .objects
         .get_component::<Speeds>(&servitor)
@@ -506,39 +506,6 @@ fn the_real_action_data_binds_servitor_skills() {
 // Summon spiritshots (slice 30)
 // ---------------------------------------------------------------------------
 
-/// **The community-board "Pet" button buffs the player's summon** (Java
-/// `getPet()`/`getServitors()`), not the player; with no summon it refuses.
-#[test]
-fn community_board_pet_buffer_targets_the_summon() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 100, 200);
-    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).expect("summoned");
-
-    // A one-buff scheme: Might (1068), a synthetic PA_UP buff in the test world.
-    world.data.scheme_buffer.insert_for_test(1068, 1);
-    world.cfg.community_board.available_buffs.insert(1068);
-    world
-        .buffer_schemes
-        .insert(OWNER, vec![("s".to_string(), vec![1068])]);
-
-    let has_buff = |world: &World, oid: i32| has_buff(world, oid, 1068);
-
-    crate::game_loop::community_board::apply_scheme(&mut world, CID, OWNER, "s", true)
-        .expect("applied to the summon");
-    assert!(has_buff(&world, servitor), "the summon got the scheme buff");
-    assert!(
-        !has_buff(&world, OWNER),
-        "the owner was not buffed by the Pet button"
-    );
-
-    // No summon → the Pet button refuses (Java's no-pet branch).
-    unsummon_servitor(&mut world, OWNER);
-    assert!(
-        crate::game_loop::community_board::apply_scheme(&mut world, CID, OWNER, "s", true).is_err(),
-        "with no summon the Pet button refuses"
-    );
-}
-
 // ---------------------------------------------------------------------------
 // Fear on a summon (Java Fear.canStart's isSummon leg)
 // ---------------------------------------------------------------------------
@@ -612,6 +579,7 @@ fn sharing_skill(id: i32, shared: bool, is_debuff: bool) -> Skill {
                 qualifier: None,
                 two_handed: false,
                 hp_percent: 0,
+                gate: None,
             },
         )],
         ..Default::default()
@@ -811,4 +779,105 @@ fn summon_except_master_scope_reaches_the_servitor_and_not_the_owner() {
         targets_affected(&mut world, OWNER, OWNER, &skill).is_empty(),
         "out of affect_range of the target"
     );
+}
+
+// ---------------------------------------------------------------------------
+// Servitor Share (`ServitorShare`, the owner's `ABILITY_CHANGE` buff)
+// ---------------------------------------------------------------------------
+
+/// Servitor Share 1557/1 shares 50 % of P./M. Atk, 35 % of P./M. Def, 30 %
+/// of the speeds and 10 % of max HP/MP (its description says otherwise).
+#[test]
+fn servitor_share_parses_its_fractions() {
+    let share = dist::skills()
+        .get(1557, 1)
+        .cloned()
+        .expect("Servitor Share");
+    let [SkillEffect::ServitorShare { shares }] = share.effects.as_slice() else {
+        panic!("{:?}", share.effects);
+    };
+    let of = |stat| shares.iter().find(|&&(s, _)| s == stat).map(|&(_, f)| f);
+    assert_eq!(of(Stat::PhysicalAttack), Some(0.5));
+    assert_eq!(of(Stat::MagicalDefence), Some(0.35));
+    assert_eq!(of(Stat::PhysicalAttackSpeed), Some(0.3));
+    assert_eq!(of(Stat::MaxMp), Some(0.1));
+    assert_eq!(shares.len(), 8);
+}
+
+/// While the owner holds Servitor Share its servitor adds half the owner's
+/// P. Atk; the owner's own stats don't move, and the share goes with the buff.
+#[test]
+fn servitor_share_lends_the_owners_stats_to_the_servitor() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
+    let share = dist::skills().get(1557, 1).cloned().unwrap();
+    world.data.skill_data.insert_for_test(share.clone());
+    let p_atk = |world: &World, oid| combat(world, oid).p_atk;
+    let (owner_before, servitor_before) = (p_atk(&world, OWNER), p_atk(&world, servitor));
+
+    effects::apply_continuous_effects(&mut world, OWNER, OWNER, &share, None, false);
+    advance_ticks(&mut world, 2);
+    assert!(has_buff(&world, OWNER, 1557));
+    assert_eq!(p_atk(&world, OWNER), owner_before);
+    let lent = p_atk(&world, servitor) - servitor_before;
+    assert!(
+        (lent - owner_before * 0.5).abs() < 1.0,
+        "lent {lent} of the owner's {owner_before}"
+    );
+
+    // `PlayerStat.onRecalculateStats`: the owner's next recompute carries
+    // the servitor along.
+    let might = Skill {
+        id: 99_200,
+        level: 1,
+        is_continuous: true,
+        abnormal_time: 60,
+        abnormal_level: 1,
+        abnormal_type: "PA_UP".into(),
+        effects: vec![SkillEffect::StatModifier(
+            model::skill::effects::StatModifierEffect {
+                stat: Stat::PhysicalAttack,
+                mode: model::stats::StatModifierType::Diff,
+                amount: 100.0,
+                ..Default::default()
+            },
+        )],
+        ..Default::default()
+    };
+    effects::apply_continuous_effects(&mut world, OWNER, OWNER, &might, None, false);
+    advance_ticks(&mut world, 2);
+    let owner_now = p_atk(&world, OWNER);
+    assert!(owner_now > owner_before);
+    let lent = p_atk(&world, servitor) - servitor_before;
+    assert!(
+        (lent - owner_now * 0.5).abs() < 1.0,
+        "lent {lent} of {owner_now}"
+    );
+
+    effects::handle_buff_expire(&mut world, OWNER, 1557);
+    assert_eq!(p_atk(&world, servitor), servitor_before);
+}
+
+/// Java builds `PartySpelled` for every summon: outside a party it goes to
+/// the owner alone, typed `2` for a servitor.
+#[test]
+fn a_servitor_s_buffs_reach_its_owner_s_party_window() {
+    let (mut world, _db, _l) = servitor_world();
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
+    while rx.try_recv().is_ok() {}
+
+    let skill = servitor_wind_walk(1200);
+    world.data.skill_data.insert_for_test(skill.clone());
+    effects::apply_continuous_effects(&mut world, OWNER, servitor, &skill, None, false);
+
+    let rows: Vec<_> = drain(&mut rx)
+        .into_iter()
+        .filter(|p| p.first() == Some(&0xF4))
+        .collect();
+    assert_eq!(rows.len(), 1, "one PartySpelled to the owner");
+    let int = |at: usize| i32::from_le_bytes(rows[0][at..at + 4].try_into().unwrap());
+    assert_eq!((int(1), int(5), int(9)), (2, servitor, 1));
+    assert_eq!(int(13), 1144, "the buff's skill id");
 }

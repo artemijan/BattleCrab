@@ -85,31 +85,22 @@ struct Cfg {
     death_amount: f64,
     by_id_chance: HashMap<i32, f64>,
     by_id_amount: HashMap<i32, f64>,
-    adena_min_diff: i32,
     adena_max_diff: i32,
-    adena_min_gap_chance: f64,
-    item_min_diff: i32,
     item_max_diff: i32,
-    item_min_gap_chance: f64,
 }
 
-/// This dist's `Rates.ini`, which is what makes the grid meaningful: one
-/// occurrence, and a per-id chance override on adena that puts it **over
-/// 100 %** and therefore outside the occurrence budget entirely.
+/// This dist's `Rates.ini`: two occurrences per list (seven for a raid), the
+/// adena per-id overrides at ×1, and both level-gap cutoffs at 14.
 fn dist_cfg() -> Cfg {
     Cfg {
-        occurrences_normal: 1,
-        occurrences_raid: 1,
+        occurrences_normal: 2,
+        occurrences_raid: 7,
         death_chance: 1.0,
         death_amount: 1.0,
-        by_id_chance: HashMap::from([(57, 50.0), (6360, 50.0)]),
-        by_id_amount: HashMap::from([(57, 30.0), (6360, 15.0)]),
-        adena_min_diff: 8,
-        adena_max_diff: 15,
-        adena_min_gap_chance: 10.0,
-        item_min_diff: 5,
-        item_max_diff: 10,
-        item_min_gap_chance: 10.0,
+        by_id_chance: HashMap::from([(57, 1.0)]),
+        by_id_amount: HashMap::from([(57, 1.0)]),
+        adena_max_diff: 14,
+        item_max_diff: 14,
     }
 }
 
@@ -118,11 +109,6 @@ mod java {
     use crate::data::npc_data::{DropHolder, NpcTemplate};
 
     const ADENA: i32 = 57;
-
-    /// `Util.map`, which the port shares as `formulas::progression::map_range`.
-    fn map(value: f64, in_min: f64, in_max: f64, out_min: f64, out_max: f64) -> f64 {
-        crate::model::formulas::progression::map_range(value, in_min, in_max, out_min, out_max)
-    }
 
     /// The chance chain of `calculateGroupDrop`/`calculateUngroupedDrop`. Herb
     /// and raid arms are folded away: both multipliers are 1 on this dist, and
@@ -178,24 +164,15 @@ mod java {
         out
     }
 
-    fn gaps(t: &NpcTemplate, killer_level: i32, cfg: &Cfg) -> (f64, f64) {
-        let level_difference = f64::from(t.level - killer_level);
-        (
-            map(
-                level_difference,
-                -f64::from(cfg.adena_max_diff),
-                -f64::from(cfg.adena_min_diff),
-                cfg.adena_min_gap_chance,
-                100.0,
-            ),
-            map(
-                level_difference,
-                -f64::from(cfg.item_max_diff),
-                -f64::from(cfg.item_min_diff),
-                cfg.item_min_gap_chance,
-                100.0,
-            ),
-        )
+    /// "prevent to drop item if level of monster lower then level of player
+    /// by [Config]": a cutoff, with no roll of its own.
+    fn level_gap_blocks(t: &NpcTemplate, killer_level: i32, cfg: &Cfg, item_id: i32) -> bool {
+        let max = if item_id == ADENA {
+            cfg.adena_max_diff
+        } else {
+            cfg.item_max_diff
+        };
+        killer_level - t.level > max
     }
 
     /// `calculateGroupDrops`, written the way Java writes it — the counter,
@@ -215,7 +192,7 @@ mod java {
     ///             if ((rateChance == 1) && !randomDrops.isEmpty()) { cachedItem = randomDrops.remove(0); calculatedDrops.remove(cachedItem); }
     ///             dropOccurrenceCounter = 1;
     ///         }
-    ///         if ((Rnd.nextDouble() * 100) > levelGapChance) continue GROUP_DROP;
+    ///         if (levelDifference > (adena ? DROP_ADENA_MAX_LEVEL_LOWEST_DIFFERENCE : DROP_ITEM_MAX_LEVEL_LOWEST_DIFFERENCE)) continue GROUP_DROP;
     ///         final ItemHolder drop = calculateGroupDrop(group, dropItem, victim, killer, groupItemChance);
     ///         if (drop == null) continue GROUP_DROP;
     ///         final Float itemChance = Config.RATE_DROP_CHANCE_BY_ID.get(dropItem.getItemId());
@@ -233,7 +210,6 @@ mod java {
         cfg: &Cfg,
         rolls: &Rolls,
     ) -> Vec<(i32, i64)> {
-        let (adena_gap, item_gap) = gaps(t, killer_level, cfg);
         let mut drop_occurrence_counter = if t.is_raid() {
             cfg.occurrences_raid
         } else {
@@ -269,12 +245,7 @@ mod java {
                         drop_occurrence_counter = 1;
                     }
 
-                    let gap = if drop_item.item_id == ADENA {
-                        adena_gap
-                    } else {
-                        item_gap
-                    };
-                    if rolls.next_f64() * 100.0 > gap {
+                    if level_gap_blocks(t, killer_level, cfg, drop_item.item_id) {
                         continue;
                     }
                     if rolls.next_f64() * 100.0 >= group_item_chance {
@@ -319,7 +290,7 @@ mod java {
     ///         calculatedDrops.remove(cachedItem);
     ///         dropOccurrenceCounter = 1;
     ///     }
-    ///     if ((Rnd.nextDouble() * 100) > levelGapChance) continue;
+    ///     if (levelDifference > (adena ? DROP_ADENA_MAX_LEVEL_LOWEST_DIFFERENCE : DROP_ITEM_MAX_LEVEL_LOWEST_DIFFERENCE)) continue;
     ///     final ItemHolder drop = calculateUngroupedDrop(dropItem, victim, killer);
     ///     if (drop == null) continue;
     ///     final Float itemChance = Config.RATE_DROP_CHANCE_BY_ID.get(dropItem.getItemId());
@@ -339,7 +310,6 @@ mod java {
         cfg: &Cfg,
         rolls: &Rolls,
     ) -> Vec<(i32, i64)> {
-        let (adena_gap, item_gap) = gaps(t, killer_level, cfg);
         let mut drop_occurrence_counter = if t.is_raid() {
             cfg.occurrences_raid
         } else {
@@ -363,12 +333,7 @@ mod java {
                     drop_occurrence_counter = 1;
                 }
 
-                let gap = if drop_item.item_id == ADENA {
-                    adena_gap
-                } else {
-                    item_gap
-                };
-                if rolls.next_f64() * 100.0 > gap {
+                if level_gap_blocks(t, killer_level, cfg, drop_item.item_id) {
                     continue;
                 }
                 let rate_chance = rate_chance(cfg, drop_item.item_id);
@@ -414,9 +379,7 @@ fn templates() -> Vec<(&'static str, NpcTemplate)> {
     let mut out = Vec::new();
 
     // A plain monster's list, in the dist's own shape: three rare items, adena
-    // mid-list, then commons. Adena is the interesting line — its per-id
-    // chance override (×50) puts it past 100 %, so Java never charges it to
-    // the occurrence budget.
+    // mid-list, then commons.
     let mut plain = crate::data::npc_data::default_template(90001);
     plain.level = 20;
     plain.drop_list_death = vec![
@@ -504,12 +467,8 @@ fn drop_test_world() -> (World, i32) {
         r.death_drop_amount_multiplier = cfg.death_amount;
         r.drop_chance_by_id = cfg.by_id_chance.clone();
         r.drop_amount_by_id = cfg.by_id_amount.clone();
-        r.drop_adena_min_level_difference = cfg.adena_min_diff;
-        r.drop_adena_max_level_difference = cfg.adena_max_diff;
-        r.drop_adena_min_level_gap_chance = cfg.adena_min_gap_chance;
-        r.drop_item_min_level_difference = cfg.item_min_diff;
-        r.drop_item_max_level_difference = cfg.item_max_diff;
-        r.drop_item_min_level_gap_chance = cfg.item_min_gap_chance;
+        r.drop_adena_max_level_lowest_difference = cfg.adena_max_diff;
+        r.drop_item_max_level_lowest_difference = cfg.item_max_diff;
     }
     world.cfg.premium.enabled = false;
     let killer = 3001;
@@ -562,17 +521,24 @@ fn drop_lists_match_java_across_the_grid() {
     );
 }
 
-/// The clause the sweep was opened for, on its own: **adena never spends the
-/// occurrence budget**, because its per-id chance override (×50) puts the
-/// line's computed chance past 100 %.
+/// The clause the sweep was opened for, on its own: **a line whose per-id
+/// chance override puts it past 100 % never spends the occurrence budget**.
+/// This dist ships adena at ×1, so the test sets the Salvation-era ×50 / ×30
+/// overrides and a single occurrence itself.
 ///
 /// The port used to test the *raw* line chance (70 % < 100) and charge adena to
-/// the budget, which on this dist — one occurrence — meant that once any item
-/// line ahead of it had paid out, adena was skipped entirely, and when adena
-/// came first it blocked everything after it.
+/// the budget, which with one occurrence meant that once any item line ahead
+/// of it had paid out, adena was skipped entirely, and when adena came first
+/// it blocked everything after it.
 #[test]
-fn adena_does_not_spend_the_occurrence_budget() {
+fn an_over_100_percent_line_does_not_spend_the_occurrence_budget() {
     let (mut world, killer) = drop_test_world();
+    {
+        let r = &mut world.cfg.rates;
+        r.drop_max_occurrences_normal = 1;
+        r.drop_chance_by_id = HashMap::from([(57, 50.0)]);
+        r.drop_amount_by_id = HashMap::from([(57, 30.0)]);
+    }
     world
         .objects
         .get_component_mut::<Player>(&killer)
@@ -585,7 +551,7 @@ fn adena_does_not_spend_the_occurrence_budget() {
         line(57, 13, 30, 70.0),
         line(118, 1, 1, 100.0),
     ];
-    // Every gap and chance roll succeeds; the count rolls land on the minimum.
+    // Every chance roll succeeds; the count rolls land on the minimum.
     world.forced_rolls.borrow_mut().clear();
     world.forced_rolls.borrow_mut().extend([0; 64]);
     let drops = crate::game_loop::death::roll_drops_for_test(&mut world, &t, killer);

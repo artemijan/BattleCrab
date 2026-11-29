@@ -35,8 +35,8 @@ mod tests {
         assert_eq!(build_mask::<3>([0]), [0x80, 0, 0]);
         assert_eq!(build_mask::<3>([7]), [0x01, 0, 0]);
         assert_eq!(build_mask::<3>([8]), [0, 0x80, 0]);
-        // All 23 UserInfo blocks → the byte-verified UserInfo mask.
-        assert_eq!(build_mask::<3>(0..23), [0xFF, 0xFF, 0xFE]);
+        // All 30 UserInfo blocks → the UserInfo mask.
+        assert_eq!(build_mask::<4>(0..30), [0xFF, 0xFF, 0xFF, 0xFC]);
         // All 33 equip slots → slot 32 is the high bit of byte 4.
         assert_eq!(build_mask::<5>(0..33), [0xFF, 0xFF, 0xFF, 0xFF, 0x80]);
     }

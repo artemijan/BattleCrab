@@ -42,14 +42,66 @@ pub fn ex_red_sky(duration: i32) -> Vec<u8> {
 /// `ExShowScreenMessage(String text, int position, int time)` — an on-screen
 /// banner of free text for `time` ms at `position` (`TOP_CENTER = 2`).
 ///
-/// The `MULTILANG_ENABLE` localisation branch is skipped (off by default), so
-/// this is the plain `writeImpl`: the fixed field block then, since
-/// `npcString == -1`, the raw text. `type = 2`, `sysMessageId = -1`, `size`,
+/// This is the plain `writeImpl` (the localisation branch rewrites the packet
+/// as it is sent, see `data::localisation`): the fixed field block then,
+/// since `npcString == -1`, the raw text. `type = 2`, `sysMessageId = -1`, `size`,
 /// `effect`, `fade`, and the three `unk`s are the `(text, time)` constructor's
 /// defaults (all 0/false). For a client-side string see
 /// [`ex_show_screen_message_npc_string`].
 pub fn ex_show_screen_message(text: &str, position: i32, time: i32) -> Vec<u8> {
-    let mut w = screen_message_header(position, time, -1);
+    let mut w = screen_message_header(position, time, -1, false);
+    w.write_string(text);
+    w.into_bytes()
+}
+
+/// `ExShowScreenMessage(SystemMessageId systemMsg, int position, int time)`:
+/// the banner shows a client system message. Type 2 like the free-text form,
+/// with `npcString = -1`, so Java's `writeString(null)` writes an empty
+/// string as the tail.
+pub fn ex_show_screen_message_sm(sm_id: i32, position: i32, time: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_SHOW_SCREEN_MESSAGE);
+    w.write_i32(2); // type
+    w.write_i32(sm_id);
+    w.write_i32(position);
+    w.write_i32(0); // unk1
+    w.write_i32(0); // size
+    w.write_i32(0); // unk2
+    w.write_i32(0); // unk3
+    w.write_i32(0); // effect
+    w.write_i32(time);
+    w.write_i32(0); // fade
+    w.write_i32(-1); // npcString
+    w.write_string("");
+    w.into_bytes()
+}
+
+/// `ExShowScreenMessage(String text, int position, int time, int size,
+/// boolean fade, boolean showEffect)`: the free-text banner as type 1, with
+/// its size and flags.
+pub fn ex_show_screen_message_styled(
+    text: &str,
+    position: i32,
+    time: i32,
+    size: i32,
+    fade: bool,
+    show_effect: bool,
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_SHOW_SCREEN_MESSAGE);
+    w.write_i32(1); // type
+    w.write_i32(-1); // sysMessageId
+    w.write_i32(position);
+    w.write_i32(0); // unk1
+    w.write_i32(size);
+    w.write_i32(0); // unk2
+    w.write_i32(0); // unk3
+    w.write_i32(i32::from(show_effect));
+    w.write_i32(time);
+    w.write_i32(i32::from(fade));
+    w.write_i32(-1); // npcString
     w.write_string(text);
     w.into_bytes()
 }
@@ -57,7 +109,12 @@ pub fn ex_show_screen_message(text: &str, position: i32, time: i32) -> Vec<u8> {
 /// Everything up to and including the `npcString` field — the whole packet but
 /// its tail, which is the only part the two `ExShowScreenMessage` constructors
 /// disagree on. `npc_string_id` of `-1` selects the free-text form.
-fn screen_message_header(position: i32, time: i32, npc_string_id: i32) -> PacketWriter {
+fn screen_message_header(
+    position: i32,
+    time: i32,
+    npc_string_id: i32,
+    effect: bool,
+) -> PacketWriter {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EX);
     w.write_i16(opcodes::EX_SHOW_SCREEN_MESSAGE);
@@ -68,7 +125,7 @@ fn screen_message_header(position: i32, time: i32, npc_string_id: i32) -> Packet
     w.write_i32(0); // size
     w.write_i32(0); // unk2
     w.write_i32(0); // unk3
-    w.write_i32(0); // effect (false)
+    w.write_i32(i32::from(effect));
     w.write_i32(time);
     w.write_i32(0); // fade (false)
     w.write_i32(npc_string_id);
@@ -90,10 +147,35 @@ pub fn ex_show_screen_message_npc_string(
     time: i32,
     params: &[&str],
 ) -> Vec<u8> {
-    let mut w = screen_message_header(position, time, npc_string_id);
+    ex_show_screen_message_npc_string_effect(npc_string_id, position, time, false, params)
+}
+
+/// The `ExShowScreenMessage(npcString, position, time, showEffect, params)`
+/// overload: [`ex_show_screen_message_npc_string`] with the effect flag.
+pub fn ex_show_screen_message_npc_string_effect(
+    npc_string_id: i32,
+    position: i32,
+    time: i32,
+    show_effect: bool,
+    params: &[&str],
+) -> Vec<u8> {
+    let mut w = screen_message_header(position, time, npc_string_id, show_effect);
     for p in params {
         w.write_string(p);
     }
+    w.into_bytes()
+}
+
+/// `PopupEventHud.CATACOMBS`: the Seven Signs dungeons.
+pub const POPUP_EVENT_HUD_CATACOMBS: i32 = 14;
+
+/// `PopupEventHud(id, enabled)`: show or hide an event's HUD button.
+pub fn ex_popup_event_hud(id: i32, enabled: bool) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_POPUP_EVENT_HUD);
+    w.write_i32(id);
+    w.write_u8(u8::from(enabled));
     w.into_bytes()
 }
 
@@ -156,5 +238,6 @@ pub fn magic_skill_use_raw(
     w.write_i32(target.3);
     w.write_i32(0); // actionId used (actionId < 0 → 0)
     w.write_i32(0); // actionId
+    w.write_i32(-1); // no ground location (protocol 306)
     w.into_bytes()
 }

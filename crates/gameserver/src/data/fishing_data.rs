@@ -18,10 +18,11 @@ const FISHING_FILE: &str = "data/Fishing.xml";
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct FishingCatch {
     pub item_id: i32,
-    /// Weight within the bait's table (the `<catch chance>` values sum to 100).
-    pub chance: i32,
-    /// Java `getMultiplier` — scales the XP/SP the catch is worth.
-    pub multiplier: i32,
+    /// Weight within the bait's table (the `<catch chance>` values sum to 100;
+    /// a Java `float`).
+    pub chance: f64,
+    /// Java `getMultiplier` (a `float`) — scales the XP/SP the catch is worth.
+    pub multiplier: f64,
 }
 
 /// A bait/lure (`<bait>`): what it can catch, how long a cast takes, and the
@@ -31,8 +32,8 @@ pub struct FishingBait {
     pub min_player_level: i32,
     pub max_player_level: i32,
     /// Percent chance a cast lands a catch (Java `getChance`, doubled by fish
-    /// soulshots).
-    pub chance: i32,
+    /// soulshots; a Java `double`).
+    pub chance: f64,
     /// Time-to-reel window (ms); `max` defaults to `min` when the XML omits it.
     pub time_min: i32,
     pub time_max: i32,
@@ -44,17 +45,19 @@ pub struct FishingBait {
 }
 
 impl FishingBait {
-    /// Java `FishingBait.getRandom`: pick a catch weighted by its `chance`.
-    /// `roll` is a caller-supplied `0..100` value (so the RNG stays testable).
+    /// Java `FishingBait.getRandom`: walk the table subtracting each chance
+    /// from `roll` (a caller-supplied `Rnd.get(100)`, so the RNG stays
+    /// testable). Kept from Java: a table whose chances sum below 100 yields
+    /// nothing past its end, and the reel-in then only logs a warning.
     pub fn pick_catch(&self, roll: i32) -> Option<&FishingCatch> {
-        let mut acc = 0;
+        let mut random = roll as f64;
         for c in &self.catches {
-            acc += c.chance;
-            if roll < acc {
+            if c.chance > random {
                 return Some(c);
             }
+            random -= c.chance;
         }
-        self.catches.last()
+        None
     }
 }
 
@@ -160,7 +163,7 @@ impl FishingData {
                                     FishingBait {
                                         min_player_level: num("minPlayerLevel").unwrap_or(1),
                                         max_player_level: num("maxPlayerLevel").unwrap_or(i32::MAX),
-                                        chance: num("chance").unwrap_or(0),
+                                        chance: flt("chance").unwrap_or(0.0),
                                         time_min,
                                         time_max: num("timeMax").unwrap_or(time_min),
                                         wait_min,
@@ -179,8 +182,8 @@ impl FishingData {
                             {
                                 bait.catches.push(FishingCatch {
                                     item_id,
-                                    chance: num("chance").unwrap_or(0),
-                                    multiplier: num("multiplier").unwrap_or(1),
+                                    chance: flt("chance").unwrap_or(0.0),
+                                    multiplier: flt("multiplier").unwrap_or(1.0),
                                 });
                             }
                         }
@@ -220,15 +223,15 @@ mod tests {
     fn loads_the_real_dist_file() {
         let root = crate::data::DIST_GAME;
         let data = FishingData::load_from(root);
-        // The starter bait and its catch table.
-        let bait = data.bait(47547).expect("starter bait");
-        assert_eq!(bait.chance, 40);
-        assert_eq!(bait.time_min, 105000);
-        assert_eq!(bait.catches.len(), 4);
-        assert_eq!(bait.pick_catch(0).unwrap().item_id, 47550); // Ugly Fish (0..70)
-        assert_eq!(bait.pick_catch(95).unwrap().item_id, 47552); // Powerful Fish (95..98)
-        // A time-reducing rod.
-        assert_eq!(data.rod(47557).expect("master rod").reduce_fishing_time, 10);
+        // The Normal Bait and its catch table.
+        let bait = data.bait(45495).expect("normal bait");
+        assert_eq!(bait.chance, 64.0);
+        assert_eq!((bait.min_player_level, bait.time_min), (20, 45000));
+        assert_eq!(bait.catches.len(), 3);
+        assert_eq!(bait.pick_catch(0).unwrap().item_id, 45473); // Blue Mackerel (0..65)
+        assert_eq!(bait.pick_catch(99).unwrap().item_id, 45488); // Golden Treasure Chest
+        assert!(data.rod(45492).is_some()); // Normal Fishing Rod - 1-day
+        assert_eq!((data.bait_distance_min, data.bait_distance_max), (90, 250));
         assert!((data.xp_rate_min - 0.033).abs() < 1e-9);
     }
 }

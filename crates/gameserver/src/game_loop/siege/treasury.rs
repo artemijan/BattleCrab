@@ -1,32 +1,47 @@
-//! The castle treasury — port of `Castle.addToTreasury` /
-//! `Castle.addToTreasuryNoTax` / `Castle.getTaxPercent` (Java
-//! `model/siege/Castle`).
+//! The castle treasuries: `Castle.addToTreasuryNoTax`, `addToTreasuryTemp`,
+//! `getTaxPercent`, and Essence's `Npc.getCastleTaxRate` /
+//! `handleTaxPayment`.
 //!
-//! The treasury (`castle.treasury`) is the castle owner's vault. Money reaches
-//! it three ways, all of them routed through this module:
+//! - **Tax.** Essence taxes every merchant and multisell alike: the buy
+//!   rate is Giran's plus Goddard's percent, wherever the NPC stands, and
+//!   the payment goes to those two castles' temporary treasuries
+//!   (`castle.dynamicTreasury`), each at its own percent. `TreasureManager`
+//!   moves the temporary treasuries into the treasuries every Monday (see
+//!   [`crate::game_loop::siege::treasure`]); the castle war mercenaries are
+//!   paid from them.
+//! - **Percent.** A light or dark castle uses `Feature.ini`'s side percent; a
+//!   neutral one the owner's choice at the chamberlain (`TAX_RATE_<id>`, at
+//!   most 10, default 0). `BuyTaxForNeutralSide`/`SellTaxForNeutralSide` are
+//!   read by Java and never used.
+//! - **Treasury.** Manor seed sales and the chamberlain's deposits and
+//!   withdrawals ([`add_to_treasury_no_tax`]). Java persists on every change
+//!   with a single-row `UPDATE`; so does the port.
 //!
-//! - **tax** on purchases made inside the castle's `TaxZone`
-//!   ([`add_to_treasury`], which pays the liege castle its cut first),
-//! - **manor** seed sales at the Manor Manager ([`add_to_treasury_no_tax`]),
-//! - the owner's **chamberlain deposits** (also no-tax).
-//!
-//! It drains through chamberlain withdrawals and (once the manor settlement
-//! lands) the period's manor cost. Java persists on *every* change with a
-//! single-row `UPDATE castle SET treasury = ?`, before which nothing is
-//! cached — the port does the same through [`DbCommand::UpdateCastleTreasury`],
-//! so a crash can lose at most the in-flight command.
+//! The tax zone survives only for the manor seeds ([`npc_tax_castle`]).
+//! Java's `addToTreasury` (the liege cascade) has no caller in Essence.
 //!
 //! **An unowned castle has no treasury**: Java's `_ownerId <= 0` guard makes
-//! every add a no-op returning `false`, so seed money spent at a castle nobody
-//! holds simply vanishes (and the tax cascade skips a liege with no owner).
+//! every add a no-op returning `false`.
 
 use crate::db::DbCommand;
 use crate::game_loop::character::inventory;
 pub(crate) use crate::model::castle::{CastleSide, TaxType};
 use crate::world::World;
 
-/// Java `Castle.getTaxPercent(type)` — the percent for the castle's current
-/// side, off `Feature.ini`. An unknown castle taxes nothing.
+/// Giran and Goddard: Essence's two taxing castles.
+const GIRAN: i32 = 3;
+const GODDARD: i32 = 7;
+
+/// `Clan.TAX_RATE_VAR`: a neutral castle's percent, as a global variable.
+pub(crate) fn tax_rate_var(castle_id: i32) -> String {
+    format!("TAX_RATE_{castle_id}")
+}
+
+/// `Clan.MAX_TAX_RATE`.
+pub(crate) const MAX_TAX_RATE: i32 = 10;
+
+/// Java `Castle.getTaxPercent(type)`: the side's `Feature.ini` percent, else
+/// the owner's `TAX_RATE_<id>`. An unknown castle taxes nothing.
 pub(crate) fn tax_percent(world: &World, castle_id: i32, tax_type: TaxType) -> i32 {
     let Some(castle) = world.castle(castle_id) else {
         return 0;
@@ -37,23 +52,24 @@ pub(crate) fn tax_percent(world: &World, castle_id: i32, tax_type: TaxType) -> i
         (CastleSide::Light, TaxType::Sell) => f.castle_sell_tax_light,
         (CastleSide::Dark, TaxType::Buy) => f.castle_buy_tax_dark,
         (CastleSide::Dark, TaxType::Sell) => f.castle_sell_tax_dark,
-        (CastleSide::Neutral, TaxType::Buy) => f.castle_buy_tax_neutral,
-        (CastleSide::Neutral, TaxType::Sell) => f.castle_sell_tax_neutral,
+        (CastleSide::Neutral, _) => {
+            crate::game_loop::upkeep::global_vars::get_i64(world, &tax_rate_var(castle_id), 0)
+                as i32
+        }
     }
 }
 
-/// Java `Castle.getTaxRate(type)` — [`tax_percent`] as a fraction. The buy rate
-/// is what a merchant standing in the castle's tax zone adds to its prices.
+/// Java `Castle.getTaxRate(type)` — [`tax_percent`] as a fraction.
 pub(crate) fn tax_rate(world: &World, castle_id: i32, tax_type: TaxType) -> f64 {
     f64::from(tax_percent(world, castle_id, tax_type)) / 100.0
 }
 
 /// Java `Npc.getTaxCastle()` — the castle whose `TaxZone` this NPC stands in,
-/// or `None` when it stands in none (most of the map). Java latches the zone
-/// onto the NPC when it spawns/enters (`setTaxZone`) and never recomputes it;
-/// NPCs don't wander between tax zones, so resolving it by geometry at sale
-/// time gives the same answer. An NPC inside an instance has no tax castle in
-/// Java (`setTaxZone` ignores the zone) — the same gate applies here.
+/// or `None` when it stands in none. Essence reads it only for the manor
+/// seeds. Java latches the zone onto the NPC when it spawns/enters
+/// (`setTaxZone`) and never recomputes it; NPCs don't wander between tax
+/// zones, so resolving it by geometry gives the same answer. An NPC inside an
+/// instance has no tax castle in Java (`setTaxZone` ignores the zone).
 pub(crate) fn npc_tax_castle(world: &World, npc_oid: i32) -> Option<i32> {
     if crate::game_loop::helpers::instance_of(world, npc_oid) != 0 {
         return None;
@@ -68,21 +84,26 @@ pub(crate) fn npc_tax_castle(world: &World, npc_oid: i32) -> Option<i32> {
         .filter(|&id| id > 0)
 }
 
-/// Java `Npc.getCastleTaxRate(TaxType.BUY)` — the buy-tax fraction a merchant
-/// adds to its prices, or 0 when it stands outside every tax zone.
-pub(crate) fn npc_tax_rate(world: &World, npc_oid: i32) -> f64 {
-    npc_tax_castle(world, npc_oid).map_or(0.0, |id| tax_rate(world, id, TaxType::Buy))
+/// Java `Npc.getCastleTaxRate(type)`: Giran's plus Goddard's percent, for
+/// every NPC.
+pub(crate) fn castle_tax_rate(world: &World, tax_type: TaxType) -> f64 {
+    f64::from(tax_percent(world, GIRAN, tax_type) + tax_percent(world, GODDARD, tax_type)) / 100.0
 }
 
-/// Java `Npc.handleTaxPayment(amount)` — pay this NPC's castle its tax, through
-/// the liege cascade. A non-positive amount, an NPC outside every tax zone, or
-/// an unowned castle all make it a no-op.
-pub(crate) fn handle_tax_payment(world: &mut World, npc_oid: i32, amount: i64) {
-    if amount <= 0 {
-        return;
-    }
-    if let Some(castle_id) = npc_tax_castle(world, npc_oid) {
-        add_to_treasury(world, castle_id, amount);
+/// Java `Npc.handleTaxPayment(amount)`: Giran and Goddard each take their buy
+/// percent of `amount` into the temporary treasury; a castle at 0% leaves the
+/// other to take its share alone. Java's callers pass a buy's taxed total, and
+/// a multisell's tax, which is taxed again here.
+pub(crate) fn handle_tax_payment(world: &mut World, amount: i64) {
+    let giran_tax = tax_rate(world, GIRAN, TaxType::Buy);
+    let goddard_tax = tax_rate(world, GODDARD, TaxType::Buy);
+    if giran_tax == 0.0 {
+        add_to_treasury_temp(world, GODDARD, (amount as f64 * goddard_tax) as i64);
+    } else if goddard_tax == 0.0 {
+        add_to_treasury_temp(world, GIRAN, (amount as f64 * giran_tax) as i64);
+    } else {
+        add_to_treasury_temp(world, GODDARD, (amount as f64 * goddard_tax) as i64);
+        add_to_treasury_temp(world, GIRAN, (amount as f64 * giran_tax) as i64);
     }
 }
 
@@ -95,30 +116,32 @@ pub(crate) fn treasury(world: &World, castle_id: i32) -> i64 {
         .map_or(0, |c| c.treasury)
 }
 
-/// Java `Castle.addToTreasury(amount)` — credit tax income, paying the castle's
-/// **liege** its own buy-tax cut off the top first.
-///
-/// The liege map is Java's `switch (getName().toLowerCase())`, verbatim: the two
-/// north-eastern castles feed Rune, the five original ones feed Aden, and Aden /
-/// Rune themselves (and Schuttgart's own liege chain) keep everything. Note the
-/// asymmetry Java has and the port keeps: the cut is **subtracted from the
-/// payer regardless** of whether the liege is owned — an unowned Aden makes that
-/// tax evaporate rather than staying with the vassal.
-pub(crate) fn add_to_treasury(world: &mut World, castle_id: i32, amount: i64) {
-    // Java's first check: an unowned castle takes nothing (and pays no liege).
+/// Java `Castle.addToTreasuryTemp(amount)`: as [`add_to_treasury_no_tax`],
+/// on the temporary treasury.
+pub(crate) fn add_to_treasury_temp(world: &mut World, castle_id: i32, amount: i64) -> bool {
     if !is_owned(world, castle_id) {
-        return;
+        return false;
     }
-    let mut amount = amount;
-    if let Some(liege_id) = liege_castle_id(world, castle_id) {
-        // Java uses the *liege's* BUY rate, whatever the payer's side is.
-        let liege_tax = (amount as f64 * tax_rate(world, liege_id, TaxType::Buy)) as i64;
-        if is_owned(world, liege_id) {
-            add_to_treasury(world, liege_id, liege_tax);
+    let max_adena = world.cfg.character.max_adena;
+    let Some(castle) = world.castle_mut(castle_id) else {
+        return false;
+    };
+    if amount < 0 {
+        let debit = -amount;
+        if castle.temp_treasury < debit {
+            return false;
         }
-        amount -= liege_tax;
+        castle.temp_treasury -= debit;
+    } else if castle.temp_treasury.saturating_add(amount) > max_adena {
+        castle.temp_treasury = max_adena;
+    } else {
+        castle.temp_treasury += amount;
     }
-    add_to_treasury_no_tax(world, castle_id, amount);
+    let amount = castle.temp_treasury;
+    let _ = world
+        .db
+        .send(DbCommand::UpdateCastleDynamicTreasury { castle_id, amount });
+    true
 }
 
 /// Java `Castle.addToTreasuryNoTax(amount)`. Returns `false` (changing nothing)
@@ -155,28 +178,6 @@ pub(crate) fn add_to_treasury_no_tax(world: &mut World, castle_id: i32, amount: 
 /// Java `_ownerId > 0` — a clan holds this castle.
 fn is_owned(world: &World, castle_id: i32) -> bool {
     crate::game_loop::siege::owner_clan_id_opt(world, castle_id).is_some()
-}
-
-/// The castle whose buy tax is skimmed off this castle's tax income, from
-/// Java's name `switch` in `addToTreasury`. Names are matched case-insensitively
-/// against the `castle` table, exactly as Java does.
-fn liege_castle_id(world: &World, castle_id: i32) -> Option<i32> {
-    let name = world
-        .castles
-        .iter()
-        .find(|c| c.id == castle_id)?
-        .name
-        .to_lowercase();
-    let liege = match name.as_str() {
-        "schuttgart" | "goddard" => "rune",
-        "dion" | "giran" | "gludio" | "innadril" | "oren" => "aden",
-        _ => return None,
-    };
-    world
-        .castles
-        .iter()
-        .find(|c| c.name.eq_ignore_ascii_case(liege))
-        .map(|c| c.id)
 }
 
 /// Java `CastleManager._castleCirclets` — castle id → its circlet item id.

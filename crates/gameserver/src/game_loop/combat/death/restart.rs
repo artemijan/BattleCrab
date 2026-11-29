@@ -14,10 +14,20 @@ use crate::network::client_packets as cp;
 use crate::network::server_packets;
 use crate::world::World;
 
-/// Port of `clientpackets/RequestRestartPoint`: pick the respawn point for the
-/// requested restart type — the siege "to castle"/"to siege HQ" cases when the
-/// dead player is a participant, else the map-region town respawn — and start
-/// the teleport; the revive itself lands on `Appearing`.
+/// Port of `clientpackets/RequestRestartPoint`: `portPlayer` picks the point
+/// for the requested restart type through `getTeleToLocation`, and the
+/// teleport (with the random offset) starts; the revive lands on
+/// `Appearing`.
+///
+/// Kept from Java: a jailed player always goes to jail (27). A type that
+/// isn't the player's to use (no clan hall, no castle, no standing flag, a
+/// castle restart in a siege the clan isn't in, any fortress) does nothing.
+/// Types 6 and 7 do nothing. Not ported: type 5's GM and feather revive,
+/// which falls to the default arm here.
+///
+/// An attacker of a siege running where the player lies waits Siege.ini's
+/// `AttackerRespawn` (Java's `DeathTask`). Kept from Java: the delayed
+/// `portPlayer` doesn't check again that the player is still dead.
 pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::combat::RequestRestartPoint::read(body) else {
         return;
@@ -25,88 +35,298 @@ pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, bo
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
-    let (px, py, pz, dead) = {
-        let Some(pos) = world.objects.get_component::<Position>(&object_id) else {
-            return;
-        };
-        let Some(vitals) = world.objects.get_component::<Vitals>(&object_id) else {
-            return;
-        };
-        (pos.x, pos.y, pos.z, vitals.dead)
-    };
-    if !dead {
+    if !world
+        .objects
+        .get_component::<Vitals>(&object_id)
+        .is_some_and(|v| v.dead)
+    {
         return;
     }
-    let race = helpers::player_race_or_human(world, object_id);
-    let pick = if world.cfg.character.random_respawn_in_town {
-        world.roll(64) as usize
-    } else {
-        0
-    };
-    // Java `RequestRestartPoint.portPlayer` case 1 ("to clanhall"): respawn at
-    // the clan's hall, and give back the EXP_RESTORE function's share of the
-    // exp the death cost before the teleport.
-    let clanhall_spawn = clanhall_restart_location(world, object_id, pkt.point_type);
-    if clanhall_spawn.is_some() {
-        restore_clanhall_exp(world, object_id);
+    let attacker_here = world
+        .objects
+        .get_component::<Position>(&object_id)
+        .and_then(|p| world.data.zone_data.siege_castle_at(p.x, p.y, p.z))
+        .filter(|id| world.sieges.get(id).is_some_and(|s| s.in_progress))
+        .zip(clan_of(world, object_id))
+        .is_some_and(|(castle_id, clan_id)| {
+            crate::game_loop::space::map_region::siege_role(world, castle_id, clan_id).1
+        });
+    let delay = world.cfg.siege.attacker_respawn_delay;
+    if attacker_here && delay > 0 {
+        crate::game_loop::time::schedule_in_ms(
+            world,
+            i64::from(delay),
+            crate::scheduler::ScheduledTask::AttackerRespawn {
+                object_id,
+                point_type: pkt.point_type,
+                res_item_id: pkt.res_item_id,
+            },
+        );
+        helpers::send_message(
+            world,
+            client_id,
+            &format!("You will be re-spawned in {} seconds", delay / 1000),
+        );
+        return;
     }
-    // The siege restart cases (Java `RequestRestartPoint.portPlayer`); everything
-    // else, and a non-participant, falls through to the map-region town respawn.
-    let siege_spawn = siege_restart_location(world, object_id, pkt.point_type, pick);
-    // Java case 2 ("to castle"): the castle's EXP-restore function gives back
-    // its share of the death penalty, exactly like the clan hall's.
-    if pkt.point_type == 2 && siege_spawn.is_some() {
-        restore_castle_exp(world, object_id);
+    port_player(world, client_id, object_id, pkt.point_type, pkt.res_item_id);
+}
+
+/// Java's `DeathTask` firing: the attacker's delayed `portPlayer`.
+pub(crate) fn on_attacker_respawn(
+    world: &mut World,
+    object_id: i32,
+    point_type: i32,
+    res_item_id: i32,
+) {
+    if let Some(client_id) = world.clients.client_of_player(object_id) {
+        port_player(world, client_id, object_id, point_type, res_item_id);
     }
-    let Some((x, y, z)) = clanhall_spawn
-        .or(siege_spawn)
-        .or_else(|| world.data.map_region.town_respawn(px, py, pz, race, pick))
-    else {
+}
+
+/// Java `RequestRestartPoint.portPlayer`.
+fn port_player(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    point_type: i32,
+    res_item_id: i32,
+) {
+    use crate::game_loop::space::map_region::{TeleportWhereType as Where, tele_to_location};
+    use crate::game_loop::space::timed_hunting::current_zone;
+    let Some(player) = world.objects.get_component::<Player>(&object_id) else {
         return;
     };
+    let jailed = player.jailed;
+    let clan = clan_of(world, object_id);
+    let mut point_type = if jailed { 27 } else { point_type };
+    // The paid resurrection's location, carried into case 25.
+    let mut preset = None;
+    // Case 9 has no `break` of its own: with the resurrection by payment on,
+    // the free one and a paid one go to town; an empty price list falls on
+    // into case 25, as case 9 does with the payment off.
+    if point_type == 9 {
+        if world.cfg.resurrect_by_payment.enabled {
+            let town = tele_to_location(world, object_id, Where::Town);
+            match super::payment::restart_by_payment(world, client_id, object_id, res_item_id, town)
+            {
+                super::payment::PaidRestart::Stop => return,
+                super::payment::PaidRestart::Town(town) => {
+                    if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
+                        p.pending_revive = true;
+                    }
+                    teleport_player_scattered(world, object_id, town.0, town.1, town.2);
+                    return;
+                }
+                super::payment::PaidRestart::FallThrough(loc) => preset = loc,
+            }
+        }
+        point_type = 25;
+    }
+    let castle_here = world
+        .objects
+        .get_component::<Position>(&object_id)
+        .and_then(|p| world.data.zone_data.siege_castle_at(p.x, p.y, p.z))
+        .filter(|id| world.sieges.get(id).is_some_and(|s| s.in_progress));
+    let loc = match point_type {
+        1 => {
+            let has_hall = clan.is_some_and(|c| world.clan_halls.values().any(|h| h.owner_id == c));
+            if !has_hall {
+                tracing::warn!("RestartPoint: object {object_id} to clanhall without one.");
+                return;
+            }
+            let loc = tele_to_location(world, object_id, Where::ClanHall);
+            restore_clanhall_exp(world, object_id);
+            loc
+        }
+        2 => {
+            let loc = match castle_here {
+                Some(castle_id) => {
+                    let (defender, attacker) = clan.map_or((false, false), |c| {
+                        crate::game_loop::space::map_region::siege_role(world, castle_id, c)
+                    });
+                    if defender {
+                        tele_to_location(world, object_id, Where::Castle)
+                    } else if attacker {
+                        tele_to_location(world, object_id, Where::Town)
+                    } else {
+                        tracing::warn!("RestartPoint: object {object_id} to castle without one.");
+                        return;
+                    }
+                }
+                None => {
+                    let owns = clan
+                        .and_then(|c| world.clans.get(&c))
+                        .is_some_and(|c| c.castle_id > 0);
+                    if !owns {
+                        return;
+                    }
+                    tele_to_location(world, object_id, Where::Castle)
+                }
+            };
+            restore_castle_exp(world, object_id);
+            loc
+        }
+        3 => {
+            // An owner's request reaches `getTeleToLocation(FORTRESS)`, which
+            // throws on the Orc Fortress's missing residence zone: no move
+            // either way.
+            tracing::warn!("RestartPoint: object {object_id} to fortress without one.");
+            return;
+        }
+        4 => {
+            let flag = match castle_here {
+                Some(castle_id) => clan.and_then(|c| {
+                    let siege = world.sieges.get(&castle_id)?;
+                    let attacker = siege.clans.iter().any(|sc| {
+                        sc.clan_id == c && sc.kind == crate::model::siege::SiegeClanType::Attacker
+                    });
+                    attacker.then(|| siege.flag_of(c)).flatten()
+                }),
+                None => clan.and_then(|c| {
+                    crate::game_loop::siege::orc_fortress::flag_here(world, object_id, c)
+                }),
+            };
+            if flag.is_none() {
+                tracing::warn!("RestartPoint: object {object_id} to siege HQ without one.");
+                return;
+            }
+            tele_to_location(world, object_id, Where::SiegeFlag)
+        }
+        // The feather: a GM revives for free; anyone else spends a Feather of
+        // Eternal Blessing (10649) and gets Feather of Blessing (7008); with
+        // none, they stay where they fell.
+        5 => {
+            let gm = helpers::is_gm(world, object_id);
+            if !gm && !has_self_resurrection_item(world, object_id) {
+                return;
+            }
+            if gm {
+                super::resurrect::do_revive(world, object_id);
+                super::resurrect::restore_exp(world, object_id, 100.0);
+                return;
+            }
+            if crate::game_loop::character::inventory::destroy_item_by_item_id(
+                world, client_id, object_id, 10649, 1, false,
+            ) {
+                super::resurrect::do_revive(world, object_id);
+                super::resurrect::restore_exp(world, object_id, 100.0);
+                if let Some(skill) = crate::game_loop::skills::skill_by_id(world, 7008, 1) {
+                    crate::game_loop::skills::effects::apply_skill_effects(
+                        world, object_id, object_id, &skill,
+                    );
+                }
+                return;
+            }
+            let pos = world.objects.get_component::<Position>(&object_id).copied();
+            pos.map(|p| (p.x, p.y, p.z))
+        }
+        6 | 7 => None,
+        // In a timed zone its exit replaces the carried location, even with
+        // none to give.
+        25 => match current_zone(world, object_id) {
+            Some(zone) => zone.exit_location,
+            None => preset,
+        }
+        .or_else(|| tele_to_location(world, object_id, Where::Town)),
+        27 => {
+            if !jailed {
+                return;
+            }
+            Some((-114356, -249645, -2984))
+        }
+        _ => match current_zone(world, object_id) {
+            Some(zone) => Some(zone.enter_location),
+            None => tele_to_location(world, object_id, Where::Town),
+        },
+    };
+    if let Some(loc) = loc {
+        port_to(world, object_id, loc);
+    }
+}
+
+/// `setIsPendingRevive(true)` and `teleToLocation(loc, true, instance)`.
+fn port_to(world: &mut World, object_id: i32, loc: (i32, i32, i32)) {
     if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
         p.pending_revive = true;
     }
-    teleport_player(world, object_id, x, y, z);
+    teleport_player_scattered(world, object_id, loc.0, loc.1, loc.2);
 }
 
-/// Java `RequestRestartPoint.portPlayer` case 1 ("to clanhall"): a player whose
-/// clan owns a hall respawns at the hall's owner-restart point
-/// (`MapRegionManager.getTeleToLocation(CLANHALL)`, which is the hall's
-/// `ownerRestartPoint`). `None` for any other restart type, a clanless player,
+/// `getAccessLevel().allowFixedRes() || getInventory().haveItemForSelfResurrection()`.
+fn has_self_resurrection(world: &World, player_oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .is_some_and(|p| p.access_level_def(&world.data).allow_fixed_res)
+        || has_self_resurrection_item(world, player_oid)
+}
+
+/// `ItemContainer.haveItemForSelfResurrection`.
+fn has_self_resurrection_item(world: &World, player_oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&player_oid)
+        .is_some_and(|inv| {
+            inv.items().iter().any(|i| {
+                world
+                    .data
+                    .item_data
+                    .get(i.item_id)
+                    .is_some_and(|t| t.allow_self_resurrection)
+            })
+        })
+}
+
 /// Java `Die`'s constructor: which restart buttons this corpse is offered.
 ///
 /// **The client only sends a `RequestRestartPoint` for a button it was told
-/// exists**, so these flags are what makes `clanhall_restart_location` and
-/// `siege_restart_location` reachable at all — both were fully implemented and
-/// entirely unreachable, because every flag here was a hard-coded 0.
+/// exists**, so these flags are what make the clan hall, castle and siege HQ
+/// restarts reachable at all.
 ///
-/// `to_village` is `canRevive() && !isPendingRevive()`; a revive already
-/// proposed hides the button so the player answers the dialog instead.
+/// Essence always offers the village, so it is not an option here.
 pub(crate) fn die_options(world: &World, player_oid: i32) -> server_packets::DieOptions {
     use crate::model::siege::SiegeClanType;
     let mut opts = server_packets::DieOptions {
-        to_village: world
-            .objects
-            .get_component::<Player>(&player_oid)
-            .is_some_and(|p| p.revive_request.is_none()),
+        payment: super::payment::die_payment(world, player_oid),
+        feather: has_self_resurrection(world, player_oid),
         ..Default::default()
     };
+    // In a timed hunting zone the only button is "to restart place".
+    if crate::game_loop::space::timed_hunting::in_timed_hunting_zone(world, player_oid) {
+        opts.timed_hunting = true;
+        return opts;
+    }
     let Some(clan_id) = clan_of(world, player_oid) else {
         return opts;
     };
     opts.to_clan_hall = world.clan_halls.values().any(|h| h.owner_id == clan_id);
     opts.to_castle = world.clans.get(&clan_id).is_some_and(|c| c.castle_id > 0);
+    opts.to_fortress = crate::game_loop::siege::orc_fortress::fort_id_of_clan(world, clan_id) > 0;
 
-    // The siege half needs the corpse to be standing on a battlefield.
-    let Some(castle_id) = world
+    // The siege half needs the corpse to be standing on a battlefield: a
+    // castle's under way, else the fortress's.
+    let castle = world
         .objects
         .get_component::<Position>(&player_oid)
         .and_then(|p| world.data.zone_data.siege_castle_at(p.x, p.y, p.z))
-    else {
-        return opts;
-    };
-    let Some(siege) = world.sieges.get(&castle_id).filter(|s| s.in_progress) else {
+        .and_then(|id| {
+            world
+                .sieges
+                .get(&id)
+                .filter(|s| s.in_progress)
+                .map(|s| (id, s))
+        });
+    let Some((castle_id, siege)) = castle else {
+        if crate::game_loop::siege::orc_fortress::in_active_zone_of(world, player_oid)
+            && let Some(fort) = world.orc_fortress.as_ref()
+        {
+            let attacker = fort.attackers.contains(&clan_id);
+            // `isInFortDefense = (siegeClan == null) && checkIsDefender(clan)`.
+            let in_fort_defence = !attacker && fort.owner_clan_id == clan_id;
+            opts.to_fortress |= in_fort_defence;
+            opts.to_outpost = attacker && fort.flags.iter().any(|&(c, _)| c == clan_id);
+        }
         return opts;
     };
     let role = siege
@@ -130,23 +350,6 @@ pub(crate) fn die_options(world: &World, player_oid: i32) -> server_packets::Die
         && !is_castle_defence
         && siege.flag_of(clan_id).is_some();
     opts
-}
-
-/// or a clan that owns no hall.
-fn clanhall_restart_location(
-    world: &World,
-    player_oid: i32,
-    point_type: i32,
-) -> Option<(i32, i32, i32)> {
-    if point_type != 1 {
-        return None;
-    }
-    let clan_id = clan_of(world, player_oid)?;
-    world
-        .clan_halls
-        .values()
-        .find(|h| h.owner_id == clan_id)
-        .map(|h| h.owner_restart)
 }
 
 /// Java `Player.restoreExp`: when respawning at the clan hall, the hall's
@@ -182,7 +385,7 @@ fn restore_clanhall_exp(world: &mut World, player_oid: i32) {
 ///
 /// Shared by the clan-hall `EXP_RESTORE` function and the castle
 /// `FUNC_RESTORE_EXP` one, which differ only in where the percent comes from.
-fn restore_lost_exp(world: &mut World, player_oid: i32, percent: f64) {
+pub(super) fn restore_lost_exp(world: &mut World, player_oid: i32, percent: f64) {
     let restored = {
         let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
             return;
@@ -227,69 +430,6 @@ fn restore_castle_exp(world: &mut World, player_oid: i32) {
     restore_lost_exp(world, player_oid, percent);
 }
 
-/// The siege restart-point cases of Java `RequestRestartPoint.portPlayer` /
-/// `MapRegionManager.getTeleToLocation` we can honor at a castle under an active
-/// siege:
-/// - **to castle** (type 2): a *defender* (the owner or a registered defender
-///   clan) respawns inside the castle at the residence `getSpawnLoc`.
-/// - **to siege HQ** (type 4): an *attacker* respawns at their planted HQ flag
-///   (`getFlag`), if one still stands.
-///
-/// `None` (→ the caller's town respawn) for every other type/role. Note the
-/// castle respawn is *not* gated on the control-tower count: in Interlude
-/// Classic that count has no respawn/resurrection outcome at all (it only picks
-/// a rejection message for a normal res skill during a siege — see
-/// `Siege.control_tower_count`). The attacker respawn delay
-/// (`getAttackerRespawnDelay`) is **0** on this dist
-/// (`Siege.ini: AttackerRespawn = 0`), so there is no delay to apply.
-fn siege_restart_location(
-    world: &World,
-    player_oid: i32,
-    point_type: i32,
-    pick: usize,
-) -> Option<(i32, i32, i32)> {
-    use crate::model::siege::SiegeClanType;
-    let clan_id = world.objects.get_component::<Player>(&player_oid)?.clan_id;
-    if clan_id == 0 {
-        return None;
-    }
-    let pos = world.objects.get_component::<Position>(&player_oid)?;
-    let castle_id = world.data.zone_data.siege_castle_at(pos.x, pos.y, pos.z)?;
-    let siege = world.sieges.get(&castle_id)?;
-    if !siege.in_progress {
-        return None;
-    }
-    let role = siege
-        .clans
-        .iter()
-        .find(|c| c.clan_id == clan_id)
-        .map(|c| c.kind);
-    // `checkIsDefender` covers the castle owner even if it holds no `siege_clans`
-    // row, so fold in castle ownership.
-    let is_defender = world
-        .clans
-        .get(&clan_id)
-        .is_some_and(|c| c.castle_id == castle_id)
-        || matches!(role, Some(SiegeClanType::Owner | SiegeClanType::Defender));
-    match point_type {
-        2 if is_defender => {
-            // `getSpawnLoc()` / `getChaoticSpawnLoc()`: a defender with
-            // negative reputation restarts at the castle's chaotic points.
-            let pts = world.data.castle_restart_points.get(&castle_id)?;
-            let chaotic = world
-                .objects
-                .get_component::<Player>(&player_oid)
-                .is_some_and(|p| p.reputation < 0);
-            pts.pick(chaotic, pick)
-        }
-        4 if role == Some(SiegeClanType::Attacker) => {
-            let flag_oid = siege.flag_of(clan_id)?;
-            position::pos_of(world, flag_oid)
-        }
-        _ => None,
-    }
-}
-
 /// Java's `Creature.teleToLocation(ILocational)` overload — send `subject` to
 /// wherever `anchor` currently stands.
 ///
@@ -311,28 +451,15 @@ pub(crate) fn teleport_to_object(world: &mut World, subject: i32, anchor: i32) -
     true
 }
 
-/// `MapRegionManager.getTeleToLocation(player, TeleportWhereType.TOWN)` plus the
-/// teleport — the whole "send them back to town" step: the respawn of the region
-/// they stand in, for their own race, `pick` choosing among that region's points
-/// (the caller rolls it; see [`MapRegion::town_respawn`]).
-///
-/// A no-op when the player has no position or the region has no respawn entry,
-/// which is the same "leave them put" the open-coded sites all spelled out.
-///
-/// [`MapRegion::town_respawn`]: crate::data::map_region::MapRegion::town_respawn
-pub(crate) fn teleport_to_town(world: &mut World, player_oid: i32, pick: usize) {
-    let Some(pos) = maybe_position(world, player_oid) else {
+/// `Creature.teleToLocation(TeleportWhereType.TOWN)`: `getTeleToLocation`
+/// and a teleport with the random offset. A no-op when there is nowhere to
+/// go (no position, or a region without points), where Java would throw.
+pub(crate) fn teleport_to_town(world: &mut World, player_oid: i32) {
+    use crate::game_loop::space::map_region::{TeleportWhereType, tele_to_location};
+    let Some((x, y, z)) = tele_to_location(world, player_oid, TeleportWhereType::Town) else {
         return;
     };
-    let race = helpers::player_race_or_human(world, player_oid);
-    let Some((x, y, z)) = world
-        .data
-        .map_region
-        .town_respawn(pos.x, pos.y, pos.z, race, pick)
-    else {
-        return;
-    };
-    teleport_player(world, player_oid, x, y, z);
+    teleport_player_scattered(world, player_oid, x, y, z);
 }
 
 /// `Creature.teleToLocation`: stop moving, vanish from the old neighborhood
@@ -363,6 +490,10 @@ pub(crate) fn teleport_player(world: &mut World, player_oid: i32, x: i32, y: i32
     if world.objects.get_component::<Player>(&player_oid).is_none() {
         return;
     }
+    // `Player.teleToLocation`: off any vehicle first (`setVehicle(null)`).
+    world
+        .objects
+        .remove_component::<crate::model::boat::InVehicle>(&player_oid);
     // Java grounds the z on the geodata (`GeoEngine.getHeight`, non-flying)
     // and then lifts it "a bit" (`z += 5`).
     let z = world.geo.get_height(x, y, z) + 5;
@@ -378,6 +509,7 @@ pub(crate) fn teleport_player(world: &mut World, player_oid: i32, x: i32, y: i32
     // Escape, Recall) would otherwise leave the FX playing at the destination
     // for the client's own skill duration.
     helpers::send_to_player(world, player_oid, server_packets::action_failed());
+    helpers::send_to_player(world, player_oid, server_packets::action_failed_for(1));
     crate::game_loop::skills::cast::abort_cast_when_untargeted(world, player_oid);
     crate::game_loop::combat::target::drop_target_notify(world, player_oid);
     let Some(heading) = world
@@ -404,7 +536,7 @@ pub(crate) fn teleport_player(world: &mut World, player_oid: i32, x: i32, y: i32
     // Through `World`, not the component directly, so `player_regions` moves
     // with the cell (an untracked teleport would leave the player receiving
     // broadcasts for the region they left).
-    world.set_player_region(player_oid, crate::world::region_of(x, y));
+    world.set_player_region(player_oid, crate::world::region_of(x, y, z));
     // "Send teleport finished packet to player" (Java, right after `setXYZ`):
     // the client sits on the black loading screen until this arrives, then
     // loads the destination and answers with `Appearing`.
@@ -458,10 +590,18 @@ pub(crate) fn handle_appearing(world: &mut World, client_id: u32) {
 /// shop, and every other player's visibility scan reads that index — which is
 /// why offline traders are indexed there in the first place.
 fn on_teleported(world: &mut World, client_id: Option<u32>, object_id: i32) {
+    // `Player.onTeleported`: "Stop auto peel."
+    crate::game_loop::items::auto_peel::stop(world, object_id);
     // Java `setTeleporting(false)` — which also cancels the watchdog.
     world.teleport_watchdog_due.remove(&object_id);
     if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
         p.teleporting = false;
+    }
+    // `Player.onTeleported`: "Update last player position upon teleport."
+    if let Some(pos) = crate::game_loop::space::position::maybe_position(world, object_id) {
+        crate::game_loop::space::position::set_last_server_position(
+            world, object_id, pos.x, pos.y, pos.z,
+        );
     }
     if world
         .objects
@@ -474,6 +614,12 @@ fn on_teleported(world: &mut World, client_id: Option<u32>, object_id: i32) {
     if let Some(cid) = client_id {
         crate::game_loop::space::visibility::on_enter_world(world, cid, object_id);
     }
+    // `Creature.onTeleported`'s `ON_CREATURE_TELEPORTED`, after `spawnMe`.
+    crate::game_loop::quests::dispatch::notify_player_teleported(
+        world,
+        client_id.unwrap_or(0),
+        object_id,
+    );
     // Java `onTeleported` → `revalidateZone(true)`. Runs for a detached
     // character too: the destination's zone membership is what later decides
     // whether the shop is still allowed to be there.
@@ -482,6 +628,13 @@ fn on_teleported(world: &mut World, client_id: Option<u32>, object_id: i32) {
     // it with: this is how the zone- and instance-gated items come off when a
     // teleport takes the wearer out of the place that allowed them.
     crate::game_loop::items::check_item_restriction(world, object_id);
+    // `Player.onTeleported`: the guardians are brought along.
+    crate::game_loop::skills::guardian::teleport_guardians(world, object_id);
+    // "Close time limited zone window."
+    crate::game_loop::space::timed_hunting::on_teleported(world, object_id);
+    // `Player.onTeleported`'s tail: auto play and auto use stop, and the
+    // client's auto-play window is switched off, before `broadcastInfo`.
+    crate::game_loop::automation::play::stop_and_send(world, object_id);
     if let (Some(pkt), Some(cid)) = (
         crate::game_loop::character::player_info::user_info_packet(world, object_id),
         client_id,

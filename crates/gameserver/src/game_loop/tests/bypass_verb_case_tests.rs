@@ -33,7 +33,8 @@ const PLAYER_OID: i32 = 3101;
 fn shop_world(npc_id: i32) -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, db_rx, _link_rx) = quest_test_world();
     world.data.item_data = dist::items_owned();
-    world.data.multisells = MultisellData::load_from(DIST, &world.data.item_data, true, true);
+    world.data.multisells =
+        MultisellData::load_from(DIST, &world.data.item_data, &world.data.enchant, true, true);
     add_test_npc(&mut world, NPC_OID, npc_id, "Merchant", 70, 100, 0, 0);
     let mut rx = ingame_player(&mut world, 1, PLAYER_OID, 0, 0, 0);
     drain(&mut rx);
@@ -60,8 +61,10 @@ fn opened_list(pkts: &[Vec<u8>]) -> Option<i32> {
 fn the_giran_luxury_shop_buttons_open_their_exchange_windows() {
     for (npc_id, command, expected) in [
         (GALLADUCCI_ID, "Multisell 3009701", 3009701),
+        (GALLADUCCI_ID, "Multisell 3009702", 3009702),
+        (GALLADUCCI_ID, "Multisell 3009703", 3009703),
+        (GALLADUCCI_ID, "Multisell 3009704", 3009704),
         (ALEXANDRIA_ID, "Multisell 3009801", 3009801),
-        (ALEXANDRIA_ID, "Multisell 3009802", 3009802),
     ] {
         let (mut world, _db_rx, mut rx) = shop_world(npc_id);
         handle_request_bypass_to_server(
@@ -107,27 +110,23 @@ fn an_npc_instance_verb_stays_case_sensitive() {
     let mut rx = ingame_player(&mut world, 1, PLAYER_OID, 0, 0, 0);
     drain(&mut rx);
 
-    // Level < 10 — the first guard in `ClanTable.createClan`, and proof the
-    // verb reached the handler at all.
+    // `ExShowCreatePledge` (0xFE:0x1F0) is the proof the verb reached the
+    // handler at all.
+    let opens_dialog = |pkts: Vec<Vec<u8>>| pkts.iter().any(|p| p[..] == [0xFE, 0xF0, 0x01]);
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_create_clan Myclan")),
+        &bypass_body(&format!("npc_{NPC_OID}_create_clan")),
     );
-    assert!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::YOU_DO_NOT_MEET_THE_CRITERIA_IN_ORDER_TO_CREATE_A_CLAN
-        ),
-        "the exact spelling routes"
-    );
+    assert!(opens_dialog(drain(&mut rx)), "the exact spelling routes");
 
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Create_Clan Myclan")),
+        &bypass_body(&format!("npc_{NPC_OID}_Create_Clan")),
     );
     assert!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE).is_empty(),
+        !opens_dialog(drain(&mut rx)),
         "a re-cased instance verb is unhandled, like Java's startsWith"
     );
 }
@@ -155,7 +154,7 @@ fn an_npc_scoped_link_serves_the_whitelisted_page() {
         .find_map(|p| decode_npc_html(p))
         .expect("the link page is sent");
     assert!(
-        html.contains("Fishing Manual"),
+        html.contains("Fishing Tutorial Guide"),
         "served the requested page, got: {html}"
     );
     assert!(
@@ -302,6 +301,11 @@ fn territory_status_names_the_lord_of_an_owned_castle() {
     let castle_id = world.data.zone_data.nearest_castle_at(0, 0, 0).unwrap();
     world.castles = vec![castle_row(castle_id, "Giran")];
     let mut clan = Clan {
+        sub_pledge_skills: Default::default(),
+        mercenaries: Default::default(),
+        exp: 0,
+        rank: 0,
+        vars: Default::default(),
         id: 900,
         name: "Holders".into(),
         leader_id: 4242,

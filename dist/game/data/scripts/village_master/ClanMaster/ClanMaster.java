@@ -1,44 +1,50 @@
 /*
- * This file is part of the L2J Mobius project.
+ * Copyright (c) 2013 L2jMobius
  * 
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
  * 
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
- * General Public License for more details.
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
  * 
- * You should have received a copy of the GNU General Public License
- * along with this program. If not, see <http://www.gnu.org/licenses/>.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+ * IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 package village_master.ClanMaster;
 
 import java.util.HashMap;
 import java.util.Map;
 
-import org.l2jmobius.gameserver.enums.SkillFinishType;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.events.EventType;
-import org.l2jmobius.gameserver.model.events.ListenerRegisterType;
-import org.l2jmobius.gameserver.model.events.annotations.RegisterEvent;
-import org.l2jmobius.gameserver.model.events.annotations.RegisterType;
-import org.l2jmobius.gameserver.model.events.impl.creature.player.OnPlayerClanJoin;
-import org.l2jmobius.gameserver.model.events.impl.creature.player.OnPlayerClanLeft;
-import org.l2jmobius.gameserver.model.events.impl.creature.player.OnPlayerLogin;
-import org.l2jmobius.gameserver.model.events.impl.creature.player.OnPlayerLogout;
-import org.l2jmobius.gameserver.model.events.impl.creature.player.OnPlayerProfessionChange;
-import org.l2jmobius.gameserver.model.skill.CommonSkill;
-
-import ai.AbstractNpcAI;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.clan.Clan;
+import org.l2jmobius.gameserver.entity.clan.ClanMember;
+import org.l2jmobius.gameserver.mechanics.events.EventType;
+import org.l2jmobius.gameserver.mechanics.events.ListenerRegisterType;
+import org.l2jmobius.gameserver.mechanics.events.annotations.RegisterEvent;
+import org.l2jmobius.gameserver.mechanics.events.annotations.RegisterType;
+import org.l2jmobius.gameserver.mechanics.events.holders.actor.player.OnPlayerClanJoin;
+import org.l2jmobius.gameserver.mechanics.events.holders.actor.player.OnPlayerClanLeft;
+import org.l2jmobius.gameserver.mechanics.events.holders.actor.player.OnPlayerLogin;
+import org.l2jmobius.gameserver.mechanics.events.holders.actor.player.OnPlayerLogout;
+import org.l2jmobius.gameserver.mechanics.events.holders.actor.player.OnPlayerProfessionChange;
+import org.l2jmobius.gameserver.mechanics.script.Script;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.skill.enums.SkillFinishType;
+import org.l2jmobius.gameserver.mechanics.skill.holders.SkillHolder;
 
 /**
- * @author UnAfraid
+ * @author UnAfraid, Mobius
  */
-public class ClanMaster extends AbstractNpcAI
+public class ClanMaster extends Script
 {
 	// @formatter:off
 	private static final int[] NPCS =
@@ -73,6 +79,25 @@ public class ClanMaster extends AbstractNpcAI
 		addTalkId(NPCS);
 	}
 	
+	public static Skill getAdventSkill(Clan clan)
+	{
+		return ADVENTS[Math.max(Math.min(clan.getLevel() - 1, ADVENTS.length - 1), 0)].getSkill();
+	}
+	
+	private static final SkillHolder[] ADVENTS =
+	{
+		new SkillHolder(19009, 1),
+		new SkillHolder(19009, 2),
+		new SkillHolder(19009, 3),
+		new SkillHolder(19009, 4),
+		new SkillHolder(19009, 5),
+		new SkillHolder(19009, 6),
+		new SkillHolder(19009, 7),
+		new SkillHolder(19009, 8),
+		new SkillHolder(19009, 9),
+		new SkillHolder(19009, 10)
+	};
+	
 	@Override
 	public String onEvent(String event, Npc npc, Player player)
 	{
@@ -80,6 +105,7 @@ public class ClanMaster extends AbstractNpcAI
 		{
 			return LEADER_REQUIRED.get(event);
 		}
+		
 		return event;
 	}
 	
@@ -94,19 +120,36 @@ public class ClanMaster extends AbstractNpcAI
 	public void onPlayerLogin(OnPlayerLogin event)
 	{
 		final Player player = event.getPlayer();
+		final Clan clan = player.getClan();
 		if (player.isClanLeader())
 		{
-			player.getClan().getMembers().forEach(member ->
+			final Skill advent = getAdventSkill(clan);
+			clan.getMembers().forEach(member ->
 			{
 				if (member.isOnline())
 				{
-					CommonSkill.CLAN_ADVENT.getSkill().applyEffects(member.getPlayer(), member.getPlayer());
+					advent.applyEffects(member.getPlayer(), member.getPlayer());
 				}
 			});
 		}
-		else if ((player.getClan() != null) && player.getClan().getLeader().isOnline())
+		else if (clan != null)
 		{
-			CommonSkill.CLAN_ADVENT.getSkill().applyEffects(player, player);
+			final Skill advent = getAdventSkill(clan);
+			if (clan.getLeader().isOnline())
+			{
+				advent.applyEffects(player, player);
+			}
+			else
+			{
+				for (ClanMember member : clan.getMembers())
+				{
+					if (member.getPledgeType() == 100)
+					{
+						advent.applyEffects(player, player);
+						break;
+					}
+				}
+			}
 		}
 	}
 	
@@ -117,17 +160,29 @@ public class ClanMaster extends AbstractNpcAI
 		final Player player = event.getPlayer();
 		if (player.isClanLeader())
 		{
-			player.getClan().getMembers().forEach(member ->
+			boolean removing = true;
+			final Clan clan = player.getClan();
+			for (ClanMember member : clan.getMembers())
 			{
-				if (member.isOnline())
+				if (member.getPledgeType() > 0)
 				{
-					member.getPlayer().getEffectList().stopSkillEffects(SkillFinishType.REMOVED, CommonSkill.CLAN_ADVENT.getId());
+					removing = false;
+					break;
 				}
-			});
-		}
-		if (player.getClan() != null)
-		{
-			player.getEffectList().stopSkillEffects(SkillFinishType.REMOVED, CommonSkill.CLAN_ADVENT.getId());
+			}
+			
+			if (removing)
+			{
+				final Skill advent = getAdventSkill(clan);
+				player.getEffectList().stopSkillEffects(SkillFinishType.REMOVED, advent);
+				clan.getMembers().forEach(member ->
+				{
+					if (member.isOnline())
+					{
+						member.getPlayer().getEffectList().stopSkillEffects(SkillFinishType.REMOVED, advent);
+					}
+				});
+			}
 		}
 	}
 	
@@ -136,9 +191,30 @@ public class ClanMaster extends AbstractNpcAI
 	public void onProfessionChange(OnPlayerProfessionChange event)
 	{
 		final Player player = event.getPlayer();
-		if (player.isClanLeader() || ((player.getClan() != null) && player.getClan().getLeader().isOnline()))
+		final Clan clan = player.getClan();
+		if (clan == null)
 		{
-			CommonSkill.CLAN_ADVENT.getSkill().applyEffects(player, player);
+			return;
+		}
+		
+		if (player.isClanLeader() || clan.getLeader().isOnline())
+		{
+			final Skill advent = getAdventSkill(clan);
+			if (clan.getLeader().isOnline())
+			{
+				advent.applyEffects(player, player);
+			}
+			else
+			{
+				for (ClanMember member : clan.getMembers())
+				{
+					if (member.getPledgeType() > 0)
+					{
+						advent.applyEffects(player, player);
+						break;
+					}
+				}
+			}
 		}
 	}
 	
@@ -147,9 +223,22 @@ public class ClanMaster extends AbstractNpcAI
 	public void onPlayerClanJoin(OnPlayerClanJoin event)
 	{
 		final Player player = event.getClanMember().getPlayer();
-		if (player.getClan().getLeader().isOnline())
+		final Clan clan = player.getClan();
+		final Skill advent = getAdventSkill(clan);
+		if (clan.getLeader().isOnline())
 		{
-			CommonSkill.CLAN_ADVENT.getSkill().applyEffects(player, player);
+			advent.applyEffects(player, player);
+		}
+		else
+		{
+			for (ClanMember member : clan.getMembers())
+			{
+				if (member.getPledgeType() > 0)
+				{
+					advent.applyEffects(player, player);
+					break;
+				}
+			}
 		}
 	}
 	
@@ -157,7 +246,7 @@ public class ClanMaster extends AbstractNpcAI
 	@RegisterType(ListenerRegisterType.GLOBAL_PLAYERS)
 	public void onPlayerClanLeft(OnPlayerClanLeft event)
 	{
-		event.getClanMember().getPlayer().getEffectList().stopSkillEffects(SkillFinishType.REMOVED, CommonSkill.CLAN_ADVENT.getId());
+		event.getClanMember().getPlayer().getEffectList().stopSkillEffects(SkillFinishType.REMOVED, getAdventSkill(event.getClan()));
 	}
 	
 	public static void main(String[] args)

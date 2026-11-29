@@ -1,18 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list enabled="true" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../xsd/zones.xsd">
-	<!-- Effect Zones -->
-	<!-- Sea of Spores -->
-	<zone name="spore_boss_poison_zone" type="EffectZone" shape="NPoly" minZ="-4468" maxZ="-4118"> <!-- [21_18] -->
-		<stat name="skillIdLvl" val="4070-1;" /> <!-- s_area_a_speed_down -->
-		<stat name="reuse" val="6000" /> <!-- Guess -->
-		<node X="43084" Y="15944" />
-		<node X="45140" Y="15816" />
-		<node X="45748" Y="17200" />
-		<node X="44504" Y="18780" />
-		<node X="43284" Y="18952" />
-		<node X="42476" Y="18164" />
-		<node X="42480" Y="16448" />
-	</zone>
 	<!-- Blazing Swamp -->
 	<zone name="fireswamp_1" type="EffectZone" shape="NPoly" minZ="-4752" maxZ="-4352"> <!-- [24_17] -->
 		<stat name="skillIdLvl" val="4150-1;" /> <!-- s_area_fire1 -->
@@ -1236,7 +1223,7 @@
 		<node X="93365" Y="-54760" />
 	</zone>
 	<!-- Valakas Nest Lava -->
-	<zone name="balakas_lava_1" type="EffectZone" shape="NPoly" minZ="-1700" maxZ="-1500"> <!-- [26_14] -->
+	<zone name="valakas_lava_1" type="EffectZone" shape="NPoly" minZ="-1700" maxZ="-1500"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1249,7 +1236,7 @@
 		<node X="213012" Y="-116444" />
 		<node X="212828" Y="-116928" />
 	</zone>
-	<zone name="balakas_lava_2" type="EffectZone" shape="NPoly" minZ="-1800" maxZ="-1600"> <!-- [26_14] -->
+	<zone name="valakas_lava_2" type="EffectZone" shape="NPoly" minZ="-1800" maxZ="-1600"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1262,7 +1249,7 @@
 		<node X="212416" Y="-116144" />
 		<node X="212140" Y="-116336" />
 	</zone>
-	<zone name="balakas_lava_3" type="EffectZone" shape="NPoly" minZ="-1772" maxZ="-1572"> <!-- [26_14] -->
+	<zone name="valakas_lava_3" type="EffectZone" shape="NPoly" minZ="-1772" maxZ="-1572"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1274,7 +1261,7 @@
 		<node X="214548" Y="-116352" />
 		<node X="214064" Y="-116232" />
 	</zone>
-	<zone name="balakas_lava_4" type="EffectZone" shape="NPoly" minZ="-1800" maxZ="-1600"> <!-- [26_14] -->
+	<zone name="valakas_lava_4" type="EffectZone" shape="NPoly" minZ="-1800" maxZ="-1600"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1288,7 +1275,7 @@
 		<node X="214460" Y="-114824" />
 		<node X="214412" Y="-115080" />
 	</zone>
-	<zone name="balakas_lava_5" type="EffectZone" shape="NPoly" minZ="-1820" maxZ="-1620"> <!-- [26_14] -->
+	<zone name="valakas_lava_5" type="EffectZone" shape="NPoly" minZ="-1820" maxZ="-1620"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1301,7 +1288,7 @@
 		<node X="214228" Y="-113884" />
 		<node X="214340" Y="-114148" />
 	</zone>
-	<zone name="balakas_lava_6" type="EffectZone" shape="NPoly" minZ="-1768" maxZ="-1568"> <!-- [26_14] -->
+	<zone name="valakas_lava_6" type="EffectZone" shape="NPoly" minZ="-1768" maxZ="-1568"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1318,7 +1305,7 @@
 		<node X="212696" Y="-116036" />
 		<node X="213200" Y="-116136" />
 	</zone>
-	<zone name="balakas_lava_7" type="EffectZone" shape="NPoly" minZ="-1764" maxZ="-1564"> <!-- [26_14] -->
+	<zone name="valakas_lava_7" type="EffectZone" shape="NPoly" minZ="-1764" maxZ="-1564"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1330,7 +1317,7 @@
 		<node X="211148" Y="-114340" />
 		<node X="210764" Y="-114116" />
 	</zone>
-	<zone name="balakas_lava_8" type="EffectZone" shape="NPoly" minZ="-1716" maxZ="-1516"> <!-- [26_14] -->
+	<zone name="valakas_lava_8" type="EffectZone" shape="NPoly" minZ="-1716" maxZ="-1516"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1344,7 +1331,7 @@
 		<node X="212188" Y="-112604" />
 		<node X="212144" Y="-112820" />
 	</zone>
-	<zone name="balakas_lava_9" type="EffectZone" shape="NPoly" minZ="-1720" maxZ="-1520"> <!-- [26_14] -->
+	<zone name="valakas_lava_9" type="EffectZone" shape="NPoly" minZ="-1720" maxZ="-1520"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1357,7 +1344,7 @@
 		<node X="211220" Y="-112780" />
 		<node X="211204" Y="-113400" />
 	</zone>
-	<zone name="balakas_lava_10" type="EffectZone" shape="NPoly" minZ="-1732" maxZ="-1532"> <!-- [26_14] -->
+	<zone name="valakas_lava_10" type="EffectZone" shape="NPoly" minZ="-1732" maxZ="-1532"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1370,7 +1357,7 @@
 		<node X="210784" Y="-115612" />
 		<node X="210308" Y="-115904" />
 	</zone>
-	<zone name="balakas_lava_11" type="EffectZone" shape="NPoly" minZ="-1736" maxZ="-1536"> <!-- [26_14] -->
+	<zone name="valakas_lava_11" type="EffectZone" shape="NPoly" minZ="-1736" maxZ="-1536"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1388,7 +1375,7 @@
 		<node X="210928" Y="-116296" />
 		<node X="210872" Y="-117028" />
 	</zone>
-	<zone name="balakas_lava_12" type="EffectZone" shape="NPoly" minZ="-1748" maxZ="-1548"> <!-- [26_14] -->
+	<zone name="valakas_lava_12" type="EffectZone" shape="NPoly" minZ="-1748" maxZ="-1548"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1402,7 +1389,7 @@
 		<node X="212300" Y="-116812" />
 		<node X="211796" Y="-117168" />
 	</zone>
-	<zone name="balakas_lava_13" type="EffectZone" shape="NPoly" minZ="-1792" maxZ="-1592"> <!-- [26_14] -->
+	<zone name="valakas_lava_13" type="EffectZone" shape="NPoly" minZ="-1792" maxZ="-1592"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1415,7 +1402,7 @@
 		<node X="212792" Y="-117456" />
 		<node X="212836" Y="-117916" />
 	</zone>
-	<zone name="balakas_lava_14" type="EffectZone" shape="NPoly" minZ="-1812" maxZ="-1612"> <!-- [26_14] -->
+	<zone name="valakas_lava_14" type="EffectZone" shape="NPoly" minZ="-1812" maxZ="-1612"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1427,7 +1414,7 @@
 		<node X="213728" Y="-117728" />
 		<node X="213584" Y="-117748" />
 	</zone>
-	<zone name="balakas_lava_15" type="EffectZone" shape="NPoly" minZ="-1764" maxZ="-1564"> <!-- [26_14] -->
+	<zone name="valakas_lava_15" type="EffectZone" shape="NPoly" minZ="-1764" maxZ="-1564"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1442,7 +1429,7 @@
 		<node X="214232" Y="-117560" />
 		<node X="214224" Y="-117412" />
 	</zone>
-	<zone name="balakas_lava_16" type="EffectZone" shape="NPoly" minZ="-1716" maxZ="-1516"> <!-- [26_14] -->
+	<zone name="valakas_lava_16" type="EffectZone" shape="NPoly" minZ="-1716" maxZ="-1516"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1455,7 +1442,7 @@
 		<node X="214436" Y="-117300" />
 		<node X="214304" Y="-117592" />
 	</zone>
-	<zone name="balakas_lava_17" type="EffectZone" shape="NPoly" minZ="-1700" maxZ="-1500"> <!-- [26_14] -->
+	<zone name="valakas_lava_17" type="EffectZone" shape="NPoly" minZ="-1700" maxZ="-1500"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1467,7 +1454,7 @@
 		<node X="215516" Y="-116568" />
 		<node X="215296" Y="-116592" />
 	</zone>
-	<zone name="balakas_lava_18" type="EffectZone" shape="NPoly" minZ="-1684" maxZ="-1484"> <!-- [26_14] -->
+	<zone name="valakas_lava_18" type="EffectZone" shape="NPoly" minZ="-1684" maxZ="-1484"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1486,7 +1473,7 @@
 		<node X="215420" Y="-115756" />
 		<node X="215296" Y="-115852" />
 	</zone>
-	<zone name="balakas_lava_19" type="EffectZone" shape="NPoly" minZ="-1740" maxZ="-1540"> <!-- [26_14] -->
+	<zone name="valakas_lava_19" type="EffectZone" shape="NPoly" minZ="-1740" maxZ="-1540"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1500,7 +1487,7 @@
 		<node X="214240" Y="-113388" />
 		<node X="215420" Y="-113568" />
 	</zone>
-	<zone name="balakas_lava_20" type="EffectZone" shape="NPoly" minZ="-1792" maxZ="-1592"> <!-- [26_14] -->
+	<zone name="valakas_lava_20" type="EffectZone" shape="NPoly" minZ="-1792" maxZ="-1592"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1512,7 +1499,7 @@
 		<node X="213932" Y="-111516" />
 		<node X="213624" Y="-112404" />
 	</zone>
-	<zone name="balakas_lava_21" type="EffectZone" shape="NPoly" minZ="-1772" maxZ="-1572"> <!-- [26_14] -->
+	<zone name="valakas_lava_21" type="EffectZone" shape="NPoly" minZ="-1772" maxZ="-1572"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1527,7 +1514,7 @@
 		<node X="211904" Y="-112736" />
 		<node X="212280" Y="-112092" />
 	</zone>
-	<zone name="balakas_lava_22" type="EffectZone" shape="NPoly" minZ="-1744" maxZ="-1544"> <!-- [26_14] -->
+	<zone name="valakas_lava_22" type="EffectZone" shape="NPoly" minZ="-1744" maxZ="-1544"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1544,7 +1531,7 @@
 		<node X="211088" Y="-113220" />
 		<node X="210720" Y="-112888" />
 	</zone>
-	<zone name="balakas_lava_23" type="EffectZone" shape="NPoly" minZ="-1600" maxZ="-1400"> <!-- [26_14] -->
+	<zone name="valakas_lava_23" type="EffectZone" shape="NPoly" minZ="-1600" maxZ="-1400"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1556,7 +1543,7 @@
 		<node X="210004" Y="-112864" />
 		<node X="209596" Y="-112916" />
 	</zone>
-	<zone name="balakas_lava_24" type="EffectZone" shape="NPoly" minZ="-1528" maxZ="-1328"> <!-- [26_14] -->
+	<zone name="valakas_lava_24" type="EffectZone" shape="NPoly" minZ="-1528" maxZ="-1328"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1573,7 +1560,7 @@
 		<node X="209772" Y="-112672" />
 		<node X="209968" Y="-112884" />
 	</zone>
-	<zone name="balakas_lava_25" type="EffectZone" shape="NPoly" minZ="-1564" maxZ="-1364"> <!-- [26_14] -->
+	<zone name="valakas_lava_25" type="EffectZone" shape="NPoly" minZ="-1564" maxZ="-1364"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1585,7 +1572,7 @@
 		<node X="210104" Y="-111444" />
 		<node X="209496" Y="-112008" />
 	</zone>
-	<zone name="balakas_lava_26" type="EffectZone" shape="NPoly" minZ="-1572" maxZ="-1372"> <!-- [26_14] -->
+	<zone name="valakas_lava_26" type="EffectZone" shape="NPoly" minZ="-1572" maxZ="-1372"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1598,7 +1585,7 @@
 		<node X="210628" Y="-111792" />
 		<node X="210600" Y="-112004" />
 	</zone>
-	<zone name="balakas_lava_27" type="EffectZone" shape="NPoly" minZ="-1488" maxZ="-1288"> <!-- [26_14] -->
+	<zone name="valakas_lava_27" type="EffectZone" shape="NPoly" minZ="-1488" maxZ="-1288"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1612,7 +1599,7 @@
 		<node X="210100" Y="-111432" />
 		<node X="210408" Y="-111488" />
 	</zone>
-	<zone name="balakas_lava_28" type="EffectZone" shape="NPoly" minZ="-1492" maxZ="-1292"> <!-- [26_14] -->
+	<zone name="valakas_lava_28" type="EffectZone" shape="NPoly" minZ="-1492" maxZ="-1292"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1625,7 +1612,7 @@
 		<node X="212724" Y="-110460" />
 		<node X="212064" Y="-110576" />
 	</zone>
-	<zone name="balakas_lava_29" type="EffectZone" shape="NPoly" minZ="-1476" maxZ="-1276"> <!-- [26_14] -->
+	<zone name="valakas_lava_29" type="EffectZone" shape="NPoly" minZ="-1476" maxZ="-1276"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1637,7 +1624,7 @@
 		<node X="212740" Y="-111304" />
 		<node X="212436" Y="-111620" />
 	</zone>
-	<zone name="balakas_lava_30" type="EffectZone" shape="NPoly" minZ="-1452" maxZ="-1252"> <!-- [26_14] -->
+	<zone name="valakas_lava_30" type="EffectZone" shape="NPoly" minZ="-1452" maxZ="-1252"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1650,7 +1637,7 @@
 		<node X="213356" Y="-110388" />
 		<node X="213328" Y="-110760" />
 	</zone>
-	<zone name="balakas_lava_31" type="EffectZone" shape="NPoly" minZ="-1548" maxZ="-1348"> <!-- [26_14] -->
+	<zone name="valakas_lava_31" type="EffectZone" shape="NPoly" minZ="-1548" maxZ="-1348"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1662,7 +1649,7 @@
 		<node X="213972" Y="-111020" />
 		<node X="213624" Y="-111248" />
 	</zone>
-	<zone name="balakas_lava_32" type="EffectZone" shape="NPoly" minZ="-1484" maxZ="-1284"> <!-- [26_14] -->
+	<zone name="valakas_lava_32" type="EffectZone" shape="NPoly" minZ="-1484" maxZ="-1284"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1675,7 +1662,7 @@
 		<node X="215376" Y="-111736" />
 		<node X="214924" Y="-111792" />
 	</zone>
-	<zone name="balakas_lava_33" type="EffectZone" shape="NPoly" minZ="-1456" maxZ="-1256"> <!-- [26_14] -->
+	<zone name="valakas_lava_33" type="EffectZone" shape="NPoly" minZ="-1456" maxZ="-1256"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1687,7 +1674,7 @@
 		<node X="215764" Y="-111180" />
 		<node X="215564" Y="-111180" />
 	</zone>
-	<zone name="balakas_lava_34" type="EffectZone" shape="NPoly" minZ="-1616" maxZ="-1416"> <!-- [26_14] -->
+	<zone name="valakas_lava_34" type="EffectZone" shape="NPoly" minZ="-1616" maxZ="-1416"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1699,7 +1686,7 @@
 		<node X="216268" Y="-112392" />
 		<node X="215684" Y="-112660" />
 	</zone>
-	<zone name="balakas_lava_35" type="EffectZone" shape="NPoly" minZ="-1480" maxZ="-1280"> <!-- [26_14] -->
+	<zone name="valakas_lava_35" type="EffectZone" shape="NPoly" minZ="-1480" maxZ="-1280"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1712,7 +1699,7 @@
 		<node X="216148" Y="-113132" />
 		<node X="215996" Y="-113324" />
 	</zone>
-	<zone name="balakas_lava_36" type="EffectZone" shape="NPoly" minZ="-1520" maxZ="-1320"> <!-- [26_14] -->
+	<zone name="valakas_lava_36" type="EffectZone" shape="NPoly" minZ="-1520" maxZ="-1320"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1727,7 +1714,7 @@
 		<node X="216364" Y="-114832" />
 		<node X="216068" Y="-114768" />
 	</zone>
-	<zone name="balakas_lava_37" type="EffectZone" shape="NPoly" minZ="-1568" maxZ="-1368"> <!-- [26_14] -->
+	<zone name="valakas_lava_37" type="EffectZone" shape="NPoly" minZ="-1568" maxZ="-1368"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1739,7 +1726,7 @@
 		<node X="216592" Y="-115580" />
 		<node X="216032" Y="-115452" />
 	</zone>
-	<zone name="balakas_lava_38" type="EffectZone" shape="NPoly" minZ="-1444" maxZ="-1244"> <!-- [26_14] -->
+	<zone name="valakas_lava_38" type="EffectZone" shape="NPoly" minZ="-1444" maxZ="-1244"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1753,7 +1740,7 @@
 		<node X="215600" Y="-117324" />
 		<node X="215692" Y="-117736" />
 	</zone>
-	<zone name="balakas_lava_39" type="EffectZone" shape="NPoly" minZ="-1448" maxZ="-1248"> <!-- [26_14] -->
+	<zone name="valakas_lava_39" type="EffectZone" shape="NPoly" minZ="-1448" maxZ="-1248"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1766,7 +1753,7 @@
 		<node X="215204" Y="-117084" />
 		<node X="214744" Y="-117508" />
 	</zone>
-	<zone name="balakas_lava_40" type="EffectZone" shape="NPoly" minZ="-1516" maxZ="-1316"> <!-- [26_14] -->
+	<zone name="valakas_lava_40" type="EffectZone" shape="NPoly" minZ="-1516" maxZ="-1316"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1778,7 +1765,7 @@
 		<node X="214484" Y="-117908" />
 		<node X="214188" Y="-118000" />
 	</zone>
-	<zone name="balakas_lava_41" type="EffectZone" shape="NPoly" minZ="-1508" maxZ="-1308"> <!-- [26_14] -->
+	<zone name="valakas_lava_41" type="EffectZone" shape="NPoly" minZ="-1508" maxZ="-1308"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1791,7 +1778,7 @@
 		<node X="213776" Y="-118092" />
 		<node X="213312" Y="-118056" />
 	</zone>
-	<zone name="balakas_lava_42" type="EffectZone" shape="NPoly" minZ="-1480" maxZ="-1280"> <!-- [26_14] -->
+	<zone name="valakas_lava_42" type="EffectZone" shape="NPoly" minZ="-1480" maxZ="-1280"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1804,7 +1791,7 @@
 		<node X="213008" Y="-118204" />
 		<node X="212668" Y="-118300" />
 	</zone>
-	<zone name="balakas_lava_43" type="EffectZone" shape="NPoly" minZ="-1500" maxZ="-1300"> <!-- [26_14] -->
+	<zone name="valakas_lava_43" type="EffectZone" shape="NPoly" minZ="-1500" maxZ="-1300"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1818,7 +1805,7 @@
 		<node X="211676" Y="-118104" />
 		<node X="211880" Y="-118132" />
 	</zone>
-	<zone name="balakas_lava_44" type="EffectZone" shape="NPoly" minZ="-1576" maxZ="-1376"> <!-- [26_14] -->
+	<zone name="valakas_lava_44" type="EffectZone" shape="NPoly" minZ="-1576" maxZ="-1376"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1830,7 +1817,7 @@
 		<node X="210832" Y="-116852" />
 		<node X="210296" Y="-117456" />
 	</zone>
-	<zone name="balakas_lava_45" type="EffectZone" shape="NPoly" minZ="-1556" maxZ="-1356"> <!-- [26_14] -->
+	<zone name="valakas_lava_45" type="EffectZone" shape="NPoly" minZ="-1556" maxZ="-1356"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1842,7 +1829,7 @@
 		<node X="210756" Y="-116432" />
 		<node X="210080" Y="-115704" />
 	</zone>
-	<zone name="balakas_lava_46" type="EffectZone" shape="NPoly" minZ="-1508" maxZ="-1308"> <!-- [26_14] -->
+	<zone name="valakas_lava_46" type="EffectZone" shape="NPoly" minZ="-1508" maxZ="-1308"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1855,7 +1842,7 @@
 		<node X="209064" Y="-115396" />
 		<node X="209064" Y="-116060" />
 	</zone>
-	<zone name="balakas_lava_47" type="EffectZone" shape="NPoly" minZ="-1544" maxZ="-1344"> <!-- [26_14] -->
+	<zone name="valakas_lava_47" type="EffectZone" shape="NPoly" minZ="-1544" maxZ="-1344"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1867,7 +1854,7 @@
 		<node X="209852" Y="-114156" />
 		<node X="209528" Y="-114576" />
 	</zone>
-	<zone name="balakas_lava_48" type="EffectZone" shape="NPoly" minZ="-1656" maxZ="-1456"> <!-- [26_14] -->
+	<zone name="valakas_lava_48" type="EffectZone" shape="NPoly" minZ="-1656" maxZ="-1456"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1879,7 +1866,7 @@
 		<node X="209648" Y="-113588" />
 		<node X="209452" Y="-113708" />
 	</zone>
-	<zone name="balakas_lava_49" type="EffectZone" shape="NPoly" minZ="-1608" maxZ="-1408"> <!-- [26_14] -->
+	<zone name="valakas_lava_49" type="EffectZone" shape="NPoly" minZ="-1608" maxZ="-1408"> <!-- [26_14] -->
 		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
 		<stat name="chance" val="50" />
 		<!-- stat name="unitTick" val="9" / -->
@@ -1939,111 +1926,6 @@
 		<node X="209511" Y="-116247" />
 		<node X="209405" Y="-115798" />
 		<node X="209059" Y="-115803" />
-	</zone>
-	<!-- Effect zones for Tower of Naia -->
-	<!-- Poison Zone for Naia's door -->
-	<zone name="18_25_core_naia" id="200100" type="EffectZone" shape="NPoly" minZ="-14240" maxZ="-13340">
-		<stat name="chance" val="100" />
-		<stat name="default_enabled" val="false" />
-		<stat name="initialDelay" val="1000" />
-		<stat name="reuse" val="5000" />
-		<stat name="skillIdLvl" val="4148-12;" /> <!-- s_area_poison12 -->
-		<node X="-46980" Y="245979" />
-		<node X="-43925" Y="245982" />
-		<node X="-43925" Y="248990" />
-		<node X="-46986" Y="248990" />
-	</zone>
-	<zone name="18_25_naia_pillar_green" id="200101" type="EffectZone" shape="NPoly" minZ="-12440" maxZ="-12240">
-		<stat name="chance" val="100" />
-		<stat name="default_enabled" val="false" />
-		<stat name="initialDelay" val="1000" />
-		<stat name="reuse" val="10000" />
-		<stat name="skillIdLvl" val="4625-8;" /> <!-- s_area_slow8 -->
-		<node X="-45029" Y="247050" />
-		<node X="-45009" Y="247046" />
-		<node X="-45008" Y="247062" />
-		<node X="-45026" Y="247065" />
-	</zone>
-	<zone name="18_25_naia_pillar_red" id="200102" type="EffectZone" shape="NPoly" minZ="-12440" maxZ="-12240">
-		<stat name="chance" val="100" />
-		<stat name="default_enabled" val="true" />
-		<stat name="initialDelay" val="1000" />
-		<stat name="reuse" val="10000" />
-		<stat name="skillIdLvl" val="4625-8;" /> <!-- s_area_slow8 -->
-		<node X="-45029" Y="247050" />
-		<node X="-45009" Y="247046" />
-		<node X="-45008" Y="247062" />
-		<node X="-45026" Y="247065" />
-	</zone>
-	<!-- Hellbound Anomic Foundry Lava -->
-	<zone name="20_25_factory_lava01" type="EffectZone" shape="NPoly" minZ="-2916" maxZ="-2266">
-		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
-		<stat name="chance" val="50" />
-		<!-- stat name="unitTick" val="5" / -->
-		<stat name="reuse" val="5000" /> <!-- Guess -->
-		<node X="25385" Y="248647" />
-		<node X="25560" Y="248478" />
-		<node X="26089" Y="248776" />
-		<node X="26626" Y="248852" />
-		<node X="26720" Y="249103" />
-		<node X="26634" Y="249333" />
-		<node X="25960" Y="249587" />
-		<node X="25637" Y="249450" />
-	</zone>
-	<zone name="20_25_factory_lava02" type="EffectZone" shape="NPoly" minZ="-2004" maxZ="-1704">
-		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
-		<stat name="chance" val="50" />
-		<!-- stat name="unitTick" val="5" / -->
-		<stat name="reuse" val="5000" /> <!-- Guess -->
-		<node X="24695" Y="249093" />
-		<node X="26502" Y="252842" />
-		<node X="25614" Y="253321" />
-		<node X="23873" Y="252774" />
-		<node X="23275" Y="252071" />
-		<node X="23112" Y="251737" />
-		<node X="23227" Y="250934" />
-		<node X="23533" Y="249958" />
-	</zone>
-	<zone name="20_25_factory_lava03" type="EffectZone" shape="NPoly" minZ="-3220" maxZ="-3120">
-		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
-		<stat name="chance" val="50" />
-		<!-- stat name="unitTick" val="5" / -->
-		<stat name="reuse" val="5000" /> <!-- Guess -->
-		<node X="27681" Y="248719" />
-		<node X="27733" Y="248777" />
-		<node X="27685" Y="248814" />
-		<node X="27638" Y="248758" />
-	</zone>
-	<zone name="20_25_factory_lava04" type="EffectZone" shape="NPoly" minZ="-3212" maxZ="-3112">
-		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
-		<stat name="chance" val="50" />
-		<!-- stat name="unitTick" val="5" / -->
-		<stat name="reuse" val="5000" /> <!-- Guess -->
-		<node X="25946" Y="246597" />
-		<node X="25995" Y="246650" />
-		<node X="25953" Y="246689" />
-		<node X="25907" Y="246642" />
-	</zone>
-	<zone name="20_25_factory_lava05" type="EffectZone" shape="NPoly" minZ="-3704" maxZ="-3604">
-		<stat name="skillIdLvl" val="4150-7;" /> <!-- s_area_fire7 -->
-		<stat name="chance" val="50" />
-		<!-- stat name="unitTick" val="5" / -->
-		<stat name="reuse" val="5000" /> <!-- Guess -->
-		<node X="27167" Y="246294" />
-		<node X="27201" Y="246351" />
-		<node X="27153" Y="246383" />
-		<node X="27116" Y="246329" />
-	</zone>
-	<zone name="area_dehydration_var" type="EffectZone" shape="NPoly" minZ="-5980" maxZ="1020"> <!-- [20_25] -->
-		<stat name="skillIdLvl" val="5399-1;" /> <!-- s_area_hot_ground1 -->
-		<stat name="chance" val="100" />
-		<!-- stat name="unitTick" val="10" / -->
-		<stat name="default_enabled" val="true" />
-		<stat name="reuse" val="5000" /> <!-- Guess -->
-		<node X="243" Y="231758" />
-		<node X="13742" Y="233542" />
-		<node X="13620" Y="242495" />
-		<node X="131" Y="242444" />
 	</zone>
 	<!-- Stakato Nest Buff -->
 	<zone name="22_16_stakato_mob_buff" id="200103" type="EffectZone" shape="NPoly" minZ="-6368" maxZ="-3296">
@@ -2196,69 +2078,54 @@
 		<node X="25804" Y="-15088" />
 		<node X="26324" Y="-15704" />
 	</zone>
-	<zone name="19_25_hellbound_oasis" type="EffectZone" shape="NPoly" minZ="-3658" maxZ="-3258">
-		<stat name="skillIdLvl" val="16130-1;" /> <!-- Oasis Energy -->
+	<zone name="LandsOfShadow_Effect_1" type="EffectZone" shape="Cylinder" minZ="-13000" maxZ="-10000" rad="1100">
+		<stat name="skillIdLvl" val="48914-1;" /> <!-- Mother Tree's Light -->
 		<stat name="chance" val="100" />
-		<!-- stat name="unitTick" val="5" / -->
+		<stat name="default_enabled" val="false" />
+		<stat name="removeEffectsOnExit" val="true" />
+		<stat name="showDangerIcon" val="false" />
+		<stat name="reuse" val="6000" /> <!-- Guess -->
 		<stat name="initialDelay" val="1000" />
-		<stat name="default_enabled" val="true" />
-		<stat name="reuse" val="5000" /> <!-- Guess -->
-		<node X="-15152" Y="254031" />
-		<node X="-15083" Y="253576" />
-		<node X="-14940" Y="253209" />
-		<node X="-14674" Y="252617" />
-		<node X="-14618" Y="252384" />
-		<node X="-14714" Y="252136" />
-		<node X="-14871" Y="251823" />
-		<node X="-15095" Y="251604" />
-		<node X="-15577" Y="251211" />
-		<node X="-16021" Y="250571" />
-		<node X="-15727" Y="250232" />
-		<node X="-15967" Y="249977" />
-		<node X="-15760" Y="249973" />
-		<node X="-15645" Y="250050" />
-		<node X="-15387" Y="250186" />
-		<node X="-15204" Y="250112" />
-		<node X="-15152" Y="250169" />
-		<node X="-15099" Y="250359" />
-		<node X="-14787" Y="250323" />
-		<node X="-14775" Y="250342" />
-		<node X="-14925" Y="250461" />
-		<node X="-14805" Y="250674" />
-		<node X="-14577" Y="251052" />
-		<node X="-14226" Y="251114" />
-		<node X="-14027" Y="251075" />
-		<node X="-13855" Y="251212" />
-		<node X="-13579" Y="251535" />
-		<node X="-13422" Y="251790" />
-		<node X="-13494" Y="252025" />
-		<node X="-13854" Y="252527" />
-		<node X="-13880" Y="252892" />
-		<node X="-13729" Y="253180" />
-		<node X="-13486" Y="253415" />
-		<node X="-13355" Y="253390" />
-		<node X="-13377" Y="253210" />
-		<node X="-13296" Y="253126" />
-		<node X="-13107" Y="253106" />
-		<node X="-12921" Y="252991" />
-		<node X="-12874" Y="252790" />
-		<node X="-12885" Y="252507" />
-		<node X="-12985" Y="252142" />
-		<node X="-12839" Y="251938" />
-		<node X="-12581" Y="251554" />
-		<node X="-12419" Y="251366" />
-		<node X="-12099" Y="251595" />
-		<node X="-12012" Y="251927" />
-		<node X="-12029" Y="252274" />
-		<node X="-12363" Y="252647" />
-		<node X="-12515" Y="252990" />
-		<node X="-12548" Y="253238" />
-		<node X="-12541" Y="253481" />
-		<node X="-12670" Y="253700" />
-		<node X="-12749" Y="253846" />
-		<node X="-13011" Y="254157" />
-		<node X="-13452" Y="254422" />
-		<node X="-14188" Y="254493" />
-		<node X="-14650" Y="254393" />
+		<node X="13106" Y="49873" />
+	</zone>
+	<zone name="LandsOfShadow_Effect_2" type="EffectZone" shape="Cylinder" minZ="-13000" maxZ="-10000" rad="1100">
+		<stat name="skillIdLvl" val="48914-1;" /> <!-- Mother Tree's Light -->
+		<stat name="chance" val="100" />
+		<stat name="default_enabled" val="false" />
+		<stat name="removeEffectsOnExit" val="true" />
+		<stat name="showDangerIcon" val="false" />
+		<stat name="reuse" val="6000" /> <!-- Guess -->
+		<stat name="initialDelay" val="1000" />
+		<node X="10699" Y="49686" />
+	</zone>
+	<zone name="LandsOfShadow_Effect_3" type="EffectZone" shape="Cylinder" minZ="-13000" maxZ="-10000" rad="1100">
+		<stat name="skillIdLvl" val="48914-1;" /> <!-- Mother Tree's Light -->
+		<stat name="chance" val="100" />
+		<stat name="default_enabled" val="false" />
+		<stat name="removeEffectsOnExit" val="true" />
+		<stat name="showDangerIcon" val="false" />
+		<stat name="reuse" val="6000" /> <!-- Guess -->
+		<stat name="initialDelay" val="1000" />
+		<node X="11163" Y="52104" />
+	</zone>
+	<zone name="LandsOfShadow_Effect_4" type="EffectZone" shape="Cylinder" minZ="-13000" maxZ="-10000" rad="1100">
+		<stat name="skillIdLvl" val="48914-1;" /> <!-- Mother Tree's Light -->
+		<stat name="chance" val="100" />
+		<stat name="default_enabled" val="false" />
+		<stat name="removeEffectsOnExit" val="true" />
+		<stat name="showDangerIcon" val="false" />
+		<stat name="reuse" val="6000" /> <!-- Guess -->
+		<stat name="initialDelay" val="1000" />
+		<node X="9132" Y="53316" />
+	</zone>
+	<zone name="LandsOfShadow_Effect_5" type="EffectZone" shape="Cylinder" minZ="-13000" maxZ="-10000" rad="1600">
+		<stat name="skillIdLvl" val="48914-1;" /> <!-- Mother Tree's Light -->
+		<stat name="chance" val="100" />
+		<stat name="default_enabled" val="false" />
+		<stat name="removeEffectsOnExit" val="true" />
+		<stat name="showDangerIcon" val="false" />
+		<stat name="reuse" val="6000" /> <!-- Guess -->
+		<stat name="initialDelay" val="1000" />
+		<node X="10678" Y="56939" />
 	</zone>
 </list>

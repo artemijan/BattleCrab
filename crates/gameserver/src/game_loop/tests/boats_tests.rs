@@ -5,7 +5,7 @@ use super::*;
 use crate::game_loop::space::boats;
 
 use crate::model::boat::{
-    Boat, DockSchedule, DwellStage, Fare, InVehicle, RouteDef, RouteId, VehiclePathPoint,
+    Boat, DockSchedule, DwellStage, Fare, InVehicle, RouteDef, VehiclePathPoint,
 };
 use crate::model::components::space::Position;
 
@@ -47,7 +47,7 @@ fn dock(x: i32, y: i32) -> VehiclePathPoint {
 /// Register `def` and spawn a ferry on it.
 fn spawn_on(world: &mut World, def: RouteDef) -> i32 {
     let route = world.boat_routes.register(def);
-    boats::spawn_boat(world, route)
+    boats::spawn_boat(world, route).expect("AllowBoat is on")
 }
 
 /// A free (no-fare) harbor.
@@ -101,76 +101,6 @@ fn ferry_cycles_through_its_waypoints() {
     assert_eq!(pos(&world), (1200, 1000), "loops back to waypoint 0");
 }
 
-#[test]
-fn all_four_ferries_spawn_docked() {
-    let (mut world, _tx, _db, _l) = test_world();
-    boats::spawn_boats(&mut world);
-
-    // Collect every spawned ferry's route.
-    let mut routes: Vec<RouteId> = Vec::new();
-    world.objects.for_each_mut::<&Boat>(|boat| {
-        // Each ferry begins anchored at a harbor, so it is boardable at boot.
-        assert!(!boat.moving, "ferry starts anchored at a dock");
-        routes.push(boat.route);
-    });
-
-    assert_eq!(routes.len(), 4, "all four Interlude ferries spawn");
-
-    for &id in &routes {
-        assert!(
-            world.boat_routes.get(id).waypoints.last().unwrap().dock,
-            "every route ends at a dock (the ferry spawns anchored there)"
-        );
-    }
-
-    // The three point-to-point ferries have two harbors; the Innadril scenic
-    // tour loops through a single harbor. Match the multiset of dock counts.
-    let mut dock_counts: Vec<usize> = routes
-        .iter()
-        .map(|&id| {
-            world
-                .boat_routes
-                .get(id)
-                .waypoints
-                .iter()
-                .filter(|p| p.dock)
-                .count()
-        })
-        .collect();
-    dock_counts.sort_unstable();
-    assert_eq!(
-        dock_counts,
-        vec![1, 2, 2, 2],
-        "Innadril tour has one harbor, the other three ferries two each"
-    );
-
-    // Every harbor on every ferry now carries a departure-announcement schedule
-    // whose final stage departs silently (empty) — never; it always shouts.
-    for &id in &routes {
-        let def = world.boat_routes.get(id);
-        for dock_wp in def.waypoints.iter().filter(|p| p.dock) {
-            let sched = def
-                .schedule_of(dock_wp)
-                .expect("every ferry dock has an announcement schedule");
-            assert!(
-                sched.stages.len() >= 2,
-                "a dwell has an arrival stage and a departure stage"
-            );
-            assert!(
-                sched.stages.iter().all(|s| !s.messages.is_empty()),
-                "every dwell stage announces something"
-            );
-            assert_eq!(
-                sched.stages.last().unwrap().then_ms,
-                0,
-                "the final stage departs immediately after its shout"
-            );
-        }
-    }
-}
-
-/// A dock schedule short enough (test-scale) that the staged dwell can be
-/// driven in a handful of ticks instead of ten minutes.
 fn test_dock_sched() -> DockSchedule {
     DockSchedule {
         char_id: 801,
@@ -483,4 +413,38 @@ fn a_stop_on_deck_for_the_wrong_boat_is_ignored() {
     let iv = world.objects.get_component::<InVehicle>(&100).unwrap();
     assert_eq!((iv.seat_x, iv.seat_y), (7, 7), "the seat is untouched");
     assert!(drain(&mut rx).is_empty(), "and nothing is broadcast");
+}
+
+/// `MoveToLocationInAirShip` with no airship: a real walk is `ActionFailed`,
+/// a zero-length one is Java's throwing `StopMoveInVehicle`, so nothing.
+#[test]
+fn an_airship_walk_without_an_airship_fails() {
+    let (mut world, _tx, _db, _l) = test_world();
+    let mut rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
+    drain(&mut rx);
+    let body = |v: [i32; 7]| v.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>();
+    use crate::network::client_packets::ex_opcodes as exop;
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(
+            exop::EX_MOVE_TO_LOCATION_IN_AIRSHIP,
+            &body([7, 1, 2, 3, 1, 2, 3]),
+        ),
+    );
+    assert!(drain(&mut rx).is_empty());
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(
+            exop::EX_MOVE_TO_LOCATION_IN_AIRSHIP,
+            &body([7, 9, 2, 3, 1, 2, 3]),
+        ),
+    );
+    let out = drain(&mut rx);
+    assert_eq!(out.len(), 1);
+    assert_eq!(
+        out[0][0],
+        crate::network::server_packets::opcodes::ACTION_FAIL
+    );
 }

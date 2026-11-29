@@ -1237,10 +1237,6 @@
 		<node X="98304" Y="27767" />
 		<node X="120320" Y="32767" />
 	</zone>
-	<zone name="23_19_water1" type="WaterZone" shape="Cuboid" minZ="-5656" maxZ="-4656">
-		<node X="103091" Y="37760" />
-		<node X="128091" Y="62760" />
-	</zone>
 	<zone name="23_20_water1" type="WaterZone" shape="Cuboid" minZ="-7184" maxZ="-4864">
 		<node X="110208" Y="84224" />
 		<node X="110848" Y="84864" />
@@ -1685,12 +1681,48 @@
 		<node X="163840" Y="65760" />
 		<node X="173840" Y="95072" />
 	</zone>
-	<zone name="25_17_water1" type="WaterZone" shape="Cuboid" minZ="-5568" maxZ="-3248">
+	<zone name="25_17_water1" type="WaterZone" shape="Cuboid" minZ="-5568" maxZ="-3200">
 		<node X="168576" Y="-17920" />
 		<node X="169216" Y="-17280" />
 	</zone>
-	<zone name="25_17_water2" type="WaterZone" shape="Cuboid" minZ="-5568" maxZ="-4991">
+	<zone name="25_17_water2" type="WaterZone" shape="Cuboid" minZ="-5568" maxZ="-3200">
 		<node X="169216" Y="-17920" />
-		<node X="170688" Y="-17280" />
+		<node X="170490" Y="-17280" />
+	</zone>
+	<zone name="Forbitten Path Descend" type="WaterZone" shape="Cuboid" minZ="-4970" maxZ="-2681">
+		<node X="103807" Y="81660" />
+		<node X="104570" Y="80899" />
+	</zone>
+	<zone name="Forbitten Path Descend 2" type="WaterZone" shape="Cuboid" minZ="-4970" maxZ="-4478">
+		<node X="103926" Y="81413" />
+		<node X="104485" Y="83134" />
+	</zone>
+	<zone name="Water Temple 1" type="WaterZone" shape="Cuboid" minZ="-9188" maxZ="-8433">
+		<stat name="default_enabled" val="false" />
+		<stat name="instanceId" val="2008" />
+		<node X="73574" Y="241886" />
+		<node X="70424" Y="245061" />
+	</zone>
+	<zone name="Water Temple 2" type="WaterZone" shape="Cuboid" minZ="-8433" maxZ="-7660">
+		<stat name="default_enabled" val="false" />
+		<stat name="instanceId" val="2008" />
+		<node X="73574" Y="241886" />
+		<node X="70424" Y="245061" />
+	</zone>
+	<zone name="Water Temple 3" type="WaterZone" shape="Cuboid" minZ="-7660" maxZ="-6928">
+		<stat name="default_enabled" val="false" />
+		<stat name="instanceId" val="2008" />
+		<node X="73574" Y="241886" />
+		<node X="70424" Y="245061" />
+	</zone>
+	<zone name="Giran Square Water Zone" type="WaterZone" shape="NPoly" minZ="-3600" maxZ="-3500">
+		<stat name="default_enabled" val="false" />
+		<node X="83471" Y="147445" />
+		<node X="83468" Y="145997" />
+		<node X="83106" Y="145994" />
+		<node X="83105" Y="146690" />
+		<node X="82775" Y="146689" />
+		<node X="82689" Y="146784" />
+		<node X="82684" Y="147432" />
 	</zone>
 </list>

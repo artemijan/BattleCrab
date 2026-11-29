@@ -5,12 +5,12 @@
 //! targeted) and re-render their HTML menu after every action, exactly like the
 //! Java handlers.
 
-use crate::game_loop::helpers::{format_amount, nth_arg};
+use crate::game_loop::helpers::format_amount;
 use crate::model::Player;
 use crate::network::server_packets;
 use crate::world::World;
 
-use super::{menu::show_admin_html_replace, send_message, target_player};
+use super::{menu::send_admin_htm, send_message, send_sys_message};
 use crate::game_loop::helpers::player_name_or_empty;
 
 /// `Config.PC_CAFE_MAX_POINTS` — the stored-value ceiling, read from
@@ -29,32 +29,46 @@ fn max_points(world: &World) -> i32 {
 /// and the `pccafe.htm` menu it renders. `action` ∈ `set`/`increase`/`decrease`
 /// (target player or self) or `rewardOnline` (every online / in-range player).
 /// With no action it just (re)opens the menu.
-pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    if let Some(&action) = args.first() {
-        let target = target_player(world, object_id);
+///
+/// The arithmetic is Java's `int` arithmetic: `increase` by a negative value
+/// that takes the count below zero lands on the maximum (`pcCafeCount < 0` →
+/// `PC_CAFE_MAX_POINTS`), and a sum past `Integer.MAX_VALUE` wraps and does
+/// the same.
+pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    // `actualCommand.equals("admin_pccafepoints")` — case-sensitive, unlike
+    // the handler lookup that routed it here.
+    if full.split(' ').find(|t| !t.is_empty()) != Some("admin_pccafepoints") {
+        return;
+    }
+    let mut st = full.split(' ').filter(|t| !t.is_empty()).skip(1);
+    if let Some(action) = st.next() {
+        let target = points_target(world, object_id);
         // Java: no value token after the action → `return false` (no menu, no
         // message); a present-but-non-numeric value → menu + "Invalid Value!".
-        let Some(value_tok) = args.get(1) else { return };
-        let Some(value) = value_tok.parse::<i32>().ok() else {
-            show_pccafe_menu(world, client_id, object_id);
-            send_message(world, client_id, "Invalid Value!");
+        let Some(value_tok) = st.next() else { return };
+        let Ok(mut value) = value_tok.parse::<i32>() else {
+            if show_pccafe_menu(world, client_id, object_id, full) {
+                send_sys_message(world, client_id, "Invalid Value!");
+            }
             return;
         };
         let name = player_name_or_empty(world, target);
         let cur = points_of(world, target);
+        let max = max_points(world);
         match action {
             "set" => {
-                if value > max_points(world) {
-                    show_pccafe_menu(world, client_id, object_id);
-                    send_message(
-                        world,
-                        client_id,
-                        &format!("You cannot set more than {} PC points!", max_points(world)),
-                    );
+                if value > max {
+                    if show_pccafe_menu(world, client_id, object_id, full) {
+                        send_sys_message(
+                            world,
+                            client_id,
+                            &format!("You cannot set more than {max} PC points!"),
+                        );
+                    }
                     return;
                 }
-                let value = value.max(0);
-                set_points(world, target, value);
+                value = value.max(0);
+                crate::game_loop::character::pc_cafe::set_points(world, target, value);
                 announce(
                     world,
                     client_id,
@@ -65,18 +79,21 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
                 send_pccafe_packet(world, target, value, value);
             }
             "increase" => {
-                if cur == max_points(world) {
-                    show_pccafe_menu(world, client_id, object_id);
-                    send_message(
-                        world,
-                        client_id,
-                        &format!("{name} already have max count of PC points!"),
-                    );
+                if cur == max {
+                    if show_pccafe_menu(world, client_id, object_id, full) {
+                        send_message(
+                            world,
+                            client_id,
+                            &format!("{name} already have max count of PC points!"),
+                        );
+                    }
                     return;
                 }
-                let new_count =
-                    (cur as i64 + value as i64).clamp(0, max_points(world) as i64) as i32;
-                set_points(world, target, new_count);
+                let mut new_count = cur.wrapping_add(value).min(max);
+                if new_count < 0 {
+                    new_count = max;
+                }
+                crate::game_loop::character::pc_cafe::set_points(world, target, new_count);
                 announce(
                     world,
                     client_id,
@@ -88,16 +105,17 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
             }
             "decrease" => {
                 if cur == 0 {
-                    show_pccafe_menu(world, client_id, object_id);
-                    send_message(
-                        world,
-                        client_id,
-                        &format!("{name} already have min count of PC points!"),
-                    );
+                    if show_pccafe_menu(world, client_id, object_id, full) {
+                        send_message(
+                            world,
+                            client_id,
+                            &format!("{name} already have min count of PC points!"),
+                        );
+                    }
                     return;
                 }
-                let new_count = (cur - value).max(0);
-                set_points(world, target, new_count);
+                let new_count = cur.wrapping_sub(value).max(0);
+                crate::game_loop::character::pc_cafe::set_points(world, target, new_count);
                 announce(
                     world,
                     client_id,
@@ -105,15 +123,21 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
                     &format!("Admin decreased your PC Cafe point(s) by {value}!"),
                     &format!("You decreased PC Cafe point(s) of {name} by {value}"),
                 );
-                send_pccafe_packet(world, target, points_of(world, target), -value);
+                send_pccafe_packet(
+                    world,
+                    target,
+                    points_of(world, target),
+                    value.wrapping_neg(),
+                );
             }
             "rewardOnline" => {
                 // Java `rewardOnline`: the parsed `value` is the amount; the
-                // optional next token is the range (default 0 = all online).
-                let range = nth_arg::<i32>(args, 2).unwrap_or(0);
+                // optional next token is the range (a bad or missing one is 0,
+                // every online player).
+                let range = st.next().and_then(|t| t.parse::<i32>().ok()).unwrap_or(0);
                 let count = reward_online_pccafe(world, object_id, value, range);
                 if range <= 0 {
-                    send_message(
+                    send_sys_message(
                         world,
                         client_id,
                         &format!(
@@ -121,7 +145,7 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
                         ),
                     );
                 } else {
-                    send_message(
+                    send_sys_message(
                         world,
                         client_id,
                         &format!(
@@ -133,28 +157,63 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
             _ => {}
         }
     }
-    show_pccafe_menu(world, client_id, object_id);
+    show_pccafe_menu(world, client_id, object_id, full);
 }
 
-/// Java `AdminPcCafePoints.increaseForAll` — raise every online player's (or
-/// every in-range player's) PC-cafe points by `value`; returns how many.
-fn reward_online_pccafe(world: &mut World, gm_oid: i32, value: i32, range: i32) -> i32 {
+/// Both handlers' `getTarget`: `target.asPlayer()`, else the GM. A player is
+/// itself and a summon (servitor or pet) its owner; anything else is the GM.
+///
+/// Gap: Java's `EffectPoint` and `Decoy` also answer `asPlayer()` with their
+/// owner. The port's totems and decoys carry `SummonerRef`, but so do
+/// script-summoned NPCs, which Java answers with null, so they fall back to
+/// the GM here.
+fn points_target(world: &World, gm_oid: i32) -> i32 {
+    crate::game_loop::combat::target::current(world, gm_oid)
+        .and_then(|t| {
+            if world.objects.has_component::<Player>(&t) {
+                Some(t)
+            } else {
+                crate::game_loop::servitor::owner_of(world, t)
+            }
+        })
+        .unwrap_or(gm_oid)
+}
+
+/// The players `rewardOnline` walks: `World.getPlayers()` for no range, else
+/// `World.getVisibleObjectsInRange(gm, Player.class, range)` (the 3×3×3
+/// regions, same instance, 3D distance, the GM left out). Java's
+/// `increaseForAll` then keeps only `isOnlineInt() == 1`, a player with a
+/// connection.
+fn reward_targets(world: &World, gm_oid: i32, range: i32) -> Vec<i32> {
     let targets: Vec<i32> = if range <= 0 {
         world.in_game_player_oids().collect()
     } else {
-        super::creatures_in_range(world, gm_oid, range, true, false)
+        crate::game_loop::helpers::visible_players_in_range(world, gm_oid, range)
     };
+    targets
+        .into_iter()
+        .filter(|&t| super::helpers::client_for_player(world, t).is_some())
+        .collect()
+}
+
+/// Java `AdminPcCafePoints.increaseForAll` — raise every target's PC-cafe
+/// points by `value`; returns how many. Unlike `increase` it caps at
+/// `Integer.MAX_VALUE`, not the PC maximum: a player already at
+/// `Integer.MAX_VALUE` is skipped, and a negative result becomes it. The
+/// stored value is still capped by `setPcCafePoints`, but the message and
+/// the `ExPCCafePointInfo` carry the uncapped count.
+fn reward_online_pccafe(world: &mut World, gm_oid: i32, value: i32, range: i32) -> i32 {
     let mut count = 0;
-    for t in targets {
-        let Some(cur) = world
-            .objects
-            .get_component::<Player>(&t)
-            .map(|p| p.pccafe_points)
-        else {
+    for t in reward_targets(world, gm_oid, range) {
+        let cur = points_of(world, t);
+        if cur == i32::MAX {
             continue;
-        };
-        let new_count = (cur as i64 + value as i64).clamp(0, max_points(world) as i64) as i32;
-        set_points(world, t, new_count);
+        }
+        let mut new_count = cur.wrapping_add(value);
+        if new_count < 0 {
+            new_count = i32::MAX;
+        }
+        crate::game_loop::character::pc_cafe::set_points(world, t, new_count);
         send_player_message(
             world,
             t,
@@ -169,48 +228,61 @@ fn reward_online_pccafe(world: &mut World, gm_oid: i32, value: i32, range: i32) 
 /// `AdminPrimePoints` — `//primepoints [action] [value] [range]` and the
 /// `primepoints.htm` menu. Prime (NCoin) points are account-scoped: Java stores
 /// them in the `account_gsdata` "PRIME_POINTS" variable via
-/// `AccountVariables.setPrimePoints`/`storeMe` (always `max(value, 0)`, capped
-/// at `Integer.MAX_VALUE`). This port keeps a per-player mirror
-/// (`Player.prime_points`, loaded at enter-world) and write-throughs each change
-/// to the DB immediately. One account has one online character here, so the
-/// per-player mirror is a documented multi-box simplification.
-pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    if let Some(&action) = args.first() {
-        let target = target_player(world, object_id);
+/// `AccountVariables.setPrimePoints`/`storeMe` (always `max(value, 0)`).
+/// This port keeps a per-player mirror (`Player.prime_points`, loaded at
+/// enter-world) and write-throughs each change to the DB immediately. One
+/// account has one online character here, so the per-player mirror is a
+/// documented multi-box simplification.
+///
+/// `set` reports the value as typed, even a negative one that is stored as
+/// 0. `increase` and `decrease` use Java's `int` arithmetic like
+/// [`admin_pccafepoints`], with `Integer.MAX_VALUE` as the ceiling.
+pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    // `actualCommand.equals("admin_primepoints")`, as above.
+    if full.split(' ').find(|t| !t.is_empty()) != Some("admin_primepoints") {
+        return;
+    }
+    let mut st = full.split(' ').filter(|t| !t.is_empty()).skip(1);
+    if let Some(action) = st.next() {
+        let target = points_target(world, object_id);
         // Java: no value token → `return false` (no menu); non-numeric → menu +
         // "Invalid Value!".
-        let Some(value_tok) = args.get(1) else { return };
-        let Some(value) = value_tok.parse::<i32>().ok() else {
-            show_primepoints_menu(world, client_id, object_id);
-            send_message(world, client_id, "Invalid Value!");
+        let Some(value_tok) = st.next() else { return };
+        let Ok(value) = value_tok.parse::<i32>() else {
+            if show_primepoints_menu(world, client_id, object_id, full) {
+                send_sys_message(world, client_id, "Invalid Value!");
+            }
             return;
         };
         let name = player_name_or_empty(world, target);
-        let cur = prime_of(world, target);
+        let cur = crate::game_loop::commerce::prime_shop::prime_points(world, target);
         match action {
             "set" => {
-                set_prime(world, target, value);
-                let stored = value.max(0);
+                crate::game_loop::commerce::prime_shop::set_prime_points(world, target, value);
                 announce(
                     world,
                     client_id,
                     target,
-                    &format!("Admin set your Prime Point(s) to {stored}!"),
-                    &format!("You set {stored} Prime Point(s) to player {name}"),
+                    &format!("Admin set your Prime Point(s) to {value}!"),
+                    &format!("You set {value} Prime Point(s) to player {name}"),
                 );
             }
             "increase" => {
                 if cur == i32::MAX {
-                    show_primepoints_menu(world, client_id, object_id);
-                    send_message(
-                        world,
-                        client_id,
-                        &format!("{name} already have max count of Prime Points!"),
-                    );
+                    if show_primepoints_menu(world, client_id, object_id, full) {
+                        send_message(
+                            world,
+                            client_id,
+                            &format!("{name} already have max count of Prime Points!"),
+                        );
+                    }
                     return;
                 }
-                let new_count = (cur as i64 + value as i64).clamp(0, i32::MAX as i64) as i32;
-                set_prime(world, target, new_count);
+                let mut new_count = cur.wrapping_add(value);
+                if new_count < 0 {
+                    new_count = i32::MAX;
+                }
+                crate::game_loop::commerce::prime_shop::set_prime_points(world, target, new_count);
                 announce(
                     world,
                     client_id,
@@ -221,16 +293,17 @@ pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i3
             }
             "decrease" => {
                 if cur == 0 {
-                    show_primepoints_menu(world, client_id, object_id);
-                    send_message(
-                        world,
-                        client_id,
-                        &format!("{name} already have min count of Prime Points!"),
-                    );
+                    if show_primepoints_menu(world, client_id, object_id, full) {
+                        send_message(
+                            world,
+                            client_id,
+                            &format!("{name} already have min count of Prime Points!"),
+                        );
+                    }
                     return;
                 }
-                let new_count = (cur - value).max(0);
-                set_prime(world, target, new_count);
+                let new_count = cur.wrapping_sub(value).max(0);
+                crate::game_loop::commerce::prime_shop::set_prime_points(world, target, new_count);
                 announce(
                     world,
                     client_id,
@@ -240,10 +313,10 @@ pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i3
                 );
             }
             "rewardOnline" => {
-                let range = nth_arg::<i32>(args, 2).unwrap_or(0);
+                let range = st.next().and_then(|t| t.parse::<i32>().ok()).unwrap_or(0);
                 let count = reward_online_prime(world, object_id, value, range);
                 if range <= 0 {
-                    send_message(
+                    send_sys_message(
                         world,
                         client_id,
                         &format!(
@@ -251,7 +324,7 @@ pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i3
                         ),
                     );
                 } else {
-                    send_message(
+                    send_sys_message(
                         world,
                         client_id,
                         &format!(
@@ -263,28 +336,24 @@ pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i3
             _ => {}
         }
     }
-    show_primepoints_menu(world, client_id, object_id);
+    show_primepoints_menu(world, client_id, object_id, full);
 }
 
-/// Java `AdminPrimePoints.increaseForAll` — raise every online (or in-range)
-/// player's prime points by `value`; returns how many were affected.
+/// Java `AdminPrimePoints.increaseForAll` — raise every target's prime
+/// points by `value`; a player at `Integer.MAX_VALUE` is skipped and a
+/// negative result becomes it. Returns how many were raised.
 fn reward_online_prime(world: &mut World, gm_oid: i32, value: i32, range: i32) -> i32 {
-    let targets: Vec<i32> = if range <= 0 {
-        world.in_game_player_oids().collect()
-    } else {
-        super::creatures_in_range(world, gm_oid, range, true, false)
-    };
     let mut count = 0;
-    for t in targets {
-        let Some(cur) = world
-            .objects
-            .get_component::<Player>(&t)
-            .map(|p| p.prime_points)
-        else {
+    for t in reward_targets(world, gm_oid, range) {
+        let cur = crate::game_loop::commerce::prime_shop::prime_points(world, t);
+        if cur == i32::MAX {
             continue;
-        };
-        let new_count = (cur as i64 + value as i64).clamp(0, i32::MAX as i64) as i32;
-        set_prime(world, t, new_count);
+        }
+        let mut new_count = cur.wrapping_add(value);
+        if new_count < 0 {
+            new_count = i32::MAX;
+        }
+        crate::game_loop::commerce::prime_shop::set_prime_points(world, t, new_count);
         send_player_message(
             world,
             t,
@@ -295,55 +364,37 @@ fn reward_online_prime(world: &mut World, gm_oid: i32, value: i32, range: i32) -
     count
 }
 
-fn show_primepoints_menu(world: &World, client_id: u32, object_id: i32) {
-    let target = target_player(world, object_id);
-    let points = format_amount(prime_of(world, target) as i64);
+/// `showMenuHtml`: `primepoints.htm` for the current target. Returns whether
+/// it went out; a missing page is `setHtml`'s exception instead.
+fn show_primepoints_menu(world: &World, client_id: u32, object_id: i32, full: &str) -> bool {
+    let target = points_target(world, object_id);
+    let points =
+        format_amount(crate::game_loop::commerce::prime_shop::prime_points(world, target) as i64);
     let name = player_name_or_empty(world, target);
-    show_admin_html_replace(
+    send_admin_htm(
         world,
         client_id,
+        full,
+        1,
         "primepoints.htm",
         &[("points", points), ("targetName", name)],
-    );
+    )
 }
 
-fn prime_of(world: &World, target: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Player>(&target)
-        .map_or(0, |p| p.prime_points)
-}
-
-/// Java `Player.setPrimePoints` — store `max(value, 0)` on the account var,
-/// with immediate write-through to `account_gsdata` (Java `storeMe`).
-fn set_prime(world: &mut World, target: i32, value: i32) {
-    let value = value.max(0);
-    let Some(account) = ({
-        let p = world.objects.get_component_mut::<Player>(&target);
-        p.map(|p| {
-            p.prime_points = value;
-            p.account.clone()
-        })
-    }) else {
-        return;
-    };
-    let _ = world.db.send(crate::db::DbCommand::StoreAccountVar {
-        account_name: account,
-        var: "PRIME_POINTS".to_string(),
-        value: value.to_string(),
-    });
-}
-
-fn show_pccafe_menu(world: &World, client_id: u32, object_id: i32) {
-    let target = target_player(world, object_id);
+/// `showMenuHtml`: `pccafe.htm` for the current target. Returns whether it
+/// went out; a missing page is `setHtml`'s exception instead.
+fn show_pccafe_menu(world: &World, client_id: u32, object_id: i32, full: &str) -> bool {
+    let target = points_target(world, object_id);
     let points = format_amount(points_of(world, target) as i64);
     let name = player_name_or_empty(world, target);
-    show_admin_html_replace(
+    send_admin_htm(
         world,
         client_id,
+        full,
+        1,
         "pccafe.htm",
         &[("points", points), ("targetName", name)],
-    );
+    )
 }
 
 fn points_of(world: &World, target: i32) -> i32 {
@@ -353,25 +404,17 @@ fn points_of(world: &World, target: i32) -> i32 {
         .map_or(0, |p| p.pccafe_points)
 }
 
-/// Java `Player.setPcCafePoints` — store the value capped at the max.
-fn set_points(world: &mut World, target: i32, value: i32) {
-    let capped = value.min(max_points(world));
-    if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
-        p.pccafe_points = capped;
-    }
-}
-
-/// Java `target.sendMessage(...)` — a system message to the target player (the
-/// GM themselves when self-targeted).
 /// Tell the target what a GM just did to them, and confirm it back to the GM.
 ///
 /// Every `set` / `increase` / `decrease` arm of both point commands sends this
 /// pair; only the two message texts differ.
 fn announce(world: &World, client_id: u32, target: i32, to_target: &str, to_gm: &str) {
     send_player_message(world, target, to_target);
-    send_message(world, client_id, to_gm);
+    send_sys_message(world, client_id, to_gm);
 }
 
+/// Java `target.sendMessage(...)` — a system message to the target player (the
+/// GM themselves when self-targeted).
 fn send_player_message(world: &World, target: i32, text: &str) {
     if let Some(cid) = super::helpers::client_for_player(world, target) {
         send_message(world, cid, text);

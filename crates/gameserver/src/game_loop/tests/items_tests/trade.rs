@@ -25,16 +25,16 @@ fn heal_on_other_restores_hp_with_formula() {
 
     advance_ticks(&mut world, 10); // hit 500 ms + cancel 500 ms
 
-    let heal = formulas::heal::calc_heal(
-        83.0,
-        pcs(&world, 3001).m_atk,
-        false,
-        false,
-        false,
-        0,
-        formulas::heal::HealCaster::PlayerMage,
-        1.0,
-    );
+    let heal = 83.0
+        + formulas::heal::calc_heal(
+            pcs(&world, 3001).m_atk,
+            false,
+            false,
+            0,
+            formulas::heal::HealCaster::PlayerMage,
+            1.0,
+            1.0,
+        );
     assert!(
         heal > 50.0,
         "sanity: heal ({heal}) overflows the missing 50 HP"
@@ -59,7 +59,8 @@ fn heal_on_other_restores_hp_with_formula() {
 }
 
 /// The `Buy <listId>` bypass opens the buy window: the BUY tab (type 0,
-/// list id + adena + both products) and the SELL tab (type 1).
+/// list id + adena + both products), the SELL tab (type 1) and the castle
+/// tax tab (type 3), as `Merchant.showBuyWindow` sends them.
 #[test]
 fn buy_bypass_opens_buy_and_sell_tabs() {
     let (mut world, _db_rx, mut rx) = shop_world();
@@ -69,7 +70,7 @@ fn buy_bypass_opens_buy_and_sell_tabs() {
         .iter()
         .filter(|p| is_ex(p, crate::network::trade::EX_BUY_SELL_LIST))
         .collect();
-    assert_eq!(tabs.len(), 2, "buy + sell tab");
+    assert_eq!(tabs.len(), 3, "buy, sell and tax tabs");
     // BUY tab: type 0, money 1000, list id 3, then the product table.
     let buy = tabs[0];
     assert_eq!(i32::from_le_bytes(buy[3..7].try_into().unwrap()), 0);
@@ -77,6 +78,7 @@ fn buy_bypass_opens_buy_and_sell_tabs() {
     assert_eq!(i32::from_le_bytes(buy[15..19].try_into().unwrap()), 3);
     // SELL tab leads with type 1.
     assert_eq!(i32::from_le_bytes(tabs[1][3..7].try_into().unwrap()), 1);
+    assert_eq!(i32::from_le_bytes(tabs[2][3..7].try_into().unwrap()), 3);
 
     // A non-merchant NPC refuses the same bypass.
     add_test_npc(&mut world, NPC_OID + 1, 30002, "Folk", 5, 120, 0, 0);
@@ -118,6 +120,7 @@ fn private_store_sell_and_buy() {
     w.write_i32(crystal_oid);
     w.write_i64(4);
     w.write_i64(100);
+    w.write_string(""); // unknown
     on_packet(&mut world, 1, w.into_bytes());
     assert_eq!(
         world
@@ -146,7 +149,29 @@ fn private_store_sell_and_buy() {
     w.write_i32(crystal_oid);
     w.write_i64(4);
     w.write_i64(100);
+    drain(&mut seller_rx);
     on_packet(&mut world, 2, w.into_bytes());
+
+    // `TradeList.privateStoreBuy`'s messages: crystals stack, so the counted
+    // pair; and the owner's `ExPrivateStoreSellingResult` (0xFE:0x1C9).
+    let to_seller = drain(&mut seller_rx);
+    assert!(has_sm(
+        &to_seller,
+        server_packets::sm_ids::C1_PURCHASED_S3_S2_S
+    ));
+    assert!(has_sm(
+        &drain(&mut buyer_rx),
+        server_packets::sm_ids::YOU_HAVE_PURCHASED_S3_S2_S_FROM_C1
+    ));
+    let result = to_seller
+        .iter()
+        .find(|p| p[0] == 0xFE && p[1..3] == [0xC9, 0x01])
+        .expect("the selling result");
+    assert_eq!(
+        i32::from_le_bytes(result[3..7].try_into().unwrap()),
+        crystal_oid
+    );
+    assert_eq!(i64::from_le_bytes(result[7..15].try_into().unwrap()), 4);
 
     assert_eq!(
         world
@@ -299,8 +324,95 @@ fn player_trade_swaps_items() {
     );
 }
 
+/// `TradeList.addItem` refuses a count above what the bag holds and a second
+/// offer of the same item, and an accepted offer echoes `TradeOwnAdd`,
+/// `TradeUpdate` (what is left in the bag) and `TradeOtherAdd` in both phases.
+#[test]
+fn trade_offers_follow_java_add_rules() {
+    use commons::network::PacketReader;
+
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    let mut a_rx = ingame_player_access(&mut world, 1, 9700, 0);
+    let mut b_rx = ingame_player_access(&mut world, 2, 9701, 0);
+    inventory::add_inventory_item(&mut world, 9700, 1458, 10).unwrap(); // Crystal D
+    let crystal = item_oid(&world, 9700, 1458);
+    let one_int = |op: u8, v: i32| {
+        let mut w = PacketWriter::new();
+        w.write_u8(op);
+        w.write_i32(v);
+        w.into_bytes()
+    };
+    let add = |oid: i32, n: i64| {
+        let mut w = PacketWriter::new();
+        w.write_u8(cop::ADD_TRADE_ITEM);
+        w.write_i32(0);
+        w.write_i32(oid);
+        w.write_i64(n);
+        w.into_bytes()
+    };
+    let offered = |world: &World| {
+        world
+            .objects
+            .get_component::<model::components::commerce::Trade>(&9700)
+            .unwrap()
+            .items
+            .iter()
+            .map(|s| s.count)
+            .collect::<Vec<_>>()
+    };
+    on_packet(&mut world, 1, one_int(cop::TRADE_REQUEST, 9701));
+    on_packet(&mut world, 2, one_int(cop::ANSWER_TRADE_REQUEST, 1));
+    let opened = drain(&mut a_rx);
+    let starts: Vec<_> = opened
+        .iter()
+        .filter(|p| p[0] == server_packets::opcodes::TRADE_START)
+        .collect();
+    assert_eq!(starts.len(), 2, "TradeStart goes out in both phases");
+    assert_eq!((starts[0][1], starts[1][1]), (1, 2));
+    drain(&mut b_rx);
+
+    on_packet(&mut world, 1, add(crystal, 11));
+    assert!(offered(&world).is_empty(), "more than the bag holds");
+
+    on_packet(&mut world, 1, add(crystal, 4));
+    assert_eq!(offered(&world), [4]);
+    let out = drain(&mut a_rx);
+    let update = out
+        .iter()
+        .find(|p| p[0] == server_packets::opcodes::TRADE_UPDATE && p[1] == 2)
+        .expect("TradeUpdate phase 2");
+    let mut r = PacketReader::new(&update[2..]);
+    assert_eq!(r.read_i32(), Some(1));
+    assert_eq!(r.read_i32(), Some(1));
+    assert_eq!(r.read_i16(), Some(3), "a stack with some left is modified");
+    r.read_bytes(2 + 4 + 4 + 1);
+    assert_eq!(r.read_i64(), Some(6), "what is left in the bag");
+    assert_eq!(
+        out.iter()
+            .filter(|p| p[0] == server_packets::opcodes::TRADE_OWN_ADD)
+            .count(),
+        2
+    );
+    assert_eq!(
+        drain(&mut b_rx)
+            .iter()
+            .filter(|p| p[0] == server_packets::opcodes::TRADE_OTHER_ADD)
+            .count(),
+        2
+    );
+
+    on_packet(&mut world, 1, add(crystal, 2));
+    assert_eq!(
+        offered(&world),
+        [4],
+        "an item already offered stays as it was"
+    );
+}
+
 /// Build a `SetPrivateStoreListBuy` body: the wanted lines, keyed by item id
-/// with the client's enchant/augment/element tail.
+/// with the client's enchant/augment/element tail and empty ensoul arrays.
 fn set_buy_list(lines: &[(i32, i64, i64)]) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(cop::SET_PRIVATE_STORE_LIST_BUY);
@@ -313,10 +425,17 @@ fn set_buy_list(lines: &[(i32, i64, i64)]) -> Vec<u8> {
         w.write_i64(price);
         w.write_i32(0); // augment option 1
         w.write_i32(0); // augment option 2
+        w.write_i32(0); // augment option 3
         for _ in 0..8 {
             w.write_i16(0); // attack element + six defences
         }
         w.write_i32(0); // visual id
+        w.write_u8(0); // soul-crystal options
+        w.write_u8(0); // special soul-crystal options
+        for _ in 0..5 {
+            w.write_u8(0); // unknown
+        }
+        w.write_string(""); // unknown
     }
     w.into_bytes()
 }
@@ -374,11 +493,29 @@ fn private_buy_store_takes_items_and_pays_out() {
     );
 
     // The customer offers ten, but only four are wanted — the rest stay put.
+    drain(&mut owner_rx);
+    drain(&mut seller_rx);
     on_packet(
         &mut world,
         2,
         store_sell_body(9610, &[(crystal_oid, 1458, 10, 100)]),
     );
+    // `TradeList.privateStoreSell`: the owner bought, so the messages swap
+    // sides, and the owner hears `ExPrivateStoreBuyingResult` (0xFE:0x1C8).
+    let to_owner = drain(&mut owner_rx);
+    assert!(has_sm(
+        &to_owner,
+        server_packets::sm_ids::YOU_HAVE_PURCHASED_S3_S2_S_FROM_C1
+    ));
+    assert!(has_sm(
+        &drain(&mut seller_rx),
+        server_packets::sm_ids::C1_PURCHASED_S3_S2_S
+    ));
+    let result = to_owner
+        .iter()
+        .find(|p| p[0] == 0xFE && p[1..3] == [0xC8, 0x01])
+        .expect("the buying result");
+    assert_eq!(i64::from_le_bytes(result[7..15].try_into().unwrap()), 4);
     {
         let seller_inv = world.objects.get_component::<Inventory>(&9611).unwrap();
         assert_eq!(
@@ -559,8 +696,9 @@ fn package_store_is_all_or_nothing() {
         .into_iter()
         .find(|p| p[0] == server_packets::opcodes::PRIVATE_STORE_MANAGE_LIST)
         .expect("the manage window");
+    assert_eq!(manage[1], 1, "the header phase comes first");
     assert_eq!(
-        i32::from_le_bytes([manage[5], manage[6], manage[7], manage[8]]),
+        i32::from_le_bytes([manage[6], manage[7], manage[8], manage[9]]),
         1,
         "the window is flagged as a package sale"
     );
@@ -573,9 +711,11 @@ fn package_store_is_all_or_nothing() {
     w.write_i32(a);
     w.write_i64(5);
     w.write_i64(100);
+    w.write_string("");
     w.write_i32(b);
     w.write_i64(5);
     w.write_i64(200);
+    w.write_string("");
     on_packet(&mut world, 1, w.into_bytes());
     assert_eq!(
         world
@@ -730,5 +870,547 @@ fn a_shop_window_suppresses_item_list_refreshes_briefly() {
     assert!(
         !drain(&mut rx).is_empty(),
         "refreshes are answered again once the window has settled"
+    );
+}
+
+/// **The buy-store setup window is two-phase, and its reference list is
+/// Java's `getUniqueItems(false, true, true)`.** Phase 1 carries the owner and
+/// adena behind a hard 0 count; phase 2 lists one line per item id, leaving
+/// out adena and anything equipped — but a spare copy of an equipped item
+/// still shows.
+#[test]
+fn buy_manage_window_lists_unique_available_items() {
+    use crate::model::inventory::Inventory;
+    use commons::network::PacketReader;
+
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4400_0000..0x4400_0200;
+    let mut rx = ingame_player_access(&mut world, 1, 9800, 0);
+    inventory::add_inventory_item(&mut world, 9800, 57, 1_000).unwrap();
+    {
+        let World { objects, data, .. } = &mut world;
+        let inv = objects.get_component_mut::<Inventory>(&9800).unwrap();
+        inv.add_item(&data.item_data, 9801, 1, 1); // Short Sword, equipped below
+        inv.add_item(&data.item_data, 9802, 1, 1); // its spare
+        inv.add_item(&data.item_data, 9803, 1458, 5); // Crystal (D)
+    }
+    items::handle_use_item(&mut world, 1, &use_item_body(9801));
+    drain(&mut rx);
+
+    let mut w = PacketWriter::new();
+    w.write_u8(cop::REQUEST_PRIVATE_STORE_MANAGE_BUY);
+    on_packet(&mut world, 1, w.into_bytes());
+    let windows: Vec<_> = drain(&mut rx)
+        .into_iter()
+        .filter(|p| p[0] == server_packets::opcodes::PRIVATE_STORE_BUY_MANAGE_LIST)
+        .collect();
+    assert_eq!(windows.len(), 2, "header then items");
+
+    let mut r = PacketReader::new(&windows[0][1..]);
+    assert_eq!(r.read_u8().unwrap(), 1);
+    assert_eq!(r.read_i32().unwrap(), 9800);
+    assert_eq!(r.read_i64().unwrap(), 1_000);
+    assert_eq!(r.read_i32().unwrap(), 0, "phase 1 hides the list");
+
+    let mut r = PacketReader::new(&windows[1][1..]);
+    assert_eq!(r.read_u8().unwrap(), 2);
+    assert_eq!(r.read_i32().unwrap(), 2, "spare sword + crystals");
+    assert_eq!(r.read_i32().unwrap(), 2);
+    r.read_i16().unwrap(); // mask
+    let first_oid = r.read_i32().unwrap();
+    assert!(
+        first_oid == 9802 || first_oid == 9803,
+        "neither adena nor the worn sword lead the list (got {first_oid})"
+    );
+}
+
+/// Two players with a trade open, A offering `a_item` x `a_n` (and B offering
+/// nothing). Returns the world, both receivers and A's item object id.
+fn open_trade(
+    a_item: i32,
+    a_n: i64,
+) -> (
+    World,
+    UnboundedReceiver<bytes::Bytes>,
+    UnboundedReceiver<bytes::Bytes>,
+    i32,
+) {
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    let mut a_rx = ingame_player_access(&mut world, 1, 9700, 0);
+    let mut b_rx = ingame_player_access(&mut world, 2, 9701, 0);
+    inventory::add_inventory_item(&mut world, 9700, a_item, a_n).unwrap();
+    let a_oid = item_oid(&world, 9700, a_item);
+    let one_int = |op: u8, v: i32| {
+        let mut w = PacketWriter::new();
+        w.write_u8(op);
+        w.write_i32(v);
+        w.into_bytes()
+    };
+    on_packet(&mut world, 1, one_int(cop::TRADE_REQUEST, 9701));
+    on_packet(&mut world, 2, one_int(cop::ANSWER_TRADE_REQUEST, 1));
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+    (world, a_rx, b_rx, a_oid)
+}
+
+fn trade_packet(op: u8, fields: &[i64]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(op);
+    match fields {
+        [oid, n] => {
+            w.write_i32(0);
+            w.write_i32(*oid as i32);
+            w.write_i64(*n);
+        }
+        [v] => w.write_i32(*v as i32),
+        _ => {}
+    }
+    w.into_bytes()
+}
+
+/// `TradeList.doExchange`: a finished trade says "Your trade was successful.",
+/// and `onTradeConfirm` tells the other side who confirmed first.
+#[test]
+fn a_finished_trade_says_so_and_a_confirm_names_the_confirmer() {
+    let (mut world, mut a_rx, mut b_rx, a_oid) = open_trade(1458, 10);
+    on_packet(
+        &mut world,
+        1,
+        trade_packet(cop::ADD_TRADE_ITEM, &[a_oid.into(), 4]),
+    );
+    drain(&mut b_rx);
+
+    on_packet(&mut world, 1, trade_packet(cop::TRADE_DONE, &[1]));
+    assert!(
+        has_sm(
+            &drain(&mut b_rx),
+            server_packets::sm_ids::C1_HAS_CONFIRMED_THE_TRADE
+        ),
+        "the partner is told who confirmed"
+    );
+
+    // The offer is frozen once confirmed.
+    on_packet(
+        &mut world,
+        1,
+        trade_packet(cop::ADD_TRADE_ITEM, &[a_oid.into(), 5]),
+    );
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::YOU_MAY_NO_LONGER_ADJUST_ITEMS_IN_THE_TRADE_BECAUSE_THE_TRADE_HAS_BEEN_CONFIRMED
+    ));
+
+    on_packet(&mut world, 2, trade_packet(cop::TRADE_DONE, &[1]));
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::YOUR_TRADE_WAS_SUCCESSFUL
+    ));
+    assert!(has_sm(
+        &drain(&mut b_rx),
+        server_packets::sm_ids::YOUR_TRADE_WAS_SUCCESSFUL
+    ));
+    assert_eq!(inventory::count_of(&world, 9701, 1458), 4);
+}
+
+/// `doExchange`'s weight gate: items that would push the receiver past their
+/// load move nothing and both sides are told.
+#[test]
+fn a_trade_past_the_receivers_weight_moves_nothing() {
+    let (mut world, mut a_rx, mut b_rx, a_oid) = open_trade(1060, 10);
+    on_packet(
+        &mut world,
+        1,
+        trade_packet(cop::ADD_TRADE_ITEM, &[a_oid.into(), 10]),
+    );
+    // Nobody can carry anything.
+    world.cfg.character.alt_weight_limit = 0.0001;
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+
+    on_packet(&mut world, 1, trade_packet(cop::TRADE_DONE, &[1]));
+    on_packet(&mut world, 2, trade_packet(cop::TRADE_DONE, &[1]));
+
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::WEIGHT_LIMIT_IS_EXCEEDED
+    ));
+    assert!(has_sm(
+        &drain(&mut b_rx),
+        server_packets::sm_ids::WEIGHT_LIMIT_IS_EXCEEDED
+    ));
+    assert_eq!(inventory::count_of(&world, 9700, 1060), 10, "nothing moved");
+    assert_eq!(inventory::count_of(&world, 9701, 1060), 0);
+}
+
+/// `SendWareHouseWithDrawList`'s room checks: a withdrawal that would push the
+/// bag past its load moves nothing and says "Weight limit is exceeded."
+#[test]
+fn a_withdrawal_past_the_weight_limit_moves_nothing() {
+    use crate::game_loop::commerce::warehouse;
+    use crate::model::inventory::{Inventory, Warehouse};
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    let mut rx = ingame_player_access(&mut world, 1, 9700, 0);
+    let oid = 0x4900_0001;
+    let mut wh = Inventory::new();
+    wh.add_item(&world.data.item_data, oid, 1060, 10);
+    world.objects.add_components(&9700, Warehouse(wh));
+    world.cfg.character.alt_weight_limit = 0.0001;
+    drain(&mut rx);
+
+    let mut w = PacketWriter::new();
+    w.write_i32(1);
+    w.write_i32(oid);
+    w.write_i64(10);
+    warehouse::handle_withdraw(&mut world, 1, &w.into_bytes());
+
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::WEIGHT_LIMIT_IS_EXCEEDED
+    ));
+    assert_eq!(inventory::count_of(&world, 9700, 1060), 0);
+}
+
+/// `LimitedSayha` (71900 = one day): the first use sets the grace end time and
+/// spends the item; a second use finds the time no later, says so and keeps it.
+#[test]
+fn a_limited_sayha_item_extends_the_grace_once() {
+    use crate::model::components::player::{LIMITED_SAYHA_GRACE_ENDTIME, PlayerVariables};
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    let mut rx = ingame_player_access(&mut world, 1, 9700, 0);
+    world
+        .objects
+        .add_components(&9700, PlayerVariables::default());
+    inventory::add_inventory_item(&mut world, 9700, 71900, 2).unwrap();
+    let oid = item_oid(&world, 9700, 71900);
+    drain(&mut rx);
+
+    items::handle_use_item(&mut world, 1, &use_item_body(oid));
+    let end = world
+        .objects
+        .get_component::<PlayerVariables>(&9700)
+        .unwrap()
+        .get_long(LIMITED_SAYHA_GRACE_ENDTIME, 0);
+    assert!(
+        end > commons::util::now_millis(),
+        "the grace end time is set"
+    );
+    assert_eq!(
+        inventory::count_of(&world, 9700, 71900),
+        1,
+        "one item spent"
+    );
+
+    advance_ticks(&mut world, 100);
+    items::handle_use_item(&mut world, 1, &use_item_body(oid));
+    assert_eq!(
+        inventory::count_of(&world, 9700, 71900),
+        1,
+        "a second day does not extend a day that is still running"
+    );
+}
+
+/// `UseItem`'s DECO branch: a talisman that is not worn needs an open talisman
+/// slot — with none, "No equipment slot available".
+#[test]
+fn a_talisman_without_a_slot_says_no_slot_is_available() {
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    let mut rx = ingame_player_access(&mut world, 1, 9700, 0);
+    world
+        .objects
+        .get_component_mut::<Player>(&9700)
+        .unwrap()
+        .entered_world = true;
+    inventory::add_inventory_item(&mut world, 9700, 100547, 1).unwrap();
+    let oid = item_oid(&world, 9700, 100547);
+    drain(&mut rx);
+
+    items::handle_use_item(&mut world, 1, &use_item_body(oid));
+
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::NO_EQUIPMENT_SLOT_AVAILABLE
+    ));
+}
+
+/// `UseItem`'s tail: an ensoul stone opens the ensoul window.
+#[test]
+fn using_an_ensoul_stone_opens_the_ensoul_window() {
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.data.ensoul = crate::data::ensoul_data::EnsoulData::load_from(crate::data::DIST_GAME);
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    let mut rx = ingame_player_access(&mut world, 1, 9700, 0);
+    inventory::add_inventory_item(&mut world, 9700, 90534, 1).unwrap();
+    let oid = item_oid(&world, 9700, 90534);
+    drain(&mut rx);
+
+    items::handle_use_item(&mut world, 1, &use_item_body(oid));
+
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| is_ex(p, server_packets::opcodes::EX_SHOW_ENSOUL_WINDOW)),
+        "the ensoul window opens"
+    );
+}
+
+/// `TradeRequest`: a self-target is "incorrect", an asked player already in a
+/// trade is named busy, and a request opens with "You have requested a trade".
+#[test]
+fn a_trade_request_answers_with_java_messages() {
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    let mut a_rx = ingame_player_access(&mut world, 1, 9700, 0);
+    let mut b_rx = ingame_player_access(&mut world, 2, 9701, 0);
+    let mut c_rx = ingame_player_access(&mut world, 3, 9702, 0);
+    let ask = |world: &mut World, cid: u32, target: i32| {
+        let mut w = PacketWriter::new();
+        w.write_u8(cop::TRADE_REQUEST);
+        w.write_i32(target);
+        on_packet(world, cid, w.into_bytes());
+    };
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+    drain(&mut c_rx);
+
+    ask(&mut world, 1, 9700);
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::THAT_IS_AN_INCORRECT_TARGET
+    ));
+
+    ask(&mut world, 1, 9701);
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::YOU_HAVE_REQUESTED_A_TRADE_WITH_C1
+    ));
+    // B accepts: A and B trade; C asking B is told B is busy.
+    let mut w = PacketWriter::new();
+    w.write_u8(cop::ANSWER_TRADE_REQUEST);
+    w.write_i32(1);
+    on_packet(&mut world, 2, w.into_bytes());
+    drain(&mut c_rx);
+    ask(&mut world, 3, 9701);
+    assert!(has_sm(
+        &drain(&mut c_rx),
+        server_packets::sm_ids::C1_IS_ALREADY_TRADING_WITH_ANOTHER_PERSON_PLEASE_TRY_AGAIN_LATER
+    ));
+}
+
+/// `AnswerTradeRequest`: declining tells the requester who said no.
+#[test]
+fn declining_a_trade_names_the_decliner() {
+    let (mut world, ..) = admin_world();
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    let mut a_rx = ingame_player_access(&mut world, 1, 9700, 0);
+    let _b_rx = ingame_player_access(&mut world, 2, 9701, 0);
+    let mut w = PacketWriter::new();
+    w.write_u8(cop::TRADE_REQUEST);
+    w.write_i32(9701);
+    on_packet(&mut world, 1, w.into_bytes());
+    drain(&mut a_rx);
+    let mut w = PacketWriter::new();
+    w.write_u8(cop::ANSWER_TRADE_REQUEST);
+    w.write_i32(0);
+    on_packet(&mut world, 2, w.into_bytes());
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::C1_HAS_DENIED_YOUR_REQUEST_TO_TRADE
+    ));
+}
+
+/// `onTransactionRequest`: the requester is busy for `REQUEST_TIMEOUT` (15 s),
+/// and an unanswered request expires on the target's side too.
+#[test]
+fn a_trade_request_locks_the_requester_until_it_expires() {
+    let (mut world, ..) = admin_world();
+    let mut a_rx = ingame_player_access(&mut world, 1, 9700, 0);
+    let _b_rx = ingame_player_access(&mut world, 2, 9701, 0);
+    let _c_rx = ingame_player_access(&mut world, 3, 9702, 0);
+    let req = |t: i32| {
+        let mut w = PacketWriter::new();
+        w.write_u8(cop::TRADE_REQUEST);
+        w.write_i32(t);
+        w.into_bytes()
+    };
+    on_packet(&mut world, 1, req(9701));
+    drain(&mut a_rx);
+    // A second request while the first waits: "already trading".
+    on_packet(&mut world, 1, req(9702));
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::YOU_ARE_ALREADY_TRADING_WITH_SOMEONE
+    ));
+    // After 15 s the request has lapsed on both sides.
+    advance_ticks(&mut world, 15 * 10 + 1);
+    assert!(
+        !world
+            .objects
+            .has_component::<crate::model::components::commerce::PendingTrade>(&9701)
+    );
+    on_packet(&mut world, 1, req(9702));
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::YOU_HAVE_REQUESTED_A_TRADE_WITH_C1
+    ));
+}
+
+/// `SetPrivateStoreListBuy`: an unknown item id nulls the whole list and the
+/// store type drops to NONE; a NO_STORE zone refuses the list with the manage
+/// window put back.
+#[test]
+fn a_buy_list_with_an_unknown_item_or_in_a_no_store_zone_opens_nothing() {
+    use crate::game_loop::tests::zone_kinds_tests::zone_at_origin;
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    let mut rx = ingame_player_access(&mut world, 1, 9700, 0);
+    inventory::add_inventory_item(&mut world, 9700, 57, 1000).unwrap();
+    drain(&mut rx);
+    let store_type = |w: &World| {
+        w.objects
+            .get_component::<crate::model::Player>(&9700)
+            .unwrap()
+            .store_type
+    };
+
+    on_packet(&mut world, 1, set_buy_list(&[(99_999_999, 1, 1)]));
+    assert_eq!(store_type(&world), 0, "unknown id: no store");
+
+    world.data.zone_data.insert(zone_at_origin(
+        crate::data::zone_data::ZoneKind::NoStore,
+        None,
+    ));
+    on_packet(&mut world, 1, set_buy_list(&[(57, 1, 1)]));
+    assert_eq!(store_type(&world), 0, "NO_STORE: no store");
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::YOU_CANNOT_OPEN_A_PRIVATE_STORE_HERE
+    ));
+}
+
+/// `TradeList.addItemByItemId` answers null for an untradeable item, but
+/// `SetPrivateStoreListBuy` ignores that: the cost still counts and the store
+/// opens with the line simply missing.
+#[test]
+fn a_buy_list_line_for_an_untradeable_item_is_dropped_but_the_store_opens() {
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    let mut rx = ingame_player_access(&mut world, 1, 9701, 0);
+    inventory::add_inventory_item(&mut world, 9701, 57, 1000).unwrap();
+    drain(&mut rx);
+    // 6 declares `is_tradable` false.
+    assert!(!world.data.item_data.get(6).unwrap().trade_flags.tradable);
+    on_packet(&mut world, 1, set_buy_list(&[(6, 1, 1)]));
+    let store = world
+        .objects
+        .get_component::<crate::model::components::commerce::PrivateBuyStore>(&9701)
+        .expect("the store opens");
+    assert!(store.items.is_empty(), "the untradeable line is left out");
+}
+
+/// `ItemSkillsTemplate.onItemUse`: `itemSkill.checkCondition(...)` runs before
+/// anything else, and a refused skill is not used — so a potion whose only
+/// skill fails its condition is not spent, and the same potion without the
+/// condition is.
+#[test]
+fn an_item_skill_that_fails_its_condition_is_not_used() {
+    use crate::model::skill::Skill;
+    use crate::model::skill::condition::SkillCondition;
+    let used_up = |conditions: Vec<SkillCondition>| -> bool {
+        let (mut world, ..) = admin_world();
+        world.id_pool = 0x4000_0000..0x4000_0200;
+        let mut t = crate::data::item_data::template::ItemTemplate::default();
+        t.item_id = 9_900_001;
+        t.name = "Test Potion".into();
+        t.is_stackable = true;
+        t.handler = crate::data::item_data::kinds::ItemHandler::ItemSkillsTemplate;
+        t.item_skills = vec![(9_900_002, 1)];
+        t.default_action = crate::data::item_data::kinds::ActionType::SkillReduce;
+        t.immediate_effect = true;
+        world.data.item_data.insert_for_test(t);
+        world.data.skill_data.insert_for_test(Skill {
+            id: 9_900_002,
+            level: 1,
+            name: "Test Restore".into(),
+            conditions,
+            ..Default::default()
+        });
+        let mut rx = ingame_player_access(&mut world, 1, 9700, 0);
+        inventory::add_inventory_item(&mut world, 9700, 9_900_001, 2).unwrap();
+        let oid = item_oid(&world, 9700, 9_900_001);
+        drain(&mut rx);
+        items::handle_use_item(&mut world, 1, &use_item_body(oid));
+        inventory::count_of(&world, 9700, 9_900_001) == 1
+    };
+    assert!(used_up(vec![]), "sanity: without a condition it is spent");
+    // No shield equipped: `EquipShield` fails.
+    assert!(
+        !used_up(vec![SkillCondition::EquipShield]),
+        "the failing condition stops the use"
+    );
+}
+
+/// `Item.isAvailable` beyond the plain flags: an item an open request is using
+/// is not available, and while a cast runs whose skill consumes another item
+/// (every ordinary skill) nothing is.
+#[test]
+fn item_availability_drops_processed_items_and_everything_while_casting() {
+    use crate::game_loop::helpers::item_available_extras;
+    use crate::model::components::commerce::EnchantRequest;
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    let _rx = ingame_player_access(&mut world, 1, 9700, 0);
+    inventory::add_inventory_item(&mut world, 9700, 57, 10).unwrap();
+    inventory::add_inventory_item(&mut world, 9700, 71900, 1).unwrap();
+    let oid = item_oid(&world, 9700, 71900);
+    assert!(item_available_extras(&world, 9700, oid, 71900, false));
+
+    world.objects.add_components(
+        &9700,
+        EnchantRequest {
+            scroll_oid: 0,
+            item_oid: oid,
+            support_oid: 0,
+            processing: false,
+        },
+    );
+    assert!(
+        !item_available_extras(&world, 9700, oid, 71900, false),
+        "the enchant window is using it"
+    );
+    world.objects.remove_component::<EnchantRequest>(&9700);
+
+    world.objects.add_components(
+        &9700,
+        crate::model::components::combat::Casting(crate::model::CastState {
+            skill_id: 1556,
+            skill_level: 5,
+            skill_sub_level: 0,
+            target_object_id: 9700,
+            seq: 1,
+            launched: false,
+            cancel_ms: 0,
+            cool_ms: 0,
+            trigger_item_object_id: 0,
+            from_item: false,
+            item_potion: false,
+        }),
+    );
+    assert!(
+        !item_available_extras(&world, 9700, oid, 71900, false),
+        "a cast that consumes no item empties the list"
     );
 }

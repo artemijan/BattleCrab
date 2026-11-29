@@ -4,20 +4,36 @@ use commons::network::PacketWriter;
 
 use super::opcodes;
 
-/// The ITEM-arm tail shared by `ShortCutInit` and `ShortCutRegister`:
-/// augmentation option 1/2 + visual id — all 0, our `ItemInstance` carries
-/// neither (augmentation/appearance are later milestones; Java reads them
-/// off the item and writes the same zeros for a plain one).
-fn write_shortcut_item_tail(w: &mut PacketWriter) {
-    w.write_i32(0); // augmentation option 1
-    w.write_i32(0); // augmentation option 2
-    w.write_i32(0); // visual id
+/// The ITEM-arm tail shared by `ShortCutInit` and `ShortCutRegister`. An item
+/// still in the bag gets its three augmentation options and its visual id;
+/// one that is gone gets three zeros, a dword shorter, as Java writes it.
+fn write_shortcut_item_tail(
+    w: &mut PacketWriter,
+    inventory: &crate::model::inventory::Inventory,
+    object_id: i32,
+) {
+    match inventory.by_object_id(object_id) {
+        Some(item) => {
+            for option in item.augment_options() {
+                w.write_i32(option);
+            }
+            w.write_i32(item.visual_id);
+        }
+        None => {
+            for _ in 0..3 {
+                w.write_i32(0);
+            }
+        }
+    }
 }
 
 /// Port of `serverpackets/ShortCutInit` — the full panel, sent on enter
 /// world and after every deletion (there's no per-slot delete packet; Java
 /// re-sends the whole panel).
-pub fn shortcut_init(shortcuts: &crate::model::components::player::Shortcuts) -> Vec<u8> {
+pub fn shortcut_init(
+    shortcuts: &crate::model::components::player::Shortcuts,
+    inventory: &crate::model::inventory::Inventory,
+) -> Vec<u8> {
     use crate::model::shortcut::ShortcutType;
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::SHORT_CUT_INIT);
@@ -25,6 +41,7 @@ pub fn shortcut_init(shortcuts: &crate::model::components::player::Shortcuts) ->
     for sc in shortcuts.0.values() {
         w.write_i32(sc.kind.ordinal());
         w.write_i32(sc.client_slot());
+        w.write_u8(u8::from(sc.auto_use));
         match sc.kind {
             ShortcutType::Item => {
                 w.write_i32(sc.id);
@@ -32,7 +49,7 @@ pub fn shortcut_init(shortcuts: &crate::model::components::player::Shortcuts) ->
                 w.write_i32(sc.shared_reuse_group);
                 w.write_i32(0);
                 w.write_i32(0);
-                write_shortcut_item_tail(&mut w);
+                write_shortcut_item_tail(&mut w, inventory, sc.id);
             }
             ShortcutType::Skill => {
                 w.write_i32(sc.id);
@@ -58,12 +75,16 @@ pub fn shortcut_init(shortcuts: &crate::model::components::player::Shortcuts) ->
 
 /// Port of `serverpackets/ShortCutRegister` — the echo for one registered
 /// slot.
-pub fn shortcut_register(sc: &crate::model::shortcut::Shortcut) -> Vec<u8> {
+pub fn shortcut_register(
+    sc: &crate::model::shortcut::Shortcut,
+    inventory: &crate::model::inventory::Inventory,
+) -> Vec<u8> {
     use crate::model::shortcut::ShortcutType;
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::SHORT_CUT_REGISTER);
     w.write_i32(sc.kind.ordinal());
     w.write_i32(sc.client_slot());
+    w.write_u8(u8::from(sc.auto_use));
     match sc.kind {
         ShortcutType::Item => {
             w.write_i32(sc.id);
@@ -71,7 +92,7 @@ pub fn shortcut_register(sc: &crate::model::shortcut::Shortcut) -> Vec<u8> {
             w.write_i32(sc.shared_reuse_group);
             w.write_i32(0); // unknown
             w.write_i32(0); // unknown
-            write_shortcut_item_tail(&mut w);
+            write_shortcut_item_tail(&mut w, inventory, sc.id);
         }
         ShortcutType::Skill => {
             w.write_i32(sc.id);
@@ -92,6 +113,41 @@ pub fn shortcut_register(sc: &crate::model::shortcut::Shortcut) -> Vec<u8> {
         }
         ShortcutType::None => {}
     }
+    w.into_bytes()
+}
+
+/// Port of `serverpackets/autoplay/ExActivateAutoShortcut`: the slot's
+/// `slot + page * 12` position and whether auto use is now on.
+pub fn ex_activate_auto_shortcut(position: i32, active: bool) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_ACTIVATE_AUTO_SHORTCUT);
+    w.write_i16(position as i16);
+    w.write_u8(u8::from(active));
+    w.into_bytes()
+}
+
+/// Port of `serverpackets/autoplay/ExAutoPlaySettingSend`. The macro index
+/// is always 0.
+pub fn ex_auto_play_setting_send(
+    s: &crate::model::components::player::AutoPlaySettings,
+) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_AUTOPLAY_SETTING);
+    w.write_i16(s.options as i16);
+    w.write_u8(u8::from(s.active));
+    w.write_u8(u8::from(s.pickup));
+    w.write_i16(s.next_target_mode as i16);
+    w.write_u8(u8::from(s.short_range));
+    w.write_i32(s.potion_percent);
+    w.write_i32(s.pet_potion_percent);
+    w.write_u8(u8::from(s.respectful_hunting));
+    w.write_u8(0);
+    w.into_bytes()
+}
+
+/// Port of `serverpackets/autoplay/ExAutoPlayDoMacro`: the client runs its
+/// auto-attack macro on the target just chosen.
+pub fn ex_auto_play_do_macro() -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_AUTOPLAY_DO_MACRO);
+    w.write_i32(276);
     w.into_bytes()
 }
 
@@ -161,7 +217,9 @@ mod tests {
 
     use commons::network::PacketWriter;
 
+    use crate::data::item_data::ItemData;
     use crate::model::components::player::{Macros, Shortcuts};
+    use crate::model::inventory::Inventory;
     use crate::model::shortcut::{
         Macro, MacroCmd, MacroType, MacroUpdateType, Shortcut, ShortcutType,
     };
@@ -175,6 +233,7 @@ mod tests {
             level: 2,
             character_type: 1,
             shared_reuse_group: -1,
+            auto_use: false,
         }
     }
 
@@ -190,6 +249,7 @@ mod tests {
                     level: 0,
                     character_type: 1,
                     shared_reuse_group: -1,
+                    auto_use: false,
                 },
                 skill_shortcut(),
                 Shortcut {
@@ -200,6 +260,7 @@ mod tests {
                     level: 0,
                     character_type: 1,
                     shared_reuse_group: 0,
+                    auto_use: false,
                 },
             ]
             .into_iter()
@@ -211,29 +272,67 @@ mod tests {
         // Slot 0: ACTION (Attack).
         w.write_i32(3); // ShortcutType.ACTION ordinal
         w.write_i32(0);
+        w.write_u8(0); // autoUse
         w.write_i32(2);
         w.write_i32(1); // C6
         // Slot 1: SKILL.
         w.write_i32(2);
         w.write_i32(1);
+        w.write_u8(0); // autoUse
         w.write_i32(1177);
         w.write_i16(2); // level
         w.write_i16(0); // sub-level
         w.write_i32(-1); // shared reuse group
         w.write_u8(0); // C5
         w.write_i32(1); // C6
-        // Slot 12 (page 1 slot 0): ITEM.
+        // Slot 12 (page 1 slot 0): ITEM, no longer in the bag.
         w.write_i32(1);
         w.write_i32(12);
+        w.write_u8(0); // autoUse
         w.write_i32(0x1000_0005);
         w.write_i32(1); // enabled
         w.write_i32(0); // shared reuse group (template default)
         w.write_i32(0);
         w.write_i32(0);
-        w.write_i32(0); // augment 1
-        w.write_i32(0); // augment 2
+        w.write_i32(0); // a missing item: three zeros
+        w.write_i32(0);
+        w.write_i32(0);
+        assert_eq!(
+            super::shortcut_init(&shortcuts, &Inventory::default()),
+            w.into_bytes()
+        );
+    }
+
+    #[test]
+    fn shortcut_register_item_carries_the_three_options() {
+        let sc = Shortcut {
+            slot: 2,
+            page: 0,
+            kind: ShortcutType::Item,
+            id: 0x1000_0007,
+            level: 0,
+            character_type: 1,
+            shared_reuse_group: 0,
+            auto_use: false,
+        };
+        let mut inventory = Inventory::default();
+        inventory.insert_instance(&ItemData::empty(), 0x1000_0007, 2551, 1, 0, -1);
+        inventory.set_augmentation(0x1000_0007, 0, [11, 22, 33]);
+        let mut w = PacketWriter::new();
+        w.write_u8(0x44);
+        w.write_i32(1); // ITEM
+        w.write_i32(2);
+        w.write_u8(0); // autoUse
+        w.write_i32(0x1000_0007);
+        w.write_i32(1); // character type
+        w.write_i32(0); // shared reuse group
+        w.write_i32(0);
+        w.write_i32(0);
+        for option in [11, 22, 33] {
+            w.write_i32(option);
+        }
         w.write_i32(0); // visual id
-        assert_eq!(super::shortcut_init(&shortcuts), w.into_bytes());
+        assert_eq!(super::shortcut_register(&sc, &inventory), w.into_bytes());
     }
 
     #[test]
@@ -242,6 +341,7 @@ mod tests {
         w.write_u8(0x44);
         w.write_i32(2); // SKILL
         w.write_i32(1); // slot + page*12
+        w.write_u8(0); // autoUse
         w.write_i32(1177);
         w.write_i16(2);
         w.write_i16(0);
@@ -250,7 +350,10 @@ mod tests {
         w.write_i32(1); // character type
         w.write_i32(0); // if 1 - can't use
         w.write_i32(0); // reuse delay ?
-        assert_eq!(super::shortcut_register(&skill_shortcut()), w.into_bytes());
+        assert_eq!(
+            super::shortcut_register(&skill_shortcut(), &Inventory::default()),
+            w.into_bytes()
+        );
     }
 
     fn test_macro() -> Macro {

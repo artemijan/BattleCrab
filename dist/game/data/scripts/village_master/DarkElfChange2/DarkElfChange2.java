@@ -1,66 +1,66 @@
 /*
- * This file is part of the L2J Mobius project.
+ * Copyright (c) 2013 L2jMobius
  * 
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
  * 
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
- * General Public License for more details.
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
  * 
- * You should have received a copy of the GNU General Public License
- * along with this program. If not, see <http://www.gnu.org/licenses/>.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+ * IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 package village_master.DarkElfChange2;
 
-import org.l2jmobius.gameserver.enums.ClassId;
-import org.l2jmobius.gameserver.enums.QuestSound;
-import org.l2jmobius.gameserver.enums.Race;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.util.Util;
-
-import ai.AbstractNpcAI;
+import org.l2jmobius.commons.util.StringUtil;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.enums.creature.Race;
+import org.l2jmobius.gameserver.entity.actor.enums.player.PlayerClass;
+import org.l2jmobius.gameserver.mechanics.script.QuestSound;
+import org.l2jmobius.gameserver.mechanics.script.Script;
 
 /**
  * Dark Elven Change Part 2.
  * @author nonom
  */
-public class DarkElfChange2 extends AbstractNpcAI
+public class DarkElfChange2 extends Script
 {
 	// NPCs
-	private static final int[] NPCS =
+	private static int[] NPCS =
 	{
 		30195, // Brecson
 		30699, // Medown
 		30474, // Angus
-		31324, // Andromeda
 		30862, // Oltran
 		30910, // Xairakin
 		31285, // Samael
-		31334, // Tifaren
-		31974, // Drizzit
-		32096, // Helminter
 	};
+	
 	// Items
-	private static final int MARK_OF_CHALLENGER = 2627;
-	private static final int MARK_OF_DUTY = 2633;
-	private static final int MARK_OF_SEEKER = 2673;
-	private static final int MARK_OF_SCHOLAR = 2674;
-	private static final int MARK_OF_PILGRIM = 2721;
-	private static final int MARK_OF_DUELIST = 2762;
-	private static final int MARK_OF_SEARCHER = 2809;
-	private static final int MARK_OF_REFORMER = 2821;
-	private static final int MARK_OF_MAGUS = 2840;
-	private static final int MARK_OF_FATE = 3172;
-	private static final int MARK_OF_SAGITTARIUS = 3293;
-	private static final int MARK_OF_WITCHCRAFT = 3307;
-	private static final int MARK_OF_SUMMONER = 3336;
+	private static int MARK_OF_CHALLENGER = 2627;
+	private static int MARK_OF_DUTY = 2633;
+	private static int MARK_OF_SEEKER = 2673;
+	private static int MARK_OF_SCHOLAR = 2674;
+	private static int MARK_OF_PILGRIM = 2721;
+	private static int MARK_OF_DUELIST = 2762;
+	private static int MARK_OF_SEARCHER = 2809;
+	private static int MARK_OF_REFORMER = 2821;
+	private static int MARK_OF_MAGUS = 2840;
+	private static int MARK_OF_FATE = 3172;
+	private static int MARK_OF_SAGITTARIUS = 3293;
+	private static int MARK_OF_WITCHCRAFT = 3307;
+	private static int MARK_OF_SUMMONER = 3336;
 	// @formatter:off
-	private static final int[][] CLASSES =
+	private static int[][] CLASSES = 
 	{
 		{ 33, 32, 26, 27, 28, 29, MARK_OF_DUTY, MARK_OF_FATE, MARK_OF_WITCHCRAFT }, // SK
 		{ 34, 32, 30, 31, 32, 33, MARK_OF_CHALLENGER, MARK_OF_FATE, MARK_OF_DUELIST }, // BD
@@ -80,10 +80,10 @@ public class DarkElfChange2 extends AbstractNpcAI
 	@Override
 	public String onEvent(String event, Npc npc, Player player)
 	{
-		if (Util.isDigit(event))
+		if (StringUtil.isNumeric(event))
 		{
 			final int i = Integer.parseInt(event);
-			final ClassId cid = player.getClassId();
+			final PlayerClass cid = player.getPlayerClass();
 			if ((cid.getRace() == Race.DARK_ELF) && (cid.getId() == CLASSES[i][1]))
 			{
 				int suffix;
@@ -107,14 +107,16 @@ public class DarkElfChange2 extends AbstractNpcAI
 						takeItems(player, CLASSES[i][7], -1);
 						takeItems(player, CLASSES[i][8], -1);
 						playSound(player, QuestSound.ITEMSOUND_QUEST_FANFARE_2);
-						player.setClassId(CLASSES[i][0]);
+						player.setPlayerClass(CLASSES[i][0]);
 						player.setBaseClass(CLASSES[i][0]);
 						player.broadcastUserInfo();
 					}
 				}
+				
 				return "30474-" + suffix + ".html";
 			}
 		}
+		
 		return event;
 	}
 	
@@ -127,7 +129,7 @@ public class DarkElfChange2 extends AbstractNpcAI
 			return htmltext;
 		}
 		
-		final ClassId cid = player.getClassId();
+		final PlayerClass cid = player.getPlayerClass();
 		if (cid.getRace() == Race.DARK_ELF)
 		{
 			switch (cid)
@@ -175,6 +177,7 @@ public class DarkElfChange2 extends AbstractNpcAI
 		{
 			htmltext = "30474-56.html"; // other races
 		}
+		
 		return htmltext;
 	}
 	

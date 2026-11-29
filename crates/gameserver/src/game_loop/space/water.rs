@@ -162,12 +162,26 @@ pub(crate) fn drown_tick(world: &mut World) {
         };
         // `double reduceHp = getMaxHp() / 100.0; if (reduceHp < 1) reduceHp = 1;`
         let reduce_hp = (max_hp as f64 / 100.0).max(1.0);
+        // The drowning player is their own attacker, so an active spirit adds
+        // its PvP damage against them (`calcSpiritElementalDamage`).
+        let spirit =
+            crate::game_loop::character::elemental_spirits::spirit_hit(world, oid, oid, reduce_hp);
+        let reduce_hp = reduce_hp + spirit.damage;
         // `reduceCurrentHp(reduceHp, _player, null, false, true, false, false)`
         // — attacker is the drowning player themself and `directlyToHp` is
         // **true**, so CP does not soak it. Routing this through the ordinary
         // player-damage path would have let a full CP bar hold its breath
         // indefinitely.
         crate::game_loop::combat::player_receive_damage_ex(world, oid, oid, reduce_hp, true);
+        // Its own attacker, so only an "attack has been blocked" can show.
+        crate::game_loop::combat::send_damage_message(
+            world,
+            oid,
+            oid,
+            reduce_hp as i32,
+            crate::game_loop::combat::DamageHit::default(),
+            spirit,
+        );
         send_sm_to_player(
             world,
             oid,

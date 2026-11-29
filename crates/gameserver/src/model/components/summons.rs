@@ -25,6 +25,11 @@ pub struct SummonPickup {
     pub item_object_id: i32,
 }
 
+/// `SummonAI._startAvoid`: an attack landed on a passive summon next to its
+/// owner, so on the next AI run it steps away. Cleared by that run.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct StartAvoid;
+
 /// A summoned servitor's link to its owner — Java `Summon._owner` plus the
 /// `Servitor` bookkeeping the `Summon` effect sets up.
 ///
@@ -46,6 +51,10 @@ pub struct ServitorOf {
     /// `lifeTime` as declared, for the `PetInfo` fed/max-fed pair (Java sends
     /// `getLifeTimeRemaining()` / `getLifeTime()` there for a servitor).
     pub life_time_secs: i32,
+    /// Java `Servitor._lifeTimeRemaining`, in milliseconds (`Integer.MAX_VALUE` for
+    /// no lifetime): `Servitor.run` takes 5 s off at the start of every run, the
+    /// first one at spawn. It rides in the summon info and the remaining-time bar.
+    pub life_remaining_ms: i32,
     /// Java `SummonAI._startFollow` / `Summon.getFollowStatus()` — whether the
     /// servitor trails its owner when it has nothing else to do. Toggled by the
     /// "hold" action; cleared when it is ordered to attack.
@@ -92,6 +101,28 @@ pub struct PetOf {
     /// Deliberately **not** persisted: Java holds it on the live instance
     /// only, so a pet that dies and logs out forfeits the restorable exp.
     pub exp_before_death: i64,
+}
+
+/// `Pet.getName()`: the pet's own name, restored from `pets.name` at summon
+/// and set by `RequestChangePetName` or the first evolve. Empty is Java's
+/// `null`: a pet never takes its template's name (`Summon` is no `Npc`).
+#[derive(Component, Debug, Clone, Default)]
+pub struct PetName(pub String);
+
+/// An Essence pet's skill map (`Creature._skills`; pet NPC templates carry
+/// none): restored from `pet_skills` at summon, grown by the skill window and
+/// the first evolve, stored back at unsummon. `(id, level)` in learn order; a
+/// new level of a known skill replaces it in place, as `addSkill` does.
+#[derive(Component, Debug, Clone, Default)]
+pub struct PetSkills(pub Vec<(i32, i32)>);
+
+impl PetSkills {
+    pub fn add(&mut self, id: i32, level: i32) {
+        match self.0.iter_mut().find(|(i, _)| *i == id) {
+            Some(s) => s.1 = level,
+            None => self.0.push((id, level)),
+        }
+    }
 }
 
 /// Marks a cubic's stats-only caster entity and links it back to its owner.
@@ -156,37 +187,51 @@ pub struct PlayerSummons(pub Vec<crate::db::SummonRow>);
 #[derive(Component, Debug, Clone, Default)]
 pub struct SummonedNpcs(pub Vec<i32>);
 
-/// A Beast Farm tamed beast (Java `TamedBeast`): the top of the feeding
-/// chain — follows its tamer and lives on a spice clock.
-#[derive(Component, Debug, Clone, Copy)]
-pub struct TamedBeastOf {
-    /// The tamer's object id.
-    pub owner: i32,
-    /// The spice *skill* (2188 golden / 2189 crystal) this beast eats.
-    pub food_skill: i32,
-    /// Java `_remainingTime` in ticks: starts at 20 min, -60 s per duration
-    /// check, +20 s per feeding, capped at 20 min. ≤ 0 → despawn.
-    pub remaining_ticks: i32,
+/// Java `Guardian` — an NPC a `SummonGuardian` effect spawned (the Elemental
+/// Unicorn, the Lord Knight's Guardian). It carries its owner as
+/// [`SummonerRef`] and sits in the owner's [`SummonedNpcs`]; this marks it as
+/// the `Guardian` kind those lists are filtered by, and holds the attack
+/// task's state.
+/// A `SummonShadow` decoy (`instance/Shadow.java`); see `skills::shadow`.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct Shadow;
+
+/// Passive skills a summon took from its owner (Java's `addSkill`):
+/// `ServitorShareSkills` on a servitor, and a guardian's or shadow's
+/// `onSpawn` copy. As `(id, level)`.
+#[derive(Component, Debug, Clone, Default)]
+pub struct SharedPassives(pub Vec<(i32, i32)>);
+
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct Guardian {
+    /// `Guardian._attackTarget`: the owner's target as `thinkCombat` first
+    /// saw it. Java sets it and never reads or clears it again; while it is
+    /// set the task stops re-issuing the follow (see
+    /// `skills::guardian::handle_guardian_think`).
+    pub attack_target: Option<i32>,
 }
 
-/// Dr. Chaos's paranoia timer (Java `_pissedOffTimer`, starts at 30). Lives on
-/// the Dr. Chaos NPC (32033); lingering players drain it, and at ≤0 he becomes
-/// the Gigantic Chaos Golem. (G23 slice 22, PLAN_G23_DR_CHAOS.md.)
+/// Java `Creature._recallCreature` on a player: the last NPC a `SummonNpc`
+/// effect set (a servitor, an `EffectPoint` or a plain spawn), which the
+/// `RECALL_CREATURE` target type, `OpHasRecallCreature` and
+/// `TeleportToSummon` read. Read through `servitor::recall_creature`, which
+/// drops an id whose NPC is gone.
 #[derive(Component, Debug, Clone, Copy)]
-pub struct DrChaosState {
-    pub pissed_off: i32,
-}
+pub struct RecallCreature(pub i32);
 
-/// The Gigantic Chaos Golem's idle clock (Java `_lastAttackVsGolem`). Lives on
-/// the golem NPC (25512); 30 minutes with no refresh despawns it back to Dr.
-/// Chaos.
-#[derive(Component, Debug, Clone, Copy)]
-pub struct DrChaosGolem {
-    pub last_attack_tick: u64,
-}
+/// The servitors a player has beyond the single [`SummonRef`] slot. Java keeps
+/// every servitor in one `getServitors()` map; the port keeps one there, and
+/// only `SummonNpc`'s `Servitor` branch (the Elemental Globe) adds one beside
+/// it. These are recall-only: they have no `ServitorOf`, no owner-side pet UI
+/// and no servitor AI.
+#[derive(Component, Debug, Clone, Default)]
+pub struct ExtraServitors(pub Vec<i32>);
 
-/// Marks an NPC as part of the active Sailren wave encounter (its
-/// velociraptors, pterosaur, trex, and Sailren himself). The wave mobs also
-/// spawn in the open world, so the kill-chain only advances for tagged ones.
-#[derive(Component, Debug, Clone, Copy)]
-pub struct SailrenWaveMob;
+/// `SummonNpc`'s `skillTask` on the spawned NPC: every `delay_ms`, buff each
+/// player within 300 whose copy of a listed skill is missing or within 60 s of
+/// running out. Removing the component cancels the task.
+#[derive(Component, Debug, Clone)]
+pub struct SummonSkillPulse {
+    pub skills: Vec<(i32, i32)>,
+    pub delay_ms: i32,
+}

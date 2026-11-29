@@ -222,13 +222,13 @@ fn the_armed_cooldown_is_the_scaled_one() {
         9515,
         vec![SkillEffect::Reuse {
             magic_type: 0,
-            amount: -75.0,
+            amount: -50.0,
         }],
     );
     merge_skill_rates(&mut world, CASTER, &buff);
     set_skill_reuse(&mut world, CASTER, &skill);
     let armed = armed_reuse_ms(&world, CASTER, &skill).expect("a cooldown was armed");
-    assert_eq!(armed, 1_000, "4 s x 0.25");
+    assert_eq!(armed, 2_000, "4 s x 0.5");
 
     // Super Haste's -99 on a 1 s skill lands under the 10 ms floor.
     let super_haste = rate_skill(
@@ -342,31 +342,21 @@ fn the_dist_carriers_parse_their_buckets_and_amounts() {
         );
     }
 
-    // Song of Renewal is the physical-bucket counterpart, on the same effect —
-    // proof the bucket is read per effect rather than guessed from the family.
-    let renewal = sd.get(349, 1).expect("Song of Renewal");
-    assert!(
-        renewal.effects.iter().any(|e| matches!(
-            e,
-            SkillEffect::Reuse {
-                magic_type: 0,
-                amount
-            } if *amount == -20.0
-        )),
-        "{:?}",
-        renewal.effects
-    );
-
-    // Seal of Suspension is the penalty direction: +200 % reuse.
+    // Seal of Suspension is the penalty direction: +200 % reuse, one row per
+    // bucket — proof the bucket is read per effect rather than guessed from
+    // the family.
     let seal = sd.get(1248, 1).expect("Seal of Suspension");
-    assert!(
-        seal.effects.iter().any(|e| matches!(
-            e,
-            SkillEffect::Reuse { amount, .. } if *amount == 200.0
-        )),
-        "{:?}",
-        seal.effects
-    );
+    for bucket in [0, 1] {
+        assert!(
+            seal.effects.iter().any(|e| matches!(
+                e,
+                SkillEffect::Reuse { magic_type, amount }
+                    if *magic_type == bucket && *amount == 200.0
+            )),
+            "bucket {bucket}: {:?}",
+            seal.effects
+        );
+    }
 }
 
 /// `<staticReuse>` is parsed (1 297 skills declare it), which is what makes the

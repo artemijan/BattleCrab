@@ -49,6 +49,10 @@ fn zone_skill(id: i32, effects: Vec<SkillEffect>, abnormal: &str) -> Skill {
         activate_rate: -1,
         lvl_bonus_rate: 0,
         over_hit: false,
+        light_soul_max_consume: 0,
+        shadow_soul_max_consume: 0,
+        is_triggered_skill: false,
+        charge_consume_count: 0,
         abnormal_visuals: Vec::new(),
         toggle_group_id: 0,
         affect_scope: AffectScope::Single,
@@ -58,6 +62,9 @@ fn zone_skill(id: i32, effects: Vec<SkillEffect>, abnormal: &str) -> Skill {
         can_be_dispelled: true,
         is_debuff: !abnormal.is_empty(),
         stay_after_death: false,
+        irreplaceable_buff: false,
+        subordination_abnormal_type: "NONE".to_owned(),
+        abnormal_instant: false,
         effects,
         ..Default::default()
     }
@@ -77,18 +84,27 @@ fn params(skills: Vec<(i32, i32)>) -> EffectZoneParams {
 }
 
 fn insert_effect_zone(world: &mut World, p: EffectZoneParams) {
+    let enabled = p.enabled;
     world.data.zone_data.insert(Zone {
         id: 0,
         name: "test_effect_zone".into(),
         kind: ZoneKind::Effect,
         territory: test_territory(),
         castle_id: 0,
+        fort_id: 0,
         clan_hall_id: 0,
         effect: Some(p),
         damage: None,
         swamp: None,
         condition: None,
         mother_tree: None,
+        sayune_map_id: -1,
+        // The loader sets the switch from the same `default_enabled`.
+        gate: crate::data::zone_data::ZoneGate {
+            default_enabled: enabled,
+            ..Default::default()
+        },
+        teleport: None,
     });
     refresh_zone_masks(world);
 }
@@ -98,7 +114,16 @@ fn zone_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     // A flat 50-damage burn, and a stat buff with an abnormal type.
     world.data.skill_data.insert_for_test(zone_skill(
         BURN_ID,
-        vec![SkillEffect::MagicalAttack { power: 50.0 }],
+        vec![SkillEffect::MagicalDamage {
+            power: 50.0,
+            debuff_modifier: 1.0,
+            races: Vec::new(),
+            race_modifier: 1.0,
+            abnormals: Vec::new(),
+            abnormal_modifier: 1.0,
+            repeat_count: 1,
+            chance_to_repeat: 0,
+        }],
         "",
     ));
     world.data.skill_data.insert_for_test(zone_skill(

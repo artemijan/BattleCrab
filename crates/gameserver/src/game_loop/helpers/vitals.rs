@@ -77,6 +77,17 @@ pub(crate) fn is_dead(world: &World, object_id: i32) -> bool {
         .get_component::<Vitals>(&object_id)
         .is_none_or(|v| v.dead)
 }
+/// Java `Creature.isAlikeDead()` — really dead, or playing dead.
+pub(crate) fn is_alike_dead(world: &World, object_id: i32) -> bool {
+    is_dead(world, object_id) || is_fake_death(world, object_id)
+}
+
+pub(crate) fn is_fake_death(world: &World, object_id: i32) -> bool {
+    crate::game_loop::abnormal::flags_of(world, object_id)
+        & crate::model::skill::effect_flag::FAKE_DEATH
+        != 0
+}
+
 pub(crate) fn is_friend(world: &World, owner_oid: i32, target_oid: i32) -> bool {
     world
         .objects
@@ -127,6 +138,14 @@ pub(crate) fn recalculate_player_stats(world: &mut World, object_id: i32) {
     )>(&object_id)
     {
         p.recalculate_stats(&world.data, base, mods, inventory, &mut speeds, &mut combat);
+    }
+    crate::game_loop::stats::stat_pump::request(world, object_id);
+    // `broadcastModifiedStats` re-derives a Vanguard's beast-point cap when a
+    // base stat moved; deriving it on every recompute gives the same value.
+    if crate::game_loop::character::class_change::class_kind(world, object_id)
+        == Some(crate::game_loop::character::class_change::ClassKind::Vanguard)
+    {
+        crate::game_loop::character::class_points::calculate_max_beast_points(world, object_id);
     }
 }
 
@@ -190,4 +209,49 @@ pub(crate) fn stat_mul(world: &World, object_id: i32, stat: Stat) -> f64 {
         .get_component::<StatModifiers>(&object_id)
         .and_then(|m| m.mul.get(&stat).copied())
         .unwrap_or(1.0)
+}
+
+/// Java `getStat().getValue(stat)`, with no base: the finished value of a
+/// finalized stat, read where the port caches it, and otherwise
+/// `Stat.defaultValue`'s base-less `mul × add`. `None` for a finalized stat
+/// the creature doesn't carry.
+pub(crate) fn get_value(world: &World, object_id: i32, stat: Stat) -> Option<f64> {
+    use crate::model::components::stats::{BaseStats, CombatStats};
+    let base = || world.objects.get_component::<BaseStats>(&object_id);
+    let combat = || world.objects.get_component::<CombatStats>(&object_id);
+    let vitals = || world.objects.get_component::<Vitals>(&object_id);
+    Some(match stat {
+        Stat::StatStr => base()?.str_ as f64,
+        Stat::StatDex => base()?.dex as f64,
+        Stat::StatCon => base()?.con as f64,
+        Stat::StatInt => base()?.int_ as f64,
+        Stat::StatWit => base()?.wit as f64,
+        Stat::StatMen => base()?.men as f64,
+        Stat::MaxHp => vitals()?.max_hp as f64,
+        Stat::MaxMp => vitals()?.max_mp as f64,
+        Stat::PhysicalAttack => combat()?.p_atk,
+        Stat::MagicalAttack => combat()?.m_atk,
+        Stat::PhysicalDefence => combat()?.p_def,
+        Stat::MagicalDefence => combat()?.m_def,
+        Stat::PhysicalAttackSpeed => combat()?.p_atk_spd as f64,
+        Stat::MagicAttackSpeed => combat()?.m_atk_spd as f64,
+        Stat::AccuracyCombat => combat()?.accuracy as f64,
+        Stat::AccuracyMagic => combat()?.magic_accuracy as f64,
+        Stat::CriticalRate => combat()?.crit_hit,
+        Stat::CriticalRateSkill => combat()?.p_skill_crit_rate,
+        Stat::MagicCriticalRate => combat()?.m_crit_hit,
+        _ => stat_mul(world, object_id, stat) * stat_add(world, object_id, stat),
+    })
+}
+
+/// Java `getValue(stat, base)` for a stat no finalizer reshapes —
+/// [`crate::model::stat_finalize::finalize`] over the creature's modifiers,
+/// `base` itself when it carries none.
+pub(crate) fn stat_value(world: &World, object_id: i32, stat: Stat, base: f64) -> f64 {
+    world
+        .objects
+        .get_component::<StatModifiers>(&object_id)
+        .map_or(base, |m| {
+            crate::model::stat_finalize::finalize(m, stat, base)
+        })
 }

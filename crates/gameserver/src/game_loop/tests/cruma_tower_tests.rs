@@ -1,17 +1,14 @@
-//! Cruma Tower's floor chain (`data/teleporters/others/CrumaTower.xml`).
+//! Cruma Tower's floor chain (`data/teleporters/others/CrumaTower.xml`), as
+//! the Essence dist ships it.
 //!
-//! Carsus (30483) at the tower entrance serves the **3rd** basement floor and
-//! nothing else. That is an operator deviation from retail, where he also
-//! offers the 2nd floor — see `docs/CUSTOM_DIST_DEVIATIONS.md`; the 2nd floor
-//! is now reached onward from the 3rd via Rombel (30487). The 1st floor was
-//! never his to give: his page points at Ivory Tower Wizard Ian (30486), the
-//! sole holder of that destination, in a remote area of the 2nd floor.
+//! Carsus (30483) at the tower entrance serves the 2nd (index 0) and 3rd
+//! (index 1) basement floors. The 1st floor is not his to give: his page
+//! points at Ivory Tower Wizard Ian (30486), the sole holder of that
+//! destination, on the 2nd floor. Rombel (30487) runs the 3rd floor back up to
+//! the 2nd.
 //!
-//! These tests pin the route against the real dist data, so neither the
-//! trimmed entrance list nor Ian's untouched route can be mistaken for a
-//! dropped destination — and so a re-sync from the Java dist that restores the
-//! 2nd-floor line (which would silently push the entrance button onto the
-//! wrong floor, the buttons addressing destinations by index) fails loudly.
+//! The html buttons address destinations by list index, so these tests walk
+//! the real page end to end.
 
 use super::*;
 use crate::data::spawn_data::NpcSpawnDef;
@@ -26,13 +23,12 @@ const CARSUS_OID: i32 = NPC_OID + 2;
 
 /// 1st basement floor — Ian's only destination.
 const FIRST_FLOOR: (i32, i32, i32) = (17616, 115436, -6584);
-/// The 2nd floor, deliberately absent from the entrance list; Rombel's only
-/// destination, and the sole way onto that floor now.
+/// The 2nd floor as Rombel's only destination.
 const SECOND_FLOOR: (i32, i32, i32) = (17708, 108308, -9056);
-/// Carsus' one entrance destination.
+/// The 3rd floor, Carsus' second entrance destination.
 const THIRD_FLOOR: (i32, i32, i32) = (17726, 114838, -11696);
-/// The retail 2nd-floor entry that Carsus used to carry.
-const RETAIL_ENTRANCE_SECOND_FLOOR: (i32, i32, i32) = (17664, 108288, -9056);
+/// The 2nd floor as Carsus' first entrance destination.
+const ENTRANCE_SECOND_FLOOR: (i32, i32, i32) = (17664, 108288, -9056);
 
 /// `teleporter_world` + the real dist html root and teleport lists, with Ian
 /// and Carsus spawned alongside the fixture gatekeeper.
@@ -76,7 +72,7 @@ fn ian_talk_and_teleport_reach_the_first_basement_floor() {
         "html/teleporter/30486.htm must be served"
     );
     assert!(
-        contains_utf16(html, "1st basement floor"),
+        contains_utf16(html, "1st floor"),
         "Ian's page offers the 1st floor"
     );
     assert!(
@@ -109,11 +105,10 @@ fn ian_talk_and_teleport_reach_the_first_basement_floor() {
     );
 }
 
-/// The entrance list is the 3rd floor alone (custom): Carsus offers neither
-/// the 2nd floor — Rombel's job, from the 3rd floor — nor the 1st, which is
-/// Ian's.
+/// The entrance list is the 2nd and 3rd floors, in that order; the 1st floor
+/// is Ian's alone.
 #[test]
-fn the_entrance_list_is_the_third_floor_alone() {
+fn the_entrance_list_is_the_second_then_third_floor() {
     let data = crate::data::teleporter_data::TeleporterData::load_from(DIST);
 
     let carsus = data.holder(CARSUS_ID, "OTHER").expect("Carsus OTHER list");
@@ -124,16 +119,8 @@ fn the_entrance_list_is_the_third_floor_alone() {
         .collect::<Vec<_>>();
     assert_eq!(
         dests,
-        vec![THIRD_FLOOR],
-        "the entrance drops players on the 3rd floor and nowhere else"
-    );
-    assert!(
-        !dests.contains(&RETAIL_ENTRANCE_SECOND_FLOOR),
-        "the retail 2nd-floor destination is deliberately removed from the entrance"
-    );
-    assert!(
-        !dests.contains(&FIRST_FLOOR),
-        "the 1st floor is deliberately absent from the entrance"
+        vec![ENTRANCE_SECOND_FLOOR, THIRD_FLOOR],
+        "the entrance serves the 2nd and 3rd floors"
     );
 
     let ian = data.holder(IAN_ID, "OTHER").expect("Ian OTHER list");
@@ -154,17 +141,14 @@ fn the_entrance_list_is_the_third_floor_alone() {
             .map(|l| (l.x, l.y, l.z))
             .collect::<Vec<_>>(),
         vec![SECOND_FLOOR],
-        "Rombel still carries the 2nd floor — the only route onto it now"
+        "Rombel carries the 2nd floor"
     );
 }
 
-/// Carsus' page offers exactly one teleport button, and it lands on the 3rd
-/// floor. Trimming the xml shifted the 3rd floor from index 1 to index 0, so
-/// this walks the real html end to end: a stale `OTHER 1` button would fail
-/// the bypass outright, and a stale index against a restored 2nd-floor line
-/// would silently teleport to the wrong floor.
+/// Carsus' page offers the 2nd and 3rd floor buttons, and the 3rd-floor one
+/// (`OTHER 1`) lands on the 3rd floor.
 #[test]
-fn carsus_offers_only_the_third_basement_floor() {
+fn carsus_offers_the_second_and_third_floors() {
     let (mut world, mut rx) = cruma_world(1_000);
 
     // First click selects the target, the second one talks (Java `onAction`).
@@ -181,26 +165,19 @@ fn carsus_offers_only_the_third_basement_floor() {
         "html/teleporter/30483.htm must be served"
     );
     assert!(
-        contains_utf16(html, "3rd basement floor"),
-        "his page offers the 3rd floor"
+        contains_utf16(html, "Dungeon: 2nd Floor") && contains_utf16(html, "Dungeon: 3rd Floor"),
+        "his page offers the 2nd and 3rd floors"
     );
     assert!(
-        !contains_utf16(html, "go to the 2nd basement floor"),
-        "the 2nd-floor button is removed from his page"
-    );
-    assert!(
-        contains_utf16(html, &format!("npc_{CARSUS_OID}_teleport OTHER 0")),
-        "the surviving button addresses index 0 — the 3rd floor after the trim"
-    );
-    assert!(
-        !contains_utf16(html, &format!("npc_{CARSUS_OID}_teleport OTHER 1")),
-        "no button may address the index the removed 2nd floor used to share"
+        contains_utf16(html, &format!("npc_{CARSUS_OID}_teleport OTHER 0"))
+            && contains_utf16(html, &format!("npc_{CARSUS_OID}_teleport OTHER 1")),
+        "one button per list index"
     );
 
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{CARSUS_OID}_teleport OTHER 0")),
+        &bypass_body(&format!("npc_{CARSUS_OID}_teleport OTHER 1")),
     );
     let pkts = drain(&mut rx);
     assert!(
@@ -213,7 +190,7 @@ fn carsus_offers_only_the_third_basement_floor() {
     assert_eq!(
         (pos.x, pos.y, pos.z),
         (THIRD_FLOOR.0, THIRD_FLOOR.1, THIRD_FLOOR.2 + 5),
-        "the button lands on the 3rd floor, not the removed 2nd"
+        "index 1 lands on the 3rd floor"
     );
     assert_eq!(
         adena_of(&world, 3001),
@@ -240,9 +217,7 @@ fn ian_is_spawned_on_the_second_floor() {
     assert_eq!((loc.x, loc.y, loc.z), (17722, 119749, -9068));
 }
 
-/// Rombel is actually placed on the 3rd floor. With the 2nd floor gone from
-/// the entrance he is the only way onto it, so an unspawned Rombel would
-/// strand the 2nd floor (and Ian behind it) rather than merely inconvenience.
+/// Rombel is actually placed on the 3rd floor.
 #[test]
 fn rombel_is_spawned_on_the_third_floor() {
     let rombel = get_npc(ROMBEL_ID).expect("Rombel must be spawned");

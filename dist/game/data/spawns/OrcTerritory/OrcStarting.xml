@@ -10,9 +10,9 @@
 				<node x="-52148" y="-109344" />
 			</territory>
 		</territories>
-		<npc id="20531" count="6" respawnTime="20sec" /> <!-- Young Prairie Keltir -->
-		<npc id="20535" count="6" respawnTime="20sec" /> <!-- Prairie Keltir -->
-		<npc id="20538" count="8" respawnTime="20sec" /> <!-- Elder Prairie Keltir -->
+		<npc id="20531" count="16" respawnTime="3sec" /> <!-- Young Prairie Keltir -->
+		<npc id="20535" count="16" respawnTime="3sec" /> <!-- Prairie Keltir -->
+		<npc id="20538" count="22" respawnTime="3sec" /> <!-- Elder Prairie Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -24,8 +24,8 @@
 				<node x="-49292" y="-108036" />
 			</territory>
 		</territories>
-		<npc id="20538" count="3" respawnTime="20sec" /> <!-- Elder Prairie Keltir -->
-		<npc id="20475" count="3" respawnTime="20sec" /> <!-- Kasha Wolf -->
+		<npc id="20538" count="8" respawnTime="3sec" /> <!-- Elder Prairie Keltir -->
+		<npc id="20475" count="10" respawnTime="3sec" /> <!-- Kasha Wolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -37,9 +37,9 @@
 				<node x="-51096" y="-116048" />
 			</territory>
 		</territories>
-		<npc id="20531" count="5" respawnTime="20sec" /> <!-- Young Prairie Keltir -->
-		<npc id="20535" count="5" respawnTime="20sec" /> <!-- Prairie Keltir -->
-		<npc id="20538" count="6" respawnTime="20sec" /> <!-- Elder Prairie Keltir -->
+		<npc id="20531" count="14" respawnTime="3sec" /> <!-- Young Prairie Keltir -->
+		<npc id="20535" count="14" respawnTime="3sec" /> <!-- Prairie Keltir -->
+		<npc id="20538" count="16" respawnTime="3sec" /> <!-- Elder Prairie Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -52,8 +52,8 @@
 				<node x="-46804" y="-120552" />
 			</territory>
 		</territories>
-		<npc id="20538" count="4" respawnTime="20sec" /> <!-- Elder Prairie Keltir -->
-		<npc id="20475" count="4" respawnTime="20sec" /> <!-- Kasha Wolf -->
+		<npc id="20538" count="12" respawnTime="3sec" /> <!-- Elder Prairie Keltir -->
+		<npc id="20475" count="15" respawnTime="3sec" /> <!-- Kasha Wolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -65,8 +65,8 @@
 				<node x="-44104" y="-119924" />
 			</territory>
 		</territories>
-		<npc id="20475" count="3" respawnTime="20sec" /> <!-- Kasha Wolf -->
-		<npc id="20319" count="3" respawnTime="20sec" /> <!-- Goblin Grave Robber -->
+		<npc id="20475" count="10" respawnTime="3sec" /> <!-- Kasha Wolf -->
+		<npc id="20319" count="10" respawnTime="3sec" /> <!-- Goblin Tomb Raider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -78,9 +78,9 @@
 				<node x="-43296" y="-103496" />
 			</territory>
 		</territories>
-		<npc id="20311" count="3" respawnTime="20sec" /> <!-- Rakeclaw Imp -->
-		<npc id="20477" count="3" respawnTime="20sec" /> <!-- Kasha Timber Wolf -->
-		<npc id="20312" count="3" respawnTime="20sec" /> <!-- Rakeclaw Imp Hunter -->
+		<npc id="20311" count="8" respawnTime="3sec" /> <!-- Rakeclaw Imp -->
+		<npc id="20477" count="10" respawnTime="3sec" /> <!-- Kasha Forest Wolf -->
+		<npc id="20312" count="10" respawnTime="3sec" /> <!-- Rakeclaw Imp Hunter -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -92,8 +92,8 @@
 				<node x="-41100" y="-104904" />
 			</territory>
 		</territories>
-		<npc id="20475" count="1" respawnTime="20sec" /> <!-- Kasha Wolf -->
-		<npc id="20319" count="2" respawnTime="20sec" /> <!-- Goblin Grave Robber -->
+		<npc id="20475" count="3" respawnTime="3sec" /> <!-- Kasha Wolf -->
+		<npc id="20319" count="8" respawnTime="3sec" /> <!-- Goblin Tomb Raider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -106,7 +106,7 @@
 				<node x="-39144" y="-102924" />
 			</territory>
 		</territories>
-		<npc id="20312" count="3" respawnTime="20sec" /> <!-- Rakeclaw Imp Hunter -->
+		<npc id="20312" count="10" respawnTime="3sec" /> <!-- Rakeclaw Imp Hunter -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -118,7 +118,7 @@
 				<node x="-36996" y="-101976" />
 			</territory>
 		</territories>
-		<npc id="20312" count="3" respawnTime="20sec" /> <!-- Rakeclaw Imp Hunter -->
+		<npc id="20312" count="10" respawnTime="3sec" /> <!-- Rakeclaw Imp Hunter -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -131,9 +131,9 @@
 				<node x="-39252" y="-122448" />
 			</territory>
 		</territories>
-		<npc id="20475" count="3" respawnTime="20sec" /> <!-- Kasha Wolf -->
-		<npc id="20319" count="4" respawnTime="20sec" /> <!-- Goblin Grave Robber -->
-		<npc id="20311" count="4" respawnTime="20sec" /> <!-- Rakeclaw Imp -->
+		<npc id="20475" count="10" respawnTime="3sec" /> <!-- Kasha Wolf -->
+		<npc id="20319" count="15" respawnTime="3sec" /> <!-- Goblin Tomb Raider -->
+		<npc id="20311" count="12" respawnTime="3sec" /> <!-- Rakeclaw Imp -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -145,9 +145,9 @@
 				<node x="-42840" y="-118556" />
 			</territory>
 		</territories>
-		<npc id="20475" count="3" respawnTime="20sec" /> <!-- Kasha Wolf -->
-		<npc id="20319" count="4" respawnTime="20sec" /> <!-- Goblin Grave Robber -->
-		<npc id="20311" count="4" respawnTime="20sec" /> <!-- Rakeclaw Imp -->
+		<npc id="20475" count="10" respawnTime="3sec" /> <!-- Kasha Wolf -->
+		<npc id="20319" count="15" respawnTime="3sec" /> <!-- Goblin Tomb Raider -->
+		<npc id="20311" count="12" respawnTime="3sec" /> <!-- Rakeclaw Imp -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -160,9 +160,9 @@
 				<node x="-38816" y="-116428" />
 			</territory>
 		</territories>
-		<npc id="20319" count="3" respawnTime="20sec" /> <!-- Goblin Grave Robber -->
-		<npc id="20311" count="4" respawnTime="20sec" /> <!-- Rakeclaw Imp -->
-		<npc id="20477" count="4" respawnTime="20sec" /> <!-- Kasha Timber Wolf -->
+		<npc id="20319" count="10" respawnTime="3sec" /> <!-- Goblin Tomb Raider -->
+		<npc id="20311" count="12" respawnTime="3sec" /> <!-- Rakeclaw Imp -->
+		<npc id="20477" count="15" respawnTime="3sec" /> <!-- Kasha Forest Wolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -175,9 +175,9 @@
 				<node x="-41388" y="-112776" />
 			</territory>
 		</territories>
-		<npc id="20319" count="5" respawnTime="20sec" /> <!-- Goblin Grave Robber -->
-		<npc id="20311" count="5" respawnTime="20sec" /> <!-- Rakeclaw Imp -->
-		<npc id="20477" count="5" respawnTime="20sec" /> <!-- Kasha Timber Wolf -->
+		<npc id="20319" count="18" respawnTime="3sec" /> <!-- Goblin Tomb Raider -->
+		<npc id="20311" count="14" respawnTime="3sec" /> <!-- Rakeclaw Imp -->
+		<npc id="20477" count="18" respawnTime="3sec" /> <!-- Kasha Forest Wolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -190,9 +190,9 @@
 				<node x="-42028" y="-111392" />
 			</territory>
 		</territories>
-		<npc id="20475" count="5" respawnTime="20sec" /> <!-- Kasha Wolf -->
-		<npc id="20319" count="5" respawnTime="20sec" /> <!-- Goblin Grave Robber -->
-		<npc id="20311" count="5" respawnTime="20sec" /> <!-- Rakeclaw Imp -->
+		<npc id="20475" count="18" respawnTime="3sec" /> <!-- Kasha Wolf -->
+		<npc id="20319" count="18" respawnTime="3sec" /> <!-- Goblin Tomb Raider -->
+		<npc id="20311" count="14" respawnTime="3sec" /> <!-- Rakeclaw Imp -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -204,8 +204,8 @@
 				<node x="-43696" y="-108380" />
 			</territory>
 		</territories>
-		<npc id="20475" count="3" respawnTime="20sec" /> <!-- Kasha Wolf -->
-		<npc id="20319" count="3" respawnTime="20sec" /> <!-- Goblin Grave Robber -->
+		<npc id="20475" count="10" respawnTime="3sec" /> <!-- Kasha Wolf -->
+		<npc id="20319" count="10" respawnTime="3sec" /> <!-- Goblin Tomb Raider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -216,7 +216,7 @@
 				<node x="-49636" y="-115048" />
 			</territory>
 		</territories>
-		<npc id="20535" count="5" respawnTime="20sec" /> <!-- Prairie Keltir -->
+		<npc id="20535" count="14" respawnTime="3sec" /> <!-- Prairie Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -231,7 +231,7 @@
 				<node x="-50996" y="-111008" />
 			</territory>
 		</territories>
-		<npc id="20535" count="5" respawnTime="20sec" /> <!-- Prairie Keltir -->
+		<npc id="20535" count="14" respawnTime="3sec" /> <!-- Prairie Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -243,7 +243,7 @@
 				<node x="-42100" y="-101900" />
 			</territory>
 		</territories>
-		<npc id="20312" count="3" respawnTime="20sec" /> <!-- Rakeclaw Imp Hunter -->
+		<npc id="20312" count="10" respawnTime="3sec" /> <!-- Rakeclaw Imp Hunter -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -256,7 +256,7 @@
 				<node x="-39988" y="-121360" />
 			</territory>
 		</territories>
-		<npc id="20312" count="2" respawnTime="20sec" /> <!-- Rakeclaw Imp Hunter -->
+		<npc id="20312" count="8" respawnTime="3sec" /> <!-- Rakeclaw Imp Hunter -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -268,7 +268,7 @@
 				<node x="-40944" y="-116636" />
 			</territory>
 		</territories>
-		<npc id="20312" count="3" respawnTime="20sec" /> <!-- Rakeclaw Imp Hunter -->
+		<npc id="20312" count="10" respawnTime="3sec" /> <!-- Rakeclaw Imp Hunter -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -280,7 +280,7 @@
 				<node x="-38244" y="-117544" />
 			</territory>
 		</territories>
-		<npc id="20312" count="2" respawnTime="20sec" /> <!-- Rakeclaw Imp Hunter -->
+		<npc id="20312" count="8" respawnTime="3sec" /> <!-- Rakeclaw Imp Hunter -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -294,7 +294,7 @@
 				<node x="-40964" y="-109680" />
 			</territory>
 		</territories>
-		<npc id="20312" count="2" respawnTime="20sec" /> <!-- Rakeclaw Imp Hunter -->
+		<npc id="20312" count="8" respawnTime="3sec" /> <!-- Rakeclaw Imp Hunter -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -308,7 +308,7 @@
 				<node x="-39684" y="-113380" />
 			</territory>
 		</territories>
-		<npc id="20312" count="2" respawnTime="20sec" /> <!-- Rakeclaw Imp Hunter -->
+		<npc id="20312" count="8" respawnTime="3sec" /> <!-- Rakeclaw Imp Hunter -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -321,8 +321,8 @@
 				<node x="-23920" y="-132484" />
 			</territory>
 		</territories>
-		<npc id="20312" count="3" respawnTime="21sec" /> <!-- Rakeclaw Imp Hunter -->
-		<npc id="20365" count="3" respawnTime="21sec" /> <!-- Mountain Fungus -->
+		<npc id="20312" count="8" respawnTime="3sec" /> <!-- Rakeclaw Imp Hunter -->
+		<npc id="20365" count="6" respawnTime="3sec" /> <!-- Mountain Fungus -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -335,9 +335,9 @@
 				<node x="-18252" y="-134752" />
 			</territory>
 		</territories>
-		<npc id="20426" count="3" respawnTime="21sec" /> <!-- Evil Eye -->
-		<npc id="20316" count="4" respawnTime="21sec" /> <!-- Darkwing Bat -->
-		<npc id="20143" count="3" respawnTime="21sec" /> <!-- Grizzly -->
+		<npc id="20426" count="6" respawnTime="3sec" /> <!-- Eye of Seer -->
+		<npc id="20316" count="10" respawnTime="3sec" /> <!-- Blackwing Bat -->
+		<npc id="20143" count="6" respawnTime="3sec" /> <!-- Grizzly Bear -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -348,9 +348,9 @@
 				<node x="-17700" y="-131348" />
 			</territory>
 		</territories>
-		<npc id="20426" count="3" respawnTime="21sec" /> <!-- Evil Eye -->
-		<npc id="20316" count="3" respawnTime="21sec" /> <!-- Darkwing Bat -->
-		<npc id="20143" count="3" respawnTime="21sec" /> <!-- Grizzly -->
+		<npc id="20426" count="6" respawnTime="3sec" /> <!-- Eye of Seer -->
+		<npc id="20316" count="6" respawnTime="3sec" /> <!-- Blackwing Bat -->
+		<npc id="20143" count="6" respawnTime="3sec" /> <!-- Grizzly Bear -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -362,8 +362,8 @@
 				<node x="-20508" y="-136264" />
 			</territory>
 		</territories>
-		<npc id="20365" count="3" respawnTime="21sec" /> <!-- Mountain Fungus -->
-		<npc id="20363" count="3" respawnTime="21sec" /> <!-- Maraku Werewolf -->
+		<npc id="20365" count="6" respawnTime="3sec" /> <!-- Mountain Fungus -->
+		<npc id="20363" count="6" respawnTime="3sec" /> <!-- Maraku Werewolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -376,8 +376,8 @@
 				<node x="-17512" y="-136084" />
 			</territory>
 		</territories>
-		<npc id="20365" count="3" respawnTime="21sec" /> <!-- Mountain Fungus -->
-		<npc id="20363" count="3" respawnTime="21sec" /> <!-- Maraku Werewolf -->
+		<npc id="20365" count="6" respawnTime="3sec" /> <!-- Mountain Fungus -->
+		<npc id="20363" count="6" respawnTime="3sec" /> <!-- Maraku Werewolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -388,12 +388,12 @@
 				<node x="-14244" y="-131340" />
 			</territory>
 		</territories>
-		<npc id="20316" count="3" respawnTime="21sec" /> <!-- Darkwing Bat -->
-		<npc id="20143" count="4" respawnTime="21sec" /> <!-- Grizzly -->
-		<npc id="20320" count="3" respawnTime="21sec" /> <!-- Goblin Tomb Raider Leader -->
-		<npc id="20365" count="2" respawnTime="21sec" /> <!-- Mountain Fungus -->
-		<npc id="20363" count="3" respawnTime="21sec" /> <!-- Maraku Werewolf -->
-		<npc id="20426" count="2" respawnTime="21sec" /> <!-- Evil Eye -->
+		<npc id="20316" count="6" respawnTime="3sec" /> <!-- Blackwing Bat -->
+		<npc id="20143" count="10" respawnTime="3sec" /> <!-- Grizzly Bear -->
+		<npc id="20320" count="6" respawnTime="3sec" /> <!-- Goblin Tomb Raider Leader -->
+		<npc id="20365" count="4" respawnTime="3sec" /> <!-- Mountain Fungus -->
+		<npc id="20363" count="6" respawnTime="3sec" /> <!-- Maraku Werewolf -->
+		<npc id="20426" count="4" respawnTime="3sec" /> <!-- Eye of Seer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -407,9 +407,9 @@
 				<node x="-12524" y="-139136" />
 			</territory>
 		</territories>
-		<npc id="20363" count="5" respawnTime="21sec" /> <!-- Maraku Werewolf -->
-		<npc id="20426" count="4" respawnTime="21sec" /> <!-- Evil Eye -->
-		<npc id="20316" count="4" respawnTime="21sec" /> <!-- Darkwing Bat -->
+		<npc id="20363" count="8" respawnTime="3sec" /> <!-- Maraku Werewolf -->
+		<npc id="20426" count="7" respawnTime="3sec" /> <!-- Eye of Seer -->
+		<npc id="20316" count="7" respawnTime="3sec" /> <!-- Blackwing Bat -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -423,9 +423,9 @@
 				<node x="-5876" y="-136380" />
 			</territory>
 		</territories>
-		<npc id="20320" count="6" respawnTime="21sec" /> <!-- Goblin Tomb Raider Leader -->
-		<npc id="20333" count="6" respawnTime="21sec" /> <!-- Greystone Golem -->
-		<npc id="20428" count="6" respawnTime="21sec" /> <!-- Evil Eye Patroller -->
+		<npc id="20320" count="14" respawnTime="3sec" /> <!-- Goblin Tomb Raider Leader -->
+		<npc id="20333" count="14" respawnTime="3sec" /> <!-- Greystone Golem -->
+		<npc id="20428" count="18" respawnTime="3sec" /> <!-- Evil Eye Patrol -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -436,7 +436,7 @@
 				<node x="-6936" y="-133612" />
 			</territory>
 		</territories>
-		<npc id="20364" count="3" respawnTime="21sec" /> <!-- Maraku Werewolf Chieftain -->
+		<npc id="20364" count="8" respawnTime="3sec" /> <!-- Maraku Werewolf Chieftain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -447,7 +447,7 @@
 				<node x="-3684" y="-133512" />
 			</territory>
 		</territories>
-		<npc id="20364" count="3" respawnTime="21sec" /> <!-- Maraku Werewolf Chieftain -->
+		<npc id="20364" count="8" respawnTime="3sec" /> <!-- Maraku Werewolf Chieftain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -458,8 +458,8 @@
 				<node x="-31364" y="-125524" />
 			</territory>
 		</territories>
-		<npc id="20312" count="1" respawnTime="21sec" /> <!-- Rakeclaw Imp Hunter -->
-		<npc id="20365" count="2" respawnTime="21sec" /> <!-- Mountain Fungus -->
+		<npc id="20312" count="3" respawnTime="3sec" /> <!-- Rakeclaw Imp Hunter -->
+		<npc id="20365" count="4" respawnTime="3sec" /> <!-- Mountain Fungus -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -472,8 +472,8 @@
 				<node x="-27796" y="-128556" />
 			</territory>
 		</territories>
-		<npc id="20312" count="3" respawnTime="21sec" /> <!-- Rakeclaw Imp Hunter -->
-		<npc id="20365" count="3" respawnTime="21sec" /> <!-- Mountain Fungus -->
+		<npc id="20312" count="8" respawnTime="3sec" /> <!-- Rakeclaw Imp Hunter -->
+		<npc id="20365" count="6" respawnTime="3sec" /> <!-- Mountain Fungus -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -485,8 +485,8 @@
 				<node x="-31624" y="-124464" />
 			</territory>
 		</territories>
-		<npc id="20312" count="5" respawnTime="21sec" /> <!-- Rakeclaw Imp Hunter -->
-		<npc id="20365" count="5" respawnTime="21sec" /> <!-- Mountain Fungus -->
+		<npc id="20312" count="15" respawnTime="3sec" /> <!-- Rakeclaw Imp Hunter -->
+		<npc id="20365" count="12" respawnTime="3sec" /> <!-- Mountain Fungus -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -500,9 +500,9 @@
 				<node x="-29352" y="-119996" />
 			</territory>
 		</territories>
-		<npc id="20365" count="6" respawnTime="21sec" /> <!-- Mountain Fungus -->
-		<npc id="20363" count="6" respawnTime="21sec" /> <!-- Maraku Werewolf -->
-		<npc id="20426" count="6" respawnTime="21sec" /> <!-- Evil Eye -->
+		<npc id="20365" count="12" respawnTime="3sec" /> <!-- Mountain Fungus -->
+		<npc id="20363" count="12" respawnTime="3sec" /> <!-- Maraku Werewolf -->
+		<npc id="20426" count="12" respawnTime="3sec" /> <!-- Eye of Seer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -513,9 +513,9 @@
 				<node x="-26772" y="-110272" />
 			</territory>
 		</territories>
-		<npc id="20365" count="4" respawnTime="21sec" /> <!-- Mountain Fungus -->
-		<npc id="20363" count="4" respawnTime="21sec" /> <!-- Maraku Werewolf -->
-		<npc id="20426" count="4" respawnTime="21sec" /> <!-- Evil Eye -->
+		<npc id="20365" count="10" respawnTime="3sec" /> <!-- Mountain Fungus -->
+		<npc id="20363" count="10" respawnTime="3sec" /> <!-- Maraku Werewolf -->
+		<npc id="20426" count="10" respawnTime="3sec" /> <!-- Eye of Seer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -529,9 +529,9 @@
 				<node x="-30180" y="-102992" />
 			</territory>
 		</territories>
-		<npc id="20365" count="3" respawnTime="21sec" /> <!-- Mountain Fungus -->
-		<npc id="20363" count="3" respawnTime="21sec" /> <!-- Maraku Werewolf -->
-		<npc id="20426" count="3" respawnTime="21sec" /> <!-- Evil Eye -->
+		<npc id="20365" count="6" respawnTime="3sec" /> <!-- Mountain Fungus -->
+		<npc id="20363" count="6" respawnTime="3sec" /> <!-- Maraku Werewolf -->
+		<npc id="20426" count="6" respawnTime="3sec" /> <!-- Eye of Seer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -543,8 +543,8 @@
 				<node x="-32636" y="-101460" />
 			</territory>
 		</territories>
-		<npc id="20312" count="2" respawnTime="21sec" /> <!-- Rakeclaw Imp Hunter -->
-		<npc id="20365" count="2" respawnTime="21sec" /> <!-- Mountain Fungus -->
+		<npc id="20312" count="8" respawnTime="3sec" /> <!-- Rakeclaw Imp Hunter -->
+		<npc id="20365" count="6" respawnTime="3sec" /> <!-- Mountain Fungus -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -555,9 +555,9 @@
 				<node x="-27644" y="-98624" />
 			</territory>
 		</territories>
-		<npc id="20365" count="3" respawnTime="21sec" /> <!-- Mountain Fungus -->
-		<npc id="20363" count="3" respawnTime="21sec" /> <!-- Maraku Werewolf -->
-		<npc id="20426" count="3" respawnTime="21sec" /> <!-- Evil Eye -->
+		<npc id="20365" count="6" respawnTime="3sec" /> <!-- Mountain Fungus -->
+		<npc id="20363" count="6" respawnTime="3sec" /> <!-- Maraku Werewolf -->
+		<npc id="20426" count="6" respawnTime="3sec" /> <!-- Eye of Seer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -568,9 +568,9 @@
 				<node x="-29204" y="-98616" />
 			</territory>
 		</territories>
-		<npc id="20365" count="2" respawnTime="21sec" /> <!-- Mountain Fungus -->
-		<npc id="20363" count="2" respawnTime="21sec" /> <!-- Maraku Werewolf -->
-		<npc id="20426" count="2" respawnTime="21sec" /> <!-- Evil Eye -->
+		<npc id="20365" count="6" respawnTime="3sec" /> <!-- Mountain Fungus -->
+		<npc id="20363" count="4" respawnTime="3sec" /> <!-- Maraku Werewolf -->
+		<npc id="20426" count="6" respawnTime="3sec" /> <!-- Eye of Seer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -583,9 +583,9 @@
 				<node x="-25572" y="-123824" />
 			</territory>
 		</territories>
-		<npc id="20365" count="6" respawnTime="21sec" /> <!-- Mountain Fungus -->
-		<npc id="20363" count="6" respawnTime="21sec" /> <!-- Maraku Werewolf -->
-		<npc id="20426" count="6" respawnTime="21sec" /> <!-- Evil Eye -->
+		<npc id="20365" count="14" respawnTime="3sec" /> <!-- Mountain Fungus -->
+		<npc id="20363" count="14" respawnTime="3sec" /> <!-- Maraku Werewolf -->
+		<npc id="20426" count="12" respawnTime="3sec" /> <!-- Eye of Seer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -596,9 +596,9 @@
 				<node x="-20308" y="-127648" />
 			</territory>
 		</territories>
-		<npc id="20426" count="3" respawnTime="21sec" /> <!-- Evil Eye -->
-		<npc id="20316" count="4" respawnTime="21sec" /> <!-- Darkwing Bat -->
-		<npc id="20143" count="3" respawnTime="21sec" /> <!-- Grizzly -->
+		<npc id="20426" count="6" respawnTime="3sec" /> <!-- Eye of Seer -->
+		<npc id="20316" count="10" respawnTime="3sec" /> <!-- Blackwing Bat -->
+		<npc id="20143" count="6" respawnTime="3sec" /> <!-- Grizzly Bear -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -609,9 +609,9 @@
 				<node x="-17500" y="-127804" />
 			</territory>
 		</territories>
-		<npc id="20316" count="4" respawnTime="21sec" /> <!-- Darkwing Bat -->
-		<npc id="20143" count="4" respawnTime="21sec" /> <!-- Grizzly -->
-		<npc id="20320" count="4" respawnTime="21sec" /> <!-- Goblin Tomb Raider Leader -->
+		<npc id="20316" count="10" respawnTime="3sec" /> <!-- Blackwing Bat -->
+		<npc id="20143" count="10" respawnTime="3sec" /> <!-- Grizzly Bear -->
+		<npc id="20320" count="10" respawnTime="3sec" /> <!-- Goblin Tomb Raider Leader -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -624,9 +624,9 @@
 				<node x="-19252" y="-101548" />
 			</territory>
 		</territories>
-		<npc id="20363" count="4" respawnTime="21sec" /> <!-- Maraku Werewolf -->
-		<npc id="20426" count="4" respawnTime="21sec" /> <!-- Evil Eye -->
-		<npc id="20313" count="4" respawnTime="21sec" /> <!-- Rakeclaw Imp Chieftain -->
+		<npc id="20363" count="10" respawnTime="3sec" /> <!-- Maraku Werewolf -->
+		<npc id="20426" count="10" respawnTime="3sec" /> <!-- Eye of Seer -->
+		<npc id="20313" count="10" respawnTime="3sec" /> <!-- Rakeclaw Imp Leader -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -641,9 +641,9 @@
 				<node x="-23820" y="-117020" />
 			</territory>
 		</territories>
-		<npc id="20363" count="4" respawnTime="21sec" /> <!-- Maraku Werewolf -->
-		<npc id="20426" count="4" respawnTime="21sec" /> <!-- Evil Eye -->
-		<npc id="20316" count="4" respawnTime="21sec" /> <!-- Darkwing Bat -->
+		<npc id="20363" count="10" respawnTime="3sec" /> <!-- Maraku Werewolf -->
+		<npc id="20426" count="10" respawnTime="3sec" /> <!-- Eye of Seer -->
+		<npc id="20316" count="10" respawnTime="3sec" /> <!-- Blackwing Bat -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -654,9 +654,9 @@
 				<node x="-24000" y="-103524" />
 			</territory>
 		</territories>
-		<npc id="20313" count="4" respawnTime="21sec" /> <!-- Rakeclaw Imp Chieftain -->
-		<npc id="20143" count="4" respawnTime="21sec" /> <!-- Grizzly -->
-		<npc id="20320" count="4" respawnTime="21sec" /> <!-- Goblin Tomb Raider Leader -->
+		<npc id="20313" count="10" respawnTime="3sec" /> <!-- Rakeclaw Imp Leader -->
+		<npc id="20143" count="10" respawnTime="3sec" /> <!-- Grizzly Bear -->
+		<npc id="20320" count="10" respawnTime="3sec" /> <!-- Goblin Tomb Raider Leader -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -667,9 +667,9 @@
 				<node x="-15856" y="-102564" />
 			</territory>
 		</territories>
-		<npc id="20320" count="3" respawnTime="21sec" /> <!-- Goblin Tomb Raider Leader -->
-		<npc id="20333" count="2" respawnTime="21sec" /> <!-- Greystone Golem -->
-		<npc id="20428" count="3" respawnTime="21sec" /> <!-- Evil Eye Patroller -->
+		<npc id="20320" count="6" respawnTime="3sec" /> <!-- Goblin Tomb Raider Leader -->
+		<npc id="20333" count="6" respawnTime="3sec" /> <!-- Greystone Golem -->
+		<npc id="20428" count="8" respawnTime="3sec" /> <!-- Evil Eye Patrol -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -681,9 +681,9 @@
 				<node x="-6128" y="-95288" />
 			</territory>
 		</territories>
-		<npc id="20316" count="8" respawnTime="21sec" /> <!-- Darkwing Bat -->
-		<npc id="20143" count="8" respawnTime="21sec" /> <!-- Grizzly -->
-		<npc id="20320" count="8" respawnTime="21sec" /> <!-- Goblin Tomb Raider Leader -->
+		<npc id="20316" count="18" respawnTime="3sec" /> <!-- Blackwing Bat -->
+		<npc id="20143" count="18" respawnTime="3sec" /> <!-- Grizzly Bear -->
+		<npc id="20320" count="18" respawnTime="3sec" /> <!-- Goblin Tomb Raider Leader -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -696,9 +696,9 @@
 				<node x="-14780" y="-115340" />
 			</territory>
 		</territories>
-		<npc id="20320" count="3" respawnTime="21sec" /> <!-- Goblin Tomb Raider Leader -->
-		<npc id="20333" count="4" respawnTime="21sec" /> <!-- Greystone Golem -->
-		<npc id="20428" count="4" respawnTime="21sec" /> <!-- Evil Eye Patroller -->
+		<npc id="20320" count="6" respawnTime="3sec" /> <!-- Goblin Tomb Raider Leader -->
+		<npc id="20333" count="10" respawnTime="3sec" /> <!-- Greystone Golem -->
+		<npc id="20428" count="13" respawnTime="3sec" /> <!-- Evil Eye Patrol -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -710,9 +710,9 @@
 				<node x="-19392" y="-115764" />
 			</territory>
 		</territories>
-		<npc id="20320" count="4" respawnTime="21sec" /> <!-- Goblin Tomb Raider Leader -->
-		<npc id="20333" count="4" respawnTime="21sec" /> <!-- Greystone Golem -->
-		<npc id="20428" count="4" respawnTime="21sec" /> <!-- Evil Eye Patroller -->
+		<npc id="20320" count="10" respawnTime="3sec" /> <!-- Goblin Tomb Raider Leader -->
+		<npc id="20333" count="10" respawnTime="3sec" /> <!-- Greystone Golem -->
+		<npc id="20428" count="13" respawnTime="3sec" /> <!-- Evil Eye Patrol -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -724,9 +724,9 @@
 				<node x="-20776" y="-120536" />
 			</territory>
 		</territories>
-		<npc id="20320" count="6" respawnTime="21sec" /> <!-- Goblin Tomb Raider Leader -->
-		<npc id="20333" count="6" respawnTime="21sec" /> <!-- Greystone Golem -->
-		<npc id="20428" count="6" respawnTime="21sec" /> <!-- Evil Eye Patroller -->
+		<npc id="20320" count="14" respawnTime="3sec" /> <!-- Goblin Tomb Raider Leader -->
+		<npc id="20333" count="14" respawnTime="3sec" /> <!-- Greystone Golem -->
+		<npc id="20428" count="18" respawnTime="3sec" /> <!-- Evil Eye Patrol -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -738,9 +738,9 @@
 				<node x="-18552" y="-124076" />
 			</territory>
 		</territories>
-		<npc id="20316" count="5" respawnTime="21sec" /> <!-- Darkwing Bat -->
-		<npc id="20143" count="5" respawnTime="21sec" /> <!-- Grizzly -->
-		<npc id="20320" count="5" respawnTime="21sec" /> <!-- Goblin Tomb Raider Leader -->
+		<npc id="20316" count="12" respawnTime="3sec" /> <!-- Blackwing Bat -->
+		<npc id="20143" count="12" respawnTime="3sec" /> <!-- Grizzly Bear -->
+		<npc id="20320" count="12" respawnTime="3sec" /> <!-- Goblin Tomb Raider Leader -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -752,7 +752,7 @@
 				<node x="-26280" y="-120676" />
 			</territory>
 		</territories>
-		<npc id="20363" count="4" respawnTime="21sec" /> <!-- Maraku Werewolf -->
+		<npc id="20363" count="10" respawnTime="3sec" /> <!-- Maraku Werewolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -764,7 +764,7 @@
 				<node x="-24208" y="-124208" />
 			</territory>
 		</territories>
-		<npc id="20363" count="4" respawnTime="21sec" /> <!-- Maraku Werewolf -->
+		<npc id="20363" count="10" respawnTime="3sec" /> <!-- Maraku Werewolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -780,7 +780,7 @@
 				<node x="-22608" y="-117092" />
 			</territory>
 		</territories>
-		<npc id="20363" count="4" respawnTime="21sec" /> <!-- Maraku Werewolf -->
+		<npc id="20363" count="10" respawnTime="3sec" /> <!-- Maraku Werewolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -792,7 +792,7 @@
 				<node x="-22412" y="-105196" />
 			</territory>
 		</territories>
-		<npc id="20333" count="3" respawnTime="21sec" /> <!-- Greystone Golem -->
+		<npc id="20333" count="6" respawnTime="3sec" /> <!-- Greystone Golem -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -805,7 +805,7 @@
 				<node x="-16996" y="-110868" />
 			</territory>
 		</territories>
-		<npc id="20333" count="3" respawnTime="21sec" /> <!-- Greystone Golem -->
+		<npc id="20333" count="6" respawnTime="3sec" /> <!-- Greystone Golem -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -816,7 +816,7 @@
 				<node x="-20896" y="-108308" />
 			</territory>
 		</territories>
-		<npc id="20333" count="3" respawnTime="21sec" /> <!-- Greystone Golem -->
+		<npc id="20333" count="6" respawnTime="3sec" /> <!-- Greystone Golem -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -829,7 +829,7 @@
 				<node x="-19108" y="-121664" />
 			</territory>
 		</territories>
-		<npc id="20363" count="4" respawnTime="21sec" /> <!-- Maraku Werewolf -->
+		<npc id="20363" count="10" respawnTime="3sec" /> <!-- Maraku Werewolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -841,9 +841,9 @@
 				<node x="-28128" y="-96476" />
 			</territory>
 		</territories>
-		<npc id="20426" count="3" respawnTime="21sec" /> <!-- Evil Eye -->
-		<npc id="20316" count="3" respawnTime="21sec" /> <!-- Darkwing Bat -->
-		<npc id="20143" count="3" respawnTime="21sec" /> <!-- Grizzly -->
+		<npc id="20426" count="6" respawnTime="3sec" /> <!-- Eye of Seer -->
+		<npc id="20316" count="6" respawnTime="3sec" /> <!-- Blackwing Bat -->
+		<npc id="20143" count="6" respawnTime="3sec" /> <!-- Grizzly Bear -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -854,9 +854,9 @@
 				<node x="-28108" y="-92592" />
 			</territory>
 		</territories>
-		<npc id="20316" count="3" respawnTime="21sec" /> <!-- Darkwing Bat -->
-		<npc id="20143" count="3" respawnTime="21sec" /> <!-- Grizzly -->
-		<npc id="20320" count="3" respawnTime="21sec" /> <!-- Goblin Tomb Raider Leader -->
+		<npc id="20316" count="6" respawnTime="3sec" /> <!-- Blackwing Bat -->
+		<npc id="20143" count="6" respawnTime="3sec" /> <!-- Grizzly Bear -->
+		<npc id="20320" count="6" respawnTime="3sec" /> <!-- Goblin Tomb Raider Leader -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -869,9 +869,9 @@
 				<node x="-28412" y="-88592" />
 			</territory>
 		</territories>
-		<npc id="20428" count="4" respawnTime="21sec" /> <!-- Evil Eye Patroller -->
-		<npc id="20364" count="5" respawnTime="21sec" /> <!-- Maraku Werewolf Chieftain -->
-		<npc id="20479" count="5" respawnTime="21sec" /> <!-- Kasha Bear -->
+		<npc id="20428" count="13" respawnTime="3sec" /> <!-- Evil Eye Patrol -->
+		<npc id="20364" count="15" respawnTime="3sec" /> <!-- Maraku Werewolf Chieftain -->
+		<npc id="20479" count="12" respawnTime="3sec" /> <!-- Kasha Bear -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -885,9 +885,9 @@
 				<node x="-24652" y="-95452" />
 			</territory>
 		</territories>
-		<npc id="20333" count="5" respawnTime="21sec" /> <!-- Greystone Golem -->
-		<npc id="20428" count="5" respawnTime="21sec" /> <!-- Evil Eye Patroller -->
-		<npc id="20364" count="5" respawnTime="21sec" /> <!-- Maraku Werewolf Chieftain -->
+		<npc id="20333" count="12" respawnTime="3sec" /> <!-- Greystone Golem -->
+		<npc id="20428" count="15" respawnTime="3sec" /> <!-- Evil Eye Patrol -->
+		<npc id="20364" count="15" respawnTime="3sec" /> <!-- Maraku Werewolf Chieftain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -899,9 +899,9 @@
 				<node x="-24448" y="-87856" />
 			</territory>
 		</territories>
-		<npc id="20479" count="4" respawnTime="21sec" /> <!-- Kasha Bear -->
-		<npc id="20476" count="4" respawnTime="21sec" /> <!-- Kasha Fang Spider -->
-		<npc id="20478" count="4" respawnTime="21sec" /> <!-- Kasha Blade Spider -->
+		<npc id="20479" count="10" respawnTime="3sec" /> <!-- Kasha Bear -->
+		<npc id="20476" count="10" respawnTime="3sec" /> <!-- Kasha Fang Spider -->
+		<npc id="20478" count="13" respawnTime="3sec" /> <!-- Kasha Blade Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -914,7 +914,7 @@
 				<node x="-24820" y="-92908" />
 			</territory>
 		</territories>
-		<npc id="20476" count="3" respawnTime="21sec" /> <!-- Kasha Fang Spider -->
+		<npc id="20476" count="6" respawnTime="3sec" /> <!-- Kasha Fang Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -925,7 +925,7 @@
 				<node x="-26772" y="-87192" />
 			</territory>
 		</territories>
-		<npc id="20476" count="3" respawnTime="21sec" /> <!-- Kasha Fang Spider -->
+		<npc id="20476" count="6" respawnTime="3sec" /> <!-- Kasha Fang Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -936,9 +936,9 @@
 				<node x="176" y="-131360" />
 			</territory>
 		</territories>
-		<npc id="20333" count="4" respawnTime="21sec" /> <!-- Greystone Golem -->
-		<npc id="20428" count="4" respawnTime="21sec" /> <!-- Evil Eye Patroller -->
-		<npc id="20364" count="4" respawnTime="21sec" /> <!-- Maraku Werewolf Chieftain -->
+		<npc id="20333" count="10" respawnTime="3sec" /> <!-- Greystone Golem -->
+		<npc id="20428" count="13" respawnTime="3sec" /> <!-- Evil Eye Patrol -->
+		<npc id="20364" count="13" respawnTime="3sec" /> <!-- Maraku Werewolf Chieftain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -950,9 +950,9 @@
 				<node x="6256" y="-137512" />
 			</territory>
 		</territories>
-		<npc id="20333" count="3" respawnTime="21sec" /> <!-- Greystone Golem -->
-		<npc id="20428" count="3" respawnTime="21sec" /> <!-- Evil Eye Patroller -->
-		<npc id="20364" count="3" respawnTime="21sec" /> <!-- Maraku Werewolf Chieftain -->
+		<npc id="20333" count="6" respawnTime="3sec" /> <!-- Greystone Golem -->
+		<npc id="20428" count="8" respawnTime="3sec" /> <!-- Evil Eye Patrol -->
+		<npc id="20364" count="8" respawnTime="3sec" /> <!-- Maraku Werewolf Chieftain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -964,9 +964,9 @@
 				<node x="9276" y="-134068" />
 			</territory>
 		</territories>
-		<npc id="20428" count="3" respawnTime="21sec" /> <!-- Evil Eye Patroller -->
-		<npc id="20364" count="3" respawnTime="21sec" /> <!-- Maraku Werewolf Chieftain -->
-		<npc id="20474" count="3" respawnTime="21sec" /> <!-- Kasha Spider -->
+		<npc id="20428" count="8" respawnTime="3sec" /> <!-- Evil Eye Patrol -->
+		<npc id="20364" count="8" respawnTime="3sec" /> <!-- Maraku Werewolf Chieftain -->
+		<npc id="20474" count="8" respawnTime="3sec" /> <!-- Kasha Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -979,9 +979,9 @@
 				<node x="12892" y="-137140" />
 			</territory>
 		</territories>
-		<npc id="20364" count="3" respawnTime="21sec" /> <!-- Maraku Werewolf Chieftain -->
-		<npc id="20479" count="3" respawnTime="21sec" /> <!-- Kasha Bear -->
-		<npc id="20476" count="3" respawnTime="21sec" /> <!-- Kasha Fang Spider -->
+		<npc id="20364" count="8" respawnTime="3sec" /> <!-- Maraku Werewolf Chieftain -->
+		<npc id="20479" count="6" respawnTime="3sec" /> <!-- Kasha Bear -->
+		<npc id="20476" count="6" respawnTime="3sec" /> <!-- Kasha Fang Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -993,9 +993,9 @@
 				<node x="18432" y="-132368" />
 			</territory>
 		</territories>
-		<npc id="20479" count="3" respawnTime="21sec" /> <!-- Kasha Bear -->
-		<npc id="20476" count="2" respawnTime="21sec" /> <!-- Kasha Fang Spider -->
-		<npc id="20478" count="2" respawnTime="21sec" /> <!-- Kasha Blade Spider -->
+		<npc id="20479" count="6" respawnTime="3sec" /> <!-- Kasha Bear -->
+		<npc id="20476" count="6" respawnTime="3sec" /> <!-- Kasha Fang Spider -->
+		<npc id="20478" count="8" respawnTime="3sec" /> <!-- Kasha Blade Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1008,10 +1008,10 @@
 				<node x="10112" y="-139972" />
 			</territory>
 		</territories>
-		<npc id="20474" count="4" respawnTime="21sec" /> <!-- Kasha Spider -->
-		<npc id="20479" count="4" respawnTime="21sec" /> <!-- Kasha Bear -->
-		<npc id="20476" count="4" respawnTime="21sec" /> <!-- Kasha Fang Spider -->
-		<npc id="20478" count="4" respawnTime="21sec" /> <!-- Kasha Blade Spider -->
+		<npc id="20474" count="13" respawnTime="3sec" /> <!-- Kasha Spider -->
+		<npc id="20479" count="10" respawnTime="3sec" /> <!-- Kasha Bear -->
+		<npc id="20476" count="10" respawnTime="3sec" /> <!-- Kasha Fang Spider -->
+		<npc id="20478" count="25" respawnTime="3sec" /> <!-- Kasha Blade Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1023,9 +1023,9 @@
 				<node x="364" y="-119688" />
 			</territory>
 		</territories>
-		<npc id="20474" count="4" respawnTime="21sec" /> <!-- Kasha Spider -->
-		<npc id="20479" count="5" respawnTime="21sec" /> <!-- Kasha Bear -->
-		<npc id="20476" count="4" respawnTime="21sec" /> <!-- Kasha Fang Spider -->
+		<npc id="20474" count="13" respawnTime="3sec" /> <!-- Kasha Spider -->
+		<npc id="20479" count="10" respawnTime="3sec" /> <!-- Kasha Bear -->
+		<npc id="20476" count="10" respawnTime="3sec" /> <!-- Kasha Fang Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1036,9 +1036,9 @@
 				<node x="3532" y="-122676" />
 			</territory>
 		</territories>
-		<npc id="20364" count="5" respawnTime="21sec" /> <!-- Maraku Werewolf Chieftain -->
-		<npc id="20474" count="5" respawnTime="21sec" /> <!-- Kasha Spider -->
-		<npc id="20479" count="5" respawnTime="21sec" /> <!-- Kasha Bear -->
+		<npc id="20364" count="15" respawnTime="3sec" /> <!-- Maraku Werewolf Chieftain -->
+		<npc id="20474" count="15" respawnTime="3sec" /> <!-- Kasha Spider -->
+		<npc id="20479" count="12" respawnTime="3sec" /> <!-- Kasha Bear -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1051,9 +1051,9 @@
 				<node x="3812" y="-121060" />
 			</territory>
 		</territories>
-		<npc id="20479" count="5" respawnTime="21sec" /> <!-- Kasha Bear -->
-		<npc id="20476" count="6" respawnTime="21sec" /> <!-- Kasha Fang Spider -->
-		<npc id="20478" count="5" respawnTime="21sec" /> <!-- Kasha Blade Spider -->
+		<npc id="20479" count="12" respawnTime="3sec" /> <!-- Kasha Bear -->
+		<npc id="20476" count="14" respawnTime="3sec" /> <!-- Kasha Fang Spider -->
+		<npc id="20478" count="15" respawnTime="3sec" /> <!-- Kasha Blade Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1064,9 +1064,9 @@
 				<node x="6416" y="-128988" />
 			</territory>
 		</territories>
-		<npc id="20428" count="4" respawnTime="21sec" /> <!-- Evil Eye Patroller -->
-		<npc id="20364" count="5" respawnTime="21sec" /> <!-- Maraku Werewolf Chieftain -->
-		<npc id="20474" count="4" respawnTime="21sec" /> <!-- Kasha Spider -->
+		<npc id="20428" count="13" respawnTime="3sec" /> <!-- Evil Eye Patrol -->
+		<npc id="20364" count="15" respawnTime="3sec" /> <!-- Maraku Werewolf Chieftain -->
+		<npc id="20474" count="13" respawnTime="3sec" /> <!-- Kasha Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1078,9 +1078,9 @@
 				<node x="9644" y="-126112" />
 			</territory>
 		</territories>
-		<npc id="20364" count="5" respawnTime="21sec" /> <!-- Maraku Werewolf Chieftain -->
-		<npc id="20474" count="6" respawnTime="21sec" /> <!-- Kasha Spider -->
-		<npc id="20479" count="6" respawnTime="21sec" /> <!-- Kasha Bear -->
+		<npc id="20364" count="15" respawnTime="3sec" /> <!-- Maraku Werewolf Chieftain -->
+		<npc id="20474" count="15" respawnTime="3sec" /> <!-- Kasha Spider -->
+		<npc id="20479" count="12" respawnTime="3sec" /> <!-- Kasha Bear -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1092,9 +1092,9 @@
 				<node x="11956" y="-122892" />
 			</territory>
 		</territories>
-		<npc id="20479" count="4" respawnTime="21sec" /> <!-- Kasha Bear -->
-		<npc id="20476" count="4" respawnTime="21sec" /> <!-- Kasha Fang Spider -->
-		<npc id="20478" count="4" respawnTime="21sec" /> <!-- Kasha Blade Spider -->
+		<npc id="20479" count="10" respawnTime="3sec" /> <!-- Kasha Bear -->
+		<npc id="20476" count="10" respawnTime="3sec" /> <!-- Kasha Fang Spider -->
+		<npc id="20478" count="13" respawnTime="3sec" /> <!-- Kasha Blade Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1105,9 +1105,9 @@
 				<node x="3076" y="-127080" />
 			</territory>
 		</territories>
-		<npc id="20428" count="4" respawnTime="21sec" /> <!-- Evil Eye Patroller -->
-		<npc id="20364" count="4" respawnTime="21sec" /> <!-- Maraku Werewolf Chieftain -->
-		<npc id="20474" count="4" respawnTime="21sec" /> <!-- Kasha Spider -->
+		<npc id="20428" count="13" respawnTime="3sec" /> <!-- Evil Eye Patrol -->
+		<npc id="20364" count="13" respawnTime="3sec" /> <!-- Maraku Werewolf Chieftain -->
+		<npc id="20474" count="13" respawnTime="3sec" /> <!-- Kasha Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1119,9 +1119,9 @@
 				<node x="19348" y="-129676" />
 			</territory>
 		</territories>
-		<npc id="20479" count="3" respawnTime="21sec" /> <!-- Kasha Bear -->
-		<npc id="20476" count="2" respawnTime="21sec" /> <!-- Kasha Fang Spider -->
-		<npc id="20478" count="2" respawnTime="21sec" /> <!-- Kasha Blade Spider -->
+		<npc id="20479" count="6" respawnTime="3sec" /> <!-- Kasha Bear -->
+		<npc id="20476" count="6" respawnTime="3sec" /> <!-- Kasha Fang Spider -->
+		<npc id="20478" count="8" respawnTime="3sec" /> <!-- Kasha Blade Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1134,9 +1134,9 @@
 				<node x="23316" y="-126552" />
 			</territory>
 		</territories>
-		<npc id="20479" count="6" respawnTime="21sec" /> <!-- Kasha Bear -->
-		<npc id="20476" count="6" respawnTime="21sec" /> <!-- Kasha Fang Spider -->
-		<npc id="20478" count="6" respawnTime="21sec" /> <!-- Kasha Blade Spider -->
+		<npc id="20479" count="12" respawnTime="3sec" /> <!-- Kasha Bear -->
+		<npc id="20476" count="12" respawnTime="3sec" /> <!-- Kasha Fang Spider -->
+		<npc id="20478" count="15" respawnTime="3sec" /> <!-- Kasha Blade Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1147,9 +1147,9 @@
 				<node x="21668" y="-120008" />
 			</territory>
 		</territories>
-		<npc id="20479" count="3" respawnTime="21sec" /> <!-- Kasha Bear -->
-		<npc id="20476" count="3" respawnTime="21sec" /> <!-- Kasha Fang Spider -->
-		<npc id="20478" count="3" respawnTime="21sec" /> <!-- Kasha Blade Spider -->
+		<npc id="20479" count="6" respawnTime="3sec" /> <!-- Kasha Bear -->
+		<npc id="20476" count="6" respawnTime="3sec" /> <!-- Kasha Fang Spider -->
+		<npc id="20478" count="8" respawnTime="3sec" /> <!-- Kasha Blade Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1160,7 +1160,7 @@
 				<node x="4404" y="-124716" />
 			</territory>
 		</territories>
-		<npc id="20478" count="3" respawnTime="21sec" /> <!-- Kasha Blade Spider -->
+		<npc id="20478" count="8" respawnTime="3sec" /> <!-- Kasha Blade Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1171,7 +1171,7 @@
 				<node x="10532" y="-127992" />
 			</territory>
 		</territories>
-		<npc id="20478" count="3" respawnTime="21sec" /> <!-- Kasha Blade Spider -->
+		<npc id="20478" count="8" respawnTime="3sec" /> <!-- Kasha Blade Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1184,9 +1184,9 @@
 				<node x="24848" y="-122724" />
 			</territory>
 		</territories>
-		<npc id="20479" count="3" respawnTime="21sec" /> <!-- Kasha Bear -->
-		<npc id="20476" count="2" respawnTime="21sec" /> <!-- Kasha Fang Spider -->
-		<npc id="20478" count="2" respawnTime="21sec" /> <!-- Kasha Blade Spider -->
+		<npc id="20479" count="6" respawnTime="3sec" /> <!-- Kasha Bear -->
+		<npc id="20476" count="4" respawnTime="3sec" /> <!-- Kasha Fang Spider -->
+		<npc id="20478" count="15" respawnTime="3sec" /> <!-- Kasha Blade Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1198,9 +1198,9 @@
 				<node x="-4996" y="-101508" />
 			</territory>
 		</territories>
-		<npc id="21119" count="6" respawnTime="15sec" /> <!-- Hobgoblin -->
-		<npc id="21120" count="6" respawnTime="15sec" /> <!-- Kasha Imp Turen -->
-		<npc id="21121" count="6" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21119" count="12" respawnTime="3sec" /> <!-- Kasha Hobgoblin -->
+		<npc id="21120" count="12" respawnTime="3sec" /> <!-- Kasha Imp Turen -->
+		<npc id="21121" count="12" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1212,9 +1212,9 @@
 				<node x="-4744" y="-109744" />
 			</territory>
 		</territories>
-		<npc id="21119" count="7" respawnTime="15sec" /> <!-- Hobgoblin -->
-		<npc id="21120" count="7" respawnTime="15sec" /> <!-- Kasha Imp Turen -->
-		<npc id="21121" count="7" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21119" count="16" respawnTime="3sec" /> <!-- Kasha Hobgoblin -->
+		<npc id="21120" count="16" respawnTime="3sec" /> <!-- Kasha Imp Turen -->
+		<npc id="21121" count="16" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1225,9 +1225,9 @@
 				<node x="-2512" y="-113624" />
 			</territory>
 		</territories>
-		<npc id="21257" count="2" respawnTime="15sec" /> <!-- Evil Eye Seer -->
-		<npc id="21117" count="2" respawnTime="15sec" /> <!-- Kasha Imp -->
-		<npc id="21118" count="2" respawnTime="15sec" /> <!-- Baar Dre Vanul -->
+		<npc id="21257" count="4" respawnTime="3sec" /> <!-- Evil Eye Seer -->
+		<npc id="21117" count="4" respawnTime="3sec" /> <!-- Kasha Imp -->
+		<npc id="21118" count="4" respawnTime="3sec" /> <!-- Baar Dre Vanul -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1238,9 +1238,9 @@
 				<node x="-4216" y="-117052" />
 			</territory>
 		</territories>
-		<npc id="21257" count="2" respawnTime="15sec" /> <!-- Evil Eye Seer -->
-		<npc id="21117" count="2" respawnTime="15sec" /> <!-- Kasha Imp -->
-		<npc id="21118" count="2" respawnTime="15sec" /> <!-- Baar Dre Vanul -->
+		<npc id="21257" count="4" respawnTime="3sec" /> <!-- Evil Eye Seer -->
+		<npc id="21117" count="4" respawnTime="3sec" /> <!-- Kasha Imp -->
+		<npc id="21118" count="4" respawnTime="3sec" /> <!-- Baar Dre Vanul -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1251,9 +1251,9 @@
 				<node x="-3824" y="-119084" />
 			</territory>
 		</territories>
-		<npc id="20479" count="4" respawnTime="15sec" /> <!-- Kasha Bear -->
-		<npc id="20476" count="5" respawnTime="15sec" /> <!-- Kasha Fang Spider -->
-		<npc id="20478" count="5" respawnTime="15sec" /> <!-- Kasha Blade Spider -->
+		<npc id="20479" count="10" respawnTime="3sec" /> <!-- Kasha Bear -->
+		<npc id="20476" count="10" respawnTime="3sec" /> <!-- Kasha Fang Spider -->
+		<npc id="20478" count="13" respawnTime="3sec" /> <!-- Kasha Blade Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1266,9 +1266,9 @@
 				<node x="-5400" y="-127416" />
 			</territory>
 		</territories>
-		<npc id="20364" count="5" respawnTime="15sec" /> <!-- Maraku Werewolf Chieftain -->
-		<npc id="20474" count="6" respawnTime="15sec" /> <!-- Kasha Spider -->
-		<npc id="20479" count="6" respawnTime="15sec" /> <!-- Kasha Bear -->
+		<npc id="20364" count="15" respawnTime="3sec" /> <!-- Maraku Werewolf Chieftain -->
+		<npc id="20474" count="15" respawnTime="3sec" /> <!-- Kasha Spider -->
+		<npc id="20479" count="12" respawnTime="3sec" /> <!-- Kasha Bear -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1279,9 +1279,9 @@
 				<node x="-5396" y="-127676" />
 			</territory>
 		</territories>
-		<npc id="20333" count="3" respawnTime="15sec" /> <!-- Greystone Golem -->
-		<npc id="20428" count="2" respawnTime="15sec" /> <!-- Evil Eye Patroller -->
-		<npc id="20364" count="2" respawnTime="15sec" /> <!-- Maraku Werewolf Chieftain -->
+		<npc id="20333" count="6" respawnTime="3sec" /> <!-- Greystone Golem -->
+		<npc id="20428" count="5" respawnTime="3sec" /> <!-- Evil Eye Patrol -->
+		<npc id="20364" count="5" respawnTime="3sec" /> <!-- Maraku Werewolf Chieftain -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1292,9 +1292,9 @@
 				<node x="-24708" y="-79208" />
 			</territory>
 		</territories>
-		<npc id="21257" count="3" respawnTime="15sec" /> <!-- Evil Eye Seer -->
-		<npc id="21117" count="2" respawnTime="15sec" /> <!-- Kasha Imp -->
-		<npc id="21118" count="3" respawnTime="15sec" /> <!-- Baar Dre Vanul -->
+		<npc id="21257" count="6" respawnTime="3sec" /> <!-- Evil Eye Seer -->
+		<npc id="21117" count="4" respawnTime="3sec" /> <!-- Kasha Imp -->
+		<npc id="21118" count="6" respawnTime="3sec" /> <!-- Baar Dre Vanul -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1306,9 +1306,9 @@
 				<node x="-22692" y="-77432" />
 			</territory>
 		</territories>
-		<npc id="21257" count="3" respawnTime="15sec" /> <!-- Evil Eye Seer -->
-		<npc id="21117" count="2" respawnTime="15sec" /> <!-- Kasha Imp -->
-		<npc id="21118" count="3" respawnTime="15sec" /> <!-- Baar Dre Vanul -->
+		<npc id="21257" count="6" respawnTime="3sec" /> <!-- Evil Eye Seer -->
+		<npc id="21117" count="4" respawnTime="3sec" /> <!-- Kasha Imp -->
+		<npc id="21118" count="6" respawnTime="3sec" /> <!-- Baar Dre Vanul -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1319,9 +1319,9 @@
 				<node x="-19092" y="-72952" />
 			</territory>
 		</territories>
-		<npc id="21257" count="3" respawnTime="15sec" /> <!-- Evil Eye Seer -->
-		<npc id="21117" count="2" respawnTime="15sec" /> <!-- Kasha Imp -->
-		<npc id="21118" count="3" respawnTime="15sec" /> <!-- Baar Dre Vanul -->
+		<npc id="21257" count="6" respawnTime="3sec" /> <!-- Evil Eye Seer -->
+		<npc id="21117" count="4" respawnTime="3sec" /> <!-- Kasha Imp -->
+		<npc id="21118" count="6" respawnTime="3sec" /> <!-- Baar Dre Vanul -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1335,9 +1335,9 @@
 				<node x="-19080" y="-72852" />
 			</territory>
 		</territories>
-		<npc id="21119" count="3" respawnTime="15sec" /> <!-- Hobgoblin -->
-		<npc id="21120" count="3" respawnTime="15sec" /> <!-- Kasha Imp Turen -->
-		<npc id="21121" count="3" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21119" count="6" respawnTime="3sec" /> <!-- Kasha Hobgoblin -->
+		<npc id="21120" count="6" respawnTime="3sec" /> <!-- Kasha Imp Turen -->
+		<npc id="21121" count="6" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1350,9 +1350,9 @@
 				<node x="-12864" y="-74528" />
 			</territory>
 		</territories>
-		<npc id="21119" count="2" respawnTime="15sec" /> <!-- Hobgoblin -->
-		<npc id="21120" count="2" respawnTime="15sec" /> <!-- Kasha Imp Turen -->
-		<npc id="21121" count="2" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21119" count="4" respawnTime="3sec" /> <!-- Kasha Hobgoblin -->
+		<npc id="21120" count="4" respawnTime="3sec" /> <!-- Kasha Imp Turen -->
+		<npc id="21121" count="4" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1363,9 +1363,9 @@
 				<node x="-4332" y="-77372" />
 			</territory>
 		</territories>
-		<npc id="21257" count="4" respawnTime="15sec" /> <!-- Evil Eye Seer -->
-		<npc id="21117" count="4" respawnTime="15sec" /> <!-- Kasha Imp -->
-		<npc id="21119" count="4" respawnTime="15sec" /> <!-- Hobgoblin -->
+		<npc id="21257" count="10" respawnTime="3sec" /> <!-- Evil Eye Seer -->
+		<npc id="21117" count="10" respawnTime="3sec" /> <!-- Kasha Imp -->
+		<npc id="21119" count="10" respawnTime="3sec" /> <!-- Kasha Hobgoblin -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1377,9 +1377,9 @@
 				<node x="-10484" y="-76248" />
 			</territory>
 		</territories>
-		<npc id="21119" count="2" respawnTime="15sec" /> <!-- Hobgoblin -->
-		<npc id="21120" count="2" respawnTime="15sec" /> <!-- Kasha Imp Turen -->
-		<npc id="21121" count="2" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21119" count="4" respawnTime="3sec" /> <!-- Kasha Hobgoblin -->
+		<npc id="21120" count="4" respawnTime="3sec" /> <!-- Kasha Imp Turen -->
+		<npc id="21121" count="4" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1393,9 +1393,9 @@
 				<node x="-18872" y="-78980" />
 			</territory>
 		</territories>
-		<npc id="21257" count="5" respawnTime="15sec" /> <!-- Evil Eye Seer -->
-		<npc id="21117" count="6" respawnTime="15sec" /> <!-- Kasha Imp -->
-		<npc id="21118" count="6" respawnTime="15sec" /> <!-- Baar Dre Vanul -->
+		<npc id="21257" count="12" respawnTime="3sec" /> <!-- Evil Eye Seer -->
+		<npc id="21117" count="12" respawnTime="3sec" /> <!-- Kasha Imp -->
+		<npc id="21118" count="12" respawnTime="3sec" /> <!-- Baar Dre Vanul -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1407,9 +1407,9 @@
 				<node x="-18548" y="-96800" />
 			</territory>
 		</territories>
-		<npc id="20479" count="5" respawnTime="15sec" /> <!-- Kasha Bear -->
-		<npc id="20476" count="4" respawnTime="15sec" /> <!-- Kasha Fang Spider -->
-		<npc id="20478" count="5" respawnTime="15sec" /> <!-- Kasha Blade Spider -->
+		<npc id="20479" count="10" respawnTime="3sec" /> <!-- Kasha Bear -->
+		<npc id="20476" count="10" respawnTime="3sec" /> <!-- Kasha Fang Spider -->
+		<npc id="20478" count="13" respawnTime="3sec" /> <!-- Kasha Blade Spider -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1421,9 +1421,9 @@
 				<node x="-4024" y="-96516" />
 			</territory>
 		</territories>
-		<npc id="21119" count="3" respawnTime="15sec" /> <!-- Hobgoblin -->
-		<npc id="21120" count="4" respawnTime="15sec" /> <!-- Kasha Imp Turen -->
-		<npc id="21121" count="3" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21119" count="6" respawnTime="3sec" /> <!-- Kasha Hobgoblin -->
+		<npc id="21120" count="8" respawnTime="3sec" /> <!-- Kasha Imp Turen -->
+		<npc id="21121" count="6" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1435,9 +1435,9 @@
 				<node x="-6128" y="-95288" />
 			</territory>
 		</territories>
-		<npc id="21257" count="2" respawnTime="15sec" /> <!-- Evil Eye Seer -->
-		<npc id="21117" count="3" respawnTime="15sec" /> <!-- Kasha Imp -->
-		<npc id="21118" count="3" respawnTime="15sec" /> <!-- Baar Dre Vanul -->
+		<npc id="21257" count="4" respawnTime="3sec" /> <!-- Evil Eye Seer -->
+		<npc id="21117" count="6" respawnTime="3sec" /> <!-- Kasha Imp -->
+		<npc id="21118" count="6" respawnTime="3sec" /> <!-- Baar Dre Vanul -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1449,9 +1449,9 @@
 				<node x="-9540" y="-87832" />
 			</territory>
 		</territories>
-		<npc id="21119" count="7" respawnTime="15sec" /> <!-- Hobgoblin -->
-		<npc id="21120" count="7" respawnTime="15sec" /> <!-- Kasha Imp Turen -->
-		<npc id="21121" count="6" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21119" count="14" respawnTime="3sec" /> <!-- Kasha Hobgoblin -->
+		<npc id="21120" count="14" respawnTime="3sec" /> <!-- Kasha Imp Turen -->
+		<npc id="21121" count="14" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1464,9 +1464,9 @@
 				<node x="-12672" y="-92976" />
 			</territory>
 		</territories>
-		<npc id="21257" count="7" respawnTime="15sec" /> <!-- Evil Eye Seer -->
-		<npc id="21117" count="8" respawnTime="15sec" /> <!-- Kasha Imp -->
-		<npc id="21118" count="7" respawnTime="15sec" /> <!-- Baar Dre Vanul -->
+		<npc id="21257" count="14" respawnTime="3sec" /> <!-- Evil Eye Seer -->
+		<npc id="21117" count="14" respawnTime="3sec" /> <!-- Kasha Imp -->
+		<npc id="21118" count="14" respawnTime="3sec" /> <!-- Baar Dre Vanul -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1479,7 +1479,7 @@
 				<node x="-16168" y="-80680" />
 			</territory>
 		</territories>
-		<npc id="21117" count="2" respawnTime="15sec" /> <!-- Kasha Imp -->
+		<npc id="21117" count="6" respawnTime="3sec" /> <!-- Kasha Imp -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1491,7 +1491,7 @@
 				<node x="-8960" y="-89904" />
 			</territory>
 		</territories>
-		<npc id="21118" count="2" respawnTime="15sec" /> <!-- Baar Dre Vanul -->
+		<npc id="21118" count="6" respawnTime="3sec" /> <!-- Baar Dre Vanul -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1504,7 +1504,7 @@
 				<node x="-7604" y="-87972" />
 			</territory>
 		</territories>
-		<npc id="21119" count="2" respawnTime="15sec" /> <!-- Hobgoblin -->
+		<npc id="21119" count="6" respawnTime="3sec" /> <!-- Kasha Hobgoblin -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1515,12 +1515,12 @@
 				<node x="8424" y="-115948" />
 			</territory>
 		</territories>
-		<npc id="21257" count="4" respawnTime="15sec" /> <!-- Evil Eye Seer -->
-		<npc id="21117" count="5" respawnTime="15sec" /> <!-- Kasha Imp -->
-		<npc id="21118" count="4" respawnTime="15sec" /> <!-- Baar Dre Vanul -->
-		<npc id="21121" count="4" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
-		<npc id="21122" count="4" respawnTime="15sec" /> <!-- Kasha Bugbear -->
-		<npc id="21123" count="3" respawnTime="15sec" /> <!-- Baar Dre Vanul Destroyer -->
+		<npc id="21257" count="10" respawnTime="3sec" /> <!-- Evil Eye Seer -->
+		<npc id="21117" count="10" respawnTime="3sec" /> <!-- Kasha Imp -->
+		<npc id="21118" count="10" respawnTime="3sec" /> <!-- Baar Dre Vanul -->
+		<npc id="21121" count="8" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21122" count="8" respawnTime="3sec" /> <!-- Kasha Bugbear -->
+		<npc id="21123" count="6" respawnTime="3sec" /> <!-- Baar Dre Vanul Destroyer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1533,9 +1533,9 @@
 				<node x="324" y="-118324" />
 			</territory>
 		</territories>
-		<npc id="21257" count="4" respawnTime="15sec" /> <!-- Evil Eye Seer -->
-		<npc id="21117" count="5" respawnTime="15sec" /> <!-- Kasha Imp -->
-		<npc id="21118" count="4" respawnTime="15sec" /> <!-- Baar Dre Vanul -->
+		<npc id="21257" count="10" respawnTime="3sec" /> <!-- Evil Eye Seer -->
+		<npc id="21117" count="10" respawnTime="3sec" /> <!-- Kasha Imp -->
+		<npc id="21118" count="10" respawnTime="3sec" /> <!-- Baar Dre Vanul -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1547,10 +1547,10 @@
 				<node x="4144" y="-115688" />
 			</territory>
 		</territories>
-		<npc id="21257" count="4" respawnTime="15sec" /> <!-- Evil Eye Seer -->
-		<npc id="21117" count="4" respawnTime="15sec" /> <!-- Kasha Imp -->
-		<npc id="21118" count="4" respawnTime="15sec" /> <!-- Baar Dre Vanul -->
-		<npc id="21123" count="2" respawnTime="15sec" /> <!-- Baar Dre Vanul Destroyer -->
+		<npc id="21257" count="10" respawnTime="3sec" /> <!-- Evil Eye Seer -->
+		<npc id="21117" count="8" respawnTime="3sec" /> <!-- Kasha Imp -->
+		<npc id="21118" count="10" respawnTime="3sec" /> <!-- Baar Dre Vanul -->
+		<npc id="21123" count="6" respawnTime="3sec" /> <!-- Baar Dre Vanul Destroyer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1561,9 +1561,9 @@
 				<node x="6208" y="-106892" />
 			</territory>
 		</territories>
-		<npc id="21257" count="4" respawnTime="15sec" /> <!-- Evil Eye Seer -->
-		<npc id="21117" count="5" respawnTime="15sec" /> <!-- Kasha Imp -->
-		<npc id="21118" count="4" respawnTime="15sec" /> <!-- Baar Dre Vanul -->
+		<npc id="21257" count="10" respawnTime="3sec" /> <!-- Evil Eye Seer -->
+		<npc id="21117" count="10" respawnTime="3sec" /> <!-- Kasha Imp -->
+		<npc id="21118" count="10" respawnTime="3sec" /> <!-- Baar Dre Vanul -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1574,9 +1574,9 @@
 				<node x="208" y="-107904" />
 			</territory>
 		</territories>
-		<npc id="21119" count="3" respawnTime="15sec" /> <!-- Hobgoblin -->
-		<npc id="21120" count="3" respawnTime="15sec" /> <!-- Kasha Imp Turen -->
-		<npc id="21121" count="3" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21119" count="6" respawnTime="3sec" /> <!-- Kasha Hobgoblin -->
+		<npc id="21120" count="6" respawnTime="3sec" /> <!-- Kasha Imp Turen -->
+		<npc id="21121" count="6" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1588,9 +1588,9 @@
 				<node x="200" y="-103140" />
 			</territory>
 		</territories>
-		<npc id="21119" count="6" respawnTime="15sec" /> <!-- Hobgoblin -->
-		<npc id="21120" count="6" respawnTime="15sec" /> <!-- Kasha Imp Turen -->
-		<npc id="21121" count="6" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21119" count="12" respawnTime="3sec" /> <!-- Kasha Hobgoblin -->
+		<npc id="21120" count="12" respawnTime="3sec" /> <!-- Kasha Imp Turen -->
+		<npc id="21121" count="12" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1603,9 +1603,9 @@
 				<node x="3424" y="-103024" />
 			</territory>
 		</territories>
-		<npc id="21121" count="4" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
-		<npc id="21122" count="5" respawnTime="15sec" /> <!-- Kasha Bugbear -->
-		<npc id="21123" count="4" respawnTime="15sec" /> <!-- Baar Dre Vanul Destroyer -->
+		<npc id="21121" count="10" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21122" count="10" respawnTime="3sec" /> <!-- Kasha Bugbear -->
+		<npc id="21123" count="10" respawnTime="3sec" /> <!-- Baar Dre Vanul Destroyer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1616,9 +1616,9 @@
 				<node x="280" y="-98572" />
 			</territory>
 		</territories>
-		<npc id="21121" count="4" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
-		<npc id="21122" count="4" respawnTime="15sec" /> <!-- Kasha Bugbear -->
-		<npc id="21123" count="3" respawnTime="15sec" /> <!-- Baar Dre Vanul Destroyer -->
+		<npc id="21121" count="8" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21122" count="8" respawnTime="3sec" /> <!-- Kasha Bugbear -->
+		<npc id="21123" count="8" respawnTime="3sec" /> <!-- Baar Dre Vanul Destroyer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1629,9 +1629,9 @@
 				<node x="3524" y="-98560" />
 			</territory>
 		</territories>
-		<npc id="21121" count="3" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
-		<npc id="21122" count="2" respawnTime="15sec" /> <!-- Kasha Bugbear -->
-		<npc id="21123" count="2" respawnTime="15sec" /> <!-- Baar Dre Vanul Destroyer -->
+		<npc id="21121" count="6" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21122" count="4" respawnTime="3sec" /> <!-- Kasha Bugbear -->
+		<npc id="21123" count="4" respawnTime="3sec" /> <!-- Baar Dre Vanul Destroyer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1643,9 +1643,9 @@
 				<node x="7036" y="-100520" />
 			</territory>
 		</territories>
-		<npc id="21121" count="3" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
-		<npc id="21122" count="3" respawnTime="15sec" /> <!-- Kasha Bugbear -->
-		<npc id="21123" count="3" respawnTime="15sec" /> <!-- Baar Dre Vanul Destroyer -->
+		<npc id="21121" count="6" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21122" count="6" respawnTime="3sec" /> <!-- Kasha Bugbear -->
+		<npc id="21123" count="6" respawnTime="3sec" /> <!-- Baar Dre Vanul Destroyer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1656,7 +1656,7 @@
 				<node x="704" y="-105932" />
 			</territory>
 		</territories>
-		<npc id="21119" count="2" respawnTime="15sec" /> <!-- Hobgoblin -->
+		<npc id="21119" count="6" respawnTime="3sec" /> <!-- Kasha Hobgoblin -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1667,7 +1667,7 @@
 				<node x="3904" y="-102704" />
 			</territory>
 		</territories>
-		<npc id="21122" count="2" respawnTime="15sec" /> <!-- Kasha Bugbear -->
+		<npc id="21122" count="6" respawnTime="3sec" /> <!-- Kasha Bugbear -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1678,7 +1678,7 @@
 				<node x="1820" y="-99376" />
 			</territory>
 		</territories>
-		<npc id="21122" count="2" respawnTime="15sec" /> <!-- Kasha Bugbear -->
+		<npc id="21122" count="6" respawnTime="3sec" /> <!-- Kasha Bugbear -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1692,9 +1692,9 @@
 				<node x="188" y="-94416" />
 			</territory>
 		</territories>
-		<npc id="21121" count="3" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
-		<npc id="21122" count="3" respawnTime="15sec" /> <!-- Kasha Bugbear -->
-		<npc id="21123" count="3" respawnTime="15sec" /> <!-- Baar Dre Vanul Destroyer -->
+		<npc id="21121" count="6" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21122" count="6" respawnTime="3sec" /> <!-- Kasha Bugbear -->
+		<npc id="21123" count="6" respawnTime="3sec" /> <!-- Baar Dre Vanul Destroyer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1705,9 +1705,9 @@
 				<node x="176" y="-96260" />
 			</territory>
 		</territories>
-		<npc id="21121" count="3" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
-		<npc id="21122" count="3" respawnTime="15sec" /> <!-- Kasha Bugbear -->
-		<npc id="21123" count="2" respawnTime="15sec" /> <!-- Baar Dre Vanul Destroyer -->
+		<npc id="21121" count="6" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21122" count="6" respawnTime="3sec" /> <!-- Kasha Bugbear -->
+		<npc id="21123" count="4" respawnTime="3sec" /> <!-- Baar Dre Vanul Destroyer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1718,9 +1718,9 @@
 				<node x="4512" y="-95688" />
 			</territory>
 		</territories>
-		<npc id="21121" count="3" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
-		<npc id="21122" count="2" respawnTime="15sec" /> <!-- Kasha Bugbear -->
-		<npc id="21123" count="2" respawnTime="15sec" /> <!-- Baar Dre Vanul Destroyer -->
+		<npc id="21121" count="6" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21122" count="4" respawnTime="3sec" /> <!-- Kasha Bugbear -->
+		<npc id="21123" count="4" respawnTime="3sec" /> <!-- Baar Dre Vanul Destroyer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1732,9 +1732,9 @@
 				<node x="112" y="-87468" />
 			</territory>
 		</territories>
-		<npc id="21121" count="3" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
-		<npc id="21122" count="3" respawnTime="15sec" /> <!-- Kasha Bugbear -->
-		<npc id="21123" count="3" respawnTime="15sec" /> <!-- Baar Dre Vanul Destroyer -->
+		<npc id="21121" count="6" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21122" count="6" respawnTime="3sec" /> <!-- Kasha Bugbear -->
+		<npc id="21123" count="6" respawnTime="3sec" /> <!-- Baar Dre Vanul Destroyer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1746,9 +1746,9 @@
 				<node x="128" y="-84380" />
 			</territory>
 		</territories>
-		<npc id="21121" count="2" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
-		<npc id="21122" count="2" respawnTime="15sec" /> <!-- Kasha Bugbear -->
-		<npc id="21123" count="3" respawnTime="15sec" /> <!-- Baar Dre Vanul Destroyer -->
+		<npc id="21121" count="4" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21122" count="4" respawnTime="3sec" /> <!-- Kasha Bugbear -->
+		<npc id="21123" count="6" respawnTime="3sec" /> <!-- Baar Dre Vanul Destroyer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1759,9 +1759,9 @@
 				<node x="152" y="-81664" />
 			</territory>
 		</territories>
-		<npc id="21121" count="2" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
-		<npc id="21122" count="2" respawnTime="15sec" /> <!-- Kasha Bugbear -->
-		<npc id="21123" count="2" respawnTime="15sec" /> <!-- Baar Dre Vanul Destroyer -->
+		<npc id="21121" count="4" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21122" count="4" respawnTime="3sec" /> <!-- Kasha Bugbear -->
+		<npc id="21123" count="4" respawnTime="3sec" /> <!-- Baar Dre Vanul Destroyer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1773,9 +1773,9 @@
 				<node x="124" y="-79688" />
 			</territory>
 		</territories>
-		<npc id="21121" count="2" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
-		<npc id="21122" count="2" respawnTime="15sec" /> <!-- Kasha Bugbear -->
-		<npc id="21123" count="2" respawnTime="15sec" /> <!-- Baar Dre Vanul Destroyer -->
+		<npc id="21121" count="4" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21122" count="4" respawnTime="3sec" /> <!-- Kasha Bugbear -->
+		<npc id="21123" count="4" respawnTime="3sec" /> <!-- Baar Dre Vanul Destroyer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1789,9 +1789,9 @@
 				<node x="212" y="-79092" />
 			</territory>
 		</territories>
-		<npc id="21121" count="4" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
-		<npc id="21122" count="4" respawnTime="15sec" /> <!-- Kasha Bugbear -->
-		<npc id="21123" count="4" respawnTime="15sec" /> <!-- Baar Dre Vanul Destroyer -->
+		<npc id="21121" count="8" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21122" count="10" respawnTime="3sec" /> <!-- Kasha Bugbear -->
+		<npc id="21123" count="8" respawnTime="3sec" /> <!-- Baar Dre Vanul Destroyer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1804,9 +1804,9 @@
 				<node x="156" y="-74496" />
 			</territory>
 		</territories>
-		<npc id="21121" count="3" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
-		<npc id="21122" count="2" respawnTime="15sec" /> <!-- Kasha Bugbear -->
-		<npc id="21123" count="3" respawnTime="15sec" /> <!-- Baar Dre Vanul Destroyer -->
+		<npc id="21121" count="6" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21122" count="4" respawnTime="3sec" /> <!-- Kasha Bugbear -->
+		<npc id="21123" count="6" respawnTime="3sec" /> <!-- Baar Dre Vanul Destroyer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1818,9 +1818,9 @@
 				<node x="2572" y="-81188" />
 			</territory>
 		</territories>
-		<npc id="21121" count="2" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
-		<npc id="21122" count="3" respawnTime="15sec" /> <!-- Kasha Bugbear -->
-		<npc id="21123" count="3" respawnTime="15sec" /> <!-- Baar Dre Vanul Destroyer -->
+		<npc id="21121" count="4" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21122" count="6" respawnTime="3sec" /> <!-- Kasha Bugbear -->
+		<npc id="21123" count="6" respawnTime="3sec" /> <!-- Baar Dre Vanul Destroyer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1832,9 +1832,9 @@
 				<node x="12476" y="-98124" />
 			</territory>
 		</territories>
-		<npc id="21121" count="4" respawnTime="15sec" /> <!-- Kasha Dire Wolf -->
-		<npc id="21122" count="4" respawnTime="15sec" /> <!-- Kasha Bugbear -->
-		<npc id="21123" count="4" respawnTime="15sec" /> <!-- Baar Dre Vanul Destroyer -->
+		<npc id="21121" count="8" respawnTime="3sec" /> <!-- Kasha Dire Wolf -->
+		<npc id="21122" count="8" respawnTime="3sec" /> <!-- Kasha Bugbear -->
+		<npc id="21123" count="8" respawnTime="3sec" /> <!-- Baar Dre Vanul Destroyer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -1850,6 +1850,6 @@
 				<node x="508" y="-93896" />
 			</territory>
 		</territories>
-		<npc id="21123" count="2" respawnTime="15sec" /> <!-- Baar Dre Vanul Destroyer -->
+		<npc id="21123" count="6" respawnTime="3sec" /> <!-- Baar Dre Vanul Destroyer -->
 	</spawn>
 </list>

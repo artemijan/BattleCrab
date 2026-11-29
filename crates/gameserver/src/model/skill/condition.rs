@@ -49,6 +49,12 @@ pub enum SkillCondition {
     /// cap, with its own "force has reached maximum capacity" message. This is
     /// what stops a charge skill from being cast at full charges.
     EnergyMax { amount: i32 },
+    /// `SoulSaved` — a player caster holding at least `amount` souls of
+    /// `kind`.
+    SoulSaved { kind: super::SoulType, amount: i32 },
+    /// `OpSoulMax` — the caster's souls of `kind` are still below
+    /// `MAX_SOULS`, so a soul-charging skill has room to add one.
+    SoulMax { kind: super::SoulType },
     /// `TargetRace` — `Creature.getRace()`, so it reads the NPC template's race
     /// for a monster and the character race for a player.
     TargetRace { race: crate::enums::Race },
@@ -70,8 +76,9 @@ pub enum SkillCondition {
     /// `OpCallPc` — Summon Friend's caster-side gate.
     CallPc,
     /// `CanTransform` — the transform scroll family's gate. Replaces the
-    /// ad-hoc block that used to sit inline in `cast.rs`.
-    CanTransform,
+    /// ad-hoc block that used to sit inline in `cast.rs`. `transform_id` is
+    /// the `transformId` param (Java's default -1: no template legs).
+    CanTransform { transform_id: i32 },
     /// `CanSummonPet` — the **pet** summon gate (collars), which is a
     /// different chain from `CanSummon`'s servitor one: already has a pet,
     /// mid-trade or private store, in combat, mounted, observing or
@@ -95,6 +102,11 @@ pub enum SkillCondition {
     CanSummon,
     /// `CanSummonCubic`.
     CanSummonCubic,
+    /// `OpNeedAgathion` — a player caster with an agathion out.
+    NeedAgathion,
+    /// `OpSweeper` — the spoiled corpse the cast lands on can be swept by
+    /// this player right now (owner, age, room for the loot).
+    OpSweeper,
     /// `CanSummonSiegeGolem`.
     CanSummonSiegeGolem,
     /// `CanUseInBattlefield`, `OpSiegeHammer` **and** `CanUseSwoopCannon` —
@@ -109,6 +121,9 @@ pub enum SkillCondition {
     /// Artifact: a living, uncursed clan leader on the attacker side of the
     /// siege they stand in, aimed at that castle's artifact from close by.
     PossessHolything,
+    /// `CanTakeFort` — may this caster raise the Combat Flag on the Orc
+    /// Fortress's flagpole.
+    CanTakeFort,
     /// `OpSkillAcquire` — the *target* has (or hasn't) learned a skill.
     SkillAcquire { skill_id: i32, has_learned: bool },
     /// `OpStrider` / `OpWyvern` — the caster is riding that mount.
@@ -227,6 +242,8 @@ pub enum SkillCondition {
     TargetNoPrivateStore,
     /// `OpHaveSummon` — `caster.hasServitors()`; a pet does not count.
     HaveSummon,
+    /// `OpHasRecallCreature` — a player caster with a recall creature.
+    HasRecallCreature,
     /// `OpNeedSummonOrPet` — the caster's pet or servitor is one of these NPCs.
     NeedSummonOrPet { npc_ids: Vec<i32> },
     /// `OpHaveSummonedNpc` — the caster has summoned an NPC with this id.
@@ -236,6 +253,26 @@ pub enum SkillCondition {
     /// `OpAffectedBySkill` — the caster carries this skill's buff, at
     /// `skill_level` or better when that is positive.
     AffectedBySkill { skill_id: i32, skill_level: i32 },
+    /// `OpNotAffectedBySkill` — the inverse: no buff from the skill, or (with
+    /// a positive `skill_level`) only a lower level of it.
+    NotAffectedBySkill { skill_id: i32, skill_level: i32 },
+    /// `TargetNotAffectedBySkill` — the same test on the cast target, which
+    /// must be a creature.
+    TargetNotAffectedBySkill { skill_id: i32, skill_level: i32 },
+    /// `DeathPoints`, `AssassinationPoints`, `BeastPoints`, `LightPoints` and
+    /// `WolfPoints`: the player caster's class pool is at least `amount`, or
+    /// at most `amount` when `less` is set.
+    ClassPoints {
+        pool: PointPool,
+        amount: i32,
+        less: bool,
+    },
+    /// `HasVitalityPoints` — a player caster with at least `amount` vitality.
+    HasVitalityPoints { amount: i32 },
+    /// `NotFeared` — the target is a creature that is not feared.
+    NotFeared,
+    /// `OpInZone` — the caster stands inside the zone with this id.
+    InZone { zone_id: i32 },
     /// `OpCheckCrtEffect` — the target is an NPC whose template `canBeCrt()`
     /// (`<exCrtEffect>`, default true).
     CheckCrtEffect,
@@ -261,6 +298,16 @@ pub enum SkillCondition {
     /// `CanUseVitalityIncreaseItem` — the item's `amount` still fits under the
     /// vitality cap.
     VitalityRoom { amount: i32 },
+}
+
+/// Which class resource pool a [`SkillCondition::ClassPoints`] reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum PointPool {
+    Death,
+    Assassination,
+    Beast,
+    Light,
+    Wolf,
 }
 
 /// `enums/ResidenceType` — [`SkillCondition::Home`]'s parameter. `FORTRESS` is

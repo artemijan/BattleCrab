@@ -59,8 +59,62 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             z: param("z").unwrap_or(0.0) as i32,
         }],
         "TeleportToTarget" => vec![skill::effects::SkillEffect::TeleportToTarget],
+        "TeleportToTeleportLocation" => {
+            vec![skill::effects::SkillEffect::TeleportToTeleportLocation]
+        }
+        // Java's required `amount`: a missing one drops the effect.
+        "ModifyCraftPoints" => param("amount")
+            .map(|amount| skill::effects::SkillEffect::ModifyCraftPoints {
+                amount: amount as i32,
+            })
+            .into_iter()
+            .collect(),
+        "ModifyMagicLampPoints" => vec![skill::effects::SkillEffect::ModifyMagicLampPoints {
+            amount: param("amount").unwrap_or(0.0) as i32,
+        }],
+        "VipUp" => vec![skill::effects::SkillEffect::VipUp {
+            amount: param("amount").unwrap_or(0.0) as i64,
+        }],
         "GiveSp" => vec![skill::effects::SkillEffect::GiveSp {
             sp: param("sp").unwrap_or(0.0) as i64,
+        }],
+        "GiveExpAndSp" => vec![skill::effects::SkillEffect::GiveExpAndSp {
+            xp: cx.int_param("xp", 0),
+            sp: cx.int_param("sp", 0),
+        }],
+        "GiveXp" => vec![skill::effects::SkillEffect::GiveXp {
+            xp: param("xp").unwrap_or(0.0) as i64,
+            level: cx.int_param("level", 0),
+            percentage: param("percentage").unwrap_or(0.0),
+        }],
+        "GivePetXp" => vec![skill::effects::SkillEffect::GivePetXp {
+            xp: cx.int_param("xp", 0),
+        }],
+        "GiveClanReputation" => vec![skill::effects::SkillEffect::GiveClanReputation {
+            reputation: cx.int_param("reputation", 0),
+        }],
+        "PkCount" => vec![skill::effects::SkillEffect::PkCount {
+            amount: cx.int_param("amount", 0),
+        }],
+        "VitalityPointUp" => vec![skill::effects::SkillEffect::VitalityPointUp {
+            value: cx.int_param("value", 0),
+        }],
+        "SayhaGraceSupport" => vec![skill::effects::SkillEffect::SayhaGraceSupport],
+        "ResetInstanceEntry" => {
+            let mut instance_ids: Vec<i32> = value_at(params, "instanceId", level)
+                .map(|v| {
+                    v.split(';')
+                        .filter_map(|id| id.trim().parse().ok())
+                        .collect()
+                })
+                .unwrap_or_default();
+            instance_ids.sort_unstable();
+            instance_ids.dedup();
+            vec![skill::effects::SkillEffect::ResetInstanceEntry { instance_ids }]
+        }
+        "AddHuntingTime" => vec![skill::effects::SkillEffect::AddHuntingTime {
+            zone_id: param("zoneId").unwrap_or(0.0) as i32,
+            time: param("time").unwrap_or(3_600_000.0) as i64,
         }],
         // Java throws if amount is 0/missing; we drop the effect
         // (silent no-op) to match how other bad effect bodies fall
@@ -133,22 +187,89 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             .and_then(crate::model::castle::CastleSide::from_string)
             .map(|side| vec![skill::effects::SkillEffect::TakeCastle { side }])
             .unwrap_or_default(),
+        "TakeFortStart" => vec![skill::effects::SkillEffect::TakeFortStart],
+        "TakeCastleStart" => vec![skill::effects::SkillEffect::TakeCastleStart],
+        "TakeFort" => vec![skill::effects::SkillEffect::TakeFort],
         "Flag" => vec![skill::effects::SkillEffect::PvpFlag],
-        // `CallSkill.java` — cast another skill outright.
-        // Java's `skillLevel` default is 1; a declared 0 means
-        // "the effector's own learned level", and
-        // `skillLevelScaleTo` scales off an existing buff —
-        // neither is used by any reachable carrier here.
+        // `CallRandomSkill.java` — `id,level;id,level`. A bad number
+        // throws in Java, and an empty list throws at cast time
+        // (`Rnd.get(0)` then `get(0)`): both drop the effect here.
+        "CallRandomSkill" => value_at(params, "skills", level)
+            .unwrap_or("")
+            .split(';')
+            .filter(|s| !s.is_empty())
+            .map(|pair| {
+                let (id, lvl) = pair.split_once(',')?;
+                Some((id.trim().parse().ok()?, lvl.trim().parse().ok()?))
+            })
+            .collect::<Option<Vec<(i32, i32)>>>()
+            .filter(|skills| !skills.is_empty())
+            .map(|skills| vec![skill::effects::SkillEffect::CallRandomSkill { skills }])
+            .unwrap_or_default(),
+        // `CallSkill.java` — `skillLevel` defaults to 1 and a declared 0
+        // means "the effector's own learned level"; `skillLevelScaleTo`
+        // defaults to 0 (off).
         "CallSkill" => match param("skillId") {
             Some(sid) if sid > 0.0 => {
+                // The id lists are `,`-separated; a bad id throws in Java.
+                let ids = |key: &str| -> Option<Vec<i32>> {
+                    value_at(params, key, level)
+                        .unwrap_or("")
+                        .split(',')
+                        .filter(|s| !s.is_empty())
+                        .map(|s| s.trim().parse().ok())
+                        .collect()
+                };
+                let (Some(target_check_skill_ids), Some(affected_by), Some(not_affected_by)) = (
+                    ids("targetCheckSkillId"),
+                    ids("isAffectedBySkillId"),
+                    ids("isNotAffectedBySkillId"),
+                ) else {
+                    return Some(Vec::new());
+                };
                 vec![skill::effects::SkillEffect::CallSkill {
                     skill_id: sid as i32,
-                    skill_level: param("skillLevel").unwrap_or(1.0).max(1.0) as i32,
+                    skill_level: param("skillLevel").unwrap_or(1.0) as i32,
+                    skill_sub_level: cx.int_param("skillSubLevel", 0),
+                    skill_level_scale_to: param("skillLevelScaleTo").unwrap_or(0.0) as i32,
                     chance: param("chance").unwrap_or(100.0) as i32,
+                    checks: skill::effects::CallSkillChecks {
+                        abnormal_type: value_at(params, "checkAbnormalType", level)
+                            .map(str::to_string),
+                        target_check_skill_ids,
+                        target_check_skill_level: cx.int_param("targetCheckSkillLevel", 1),
+                        affected_by,
+                        not_affected_by,
+                    },
                 }]
             }
             _ => Vec::new(),
         },
+        "CallSkillByEnemyRace" => {
+            use crate::enums::Race;
+            let skills = [
+                ("humanSkillId", Race::Human),
+                ("elfSkillId", Race::Elf),
+                ("dElfSkillId", Race::DarkElf),
+                ("dwarfSkillId", Race::Dwarf),
+                ("orcSkillId", Race::Orc),
+                ("kamaelSkillId", Race::Kamael),
+                ("sylphSkillId", Race::Sylph),
+                ("hElfSkillId", Race::HighElf),
+            ]
+            .into_iter()
+            .map(|(key, race)| (race, cx.int_param(key, 0)))
+            .filter(|&(_, id)| id > 0)
+            .collect();
+            vec![skill::effects::SkillEffect::CallSkillByEnemyRace {
+                skills,
+                skill_level: cx.int_param("skillLevel", 1),
+            }]
+        }
+        // `CallSkillByKill.java` starts its kill listener in `onStart`, which
+        // only a continuous effect runs; its one carrier, Assassination
+        // (87307), is `A1`, whose `<effects>` never start, so it never fires.
+        "CallSkillByKill" => Vec::new(),
         _ => return None,
     })
 }

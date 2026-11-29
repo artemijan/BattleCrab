@@ -20,35 +20,36 @@ import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import org.l2jmobius.Config;
+import org.l2jmobius.gameserver.config.OlympiadConfig;
+import org.l2jmobius.gameserver.data.enums.CategoryType;
 import org.l2jmobius.gameserver.data.xml.MultisellData;
-import org.l2jmobius.gameserver.enums.CategoryType;
+import org.l2jmobius.gameserver.entity.Location;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.zone.ZoneId;
 import org.l2jmobius.gameserver.handler.BypassHandler;
 import org.l2jmobius.gameserver.handler.IBypassHandler;
-import org.l2jmobius.gameserver.model.Location;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.olympiad.CompetitionType;
-import org.l2jmobius.gameserver.model.olympiad.Olympiad;
-import org.l2jmobius.gameserver.model.olympiad.OlympiadGameManager;
-import org.l2jmobius.gameserver.model.olympiad.OlympiadGameTask;
-import org.l2jmobius.gameserver.model.olympiad.OlympiadManager;
+import org.l2jmobius.gameserver.mechanics.olympiad.CompetitionType;
+import org.l2jmobius.gameserver.mechanics.olympiad.Olympiad;
+import org.l2jmobius.gameserver.mechanics.olympiad.OlympiadGameManager;
+import org.l2jmobius.gameserver.mechanics.olympiad.OlympiadGameTask;
+import org.l2jmobius.gameserver.mechanics.olympiad.OlympiadManager;
+import org.l2jmobius.gameserver.mechanics.script.Script;
 import org.l2jmobius.gameserver.network.SystemMessageId;
-import org.l2jmobius.gameserver.network.serverpackets.ExOlympiadMatchList;
-
-import ai.AbstractNpcAI;
+import org.l2jmobius.gameserver.network.serverpackets.olympiad.ExOlympiadMatchList;
 
 /**
  * Olympiad Manager AI.
  * @author St3eT
  */
-public class OlyManager extends AbstractNpcAI implements IBypassHandler
+public class OlyManager extends Script implements IBypassHandler
 {
 	private static final Logger LOGGER = Logger.getLogger(OlyManager.class.getName());
 	
 	// NPC
 	private static final int MANAGER = 31688;
+	
 	// Misc
 	private static final int EQUIPMENT_MULTISELL = 3168801;
 	
@@ -60,7 +61,7 @@ public class OlyManager extends AbstractNpcAI implements IBypassHandler
 	
 	private OlyManager()
 	{
-		if (Config.OLYMPIAD_ENABLED)
+		if (OlympiadConfig.OLYMPIAD_ENABLED)
 		{
 			addStartNpc(MANAGER);
 			addFirstTalkId(MANAGER);
@@ -155,7 +156,7 @@ public class OlyManager extends AbstractNpcAI implements IBypassHandler
 					if (tradePoints > 0)
 					{
 						player.getVariables().remove(Olympiad.UNCLAIMED_OLYMPIAD_POINTS_VAR);
-						giveItems(player, Config.ALT_OLY_COMP_RITEM, (long) tradePoints * Config.ALT_OLY_MARK_PER_POINT);
+						giveItems(player, OlympiadConfig.OLYMPIAD_COMP_RITEM, tradePoints * OlympiadConfig.OLYMPIAD_MARK_PER_POINT);
 					}
 				}
 				else
@@ -230,6 +231,24 @@ public class OlyManager extends AbstractNpcAI implements IBypassHandler
 			case "rank_116": // Doom Cryer
 			case "rank_117": // Fortune Seeker
 			case "rank_118": // Maestro
+			case "rank_198": // Human Death Knight 2nd
+			case "rank_199": // Human Death Knight 3rd
+			case "rank_202": // Elf Death Knight 2nd
+			case "rank_203": // Elf Death Knight 3rd
+			case "rank_206": // Dark Elf Death Knight 2nd
+			case "rank_207": // Dark Elf Death Knight 3rd
+			case "rank_210": // Wind Sniper
+			case "rank_211": // Storm Blaster
+			case "rank_219": // Dragoon
+			case "rank_220": // Vanguard Rider
+			case "rank_223": // Human Assassin 2nd
+			case "rank_224": // Human Assassin 3rd
+			case "rank_227": // Dark Elf Assassin 2nd
+			case "rank_228": // Dark Elf Assassin 3rd
+			case "rank_238": // Element Weaver 2nd
+			case "rank_239": // Element Weaver 3rd
+			case "rank_242": // Divine Templar 2nd
+			case "rank_243": // Divine Templar 3rd
 			{
 				final int classId = Integer.parseInt(event.replace("rank_", ""));
 				final List<String> names = Olympiad.getInstance().getClassLeaderBoard(classId);
@@ -245,6 +264,7 @@ public class OlyManager extends AbstractNpcAI implements IBypassHandler
 						break;
 					}
 				}
+				
 				for (; index <= 15; index++)
 				{
 					htmltext = htmltext.replace("%Rank" + index + "%", "");
@@ -253,6 +273,7 @@ public class OlyManager extends AbstractNpcAI implements IBypassHandler
 				break;
 			}
 		}
+		
 		return htmltext;
 	}
 	
@@ -268,27 +289,28 @@ public class OlyManager extends AbstractNpcAI implements IBypassHandler
 		{
 			htmltext = "OlyManager-noCursed.html";
 		}
+		
 		return htmltext;
 	}
 	
 	@Override
-	public boolean useBypass(String command, Player player, Creature bypassOrigin)
+	public boolean onCommand(String command, Player player, Creature bypassOrigin)
 	{
 		try
 		{
-			final Npc olymanager = player.getLastFolkNPC();
 			if (command.startsWith(BYPASSES[0])) // list
 			{
 				if (!Olympiad.getInstance().inCompPeriod())
 				{
-					player.sendPacket(SystemMessageId.THE_OLYMPIAD_GAMES_ARE_NOT_CURRENTLY_IN_PROGRESS);
+					player.sendPacket(SystemMessageId.THE_OLYMPIAD_IS_NOT_HELD_RIGHT_NOW);
 					return false;
 				}
 				
 				player.sendPacket(new ExOlympiadMatchList());
 			}
-			else if ((olymanager == null) || (olymanager.getId() != MANAGER) || (!player.inObserverMode() && !player.isInsideRadius2D(olymanager, 300)))
+			else if (!player.isInsideZone(ZoneId.PEACE) || player.isInInstance() || player.isInTimedHuntingZone() || player.isTeleporting())
 			{
+				player.sendPacket(SystemMessageId.OLYMPIAD_CAN_BE_WATCHES_IN_PEACE_ZONE_ONLY);
 				return false;
 			}
 			else if (OlympiadManager.getInstance().isRegisteredInComp(player))
@@ -298,7 +320,7 @@ public class OlyManager extends AbstractNpcAI implements IBypassHandler
 			}
 			else if (!Olympiad.getInstance().inCompPeriod())
 			{
-				player.sendPacket(SystemMessageId.THE_OLYMPIAD_GAMES_ARE_NOT_CURRENTLY_IN_PROGRESS);
+				player.sendPacket(SystemMessageId.THE_OLYMPIAD_IS_NOT_HELD_RIGHT_NOW);
 				return false;
 			}
 			else if (player.isOnEvent())
@@ -318,21 +340,24 @@ public class OlyManager extends AbstractNpcAI implements IBypassHandler
 						LOGGER.warning(getClass().getSimpleName() + ": Zone: " + nextArena.getStadium().getZone() + " doesn't have specatator spawns defined!");
 						return false;
 					}
+					
 					final Location loc = spectatorSpawns.get(getRandom(spectatorSpawns.size()));
 					player.enterOlympiadObserverMode(loc, arenaId);
 				}
 			}
+			
 			return true;
 		}
 		catch (Exception e)
 		{
 			LOGGER.log(Level.WARNING, "Exception in " + getClass().getSimpleName(), e);
 		}
+		
 		return false;
 	}
 	
 	@Override
-	public String[] getBypassList()
+	public String[] getCommandList()
 	{
 		return BYPASSES;
 	}

@@ -5,7 +5,7 @@
 use super::*;
 use crate::game_loop::character::inventory;
 
-use crate::config::community_board::{CommunityBoardConfig, scan_available_teleports};
+use crate::config::community_board::CommunityBoardConfig;
 use crate::game_loop::community_board::handle_parse_command;
 use crate::model::components::space::Position;
 use crate::model::components::stats::Vitals;
@@ -13,14 +13,14 @@ use crate::model::components::stats::Vitals;
 const DIST: &str = crate::data::DIST_GAME;
 
 /// Point the world at the real dist htmls and load the real community-board
-/// config (custom board, buff/teleport whitelists).
+/// config (buff/teleport whitelists), with the custom board switched on: the
+/// dist ships `CustomCommunityBoard = False`.
 fn enable_board(world: &mut World) {
     let general = commons::config::PropertiesParser::load(format!("{DIST}config/General.ini"));
     let cb =
         commons::config::PropertiesParser::load(format!("{DIST}config/Custom/CommunityBoard.ini"));
-    let mut c = CommunityBoardConfig::from_parsers(&general, &cb);
-    c.available_teleports = scan_available_teleports(true, &format!("{DIST}data/html"));
-    world.cfg.community_board = c;
+    world.cfg.community_board = CommunityBoardConfig::from_parsers(&general, &cb);
+    world.cfg.community_board.custom_enabled = true;
     world.data.root = DIST.to_string();
 }
 
@@ -147,22 +147,22 @@ fn teleport_action_moves_player_and_hides_board() {
     let mut rx = ingame_player(&mut world, 1, 7004, 0, 0, 0);
     drain(&mut rx);
 
-    // A destination whitelisted by the gatekeeper htmls (Giran gatekeeper).
-    let key = "207320 87617 -1112";
+    // A destination on the `CommunityTeleportList`.
+    let key = "Giran";
     assert!(
         world
             .cfg
             .community_board
             .available_teleports
             .contains_key(key),
-        "the destination is in the scanned whitelist"
+        "the destination is in the whitelist"
     );
     handle_parse_command(&mut world, 1, &format!("_bbsteleport;{key}"));
 
     let pos = *world.objects.get_component::<Position>(&7004).unwrap();
     assert_eq!(
         (pos.x, pos.y),
-        (207320, 87617),
+        (82698, 148638),
         "player teleported to the destination x/y"
     );
 
@@ -262,9 +262,10 @@ fn teleport_to_unlisted_destination_is_refused() {
 fn premium_buy_grants_status_and_serves_thankyou() {
     let (mut world, _tx, _rx, _l) = test_world();
     enable_board(&mut world);
-    // `EnablePremiumSystem` is False in Java's `Config` defaults (and so in
-    // `PremiumConfig::default`); this dist's PremiumSystem.ini turns it on.
+    // Essence ships both `EnablePremiumSystem` and `CommunityPremiumSystem`
+    // False; the test turns them on.
     world.cfg.premium.enabled = true;
+    world.cfg.community_board.community_premium_system = true;
     world.cfg.community_board.premium_price_per_day = 0; // free — isolate the grant path
     let mut rx = ingame_player(&mut world, 1, 7101, 0, 0, 0);
     drain(&mut rx);
@@ -315,169 +316,6 @@ fn premium_buy_rejects_out_of_range_days() {
     assert!(
         world.premium.is_empty(),
         "an out-of-range day count is refused"
-    );
-}
-
-#[test]
-fn scheme_create_from_active_buffs_persists() {
-    let (mut world, _tx, mut db_rx, _l) = test_world();
-    enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7110, 0, 0, 0);
-    give_flag_buff(&mut world, 7110, 1204, 0); // Wind Walk — on the dist whitelist
-    drain(&mut rx);
-    let _ = drain_db(&mut db_rx);
-
-    handle_parse_command(
-        &mut world,
-        1,
-        "_bbs_buff_scheme_create Windy buffer/schemes.html",
-    );
-
-    let schemes = world.buffer_schemes.get(&7110).expect("scheme registered");
-    assert_eq!(schemes.len(), 1);
-    assert_eq!(schemes[0].0, "Windy", "scheme stored under its name");
-    assert_eq!(
-        schemes[0].1,
-        vec![1204],
-        "the active whitelisted buff was captured"
-    );
-    let cmds = drain_db(&mut db_rx);
-    assert!(
-        cmds.iter().any(|c| matches!(
-            c,
-            db::DbCommand::StoreBufferScheme { object_id, scheme_name, .. }
-                if *object_id == 7110 && scheme_name == "Windy"
-        )),
-        "the scheme is written through to buffer_schemes"
-    );
-}
-
-#[test]
-fn scheme_create_without_buffs_shows_error() {
-    let (mut world, ..) = test_world();
-    enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7111, 0, 0, 0);
-    drain(&mut rx);
-
-    handle_parse_command(
-        &mut world,
-        1,
-        "_bbs_buff_scheme_create Empty buffer/schemes.html",
-    );
-    assert!(
-        world.buffer_schemes.get(&7111).is_none_or(|s| s.is_empty()),
-        "no scheme created without active buffs"
-    );
-    let pkts = drain(&mut rx);
-    let content = pkts
-        .iter()
-        .find(|p| p[0] == server_packets::opcodes::SHOW_BOARD)
-        .map(|p| cb_content(p))
-        .unwrap_or_default();
-    assert!(
-        content.contains("You don't have any buffs applied."),
-        "the error banner is rendered"
-    );
-}
-
-#[test]
-fn scheme_delete_removes_it() {
-    let (mut world, _tx, mut db_rx, _l) = test_world();
-    enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7112, 0, 0, 0);
-    give_flag_buff(&mut world, 7112, 1204, 0);
-    handle_parse_command(
-        &mut world,
-        1,
-        "_bbs_buff_scheme_create Gone buffer/schemes.html",
-    );
-    assert_eq!(world.buffer_schemes.get(&7112).unwrap().len(), 1);
-    let _ = drain_db(&mut db_rx);
-    drain(&mut rx);
-
-    handle_parse_command(
-        &mut world,
-        1,
-        "_bbs_buff_scheme_delete Gone buffer/schemes.html",
-    );
-    assert!(
-        world.buffer_schemes.get(&7112).unwrap().is_empty(),
-        "scheme removed"
-    );
-    let cmds = drain_db(&mut db_rx);
-    assert!(
-        cmds.iter().any(|c| matches!(
-            c,
-            db::DbCommand::DeleteBufferScheme { scheme_name, .. } if scheme_name == "Gone"
-        )),
-        "the delete is written through"
-    );
-}
-
-#[test]
-fn scheme_execute_pet_without_pet_errors() {
-    let (mut world, ..) = test_world();
-    enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7113, 0, 0, 0);
-    give_flag_buff(&mut world, 7113, 1204, 0);
-    handle_parse_command(
-        &mut world,
-        1,
-        "_bbs_buff_scheme_create Petless buffer/schemes.html",
-    );
-    drain(&mut rx);
-
-    handle_parse_command(
-        &mut world,
-        1,
-        "_bbs_buff_scheme_execute Petless buffer/schemes.html pet",
-    );
-    let pkts = drain(&mut rx);
-    let content = pkts
-        .iter()
-        .find(|p| p[0] == server_packets::opcodes::SHOW_BOARD)
-        .map(|p| cb_content(p))
-        .unwrap_or_default();
-    assert!(
-        content.contains("You don't have a pet."),
-        "the pet execute reports no pet"
-    );
-}
-
-#[test]
-fn scheme_create_enforces_max_schemes() {
-    let (mut world, ..) = test_world();
-    enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7114, 0, 0, 0);
-    give_flag_buff(&mut world, 7114, 1204, 0);
-    for i in 0..5 {
-        handle_parse_command(
-            &mut world,
-            1,
-            &format!("_bbs_buff_scheme_create S{i} buffer/schemes.html"),
-        );
-    }
-    assert_eq!(
-        world.buffer_schemes.get(&7114).unwrap().len(),
-        5,
-        "five schemes created"
-    );
-    drain(&mut rx);
-
-    handle_parse_command(
-        &mut world,
-        1,
-        "_bbs_buff_scheme_create S6 buffer/schemes.html",
-    );
-    assert_eq!(
-        world.buffer_schemes.get(&7114).unwrap().len(),
-        5,
-        "the sixth is rejected at the cap"
-    );
-    let content = filter_show_board_html(&mut rx);
-    assert!(
-        content.contains("Maximum schemes amount is already reached."),
-        "the cap error is shown"
     );
 }
 
@@ -609,7 +447,7 @@ fn merchant_multisell_opens_the_exchange_window() {
     let mut rx = ingame_player(&mut world, 1, 7205, 0, 0, 0);
     drain(&mut rx);
 
-    handle_parse_command(&mut world, 1, "_bbsmultisell;600026,_bbstop");
+    handle_parse_command(&mut world, 1, "_bbsmultisell;600012,_bbstop");
     let pkts = drain(&mut rx);
 
     // `_bbstop` names no page file, so the board is not re-rendered...
@@ -630,7 +468,7 @@ fn merchant_multisell_opens_the_exchange_window() {
             .objects
             .get_component::<ActiveMultisell>(&7205)
             .map(|a| a.list_id),
-        Some(600026),
+        Some(600012),
         "the open list is tracked on the player"
     );
 }
@@ -642,20 +480,20 @@ fn multisell_choose_exchanges_adena_for_the_product() {
     load_real_multisell_data(&mut world, DIST);
     world.id_pool = 0x7000_0000..0x7000_1000;
     let mut rx = ingame_player(&mut world, 1, 7206, 0, 0, 0);
-    // 600026 entry 1: 50,000,000 adena → 1 Cloth Belt (13894).
-    inventory::add_inventory_item(&mut world, 7206, ADENA_ID, 50_000_000);
+    // 600012 entry 1: 500 adena → 1 Scroll of Escape (736).
+    inventory::add_inventory_item(&mut world, 7206, ADENA_ID, 500);
     drain(&mut rx);
 
-    handle_parse_command(&mut world, 1, "_bbsmultisell;600026,_bbstop");
+    handle_parse_command(&mut world, 1, "_bbsmultisell;600012,_bbstop");
     drain(&mut rx);
 
-    let body = multisell_choose_body(600026, 1, 1);
+    let body = multisell_choose_body(600012, 1, 1);
     handle_multi_sell_choose(&mut world, 1, &body);
     let pkts = drain(&mut rx);
 
     let inv = world.objects.get_component::<Inventory>(&7206).unwrap();
     assert_eq!(inv.count_of(ADENA_ID), 0, "adena was spent");
-    assert_eq!(inv.count_of(13894), 1, "the Cloth Belt was granted");
+    assert_eq!(inv.count_of(736), 1, "the Scroll of Escape was granted");
     assert!(
         pkts.iter().any(|p| p[0] == server_packets::opcodes::EX && {
             let sub = i16::from_le_bytes([p[1], p[2]]);
@@ -672,23 +510,23 @@ fn multisell_choose_refused_without_enough_adena() {
     load_real_multisell_data(&mut world, DIST);
     world.id_pool = 0x7000_0000..0x7000_1000;
     let mut rx = ingame_player(&mut world, 1, 7207, 0, 0, 0);
-    inventory::add_inventory_item(&mut world, 7207, ADENA_ID, 1_000); // far short
+    inventory::add_inventory_item(&mut world, 7207, ADENA_ID, 100); // short
     drain(&mut rx);
 
-    handle_parse_command(&mut world, 1, "_bbsmultisell;600026,_bbstop");
+    handle_parse_command(&mut world, 1, "_bbsmultisell;600012,_bbstop");
     drain(&mut rx);
 
-    let body = multisell_choose_body(600026, 1, 1);
+    let body = multisell_choose_body(600012, 1, 1);
     handle_multi_sell_choose(&mut world, 1, &body);
     drain(&mut rx);
 
     let inv = world.objects.get_component::<Inventory>(&7207).unwrap();
     assert_eq!(
         inv.count_of(ADENA_ID),
-        1_000,
+        100,
         "adena untouched on a shortfall"
     );
-    assert_eq!(inv.count_of(13894), 0, "no belt granted");
+    assert_eq!(inv.count_of(736), 0, "no scroll granted");
 }
 
 #[test]
@@ -702,7 +540,7 @@ fn multisell_choose_ignored_for_a_stale_list() {
     drain(&mut rx);
 
     // No multisell opened → a forged choose is dropped, nothing charged.
-    let body = multisell_choose_body(600026, 1, 1);
+    let body = multisell_choose_body(600012, 1, 1);
     handle_multi_sell_choose(&mut world, 1, &body);
 
     let inv = world.objects.get_component::<Inventory>(&7208).unwrap();
@@ -889,7 +727,7 @@ fn the_combat_check_refuses_a_custom_action_in_a_duel() {
     // path attaches.
     world
         .objects
-        .add_components(&7101, model::components::social::DuelRef(1));
+        .add_components(&7101, model::components::social::DuelRef::duelling(1));
 
     handle_parse_command(&mut world, 1, "_bbsheal;");
     assert_eq!(
@@ -899,8 +737,8 @@ fn the_combat_check_refuses_a_custom_action_in_a_duel() {
     );
 }
 
-/// `isInsideZone(SIEGE)` — the zone, not "a siege is running". Standing on
-/// castle ground is enough.
+/// `isInsideZone(SIEGE)` — set by `SiegeZone.onEnter` only while the siege
+/// runs.
 #[test]
 fn the_combat_check_refuses_a_custom_action_in_a_siege_zone() {
     let (mut world, ..) = test_world();
@@ -914,7 +752,7 @@ fn the_combat_check_refuses_a_custom_action_in_a_siege_zone() {
         .objects
         .get_component_mut::<model::components::space::ZoneFlags>(&7103)
         .unwrap()
-        .mask |= crate::data::zone_data::ZoneKind::Siege.bit();
+        .in_active_siege = true;
     drain(&mut rx);
 
     handle_parse_command(&mut world, 1, "_bbsheal;");
@@ -925,8 +763,95 @@ fn the_combat_check_refuses_a_custom_action_in_a_siege_zone() {
     );
 }
 
-/// `SpecialItemType.CLAN_REPUTATION` as a multisell ingredient — the Clan
-/// Traders' list 1235, the only special ingredient the dist actually uses.
+/// `isInStoreMode()` — Salvation added it to the predicate.
+#[test]
+fn the_combat_check_refuses_a_custom_action_in_store_mode() {
+    let (mut world, ..) = test_world();
+    enable_board(&mut world);
+    let mut rx = ingame_player(&mut world, 1, 7105, 0, 0, 0);
+    world
+        .objects
+        .get_component_mut::<Vitals>(&7105)
+        .unwrap()
+        .cur_hp = 1.0;
+    world
+        .objects
+        .get_component_mut::<Player>(&7105)
+        .unwrap()
+        .store_type = 1;
+    drain(&mut rx);
+
+    handle_parse_command(&mut world, 1, "_bbsheal;");
+    assert_eq!(
+        pvit(&world, 7105).cur_hp,
+        1.0,
+        "no board actions in store mode"
+    );
+}
+
+/// `CommunityCombatDisabled = False` lifts the whole predicate.
+#[test]
+fn the_combat_check_is_gated_by_its_key() {
+    let (mut world, ..) = test_world();
+    enable_board(&mut world);
+    world.cfg.community_board.combat_disabled = false;
+    let mut rx = ingame_player(&mut world, 1, 7106, 0, 0, 0);
+    world
+        .objects
+        .get_component_mut::<Vitals>(&7106)
+        .unwrap()
+        .cur_hp = 1.0;
+    world
+        .objects
+        .add_components(&7106, model::components::social::DuelRef::duelling(1));
+    drain(&mut rx);
+
+    handle_parse_command(&mut world, 1, "_bbsheal;");
+    assert_eq!(
+        pvit(&world, 7106).cur_hp,
+        pvit(&world, 7106).max_hp as f64,
+        "with the check off, a duelling player can heal"
+    );
+}
+
+/// `CommunityBoardPeaceOnly` (False on this dist): when on, the board is
+/// refused outside a peace zone and served inside one.
+#[test]
+fn peace_only_refuses_the_board_outside_a_peace_zone() {
+    let (mut world, ..) = test_world();
+    enable_board(&mut world);
+    world.cfg.community_board.peace_only = true;
+    let mut rx = ingame_player(&mut world, 1, 7107, 0, 0, 0);
+    world
+        .objects
+        .get_component_mut::<Vitals>(&7107)
+        .unwrap()
+        .cur_hp = 1.0;
+    drain(&mut rx);
+
+    handle_parse_command(&mut world, 1, "_bbsheal;");
+    assert_eq!(
+        pvit(&world, 7107).cur_hp,
+        1.0,
+        "refused outside a peace zone"
+    );
+
+    world
+        .objects
+        .get_component_mut::<model::components::space::ZoneFlags>(&7107)
+        .unwrap()
+        .mask |= crate::data::zone_data::ZoneKind::Peace.bit();
+    handle_parse_command(&mut world, 1, "_bbsheal;");
+    assert_eq!(
+        pvit(&world, 7107).cur_hp,
+        pvit(&world, 7107).max_hp as f64,
+        "served inside one"
+    );
+}
+
+/// `SpecialItemType.CLAN_REPUTATION` as a multisell ingredient. No Essence list
+/// charges reputation, so the list is a synthetic npc-only one shaped like the
+/// old Clan Traders' list.
 ///
 /// Java's refusal *order* is the part worth pinning: membership, then
 /// leadership, then balance. A non-leader in a broke clan is told they are not
@@ -937,9 +862,10 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
     use crate::model::clan::{Clan, ClanMember};
 
     const PLAYER: i32 = 7290;
-    /// 1235 entry 1: 3,480 reputation + 1,740,000 adena → Sealed Apella Helm.
-    const LIST: i32 = 1235;
-    const HELM: i32 = 7870;
+    /// Entry 1: 3,480 reputation + 1,740,000 adena → Wooden Helmet.
+    const LIST: i32 = 9_901_235;
+    const HELM: i32 = 43;
+    const TRADER_ID: i32 = 30002;
     const REP_COST: i32 = 3_480;
     const ADENA_COST: i64 = 1_740_000;
     const CLAN: i32 = 4242;
@@ -947,6 +873,41 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
     let build = |rep: i32, in_clan: bool, leader: bool| {
         let (mut world, ..) = test_world();
         load_real_multisell_data(&mut world, DIST);
+        world
+            .data
+            .multisells
+            .insert_for_test(crate::data::multisell_data::MultisellList {
+                list_id: LIST,
+                is_chance_multisell: false,
+                apply_taxes: false,
+                maintain_enchantment: false,
+                ingredient_multiplier: 1.0,
+                product_multiplier: 1.0,
+                entries: vec![crate::data::multisell_data::MultisellEntry {
+                    ingredients: vec![
+                        crate::data::multisell_data::Ingredient {
+                            id: -200,
+                            count: REP_COST as i64,
+                            enchant_level: 0,
+                            maintain: false,
+                        },
+                        crate::data::multisell_data::Ingredient {
+                            id: ADENA_ID,
+                            count: ADENA_COST,
+                            enchant_level: 0,
+                            maintain: false,
+                        },
+                    ],
+                    products: vec![crate::data::multisell_data::Product {
+                        id: HELM,
+                        count: 1,
+                        chance: None,
+                        enchant_level: 0,
+                    }],
+                    stackable: false,
+                }],
+                npcs_allowed: Some([TRADER_ID].into()),
+            });
         world.id_pool = 0x7100_0000..0x7100_1000;
         let rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
         inventory::add_inventory_item(&mut world, PLAYER, ADENA_ID, ADENA_COST);
@@ -954,6 +915,11 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
             world.clans.insert(
                 CLAN,
                 Clan {
+                    sub_pledge_skills: Default::default(),
+                    mercenaries: Default::default(),
+                    exp: 0,
+                    rank: 0,
+                    vars: Default::default(),
                     id: CLAN,
                     name: "Test".into(),
                     leader_id: PLAYER,
@@ -985,11 +951,16 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
             p.clan_id = CLAN;
             p.clan_leader = leader;
         }
-        // List 1235 is npc-only (it names the two Clan Traders and no `-1`
-        // sentinel), so it has to be opened from one — opening it from the
-        // community board is correctly refused.
+        // The list is npc-only (it names one trader and no `-1` sentinel), so
+        // it has to be opened from that npc.
         const TRADER_OID: i32 = 0x7100_2000;
-        add_test_npc(&mut world, TRADER_OID, 32024, "Merchant", 70, 0, 0, 0);
+        add_test_npc(&mut world, TRADER_OID, TRADER_ID, "Merchant", 70, 0, 0, 0);
+        // Java's `MultiSellChoose` re-checks `getLastFolkNPC()` for an
+        // npc-only list; talking to the trader is what sets it.
+        world.objects.add_components(
+            &PLAYER,
+            crate::model::components::player::LastFolkNpc(TRADER_OID),
+        );
         // Open the window through the real path so the prepared rows — which
         // the entry id indexes — are built the way the client saw them.
         multisell::separate_and_send(&mut world, 1, PLAYER, Some(TRADER_OID), LIST, false);
@@ -1013,7 +984,7 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
     let out = drain(&mut rx);
     assert!(has_system_message(
         &out,
-        server_packets::sm_ids::YOU_ARE_NOT_A_CLAN_MEMBER_AND_CANNOT_PERFORM_THIS_ACTION
+        server_packets::sm_ids::YOU_ARE_NOT_A_CLAN_MEMBER_2
     ));
     assert!(!has_helm(&world));
 
@@ -1071,6 +1042,11 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
 
 fn cb_test_clan(id: i32, name: &str, leader: i32, level: i32, castle_id: i32) -> Clan {
     Clan {
+        sub_pledge_skills: Default::default(),
+        mercenaries: Default::default(),
+        exp: 0,
+        rank: 0,
+        vars: Default::default(),
         id,
         name: name.into(),
         leader_id: leader,

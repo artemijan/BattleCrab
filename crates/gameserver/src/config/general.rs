@@ -7,12 +7,6 @@
 //! consults the key, so these are named in prose instead. Each was checked
 //! against the Java tree rather than assumed.
 //!
-//! * **`StoryQuestRewardBuff`** — gates `Quest.giveStoryQuestReward`, a
-//!   scripting API with **zero callers**: not one class in `java/` and not one
-//!   script in the datapack invokes it. It is not dead the way a
-//!   never-read `Config` field is — the method is a live entry point for
-//!   datapack authors — but nothing on this chronicle is a story quest, so
-//!   there is no reward for the buff to ride along with.
 //! * **`LogAutoAnnouncements`** — assigned to a `Config` field that nothing
 //!   outside `Config.java` reads.
 //! * **`Developer`** — gates `LOGGER.warning` inside seven `catch` blocks in
@@ -23,14 +17,12 @@
 //!
 //! # Read by Java, blocked on an unported feature
 //!
-//! * **`BookmarkConsumeItemId`** (20033, "My Teleport Flag") — the item
-//!   `Player.teleportBookmarkAdd` spends to save a teleport bookmark. The
-//!   bookmark subsystem is not ported: its four client packets arrive on Ex
-//!   `0x4E` and nothing here dispatches them, so `ExGetBookMarkInfo` goes out
-//!   at login declaring zero slots and no bookmark is ever saved. Unlike the
-//!   keys above this one is **not** dead in Java — the datapack does ship the
-//!   slot-granting effect and the flag item — so it is listed here rather than
-//!   with them, and it lands when the subsystem does.
+//! * **`BookmarkConsumeItemId`** (-1 on this dist) — the item
+//!   `Player.teleportBookmarkAdd` spends to save a teleport bookmark. It is
+//!   unreachable in Java too: Essence registers `EX_USER_BOOKMARK` (Ex
+//!   `0x4E`) with a null handler, so `RequestSaveBookMarkSlot` and its three
+//!   siblings are never built and no bookmark is ever added. The port
+//!   consumes the packet the same way.
 //!
 //! (`CustomTeleportTable` is dead in Java too but *does* have a field below,
 //! decided when the loader cluster landed. The two treatments are not a
@@ -48,7 +40,7 @@ pub enum ChatScope {
     /// `ON` — the speaker's map region.
     #[default]
     Region,
-    /// `GM` — the region, but only for a `CHAT_CONDITIONS` holder.
+    /// `GM` — the region, but only for a GM (`isGM()`).
     GmOnly,
     /// `GLOBAL` — the whole server, behind the flood protector.
     Global,
@@ -71,6 +63,10 @@ impl ChatScope {
 }
 
 pub const GENERAL_CONFIG_FILE: &str = "config/General.ini";
+/// Java's `DevelopmentConfig`: the developer switches and packet trace.
+pub const DEVELOPMENT_CONFIG_FILE: &str = "config/Development.ini";
+/// Java's `IdManagerConfig`.
+pub const ID_MANAGER_CONFIG_FILE: &str = "config/IdManager.ini";
 
 /// The GM login-state settings applied in `EnterWorld.runImpl` plus the hero
 /// aura toggle read by CharInfo/UserInfo (`Config.GM_*`).
@@ -79,6 +75,9 @@ pub struct GeneralConfig {
     /// `GMHeroAura`: give GMs the Hero glow on login (CharInfo/UserInfo hero
     /// byte = `isHero() || (isGM() && GMHeroAura)`).
     pub gm_hero_aura: bool,
+    /// `StoryQuestRewardBuff` (dist **True**): `Quest.giveStoryQuestReward`
+    /// casts the story-quest buff (27580) on the player.
+    pub story_quest_reward_buff: bool,
     /// `GMStartupBuilderHide`: hide the GM on login (retail builder default).
     /// When set, Java **skips** the invul/invis/silence/diet block below.
     pub gm_startup_builder_hide: bool,
@@ -138,8 +137,7 @@ pub struct GeneralConfig {
     /// on. Java's own default is `false` too, so nothing changes unless an
     /// operator turns it on.
     pub jail_disable_transaction: bool,
-    /// `JailDisableChat` (dist `True`): a jailed character without
-    /// `PlayerCondOverride.CHAT_CONDITIONS` is refused chat.
+    /// `JailDisableChat` (dist `True`): a jailed non-GM is refused chat.
     ///
     /// **Only the world-chat branch consumes this today.** Java gates two
     /// places on it: `ChatWorld.handleChat` (ported) and `Say2`'s own guard
@@ -154,33 +152,34 @@ pub struct GeneralConfig {
     /// this off makes water slow but harmless, not inert.
     pub allow_water: bool,
 
-    // --- Developer switches, packet tracing and the region grid ---
-    /// `AltDevNoSpawns` (dist **False**) — boot with **no NPC spawns**. Java
-    /// returns early from both `SpawnData.load` and `DBSpawnManager.load`.
-    pub alt_dev_no_spawns: bool,
-    /// `AltDevShowScriptsLoadInLogs` (dist **False**) — log one line per
-    /// registered **script**, `QuestManager.addScript`'s half of the pair.
+    // --- Developer switches and packet tracing (`Development.ini`, Java
+    // `DevelopmentConfig`), then the region grid ---
+    /// `NoSpawns` (dist **False**) — boot with **no NPC spawns**. Java
+    /// returns early from both `SpawnData.load` and `DatabaseSpawnManager.load`.
+    pub no_spawns: bool,
+    /// `ShowScriptLoadInLogs` (dist **False**) — log one line per registered
+    /// **script**, `ScriptManager.addScript`'s half of the pair.
     ///
-    /// Not a synonym for [`Self::alt_dev_show_quests_load_in_logs`]: Java's
+    /// Not a synonym for [`Self::show_quest_load_in_logs`]: Java's
     /// `Quest(int questId)` registers as a quest when the id is positive and
     /// as a script otherwise, so this one covers the AI and event classes —
     /// which are exactly the scripts an id-keyed listing cannot show.
-    pub alt_dev_show_scripts_load_in_logs: bool,
-    /// `DebugClientPackets` (dist **False**) — trace every inbound base packet.
+    pub show_script_load_in_logs: bool,
+    /// `DebugClientPackets` (dist **True**) — trace every inbound base packet.
     /// Java names the packet *class*; the port has no per-packet type and logs
     /// the opcode instead — see `dispatch::client_packet_trace_line`.
     pub debug_client_packets: bool,
-    /// `DebugExClientPackets` (dist **False**) — the same for `0xD0` extended
+    /// `DebugExClientPackets` (dist **True**) — the same for `0xD0` extended
     /// packets.
     pub debug_ex_client_packets: bool,
-    /// `DebugServerPackets` (dist **False**) — trace outbound packets.
+    /// `DebugServerPackets` (dist **True**) — trace outbound packets.
     pub debug_server_packets: bool,
     /// `DebugUnknownPackets` (dist **True**) — trace an opcode with no handler.
     ///
-    /// **Inert on this dist, and not because of its own value.** Java nests it
-    /// *inside* the two client-packet switches — `if (DEBUG_CLIENT_PACKETS) {
-    /// … else if (DEBUG_UNKNOWN_PACKETS) … }` — so with tracing off the
-    /// unknown-packet line never runs either, whatever this says.
+    /// Java nests it *inside* the two client-packet switches — `if
+    /// (DEBUG_CLIENT_PACKETS) { … else if (DEBUG_UNKNOWN_PACKETS) … }` — so with
+    /// tracing off the unknown-packet line never runs either, whatever this
+    /// says.
     ///
     /// The port keeps its own unconditional `error!` for an unhandled opcode
     /// **as a deliberate deviation**: it is the only signal that a client is
@@ -251,6 +250,12 @@ pub struct GeneralConfig {
     /// instance's exit location.
     pub restore_player_instance: bool,
 
+    /// `BlueTeamAbnormalEffect` / `RedTeamAbnormalEffect` (dist
+    /// `H_B_SPIRITWIND_AVE` / `VP_KEEP`) as client ids: with both set, a
+    /// creature on a team shows the colour as an abnormal visual effect
+    /// instead of the TEAM byte. An empty value disables it.
+    pub blue_team_abnormal_effect: Option<i16>,
+    pub red_team_abnormal_effect: Option<i16>,
     // --- Quests ---
     /// `OrderQuestListByQuestId` (dist **True**) — sort the NPC's quest-choice
     /// window by quest id. Java builds a `TreeMap` keyed by id, so it also
@@ -265,13 +270,12 @@ pub struct GeneralConfig {
     /// renamed or removed quest left a phantom `QuestState` that outlived every
     /// restart.
     pub auto_delete_invalid_quest_data: bool,
-    /// `AltDevNoQuests` (dist **False**) — a developer switch that starts the
-    /// server with **no quests registered at all**. Java skips the whole quest
-    /// half of `ScriptEngineManager.executeScriptList`.
-    pub alt_dev_no_quests: bool,
-    /// `AltDevShowQuestsLoadInLogs` (dist **False**) — log every quest as
-    /// `QuestManager` registers it, rather than only the total.
-    pub alt_dev_show_quests_load_in_logs: bool,
+    /// `NoQuests` (`Development.ini`, dist **False**) — a developer switch that
+    /// starts the server with **no quests registered at all**.
+    pub no_quests: bool,
+    /// `ShowQuestLoadInLogs` (`Development.ini`, dist **False**) — log every
+    /// quest as `ScriptManager` registers it, rather than only the total.
+    pub show_quest_load_in_logs: bool,
 
     // --- Feature gates: subsystems an operator can switch off wholesale ---
     /// `AllowWarehouse` (dist **True**) — the private and clan warehouse
@@ -284,7 +288,7 @@ pub struct GeneralConfig {
     /// this is on, and `Player.hasRefund()` gates the tab itself.
     pub allow_refund: bool,
     /// `AllowFishing` (dist **True**) — gates *casting*, and Java pairs it with
-    /// a `ZONE_CONDITIONS` override so a GM can still fish with it off.
+    /// `!isGM()` so a GM can still fish with it off.
     pub allow_fishing: bool,
     /// `AllowBoat` (dist **True**) — whether `BoatManager` loads its docks at
     /// all. Off means no boats exist, not that they stop moving.
@@ -296,13 +300,13 @@ pub struct GeneralConfig {
     /// loads. Off disables the whole subsystem: no drops, no transfers.
     pub allow_cursed_weapons: bool,
     /// `AllowDiscardItem` (dist **True**) — whether `RequestDropItem` works at
-    /// all, exempting a `PlayerCondOverride.DROP_ALL_ITEMS` holder.
+    /// all, exempting a GM.
     pub allow_discard_item: bool,
     /// `TradeChat` (dist **`ON`**) and `GlobalChat` (dist **`ON`**) — where
     /// Trade and Shout go. Three values each, and they are not on/off:
     ///
     /// * `on` — the speaker's **map region** only.
-    /// * `gm` — the same, but only for a `CHAT_CONDITIONS` holder; everyone
+    /// * `gm` — the same, but only for a GM; everyone
     ///   else falls through to the `global` test and, failing that, is dropped
     ///   silently.
     /// * `global` — the whole server, behind the global-chat flood protector.
@@ -312,8 +316,8 @@ pub struct GeneralConfig {
     pub trade_chat: ChatScope,
     pub global_chat: ChatScope,
     /// `MinimumChatLevel` (dist **0**) — the level below which General, Shout
-    /// and Whisper are refused, each with its own system message. A
-    /// `CHAT_CONDITIONS` holder is exempt. Inert at 0.
+    /// and Whisper are refused, each with its own system message. A GM is
+    /// exempt. Inert at 0.
     pub minimum_chat_level: i32,
 
     // --- Datapack `custom/` overlays and the HTML loader ---
@@ -343,6 +347,10 @@ pub struct GeneralConfig {
     /// `AltBirthdayMailText` — its body, with Java's two substitutions:
     /// `$c1` is the character's name and `$s1` its age in years.
     pub alt_birthday_mail_text: String,
+    /// `SubjugationTopicHeader` — the weekly purge reward mail's subject.
+    pub subjugation_topic_header: String,
+    /// `SubjugationTopicBody` — its body.
+    pub subjugation_topic_body: String,
     /// `CorrectPrices` (dist **True**) — never let a shop sell below the
     /// item's own sell value. Java applies it in **two** loaders: `BuyListData`
     /// floors an npc-served product's price at `referencePrice / 2`, and
@@ -350,39 +358,21 @@ pub struct GeneralConfig {
     /// total sell value of what it hands out. Read by both here through
     /// [`crate::data::DataOptions`], since it decides how the catalogue parses.
     pub correct_prices: bool,
-    /// `CustomTeleportTable` (dist **True**) — **dead in Java**: `Config`
-    /// parses it into `CUSTOM_TELEPORT_TABLE` and nothing anywhere reads that
-    /// field. Given a field here so the key is accounted for and the next
-    /// audit does not re-derive it; deliberately unused, like the eight dead
-    /// `Character.ini` keys named in `config::character`'s header.
-    pub custom_teleport_table: bool,
-    /// `HtmCache` (dist **True**, an operator deviation — upstream ships
-    /// False; Java default `true`) — whether every `data/` html is loaded at
-    /// boot. True keeps dialog opens off the disk entirely; the cache is then
-    /// the existence oracle, so a file added after boot is invisible until
-    /// `//reload html`. False is Java's lazy branch: read on first request,
-    /// remember the hit. See `data::htm_cache`.
+    /// `HtmCache` (dist **False**, as upstream ships; Java default `true`) —
+    /// whether every `data/` html is loaded at boot. True keeps dialog opens off
+    /// the disk entirely; the cache is then the existence oracle, so a file
+    /// added after boot is invisible until `//reload html`. False is Java's
+    /// lazy branch: read on first request, remember the hit. See
+    /// `data::htm_cache`.
     pub htm_cache: bool,
     /// `CheckHtmlEncoding` (dist **True**) — warn at load when an html file is
     /// not pure ASCII. Diagnostics only; Java exempts `data/lang`.
     pub check_html_encoding: bool,
-    /// `HideBypassRemoval` (dist **True**) — strip the `-h` flag from three
-    /// specific bypasses as the file is read, making those links visible in
-    /// the chat box instead of hidden.
-    ///
-    /// Safe to apply to content because the **client** consumes the flag: it
-    /// strips `bypass `/`bypass -h ` before sending, and Java's
-    /// `RequestBypassToServer` never sees a `-h`. So this changes what the
-    /// player's chat shows, not what the server parses.
-    pub hide_bypass_removal: bool,
-    /// `HtmlActionCacheDebug` (dist **False**) — verbose logging inside Java's
+    /// `HtmlActionCacheDebug` (`Development.ini`, dist **False**) — verbose logging inside Java's
     /// `Util` html-action cache.
     ///
-    /// **No consumer: the port does not implement that cache.**
-    /// `validateHtmlAction` — the registry of which bypasses a player was
-    /// actually sent — is a recorded deviation in `game_loop::client::bypass`, which
-    /// re-checks interaction distance on every route instead. There is no
-    /// cache for this key to trace.
+    /// Read by nothing in Java outside `Config`, as here: the cache itself is
+    /// `game_loop::client::html_actions`.
     pub html_action_cache_debug: bool,
 
     // --- Ground-item persistence and the item write path ---
@@ -410,8 +400,8 @@ pub struct GeneralConfig {
     /// `DestroyAllItems` (dist **False**, Java default `false`) — when **on**,
     /// `RequestDestroyItem` skips its whole refusal gate: undestroyable items
     /// and cursed weapons alike can be deleted. Off here, so the gate applies,
-    /// and `PlayerCondOverride.DESTROY_ALL_ITEMS` exempts a holder from the
-    /// undestroyable half **but not** from the cursed-weapon half.
+    /// and a GM is exempt from the undestroyable half **but not** from the
+    /// cursed-weapon half.
     pub destroy_all_items: bool,
     /// `MultipleItemDrop` (dist **True**, Java default `true`) — a
     /// non-stackable item added in quantity becomes *N instances of 1* rather
@@ -426,11 +416,17 @@ pub struct GeneralConfig {
     /// freight. The port's save is a single transaction over all of it, so this
     /// selects whether the item half is included.
     pub update_items_on_char_store: bool,
-    /// `DatabaseCleanUp` (dist **True**, Java default `true`) — delete orphaned
+    /// `DatabaseCleanUp` (`IdManager.ini`, dist **True**, Java default `true`) — delete orphaned
     /// rows at boot: every child table whose owning character, clan, item or
     /// forum is gone. Java runs 50 statements over 43 tables in `IdManager`;
     /// all 43 exist in this schema.
     pub database_clean_up: bool,
+    /// `FirstObjectId` / `LastObjectId` (`IdManager.ini`): the range object
+    /// ids are handed out from, inclusive at both ends. Java's
+    /// `InitialCapacity` and the two `Resize*` keys size its free-id
+    /// `BitSet`, which the port's counter does not have.
+    pub first_object_id: i32,
+    pub last_object_id: i32,
     /// `LazyItemsUpdate` (dist **False**, Java default `false`) — in Java,
     /// whether an item row is written on *every* change or only when something
     /// forces it.
@@ -444,39 +440,32 @@ pub struct GeneralConfig {
     /// than looking unexamined.
     pub lazy_items_update: bool,
     /// `ClanVariablesStoreInterval` (dist **15** minutes) — how often
-    /// `clan_variables` is flushed.
-    ///
-    /// **No consumer: nothing writes a clan variable on this chronicle.** The
-    /// only keys Java ever stores there are `MAX_ONLINE_MEMBERS`,
-    /// `HUNTING_POINTS` and their `PREVIOUS_*` twins, all owned by the clan
-    /// **reward** system (`ClanReward.xml`, Clan Unity 55168) — post-Interlude
-    /// content this port does not implement. The table ships and is empty, like
-    /// `itemsonground` was.
+    /// `clan_variables` is flushed (0 = only at the daily reset and at
+    /// shutdown). Its keys are the clan bonus's (`HUNTING_POINTS`,
+    /// `MAX_ONLINE_MEMBERS` and their `PREVIOUS_*`).
     pub clan_variables_store_interval_minutes: i32,
 
     /// `GMSkillRestriction` (dist **True**, Java default `false`) — whether a
-    /// character holding `PlayerCondOverride.SKILL_CONDITIONS` is **still**
-    /// bound by a skill's conditions.
+    /// GM is **still** bound by a skill's conditions.
     ///
-    /// Java: `if (isFakePlayer() || (canOverrideCond(SKILL_CONDITIONS) &&
-    /// !Config.GM_SKILL_RESTRICTION)) return true;` — so **True, the dist
-    /// value, restricts**: the override stops exempting them. The port used to
+    /// Java: `if (isFakePlayer() || (isGM() && !Config.GM_SKILL_RESTRICTION))
+    /// return true;` — so **True, the dist value, restricts**: being a GM
+    /// stops exempting them. The port used to
     /// let every GM skip every skill condition unconditionally, behind a
     /// comment asserting this key was off.
     pub gm_skill_restriction: bool,
     /// `GMItemRestriction` (dist **True**, Java default `false`) — whether a
-    /// GM holding `PlayerCondOverride.ITEM_CONDITIONS` is put back under the
-    /// item conditions the override exists to bypass.
+    /// GM is put back under the item conditions `isGM()` otherwise bypasses.
     ///
     /// Read by [`crate::game_loop::items::check_condition`], the first branch
     /// of `ItemTemplate.checkCondition`. This key is what *found* that
     /// function: it was carried here with no consumer, because the port did
     /// not evaluate item conditions at all, and the note explaining why became
     /// the measured gap the conditions were ported to close. At the shipped
-    /// **True** the override is inert — a GM obeys `<cond>` like anyone else.
+    /// **True** the exemption is inert — a GM obeys `<cond>` like anyone else.
     pub gm_item_restriction: bool,
     /// `GMTradeRestrictedItems` (dist **False**, Java default `false`) —
-    /// whether an override-holder may drop, trade and store items the datapack
+    /// whether a GM may drop, trade and store items the datapack
     /// marks untradeable or quest-bound. Four Java sites read it: the drop
     /// gate, the quest-item drop gate, `TradeStart`'s item list and
     /// `TradeList.addItem`.
@@ -531,10 +520,8 @@ pub struct GeneralConfig {
     /// a pure audit.
     pub skill_check_remove: bool,
     /// `SkillCheckGM` (dist **False**, Java default `true`) — whether the check
-    /// also applies to a character holding `PlayerCondOverride.SKILL_CONDITIONS`.
-    /// Java's guard reads
-    /// `(!canOverrideCond(SKILL_CONDITIONS) || Config.SKILL_CHECK_GM)`, so
-    /// **False here exempts** such a character. Note the inversion: the key
+    /// also applies to a GM. Java's guard reads
+    /// `(!isGM() || Config.SKILL_CHECK_GM)`, so **False here exempts** a GM. Note the inversion: the key
     /// reads like "check GMs too", and that is exactly what it means — off, so
     /// they are skipped.
     pub skill_check_gm: bool,
@@ -579,6 +566,9 @@ pub struct GeneralConfig {
     /// `AltManorApproveMin` (minute, dist 30).
     pub alt_manor_approve_min: i32,
 
+    /// `AllowPartyInSameEvent` (dist and Java default `True`): an event
+    /// participant may invite one of the same event, instance and team.
+    pub allow_party_in_same_event: bool,
     /// `AllowMail`: whether the mail/post system is available (G30). Dist and
     /// Java default both `True`.
     pub allow_mail: bool,
@@ -586,24 +576,6 @@ pub struct GeneralConfig {
     /// still delivers the *message* when this is off — it just strips the
     /// attachments and the payment request.
     pub allow_attachments: bool,
-
-    /// `AllowLottery`: whether the weekly Lucky Lottery runs (G26.5). Dist ships
-    /// `False`; the round engine + persistence exist regardless so it works the
-    /// moment an operator enables it.
-    pub allow_lottery: bool,
-    /// `AltLotteryPrize` (dist 50000): the starting jackpot of a fresh round.
-    pub alt_lottery_prize: i64,
-    /// `AltLotteryTicketPrice` (dist 2000): adena charged per ticket.
-    pub alt_lottery_ticket_price: i64,
-    /// `AltLottery5NumberRate` (dist 0.6): share of the pot paid to 5-match
-    /// (first-prize) winners.
-    pub alt_lottery_5_number_rate: f64,
-    /// `AltLottery4NumberRate` (dist 0.2): share paid to 4-match winners.
-    pub alt_lottery_4_number_rate: f64,
-    /// `AltLottery3NumberRate` (dist 0.2): share paid to 3-match winners.
-    pub alt_lottery_3_number_rate: f64,
-    /// `AltLottery2and1NumberPrize` (dist 200): flat adena for a 2-or-1 match.
-    pub alt_lottery_2and1_number_prize: i64,
 
     /// `AllowRace`: whether the Monster Race Track runs (G26.5). Dist ships
     /// `False`; the race engine exists regardless so an operator can enable it.
@@ -640,6 +612,18 @@ pub struct GeneralConfig {
     /// reuse window. `0` disables the window entirely — Java guards both the
     /// check and the stamp with `getSeconds() > 0`.
     pub world_chat_interval_secs: i64,
+    /// `ShareLocationLcoinCost`: the L-Coins a chat line that shares the
+    /// speaker's location costs.
+    pub share_location_lcoin_cost: i64,
+    /// `TeleportShareLocationLcoinCost`: the L-Coins a teleport to a shared
+    /// location costs.
+    pub teleport_share_location_lcoin_cost: i64,
+    /// `PrivateStoreReviewLimit` (30): the private store search's history
+    /// keeps this many newest sales per item.
+    pub store_review_limit: i32,
+    /// `PrivateStoreReviewCacheTime` (5000): ms the search's list of open
+    /// stores is kept before it is read again.
+    pub store_review_cache_time: i32,
 
     // --- Audit-record gates ------------------------------------------------
     // Which categories the never-dropped audit sink (`commons::audit`) records.
@@ -673,15 +657,57 @@ pub struct GeneralConfig {
     /// `DefaultPunishParam`: ban/jail duration in **seconds** for `KICKBAN` /
     /// `JAIL`. The dist ships `0`, which Java folds to one hundred years.
     pub default_punish_param: i64,
+    /// `MultisellAmountLimit` — the most a `MultiSellChoose` may ask for in one
+    /// go. **10000** (Java default 10000); the client's own cap is 999999.
+    pub multisell_amount_limit: i64,
+    /// `LogServerLoadTimes` (`Development.ini`) — each boot section logs how
+    /// long the one before it took. **False**.
+    pub log_server_load_times: bool,
 }
 
 impl GeneralConfig {
+    /// `[blue, red]` team abnormal effects, `None` unless both are set —
+    /// Java tests both before using either.
+    pub fn team_abnormal_effects(&self) -> Option<[i16; 2]> {
+        Some([
+            self.blue_team_abnormal_effect?,
+            self.red_team_abnormal_effect?,
+        ])
+    }
+
     pub fn load() -> Self {
         Self::load_from("")
     }
 
     pub fn load_from(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(root, GENERAL_CONFIG_FILE))
+        let mut g = Self::from_parser(&PropertiesParser::load_rel(root, GENERAL_CONFIG_FILE));
+        g.apply_development(&PropertiesParser::load_rel(root, DEVELOPMENT_CONFIG_FILE));
+        let id = PropertiesParser::load_rel(root, ID_MANAGER_CONFIG_FILE);
+        g.database_clean_up = id.get_bool("DatabaseCleanUp", true);
+        g.first_object_id = id.get_int("FirstObjectId", 268_435_456);
+        g.last_object_id = id.get_int("LastObjectId", i32::MAX);
+        g
+    }
+
+    /// `Development.ini` — Java's `DevelopmentConfig`, read over the
+    /// `General.ini` half. Salvation moved these keys out of `General.ini`.
+    fn apply_development(&mut self, p: &PropertiesParser) {
+        self.html_action_cache_debug = p.get_bool("HtmlActionCacheDebug", false);
+        self.log_server_load_times = p.get_bool("LogServerLoadTimes", false);
+        self.no_quests = p.get_bool("NoQuests", false);
+        self.no_spawns = p.get_bool("NoSpawns", false);
+        self.show_quest_load_in_logs = p.get_bool("ShowQuestLoadInLogs", false);
+        self.show_script_load_in_logs = p.get_bool("ShowScriptLoadInLogs", false);
+        self.debug_client_packets = p.get_bool("DebugClientPackets", false);
+        self.debug_ex_client_packets = p.get_bool("DebugExClientPackets", false);
+        self.debug_server_packets = p.get_bool("DebugServerPackets", false);
+        self.debug_unknown_packets = p.get_bool("DebugUnknownPackets", true);
+        self.excluded_packets = p
+            .get_string("ExcludedPacketList", "")
+            .split(',')
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
     }
 
     /// Parse from an already-loaded `General.ini` (split out so tests can point
@@ -690,6 +716,7 @@ impl GeneralConfig {
         let d = Self::default();
         Self {
             gm_hero_aura: p.get_bool("GMHeroAura", d.gm_hero_aura),
+            story_quest_reward_buff: p.get_bool("StoryQuestRewardBuff", true),
             gm_startup_builder_hide: p.get_bool("GMStartupBuilderHide", d.gm_startup_builder_hide),
             gm_startup_invulnerable: p.get_bool("GMStartupInvulnerable", d.gm_startup_invulnerable),
             gm_startup_invisible: p.get_bool("GMStartupInvisible", d.gm_startup_invisible),
@@ -724,20 +751,15 @@ impl GeneralConfig {
             // Java's code default is `true` — same trap as `allow_water`: the
             // derived `Default` would be `false`, which is the opposite.
             enable_falling_damage: p.get_bool("EnableFallingDamage", true),
-            // The developer switches, the packet trace and the region grid.
-            // Java's code defaults throughout; the dist changes none of them.
-            alt_dev_no_spawns: p.get_bool("AltDevNoSpawns", false),
-            alt_dev_show_scripts_load_in_logs: p.get_bool("AltDevShowScriptsLoadInLogs", false),
-            debug_client_packets: p.get_bool("DebugClientPackets", false),
-            debug_ex_client_packets: p.get_bool("DebugExClientPackets", false),
-            debug_server_packets: p.get_bool("DebugServerPackets", false),
-            debug_unknown_packets: p.get_bool("DebugUnknownPackets", true),
-            excluded_packets: p
-                .get_string("ExcludedPacketList", "")
-                .split(',')
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-                .collect(),
+            // The developer switches and packet trace are `Development.ini`'s
+            // (`apply_development`); Java's code defaults until then.
+            no_spawns: false,
+            show_script_load_in_logs: false,
+            debug_client_packets: false,
+            debug_ex_client_packets: false,
+            debug_server_packets: false,
+            debug_unknown_packets: true,
+            excluded_packets: Vec::new(),
             grids_always_on: p.get_bool("GridsAlwaysOn", false),
             grid_neighbor_turn_on_secs: p.get_int("GridNeighborTurnOnTime", 1),
             grid_neighbor_turn_off_secs: p.get_int("GridNeighborTurnOffTime", 90),
@@ -746,11 +768,20 @@ impl GeneralConfig {
             jail_is_pvp: p.get_bool("JailIsPvp", false),
             eject_dead_player_time_min: p.get_int("EjectDeadPlayerTime", 1),
             instance_finish_time_min: p.get_int("DefaultFinishTime", 5),
+            multisell_amount_limit: p.get_long("MultisellAmountLimit", 10000),
+            // `Development.ini`, read by `apply_development`.
+            log_server_load_times: false,
             restore_player_instance: p.get_bool("RestorePlayerInstance", false),
+            blue_team_abnormal_effect: crate::model::skill::abnormal::abnormal_visual_client_id(
+                p.get_string("BlueTeamAbnormalEffect", "").trim(),
+            ),
+            red_team_abnormal_effect: crate::model::skill::abnormal::abnormal_visual_client_id(
+                p.get_string("RedTeamAbnormalEffect", "").trim(),
+            ),
             order_quest_list_by_quest_id: p.get_bool("OrderQuestListByQuestId", true),
             auto_delete_invalid_quest_data: p.get_bool("AutoDeleteInvalidQuestData", false),
-            alt_dev_no_quests: p.get_bool("AltDevNoQuests", false),
-            alt_dev_show_quests_load_in_logs: p.get_bool("AltDevShowQuestsLoadInLogs", false),
+            no_quests: false,
+            show_quest_load_in_logs: false,
             allow_warehouse: p.get_bool("AllowWarehouse", true),
             allow_refund: p.get_bool("AllowRefund", true),
             allow_fishing: p.get_bool("AllowFishing", true),
@@ -773,13 +804,16 @@ impl GeneralConfig {
                 "AltBirthdayMailText",
                 "Hello Adventurer!! Seeing as you're one year older now, I thought I would send you some birthday cheer :) Please find your birthday pack attached. May these gifts bring you joy and happiness on this very special day.\n\nSincerely, Alegria",
             ),
+            subjugation_topic_header: p.get_string("SubjugationTopicHeader", "Purge reward"),
+            subjugation_topic_body: p.get_string(
+                "SubjugationTopicBody",
+                "Reward for being in the top of the best players in clearing the lands of Aden",
+            ),
             correct_prices: p.get_bool("CorrectPrices", true),
-            custom_teleport_table: p.get_bool("CustomTeleportTable", false),
             // Java's code defaults are `true` for these three.
             htm_cache: p.get_bool("HtmCache", true),
             check_html_encoding: p.get_bool("CheckHtmlEncoding", true),
-            hide_bypass_removal: p.get_bool("HideBypassRemoval", true),
-            html_action_cache_debug: p.get_bool("HtmlActionCacheDebug", false),
+            html_action_cache_debug: false,
             save_dropped_item: p.get_bool("SaveDroppedItem", false),
             // Java stores this pre-multiplied into ms; kept in the ini's own
             // unit here and converted where it is scheduled.
@@ -792,7 +826,9 @@ impl GeneralConfig {
             // `false`, which is the silently-lossy branch.
             multiple_item_drop: p.get_bool("MultipleItemDrop", true),
             update_items_on_char_store: p.get_bool("UpdateItemsOnCharStore", false),
-            database_clean_up: p.get_bool("DatabaseCleanUp", true),
+            database_clean_up: true,
+            first_object_id: 268_435_456,
+            last_object_id: i32::MAX,
             lazy_items_update: p.get_bool("LazyItemsUpdate", false),
             clan_variables_store_interval_minutes: p.get_int("ClanVariablesStoreInterval", 15),
             // The GM-restriction family. Java's code defaults are all
@@ -811,7 +847,7 @@ impl GeneralConfig {
             // Java's code defaults, which the dist inverts on all three:
             // `false`/`false`/`true` there, `True`/`True`/`False` here — so
             // this dist checks every character, removes what fails, and
-            // exempts a `SKILL_CONDITIONS` override.
+            // exempts a GM.
             skill_check_enable: p.get_bool("SkillCheckEnable", false),
             skill_check_remove: p.get_bool("SkillCheckRemove", false),
             skill_check_gm: p.get_bool("SkillCheckGM", true),
@@ -824,15 +860,9 @@ impl GeneralConfig {
             alt_manor_maintenance_min: p.get_int("AltManorMaintenanceMin", 6),
             alt_manor_approve_time: p.get_int("AltManorApproveTime", 4),
             alt_manor_approve_min: p.get_int("AltManorApproveMin", 30),
+            allow_party_in_same_event: p.get_bool("AllowPartyInSameEvent", true),
             allow_mail: p.get_bool("AllowMail", true),
             allow_attachments: p.get_bool("AllowAttachments", true),
-            allow_lottery: p.get_bool("AllowLottery", d.allow_lottery),
-            alt_lottery_prize: p.get_int("AltLotteryPrize", 50000) as i64,
-            alt_lottery_ticket_price: p.get_int("AltLotteryTicketPrice", 2000) as i64,
-            alt_lottery_5_number_rate: p.get_float("AltLottery5NumberRate", 0.6) as f64,
-            alt_lottery_4_number_rate: p.get_float("AltLottery4NumberRate", 0.2) as f64,
-            alt_lottery_3_number_rate: p.get_float("AltLottery3NumberRate", 0.2) as f64,
-            alt_lottery_2and1_number_prize: p.get_int("AltLottery2and1NumberPrize", 200) as i64,
             allow_race: p.get_bool("AllowRace", d.allow_race),
             alt_item_auction_enabled: p
                 .get_bool("AltItemAuctionEnabled", d.alt_item_auction_enabled),
@@ -849,6 +879,12 @@ impl GeneralConfig {
             world_chat_min_level: p.get_int("WorldChatMinLevel", 95),
             world_chat_points_per_day: p.get_int("WorldChatPointsPerDay", 10),
             world_chat_interval_secs: p.get_duration_secs("WorldChatInterval", 20),
+            share_location_lcoin_cost: i64::from(p.get_int("ShareLocationLcoinCost", 50)),
+            teleport_share_location_lcoin_cost: i64::from(
+                p.get_int("TeleportShareLocationLcoinCost", 400),
+            ),
+            store_review_limit: p.get_int("PrivateStoreReviewLimit", 30),
+            store_review_cache_time: p.get_int("PrivateStoreReviewCacheTime", 5000),
             log_chat: p.get_bool("LogChat", d.log_chat),
             log_items: p.get_bool("LogItems", d.log_items),
             log_items_small_log: p.get_bool("LogItemsSmallLog", d.log_items_small_log),
@@ -889,8 +925,8 @@ mod tests {
     use super::*;
 
     /// The four keys row 14 wired last: the birthday trio and `CorrectPrices`.
-    /// Their shipped values are what makes the gift a Cake and the price floor
-    /// active, so a rename would go unnoticed without this.
+    /// Their shipped values pick the gift and keep the price floor active, so a
+    /// rename would go unnoticed without this.
     #[test]
     fn loads_the_birthday_block_and_correct_prices() {
         let path = concat!(
@@ -898,7 +934,7 @@ mod tests {
             "/../../dist/game/config/General.ini"
         );
         let g = GeneralConfig::from_parser(&PropertiesParser::load(path));
-        assert_eq!(g.alt_birthday_gift, 7541, "AltBirthdayGift");
+        assert_eq!(g.alt_birthday_gift, 72078, "AltBirthdayGift");
         assert_eq!(g.alt_birthday_mail_subject, "Happy Birthday!");
         assert!(
             g.alt_birthday_mail_text.starts_with("Hello Adventurer!!"),
@@ -909,17 +945,16 @@ mod tests {
         assert!(g.correct_prices, "CorrectPrices=True");
     }
 
-    /// `HtmCache = True` is an operator deviation (CUSTOM_DIST_DEVIATIONS.md):
-    /// upstream ships the lazy branch, which reads html from disk on the game
-    /// thread. A re-sync from upstream would silently put the reads back.
+    /// Essence ships `HtmCache = False`: the lazy branch, which reads html
+    /// from disk on first use.
     #[test]
-    fn dist_preloads_the_html_cache() {
+    fn dist_loads_html_lazily() {
         let path = concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../dist/game/config/General.ini"
         );
         let g = GeneralConfig::from_parser(&PropertiesParser::load(path));
-        assert!(g.htm_cache, "HtmCache=True");
+        assert!(!g.htm_cache, "HtmCache=False");
     }
 
     /// The real dist `General.ini` values (the GM block near the top of the
@@ -931,11 +966,11 @@ mod tests {
             "/../../dist/game/config/General.ini"
         );
         let g = GeneralConfig::from_parser(&PropertiesParser::load(path));
-        assert!(g.gm_hero_aura, "GMHeroAura=True");
+        assert!(!g.gm_hero_aura, "GMHeroAura=False");
         assert!(g.gm_startup_builder_hide, "GMStartupBuilderHide=True");
         assert!(g.gm_startup_invulnerable, "GMStartupInvulnerable=True");
         assert!(g.gm_startup_invisible, "GMStartupInvisible=True");
-        assert!(g.gm_startup_silence, "GMStartupSilence=True");
+        assert!(!g.gm_startup_silence, "GMStartupSilence=False");
         assert!(!g.gm_startup_auto_list, "GMStartupAutoList=False");
         assert!(!g.gm_startup_diet_mode, "GMStartupDietMode=False");
         assert!(!g.gm_give_special_skills, "GMGiveSpecialSkills=False");
@@ -946,26 +981,10 @@ mod tests {
         assert_eq!(g.alt_manor_maintenance_min, 6, "AltManorMaintenanceMin=6");
         assert_eq!(g.alt_manor_approve_time, 4, "AltManorApproveTime=4");
         assert_eq!(g.alt_manor_approve_min, 30, "AltManorApproveMin=30");
-        // Lottery (G26.5): disabled on the dist, but the economics keys load.
-        assert!(!g.allow_lottery, "AllowLottery=False on this dist");
-        assert_eq!(g.alt_lottery_prize, 50000, "AltLotteryPrize=50000");
-        assert_eq!(
-            g.alt_lottery_ticket_price, 2000,
-            "AltLotteryTicketPrice=2000"
-        );
-        // Parsed via get_float (f32) → f64, so compare with tolerance.
-        assert!(
-            (g.alt_lottery_5_number_rate - 0.6).abs() < 1e-6,
-            "AltLottery5NumberRate=0.6"
-        );
-        assert_eq!(
-            g.alt_lottery_2and1_number_prize, 200,
-            "AltLottery2and1NumberPrize=200"
-        );
         assert!(!g.allow_race, "AllowRace=False on this dist");
         assert!(
-            g.alt_item_auction_enabled,
-            "AltItemAuctionEnabled=True on this dist"
+            !g.alt_item_auction_enabled,
+            "AltItemAuctionEnabled=False on this dist"
         );
     }
 

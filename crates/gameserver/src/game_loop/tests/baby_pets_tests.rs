@@ -37,6 +37,9 @@ fn baby_pet_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
             food_item_id: 2515,
             hungry_limit: 55,
             load: 54_510,
+            pet_type: 0,
+            index: 0,
+            evolve_level: 0,
             levels: [(
                 55,
                 crate::data::pet_data::PetLevel {
@@ -250,7 +253,7 @@ fn take_buff(world: &mut World, index: usize) {
         world,
         CID,
         &bypass_body(&format!(
-            "npc_{BUFFER_OID}_Quest OlyBuffer giveBuff;{index}"
+            "npc_{BUFFER_OID}_Script OlyBuffer giveBuff;{index}"
         )),
     );
 }
@@ -269,7 +272,8 @@ fn the_olympiad_buffer_grants_its_buffs() {
     assert!(has_buff(&world, 1086), "Haste landed");
 
     take_buff(&mut world, 3); // Might
-    assert!(has_buff(&world, 1068), "and Might");
+    // Might is a `P` skill in Essence: applying it leaves no buff.
+    assert!(!has_buff(&world, 1068), "Might leaves nothing");
 }
 
 /// `npc.getScriptValue() < 5` — five per buffer, and the counter is the
@@ -302,7 +306,7 @@ fn a_forged_buff_index_grants_nothing() {
     handle_request_bypass_to_server(
         &mut world,
         CID,
-        &bypass_body(&format!("npc_{BUFFER_OID}_Quest OlyBuffer giveBuff;xyz")),
+        &bypass_body(&format!("npc_{BUFFER_OID}_Script OlyBuffer giveBuff;xyz")),
     );
 
     assert_eq!(

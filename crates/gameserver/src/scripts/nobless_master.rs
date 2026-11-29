@@ -2,7 +2,7 @@
 //! that grants nobless outright to any character at the configured level,
 //! optionally handing over the Noblesse Tiara with it.
 //!
-//! Gated on `Custom/NoblessMaster.ini`'s `Enabled` (**True** on this dist), and
+//! Gated on `Custom/NoblessMaster.ini`'s `Enabled` (False on this dist), and
 //! **reachable only if spawned**: the npc template (1003000 "Kadmos") ships in
 //! `stats/npcs/custom/`, but no spawn file places it, so an untouched dist can
 //! only meet him through `//spawn 1003000`. Java is in exactly the same
@@ -68,6 +68,25 @@ impl QuestScript for NoblessMaster {
         }
         if level < ctx.world.cfg.custom_npc.nobless_master_level {
             return Some("1003000-2.htm".to_string());
+        }
+        let (fee_id, fee) = (
+            ctx.world.cfg.custom_npc.nobless_master_item_id,
+            ctx.world.cfg.custom_npc.nobless_master_item_count,
+        );
+        if fee > 0 {
+            if ctx.quest_items_count(fee_id) < fee {
+                crate::game_loop::helpers::send_sm_to_player(
+                    ctx.world,
+                    ctx.player,
+                    crate::network::server_packets::sm_ids::YOU_NEED_S2_S1_S,
+                    &[
+                        crate::network::server_packets::SmParam::ItemName(fee_id),
+                        crate::network::server_packets::SmParam::Long(fee),
+                    ],
+                );
+                return Some("1003000-4.htm".to_string());
+            }
+            ctx.take_items(fee_id, fee);
         }
         if ctx.world.cfg.custom_npc.nobless_master_tiara {
             ctx.give_items(NOBLESS_TIARA, 1);

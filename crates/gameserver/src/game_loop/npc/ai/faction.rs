@@ -29,7 +29,7 @@ use crate::world::World;
 /// Java routes the recruit through `EVT_AGGRESSION` (whose `Summon`-aware leg
 /// never applies — a faction recruit is always an `Attackable`) and fires the
 /// `OnAttackableFactionCall` script event; the port seeds hate directly and
-/// dispatches the event's two listeners via [`on_faction_call_script`].
+/// dispatches the event's listener via [`on_faction_call_script`].
 pub(super) fn faction_call(world: &mut World, npc_oid: i32, target_oid: i32) {
     let Some((npc_id, help_range, collision)) = npc_id_of(world, npc_oid).and_then(|id| {
         world
@@ -236,73 +236,36 @@ fn faction_recruits(
 
 /// The port's `OnAttackableFactionCall`. Java fires the script event at each
 /// recruit from exactly its two faction-call sites (`AttackableAI.thinkAttack`
-/// and `Creature.doDie`); on this dist only two scripts listen — Queen Ant
-/// (`addFactionCallId(NURSE)`) and Orfen (`registerMobs`) — so the dispatch is
-/// a direct match on the recruit's npc id rather than a listener registry.
-/// Every listener starts by bailing while the recruit is mid-cast.
-fn on_faction_call_script(world: &mut World, recruit_oid: i32, caller_oid: i32, attacker_oid: i32) {
-    /// Queen Ant's healer minion; heals the hurt caller with Recovery (4020,1).
-    const NURSE: i32 = 29003;
-    /// Orfen's melee minion; 1-in-20 to open with Blow (4067,4) on the attacker.
-    const RAIKEL_LEOS: i32 = 29016;
-    /// Orfen Heal (4516,1) at a half-dead caller: 9-in-10 for Orfen herself,
-    /// 1-in-10 for anyone else (never for a fellow Riba Iren).
-    const ORFEN_HEAL: (i32, i32) = (4516, 1);
-    const QA_HEAL: (i32, i32) = (4020, 1);
-    const BLOW: (i32, i32) = (4067, 4);
-
-    let recruit_id = npc_id_of(world, recruit_oid);
-    let riba = crate::game_loop::orfen::RIBA_IREN;
-    let Some(recruit_id) = recruit_id else { return };
-    if !(recruit_id == NURSE || recruit_id == RAIKEL_LEOS || recruit_id == riba) {
-        return;
-    }
-    if world.objects.has_component::<Casting>(&recruit_oid) {
-        return;
-    }
-    let caller_hp = hp_pair(world, caller_oid);
-    let cast = |world: &mut World, target: i32, (id, lvl): (i32, i32)| {
-        crate::game_loop::npc::cast::cast_skill(world, recruit_oid, target, id, lvl);
-    };
-    match recruit_id {
-        NURSE => {
-            // `caller.getCurrentHp() < caller.getMaxHp()` — any wound at all.
-            if caller_hp.is_some_and(|(cur, max)| cur < max) {
-                cast(world, caller_oid, QA_HEAL);
-            }
-        }
-        RAIKEL_LEOS => {
-            if world.roll(20) == 0 {
-                cast(world, attacker_oid, BLOW);
-            }
-        }
-        id if id == riba => {
-            let caller_id = npc_id_of(world, caller_oid);
-            let chance = if caller_id == Some(crate::game_loop::orfen::ORFEN) {
-                9
-            } else {
-                1
-            };
-            if caller_id != Some(riba)
-                && caller_hp.is_some_and(|(cur, max)| cur < max / 2.0)
-                && world.roll(10) < chance
-            {
-                cast(world, caller_oid, ORFEN_HEAL);
-            }
-        }
-        _ => {}
-    }
-}
-
-/// Test hook.
-#[cfg(test)]
-pub(crate) fn on_faction_call_script_for_test(
+/// and `Creature.doDie`); on this dist only Queen Ant listens
+/// (`addFactionCallId(NURSE)`), so the dispatch is a direct match on the
+/// recruit's npc id rather than a listener registry.
+fn on_faction_call_script(
     world: &mut World,
     recruit_oid: i32,
     caller_oid: i32,
-    attacker_oid: i32,
+    _attacker_oid: i32,
 ) {
-    on_faction_call_script(world, recruit_oid, caller_oid, attacker_oid);
+    /// Queen Ant's healer minion; heals the hurt caller with Recovery (4020,1).
+    const NURSE: i32 = 29003;
+    const QA_HEAL: (i32, i32) = (4020, 1);
+
+    if npc_id_of(world, recruit_oid) != Some(NURSE) {
+        return;
+    }
+    // `!npc.isCastingNow() && intention != CAST`.
+    if world.objects.has_component::<Casting>(&recruit_oid) {
+        return;
+    }
+    // `caller.getCurrentHp() < caller.getMaxHp()` — any wound at all.
+    if hp_pair(world, caller_oid).is_some_and(|(cur, max)| cur < max) {
+        crate::game_loop::npc::cast::cast_skill(
+            world,
+            recruit_oid,
+            caller_oid,
+            QA_HEAL.0,
+            QA_HEAL.1,
+        );
+    }
 }
 
 /// A faction-mate answering a call: seed hate on the target and switch it into

@@ -55,6 +55,13 @@ pub enum SmParam {
     PlayerName(String),
     /// `TYPE_SYSTEM_STRING` (13) — an id into `SysString*.dat`.
     SysString(i32),
+    /// `TYPE_INSTANCE_NAME` (10) — an `InstanceNames.xml` template id.
+    InstanceName(i32),
+    /// `TYPE_BYTE` (20) — `addByte`, one byte on the wire.
+    Byte(i32),
+    /// `TYPE_ELEMENT_NAME` (9) — `addAttribute`, an attribute's client id
+    /// as one byte.
+    ElementName(i32),
     /// `TYPE_POPUP_ID` (16) — the floating damage number over a head.
     Popup {
         target: i32,
@@ -295,9 +302,8 @@ mod tests {
     /// `Formulas.calcMagicDam` does. Both slots are plain names.
     #[test]
     fn the_damage_decreased_message_takes_target_then_attacker() {
-        let sm = generated::DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC::new(
-            "Target", "Attacker",
-        );
+        let sm =
+            generated::C1_HAS_RESISTED_C2_S_MAGIC_DAMAGE_IS_DECREASED::new("Target", "Attacker");
         assert_eq!(sm.id, 2280);
         assert_eq!(
             sm.params,

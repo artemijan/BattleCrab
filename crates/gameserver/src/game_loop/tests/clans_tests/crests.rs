@@ -14,8 +14,9 @@ fn set_pledge_crest_body(data: &[u8]) -> Vec<u8> {
     w.into_bytes()
 }
 
-fn pledge_crest_query_body(crest_id: i32) -> Vec<u8> {
+fn pledge_crest_query_body(clan_id: i32, crest_id: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();
+    w.write_i32(clan_id);
     w.write_i32(crest_id);
     w.into_bytes()
 }
@@ -31,9 +32,9 @@ fn small_pledge_crest_set_query_delete() {
     install_clan(&mut world, 5000, &[3001, 3003]);
     drain_db(&mut db_rx);
 
-    // Oversized payload (readImpl itself bails on this dist's 256-byte cap).
+    // Oversized payload (readImpl itself bails on Essence's 384-byte cap).
     let mut w = PacketWriter::new();
-    w.write_i32(300);
+    w.write_i32(385);
     clans::handle_request_set_pledge_crest(&mut world, 1, &w.into_bytes());
     assert!(
         world.crests.is_empty(),
@@ -83,13 +84,13 @@ fn small_pledge_crest_set_query_delete() {
     );
 
     // Query answers with the stored bitmap.
-    clans::handle_request_pledge_crest(&world, 1, &pledge_crest_query_body(crest_id));
+    clans::handle_request_pledge_crest(&world, 1, &pledge_crest_query_body(5000, crest_id));
     let pkts = drain(&mut a_rx);
     let pkt = pkts
         .iter()
         .find(|p| p[0] == server_packets::opcodes::PLEDGE_CREST)
         .expect("PledgeCrest sent");
-    assert_eq!(&pkt[13..13 + img.len()], img.as_slice());
+    assert_eq!(&pkt[17..17 + img.len()], img.as_slice());
 
     // Delete.
     clans::handle_request_set_pledge_crest(&mut world, 1, &set_pledge_crest_body(&[]));
@@ -239,7 +240,7 @@ fn ally_crest_set_and_sync_on_membership_change() {
     let mut c_rx = ingame_player(&mut world, 3, 3005, 0, 0, 0);
     install_clan(&mut world, 5002, &[3005]);
     world.clans.get_mut(&5002).unwrap().level = 5;
-    clans::handle_request_join_ally(&mut world, 1, &oid_body(3005));
+    clans::handle_request_join_ally(&mut world, 1, &name_body("Clan5002"));
     drain(&mut c_rx);
     clans::handle_request_answer_join_ally(&mut world, 3, &answer_body(1));
     assert_eq!(world.clans[&5002].ally_crest_id, crest_id);
@@ -288,5 +289,41 @@ fn the_large_clan_crest_is_mirrored_onto_online_members() {
             .clan_crest_large_id,
         0x4243_4445,
         "the member now carries the large crest"
+    );
+}
+
+/// `RequestSetPledgeCrestPreset`/`RequestGetPledgeCrestPreset`: a level-3
+/// clan's leader sets or clears a preset emblem; the get echoes its ids.
+#[test]
+fn pledge_crest_presets_set_clear_and_echo() {
+    let (mut world, _db_rx, _link_rx) = quest_test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let _b_rx = ingame_player(&mut world, 2, 3003, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001, 3003]);
+    let body = |kind: i32, emblem: i32| pledge_crest_query_body(kind, emblem);
+
+    clans::handle_set_pledge_crest_preset(&mut world, 1, &body(1, 7));
+    assert_eq!(world.clans[&5000].crest_id, 0, "below level 3");
+    world.clans.get_mut(&5000).unwrap().level = 3;
+    clans::handle_set_pledge_crest_preset(&mut world, 2, &body(1, 7));
+    assert_eq!(world.clans[&5000].crest_id, 0, "only the leader");
+    clans::handle_set_pledge_crest_preset(&mut world, 1, &body(1, 7));
+    assert_eq!(world.clans[&5000].crest_id, 7);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Player>(&3003)
+            .unwrap()
+            .clan_crest_id,
+        7
+    );
+    clans::handle_set_pledge_crest_preset(&mut world, 1, &body(0, 0));
+    assert_eq!(world.clans[&5000].crest_id, 0);
+
+    drain(&mut a_rx);
+    clans::handle_get_pledge_crest_preset(&world, 1, &body(5000, 9));
+    assert_eq!(
+        drain(&mut a_rx),
+        vec![server_packets::get_pledge_crest_preset(5000, 9)]
     );
 }

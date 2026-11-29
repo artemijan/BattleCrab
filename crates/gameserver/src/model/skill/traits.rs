@@ -50,6 +50,12 @@ pub enum TraitType {
     Changebody,
     Zone,
     Psychic,
+    Anomaly,
+    Suppression,
+    Imprison,
+    Fear,
+    Silence,
+    Infection,
     /// Group 2 — the creature-category weaknesses (attacker-gated).
     Weakness(WeaknessTrait),
     /// Group 1 — the weapon types (and `ETC`). Distinct values so a bearer's
@@ -104,6 +110,8 @@ pub enum WeaponTrait {
     DualDagger,
     DualBlunt,
     TwoHandCrossbow,
+    /// Essence's `PISTOLS` (a group-1 weapon trait).
+    Pistols,
 }
 
 impl TraitType {
@@ -155,6 +163,7 @@ impl TraitType {
             W::AncientSword => Self::Weapon(P::AncientSword),
             W::DualDagger => Self::Weapon(P::DualDagger),
             W::TwoHandCrossbow => Self::Weapon(P::TwoHandCrossbow),
+            W::Pistols => Self::Weapon(P::Pistols),
             // Java maps `WeaponType.NONE`/`FISHINGROD` to `TraitType.NONE`,
             // but a *creature* never reaches this with NONE: `getAttackType()`
             // falls back to `_template.getBaseAttackType()`, which is **FIST**
@@ -216,6 +225,12 @@ impl TraitType {
             "CHANGEBODY" => Self::Changebody,
             "ZONE" => Self::Zone,
             "PSYCHIC" => Self::Psychic,
+            "ANOMALY" => Self::Anomaly,
+            "SUPPRESSION" => Self::Suppression,
+            "IMPRISON" => Self::Imprison,
+            "FEAR" => Self::Fear,
+            "SILENCE" => Self::Silence,
+            "INFECTION" => Self::Infection,
             "BUG_WEAKNESS" => Self::Weakness(W::Bug),
             "ANIMAL_WEAKNESS" => Self::Weakness(W::Animal),
             "PLANT_WEAKNESS" => Self::Weakness(W::Plant),
@@ -249,6 +264,7 @@ impl TraitType {
             "DUALDAGGER" => Self::Weapon(P::DualDagger),
             "DUALBLUNT" => Self::Weapon(P::DualBlunt),
             "TWOHANDCROSSBOW" => Self::Weapon(P::TwoHandCrossbow),
+            "PISTOLS" => Self::Weapon(P::Pistols),
             _ => Self::Other,
         }
     }

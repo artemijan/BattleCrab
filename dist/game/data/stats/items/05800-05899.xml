@@ -1,7 +1,8 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/items.xsd">
-	<item id="5800" name="Nephilim Lord" type="Weapon">
-		<set name="icon" val="icon.weapon_monster_i00" />
+	<item id="5800" name="Nephilim Lord" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
@@ -11,23 +12,23 @@
 		<set name="material" val="ORIHARUKON" />
 		<set name="weight" val="1380" />
 		<set name="price" val="1226000" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="ONE_HAND_SWORD" />
 		<set name="isAppearanceable" val="true" />
 		<set name="for_npc" val="true" />
 		<stats>
 			<stat type="pAtk">156</stat>
 			<stat type="mAtk">83</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">379</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
-	<item id="5801" name="For NPC (Dusk)" type="Weapon">
-		<set name="icon" val="icon.weapon_monster_i00" />
+	<item id="5801" name="Dusk" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
@@ -37,23 +38,23 @@
 		<set name="material" val="ORIHARUKON" />
 		<set name="weight" val="1380" />
 		<set name="price" val="1226000" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="ONE_HAND_SWORD" />
 		<set name="isAppearanceable" val="true" />
 		<set name="for_npc" val="true" />
 		<stats>
 			<stat type="pAtk">156</stat>
 			<stat type="mAtk">83</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">379</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
-	<item id="5802" name="For NPC (Dawn)" type="Weapon">
-		<set name="icon" val="icon.weapon_monster_i00" />
+	<item id="5802" name="Dawn" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BOW" />
 		<set name="bodypart" val="lrhand" />
@@ -63,216 +64,183 @@
 		<set name="material" val="ORIHARUKON" />
 		<set name="weight" val="1380" />
 		<set name="price" val="1226000" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="soulshots" val="2" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="ONE_HAND_SWORD" />
 		<set name="isAppearanceable" val="true" />
 		<set name="for_npc" val="true" />
 		<stats>
 			<stat type="pAtk">156</stat>
 			<stat type="mAtk">83</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">379</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
-	<item id="5803" name="Lucky Charm (D-grade)" type="EtcItem">
-		<!-- Bestows blessing on its owner such that when the owner dies during a boss/raid war, his/her abilities will not be diminished. This item can only be used on self, by characters level 20 - 39. -->
-		<set name="icon" val="icon.etc_charm_of_luck_i00" />
+	<item id="5803" name="D-grade Lucky Charm" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. No death penalty when killed by a Boss monster. Required level: 20-39. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="SKILL_REDUCE" />
 		<set name="etcitem_type" val="SCROLL" />
 		<set name="material" val="PAPER" />
 		<set name="weight" val="10" />
-		<set name="price" val="9600" />
+		<set name="price" val="330" />
 		<set name="reuse_delay" val="10000" />
 		<set name="is_stackable" val="true" />
 		<set name="is_oly_restricted" val="true" />
 		<set name="handler" val="ItemSkills" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
-		<cond addName="1" msgId="113">
+		<conditions addName="1" msgId="113">
 			<player flyMounted="false" />
-		</cond>
+		</conditions>
 		<skills>
 			<skill id="2168" level="2" /> <!-- Lucky Charm -->
 		</skills>
 	</item>
-	<item id="5804" name="Lucky Charm (C-grade)" type="EtcItem">
-		<!-- Bestows blessing on its owner such that when the owner dies during a boss/raid war, his/her abilities will not be diminished. This item can only be used on self by characters level 40 - 51. -->
-		<set name="icon" val="icon.etc_charm_of_luck_i00" />
+	<item id="5804" name="C-grade Lucky Charm" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. No death penalty when killed by a Boss monster. Required level: 40-51. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="SKILL_REDUCE" />
 		<set name="etcitem_type" val="SCROLL" />
 		<set name="material" val="PAPER" />
 		<set name="weight" val="10" />
-		<set name="price" val="28000" />
+		<set name="price" val="660" />
 		<set name="reuse_delay" val="10000" />
 		<set name="is_stackable" val="true" />
 		<set name="is_oly_restricted" val="true" />
 		<set name="handler" val="ItemSkills" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
-		<cond addName="1" msgId="113">
+		<conditions addName="1" msgId="113">
 			<player flyMounted="false" />
-		</cond>
+		</conditions>
 		<skills>
 			<skill id="2168" level="3" /> <!-- Lucky Charm -->
 		</skills>
 	</item>
-	<item id="5805" name="Lucky Charm (B-grade)" type="EtcItem">
-		<!-- Bestows blessing on its owner such that when the owner dies during a boss/raid war, his/her abilities will not be diminished. This item can only be used on self by characters level 52 - 60. -->
-		<set name="icon" val="icon.etc_charm_of_luck_i00" />
+	<item id="5805" name="B-grade Lucky Charm" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. No death penalty when killed by a Boss monster. Required level: 52-60. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="SKILL_REDUCE" />
 		<set name="etcitem_type" val="SCROLL" />
 		<set name="material" val="PAPER" />
 		<set name="weight" val="10" />
-		<set name="price" val="56000" />
+		<set name="price" val="1300" />
 		<set name="reuse_delay" val="10000" />
 		<set name="is_stackable" val="true" />
 		<set name="is_oly_restricted" val="true" />
 		<set name="handler" val="ItemSkills" />
 		<set name="commissionItemType" val="OTHER_ITEM" />
-		<cond addName="1" msgId="113">
+		<conditions addName="1" msgId="113">
 			<player flyMounted="false" />
-		</cond>
+		</conditions>
 		<skills>
 			<skill id="2168" level="4" /> <!-- Lucky Charm -->
 		</skills>
 	</item>
-	<item id="5806" name="Lucky Charm (A-grade)" type="EtcItem">
-		<!-- Bestows blessing on its owner such that when the owner dies during a boss/raid war, his/her abilities will not be diminished. This item can only be used on self by characters level 61 - 75. -->
-		<set name="icon" val="icon.etc_charm_of_luck_i00" />
-		<set name="default_action" val="SKILL_REDUCE" />
-		<set name="etcitem_type" val="SCROLL" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="10" />
-		<set name="price" val="96000" />
-		<set name="reuse_delay" val="10000" />
-		<set name="is_stackable" val="true" />
-		<set name="is_oly_restricted" val="true" />
-		<set name="handler" val="ItemSkills" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<cond addName="1" msgId="113">
-			<player flyMounted="false" />
-		</cond>
-		<skills>
-			<skill id="2168" level="5" /> <!-- Lucky Charm -->
-		</skills>
-	</item>
-	<item id="5807" name="Lucky Charm (S-grade)" type="EtcItem">
-		<!-- Bestows blessing on its owner such that when the owner dies during a boss/raid war, his/her abilities will not be diminished. This item can only be used on self by a character whose level is 76 or higher. -->
-		<set name="icon" val="icon.etc_charm_of_luck_i00" />
-		<set name="default_action" val="SKILL_REDUCE" />
-		<set name="etcitem_type" val="SCROLL" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="10" />
-		<set name="price" val="160000" />
-		<set name="reuse_delay" val="10000" />
-		<set name="is_stackable" val="true" />
-		<set name="is_oly_restricted" val="true" />
-		<set name="handler" val="ItemSkills" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<cond addName="1" msgId="113">
-			<player flyMounted="false" />
-		</cond>
-		<skills>
-			<skill id="2168" level="6" /> <!-- Lucky Charm -->
-		</skills>
-	</item>
 	<item id="5808" name="Party Mask" type="Armor">
-		<!-- Fashion item used to display a unique appearance. Used as ingredient for quest: One Who Faces the Limit. -->
+		<!-- A stylish item that emphasizes your individuality. <font color=eeaa22>Equipped in the left head accessory slot.</font> -->
 		<set name="icon" val="icon.etc_party_mask_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="hair" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="WOOD" />
 		<set name="weight" val="10" />
-		<set name="price" val="50000" />
+		<set name="price" val="1300" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="HAIR_ACCESSORY" />
+		<skills>
+			<skill id="39312" level="1" /> <!-- Not used - Head Accessory: Enchant Effect -->
+			<skill id="50564" level="2" type="ON_ENCHANT" type_value="1" /> <!-- Head Accessory: Enchant Effect +1 -->
+			<skill id="50564" level="3" type="ON_ENCHANT" type_value="2" /> <!-- Head Accessory: Enchant Effect +2 -->
+			<skill id="50564" level="4" type="ON_ENCHANT" type_value="3" /> <!-- Head Accessory: Enchant Effect +3 -->
+			<skill id="50564" level="5" type="ON_ENCHANT" type_value="4" /> <!-- Head Accessory: Enchant Effect +4 -->
+			<skill id="50564" level="6" type="ON_ENCHANT" type_value="5" /> <!-- Head Accessory: Enchant Effect +5 -->
+			<skill id="50564" level="7" type="ON_ENCHANT" type_value="6" /> <!-- Head Accessory: Enchant Effect +6 -->
+			<skill id="50564" level="8" type="ON_ENCHANT" type_value="7" /> <!-- Head Accessory: Enchant Effect +7 -->
+			<skill id="50564" level="9" type="ON_ENCHANT" type_value="8" /> <!-- Head Accessory: Enchant Effect +8 -->
+			<skill id="50564" level="10" type="ON_ENCHANT" type_value="9" /> <!-- Head Accessory: Enchant Effect +9 -->
+			<skill id="50564" level="11" type="ON_ENCHANT" type_value="10" /> <!-- Head Accessory: Enchant Effect +10 -->
+		</skills>
 	</item>
-	<item id="5809" name="Spellbook: Aqua Splash" type="EtcItem">
-		<!-- Spellbook needed to learn Aqua Splash. Used by Spellsingers. Required level: 58 -->
-		<set name="icon" val="icon.etc_spell_books_element_i00" />
+	<item id="5809" name="Spellbook: Aqua Splash" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Aqua Splash skill. Used by Spellsingers. Required level: 58. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
 		<set name="price" val="6750" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="is_stackable" val="true" />
 	</item>
-	<item id="5810" name="Spellbook: Rain of Fire" type="EtcItem">
-		<!-- Spellbook needed to learn Rain of Fire. Used by Sorcerers and Spellsingers. Required level: 58 -->
-		<set name="icon" val="icon.etc_spell_books_element_i00" />
+	<item id="5810" name="Spellbook: Rain of Fire" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Rain of Fire skill. Used by Sorcerers and Spellsingers. Required level: 58. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
 		<set name="price" val="6750" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="is_stackable" val="true" />
 	</item>
-	<item id="5811" name="Spellbook: Mass Slow" type="EtcItem">
-		<!-- Spellbook needed to learn Mass Slow. Used by Necromancers. Required level: 62 -->
-		<set name="icon" val="icon.etc_spell_books_black_i00" />
+	<item id="5811" name="Spellbook: Mass Slow" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Mass Slow skill. <Class>. Necromancer. <Skill effect>. Decreases Speed of nearby enemies. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
-		<set name="price" val="7700" />
+		<set name="price" val="200000" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="is_stackable" val="true" />
+		<set name="is_sellable" val="false" />
 	</item>
-	<item id="5812" name="Spellbook: Servitor Empowerment" type="EtcItem">
-		<!-- Spellbook needed to learn Servitor Empowerment. Used by Warlocks, Elemental Summoners and Phantom Summoners. Required level: 52 -->
-		<set name="icon" val="icon.etc_spell_books_summon_i00" />
+	<item id="5812" name="Spellbook: Servitor Empowerment" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Servitor Ultimate Defense skill. Used by Warlocks, Elemental Summoners and Phantom Summoners. Required level: 52. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
 		<set name="price" val="5400" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="is_stackable" val="true" />
 	</item>
-	<item id="5813" name="Spellbook: Servitor Cure" type="EtcItem">
-		<!-- Spellbook needed to learn Servitor Cure. Used by Warlocks, Elemental Summoners and Phantom Summoners. Required level: 40 -->
-		<set name="icon" val="icon.etc_spell_books_summon_i00" />
+	<item id="5813" name="Spellbook: Servitor Cure" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Servitor Cure skill. Used by Warlocks, Elemental Summoners and Phantom Summoners. Required level: 40. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
 		<set name="price" val="3200" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="is_stackable" val="true" />
 	</item>
-	<item id="5814" name="Spellbook: Servitor Blessing" type="EtcItem">
-		<!-- Spellbook needed to learn Servitor Blessing. Used by Warlocks, Elemental Summoners and Phantom Summoners. Required level: 62 -->
-		<set name="icon" val="icon.etc_spell_books_summon_i00" />
+	<item id="5814" name="Spellbook: Servitor Blessing" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Servitor Blessing skill. Used by Warlocks, Elemental Summoners and Phantom Summoners. Required level: 62. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
 		<set name="price" val="7700" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="is_stackable" val="true" />
 	</item>
-	<item id="5815" name="Spellbook: Wild Magic" type="EtcItem">
-		<!-- Spellbook needed to learn Wild. Used by Elven Elders and Shillien Elders. Required level: 62 -->
-		<set name="icon" val="icon.etc_spell_books_assistance_i00" />
+	<item id="5815" name="Spellbook: Wild Magic" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Wild Magic skill. <Classes>. All classes after the 1st class change, except Orcs. <Skill effect>. Increases M. Skill Critical Rate. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
-		<set name="price" val="7700" />
+		<set name="price" val="200000" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="is_stackable" val="true" />
+		<set name="is_sellable" val="false" />
 	</item>
-	<item id="5816" name="Spellbook: Advanced Block" type="EtcItem">
-		<!-- Spellbook needed to learn Advanced Block. Used by Elven Elders. Required level: 58 -->
-		<set name="icon" val="icon.etc_spell_books_assistance_i00" />
+	<item id="5816" name="Spellbook: Advanced Block" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Advanced Block skill. <Classes>. Prophet, Elven Elder. <Skill effect>. Increases Shield Defense. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
-		<set name="price" val="6750" />
+		<set name="price" val="50000" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="is_stackable" val="true" />
+		<set name="is_sellable" val="false" />
 	</item>
 	<item id="5817" name="Chrono Campana" type="Weapon">
-		<!-- Chronicle III Souvenir!!! -->
+		<!-- Chronicle III Souvenir! -->
 		<set name="icon" val="icon.weapon_chrono_campana_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="POLE" />
@@ -283,420 +251,22 @@
 		<set name="is_dropable" val="false" />
 		<set name="commissionItemType" val="SPEAR" />
 		<set name="isAppearanceable" val="true" />
-		<skills>
-			<skill id="3599" level="1" /> <!-- Polearm Multi-attack -->
-		</skills>
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<stats>
 			<stat type="pAtk">1</stat>
 			<stat type="mAtk">1</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="critRate">8</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">80</stat>
 		</stats>
+		<skills>
+			<skill id="3599" level="1" /> <!-- Polearm Multiattack -->
+		</skills>
 	</item>
-	<item id="5818" name="Alternative Dark Coda" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_coda_i08" />
-		<set name="etcitem_type" val="CROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="2" />
-		<set name="price" val="50" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5819" name="Alternative Red Coda" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_coda_i03" />
-		<set name="etcitem_type" val="CROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="2" />
-		<set name="price" val="50" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5820" name="Alternative Chilly Coda" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_coda_i00" />
-		<set name="etcitem_type" val="CROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="2" />
-		<set name="price" val="50" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5821" name="Alternative Blue Coda" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_coda_i02" />
-		<set name="etcitem_type" val="CROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="2" />
-		<set name="price" val="100" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5822" name="Alternative Golden Coda" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_coda_i04" />
-		<set name="etcitem_type" val="CROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="2" />
-		<set name="price" val="200" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5823" name="Alternative Lute Coda" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_coda_i06" />
-		<set name="etcitem_type" val="CROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="2" />
-		<set name="price" val="300" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5824" name="Alternative Desert Coda" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_coda_i05" />
-		<set name="etcitem_type" val="CROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="2" />
-		<set name="price" val="200" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5825" name="Alternative Red Cobol" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_cobol_i03" />
-		<set name="etcitem_type" val="CROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="2" />
-		<set name="price" val="200" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5826" name="Alternative Chilly Cobol" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_cobol_i00" />
-		<set name="etcitem_type" val="CROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="2" />
-		<set name="price" val="250" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5827" name="Alternative Blue Cobol" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_cobol_i02" />
-		<set name="etcitem_type" val="CROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="2" />
-		<set name="price" val="500" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5828" name="Alternative Thorn Cobol" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_cobol_i07" />
-		<set name="etcitem_type" val="CROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="2" />
-		<set name="price" val="500" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5829" name="Alternative Golden Cobol" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_cobol_i04" />
-		<set name="etcitem_type" val="CROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="2" />
-		<set name="price" val="500" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5830" name="Alternative Great Cobol" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_cobol_i09" />
-		<set name="etcitem_type" val="CROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="2" />
-		<set name="price" val="500" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5831" name="Alternative Red Codran" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_codran_i03" />
-		<set name="etcitem_type" val="CROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="2" />
-		<set name="price" val="400" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5832" name="Alternative Sea Codran" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_codran_i06" />
-		<set name="etcitem_type" val="CROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="2" />
-		<set name="price" val="500" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5833" name="Alternative Chilly Codran" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_codran_i00" />
-		<set name="etcitem_type" val="CROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="2" />
-		<set name="price" val="400" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5834" name="Alternative Blue Codran" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_codran_i02" />
-		<set name="etcitem_type" val="CROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="2" />
-		<set name="price" val="500" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5835" name="Alternative Twin Codran" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_codran_i07" />
-		<set name="etcitem_type" val="CROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="2" />
-		<set name="price" val="500" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5836" name="Alternative Great Codran" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_codran_i09" />
-		<set name="etcitem_type" val="CROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="2" />
-		<set name="price" val="750" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5837" name="Alternative Desert Codran" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_codran_i05" />
-		<set name="etcitem_type" val="CROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="2" />
-		<set name="price" val="1000" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5838" name="Mature Alternative Dark Coda" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_coda_i08" />
-		<set name="etcitem_type" val="MATURECROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="1" />
-		<set name="price" val="50" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5839" name="Mature Alternative Red Coda" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_coda_i03" />
-		<set name="etcitem_type" val="MATURECROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="1" />
-		<set name="price" val="50" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5840" name="Mature Alternative Chilly Coda" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_coda_i00" />
-		<set name="etcitem_type" val="MATURECROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="1" />
-		<set name="price" val="50" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5841" name="Mature Alternative Blue Coda" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_coda_i02" />
-		<set name="etcitem_type" val="MATURECROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="1" />
-		<set name="price" val="100" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5842" name="Mature Alternative Golden Coda" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_coda_i04" />
-		<set name="etcitem_type" val="MATURECROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="1" />
-		<set name="price" val="200" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5843" name="Mature Alternative Lute Coda" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_coda_i06" />
-		<set name="etcitem_type" val="MATURECROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="1" />
-		<set name="price" val="300" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5844" name="Mature Alternative Desert Coda" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_coda_i05" />
-		<set name="etcitem_type" val="MATURECROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="1" />
-		<set name="price" val="200" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5845" name="Mature Alternative Red Cobol" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_cobol_i03" />
-		<set name="etcitem_type" val="MATURECROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="1" />
-		<set name="price" val="200" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5846" name="Mature Alternative Chilly Cobol" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_cobol_i00" />
-		<set name="etcitem_type" val="MATURECROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="1" />
-		<set name="price" val="250" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5847" name="Mature Alternative Blue Cobol" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_cobol_i02" />
-		<set name="etcitem_type" val="MATURECROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="1" />
-		<set name="price" val="500" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5848" name="Mature Alternative Thorn Cobol" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_cobol_i07" />
-		<set name="etcitem_type" val="MATURECROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="1" />
-		<set name="price" val="500" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5849" name="Mature Alternative Golden Cobol" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_cobol_i04" />
-		<set name="etcitem_type" val="MATURECROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="1" />
-		<set name="price" val="500" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5850" name="Mature Alternative Great Cobol" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_cobol_i09" />
-		<set name="etcitem_type" val="MATURECROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="1" />
-		<set name="price" val="500" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5851" name="Mature Alternative Red Codran" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_codran_i03" />
-		<set name="etcitem_type" val="MATURECROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="1" />
-		<set name="price" val="400" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5852" name="Mature Alternative Sea Codran" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_codran_i06" />
-		<set name="etcitem_type" val="MATURECROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="1" />
-		<set name="price" val="500" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5853" name="Mature Alternative Chilly Codran" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_codran_i00" />
-		<set name="etcitem_type" val="MATURECROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="1" />
-		<set name="price" val="400" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5854" name="Mature Alternative Blue Codran" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_codran_i02" />
-		<set name="etcitem_type" val="MATURECROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="1" />
-		<set name="price" val="500" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5855" name="Mature Alternative Twin Codran" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_codran_i07" />
-		<set name="etcitem_type" val="MATURECROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="1" />
-		<set name="price" val="500" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5856" name="Mature Alternative Great Codran" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_codran_i09" />
-		<set name="etcitem_type" val="MATURECROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="1" />
-		<set name="price" val="750" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5857" name="Mature Alternative Desert Codran" type="EtcItem">
-		<!-- Cannot be transferred between servers. -->
-		<set name="icon" val="icon.etc_codran_i05" />
-		<set name="etcitem_type" val="MATURECROP" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="1" />
-		<set name="price" val="1000" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5858" name="Blessed Scroll of Escape: Clan Hall" type="EtcItem">
+	<item id="5858" name="Improved Scroll of Escape: Clan Hall" type="EtcItem">
 		<!-- Magical scroll that transports you to your clan hall. If you don't belong to a clan that possesses a clan hall, this scroll will have no effect. -->
 		<set name="icon" val="icon.etc_scroll_of_return_agit_i01" />
 		<set name="default_action" val="SKILL_REDUCE" />
@@ -708,15 +278,15 @@
 		<set name="is_oly_restricted" val="true" />
 		<set name="handler" val="ItemSkills" />
 		<set name="commissionItemType" val="SCROLL_OTHER" />
-		<cond addName="1" msgId="113">
+		<conditions addName="1" msgId="113">
 			<player flyMounted="false" />
-		</cond>
+		</conditions>
 		<skills>
-			<skill id="2177" level="1" /> <!-- Blessed Scroll of Escape: Clan Hall -->
+			<skill id="2177" level="1" /> <!-- Improved Scroll of Escape: Clan Hall -->
 		</skills>
 	</item>
-	<item id="5859" name="Blessed Scroll of Escape: Castle" type="EtcItem">
-		<!-- Magical scroll that transports you to your castle. If you don't belong to a clan that controls a castle, this scroll will have no effect. -->
+	<item id="5859" name="Improved Scroll of Escape: Castle" type="EtcItem">
+		<!-- A magic scroll for teleporting to a castle. If your clan don't own a fortress, it will have no effect. -->
 		<set name="icon" val="icon.etc_scroll_of_return_castle_i01" />
 		<set name="default_action" val="SKILL_REDUCE" />
 		<set name="etcitem_type" val="SCROLL" />
@@ -727,11 +297,11 @@
 		<set name="is_oly_restricted" val="true" />
 		<set name="handler" val="ItemSkills" />
 		<set name="commissionItemType" val="SCROLL_OTHER" />
-		<cond addName="1" msgId="113">
+		<conditions addName="1" msgId="113">
 			<player flyMounted="false" />
-		</cond>
+		</conditions>
 		<skills>
-			<skill id="2178" level="1" /> <!-- Blessed Scroll of Escape: Castle -->
+			<skill id="2178" level="1" /> <!-- Improved Scroll of Escape: Castle -->
 		</skills>
 	</item>
 	<item id="5860" name="Lienrik Egg" type="EtcItem">
@@ -771,7 +341,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="5863" name="Alligator Tooth" type="EtcItem">
-		<!-- Sharp canine tooth of the Alligator. Bring this to the warehouse keeper of Heine. -->
+		<!-- Sharp tooth of the Alligator. Take it to Morita on the shore of Alligator Island. -->
 		<set name="icon" val="icon.etc_fang_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="CRYSTAL" />
@@ -794,8 +364,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="5865" name="Carnivore Spores" type="EtcItem">
-		<!-- Tissue sample collected from a spore zombie from the Sea of Spores. It is used as research material by Magister Gauen of the Ivory Tower. -->
+	<item id="5865" name="Zoogenous Spores" type="EtcItem">
+		<!-- Spore sample collected from a Spore Zombie from the Sea of Spores. It is used as research material by Magister Gauen of the Ivory Tower. -->
 		<set name="icon" val="icon.etc_pouch_gray_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="CRYSTAL" />
@@ -806,7 +376,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="5866" name="Herbivorous Spores" type="EtcItem">
+	<item id="5866" name="Phytogenic Spores" type="EtcItem">
 		<!-- Spore sample collected from a rotting tree from the Sea of Spores. It is used as research material by Magister Gauen of the Ivory Tower. -->
 		<set name="icon" val="icon.etc_pouch_yellow_i00" />
 		<set name="immediate_effect" val="true" />
@@ -831,7 +401,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="5868" name="Snake Scale" type="EtcItem">
-		<!-- Snake scale from the bodies of Palibati and Trives. Take it to Grand Master Oltran of Town of Aden. -->
+		<!-- Snake scale from the bodies of Palibati and Trives. Take it to Priest Ruvard in Aden. -->
 		<set name="icon" val="icon.etc_scale_of_medusa_blue_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="CRYSTAL" />
@@ -878,8 +448,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="5872" name="Supply Items" type="EtcItem">
-		<!-- Supply items for Taik Orcs. Take it to Guard Coleman and he will give you a reward. -->
+	<item id="5872" name="Consumable" type="EtcItem">
+		<!-- Supply items of Taik Orcs. Take them to Priest Ruvard and he will reward you. -->
 		<set name="icon" val="icon.etc_squares_wood_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="CRYSTAL" />
@@ -890,7 +460,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="5873" name="Pirate's Treasure Chest" type="EtcItem">
+	<item id="5873" name="Treasure Chest" type="EtcItem">
 		<!-- Treasure chest that was obtained by slaying Zaken's followers. Take it to Warehouse Keeper Randolf of Town of Giran. -->
 		<set name="icon" val="icon.etc_jewel_box_i00" />
 		<set name="immediate_effect" val="true" />
@@ -903,7 +473,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="5874" name="Sairon's Silver Hair" type="EtcItem">
-		<!-- Sairon's hair. Take it to Magister Dieter of Town of Giran. -->
+		<!-- Sairon's hair. Take it to Magister Dieter in Giran. -->
 		<set name="icon" val="icon.etc_pouch_gray_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="CRYSTAL" />
@@ -998,7 +568,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="5882" name="Flare Shard" type="EtcItem">
+	<item id="5882" name="Fire Crystal" type="EtcItem">
 		<!-- Flare shard obtained from the Forgotten Temple. Take it to Magister Nell of Gludin Village. -->
 		<set name="icon" val="icon.etc_echo_crystal_i00" />
 		<set name="immediate_effect" val="true" />
@@ -1010,7 +580,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="5883" name="Freezing Shard" type="EtcItem">
+	<item id="5883" name="Ice Shard" type="EtcItem">
 		<!-- Water Crystal obtained from the Forgotten Temple. Take it to Magister Nell of Gludin Village. -->
 		<set name="icon" val="icon.etc_echo_crystal_i01" />
 		<set name="immediate_effect" val="true" />
@@ -1023,7 +593,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="5884" name="Cave Beast Tooth" type="EtcItem">
-		<!-- Ingredient used by Orc Shamans during a ritual. Take it to Priest Manakia. -->
+		<!-- An ingredient used by Orc Shamans in their rituals. Take it to Seer Vanutu. -->
 		<set name="icon" val="icon.etc_fang_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="CRYSTAL" />
@@ -1035,7 +605,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="5885" name="Death Wave Light" type="EtcItem">
-		<!-- Ingredient used by Orc Shamans during their ritual. Take it to Priest Manakia. -->
+		<!-- An ingredient used by Orc Shamans in their rituals. Take it to Seer Vanutu. -->
 		<set name="icon" val="icon.etc_crystal_ball_green_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="CRYSTAL" />
@@ -1071,7 +641,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="5888" name="Karik Horn" type="EtcItem">
-		<!-- Ingredient used by Orc Shamans during a ritual. Take it to Priest Manakia. -->
+		<!-- An ingredient used by Orc Shamans in their rituals. Take it to Seer Vanutu. -->
 		<set name="icon" val="icon.etc_horn_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="CRYSTAL" />
@@ -1082,9 +652,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="5889" name="Cave Howler Skull" type="EtcItem">
-		<!-- Ingredient used by Orc Shamans during a ritual. Take it to Priest Manakia. -->
-		<set name="icon" val="icon.etc_skull_red_i00" />
+	<item id="5889" name="Limal Karinness Blood" type="EtcItem">
+		<!-- An ingredient used by Orc Shamans in their rituals. Take it to Seer Vanutu. -->
+		<set name="icon" val="icon.etc_reagent_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="CRYSTAL" />
 		<set name="is_tradable" val="false" />
@@ -1203,7 +773,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="5899" name="Kail's Coin" type="EtcItem">
-		<!-- Coin owned by Sorcerer Kail who used to be an aid of Beleth. Take it to Warehouse Keeper Sorint. -->
+		<!-- A coin owned by Sorcerer Kail who used to be an aide of Beleth. Take it to Warehouse Keeper Sorint. -->
 		<set name="icon" val="icon.etc_magic_coin_blood_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="CRYSTAL" />

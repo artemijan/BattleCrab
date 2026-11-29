@@ -93,9 +93,25 @@ pub(crate) fn build_skill(
                 skill::target::OperateType::Other
             }
         };
-        // `SkillOperateType.isNotBroadcastable()`, narrowed to the two toggle
-        // variants — see `Skill::not_broadcastable` for why `T` is left out.
-        let not_broadcastable = matches!(value_at(values, "operateType", level), Some("TG" | "AU"));
+        let synergy = value_at(values, "operateType", level) == Some("A6");
+        // `SkillOperateType.isNotBroadcastable()`.
+        let not_broadcastable = matches!(
+            value_at(values, "operateType", level),
+            Some("AU" | "A5" | "A6" | "TG" | "T")
+        );
+        // `SkillOperateType.isAura()`.
+        let aura = matches!(
+            value_at(values, "operateType", level),
+            Some("A5" | "A6" | "AU")
+        );
+        // `Skill.isHidingMessages()`: `set.getBoolean("isHidingMessages",
+        // false) || operateType.isHidingMessages()` (`P`, `A5`, `A6`, `TG`).
+        let hiding_messages = value_at(values, "isHidingMessages", level)
+            .is_some_and(|v| v.eq_ignore_ascii_case("true"))
+            || matches!(
+                value_at(values, "operateType", level),
+                Some("P" | "A5" | "A6" | "TG")
+            );
         // `SkillOperateType.isFlyType()` — the rush skills, by where
         // `handleSkillFly` sends the caster.
         let fly = match value_at(values, "operateType", level) {
@@ -115,33 +131,11 @@ pub(crate) fn build_skill(
             Some("A2" | "A3" | "A4" | "A5" | "A6" | "DA2" | "DA4" | "DA5")
         );
         let target_type = match value_at(values, "targetType", level) {
-            Some("SELF") => skill::target::TargetType::Self_,
-            Some("MY_PARTY") => skill::target::TargetType::MyParty,
-            Some("TARGET") => skill::target::TargetType::Target,
-            Some("ENEMY") => skill::target::TargetType::Enemy,
-            Some("ENEMY_ONLY") => skill::target::TargetType::EnemyOnly,
-            Some("ENEMY_NOT") => skill::target::TargetType::EnemyNot,
-            Some("NPC_BODY") => skill::target::TargetType::NpcBody,
-            Some("DOOR_TREASURE") => skill::target::TargetType::DoorTreasure,
-            Some("OTHERS") => skill::target::TargetType::Others,
-            Some("SUMMON") => skill::target::TargetType::Summon,
-            Some("OWNER_PET") => skill::target::TargetType::OwnerPet,
-            Some("HOLYTHING") => skill::target::TargetType::HolyThing,
-            Some("ARTILLERY") => skill::target::TargetType::Artillery,
-            Some("ADVANCE_BASE") => skill::target::TargetType::AdvanceBase,
-            Some("FORTRESS_FLAGPOLE") => skill::target::TargetType::FortressFlagpole,
-            Some("ITEM") => skill::target::TargetType::Item,
-            Some("MY_MENTOR") => skill::target::TargetType::MyMentor,
-            Some("WYVERN_TARGET") => skill::target::TargetType::WyvernTarget,
-            Some("PC_BODY") => skill::target::TargetType::PcBody,
-            Some("GROUND") => skill::target::TargetType::Ground,
-            Some("NONE") => skill::target::TargetType::None_,
-            other => {
-                if let Some(raw) = other {
-                    SkillGaps::record(&mut gaps.borrow_mut().target_types, raw, id);
-                }
+            Some(raw) => target_type_from_name(raw).unwrap_or_else(|| {
+                SkillGaps::record(&mut gaps.borrow_mut().target_types, raw, id);
                 skill::target::TargetType::Other
-            }
+            }),
+            None => skill::target::TargetType::Other,
         };
         // `<abnormalVisualEffect>` is a `;`-separated list of enum names.
         let abnormal_visuals: Vec<i16> = value_at(values, "abnormalVisualEffect", level)
@@ -150,14 +144,16 @@ pub(crate) fn build_skill(
             .filter_map(|n| crate::model::skill::abnormal::abnormal_visual_client_id(n.trim()))
             .collect();
         // `overHit` is an **effect** parameter, not a skill field — the damage
-        // handlers (Backstab, EnergyAttack, PhysicalAttack, …) each read
+        // handlers (Backstab, EnergyDamage, PhysicalDamage, …) each read
         // `params.getBoolean("overHit", false)`. A skill carries at most one
         // damage effect in practice, so hoisting "any effect declares it" to the
         // skill is behaviourally identical and avoids threading the flag
-        // through every `SkillEffect` variant.
+        // through every `SkillEffect` variant. `MagicalSoulDamage` is the one
+        // damage handler that never reads it, so its declaration (skill 1512)
+        // arms nothing.
         let over_hit = effects
             .iter()
-            .filter(|e| e.applies_at(level, sub))
+            .filter(|e| e.applies_at(level, sub) && e.name != "MagicalSoulDamage")
             .any(|e| {
                 value_at(&e.params, "overHit", level)
                     .is_some_and(|v| v.trim().eq_ignore_ascii_case("true"))
@@ -187,7 +183,7 @@ pub(crate) fn build_skill(
             Some("RANGE_SORT_BY_HP") => skill::target::AffectScope::RangeSortByHp,
             Some("SUMMON_EXCEPT_MASTER") => skill::target::AffectScope::SummonExceptMaster,
             Some("STATIC_OBJECT_SCOPE") => skill::target::AffectScope::StaticObject,
-            Some("BALAKAS_SCOPE") => skill::target::AffectScope::Balakas,
+            Some("VALAKAS_SCOPE") => skill::target::AffectScope::Valakas,
             Some("WYVERN_SCOPE") => skill::target::AffectScope::Wyvern,
             Some("SINGLE") | Some("NONE") | None => skill::target::AffectScope::Single,
             other => {
@@ -261,14 +257,13 @@ pub(crate) fn build_skill(
                 .flat_map(|e| effect::of(e, values, level, id, gaps))
                 .collect::<Vec<_>>()
         };
-        // Java keeps one effect list per `EffectScope`; the port carries the
-        // ones it can act on. `START`/`END` parse as `Other` and are dropped —
-        // they hang off lifecycle hooks this port doesn't have.
+        // Java keeps one effect list per `EffectScope`; so does the port.
         let skill_effects = build_scope(EffectScope::General);
         let self_effects = build_scope(EffectScope::SelfScope);
         let pve_effects = build_scope(EffectScope::Pve);
         let pvp_effects = build_scope(EffectScope::Pvp);
         let channeling_effects = build_scope(EffectScope::Channeling);
+        let start_effects = build_scope(EffectScope::Start);
         let end_effects = build_scope(EffectScope::End);
 
         // Effect names present in the XML but not in `EFFECT_REGISTRY` are
@@ -287,6 +282,9 @@ pub(crate) fn build_skill(
             is_continuous,
             target_type,
             over_hit,
+            light_soul_max_consume: get_i("lightSoulMaxConsume", 0),
+            shadow_soul_max_consume: get_i("shadowSoulMaxConsume", 0),
+            charge_consume_count: get_i("chargeConsume", 0),
             abnormal_visuals,
             toggle_group_id,
             affect_scope,
@@ -298,6 +296,7 @@ pub(crate) fn build_skill(
             magic_type: get_i("isMagic", 0),
             static_reuse: value_at(values, "staticReuse", level) == Some("true"),
             magic_level: get_i("magicLevel", 0),
+            magic_critical_rate: get_f("magicCriticalRate", 0.0),
             activate_rate: get_i("activateRate", -1),
             lvl_bonus_rate: get_i("lvlBonusRate", 0),
             effect_point: get_i("effectPoint", 0),
@@ -340,6 +339,7 @@ pub(crate) fn build_skill(
             // Java `set.getBoolean("canBeDispelled", true)` / `("isDebuff", false)`.
             can_be_dispelled: value_at(values, "canBeDispelled", level).is_none_or(|v| v == "true"),
             is_debuff: value_at(values, "isDebuff", level) == Some("true"),
+            is_triggered_skill: value_at(values, "isTriggeredSkill", level) == Some("true"),
             // Java `set.getBoolean("excludedFromCheck", false)`.
             excluded_from_check: value_at(values, "excludedFromCheck", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
@@ -350,24 +350,41 @@ pub(crate) fn build_skill(
             // Java `set.getBoolean("stayAfterDeath", false)`. The dist writes
             // both `true` and `True` for this tag and `Boolean.parseBoolean`
             // is case-insensitive, so compare loosely.
-            // Java `isStayAfterDeath()` is `_stayAfterDeath || _irreplacableBuff
+            // Java `isStayAfterDeath()` is `_stayAfterDeath || _irreplaceableBuff
             // || _isNecessaryToggle` — one getter over three tags, so all three
-            // are folded here (G34 S3). `irreplacableBuff` alone is on 30
-            // learnable skills (the clan/pledge buffs and the noblesse line);
-            // reading only `<stayAfterDeath>` stripped every one of them on
-            // death.
-            stay_after_death: ["stayAfterDeath", "irreplacableBuff", "isNecessaryToggle"]
+            // are folded here (G34 S3). Salvation spells the tag
+            // `irreplaceableBuff` (Interlude's datapack had `irreplacableBuff`)
+            // and ships it on 1074 skill levels; reading only
+            // `<stayAfterDeath>` would strip every one of them on death.
+            stay_after_death: ["stayAfterDeath", "irreplaceableBuff", "isNecessaryToggle"]
                 .iter()
                 .any(|tag| {
                     value_at(values, tag, level).is_some_and(|v| v.eq_ignore_ascii_case("true"))
                 }),
+            irreplaceable_buff: value_at(values, "irreplaceableBuff", level)
+                .is_some_and(|v| v.eq_ignore_ascii_case("true")),
+            subordination_abnormal_type: value_at(values, "subordinationAbnormalType", level)
+                .unwrap_or("NONE")
+                .to_owned(),
+            abnormal_instant: value_at(values, "abnormalInstant", level)
+                .is_some_and(|v| v.eq_ignore_ascii_case("true")),
+            // Java `set.getBoolean("canCastWhileDisabled", false)`.
+            can_cast_while_disabled: value_at(values, "canCastWhileDisabled", level)
+                .is_some_and(|v| v.eq_ignore_ascii_case("true")),
             // Java `set.getBoolean("removedOnDamage", false)` — same loose
             // compare as above, the dist writes `true` and `True` both.
+            block_action_use_skill: value_at(values, "blockActionUseSkill", level)
+                .is_some_and(|v| v.eq_ignore_ascii_case("true")),
             removed_on_damage: value_at(values, "removedOnDamage", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
             effects: skill_effects,
             self_continuous,
+            synergy,
             not_broadcastable,
+            aura,
+            hiding_messages,
+            delete_abnormal_on_leave: value_at(values, "deleteAbnormalOnLeave", level)
+                .is_some_and(|v| v.eq_ignore_ascii_case("true")),
             // Java `set.getBoolean("isNecessaryToggle", false)`.
             necessary_toggle: value_at(values, "isNecessaryToggle", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
@@ -376,6 +393,7 @@ pub(crate) fn build_skill(
             pve_effects,
             pvp_effects,
             channeling_effects,
+            start_effects,
             end_effects,
             basic_property: value_at(values, "basicProperty", level)
                 .map(skill::BasicProperty::from_xml)
@@ -397,4 +415,36 @@ pub(crate) fn build_skill(
             attribute_value: get_i("attributeValue", 0),
         }
     }
+}
+
+/// Java's `TargetType` enum by name — a skill's `<targetType>` and the
+/// triggers' `targetType` param both read it.
+pub(super) fn target_type_from_name(raw: &str) -> Option<skill::target::TargetType> {
+    Some(match raw {
+        "SELF" => skill::target::TargetType::Self_,
+        "MY_PARTY" => skill::target::TargetType::MyParty,
+        "TARGET" => skill::target::TargetType::Target,
+        "ENEMY" => skill::target::TargetType::Enemy,
+        "ENEMY_ONLY" => skill::target::TargetType::EnemyOnly,
+        "ENEMY_NOT" => skill::target::TargetType::EnemyNot,
+        "NPC_BODY" => skill::target::TargetType::NpcBody,
+        "DOOR_TREASURE" => skill::target::TargetType::DoorTreasure,
+        "OTHERS" => skill::target::TargetType::Others,
+        "SUMMON" => skill::target::TargetType::Summon,
+        "OWNER_PET" => skill::target::TargetType::OwnerPet,
+        "PET" => skill::target::TargetType::Pet,
+        "TARGET_OR_SELF" => skill::target::TargetType::TargetOrSelf,
+        "RECALL_CREATURE" => skill::target::TargetType::RecallCreature,
+        "HOLYTHING" => skill::target::TargetType::HolyThing,
+        "ARTILLERY" => skill::target::TargetType::Artillery,
+        "ADVANCE_BASE" => skill::target::TargetType::AdvanceBase,
+        "FORTRESS_FLAGPOLE" => skill::target::TargetType::FortressFlagpole,
+        "ITEM" => skill::target::TargetType::Item,
+        "MY_MENTOR" => skill::target::TargetType::MyMentor,
+        "WYVERN_TARGET" => skill::target::TargetType::WyvernTarget,
+        "PC_BODY" => skill::target::TargetType::PcBody,
+        "GROUND" => skill::target::TargetType::Ground,
+        "NONE" => skill::target::TargetType::None_,
+        _ => return None,
+    })
 }

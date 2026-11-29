@@ -67,17 +67,25 @@ pub enum ScheduledTask {
     ArrivedRevalidate {
         object_id: i32,
     },
-    /// The `//server_shutdown|restart` countdown beat (announce marks + the
-    /// final `Shutdown::request`).
-    ServerShutdownTick,
-    /// `ServerRestartManager`'s scheduled restart moment: begin the countdown
-    /// and re-arm for the next slot.
+    /// One second of a `Shutdown` countdown thread.
+    ServerShutdownTick {
+        thread: u32,
+    },
+    /// `ServerRestartManager`'s `ServerRestartTask`.
     ServerRestartSchedule,
+    /// `PrecautionaryRestartManager`'s fixed-rate check.
+    PrecautionaryRestartCheck,
     /// `Player.dismount()`'s 1.5 s post-dismount `broadcastUserInfo()`, armed
     /// only when there is water below — the client needs the swim speeds once
     /// the rider has actually gone under.
     DismountWaterUserInfo {
         object_id: i32,
+    },
+    /// `VitalityPointUp.instant`'s 1 s follow-up: the InventoryUpdate of
+    /// every item whose skill carries `VITALITY_POINT_UP`, so the client
+    /// re-greys them against the new pool.
+    VitalityItemsUpdate {
+        player_oid: i32,
     },
     /// `//debug doors|geodata|movement` redraw beats (Java `AdminDebug`'s
     /// per-player fixed-rate tasks: 3000/1500/100 ms).
@@ -89,6 +97,12 @@ pub enum ScheduledTask {
     },
     DebugMoveTick {
         object_id: i32,
+    },
+    /// `AdminDebug`'s delayed erase after a switch-off (3.1 s doors, 1.6 s
+    /// geodata and movement).
+    DebugErase {
+        object_id: i32,
+        kind: crate::game_loop::admin::debug_draw::DebugErase,
     },
     /// Java `Servitor.run()` — the 5-second summon-upkeep tick: lifetime
     /// countdown, periodic item consumption, the remain-time packet and the
@@ -105,106 +119,6 @@ pub enum ScheduledTask {
         player_object_id: i32,
         item_object_id: i32,
     },
-    /// A grand boss's respawn window elapsing (Java's `*_unlock` quest timer).
-    GrandBossRespawn {
-        boss_id: i32,
-    },
-    /// Queen Ant's 1 s nurse-heal beat.
-    QueenAntHeal {
-        queen_oid: i32,
-    },
-    /// Queen Ant's 5 s leash check — drag her too far and she returns home.
-    QueenAntDistanceCheck {
-        queen_oid: i32,
-    },
-    /// Orfen's 5 s leash check — dragged past 10000 from her spawn, she resets.
-    OrfenDistanceCheck {
-        orfen_oid: i32,
-    },
-    /// Baium's archangels re-pick a target every 5 s (engage a nearby player, or
-    /// regroup on Baium); they despawn once he falls.
-    BaiumSelectTarget,
-    /// Valakas's `skill_task` beat: pick a target and a breath/AoE/utility
-    /// skill by his HP band and how surrounded he is, then cast or give chase.
-    ValakasSkillTask {
-        valakas_oid: i32,
-    },
-    /// One beat of Baium's wakeUp cinematic (stone → live boss): earthquake,
-    /// the social-action poses, porting the waker in and the gift-skill kill.
-    BaiumCinematic {
-        step: u8,
-    },
-    /// Baium's 60 s CHECK_ATTACK beat: 30-min-idle reset (revert to stone +
-    /// clear the zone) or a `<75%`-HP self-heal after 5 min without a hit.
-    BaiumCheckAttack,
-    /// 15 minutes after Baium dies: despawn the exit cube and oust any
-    /// stragglers still in the lair (Java's post-kill `CLEAR_ZONE`).
-    BaiumClearZone,
-    /// The first Velociraptors enter, 60 s after the party is admitted.
-    SailrenBeginFight,
-    /// Sailren enters, 3 minutes after the Tyrannosaurus falls.
-    SailrenSpawn,
-    /// Sailren's intro invulnerability lifts — the fight begins.
-    SailrenAttackEnable {
-        sailren_oid: i32,
-    },
-    /// One beat of Valakas's entry cinematic.
-    ValakasCinematic {
-        valakas_oid: i32,
-        step: u8,
-    },
-    /// `"beginning"` — Valakas's wait window elapsed after the first entry;
-    /// the boss takes the lair and the entry cinematic runs (G23 slice 21).
-    ValakasBeginning,
-    /// One beat of Valakas's death cinematic (`die_1`..`die_8`); the last beat
-    /// spawns the exit cubes and arms `ValakasRemovePlayers`.
-    ValakasDeathCinematic {
-        valakas_oid: i32,
-        step: u8,
-    },
-    /// Valakas's 60 s regen tick: escalating self-heal, and a 15-min-idle reset
-    /// that sends him home and empties the lair.
-    ValakasRegen {
-        valakas_oid: i32,
-    },
-    /// `remove_players` — 15 min after the death cubes appear, the lair empties.
-    ValakasRemovePlayers,
-    /// Dr. Chaos's paranoia tick (1 s while NORMAL) — drains the timer by the
-    /// nearby-player count and transforms at ≤0 (G23 slice 22).
-    DrChaosParanoia {
-        dr_chaos_oid: i32,
-    },
-    /// One beat of Dr. Chaos's transformation cinematic (beat 5 spawns golem).
-    DrChaosTransform {
-        dr_chaos_oid: i32,
-        step: u8,
-    },
-    /// The golem's 60 s idle check — reverts to Dr. Chaos after 30 idle min.
-    DrChaosGolemDespawn {
-        golem_oid: i32,
-    },
-    /// `reset_drchaos` — the golem's death window elapsed; Dr. Chaos returns.
-    DrChaosReset,
-    /// One of Antharas's five-minute minion waves.
-    AntharasMinionWave {
-        antharas_oid: i32,
-    },
-    /// `SPAWN_ANTHARAS` — the Heart of Warding's wait window elapsed; the
-    /// boss takes the platform and the fight starts (G23 slice 20).
-    AntharasSpawn,
-    /// One beat of Antharas's entry cinematic.
-    AntharasCinematic {
-        antharas_oid: i32,
-        step: u8,
-    },
-    /// The second social action `CAMERA_3` forks.
-    AntharasSocial {
-        antharas_oid: i32,
-    },
-    /// `CLEAR_ZONE` — 15 min after Antharas dies, everything left in the lair
-    /// leaves: NPCs (the exit cube, straggler minions) despawn, players are
-    /// teleported to the exit.
-    AntharasClearZone,
     /// `BuyListTaskManager`'s restock beat for one limited-stock buy-list line:
     /// back to `count`. Armed by the first sale after a restock, not by each.
     BuyListRestock {
@@ -230,28 +144,21 @@ pub enum ScheduledTask {
         hall_id: i32,
         func_id: i32,
     },
-    /// Antharas's 60 s `SET_REGEN` beat: a self-heal that escalates as his HP
-    /// falls (one of four regeneration skills, cast once per band).
-    AntharasSetRegen {
-        antharas_oid: i32,
-    },
-    /// Antharas's 60 s `CHECK_ATTACK` beat: a 15-min-idle reset (home + revert
-    /// to ALIVE + empty the lair) or a threat re-evaluation.
-    AntharasCheckAttack {
-        antharas_oid: i32,
-    },
-    /// A Core minion's 60 s respawn.
-    CoreMinionRespawn {
-        npc_id: i32,
-    },
-    /// Clearing Core's minions 20 s after it dies.
-    CoreDespawnMinions,
     /// A one-shot "delete this NPC after N ms" — Java's
     /// `startQuestTimer("DESPAWN…", delay, npc, null)` / `deleteMe` pattern for
     /// quest-spawned actors on a lifespan (quest 421's Soul of Tree Guardian
     /// ambush). A no-op if the NPC is already gone, like every dead-id task here.
     DespawnNpc {
         npc_oid: i32,
+    },
+    /// Shuttles: the next step of `ShuttleEngine`'s cycle
+    /// (`game_loop::space::shuttles`). A no-op once the shuttle is gone.
+    ShuttleEngine {
+        object_id: i32,
+    },
+    /// Shuttles: the leg under way ends at its route point.
+    ShuttleArrive {
+        object_id: i32,
     },
     /// Boats (G24.5): the ferry reached its current waypoint — snap there,
     /// broadcast its position, and set sail for the next one.
@@ -283,22 +190,24 @@ pub enum ScheduledTask {
     OlympiadCompStart,
     /// Olympiad: the competition window closes (6 h later); schedule the next.
     OlympiadCompEnd,
+    /// Olympiad: ten minutes before the window closes, everyone online hears
+    /// that registration is over (Java `_scheduledRegistrationEnd`).
+    OlympiadRegistrationEnd,
     /// Olympiad: the weekly refresh — add weekly points + reset weekly matches.
     OlympiadWeeklyChange,
     /// Olympiad: the match-making sweep (Java `OlympiadGameManager`, every 30 s
     /// while the window is open) — pair waiting nobles into stadium matches.
     OlympiadGameManager,
-    /// Olympiad: the pre-fight ceremony step (Java `OlympiadGameTask`'s teleport
-    /// + battle countdowns) — announce, teleport, or start the fight.
-    OlympiadCountdown {
-        arena: usize,
-        step: usize,
+    /// Olympiad: one run of a stadium's `OlympiadGameTask`.
+    OlympiadGameTask {
+        stadium: usize,
     },
-    /// Olympiad: poll a running match (Java `OlympiadGameTask`) — resolve it on
-    /// a death/disconnect or the battle timeout, otherwise keep watching.
-    OlympiadMatchTick {
-        arena: usize,
-    },
+    /// Olympiad: `endCompetition`'s minute-long wait for the games still
+    /// running, after which the window is torn down.
+    OlympiadCompEndWait,
+    /// Olympiad: `OlympiadAnnouncer`, every 500 ms while the window is open
+    /// (with `OlympiadAnnounceGames`).
+    OlympiadAnnouncer,
     /// Olympiad: the monthly round ends (Java `OlympiadEndTask`) — enter the
     /// validation period and crown the new heroes.
     OlympiadEnd,
@@ -316,37 +225,23 @@ pub enum ScheduledTask {
     InstanceEmptyCheck {
         instance_id: i32,
     },
-    /// Frintezza (G27 content): one beat of the intro cinematic step machine
-    /// (step 0 = the 10-min-later start; the chain spawns the boss ensemble and
-    /// hands control back for the fight).
-    FrintezzaIntro {
+    /// `Instance.cleanUp`: the 5- and 1-minute termination warnings.
+    InstanceCleanUp {
         instance_id: i32,
-        step: u8,
+        seq: u64,
     },
-    /// Frintezza fight beats — Scarlet's 80%/20% morphs (the second turns
-    /// Scarlet into its final form).
-    FrintezzaFight {
+    /// The destroy `cleanUp` arms one minute before the end.
+    InstanceDestroy {
         instance_id: i32,
-        step: u8,
+        seq: u64,
     },
-    /// Frintezza plays a random song every 90 s while the fight is on.
-    FrintezzaSong {
+    /// An instance spawn line's `respawnTime` respawn.
+    InstanceNpcRespawn {
         instance_id: i32,
-    },
-    /// The portraits emit a demon every 20 s (up to 24) while the fight is on.
-    FrintezzaDemons {
-        instance_id: i32,
-    },
-    /// One beat of the finish cinematic after Scarlet's final form falls
-    /// (Frintezza's death, then the doors reopen).
-    FrintezzaFinish {
-        instance_id: i32,
-        step: u8,
-    },
-    /// Scarlet's combat skill AI tick (Java `ScarletVanHalisha` ATTACK timer):
-    /// pick and cast a daemon skill at a random target while engaged.
-    ScarletSkill {
-        instance_id: i32,
+        template_id: i32,
+        group_idx: usize,
+        npc_idx: usize,
+        spawn_id: u64,
     },
     /// Fishing (G32): the cast's line reels in — roll the bait's win chance,
     /// consume the bait, reward a fish, then schedule the next cast. `cast_seq`
@@ -359,6 +254,15 @@ pub enum ScheduledTask {
     FishingCast {
         player_object_id: i32,
         cast_seq: u64,
+    },
+    /// `EnterWorld`'s delayed HWID checks (`EnableHardwareInfo`).
+    DelayedHwidCheck {
+        client_id: u32,
+        player_object_id: i32,
+    },
+    /// Java `FishingZone.onEnter`'s 1.5 s `ExAutoFishAvailable` poll.
+    FishingZonePoll {
+        player_object_id: i32,
     },
     /// Java `Cubic._skillUseTask` — one action attempt by a player's cubic.
     CubicAction {
@@ -425,6 +329,102 @@ pub enum ScheduledTask {
     EffectPointDespawn {
         npc_oid: i32,
     },
+    /// `Guardian`'s 1 s attack task (`thinkCombat`); ends with the guardian.
+    GuardianThink {
+        npc_oid: i32,
+    },
+    /// `Shadow`'s 2 s `skillRepeat`; ends with the shadow.
+    ShadowCast {
+        npc_oid: i32,
+    },
+    /// One of `AssistOwnerCast.castSkills`' delayed casts by a summon.
+    AssistOwnerCast {
+        summon_oid: i32,
+        skill_id: i32,
+        skill_level: i32,
+    },
+    /// `ThreadPool.schedule(() -> player.sendSkillList(), …)`.
+    RefreshSkillList {
+        object_id: i32,
+    },
+    /// `Transform.onTransform`'s 1 s task: `sendSkillList()` (itself 300 ms out) and
+    /// `SkillCoolTime`.
+    TransformSkillList {
+        object_id: i32,
+    },
+    /// `SummonNpc`'s `skillTask`: the spawned NPC's buff pulse. Ends once
+    /// the NPC or its `SummonSkillPulse` is gone.
+    SummonSkillPulse {
+        npc_oid: i32,
+    },
+    /// `SummonNpc`'s `Servitor`-branch despawn delay: clear the owner's
+    /// recall creature and unsummon the Elemental Globe.
+    RecallServitorUnsummon {
+        owner_oid: i32,
+        npc_oid: i32,
+    },
+    /// `SummonNpc`'s `EffectPoint`-branch despawn: `setRecallCreature(null)`.
+    ClearRecallCreature {
+        owner_oid: i32,
+    },
+    /// `FlyMoveStartTask` — re-light a Sayune zone's jump button while the
+    /// player is still listed in zone `zone` (an index into
+    /// `ZoneData::zones`) and has not started a flight.
+    FlyMoveStart {
+        object_id: i32,
+        zone: usize,
+    },
+    /// `CreatureStat.recalculateStats`' 50 ms task, for its delayed pumps
+    /// (`TriggerSkillByStat`, `TriggerSkillByMaxHp`). One at a time per
+    /// creature: [`StatPumpPending`] marks one in flight.
+    ///
+    /// [`StatPumpPending`]: crate::model::components::stats::StatPumpPending
+    StatPump {
+        object_id: i32,
+    },
+    /// `Player.calculateStatIncreaseSkills`' 1 s task. One at a time per
+    /// player: [`StatIncreaseSkillPending`] marks one in flight.
+    ///
+    /// [`StatIncreaseSkillPending`]: crate::model::components::stats::StatIncreaseSkillPending
+    StatIncreaseSkills {
+        object_id: i32,
+    },
+    /// `Player._onlineTimeUpdateTask`: a minute of clan online time. `seq`
+    /// must match the player's `online_time_seq` or the firing is stale.
+    ClanOnlineTime {
+        object_id: i32,
+        seq: u64,
+    },
+    /// The `ClanVariablesStoreInterval` flush of changed clan variables.
+    StoreClanVariables,
+    /// `ClanTable.updateClanRanks`, every 20 minutes.
+    UpdateClanRanks,
+    /// `PlayerInventory.addItem`'s delayed destroy of the clan exp items it
+    /// just turned into clan exp.
+    DestroyClanExpItem {
+        object_id: i32,
+        count: i64,
+    },
+    /// `Player._sendItemScoreTask` firing: the coalesced `ExItemScore`.
+    SendItemScore {
+        object_id: i32,
+    },
+    /// `RequestBlessOptionEnchant`'s answer for an item already blessed, 3 s
+    /// on: a success with no scroll, and the window opened again.
+    BlessOptionReopen {
+        object_id: i32,
+        scroll_item_id: i32,
+    },
+    /// A `CallSkill` whose called skill has a `hitTime`: the trigger cast that
+    /// lands once it has played out (`ThreadPool.schedule(() ->
+    /// SkillCaster.triggerCast(...), hitTime)`).
+    CallSkillCast {
+        caster: i32,
+        target: i32,
+        skill_id: i32,
+        skill_level: i32,
+        skill_sub_level: i32,
+    },
     /// `BuffFinishTask`: an active buff's `abnormalTime` has elapsed.
     BuffExpire {
         player_object_id: i32,
@@ -475,10 +475,31 @@ pub enum ScheduledTask {
     AttackFinish {
         object_id: i32,
     },
+    /// `Creature.onAttackFinish`'s recharge: a swing that landed a hit
+    /// recharges the attacker's soulshots once its attack time is over.
+    /// Scheduled only for such a swing; a `swing_seq` mismatch means it was
+    /// aborted, which in Java drops the finish task.
+    AttackShotRecharge {
+        attacker: i32,
+        swing_seq: u64,
+    },
+    /// `GetMomentum`'s own `onActionTime` period on `target`'s buff of
+    /// `skill_id` (Momentum Charge 10280); ends with the buff.
+    GetMomentumTick {
+        target: i32,
+        skill_id: i32,
+        skill_level: i32,
+    },
     /// `ResetChargesTask` — the ten-minute Force decay. `seq` is the
     /// `Player::charges_seq` current when it was armed; a mismatch means a
     /// later gain or spend replaced it (see that field).
     ResetCharges {
+        player_oid: i32,
+        seq: u64,
+    },
+    /// `ResetSoulsTask` — the ten-minute soul decay, staled by
+    /// `Player::souls_seq` the same way `ResetCharges` is.
+    ResetSouls {
         player_oid: i32,
         seq: u64,
     },
@@ -493,6 +514,74 @@ pub enum ScheduledTask {
     /// `game_loop::siege::arm_fame_task`).
     SiegeFame {
         player_oid: i32,
+    },
+    /// `Player._timedHuntingZoneTask`'s minute beat. `seq` must match the
+    /// player's `TimedHuntingTask` or the firing is stale.
+    TimedHuntingMinute {
+        player_oid: i32,
+        seq: u64,
+    },
+    /// `FortSiege.ScheduleStartSiegeTask(time)`: the Orc Fortress countdown
+    /// step for `time` seconds left. `handle` is non-zero for the one step
+    /// `_siegeStartTask` holds, which a cancel drops; the chained steps each
+    /// step schedules are 0 and cannot be cancelled, as in Java.
+    OrcFortressCountdown {
+        time: i32,
+        handle: u64,
+    },
+    /// `ScheduleGregSentrySpawnTask`, 20 minutes into the battle.
+    OrcFortressGregSpawn {
+        seq: u64,
+    },
+    /// `ScheduleEndSiegeTask`, 30 minutes into the battle.
+    OrcFortressSiegeEnd {
+        seq: u64,
+    },
+    /// `FortUpdater` `PERIODIC_UPDATE`, at a fixed rate. `seq` must match the
+    /// fortress's `updater_seq` or the timer is cancelled.
+    FortPeriodicUpdate {
+        clan_id: i32,
+        seq: u64,
+    },
+    /// `FortUpdater` `MAX_OWN_TIME`: hourly when `repeat`, else once.
+    FortMaxOwnTime {
+        clan_id: i32,
+        seq: u64,
+        repeat: bool,
+    },
+    /// `Prisoner.sentenceTask`'s minute beat. `seq` must match the player's
+    /// `PrisonSentenceTask` or the firing is stale.
+    PrisonSentenceMinute {
+        player_oid: i32,
+        seq: u64,
+    },
+    /// `DecayTaskManager`'s clock for a player's corpse (`Creature.onDecay`:
+    /// to town from a timed hunting zone, or disconnected with
+    /// `DisconnectAfterDeath`). `seq` must match `PlayerCorpse`.
+    PlayerDecay {
+        player_oid: i32,
+        seq: u64,
+    },
+    /// `AutoAnnouncement.run`; `generation` must match the entry's.
+    AutoAnnouncement {
+        id: i32,
+        generation: u32,
+    },
+    /// `.lang`'s `NpcInfo` for an npc it deleted, a second later.
+    LangNpcInfo {
+        player_oid: i32,
+        npc_oid: i32,
+    },
+    /// `RequestUpgradeSystemResult`'s `ExUpgradeSystemResult`, half a second
+    /// after the upgrade.
+    UpgradeSystemResult {
+        player_oid: i32,
+        object_id: i32,
+    },
+    /// `ExTimedHuntingZoneLeave`'s exit packet, 3 s after the teleport out.
+    TimedHuntingExit {
+        player_oid: i32,
+        zone_id: i32,
     },
     /// An NPC's swing period ended (`CreatureAttackTaskManager` re-firing at the
     /// weapon's attack rate): re-run the AI think so it swings again without
@@ -527,6 +616,11 @@ pub enum ScheduledTask {
         spawn_idx: usize,
         group_idx: usize,
         npc_idx: usize,
+    },
+    /// `RespawnTaskManager` → `Spawn.respawnNpc` for a runtime spawn
+    /// (`world.spawn_table`).
+    RuntimeSpawnRespawn {
+        spawn_id: u32,
     },
     /// A leader-requested clan dissolution came due (`ClanTable.
     /// scheduleRemoveClan`): destroy the clan if `dissolving_expiry_time` is
@@ -571,6 +665,11 @@ pub enum ScheduledTask {
     DuelTick {
         duel_id: u32,
     },
+    /// `ScheduleEndDuelTask`: a decided duel ends 5 s after the decision.
+    DuelEnd {
+        duel_id: u32,
+        result: crate::game_loop::combat::duel::DuelResult,
+    },
     /// The 15 s loot-rule-change window elapsed without unanimous approval
     /// (`Party.PARTY_DISTRIBUTION_TYPE_REQUEST_TIMEOUT`).
     PartyLootChangeTimeout {
@@ -588,6 +687,30 @@ pub enum ScheduledTask {
         npc: i32,
         seq: u64,
     },
+    /// `Quest.sendAcceptDialog` / `sendEndDialog`: the `ExQuestDialog` sent
+    /// 2 s later.
+    QuestDialog {
+        player: i32,
+        quest_id: i32,
+        dialog_type: i32,
+    },
+    /// One 1 s pass of `CreatureFollowTaskManager`'s normal follow for an
+    /// NPC (`npc::ai::follow`); stale once `NpcFollow.seq` moved on.
+    NpcFollow {
+        npc_oid: i32,
+        seq: u64,
+    },
+    /// A `TimerExecutor` holder firing (`quests::timers`). `seq` is checked
+    /// against the holder still in `World::script_timers`; `period` is the
+    /// repeat interval of a repeating timer, `None` for a one-shot.
+    ScriptTimer {
+        script: &'static str,
+        event: String,
+        npc: i32,
+        player: i32,
+        seq: u64,
+        period: Option<u64>,
+    },
     /// `ai/areas` Toma: the 30-minute beat that despawns Toma and respawns
     /// him at one of his three haunts (Java `RESPAWN_TOMA`); reschedules
     /// itself.
@@ -596,12 +719,6 @@ pub enum ScheduledTask {
     /// `UnauthenticatedTimeout`): drop it if it is still unauthenticated.
     AuthDeadline {
         client_id: u32,
-    },
-    /// `ai/others/Mammons`: the 30-minute `RESPAWN_MERCHANT` / `_BLACKSMITH` /
-    /// `_PRIEST` beat — delete the script's copy of that Mammon and place it at
-    /// another haunt. Reschedules itself; `npc_id` says which merchant.
-    MammonRelocate {
-        npc_id: i32,
     },
     /// `ai/others/CastleTeleporter`: the mass gatekeeper's armed
     /// `MASS_TELEPORT` — pull everyone in the castle's owner-restart territory
@@ -627,73 +744,45 @@ pub enum ScheduledTask {
     /// Eilhalder von Hellmann's daybreak despawn retry — he only vanishes
     /// once out of combat (Java's 30 s `"despawn"` timer).
     EilhalderDespawnRetry,
-    /// Forge of the Gods: the 15 s `"refresh"` beat that resets the
-    /// Lavasaurus escalation counter; reschedules itself.
-    FogRefresh,
-    /// A tamed beast's 60 s spice clock (Java `CheckDuration`): consume the
-    /// owner's spice to stay, starve out otherwise. Reschedules itself.
-    TamedBeastDuration {
-        beast_oid: i32,
-    },
-    /// A tamed beast's 1 s follow beat — trot after the tamer, vanish if
-    /// they are gone. Reschedules itself.
-    TamedBeastFollow {
-        beast_oid: i32,
-    },
     /// Java `Player._broadcastCharInfoTask` firing: the 50 ms-coalesced
     /// `CharInfo` broadcast to onlookers.
     BroadcastCharInfo {
         object_id: i32,
     },
+    /// `Player.sendUserBoostStat`'s 300 ms task: the three `ExUserBoostStat`
+    /// rows and the vitality tooltip.
+    UserBoostStat {
+        object_id: i32,
+    },
+    /// `Player.sendSkillList`'s 300 ms task.
+    SkillList {
+        object_id: i32,
+    },
+    /// `EffectList.updateEffectIcons`'s 300 ms task.
+    EffectIcons {
+        object_id: i32,
+    },
+    /// `Player.sendStorageMaxCount`'s 300 ms task.
+    StorageMaxCount {
+        object_id: i32,
+    },
+    /// `useEquippableItem`'s `schedule(sendPacket(ExUserInfoEquipSlot), 100)`.
+    EquipSlotResend {
+        object_id: i32,
+    },
+    /// `SkillCaster.startCasting`'s delayed `ExMagicSkillUseGround` for a
+    /// `GROUND`/`FAN_PB` cast: the aimed spot, as it stood at cast start.
+    MagicSkillUseGround {
+        object_id: i32,
+        skill_id: i32,
+        x: i32,
+        y: i32,
+        z: i32,
+    },
     /// The community board teleport's 3 s `disableAllSkills` window ending —
     /// Java's `ThreadPool.schedule(enableAllSkills, 3000)`.
     SkillsReenable {
         object_id: i32,
-    },
-    /// A tamed beast's 5 s `CheckOwnerBuffs` beat — when the tamer is
-    /// missing more than a third of the beast's template buffs, sit-cast a
-    /// random one on them. Reschedules itself.
-    TamedBeastBuffCheck {
-        beast_oid: i32,
-    },
-    /// Beast Farm: a "mad cow" reverts to the plain top-stage animal 10 s
-    /// after emerging, keeping its grudge against the feeder.
-    MadCowPolymorph {
-        cow_oid: i32,
-        feeder_oid: i32,
-    },
-    /// A Primeval Isle Sprigant's 15 s trap cast (Anesthesia / Deadly
-    /// Poison); reschedules itself while the plant lives.
-    SprigantTrap {
-        npc_oid: i32,
-    },
-    /// The Tyrannosaurus finished sizing a wanderer up (Java `TREX_ATTACK`,
-    /// 6 s after `onAggroRangeEnter`): still close → stun + charge.
-    TrexAttack {
-        trex_oid: i32,
-        player_oid: i32,
-    },
-    /// Four Sepulchers: the 3-minute entry delay elapsed — the first
-    /// mysterious chest appears in the hall.
-    FsMysteriousChest {
-        sepulcher: i32,
-    },
-    /// Four Sepulchers: the 5 s wave-defeated poll for waves 2 and 5.
-    FsWaveCheck {
-        sepulcher: i32,
-    },
-    /// Four Sepulchers: the 60-minute bell — oust everyone, sweep the hall.
-    FsOust {
-        sepulcher: i32,
-    },
-    /// Four Sepulchers: the room-3 victim's flee-and-cry beat (3 s).
-    FsVictimFlee {
-        npc_oid: i32,
-    },
-    /// Four Sepulchers: the room-5 statue guards shed their petrification
-    /// five minutes after spawning.
-    FsRemovePetrify {
-        npc_oid: i32,
     },
     /// `Door.AutoClose`: a script-opened door's `closeTime` elapsed. Stale
     /// (superseded by a newer open/close → `auto_close_seq` mismatch) = no-op.
@@ -726,6 +815,109 @@ pub enum ScheduledTask {
     /// reset + the vitality daily/weekly refill (G33). Reschedules itself 24 h
     /// out.
     DailyReset,
+    /// `DailyResetManager.onSave`, every 30 minutes.
+    DailySave,
+    /// `RankManager.update`, every 30 minutes.
+    CharRankingUpdate,
+    /// `UniqueGachaManager.storeGachaHistory`, every 5 minutes once the
+    /// manager has started.
+    GachaHistoryStore,
+    /// A `LongTimeEvent`'s `ScheduleStart`.
+    LongTimeEventStart {
+        idx: usize,
+    },
+    /// A `LongTimeEvent`'s `ScheduleEnd`.
+    LongTimeEventEnd {
+        idx: usize,
+    },
+    /// `LeonasDungeonManager.scheduleMondayReset`'s weekly reward and reset.
+    LeonasMondayReset,
+    /// `ClanDungeonRankingManager.scheduleMondayReset`'s weekly reward and
+    /// reset.
+    ClanDungeonMondayReset,
+    /// `BattleWithKeber`'s `KEBER_EVENT_START`, on the hour.
+    KeberStart,
+    /// `KEBER_EVENT_BOSS_STAGE`, ten minutes in.
+    KeberBossStage,
+    /// `KEBER_EVENT_END`, five minutes after the bosses.
+    KeberEnd,
+    /// `HolidayOutOfSchedule`'s `BUFF_AROUND_PLAYERS`, every 7 s.
+    HolidayTreeBuff,
+    /// `SANTA_SPAWN`.
+    HolidaySantaSpawn,
+    /// `SANTA_DESPAWN`.
+    HolidaySantaDespawn,
+    /// `BalthusEventManager.init`, at the event's start. `seq` is the
+    /// manager's single task slot: a newer one cancels it.
+    BalthusInit {
+        seq: u32,
+    },
+    /// `redeemReward`, a roll of the hour.
+    BalthusRedeem {
+        seq: u32,
+    },
+    /// `initNextRoll` after the hour's last roll.
+    BalthusNextRoll {
+        seq: u32,
+    },
+    /// `SecretShopEventManager.start`. `seq` 0 is a close's opening, which
+    /// nothing cancels; any other is `_startTask`.
+    SecretShopStart {
+        seq: u32,
+    },
+    /// `SecretShopEventManager.stop`, never cancelled.
+    SecretShopStop,
+    /// `_updateTask`, every 5 s while open.
+    SecretShopUpdate {
+        seq: u32,
+    },
+    /// `processPlayerQueue`'s next ticket, 100 ms after a draw.
+    SecretShopQueue {
+        player: i32,
+    },
+    /// The Balok battle's daily `startEvent`.
+    BalokStart,
+    /// `inPreparation10`, 10 minutes into the preparation.
+    BalokPreparation10,
+    /// `inPreparationSoon`, a minute before the battle.
+    BalokPreparationSoon,
+    /// `startSpawnMobs`: the battle.
+    BalokSpawnMobs,
+    /// `_rewardTask`: the battle's 30-minute end, unless cancelled.
+    BalokFinish {
+        id: u64,
+    },
+    /// `topRankingRewardFinish`, 40 minutes after the end.
+    BalokRankingReward,
+    /// `RankingPowerManager.cloneTask`'s 10-second round: the leader's
+    /// clone buffs the players beside it.
+    RankingPowerTick {
+        seq: u64,
+    },
+    /// The clone's random wave, 4.5 s into a round.
+    RankingPowerSocial {
+        seq: u64,
+    },
+    /// `DamageMeterManager.update`, every second: the open meters' push.
+    DamageMeterPush,
+    /// `ItemLifeTimeTaskManager.run`, every second: the time-limited items'
+    /// end.
+    ItemLifeTimeSweep,
+    /// `TreasureManager.updateTreasure`.
+    TreasureUpdate,
+    /// `HuntPass.onSayhaEndTime`: the Season Pass sustention ran out; stale
+    /// once `seq` moved on.
+    HuntPassSayhaEnd {
+        object_id: i32,
+        seq: u64,
+    },
+    /// `RankingPowerManager.reset`, 12 hours after the power is used.
+    RankingPowerReset {
+        seq: u64,
+    },
+    /// Java `PurgeRankingManager.updateRankingFromDB`, every 5 minutes on the
+    /// 5-minute mark: the Sunday purge rewards, then the ranking's reload.
+    PurgeRankingUpdate,
     /// Java `BotReportTable.ResetPointTask` — every reporter's daily budget
     /// back to 7, at `BotReportPointsResetHour`. Separate from `DailyReset`:
     /// Java schedules it on its own clock (00:00 here, not 06:30).
@@ -739,6 +931,22 @@ pub enum ScheduledTask {
     /// the siege and re-arms next week (G24 slice 1).
     SiegeStart {
         castle_id: i32,
+        /// The chain's generation: `startAutoTask` cancels the previous
+        /// chain, so a hop of an older one fires as a no-op.
+        seq: u64,
+    },
+    /// `Siege._scheduledSiegeInfoTask`: an hour before the siege, every
+    /// player gets the castle's HUD info. `seq` is the arming generation.
+    SiegeInfo {
+        castle_id: i32,
+        seq: u64,
+    },
+    /// `RequestRestartPoint.DeathTask`: a siege attacker's restart after
+    /// Siege.ini's `AttackerRespawn`.
+    AttackerRespawn {
+        object_id: i32,
+        point_type: i32,
+        res_item_id: i32,
     },
     /// The castle-manor daily mode change (`CastleManorManager.changeMode`):
     /// advances APPROVED → MAINTENANCE → MODIFIABLE → APPROVED on the wall
@@ -777,61 +985,31 @@ pub enum ScheduledTask {
     MailExpire {
         message_id: i32,
     },
-    /// TvT's registration window closed (`startQuestTimer("TeleportToArena",
-    /// REGISTRATION_TIME)`, G28): prune offline registrants and either stand up
-    /// the arena or cancel for too few players. A singleton event, so no key.
-    TvtTeleportToArena,
-    /// TvT's warm-up ended (`startQuestTimer("StartFight", WAIT_TIME)`, G28):
-    /// open the arena doors and start the fight timer.
-    TvtStartFight,
-    /// TvT's fight ended (`startQuestTimer("EndFight", FIGHT_TIME)`, G28):
-    /// resolve the winner, reward, and tear the arena down.
-    TvtEndFight,
-    /// A killed TvT participant's timed respawn (`startQuestTimer(
-    /// "ResurrectPlayer", 10000, killedPlayer)`, G28): revive at the team spawn
-    /// with the Ghost Walking invulnerability. Keyed by the victim's object id;
-    /// a stale timer no-ops via the still-dead / still-on-event guard.
-    TvtResurrect {
-        player: i32,
-    },
     /// A cron schedule slot fired (Java's `Schedule<n>` event timer): start the
     /// event and re-arm the slot for its next occurrence. The pattern rides the
     /// task so the re-arm needs no registry lookup.
+    /// A `custom/events` script's own timer
+    /// ([`crate::game_loop::events::schedule_timer`]); `seq` is the token the
+    /// event keeps, so a stopped event's timer no-ops.
+    EventTimer {
+        event: &'static str,
+        timer: &'static str,
+        seq: u64,
+    },
+    /// An event timer bound to a player (`startQuestTimer(name, delay, null,
+    /// player)`), dispatched like [`Self::EventTimer`].
+    EventPlayerTimer {
+        event: &'static str,
+        timer: &'static str,
+        player: i32,
+        seq: u64,
+    },
     EventSchedule {
+        /// The event script's name.
+        event: String,
         index: usize,
         pattern: String,
     },
-    /// A TvT participant's inactivity clock (Java's `KickPlayer<oid>` /
-    /// `KickPlayerWarning<oid>` quest timers): half-way through, a screen
-    /// warning; at the end, the player is ejected from the arena. Re-armed on
-    /// every headquarters entry, cancelled on exit — `seq` is the player's
-    /// generation, so a re-arm silences the previous pair.
-    TvtInactivity {
-        player: i32,
-        warning: bool,
-        seq: u64,
-    },
-    /// One tick of TvT's second-by-second countdown (Java's `"10"`…`"1"`
-    /// quest timers): show the number on the arena's screen. `seq` is the
-    /// chain's generation — a forfeit or early end bumps it and every pending
-    /// tick from the old chain is dropped.
-    TvtCountdown {
-        seconds: i32,
-        seq: u64,
-    },
-    /// TvT's end-of-match scoreboard (`startQuestTimer("ScoreBoard", 3500)`,
-    /// G28): broadcast `ExPVPMatchCCRecord::FINISH`.
-    TvtScoreBoard,
-    /// TvT's teleport-out (`startQuestTimer("TeleportOut", 7000)`, G28): unfreeze
-    /// participants and tear the arena down.
-    TvtTeleportOut,
-    /// Open a new Lucky Lottery round (Java `Lottery.startLottery`, G26.5): begin
-    /// selling + arm the stop-selling and draw timers. Singleton, so no key.
-    LotteryStart,
-    /// Suspend ticket sales 10 min before the draw (Java `stopSellingTickets`).
-    LotteryStopSelling,
-    /// Draw the round and roll over to the next (Java `finishLottery`).
-    LotteryFinish,
     /// The Monster Race's 1-second cycle beat (Java `MonsterRace.Announcement`
     /// at fixed 1 s rate, G26.5): advance the countdown timeline. Re-arms itself.
     MonsterRaceTick,
@@ -841,6 +1019,9 @@ pub enum ScheduledTask {
     ItemAuctionState {
         auction_id: i32,
     },
+    /// `WorldExchangeManager.checkBidStatus` at its `BidItemsIntervalStatusCheck`
+    /// fixed rate: expire the listings past their end time. Re-arms itself.
+    WorldExchangeCheck,
     /// A timed punishment's expiry (Java `PunishmentTask` scheduling itself at
     /// `expirationTime`, G31): drop the punishment and run its release effect
     /// (jail-out teleport). Keyed by the `punishments.id`; a stale timer (the
@@ -879,6 +1060,56 @@ pub enum ScheduledTask {
         object_id: i32,
         message: String,
         punishment: crate::model::punishment::IllegalActionPunishment,
+    },
+    /// `EnterWorld`'s attendance notice, `AttendanceRewardDelay` minutes
+    /// after a login whose reward was available: the day's reward is ready.
+    /// Fires only for the login that armed it (`login_tick`).
+    AttendanceNotify {
+        object_id: i32,
+        login_tick: u64,
+        day: i32,
+    },
+    /// `CaptchaRequest`'s timeout, `ValidationTime` minutes after it was
+    /// made: the unanswered captcha's penalty. Fires only for the request
+    /// that armed it (`token`).
+    CaptchaTimeout {
+        object_id: i32,
+        token: u64,
+    },
+    /// `.gotolove`'s `EscapeFinalizer`, `WeddingTeleportDuration` seconds on:
+    /// to where the partner stood. Fires only for the command that armed it
+    /// (`token`).
+    WeddingTeleport {
+        object_id: i32,
+        token: u64,
+        to: (i32, i32, i32),
+    },
+    /// A fake player's `scheduleDeny`, 10 s after the request; clears the
+    /// `blockRequest` armed with `seq`.
+    FakePlayerDeny {
+        object_id: i32,
+        seq: u64,
+        request: crate::model::components::social::FakePlayerRequest,
+    },
+    /// A `PvpFlaggingStopTask` quest timer on a fake player.
+    FakePlayerFlag {
+        npc_oid: i32,
+        event: crate::model::components::combat::FakePlayerFlagEvent,
+        seq: u64,
+    },
+    /// `FakePlayerChatManager.manageChat`'s delayed answer to a whisper.
+    FakePlayerChat {
+        player_oid: i32,
+        fpc_name: String,
+        message: String,
+    },
+    /// `CancelReturn`'s delayed give-back in the three dispel effects: what
+    /// the cancel took, as `(skill_id, skill_level, abnormal_time,
+    /// expires_at_tick)`, so the time left is read when it runs, as Java's
+    /// `BuffInfo.getTime()` is.
+    CancelReturn {
+        object_id: i32,
+        buffs: Vec<(i32, i32, i32, u64)>,
     },
 }
 
@@ -926,6 +1157,11 @@ impl Scheduler {
         let seq = self.next_seq;
         self.next_seq += 1;
         self.heap.push(Entry { fire_at, seq, task });
+    }
+
+    /// Java `ScheduledFuture.cancel(false)`: drop every queued copy of `task`.
+    pub fn cancel(&mut self, task: &ScheduledTask) {
+        self.heap.retain(|e| e.task != *task);
     }
 
     /// Pop every task due at or before `now`, in (fire_at, insertion) order.

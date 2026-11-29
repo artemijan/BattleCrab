@@ -75,7 +75,7 @@ pub(crate) fn handle_bypass_user_cmd(world: &mut World, client_id: u32, body: &[
         USER_CMD_CLAN_WAR_ATTACK | USER_CMD_CLAN_WAR_UNDER_ATTACK => {
             clan_wars_list(world, client_id, object_id, command_id)
         }
-        USER_CMD_INSTANCE_ZONE => instance_zone(world, client_id, object_id),
+        USER_CMD_INSTANCE_ZONE => send_inzone_waiting(world, client_id, object_id, false),
         USER_CMD_CHANNEL_DELETE => channel_delete(world, client_id, object_id),
         USER_CMD_CHANNEL_LEAVE => channel_leave(world, client_id, object_id),
         USER_CMD_CHANNEL_INFO => channel_info(world, client_id, object_id),
@@ -101,22 +101,32 @@ pub(crate) fn handle_bypass_user_cmd(world: &mut World, client_id: u32, body: &[
     }
 }
 
-/// Port of `usercommandhandlers/Loc.java`: the map region's `locId` is itself
-/// the "Current location: $s1 / $s2 / $s3 (near …)" system-message id.
-/// Simplifications: no `RespawnZone` redirect (zone type unported), and the
-/// three coordinate params are always attached — every `locId` this dist's
+/// Port of `usercommandhandlers/Loc.java`: the region's `locId` is itself
+/// the "Current location: … (near …)" system-message id. Inside a
+/// `RespawnZone` it is the restart region the zone names for a Human
+/// (`getAllRespawnPoints().get(Race.HUMAN)`), whatever the player's race.
+/// The three coordinates are always attached: every `locId` this dist's
 /// mapregion files reference is a 3-param location message (Java checks
 /// `getParamCount() == 3` against its message table, which isn't ported).
 fn loc(world: &World, client_id: u32, object_id: i32) {
     let Some(pos) = world.objects.get_component::<Position>(&object_id) else {
         return;
     };
-    let loc_id = world
-        .data
-        .map_region
-        .region_at(pos.x, pos.y)
-        .map(|r| r.loc_id)
-        .unwrap_or(0);
+    let regions = &world.data.map_region;
+    let loc_id = match regions.respawn_zone_at(pos.x, pos.y, pos.z) {
+        Some(zone) => {
+            let race = world
+                .objects
+                .get_component::<crate::model::Player>(&object_id)
+                .and_then(|p| crate::enums::Race::from_ordinal(p.race));
+            let point = zone
+                .race_points
+                .get(&crate::enums::Race::Human)
+                .map(String::as_str);
+            regions.restart_region_loc_id(point, race.or(Some(crate::enums::Race::Human)))
+        }
+        None => regions.loc_id_at(pos.x, pos.y),
+    };
     let packet = if loc_id > 0 {
         server_packets::system_message_with(
             loc_id as i16,
@@ -137,11 +147,27 @@ fn loc(world: &World, client_id: u32, object_id: i32) {
 
 /// Port of `usercommandhandlers/Unstuck.java`: cast the escape skill and let
 /// its `Escape TOWN` effect do the teleport on landing. Skipped guards
-/// (systems don't exist): jail, faction, olympiad, mute, observer, combat
-/// flag, `isMovementDisabled` beyond death.
+/// (systems don't exist): jail, olympiad, mute, observer, combat flag,
+/// `isMovementDisabled` beyond death.
 fn unstuck(world: &mut World, client_id: u32, object_id: i32) {
-    // `isCastingNow || isAlikeDead` → refuse silently (Java returns false).
-    if world.objects.has_component::<Casting>(&object_id) || helpers::is_dead(world, object_id) {
+    // The faction system's: a player of no side stays put.
+    if world.cfg.faction.enabled
+        && !crate::game_loop::character::faction::is_good(world, object_id)
+        && !crate::game_loop::character::faction::is_evil(world, object_id)
+    {
+        send_message(
+            world,
+            client_id,
+            "You cannot use this function while you are neutral.",
+        );
+        return;
+    }
+    // `isCastingNow || isAlikeDead || isCombatFlagEquipped` → refuse silently
+    // (Java returns false).
+    if world.objects.has_component::<Casting>(&object_id)
+        || helpers::is_dead(world, object_id)
+        || crate::game_loop::siege::combat_flag::is_equipped(world, object_id)
+    {
         return;
     }
     let (is_gm, interval) = {
@@ -214,13 +240,28 @@ fn unstuck(world: &mut World, client_id: u32, object_id: i32) {
 
 /// Port of `usercommandhandlers/Time.java` — the in-game clock, in the client's
 /// own "current time is $s1:$s2" message (a night variant of the same string).
-/// `DisplayServerTime`'s extra line is config-gated off on this dist.
+/// `Custom/ServerTime.ini`'s `DisplayServerTime` adds "Server time is
+/// H:mm." (the server clock, UTC here).
 fn time(world: &World, client_id: u32) {
-    let (message, hour, minute) = time_message(commons::util::now_millis());
+    let now = commons::util::now_millis();
+    let (message, hour, minute) = time_message(now);
     // Java pads the minutes to two digits and passes both as *strings*.
     let packet =
         server_packets::system_message_with(message, &[SmParam::Text(hour), SmParam::Text(minute)]);
     helpers::send_to_client(world, client_id, packet);
+    if world.cfg.server_time.display {
+        send_message(world, client_id, &server_time_line(now));
+    }
+}
+
+/// `"Server time is " + DateTimeFormatter.ofPattern("H:mm.")`.
+pub(in crate::game_loop) fn server_time_line(now_millis: i64) -> String {
+    let minutes_of_day = now_millis.div_euclid(60_000).rem_euclid(24 * 60);
+    format!(
+        "Server time is {}:{:02}.",
+        minutes_of_day / 60,
+        minutes_of_day % 60
+    )
 }
 
 /// The message id and the two string params `/time` sends for `now_millis`:
@@ -326,27 +367,22 @@ fn clan_wars_list(world: &World, client_id: u32, object_id: i32, command_id: i32
 }
 
 /// Port of `usercommandhandlers/InstanceZone.java` — `ExInzoneWaiting`, the
-/// instance re-enter window. The penalty list is empty, and that is exact
-/// parity: the only template with a `<reenter>` block on this dist
-/// (LastImperialTomb 136) declares no `apply` attribute, which Java parses as
-/// `InstanceReenterType.NONE` — so `setReenterTime` never fires anywhere,
-/// `character_instance_time` stays empty, and Java's own list is permanently
-/// empty too (verified 2026-08-06). The current instance's template id is
-/// real.
-fn instance_zone(world: &World, client_id: u32, object_id: i32) {
-    // Java `InstanceManager.getPlayerInstance(player, false).getTemplateId()`;
-    // -1 when the player is in the overworld.
-    let instance_id = helpers::instance_of(world, object_id);
-    let template_id = world
-        .instances
-        .get(instance_id)
-        .map(|i| i.template_id)
-        .filter(|&id| id >= 0)
-        .unwrap_or(-1);
+/// instance re-enter window: the current instance's template and every live
+/// re-entry penalty, in seconds left. `RequestInzoneWaitingTime` (0xD0:0xBD)
+/// sends the same with its `hide` byte (`readByte() == 0`).
+pub(crate) fn send_inzone_waiting(world: &mut World, client_id: u32, object_id: i32, hide: bool) {
+    let template_id =
+        crate::game_loop::space::instances::allowed_instance_template(world, object_id);
+    let now = commons::util::now_millis();
+    let times: Vec<(i32, i32)> =
+        crate::game_loop::space::instances::all_instance_times(world, object_id)
+            .into_iter()
+            .map(|(id, time)| (id, ((time - now) / 1000) as i32))
+            .collect();
     helpers::send_to_client(
         world,
         client_id,
-        server_packets::ex_inzone_waiting(template_id, &[]),
+        server_packets::ex_inzone_waiting(template_id, &times, hide),
     );
 }
 
@@ -621,7 +657,7 @@ fn olympiad_stat(world: &World, client_id: u32, object_id: i32) {
         send_sm(
             world,
             client_id,
-            sm_ids::THE_OLYMPIAD_GAMES_ARE_NOT_CURRENTLY_IN_PROGRESS,
+            sm_ids::THE_OLYMPIAD_IS_NOT_HELD_RIGHT_NOW,
             &[],
         );
         return;
@@ -721,7 +757,7 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
     let Some(pet_npc_id) = npc::npc_id_of(world, pet) else {
         return;
     };
-    let Some(mount_type) = mount_type_of(world, pet_npc_id) else {
+    let Some(mount_type) = crate::game_loop::admin::mounts::mount_type_of(world, pet_npc_id) else {
         return; // `!pet.isMountable()`
     };
 
@@ -751,17 +787,32 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
         refuse(world, sm_ids::A_STRIDER_CAN_BE_RIDDEN_ONLY_WHEN_STANDING);
         return;
     }
-    //
-    // Fishing and transformation refuse with a bare `ActionFailed`, as in Java.
+    if crate::game_loop::activities::fishing::is_fishing(world, object_id) {
+        refuse(world, sm_ids::YOU_CANNOT_DO_THAT_WHILE_FISHING_2);
+        return;
+    }
+    // Transformation refuses with a bare `ActionFailed`, as in Java.
     if world
         .objects
-        .has_component::<crate::model::components::player::FishingSession>(&object_id)
-        || world
-            .objects
-            .get_component::<Player>(&object_id)
-            .is_some_and(|p| p.transform_id != 0)
+        .get_component::<Player>(&object_id)
+        .is_some_and(|p| p.transform_id != 0)
     {
         helpers::send_action_failed(world, client_id);
+        return;
+    }
+    // Any Combat Flag in the bag, worn or not ("FIXME: Wrong Message").
+    if crate::game_loop::character::inventory::count_of(
+        world,
+        object_id,
+        crate::game_loop::siege::combat_flag::ORC_FORTRESS_FLAG,
+    ) > 0
+    {
+        helpers::send_action_failed(world, client_id);
+        send_message(
+            world,
+            client_id,
+            "You cannot mount a steed while holding a flag.",
+        );
         return;
     }
     if !crate::geo::distance::within_3d(world, object_id, pet, MOUNT_RANGE) {
@@ -785,21 +836,6 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
         // hp/exp/fed deltas since its summon.
         crate::game_loop::servitor::sync_pet_row(world, object_id);
         crate::game_loop::servitor::unsummon_servitor(world, object_id);
-    }
-}
-
-/// Java `MountType.findByNpcId` — the pet template's mount category
-/// (`STRIDER` / `WYVERN_GROUP` / `WOLF_GROUP`), `None` for an unrideable pet.
-fn mount_type_of(world: &World, npc_id: i32) -> Option<u8> {
-    let c = &world.data.categories;
-    if c.contains("STRIDER", npc_id) {
-        Some(1)
-    } else if c.contains("WYVERN_GROUP", npc_id) {
-        Some(2)
-    } else if c.contains("WOLF_GROUP", npc_id) {
-        Some(3)
-    } else {
-        None
     }
 }
 

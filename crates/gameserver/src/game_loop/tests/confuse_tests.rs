@@ -5,8 +5,8 @@
 //! `faction_call`'s NPC-only neighbour scan doesn't provide". Building
 //! `visibility::visible_creatures` once unblocks both.
 //!
-//! Madness 1105, Curse Discord 1163 and Confusion 2 each carry **only** the
-//! unported effect, so all three were dropped whole.
+//! Curse Discord 1163 carries **only** the Confuse effect, so it was dropped
+//! whole.
 
 use super::*;
 
@@ -375,17 +375,13 @@ fn randomize_hate_ignores_a_player_target() {
 // Real dist data
 // ---------------------------------------------------------------------------
 
-/// The three skills that carry *only* one of these effects — the ones that were
-/// dropped whole. Confusion 2's chance is the real 80, and the Confuse skills
-/// default to 100 (they declare no `<chance>` at all).
+/// The Confuse and RandomizeHate carriers parse with their real chances.
 #[test]
 fn real_dist_skills_parse_with_their_chances() {
     let skills = dist::skills();
 
-    // Every one of these declares a real `<chance>` — **none** falls back to
-    // the parser's default of 100, so the default is exercised by no shipped
-    // skill on this dist.
-    for (id, chance) in [(1105, 20), (1163, 20), (1213, 60)] {
+    // Both Confuse skills declare a real `<chance>`.
+    for (id, chance) in [(1163, 20), (1213, 60)] {
         let skill = skills
             .get(id, 1)
             .unwrap_or_else(|| panic!("skill {id} loads"));
@@ -395,28 +391,24 @@ fn real_dist_skills_parse_with_their_chances() {
         });
         assert_eq!(got, Some(chance), "skill {id} carries Confuse at {chance}%");
     }
-    // Madness and Curse Discord carry *only* Confuse — the reason both were
-    // dropped whole before this slice.
-    for id in [1105, 1163] {
-        assert_eq!(
-            skills.get(id, 1).unwrap().effects.len(),
-            1,
-            "skill {id} has exactly one effect"
-        );
-    }
-
-    let confusion = skills.get(2, 1).expect("Confusion loads");
+    // Curse Discord carries *only* Confuse — the reason it was dropped whole
+    // before this slice.
     assert_eq!(
-        confusion.effects.len(),
+        skills.get(1163, 1).unwrap().effects.len(),
         1,
-        "Confusion carries only RandomizeHate"
+        "Curse Discord has exactly one effect"
     );
+
+    // Potion of Critical Escape 2074 declares no `<chance>`: Java's default 100.
+    let potion = skills
+        .get(2074, 1)
+        .expect("Potion of Critical Escape loads");
     assert!(
-        matches!(
-            confusion.effects[0],
-            SkillEffect::RandomizeHate { chance: 80 }
-        ),
-        "with its real 80% chance"
+        potion
+            .effects
+            .iter()
+            .any(|e| matches!(e, SkillEffect::RandomizeHate { chance: 100 })),
+        "RandomizeHate falls back to 100"
     );
 
     // Switch 12 pairs it with the already-ported TargetCancel, which must survive.
@@ -436,22 +428,22 @@ fn real_dist_skills_parse_with_their_chances() {
     );
 }
 
-/// The `abnormalTime="20"` **attribute** on Madness/Curse Discord/Seal of
-/// Mirage's `<effect>` element is dead data: Java's `parseNamedParamInfo` reads
-/// only `name`/`level`/`from|toLevel`/`sub*Level` off an effect, so the
-/// attribute is silently ignored — and none of these skills has an
-/// `<abnormalTime>` *child*, which is where a real duration would live.
+/// The `abnormalTime="20"` **attribute** on Curse Discord/Seal of Mirage's
+/// `<effect>` element is dead data: Java's `parseNamedParamInfo` reads only
+/// `name`/`level`/`from|toLevel`/`sub*Level` off an effect. Curse Discord also
+/// has a real `<abnormalTime>20</abnormalTime>` child; Seal of Mirage has none.
 ///
-/// That is what makes `effect_flag::CONFUSED` unreachable: with no duration
-/// there is no buff for an instant effect's flag to persist in.
+/// The duration still doesn't make `effect_flag::CONFUSED` reachable:
+/// `applyEffectScope` fires instant effects and adds only continuous ones to
+/// the `BuffInfo`, so Curse Discord's 20 s buff holds no Confuse.
 #[test]
-fn confuse_skills_have_no_real_abnormal_time() {
+fn only_curse_discord_has_a_real_abnormal_time() {
     let skills = dist::skills();
-    for id in [1105, 1163, 1213] {
+    for (id, time) in [(1163, 20), (1213, 0)] {
         assert_eq!(
             skills.get(id, 1).unwrap().abnormal_time,
-            0,
-            "skill {id} has no duration"
+            time,
+            "skill {id} duration"
         );
     }
 }

@@ -1,29 +1,50 @@
-//! `AdminGeodata`'s geo *editor* — the half of the handler that changes
-//! geodata rather than reporting it: the community-board cell panels
-//! (`//geoedit`, `//ge`), the NSWE passability edits their buttons fire
-//! (`//geoenable*`/`//geodisable*` and Java's `//en`/`//dn`/`//es`/… aliases)
-//! and the region export (`//geosave`, `//geosaveall`).
+//! `AdminGeodata`, ported against Java: one chain over the command
+//! ([`admin_geodata`]), the read-only queries (`//geo_pos`, `//geo_can_see`,
+//! `//geomap`, `//geocell`), the community-board cell panels (`//geoedit`,
+//! `//ge`), the NSWE edits their buttons fire (`//geoenable*`/
+//! `//geodisable*` and the `//en`/`//dn`/… aliases), `//geomap_reload` and
+//! the region export (`//geosave`, `//geosaveall`).
 //!
 //! The panels are drawn from the GM's heading, so "north" on screen is always
 //! the direction they face: `//geoedit` rotates a 19×19 button grid of geo
 //! cells, `//ge <geoX> <geoY>` rotates the four-arrow editor for one cell.
-//! Every button routes back through the short alias with explicit cell coords,
-//! which is why the aliases exist at all.
+//! Every button routes back through the short alias with explicit cell coords.
 //!
-//! Edits themselves live in the engine's override map (the region files stay
-//! mmap'd read-only, unlike Java's mutable block objects); `//geosave` folds
-//! them back into the on-disk format — see [`geo::region::Region::write_to`].
+//! Edits live in the engine's override map (the region files stay mmap'd
+//! read-only, unlike Java's mutable block objects); `//geosave` folds them
+//! back into the on-disk format — see [`geo::region::Region::write_to`].
+//!
+//! Java's quirks, kept as written:
+//!
+//! - **`//geo_spawn_pos` is `//geo_pos`**: both report `getHeight`.
+//! - **`//geo_can_move` tests line of sight**, not movement, and answers
+//!   "Can move beeline." / "Can not move beeline!".
+//! - **`//geodisablenorth` and `//dn` default their geoX to `getGeoY(getX())`**,
+//!   a cell far from the GM, where every other edit uses `getGeoX`.
+//! - **The edits read `geoX` and `geoY` one at a time**: one number is geoX
+//!   with the GM's own geoY. A bad number is the handler's
+//!   `NumberFormatException` line. The long forms edit silently; only the
+//!   short aliases (no "geo" in the command) re-open `//ge` on the cell.
+//! - **`//ge` with one number is a `NoSuchElementException`**, and a missing
+//!   panel html is a `NullPointerException`, both as the handler's line.
+//! - **`//geosaveall` walks tiles x 10–28, y 10–27**: Java starts its world x
+//!   one tile west of `TILE_X_MIN` and its y on `TILE_Y_MIN`, so the sweep is
+//!   shifted one tile against the loaded range. The port writes the files on
+//!   a worker thread (the dist geodata is about 1.4 GB) and sends Java's lines
+//!   as each file lands.
 
-use crate::game_loop::helpers::nth_arg;
+use crate::game_loop::combat::target;
+use crate::game_loop::helpers::{instance_of, send_sm_bare_to_client};
 use crate::game_loop::space::position::maybe_position;
 use std::path::Path;
 
 use crate::game_loop::community_board::send_cb_html;
 use crate::geo;
 use crate::network::server_packets;
+use crate::network::server_packets::sm_ids;
 use crate::world::World;
 
-use super::send_message;
+use super::send_sys_message;
 
 /// Java `AdminGeodata.getPlayerDirection`: 0 = north, 1 = east, 2 = south,
 /// 3 = west, from the GM's heading.
@@ -58,6 +79,189 @@ fn rotate(direction: u8, dx: i32, dy: i32) -> (i32, i32) {
     }
 }
 
+/// The NPE a `null` `getHtm` result throws at its first `replace`.
+const CONTENT_NPE: &str = "java.lang.NullPointerException: Cannot invoke \"String.replace(java.lang.CharSequence, java.lang.CharSequence)\" because \"content\" is null";
+
+/// `AdminGeodata.onCommand`: `StringTokenizer(command, " ")`, then a switch on
+/// the first token, lowercased.
+pub(super) fn admin_geodata(world: &mut World, client_id: u32, gm: i32, full: &str) {
+    let mut st = full.split(' ').filter(|t| !t.is_empty());
+    let actual = st.next().unwrap_or("");
+    let Some(pos) = maybe_position(world, gm) else {
+        return;
+    };
+    let geo = world.geo.clone();
+    match actual.to_lowercase().as_str() {
+        "admin_geo_pos" | "admin_geo_spawn_pos" => {
+            let (gx, gy) = (geo.get_geo_x(pos.x), geo.get_geo_y(pos.y));
+            let text = if geo.has_geo_pos(gx, gy) {
+                format!(
+                    "WorldX: {}, WorldY: {}, WorldZ: {}, GeoX: {gx}, GeoY: {gy}, GeoZ: {}",
+                    pos.x,
+                    pos.y,
+                    pos.z,
+                    geo.get_height(pos.x, pos.y, pos.z)
+                )
+            } else {
+                "There is no geodata at this position.".to_string()
+            };
+            send_sys_message(world, client_id, &text);
+        }
+        cmd @ ("admin_geo_can_move" | "admin_geo_can_see") => {
+            let Some(t) = target::current(world, gm) else {
+                send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+                return;
+            };
+            let sees = can_see_object(world, gm, t);
+            match (cmd, sees) {
+                ("admin_geo_can_move", true) => {
+                    send_sys_message(world, client_id, "Can move beeline.");
+                }
+                ("admin_geo_can_move", false) => {
+                    send_sys_message(world, client_id, "Can not move beeline!");
+                }
+                (_, true) => send_sys_message(world, client_id, "Can see target."),
+                (_, false) => send_sm_bare_to_client(world, client_id, sm_ids::CANNOT_SEE_TARGET),
+            }
+        }
+        "admin_geogrid" => {
+            let rest: Vec<&str> = st.collect();
+            super::debug_draw::admin_geogrid(world, client_id, gm, &rest);
+        }
+        "admin_geomap" => {
+            let ((tx, ty), (min_x, min_y), (max_x, max_y)) = geo.geomap_tile(pos.x, pos.y);
+            send_sys_message(
+                world,
+                client_id,
+                &format!("GeoMap: {tx}_{ty} ({min_x},{min_y} to {max_x},{max_y})"),
+            );
+        }
+        "admin_geomap_reload" => {
+            let (x, y) = match st.next() {
+                Some(t) => {
+                    let mut split = t.split('_');
+                    match (
+                        split.next().and_then(|v| v.parse::<i32>().ok()),
+                        split.next().and_then(|v| v.parse::<i32>().ok()),
+                    ) {
+                        (Some(x), Some(y)) => (x, y),
+                        _ => {
+                            send_sys_message(
+                                world,
+                                client_id,
+                                "Could not parse geomap_reload command parameters.",
+                            );
+                            return;
+                        }
+                    }
+                }
+                None => geo.geomap_tile(pos.x, pos.y).0,
+            };
+            let text = if geo.reload_region(x, y) {
+                format!("GeoMap: {x}_{y} reloaded successfully.")
+            } else {
+                format!("Failed to reload GeoMap: {x}_{y}")
+            };
+            send_sys_message(world, client_id, &text);
+        }
+        "admin_geocell" => {
+            let (gx, gy) = (geo.get_geo_x(pos.x), geo.get_geo_y(pos.y));
+            let gz = geo.get_nearest_z(gx, gy, pos.z);
+            let (wx, wy) = (geo.get_world_x(gx), geo.get_world_y(gy));
+            send_sys_message(
+                world,
+                client_id,
+                &format!("GeoCell: {gx}, {gy}. XYZ ({wx}, {wy}, {gz})"),
+            );
+        }
+        "admin_geosave" => admin_geosave(world, client_id, gm),
+        "admin_geosaveall" => admin_geosaveall(world, client_id),
+        cmd @ ("admin_geoenablenorth"
+        | "admin_en"
+        | "admin_geodisablenorth"
+        | "admin_dn"
+        | "admin_geoenablesouth"
+        | "admin_es"
+        | "admin_geodisablesouth"
+        | "admin_ds"
+        | "admin_geoenableeast"
+        | "admin_ee"
+        | "admin_geodisableeast"
+        | "admin_de"
+        | "admin_geoenablewest"
+        | "admin_ew"
+        | "admin_geodisablewest"
+        | "admin_dw") => {
+            let (nswe, enable) = match cmd {
+                "admin_geoenablenorth" | "admin_en" => (geo::NSWE_NORTH, true),
+                "admin_geodisablenorth" | "admin_dn" => (geo::NSWE_NORTH, false),
+                "admin_geoenablesouth" | "admin_es" => (geo::NSWE_SOUTH, true),
+                "admin_geodisablesouth" | "admin_ds" => (geo::NSWE_SOUTH, false),
+                "admin_geoenableeast" | "admin_ee" => (geo::NSWE_EAST, true),
+                "admin_geodisableeast" | "admin_de" => (geo::NSWE_EAST, false),
+                "admin_geoenablewest" | "admin_ew" => (geo::NSWE_WEST, true),
+                _ => (geo::NSWE_WEST, false),
+            };
+            let default_x = if nswe == geo::NSWE_NORTH && !enable {
+                geo.get_geo_y(pos.x)
+            } else {
+                geo.get_geo_x(pos.x)
+            };
+            let mut next = |default: i32| match st.next() {
+                None => Ok(default),
+                Some(t) => t.parse::<i32>().map_err(|_| t),
+            };
+            let gx = match next(default_x) {
+                Ok(v) => v,
+                Err(t) => return super::handler_nfe(world, client_id, full, t),
+            };
+            let gy = match next(geo.get_geo_y(pos.y)) {
+                Ok(v) => v,
+                Err(t) => return super::handler_nfe(world, client_id, full, t),
+            };
+            if !geo.has_geo_pos(gx, gy) {
+                send_sys_message(world, client_id, "There is no geodata at this position.");
+                return;
+            }
+            if enable {
+                geo.set_nearest_nswe(gx, gy, pos.z, nswe);
+            } else {
+                geo.unset_nearest_nswe(gx, gy, pos.z, nswe);
+            }
+            if !actual.contains("geo") {
+                admin_geodata(world, client_id, gm, &format!("admin_ge {gx} {gy}"));
+            }
+        }
+        "admin_geoedit" => geoedit(world, client_id, full, &pos),
+        "admin_ge" => {
+            let Some(first) = st.next() else {
+                admin_geodata(world, client_id, gm, "admin_geoedit");
+                return;
+            };
+            cell_panel(world, client_id, full, &pos, first, st.next());
+        }
+        _ => {}
+    }
+}
+
+/// `GeoEngine.canSeeTarget(WorldObject, WorldObject)`: a door or an
+/// artefact is always seen; otherwise both in one instance and the line
+/// clear.
+fn can_see_object(world: &World, from: i32, target: i32) -> bool {
+    if world
+        .objects
+        .has_component::<crate::model::door::Door>(&target)
+        || crate::game_loop::skills::cast::is_artefact(world, target)
+    {
+        return true;
+    }
+    let (Some(a), Some(b)) = (maybe_position(world, from), maybe_position(world, target)) else {
+        return false;
+    };
+    instance_of(world, from) == instance_of(world, target)
+        && world.geo.can_see_target(a.x, a.y, a.z, b.x, b.y, b.z)
+}
+
 const PASSABLE_BG: &str = "L2UI_CH3.minibar_food";
 const BLOCKED_BG: &str = "L2UI_CH3.minibar_arrow";
 
@@ -72,12 +276,14 @@ fn read_admin_htm(world: &World, client_id: u32, name: &str) -> Option<String> {
 /// `//geoedit` — the 19×19 cell grid (Java's `geoRadius = 9`), each button a
 /// `//ge <geoX> <geoY>` into the single-cell editor, each background telling
 /// whether that cell is open in all four directions.
-pub(super) fn admin_geoedit(world: &mut World, client_id: u32, object_id: i32) {
-    let Some(pos) = maybe_position(world, object_id) else {
-        return;
-    };
+fn geoedit(
+    world: &mut World,
+    client_id: u32,
+    full: &str,
+    pos: &crate::model::components::space::Position,
+) {
     let Some(mut content) = read_admin_htm(world, client_id, "geoedit.htm") else {
-        send_message(world, client_id, "Missing data/html/admin/geoedit.htm.");
+        super::handler_exception(world, client_id, full, CONTENT_NPE);
         return;
     };
     let direction = player_direction(pos.heading);
@@ -104,28 +310,19 @@ pub(super) fn admin_geoedit(world: &mut World, client_id: u32, object_id: i32) {
     send_cb_html(world, client_id, &content);
 }
 
-/// `//ge [geoX geoY]` — the single-cell editor: four buttons, one per
+/// `//ge <geoX> <geoY>` — the single-cell editor: four buttons, one per
 /// direction, green when the cell may be exited that way (the button then
-/// *disables* it) and red when it may not (the button enables it). Bare `//ge`
-/// falls back to the grid, as Java does.
-pub(super) fn admin_ge(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    if args.is_empty() {
-        admin_geoedit(world, client_id, object_id);
-        return;
-    }
-    let (Some(gx), Some(gy)) = (nth_arg::<i32>(args, 0), nth_arg::<i32>(args, 1)) else {
-        send_message(world, client_id, "Usage: //ge <geoX> <geoY>");
-        return;
-    };
-    let Some(pos) = maybe_position(world, object_id) else {
-        return;
-    };
+/// *disables* it) and red when it may not (the button enables it).
+fn cell_panel(
+    world: &mut World,
+    client_id: u32,
+    full: &str,
+    pos: &crate::model::components::space::Position,
+    first: &str,
+    second: Option<&str>,
+) {
     let Some(mut content) = read_admin_htm(world, client_id, "geoedit_cell.htm") else {
-        send_message(
-            world,
-            client_id,
-            "Missing data/html/admin/geoedit_cell.htm.",
-        );
+        super::handler_exception(world, client_id, full, CONTENT_NPE);
         return;
     };
 
@@ -154,6 +351,22 @@ pub(super) fn admin_ge(world: &mut World, client_id: u32, object_id: i32, args: 
         }
     }
 
+    let gx = match first.parse::<i32>() {
+        Ok(v) => v,
+        Err(_) => return super::handler_nfe(world, client_id, full, first),
+    };
+    let gy = match second.map(|t| (t, t.parse::<i32>())) {
+        None => {
+            return super::handler_exception(
+                world,
+                client_id,
+                full,
+                "java.util.NoSuchElementException",
+            );
+        }
+        Some((_, Ok(v))) => v,
+        Some((t, Err(_))) => return super::handler_nfe(world, client_id, full, t),
+    };
     let z = world.geo.get_nearest_z(gx, gy, pos.z);
     for (slot, bit, enable, disable) in [
         ("n", geo::NSWE_NORTH, "en", "dn"),
@@ -173,74 +386,6 @@ pub(super) fn admin_ge(world: &mut World, client_id: u32, object_id: i32, args: 
     send_cb_html(world, client_id, &content);
 }
 
-/// `//geoenable<dir>` / `//geodisable<dir>` and their `//en`/`//dn`/… aliases —
-/// set or clear one NSWE passability bit (Java `setNearestNswe` /
-/// `unsetNearestNswe`). The cell is the GM's own unless the command carries
-/// `<geoX> <geoY>`, which is how the `//ge` panel's buttons address it; those
-/// short forms then re-open the panel on the edited cell, so the GM sees the
-/// arrow flip. The edit layers over the immutable base geodata and takes
-/// effect immediately for movement/pathfinding.
-pub(super) fn admin_geo_nswe(
-    world: &mut World,
-    client_id: u32,
-    object_id: i32,
-    nswe: u8,
-    enable: bool,
-    args: &[&str],
-    reopen_panel: bool,
-) {
-    let Some(pos) = maybe_position(world, object_id) else {
-        return;
-    };
-    // Java reads the pair as `geoX geoY`; a partial pair falls back to the
-    // GM's own cell, as `hasMoreTokens()` does there.
-    let (gx, gy) = match (nth_arg::<i32>(args, 0), nth_arg::<i32>(args, 1)) {
-        (Some(x), Some(y)) => (x, y),
-        // NOTE: Java's `admin_geodisablenorth` branch reads its default geoX
-        // through `getGeoY(getX())` — a copy-paste slip that would edit a cell
-        // 4096 columns away. Every other branch uses `getGeoX`, and the panel
-        // always passes explicit coords, so the slip is only reachable by
-        // typing `//geodisablenorth` bare; ported as the correct `getGeoX`.
-        _ => (world.geo.get_geo_x(pos.x), world.geo.get_geo_y(pos.y)),
-    };
-    if !world.geo.has_geo_pos(gx, gy) {
-        send_message(world, client_id, "There is no geodata at this position.");
-        return;
-    }
-    if enable {
-        world.geo.set_nearest_nswe(gx, gy, pos.z, nswe);
-    } else {
-        world.geo.unset_nearest_nswe(gx, gy, pos.z, nswe);
-    }
-    if reopen_panel {
-        admin_ge(
-            world,
-            client_id,
-            object_id,
-            &[&gx.to_string(), &gy.to_string()],
-        );
-    } else {
-        send_message(
-            world,
-            client_id,
-            &format!(
-                "Cell {gx},{gy}: {} {}.",
-                dir_name(nswe),
-                if enable { "enabled" } else { "disabled" }
-            ),
-        );
-    }
-}
-
-fn dir_name(nswe: u8) -> &'static str {
-    match nswe {
-        geo::NSWE_NORTH => "north",
-        geo::NSWE_SOUTH => "south",
-        geo::NSWE_EAST => "east",
-        _ => "west",
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Region export (`Region.saveToFile`)
 // ---------------------------------------------------------------------------
@@ -250,7 +395,7 @@ fn dir_name(nswe: u8) -> &'static str {
 fn geoedit_dir(world: &World, client_id: u32) -> Option<std::path::PathBuf> {
     let dir = std::path::PathBuf::from(&world.geoedit_path);
     if std::fs::create_dir_all(&dir).is_err() {
-        send_message(world, client_id, "Could not create output directory.");
+        send_sys_message(world, client_id, "Could not create output directory.");
         return None;
     }
     Some(dir)
@@ -258,7 +403,7 @@ fn geoedit_dir(world: &World, client_id: u32) -> Option<std::path::PathBuf> {
 
 /// `//geosave` — write the region the GM is standing in, runtime NSWE edits
 /// folded into the cells they changed.
-pub(super) fn admin_geosave(world: &mut World, client_id: u32, object_id: i32) {
+fn admin_geosave(world: &mut World, client_id: u32, object_id: i32) {
     let Some(pos) = maybe_position(world, object_id) else {
         return;
     };
@@ -267,7 +412,7 @@ pub(super) fn admin_geosave(world: &mut World, client_id: u32, object_id: i32) {
     };
     let ((tx, ty), ..) = world.geo.geomap_tile(pos.x, pos.y);
     let message = save_one(&world.geo, tx, ty, &dir);
-    send_message(world, client_id, &message);
+    send_sys_message(world, client_id, &message);
 }
 
 /// One tile's save plus the line Java reports for it.
@@ -280,12 +425,9 @@ fn save_one(geo: &geo::GeoEngine, tile_x: i32, tile_y: i32, dir: &Path) -> Strin
     }
 }
 
-/// `//geosaveall` — every region that has geodata. Java writes them on the
-/// caller's thread; here that is the game loop, and the dist's geodata is
-/// ~1.4 GB, so the sweep runs on a worker thread (the region bytes are an
-/// immutable shared mmap and the edit map is behind an `RwLock`, so nothing
-/// else has to stop) and streams Java's per-region lines back as they land.
-pub(super) fn admin_geosaveall(world: &mut World, client_id: u32) {
+/// `//geosaveall` — every region in Java's sweep that has geodata, x-major,
+/// on a worker thread (see the module doc).
+fn admin_geosaveall(world: &mut World, client_id: u32) {
     let Some(dir) = geoedit_dir(world, client_id) else {
         return;
     };
@@ -293,12 +435,14 @@ pub(super) fn admin_geosaveall(world: &mut World, client_id: u32) {
         return;
     };
     let geo = world.geo.clone();
-    let tiles = geo.loaded_tiles();
-    send_message(
-        world,
-        client_id,
-        &format!("Saving {} regions in the background...", tiles.len()),
-    );
+    let tiles: Vec<(i32, i32)> = geo
+        .loaded_tiles()
+        .into_iter()
+        .filter(|&(x, y)| {
+            ((geo::TILE_X_MIN - 1)..=geo::TILE_X_MAX).contains(&x)
+                && (geo::TILE_Y_MIN..=(geo::TILE_Y_MAX + 1)).contains(&y)
+        })
+        .collect();
     std::thread::spawn(move || {
         let say = |text: String| {
             out.send(bytes::Bytes::from(server_packets::system_message_with(

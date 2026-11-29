@@ -32,6 +32,7 @@ fn give_clan_skills_grants_gates_and_persists() {
         residencial: false,
         residence_ids: Vec::new(),
         level_up_sp: 0,
+        required_items: Vec::new(),
     };
     world
         .data
@@ -51,6 +52,11 @@ fn give_clan_skills_grants_gates_and_persists() {
     world.clans.insert(
         clan_id,
         Clan {
+            sub_pledge_skills: Default::default(),
+            mercenaries: Default::default(),
+            exp: 0,
+            rank: 0,
+            vars: Default::default(),
             id: clan_id,
             name: "SkillClan".into(),
             leader_id: 3001,
@@ -130,7 +136,7 @@ fn give_clan_skills_grants_gates_and_persists() {
     );
 
     // The clan skill shows in the member's merged SkillList (opcode 0x5F).
-    let pkt = helpers::skill_list_packet(&world, 3001).expect("skill list");
+    let pkt = helpers::skill_list_packet(&world, 3001, 0).expect("skill list");
     assert_eq!(pkt[0], 0x5F);
     let count_in_list = i32::from_le_bytes(pkt[1..5].try_into().unwrap());
     assert!(
@@ -154,124 +160,6 @@ fn give_clan_skills_grants_gates_and_persists() {
     );
 }
 
-/// `//give_clan_skills` self-heal: a clan carrying a residence skill (stored by
-/// a pre-fix grant that read the wrong attribute) has it purged — removed from
-/// the clan, reverted on online members, DB row deleted — while the grant
-/// (re-)applies the real clan skills immediately and reports the clan's actual
-/// skill count (not 0) even when it already owned them.
-#[test]
-fn give_clan_skills_purges_residence_and_reapplies() {
-    use crate::data::pledge_skill_tree::PledgeSkillLearn;
-    use crate::model::clan::Clan;
-    use crate::model::components::skills::ClanSkills;
-
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    // Clan skill 370 (HEIR, non-residence) + residence skill 590.
-    world
-        .data
-        .skill_data
-        .insert_for_test(passive_clan_test_skill(370));
-    world
-        .data
-        .skill_data
-        .insert_for_test(passive_clan_test_skill(590));
-    world.data.pledge_skill_trees.insert_for_test(
-        PledgeSkillLearn {
-            skill_id: 370,
-            skill_level: 1,
-            get_level: 3,
-            social_class: Some(3),
-            residencial: false,
-            residence_ids: Vec::new(),
-            level_up_sp: 0,
-        },
-        false,
-    );
-    world.data.pledge_skill_trees.insert_for_test(
-        PledgeSkillLearn {
-            skill_id: 590,
-            skill_level: 1,
-            get_level: 4,
-            social_class: None,
-            residencial: true,
-            residence_ids: Vec::new(),
-            level_up_sp: 0,
-        },
-        false,
-    );
-
-    let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    drain_db(&mut db_rx);
-    let clan_id = 0x3000_0056;
-    // The clan already "owns" 370 and a residence 590 (as a pre-fix grant left it),
-    // and the residence skill is applied to the online leader.
-    let mut skills = std::collections::HashMap::new();
-    skills.insert(370, 1);
-    skills.insert(590, 1);
-    world.clans.insert(
-        clan_id,
-        Clan {
-            id: clan_id,
-            name: "ResClan".into(),
-            leader_id: 3001,
-            level: 8,
-            reputation_score: 0,
-            castle_id: 0,
-            members: vec![clan_member_p(3001)],
-            skills,
-            warehouse: Default::default(),
-            char_penalty_expiry_time: 0,
-            dissolving_expiry_time: 0,
-            rank_privs: Default::default(),
-            new_leader_id: 0,
-            sub_pledges: Default::default(),
-            ally_id: 0,
-            ally_name: String::new(),
-            ally_penalty_expiry_time: 0,
-            ally_penalty_type: 0,
-            crest_id: 0,
-            crest_large_id: 0,
-            ally_crest_id: 0,
-            blood_alliance_count: 0,
-        },
-    );
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .clan_id = clan_id;
-    world.objects.add_components(
-        &3001,
-        ClanSkills(std::collections::HashMap::from([(590, 1)])),
-    );
-
-    let count = clans::give_clan_skills(&mut world, clan_id, false);
-
-    // Residence skill purged from the clan and the member; real skill re-applied.
-    assert!(
-        !world.clans[&clan_id].skills.contains_key(&590),
-        "residence skill purged from clan"
-    );
-    assert!(
-        world.clans[&clan_id].skills.contains_key(&370),
-        "clan skill kept"
-    );
-    let leader_skills = world.objects.get_component::<ClanSkills>(&3001).unwrap();
-    assert!(
-        !leader_skills.0.contains_key(&590),
-        "residence skill reverted on the member"
-    );
-    assert!(
-        leader_skills.0.contains_key(&370),
-        "real clan skill applied immediately (no relog)"
-    );
-    // DB row deleted so a relog can't re-apply it.
-    let cmds = drain_db(&mut db_rx);
-    assert!(cmds.iter().any(|c| matches!(c, db::DbCommand::DeleteClanSkill { clan_id: c, skill_id: 590 } if *c == clan_id)), "residence DB row deleted");
-    // Saturated clan still reports its real (non-residence) skill count, not 0.
-    assert_eq!(count, 1, "reports the clan's applied skill count");
-}
-
 /// `Max{Hp,Mp,Cp}Finalizer`: the buff `mul`/`add` modifiers apply as
 /// `mul·(base·statBonus) + add`, with equipped-item bonuses added *after* the
 /// mul (Java doesn't scale item bonuses by the buff). Regression for the G7 gap
@@ -293,9 +181,29 @@ fn max_vitals_finalizers_apply_buff_modifiers() {
     let mp_base = t.base_mp_max(80) * world.data.stat_bonus.men_bonus(t.base_men);
     let cp_base = t.base_cp_max(80) * world.data.stat_bonus.con_bonus(t.base_con);
 
-    let hp = model::max_vitals::calc_max_hp(&world.data, &t, 80, None, &mods);
-    let mp = model::max_vitals::calc_max_mp(&world.data, &t, 80, None, &mods);
-    let cp = model::max_vitals::calc_max_cp(&world.data, &t, 80, &mods);
+    let hp = model::max_vitals::calc_max_hp(
+        &world.data,
+        &t,
+        &crate::model::components::stats::BaseStats::from_template(&t),
+        80,
+        None,
+        &mods,
+    );
+    let mp = model::max_vitals::calc_max_mp(
+        &world.data,
+        &t,
+        &crate::model::components::stats::BaseStats::from_template(&t),
+        80,
+        None,
+        &mods,
+    );
+    let cp = model::max_vitals::calc_max_cp(
+        &world.data,
+        &t,
+        &crate::model::components::stats::BaseStats::from_template(&t),
+        80,
+        &mods,
+    );
     assert!(
         (hp - (1.5 * hp_base + 100.0)).abs() < 1e-6,
         "MaxHp = mul*base + add"
@@ -305,7 +213,16 @@ fn max_vitals_finalizers_apply_buff_modifiers() {
     // Empty mods leave the base untouched (mul=1, add=0).
     let none = StatModifiers::default();
     assert!(
-        (model::max_vitals::calc_max_hp(&world.data, &t, 80, None, &none) - hp_base).abs() < 1e-6
+        (model::max_vitals::calc_max_hp(
+            &world.data,
+            &t,
+            &crate::model::components::stats::BaseStats::from_template(&t),
+            80,
+            None,
+            &none
+        ) - hp_base)
+            .abs()
+            < 1e-6
     );
 }
 
@@ -363,12 +280,19 @@ fn passive_max_mp_skill_boosts_mp_at_login() {
         qualifier: None,
         two_handed: false,
         hp_percent: 0,
+        gate: None,
     })];
     world.data.skill_data.insert_for_test(s);
 
     let t = world.data.player_templates.get(0).cloned().unwrap();
-    let base_mp =
-        model::max_vitals::calc_max_mp(&world.data, &t, 1, None, &StatModifiers::default());
+    let base_mp = model::max_vitals::calc_max_mp(
+        &world.data,
+        &t,
+        &crate::model::components::stats::BaseStats::from_template(&t),
+        1,
+        None,
+        &StatModifiers::default(),
+    );
 
     let mut chr = dummy_char(7001, "Mage");
     chr.skills = vec![(9001, 1, 0)];
@@ -425,6 +349,7 @@ fn clan_skills_move_max_hp_mp_cp() {
                     qualifier: None,
                     two_handed: false,
                     hp_percent: 0,
+                    gate: None,
                 })
             })
             .collect();
@@ -438,6 +363,7 @@ fn clan_skills_move_max_hp_mp_cp() {
                 residencial: false,
                 residence_ids: Vec::new(),
                 level_up_sp: 0,
+                required_items: Vec::new(),
             },
             false,
         );
@@ -458,9 +384,29 @@ fn clan_skills_move_max_hp_mp_cp() {
         let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
         let none = StatModifiers::default();
         (
-            model::max_vitals::calc_max_hp(&world.data, &t, p.level, Some(inv), &none),
-            model::max_vitals::calc_max_mp(&world.data, &t, p.level, Some(inv), &none),
-            model::max_vitals::calc_max_cp(&world.data, &t, p.level, &none),
+            model::max_vitals::calc_max_hp(
+                &world.data,
+                &t,
+                &crate::model::components::stats::BaseStats::from_template(&t),
+                p.level,
+                Some(inv),
+                &none,
+            ),
+            model::max_vitals::calc_max_mp(
+                &world.data,
+                &t,
+                &crate::model::components::stats::BaseStats::from_template(&t),
+                p.level,
+                Some(inv),
+                &none,
+            ),
+            model::max_vitals::calc_max_cp(
+                &world.data,
+                &t,
+                &crate::model::components::stats::BaseStats::from_template(&t),
+                p.level,
+                &none,
+            ),
         )
     };
 
@@ -468,6 +414,11 @@ fn clan_skills_move_max_hp_mp_cp() {
     world.clans.insert(
         clan_id,
         Clan {
+            sub_pledge_skills: Default::default(),
+            mercenaries: Default::default(),
+            exp: 0,
+            rank: 0,
+            vars: Default::default(),
             id: clan_id,
             name: "VitalClan".into(),
             leader_id: 3001,
@@ -534,6 +485,11 @@ fn siege_skills_granted_to_level5_clan_leader_only() {
     world.clans.insert(
         clan_id,
         Clan {
+            sub_pledge_skills: Default::default(),
+            mercenaries: Default::default(),
+            exp: 0,
+            rank: 0,
+            vars: Default::default(),
             id: clan_id,
             name: "SiegeClan".into(),
             leader_id: 3001,
@@ -623,6 +579,7 @@ fn clan_skills_reapply_on_member_login() {
             residencial: false,
             residence_ids: Vec::new(),
             level_up_sp: 0,
+            required_items: Vec::new(),
         },
         false,
     );
@@ -635,6 +592,11 @@ fn clan_skills_reapply_on_member_login() {
     world.clans.insert(
         clan_id,
         Clan {
+            sub_pledge_skills: Default::default(),
+            mercenaries: Default::default(),
+            exp: 0,
+            rank: 0,
+            vars: Default::default(),
             id: clan_id,
             name: "SkillClan".into(),
             leader_id: 3001,
@@ -703,6 +665,7 @@ fn pledge_skill_learning_spends_reputation() {
         residencial: false,
         residence_ids: Vec::new(),
         level_up_sp: sp,
+        required_items: Vec::new(),
     };
     world
         .data
@@ -740,7 +703,7 @@ fn pledge_skill_learning_spends_reputation() {
     let pkts = drain(&mut a_rx);
     let list = pkts
         .iter()
-        .find(|p| is_ex(p, 0xFA))
+        .find(|p| is_ex(p, 0xFD))
         .expect("ExAcquirableSkillListByClass sent");
     assert_eq!(i16::from_le_bytes([list[3], list[4]]), 2, "PLEDGE type");
 
@@ -812,4 +775,271 @@ fn pledge_skill_learning_spends_reputation() {
     assert_eq!(world.clans[&5000].reputation_score, 5_500);
 }
 
+/// Squad skills (`subPledgeSkillTree`): a leader whose clan owns a castle
+/// learns one for the main clan (sub type 0) with reputation. The members of
+/// pledge type 0 get it with `ExSubPledgeSkillAdd`, the row is stored under
+/// `sub_pledge_id = 0`, `PledgeSkillList` lists it in its squad section, and
+/// a member logging in gets it back.
+#[test]
+fn squad_skills_are_learned_for_the_main_clan() {
+    use crate::data::pledge_skill_tree::PledgeSkillLearn;
+
+    let (mut world, mut db_rx, _link_rx) = quest_test_world();
+    world
+        .data
+        .skill_data
+        .insert_for_test(passive_clan_test_skill(611));
+    world.data.pledge_skill_trees.insert_for_test(
+        PledgeSkillLearn {
+            skill_id: 611,
+            skill_level: 1,
+            get_level: 8,
+            social_class: None,
+            residencial: false,
+            residence_ids: Vec::new(),
+            level_up_sp: 12_000,
+            required_items: Vec::new(),
+        },
+        true,
+    );
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001, 3002]);
+    {
+        let clan = world.clans.get_mut(&5000).unwrap();
+        clan.level = 8;
+        clan.reputation_score = 20_000;
+    }
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+
+    // No castle and no fort: refused without a word.
+    clans::handle_learn_sub_pledge_skill(&mut world, 1, 611, 1, 0);
+    assert!(world.clans[&5000].sub_pledge_skills.is_empty());
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).is_empty()
+    );
+
+    world.clans.get_mut(&5000).unwrap().castle_id = 1;
+    // The info answers with type 3.
+    clans::handle_request_sub_pledge_skill_info(&world, 1, 611, 1);
+    assert!(
+        drain(&mut a_rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::ACQUIRE_SKILL_INFO)
+    );
+    // A sub-unit the clan never founded: "already learned".
+    clans::handle_learn_sub_pledge_skill(&mut world, 1, 611, 1, 100);
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::THIS_SQUAD_SKILL_HAS_ALREADY_BEEN_LEARNED)
+    );
+
+    drain_db(&mut db_rx);
+    clans::handle_learn_sub_pledge_skill(&mut world, 1, 611, 1, 0);
+    assert_eq!(world.clans[&5000].sub_pledge_skills.get(&611), Some(&1));
+    assert!(
+        world.clans[&5000].skills.is_empty(),
+        "not a main clan skill"
+    );
+    assert_eq!(world.clans[&5000].reputation_score, 8_000);
+    assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
+        c,
+        db::DbCommand::SaveClanSkill {
+            clan_id: 5000,
+            skill_id: 611,
+            skill_level: 1,
+            sub_pledge_id: 0,
+            relevel: false,
+            ..
+        }
+    )));
+    let b_pkts = drain(&mut b_rx);
+    assert!(
+        b_pkts
+            .iter()
+            .any(|p| p[..] == [0xFE, 0x77, 0x00, 0, 0, 0, 0, 0x63, 0x02, 0, 0, 1, 0, 0, 0]),
+        "ExSubPledgeSkillAdd(0, 611, 1)"
+    );
+    let list = b_pkts
+        .iter()
+        .find(|p| is_ex(p, 0x3A))
+        .expect("PledgeSkillList");
+    assert_eq!(
+        i32::from_le_bytes(list[7..11].try_into().unwrap()),
+        1,
+        "one squad skill"
+    );
+    assert!(
+        world
+            .objects
+            .get_component::<model::components::skills::ClanSkills>(&3002)
+            .is_some_and(|c| c.0.get(&611) == Some(&1))
+    );
+    let a_pkts = drain(&mut a_rx);
+    assert!(
+        a_pkts
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::ACQUIRE_SKILL_DONE)
+    );
+    assert!(
+        ids_after_opcode(&a_pkts, server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::THERE_ARE_NO_OTHER_SKILLS_TO_LEARN),
+        "the re-shown squad list is empty"
+    );
+
+    // Login: the squad set comes back with the clan's own.
+    clans::remove_clan_skills_from_member(&mut world, 3002);
+    clans::apply_clan_skills_to_member(&mut world, 5000, 3002);
+    assert!(
+        world
+            .objects
+            .get_component::<model::components::skills::ClanSkills>(&3002)
+            .is_some_and(|c| c.0.get(&611) == Some(&1))
+    );
+}
+
+/// Essence's pledge tree prices some levels in items (`LifeCrystalNeeded`):
+/// `AcquireSkillInfo` lists them as `Req(99, id, count, 50)`, the learn
+/// destroys them, and a leader short of them is refused with SM 276.
+#[test]
+fn pledge_skill_learning_spends_the_required_items() {
+    use crate::data::pledge_skill_tree::PledgeSkillLearn;
+    use commons::network::PacketReader;
+
+    let (mut world, ..) = quest_test_world();
+    add_test_npc(&mut world, NPC_OID, 30026, "VillageMaster", 5, 100, 0, 0);
+    world
+        .data
+        .skill_data
+        .insert_for_test(passive_clan_test_skill(370));
+    world.data.pledge_skill_trees.insert_for_test(
+        PledgeSkillLearn {
+            skill_id: 370,
+            skill_level: 1,
+            get_level: 3,
+            social_class: None,
+            residencial: false,
+            residence_ids: Vec::new(),
+            level_up_sp: 0,
+            required_items: vec![(57, 10_000)],
+        },
+        false,
+    );
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001]);
+    world.clans.get_mut(&5000).unwrap().level = 3;
+    drain(&mut a_rx);
+
+    clans::handle_request_pledge_skill_info(&world, 1, 370, 1);
+    let out = drain(&mut a_rx);
+    let info = out
+        .iter()
+        .find(|p| p[0] == server_packets::opcodes::ACQUIRE_SKILL_INFO)
+        .expect("AcquireSkillInfo");
+    let mut r = PacketReader::new(&info[1..]);
+    r.read_bytes(4 + 4 + 8 + 4);
+    assert_eq!(r.read_i32(), Some(1), "one requirement");
+    assert_eq!(r.read_i32_array::<2>(), Some([99, 57]));
+    assert_eq!(r.read_i64(), Some(10_000));
+    assert_eq!(r.read_i32(), Some(50));
+
+    clans::handle_learn_pledge_skill(&mut world, 1, 370, 1);
+    assert!(world.clans[&5000].skills.is_empty(), "no adena, no skill");
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::NOT_ENOUGH_ITEMS_TO_LEARN_THE_SKILL)
+    );
+
+    give_item(&mut world, 3001, 9001, 57, 15_000);
+    clans::handle_learn_pledge_skill(&mut world, 1, 370, 1);
+    assert_eq!(world.clans[&5000].skills.get(&370), Some(&1));
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Inventory>(&3001)
+            .unwrap()
+            .adena(),
+        5_000
+    );
+}
+
 // --- G18 slice 3: ranks & power grades ---
+
+/// `Clan.setReputationScore`'s zero crossing and `skillsStatus`: going
+/// negative tells the online members (SM 1789) and locks their clan skills,
+/// which the `SkillList` then shows as disabled; coming back to 0 (SM 1862)
+/// unlocks them; and a member logging in while the score is negative gets
+/// them locked (`addSkillEffects`).
+#[test]
+fn negative_reputation_disables_the_clan_skills() {
+    use crate::data::pledge_skill_tree::PledgeSkillLearn;
+
+    let (mut world, _db_rx, _link_rx) = quest_test_world();
+    world
+        .data
+        .skill_data
+        .insert_for_test(passive_clan_test_skill(370));
+    world.data.pledge_skill_trees.insert_for_test(
+        PledgeSkillLearn {
+            skill_id: 370,
+            skill_level: 1,
+            get_level: 3,
+            social_class: None,
+            residencial: false,
+            residence_ids: Vec::new(),
+            level_up_sp: 0,
+            required_items: Vec::new(),
+        },
+        false,
+    );
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001]);
+    {
+        let clan = world.clans.get_mut(&5000).unwrap();
+        clan.level = 8;
+        clan.reputation_score = 100;
+        clan.skills.insert(370, 1);
+    }
+    clans::on_enter_world(&mut world, 1, 3001);
+    let skill = crate::game_loop::skills::skill_by_id(&world, 370, 1).unwrap();
+    let locked =
+        |world: &World| crate::game_loop::skills::cast::is_skill_disabled(world, 3001, &skill);
+    // The `disabled` byte of skill 370's `SkillList` entry.
+    let listed_disabled = |world: &World| {
+        let pkt = crate::game_loop::helpers::skill_list_packet(world, 3001, 0).unwrap();
+        let at = pkt
+            .windows(4)
+            .position(|w| w == 370i32.to_le_bytes())
+            .expect("370 listed");
+        pkt[at + 8]
+    };
+    assert!(!locked(&world));
+    assert_eq!(listed_disabled(&world), 0);
+    drain(&mut rx);
+
+    clans::add_clan_reputation(&mut world, 5000, -200);
+    assert!(locked(&world), "locked below 0");
+    assert_eq!(listed_disabled(&world), 1);
+    assert!(
+        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(&1789)
+    );
+
+    // Further losses cross nothing.
+    clans::add_clan_reputation(&mut world, 5000, -10);
+    assert!(
+        !ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(&1789)
+    );
+
+    clans::add_clan_reputation(&mut world, 5000, 210);
+    assert!(!locked(&world), "unlocked at 0");
+    assert_eq!(listed_disabled(&world), 0);
+    assert!(
+        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(&1862)
+    );
+
+    // A login while negative locks them.
+    world.clans.get_mut(&5000).unwrap().reputation_score = -5;
+    clans::on_enter_world(&mut world, 1, 3001);
+    assert!(locked(&world), "locked on login");
+}

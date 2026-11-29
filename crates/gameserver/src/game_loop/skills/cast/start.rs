@@ -35,6 +35,17 @@ pub(crate) fn start_casting(
 ) {
     use server_packets::{SmParam, sm_ids};
 
+    // `SkillCaster.castSkill`: "Prevent players from attacking before the
+    // Olympiad countdown ends." A null caster makes `doCast` answer
+    // `ActionFailed` and idle the AI.
+    if skill.is_bad() && crate::game_loop::olympiad::matches::waiting_for_start(world, object_id) {
+        crate::game_loop::helpers::send_action_failed(world, client_id);
+        world
+            .objects
+            .remove_component::<crate::model::components::combat::Intent>(&object_id);
+        return;
+    }
+
     let Some(player) = world.objects.get_component::<Player>(&object_id) else {
         return;
     };
@@ -57,9 +68,8 @@ pub(crate) fn start_casting(
         return;
     };
     // `calcSkillTimeFactor`'s `spiritshotHitTime`: a charged mage casts at
-    // ×1.4. Java reads the flag *before* `rechargeShots` below, so a cast that
-    // charges its own shot only speeds up from the **next** one — which is
-    // where this read sits too.
+    // ×1.4. Java recharges at the end of a cast (`finishSkill`), so this reads
+    // the shot the previous cast left charged.
     let spiritshot_charged = player.is_charged_shot(crate::model::ShotType::Spiritshots)
         || player.is_charged_shot(crate::model::ShotType::BlessedSpiritshots);
     // `calcAtkSpdMultiplier` reads `Stat.weaponBaseValue(PHYSICAL_ATTACK_SPEED)`
@@ -87,48 +97,16 @@ pub(crate) fn start_casting(
     );
     let displayed_cast_time = hit_ms + cancel_ms;
 
-    // `SkillCaster`: recharge shots before the cast so the spiritshot bonus is
-    // in effect when the effects land (`rechargeShots(useSoulShot, useSpiritShot)`
-    // — magic skills use the spiritshot; physical-skill soulshots aren't wired,
-    // only the melee auto-attack path charges soulshots).
-    if skill.magic_type == 1 {
-        crate::game_loop::items::recharge_shots(world, object_id, false, true, false);
-    }
-
     // Register the reuse (skipped when trivially short, like Java's `> 10`),
-    // under the shared group id when the skill has one.
-    set_skill_reuse(world, object_id, skill);
-
-    // Reagent consume (`SkillCaster.startCasting`): bad skills and pure
-    // reagents (Java `defaultAction == NONE` — this port's `ActionType::Other`
-    // covers NONE plus values `checkConsume` never branches on) pay at cast
-    // start; usable items pay in their own handler, so scrolls don't consume
-    // twice. Volcano's Magic Symbol 8876 lands here.
-    if skill.item_consume_id > 0 && skill.item_consume_count > 0 {
-        let is_reagent = skill.is_bad()
-            || world
-                .data
-                .item_data
-                .get(skill.item_consume_id)
-                .is_none_or(|t| {
-                    t.default_action == crate::data::item_data::kinds::ActionType::Other
-                });
-        if is_reagent {
-            inventory::take_items(
-                world,
-                client_id,
-                object_id,
-                skill.item_consume_id,
-                skill.item_consume_count as i64,
-            );
-        }
-    }
+    // under the shared group id when the skill has one. `MagicSkillUse`
+    // carries the delay as computed here.
+    let reuse_delay = set_skill_reuse(world, object_id, skill);
 
     // The post-cast raid-curse scan (Java runs it at the tail of the cast, so
     // the skill itself goes off first). Catches a high-level player *helping*
     // a low-level raid party from outside the fight, which the damage-side
     // check never sees.
-    crate::game_loop::raid_curse::on_skill_cast_near_raid(world, object_id, skill.is_bad());
+    crate::game_loop::raid_curse::on_skill_cast_near_raid(world, object_id, skill);
 
     // A new cast wipes the queue slot — Java clears `_queuedSkill` on every
     // successful `useMagic`, `changeIntention` drops `_nextIntention` for
@@ -192,7 +170,8 @@ pub(crate) fn start_casting(
         crate::game_loop::party::notify_party_vitals(world, object_id);
     }
 
-    // Broadcast the cast start, then the caster-only YOU_USE_S1 + cast bar.
+    // Broadcast the cast start — unless `isNotBroadcastable()` — then the
+    // caster-only YOU_USE_S1 + cast bar.
     {
         let Some((tx, ty, tz, _)) = target_state(world, target_oid) else {
             return;
@@ -204,20 +183,40 @@ pub(crate) fn start_casting(
         let Some(caster_pos) = world.objects.get_component::<Position>(&object_id) else {
             return;
         };
-        broadcast::broadcast_including_self(
-            world,
-            object_id,
-            &server_packets::magic_skill_use(
-                caster,
-                caster_pos,
-                (target_oid, tx, ty, tz),
-                skill.id,
-                skill.level,
-                displayed_cast_time,
-                skill.reuse_delay_group,
-                skill.reuse_delay,
-            ),
-        );
+        if !skill.not_broadcastable {
+            broadcast::broadcast_including_self(
+                world,
+                object_id,
+                &server_packets::magic_skill_use(
+                    caster,
+                    caster_pos,
+                    (target_oid, tx, ty, tz),
+                    skill.id,
+                    skill.level,
+                    displayed_cast_time,
+                    skill.reuse_delay_group,
+                    reuse_delay,
+                ),
+            );
+            // A `GROUND`/`FAN_PB` cast also shows its aimed spot, 100 ms on.
+            if skill.target_type == crate::model::skill::target::TargetType::Ground
+                && skill.affect_scope == crate::model::skill::target::AffectScope::FanPointBlank
+                && let Some(spot) = world
+                    .objects
+                    .get_component::<crate::model::components::space::GroundSkillTarget>(&object_id)
+            {
+                let task = ScheduledTask::MagicSkillUseGround {
+                    object_id,
+                    skill_id: skill.id,
+                    x: spot.x,
+                    y: spot.y,
+                    z: spot.z,
+                };
+                world
+                    .scheduler
+                    .schedule(world.tick + ms_to_ticks(100), task);
+            }
+        }
     }
     helpers::send_sm_to_client(
         world,
@@ -233,6 +232,53 @@ pub(crate) fn start_casting(
         client_id,
         server_packets::setup_gauge(object_id, 0, displayed_cast_time),
     );
+
+    // Reagent consume (`SkillCaster.startCasting`): bad skills and pure
+    // reagents (Java `defaultAction == NONE`, which an item without the key gets
+    // too — `ActionType::None`, plus this port's `Other`, which covers values `checkConsume` never branches on) pay at cast
+    // start; usable items pay in their own handler, so scrolls don't consume
+    // twice. Volcano's Magic Symbol 8876 lands here.
+    if skill.item_consume_id > 0 && skill.item_consume_count > 0 {
+        let is_reagent = skill.is_bad()
+            || world
+                .data
+                .item_data
+                .get(skill.item_consume_id)
+                .is_none_or(|t| {
+                    use crate::data::item_data::kinds::ActionType;
+                    matches!(t.default_action, ActionType::None | ActionType::Other)
+                });
+        if is_reagent {
+            inventory::take_items(
+                world,
+                client_id,
+                object_id,
+                skill.item_consume_id,
+                skill.item_consume_count as i64,
+            );
+        }
+    }
+
+    // "Tempfix for the delayed TriggerSkillByDualRange effect skill": past the
+    // consumes and the cast broadcast, the carrier hands over to its close or
+    // range skill and its own cast ends (`return false` → `stopCasting`).
+    if let Some(effect) = crate::game_loop::skills::effects::dual_range_effect(skill).cloned() {
+        crate::game_loop::skills::effects::dual_range(world, object_id, target_oid, skill, &effect);
+        return;
+    }
+    // `applyEffectScope(EffectScope.START, …)` on the target. Only the
+    // scope's own list, so the skill's other scopes are not applied twice.
+    if !skill.start_effects.is_empty() {
+        let start = crate::model::skill::Skill {
+            id: skill.id,
+            level: skill.level,
+            effects: skill.start_effects.clone(),
+            ..Default::default()
+        };
+        crate::game_loop::skills::effects::apply_skill_effects(
+            world, object_id, target_oid, &start,
+        );
+    }
 
     let cast_seq = {
         let Some(player) = world.objects.get_component_mut::<Player>(&object_id) else {
@@ -291,6 +337,8 @@ pub(crate) fn begin_cast(
             cancel_ms,
             cool_ms,
             trigger_item_object_id: 0,
+            from_item: false,
+            item_potion: false,
         }),
     );
     world.scheduler.schedule(

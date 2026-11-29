@@ -40,8 +40,12 @@ fn hit_flags(hit: &AttackHit) -> i32 {
 /// a polearm sweep adds one hit per extra target (Java `Attack.addHit`). `hits`
 /// must be non-empty; the first is written inline and the rest follow the
 /// `writeShort(size - 1)` count.
+/// `soulshot_visual` is Java's `_soulshotVisualSubstitute`: the attacking
+/// player's active ruby's item id, else the sapphire's, else 0.
+#[allow(clippy::too_many_arguments)]
 pub fn attack(
     attacker_object_id: i32,
+    soulshot_visual: i32,
     hits: &[AttackHit],
     ax: i32,
     ay: i32,
@@ -57,7 +61,7 @@ pub fn attack(
     w.write_u8(opcodes::ATTACK);
     w.write_i32(attacker_object_id);
     w.write_i32(first.target_object_id);
-    w.write_i32(0); // soulshot visual substitute (brooch jewels)
+    w.write_i32(soulshot_visual);
     w.write_i32(first.damage);
     w.write_i32(hit_flags(first));
     w.write_i32(first.ss_grade); // Hit.getGrade() — weapon crystal grade on a soulshot hit
@@ -85,41 +89,87 @@ pub fn attack(
 /// had happened to the siege ones.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct DieOptions {
-    /// `canRevive() && !isPendingRevive()`.
-    pub to_village: bool,
     /// `clan != null && clan.getHideoutId() > 0`.
     pub to_clan_hall: bool,
     /// `(clan != null && clan.getCastleId() > 0) || isInCastleDefense`.
     pub to_castle: bool,
+    /// `(clan != null && clan.getFortId() > 0) || isInFortDefense`.
+    pub to_fortress: bool,
     /// `siegeClan != null && !isInCastleDefense && !siegeClan.getFlag().isEmpty()`
     /// — an attacker with a base camp still standing.
     pub to_outpost: bool,
     /// `isAttackable() && isSweepActive()` — the corpse carries spoiled loot.
     pub sweepable: bool,
+    /// `isInTimedHuntingZone()`: the flags are replaced whole by the
+    /// "to restart place" mask.
+    pub timed_hunting: bool,
+    /// `allowFixedRes() || haveItemForSelfResurrection()`: the feather button.
+    pub feather: bool,
+    /// The resurrect-by-payment block (`death::payment::die_payment`).
+    pub payment: DiePayment,
+}
+
+/// `Die`'s resurrect-by-payment ints: the free resurrections left, then the
+/// adena price and restore percent, then the L2 coin ones. Java writes fewer
+/// when a price list is empty or a bracket has no rows, so only the first
+/// `len` go out. The default is Java's block for a non-player or with the
+/// system off: one free resurrection and no prices.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DiePayment {
+    pub values: [i32; 5],
+    pub len: usize,
+}
+
+impl Default for DiePayment {
+    fn default() -> Self {
+        Self {
+            values: [1, 0, -1, 0, -1],
+            len: 5,
+        }
+    }
 }
 
 /// Port of `serverpackets/Die` — broadcast on any creature's death.
 ///
-/// Fortress destinations stay false (forts are off-chronicle here), as do the
-/// feather/adventurer's-song flags: `haveItemForSelfResurrection` needs the
-/// Feather of Blessing item family, none of which is in this dist's Interlude
-/// range.
+/// Essence folds the buttons into one long: 1 (to village, always), +2 clan
+/// hall, +4 castle, +8 fortress, +16 outpost, +32 feather. The feather bit
+/// stays clear: the fixed-resurrection access right and the
+/// self-resurrection items are not ported, and the feather delay is 0 for
+/// the same reason. A timed hunting zone replaces the mask with its restart
+/// place.
 pub fn die(object_id: i32, opts: DieOptions) -> Vec<u8> {
+    let mut flags: i64 = 1;
+    if opts.to_clan_hall {
+        flags += 2;
+    }
+    if opts.to_castle {
+        flags += 4;
+    }
+    if opts.to_fortress {
+        flags += 8;
+    }
+    if opts.to_outpost {
+        flags += 16; // siege HQ / base camp
+    }
+    // "Feather check", ahead of the timed-hunting replacement.
+    if opts.feather {
+        flags += 32;
+    }
+    if opts.timed_hunting {
+        flags = -32388608; // to restart place
+    }
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::DIE);
     w.write_i32(object_id);
-    w.write_i32(opts.to_village as i32);
-    w.write_i32(opts.to_clan_hall as i32);
-    w.write_i32(opts.to_castle as i32);
-    w.write_i32(opts.to_outpost as i32); // siege HQ / base camp
+    w.write_i64(flags);
     w.write_i32(opts.sweepable as i32);
-    w.write_i32(0); // use feather
-    w.write_i32(0); // to fortress
-    w.write_i32(0); // disables feather button timer
-    w.write_i32(0); // adventure's song
+    w.write_i32(0); // feather delay
     w.write_u8(0); // hide die animation
-    w.write_i32(0); // items enabled
-    w.write_i32(0); // item count
+    w.write_i32(0);
+    for &v in &opts.payment.values[..opts.payment.len] {
+        w.write_i32(v);
+    }
+    w.write_i32(0);
     w.into_bytes()
 }
 
@@ -135,6 +185,15 @@ pub mod wait_type {
 /// Port of `serverpackets/ChangeWaitType` (0x29) — tells every observing
 /// client to drop the character into (or out of) the fake-death pose. Carries
 /// the position so late-arriving observers place the body correctly.
+/// `ChairSit` (0xED): the player and the static object id it sits on.
+pub fn chair_sit(object_id: i32, static_object_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::CHAIR_SIT);
+    w.write_i32(object_id);
+    w.write_i32(static_object_id);
+    w.into_bytes()
+}
+
 pub fn change_wait_type(object_id: i32, move_type: i32, x: i32, y: i32, z: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::CHANGE_WAIT_TYPE);
@@ -151,6 +210,14 @@ pub fn revive(object_id: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::REVIVE);
     w.write_i32(object_id);
+    w.into_bytes()
+}
+
+/// `ExFieldDieLimitTime` (0xFE:0x333): the client's clock until a corpse is
+/// disconnected (`DisconnectAfterDeath`), `0` to clear it on revive.
+pub fn ex_field_die_limit_time(seconds: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_FIELD_DIE_LIMIT_TIME);
+    w.write_i32(seconds);
     w.into_bytes()
 }
 
@@ -193,6 +260,58 @@ pub fn social_action(object_id: i32, action_id: i32) -> Vec<u8> {
     w.write_u8(opcodes::SOCIAL_ACTION);
     w.write_i32(object_id);
     w.write_i32(action_id);
+    w.write_i32(0);
+    w.into_bytes()
+}
+
+/// `ExAskCoupleAction` (0xFE:0xBF): `actionId`, the asker's object id.
+pub fn ex_ask_couple_action(asker: i32, social_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_ASK_COUPLE_ACTION);
+    w.write_i32(social_id);
+    w.write_i32(asker);
+    w.into_bytes()
+}
+
+/// `ExMagicAttackInfo` types (Java's `ExMagicAttackInfo` constants).
+pub mod magic_attack_info {
+    pub const OVERHIT: i32 = 1;
+    pub const RESISTED: i32 = 4;
+    pub const CRITICAL: i32 = 7;
+    pub const P_CRITICAL: i32 = 10;
+    pub const M_CRITICAL: i32 = 11;
+    pub const CRITICAL_HEAL: i32 = 8;
+}
+
+/// `ExMagicAttackInfo` — the popup `type` over `target`, as `caster` sees it.
+pub fn ex_magic_attack_info(caster: i32, target: i32, kind: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_MAGIC_ATTACK_INFO);
+    w.write_i32(caster);
+    w.write_i32(target);
+    w.write_i32(kind);
+    w.into_bytes()
+}
+
+/// `ExDamagePopUp` types (Java's `ExDamagePopUp` constants) — the ones
+/// `sendDamageMessage` sends.
+pub mod damage_pop_up {
+    pub const NORMAL_ATTACK: u8 = 1;
+    pub const CRITICAL: u8 = 3;
+    pub const IMMUNE: u8 = 12;
+    pub const SKILL_HIT: u8 = 13;
+}
+
+/// `ExDamagePopUp` — the floating damage number over `target`. `skill_id` is
+/// the skill's display id (0 without a skill); the sub level after it is 0, as
+/// no skill in this datapack has one.
+pub fn ex_damage_pop_up(caster: i32, target: i32, damage: i32, kind: u8, skill_id: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_DAMAGE_POPUP);
+    w.write_i32(caster);
+    w.write_i32(target);
+    w.write_i32(-damage);
+    w.write_u8(kind);
+    w.write_i32(skill_id);
     w.write_i32(0);
     w.into_bytes()
 }
@@ -262,5 +381,43 @@ pub fn ex_duel_update_user_info(
     w.write_i32(max_mp);
     w.write_i32(cur_cp);
     w.write_i32(max_cp);
+    w.into_bytes()
+}
+
+/// `ExDieInfo`: the death window's two lists — the items the death put in
+/// the penalty bag (id, enchant, count as an int) and the damage log, oldest
+/// first. An NPC row is type 1 with its template id; anything else is type 2
+/// with name and clan name.
+pub fn ex_die_info(
+    dropped: &[(i32, i32, i64)],
+    damage: &[crate::model::components::combat::DamageTaken],
+) -> Vec<u8> {
+    use crate::model::components::combat::DamageTakenBy;
+    let mut w = super::ex(opcodes::EX_DIE_INFO);
+    w.write_i16(dropped.len() as i16);
+    for &(item_id, enchant, count) in dropped {
+        w.write_i32(item_id);
+        w.write_i32(enchant);
+        w.write_i32(count as i32);
+    }
+    w.write_i16(damage.len() as i16);
+    for d in damage {
+        match &d.by {
+            DamageTakenBy::Npc(npc_id) => {
+                w.write_i16(1);
+                w.write_i32(*npc_id);
+                w.write_i16(0);
+            }
+            DamageTakenBy::Player { name, clan } => {
+                w.write_i16(2);
+                w.write_string(name);
+                w.write_string(clan);
+            }
+        }
+        w.write_i32(d.skill_id);
+        w.write_i32(0); // 464
+        w.write_f64(d.damage);
+        w.write_i16(d.kind);
+    }
     w.into_bytes()
 }

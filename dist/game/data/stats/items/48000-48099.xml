@@ -1,14 +1,27 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/items.xsd">
-	<item id="48004" name="Scroll: Energy of Harmony" type="EtcItem">
-		<!-- A scroll that contains harmony between races. Use it to increase your XP and SP by 50% for 30 minutes. Cannot be used with Fall of the Dragon/Nevit's Hourglass/Dandy's Home Run Ball. Will be deleted after the event. -->
-		<set name="icon" val="icon.etc_london_olympic_scroll_i01" />
-		<set name="default_action" val="SKILL_REDUCE" />
-		<set name="material" val="PAPER" />
+	<item id="48016" name="White Knight Suit" additionalName="Sealed" type="Armor">
+		<!-- N Shop Platinum exclusive item. An evening dress. When equipped, it is impossible to wear armor. Hats, weapons and accessories are not removed. -->
+		<set name="icon" val="icon.white_knight_suit" />
+		<set name="default_action" val="EQUIP" />
+		<set name="bodypart" val="alldress" />
+		<set name="immediate_effect" val="true" />
+		<set name="material" val="CLOTH" />
+		<set name="is_tradable" val="false" />
+		<set name="is_dropable" val="false" />
 		<set name="is_sellable" val="false" />
-		<set name="is_stackable" val="true" />
 	</item>
-	<item id="48018" name="Chevalier Outfit" type="Armor">
+	<item id="48017" name="High Priest Costume" type="Armor">
+		<!-- A healer's outfit. -->
+		<set name="icon" val="icon.bm2018_healer_i01" />
+		<set name="default_action" val="EQUIP" />
+		<set name="armor_type" val="HEAVY" />
+		<set name="bodypart" val="alldress" />
+		<set name="immediate_effect" val="true" />
+		<set name="material" val="BRONZE" />
+		<set name="is_sellable" val="false" />
+	</item>
+	<item id="48018" name="Chevalier Garment" type="Armor">
 		<set name="icon" val="icon.chevalier_chest_change" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="HEAVY" />
@@ -16,52 +29,334 @@
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="BRONZE" />
 		<set name="is_sellable" val="false" />
-		<stats>
-			<stat type="pDef">400</stat>
-		</stats>
 	</item>
-	<item id="48021" name="Valkyrie Outfit" type="Armor">
-		<set name="icon" val="icon.valkyrie_chest_change_0" />
+	<item id="48019" name="Kat the Cat Costume" type="Armor">
+		<set name="icon" val="icon.cat_the_cat_change_0" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="alldress" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="BRONZE" />
 		<set name="is_sellable" val="false" />
-		<stats>
-			<stat type="pDef">400</stat>
-		</stats>
 	</item>
-	<item id="48025" name="Chevalier Outfit Appearance Stone" type="EtcItem">
-		<!-- Changes the appearance of a top armor or a one-piece into that of Chevalier. It changes everything, making the appearance of all armor into that of Chevalier. -->
-		<set name="icon" val="BranchSys3.icon1.g_scrl_change_chest" />
-		<set name="default_action" val="SKILL_REDUCE" />
-		<set name="material" val="STEEL" />
-		<set name="is_sellable" val="false" />
-		<set name="is_stackable" val="true" />
-		<set name="etcitem_type" val="SHAPE_SHIFTING_AM_FIXED" />
-		<set name="handler" val="Appearance" />
+	<item id="48020" name="Wild Wolf Costume" type="Armor">
+		<!-- Wolf Barbarian Outfit. -->
+		<set name="icon" val="icon.bm2018_barbarian_i01" />
+		<set name="default_action" val="EQUIP" />
+		<set name="armor_type" val="HEAVY" />
+		<set name="bodypart" val="alldress" />
 		<set name="immediate_effect" val="true" />
-	</item>
-	<item id="48028" name="Valkyrie Outfit Appearance Stone" type="EtcItem">
-		<!-- Changes the appearance of a top armor or a one-piece into that of Valkyrie. It changes everything, making the appearance of all armor into that of Valkyrie. -->
-		<set name="icon" val="BranchSys3.icon1.g_scrl_change_chest" />
-		<set name="default_action" val="SKILL_REDUCE" />
-		<set name="material" val="STEEL" />
+		<set name="material" val="BRONZE" />
 		<set name="is_sellable" val="false" />
-		<set name="is_stackable" val="true" />
-		<set name="etcitem_type" val="SHAPE_SHIFTING_AM_FIXED" />
-		<set name="handler" val="Appearance" />
-		<set name="immediate_effect" val="true" />
 	</item>
-	<item id="48031" name="Entrance Pass: Shilen's Altar" type="EtcItem">
-		<!-- Extra Pass for Shilen's Altar. Double-click to reset cooldown to Shilen's Altar. Cannot use if locked out from Instanced Zone. Can only be used once a day outside of the instance zone. -->
-		<set name="icon" val="icon.etc_ticket_red_i00" />
+	<item id="48021" name="Valkyrie Costume" type="Armor">
+		<!-- Valkyrie Costume -->
+		<set name="icon" val="icon.bm2018_valkyrie_i01" />
+		<set name="default_action" val="EQUIP" />
+		<set name="armor_type" val="HEAVY" />
+		<set name="bodypart" val="alldress" />
+		<set name="immediate_effect" val="true" />
+		<set name="material" val="BRONZE" />
+		<set name="is_sellable" val="false" />
+	</item>
+	<item id="48022" name="Teddy Bear Wear" type="Armor">
+		<!-- When equipped, headgear, weapons and accessories are not removed. -->
+		<set name="icon" val="icon.gomdori_chest_change" />
+		<set name="default_action" val="EQUIP" />
+		<set name="bodypart" val="alldress" />
+		<set name="immediate_effect" val="true" />
+		<set name="material" val="BRONZE" />
+		<set name="is_sellable" val="false" />
+	</item>
+	<item id="48046" name="Scroll: Enchant Agathion" type="EtcItem">
+		<!-- Only for Zodiac agathions. Increases M. Def. Enchanting is safe up to +3. Max enchant value: +10. Starting from +1, the agathion's secondary skills are enhanced with each enchant value. -->
+		<set name="icon" val="icon.star_scrl_of_ench_ag" />
+		<set name="etcitem_type" val="ENCHT_AM" />
 		<set name="default_action" val="SKILL_REDUCE" />
+		<set name="is_stackable" val="true" />
 		<set name="material" val="PAPER" />
+		<set name="handler" val="EnchantScrolls" />
+		<skills>
+			<skill id="51047" level="1" /> <!-- Scroll: Enchant Agathion -->
+		</skills>
+	</item>
+	<item id="48047" name="Scroll: Enchant High-grade Agathion" type="EtcItem">
+		<!-- Only for Zodiac agathions. Increases M. Def. Enchanting is safe up to +3. Max enchant value: +10. Starting from +1, the agathion's secondary skills are enhanced with each enchant value. Enchanting is random from +1 to +3. Cannot be used with items enchanted to more than +8. <font color=ff6666>Cannot be used for mass enchanting.</font> -->
+		<set name="icon" val="icon.star_giantscrl_of_ench_ag" />
+		<set name="default_action" val="SKILL_REDUCE" />
+		<set name="is_stackable" val="true" />
+		<set name="material" val="PAPER" />
+		<set name="etcitem_type" val="ENCHT_AM" />
+		<set name="handler" val="EnchantScrolls" />
+		<skills>
+			<skill id="51048" level="1" /> <!-- Scroll: Enchant High-grade Agathion -->
+		</skills>
+	</item>
+	<item id="48048" name="Agathion Virgo" type="Armor">
+		<!-- When equipped, increases M. Def. Starting from +6, increases Silence/ Fear Atk. Rate. Equipping it in the main slot summons Agathion Virgo. Note!. If Agathion Petram is equipped, only it will be active. -->
+		<set name="icon" val="icon.agathion_virgo_star_1" />
+		<set name="default_action" val="EQUIP" />
+		<set name="bodypart" val="agathion" />
+		<set name="immediate_effect" val="true" />
+		<set name="material" val="SILVER" />
+		<set name="weight" val="5" />
+		<set name="is_dropable" val="false" />
+		<set name="is_sellable" val="false" />
+		<set name="enchant_enabled" val="true" />
+		<skills>
+			<skill id="54013" level="1" type="ON_EQUIP" /> <!-- Summon Agathion Virgo -->
+			<skill id="54018" level="1" type="ON_UNEQUIP" /> <!-- Unsummon Agathion -->
+			<skill id="54004" level="1" /> <!-- Agathion Virgo -->
+			<skill id="54004" level="2" type="ON_ENCHANT" type_value="1" /> <!-- +1 Agathion Virgo -->
+			<skill id="54004" level="3" type="ON_ENCHANT" type_value="2" /> <!-- +2 Agathion Virgo -->
+			<skill id="54004" level="4" type="ON_ENCHANT" type_value="3" /> <!-- +3 Agathion Virgo -->
+			<skill id="54004" level="5" type="ON_ENCHANT" type_value="4" /> <!-- +4 Agathion Virgo -->
+			<skill id="54004" level="6" type="ON_ENCHANT" type_value="5" /> <!-- +5 Agathion Virgo -->
+			<skill id="54004" level="7" type="ON_ENCHANT" type_value="6" /> <!-- +6 Agathion Virgo -->
+			<skill id="54004" level="8" type="ON_ENCHANT" type_value="7" /> <!-- +7 Agathion Virgo -->
+			<skill id="54004" level="9" type="ON_ENCHANT" type_value="8" /> <!-- +8 Agathion Virgo -->
+			<skill id="54004" level="10" type="ON_ENCHANT" type_value="9" /> <!-- +9 Agathion Virgo -->
+			<skill id="54004" level="11" type="ON_ENCHANT" type_value="10" /> <!-- +10 Agathion Virgo -->
+		</skills>
+	</item>
+	<item id="48049" name="Agathion Capricorn" type="Armor">
+		<!-- When equipped, increases M. Skill Critical Rate. Starting from +6, decreases M. Skill/ Song/ Dance Cooldown. Equipping it in the main slot summons Agathion Capricorn. Note!. If Agathion Nebula is equipped, only it will be active. -->
+		<set name="icon" val="icon.agathion_capr_star_1" />
+		<set name="default_action" val="EQUIP" />
+		<set name="bodypart" val="agathion" />
+		<set name="immediate_effect" val="true" />
+		<set name="material" val="SILVER" />
+		<set name="weight" val="5" />
+		<set name="is_dropable" val="false" />
+		<set name="is_sellable" val="false" />
+		<set name="enchant_enabled" val="true" />
+		<skills>
+			<skill id="54015" level="1" type="ON_EQUIP" /> <!-- Summon Agathion Capricorn -->
+			<skill id="54018" level="1" type="ON_UNEQUIP" /> <!-- Unsummon Agathion -->
+			<skill id="54006" level="1" /> <!-- Agathion Capricorn -->
+			<skill id="54006" level="2" type="ON_ENCHANT" type_value="1" /> <!-- +1 Agathion Capricorn -->
+			<skill id="54006" level="3" type="ON_ENCHANT" type_value="2" /> <!-- +2 Agathion Capricorn -->
+			<skill id="54006" level="4" type="ON_ENCHANT" type_value="3" /> <!-- +3 Agathion Capricorn -->
+			<skill id="54006" level="5" type="ON_ENCHANT" type_value="4" /> <!-- +4 Agathion Capricorn -->
+			<skill id="54006" level="6" type="ON_ENCHANT" type_value="5" /> <!-- +5 Agathion Capricorn -->
+			<skill id="54006" level="7" type="ON_ENCHANT" type_value="6" /> <!-- +6 Agathion Capricorn -->
+			<skill id="54006" level="8" type="ON_ENCHANT" type_value="7" /> <!-- +7 Agathion Capricorn -->
+			<skill id="54006" level="9" type="ON_ENCHANT" type_value="8" /> <!-- +8 Agathion Capricorn -->
+			<skill id="54006" level="10" type="ON_ENCHANT" type_value="9" /> <!-- +9 Agathion Capricorn -->
+			<skill id="54006" level="11" type="ON_ENCHANT" type_value="10" /> <!-- +10 Agathion Capricorn -->
+		</skills>
+	</item>
+	<item id="48050" name="Agathion Libra" type="Armor">
+		<!-- When equipped, increases Casting Spd. Starting from +6, decreases M. Skill/ Song/ Dance MP Consumption. Equipping it in the main slot summons Agathion Libra. Note!. If Agathion Procella is equipped, only it will be active. -->
+		<set name="icon" val="icon.agathion_lib_star_1" />
+		<set name="default_action" val="EQUIP" />
+		<set name="bodypart" val="agathion" />
+		<set name="immediate_effect" val="true" />
+		<set name="material" val="SILVER" />
+		<set name="weight" val="5" />
+		<set name="is_dropable" val="false" />
+		<set name="is_sellable" val="false" />
+		<set name="enchant_enabled" val="true" />
+		<skills>
+			<skill id="54016" level="1" type="ON_EQUIP" /> <!-- Summon Agathion Libra -->
+			<skill id="54018" level="1" type="ON_UNEQUIP" /> <!-- Unsummon Agathion -->
+			<skill id="54007" level="1" /> <!-- Agathion Libra -->
+			<skill id="54007" level="2" type="ON_ENCHANT" type_value="1" /> <!-- +1 Agathion Libra -->
+			<skill id="54007" level="3" type="ON_ENCHANT" type_value="2" /> <!-- +2 Agathion Libra -->
+			<skill id="54007" level="4" type="ON_ENCHANT" type_value="3" /> <!-- +3 Agathion Libra -->
+			<skill id="54007" level="5" type="ON_ENCHANT" type_value="4" /> <!-- +4 Agathion Libra -->
+			<skill id="54007" level="6" type="ON_ENCHANT" type_value="5" /> <!-- +5 Agathion Libra -->
+			<skill id="54007" level="7" type="ON_ENCHANT" type_value="6" /> <!-- +6 Agathion Libra -->
+			<skill id="54007" level="8" type="ON_ENCHANT" type_value="7" /> <!-- +7 Agathion Libra -->
+			<skill id="54007" level="9" type="ON_ENCHANT" type_value="8" /> <!-- +8 Agathion Libra -->
+			<skill id="54007" level="10" type="ON_ENCHANT" type_value="9" /> <!-- +9 Agathion Libra -->
+			<skill id="54007" level="11" type="ON_ENCHANT" type_value="10" /> <!-- +10 Agathion Libra -->
+		</skills>
+	</item>
+	<item id="48052" name="Agathion Taurus" type="Armor">
+		<!-- When equipped, increases P. Def. Starting from +6, increases Shock Atk. Rate. Equipping it in the main slot summons Agathion Taurus. Note!. If Agathion Petram is equipped, only it will be active. -->
+		<set name="icon" val="icon.agathion_tau_star_1" />
+		<set name="default_action" val="EQUIP" />
+		<set name="bodypart" val="agathion" />
+		<set name="immediate_effect" val="true" />
+		<set name="material" val="SILVER" />
+		<set name="weight" val="5" />
+		<set name="is_dropable" val="false" />
+		<set name="is_sellable" val="false" />
+		<set name="enchant_enabled" val="true" />
+		<skills>
+			<skill id="54009" level="1" type="ON_EQUIP" /> <!-- Summon Agathion Taurus -->
+			<skill id="54018" level="1" type="ON_UNEQUIP" /> <!-- Unsummon Agathion -->
+			<skill id="54000" level="1" /> <!-- Agathion Taurus -->
+			<skill id="54000" level="2" type="ON_ENCHANT" type_value="1" /> <!-- +1 Agathion Taurus -->
+			<skill id="54000" level="3" type="ON_ENCHANT" type_value="2" /> <!-- +2 Agathion Taurus -->
+			<skill id="54000" level="4" type="ON_ENCHANT" type_value="3" /> <!-- +3 Agathion Taurus -->
+			<skill id="54000" level="5" type="ON_ENCHANT" type_value="4" /> <!-- +4 Agathion Taurus -->
+			<skill id="54000" level="6" type="ON_ENCHANT" type_value="5" /> <!-- +5 Agathion Taurus -->
+			<skill id="54000" level="7" type="ON_ENCHANT" type_value="6" /> <!-- +6 Agathion Taurus -->
+			<skill id="54000" level="8" type="ON_ENCHANT" type_value="7" /> <!-- +7 Agathion Taurus -->
+			<skill id="54000" level="9" type="ON_ENCHANT" type_value="8" /> <!-- +8 Agathion Taurus -->
+			<skill id="54000" level="10" type="ON_ENCHANT" type_value="9" /> <!-- +9 Agathion Taurus -->
+			<skill id="54000" level="11" type="ON_ENCHANT" type_value="10" /> <!-- +10 Agathion Taurus -->
+		</skills>
+	</item>
+	<item id="48053" name="Agathion Leo" type="Armor">
+		<!-- When equipped, increases P. Atk. Starting from +6, increases Paralysis Atk. Rate. Equipping it in the main slot summons Agathion Leo. Note!. If Agathion Ignis is equipped, only it will be active. -->
+		<set name="icon" val="icon.agathion_leo_star_1" />
+		<set name="default_action" val="EQUIP" />
+		<set name="bodypart" val="agathion" />
+		<set name="immediate_effect" val="true" />
+		<set name="material" val="SILVER" />
+		<set name="weight" val="5" />
+		<set name="is_dropable" val="false" />
+		<set name="is_sellable" val="false" />
+		<set name="enchant_enabled" val="true" />
+		<skills>
+			<skill id="54010" level="1" type="ON_EQUIP" /> <!-- Summon Agathion Leo -->
+			<skill id="54018" level="1" type="ON_UNEQUIP" /> <!-- Unsummon Agathion -->
+			<skill id="54001" level="1" /> <!-- Agathion Leo -->
+			<skill id="54001" level="2" type="ON_ENCHANT" type_value="1" /> <!-- +1 Agathion Leo -->
+			<skill id="54001" level="3" type="ON_ENCHANT" type_value="2" /> <!-- +2 Agathion Leo -->
+			<skill id="54001" level="4" type="ON_ENCHANT" type_value="3" /> <!-- +3 Agathion Leo -->
+			<skill id="54001" level="5" type="ON_ENCHANT" type_value="4" /> <!-- +4 Agathion Leo -->
+			<skill id="54001" level="6" type="ON_ENCHANT" type_value="5" /> <!-- +5 Agathion Leo -->
+			<skill id="54001" level="7" type="ON_ENCHANT" type_value="6" /> <!-- +6 Agathion Leo -->
+			<skill id="54001" level="8" type="ON_ENCHANT" type_value="7" /> <!-- +7 Agathion Leo -->
+			<skill id="54001" level="9" type="ON_ENCHANT" type_value="8" /> <!-- +8 Agathion Leo -->
+			<skill id="54001" level="10" type="ON_ENCHANT" type_value="9" /> <!-- +9 Agathion Leo -->
+			<skill id="54001" level="11" type="ON_ENCHANT" type_value="10" /> <!-- +10 Agathion Leo -->
+		</skills>
+	</item>
+	<item id="48054" name="Agathion Gemini" type="Armor">
+		<!-- When equipped, increases the acquired XP/ SP bonus from Sayha's Grace. Starting from +6, increases Max HP/ MP. Equipping it in the main slot summons Agathion Gemini. Note!. If Agathion Joy is equipped, only it will be active. -->
+		<set name="icon" val="icon.agathion_gem_star_1" />
+		<set name="default_action" val="EQUIP" />
+		<set name="bodypart" val="agathion" />
+		<set name="immediate_effect" val="true" />
+		<set name="material" val="SILVER" />
+		<set name="weight" val="5" />
+		<set name="is_dropable" val="false" />
+		<set name="is_sellable" val="false" />
+		<set name="enchant_enabled" val="true" />
+		<skills>
+			<skill id="54017" level="1" type="ON_EQUIP" /> <!-- Summon Agathion Gemini -->
+			<skill id="54018" level="1" type="ON_UNEQUIP" /> <!-- Unsummon Agathion -->
+			<skill id="54008" level="1" /> <!-- Agathion Gemini -->
+			<skill id="54008" level="2" type="ON_ENCHANT" type_value="1" /> <!-- +1 Agathion Gemini -->
+			<skill id="54008" level="3" type="ON_ENCHANT" type_value="2" /> <!-- +2 Agathion Gemini -->
+			<skill id="54008" level="4" type="ON_ENCHANT" type_value="3" /> <!-- +3 Agathion Gemini -->
+			<skill id="54008" level="5" type="ON_ENCHANT" type_value="4" /> <!-- +4 Agathion Gemini -->
+			<skill id="54008" level="6" type="ON_ENCHANT" type_value="5" /> <!-- +5 Agathion Gemini -->
+			<skill id="54008" level="7" type="ON_ENCHANT" type_value="6" /> <!-- +6 Agathion Gemini -->
+			<skill id="54008" level="8" type="ON_ENCHANT" type_value="7" /> <!-- +7 Agathion Gemini -->
+			<skill id="54008" level="9" type="ON_ENCHANT" type_value="8" /> <!-- +8 Agathion Gemini -->
+			<skill id="54008" level="10" type="ON_ENCHANT" type_value="9" /> <!-- +9 Agathion Gemini -->
+			<skill id="54008" level="11" type="ON_ENCHANT" type_value="10" /> <!-- +10 Agathion Gemini -->
+		</skills>
+	</item>
+	<item id="48055" name="Agathion Scorpio" type="Armor">
+		<!-- When equipped, increases P. Critical Rate. Starting from +6, decreases P. Skill/ Song/ Dance Cooldown. Equipping it in the main slot summons Agathion Scorpio. Note!. If Agathion Nebula is equipped, only it will be active. -->
+		<set name="icon" val="icon.agathion_sco_star_1" />
+		<set name="default_action" val="EQUIP" />
+		<set name="bodypart" val="agathion" />
+		<set name="immediate_effect" val="true" />
+		<set name="material" val="SILVER" />
+		<set name="weight" val="5" />
+		<set name="is_dropable" val="false" />
+		<set name="is_sellable" val="false" />
+		<set name="enchant_enabled" val="true" />
+		<skills>
+			<skill id="54011" level="1" type="ON_EQUIP" /> <!-- Summon Agathion Scorpio -->
+			<skill id="54018" level="1" type="ON_UNEQUIP" /> <!-- Unsummon Agathion -->
+			<skill id="54002" level="1" /> <!-- Agathion Scorpio -->
+			<skill id="54002" level="2" type="ON_ENCHANT" type_value="1" /> <!-- +1 Agathion Scorpio -->
+			<skill id="54002" level="3" type="ON_ENCHANT" type_value="2" /> <!-- +2 Agathion Scorpio -->
+			<skill id="54002" level="4" type="ON_ENCHANT" type_value="3" /> <!-- +3 Agathion Scorpio -->
+			<skill id="54002" level="5" type="ON_ENCHANT" type_value="4" /> <!-- +4 Agathion Scorpio -->
+			<skill id="54002" level="6" type="ON_ENCHANT" type_value="5" /> <!-- +5 Agathion Scorpio -->
+			<skill id="54002" level="7" type="ON_ENCHANT" type_value="6" /> <!-- +6 Agathion Scorpio -->
+			<skill id="54002" level="8" type="ON_ENCHANT" type_value="7" /> <!-- +7 Agathion Scorpio -->
+			<skill id="54002" level="9" type="ON_ENCHANT" type_value="8" /> <!-- +8 Agathion Scorpio -->
+			<skill id="54002" level="10" type="ON_ENCHANT" type_value="9" /> <!-- +9 Agathion Scorpio -->
+			<skill id="54002" level="11" type="ON_ENCHANT" type_value="10" /> <!-- +10 Agathion Scorpio -->
+		</skills>
+	</item>
+	<item id="48056" name="Agathion Aquarius" type="Armor">
+		<!-- When equipped, increases M. Atk. Starting from +6, increases Hold/ Sleep Atk. Rate. Equipping it in the main slot summons Agathion Aquarius. Note!. If Agathion Ignis is equipped, only it will be active. -->
+		<set name="icon" val="icon.agathion_aqu_star_1" />
+		<set name="default_action" val="EQUIP" />
+		<set name="bodypart" val="agathion" />
+		<set name="immediate_effect" val="true" />
+		<set name="material" val="SILVER" />
+		<set name="weight" val="5" />
+		<set name="is_dropable" val="false" />
+		<set name="is_sellable" val="false" />
+		<set name="enchant_enabled" val="true" />
+		<skills>
+			<skill id="54014" level="1" type="ON_EQUIP" /> <!-- Summon Agathion Aquarius -->
+			<skill id="54018" level="1" type="ON_UNEQUIP" /> <!-- Unsummon Agathion -->
+			<skill id="54005" level="1" /> <!-- Agathion Aquarius -->
+			<skill id="54005" level="2" type="ON_ENCHANT" type_value="1" /> <!-- +1 Agathion Aquarius -->
+			<skill id="54005" level="3" type="ON_ENCHANT" type_value="2" /> <!-- +2 Agathion Aquarius -->
+			<skill id="54005" level="4" type="ON_ENCHANT" type_value="3" /> <!-- +3 Agathion Aquarius -->
+			<skill id="54005" level="5" type="ON_ENCHANT" type_value="4" /> <!-- +4 Agathion Aquarius -->
+			<skill id="54005" level="6" type="ON_ENCHANT" type_value="5" /> <!-- +5 Agathion Aquarius -->
+			<skill id="54005" level="7" type="ON_ENCHANT" type_value="6" /> <!-- +6 Agathion Aquarius -->
+			<skill id="54005" level="8" type="ON_ENCHANT" type_value="7" /> <!-- +7 Agathion Aquarius -->
+			<skill id="54005" level="9" type="ON_ENCHANT" type_value="8" /> <!-- +8 Agathion Aquarius -->
+			<skill id="54005" level="10" type="ON_ENCHANT" type_value="9" /> <!-- +9 Agathion Aquarius -->
+			<skill id="54005" level="11" type="ON_ENCHANT" type_value="10" /> <!-- +10 Agathion Aquarius -->
+		</skills>
+	</item>
+	<item id="48058" name="Agathion Sagittarius" type="Armor">
+		<!-- When equipped, increases Atk. Spd. Starting from +6, decreases P. Skill/ Song/ Dance MP Consumption. Equipping it in the main slot summons Agathion Sagittarius. Note!. If Agathion Procella is equipped, only it will be active. -->
+		<set name="icon" val="icon.agathion_sag_star_1" />
+		<set name="default_action" val="EQUIP" />
+		<set name="bodypart" val="agathion" />
+		<set name="immediate_effect" val="true" />
+		<set name="material" val="SILVER" />
+		<set name="weight" val="5" />
+		<set name="is_dropable" val="false" />
+		<set name="is_sellable" val="false" />
+		<set name="enchant_enabled" val="true" />
+		<skills>
+			<skill id="54012" level="1" type="ON_EQUIP" /> <!-- Summon Agathion Sagittarius -->
+			<skill id="54018" level="1" type="ON_UNEQUIP" /> <!-- Unsummon Agathion -->
+			<skill id="54003" level="1" /> <!-- Agathion Sagittarius -->
+			<skill id="54003" level="2" type="ON_ENCHANT" type_value="1" /> <!-- +1 Agathion Sagittarius -->
+			<skill id="54003" level="3" type="ON_ENCHANT" type_value="2" /> <!-- +2 Agathion Sagittarius -->
+			<skill id="54003" level="4" type="ON_ENCHANT" type_value="3" /> <!-- +3 Agathion Sagittarius -->
+			<skill id="54003" level="5" type="ON_ENCHANT" type_value="4" /> <!-- +4 Agathion Sagittarius -->
+			<skill id="54003" level="6" type="ON_ENCHANT" type_value="5" /> <!-- +5 Agathion Sagittarius -->
+			<skill id="54003" level="7" type="ON_ENCHANT" type_value="6" /> <!-- +6 Agathion Sagittarius -->
+			<skill id="54003" level="8" type="ON_ENCHANT" type_value="7" /> <!-- +7 Agathion Sagittarius -->
+			<skill id="54003" level="9" type="ON_ENCHANT" type_value="8" /> <!-- +8 Agathion Sagittarius -->
+			<skill id="54003" level="10" type="ON_ENCHANT" type_value="9" /> <!-- +9 Agathion Sagittarius -->
+			<skill id="54003" level="11" type="ON_ENCHANT" type_value="10" /> <!-- +10 Agathion Sagittarius -->
+		</skills>
+	</item>
+	<item id="48066" name="Zodiac Agathion Box" type="EtcItem">
+		<!-- Double-click to obtain various items. -->
+		<set name="icon" val="icon.star_agathion_cube" />
+		<set name="default_action" val="PEEL" />
+		<set name="weight" val="5" />
+		<set name="is_dropable" val="false" />
 		<set name="is_sellable" val="false" />
 		<set name="is_stackable" val="true" />
-		<set name="handler" val="ItemSkills" />
-		<set name="reuse_delay" val="86400000" />
+		<set name="material" val="PAPER" />
+		<set name="handler" val="ExtractableItems" />
+		<set name="extractableCountMin" val="1" />
+		<set name="extractableCountMax" val="1" />
+		<capsuled_items>
+			<item id="48048" min="1" max="1" chance="11.111111" /> <!-- Agathion Virgo -->
+			<item id="48049" min="1" max="1" chance="11.111111" /> <!-- Agathion Capricorn -->
+			<item id="48050" min="1" max="1" chance="11.111111" /> <!-- Agathion Libra -->
+			<item id="48052" min="1" max="1" chance="11.111111" /> <!-- Agathion Taurus -->
+			<item id="48053" min="1" max="1" chance="11.111111" /> <!-- Agathion Leo -->
+			<item id="48054" min="1" max="1" chance="11.111111" /> <!-- Agathion Gemini -->
+			<item id="48055" min="1" max="1" chance="11.111111" /> <!-- Agathion Scorpio -->
+			<item id="48056" min="1" max="1" chance="11.111111" /> <!-- Agathion Aquarius -->
+			<item id="48058" min="1" max="1" chance="11.111111" /> <!-- Agathion Sagittarius -->
+		</capsuled_items>
 	</item>
 </list>

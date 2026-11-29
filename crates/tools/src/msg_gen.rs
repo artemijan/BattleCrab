@@ -30,7 +30,7 @@ use std::collections::{HashMap, HashSet};
 /// to it: the client does not accept an id far beyond the highest it loaded
 /// (9000 rendered as nothing against a table ending at 7490), so keep these
 /// immediately after the last retail id and move them if a client update
-/// extends the table.
+/// extends the table. Essence's ends at 19000 (its 7492 is a retail message).
 ///
 /// A literal percent sign in `message` is written `%%`, as every retail
 /// message does (156 `Drain was only 50%% successful.`) — a single `%` starts
@@ -55,7 +55,7 @@ pub struct CustomMessage {
 /// formula actually rolled.
 pub const CUSTOM: &[CustomMessage] = &[
     CustomMessage {
-        id: 7491,
+        id: 19001,
         name: "C1_HAS_RESISTED_S2_CHANCE_WAS_S3",
         message: "$c1 has resisted $s2. (Chance: $s3%%)",
         color: "FF6666FF",
@@ -63,7 +63,7 @@ pub const CUSTOM: &[CustomMessage] = &[
         msg_type: Some("[damage]"),
     },
     CustomMessage {
-        id: 7492,
+        id: 19002,
         name: "S1_LANDED_ON_C2_CHANCE_WAS_S3",
         message: "$s1 landed on $c2. (Chance: $s3%%)",
         color: "99FF99FF",

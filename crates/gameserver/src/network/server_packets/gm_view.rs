@@ -7,16 +7,16 @@
 //! changes state, and the GM's own client renders whichever window it asked
 //! for.
 //!
-//! Java's `EX_GM_VIEW_CHARACTER_INFO` (FE:0x155) is **not** ported — an
-//! extended opcode far past anything an Interlude client parses. Only the base
-//! `GM_VIEW_CHARACTER_INFO` (0x95) below is reachable here.
+//! Java's `EX_GM_VIEW_CHARACTER_INFO` (FE:0x155) is **not** ported: Essence
+//! registers the opcode but no packet class writes it, and `RequestGMCommand`
+//! answers with the base `GM_VIEW_CHARACTER_INFO` (0x95) below.
 
 use commons::network::PacketWriter;
 
-use super::{PAPERDOLL_ORDER, opcodes};
+use super::{PAPERDOLL_ITEM_SLOTS, opcodes};
 use crate::data::GameData;
 use crate::model::PlayerView;
-use crate::model::inventory::ItemInstance;
+use crate::model::inventory::{ItemInstance, PaperdollSlot};
 
 /// Port of `serverpackets/GMViewCharacterInfo` (0x95) — the GM's read-only
 /// twin of `UserInfo`, flat rather than block-masked.
@@ -29,6 +29,9 @@ pub fn gm_view_character_info(
     exp_percent: f64,
     load: (i64, i32),
     is_gm: bool,
+    open_slots: crate::model::inventory::OpenSlots,
+    transmog: bool,
+    attributes: [i16; 8],
 ) -> Vec<u8> {
     let PlayerView {
         p,
@@ -73,21 +76,32 @@ pub fn gm_view_character_info(
     w.write_i32(load.0 as i32);
     w.write_i32(load.1);
     w.write_i32(p.pk_kills);
-    for slot in PAPERDOLL_ORDER {
+    for slot in PAPERDOLL_ITEM_SLOTS {
         w.write_i32(inventory.paperdoll_object_id(slot));
     }
-    for slot in PAPERDOLL_ORDER {
-        w.write_i32(inventory.paperdoll_item_id(slot));
+    // `getPaperdollItemDisplayId`, the transmog look first.
+    for slot in PAPERDOLL_ITEM_SLOTS {
+        w.write_i32(inventory.paperdoll_display_id(slot, transmog));
     }
-    for slot in PAPERDOLL_ORDER {
-        // `getPaperdollAugmentation` — both option ids, 0 when unaugmented.
-        let (o1, o2) = inventory.paperdoll_augmentation(slot).unwrap_or((0, 0));
+    // `getPaperdollAugmentation(slot)` for the raw paperdoll indices 0–10
+    // (Under … Gloves), two option ids each; Java comments the third out.
+    for index in 0..11 {
+        let [o1, o2, _] = PaperdollSlot::from_index(index)
+            .and_then(|slot| inventory.paperdoll_augmentation(slot))
+            .unwrap_or_default();
         w.write_i32(o1);
         w.write_i32(o2);
     }
-    w.write_u8(0); // talisman slots (CT2.3)
-    w.write_u8(0); // canEquipCloak (CT2.3)
-    w.write_i32(0);
+    for _ in 0..98 {
+        w.write_i32(0);
+    }
+    w.write_u8(0);
+    w.write_u8(0);
+    w.write_u8(open_slots.talisman as u8);
+    // `canEquipCloak()`: `PlayerStat._cloakSlot`, set only by the
+    // `EnableCloak` effect, which no skill on this dist carries.
+    w.write_u8(0);
+    w.write_u8(0);
     w.write_i16(0);
     w.write_i32(combat.p_atk as i32);
     w.write_i32(combat.p_atk_spd);
@@ -151,12 +165,10 @@ pub fn gm_view_character_info(
     w.write_u8(u8::from(p.is_hero));
     w.write_i32(p.name_color);
     w.write_i32(p.title_color);
-    // Attribute attack/defence — no elemental system on this dist, so the
-    // attack type is "none" (-2) and every defence is 0, matching `UserInfo`.
-    w.write_i16(-2);
-    w.write_i16(0);
-    for _ in 0..6 {
-        w.write_i16(0);
+    // `getAttackElement`'s client id (−2 for none) and value, then the six
+    // defences.
+    for value in attributes {
+        w.write_i16(value);
     }
     w.write_i32(p.fame);
     w.write_i32(p.vitality_points);
@@ -166,22 +178,23 @@ pub fn gm_view_character_info(
 }
 
 /// Port of `serverpackets/GMHennaInfo` (0xF0) — the target's dye totals and
-/// the three slots.
+/// one row per dye slot.
 ///
-/// `values` is `(INT, STR, CON, MEN, DEX, WIT)` in Java's write order; LUC and
-/// CHA are post-Interlude and always 0.
-pub fn gm_henna_info(values: (i16, i16, i16, i16, i16, i16), dye_ids: &[i32]) -> Vec<u8> {
+/// `values` is in [`super::HENNA_STAT_ORDER`]. Essence writes every slot,
+/// worn or not, and the row is the slot's potential id (0 until E9) rather
+/// than the dye.
+pub fn gm_henna_info(values: super::HennaStatWire, slot_count: usize) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::GM_HENNA_INFO);
-    for v in [values.0, values.1, values.2, values.3, values.4, values.5] {
+    for v in values {
         w.write_i16(v);
     }
     w.write_i16(0); // LUC
     w.write_i16(0); // CHA
     w.write_i32(3); // slots
-    w.write_i32(dye_ids.len() as i32);
-    for &id in dye_ids {
-        w.write_i32(id);
+    w.write_i32(slot_count as i32);
+    for _ in 0..slot_count {
+        w.write_i32(0); // poten id
         w.write_i32(1);
     }
     w.write_i32(0);
@@ -232,9 +245,10 @@ pub fn gm_view_quest_info(name: &str, quests: &[(i32, i32)]) -> Vec<u8> {
 }
 
 /// Port of `serverpackets/GMViewWarehouseWithdrawList` (0x9B) — the target's
-/// warehouse, with each entry's object id repeated after the item block (the
-/// withdraw window addresses items by it).
+/// warehouse, sent as `send_type` 1 (owner name, adena, count) and then 2 (the
+/// items, each with its object id repeated after the item block).
 pub fn gm_view_warehouse_withdraw_list(
+    send_type: u8,
     name: &str,
     adena: i64,
     items: &[ItemInstance],
@@ -242,16 +256,22 @@ pub fn gm_view_warehouse_withdraw_list(
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::GM_VIEW_WAREHOUSE_WITHDRAW_LIST);
-    w.write_string(name);
-    w.write_i64(adena);
+    w.write_u8(send_type);
     let listed: Vec<_> = items
         .iter()
         .filter_map(|i| data.item_data.get(i.item_id).map(|t| (i, t)))
         .collect();
-    w.write_i16(listed.len() as i16);
-    for (item, template) in listed {
-        super::super::enter_world::write_item_entry(&mut w, item, template, false);
-        w.write_i32(item.object_id);
+    if send_type == 2 {
+        w.write_i32(listed.len() as i32);
+        w.write_i32(listed.len() as i32);
+        for (item, template) in listed {
+            super::super::enter_world::write_item_entry(&mut w, item, template, false);
+            w.write_i32(item.object_id);
+        }
+    } else {
+        w.write_string(name);
+        w.write_i64(adena);
+        w.write_i32(listed.len() as i32);
     }
     w.into_bytes()
 }

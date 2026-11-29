@@ -59,6 +59,11 @@ fn with_clan(world: &mut World, clan_id: i32, members: &[i32]) {
     world.clans.insert(
         clan_id,
         Clan {
+            sub_pledge_skills: Default::default(),
+            mercenaries: Default::default(),
+            exp: 0,
+            rank: 0,
+            vars: Default::default(),
             id: clan_id,
             name: "Testers".into(),
             leader_id: members[0],
@@ -317,8 +322,8 @@ fn preview_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
             npcs: vec![30001],
             products: vec![
                 crate::data::buy_list_data::Product::unlimited(PREVIEW_CHEST, 100, 0),
-                // An etc item with no paperdoll slot — Java `continue`s past
-                // it, so it must cost nothing and show nothing.
+                // An etc item with no paperdoll slot. Salvation charges it a
+                // slot and draws nothing.
                 crate::data::buy_list_data::Product::unlimited(1061, 10, 0),
             ],
         });
@@ -474,16 +479,29 @@ fn a_title_target_must_be_a_clan_member() {
     assert!(sm_ids_of(&drain(&mut rx)).contains(&sm_ids::THE_TARGET_MUST_BE_A_CLAN_MEMBER));
 }
 
-/// **`RequestLinkHtml` (0x22) serves a page out of `data/html/`.**
+/// **`RequestLinkHtml` (0x22) serves a page out of `data/html/`**, once a
+/// window has shown that link.
 #[test]
 fn a_link_html_serves_the_named_page() {
     let mut world = dist_html_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
 
-    let mut body = vec![cop::REQUEST_LINK_HTML];
-    body.extend_from_slice(&utf16("villagemaster/30026.htm"));
-    on_packet(&mut world, 1, body);
+    let link = || {
+        let mut body = vec![cop::REQUEST_LINK_HTML];
+        body.extend_from_slice(&utf16("villagemaster/30026.htm"));
+        body
+    };
+    on_packet(&mut world, 1, link());
+    assert!(drain(&mut rx).is_empty(), "no window showed the link");
+
+    crate::game_loop::helpers::send_to_client(
+        &world,
+        1,
+        server_packets::npc_html_message(0, r#"<a action="link villagemaster/30026.htm">x</a>"#),
+    );
+    drain(&mut rx);
+    on_packet(&mut world, 1, link());
 
     assert!(
         has_opcode(&drain(&mut rx), server_packets::opcodes::NPC_HTML_MESSAGE),
@@ -529,8 +547,8 @@ fn trying_items_on_charges_per_slot_and_previews_them() {
         .items()
         .len();
 
-    // Both products on the fixture list: 41 is a weapon, 1061 an etc item
-    // with no paperdoll slot at all.
+    // Both products on the fixture list: the chest piece, and 1061, an etc
+    // item with no paperdoll slot at all.
     let mut body = vec![cop::REQUEST_PREVIEW_ITEM];
     body.extend_from_slice(&0i32.to_le_bytes()); // unknown
     body.extend_from_slice(&3i32.to_le_bytes()); // list id
@@ -543,11 +561,12 @@ fn trying_items_on_charges_per_slot_and_previews_them() {
         has_opcode(&drain(&mut rx), server_packets::opcodes::SHOP_PREVIEW_INFO),
         "the outfit is sent"
     );
-    // Only the equipable line costs anything — Java `continue`s past the rest.
+    // Both lines cost a slot: Salvation's `getPaperdollIndex` puts a slotless
+    // item at `PAPERDOLL_TOTALSLOTS` rather than skipping it.
     assert_eq!(
         before - adena_of(&world, 3001),
-        i64::from(world.cfg.general.wear_price),
-        "one slot charged, not two"
+        2 * i64::from(world.cfg.general.wear_price),
+        "two slots charged"
     );
     assert_eq!(
         world
@@ -643,6 +662,23 @@ fn the_gm_view_panes_answer_and_honour_allow_alt_g() {
         has_opcode(&out, server_packets::opcodes::GM_HENNA_INFO),
         "with the dye panel beside it"
     );
+    // The Essence status layout: 60 paperdoll ids and display ids, 11
+    // augment pairs, 98 reserved ints and six bytes of slot flags, then P.Atk.
+    let status = out
+        .iter()
+        .find(|p| p[0] == server_packets::opcodes::GM_VIEW_CHARACTER_INFO)
+        .unwrap();
+    let mut r = commons::network::PacketReader::new(&status[1..]);
+    r.read_bytes(4 * 5);
+    assert_eq!(r.read_string().as_deref(), Some(target_name.as_str()));
+    r.read_bytes(4 * 4 + 8 + 8 + 4 * 8 + 4 * 4 + 8 + 4 * 3);
+    r.read_bytes(4 * 60 * 2 + 8 * 11 + 4 * 98 + 5 + 2);
+    let p_atk = world
+        .objects
+        .get_component::<crate::model::components::stats::CombatStats>(&3002)
+        .unwrap()
+        .p_atk as i32;
+    assert_eq!(r.read_i32(), Some(p_atk), "P.Atk after the paperdoll block");
 
     pane(&mut world, 3, &target_name);
     assert!(

@@ -20,6 +20,8 @@ pub struct Model {
     pub show_npc_crest: String,
     #[sea_orm(column_name = "ticketBuyCount")]
     pub ticket_buy_count: i32,
+    #[sea_orm(column_name = "dynamicTreasury")]
+    pub dynamic_treasury: i64,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

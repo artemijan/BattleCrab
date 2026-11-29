@@ -16,9 +16,15 @@
 //! 3. The reward is a **C**-grade shadow coupon (8870), not D-grade.
 //!
 //! And one structural quirk: **every** page is hard-coded to the *first* NPC's
-//! id (`30512-…` / `30511-…`) whichever of the eight masters you talk to — the
-//! dist ships exactly one 12-page set per script, not eight. The `*Change1`
+//! id (`30512-…` / `30511-…`) whichever of the masters you talk to — the dist
+//! ships one 12-page set per script that is actually read (Essence also ships
+//! an unused `31272-*` copy for the Blacksmith). The `*Change1`
 //! scripts only did this for the fourth-class refusal.
+//!
+//! **Essence:** Java keeps the coupon call, but the Essence datapack declares
+//! no C-grade shadow coupon, so `give_items` drops it and nothing arrives.
+//! The proof items still exist as templates; Essence ships no quest that
+//! hands them out.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, echoed_page};
 
@@ -34,10 +40,10 @@ const WARSMITH: i32 = 57;
 const SCAVENGER: i32 = 54;
 const BOUNTY_HUNTER: i32 = 55;
 
-/// Kusto, Flutter, Vergara, Ferris, Roman, Noel, Lombert, Newyear.
-const BLACKSMITH_NPCS: [i32; 8] = [30512, 30677, 30687, 30847, 30897, 31272, 31317, 31961];
-/// Gesto, Croop, Baxt, Klump, Natools, Mona, Donal, Yasheni.
-const WAREHOUSE_NPCS: [i32; 8] = [30511, 30676, 30685, 30845, 30894, 31269, 31314, 31958];
+/// Kusto, Flutter, Vergara, Ferris, Roman, Noel.
+const BLACKSMITH_NPCS: [i32; 6] = [30512, 30677, 30687, 30847, 30897, 31272];
+/// Gesto, Croop, Baxt, Klump, Natools.
+const WAREHOUSE_NPCS: [i32; 5] = [30511, 30676, 30685, 30845, 30894];
 
 #[derive(Clone, Copy)]
 pub enum Branch {

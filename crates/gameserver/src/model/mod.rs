@@ -4,6 +4,8 @@
 //! full stat pipeline arrive in later milestones.
 
 pub mod boat;
+pub mod brooch_jewel;
+pub mod captcha;
 pub mod castle;
 pub mod clan;
 pub mod clan_entry;
@@ -12,19 +14,20 @@ pub mod class_names;
 pub mod command_channel;
 pub mod components;
 pub mod cursed_weapon;
+pub mod damage_meter;
 pub mod door;
 pub mod enchant_bonus;
 pub mod event;
+pub mod fence;
 pub mod formulas;
+pub mod fort;
 pub mod grand_boss;
 pub mod instance;
 pub mod inventory;
 pub mod item_auction;
-pub mod lottery;
 pub mod mail;
 pub mod manor;
 pub mod matching_room;
-pub mod mob_group;
 pub mod monster_race;
 pub mod movement;
 pub mod npc;
@@ -33,11 +36,17 @@ pub mod party;
 pub mod petition;
 pub mod punishment;
 pub mod quest;
+pub mod ranking;
+pub mod shared_teleport;
 pub mod shortcut;
+pub mod shuttle;
 pub mod siege;
 pub mod skill;
+pub mod spawn_table;
 pub mod static_object;
 pub mod stats;
+pub mod wedding;
+pub mod world_exchange;
 
 use crate::data::GameData;
 use crate::data::admin_data::AccessLevel;
@@ -45,13 +54,19 @@ use crate::data::admin_data::AccessLevel;
 /// Client-default name/title colors for a normal (level-0) player, matching a
 /// real UserInfo capture. See [`Player::name_color`].
 pub const DEFAULT_NAME_COLOR: i32 = 0x00FF_FFFF;
-pub const DEFAULT_TITLE_COLOR: i32 = 0x00FF_FF77;
+/// Java `PlayerAppearance.DEFAULT_TITLE_COLOR`.
+pub const DEFAULT_TITLE_COLOR: i32 = 0x00EC_F9A2;
+
+/// `characters.faction` for a Good player (Java `setGood`).
+pub const FACTION_GOOD: i32 = 1;
+/// `characters.faction` for an Evil player (Java `setEvil`).
+pub const FACTION_EVIL: i32 = 2;
 
 /// `PlayerStat.MAX_VITALITY_POINTS` / `MIN_VITALITY_POINTS` — the bounds every
 /// vitality read and write clamps to. Lives here (rather than in
 /// `game_loop::character::vitality`) because both the config loader and the stat code need
 /// them.
-pub const MAX_VITALITY_POINTS: i32 = 140_000;
+pub const MAX_VITALITY_POINTS: i32 = 3_500_000;
 pub const MIN_VITALITY_POINTS: i32 = 0;
 use components::player::{Macros, Shortcuts};
 use components::skills::{Buffs, Reuses, SkillBook};
@@ -96,6 +111,14 @@ pub struct CastState {
     /// one (spent by `finishSkill` if the cast lands, not at use). `0`
     /// otherwise, which is every other cast.
     pub trigger_item_object_id: i32,
+    /// Java `SkillCaster._item` reduced to what the heal handlers ask of it:
+    /// `item.isPotion() || item.isElixir()` — the cast came from drinking a
+    /// potion or elixir, so the `ADDITIONAL_POTION_*` bonuses apply.
+    pub item_potion: bool,
+    /// Java `SkillCaster._item != null`: the cast came from using an item,
+    /// so `Heal`/`HpCpHeal` skip the `PlayerHealingSkillMultipliers` class
+    /// multiplier.
+    pub from_item: bool,
 }
 
 /// The player's current AI intention beyond standing/moving (Java
@@ -131,6 +154,13 @@ pub enum PlayerIntent {
     PickUp {
         item_object_id: i32,
     },
+    /// Java `AI_INTENTION_FOLLOW` (`setIntentionFollow`), the normal follow
+    /// `CreatureFollowTaskManager` runs once a second. `next_pass_tick` is
+    /// when the next pass is due.
+    Follow {
+        target_object_id: i32,
+        next_pass_tick: u64,
+    },
 }
 
 /// One live cooldown (Java `TimeStamp`, trimmed): `SkillCoolTime` reports the
@@ -143,6 +173,18 @@ pub struct SkillReuse {
     pub until_tick: u64,
     /// Full reuse duration in ms (Java `TimeStamp.getReuse()`).
     pub total_ms: i32,
+}
+
+/// Java `TimeStamp(Item, reuse, systime)` — one item's reuse stamp.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemReuse {
+    pub item_id: i32,
+    /// `item.getSharedReuseGroup()` at stamp time.
+    pub group: i32,
+    /// Full reuse in ms (`getReuse()`).
+    pub total_ms: i32,
+    /// Absolute tick the reuse ends at (Java's `_stamp`).
+    pub until_tick: u64,
 }
 
 /// Java `SubClassHolder` — one subclass slot's saved progress.
@@ -182,6 +224,18 @@ pub struct SubClass {
     pub sp: i64,
 }
 
+/// An offline player's client (Java `Player._offlinePlay` with its
+/// `GameClient`). Either way the port holds a session that reaches no one, so
+/// the client-id paths auto play drives keep working.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OfflinePlay {
+    /// `startOfflinePlay`: the client is detached (`isOnlineInt() == 2`).
+    Detached,
+    /// `OfflinePlayTable.restoreOfflinePlayers`: no client at all
+    /// (`isOnlineInt() == 0`).
+    Restored,
+}
+
 /// The player residual core component: identity, class/appearance,
 /// progression counters, and the few flags nothing sweeps — everything
 /// system-shaped lives in the extracted components (`model/components.rs`;
@@ -199,10 +253,8 @@ pub struct Player {
     /// the name/title colors below.
     pub access_level: i32,
     /// Name/title colors resolved from the access level at load (Java sets
-    /// these on `_appearance` in `setAccessLevel`). A level-0 player keeps the
-    /// client defaults ([`DEFAULT_NAME_COLOR`]/[`DEFAULT_TITLE_COLOR`]) — the
-    /// datapack's `User` row (`ECF9A2` title) is a Mobius quirk the retail
-    /// client does not send, and a real UserInfo capture uses the defaults.
+    /// these on `_appearance` in `setAccessLevel`), the stored title color
+    /// over them when it is not [`DEFAULT_TITLE_COLOR`].
     pub name_color: i32,
     pub title_color: i32,
     /// Hero glow shown in CharInfo/UserInfo: `isHero() || (isGM() &&
@@ -238,6 +290,13 @@ pub struct Player {
     /// event but the fight hasn't teleported them in yet (TvT registration
     /// window, G28). Blocks registering for a second event. Transient.
     pub registered_on_event: bool,
+    /// Java `Player._clanOg`: the clan a castle war mercenary had before
+    /// they were hired, set back when they leave. Transient.
+    pub clan_og: Option<i32>,
+    /// Java `Player._isOnSoloEvent` — the event is every player for
+    /// themselves (Deathmatch), so a shared team colour makes no one an ally.
+    /// Transient.
+    pub on_solo_event: bool,
     /// Inactive indices' worn hennas — dyes are per-subclass.
     pub hennas_by_index: std::collections::HashMap<i32, Vec<(i32, i32)>>,
     /// Inactive indices' shortcut bars.
@@ -259,7 +318,7 @@ pub struct Player {
     pub true_hero: bool,
     /// Java `Player._teleportType` — the GM click-to-move latch armed from the
     /// "Additional Movement Options" window (`//instant_move`, `//teleto
-    /// sayune|charge|end`). Consumed by `MoveBackwardToLocation`. Transient,
+    /// sayune|charge|end`). Consumed by `MoveToLocation`. Transient,
     /// exactly like Java (a field, no DB column).
     pub tele_mode: crate::enums::AdminTeleportType,
     /// Java `Player._blinkActive`, set by every `FlyToLocation` sent for a
@@ -290,6 +349,10 @@ pub struct Player {
     pub reputation: i32,
     pub pk_kills: i32,
     pub pvp_kills: i32,
+    /// Java `_totalKills` (`characters.kills`): players killed, PvP or PK.
+    pub total_kills: i32,
+    /// Java `_totalDeaths` (`characters.deaths`): deaths to a player.
+    pub total_deaths: i32,
     /// `characters.raidbossPoints` — accumulated raid points. Awarded on a
     /// raid boss kill and spent on clan reputation; a pure counter here.
     pub raidboss_points: i32,
@@ -297,6 +360,13 @@ pub struct Player {
     /// player currently wields (0 = none). Set by `CursedWeapon.activate`,
     /// cleared by `endOfLife`; suppresses karma decay and gates un-equip.
     pub cursed_weapon_equipped_id: i32,
+    /// Java `Player._combatFlagEquippedId`: wearing the Orc Fortress's Combat
+    /// Flag (`game_loop::siege::combat_flag`).
+    pub combat_flag_equipped: bool,
+    /// Java `Player._enteredWorld` — set as `EnterWorld` finishes. Until then
+    /// `PlayerStat` reports the maximum talisman, brooch-jewel and agathion
+    /// slots, so the login burst's `UserInfo` shows 6/6/5 whatever is worn.
+    pub entered_world: bool,
     /// Java `Player._charges` — the warrior "Force" resource (Sonic Focus →
     /// Sonic Blaster/Buster, and the Orc/Dark Elf Force Burst/Storm/Blaster
     /// equivalents). Transient, never persisted (matches Java: an
@@ -314,6 +384,15 @@ pub struct Player {
     ///
     /// Transient, like `charges` itself.
     pub charges_seq: u64,
+    /// Java `Player._souls` — the Kamael soul counters by `SoulType`, filled
+    /// by `FocusSouls` and `SoulEating` and spent by a skill's
+    /// `light/shadowSoulMaxConsume`. Transient like `charges`, and both
+    /// cleared after ten minutes without a gain or spend (`ResetSoulsTask`),
+    /// which `souls_seq` implements the same way `charges_seq` does.
+    pub light_souls: i32,
+    pub shadow_souls: i32,
+    /// Which soul-decay timer is the live one — see `charges_seq`.
+    pub souls_seq: u64,
     /// `PlayerStat._vitalityPoints` — always clamped to
     /// [`MIN_VITALITY_POINTS`]..=[`MAX_VITALITY_POINTS`]. Persisted in
     /// `characters.vitality_points`; consumed on monster kills and spent as an
@@ -321,6 +400,9 @@ pub struct Player {
     pub vitality_points: i32,
     /// `characters.pccafe_points` — PC-cafe loyalty points (`//pccafepoints`).
     pub pccafe_points: i32,
+    /// Java `Player._isGood` / `_isEvil` as the `characters.faction` value:
+    /// [`FACTION_GOOD`], [`FACTION_EVIL`], or 0 for neither.
+    pub faction: i32,
     /// Account-scoped NCoin balance (`account_gsdata` "PRIME_POINTS",
     /// `//primepoints`). Mirror of the account var, loaded at enter-world.
     pub prime_points: i32,
@@ -343,6 +425,13 @@ pub struct Player {
     /// (`game_loop::character::pc_cafe`). Re-stamped by every `run`, so an earlier
     /// schedule goes stale instead of stacking a second payout timer.
     pub pc_cafe_seq: u64,
+    /// The same guard for the clan online-time task
+    /// (`game_loop::clans::reward`).
+    pub online_time_seq: u64,
+    /// Java `Player._uptime`: wall-clock ms when the character was restored.
+    /// `getUptime()` is now less this; the GM character lists sort by it, so
+    /// the most recent login comes first.
+    pub uptime: i64,
 
     // Clan membership (G11 — creation/display slice). The `Clan` itself
     // lives in `World.clans`; these are the per-player fields the
@@ -358,8 +447,8 @@ pub struct Player {
     pub pledge_class: u8,
     /// `characters.clan_create_expiry_time` — the 10-day recreate cooldown.
     pub clan_create_expiry_time: i64,
-    /// `characters.clan_join_expiry_time` — the 1-day rejoin penalty after
-    /// leaving/being ousted from a clan (`Player.getClanJoinExpiryTime`).
+    /// `characters.clan_join_expiry_time` — the `MinutesBeforeJoinAClan`
+    /// rejoin penalty after leaving/being ousted from a clan (`Player.getClanJoinExpiryTime`).
     pub clan_join_expiry_time: i64,
     /// `characters.create_date` (`YYYY-MM-DD`) — Java `Player.getCreateDate()`,
     /// shown by `/mybirthday`.
@@ -485,10 +574,33 @@ pub struct Player {
     /// (`RequestPetitionFeedback`) needs it to attribute the rating. Transient.
     pub last_petition_gm_name: Option<String>,
     /// Java `Player._snoopListener`: GM object ids currently eavesdropping on
-    /// this player's chat (`//snoop`). Each of this player's outgoing chat lines
-    /// is mirrored to them via a `Snoop` packet. Transient (offline listeners
-    /// are skipped at send time).
+    /// this player (`//snoop`). Every `CreatureSay` this player **receives** is
+    /// mirrored to them with a `Snoop` packet (`CreatureSay.runImpl`).
+    /// Transient (offline listeners are skipped at send time).
     pub snoop_listeners: Vec<i32>,
+    /// Java `Player._messageRefusal` — the block-all half of
+    /// `BlockList.isBlocked`, toggled by `RequestBlock`'s all-block commands.
+    /// Distinct from the GM silence mode in `AdminFlags::silence`. Transient.
+    pub message_refusal: bool,
+    /// Java `PlayerAction.OFFLINE_TRADE`: `.offline`'s confirmation is open,
+    /// so the next `S1_3` answer is its. Transient.
+    pub offline_trade_dialog: bool,
+    /// Java `PlayerAction.OFFLINE_PLAY`: `.offlineplay`'s confirmation is
+    /// open. Transient.
+    pub offline_play_dialog: bool,
+    /// Java `Player._offlinePlay`, with what became of the client: `None` for
+    /// everyone else. Transient.
+    pub offline_play: Option<OfflinePlay>,
+    /// Java `Player._lang`: one of `MultiLangAllowed` with `MultiLangEnable`,
+    /// `None` without (see `game_loop::social::lang`).
+    pub lang: Option<String>,
+    /// Java `Player._silenceModeExcluded`: the players this silenced GM has
+    /// whispered, who may whisper back while `SilenceModeExclude` is on.
+    /// Cleared on every `setSilenceMode`. Transient.
+    pub silence_mode_excluded: Vec<i32>,
+    /// Java `Player._whisperers`: everyone who has whispered this player. A
+    /// player below `MinimumChatLevel` may whisper them back. Transient.
+    pub whisperers: Vec<i32>,
     /// Java `Player._snoopedPlayer`: the players this (GM) character is snooping
     /// — kept so the relationship can be torn down. Transient.
     pub snooped: Vec<i32>,
@@ -540,14 +652,14 @@ pub struct Player {
     /// `_broadcastCharInfoTask != null`) — further `broadcastUserInfo` calls
     /// inside the 50 ms window coalesce into it.
     pub char_info_pending: bool,
+    /// `Player._einhasadOverseeingLevel`: the reputation penalty's level
+    /// (skill 60002), 0 for none. Teleport skills run longer and recharge
+    /// slower from level 6 up.
+    pub einhasad_overseeing_level: i32,
 
     /// `Player.getTradeRefusal()` — `//tradeoff`: refuse incoming trade
     /// requests. Transient.
     pub trade_refusal: bool,
-    /// `PlayerCondOverride` bitmask (`//exceptions`). Bit N = ordinal N of
-    /// Java's enum; `SEE_ALL_PLAYERS` (13) is consumed by the visibility
-    /// describe path. Transient (Java re-grants per access level on login).
-    pub cond_overrides: u64,
     /// `Player._transformation` id (0 = not transformed). Drives the transform
     /// speed/collision override in `recalculate_stats` and the untransform
     /// logic (`AdminRide` checks the id). Transient (admin `//transform`).
@@ -556,6 +668,11 @@ pub struct Player {
     /// model shown in UserInfo/CharInfo. Equals `transform_id` on this dist (no
     /// template overrides `displayId`); 0 when not transformed.
     pub transform_display_id: i32,
+    /// `Player._agathionId` — the agathion NPC a `SummonAgathion` skill put
+    /// at the player's side, 0 for none. Shown in `ExUserInfoCubic` and
+    /// `ExCharInfo`; cleared by `UnsummonAgathion`, death and the olympiad
+    /// port. Transient (Java does not store it).
+    pub agathion_id: i32,
 
     /// `Player._privateStoreType` (Java `PrivateStoreType`): 0 none, 1 sell,
     /// 3 buy, … The CharInfo/UserInfo store byte; a non-zero value makes the
@@ -572,13 +689,16 @@ pub struct Player {
     pub spawn_protect_end_tick: u64,
 }
 
-/// Port of `enums/ShotType`, narrowed to the kinds this slice charges. The
-/// mask is `1 << ordinal`, matching Java's `ShotType._mask` so a single `u8`
-/// on [`Player::charged_shots`] mirrors `Creature._chargedShots`.
+/// Port of `enums/ShotType`. The mask is `1 << ordinal`, matching Java's
+/// `ShotType._mask`, so a single `u8` mirrors `Creature._chargedShots`: on
+/// [`Player::charged_shots`] for a player and on
+/// [`ChargedShots`](crate::model::components::combat::ChargedShots) for any
+/// other creature.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShotType {
     Soulshots = 0,
     Spiritshots = 1,
+    BlessedSoulshots = 2,
     BlessedSpiritshots = 3,
     /// `FISH_SOULSHOTS` (ordinal 4) — doubles the fishing win chance (G32).
     FishSoulshots = 4,
@@ -646,6 +766,22 @@ impl Player {
         data.admin.access_level(self.access_level)
     }
 
+    /// `Creature.getLevelMod()`: `(level + 89) / 100`, except in a transformation that
+    /// is not a stance, where it is the form's own level data (`1` when it has none,
+    /// which no form of this dist sets).
+    pub fn level_mod(&self, data: &GameData) -> f64 {
+        let transformed = self.transform_id != 0
+            && data
+                .transforms
+                .get(self.transform_id)
+                .is_some_and(|tf| !tf.kind.is_stance());
+        if transformed {
+            1.0
+        } else {
+            (f64::from(self.level) + 89.0) / 100.0
+        }
+    }
+
     /// `Creature.isChargedShot(type)`.
     pub fn is_charged_shot(&self, shot: ShotType) -> bool {
         (self.charged_shots & shot.mask()) != 0
@@ -668,11 +804,6 @@ impl Player {
     /// `Player.isMounted()`.
     pub fn is_mounted(&self) -> bool {
         self.mount_type != 0
-    }
-
-    /// Java `canOverrideCond(PlayerCondOverride)` — bit = the enum ordinal.
-    pub fn can_override_cond(&self, ordinal: u8) -> bool {
-        self.cond_overrides & (1u64 << ordinal) != 0
     }
 
     /// `Creature.isFlying()` for a player. Java flips an explicit `_isFlying`
@@ -709,6 +840,8 @@ pub struct PlayerData {
     pub inventory: Inventory,
     pub warehouse: inventory::Warehouse,
     pub freight: inventory::Freight,
+    /// The penalty bag and its `item_restore` list.
+    pub penalty_items: inventory::PenaltyItems,
     pub skills: SkillBook,
     /// Enchant sub-levels per skill id (`character_skills.skill_sub_level`).
     pub skill_enchants: components::skills::SkillEnchants,
@@ -721,6 +854,31 @@ pub struct PlayerData {
     pub variables: components::player::PlayerVariables,
     /// Saved pet rows, keyed by collar object id (Java's `pets` table).
     pub pets: components::summons::PlayerPets,
+    /// `character_daily_rewards`, keyed by mission id.
+    pub daily_missions: components::player::DailyMissions,
+    /// `character_purge`, by category.
+    pub purge: components::player::PurgePoints,
+    /// `enchant_challenge_points` and its recharges.
+    pub challenge_points: components::player::ChallengePoints,
+    /// `character_potens`.
+    pub henna_potentials: components::skills::HennaPotentials,
+    /// `character_spirits`, dormant until `initElementalSpirits`.
+    pub elemental_spirits: components::player::ElementalSpirits,
+    /// `account_gsdata` (Java `AccountVariables`).
+    pub account_variables: components::player::AccountVariables,
+    /// `collections` and `collection_favorites` (account-scoped).
+    pub collections: components::player::PlayerCollections,
+    pub relics: components::player::PlayerRelics,
+    /// `aden_laboratory` (Java's `_adenLab*` fields).
+    pub aden_lab: components::player::AdenLab,
+    /// `character_random_craft` (Java `PlayerRandomCraft`).
+    pub random_craft: components::player::RandomCraft,
+    /// `achievement_box` (Java `AchievementBoxHolder`).
+    pub achievement_box: components::player::AchievementBox,
+    /// `huntpass` (Java `HuntPass`, account-scoped).
+    pub hunt_pass: components::player::HuntPass,
+    /// Java `Player._prisonerInfo`, set at character select.
+    pub prisoner: components::player::PrisonerInfo,
     /// The servitor that was out at logout (`character_summons`).
     pub summons: components::summons::PlayerSummons,
     /// Items held by the player's pet (Java `PetInventory`, `loc="PET"`).
@@ -732,6 +890,12 @@ pub struct PlayerData {
     /// Live skill-reuse cooldowns. Empty out of `from_char`; the real select
     /// path fills it from the DB via [`PlayerData::restore_reuses`].
     pub reuses: Reuses,
+    /// Live item reuse stamps; filled on select by
+    /// `items::item_reuse::restore`.
+    pub item_reuses: components::skills::ItemReuses,
+    pub contacts: components::social::Contacts,
+    pub premium_items: components::player::PremiumItems,
+    pub surveillance: components::social::Surveillance,
     /// Persisted buffs waiting to be re-applied. Unlike every other field here
     /// this is *not* a component: a buff can only be applied to a character
     /// that is already in the world (it drives stats, the expiry scheduler and
@@ -739,6 +903,10 @@ pub struct PlayerData {
     /// [`PlayerData::spawn_into`] and hands them to
     /// `skills::effects::restore_persisted_buffs` once the entity exists.
     pub pending_buffs: Vec<crate::db::SkillBuffRow>,
+    /// The `character_transmogs` rows the select path loaded, waiting for
+    /// enter-world (`Transmog.onPlayerLogin`), which keeps the owner side
+    /// the config names.
+    pub pending_transmogs: Vec<(bool, i32)>,
     /// `character_skills` rows this character was not entitled to — Java's
     /// `restoreSkills` skill check (`SkillCheckEnable`).
     ///
@@ -776,8 +944,8 @@ pub struct PlayerView<'a> {
     /// (`Stat::InventoryNormal`/`StoragePrivate`/`TradeSell`/`TradeBuy`) that
     /// packet builders need but that don't have their own finalized field.
     pub mods: &'a StatModifiers,
-    /// The learned-skill map, for the STATUS block's craft byte
-    /// (`hasDwarvenCraft() || getSkillLevel(248) > 0`).
+    /// The learned-skill map, for the STATUS block's crystallize byte
+    /// (`getCrystallizeGrade() != NONE`, which skill 248 sets).
     pub skills: &'a SkillBook,
     /// `isCursedWeaponEquipped() ? CursedWeaponsManager.getLevel(id) : 0` — the
     /// INVENTORY_LIMIT block's trailing byte. Resolved by the caller because
@@ -792,9 +960,58 @@ pub struct PlayerView<'a> {
     /// `false` from the entity-store-only [`Self::of`], which is why every
     /// packet builder must go through [`Self::of_world`].
     pub in_water: bool,
+    /// `character_variables` (Java `PlayerVariables`), for the stat-point
+    /// and elixir blocks; `None` on an entity that never loaded them.
+    pub variables: Option<&'a components::player::PlayerVariables>,
+    /// UserInfo's `_afkAnimation`: 100 for the leader of a castle-owning clan,
+    /// 101 for its members, else 0. Resolved by [`Self::of_world`], since
+    /// clans live on `World`.
+    pub afk_animation: i32,
+    /// `UserInfo` shows a hidden GM's title as `[Invisible]`
+    /// (`isGM() && isInvisible()`). Resolved by [`Self::of_world`].
+    pub invisible_gm: bool,
+    /// The elemental spirits, for the ATT_SPIRITS block.
+    pub spirits: Option<&'a components::player::ElementalSpirits>,
+    /// The ranking crown, 1 for the server's first and 2 for a race's first
+    /// (`RankManager`). Resolved by [`Self::of_world`].
+    pub rank_crown: i32,
+    /// `getVehicle()` with `getInVehiclePosition()`: UserInfo's POSITION
+    /// block writes the vehicle id, and ExCharInfo writes the seat for the
+    /// position.
+    pub vehicle: Option<&'a crate::model::boat::InVehicle>,
+    /// `isMercenary() ? getMercenaryName() : null`: the castle war
+    /// mercenary alias UserInfo and ExCharInfo show for the name (ExCharInfo
+    /// then shows no title). Resolved by [`Self::of_world`].
+    pub mercenary_name: Option<String>,
 }
 
 impl<'a> PlayerView<'a> {
+    /// The name UserInfo and ExCharInfo write: the mercenary alias, else
+    /// the character's own.
+    pub fn shown_name(&self) -> &str {
+        self.mercenary_name.as_deref().unwrap_or(&self.p.name)
+    }
+
+    /// `Player.getVisualHair`: the beauty shop's hair style, else the
+    /// character's own.
+    pub fn visual_hair(&self) -> i32 {
+        self.variable_or(components::player::VISUAL_HAIR_VAR, self.p.hair_style)
+    }
+
+    /// `Player.getVisualHairColor`.
+    pub fn visual_hair_color(&self) -> i32 {
+        self.variable_or(components::player::VISUAL_HAIR_COLOR_VAR, self.p.hair_color)
+    }
+
+    /// `Player.getVisualFace`.
+    pub fn visual_face(&self) -> i32 {
+        self.variable_or(components::player::VISUAL_FACE_VAR, self.p.face)
+    }
+
+    fn variable_or(&self, key: &str, default: i32) -> i32 {
+        self.variables.map_or(default, |v| v.get_int(key, default))
+    }
+
     pub fn of(objects: &'a crate::store::EntityStore, object_id: i32) -> Option<Self> {
         Some(Self {
             p: objects.get_component::<Player>(&object_id)?,
@@ -816,6 +1033,13 @@ impl<'a> PlayerView<'a> {
             mods: objects.get_component::<StatModifiers>(&object_id)?,
             skills: objects.get_component::<SkillBook>(&object_id)?,
             cursed_weapon_level: 0,
+            variables: objects.get_component::<components::player::PlayerVariables>(&object_id),
+            afk_animation: 0,
+            invisible_gm: false,
+            spirits: objects.get_component::<components::player::ElementalSpirits>(&object_id),
+            rank_crown: 0,
+            vehicle: objects.get_component::<crate::model::boat::InVehicle>(&object_id),
+            mercenary_name: None,
         })
     }
 
@@ -837,6 +1061,18 @@ impl<'a> PlayerView<'a> {
                 .unwrap_or(0);
         }
         v.in_water = crate::game_loop::space::position::is_in_water(world, object_id);
+        if world
+            .clans
+            .get(&v.p.clan_id)
+            .is_some_and(|c| c.castle_id > 0)
+        {
+            v.afk_animation = if v.p.clan_leader { 100 } else { 101 };
+        }
+        v.invisible_gm = v.p.is_gm(&world.data)
+            && crate::game_loop::space::visibility::is_hidden(world, object_id);
+        v.rank_crown = world.char_ranking.crown(object_id);
+        v.mercenary_name =
+            crate::game_loop::siege::castle_war::shown_mercenary_name(world, object_id);
         Some(v)
     }
 }
@@ -861,6 +1097,13 @@ impl PlayerData {
             mods: &self.stat_modifiers,
             skills: &self.skills,
             cursed_weapon_level: 0,
+            variables: Some(&self.variables),
+            afk_animation: 0,
+            invisible_gm: false,
+            spirits: Some(&self.elemental_spirits),
+            rank_crown: 0,
+            vehicle: None,
+            mercenary_name: None,
         }
     }
 }

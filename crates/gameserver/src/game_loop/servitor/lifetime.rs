@@ -15,71 +15,84 @@ use crate::game_loop::time::TICKS_PER_SECOND;
 
 use crate::network::server_packets;
 use crate::world::World;
-/// `SummonInfo` to every nearby player except the owner (who has the
-/// `PetInfo` view). Used when the servitor first appears.
-pub(crate) fn broadcast_summon_info(world: &mut World, servitor_oid: i32, summoned: bool) {
-    use crate::model::components::space::RegionCell;
-    let Some(link) = world
+/// The summon as another player sees it: `ExPetInfo` for a pet, `SummonInfo`
+/// for a servitor. `value` is the header byte (0 teleported, 1 default,
+/// 2 summoned); `show_animation` is `isShowSummonAnimation()`.
+pub(crate) fn summon_npc_info(
+    world: &World,
+    summon_oid: i32,
+    value: u8,
+    show_animation: bool,
+) -> Option<Vec<u8>> {
+    let owner = super::owner_of(world, summon_oid)
+        .or_else(|| super::extra_servitor_owner(world, summon_oid))?;
+    let npc = world
         .objects
-        .get_component::<components::summons::ServitorOf>(&servitor_oid)
-        .copied()
-    else {
-        return;
-    };
-    let Some(region) = position::region_cell_of(world, servitor_oid) else {
-        return;
-    };
-    let Some(npc) = world
+        .get_component::<crate::model::npc::Npc>(&summon_oid)?;
+    let t = npc.template(world)?;
+    let pos = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&servitor_oid)
-    else {
-        return;
-    };
-    let Some(t) = npc.template(world) else { return };
-    let (Some(pos), Some(vitals), Some(speeds), Some(combat)) = (
-        world
-            .objects
-            .get_component::<components::space::Position>(&servitor_oid),
-        world
-            .objects
-            .get_component::<components::stats::Vitals>(&servitor_oid),
-        world
-            .objects
-            .get_component::<components::stats::Speeds>(&servitor_oid),
-        world
-            .objects
-            .get_component::<components::stats::CombatStats>(&servitor_oid),
-    ) else {
-        return;
-    };
+        .get_component::<components::space::Position>(&summon_oid)?;
+    let vitals = world
+        .objects
+        .get_component::<components::stats::Vitals>(&summon_oid)?;
+    let speeds = world
+        .objects
+        .get_component::<components::stats::Speeds>(&summon_oid)?;
+    let combat = world
+        .objects
+        .get_component::<components::stats::CombatStats>(&summon_oid)?;
     let owner_name = world
         .objects
-        .get_component::<crate::model::Player>(&link.owner_object_id)
+        .get_component::<crate::model::Player>(&owner)
         .map(|p| p.name.clone())
         .unwrap_or_default();
-    // `Summon.isBetrayed()` — read before the borrow, since the packet build
-    // holds references into `world.objects`.
-    let betrayed = crate::game_loop::abnormal::flags_of(world, servitor_oid)
+    // `Summon.isBetrayed()`.
+    let betrayed = crate::game_loop::abnormal::flags_of(world, summon_oid)
         & crate::model::skill::effect_flag::BETRAYED
         != 0;
-    let pkt = server_packets::summon_info(
-        servitor_oid,
+    Some(server_packets::summon_info(
+        summon_oid,
         t,
         pos,
         vitals,
         speeds,
         combat,
         &owner_name,
-        0,
-        summoned,
+        0, // relation — the per-viewer PvP relation isn't resolved here yet
+        value,
+        show_animation,
         betrayed,
-    );
+        super::summon_type(world, summon_oid) == 2,
+    ))
+}
+
+/// Java `Summon.broadcastNpcInfo(value)`: [`summon_npc_info`] to every nearby
+/// player except the owner (who has the `PetSummonInfo` view).
+pub(crate) fn broadcast_summon_info(
+    world: &mut World,
+    summon_oid: i32,
+    value: u8,
+    show_animation: bool,
+) {
+    use crate::model::components::space::RegionCell;
+    let Some(owner) = super::owner_of(world, summon_oid)
+        .or_else(|| super::extra_servitor_owner(world, summon_oid))
+    else {
+        return;
+    };
+    let Some(region) = position::region_cell_of(world, summon_oid) else {
+        return;
+    };
+    let Some(pkt) = summon_npc_info(world, summon_oid, value, show_animation) else {
+        return;
+    };
     for cs in world.clients.values() {
         let crate::session::ClientSession::InGame(session) = cs else {
             continue;
         };
         let viewer = session.player_object_id();
-        if viewer == link.owner_object_id {
+        if viewer == owner {
             continue; // the owner has the PetInfo view
         }
         let Some(vr) = world.objects.get_component::<RegionCell>(&viewer) else {
@@ -87,6 +100,225 @@ pub(crate) fn broadcast_summon_info(world: &mut World, servitor_oid: i32, summon
         };
         if crate::world::regions_adjacent(region, vr.0) {
             cs.send(pkt.clone());
+        }
+    }
+}
+
+/// Java `Summon.updateAndBroadcastStatus(value)`: `PetSummonInfo` and
+/// `PetStatusUpdate` to the owner, [`broadcast_summon_info`] to everyone
+/// else, and `ExPartyPetWindowUpdate` to the owner's party mates.
+pub(crate) fn update_and_broadcast_status(world: &mut World, summon_oid: i32, value: u8) {
+    let Some(owner) = super::owner_of(world, summon_oid) else {
+        return;
+    };
+    let kind = match value {
+        0 => super::PetInfoKind::Teleported,
+        2 => super::PetInfoKind::Summoned,
+        _ => super::PetInfoKind::Default,
+    };
+    super::send_pet_info(world, owner, summon_oid, kind);
+    if let Some(pkt) = pet_status_update(world, owner, summon_oid) {
+        helpers::send_to_player(world, owner, pkt);
+    }
+    broadcast_summon_info(world, summon_oid, value, false);
+    broadcast_party_pet_window(world, owner, summon_oid, true);
+}
+
+/// The head of `Summon.onSpawn`. `AddVisibleObject` first shows the summon with
+/// its spawn animation (`sendInfo`: the owner's `PetSummonInfo`, everyone
+/// else's `SummonInfo`), then `onSpawn` runs `updateAndBroadcastStatus(0)` and
+/// sends the `RelationChanged` rows. The caller adds the pet's extra packets
+/// and then [`broadcast_party_pet_window`]'s Add.
+pub(crate) fn on_summon_spawn(world: &mut World, owner: i32, summon_oid: i32) {
+    super::send_pet_info(world, owner, summon_oid, super::PetInfoKind::Summoned);
+    broadcast_summon_info(world, summon_oid, 0, true);
+    update_and_broadcast_status(world, summon_oid, 0);
+    send_summon_relation(world, owner, summon_oid);
+}
+
+/// `Summon.onSpawn`'s `RelationChanged` rows: the summon as its owner sees it,
+/// then as every player in range sees it (`isAutoAttackable` for them).
+fn send_summon_relation(world: &World, owner: i32, summon_oid: i32) {
+    use crate::game_loop::character::player_info::relation_to;
+    use crate::model::components::space::RegionCell;
+    let (_, flag) = crate::game_loop::combat::pvp::relation_parts(world, owner);
+    helpers::send_to_player(
+        world,
+        owner,
+        server_packets::relation_changed(
+            summon_oid,
+            relation_to(world, owner, owner),
+            false,
+            0,
+            flag,
+        ),
+    );
+    let Some(region) = position::region_cell_of(world, summon_oid) else {
+        return;
+    };
+    for cs in world.clients.values() {
+        let crate::session::ClientSession::InGame(session) = cs else {
+            continue;
+        };
+        let viewer = session.player_object_id();
+        if viewer == owner {
+            continue;
+        }
+        let Some(vr) = world.objects.get_component::<RegionCell>(&viewer) else {
+            continue;
+        };
+        if crate::world::regions_adjacent(region, vr.0) {
+            cs.send(server_packets::relation_changed(
+                summon_oid,
+                relation_to(world, owner, viewer),
+                crate::game_loop::combat::pvp::is_player_auto_attackable(world, viewer, owner),
+                0,
+                flag,
+            ));
+        }
+    }
+}
+
+/// Java `Summon.broadcastStatusUpdate`: a summon's HP/MP change also runs
+/// `updateAndBroadcastStatus(1)`. No-op for anything that is not a summon.
+pub(crate) fn on_status_update(world: &mut World, oid: i32) {
+    if super::owner_of(world, oid).is_some() {
+        update_and_broadcast_status(world, oid, 1);
+    }
+}
+
+/// `new PetStatusUpdate(summon)`.
+fn pet_status_update(world: &World, owner: i32, summon_oid: i32) -> Option<Vec<u8>> {
+    let pos = world
+        .objects
+        .get_component::<components::space::Position>(&summon_oid)?;
+    let vitals = world
+        .objects
+        .get_component::<components::stats::Vitals>(&summon_oid)?;
+    let template = npc::npc_template(world, summon_oid)?;
+    let link = world
+        .objects
+        .get_component::<components::summons::ServitorOf>(&summon_oid)?;
+    let pet = world
+        .objects
+        .get_component::<components::summons::PetOf>(&summon_oid);
+    // `getTitle()`: the owner's name, set when the pet or servitor is made.
+    let title = world
+        .objects
+        .get_component::<crate::model::Player>(&owner)
+        .map(|p| p.name.clone())
+        .unwrap_or_default();
+    let max_pet_level = i32::from(world.data.experience.max_pet_level);
+    let (fed, level, exp, this_level, next_level) = match pet {
+        // `Pet.getCurrentFed`/`getMaxFed`, `PetStat`'s level, exp and the
+        // species' per-level exp.
+        Some(p) => {
+            let species = world.data.pet_data.get(template.id);
+            let at = |level: i32| species.map_or(0, |s| s.exp_for_level(level));
+            (
+                (p.fed, p.max_fed),
+                p.level,
+                p.exp,
+                if p.level >= max_pet_level {
+                    0
+                } else {
+                    at(p.level)
+                },
+                if p.level >= max_pet_level - 1 {
+                    0
+                } else {
+                    at(p.level + 1)
+                },
+            )
+        }
+        // `getLifeTimeRemaining`/`getLifeTime` in the fed pair; the template
+        // level; `ExperienceData`'s curve.
+        None => {
+            let total = if link.life_time_secs > 0 {
+                link.life_time_secs.saturating_mul(1000)
+            } else {
+                i32::MAX
+            };
+            let level = template.level;
+            let at = |level: i32| world.data.experience.exp_for_level(level);
+            (
+                (link.life_remaining_ms, total),
+                level,
+                0,
+                if level >= max_pet_level { 0 } else { at(level) },
+                if level >= max_pet_level - 1 {
+                    0
+                } else {
+                    at(level + 1)
+                },
+            )
+        }
+    };
+    Some(server_packets::pet_status_update(
+        super::summon_type(world, summon_oid),
+        summon_oid,
+        pos,
+        &title,
+        fed,
+        vitals,
+        level,
+        (exp, this_level, next_level),
+    ))
+}
+
+/// `party.broadcastToPartyMembers(owner, new ExPartyPetWindowAdd/Update(this))`.
+pub(crate) fn broadcast_party_pet_window(world: &World, owner: i32, summon_oid: i32, update: bool) {
+    let Some(members) = crate::game_loop::party::party_members(world, owner) else {
+        return;
+    };
+    let Some(pkt) = party_pet_window(world, owner, summon_oid, update) else {
+        return;
+    };
+    for member in members.into_iter().filter(|&m| m != owner) {
+        helpers::send_to_player(world, member, pkt.clone());
+    }
+}
+
+/// `new ExPartyPetWindowAdd(summon)` / `new ExPartyPetWindowUpdate(summon)`.
+pub(crate) fn party_pet_window(
+    world: &World,
+    owner: i32,
+    summon_oid: i32,
+    update: bool,
+) -> Option<Vec<u8>> {
+    let template = npc::npc_template(world, summon_oid)?;
+    let vitals = world
+        .objects
+        .get_component::<components::stats::Vitals>(&summon_oid)?;
+    Some(server_packets::ex_party_pet_window(
+        update,
+        summon_oid,
+        template.display_id,
+        super::summon_type(world, summon_oid),
+        owner,
+        vitals,
+    ))
+}
+
+/// `Summon.deleteMe` / `unSummon`: `PetDelete` to the owner and
+/// `ExPartyPetWindowDelete` to the party mates. Run from the NPC despawn, so
+/// every way a summon leaves the world sends it.
+pub(crate) fn on_summon_despawn(world: &World, summon_oid: i32) {
+    let Some(owner) = super::owner_of(world, summon_oid)
+        .or_else(|| super::extra_servitor_owner(world, summon_oid))
+    else {
+        return;
+    };
+    let summon_type = super::summon_type(world, summon_oid);
+    helpers::send_to_player(
+        world,
+        owner,
+        server_packets::pet_delete(summon_type, summon_oid),
+    );
+    if let Some(members) = crate::game_loop::party::party_members(world, owner) {
+        let pkt = server_packets::ex_party_pet_window_delete(summon_oid, summon_type, owner);
+        for member in members.into_iter().filter(|&m| m != owner) {
+            helpers::send_to_player(world, member, pkt.clone());
         }
     }
 }
@@ -113,8 +345,16 @@ pub(crate) fn handle_life_tick(world: &mut World, servitor_oid: i32) {
     }
     let owner = link.owner_object_id;
 
-    // 1. Lifetime.
-    if world.tick >= link.expires_at_tick {
+    // 1. Lifetime. The run takes its 5 s off first (`_lifeTimeRemaining -=
+    // usedtime`), and the servitor is gone once that goes below zero.
+    let remaining_ms = link.life_remaining_ms.saturating_sub(5000);
+    if let Some(l) = world
+        .objects
+        .get_component_mut::<components::summons::ServitorOf>(&servitor_oid)
+    {
+        l.life_remaining_ms = remaining_ms;
+    }
+    if link.life_time_secs > 0 && remaining_ms < 0 {
         notify_owner(world, owner, sm_ids::YOUR_SERVITOR_PASSED_AWAY, &[]);
         unsummon_servitor(world, owner);
         return;
@@ -164,15 +404,19 @@ pub(crate) fn handle_life_tick(world: &mut World, servitor_oid: i32) {
         }
     }
 
-    // 3. The remaining-time bar.
-    if link.life_time_secs > 0 {
-        let remaining = (link.expires_at_tick.saturating_sub(world.tick) / TICKS_PER_SECOND) as i32;
-        helpers::send_to_player(
-            world,
-            owner,
-            server_packets::set_summon_remain_time(link.life_time_secs, remaining),
-        );
-    }
+    // 3. The remaining-time bar. `lifeTime <= 0` is `Integer.MAX_VALUE`, which
+    // still counts as a lifetime, so the bar goes out for every servitor. The
+    // times are milliseconds.
+    let total = if link.life_time_secs > 0 {
+        link.life_time_secs.saturating_mul(1000)
+    } else {
+        i32::MAX
+    };
+    helpers::send_to_player(
+        world,
+        owner,
+        server_packets::set_summon_remain_time(total, remaining_ms),
+    );
 
     // 4. The leash — "using same task to check if owner is in visible range".
     // A servitor left too far behind is dragged back into follow whatever it

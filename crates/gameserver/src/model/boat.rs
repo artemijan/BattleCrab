@@ -88,7 +88,7 @@ impl RouteDef {
 pub struct RouteId(u32);
 
 /// The ferry route registry (`World::boat_routes`): routes are registered once
-/// (at boot by `spawn_boats`, or per-test for synthetic routes) and never
+/// (by tests: the dist has no routes) and never
 /// removed, so a `RouteId` stays valid for the life of the world.
 #[derive(Debug, Default)]
 pub struct BoatRoutes(Vec<RouteDef>);

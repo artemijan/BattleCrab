@@ -32,6 +32,9 @@ pub struct ClanMember {
     /// offline member's pane still shows their partner.
     pub apprentice: i32,
     pub sponsor: i32,
+    /// Java `ClanMember._onlineTime`: the minutes online since the last
+    /// daily reset, counted in memory only (a restart starts it at 0).
+    pub online_time_ms: i64,
 }
 
 /// Java `Clan`, narrowed to the creation/display slice.
@@ -41,6 +44,12 @@ pub struct Clan {
     pub name: String,
     pub leader_id: i32,
     pub level: i32,
+    /// Java `Clan._exp` (`clan_data.exp`): Essence's clan exp, which levels
+    /// the clan by `ClanLevelData`.
+    pub exp: i32,
+    /// Java `Clan._rank`: the standing `ClanTable.getClanRank` gives it,
+    /// refreshed every 20 minutes and on a level change. 0 below level 3.
+    pub rank: i32,
     /// Java `Clan._reputationScore`. Above level 5 a clan accumulates it;
     /// clamped to ±[`MAX_REPUTATION`]. Reputation-gated clan skills are a later
     /// milestone, so nothing consumes it yet beyond the pledge windows.
@@ -57,10 +66,12 @@ pub struct Clan {
     /// The clan's learned skills (Java `Clan._skills`, `skillId → level`).
     /// Populated by `//give_clan_skills` and the boot-time `clan_skills` load;
     /// re-applied to each member on login via the pledge social-class gate.
-    /// Sub-pledge skills (Java `_subPledgeSkills`) fold in here too — the port
-    /// has no sub-units, and `getMaxPledgeSkills` routes squad skills into the
-    /// main clan skill set anyway.
+    /// `getMaxPledgeSkills` routes squad skills here too, for the admin grant.
     pub skills: std::collections::HashMap<i32, i32>,
+    /// Java `Clan._subPledgeSkills`: the squad skills learned for the main
+    /// clan (sub type 0, `clan_skills.sub_pledge_id = 0`), `skillId → level`.
+    /// Members of pledge type 0 receive them.
+    pub sub_pledge_skills: std::collections::HashMap<i32, i32>,
     /// The shared clan warehouse (Java `Clan._warehouse`, a `ClanWarehouse`
     /// container). Persisted with `owner_id = clan id`, `loc = "CLANWH"`.
     pub warehouse: crate::model::inventory::Warehouse,
@@ -100,6 +111,71 @@ pub struct Clan {
     pub crest_id: i32,
     pub crest_large_id: i32,
     pub ally_crest_id: i32,
+    /// Java `Clan._vars` (`clan_variables`) and the clan reward's last
+    /// announced levels.
+    pub vars: ClanVariables,
+    /// Java `Clan._mercenaries` (`clan_mercenary`): the castle war
+    /// mercenaries the clan hired, in insertion order (Java's map is keyed
+    /// by player id).
+    pub mercenaries: Vec<MercenaryPledge>,
+}
+
+/// Java `MercenaryPledgeHolder`: a hired mercenary's alias and class.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MercenaryPledge {
+    pub player_id: i32,
+    pub name: String,
+    pub class_id: i32,
+    pub clan_id: i32,
+}
+
+/// Java `ClanVariables` plus `Clan._lastMembersOnlineBonus`/
+/// `_lastHuntingBonus`. The variables are flushed every
+/// `ClanVariablesStoreInterval`, at the daily reset and at shutdown.
+#[derive(Debug, Clone, Default)]
+pub struct ClanVariables {
+    pub values: std::collections::HashMap<String, String>,
+    /// Changed since the last flush.
+    pub dirty: bool,
+    /// The clan reward levels last announced to the members, by
+    /// [`ClanRewardType`](crate::data::clan_reward_data::ClanRewardType)
+    /// client id. Transient.
+    pub last_reward_level: [Option<i32>; 2],
+}
+
+impl ClanVariables {
+    /// `getInt(name, 0)`.
+    pub fn get_int(&self, name: &str) -> i32 {
+        self.values
+            .get(name)
+            .and_then(|v| v.trim().parse().ok())
+            .unwrap_or(0)
+    }
+
+    pub fn set(&mut self, name: &str, value: impl ToString) {
+        self.values.insert(name.to_string(), value.to_string());
+        self.dirty = true;
+    }
+
+    pub fn remove(&mut self, name: &str) {
+        if self.values.remove(name).is_some() {
+            self.dirty = true;
+        }
+    }
+}
+
+impl ClanMember {
+    /// `ClanMember.getOnlineStatus`: 0 offline, 2 online for at least
+    /// `AltClanMembersTimeForBonus` since the daily reset, 1 otherwise.
+    pub fn online_status(&self, online: bool, members_time_for_bonus_ms: i64) -> u8 {
+        if !online {
+            0
+        } else if self.online_time_ms >= members_time_for_bonus_ms {
+            2
+        } else {
+            1
+        }
+    }
 }
 
 impl Clan {
@@ -208,7 +284,7 @@ impl Clan {
     /// Java `Clan.addReputationScore` → `setReputationScore`: add `value`
     /// (signed) and clamp to ±[`MAX_REPUTATION`]; returns the new score. The
     /// zero-crossing clan-skill (de)activation and the `PledgeShowInfoUpdate`
-    /// broadcast are the caller's job (clan skills are a later milestone).
+    /// broadcast are the caller's job (`clans::add_clan_reputation`).
     pub fn add_reputation_score(&mut self, value: i32) -> i32 {
         self.reputation_score = self
             .reputation_score
@@ -231,6 +307,9 @@ pub struct SubPledge {
     /// 0 while vacant (Java: a departed leader's slot, or the academy, which
     /// never has a sub-pledge leader of its own).
     pub leader_id: i32,
+    /// Java `SubPledge._subPledgeSkills`: the squad skills learned for this
+    /// unit, `skillId → level`; its members receive them.
+    pub skills: std::collections::HashMap<i32, i32>,
 }
 
 /// Java `Clan.SUBUNIT_*` pledge-type ids.
@@ -241,7 +320,41 @@ pub const SUBUNIT_KNIGHT2: i32 = 1002;
 pub const SUBUNIT_KNIGHT3: i32 = 2001;
 pub const SUBUNIT_KNIGHT4: i32 = 2002;
 
+/// `isLearnableSubSkill`'s per-set test: the next level of a known skill,
+/// or level 1 of an unknown one.
+fn is_next_level(set: &std::collections::HashMap<i32, i32>, skill_id: i32, level: i32) -> bool {
+    match set.get(&skill_id) {
+        Some(&current) => current + 1 == level,
+        None => level == 1,
+    }
+}
+
 impl Clan {
+    /// Java `Clan.isLearnableSubSkill(skillId, skillLevel)`: the main clan's
+    /// squad set, else any unit's but the academy's.
+    pub fn is_learnable_sub_skill(&self, skill_id: i32, level: i32) -> bool {
+        is_next_level(&self.sub_pledge_skills, skill_id, level)
+            || self
+                .sub_pledges
+                .values()
+                .filter(|u| u.id != SUBUNIT_ACADEMY)
+                .any(|u| is_next_level(&u.skills, skill_id, level))
+    }
+
+    /// Java `Clan.isLearnableSubPledgeSkill(skill, subType)`: never the
+    /// academy; 0 is the main clan's set, else that unit's. An unknown unit
+    /// throws in Java; here it is refused.
+    pub fn is_learnable_sub_pledge_skill(&self, skill_id: i32, level: i32, sub_type: i32) -> bool {
+        match sub_type {
+            SUBUNIT_ACADEMY => false,
+            0 => is_next_level(&self.sub_pledge_skills, skill_id, level),
+            _ => self
+                .sub_pledges
+                .get(&sub_type)
+                .is_some_and(|u| is_next_level(&u.skills, skill_id, level)),
+        }
+    }
+
     /// Java `Clan.getLeaderSubPledge(leaderId)` — the pledge-type id of the
     /// sub-unit `leaderId` captains, or 0 if they don't lead one.
     pub fn leader_sub_pledge_of(&self, leader_id: i32) -> i32 {
@@ -294,6 +407,10 @@ pub const CL_PLEDGE_WAR: i32 = 1 << 5;
 /// `ClanPrivilege.CL_APPRENTICE` (ordinal 8) — required to pair or unpair an
 /// academy member with a sponsor (`RequestPledgeSetAcademyMaster`).
 pub const CL_APPRENTICE: i32 = 1 << 8;
+
+/// `ClanAccess.MEMBER_FAME` (ordinal 9) — with leadership, required to learn
+/// squad skills.
+pub const CL_MEMBER_FAME: i32 = 1 << 9;
 
 /// `ClanPrivilege.CL_REGISTER_CREST` (ordinal 7) — required to register/
 /// delete a clan or large crest.
@@ -465,6 +582,11 @@ pub struct ClanWar {
     pub end_time: i64,
     pub attacker_kills: i32,
     pub attacked_kills: i32,
+    /// Java `_attackerDeclared`/`_attackedDeclared`: which side has answered
+    /// the declaration (`mutualClanWarAccepted`); MUTUAL needs both. Not
+    /// stored.
+    pub attacker_declared: bool,
+    pub attacked_declared: bool,
 }
 
 /// `ClanWar.TIME_TO_CANCEL_NON_MUTUAL_CLAN_WAR` — 7 days.
@@ -483,6 +605,8 @@ impl ClanWar {
             end_time: 0,
             attacker_kills: 0,
             attacked_kills: 0,
+            attacker_declared: false,
+            attacked_declared: false,
         }
     }
 
@@ -542,6 +666,11 @@ mod pledge_class_tests {
 
     fn clan_at(level: i32, leader: i32, members: Vec<(i32, i32)>) -> Clan {
         Clan {
+            sub_pledge_skills: Default::default(),
+            mercenaries: Default::default(),
+            exp: 0,
+            rank: 0,
+            vars: Default::default(),
             id: 1,
             name: "T".into(),
             leader_id: leader,
@@ -551,6 +680,7 @@ mod pledge_class_tests {
             members: members
                 .iter()
                 .map(|&(id, pt)| ClanMember {
+                    online_time_ms: 0,
                     char_id: id,
                     name: format!("P{id}"),
                     level: 1,
@@ -631,6 +761,7 @@ mod pledge_class_tests {
             c.sub_pledges.insert(
                 100,
                 SubPledge {
+                    skills: Default::default(),
                     id: 100,
                     name: "Royal".into(),
                     leader_id: 5,
@@ -661,6 +792,7 @@ mod pledge_class_tests {
                 c.sub_pledges.insert(
                     100,
                     SubPledge {
+                        skills: Default::default(),
                         id: 100,
                         name: "Royal".into(),
                         leader_id: 5,
@@ -669,6 +801,7 @@ mod pledge_class_tests {
                 c.sub_pledges.insert(
                     1001,
                     SubPledge {
+                        skills: Default::default(),
                         id: 1001,
                         name: "Knights".into(),
                         leader_id: 7,

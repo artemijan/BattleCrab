@@ -182,6 +182,96 @@ pub(super) async fn update_castle_treasury(db: &DatabaseConnection, castle_id: i
     .await;
 }
 
+pub(super) async fn update_castle_dynamic_treasury(
+    db: &DatabaseConnection,
+    castle_id: i32,
+    amount: i64,
+) {
+    set_castle_col(
+        db,
+        castle_id,
+        entity::castle::Column::DynamicTreasury,
+        amount.into(),
+    )
+    .await;
+}
+
+/// `TreasureManager.updateTreasure`: `SELECT * FROM castle`, then
+/// `UPDATE castle SET dynamicTreasury = 0`.
+pub(super) async fn collect_treasures(db: &DatabaseConnection, event_tx: &super::super::EventTx) {
+    let rows = entity::castle::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| (r.id, r.dynamic_treasury))
+        .collect();
+    let _ = event_tx.send(super::super::DbEvent::TreasuresCollected { rows });
+    use models::sea_orm::sea_query::Expr;
+    warn_err(
+        entity::castle::Entity::update_many()
+            .col_expr(entity::castle::Column::DynamicTreasury, Expr::value(0i64))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn insert_fort_siege_clan(db: &DatabaseConnection, fort_id: i32, clan_id: i32) {
+    warn_err(
+        entity::fortsiege_clans::Entity::insert(entity::fortsiege_clans::ActiveModel {
+            fort_id: Set(fort_id),
+            clan_id: Set(clan_id),
+        })
+        .exec(db)
+        .await,
+    );
+}
+
+pub(super) async fn clear_fort_siege_clans(db: &DatabaseConnection, fort_id: i32, owner: i32) {
+    warn_err(
+        entity::fortsiege_clans::Entity::delete_many()
+            .filter(entity::fortsiege_clans::Column::FortId.eq(fort_id))
+            .exec(db)
+            .await,
+    );
+    if owner != 0 {
+        warn_err(
+            entity::fortsiege_clans::Entity::delete_many()
+                .filter(entity::fortsiege_clans::Column::ClanId.eq(owner))
+                .exec(db)
+                .await,
+        );
+    }
+}
+
+pub(super) async fn update_fort_siege_date(db: &DatabaseConnection, fort_id: i32, siege_date: i64) {
+    warn_err(
+        entity::fort::Entity::update_many()
+            .col_expr(entity::fort::Column::SiegeDate, siege_date.into())
+            .filter(entity::fort::Column::Id.eq(fort_id))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn update_fort_owner(
+    db: &DatabaseConnection,
+    fort_id: i32,
+    owner: i32,
+    last_owned_time: i64,
+) {
+    warn_err(
+        entity::fort::Entity::update_many()
+            .col_expr(entity::fort::Column::Owner, owner.into())
+            .col_expr(entity::fort::Column::LastOwnedTime, last_owned_time.into())
+            .col_expr(entity::fort::Column::State, 0.into())
+            .col_expr(entity::fort::Column::CastleId, 0.into())
+            .filter(entity::fort::Column::Id.eq(fort_id))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn update_castle_siege_time(
     db: &DatabaseConnection,
     castle_id: i32,

@@ -37,29 +37,38 @@ use crate::world::World;
 
 use crate::game_loop::helpers::stat_mul;
 
-mod attack;
+pub(in crate::game_loop) mod attack;
+pub(crate) mod charged;
+pub(crate) mod class_balance;
 mod damage;
+pub(crate) mod damage_message;
 pub(crate) mod death;
 pub(crate) mod duel;
-mod intent;
+pub(crate) mod find_pvp;
+pub(crate) mod intent;
+pub(crate) mod object_click;
 pub mod pvp;
 pub(in crate::game_loop) mod ranged;
 pub(crate) mod spawn_protection;
 pub(in crate::game_loop) mod target;
 
-pub(crate) use attack::{abort_attack, attacker_display_name, do_auto_attack, handle_attack_hit};
+pub(crate) use attack::{abort_attack, do_auto_attack, handle_attack_hit, recharge_after_swing};
+#[cfg(test)]
 #[cfg(test)]
 pub(crate) use damage::player_receive_damage;
 pub(crate) use damage::{
-    ATTACK_TIMEOUT_TICKS, apply_attack_damage, apply_physical_damage, npc_receive_damage,
-    npc_wake_on_attacked, player_receive_damage_ex,
+    ATTACK_TIMEOUT_TICKS, DamageHit, apply_attack_damage, apply_physical_damage,
+    do_attack_multipliers, fire_damage_events, npc_receive_damage, npc_wake_on_attacked,
+    player_receive_damage_ex,
 };
+pub(crate) use damage_message::send_damage_message;
 
 use crate::game_loop::net::broadcast;
 pub(crate) use intent::{
     apply_door_damage, arrived_revalidate, handle_attack_request, pawn_destination,
     player_cast_think, player_combat_tick, resume_attack_intent, run_queued_action,
-    start_attack_intent, start_interact_intent, start_pickup_intent, stop_follow,
+    start_attack_intent, start_follow_intent, start_interact_intent, start_pickup_intent,
+    stop_follow,
 };
 
 /// `AttackStanceTaskManager.COMBAT_TIME` (15 s) in ticks.
@@ -107,7 +116,6 @@ pub(crate) struct Combatant {
     pub accuracy: i32,
     pub evasion: i32,
     pub p_atk_spd: i32,
-    pub random_dmg: i32,
     pub atk_range: i32,
     /// Shield block defence (`getShldDef`, added to pDef on a normal block) —
     /// 0 when no shield is equipped in the left hand.
@@ -155,7 +163,33 @@ pub(crate) fn combatant(world: &World, object_id: i32) -> Option<Combatant> {
             accuracy: 0,
             evasion: 0,
             p_atk_spd: 0,
-            random_dmg: 0,
+            atk_range: 0,
+            shield_def: 0.0,
+            shield_rate: 0.0,
+            con_bonus: 1.0,
+        });
+    }
+    // A static object (town map, signboard) is only ever an interact-walk
+    // target: stationary, never dead, and its `CreatureTemplate(new
+    // StatSet())` gives it no collision radius.
+    if world
+        .objects
+        .has_component::<crate::model::static_object::StaticObj>(&object_id)
+    {
+        let pos = world.objects.get_component::<Position>(&object_id)?;
+        return Some(Combatant {
+            x: pos.x,
+            y: pos.y,
+            z: pos.z,
+            heading: pos.heading,
+            collision_radius: 0.0,
+            dead: false,
+            p_atk: 0.0,
+            p_def: 0.0,
+            crit_stat: 0.0,
+            accuracy: 0,
+            evasion: 0,
+            p_atk_spd: 0,
             atk_range: 0,
             shield_def: 0.0,
             shield_rate: 0.0,
@@ -188,7 +222,6 @@ pub(crate) fn combatant(world: &World, object_id: i32) -> Option<Combatant> {
         // value would need invalidating on every start and stop of movement).
         evasion: cs.evasion + move_type_evasion_bonus(world, object_id),
         p_atk_spd: cs.p_atk_spd,
-        random_dmg: cs.random_dmg,
         atk_range: cs.atk_range,
         shield_def,
         shield_rate,
@@ -196,23 +229,43 @@ pub(crate) fn combatant(world: &World, object_id: i32) -> Option<Combatant> {
     })
 }
 
-/// The defender's `DEFENCE_CRITICAL_RATE` multiplier and `_ADD` term, both at
-/// Java's identity defaults when nothing grants them.
+/// The defender's `getValue(DEFENCE_CRITICAL_RATE, 1)` and
+/// `getValue(DEFENCE_CRITICAL_RATE_ADD, 0)`, both at Java's identity defaults
+/// when nothing grants them.
 pub(crate) fn defence_crit_rate(world: &World, target_oid: i32) -> (f64, f64) {
-    use crate::model::components::stats::StatModifiers;
     use crate::model::stats::Stat;
-    let Some(m) = world.objects.get_component::<StatModifiers>(&target_oid) else {
-        return (1.0, 0.0);
-    };
+    defence_rate_pair(
+        world,
+        target_oid,
+        Stat::DefenceCriticalRate,
+        Stat::DefenceCriticalRateAdd,
+    )
+}
+
+/// The magic twin of [`defence_crit_rate`]: `getValue(DEFENCE_MAGIC_CRITICAL_RATE,
+/// 1)` and `getValue(DEFENCE_MAGIC_CRITICAL_RATE_ADD, 0)`.
+pub(crate) fn defence_magic_crit_rate(world: &World, target_oid: i32) -> (f64, f64) {
+    use crate::model::stats::Stat;
+    defence_rate_pair(
+        world,
+        target_oid,
+        Stat::DefenceMagicCriticalRate,
+        Stat::DefenceMagicCriticalRateAdd,
+    )
+}
+
+/// `(getValue(rate, 1), getValue(add, 0))` — `Stat.defaultValue` is
+/// `base · mul + add`, so the first reads both maps.
+fn defence_rate_pair(
+    world: &World,
+    target_oid: i32,
+    rate: crate::model::stats::Stat,
+    add: crate::model::stats::Stat,
+) -> (f64, f64) {
+    use crate::game_loop::helpers::{stat_add, stat_mul};
     (
-        m.mul
-            .get(&Stat::DefenceCriticalRate)
-            .copied()
-            .unwrap_or(1.0),
-        m.add
-            .get(&Stat::DefenceCriticalRateAdd)
-            .copied()
-            .unwrap_or(0.0),
+        stat_mul(world, target_oid, rate) + stat_add(world, target_oid, rate),
+        stat_add(world, target_oid, add),
     )
 }
 
@@ -223,7 +276,7 @@ pub(crate) fn defence_crit_rate(world: &World, target_oid: i32) -> (f64, f64) {
 /// ```java
 /// criticalDamage = getValue(CRITICAL_DAMAGE, 1) * getPositionTypeValue(CRITICAL_DAMAGE, position);
 /// defenceCriticalDamage = target.getValue(DEFENCE_CRITICAL_DAMAGE, 1);
-/// return 2 * criticalDamage * defenceCriticalDamage * balanceMod;   // balanceMod 1
+/// return 1 + ((1 * criticalDamage * balanceMod) * Math.max(0.2, (2 - defenceCriticalDamage)));
 /// ```
 ///
 /// This is where Death Whisper 1242, Focus Attack 317, Vicious Stance 312,
@@ -272,13 +325,23 @@ pub(crate) fn crit_damage_auto(
     let position_mul = attacker
         .map(|m| m.position_value(Stat::CriticalDamage, position))
         .unwrap_or(1.0);
+    let cb = &world.cfg.class_balance;
+    let balance = class_balance::playable_mul(
+        world,
+        attacker_oid,
+        target_oid,
+        &cb.pvp_physical_attack_critical_damage,
+        &cb.pve_physical_attack_critical_damage,
+    );
     formulas::physical::CritDamage {
-        mul: 2.0
-            * mul_of(attacker, Stat::CriticalDamage)
-            * position_mul
-            * mul_of(target, Stat::DefenceCriticalDamage),
-        add: add_of(attacker, Stat::CriticalDamageAdd)
-            + add_of(target, Stat::DefenceCriticalDamageAdd),
+        mul: formulas::physical::crit_damage_mul(
+            mul_of(attacker, Stat::CriticalDamage) * position_mul * balance,
+            mul_of(target, Stat::DefenceCriticalDamage),
+        ),
+        add: formulas::physical::crit_damage_add(
+            add_of(attacker, Stat::CriticalDamageAdd),
+            add_of(target, Stat::DefenceCriticalDamageAdd),
+        ),
     }
 }
 
@@ -309,8 +372,9 @@ pub(crate) fn blow_crit_damage(
             * (((position_mul - 1.0) / 2.0) + 1.0)
             * (((vuln - 1.0) / 2.0) + 1.0),
         // `criticalSkillMod` is `calcCritDamage(attacker, target, skill) / 2`,
-        // and a blow is a physical skill — so the physical-skill crit pair,
-        // halved out of the `2 ·` the helper bakes in.
+        // and a blow is a physical skill — so the physical-skill crit pair.
+        // Java's blow keeps the *sum* of the two adds here, not
+        // `calcCritDamageAdd`'s `max(0, add − defAdd)`.
         p_atk_add: (add_of(attacker, Stat::CriticalDamageAdd)
             + add_of(target, Stat::DefenceCriticalDamageAdd))
             * (crit_damage_skill(world, attacker_oid, target_oid, false) / 2.0),
@@ -344,17 +408,57 @@ pub(crate) fn crit_damage_skill(
     // are read, not `CRITICAL_DAMAGE` — the magic pair for a magic skill, the
     // physical-skill pair otherwise. The physical branch used to be a flat
     // 2.0, i.e. both its stats pinned at identity (G34 S4).
-    // `balanceMod` stays 1: its `Config.PV*_*_CRITICAL_DAMAGE_MULTIPLIERS`
-    // tables are per-class and default to 1f, and this dist sets none of them.
-    let (attack_stat, defence_stat) = if magic {
-        (Stat::MagicCriticalDamage, Stat::DefenceMagicCriticalDamage)
+    // `balanceMod`: the attacker's `PV*_*_SKILL_CRITICAL_DAMAGE` class
+    // multiplier, in Java's `1 * criticalDamage * balanceMod` order.
+    let cb = &world.cfg.class_balance;
+    let (attack_stat, defence_stat, pvp, pve) = if magic {
+        (
+            Stat::MagicCriticalDamage,
+            Stat::DefenceMagicCriticalDamage,
+            &cb.pvp_magical_skill_critical_damage,
+            &cb.pve_magical_skill_critical_damage,
+        )
     } else {
         (
             Stat::PhysicalSkillCriticalDamage,
             Stat::DefencePhysicalSkillCriticalDamage,
+            &cb.pvp_physical_skill_critical_damage,
+            &cb.pve_physical_skill_critical_damage,
         )
     };
-    2.0 * mul_of(attacker_oid, attack_stat) * mul_of(target_oid, defence_stat)
+    let balance = class_balance::playable_mul(world, attacker_oid, target_oid, pvp, pve);
+    formulas::physical::crit_damage_mul(
+        mul_of(attacker_oid, attack_stat) * balance,
+        mul_of(target_oid, defence_stat),
+    )
+}
+
+/// `calcCritDamageAdd`'s **skill** branches — `max(0, add − defAdd)` over the
+/// magic pair for a magic skill, the physical-skill pair otherwise.
+/// `calcMagicDam` and `PhysicalDamage` add it to a hit that crit.
+pub(crate) fn crit_damage_add_skill(
+    world: &World,
+    attacker_oid: i32,
+    target_oid: i32,
+    magic: bool,
+) -> f64 {
+    use crate::game_loop::helpers::stat_add;
+    use crate::model::stats::Stat;
+    let (attack_stat, defence_stat) = if magic {
+        (
+            Stat::MagicCriticalDamageAdd,
+            Stat::DefenceMagicCriticalDamageAdd,
+        )
+    } else {
+        (
+            Stat::PhysicalSkillCriticalDamageAdd,
+            Stat::DefencePhysicalSkillCriticalDamageAdd,
+        )
+    };
+    formulas::physical::crit_damage_add(
+        stat_add(world, attacker_oid, attack_stat),
+        stat_add(world, target_oid, defence_stat),
+    )
 }
 
 /// The `StatByMoveType` contribution to evasion for whoever is being snapshot
@@ -371,6 +475,19 @@ fn move_type_evasion_bonus(world: &World, object_id: i32) -> i32 {
     };
     let move_type = crate::game_loop::stats::regen::move_type_of(world, object_id);
     mods.move_type_value(crate::model::stats::Stat::EvasionRate, move_type) as i32
+}
+
+/// `calcShldUse`'s `sendSysMsg` tail: a shielding **player** hears that the
+/// block landed, with its own line for a perfect block. Java's two-argument
+/// overload sends it from every caller, skills included.
+pub(crate) fn send_shield_message(world: &mut World, target_oid: i32, shield: u8) {
+    use crate::network::server_packets::sm_ids;
+    let id = match shield {
+        formulas::physical::SHIELD_SUCCEED => sm_ids::YOU_VE_BLOCKED_THE_ATTACK,
+        formulas::physical::SHIELD_PERFECT => sm_ids::YOUR_EXCELLENT_SHIELD_DEFENSE_WAS_A_SUCCESS,
+        _ => return,
+    };
+    crate::game_loop::helpers::send_sm_bare_to_player(world, target_oid, id);
 }
 
 /// A creature's shield block stats: `(shieldDef, shieldRate×CON, conBonus)`.
@@ -421,26 +538,28 @@ pub(crate) fn shield_stats(world: &World, object_id: i32) -> (f64, f64, f64) {
 
 /// `Stat.SHOTS_BONUS` for whoever is swinging — Java reads it live off
 /// `creature.getStat()`, and `ShotsBonusFinalizer` resolves it through
-/// `getActingPlayer()`.
+/// `creature.asPlayer()`.
 ///
-/// That indirection is the whole reason this is a lookup rather than a field
-/// read: `Summon.getActingPlayer()` returns the **owner**, so a servitor's
-/// soulshots ride its master's weapon enchant, and they follow the master
-/// swapping weapons without any recompute on the summon. `Npc.getActingPlayer()`
-/// is null, which leaves a plain monster at a flat 1.
+/// `asPlayer()` is null for anything that is not itself a player, so a
+/// servitor's shots stay at a flat 1 whatever its master wields, exactly like a
+/// plain monster's. Only a player's own weapon enchant moves the number.
 pub(crate) fn shots_bonus_of(world: &World, object_id: i32) -> f64 {
     use crate::model::components::stats::CombatStats;
-    let owner = crate::game_loop::servitor::owner_of(world, object_id);
-    let read = |oid: i32| {
-        world
-            .objects
-            .get_component::<CombatStats>(&oid)
-            .map(|cs| cs.shots_bonus())
-    };
-    owner
-        .and_then(read)
-        .or_else(|| read(object_id))
-        .unwrap_or(1.0)
+    world
+        .objects
+        .get_component::<CombatStats>(&object_id)
+        .map_or(1.0, |cs| cs.shots_bonus())
+}
+
+/// The target's `getValue(SOULSHOT_RESISTANCE, 0)` — Essence takes it off
+/// every soulshot multiplier, `/ 100` like `SHOTS_BONUS`.
+pub(crate) fn soulshot_resistance_of(world: &World, target_oid: i32) -> f64 {
+    crate::game_loop::helpers::stat_value(
+        world,
+        target_oid,
+        crate::model::stats::Stat::SoulshotResistance,
+        0.0,
+    )
 }
 
 /// 2D center-to-center distance between two combat actors.
@@ -494,6 +613,16 @@ pub(crate) fn stance_tick(world: &mut World) {
             object_id,
             &server_packets::auto_attack_stop(object_id),
         );
+        // `if (creature.isPlayer() && creature.hasSummon())
+        // creature.asPlayer().clearDamageTaken()` — Java empties the
+        // `ExDieInfo` log here only for a player with a summon out.
+        if crate::game_loop::servitor::pet_of(world, object_id).is_some()
+            || crate::game_loop::servitor::servitor_of(world, object_id).is_some()
+        {
+            world
+                .objects
+                .remove_component::<crate::model::components::combat::LastDamageTaken>(&object_id);
+        }
     }
 }
 

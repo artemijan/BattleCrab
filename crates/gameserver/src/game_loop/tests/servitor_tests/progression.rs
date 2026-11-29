@@ -38,21 +38,14 @@ fn a_servitor_passes_away_when_its_lifetime_expires() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 60, 0, 0).unwrap();
 
-    // Just before the deadline it survives.
-    world.tick = world
-        .objects
-        .get_component::<ServitorOf>(&oid)
-        .unwrap()
-        .expires_at_tick
-        - 1;
-    handle_life_tick(&mut world, oid);
-    assert_eq!(
-        servitor_of(&world, OWNER),
-        Some(oid),
-        "still here a tick early"
-    );
+    // `Servitor.run` takes 5 s off first and the servitor goes once the time is
+    // below zero: a 60 s life survives twelve runs (zero left) and ends on the
+    // thirteenth, the first run having been at spawn.
+    for _ in 0..12 {
+        handle_life_tick(&mut world, oid);
+    }
+    assert_eq!(servitor_of(&world, OWNER), Some(oid), "still here at zero");
 
-    world.tick += 1;
     handle_life_tick(&mut world, oid);
     assert_eq!(
         servitor_of(&world, OWNER),
@@ -167,10 +160,10 @@ fn a_pet_levels_when_it_earns_enough() {
     assert_eq!(pet.max_fed, 300, "food capacity follows the level");
 }
 
-/// A pet cannot pass the top level its species table defines — every per-level
-/// lookup would fall off the end.
+/// A pet stops one below `MAX_PET_LEVEL` (`PetStat.getMaxLevel() - 1`), with
+/// its exp one short of that level's row.
 #[test]
-fn a_pet_stops_at_its_species_max_level() {
+fn a_pet_stops_below_the_max_pet_level() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet_oid = summoned_pet(&mut world);
@@ -183,8 +176,26 @@ fn a_pet_stops_at_its_species_max_level() {
             .unwrap()
             .level,
         3,
-        "capped at the highest level the table defines"
+        "MAX_PET_LEVEL 4 is never reached"
     );
+    assert_eq!(
+        world.objects.get_component::<PetOf>(&pet_oid).unwrap().exp,
+        79_999
+    );
+}
+
+/// Java throws when the species has no row for `MAX_PET_LEVEL`, before any exp
+/// is added; the pet keeps what it had.
+#[test]
+fn a_species_without_the_max_pet_level_row_earns_nothing() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let pet_oid = summoned_pet(&mut world);
+    world.data.experience.max_pet_level = 5;
+
+    add_pet_exp(&mut world, OWNER, 6_000.0, 0.0);
+    let pet = *world.objects.get_component::<PetOf>(&pet_oid).unwrap();
+    assert_eq!((pet.level, pet.exp), (1, 0));
 }
 
 /// Java `getControlItem().setEnchantLevel(getLevel())` — the collar's enchant
@@ -423,7 +434,7 @@ fn a_duel_death_costs_the_pet_no_experience() {
     // condition Java tests.
     world
         .objects
-        .add_components(&OWNER, model::components::social::DuelRef(1));
+        .add_components(&OWNER, model::components::social::DuelRef::duelling(1));
     crate::game_loop::npc::npc_do_die(&mut world, pet_oid, OWNER);
 
     assert_eq!(
@@ -501,7 +512,7 @@ fn an_expired_servitor_buff_is_not_saved() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
     let buff = servitor_wind_walk(10);
-    effects::apply_continuous_effects(&mut world, OWNER, servitor, &buff, None);
+    effects::apply_continuous_effects(&mut world, OWNER, servitor, &buff, None, false);
 
     world.tick += 20 * 10; // past its 10 s
     crate::game_loop::servitor::sync_summon_row(&mut world, OWNER);
@@ -541,7 +552,7 @@ fn set_pet_level(world: &mut World, pet: i32, level: i32, exp: i64) {
 fn a_qualifying_pet_evolves_and_keeps_its_experience() {
     let (mut world, mut db_rx, _l) = servitor_world();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    add_test_npc(&mut world, NPC_OID + 30, 30827, "Lundy", 5, 60, 0, 0);
+    add_test_npc(&mut world, NPC_OID + 30, 30827, "PetManager", 5, 60, 0, 0);
     add_great_wolf(&mut world);
     let collar = give_collar(&mut world);
     park_collar(&mut world, collar);
@@ -561,6 +572,8 @@ fn a_qualifying_pet_evolves_and_keeps_its_experience() {
                 sp: 0,
                 fed: 10,
                 restore: true,
+                evolve: None,
+                skills: Vec::new(),
             },
         );
     }
@@ -626,7 +639,7 @@ fn a_qualifying_pet_evolves_and_keeps_its_experience() {
 fn evolving_floors_the_experience_at_the_new_species_curve() {
     let (mut world, ..) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    add_test_npc(&mut world, NPC_OID + 30, 30827, "Lundy", 5, 60, 0, 0);
+    add_test_npc(&mut world, NPC_OID + 30, 30827, "PetManager", 5, 60, 0, 0);
     add_great_wolf(&mut world);
     // A table that starts at level 10, *below* the button's min level of 55.
     // Without Java's explicit floor the carried 4,000 exp would derive level 10
@@ -699,6 +712,9 @@ fn the_evolve_gates_refuse_and_change_nothing() {
             food_item_id: 2515,
             hungry_limit: 55,
             load: 54_510,
+            pet_type: 0,
+            index: 0,
+            evolve_level: 0,
             levels: [(
                 55,
                 crate::data::pet_data::PetLevel {
@@ -720,6 +736,9 @@ fn the_evolve_gates_refuse_and_change_nothing() {
             food_item_id: 2515,
             hungry_limit: 55,
             load: 54_510,
+            pet_type: 0,
+            index: 0,
+            evolve_level: 0,
             levels: [(
                 55,
                 crate::data::pet_data::PetLevel {

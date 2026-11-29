@@ -59,12 +59,15 @@ fn parse_item_link_answer(pkt: &[u8]) -> (i32, i32, i64, i64) {
         0x6D,
         "ExRpItemLink sub-opcode"
     );
-    // writeItem: mask u8, object id, item id, T1 u8, count i64, type2 u8,
+    // The Essence prefix: the owner is online, their object id, a 0.
+    assert_eq!(pkt[3], 1, "the owner is online");
+    assert_eq!(i32::from_le_bytes(pkt[8..12].try_into().unwrap()), 0);
+    // writeItem: mask i16, object id, item id, T1 u8, count i64, type2 u8,
     // customType1 u8, equipped i16, body part i64, …
-    let oid = i32::from_le_bytes(pkt[4..8].try_into().unwrap());
-    let item_id = i32::from_le_bytes(pkt[8..12].try_into().unwrap());
-    let count = i64::from_le_bytes(pkt[13..21].try_into().unwrap());
-    let body_part = i64::from_le_bytes(pkt[25..33].try_into().unwrap());
+    let oid = i32::from_le_bytes(pkt[14..18].try_into().unwrap());
+    let item_id = i32::from_le_bytes(pkt[18..22].try_into().unwrap());
+    let count = i64::from_le_bytes(pkt[23..31].try_into().unwrap());
+    let body_part = i64::from_le_bytes(pkt[35..43].try_into().unwrap());
     (oid, item_id, count, body_part)
 }
 

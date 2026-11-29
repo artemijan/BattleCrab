@@ -333,11 +333,10 @@ fn war_deaths_never_drop_items() {
     // victim proves the exemption (a panic-free no-op run).
     crate::game_loop::death::on_die_drop_item(&mut world, VICTIM, KILLER);
     let dropped = world
-        .ground_item_regions
-        .values()
-        .map(|v| v.len())
-        .sum::<usize>();
-    assert_eq!(dropped, 0, "a war death leaves nothing on the ground");
+        .objects
+        .get_component::<crate::model::inventory::PenaltyItems>(&VICTIM)
+        .map_or(0, |b| b.items.items().len());
+    assert_eq!(dropped, 0, "a war death takes nothing");
 }
 
 // ---------------------------------------------------------------------------
@@ -571,4 +570,44 @@ fn reputation_is_clamped_to_the_configured_maximum() {
         100,
         "500 earned, clamped to MaxReputation"
     );
+}
+
+/// `setTotalKills` / `setTotalDeaths`: a PK kill counts for both, an arena
+/// death only for the victim, a monster's not at all.
+#[test]
+fn a_player_kill_counts_the_total_kills_and_deaths() {
+    let (mut world, ..) = combat_test_world();
+    two_players(&mut world);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 40, 0, 0);
+    let totals = |w: &World, oid| {
+        let p = w.objects.get_component::<Player>(&oid).unwrap();
+        (p.total_kills, p.total_deaths)
+    };
+    let die = |w: &mut World, killer| {
+        w.objects
+            .get_component_mut::<crate::model::components::stats::Vitals>(&VICTIM)
+            .unwrap()
+            .dead = false;
+        crate::game_loop::combat::death::player_do_die(w, VICTIM, killer);
+    };
+    die(&mut world, KILLER);
+    assert_eq!(pk_kills(&world, KILLER), 1);
+    assert_eq!(
+        (totals(&world, KILLER), totals(&world, VICTIM)),
+        ((1, 0), (0, 1))
+    );
+    for oid in [KILLER, VICTIM] {
+        world
+            .objects
+            .get_component_mut::<ZoneFlags>(&oid)
+            .unwrap()
+            .mask = crate::data::zone_data::ZoneKind::Pvp.bit();
+    }
+    die(&mut world, KILLER);
+    assert_eq!(
+        (totals(&world, KILLER), totals(&world, VICTIM)),
+        ((1, 0), (0, 2))
+    );
+    die(&mut world, NPC_OID);
+    assert_eq!(totals(&world, VICTIM), (0, 2));
 }

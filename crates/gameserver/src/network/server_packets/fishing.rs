@@ -21,7 +21,7 @@ pub fn ex_fishing_start(player_object_id: i32, bait: (i32, i32, i32)) -> Vec<u8>
 }
 
 /// `ExFishingEnd` — the line reeled in; `reason` is the `FishingEndReason`
-/// (0 = WIN, 1 = LOSE, 2 = STOP).
+/// (0 = LOSE, 1 = WIN, 2 = STOP).
 pub fn ex_fishing_end(player_object_id: i32, reason: u8) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EX);

@@ -17,7 +17,7 @@ fn request_buy_item_purchases_and_guards() {
     let pkts = drain(&mut rx);
     assert!(pkts.iter().any(|p| p[0] == 0x21), "InventoryUpdate");
     assert!(
-        pkts.iter().any(|p| is_ex(p, 0x166)),
+        pkts.iter().any(|p| is_ex(p, 0x169)),
         "ExUserInfoInvenWeight"
     );
     let sell_done = pkts
@@ -82,16 +82,16 @@ fn parse_sell_window(p: &[u8]) -> (Vec<(i32, i64)>, Vec<(i32, i64, i32, i64)>) {
     let n = i16at(o) as usize;
     o += 2;
     for _ in 0..n {
-        // write_item_entry is 41 bytes: item id at +5, the price follows.
-        sell.push((i32at(o + 5), i64at(o + 41)));
-        o += 49;
+        // write_item_entry is 45 bytes: item id at +6, the price follows.
+        sell.push((i32at(o + 6), i64at(o + 45)));
+        o += 53;
     }
     let mut refund = Vec::new();
     let rn = i16at(o) as usize;
     o += 2;
     for _ in 0..rn {
-        refund.push((i32at(o + 5), i64at(o + 10), i32at(o + 41), i64at(o + 45)));
-        o += 53;
+        refund.push((i32at(o + 6), i64at(o + 11), i32at(o + 45), i64at(o + 49)));
+        o += 57;
     }
     (sell, refund)
 }
@@ -163,10 +163,18 @@ fn sell_list_hides_unsellable_and_refund_round_trips() {
     assert!(sell.contains(&(9003, 30)), "potion at price/2");
     assert!(refund.is_empty(), "refund tab starts empty");
 
-    // Selling the non-sellable bracelet is refused (Java skips it silently).
+    // Selling the non-sellable bracelet skips the line, but Java still ends
+    // with the sell list and "Exchange is successful."
+
     let bracelet_oid = obj_of(&world, 9001);
     shop::handle_request_sell_item(&mut world, 1, &sell_body(3, &[(bracelet_oid, 9001, 1)]));
-    assert!(drain(&mut rx).is_empty(), "nothing sold, no refresh");
+    assert!(
+        has_sm(
+            &drain(&mut rx),
+            server_packets::sm_ids::EXCHANGE_IS_SUCCESSFUL
+        ),
+        "the tail goes out even with nothing sold"
+    );
     assert_eq!(count_of_item(&world, 3001, 9001), 1);
     assert_eq!(adena_of(&world, 3001), 1000);
 
@@ -199,9 +207,10 @@ fn sell_list_hides_unsellable_and_refund_round_trips() {
     assert_eq!(refund, vec![(9002, 1, 0, 100)], "sword re-indexed at 0");
 
     // A bad slot refuses the whole request (Java: illegal-action punish).
+    // Java sends no packet for it, only the punishment.
     shop::handle_request_refund_item(&mut world, 1, &refund_body(3, &[5]));
     assert!(
-        drain(&mut rx)
+        !drain(&mut rx)
             .iter()
             .any(|p| p[0] == server_packets::opcodes::ACTION_FAIL)
     );
@@ -279,12 +288,17 @@ fn request_sell_item_pays_adena() {
         .data
         .item_data
         .insert_for_test(crate::data::item_data::template::ItemTemplate {
+            allow_self_resurrection: false,
+            attributes: Default::default(),
+            additional_name: String::new(),
             trade_flags: Default::default(),
             pre_conditions: Vec::new(),
             is_oly_restricted: false,
             is_event_restricted: false,
             for_npc: false,
             change_weapon_id: 0,
+            ensoul_normal_slots: 0,
+            ensoul_special_slots: 0,
             time: -1,
             duration: -1,
             immediate_effect: false,
@@ -305,6 +319,8 @@ fn request_sell_item_pays_adena() {
             price: 200, // sells for 100 each
             handler: crate::data::item_data::kinds::ItemHandler::None,
             crystal_type: crate::data::item_data::kinds::CrystalType::None,
+            blessed: false,
+            immortality_weapon: false,
             crystal_count: 0,
             attack_radius: 40,
             attack_angle: 0,
@@ -315,10 +331,16 @@ fn request_sell_item_pays_adena() {
             extractable_count_min: 0,
             extractable_count_max: 0,
             item_skills: Vec::new(),
+            typed_skills: Vec::new(),
+            equip_reuse_delay_ms: 0,
+            reuse_delay: 0,
+            shared_reuse_group: 0,
             etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
             enchant_enabled: false,
             enchant_limit: 0,
+            gear_score: 0,
             is_magic_weapon: false,
+            is_appearanceable: false,
         });
     inventory::add_inventory_item(&mut world, 3001, 5000, 10).expect("trophies");
     let oid = item_oid(&world, 3001, 5000);
@@ -339,4 +361,47 @@ fn request_sell_item_pays_adena() {
         drain(&mut rx).iter().any(|p| p[0] == 0x21),
         "InventoryUpdate sent"
     );
+}
+
+/// `Custom/MerchantZeroSellPrice.ini`: the sell window prices everything at
+/// 0, a sale pays nothing and a buy-back costs nothing.
+#[test]
+fn merchant_zero_sell_price() {
+    let (mut world, _db_rx, mut rx) = shop_world();
+    world.cfg.merchant_zero_sell_price.enabled = true;
+    world
+        .data
+        .item_data
+        .insert_for_test(crate::data::item_data::template::ItemTemplate {
+            item_id: 9002,
+            name: "Sword of Test".into(),
+            kind: crate::data::item_data::kinds::ItemKind::Etc,
+            is_sellable: true,
+            price: 200,
+            ..Default::default()
+        });
+    inventory::add_inventory_item(&mut world, 3001, 9002, 1);
+    let sword_oid = world
+        .objects
+        .get_component::<Inventory>(&3001)
+        .unwrap()
+        .items()
+        .iter()
+        .find(|i| i.item_id == 9002)
+        .unwrap()
+        .object_id;
+    drain(&mut rx);
+    shop::show_buy_window(&mut world, 1, 3001, NPC_OID, 3);
+    let (sell, _) = parse_sell_window(&sell_window_of(&drain(&mut rx)));
+    assert!(sell.contains(&(9002, 0)));
+
+    shop::handle_request_sell_item(&mut world, 1, &sell_body(3, &[(sword_oid, 9002, 1)]));
+    assert_eq!(adena_of(&world, 3001), 1000);
+    assert_eq!(count_of_item(&world, 3001, 9002), 0);
+    let (_, refund) = parse_sell_window(&sell_window_of(&drain(&mut rx)));
+    assert_eq!(refund, vec![(9002, 1, 0, 0)]);
+
+    shop::handle_request_refund_item(&mut world, 1, &refund_body(3, &[0]));
+    assert_eq!(adena_of(&world, 3001), 1000);
+    assert_eq!(count_of_item(&world, 3001, 9002), 1);
 }

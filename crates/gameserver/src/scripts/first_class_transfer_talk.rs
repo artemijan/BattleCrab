@@ -17,6 +17,8 @@
 //! - not yet advanced (class level 0) → `_fighter` / `_mystic`, per race rules
 //! - first occupation taken (level 1) → `_transfer_1.html`
 //! - second or beyond → `_transfer_2.html`
+//!
+//! **Essence:** the Java and its pages are unchanged from Interlude.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 

@@ -56,6 +56,11 @@ impl IpConfig {
             .collect()
     }
 
+    /// The server addresses, `GAME_SERVER_HOSTS`.
+    pub fn hosts(&self) -> &[String] {
+        &self.hosts
+    }
+
     /// `parseDocument`: `<gameserver address="..."><define subnet address/></gameserver>`.
     fn parse_file(&mut self, path: &str) {
         let content = match std::fs::read_to_string(path) {

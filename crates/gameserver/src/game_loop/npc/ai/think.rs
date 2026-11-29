@@ -9,18 +9,19 @@ use super::archer_backs_off;
 use super::chase;
 use super::check_hate;
 use super::check_target;
-use super::clear_aggro;
 use super::faction_call;
 use super::guard_aggro_scan;
 use super::move_npc_to;
 use super::notices_target;
 use super::npc_leash_return_home;
+use super::perception::fake_players_aggro_scan;
 use super::players_in_range_los;
 use super::raid_target_chaos;
 use super::set_active;
 use super::set_hate_for;
 use super::shuffle_off_a_stacked_mob;
 use super::stop_npc;
+use super::summons_in_range_los;
 use super::target_reconsider;
 use crate::data::npc_data::AiType;
 use crate::game_loop;
@@ -52,14 +53,20 @@ pub(super) fn think(world: &mut World, npc_oid: i32) {
     if game_loop::abnormal::is_blocked_from_actions(world, npc_oid) {
         return;
     }
-    // GM-controlled mobs run their own state machine (which itself reuses the
-    // scan/attack/chase primitives below) rather than the wild AI.
-    if let Some(group_id) = world
+    if world
         .objects
-        .get_component::<crate::model::mob_group::Controllable>(&npc_oid)
-        .map(|c| c.group_id)
+        .has_component::<components::summons::Guardian>(&npc_oid)
     {
-        controllable_think(world, npc_oid, group_id);
+        think_guardian(world, npc_oid);
+        return;
+    }
+    // A `Shadow` only ever acts through its `skillRepeat` cast.
+    if crate::game_loop::skills::shadow::is_shadow(world, npc_oid) {
+        return;
+    }
+    // `FriendlyNpc` runs `FriendlyNpcAI`, not this one.
+    if npc.friendly_ai(world) {
+        super::friendly::think(world, npc_oid);
         return;
     }
     // Only the Attackable subtree has this AI; the slice narrows to monsters —
@@ -102,7 +109,15 @@ pub(super) fn think(world: &mut World, npc_oid: i32) {
     };
     match ai.intention {
         NpcIntention::Active => think_active(world, npc_oid),
-        NpcIntention::Attack => think_attack(world, npc_oid),
+        // `thinkAttack`'s `if (npc.isCoreAIDisabled()) return;`.
+        NpcIntention::Attack => {
+            if !world
+                .objects
+                .has_component::<components::combat::CoreAiDisabled>(&npc_oid)
+            {
+                think_attack(world, npc_oid);
+            }
+        }
         // `AttackableAI.onEvtThink`'s switch has no `AI_INTENTION_MOVE_TO`
         // case: a mob committed to a destination walk (today, a feared one)
         // thinks about nothing until it arrives. Without this arm the very
@@ -111,72 +126,73 @@ pub(super) fn think(world: &mut World, npc_oid: i32) {
     }
 }
 
-/// How close a `Follow` member stays to its commander before it stops (Java's
-/// `MobGroup` follow keeps ~offset spacing; a single range is enough here).
-const FOLLOW_RANGE: f64 = 150.0;
-
-/// Drive one GM-controlled mob per its group's [`MobGroupState`], reusing the
-/// wild AI's scan/attack/chase (`think_active`/`think_attack`) for the combat
-/// states and a plain walk for follow/return. Java's `ControllableMobAI` is a
-/// parallel state machine; this collapses it onto the existing primitives.
-pub(super) fn controllable_think(world: &mut World, npc_oid: i32, group_id: i32) {
-    use crate::model::mob_group::MobGroupState;
-    let Some(state) = world.mob_groups.get(&group_id).map(|g| g.state) else {
+/// `AttackableAI` on a `Guardian` (`skills::guardian`). Its follow on the
+/// owner is Java's FOLLOW intention, which `onEvtThink` has no case for; a
+/// fight (it was hit, or its owner sent it in) replaces the follow with the
+/// attack's own chase. Out of a fight `thinkActive` comes down to the hate
+/// list: a guardian is not aggressive, and with no spawn it neither walks
+/// home nor wanders.
+fn think_guardian(world: &mut World, npc_oid: i32) {
+    let Some(intention) = world
+        .objects
+        .get_component::<NpcAi>(&npc_oid)
+        .map(|ai| ai.intention)
+    else {
         return;
     };
-    match state {
-        MobGroupState::Idle | MobGroupState::NoMove => {
-            stop_npc(world, npc_oid);
-            clear_aggro(world, npc_oid);
+    match intention {
+        NpcIntention::Attack => {
+            super::follow::stop_follow(world, npc_oid);
+            think_attack(world, npc_oid);
         }
-        MobGroupState::Random => {
-            // The wild aggressive AI: same dispatch the non-controllable path runs.
-            match world
+        NpcIntention::Active => {
+            if world
                 .objects
-                .get_component::<NpcAi>(&npc_oid)
-                .map(|ai| ai.intention)
+                .has_component::<components::space::NpcFollow>(&npc_oid)
             {
-                Some(NpcIntention::Attack) => think_attack(world, npc_oid),
-                _ => think_active(world, npc_oid),
-            }
-        }
-        MobGroupState::Attack(target) | MobGroupState::Cast(target) => {
-            seed_attack(world, npc_oid, target);
-        }
-        MobGroupState::AttackGroup(other) => {
-            let victim = nearest_group_member(world, npc_oid, other);
-            if let Some(v) = victim {
-                seed_attack(world, npc_oid, v);
-            } else {
-                stop_npc(world, npc_oid);
-            }
-        }
-        MobGroupState::Follow(commander) => {
-            let Some((cx, cy, cz)) = position::pos_of(world, commander) else {
                 return;
+            }
+            let global_aggro = {
+                let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) else {
+                    return;
+                };
+                if ai.global_aggro != 0 {
+                    ai.global_aggro += if ai.global_aggro < 0 { 1 } else { -1 };
+                }
+                ai.global_aggro
             };
-            let dist = distance_2d(world, npc_oid, cx, cy);
-            if dist > FOLLOW_RANGE
-                && world
-                    .objects
-                    .get_component::<components::space::Movement>(&npc_oid)
-                    .is_none()
+            if global_aggro >= 0
+                && let Some(hate) =
+                    world
+                        .objects
+                        .get_component::<AggroList>(&npc_oid)
+                        .and_then(|a| {
+                            let hated = a.most_hated()?;
+                            Some(a.0.get(&hated).map_or(0.0, |i| i.hate))
+                        })
             {
-                move_npc_to(world, npc_oid, cx, cy, cz);
-            } else if dist <= FOLLOW_RANGE {
-                stop_npc(world, npc_oid);
+                if hate + f64::from(global_aggro) > 0.0 {
+                    super::set_running(world, npc_oid);
+                    super::set_attack_intention(world, npc_oid);
+                }
+                return;
+            }
+            // "Chance to forget attackers after some time".
+            let full = world
+                .objects
+                .get_component::<components::stats::Vitals>(&npc_oid)
+                .is_some_and(|v| {
+                    v.cur_hp >= f64::from(v.max_hp) && v.cur_mp >= f64::from(v.max_mp)
+                });
+            let attacked = world
+                .objects
+                .get_component::<AggroList>(&npc_oid)
+                .is_some_and(|a| !a.0.is_empty());
+            if full && attacked && world.roll(500) == 0 {
+                super::clear_aggro(world, npc_oid);
             }
         }
-        MobGroupState::Return(commander) => {
-            if let Some((cx, cy, cz)) = position::pos_of(world, commander)
-                && world
-                    .objects
-                    .get_component::<components::space::Movement>(&npc_oid)
-                    .is_none()
-            {
-                move_npc_to(world, npc_oid, cx, cy, cz);
-            }
-        }
+        NpcIntention::MoveTo => {}
     }
 }
 
@@ -199,35 +215,6 @@ pub(crate) fn seed_attack(world: &mut World, npc_oid: i32, target: i32) {
         ai.attack_timeout_tick = u64::MAX; // commanded attacks don't time out
     }
     think_attack(world, npc_oid);
-}
-
-/// The nearest live member of `group_id` to `npc_oid` (for `//mobgroup_attackgrp`).
-fn nearest_group_member(world: &World, npc_oid: i32, group_id: i32) -> Option<i32> {
-    let (nx, ny, _) = position::pos_of(world, npc_oid)?;
-    world.mob_groups.get(&group_id).and_then(|g| {
-        g.members
-            .iter()
-            .filter(|&&m| {
-                world
-                    .objects
-                    .get_component::<components::stats::Vitals>(&m)
-                    .is_some_and(|v| !v.dead)
-            })
-            .min_by_key(|&&m| {
-                position::pos_of(world, m)
-                    .map(|(x, y, _)| ((x - nx) as i64).pow(2) + ((y - ny) as i64).pow(2))
-                    .unwrap_or(i64::MAX)
-            })
-            .copied()
-    })
-}
-
-pub(super) fn distance_2d(world: &World, oid: i32, x: i32, y: i32) -> f64 {
-    world
-        .objects
-        .get_component::<components::space::Position>(&oid)
-        .map(|p| (((p.x - x) as f64).powi(2) + ((p.y - y) as f64).powi(2)).sqrt())
-        .unwrap_or(f64::MAX)
 }
 
 /// `AttackableAI.thinkActive`: tick `_globalAggro` toward 0, scan the aggro
@@ -304,14 +291,35 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         .map(|ai| ai.global_aggro)
         .unwrap_or(0);
 
+    // `if (npc.isFakePlayer() && npc.isAggressive())`: a fake player's own
+    // target pick and pickup replace the scans below.
+    let fake_aggressive = game_loop::npc::fake_player::is_fake_player(world, npc_oid)
+        && world
+            .data
+            .npc_data
+            .get(npc::npc_id_of(world, npc_oid).unwrap_or(0))
+            .is_some_and(|t| t.is_aggressive);
+    if fake_aggressive && global_aggro >= 0 {
+        game_loop::npc::fake_player::think_active(world, npc_oid, aggro_range);
+    }
+
     // Aggro-range scan (`isAggressiveTowards` narrowed: alive, in range,
     // geodata-visible; invisibility/silent-move/GM states don't exist).
-    if aggressive && global_aggro >= 0 {
+    if aggressive && !fake_aggressive && global_aggro >= 0 {
         let (nx, ny, nz) = {
             let pos = position::position(world, npc_oid);
             (pos.x, pos.y, pos.z)
         };
+        fake_players_aggro_scan(world, npc_oid, region, aggro_range as f64);
         let mut in_range = players_in_range_los(world, region, nx, ny, nz, aggro_range as f64);
+        in_range.extend(summons_in_range_los(
+            world,
+            region,
+            nx,
+            ny,
+            nz,
+            aggro_range as f64,
+        ));
         // Stealth / fake death (`isAggressiveTowards`).
         in_range.retain(|&pid| notices_target(world, npc_oid, pid));
         let mut newly_seen: Vec<i32> = Vec::new();
@@ -343,10 +351,11 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     // this a PK-hunting rule rather than general aggression — and it is the
     // *only* way a guard aggros a player, since the generic scan above is
     // monster-only (see the `is_monster()` note there).
-    if world
-        .objects
-        .get_component::<npc::Npc>(&npc_oid)
-        .is_some_and(|n| n.is_guard(world))
+    if !fake_aggressive
+        && world
+            .objects
+            .get_component::<npc::Npc>(&npc_oid)
+            .is_some_and(|n| n.is_guard(world))
     {
         guard_aggro_scan(world, npc_oid, region);
     }
@@ -415,6 +424,31 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         }
     }
 
+    // `if (!npc.canReturnToSpawnPoint()) return;` — ahead of both idle
+    // branches below.
+    if world
+        .objects
+        .has_component::<components::combat::NoReturnToSpawn>(&npc_oid)
+    {
+        return;
+    }
+
+    // "Minions following leader": a minion with a living leader matches the
+    // leader's gait and, when more than 200 (500 for a raid minion) away,
+    // walks to a point around it; within that it stays put.
+    if let Some(leader) = world
+        .objects
+        .get_component::<crate::game_loop::npc::minions::MinionOf>(&npc_oid)
+        .map(|m| m.0)
+        && !helpers::is_alike_dead(world, leader)
+        && world
+            .objects
+            .has_component::<components::space::Position>(&leader)
+    {
+        follow_leader(world, npc_oid, leader);
+        return;
+    }
+
     // No target: either return to the spawn anchor when drifted too far
     // (`Config.MAX_DRIFT_RANGE`), or — while inside that radius — take an
     // occasional random walk (`AttackableAI.thinkActive`'s two idle branches).
@@ -450,12 +484,107 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     if !can_move || moving {
         return;
     }
+    // `getSpawn().hasSpawnTerritory() ? !isInsideSpawnTerritory(x, y) :
+    // distance2D(spawn) > MAX_DRIFT_RANGE`.
+    let territory =
+        crate::game_loop::npc::spawn_table::inside_spawn_territory(world, npc_oid, x, y);
     let dist_sq = ((spawn.0 - x) as f64).powi(2) + ((spawn.1 - y) as f64).powi(2);
-    if dist_sq > max_drift * max_drift {
+    let drifted = match territory {
+        Some(inside) => !inside,
+        None => dist_sq > max_drift * max_drift,
+    };
+    if drifted {
         // Drifted out of range with nothing to chase: walk back home.
         move_npc_to(world, npc_oid, spawn.0, spawn.1, spawn.2);
     } else if random_walk && world.roll(RANDOM_WALK_RATE) == 0 {
-        random_walk_move(world, npc_oid, (x, y, z), spawn);
+        if territory.is_some() {
+            territory_walk_move(world, npc_oid, (x, y, z));
+        } else {
+            random_walk_move(world, npc_oid, (x, y, z), spawn);
+        }
+    }
+}
+
+/// `thinkActive`'s "Minions following leader" block.
+fn follow_leader(world: &mut World, npc_oid: i32, leader: i32) {
+    const MIN_RADIUS: i32 = 30;
+    let offset = if crate::game_loop::npc::minions::is_raid_minion(world, npc_oid) {
+        500
+    } else {
+        200
+    };
+    let leader_running = world
+        .objects
+        .get_component::<components::stats::Speeds>(&leader)
+        .is_some_and(|s| s.running);
+    if leader_running {
+        super::set_running(world, npc_oid);
+    } else {
+        super::set_walking(world, npc_oid);
+    }
+    let (Some(me), Some(lp)) = (
+        world
+            .objects
+            .get_component::<components::space::Position>(&npc_oid)
+            .copied(),
+        world
+            .objects
+            .get_component::<components::space::Position>(&leader)
+            .copied(),
+    ) else {
+        return;
+    };
+    let dist = (f64::from(me.x - lp.x).powi(2) + f64::from(me.y - lp.y).powi(2)).sqrt();
+    if dist <= f64::from(offset)
+        || world
+            .objects
+            .has_component::<components::space::Movement>(&npc_oid)
+    {
+        return;
+    }
+    // `x1 = Rnd.get(2·minRadius, 2·offset)`, `y1 = Rnd.get(x1, 2·offset)`, then
+    // `y1 = sqrt(y1² - x1²)`, folded around the leader.
+    let x1 = MIN_RADIUS * 2 + world.roll(offset * 2 - MIN_RADIUS * 2 + 1);
+    let y1 = x1 + world.roll(offset * 2 - x1 + 1);
+    let y1 = ((y1 * y1 - x1 * x1).max(0) as f64).sqrt() as i32;
+    let tx = if x1 > offset + MIN_RADIUS {
+        lp.x + x1 - offset
+    } else {
+        lp.x - x1 + MIN_RADIUS
+    };
+    let ty = if y1 > offset + MIN_RADIUS {
+        lp.y + y1 - offset
+    } else {
+        lp.y - y1 + MIN_RADIUS
+    };
+    move_npc_to(world, npc_oid, tx, ty, lp.z);
+}
+
+/// The territory arm of `thinkActive`'s random walk: a spawn inside a territory
+/// has no fixed home, so the offset is rolled around the NPC's own position and
+/// kept only when it (and its geo-clamped result) stays inside the territory —
+/// up to `WANDER_ATTEMPTS` tries, then nothing.
+fn territory_walk_move(world: &mut World, npc_oid: i32, cur: (i32, i32, i32)) {
+    use crate::game_loop::npc::spawn_table::inside_spawn_territory;
+    const WANDER_ATTEMPTS: i32 = 3;
+    let drift = world.cfg.npc.max_drift_range;
+    for _ in 0..WANDER_ATTEMPTS {
+        let delta_x = world.roll(drift * 2);
+        let delta_y = delta_x + world.roll(drift * 2 - delta_x + 1);
+        let delta_y =
+            (((delta_y as f64).powi(2) - (delta_x as f64).powi(2)).max(0.0)).sqrt() as i32;
+        let x2 = (delta_x + cur.0) - drift;
+        let y2 = (delta_y + cur.1) - drift;
+        if inside_spawn_territory(world, npc_oid, x2, y2) != Some(true) {
+            continue;
+        }
+        let (vx, vy, vz) = world
+            .geo
+            .get_valid_location(cur.0, cur.1, cur.2, x2, y2, cur.2);
+        if inside_spawn_territory(world, npc_oid, vx, vy) == Some(true) {
+            move_npc_to(world, npc_oid, vx, vy, vz);
+            break;
+        }
     }
 }
 
@@ -537,26 +666,25 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
     }
 
     // Attack timeout (`thinkAttack`): give up the hunt — back to the scan
-    // loop at walking speed. Java does *not* clear the aggro list here (the
-    // `checkHate` region test is what ultimately forgets a vanished target);
-    // instead a monster still mid-combat — or one nobody is left watching —
-    // teleports straight back to its spawn
+    // loop at walking speed, losing every hate ("otherwise the next think would
+    // attack the same target again"); a monster still mid-combat — or one
+    // nobody is left watching — teleports straight back to its spawn
     // (`npc.teleToLocation(npc.getSpawn(), false)`).
     if world
         .objects
         .get_component::<NpcAi>(&npc_oid)
         .is_some_and(|ai| ai.attack_timeout_tick < now)
     {
+        // `wasInCombat`: read before the intention change clears the stance.
+        // `npc.isInCombat()` = `AttackStanceTaskManager.hasAttackStanceTask`.
+        let in_combat = game_loop::combat::has_attack_stance(world, npc_oid);
         set_active(world, npc_oid);
+        super::hate::clear_aggro(world, npc_oid);
         let Some(npc) = world.objects.get_component::<npc::Npc>(&npc_oid) else {
             return;
         };
         let spawn = npc.spawn_loc;
         let is_monster = npc.template(world).is_some_and(|t| t.is_monster());
-        // `npc.isInCombat()` = `AttackStanceTaskManager.hasAttackStanceTask`.
-        // Being *attacked* re-arms the attack timeout, so at this point only
-        // the mob's own recent swings can still hold the stance.
-        let in_combat = game_loop::combat::has_attack_stance(world, npc_oid);
         let players_visible = {
             let Some(region) = position::region_cell_of(world, npc_oid) else {
                 return;

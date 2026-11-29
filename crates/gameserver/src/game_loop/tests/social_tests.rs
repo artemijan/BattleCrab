@@ -258,7 +258,7 @@ fn party_invite_accept_builds_party_and_windows() {
         assert_eq!(r.read_i32().unwrap(), 3001, "the leader's entry");
     }
     let b_sms = ids_after_opcode(&b_pkts, server_packets::opcodes::SYSTEM_MESSAGE);
-    assert!(b_sms.contains(&server_packets::sm_ids::YOU_HAVE_JOINED_S1_S_PARTY));
+    assert!(b_sms.contains(&server_packets::sm_ids::YOU_HAVE_JOINED_A_PARTY));
     assert!(b_sms.contains(&server_packets::sm_ids::C1_HAS_JOINED_THE_PARTY));
 
     assert_eq!(world.parties.len(), 1);
@@ -295,7 +295,8 @@ fn party_invite_decline_and_guards() {
     drain(&mut b_rx);
     drain(&mut c_rx);
 
-    // A invites B; C tries to invite the busy B → SM 153 after the SM 105.
+    // A invites B; C tries to invite the busy B → SM 153 alone (Java's busy
+    // check comes before "C1 has been invited").
     on_packet(
         &mut world,
         1,
@@ -307,9 +308,10 @@ fn party_invite_decline_and_guards() {
         [vec![cop::REQUEST_JOIN_PARTY], join_party_body("P3002", 0)].concat(),
     );
     let c_sms = ids_after_opcode(&drain(&mut c_rx), server_packets::opcodes::SYSTEM_MESSAGE);
-    assert!(
-        c_sms.contains(&server_packets::sm_ids::WAITING_FOR_ANOTHER_REPLY),
-        "busy target: {c_sms:?}"
+    assert_eq!(
+        c_sms,
+        vec![server_packets::sm_ids::C1_IS_ON_ANOTHER_TASK_PLEASE_TRY_AGAIN_LATER],
+        "busy target"
     );
 
     // B declines: A gets JoinParty(0), the embryo party dies.
@@ -382,7 +384,9 @@ fn party_invite_timeout_drops_embryo_party() {
     assert!(world.parties.is_empty(), "unanswered embryo party dropped");
 }
 
-/// Leaving a 2-member party disbands it (SM 203 + window clear on both).
+/// Leaving a 2-member party disbands it: SM 203 to both, then Java's walk
+/// clears the leader's window and tells the last member the leader left; the
+/// last member's own turn finds the list already cleared.
 #[test]
 fn party_withdrawal_two_members_disbands() {
     let (mut world, ..) = test_world();
@@ -393,17 +397,26 @@ fn party_withdrawal_two_members_disbands() {
     drain(&mut b_rx);
 
     on_packet(&mut world, 2, vec![cop::REQUEST_WITH_DRAWAL_PARTY]);
-    for rx in [&mut a_rx, &mut b_rx] {
-        let pkts = drain(rx);
+    let (a, b) = (drain(&mut a_rx), drain(&mut b_rx));
+    for pkts in [&a, &b] {
         assert!(
-            ids_after_opcode(&pkts, server_packets::opcodes::SYSTEM_MESSAGE)
+            ids_after_opcode(pkts, server_packets::opcodes::SYSTEM_MESSAGE)
                 .contains(&server_packets::sm_ids::THE_PARTY_HAS_DISPERSED)
         );
-        assert!(has_opcode(
-            &pkts,
-            server_packets::opcodes::PARTY_SMALL_WINDOW_DELETE_ALL
-        ));
     }
+    assert!(has_opcode(
+        &a,
+        server_packets::opcodes::PARTY_SMALL_WINDOW_DELETE_ALL
+    ));
+    assert!(!has_opcode(
+        &b,
+        server_packets::opcodes::PARTY_SMALL_WINDOW_DELETE_ALL
+    ));
+    assert!(has_opcode(
+        &b,
+        server_packets::opcodes::PARTY_SMALL_WINDOW_DELETE
+    ));
+    assert_eq!((world.party_count, world.party_member_count), (0, 0));
     assert!(world.parties.is_empty());
     assert!(!world.objects.has_component::<PartyRef>(&3001));
     assert!(!world.objects.has_component::<PartyRef>(&3002));
@@ -485,10 +498,10 @@ fn party_leadership_oust_and_change() {
     // Change leader to C; a repeat naming the (new) leader → SM 1401 quirk
     // (sent to the requestor, who is no longer leader → silently ignored, so
     // name the current leader from the current leader instead).
-    on_packet(&mut world, 1, ex_packet(0x0C, &name_body("P3003")));
+    on_packet(&mut world, 1, ex_packet(0xC, &name_body("P3003")));
     assert_eq!(world.parties[&party_id].members, vec![3003, 3004]);
     drain(&mut c_rx);
-    on_packet(&mut world, 3, ex_packet(0x0C, &name_body("P3003")));
+    on_packet(&mut world, 3, ex_packet(0xC, &name_body("P3003")));
     let c_sms = ids_after_opcode(&drain(&mut c_rx), server_packets::opcodes::SYSTEM_MESSAGE);
     assert!(
         c_sms.contains(&server_packets::sm_ids::SLOW_DOWN_YOU_ARE_ALREADY_THE_PARTY_LEADER),
@@ -509,20 +522,20 @@ fn party_loot_change_vote_and_timeout() {
     drain(&mut b_rx);
     drain(&mut c_rx);
 
-    // Leader proposes Random (1): members get the FE:C0 ask, leader SM 3135.
-    on_packet(&mut world, 1, ex_packet(0x75, &int_body(1)));
-    assert!(ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::EX).contains(&0xC0));
+    // Leader proposes Random (1): members get the FE:C3 ask, leader SM 3135.
+    on_packet(&mut world, 1, ex_packet(0x78, &int_body(1)));
+    assert!(ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::EX).contains(&0xC3));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
             .contains(&server_packets::sm_ids::REQUESTING_APPROVAL_FOR_CHANGING_PARTY_LOOT_TO_S1)
     );
 
     // Both members agree → applied everywhere.
-    on_packet(&mut world, 2, ex_packet(0x76, &int_body(1)));
-    on_packet(&mut world, 3, ex_packet(0x76, &int_body(1)));
+    on_packet(&mut world, 2, ex_packet(0x79, &int_body(1)));
+    on_packet(&mut world, 3, ex_packet(0x79, &int_body(1)));
     let a_pkts = drain(&mut a_rx);
     assert!(
-        ids_after_opcode(&a_pkts, server_packets::opcodes::EX).contains(&0xC1),
+        ids_after_opcode(&a_pkts, server_packets::opcodes::EX).contains(&0xC4),
         "ExSetPartyLooting"
     );
     assert!(
@@ -531,8 +544,15 @@ fn party_loot_change_vote_and_timeout() {
     );
     assert_eq!(world.parties[&party_id].distribution, LootRule::Random);
 
+    // Proposing the rule the party already has does nothing (Java returns).
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+    on_packet(&mut world, 1, ex_packet(0x78, &int_body(1)));
+    assert!(drain(&mut a_rx).is_empty());
+    assert!(drain(&mut b_rx).is_empty());
+
     // Second proposal times out → cancelled, rule unchanged.
-    on_packet(&mut world, 1, ex_packet(0x75, &int_body(3)));
+    on_packet(&mut world, 1, ex_packet(0x78, &int_body(3)));
     drain(&mut a_rx);
     advance_ticks(&mut world, 151);
     let a_pkts = drain(&mut a_rx);
@@ -722,12 +742,17 @@ fn party_loot_split_and_rotation() {
         .data
         .item_data
         .insert_for_test(crate::data::item_data::template::ItemTemplate {
+            allow_self_resurrection: false,
+            attributes: Default::default(),
+            additional_name: String::new(),
             trade_flags: Default::default(),
             pre_conditions: Vec::new(),
             is_oly_restricted: false,
             is_event_restricted: false,
             for_npc: false,
             change_weapon_id: 0,
+            ensoul_normal_slots: 0,
+            ensoul_special_slots: 0,
             time: -1,
             duration: -1,
             immediate_effect: false,
@@ -748,6 +773,8 @@ fn party_loot_split_and_rotation() {
             price: 0,
             handler: crate::data::item_data::kinds::ItemHandler::None,
             crystal_type: crate::data::item_data::kinds::CrystalType::None,
+            blessed: false,
+            immortality_weapon: false,
             crystal_count: 0,
             attack_radius: 40,
             attack_angle: 0,
@@ -758,17 +785,23 @@ fn party_loot_split_and_rotation() {
             extractable_count_min: 0,
             extractable_count_max: 0,
             item_skills: Vec::new(),
+            typed_skills: Vec::new(),
+            equip_reuse_delay_ms: 0,
+            reuse_delay: 0,
+            shared_reuse_group: 0,
             etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
             enchant_enabled: false,
             enchant_limit: 0,
+            gear_score: 0,
             is_magic_weapon: false,
+            is_appearanceable: false,
         });
     drain(&mut a_rx);
     drain(&mut b_rx);
     drain(&mut c_rx);
 
     // Adena: 100 split across the 2 in-range members → 50 each.
-    party::distribute_item(&mut world, party_id, 3001, 57, 100, (0, 0));
+    party::distribute_item(&mut world, party_id, 3001, 57, 100, false, 3001);
     let count_of = |world: &World, oid: i32| {
         world
             .objects
@@ -792,8 +825,8 @@ fn party_loot_split_and_rotation() {
 
     // BY_TURN: cursor starts at 0 → first item to member index 1 (3002),
     // next wraps past out-of-range 3003 back to 3001.
-    party::distribute_item(&mut world, party_id, 3001, 1234, 1, (0, 0));
-    party::distribute_item(&mut world, party_id, 3001, 1234, 1, (0, 0));
+    party::distribute_item(&mut world, party_id, 3001, 1234, 1, false, 3001);
+    party::distribute_item(&mut world, party_id, 3001, 1234, 1, false, 3001);
     let has_item = |world: &World, oid: i32| {
         world
             .objects
@@ -813,6 +846,30 @@ fn party_loot_split_and_rotation() {
 /// Invite → accept: FriendAddRequest popup, both sides' SMs +
 /// FriendAddRequestResult, both lists updated, one DB pair insert; the
 /// whisper relation mask then carries the friend bit.
+/// `friend.isInvisible()` answers "not found in the game".
+#[test]
+fn a_friend_invite_to_an_invisible_player_is_not_found() {
+    let (mut world, ..) = test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+    crate::game_loop::space::visibility::set_invisible(&mut world, 3002, true);
+    on_packet(
+        &mut world,
+        1,
+        [vec![cop::REQUEST_FRIEND_INVITE], name_body("p3002")].concat(),
+    );
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::FRIEND_INVITE_TARGET_NOT_FOUND)
+    );
+    assert!(!has_opcode(
+        &drain(&mut b_rx),
+        server_packets::opcodes::FRIEND_ADD_REQUEST
+    ));
+}
+
 #[test]
 fn friend_invite_accept_and_whisper_mask() {
     let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
@@ -1072,8 +1129,8 @@ fn friend_login_logout_notifications() {
     );
 }
 
-/// A whisper to a player in silence mode is refused — the sender gets the
-/// refusal notice and nothing is delivered to the receiver.
+/// A whisper to a player in silence mode is refused — the sender is told the
+/// player is not online and nothing is delivered to the receiver.
 #[test]
 fn whisper_to_silenced_player_is_refused() {
     let (mut world, ..) = admin_world();
@@ -1095,10 +1152,11 @@ fn whisper_to_silenced_player_is_refused() {
         1,
         [vec![cop::SAY2], say2_body("hi", 2, Some("P6482"))].concat(),
     );
+    // `ChatWhisper`: a receiver in silence mode reads as not online.
     let sender_pkts = drain(&mut sender_rx);
     assert!(
-        has_system_message(&sender_pkts, 176),
-        "sender told: person in refusal mode"
+        has_system_message(&sender_pkts, 145),
+        "sender told: that player is not online"
     );
     assert!(
         drain(&mut recv_rx)
@@ -1395,11 +1453,13 @@ fn a_private_store_needs_room_around_it() {
 #[test]
 fn a_disallowed_race_cannot_be_created() {
     let (mut world, ..) = test_world();
-    // Dark elf (race 2) barred; humans (0) still fine.
-    world.cfg.allowed_races =
-        crate::config::AllowedRacesConfig::with_allowed_for_test([true, true, false, true, true]);
+    // Dark elf (race 2) and high elf (31) barred; humans (0) still fine.
+    world.cfg.allowed_races = crate::config::AllowedRacesConfig::with_allowed_for_test([
+        true, true, false, true, true, true, true, false,
+    ]);
     assert!(world.cfg.allowed_races.allows(0));
     assert!(!world.cfg.allowed_races.allows(2));
+    assert!(!world.cfg.allowed_races.allows(31));
 }
 
 /// `Custom/PvpRewardItem.ini` — the killer is paid on a PvP kill (the victim
@@ -1589,5 +1649,669 @@ fn random_spawns_jitter_only_ordinary_monsters() {
     assert!(
         (0..40).all(|_| spawn_at(&mut world, 20001) == (1000, 1000)),
         "disabled → nothing moves"
+    );
+}
+
+/// `RequestNetPing` answers with `NetPing` carrying the game time; the empty
+/// stragglers (`MoveWithDelta`, `RequestPledgeExtendedInfo`,
+/// `GameGuardReply`) answer nothing and raise no probe.
+#[test]
+fn net_ping_answers_and_the_empty_requests_stay_quiet() {
+    let (mut world, ..) = test_world();
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    drain(&mut rx);
+    on_packet(&mut world, 1, vec![cop::REQUEST_NET_PING]);
+    let out = drain(&mut rx);
+    assert_eq!(out.len(), 1);
+    assert_eq!(out[0][0], server_packets::opcodes::NET_PING);
+    let t = i32::from_le_bytes(out[0][1..5].try_into().unwrap());
+    assert!((0..1440).contains(&t), "minutes of the in-game day");
+
+    on_packet(
+        &mut world,
+        1,
+        [vec![cop::MOVE_WITH_DELTA], vec![0; 12]].concat(),
+    );
+    on_packet(&mut world, 1, vec![cop::REQUEST_PLEDGE_EXTENDED_INFO, 0, 0]);
+    on_packet(
+        &mut world,
+        1,
+        [vec![cop::GAME_GUARD_REPLY], vec![0; 12]].concat(),
+    );
+    assert!(drain(&mut rx).is_empty());
+}
+
+fn ex_request(sub: u16, body: &[u8]) -> Vec<u8> {
+    let mut p = vec![crate::network::client_packets::opcodes::EX_PACKET];
+    p.extend(sub.to_le_bytes());
+    p.extend(body);
+    p
+}
+
+/// The seed map, the post fee preview, the empty event rankers, and a
+/// quest log for an unknown or unheld quest (nothing).
+#[test]
+fn seed_map_post_fee_rankers_and_quest_log() {
+    use crate::network::client_packets::ex_opcodes as exop;
+    let (mut world, ..) = test_world();
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    drain(&mut rx);
+    let ints = |p: &[u8]| -> Vec<i32> {
+        p[3..]
+            .chunks(4)
+            .map(|c| i32::from_le_bytes(c.try_into().unwrap()))
+            .collect()
+    };
+
+    on_packet(&mut world, 1, ex_request(exop::EX_SEED_PHASE, &[]));
+    let out = drain(&mut rx);
+    assert_eq!(ints(&out[0]), vec![2, 1, 2771, 2, 2766]);
+
+    // Three items: one of 1 (100), one of 0 (10 000), one of 7 (70).
+    let mut body = 3i32.to_le_bytes().to_vec();
+    for count in [1i64, 0, 7] {
+        body.extend(57i32.to_le_bytes());
+        body.extend(count.to_le_bytes());
+    }
+    on_packet(&mut world, 1, ex_request(exop::EX_POST_ITEM_FEE, &body));
+    let out = drain(&mut rx);
+    assert_eq!(
+        i64::from_le_bytes(out[0][3..11].try_into().unwrap()),
+        10_170
+    );
+    let mut body = 1i32.to_le_bytes().to_vec();
+    body.extend(57i32.to_le_bytes());
+    body.extend(20_000i64.to_le_bytes());
+    on_packet(&mut world, 1, ex_request(exop::EX_POST_ITEM_FEE, &body));
+    let out = drain(&mut rx);
+    assert_eq!(
+        i64::from_le_bytes(out[0][3..11].try_into().unwrap()),
+        100_000,
+        "capped"
+    );
+
+    let body: Vec<u8> = [5i32, 1, 9].iter().flat_map(|v| v.to_le_bytes()).collect();
+    on_packet(
+        &mut world,
+        1,
+        ex_request(exop::EX_BR_LOAD_EVENT_TOP_RANKERS_REQ, &body),
+    );
+    let out = drain(&mut rx);
+    assert_eq!(ints(&out[0]), vec![5, 1, 0, 0, 0]);
+
+    on_packet(
+        &mut world,
+        1,
+        ex_request(exop::EX_QUEST_NPC_LOG_LIST, &255i32.to_le_bytes()),
+    );
+    assert!(drain(&mut rx).is_empty());
+}
+
+/// The contact list: add (exact, self, unknown, case-blind duplicate),
+/// show, remove (exact name only), and the 0x58 friend list.
+#[test]
+fn the_contact_list_adds_shows_and_removes() {
+    use crate::game_loop::social::contacts;
+    use crate::model::components::social::Contacts;
+    use crate::network::server_packets::sm_ids;
+    let (mut world, _tx, mut db, _l) = test_world();
+    world.cfg.general.allow_mail = true;
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    world.char_ids_by_name.insert("bob".into(), 4002);
+    world.char_ids_by_name.insert("cara".into(), 4003);
+    drain(&mut rx);
+    drain_db(&mut db);
+    let name = |s: &str| {
+        let mut w = commons::network::PacketWriter::new();
+        w.write_string(s);
+        w.into_bytes()
+    };
+    let own = world
+        .objects
+        .get_component::<Player>(&3001)
+        .unwrap()
+        .name
+        .clone();
+    let confirm = |pkts: &[Vec<u8>]| -> Option<i32> {
+        pkts.iter()
+            .find(|p| {
+                p[0] == server_packets::opcodes::EX
+                    && i16::from_le_bytes([p[1], p[2]])
+                        == server_packets::opcodes::EX_AGITAUCTION_CMD
+            })
+            .map(|p| i32::from_le_bytes(p[p.len() - 4..].try_into().unwrap()))
+    };
+
+    contacts::handle_add_contact(&mut world, 1, &name("Bob"));
+    let out = drain(&mut rx);
+    assert!(has_sm(
+        &out,
+        sm_ids::S1_IS_ADDED_TO_YOUR_FAVORITE_CONTACTS_LIST
+    ));
+    assert_eq!(confirm(&out), Some(1));
+    assert!(drain_db(&mut db).iter().any(|c| matches!(
+        c,
+        db::DbCommand::AddContact {
+            char_id: 3001,
+            contact_id: 4002
+        }
+    )));
+
+    for (n, sm) in [
+        (
+            "Bob",
+            sm_ids::THE_CHARACTER_IS_ALREADY_IN_YOUR_FAVORITE_CONTACTS_LIST,
+        ),
+        (
+            "BOB",
+            sm_ids::THE_CHARACTER_IS_ALREADY_IN_YOUR_FAVORITE_CONTACTS_LIST,
+        ),
+        (own.as_str(), sm_ids::YOU_CANNOT_ADD_YOURSELF),
+        ("Nobody", sm_ids::S1_NOT_FOUND_PLEASE_TRY_ANOTHER_NAME),
+    ] {
+        contacts::handle_add_contact(&mut world, 1, &name(n));
+        let out = drain(&mut rx);
+        assert!(has_sm(&out, sm), "{n}");
+        assert_eq!(confirm(&out), Some(0), "{n}");
+    }
+    contacts::handle_add_contact(&mut world, 1, &name("Cara"));
+    drain(&mut rx);
+
+    contacts::handle_show_contact_list(&mut world, 1);
+    let out = drain(&mut rx);
+    let mut r = commons::network::PacketReader::new(&out[0][3..]);
+    assert_eq!(r.read_i32(), Some(2));
+    // "Bob" and "Cara" hash to buckets 4 and 2 of 16: Cara first.
+    assert_eq!(
+        (r.read_string().unwrap(), r.read_string().unwrap()),
+        ("Cara".into(), "Bob".into())
+    );
+
+    contacts::handle_delete_contact(&mut world, 1, &name("bob"));
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::THE_NAME_IS_NOT_CURRENTLY_REGISTERED
+    ));
+    contacts::handle_delete_contact(&mut world, 1, &name("Bob"));
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::S1_IS_REMOVED_FROM_YOUR_FAVORITE_CONTACTS_LIST
+    ));
+    assert_eq!(
+        world.objects.get_component::<Contacts>(&3001).unwrap().0,
+        vec!["Cara".to_string()]
+    );
+    assert!(drain_db(&mut db).iter().any(|c| matches!(
+        c,
+        db::DbCommand::RemoveContact {
+            char_id: 3001,
+            contact_id: 4002
+        }
+    )));
+
+    crate::game_loop::social::friends::handle_friend_list_extended(&mut world, 1);
+    let out = drain(&mut rx);
+    assert_eq!(out[0][0], server_packets::opcodes::FRIEND_LIST);
+
+    world.cfg.general.allow_mail = false;
+    contacts::handle_show_contact_list(&mut world, 1);
+    assert!(drain(&mut rx).is_empty());
+}
+
+/// The friend card: an online friend's live data with the stored memo, the
+/// memo update (tags stripped into the cache, a bypass link cached empty), an
+/// offline friend from the row, and an unknown name's silence. Plus the
+/// inzone window's hide byte.
+#[test]
+fn friend_card_memos_and_inzone_hide() {
+    use crate::game_loop::social::friends;
+    use crate::network::client_packets::ex_opcodes as exop;
+    let (mut world, _tx, mut db, _l) = test_world();
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let _b = ingame_player(&mut world, 2, 3002, 0, 0, 0);
+    world.char_ids_by_name.insert("p3002".into(), 3002);
+    drain(&mut rx);
+    drain_db(&mut db);
+    let strs = |v: &[&str]| {
+        let mut w = commons::network::PacketWriter::new();
+        for s in v {
+            w.write_string(s);
+        }
+        w.into_bytes()
+    };
+    // (online, friend id, level, month, day, memo)
+    let card = |pkts: &[Vec<u8>]| {
+        let p = &pkts[0];
+        let mut r = commons::network::PacketReader::new(&p[3..]);
+        assert_eq!(r.read_i32(), Some(3001));
+        r.read_string();
+        let online = r.read_i32().unwrap();
+        let id = r.read_i32().unwrap();
+        let level = r.read_i16().unwrap();
+        r.read_i16();
+        r.read_i32();
+        r.read_i32();
+        r.read_string();
+        r.read_i32();
+        r.read_i32();
+        r.read_string();
+        let (m, d) = (r.read_u8().unwrap(), r.read_u8().unwrap());
+        r.read_i32();
+        (online, id, level, m, d, r.read_string().unwrap())
+    };
+    world
+        .objects
+        .get_component_mut::<Player>(&3002)
+        .unwrap()
+        .create_date = "2021-11-05".into();
+
+    friends::handle_friend_detail_info(&mut world, 1, &strs(&["P3002"]));
+    assert!(
+        drain_db(&mut db)
+            .iter()
+            .any(|c| matches!(c, db::DbCommand::LoadFriendDetail { block: false, .. }))
+    );
+    friends::handle_friend_detail_info(&mut world, 1, &strs(&["P3002"]));
+    assert!(drain_db(&mut db).iter().any(|c| matches!(
+        c,
+        db::DbCommand::LoadFriendDetail {
+            owner_id: 3001,
+            friend_id: 3002,
+            ..
+        }
+    )));
+    friends::on_friend_detail_loaded(
+        &mut world,
+        1,
+        3002,
+        "P3002".into(),
+        None,
+        Some(Some("old".into())),
+        false,
+    );
+    let (online, id, _, m, d, memo) = card(&drain(&mut rx));
+    assert_eq!((online, id, m, d, memo.as_str()), (1, 3002, 11, 5, "old"));
+
+    friends::handle_update_friend_memo(&mut world, 1, &strs(&["P3002", "<b>hi</b>"]));
+    assert!(drain_db(&mut db).iter().any(|c| matches!(
+        c,
+        db::DbCommand::UpdateFriendMemo { owner_id: 3001, friend_id: 3002, memo } if memo == "<b>hi</b>"
+    )));
+    friends::on_friend_detail_loaded(
+        &mut world,
+        1,
+        3002,
+        "P3002".into(),
+        None,
+        Some(Some("old".into())),
+        false,
+    );
+    assert_eq!(card(&drain(&mut rx)).5, "hi");
+
+    on_packet(
+        &mut world,
+        1,
+        ex_request(
+            exop::EX_UPDATE_BLOCK_MEMO,
+            &strs(&["P3002", "<a action=\"bypass x\">"]),
+        ),
+    );
+    friends::on_friend_detail_loaded(&mut world, 1, 3002, "P3002".into(), None, None, false);
+    assert_eq!(card(&drain(&mut rx)).5, "");
+
+    let gone = db::FriendDetailRow {
+        level: 52,
+        class_id: 10,
+        clan_id: 0,
+        create_date: "2020-03-07".into(),
+        last_access: 1_700_000_000_000 - 90_000,
+    };
+    friends::on_friend_detail_loaded(
+        &mut world,
+        1,
+        4009,
+        "Gone".into(),
+        Some(gone.clone()),
+        None,
+        false,
+    );
+    assert_eq!(card(&drain(&mut rx)), (0, 4009, 52, 3, 7, String::new()));
+    friends::on_friend_detail_loaded(&mut world, 1, -1, "Nobody".into(), None, None, false);
+    assert!(drain(&mut rx).is_empty());
+
+    // The block card: the same packet, with the last access after the date.
+    let last_access = |out: &[Vec<u8>]| {
+        let pkt = out
+            .iter()
+            .find(|p| is_ex(p, server_packets::opcodes::EX_FRIEND_DETAIL_INFO))
+            .unwrap();
+        let memo_len = 2 * (card(out).5.encode_utf16().count() + 1);
+        i32::from_le_bytes(
+            pkt[pkt.len() - memo_len - 4..pkt.len() - memo_len]
+                .try_into()
+                .unwrap(),
+        )
+    };
+    friends::on_friend_detail_loaded(&mut world, 1, 3002, "P3002".into(), None, None, false);
+    assert_eq!(last_access(&drain(&mut rx)), -1);
+    world.forced_now_millis = Some(1_700_000_000_000);
+    on_packet(
+        &mut world,
+        1,
+        ex_request(exop::EX_BLOCK_DETAIL_INFO, &strs(&["P3002"])),
+    );
+    assert!(drain_db(&mut db).iter().any(|c| matches!(
+        c,
+        db::DbCommand::LoadFriendDetail {
+            friend_id: 3002,
+            block: true,
+            ..
+        }
+    )));
+    friends::on_friend_detail_loaded(&mut world, 1, 3002, "P3002".into(), None, None, true);
+    assert_eq!(last_access(&drain(&mut rx)), 1_700_000_000_000i64 as i32);
+    world.block_lists.entry(3001).or_default().insert(3002);
+    friends::on_friend_detail_loaded(&mut world, 1, 3002, "P3002".into(), None, None, true);
+    assert_eq!(last_access(&drain(&mut rx)), 0);
+    friends::on_friend_detail_loaded(&mut world, 1, 4009, "Gone".into(), Some(gone), None, true);
+    assert_eq!(last_access(&drain(&mut rx)), 90);
+
+    for (flag, shown) in [(0u8, 0u8), (1, 1)] {
+        on_packet(
+            &mut world,
+            1,
+            ex_request(exop::EX_INZONE_WAITING_TIME, &[flag]),
+        );
+        let out = drain(&mut rx);
+        assert_eq!(
+            i16::from_le_bytes([out[0][1], out[0][2]]),
+            server_packets::opcodes::EX_INZONE_WAITING_INFO
+        );
+        assert_eq!(out[0][3], shown, "hide = byte == 0");
+    }
+}
+
+/// `ClientSettings`: the preferences window's invite filters (others refused,
+/// friends and clanmates let through unless refused too), the stored
+/// variable, the announce toggle and name, JoinParty's contribution type,
+/// and the olympiad/jail invite guards.
+#[test]
+fn client_settings_filter_invites_and_announces() {
+    use crate::game_loop::character::client_settings::{self, CLIENT_SETTINGS_VAR};
+    use crate::network::client_packets::ex_opcodes as exop;
+    use crate::network::server_packets::sm_ids;
+    let (mut world, ..) = test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+    let invite = |world: &mut World| {
+        on_packet(
+            world,
+            1,
+            [vec![cop::REQUEST_JOIN_PARTY], join_party_body("P3002", 2)].concat(),
+        );
+    };
+
+    // B refuses party invites from others, friends and clan still welcome.
+    on_packet(&mut world, 2, ex_request(exop::EX_INTERACT_MODIFY, &[0, 1]));
+    assert_eq!(
+        crate::game_loop::helpers::player_var(&world, 3002, CLIENT_SETTINGS_VAR),
+        Some(
+            "{PARTY_CONTRIBUTION_TYPE=0, ANNOUNCE_DISABLED=false, \
+             FRIENDS_REQUEST_RESTRICTED_FROM_OTHERS=false, \
+             PARTY_REQUEST_RESTRICTED_FROM_FRIENDS=false, \
+             FRIENDS_REQUEST_RESTRICTED_FROM_CLAN=false, \
+             PARTY_REQUEST_RESTRICTED_FROM_OTHERS=true, \
+             PARTY_REQUEST_RESTRICTED_FROM_CLAN=false}"
+        )
+    );
+    invite(&mut world);
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        sm_ids::C1_IS_SET_TO_REFUSE_PARTY_REQUESTS_AND_CANNOT_RECEIVE_A_PARTY_REQUEST
+    ));
+    assert!(has_sm(
+        &drain(&mut b_rx),
+        sm_ids::PARTY_INVITATION_IS_SET_UP_TO_BE_REJECTED_AT_PREFERENCES_THE_PARTY_INVITATION_OF_C1_IS_AUTOMATICALLY_REJECTED
+    ));
+    assert_eq!(
+        client_settings::client_settings(&world, 3001).party_contribution_type,
+        2,
+        "the invite's type is kept even when refused"
+    );
+
+    // Same clan: let through.
+    for oid in [3001, 3002] {
+        world
+            .objects
+            .get_component_mut::<Player>(&oid)
+            .unwrap()
+            .clan_id = 777;
+    }
+    // ... unless the clan is refused too (others | clan).
+    on_packet(&mut world, 2, ex_request(exop::EX_INTERACT_MODIFY, &[0, 3]));
+    invite(&mut world);
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        sm_ids::C1_IS_SET_TO_REFUSE_PARTY_REQUESTS_AND_CANNOT_RECEIVE_A_PARTY_REQUEST
+    ));
+    drain(&mut b_rx);
+    on_packet(&mut world, 2, ex_request(exop::EX_INTERACT_MODIFY, &[0, 1]));
+    // Olympiad and jail come after the preferences.
+    enter_olympiad_mode(&mut world, 3002);
+    invite(&mut world);
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        sm_ids::A_USER_CURRENTLY_PARTICIPATING_IN_THE_OLYMPIAD_CANNOT_SEND_PARTY_AND_FRIEND_INVITATIONS
+    ));
+    leave_olympiad_mode(&mut world, 3002);
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .jailed = true;
+    invite(&mut world);
+    assert!(
+        drain(&mut a_rx)
+            .iter()
+            .any(|p| sysmsg_text(p).is_some_and(|t| t.contains("Jail")))
+    );
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .jailed = false;
+
+    // The invite goes out; the answer's JoinParty carries type 2 and the two
+    // trailing zeros.
+    invite(&mut world);
+    assert!(has_opcode(
+        &drain(&mut b_rx),
+        server_packets::opcodes::ASK_JOIN_PARTY
+    ));
+    on_packet(
+        &mut world,
+        2,
+        [vec![cop::REQUEST_ANSWER_JOIN_PARTY], int_body(1)].concat(),
+    );
+    let join = drain(&mut a_rx)
+        .into_iter()
+        .find(|p| p[0] == server_packets::opcodes::JOIN_PARTY)
+        .unwrap();
+    assert_eq!(join.len(), 1 + 16);
+    assert_eq!(i32::from_le_bytes(join[5..9].try_into().unwrap()), 2);
+
+    // Friend requests: refused from others, but the clan passes.
+    let mut c_rx = ingame_player(&mut world, 3, 3003, 0, 0, 0);
+    drain(&mut c_rx);
+    on_packet(&mut world, 2, ex_request(exop::EX_INTERACT_MODIFY, &[1, 1]));
+    on_packet(
+        &mut world,
+        3,
+        [vec![cop::REQUEST_FRIEND_INVITE], name_body("P3002")].concat(),
+    );
+    assert!(has_sm(
+        &drain(&mut c_rx),
+        sm_ids::PREFERENCES_IS_CONFIGURED_TO_REFUSE_FRIEND_REQUESTS_AND_THE_FRIEND_INVITATION_OF_C1_IS_AUTOMATICALLY_REJECTED
+    ));
+    assert!(!client_settings::refuses_friend_invite(&world, 3002, 3001));
+
+    // The announce toggle: echoed, stored, and the name hidden.
+    assert_eq!(client_settings::announce_name(&world, 3002), "P3002");
+    on_packet(
+        &mut world,
+        2,
+        ex_request(exop::EX_SAVE_ITEM_ANNOUNCE_SETTING, &[1]),
+    );
+    let out = drain(&mut b_rx);
+    assert_eq!(
+        out.last().unwrap()[3..],
+        crate::network::enter_world::ex_item_announce_setting(true)[3..]
+    );
+    assert!(client_settings::client_settings(&world, 3002).announce_disabled);
+    assert_eq!(client_settings::announce_name(&world, 3002), "Someone");
+    world
+        .objects
+        .get_component_mut::<Player>(&3002)
+        .unwrap()
+        .lang = Some("ru".into());
+    assert_eq!(client_settings::announce_name(&world, 3002), "Некто");
+}
+
+/// `RequestCreatePledge`, `ExOpenHtml` and `RequestMultisellList`.
+#[test]
+fn create_pledge_open_html_and_multisell_list() {
+    use crate::network::client_packets::ex_opcodes as exop;
+    use crate::network::server_packets::sm_ids;
+    let (mut world, _db, _l) = quest_test_world();
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .level = 20;
+    drain(&mut rx);
+
+    on_packet(
+        &mut world,
+        1,
+        ex_request(exop::EX_CREATE_PLEDGE, &name_body("")),
+    );
+    assert!(drain(&mut rx).is_empty());
+    world.cfg.server.clan_name_template = "[A-Za-z]{3,16}".into();
+    on_packet(
+        &mut world,
+        1,
+        ex_request(exop::EX_CREATE_PLEDGE, &name_body("Bad1")),
+    );
+    assert!(has_sm(&drain(&mut rx), sm_ids::THAT_NAME_CANNOT_BE_USED));
+    on_packet(
+        &mut world,
+        1,
+        ex_request(exop::EX_CREATE_PLEDGE, &name_body("Crows")),
+    );
+    drain(&mut rx);
+    assert!(world.clans.values().any(|c| c.name == "Crows"));
+
+    for kind in [1u8, 5, 9] {
+        on_packet(&mut world, 1, ex_request(exop::EX_OPEN_HTML, &[kind]));
+        assert!(
+            drain(&mut rx).is_empty(),
+            "type {kind} with the switches off"
+        );
+    }
+    world.cfg.premium.pc_cafe_enabled = true;
+    world.cfg.game_assistant.enabled = true;
+    on_packet(&mut world, 1, ex_request(exop::EX_OPEN_HTML, &[1]));
+    assert_eq!(
+        drain(&mut rx)[0][0],
+        server_packets::opcodes::NPC_HTML_MESSAGE
+    );
+    on_packet(&mut world, 1, ex_request(exop::EX_OPEN_HTML, &[5]));
+    let out = drain(&mut rx);
+    assert_eq!(
+        i16::from_le_bytes([out[0][1], out[0][2]]),
+        server_packets::opcodes::EX_PREMIUM_MANAGER_SHOW_HTML
+    );
+
+    // An unknown list sends nothing.
+    on_packet(
+        &mut world,
+        1,
+        ex_request(exop::EX_MULTI_SELL_LIST, &123_456_789i32.to_le_bytes()),
+    );
+    assert!(drain(&mut rx).is_empty());
+}
+
+/// `World._partyNumber`/`_memberInPartyNumber` through real invites: the
+/// leader is never counted, a disband takes N − 1 off, and a declined first
+/// invite disbands the embryo, taking off a member it never counted.
+#[test]
+fn party_counts_follow_java() {
+    let (mut world, ..) = test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let _b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
+    let _c_rx = ingame_player(&mut world, 3, 3003, 200, 0, 0);
+    let invite = |world: &mut World, from: u32, name: &str| {
+        on_packet(
+            world,
+            from,
+            [vec![cop::REQUEST_JOIN_PARTY], join_party_body(name, 0)].concat(),
+        );
+    };
+    let answer = |world: &mut World, who: u32, v: i32| {
+        on_packet(
+            world,
+            who,
+            [vec![cop::REQUEST_ANSWER_JOIN_PARTY], int_body(v)].concat(),
+        );
+    };
+    let counts = |w: &World| (w.party_count, w.party_member_count);
+
+    invite(&mut world, 1, "P3002");
+    assert_eq!(counts(&world), (1, 0), "the party exists from the invite");
+    answer(&mut world, 2, 1);
+    assert_eq!(counts(&world), (1, 1));
+    invite(&mut world, 1, "P3003");
+    answer(&mut world, 3, 1);
+    assert_eq!(counts(&world), (1, 2));
+    on_packet(&mut world, 3, vec![cop::REQUEST_WITH_DRAWAL_PARTY]);
+    assert_eq!(counts(&world), (1, 1));
+    on_packet(&mut world, 2, vec![cop::REQUEST_WITH_DRAWAL_PARTY]);
+    assert_eq!(counts(&world), (0, 0));
+
+    drain(&mut a_rx);
+    invite(&mut world, 1, "P3002");
+    answer(&mut world, 2, 0);
+    assert_eq!(counts(&world), (0, -1));
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::THE_PARTY_HAS_DISPERSED),
+        "the declined embryo is disbanded"
+    );
+    assert!(world.parties.is_empty());
+}
+
+/// `RequestChangePartyLeader` from a member who is not the leader, naming a
+/// fellow member: "Only the leader of the party can transfer party leadership".
+#[test]
+fn a_non_leader_is_told_only_the_leader_can_transfer_leadership() {
+    let (mut world, ..) = test_world();
+    let _a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
+    make_party(&mut world, &[3001, 3002], LootRule::FindersKeepers);
+    drain(&mut b_rx);
+    let mut w = commons::network::PacketWriter::new();
+    w.write_string("P3001");
+    on_packet(
+        &mut world,
+        2,
+        ex_packet(cp::ex_opcodes::REQUEST_CHANGE_PARTY_LEADER, &w.into_bytes()),
+    );
+    assert!(
+        ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
+            &server_packets::sm_ids::ONLY_THE_LEADER_OF_THE_PARTY_CAN_TRANSFER_PARTY_LEADERSHIP_TO_ANOTHER_PLAYER
+        )
     );
 }

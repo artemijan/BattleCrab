@@ -2,16 +2,17 @@
 //! SpawnGroup / NpcSpawnTemplate) + the `ZoneForm` shapes territory spawns
 //! randomize inside, scoped to what this dist's `data/spawns/**` actually
 //! uses: fixed-location spawns, `count`, `respawnTime`/`respawnRandom`
-//! (sec/min/hour), `chaseRange` and `<territories>` on the spawn or group. Unused-by-data
-//! features are not ported: `zone=`/`banned_territory`/`<locations>`/
-//! `<minions>`/`respawnPattern` (0 occurrences each), `<parameters>`
+//! (sec/min/hour), `chaseRange`, `<territories>` and `<banned_territory>` on
+//! the spawn or group, and an `<npc>`'s `<locations>` (chance-weighted spawn
+//! points, 2 lines), `<minions>` (1 line) and the cron `respawnPattern` (53
+//! raid bosses). Unused-by-data features are not ported: `zone=`, `<parameters>`
 //! (consumed by AI scripts only, G11). `dbSave` raid persistence
 //! (`DBSpawnManager`) is ported — see [`crate::game_loop::boss_respawn`].
 
 use crate::data::xml;
 use crate::data::xml::{attr_i32, attr_str};
 use quick_xml::events::Event;
-use tracing::info;
+use tracing::{info, warn};
 
 pub const SPAWNS_DIR: &str = "data/spawns";
 
@@ -27,11 +28,18 @@ pub struct SpawnTemplate {
     /// (`DayNightSpawns`, `NoRandomActivity`, `ClassMaster`). Java resolves it
     /// through `SpawnData`'s script map; here the consumers match on the name.
     pub ai: Option<String>,
+    /// `spawnByDefault` on `<spawn>` (Java `SpawnTemplate.isSpawningByDefault`,
+    /// default true): a `false` template is left out of the boot pass whole,
+    /// whatever its groups say; its script places it by name.
+    pub spawn_by_default: bool,
     /// `<parameters><param name value/>` on the template (Java
     /// `SpawnTemplate.getParameters()`) — only `NoRandomActivity`'s
     /// `disableRandomWalk` / `disableRandomAnimation` are used on this dist.
     pub parameters: std::collections::HashMap<String, String>,
     pub territories: Vec<Territory>,
+    /// `<banned_territory>` (Java `BannedSpawnTerritory`): a random point
+    /// inside one of these is re-rolled. Consulted with [`Self::territories`].
+    pub banned_territories: Vec<Territory>,
     pub groups: Vec<SpawnGroup>,
 }
 
@@ -46,6 +54,9 @@ pub struct SpawnGroup {
     /// spawns it (the day/night halves). 95 groups on this dist.
     pub spawn_by_default: bool,
     pub territories: Vec<Territory>,
+    /// The group's own `<banned_territory>` list, consulted with its
+    /// [`Self::territories`].
+    pub banned_territories: Vec<Territory>,
     pub npcs: Vec<NpcSpawnDef>,
 }
 
@@ -60,6 +71,10 @@ pub struct NpcSpawnDef {
     pub loc: Option<FixedLoc>,
     pub respawn_secs: i32,
     pub respawn_random_secs: i32,
+    /// `respawnPattern="m h dom mon dow"` (Java `NpcSpawnTemplate._respawnPattern`),
+    /// already checked to parse. Only `DatabaseSpawnManager.updateStatus`
+    /// reads it: a `dbSave` boss comes back at the pattern's next match.
+    pub respawn_pattern: Option<String>,
     /// `chaseRange="…"` (Java `Spawn.getChaseRange()`) — a per-spawn-line
     /// override of the `AggroDistanceCheckRange` leash radius, used where the
     /// designers want a mob to follow further than the global default (Silent
@@ -69,9 +84,32 @@ pub struct NpcSpawnDef {
     pub chase_range: i32,
     /// `dbSave="true"` (Java `NpcSpawnTemplate.hasDBSave`) — this NPC's live
     /// HP/MP and pending respawn time survive a server restart, via the
-    /// `npc_respawns` table and `DBSpawnManager`. 225 spawns on this dist, all
+    /// `npc_respawns` table and `DBSpawnManager`. 251 spawns on this dist, all
     /// raid bosses in `RaidbossSpawns.xml`.
     pub db_save: bool,
+    /// `<locations><location x y z heading chance/>` — Java's `ChanceLocation`
+    /// list for a line with no fixed point: one is picked by cumulative
+    /// chance each spawn (Uruka 25527, Eilhalder von Hellmann 25328).
+    pub locations: Vec<ChanceLoc>,
+    /// `<minions><minion id count/>` (Java `NpcSpawnTemplate._minions`) — an
+    /// escort the spawn line adds on top of the template's `Privates`.
+    pub minions: Vec<SpawnMinion>,
+}
+
+/// Java `ChanceLocation`.
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
+pub struct ChanceLoc {
+    pub loc: FixedLoc,
+    pub chance: f64,
+}
+
+/// Java `MinionHolder(StatSet)` as a spawn line declares it: `id`, `count`
+/// (default 1). Its `respawnTime` is not read — the minion respawn path here
+/// resolves delays from `NpcConfig`, as it does for template escorts.
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
+pub struct SpawnMinion {
+    pub npc_id: i32,
+    pub count: i32,
 }
 
 #[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
@@ -83,15 +121,18 @@ pub struct FixedLoc {
 }
 
 /// Java `SpawnTerritory` wrapping a `ZoneForm`.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Territory {
+    /// `<territory name="…">` (Java `SpawnTerritory.getName`), which
+    /// `SpawnData.deleteSpawn` matches in the file. Zones leave it unset.
+    pub name: Option<String>,
     pub form: ZoneForm,
     pub min_z: i32,
     pub max_z: i32,
 }
 
 /// The three `ZoneForm` shapes (`ZoneNPoly`/`ZoneCuboid`/`ZoneCylinder`).
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub enum ZoneForm {
     NPoly { xs: Vec<i32>, ys: Vec<i32> },
     Cuboid { x1: i32, x2: i32, y1: i32, y2: i32 },
@@ -295,6 +336,9 @@ fn parse_file(path: &std::path::Path, rel_path: &str, out: &mut Vec<SpawnTemplat
     // <territories> scope: attach finished territories to the group when it's
     // open, else to the spawn template.
     let mut cur_territory: Option<PendingTerritory> = None;
+    // Inside a non-empty `<npc>`: its `<location>`/`<minion>` children belong
+    // to the line just pushed.
+    let mut in_npc = false;
 
     for event in xml::events(&content) {
         let (e, self_closing) = match event {
@@ -316,12 +360,13 @@ fn parse_file(path: &std::path::Path, rel_path: &str, out: &mut Vec<SpawnTemplat
                             s.groups.push(g);
                         }
                     }
-                    "territory" => finish_territory(
+                    "territory" | "banned_territory" => finish_territory(
                         &mut cur_territory,
                         &mut cur_spawn,
                         &mut cur_group,
                         in_group,
                     ),
+                    "npc" => in_npc = false,
                     _ => {}
                 }
                 continue;
@@ -335,8 +380,12 @@ fn parse_file(path: &std::path::Path, rel_path: &str, out: &mut Vec<SpawnTemplat
                     name: attr_str(&e, "name"),
                     file: rel_path.to_string(),
                     ai: attr_str(&e, "ai"),
+                    spawn_by_default: attr_str(&e, "spawnByDefault")
+                        .map(|v| v != "false")
+                        .unwrap_or(true),
                     parameters: std::collections::HashMap::new(),
                     territories: Vec::new(),
+                    banned_territories: Vec::new(),
                     groups: Vec::new(),
                 });
             }
@@ -348,11 +397,14 @@ fn parse_file(path: &std::path::Path, rel_path: &str, out: &mut Vec<SpawnTemplat
                         .map(|v| v != "false")
                         .unwrap_or(true),
                     territories: Vec::new(),
+                    banned_territories: Vec::new(),
                     npcs: Vec::new(),
                 });
             }
-            "territory" => {
+            "territory" | "banned_territory" => {
                 cur_territory = Some(PendingTerritory {
+                    name: attr_str(&e, "name"),
+                    banned: e.name().as_ref() == "banned_territory",
                     shape: attr_str(&e, "shape").unwrap_or_else(|| "NPoly".to_string()),
                     min_z: attr_i32(&e, "minZ").unwrap_or(0),
                     max_z: attr_i32(&e, "maxZ").unwrap_or(0),
@@ -381,10 +433,46 @@ fn parse_file(path: &std::path::Path, rel_path: &str, out: &mut Vec<SpawnTemplat
                     t.ys.push(attr_i32(&e, "y").unwrap_or(0));
                 }
             }
+            // `<npc><locations><location …/>` — `parseLocations`. (A
+            // `<parameters><location name=…>` is a script parameter and is
+            // never inside an `<npc>` spawn line here.)
+            "location" if in_npc => {
+                let (Some(x), Some(y), Some(z)) =
+                    (attr_i32(&e, "x"), attr_i32(&e, "y"), attr_i32(&e, "z"))
+                else {
+                    continue;
+                };
+                let chance = attr_str(&e, "chance")
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(0.0);
+                if let Some(def) = last_npc(&mut cur_group, &mut default_group, in_group) {
+                    def.locations.push(ChanceLoc {
+                        loc: FixedLoc {
+                            x,
+                            y,
+                            z,
+                            heading: attr_i32(&e, "heading").unwrap_or(0),
+                        },
+                        chance,
+                    });
+                }
+            }
+            "minion" if in_npc => {
+                let Some(npc_id) = attr_i32(&e, "id") else {
+                    continue;
+                };
+                if let Some(def) = last_npc(&mut cur_group, &mut default_group, in_group) {
+                    def.minions.push(SpawnMinion {
+                        npc_id,
+                        count: attr_i32(&e, "count").unwrap_or(1),
+                    });
+                }
+            }
             "npc" => {
                 let Some(npc_id) = attr_i32(&e, "id") else {
                     continue;
                 };
+                in_npc = !self_closing;
                 let (x, y, z) = (attr_i32(&e, "x"), attr_i32(&e, "y"), attr_i32(&e, "z"));
                 let loc = match (x, y, z) {
                     (Some(x), Some(y), Some(z)) => Some(FixedLoc {
@@ -407,8 +495,19 @@ fn parse_file(path: &std::path::Path, rel_path: &str, out: &mut Vec<SpawnTemplat
                         .as_deref()
                         .and_then(parse_duration_secs)
                         .unwrap_or(0),
+                    respawn_pattern: attr_str(&e, "respawnPattern")
+                        .filter(|p| !p.is_empty())
+                        .filter(|p| {
+                            let ok = commons::cron::SchedulingPattern::parse(p).is_some();
+                            if !ok {
+                                warn!("SpawnData: invalid respawnPattern [{p}] for npc {npc_id}.");
+                            }
+                            ok
+                        }),
                     chase_range: attr_i32(&e, "chaseRange").unwrap_or(0),
                     db_save: attr_str(&e, "dbSave").as_deref() == Some("true"),
+                    locations: Vec::new(),
+                    minions: Vec::new(),
                 };
                 if in_group {
                     if let Some(g) = cur_group.as_mut() {
@@ -420,6 +519,7 @@ fn parse_file(path: &std::path::Path, rel_path: &str, out: &mut Vec<SpawnTemplat
                             name: None,
                             spawn_by_default: true,
                             territories: Vec::new(),
+                            banned_territories: Vec::new(),
                             npcs: Vec::new(),
                         })
                         .npcs
@@ -431,8 +531,22 @@ fn parse_file(path: &std::path::Path, rel_path: &str, out: &mut Vec<SpawnTemplat
     }
 }
 
-/// A `<territory>` mid-parse, before its `<node>` children are complete.
+/// The `<npc>` line most recently pushed — the one a `<locations>` or
+/// `<minions>` child belongs to.
+fn last_npc<'a>(
+    group: &'a mut Option<SpawnGroup>,
+    default_group: &'a mut Option<SpawnGroup>,
+    in_group: bool,
+) -> Option<&'a mut NpcSpawnDef> {
+    let g = if in_group { group } else { default_group };
+    g.as_mut()?.npcs.last_mut()
+}
+
+/// A `<territory>` (or `<banned_territory>`) mid-parse, before its `<node>`
+/// children are complete.
 struct PendingTerritory {
+    name: Option<String>,
+    banned: bool,
     shape: String,
     min_z: i32,
     max_z: i32,
@@ -448,6 +562,8 @@ fn finish_territory(
     in_group: bool,
 ) {
     let Some(PendingTerritory {
+        name,
+        banned,
         shape,
         min_z,
         max_z,
@@ -462,13 +578,26 @@ fn finish_territory(
     let Some(form) = build_zone_form(&shape, xs, ys, rad) else {
         return;
     };
-    let territory = Territory { form, min_z, max_z };
+    let territory = Territory {
+        name,
+        form,
+        min_z,
+        max_z,
+    };
     if in_group {
         if let Some(g) = group.as_mut() {
-            g.territories.push(territory);
+            if banned {
+                g.banned_territories.push(territory);
+            } else {
+                g.territories.push(territory);
+            }
         }
     } else if let Some(s) = spawn.as_mut() {
-        s.territories.push(territory);
+        if banned {
+            s.banned_territories.push(territory);
+        } else {
+            s.territories.push(territory);
+        }
     }
 }
 
@@ -489,11 +618,11 @@ mod tests {
     #[test]
     fn loads_real_dist_files() {
         let data = dist::spawns();
-        // Java startup: "SpawnData: Loaded 27155 spawns" (npc lines).
+        // 40,130 `<npc>` lines across data/spawns.
         let lines = data.npc_line_count();
-        assert!(lines > 25_000, "expected >25k spawn lines, got {lines}");
+        assert!(lines > 40_000, "expected >40k spawn lines, got {lines}");
 
-        // Giran.xml is a plain fixed-location file: first line is
+        // Giran/Giran.xml is a plain fixed-location file: first line is
         // <npc id="30878" x="47984" y="186832" z="-3445" heading="42000" respawnTime="60sec"/>.
         let giran = data
             .spawns
@@ -501,7 +630,7 @@ mod tests {
             .find(|s| s.name.as_deref() == Some("Giran"))
             .expect("Giran spawn template");
         // `NpcActionShift`'s %spawnfile%: the path below `data/spawns/`, with
-        // the subdirectory kept (two files on this dist are named Giran.xml).
+        // the subdirectory kept.
         assert_eq!(giran.file, "Giran/Giran.xml");
         let first = &giran.groups[0].npcs[0];
         assert_eq!(first.npc_id, 30878);
@@ -511,6 +640,52 @@ mod tests {
             (47984, 186832, -3445, 42000)
         );
         assert_eq!(first.respawn_secs, 60);
+        assert_eq!(first.respawn_pattern, None);
+
+        let line = |npc_id: i32| {
+            data.spawns
+                .iter()
+                .flat_map(|s| s.groups.iter().flat_map(|g| g.npcs.iter()))
+                .find(|d| d.npc_id == npc_id)
+                .unwrap_or_else(|| panic!("a spawn line for {npc_id}"))
+        };
+        // 21960 (Giran/DragonValey.xml): no fixed point, four `<locations>`
+        // at 25 each.
+        let valley = line(21960);
+        assert!(valley.loc.is_none());
+        let chances: Vec<f64> = valley.locations.iter().map(|c| c.chance).collect();
+        assert_eq!(chances, vec![25.0; 4]);
+        assert_eq!(
+            (valley.locations[0].loc.x, valley.locations[0].loc.y),
+            (89552, 105691)
+        );
+        // Turek Mercenary Captain 25004 (RaidbossSpawns.xml): a cron respawn.
+        let turek = line(25004);
+        assert!(turek.db_save);
+        assert_eq!(turek.respawn_pattern.as_deref(), Some("0 1-23/2 * * *"));
+        let patterned = data
+            .spawns
+            .iter()
+            .flat_map(|s| s.groups.iter().flat_map(|g| g.npcs.iter()))
+            .filter(|d| d.respawn_pattern.is_some())
+            .count();
+        assert_eq!(patterned, 53);
+        // No spawn line declares `<minion>` rows on this dist.
+        assert!(
+            data.spawns
+                .iter()
+                .flat_map(|s| s.groups.iter().flat_map(|g| g.npcs.iter()))
+                .all(|d| d.minions.is_empty())
+        );
+        // 137 `<banned_territory>`s, all at template level.
+        let banned: usize = data.spawns.iter().map(|s| s.banned_territories.len()).sum();
+        let group_banned: usize = data
+            .spawns
+            .iter()
+            .flat_map(|s| s.groups.iter())
+            .map(|g| g.banned_territories.len())
+            .sum();
+        assert_eq!((banned, group_banned), (137, 0));
 
         // At least one template carries territories with a polygon.
         assert!(
@@ -529,6 +704,7 @@ mod tests {
     fn npoly_containment() {
         // A 100×100 square as an NPoly.
         let t = Territory {
+            name: None,
             form: ZoneForm::NPoly {
                 xs: vec![0, 100, 100, 0],
                 ys: vec![0, 0, 100, 100],

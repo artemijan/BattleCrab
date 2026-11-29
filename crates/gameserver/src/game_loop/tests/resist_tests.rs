@@ -48,6 +48,10 @@ fn base_skill(id: i32, effects: Vec<SkillEffect>) -> Skill {
         activate_rate: -1,
         lvl_bonus_rate: 0,
         over_hit: false,
+        light_soul_max_consume: 0,
+        shadow_soul_max_consume: 0,
+        is_triggered_skill: false,
+        charge_consume_count: 0,
         abnormal_visuals: Vec::new(),
         toggle_group_id: 0,
         affect_scope: AffectScope::Single,
@@ -57,6 +61,9 @@ fn base_skill(id: i32, effects: Vec<SkillEffect>) -> Skill {
         can_be_dispelled: true,
         is_debuff: false,
         stay_after_death: false,
+        irreplaceable_buff: false,
+        subordination_abnormal_type: "NONE".to_owned(),
+        abnormal_instant: false,
         effects,
         ..Default::default()
     }
@@ -83,6 +90,7 @@ fn resist_buff_pumps_a_multiplier() {
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         })],
     );
     world.data.skill_data.insert_for_test(resist);
@@ -165,6 +173,7 @@ fn blocked_abnormal_types_cannot_land() {
                 qualifier: None,
                 two_handed: false,
                 hp_percent: 0,
+                gate: None,
             })],
         );
         s.abnormal_type = abnormal.into();
@@ -238,6 +247,7 @@ fn seed_dispel_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>
                 qualifier: None,
                 two_handed: false,
                 hp_percent: 0,
+                gate: None,
             })],
         );
         s.abnormal_type = abnormal.into();
@@ -453,14 +463,14 @@ fn only_the_resistable_trait_group_is_scaled() {
     );
 }
 
-/// The dist parse: Stun Resistance's real XML yields a `SHOCK` `DefenceTrait`
+/// The dist parse: Resilience's real XML yields a `SHOCK` `DefenceTrait`
 /// whose value is the percentage over 100, per level.
 #[test]
 fn stun_resistance_parses_its_per_level_percentages() {
     use crate::model::skill::traits::TraitType;
     let sd = dist::skills();
-    for (level, pct) in [(1, 0.15), (2, 0.20), (3, 0.30), (4, 0.40)] {
-        let s = sd.get(1259, level).expect("Stun Resistance");
+    for (level, pct) in [(1, 0.05), (2, 0.10), (3, 0.15), (4, 0.20)] {
+        let s = sd.get(1259, level).expect("Resilience");
         let traits = defence_traits(s).expect("a DefenceTrait effect");
         assert_eq!(traits.len(), 1);
         assert_eq!(traits[0].0, TraitType::Shock);
@@ -471,7 +481,7 @@ fn stun_resistance_parses_its_per_level_percentages() {
         );
     }
     // And a stun declares the matching trait, which is what pairs them.
-    let stun = sd.get(100, 1).expect("Stun Attack");
+    let stun = sd.get(452, 1).expect("Stun Stump");
     assert_eq!(stun.trait_type, TraitType::Shock);
 }
 

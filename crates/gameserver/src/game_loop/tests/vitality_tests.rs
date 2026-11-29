@@ -10,7 +10,7 @@ use crate::network::server_packets::sm_ids;
 const CID: u32 = 1;
 const OID: i32 = 268_500_001;
 
-/// A world with vitality switched on, matching this dist's `Character.ini`.
+/// A world with vitality switched on, matching this dist's `Player.ini`.
 fn vitality_world() -> (
     World,
     db::CmdTx,
@@ -53,7 +53,7 @@ fn points(world: &World, oid: i32) -> i32 {
 // The pool itself (`PlayerStat.setVitalityPoints` / `updateVitalityPoints`)
 // ---------------------------------------------------------------------------
 
-/// Setting the pool clamps to `0..=140_000` and announces the direction of the
+/// Setting the pool clamps to `0..=3_500_000` and announces the direction of the
 /// change plus the "at maximum" edge line.
 #[test]
 fn set_clamps_and_announces() {
@@ -64,21 +64,24 @@ fn set_clamps_and_announces() {
 
     // Way over the cap: clamped, and the "at maximum" line fires.
     assert!(vitality::set_vitality_points(
-        &mut world, OID, 999_999, false
+        &mut world, OID, 9_999_999, false
     ));
     assert_eq!(points(&world, OID), MAX_VITALITY_POINTS);
     let packets = drain(&mut out);
-    assert!(has_sm(&packets, sm_ids::YOUR_VITALITY_HAS_INCREASED));
-    assert!(has_sm(&packets, sm_ids::YOUR_VITALITY_IS_AT_MAXIMUM));
+    assert!(has_sm(&packets, sm_ids::YOUR_SAYHA_S_GRACE_HAS_INCREASED));
+    assert!(has_sm(&packets, sm_ids::YOUR_SAYHA_S_GRACE_IS_AT_MAXIMUM));
 
     // Down to empty: only the exhausted line. Java would also send
-    // `YOUR_VITALITY_HAS_DECREASED` here; it is suppressed on purpose (it would
+    // `YOUR_SAYHA_S_GRACE_HAS_DECREASED` here; it is suppressed on purpose (it would
     // fire on nearly every monster kill), so this pins its absence.
     assert!(vitality::set_vitality_points(&mut world, OID, -50, false));
     assert_eq!(points(&world, OID), MIN_VITALITY_POINTS);
     let packets = drain(&mut out);
-    assert!(!has_sm(&packets, sm_ids::YOUR_VITALITY_HAS_DECREASED));
-    assert!(has_sm(&packets, sm_ids::YOUR_VITALITY_IS_FULLY_EXHAUSTED));
+    assert!(!has_sm(&packets, sm_ids::YOUR_SAYHA_S_GRACE_HAS_DECREASED));
+    assert!(has_sm(
+        &packets,
+        sm_ids::YOUR_SAYHA_S_GRACE_IS_FULLY_EXHAUSTED
+    ));
 }
 
 /// A plain drain that doesn't reach zero is now completely silent — no
@@ -95,9 +98,12 @@ fn ordinary_drain_sends_no_system_message() {
         &mut world, OID, 49_000, false
     ));
     let packets = drain(&mut out);
-    assert!(!has_sm(&packets, sm_ids::YOUR_VITALITY_HAS_DECREASED));
-    assert!(!has_sm(&packets, sm_ids::YOUR_VITALITY_IS_FULLY_EXHAUSTED));
-    assert!(!has_sm(&packets, sm_ids::YOUR_VITALITY_IS_AT_MAXIMUM));
+    assert!(!has_sm(&packets, sm_ids::YOUR_SAYHA_S_GRACE_HAS_DECREASED));
+    assert!(!has_sm(
+        &packets,
+        sm_ids::YOUR_SAYHA_S_GRACE_IS_FULLY_EXHAUSTED
+    ));
+    assert!(!has_sm(&packets, sm_ids::YOUR_SAYHA_S_GRACE_IS_AT_MAXIMUM));
     // The gauge still updates, so the client shows the drain.
     assert!(
         packets.iter().any(|p| is_ex(p, 0xA1)),
@@ -117,7 +123,7 @@ fn quiet_set_skips_messages_but_updates_gauge() {
     vitality::set_vitality_points(&mut world, OID, 5000, true);
     let packets = drain(&mut out);
     assert_eq!(points(&world, OID), 5000);
-    assert!(!has_sm(&packets, sm_ids::YOUR_VITALITY_HAS_INCREASED));
+    assert!(!has_sm(&packets, sm_ids::YOUR_SAYHA_S_GRACE_HAS_INCREASED));
     // 0xFE extended packet 0xA1 = ExVitalityPointInfo.
     assert!(
         packets.iter().any(|p| is_ex(p, 0xA1)),
@@ -146,11 +152,11 @@ fn update_applies_delta_and_floors_at_zero() {
     set_points(&mut world, OID, 500);
     drain(&mut out);
 
-    vitality::update_vitality_points(&mut world, OID, -200, true, true);
+    vitality::update_vitality_points(&mut world, OID, -200, true);
     assert_eq!(points(&world, OID), 300);
 
     // Overdraw: floored, not negative.
-    vitality::update_vitality_points(&mut world, OID, -9999, true, true);
+    vitality::update_vitality_points(&mut world, OID, -9999, true);
     assert_eq!(points(&world, OID), MIN_VITALITY_POINTS);
 }
 
@@ -164,7 +170,7 @@ fn update_is_inert_when_the_system_is_off() {
     set_points(&mut world, OID, 500);
 
     assert!(!vitality::update_vitality_points(
-        &mut world, OID, -200, true, true
+        &mut world, OID, -200, true
     ));
     assert_eq!(points(&world, OID), 500);
 }
@@ -178,14 +184,14 @@ fn gain_and_lost_rates_scale_the_delta() {
     let _out = ingame_player(&mut world, CID, OID, 0, 0, 0);
     set_points(&mut world, OID, 1000);
 
-    vitality::update_vitality_points(&mut world, OID, -100, true, true);
+    vitality::update_vitality_points(&mut world, OID, -100, true);
     assert_eq!(
         points(&world, OID),
         700,
         "-100 at RateVitalityLost=3 spends 300"
     );
 
-    vitality::update_vitality_points(&mut world, OID, 30, true, true);
+    vitality::update_vitality_points(&mut world, OID, 30, true);
     assert_eq!(
         points(&world, OID),
         1000,
@@ -193,7 +199,7 @@ fn gain_and_lost_rates_scale_the_delta() {
     );
 
     // `useRates = false` bypasses both.
-    vitality::update_vitality_points(&mut world, OID, -100, false, true);
+    vitality::update_vitality_points(&mut world, OID, -100, false);
     assert_eq!(points(&world, OID), 900);
 }
 
@@ -268,39 +274,50 @@ fn quest_rewards_skip_the_vitality_bonus() {
 // The kill cost (`Attackable.getVitalityPoints`)
 // ---------------------------------------------------------------------------
 
-/// Below level 85 the divisor is a hard-coded 1000 and the level gap is
-/// floored at 1: `-(exp / 1000 * max(playerLvl - npcLvl, 1))`.
+/// Essence's kill cost: `-(exp / VitalityConsumeByMob · max(playerLvl −
+/// npcLvl, 1))`, the divisor 2250 at every level (Salvation used a flat 1000
+/// below 85), floored at 5 points below level 40 and 100 from 40 up.
 #[test]
-fn kill_cost_uses_the_sub_85_formula() {
+fn kill_cost_divides_by_the_mob_rate_and_floors_by_level() {
     let (world, _tx, _rx, _l) = vitality_world();
 
-    // exp 5000, same level → gap floors to 1 → -(5000/1000 * 1) = -5.
+    // exp 5000, same level: 5000/2250 · 1 = 2, under the level-20 floor of 5.
     assert_eq!(
         vitality::kill_vitality_delta(&world, 20, 100.0, 20, 5000.0, false),
         -5
     );
-    // Killer 5 levels above → gap 5 → -25.
+    // Killer 5 levels above: 5000/2250 · 5 = 11.1 → 11.
     assert_eq!(
         vitality::kill_vitality_delta(&world, 20, 100.0, 25, 5000.0, false),
-        -25
+        -11
     );
     // Killer *below* the mob still floors the gap at 1.
     assert_eq!(
         vitality::kill_vitality_delta(&world, 40, 100.0, 20, 5000.0, false),
         -5
     );
+    // From level 40 the floor is 100…
+    assert_eq!(
+        vitality::kill_vitality_delta(&world, 40, 100.0, 45, 5000.0, false),
+        -100
+    );
+    // …and a big kill clears it: 450 000/2250 · 5 = 1000.
+    assert_eq!(
+        vitality::kill_vitality_delta(&world, 40, 100.0, 45, 450_000.0, false),
+        -1000
+    );
 }
 
-/// Any positive-exp kill costs at least one point (Java's `Math.max(…, 1)`),
-/// and a mob with no level or no exp reward costs nothing.
+/// Any positive-exp kill costs at least the level floor, and a mob with no
+/// level or no exp reward costs nothing.
 #[test]
-fn kill_cost_floors_at_one_and_skips_worthless_mobs() {
+fn kill_cost_floors_and_skips_worthless_mobs() {
     let (world, _tx, _rx, _l) = vitality_world();
 
-    // Tiny exp truncates to 0 → floored to 1 point.
+    // Tiny exp truncates to 0 → the level-10 floor of 5.
     assert_eq!(
         vitality::kill_vitality_delta(&world, 10, 100.0, 10, 1.0, false),
-        -1
+        -5
     );
     // No exp reward on the template, or a level-less NPC: no change at all.
     assert_eq!(

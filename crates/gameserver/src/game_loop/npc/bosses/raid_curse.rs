@@ -91,8 +91,14 @@ pub(crate) fn on_raid_attacked(world: &mut World, npc_oid: i32, attacker_oid: i3
 /// Java scans every `Attackable` within `ALT_PARTY_RANGE` of the caster, so
 /// helping a low-level party from outside the fight is caught too. The boss
 /// must be `isInCombat()`: casting near an idle boss is free.
-pub(crate) fn on_skill_cast_near_raid(world: &mut World, caster_oid: i32, skill_is_bad: bool) {
-    if world.cfg.npc.disable_raid_curse {
+pub(crate) fn on_skill_cast_near_raid(
+    world: &mut World,
+    caster_oid: i32,
+    skill: &crate::model::skill::Skill,
+) {
+    // Essence: a static skill (recipe books, potions, other item skills) is
+    // not casting, and only the raid itself curses here — not its minions.
+    if world.cfg.npc.disable_raid_curse || skill.is_static() {
         return;
     }
     if world.objects.get_component::<Player>(&caster_oid).is_none() {
@@ -106,10 +112,19 @@ pub(crate) fn on_skill_cast_near_raid(world: &mut World, caster_oid: i32, skill_
         if !crate::geo::distance::within_2d(world, caster_oid, npc_oid, PARTY_RANGE) {
             continue;
         }
-        if !in_combat(world, npc_oid) || !should_curse(world, npc_oid, caster_oid) {
+        let is_raid = world
+            .objects
+            .get_component::<crate::model::npc::Npc>(&npc_oid)
+            .is_some_and(|n| is_raid_template(world, n.npc_id));
+        // `npc.isAttackable() && !npc.isFakePlayer()`.
+        if !is_raid
+            || crate::game_loop::npc::fake_player::is_fake_player(world, npc_oid)
+            || !in_combat(world, npc_oid)
+            || !should_curse(world, npc_oid, caster_oid)
+        {
             continue;
         }
-        let curse = if skill_is_bad {
+        let curse = if skill.is_bad() {
             RAID_CURSE2
         } else {
             RAID_CURSE
@@ -122,8 +137,9 @@ pub(crate) fn on_skill_cast_near_raid(world: &mut World, caster_oid: i32, skill_
 /// `Config.ALT_PARTY_RANGE`, the radius Java's visible-object scan uses.
 const PARTY_RANGE: f64 = 1500.0;
 
-/// A boss only curses while it is actually fighting (`isInCombat`).
-fn in_combat(world: &World, npc_oid: i32) -> bool {
+/// An NPC's `isInCombat`: the port keeps no attack stance on NPCs, so an
+/// NPC with a hate list is in combat. A boss only curses while it is.
+pub(crate) fn in_combat(world: &World, npc_oid: i32) -> bool {
     world
         .objects
         .get_component::<crate::model::npc::AggroList>(&npc_oid)
@@ -133,11 +149,11 @@ fn in_combat(world: &World, npc_oid: i32) -> bool {
 /// `curse.getSkill().applyEffects(attackable, player)` — the **boss** is the
 /// caster, so the debuff cannot be resisted as if the victim had cast it on
 /// themselves, and its landing rate reads the boss's level.
-fn apply_curse(world: &mut World, npc_oid: i32, player_oid: i32, skill_id: i32) {
+pub(crate) fn apply_curse(world: &mut World, npc_oid: i32, player_oid: i32, skill_id: i32) {
     let Some(skill) = skill_by_id(world, skill_id, 1) else {
         return;
     };
     crate::game_loop::skills::effects::apply_continuous_effects(
-        world, npc_oid, player_oid, &skill, None,
+        world, npc_oid, player_oid, &skill, None, false,
     );
 }

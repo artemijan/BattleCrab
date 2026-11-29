@@ -1,20 +1,20 @@
-//! `<cond>` on `stats/items/*.xml` — Java `DocumentBase.parseCondition` and the
-//! `ItemTemplate._preConditions` list `DocumentItem` fills from it.
+//! `<conditions>` on `stats/items/*.xml` (Interlude's `<cond>`) — Java
+//! `DocumentBase.parseCondition` and the `ItemTemplate._preConditions` list
+//! `DocumentItem` fills from it.
 //!
 //! This is the **legacy** condition tree, and it is not the one skills use.
 //! `SkillData` reads named `<condition name="OpXxx">` elements
-//! ([`crate::model::skill::condition::SkillCondition`]); `<cond>` is an attribute-driven
-//! tree of `<and>`/`<or>`/`<not>` over `<player …>`/`<target …>` elements,
-//! parsed by `DocumentBase` — whose **only** subclass in the Java tree is
-//! `DocumentItem`. That matters twice over:
+//! ([`crate::model::skill::condition::SkillCondition`]); the item block is an
+//! attribute-driven tree of `<and>`/`<or>`/`<not>` over `<player …>`/
+//! `<target …>` elements, parsed by `DocumentBase` — whose **only** subclass
+//! in the Java tree is `DocumentItem`. Skill files spell their own blocks
+//! `<conditions>` too, but `SkillData` is not a `DocumentBase`, so only the
+//! item ones are ported here.
 //!
-//! * 13 files under `stats/skills` also carry `<cond>` blocks. Java never reads
-//!   them: `SkillData` is not a `DocumentBase`, so those blocks are inert data
-//!   on both sides. Only the item ones are ported here.
-//! * An item may carry **several** `<cond>` blocks. `attachCondition` appends
-//!   each to a list that `checkCondition` walks in order, so they are ANDed —
-//!   but each carries its **own** refusal message, which is why the list is not
-//!   collapsed into one [`Cond::And`].
+//! An item may carry **several** `<conditions>` blocks. `attachCondition` appends
+//! each to a list that `checkCondition` walks in order, so they are ANDed —
+//! but each carries its **own** refusal message, which is why the list is not
+//! collapsed into one [`Cond::And`].
 //!
 //! # Java's null is this module's `None`, and it fails open
 //!
@@ -24,7 +24,7 @@
 //! `null` — logged `severe` and attached as a null pre-condition, which
 //! `checkCondition` skips with a `continue`. Reproduced exactly: an unmatched
 //! attribute is dropped, an element with nothing left is [`None`], and the
-//! evaluator skips a `<cond>` block that parsed to nothing.
+//! evaluator skips a `<conditions>` block that parsed to nothing.
 //!
 //! Two of Java's attributes are parsed here into conditions that are
 //! **constant** on this dist rather than left unported, because that is what
@@ -46,7 +46,7 @@ use serde::{Deserialize, Serialize};
 use crate::enums::Race;
 use crate::model::castle::CastleSide;
 
-/// One `<cond>` block: the tree, plus the message its failure sends.
+/// One `<conditions>` block: the tree, plus the message its failure sends.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ItemCondition {
     pub node: Cond,
@@ -68,7 +68,7 @@ pub enum CondMessage {
     Sm { id: i16, add_name: bool },
 }
 
-/// A node of the `<cond>` tree. The leaves are named for the Java `Condition`
+/// A node of the `<conditions>` tree. The leaves are named for the Java `Condition`
 /// class each one is (`ConditionPlayerRace` → [`Cond::Race`]).
 ///
 /// A `<player>` element with several attributes becomes an [`Cond::And`] over
@@ -142,6 +142,14 @@ pub enum Cond {
     IsOnSide(CastleSide),
     /// `MinimumVitalityPoints="35000"` — `ConditionMinimumVitalityPoints`.
     MinimumVitalityPoints(i32),
+    /// `MaximumVitalityPoints="…"` — `ConditionMaximumVitalityPoints`
+    /// (Salvation): the pool must be *below* the value.
+    MaximumVitalityPoints(i32),
+    /// `active_effect_id="…"` / `active_effect_id_lvl="id,level"` —
+    /// `ConditionPlayerActiveEffectId`: the effector carries a buff of that
+    /// skill, at least that level (`-1` = any). One Essence item uses it,
+    /// under a `<not>`.
+    ActiveEffectId(i32, i32),
 
     // ---- `<target …>` ----
     /// `<target levelRange="…">` — `ConditionTargetLevelRange`. One item on
@@ -151,7 +159,7 @@ pub enum Cond {
     TargetLevelRange(i32, i32),
 }
 
-/// `DocumentItem`'s `<cond>` arm: the block's message attributes.
+/// `DocumentItem`'s `<conditions>` arm: the block's message attributes.
 ///
 /// `msg` wins over `msgId` (Java's `else if`), and `addName` is read only on
 /// the id branch and only when the id is positive.
@@ -221,7 +229,19 @@ pub(crate) fn player_condition(attrs: &[(String, String)]) -> Option<Cond> {
                     .collect(),
             )),
             "isonside" => CastleSide::from_string(value).map(Cond::IsOnSide),
+            "maximumvitalitypoints" => decode_i32(value).map(Cond::MaximumVitalityPoints),
             "minimumvitalitypoints" => decode_i32(value).map(Cond::MinimumVitalityPoints),
+            "active_effect_id" => decode_i32(value).map(|id| Cond::ActiveEffectId(id, -1)),
+            "active_effect_id_lvl" => {
+                let mut parts = value.split(',');
+                match (
+                    parts.next().and_then(decode_i32),
+                    parts.next().and_then(decode_i32),
+                ) {
+                    (Some(id), Some(level)) => Some(Cond::ActiveEffectId(id, level)),
+                    _ => None,
+                }
+            }
             // No default arm in Java either: an unknown attribute contributes
             // nothing and the recognised ones still build.
             _ => continue,
@@ -503,6 +523,10 @@ mod tests {
             player_condition(&attrs(&[("MinimumVitalityPoints", "35000")])),
             Some(Cond::MinimumVitalityPoints(35000))
         );
+        assert_eq!(
+            player_condition(&attrs(&[("MaximumVitalityPoints", "140000")])),
+            Some(Cond::MaximumVitalityPoints(140000))
+        );
     }
 
     #[test]
@@ -539,7 +563,7 @@ mod tests {
         assert_eq!(message_from(None, None, Some("1")), CondMessage::Silent);
     }
 
-    /// The whole `<cond>` surface of the shipped datapack, as one number per
+    /// The whole `<conditions>` surface of the shipped datapack, as one number per
     /// attribute. Every figure here was derived from the XML independently of
     /// the parser, so a silently-dropped arm shows up as a drop in one row
     /// rather than as nothing at all.
@@ -556,32 +580,24 @@ mod tests {
                 }
             }
         }
-        assert_eq!(blocks, 2126, "<cond> blocks across stats/items");
+        assert_eq!(
+            blocks, 372,
+            "<conditions> blocks across stats/items and custom/"
+        );
         let expected: &[(&str, usize)] = &[
-            ("races", 822),
-            ("flyMounted", 450),
-            ("categoryType", 261),
-            ("level", 218),
-            ("sex", 149),
-            ("levelRange", 100),
-            ("pledgeClass", 73),
-            ("cloakStatus", 49),
-            ("instanceId", 42),
-            ("castle", 29),
-            ("isHero", 29),
-            ("SiegeZone", 22),
-            ("class_id_restriction", 20),
-            ("insideZoneId", 18),
-            ("subclass", 17),
-            ("pkCount", 16),
-            ("clanHall", 8),
-            ("chaotic", 6),
-            ("MinimumVitalityPoints", 4),
-            ("isOnSide", 4),
-            ("isClanLeader", 2),
-            ("vehicleMounted", 2),
-            ("fort", 1),
-            ("target levelRange", 1),
+            ("flyMounted", 168),
+            ("level", 110),
+            ("class_id_restriction", 43),
+            ("isHero", 13),
+            ("chaotic", 9),
+            ("sex", 8),
+            ("levelRange", 8),
+            ("castle", 6),
+            ("pledgeClass", 6),
+            ("target levelRange", 6),
+            ("categoryType", 4),
+            ("insideZoneId", 1),
+            ("active_effect_id", 1),
         ];
         for (name, count) in expected {
             assert_eq!(tally.get(name), Some(count), "{name} conditions");
@@ -593,55 +609,54 @@ mod tests {
         );
     }
 
-    /// Three items read end to end, because the census above counts leaves
+    /// Four items read end to end, because the census above counts leaves
     /// without looking at how they nest or what they say.
     #[test]
-    fn nesting_messages_and_the_one_target_condition_survive_the_parse() {
+    fn nesting_messages_and_the_target_condition_survive_the_parse() {
         let data = dist::items();
-        // 9396 "Kamaelic Circlet" — a bare race gate with the "you do not meet
-        // the required condition to equip that item" line and no `addName`.
-        let kamael = data.get(9396).expect("item 9396");
-        assert_eq!(kamael.pre_conditions.len(), 1);
+        // 734 — a bare flyMounted gate with msgId 113 and `addName="1"`.
+        let potion = data.get(734).expect("item 734");
+        assert_eq!(potion.pre_conditions.len(), 1);
+        assert_eq!(potion.pre_conditions[0].node, Cond::FlyMounted(false));
         assert_eq!(
-            kamael.pre_conditions[0].node,
-            Cond::Race(vec![Race::Kamael])
+            potion.pre_conditions[0].message,
+            CondMessage::Sm {
+                id: 113,
+                add_name: true
+            }
+        );
+        // 6835 — an `<and>` of two `<player>` elements, which is the shape a
+        // leaf-counting census cannot tell from two blocks.
+        let heir = data.get(6835).expect("item 6835");
+        assert_eq!(
+            heir.pre_conditions.len(),
+            1,
+            "one block holding an <and>, not two blocks"
         );
         assert_eq!(
-            kamael.pre_conditions[0].message,
+            heir.pre_conditions[0].node,
+            Cond::And(vec![Cond::HasCastle(2), Cond::PledgeClass(2)])
+        );
+        assert_eq!(
+            heir.pre_conditions[0].message,
             CondMessage::Sm {
                 id: 1518,
                 add_name: false
             }
         );
-        // 6902 "Pledge Shield" — an `<and>` of two `<player>` elements, which
-        // is the shape a leaf-counting census cannot tell from two blocks.
-        let shield = data.get(6902).expect("item 6902");
+        // 49026 — a `<target levelRange>` block, then a second block.
+        let target = data.get(49026).expect("item 49026");
+        assert_eq!(target.pre_conditions.len(), 2);
         assert_eq!(
-            shield.pre_conditions.len(),
-            1,
-            "one block holding an <and>, not two blocks"
+            target.pre_conditions[0].node,
+            Cond::TargetLevelRange(21, 85)
         );
+        assert_eq!(target.pre_conditions[1].node, Cond::Chaotic(false));
+        // 99878 — Red's Scroll of Blessing refuses while its own buff is up.
+        let scroll = data.get(99878).expect("item 99878");
         assert_eq!(
-            shield.pre_conditions[0].node,
-            Cond::And(vec![
-                Cond::Race(vec![
-                    Race::Human,
-                    Race::Elf,
-                    Race::DarkElf,
-                    Race::Orc,
-                    Race::Dwarf
-                ]),
-                Cond::HasClanHall(vec![-1]),
-            ])
-        );
-        // 21708 is the only item with a `<target>` element on this dist.
-        let target = data.get(21746).expect("item 21746");
-        assert!(
-            target
-                .pre_conditions
-                .iter()
-                .any(|c| c.node.leaves().contains(&&Cond::TargetLevelRange(21, 85))),
-            "the one <target levelRange> survives the parse"
+            scroll.pre_conditions[0].node,
+            Cond::Not(Box::new(Cond::ActiveEffectId(48400, -1)))
         );
     }
 
@@ -670,6 +685,8 @@ mod tests {
             Cond::CategoryType(_) => "categoryType",
             Cond::IsOnSide(_) => "isOnSide",
             Cond::MinimumVitalityPoints(_) => "MinimumVitalityPoints",
+            Cond::MaximumVitalityPoints(_) => "MaximumVitalityPoints",
+            Cond::ActiveEffectId(..) => "active_effect_id",
             Cond::TargetLevelRange(..) => "target levelRange",
             Cond::And(_) | Cond::Or(_) | Cond::Not(_) => "logic",
         }

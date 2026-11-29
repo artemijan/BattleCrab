@@ -52,6 +52,14 @@
 								</xs:restriction>
 							</xs:simpleType>
 						</xs:attribute>
+						<xs:attribute name="randomEnchantChance" use="optional">
+							<xs:simpleType>
+								<xs:restriction base="xs:positiveInteger">
+									<xs:minInclusive value="1" />
+									<xs:maxInclusive value="100" />
+								</xs:restriction>
+							</xs:simpleType>
+						</xs:attribute>
 						<xs:attribute name="maxEnchantFighter">
 							<xs:simpleType>
 								<xs:restriction base="xs:positiveInteger">
@@ -87,89 +95,16 @@
 						<xs:attribute name="targetGrade">
 							<xs:simpleType>
 								<xs:restriction base="xs:token">
-									<xs:enumeration value="A" />
-									<xs:enumeration value="B" />
-									<xs:enumeration value="C" />
 									<xs:enumeration value="D" />
+									<xs:enumeration value="C" />
+									<xs:enumeration value="B" />
+									<xs:enumeration value="A" />
 									<xs:enumeration value="S" />
-									<xs:enumeration value="R" />
 								</xs:restriction>
 							</xs:simpleType>
 						</xs:attribute>
+						<xs:attribute name="isBlessed" type="xs:boolean" use="optional" />
 						<xs:attribute name="scrollGroupId" type="xs:int" use="optional" />
-					</xs:complexType>
-				</xs:element>
-				<xs:element name="support" minOccurs="1" maxOccurs="unbounded">
-					<xs:complexType>
-						<xs:attribute name="id" type="xs:positiveInteger" use="required" />
-						<xs:attribute name="minEnchant">
-							<xs:simpleType>
-								<xs:restriction base="xs:positiveInteger">
-									<xs:minInclusive value="1" />
-									<xs:maxInclusive value="127" />
-								</xs:restriction>
-							</xs:simpleType>
-						</xs:attribute>
-						<xs:attribute name="maxEnchant" use="required">
-							<xs:simpleType>
-								<xs:restriction base="xs:positiveInteger">
-									<xs:minInclusive value="1" />
-									<xs:maxInclusive value="127" />
-								</xs:restriction>
-							</xs:simpleType>
-						</xs:attribute>
-						<xs:attribute name="randomEnchantMin" use="optional">
-							<xs:simpleType>
-								<xs:restriction base="xs:positiveInteger">
-									<xs:minInclusive value="1" />
-									<xs:maxInclusive value="127" />
-								</xs:restriction>
-							</xs:simpleType>
-						</xs:attribute>
-						<xs:attribute name="randomEnchantMax" use="optional">
-							<xs:simpleType>
-								<xs:restriction base="xs:positiveInteger">
-									<xs:minInclusive value="1" />
-									<xs:maxInclusive value="127" />
-								</xs:restriction>
-							</xs:simpleType>
-						</xs:attribute>
-						<xs:attribute name="maxEnchantFighter">
-							<xs:simpleType>
-								<xs:restriction base="xs:positiveInteger">
-									<xs:minInclusive value="1" />
-									<xs:maxInclusive value="127" />
-								</xs:restriction>
-							</xs:simpleType>
-						</xs:attribute>
-						<xs:attribute name="maxEnchantMagic">
-							<xs:simpleType>
-								<xs:restriction base="xs:positiveInteger">
-									<xs:minInclusive value="1" />
-									<xs:maxInclusive value="127" />
-								</xs:restriction>
-							</xs:simpleType>
-						</xs:attribute>
-						<xs:attribute name="bonusRate">
-							<xs:simpleType>
-								<xs:restriction base="xs:decimal">
-									<xs:minInclusive value="1.0" />
-									<xs:maxInclusive value="100.0" />
-								</xs:restriction>
-							</xs:simpleType>
-						</xs:attribute>
-						<xs:attribute name="targetGrade" use="required">
-							<xs:simpleType>
-								<xs:restriction base="xs:token">
-									<xs:enumeration value="A" />
-									<xs:enumeration value="B" />
-									<xs:enumeration value="C" />
-									<xs:enumeration value="D" />
-									<xs:enumeration value="S" />
-									<xs:enumeration value="R" />
-								</xs:restriction>
-							</xs:simpleType>
-						</xs:attribute>
 					</xs:complexType>
 				</xs:element>
 			</xs:sequence>

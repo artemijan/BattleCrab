@@ -122,6 +122,11 @@ fn parse_waiting_list(p: &[u8]) -> (i32, Vec<String>) {
         names.push(r.read_string().unwrap());
         r.read_i32().unwrap(); // class
         r.read_i32().unwrap(); // level
+        r.read_i32().unwrap(); // current instance template
+        for _ in 0..r.read_i32().unwrap() {
+            r.read_i32().unwrap(); // instance template
+            r.read_i32().unwrap(); // seconds left
+        }
     }
     (total, names)
 }
@@ -144,6 +149,10 @@ fn parse_room_members(p: &[u8]) -> (i32, Vec<(i32, i32)>) {
         r.read_i32().unwrap(); // level
         r.read_i32().unwrap(); // location
         let mtype = r.read_i32().unwrap();
+        for _ in 0..r.read_i32().unwrap() {
+            r.read_i32().unwrap(); // instance template
+            r.read_i32().unwrap(); // seconds left
+        }
         members.push((oid, mtype));
     }
     (recipient_type, members)
@@ -443,17 +452,18 @@ fn browsing_the_waiting_list_filters_by_level_class_and_name() {
     );
     assert_eq!(parse_waiting_list(&drain(&mut a_rx)[0]).1, vec!["P3001"]);
 
-    // Name query is case-insensitive on both sides (Java only lowercases the
-    // name, so an upper-case query never matched there).
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_LIST_PARTY_MATCHING_WAITING_ROOM,
-            &waiting_list_body(1, 1, 80, &[], Some("P3002")),
-        ),
-    );
-    assert_eq!(parse_waiting_list(&drain(&mut a_rx)[0]).1, vec!["P3002"]);
+    // Java lowercases the name but not the query: a capital never matches.
+    for (query, expected) in [("P3002", vec![]), ("p3002", vec!["P3002"])] {
+        on_packet(
+            &mut world,
+            1,
+            ex_packet(
+                cp::ex_opcodes::REQUEST_LIST_PARTY_MATCHING_WAITING_ROOM,
+                &waiting_list_body(1, 1, 80, &[], Some(query)),
+            ),
+        );
+        assert_eq!(parse_waiting_list(&drain(&mut a_rx)[0]).1, expected);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1049,6 +1059,7 @@ fn room_chat_reaches_every_member_and_nobody_else() {
     let mut w = PacketWriter::new();
     w.write_string("hello room");
     w.write_i32(crate::enums::ChatType::PartyMatchRoom.client_id());
+    w.write_u8(0); // share location
     on_packet(&mut world, 1, [vec![cop::SAY2], w.into_bytes()].concat());
 
     // Both members hear it (the speaker included), the outsider does not.
@@ -1060,4 +1071,96 @@ fn room_chat_reaches_every_member_and_nobody_else() {
         );
     }
     assert!(!has_opcode(&drain(&mut c_rx), opcodes::SAY2));
+}
+
+/// `PartyMatchingHistoryTable.addRoomHistory` on creation,
+/// `RequestPartyMatchingHistory`, and `RequestPartyMatchingAnnounce` to every
+/// online player who does not block the sender.
+#[test]
+fn room_history_and_announce() {
+    let (mut world, ..) = test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
+    open_board(&mut world, 1);
+    create_room(&mut world, 1, 1, 80, 9, "hunt");
+    let leader = crate::game_loop::helpers::player_name_or_empty(&world, 3001);
+    assert_eq!(
+        world
+            .matching_rooms
+            .history
+            .iter()
+            .cloned()
+            .collect::<Vec<_>>(),
+        vec![("hunt".to_string(), leader)]
+    );
+
+    drain(&mut a_rx);
+    crate::game_loop::party::rooms::handle_party_matching_history(&mut world, 1);
+    let pkts = drain(&mut a_rx);
+    assert_eq!(
+        pkts,
+        vec![server_packets::ex_party_matching_room_history(
+            world.matching_rooms.history.iter()
+        )]
+    );
+
+    drain(&mut b_rx);
+    crate::game_loop::party::rooms::handle_party_matching_announce(&mut world, 1);
+    let announce = |pkts: &[Vec<u8>]| {
+        pkts.iter()
+            .any(|p| is_ex(p, opcodes::EX_PARTY_ROOM_ANNOUNCE) && p.len() > 3)
+    };
+    assert!(announce(&drain(&mut a_rx)));
+    assert!(announce(&drain(&mut b_rx)));
+
+    world
+        .objects
+        .get_component_mut::<Player>(&3002)
+        .unwrap()
+        .message_refusal = true;
+    crate::game_loop::party::rooms::handle_party_matching_announce(&mut world, 1);
+    assert!(!announce(&drain(&mut b_rx)), "a blocker hears nothing");
+
+    crate::game_loop::party::rooms::handle_party_matching_announce(&mut world, 2);
+    assert!(
+        drain(&mut a_rx)
+            .iter()
+            .any(|p| is_ex(p, opcodes::EX_PARTY_ROOM_ANNOUNCE) && p.len() == 3),
+        "no room: the bare packet"
+    );
+}
+
+/// `RequestNewInvitePartyInquiry`: general reaches the sender and the players
+/// around; one in a party may not look for one; clan needs a clan.
+#[test]
+fn new_invite_party_inquiry_channels() {
+    let (mut world, ..) = test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut b_rx = ingame_player(&mut world, 2, 3002, 10, 10, 0);
+    let body = |req: u8, say: u8| vec![req, say];
+    let inquiry = |pkts: &[Vec<u8>]| {
+        pkts.iter()
+            .any(|p| is_ex(p, opcodes::EX_REQUEST_INVITE_PARTY))
+    };
+    world.cfg.flood_protector = crate::config::FloodProtectorsConfig::from_parser(
+        &commons::config::PropertiesParser::from_content(
+            "FloodProtector.ini",
+            "FloodProtectorSendMailInterval = 0\n",
+        ),
+    );
+
+    crate::game_loop::party::invite::handle_new_invite_party_inquiry(&mut world, 1, &body(0, 3));
+    assert!(
+        !inquiry(&drain(&mut a_rx)),
+        "party chat is not a channel here"
+    );
+
+    crate::game_loop::party::invite::handle_new_invite_party_inquiry(&mut world, 1, &body(0, 0));
+    assert!(inquiry(&drain(&mut a_rx)));
+    assert!(inquiry(&drain(&mut b_rx)));
+
+    crate::game_loop::party::invite::handle_new_invite_party_inquiry(&mut world, 1, &body(0, 4));
+    let pkts = drain(&mut a_rx);
+    assert!(!inquiry(&pkts));
+    assert!(has_sm(&pkts, sm_ids::YOU_ARE_NOT_IN_A_CLAN));
 }

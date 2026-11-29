@@ -16,23 +16,21 @@
  */
 package ai.others;
 
-import org.l2jmobius.gameserver.model.actor.Attackable;
-import org.l2jmobius.gameserver.model.actor.Npc;
-
-import ai.AbstractNpcAI;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.mechanics.script.Script;
 
 /**
  * See Through Silent Move AI.
  * @author Gigiikun
  */
-public class SeeThroughSilentMove extends AbstractNpcAI
+public class SeeThroughSilentMove extends Script
 {
-	//@formatter:off
+	// @formatter:off
 	private static final int[] MONSTERS =
 	{
 		20142, 18002, 29009, 29010, 29011, 29012, 29013
 	};
-	//@formatter:on
+	// @formatter:on
 	
 	private SeeThroughSilentMove()
 	{
@@ -40,13 +38,12 @@ public class SeeThroughSilentMove extends AbstractNpcAI
 	}
 	
 	@Override
-	public String onSpawn(Npc npc)
+	public void onSpawn(Npc npc)
 	{
 		if (npc.isAttackable())
 		{
-			((Attackable) npc).setSeeThroughSilentMove(true);
+			npc.asAttackable().setSeeThroughSilentMove(true);
 		}
-		return super.onSpawn(npc);
 	}
 	
 	public static void main(String[] args)

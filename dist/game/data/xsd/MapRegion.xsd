@@ -32,6 +32,8 @@
 												<xs:enumeration value="HUMAN" />
 												<xs:enumeration value="KAMAEL" />
 												<xs:enumeration value="ORC" />
+												<xs:enumeration value="SYLPH" />
+												<xs:enumeration value="HIGH_ELF" />
 											</xs:restriction>
 										</xs:simpleType>
 									</xs:attribute>

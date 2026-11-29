@@ -27,13 +27,7 @@ pub(crate) fn clamp_reco(value: i32) -> i32 {
     value.clamp(0, 255)
 }
 
-/// Java `Player.updateUserInfo()` — a fresh `UserInfo` to the player themselves
-/// (no `CharInfo` broadcast; that's `broadcastUserInfo`).
-fn update_user_info(world: &World, object_id: i32) {
-    super::player_info::send_user_info(world, object_id);
-}
-
-fn send_ex_vote(world: &World, object_id: i32) {
+pub(crate) fn send_ex_vote(world: &World, object_id: i32) {
     let Some(p) = world.objects.get_component::<Player>(&object_id) else {
         return;
     };
@@ -61,16 +55,14 @@ pub(crate) fn handle_request_vote_new(world: &mut World, client_id: u32, body: &
         send_sm(world, player, sm_ids::SELECT_TARGET, &[]);
         return;
     };
-    // Java: `object instanceof Player`. A non-player target (NPC) falls to the
-    // else branch → THAT_IS_AN_INCORRECT_TARGET.
-    // SKIP(fake-players): Java also has a fake-player branch here — recommending
-    // a `fakePlayerTalkable` NPC decrements `rec_left` with no `rec_have` target
-    // to credit. Not a gap: fake players are a Mobius `config/Custom/*` feature
-    // that `docs/SCOPE.md` scopes out except where the operator enables them, and
-    // this dist ships `Custom/FakePlayers.ini` with `EnableFakePlayers = False`.
-    // The same skip is recorded for bot reporting in `bot_report.rs`. Reviving
-    // it means porting `FakePlayerData`/`FakePlayerInfo` first, not adding a
-    // branch here.
+    // Java: `object instanceof Player`. A talkable fake player takes the
+    // recommendation: `rec_left` drops with no `rec_have` to credit, and the
+    // message counts the recommendations left *before* the drop. Any other
+    // NPC → THAT_IS_AN_INCORRECT_TARGET.
+    if let Some(name) = fake_player_name(world, target) {
+        recommend_fake_player(world, player, name);
+        return;
+    }
     if world.objects.get_component::<Player>(&target).is_none() {
         send_sm(world, player, sm_ids::THAT_IS_AN_INCORRECT_TARGET, &[]);
         return;
@@ -148,10 +140,49 @@ pub(crate) fn handle_request_vote_new(world: &mut World, client_id: u32, body: &
         &[SmParam::PlayerName(player_name)],
     );
 
-    update_user_info(world, player);
+    super::player_info::update_user_info(world, player);
     super::player_info::broadcast_user_info(world, target);
     send_ex_vote(world, player);
     send_ex_vote(world, target);
+}
+
+/// `object.isFakePlayer() && FakePlayerData.isTalkable(object.getName())`,
+/// with the proper name.
+fn fake_player_name(world: &World, target: i32) -> Option<String> {
+    let t = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&target)?
+        .template(world)?;
+    t.fake_player.as_ref()?;
+    crate::game_loop::npc::fake_player::talkable_name(world, &t.name)
+}
+
+/// `RequestVoteNew`'s fake player branch.
+fn recommend_fake_player(world: &mut World, player: i32, name: String) {
+    let rec_left = world
+        .objects
+        .get_component::<Player>(&player)
+        .map_or(0, |p| p.rec_left);
+    if rec_left <= 0 {
+        send_sm(
+            world,
+            player,
+            sm_ids::YOU_ARE_OUT_OF_RECOMMENDATIONS_TRY_AGAIN_LATER,
+            &[],
+        );
+        return;
+    }
+    send_sm(
+        world,
+        player,
+        sm_ids::YOU_HAVE_RECOMMENDED_C1_YOU_HAVE_S2_RECOMMENDATIONS_LEFT,
+        &[SmParam::Text(name), SmParam::Int(rec_left)],
+    );
+    if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
+        p.rec_left = rec_left - 1;
+    }
+    super::player_info::update_user_info(world, player);
+    send_ex_vote(world, player);
 }
 
 /// Port of `handlers/effecthandlers/GiveRecommendation.instant` — grant the
@@ -187,7 +218,7 @@ pub(crate) fn apply_give_recommendation(
             sm_ids::YOU_OBTAINED_S1_RECOMMENDATION_S,
             &[SmParam::Int(recommendations_given)],
         );
-        update_user_info(world, effected_oid);
+        super::player_info::update_user_info(world, effected_oid);
         send_ex_vote(world, effected_oid);
     } else if world
         .objects
@@ -233,7 +264,7 @@ pub(crate) fn handle_reco_give(world: &mut World, player_object_id: i32, seq: u6
         sm_ids::YOU_OBTAINED_S1_RECOMMENDATION_S,
         &[SmParam::Int(reco_to_give)],
     );
-    update_user_info(world, player_object_id);
+    super::player_info::update_user_info(world, player_object_id);
 
     world.scheduler.schedule(
         world.tick + RECO_GIVE_PERIOD,

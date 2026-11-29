@@ -17,6 +17,7 @@ use crate::game_loop::skills::effects::apply_skill_effects;
 use crate::game_loop::space::position;
 use crate::model::Player;
 
+use crate::model::skill::Skill;
 use crate::model::skill::target::OperateType;
 use crate::model::skill::target::TargetType;
 use crate::network::client_packets as cp;
@@ -31,11 +32,55 @@ pub(crate) fn handle_request_magic_skill_use(world: &mut World, client_id: u32, 
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
+    // `_magicId = player.getReplacementSkill(_magicId)`: the client casts the
+    // original's id, which a `ReplaceSkillBySkill` redirects.
+    let magic_id =
+        crate::game_loop::skills::replace::replacement_skill(world, object_id, pkt.magic_id);
+    // The hair accessory set and the subclass-change skills (1566-1569) are
+    // used at level 1 without being known; the guards below apply to them too.
+    let level = known_skill_level(world, object_id, magic_id)
+        .or((magic_id == 17192 || (magic_id > 1565 && magic_id < 1570)).then_some(1));
+    if let Some(level) = level
+        && let Some(skill) = world.data.skill_data.get(magic_id, level)
+    {
+        // `skill.isBlockActionUseSkill()`: not usable from the action bar.
+        if skill.block_action_use_skill {
+            helpers::send_action_failed(world, client_id);
+            return;
+        }
+        // `transform != null && !transform.canUseWeaponStats() &&
+        // !player.hasTransformSkill(skill)`: a non-combat form casts only the
+        // skills the form grants. (No airships on this dist.)
+        let refused = helpers::player(world, object_id)
+            .filter(|p| p.transform_id != 0)
+            .and_then(|p| {
+                world
+                    .data
+                    .transforms
+                    .get(p.transform_id)
+                    .map(|tf| (tf, p.is_female))
+            })
+            .is_some_and(|(tf, female)| {
+                !matches!(
+                    tf.kind,
+                    crate::data::transform_data::TransformKind::Combat
+                        | crate::data::transform_data::TransformKind::ModeChange
+                ) && !tf
+                    .template(female)
+                    .skills
+                    .iter()
+                    .any(|(id, _)| *id == magic_id)
+            });
+        if refused {
+            helpers::send_action_failed(world, client_id);
+            return;
+        }
+    }
     use_magic(
         world,
         client_id,
         object_id,
-        pkt.magic_id,
+        magic_id,
         pkt.ctrl_pressed,
         pkt.shift_pressed,
     );
@@ -82,6 +127,12 @@ pub(crate) fn handle_request_magic_skill_use_ground(
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
+    // `player.getSkillLevel(_skillId) <= 0` → ActionFailed, before the aimed
+    // position is stored or the character turns.
+    if known_skill_level(world, object_id, pkt.skill_id).is_none_or(|l| l <= 0) {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
     world.objects.add_components(
         &object_id,
         crate::model::components::space::GroundSkillTarget {
@@ -147,8 +198,6 @@ pub(crate) fn use_magic_on(
     shift: bool,
     forced_target: Option<i32>,
 ) {
-    use server_packets::sm_ids;
-
     // The dead can't cast (`checkUseConditions` → `isDead`).
     if helpers::is_dead(world, object_id) {
         helpers::send_action_failed(world, client_id);
@@ -170,7 +219,11 @@ pub(crate) fn use_magic_on(
     // to consult both: without the `OptionSkills` fallback an augment's active
     // skill appears on the bar (it is in the `SkillList`) and then answers
     // every click with `ActionFailed`.
-    let Some(skill_level) = known_skill_level(world, object_id, magic_id) else {
+    // Not a known skill: the hair accessory set and the subclass-change skills
+    // (1566-1569) are still used, at level 1.
+    let skill_level = known_skill_level(world, object_id, magic_id)
+        .or((magic_id == 17192 || (magic_id > 1565 && magic_id < 1570)).then_some(1));
+    let Some(skill_level) = skill_level else {
         helpers::send_action_failed(world, client_id);
         return;
     };
@@ -191,11 +244,50 @@ pub(crate) fn use_magic_on(
     else {
         return;
     };
+    use_magic_skill(
+        world,
+        client_id,
+        object_id,
+        skill,
+        ctrl,
+        shift,
+        forced_target,
+    );
+}
+
+/// `Player.useMagic(skill, item, forceUse, dontMove)` past the known-skill
+/// lookup — the entry for a skill the caster need not know, such as
+/// `TriggerSkillByDualRange`'s close and range skills.
+///
+/// The queued cast and the walk-to-cast intent keep only the id and replay
+/// through [`use_magic`], so an unknown skill that ends up in either is
+/// dropped on replay where Java would keep the `Skill` itself.
+pub(crate) fn use_magic_skill(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    skill: Skill,
+    ctrl: bool,
+    shift: bool,
+    forced_target: Option<i32>,
+) {
+    use server_packets::sm_ids;
 
     // Passive → ActionFailed (useMagic); toggles/unsupported targeting are
     // not castable yet and are consumed silently, same as before.
     if skill.operate_type == OperateType::Passive {
         helpers::send_action_failed(world, client_id);
+        return;
+    }
+    // `checkUseMagicConditions`: while fishing only a `FISHING`/`FISHING_START`
+    // effect skill may be used, and no Essence skill carries one, so every
+    // skill is refused (no `ActionFailed`, as in Java).
+    if crate::game_loop::activities::fishing::is_fishing(world, object_id) {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::ONLY_FISHING_SKILLS_MAY_BE_USED_AT_THIS_TIME,
+        );
         return;
     }
     // `Player.useMagic`: "Check if the caster is sitting" — a seated player may
@@ -269,6 +361,9 @@ pub(crate) fn use_magic_on(
         if !check_skill_reuse(world, client_id, object_id, &skill) {
             return;
         }
+        if refused_in_sayune_zone(world, client_id, object_id) {
+            return;
+        }
         // `MagicSkillUse` with a 0 cast time — the client plays the toggle's
         // animation without drawing a cast bar. The `TG`/`AU` variants are
         // `isNotBroadcastable()` and send nothing.
@@ -292,7 +387,7 @@ pub(crate) fn use_magic_on(
         }
         apply_skill_effects(world, object_id, object_id, &skill);
         set_skill_reuse(world, object_id, &skill);
-        helpers::send_action_failed(world, client_id);
+        // Switching a toggle on sends no `ActionFailed` (only switching it off does).
         return;
     } else if !matches!(
         skill.operate_type,
@@ -417,7 +512,7 @@ pub(crate) fn use_magic_on(
         world.objects.add_components(
             &object_id,
             components::combat::QueuedAction::Skill {
-                skill_id: magic_id,
+                skill_id: skill.id,
                 ctrl,
                 shift,
             },
@@ -430,6 +525,14 @@ pub(crate) fn use_magic_on(
     // caster.isMovementDisabled()` — a rooted caster cannot rush. Bare
     // ActionFailed, no message.
     if skill.fly.is_some() && crate::game_loop::abnormal::is_movement_disabled(world, object_id) {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+    // `ON_CREATURE_SKILL_USE`, next in `checkUseConditions`: it fires before
+    // the MP and item checks, so a cast refused below still counts.
+    crate::game_loop::skills::effects::fire_assist_owner_cast(world, object_id, None, &skill);
+    // `BlockSkill`'s listener on the same event terminates the cast.
+    if crate::game_loop::skills::effects::skill_use_blocked(world, object_id, &skill) {
         helpers::send_action_failed(world, client_id);
         return;
     }
@@ -473,6 +576,9 @@ pub(crate) fn use_magic_on(
             return;
         }
     }
+    if refused_in_sayune_zone(world, client_id, object_id) {
+        return;
+    }
 
     // Shift-click is Java's `dontMove`, and the target handlers test it with a
     // *different* metric from the walk gate below: `if (dontMove &&
@@ -499,7 +605,8 @@ pub(crate) fn use_magic_on(
 
     // Cast-range gate (`SkillCaster.castSkill` returning null → the AI walks
     // into range via `thinkCast`/`maybeMoveToPawn`). This one *does* carry the
-    // collision radii — `Util.checkIfInRange` adds both.
+    // collision radii — `Util.checkIfInRange` adds both — and the caster's
+    // `MAGIC_ATTACK_RANGE` on top of the skill's own range.
     let out_of_range = skill.cast_range > 0
         && target_oid != object_id
         && !in_cast_range(
@@ -507,7 +614,7 @@ pub(crate) fn use_magic_on(
             object_id,
             &caster_pos,
             target_oid,
-            skill.cast_range,
+            super::magical_attack_range(world, object_id, &skill),
             false,
         );
 
@@ -532,7 +639,7 @@ pub(crate) fn use_magic_on(
         world.objects.add_components(
             &object_id,
             components::combat::Intent(crate::model::PlayerIntent::Cast {
-                skill_id: magic_id,
+                skill_id: skill.id,
                 ctrl,
                 shift,
                 target_object_id: target_oid,
@@ -544,4 +651,19 @@ pub(crate) fn use_magic_on(
     }
 
     start_casting(world, client_id, object_id, &skill, target_oid);
+}
+
+/// `checkUseConditions`' player block: no skill at all inside a Sayune zone
+/// (`isInsideZone(ZoneId.SAYUNE)`).
+fn refused_in_sayune_zone(world: &World, client_id: u32, object_id: i32) -> bool {
+    if !crate::game_loop::space::sayune::in_sayune_zone(world, object_id) {
+        return false;
+    }
+    helpers::send_sm_and_action_failed(
+        world,
+        client_id,
+        server_packets::sm_ids::YOU_CANNOT_USE_SKILLS_IN_THE_CORRESPONDING_REGION,
+        &[],
+    );
+    true
 }

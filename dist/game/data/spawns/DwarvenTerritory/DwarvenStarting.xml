@@ -10,8 +10,8 @@
 				<node x="113908" y="-173304" />
 			</territory>
 		</territories>
-		<npc id="20533" count="1" respawnTime="22sec" /> <!-- Longtail Keltir -->
-		<npc id="20539" count="1" respawnTime="22sec" /> <!-- Elder Longtail Keltir -->
+		<npc id="20533" count="5" respawnTime="3sec" /> <!-- Longtail Keltir -->
+		<npc id="20539" count="5" respawnTime="3sec" /> <!-- Elder Longtail Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -25,8 +25,8 @@
 				<node x="114668" y="-175000" />
 			</territory>
 		</territories>
-		<npc id="20533" count="3" respawnTime="22sec" /> <!-- Longtail Keltir -->
-		<npc id="20539" count="4" respawnTime="22sec" /> <!-- Elder Longtail Keltir -->
+		<npc id="20533" count="15" respawnTime="3sec" /> <!-- Longtail Keltir -->
+		<npc id="20539" count="20" respawnTime="3sec" /> <!-- Elder Longtail Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -38,8 +38,8 @@
 				<node x="116416" y="-173184" />
 			</territory>
 		</territories>
-		<npc id="20533" count="2" respawnTime="22sec" /> <!-- Longtail Keltir -->
-		<npc id="20539" count="2" respawnTime="22sec" /> <!-- Elder Longtail Keltir -->
+		<npc id="20533" count="10" respawnTime="3sec" /> <!-- Longtail Keltir -->
+		<npc id="20539" count="10" respawnTime="3sec" /> <!-- Elder Longtail Keltir -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -51,9 +51,9 @@
 				<node x="118324" y="-179912" />
 			</territory>
 		</territories>
-		<npc id="20317" count="2" respawnTime="22sec" /> <!-- Black Wolf -->
-		<npc id="20327" count="1" respawnTime="22sec" /> <!-- Goblin Snooper -->
-		<npc id="20446" count="1" respawnTime="22sec" /> <!-- Utuku Orc -->
+		<npc id="20317" count="10" respawnTime="3sec" /> <!-- Black Wolf -->
+		<npc id="20327" count="2" respawnTime="3sec" /> <!-- Goblin Snooper -->
+		<npc id="20446" count="4" respawnTime="3sec" /> <!-- Utuku Orc -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -64,9 +64,9 @@
 				<node x="120496" y="-181180" />
 			</territory>
 		</territories>
-		<npc id="20317" count="1" respawnTime="22sec" /> <!-- Black Wolf -->
-		<npc id="20327" count="1" respawnTime="22sec" /> <!-- Goblin Snooper -->
-		<npc id="20446" count="1" respawnTime="22sec" /> <!-- Utuku Orc -->
+		<npc id="20317" count="8" respawnTime="3sec" /> <!-- Black Wolf -->
+		<npc id="20327" count="2" respawnTime="3sec" /> <!-- Goblin Snooper -->
+		<npc id="20446" count="2" respawnTime="3sec" /> <!-- Utuku Orc -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -78,9 +78,9 @@
 				<node x="118096" y="-186164" />
 			</territory>
 		</territories>
-		<npc id="20317" count="2" respawnTime="22sec" /> <!-- Black Wolf -->
-		<npc id="20327" count="2" respawnTime="22sec" /> <!-- Goblin Snooper -->
-		<npc id="20446" count="2" respawnTime="22sec" /> <!-- Utuku Orc -->
+		<npc id="20317" count="15" respawnTime="3sec" /> <!-- Black Wolf -->
+		<npc id="20327" count="6" respawnTime="3sec" /> <!-- Goblin Snooper -->
+		<npc id="20446" count="6" respawnTime="3sec" /> <!-- Utuku Orc -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -91,8 +91,8 @@
 				<node x="119076" y="-187444" />
 			</territory>
 		</territories>
-		<npc id="20317" count="1" respawnTime="22sec" /> <!-- Black Wolf -->
-		<npc id="20446" count="1" respawnTime="22sec" /> <!-- Utuku Orc -->
+		<npc id="20317" count="8" respawnTime="3sec" /> <!-- Black Wolf -->
+		<npc id="20446" count="2" respawnTime="3sec" /> <!-- Utuku Orc -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -104,8 +104,8 @@
 				<node x="124232" y="-179684" />
 			</territory>
 		</territories>
-		<npc id="20318" count="1" respawnTime="22sec" /> <!-- Black Timber Wolf -->
-		<npc id="20448" count="2" respawnTime="22sec" /> <!-- Utuku Orc Grunt -->
+		<npc id="20318" count="6" respawnTime="3sec" /> <!-- Black Timber Wolf -->
+		<npc id="20448" count="6" respawnTime="3sec" /> <!-- Utuku Orc Soldier -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -117,8 +117,8 @@
 				<node x="123752" y="-176940" />
 			</territory>
 		</territories>
-		<npc id="20318" count="2" respawnTime="22sec" /> <!-- Black Timber Wolf -->
-		<npc id="20448" count="2" respawnTime="22sec" /> <!-- Utuku Orc Grunt -->
+		<npc id="20318" count="8" respawnTime="3sec" /> <!-- Black Timber Wolf -->
+		<npc id="20448" count="6" respawnTime="3sec" /> <!-- Utuku Orc Soldier -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -129,8 +129,8 @@
 				<node x="124424" y="-174700" />
 			</territory>
 		</territories>
-		<npc id="20318" count="2" respawnTime="22sec" /> <!-- Black Timber Wolf -->
-		<npc id="20448" count="2" respawnTime="22sec" /> <!-- Utuku Orc Grunt -->
+		<npc id="20318" count="8" respawnTime="3sec" /> <!-- Black Timber Wolf -->
+		<npc id="20448" count="6" respawnTime="3sec" /> <!-- Utuku Orc Soldier -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -141,8 +141,8 @@
 				<node x="125124" y="-180556" />
 			</territory>
 		</territories>
-		<npc id="20318" count="1" respawnTime="22sec" /> <!-- Black Timber Wolf -->
-		<npc id="20448" count="2" respawnTime="22sec" /> <!-- Utuku Orc Grunt -->
+		<npc id="20318" count="6" respawnTime="3sec" /> <!-- Black Timber Wolf -->
+		<npc id="20448" count="6" respawnTime="3sec" /> <!-- Utuku Orc Soldier -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -155,9 +155,9 @@
 				<node x="118088" y="-193356" />
 			</territory>
 		</territories>
-		<npc id="20322" count="3" respawnTime="20sec" /> <!-- Goblin Brigand -->
-		<npc id="20447" count="2" respawnTime="20sec" /> <!-- Utuku Orc Archer -->
-		<npc id="20307" count="3" respawnTime="20sec" /> <!-- Garum Werewolf -->
+		<npc id="20322" count="8" respawnTime="3sec" /> <!-- Goblin Brigand -->
+		<npc id="20447" count="6" respawnTime="3sec" /> <!-- Utuku Orc Archer -->
+		<npc id="20307" count="8" respawnTime="3sec" /> <!-- Garum Werewolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -169,8 +169,8 @@
 				<node x="118092" y="-193560" />
 			</territory>
 		</territories>
-		<npc id="20322" count="2" respawnTime="20sec" /> <!-- Goblin Brigand -->
-		<npc id="20447" count="1" respawnTime="20sec" /> <!-- Utuku Orc Archer -->
+		<npc id="20322" count="6" respawnTime="3sec" /> <!-- Goblin Brigand -->
+		<npc id="20447" count="2" respawnTime="3sec" /> <!-- Utuku Orc Archer -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -181,22 +181,9 @@
 				<node x="115664" y="-194376" />
 			</territory>
 		</territories>
-		<npc id="20322" count="2" respawnTime="20sec" /> <!-- Goblin Brigand -->
-		<npc id="20447" count="2" respawnTime="20sec" /> <!-- Utuku Orc Archer -->
-		<npc id="20307" count="3" respawnTime="20sec" /> <!-- Garum Werewolf -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart08_2312_15" minZ="-3684" maxZ="-3434">
-				<node x="120452" y="-196532" />
-				<node x="122904" y="-196512" />
-				<node x="122464" y="-195124" />
-				<node x="121100" y="-194660" />
-				<node x="120448" y="-195200" />
-			</territory>
-		</territories>
-		<npc id="20322" count="1" respawnTime="20sec" /> <!-- Goblin Brigand -->
-		<npc id="20447" count="2" respawnTime="20sec" /> <!-- Utuku Orc Archer -->
+		<npc id="20322" count="6" respawnTime="3sec" /> <!-- Goblin Brigand -->
+		<npc id="20447" count="6" respawnTime="3sec" /> <!-- Utuku Orc Archer -->
+		<npc id="20307" count="8" respawnTime="3sec" /> <!-- Garum Werewolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -208,9 +195,9 @@
 				<node x="126812" y="-194924" />
 			</territory>
 		</territories>
-		<npc id="20521" count="3" respawnTime="20sec" /> <!-- Whinstone Golem -->
-		<npc id="20323" count="3" respawnTime="20sec" /> <!-- Goblin Brigand Leader -->
-		<npc id="20526" count="3" respawnTime="20sec" /> <!-- Obsidian Golem -->
+		<npc id="20521" count="8" respawnTime="3sec" /> <!-- Whinstone Golem -->
+		<npc id="20323" count="8" respawnTime="3sec" /> <!-- Goblin Brigand Leader -->
+		<npc id="20526" count="8" respawnTime="3sec" /> <!-- Obsidian Golem -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -222,8 +209,8 @@
 				<node x="125428" y="-193556" />
 			</territory>
 		</territories>
-		<npc id="20521" count="1" respawnTime="20sec" /> <!-- Whinstone Golem -->
-		<npc id="20323" count="2" respawnTime="20sec" /> <!-- Goblin Brigand Leader -->
+		<npc id="20521" count="2" respawnTime="3sec" /> <!-- Whinstone Golem -->
+		<npc id="20323" count="6" respawnTime="3sec" /> <!-- Goblin Brigand Leader -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -235,9 +222,9 @@
 				<node x="126980" y="-192544" />
 			</territory>
 		</territories>
-		<npc id="20521" count="3" respawnTime="20sec" /> <!-- Whinstone Golem -->
-		<npc id="20323" count="3" respawnTime="20sec" /> <!-- Goblin Brigand Leader -->
-		<npc id="20526" count="3" respawnTime="20sec" /> <!-- Obsidian Golem -->
+		<npc id="20521" count="8" respawnTime="3sec" /> <!-- Whinstone Golem -->
+		<npc id="20323" count="8" respawnTime="3sec" /> <!-- Goblin Brigand Leader -->
+		<npc id="20526" count="8" respawnTime="3sec" /> <!-- Obsidian Golem -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -249,9 +236,9 @@
 				<node x="126800" y="-188820" />
 			</territory>
 		</territories>
-		<npc id="20521" count="3" respawnTime="20sec" /> <!-- Whinstone Golem -->
-		<npc id="20323" count="3" respawnTime="20sec" /> <!-- Goblin Brigand Leader -->
-		<npc id="20526" count="3" respawnTime="20sec" /> <!-- Obsidian Golem -->
+		<npc id="20521" count="8" respawnTime="3sec" /> <!-- Whinstone Golem -->
+		<npc id="20323" count="8" respawnTime="3sec" /> <!-- Goblin Brigand Leader -->
+		<npc id="20526" count="8" respawnTime="3sec" /> <!-- Obsidian Golem -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -264,9 +251,9 @@
 				<node x="115324" y="-198416" />
 			</territory>
 		</territories>
-		<npc id="20322" count="3" respawnTime="20sec" /> <!-- Goblin Brigand -->
-		<npc id="20447" count="2" respawnTime="20sec" /> <!-- Utuku Orc Archer -->
-		<npc id="20307" count="2" respawnTime="20sec" /> <!-- Garum Werewolf -->
+		<npc id="20322" count="8" respawnTime="3sec" /> <!-- Goblin Brigand -->
+		<npc id="20447" count="6" respawnTime="3sec" /> <!-- Utuku Orc Archer -->
+		<npc id="20307" count="6" respawnTime="3sec" /> <!-- Garum Werewolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -277,26 +264,9 @@
 				<node x="115556" y="-196800" />
 			</territory>
 		</territories>
-		<npc id="20322" count="2" respawnTime="20sec" /> <!-- Goblin Brigand -->
-		<npc id="20447" count="3" respawnTime="20sec" /> <!-- Utuku Orc Archer -->
-		<npc id="20307" count="3" respawnTime="20sec" /> <!-- Garum Werewolf -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart08_2311_03" minZ="-3776" maxZ="-3376">
-				<node x="120964" y="-200180" />
-				<node x="122544" y="-199856" />
-				<node x="123820" y="-198848" />
-				<node x="123908" y="-197996" />
-				<node x="123224" y="-196812" />
-				<node x="120376" y="-196832" />
-				<node x="119736" y="-197784" />
-				<node x="120096" y="-199880" />
-			</territory>
-		</territories>
-		<npc id="20322" count="3" respawnTime="20sec" /> <!-- Goblin Brigand -->
-		<npc id="20447" count="3" respawnTime="20sec" /> <!-- Utuku Orc Archer -->
-		<npc id="20307" count="3" respawnTime="20sec" /> <!-- Garum Werewolf -->
+		<npc id="20322" count="6" respawnTime="3sec" /> <!-- Goblin Brigand -->
+		<npc id="20447" count="8" respawnTime="3sec" /> <!-- Utuku Orc Archer -->
+		<npc id="20307" count="8" respawnTime="3sec" /> <!-- Garum Werewolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -307,7 +277,7 @@
 				<node x="120172" y="-199956" />
 			</territory>
 		</territories>
-		<npc id="20307" count="2" respawnTime="20sec" /> <!-- Garum Werewolf -->
+		<npc id="20307" count="6" respawnTime="3sec" /> <!-- Garum Werewolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -319,9 +289,9 @@
 				<node x="118420" y="-202120" />
 			</territory>
 		</territories>
-		<npc id="20322" count="2" respawnTime="20sec" /> <!-- Goblin Brigand -->
-		<npc id="20447" count="2" respawnTime="20sec" /> <!-- Utuku Orc Archer -->
-		<npc id="20307" count="3" respawnTime="20sec" /> <!-- Garum Werewolf -->
+		<npc id="20322" count="6" respawnTime="3sec" /> <!-- Goblin Brigand -->
+		<npc id="20447" count="6" respawnTime="3sec" /> <!-- Utuku Orc Archer -->
+		<npc id="20307" count="8" respawnTime="3sec" /> <!-- Garum Werewolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -332,7 +302,7 @@
 				<node x="117100" y="-201108" />
 			</territory>
 		</territories>
-		<npc id="20307" count="2" respawnTime="20sec" /> <!-- Garum Werewolf -->
+		<npc id="20307" count="6" respawnTime="3sec" /> <!-- Garum Werewolf -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -344,9 +314,9 @@
 				<node x="117280" y="-204820" />
 			</territory>
 		</territories>
-		<npc id="20480" count="2" respawnTime="20sec" /> <!-- Blade Bat -->
-		<npc id="20324" count="3" respawnTime="20sec" /> <!-- Goblin Brigand Lieutenant -->
-		<npc id="20153" count="2" respawnTime="20sec" /> <!-- Magical Weaver -->
+		<npc id="20480" count="6" respawnTime="3sec" /> <!-- Blade Bat -->
+		<npc id="20324" count="8" respawnTime="3sec" /> <!-- Goblin Brigand Lieutenant -->
+		<npc id="20153" count="6" respawnTime="3sec" /> <!-- Magical Weaver -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -357,8 +327,8 @@
 				<node x="119412" y="-206756" />
 			</territory>
 		</territories>
-		<npc id="20324" count="1" respawnTime="20sec" /> <!-- Goblin Brigand Lieutenant -->
-		<npc id="20153" count="2" respawnTime="20sec" /> <!-- Magical Weaver -->
+		<npc id="20324" count="2" respawnTime="3sec" /> <!-- Goblin Brigand Lieutenant -->
+		<npc id="20153" count="6" respawnTime="3sec" /> <!-- Magical Weaver -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -371,9 +341,9 @@
 				<node x="119908" y="-210456" />
 			</territory>
 		</territories>
-		<npc id="20480" count="2" respawnTime="20sec" /> <!-- Blade Bat -->
-		<npc id="20324" count="3" respawnTime="20sec" /> <!-- Goblin Brigand Lieutenant -->
-		<npc id="20153" count="3" respawnTime="20sec" /> <!-- Magical Weaver -->
+		<npc id="20480" count="6" respawnTime="3sec" /> <!-- Blade Bat -->
+		<npc id="20324" count="8" respawnTime="3sec" /> <!-- Goblin Brigand Lieutenant -->
+		<npc id="20153" count="8" respawnTime="3sec" /> <!-- Magical Weaver -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -386,9 +356,9 @@
 				<node x="115712" y="-205840" />
 			</territory>
 		</territories>
-		<npc id="20480" count="2" respawnTime="20sec" /> <!-- Blade Bat -->
-		<npc id="20324" count="2" respawnTime="20sec" /> <!-- Goblin Brigand Lieutenant -->
-		<npc id="20153" count="3" respawnTime="20sec" /> <!-- Magical Weaver -->
+		<npc id="20480" count="6" respawnTime="3sec" /> <!-- Blade Bat -->
+		<npc id="20324" count="6" respawnTime="3sec" /> <!-- Goblin Brigand Lieutenant -->
+		<npc id="20153" count="8" respawnTime="3sec" /> <!-- Magical Weaver -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -400,9 +370,9 @@
 				<node x="115564" y="-211424" />
 			</territory>
 		</territories>
-		<npc id="20480" count="2" respawnTime="20sec" /> <!-- Blade Bat -->
-		<npc id="20324" count="3" respawnTime="20sec" /> <!-- Goblin Brigand Lieutenant -->
-		<npc id="20153" count="3" respawnTime="20sec" /> <!-- Magical Weaver -->
+		<npc id="20480" count="6" respawnTime="3sec" /> <!-- Blade Bat -->
+		<npc id="20324" count="8" respawnTime="3sec" /> <!-- Goblin Brigand Lieutenant -->
+		<npc id="20153" count="8" respawnTime="3sec" /> <!-- Magical Weaver -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -414,9 +384,9 @@
 				<node x="116920" y="-213480" />
 			</territory>
 		</territories>
-		<npc id="20480" count="3" respawnTime="20sec" /> <!-- Blade Bat -->
-		<npc id="20324" count="3" respawnTime="20sec" /> <!-- Goblin Brigand Lieutenant -->
-		<npc id="20153" count="4" respawnTime="20sec" /> <!-- Magical Weaver -->
+		<npc id="20480" count="8" respawnTime="3sec" /> <!-- Blade Bat -->
+		<npc id="20324" count="8" respawnTime="3sec" /> <!-- Goblin Brigand Lieutenant -->
+		<npc id="20153" count="12" respawnTime="3sec" /> <!-- Magical Weaver -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -428,8 +398,8 @@
 				<node x="120196" y="-212852" />
 			</territory>
 		</territories>
-		<npc id="20324" count="2" respawnTime="20sec" /> <!-- Goblin Brigand Lieutenant -->
-		<npc id="20153" count="1" respawnTime="20sec" /> <!-- Magical Weaver -->
+		<npc id="20324" count="6" respawnTime="3sec" /> <!-- Goblin Brigand Lieutenant -->
+		<npc id="20153" count="2" respawnTime="3sec" /> <!-- Magical Weaver -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -443,54 +413,9 @@
 				<node x="122960" y="-215244" />
 			</territory>
 		</territories>
-		<npc id="20480" count="2" respawnTime="20sec" /> <!-- Blade Bat -->
-		<npc id="20324" count="3" respawnTime="20sec" /> <!-- Goblin Brigand Lieutenant -->
-		<npc id="20153" count="3" respawnTime="20sec" /> <!-- Magical Weaver -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart08_2311_15" minZ="-3808" maxZ="-2808">
-				<node x="123484" y="-208632" />
-				<node x="125984" y="-210224" />
-				<node x="127916" y="-209260" />
-				<node x="129044" y="-206980" />
-				<node x="128756" y="-204184" />
-				<node x="126228" y="-203480" />
-				<node x="123676" y="-206980" />
-			</territory>
-		</territories>
-		<npc id="20510" count="4" respawnTime="20sec" /> <!-- Puma -->
-		<npc id="20370" count="4" respawnTime="20sec" /> <!-- Barbed Bat -->
-		<npc id="20528" count="4" respawnTime="20sec" /> <!-- Goblin Lord -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart08_2311_16" minZ="-3752" maxZ="-3352">
-				<node x="125012" y="-201904" />
-				<node x="127460" y="-203176" />
-				<node x="128956" y="-202672" />
-				<node x="129532" y="-201404" />
-				<node x="129168" y="-200504" />
-				<node x="126440" y="-199616" />
-				<node x="124764" y="-199364" />
-				<node x="124180" y="-200764" />
-			</territory>
-		</territories>
-		<npc id="20510" count="3" respawnTime="20sec" /> <!-- Puma -->
-		<npc id="20370" count="2" respawnTime="20sec" /> <!-- Barbed Bat -->
-		<npc id="20528" count="3" respawnTime="20sec" /> <!-- Goblin Lord -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart08_2311_17" minZ="-3772" maxZ="-2972">
-				<node x="129148" y="-206880" />
-				<node x="130780" y="-206992" />
-				<node x="130788" y="-202644" />
-				<node x="128960" y="-203816" />
-			</territory>
-		</territories>
-		<npc id="20370" count="1" respawnTime="20sec" /> <!-- Barbed Bat -->
-		<npc id="20528" count="2" respawnTime="20sec" /> <!-- Goblin Lord -->
+		<npc id="20480" count="6" respawnTime="3sec" /> <!-- Blade Bat -->
+		<npc id="20324" count="8" respawnTime="3sec" /> <!-- Goblin Brigand Lieutenant -->
+		<npc id="20153" count="8" respawnTime="3sec" /> <!-- Magical Weaver -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -501,9 +426,9 @@
 				<node x="127176" y="-196864" />
 			</territory>
 		</territories>
-		<npc id="20521" count="2" respawnTime="20sec" /> <!-- Whinstone Golem -->
-		<npc id="20323" count="2" respawnTime="20sec" /> <!-- Goblin Brigand Leader -->
-		<npc id="20526" count="3" respawnTime="20sec" /> <!-- Obsidian Golem -->
+		<npc id="20521" count="6" respawnTime="3sec" /> <!-- Whinstone Golem -->
+		<npc id="20323" count="6" respawnTime="3sec" /> <!-- Goblin Brigand Leader -->
+		<npc id="20526" count="8" respawnTime="3sec" /> <!-- Obsidian Golem -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -515,7 +440,7 @@
 				<node x="129164" y="-209692" />
 			</territory>
 		</territories>
-		<npc id="20528" count="2" respawnTime="20sec" /> <!-- Goblin Lord -->
+		<npc id="20528" count="6" respawnTime="3sec" /> <!-- Goblin Lord -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -528,7 +453,7 @@
 				<node x="126796" y="-211288" />
 			</territory>
 		</territories>
-		<npc id="20528" count="2" respawnTime="20sec" /> <!-- Goblin Lord -->
+		<npc id="20528" count="6" respawnTime="3sec" /> <!-- Goblin Lord -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -540,24 +465,9 @@
 				<node x="131312" y="-196984" />
 			</territory>
 		</territories>
-		<npc id="20521" count="2" respawnTime="20sec" /> <!-- Whinstone Golem -->
-		<npc id="20323" count="2" respawnTime="20sec" /> <!-- Goblin Brigand Leader -->
-		<npc id="20526" count="3" respawnTime="20sec" /> <!-- Obsidian Golem -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart08_2411_02" minZ="-3748" maxZ="-3148">
-				<node x="131244" y="-207064" />
-				<node x="133204" y="-206512" />
-				<node x="134956" y="-204996" />
-				<node x="135220" y="-203776" />
-				<node x="133360" y="-201068" />
-				<node x="131204" y="-201136" />
-			</territory>
-		</territories>
-		<npc id="20510" count="3" respawnTime="20sec" /> <!-- Puma -->
-		<npc id="20370" count="3" respawnTime="20sec" /> <!-- Barbed Bat -->
-		<npc id="20528" count="3" respawnTime="20sec" /> <!-- Goblin Lord -->
+		<npc id="20521" count="6" respawnTime="3sec" /> <!-- Whinstone Golem -->
+		<npc id="20323" count="6" respawnTime="3sec" /> <!-- Goblin Brigand Leader -->
+		<npc id="20526" count="8" respawnTime="3sec" /> <!-- Obsidian Golem -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -568,7 +478,7 @@
 				<node x="131248" y="-207992" />
 			</territory>
 		</territories>
-		<npc id="20528" count="2" respawnTime="20sec" /> <!-- Goblin Lord -->
+		<npc id="20528" count="6" respawnTime="3sec" /> <!-- Goblin Lord -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -579,7 +489,7 @@
 				<node x="135988" y="-196872" />
 			</territory>
 		</territories>
-		<npc id="20777" count="14" respawnTime="20sec" /> <!-- Hunter Bear -->
+		<npc id="20777" count="20" respawnTime="3sec" /> <!-- Hunter Bear -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -590,7 +500,7 @@
 				<node x="138908" y="-201452" />
 			</territory>
 		</territories>
-		<npc id="20777" count="3" respawnTime="20sec" /> <!-- Hunter Bear -->
+		<npc id="20777" count="8" respawnTime="3sec" /> <!-- Hunter Bear -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -601,7 +511,7 @@
 				<node x="135848" y="-201664" />
 			</territory>
 		</territories>
-		<npc id="20777" count="3" respawnTime="20sec" /> <!-- Hunter Bear -->
+		<npc id="20777" count="8" respawnTime="3sec" /> <!-- Hunter Bear -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -613,9 +523,9 @@
 				<node x="140624" y="-199800" />
 			</territory>
 		</territories>
-		<npc id="20502" count="3" respawnTime="20sec" /> <!-- Twink Puma -->
-		<npc id="20403" count="2" respawnTime="20sec" /> <!-- Hunter Tarantula -->
-		<npc id="20508" count="3" respawnTime="20sec" /> <!-- Plunder Tarantula -->
+		<npc id="20502" count="8" respawnTime="3sec" /> <!-- Twink Puma -->
+		<npc id="20403" count="8" respawnTime="3sec" /> <!-- Hunter Tarantula -->
+		<npc id="20508" count="10" respawnTime="3sec" /> <!-- Plunder Tarantula -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -626,8 +536,8 @@
 				<node x="143700" y="-202888" />
 			</territory>
 		</territories>
-		<npc id="20502" count="2" respawnTime="20sec" /> <!-- Twink Puma -->
-		<npc id="20508" count="1" respawnTime="20sec" /> <!-- Plunder Tarantula -->
+		<npc id="20502" count="6" respawnTime="3sec" /> <!-- Twink Puma -->
+		<npc id="20508" count="3" respawnTime="3sec" /> <!-- Plunder Tarantula -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -639,8 +549,8 @@
 				<node x="139752" y="-204540" />
 			</territory>
 		</territories>
-		<npc id="20502" count="1" respawnTime="20sec" /> <!-- Twink Puma -->
-		<npc id="20403" count="2" respawnTime="20sec" /> <!-- Hunter Tarantula -->
+		<npc id="20502" count="2" respawnTime="3sec" /> <!-- Twink Puma -->
+		<npc id="20403" count="8" respawnTime="3sec" /> <!-- Hunter Tarantula -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -652,9 +562,9 @@
 				<node x="135924" y="-207436" />
 			</territory>
 		</territories>
-		<npc id="20502" count="2" respawnTime="20sec" /> <!-- Twink Puma -->
-		<npc id="20403" count="3" respawnTime="20sec" /> <!-- Hunter Tarantula -->
-		<npc id="20508" count="3" respawnTime="20sec" /> <!-- Plunder Tarantula -->
+		<npc id="20502" count="6" respawnTime="3sec" /> <!-- Twink Puma -->
+		<npc id="20403" count="10" respawnTime="3sec" /> <!-- Hunter Tarantula -->
+		<npc id="20508" count="10" respawnTime="3sec" /> <!-- Plunder Tarantula -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -666,9 +576,9 @@
 				<node x="138064" y="-208788" />
 			</territory>
 		</territories>
-		<npc id="20502" count="3" respawnTime="20sec" /> <!-- Twink Puma -->
-		<npc id="20403" count="2" respawnTime="20sec" /> <!-- Hunter Tarantula -->
-		<npc id="20508" count="3" respawnTime="20sec" /> <!-- Plunder Tarantula -->
+		<npc id="20502" count="8" respawnTime="3sec" /> <!-- Twink Puma -->
+		<npc id="20403" count="8" respawnTime="3sec" /> <!-- Hunter Tarantula -->
+		<npc id="20508" count="10" respawnTime="3sec" /> <!-- Plunder Tarantula -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -681,9 +591,9 @@
 				<node x="142244" y="-207976" />
 			</territory>
 		</territories>
-		<npc id="20502" count="2" respawnTime="20sec" /> <!-- Twink Puma -->
-		<npc id="20403" count="2" respawnTime="20sec" /> <!-- Hunter Tarantula -->
-		<npc id="20508" count="3" respawnTime="20sec" /> <!-- Plunder Tarantula -->
+		<npc id="20502" count="6" respawnTime="3sec" /> <!-- Twink Puma -->
+		<npc id="20403" count="8" respawnTime="3sec" /> <!-- Hunter Tarantula -->
+		<npc id="20508" count="10" respawnTime="3sec" /> <!-- Plunder Tarantula -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -695,8 +605,8 @@
 				<node x="135664" y="-208092" />
 			</territory>
 		</territories>
-		<npc id="20502" count="1" respawnTime="20sec" /> <!-- Twink Puma -->
-		<npc id="20508" count="2" respawnTime="20sec" /> <!-- Plunder Tarantula -->
+		<npc id="20502" count="2" respawnTime="3sec" /> <!-- Twink Puma -->
+		<npc id="20508" count="8" respawnTime="3sec" /> <!-- Plunder Tarantula -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -710,8 +620,8 @@
 				<node x="137096" y="-213704" />
 			</territory>
 		</territories>
-		<npc id="20403" count="1" respawnTime="20sec" /> <!-- Hunter Tarantula -->
-		<npc id="20508" count="2" respawnTime="20sec" /> <!-- Plunder Tarantula -->
+		<npc id="20403" count="3" respawnTime="3sec" /> <!-- Hunter Tarantula -->
+		<npc id="20508" count="8" respawnTime="3sec" /> <!-- Plunder Tarantula -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -723,9 +633,9 @@
 				<node x="138536" y="-212040" />
 			</territory>
 		</territories>
-		<npc id="20502" count="2" respawnTime="20sec" /> <!-- Twink Puma -->
-		<npc id="20403" count="2" respawnTime="20sec" /> <!-- Hunter Tarantula -->
-		<npc id="20508" count="3" respawnTime="20sec" /> <!-- Plunder Tarantula -->
+		<npc id="20502" count="6" respawnTime="3sec" /> <!-- Twink Puma -->
+		<npc id="20403" count="8" respawnTime="3sec" /> <!-- Hunter Tarantula -->
+		<npc id="20508" count="10" respawnTime="3sec" /> <!-- Plunder Tarantula -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -736,8 +646,8 @@
 				<node x="145632" y="-211596" />
 			</territory>
 		</territories>
-		<npc id="20403" count="1" respawnTime="20sec" /> <!-- Hunter Tarantula -->
-		<npc id="20508" count="2" respawnTime="20sec" /> <!-- Plunder Tarantula -->
+		<npc id="20403" count="3" respawnTime="3sec" /> <!-- Hunter Tarantula -->
+		<npc id="20508" count="8" respawnTime="3sec" /> <!-- Plunder Tarantula -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -749,9 +659,9 @@
 				<node x="147632" y="-213632" />
 			</territory>
 		</territories>
-		<npc id="20502" count="2" respawnTime="20sec" /> <!-- Twink Puma -->
-		<npc id="20403" count="3" respawnTime="20sec" /> <!-- Hunter Tarantula -->
-		<npc id="20508" count="2" respawnTime="20sec" /> <!-- Plunder Tarantula -->
+		<npc id="20502" count="6" respawnTime="3sec" /> <!-- Twink Puma -->
+		<npc id="20403" count="10" respawnTime="3sec" /> <!-- Hunter Tarantula -->
+		<npc id="20508" count="8" respawnTime="3sec" /> <!-- Plunder Tarantula -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -763,9 +673,9 @@
 				<node x="147836" y="-215316" />
 			</territory>
 		</territories>
-		<npc id="20502" count="4" respawnTime="20sec" /> <!-- Twink Puma -->
-		<npc id="20403" count="3" respawnTime="20sec" /> <!-- Hunter Tarantula -->
-		<npc id="20508" count="3" respawnTime="20sec" /> <!-- Plunder Tarantula -->
+		<npc id="20502" count="12" respawnTime="3sec" /> <!-- Twink Puma -->
+		<npc id="20403" count="10" respawnTime="3sec" /> <!-- Hunter Tarantula -->
+		<npc id="20508" count="10" respawnTime="3sec" /> <!-- Plunder Tarantula -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -777,9 +687,9 @@
 				<node x="147372" y="-208720" />
 			</territory>
 		</territories>
-		<npc id="20502" count="2" respawnTime="20sec" /> <!-- Twink Puma -->
-		<npc id="20403" count="3" respawnTime="20sec" /> <!-- Hunter Tarantula -->
-		<npc id="20508" count="2" respawnTime="20sec" /> <!-- Plunder Tarantula -->
+		<npc id="20502" count="6" respawnTime="3sec" /> <!-- Twink Puma -->
+		<npc id="20403" count="10" respawnTime="3sec" /> <!-- Hunter Tarantula -->
+		<npc id="20508" count="8" respawnTime="3sec" /> <!-- Plunder Tarantula -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -791,9 +701,9 @@
 				<node x="151276" y="-211508" />
 			</territory>
 		</territories>
-		<npc id="20502" count="2" respawnTime="20sec" /> <!-- Twink Puma -->
-		<npc id="20403" count="2" respawnTime="20sec" /> <!-- Hunter Tarantula -->
-		<npc id="20508" count="3" respawnTime="20sec" /> <!-- Plunder Tarantula -->
+		<npc id="20502" count="6" respawnTime="3sec" /> <!-- Twink Puma -->
+		<npc id="20403" count="8" respawnTime="3sec" /> <!-- Hunter Tarantula -->
+		<npc id="20508" count="10" respawnTime="3sec" /> <!-- Plunder Tarantula -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -805,9 +715,9 @@
 				<node x="131168" y="-193976" />
 			</territory>
 		</territories>
-		<npc id="20521" count="3" respawnTime="20sec" /> <!-- Whinstone Golem -->
-		<npc id="20323" count="2" respawnTime="20sec" /> <!-- Goblin Brigand Leader -->
-		<npc id="20526" count="2" respawnTime="20sec" /> <!-- Obsidian Golem -->
+		<npc id="20521" count="8" respawnTime="3sec" /> <!-- Whinstone Golem -->
+		<npc id="20323" count="6" respawnTime="3sec" /> <!-- Goblin Brigand Leader -->
+		<npc id="20526" count="6" respawnTime="3sec" /> <!-- Obsidian Golem -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -818,9 +728,9 @@
 				<node x="138340" y="-192320" />
 			</territory>
 		</territories>
-		<npc id="20521" count="2" respawnTime="20sec" /> <!-- Whinstone Golem -->
-		<npc id="20323" count="3" respawnTime="20sec" /> <!-- Goblin Brigand Leader -->
-		<npc id="20526" count="3" respawnTime="20sec" /> <!-- Obsidian Golem -->
+		<npc id="20521" count="6" respawnTime="3sec" /> <!-- Whinstone Golem -->
+		<npc id="20323" count="8" respawnTime="3sec" /> <!-- Goblin Brigand Leader -->
+		<npc id="20526" count="8" respawnTime="3sec" /> <!-- Obsidian Golem -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -833,9 +743,9 @@
 				<node x="133588" y="-191932" />
 			</territory>
 		</territories>
-		<npc id="20521" count="3" respawnTime="20sec" /> <!-- Whinstone Golem -->
-		<npc id="20323" count="3" respawnTime="20sec" /> <!-- Goblin Brigand Leader -->
-		<npc id="20526" count="3" respawnTime="20sec" /> <!-- Obsidian Golem -->
+		<npc id="20521" count="8" respawnTime="3sec" /> <!-- Whinstone Golem -->
+		<npc id="20323" count="8" respawnTime="3sec" /> <!-- Goblin Brigand Leader -->
+		<npc id="20526" count="8" respawnTime="3sec" /> <!-- Obsidian Golem -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -848,9 +758,9 @@
 				<node x="138448" y="-192132" />
 			</territory>
 		</territories>
-		<npc id="20521" count="3" respawnTime="20sec" /> <!-- Whinstone Golem -->
-		<npc id="20323" count="3" respawnTime="20sec" /> <!-- Goblin Brigand Leader -->
-		<npc id="20526" count="2" respawnTime="20sec" /> <!-- Obsidian Golem -->
+		<npc id="20521" count="8" respawnTime="3sec" /> <!-- Whinstone Golem -->
+		<npc id="20323" count="8" respawnTime="3sec" /> <!-- Goblin Brigand Leader -->
+		<npc id="20526" count="6" respawnTime="3sec" /> <!-- Obsidian Golem -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -861,7 +771,7 @@
 				<node x="133840" y="-186924" />
 			</territory>
 		</territories>
-		<npc id="20521" count="2" respawnTime="20sec" /> <!-- Whinstone Golem -->
+		<npc id="20521" count="6" respawnTime="3sec" /> <!-- Whinstone Golem -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -872,8 +782,8 @@
 				<node x="135812" y="-185376" />
 			</territory>
 		</territories>
-		<npc id="20521" count="1" respawnTime="20sec" /> <!-- Whinstone Golem -->
-		<npc id="20323" count="2" respawnTime="20sec" /> <!-- Goblin Brigand Leader -->
+		<npc id="20521" count="2" respawnTime="3sec" /> <!-- Whinstone Golem -->
+		<npc id="20323" count="6" respawnTime="3sec" /> <!-- Goblin Brigand Leader -->
 	</spawn>
 	<spawn>
 		<territories>
@@ -884,591 +794,7 @@
 				<node x="134400" y="-181080" />
 			</territory>
 		</territories>
-		<npc id="20323" count="1" respawnTime="20sec" /> <!-- Goblin Brigand Leader -->
-		<npc id="20526" count="2" respawnTime="20sec" /> <!-- Obsidian Golem -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2411_22" minZ="-3804" maxZ="-3404">
-				<node x="157424" y="-211716" />
-				<node x="158340" y="-211820" />
-				<node x="159492" y="-210300" />
-				<node x="159324" y="-208908" />
-				<node x="156380" y="-209644" />
-			</territory>
-		</territories>
-		<npc id="21124" count="2" respawnTime="20sec" /> <!-- Red Eye Barbed Bat -->
-		<npc id="21125" count="2" respawnTime="20sec" /> <!-- Northern Trimden -->
-		<npc id="21126" count="2" respawnTime="20sec" /> <!-- Kerope Werewolf -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2411_23" minZ="-3812" maxZ="-3412">
-				<node x="158600" y="-215100" />
-				<node x="160316" y="-214308" />
-				<node x="161348" y="-213132" />
-				<node x="160672" y="-211972" />
-				<node x="157624" y="-211992" />
-				<node x="156788" y="-214636" />
-				<node x="157580" y="-214992" />
-			</territory>
-		</territories>
-		<npc id="21124" count="2" respawnTime="20sec" /> <!-- Red Eye Barbed Bat -->
-		<npc id="21125" count="3" respawnTime="20sec" /> <!-- Northern Trimden -->
-		<npc id="21126" count="2" respawnTime="20sec" /> <!-- Kerope Werewolf -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2411_24" minZ="-3768" maxZ="-3168">
-				<node x="155644" y="-219308" />
-				<node x="158572" y="-219180" />
-				<node x="159476" y="-216236" />
-				<node x="155356" y="-215548" />
-			</territory>
-		</territories>
-		<npc id="21124" count="3" respawnTime="20sec" /> <!-- Red Eye Barbed Bat -->
-		<npc id="21125" count="3" respawnTime="20sec" /> <!-- Northern Trimden -->
-		<npc id="21126" count="2" respawnTime="20sec" /> <!-- Kerope Werewolf -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2411_25" minZ="-3792" maxZ="-3392">
-				<node x="156588" y="-221328" />
-				<node x="159044" y="-220764" />
-				<node x="158968" y="-219320" />
-				<node x="155684" y="-219348" />
-				<node x="155912" y="-220568" />
-			</territory>
-		</territories>
-		<npc id="21124" count="2" respawnTime="20sec" /> <!-- Red Eye Barbed Bat -->
-		<npc id="21125" count="2" respawnTime="20sec" /> <!-- Northern Trimden -->
-		<npc id="21126" count="2" respawnTime="20sec" /> <!-- Kerope Werewolf -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2411_26" minZ="-3768" maxZ="-3368">
-				<node x="159152" y="-220772" />
-				<node x="160864" y="-220944" />
-				<node x="161796" y="-218864" />
-				<node x="159816" y="-217432" />
-				<node x="159100" y="-218708" />
-			</territory>
-		</territories>
-		<npc id="21124" count="2" respawnTime="20sec" /> <!-- Red Eye Barbed Bat -->
-		<npc id="21125" count="2" respawnTime="20sec" /> <!-- Northern Trimden -->
-		<npc id="21126" count="2" respawnTime="20sec" /> <!-- Kerope Werewolf -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2411_27" minZ="-3792" maxZ="-3392">
-				<node x="161488" y="-218548" />
-				<node x="163572" y="-217208" />
-				<node x="163640" y="-215356" />
-				<node x="160372" y="-216764" />
-				<node x="160008" y="-217508" />
-			</territory>
-		</territories>
-		<npc id="21124" count="2" respawnTime="20sec" /> <!-- Red Eye Barbed Bat -->
-		<npc id="21125" count="2" respawnTime="20sec" /> <!-- Northern Trimden -->
-		<npc id="21126" count="2" respawnTime="20sec" /> <!-- Kerope Werewolf -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_01" minZ="-3748" maxZ="-3348">
-				<node x="163900" y="-217172" />
-				<node x="165376" y="-215296" />
-				<node x="164324" y="-213716" />
-				<node x="163904" y="-214252" />
-			</territory>
-		</territories>
-		<npc id="21124" count="2" respawnTime="20sec" /> <!-- Red Eye Barbed Bat -->
-		<npc id="21125" count="2" respawnTime="20sec" /> <!-- Northern Trimden -->
-		<npc id="21126" count="2" respawnTime="20sec" /> <!-- Kerope Werewolf -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_02" minZ="-3792" maxZ="-3392">
-				<node x="165400" y="-215236" />
-				<node x="166308" y="-214348" />
-				<node x="166528" y="-213032" />
-				<node x="166128" y="-211504" />
-				<node x="164980" y="-211920" />
-				<node x="164656" y="-212420" />
-				<node x="164276" y="-213652" />
-			</territory>
-		</territories>
-		<npc id="21124" count="2" respawnTime="20sec" /> <!-- Red Eye Barbed Bat -->
-		<npc id="21125" count="2" respawnTime="20sec" /> <!-- Northern Trimden -->
-		<npc id="21126" count="2" respawnTime="20sec" /> <!-- Kerope Werewolf -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_03" minZ="-3768" maxZ="-3368">
-				<node x="163952" y="-212200" />
-				<node x="166004" y="-211012" />
-				<node x="165844" y="-209160" />
-				<node x="163996" y="-207908" />
-			</territory>
-		</territories>
-		<npc id="21124" count="2" respawnTime="20sec" /> <!-- Red Eye Barbed Bat -->
-		<npc id="21125" count="2" respawnTime="20sec" /> <!-- Northern Trimden -->
-		<npc id="21126" count="2" respawnTime="20sec" /> <!-- Kerope Werewolf -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_04" minZ="-3764" maxZ="-3364">
-				<node x="163968" y="-207848" />
-				<node x="165852" y="-209060" />
-				<node x="166676" y="-208108" />
-				<node x="166584" y="-206796" />
-				<node x="165896" y="-206320" />
-				<node x="163932" y="-206324" />
-			</territory>
-		</territories>
-		<npc id="21124" count="2" respawnTime="20sec" /> <!-- Red Eye Barbed Bat -->
-		<npc id="21125" count="2" respawnTime="20sec" /> <!-- Northern Trimden -->
-		<npc id="21126" count="2" respawnTime="20sec" /> <!-- Kerope Werewolf -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_05" minZ="-3792" maxZ="-3392">
-				<node x="163936" y="-205932" />
-				<node x="166184" y="-206048" />
-				<node x="168440" y="-202388" />
-				<node x="163968" y="-199828" />
-			</territory>
-		</territories>
-		<npc id="21124" count="3" respawnTime="20sec" /> <!-- Red Eye Barbed Bat -->
-		<npc id="21125" count="4" respawnTime="20sec" /> <!-- Northern Trimden -->
-		<npc id="21126" count="4" respawnTime="20sec" /> <!-- Kerope Werewolf -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_06" minZ="-3700" maxZ="-3300">
-				<node x="171932" y="-216184" />
-				<node x="174296" y="-213924" />
-				<node x="172932" y="-211876" />
-				<node x="170020" y="-212684" />
-				<node x="171180" y="-215596" />
-			</territory>
-		</territories>
-		<npc id="21124" count="3" respawnTime="20sec" /> <!-- Red Eye Barbed Bat -->
-		<npc id="21125" count="3" respawnTime="20sec" /> <!-- Northern Trimden -->
-		<npc id="21126" count="3" respawnTime="20sec" /> <!-- Kerope Werewolf -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_07" minZ="-3740" maxZ="-3340">
-				<node x="169948" y="-212624" />
-				<node x="172904" y="-211812" />
-				<node x="173240" y="-208032" />
-				<node x="172356" y="-207788" />
-				<node x="171124" y="-208276" />
-				<node x="167736" y="-211632" />
-				<node x="168640" y="-212588" />
-			</territory>
-		</territories>
-		<npc id="21124" count="3" respawnTime="20sec" /> <!-- Red Eye Barbed Bat -->
-		<npc id="21125" count="3" respawnTime="20sec" /> <!-- Northern Trimden -->
-		<npc id="21126" count="3" respawnTime="20sec" /> <!-- Kerope Werewolf -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_08" minZ="-3772" maxZ="-3372">
-				<node x="174336" y="-213784" />
-				<node x="176552" y="-212848" />
-				<node x="177148" y="-210220" />
-				<node x="173280" y="-208232" />
-				<node x="173012" y="-211896" />
-			</territory>
-		</territories>
-		<npc id="21127" count="3" respawnTime="20sec" /> <!-- Northern Goblin -->
-		<npc id="21128" count="3" respawnTime="20sec" /> <!-- Spine Golem -->
-		<npc id="21129" count="3" respawnTime="20sec" /> <!-- Kerope Werewolf Chief -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_09" minZ="-3732" maxZ="-3332">
-				<node x="177720" y="-213736" />
-				<node x="178560" y="-213784" />
-				<node x="179488" y="-212336" />
-				<node x="179592" y="-210044" />
-				<node x="177164" y="-210236" />
-				<node x="176524" y="-212852" />
-			</territory>
-		</territories>
-		<npc id="21127" count="2" respawnTime="20sec" /> <!-- Northern Goblin -->
-		<npc id="21128" count="3" respawnTime="20sec" /> <!-- Spine Golem -->
-		<npc id="21129" count="3" respawnTime="20sec" /> <!-- Kerope Werewolf Chief -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_10" minZ="-3772" maxZ="-3372">
-				<node x="179496" y="-211912" />
-				<node x="182216" y="-211220" />
-				<node x="183760" y="-209388" />
-				<node x="182124" y="-208644" />
-				<node x="179588" y="-210588" />
-			</territory>
-		</territories>
-		<npc id="21127" count="2" respawnTime="20sec" /> <!-- Northern Goblin -->
-		<npc id="21128" count="2" respawnTime="20sec" /> <!-- Spine Golem -->
-		<npc id="21129" count="3" respawnTime="20sec" /> <!-- Kerope Werewolf Chief -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_11" minZ="-3704" maxZ="-3304">
-				<node x="170916" y="-207664" />
-				<node x="172872" y="-207284" />
-				<node x="170952" y="-203776" />
-				<node x="169348" y="-206292" />
-			</territory>
-		</territories>
-		<npc id="21127" count="2" respawnTime="20sec" /> <!-- Northern Goblin -->
-		<npc id="21128" count="2" respawnTime="20sec" /> <!-- Spine Golem -->
-		<npc id="21129" count="3" respawnTime="20sec" /> <!-- Kerope Werewolf Chief -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_12" minZ="-3688" maxZ="-3188">
-				<node x="173024" y="-207088" />
-				<node x="175612" y="-206520" />
-				<node x="177556" y="-204764" />
-				<node x="172892" y="-202632" />
-				<node x="171256" y="-203912" />
-			</territory>
-		</territories>
-		<npc id="21127" count="2" respawnTime="20sec" /> <!-- Northern Goblin -->
-		<npc id="21128" count="3" respawnTime="20sec" /> <!-- Spine Golem -->
-		<npc id="21129" count="3" respawnTime="20sec" /> <!-- Kerope Werewolf Chief -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_13" minZ="-3412" maxZ="-3012">
-				<node x="178664" y="-209332" />
-				<node x="179636" y="-208728" />
-				<node x="177672" y="-205888" />
-				<node x="173444" y="-207036" />
-			</territory>
-		</territories>
-		<npc id="21127" count="2" respawnTime="20sec" /> <!-- Northern Goblin -->
-		<npc id="21128" count="3" respawnTime="20sec" /> <!-- Spine Golem -->
-		<npc id="21129" count="3" respawnTime="20sec" /> <!-- Kerope Werewolf Chief -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_14" minZ="-3744" maxZ="-2644">
-				<node x="173776" y="-203012" />
-				<node x="177584" y="-204700" />
-				<node x="178356" y="-200956" />
-				<node x="177184" y="-200400" />
-			</territory>
-		</territories>
-		<npc id="21127" count="2" respawnTime="20sec" /> <!-- Northern Goblin -->
-		<npc id="21128" count="3" respawnTime="20sec" /> <!-- Spine Golem -->
-		<npc id="21129" count="3" respawnTime="20sec" /> <!-- Kerope Werewolf Chief -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_15" minZ="-3656" maxZ="-3156">
-				<node x="170928" y="-201260" />
-				<node x="174552" y="-200376" />
-				<node x="175284" y="-199808" />
-				<node x="175452" y="-199112" />
-				<node x="174848" y="-196876" />
-				<node x="170220" y="-196876" />
-				<node x="169400" y="-199876" />
-			</territory>
-		</territories>
-		<npc id="21127" count="3" respawnTime="20sec" /> <!-- Northern Goblin -->
-		<npc id="21128" count="3" respawnTime="20sec" /> <!-- Spine Golem -->
-		<npc id="21129" count="4" respawnTime="20sec" /> <!-- Kerope Werewolf Chief -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_16" minZ="-3680" maxZ="-3280">
-				<node x="166916" y="-198228" />
-				<node x="169364" y="-199852" />
-				<node x="170208" y="-196856" />
-				<node x="166948" y="-196844" />
-			</territory>
-		</territories>
-		<npc id="21127" count="2" respawnTime="20sec" /> <!-- Northern Goblin -->
-		<npc id="21128" count="3" respawnTime="20sec" /> <!-- Spine Golem -->
-		<npc id="21129" count="2" respawnTime="20sec" /> <!-- Kerope Werewolf Chief -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_17" minZ="-3760" maxZ="-3360">
-				<node x="185644" y="-211904" />
-				<node x="186892" y="-211220" />
-				<node x="185872" y="-209184" />
-				<node x="183796" y="-208756" />
-				<node x="184988" y="-211404" />
-			</territory>
-		</territories>
-		<npc id="21127" count="2" respawnTime="20sec" /> <!-- Northern Goblin -->
-		<npc id="21128" count="3" respawnTime="20sec" /> <!-- Spine Golem -->
-		<npc id="21129" count="2" respawnTime="20sec" /> <!-- Kerope Werewolf Chief -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_18" minZ="-3792" maxZ="-3392">
-				<node x="187420" y="-215944" />
-				<node x="189012" y="-214584" />
-				<node x="188324" y="-211964" />
-				<node x="186960" y="-211276" />
-				<node x="185692" y="-211920" />
-			</territory>
-		</territories>
-		<npc id="21130" count="3" respawnTime="20sec" /> <!-- Northern Goblin Leader -->
-		<npc id="21131" count="2" respawnTime="20sec" /> <!-- Enchanted Spine Golem -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_19" minZ="-3732" maxZ="-3432">
-				<node x="188448" y="-219776" />
-				<node x="190264" y="-219336" />
-				<node x="189820" y="-216904" />
-				<node x="188728" y="-214852" />
-				<node x="187784" y="-215832" />
-			</territory>
-		</territories>
-		<npc id="21130" count="3" respawnTime="20sec" /> <!-- Northern Goblin Leader -->
-		<npc id="21131" count="3" respawnTime="20sec" /> <!-- Enchanted Spine Golem -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_20" minZ="-3580" maxZ="-2780">
-				<node x="181492" y="-207800" />
-				<node x="185384" y="-208604" />
-				<node x="186364" y="-202680" />
-				<node x="183220" y="-203652" />
-				<node x="181616" y="-205552" />
-			</territory>
-		</territories>
-		<npc id="21127" count="5" respawnTime="20sec" /> <!-- Northern Goblin -->
-		<npc id="21128" count="4" respawnTime="20sec" /> <!-- Spine Golem -->
-		<npc id="21129" count="5" respawnTime="20sec" /> <!-- Kerope Werewolf Chief -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_21" minZ="-3648" maxZ="-3148">
-				<node x="185476" y="-208128" />
-				<node x="187264" y="-210456" />
-				<node x="188856" y="-211344" />
-				<node x="189064" y="-207868" />
-				<node x="185780" y="-206416" />
-			</territory>
-		</territories>
-		<npc id="21127" count="2" respawnTime="20sec" /> <!-- Northern Goblin -->
-		<npc id="21128" count="3" respawnTime="20sec" /> <!-- Spine Golem -->
-		<npc id="21129" count="2" respawnTime="20sec" /> <!-- Kerope Werewolf Chief -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_22" minZ="-3216" maxZ="-2216">
-				<node x="186108" y="-205020" />
-				<node x="187204" y="-205144" />
-				<node x="189028" y="-203344" />
-				<node x="186332" y="-202924" />
-			</territory>
-		</territories>
-		<npc id="21130" count="2" respawnTime="20sec" /> <!-- Northern Goblin Leader -->
-		<npc id="21131" count="2" respawnTime="20sec" /> <!-- Enchanted Spine Golem -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_23" minZ="-3424" maxZ="-2424">
-				<node x="182972" y="-203656" />
-				<node x="186212" y="-202620" />
-				<node x="187352" y="-199336" />
-				<node x="183568" y="-199568" />
-				<node x="182632" y="-201308" />
-			</territory>
-		</territories>
-		<npc id="21130" count="4" respawnTime="20sec" /> <!-- Northern Goblin Leader -->
-		<npc id="21131" count="4" respawnTime="20sec" /> <!-- Enchanted Spine Golem -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2511_24" minZ="-3184" maxZ="-1784">
-				<node x="183536" y="-199532" />
-				<node x="187368" y="-199252" />
-				<node x="188244" y="-196932" />
-				<node x="182576" y="-196992" />
-			</territory>
-		</territories>
-		<npc id="21130" count="3" respawnTime="20sec" /> <!-- Northern Goblin Leader -->
-		<npc id="21131" count="4" respawnTime="20sec" /> <!-- Enchanted Spine Golem -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2512_02" minZ="-3620" maxZ="-3020">
-				<node x="166932" y="-194436" />
-				<node x="167348" y="-194704" />
-				<node x="168228" y="-193948" />
-				<node x="168584" y="-193404" />
-				<node x="168496" y="-193008" />
-				<node x="167680" y="-192056" />
-			</territory>
-		</territories>
-		<npc id="21130" count="2" respawnTime="20sec" /> <!-- Northern Goblin Leader -->
-		<npc id="21131" count="2" respawnTime="20sec" /> <!-- Enchanted Spine Golem -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2512_01" minZ="-3692" maxZ="-3292">
-				<node x="165804" y="-196544" />
-				<node x="166632" y="-196536" />
-				<node x="166692" y="-195588" />
-				<node x="166360" y="-195312" />
-				<node x="165768" y="-196136" />
-			</territory>
-		</territories>
-		<npc id="21130" count="2" respawnTime="20sec" /> <!-- Northern Goblin Leader -->
-		<npc id="21131" count="2" respawnTime="20sec" /> <!-- Enchanted Spine Golem -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2512_05" minZ="-3348" maxZ="-2448">
-				<node x="168860" y="-193076" />
-				<node x="169792" y="-192172" />
-				<node x="169384" y="-190728" />
-				<node x="168584" y="-190116" />
-				<node x="168128" y="-190408" />
-				<node x="168056" y="-191980" />
-			</territory>
-		</territories>
-		<npc id="21130" count="3" respawnTime="20sec" /> <!-- Northern Goblin Leader -->
-		<npc id="21131" count="3" respawnTime="20sec" /> <!-- Enchanted Spine Golem -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2512_04" minZ="-3568" maxZ="-2568">
-				<node x="168504" y="-194408" />
-				<node x="171164" y="-194816" />
-				<node x="170408" y="-192364" />
-				<node x="169772" y="-192160" />
-				<node x="168876" y="-192976" />
-			</territory>
-		</territories>
-		<npc id="21130" count="2" respawnTime="20sec" /> <!-- Northern Goblin Leader -->
-		<npc id="21131" count="2" respawnTime="20sec" /> <!-- Enchanted Spine Golem -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2512_03" minZ="-3664" maxZ="-3064">
-				<node x="167084" y="-196516" />
-				<node x="171820" y="-196532" />
-				<node x="171524" y="-195100" />
-				<node x="171036" y="-194788" />
-				<node x="168444" y="-194336" />
-				<node x="167044" y="-195944" />
-			</territory>
-		</territories>
-		<npc id="21130" count="2" respawnTime="20sec" /> <!-- Northern Goblin Leader -->
-		<npc id="21131" count="2" respawnTime="20sec" /> <!-- Enchanted Spine Golem -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2512_06" minZ="-3664" maxZ="-3264">
-				<node x="171932" y="-196500" />
-				<node x="175624" y="-196528" />
-				<node x="174724" y="-195472" />
-				<node x="171600" y="-195012" />
-			</territory>
-		</territories>
-		<npc id="21130" count="2" respawnTime="20sec" /> <!-- Northern Goblin Leader -->
-		<npc id="21131" count="2" respawnTime="20sec" /> <!-- Enchanted Spine Golem -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2512_07" minZ="-3604" maxZ="-3204">
-				<node x="172288" y="-194996" />
-				<node x="174740" y="-195384" />
-				<node x="175164" y="-194812" />
-				<node x="175128" y="-193952" />
-				<node x="173128" y="-192828" />
-			</territory>
-		</territories>
-		<npc id="21130" count="2" respawnTime="20sec" /> <!-- Northern Goblin Leader -->
-		<npc id="21131" count="2" respawnTime="20sec" /> <!-- Enchanted Spine Golem -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2512_08" minZ="-3380" maxZ="-2180">
-				<node x="173292" y="-192692" />
-				<node x="175140" y="-193796" />
-				<node x="176652" y="-192232" />
-				<node x="175856" y="-190740" />
-				<node x="173708" y="-189720" />
-				<node x="173144" y="-190744" />
-			</territory>
-		</territories>
-		<npc id="21130" count="3" respawnTime="20sec" /> <!-- Northern Goblin Leader -->
-		<npc id="21131" count="2" respawnTime="20sec" /> <!-- Enchanted Spine Golem -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2512_09" minZ="-2428" maxZ="-1428">
-				<node x="172748" y="-189324" />
-				<node x="173228" y="-190628" />
-				<node x="173824" y="-189624" />
-				<node x="173788" y="-189052" />
-			</territory>
-		</territories>
-		<npc id="21130" count="2" respawnTime="20sec" /> <!-- Northern Goblin Leader -->
-		<npc id="21131" count="2" respawnTime="20sec" /> <!-- Enchanted Spine Golem -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2512_10" minZ="-1664" maxZ="536">
-				<node x="172724" y="-188100" />
-				<node x="174056" y="-188604" />
-				<node x="174016" y="-185776" />
-				<node x="172856" y="-185828" />
-			</territory>
-		</territories>
-		<npc id="21130" count="2" respawnTime="20sec" /> <!-- Northern Goblin Leader -->
-		<npc id="21131" count="2" respawnTime="20sec" /> <!-- Enchanted Spine Golem -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2512_11" minZ="-2608" maxZ="-1608">
-				<node x="173972" y="-189816" />
-				<node x="175804" y="-190716" />
-				<node x="176468" y="-188704" />
-				<node x="174584" y="-188664" />
-			</territory>
-		</territories>
-		<npc id="21130" count="2" respawnTime="20sec" /> <!-- Northern Goblin Leader -->
-		<npc id="21131" count="2" respawnTime="20sec" /> <!-- Enchanted Spine Golem -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2512_12" minZ="-2004" maxZ="-1354">
-				<node x="174632" y="-188644" />
-				<node x="176428" y="-188696" />
-				<node x="176456" y="-187752" />
-				<node x="174708" y="-187424" />
-			</territory>
-		</territories>
-		<npc id="21130" count="2" respawnTime="20sec" /> <!-- Northern Goblin Leader -->
-		<npc id="21131" count="2" respawnTime="20sec" /> <!-- Enchanted Spine Golem -->
-	</spawn>
-	<spawn>
-		<territories>
-			<territory name="schttgart09_2512_13" minZ="-1600" maxZ="-750">
-				<node x="174572" y="-187316" />
-				<node x="176520" y="-187664" />
-				<node x="176984" y="-186756" />
-				<node x="176056" y="-185944" />
-				<node x="174744" y="-185824" />
-				<node x="174440" y="-186280" />
-			</territory>
-		</territories>
-		<npc id="21130" count="2" respawnTime="20sec" /> <!-- Northern Goblin Leader -->
-		<npc id="21131" count="2" respawnTime="20sec" /> <!-- Enchanted Spine Golem -->
+		<npc id="20323" count="2" respawnTime="3sec" /> <!-- Goblin Brigand Leader -->
+		<npc id="20526" count="6" respawnTime="3sec" /> <!-- Obsidian Golem -->
 	</spawn>
 </list>

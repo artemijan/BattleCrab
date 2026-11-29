@@ -15,13 +15,10 @@
 //! the cast/mount refusals) follows the **flag**; anything asking "may they
 //! act" follows the block.
 //!
-//! Not ported: the **chair** branch (`ChairSit` on a type-1 `StaticObject`) —
-//! `SitStand` only takes it when the player has such an object targeted and in
-//! range, and no throne/bench is interactive on this dist; and the queued
-//! sit-on-arrival `NextAction`, which needs an AI next-action slot.
+//! Not ported: the queued sit-on-arrival `NextAction`, which needs an AI
+//! next-action slot.
 
 use crate::game_loop::helpers::is_dead;
-use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
 use crate::model::Player;
@@ -62,8 +59,11 @@ pub(crate) fn is_resting(world: &World, object_id: i32) -> bool {
     is_sitting(world, object_id)
 }
 
-/// The `SitStand` player action (id 0) — Java's `useSit`, minus the chair
-/// branch: toggle between seated and standing.
+/// `StaticObject.INTERACTION_DISTANCE`.
+const CHAIR_DISTANCE: f64 = 150.0;
+
+/// The `SitStand` player action (id 0) — Java's `useSit`: sit on a targeted
+/// chair, or toggle between seated and standing.
 pub(crate) fn handle_sit_stand(world: &mut World, object_id: i32) {
     // `if (player.getMountType() != MountType.NONE) return false;` — a rider
     // cannot sit, and the toggle does nothing at all rather than dismounting.
@@ -72,6 +72,22 @@ pub(crate) fn handle_sit_stand(world: &mut World, object_id: i32) {
         .get_component::<Player>(&object_id)
         .is_some_and(Player::is_mounted)
     {
+        return;
+    }
+    // A standing player whose target is a type-1 static object (a throne or
+    // chair) within 150 sits on it: `ChairSit` to the player, `sitDown`, then
+    // `broadcastPacket(ChairSit)`. Kept from Java: a player's broadcast
+    // includes the player, who so hears it twice.
+    if !is_sitting(world, object_id)
+        && let Some(target) = crate::game_loop::combat::target::current(world, object_id)
+        && let Some(chair) = crate::game_loop::combat::object_click::static_template(world, target)
+        && chair.kind == 1
+        && crate::geo::distance::within_2d(world, object_id, target, CHAIR_DISTANCE)
+    {
+        let pkt = server_packets::chair_sit(object_id, chair.id);
+        crate::game_loop::helpers::send_to_player(world, object_id, pkt.clone());
+        sit_down(world, object_id);
+        broadcast::broadcast_including_self(world, object_id, &pkt);
         return;
     }
     // `if (player.isFakeDeath()) stopEffects(FAKE_DEATH)` — the toggle is how
@@ -97,13 +113,10 @@ pub(crate) fn sit_down(world: &mut World, object_id: i32) {
         .objects
         .has_component::<crate::model::components::combat::Casting>(&object_id)
     {
-        send_sm_to_player(
+        crate::game_loop::helpers::send_message_to_player(
             world,
             object_id,
-            server_packets::sm_ids::S1_TEXT,
-            &[server_packets::SmParam::Text(
-                "Cannot sit while casting.".into(),
-            )],
+            "Cannot sit while casting.",
         );
         return;
     }
@@ -124,9 +137,7 @@ pub(crate) fn sit_down(world: &mut World, object_id: i32) {
         || mid_swing
         || crate::game_loop::abnormal::is_blocked_from_actions(world, object_id)
         || crate::game_loop::abnormal::is_control_blocked(world, object_id)
-        || world
-            .objects
-            .has_component::<crate::model::components::player::FishingSession>(&object_id)
+        || crate::game_loop::activities::fishing::is_fishing(world, object_id)
     {
         return;
     }

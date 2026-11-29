@@ -1,5 +1,6 @@
 //! Port of `data/xml/ExperienceData` — cumulative XP required per level from
-//! `data/stats/experience.xml`, and the level cap that comes out of it.
+//! `data/stats/players/experience.xml`, each level's training-camp rate, and
+//! the level cap that comes out of it.
 //!
 //! # The cap is two numbers multiplied by an off-by-one
 //!
@@ -12,43 +13,44 @@
 //! `MAX_LEVEL` names it. Java's own boot log says as much — it prints
 //! `MAX_LEVEL - 1` as "Max Player Level".
 //!
-//! On this dist that is `min(85 + 1, 80 + 1) = 81`, so the highest level a
-//! character reaches is **80** — the Interlude cap. [`ExperienceData::max_level`]
+//! On this dist that is `min(99 + 1, 99 + 1) = 100`, so the highest level a
+//! character reaches is **99** — the Essence cap. [`ExperienceData::max_level`]
 //! is Java's `MAX_LEVEL`, so every consumer spells the cap `max_level - 1`
 //! exactly as the Java expressions do.
 //!
-//! Two consequences carried over with it: rows above `PLAYER_MAXIMUM_LEVEL` are
-//! **not loaded** (Java `break`s out of the row loop), and `getExpForLevel` of
-//! anything past the cap answers with the last row that was.
+//! Two consequences carried over with it: rows above `PLAYER_MAXIMUM_LEVEL` or
+//! above `MAX_LEVEL` are **not loaded** (the file's level-100 row is the one
+//! above the cap, so it is read), and `getExpForLevel` of anything past the cap
+//! answers with the last row that was.
 //!
-//! # `maxPetLevel` is parsed by Java and consumed by almost nothing
+//! # `maxPetLevel`
 //!
-//! `MAX_PET_LEVEL = min(maxPetLevel + 1, MAX_LEVEL + 1)` — 82 here, a ceiling
-//! no pet on this chronicle can approach, since the highest row in any
-//! `PetData` species table is far below it. Its only readers are
-//! `Summon.getExpForThisLevel`/`getExpForNextLevel`, and the port's pet exp
-//! bar reads the species table instead (`servitor::exp::max_pet_level`), which
-//! is the binding constraint on both sides. Named here rather than given a
-//! field, because a field would imply something consults it.
+//! `MAX_PET_LEVEL = min(maxPetLevel + 1, MAX_LEVEL + 1)` — 100 here, so a pet
+//! stops at level 99 (`PetStat.getMaxLevel`, read by the pet exp gain).
 
 use quick_xml::Reader;
 use quick_xml::events::Event;
 use tracing::info;
 
-pub const EXPERIENCE_FILE: &str = "data/stats/experience.xml";
+pub const EXPERIENCE_FILE: &str = "data/stats/players/experience.xml";
 
 /// This dist's `MaximumPlayerLevel + 1` — the value [`ExperienceData::load_from`]
 /// assumes, so the cached test snapshot is the shipped configuration. The
 /// server passes the real one through `DataOptions`.
-pub const DIST_PLAYER_MAXIMUM_LEVEL: i32 = 81;
+pub const DIST_PLAYER_MAXIMUM_LEVEL: i32 = 100;
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct ExperienceData {
     /// `exp_for_level[level]` = cumulative XP to reach `level` (Java `tolevel`).
     exp_for_level: Vec<i64>,
+    /// `training_rate[level]`: the share of the level's exp an hour of
+    /// training camp is worth (Java `trainingRate`).
+    training_rate: Vec<f64>,
     /// Java `MAX_LEVEL`: one **above** the highest attainable level. See the
     /// module header — `max_level - 1` is the cap a player can reach.
     pub max_level: u8,
+    /// Java `_maxPetLevel`: likewise one above the highest level a pet reaches.
+    pub max_pet_level: u8,
 }
 
 impl ExperienceData {
@@ -62,7 +64,7 @@ impl ExperienceData {
     }
 
     /// `player_maximum_level` is Java's `Config.PLAYER_MAXIMUM_LEVEL` — the
-    /// `Character.ini` value **already incremented**, as
+    /// `Player.ini` value **already incremented**, as
     /// [`crate::config::CharacterConfig::maximum_player_level`] stores it.
     pub fn load_from_with(file_path: &str, player_maximum_level: i32) -> Self {
         let full_path = format!("{file_path}{EXPERIENCE_FILE}");
@@ -72,35 +74,46 @@ impl ExperienceData {
         });
         let mut reader = Reader::from_str(&content);
         let mut table_max_level = 0i32;
-        let mut entries: Vec<(u8, i64)> = Vec::new();
+        let mut table_max_pet_level = 0i32;
+        let mut max_level = 0i32;
+        let mut max_pet_level = 0i32;
+        let mut entries: Vec<(u8, i64, f64)> = Vec::new();
 
         loop {
             match reader.read_event() {
                 Ok(Event::Empty(e)) | Ok(Event::Start(e)) => match e.name().as_ref() {
                     "table" => {
                         for a in e.attributes().flatten() {
-                            if a.key.as_ref() == "maxLevel" {
-                                table_max_level = a.value.parse().unwrap_or(0);
+                            match a.key.as_ref() {
+                                "maxLevel" => table_max_level = a.value.parse().unwrap_or(0),
+                                "maxPetLevel" => table_max_pet_level = a.value.parse().unwrap_or(0),
+                                _ => {}
                             }
                         }
+                        // `MAX_LEVEL = maxLevel + 1`, clamped to
+                        // `PLAYER_MAXIMUM_LEVEL` — before the rows, which it bounds.
+                        max_level = (table_max_level + 1).min(player_maximum_level);
+                        // "Pet level should not exceed owner level."
+                        max_pet_level = (table_max_pet_level + 1).min(max_level + 1);
                     }
                     "experience" => {
                         let mut level = 0i32;
                         let mut tolevel = 0i64;
+                        let mut training_rate = 0.0;
                         for a in e.attributes().flatten() {
                             match a.key.as_ref() {
                                 "level" => level = a.value.parse().unwrap_or(0),
                                 "tolevel" => tolevel = a.value.parse().unwrap_or(0),
+                                "trainingRate" => training_rate = a.value.parse().unwrap_or(0.0),
                                 _ => {}
                             }
                         }
-                        // Java `break`s here rather than skipping, so a row
-                        // above the cap ends the load: the rows are ordered,
-                        // which makes the two the same thing.
-                        if level > player_maximum_level {
+                        // Java `return`s from the row lambda: a row above
+                        // either bound is skipped.
+                        if level > player_maximum_level || level > max_level {
                             continue;
                         }
-                        entries.push((level as u8, tolevel));
+                        entries.push((level as u8, tolevel, training_rate));
                     }
                     _ => {}
                 },
@@ -110,18 +123,23 @@ impl ExperienceData {
             }
         }
 
-        // `MAX_LEVEL = maxLevel + 1`, clamped to `Config.PLAYER_MAXIMUM_LEVEL`.
-        let max_level = (table_max_level + 1).min(player_maximum_level).max(0) as u8;
-        let top = entries.iter().map(|(l, _)| *l).max().unwrap_or(0) as usize;
+        let max_level = max_level.max(0) as u8;
+        let max_pet_level = max_pet_level.max(0) as u8;
+        let top = entries.iter().map(|(l, ..)| *l).max().unwrap_or(0) as usize;
         let mut exp_for_level = vec![0i64; top + 1];
-        for (level, tolevel) in entries {
+        let mut training_rate = vec![0.0; top + 1];
+        for (level, tolevel, rate) in entries {
             exp_for_level[level as usize] = tolevel;
+            training_rate[level as usize] = rate;
         }
         info!("ExperienceData: Loaded {} levels.", top);
         info!("ExperienceData: Max Player Level is {}.", max_level - 1);
+        info!("ExperienceData: Max Pet Level is {}.", max_pet_level - 1);
         Self {
             exp_for_level,
+            training_rate,
             max_level,
+            max_pet_level,
         }
     }
 
@@ -129,16 +147,21 @@ impl ExperienceData {
     pub fn empty() -> Self {
         Self {
             exp_for_level: vec![0, 0],
+            training_rate: vec![0.0, 0.0],
             max_level: 0,
+            max_pet_level: 0,
         }
     }
 
     /// Synthetic cumulative table for unit tests: `table[level] = tolevel`.
+    /// Pets get Java's ceiling, one above `max_level`.
     #[doc(hidden)]
     pub fn from_table(exp_for_level: Vec<i64>, max_level: u8) -> Self {
         Self {
+            training_rate: vec![0.0; exp_for_level.len()],
             exp_for_level,
             max_level,
+            max_pet_level: max_level.saturating_add(1),
         }
     }
 
@@ -149,6 +172,12 @@ impl ExperienceData {
         let idx = level.clamp(1, self.exp_for_level.len() as i32 - 1) as usize;
         self.exp_for_level[idx]
     }
+
+    /// `getTrainingRate(level)`, clamped like [`Self::exp_for_level`].
+    pub fn training_rate(&self, level: i32) -> f64 {
+        let idx = level.clamp(1, self.training_rate.len() as i32 - 1) as usize;
+        self.training_rate[idx]
+    }
 }
 
 #[cfg(test)]
@@ -157,34 +186,45 @@ mod tests {
 
     const DIST: &str = crate::data::DIST_GAME;
 
-    /// The dist's own numbers: `experience.xml` declares `maxLevel="85"` and
-    /// carries rows up to 86, `Character.ini` says `MaximumPlayerLevel = 80`.
-    /// Java's arithmetic — `(85 + 1)` clamped to `(80 + 1)` — makes the cap 81,
-    /// which is level **80** to a player.
+    /// The dist's own numbers: `experience.xml` declares `maxLevel="99"` and
+    /// carries rows up to 100, `Player.ini` says `MaximumPlayerLevel = 99`.
+    /// Java's arithmetic — `(99 + 1)` clamped to `(99 + 1)` — makes the cap
+    /// 100, which is level **99** to a player.
     #[test]
     fn the_dist_table_is_clamped_to_the_configured_maximum() {
         let data = ExperienceData::load_from(DIST);
-        assert_eq!(data.max_level, 81, "MAX_LEVEL = min(85 + 1, 80 + 1)");
+        assert_eq!(data.max_level, 100, "MAX_LEVEL = min(99 + 1, 99 + 1)");
+        assert_eq!(data.max_pet_level, 100, "min(99 + 1, 100 + 1)");
 
-        // The rows above the cap were never loaded, so asking for one answers
-        // with the last row that was — Java's `getExpForLevel` guard.
-        let at_cap = data.exp_for_level(81);
-        assert!(at_cap > 0, "level 81's row is the cap's own threshold");
-        assert_eq!(data.exp_for_level(86), at_cap, "row 86 was not loaded");
+        // Row 100 is the cap's own threshold, verbatim from the file.
+        let at_cap = data.exp_for_level(100);
+        assert_eq!(at_cap, 52_397_795_548_835_600);
+        assert_eq!(data.exp_for_level(99), 13_086_085_005_152_600);
+        assert_eq!(data.exp_for_level(20), 8_359);
         assert_eq!(data.exp_for_level(999), at_cap);
     }
 
-    /// The config is a *ceiling*, not the answer: with room to spare, the
-    /// table's own `maxLevel + 1` wins. This is what the `+ 1` on each side is
-    /// for — the cap names the row **above** the highest attainable level.
+    /// The table's own `maxLevel + 1` is a ceiling too: with the config set
+    /// higher, rows above 100 would still be dropped (there are none), and the
+    /// cap stays 100.
     #[test]
     fn the_table_keeps_its_own_maximum_when_the_config_allows() {
         let data = ExperienceData::load_from_with(DIST, 200);
-        assert_eq!(data.max_level, 86, "85 + 1, unclamped");
+        assert_eq!(data.max_level, 100, "99 + 1, unclamped");
         assert!(
-            data.exp_for_level(86) > data.exp_for_level(85),
+            data.exp_for_level(100) > data.exp_for_level(99),
             "and the top row is loaded"
         );
+    }
+
+    /// Each row's `trainingRate` loads beside its exp, and a level past the
+    /// table answers with the top row's, as `getTrainingRate` does.
+    #[test]
+    fn training_rates_load_per_level() {
+        let data = ExperienceData::load_from(DIST);
+        assert_eq!(data.training_rate(1), 0.0);
+        assert_eq!(data.training_rate(99), 0.001);
+        assert_eq!(data.training_rate(999), data.training_rate(100));
     }
 
     /// A lower `MaximumPlayerLevel` moves both halves: the cap and how much of
@@ -193,6 +233,10 @@ mod tests {
     fn a_lower_maximum_player_level_truncates_the_table() {
         let data = ExperienceData::load_from_with(DIST, 41);
         assert_eq!(data.max_level, 41, "a level-40 server");
+        assert_eq!(
+            data.max_pet_level, 42,
+            "pets may stand one above the owner's cap"
+        );
         let at_cap = data.exp_for_level(41);
         assert_eq!(data.exp_for_level(42), at_cap, "nothing above 41 loaded");
         assert!(at_cap > data.exp_for_level(40));

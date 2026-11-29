@@ -12,6 +12,7 @@ const CASTLE: i32 = 5;
 
 fn cuboid() -> Territory {
     Territory {
+        name: None,
         form: crate::data::spawn_data::ZoneForm::Cuboid {
             x1: -500,
             x2: 500,
@@ -37,18 +38,27 @@ fn damage_params(castle_id: i32) -> DamageZoneParams {
 }
 
 fn insert_damage_zone(world: &mut World, p: DamageZoneParams) {
+    let enabled = p.enabled;
     world.data.zone_data.insert(Zone {
         id: 0,
         name: "test_damage".into(),
         kind: ZoneKind::Damage,
         territory: cuboid(),
         castle_id: p.castle_id,
+        fort_id: 0,
         clan_hall_id: 0,
         effect: None,
         damage: Some(p),
         swamp: None,
         condition: None,
         mother_tree: None,
+        sayune_map_id: -1,
+        // The loader sets the switch from the same `default_enabled`.
+        gate: crate::data::zone_data::ZoneGate {
+            default_enabled: enabled,
+            ..Default::default()
+        },
+        teleport: None,
     });
     refresh_zone_masks(world);
 }
@@ -60,12 +70,16 @@ fn insert_swamp_zone(world: &mut World, p: SwampZoneParams) {
         kind: ZoneKind::Swamp,
         territory: cuboid(),
         castle_id: p.castle_id,
+        fort_id: 0,
         clan_hall_id: 0,
         effect: None,
         damage: None,
         swamp: Some(p),
         condition: None,
         mother_tree: None,
+        sayune_map_id: -1,
+        gate: crate::data::zone_data::ZoneGate::default(),
+        teleport: None,
     });
 }
 
@@ -186,6 +200,11 @@ fn a_defender_is_spared_by_its_own_castles_trap() {
     world.clans.insert(
         clan_id,
         Clan {
+            sub_pledge_skills: Default::default(),
+            mercenaries: Default::default(),
+            exp: 0,
+            rank: 0,
+            vars: Default::default(),
             id: clan_id,
             name: "Defenders".into(),
             leader_id: PLAYER,

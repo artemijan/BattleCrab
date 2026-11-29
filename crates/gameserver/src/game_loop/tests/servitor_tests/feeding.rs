@@ -148,7 +148,7 @@ fn feeding_is_capped_at_max_meal() {
 #[test]
 fn food_transfers_to_the_pet_and_back() {
     let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let collar = give_collar(&mut world);
     register_food(&mut world, 100);
     park_collar(&mut world, collar);
@@ -197,7 +197,17 @@ fn food_transfers_to_the_pet_and_back() {
     let mut body = Vec::new();
     body.extend_from_slice(&pet_food_oid.to_le_bytes());
     body.extend_from_slice(&3i64.to_le_bytes());
+    drain(&mut rx);
     crate::game_loop::servitor::handle_get_item_from_pet(&mut world, CID, &body);
+    // The owner already holds a stack: `Pet.transferItem` sends the pet's
+    // side through `sendInventoryUpdate` first, then the owner's modified
+    // line; `GetItemFromPet` closes with the pet's item list.
+    let ops: Vec<u8> = drain(&mut rx)
+        .iter()
+        .map(|p| p[0])
+        .filter(|op| [0x21, 0xB2, 0xB3, 0xB4].contains(op))
+        .collect();
+    assert_eq!(ops, vec![0xB4, 0xB3, 0xB2, 0x21, 0xB3]);
     assert_eq!(
         world
             .objects
@@ -218,12 +228,55 @@ fn food_transfers_to_the_pet_and_back() {
     );
 }
 
+/// `RequestGiveItemToPet` refuses a dead pet with 590 and leaves the food
+/// with the owner.
+#[test]
+fn nothing_goes_to_a_dead_pet() {
+    let (mut world, _db, _l) = servitor_world();
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let collar = give_collar(&mut world);
+    register_food(&mut world, 100);
+    park_collar(&mut world, collar);
+    let pet_oid = summon_pet(&mut world, OWNER).unwrap();
+    world
+        .objects
+        .get_component_mut::<Vitals>(&pet_oid)
+        .unwrap()
+        .dead = true;
+    let food_oid = {
+        let World { data, objects, .. } = &mut world;
+        objects
+            .get_component_mut::<Inventory>(&OWNER)
+            .unwrap()
+            .add_item(&data.item_data, 7_300_001, WOLF_FOOD, 5)
+    };
+    drain(&mut rx);
+
+    let mut body = Vec::new();
+    body.extend_from_slice(&food_oid.to_le_bytes());
+    body.extend_from_slice(&3i64.to_le_bytes());
+    crate::game_loop::servitor::handle_give_item_to_pet(&mut world, CID, &body);
+
+    assert!(has_sm(
+        &drain(&mut rx),
+        crate::network::server_packets::sm_ids::YOU_CANNOT_TRANSFER_AN_ITEM_TO_A_DEAD_GUARDIAN
+    ));
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Inventory>(&OWNER)
+            .unwrap()
+            .count_of(WOLF_FOOD),
+        5
+    );
+}
+
 /// Manual feeding through the pet window, and the refusal for anything the
 /// species does not eat.
 #[test]
 fn the_owner_can_feed_the_pet_by_hand() {
     let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let collar = give_collar(&mut world);
     register_food(&mut world, 100);
     park_collar(&mut world, collar);
@@ -243,9 +296,14 @@ fn the_owner_can_feed_the_pet_by_hand() {
         .items()[0]
         .object_id;
     let body = food_oid.to_le_bytes().to_vec();
+    drain(&mut rx);
     crate::game_loop::servitor::handle_pet_use_item(&mut world, CID, &body);
 
     assert_eq!(fed(&world, pet_oid), 150, "hand-fed one helping");
+    assert!(
+        drain(&mut rx).iter().any(|p| p[0] == 0xB4),
+        "Pet.destroyItem's PetInventoryUpdate"
+    );
     assert_eq!(
         world
             .objects
@@ -301,7 +359,7 @@ fn a_pet_refuses_food_it_does_not_eat() {
 
 /// The fixture above uses a hand-built skill, so it cannot catch a parse-arm
 /// mistake. This reads the **real** Wolf Food skill out of the datapack: if
-/// `<effect name="Feed"><normal>100</normal>` stops reaching `SkillEffect::Feed`,
+/// `<effect name="Feed"><normal>1000</normal>` stops reaching `SkillEffect::Feed`,
 /// every pet food in the game silently restores nothing.
 #[test]
 fn the_real_wolf_food_skill_parses_its_feed_value() {
@@ -317,7 +375,7 @@ fn the_real_wolf_food_skill_parses_its_feed_value() {
             _ => None,
         })
         .expect("Wolf Food carries a Feed effect");
-    assert_eq!(feed, 100, "the <normal> value from 2048");
+    assert_eq!(feed, 1000, "the <normal> value from 2048");
 }
 
 // ---------------------------------------------------------------------------

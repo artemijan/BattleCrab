@@ -1,33 +1,37 @@
 /*
- * This file is part of the L2J Mobius project.
+ * Copyright (c) 2013 L2jMobius
  * 
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
  * 
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
- * General Public License for more details.
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
  * 
- * You should have received a copy of the GNU General Public License
- * along with this program. If not, see <http://www.gnu.org/licenses/>.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+ * IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 package events.MerrySquashmas;
 
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 
 import org.l2jmobius.gameserver.data.xml.ItemData;
-import org.l2jmobius.gameserver.enums.ChatType;
-import org.l2jmobius.gameserver.model.WorldObject;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.instance.Monster;
-import org.l2jmobius.gameserver.model.item.type.CrystalType;
-import org.l2jmobius.gameserver.model.quest.LongTimeEvent;
-import org.l2jmobius.gameserver.model.skill.Skill;
+import org.l2jmobius.gameserver.entity.WorldObject;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.item.type.CrystalType;
+import org.l2jmobius.gameserver.mechanics.script.LongTimeEvent;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.network.enums.ChatType;
 import org.l2jmobius.gameserver.network.serverpackets.CreatureSay;
 
 /**
@@ -43,7 +47,7 @@ public class MerrySquashmas extends LongTimeEvent
 	private static final List<Integer> LARGE_SQUASH_LIST = Arrays.asList(13403, 13404, 13405, 13406);
 	private static final List<Integer> CHRONO_LIST = Arrays.asList(4202, 5133, 5817, 7058, 8350);
 	
-	//@formatter:off
+	// @formatter:off
 	private static final String[] _NOCHRONO_TEXT =
 	{
 		"You cannot kill me without Chrono",
@@ -485,7 +489,7 @@ public class MerrySquashmas extends LongTimeEvent
 		{ 13406, XP_SP_Scroll_High, 60 },
 		{ 13406, XP_SP_Scroll_Medium, 60 },
 	};
-	//@formatter:on
+	// @formatter:on
 	
 	public MerrySquashmas()
 	{
@@ -501,7 +505,7 @@ public class MerrySquashmas extends LongTimeEvent
 	}
 	
 	@Override
-	public String onSpawn(Npc npc)
+	public void onSpawn(Npc npc)
 	{
 		npc.setImmobilized(true);
 		npc.disableCoreAI(true);
@@ -509,11 +513,10 @@ public class MerrySquashmas extends LongTimeEvent
 		{
 			npc.setInvul(true);
 		}
-		return null;
 	}
 	
 	@Override
-	public String onAttack(Npc npc, Player attacker, int damage, boolean isPet)
+	public void onAttack(Npc npc, Player attacker, int damage, boolean isPet)
 	{
 		if (LARGE_SQUASH_LIST.contains(npc.getId()))
 		{
@@ -529,12 +532,10 @@ public class MerrySquashmas extends LongTimeEvent
 				npc.setInvul(true);
 			}
 		}
-		
-		return super.onAttack(npc, attacker, damage, isPet);
 	}
 	
 	@Override
-	public String onSkillSee(Npc npc, Player caster, Skill skill, WorldObject[] targets, boolean isPet)
+	public void onSkillSee(Npc npc, Player caster, Skill skill, Collection<WorldObject> targets, boolean isPet)
 	{
 		if (SQUASH_LIST.contains(npc.getId()) && (skill.getId() == SNOWY_NECTAR_SKILL))
 		{
@@ -552,17 +553,15 @@ public class MerrySquashmas extends LongTimeEvent
 				}
 			}
 		}
-		return super.onSkillSee(npc, caster, skill, targets, isPet);
 	}
 	
 	@Override
-	public String onKill(Npc npc, Player killer, boolean isPet)
+	public void onKill(Npc npc, Player killer, boolean isPet)
 	{
 		if (SQUASH_LIST.contains(npc.getId()))
 		{
 			dropItem(npc, killer);
 		}
-		return super.onKill(npc, killer, isPet);
 	}
 	
 	@Override
@@ -582,14 +581,16 @@ public class MerrySquashmas extends LongTimeEvent
 				{
 					continue;
 				}
+				
 				if (getRandom(100) < drop[2])
 				{
 					if (ItemData.getInstance().getTemplate(drop[1]).getCrystalType() != CrystalType.NONE)
 					{
-						mob.dropItem(player, drop[1], 1);
+						mob.asMonster().dropItem(player, drop[1], 1);
 						break;
 					}
-					mob.dropItem(player, drop[1], (getRandom(1, 3)));
+					
+					mob.asMonster().dropItem(player, drop[1], (getRandom(1, 3)));
 					if (getRandomBoolean())
 					{
 						break;
@@ -606,6 +607,7 @@ public class MerrySquashmas extends LongTimeEvent
 		{
 			spawnNext(low, npc);
 		}
+		
 		if (_random < 10)
 		{
 			spawnNext(medium, npc);
@@ -624,7 +626,7 @@ public class MerrySquashmas extends LongTimeEvent
 	{
 		if (getRandom(100) < 20)
 		{
-			npc.broadcastPacket(new CreatureSay(npc, ChatType.NPC_GENERAL, npc.getName(), _CHRONO_TEXT[getRandom(_CHRONO_TEXT.length)]));
+			npc.broadcastPacket(new CreatureSay(npc, ChatType.NPC_GENERAL, npc.getName(), getRandomEntry(_CHRONO_TEXT)));
 		}
 	}
 	
@@ -632,7 +634,7 @@ public class MerrySquashmas extends LongTimeEvent
 	{
 		if (getRandom(100) < 20)
 		{
-			npc.broadcastPacket(new CreatureSay(npc, ChatType.NPC_GENERAL, npc.getName(), _NOCHRONO_TEXT[getRandom(_NOCHRONO_TEXT.length)]));
+			npc.broadcastPacket(new CreatureSay(npc, ChatType.NPC_GENERAL, npc.getName(), getRandomEntry(_NOCHRONO_TEXT)));
 		}
 	}
 	
@@ -640,7 +642,7 @@ public class MerrySquashmas extends LongTimeEvent
 	{
 		if (getRandom(100) < 30)
 		{
-			npc.broadcastPacket(new CreatureSay(npc, ChatType.NPC_GENERAL, npc.getName(), _NECTAR_TEXT[getRandom(_NECTAR_TEXT.length)]));
+			npc.broadcastPacket(new CreatureSay(npc, ChatType.NPC_GENERAL, npc.getName(), getRandomEntry(_NECTAR_TEXT)));
 		}
 	}
 	

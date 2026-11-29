@@ -1,12 +1,25 @@
 //! GM command tests, split to mirror the `game_loop::admin` modules they
 //! exercise; the helpers more than one area needs live here.
 
+mod buffs;
 mod castle;
+mod char_menu;
 mod character;
 mod cursed_weapons;
+mod editchar;
 mod effects;
+mod fence;
+mod gm_util;
 mod guard;
 mod items;
+mod life;
+mod moderation;
+mod points;
+mod quest_scripts;
+mod reload;
+mod shop;
+mod show_quests;
+mod shutdown;
 mod skills;
 mod spawn;
 mod teleport;
@@ -16,7 +29,6 @@ mod world;
 use super::*;
 use crate::game_loop;
 use crate::game_loop::admin;
-use crate::game_loop::character::inventory;
 use crate::game_loop::space::position::set_position;
 
 /// The html body of the most recent `NpcHtmlMessage` in `packets`, if any.

@@ -1,20 +1,13 @@
 use crate::data::npc_data::NpcTemplate;
 use crate::data::spawn_data::{NpcSpawnDef, SpawnGroup, SpawnTemplate, Territory};
-use crate::game_loop::antharas::ANTHARAS;
 use crate::game_loop::combat::death::calculate_rewards;
 use crate::game_loop::combat::{pvp, target};
-use crate::game_loop::core_boss::CORE;
-use crate::game_loop::dr_chaos::CHAOS_GOLEM;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::items::cursed_weapon;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::{maybe_position, region_cell_of, set_position_heading};
 use crate::game_loop::space::visibility;
-use crate::game_loop::valakas::VALAKAS;
-use crate::game_loop::{
-    abnormal, antharas, boss_respawn, core_boss, dr_chaos, grand_boss, quests, sailren, servitor,
-    siege, valakas,
-};
+use crate::game_loop::{boss_respawn, quests, servitor, siege};
 use crate::model::Player;
 use crate::model::components::space::{Movement, RegionCell};
 use crate::model::components::stats::Vitals;
@@ -29,9 +22,12 @@ pub(crate) mod area;
 pub(crate) mod bosses;
 pub(crate) mod cast;
 pub(crate) mod doors;
+pub(crate) mod fake_player;
 pub(crate) mod minions;
 pub(crate) mod say;
+pub(crate) mod scheme_buffer;
 pub(crate) mod spawn_scripts;
+pub(crate) mod spawn_table;
 pub(crate) mod support_magic;
 pub(crate) mod teleporter;
 pub mod view;
@@ -40,7 +36,7 @@ pub(crate) mod walkers;
 /// First object id handed to spawned NPCs. Java draws NPC ids from the same
 /// `IdManager` pool as characters/items; NPCs are transient here, so they get
 /// a dedicated base far above anything the DB thread's persistent-id counter
-/// (`db::FIRST_OID` + row count) can realistically reach instead of a
+/// (`FirstObjectId` + row count) can realistically reach instead of a
 /// cross-thread id round-trip.
 pub const FIRST_NPC_OBJECT_ID: i32 = 0x4000_0000;
 /// `Rnd.get(61794)` — Java's random-heading bound in `Spawn.initializeNpc`
@@ -63,6 +59,9 @@ pub(crate) fn recompute_npc_stats(
     npc_oid: i32,
     template: &crate::data::npc_data::NpcTemplate,
     mods: crate::model::npc_stats::NpcStatMods,
+    // A summon's share of its owner's `ABILITY_CHANGE` buff and the
+    // passives it took from them, folded with its own buffs.
+    extra: Vec<crate::model::skill::active_buff::ActiveBuff>,
 ) {
     if let Some((buffs, mut combat, mut speeds, mut vitals)) = objects.get_many_mut::<(
         &crate::model::components::skills::Buffs,
@@ -71,6 +70,15 @@ pub(crate) fn recompute_npc_stats(
         &mut crate::model::components::stats::Vitals,
     )>(&npc_oid)
     {
+        let with_extra;
+        let buffs = if extra.is_empty() {
+            buffs
+        } else {
+            with_extra = crate::model::components::skills::Buffs(
+                buffs.0.iter().cloned().chain(extra).collect(),
+            );
+            &with_extra
+        };
         crate::model::npc_stats::recompute_npc_stats_from_buffs(
             data,
             template,
@@ -94,48 +102,16 @@ pub(crate) fn recompute_npc_stats(
 ///   × MEN bonus).
 /// - `p_atk_spd`/`m_atk_spd`: `P/MAttackSpeedFinalizer` — base × DEX/WIT bonus.
 /// - `crit_hit`: `PCriticalRateFinalizer` — base × DEX bonus × 10.
-/// - accuracy: `PAccuracyFinalizer` — `sqrt(DEX)·5 + level` + the full tier
-///   ladder. evasion: `PEvasionRateFinalizer`'s NPC branch — same base but a
-///   single `>69` tier of `(level-69)+2` (the NPC XML `accuracy`/`evasion`
-///   attributes themselves are unimplemented in Java too).
+/// - accuracy/evasion: `PAccuracyFinalizer` / `PEvasionRateFinalizer` read
+///   `calcWeaponPlusBaseValue`, and no NPC template loads a base for either
+///   (the XML `accuracy`/`evasion` attributes are a Java TODO), so both start
+///   at 0 — Essence dropped the DEX and level terms.
 pub fn npc_combat_stats(
     t: &NpcTemplate,
     sb: &crate::data::stat_bonus::StatBonus,
 ) -> crate::model::components::stats::CombatStats {
     use crate::model::stats::BaseStat;
     let level_mod = (t.level as f64 + 89.0) / 100.0;
-    let level = t.level as f64;
-    // `PAccuracyFinalizer`: `sqrt(DEX)·5 + level`, plus the full high-level tier
-    // ladder (same for players and NPCs).
-    let mut accuracy = (t.base_dex as f64).sqrt() * 5.0 + level;
-    if t.level > 69 {
-        accuracy += (t.level - 69) as f64;
-    }
-    if t.level > 77 {
-        accuracy += 1.0;
-    }
-    if t.level > 80 {
-        accuracy += 2.0;
-    }
-    if t.level > 87 {
-        accuracy += 2.0;
-    }
-    if t.level > 92 {
-        accuracy += 1.0;
-    }
-    if t.level > 97 {
-        accuracy += 1.0;
-    }
-    let accuracy = accuracy.round() as i32;
-    // `PEvasionRateFinalizer` NPC (`else`) branch: `sqrt(DEX)·5 + level` with a
-    // *single* `>69` tier of `(level-69)+2` — NOT the accuracy ladder. The
-    // EvasionRate skill effects (e.g. 4414 Heavy Armor Type -10, 4789 +3) then
-    // fold in via `npc_finalized_stats`.
-    let mut evasion = (t.base_dex as f64).sqrt() * 5.0 + level;
-    if t.level > 69 {
-        evasion += (t.level - 69) as f64 + 2.0;
-    }
-    let evasion = evasion.round() as i32;
     // `P/MAttackSpeedFinalizer`: base × {DEX,WIT} bonus (`getX() > 0 ? bonus : 1`).
     let dex_bonus = if t.base_dex > 0 {
         sb.bonus(BaseStat::Dex, t.base_dex)
@@ -156,11 +132,24 @@ pub fn npc_combat_stats(
         p_def: t.base_p_def * level_mod,
         m_def: t.base_m_def * sb.bonus(BaseStat::Men, t.base_men) * level_mod,
         p_atk_spd: (t.base_p_atk_spd as f64 * dex_bonus).round() as i32,
+        atk_speed_mult: 0.0,
+        atk_speed_mult_calc: 0.0,
         m_atk_spd: (t.base_m_atk_spd as f64 * wit_bonus).round() as i32,
         crit_hit: t.base_crit_rate * sb.bonus(BaseStat::Dex, t.base_dex) * 10.0,
-        m_crit_hit: 0.0,
-        evasion,
-        accuracy,
+        // `MCritRateFinalizer`: `CreatureTemplate`'s default `baseMCritRate` 5 ×
+        // WIT bonus × 10.
+        m_crit_hit: 50.0 * wit_bonus,
+        // `PSkillCritRateFinalizer`: `CreatureTemplate` defaults
+        // `basePSkillCritRate` to 5 and `NpcData` never sets it, so every NPC
+        // starts at 5 × STR bonus (`getSTR() > 0 ? bonus : 1`) × 10.
+        p_skill_crit_rate: 50.0
+            * if t.base_str > 0 {
+                sb.bonus(BaseStat::Str, t.base_str)
+            } else {
+                1.0
+            },
+        evasion: 0,
+        accuracy: 0,
         magic_evasion: 0,
         magic_accuracy: 0,
         // `ShotsBonusFinalizer` bails on a null `getActingPlayer()`, which is
@@ -169,6 +158,21 @@ pub fn npc_combat_stats(
         atk_range: t.base_atk_range,
         random_dmg: t.base_rnd_dam,
     }
+}
+
+/// Java `VillageMaster` and its six race subclasses, which only narrow the
+/// subclass race and teach-type checks.
+pub(crate) fn is_village_master_type(type_name: &str) -> bool {
+    matches!(
+        type_name,
+        "VillageMaster"
+            | "VillageMasterDElf"
+            | "VillageMasterDwarf"
+            | "VillageMasterFighter"
+            | "VillageMasterMystic"
+            | "VillageMasterOrc"
+            | "VillageMasterPriest"
+    )
 }
 
 /// Instance-class (`type` attribute) names that exist under Java's
@@ -181,7 +185,6 @@ const SPAWNABLE_TYPES: &[&str] = &[
     "BroadcastingTower",
     "Chest",
     "CommissionManager",
-    "ControllableMob",
     "Doorman",
     "Doppelganger",
     "EffectPoint",
@@ -226,8 +229,8 @@ pub fn spawn_all(world: &mut World) -> usize {
     // separately; here the second falls out of the first, because the `db_save`
     // lines `boss_respawn::resolve_boot` settles are collected by *this* pass
     // into `pending_boss_spawns`, which stays empty when it returns here.
-    if world.cfg.general.alt_dev_no_spawns {
-        tracing::info!("SpawnData: AltDevNoSpawns is set — no NPCs spawned.");
+    if world.cfg.general.no_spawns {
+        tracing::info!("SpawnData: NoSpawns is set — no NPCs spawned.");
         return 0;
     }
     let mut placed = 0usize;
@@ -235,6 +238,13 @@ pub fn spawn_all(world: &mut World) -> usize {
     // The data bundle can't be borrowed while `world.objects` is mutated, and the
     // spawn definitions are read-only — walk indices instead of iterators.
     for spawn_idx in 0..world.data.spawn_data.spawns.len() {
+        // Java `SpawnData.init`: only `template.isSpawningByDefault()`
+        // templates are placed. The 29 others (Dragon Valley's two halves,
+        // the Seal of Shillien and catacomb monsters, …) wait for their
+        // scripts, which place them by name.
+        if !world.data.spawn_data.spawns[spawn_idx].spawn_by_default {
+            continue;
+        }
         for group_idx in 0..world.data.spawn_data.spawns[spawn_idx].groups.len() {
             // Java `SpawnTemplate.spawnAll` = `spawn(SpawnGroup::
             // isSpawningByDefault)`: a `spawnByDefault="false"` group waits for
@@ -300,6 +310,10 @@ fn spawnable(world: &World, def: &NpcSpawnDef) -> bool {
     ) {
         return false;
     }
+    // `SpawnData.parseNpc`: `!FAKE_PLAYERS_ENABLED && template.isFakePlayer()`.
+    if t.fake_player.is_some() && !world.cfg.fake_players.enabled {
+        return false;
+    }
     SPAWNABLE_TYPES.contains(&t.type_name.as_str())
 }
 
@@ -335,6 +349,11 @@ pub(crate) fn spawn_one(
         )
     };
     let (x, y, z, heading) = loc?;
+    let (respawn_secs, respawn_random_secs) = world
+        .spawn_respawn_overrides
+        .get(&(spawn_idx, group_idx))
+        .copied()
+        .unwrap_or((respawn_secs, respawn_random_secs));
     // `Spawn.initializeNpc`'s `ENABLE_RANDOM_MONSTER_SPAWNS` jitter.
     let (x, y) = randomize_spawn_point(world, npc_id, x, y, z, heading);
     let oid = spawn_npc_entity(
@@ -348,7 +367,11 @@ pub(crate) fn spawn_one(
         respawn_random_secs,
         (spawn_idx, group_idx, npc_idx),
         chase_range,
+        0,
     )?;
+    world
+        .objects
+        .add_components(&oid, crate::model::spawn_table::SpawnLineNpc);
     // `NpcSpawnTemplate.spawnNpc`: a leader brings its escort. Hooked here
     // rather than in `spawn_npc_entity` so a minion that itself declares
     // minions can't recurse — minions are placed through `spawn_npc_at`,
@@ -361,6 +384,8 @@ pub(crate) fn spawn_one(
     // The escort lands in `world.minions_placed` inside `spawn_minion_group`
     // (the script-chosen named groups count themselves the same way).
     minions::spawn_minions(world, oid);
+    // `NpcSpawnTemplate.spawnNpc`: a monster's spawn-line `<minions>` too.
+    minions::attach_spawn_line_minions(world, oid, spawn_idx, group_idx, npc_idx);
     announce_boss_spawn(world, oid);
     Some(oid)
 }
@@ -378,7 +403,34 @@ pub(crate) fn spawn_npc_at(
     z: i32,
     heading: i32,
 ) -> Option<i32> {
-    let oid = spawn_npc_entity(world, npc_id, x, y, z, heading, 0, 0, (0, 0, 0), 0);
+    spawn_npc_at_in(world, npc_id, x, y, z, heading, 0)
+}
+
+/// [`spawn_npc_at`] into instance `instance_id` (0 for the open world). The
+/// NPC is tagged and recorded in the instance before its `onSpawn` runs, as
+/// Java sets the instance before `spawnMe`.
+pub(crate) fn spawn_npc_at_in(
+    world: &mut World,
+    npc_id: i32,
+    x: i32,
+    y: i32,
+    z: i32,
+    heading: i32,
+    instance_id: i32,
+) -> Option<i32> {
+    let oid = spawn_npc_entity(
+        world,
+        npc_id,
+        x,
+        y,
+        z,
+        heading,
+        0,
+        0,
+        (0, 0, 0),
+        0,
+        instance_id,
+    );
     if let Some(oid) = oid {
         announce_boss_spawn(world, oid);
     }
@@ -399,7 +451,7 @@ pub(crate) fn spawn_minion_npc_at(
     z: i32,
     heading: i32,
 ) -> Option<i32> {
-    spawn_npc_entity(world, npc_id, x, y, z, heading, 0, 0, (0, 0, 0), 0)
+    spawn_npc_entity(world, npc_id, x, y, z, heading, 0, 0, (0, 0, 0), 0, 0)
 }
 
 /// `Attackable.onRespawn`'s champion lottery — the whole of Java's guard chain
@@ -452,6 +504,7 @@ fn spawn_npc_entity(
     respawn_random_secs: i32,
     spawn_ref: (usize, usize, usize),
     chase_range: i32,
+    instance_id: i32,
 ) -> Option<i32> {
     let t = world.data.npc_data.get(npc_id)?;
     // `initializeNpc`: monsters snap to the geodata surface unless it's more
@@ -471,16 +524,6 @@ fn spawn_npc_entity(
     // `Attackable.onRespawn`'s champion lottery. Rolled here, before the stats
     // are finalized, because it multiplies them.
     let champion = roll_champion(&world.cfg.champion, t);
-
-    // Finalize combat/speed/vitals from template base + passive template skills
-    // (Java's `Creature` ctor copies `template.getSkills()` — HP Increase, Strong
-    // P.Atk, …). Spawns at full HP/MP. No player buffs yet, so pass empty.
-    let (combat, speeds, max_hp, max_mp) = crate::model::npc_stats::npc_finalized_stats(
-        &world.data,
-        t,
-        &crate::model::components::skills::Buffs::default(),
-        crate::model::npc_stats::NpcStatMods::of(&world.cfg, champion, t.is_raid()),
-    );
 
     // `Npc.onSpawn`: an NPC standing in a castle's TAX zone wears the owner
     // clan's crest when `ShowCrestWithoutQuest` or the castle's own
@@ -503,6 +546,67 @@ fn spawn_npc_entity(
         })
         .unwrap_or(0);
 
+    let object_id = build_npc_entity(
+        world,
+        npc_id,
+        (x, y, z, heading),
+        (respawn_secs, respawn_random_secs),
+        spawn_ref,
+        chase_range,
+        champion,
+        crest_clan_id,
+    )?;
+    world
+        .npc_regions
+        .entry(region_of(x, y, z))
+        .or_default()
+        .push(object_id);
+    world.npcs_by_id.entry(npc_id).or_default().push(object_id);
+    if instance_id != 0 {
+        world.objects.add_components(
+            &object_id,
+            crate::model::components::space::InstanceId(instance_id),
+        );
+        world.instances.record_npc(instance_id, object_id);
+    }
+    // `onSpawn` hook (Java `Quest.notifySpawn` via `addSpawnId`) — fires for
+    // the boot pass and every respawn alike. Last, with the NPC fully
+    // indexed, so a hook may delete it (Java's listener runs after the
+    // spawn completes).
+    quests::notify_spawn(world, object_id, npc_id);
+    Some(object_id)
+}
+
+/// The `new Npc(template)` half of a spawn: finalized stats, full HP/MP, the
+/// entity in the store at `(x, y, z, heading)` — but not in a region, the
+/// per-id index or an instance, and no `onSpawn` hook. [`spawn_npc_entity`]
+/// does that registration; [`new_detached_monster`] stops here.
+#[allow(clippy::too_many_arguments)]
+fn build_npc_entity(
+    world: &mut World,
+    npc_id: i32,
+    (x, y, z, heading): (i32, i32, i32, i32),
+    (respawn_secs, respawn_random_secs): (i32, i32),
+    spawn_ref: (usize, usize, usize),
+    chase_range: i32,
+    champion: bool,
+    crest_clan_id: i32,
+) -> Option<i32> {
+    let t = world.data.npc_data.get(npc_id)?;
+    // Finalize combat/speed/vitals from template base + passive template skills
+    // (Java's `Creature` ctor copies `template.getSkills()` — HP Increase, Strong
+    // P.Atk, …). Spawns at full HP/MP. No player buffs yet, so pass empty.
+    let (combat, mut speeds, max_hp, max_mp) = crate::model::npc_stats::npc_finalized_stats(
+        &world.data,
+        t,
+        &crate::model::components::skills::Buffs::default(),
+        crate::model::npc_stats::NpcStatMods::of(&world.cfg, champion, t.is_raid()),
+    );
+    // `Attackable.onSpawn`: a fake attackable runs ("don't walk"); its drops
+    // list, reputation and flag start fresh with the new instance. A fake
+    // `Folk` is not an `Attackable` and spawns walking.
+    speeds.running = t.fake_player.is_some() && t.is_attackable_class();
+
     let npc = Npc {
         object_id: world.next_npc_object_id,
         npc_id,
@@ -512,14 +616,21 @@ fn spawn_npc_entity(
         spawn_ref,
         chase_range,
         script_value: 0,
+        reputation: 0,
+        fake_player_drops: Vec::new(),
         vars: std::collections::HashMap::new(),
         title_override: None,
+        clone_obj_id: 0,
+        title_string: None,
+        rhand_override: None,
+        lhand_override: None,
         special_drop: false,
         must_reward_exp_sp: true,
         spoiler_object_id: 0,
         decay_at_tick: 0,
         crest_clan_id,
         sweep_items: None,
+        plundered: false,
         seed_id: 0,
         seeder_object_id: 0,
         seeded: false,
@@ -534,21 +645,20 @@ fn spawn_npc_entity(
         },
         champion,
         attackable_ai: t.is_monster() || t.is_guard(),
+        friendly_ai: t.type_name == "FriendlyNpc",
         is_guard: t.is_guard(),
         is_defender: t.type_name == "Defender",
         random_animation: t.random_animation,
         attackable: t.attackable,
     };
     let object_id = npc.object_id;
-    let region = region_of(x, y);
     world.next_npc_object_id += 1;
-    world.npc_regions.entry(region).or_default().push(object_id);
     world.objects.spawn(
         object_id,
         (
             npc,
             crate::model::components::space::Position { x, y, z, heading },
-            RegionCell(region),
+            RegionCell(region_of(x, y, z)),
             Vitals {
                 max_hp: max_hp as i32,
                 cur_hp: max_hp,
@@ -565,7 +675,10 @@ fn spawn_npc_entity(
             },
             combat,
             crate::model::components::combat::AttackState::default(),
-            NpcAi::default(),
+            NpcAi {
+                global_aggro: roll_global_aggro(t),
+                ..NpcAi::default()
+            },
             AggroList::default(),
             // NPCs can now carry buffs (e.g. a player casting Might on a mob);
             // their stats recompute from template + these via
@@ -573,17 +686,51 @@ fn spawn_npc_entity(
             crate::model::components::skills::Buffs::default(),
         ),
     );
-    // `onSpawn` hook (Java `Quest.notifySpawn` via `addSpawnId`) — fires for
-    // the boot pass and every respawn alike.
-    quests::notify_spawn(world, object_id, npc_id);
-    world.npcs_by_id.entry(npc_id).or_default().push(object_id);
     Some(object_id)
 }
 
-/// `NpcSpawnTemplate.getSpawnLocation`, minus the unused zone/banned-territory
-/// paths: fixed location if declared, else a random point in a group
-/// territory, else in a spawn-template territory. Returns `(x, y, z, heading)`
-/// with `heading == -1` meaning "randomize".
+/// `AttackableAI.rollGlobalAggro`: the calm after a spawn is `-(Rnd(5) + 4)`
+/// ticks, or the template's `SetAggressiveTime` override — 0 acquires on sight,
+/// a positive value gates for that many seconds (one past it, as the counter is
+/// tested on the tick that raises it).
+fn roll_global_aggro(t: &crate::data::npc_data::NpcTemplate) -> i32 {
+    match t
+        .ai_params
+        .get("SetAggressiveTime")
+        .and_then(|v| v.trim().parse::<i32>().ok())
+        .unwrap_or(-1)
+    {
+        0 => 0,
+        secs if secs > 0 => -(secs + 1),
+        _ => -(commons::util::rnd::get(5) + 4),
+    }
+}
+
+/// Java `new Monster(template)` outside any spawn — the admin fight
+/// calculator's sparring pair. At (0, 0, 0), heading 0, never placed in the
+/// world: no champion lottery (that is `onRespawn`), no `onSpawn`. `None` for
+/// an unknown id, where Java's constructor throws.
+pub(crate) fn new_detached_monster(world: &mut World, npc_id: i32) -> Option<i32> {
+    build_npc_entity(world, npc_id, (0, 0, 0, 0), (0, 0), (0, 0, 0), 0, false, 0)
+}
+
+/// `Npc.deleteMe()` on an NPC [`new_detached_monster`] made: `onDecay` still
+/// fires the despawn listeners and stops the timers, though nothing was ever
+/// shown, so there is no region to leave and no `DeleteObject` to send.
+pub(crate) fn delete_detached_npc(world: &mut World, npc_oid: i32) {
+    if let Some(npc_id) = npc_id_of(world, npc_oid) {
+        crate::game_loop::quests::dispatch::notify_npc_despawn(world, npc_oid, npc_id);
+    }
+    crate::game_loop::quests::timers::stop_timer_holders(world, npc_oid);
+    world.objects.despawn(&npc_oid);
+}
+
+/// `NpcSpawnTemplate.getSpawnLocation`, minus the unused `zone=` path: a fixed
+/// location if declared, else one of the line's `<locations>` by cumulative
+/// chance, else a random point in a group territory (avoiding the group's
+/// banned territories), else in a spawn-template territory (avoiding the
+/// template's). Returns `(x, y, z, heading)` with `heading == -1` meaning
+/// "randomize".
 fn resolve_location(
     rng: &mut rand::rngs::StdRng,
     geo: &crate::geo::GeoEngine,
@@ -594,23 +741,54 @@ fn resolve_location(
     if let Some(loc) = def.loc {
         return Some((loc.x, loc.y, loc.z, loc.heading));
     }
-    let territories = if !group.territories.is_empty() {
-        &group.territories
+    if !def.locations.is_empty() {
+        // `100 * Rnd.nextDouble()` against the running chance total; Java
+        // logs "Couldn't match location by chance" and spawns nothing when
+        // the chances fall short of the roll.
+        use rand::RngExt;
+        let roll = 100.0 * rng.random::<f64>();
+        let mut cumulative = 0.0;
+        for c in &def.locations {
+            cumulative += c.chance;
+            if roll <= cumulative {
+                return Some((c.loc.x, c.loc.y, c.loc.z, c.loc.heading));
+            }
+        }
+        return None;
+    }
+    let (territories, banned) = if !group.territories.is_empty() {
+        (&group.territories, &group.banned_territories)
     } else if !template.territories.is_empty() {
-        &template.territories
+        (&template.territories, &template.banned_territories)
     } else {
         return None;
     };
     let territory = &territories[rnd::get(territories.len() as i32) as usize];
-    let (x, y) = random_point_2d(rng, territory)?;
-    let z = geo.get_height(x, y, territory.mid_z());
-    Some((x, y, z, -1))
+    // Java tries 100 points for one outside every banned territory, then
+    // takes whatever the next roll gives.
+    let inside_banned = |x: i32, y: i32, z: i32| {
+        banned
+            .iter()
+            .any(|b| z >= b.min_z && z <= b.max_z && b.contains_2d(x, y))
+    };
+    let mut tries = if banned.is_empty() { 0 } else { 100 };
+    loop {
+        let (x, y) = random_point_2d(rng, territory)?;
+        let z = geo.get_height(x, y, territory.mid_z());
+        if tries == 0 || !inside_banned(x, y, z) {
+            return Some((x, y, z, -1));
+        }
+        tries -= 1;
+    }
 }
 
 /// `ZoneForm.getRandomPoint`: uniform in the bounding box, rejection-sampled
 /// into the shape (Java caps the NPoly retry at 1000 and returns the last
 /// candidate regardless; same here).
-fn random_point_2d(rng: &mut rand::rngs::StdRng, territory: &Territory) -> Option<(i32, i32)> {
+pub(crate) fn random_point_2d(
+    rng: &mut rand::rngs::StdRng,
+    territory: &Territory,
+) -> Option<(i32, i32)> {
     use rand::RngExt;
     let (min_x, max_x, min_y, max_y) = territory.bounds();
     if min_x > max_x || min_y > max_y {
@@ -667,7 +845,7 @@ pub(crate) fn randomize_spawn_point(
         || t.is_quest_monster()
         || t.undying
         || t.is_raid()
-        || world.data.routes.route_for_npc(npc_id).is_some()
+        || world.data.routes.is_targeted(npc_id)
     {
         return (x, y);
     }
@@ -700,7 +878,7 @@ pub(crate) fn randomize_spawn_point(
 /// appears. Minions and raid minions are excluded, and an instanced spawn only
 /// counts under the matching `…InstanceAnnouncements` flag.
 ///
-/// Both defeat flags ship `false` here, so only the spawn arm exists. Java
+/// Every flag ships `false` here; only the spawn arm is ported. Java
 /// looks the name up through `NpcData` rather than using the instance's title,
 /// so a champion prefix or a script's `setTitle` never leaks into the line.
 fn announce_boss_spawn(world: &World, object_id: i32) {
@@ -738,13 +916,23 @@ fn announce_boss_spawn(world: &World, object_id: i32) {
     // instead: minions spawn through [`spawn_minion_npc_at`], which does not
     // announce. Checking `MinionOf` here would be dead code — the tag is
     // attached after the entity exists.
-    if t.name.is_empty() {
-        return; // Java: `if (name != null)`.
+    // `(name != null) && !RAIDBOSSES_EXCLUDED_FROM_SPAWN_ANNOUNCEMENTS
+    // .contains(getId())`.
+    if t.name.is_empty() || cfg.excluded_from_spawn.contains(&t.id) {
+        return;
     }
     let text = format!("{} has spawned!", t.name);
-    let say =
-        server_packets::creature_say(0, crate::enums::ChatType::Announcement, "", &text, None);
-    let screen = server_packets::ex_show_screen_message(&text, 2, 5000);
+    let say = server_packets::creature_say(
+        0,
+        crate::enums::ChatType::Announcement,
+        "",
+        &text,
+        None,
+        None,
+    );
+    // `broadcastToAllOnlinePlayersOnScreen`: `ExShowScreenMessage(text,
+    // 10000)`, top centre.
+    let screen = server_packets::ex_show_screen_message(&text, 2, 10_000);
     world.broadcast_to_all_online(&say);
     world.broadcast_to_all_online(&screen);
 }
@@ -782,51 +970,25 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
         }
         (corpse_secs, max_hp)
     };
+    // `Creature.doDie`: the `ON_CREATURE_DEATH` listeners run right after the
+    // dead flag is set, ahead of the rewards and the kill notifications.
+    if let Some(npc_id) = npc_id_of(world, npc_oid) {
+        crate::game_loop::quests::dispatch::notify_creature_death(
+            world, npc_oid, npc_id, killer_oid,
+        );
+    }
+    // Then the killer's `ON_CREATURE_KILLED` listeners.
+    crate::game_loop::skills::effects::fire_kill_triggers(world, killer_oid, npc_oid);
+    crate::game_loop::character::captcha::on_kill(world, killer_oid, npc_oid);
+    // `Creature.doDie`'s player-killer block: the kill effect style, then
+    // Brutality.
+    crate::game_loop::character::character_style::on_kill(world, killer_oid, npc_oid);
+    crate::game_loop::character::class_points::on_kill(world, killer_oid);
     let Some(region) = region_cell_of(world, npc_oid) else {
         return;
     };
     // Scope the death packets to the corpse's instance (G27).
     let instance = instance_of(world, npc_oid);
-
-    // A grand boss dying: mark it dead, roll and persist its respawn window,
-    // arm the timer. No-op for every other NPC.
-    if let Some(npc) = world.objects.get_component::<Npc>(&npc_oid) {
-        let npc_id = npc.npc_id;
-        grand_boss::on_grand_boss_killed(world, npc_id);
-        // Core's script-spawned minions: respawn one, or clear them all when
-        // Core itself falls.
-        if npc_id == CORE {
-            core_boss::say_death_lines(world, npc_oid);
-            core_boss::on_core_killed(world);
-        } else if core_boss::is_core_minion(npc_id) {
-            core_boss::on_minion_killed(world, npc_id);
-        }
-        // The Gigantic Chaos Golem carries no config window, so the shared
-        // lifecycle no-ops for it — Dr. Chaos owns its death.
-        if npc_id == CHAOS_GOLEM {
-            dr_chaos::on_golem_killed(world, npc_oid);
-        }
-        // Sailren's wave ladder — only *tagged* mobs advance it (the same
-        // dinosaurs also roam the open world).
-        if world
-            .objects
-            .has_component::<crate::model::components::summons::SailrenWaveMob>(&npc_oid)
-        {
-            let killer = pvp::acting_player(world, killer_oid);
-            sailren::on_wave_kill(world, killer, npc_id);
-        }
-        // Antharas's `onKill` tail: despawn the adds, drop the exit cube, and
-        // arm the 15-minute lair clear (the respawn window is already set
-        // above). Without it players are stranded in the lair after the kill.
-        if npc_id == ANTHARAS {
-            antharas::on_antharas_killed(world);
-        }
-        // Valakas's `onKill` tail: the death cinematic, the exit cubes, and the
-        // 15-minute lair clear — the symmetric counterpart to Antharas's.
-        if npc_id == VALAKAS {
-            valakas::on_valakas_killed(world, npc_oid);
-        }
-    }
 
     // `Pet.doDie`: the exp penalty, the owner's warning and the state capture.
     // No-op for every NPC that is not a pet.
@@ -840,6 +1002,8 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
     siege::killed_siege_flag(world, npc_oid);
 
     calculate_rewards(world, npc_oid, killer_oid);
+    // `Npc.doDie`'s fake-player karma/PvP block.
+    fake_player::on_killed(world, npc_oid, killer_oid);
 
     // `Creature.doDie`'s "Clan help range aggro on kill": the dying monster
     // calls its faction onto the killer. Java's *other* faction call runs from
@@ -858,6 +1022,20 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
     minions::on_minion_die(world, npc_oid);
     minions::on_master_die(world, npc_oid);
 
+    // `Attackable.doDie`: a player's kill gives their clan 1 exp, 2 times in
+    // 100. A servitor's kill does not (`asPlayer`).
+    if world
+        .objects
+        .has_component::<crate::model::Player>(&killer_oid)
+        && npc_id_of(world, npc_oid)
+            .and_then(|id| world.data.npc_data.get(id))
+            .is_some_and(|t| t.is_attackable_class())
+        && let Some(clan_id) = crate::game_loop::clans::clan_of(world, killer_oid)
+        && commons::util::rnd::get(100) < 2
+    {
+        crate::game_loop::clans::pledge_v3::add_exp(world, clan_id, killer_oid, 1);
+    }
+
     // `OnAttackableKill` listeners (Java fires them async off the death
     // path; here it's an ordinary call after rewards — same tick, no
     // component borrow held). Killer-only: party quest sharing is deferred.
@@ -871,6 +1049,27 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
             // player themselves.
             let is_summon = quest_killer != killer_oid;
             quests::notify_kill(world, quest_killer, npc_oid, npc_id, is_summon);
+            // The `*Purge` scripts' `onKill`, beside the other kill listeners.
+            crate::game_loop::character::subjugation::on_kill(world, quest_killer, npc_id);
+            // The Balok script's `onKill`, for a player's kill.
+            if world
+                .objects
+                .has_component::<crate::model::Player>(&quest_killer)
+            {
+                crate::game_loop::npc::bosses::balok::on_kill(world, quest_killer, npc_id);
+            }
+            // The daily missions listen on `Containers.Monsters()`, to the
+            // event `doDie` raises only for a player's own kill.
+            if world
+                .data
+                .npc_data
+                .get(npc_id)
+                .is_some_and(|t| t.is_monster())
+            {
+                crate::game_loop::character::daily_missions::on_kill(
+                    world, killer_oid, npc_oid, npc_id,
+                );
+            }
         }
     }
 
@@ -971,8 +1170,27 @@ pub(crate) fn handle_npc_decay(world: &mut World, npc_oid: i32) {
     // despawn below drops along with the entity — so read it first.
     let db_saved = boss_respawn::is_db_saved(world, npc.spawn_ref);
     let corpse_pos = maybe_position(world, npc_oid);
+    crate::game_loop::space::instances::schedule_respawn(world, npc_oid);
     despawn_npc(world, npc_oid, region);
 
+    // `DatabaseSpawnManager.updateStatus`: a `dbSave` boss with a
+    // `respawnPattern` returns at the pattern's next match, whatever its
+    // `respawnTime` says, and the multipliers do not apply.
+    if let Some(delay_ms) = boss_respawn::pattern_respawn_delay_ms(world, npc.spawn_ref) {
+        let (spawn_idx, group_idx, npc_idx) = npc.spawn_ref;
+        world.scheduler.schedule(
+            world.tick + crate::scheduler::ms_to_ticks(delay_ms),
+            ScheduledTask::NpcRespawn {
+                spawn_idx,
+                group_idx,
+                npc_idx,
+            },
+        );
+        if let Some(pos) = corpse_pos {
+            boss_respawn::persist_death_at(world, npc.npc_id, pos, delay_ms);
+        }
+        return;
+    }
     // `Spawn.decreaseCount`: respawn only when the spawn line asked for it
     // (`_doRespawn = respawnMinDelay > 0`), with the ± random spread.
     if npc.respawn_secs > 0 {
@@ -1006,7 +1224,7 @@ pub(crate) fn handle_npc_decay(world: &mut World, npc_oid: i32) {
         // so a restart inside the (up to 24 h + 12 h random) window resumes the
         // wait instead of handing the boss back immediately.
         if db_saved && let Some(pos) = corpse_pos {
-            boss_respawn::persist_death_at(world, npc.npc_id, pos, delay_secs);
+            boss_respawn::persist_death_at(world, npc.npc_id, pos, i64::from(delay_secs) * 1000);
         }
     }
 }
@@ -1016,12 +1234,20 @@ pub(crate) fn handle_npc_decay(world: &mut World, npc_oid: i32) {
 /// still holding it (each gets its own `TargetUnselected` so the selection ring
 /// clears — our client keeps a deleted target locked otherwise). Shared by
 /// corpse decay and the admin `//delete` path.
-pub(crate) fn despawn_npc(world: &mut World, npc_oid: i32, region: (i32, i32)) {
+pub(crate) fn despawn_npc(world: &mut World, npc_oid: i32, region: crate::world::Region) {
     // Read the instance before despawn drops the `InstanceId` component, or the
     // DeleteObject would fall back to the overworld and never reach the
     // instanced players who can see the NPC (G27).
     let instance = instance_of(world, npc_oid);
     let npc_id = npc_id_of(world, npc_oid);
+    crate::game_loop::servitor::on_summon_despawn(world, npc_oid);
+    // `Npc.onDecay` → `OnNpcDespawn`, then `stopTimerHolders`.
+    if let Some(npc_id) = npc_id {
+        crate::game_loop::quests::dispatch::notify_npc_despawn(world, npc_oid, npc_id);
+    }
+    crate::game_loop::quests::timers::stop_timer_holders(world, npc_oid);
+    // `Npc.onDecay` → `Spawn.decreaseCount`, on decay and `deleteMe` alike.
+    spawn_table::decrease_count(world, npc_oid);
     world.objects.despawn(&npc_oid);
     if let Some(npc_id) = npc_id
         && let Some(ids) = world.npcs_by_id.get_mut(&npc_id)
@@ -1062,6 +1288,14 @@ pub(crate) fn handle_npc_respawn(
     if !spawn_scripts::respawn_is_in_phase(world, spawn_idx, group_idx) {
         return;
     }
+    // A group whose respawn was stopped after this one was scheduled.
+    if world
+        .spawn_respawn_overrides
+        .get(&(spawn_idx, group_idx))
+        .is_some_and(|&(secs, _)| secs == 0)
+    {
+        return;
+    }
     let Some(object_id) = spawn_one(world, spawn_idx, group_idx, npc_idx) else {
         return;
     };
@@ -1080,7 +1314,7 @@ pub(crate) fn handle_npc_respawn(
 ///
 /// Java's `teleToLocation` runs `decayMe()` **before** the move, and
 /// `World.removeVisibleObject` there clears the target of every creature in
-/// the old 3×3 block that was holding this object (`setTarget(null)` →
+/// the old 3×3×3 block that was holding this object (`setTarget(null)` →
 /// `TargetUnselected` for players) and sends them all a `DeleteObject` —
 /// unconditionally, not only when the region index changes. Both halves are
 /// load-bearing on this client: without the `TargetUnselected` the ground
@@ -1092,7 +1326,7 @@ pub(crate) fn relocate_npc(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i
     let Some(old_region) = region_cell_of(world, npc_oid) else {
         return;
     };
-    let new_region = region_of(x, y);
+    let new_region = region_of(x, y, z);
     // `decayMe()`: release every holder's selection, then un-spawn the NPC for
     // the players around its old position. NPCs hold no `TargetRef` here (an
     // NPC's "target" is its aggro list), so only players need the packet.
@@ -1121,19 +1355,25 @@ pub(crate) fn relocate_npc(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i
 }
 
 pub(crate) fn introduce_npc(world: &mut World, object_id: i32) {
-    let Some(v) = crate::model::npc::NpcView::of(&world.objects, object_id) else {
-        return;
-    };
     let Some(region) = region_cell_of(world, object_id) else {
         return;
     };
-    let Some(t) = v.npc.template(world) else {
+    let instance = instance_of(world, object_id);
+    // Java builds an `NpcInfo` per player, so a localised npc is written in
+    // each viewer's language.
+    if npc_template(world, object_id).is_some_and(|t| world.localisations.has_npc_name(t.id)) {
+        broadcast::for_each_near_region_in(world, region, instance, |cs| {
+            let lang = cs.recipient().map(|r| r.lang.as_str());
+            if let Some(pkt) = visibility::npc_info_bytes(world, object_id, lang) {
+                cs.send(pkt);
+            }
+        });
+        return;
+    }
+    let Some(pkt) = visibility::npc_info_bytes(world, object_id, None) else {
         return;
     };
-    let visuals = abnormal::visual_effects(world, object_id);
-    let clan = visibility::npc_clan_block(world, object_id);
-    let pkt = server_packets::npc_info(&v, t, &world.cfg.npc, &world.cfg.champion, &visuals, clan);
-    broadcast::broadcast_near_region_in(world, region, instance_of(world, object_id), &pkt);
+    broadcast::broadcast_near_region_in(world, region, instance, &pkt);
 }
 
 pub(crate) fn set_npc_title(world: &mut World, npc_oid: i32, name: String) {
@@ -1153,6 +1393,46 @@ pub(crate) fn set_npc_title(world: &mut World, npc_oid: i32, name: String) {
 /// The template is borrowed out of `world.data`, which is immutable after boot,
 /// so the returned reference lives as long as the `&World` rather than as long
 /// as the component lookup.
+/// Java `Attackable.getHateRatio`: the `SetHateGroup`, `SetHateOccupation`
+/// and `SetHateRace` parameters raise the hate a matching player draws, each
+/// by its `…Ratio` percent. Anyone but a player draws ×1.
+///
+/// `None` is Java's throw: `StatSet.getEnum`/`getInt` refuse a value that is
+/// not an enum constant or a number, and every present key is read whoever
+/// the attacker is. 23 templates carry such a value (`attacker_group`,
+/// `race_dark_elf`, `elven_wizard`, …); the callers port what the exception
+/// skips.
+pub(crate) fn hate_ratio(world: &World, npc_oid: i32, attacker_oid: i32) -> Option<f64> {
+    let Some(player) = world.objects.get_component::<Player>(&attacker_oid) else {
+        return Some(1.0);
+    };
+    let Some(template) = npc_template(world, npc_oid) else {
+        return Some(1.0);
+    };
+    let params = &template.ai_params;
+    let int = |key: &str, default: i32| params.get(key).map_or(Some(default), |v| v.parse().ok());
+    let mut ratio = 0;
+    if let Some(group) = params.get("SetHateGroup") {
+        if !world.data.categories.knows(group) {
+            return None;
+        }
+        if world.data.categories.contains(group, player.class_id) {
+            ratio += int("SetHateGroupRatio", 0)?;
+        }
+    }
+    if player.class_id == int("SetHateOccupation", -1)? {
+        ratio += int("SetHateOccupationRatio", 0)?;
+    }
+    let race = match params.get("SetHateRace") {
+        Some(name) => Some(crate::enums::Race::from_name(name)?),
+        None => None,
+    };
+    if race.is_some_and(|r| r.ordinal() == player.race) {
+        ratio += int("SetHateRaceRatio", 0)?;
+    }
+    Some(1.0 + f64::from(ratio) / 100.0)
+}
+
 pub(crate) fn npc_template(world: &World, object_id: i32) -> Option<&NpcTemplate> {
     world
         .objects
@@ -1176,6 +1456,99 @@ pub(crate) fn is_raid_npc(world: &World, object_id: i32) -> bool {
 pub(crate) fn is_creature(world: &World, object_id: i32) -> bool {
     world.objects.has_component::<Player>(&object_id)
         || world.objects.has_component::<Npc>(&object_id)
+}
+
+/// `npc.broadcastInfo()` — a fresh `NpcInfo` to everyone who sees it.
+pub(crate) fn broadcast_npc_info(world: &World, npc_oid: i32) {
+    // `isVisibleFor`: a hidden NPC is not re-described. GM observers, whom
+    // Java would still refresh, wait for their next visibility exchange.
+    if visibility::is_hidden(world, npc_oid) {
+        return;
+    }
+    let Some(region) = region_cell_of(world, npc_oid) else {
+        return;
+    };
+    let instance = instance_of(world, npc_oid);
+    // Java builds an `NpcInfo` per player, so a localised npc is written in
+    // each viewer's language.
+    if npc_template(world, npc_oid).is_some_and(|t| world.localisations.has_npc_name(t.id)) {
+        broadcast::for_each_near_region_in(world, region, instance, |cs| {
+            let lang = cs.recipient().map(|r| r.lang.as_str());
+            if let Some(pkt) = visibility::npc_info_bytes(world, npc_oid, lang) {
+                cs.send(pkt);
+            }
+        });
+    } else if let Some(pkt) = visibility::npc_info_bytes(world, npc_oid, None) {
+        broadcast::broadcast_near_region_in(world, region, instance, &pkt);
+    } else {
+        return;
+    }
+    // A fake player's store sign rides along.
+    if let Some(sign) = fake_player::store_message_packet(world, npc_oid) {
+        broadcast::broadcast_near_region_in(world, region, instance, &sign);
+    }
+}
+
+/// Java `Npc.updateAbnormalVisualEffects`: to everyone who sees it, a fake
+/// player's `FakePlayerInfo` (with its store sign), else an
+/// `NpcInfoAbnormalVisualEffect`.
+///
+/// Java sends a `ServerObjectInfo` instead when `getRunSpeed() == 0`, which
+/// never holds: `SpeedFinalizer` floors every NPC speed at 1. An NPC has no
+/// transformation here, so the display id is Java's 0 for that case.
+pub(crate) fn update_abnormal_visual_effects(world: &World, npc_oid: i32) {
+    if fake_player::is_fake_player(world, npc_oid) {
+        broadcast_npc_info(world, npc_oid);
+        return;
+    }
+    if visibility::is_hidden(world, npc_oid) {
+        return;
+    }
+    let Some(npc) = world.objects.get_component::<Npc>(&npc_oid) else {
+        return;
+    };
+    let Some(region) = region_cell_of(world, npc_oid) else {
+        return;
+    };
+    // `GeneralConfig.BLUE/RED_TEAM_ABNORMAL_EFFECT != null ? getTeam() : NONE`.
+    let team_aves = world.cfg.general.team_abnormal_effects();
+    let team = server_packets::team_of(npc, &world.cfg.champion);
+    let pkt = server_packets::npc_info_abnormal_visual_effect(
+        npc_oid,
+        0,
+        &crate::game_loop::abnormal::visual_effects(world, npc_oid),
+        server_packets::team_ave(team, team_aves),
+    );
+    broadcast::broadcast_near_region_in(world, region, instance_of(world, npc_oid), &pkt);
+}
+
+/// The NPC half of `EffectList.updateEffectList(true)`'s visual sends, after
+/// a buff landed or left: one `updateAbnormalVisualEffects` per remaining
+/// buff that carries visual effects, and one more when the set moved from
+/// `before`. Java's quirk of re-sending per buff is kept. A summon is left
+/// out: its full info packet already goes out on every buff change.
+pub(crate) fn on_effect_list_update(world: &World, npc_oid: i32, before: &[i16]) {
+    if world
+        .objects
+        .has_component::<crate::model::components::summons::ServitorOf>(&npc_oid)
+    {
+        return;
+    }
+    let per_buff = world
+        .objects
+        .get_component::<crate::model::components::skills::Buffs>(&npc_oid)
+        .map_or(0, |b| {
+            b.0.iter()
+                .filter(|b| b.displayed && !b.abnormal_visuals.is_empty())
+                .count()
+        });
+    let mut after = crate::game_loop::abnormal::visual_effects(world, npc_oid);
+    let mut before = before.to_vec();
+    after.sort_unstable();
+    before.sort_unstable();
+    for _ in 0..per_buff + usize::from(after != before) {
+        update_abnormal_visual_effects(world, npc_oid);
+    }
 }
 
 /// An NPC's template name, empty when the object is gone or has no template.

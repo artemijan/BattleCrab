@@ -16,30 +16,26 @@
  */
 package village_master.DwarfWarehouseChange2;
 
-import org.l2jmobius.gameserver.enums.CategoryType;
-import org.l2jmobius.gameserver.enums.ClassId;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-
-import ai.AbstractNpcAI;
+import org.l2jmobius.gameserver.data.enums.CategoryType;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.enums.player.PlayerClass;
+import org.l2jmobius.gameserver.mechanics.script.Script;
 
 /**
  * Dwarf class transfer AI.
  * @author Adry_85
  */
-public class DwarfWarehouseChange2 extends AbstractNpcAI
+public class DwarfWarehouseChange2 extends Script
 {
 	// NPCs
-	private static final int[] NPCS =
+	private static int[] NPCS =
 	{
 		30511, // Gesto
 		30676, // Croop
 		30685, // Baxt
 		30845, // Klump
 		30894, // Natools
-		31269, // Mona
-		31314, // Donal
-		31958, // Yasheni
 	};
 	
 	// Items
@@ -47,6 +43,7 @@ public class DwarfWarehouseChange2 extends AbstractNpcAI
 	private static final int MARK_OF_SEARCHER = 2809; // proof11z
 	private static final int MARK_OF_GUILDSMAN = 3119; // proof11x
 	private static final int MARK_OF_PROSPERITY = 3238; // proof11y
+	
 	// Class
 	private static final int BOUNTY_HUNTER = 55;
 	
@@ -75,6 +72,7 @@ public class DwarfWarehouseChange2 extends AbstractNpcAI
 				break;
 			}
 		}
+		
 		return htmltext;
 	}
 	
@@ -85,7 +83,7 @@ public class DwarfWarehouseChange2 extends AbstractNpcAI
 		{
 			htmltext = "30511-08.htm"; // fnYouAreThirdClass
 		}
-		else if ((classId == BOUNTY_HUNTER) && (player.getClassId() == ClassId.SCAVENGER))
+		else if ((classId == BOUNTY_HUNTER) && (player.getPlayerClass() == PlayerClass.SCAVENGER))
 		{
 			if (player.getLevel() < 40)
 			{
@@ -101,9 +99,10 @@ public class DwarfWarehouseChange2 extends AbstractNpcAI
 			else if (hasQuestItems(player, MARK_OF_GUILDSMAN, MARK_OF_PROSPERITY, MARK_OF_SEARCHER))
 			{
 				takeItems(player, -1, MARK_OF_GUILDSMAN, MARK_OF_PROSPERITY, MARK_OF_SEARCHER);
-				player.setClassId(BOUNTY_HUNTER);
+				player.setPlayerClass(BOUNTY_HUNTER);
 				player.setBaseClass(BOUNTY_HUNTER);
-				// SystemMessage and cast skill is done by setClassId
+				
+				// SystemMessage and cast skill is done by setClassId.
 				player.broadcastUserInfo();
 				giveItems(player, SHADOW_ITEM_EXCHANGE_COUPON_C_GRADE, 15);
 				htmltext = "30511-11.htm"; // fnAfterClassChange11
@@ -113,6 +112,7 @@ public class DwarfWarehouseChange2 extends AbstractNpcAI
 				htmltext = "30511-12.htm"; // fnNoProof11
 			}
 		}
+		
 		return htmltext;
 	}
 	
@@ -126,8 +126,8 @@ public class DwarfWarehouseChange2 extends AbstractNpcAI
 		}
 		else if (player.isInCategory(CategoryType.BOUNTY_HUNTER_GROUP))
 		{
-			final ClassId classId = player.getClassId();
-			if ((classId == ClassId.SCAVENGER) || (classId == ClassId.BOUNTY_HUNTER))
+			final PlayerClass playerClass = player.getPlayerClass();
+			if ((playerClass == PlayerClass.SCAVENGER) || (playerClass == PlayerClass.BOUNTY_HUNTER))
 			{
 				htmltext = "30511-02.htm"; // fnClassList1
 			}
@@ -140,6 +140,7 @@ public class DwarfWarehouseChange2 extends AbstractNpcAI
 		{
 			htmltext = "30511-07.htm"; // fnClassMismatch
 		}
+		
 		return htmltext;
 	}
 	

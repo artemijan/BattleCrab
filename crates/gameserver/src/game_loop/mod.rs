@@ -18,17 +18,14 @@ pub(crate) mod automation;
 pub mod bench_api;
 // Boss submodules keep their historical `game_loop::<boss>` paths; callers
 // (scripts, death, net, scheduler dispatch) address them through this re-export.
-pub(crate) use npc::bosses::{
-    antharas, baium, boss_respawn, common, core_boss, dr_chaos, frintezza, grand_boss, orfen,
-    queen_ant, raid_curse, sailren, valakas,
-};
+pub(crate) use npc::bosses::{boss_respawn, common, grand_boss, raid_curse};
 mod boot;
 pub(crate) mod character;
 pub(crate) mod clans;
 pub(crate) mod client;
 pub(crate) mod combat;
 pub(crate) mod commerce;
-mod community_board;
+pub(crate) mod community_board;
 pub(crate) mod events;
 pub(crate) mod helpers;
 pub(crate) mod items;
@@ -210,7 +207,21 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
     world.path_finding = path_finding;
     world.path_cfg = path_cfg;
     world.geoedit_path = geoedit_path;
+    world.spawn_table.spawns_dir = Some(std::path::PathBuf::from(format!(
+        "{}{}",
+        world.data.root,
+        crate::data::spawn_data::SPAWNS_DIR
+    )));
     world.cfg = cfg;
+    world.localisations = Arc::new(crate::data::localisation::Localisations::load(
+        &world.data.root,
+        &world.cfg.multilingual,
+        &world.cfg.world_exchange.default_lang,
+    ));
+    crate::db::DELETE_COUPLES_WITH_CHARACTER.store(
+        world.cfg.wedding.enabled,
+        std::sync::atomic::Ordering::Relaxed,
+    );
     world.auth_guard.cfg = security;
     // Java seeds `LoginServerThread._maxPlayer` from `MaximumOnlineUsers` when
     // the thread is built; `//server_login`'s page prints it back, and
@@ -221,11 +232,11 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
     // despite the name it drops **every** script (AI and events included), not
     // only quests. The port's registry holds the same set, so emptying it is
     // the same switch.
-    if world.cfg.general.alt_dev_no_quests {
+    if world.cfg.general.no_quests {
         world.quests = Arc::new(quests::QuestRegistry::new(Vec::new()));
-        info!("ScriptEngine: AltDevNoQuests is set — no scripts registered.");
-    } else if world.cfg.general.alt_dev_show_quests_load_in_logs
-        || world.cfg.general.alt_dev_show_scripts_load_in_logs
+        info!("ScriptEngine: NoQuests is set — no scripts registered.");
+    } else if world.cfg.general.show_quest_load_in_logs
+        || world.cfg.general.show_script_load_in_logs
     {
         // Java logs one line per registration, and the two keys are **not**
         // synonyms: `Quest(int questId)` calls `addQuest` when the id is
@@ -236,10 +247,10 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
         for name in world.quests.names() {
             let is_quest = world.quests.quest_id(name).is_some_and(|id| id > 0);
             if is_quest {
-                if world.cfg.general.alt_dev_show_quests_load_in_logs {
+                if world.cfg.general.show_quest_load_in_logs {
                     info!("Loaded quest {name}.");
                 }
-            } else if world.cfg.general.alt_dev_show_scripts_load_in_logs {
+            } else if world.cfg.general.show_script_load_in_logs {
                 info!("Loaded script {name}.");
             }
         }
@@ -320,12 +331,16 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
                 run_npc_regen_tick(&mut world);
             });
             timed!("weight", stats::weight::sweep(&mut world));
+            timed!("runes", items::item_skills::sweep_runes(&mut world));
         }
         if world.tick.is_multiple_of(automation::play::TICK_PERIOD) {
-            timed!("auto_play", {
-                automation::play::tick(&mut world);
-                automation::use_items::tick(&mut world);
-            });
+            timed!("auto_play", automation::play::tick(&mut world));
+        }
+        if world
+            .tick
+            .is_multiple_of(automation::use_items::TICK_PERIOD)
+        {
+            timed!("auto_use", automation::use_items::tick(&mut world));
         }
         if world.tick.is_multiple_of(automation::potions::TICK_PERIOD) {
             timed!("auto_potions", automation::potions::tick(&mut world));
@@ -335,6 +350,10 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
             .is_multiple_of(mail::custom::poll_period_ticks(&world))
         {
             timed!("custom_mail", mail::custom::poll(&mut world));
+        }
+        // `GrandBossManager`'s 5-minute `storeMe`.
+        if world.tick > 0 && world.tick.is_multiple_of(grand_boss::STORE_PERIOD_TICKS) {
+            timed!("grand_boss_store", grand_boss::store_me(&mut world));
         }
         if world.tick.is_multiple_of(AUTOSAVE_CHECK_PERIOD) {
             timed!("autosave", net::autosave_tick(&mut world));
@@ -484,6 +503,7 @@ impl EventLabel {
             // A dashboard request, not a service; counted with the network
             // events since it arrives over a socket like they do.
             GameEvent::Monitor(_) => EventLabel::Net("monitor"),
+            GameEvent::Timeline(_) => EventLabel::Net("timeline"),
         }
     }
 

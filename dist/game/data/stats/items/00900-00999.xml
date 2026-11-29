@@ -1,23 +1,20 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/items.xsd">
-	<item id="900" name="Ring of Grace" type="Armor">
-		<set name="icon" val="icon.accessary_ring_of_grace_i00" />
+	<item id="900" name="Ring of Grace" additionalName="Not Available" type="Armor">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="rfinger;lfinger" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="6" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="GOLD" />
 		<set name="weight" val="150" />
-		<set name="price" val="62120" />
-		<set name="commissionItemType" val="RING" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="404000" />
 		<stats>
 			<stat type="mDef">34</stat>
 		</stats>
 	</item>
 	<item id="901" name="Ring of Holy Spirit" type="Armor">
-		<set name="icon" val="icon.accessary_ring_of_holy_spirit_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="rfinger;lfinger" />
 		<set name="immediate_effect" val="true" />
@@ -25,7 +22,7 @@
 		<set name="crystal_type" val="B" />
 		<set name="material" val="GOLD" />
 		<set name="weight" val="150" />
-		<set name="price" val="94800" />
+		<set name="price" val="404000" />
 		<set name="commissionItemType" val="RING" />
 		<set name="enchant_enabled" val="true" />
 		<stats>
@@ -33,12 +30,12 @@
 		</stats>
 	</item>
 	<item id="902" name="Phoenix Ring" type="Armor">
-		<!-- Phoenix Ring. Produces the effect of MP +13. -->
+		<!-- A ring filled with the power of the phoenix. <font color=bbaa88><Base effect></font>. MP +13 -->
 		<set name="icon" val="icon.accessary_phoenixs_ring_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="rfinger;lfinger" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="35" />
+		<set name="crystal_count" val="54" />
 		<set name="crystal_type" val="A" />
 		<set name="material" val="GOLD" />
 		<set name="weight" val="150" />
@@ -50,50 +47,18 @@
 			<stat type="maxMp">13</stat>
 		</stats>
 	</item>
-	<item id="903" name="Cerberus Ring" type="Armor">
-		<set name="icon" val="icon.accessary_cerberuss_ring_i00" />
+	<item id="905" name="Ring of Blessing" additionalName="Not Available" type="Armor">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="rfinger;lfinger" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="53" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="GOLD" />
-		<set name="weight" val="150" />
-		<set name="price" val="999000" />
-		<set name="commissionItemType" val="RING" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="mDef">40</stat>
-		</stats>
-	</item>
-	<item id="904" name="Ring of Aid" type="Armor">
-		<set name="icon" val="icon.accessary_ring_of_assistance_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="rfinger;lfinger" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="6" />
+		<set name="crystal_count" val="54" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="GOLD" />
 		<set name="weight" val="150" />
-		<set name="price" val="62120" />
+		<set name="price" val="404000" />
 		<set name="commissionItemType" val="RING" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="mDef">34</stat>
-		</stats>
-	</item>
-	<item id="905" name="Ring of Blessing" type="Armor">
-		<set name="icon" val="icon.accessary_ring_of_blessing_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="rfinger;lfinger" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="6" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="GOLD" />
-		<set name="weight" val="150" />
-		<set name="price" val="62120" />
-		<set name="commissionItemType" val="RING" />
-		<set name="enchant_enabled" val="true" />
 		<stats>
 			<stat type="mDef">34</stat>
 		</stats>
@@ -107,7 +72,7 @@
 		<set name="material" val="SILVER" />
 		<set name="weight" val="150" />
 		<set name="commissionItemType" val="NECKLACE" />
-		<set name="price" val="166" />
+		<set name="price" val="1080" />
 		<stats>
 			<stat type="mDef">18</stat>
 		</stats>
@@ -121,7 +86,7 @@
 		<set name="material" val="SILVER" />
 		<set name="weight" val="150" />
 		<set name="commissionItemType" val="NECKLACE" />
-		<set name="price" val="720" />
+		<set name="price" val="4680" />
 		<stats>
 			<stat type="mDef">21</stat>
 		</stats>
@@ -134,7 +99,7 @@
 		<set name="material" val="SILVER" />
 		<set name="weight" val="150" />
 		<set name="commissionItemType" val="NECKLACE" />
-		<set name="price" val="1824" />
+		<set name="price" val="11900" />
 		<stats>
 			<stat type="mDef">25</stat>
 		</stats>
@@ -147,7 +112,7 @@
 		<set name="material" val="SILVER" />
 		<set name="weight" val="150" />
 		<set name="commissionItemType" val="NECKLACE" />
-		<set name="price" val="3280" />
+		<set name="price" val="21300" />
 		<stats>
 			<stat type="mDef">28</stat>
 		</stats>
@@ -157,11 +122,11 @@
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="neck" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="7" />
+		<set name="crystal_count" val="65" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="SILVER" />
 		<set name="weight" val="150" />
-		<set name="price" val="5520" />
+		<set name="price" val="35900" />
 		<set name="commissionItemType" val="NECKLACE" />
 		<set name="enchant_enabled" val="true" />
 		<stats>
@@ -173,27 +138,27 @@
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="neck" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="11" />
+		<set name="crystal_count" val="103" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="SILVER" />
 		<set name="weight" val="150" />
-		<set name="price" val="8740" />
+		<set name="price" val="56800" />
 		<set name="commissionItemType" val="NECKLACE" />
 		<set name="enchant_enabled" val="true" />
 		<stats>
 			<stat type="mDef">36</stat>
 		</stats>
 	</item>
-	<item id="912" name="Near Forest Necklace" type="Armor">
+	<item id="912" name="Necklace of Old Forest" type="Armor">
 		<set name="icon" val="icon.accessary_near_forest_necklace_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="neck" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="17" />
+		<set name="crystal_count" val="155" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="SILVER" />
 		<set name="weight" val="150" />
-		<set name="price" val="13180" />
+		<set name="price" val="85700" />
 		<set name="commissionItemType" val="NECKLACE" />
 		<set name="enchant_enabled" val="true" />
 		<stats>
@@ -205,11 +170,11 @@
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="neck" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="24" />
+		<set name="crystal_count" val="227" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="SILVER" />
 		<set name="weight" val="150" />
-		<set name="price" val="19160" />
+		<set name="price" val="125000" />
 		<set name="commissionItemType" val="NECKLACE" />
 		<set name="enchant_enabled" val="true" />
 		<stats>
@@ -221,11 +186,11 @@
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="neck" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="31" />
+		<set name="crystal_count" val="294" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="SILVER" />
 		<set name="weight" val="150" />
-		<set name="price" val="24880" />
+		<set name="price" val="162000" />
 		<set name="commissionItemType" val="NECKLACE" />
 		<set name="enchant_enabled" val="true" />
 		<stats>
@@ -237,11 +202,11 @@
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="neck" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="9" />
+		<set name="crystal_count" val="82" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="SILVER" />
 		<set name="weight" val="150" />
-		<set name="price" val="31800" />
+		<set name="price" val="207000" />
 		<set name="commissionItemType" val="NECKLACE" />
 		<set name="enchant_enabled" val="true" />
 		<stats>
@@ -253,11 +218,11 @@
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="neck" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="11" />
+		<set name="crystal_count" val="104" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="SILVER" />
 		<set name="weight" val="150" />
-		<set name="price" val="40120" />
+		<set name="price" val="261000" />
 		<set name="commissionItemType" val="NECKLACE" />
 		<set name="enchant_enabled" val="true" />
 		<stats>
@@ -269,11 +234,11 @@
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="neck" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="16" />
+		<set name="crystal_count" val="157" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="SILVER" />
 		<set name="weight" val="150" />
-		<set name="price" val="60420" />
+		<set name="price" val="393000" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="NECKLACE" />
 		<stats>
@@ -285,11 +250,11 @@
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="neck" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
+		<set name="crystal_count" val="107" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="SILVER" />
 		<set name="weight" val="150" />
-		<set name="price" val="124240" />
+		<set name="price" val="808000" />
 		<set name="commissionItemType" val="NECKLACE" />
 		<set name="enchant_enabled" val="true" />
 		<stats>
@@ -301,11 +266,11 @@
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="neck" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="24" />
+		<set name="crystal_count" val="226" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="SILVER" />
 		<set name="weight" val="150" />
-		<set name="price" val="86880" />
+		<set name="price" val="565000" />
 		<set name="commissionItemType" val="NECKLACE" />
 		<set name="enchant_enabled" val="true" />
 		<stats>
@@ -313,78 +278,45 @@
 		</stats>
 	</item>
 	<item id="920" name="Tateossian Necklace" type="Armor">
-		<!-- Tateossian Necklace. Produces the effect of MP +42. -->
+		<!-- MP +42. -->
 		<set name="icon" val="icon.accessory_tateossian_necklace_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="neck" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="139" />
+		<set name="crystal_count" val="209" />
 		<set name="crystal_type" val="S" />
 		<set name="material" val="SILVER" />
 		<set name="weight" val="150" />
 		<set name="price" val="4361000" />
 		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="NECKLACE" />
 		<stats>
-			<stat type="mDef">95</stat>
+			<stat type="mDef">120</stat>
 			<stat type="maxMp">42</stat>
 		</stats>
 	</item>
-	<item id="921" name="Necklace of Mana" type="Armor">
-		<set name="icon" val="icon.accessary_necklace_of_mana_i00" />
+	<item id="922" name="Sage's Necklace" additionalName="Not Available" type="Armor">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="neck" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
+		<set name="crystal_count" val="226" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="SILVER" />
 		<set name="weight" val="150" />
-		<set name="price" val="124240" />
+		<set name="price" val="1230000" />
 		<set name="commissionItemType" val="NECKLACE" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="mDef">68</stat>
-		</stats>
-	</item>
-	<item id="922" name="Sage's Necklace" type="Armor">
-		<set name="icon" val="icon.accessary_sages_necklace_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="neck" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="17" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="SILVER" />
-		<set name="weight" val="150" />
-		<set name="price" val="189600" />
-		<set name="commissionItemType" val="NECKLACE" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="mDef">72</stat>
-		</stats>
-	</item>
-	<item id="923" name="Paradia Necklace" type="Armor">
-		<set name="icon" val="icon.accessary_paradia_necklace_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="neck" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="17" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="SILVER" />
-		<set name="weight" val="150" />
-		<set name="price" val="189600" />
-		<set name="commissionItemType" val="NECKLACE" />
-		<set name="enchant_enabled" val="true" />
 		<stats>
 			<stat type="mDef">72</stat>
 		</stats>
 	</item>
 	<item id="924" name="Majestic Necklace" type="Armor">
-		<!-- Majestic Necklace. Produces the effect of MP +33. -->
+		<!-- A necklace filled with the majestic power. <font color=bbaa88><Base effect></font>. MP +33 -->
 		<set name="icon" val="icon.accessary_inferno_necklace_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="neck" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="106" />
+		<set name="crystal_count" val="226" />
 		<set name="crystal_type" val="A" />
 		<set name="material" val="SILVER" />
 		<set name="weight" val="150" />
@@ -396,141 +328,45 @@
 			<stat type="maxMp">33</stat>
 		</stats>
 	</item>
-	<item id="925" name="Necklace of Solar Eclipse" type="Armor">
-		<set name="icon" val="icon.accessary_necklace_of_sola_eclipse_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="neck" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="SILVER" />
-		<set name="weight" val="150" />
-		<set name="price" val="124240" />
-		<set name="commissionItemType" val="NECKLACE" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="mDef">68</stat>
-		</stats>
-	</item>
 	<item id="926" name="Black Ore Necklace" type="Armor">
 		<set name="icon" val="icon.accessary_necklace_of_black_ore_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="neck" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="17" />
+		<set name="crystal_count" val="164" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="SILVER" />
 		<set name="weight" val="150" />
-		<set name="price" val="189600" />
+		<set name="price" val="1230000" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="NECKLACE" />
 		<stats>
 			<stat type="mDef">72</stat>
 		</stats>
 	</item>
-	<item id="927" name="Summoning Necklace" type="Armor">
-		<set name="icon" val="icon.accessary_necklace_of_summons_i00" />
+	<item id="931" name="Necklace of Grace" additionalName="Not Available" type="Armor">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="neck" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
+		<set name="crystal_count" val="164" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="SILVER" />
 		<set name="weight" val="150" />
-		<set name="price" val="124240" />
+		<set name="price" val="808000" />
 		<set name="commissionItemType" val="NECKLACE" />
-		<set name="enchant_enabled" val="true" />
 		<stats>
 			<stat type="mDef">68</stat>
-		</stats>
-	</item>
-	<item id="928" name="Otherworldly Necklace" type="Armor">
-		<set name="icon" val="icon.accessary_another_worlds_necklace_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="neck" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="17" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="SILVER" />
-		<set name="weight" val="150" />
-		<set name="price" val="189600" />
-		<set name="commissionItemType" val="NECKLACE" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="mDef">72</stat>
-		</stats>
-	</item>
-	<item id="929" name="Elemental Necklace" type="Armor">
-		<set name="icon" val="icon.accessary_elemental_necklace_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="neck" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="17" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="SILVER" />
-		<set name="weight" val="150" />
-		<set name="price" val="189600" />
-		<set name="commissionItemType" val="NECKLACE" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="mDef">72</stat>
-		</stats>
-	</item>
-	<item id="930" name="Necklace of Phantom" type="Armor">
-		<set name="icon" val="icon.accessary_necklace_of_phantom_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="neck" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="106" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="SILVER" />
-		<set name="weight" val="150" />
-		<set name="price" val="1998000" />
-		<set name="commissionItemType" val="NECKLACE" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="mDef">80</stat>
-		</stats>
-	</item>
-	<item id="931" name="Necklace of Grace" type="Armor">
-		<set name="icon" val="icon.accessary_necklace_of_grace_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="neck" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="SILVER" />
-		<set name="weight" val="150" />
-		<set name="price" val="124240" />
-		<set name="commissionItemType" val="NECKLACE" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="mDef">68</stat>
-		</stats>
-	</item>
-	<item id="932" name="Necklace of Holy Spirit" type="Armor">
-		<set name="icon" val="icon.accessary_necklace_of_holy_spirit_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="neck" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="17" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="SILVER" />
-		<set name="weight" val="150" />
-		<set name="price" val="189600" />
-		<set name="commissionItemType" val="NECKLACE" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="mDef">72</stat>
 		</stats>
 	</item>
 	<item id="933" name="Phoenix Necklace" type="Armor">
-		<!-- Phoenix Necklace. Produces the effect of MP +26. -->
+		<!-- A necklace filled with the power of the phoenix. <font color=bbaa88><Base effect></font>. MP +26 -->
 		<set name="icon" val="icon.accessary_phoenixs_necklace_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="neck" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="71" />
+		<set name="crystal_count" val="164" />
 		<set name="crystal_type" val="A" />
 		<set name="material" val="SILVER" />
 		<set name="weight" val="150" />
@@ -542,50 +378,18 @@
 			<stat type="maxMp">26</stat>
 		</stats>
 	</item>
-	<item id="934" name="Cerberus Necklace" type="Armor">
-		<set name="icon" val="icon.accessary_cerberuss_necklace_i00" />
+	<item id="936" name="Necklace of Blessing" additionalName="Not Available" type="Armor">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="neck" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="106" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="SILVER" />
-		<set name="weight" val="150" />
-		<set name="price" val="1998000" />
-		<set name="commissionItemType" val="NECKLACE" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="mDef">80</stat>
-		</stats>
-	</item>
-	<item id="935" name="Necklace of Aid" type="Armor">
-		<set name="icon" val="icon.accessary_necklace_of_assistance_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="neck" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
+		<set name="crystal_count" val="164" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="SILVER" />
 		<set name="weight" val="150" />
-		<set name="price" val="124240" />
+		<set name="price" val="808000" />
 		<set name="commissionItemType" val="NECKLACE" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="mDef">68</stat>
-		</stats>
-	</item>
-	<item id="936" name="Necklace of Blessing" type="Armor">
-		<set name="icon" val="icon.accessary_necklace_of_blessing_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="neck" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="SILVER" />
-		<set name="weight" val="150" />
-		<set name="price" val="124240" />
-		<set name="commissionItemType" val="NECKLACE" />
-		<set name="enchant_enabled" val="true" />
 		<stats>
 			<stat type="mDef">68</stat>
 		</stats>
@@ -602,8 +406,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="938" name="Deck" type="EtcItem">
-		<set name="icon" val="icon.etc_spell_books_red_i00" />
+	<item id="938" name="Deck" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="SILVER" />
 		<set name="is_tradable" val="false" />
@@ -665,7 +470,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="944" name="Deathknight Skull" type="EtcItem">
+	<item id="944" name="Death Knight's Skull" type="EtcItem">
 		<set name="icon" val="icon.armor_head15" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -686,7 +491,7 @@
 		<set name="weight" val="1400" />
 		<set name="commissionItemType" val="SHIELD" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="528" />
+		<set name="price" val="3440" />
 		<stats>
 			<stat type="rEvas">-8</stat>
 			<stat type="rShld">20</stat>
@@ -694,6 +499,7 @@
 		</stats>
 	</item>
 	<item id="946" name="Skeleton Dagger" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dagger_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
@@ -702,264 +508,152 @@
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1100" />
-		<set name="price" val="13320" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="66600" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
 		<stats>
 			<stat type="pAtk">16</stat>
 			<stat type="mAtk">13</stat>
-			<stat type="rCrit">12</stat>
+			<stat type="critRate">12</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">433</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
-	<item id="947" name="Scroll: Enchant Weapon (B-grade)" type="EtcItem">
-		<!-- When enchanted, P. Atk. +3 for B-grade one-handed swords, one-handed blunts, daggers, spears, and other weapons. P. Atk. +4 for two-handed swords, two-handed blunts, dualswords, and two-handed fist weapons. P. Atk. +6 for bows. M. Atk. +3 for all weapons. Starting at +4, P. Atk. / M. Atk. bonus double. Enchanting is safe up to +3. -->
+	<item id="947" name="Scroll: Enchant B-grade Weapon" type="EtcItem">
+		<!-- A scroll for enchanting B-grade weapons. <font color=eeaa22>Enchanting is safe up to +4.</font> -->
 		<set name="icon" val="icon.etc_scroll_of_enchant_weapon_i03" />
 		<set name="default_action" val="SKILL_REDUCE" />
 		<set name="etcitem_type" val="ENCHT_WP" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="10" />
 		<set name="price" val="500000" />
 		<set name="is_stackable" val="true" />
 		<set name="is_oly_restricted" val="true" />
-		<set name="is_event_restricted" val="true" />
 		<set name="handler" val="EnchantScrolls" />
 		<set name="commissionItemType" val="SCROLL_ENCHANT_WEAPON" />
 		<skills>
-			<skill id="2015" level="1" /> <!-- Scroll: Enchant Weapon (B-grade) -->
+			<skill id="2015" level="1" /> <!-- Scroll: Enchant B-grade Weapon -->
 		</skills>
 	</item>
-	<item id="948" name="Scroll: Enchant Armor (B-grade)" type="EtcItem">
-		<!-- P. Def. +1 for B-grade armor and accessories. Starting from +4, P. Def. +3. Can be safely enchanted up to +3. For one-piece armor, it can safely be enchanted up to +4. HP gradually increases with each enchant level starting from +4. -->
+	<item id="948" name="Scroll: Enchant B-grade Armor" type="EtcItem">
+		<!-- A scroll for enchanting B-grade upper armor/ lower armor/ full-body armor/ helmets/ gloves/ boots/ sigils/ shields. <font color=eeaa22>Enchanting is safe up to +4.</font> -->
 		<set name="icon" val="icon.etc_scroll_of_enchant_armor_i03" />
 		<set name="default_action" val="SKILL_REDUCE" />
 		<set name="etcitem_type" val="ENCHT_AM" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="10" />
 		<set name="price" val="80000" />
 		<set name="is_stackable" val="true" />
 		<set name="is_oly_restricted" val="true" />
-		<set name="is_event_restricted" val="true" />
 		<set name="handler" val="EnchantScrolls" />
 		<set name="commissionItemType" val="SCROLL_ENCHANT_ARMOR" />
 		<skills>
-			<skill id="2016" level="1" /> <!-- Scroll: Enchant Armor (B-grade) -->
+			<skill id="2016" level="1" /> <!-- Scroll: Enchant B-grade Armor -->
 		</skills>
 	</item>
-	<item id="949" name="Crystal Scroll: Enchant Weapon (B-grade)" type="EtcItem">
-		<!-- Scroll of enchantment that empowers a B-grade weapon. -->
-		<set name="icon" val="icon.etc_scroll_of_enchant_weapon_i01" />
-		<set name="default_action" val="SKILL_REDUCE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
-		<set name="is_oly_restricted" val="true" />
-		<set name="is_event_restricted" val="true" />
-		<set name="commissionItemType" val="SCROLL_ENCHANT_WEAPON" />
-		<set name="handler" val="EnchantScrolls" />
-	</item>
-	<item id="950" name="Crystal Scroll: Enchant Armor (B-grade)" type="EtcItem">
-		<!-- Scroll of enchantment that empowers a B-grade armor. -->
-		<set name="icon" val="icon.etc_scroll_of_enchant_armor_i01" />
-		<set name="default_action" val="SKILL_REDUCE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
-		<set name="is_oly_restricted" val="true" />
-		<set name="is_event_restricted" val="true" />
-		<set name="commissionItemType" val="SCROLL_ENCHANT_ARMOR" />
-		<set name="handler" val="EnchantScrolls" />
-	</item>
-	<item id="951" name="Scroll: Enchant Weapon (C-grade)" type="EtcItem">
-		<!-- When enchanted, P. Atk. +3 for C-grade one-handed swords, one-handed blunts, daggers, spears, and other weapons. P. Atk. +4 for two-handed swords, two-handed blunts, dualswords, and two-handed fist weapons. P. Atk. +6 for bows. M. Atk. +3 for all weapons. Starting at +4, P. Atk. / M. Atk. bonus double. Enchanting is safe up to +3. -->
+	<item id="951" name="Scroll: Enchant C-grade Weapon" type="EtcItem">
+		<!-- A scroll for enchanting C-grade weapons. <font color=eeaa22>Enchanting is safe up to +4.</font> -->
 		<set name="icon" val="icon.etc_scroll_of_enchant_weapon_i02" />
 		<set name="default_action" val="SKILL_REDUCE" />
 		<set name="etcitem_type" val="ENCHT_WP" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="10" />
 		<set name="price" val="110000" />
 		<set name="is_stackable" val="true" />
 		<set name="is_oly_restricted" val="true" />
-		<set name="is_event_restricted" val="true" />
 		<set name="handler" val="EnchantScrolls" />
 		<set name="commissionItemType" val="SCROLL_ENCHANT_WEAPON" />
 		<skills>
-			<skill id="2017" level="1" /> <!-- Scroll: Enchant Weapon (C-grade) -->
+			<skill id="2017" level="1" /> <!-- Scroll: Enchant C-grade Weapon -->
 		</skills>
 	</item>
-	<item id="952" name="Scroll: Enchant Armor (C-grade)" type="EtcItem">
-		<!-- P. Def. +1 for C-grade armor and accessories. Increases by 3 starting from +4. It can safely be enchanted up to +3. For one-piece armor, it can safely be enchanted up to +4. HP gradually increases with each enchant level starting from +4. -->
+	<item id="952" name="Scroll: Enchant C-grade Armor" type="EtcItem">
+		<!-- A scroll for enchanting C-grade upper armor/ lower armor/ full-body armor/ helmets/ gloves/ boots/ sigils/ shields. <font color=eeaa22>Enchanting is safe up to +4.</font> -->
 		<set name="icon" val="icon.etc_scroll_of_enchant_armor_i02" />
 		<set name="default_action" val="SKILL_REDUCE" />
 		<set name="etcitem_type" val="ENCHT_AM" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="10" />
 		<set name="price" val="15000" />
 		<set name="is_stackable" val="true" />
 		<set name="is_oly_restricted" val="true" />
-		<set name="is_event_restricted" val="true" />
 		<set name="handler" val="EnchantScrolls" />
 		<set name="commissionItemType" val="SCROLL_ENCHANT_ARMOR" />
 		<skills>
-			<skill id="2018" level="1" /> <!-- Scroll: Enchant Armor (C-grade) -->
+			<skill id="2018" level="1" /> <!-- Scroll: Enchant C-grade Armor -->
 		</skills>
 	</item>
-	<item id="953" name="Crystal Scroll: Enchant Weapon (C-grade)" type="EtcItem">
-		<!-- Scroll of enchantment that empowers a C-grade weapon. -->
-		<set name="icon" val="icon.etc_scroll_of_enchant_weapon_i01" />
-		<set name="default_action" val="SKILL_REDUCE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
-		<set name="is_oly_restricted" val="true" />
-		<set name="is_event_restricted" val="true" />
-		<set name="commissionItemType" val="SCROLL_ENCHANT_WEAPON" />
-		<set name="handler" val="EnchantScrolls" />
-	</item>
-	<item id="954" name="Crystal Scroll: Enchant Armor (C-grade)" type="EtcItem">
-		<!-- Scroll of enchantment that empowers a C-grade armor. -->
-		<set name="icon" val="icon.etc_scroll_of_enchant_armor_i01" />
-		<set name="default_action" val="SKILL_REDUCE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
-		<set name="is_oly_restricted" val="true" />
-		<set name="is_event_restricted" val="true" />
-		<set name="commissionItemType" val="SCROLL_ENCHANT_ARMOR" />
-		<set name="handler" val="EnchantScrolls" />
-	</item>
-	<item id="955" name="Scroll: Enchant Weapon (D-grade)" type="EtcItem">
-		<!-- When enchanted, P. Atk. +2 for all D-grade weapons with the exception of bows, which increases by 4. M. Atk. +2 for all weapons. Starting at +4, P. Atk. / M. Atk. bonus double. Enchanting is safe up to +3. -->
+	<item id="955" name="Scroll: Enchant D-grade Weapon" type="EtcItem">
+		<!-- A scroll for enchanting D-grade weapons. <font color=eeaa22>Enchanting is safe up to +4.</font> -->
 		<set name="icon" val="icon.etc_scroll_of_enchant_weapon_i01" />
 		<set name="default_action" val="SKILL_REDUCE" />
 		<set name="etcitem_type" val="ENCHT_WP" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="10" />
 		<set name="price" val="50000" />
 		<set name="is_stackable" val="true" />
 		<set name="is_oly_restricted" val="true" />
-		<set name="is_event_restricted" val="true" />
 		<set name="handler" val="EnchantScrolls" />
 		<set name="commissionItemType" val="SCROLL_ENCHANT_WEAPON" />
 		<skills>
-			<skill id="2019" level="1" /> <!-- Scroll: Enchant Weapon (D-grade) -->
+			<skill id="2019" level="1" /> <!-- Scroll: Enchant D-grade Weapon -->
 		</skills>
 	</item>
-	<item id="956" name="Scroll: Enchant Armor (D-grade)" type="EtcItem">
-		<!-- P. Def. +1 for D-grade armor and accessories. Increases by 3 starting from +4. It can safely be enchanted up to +3. For one-piece armor, it can safely be enchanted up to +4. HP gradually increases with each enchant level starting from +4. -->
+	<item id="956" name="Scroll: Enchant D-grade Armor" type="EtcItem">
+		<!-- A scroll for enchanting D-grade upper armor/ lower armor/ full-body armor/ helmets/ gloves/ boots/ sigils/ shields. <font color=eeaa22>Enchanting is safe up to +4.</font> -->
 		<set name="icon" val="icon.etc_scroll_of_enchant_armor_i01" />
 		<set name="default_action" val="SKILL_REDUCE" />
 		<set name="etcitem_type" val="ENCHT_AM" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="10" />
 		<set name="price" val="6000" />
 		<set name="is_stackable" val="true" />
 		<set name="is_oly_restricted" val="true" />
-		<set name="is_event_restricted" val="true" />
 		<set name="handler" val="EnchantScrolls" />
 		<set name="commissionItemType" val="SCROLL_ENCHANT_ARMOR" />
 		<skills>
-			<skill id="2020" level="1" /> <!-- Scroll: Enchant Armor (D-grade) -->
+			<skill id="2020" level="1" /> <!-- Scroll: Enchant D-grade Armor -->
 		</skills>
 	</item>
-	<item id="957" name="Crystal Scroll: Enchant Weapon (D-grade)" type="EtcItem">
-		<!-- Scroll of enchantment that empowers a D-grade weapon. -->
-		<set name="icon" val="icon.etc_scroll_of_enchant_weapon_i01" />
-		<set name="default_action" val="SKILL_REDUCE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
-		<set name="is_oly_restricted" val="true" />
-		<set name="is_event_restricted" val="true" />
-		<set name="commissionItemType" val="SCROLL_ENCHANT_WEAPON" />
-		<set name="handler" val="EnchantScrolls" />
-	</item>
-	<item id="958" name="Crystal Scroll: Enchant Armor (D-grade)" type="EtcItem">
-		<!-- Scroll of enchantment that empowers a D-grade armor. -->
-		<set name="icon" val="icon.etc_scroll_of_enchant_armor_i01" />
-		<set name="default_action" val="SKILL_REDUCE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
-		<set name="is_oly_restricted" val="true" />
-		<set name="is_event_restricted" val="true" />
-		<set name="commissionItemType" val="SCROLL_ENCHANT_ARMOR" />
-		<set name="handler" val="EnchantScrolls" />
-	</item>
-	<item id="959" name="Scroll: Enchant Weapon (S-grade)" type="EtcItem">
-		<!-- When enchanted, P. Atk. +5 for S-grade one-handed swords, one-handed blunts, daggers, spears, and other weapons. P. Atk. +6 for two-handed swords, two-handed blunts, dualswords, and two-handed fist weapons. P. Atk. +10 for bows. M. Atk. +4 for all weapons. Starting at +4, P. Atk. / M. Atk. bonus double. Enchanting is safe up to +3. -->
+	<item id="959" name="Scroll: Enchant S-grade Weapon" type="EtcItem">
+		<!-- The item is not available. <font color=eeaa22>Enchanting is safe up to +4.</font> -->
 		<set name="icon" val="icon.etc_scroll_of_enchant_weapon_i05" />
 		<set name="default_action" val="SKILL_REDUCE" />
 		<set name="etcitem_type" val="ENCHT_WP" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="10" />
 		<set name="price" val="5000000" />
 		<set name="is_stackable" val="true" />
 		<set name="is_oly_restricted" val="true" />
-		<set name="is_event_restricted" val="true" />
 		<set name="handler" val="EnchantScrolls" />
 		<set name="commissionItemType" val="SCROLL_ENCHANT_WEAPON" />
 		<skills>
-			<skill id="2021" level="1" /> <!-- Scroll: Enchant Weapon (S-grade) -->
+			<skill id="2021" level="1" /> <!-- Scroll: Enchant S-grade Weapon -->
 		</skills>
 	</item>
-	<item id="960" name="Scroll: Enchant Armor (S-grade)" type="EtcItem">
-		<!-- When enchanted, P. Def. Increases by 1 for S-grade armor and accessories. Starting at +4, P. Def. increases by 3 and a HP bonus is granted. Enchanting is safe up to +3, but one-piece body armor can be safely enchanted up to +4. -->
+	<item id="960" name="Scroll: Enchant S-grade Armor" type="EtcItem">
+		<!-- The item is not available. <font color=eeaa22>Enchanting is safe up to +4.</font> -->
 		<set name="icon" val="icon.etc_scroll_of_enchant_armor_i05" />
 		<set name="default_action" val="SKILL_REDUCE" />
 		<set name="etcitem_type" val="ENCHT_AM" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="10" />
 		<set name="price" val="500000" />
 		<set name="is_stackable" val="true" />
 		<set name="is_oly_restricted" val="true" />
-		<set name="is_event_restricted" val="true" />
 		<set name="handler" val="EnchantScrolls" />
 		<set name="commissionItemType" val="SCROLL_ENCHANT_ARMOR" />
 		<skills>
-			<skill id="2022" level="1" /> <!-- Scroll: Enchant Armor (S-grade) -->
+			<skill id="2022" level="1" /> <!-- Scroll: Enchant S-grade Armor -->
 		</skills>
 	</item>
-	<item id="961" name="Crystal Scroll: Enchant Weapon (S-grade)" type="EtcItem">
-		<!-- Scroll of enchantment that empowers an S-grade weapon. -->
-		<set name="icon" val="icon.etc_scroll_of_enchant_weapon_i01" />
-		<set name="default_action" val="SKILL_REDUCE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
-		<set name="is_oly_restricted" val="true" />
-		<set name="is_event_restricted" val="true" />
-		<set name="commissionItemType" val="SCROLL_ENCHANT_WEAPON" />
-		<set name="handler" val="EnchantScrolls" />
-	</item>
-	<item id="962" name="Crystal Scroll: Enchant Armor (S-grade)" type="EtcItem">
-		<!-- Scroll of enchantment that empowers an S-grade armor -->
-		<set name="icon" val="icon.etc_scroll_of_enchant_armor_i01" />
-		<set name="default_action" val="SKILL_REDUCE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
-		<set name="is_oly_restricted" val="true" />
-		<set name="is_event_restricted" val="true" />
-		<set name="commissionItemType" val="SCROLL_ENCHANT_ARMOR" />
-		<set name="handler" val="EnchantScrolls" />
-	</item>
-	<item id="963" name="Orc Arrowhead" type="EtcItem">
-		<!-- Arrowhead that Turath orc marksmen use on Talking Island. Collect these and take to Master Minia. -->
-		<set name="icon" val="icon.weapon_winged_spear_i00" />
+	<item id="963" name="Orc Arrowhead" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. An arrowhead that Tunath Orc Snipers use on Talking Island. Collect these and take them to Master Minia. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -970,7 +664,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="964" name="Alberius' Letter" type="EtcItem">
-		<!-- Letter from Alberius. Take this to Master Cobendell. -->
+		<!-- Letter from Alberius. Take it to Master Cobendell. -->
 		<set name="icon" val="icon.etc_scroll_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -994,7 +688,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="966" name="Dryad's Tears" type="EtcItem">
-		<!-- Jewel that contains the essence of a dryad's soul. Gather ten of these and take them to Master Cobendell. -->
+		<!-- Jewel that contains the essence of a dryad's soul. Gather 10 of these and take them to Master Cobendell. -->
 		<set name="icon" val="icon.etc_crystal_ball_green_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1006,7 +700,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="967" name="Cobendell's Medicine" type="EtcItem">
-		<!-- Cobendell's medicine -->
+		<!-- Master Cobendell's medicine. -->
 		<set name="icon" val="icon.item_canuse24" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1018,7 +712,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="968" name="Karrod's Letter" type="EtcItem">
-		<!-- Letter written by Blacksmith Karrod. Take this to the Abyssal Celebrant Cecktinon in the Shilen Temple. -->
+		<!-- Letter written by Blacksmith Karrod. Take this to the Abyssal Celebrant Cecktinon in the Shillien Temple. -->
 		<set name="icon" val="icon.etc_scroll_gray_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1041,8 +735,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="970" name="Cecktinon's Second Voucher" type="EtcItem">
-		<!-- Introduction letter from the Abyssal Celebrant Cecktinon. Go to the School of Dark Arts, hunt skeletons, and gather 10 bone fragments. -->
+	<item id="970" name="Cecktinon's First Voucher" type="EtcItem">
+		<!-- A note from Magister Harne. Go to the School of Dark Arts and collect 10 Bone Fragments there. -->
 		<set name="icon" val="icon.etc_letter_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1066,7 +760,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="972" name="Preserving Oil" type="EtcItem">
-		<!-- Oil that when used, prevents the rotting of corpses. Take this and go hunt zombies in the swamps. -->
+		<!-- Oil that prevents corpses from rotting. Take it to the Swampland for zombie hunting. -->
 		<set name="icon" val="icon.etc_potion_clear_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1102,7 +796,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="975" name="Blood Saber" type="Weapon">
-		<!-- An Oriharukon sword crafted in the Abella style of the east. -->
+		<!-- An oriharukon sword crafted in the Abella style of the east. <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ Element Weavers/ Wargs></font> -->
 		<set name="icon" val="icon.weapon_broad_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
@@ -1111,7 +805,7 @@
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="ORIHARUKON" />
 		<set name="weight" val="1450" />
-		<set name="price" val="5160" />
+		<set name="price" val="33600" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="ONE_HAND_SWORD" />
@@ -1119,14 +813,14 @@
 		<stats>
 			<stat type="pAtk">14</stat>
 			<stat type="mAtk">11</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">379</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
 	<item id="976" name="1st Badge of Sentinel" type="EtcItem">
-		<!-- A badge that certifies that its bearer is an Elven Sentinel. Destroy an orc Tanuki skullcrusher and report to Sentinel Kendell. -->
+		<!-- A badge that shows that its bearer is an Elven Sentinel. Destroy Tanuki Skullcrusher and report to Sentinel Kendell. -->
 		<set name="icon" val="icon.item_system03" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1137,8 +831,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="977" name="2nd Badge of Sentinel" type="EtcItem">
-		<!-- A badge that certifies that its bearer is an Elven Sentinel. Destroy an orc Bhato bloodspear and report to Sentinel Kendell. -->
+	<item id="977" name="1st Badge of Sentinel" type="EtcItem">
+		<!-- A badge that shows that its bearer is an Elven Sentinel. Destroy Bhato Bloodspear and report to Sentinel Kendell. -->
 		<set name="icon" val="icon.item_system03" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1150,7 +844,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="978" name="Skullcrusher Amulet" type="EtcItem">
-		<!-- The amulet that represents the Skullcrusher Orc tribe. Take this to Sentinel Kendell. -->
+		<!-- An amulet worn by the Skullcrusher Orc tribe. Take it to Sentinel Kendell. -->
 		<set name="icon" val="icon.item_normal145" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1162,7 +856,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="979" name="Bloodspear Amulet" type="EtcItem">
-		<!-- The amulet that represents the Bloodspear Orc tribe. Take this to Sentinel Kendell. -->
+		<!-- An amulet worn by the Bloodspear Orc tribe. Take it to Sentinel Kendell. -->
 		<set name="icon" val="icon.item_normal89" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1173,20 +867,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="980" name="0" type="EtcItem">
-		<!-- 0 -->
-		<set name="icon" val="icon.weapon_mace23" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="STEEL" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_sellable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="is_stackable" val="true" />
-		<set name="is_questitem" val="true" />
-	</item>
 	<item id="981" name="Red Sunset Sword" type="Weapon">
-		<!-- Sword used by warriors belonging to the Red Sunset clan. -->
+		<!-- A sword used by warriors from the Red Sunset Clan. <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Rose/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_brandish_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
@@ -1195,7 +877,7 @@
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1300" />
-		<set name="price" val="3900" />
+		<set name="price" val="25500" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="ONE_HAND_SWORD" />
@@ -1203,7 +885,7 @@
 		<stats>
 			<stat type="pAtk">16</stat>
 			<stat type="mAtk">10</stat>
-			<stat type="rCrit">8</stat>
+			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
@@ -1222,7 +904,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="983" name="Kendell's Letter" type="EtcItem">
-		<!-- Kendell's letter -->
+		<!-- Kendell's letter. -->
 		<set name="icon" val="icon.item_normal20" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1234,7 +916,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="984" name="1st Onyx Talisman" type="EtcItem">
-		<!-- Necklace crafted of onyx. Take this to Abyssal Celebrant Kartia. -->
+		<!-- A necklace crafted of onyx. Take it to Abyssal Celebrant Kartia. -->
 		<set name="icon" val="icon.accessary_sages_necklace_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1245,8 +927,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="985" name="2nd Onyx Talisman" type="EtcItem">
-		<!-- Necklace crafted of onyx. Recover the original scrolls from the blackskull Orcs and bring them to Abyssal Celebrant Kartia. -->
+	<item id="985" name="1st Onyx Talisman" type="EtcItem">
+		<!-- A necklace crafted of onyx. Recover the scrolls from the Tumran Orcs and bring them to Abyssal Celebrant Kartia. -->
 		<set name="icon" val="icon.accessary_sages_necklace_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1258,7 +940,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="986" name="Ancient Scroll" type="EtcItem">
-		<!-- Ancient scroll called Kaysha's Revelation. Take it along with the clay tablet to Abyssal Celebrant Kartia. -->
+		<!-- An ancient scroll called 'Kaysha's Revelations'. Take it along with Clay Tablet to Abyssal Celebrant Kartia. -->
 		<set name="icon" val="icon.etc_scroll_gray_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1270,7 +952,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="987" name="Ancient Clay Tablet" type="EtcItem">
-		<!-- Ancient clay tablet engraved with text. Take it along with the ancient scroll to Abyssal Celebrant Kartia. -->
+		<!-- An ancient clay tablet engraved with text. Take it along with Ancient Scroll to Abyssal Celebrant Kartia. -->
 		<set name="icon" val="icon.etc_plate_glay_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1282,7 +964,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="988" name="Kartia's Translation" type="EtcItem">
-		<!-- Kartia's translation of Kaysha's Revelations. Take it to Tetrarch Thifiell. -->
+		<!-- Kartia's translation of Kaysha's Revelations. Take it to Great Hierarch Thifiell. -->
 		<set name="icon" val="icon.etc_piece_of_paper_gray_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1294,7 +976,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="989" name="Eldritch Dagger" type="Weapon">
-		<!-- Steel dagger engraved with the runes of Shilen and Gran Kain. -->
+		<!-- A steel dagger engraved with the runes of Shillien and Gran Kain. <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_knife_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
@@ -1303,7 +985,7 @@
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1130" />
-		<set name="price" val="3900" />
+		<set name="price" val="25500" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
@@ -1311,15 +993,16 @@
 		<stats>
 			<stat type="pAtk">11</stat>
 			<stat type="mAtk">10</stat>
-			<stat type="rCrit">12</stat>
+			<stat type="critRate">12</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">433</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
-	<item id="990" name="Fist000" type="Armor">
-		<set name="icon" val="icon.item_canuse27" />
+	<item id="990" name="Fist000" additionalName="Not Available" type="Armor">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="gloves" />
 		<set name="immediate_effect" val="true" />
@@ -1327,13 +1010,14 @@
 		<set name="weight" val="60" />
 		<set name="commissionItemType" val="GLOVES" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="6" />
+		<set name="price" val="37" />
 		<stats>
 			<stat type="pDef">9</stat>
 		</stats>
 	</item>
-	<item id="991" name="Fist001" type="Armor">
-		<set name="icon" val="icon.item_normal26" />
+	<item id="991" name="Fist001" additionalName="Not Available" type="Armor">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="gloves" />
 		<set name="immediate_effect" val="true" />
@@ -1341,13 +1025,14 @@
 		<set name="weight" val="60" />
 		<set name="commissionItemType" val="GLOVES" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="6" />
+		<set name="price" val="37" />
 		<stats>
 			<stat type="pDef">9</stat>
 		</stats>
 	</item>
-	<item id="992" name="Fist002" type="Armor">
-		<set name="icon" val="icon.armor_head15" />
+	<item id="992" name="Fist002" additionalName="Not Available" type="Armor">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="gloves" />
 		<set name="immediate_effect" val="true" />
@@ -1355,13 +1040,14 @@
 		<set name="weight" val="60" />
 		<set name="commissionItemType" val="GLOVES" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="6" />
+		<set name="price" val="37" />
 		<stats>
 			<stat type="pDef">9</stat>
 		</stats>
 	</item>
-	<item id="993" name="Fist003" type="Armor">
-		<set name="icon" val="icon.armor_head15" />
+	<item id="993" name="Fist003" additionalName="Not Available" type="Armor">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="gloves" />
 		<set name="immediate_effect" val="true" />
@@ -1369,13 +1055,14 @@
 		<set name="weight" val="60" />
 		<set name="commissionItemType" val="GLOVES" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="6" />
+		<set name="price" val="37" />
 		<stats>
 			<stat type="pDef">9</stat>
 		</stats>
 	</item>
-	<item id="994" name="Fist004" type="Armor">
-		<set name="icon" val="icon.item_normal46" />
+	<item id="994" name="Fist004" additionalName="Not Available" type="Armor">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="gloves" />
 		<set name="immediate_effect" val="true" />
@@ -1383,13 +1070,14 @@
 		<set name="weight" val="60" />
 		<set name="commissionItemType" val="GLOVES" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="6" />
+		<set name="price" val="37" />
 		<stats>
 			<stat type="pDef">9</stat>
 		</stats>
 	</item>
-	<item id="995" name="Fist005" type="Armor">
-		<set name="icon" val="icon.item_normal20" />
+	<item id="995" name="Fist005" additionalName="Not Available" type="Armor">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="gloves" />
 		<set name="immediate_effect" val="true" />
@@ -1397,13 +1085,14 @@
 		<set name="weight" val="60" />
 		<set name="commissionItemType" val="GLOVES" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="6" />
+		<set name="price" val="37" />
 		<stats>
 			<stat type="pDef">9</stat>
 		</stats>
 	</item>
-	<item id="996" name="Fist006" type="Armor">
-		<set name="icon" val="icon.weapon_ss08" />
+	<item id="996" name="Fist006" additionalName="Not Available" type="Armor">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="gloves" />
 		<set name="immediate_effect" val="true" />
@@ -1411,13 +1100,14 @@
 		<set name="weight" val="60" />
 		<set name="commissionItemType" val="GLOVES" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="6" />
+		<set name="price" val="37" />
 		<stats>
 			<stat type="pDef">9</stat>
 		</stats>
 	</item>
-	<item id="997" name="Fist007" type="Armor">
-		<set name="icon" val="icon.item_normal50" />
+	<item id="997" name="Fist007" additionalName="Not Available" type="Armor">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="gloves" />
 		<set name="immediate_effect" val="true" />
@@ -1425,13 +1115,14 @@
 		<set name="weight" val="60" />
 		<set name="commissionItemType" val="GLOVES" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="6" />
+		<set name="price" val="37" />
 		<stats>
 			<stat type="pDef">9</stat>
 		</stats>
 	</item>
-	<item id="998" name="Fist008" type="Armor">
-		<set name="icon" val="icon.item_normal07" />
+	<item id="998" name="Fist008" additionalName="Not Available" type="Armor">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="gloves" />
 		<set name="immediate_effect" val="true" />
@@ -1439,13 +1130,14 @@
 		<set name="weight" val="60" />
 		<set name="commissionItemType" val="GLOVES" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="6" />
+		<set name="price" val="37" />
 		<stats>
 			<stat type="pDef">9</stat>
 		</stats>
 	</item>
-	<item id="999" name="Fist009" type="Armor">
-		<set name="icon" val="icon.item_normal07" />
+	<item id="999" name="Fist009" additionalName="Not Available" type="Armor">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="gloves" />
 		<set name="immediate_effect" val="true" />
@@ -1453,7 +1145,7 @@
 		<set name="weight" val="60" />
 		<set name="commissionItemType" val="GLOVES" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="6" />
+		<set name="price" val="37" />
 		<stats>
 			<stat type="pDef">9</stat>
 		</stats>

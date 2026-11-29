@@ -232,7 +232,7 @@ fn incoming_damage_is_divided_by_champion_hp() {
     let full = world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp;
 
     // Plain mob first: 50 damage removes 50 HP.
-    combat::npc_receive_damage(&mut world, MOB, KILLER, 50.0, false);
+    combat::npc_receive_damage(&mut world, MOB, KILLER, 50.0, combat::DamageHit::SKILL);
     let plain_after = world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp;
     assert!(
         (full - plain_after - 50.0).abs() < 0.001,
@@ -245,7 +245,7 @@ fn incoming_damage_is_divided_by_champion_hp() {
         .get_component_mut::<Npc>(&MOB)
         .unwrap()
         .champion = true;
-    combat::npc_receive_damage(&mut world, MOB, KILLER, 50.0, false);
+    combat::npc_receive_damage(&mut world, MOB, KILLER, 50.0, combat::DamageHit::SKILL);
     let champ_after = world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp;
     assert!(
         (plain_after - champ_after - 5.0).abs() < 0.001,
@@ -270,7 +270,7 @@ fn the_damage_divisor_respects_the_master_gate() {
         .champion = true;
 
     let before = world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp;
-    combat::npc_receive_damage(&mut world, MOB, KILLER, 50.0, false);
+    combat::npc_receive_damage(&mut world, MOB, KILLER, 50.0, combat::DamageHit::SKILL);
     let after = world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp;
     assert!(
         (before - after - 50.0).abs() < 0.001,
@@ -293,7 +293,7 @@ fn a_zero_champion_hp_disables_the_division() {
         .champion = true;
 
     let before = world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp;
-    combat::npc_receive_damage(&mut world, MOB, KILLER, 30.0, false);
+    combat::npc_receive_damage(&mut world, MOB, KILLER, 30.0, combat::DamageHit::SKILL);
     let after = world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp;
     assert!(
         (before - after - 30.0).abs() < 0.001 && after.is_finite(),
@@ -353,7 +353,16 @@ fn npc_info_carries_the_red_team_only_with_the_aura_on() {
     let build = |world: &World| {
         let v = model::npc::NpcView::of(&world.objects, MOB).expect("a live mob");
         let t = v.npc.template(world).expect("its template");
-        server_packets::npc_info(&v, t, &world.cfg.npc, &world.cfg.champion, &[], None)
+        server_packets::npc_info(
+            &v,
+            t,
+            &world.cfg.npc,
+            &world.cfg.champion,
+            &[],
+            None,
+            world.cfg.general.team_abnormal_effects(),
+            None,
+        )
     };
 
     let plain = build(&world);
@@ -411,7 +420,16 @@ fn npc_info_title_survives_with_the_show_npc_decorations_on() {
 
     let v = model::npc::NpcView::of(&world.objects, MOB).expect("a live mob");
     let t = v.npc.template(&world).expect("its template");
-    let pkt = server_packets::npc_info(&v, t, &world.cfg.npc, &world.cfg.champion, &[], None);
+    let pkt = server_packets::npc_info(
+        &v,
+        t,
+        &world.cfg.npc,
+        &world.cfg.champion,
+        &[],
+        None,
+        world.cfg.general.team_abnormal_effects(),
+        None,
+    );
     assert!(
         contains_utf16(&pkt, "Champion Lv 40"),
         "the decorated branch prefixes CHAMP_TITLE onto \"Lv 40\""
@@ -576,45 +594,50 @@ fn a_champion_pays_multiplied_adena_plus_the_reward_item() {
 /// the champion arm inside `giveItemRandomly`. Without it a champion is a pure
 /// penalty on a collection quest — ten times the HP for the same payout.
 ///
-/// Driven end to end through a real quest (`Q00358`, which asks for one snake
-/// scale per kill) rather than the helper in isolation, so the `self.npc`
-/// lookup that resolves the champion flag is exercised on the live kill path.
+/// Driven end to end through a quest's kill hook rather than the helper in
+/// isolation, so the `self.npc` lookup that resolves the champion flag is
+/// exercised on the live kill path.
 #[test]
 fn a_champion_multiplies_the_quest_item_payout() {
-    const SNAKE_SCALE: i32 = 5868;
-    const SNAKE: i32 = 20672;
     const PLAYER: i32 = 3001;
-    let quest = "Q00358_IllegitimateChildOfTheGoddess";
 
     // One kill of a plain mob, then of a champion, from identical worlds.
-    let scales_from_one_kill = |champion: bool| -> i64 {
+    let items_from_one_kill = |champion: bool| -> i64 {
         let (mut world, _db, _l) = quest_test_world();
-        add_quest_items(&mut world, &[(SNAKE_SCALE, "Snake Scale", true)]);
+        CollectionTestQuest::install(&mut world);
         world.cfg.champion = champion_on();
         // Pin the quest rate so the assertion reads the champion factor alone.
-        world.cfg.rates.rate_quest_drop = 1.0;
+        world.cfg.rates.quest_item_drop_amount_multiplier = 1.0;
 
-        add_test_npc(&mut world, NPC_OID, 30862, "Folk", 60, 100, 0, 0);
+        add_test_npc(
+            &mut world,
+            NPC_OID,
+            CollectionTestQuest::NPC,
+            "Folk",
+            70,
+            100,
+            0,
+            0,
+        );
         let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
-        world
-            .objects
-            .get_component_mut::<Player>(&PLAYER)
-            .unwrap()
-            .level = 65;
-        handle_request_bypass_to_server(
-            &mut world,
-            1,
-            &bypass_body(&format!("npc_{NPC_OID}_Quest {quest}")),
+        CollectionTestQuest::start(&mut world, 1, NPC_OID);
+        assert_eq!(
+            quest_cond(&world, PLAYER, CollectionTestQuest::NAME),
+            Some(1),
+            "quest started"
         );
-        handle_request_bypass_to_server(
-            &mut world,
-            1,
-            &bypass_body(&format!("npc_{NPC_OID}_Quest {quest} 30862-04.htm")),
-        );
-        assert_eq!(quest_cond(&world, PLAYER, quest), Some(1), "quest started");
 
         let mob = NPC_OID + 1;
-        add_test_npc(&mut world, mob, SNAKE, "Monster", 65, 30, 0, 0);
+        add_test_npc(
+            &mut world,
+            mob,
+            CollectionTestQuest::MOB,
+            "Monster",
+            71,
+            30,
+            0,
+            0,
+        );
         world
             .objects
             .get_component_mut::<Npc>(&mob)
@@ -622,12 +645,12 @@ fn a_champion_multiplies_the_quest_item_payout() {
             .champion = champion;
         world.force_roll(0); // give_item_randomly roll_f64 → hit
         crate::game_loop::npc::npc_do_die(&mut world, mob, PLAYER);
-        item_count(&world, PLAYER, SNAKE_SCALE)
+        item_count(&world, PLAYER, CollectionTestQuest::ITEM)
     };
 
-    let plain = scales_from_one_kill(false);
-    let champ = scales_from_one_kill(true);
-    assert_eq!(plain, 1, "a plain kill pays the script's flat 1 scale");
+    let plain = items_from_one_kill(false);
+    let champ = items_from_one_kill(true);
+    assert_eq!(plain, 1, "a plain kill pays the script's flat 1 item");
     assert_eq!(
         champ, 5,
         "a champion kill pays ChampionRewardsAmount (5.0) times as much"
@@ -638,39 +661,40 @@ fn a_champion_multiplies_the_quest_item_payout() {
 /// flagged from before `ChampionEnable` was turned off pays the plain amount.
 #[test]
 fn the_quest_item_multiplier_respects_the_master_gate() {
-    const SNAKE_SCALE: i32 = 5868;
-    const SNAKE: i32 = 20672;
     const PLAYER: i32 = 3001;
-    let quest = "Q00358_IllegitimateChildOfTheGoddess";
 
     let (mut world, _db, _l) = quest_test_world();
-    add_quest_items(&mut world, &[(SNAKE_SCALE, "Snake Scale", true)]);
+    CollectionTestQuest::install(&mut world);
     world.cfg.champion = ChampionConfig {
         enable: false,
         ..champion_on()
     };
-    world.cfg.rates.rate_quest_drop = 1.0;
+    world.cfg.rates.quest_item_drop_amount_multiplier = 1.0;
 
-    add_test_npc(&mut world, NPC_OID, 30862, "Folk", 60, 100, 0, 0);
+    add_test_npc(
+        &mut world,
+        NPC_OID,
+        CollectionTestQuest::NPC,
+        "Folk",
+        70,
+        100,
+        0,
+        0,
+    );
     let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .level = 65;
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest {quest}")),
-    );
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest {quest} 30862-04.htm")),
-    );
+    CollectionTestQuest::start(&mut world, 1, NPC_OID);
 
     let mob = NPC_OID + 1;
-    add_test_npc(&mut world, mob, SNAKE, "Monster", 65, 30, 0, 0);
+    add_test_npc(
+        &mut world,
+        mob,
+        CollectionTestQuest::MOB,
+        "Monster",
+        71,
+        30,
+        0,
+        0,
+    );
     world
         .objects
         .get_component_mut::<Npc>(&mob)
@@ -679,7 +703,7 @@ fn the_quest_item_multiplier_respects_the_master_gate() {
     world.force_roll(0);
     crate::game_loop::npc::npc_do_die(&mut world, mob, PLAYER);
     assert_eq!(
-        item_count(&world, PLAYER, SNAKE_SCALE),
+        item_count(&world, PLAYER, CollectionTestQuest::ITEM),
         1,
         "ChampionEnable = False → no multiplier, even on a flagged mob"
     );
@@ -773,6 +797,7 @@ fn npc_weapon_mastery_needs_the_template_weapon() {
         qualifier: None,
         two_handed: false,
         hp_percent: 0,
+        gate: None,
     })];
     world.data.skill_data.insert_for_test(mastery);
 

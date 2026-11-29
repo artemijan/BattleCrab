@@ -74,6 +74,8 @@ pub struct Model {
     pub language: Option<String>,
     pub faction: i32,
     pub pccafe_points: i32,
+    pub deaths: i32,
+    pub kills: i32,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

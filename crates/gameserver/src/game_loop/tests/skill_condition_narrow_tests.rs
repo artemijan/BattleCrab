@@ -48,19 +48,21 @@ fn dist_carriers_build_their_conditions() {
         "Dash"
     );
     assert!(
-        conds(5413).contains(&C::Constant { passes: false }),
-        "an agathion trick, with no agathions"
+        conds(5413).contains(&C::NeedAgathion),
+        "an agathion trick needs an agathion"
     );
+    let curse = skills.get(6435, 1).expect("Curse of Abyss");
     assert!(
-        conds(2444).iter().any(|c| matches!(
+        curse.target_conditions.iter().any(|c| matches!(
             c,
-            C::CheckClass {
-                class_id: Some(_),
-                affect: AffectType::Caster,
-                is_within: false
-            }
+            C::CheckClassList {
+                class_ids,
+                affect: AffectType::Target,
+                is_within: true
+            } if *class_ids == vec![92, 102, 109]
         )),
-        "Fighter's Will — not for the mage classes"
+        "Curse of Abyss — only the three archer lines: {:?}",
+        curse.target_conditions
     );
 }
 

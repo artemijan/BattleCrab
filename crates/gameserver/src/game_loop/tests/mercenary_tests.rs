@@ -28,6 +28,7 @@ fn siege_zone(castle_id: i32) -> Zone {
         name: format!("test_siege_{castle_id}"),
         kind: ZoneKind::Siege,
         territory: Territory {
+            name: None,
             form: crate::data::spawn_data::ZoneForm::Cuboid {
                 x1: -2000,
                 x2: 2000,
@@ -38,12 +39,16 @@ fn siege_zone(castle_id: i32) -> Zone {
             max_z: 2000,
         },
         castle_id,
+        fort_id: 0,
         clan_hall_id: 0,
         effect: None,
         damage: None,
         swamp: None,
         condition: None,
         mother_tree: None,
+        sayune_map_id: -1,
+        gate: crate::data::zone_data::ZoneGate::default(),
+        teleport: None,
     }
 }
 
@@ -70,6 +75,11 @@ fn merc_world(max_npc_amount: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     world.clans.insert(
         CLAN,
         Clan {
+            sub_pledge_skills: Default::default(),
+            mercenaries: Default::default(),
+            exp: 0,
+            rank: 0,
+            vars: Default::default(),
             id: CLAN,
             name: "Owners".into(),
             leader_id: LORD,
@@ -264,9 +274,7 @@ fn posted_mercenaries_spawn_when_the_siege_starts() {
     t.base_hp_max = 3000.0;
     world.data.npc_data.insert_for_test(t);
     // `start_siege` is a no-op without a registered siege for the castle.
-    world
-        .sieges
-        .insert(CASTLE, model::siege::Siege::new(CASTLE));
+    world.sieges.insert(CASTLE, siege_with_attacker(CASTLE));
     place(&mut world);
     let spot = *world.objects.get_component::<Position>(&LORD).unwrap();
 
@@ -323,4 +331,24 @@ fn a_change_of_ownership_clears_the_postings() {
             .has_component::<model::components::commerce::GroundItem>(&ticket_ground_oid),
         "and the ticket with them"
     );
+}
+
+/// `SiegeGuardManager.spawnMercenary`: a posting stands its guard up for
+/// three seconds (`scheduleDespawn(3000)`) and then takes it away.
+#[test]
+fn a_posting_previews_its_guard_for_three_seconds() {
+    let (mut world, _rx) = merc_world(5);
+    let mut t = crate::data::npc_data::default_template(GUARD_NPC);
+    t.type_name = "Defender".into();
+    t.name = "Mercenary".into();
+    t.level = 60;
+    t.base_hp_max = 3000.0;
+    world.data.npc_data.insert_for_test(t);
+
+    place(&mut world);
+    assert_eq!(npc_count(&mut world, GUARD_NPC), 1, "the preview stands");
+
+    advance_ticks(&mut world, crate::scheduler::ms_to_ticks(3100));
+    assert_eq!(npc_count(&mut world, GUARD_NPC), 0, "and is gone after 3 s");
+    assert_eq!(world.mercenaries[&CASTLE].len(), 1, "the posting stays");
 }

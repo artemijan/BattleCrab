@@ -4,7 +4,7 @@
 //! is a 3D sphere (`calculateDistance3D`) gated by geodata LOS,
 //! `thinkAttack` refuses to engage a target it cannot see and walks a
 //! geo-validated route instead, a chase runs through the same geodata clamp
-//! + path worker as any other walk, hate zeroes for targets outside the 3×3
+//! + path worker as any other walk, hate zeroes for targets outside the 3×3×3
 //!   surrounding regions (`AggroInfo.checkHate`), and a timed-out fighting
 //!   monster teleports back to its spawn.
 
@@ -230,88 +230,7 @@ fn a_chase_with_sight_but_no_walkable_line_asks_for_a_route() {
     assert_eq!(requests(&prx).len(), 1);
 }
 
-/// The reported bug, on the real Cruma Tower geodata: a mob on the ground
-/// layer of a stacked cell must neither aggro a player standing on the floor
-/// above (LOS through the slab) nor — with hate already seeded — glide
-/// vertically up to engage it.
-#[test]
-fn a_tower_mob_neither_aggros_nor_glides_to_the_floor_above() {
-    let (mut world, _db, _l) = combat_test_world();
-    // Wide range so the 3D sphere covers the player and geodata LOS is the
-    // deciding gate.
-    aggressive_template(&mut world, 1000);
-    let geo = Arc::new(crate::geo::GeoEngine::load(std::path::Path::new(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../dist/game/data/geodata"
-    ))));
-    world.geo = geo.clone();
-    let prx = observe_paths(&mut world);
-
-    // A stacked cell inside Cruma Tower; re-derive the two layers from the
-    // data so the fixture proves its own premise.
-    let (x, y) = (15481, 112173);
-    let (gx, gy) = (geo.get_geo_x(x), geo.get_geo_y(y));
-    let ground = geo.get_nearest_z(gx, gy, -3656);
-    let above = geo.get_next_higher_z(gx, gy, ground + 100);
-    assert!(
-        above - ground >= 300,
-        "premise: a real floor above the mob (ground {ground}, above {above})"
-    );
-    assert!(
-        !geo.can_see_target(x, y, ground, x + 300, y, above),
-        "premise: the slab blocks sight"
-    );
-
-    // Out of melee reach so the *chase* leg (the pre-fix straight-line
-    // vertical glide) is what a regression would exercise.
-    let mut rx = ingame_player(&mut world, CID, PLAYER, x + 300, y, above);
-    add_test_npc(&mut world, NPC_OID, MOB_ID, "Monster", 20, x, y, ground);
-    drain(&mut rx);
-
-    // Phase 1 — no hate: the scan must not see through the floor.
-    advance_world(&mut world, 140);
-    assert_eq!(
-        intention(&world, NPC_OID),
-        NpcIntention::Active,
-        "no aggro through the slab"
-    );
-    assert_eq!(hate_on(&world, NPC_OID, PLAYER), 0.0);
-
-    // Phase 2 — hate seeded (the player shot it from above): still no
-    // vertical engagement.
-    force_attack(&mut world, NPC_OID, PLAYER);
-    advance_world(&mut world, 10);
-    let packets = drain(&mut rx);
-    assert_eq!(
-        attack_packets(&packets, NPC_OID),
-        0,
-        "no attack through the floor"
-    );
-    if let Some(mv) = world.objects.get_component::<Movement>(&NPC_OID) {
-        assert!(
-            (mv.0.dest_z - ground).abs() < 100,
-            "any walk stays on the mob's own floor (dest_z {}, ground {ground})",
-            mv.0.dest_z
-        );
-    }
-    let pos = world.objects.get_component::<Position>(&NPC_OID).unwrap();
-    assert!(
-        (pos.z - ground).abs() < 100,
-        "the mob did not glide vertically (z {}, ground {ground})",
-        pos.z
-    );
-    // It went looking for a real route instead (stairs), if anything at all.
-    let vertical_reqs = requests(&prx)
-        .iter()
-        .filter(|r| r.to.2 - ground > 300)
-        .count();
-    assert!(
-        world.objects.has_component::<PathWait>(&NPC_OID) || vertical_reqs == 0,
-        "engagement went through the path worker, never a straight vertical move"
-    );
-}
-
-/// `AggroInfo.checkHate`: a hated target that left the NPC's 3×3
+/// `AggroInfo.checkHate`: a hated target that left the NPC's 3×3×3
 /// surrounding-region block weighs zero — the mob drops out of the attack
 /// loop instead of chasing across the world.
 #[test]
@@ -327,10 +246,12 @@ fn hate_zeroes_for_a_target_that_left_the_neighbourhood() {
     drain(&mut rx);
 
     // The victim vanishes far away (teleport): 40 000 is ~19 regions out.
+    let mut z = 0;
     if let Some(p) = world.objects.get_component_mut::<Position>(&PLAYER) {
         p.x = 40_000;
+        z = p.z;
     }
-    world.set_player_region(PLAYER, crate::world::region_of(40_000, 0));
+    world.set_player_region(PLAYER, crate::world::region_of(40_000, 0, z));
 
     advance_world(&mut world, 10);
     assert_eq!(
@@ -347,8 +268,8 @@ fn hate_zeroes_for_a_target_that_left_the_neighbourhood() {
 
 /// `thinkAttack`'s timeout: a monster still in combat when the 2-minute
 /// attack timeout runs out teleports straight back to its spawn (Java
-/// `npc.teleToLocation(npc.getSpawn(), false)`) — and its aggro list is NOT
-/// cleared (Java keeps it; `checkHate` is what forgets departed targets).
+/// `npc.teleToLocation(npc.getSpawn(), false)`) — and its aggro list is
+/// cleared (`clearAggroList()`), so the next think does not re-engage.
 #[test]
 fn a_timed_out_fighting_monster_teleports_home() {
     let (mut world, _db, _l) = combat_test_world();
@@ -384,9 +305,10 @@ fn a_timed_out_fighting_monster_teleports_home() {
         "teleported to spawn, not walked"
     );
     assert_eq!(intention(&world, NPC_OID), NpcIntention::Active);
-    assert!(
-        hate_on(&world, NPC_OID, PLAYER) > 0.0,
-        "Java keeps the aggro list on timeout"
+    assert_eq!(
+        hate_on(&world, NPC_OID, PLAYER),
+        0.0,
+        "Java clears the aggro list on timeout"
     );
 }
 

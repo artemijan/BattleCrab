@@ -32,18 +32,13 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<crate::model::cla
             .unwrap_or_default();
         // Clan warehouse contents (`owner_id = clan_id`, `loc = "CLANWH"`).
         let wh_rows = load_items(db, clan_id).await;
-        // Clan skills (Java `Clan.restoreSkills`) — the main-pledge set
-        // (`sub_pledge_id = -2`); sub-unit skills aren't modelled, so other
-        // sub_pledge ids are ignored.
-        let skills = entity::clan_skills::Entity::find()
+        // Clan skills (Java `Clan.restoreSkills`), filed by `sub_pledge_id`
+        // below once the sub-pledges are loaded.
+        let skill_rows = entity::clan_skills::Entity::find()
             .filter(entity::clan_skills::Column::ClanId.eq(clan_id))
-            .filter(entity::clan_skills::Column::SubPledgeId.is_in([-2, 0]))
             .all(db)
             .await
-            .unwrap_or_default()
-            .into_iter()
-            .map(|s| (s.skill_id, s.skill_level))
-            .collect();
+            .unwrap_or_default();
         // Rank → privilege-mask rows (Java `restoreRankPrivs`; rank -1 skipped).
         let rank_privs = entity::clan_privs::Entity::find()
             .filter(entity::clan_privs::Column::ClanId.eq(clan_id))
@@ -55,7 +50,7 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<crate::model::cla
             .filter(|&(rank, _)| rank != -1)
             .collect();
         // Sub-pledges (Java `Clan.restoreSubPledges`).
-        let sub_pledges: std::collections::HashMap<i32, crate::model::clan::SubPledge> =
+        let mut sub_pledges: std::collections::HashMap<i32, crate::model::clan::SubPledge> =
             entity::clan_subpledges::Entity::find()
                 .filter(entity::clan_subpledges::Column::ClanId.eq(clan_id))
                 .all(db)
@@ -69,15 +64,66 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<crate::model::cla
                             id: r.sub_pledge_id,
                             name: r.name.unwrap_or_default(),
                             leader_id: r.leader_id,
+                            skills: Default::default(),
                         },
                     )
                 })
                 .collect();
+        // `restoreSkills`: -2 is the clan's own set, 0 the main clan's squad
+        // skills, any other id that sub-unit's (a missing unit's rows are
+        // skipped, as Java logs and skips them).
+        let mut skills = std::collections::HashMap::new();
+        let mut sub_pledge_skills = std::collections::HashMap::new();
+        for row in skill_rows {
+            match row.sub_pledge_id {
+                -2 => {
+                    skills.insert(row.skill_id, row.skill_level);
+                }
+                0 => {
+                    sub_pledge_skills.insert(row.skill_id, row.skill_level);
+                }
+                id => {
+                    if let Some(unit) = sub_pledges.get_mut(&id) {
+                        unit.skills.insert(row.skill_id, row.skill_level);
+                    }
+                }
+            }
+        }
+        // `ClanVariables.restoreMe`.
+        let vars = crate::model::clan::ClanVariables {
+            values: entity::clan_variables::Entity::find()
+                .filter(entity::clan_variables::Column::ClanId.eq(clan_id))
+                .all(db)
+                .await
+                .unwrap_or_default()
+                .into_iter()
+                .map(|r| (r.var, r.val))
+                .collect(),
+            ..Default::default()
+        };
+        // `Clan.restoreMercenary`.
+        let mercenaries = entity::clan_mercenary::Entity::find()
+            .filter(entity::clan_mercenary::Column::ClanId.eq(clan_id))
+            .all(db)
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .map(|r| crate::model::clan::MercenaryPledge {
+                player_id: r.player_id,
+                name: r.player_name,
+                class_id: r.classid,
+                clan_id,
+            })
+            .collect();
         out.push(crate::model::clan::Clan {
+            mercenaries,
+            vars,
             id: clan_id,
             name: row.clan_name.clone().unwrap_or_default(),
             leader_id: row.leader_id.unwrap_or(0),
             level: row.clan_level.unwrap_or(0),
+            exp: row.exp.unwrap_or(0),
+            rank: 0,
             reputation_score: row.reputation_score,
             castle_id: row.has_castle.unwrap_or(0),
             blood_alliance_count: row.blood_alliance_count,
@@ -94,10 +140,12 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<crate::model::cla
             crest_large_id: row.crest_large_id.unwrap_or(0),
             ally_crest_id: row.ally_crest_id.unwrap_or(0),
             skills,
+            sub_pledge_skills,
             warehouse: crate::model::inventory::Warehouse::from_rows(&wh_rows),
             members: member_rows
                 .into_iter()
                 .map(|m| crate::model::clan::ClanMember {
+                    online_time_ms: 0,
                     char_id: m.char_id,
                     name: m.char_name,
                     level: m.level.unwrap_or(0),
@@ -140,6 +188,8 @@ pub(crate) async fn load_clan_wars(db: &DatabaseConnection) -> Vec<crate::model:
             start_time: r.start_time,
             end_time: r.end_time,
             state: crate::model::clan::ClanWarState::from_i32(r.state),
+            attacker_declared: false,
+            attacked_declared: false,
         })
         .collect()
 }

@@ -11,6 +11,11 @@ use super::*;
 fn pledge_class_table_matches_calculate_pledge_class() {
     use crate::model::clan::Clan;
     let mut clan = Clan {
+        sub_pledge_skills: Default::default(),
+        mercenaries: Default::default(),
+        exp: 0,
+        rank: 0,
+        vars: Default::default(),
         id: 1,
         name: "Probe".into(),
         leader_id: 10,
@@ -75,11 +80,12 @@ fn set_clan_level_updates_leader_pledge_class_and_rebroadcasts() {
         .unwrap()
         .level = 10;
     world.id_pool = 0x3000_0000..0x3000_0100;
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_create_clan Myclan")),
-    );
+    world.cfg.server.clan_name_template = ".*".into();
+    crate::game_loop::clans::handle_create_pledge(&mut world, 1, &{
+        let mut w = PacketWriter::new();
+        w.write_string("Myclan");
+        w.into_bytes()
+    });
     let clan_id = world
         .objects
         .get_component::<Player>(&3001)
@@ -137,6 +143,11 @@ fn clan_advent_aura_tracks_leader_online_state() {
     world.clans.insert(
         clan_id,
         Clan {
+            sub_pledge_skills: Default::default(),
+            mercenaries: Default::default(),
+            exp: 0,
+            rank: 0,
+            vars: Default::default(),
             id: clan_id,
             name: "AdventClan".into(),
             leader_id: 3001,
@@ -226,6 +237,11 @@ fn the_profession_change_listener_honours_javas_leader_gate() {
     world.clans.insert(
         clan_id,
         Clan {
+            sub_pledge_skills: Default::default(),
+            mercenaries: Default::default(),
+            exp: 0,
+            rank: 0,
+            vars: Default::default(),
             id: clan_id,
             name: "ProfClan".into(),
             leader_id: 3001,
@@ -356,7 +372,7 @@ fn clan_level_up_ladder() {
     assert_eq!(adena_of(&world, 3001), 50_000, "150k adena consumed");
     let a_pkts = drain(&mut a_rx);
     let a_sms = ids_after_opcode(&a_pkts, server_packets::opcodes::SYSTEM_MESSAGE);
-    assert!(a_sms.contains(&server_packets::sm_ids::S1_ADENA_DISAPPEARED));
+    assert!(a_sms.contains(&server_packets::sm_ids::YOU_HAVE_SPENT_S1_ADENA));
     assert!(a_sms.contains(&server_packets::sm_ids::YOUR_SP_HAS_DECREASED_BY_S1));
     assert!(a_sms.contains(&server_packets::sm_ids::YOUR_CLAN_S_LEVEL_HAS_INCREASED));
     assert!(

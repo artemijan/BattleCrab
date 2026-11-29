@@ -16,7 +16,7 @@ pub(crate) fn on_loaded(
     world: &mut World,
     messages: Vec<Message>,
     attachments: Vec<(i32, Vec<crate::db::ItemRow>)>,
-    char_ids_by_name: Vec<(String, i32)>,
+    char_infos: Vec<crate::db::CharInfoRow>,
     block_lists: Vec<(i32, std::collections::HashSet<i32>)>,
 ) {
     let mut mgr = MailManager::default();
@@ -31,10 +31,14 @@ pub(crate) fn on_loaded(
         "Mail: loaded {} message(s), {} with attachments; {} character names.",
         mgr.messages.len(),
         mgr.attachments.len(),
-        char_ids_by_name.len()
+        char_infos.len()
     );
     world.mail = mgr;
-    world.char_ids_by_name = char_ids_by_name.into_iter().collect();
+    world.char_ids_by_name = char_infos
+        .iter()
+        .map(|c| (c.name.to_lowercase(), c.char_id))
+        .collect();
+    world.char_infos = char_infos.into_iter().map(|c| (c.char_id, c)).collect();
     tracing::info!("BlockList: loaded {} ignore list(s).", block_lists.len());
     world.block_lists = block_lists.into_iter().collect();
     schedule_all_expiries(world);
@@ -45,10 +49,57 @@ pub(crate) fn on_character_created(world: &mut World, name: &str, object_id: i32
     world
         .char_ids_by_name
         .insert(name.to_lowercase(), object_id);
+    if let Some(info) = world.char_infos.get_mut(&object_id) {
+        info.name = name.to_string();
+    }
+}
+
+/// `CharInfoTable.setLevel` / `setClassId`, as a character's row stands.
+pub(crate) fn set_char_info(
+    world: &mut World,
+    object_id: i32,
+    name: &str,
+    level: i32,
+    class_id: i32,
+) {
+    world.char_infos.insert(
+        object_id,
+        crate::db::CharInfoRow {
+            char_id: object_id,
+            name: name.to_string(),
+            level,
+            class_id,
+        },
+    );
+}
+
+/// The level and class a logging-out character leaves in the table.
+pub(crate) fn remember_char_info(world: &mut World, object_id: i32) {
+    if let Some(p) = world.objects.get_component::<Player>(&object_id) {
+        let (name, level, class_id) = (p.name.clone(), p.level, p.class_id);
+        set_char_info(world, object_id, &name, level, class_id);
+    }
 }
 
 pub(crate) fn on_character_deleted(world: &mut World, name: &str) {
     world.char_ids_by_name.remove(&name.to_lowercase());
+}
+
+/// Java `MailManager.getMailsInProgress`: the regular mails with attachments
+/// that `object_id` sent or received and has neither deleted nor had returned.
+pub(crate) fn mails_in_progress(world: &World, object_id: i32) -> usize {
+    world
+        .mail
+        .messages
+        .values()
+        .filter(|m| {
+            m.mail_type == crate::model::mail::MailType::Regular
+                && !m.returned
+                && m.has_attachments
+                && ((m.receiver_id == object_id && !m.deleted_by_receiver)
+                    || (m.sender_id == object_id && !m.deleted_by_sender))
+        })
+        .count()
 }
 
 /// Java `CharInfoTable.getIdByName` — works for offline characters, which is
@@ -63,6 +114,9 @@ pub(crate) fn char_id_by_name(world: &World, name: &str) -> Option<i32> {
 pub(crate) fn char_name_by_id(world: &World, object_id: i32) -> String {
     if let Some(p) = world.objects.get_component::<Player>(&object_id) {
         return p.name.clone();
+    }
+    if let Some(info) = world.char_infos.get(&object_id) {
+        return info.name.clone();
     }
     world
         .char_ids_by_name

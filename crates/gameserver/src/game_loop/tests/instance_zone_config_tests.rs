@@ -28,9 +28,17 @@ fn instance_world() -> (
             id: TEST_TEMPLATE,
             name: Some("Config Test".into()),
             max_worlds: -1,
-            duration_min: 0,
+            duration_min: -1,
             empty_destroy_min: 5,
-            enter: Some((5000, 5000, 100)),
+            eject_min: None,
+            remove_buff: Default::default(),
+            enter_type: crate::data::instance_data::EnterType::Fixed,
+            enter_locations: vec![(5000, 5000, 100)],
+            conditions: Vec::new(),
+            reenter: Default::default(),
+            rates: Default::default(),
+            allow_player_summon: false,
+            is_pvp: false,
             exit: ExitType::Origin,
             doors: vec![],
             groups: vec![],
@@ -141,7 +149,7 @@ fn jail_point(world: &World) -> Option<(i32, i32, i32)> {
 #[test]
 fn a_corpse_in_an_instance_is_ejected_unless_it_is_raised_first() {
     let (mut world, ..) = instance_world();
-    let iid = instances::create_from_template(&mut world, TEST_TEMPLATE).expect("instance");
+    let iid = instances::create_from_template(&mut world, TEST_TEMPLATE, 0).expect("instance");
     let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
     instances::enter(&mut world, 100, iid);
     assert_eq!(instances::instance_of_for_test(&world, 100), iid);
@@ -188,7 +196,7 @@ fn a_corpse_in_an_instance_is_ejected_unless_it_is_raised_first() {
 fn a_zero_eject_time_arms_nothing() {
     let (mut world, ..) = instance_world();
     world.cfg.general.eject_dead_player_time_min = 0;
-    let iid = instances::create_from_template(&mut world, TEST_TEMPLATE).expect("instance");
+    let iid = instances::create_from_template(&mut world, TEST_TEMPLATE, 0).expect("instance");
     let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
     instances::enter(&mut world, 100, iid);
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&100) {
@@ -206,7 +214,7 @@ fn the_instance_is_remembered_across_a_logout_only_when_the_key_is_set() {
     for key in [true, false] {
         let (mut world, ..) = instance_world();
         world.cfg.general.restore_player_instance = key;
-        let iid = instances::create_from_template(&mut world, TEST_TEMPLATE).expect("instance");
+        let iid = instances::create_from_template(&mut world, TEST_TEMPLATE, 0).expect("instance");
         let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
         instances::enter(&mut world, 100, iid);
 
@@ -269,4 +277,81 @@ fn a_stale_instance_id_is_consumed_and_ignored() {
             .contains_key("INSTANCE_RESTORE"),
         "consumed, so it cannot be retried forever"
     );
+}
+
+/// A template's `<time eject>` (Valakas' Temple's 5) overrides
+/// `EjectDeadPlayerTime`, and a player on an event is never armed.
+#[test]
+fn the_template_eject_time_wins_and_events_arm_nothing() {
+    let (mut world, ..) = instance_world();
+    let mut template = world
+        .data
+        .instance_templates
+        .get(TEST_TEMPLATE)
+        .cloned()
+        .expect("template");
+    template.eject_min = Some(5);
+    world.data.instance_templates.insert_for_test(template);
+    let iid = instances::create_from_template(&mut world, TEST_TEMPLATE, 0).expect("instance");
+    let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
+    instances::enter(&mut world, 100, iid);
+    if let Some(v) = world.objects.get_component_mut::<Vitals>(&100) {
+        v.dead = true;
+    }
+    let before = world.scheduler.pending_ticks_for_test().len();
+    if let Some(p) = world
+        .objects
+        .get_component_mut::<crate::model::Player>(&100)
+    {
+        p.on_event = true;
+    }
+    instances::arm_eject_on_death(&mut world, 100);
+    assert_eq!(world.scheduler.pending_ticks_for_test().len(), before);
+    if let Some(p) = world
+        .objects
+        .get_component_mut::<crate::model::Player>(&100)
+    {
+        p.on_event = false;
+    }
+    instances::arm_eject_on_death(&mut world, 100);
+    assert!(
+        world
+            .scheduler
+            .pending_ticks_for_test()
+            .contains(&(world.tick + 5 * 600))
+    );
+}
+
+/// `<removeBuffs type="ALL"/>` strips the entering player's buffs, as
+/// `stopAllEffectsExceptThoseThatLastThroughDeath`; without it they stay.
+#[test]
+fn remove_buffs_all_strips_the_buffs_on_entry() {
+    use crate::data::instance_data::RemoveBuffType;
+    use crate::model::components::skills::Buffs;
+    for (kind, kept) in [(RemoveBuffType::None, 1), (RemoveBuffType::All, 0)] {
+        let (mut world, ..) = instance_world();
+        let mut template = world
+            .data
+            .instance_templates
+            .get(TEST_TEMPLATE)
+            .cloned()
+            .expect("template");
+        template.remove_buff = kind;
+        world.data.instance_templates.insert_for_test(template);
+        let iid = instances::create_from_template(&mut world, TEST_TEMPLATE, 0).expect("instance");
+        let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
+        world.objects.add_components(
+            &100,
+            Buffs(vec![crate::model::skill::active_buff::ActiveBuff {
+                skill_id: 1068,
+                ..test_buff()
+            }]),
+        );
+        instances::enter(&mut world, 100, iid);
+        let left = world
+            .objects
+            .get_component::<Buffs>(&100)
+            .map_or(0, |b| b.0.len());
+        assert_eq!(left, kept);
+    }
 }

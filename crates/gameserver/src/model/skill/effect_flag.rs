@@ -70,9 +70,8 @@ pub const FEAR: u32 = 1 << 9;
 /// 366, and the `SilentMove` half of Fake Death 60). Read by
 /// `AttackableAI.isAggressiveTowards`: an aggressive monster simply does
 /// not notice a silent-moving playable. **Raid bosses see through it**, and
-/// so would an NPC with `canSeeThroughSilentMove()` — except
-/// `setSeeThroughSilentMove` has no callers anywhere in the Java tree, so
-/// that flag is always false (the `MP_BLOCK`/`MAX_MOMENTUM` pattern again).
+/// so do the seven monsters `ai/others/SeeThroughSilentMove` marks with
+/// `canSeeThroughSilentMove()`.
 pub const SILENT_MOVE: u32 = 1 << 10;
 /// `FAKE_DEATH` — feign death (Fake Death 60). Folds into
 /// `Player.isAlikeDead()`, which is what takes the player out of every
@@ -80,8 +79,9 @@ pub const SILENT_MOVE: u32 = 1 << 10;
 pub const FAKE_DEATH: u32 = 1 << 11;
 /// `CONFUSED` — declared by `Confuse.getEffectFlags()`, but **unreachable
 /// on this dist**: `Confuse.isInstant()` is true, so the effect is never
-/// added to a `BuffInfo`'s effect list, and none of the five skills that
-/// carry it declares an `<abnormalTime>` for a buff to live in anyway.
+/// added to a `BuffInfo`'s effect list. Curse Discord 1163 does declare a
+/// 20 s `<abnormalTime>`, but `applyEffectScope` fires instant effects and
+/// adds only the continuous ones, so its buff lives with no effect in it.
 /// Java's two readers (`AttackableAI`'s "attack the effect's target rather
 /// than the most-hated" branch and `Creature.onActionRequest`'s player
 /// gate) therefore never fire. Folded for completeness with no consumer —
@@ -140,13 +140,10 @@ pub const TARGETING_DISABLED: u32 = 1 << 20;
 /// Java folds it into `Creature.isAttackDisabled()` alongside
 /// `hasBlockActions()`. Source: `PhysicalAttackMute` (1 pet skill).
 pub const PSYCHICAL_ATTACK_MUTED: u32 = 1 << 21;
-/// `ABNORMAL_SHIELD` — **dead in Java**. The `AbnormalShield` handler
-/// returns both this flag and `EffectType.ABNORMAL_SHIELD`, and *nothing in
-/// the entire tree reads either* (grepped `java/` and
-/// `dist/game/data/scripts/`). Its 2 item sources are therefore inert on
-/// Java too. Defined here for completeness with no consumer — the same
-/// shape as [`FEAR`] and [`CONFUSED`], and the reason to grep for readers
-/// before porting a gate rather than after.
+/// `ABNORMAL_SHIELD` — the `AbnormalShield` handler's flag. The shield itself
+/// is `Creature._abnormalShieldBlocks`, which `Formulas.calcEffectSuccess` and
+/// `calcMagicAffected` spend on a debuff (the 3200s and 3500s talismans:
+/// `times` 5). The flag marks the shield as up.
 pub const ABNORMAL_SHIELD: u32 = 1 << 22;
 /// `RESURRECTION_SPECIAL` — Java `Playable.isResurrectSpecialAffected()`,
 /// read in exactly one place, `Playable.doDie`: the holder stops *only*
@@ -160,6 +157,19 @@ pub const RESURRECTION_SPECIAL: u32 = 1 << 24;
 /// prohibition notice. The block itself comes from the CHAT_BAN punishment
 /// the effect starts, not from the flag.
 pub const CHAT_BLOCK: u32 = 1 << 25;
+/// `DISARMED` — Java `Creature.isDisarmed()`: `UseItem` refuses a weapon or
+/// shield. Set by `Disarm`.
+pub const DISARMED: u32 = 1 << 26;
+/// `FACEOFF` — the grips (Flame/Frost/Lightning Grip): nobody else's `Heal`
+/// or `ManaHealByLevel` reaches the bearer. `Faceoff.canStart` takes players
+/// only, so the readers ask it of players.
+pub const FACEOFF: u32 = 1 << 27;
+/// `CHEAPSHOT` — Silent Mind (946) and the weapon blessings: a bow, crossbow
+/// or pistol shot costs no MP.
+pub const CHEAPSHOT: u32 = 1 << 28;
+/// `BLOCK_RUSH` — Burning Cold (87079), Shillien's Curse (88032): a fly-type
+/// skill no longer carries its caster anywhere.
+pub const BLOCK_RUSH: u32 = 1 << 29;
 /// `BETRAYED` — Java `Summon.isBetrayed()`, with two consumers: the
 /// servitor **refuses its owner's commands** ("your servitor is
 /// unresponsive and will not obey any orders") and `PetSummonInfo` sets

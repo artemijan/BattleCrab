@@ -55,8 +55,9 @@ fn crit_stats_do_not_touch_a_normal_hit() {
         50.0,
         false,
         CritDamage::default(),
-        false,
+        crate::model::formulas::physical::Soulshot::None,
         1.0,
+        0.0,
         false,
         1.0,
         1.0,
@@ -69,8 +70,9 @@ fn crit_stats_do_not_touch_a_normal_hit() {
         50.0,
         false,
         huge,
-        false,
+        crate::model::formulas::physical::Soulshot::None,
         1.0,
+        0.0,
         false,
         1.0,
         1.0,
@@ -94,8 +96,9 @@ fn default_crit_damage_reproduces_the_old_hard_coded_double() {
         50.0,
         false,
         CritDamage::default(),
-        false,
+        crate::model::formulas::physical::Soulshot::None,
         1.0,
+        0.0,
         false,
         1.0,
         1.0,
@@ -108,8 +111,9 @@ fn default_crit_damage_reproduces_the_old_hard_coded_double() {
         50.0,
         true,
         CritDamage::default(),
-        false,
+        crate::model::formulas::physical::Soulshot::None,
         1.0,
+        0.0,
         false,
         1.0,
         1.0,
@@ -134,8 +138,9 @@ fn crit_multiplier_and_flat_add_follow_javas_bracketing() {
         50.0,
         true,
         CritDamage { mul: 4.0, add: 0.0 },
-        false,
+        crate::model::formulas::physical::Soulshot::None,
         1.0,
+        0.0,
         false,
         1.0,
         1.0,
@@ -148,8 +153,9 @@ fn crit_multiplier_and_flat_add_follow_javas_bracketing() {
         50.0,
         true,
         CritDamage::default(),
-        false,
+        crate::model::formulas::physical::Soulshot::None,
         1.0,
+        0.0,
         false,
         1.0,
         1.0,
@@ -171,8 +177,9 @@ fn crit_multiplier_and_flat_add_follow_javas_bracketing() {
             mul: 2.0,
             add: 50.0,
         },
-        false,
+        crate::model::formulas::physical::Soulshot::None,
         1.0,
+        0.0,
         false,
         1.0,
         1.0,
@@ -184,7 +191,7 @@ fn crit_multiplier_and_flat_add_follow_javas_bracketing() {
     );
 
     // With soulshots the add is applied *after* the ss multiply, so it is
-    // NOT doubled: (100*2*2 + 50) rather than ((100*2 + 50)*2).
+    // NOT scaled: (100·2·2.01 + 50) rather than ((100·2 + 50)·2.01).
     let ss = formulas::physical::calc_auto_attack_damage(
         100.0,
         1.0,
@@ -195,15 +202,16 @@ fn crit_multiplier_and_flat_add_follow_javas_bracketing() {
             mul: 2.0,
             add: 50.0,
         },
-        true,
+        crate::model::formulas::physical::Soulshot::Normal,
         1.0,
+        0.0,
         false,
         1.0,
         1.0,
         1.0,
     );
     assert!(
-        (ss - (450.0 * 77.0 / 50.0)).abs() < 1e-9,
+        (ss - (452.0 * 77.0 / 50.0)).abs() < 1e-9,
         "soulshots do not scale cAtkAdd, got {ss}"
     );
 }
@@ -251,6 +259,7 @@ fn position_qualified_stats_multiply_from_one() {
             qualifier: Some(StatQualifier::Position(Position::Back)),
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         },
     );
     assert!(
@@ -286,14 +295,12 @@ fn death_whisper_grants_a_critical_damage_multiplier() {
     assert!(crit.1 > 0.0, "and by a positive amount, got {}", crit.1);
 }
 
-/// A representative spread of the 18 learnable `CriticalDamage` skills all
-/// reach `Stat::CriticalDamage` (PER) or `CriticalDamageAdd` (DIFF).
+/// A representative spread of the `CriticalDamage` carriers all reach
+/// `Stat::CriticalDamage` (PER) or `CriticalDamageAdd` (DIFF).
 #[test]
 fn learnable_critical_damage_skills_all_reach_a_crit_stat() {
     let skills = dist::skills_owned();
-    for id in [
-        176, 193, 274, 312, 317, 401, 414, 420, 1242, 1253, 1356, 1363,
-    ] {
+    for id in [176, 193, 312, 317, 414, 420, 1242, 1253, 1363] {
         let mods = plain_mods(&skills, id, 1);
         assert!(
             mods.iter()
@@ -303,17 +310,17 @@ fn learnable_critical_damage_skills_all_reach_a_crit_stat() {
     }
 }
 
-/// Focus Death 355 carries **two** position-qualified entries with opposite
-/// signs — front `-30%` and back `+90%` — so the skill makes you worse at
-/// crit-damage head-on and far better from behind. That asymmetry is the
-/// whole point of the effect, and it only survives because the position map is
+/// Focus Power 357 (`CriticalDamagePosition`) carries **three**
+/// position-qualified entries — front `-30%`, side `+30%`, back `+60%` — so
+/// the skill makes you worse at crit-damage head-on and better from the flank
+/// and behind. The asymmetry only survives because the position map is
 /// multiplicative: `-30` becomes ×0.7, not a subtraction.
 #[test]
-fn focus_death_penalises_frontal_crits_and_rewards_backstabs() {
+fn focus_power_penalises_frontal_crits_and_rewards_backstabs() {
     let skills = dist::skills_owned();
     let qualified: Vec<_> = skills
-        .get(355, 1)
-        .expect("Focus Death loads")
+        .get(357, 1)
+        .expect("Focus Power loads")
         .effects
         .iter()
         .filter_map(|e| match e {
@@ -328,31 +335,29 @@ fn focus_death_penalises_frontal_crits_and_rewards_backstabs() {
         qualified,
         vec![
             (Stat::CriticalDamage, Position::Front, -30.0),
-            (Stat::CriticalDamage, Position::Back, 90.0),
+            (Stat::CriticalDamage, Position::Side, 30.0),
+            (Stat::CriticalDamage, Position::Back, 60.0),
         ],
-        "both halves of the effect parse, with their real signs"
+        "all three entries parse, with their real signs"
     );
 
     // And they fold to the multipliers the formula reads.
     let mut mods = StatModifiers::default();
-    for e in &skills.get(355, 1).unwrap().effects {
+    for e in &skills.get(357, 1).unwrap().effects {
         if let SkillEffect::StatModifier(m) = e {
             model::stat_finalize::apply_modifier(&mut mods, m);
         }
     }
-    assert!(
-        (mods.position_value(Stat::CriticalDamage, Position::Front) - 0.7).abs() < 1e-9,
-        "front -30% → ×0.7"
-    );
-    assert!(
-        (mods.position_value(Stat::CriticalDamage, Position::Back) - 1.9).abs() < 1e-9,
-        "back +90% → ×1.9"
-    );
-    assert_eq!(
-        mods.position_value(Stat::CriticalDamage, Position::Side),
-        1.0,
-        "side is untouched"
-    );
+    for (position, want) in [
+        (Position::Front, 0.7),
+        (Position::Side, 1.3),
+        (Position::Back, 1.6),
+    ] {
+        assert!(
+            (mods.position_value(Stat::CriticalDamage, position) - want).abs() < 1e-9,
+            "{position:?} → ×{want}"
+        );
+    }
 }
 
 /// Prophecy of Wind 1357 grants the magic-crit multiplier — the one branch
@@ -388,8 +393,8 @@ fn learned_crit_damage_passive_folds_into_stat_modifiers() {
         "no skill: no modifier at all"
     );
 
-    // Skill 193 "Critical Damage" — a genuine `operateType=P` passive, and a
-    // `mode=DIFF` one, so it feeds the *flat* `CriticalDamageAdd` rather than
+    // Skill 193 "Critical Damage" — a genuine `operateType=P` passive whose
+    // live half at level 1 is `mode=DIFF` +35 (its PER half is 0), so it feeds the *flat* `CriticalDamageAdd` rather than
     // the multiplier. (Most of the headline crit skills — Vicious Stance 312,
     // Focus Attack 317 — are *toggles*, which land through the buff path and
     // so are correctly absent from a freshly built `Player`.)
@@ -403,15 +408,17 @@ fn learned_crit_damage_passive_folds_into_stat_modifiers() {
         .copied()
         .unwrap_or(0.0);
     assert!(
-        (add - 32.0).abs() < 1e-9,
-        "Critical Damage lvl 1 is a flat +32 cAtkAdd, got {add}"
+        (add - 35.0).abs() < 1e-9,
+        "Critical Damage lvl 1 is a flat +35 cAtkAdd, got {add}"
     );
-    // Which, per the bracketing test above, is worth 32·77/pDef on a crit —
+    // Which, per the bracketing test above, is worth 35·77/pDef on a crit —
     // far more than its face value suggests.
+    // The 0 % PER half still merges, as Java's `mergeMul(stat, 0 / 100 + 1)`:
+    // a neutral ×1.
     assert_eq!(
         bundle.stat_modifiers.mul.get(&Stat::CriticalDamage),
-        None,
-        "a DIFF effect never touches the multiplier"
+        Some(&1.0),
+        "the zero PER half is a neutral multiplier"
     );
 }
 
@@ -435,7 +442,7 @@ fn a_physical_skill_crit_reads_the_skill_crit_stats_not_the_autoattack_one() {
     let _b = ingame_player_access(&mut world, 2, target, 0);
 
     let base = combat::crit_damage_skill(&world, attacker, target, false);
-    assert_eq!(base, 2.0, "Java's `2 * 1 * 1` with no stats");
+    assert_eq!(base, 2.0, "Java's `1 + 1 · max(0.2, 2 − 1)` with no stats");
 
     let mut mods = world
         .objects
@@ -449,8 +456,8 @@ fn a_physical_skill_crit_reads_the_skill_crit_stats_not_the_autoattack_one() {
     world.objects.add_components(&attacker, mods);
     assert_eq!(
         combat::crit_damage_skill(&world, attacker, target, false),
-        3.0,
-        "2 × 1.5 — the skill stat, not CRITICAL_DAMAGE"
+        2.5,
+        "1 + 1.5 — the skill stat, not CRITICAL_DAMAGE"
     );
 
     let mut tmods = world
@@ -464,8 +471,8 @@ fn a_physical_skill_crit_reads_the_skill_crit_stats_not_the_autoattack_one() {
     world.objects.add_components(&target, tmods);
     assert_eq!(
         combat::crit_damage_skill(&world, attacker, target, false),
-        1.5,
-        "…and the target's defence twin divides it back down"
+        3.25,
+        "…and the target's twin scales the bonus by max(0.2, 2 − 0.5)"
     );
 
     // The magic branch is unchanged and still reads its own pair.
@@ -522,7 +529,17 @@ fn a_blow_reads_the_crit_damage_stats() {
     use crate::model::formulas::physical::BlowCritDamage;
 
     let blow = |cd: BlowCritDamage| {
-        formulas::physical::calc_blow_damage(200.0, 80.0, 60.0, Position::Back, 1.0, false, 1.0, cd)
+        formulas::physical::calc_blow_damage(
+            200.0,
+            80.0,
+            60.0,
+            Position::Back,
+            1.0,
+            false,
+            1.0,
+            0.0,
+            cd,
+        )
     };
     let base = blow(BlowCritDamage::default());
     assert!(base > 0.0);

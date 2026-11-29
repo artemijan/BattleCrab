@@ -1,4 +1,5 @@
-//! Bow / crossbow attacks (G20): ammunition, MP upkeep and the reload delay.
+//! Bow, crossbow and pistol attacks (G20, E7): ammunition, MP upkeep and the
+//! reload delay.
 
 use super::*;
 
@@ -13,15 +14,22 @@ const BOW_ID: i32 = 8100;
 const ARROW_ID: i32 = 8101;
 const WRONG_GRADE_ARROW: i32 = 8102;
 const INFINITE_ARROW_ID: i32 = 8103;
+const PISTOLS_ID: i32 = 8104;
+const ORB_ID: i32 = 8105;
 
-fn template(item_id: i32, name: &str, kind: ItemKind, body_part: i32) -> ItemTemplate {
+fn template(item_id: i32, name: &str, kind: ItemKind, body_part: i64) -> ItemTemplate {
     ItemTemplate {
+        allow_self_resurrection: false,
+        attributes: Default::default(),
+        additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
         time: -1,
         duration: -1,
         immediate_effect: false,
@@ -31,6 +39,8 @@ fn template(item_id: i32, name: &str, kind: ItemKind, body_part: i32) -> ItemTem
         name: name.into(),
         kind,
         crystal_type: CrystalType::None,
+        blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -52,10 +62,16 @@ fn template(item_id: i32, name: &str, kind: ItemKind, body_part: i32) -> ItemTem
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: Vec::new(),
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         etc_item_type: EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     }
 }
 
@@ -108,19 +124,45 @@ fn bow_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     endless.is_infinite = true;
     world.data.item_data.insert_for_test(endless);
 
+    let mut pistols = template(
+        PISTOLS_ID,
+        "Test Pistols",
+        ItemKind::Weapon,
+        crate::data::item_data::SLOT_LR_HAND,
+    );
+    pistols.mp_consume = 1;
+    world.data.item_data.insert_for_test(pistols);
+    world
+        .data
+        .item_data
+        .set_weapon_type_for_test(PISTOLS_ID, WeaponType::Pistols);
+    let mut orb = template(ORB_ID, "Test Orb", ItemKind::Etc, 0);
+    orb.etc_item_type = EtcItemType::ElementalOrb;
+    orb.is_infinite = true;
+    world.data.item_data.insert_for_test(orb);
+
     (world, db, l)
 }
 
 /// Equip the bow and give `arrows` of `arrow_id`.
 fn arm_archer(world: &mut World, arrows: i64, arrow_id: i32) {
-    let bow_obj = give(world, ARCHER, BOW_ID, 1);
+    arm_with(world, BOW_ID, arrows, arrow_id);
+}
+
+/// Equip `weapon_id` and give `count` of `ammo_id`.
+fn arm_with(world: &mut World, weapon_id: i32, count: i64, ammo_id: i32) {
+    let bow_obj = give(world, ARCHER, weapon_id, 1);
     // Disjoint-field split, the same one the equip paths use.
     let (data, objects) = (&world.data, &mut world.objects);
     if let Some(inv) = objects.get_component_mut::<Inventory>(&ARCHER) {
-        inv.equip_item(&data.item_data, bow_obj);
+        inv.equip_item(
+            &data.item_data,
+            bow_obj,
+            crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+        );
     }
-    if arrows > 0 {
-        give(world, ARCHER, arrow_id, arrows);
+    if count > 0 {
+        give(world, ARCHER, ammo_id, count);
     }
 }
 
@@ -151,8 +193,9 @@ fn shoot(world: &mut World, target: i32) {
 
 // ---------------------------------------------------------------------------
 
-/// A bow shot auto-equips a matching arrow, spends one, and costs MP —
-/// **the G20 gate line "a bow attack consumes an arrow"**.
+/// A bow shot finds a matching arrow in the bag, spends one, and costs MP —
+/// **the G20 gate line "a bow attack consumes an arrow"**. Essence never
+/// equips the arrows.
 #[test]
 fn bow_shot_consumes_an_arrow_and_mp() {
     let (mut world, _db, _l) = bow_world();
@@ -166,13 +209,12 @@ fn bow_shot_consumes_an_arrow_and_mp() {
 
     assert_eq!(arrow_count(&world, ARROW_ID), 9, "one arrow spent");
     assert!(pvit(&world, ARCHER).cur_mp < mp_before, "the shot cost MP");
-    // The arrow was auto-equipped into the left hand (checkAndEquipAmmunition).
     let lhand = world
         .objects
         .get_component::<Inventory>(&ARCHER)
         .unwrap()
         .paperdoll_item_id(PaperdollSlot::LHand);
-    assert_eq!(lhand, ARROW_ID, "arrows are equipped in the left hand");
+    assert_eq!(lhand, 0, "the arrows stay in the bag");
 }
 
 /// Firing arms a reload delay, and a second shot inside it is refused (the
@@ -331,13 +373,6 @@ fn an_infinite_quiver_is_never_consumed() {
         1,
         "the quiver still holds its single infinite entry"
     );
-    assert!(
-        world
-            .objects
-            .get_component::<Inventory>(&ARCHER)
-            .is_some_and(|inv| inv.paperdoll_object_id(PaperdollSlot::LHand) != 0),
-        "and stays equipped"
-    );
 }
 
 /// Every shot tells the client the stack shrank (Java's per-shot
@@ -360,10 +395,9 @@ fn each_shot_sends_the_client_an_inventory_update() {
     );
 }
 
-/// The **last** arrow frees the left hand: Java's `left == 0` branch destroys
-/// the stack, and `Inventory.removeItem` unequips the empty quiver.
+/// The **last** arrow destroys the stack, and the client is told it is gone.
 #[test]
-fn the_last_arrow_unequips_the_empty_quiver() {
+fn the_last_arrow_is_destroyed() {
     let (mut world, _db, _l) = bow_world();
     let mut out = ingame_caster(&mut world, CID, ARCHER, 0, 0);
     arm_archer(&mut world, 1, ARROW_ID);
@@ -373,24 +407,109 @@ fn the_last_arrow_unequips_the_empty_quiver() {
     shoot(&mut world, NPC_OID);
 
     assert_eq!(arrow_count(&world, ARROW_ID), 0, "the last arrow is spent");
+    assert!(
+        world
+            .objects
+            .get_component::<Inventory>(&ARCHER)
+            .is_some_and(|inv| inv.first_of_item(ARROW_ID).is_none()),
+        "and the stack is gone"
+    );
+    assert!(
+        drain(&mut out).iter().any(|p| p[0] == 0x21),
+        "an InventoryUpdate names it"
+    );
+}
+
+/// Pistols need an elemental orb of their grade: without one the shot is
+/// refused with the orb message; with one it fires, costs MP and arms the
+/// reload, but spends nothing and shows no gauge.
+#[test]
+fn pistols_need_an_orb_and_never_spend_it() {
+    let (mut world, _db, _l) = bow_world();
+    let mut out = ingame_caster(&mut world, CID, ARCHER, 0, 0);
+    arm_with(&mut world, PISTOLS_ID, 0, ORB_ID);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 300, 0, 0);
+    drain(&mut out);
+
+    shoot(&mut world, NPC_OID);
+    let pkts = drain(&mut out);
+    assert!(pkts.iter().any(|p| {
+        p[0] == server_packets::opcodes::SYSTEM_MESSAGE
+            && sm_id(p)
+                == server_packets::sm_ids::YOU_CANNOT_ATTACK_BECAUSE_YOU_DON_T_HAVE_AN_ELEMENTAL_ORB
+    }));
+    assert!(!world.objects.has_component::<RangedReload>(&ARCHER));
+
+    give(&mut world, ARCHER, ORB_ID, 1);
+    let mp_before = pvit(&world, ARCHER).cur_mp;
+    shoot(&mut world, NPC_OID);
+    assert_eq!(arrow_count(&world, ORB_ID), 1, "the orb is not spent");
+    assert!(pvit(&world, ARCHER).cur_mp < mp_before, "the shot cost MP");
+    assert!(world.objects.has_component::<RangedReload>(&ARCHER));
+    assert!(
+        !drain(&mut out)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::SETUP_GAUGE),
+        "no reload gauge"
+    );
+}
+
+/// `CHEAPSHOT` (Silent Mind 946, a passive) makes the shot free.
+#[test]
+fn a_cheap_shot_costs_no_mp() {
+    use crate::model::skill::Skill;
+    use crate::model::skill::effects::SkillEffect;
+    let (mut world, _db, _l) = bow_world();
+    world.data.skill_data.insert_for_test(Skill {
+        id: 946,
+        level: 1,
+        operate_type: crate::model::skill::target::OperateType::Passive,
+        effects: vec![SkillEffect::CheapShot],
+        ..Default::default()
+    });
+    let mut out = ingame_caster(&mut world, CID, ARCHER, 0, 0);
+    world
+        .objects
+        .get_component_mut::<crate::model::components::skills::SkillBook>(&ARCHER)
+        .unwrap()
+        .0
+        .insert(946, 1);
+    arm_archer(&mut world, 10, ARROW_ID);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 300, 0, 0);
+    let mp_before = pvit(&world, ARCHER).cur_mp;
+    drain(&mut out);
+
+    shoot(&mut world, NPC_OID);
+
+    assert_eq!(arrow_count(&world, ARROW_ID), 9, "the arrow is still spent");
+    assert_eq!(pvit(&world, ARCHER).cur_mp, mp_before, "but no MP");
+}
+
+/// `EnterWorld`'s old-ammunition check takes a quiver an older save left in
+/// the left hand off again.
+#[test]
+fn an_old_saves_quiver_comes_off_at_enter_world() {
+    let (mut world, _db, _l) = bow_world();
+    let mut out = ingame_caster(&mut world, CID, ARCHER, 0, 0);
+    let arrows = give(&mut world, ARCHER, ARROW_ID, 10);
+    world
+        .objects
+        .get_component_mut::<Inventory>(&ARCHER)
+        .unwrap()
+        .seat_for_test(PaperdollSlot::LHand, arrows);
+    drain(&mut out);
+
+    combat::ranged::unequip_old_ammunition(&mut world, CID, ARCHER);
+
     assert_eq!(
         world
             .objects
             .get_component::<Inventory>(&ARCHER)
-            .map(|inv| inv.paperdoll_object_id(PaperdollSlot::LHand)),
-        Some(0),
-        "the empty quiver left the left hand"
+            .unwrap()
+            .paperdoll_object_id(PaperdollSlot::LHand),
+        0
     );
-    // Freeing the slot is not enough, and asserting only that proves nothing:
-    // a bare `remove_item` clears the paperdoll too. What separates Java's
-    // destroy branch is that the client is *told* — `ExUserInfoEquipSlot`
-    // (0xFE:0x156) is the only packet carrying paperdoll ids, so without it the
-    // archer keeps rendering a quiver they no longer own.
-    let pkts = drain(&mut out);
-    assert!(
-        pkts.iter().any(|p| is_ex(p, 0x156)),
-        "the emptied left hand is pushed to the client"
-    );
+    assert_eq!(arrow_count(&world, ARROW_ID), 10);
 }
 
 /// **A bow swings on Java's `154` weapon mod, a sword on `77`** — the term
@@ -501,4 +620,35 @@ fn unequip_bow(world: &mut World) {
             .expect("inventory")
             .unequip_item(bow_oid);
     }
+}
+
+/// `calcAtkBreak`'s `ALT_GAME_CANCEL_BOW` branch: with `AltGameCancelByHit =
+/// bow` a hit on an archer mid-shot (roll pinned low) aborts the swing and says so; with the default `cast` it does not.
+#[test]
+fn a_hit_breaks_an_archers_shot_only_with_cancel_by_hit_bow() {
+    let broken = |bow: bool| -> bool {
+        let (mut world, _db, _l) = bow_world();
+        world.cfg.character.alt_game_cancel_bow = bow;
+        let mut out = ingame_caster(&mut world, CID, ARCHER, 0, 0);
+        arm_archer(&mut world, 10, ARROW_ID);
+        add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 300, 0, 0);
+        shoot(&mut world, NPC_OID);
+        drain(&mut out);
+        let seq_before = world
+            .objects
+            .get_component::<crate::model::components::combat::AttackState>(&ARCHER)
+            .unwrap()
+            .swing_seq;
+        // Roll 0 always lands under the break rate (>= 1).
+        world.force_roll(0);
+        combat::player_receive_damage(&mut world, ARCHER, NPC_OID, 10.0);
+        let seq_after = world
+            .objects
+            .get_component::<crate::model::components::combat::AttackState>(&ARCHER)
+            .map(|s| s.swing_seq);
+        let _ = drain(&mut out);
+        seq_after != Some(seq_before)
+    };
+    assert!(broken(true), "bow mode breaks the shot");
+    assert!(!broken(false), "cast mode leaves the shot alone");
 }

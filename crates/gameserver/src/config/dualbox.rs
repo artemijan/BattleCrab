@@ -2,11 +2,12 @@
 //! `Config.java`, read by Java's `AntiFeedManager` to cap how many characters
 //! from one IP may take part in a thing at once.
 //!
-//! Only the **event** cap has a consumer in this port so far (the TvT
-//! registration gate); the login and olympiad caps are carried because the
-//! whitelist below is shared by all three and the keys are cheap to read, and
-//! because a missing key silently falling back to a code default is the
-//! failure mode that bit the deploy once already.
+//! The in-game cap and the two offline-play caps are read at character
+//! select and by `.offlineplay`, the **event** cap by the TvT registration
+//! gate. The olympiad cap is carried because the whitelist below is shared by
+//! all of them and the key is cheap to read, and because a missing key
+//! silently falling back to a code default is the failure mode that bit the
+//! deploy once already.
 
 use std::collections::HashMap;
 
@@ -17,7 +18,7 @@ pub const DUALBOX_CHECK_CONFIG_FILE: &str = "config/Custom/DualboxCheck.ini";
 #[derive(Debug, Clone, Default)]
 pub struct DualboxConfig {
     /// `DualboxCheckMaxPlayersPerIP` — characters per IP allowed in game at
-    /// once (2 here). No consumer yet: the port does not gate login on it.
+    /// once (0 here, unlimited), checked at character select.
     pub max_players_per_ip: i32,
     /// `DualboxCheckMaxOlympiadParticipantsPerIP` (1 here). No consumer yet.
     pub max_olympiad_participants_per_ip: i32,
@@ -25,6 +26,11 @@ pub struct DualboxConfig {
     /// IP in an event, read by the TvT registration gate. `0` means unlimited,
     /// and Java skips the check entirely at 0 rather than treating it as a cap.
     pub max_event_participants_per_ip: i32,
+    /// `DualboxCheckMaxOfflinePlayPerIP` and
+    /// `DualboxCheckMaxOfflinePlayPremiumPerIP` (both 0 here) — offline players
+    /// per IP, read by `Player.startOfflinePlay` and `CharacterSelect`.
+    pub max_offline_play_per_ip: i32,
+    pub max_offline_play_premium_per_ip: i32,
     /// `DualboxCountOfflineTraders` (False here) — whether an offline shop still
     /// counts against its IP. No consumer yet.
     pub count_offline_traders: bool,
@@ -47,6 +53,8 @@ impl DualboxConfig {
             max_olympiad_participants_per_ip: p
                 .get_int("DualboxCheckMaxOlympiadParticipantsPerIP", 0),
             max_event_participants_per_ip: p.get_int("DualboxCheckMaxL2EventParticipantsPerIP", 0),
+            max_offline_play_per_ip: p.get_int("DualboxCheckMaxOfflinePlayPerIP", 0),
+            max_offline_play_premium_per_ip: p.get_int("DualboxCheckMaxOfflinePlayPremiumPerIP", 0),
             count_offline_traders: p.get_bool("DualboxCountOfflineTraders", false),
             whitelist,
         }
@@ -56,6 +64,18 @@ impl DualboxConfig {
     /// extra allowance (Java `max + DUALBOX_CHECK_WHITELIST.getOrDefault(…, 0)`).
     pub fn event_limit_for(&self, ip: &str) -> i32 {
         self.max_event_participants_per_ip + self.whitelist.get(ip).copied().unwrap_or(0)
+    }
+
+    /// `AntiFeedManager.getLimit(client, max)`, the number the refusal names:
+    /// a whitelist entry below 1 reads as unlimited (`Integer.MAX_VALUE`),
+    /// though the check itself allowed only `max` plus that entry. No client
+    /// (`None`) reads `max`.
+    pub fn limit_shown(&self, ip: Option<&str>, max: i32) -> i32 {
+        match ip.and_then(|ip| self.whitelist.get(ip)) {
+            None => max,
+            Some(&extra) if extra < 1 => i32::MAX,
+            Some(&extra) => max + extra,
+        }
     }
 }
 

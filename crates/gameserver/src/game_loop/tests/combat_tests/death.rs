@@ -65,8 +65,9 @@ fn melee_kill_rewards_and_decay() {
         p_def,
         false,
         formulas::physical::CritDamage::default(),
-        false,
+        crate::model::formulas::physical::Soulshot::None,
         1.0,
+        0.0,
         false,
         1.0,
         1.0,
@@ -78,9 +79,9 @@ fn melee_kill_rewards_and_decay() {
     );
 
     // Hit lands at timeToHit = 1666 × 0.644 ≈ 1073 ms ⇒ 11 ticks. Queue the
-    // drop rolls it will consume on death: level-gap pass (0), chance pass
-    // (0 < 70%).
-    world.force_rolls([0, 0]);
+    // rolls it will consume: `calcRealTargetBreak` (50, no break), then the
+    // drop rolls on death: level-gap pass (0), chance pass (0 < 70%).
+    world.force_rolls([50, 0, 0]);
     advance_world(&mut world, 12);
 
     // Monster died: Die broadcast, rewards granted.
@@ -125,7 +126,8 @@ fn melee_kill_rewards_and_decay() {
                 && sm_id(p) == server_packets::sm_ids::YOUR_LEVEL_HAS_INCREASED),
         "level-up message"
     );
-    // Auto-loot: 5 adena in the inventory, SM 28, persisted via InsertItem.
+    // Auto-loot: 5 adena in the inventory, `addAdena`'s SM 52, persisted via
+    // InsertItem.
     let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
     let adena = inv
         .items()
@@ -137,22 +139,22 @@ fn melee_kill_rewards_and_decay() {
         packets
             .iter()
             .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
-                && sm_id(p) == server_packets::sm_ids::YOU_HAVE_OBTAINED_S1_ADENA),
+                && sm_id(p) == server_packets::sm_ids::YOU_HAVE_OBTAINED_S1_ADENA_2),
         "obtained-adena message"
     );
-    // Java `Player.addItem` → `PlayerInventory.addItem` → `sendInventoryUpdate`,
-    // which never sends the `InventoryUpdate` alone: the status-bar adena
-    // counter and weight bar ride along, so the bar tracks the loot live.
+    // Java `Player.addAdena`: the add created the adena line (`count ==
+    // getAdena()`), so the whole `ItemList` goes out, with the status-bar
+    // adena counter and weight bar alongside, so the bar tracks the loot live.
     assert!(
-        packets.iter().any(|p| p[0] == 0x21),
-        "auto-loot InventoryUpdate"
+        packets.iter().any(|p| p[0] == 0x11),
+        "the first adena line brings the ItemList"
     );
     assert!(
-        packets.iter().any(|p| is_ex(p, 0x13E)),
+        packets.iter().any(|p| is_ex(p, 0x141)),
         "auto-loot refreshes the status-bar adena counter (ExAdenaInvenCount)"
     );
     assert!(
-        packets.iter().any(|p| is_ex(p, 0x166)),
+        packets.iter().any(|p| is_ex(p, 0x169)),
         "auto-loot refreshes the weight bar (ExUserInfoInvenWeight)"
     );
     // Memory-first: loot lands in the Inventory component (adena count asserted
@@ -261,6 +263,8 @@ fn decaying_mob_sends_target_unselected_to_all_holders() {
 #[test]
 fn player_death_penalty_and_revive_to_village() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
+    // Escapes land with Java's random offset; this checks the destination.
+    world.cfg.character.offset_on_teleport_enabled = false;
     // One town region covering the fight location, respawn at (1000, 1000).
     with_town_at(&mut world, 0, (1000, 1000, 7));
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -293,7 +297,7 @@ fn player_death_penalty_and_revive_to_village() {
     );
     world.objects.add_components(&npc_oid, cs);
     // Wake the monster by damage (as if the player had hit it).
-    combat::npc_receive_damage(&mut world, npc_oid, 3001, 10.0, false);
+    combat::npc_receive_damage(&mut world, npc_oid, 3001, 10.0, combat::DamageHit::SKILL);
     drain(&mut a_rx);
 
     // Its swing kills the 1-HP player: force a clean hit.
@@ -322,12 +326,13 @@ fn player_death_penalty_and_revive_to_village() {
         1,
         "to-village enabled"
     );
+    // `calculateDeathExpPenalty` ends in `removeExp`, which sends no message.
     assert!(
-        packets
+        !packets
             .iter()
             .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
                 && sm_id(p) == server_packets::sm_ids::YOUR_XP_HAS_DECREASED_BY_S1),
-        "XP-loss message"
+        "no XP-loss message"
     );
 
     // To village: teleport to the region respawn point.
@@ -382,13 +387,16 @@ fn dead_monster_decays_and_respawns() {
         spawns: vec![crate::data::spawn_data::SpawnTemplate {
             file: "test/combat.xml".to_string(),
             ai: None,
+            spawn_by_default: true,
             parameters: Default::default(),
             name: None,
             territories: vec![],
+            banned_territories: Vec::new(),
             groups: vec![crate::data::spawn_data::SpawnGroup {
                 name: None,
                 spawn_by_default: true,
                 territories: vec![],
+                banned_territories: Vec::new(),
                 npcs: vec![crate::data::spawn_data::NpcSpawnDef {
                     npc_id: 40001,
                     count: 1,
@@ -400,8 +408,11 @@ fn dead_monster_decays_and_respawns() {
                     }),
                     respawn_secs: 3,
                     respawn_random_secs: 0,
+                    respawn_pattern: None,
                     chase_range: 0,
                     db_save: false,
+                    locations: Vec::new(),
+                    minions: Vec::new(),
                 }],
             }],
         }],
@@ -417,7 +428,13 @@ fn dead_monster_decays_and_respawns() {
 
     // Kill it outright (drop level-gap roll forced to fail: no loot noise).
     world.force_roll(999_999);
-    combat::npc_receive_damage(&mut world, npc_oid, 3001, 1_000_000.0, false);
+    combat::npc_receive_damage(
+        &mut world,
+        npc_oid,
+        3001,
+        1_000_000.0,
+        combat::DamageHit::SKILL,
+    );
     assert!(nvit(&world, npc_oid).dead);
 
     // Decay at +2 s: corpse gone, DeleteObject seen, dangling target dropped,
@@ -454,33 +471,24 @@ fn dead_monster_decays_and_respawns() {
     );
 }
 
-/// Spoil → death → Sweeper end to end: casting Spoil marks the mob
-/// (`spoiler_object_id`), killing it rolls the `<spoil>` list into the corpse's
-/// sweep loot, and the Sweeper cast hands that loot to the caster and consumes
-/// the body (`ConsumeBody`). Drives the effect handlers directly (the cast
-/// pipeline's targeting gate is unit-tested separately in `resolve_cast_target`).
-#[test]
-fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
-    use crate::game_loop::npc;
-    use model::skill::Skill;
-    use model::skill::effects::SkillEffect;
-    use model::skill::target::TargetType;
-
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-
-    // A spoil-only monster next to the caster: no death drops, one guaranteed
-    // spoil item (Charcoal 1871, chance 100%). Register the item + template.
+/// A spoil-only monster next to the caster: no death drops, one guaranteed
+/// spoil item (Charcoal 1871 ×3, chance 100%).
+fn charcoal_spoil_mob(world: &mut World) -> i32 {
     world
         .data
         .item_data
         .insert_for_test(crate::data::item_data::template::ItemTemplate {
+            allow_self_resurrection: false,
+            attributes: Default::default(),
+            additional_name: String::new(),
             trade_flags: Default::default(),
             pre_conditions: Vec::new(),
             is_oly_restricted: false,
             is_event_restricted: false,
             for_npc: false,
             change_weapon_id: 0,
+            ensoul_normal_slots: 0,
+            ensoul_special_slots: 0,
             time: -1,
             duration: -1,
             immediate_effect: false,
@@ -501,6 +509,8 @@ fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
             price: 0,
             handler: crate::data::item_data::kinds::ItemHandler::None,
             crystal_type: crate::data::item_data::kinds::CrystalType::None,
+            blessed: false,
+            immortality_weapon: false,
             crystal_count: 0,
             attack_radius: 40,
             attack_angle: 0,
@@ -511,10 +521,16 @@ fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
             extractable_count_min: 0,
             extractable_count_max: 0,
             item_skills: Vec::new(),
+            typed_skills: Vec::new(),
+            equip_reuse_delay_ms: 0,
+            reuse_delay: 0,
+            shared_reuse_group: 0,
             etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
             enchant_enabled: false,
             enchant_limit: 0,
+            gear_score: 0,
             is_magic_weapon: false,
+            is_appearanceable: false,
         });
     let mut t = crate::data::npc_data::default_template(40777);
     t.type_name = "Monster".into();
@@ -530,7 +546,26 @@ fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
     });
     world.data.npc_data.insert_for_test(t);
     let npc_oid = NPC_OID + 77;
-    add_test_npc(&mut world, npc_oid, 40777, "Monster", 5, 10, 0, 0);
+    add_test_npc(world, npc_oid, 40777, "Monster", 5, 10, 0, 0);
+    npc_oid
+}
+
+/// Spoil → death → Sweeper end to end: casting Spoil marks the mob
+/// (`spoiler_object_id`), killing it rolls the `<spoil>` list into the corpse's
+/// sweep loot, and the Sweeper cast hands that loot to the caster and consumes
+/// the body (`ConsumeBody`). Drives the effect handlers directly (the cast
+/// pipeline's targeting gate is unit-tested separately in `resolve_cast_target`).
+#[test]
+fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
+    use crate::game_loop::npc;
+    use model::skill::Skill;
+    use model::skill::effects::SkillEffect;
+    use model::skill::target::TargetType;
+
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+
+    let npc_oid = charcoal_spoil_mob(&mut world);
 
     // A skill carrying just the Spoil effect (magic level 10 ⇒ near-certain
     // land on a level-5 mob), and the Sweeper skill (Sweeper then ConsumeBody).
@@ -594,4 +629,196 @@ fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
     );
 }
 
+/// Plunder on a live mob: the spoil list rolls now and goes straight to the
+/// caster; the mob is marked spoiled, a second Plunder is refused, and its
+/// death rolls no second sweep.
+#[test]
+fn plunder_sweeps_a_live_mob_once() {
+    use crate::game_loop::npc;
+    use model::skill::Skill;
+    use model::skill::effects::SkillEffect;
+    use model::skill::target::TargetType;
+
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let npc_oid = charcoal_spoil_mob(&mut world);
+    let plunder = Skill {
+        id: 45281,
+        target_type: TargetType::EnemyOnly,
+        magic_level: 10,
+        effect_point: -1,
+        cast_range: 400,
+        effect_range: 400,
+        effects: vec![SkillEffect::Plunder],
+        ..Default::default()
+    };
+    let charcoal = |world: &World| {
+        world
+            .objects
+            .get_component::<Inventory>(&3001)
+            .unwrap()
+            .count_of(1871)
+    };
+
+    effects::apply_skill_effects(&mut world, 3001, npc_oid, &plunder);
+    assert_eq!(charcoal(&world), 3);
+    let mob = world
+        .objects
+        .get_component::<model::npc::Npc>(&npc_oid)
+        .unwrap();
+    assert_eq!((mob.spoiler_object_id, mob.plundered), (3001, true));
+    assert!(mob.sweep_items.is_none());
+
+    drain(&mut rx);
+    effects::apply_skill_effects(&mut world, 3001, npc_oid, &plunder);
+    assert_eq!(charcoal(&world), 3);
+    assert!(drain(&mut rx).iter().any(|p| {
+        p.first() == Some(&server_packets::opcodes::SYSTEM_MESSAGE)
+            && sm_id(p) == server_packets::sm_ids::THE_TARGET_HAS_BEEN_ALREADY_ROBBED
+    }));
+
+    npc::npc_do_die(&mut world, npc_oid, 3001);
+    assert!(
+        world
+            .objects
+            .get_component::<model::npc::Npc>(&npc_oid)
+            .unwrap()
+            .sweep_items
+            .is_none(),
+        "a plundered mob's death rolls no sweep"
+    );
+}
+
 // --- G24 sweep: siege sides ------------------------------------------------
+
+/// A dead player at the origin tile's town, offset off.
+fn restart_world() -> World {
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    world.cfg.character.offset_on_teleport_enabled = false;
+    world.data.map_region =
+        crate::data::MapRegionData::from_regions(vec![crate::data::map_region::MapRegion {
+            name: "test_town".into(),
+            respawn_points: vec![(1000, 1000, 0)],
+            chaotic_points: vec![(2000, 2000, 0)],
+            tiles: vec![(20, 18)],
+            ..Default::default()
+        }]);
+    let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    world
+        .objects
+        .get_component_mut::<Vitals>(&3001)
+        .unwrap()
+        .dead = true;
+    world
+}
+
+fn pos3(world: &World) -> (i32, i32) {
+    let p = world.objects.get_component::<Position>(&3001).unwrap();
+    (p.x, p.y)
+}
+
+/// **`getTeleToLocation(TOWN)` sends a karma player to the chaotic points**,
+/// and a lawful one to the ordinary ones.
+#[test]
+fn to_village_picks_the_chaotic_points_for_karma() {
+    let mut world = restart_world();
+    handle_request_restart_point(&mut world, 1, &restart_to(0));
+    assert_eq!(pos3(&world), (1000, 1000));
+    let mut world = restart_world();
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .reputation = -10;
+    handle_request_restart_point(&mut world, 1, &restart_to(0));
+    assert_eq!(pos3(&world), (2000, 2000));
+}
+
+/// **A type the player can't use does nothing**, and a jailed player goes
+/// to jail whatever was asked.
+#[test]
+fn restart_types_follow_port_player() {
+    for point_type in [1, 2, 3, 4, 6, 7] {
+        let mut world = restart_world();
+        handle_request_restart_point(&mut world, 1, &restart_to(point_type));
+        assert_eq!(pos3(&world), (0, 0), "type {point_type} stays");
+    }
+    let mut world = restart_world();
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .jailed = true;
+    handle_request_restart_point(&mut world, 1, &restart_to(0));
+    assert_eq!(pos3(&world), (-114356, -249645));
+}
+
+/// `calculateDeathExpPenalty` caps the loss at a tenth of the level's exp, and
+/// an event player loses nothing.
+#[test]
+fn the_death_exp_penalty_is_capped_at_a_tenth_of_the_level() {
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    {
+        let p = world.objects.get_component_mut::<Player>(&3001).unwrap();
+        p.exp = 4500;
+        p.level = 5;
+    }
+    world.cfg.rates.rate_karma_exp_lost = 1000.0;
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .reputation = -50;
+    game_loop::combat::death::apply_death_exp_penalty_ex(&mut world, 3001, false, None);
+    let level_exp = world.data.experience.exp_for_level(6) - world.data.experience.exp_for_level(5);
+    assert_eq!(
+        world.objects.get_component::<Player>(&3001).unwrap().exp,
+        4500 - level_exp / 10,
+        "a tenth of the level, however large the percentage"
+    );
+
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .exp = 4500;
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .on_event = true;
+    game_loop::combat::death::apply_death_exp_penalty_ex(&mut world, 3001, false, None);
+    assert_eq!(
+        world.objects.get_component::<Player>(&3001).unwrap().exp,
+        4500
+    );
+}
+
+/// `RequestRestartPoint` type 5: a corpse holding a Feather of Eternal Blessing
+/// (10649) spends it and stands up where it fell.
+#[test]
+fn the_feather_restart_revives_in_place() {
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    world.data.item_data = dist::items_owned();
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    inventory::add_inventory_item(&mut world, 3001, 10649, 1).unwrap();
+    {
+        let v = world.objects.get_component_mut::<Vitals>(&3001).unwrap();
+        v.dead = true;
+        v.cur_hp = 0.0;
+    }
+    let mut w = PacketWriter::new();
+    w.write_i32(5);
+    handle_request_restart_point(&mut world, 1, &w.into_bytes());
+
+    assert!(
+        !world.objects.get_component::<Vitals>(&3001).unwrap().dead,
+        "revived"
+    );
+    assert_eq!(
+        crate::game_loop::character::inventory::count_of(&world, 3001, 10649),
+        0,
+        "the feather is spent"
+    );
+}
