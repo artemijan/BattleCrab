@@ -621,6 +621,7 @@ pub(crate) fn use_magic_skill(
     // Past every reject: this click is now the player's order — a walk-to-cast
     // still in flight is superseded (Java: each accepted `useMagic` sets a
     // fresh CAST intention; a rejected one leaves the old intention running).
+    crate::game_loop::combat::stop_follow(world, object_id);
     if matches!(
         world
             .objects

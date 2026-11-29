@@ -62,6 +62,11 @@ pub enum ScheduledTask {
     Noop {
         object_id: i32,
     },
+    /// `Creature.moveToLocation`'s 2 s `notifyActionArrivedRevalidate` on a
+    /// chase leg longer than 3 s.
+    ArrivedRevalidate {
+        object_id: i32,
+    },
     /// One second of a `Shutdown` countdown thread.
     ServerShutdownTick {
         thread: u32,
