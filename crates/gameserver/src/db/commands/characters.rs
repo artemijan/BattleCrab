@@ -366,17 +366,11 @@ pub(super) async fn delete_char_var_for_all(db: &DatabaseConnection, var: String
     );
 }
 
-pub(super) async fn reset_clan_contribution(db: &DatabaseConnection) {
+pub(super) async fn delete_char_var(db: &DatabaseConnection, char_id: i32, var: String) {
     warn_err(
-        entity::character_variables::Entity::update_many()
-            .col_expr(
-                entity::character_variables::Column::Var,
-                crate::game_loop::clans::contribution::CLAN_CONTRIBUTION_PREVIOUS.into(),
-            )
-            .filter(
-                entity::character_variables::Column::Var
-                    .eq(crate::game_loop::clans::contribution::CLAN_CONTRIBUTION),
-            )
+        entity::character_variables::Entity::delete_many()
+            .filter(entity::character_variables::Column::CharId.eq(char_id))
+            .filter(entity::character_variables::Column::Var.eq(var))
             .exec(db)
             .await,
     );

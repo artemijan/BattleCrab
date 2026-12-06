@@ -10,20 +10,16 @@
 //! - `CLAN_DEVELOPMENT_POINTS` = the used points;
 //! - `CLAN_MASTERY_SKILL_TIME_<skill>` = the end time in ms.
 //!
-//! Java quirks kept:
-//! - `RequestExPledgeMasterySet` checks the development points before it
-//!   looks the node up. An unknown id then throws, which the port ends
-//!   silently.
-//! - `RequestExPledgeSkillActivate` runs its reputation and prerequisite
-//!   checks before the toggle. Switching an active skill off therefore needs
-//!   the activation price on hand, though nothing is charged or refunded.
-//!   The early switch-off sends no packet.
-//! - The removal timer is never cancelled by a switch-off. It still fires at
-//!   its original time, cutting a later re-activation short (see
-//!   [`Clan::mastery_skill_tasks`](crate::model::clan::Clan::mastery_skill_tasks)).
-//! - A mastery skill whose end time passed while the server was down keeps
-//!   its skill and its stored time. Java's constructor schedules only the
-//!   timers with time left, so nothing ever removes it.
+//! Java bugs fixed (plan F1–F5):
+//! - `RequestExPledgeMasterySet` looks the node up first. Java checked the
+//!   development points before it, so an unknown id got the points refusal.
+//! - `RequestExPledgeSkillActivate` switches a running skill off before the
+//!   price and prerequisite checks, and sends the updated skill info.
+//! - A switch-off cancels the skill's removal timer, so the timer can't end
+//!   a later activation early.
+//! - A timed skill that expired while the server was down is removed at
+//!   the first sweep after load.
+//! - The "development points" refusal is spelled correctly.
 
 use super::add_clan_reputation;
 use super::add_clan_skill;
@@ -113,7 +109,13 @@ fn add_mastery_skill(world: &mut World, clan_id: i32, skill_id: i32) {
 }
 
 /// Java `Clan.removeMasterySkill(id)`.
+///
+/// Fixed (F3): it also drops the skill's pending removal timers. Java left
+/// them queued, so an old timer could end a later activation early.
 fn remove_mastery_skill(world: &mut World, clan_id: i32, skill_id: i32) {
+    if let Some(c) = world.clans.get_mut(&clan_id) {
+        c.mastery_skill_tasks.retain(|&(id, _)| id != skill_id);
+    }
     remove_var(
         world,
         clan_id,
@@ -152,11 +154,16 @@ pub(crate) fn restore_tasks(world: &mut World) {
     for clan in world.clans.values_mut() {
         clan.mastery_skill_tasks.clear();
         for skill_id in MASTERY_SKILLS {
-            let left = clan.mastery_skill_remaining_time(skill_id, now);
-            if left > 0 {
-                clan.mastery_skill_tasks
-                    .push((skill_id, now + i64::from(left)));
+            let end = clan
+                .variables
+                .get_long(&format!("{CLAN_MASTERY_SKILL_TIME}{skill_id}"));
+            if end == 0 {
+                continue;
             }
+            // Fixed (F4): an end time already past is due now, so the first
+            // sweep removes the skill. Java scheduled only the timers with
+            // time left, and the expired skill stayed for good.
+            clan.mastery_skill_tasks.push((skill_id, end.max(now)));
         }
     }
 }
@@ -222,17 +229,20 @@ pub(crate) fn handle_mastery_set(world: &mut World, client_id: u32, body: &[u8])
         );
         return;
     }
+    // Fixed (F1): the node is looked up before any other check, so an
+    // unknown id never draws the points refusal.
+    let Some(mastery) = world.data.clan_masteries.get(mastery_id).cloned() else {
+        return;
+    };
     if clan.has_mastery(mastery_id) {
         refuse(world, "This mastery is already available.");
         return;
     }
     if clan.total_development_points() <= clan.used_development_points() {
-        refuse(world, "Your clan develpment points are not sufficient.");
+        // Fixed (F5): Java spells it "develpment".
+        refuse(world, "Your clan development points are not sufficient.");
         return;
     }
-    let Some(mastery) = world.data.clan_masteries.get(mastery_id).cloned() else {
-        return;
-    };
     if clan.level < mastery.clan_level {
         refuse(world, "Your clan level is lower than the requirement.");
         return;
@@ -341,6 +351,16 @@ pub(crate) fn handle_skill_activate(world: &mut World, client_id: u32, body: &[u
         return;
     }
     let (previous, cost) = mastery_skill_terms(skill_id);
+    // Fixed (F2): a running skill switches off before the price and
+    // prerequisite checks (Java checked both first), and the window gets
+    // the new state.
+    if clan.mastery_skill_remaining_time(skill_id, now_millis()) > 0 {
+        let available = u8::from(clan.has_mastery(previous));
+        remove_mastery_skill(world, clan_id, skill_id);
+        let pkt = server_packets::ex_pledge_skill_info(skill_id, 1, -1, available);
+        helpers::send_to_client(world, client_id, pkt);
+        return;
+    }
     if clan.reputation_score < cost {
         helpers::send_message(
             world,
@@ -351,10 +371,6 @@ pub(crate) fn handle_skill_activate(world: &mut World, client_id: u32, body: &[u
     }
     if !clan.has_mastery(previous) {
         helpers::send_message(world, client_id, "You need to learn the previous mastery.");
-        return;
-    }
-    if clan.mastery_skill_remaining_time(skill_id, now_millis()) > 0 {
-        remove_mastery_skill(world, clan_id, skill_id);
         return;
     }
     add_clan_reputation(world, clan_id, -cost);

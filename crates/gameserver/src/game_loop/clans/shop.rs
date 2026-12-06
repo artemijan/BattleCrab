@@ -2,15 +2,14 @@
 //! `RequestExPledgeItemBuy` (ex 0x14F) over `ClanShopData`. Prices are in
 //! adena and fame. A product is locked until the clan reaches its level.
 //!
-//! Java quirk kept: the weight and slot checks multiply by the product's
-//! `TradeItem` count, which is always 0. Weight therefore checks 0 (refused
-//! only when the buyer is already overweight); a stackable product needs one
-//! free slot, and a non-stackable product needs none.
+//! Java bug fixed (plan F6): the weight and slot checks count the items
+//! bought. Java multiplied by a `TradeItem` count that is always 0, so it
+//! checked nothing a purchase added.
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::character::player_info::broadcast_user_info;
 use crate::game_loop::helpers::{send_sm_to_client, send_to_client};
-use crate::game_loop::stats::weight::{validate_capacity, validate_weight};
+use crate::game_loop::stats::weight::{slots_needed, validate_capacity, validate_weight};
 use crate::model::Player;
 use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::world::World;
@@ -76,14 +75,11 @@ fn buy(world: &mut World, client_id: u32, oid: i32, item_id: i32, count: i32) ->
     let Some(template) = world.data.item_data.get(item_id) else {
         return BUY_INVALID;
     };
-    // The `TradeItem` count is 0 (see the module doc).
-    let trade_count = 0i64;
-    let slots = if template.is_stackable {
-        1
-    } else {
-        trade_count * i64::from(count)
-    };
-    let weight = i64::from(template.weight) * trade_count * i64::from(count);
+    // Fixed (F6): weight and slots count what is bought, `count` lots of
+    // `product.count`. Java multiplied by a `TradeItem` count left at 0.
+    let total = i64::from(product.count) * i64::from(count);
+    let slots = slots_needed(world, oid, item_id, total);
+    let weight = i64::from(template.weight) * total;
     if !validate_weight(world, oid, weight) || !validate_capacity(world, oid, slots) {
         return BUY_REQUIREMENTS_NOT_MET;
     }
@@ -108,7 +104,6 @@ fn buy(world: &mut World, client_id: u32, oid: i32, item_id: i32, count: i32) ->
         broadcast_user_info(world, oid);
     }
     // `addItem(BUY, …, true)`: "You have obtained", then the inventory update.
-    let total = i64::from(product.count * count);
     if total > 1 {
         send_sm_to_client(
             world,

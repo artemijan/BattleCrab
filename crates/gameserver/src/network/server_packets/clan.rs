@@ -138,7 +138,8 @@ pub fn ex_pledge_contribution_info(score: i32, total: i32, claims: i32) -> Vec<u
 /// Port of `pledgeV2/ExPledgeContributionRank`: the cycle byte, the member
 /// count, then per member a 1-based order, the name padded to 24 characters
 /// (`%-24s`), the pledge type, and the cycle's two scores: current and total
-/// for cycle 1, previous and previous total for 0, none otherwise.
+/// for cycle 1, previous and previous total for any other. Java wrote no
+/// scores for a cycle other than 0 or 1, which broke the rows (plan F11).
 pub fn ex_pledge_contribution_rank(
     cycle: u8,
     rows: &[(String, i32, crate::model::clan::MemberContribution)],
@@ -155,11 +156,10 @@ pub fn ex_pledge_contribution_rank(
                 w.write_i32(c.current);
                 w.write_i32(c.total);
             }
-            0 => {
+            _ => {
                 w.write_i32(c.previous);
                 w.write_i32(c.total_previous);
             }
-            _ => {}
         }
     }
     w.into_bytes()

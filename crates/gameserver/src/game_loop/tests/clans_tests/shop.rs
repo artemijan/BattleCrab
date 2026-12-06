@@ -143,3 +143,33 @@ fn buy_refusals() {
     buy(&mut world, SCROLL, 1);
     assert_eq!(buy_result(&drain(&mut rx)), Some(1));
 }
+
+/// F6: the slot check counts what is bought. A free non-stackable product
+/// bought 10000 times needs 10000 slots and is refused; one fits.
+#[test]
+fn buy_checks_slots_for_the_items_bought() {
+    let (mut world, mut rx) = setup();
+    const FREE: i32 = 48284;
+    world
+        .data
+        .item_data
+        .insert_for_test(crate::data::item_data::template::ItemTemplate {
+            item_id: FREE,
+            name: "Free Token".into(),
+            is_stackable: false,
+            ..crate::data::item_data::template::ItemTemplate::for_test()
+        });
+    world.data.clan_shop.insert_for_test(ClanShopProduct {
+        clan_level: 1,
+        item_id: FREE,
+        count: 1,
+        adena: 0,
+        fame: 0,
+    });
+    buy(&mut world, FREE, 10_000);
+    assert_eq!(buy_result(&drain(&mut rx)), Some(3));
+    assert_eq!(count_of_item(&world, BUYER, FREE), 0);
+    buy(&mut world, FREE, 1);
+    assert_eq!(buy_result(&drain(&mut rx)), Some(0));
+    assert_eq!(count_of_item(&world, BUYER, FREE), 1);
+}

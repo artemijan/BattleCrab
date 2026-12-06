@@ -13,11 +13,12 @@ fn sized(s: &str, show: u8) -> Vec<u8> {
 }
 
 /// Set stores the notice and flag (row and memory) and answers the level
-/// panel; read answers the panel, then the notice. Any member may set it.
+/// panel; read answers the panel, then the notice. Only the leader may set
+/// it (F12): another member gets SM 794 and changes nothing.
 #[test]
 fn announce_set_and_read() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let mut b = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     install_clan(&mut world, CLAN, &[3001, 3002]);
     drain_db(&mut db_rx);
@@ -25,6 +26,18 @@ fn announce_set_and_read() {
     on_packet(
         &mut world,
         2,
+        ex_packet(exop::EX_PLEDGE_ANNOUNCE_SET, &sized("hijack", 1)),
+    );
+    assert!(has_system_message(
+        &drain(&mut b),
+        server_packets::sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT
+    ));
+    assert!(!world.clan_notices.contains_key(&CLAN));
+    assert!(drain_db(&mut db_rx).is_empty());
+
+    on_packet(
+        &mut world,
+        1,
         ex_packet(exop::EX_PLEDGE_ANNOUNCE_SET, &sized("Siege at 8", 1)),
     );
     assert_eq!(
@@ -33,7 +46,7 @@ fn announce_set_and_read() {
     );
     assert!(drain_db(&mut db_rx).iter().any(|c| matches!(c,
         db::DbCommand::SaveClanNotice { clan_id: CLAN, enabled: true, notice } if notice == "Siege at 8")));
-    let pkts = drain(&mut b);
+    let pkts = drain(&mut a);
     assert!(
         pkts.iter()
             .any(|p| is_ex(p, server_packets::opcodes::EX_PLEDGE_SHOW_INFO_UPDATE))

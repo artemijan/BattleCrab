@@ -196,42 +196,109 @@ fn rank_lists_online_and_offline_members() {
     );
 }
 
-/// Wednesday: online scores move to the previous keys and the weekly one
-/// clears; the offline record follows the DB rename (total previous kept).
+/// Wednesday: online and offline members alike move both scores to the
+/// previous keys and clear the weekly one (F9); the claim counter clears for
+/// everyone (F10).
 #[test]
 fn weekly_reset_moves_the_scores() {
     let (mut world, mut db_rx, _a, _b) = setup();
     contribution::increase(&mut world, A, 20);
+    helpers_set(&mut world, A, CLAN_CONTRIBUTION_REWARDED_COUNT, 5);
+    drain_db(&mut db_rx);
     contribution::weekly_reset(&mut world);
     let v = vars(&world, A);
     assert_eq!(
         (v.current, v.total, v.previous, v.total_previous),
         (0, 20, 20, 20)
     );
+    assert_eq!(claims(&world, A), 0);
     let off = world.clans[&CLAN].member(OFFLINE).unwrap().contribution;
-    assert_eq!((off.current, off.previous, off.total_previous), (0, 7, 30));
+    assert_eq!(
+        (off.current, off.total, off.previous, off.total_previous),
+        (0, 40, 7, 40)
+    );
+    let cmds = drain_db(&mut db_rx);
+    let stored = |key: &str, val: &str| {
+        cmds.iter().any(|c| matches!(c,
+            db::DbCommand::StoreCharVar { char_id: OFFLINE, var, value } if var == key && value == val))
+    };
+    assert!(stored(CLAN_CONTRIBUTION_PREVIOUS, "7"));
+    assert!(stored(CLAN_CONTRIBUTION_TOTAL_PREVIOUS, "40"));
+    assert!(cmds.iter().any(|c| matches!(c,
+        db::DbCommand::DeleteCharVar { char_id: OFFLINE, var } if var == CLAN_CONTRIBUTION)));
+    assert!(cmds.iter().any(|c| matches!(c,
+        db::DbCommand::DeleteCharVarForAll { var } if var == CLAN_CONTRIBUTION_REWARDED_COUNT)));
     assert!(
-        drain_db(&mut db_rx)
+        !cmds
             .iter()
-            .any(|c| matches!(c, db::DbCommand::ResetClanContribution))
+            .any(|c| matches!(c, db::DbCommand::StoreCharVar { char_id: A, .. })),
+        "online members keep theirs in memory"
     );
 }
 
-/// Removing a member clears its pair and, as Java's unfiltered deletes do,
-/// every offline record's pair; other online members keep theirs.
+fn claims(world: &World, oid: i32) -> i32 {
+    world
+        .objects
+        .get_component::<crate::model::components::player::PlayerVariables>(&oid)
+        .map_or(0, |v| v.get_int(CLAN_CONTRIBUTION_REWARDED_COUNT, 0))
+}
+
+/// Removing a member clears that member's pair only (F8): the other online
+/// member and the offline record keep theirs.
 #[test]
-fn member_removal_wipes_every_offline_pair() {
+fn member_removal_clears_only_the_leaver() {
     let (mut world, mut db_rx, _a, _b) = setup();
     contribution::increase(&mut world, A, 10);
     contribution::increase(&mut world, B, 10);
+    drain_db(&mut db_rx);
     crate::game_loop::clans::remove_clan_member(&mut world, CLAN, B, 0);
     assert_eq!(vars(&world, B).current, 0);
+    assert_eq!(vars(&world, B).total, 0);
     assert_eq!(vars(&world, A).current, 10);
     let off = world.clans[&CLAN].member(OFFLINE).unwrap().contribution;
-    assert_eq!((off.current, off.total, off.previous), (0, 0, 3));
+    assert_eq!((off.current, off.total), (7, 40));
     let cmds = drain_db(&mut db_rx);
     for key in [CLAN_CONTRIBUTION, CLAN_CONTRIBUTION_TOTAL] {
         assert!(cmds.iter().any(|c| matches!(c,
-            db::DbCommand::DeleteCharVarForAll { var } if var == key)));
+            db::DbCommand::DeleteCharVar { char_id: B, var } if var == key)));
     }
+    assert!(
+        !cmds
+            .iter()
+            .any(|c| matches!(c, db::DbCommand::DeleteCharVarForAll { .. }))
+    );
+}
+
+/// A rank cycle other than 0 or 1 reads as the previous cycle (F11).
+#[test]
+fn rank_with_an_odd_cycle_writes_previous_scores() {
+    let (mut world, _db, mut a, _b) = setup();
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(exop::EX_PLEDGE_CONTRIBUTION_RANK, &[2]),
+    );
+    let pkts = drain(&mut a);
+    let p = pkts
+        .iter()
+        .find(|p| is_ex(p, server_packets::opcodes::EX_PLEDGE_CONTRIBUTION_RANK))
+        .unwrap();
+    assert!(p.ends_with(&[3, 0, 0, 0, 30, 0, 0, 0]));
+}
+
+/// A clan-war kill credits the killer, not the victim (F7).
+#[test]
+fn war_kill_credits_the_killer() {
+    let (mut world, _db, _a, _b) = setup();
+    let _c = ingame_player(&mut world, 3, 3003, 0, 0, 0);
+    install_clan(&mut world, 5001, &[3003]);
+    world.clan_wars.push(crate::model::clan::ClanWar::new(
+        CLAN,
+        5001,
+        crate::model::clan::ClanWarState::Mutual,
+        1,
+    ));
+    crate::game_loop::clans::clan_war_on_kill(&mut world, 3003, A);
+    assert_eq!(vars(&world, 3003).current, 1);
+    assert_eq!(vars(&world, A).current, 0);
 }

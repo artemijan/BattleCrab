@@ -671,16 +671,17 @@ pub enum DbCommand {
         var: String,
         value: String,
     },
-    /// `Clan.removeMemberInDatabase`'s `DELETE FROM character_variables WHERE
-    /// var=?`: one key deleted for **every** character, as Java writes it.
+    /// Delete one `character_variables` row of one (possibly offline)
+    /// character.
+    DeleteCharVar {
+        char_id: i32,
+        var: String,
+    },
+    /// Delete one key for **every** character. The weekly clan contribution
+    /// reset clears the reward claim counter this way.
     DeleteCharVarForAll {
         var: String,
     },
-    /// `DailyResetManager.resetClanContribution`'s offline half: rename
-    /// `CLAN_CONTRIBUTION` rows to `CLAN_CONTRIBUTION_PREVIOUS`. Java limits
-    /// it to `online = 0`; the port's column is always 0, and online players
-    /// rewrite their variables on the next save anyway.
-    ResetClanContribution,
     /// Upsert / delete an `account_premium` row (Java `PremiumManager`
     /// UPDATE/DELETE). Used by `//premium_*`.
     StorePremium {

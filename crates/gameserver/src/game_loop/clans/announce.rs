@@ -3,9 +3,9 @@
 //! `clan_notices` row the community board's clan notice edits.
 
 use crate::db::DbCommand;
-use crate::game_loop::helpers::send_to_client;
+use crate::game_loop::helpers::{send_sm_to_client, send_to_client};
 use crate::model::Player;
-use crate::network::server_packets;
+use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
 use commons::network::PacketReader;
 
@@ -43,7 +43,9 @@ pub(crate) fn handle_announce(world: &mut World, client_id: u32) {
     );
 }
 
-/// `RequestExPledgeAnnounceSet`: any member, no privilege check, as in Java.
+/// `RequestExPledgeAnnounceSet`: the leader sets the notice and its flag.
+/// Fixed (F12): Java let any member rewrite it. The gate matches the
+/// community board's notice edit, and anyone else gets SM 794.
 /// `Clan.storeNotice` cuts a notice longer than 8192 characters to 8191.
 /// Java stores twice (`setNoticeEnabled`, then `setNotice`); the port writes
 /// the final row once.
@@ -55,6 +57,18 @@ pub(crate) fn handle_announce_set(world: &mut World, client_id: u32, body: &[u8]
     let Some(clan_id) = sender_clan(world, client_id) else {
         return;
     };
+    let is_leader = world
+        .player_oid(client_id)
+        .is_some_and(|oid| world.clans[&clan_id].leader_id == oid);
+    if !is_leader {
+        send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT,
+            &[],
+        );
+        return;
+    }
     if notice.encode_utf16().count() > MAX_NOTICE_LENGTH {
         let units: Vec<u16> = notice.encode_utf16().take(MAX_NOTICE_LENGTH - 1).collect();
         notice = String::from_utf16_lossy(&units);

@@ -126,9 +126,8 @@ pub struct Clan {
     pub variables: ClanVariables,
     /// Java `masterySkillTasks`: the pending `removeMasterySkill(id)` timers as
     /// `(skill id, fire at ms)`. Transient, rebuilt at load from the stored
-    /// end times still in the future. A timer is not cancelled when its skill
-    /// is switched off early, so it still fires on a later activation, as in
-    /// Java. Only `removeAllMasteries` clears the list.
+    /// end times (one already past is due at once). Removing a skill drops
+    /// its timers, which Java does not (plan F3).
     pub mastery_skill_tasks: Vec<(i32, i64)>,
 }
 

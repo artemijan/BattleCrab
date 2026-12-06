@@ -630,10 +630,10 @@ pub(crate) fn clan_war_on_kill(world: &mut World, killer_oid: i32, victim_oid: i
         return;
     };
     let (state, attacker_id) = (war.state, war.attacker_id);
-    // `Player.doDie`: `increaseClanContribution` runs on the victim, before
-    // `ClanWar.onKill`.
+    // `Player.doDie`'s contribution step, before `ClanWar.onKill`. Fixed
+    // (F7): the killer is credited. Java credited the dying player.
     let amount = world.cfg.feature.clan_contribution_reward_for_enemy;
-    super::contribution::increase(world, victim_oid, amount);
+    super::contribution::increase(world, killer_oid, amount);
 
     if victim_level > 4 && state == ClanWarState::Mutual {
         // Mutual war: `ReputationScorePerKill` moves from the victim's clan to

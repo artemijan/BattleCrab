@@ -117,8 +117,9 @@ fn mastery_set_learns_a_node() {
     );
 }
 
-/// The refusals, in Java's order: non-leader, points, level, reputation,
-/// prerequisites (the either-of wording for an alt pair).
+/// The refusals, in Java's order (non-leader, points, level, reputation,
+/// prerequisites, the either-of wording for an alt pair), after the node
+/// lookup (F1). An unknown id ends silently, even with no points.
 #[test]
 fn mastery_set_refusals() {
     let (mut world, _db, mut a, mut b) = setup(5, 0);
@@ -144,8 +145,10 @@ fn mastery_set_refusals() {
     set(&mut world, 1, 1);
     assert_eq!(
         texts(&drain(&mut a)),
-        vec!["Your clan develpment points are not sufficient."]
+        vec!["Your clan development points are not sufficient."]
     );
+    set(&mut world, 1, 99);
+    assert!(texts(&drain(&mut a)).is_empty());
     // Node 4 with neither 9 nor 14.
     {
         let c = world.clans.get_mut(&CLAN).unwrap();
@@ -276,12 +279,16 @@ fn mastery_skill_activates_and_expires() {
     assert!(c.mastery_skill_tasks.is_empty());
 }
 
-/// Switching a running skill off removes it at once, with no refund and no
-/// packet. The old timer stays queued (Java never cancels it), and still
-/// fires during a later activation.
+/// Switching a running skill off removes it at once, with no refund, even
+/// without the activation price (F2), and answers the skill info. Its timer
+/// goes with it (F3), so a later activation runs its full term.
 #[test]
-fn mastery_skill_switch_off_keeps_the_old_timer() {
+fn mastery_skill_switch_off_cancels_the_timer() {
     let (mut world, _db, mut a, _b) = setup(11, 100_000);
+    let mut skill = clan_advent_test_skill();
+    skill.id = 19538;
+    skill.level = 1;
+    world.data.skill_data.insert_for_test(skill);
     world
         .clans
         .get_mut(&CLAN)
@@ -289,26 +296,24 @@ fn mastery_skill_switch_off_keeps_the_old_timer() {
         .variables
         .set("CLAN_MASTERY_4", "true".into());
     activate(&mut world, 19538);
+    drain(&mut a);
+    world.clans.get_mut(&CLAN).unwrap().reputation_score = 0;
     activate(&mut world, 19538);
     let c = &world.clans[&CLAN];
     assert!(!c.skills.contains_key(&19538));
-    assert_eq!(c.reputation_score, 60_000);
-    assert_eq!(c.mastery_skill_tasks.len(), 1);
-    assert!(
-        skill_info(&drain(&mut a)).is_some(),
-        "from the first activation"
-    );
+    assert_eq!(c.reputation_score, 0);
+    assert!(c.mastery_skill_tasks.is_empty());
+    assert_eq!(skill_info(&drain(&mut a)), Some((19538, 1, -1, 1)));
 
+    world.clans.get_mut(&CLAN).unwrap().reputation_score = 40_000;
     activate(&mut world, 19538);
-    assert_eq!(world.clans[&CLAN].mastery_skill_tasks.len(), 2);
-    // The first activation's timer comes due: it takes the new one down.
-    world.clans.get_mut(&CLAN).unwrap().mastery_skill_tasks[0].1 = 0;
+    assert_eq!(world.clans[&CLAN].mastery_skill_tasks.len(), 1);
     mastery::sweep(&mut world);
-    assert!(!world.clans[&CLAN].skills.contains_key(&19538));
+    assert_eq!(world.clans[&CLAN].skills.get(&19538), Some(&1));
 }
 
-/// At load, only timed skills with time left get a timer; one that ran out
-/// while the server was down keeps its stored time (Java never removes it).
+/// At load every stored end time gets a timer. One that ran out while the
+/// server was down is due at once, and the first sweep removes it (F4).
 #[test]
 fn mastery_tasks_restore_at_load() {
     let (mut world, _db, _a, _b) = setup(11, 0);
@@ -319,8 +324,11 @@ fn mastery_tasks_restore_at_load() {
         v.set("CLAN_MASTERY_SKILL_TIME_19540", (now - 60_000).to_string());
     }
     mastery::restore_tasks(&mut world);
+    assert_eq!(world.clans[&CLAN].mastery_skill_tasks.len(), 2);
+    mastery::sweep(&mut world);
     let c = &world.clans[&CLAN];
     assert_eq!(c.mastery_skill_tasks.len(), 1);
     assert_eq!(c.mastery_skill_tasks[0].0, 19539);
-    assert!(c.mastery_skill_remaining_time(19540, now) < 0);
+    assert!(c.variables.get("CLAN_MASTERY_SKILL_TIME_19540").is_none());
+    assert!(c.variables.get("CLAN_MASTERY_SKILL_TIME_19539").is_some());
 }

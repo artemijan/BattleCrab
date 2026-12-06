@@ -9,20 +9,21 @@
 //! five times. The Wednesday reset moves the weekly score into
 //! `CLAN_CONTRIBUTION_PREVIOUS`.
 //!
-//! Java quirks kept:
-//! - A clan-war death credits the **victim** (`increaseClanContribution`
-//!   runs on the dying player).
-//! - Removing any clan member deletes `CLAN_CONTRIBUTION` and
-//!   `CLAN_CONTRIBUTION_TOTAL` for **every** character in the DB (Java's two
-//!   `DELETE FROM character_variables WHERE var=?` have no `charId`). Online
-//!   players keep theirs in memory and write it back on their next save.
-//! - The offline half of the weekly reset renames `CLAN_CONTRIBUTION` to
-//!   `CLAN_CONTRIBUTION_PREVIOUS` and leaves `…_TOTAL_PREVIOUS` alone. The
-//!   table has no key, so an older `_PREVIOUS` row stays next to the renamed
-//!   one.
-//! - The rank pads names to 24 characters, and writes no scores for a cycle
-//!   other than 0 or 1.
-//! - The reward claim counter never resets.
+//! Java bugs fixed (plan F7–F11):
+//! - A clan-war kill credits the killer. Java credited the dying player.
+//! - Leaving a clan deletes the leaver's two keys only. Java's two
+//!   `DELETE FROM character_variables WHERE var=?` had no `charId` and wiped
+//!   every character's.
+//! - The weekly reset writes both previous-cycle keys for offline members
+//!   too, and clears their weekly score. Java renamed only the weekly rows:
+//!   `…_TOTAL_PREVIOUS` was never set offline, and older `…_PREVIOUS` rows
+//!   piled up beside the renamed one.
+//! - The reward claim counter resets with the week, as the "for this
+//!   cycle" refusal says. Java never reset it.
+//! - The rank writes the previous cycle for any cycle but 1. Java wrote no
+//!   scores at all, which broke the rows.
+//!
+//! The rank still pads names to 24 characters, as Java's `%-24s` does.
 
 use crate::db::DbCommand;
 use crate::game_loop::helpers;
@@ -103,28 +104,22 @@ pub(crate) fn on_leave_world(world: &mut World, oid: i32, clan_id: i32) {
     }
 }
 
-/// `Clan.removeClanMember`'s contribution lines: an online leaver loses the
-/// current pair in memory. Then `removeMemberInDatabase` wipes both keys for
-/// every character (see the module doc), so each offline record drops them.
+/// `Clan.removeClanMember`'s contribution lines: the leaver loses the
+/// current pair, in memory and in the DB. Only the leaver (F8).
 pub(crate) fn on_member_removed(world: &mut World, oid: i32) {
-    helpers::unset_player_var(world, oid, CLAN_CONTRIBUTION);
-    helpers::unset_player_var(world, oid, CLAN_CONTRIBUTION_TOTAL);
     for var in [CLAN_CONTRIBUTION, CLAN_CONTRIBUTION_TOTAL] {
-        let _ = world.db.send(DbCommand::DeleteCharVarForAll {
+        helpers::unset_player_var(world, oid, var);
+        let _ = world.db.send(DbCommand::DeleteCharVar {
+            char_id: oid,
             var: var.to_string(),
         });
     }
-    for clan in world.clans.values_mut() {
-        for m in &mut clan.members {
-            m.contribution.current = 0;
-            m.contribution.total = 0;
-        }
-    }
 }
 
-/// Java `DailyResetManager.resetClanContribution` (Wednesday). Online players
-/// copy both scores to the previous-cycle keys and drop the weekly one. The
-/// offline rows get the rename, and each offline record follows it.
+/// Java `DailyResetManager.resetClanContribution` (Wednesday). Every member
+/// copies both scores to the previous-cycle keys and drops the weekly one:
+/// online players in their variables, offline ones in their record and
+/// their rows (F9). The claim counter clears for everyone (F10).
 pub(crate) fn weekly_reset(world: &mut World) {
     let online: Vec<i32> = world.in_game_player_oids().collect();
     for &oid in &online {
@@ -132,16 +127,40 @@ pub(crate) fn weekly_reset(world: &mut World) {
         helpers::set_player_var_int(world, oid, CLAN_CONTRIBUTION_PREVIOUS, now.current);
         helpers::set_player_var_int(world, oid, CLAN_CONTRIBUTION_TOTAL_PREVIOUS, now.total);
         helpers::unset_player_var(world, oid, CLAN_CONTRIBUTION);
+        helpers::unset_player_var(world, oid, CLAN_CONTRIBUTION_REWARDED_COUNT);
     }
-    let _ = world.db.send(DbCommand::ResetClanContribution);
+    let mut writes = Vec::new();
     for clan in world.clans.values_mut() {
         for m in &mut clan.members {
-            if !online.contains(&m.char_id) {
-                m.contribution.previous = m.contribution.current;
-                m.contribution.current = 0;
+            if online.contains(&m.char_id) {
+                continue;
             }
+            let c = &mut m.contribution;
+            c.previous = c.current;
+            c.total_previous = c.total;
+            c.current = 0;
+            writes.push((m.char_id, c.previous, c.total_previous));
         }
     }
+    for (char_id, previous, total_previous) in writes {
+        for (var, value) in [
+            (CLAN_CONTRIBUTION_PREVIOUS, previous),
+            (CLAN_CONTRIBUTION_TOTAL_PREVIOUS, total_previous),
+        ] {
+            let _ = world.db.send(DbCommand::StoreCharVar {
+                char_id,
+                var: var.to_string(),
+                value: value.to_string(),
+            });
+        }
+        let _ = world.db.send(DbCommand::DeleteCharVar {
+            char_id,
+            var: CLAN_CONTRIBUTION.to_string(),
+        });
+    }
+    let _ = world.db.send(DbCommand::DeleteCharVarForAll {
+        var: CLAN_CONTRIBUTION_REWARDED_COUNT.to_string(),
+    });
     tracing::info!("Clan contributions have been reset.");
 }
 

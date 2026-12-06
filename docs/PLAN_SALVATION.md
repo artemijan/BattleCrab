@@ -742,7 +742,21 @@ Four tests used a retired quest as a probe and were re-pointed:
     `ExPledgeMissionInfo`/`RewardCount`. They need Salvation's
     `DailyMissionData`, which is not ported.)*
 
-**Clan announcement — done 2026-12-06.** `RequestExPledgeAnnounce` (ex 0x14B) answers `ExPledgeShowInfoUpdate` and then `ExPledgeAnnounce` (0x1EA). `RequestExPledgeAnnounceSet` (ex 0x14C) lets any member set the clan notice and its flag, with no privilege check, as in Java.
+**Java quirks to fix (S10 clans, listed 2026-12-06; all fixed 2026-12-06).** From now on a Java bug is not kept as written: it goes on this list and is fixed. Status:
+- [x] F1 Mastery set: the node lookup runs after the development-point check, so an unknown id gets the points refusal or ends silently. Look the node up first.
+- [x] F2 Mastery skill switch-off is gated on the activation price and the prerequisite, and sends nothing. Switch off first, then send the updated `ExPledgeSkillInfo`.
+- [x] F3 A mastery skill switch-off doesn't cancel its removal timer, which can then end a later activation early. Cancel that skill's timers.
+- [x] F4 A timed mastery skill that expired while the server was down is never removed. Remove it at load.
+- [x] F5 "Your clan develpment points are not sufficient." Fix the typo.
+- [x] F6 Clan shop weight and slot checks multiply by a count-0 `TradeItem`, so they never check what is bought. Use the product count × lots.
+- [x] F7 A clan-war death credits contribution to the victim. Credit the killer, as `ClanContributionRewardForEnemy` describes ("for killing enemy clan members").
+- [x] F8 Removing any clan member deletes `CLAN_CONTRIBUTION`/`…_TOTAL` for every character. Delete the leaver's only.
+- [x] F9 The weekly reset's offline half renames only `CLAN_CONTRIBUTION`: `…_TOTAL_PREVIOUS` is never set, and older `…_PREVIOUS` rows pile up next to it. Rewrite both previous keys per character.
+- [x] F10 The reward claim counter never resets, though the refusal says "for this cycle". Reset it weekly.
+- [x] F11 The contribution rank writes no scores for a cycle other than 0 or 1, which corrupts the packet. Treat any cycle but 1 as the previous one.
+- [x] F12 Any clan member can rewrite the clan notice through `RequestExPledgeAnnounceSet`. Gate it on the leader, as the community board's notice edit is.
+
+**Clan announcement — done 2026-12-06.** `RequestExPledgeAnnounce` (ex 0x14B) answers `ExPledgeShowInfoUpdate` and then `ExPledgeAnnounce` (0x1EA). `RequestExPledgeAnnounceSet` (ex 0x14C) lets the clan leader set the clan notice and its flag. Anyone else gets SM 794 (F12; Java had no privilege check).
 - It is the same `clan_notices` row the community board edits.
 - `storeNotice` cuts a notice longer than 8192 characters to 8191.
 - Java stores twice; the port writes the final row once.
@@ -750,12 +764,13 @@ Four tests used a retired quest as a probe and were re-pointed:
 
 **Clan contribution — done 2026-12-06.**
 - **Scores:** each member has a weekly `CLAN_CONTRIBUTION`, capped at `ClanContributionRequired`, and a running total. Both are player variables.
-  - A raid boss's raid-point split adds `ClanContributionRewardForRaid`. A clan-war death adds `…ForEnemy` to the **victim**, as Java does.
+  - A raid boss's raid-point split adds `ClanContributionRewardForRaid`. A clan-war kill adds `…ForEnemy` to the killer (F7; Java credited the victim).
   - SM 1267 (verified) reports each gain.
 - **Packets:** ex 0x13E–0x140 answer `ExPledgeContributionRank` (0x1D9) and `ExPledgeContributionInfo` (0x1DA).
-  - The reward sits on the Transaction flood slot and pays `ClanContributionFameReward` up to five times, never reset.
-- **Wednesday reset:** online members move both scores to the previous-cycle keys. Offline rows have `CLAN_CONTRIBUTION` renamed to `…_PREVIOUS`, with `…_TOTAL_PREVIOUS` untouched.
-- **Java quirk kept, and a big one:** removing any clan member deletes `CLAN_CONTRIBUTION` and `…_TOTAL` for **every** character in the DB (`removeMemberInDatabase`'s two unfiltered deletes). Online players write theirs back on the next save.
+  - The reward sits on the Transaction flood slot and pays `ClanContributionFameReward` up to five times a week (F10; Java never reset the count).
+- **Wednesday reset:** every member, online or offline, moves both scores to the previous-cycle keys and clears the weekly one (F9; Java's offline rename left `…_TOTAL_PREVIOUS` unset and piled up old rows).
+- **Rank:** any cycle but 1 shows the previous cycle (F11; Java wrote no scores, breaking the rows).
+- **Leaving** deletes the leaver's `CLAN_CONTRIBUTION` and `…_TOTAL` only (F8). Java's two unfiltered deletes wiped them for every character in the DB.
 - **Deviation:** Java reads an offline member's four values from the DB on the first rank request and caches them for good, apart from the copy at logout. The port loads them with the clan and applies every DB change Java makes (logout, the reset, the wipe). A rank opened after such a change shows the new values where Java shows its first read.
 - **Fame is clamped** to `MaxPersonalFamePoints` (0 on this dist), here and in the clan shop. On the shipped config the reward pays nothing and fame products can't be afforded, as in Java.
 
@@ -765,7 +780,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - **Buy:** `RequestExPledgeItemBuy` (ex 0x14F) answers `ExPledgeItemBuy` (0x1EF): 1 for a bad count or product or a clanless buyer, 2 when locked, 3 for weight, slots, adena or fame.
   - Adena goes through `reduceAdena`'s update and SM, and fame is taken (clamped, as `setFame`) with a UserInfo broadcast.
   - The item comes with "You have obtained".
-- **Java quirk kept:** the weight and slot checks multiply by the product's count-0 `TradeItem`. Weight only refuses a buyer who is already overweight; a stackable product needs one free slot and a non-stackable product none.
+- **Weight and slots** count what is bought, `count` lots of the product (F6). Java multiplied by a count-0 `TradeItem` and checked nothing.
 
 **Clan mastery and development points — done 2026-12-06.**
 - **`clan_variables` is now live:** loaded with each clan, and each change written straight through (`SaveClanVariable` deletes then inserts, because the table has no key).
@@ -774,14 +789,14 @@ Four tests used a retired quest as a probe and were re-pointed:
 - **Data:** `ClanMasteryData` loads the 16 nodes. A node with an unknown skill is dropped, as in Java.
 - **Packets:** ex 0x144–0x148 (mastery info, set and reset; skill info and activate), answered with `ExPledgeMasteryInfo` (0x1E2) and `ExPledgeSkillInfo` (0x1E6). A node costs reputation and one development point; points are `level - 4`. The reset costs 10000.
 - **Timed skills:** the five timed mastery skills (19538–19542) last 15 days.
-  - Their removal timers are kept on the clan. They are rebuilt at load from the stored end times that are still in the future, and a 1 s sweep fires them.
+  - Their removal timers are kept on the clan. They are rebuilt at load from the stored end times (a past one is due at once), and a 1 s sweep fires them.
   - `Clan.removeSkill` is ported as `remove_clan_skill`.
-- **Java quirks kept:**
-  - The node lookup comes after the points check, and an unknown id ends silently.
-  - Switching a timed skill off needs its price on hand, refunds nothing and sends nothing.
-  - A switch-off doesn't cancel the old timer, which can then end a later activation early.
-  - A timed skill that expired while the server was down is never removed.
-  - Refusals are Java's `sendMessage` texts, including the "develpment" typo.
+- **Java bugs fixed (F1–F5):**
+  - The node is looked up before the points check.
+  - A switch-off comes before the price and prerequisite checks and sends the updated skill info.
+  - A switch-off cancels the skill's timer.
+  - A timed skill that expired while the server was down is removed at the first sweep.
+  - The "development" typo is fixed. The other refusals are Java's `sendMessage` texts.
 - **Not ported:** `ExPledgeSkillActivate` (0x1E7), which Java never sends.
 
 **Clan levels (`ClanLevelData`) — done 2026-12-06.**
