@@ -53,6 +53,7 @@ use std::time::Duration;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 mod abnormal_tests;
+mod absorb_damage_tests;
 mod admin_tests;
 mod affect_tests;
 mod alter_skill_tests;

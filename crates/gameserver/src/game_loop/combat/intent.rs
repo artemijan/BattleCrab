@@ -357,7 +357,8 @@ pub(crate) fn apply_door_damage(
     damage: i32,
     hit: super::DamageHit,
 ) {
-    super::fire_damage_events(world, attacker_oid, door_oid, f64::from(damage), hit);
+    // A door carries no buffs, so nothing overrides the amount.
+    let _ = super::fire_damage_events(world, attacker_oid, door_oid, f64::from(damage), hit);
     crate::game_loop::siege::damage_door(world, door_oid, damage);
     let (cur_hp, max_hp) = {
         let d = world

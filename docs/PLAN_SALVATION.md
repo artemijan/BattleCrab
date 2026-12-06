@@ -498,6 +498,11 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **`DISARMED`:** the new effect flag, with the mounted check, makes `UseItem` refuse any hand-slot item ("You do not meet the required condition to equip that item", 1518).
 - **Left on Essence:** that commit's `DisarmShield` (not in Salvation) and `CpHealOverTime` (no Salvation carrier).
 
+**`AbsorbDamage` and `CheatDeath` — done 2026-12-06, from Essence (52205deff).**
+- **`AbsorbDamage`** (Blessing Barrier 11621/11622, the R-grade +6 set skills, Tanzanite - Barrier, Barrier of Ferios): an `OnCreatureDamageReceived` override. `DIFF` soaks up to `damage` in all and ends the buff on the hit that empties it; `PER` cuts each hit by that many percent; DoT ticks pass. Salvation's Java has only `damage` and `mode`: Essence's `hits` and `casterHpMod`, and its exit-time stop, stay on Essence.
+- **`CheatDeath`** (Shillien Protection 19212, Summon Phoenix Cubic 10042): same Java on both branches. A lethal blow under the listener (and under neither `BLOCK_RESURRECTION` nor `RESIST_CHEAT_DEATH`) leaves HP as it was, sets the listed pools, trigger-casts the listed skills and, with `removed`, ends the buff. It wins over a duel's 1-HP stop, as in `PlayerStatus.reduceHp`.
+- **Bare abnormals land:** a continuous skill with no `<effect>` but an abnormal type now adds its buff, as `Skill.applyEffects` does (Forbidden to Die's `BLOCK_RESURRECTION`).
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.

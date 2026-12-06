@@ -99,9 +99,9 @@ pub(crate) use traits::{
     reuse_time_for, roll_physical_skill_crit,
 };
 pub(crate) use triggers::{
-    fire_avoid_triggers, fire_damage_dealt_triggers, fire_damage_received_triggers,
-    fire_kill_triggers, fire_magic_type_triggers, fire_option_attack_triggers,
-    fire_option_cast_triggers, handle_call_skill_cast,
+    absorb_damage, can_cheat_death, cheat_death, fire_avoid_triggers, fire_damage_dealt_triggers,
+    fire_damage_received_triggers, fire_kill_triggers, fire_magic_type_triggers,
+    fire_option_attack_triggers, fire_option_cast_triggers, handle_call_skill_cast,
 };
 #[cfg(test)]
 pub(crate) use vitals::recharge_level_penalty;
@@ -753,6 +753,8 @@ pub(crate) fn apply_skill_effects(
             // removes it. Both halves ride the buff lifecycle in
             // `apply_continuous_effects`, so the instant pass does nothing.
             SkillEffect::PolearmSingleTarget => {}
+            // Listeners, found on the bearer when the damage comes.
+            SkillEffect::AbsorbDamage { .. } | SkillEffect::CheatDeath { .. } => {}
             // `effector.getKnownSkill(_skillId)` → `triggerCast`. The known
             // skill is the enchanted instance when it is enchanted.
             SkillEffect::CallLearnedSkill { skill_id } => {

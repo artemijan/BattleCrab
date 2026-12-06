@@ -869,6 +869,26 @@ pub enum SkillEffect {
         skill_level_scale_to: i32,
         chance: i32,
     },
+    /// `handlers/skill/effects/AbsorbDamage.java` — a damage shield. `DIFF`
+    /// soaks up to `damage` in all, `PER` cuts each hit by that many
+    /// percent; DoT ticks pass through.
+    AbsorbDamage {
+        damage: f64,
+        per: bool,
+    },
+    /// `handlers/skill/effects/CheatDeath.java` — a blow that would kill the
+    /// bearer leaves their HP as it was, then sets the listed pools (-1 =
+    /// untouched) and trigger-casts `trigger_skills` at them.
+    CheatDeath {
+        hp: i32,
+        mp: i32,
+        cp: i32,
+        hp_percent: i32,
+        mp_percent: i32,
+        cp_percent: i32,
+        removed: bool,
+        trigger_skills: Vec<(i32, i32)>,
+    },
     /// `handlers/effecthandlers/Heal.java` — instant HP restore.
     Heal {
         power: f64,

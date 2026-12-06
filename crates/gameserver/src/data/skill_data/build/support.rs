@@ -141,6 +141,37 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "RestorationRandom" => vec![skill::effects::SkillEffect::GiveItemRandom {
             groups: groups.clone(),
         }],
+        "AbsorbDamage" => vec![skill::effects::SkillEffect::AbsorbDamage {
+            damage: cx.param("damage").unwrap_or(0.0),
+            per: super::super::value_at(params, "mode", level) == Some("PER"),
+        }],
+        "CheatDeath" => {
+            // `triggerSkill`: `id[,level];…`, level 1 when left out; a bad
+            // number throws in Java.
+            let trigger_skills = super::super::value_at(params, "triggerSkill", level)
+                .unwrap_or("")
+                .split(';')
+                .filter(|s| !s.is_empty())
+                .map(|s| match s.split_once(',') {
+                    Some((id, lvl)) => Some((id.trim().parse().ok()?, lvl.trim().parse().ok()?)),
+                    None => Some((s.trim().parse().ok()?, 1)),
+                })
+                .collect::<Option<Vec<(i32, i32)>>>();
+            let Some(trigger_skills) = trigger_skills else {
+                return Some(Vec::new());
+            };
+            vec![skill::effects::SkillEffect::CheatDeath {
+                hp: cx.int_param("hp", -1),
+                mp: cx.int_param("mp", -1),
+                cp: cx.int_param("cp", -1),
+                hp_percent: cx.int_param("hpPercent", -1),
+                mp_percent: cx.int_param("mpPercent", -1),
+                cp_percent: cx.int_param("cpPercent", -1),
+                removed: super::super::value_at(params, "removed", level)
+                    .is_none_or(|v| v.eq_ignore_ascii_case("true")),
+                trigger_skills,
+            }]
+        }
         _ => return None,
     })
 }
