@@ -484,7 +484,7 @@ fn a_link_html_serves_the_named_page() {
     drain(&mut rx);
 
     let mut body = vec![cop::REQUEST_LINK_HTML];
-    body.extend_from_slice(&utf16("villagemaster/30026.htm"));
+    body.extend_from_slice(&utf16("villagemaster/30031.htm"));
     on_packet(&mut world, 1, body);
 
     assert!(

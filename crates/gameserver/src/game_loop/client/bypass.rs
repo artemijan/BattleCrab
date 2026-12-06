@@ -156,14 +156,29 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
 /// generic `Link <file>` bypass (everything else answers the empty-html
 /// window, like Java's null content).
 const VALID_LINKS: &[&str] = &[
-    "common/craft_01.htm",
-    "common/craft_02.htm",
+    "common/attribute_info.htm",
+    "common/augmentation_01.htm",
+    "common/augmentation_02.htm",
+    "common/augmentation_exchange.htm",
+    "common/crafting_01.htm",
+    "common/crafting_02.htm",
+    "common/crafting_03.htm",
+    "common/cursed_to_unidentified.htm",
+    "common/duals_01.htm",
+    "common/duals_02.htm",
+    "common/duals_03.htm",
+    "common/g_cube_warehouse001.htm",
+    "common/skill_enchant_help.htm",
     "common/skill_enchant_help_01.htm",
     "common/skill_enchant_help_02.htm",
     "common/skill_enchant_help_03.htm",
+    "common/smelting_trade001.htm",
     "common/weapon_sa_01.htm",
+    "common/welcomeback002.htm",
+    "common/welcomeback003.htm",
     "default/BlessingOfProtection.htm",
     "default/SupportMagic.htm",
+    "default/SupportMagicServitor.htm",
     "fisherman/exchange_old_items.htm",
     "fisherman/fish_appearance_exchange.htm",
     "fisherman/fishing_manual001.htm",
@@ -174,14 +189,30 @@ const VALID_LINKS: &[&str] = &[
     "fisherman/fishing_manual009.htm",
     "fisherman/fishing_manual010.htm",
     "fortress/foreman.htm",
+    "guard/kamaloka_help.htm",
+    "guard/kamaloka_level.htm",
     "petmanager/evolve.htm",
     "petmanager/exchange.htm",
-    "petmanager/evolve_no.htm",
-    "petmanager/exchange_no.htm",
     "petmanager/instructions.htm",
-    "petmanager/restore_no.htm",
+    "teleporter/separatedsoul.htm",
     "warehouse/clanwh.htm",
     "warehouse/privatewh.htm",
+    "teleporter/30006.htm",
+    "teleporter/30006-Q561.htm",
+    "teleporter/30006-Q561-1.htm",
+    "teleporter/30006-Q561-2.htm",
+    "teleporter/30134.htm",
+    "teleporter/30134-Q562.htm",
+    "teleporter/30134-Q562-1.htm",
+    "teleporter/30134-Q562-2.htm",
+    "teleporter/30256.htm",
+    "teleporter/30256-Q562.htm",
+    "teleporter/30256-Q562-1.htm",
+    "teleporter/30256-Q562-2.htm",
+    "teleporter/30848.htm",
+    "teleporter/30848-Q561-Q562.htm",
+    "teleporter/30848-Q561-Q562-1.htm",
+    "teleporter/30848-Q561-Q562-2.htm",
 ];
 
 /// Port of `bypasshandlers/Link.java`: serve a whitelisted `data/html/`
@@ -189,14 +220,23 @@ const VALID_LINKS: &[&str] = &[
 /// and the html window's owner) is `useBypass`'s `target` — the NPC the
 /// bypass was invoked on for the `npc_<id>_Link` form, and the last clicked
 /// NPC (Java: the `validateHtmlAction` origin, 0 when there is none) for the
-/// bare form. The teleporter precaution is skipped (no teleporter pages are
-/// in the whitelist).
+/// bare form. A `teleporter/` page is only served while the player targets a
+/// teleporter (Java's "precaution").
 fn handle_link(world: &mut World, client_id: u32, npc_object_id: i32, html_path: &str) {
     if html_path.is_empty() || html_path.contains("..") {
         warn!("Bypass: client {client_id} sent invalid link html [{html_path}].");
         return;
     }
-    let content = if VALID_LINKS.contains(&html_path) {
+    let targets_teleporter = || {
+        world
+            .player_oid(client_id)
+            .and_then(|player| crate::game_loop::combat::target::current(world, player))
+            .and_then(|target| crate::game_loop::npc::npc_template(world, target))
+            .is_some_and(|t| t.type_name == "Teleporter")
+    };
+    let allowed = VALID_LINKS.contains(&html_path)
+        && (!html_path.starts_with("teleporter/") || targets_teleporter());
+    let content = if allowed {
         crate::data::htm_cache::read_htm_for_client(
             world,
             client_id,
