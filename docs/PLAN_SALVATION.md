@@ -1010,6 +1010,14 @@ restore Salvation's data where the dist was edited:
   - Mammons: Salvation's single `ai/others/Mammons` script replaces Interlude's three. The Blacksmith (31126), Merchant (33739) and Priest (33511) move together every hour to Aden, Giran or Rune. The Blacksmith says a random line, and `AnnounceMammonSpawn` names his town.
   - FeedableBeasts is replaced by Salvation's `ai/areas/BeastFarm`: the four alpine species, spice skills 9049–9054, and Freya tamed beasts that take the owner's name as title and eat one spice a minute from the owner's bag. The non-Freya tamed-beast code (template buffs, 20-minute clock, mad cows) is gone, since nothing on Salvation spawns it. `onSkillSee` now receives the skill's targets. Found F22 and F23.
   - **Gaps:** Salvation's `ai/areas/DragonValley` scripts (LairOfAntharas and the others) are not ported.
+- **Data tests (6):**
+  - The character-create test reads the reloaded list before the insert reply.
+  - The noble tree has 21 entries.
+  - The siege-guard ticket pays the list's 20% `baseTax`.
+  - Angelina's Giran spawn is at z -3480.
+  - Confuse is carried by 1105 and 1213 only. Curse Discord (1163) is a `Distrust` skill, on S7's unported-effect list.
+  - The Valakas Meteor Storm scope is `VALAKAS_SCOPE`. Under the old name it parsed as single-target and could hit Valakas himself.
+- **Gap:** the NPC finalized-stats parity test (Interlude's Stakato 22109, which Salvation lacks) is removed. Re-derive it on a Salvation monster against the Java server with the parity recorder.
 - **Gap:** Salvation's custom SchemeBuffer NPC (Thiago, 50008, `type="SchemeBuffer"`, no spawn) has no port. Its `buffer_schemes` boot load and the store/delete DB commands stay for it.
 
 ### S12 — Content (open-ended)

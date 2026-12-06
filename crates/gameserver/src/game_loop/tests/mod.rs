@@ -986,7 +986,16 @@ async fn character_create_inserts_into_real_schema() {
             _ => continue,
         }
     };
-    // The DB thread must report a successful insert, then the reloaded list.
+    // The DB thread sends the reloaded list, then reports the insert.
+    match next_event() {
+        DbEvent::CharactersLoaded { chars, .. } => {
+            assert_eq!(chars.len(), 1);
+            assert_eq!(chars[0].name, name);
+            assert_eq!(chars[0].class_id, 0);
+            assert_eq!(chars[0].x, -71338);
+        }
+        _ => panic!("expected CharactersLoaded"),
+    }
     match next_event() {
         DbEvent::CharacterCreated { result, .. } => {
             assert_eq!(
@@ -996,15 +1005,6 @@ async fn character_create_inserts_into_real_schema() {
             );
         }
         _ => panic!("expected CharacterCreated"),
-    }
-    match next_event() {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            assert_eq!(chars.len(), 1);
-            assert_eq!(chars[0].name, name);
-            assert_eq!(chars[0].class_id, 0);
-            assert_eq!(chars[0].x, -71338);
-        }
-        _ => panic!("expected CharactersLoaded"),
     }
 
     // Clean up the copied database.

@@ -220,10 +220,10 @@ pub enum AffectScope {
     SummonExceptMaster,
     /// `STATIC_OBJECT_SCOPE` (Nornil's Power 2353): doors in range.
     StaticObject,
-    /// `BALAKAS_SCOPE` (Valakas Meteor Storm 4690) / `WYVERN_SCOPE` (Wyvern
+    /// `VALAKAS_SCOPE` (Valakas Meteor Storm 4690) / `WYVERN_SCOPE` (Wyvern
     /// Breath 4289): both Java handlers are an empty body under a "TODO
     /// Unknown affect scope", so the cast affects **nobody**.
-    Balakas,
+    Valakas,
     Wyvern,
     /// A name with no Java handler — treated as [`AffectScope::Single`].
     /// Nothing on this dist reads as this.

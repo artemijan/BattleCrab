@@ -170,7 +170,7 @@ pub(crate) fn build_skill(
             Some("RANGE_SORT_BY_HP") => skill::target::AffectScope::RangeSortByHp,
             Some("SUMMON_EXCEPT_MASTER") => skill::target::AffectScope::SummonExceptMaster,
             Some("STATIC_OBJECT_SCOPE") => skill::target::AffectScope::StaticObject,
-            Some("BALAKAS_SCOPE") => skill::target::AffectScope::Balakas,
+            Some("VALAKAS_SCOPE") => skill::target::AffectScope::Valakas,
             Some("WYVERN_SCOPE") => skill::target::AffectScope::Wyvern,
             Some("SINGLE") | Some("NONE") | None => skill::target::AffectScope::Single,
             other => {
