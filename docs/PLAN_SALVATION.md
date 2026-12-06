@@ -448,6 +448,8 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 
 **`CpHeal` — done 2026-12-06, from Salvation's Java (Essence has no carrier).** A flat `power` of CP, clamped to `MAX_RECOVERABLE_CP`, on a body shared with `CpHealPercent`. Both now send Java's `S1_CP_HAS_BEEN_RESTORED` (1405) / `S2_CP_HAS_BEEN_RESTORED_BY_C1` (1406), even for 0; the percent one had been silent. Java's `ADDITIONAL_POTION_CP` term waits for the `AdditionalPotion*` effects, which are not ported.
 
+**`CallLearnedSkill` — done 2026-12-06, from Salvation's Java (Essence has no carrier).** It trigger-casts the effector's own known level of `skillId`, enchanted when the skill is, at the effected, and does nothing when the skill is not learned. Ensemble Melody (19421) and Vanguard of Baylor (19449) call the four Bard melodies this way.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.

@@ -134,6 +134,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             .map(|side| vec![skill::effects::SkillEffect::TakeCastle { side }])
             .unwrap_or_default(),
         "Flag" => vec![skill::effects::SkillEffect::PvpFlag],
+        "CallLearnedSkill" => vec![skill::effects::SkillEffect::CallLearnedSkill {
+            skill_id: cx.int_param("skillId", 0),
+        }],
         // `CallSkill.java` — `skillLevel` defaults to 1 and a declared 0
         // means "the effector's own learned level"; `skillLevelScaleTo`
         // defaults to 0 (off).

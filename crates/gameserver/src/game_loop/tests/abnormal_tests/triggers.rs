@@ -672,3 +672,51 @@ fn a_delayed_call_skill_is_refused_while_disabled() {
     advance_ticks(&mut world, crate::scheduler::ms_to_ticks(500));
     assert_eq!(level_of(&world, victim, 9418), None);
 }
+
+/// `CallLearnedSkill` fires the effector's own known level of the skill,
+/// and nothing when it is not learned.
+#[test]
+fn call_learned_skill_fires_the_effectors_known_level() {
+    let (mut world, _db, _l, _) = call_skill_world(1, 0);
+    let carrier = cc_skill(
+        9420,
+        SkillEffect::CallLearnedSkill { skill_id: 9418 },
+        "NONE",
+    );
+    let victim = CASTER + 1;
+    let _v = ingame_player(&mut world, CID + 1, victim, 40, 0, 0);
+
+    effects::apply_skill_effects(&mut world, CASTER, victim, &carrier);
+    apply_due_tasks(&mut world);
+    assert_eq!(level_of(&world, victim, 9418), None, "not learned: nothing");
+
+    world
+        .objects
+        .get_component_mut::<model::components::skills::SkillBook>(&CASTER)
+        .unwrap()
+        .0
+        .insert(9418, 3);
+    effects::apply_skill_effects(&mut world, CASTER, victim, &carrier);
+    for _ in 0..5 {
+        world.tick += 1;
+        apply_due_tasks(&mut world);
+    }
+    assert_eq!(level_of(&world, victim, 9418), Some(3));
+}
+
+/// Ensemble Melody (19421) calls the four melodies, Horn Melody (11517) first.
+#[test]
+fn ensemble_melody_calls_the_learned_melodies() {
+    let skills = dist::skills();
+    let called: Vec<i32> = skills
+        .get(19421, 1)
+        .unwrap()
+        .effects
+        .iter()
+        .filter_map(|e| match e {
+            SkillEffect::CallLearnedSkill { skill_id } => Some(*skill_id),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(called, vec![11517, 11518, 11519, 11520]);
+}

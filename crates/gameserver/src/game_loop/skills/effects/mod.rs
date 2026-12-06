@@ -725,6 +725,27 @@ pub(crate) fn apply_skill_effects(
             // removes it. Both halves ride the buff lifecycle in
             // `apply_continuous_effects`, so the instant pass does nothing.
             SkillEffect::PolearmSingleTarget => {}
+            // `effector.getKnownSkill(_skillId)` → `triggerCast`. The known
+            // skill is the enchanted instance when it is enchanted.
+            SkillEffect::CallLearnedSkill { skill_id } => {
+                let known = crate::game_loop::skills::cast::known_skill_level(world, caster_oid, *skill_id)
+                    .and_then(|level| {
+                        let sub = world
+                            .objects
+                            .get_component::<crate::model::components::skills::SkillEnchants>(&caster_oid)
+                            .and_then(|e| e.0.get(skill_id).copied())
+                            .unwrap_or(0);
+                        world
+                            .data
+                            .skill_data
+                            .get_enchanted(*skill_id, level, sub)
+                            .or_else(|| world.data.skill_data.get(*skill_id, level))
+                            .cloned()
+                    });
+                if let Some(known) = known {
+                    crate::game_loop::skills::cast::trigger_cast(world, caster_oid, target_oid, known);
+                }
+            }
             SkillEffect::CallSkill {
                 skill_id,
                 skill_level,

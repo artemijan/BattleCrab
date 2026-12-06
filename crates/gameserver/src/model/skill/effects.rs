@@ -777,6 +777,12 @@ pub enum SkillEffect {
         amount: f64,
         percent: bool,
     },
+    /// `handlers/skill/effects/CallLearnedSkill.java` — trigger-cast the
+    /// effector's own known level of `skill_id` at the effected; nothing when
+    /// the effector has not learned it (Ensemble Melody 19421 calls the four melodies).
+    CallLearnedSkill {
+        skill_id: i32,
+    },
     /// `handlers/skill/effects/CallSkill.java` — trigger-cast another skill at
     /// the effected, after its `hitTime` when it has one. Java guards against
     /// the obvious infinite loop (a skill that calls itself at the same level
