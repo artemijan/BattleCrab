@@ -237,7 +237,7 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
                 // without this a voluntary recall dropped every delta since
                 // the summon.
                 crate::game_loop::servitor::sync_pet_row(world, object_id);
-                crate::game_loop::servitor::unsummon_servitor(world, object_id);
+                crate::game_loop::servitor::unsummon(world, pet_oid);
             }
         }
         world

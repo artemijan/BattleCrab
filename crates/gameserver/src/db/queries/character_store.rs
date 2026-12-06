@@ -603,10 +603,13 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         .filter(entity::character_summons::Column::OwnerId.eq(char_id))
         .exec(&tx)
         .await;
-    for summon in &s.summons {
+    // `summonId` is part of the key and Java stores the servitor's object
+    // id; the port rebuilds servitors by recasting, so the row's index keeps
+    // two servitors of one skill apart.
+    for (index, summon) in s.summons.iter().enumerate() {
         let _ = entity::character_summons::Entity::insert(entity::character_summons::ActiveModel {
             owner_id: Set(char_id),
-            summon_id: Set(0),
+            summon_id: Set(index as i32),
             summon_skill_id: Set(summon.summon_skill_id),
             cur_hp: Set(Some(summon.cur_hp)),
             cur_mp: Set(Some(summon.cur_mp)),

@@ -132,7 +132,7 @@ pub(crate) fn handle_request_fly_move_start(world: &mut World, client_id: u32) {
     }
     let reputation = p.reputation;
     let has_summon = crate::game_loop::servitor::pet_of(world, object_id).is_some()
-        || crate::game_loop::servitor::servitor_of(world, object_id).is_some();
+        || crate::game_loop::servitor::first_servitor(world, object_id).is_some();
     if has_summon {
         helpers::send_sm_bare_to_client(
             world,

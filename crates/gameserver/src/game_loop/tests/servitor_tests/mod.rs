@@ -22,9 +22,8 @@ use crate::game_loop::servitor::evolve;
 use crate::game_loop::servitor::pet_restore_exp;
 use crate::game_loop::servitor::{add_pet_exp, split_exp_with_pet};
 use crate::game_loop::servitor::{
-    handle_life_tick, on_owner_leave_world, pet_of, servitor_attack, servitor_follow_tick,
-    servitor_of, servitor_stop, servitor_toggle_follow, summon_pet, summon_servitor,
-    unsummon_servitor,
+    first_servitor, handle_life_tick, on_owner_leave_world, pet_of, servitor_follow_tick,
+    summon_attack, summon_pet, summon_servitor, summon_stop, summon_toggle_follow, unsummon,
 };
 use crate::game_loop::servitor::{handle_pet_action, handle_servitor_action};
 use crate::game_loop::skills::skill_by_id;

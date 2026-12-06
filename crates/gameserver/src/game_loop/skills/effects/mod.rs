@@ -1235,8 +1235,8 @@ pub(crate) fn apply_skill_effects(
 /// **A pet is not a servitor here.** Java reads `getServitors()`, and `_pet` is
 /// a separate field, so a wolf/hatchling receives nothing — only skill-summoned
 /// servitors do. This port carries `ServitorOf` on pets too (they share the
-/// owner/follow/AI relationship), which makes `servitor_of` — the `SummonRef
-/// .servitor` link, pet excluded — the correct query rather than a component
+/// owner/follow/AI relationship), which makes `servitors_of` — the `SummonRef
+/// .servitors` link, pet excluded — the correct query rather than a component
 /// scan that would sweep the pet in.
 ///
 /// `SetSkill.instant` — `effected.getActingPlayer().addSkill(skill, true)`.
@@ -1390,10 +1390,10 @@ fn share_with_servitor(world: &mut World, caster_oid: i32, target_oid: i32, skil
     {
         return;
     }
-    let Some(servitor) = crate::game_loop::servitor::servitor_of(world, target_oid) else {
-        return;
-    };
-    apply_skill_effects(world, caster_oid, servitor, skill);
+    // `effected.getServitors().values().forEach(s -> applyEffects(effector, s, …))`.
+    for servitor in crate::game_loop::servitor::servitors_of(world, target_oid) {
+        apply_skill_effects(world, caster_oid, servitor, skill);
+    }
 }
 
 /// `DamOverTime.onStart` — a magic (non-toggle) DoT bursts for `power * 10` on

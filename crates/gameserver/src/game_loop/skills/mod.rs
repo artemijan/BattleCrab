@@ -111,7 +111,7 @@ pub(crate) fn handle_request_dispel(world: &mut World, client_id: u32, ex_body: 
     if pkt.object_id == object_id {
         effects::handle_buff_expire(world, object_id, skill_id);
     } else if crate::game_loop::servitor::pet_of(world, object_id) == Some(pkt.object_id)
-        || crate::game_loop::servitor::servitor_of(world, object_id) == Some(pkt.object_id)
+        || crate::game_loop::servitor::servitors_of(world, object_id).contains(&pkt.object_id)
     {
         // Java's else branch: the alt-clicked object is the player's pet
         // (`getPet()`) or servitor (`getServitor(_objectId)`) — strip it there.

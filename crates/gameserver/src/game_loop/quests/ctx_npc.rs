@@ -90,7 +90,7 @@ impl<'w> QuestCtx<'w> {
     ///
     /// [`attack_is_summon`]: Self::attack_is_summon
     pub fn owner_servitor(&self) -> Option<i32> {
-        crate::game_loop::servitor::servitor_of(self.world, self.player)
+        crate::game_loop::servitor::first_servitor(self.world, self.player)
     }
 
     /// `player.getPet()` → its `getControlObjectId()`: the object id of the
@@ -115,7 +115,7 @@ impl<'w> QuestCtx<'w> {
         if !self.attack_is_summon {
             return self.player;
         }
-        crate::game_loop::servitor::servitor_of(self.world, self.player)
+        crate::game_loop::servitor::first_servitor(self.world, self.player)
             .or_else(|| crate::game_loop::servitor::pet_of(self.world, self.player))
             .unwrap_or(self.player)
     }
@@ -123,7 +123,7 @@ impl<'w> QuestCtx<'w> {
     /// `player.hasSummon()` — a pet or a servitor is out.
     pub fn has_summon(&self) -> bool {
         crate::game_loop::servitor::pet_of(self.world, self.player).is_some()
-            || crate::game_loop::servitor::servitor_of(self.world, self.player).is_some()
+            || crate::game_loop::servitor::first_servitor(self.world, self.player).is_some()
     }
 
     /// `player.getInventory().getItemByItemId(id).getObjectId()` — the object id

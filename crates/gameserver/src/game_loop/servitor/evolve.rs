@@ -237,7 +237,7 @@ fn do_evolve(
     // `unSummon` then `destroyControlItem(player, true)`: the old collar and
     // its saved row both go, or the evolved pet would inherit the old one's
     // stored state on the next summon.
-    crate::game_loop::servitor::unsummon_servitor(world, player_oid);
+    crate::game_loop::servitor::unsummon(world, pet_oid);
     destroy_collar(world, player_oid, collar_object_id);
 
     let Some(new_collar) = inventory::add_inventory_item(world, player_oid, give, 1)

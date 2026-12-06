@@ -5,16 +5,15 @@ use super::is_hungry;
 use super::is_uncontrollable;
 use super::npc_template_id;
 use super::pet_of;
-use super::servitor_of;
+use super::servitors_of;
 use super::sync_pet_row;
-use super::unsummon_servitor;
+use super::unsummon;
 use crate::game_loop::combat::target;
 use crate::game_loop::npc::ai::force_attack_target;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, skills};
 use crate::model::components::space::Position;
 use crate::model::components::summons::ServitorOf;
-use crate::network::server_packets;
 use crate::world::World;
 /// How close a servitor trails its owner before it stops — Java's
 /// `AI_INTENTION_FOLLOW` keeps roughly this spacing.
@@ -154,39 +153,17 @@ pub(crate) fn summon_move_to_target(world: &mut World, summon_oid: i32, target_o
     true
 }
 
-/// `ServitorAttack` (action 22) — the servitor half of [`summon_attack`].
-pub(crate) fn servitor_attack(world: &mut World, owner_oid: i32, target_oid: i32) -> bool {
-    let Some(servitor_oid) = servitor_of(world, owner_oid) else {
-        return false;
-    };
-    summon_attack(world, servitor_oid, target_oid)
-}
-
-/// `ServitorStop` (action 23) — the servitor half of [`summon_stop`].
-pub(crate) fn servitor_stop(world: &mut World, owner_oid: i32) -> bool {
-    let Some(servitor_oid) = servitor_of(world, owner_oid) else {
-        return false;
-    };
-    summon_stop(world, servitor_oid)
-}
-
-/// `ServitorHold` (action 21) — the servitor half of [`summon_toggle_follow`].
-pub(crate) fn servitor_toggle_follow(world: &mut World, owner_oid: i32) -> Option<bool> {
-    let servitor_oid = servitor_of(world, owner_oid)?;
-    summon_toggle_follow(world, servitor_oid)
-}
-
-/// `ServitorHold` / `ServitorAttack` / `ServitorStop` / `ServitorSkillUse` —
-/// the four `handlers/playeractions/*` entries that order a summon.
+/// `ServitorHold` / `ServitorAttack` / `ServitorStop` / `ServitorMove` /
+/// `ServitorMode` / `UnsummonServitor` / `ServitorSkillUse` — the
+/// `handlers/actions/user/*` entries that order the player's servitors.
 ///
 /// Routed here by handler **name** from `game_loop::client::actions`, which owns
 /// `RequestActionUse` and its guards; this function is only the servitor half.
-/// It used to *be* the packet handler, with an allow-list of ids that silently
-/// dropped every other action in the file — see that module's header.
 ///
-/// All four share the same two refusals, which is why they share an entry
-/// point: no servitor at all, and a servitor under Betray (1380) that obeys
-/// nothing.
+/// Every handler opens with "do you even have one" and then orders **each**
+/// servitor in turn. A servitor under Betray (1380) obeys nothing: the owner
+/// is told so, and Java's lambdas skip it (`return` inside `forEach`) except
+/// in `ServitorMove` and `UnsummonServitor`, whose plain loops stop there.
 pub(crate) fn handle_servitor_action(
     world: &mut World,
     client_id: u32,
@@ -196,67 +173,84 @@ pub(crate) fn handle_servitor_action(
 ) {
     use crate::network::server_packets::sm_ids;
 
-    // Every handler opens with the same "do you even have one" check.
-    if servitor_of(world, owner_oid).is_none() {
-        helpers::send_to_client(
-            world,
-            client_id,
-            server_packets::system_message_with(sm_ids::YOU_DO_NOT_HAVE_A_SERVITOR, &[]),
-        );
+    let servitors = servitors_of(world, owner_oid);
+    if servitors.is_empty() {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_DO_NOT_HAVE_A_SERVITOR);
         return;
     }
-    // `Summon.canAttack`'s `isBetrayed()` gate — a servitor under Betray
-    // (1380) obeys nothing at all, and says so.
-    if let Some(servitor) = servitor_of(world, owner_oid)
-        && crate::game_loop::abnormal::flags_of(world, servitor)
+    let betrayed = |world: &World, servitor: i32| {
+        crate::game_loop::abnormal::flags_of(world, servitor)
             & crate::model::skill::effect_flag::BETRAYED
             != 0
-    {
-        helpers::send_sm_and_action_failed(
+    };
+    let unresponsive = |world: &World| {
+        helpers::send_sm_bare_to_client(
             world,
             client_id,
             sm_ids::YOUR_SERVITOR_IS_UNRESPONSIVE_AND_WILL_NOT_OBEY_ANY_ORDERS,
-            &[],
         );
-        return;
-    }
+    };
     match handler {
         // `option` is the skill id the row binds; the level comes from what
-        // this particular servitor knows.
-        "ServitorSkillUse" => use_servitor_skill(world, owner_oid, option),
+        // each servitor knows. Java tests `getAnyServitor()` for betrayal on
+        // every pass, not the servitor being ordered.
+        "ServitorSkillUse" => {
+            let any = servitors[0];
+            for servitor in servitors {
+                if betrayed(world, any) {
+                    unresponsive(world);
+                    continue;
+                }
+                use_servitor_skill(world, owner_oid, servitor, option);
+            }
+        }
         "ServitorAttack" => {
             // `player.getTarget()` — no target, nothing to order.
             let Some(target_oid) = target::current(world, owner_oid) else {
                 return;
             };
-            servitor_attack(world, owner_oid, target_oid);
+            for servitor in servitors {
+                // `summon.canAttack` refuses a betrayed servitor with the
+                // same message.
+                if betrayed(world, servitor) {
+                    unresponsive(world);
+                    continue;
+                }
+                summon_attack(world, servitor, target_oid);
+            }
         }
         "ServitorStop" => {
-            servitor_stop(world, owner_oid);
+            for servitor in servitors {
+                if betrayed(world, servitor) {
+                    unresponsive(world);
+                    continue;
+                }
+                summon_stop(world, servitor);
+            }
         }
         // `ServitorMove` — walk to the owner's target. Java skips a summon
         // that *is* the target and one that cannot move.
         "ServitorMove" => {
-            let Some(servitor_oid) = servitor_of(world, owner_oid) else {
-                return;
-            };
             let Some(target_oid) = target::current(world, owner_oid) else {
                 return;
             };
-            if target_oid == servitor_oid
-                || crate::game_loop::abnormal::is_movement_disabled(world, servitor_oid)
-            {
-                return;
+            for servitor in servitors {
+                if target_oid == servitor
+                    || crate::game_loop::abnormal::is_movement_disabled(world, servitor)
+                {
+                    continue;
+                }
+                if betrayed(world, servitor) {
+                    unresponsive(world);
+                    return;
+                }
+                summon_move_to_target(world, servitor, target_oid);
             }
-            summon_move_to_target(world, servitor_oid, target_oid);
         }
         // `ServitorMode` — option 1 passive, option 2 defending
         // (`SummonAI.setDefending`). What the flag then does is in
         // `combat::damage::npc_receive_damage`.
         "ServitorMode" => {
-            let Some(servitor_oid) = servitor_of(world, owner_oid) else {
-                return;
-            };
             let defending = match option {
                 1 => false,
                 2 => true,
@@ -264,30 +258,55 @@ pub(crate) fn handle_servitor_action(
                 // nothing.
                 _ => return,
             };
-            if let Some(l) = world.objects.get_component_mut::<ServitorOf>(&servitor_oid) {
-                l.defending = defending;
+            for servitor in servitors {
+                if betrayed(world, servitor) {
+                    unresponsive(world);
+                    continue;
+                }
+                if let Some(l) = world.objects.get_component_mut::<ServitorOf>(&servitor) {
+                    l.defending = defending;
+                }
             }
         }
         // `UnsummonServitor` — "Removes shackles from the Servitor and sets him
-        // free."
+        // free." Any servitor that is betrayed or busy fighting refuses for
+        // all of them; otherwise a targeted servitor of the player's own goes
+        // alone, and with no such target they all go.
         "UnsummonServitor" => {
-            let Some(servitor_oid) = servitor_of(world, owner_oid) else {
-                return;
-            };
-            if is_engaged(world, servitor_oid) {
-                helpers::send_sm_and_action_failed(
-                    world,
-                    client_id,
-                    sm_ids::A_SERVITOR_WHOM_IS_ENGAGED_IN_BATTLE_CANNOT_BE_DE_ACTIVATED,
-                    &[],
-                );
-                return;
+            for &servitor in &servitors {
+                if betrayed(world, servitor) {
+                    unresponsive(world);
+                    return;
+                }
+                if is_engaged(world, servitor) {
+                    helpers::send_sm_bare_to_client(
+                        world,
+                        client_id,
+                        sm_ids::A_SERVITOR_WHOM_IS_ENGAGED_IN_BATTLE_CANNOT_BE_DE_ACTIVATED,
+                    );
+                    return;
+                }
             }
-            unsummon_servitor(world, owner_oid);
+            match target::current(world, owner_oid) {
+                Some(target) if servitors.contains(&target) => {
+                    unsummon(world, target);
+                }
+                _ => {
+                    for servitor in servitors {
+                        unsummon(world, servitor);
+                    }
+                }
+            }
         }
         "ServitorHold" => {
-            // `notifyFollowStatusChange()`.
-            servitor_toggle_follow(world, owner_oid);
+            for servitor in servitors {
+                if betrayed(world, servitor) {
+                    unresponsive(world);
+                    continue;
+                }
+                // `notifyFollowStatusChange()`.
+                summon_toggle_follow(world, servitor);
+            }
         }
         // Explicit rather than a catch-all: `player_actions` routes by handler
         // name, and a name added there but not here must be as visible as one
@@ -426,7 +445,7 @@ fn unsummon_pet(world: &mut World, client_id: u32, owner_oid: i32, pet_oid: i32)
     // the session's hp/exp/fed deltas are lost, the same trap the `/mount` path
     // documents.
     sync_pet_row(world, owner_oid);
-    unsummon_servitor(world, owner_oid);
+    unsummon(world, pet_oid);
 }
 
 /// `handlers/playeractions/PetSkillUse` — the owner presses one of the pet's
@@ -509,11 +528,13 @@ fn use_pet_skill(world: &mut World, client_id: u32, owner_oid: i32, pet_oid: i32
 /// The cast itself goes through `npc_cast::start_cast`, the same path the AI
 /// uses, so an ordered skill obeys the same MP cost, mute gates and cooldowns
 /// as one the servitor chose itself.
-pub(crate) fn use_servitor_skill(world: &mut World, owner_oid: i32, skill_id: i32) {
+pub(crate) fn use_servitor_skill(
+    world: &mut World,
+    owner_oid: i32,
+    servitor_oid: i32,
+    skill_id: i32,
+) {
     use crate::network::server_packets::sm_ids;
-    let Some(servitor_oid) = servitor_of(world, owner_oid) else {
-        return;
-    };
 
     let known_level = npc_template_id(world, servitor_oid)
         .and_then(|id| world.data.npc_data.get(id))

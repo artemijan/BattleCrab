@@ -253,7 +253,7 @@ pub(crate) fn handle_request_auto_soul_shot(world: &mut World, client_id: u32, e
     );
     if enable && is_summon_shot {
         if crate::game_loop::servitor::pet_of(world, object_id).is_none()
-            && crate::game_loop::servitor::servitor_of(world, object_id).is_none()
+            && crate::game_loop::servitor::first_servitor(world, object_id).is_none()
         {
             send(world, sm_ids::YOU_DO_NOT_HAVE_A_SERVITOR_FOR_AUTO_USE, &[]);
             return;
@@ -264,9 +264,10 @@ pub(crate) fn handle_request_auto_soul_shot(world: &mut World, client_id: u32, e
             sm_ids::THE_AUTOMATIC_USE_OF_S1_HAS_BEEN_ACTIVATED,
             &[SmParam::ItemName(item_id)],
         );
-        // Java charges the summon immediately on activation.
-        if let Some(summon) = crate::game_loop::servitor::pet_of(world, object_id)
-            .or_else(|| crate::game_loop::servitor::servitor_of(world, object_id))
+        // Java charges the pet and every servitor immediately on activation.
+        for summon in crate::game_loop::servitor::pet_of(world, object_id)
+            .into_iter()
+            .chain(crate::game_loop::servitor::servitors_of(world, object_id))
         {
             crate::game_loop::servitor::recharge_shots(world, summon, true);
         }

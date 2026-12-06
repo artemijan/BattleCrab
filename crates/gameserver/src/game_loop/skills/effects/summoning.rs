@@ -107,7 +107,7 @@ pub(crate) fn betray(world: &mut World, caster_oid: i32, target_oid: i32) {
     // owner becomes its target. Routed through the ordinary attack order so it
     // stops following, takes the top hate slot and arms the attack timeout
     // exactly like a commanded attack would.
-    crate::game_loop::servitor::servitor_attack(world, owner, owner);
+    crate::game_loop::servitor::summon_attack(world, target_oid, owner);
 }
 
 /// `CallParty.instant` — Chant of Gate (1429).

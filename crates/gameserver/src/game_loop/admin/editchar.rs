@@ -707,14 +707,16 @@ fn targeted_summon(world: &World, object_id: i32) -> Option<(i32, i32)> {
 /// `//unsummon` — dismiss the targeted pet/servitor (Java
 /// `Summon.unSummon(owner)`).
 pub(super) fn admin_unsummon(world: &mut World, client_id: u32, object_id: i32) {
-    let Some((_, owner)) = targeted_summon(world, object_id) else {
+    let Some((summon, owner)) = targeted_summon(world, object_id) else {
         send_message(world, client_id, "Usable only with Pets/Summons");
         return;
     };
     // Capture a pet's state first (Java `unSummon` → `storeMe`); no-op for a
     // servitor.
-    crate::game_loop::servitor::sync_pet_row(world, owner);
-    crate::game_loop::servitor::unsummon_servitor(world, owner);
+    if crate::game_loop::servitor::pet_of(world, owner) == Some(summon) {
+        crate::game_loop::servitor::sync_pet_row(world, owner);
+    }
+    crate::game_loop::servitor::unsummon(world, summon);
 }
 
 /// `//summon_info` — the `petinfo.htm` state dump for the targeted summon
@@ -828,12 +830,7 @@ pub(super) fn admin_summon_setlvl(
 pub(super) fn admin_show_pet_inv(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     // Java's argument is the *owner's* object id (`World.getPet(ownerId)`).
     let pet_oid = helpers::nth_arg::<i32>(args, 0)
-        .and_then(|owner| crate::game_loop::servitor::servitor_of(world, owner))
-        .filter(|oid| {
-            world
-                .objects
-                .has_component::<components::summons::PetOf>(oid)
-        })
+        .and_then(|owner| crate::game_loop::servitor::pet_of(world, owner))
         .or_else(|| {
             targeted_summon(world, object_id)
                 .map(|(oid, _)| oid)

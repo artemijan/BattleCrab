@@ -336,11 +336,11 @@ fn a_pet_put_away_before_logout_stays_away() {
     let collar = give_collar(&mut world);
     wolf_with_exp_curve(&mut world);
     park_collar(&mut world, collar);
-    summon_pet(&mut world, OWNER).unwrap();
+    let pet = summon_pet(&mut world, OWNER).unwrap();
 
     // Put it away by hand first, *then* log out.
     crate::game_loop::servitor::sync_pet_row(&mut world, OWNER);
-    unsummon_servitor(&mut world, OWNER);
+    unsummon(&mut world, pet);
     world
         .objects
         .get_component_mut::<PlayerPets>(&OWNER)
@@ -424,12 +424,12 @@ fn a_servitor_that_was_out_at_logout_comes_back() {
 
     on_owner_leave_world(&mut world, OWNER);
     assert!(
-        servitor_of(&world, OWNER).is_none(),
+        first_servitor(&world, OWNER).is_none(),
         "it left with its owner"
     );
 
     crate::game_loop::servitor::restore_servitor_on_login(&mut world, OWNER);
-    let back = servitor_of(&world, OWNER).expect("the servitor came back");
+    let back = first_servitor(&world, OWNER).expect("the servitor came back");
     assert_eq!(
         world.objects.get_component::<Vitals>(&back).unwrap().cur_hp,
         77.0,
@@ -454,9 +454,9 @@ fn a_servitor_that_was_out_at_logout_comes_back() {
 fn a_servitor_dismissed_before_logout_stays_away() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
+    let oid = summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
     crate::game_loop::servitor::sync_summon_row(&mut world, OWNER);
-    unsummon_servitor(&mut world, OWNER);
+    unsummon(&mut world, oid);
 
     on_owner_leave_world(&mut world, OWNER);
     assert!(
@@ -469,7 +469,7 @@ fn a_servitor_dismissed_before_logout_stays_away() {
         "the stale row was cleared"
     );
     crate::game_loop::servitor::restore_servitor_on_login(&mut world, OWNER);
-    assert!(servitor_of(&world, OWNER).is_none());
+    assert!(first_servitor(&world, OWNER).is_none());
 }
 
 /// Restore works off an **item**, not a live pet, and reads the pet's level out

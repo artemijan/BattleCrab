@@ -5,7 +5,7 @@ use super::notify_owner;
 use super::npc_template_id;
 use super::send_pet_info;
 use super::send_pet_item_list;
-use super::set_summon_link;
+use super::set_pet_link;
 use super::sync_pet_row;
 use crate::game_loop::character::inventory;
 use crate::model;
@@ -172,6 +172,6 @@ pub(crate) fn pet_decay(world: &mut World, pet_oid: i32) {
     });
 
     // The owner has no pet any more.
-    set_summon_link(world, owner, None, None, true);
+    set_pet_link(world, owner, None);
     send_pet_item_list(world, owner);
 }

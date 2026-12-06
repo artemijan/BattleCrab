@@ -20,7 +20,7 @@ fn a_servitor_without_upkeep_is_never_charged() {
     );
     world.tick += 100_000;
     handle_life_tick(&mut world, oid);
-    assert_eq!(servitor_of(&world, OWNER), Some(oid));
+    assert_eq!(first_servitor(&world, OWNER), Some(oid));
 }
 
 /// A pet charges from its **owner's** Beast shots, spending the count its

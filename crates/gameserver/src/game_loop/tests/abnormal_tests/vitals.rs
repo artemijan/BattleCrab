@@ -455,7 +455,7 @@ fn balance_life_without_a_party_does_nothing() {
     world.objects.add_components(
         &CASTER,
         model::components::summons::SummonRef {
-            servitor: None,
+            servitors: Vec::new(),
             pet: Some(pet),
         },
     );

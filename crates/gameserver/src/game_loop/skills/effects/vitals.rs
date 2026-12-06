@@ -146,7 +146,7 @@ pub(crate) fn rebalance_party_hp(world: &mut World, caster_oid: i32, skill: &Ski
     for member in &members {
         for oid in std::iter::once(*member)
             .chain(crate::game_loop::servitor::pet_of(world, *member))
-            .chain(crate::game_loop::servitor::servitor_of(world, *member))
+            .chain(crate::game_loop::servitor::servitors_of(world, *member))
         {
             let alive = world
                 .objects

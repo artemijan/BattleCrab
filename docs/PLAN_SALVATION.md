@@ -464,6 +464,13 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **Damage line:** `C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2` reports Java's `fullValue`, which the transfers lower and the shield does not.
 - **sm ids:** 3255 and 3256 use Salvation's names.
 
+**Several servitors per player — done 2026-12-06, groundwork for `SummonMulti`.** `SummonRef.servitors` is Java's `_servitors` list (summon order stands in for the hash map's), read through `servitors_of` / `first_servitor`.
+- **Which call:** each former `servitor_of` site now takes the one Java uses: `getServitors()` loops, or `getFirstServitor`/`getAnyServitor`.
+- **Unsummon:** `unsummon(summon)` retires one summon. `Summon` clears the servitors only, so a pet now stays out.
+- **Action bar:** the orders go to every servitor, each skipping (or, for Move and Unsummon, stopping at) a betrayed one. Unsummon takes the targeted servitor alone when there is one.
+- **Persistence:** every live servitor is saved and restored, one `character_summons` row each, matched back by reference skill.
+- **Fixed on the way:** `//show_pet_inv <owner>` read the servitor link and never found a pet; Betray ordered the owner's servitor instead of the betrayed summon.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.

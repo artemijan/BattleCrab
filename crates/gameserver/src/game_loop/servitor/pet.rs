@@ -8,7 +8,7 @@ use super::is_uncontrollable;
 use super::recalculate_pet_stats;
 use super::send_pet_info;
 use super::send_pet_item_list;
-use super::set_summon_link;
+use super::set_pet_link;
 use super::start_feed;
 use crate::game_loop::character::inventory;
 use crate::game_loop::space::position;
@@ -244,7 +244,7 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
         v.dead = true;
         v.cur_hp = 0.0;
     }
-    set_summon_link(world, owner_oid, None, Some(pet_oid), true);
+    set_pet_link(world, owner_oid, Some(pet_oid));
     // Java `PetInventory.restore`'s tail: "check for equipped items from other
     // pets" — every worn item is re-judged against the *summoned* pet and
     // unequipped if it fails, which is what stops a strider's saddle staying on

@@ -33,10 +33,10 @@ use crate::model::components::summons::ServitorOf;
 use crate::network::server_packets;
 use crate::world::World;
 pub(crate) use ai::{
-    handle_pet_action, handle_servitor_action, servitor_attack, servitor_follow_tick,
+    handle_pet_action, handle_servitor_action, servitor_follow_tick, summon_attack,
 };
 #[cfg(test)]
-pub(crate) use ai::{servitor_stop, servitor_toggle_follow, use_servitor_skill};
+pub(crate) use ai::{summon_stop, summon_toggle_follow, use_servitor_skill};
 use commons::network::PacketWriter;
 pub(crate) use death::{pet_decay, pet_do_die, pet_restore_exp};
 pub(crate) use exp::{add_pet_exp, split_exp_with_pet, sync_collar_enchant};
@@ -103,19 +103,28 @@ const LEASH_DISTANCE: f64 = 2000.0;
 /// level rather than its template level (`Pet`'s three-arg constructor).
 const SIN_EATER_DISPLAY_ID: i32 = 12564;
 
-/// Java `Player.getServitors()` — this port scans rather than caching a second
-/// index, because a player has at most one servitor on this dist.
-pub(crate) fn servitor_of(world: &World, owner_oid: i32) -> Option<i32> {
-    let oid = world
-        .objects
-        .get_component::<crate::model::components::summons::SummonRef>(&owner_oid)?
-        .servitor?;
-    // Validated on read: a despawn path that forgot to clear the link yields
-    // `None` here rather than a dangling id.
+/// Java `Player.getServitors().values()` — the owner's live servitors, pet
+/// excluded, in summon order.
+pub(crate) fn servitors_of(world: &World, owner_oid: i32) -> Vec<i32> {
     world
         .objects
-        .get_component::<crate::model::npc::Npc>(&oid)
-        .map(|_| oid)
+        .get_component::<crate::model::components::summons::SummonRef>(&owner_oid)
+        .map(|r| {
+            // Validated on read: a despawn path that forgot to clear the link
+            // drops out here rather than leaving a dangling id.
+            r.servitors
+                .iter()
+                .copied()
+                .filter(|oid| world.objects.has_component::<crate::model::npc::Npc>(oid))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Java `Player.getFirstServitor()` (and `getAnyServitor()`, the same pick
+/// here): the first of [`servitors_of`].
+pub(crate) fn first_servitor(world: &World, owner_oid: i32) -> Option<i32> {
+    servitors_of(world, owner_oid).first().copied()
 }
 
 /// The inverse of [`servitor_of`] — given a servitor, who owns it. The owner
@@ -134,6 +143,7 @@ pub(crate) fn owner_of(world: &World, servitor_oid: i32) -> Option<i32> {
 ///
 /// Java unsummons any existing servitors first (`player.getServitors().values()
 /// .forEach(s -> s.unSummon(player))`), so re-casting swaps rather than stacks.
+/// `SummonMulti` is the same spawn without that step.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn summon_servitor(
     world: &mut World,
@@ -148,7 +158,11 @@ pub(crate) fn summon_servitor(
     world
         .objects
         .get_component::<crate::model::Player>(&owner_oid)?;
-    unsummon_servitor(world, owner_oid);
+    // `getServitors().values().forEach(s -> s.unSummon(player))`: servitors
+    // only, a pet stays out.
+    for servitor in servitors_of(world, owner_oid) {
+        unsummon(world, servitor);
+    }
 
     let pos = maybe_position(world, owner_oid)?;
     let servitor_oid =
@@ -182,7 +196,7 @@ pub(crate) fn summon_servitor(
     );
     // `summon.setCurrentHp(getMaxHp()); setCurrentMp(getMaxMp())`.
     restore_hp_mp(world, servitor_oid);
-    set_summon_link(world, owner_oid, Some(servitor_oid), None, false);
+    add_servitor_link(world, owner_oid, servitor_oid);
     // Java arms `_summonLifeTask` at a fixed 5 s period.
     world.scheduler.schedule(
         world.tick + LIFE_TICK_SECS * TICKS_PER_SECOND,
@@ -195,21 +209,22 @@ pub(crate) fn summon_servitor(
     Some(servitor_oid)
 }
 
-/// `Summon.unSummon` — remove the owner's servitor from the world.
+/// `Summon.unSummon` — remove one summon, servitor or pet, from the world
+/// and from its owner's links.
 ///
 /// Returns the object id that went away, so callers can report it.
-pub(crate) fn unsummon_servitor(world: &mut World, owner_oid: i32) -> Option<i32> {
-    // A pet also carries `ServitorOf`, so this one path retires either kind;
-    // clear both halves of the link rather than guessing which it was.
-    let servitor_oid = servitor_of(world, owner_oid).or_else(|| pet_of(world, owner_oid))?;
-    set_summon_link(world, owner_oid, None, None, false);
-    set_summon_link(world, owner_oid, None, None, true);
+pub(crate) fn unsummon(world: &mut World, summon_oid: i32) -> Option<i32> {
+    let owner_oid = world
+        .objects
+        .get_component::<ServitorOf>(&summon_oid)?
+        .owner_object_id;
+    remove_summon_link(world, owner_oid, summon_oid);
     let region = world
         .objects
-        .get_component::<crate::model::components::space::RegionCell>(&servitor_oid)?
+        .get_component::<crate::model::components::space::RegionCell>(&summon_oid)?
         .0;
-    crate::game_loop::npc::despawn_npc(world, servitor_oid, region);
-    Some(servitor_oid)
+    crate::game_loop::npc::despawn_npc(world, summon_oid, region);
+    Some(summon_oid)
 }
 
 /// The `value` byte of `PetSummonInfo`: 0 = teleported, 1 = default,
@@ -367,33 +382,52 @@ fn build_pet_info(
     Some(w.into_bytes())
 }
 
-/// Set or clear the owner's summon link. Every spawn and despawn path goes
-/// through here, so the link can never be updated in only one direction.
-fn set_summon_link(
+/// The owner's `SummonRef`, created on first use.
+fn summon_ref_mut(
     world: &mut World,
     owner_oid: i32,
-    servitor: Option<i32>,
-    pet: Option<i32>,
-    is_pet: bool,
-) {
-    if world
+) -> Option<&mut crate::model::components::summons::SummonRef> {
+    if !world
         .objects
-        .get_component::<crate::model::components::summons::SummonRef>(&owner_oid)
-        .is_none()
+        .has_component::<crate::model::components::summons::SummonRef>(&owner_oid)
     {
         world.objects.add_components(
             &owner_oid,
             crate::model::components::summons::SummonRef::default(),
         );
     }
+    world
+        .objects
+        .get_component_mut::<crate::model::components::summons::SummonRef>(&owner_oid)
+}
+
+/// `Player.addServitor`. Links of summons that have since gone are pruned on
+/// the way.
+fn add_servitor_link(world: &mut World, owner_oid: i32, servitor_oid: i32) {
+    let live = servitors_of(world, owner_oid);
+    if let Some(r) = summon_ref_mut(world, owner_oid) {
+        r.servitors = live;
+        r.servitors.push(servitor_oid);
+    }
+}
+
+/// `Player.setPet`.
+pub(super) fn set_pet_link(world: &mut World, owner_oid: i32, pet: Option<i32>) {
+    if let Some(r) = summon_ref_mut(world, owner_oid) {
+        r.pet = pet;
+    }
+}
+
+/// `Player.removeServitor` / `setPet(null)`: drop `summon_oid` from whichever
+/// link holds it.
+fn remove_summon_link(world: &mut World, owner_oid: i32, summon_oid: i32) {
     if let Some(r) = world
         .objects
         .get_component_mut::<crate::model::components::summons::SummonRef>(&owner_oid)
     {
-        if is_pet {
-            r.pet = pet;
-        } else {
-            r.servitor = servitor;
+        r.servitors.retain(|&oid| oid != summon_oid);
+        if r.pet == Some(summon_oid) {
+            r.pet = None;
         }
     }
 }

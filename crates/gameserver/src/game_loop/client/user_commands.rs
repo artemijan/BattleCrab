@@ -784,7 +784,7 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
         // other unsummon site — without this the ride dropped the pet's
         // hp/exp/fed deltas since its summon.
         crate::game_loop::servitor::sync_pet_row(world, object_id);
-        crate::game_loop::servitor::unsummon_servitor(world, object_id);
+        crate::game_loop::servitor::unsummon(world, pet);
     }
 }
 

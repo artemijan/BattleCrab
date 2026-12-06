@@ -261,7 +261,7 @@ pub(crate) fn resolve_cast_target(
         // (Servitor Heal/Recharge/shields/Haste/Wind Walk/Magic Boost and the
         // four class servitor buffs): 18 learnable skills that resolved to
         // `INVALID_TARGET` before this arm existed.
-        TargetType::Summon => crate::game_loop::servitor::servitor_of(world, caster.object_id)
+        TargetType::Summon => crate::game_loop::servitor::first_servitor(world, caster.object_id)
             .ok_or(sm_ids::INVALID_TARGET)?,
         // `targethandlers/Others.java` — the selection, with one rule: it may
         // not be the caster, and Java refuses with its own message rather than
@@ -454,8 +454,8 @@ pub(crate) fn resolve_handler_target(
         // `Summon.java`: a player with a summon out gets `getAnyServitor()` —
         // servitors only, so a pet alone yields null — and anyone else
         // `getPet()`, which is null for an NPC and, for a player with nothing
-        // out, too. That collapses to the servitor link. No LOS gate.
-        TargetType::Summon => return servitor::servitor_of(world, caster_oid),
+        // out, too. That collapses to the first servitor. No LOS gate.
+        TargetType::Summon => return servitor::first_servitor(world, caster_oid),
         // `Target.java`: any creature, self included (self returns early and
         // skips every gate — "you can always target yourself").
         TargetType::Target => {

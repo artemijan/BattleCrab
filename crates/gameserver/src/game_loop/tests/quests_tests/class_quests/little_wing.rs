@@ -297,7 +297,7 @@ fn quest_q00421_little_wings_big_adventure() {
             None => w.objects.add_components(
                 &3001,
                 SummonRef {
-                    servitor: None,
+                    servitors: Vec::new(),
                     pet: Some(oid),
                 },
             ),

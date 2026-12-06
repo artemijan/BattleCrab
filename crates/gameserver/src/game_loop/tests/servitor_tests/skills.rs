@@ -108,7 +108,7 @@ fn summon_targeting_finds_the_casters_own_servitor() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
 
-    assert_eq!(servitor_of(&world, OWNER), Some(servitor));
+    assert_eq!(first_servitor(&world, OWNER), Some(servitor));
 }
 
 /// With no summon out there is nothing to target — the skill must fail rather
@@ -117,7 +117,7 @@ fn summon_targeting_finds_the_casters_own_servitor() {
 fn summon_targeting_without_a_summon_finds_nothing() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    assert!(servitor_of(&world, OWNER).is_none());
+    assert!(first_servitor(&world, OWNER).is_none());
 }
 
 /// The fixture above builds its own skill, so it cannot catch a parse-arm
@@ -282,7 +282,7 @@ fn an_unlearned_summon_skill_restores_nothing_and_is_not_retried() {
     // The owner never had the skill in their book.
 
     crate::game_loop::servitor::restore_servitor_on_login(&mut world, OWNER);
-    assert!(servitor_of(&world, OWNER).is_none(), "nothing restored");
+    assert!(first_servitor(&world, OWNER).is_none(), "nothing restored");
     assert!(
         world
             .objects
@@ -329,7 +329,7 @@ fn a_servitors_buffs_survive_a_relog() {
     );
 
     crate::game_loop::servitor::restore_servitor_on_login(&mut world, OWNER);
-    let back = servitor_of(&world, OWNER).expect("servitor restored");
+    let back = first_servitor(&world, OWNER).expect("servitor restored");
     assert_eq!(
         world
             .objects
@@ -370,7 +370,8 @@ fn a_servitor_casts_the_skill_its_action_button_names() {
         .unwrap()
         .cur_hp = 10.0;
 
-    crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, SKILL);
+    let s = first_servitor(&world, OWNER).unwrap();
+    crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, s, SKILL);
     // `start_cast` schedules the finish; run the scheduler out to land it.
     for _ in 0..40 {
         advance_ticks(&mut world, 1);
@@ -429,7 +430,8 @@ fn an_owner_pet_skill_targets_the_owner_not_their_selection() {
         .objects
         .add_components(&OWNER, TargetRef(Some(servitor)));
 
-    crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, SKILL);
+    let s = first_servitor(&world, OWNER).unwrap();
+    crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, s, SKILL);
     for _ in 0..40 {
         advance_ticks(&mut world, 1);
     }
@@ -467,7 +469,8 @@ fn a_servitor_refuses_a_skill_it_does_not_have() {
         .unwrap()
         .cur_hp = 10.0;
 
-    crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, SKILL);
+    let s = first_servitor(&world, OWNER).unwrap();
+    crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, s, SKILL);
     for _ in 0..40 {
         advance_ticks(&mut world, 1);
     }

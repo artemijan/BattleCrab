@@ -7,7 +7,7 @@ use super::notify_owner;
 use super::pet_of;
 use super::send_pet_info;
 use super::sync_pet_row;
-use super::unsummon_servitor;
+use super::unsummon;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::send_to_player;
@@ -156,7 +156,7 @@ pub(crate) fn handle_feed_tick(world: &mut World, pet_oid: i32) {
         if food_id == 0 {
             notify_owner(world, owner, sm_ids::THE_PET_IS_NOW_LEAVING, &[]);
             sync_pet_row(world, owner);
-            unsummon_servitor(world, owner);
+            unsummon(world, pet_oid);
             return;
         }
         notify_owner(world, owner, sm_ids::YOUR_PET_IS_STARVING, &[]);

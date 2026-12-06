@@ -80,7 +80,7 @@ pub(super) fn has_mount_or_summon(world: &World, target: i32) -> bool {
         .objects
         .get_component::<Player>(&target)
         .is_some_and(Player::is_mounted)
-        || crate::game_loop::servitor::servitor_of(world, target).is_some()
+        || crate::game_loop::servitor::first_servitor(world, target).is_some()
         || crate::game_loop::servitor::pet_of(world, target).is_some()
 }
 

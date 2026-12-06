@@ -47,7 +47,7 @@ fn a_servitor_passes_away_when_its_lifetime_expires() {
         - 1;
     handle_life_tick(&mut world, oid);
     assert_eq!(
-        servitor_of(&world, OWNER),
+        first_servitor(&world, OWNER),
         Some(oid),
         "still here a tick early"
     );
@@ -55,7 +55,7 @@ fn a_servitor_passes_away_when_its_lifetime_expires() {
     world.tick += 1;
     handle_life_tick(&mut world, oid);
     assert_eq!(
-        servitor_of(&world, OWNER),
+        first_servitor(&world, OWNER),
         None,
         "gone once the lifetime ran out"
     );

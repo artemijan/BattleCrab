@@ -849,7 +849,7 @@ fn transfer_damage_to_servitor(
     if percent <= 0.0 {
         return damage;
     }
-    let Some(servitor) = crate::game_loop::servitor::servitor_of(world, player_oid) else {
+    let Some(servitor) = crate::game_loop::servitor::first_servitor(world, player_oid) else {
         return damage;
     };
     if !crate::geo::distance::within_3d(world, player_oid, servitor, 1000.0) {

@@ -922,10 +922,11 @@ pub(super) fn unsummon(world: &mut World, ctx: &CastCtx, skill: &Skill, chance: 
             return;
         }
     }
-    // Capture a pet's state first (Java `unSummon` → `storeMe`); no-op for a
-    // servitor.
-    crate::game_loop::servitor::sync_pet_row(world, owner);
-    crate::game_loop::servitor::unsummon_servitor(world, owner);
+    // Capture a pet's state first (Java `unSummon` → `storeMe`).
+    if crate::game_loop::servitor::pet_of(world, owner) == Some(target_oid) {
+        crate::game_loop::servitor::sync_pet_row(world, owner);
+    }
+    crate::game_loop::servitor::unsummon(world, target_oid);
 }
 
 pub(super) fn death_link(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) {

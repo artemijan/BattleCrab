@@ -114,12 +114,16 @@ pub struct CubicOf {
 /// `&World`. Holding the reverse link is both faster and closer to Java, where
 /// `getPet()` is a field read, not a world scan.
 ///
-/// The ids are **validated on read** (`servitor_of`/`pet_of` check the entity
-/// still exists), so a despawn path that forgets to clear this yields `None`
-/// rather than a dangling reference.
-#[derive(Component, Debug, Clone, Copy, Default)]
+/// The ids are **validated on read** (`servitors_of`/`pet_of` check the
+/// entity still exists), so a despawn path that forgets to clear this yields
+/// nothing rather than a dangling reference.
+///
+/// `servitors` is Java's `_servitors` map in summon order. Java iterates a
+/// `ConcurrentHashMap` keyed by object id, whose order is the hash table's;
+/// summon order is the port's stand-in wherever Java takes "the first".
+#[derive(Component, Debug, Clone, Default)]
 pub struct SummonRef {
-    pub servitor: Option<i32>,
+    pub servitors: Vec<i32>,
     pub pet: Option<i32>,
 }
 
@@ -138,7 +142,7 @@ pub struct PlayerPets(pub HashMap<i32, crate::db::PetRow>);
 
 /// The servitor this character had out at logout (`character_summons`).
 ///
-/// At most one on this dist. Held on the owner because a servitor has no
+/// One row per servitor. Held on the owner because a servitor has no
 /// persistent identity of its own — it is rebuilt by re-casting the skill.
 #[derive(Component, Debug, Clone, Default)]
 pub struct PlayerSummons(pub Vec<crate::db::SummonRow>);

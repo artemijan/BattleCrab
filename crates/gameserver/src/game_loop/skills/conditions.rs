@@ -482,12 +482,12 @@ fn eval(
             ok(helpers::player(world, target).is_none_or(|p| p.store_type == 0))
         }
         skill::condition::SkillCondition::HaveSummon => {
-            ok(crate::game_loop::servitor::servitor_of(world, caster).is_some())
+            ok(crate::game_loop::servitor::first_servitor(world, caster).is_some())
         }
         skill::condition::SkillCondition::NeedSummonOrPet { npc_ids } => {
             ok(crate::game_loop::servitor::pet_of(world, caster)
                 .into_iter()
-                .chain(crate::game_loop::servitor::servitor_of(world, caster))
+                .chain(crate::game_loop::servitor::servitors_of(world, caster))
                 .any(|oid| npc_ids.contains(&template_id_of(world, oid))))
         }
         // `caster.getSummonedNpcs()` — the NPCs a `SummonNpc` effect spawned
@@ -556,7 +556,7 @@ fn eval(
         // no points.
         skill::condition::SkillCondition::CanSummonMulti { summon_points } => {
             ok(can_summon(world, caster)
-                && crate::game_loop::servitor::servitor_of(world, caster).is_none()
+                && crate::game_loop::servitor::first_servitor(world, caster).is_none()
                 && *summon_points <= 0)
         }
         skill::condition::SkillCondition::VitalityRoom { amount } => ok(is_player(world, caster)
@@ -633,7 +633,7 @@ fn eval(
             // `caster.getServitor(target.getObjectId()) != null` — *my*
             // servitor, not merely any summon.
             skill::condition::CompanionKind::MySummon => {
-                super::super::servitor::servitor_of(world, caster) == Some(target)
+                super::super::servitor::servitors_of(world, caster).contains(&target)
             }
         }),
         // `OpAlignment` — `LAWFUL` is reputation >= 0, `CHAOTIC` below it. The

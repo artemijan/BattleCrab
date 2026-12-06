@@ -502,7 +502,7 @@ fn sweep_summons(
     };
     let range = skill.affect_range;
     // `getServitorsAndPets()` — the servitors first, then the pet.
-    let summons = crate::game_loop::servitor::servitor_of(world, owner)
+    let summons = crate::game_loop::servitor::servitors_of(world, owner)
         .into_iter()
         .chain(crate::game_loop::servitor::pet_of(world, owner));
 

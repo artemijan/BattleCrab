@@ -669,7 +669,7 @@ fn heal_action_also_restores_the_pet() {
     world.objects.add_components(
         &7003,
         SummonRef {
-            servitor: None,
+            servitors: Vec::new(),
             pet: Some(7100),
         },
     );

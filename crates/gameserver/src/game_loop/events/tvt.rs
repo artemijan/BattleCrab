@@ -1118,7 +1118,7 @@ fn set_frozen(world: &mut World, player: i32, frozen: bool) {
     use crate::model::components::combat::{Immobilized, SkillsDisabled};
 
     let mut targets = vec![player];
-    targets.extend(crate::game_loop::servitor::servitor_of(world, player));
+    targets.extend(crate::game_loop::servitor::servitors_of(world, player));
     for oid in targets {
         set_invul(world, oid, frozen);
         if frozen {
