@@ -63,6 +63,40 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                     .is_none_or(|v| v.eq_ignore_ascii_case("true")),
             }]
         }
+        "TriggerSkillBySkill" => {
+            vec![skill::effects::SkillEffect::TriggerSkillBySkill {
+                cast_skill_id: cx.int_param("castSkillId", 0),
+                cast_skill_level: cx.int_param("castSkillLevel", 0),
+                chance: cx.int_param("chance", 100),
+                skill_id: cx.int_param("skillId", 0),
+                skill_level: cx.int_param("skillLevel", 0),
+                skill_level_scale_to: cx.int_param("skillLevelScaleTo", 0),
+                target_type: match value_at(params, "targetType", level) {
+                    None => skill::target::TargetType::Target,
+                    Some(raw) => match super::target_type_from_name(raw) {
+                        Some(t) => t,
+                        None => return Some(Vec::new()),
+                    },
+                },
+                replace: value_at(params, "replace", level)
+                    .is_none_or(|v| v.eq_ignore_ascii_case("true")),
+            }]
+        }
+        "TriggerSkillBySkillDamage" => {
+            let Some(mut trigger) = damage_trigger(cx) else {
+                return Some(Vec::new());
+            };
+            // This handler's `targetType` default is `TARGET`, and it reads
+            // no `triggerSkills`.
+            if value_at(params, "targetType", level).is_none() {
+                trigger.target_type = skill::target::TargetType::Target;
+            }
+            trigger.trigger_skills.clear();
+            vec![skill::effects::SkillEffect::TriggerSkillBySkillDamage {
+                attack_skill_id: cx.int_param("attackSkillId", 0),
+                trigger,
+            }]
+        }
         "TriggerSkillByDamageDealt" => {
             let Some(trigger) = damage_trigger(cx) else {
                 return Some(Vec::new());
