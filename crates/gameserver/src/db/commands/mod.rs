@@ -112,11 +112,13 @@ pub(crate) async fn run(
                 } else {
                     create_character(&db, &mut next_id, max_characters, &data).await
                 };
-                let _ = event_tx.send(DbEvent::CharacterCreated { client_id, result });
                 if result == CreateResult::Ok {
-                    // Java caches the list after creation but does not re-send it.
-                    reload(&db, &event_tx, client_id, data.account, false).await;
+                    // Java caches the list after creation but does not re-send it. Cache it BEFORE the
+                    // CharCreateOk goes out: the client answers that with RequestGotoLobby, which is
+                    // served from this cache (events are handled in order on the game loop).
+                    reload(&db, &event_tx, client_id, data.account.clone(), false).await;
                 }
+                let _ = event_tx.send(DbEvent::CharacterCreated { client_id, result });
             }
             DbCommand::MarkDelete {
                 client_id,
