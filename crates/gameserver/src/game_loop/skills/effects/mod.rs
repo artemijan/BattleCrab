@@ -102,6 +102,7 @@ pub(crate) use triggers::{
     absorb_damage, can_cheat_death, cheat_death, fire_avoid_triggers, fire_damage_dealt_triggers,
     fire_damage_received_triggers, fire_kill_triggers, fire_magic_type_triggers,
     fire_option_attack_triggers, fire_option_cast_triggers, handle_call_skill_cast,
+    skill_use_blocked,
 };
 #[cfg(test)]
 pub(crate) use vitals::recharge_level_penalty;
@@ -768,7 +769,12 @@ pub(crate) fn apply_skill_effects(
             // `apply_continuous_effects`, so the instant pass does nothing.
             SkillEffect::PolearmSingleTarget => {}
             // Listeners, found on the bearer when the damage comes.
-            SkillEffect::AbsorbDamage { .. } | SkillEffect::CheatDeath { .. } => {}
+            SkillEffect::AbsorbDamage { .. }
+            | SkillEffect::CheatDeath { .. }
+            | SkillEffect::BlockSkill { .. } => {}
+            // `onStart`/`onExit` (the skill lock) and the periodic ticks —
+            // handled where the buff lands, ticks and expires.
+            SkillEffect::DisableSkill { .. } | SkillEffect::SkillTurningOverTime { .. } => {}
             SkillEffect::Faceoff => {}
             SkillEffect::AbnormalTimeChange { slots, time, debuff } => {
                 dispel::abnormal_time_change(world, target_oid, slots, *time, *debuff);
@@ -880,6 +886,11 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::CpHealPercent { power } => instant::cp_heal_percent(world, &ctx, *power),
             SkillEffect::CpHeal { power } => instant::cp_heal(world, &ctx, *power),
             SkillEffect::HpByLevel { power } => hp_by_level(world, caster_oid, *power),
+            SkillEffect::HpCpHeal { .. } if faced_off(world, caster_oid, target_oid) => {}
+            SkillEffect::HpCpHeal { power } => instant::hp_cp_heal(world, &ctx, skill, *power),
+            SkillEffect::TransferHate { chance } => {
+                aggro::transfer_hate(world, caster_oid, target_oid, skill, *chance)
+            }
             SkillEffect::Heal { .. } if faced_off(world, caster_oid, target_oid) => {}
             SkillEffect::Heal { power } => instant::heal(world, &ctx, skill, *power),
             SkillEffect::HealPercent { power } => instant::heal_percent(world, &ctx, skill, *power),

@@ -1147,3 +1147,20 @@ pub(crate) fn call_skill_on_action_time(
         crate::game_loop::skills::cast::trigger_cast(world, effector_oid, target, trigger.clone());
     }
 }
+
+/// `BlockSkill`'s `ON_CREATURE_SKILL_USE` listener: a cast whose magic type
+/// or skill id is on any started `BlockSkill`'s lists terminates in
+/// `checkUseConditions` (bare `ActionFailed`). Java only fires the event from
+/// `checkUseConditions`, so trigger casts, which skip it, pass.
+pub(crate) fn skill_use_blocked(world: &World, caster: i32, skill: &Skill) -> bool {
+    started_skills(world, caster)
+        .iter()
+        .flat_map(|s| s.effects.iter())
+        .any(|e| match e {
+            SkillEffect::BlockSkill {
+                magic_types,
+                skill_ids,
+            } => magic_types.contains(&skill.magic_type) || skill_ids.contains(&skill.id),
+            _ => false,
+        })
+}

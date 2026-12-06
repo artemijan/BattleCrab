@@ -42,6 +42,12 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // AbstractStatEffect like CriticalDamage: PER feeds the multiplier,
         // DIFF the flat addend.
         "HealEffect" => cx.stat_mod_by_mode(Stat::HealEffect, Stat::HealEffectAdd),
+        // `amount` instead of `power` throws in the constructor.
+        "HpCpHeal" if super::super::value_at(params, "amount", level).is_none() => {
+            vec![skill::effects::SkillEffect::HpCpHeal {
+                power: cx.param("power").unwrap_or(0.0),
+            }]
+        }
         "Heal" => vec![skill::effects::SkillEffect::Heal {
             power: param("power").unwrap_or(0.0),
         }],

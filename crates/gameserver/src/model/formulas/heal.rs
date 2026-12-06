@@ -17,9 +17,9 @@ pub enum HealCaster {
     Npc,
 }
 
-/// `handlers/effecthandlers/Heal.java` `instant()`, the amount half.
-/// `HEAL_EFFECT`/`HEAL_EFFECT_ADD` and the healing-skill config multiplier are
-/// the caller's, as is the overheal clamp; a magic crit triples the result.
+/// `handlers/effecthandlers/Heal.java` `instant()`: the shot and m.atk
+/// terms added to `power`. `HEAL_EFFECT`/`HEAL_EFFECT_ADD`, the healing-skill
+/// config multiplier, the magic crit and the overheal clamp are the caller's.
 ///
 /// ```java
 /// double staticShotBonus = 0;
@@ -58,9 +58,7 @@ pub enum HealCaster {
 /// multiplicative (`4 * shotsBonus`).
 #[allow(clippy::too_many_arguments)]
 pub fn calc_heal(
-    power: f64,
     m_atk: f64,
-    mcrit: bool,
     sps: bool,
     bss: bool,
     mp_consume: i32,
@@ -88,7 +86,7 @@ pub fn calc_heal(
                 },
             )
         };
-    (power + static_bonus + (m_atk_mul * m_atk).sqrt()) * if mcrit { 3.0 } else { 1.0 }
+    static_bonus + (m_atk_mul * m_atk).sqrt()
 }
 
 /// `Heal`'s grade start for the `else` arm: `getCrystalTypePlus() == R ? 4 :
@@ -120,27 +118,21 @@ mod tests {
     use super::*;
     use crate::data::item_data::kinds::CrystalType;
 
-    /// Heal: power 83, mAtk 50 → 83 + √100 = 93; crit triples.
+    /// Heal: power 83, mAtk 50 → 83 + √100 = 93.
     #[test]
     fn heal_matches_java_formula() {
         use HealCaster::{Npc, PlayerFighter, PlayerMage, Summon};
         assert!(
-            (calc_heal(83.0, 50.0, false, false, false, 0, PlayerMage, 1.0, 1.0) - 93.0).abs()
-                < 1e-9
-        );
-        assert!(
-            (calc_heal(83.0, 50.0, true, false, false, 0, PlayerMage, 1.0, 1.0) - 279.0).abs()
-                < 1e-9
+            (83.0 + calc_heal(50.0, false, false, 0, PlayerMage, 1.0, 1.0) - 93.0).abs() < 1e-9
         );
         // Spiritshot on a mage caster adds the MP-consume static bonus (sqrt
         // term unchanged at ×2): 83 + 40 + √100 = 133.
         assert!(
-            (calc_heal(83.0, 50.0, false, true, false, 40, PlayerMage, 1.0, 1.0) - 133.0).abs()
-                < 1e-9
+            (83.0 + calc_heal(50.0, true, false, 40, PlayerMage, 1.0, 1.0) - 133.0).abs() < 1e-9
         );
         // Blessed spiritshot: sqrt term ×4 (√200) and static ×2.4: 83 + 96 + √200.
         assert!(
-            (calc_heal(83.0, 50.0, false, false, true, 40, PlayerMage, 1.0, 1.0)
+            (83.0 + calc_heal(50.0, false, true, 40, PlayerMage, 1.0, 1.0)
                 - (83.0 + 96.0 + 200.0_f64.sqrt()))
             .abs()
                 < 1e-9
@@ -152,20 +144,19 @@ mod tests {
         //   with an ungraded weapon (`grade + 1`), and no shots bonus at all;
         let grade_arm = 83.0 + (2.0 * 50.0f64).sqrt();
         assert!(
-            (calc_heal(83.0, 50.0, false, true, false, 40, PlayerFighter, 1.03, 1.0) - grade_arm)
-                .abs()
+            (83.0 + calc_heal(50.0, true, false, 40, PlayerFighter, 1.03, 1.0) - grade_arm).abs()
                 < 1e-9
         );
         //   An S-grade weapon starts the arm at 2: ×3 on a plain shot, ×8
         //   blessed; R starts at 4.
         assert!(
-            (calc_heal(83.0, 50.0, false, true, false, 40, PlayerFighter, 1.03, 2.0)
+            (83.0 + calc_heal(50.0, true, false, 40, PlayerFighter, 1.03, 2.0)
                 - (83.0 + 150.0f64.sqrt()))
             .abs()
                 < 1e-9
         );
         assert!(
-            (calc_heal(83.0, 50.0, false, false, true, 40, PlayerFighter, 1.03, 2.0)
+            (83.0 + calc_heal(50.0, false, true, 40, PlayerFighter, 1.03, 2.0)
                 - (83.0 + 400.0f64.sqrt()))
             .abs()
                 < 1e-9
@@ -176,14 +167,14 @@ mod tests {
         assert_eq!(weapon_grade_mul(Some(CrystalType::R99)), 4.0);
         // - an **NPC** gets `2.4 × mpConsume` and ×4 even on a *plain* shot;
         assert!(
-            (calc_heal(83.0, 50.0, false, true, false, 40, Npc, 1.03, 1.0)
+            (83.0 + calc_heal(50.0, true, false, 40, Npc, 1.03, 1.0)
                 - (83.0 + 96.0 + (4.0 * 1.03 * 50.0f64).sqrt()))
             .abs()
                 < 1e-9
         );
         // - a **summon** takes the mage arm **with no shot charged**.
         assert!(
-            (calc_heal(83.0, 50.0, false, false, false, 40, Summon, 1.03, 1.0)
+            (83.0 + calc_heal(50.0, false, false, 40, Summon, 1.03, 1.0)
                 - (83.0 + 40.0 + (2.0 * 1.03 * 50.0f64).sqrt()))
             .abs()
                 < 1e-9

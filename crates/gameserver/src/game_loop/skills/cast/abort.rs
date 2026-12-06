@@ -99,11 +99,15 @@ pub(crate) fn abort_cast_when_untargeted(world: &mut World, object_id: i32) {
 ///   is a player, additionally sends the `YOUR_CASTING_HAS_BEEN_INTERRUPTED`
 ///   system message. That extra message is the sole difference from [`abort_cast`],
 ///   which is why the movement/self-abort call sites keep using `abort_cast`.
+///
+/// Java breaks only a magic skill (`skillCaster.getSkill().isMagic()`).
 pub(crate) fn break_cast(world: &mut World, object_id: i32) {
     let breakable = world
         .objects
         .get_component::<Casting>(&object_id)
-        .is_some_and(|c| !c.0.launched);
+        .filter(|c| !c.0.launched)
+        .and_then(|c| crate::game_loop::skills::skill_by_id(world, c.0.skill_id, c.0.skill_level))
+        .is_some_and(|s| s.magic_type == 1);
     if !breakable {
         return;
     }

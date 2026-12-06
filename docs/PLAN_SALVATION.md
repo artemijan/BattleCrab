@@ -515,13 +515,22 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 
 **`AbnormalTimeChange` and `Faceoff` — done 2026-12-06, from Essence (0fadf00a7).**
 - **`AbnormalTimeChange`** (Devil's Sway 11095, Reset 11783, Beat Extension 19507, Divine Meditation 19428): over the effected's dispellable effects, of the listed slots when there are any, `DIFF` adds `time` seconds to what is left and `DEBUFF` restarts each debuff from the duration it landed with (`ActiveBuff::abnormal_time`, new). The icons go out again. A `mode` other than `DIFF`/`DEBUFF` drops the effect, as Java's constructor throws. F28 widens `DEBUFF` to buffs when slots are listed.
-- **`Faceoff`** (10320): the `FACEOFF` flag; another creature's `Heal`, `ManaHeal` or `ManaHealByLevel` does nothing to its bearer (Salvation's `ManaHeal` checks it too, Essence's does not). `HpCpHeal` is to check it when it is ported.
+- **`Faceoff`** (10320): the `FACEOFF` flag; another creature's `Heal`, `ManaHeal` or `ManaHealByLevel` does nothing to its bearer (Salvation's `ManaHeal` checks it too, Essence's does not). `HpCpHeal` checks it too (ported later the same day).
 - **Left on Essence:** that commit's `ServitorShareSkills`, not a Salvation effect.
 
 **`Plunder` and `StealAbnormal` — done 2026-12-06, from Essence (bc08657a8).**
 - **`Plunder`** (Wild Plunder 10700, Plunder 10702/10548, Reverse Plunder 19309): behind `calcMagicSuccess`, a live monster's spoil table is rolled and swept at once; its death rolls no second sweep. Salvation's handler differs from Essence's in two places, both ported: an already-plundered target answers "Plunder skill has been already used on this target" (3712), and `tryLuck` is asked once per sweep, doubling every count when Lady Luck smiles.
 - **`StealAbnormal`** (Steal Divinity 1440, Blue Talisman - Buff Steal 8332): from another player only, `calcCancelStealEffects`' picks move to the caster with their remaining time. Salvation's handler has none of Essence's unstealable abnormal types. The pick is shared with `DispelByCategory` (`max` 0 takes one, negative takes none, as Java).
 - **Left on Essence:** that commit's `UnsummonCubic`, not a Salvation effect.
+
+**`BlockSkill`, `DisableSkill`, `SkillTurningOverTime`, `TransferHate` and `HpCpHeal` — done 2026-12-06, from Essence (part of 1e076ad06, by hand).**
+- **`BlockSkill`** (Identity Crisis 1570, Quick Escape, Polymorph…): an `ON_CREATURE_SKILL_USE` listener; a skill of a listed magic type or id is refused in `checkUseConditions` with a bare `ActionFailed`, for players and NPCs.
+- **`DisableSkill`** (Final Ultimate Defense 10017, Shadow Evasion, Release Guard): the bearer's known listed skills are locked with no end on start and unlocked on exit.
+- **`SkillTurningOverTime`** (Mark of Trick 11262): each tick runs Spell Turning's body — no self, no raid, flat or `calcProbability` roll — then `breakCast`. Salvation's handler calls `breakCast` where Essence's aborts every cast; `break_cast` now also checks Java's `isMagic()`, so a physical skill (and a damage-break of one) is no longer broken.
+- **`TransferHate`** (Shift Target 489, Diversion 10778): attackables near the caster move their hate of it onto the effected. `reduceHate`'s tail runs as Java has it: a mob that hated only the caster clears its list and goes calm before the hate lands.
+- **`HpCpHeal`** (Radiant/Panic/Brilliant Heal, the Elise heals, health potions…): `Heal`'s scaling, then what HP cannot take goes to CP, each pool with its own message; `FACEOFF` refuses it.
+- **`Heal` reshaped with it** (Essence's `scaled_heal`): `HEAL_EFFECT`/`HEAL_EFFECT_ADD` now come before the crit's ×3, as Java has it, the crit sends `M_CRITICAL` and the `ExMagicAttackInfo` crit-heal popups, and a static skill skips the m.atk and crit terms. `calc_heal` no longer takes `power` or the crit.
+- **Not ported:** the `ADDITIONAL_POTION_HP`/`_CP` potion terms of `Heal` and `HpCpHeal` — the `AdditionalPotion*` effects are not ported yet. **Left on Essence:** that commit's `ResistSkill`, `Synergy`, `CallSkillOnEnemyDeath` and `ModifyVital`.
 
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.

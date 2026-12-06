@@ -94,6 +94,33 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             chance: cx.int_param("chance", 100),
         }],
         "Distrust" => vec![skill::effects::SkillEffect::Distrust],
+        // Java throws when both lists are empty, dropping the effect.
+        "BlockSkill" => {
+            let ints = |key: &str| -> Vec<i32> {
+                value_at(params, key, level)
+                    .map(|v| v.split(';').filter_map(|t| t.trim().parse().ok()).collect())
+                    .unwrap_or_default()
+            };
+            let (magic_types, skill_ids) = (ints("magicTypes"), ints("skillIds"));
+            if magic_types.is_empty() && skill_ids.is_empty() {
+                Vec::new()
+            } else {
+                vec![skill::effects::SkillEffect::BlockSkill {
+                    magic_types,
+                    skill_ids,
+                }]
+            }
+        }
+        // `getString("disable")` has no default: no `disable`, no effect.
+        "DisableSkill" => match value_at(params, "disable", level) {
+            Some(v) => vec![skill::effects::SkillEffect::DisableSkill {
+                skill_ids: v.split(';').filter_map(|t| t.trim().parse().ok()).collect(),
+            }],
+            None => Vec::new(),
+        },
+        "TransferHate" => vec![skill::effects::SkillEffect::TransferHate {
+            chance: cx.int_param("chance", 100),
+        }],
         "AirBind" => vec![skill::effects::SkillEffect::AirBind],
         "Betray" => vec![skill::effects::SkillEffect::Betray],
         // Fake Death 60. Two halves: the `FAKE_DEATH` flag and an

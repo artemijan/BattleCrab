@@ -313,6 +313,10 @@ fn check_use_conditions(world: &World, npc_oid: i32, skill: &Skill) -> bool {
     if abnormal::is_blocked_from_actions(world, npc_oid) {
         return false;
     }
+    // `ON_CREATURE_SKILL_USE` → `BlockSkill`.
+    if crate::game_loop::skills::effects::skill_use_blocked(world, npc_oid, skill) {
+        return false;
+    }
     // `skill.isFlyType() && caster.isMovementDisabled()` — a rooted NPC, or
     // one whose template cannot move at all, does not rush.
     if skill.fly.is_some() && super::ai::tactics::movement_disabled(world, npc_oid) {

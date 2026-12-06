@@ -448,6 +448,12 @@ pub(crate) fn use_magic_on(
         helpers::send_action_failed(world, client_id);
         return;
     }
+    // `ON_CREATURE_SKILL_USE`, next in `checkUseConditions`: `BlockSkill`'s
+    // listener terminates the cast.
+    if crate::game_loop::skills::effects::skill_use_blocked(world, object_id, &skill) {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
 
     // MP/HP prechecks (`checkUseConditions`).
     // Java `checkUseConditions`: `getMpConsume(skill) + getMpInitialConsume(skill)`

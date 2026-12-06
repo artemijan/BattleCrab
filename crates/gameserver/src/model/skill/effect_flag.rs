@@ -163,8 +163,8 @@ pub const CHAT_BLOCK: u32 = 1 << 25;
 /// `DISARMED` — Java `Creature.isDisarmed()`: `UseItem` refuses a weapon or
 /// shield. Set by `Disarm`.
 pub const DISARMED: u32 = 1 << 26;
-/// `FACEOFF` — Faceoff (10320): nobody else's `Heal`, `ManaHeal` or
-/// `ManaHealByLevel` reaches the bearer (`HpCpHeal` too, once ported). `Faceoff.canStart` takes players
+/// `FACEOFF` — Faceoff (10320): nobody else's `Heal`, `HpCpHeal`,
+/// `ManaHeal` or `ManaHealByLevel` reaches the bearer. `Faceoff.canStart` takes players
 /// only, so the readers ask it of players.
 pub const FACEOFF: u32 = 1 << 27;
 /// `BETRAYED` — Java `Summon.isBetrayed()`, with two consumers: the

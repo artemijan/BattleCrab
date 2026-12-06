@@ -200,6 +200,7 @@ pub fn social_action(object_id: i32, action_id: i32) -> Vec<u8> {
 /// `ExMagicAttackInfo` types (Java's `ExMagicAttackInfo` constants).
 pub mod magic_attack_info {
     pub const CRITICAL: i32 = 1;
+    pub const CRITICAL_HEAL: i32 = 2;
 }
 
 /// `ExMagicAttackInfo` — the popup `type` over `target`, as `caster` sees it.

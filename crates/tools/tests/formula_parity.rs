@@ -1744,17 +1744,20 @@ fn heal_amount_matches_java_across_the_grid() {
                         for &shots_bonus in &[1.0, 1.028, 1.112] {
                             for &mcrit in &[false, true] {
                                 for &weapon in HEAL_WEAPONS {
-                                    let ours = formulas::heal::calc_heal(
-                                        power,
-                                        m_atk,
-                                        mcrit,
-                                        sps,
-                                        bss,
-                                        mp_consume,
-                                        caster,
-                                        shots_bonus,
-                                        formulas::heal::weapon_grade_mul(weapon),
-                                    );
+                                    // The port applies the crit after the
+                                    // caller's `HEAL_EFFECT` terms, which are
+                                    // identity here.
+                                    let ours = (power
+                                        + formulas::heal::calc_heal(
+                                            m_atk,
+                                            sps,
+                                            bss,
+                                            mp_consume,
+                                            caster,
+                                            shots_bonus,
+                                            formulas::heal::weapon_grade_mul(weapon),
+                                        ))
+                                        * if mcrit { 3.0 } else { 1.0 };
                                     let theirs = java::heal_amount(
                                         power,
                                         m_atk,

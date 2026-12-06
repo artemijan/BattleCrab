@@ -881,6 +881,37 @@ pub enum SkillEffect {
     /// `handlers/skill/effects/Faceoff.java` — the `FACEOFF` flag, on a
     /// player.
     Faceoff,
+    /// `handlers/skill/effects/BlockSkill.java` — an `OnCreatureSkillUse`
+    /// listener on the bearer: a skill of one of `magic_types`, or one of
+    /// `skill_ids`, is refused at `checkUseConditions` (`ActionFailed`).
+    BlockSkill {
+        magic_types: Vec<i32>,
+        skill_ids: Vec<i32>,
+    },
+    /// `handlers/skill/effects/DisableSkill.java` — the bearer's known
+    /// `skill_ids` are `disableSkill`ed for good on start and re-enabled on
+    /// exit (which also lifts any cooldown lock they carried).
+    DisableSkill {
+        skill_ids: Vec<i32>,
+    },
+    /// `handlers/skill/effects/SkillTurningOverTime.java` — each tick may
+    /// break the effected's magic cast (`breakCast`).
+    SkillTurningOverTime {
+        chance: i32,
+        static_chance: bool,
+        ticks: i32,
+    },
+    /// `handlers/skill/effects/HpCpHeal.java` — a `Heal` whose overflow past
+    /// the HP cap spills into CP.
+    HpCpHeal {
+        power: f64,
+    },
+    /// `handlers/skill/effects/TransferHate.java` — Shift Target: the
+    /// attackables near the caster move their hate of the caster onto the
+    /// effected.
+    TransferHate {
+        chance: i32,
+    },
     /// `handlers/skill/effects/AbsorbDamage.java` — a damage shield. `DIFF`
     /// soaks up to `damage` in all, `PER` cuts each hit by that many
     /// percent; DoT ticks pass through.

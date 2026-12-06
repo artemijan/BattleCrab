@@ -103,6 +103,7 @@ pub(crate) fn apply_continuous_effects(
                 | SkillEffect::Fear { .. }
                 | SkillEffect::FakeDeath { .. }
                 | SkillEffect::CallSkillOnActionTime { .. }
+                | SkillEffect::SkillTurningOverTime { .. }
         )
     });
     // Blessing of Protection, DefenceTrait (Mental Shield / Resist Shock) and
@@ -183,6 +184,9 @@ pub(crate) fn apply_continuous_effects(
             // Listeners, found on the bearer when the event comes.
             | SkillEffect::AbsorbDamage { .. }
             | SkillEffect::CheatDeath { .. }
+            | SkillEffect::BlockSkill { .. }
+            // Its lock is lifted by the buff's exit.
+            | SkillEffect::DisableSkill { .. }
         )
     });
     // A skill with no `<effect>` but an abnormal type is a bare abnormal
@@ -504,6 +508,9 @@ pub(crate) fn apply_continuous_effects(
             SkillEffect::Distrust => super::control::distrust_start(world, caster_oid, target_oid),
             SkillEffect::AirBind => super::control::air_bind_start(world, target_oid),
             SkillEffect::Disarm => crate::game_loop::items::disarm_start(world, target_oid),
+            SkillEffect::DisableSkill { skill_ids } => {
+                crate::game_loop::skills::cast::disable_known_skills(world, target_oid, skill_ids);
+            }
             SkillEffect::AbsorbDamage { damage, per } => {
                 super::triggers::absorb_damage_start(world, target_oid, *damage, *per)
             }

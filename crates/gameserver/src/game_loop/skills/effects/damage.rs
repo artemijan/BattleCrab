@@ -704,6 +704,7 @@ pub(crate) fn schedule_dam_over_time(
             | SkillEffect::Fear { ticks }
             | SkillEffect::FakeDeath { ticks, .. }
             | SkillEffect::CallSkillOnActionTime { ticks, .. }
+            | SkillEffect::SkillTurningOverTime { ticks, .. }
                 if *ticks > 0 =>
             {
                 Some(dot_interval_ticks(

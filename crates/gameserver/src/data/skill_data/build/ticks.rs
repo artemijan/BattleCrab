@@ -31,6 +31,17 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     let _stat_mod = |stat: Stat, amount: f64| cx.stat_mod(stat, amount);
 
     Some(match xml_name.as_str() {
+        // `ticks` is a required `getInt`.
+        "SkillTurningOverTime" => {
+            match value_at(params, "ticks", level).and_then(|v| v.parse::<i32>().ok()) {
+                Some(ticks) => vec![skill::effects::SkillEffect::SkillTurningOverTime {
+                    chance: cx.int_param("chance", 100),
+                    static_chance: value_at(params, "staticChance", level) == Some("true"),
+                    ticks,
+                }],
+                None => Vec::new(),
+            }
+        }
         "DamOverTime" => vec![skill::effects::SkillEffect::DamOverTime {
             power: param("power").unwrap_or(0.0),
             ticks: param("ticks").unwrap_or(0.0) as i32,

@@ -167,6 +167,26 @@ pub(crate) fn handle_dam_over_time_tick(
                 }
                 super::triggers::call_skill_on_action_time(world, caster_oid, *skill_id, *skill_level);
             }
+            // `SkillTurningOverTime.onActionTime` returns `false` every tick,
+            // which retires a toggle carrier after its first pulse — Java's
+            // shape, kept (no toggle carries it on this dist).
+            SkillEffect::SkillTurningOverTime {
+                chance,
+                static_chance,
+                ticks,
+            } if *ticks > 0 => {
+                interval = dot_interval_ticks(*ticks, ratio_ms);
+                // The same body as `SkillTurning.instant`.
+                super::control::skill_turning(
+                    world,
+                    caster_oid,
+                    target_oid,
+                    &skill,
+                    *chance,
+                    *static_chance,
+                );
+                deactivate_toggle |= is_toggle;
+            }
             // `ManaHealOverTime.onActionTime` — the mirror of the drain arm
             // below. Java's two early-outs are asymmetric: a **positive** power
             // stops once MP is already full, a negative one stops when the tick
@@ -724,6 +744,20 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
             .get(skill_id, lvl)
             .is_some_and(|s| s.effects.iter().any(|e| matches!(e, SkillEffect::Hide)))
     });
+    // `DisableSkill.onExit` — the locks to lift.
+    let reenable: Vec<i32> = skill_level
+        .and_then(|lvl| world.data.skill_data.get(skill_id, lvl))
+        .map(|s| {
+            s.effects
+                .iter()
+                .filter_map(|e| match e {
+                    SkillEffect::DisableSkill { skill_ids } => Some(skill_ids.clone()),
+                    _ => None,
+                })
+                .flatten()
+                .collect()
+        })
+        .unwrap_or_default();
     let disarms = skill_level.is_some_and(|lvl| {
         world
             .data
@@ -766,6 +800,9 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     }
     if disarms {
         crate::game_loop::items::disarm_exit(world, player_object_id);
+    }
+    if !reenable.is_empty() {
+        crate::game_loop::skills::cast::enable_known_skills(world, player_object_id, &reenable);
     }
     let now = world.tick;
     // Removing the buff reverted its stat contribution — rebroadcast so the
