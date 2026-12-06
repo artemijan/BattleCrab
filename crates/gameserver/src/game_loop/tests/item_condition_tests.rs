@@ -330,10 +330,7 @@ fn a_stripped_enchanted_item_gets_the_enchant_wording() {
     items::check_item_restriction(&mut world, PLAYER);
     let pkts = drain(&mut rx);
     assert!(!is_equipped(&world, ITEM_OID));
-    assert!(has_system_message(
-        &pkts,
-        sm_ids::THE_EQUIPMENT_S1_S2_HAS_BEEN_REMOVED
-    ));
+    assert!(has_system_message(&pkts, sm_ids::S1_S2_HAS_BEEN_UNEQUIPPED));
     assert!(!has_system_message(&pkts, sm_ids::S1_HAS_BEEN_UNEQUIPPED));
 }
 

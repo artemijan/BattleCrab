@@ -16,8 +16,8 @@ pub mod sm_ids {
     pub const YOU_ARE_NOT_ALLOWED_TO_DISMOUNT_IN_THIS_LOCATION: i16 = 1385;
     /// `$s1 has been unequipped.` — the mount disarm.
     pub const S1_HAS_BEEN_UNEQUIPPED: i16 = 417;
-    /// `The equipment, +$s1 $s2, has been removed.` — enchanted variant.
-    pub const THE_EQUIPMENT_S1_S2_HAS_BEEN_REMOVED: i16 = 1064;
+    /// `+$s1 $s2 has been unequipped.` — enchanted variant.
+    pub const S1_S2_HAS_BEEN_UNEQUIPPED: i16 = 1064;
     pub const YOU_MAY_CREATE_UP_TO_48_MACROS: i16 = 797;
     pub const INVALID_MACRO_REFER_TO_THE_HELP_FILE_FOR_INSTRUCTIONS: i16 = 810;
     pub const MACRO_DESCRIPTIONS_MAY_CONTAIN_UP_TO_32_CHARACTERS: i16 = 837;
@@ -148,7 +148,7 @@ pub mod sm_ids {
     // annotations — 1815 is the *drop* line and 1817 the *login* one; they are
     // easy to swap by counting up from 1816, which is what a first pass here
     // did (the drop announce rendered as "…'s owner has logged into…").
-    pub const YOU_HAVE_EQUIPPED_YOUR_S1: i16 = 49;
+    pub const EQUIPPED_S1: i16 = 49;
     /// `Equipped +$s1 $s2.` — the staged craft's per-grab line.
     pub const EQUIPPED_S1_S2: i16 = 368;
     /// `There are no communities in my clan. Clan communities are allowed for

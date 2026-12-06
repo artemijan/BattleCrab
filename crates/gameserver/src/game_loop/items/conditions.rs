@@ -523,7 +523,7 @@ pub(crate) fn check_item_restriction(world: &mut World, player_oid: i32) {
             send_sm(
                 world,
                 player_oid,
-                sm_ids::THE_EQUIPMENT_S1_S2_HAS_BEEN_REMOVED,
+                sm_ids::S1_S2_HAS_BEEN_UNEQUIPPED,
                 &[SmParam::Int(enchant), SmParam::ItemName(item_id)],
             );
         } else {

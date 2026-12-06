@@ -22,7 +22,7 @@ use crate::model::Player;
 use crate::model::components::space::Collision;
 use crate::model::inventory::{Inventory, PaperdollSlot};
 use crate::model::skill::target::OperateType;
-use crate::network::server_packets::{self, SmParam, sm_ids};
+use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
 
 /// The fixed npc ids `AdminRide` mounts (Java `petRideId`), with their
@@ -185,21 +185,7 @@ fn disarm_hands(world: &mut World, target: i32) -> bool {
             continue;
         };
         crate::game_loop::items::unequip_if_worn(world, client_id, target, item_object_id);
-        if enchant > 0 {
-            super::helpers::send_sm_to_client(
-                world,
-                client_id,
-                sm_ids::THE_EQUIPMENT_S1_S2_HAS_BEEN_REMOVED,
-                &[SmParam::Int(enchant), SmParam::ItemName(item_id)],
-            );
-        } else {
-            super::helpers::send_sm_to_client(
-                world,
-                client_id,
-                sm_ids::S1_HAS_BEEN_UNEQUIPPED,
-                &[SmParam::ItemName(item_id)],
-            );
-        }
+        crate::game_loop::items::send_equip_line(world, client_id, item_id, enchant, false);
     }
     true
 }

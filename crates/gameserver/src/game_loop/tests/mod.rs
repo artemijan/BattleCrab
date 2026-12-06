@@ -110,6 +110,7 @@ mod effect_level_tests;
 mod effect_scope_tests;
 mod effect_zone_tests;
 mod ensoul_tests;
+mod equip_effect_tests;
 mod ertheia_tests;
 mod exp_bonus_tests;
 mod falling_tests;

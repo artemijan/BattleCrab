@@ -900,3 +900,40 @@ pub(crate) fn blink(
     let dest = world.geo.get_valid_location(at.x, at.y, at.z, x, y, z);
     fly_creature_to(world, effected_oid, dest, fly_type, Default::default());
 }
+
+/// `Compelling.onStart` — `setRunning()` and `setIntention(MOVE_TO)` the
+/// effector's spot, after `canStart`: never a raid, never a non-attackable
+/// NPC, and only a playable or an attackable. `calcSuccess` is never asked:
+/// Java only consults it for instant effects. Its `notifyAction(AFRAID)` is a
+/// no-op on this revision (no AI handles `AFRAID`), and its `onActionTime` is
+/// never scheduled (no `ticks`), and would throw on the `null` effector it
+/// passes.
+pub(crate) fn compelling_start(world: &mut World, caster_oid: i32, target_oid: i32) {
+    let attackable = npc::npc_template(world, target_oid).is_some_and(|t| t.is_attackable_class());
+    // `isNpc() && !isAttackable()` is subsumed by the closing
+    // `isPlayable() || isAttackable()` (a summon is playable, not an NPC).
+    if npc::is_raid_npc(world, target_oid)
+        || !(helpers::is_playable(world, target_oid) || attackable)
+    {
+        return;
+    }
+    let (Some(pos), Some(dest)) = (
+        maybe_position(world, target_oid),
+        maybe_position(world, caster_oid),
+    ) else {
+        return;
+    };
+    if let Some(client_id) = helpers::client_for_player(world, target_oid) {
+        crate::game_loop::client::actions::set_running(world, target_oid, true);
+        crate::game_loop::space::position::intention_move_to(
+            world,
+            client_id,
+            target_oid,
+            pos,
+            (dest.x, dest.y, dest.z),
+        );
+    } else {
+        npc::ai::set_running(world, target_oid);
+        npc::ai::set_move_to_intention(world, target_oid, dest.x, dest.y, dest.z);
+    }
+}

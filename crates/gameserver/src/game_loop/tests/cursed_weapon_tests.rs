@@ -205,7 +205,7 @@ fn pickup_curses_the_finder() {
     let picked = drain(&mut picker_rx);
     assert!(
         ids_after_opcode(&picked, server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_HAVE_EQUIPPED_YOUR_S1),
+            .contains(&server_packets::sm_ids::EQUIPPED_S1),
         "equip message to the picker"
     );
     // Persisted to the DB (activate's saveData).

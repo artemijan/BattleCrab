@@ -532,6 +532,16 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **`Heal` reshaped with it** (Essence's `scaled_heal`): `HEAL_EFFECT`/`HEAL_EFFECT_ADD` now come before the crit's ×3, as Java has it, the crit sends `M_CRITICAL` and the `ExMagicAttackInfo` crit-heal popups, and a static skill skips the m.atk and crit terms. `calc_heal` no longer takes `power` or the crit.
 - **Not ported:** the `ADDITIONAL_POTION_HP`/`_CP` potion terms of `Heal` and `HpCpHeal` — the `AdditionalPotion*` effects are not ported yet. **Left on Essence:** that commit's `ResistSkill`, `Synergy`, `CallSkillOnEnemyDeath` and `ModifyVital`.
 
+**`AttackAttributeAdd`, `StatBonusSkillCritical`, `Disarmor`, `ConvertItem`, `Compelling` and `BlinkSwap` — done 2026-12-06, from Essence (part of 136b4f643, by hand).**
+- **`AttackAttributeAdd`** (Battle Ditty 11615, Command for Battle, the Tauti axes, Shilen's Presence): `amount` goes to the element the bearer is already strongest in, FIRE when none is positive. Salvation has no Essence `PumpGate`, so it is a new `StatQualifier::StrongestAttackAttribute` checked in `apply_modifier` against what is folded so far.
+- **`StatBonusSkillCritical`** (Superior Light Armor Mastery 10503/10752): the physical skill-crit roll takes its stat bonus from the chosen stat instead of STR. Salvation's `BaseStat` has CHA and LUC too, so the ordinal runs to 7.
+- **`Disarmor`** (Armor Breaker 10703): the chest comes off, `UseItem` refuses that slot while the buff lasts, and the same item goes back on at the end.
+- **`ConvertItem`** (Change Weapon 1473, Dandy's Breath): the weapon becomes its `change_weaponId`, enchant kept. Items carry no attributes here yet, so Java's attribute carry-over has nothing to carry.
+- **`Compelling`** (Tempted 19504, Compelling Wind 30014): the target runs to the caster, and a mob thinks again when it ends. Its `notifyAction(AFRAID)` does nothing on this revision.
+- **`BlinkSwap`** (Replace 11272, Switch Places 30013): caster and target trade places; the dash is shared with `TeleportToTarget`.
+- **`TransferHate`** no longer checks `effectRange`: Java asks `canStart` only of continuous effects.
+- The equip messages now carry Salvation's names (`S1_S2_HAS_BEEN_UNEQUIPPED`, `EQUIPPED_S1`), and the mount disarm shares the new `send_equip_line`. **Left on Essence:** that commit's `ExceedingPhysical/MagicalAttackSpeed` and `DamageEnabledByClass`.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.

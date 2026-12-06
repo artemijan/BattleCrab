@@ -912,6 +912,21 @@ pub enum SkillEffect {
     TransferHate {
         chance: i32,
     },
+    /// `handlers/skill/effects/Disarmor.java` — a player's `slot` (a body-part
+    /// mask, `chest` by default) comes off and is blocked for the buff's
+    /// duration, then the same item goes back on.
+    Disarmor {
+        slot: i64,
+    },
+    /// `handlers/skill/effects/ConvertItem.java` — the effected player's
+    /// weapon becomes its template's `change_weapon_id`, keeping the enchant.
+    ConvertItem,
+    /// `handlers/skill/effects/Compelling.java` — the effected runs to where
+    /// the effector stood when it landed.
+    Compelling,
+    /// `handlers/skill/effects/BlinkSwap.java` — effector and effected trade
+    /// places.
+    BlinkSwap,
     /// `handlers/skill/effects/AbsorbDamage.java` — a damage shield. `DIFF`
     /// soaks up to `damage` in all, `PER` cuts each hit by that many
     /// percent; DoT ticks pass through.

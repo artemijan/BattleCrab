@@ -517,6 +517,10 @@ pub enum Stat {
     /// added to `getExpBonusMultiplier` / `getSpBonusMultiplier`.
     BonusExp,
     BonusSp,
+    /// Java `STAT_BONUS_SKILL_CRITICAL`: the Java `BaseStat` **ordinal**
+    /// (`STR, INT, DEX, WIT, CON, MEN, CHA, LUC`) whose bonus replaces STR's
+    /// in the physical skill-crit roll. `StatBonusSkillCritical` adds it.
+    StatBonusSkillCritical,
     /// Java `WORLD_CHAT_POINTS` (`WorldChatPoints`), around the daily quota
     /// in `Player.getWorldChatPoints`.
     WorldChatPoints,
@@ -663,6 +667,13 @@ pub enum StatQualifier {
     /// `CriticalDamagePosition` — counts only when the *attacker* stands in
     /// this position relative to the target (Focus Death 355, Focus Power 357).
     Position(crate::model::movement::Position),
+    /// `AttackAttributeAdd`: the contribution goes to this element's power
+    /// only if it is the one the `pump` picks — the strictly highest positive
+    /// `getAttackElementValue` in `AttributeType` order over what is folded so
+    /// far, or `FIRE` when none is positive. One qualified contribution per
+    /// element stands in for Java's single computed `mergeAdd`; unlike the
+    /// other two it merges into the ordinary `add` map.
+    StrongestAttackAttribute(Element),
 }
 
 /// Java `StatModifierType` (`AbstractStatAddEffect`/`AbstractStatPercentEffect`):

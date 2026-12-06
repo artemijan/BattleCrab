@@ -774,7 +774,12 @@ pub(crate) fn apply_skill_effects(
             | SkillEffect::BlockSkill { .. } => {}
             // `onStart`/`onExit` (the skill lock) and the periodic ticks —
             // handled where the buff lands, ticks and expires.
-            SkillEffect::DisableSkill { .. } | SkillEffect::SkillTurningOverTime { .. } => {}
+            SkillEffect::DisableSkill { .. }
+            | SkillEffect::SkillTurningOverTime { .. }
+            | SkillEffect::Disarmor { .. }
+            | SkillEffect::Compelling => {}
+            SkillEffect::ConvertItem => crate::game_loop::items::convert_weapon(world, target_oid),
+            SkillEffect::BlinkSwap => summoning::blink_swap(world, caster_oid, target_oid),
             SkillEffect::Faceoff => {}
             SkillEffect::AbnormalTimeChange { slots, time, debuff } => {
                 dispel::abnormal_time_change(world, target_oid, slots, *time, *debuff);

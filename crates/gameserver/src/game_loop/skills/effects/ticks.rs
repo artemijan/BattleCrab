@@ -694,12 +694,19 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
         // before ever re-engaging. Reading the flag *before* the buff is
         // dropped is what makes this specific to fear rather than to any
         // expiring NPC buff.
+        // `Compelling.onExit` makes the same `notifyAction(THINK)` call.
         let was_afraid = is_effect(
             world,
             player_object_id,
             skill_id,
             crate::model::skill::effect_flag::FEAR,
-        );
+        ) || maybe_buff_level(world, player_object_id, skill_id)
+            .and_then(|lvl| world.data.skill_data.get(skill_id, lvl))
+            .is_some_and(|s| {
+                s.effects
+                    .iter()
+                    .any(|e| matches!(e, SkillEffect::Compelling))
+            });
         if let Some(b) = world.objects.get_component_mut::<Buffs>(&player_object_id) {
             b.0.retain(|x| x.skill_id != skill_id);
         }
@@ -758,6 +765,19 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
                 .collect()
         })
         .unwrap_or_default();
+    // `Disarmor.onExit` — the slots to unblock and re-equip.
+    let disarmor_slots: Vec<i64> = skill_level
+        .and_then(|lvl| world.data.skill_data.get(skill_id, lvl))
+        .map(|s| {
+            s.effects
+                .iter()
+                .filter_map(|e| match e {
+                    SkillEffect::Disarmor { slot } => Some(*slot),
+                    _ => None,
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     let disarms = skill_level.is_some_and(|lvl| {
         world
             .data
@@ -800,6 +820,9 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     }
     if disarms {
         crate::game_loop::items::disarm_exit(world, player_object_id);
+    }
+    for slot in disarmor_slots {
+        crate::game_loop::items::disarmor_exit(world, player_object_id, slot);
     }
     if !reenable.is_empty() {
         crate::game_loop::skills::cast::enable_known_skills(world, player_object_id, &reenable);

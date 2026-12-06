@@ -161,6 +161,20 @@ pub(crate) fn apply_modifier(mods: &mut StatModifiers, effect: &StatModifierEffe
                 .or_insert(1.0) *= (effect.amount / 100.0) + 1.0;
             return;
         }
+        Some(StatQualifier::StrongestAttackAttribute(element)) => {
+            // `getAttackElementValue` is `(int) getValue(*_POWER)`; the first
+            // strictly greater positive value wins, FIRE when none is positive.
+            let mut best = (crate::model::stats::Element::Fire, 0);
+            for el in crate::model::stats::Element::ALL {
+                let v = finalize(mods, el.attribute_stat(false), 0.0) as i32;
+                if v > 0 && v > best.1 {
+                    best = (el, v);
+                }
+            }
+            if best.0 != element {
+                return;
+            }
+        }
         None => {}
     }
     match effect.mode {

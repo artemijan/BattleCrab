@@ -156,6 +156,42 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // magnitude — `calcSkillMastery` reads it back through
         // `BaseStat.values()[val]` to pick which stat's bonus
         // drives the proc chance.
+        // `pump`: `mergeAdd` onto the element stat the effected is strongest
+        // in — one qualified contribution per element, of which the fold
+        // keeps exactly one (see `StatQualifier::StrongestAttackAttribute`).
+        "AttackAttributeAdd" => crate::model::stats::Element::ALL
+            .into_iter()
+            .map(|el| {
+                cx.fixed_stat_mod(
+                    el.attribute_stat(false),
+                    StatModifierType::Diff,
+                    param("amount").unwrap_or(0.0),
+                    Some(crate::model::stats::StatQualifier::StrongestAttackAttribute(el)),
+                )
+            })
+            .collect(),
+        // `mergeAdd(STAT_BONUS_SKILL_CRITICAL, stat.ordinal())`, Java's
+        // ordinal (`STR, INT, DEX, WIT, CON, MEN, CHA, LUC`), default DEX;
+        // the `armorType` condition rides the usual armor mask.
+        "StatBonusSkillCritical" => {
+            let ordinal = match value_at(params, "stat", level).unwrap_or("DEX") {
+                "STR" => 0.0,
+                "INT" => 1.0,
+                "DEX" => 2.0,
+                "WIT" => 3.0,
+                "CON" => 4.0,
+                "MEN" => 5.0,
+                "CHA" => 6.0,
+                "LUC" => 7.0,
+                _ => return Some(Vec::new()),
+            };
+            vec![cx.fixed_stat_mod(
+                Stat::StatBonusSkillCritical,
+                StatModifierType::Diff,
+                ordinal,
+                None,
+            )]
+        }
         "SkillMastery" => vec![skill::effects::SkillEffect::StatModifier(
             skill::effects::StatModifierEffect {
                 stat: Stat::SkillMastery,

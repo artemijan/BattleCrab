@@ -121,6 +121,21 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "TransferHate" => vec![skill::effects::SkillEffect::TransferHate {
             chance: cx.int_param("chance", 100),
         }],
+        // `slot` is `BodyPart.fromName(params.getString("slot", "chest"))`;
+        // an unknown name leaves `canStart` false, so nothing is built.
+        "Disarmor" => {
+            let slot = crate::data::item_data::slot_mask(
+                value_at(params, "slot", level).unwrap_or("chest"),
+            );
+            if slot == crate::data::item_data::SLOT_NONE {
+                Vec::new()
+            } else {
+                vec![skill::effects::SkillEffect::Disarmor { slot }]
+            }
+        }
+        "Compelling" => vec![skill::effects::SkillEffect::Compelling],
+        "BlinkSwap" => vec![skill::effects::SkillEffect::BlinkSwap],
+        "ConvertItem" => vec![skill::effects::SkillEffect::ConvertItem],
         "AirBind" => vec![skill::effects::SkillEffect::AirBind],
         "Betray" => vec![skill::effects::SkillEffect::Betray],
         // Fake Death 60. Two halves: the `FAKE_DEATH` flag and an
