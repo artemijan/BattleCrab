@@ -976,6 +976,9 @@ pub(crate) fn apply_skill_effects(
             // both live on the buff apply/expire path, so the instant
             // dispatch has nothing to do for it.
             SkillEffect::Grow => {}
+            // Pumped from the owner's buff by each summon's recompute
+            // (`servitor::ability_change_pump`).
+            SkillEffect::ServitorShare { .. } => {}
             SkillEffect::DispelBySlot { dispel } => instant::dispel_by_slot(world, &ctx, skill, dispel),
             SkillEffect::DispelBySlotProbability { dispel, rate } => instant::dispel_by_slot_probability(world, &ctx, skill, dispel, *rate),
             SkillEffect::DispelByCategory { slot, rate, max } => {

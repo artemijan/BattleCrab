@@ -479,6 +479,11 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 
 **`UnsummonServitors` — done 2026-12-06.** The Summoner's spirit transformations (929–931) unsummon each of the caster's servitors. Despawning ends their attack, cast and effects in one step.
 
+**`ServitorShare` — done 2026-12-06, from Essence (84a88ff50, by hand).** While the owner holds an `ABILITY_CHANGE` buff, each summon's recompute folds in that buff's stat modifiers plus `owner.getValue(stat) × fraction` for every share (Servitor Share 1557, Ultimate Servitor Share 11288).
+- **When servitors recompute:** after the owner's stats change and once more when the buff ends; a pet updates only on its own recomputes. The owner-side hook sits in `broadcast_user_info`, where every player recompute on this port ends. Essence hangs it on its stat-pump pass instead.
+- **Stat names:** `Stat::from_xml` gained the ten that the share names use.
+- **Found:** F27.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.
@@ -815,6 +820,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F10 The reward claim counter never resets, though the refusal says "for this cycle". Reset it weekly.
 - [x] F11 The contribution rank writes no scores for a cycle other than 0 or 1, which corrupts the packet. Treat any cycle but 1 as the previous one.
 - [x] F12 Any clan member can rewrite the clan notice through `RequestExPledgeAnnounceSet`. Gate it on the leader, as the community board's notice edit is.
+- [x] F27 Ultimate Servitor Share (11288) is `isSharedWithSummon`, so the summon gets its own copy. Java pumps that copy in the summon's own effect pass and again in the owner's `ABILITY_CHANGE` pass, sharing every stat twice. The port folds the share only from the owner's buff, so it lands once.
 - [x] F26 `TransferDamageToPlayer` (Shield of Faith 528): Salvation's `PlayerStatus.reduceHp` takes the share off the caster's CP and then the **whole** share again off HP. The HP part goes through `reduceCurrentHp`, whose damage-taken modifiers push the capped share past its `currentHp − 1` cap. The port charges HP only what CP did not pay, straight to the pool, as the Essence handler does.
 - [x] F25 `KnockBack` and `AirBind` gate the chain-skill offer on `getSkillRemainingReuseTime(chainSkill) == -1`, passing the bare skill id where the reuse map is keyed by hash (`id × 2³² + level`). The lookup never matches, so a chain skill on cooldown is offered anyway. The port checks the chain skill's reuse at the player's own learned level.
 - [x] F24 An instant `KnockBack` adds its victim to `ACTIVE_KNOCKBACKS`, and only `onExit` removes it, which an instant effect never reaches. Once pushed, a creature can never be knocked back again until a restart. The port releases the hold after `max(300, delay + animationSpeed + 200)` ms, as the Essence handler does.

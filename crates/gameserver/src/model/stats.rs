@@ -577,17 +577,27 @@ impl Element {
 impl Stat {
     /// Java `Stat.valueOf(name)` — the datapack's `<stat>` element name.
     ///
-    /// Java's enum covers all ~200 stats; only the names actually used by a
-    /// `<stat>` element in this dist are mapped, since that is the sole caller
-    /// (`StatByMoveType`). An unmapped name yields `None` and the effect is
-    /// dropped, matching Java's own behaviour on an unknown enum constant
-    /// (`getEnum` throws and the handler is skipped with a log).
+    /// Java's enum covers all ~200 stats; only the names the dist's
+    /// `<stat>` elements and `ServitorShare`'s param names use are mapped.
+    /// An unmapped name yields `None` and the effect is dropped, matching
+    /// Java's own behaviour on an unknown enum constant (`getEnum` throws and
+    /// the handler is skipped with a log).
     pub fn from_xml(name: &str) -> Option<Self> {
         Some(match name {
             "REGENERATE_HP_RATE" => Stat::RegenerateHpRate,
             "REGENERATE_MP_RATE" => Stat::RegenerateMpRate,
             "REGENERATE_CP_RATE" => Stat::RegenerateCpRate,
             "EVASION_RATE" => Stat::EvasionRate,
+            "MAX_HP" => Stat::MaxHp,
+            "PHYSICAL_ATTACK" => Stat::PhysicalAttack,
+            "PHYSICAL_DEFENCE" => Stat::PhysicalDefence,
+            "MAGIC_ATTACK" => Stat::MagicalAttack,
+            "MAGICAL_DEFENCE" => Stat::MagicalDefence,
+            "MAX_MP" => Stat::MaxMp,
+            "PHYSICAL_ATTACK_SPEED" => Stat::PhysicalAttackSpeed,
+            "MAGIC_ATTACK_SPEED" => Stat::MagicAttackSpeed,
+            "CRITICAL_RATE" => Stat::CriticalRate,
+            "CRITICAL_DAMAGE" => Stat::CriticalDamage,
             _ => return None,
         })
     }

@@ -133,6 +133,8 @@ pub(crate) fn apply_continuous_effects(
                 | SkillEffect::DamageShield { .. }
                 | SkillEffect::Transform { .. }
                 | SkillEffect::ChangeBody { .. }
+                // Pumped onto the summons by scanning the owner's buff list.
+                | SkillEffect::ServitorShare { .. }
                 | SkillEffect::AttackTrait { .. }
                 // `TargetMe` carries no stat modifier and stamps no
                 // `effect_flag` — its whole mechanic is the `LockedTarget`

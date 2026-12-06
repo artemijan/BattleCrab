@@ -150,11 +150,22 @@ pub(crate) fn send_user_info(world: &World, object_id: i32) {
 /// window into one packet — which both spares onlookers a `CharInfo` per
 /// update in a burst and lands the packet *after* whatever actor swap (a
 /// `Ride`, a transform) preceded it.
+///
+/// Every stat recompute on this port ends here, so this also carries the tail
+/// of `PlayerStat.onRecalculateStats`: an owner under an `ABILITY_CHANGE`
+/// buff recomputes its servitors, whose share follows its stats.
 pub(crate) fn broadcast_user_info(world: &mut World, object_id: i32) {
     let Some(pkt) = user_info_packet(world, object_id) else {
         return;
     };
     send_to_player(world, object_id, pkt);
+    if crate::game_loop::skills::effects::has_any_abnormal(
+        world,
+        object_id,
+        &["ABILITY_CHANGE".to_string()],
+    ) {
+        crate::game_loop::servitor::recompute_servitors(world, object_id);
+    }
     // `if (_broadcastCharInfoTask == null) { schedule(50ms) }`.
     let pending = world
         .objects

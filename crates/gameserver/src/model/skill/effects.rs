@@ -520,6 +520,13 @@ pub enum SkillEffect {
         consume_item_id: i32,
         consume_item_count: i64,
     },
+    /// `ServitorShare` — while its `ABILITY_CHANGE` buff is up on the owner,
+    /// each summon's stat recompute adds `owner.getValue(stat) × fraction`
+    /// for every `(stat, fraction)` here. The owner's own stats are untouched
+    /// (`canPump` wants a summon).
+    ServitorShare {
+        shares: Vec<(crate::model::stats::Stat, f64)>,
+    },
     /// `handlers/skill/effects/UnsummonServitors.java` — the *effector's*
     /// servitors go home (the Summoner's spirit transformations 929–931).
     UnsummonServitors,

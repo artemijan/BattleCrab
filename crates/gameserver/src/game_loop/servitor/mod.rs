@@ -57,7 +57,7 @@ pub(crate) use restore::{restore_pet_on_login, restore_servitor_on_login, sync_s
 pub(crate) use shots::{
     recharge_shots, recharge_spiritshots, uncharge_soulshot, uncharge_spiritshot,
 };
-pub(crate) use stats::recalculate_pet_stats;
+pub(crate) use stats::{ability_change_pump, recalculate_pet_stats, recompute_servitors};
 
 /// Java's `Servitor.run()` period — a fixed `usedtime = 5000` ms.
 const LIFE_TICK_SECS: u64 = 5;

@@ -658,6 +658,19 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 })
                 .collect()
         }
+        // Every param is `Stat.valueOf(name)` → percent; an unknown stat
+        // throws and the effect doesn't load.
+        "ServitorShare" => {
+            let mut shares = Vec::new();
+            for key in params.keys() {
+                let (Some(stat), Some(percent)) = (Stat::from_xml(key), param(key)) else {
+                    return Some(Vec::new());
+                };
+                shares.push((stat, percent / 100.0));
+            }
+            shares.sort_by_key(|&(stat, _)| stat as u32);
+            vec![skill::effects::SkillEffect::ServitorShare { shares }]
+        }
         // `AbstractStatAddEffect`s.
         "SummonPoints" => vec![cx.fixed_stat_mod(
             Stat::MaxSummonPoints,

@@ -782,3 +782,88 @@ fn summon_except_master_scope_reaches_the_servitor_and_not_the_owner() {
         "out of affect_range of the target"
     );
 }
+
+// ---------------------------------------------------------------------------
+// Servitor Share (`ServitorShare`, the owner's `ABILITY_CHANGE` buff)
+// ---------------------------------------------------------------------------
+
+/// Servitor Share 1557/1 shares 50 % of P. Atk/Def, 25 % of M. Atk/Def,
+/// 20 % of the critical rate, 10 % of max HP/MP and P. Atk speed, and 3 % of
+/// casting speed.
+#[test]
+fn servitor_share_parses_its_fractions() {
+    use crate::model::stats::Stat;
+    let share = dist::skills()
+        .get(1557, 1)
+        .cloned()
+        .expect("Servitor Share");
+    let [SkillEffect::ServitorShare { shares }] = share.effects.as_slice() else {
+        panic!("{:?}", share.effects);
+    };
+    let of = |stat| shares.iter().find(|&&(s, _)| s == stat).map(|&(_, f)| f);
+    assert_eq!(of(Stat::PhysicalAttack), Some(0.5));
+    assert_eq!(of(Stat::MagicalAttack), Some(0.25));
+    assert_eq!(of(Stat::CriticalRate), Some(0.2));
+    assert_eq!(of(Stat::MagicAttackSpeed), Some(0.03));
+    assert_eq!(of(Stat::MaxMp), Some(0.1));
+    assert_eq!(shares.len(), 9);
+}
+
+/// While the owner holds Servitor Share its servitors add half the owner's
+/// P. Atk; the owner's own stats don't move, and the share goes with the buff.
+#[test]
+fn servitor_share_lends_the_owners_stats_to_the_servitor() {
+    use crate::model::stats::Stat;
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
+    let share = dist::skills().get(1557, 1).cloned().unwrap();
+    world.data.skill_data.insert_for_test(share.clone());
+    let p_atk = |world: &World, oid| {
+        world
+            .objects
+            .get_component::<crate::model::components::stats::CombatStats>(&oid)
+            .unwrap()
+            .p_atk
+    };
+    let (owner_before, servitor_before) = (p_atk(&world, OWNER), p_atk(&world, servitor));
+
+    effects::apply_continuous_effects(&mut world, OWNER, OWNER, &share, None);
+    assert_eq!(p_atk(&world, OWNER), owner_before);
+    let lent = p_atk(&world, servitor) - servitor_before;
+    assert!(
+        (lent - owner_before * 0.5).abs() < 1.0,
+        "lent {lent} of the owner's {owner_before}"
+    );
+
+    // `PlayerStat.onRecalculateStats`: the owner's next recompute carries
+    // the servitor along.
+    let might = crate::model::skill::Skill {
+        id: 99_200,
+        level: 1,
+        is_continuous: true,
+        abnormal_time: 60,
+        abnormal_level: 1,
+        abnormal_type: "PA_UP".into(),
+        effects: vec![SkillEffect::StatModifier(
+            model::skill::effects::StatModifierEffect {
+                stat: Stat::PhysicalAttack,
+                mode: model::stats::StatModifierType::Diff,
+                amount: 100.0,
+                ..Default::default()
+            },
+        )],
+        ..Default::default()
+    };
+    effects::apply_continuous_effects(&mut world, OWNER, OWNER, &might, None);
+    let owner_now = p_atk(&world, OWNER);
+    assert!(owner_now > owner_before);
+    let lent = p_atk(&world, servitor) - servitor_before;
+    assert!(
+        (lent - owner_now * 0.5).abs() < 1.0,
+        "lent {lent} of {owner_now}"
+    );
+
+    effects::handle_buff_expire(&mut world, OWNER, 1557);
+    assert_eq!(p_atk(&world, servitor), servitor_before);
+}
