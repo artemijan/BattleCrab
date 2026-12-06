@@ -554,6 +554,17 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "GetMomentum" => vec![skill::effects::SkillEffect::GetMomentum {
             ticks: cx.int_param("ticks", 0),
         }],
+        // `AbstractStatAddEffect`s: always additive, whatever `<mode>` says.
+        "ExpModify" | "SpModify" => vec![cx.fixed_stat_mod(
+            if xml_name == "ExpModify" {
+                Stat::BonusExp
+            } else {
+                Stat::BonusSp
+            },
+            crate::model::stats::StatModifierType::Diff,
+            param("amount").unwrap_or(0.0),
+            None,
+        )],
         "FocusSouls" => vec![skill::effects::SkillEffect::FocusSouls {
             charge: cx.int_param("charge", 0),
         }],

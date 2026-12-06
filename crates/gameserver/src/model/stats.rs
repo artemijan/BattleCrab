@@ -510,6 +510,10 @@ pub enum Stat {
     StatMen,
     StatLuc,
     StatCha,
+    /// Java `BONUS_EXP` / `BONUS_SP` (`ExpModify` / `SpModify`), percent
+    /// added to `getExpBonusMultiplier` / `getSpBonusMultiplier`.
+    BonusExp,
+    BonusSp,
 }
 
 /// Java `AttributeType` minus `NONE` (represented as `Option<Element>`): the

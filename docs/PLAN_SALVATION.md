@@ -503,6 +503,11 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **`CheatDeath`** (Shillien Protection 19212, Summon Phoenix Cubic 10042): same Java on both branches. A lethal blow under the listener (and under neither `BLOCK_RESURRECTION` nor `RESIST_CHEAT_DEATH`) leaves HP as it was, sets the listed pools, trigger-casts the listed skills and, with `removed`, ends the buff. It wins over a duel's 1-HP stop, as in `PlayerStatus.reduceHp`.
 - **Bare abnormals land:** a continuous skill with no `<effect>` but an abnormal type now adds its buff, as `Skill.applyEffects` does (Forbidden to Die's `BLOCK_RESURRECTION`).
 
+**`ExpModify` and `SpModify` — done 2026-12-06, from Essence (2d074bb15).**
+- **The effects** (XP buffs 9115–9118, Mentor's Guidance 9233, Morale Boost, the runes and candies): `AbstractStatAddEffect`s on `BONUS_EXP` / `BONUS_SP`, additive whatever `<mode>` says.
+- **The multipliers:** `getExpBonusMultiplier` and `getSpBonusMultiplier` now add each stat's excess over 1 to the vitality bonus, floor at 1, and clamp to `MaxExpBonus` / `MaxSpBonus` when positive. Kill rewards read the sp multiplier for sp.
+- **Left on Essence:** Essence's `minLevel`/`maxLevel` params and `ExpModifyPet`/`BONUS_EXP_PET`, which Salvation's Java does not have.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.
