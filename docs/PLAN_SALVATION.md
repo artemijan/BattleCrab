@@ -759,6 +759,12 @@ No grade on this dist has a `<remove>` fee, so extraction always stops at Java's
 
 Known gap: the buy store (`SetPrivateStoreListBuy`) still discards the wanted line's augment, elemental and soul crystal values. Java stores them on the `TradeItem` only to show them in the store's lists; `TradeList` never checks them.
 
+**Agathions, part 1 (AgathionData and the charm skills) — done 2026-12-06.** `AgathionData` loads the 380 charms with Java's per-line `return`s. A worn charm grants its sub skills from any of the five slots, plus its main skills from the first slot only, at its enchant level. Java grants them with `addSkill(skill, false)`, so they go into the transient `OptionSkills`. A passive whose PASSIVE conditions fail is skipped. These grants come from `setPaperdollItem`, not `ItemSkillsListener`, so they have no expertise gate. Enchanting a worn charm (scroll or `//set<slot>`) swaps the old level's skills for the new one's. Enter-world re-applies them, and unequip or destroy removes them. Removal is by skill id whatever the slot, as in Java.
+
+Not done yet (part 2):
+- Item skills by type: the port reads an item's `<skills>` as one flat list. `ItemSkillsListener`'s NORMAL grants and the ON_EQUIP/ON_UNEQUIP/ON_ENCHANT casts aren't ported, so a charm's ON_EQUIP Summon Agathion never fires.
+- The summoned agathion: `Player.agathionId`, the `SummonAgathion`/`UnsummonAgathion` effects, `OpNeedAgathion`/`OpAgathionEnergy`, the id in `CharInfo` and `ExUserInfoCubic`, and the Olympiad and Ceremony of Chaos unsummon.
+
 ### S11 — Remove the deviations (2 days)
 Per D8, nothing from [CUSTOM_DIST_DEVIATIONS.md](CUSTOM_DIST_DEVIATIONS.md)
 carries over. Remove each Rust-side behaviour together with its tests, and
