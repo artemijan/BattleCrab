@@ -493,6 +493,11 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **`Detection`** (933, Flare 10785): strips `HIDE` off a hidden player outside the caster's party, clan and alliance.
 - **Java check:** the two Javas differ only in API spelling.
 
+**`Disarm` — done 2026-12-06, from Essence (part of 45e648c36, by hand).**
+- **The effect** (485, 775, 794, 10273): a player's right-hand weapon comes off silently and is remembered; it goes back on when the buff ends, if it is still in the bag.
+- **`DISARMED`:** the new effect flag, with the mounted check, makes `UseItem` refuse any hand-slot item ("You do not meet the required condition to equip that item", 1518).
+- **Left on Essence:** that commit's `DisarmShield` (not in Salvation) and `CpHealOverTime` (no Salvation carrier).
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.

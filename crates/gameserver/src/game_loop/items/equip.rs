@@ -39,6 +39,23 @@ pub(super) fn cursed_weapon_blocks_equip(
     item_id == FORMAL_WEAR_ITEM_ID || matches!(body_part, SLOT_LR_HAND | SLOT_L_HAND | SLOT_R_HAND)
 }
 
+/// `UseItem`'s weapon/shield guard: `isMounted() || isDisarmed()` refuses
+/// any hand-slot item, on or off.
+pub(super) fn hand_slot_blocked(world: &World, object_id: i32, item_object_id: i32) -> bool {
+    use crate::data::item_data::{SLOT_L_HAND, SLOT_LR_HAND, SLOT_R_HAND};
+
+    let hand = inventory::item_id_of(world, object_id, item_object_id)
+        .and_then(|id| world.data.item_data.get(id))
+        .is_some_and(|t| matches!(t.body_part, SLOT_LR_HAND | SLOT_L_HAND | SLOT_R_HAND));
+    hand && (world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .is_some_and(|p| p.is_mounted())
+        || crate::game_loop::abnormal::flags_of(world, object_id)
+            & crate::model::skill::effect_flag::DISARMED
+            != 0)
+}
+
 /// Formal Wear — Java `UseItem` names the id inline in the cursed-weapon guard.
 const FORMAL_WEAR_ITEM_ID: i32 = 6408;
 
@@ -548,4 +565,55 @@ pub(crate) fn refresh_equip_state(world: &mut World, client_id: u32, object_id: 
         ),
     );
     crate::game_loop::character::player_info::send_user_info(world, object_id);
+}
+
+/// The weapon `Disarm` took off (Java's static `_disarmedPlayers` map); a
+/// second disarm overwrites it.
+#[derive(bevy_ecs::component::Component, Debug, Clone, Copy)]
+pub struct DisarmedWeapon(pub i32);
+
+/// `Disarm.onStart`: the right-hand weapon comes off, with no message, and
+/// is remembered for the exit.
+pub(crate) fn disarm_start(world: &mut World, target: i32) {
+    use crate::model::inventory::PaperdollSlot;
+    let Some(weapon) = world
+        .objects
+        .get_component::<Inventory>(&target)
+        .map(|inv| inv.paperdoll_object_id(PaperdollSlot::RHand))
+        .filter(|&oid| oid != 0)
+    else {
+        return;
+    };
+    if !world.objects.has_component::<crate::model::Player>(&target) {
+        return;
+    }
+    let client_id = crate::game_loop::helpers::client_for_player(world, target).unwrap_or(0);
+    unequip_if_worn(world, client_id, target, weapon);
+    world
+        .objects
+        .add_components(&target, DisarmedWeapon(weapon));
+}
+
+/// `Disarm.onExit`: the remembered weapon goes back on if it is still in the
+/// bag.
+pub(crate) fn disarm_exit(world: &mut World, target: i32) {
+    let Some(DisarmedWeapon(weapon)) = world
+        .objects
+        .get_component::<DisarmedWeapon>(&target)
+        .copied()
+    else {
+        return;
+    };
+    world.objects.remove_component::<DisarmedWeapon>(&target);
+    let open = open_slots(world, target);
+    let catalog = &world.data.item_data;
+    let Some(inventory) = world.objects.get_component_mut::<Inventory>(&target) else {
+        return;
+    };
+    if inventory.by_object_id(weapon).is_none() {
+        return;
+    }
+    let changed = inventory.equip_item(catalog, weapon, open);
+    let client_id = crate::game_loop::helpers::client_for_player(world, target).unwrap_or(0);
+    finish_equip_change(world, client_id, target, &changed);
 }

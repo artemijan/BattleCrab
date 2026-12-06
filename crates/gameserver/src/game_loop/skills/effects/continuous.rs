@@ -488,6 +488,7 @@ pub(crate) fn apply_continuous_effects(
             SkillEffect::Grow => set_collision_grown(world, target_oid, true),
             SkillEffect::Distrust => super::control::distrust_start(world, caster_oid, target_oid),
             SkillEffect::AirBind => super::control::air_bind_start(world, target_oid),
+            SkillEffect::Disarm => crate::game_loop::items::disarm_start(world, target_oid),
             SkillEffect::Hide => super::control::hide_start(world, target_oid),
             // `KnockBack.continuousInstant` — the knock-down push. The
             // `startParalyze()` beside it is the `BLOCK_ACTIONS` interrupt the

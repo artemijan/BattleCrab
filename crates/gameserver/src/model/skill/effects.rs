@@ -1194,6 +1194,10 @@ pub enum SkillEffect {
     /// survive a raid-boss cancel — but nothing else does, at any abnormal
     /// level, which is what makes this far blunter than `DispelBySlot`.
     DispelAll,
+    /// `handlers/skill/effects/Disarm.java` — a player's right-hand weapon
+    /// comes off for the buff's length and goes back on after; `DISARMED`
+    /// keeps them from equipping another.
+    Disarm,
     /// `Hide` — the bearer is invisible while it is up (`setInvisible`), and
     /// whoever had them targeted lets go.
     Hide,

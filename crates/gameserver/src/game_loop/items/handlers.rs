@@ -1,10 +1,10 @@
 //! Packet handlers: item list, use-item entry, destroy, crystallize and
 //! inventory-order save.
 
-use super::cursed_weapon_blocks_equip;
 use super::finish_equip_change;
 use super::unequip_if_worn;
 use super::use_equipable_item;
+use super::{cursed_weapon_blocks_equip, hand_slot_blocked};
 use crate::game_loop::character::inventory;
 use crate::game_loop::character::inventory::add_inventory_item;
 use crate::game_loop::helpers::send_action_failed;
@@ -57,6 +57,15 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
     if !item_is_equipped(world, object_id, pkt.object_id)
         && !condition_allows(world, object_id, pkt.object_id, true)
     {
+        return;
+    }
+    // The hand-slot block: no weapon or shield while mounted or disarmed.
+    if hand_slot_blocked(world, object_id, pkt.object_id) {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            crate::network::server_packets::sm_ids::YOU_DO_NOT_MEET_THE_REQUIRED_CONDITION_TO_EQUIP_THAT_ITEM,
+        );
         return;
     }
     if cursed_weapon_blocks_equip(world, object_id, pkt.object_id) {

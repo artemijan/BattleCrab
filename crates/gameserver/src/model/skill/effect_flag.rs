@@ -160,6 +160,9 @@ pub const RESURRECTION_SPECIAL: u32 = 1 << 24;
 /// prohibition notice. The block itself comes from the CHAT_BAN punishment
 /// the effect starts, not from the flag.
 pub const CHAT_BLOCK: u32 = 1 << 25;
+/// `DISARMED` — Java `Creature.isDisarmed()`: `UseItem` refuses a weapon or
+/// shield. Set by `Disarm`.
+pub const DISARMED: u32 = 1 << 26;
 /// `BETRAYED` — Java `Summon.isBetrayed()`, with two consumers: the
 /// servitor **refuses its owner's commands** ("your servitor is
 /// unresponsive and will not obey any orders") and `PetSummonInfo` sets
