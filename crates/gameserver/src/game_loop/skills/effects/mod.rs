@@ -73,7 +73,8 @@ pub(crate) use damage::{
 };
 pub(crate) use dispel::{dispel_all, dispel_by_category, dispel_by_slot_myself};
 pub(crate) use gathering::{
-    apply_consume_body, apply_harvesting, apply_sow, apply_spoil, apply_sweeper,
+    apply_consume_body, apply_harvesting, apply_sow, apply_spoil, apply_sweeper, is_spoil_owner,
+    sweep_fits,
 };
 #[cfg(test)]
 pub(crate) use gathering::{calc_harvest_success, calc_sow_success};

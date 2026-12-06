@@ -387,6 +387,10 @@ pub mod sm_ids {
     pub const YOU_DO_NOT_HAVE_THE_AUTHORITY_TO_CANCEL_MERCENARY_POSITIONING: i16 = 654;
     pub const THERE_ARE_NO_PRIORITY_RIGHTS_ON_A_SWEEPER: i16 = 683;
     pub const THE_CORPSE_IS_TOO_OLD_THE_SKILL_CANNOT_BE_USED: i16 = 1247;
+    /// `checkInventorySlotsAndWeight(…, true, true)`'s skill line after
+    /// YOUR_INVENTORY_IS_FULL — the `OpSweeper` refusal.
+    pub const WEIGHT_AND_VOLUME_LIMIT_HAVE_BEEN_EXCEEDED_THAT_SKILL_IS_CURRENTLY_UNAVAILABLE: i16 =
+        1123;
     /// `Player.onActionRequest` — the spawn-protection window ending.
     pub const YOU_ARE_NO_LONGER_PROTECTED_FROM_AGGRESSIVE_MONSTERS: i16 = 3108;
     /// "Your shield defense has succeeded." (Interlude has no separate perfect-

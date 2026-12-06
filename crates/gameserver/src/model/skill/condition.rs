@@ -100,6 +100,9 @@ pub enum SkillCondition {
     CanSummon,
     /// `CanSummonCubic`.
     CanSummonCubic,
+    /// `OpSweeper` — the spoiled corpse the cast lands on can be swept by
+    /// this player right now (owner, age, room for the loot).
+    OpSweeper,
     /// `OpNeedAgathion`: the caster is a player with an agathion out.
     OpNeedAgathion,
     /// `CanSummonSiegeGolem`.

@@ -124,42 +124,27 @@ fn a_corpse_about_to_decay_is_too_old_to_sweep() {
         let sweeper = Skill {
             id: 42,
             target_type: TargetType::NpcBody,
+            conditions: vec![crate::model::skill::condition::SkillCondition::OpSweeper],
             effects: vec![SkillEffect::Sweeper],
             ..Default::default()
         };
-        let caster = world
-            .objects
-            .get_component::<Player>(&3001)
-            .expect("caster")
-            .clone();
-        let caster_pos = *world
-            .objects
-            .get_component::<Position>(&3001)
-            .expect("caster pos");
-        resolve_cast_target(
-            &world,
-            &caster,
-            &caster_pos,
-            Some(npc_oid),
-            &sweeper,
-            false,
-            false,
-        )
-        .map(|_| ())
+        refusal_sms(&crate::game_loop::skills::conditions::check_cast(
+            &world, 3001, &sweeper, npc_oid,
+        ))
     };
 
     // 5 s left — comfortably above the 2 s floor.
-    assert!(attempt(Some(50)).is_ok(), "a fresh corpse sweeps");
+    assert!(attempt(Some(50)).is_empty(), "a fresh corpse sweeps");
     // 1 s left — under the floor.
     assert_eq!(
         attempt(Some(10)),
-        Err(sm_ids::THE_CORPSE_IS_TOO_OLD_THE_SKILL_CANNOT_BE_USED),
+        [sm_ids::THE_CORPSE_IS_TOO_OLD_THE_SKILL_CANNOT_BE_USED],
         "a corpse inside CorpseConsumeSkillAllowedTimeBeforeDecay is refused"
     );
     // No decay scheduled: `getRemainingTime` is `Long.MAX_VALUE`, so the gate
     // must let it through rather than reading the sentinel as "0 ms left".
     assert!(
-        attempt(None).is_ok(),
+        attempt(None).is_empty(),
         "a corpse with no decay scheduled is never too old"
     );
 }

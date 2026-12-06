@@ -218,6 +218,7 @@ mod special_camera_tests;
 mod stat_up_tests;
 mod stealth_tests;
 mod subclass_tests;
+mod sweeper_condition_tests;
 mod symbol_tests;
 mod target_reconsider_tests;
 mod teleport_cmds_tests;
@@ -714,6 +715,23 @@ fn own_castle(world: &mut World, castle_id: i32) {
     );
     let p = world.objects.get_component_mut::<Player>(&100).unwrap();
     p.clan_id = clan_id;
+}
+/// The lines a refused cast condition sends of its own, in order — empty for
+/// a pass or a silent refusal. A plain-text line counts as `S1_TEXT`.
+fn refusal_sms(r: &Result<(), crate::game_loop::skills::conditions::Refusal>) -> Vec<i16> {
+    use crate::game_loop::skills::conditions::RefusalLine;
+    fn flat(line: &RefusalLine, out: &mut Vec<i16>) {
+        match line {
+            RefusalLine::Sm(id) => out.push(*id),
+            RefusalLine::Text(_) => out.push(server_packets::sm_ids::S1_TEXT),
+            RefusalLine::Lines(lines) => lines.iter().for_each(|l| flat(l, out)),
+        }
+    }
+    let mut out = Vec::new();
+    if let Err(crate::game_loop::skills::conditions::Refusal(Some(line))) = r {
+        flat(line, &mut out);
+    }
+    out
 }
 /// Whether any packet is a `SystemMessage` with the given id.
 fn has_sm(out: &[Vec<u8>], id: i16) -> bool {

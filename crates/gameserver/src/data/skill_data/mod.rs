@@ -334,9 +334,8 @@ pub struct SkillGaps {
 ///
 /// `parse::log_gaps` warns about a reachable gap because a skill a
 /// player can learn is wrong in game. That is the right alarm for a gap nobody
-/// has looked at, and the wrong one for a decision — Sweeper's `OpSweeper`
-/// cast condition is *deliberately* left to apply time, and re-deciding it once
-/// per datapack load teaches operators to ignore the whole category.
+/// has looked at, and the wrong one for a decision: re-deciding one once per
+/// datapack load teaches operators to ignore the whole category.
 ///
 /// So the list lives here rather than only in the census, and both readers take
 /// it from one place:
@@ -351,13 +350,11 @@ pub struct SkillGaps {
 /// Adding an entry is therefore a deliberate act with a test behind it, which
 /// is the property the census was built for; what changes is only that the
 /// running server can now tell a decision from an unrecorded gap.
-pub const RECORDED_OUT_OF_SCOPE: &[(i32, &str)] = &[
-    // `OpSweeper` — Sweeper (42), deliberate: Java's cast condition re-runs
-    // the whole per-corpse sweep that `effects::sweep` already does at apply
-    // time, with the right per-corpse messages. Gating the cast on it too
-    // would double every one of them.
-    (42, "OpSweeper: Sweeper — enforced at apply time instead"),
-];
+///
+/// Empty since S7 ported its last entry, `OpSweeper` on Sweeper (42): the
+/// target is every Java handler, so a new entry needs a reason Java itself
+/// gives.
+pub const RECORDED_OUT_OF_SCOPE: &[(i32, &str)] = &[];
 
 /// `StatUp`'s `<stat>`: one name or a `,` list, each Java's
 /// `Stat.valueOf("STAT_" + name)`. `None` for a name that would throw, which
@@ -1254,6 +1251,7 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         // pinned here: a `ControllableAirShip` to refuel; a mentee; a fortress under siege
         // (`OpCheckFlag`, whose own "unsuitable terms" line is the generic one
         // every refusal already sends); and an instance of a given template.
+        "OpSweeper" => Some(SkillCondition::OpSweeper),
         "OpCheckAccountType" | "CanRefuelAirship" | "TargetMyMentee" | "OpCheckFlag"
         | "OpInstantzone" => Some(SkillCondition::Constant { passes: false }),
         // `caster.getInstanceId() == 0` — nobody is ever in an instance.
