@@ -248,6 +248,13 @@ pub(crate) fn build_skill(
         // ones it can act on. `START`/`END` parse as `Other` and are dropped —
         // they hang off lifecycle hooks this port doesn't have.
         let skill_effects = build_scope(EffectScope::General);
+        // The `<effects>` names at this level, ported or not: what Java's
+        // `//viewskilleffects` lists (one effect class per name).
+        let effect_names: Vec<String> = effects
+            .iter()
+            .filter(|e| e.applies_at(level, sub) && e.scope == EffectScope::General)
+            .map(|e| e.name.clone())
+            .collect();
         let self_effects = build_scope(EffectScope::SelfScope);
         let pve_effects = build_scope(EffectScope::Pve);
         let pvp_effects = build_scope(EffectScope::Pvp);
@@ -355,6 +362,7 @@ pub(crate) fn build_skill(
             removed_on_damage: value_at(values, "removedOnDamage", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
             effects: skill_effects,
+            effect_names,
             self_continuous,
             synergy,
             not_broadcastable,

@@ -23,6 +23,7 @@ fn cure_poison_dispels_matching_poison_debuff() {
     // values: Poison 129 (abnormalType POISON, abnormalLevel 3 @ lvl 1 / 7 @
     // lvl 4, a DamOverTime debuff) and Cure Poison 1012 (DispelBySlot POISON,3).
     let poison = |level: i32, abnormal_level: i32| Skill {
+        effect_names: Vec::new(),
         self_continuous: false,
         synergy: false,
         not_broadcastable: false,
@@ -104,6 +105,7 @@ fn cure_poison_dispels_matching_poison_debuff() {
     world.data.skill_data.insert_for_test(poison(1, 3));
     world.data.skill_data.insert_for_test(poison(4, 7));
     world.data.skill_data.insert_for_test(Skill {
+        effect_names: Vec::new(),
         self_continuous: false,
         synergy: false,
         not_broadcastable: false,
@@ -243,6 +245,7 @@ mod dispel_by_category {
     /// `can_be_dispelled`/`is_debuff`/`effects` per case.
     fn base_skill(id: i32, name: &str) -> Skill {
         Skill {
+            effect_names: Vec::new(),
             self_continuous: false,
             synergy: false,
             not_broadcastable: false,

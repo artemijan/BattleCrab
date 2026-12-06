@@ -589,6 +589,8 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // List the target's active buffs.
         "admin_getbuffs" => admin_getbuffs(world, client_id, object_id, &args),
         "admin_getbuffs_ps" => admin_getbuffs_ps(world, client_id, object_id, &args),
+        "admin_viewskilleffects" => admin_viewskilleffects(world, client_id, &args, false),
+        "admin_viewskilleffects_ps" => admin_viewskilleffects(world, client_id, &args, true),
         // Clear buffs in a radius / clear a player's skill reuse timers.
         "admin_areacancel" => admin_areacancel(world, client_id, object_id, &args),
         "admin_removereuse" => admin_removereuse(world, client_id, object_id, &args),

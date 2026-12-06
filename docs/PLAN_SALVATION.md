@@ -755,6 +755,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F10 The reward claim counter never resets, though the refusal says "for this cycle". Reset it weekly.
 - [x] F11 The contribution rank writes no scores for a cycle other than 0 or 1, which corrupts the packet. Treat any cycle but 1 as the previous one.
 - [x] F12 Any clan member can rewrite the clan notice through `RequestExPledgeAnnounceSet`. Gate it on the leader, as the community board's notice edit is.
+- [x] F19 `AdminBuffs.showBuffs` keeps a skill's first entry's *remaining* time, but a repeat of the same skill stores `max(getAbnormalTime(), stored)`, mixing total duration into a remaining-time column. The port keeps the longest remaining time.
 - [x] F18 `RegenHPFinalizer`/`RegenMPFinalizer` multiply a clan member's regen in their own hall by the function's raw value, and Salvation's `ResidenceFunctions.xml` values are percents (HP 200–1000, MP 500+), so a level-1 function gave 200× HP regen. The port reads them as percent of base, as Java's castle branch does (200 → ×2).
 - [x] F16 `SiegeFlagStatus.reduceHp` has no `else`, so an advanced HQ (skill 326) takes `value/2 + value`, 1.5× damage: the noble upgrade is worse than the basic camp. The port halves.
 - [x] F17 Salvation's `ShadowWeapons/exchange_d.html` links multisell 306893001, which Salvation does not ship, so a player holding only D-grade coupons cannot exchange them. The dist now carries 306893001 as the D-coupon entries of Salvation's own combined list, 306893003.
@@ -989,6 +990,11 @@ restore Salvation's data where the dist was edited:
   - The `_bbs_buff_scheme_*` commands were Interlude's `HomeBoard`; Salvation has none, so they are removed with their tests.
   - `CommunityPremiumSystem` defaulted on; Java's default is off.
   - The multisell tests use Salvation's 600026 and 1235 entries.
+- **Admin (5):**
+  - `//getbuffs` is Salvation's `showBuffs`: rows grouped by skill with icon and toggle marker, 7 per page, `getbuff_skills.htm`, and `THAT_IS_AN_INCORRECT_TARGET` with nothing selected (no self fallback).
+  - New `//viewskilleffects[_ps]` (`getbuff_effects.htm`) lists one row per `<effects>` name, which `Skill.effect_names` now keeps. Java's `isInUse` red marking is not modelled (the port refuses a lower stacked buff rather than suspending it).
+  - The punishment console reads `admin/punishments/`.
+  - The level-cap tests use Salvation's 110 (`MaximumPlayerLevel`).
 - **Gap:** Salvation's custom SchemeBuffer NPC (Thiago, 50008, `type="SchemeBuffer"`, no spawn) has no port. Its `buffer_schemes` boot load and the store/delete DB commands stay for it.
 
 ### S12 — Content (open-ended)

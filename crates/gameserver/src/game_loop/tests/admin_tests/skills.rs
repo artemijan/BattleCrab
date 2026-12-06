@@ -199,15 +199,34 @@ fn admin_getbuffs_lists_active_buffs() {
     drain(&mut gm_rx);
 
     on_packet(&mut world, 1, build_admin("buff 1068 1")); // Might
+    // With nothing selected Java answers THAT_IS_AN_INCORRECT_TARGET.
     drain(&mut gm_rx);
-    // Java `showBuffs` renders the `getbuffs.htm` window with a per-buff row +
-    // an `X` cancel button (not sysmessage lines).
     on_packet(&mut world, 1, build_admin("getbuffs"));
+    assert!(has_system_message(
+        &drain(&mut gm_rx),
+        server_packets::sm_ids::THAT_IS_AN_INCORRECT_TARGET
+    ));
+    // Java `showBuffs` renders `getbuff_skills.htm`, one row per skill with
+    // an `X` cancel button and a link to its effects.
+    let name = world
+        .objects
+        .get_component::<Player>(&8401)
+        .unwrap()
+        .name
+        .clone();
+    on_packet(&mut world, 1, build_admin(&format!("getbuffs {name}")));
     let html = drain(&mut gm_rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
         .expect("getbuffs html");
-    assert!(!html.contains("My text is missing"), "getbuffs.htm found");
+    assert!(
+        !html.contains("My text is missing"),
+        "getbuff_skills.htm found"
+    );
+    assert!(
+        html.contains("admin_viewskilleffects 8401 1068 1"),
+        "the row links to the skill's effects: {html}"
+    );
     assert!(
         html.contains("admin_stopbuff 8401 1068"),
         "buff row carries a cancel button"
@@ -220,19 +239,19 @@ fn admin_getbuffs_lists_active_buffs() {
     );
 }
 
-/// `//getbuffs` pages at 3 buffs (Java `PageBuilder.newBuilder(effects, 3, …)`),
+/// `//getbuffs` pages at 7 skills (Java `AdminBuffs.PAGE_LIMIT`),
 /// and the pager links carry the target's name so a page button works even when
 /// the window was opened off a selection.
 #[test]
-fn admin_getbuffs_pages_at_three() {
+fn admin_getbuffs_pages_at_seven() {
     let (mut world, ..) = admin_world();
     world.data.skill_data = dist::skills_owned();
     world.data.root = crate::data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8402, 100);
     drain(&mut gm_rx);
 
-    // Four buffs → two pages.
-    for id in [1068, 1204, 1085, 1077] {
+    // Eight buffs → two pages.
+    for id in [1068, 1204, 1085, 1077, 1086, 1040, 1035, 1036] {
         on_packet(&mut world, 1, build_admin(&format!("buff {id} 1")));
     }
     drain(&mut gm_rx);
@@ -245,9 +264,9 @@ fn admin_getbuffs_pages_at_three() {
             .expect("getbuffs html")
     };
 
-    let first = page(&mut world, &mut gm_rx, "getbuffs");
-    let rows = |h: &str| h.matches("admin_stopbuff").count();
-    assert_eq!(rows(&first), 3, "page one holds three buffs: {first}");
+    let first = page(&mut world, &mut gm_rx, "getbuffs P8402");
+    let rows = |h: &str| h.matches("admin_stopbuff 8402").count();
+    assert_eq!(rows(&first), 7, "page one holds seven: {first}");
     assert!(
         first.contains("admin_getbuffs "),
         "a pager appears past one page"
@@ -256,7 +275,40 @@ fn admin_getbuffs_pages_at_three() {
     // Page two holds the remainder. The link the pager builds is what a GM
     // would click, so drive it rather than a hand-made command.
     let second = page(&mut world, &mut gm_rx, "getbuffs P8402 1");
-    assert_eq!(rows(&second), 1, "page two holds the fourth: {second}");
+    assert_eq!(rows(&second), 1, "page two holds the eighth: {second}");
+}
+
+/// `//viewskilleffects <objectId> <skillId> <level>` lists the skill's
+/// effects, one row each (Java names the effect class), in
+/// `getbuff_effects.htm`.
+#[test]
+fn admin_viewskilleffects_lists_the_effects() {
+    let (mut world, ..) = admin_world();
+    world.data.skill_data = dist::skills_owned();
+    world.data.root = crate::data::DIST_GAME.to_string();
+    let mut gm_rx = ingame_player_access(&mut world, 1, 8403, 100);
+    on_packet(&mut world, 1, build_admin("buff 1068 1")); // Might
+    drain(&mut gm_rx);
+
+    on_packet(&mut world, 1, build_admin("viewskilleffects 8403 1068 1"));
+    let html = drain(&mut gm_rx)
+        .iter()
+        .find_map(|p| decode_npc_html(p))
+        .expect("effects html");
+    assert!(
+        !html.contains("My text is missing"),
+        "getbuff_effects.htm found"
+    );
+    assert!(
+        html.contains("Lv. 1 (PhysicalAttack)"),
+        "the effect row: {html}"
+    );
+    assert!(html.contains("admin_stopbuff 8403 1068"));
+
+    // An unknown object id is refused with Java's line.
+    on_packet(&mut world, 1, build_admin("viewskilleffects 999 1068 1"));
+    let pkts = drain(&mut gm_rx);
+    assert!(pkts.iter().all(|p| decode_npc_html(p).is_none()));
 }
 
 /// `//stopbuff <id>` removes that one buff.

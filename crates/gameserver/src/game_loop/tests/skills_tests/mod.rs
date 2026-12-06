@@ -62,6 +62,7 @@ fn synthetic_buff(
     use model::skill::effects::{SkillEffect, StatModifierEffect};
     use model::stats::{Stat, StatModifierType};
     Skill {
+        effect_names: Vec::new(),
         self_continuous: false,
         synergy: false,
         not_broadcastable: false,

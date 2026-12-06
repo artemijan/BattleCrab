@@ -293,7 +293,7 @@ fn admin_set_and_add_level() {
 /// .getMaxLevel()`, narrowed to `MaxSubclassLevel` while a subclass is active.
 /// A value outside it is refused with the usage line and nothing changes;
 /// **inside** it, `setLevel`'s own clamp still applies — which is why asking
-/// for the top of the range (81) lands on 80.
+/// for the top of the range (111) lands on 110.
 #[test]
 fn admin_set_level_refuses_past_the_cap_and_clamps_at_it() {
     let (mut world, ..) = admin_world();
@@ -313,15 +313,15 @@ fn admin_set_level_refuses_past_the_cap_and_clamps_at_it() {
         "…and said so"
     );
 
-    on_packet(&mut world, 1, build_admin("set_level 81"));
+    on_packet(&mut world, 1, build_admin("set_level 111"));
     let p = world.objects.get_component::<Player>(&7306).unwrap();
     assert_eq!(
-        p.level, 80,
+        p.level, 110,
         "the top of the range is accepted, then clamped by setLevel"
     );
     assert_eq!(
         p.exp,
-        world.data.experience.exp_for_level(80),
+        world.data.experience.exp_for_level(110),
         "and the exp that goes with the level it settled on, not the one asked for"
     );
 
@@ -336,8 +336,8 @@ fn admin_set_level_refuses_past_the_cap_and_clamps_at_it() {
     on_packet(&mut world, 1, build_admin("set_level 80"));
     assert_eq!(
         world.objects.get_component::<Player>(&7306).unwrap().level,
-        80,
-        "refused: 80 is past MaxSubclassLevel"
+        110,
+        "refused: 80 is past MaxSubclassLevel, the level stays"
     );
     on_packet(&mut world, 1, build_admin("set_level 70"));
     assert_eq!(

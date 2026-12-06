@@ -223,6 +223,11 @@ pub struct Skill {
     /// action-blocked while the mob beats on them.
     pub removed_on_damage: bool,
     pub effects: Vec<SkillEffect>,
+    /// The `<effects>` (General scope) names at this level, including ones
+    /// the port has no handler for: Java's effect classes, as
+    /// `//viewskilleffects` lists them.
+    #[serde(default)]
+    pub effect_names: Vec<String>,
     /// Java `SkillOperateType.isSelfContinuous()` — true for `A3` alone.
     /// Read only by [`active_buff::ActiveBuff::displayed`]; the effects themselves behave
     /// exactly like any other active skill's.
@@ -418,6 +423,7 @@ impl Default for Skill {
     /// zero/absent values.
     fn default() -> Self {
         Self {
+            effect_names: Vec::new(),
             trait_type: TraitType::None,
             static_reuse: false,
             id: 0,
