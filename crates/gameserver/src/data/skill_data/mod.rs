@@ -199,6 +199,8 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
     ("AreaDamage", Stat::DamageZoneVuln),
     ("TransferDamageToSummon", Stat::TransferDamageSummonPercent),
     ("CounterPhysicalSkill", Stat::VengeanceSkillPhysicalDamage),
+    // An `AbstractStatAddEffect`; no carrier declares a `<mode>` but `DIFF`.
+    ("ReflectMagic", Stat::VengeanceSkillMagicDamage),
     ("HateAttack", Stat::HateAttack),
     ("PhysicalSkillPower", Stat::PhysicalSkillPower),
     ("MagicalSkillPower", Stat::MagicalSkillPower),

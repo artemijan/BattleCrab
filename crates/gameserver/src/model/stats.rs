@@ -204,6 +204,9 @@ pub enum Stat {
     /// multiplier) that a **melee physical skill** hitting its bearer is
     /// countered (Shield of Revenge 439 at 20 %, Counterattack 447 at 90 %).
     VengeanceSkillPhysicalDamage,
+    /// Essence `VENGEANCE_SKILL_MAGIC_DAMAGE` (`ReflectMagic`) — the chance a
+    /// magic skill hitting its bearer lands on the caster instead.
+    VengeanceSkillMagicDamage,
     /// Java `Stat.DAMAGE_LIMIT` ("damageCap") — `reduceCurrentHp` caps every
     /// hit at it when positive, unless the attacker is a GM. Fed by
     /// `GetDamageLimit`.

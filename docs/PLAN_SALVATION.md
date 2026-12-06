@@ -456,6 +456,8 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 
 **`TriggerSkillByKill` and `TriggerSkillByAvoid` — done 2026-12-06, from Essence (e05d47383).** ByAvoid's Javas agree. ByKill's differ: Salvation has no `isToTarget` and always casts on the killer (`triggerCast(attacker, attacker, …)`), so that param is not ported. Berserker (10274) and the Evasion Counter family (818–820) carry them.
 
+**`ReflectMagic` — done 2026-12-06, from Essence (part of 1f3faa6cf).** The Javas agree. `VENGEANCE_SKILL_MAGIC_DAMAGE` is the chance that a magic skill hitting its bearer lands on the caster instead (`Creature.onDamage`, after the counterattack roll). Shield Deflect Magic (916) gives 20–50 %. Essence's helper `helpers::stat_value` comes along. The rest of that Essence commit (MpShield, TransferDamageToPlayer, the stat caps) sits on Essence-only damage plumbing, so each of those gets its own slice.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.
