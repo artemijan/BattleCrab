@@ -285,7 +285,32 @@ fn the_save_carries_every_slots_book() {
 use crate::model::components::player::Shortcuts;
 use crate::model::components::skills::HennaSlots;
 
+/// Wear `dye` in `slot`, registering it as a plain permanent dye first:
+/// `restoreHenna` files only dyes `HennaData` knows.
 fn set_henna(world: &mut World, slot: usize, dye: i32) {
+    world
+        .data
+        .hennas
+        .insert_for_test(crate::data::henna_data::Henna {
+            dye_id: dye,
+            dye_item_id: 0,
+            str_: 0,
+            con: 0,
+            dex: 0,
+            int_: 0,
+            men: 0,
+            wit: 0,
+            luc: 0,
+            cha: 0,
+            wear_count: 0,
+            wear_fee: 0,
+            cancel_count: 0,
+            cancel_fee: 0,
+            wear_classes: Vec::new(),
+            duration: -1,
+            is_premium: false,
+            skills: Vec::new(),
+        });
     world
         .objects
         .get_component_mut::<HennaSlots>(&PLAYER)

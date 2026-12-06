@@ -726,6 +726,7 @@ Four tests used a retired quest as a probe and were re-pointed:
       `UserInfo` reads it off the known passive's level. Java's only other
       reader, `RequestCrystallizeItem`, uses the skill level, as before.)*
     - The premium (4th) henna slot.
+      *(Done 2026-12-06.)*
 - **Clans:**
   - `ClanLevelData` exp-based levelling.
   - Mastery and development points.
@@ -807,6 +808,18 @@ Not ported: the `ON_PLAYER_SUMMON_AGATHION`/`UNSUMMON` events, whose only listen
 - **Packets:** the item block sets `ENCHANT_EFFECT` (0x04) when the level has an option and writes the three ids after the augment. `EnchantResult` carries the item's options on SUCCESS and SAFE_FAIL, zeros otherwise.
 - **Fix on the way:** `apply_paperdoll_change` used to run once per entry in `changed`, and `reequip_at_enchant` lists the item twice (off, then on). An augmented worn item therefore got its options three times after a `//set<slot>`. Each item is now settled once, at its final state, and the worn branch clears before it applies.
 - **Not reproduced:** Java can apply an item's options twice at login (once by the restore listener, once by `applyItemSkills`), because each apply is a new `BuffInfo`. Here an option applies once.
+
+**The premium henna slot — done 2026-12-06.** `HennaSlots` holds four dyes, and `Henna` reads `isPremium` and its `<skill>`s. The `PremiumSystem.ini` henna keys are loaded (`EnablePremiumHennaSlot`, `…forNonPremium`, `EnableAnyHennaAtPremiumSlot`).
+- **Draw** (`RequestHennaEquip` + `addHenna`): a premium dye needs the slot open (for every account, or a premium one), a second class, and an empty slot 4. Otherwise it gets a bare `ActionFailed`. Slot choice keeps premium dyes in slot 4 and regular dyes in 1-3, unless any-dye is on. A timed dye sets `HennaDuration<slot>`, in Java's `int` arithmetic: the 40320-minute dye 520 overflows to an expiry in the past.
+- **Remove** (`removeHenna`, also used for a class change, which in Salvation refunds and charges like a normal removal): the fee is waived for the premium slot of a non-premium account and charged only if the adena is there. Fee and refund are skipped for a timed dye that has run out. The duration variable and the dye skills go.
+- **Expiry:** Java schedules `HennaDurationTask` with the absolute time as its delay, which `ThreadPool` clamps to 100 years, so a dye never comes off online. `restoreHenna` (login, class switch) leaves out an expired dye. Java keeps its row; this port's store drops it at the next save.
+- **Dye skills:** granted into `OptionSkills` (store = false), so passives pump and actives cast. At enter-world they come before the skill list is re-sent, and on a class switch the outgoing set's skills come off. Java sends no `SkillList` on a draw or removal; neither does the port.
+- **Packets:**
+  - `HennaInfo` lists slots 1-3 with Java's `3 - getHennaEmptySlots()` count. The premium block follows with seconds left; Java casts to int before dividing.
+  - `HennaRemoveList` covers all four slots, max 4 or 3, used = max − empty.
+  - `GMHennaInfo` carries the premium slot with its raw duration.
+  - `HennaInfo` now goes before `UserInfo`, as Java sends them.
+- **Not reproduced:** a dye id `HennaData` does not know is skipped at restore; Java's exception would end the restore there. The flood protector on draw/remove is not ported.
 
 ### S11 — Remove the deviations (2 days)
 Per D8, nothing from [CUSTOM_DIST_DEVIATIONS.md](CUSTOM_DIST_DEVIATIONS.md)

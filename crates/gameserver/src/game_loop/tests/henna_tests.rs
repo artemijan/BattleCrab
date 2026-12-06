@@ -82,6 +82,8 @@ fn test_dye() -> Henna {
         cancel_fee: 500,
         wear_classes: vec![0],
         duration: -1,
+        is_premium: false,
+        skills: Vec::new(),
     }
 }
 
@@ -277,8 +279,10 @@ fn draw_and_remove_windows_carry_the_salvation_fields() {
         .expect("HennaRemoveList");
     let mut r = PacketReader::new(&list[1..]);
     r.read_bytes(8);
-    assert_eq!(r.read_i32(), Some(3));
-    assert_eq!(r.read_i32(), Some(1), "one dye worn");
+    assert_eq!(r.read_i32(), Some(3), "no premium dye: max 3");
+    // Java's "used" is `3 - getHennaEmptySlots()`: class level 1 has two
+    // slots, one worn, so one empty — and 3 - 1 = 2.
+    assert_eq!(r.read_i32(), Some(2));
     assert_eq!(r.read_i32(), Some(DYE_ID));
     r.read_bytes(4 + 8 + 8);
     assert_eq!(r.read_i32_array::<2>(), Some([0, 0]));
@@ -289,8 +293,6 @@ fn draw_and_remove_windows_carry_the_salvation_fields() {
 /// its totals after WIT.
 #[test]
 fn a_luc_cha_dye_reaches_the_stats_and_henna_info() {
-    use commons::network::PacketReader;
-
     let (mut world, ..) = cast_test_world();
     install(&mut world);
     world.data.hennas.insert_for_test(Henna {
@@ -315,7 +317,7 @@ fn a_luc_cha_dye_reaches_the_stats_and_henna_info() {
         .iter()
         .find(|p| p[0] == server_packets::opcodes::HENNA_INFO)
         .expect("HennaInfo");
-    let mut r = PacketReader::new(&info[1..]);
+    let mut r = commons::network::PacketReader::new(&info[1..]);
     r.read_bytes(6 * 2); // INT … WIT
     assert_eq!(r.read_i16(), Some(2), "LUC");
     assert_eq!(r.read_i16(), Some(1), "CHA");
@@ -377,4 +379,192 @@ fn dye_previews_use_the_worn_total() {
         columns(remove, header),
         ((str_, (str_ - 5) as i16), (con, (con + 2) as i16))
     );
+}
+
+// --- the premium slot, timed dyes and dye skills (Salvation) ---------------
+
+const PREMIUM_DYE_ID: i32 = 2;
+
+/// A premium dye like the dist's `dye_human` (500): 7 days, Fire Resistance +
+/// Unbind — but with a cancel fee, to see who pays it.
+fn premium_dye() -> Henna {
+    Henna {
+        dye_id: PREMIUM_DYE_ID,
+        wear_count: 1,
+        wear_fee: 0,
+        cancel_count: 0,
+        cancel_fee: 500,
+        duration: 10080,
+        is_premium: true,
+        skills: vec![(21358, 1), (21402, 1)],
+        ..test_dye()
+    }
+}
+
+/// Class 0 at class level 2 (THIRD_CLASS_GROUP): three slots, and the premium
+/// slot opens. Dist skills, so the dye skills resolve.
+fn install_second_class(world: &mut World) {
+    install(world);
+    world
+        .data
+        .categories
+        .insert_for_test("THIRD_CLASS_GROUP", &[0]);
+    world.data.hennas.insert_for_test(premium_dye());
+    world.data.skill_data = crate::data::dist::skills_owned();
+}
+
+fn option_skill(world: &World, oid: i32, id: i32) -> Option<i32> {
+    world
+        .objects
+        .get_component::<crate::model::components::skills::OptionSkills>(&oid)
+        .and_then(|o| o.0.get(&id).copied())
+}
+
+fn duration_var(world: &World, oid: i32, slot: usize) -> Option<i64> {
+    world
+        .objects
+        .get_component::<crate::model::components::player::PlayerVariables>(&oid)
+        .and_then(|v| v.0.get(&format!("HennaDuration{slot}")))
+        .and_then(|v| v.parse().ok())
+}
+
+/// A premium dye goes to the 4th slot, starts its 7 days, grants its skills,
+/// and `HennaInfo` shows it in the premium block with the time left. Taking it
+/// off a non-premium account charges no fee and takes the skills back.
+#[test]
+fn a_premium_dye_takes_the_fourth_slot() {
+    let (mut world, ..) = cast_test_world();
+    install_second_class(&mut world);
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    give_item(&mut world, 3001, 9001, DYE_ITEM, 5);
+    give_item(&mut world, 3001, 9002, 57, 5000);
+    drain(&mut rx);
+
+    let before = commons::util::now_millis();
+    henna::handle_equip(&mut world, 1, PREMIUM_DYE_ID);
+
+    let slots = world.objects.get_component::<HennaSlots>(&3001).unwrap().0;
+    assert_eq!(slots, [None, None, None, Some(PREMIUM_DYE_ID)]);
+    assert_eq!(option_skill(&world, 3001, 21358), Some(1));
+    assert_eq!(option_skill(&world, 3001, 21402), Some(1));
+    let expiry = duration_var(&world, 3001, 4).expect("HennaDuration4");
+    assert!((before + 604_800_000..=before + 604_810_000).contains(&expiry));
+
+    let out = drain(&mut rx);
+    let info = out
+        .iter()
+        .rfind(|p| p[0] == server_packets::opcodes::HENNA_INFO)
+        .expect("HennaInfo");
+    let mut r = commons::network::PacketReader::new(&info[1..]);
+    r.read_bytes(16);
+    assert_eq!(r.read_i32(), Some(0), "3 - empty slots: all three free");
+    assert_eq!(r.read_i32(), Some(0), "no regular dye listed");
+    assert_eq!(r.read_i32(), Some(PREMIUM_DYE_ID));
+    let left = r.read_i32().unwrap();
+    assert!((604_790..=604_800).contains(&left), "seconds left: {left}");
+    assert_eq!(r.read_i32(), Some(1), "allowed for the class");
+
+    henna::handle_remove(&mut world, 1, PREMIUM_DYE_ID);
+    let slots = world.objects.get_component::<HennaSlots>(&3001).unwrap().0;
+    assert_eq!(slots, [None; 4]);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Inventory>(&3001)
+            .unwrap()
+            .adena(),
+        5000,
+        "the premium slot of a non-premium account costs nothing to clear"
+    );
+    assert_eq!(option_skill(&world, 3001, 21358), None);
+    assert_eq!(option_skill(&world, 3001, 21402), None);
+    assert_eq!(duration_var(&world, 3001, 4), None);
+}
+
+/// The premium slot needs a second class: below it the draw is refused with
+/// only an `ActionFailed`.
+#[test]
+fn a_premium_dye_needs_a_second_class() {
+    let (mut world, ..) = cast_test_world();
+    install(&mut world);
+    world.data.hennas.insert_for_test(premium_dye());
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    give_item(&mut world, 3001, 9001, DYE_ITEM, 5);
+    drain(&mut rx);
+
+    henna::handle_equip(&mut world, 1, PREMIUM_DYE_ID);
+
+    let slots = world.objects.get_component::<HennaSlots>(&3001).unwrap().0;
+    assert_eq!(slots, [None; 4]);
+    let out = drain(&mut rx);
+    assert!(!has_sm(
+        &out,
+        server_packets::sm_ids::THE_SYMBOL_CANNOT_BE_DRAWN
+    ));
+}
+
+/// `addHenna`'s slot rules: a regular dye never takes the 4th slot, and a
+/// premium one never the first three — unless `EnableAnyHennaAtPremiumSlot`.
+#[test]
+fn add_henna_keeps_the_premium_slot_for_premium_dyes() {
+    let (mut world, ..) = cast_test_world();
+    install_second_class(&mut world);
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    world
+        .objects
+        .get_component_mut::<HennaSlots>(&3001)
+        .unwrap()
+        .0 = [Some(DYE_ID), Some(DYE_ID), Some(DYE_ID), None];
+
+    assert!(!henna::add_henna(&mut world, 1, 3001, &test_dye()));
+    world.cfg.premium.henna_slot_all_dyes = true;
+    assert!(henna::add_henna(&mut world, 1, 3001, &test_dye()));
+    let slots = world.objects.get_component::<HennaSlots>(&3001).unwrap().0;
+    assert_eq!(slots[3], Some(DYE_ID));
+
+    world.cfg.premium.henna_slot_all_dyes = false;
+    world
+        .objects
+        .get_component_mut::<HennaSlots>(&3001)
+        .unwrap()
+        .0 = [None; 4];
+    assert!(henna::add_henna(&mut world, 1, 3001, &premium_dye()));
+    let slots = world.objects.get_component::<HennaSlots>(&3001).unwrap().0;
+    assert_eq!(slots, [None, None, None, Some(PREMIUM_DYE_ID)]);
+}
+
+/// `restoreHenna` leaves out a timed dye whose `HennaDuration<slot>` has
+/// passed; one with time left, or with no variable at all, is worn.
+#[test]
+fn restore_drops_an_expired_timed_dye() {
+    let mut hennas = crate::data::henna_data::HennaData::empty();
+    hennas.insert_for_test(premium_dye());
+    let now = commons::util::now_millis();
+    let restore = |expiry: Option<i64>| {
+        let mut vars = crate::model::components::player::PlayerVariables::default();
+        if let Some(e) = expiry {
+            vars.set_long("HennaDuration4", e);
+        }
+        henna::restore_slots(&hennas, &[(4, PREMIUM_DYE_ID)], &vars, now)[3]
+    };
+    assert_eq!(restore(Some(now - 1)), None);
+    assert_eq!(restore(Some(now + 1_000)), Some(PREMIUM_DYE_ID));
+    assert_eq!(restore(None), Some(PREMIUM_DYE_ID));
+}
+
+/// `getDuration() * 60000` is Java `int` arithmetic: the 28-day dye's 40320
+/// minutes overflow, so its expiry lands in the past at once.
+#[test]
+fn a_28_day_dye_overflows_to_a_past_expiry() {
+    let (mut world, ..) = cast_test_world();
+    install_second_class(&mut world);
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let dye = Henna {
+        duration: 40320,
+        skills: Vec::new(),
+        ..premium_dye()
+    };
+    assert!(henna::add_henna(&mut world, 1, 3001, &dye));
+    let expiry = duration_var(&world, 3001, 4).unwrap();
+    assert!(expiry < commons::util::now_millis());
 }

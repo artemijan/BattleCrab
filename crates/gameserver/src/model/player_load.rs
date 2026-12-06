@@ -219,12 +219,12 @@ impl Player {
         // folded straight into `BaseStats` — henna is a permanent base modifier,
         // exactly like the template, so every downstream reader (finalizers,
         // UserInfo STR/…) picks it up with no special-casing.
-        let mut henna_slots = [None; 3];
-        for &(slot, dye_id) in &c.hennas {
-            if (1..=3).contains(&slot) {
-                henna_slots[(slot - 1) as usize] = Some(dye_id);
-            }
-        }
+        let henna_slots = game_loop::character::henna::restore_slots(
+            &data.hennas,
+            &c.hennas,
+            &components::player::PlayerVariables(c.variables.iter().cloned().collect()),
+            commons::util::now_millis(),
+        );
         let henna = components::skills::HennaSlots(henna_slots);
         let hs = data.hennas.stat_sums(&henna_slots);
         // A complete worn armor set adds flat base stats exactly as a dye does

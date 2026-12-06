@@ -2,11 +2,9 @@
 //! `dist/game/data/stats/hennaList.xml`. The runtime flow (draw/remove windows,
 //! stat application) lives in `game_loop/character/henna.rs`.
 //!
-//! The eight base-stat bonuses are read (STR/CON/DEX/INT/MEN/WIT/LUC/CHA), and
-//! the `<duration time>` the draw windows show. Salvation's `Henna` also reads
-//! `isPremium` (21 dyes) and `<skill>` (141); neither has a consumer here yet
-//! (the premium slot, timed-henna expiry and henna skills are later gameplay
-//! work), so they are not parsed.
+//! Read: the eight base-stat bonuses (STR/CON/DEX/INT/MEN/WIT/LUC/CHA), the
+//! `<duration time>` in minutes, `isPremium` (the dyes the 4th slot takes) and
+//! the `<skill>`s a worn dye grants.
 
 use std::collections::HashMap;
 
@@ -43,6 +41,16 @@ pub struct Henna {
     pub wear_classes: Vec<i32>,
     /// `<duration time>` in minutes; -1 (Java's default) for a permanent dye.
     pub duration: i32,
+    /// `isPremium` — drawn only into the premium (4th) slot unless
+    /// `EnableAnyHennaAtPremiumSlot`.
+    #[serde(default)]
+    pub is_premium: bool,
+    /// `<skill id level>`s granted while worn (`addSkill(skill, false)`).
+    /// Java files `SkillData.getSkill`, which is `null` for an unknown skill
+    /// and then ignored by `addSkill`; here such a pair is still listed and
+    /// [`crate::game_loop::character::henna`] skips it.
+    #[serde(default)]
+    pub skills: Vec<(i32, i32)>,
 }
 
 impl Henna {
@@ -141,7 +149,7 @@ impl HennaData {
 
     /// Sum the eight base-stat bonuses of the worn dyes (Java `_hennaBaseStats`,
     /// rebuilt by `recalcHennaStats`). Unknown dye ids contribute nothing.
-    pub fn stat_sums(&self, slots: &[Option<i32>; 3]) -> HennaStatSums {
+    pub fn stat_sums(&self, slots: &[Option<i32>]) -> HennaStatSums {
         let mut s = HennaStatSums::default();
         for dye_id in slots.iter().filter_map(|d| *d) {
             if let Some(h) = self.get(dye_id) {
@@ -198,6 +206,10 @@ impl HennaData {
                                 cancel_fee: 0,
                                 wear_classes: Vec::new(),
                                 duration: -1,
+                                // `set.getBoolean("isPremium", false)`.
+                                is_premium: attr("isPremium")
+                                    .is_some_and(|v| v.eq_ignore_ascii_case("true")),
+                                skills: Vec::new(),
                             });
                         }
                         "stats" => {
@@ -229,7 +241,13 @@ impl HennaData {
                                 h.duration = num("time").unwrap_or(-1) as i32;
                             }
                         }
-                        // <skill> has no consumer yet (see the header).
+                        "skill" => {
+                            if let Some(h) = cur.as_mut()
+                                && let (Some(id), Some(level)) = (num("id"), num("level"))
+                            {
+                                h.skills.push((id as i32, level as i32));
+                            }
+                        }
                         _ => {}
                     }
                 }
@@ -259,6 +277,22 @@ mod tests {
 
     fn load() -> HennaData {
         HennaData::load_from(&format!("{}/../../dist/game/", env!("CARGO_MANIFEST_DIR")))
+    }
+
+    /// Salvation's fields: `isPremium`, the dye skills and the duration.
+    #[test]
+    fn reads_premium_dyes_and_their_skills() {
+        let data = load();
+        let human = data.get(500).expect("dye_human");
+        assert!(human.is_premium);
+        assert_eq!(human.duration, 10080);
+        assert_eq!(human.skills, [(21358, 1), (21402, 1)]);
+        assert!(!data.get(1).unwrap().is_premium);
+        let premium = (0..=2000)
+            .filter_map(|id| data.get(id))
+            .filter(|h| h.is_premium)
+            .count();
+        assert_eq!(premium, 21);
     }
 
     #[test]

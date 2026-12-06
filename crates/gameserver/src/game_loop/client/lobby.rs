@@ -669,9 +669,10 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // the welcome message — with the player's real worn dyes (their stat bonus
     // is already folded into the UserInfo above).
     session.send(crate::game_loop::character::henna::henna_info_packet(
-        &world.data,
+        world,
         player.class_id,
         &bundle.henna,
+        &bundle.variables,
     ));
     // Clan skills aren't applied yet (the clan login hook runs after the player
     // is registered and re-sends the merged list) → empty clan set here. Option
@@ -841,6 +842,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     crate::game_loop::items::agathion::apply_equipped(world, object_id);
     // The equip listener of the inventory restore, and `giveSkillsToOwner`.
     crate::game_loop::items::item_skills::apply_at_enter_world(world, object_id);
+    // `restoreHenna`'s dye skills.
+    crate::game_loop::character::henna::grant_worn_skills(world, object_id);
     // Java's restore grants these before `EnterWorld`'s `sendSkillList`; the
     // burst's list here went out without them, so it goes again when they
     // added anything.

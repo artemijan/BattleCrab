@@ -31,6 +31,24 @@ impl PlayerVariables {
     pub fn set_int(&mut self, key: &str, value: i32) {
         self.0.insert(key.to_string(), value.to_string());
     }
+
+    /// Java `AbstractVariables.getLong(key, default)`.
+    pub fn get_long(&self, key: &str, default: i64) -> i64 {
+        self.0
+            .get(key)
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(default)
+    }
+
+    /// Java `AbstractVariables.set(key, long)`.
+    pub fn set_long(&mut self, key: &str, value: i64) {
+        self.0.insert(key.to_string(), value.to_string());
+    }
+
+    /// Java `AbstractVariables.remove(key)`.
+    pub fn remove(&mut self, key: &str) {
+        self.0.remove(key);
+    }
 }
 
 /// `PlayerVariables.VITALITY_ITEMS_USED_VARIABLE_NAME` — how many

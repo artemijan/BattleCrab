@@ -165,11 +165,16 @@ pub fn gm_view_character_info(
     w.into_bytes()
 }
 
-/// Port of `serverpackets/GMHennaInfo` (0xF0) — the target's dye totals and
-/// the three slots.
+/// Port of `serverpackets/GMHennaInfo` (0xF0) — the target's dye totals, the
+/// three regular slots, and the premium slot as `(dye_id, duration in
+/// minutes, allowed)` — the raw `getDuration()`, not the time left.
 ///
 /// `values` is in [`super::HENNA_STAT_ORDER`].
-pub fn gm_henna_info(values: super::HennaStatWire, dye_ids: &[i32]) -> Vec<u8> {
+pub fn gm_henna_info(
+    values: super::HennaStatWire,
+    dye_ids: &[i32],
+    premium: Option<(i32, i32, bool)>,
+) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::GM_HENNA_INFO);
     for v in values {
@@ -181,9 +186,10 @@ pub fn gm_henna_info(values: super::HennaStatWire, dye_ids: &[i32]) -> Vec<u8> {
         w.write_i32(id);
         w.write_i32(1);
     }
-    w.write_i32(0);
-    w.write_i32(0);
-    w.write_i32(0);
+    let (dye_id, duration, allowed) = premium.unwrap_or((0, 0, false));
+    w.write_i32(dye_id);
+    w.write_i32(duration);
+    w.write_i32(allowed as i32);
     w.into_bytes()
 }
 

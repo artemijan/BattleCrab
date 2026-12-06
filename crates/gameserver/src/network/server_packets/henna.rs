@@ -30,23 +30,31 @@ pub const HENNA_STAT_ORDER: [BaseStat; 8] = [
 /// The player's eight worn-henna stat sums, in [`HENNA_STAT_ORDER`].
 pub type HennaStatWire = [i16; 8];
 
-/// Port of `serverpackets/HennaInfo` — the worn-dye panel: per-stat totals, the
-/// worn slot count, and the worn dye ids. `dyes` = `(dye_id, allowed_for_class)`.
-pub fn henna_info(sums: HennaStatWire, worn_slots: i32, dyes: &[(i32, bool)]) -> Vec<u8> {
+/// Port of `serverpackets/HennaInfo` — the worn-dye panel: per-stat totals,
+/// Java's slot count (`3 - getHennaEmptySlots()`), the regular slots' dyes as
+/// `(dye_id, allowed_for_class)`, and the premium slot as `(dye_id, time left
+/// in seconds or the raw duration, allowed)`.
+pub fn henna_info(
+    sums: HennaStatWire,
+    slots: i32,
+    dyes: &[(i32, bool)],
+    premium: Option<(i32, i32, bool)>,
+) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::HENNA_INFO);
     for v in sums {
         w.write_i16(v);
     }
-    w.write_i32(worn_slots); // 3 - empty slots
+    w.write_i32(slots);
     w.write_i32(dyes.len() as i32);
     for &(dye_id, allowed) in dyes {
         w.write_i32(dye_id);
         w.write_i32(allowed as i32);
     }
-    w.write_i32(0); // Premium Slot Dye ID
-    w.write_i32(0); // Premium Slot Dye Time Left
-    w.write_i32(0); // Premium Slot Dye isValid
+    let (dye_id, time_left, allowed) = premium.unwrap_or((0, 0, false));
+    w.write_i32(dye_id);
+    w.write_i32(time_left);
+    w.write_i32(allowed as i32);
     w.into_bytes()
 }
 /// Port of `serverpackets/HennaEquipList` — the draw window: dyes the player's
@@ -70,14 +78,14 @@ pub fn henna_equip_list(adena: i64, lines: &[HennaLine]) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// Port of `serverpackets/HennaRemoveList` — the remove window: the worn dyes.
-/// The premium fourth slot, which would raise the 3s to 4, is not ported.
-pub fn henna_remove_list(adena: i64, worn_slots: i32, lines: &[HennaRemoveLine]) -> Vec<u8> {
+/// Port of `serverpackets/HennaRemoveList` — the remove window: the worn dyes,
+/// all four slots, under Java's "max size" and "slots used" counts.
+pub fn henna_remove_list(adena: i64, max: i32, used: i32, lines: &[HennaRemoveLine]) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::HENNA_UNEQUIP_LIST);
     w.write_i64(adena);
-    w.write_i32(3); // max size
-    w.write_i32(worn_slots);
+    w.write_i32(max);
+    w.write_i32(used);
     for &(dye_id, item_id, count, fee) in lines {
         w.write_i32(dye_id);
         w.write_i32(item_id);

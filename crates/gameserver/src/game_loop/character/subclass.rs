@@ -250,7 +250,7 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
             return false;
         };
-        p.hennas_by_index.insert(cur_index, outgoing_henna);
+        p.hennas_by_index.insert(cur_index, outgoing_henna.clone());
         p.shortcuts_by_index.insert(cur_index, outgoing_shortcuts);
         (
             p.hennas_by_index
@@ -263,12 +263,20 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
                 .unwrap_or_default(),
         )
     };
-    let mut slots = [None; 3];
-    for (slot, dye) in incoming_henna {
-        if (1..=3).contains(&slot) {
-            slots[(slot - 1) as usize] = Some(dye);
-        }
-    }
+    // `restoreHenna`, with its expiry check on timed dyes.
+    let slots = {
+        let empty = crate::model::components::player::PlayerVariables::default();
+        let vars = world
+            .objects
+            .get_component::<crate::model::components::player::PlayerVariables>(&player_oid)
+            .unwrap_or(&empty);
+        super::henna::restore_slots(
+            &world.data.hennas,
+            &incoming_henna,
+            vars,
+            commons::util::now_millis(),
+        )
+    };
     if let Some(h) = world
         .objects
         .get_component_mut::<crate::model::components::skills::HennaSlots>(&player_oid)
@@ -284,6 +292,9 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
             sc.0.insert(s.slot + s.page * 12, s);
         }
     }
+    // The dye skills follow the set: the outgoing ones come off with the
+    // class's skills, `restoreHenna` grants the incoming ones.
+    super::henna::swap_worn_skills(world, player_oid, &outgoing_henna);
     // Henna dyes fold into `BaseStats`, so the swap has to re-fold them.
     // `apply_henna_change` also pushes `HennaInfo`, which is exactly what
     // Java's `setActiveClass` does (`restoreHenna(); sendPacket(HennaInfo)`).

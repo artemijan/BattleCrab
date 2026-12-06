@@ -6,7 +6,7 @@
 //! [`crate::game_loop::stats`]; what lives here is the state itself and the
 //! packets that let a player change it.
 
-pub(in crate::game_loop) mod henna;
+pub(crate) mod henna;
 pub mod inventory;
 pub(crate) mod luck;
 pub(crate) mod pc_cafe;

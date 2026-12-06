@@ -1283,9 +1283,22 @@ fn send_henna_info(world: &mut World, client_id: u32, target: i32) {
     };
     let sums = world.data.hennas.stat_sums(&slots.0);
     let dyes: Vec<i32> = slots.dye_ids().collect();
+    let class_id = world
+        .objects
+        .get_component::<crate::model::Player>(&target)
+        .map_or(0, |p| p.class_id);
+    let premium = slots.premium().map(|id| {
+        let h = world.data.hennas.get(id);
+        (
+            id,
+            h.map_or(-1, |h| h.duration),
+            h.is_some_and(|h| h.is_allowed_class(class_id)),
+        )
+    });
     let pkt = server_packets::gm_henna_info(
         server_packets::HENNA_STAT_ORDER.map(|s| sums.get(s) as i16),
         &dyes,
+        premium,
     );
     send_to_client(world, client_id, pkt);
 }

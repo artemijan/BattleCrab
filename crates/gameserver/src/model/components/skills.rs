@@ -53,22 +53,30 @@ pub struct OptionSkills(pub HashMap<i32, i32>);
 #[derive(Component, Debug, Clone, Default)]
 pub struct OptionTriggers(pub HashMap<i32, crate::data::option_data::OptionTrigger>);
 
-/// The player's three worn henna dyes (Java `Player._henna[3]`), by slot →
-/// dye id. Loaded from `character_hennas`, persisted in the store transaction.
-/// The dyes' base-stat bonuses are folded into [`super::stats::BaseStats`] (recomputed on
-/// add/remove); this component holds only the slot assignments. Player-only.
+/// The player's worn henna dyes (Java `Player._henna[4]`), by slot → dye id:
+/// three regular slots and the premium fourth. Loaded from `character_hennas`,
+/// persisted in the store transaction. The dyes' base-stat bonuses are folded
+/// into [`super::stats::BaseStats`] (recomputed on add/remove); this component
+/// holds only the slot assignments. Player-only.
 #[derive(Component, Debug, Clone, Default)]
-pub struct HennaSlots(pub [Option<i32>; 3]);
+pub struct HennaSlots(pub [Option<i32>; 4]);
 
 impl HennaSlots {
-    /// Number of filled slots (Java `3 - getHennaEmptySlots()` counts these).
+    /// Filled **regular** slots — what `getHennaEmptySlots` subtracts; the
+    /// premium slot is not counted.
     pub fn worn(&self) -> usize {
-        self.0.iter().filter(|s| s.is_some()).count()
+        self.0[..3].iter().filter(|s| s.is_some()).count()
     }
 
-    /// The worn dye ids in slot order.
+    /// The regular slots' dye ids in slot order — what `HennaInfo` lists
+    /// (`getHenna(1..3)`).
     pub fn dye_ids(&self) -> impl Iterator<Item = i32> + '_ {
-        self.0.iter().filter_map(|s| *s)
+        self.0[..3].iter().filter_map(|s| *s)
+    }
+
+    /// `getHenna(4)` — the premium slot.
+    pub fn premium(&self) -> Option<i32> {
+        self.0[3]
     }
 }
 
