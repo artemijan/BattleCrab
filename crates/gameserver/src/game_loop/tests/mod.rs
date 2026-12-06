@@ -915,6 +915,7 @@ async fn character_create_inserts_into_real_schema() {
         karma: crate::data::KarmaLossData::empty(),
         enchant_hp_bonus: crate::data::EnchantHpBonusData::empty(),
         ensoul: crate::data::EnsoulData::empty(),
+        agathions: crate::data::AgathionData::empty(),
         experience_loss: crate::data::ExperienceLossData::empty(),
         map_region: crate::data::MapRegionData::empty(),
         zone_data: crate::data::ZoneData::empty(),

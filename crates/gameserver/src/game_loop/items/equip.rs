@@ -228,9 +228,20 @@ fn apply_paperdoll_change(world: &mut World, client_id: u32, object_id: i32, cha
                 crate::game_loop::stats::options::apply_item_options(world, object_id, item_oid);
                 super::ensoul::apply_item(world, object_id, item_oid);
             }
+            // `setPaperdollItem`'s own agathion block, outside the listener:
+            // no grade check.
+            super::agathion::on_equip(world, object_id, item_oid);
         } else {
             crate::game_loop::stats::options::remove_item_options(world, object_id, item_oid);
             super::ensoul::clear_item(world, object_id, item_oid);
+            let item = world
+                .objects
+                .get_component::<Inventory>(&object_id)
+                .and_then(|inv| inv.by_object_id(item_oid))
+                .cloned();
+            if let Some(item) = item {
+                super::agathion::on_unequip(world, object_id, &item);
+            }
         }
     }
     // Memory-first: the paperdoll change already lives in the `Inventory`
@@ -384,6 +395,7 @@ pub(crate) fn finish_equipped_item_destroyed(
             &[it.augment_option1, it.augment_option2],
         );
         super::ensoul::clear_options(world, object_id, &super::ensoul::option_ids(it));
+        super::agathion::on_unequip(world, object_id, it);
     }
     refresh_equip_state(world, client_id, object_id);
     refresh_after_paperdoll_change(world, object_id);

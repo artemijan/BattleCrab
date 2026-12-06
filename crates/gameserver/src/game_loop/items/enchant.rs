@@ -621,6 +621,7 @@ fn apply_success(
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
         inv.set_item_enchant(item_oid, new_level);
     }
+    super::agathion::on_enchant_change(world, player, item_oid, current);
     send(
         world,
         client_id,

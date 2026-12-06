@@ -464,6 +464,10 @@ pub(super) fn admin_set_enchant(
         return;
     };
     let target = target::current_player(world, object_id).unwrap_or(object_id);
+    let old_level = world
+        .objects
+        .get_component::<Inventory>(&target)
+        .map_or(0, |inv| inv.paperdoll_enchant_level(slot));
     let changed = world
         .objects
         .get_component_mut::<Inventory>(&target)
@@ -472,6 +476,10 @@ pub(super) fn admin_set_enchant(
         helpers::send_message(world, client_id, "No item equipped in that slot.");
         return;
     };
+    // Java unequips the item, sets the level and equips it again; for a charm
+    // that comes to swapping its skills, whose stats land with the pump.
+    crate::game_loop::items::agathion::on_enchant_change(world, target, item_oid, old_level);
+    crate::game_loop::stats::passive_skills::recompute_conditioned_passives(world, target);
     let changes = inventory::modified_changes(world, target, &[item_oid]);
     inventory::send_inventory_update(world, target, changes);
     crate::game_loop::character::player_info::broadcast_user_info(world, target);

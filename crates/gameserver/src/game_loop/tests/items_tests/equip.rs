@@ -1015,6 +1015,77 @@ fn agathions_need_an_open_slot_and_unequip_by_their_first() {
     assert_eq!(worn(&world, PaperdollSlot::Agathion2), oids[1]);
 }
 
+/// Java `setPaperdollItem`'s `AgathionData` block: the charm in the first
+/// slot grants its main and sub skills, one in a later slot only its sub
+/// skills; an enchant swaps them for the new level's, and taking a charm off
+/// takes all of them away.
+#[test]
+fn agathion_charms_grant_main_skills_from_the_first_slot_only() {
+    use crate::model::components::skills::OptionSkills;
+    use crate::model::components::stats::StatModifiers;
+    use crate::model::stats::Stat;
+
+    const VIRGO: i32 = 48048; // main 35057, sub 35045
+    const CAPRICORN: i32 = 48049; // main 35058, sub 35046
+    let (mut world, ..) = test_world();
+    world.data.item_data = dist::items_owned();
+    world.data.skill_data = dist::skills_owned();
+    world.data.agathions = crate::data::AgathionData::load_from(
+        crate::data::DIST_GAME,
+        &world.data.item_data,
+        &world.data.skill_data,
+    );
+    world.id_pool = 0x4800_0000..0x4800_0200;
+    let _rx = ingame_player(&mut world, 1, 8904, 0, 0, 0);
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&8904)
+        .unwrap()
+        .entered_world = true;
+    // Set by hand, so the rebuild a charm's passives cause drops it again.
+    let open_two = |world: &mut World| {
+        world
+            .objects
+            .get_component_mut::<StatModifiers>(&8904)
+            .unwrap()
+            .add
+            .insert(Stat::AgathionSlots, 2.0);
+    };
+    let [virgo, capricorn] = [VIRGO, CAPRICORN].map(|id| {
+        inventory::add_inventory_item(&mut world, 8904, id, 1).unwrap();
+        item_oid(&world, 8904, id)
+    });
+    let granted = |world: &World| {
+        let mut v: Vec<(i32, i32)> = world
+            .objects
+            .get_component::<OptionSkills>(&8904)
+            .unwrap()
+            .0
+            .iter()
+            .map(|(&id, &level)| (id, level))
+            .collect();
+        v.sort_unstable();
+        v
+    };
+
+    for oid in [virgo, capricorn] {
+        open_two(&mut world);
+        items::use_equipable_item(&mut world, 1, 8904, oid);
+    }
+    assert_eq!(granted(&world), vec![(35045, 1), (35046, 1), (35057, 1)]);
+
+    world
+        .objects
+        .get_component_mut::<Inventory>(&8904)
+        .unwrap()
+        .set_item_enchant(virgo, 4);
+    crate::game_loop::items::agathion::on_enchant_change(&mut world, 8904, virgo, 0);
+    assert_eq!(granted(&world), vec![(35045, 5), (35046, 1), (35057, 2)]);
+
+    items::use_equipable_item(&mut world, 1, 8904, virgo);
+    assert_eq!(granted(&world), vec![(35046, 1)], "the charm came off");
+}
+
 /// `RequestUnEquipItem` leaves ammunition in the left hand ("Arrows and
 /// bolts."), and an index past the paperdoll is ignored.
 #[test]
