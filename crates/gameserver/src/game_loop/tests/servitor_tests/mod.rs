@@ -8,6 +8,7 @@
 mod death;
 mod equipment;
 mod feeding;
+mod multi;
 mod persistence;
 mod pet_summon;
 mod progression;

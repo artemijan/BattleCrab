@@ -194,7 +194,7 @@ fn player_state_checks() {
     assert!(passes(&world, 0, C::CanSummonMulti { summon_points: 0 }));
     assert!(
         !passes(&world, 0, C::CanSummonMulti { summon_points: 1 }),
-        "there are no summon points to spend"
+        "no Superior Summon Mastery, no summon points to spend"
     );
 
     {

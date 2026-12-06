@@ -48,9 +48,23 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             } else {
                 vec![skill::effects::SkillEffect::Summon {
                     npc_id,
-                    life_time: cx.int_param("lifeTime", 0),
+                    life_time: cx.int_param("lifeTime", 3600),
                     consume_item_id: cx.int_param("consumeItemId", 0),
                     consume_item_count: cx.int_param("consumeItemCount", 1) as i64,
+                }]
+            }
+        }
+        "SummonMulti" => {
+            let npc_id = cx.int_param("npcId", 0);
+            if npc_id == 0 {
+                Vec::new()
+            } else {
+                vec![skill::effects::SkillEffect::SummonMulti {
+                    npc_id,
+                    life_time: cx.int_param("lifeTime", 3600),
+                    consume_item_id: cx.int_param("consumeItemId", 0),
+                    consume_item_count: cx.int_param("consumeItemCount", 1) as i64,
+                    summon_points: cx.int_param("summonPoints", 0),
                 }]
             }
         }

@@ -241,6 +241,7 @@ fn own_summon(world: &mut World, owner: i32, pet: bool) {
             consume_item_id: 0,
             consume_item_count: 0,
             next_consume_tick: u64::MAX,
+            summon_points: 0,
         },
     );
     if pet {

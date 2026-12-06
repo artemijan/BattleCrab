@@ -209,6 +209,8 @@ pub enum Stat {
     VengeanceSkillMagicDamage,
     /// Java `MANA_SHIELD_PERCENT` (`MpShield`, Arcane Shield 1556).
     ManaShieldPercent,
+    /// Java `MAX_SUMMON_POINTS` (`SummonPoints`, Superior Summon Mastery).
+    MaxSummonPoints,
     /// Java `TRANSFER_DAMAGE_TO_PLAYER` — the share of the bearer's damage
     /// sent to the player whose buff set it.
     TransferDamageToPlayer,

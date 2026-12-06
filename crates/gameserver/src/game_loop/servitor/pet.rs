@@ -191,6 +191,7 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
             consume_item_id: 0,
             consume_item_count: 0,
             next_consume_tick: u64::MAX,
+            summon_points: 0,
         },
     );
     world.objects.add_components(

@@ -659,6 +659,12 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 .collect()
         }
         // `AbstractStatAddEffect`s.
+        "SummonPoints" => vec![cx.fixed_stat_mod(
+            Stat::MaxSummonPoints,
+            crate::model::stats::StatModifierType::Diff,
+            param("amount").unwrap_or(0.0),
+            None,
+        )],
         "MpShield" => vec![cx.fixed_stat_mod(
             Stat::ManaShieldPercent,
             crate::model::stats::StatModifierType::Diff,

@@ -263,10 +263,9 @@ pub enum SkillCondition {
     /// into. Java also refuses while an item request (an enchant or the like)
     /// is open, which this port does not model as one flag.
     ChangeWeapon,
-    /// `CanSummonMulti` — the multi-servitor gate. This chronicle has no
-    /// summon points, so the player's count and cap are both zero: it passes
-    /// only for a skill costing none, cast by an unmounted, unprotected player
-    /// with no servitor out.
+    /// `CanSummonMulti` — the multi-servitor gate: at most five servitors,
+    /// never beside a lone point-free one, and the skill's `summon_points`
+    /// within the owner's `MAX_SUMMON_POINTS`.
     CanSummonMulti { summon_points: i32 },
     /// `CanUseVitalityIncreaseItem` — the item's `amount` still fits under the
     /// vitality cap.

@@ -101,6 +101,7 @@ fn own_summon_interact_fires_summon_talk() {
             consume_item_id: 0,
             consume_item_count: 0,
             next_consume_tick: u64::MAX,
+            summon_points: 0,
         },
     );
     drain(&mut rx);

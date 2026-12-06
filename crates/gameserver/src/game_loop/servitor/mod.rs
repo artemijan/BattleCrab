@@ -163,7 +163,75 @@ pub(crate) fn summon_servitor(
     for servitor in servitors_of(world, owner_oid) {
         unsummon(world, servitor);
     }
+    spawn_servitor(
+        world,
+        owner_oid,
+        npc_id,
+        reference_skill,
+        life_time,
+        (consume_item_id, consume_item_count),
+        0,
+    )
+}
 
+/// `SummonMulti.instant` — another servitor beside those already out, if
+/// its `summon_points` still fit under the owner's `MAX_SUMMON_POINTS`.
+pub(crate) fn summon_multi(
+    world: &mut World,
+    owner_oid: i32,
+    npc_id: i32,
+    reference_skill: i32,
+    life_time: i32,
+    consume_item: (i32, i64),
+    summon_points: i32,
+) -> Option<i32> {
+    world
+        .objects
+        .get_component::<crate::model::Player>(&owner_oid)?;
+    if summon_points_used(world, owner_oid) + summon_points > max_summon_points(world, owner_oid) {
+        return None;
+    }
+    spawn_servitor(
+        world,
+        owner_oid,
+        npc_id,
+        reference_skill,
+        life_time,
+        consume_item,
+        summon_points,
+    )
+}
+
+/// Java `Player.getSummonPoints()` — what the servitors out cost together.
+pub(crate) fn summon_points_used(world: &World, owner_oid: i32) -> i32 {
+    servitors_of(world, owner_oid)
+        .iter()
+        .filter_map(|oid| world.objects.get_component::<ServitorOf>(oid))
+        .map(|l| l.summon_points)
+        .sum()
+}
+
+/// Java `Player.getMaxSummonPoints()` — the `MAX_SUMMON_POINTS` stat.
+pub(crate) fn max_summon_points(world: &World, owner_oid: i32) -> i32 {
+    crate::game_loop::helpers::stat_value(
+        world,
+        owner_oid,
+        crate::model::stats::Stat::MaxSummonPoints,
+        0.0,
+    ) as i32
+}
+
+/// The spawn both summon effects share: Java's `new Servitor(...)` through
+/// `spawnMe()`.
+fn spawn_servitor(
+    world: &mut World,
+    owner_oid: i32,
+    npc_id: i32,
+    reference_skill: i32,
+    life_time: i32,
+    (consume_item_id, consume_item_count): (i32, i64),
+    summon_points: i32,
+) -> Option<i32> {
     let pos = maybe_position(world, owner_oid)?;
     let servitor_oid =
         crate::game_loop::npc::spawn_npc_at(world, npc_id, pos.x, pos.y, pos.z, pos.heading)?;
@@ -192,6 +260,7 @@ pub(crate) fn summon_servitor(
             } else {
                 u64::MAX
             },
+            summon_points,
         },
     );
     // `summon.setCurrentHp(getMaxHp()); setCurrentMp(getMaxMp())`.
@@ -364,8 +433,8 @@ fn build_pet_info(
     w.write_u8(0); // spiritshots per hit
     w.write_i32(0);
     w.write_i32(0); // transformation id
-    w.write_u8(0); // used summon points
-    w.write_u8(0); // max summon points
+    w.write_u8(summon_points_used(world, owner_oid) as u8);
+    w.write_u8(max_summon_points(world, owner_oid) as u8);
     let aves = crate::game_loop::abnormal::visual_effects(world, servitor_oid);
     w.write_i16(aves.len() as i16);
     for id in aves {

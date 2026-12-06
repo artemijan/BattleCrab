@@ -471,6 +471,12 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **Persistence:** every live servitor is saved and restored, one `character_summons` row each, matched back by reference skill.
 - **Fixed on the way:** `//show_pet_inv <owner>` read the servitor link and never found a pet; Betray ordered the owner's servitor instead of the betrayed summon.
 
+**`SummonMulti` and `SummonPoints` — done 2026-12-06** (Salvation only; Essence has no carriers).
+- **Points:** Superior Summon Mastery (11254, 19551) grants `MAX_SUMMON_POINTS`. Each `SummonMulti` servitor (the 18 Summoner servitors, Cute Bear 11256 and the rest) stores its cost, and `PetSummonInfo` reports used/max.
+- **Summon:** `SummonMulti` spawns beside the servitors already out while the points fit.
+- **`CanSummonMulti`:** now Java's whole ladder: refuse beside one point-free servitor or after five, then the summon gate and the points cap.
+- **`Summon` lifetime:** a carrier without `lifeTime` now lasts 3600 s, Java's default, not forever (four skills in 19000–19099 and 10300–10399).
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.

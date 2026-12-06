@@ -520,6 +520,16 @@ pub enum SkillEffect {
         consume_item_id: i32,
         consume_item_count: i64,
     },
+    /// `handlers/skill/effects/SummonMulti.java` — [`Summon`](Self::Summon)
+    /// without unsummoning the servitors already out: the new one costs
+    /// `summon_points` against the owner's `MAX_SUMMON_POINTS`.
+    SummonMulti {
+        npc_id: i32,
+        life_time: i32,
+        consume_item_id: i32,
+        consume_item_count: i64,
+        summon_points: i32,
+    },
     /// `handlers/effecthandlers/SummonPet.java` — bring out the pet bound to
     /// the collar the player just used. Carries no params: the collar arrives
     /// through `Player.pending_pet_collar` (Java's `PetItemHolder`), and every

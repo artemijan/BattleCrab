@@ -28,10 +28,8 @@ pub struct SummonPickup {
 /// A summoned servitor's link to its owner — Java `Summon._owner` plus the
 /// `Servitor` bookkeeping the `Summon` effect sets up.
 ///
-/// Lives on the servitor NPC entity. The owner side is [`ServitorOf`]'s inverse
-/// lookup (`Player.getServitors()`), which this port does by scanning rather
-/// than caching a second index: a player has at most one servitor on this
-/// dist, so there is nothing to iterate.
+/// Lives on the servitor NPC entity. The owner side is [`SummonRef`]
+/// (`Player.getServitors()` / `getPet()`).
 #[derive(Component, Debug, Clone, Copy)]
 pub struct ServitorOf {
     pub owner_object_id: i32,
@@ -63,6 +61,9 @@ pub struct ServitorOf {
     /// Absolute tick the next upkeep payment falls due; `u64::MAX` when there
     /// is no upkeep item.
     pub next_consume_tick: u64,
+    /// Java `Summon._summonPoints` — what a `SummonMulti` servitor counts
+    /// against its owner's `MAX_SUMMON_POINTS`; 0 for every other summon.
+    pub summon_points: i32,
 }
 
 /// The pet-specific half of an owned summon. The **owner link, follow state and

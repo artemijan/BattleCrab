@@ -550,14 +550,18 @@ fn eval(
             .map(|inv| inv.paperdoll_item_id(PaperdollSlot::RHand))
             .and_then(|id| world.data.item_data.get(id))
             .is_some_and(|t| t.change_weapon_id != 0)),
-        // `getSummonPoints()` and `getMaxSummonPoints()` are both 0 here, so
-        // of Java's ladder what is left is: no servitor out (one servitor with
-        // zero points refuses), the usual summon gate, and a skill that costs
-        // no points.
+        // `CanSummonMultiSkillCondition`: one servitor that costs no points
+        // (an ordinary `Summon`) refuses, so does a fifth, then the usual
+        // summon gate and the points cap. Java's airship refusal has no
+        // airships to fire on.
         skill::condition::SkillCondition::CanSummonMulti { summon_points } => {
+            let servitors = crate::game_loop::servitor::servitors_of(world, caster).len();
+            let used = crate::game_loop::servitor::summon_points_used(world, caster);
             ok(can_summon(world, caster)
-                && crate::game_loop::servitor::first_servitor(world, caster).is_none()
-                && *summon_points <= 0)
+                && !(servitors == 1 && used == 0)
+                && servitors <= 4
+                && used + *summon_points
+                    <= crate::game_loop::servitor::max_summon_points(world, caster))
         }
         skill::condition::SkillCondition::VitalityRoom { amount } => ok(is_player(world, caster)
             && crate::game_loop::character::vitality::vitality_points(world, caster) + *amount

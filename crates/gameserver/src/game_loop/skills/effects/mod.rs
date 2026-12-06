@@ -567,6 +567,23 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::SummonPet => {
                 crate::game_loop::servitor::summon_pet(world, target_oid);
             }
+            SkillEffect::SummonMulti {
+                npc_id,
+                life_time,
+                consume_item_id,
+                consume_item_count,
+                summon_points,
+            } => {
+                crate::game_loop::servitor::summon_multi(
+                    world,
+                    target_oid,
+                    *npc_id,
+                    skill.id,
+                    *life_time,
+                    (*consume_item_id, *consume_item_count),
+                    *summon_points,
+                );
+            }
             SkillEffect::Summon { npc_id, life_time, consume_item_id, consume_item_count } => {
                 crate::game_loop::servitor::summon_servitor(
                     world,
