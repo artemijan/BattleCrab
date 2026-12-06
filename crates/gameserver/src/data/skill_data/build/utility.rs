@@ -140,6 +140,28 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // `CallSkill.java` — `skillLevel` defaults to 1 and a declared 0
         // means "the effector's own learned level"; `skillLevelScaleTo`
         // defaults to 0 (off).
+        // `TriggerSkill.java` — `skillId` has no default (a carrier without
+        // one fails to construct), `skillLevel` defaults to 1, `targetType`
+        // to `TARGET` (an unknown name throws).
+        "TriggerSkill" => {
+            let Some(Ok(skill_id)) =
+                value_at(params, "skillId", level).map(|v| v.trim().parse::<i32>())
+            else {
+                return Some(Vec::new());
+            };
+            vec![skill::effects::SkillEffect::TriggerSkill {
+                skill: (skill_id, cx.int_param("skillLevel", 1)),
+                target_type: match value_at(params, "targetType", level) {
+                    None => skill::target::TargetType::Target,
+                    Some(raw) => match super::target_type_from_name(raw) {
+                        Some(t) => t,
+                        None => return Some(Vec::new()),
+                    },
+                },
+                adjust_level: value_at(params, "adjustLevel", level)
+                    .is_some_and(|v| v.eq_ignore_ascii_case("true")),
+            }]
+        }
         "CallSkill" => match param("skillId") {
             Some(sid) if sid > 0.0 => {
                 vec![skill::effects::SkillEffect::CallSkill {

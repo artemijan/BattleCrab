@@ -180,6 +180,43 @@ pub(super) fn magical_attack(
     apply_magic_hit(world, ctx, skill, damage);
 }
 
+/// `MagicalDamageByAbnormal.instant`: the bare `calcMagicDam`, then
+/// `× (buffCount · 0.3 + 1.3) / 4` over the target's good buffs — Java's
+/// `getBuffCount()` counts the `BUFF` buff type only (no trigger, dance,
+/// toggle, debuff or passive).
+pub(super) fn magical_attack_by_abnormal(
+    world: &mut World,
+    ctx: &CastCtx,
+    skill: &Skill,
+    power: f64,
+) {
+    use crate::model::skill::target::OperateType;
+    let m_def = effects::target_m_def(world, ctx.target_oid);
+    let mut damage = magic_damage(world, ctx, skill, power, m_def, false);
+    let buff_count = world
+        .objects
+        .get_component::<Buffs>(&ctx.target_oid)
+        .map_or(0, |b| {
+            b.0.iter()
+                .filter(|e| !e.passive)
+                .filter(|e| {
+                    world
+                        .data
+                        .skill_data
+                        .get(e.skill_id, e.skill_level)
+                        .is_some_and(|s| {
+                            !s.is_triggered_skill
+                                && !s.is_dance()
+                                && s.operate_type != OperateType::Toggle
+                                && !s.is_debuff
+                        })
+                })
+                .count()
+        });
+    damage *= ((buff_count as f64 * 0.3) + 1.3) / 4.0;
+    apply_magic_hit(world, ctx, skill, damage);
+}
+
 /// The souls `PhysicalSoulDamage`/`MagicalSoulDamage` spend:
 /// `min(getMaxSoulConsumeCount(), getCharges())` out of the caster's
 /// **charges** pool. `None` — the effect lands nothing — for a non-player

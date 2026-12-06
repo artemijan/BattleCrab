@@ -223,6 +223,7 @@ mod target_reconsider_tests;
 mod teleport_cmds_tests;
 mod third_class_transfer_tests;
 mod trait_damage_tests;
+mod trigger_damage_tests;
 mod trigger_skill_tests;
 mod tvt_tests;
 mod two_handed_tests;

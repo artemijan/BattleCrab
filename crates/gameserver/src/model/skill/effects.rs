@@ -672,6 +672,12 @@ pub enum SkillEffect {
     MagicalSoulDamage {
         power: f64,
     },
+    /// `handlers/skill/effects/MagicalDamageByAbnormal.java` — the plain
+    /// `calcMagicDam`, scaled by `(buffCount · 0.3 + 1.3) / 4` over the
+    /// target's good buffs.
+    MagicalDamageByAbnormal {
+        power: f64,
+    },
     /// `handlers/effecthandlers/SummonNpc.java`, narrowed to the `EffectPoint`
     /// branch (PLAN_G19_SYMBOLS.md): drop a totem NPC at the aimed ground
     /// point that pulses its template's `union_skill` every `skill_delay`
@@ -895,6 +901,16 @@ pub enum SkillEffect {
     /// `handlers/skill/effects/ReplaceSkillBySkill.java` — while it lasts the
     /// bearer's `existing_id` gives way to `replacement_id` (a level of `-1`
     /// means the known one). See `game_loop::skills::replace`.
+    /// `handlers/skill/effects/TriggerSkill.java` — an instant that has the
+    /// player `triggerCast` `skill` on the effected. `target_type` and
+    /// `adjust_level` only gate it: the (adjusted) skill must exist and
+    /// `target_type` must resolve to a creature, yet Java casts the plain
+    /// `skill` either way.
+    TriggerSkill {
+        skill: (i32, i32),
+        target_type: super::target::TargetType,
+        adjust_level: bool,
+    },
     ReplaceSkillBySkill {
         existing_id: i32,
         existing_level: i32,

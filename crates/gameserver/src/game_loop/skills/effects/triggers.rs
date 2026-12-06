@@ -1174,3 +1174,62 @@ pub(crate) fn is_cheap_shot(world: &World, oid: i32) -> bool {
             .any(|e| matches!(e, SkillEffect::CheapShot))
     })
 }
+
+/// Java `SkillData.getSkill(id, level, subLevel)`: the exact skill, else the
+/// highest level when `level` is past it, else nothing.
+fn skill_variant(world: &World, id: i32, level: i32, sub_level: i32) -> Option<Skill> {
+    let data = &world.data.skill_data;
+    if let Some(s) = data.get_enchanted(id, level, sub_level) {
+        return Some(s.clone());
+    }
+    let max = data.max_level(id);
+    (max > 0 && level > max)
+        .then(|| data.get(id, max).cloned())
+        .flatten()
+}
+
+/// `TriggerSkill.instant`.
+pub(crate) fn trigger_skill(
+    world: &mut World,
+    effector: i32,
+    effected: i32,
+    skill: &Skill,
+    effect: &SkillEffect,
+) {
+    let &SkillEffect::TriggerSkill {
+        skill: (id, level),
+        target_type,
+        adjust_level,
+    } = effect
+    else {
+        return;
+    };
+    if !world.objects.has_component::<Player>(&effector) {
+        return;
+    }
+    let gate = if adjust_level {
+        skill_variant(world, id, skill.level, skill.sub_level)
+    } else {
+        skill_variant(world, id, level, 0)
+    };
+    let Some(gate) = gate else {
+        return;
+    };
+    if crate::game_loop::skills::cast::resolve_handler_target(
+        world,
+        effector,
+        effected,
+        target_type,
+        &gate,
+        false,
+    )
+    .is_none()
+    {
+        return;
+    }
+    // Java resolves the target and the adjusted level, then casts the plain
+    // `_skill.getSkill()` on the effected regardless.
+    if let Some(cast) = skill_variant(world, id, level, 0) {
+        crate::game_loop::skills::cast::trigger_cast(world, effector, effected, cast);
+    }
+}

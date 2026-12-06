@@ -554,6 +554,10 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - Java's buff carry-over compares the buff's whole `getAbnormalTime()` (seconds) with 2000, so only a buff of more than 2000 s is carried across; ported as written (Resonant Halo's originals are 20 s debuffs on enemies, so nothing here reaches it).
 - **Not ported:** the passive `pump` path — no passive skill on this dist carries the effect.
 
+**`MagicalDamageByAbnormal` and `TriggerSkill` — done 2026-12-06, from Essence (parts of e875ab689 and 10e9c9e1c, by hand).**
+- **`MagicalDamageByAbnormal`** (Curse of Divinity 1439, Chain Magic - Dark Explosion 5522): `MagicalDamage`'s `calcMagicDam` with no debuff or race terms, × `(buffCount · 0.3 + 1.3) / 4`. `getBuffCount` counts the `BUFF` buff type only: no trigger, dance, toggle, debuff or passive. It dodges like the other damage effects.
+- **`TriggerSkill`** (Arcana's Call 11387 → Lord of Arcana 11388): a player effector `triggerCast`s the skill on the effected. `targetType` and `adjustLevel` only gate it — the (adjusted) skill must exist and the target type must resolve — and Java then casts the plain `skillId`/`skillLevel` regardless; kept as written. `skill_variant` is Java's `getSkill` with its fall-back to the highest level.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.

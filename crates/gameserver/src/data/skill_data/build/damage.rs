@@ -81,6 +81,13 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         }
         // Soul-charge magic nuke (Fallen Arrow 1431, Abyssal Blaze 1433, …):
         // `power` is its only param.
+        // Java's constructor throws on an `amount` param ("should use power
+        // instead of amount"), dropping the effect.
+        "MagicalDamageByAbnormal" if value_at(params, "amount", level).is_none() => {
+            vec![skill::effects::SkillEffect::MagicalDamageByAbnormal {
+                power: param("power").unwrap_or(0.0),
+            }]
+        }
         "MagicalSoulDamage" => vec![skill::effects::SkillEffect::MagicalSoulDamage {
             power: param("power").unwrap_or(0.0),
         }],

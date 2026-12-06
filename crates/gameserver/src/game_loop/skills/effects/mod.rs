@@ -174,6 +174,7 @@ fn is_damage_effect(effect: &SkillEffect) -> bool {
             | SkillEffect::PhysicalDamage { .. }
             | SkillEffect::MagicalDamageRange { .. }
             | SkillEffect::MagicalSoulDamage { .. }
+            | SkillEffect::MagicalDamageByAbnormal { .. }
             | SkillEffect::PhysicalDamageHpLink { .. }
             | SkillEffect::PhysicalSoulDamage { .. }
             | SkillEffect::PhysicalDamageWeaponBonus { .. }
@@ -541,6 +542,12 @@ pub(crate) fn apply_skill_effects(
                 instant::magical_attack(world, &ctx, skill, *power, *debuff_modifier, races, *race_modifier)
             }
             SkillEffect::MagicalSoulDamage { power } => instant::magical_soul_attack(world, &ctx, skill, *power),
+            SkillEffect::MagicalDamageByAbnormal { power } => {
+                instant::magical_attack_by_abnormal(world, &ctx, skill, *power)
+            }
+            SkillEffect::TriggerSkill { .. } => {
+                triggers::trigger_skill(world, caster_oid, target_oid, skill, effect)
+            }
             SkillEffect::MagicalDamageRange { power, shield_def_percent } => {
                 instant::magical_attack_range(world, &ctx, skill, *power, *shield_def_percent)
             }
