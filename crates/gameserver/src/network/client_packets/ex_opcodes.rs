@@ -153,6 +153,10 @@ pub const EX_PLEDGE_SKILL_INFO: u16 = 0x147;
 pub const EX_PLEDGE_SKILL_ACTIVATE: u16 = 0x148;
 /// `RequestExPledgeItemList` — open the clan shop.
 pub const EX_PLEDGE_ITEM_LIST: u16 = 0x149;
+/// `RequestExPledgeAnnounce` — read the clan notice.
+pub const EX_PLEDGE_ANNOUNCE: u16 = 0x14B;
+/// `RequestExPledgeAnnounceSet` — write the clan notice.
+pub const EX_PLEDGE_ANNOUNCE_SET: u16 = 0x14C;
 /// `RequestExPledgeItemBuy` — buy from the clan shop.
 pub const EX_PLEDGE_ITEM_BUY: u16 = 0x14F;
 /// Item auction (G30.5): bid on / request info about an auctioneer's auction.

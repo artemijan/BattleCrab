@@ -930,6 +930,12 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_PLEDGE_ITEM_LIST => {
             crate::game_loop::clans::shop::handle_item_list(world, client_id)
         }
+        exop::EX_PLEDGE_ANNOUNCE => {
+            crate::game_loop::clans::announce::handle_announce(world, client_id)
+        }
+        exop::EX_PLEDGE_ANNOUNCE_SET => {
+            crate::game_loop::clans::announce::handle_announce_set(world, client_id, ex_body)
+        }
         exop::EX_PLEDGE_ITEM_BUY => {
             crate::game_loop::clans::shop::handle_item_buy(world, client_id, ex_body)
         }

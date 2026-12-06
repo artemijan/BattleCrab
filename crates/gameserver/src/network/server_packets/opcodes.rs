@@ -345,6 +345,8 @@ pub const EX_PLEDGE_MASTERY_INFO: i16 = 0x1E2;
 pub const EX_PLEDGE_SKILL_INFO: i16 = 0x1E6;
 /// `ExPledgeItemList` — the clan shop.
 pub const EX_PLEDGE_ITEM_LIST: i16 = 0x1E8;
+/// `ExPledgeAnnounce` — the clan notice.
+pub const EX_PLEDGE_ANNOUNCE: i16 = 0x1EA;
 /// `ExPledgeItemBuy` — a clan shop purchase's result.
 pub const EX_PLEDGE_ITEM_BUY: i16 = 0x1EF;
 pub const EX_ENSOUL_EXTRACTION_RESULT: i16 = 0x1B5;

@@ -738,6 +738,15 @@ Four tests used a retired quest as a probe and were re-pointed:
   - Clan shop. *(Done 2026-12-06.)*
   - Contribution. *(Done 2026-12-06.)*
   - The pledge V2 packets that go with these: 14 client and about 11 server.
+    *(Done 2026-12-06, except the two mission packets, ex 0x142/0x143, and
+    `ExPledgeMissionInfo`/`RewardCount`. They need Salvation's
+    `DailyMissionData`, which is not ported.)*
+
+**Clan announcement — done 2026-12-06.** `RequestExPledgeAnnounce` (ex 0x14B) answers `ExPledgeShowInfoUpdate` and then `ExPledgeAnnounce` (0x1EA). `RequestExPledgeAnnounceSet` (ex 0x14C) lets any member set the clan notice and its flag, with no privilege check, as in Java.
+- It is the same `clan_notices` row the community board edits.
+- `storeNotice` cuts a notice longer than 8192 characters to 8191.
+- Java stores twice; the port writes the final row once.
+- The commons reader gains `read_sized_string`.
 
 **Clan contribution — done 2026-12-06.**
 - **Scores:** each member has a weekly `CLAN_CONTRIBUTION`, capped at `ClanContributionRequired`, and a running total. Both are player variables.

@@ -1,4 +1,5 @@
 mod ally;
+mod announce;
 mod clan_warehouse;
 mod contribution;
 mod crests;

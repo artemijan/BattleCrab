@@ -165,6 +165,14 @@ pub fn ex_pledge_contribution_rank(
     w.into_bytes()
 }
 
+/// Port of `pledgeV2/ExPledgeAnnounce`: the clan notice and its on/off flag.
+pub fn ex_pledge_announce(notice: &str, enabled: bool) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PLEDGE_ANNOUNCE);
+    w.write_sized_string(notice);
+    w.write_u8(u8::from(enabled));
+    w.into_bytes()
+}
+
 /// Port of `pledgeV2/ExPledgeShowInfoUpdate` — the clan window's level
 /// panel: the clan id, then `ClanLevelData`'s next-level cost and the common
 /// and elite caps at the clan's level.

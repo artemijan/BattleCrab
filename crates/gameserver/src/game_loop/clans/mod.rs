@@ -39,6 +39,7 @@ use super::helpers::client_for_player;
 
 pub(crate) mod academy;
 pub(crate) mod alliance;
+pub(crate) mod announce;
 pub mod clan_skills;
 pub(crate) mod contribution;
 mod crests;
