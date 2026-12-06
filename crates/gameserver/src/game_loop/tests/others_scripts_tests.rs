@@ -333,7 +333,7 @@ fn castle_blacksmith_answers_only_the_castle_lord() {
     // A clanless passer-by is turned away.
     let html = talk_to_npc(&mut world, 1, &mut rx);
     assert!(
-        !html.is_empty() && !html.contains("Quest CastleBlacksmith"),
+        !html.is_empty() && !html.contains("Script CastleBlacksmith"),
         "the refusal page has no console buttons: {html}"
     );
 
@@ -341,7 +341,7 @@ fn castle_blacksmith_answers_only_the_castle_lord() {
     make_castle_lord(&mut world, 8810);
     let html = talk_to_npc(&mut world, 1, &mut rx);
     assert!(
-        html.contains("Quest CastleBlacksmith"),
+        html.contains("Script CastleBlacksmith"),
         "the lord sees the console: {html}"
     );
 }
@@ -520,7 +520,7 @@ fn mercenary_manager_needs_its_privilege() {
 
     let refused = talk_to_npc(&mut world, 1, &mut rx);
     assert!(
-        !refused.contains("Quest CastleMercenaryManager"),
+        !refused.contains("Script CastleMercenaryManager"),
         "no console without CS_MERCENARIES: {refused}"
     );
 
@@ -531,7 +531,7 @@ fn mercenary_manager_needs_its_privilege() {
         .clan_privs = CS_MERCENARIES;
     let allowed = talk_to_npc(&mut world, 1, &mut rx);
     assert!(
-        allowed.contains("Quest CastleMercenaryManager"),
+        allowed.contains("Script CastleMercenaryManager"),
         "the privilege opens the console: {allowed}"
     );
 }
@@ -946,18 +946,16 @@ fn the_dist_ships_day_night_templates_and_non_default_groups() {
         .iter()
         .filter(|t| t.ai.as_deref() == Some("DayNightSpawns"))
         .count();
-    assert_eq!(day_night, 50, "DayNightSpawns templates");
-    // Not 2 groups apiece: the Interlude map tiles ship their day and night
-    // halves in separate files (one group each), and Devil's Isle has a
-    // template with two `dayTime` groups. `manageSpawns` works per group, so
-    // both shapes are fine.
+    assert_eq!(day_night, 231, "DayNightSpawns templates");
+    // Not 2 groups apiece: most templates carry only a `nightTime` group.
+    // `manageSpawns` works per group, so every shape is fine.
     let phase_groups = spawns
         .spawns
         .iter()
         .flat_map(|t| &t.groups)
         .filter(|g| matches!(g.name.as_deref(), Some("dayTime") | Some("nightTime")))
         .count();
-    assert_eq!(phase_groups, 94, "dayTime + nightTime groups");
+    assert_eq!(phase_groups, 236, "dayTime + nightTime groups");
     let non_default = spawns
         .spawns
         .iter()
@@ -965,7 +963,7 @@ fn the_dist_ships_day_night_templates_and_non_default_groups() {
         .filter(|g| !g.spawn_by_default)
         .count();
     assert_eq!(
-        non_default, 95,
+        non_default, 34,
         "groups a script owns rather than the boot pass"
     );
     assert!(
@@ -1011,6 +1009,40 @@ fn only_the_in_phase_half_of_a_day_night_template_stands() {
     spawn_scripts::on_day_night_change(&mut world, true);
     assert_eq!(npc_count(&mut world, NIGHT_MOB), 1);
     assert_eq!(npc_count(&mut world, DAY_MOB), 0);
+}
+
+/// F20: Salvation's phase groups mostly spawn by default, so the boot pass
+/// has already placed them when the script activates. Java's activation then
+/// spawns the in-phase group a second time and leaves the other standing until
+/// the first transition; the port ends boot with exactly the in-phase half.
+#[test]
+fn boot_activation_keeps_one_in_phase_half_of_default_groups() {
+    const DAY_MOB: i32 = 24052;
+    const NIGHT_MOB: i32 = 24055;
+    let (mut world, _db, _l) = combat_test_world();
+    register_monster(&mut world, DAY_MOB);
+    register_monster(&mut world, NIGHT_MOB);
+    let mut template = day_night_test_template(DAY_MOB, NIGHT_MOB);
+    for g in &mut template.groups {
+        g.spawn_by_default = true;
+    }
+    world.data.spawn_data.spawns = vec![template];
+
+    crate::game_loop::npc::spawn_all(&mut world);
+    assert_eq!(
+        npc_count(&mut world, DAY_MOB) + npc_count(&mut world, NIGHT_MOB),
+        2
+    );
+    spawn_scripts::activate_at_boot(&mut world);
+
+    let night = crate::game_loop::upkeep::game_time::is_night_at(commons::util::now_millis());
+    let (stays, goes) = if night {
+        (NIGHT_MOB, DAY_MOB)
+    } else {
+        (DAY_MOB, NIGHT_MOB)
+    };
+    assert_eq!(npc_count(&mut world, stays), 1, "the in-phase half, once");
+    assert_eq!(npc_count(&mut world, goes), 0, "the other half is gone");
 }
 
 /// **A phase change under a live player has to be visible.** Placing an NPC
@@ -1387,26 +1419,6 @@ fn choose_body(list_id: i32, entry_id: i32, amount: i64, enchant: i16) -> Vec<u8
     w.into_bytes()
 }
 
-/// A world with the real catalogue and the Blacksmith of Mammon in front of
-/// player 8801.
-fn mammon_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = test_world();
-    load_real_multisell_data(&mut world, DIST);
-    add_test_npc(
-        &mut world,
-        NPC_OID,
-        BLACKSMITH_OF_MAMMON,
-        "Merchant",
-        70,
-        100,
-        0,
-        0,
-    );
-    world.id_pool = 0x7000_0000..0x7000_1000;
-    let rx = ingame_player(&mut world, 1, 8801, 60, 0, 0);
-    (world, rx)
-}
-
 fn rows_of(world: &World, player: i32) -> Vec<model::components::commerce::PreparedRow> {
     world
         .objects
@@ -1415,15 +1427,31 @@ fn rows_of(world: &World, player: i32) -> Vec<model::components::commerce::Prepa
         .unwrap_or_default()
 }
 
+/// Pinter (Blacksmith) and his unsealing exchange list.
+const EXCHANGE_NPC: i32 = 30298;
+const EXCHANGE_LIST: i32 = 311262506;
+/// Sealed Dark Crystal Breastplate: 1 + 347,250 adena → Dark Crystal Breastplate.
+const SEALED_BREASTPLATE: i32 = 5287;
+
+fn exchange_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = test_world();
+    load_real_multisell_data(&mut world, DIST);
+    add_test_npc(&mut world, NPC_OID, EXCHANGE_NPC, "Merchant", 70, 100, 0, 0);
+    world.id_pool = 0x7000_0000..0x7000_1000;
+    let rx = ingame_player(&mut world, 1, 8801, 60, 0, 0);
+    (world, rx)
+}
+
 /// **An `exc_multisell` window shows only what the player is carrying.** The
-/// Blacksmith's SA-removal list has hundreds of entries; a player holding one
-/// SA weapon (Stormbringer — Critical Anger, 4681) sees exactly the row for it,
-/// carrying that instance's enchant level. The plain `multisell` verb still
-/// opens the whole list.
+/// blacksmith's unsealing list has 153 entries; a player holding one sealed
+/// Dark Crystal Breastplate (5287) sees exactly the row for it, carrying that
+/// instance's enchant level. The plain `multisell` verb still opens the whole
+/// list.
 #[test]
 fn an_exchange_window_lists_only_the_players_own_items() {
-    let (mut world, mut rx) = mammon_world();
-    let oids = inventory::add_inventory_item(&mut world, 8801, 4681, 1).expect("SA weapon");
+    let (mut world, mut rx) = exchange_world();
+    let oids = inventory::add_inventory_item(&mut world, 8801, SEALED_BREASTPLATE, 1)
+        .expect("sealed armour");
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&8801) {
         inv.set_item_enchant(oids[0], 5);
     }
@@ -1432,7 +1460,7 @@ fn an_exchange_window_lists_only_the_players_own_items() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {BLACKSMITH_LIST}")),
+        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {EXCHANGE_LIST}")),
     );
 
     let rows = rows_of(&world, 8801);
@@ -1444,7 +1472,7 @@ fn an_exchange_window_lists_only_the_players_own_items() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_multisell {BLACKSMITH_LIST}")),
+        &bypass_body(&format!("npc_{NPC_OID}_multisell {EXCHANGE_LIST}")),
     );
     assert!(
         rows_of(&world, 8801).len() > 100,
@@ -1453,12 +1481,13 @@ fn an_exchange_window_lists_only_the_players_own_items() {
 }
 
 /// **An equipped item is not offered for exchange** (Java skips
-/// `item.isEquipped()`), so a player wearing their only SA weapon sees an empty
-/// window.
+/// `item.isEquipped()`), so a player wearing their only sealed armour sees an
+/// empty window.
 #[test]
 fn an_equipped_item_is_not_offered() {
-    let (mut world, mut rx) = mammon_world();
-    let oids = inventory::add_inventory_item(&mut world, 8801, 4681, 1).expect("SA weapon");
+    let (mut world, mut rx) = exchange_world();
+    let oids = inventory::add_inventory_item(&mut world, 8801, SEALED_BREASTPLATE, 1)
+        .expect("sealed armour");
     {
         let World { objects, data, .. } = &mut world;
         let inv = objects.get_component_mut::<Inventory>(&8801).unwrap();
@@ -1473,33 +1502,36 @@ fn an_equipped_item_is_not_offered() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {BLACKSMITH_LIST}")),
+        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {EXCHANGE_LIST}")),
     );
 
     assert!(
         rows_of(&world, 8801).is_empty(),
-        "an equipped weapon is not exchangeable"
+        "an equipped item is not exchangeable"
     );
 }
 
 /// **The exchange consumes the exact instance the row was paired with.** With
-/// two Stormbringers of different enchant in the bag, taking the row for the +0
-/// one leaves the +5 alone — the case that fails if the ingredient is taken by
-/// item id.
+/// two sealed breastplates of different enchant in the bag, taking the row for
+/// the +0 one leaves the +5 alone — the case that fails if the ingredient is
+/// taken by item id.
 #[test]
 fn the_exchange_consumes_the_paired_instance() {
-    let (mut world, mut rx) = mammon_world();
-    let plain = inventory::add_inventory_item(&mut world, 8801, 4681, 1).expect("first")[0];
-    let enchanted = inventory::add_inventory_item(&mut world, 8801, 4681, 1).expect("second")[0];
+    let (mut world, mut rx) = exchange_world();
+    let plain =
+        inventory::add_inventory_item(&mut world, 8801, SEALED_BREASTPLATE, 1).expect("first")[0];
+    let enchanted =
+        inventory::add_inventory_item(&mut world, 8801, SEALED_BREASTPLATE, 1).expect("second")[0];
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&8801) {
         inv.set_item_enchant(enchanted, 5);
     }
+    inventory::add_inventory_item(&mut world, 8801, 57, 347_250);
     drain(&mut rx);
 
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {BLACKSMITH_LIST}")),
+        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {EXCHANGE_LIST}")),
     );
     let rows = rows_of(&world, 8801);
     assert_eq!(rows.len(), 2, "one row per instance");
@@ -1508,7 +1540,7 @@ fn the_exchange_consumes_the_paired_instance() {
     handle_multi_sell_choose(
         &mut world,
         1,
-        &choose_body(BLACKSMITH_LIST, plain_row as i32 + 1, 1, 0),
+        &choose_body(EXCHANGE_LIST, plain_row as i32 + 1, 1, 0),
     );
 
     let inv = world.objects.get_component::<Inventory>(&8801).unwrap();
@@ -1520,7 +1552,11 @@ fn the_exchange_consumes_the_paired_instance() {
         inv.item_by_object_id(enchanted).is_some(),
         "the other one is untouched"
     );
-    assert_eq!(inv.count_of(72), 1, "and the plain Stormbringer arrived");
+    assert_eq!(
+        inv.count_of(365),
+        1,
+        "and the Dark Crystal Breastplate arrived"
+    );
 }
 
 /// **A forged choose on an item-paired row is refused.** Java compares the
@@ -1528,17 +1564,18 @@ fn the_exchange_consumes_the_paired_instance() {
 /// above 1 is refused the same way. Neither takes anything.
 #[test]
 fn a_mismatched_echo_is_refused() {
-    let (mut world, mut rx) = mammon_world();
-    let oid = inventory::add_inventory_item(&mut world, 8801, 4681, 1).expect("SA weapon")[0];
+    let (mut world, mut rx) = exchange_world();
+    let oid = inventory::add_inventory_item(&mut world, 8801, SEALED_BREASTPLATE, 1)
+        .expect("sealed armour")[0];
     drain(&mut rx);
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {BLACKSMITH_LIST}")),
+        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {EXCHANGE_LIST}")),
     );
 
     // The row's item is +0; claim +9.
-    handle_multi_sell_choose(&mut world, 1, &choose_body(BLACKSMITH_LIST, 1, 1, 9));
+    handle_multi_sell_choose(&mut world, 1, &choose_body(EXCHANGE_LIST, 1, 1, 9));
     assert!(
         world
             .objects
