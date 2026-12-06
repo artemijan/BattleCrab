@@ -210,15 +210,6 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                         &object_id,
                     );
             }
-            ScheduledTask::TamedBeastBuffCheck { beast_oid } => {
-                tamed_beast::handle_buff_check(world, beast_oid);
-            }
-            ScheduledTask::MadCowPolymorph {
-                cow_oid,
-                feeder_oid,
-            } => {
-                tamed_beast::handle_mad_cow_polymorph(world, cow_oid, feeder_oid);
-            }
             ScheduledTask::SprigantTrap { npc_oid } => {
                 crate::scripts::primeval_isle::handle_sprigant_trap(world, npc_oid);
             }

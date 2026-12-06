@@ -317,6 +317,7 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
                 witness,
                 npc_id,
                 cast.skill_id,
+                &affected_for_hate,
             );
         }
         // Java's "On Skill See logic", in the same loop: a *beneficial* skill

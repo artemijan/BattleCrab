@@ -156,17 +156,14 @@ pub struct PlayerSummons(pub Vec<crate::db::SummonRow>);
 #[derive(Component, Debug, Clone, Default)]
 pub struct SummonedNpcs(pub Vec<i32>);
 
-/// A Beast Farm tamed beast (Java `TamedBeast`): the top of the feeding
-/// chain — follows its tamer and lives on a spice clock.
+/// A Beast Farm tamed beast (Java `TamedBeast`, Freya form): follows its
+/// tamer and eats from the tamer's bag.
 #[derive(Component, Debug, Clone, Copy)]
 pub struct TamedBeastOf {
     /// The tamer's object id.
     pub owner: i32,
-    /// The spice *skill* (2188 golden / 2189 crystal) this beast eats.
-    pub food_skill: i32,
-    /// Java `_remainingTime` in ticks: starts at 20 min, -60 s per duration
-    /// check, +20 s per feeding, capped at 20 min. ≤ 0 → despawn.
-    pub remaining_ticks: i32,
+    /// The spice item it eats every minute (15474 golden / 15475 crystal).
+    pub food_item: i32,
 }
 
 /// Marks an NPC as part of the active Sailren wave encounter (its

@@ -178,8 +178,10 @@ pub trait QuestScript: Send + Sync {
         let _ = (ctx, skill_id);
     }
 
-    fn on_skill_see(&self, ctx: &mut QuestCtx, skill_id: i32) {
-        let _ = (ctx, skill_id);
+    /// `onSkillSee(npc, caster, skill, targets, isSummon)`: a player within
+    /// 1000 of this NPC finished casting `skill_id` at `targets`.
+    fn on_skill_see(&self, ctx: &mut QuestCtx, skill_id: i32, targets: &[i32]) {
+        let _ = (ctx, skill_id, targets);
     }
 
     /// `onCreatureSee` — `creature` (a player or another NPC) entered this

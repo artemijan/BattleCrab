@@ -755,6 +755,8 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F10 The reward claim counter never resets, though the refusal says "for this cycle". Reset it weekly.
 - [x] F11 The contribution rank writes no scores for a cycle other than 0 or 1, which corrupts the packet. Treat any cycle but 1 as the previous one.
 - [x] F12 Any clan member can rewrite the clan notice through `RequestExPledgeAnnounceSet`. Gate it on the leader, as the community board's notice edit is.
+- [x] F23 `BeastFarm.onSkillSee` writes the caster into `_feedInfo` before it checks that a grown animal is fed by the player who raised it, so the check always passes and anyone can finish raising someone else's animal. In the port, a raised animal keeps its feeder.
+- [x] F22 A Freya tamed beast keeps following an owner who logged out, and its food check keeps eating from the offline owner's bag. In the port, the beast leaves with its owner.
 - [x] F21 `DisableTutorial` does nothing on Salvation. `Tutorial.onPlayerCreate` only skips writing `TUTORIAL = 0`, and `onPlayerLogin` reads an unset variable as 0, so the window still opens. The port skips the login hook when the setting is on.
 - [x] F20 At boot `SpawnTemplate.spawnAll` places every default group and `DayNightSpawns.onSpawnActivate` then runs `manageSpawns`, whose `spawnAll` makes `count` new spawns again. Salvation's day/night groups mostly spawn by default (205 of 236), so the current phase stands twice and the other phase stands until the first day/night change. At boot the port despawns the out-of-phase groups and spawns only the in-phase groups not already standing.
 - [x] F19 `AdminBuffs.showBuffs` keeps a skill's first entry's *remaining* time, but a repeat of the same skill stores `max(getAbnormalTime(), stored)`, mixing total duration into a remaining-time column. The port keeps the longest remaining time.
@@ -1006,7 +1008,7 @@ restore Salvation's data where the dist was edited:
 - **Script inventory:** every script's Java path was checked against Salvation's tree.
   - Removed (Interlude only): Toma's wandering spawn (Salvation spawns him statically), Pytan, Cave Maiden, and Dr. Chaos with the Gigantic Chaos Golem (his NPC stands with the default page).
   - Mammons: Salvation's single `ai/others/Mammons` script replaces Interlude's three. The Blacksmith (31126), Merchant (33739) and Priest (33511) move together every hour to Aden, Giran or Rune. The Blacksmith says a random line, and `AnnounceMammonSpawn` names his town.
-  - Still to do: FeedableBeasts (replaced by Salvation's `ai/areas/BeastFarm`).
+  - FeedableBeasts is replaced by Salvation's `ai/areas/BeastFarm`: the four alpine species, spice skills 9049–9054, and Freya tamed beasts that take the owner's name as title and eat one spice a minute from the owner's bag. The non-Freya tamed-beast code (template buffs, 20-minute clock, mad cows) is gone, since nothing on Salvation spawns it. `onSkillSee` now receives the skill's targets. Found F22 and F23.
   - **Gaps:** Salvation's `ai/areas/DragonValley` scripts (LairOfAntharas and the others) are not ported.
 - **Gap:** Salvation's custom SchemeBuffer NPC (Thiago, 50008, `type="SchemeBuffer"`, no spawn) has no port. Its `buffer_schemes` boot load and the store/delete DB commands stay for it.
 

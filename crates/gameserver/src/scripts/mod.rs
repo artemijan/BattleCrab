@@ -24,6 +24,7 @@ pub mod antharas_heart;
 pub mod awakening_master;
 pub mod baby_pets;
 pub mod baium;
+mod beast_farm;
 pub mod castle_chamberlain;
 mod castle_services;
 mod chamber_of_prophecies;
@@ -34,7 +35,6 @@ pub mod clan_master;
 mod den_of_evil;
 mod elroki_teleporters;
 mod evil_incubator;
-pub mod feedable_beasts;
 mod forge_of_the_gods;
 mod fortress_of_the_dead;
 pub mod four_sepulchers;
@@ -199,7 +199,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(forge_of_the_gods::ForgeOfTheGods),
         // ai/areas — slice 6: the Beast Farm feeding chain (BeastFarm.java's
         // Gracia revamp NPCs never spawn on this dist — dead content).
-        Arc::new(feedable_beasts::FeedableBeasts),
+        Arc::new(beast_farm::BeastFarm),
         // ai/areas — slice 7: Primeval Isle (MonasteryOfSilence.java is dead
         // content on this dist — none of its Gracia-era NPCs spawn).
         Arc::new(primeval_isle::PrimevalIsle),

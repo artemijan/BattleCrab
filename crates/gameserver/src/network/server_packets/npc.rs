@@ -290,6 +290,9 @@ pub fn npc_info(
     if npc.enchant_effect > 0 {
         b.add(T::Enchant);
     }
+    if npc.show_summon_animation {
+        b.add(T::Summoned);
+    }
     // Java `if (npc.getTeam() != Team.NONE)` / `if (npc.getDisplayEffect() > 0)`
     // — the aura and the model's visual state. Both are *stored* on the NPC, so
     // an observer who arrives later still sees them; broadcasting only the
@@ -329,7 +332,8 @@ pub fn npc_info(
     let mut w = PacketWriter::with_capacity(256);
     w.write_u8(opcodes::NPC_INFO);
     w.write_i32(npc.object_id);
-    w.write_u8(0); // 0=teleported 1=default 2=summoned
+    // 0=teleported 1=default 2=summoned
+    w.write_u8(if npc.show_summon_animation { 2 } else { 0 });
     w.write_i16(37); // mask_bits_37
     w.write_bytes(&b.mask_bytes);
 
@@ -391,6 +395,9 @@ pub fn npc_info(
     }
     if b.contains(T::MaxMp) {
         w.write_i32(vitals.max_mp);
+    }
+    if b.contains(T::Summoned) {
+        w.write_u8(0); // Java writes 0 here ("2 - do some animation on spawn")
     }
     if b.contains(T::Name) {
         w.write_string(&t.name);

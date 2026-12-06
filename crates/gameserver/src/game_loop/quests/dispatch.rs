@@ -490,6 +490,7 @@ pub(crate) fn notify_skill_see(
     npc_oid: i32,
     npc_id: i32,
     skill_id: i32,
+    targets: &[i32],
 ) {
     let registry = world.quests.clone();
     let scripts = registry.skill_see_quests(npc_id);
@@ -501,7 +502,7 @@ pub(crate) fn notify_skill_see(
     };
     for script in scripts {
         let mut ctx = QuestCtx::new(world, client_id, caster_oid, npc_oid, script.clone());
-        script.on_skill_see(&mut ctx, skill_id);
+        script.on_skill_see(&mut ctx, skill_id, targets);
     }
 }
 

@@ -583,129 +583,174 @@ fn an_expiring_lavasaurus_dies_rather_than_vanishing() {
 }
 
 // ---------------------------------------------------------------------------
-// Slice 6 — the Beast Farm feeding chain
+// Slice 6 — the Beast Farm (`ai/areas/BeastFarm/BeastFarm`)
 // ---------------------------------------------------------------------------
 
-/// Golden spice on a hatchling: it grows into the next stage (level 0 grows
-/// on every meal), and the wrong spice does nothing.
-#[test]
-fn spice_grows_the_beast_and_wrong_spice_does_not() {
+const BABY_KOOKABURRA: i32 = 18873;
+const KOOKABURRA_GOLD_1: i32 = 18874;
+const KOOKABURRA_GOLD_2: i32 = 18876;
+const KOOKABURRA_TOP: i32 = 18878;
+const TAMED_KOOKABURRA: i32 = 18869;
+const SKILL_GOLDEN_SPICE: i32 = 9049;
+const SKILL_CRYSTAL_SPICE: i32 = 9050;
+const GOLDEN_SPICE: i32 = 15474;
+
+/// A world with the kookaburra line registered and `npc_id` beside player
+/// 5001.
+fn beast_farm_world(npc_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, _db, _l) = combat_test_world();
-    const HATCHLING: i32 = 21451; // level 0
-    const GOLD_STAGE_1: i32 = 21452; // eats golden only
-    for id in [HATCHLING, GOLD_STAGE_1, 21453, 21454, 21455, 21460, 21462] {
+    for id in [
+        BABY_KOOKABURRA,
+        KOOKABURRA_GOLD_1,
+        18875,
+        KOOKABURRA_GOLD_2,
+        KOOKABURRA_TOP,
+        TAMED_KOOKABURRA,
+    ] {
         world
             .data
             .npc_data
             .insert_for_test(crate::data::npc_data::default_template(id));
     }
-    add_test_npc(
+    add_test_npc(&mut world, NPC_OID + 900, npc_id, "Monster", 40, 100, 0, 0);
+    let rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
+    (world, rx)
+}
+
+fn feed(world: &mut World, player: i32, beast: i32, skill: i32) {
+    let npc_id = crate::game_loop::npc::npc_id_of(world, beast).unwrap();
+    quests::notify_skill_see(world, player, beast, npc_id, skill, &[beast]);
+}
+
+/// Golden spice on a baby grows it (the first stage always grows), and the
+/// grown animal turns on its feeder. Crystal spice on the golden line is
+/// eaten without effect, and a cast that did not target the animal is
+/// ignored.
+#[test]
+fn spice_grows_the_baby_and_the_wrong_spice_does_not() {
+    let (mut world, _rx) = beast_farm_world(BABY_KOOKABURRA);
+
+    quests::notify_skill_see(
         &mut world,
+        5001,
         NPC_OID + 900,
-        HATCHLING,
-        "Monster",
-        40,
-        100,
-        0,
-        0,
+        BABY_KOOKABURRA,
+        SKILL_GOLDEN_SPICE,
+        &[5001],
     );
-    let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
+    assert_eq!(npc_count(&mut world, BABY_KOOKABURRA), 1, "not a target");
 
-    // talk roll (miss), growth roll (hit), stage pick (index 0 = 21452).
-    for r in [1, 0, 0] {
-        world.force_roll(r);
-    }
-    quests::notify_skill_see(&mut world, 5001, NPC_OID + 900, HATCHLING, 2188);
-    assert_eq!(npc_count(&mut world, HATCHLING), 0, "hatchling grew up");
-    assert_eq!(npc_count(&mut world, GOLD_STAGE_1), 1, "into stage one");
-
-    // Stage one eats ONLY golden spice — crystal is consumed with no effect.
-    let grown = find_npc_object_id(&mut world, GOLD_STAGE_1).unwrap_or(0);
-    quests::notify_skill_see(&mut world, 5001, grown, GOLD_STAGE_1, 2189);
+    world.force_roll(0); // 0 < 100
+    feed(&mut world, 5001, NPC_OID + 900, SKILL_GOLDEN_SPICE);
     assert_eq!(
-        npc_count(&mut world, GOLD_STAGE_1),
+        npc_count(&mut world, BABY_KOOKABURRA),
+        0,
+        "the baby grew up"
+    );
+    let grown = find_npc_object_id(&mut world, KOOKABURRA_GOLD_1).expect("stage one");
+    assert_eq!(
+        world
+            .objects
+            .get_component::<model::npc::Npc>(&grown)
+            .and_then(|n| n.vars.get("feeder").copied()),
+        Some(5001),
+        "raised by 5001"
+    );
+    assert_eq!(
+        crate::game_loop::combat::target::current(&world, 5001),
+        Some(grown),
+        "the feeder targets it"
+    );
+
+    feed(&mut world, 5001, grown, SKILL_CRYSTAL_SPICE);
+    assert_eq!(
+        npc_count(&mut world, KOOKABURRA_GOLD_1),
         1,
         "crystal does nothing"
     );
 }
 
-/// The top of the chain: a level-2 beast fed by a fighter tames into that
-/// species' fighter beast, which follows its owner on a spice clock.
+/// F23: another player's spice on someone's raised animal is eaten without
+/// effect, even on a roll that would grow it.
 #[test]
-fn top_stage_feeding_tames_a_beast_that_starves_without_spice() {
-    let (mut world, _db, _l) = combat_test_world();
-    const TOP: i32 = 21460; // kookaburra level 2, golden
-    const TAMED_FIGHTER: i32 = 16017;
-    for id in [TOP, TAMED_FIGHTER] {
-        world
-            .data
-            .npc_data
-            .insert_for_test(crate::data::npc_data::default_template(id));
-    }
-    add_test_npc(&mut world, NPC_OID + 900, TOP, "Monster", 40, 100, 0, 0);
-    let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
-
-    // talk (miss), growth 0<25 (hit), tame coin 0 (tamed), rare chat (miss).
-    for r in [1, 0, 0, 1] {
-        world.force_roll(r);
-    }
-    quests::notify_skill_see(&mut world, 5001, NPC_OID + 900, TOP, 2188);
-    assert_eq!(npc_count(&mut world, TOP), 0, "the wild one is gone");
-    let beast = {
-        let mut found = None;
-        world
-            .objects
-            .for_each_mut::<(&model::npc::Npc, &model::components::summons::TamedBeastOf)>(
-                |(n, t)| {
-                    if n.npc_id == TAMED_FIGHTER {
-                        found = Some((n.object_id, t.owner, t.food_skill));
-                    }
-                },
-            );
-        found
-    };
-    let (beast_oid, owner, food) = beast.expect("a tamed beast spawned");
-    assert_eq!(
-        (owner, food),
-        (5001, 2188),
-        "owned by the feeder, eats golden"
-    );
-
-    // Feeding the tamed beast extends its stay (capped at 20 min).
+fn a_raised_animal_grows_only_for_its_feeder() {
+    let (mut world, _rx) = beast_farm_world(KOOKABURRA_GOLD_1);
+    let _rx2 = ingame_player(&mut world, 2, 5002, 60, 10, 0);
     world
         .objects
-        .get_component_mut::<model::components::summons::TamedBeastOf>(&beast_oid)
+        .get_component_mut::<model::npc::Npc>(&(NPC_OID + 900))
         .unwrap()
-        .remaining_ticks = 5000;
-    world.force_roll(7); // bark pick (2031, no $s1)
-    quests::notify_skill_see(&mut world, 5001, beast_oid, TAMED_FIGHTER, 2188);
+        .vars
+        .insert("feeder".into(), 5001);
+
+    world.force_roll(0); // 0 < 40
+    feed(&mut world, 5002, NPC_OID + 900, SKILL_GOLDEN_SPICE);
+    assert_eq!(npc_count(&mut world, KOOKABURRA_GOLD_1), 1, "not for 5002");
+
+    world.clear_forced_rolls();
+    world.force_roll(0);
+    feed(&mut world, 5001, NPC_OID + 900, SKILL_GOLDEN_SPICE);
+    assert_eq!(npc_count(&mut world, KOOKABURRA_GOLD_2), 1, "but for 5001");
+}
+
+/// The second stage tames on a 20% roll: the tamed kookaburra carries its
+/// owner's name, follows them, and eats one golden spice a minute from their
+/// bag, leaving when there is none.
+#[test]
+fn the_second_stage_tames_a_beast_that_eats_from_the_owners_bag() {
+    let (mut world, _rx) = beast_farm_world(KOOKABURRA_GOLD_2);
+    world.force_rolls([0, 0]); // tame roll 0 < 20, then the name pick
+    feed(&mut world, 5001, NPC_OID + 900, SKILL_GOLDEN_SPICE);
     assert_eq!(
+        npc_count(&mut world, KOOKABURRA_GOLD_2),
+        0,
+        "the wild one is gone"
+    );
+    let beast = find_npc_object_id(&mut world, TAMED_KOOKABURRA).expect("tamed");
+    let t = *world
+        .objects
+        .get_component::<model::components::summons::TamedBeastOf>(&beast)
+        .unwrap();
+    assert_eq!((t.owner, t.food_item), (5001, GOLDEN_SPICE));
+    let npc = world
+        .objects
+        .get_component::<model::npc::Npc>(&beast)
+        .unwrap();
+    assert!(npc.show_summon_animation);
+    assert_eq!(
+        npc.title_override.as_deref(),
         world
             .objects
-            .get_component::<model::components::summons::TamedBeastOf>(&beast_oid)
-            .unwrap()
-            .remaining_ticks,
-        5200,
-        "a meal buys 20 more seconds"
+            .get_component::<Player>(&5001)
+            .map(|p| p.name.as_str())
     );
 
-    // With spice in the bag the duration check consumes one and feeds.
-    give_test_item(&mut world, 5001, 6643, 1);
-    crate::game_loop::servitor::tamed_beast::handle_duration(&mut world, beast_oid);
-    assert_eq!(item_count(&world, 5001, 6643), 0, "one spice consumed");
+    give_test_item(&mut world, 5001, GOLDEN_SPICE, 1);
+    crate::game_loop::servitor::tamed_beast::handle_duration(&mut world, beast);
+    assert_eq!(item_count(&world, 5001, GOLDEN_SPICE), 0, "one spice eaten");
+    assert_eq!(npc_count(&mut world, TAMED_KOOKABURRA), 1, "and it stays");
+
+    crate::game_loop::servitor::tamed_beast::handle_duration(&mut world, beast);
     assert_eq!(
-        world
-            .objects
-            .get_component::<model::components::summons::TamedBeastOf>(&beast_oid)
-            .unwrap()
-            .remaining_ticks,
-        5000 - 600 + 200 + 200,
-        "minute down, meal back"
+        npc_count(&mut world, TAMED_KOOKABURRA),
+        0,
+        "no spice, it leaves"
     );
+}
 
-    // Pouch empty and past the newcomer grace: the beast leaves.
-    crate::game_loop::servitor::tamed_beast::handle_duration(&mut world, beast_oid);
-    assert_eq!(npc_count(&mut world, TAMED_FIGHTER), 0, "starved out");
+/// A fully grown animal spits the spice out at the feeder's feet.
+#[test]
+fn a_grown_animal_spits_the_spice_out() {
+    let (mut world, mut rx) = beast_farm_world(KOOKABURRA_TOP);
+    drain(&mut rx);
+    feed(&mut world, 5001, NPC_OID + 900, SKILL_GOLDEN_SPICE);
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| contains_utf16(p, "The beast spit out the feed instead of eating it.")),
+        "the message"
+    );
+    assert_eq!(npc_count(&mut world, KOOKABURRA_TOP), 1);
 }
 
 // ---------------------------------------------------------------------------
@@ -1135,74 +1180,6 @@ fn the_sepulcher_entry_stamps_round_trip_through_global_variables() {
     );
 }
 
-/// The 5 s `CheckOwnerBuffs` beat: a tamer missing more than a third of the
-/// beast's `<skillList>` buffs gets one cast on them; a sufficiently buffed
-/// tamer is left alone. (Java's threshold is `(numBuffs * 2) / 3 >
-/// totalBuffsOnOwner` — with two buffs that means "cast only when the owner
-/// has neither".)
-#[test]
-fn tamed_beast_buffs_its_underbuffed_owner() {
-    use crate::model::components::combat::Casting;
-    use crate::model::components::skills::Buffs;
-    use crate::model::skill::BuffSlot;
-    use crate::model::skill::active_buff::ActiveBuff;
-
-    let (mut world, _db, _l) = combat_test_world();
-    const TAMED: i32 = 16013;
-    const HASTE: i32 = 5186;
-    const REGEN: i32 = 5188;
-
-    let mut t = crate::data::npc_data::default_template(TAMED);
-    t.type_name = "TamedBeast".into();
-    t.skill_list = vec![(HASTE, 2), (REGEN, 3)];
-    world.data.npc_data.insert_for_test(t);
-    for (id, lvl) in [(HASTE, 2), (REGEN, 3)] {
-        let mut s = passive_clan_test_skill(id);
-        s.level = lvl;
-        s.operate_type = OperateType::Active;
-        s.is_continuous = true;
-        world.data.skill_data.insert_for_test(s);
-    }
-    let _rx = ingame_player(&mut world, 1, 5001, 0, 0, 0);
-    let beast_oid = crate::game_loop::servitor::tamed_beast::spawn_tamed_beast(
-        &mut world, TAMED, 5001, 2188, 30, 0, 0,
-    )
-    .expect("beast spawned");
-
-    // Unbuffed owner: 0 of 2 template buffs → the beast starts a cast.
-    world.force_roll(0); // the random pick
-    crate::game_loop::servitor::tamed_beast::handle_buff_check(&mut world, beast_oid);
-    assert!(
-        world.objects.has_component::<Casting>(&beast_oid),
-        "an under-buffed tamer gets a buff cast"
-    );
-
-    // Owner carrying one of the two: 1 ≥ (2*2)/3 → left alone.
-    world.objects.remove_component::<Casting>(&beast_oid);
-    world.objects.add_components(
-        &5001,
-        Buffs(vec![ActiveBuff {
-            skill_id: HASTE,
-            skill_level: 2,
-            slot: BuffSlot::Uncapped,
-            ..test_buff()
-        }]),
-    );
-    world.force_roll(0);
-    crate::game_loop::servitor::tamed_beast::handle_buff_check(&mut world, beast_oid);
-    assert!(
-        !world.objects.has_component::<Casting>(&beast_oid),
-        "a sufficiently buffed tamer is left alone"
-    );
-}
-
-// ---------------------------------------------------------------------------
-// Creature-see (G22) — Java `CreatureSeeTaskManager` + `addCreatureSeeId`
-// ---------------------------------------------------------------------------
-
-/// A player walking into an Ornithomimus's sight spooks it exactly once: the
-/// herd-flee arm clears aggro, marks the script value and sends it running —
-/// and the seen-set keeps the second sweep from firing again.
 #[test]
 fn creature_see_spooks_the_ornithomimus_once() {
     let (mut world, _db, _l) = combat_test_world();

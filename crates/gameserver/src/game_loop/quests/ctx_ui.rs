@@ -213,6 +213,19 @@ impl<'w> QuestCtx<'w> {
         ));
     }
 
+    /// `player.setTarget(object)`: the acting player now targets `object`.
+    pub fn set_player_target(&mut self, object: i32) {
+        if self.simulated {
+            return;
+        }
+        crate::game_loop::combat::target::set_target(
+            self.world,
+            self.client_id,
+            self.player,
+            Some(object),
+        );
+    }
+
     /// The template id of whatever the player currently targets, 0 when
     /// nothing / not an NPC (Java `player.getTarget().getId()`).
     pub fn player_target_npc_id(&self) -> i32 {
