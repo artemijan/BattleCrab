@@ -4,7 +4,9 @@
 use super::kinds::{
     ActionType, ArmorType, CrystalType, EtcItemType, ItemHandler, ItemKind, WeaponType,
 };
-use super::template::{CapsuledItem, ItemStats, ItemTemplate, TradeFlags};
+use super::template::{
+    CapsuledItem, ItemSkill, ItemSkillType, ItemStats, ItemTemplate, TradeFlags,
+};
 use super::{
     ADENA_ID, ANCIENT_ADENA_ID, SLOT_L_BRACELET, SLOT_L_EAR, SLOT_L_FINGER, SLOT_NECK,
     SLOT_R_BRACELET, TYPE1_ITEM_QUESTITEM_ADENA, TYPE1_SHIELD_ARMOR,
@@ -52,7 +54,7 @@ pub(super) fn parse_file(
     let mut in_capsules = false;
     let mut cur_capsules: Vec<CapsuledItem> = Vec::new();
     let mut in_skills = false;
-    let mut cur_item_skills: Vec<(i32, i32)> = Vec::new();
+    let mut cur_item_skills: Vec<ItemSkill> = Vec::new();
     let mut in_stats = false;
     let mut cur_stat_type: Option<String> = None;
     let mut cur_stats = ItemStats::default();
@@ -140,7 +142,13 @@ pub(super) fn parse_file(
             }
             Event::Empty(e) if in_skills && e.name().as_ref() == "skill" => {
                 if let (Some(id), Some(level)) = (attr_i32(&e, "id"), attr_i32(&e, "level")) {
-                    cur_item_skills.push((id, level));
+                    cur_item_skills.push(ItemSkill {
+                        skill_id: id,
+                        level,
+                        kind: ItemSkillType::from_name(attr_str(&e, "type").as_deref()),
+                        chance: attr_i32(&e, "type_chance").unwrap_or(100),
+                        value: attr_i32(&e, "type_value").unwrap_or(0),
+                    });
                 }
             }
             // `<conditions msgId="113" addName="1"><and><player …/></and>
@@ -239,7 +247,7 @@ fn make_template(
     kind: ItemKind,
     attrs: &HashMap<String, String>,
     capsuled_items: Vec<CapsuledItem>,
-    item_skills: Vec<(i32, i32)>,
+    skills: Vec<ItemSkill>,
     pre_conditions: Vec<ItemCondition>,
 ) -> ItemTemplate {
     let weight = attrs
@@ -390,7 +398,20 @@ fn make_template(
             .get("extractableCountMax")
             .and_then(|v| v.parse().ok())
             .unwrap_or(0),
-        item_skills,
+        item_skills: skills
+            .iter()
+            .filter(|s| s.kind == ItemSkillType::Normal)
+            .map(|s| (s.skill_id, s.level))
+            .collect(),
+        typed_skills: skills
+            .into_iter()
+            .filter(|s| s.kind != ItemSkillType::Normal)
+            .collect(),
+        equip_reuse_delay_ms: attrs
+            .get("equip_reuse_delay")
+            .and_then(|v| v.parse::<i32>().ok())
+            .unwrap_or(0)
+            .saturating_mul(1000),
         etc_item_type: EtcItemType::from_name(attrs.get("etcitem_type").map(|s| s.as_str())),
         enchant_enabled: attrs
             .get("enchant_enabled")

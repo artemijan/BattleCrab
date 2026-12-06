@@ -4,7 +4,6 @@
 
 use super::guard::{self, Guard, OrReject};
 use crate::game_loop::admin::target_player;
-use crate::game_loop::character::inventory;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers;
 use crate::model::inventory::{Inventory, PaperdollSlot};
@@ -464,24 +463,21 @@ pub(super) fn admin_set_enchant(
         return;
     };
     let target = target::current_player(world, object_id).unwrap_or(object_id);
-    let old_level = world
+    let worn = world
         .objects
         .get_component::<Inventory>(&target)
-        .map_or(0, |inv| inv.paperdoll_enchant_level(slot));
-    let changed = world
-        .objects
-        .get_component_mut::<Inventory>(&target)
-        .and_then(|inv| inv.set_paperdoll_enchant(slot, value));
-    let Some(item_oid) = changed else {
+        .and_then(|inv| inv.paperdoll_item(slot))
+        .map(|it| (it.object_id, it.enchant_level));
+    let Some((item_oid, old_level)) = worn else {
         helpers::send_message(world, client_id, "No item equipped in that slot.");
         return;
     };
-    // Java unequips the item, sets the level and equips it again; for a charm
-    // that comes to swapping its skills, whose stats land with the pump.
+    // Java takes the item off, sets the level and puts it back on.
+    let target_client = helpers::client_for_player(world, target).unwrap_or(0);
+    crate::game_loop::items::reequip_at_enchant(world, target_client, target, item_oid, value);
+    // The charm skills of the old level, which the re-equip does not revoke
+    // when the new level's ids differ.
     crate::game_loop::items::agathion::on_enchant_change(world, target, item_oid, old_level);
-    crate::game_loop::stats::passive_skills::recompute_conditioned_passives(world, target);
-    let changes = inventory::modified_changes(world, target, &[item_oid]);
-    inventory::send_inventory_update(world, target, changes);
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
     helpers::send_message(world, client_id, &format!("Enchant set to +{value}."));
 }

@@ -3143,6 +3143,8 @@ fn shot_template(
         is_quest_item: false,
         handler,
         item_skills: vec![(skill_id, 1)],
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
         ..crate::data::item_data::template::ItemTemplate::for_test()
     }
 }

@@ -525,6 +525,8 @@ fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
             extractable_count_min: 0,
             extractable_count_max: 0,
             item_skills: Vec::new(),
+            typed_skills: Vec::new(),
+            equip_reuse_delay_ms: 0,
             etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
             enchant_enabled: false,
             enchant_limit: 0,

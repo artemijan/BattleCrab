@@ -761,8 +761,22 @@ Known gap: the buy store (`SetPrivateStoreListBuy`) still discards the wanted li
 
 **Agathions, part 1 (AgathionData and the charm skills) — done 2026-12-06.** `AgathionData` loads the 380 charms with Java's per-line `return`s. A worn charm grants its sub skills from any of the five slots, plus its main skills from the first slot only, at its enchant level. Java grants them with `addSkill(skill, false)`, so they go into the transient `OptionSkills`. A passive whose PASSIVE conditions fail is skipped. These grants come from `setPaperdollItem`, not `ItemSkillsListener`, so they have no expertise gate. Enchanting a worn charm (scroll or `//set<slot>`) swaps the old level's skills for the new one's. Enter-world re-applies them, and unequip or destroy removes them. Removal is by skill id whatever the slot, as in Java.
 
+**Item skills by type (`ItemSkillsListener`) — done 2026-12-06.** Item `<skills>` lines now keep their type, `type_value` and `type_chance`. `item_skills` stays the NORMAL list that the use-item paths read; the other types go in `typed_skills`. `Inventory` notes each paperdoll move and the game loop replays the listener for them, in order, against the paperdoll as each move saw it. The listener's work:
+- grants the NORMAL skills and the ON_ENCHANT skills the enchant reaches, behind the expertise gate and the passive-condition check, into `OptionSkills`;
+- stamps the equip reuse (`equip_reuse_delay` and `ItemEquipActiveSkillReuse`) and sends `SkillCoolTime`;
+- fires ON_EQUIP/ON_UNEQUIP on the wearer, except from agathion slots 2–5;
+- removes skills on unequip unless a copy of the item is still worn;
+- hands back the other worn items' NORMAL skills when armor comes off;
+- drops ON_ENCHANT passives whose conditions now fail.
+
+An enchant does not re-run the listener; a worn armor's enchant success adds its ON_ENCHANT skills, as `RequestEnchantItem` does. `//set<slot>` now unequips, sets and re-equips, as Java's `AdminEnchant` does. Enter-world replays the restore-time listener with expertise NONE, then `giveSkillsToOwner`'s passives, and re-sends `SkillList` when they granted anything (the agathion skills of part 1 were missing from it).
+
+Still open:
+- The weapon procs `ON_CRITICAL_SKILL` (313 lines) and `ON_MAGIC_SKILL` (296), which are parsed but not fired.
+- The unequip listener's stop of toggles whose conditions fail.
+- Rune items' passives held from the bag (`hasPassiveSkills`, 158 runes).
+
 Not done yet (part 2):
-- Item skills by type: the port reads an item's `<skills>` as one flat list. `ItemSkillsListener`'s NORMAL grants and the ON_EQUIP/ON_UNEQUIP/ON_ENCHANT casts aren't ported, so a charm's ON_EQUIP Summon Agathion never fires.
 - The summoned agathion: `Player.agathionId`, the `SummonAgathion`/`UnsummonAgathion` effects, `OpNeedAgathion`/`OpAgathionEnergy`, the id in `CharInfo` and `ExUserInfoCubic`, and the Olympiad and Ceremony of Chaos unsummon.
 
 ### S11 — Remove the deviations (2 days)

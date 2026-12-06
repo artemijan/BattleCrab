@@ -1,6 +1,7 @@
 mod augment;
 mod enchant;
 mod equip;
+mod equip_skills;
 mod granting;
 mod ground;
 mod item_skills;

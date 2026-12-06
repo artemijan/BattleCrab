@@ -291,6 +291,8 @@ pub(crate) fn equip_pet_item(world: &mut World, owner_oid: i32, pet_oid: i32, ob
             crate::model::inventory::OpenSlots::NONE,
         );
     }
+    // `ItemSkillsListener` returns for a non-player owner.
+    pi.0.take_paperdoll_events();
     // Gear changes the pet's defences, so its stats and the client's view of
     // them both have to be rebuilt.
     recalculate_pet_stats(world, pet_oid);
@@ -553,6 +555,8 @@ fn unequip_items_this_pet_cannot_wear(world: &mut World, owner_oid: i32, pet_oid
         for object_id in failing {
             pi.0.unequip_item(object_id);
         }
+        // `ItemSkillsListener` returns for a non-player owner.
+        pi.0.take_paperdoll_events();
     }
     recalculate_pet_stats(world, pet_oid);
 }

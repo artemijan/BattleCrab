@@ -183,6 +183,27 @@ pub(crate) fn finish_equip_change(
     // [`super::item_mana`].
 }
 
+/// Java `AdminEnchant`'s `unEquipItemInSlot` → `setEnchantLevel` →
+/// `equipItem` on a worn item, so the equip listeners see the item come off at
+/// its old level and go back on at the new one; then the usual refresh.
+pub(crate) fn reequip_at_enchant(
+    world: &mut World,
+    client_id: u32,
+    owner_oid: i32,
+    item_oid: i32,
+    level: i32,
+) {
+    let open = open_slots(world, owner_oid);
+    let World { data, objects, .. } = world;
+    let Some(inv) = objects.get_component_mut::<Inventory>(&owner_oid) else {
+        return;
+    };
+    let mut changed = inv.unequip_item(item_oid);
+    inv.set_item_enchant(item_oid, level);
+    changed.extend(inv.equip_item(&data.item_data, item_oid, open));
+    finish_equip_change(world, client_id, owner_oid, &changed);
+}
+
 /// Take `item_oid` off the paperdoll if the owner is wearing it, with the full
 /// client refresh [`finish_equip_change`] owes. The shared prologue of every
 /// path that takes an item away from under its owner — destroy, crystallize,
@@ -214,6 +235,8 @@ pub(crate) fn unequip_if_worn(world: &mut World, client_id: u32, object_id: i32,
 /// here, so an id that has since left the bag entirely (a destroy) correctly
 /// takes the "remove" branch.
 fn apply_paperdoll_change(world: &mut World, client_id: u32, object_id: i32, changed: &[i32]) {
+    // `ItemSkillsListener`, for the moves this action actually made.
+    super::item_skills::run_paperdoll_events(world, object_id);
     for &item_oid in changed {
         let equipped = world
             .objects
@@ -382,6 +405,7 @@ pub(crate) fn finish_equipped_item_destroyed(
     if unequipped.is_empty() {
         return;
     }
+    super::item_skills::run_paperdoll_events(world, object_id);
     // Takes the *instances*, not their ids, because the option ids have to be
     // read off the snapshot: routing through `apply_paperdoll_change` here
     // looked right — the item is absent, so it takes the "unequipped" branch —

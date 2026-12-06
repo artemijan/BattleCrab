@@ -7,6 +7,51 @@ use super::kinds::{ActionType, CrystalType, EtcItemType, ItemHandler, ItemKind};
 use crate::data::item_cond::ItemCondition;
 use crate::model::stats::Stat;
 
+/// Java `ItemSkillType`: when an item's `<skill>` applies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum ItemSkillType {
+    /// Granted while worn (`ItemSkillsListener`), or used (`ItemSkillsTemplate`).
+    Normal,
+    /// Granted while worn at `value` enchant or more.
+    OnEnchant,
+    /// Fired on the wearer when the item goes on.
+    OnEquip,
+    /// Fired on the wearer when the item comes off.
+    OnUnequip,
+    /// A weapon's proc on a critical hit, at `chance` percent.
+    OnCriticalSkill,
+    /// A weapon's proc on a magic skill, at `chance` percent.
+    OnMagicSkill,
+}
+
+impl ItemSkillType {
+    /// `parseEnum(…, "type", NORMAL)`: a missing or unknown name is `NORMAL`.
+    pub fn from_name(name: Option<&str>) -> Self {
+        match name {
+            Some("ON_ENCHANT") => Self::OnEnchant,
+            Some("ON_EQUIP") => Self::OnEquip,
+            Some("ON_UNEQUIP") => Self::OnUnequip,
+            Some("ON_CRITICAL_SKILL") => Self::OnCriticalSkill,
+            Some("ON_MAGIC_SKILL") => Self::OnMagicSkill,
+            _ => Self::Normal,
+        }
+    }
+}
+
+/// Java `ItemSkillHolder` for every type but `NORMAL`, whose pairs stay in
+/// [`ItemTemplate::item_skills`]. `subLevel` is not kept: no skill sub-levels
+/// are ported, and only 26 `NORMAL` lines on this dist set one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ItemSkill {
+    pub skill_id: i32,
+    pub level: i32,
+    pub kind: ItemSkillType,
+    /// `type_chance`, default 100.
+    pub chance: i32,
+    /// `type_value`, default 0: the enchant an `ON_ENCHANT` skill needs.
+    pub value: i32,
+}
+
 /// One `<capsuled_items><item .../></capsuled_items>` entry (Java
 /// `ExtractableProduct`). `chance` is pre-scaled the same way Java's
 /// constructor does (`(int) (chance * 1000)`), so it compares directly
@@ -206,6 +251,12 @@ pub struct ItemTemplate {
     /// `getSkills(ItemSkillType.NORMAL)`) — `(skill_id, skill_level)` pairs,
     /// in document order.
     pub item_skills: Vec<(i32, i32)>,
+    /// The `<skills>` lines of every other [`ItemSkillType`], in document
+    /// order. Java's `getAllSkills()` is these plus [`Self::item_skills`].
+    pub typed_skills: Vec<ItemSkill>,
+    /// `<set name="equip_reuse_delay">` in ms (Java reads seconds and
+    /// multiplies by 1000) — the lock an equipped item's active skills get.
+    pub equip_reuse_delay_ms: i32,
     /// `<set name="etcitem_type">`, narrowed to enchant classification.
     pub etc_item_type: EtcItemType,
     /// `<set name="enchant_enabled">` (Java `_enchantable`) — whether this item

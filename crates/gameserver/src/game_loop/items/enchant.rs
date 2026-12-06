@@ -633,6 +633,7 @@ fn apply_success(
         .get_component::<Inventory>(&player)
         .is_some_and(|inv| inv.paperdoll_slot_of(item_oid).is_some())
     {
+        super::item_skills::on_armor_enchanted(world, player, item_oid);
         finish_equip_change(world, client_id, player, &[item_oid]);
     }
 }

@@ -163,6 +163,16 @@ impl OpenSlots {
 /// A stored item, as it lives in `Inventory.items` (Java: `Item`). Elemental
 /// attributes and enchant-effect ids are later milestones — every item reports
 /// "none" for those until then.
+/// One `setPaperdollItem` call that moved something: `item` went into
+/// (`equipped`) or came out of paperdoll index `slot`. See
+/// [`Inventory::take_paperdoll_events`].
+#[derive(Debug, Clone, Copy)]
+pub struct PaperdollEvent {
+    pub slot: usize,
+    pub item: ItemInstance,
+    pub equipped: bool,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct ItemInstance {
     pub object_id: i32,
@@ -305,6 +315,16 @@ pub struct Inventory {
     /// so an inventory nobody drains (mail attachments, which never call the
     /// removal methods) cannot accumulate.
     pending_audit: Vec<(i32, i64)>,
+    /// The paperdoll moves since the last [`Self::take_paperdoll_events`], in
+    /// order — Java's `PaperdollListener` calls, one per `setPaperdollItem`
+    /// that changed a slot. Java runs `ItemSkillsListener` right there; this
+    /// component has no `World`, so the moves are noted and the game loop runs
+    /// the listener when it takes them (`items::item_skills`).
+    ///
+    /// Taken by every path that finishes an equip change, so it only ever
+    /// holds the moves of the action in progress. The load fills the paperdoll
+    /// without events: enter-world has its own pass.
+    paperdoll_events: Vec<PaperdollEvent>,
     /// Memoized `weight::total_load` so the periodic weight sweep only walks
     /// inventories that changed. `false` (the default — a fresh or restored
     /// inventory is unsettled) until the sweep computes and stores the load;
@@ -322,6 +342,7 @@ impl Default for Inventory {
             items: Vec::new(),
             paperdoll: [None; PAPERDOLL_TOTAL_SLOTS],
             pending_audit: Vec::new(),
+            paperdoll_events: Vec::new(),
             load_settled: false,
             cached_load: 0,
         }
@@ -688,17 +709,45 @@ impl Inventory {
             let removed = self.items.remove(idx);
             remaining -= removed.count;
             removed_total += removed.count;
-            self.paperdoll.iter_mut().for_each(|s| {
-                if *s == Some(removed.object_id) {
-                    *s = None; // Java `Inventory.removeItem`; see doc comment
-                }
-            });
+            self.vacate(&removed); // Java `Inventory.removeItem`; see doc comment
             changes.push(ItemChange::Removed(removed));
         }
         if removed_total > 0 {
             self.pending_audit.push((item_id, removed_total));
         }
         changes
+    }
+
+    /// Clear every paperdoll slot holding `removed`, which has just left the
+    /// bag, noting each as an unequip.
+    fn vacate(&mut self, removed: &ItemInstance) {
+        for slot in 0..PAPERDOLL_TOTAL_SLOTS {
+            if self.paperdoll[slot] == Some(removed.object_id) {
+                self.paperdoll[slot] = None;
+                self.paperdoll_events.push(PaperdollEvent {
+                    slot,
+                    item: *removed,
+                    equipped: false,
+                });
+            }
+        }
+    }
+
+    /// The paperdoll moves noted since the last call, oldest first, leaving
+    /// the buffer empty — see [`Self::paperdoll_events`].
+    pub fn take_paperdoll_events(&mut self) -> Vec<PaperdollEvent> {
+        std::mem::take(&mut self.paperdoll_events)
+    }
+
+    /// Note a slot that has just been emptied of `object_id`.
+    fn note_unequipped(&mut self, slot: usize, object_id: i32) {
+        if let Some(item) = self.find(object_id).copied() {
+            self.paperdoll_events.push(PaperdollEvent {
+                slot,
+                item,
+                equipped: false,
+            });
+        }
     }
 
     /// Takes the noted losses, leaving the buffer empty. Called by
@@ -733,11 +782,7 @@ impl Inventory {
         }
         let removed = self.items.remove(idx);
         self.pending_audit.push((item_id, removed.count));
-        self.paperdoll.iter_mut().for_each(|s| {
-            if *s == Some(removed.object_id) {
-                *s = None; // defensive; see remove_item's doc comment
-            }
-        });
+        self.vacate(&removed); // defensive; see remove_item's doc comment
         Some(ItemChange::Removed(removed))
     }
 
@@ -1003,13 +1048,26 @@ impl Inventory {
     /// instead of re-deriving an ambiguous body-part value from it.
     pub fn unequip_item(&mut self, object_id: i32) -> Vec<i32> {
         match self.paperdoll_slot_of(object_id) {
-            Some(idx) => self.paperdoll[idx].take().into_iter().collect(),
+            Some(idx) => {
+                let taken = self.paperdoll[idx].take();
+                if let Some(oid) = taken {
+                    self.note_unequipped(idx, oid);
+                }
+                taken.into_iter().collect()
+            }
             None => Vec::new(),
         }
     }
 
     fn set(&mut self, slot: PaperdollSlot, object_id: i32) -> i32 {
         self.paperdoll[slot as usize] = Some(object_id);
+        if let Some(item) = self.find(object_id).copied() {
+            self.paperdoll_events.push(PaperdollEvent {
+                slot: slot as usize,
+                item,
+                equipped: true,
+            });
+        }
         object_id
     }
 
@@ -1058,7 +1116,11 @@ impl Inventory {
     }
 
     fn clear(&mut self, slot: PaperdollSlot) -> Option<i32> {
-        self.paperdoll[slot as usize].take()
+        let taken = self.paperdoll[slot as usize].take();
+        if let Some(oid) = taken {
+            self.note_unequipped(slot as usize, oid);
+        }
+        taken
     }
 
     pub fn paperdoll_item(&self, slot: PaperdollSlot) -> Option<&ItemInstance> {
@@ -1155,15 +1217,6 @@ impl Inventory {
 
     pub fn paperdoll_enchant_level(&self, slot: PaperdollSlot) -> i32 {
         self.paperdoll_item(slot).map_or(0, |i| i.enchant_level)
-    }
-
-    /// Set the enchant level of the item equipped in `slot`, returning its
-    /// object id (or `None` when the slot is empty). Admin `//set*` enchant.
-    pub fn set_paperdoll_enchant(&mut self, slot: PaperdollSlot, level: i32) -> Option<i32> {
-        let oid = self.paperdoll[slot as usize]?;
-        let item = self.items.iter_mut().find(|i| i.object_id == oid)?;
-        item.enchant_level = level;
-        Some(oid)
     }
 
     /// Stamp an enchant level onto a specific item instance by object id —

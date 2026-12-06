@@ -14,6 +14,7 @@ pub(crate) mod ground_items;
 mod handlers;
 pub(crate) mod item_auction;
 pub(crate) mod item_mana;
+pub(crate) mod item_skills;
 mod shots;
 
 pub(crate) use conditions::{check_condition, check_item_restriction, is_condition_attached};
@@ -22,8 +23,8 @@ use equip::cursed_weapon_blocks_equip;
 
 pub(crate) use equip::{
     destroy_item_by_id, destroy_item_by_object_id, finish_equip_change,
-    finish_equipped_item_destroyed, refresh_after_paperdoll_change, refresh_equip_state,
-    unequip_if_worn, unequipped_by_removal, use_equipable_item,
+    finish_equipped_item_destroyed, reequip_at_enchant, refresh_after_paperdoll_change,
+    refresh_equip_state, unequip_if_worn, unequipped_by_removal, use_equipable_item,
 };
 use etc_item::use_etc_item;
 

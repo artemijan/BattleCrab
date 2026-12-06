@@ -154,6 +154,28 @@ fn live_timestamp<'w>(
         .filter(|r| r.until_tick > world.tick)
 }
 
+/// Java `Creature.hasSkillReuse` — a live reuse timestamp, not counting a
+/// `disableSkill` lock.
+pub(crate) fn has_skill_reuse(world: &World, object_id: i32, skill: &Skill) -> bool {
+    live_timestamp(world, object_id, skill).is_some()
+}
+
+/// Java `Player.addTimeStamp(skill, reuse)` with a delay given outright: the
+/// reuse entry, no `SkillCoolTime`.
+pub(crate) fn add_time_stamp(world: &mut World, object_id: i32, skill: &Skill, delay_ms: i32) {
+    let until_tick = world.tick + ms_to_ticks(delay_ms);
+    if let Some(reuses) = crate::game_loop::helpers::reuses_mut(world, object_id) {
+        reuses.0.insert(
+            skill.reuse_key(),
+            crate::model::SkillReuse {
+                skill_level: skill.level,
+                until_tick,
+                total_ms: delay_ms,
+            },
+        );
+    }
+}
+
 /// A live `_disabledSkills` lock (see [`disable_skill`]).
 fn disable_locked(world: &World, object_id: i32, skill: &Skill) -> bool {
     world

@@ -828,8 +828,23 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // `applyItemSkills`' soul crystal half; its stats land with the passive
     // pump below.
     crate::game_loop::items::ensoul::apply_equipped(world, object_id);
+    let option_skills = |world: &World| {
+        world
+            .objects
+            .get_component::<crate::model::components::skills::OptionSkills>(&object_id)
+            .map(|o| o.0.clone())
+    };
+    let before = option_skills(world);
     // …and its agathion half: each worn charm's main and sub skills.
     crate::game_loop::items::agathion::apply_equipped(world, object_id);
+    // The equip listener of the inventory restore, and `giveSkillsToOwner`.
+    crate::game_loop::items::item_skills::apply_at_enter_world(world, object_id);
+    // Java's restore grants these before `EnterWorld`'s `sendSkillList`; the
+    // burst's list here went out without them, so it goes again when they
+    // added anything.
+    if option_skills(world) != before {
+        crate::game_loop::admin::refresh_skill_list(world, object_id);
+    }
     // Java `EnterWorld`'s clan-notice popup: an enabled notice greets every
     // member at login (`data/html/clanNotice.htm`).
     show_clan_notice_at_login(world, client_id, object_id);
