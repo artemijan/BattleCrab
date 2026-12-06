@@ -468,6 +468,8 @@ pub mod sm_ids {
     pub const S2_HP_HAS_BEEN_RESTORED_BY_C1: i16 = 1067;
     pub const S1_CP_HAS_BEEN_RESTORED: i16 = 1405;
     pub const S2_CP_HAS_BEEN_RESTORED_BY_C1: i16 = 1406;
+    pub const ARCANE_SHIELD_DECREASED_YOUR_MP_BY_S1_INSTEAD_OF_HP: i16 = 3255;
+    pub const MP_BECAME_0_AND_THE_ARCANE_SHIELD_IS_DISAPPEARING: i16 = 3256;
     pub const M_CRITICAL: i16 = 1280;
     /// "Congratulations. Your raid was successful."
     pub const CONGRATULATIONS_YOUR_RAID_WAS_SUCCESSFUL: i16 = 1209;

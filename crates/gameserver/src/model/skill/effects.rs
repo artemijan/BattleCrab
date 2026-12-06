@@ -543,6 +543,11 @@ pub enum SkillEffect {
     /// Its `onStart` picks the monster and its `onExit` sends the AI back to
     /// ACTIVE; `DistrustAI.thinkAttack` swings at nothing else meanwhile.
     Distrust,
+    /// The `onStart`/`onExit` half of `TransferDamageToPlayer` (Shelter
+    /// 47310): a playable effected by a player's buff sends its damage share
+    /// to that player. The `TRANSFER_DAMAGE_TO_PLAYER` pump is a sibling
+    /// `StatModifier`.
+    TransferDamageToPlayer,
     /// `handlers/skill/effects/ChangeBody.java` — one `Rnd.get(100)` picks the
     /// `(template, min, max)` row with `min <= roll < max`, and the effected
     /// takes that transform **without** its skills (`transform(id, false)`);

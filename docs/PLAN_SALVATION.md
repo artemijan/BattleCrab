@@ -458,6 +458,12 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 
 **`ReflectMagic` — done 2026-12-06, from Essence (part of 1f3faa6cf).** The Javas agree. `VENGEANCE_SKILL_MAGIC_DAMAGE` is the chance that a magic skill hitting its bearer lands on the caster instead (`Creature.onDamage`, after the counterattack roll). Shield Deflect Magic (916) gives 20–50 %. Essence's helper `helpers::stat_value` comes along. The rest of that Essence commit (MpShield, TransferDamageToPlayer, the stat caps) sits on Essence-only damage plumbing, so each of those gets its own slice.
 
+**`MpShield` and `TransferDamageToPlayer` — done 2026-12-06, from Essence (part of 1f3faa6cf).** Both are `PlayerStatus.reduceHp` shares, taken after the servitor transfer and before the CP pool, inside the attacker-is-another block.
+- **Mana shield:** Java's arithmetic as written: MP pays `amount − share`. When MP runs short it empties, Arcane Shield (1556) drops, and HP takes the rest.
+- **Player transfer:** sent to the living party mate who cast the buff (`TransferDamageTo`), capped at their HP − 1, split by their mates in range. Found F26.
+- **Damage line:** `C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2` reports Java's `fullValue`, which the transfers lower and the shield does not.
+- **sm ids:** 3255 and 3256 use Salvation's names.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.
@@ -794,6 +800,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F10 The reward claim counter never resets, though the refusal says "for this cycle". Reset it weekly.
 - [x] F11 The contribution rank writes no scores for a cycle other than 0 or 1, which corrupts the packet. Treat any cycle but 1 as the previous one.
 - [x] F12 Any clan member can rewrite the clan notice through `RequestExPledgeAnnounceSet`. Gate it on the leader, as the community board's notice edit is.
+- [x] F26 `TransferDamageToPlayer` (Shield of Faith 528): Salvation's `PlayerStatus.reduceHp` takes the share off the caster's CP and then the **whole** share again off HP. The HP part goes through `reduceCurrentHp`, whose damage-taken modifiers push the capped share past its `currentHp − 1` cap. The port charges HP only what CP did not pay, straight to the pool, as the Essence handler does.
 - [x] F25 `KnockBack` and `AirBind` gate the chain-skill offer on `getSkillRemainingReuseTime(chainSkill) == -1`, passing the bare skill id where the reuse map is keyed by hash (`id × 2³² + level`). The lookup never matches, so a chain skill on cooldown is offered anyway. The port checks the chain skill's reuse at the player's own learned level.
 - [x] F24 An instant `KnockBack` adds its victim to `ACTIVE_KNOCKBACKS`, and only `onExit` removes it, which an instant effect never reaches. Once pushed, a creature can never be knocked back again until a restart. The port releases the hold after `max(300, delay + animationSpeed + 200)` ms, as the Essence handler does.
 - [x] F23 `BeastFarm.onSkillSee` writes the caster into `_feedInfo` before it checks that a grown animal is fed by the player who raised it, so the check always passes and anyone can finish raising someone else's animal. In the port, a raised animal keeps its feeder.

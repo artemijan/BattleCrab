@@ -184,3 +184,9 @@ pub struct SitBlock;
 /// second bind landing meanwhile offers no chain skill.
 #[derive(Component, Debug, Clone, Copy)]
 pub struct AirBound;
+
+/// Java `Playable._transferDmgTo`: the player a `TransferDamageToPlayer`
+/// buff sends this playable's damage share to. Set by the effect's
+/// `onStart`, cleared by its `onExit`.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct TransferDamageTo(pub i32);

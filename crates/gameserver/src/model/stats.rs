@@ -207,6 +207,11 @@ pub enum Stat {
     /// Essence `VENGEANCE_SKILL_MAGIC_DAMAGE` (`ReflectMagic`) — the chance a
     /// magic skill hitting its bearer lands on the caster instead.
     VengeanceSkillMagicDamage,
+    /// Java `MANA_SHIELD_PERCENT` (`MpShield`, Arcane Shield 1556).
+    ManaShieldPercent,
+    /// Java `TRANSFER_DAMAGE_TO_PLAYER` — the share of the bearer's damage
+    /// sent to the player whose buff set it.
+    TransferDamageToPlayer,
     /// Java `Stat.DAMAGE_LIMIT` ("damageCap") — `reduceCurrentHp` caps every
     /// hit at it when positive, unless the attacker is a GM. Fed by
     /// `GetDamageLimit`.
