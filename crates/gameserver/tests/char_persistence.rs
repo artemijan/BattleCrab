@@ -174,10 +174,6 @@ async fn create_persist_delete_restore() {
             data: new_char("Hero"),
         })
         .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharacterCreated { result, .. } => assert_eq!(result, CreateResult::Ok),
-        _ => panic!("expected CharacterCreated"),
-    }
     let char_id = match recv(&event_rx) {
         DbEvent::CharactersLoaded { chars, .. } => {
             assert_eq!(chars.len(), 1);
@@ -189,6 +185,10 @@ async fn create_persist_delete_restore() {
         }
         _ => panic!("expected CharactersLoaded"),
     };
+    match recv(&event_rx) {
+        DbEvent::CharacterCreated { result, .. } => assert_eq!(result, CreateResult::Ok),
+        _ => panic!("expected CharacterCreated"),
+    }
 
     // Duplicate name is rejected.
     cmd_tx
@@ -472,10 +472,6 @@ async fn shortcuts_and_macros_persist() {
     cmd_tx
         .send(DbCommand::CreateCharacter { client_id: 1, data })
         .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharacterCreated { result, .. } => assert_eq!(result, CreateResult::Ok),
-        _ => panic!("expected CharacterCreated"),
-    }
     let loaded = match recv(&event_rx) {
         DbEvent::CharactersLoaded { chars, .. } => {
             let c = &chars[0];
@@ -510,6 +506,10 @@ async fn shortcuts_and_macros_persist() {
         }
         _ => panic!("expected CharactersLoaded"),
     };
+    match recv(&event_rx) {
+        DbEvent::CharacterCreated { result, .. } => assert_eq!(result, CreateResult::Ok),
+        _ => panic!("expected CharacterCreated"),
+    }
 
     // Memory-first flush: the game thread mutates its in-memory copy (overwrite
     // slot 0, delete slot 3, replace the preset macro with a user macro) and
@@ -623,11 +623,11 @@ async fn friendships_persist() {
             data: new_char("Aria"),
         })
         .unwrap();
-    recv(&event_rx); // CharacterCreated
     let aria = match recv(&event_rx) {
         DbEvent::CharactersLoaded { chars, .. } => chars[0].object_id,
         _ => panic!("expected CharactersLoaded"),
     };
+    recv(&event_rx); // CharacterCreated
     let mut second = new_char("Boro");
     second.account = "acc2".into();
     cmd_tx
@@ -636,11 +636,11 @@ async fn friendships_persist() {
             data: second,
         })
         .unwrap();
-    recv(&event_rx);
     let boro = match recv(&event_rx) {
         DbEvent::CharactersLoaded { chars, .. } => chars[0].object_id,
         _ => panic!("expected CharactersLoaded"),
     };
+    recv(&event_rx);
 
     // Befriend + reload: both sides see each other with joined columns.
     cmd_tx
@@ -731,11 +731,11 @@ async fn quest_states_persist() {
             data: new_char("Ques"),
         })
         .unwrap();
-    recv(&event_rx); // CharacterCreated
     let loaded = match recv(&event_rx) {
         DbEvent::CharactersLoaded { chars, .. } => chars[0].clone(),
         _ => panic!("expected CharactersLoaded"),
     };
+    recv(&event_rx); // CharacterCreated
 
     let quest = "Q00623_TheFinestFood";
     // Flush the quest STARTED at cond 2 as one memory-first `StorePlayer`. The DB
@@ -866,13 +866,6 @@ async fn recommendations_persist() {
             data: new_char("Recruit"),
         })
         .unwrap();
-    assert!(matches!(
-        recv(&event_rx),
-        DbEvent::CharacterCreated {
-            result: CreateResult::Ok,
-            ..
-        }
-    ));
     let loaded = match recv(&event_rx) {
         DbEvent::CharactersLoaded { chars, .. } => {
             assert_eq!(
@@ -884,6 +877,13 @@ async fn recommendations_persist() {
         }
         _ => panic!("expected CharactersLoaded"),
     };
+    assert!(matches!(
+        recv(&event_rx),
+        DbEvent::CharacterCreated {
+            result: CreateResult::Ok,
+            ..
+        }
+    ));
 
     // Flush updated counts (recommended a few players, received one).
     let mut save = save_from(&loaded);
@@ -974,11 +974,11 @@ async fn skill_reuse_cooldowns_persist() {
             data: new_char("Cooldown"),
         })
         .unwrap();
-    recv(&event_rx); // CharacterCreated
     let loaded = match recv(&event_rx) {
         DbEvent::CharactersLoaded { chars, .. } => chars[0].clone(),
         _ => panic!("expected CharactersLoaded"),
     };
+    recv(&event_rx); // CharacterCreated
 
     let now = commons::util::now_millis();
     let mut save = save_from(&loaded);
@@ -1088,11 +1088,11 @@ async fn active_buffs_persist_with_frozen_countdown() {
             data: new_char("Buffed"),
         })
         .unwrap();
-    recv(&event_rx); // CharacterCreated
     let loaded = match recv(&event_rx) {
         DbEvent::CharactersLoaded { chars, .. } => chars[0].clone(),
         _ => panic!("expected CharactersLoaded"),
     };
+    recv(&event_rx); // CharacterCreated
 
     let now = commons::util::now_millis();
     let mut save = save_from(&loaded);
@@ -1218,10 +1218,6 @@ async fn pets_persist() {
     cmd_tx
         .send(DbCommand::CreateCharacter { client_id: 1, data })
         .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharacterCreated { result, .. } => assert_eq!(result, CreateResult::Ok),
-        _ => panic!("expected CharacterCreated"),
-    }
     let loaded = match recv(&event_rx) {
         DbEvent::CharactersLoaded { chars, .. } => {
             assert!(chars[0].pets.is_empty(), "a new character owns no pets");
@@ -1229,6 +1225,10 @@ async fn pets_persist() {
         }
         _ => panic!("expected CharactersLoaded"),
     };
+    match recv(&event_rx) {
+        DbEvent::CharacterCreated { result, .. } => assert_eq!(result, CreateResult::Ok),
+        _ => panic!("expected CharacterCreated"),
+    }
     let collar_oid = loaded.items[0].object_id;
 
     // Summon + wound the pet, then flush the character.
@@ -1379,13 +1379,6 @@ async fn current_cp_persists() {
             data: new_char("Cepe"),
         })
         .unwrap();
-    assert!(matches!(
-        recv(&event_rx),
-        DbEvent::CharacterCreated {
-            result: CreateResult::Ok,
-            ..
-        }
-    ));
     let loaded = match recv(&event_rx) {
         DbEvent::CharactersLoaded { chars, .. } => {
             // Java stores a fresh character's `curCp` as the status default, 0.
@@ -1394,6 +1387,13 @@ async fn current_cp_persists() {
         }
         _ => panic!("expected CharactersLoaded"),
     };
+    assert!(matches!(
+        recv(&event_rx),
+        DbEvent::CharacterCreated {
+            result: CreateResult::Ok,
+            ..
+        }
+    ));
 
     // Log out with a partly-drained CP bar.
     let mut save = save_from(&loaded);
@@ -1550,13 +1550,6 @@ async fn restorable_exp_survives_a_relog() {
             data: new_char("Cepe"),
         })
         .unwrap();
-    assert!(matches!(
-        recv(&event_rx),
-        DbEvent::CharacterCreated {
-            result: CreateResult::Ok,
-            ..
-        }
-    ));
     let loaded = match recv(&event_rx) {
         DbEvent::CharactersLoaded { chars, .. } => {
             assert_eq!(
@@ -1567,6 +1560,13 @@ async fn restorable_exp_survives_a_relog() {
         }
         _ => panic!("expected CharactersLoaded"),
     };
+    assert!(matches!(
+        recv(&event_rx),
+        DbEvent::CharacterCreated {
+            result: CreateResult::Ok,
+            ..
+        }
+    ));
 
     // Die (the penalty already applied), then log out: the column holds the
     // **pre-death** total, which is what Java's `restoreExp` subtracts from.
@@ -1665,6 +1665,10 @@ async fn ids_resume_above_the_stored_ones_after_a_restart() {
             data: hero,
         })
         .unwrap();
+    let char_id = match recv(&event_rx) {
+        DbEvent::CharactersLoaded { chars, .. } => chars[0].object_id,
+        _ => panic!("expected CharactersLoaded"),
+    };
     assert!(matches!(
         recv(&event_rx),
         DbEvent::CharacterCreated {
@@ -1672,10 +1676,6 @@ async fn ids_resume_above_the_stored_ones_after_a_restart() {
             ..
         }
     ));
-    let char_id = match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => chars[0].object_id,
-        _ => panic!("expected CharactersLoaded"),
-    };
     cmd_tx.send(DbCommand::Shutdown).unwrap();
     tokio::task::spawn_blocking(move || handle.join())
         .await

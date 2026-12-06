@@ -771,7 +771,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - **Not needed:** Java's 300 ms `RewardRequest` lock (the game loop is single-threaded and a claim is recorded before the next packet).
 - **Gaps:** the port has no dual class, so the dual missions never show. Java's honorable noble (20 claims) has no counterpart.
 - **Fixed:** F14 (level rewards claimable at any level), F15 (character delete).
-- **Found:** 11 `char_persistence` baseline failures come from b8458176f, which caches the list (`CharactersLoaded`) before `CharacterCreated`; those tests still expect the old order. The new mission test reads the current order.
+- **Found:** 11 `char_persistence` failures came from b8458176f, which caches the list (`CharactersLoaded`) before `CharacterCreated`; the tests expected the old order. They read the current order now.
 
 **Clan announcement — done 2026-12-06.** `RequestExPledgeAnnounce` (ex 0x14B) answers `ExPledgeShowInfoUpdate` and then `ExPledgeAnnounce` (0x1EA). `RequestExPledgeAnnounceSet` (ex 0x14C) lets the clan leader set the clan notice and its flag. Anyone else gets SM 794 (F12; Java had no privilege check).
 - It is the same `clan_notices` row the community board edits.
