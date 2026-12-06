@@ -261,6 +261,11 @@ pub enum SkillEffect {
     CpHealPercent {
         power: f64,
     },
+    /// `CpHeal` — restore a flat `power` of CP, clamped the same way (Blessing
+    /// of Eva 1506, the CP potions).
+    CpHeal {
+        power: f64,
+    },
     /// `HpByLevel` — a flat HP restore on the **effector**, i.e. the caster,
     /// not the target (Life Scavenge 46, Corpse Life Drain 1151: you drain a
     /// corpse to heal *yourself*). Reads `<power>`, not `<amount>`.

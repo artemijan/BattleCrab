@@ -809,6 +809,7 @@ pub(crate) fn apply_skill_effects(
             // casting it healthy does literally nothing.
             SkillEffect::DeathLink { power } => instant::death_link(world, &ctx, skill, *power),
             SkillEffect::CpHealPercent { power } => instant::cp_heal_percent(world, &ctx, *power),
+            SkillEffect::CpHeal { power } => instant::cp_heal(world, &ctx, *power),
             SkillEffect::HpByLevel { power } => hp_by_level(world, caster_oid, *power),
             SkillEffect::Heal { power } => instant::heal(world, &ctx, skill, *power),
             SkillEffect::HealPercent { power } => instant::heal_percent(world, &ctx, skill, *power),

@@ -553,3 +553,69 @@ fn an_elixir_honours_the_recoverable_ceiling() {
         "clamped to the recoverable ceiling, not the raw pool"
     );
 }
+
+/// `CpHeal` restores a flat `power` of CP to the target, which hears
+/// `S2_CP_HAS_BEEN_RESTORED_BY_C1`. On oneself, at full CP, nothing moves and
+/// `S1_CP_HAS_BEEN_RESTORED` still reports the 0.
+#[test]
+fn a_flat_cp_heal_restores_power_and_says_so() {
+    let (mut world, _db, _l) = cc2_world();
+    let mut caster_rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let victim = 5971;
+    let mut victim_rx = ingame_player_access(&mut world, 2, victim, 0);
+    let mut heal = cc_skill(9394, SkillEffect::CpHeal { power: 300.0 }, "NONE");
+    heal.effect_point = 100;
+    heal.is_debuff = false;
+    world.data.skill_data.insert_for_test(heal);
+    for (oid, cur) in [(victim, 100.0), (CASTER, 1000.0)] {
+        let v = world
+            .objects
+            .get_component_mut::<PlayerVitals>(&oid)
+            .unwrap();
+        (v.max_cp, v.cur_cp) = (1000, cur);
+    }
+    drain(&mut victim_rx);
+    drain(&mut caster_rx);
+
+    land(&mut world, 9394, victim);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<PlayerVitals>(&victim)
+            .unwrap()
+            .cur_cp,
+        400.0
+    );
+    assert!(has_sm(
+        &drain(&mut victim_rx),
+        server_packets::sm_ids::S2_CP_HAS_BEEN_RESTORED_BY_C1
+    ));
+
+    land(&mut world, 9394, CASTER);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<PlayerVitals>(&CASTER)
+            .unwrap()
+            .cur_cp,
+        1000.0
+    );
+    assert!(has_sm(
+        &drain(&mut caster_rx),
+        server_packets::sm_ids::S1_CP_HAS_BEEN_RESTORED
+    ));
+}
+
+/// Blessing of Eva (1506) restores 9000 CP.
+#[test]
+fn blessing_of_eva_carries_a_flat_cp_heal() {
+    let skills = dist::skills();
+    assert!(
+        skills
+            .get(1506, 1)
+            .unwrap()
+            .effects
+            .iter()
+            .any(|e| matches!(e, SkillEffect::CpHeal { power } if *power == 9000.0))
+    );
+}

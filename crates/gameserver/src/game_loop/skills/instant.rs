@@ -947,7 +947,32 @@ pub(super) fn death_link(world: &mut World, ctx: &CastCtx, skill: &Skill, power:
 }
 
 pub(super) fn cp_heal_percent(world: &mut World, ctx: &CastCtx, power: f64) {
-    let CastCtx { target_oid, .. } = *ctx;
+    restore_cp(world, ctx, |max_cp| {
+        if power == 100.0 {
+            max_cp
+        } else {
+            max_cp * power / 100.0
+        }
+    });
+}
+
+/// `CpHeal.instant` — a flat `power` of CP.
+pub(super) fn cp_heal(world: &mut World, ctx: &CastCtx, power: f64) {
+    restore_cp(world, ctx, |_| power);
+}
+
+/// The body `CpHeal` and `CpHealPercent` share: the dead / door /
+/// `isHpBlocked` guards, the clamp to `MAX_RECOVERABLE_CP`, and the restored
+/// message, which Java sends even when nothing was restored.
+///
+/// Java adds `ADDITIONAL_POTION_CP` when the effect comes from a potion or
+/// elixir; the `AdditionalPotion*` effects that grant it are not ported yet.
+fn restore_cp(world: &mut World, ctx: &CastCtx, amount_of: impl Fn(f64) -> f64) {
+    let CastCtx {
+        caster_oid,
+        target_oid,
+        ..
+    } = *ctx;
     use crate::model::components::stats::PlayerVitals;
     if helpers::is_dead(world, target_oid)
         || world
@@ -966,23 +991,36 @@ pub(super) fn cp_heal_percent(world: &mut World, ctx: &CastCtx, power: f64) {
         return;
     };
     let max_cp = cp.max_cp as f64;
-    let amount = if power == 100.0 {
-        max_cp
-    } else {
-        max_cp * power / 100.0
-    };
     let ceiling = effects::max_recoverable(
         world,
         target_oid,
         crate::model::stats::Stat::MaxRecoverableCp,
         max_cp,
     );
-    let amount = amount.min((ceiling - cp.cur_cp).max(0.0));
+    let amount = amount_of(max_cp)
+        .min((ceiling - cp.cur_cp).max(0.0))
+        .max(0.0);
     if amount > 0.0 {
         if let Some(v) = world.objects.get_component_mut::<PlayerVitals>(&target_oid) {
             v.cur_cp += amount;
         }
         effects::broadcast_vitals(world, target_oid);
+    }
+    if target_oid != caster_oid {
+        let caster_name = effects::caster_display_name(world, caster_oid);
+        helpers::send_sm_to_player(
+            world,
+            target_oid,
+            sm_ids::S2_CP_HAS_BEEN_RESTORED_BY_C1,
+            &[SmParam::Text(caster_name), SmParam::Int(amount as i32)],
+        );
+    } else {
+        helpers::send_sm_to_player(
+            world,
+            target_oid,
+            sm_ids::S1_CP_HAS_BEEN_RESTORED,
+            &[SmParam::Int(amount as i32)],
+        );
     }
 }
 

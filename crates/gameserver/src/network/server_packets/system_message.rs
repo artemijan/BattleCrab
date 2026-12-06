@@ -466,6 +466,8 @@ pub mod sm_ids {
     pub const YOUR_TARGET_IS_OUT_OF_RANGE: i16 = 22;
     pub const S1_HP_HAS_BEEN_RESTORED: i16 = 1066;
     pub const S2_HP_HAS_BEEN_RESTORED_BY_C1: i16 = 1067;
+    pub const S1_CP_HAS_BEEN_RESTORED: i16 = 1405;
+    pub const S2_CP_HAS_BEEN_RESTORED_BY_C1: i16 = 1406;
     pub const M_CRITICAL: i16 = 1280;
     /// "Congratulations. Your raid was successful."
     pub const CONGRATULATIONS_YOUR_RAID_WAS_SUCCESSFUL: i16 = 1209;

@@ -66,6 +66,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "CpHealPercent" => param("power")
             .map(|power| vec![skill::effects::SkillEffect::CpHealPercent { power }])
             .unwrap_or_default(),
+        "CpHeal" => vec![skill::effects::SkillEffect::CpHeal {
+            power: param("power").unwrap_or(0.0),
+        }],
         // `HpByLevel` heals the **effector**, not the effected
         // — Life Scavenge (46) and Corpse Life Drain (1151) top
         // the *caster* up off a corpse.
