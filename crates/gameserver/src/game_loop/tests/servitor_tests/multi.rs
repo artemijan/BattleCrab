@@ -158,3 +158,22 @@ fn both_bears_come_back_after_a_relog() {
     crate::game_loop::servitor::restore_servitor_on_login(&mut world, OWNER);
     assert_eq!(servitors_of(&world, OWNER).len(), 2);
 }
+
+/// Spirit of the Cat (929), a Summoner transformation, sends every servitor
+/// home.
+#[test]
+fn spirit_of_the_cat_unsummons_every_servitor() {
+    let mut world = multi_world();
+    grant_points(&mut world);
+    cast_bear(&mut world);
+    cast_bear(&mut world);
+    let spirit = dist::skills().get(929, 1).unwrap().clone();
+    assert!(
+        spirit
+            .effects
+            .iter()
+            .any(|e| matches!(e, SkillEffect::UnsummonServitors))
+    );
+    crate::game_loop::skills::effects::apply_skill_effects(&mut world, OWNER, OWNER, &spirit);
+    assert!(servitors_of(&world, OWNER).is_empty());
+}

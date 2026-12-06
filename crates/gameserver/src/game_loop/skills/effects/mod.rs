@@ -564,6 +564,14 @@ pub(crate) fn apply_skill_effects(
             // existing one rather than stacking, which `summon_servitor`
             // handles.
             // `SummonPet.instant` — the collar is already parked on the player.
+            // `UnsummonServitors.instant`: each of the effector's servitors
+            // aborts its swing and cast, drops its effects and is unsummoned.
+            // Despawning the entity ends all four at once.
+            SkillEffect::UnsummonServitors => {
+                for servitor in crate::game_loop::servitor::servitors_of(world, caster_oid) {
+                    crate::game_loop::servitor::unsummon(world, servitor);
+                }
+            }
             SkillEffect::SummonPet => {
                 crate::game_loop::servitor::summon_pet(world, target_oid);
             }

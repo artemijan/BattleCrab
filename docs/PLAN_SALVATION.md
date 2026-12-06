@@ -477,6 +477,8 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **`CanSummonMulti`:** now Java's whole ladder: refuse beside one point-free servitor or after five, then the summon gate and the points cap.
 - **`Summon` lifetime:** a carrier without `lifeTime` now lasts 3600 s, Java's default, not forever (four skills in 19000–19099 and 10300–10399).
 
+**`UnsummonServitors` — done 2026-12-06.** The Summoner's spirit transformations (929–931) unsummon each of the caster's servitors. Despawning ends their attack, cast and effects in one step.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.

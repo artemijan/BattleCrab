@@ -520,6 +520,9 @@ pub enum SkillEffect {
         consume_item_id: i32,
         consume_item_count: i64,
     },
+    /// `handlers/skill/effects/UnsummonServitors.java` — the *effector's*
+    /// servitors go home (the Summoner's spirit transformations 929–931).
+    UnsummonServitors,
     /// `handlers/skill/effects/SummonMulti.java` — [`Summon`](Self::Summon)
     /// without unsummoning the servitors already out: the new one costs
     /// `summon_points` against the owner's `MAX_SUMMON_POINTS`.
