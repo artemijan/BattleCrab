@@ -19,9 +19,7 @@ use crate::world::World;
 /// Hellmann's day/night watch starts here too, treating boot as a transition
 /// so a night boot spawns him right away.
 pub(crate) fn spawn_at_boot(world: &mut World) {
-    for mammon in MAMMONS {
-        relocate_mammon(world, mammon.npc_id);
-    }
+    respawn_mammons(world);
     let night = crate::game_loop::upkeep::game_time::is_night_at(commons::util::now_millis());
     // `ai/others/Spawns/DayNightSpawns.onSpawnActivate` — place the half of
     // every day/night template that matches the phase we booted into.
@@ -61,91 +59,83 @@ pub fn find_by_npc_id(world: &mut World, npc_id: i32) -> Option<i32> {
 }
 
 // ---------------------------------------------------------------------------
-// The Mammon merchants (`ai/others/Mammons/{Merchant,Blacksmith,Priest}`)
+// The Mammons (`ai/others/Mammons`)
 // ---------------------------------------------------------------------------
 
-pub(crate) const MERCHANT_OF_MAMMON: i32 = 31113;
 pub(crate) const BLACKSMITH_OF_MAMMON: i32 = 31126;
+pub(crate) const MERCHANT_OF_MAMMON: i32 = 33739;
 pub(crate) const PRIEST_OF_MAMMON: i32 = 33511;
 
-/// One Mammon: which NPC, where it may appear, and the announce line Java
-/// broadcasts (`"… has been spawned near the Town of X."`).
-struct Mammon {
-    npc_id: i32,
-    /// Java's `LOCATIONS` — `(x, y, z, heading)`.
-    locations: &'static [(i32, i32, i32, i32)],
-    /// The announce sentence with `{}` where the castle name goes. The Priest's
-    /// line says "in Town of", the other two "near the Town of" — Java's
-    /// wording differs per script, so keep all three verbatim.
-    announce: &'static str,
-}
-
-/// `TELEPORT_DELAY` (30 min) in ticks — the same beat for all three.
-const MAMMON_RELOCATE_TICKS: u64 = 30 * 60 * 10;
-
-const MAMMONS: &[Mammon] = &[
-    Mammon {
-        npc_id: MERCHANT_OF_MAMMON,
-        locations: &[
-            (-52172, 78884, -4741, 0),  // Devotion
-            (-41350, 209876, -5087, 0), // Sacrifice
-            (-21657, 77164, -5173, 0),  // Patriots
-            (45029, 123802, -5413, 0),  // Pilgrims
-            (83175, 208998, -5439, 0),  // Saints
-            (111337, 173804, -5439, 0), // Worship
-            (118343, 132578, -4831, 0), // Martyrdom
-            (172373, -17833, -4901, 0), // Disciple
+/// Java's `MAMMONS`, in its order, each with its `*_LOC` table: Aden, Giran,
+/// Rune as `(x, y, z, heading)`.
+const MAMMONS: [(i32, [(i32, i32, i32, i32); 3]); 3] = [
+    (
+        BLACKSMITH_OF_MAMMON,
+        [
+            (146873, 29448, -2264, 0),
+            (81266, 150091, -3528, 891),
+            (42825, -41337, -2184, 0),
         ],
-        announce: "Merchant of Mammon has been spawned near the Town of {}.",
-    },
-    Mammon {
-        npc_id: BLACKSMITH_OF_MAMMON,
-        locations: &[
-            (-19360, 13278, -4901, 0),   // Dark Omens
-            (-53131, -250502, -7909, 0), // Heretic
-            (46303, 170091, -4981, 0),   // Branded
-            (-20485, -251008, -8165, 0), // Apostate
-            (12669, -248698, -9581, 0),  // Forbidden Path
-            (140519, 79464, -5429, 0),   // Witch
+    ),
+    (
+        MERCHANT_OF_MAMMON,
+        [
+            (146872, 29569, -2264, 0),
+            (81272, 150041, -3528, 891),
+            (42803, -41283, -2184, 37972),
         ],
-        announce: "Blacksmith of Mammon has been spawned near the Town of {}.",
-    },
-    Mammon {
-        npc_id: PRIEST_OF_MAMMON,
-        locations: &[
-            (146882, 29665, -2264, 0),     // Aden
-            (81284, 150155, -3528, 891),   // Giran
-            (42784, -41236, -2192, 37972), // Rune
+    ),
+    (
+        PRIEST_OF_MAMMON,
+        [
+            (146882, 29665, -2264, 0),
+            (81284, 150155, -3528, 891),
+            (42784, -41236, -2192, 37972),
         ],
-        announce: "Priest of Mammon has been spawned in Town of {}.",
-    },
+    ),
 ];
 
-/// The `RESPAWN_*` beat (Java `onEvent`): delete the copy this script placed —
-/// **not** whatever NPC of that id happens to be nearby, since the Priest also
-/// has static spawns — place a new one at a random haunt, announce it when
-/// `AnnounceMammonSpawn` is on, and re-arm 30 minutes out.
-///
-/// Java additionally passes a 30-minute despawn delay to `addSpawn`; that timer
-/// and this beat expire together, so the relocation is the despawn.
-pub(crate) fn relocate_mammon(world: &mut World, npc_id: i32) {
-    let Some(mammon) = MAMMONS.iter().find(|m| m.npc_id == npc_id) else {
-        return;
-    };
-    if let Some(oid) = world.mammon_spawns.remove(&npc_id) {
+/// Java's `RANDOM_SAY`: `I_BRING_YOU_WONDROUS_GIFTS`,
+/// `I_HAVE_SOME_EXCELLENT_WEAPONS_TO_SHOW_YOU`,
+/// `I_VE_BEEN_SO_BUSY_LATELY_IN_ADDITION_TO_PLANNING_MY_TRIP`.
+const MAMMON_SAY: [i32; 3] = [1_000_431, 1_000_432, 1_000_433];
+
+/// `TELEPORT_DELAY` (60 min) in ticks.
+const MAMMON_RESPAWN_TICKS: u64 = 60 * 60 * 10;
+
+/// The `RESPAWN_MAMMONS` beat (Java `onEvent`): delete the three the script
+/// placed (`World.mammon_spawns`), place all three in one random town, have
+/// the Blacksmith say a random line, announce the town when
+/// `AnnounceMammonSpawn` is on, and re-arm an hour out.
+pub(crate) fn respawn_mammons(world: &mut World) {
+    for oid in std::mem::take(&mut world.mammon_spawns) {
         despawn_npc_by_oid(world, oid);
     }
-    let (x, y, z, heading) = mammon.locations[world.roll(mammon.locations.len() as i32) as usize];
-    if let Some(oid) = crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, heading) {
-        world.mammon_spawns.insert(npc_id, oid);
+    let town = world.roll(3) as usize;
+    let mut blacksmith = None;
+    for (npc_id, locs) in MAMMONS {
+        let (x, y, z, heading) = locs[town];
+        if let Some(oid) = crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, heading) {
+            world.mammon_spawns.push(oid);
+            if npc_id == BLACKSMITH_OF_MAMMON {
+                blacksmith = Some((oid, x, y, z));
+            }
+        }
+    }
+    if let Some((oid, x, y, z)) = blacksmith {
+        let line = MAMMON_SAY[world.roll(3) as usize];
+        crate::game_loop::npc::say::npc_say(world, oid, line);
         if world.cfg.npc.announce_mammon_spawn {
             let castle = nearest_castle_name(world, x, y, z);
-            announce_to_all_online(world, &mammon.announce.replace("{}", &castle));
+            announce_to_all_online(
+                world,
+                &format!("Mammon's has been spawned in Town of {castle}."),
+            );
         }
     }
     world.scheduler.schedule(
-        world.tick + MAMMON_RELOCATE_TICKS,
-        ScheduledTask::MammonRelocate { npc_id },
+        world.tick + MAMMON_RESPAWN_TICKS,
+        ScheduledTask::MammonRespawn,
     );
 }
 

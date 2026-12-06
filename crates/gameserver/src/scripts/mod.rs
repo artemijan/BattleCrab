@@ -208,9 +208,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(four_sepulchers::FourSepulchersBosses),
         // ai/others — slice 1: the three wandering Mammon merchants (their
         // 30-minute relocation beat lives in `game_loop::area_npcs`).
-        Arc::new(mammons::MerchantOfMammon),
-        Arc::new(mammons::BlacksmithOfMammon),
-        Arc::new(mammons::PriestOfMammon),
+        Arc::new(mammons::Mammons),
         // ai/others — slice 2: the castle staff (CastleSideEffect is skipped —
         // it pushes the later-chronicle `ExCastleState`).
         Arc::new(castle_services::CastleBlacksmith),

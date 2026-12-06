@@ -1,5 +1,4 @@
-//! `ai/others` slice 1 — the `multisell` NPC bypass and the three wandering
-//! Mammon merchants.
+//! `ai/others` slice 1 — the `multisell` NPC bypass and the Mammons.
 
 use super::*;
 use crate::game_loop::character::inventory;
@@ -132,40 +131,44 @@ fn register_mammon_templates(world: &mut World) {
     }
 }
 
-/// Boot places exactly one of each Mammon, and the 30-minute beat moves them
-/// instead of piling up copies (Java deletes `_lastSpawn` first).
+/// Boot places one of each Mammon, all in the same town, and the hourly beat
+/// moves the three together instead of piling up copies (Java deletes
+/// `_mammons` first).
 #[test]
-fn mammons_spawn_at_boot_and_relocate_without_duplicating() {
+fn mammons_spawn_together_and_move_without_duplicating() {
     let (mut world, _db, _l) = combat_test_world();
     register_mammon_templates(&mut world);
 
+    world.force_roll(2); // Rune
     area::spawn_at_boot(&mut world);
     for npc_id in [MERCHANT_OF_MAMMON, BLACKSMITH_OF_MAMMON, PRIEST_OF_MAMMON] {
-        assert_eq!(
-            insert_positions_for(&mut world, npc_id).len(),
-            1,
-            "exactly one {npc_id} after boot"
-        );
+        let at = insert_positions_for(&mut world, npc_id);
+        assert_eq!(at.len(), 1, "exactly one {npc_id} after boot");
+        assert!((42_700..42_900).contains(&at[0].0), "{npc_id} is in Rune");
     }
 
-    for _ in 0..5 {
-        area::relocate_mammon(&mut world, MERCHANT_OF_MAMMON);
-        assert_eq!(
-            insert_positions_for(&mut world, MERCHANT_OF_MAMMON).len(),
-            1,
-            "relocation never duplicates the Merchant"
-        );
+    for town in [0, 1, 0] {
+        world.force_roll(town);
+        area::respawn_mammons(&mut world);
+        for npc_id in [MERCHANT_OF_MAMMON, BLACKSMITH_OF_MAMMON, PRIEST_OF_MAMMON] {
+            let at = insert_positions_for(&mut world, npc_id);
+            assert_eq!(at.len(), 1, "the move never duplicates {npc_id}");
+            let x = if town == 0 {
+                146_800..146_900
+            } else {
+                81_200..81_300
+            };
+            assert!(x.contains(&at[0].0), "{npc_id} moved to town {town}");
+        }
     }
 }
 
-/// The Priest of Mammon (33511) also has seven *static* spawns in the dist.
-/// The script must delete the copy it placed — tracked in `World.mammon_spawns`
-/// — not whichever 33511 it finds, or every relocation would eat a town NPC.
+/// The script deletes the copies it placed (`World.mammon_spawns`), never
+/// another NPC with a Mammon's id.
 #[test]
-fn relocating_the_priest_leaves_static_spawns_alone() {
+fn moving_the_mammons_leaves_other_copies_alone() {
     let (mut world, _db, _l) = combat_test_world();
     register_mammon_templates(&mut world);
-    // A "static" Priest, as the spawn data would place him.
     add_test_npc(
         &mut world,
         NPC_OID,
@@ -178,18 +181,12 @@ fn relocating_the_priest_leaves_static_spawns_alone() {
     );
 
     area::spawn_at_boot(&mut world);
-    assert_eq!(
-        insert_positions_for(&mut world, PRIEST_OF_MAMMON).len(),
-        2,
-        "the static Priest plus the script's own"
-    );
-
     for _ in 0..3 {
-        area::relocate_mammon(&mut world, PRIEST_OF_MAMMON);
+        area::respawn_mammons(&mut world);
         assert_eq!(
             insert_positions_for(&mut world, PRIEST_OF_MAMMON).len(),
             2,
-            "still the static Priest plus exactly one script copy"
+            "the other Priest plus exactly one script copy"
         );
     }
     assert!(
@@ -197,19 +194,19 @@ fn relocating_the_priest_leaves_static_spawns_alone() {
             .objects
             .get_component::<model::npc::Npc>(&NPC_OID)
             .is_some(),
-        "the static Priest is never the one deleted"
+        "the other Priest is never the one deleted"
     );
 }
 
-/// `findNearestCastle` over the real siege zones: each Priest haunt names the
-/// town it stands in.
+/// `findNearestCastle` over the real siege zones: each Mammon town names its
+/// castle.
 #[test]
-fn nearest_castle_resolves_the_mammon_haunts() {
+fn nearest_castle_resolves_the_mammon_towns() {
     let zones = ZoneData::load_from(DIST);
     for (x, y, z, expected) in [
-        (146882, 29665, -2264, 5), // Aden
-        (81284, 150155, -3528, 3), // Giran
-        (42784, -41236, -2192, 8), // Rune
+        (146873, 29448, -2264, 5), // Aden
+        (81266, 150091, -3528, 3), // Giran
+        (42825, -41337, -2184, 8), // Rune
     ] {
         assert_eq!(
             zones.nearest_castle_at(x, y, z),
@@ -219,10 +216,9 @@ fn nearest_castle_resolves_the_mammon_haunts() {
     }
 }
 
-/// With `AnnounceMammonSpawn` on, each relocation shouts the merchant's line
-/// naming the castle it landed near. The roll is forced onto the Giran haunt.
+/// With `AnnounceMammonSpawn` on, each move announces the Blacksmith's town.
 #[test]
-fn mammon_spawn_announces_the_nearest_castle() {
+fn mammon_spawn_announces_the_town() {
     let (mut world, _db, _l) = combat_test_world();
     register_mammon_templates(&mut world);
     world.data.zone_data = ZoneData::load_from(DIST);
@@ -231,32 +227,60 @@ fn mammon_spawn_announces_the_nearest_castle() {
     let mut rx = ingame_player(&mut world, 1, 8804, 0, 0, 0);
     drain(&mut rx);
 
-    // Haunt index 1 = Giran.
-    world.force_roll(1);
-    area::relocate_mammon(&mut world, PRIEST_OF_MAMMON);
+    world.force_roll(1); // Giran
+    area::respawn_mammons(&mut world);
 
     let said: Vec<Vec<u8>> = drain(&mut rx)
         .into_iter()
         .filter(|p| p[0] == server_packets::opcodes::SAY2)
         .collect();
-    assert_eq!(said.len(), 1, "one announcement per relocation");
+    assert_eq!(said.len(), 1, "one announcement per move");
     assert!(
-        contains_utf16(
-            &said[0],
-            "Priest of Mammon has been spawned in Town of Giran."
-        ),
-        "the line names the castle nearest the haunt he picked"
+        contains_utf16(&said[0], "Mammon's has been spawned in Town of Giran."),
+        "the line names the Blacksmith's castle"
     );
 
-    // And with the config off, nothing is said.
     world.cfg.npc.announce_mammon_spawn = false;
-    world.force_roll(1);
-    area::relocate_mammon(&mut world, PRIEST_OF_MAMMON);
+    area::respawn_mammons(&mut world);
     assert!(
         !drain(&mut rx)
             .iter()
             .any(|p| p[0] == server_packets::opcodes::SAY2),
-        "AnnounceMammonSpawn=False keeps the relocation quiet"
+        "AnnounceMammonSpawn=False keeps the move quiet"
+    );
+}
+
+/// First talk opens `<npcId>.html`, and the Blacksmith's page buttons
+/// (`Script Mammons 31126-01.html`) are served.
+#[test]
+fn the_mammons_pages_open() {
+    let (mut world, _db, _l) = quest_test_world();
+    register_mammon_templates(&mut world);
+    add_test_npc(
+        &mut world,
+        NPC_OID,
+        BLACKSMITH_OF_MAMMON,
+        "Merchant",
+        70,
+        100,
+        0,
+        0,
+    );
+    let mut rx = ingame_player(&mut world, 1, 8805, 60, 0, 0);
+    drain(&mut rx);
+
+    let page = talk_to_npc(&mut world, 1, &mut rx);
+    assert!(
+        page.contains("Script Mammons 31126-01.html"),
+        "31126.html: {page}"
+    );
+
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script Mammons 31126-01.html"));
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| contains_utf16(p, "Craft R-Grade Dual Weapon")),
+        "31126-01.html"
     );
 }
 

@@ -177,9 +177,7 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::AuthDeadline { client_id } => {
                 crate::game_loop::net::auth_guard::on_deadline(world, client_id);
             }
-            ScheduledTask::MammonRelocate { npc_id } => {
-                area::relocate_mammon(world, npc_id);
-            }
+            ScheduledTask::MammonRespawn => area::respawn_mammons(world),
             ScheduledTask::SinEaterTalk { pet_oid } => {
                 crate::scripts::sin_eater::handle_talk_beat(world, pet_oid);
             }

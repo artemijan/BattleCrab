@@ -639,12 +639,9 @@ pub enum ScheduledTask {
     AuthDeadline {
         client_id: u32,
     },
-    /// `ai/others/Mammons`: the 30-minute `RESPAWN_MERCHANT` / `_BLACKSMITH` /
-    /// `_PRIEST` beat — delete the script's copy of that Mammon and place it at
-    /// another haunt. Reschedules itself; `npc_id` says which merchant.
-    MammonRelocate {
-        npc_id: i32,
-    },
+    /// `ai/others/Mammons`: the hourly `RESPAWN_MAMMONS` beat — the three
+    /// Mammons move to another town together. Reschedules itself.
+    MammonRespawn,
     /// `ai/others/CastleTeleporter`: the mass gatekeeper's armed
     /// `MASS_TELEPORT` — pull everyone in the castle's owner-restart territory
     /// back inside and re-arm the gatekeeper. One-shot per arming.
