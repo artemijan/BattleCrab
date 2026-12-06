@@ -947,9 +947,8 @@ pub(crate) fn passes_affect_object(
                     world, caster_oid, candidate,
                 )
         }
-        // `Invisible.checkAffectedObject` — `target.isInvisible()`. `//hide`
-        // (and the olympiad observer, which sets the same flag) is the only
-        // source of invisibility in this port.
+        // `Invisible.checkAffectedObject` — `target.isInvisible()`: `//hide`,
+        // the `Hide` effect and the olympiad observer all set the same flag.
         AffectObject::Invisible => world
             .objects
             .get_component::<crate::model::components::player::AdminFlags>(&candidate)

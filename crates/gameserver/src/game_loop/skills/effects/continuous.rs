@@ -178,6 +178,8 @@ pub(crate) fn apply_continuous_effects(
             | SkillEffect::TriggerSkillBySkillDamage { .. }
             | SkillEffect::TriggerSkillByKill { .. }
             | SkillEffect::TriggerSkillByAvoid { .. }
+            // Its invisibility is undone by the buff's exit.
+            | SkillEffect::Hide
         )
     });
     if buff_effects.is_empty() && !has_periodic && !has_iconless_buff && !has_state_flag {
@@ -486,6 +488,7 @@ pub(crate) fn apply_continuous_effects(
             SkillEffect::Grow => set_collision_grown(world, target_oid, true),
             SkillEffect::Distrust => super::control::distrust_start(world, caster_oid, target_oid),
             SkillEffect::AirBind => super::control::air_bind_start(world, target_oid),
+            SkillEffect::Hide => super::control::hide_start(world, target_oid),
             // `KnockBack.continuousInstant` — the knock-down push. The
             // `startParalyze()` beside it is the `BLOCK_ACTIONS` interrupt the
             // landed buff triggers below.

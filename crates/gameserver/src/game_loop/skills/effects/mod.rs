@@ -974,6 +974,9 @@ pub(crate) fn apply_skill_effects(
                 dispel_by_slot_myself(world, target_oid, dispel);
             }
             SkillEffect::DispelAll => dispel_all(world, target_oid),
+            SkillEffect::Detection => control::detection(world, caster_oid, target_oid),
+            // Started and ended with its buff (`continuous`, `ticks`).
+            SkillEffect::Hide => {}
             // `Grow` is a continuous-only pair of hooks (onStart/onExit);
             // both live on the buff apply/expire path, so the instant
             // dispatch has nothing to do for it.

@@ -488,6 +488,11 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **`RebalanceHPSummon`** (Servitor Balance Life 11299): the caster and their living servitors within `affectRange` share one HP percentage. It reuses RebalanceHP's two passes, now a shared `rebalance_hp`.
 - **`SacrificeSummon`** (Sacrificial Soul 11152): aimed at a summon, every servitor of the caster dies by its own hand, and the caster gets "Your servitor has vanished" (1521).
 
+**`Hide` and `Detection` — done 2026-12-06, from Essence (f6246dc5b).**
+- **`Hide`** (922, 10517, 10784, 30009): the player is invisible while the `HIDE` buff is up, through the same `set_invisible` as GM `//hide`. Whoever targeted them lets go: a monster forgets its aggro, and each stops its swing and cast.
+- **`Detection`** (933, Flare 10785): strips `HIDE` off a hidden player outside the caster's party, clan and alliance.
+- **Java check:** the two Javas differ only in API spelling.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.

@@ -1194,6 +1194,12 @@ pub enum SkillEffect {
     /// survive a raid-boss cancel — but nothing else does, at any abnormal
     /// level, which is what makes this far blunter than `DispelBySlot`.
     DispelAll,
+    /// `Hide` — the bearer is invisible while it is up (`setInvisible`), and
+    /// whoever had them targeted lets go.
+    Hide,
+    /// `Detection` — strip `HIDE` off an invisible player outside the
+    /// caster's party, clan and alliance. Instant.
+    Detection,
     /// `handlers/effecthandlers/Grow.java` — an NPC-only pair of hooks:
     /// `onStart` swaps the collision cylinder for the template's `grown` one
     /// and `onExit` puts the normal one back. Nothing else; the visible swell
