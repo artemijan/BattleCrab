@@ -57,6 +57,9 @@ pub struct RatesConfig {
     /// herb drop groups at NPC-template load. Both 1.
     pub herb_drop_amount_multiplier: f64,
     pub herb_drop_chance_multiplier: f64,
+    /// `LuckyChanceMultiplier` — scales the LUC bonus that is a player's
+    /// chance to have Lady Luck smile on them (`Player.tryLuck`). 1 here.
+    pub lucky_chance_multiplier: f64,
     /// `DropMaxOccurrencesRaidboss` — how many times one raid-boss drop group
     /// may roll. 1 here.
     pub drop_max_occurrences_raidboss: i32,
@@ -198,6 +201,7 @@ impl Default for RatesConfig {
             rate_quest_reward_material: 1.0,
             herb_drop_amount_multiplier: 1.0,
             herb_drop_chance_multiplier: 1.0,
+            lucky_chance_multiplier: 1.0,
             drop_max_occurrences_raidboss: 1,
             event_item_max_level_difference: 9,
             boss_drop_enable: false,
@@ -296,6 +300,7 @@ impl RatesConfig {
             rate_quest_reward_material: f64::from(p.get_float("RateQuestRewardMaterial", 1.0)),
             herb_drop_amount_multiplier: f64::from(p.get_float("HerbDropAmountMultiplier", 1.0)),
             herb_drop_chance_multiplier: f64::from(p.get_float("HerbDropChanceMultiplier", 1.0)),
+            lucky_chance_multiplier: f64::from(p.get_float("LuckyChanceMultiplier", 1.0)),
             drop_max_occurrences_raidboss: p.get_int("DropMaxOccurrencesRaidboss", 1),
             event_item_max_level_difference: p.get_int("EventItemMaxLevelDifference", 9),
             boss_drop_enable: p.get_bool("BossDropEnable", false),

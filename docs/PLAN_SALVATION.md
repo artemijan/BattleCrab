@@ -714,7 +714,7 @@ Four tests used a retired quest as a probe and were re-pointed:
   - Agathions: `AgathionData`, equip and the slot-count stat.
   - The recipe craft model (`RecipeHolder`). This includes the p140 craft
     offerings and the `RequestRecipeShopMakeItem` manufacture-price check,
-    whose fields are already sent by the client.
+    whose fields are already sent by the client. *(Done 2026-12-06.)*
   - Carried over from S4:
     - Enchant item options (`EnchantItemOptions.xml`, item mask bit 4).
     - Ensoul and visual ids in the item block and the multisell/store reads.
@@ -779,6 +779,19 @@ Still open:
 **Agathions, part 2 (the summoned agathion) — done 2026-12-06.** `Player.agathion_id` is set by `SummonAgathion` (on the target) and cleared by `UnsummonAgathion` (on the caster, only when one is out). Each sends `ExUserInfoCubic` (FE 0x157, now also sent on every cubic change, as Java does) and re-broadcasts `CharInfo`, which carries the id. `OpNeedAgathion` reads it; `OpAgathionEnergy` stays Java's `return true`. Death and the Olympiad's `cleanEffects` clear it silently; the Olympiad's `removals` clears it and broadcasts `UserInfo`. The id is not saved: a worn charm's ON_EQUIP summon fires again at login through the restore-time listener.
 
 Not ported: the `ON_PLAYER_SUMMON_AGATHION`/`UNSUMMON` events, whose only listeners are the Rudolph's Blessing event and Q500 (quests are deferred), and the Ceremony of Chaos unsummon (no Ceremony of Chaos in the port).
+
+**The recipe craft model — done 2026-12-06.** Interlude's `RecipeManager` flow is gone, including the staged `AltGameCreation` craft, its `CraftPass`/`CraftFinish` tasks and the six `AltGameCreation*`/`CraftMasterwork*` config fields. Salvation has none of them. The craft is now `RequestRecipeItemMakeSelf` / `RequestRecipeShopMakeItem` over `RecipeHolder`:
+- **Checks:** the manufacturer must have more than each `<statUse>` cost (`<=` refuses, MP included), and the requester must hold the materials. `doCraft` checks both again, spends the costs (CUR_HP/MP/CP, EXP, REPUTATION), and destroys the materials.
+- **Rolls:** first Lady Luck (`Player.tryLuck`). If she doesn't smile, the recipe's rate plus the offering bonus plus `CRAFT_RATE` must beat `Rnd.get(100)`. On a success, `CRAFTING_CRITICAL` (Crafting Mastery 10312) gives the product twice. The product is drawn even on a failure, and the shop messages name it. Products come with "You have obtained", as `addItem(CRAFT)` sends.
+- **Offerings:** the client's trailing offerings are read. They must be in the bag, in count, and destroyable. Their reference-price worth, divided by `maxOffering` in whole steps (Java divides two longs), times `maxOfferingBonus`, raises the rate. No recipe on this dist takes offerings.
+- **Shop:** the buyer's price must match the shop's, within 250 units 2D in the same instance; the adena moves as a `transferItem`. `RecipeItemMakeInfo`/`RecipeShopItemInfo` carry the outcome (-1 while browsing), the price and the offering pane.
+- **The other recipe packets** got Salvation's guards:
+  - Book open/destroy refuse while casting, manufacturing or trading. Destroy also drops the recipe's shortcuts.
+  - The workshop setup refuses while casting, fighting, duelling or in a no-store zone. A rejected list closes the store with SM 1578. A quest recipe, a price over `MaxAdena` or an over-long title is refused or punished, as in Java. Quitting stands the owner up.
+  - The craft skills open the book with their own two guards.
+- `Player.isCrafting` is never observable, because a craft finishes inside its packet. Its checks (and the offline-craft logout gate) are left out.
+- **Lady Luck's quirk, kept:** the clover's reuse check reads a timestamp that the trigger cast never sets (it only `disableSkill`s), so she can smile on every roll.
+- **Gaps:** `tryLuck` is wired only into crafting; Java also calls it from the enchant, Plunder and NPC-drop rolls. `isProcessingTransaction` cannot see a trade request the player sent themselves (the port keeps no request timer). `setReputation`'s guard wake-up is not ported. A `<statUse>` other than the five that `doCraft` spends reads 0, which only matters if a recipe ever uses one; this dist uses only CUR_MP.
 
 ### S11 — Remove the deviations (2 days)
 Per D8, nothing from [CUSTOM_DIST_DEVIATIONS.md](CUSTOM_DIST_DEVIATIONS.md)

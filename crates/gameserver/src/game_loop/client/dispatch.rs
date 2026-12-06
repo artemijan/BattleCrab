@@ -534,8 +534,10 @@ pub(crate) fn on_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
             }
         }
         cop::REQUEST_RECIPE_ITEM_MAKE_SELF => {
-            if let Some(id) = cp::commerce::read_recipe_single_int(body) {
-                crate::game_loop::commerce::crafting::handle_make_self(world, client_id, id);
+            if let Some((id, offerings)) = cp::commerce::read_recipe_item_make_self(body) {
+                crate::game_loop::commerce::crafting::handle_make_self(
+                    world, client_id, id, &offerings,
+                );
             }
         }
         cop::REQUEST_RECIPE_SHOP_MANAGE_LIST => {
@@ -547,9 +549,9 @@ pub(crate) fn on_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
             }
         }
         cop::REQUEST_RECIPE_SHOP_LIST_SET => {
-            if let Some(lines) = cp::commerce::read_recipe_shop_list_set(body) {
-                crate::game_loop::commerce::crafting::handle_list_set(world, client_id, lines);
-            }
+            // `None` is Java's null list, which the handler answers.
+            let lines = cp::commerce::read_recipe_shop_list_set(body);
+            crate::game_loop::commerce::crafting::handle_list_set(world, client_id, lines);
         }
         cop::REQUEST_RECIPE_SHOP_MANAGE_QUIT => {
             crate::game_loop::commerce::crafting::handle_manage_quit(world, client_id)
@@ -562,13 +564,8 @@ pub(crate) fn on_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
             }
         }
         cop::REQUEST_RECIPE_SHOP_MAKE_ITEM => {
-            if let Some((manufacturer, recipe)) = cp::commerce::read_recipe_shop_make_item(body) {
-                crate::game_loop::commerce::crafting::handle_shop_make_item(
-                    world,
-                    client_id,
-                    manufacturer,
-                    recipe,
-                );
+            if let Some(req) = cp::commerce::read_recipe_shop_make_item(body) {
+                crate::game_loop::commerce::crafting::handle_shop_make_item(world, client_id, &req);
             }
         }
         // Henna / dye symbols (G16).

@@ -246,6 +246,15 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             .map(|n| flat_add(Stat::TalismanSlots, n))
             .into_iter()
             .collect(),
+        // `CraftRate` / `CraftingCritical`: `AbstractStatAddEffect`s too.
+        "CraftRate" => param("amount")
+            .map(|n| flat_add(Stat::CraftRate, n))
+            .into_iter()
+            .collect(),
+        "CraftingCritical" => param("amount")
+            .map(|n| flat_add(Stat::CraftingCritical, n))
+            .into_iter()
+            .collect(),
         "AgathionSlot" => param("amount")
             .map(|n| flat_add(Stat::AgathionSlots, n))
             .into_iter()

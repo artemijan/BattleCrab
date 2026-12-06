@@ -8,6 +8,7 @@
 
 pub(in crate::game_loop) mod henna;
 pub mod inventory;
+pub(crate) mod luck;
 pub(crate) mod pc_cafe;
 pub(crate) mod player_info;
 pub(in crate::game_loop) mod reco;

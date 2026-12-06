@@ -232,7 +232,7 @@ fn learn_refused_without_craft_ability() {
 }
 
 /// Self-craft success: materials + MP consumed, product created, make-info +
-/// earned message sent.
+/// "obtained" message sent.
 #[test]
 fn self_craft_success_consumes_and_rewards() {
     let (mut world, ..) = cast_test_world();
@@ -249,7 +249,7 @@ fn self_craft_success_consumes_and_rewards() {
     let mp0 = pvit(&world, 3001).cur_mp;
     drain(&mut rx);
 
-    crafting::handle_make_self(&mut world, 1, RECIPE_LIST);
+    crafting::handle_make_self(&mut world, 1, RECIPE_LIST, &[]);
 
     let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
     assert_eq!(inv.count_of(PRODUCT), 1, "product crafted");
@@ -262,8 +262,8 @@ fn self_craft_success_consumes_and_rewards() {
         "RecipeItemMakeInfo success=1 sent"
     );
     assert!(
-        has_sm(&out, server_packets::sm_ids::YOU_HAVE_EARNED_S1),
-        "earned message"
+        has_sm(&out, server_packets::sm_ids::YOU_HAVE_OBTAINED_S1),
+        "obtained message"
     );
 }
 
@@ -284,7 +284,7 @@ fn self_craft_missing_material_aborts() {
     let mp0 = pvit(&world, 3001).cur_mp;
     drain(&mut rx);
 
-    crafting::handle_make_self(&mut world, 1, RECIPE_LIST);
+    crafting::handle_make_self(&mut world, 1, RECIPE_LIST, &[]);
 
     let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
     assert_eq!(inv.count_of(PRODUCT), 0, "nothing crafted");
@@ -311,9 +311,10 @@ fn self_craft_failure_consumes_materials_no_product() {
         .dwarven
         .push(RECIPE_LIST_FAIL);
     give_item(&mut world, 3001, 9001, MATERIAL, 10);
+    world.force_rolls([999_999]); // Lady Luck stays away
     drain(&mut rx);
 
-    crafting::handle_make_self(&mut world, 1, RECIPE_LIST_FAIL);
+    crafting::handle_make_self(&mut world, 1, RECIPE_LIST_FAIL, &[]);
 
     let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
     assert_eq!(inv.count_of(PRODUCT), 0, "no product on failure");
@@ -340,11 +341,11 @@ fn self_craft_draws_from_the_product_group() {
         .dwarven
         .push(RECIPE_LIST_RARE);
     give_item(&mut world, 3001, 9001, MATERIAL, 10);
-    // roll order: success (< 100), then the product draw.
-    world.force_rolls([0, 60]);
+    // Roll order: Lady Luck, success, crafting critical, then the product.
+    world.force_rolls([999_999, 0, 99, 60]);
     drain(&mut rx);
 
-    crafting::handle_make_self(&mut world, 1, RECIPE_LIST_RARE);
+    crafting::handle_make_self(&mut world, 1, RECIPE_LIST_RARE, &[]);
 
     let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
     assert_eq!(
@@ -379,16 +380,16 @@ fn manufacture_store_craft_for_customer() {
     crafting::handle_list_set(
         &mut world,
         1,
-        vec![cp::commerce::ManufactureLine {
+        Some(vec![cp::commerce::ManufactureLine {
             recipe_id: RECIPE_LIST,
             cost: 1000,
-        }],
+        }]),
     );
     assert!(crafting::is_manufacture_owner(&world, 3001), "store active");
     drain(&mut m_rx);
     drain(&mut c_rx);
 
-    crafting::handle_shop_make_item(&mut world, 2, 3001, RECIPE_LIST);
+    crafting::handle_shop_make_item(&mut world, 2, &shop_request(3001, RECIPE_LIST, 1000));
 
     let cust = world.objects.get_component::<Inventory>(&3002).unwrap();
     assert_eq!(cust.count_of(PRODUCT), 1, "product delivered to customer");
@@ -408,11 +409,182 @@ fn manufacture_store_craft_for_customer() {
         mp0 - 30.0,
         "manufacturer MP consumed"
     );
-    // Customer sees the earned message.
+    let out = drain(&mut c_rx);
+    assert!(has_sm(&out, server_packets::sm_ids::YOU_HAVE_OBTAINED_S1));
     assert!(has_sm(
-        &drain(&mut c_rx),
-        server_packets::sm_ids::YOU_HAVE_EARNED_S1
+        &out,
+        server_packets::sm_ids::C1_CREATED_S2_AFTER_RECEIVING_S3_ADENA
     ));
+    assert!(has_sm(
+        &drain(&mut m_rx),
+        server_packets::sm_ids::S2_HAS_BEEN_CREATED_FOR_C1_AFTER_THE_PAYMENT_OF_S3_ADENA_WAS_RECEIVED
+    ));
+}
+
+fn shop_request(manufacturer: i32, recipe_id: i32, price: i64) -> cp::commerce::RecipeShopMakeItem {
+    cp::commerce::RecipeShopMakeItem {
+        manufacturer,
+        recipe_id,
+        price,
+        offerings: Vec::new(),
+    }
+}
+
+/// The buyer names the price they saw; a shop that changed it since refuses
+/// the craft outright.
+#[test]
+fn a_manufacture_craft_at_a_stale_price_is_refused() {
+    let (mut world, ..) = cast_test_world();
+    install_fixtures(&mut world);
+    let _m_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let _c_rx = ingame_caster(&mut world, 2, 3002, 20, 0);
+    learn_skill(&mut world, 3001, 172);
+    world
+        .objects
+        .get_component_mut::<RecipeBook>(&3001)
+        .unwrap()
+        .dwarven
+        .push(RECIPE_LIST);
+    give_item(&mut world, 3002, 9101, MATERIAL, 10);
+    give_item(&mut world, 3002, 9102, 57, 5000);
+    crafting::handle_list_set(
+        &mut world,
+        1,
+        Some(vec![cp::commerce::ManufactureLine {
+            recipe_id: RECIPE_LIST,
+            cost: 1000,
+        }]),
+    );
+
+    crafting::handle_shop_make_item(&mut world, 2, &shop_request(3001, RECIPE_LIST, 900));
+
+    let cust = world.objects.get_component::<Inventory>(&3002).unwrap();
+    assert_eq!(cust.count_of(PRODUCT), 0);
+    assert_eq!(cust.count_of(MATERIAL), 10);
+    assert_eq!(cust.adena(), 5000);
+}
+
+fn self_crafter(world: &mut World, recipe_id: i32) -> UnboundedReceiver<bytes::Bytes> {
+    install_fixtures(world);
+    let rx = ingame_caster(world, 1, 3001, 0, 0);
+    learn_skill(world, 3001, 172);
+    world
+        .objects
+        .get_component_mut::<RecipeBook>(&3001)
+        .unwrap()
+        .dwarven
+        .push(recipe_id);
+    give_item(world, 3001, 9001, MATERIAL, 10);
+    rx
+}
+
+/// `CRAFTING_CRITICAL` (Crafting Mastery) gives a successful craft's product
+/// twice.
+#[test]
+fn a_crafting_critical_doubles_the_product() {
+    use crate::model::components::stats::StatModifiers;
+    let (mut world, ..) = cast_test_world();
+    let mut rx = self_crafter(&mut world, RECIPE_LIST);
+    world
+        .objects
+        .get_component_mut::<StatModifiers>(&3001)
+        .unwrap()
+        .add
+        .insert(crate::model::stats::Stat::CraftingCritical, 5.4);
+    // No luck, success, critical (5.4 > 5), product.
+    world.force_rolls([999_999, 0, 5, 0]);
+    drain(&mut rx);
+
+    crafting::handle_make_self(&mut world, 1, RECIPE_LIST, &[]);
+
+    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    assert_eq!(inv.count_of(PRODUCT), 2);
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::CRAFTING_CRITICAL
+    ));
+}
+
+/// Lady Luck (`tryLuck`) turns a recipe that can never succeed into a
+/// success, and fires Lucky Clover. The clover's trigger cast only disables
+/// it, while `tryLuck` looks for a reuse timestamp, so she can smile again
+/// straight away (Java's quirk, kept).
+#[test]
+fn lady_luck_saves_a_hopeless_craft() {
+    use crate::model::components::stats::{BaseStats, Vitals};
+    let (mut world, ..) = cast_test_world();
+    world.data.skill_data = crate::data::dist::skills_owned();
+    let mut rx = self_crafter(&mut world, RECIPE_LIST_FAIL);
+    world
+        .objects
+        .get_component_mut::<BaseStats>(&3001)
+        .unwrap()
+        .luc = 10;
+    // Lucky (0 < 3.448), then the critical roll and the product draw.
+    world.force_rolls([0, 99, 0]);
+    drain(&mut rx);
+
+    crafting::handle_make_self(&mut world, 1, RECIPE_LIST_FAIL, &[]);
+
+    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    assert_eq!(inv.count_of(PRODUCT), 1, "0% recipe, crafted anyway");
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::LADY_LUCK_SMILES_UPON_YOU
+    ));
+    advance_ticks(&mut world, 2); // the clover's trigger cast lands
+
+    // MP back up first: the 30 left is not more than the 30 the recipe takes.
+    world
+        .objects
+        .get_component_mut::<Vitals>(&3001)
+        .unwrap()
+        .cur_mp = 100.0;
+    world.force_rolls([0, 99, 0]);
+    crafting::handle_make_self(&mut world, 1, RECIPE_LIST_FAIL, &[]);
+    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    assert_eq!(inv.count_of(PRODUCT), 2, "lucky again within the 1.5 s");
+
+    // An unlucky roll fails as the recipe says.
+    world
+        .objects
+        .get_component_mut::<Vitals>(&3001)
+        .unwrap()
+        .cur_mp = 100.0;
+    world.force_rolls([999_999, 99]);
+    crafting::handle_make_self(&mut world, 1, RECIPE_LIST_FAIL, &[]);
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::YOU_FAILED_AT_MIXING_THE_ITEM
+    ));
+}
+
+/// A manufacturer can't craft for hire past the shop's own guards: the
+/// book stays closed while the workshop is open.
+#[test]
+fn the_recipe_book_stays_shut_while_manufacturing() {
+    let (mut world, ..) = cast_test_world();
+    let mut rx = self_crafter(&mut world, RECIPE_LIST);
+    crafting::handle_list_set(
+        &mut world,
+        1,
+        Some(vec![cp::commerce::ManufactureLine {
+            recipe_id: RECIPE_LIST,
+            cost: 0,
+        }]),
+    );
+    drain(&mut rx);
+
+    crafting::request_book_open(&mut world, 1, true);
+    let out = drain(&mut rx);
+    assert!(has_sm(
+        &out,
+        server_packets::sm_ids::YOU_MAY_NOT_ALTER_YOUR_RECIPE_BOOK_WHILE_ENGAGED_IN_MANUFACTURING
+    ));
+    assert!(
+        !out.iter()
+            .any(|p| p[0] == server_packets::opcodes::RECIPE_BOOK_ITEM_LIST)
+    );
 }
 
 /// G19 `EnlargeSlot`: Expand Dwarven Craft (1368, real dist data) raises
@@ -601,66 +773,6 @@ fn user_info_carries_the_crest_raid_points_and_cursed_stage() {
     assert_eq!(after[diffs[0]], 5, "1 + 12/3 = stage 5");
 }
 
-/// **`AltGameCreation = True` stages the craft** (G33): the session parks on
-/// the crafter (`isCrafting` — the offline-mode gate observes it), nothing is
-/// consumed up front, each pass pays its share of the stat use and "equips" a
-/// grab of materials with SM 368, and the finish settles: materials taken,
-/// product granted, session gone.
-#[test]
-fn alt_game_creation_stages_the_craft() {
-    let (mut world, ..) = cast_test_world();
-    install_fixtures(&mut world);
-    world.cfg.character.alt_game_creation = true;
-    // Zero the XP/SP knobs: the award path would level the test player against
-    // this world's EMPTY exp tables, whose recompute clamps vitals to a
-    // missing template (see the empty-fixture-tables trap).
-    world.cfg.character.alt_game_creation_xp_rate = 0.0;
-    world.cfg.character.alt_game_creation_sp_rate = 0.0;
-    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    learn_skill(&mut world, 3001, 172); // create-dwarven lvl 1 → grab 1/pass → 2 passes
-    world
-        .objects
-        .get_component_mut::<RecipeBook>(&3001)
-        .unwrap()
-        .dwarven
-        .push(RECIPE_LIST);
-    give_item(&mut world, 3001, 9001, MATERIAL, 10);
-    let mp0 = pvit(&world, 3001).cur_mp;
-    drain(&mut rx);
-
-    crafting::handle_make_self(&mut world, 1, RECIPE_LIST);
-    assert!(
-        crafting::is_crafting(&world, 3001),
-        "the staged session parked on the crafter"
-    );
-    {
-        let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
-        assert_eq!(inv.count_of(MATERIAL), 10, "nothing consumed up front");
-        assert_eq!(inv.count_of(PRODUCT), 0);
-    }
-
-    // First pass: half the stat use (30 / 2 passes), one material grabbed.
-    advance_ticks(&mut world, 1);
-    assert_eq!(pvit(&world, 3001).cur_mp, mp0 - 15.0, "per-pass stat share");
-    assert!(crafting::is_crafting(&world, 3001), "still crafting");
-    assert!(
-        has_sm(&drain(&mut rx), server_packets::sm_ids::EQUIPPED_S1_S2),
-        "the grab announced itself"
-    );
-
-    // Second pass + the finish settle.
-    advance_ticks(&mut world, 6);
-    assert!(!crafting::is_crafting(&world, 3001), "session closed");
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
-    assert_eq!(inv.count_of(PRODUCT), 1, "product crafted");
-    assert_eq!(inv.count_of(MATERIAL), 8, "materials settled at the finish");
-    assert_eq!(pvit(&world, 3001).cur_mp, mp0 - 30.0, "full stat use paid");
-    assert!(
-        has_sm(&drain(&mut rx), server_packets::sm_ids::YOU_HAVE_EARNED_S1),
-        "earned message"
-    );
-}
-
 /// **`RequestRecipeShopManagePrev` (0xC0) re-opens the seller's list.** The
 /// browse window's back button — the customer already has the store open and
 /// asks for the list again.
@@ -680,10 +792,10 @@ fn the_manufacture_browse_back_button_resends_the_list() {
     crafting::handle_list_set(
         &mut world,
         1,
-        vec![cp::commerce::ManufactureLine {
+        Some(vec![cp::commerce::ManufactureLine {
             recipe_id: RECIPE_LIST,
             cost: 1000,
-        }],
+        }]),
     );
     // The customer is targeting the shop owner, which is what Java reads.
     world.objects.add_components(&3002, TargetRef(Some(3001)));

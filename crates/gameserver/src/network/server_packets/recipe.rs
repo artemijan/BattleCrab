@@ -24,16 +24,18 @@ pub fn recipe_book_item_list(is_dwarven: bool, max_mp: i32, recipes: &[i32]) -> 
     w.into_bytes()
 }
 
-/// Port of `serverpackets/RecipeItemMakeInfo` — the self-craft ("make") window
-/// state after opening it or after a craft attempt. `id` is the recipe-list id,
-/// `is_dwarven` its book, `success` whether the last attempt succeeded (Java
-/// defaults it to true when opening).
+/// Port of `serverpackets/RecipeItemMakeInfo` — the self-craft ("make") window.
+/// `id` is the recipe-list id, `is_dwarven` its book; `success` is the last
+/// attempt's outcome, `None` when the window is only being opened (Java's
+/// `-1`). A positive `offering_max` opens the offering pane, and is the adena
+/// worth of a full offering (`RecipeHolder.getMaxOffering`).
 pub fn recipe_item_make_info(
     id: i32,
     is_dwarven: bool,
     cur_mp: i32,
     max_mp: i32,
-    success: bool,
+    success: Option<bool>,
+    offering_max: i64,
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::RECIPE_ITEM_MAKE_INFO);
@@ -41,9 +43,9 @@ pub fn recipe_item_make_info(
     w.write_i32((!is_dwarven) as i32); // 0 = Dwarven, 1 = Common
     w.write_i32(cur_mp);
     w.write_i32(max_mp);
-    w.write_i32(success as i32);
-    w.write_u8(0);
-    w.write_i64(0);
+    w.write_i32(success.map_or(-1, i32::from));
+    w.write_u8(u8::from(offering_max > 0));
+    w.write_i64(offering_max);
     w.into_bytes()
 }
 
@@ -102,13 +104,18 @@ pub fn recipe_shop_sell_list(
     w.into_bytes()
 }
 
-/// Port of `serverpackets/RecipeShopItemInfo` — the per-recipe make state shown
-/// to a buyer in a manufacturer's shop (their MP + the selected recipe).
+/// Port of `serverpackets/RecipeShopItemInfo` — one recipe of a manufacturer's
+/// shop as the buyer sees it: the manufacturer's MP, the last attempt's outcome
+/// (`None` while browsing), the price, and the offering pane as in
+/// [`recipe_item_make_info`].
 pub fn recipe_shop_item_info(
     manufacturer_oid: i32,
     recipe_id: i32,
     cur_mp: i32,
     max_mp: i32,
+    success: Option<bool>,
+    price: i64,
+    offering_max: i64,
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::RECIPE_SHOP_ITEM_INFO);
@@ -116,10 +123,10 @@ pub fn recipe_shop_item_info(
     w.write_i32(recipe_id);
     w.write_i32(cur_mp);
     w.write_i32(max_mp);
-    w.write_i32(-1); // 0xffffffff — craft time (unused here)
-    w.write_i64(0);
-    w.write_u8(0); // offering window trigger
-    w.write_i64(0);
+    w.write_i32(success.map_or(-1, i32::from));
+    w.write_i64(price);
+    w.write_u8(u8::from(offering_max > 0));
+    w.write_i64(offering_max);
     w.into_bytes()
 }
 

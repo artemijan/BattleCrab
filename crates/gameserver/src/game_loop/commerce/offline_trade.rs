@@ -108,15 +108,10 @@ pub(crate) fn can_enter_offline_mode(world: &World, object_id: i32) -> bool {
     }
     let mut can_set_shop = match store_type(world, object_id) {
         STORE_SELL | STORE_PACKAGE_SELL | STORE_BUY | STORE_MANUFACTURE => cfg.trade_enable,
-        // Java's `default:` — no store, but a craft in progress:
-        // `canSetShop = OFFLINE_CRAFT_ENABLE && player.isCrafting()`.
-        //
-        // Java `player.isCrafting()`: only the `AltGameCreation` staged craft
-        // can be observed mid-flight by another packet — the default inline
-        // craft finishes inside its own handler. With the staged machinery
-        // ported (`crafting::ActiveCraft` + the pass/finish tasks), this gate
-        // is real whenever an operator flips the config on.
-        _ => super::crafting::is_crafting(world, object_id),
+        // Java's `default:` is `OFFLINE_CRAFT_ENABLE && player.isCrafting()`,
+        // but a craft finishes inside the packet that asks for it, so no
+        // logout ever finds one in progress.
+        _ => false,
     };
     if cfg.mode_in_peace_zone
         && !crate::game_loop::space::zones::has_zone_flag(

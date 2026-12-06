@@ -88,7 +88,13 @@ pub(crate) fn handle_request_short_cut_del(world: &mut World, client_id: u32, bo
 /// whole panel (the client needs no per-slot confirmation — Java sends a
 /// fresh `ShortCutInit`; there's no delete packet). The auto-soulshot
 /// deactivation branch is skipped — no auto-soulshot system.
-fn delete_shortcut(world: &mut World, client_id: u32, object_id: i32, slot: i32, page: i32) {
+pub(in crate::game_loop) fn delete_shortcut(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    slot: i32,
+    page: i32,
+) {
     let removed = world
         .objects
         .get_component_mut::<Shortcuts>(&object_id)

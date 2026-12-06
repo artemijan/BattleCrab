@@ -177,26 +177,10 @@ pub struct CharacterConfig {
     /// `Stat.RECIPE_DWARVEN/COMMON` modifiers — no source grants those here).
     pub dwarf_recipe_limit: i32,
     pub common_recipe_limit: i32,
-    /// `CraftMasterwork` + `CraftMasterworkChance`: whether a recipe's rare
-    /// (`productionRare`) output can roll, and the fallback rarity when the
-    /// recipe omits its own.
-    pub craft_masterwork: bool,
-    /// `AltGameCreation` — the staged multi-pass craft: the create skill
-    /// animates per pass, materials are "equipped" in grabs, and the finish
-    /// awards XP/SP. `False` on this dist (crafts finish inline).
-    pub alt_game_creation: bool,
     /// `AltSubClassWithoutQuests`. Salvation still loads it, but nothing reads
     /// it: the Interlude village-master subclass menu whose quest gate it
     /// skipped is gone.
     pub alt_sub_class_without_quests: bool,
-    /// `AltGameCreationSpeed` — per-pass delay multiplier (1 here).
-    pub alt_game_creation_speed: f64,
-    /// `AltGameCreationXpRate` / `AltGameCreationSpRate` /
-    /// `AltGameCreationRareXpSpRate` — the staged craft's reward scaling.
-    pub alt_game_creation_xp_rate: f64,
-    pub alt_game_creation_sp_rate: f64,
-    pub alt_game_creation_rare_xpsp_rate: f64,
-    pub craft_masterwork_chance: i32,
     /// `AutoLearnSkills`: when true, `Player.rewardSkills` grants every class
     /// skill reachable at the player's level (not just autoGet skills), on
     /// enter-world and every level-up (Java `giveAvailableSkills`).
@@ -740,14 +724,7 @@ impl Default for CharacterConfig {
             crafting_enabled: true,
             dwarf_recipe_limit: 100,
             common_recipe_limit: 100,
-            craft_masterwork: false,
-            alt_game_creation: false,
             alt_sub_class_without_quests: false,
-            alt_game_creation_speed: 1.0,
-            alt_game_creation_xp_rate: 1.0,
-            alt_game_creation_sp_rate: 1.0,
-            alt_game_creation_rare_xpsp_rate: 1.0,
-            craft_masterwork_chance: 10,
             auto_learn_skills: false,
             auto_learn_skills_without_items: true,
             auto_learn_divine_inspiration: false,
@@ -1047,17 +1024,8 @@ impl CharacterConfig {
             crafting_enabled: p.get_bool("CraftingEnabled", d.crafting_enabled),
             dwarf_recipe_limit: p.get_int("DwarfRecipeLimit", d.dwarf_recipe_limit),
             common_recipe_limit: p.get_int("CommonRecipeLimit", d.common_recipe_limit),
-            // Salvation dropped `CraftMasterwork` / `AltGameCreation*`; the
-            // Interlude crafting paths stay inert until the S10 rewrite.
-            craft_masterwork: false,
-            alt_game_creation: false,
             alt_sub_class_without_quests: p
                 .get_bool("AltSubClassWithoutQuests", d.alt_sub_class_without_quests),
-            alt_game_creation_speed: d.alt_game_creation_speed,
-            alt_game_creation_xp_rate: d.alt_game_creation_xp_rate,
-            alt_game_creation_sp_rate: d.alt_game_creation_sp_rate,
-            alt_game_creation_rare_xpsp_rate: d.alt_game_creation_rare_xpsp_rate,
-            craft_masterwork_chance: d.craft_masterwork_chance,
             auto_learn_skills: p.get_bool("AutoLearnSkills", d.auto_learn_skills),
             auto_learn_skills_without_items: p.get_bool(
                 "AutoLearnSkillsWithoutItems",

@@ -1889,6 +1889,8 @@ fn the_slot_effects_add_their_counts() {
     };
     assert_eq!(flat(3322, 1), [(Stat::TalismanSlots, 1.0)]);
     assert_eq!(flat(35069, 1), [(Stat::AgathionSlots, 1.0)]);
+    // Crafting Mastery: `CraftingCritical`, another `AbstractStatAddEffect`.
+    assert_eq!(flat(10312, 4), [(Stat::CraftingCritical, 5.4)]);
 }
 
 /// `SkillPowerAdd` lands on `SKILL_POWER_ADD`, and so does a `DIFF`

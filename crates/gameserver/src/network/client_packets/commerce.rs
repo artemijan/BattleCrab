@@ -298,12 +298,17 @@ pub struct ManufactureLine {
 }
 
 /// `RequestRecipeShopListSet` (0xBB): the manufacture recipes + prices the
-/// seller set. Java: `count(int)` then `count × (id:int, cost:long)`; a
-/// negative cost aborts the whole read (Java nulls `_items`).
+/// seller set. Java: `count(int)` then `count × (id:int, cost:long)`.
+///
+/// `None` is Java's `_manufactureRecipes == null`, which the handler answers
+/// rather than drops: a count that is not positive or does not match the
+/// bytes left, or any negative cost. The `MAX_ITEM_IN_PACKET` cap needs the
+/// config, so the handler applies it.
 pub fn read_recipe_shop_list_set(body: &[u8]) -> Option<Vec<ManufactureLine>> {
+    const BATCH_LENGTH: usize = 12;
     let mut r = PacketReader::new(body);
     let count = r.read_i32()?;
-    if !(0..=500).contains(&count) {
+    if count <= 0 || count as usize * BATCH_LENGTH != r.remaining() {
         return None;
     }
     let mut items = Vec::with_capacity(count as usize);
@@ -318,14 +323,44 @@ pub fn read_recipe_shop_list_set(body: &[u8]) -> Option<Vec<ManufactureLine>> {
     Some(items)
 }
 
-/// `RequestRecipeShopMakeItem` (0xBF): `manufacturerId(int)`, `recipeId(int)`,
-/// then an unused long.
-pub fn read_recipe_shop_make_item(body: &[u8]) -> Option<(i32, i32)> {
+/// The trailing `offeringsCount(int), {objectId(int), count(long)}[]` of the
+/// two craft requests: items given up for a better success chance. Java reads
+/// nothing past a count that is not positive.
+fn read_offerings(r: &mut PacketReader) -> Option<Vec<(i32, i64)>> {
+    let count = r.read_i32()?;
+    let mut offerings = Vec::new();
+    for _ in 0..count.max(0) {
+        offerings.push((r.read_i32()?, r.read_i64()?));
+    }
+    Some(offerings)
+}
+
+/// `RequestRecipeItemMakeSelf` (0xB8): `recipeId(int)` and the offerings.
+pub fn read_recipe_item_make_self(body: &[u8]) -> Option<(i32, Vec<(i32, i64)>)> {
     let mut r = PacketReader::new(body);
-    let manufacturer = r.read_i32()?;
-    let recipe_id = r.read_i32()?;
-    let _unknown = r.read_i64()?;
-    Some((manufacturer, recipe_id))
+    let id = r.read_i32()?;
+    Some((id, read_offerings(&mut r)?))
+}
+
+/// `RequestRecipeShopMakeItem` (0xBF).
+#[derive(Debug, Clone)]
+pub struct RecipeShopMakeItem {
+    pub manufacturer: i32,
+    pub recipe_id: i32,
+    /// The price the buyer saw; the craft is refused when it no longer
+    /// matches the shop's.
+    pub price: i64,
+    pub offerings: Vec<(i32, i64)>,
+}
+
+pub fn read_recipe_shop_make_item(body: &[u8]) -> Option<RecipeShopMakeItem> {
+    let mut r = PacketReader::new(body);
+    Some(RecipeShopMakeItem {
+        manufacturer: r.read_i32()?,
+        recipe_id: r.read_i32()?,
+        price: r.read_i64()?,
+        offerings: read_offerings(&mut r)?,
+    })
 }
 
 /// `RequestRecipeShopMakeInfo` (0xBE): `playerObjectId(int)`, `recipeId(int)`.
@@ -335,7 +370,7 @@ pub fn read_recipe_shop_make_info(body: &[u8]) -> Option<(i32, i32)> {
 }
 
 /// The single-int recipe packets (`RequestRecipeBookDestroy` 0xB6,
-/// `RequestRecipeItemMakeInfo` 0xB7, `RequestRecipeItemMakeSelf` 0xB8): one int.
+/// `RequestRecipeItemMakeInfo` 0xB7): one int.
 pub fn read_recipe_single_int(body: &[u8]) -> Option<i32> {
     PacketReader::new(body).read_i32()
 }

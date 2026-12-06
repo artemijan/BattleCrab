@@ -333,30 +333,13 @@ pub(crate) fn give_sp(world: &mut World, caster_oid: i32, target_oid: i32, sp: i
     }
 }
 
-/// `OpenCommonRecipeBook`/`OpenDwarfRecipeBook.instant`: players only,
-/// refused while a private store (incl. manufacture) is up, then
-/// `RecipeManager.requestBookOpen`.
+/// `OpenCommonRecipeBook`/`OpenDwarfRecipeBook.instant`: players only.
 pub(crate) fn open_recipe_book(world: &mut World, caster_oid: i32, dwarven: bool) {
-    use server_packets::sm_ids;
     if world
         .objects
-        .get_component::<crate::model::Player>(&caster_oid)
-        .is_some()
+        .has_component::<crate::model::Player>(&caster_oid)
     {
-        let store_type = world
-            .objects
-            .get_component::<crate::model::Player>(&caster_oid)
-            .map(|p| p.store_type)
-            .unwrap_or(0);
-        if store_type != 0 {
-            send_sm(
-                world,
-                caster_oid,
-                sm_ids::ITEM_CREATION_IS_NOT_POSSIBLE_WHILE_ENGAGED_IN_A_TRADE,
-            );
-        } else if let Some(cid) = helpers::client_for_player(world, caster_oid) {
-            crate::game_loop::commerce::crafting::request_book_open(world, cid, dwarven);
-        }
+        crate::game_loop::commerce::crafting::open_book_by_skill(world, caster_oid, dwarven);
     }
 }
 

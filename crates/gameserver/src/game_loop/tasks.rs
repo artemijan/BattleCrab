@@ -11,7 +11,6 @@ use super::character::reco;
 use super::character::sit_stand;
 use super::clans;
 use super::combat;
-use super::commerce::crafting;
 use super::commerce::shop;
 use super::events;
 use super::items::cursed_weapon;
@@ -640,12 +639,6 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             }
             ScheduledTask::PunishmentExpire { punishment_id } => {
                 punishment::on_expire(world, punishment_id)
-            }
-            ScheduledTask::CraftPass { crafter_oid } => {
-                crafting::handle_craft_pass(world, crafter_oid)
-            }
-            ScheduledTask::CraftFinish { crafter_oid } => {
-                crafting::handle_craft_finish(world, crafter_oid)
             }
             ScheduledTask::CastleFunctionRenew {
                 castle_id,

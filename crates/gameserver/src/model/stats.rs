@@ -190,6 +190,11 @@ pub enum Stat {
     TalismanSlots,
     BroochJewels,
     AgathionSlots,
+    /// Java `Stat.CRAFT_RATE` / `CRAFTING_CRITICAL`: a flat bonus to a craft's
+    /// success chance, and the chance (percent) that a successful craft gives
+    /// its product twice. Crafting Mastery (10312) carries the critical.
+    CraftRate,
+    CraftingCritical,
     MaxBuffSlots,
     DamageZoneVuln,
     /// Java `Stat.TRANSFER_DAMAGE_SUMMON_PERCENT` — the share of incoming
