@@ -518,6 +518,11 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **`Faceoff`** (10320): the `FACEOFF` flag; another creature's `Heal`, `ManaHeal` or `ManaHealByLevel` does nothing to its bearer (Salvation's `ManaHeal` checks it too, Essence's does not). `HpCpHeal` is to check it when it is ported.
 - **Left on Essence:** that commit's `ServitorShareSkills`, not a Salvation effect.
 
+**`Plunder` and `StealAbnormal` — done 2026-12-06, from Essence (bc08657a8).**
+- **`Plunder`** (Wild Plunder 10700, Plunder 10702/10548, Reverse Plunder 19309): behind `calcMagicSuccess`, a live monster's spoil table is rolled and swept at once; its death rolls no second sweep. Salvation's handler differs from Essence's in two places, both ported: an already-plundered target answers "Plunder skill has been already used on this target" (3712), and `tryLuck` is asked once per sweep, doubling every count when Lady Luck smiles.
+- **`StealAbnormal`** (Steal Divinity 1440, Blue Talisman - Buff Steal 8332): from another player only, `calcCancelStealEffects`' picks move to the caster with their remaining time. Salvation's handler has none of Essence's unstealable abnormal types. The pick is shared with `DispelByCategory` (`max` 0 takes one, negative takes none, as Java).
+- **Left on Essence:** that commit's `UnsummonCubic`, not a Salvation effect.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.
