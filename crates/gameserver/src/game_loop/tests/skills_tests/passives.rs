@@ -7,7 +7,7 @@ use super::*;
 /// starting gear (`initialEquipment.xml`, replayed through the equip-slot logic)
 /// and *all* the class's level-1 autoGet skills (`skillTrees`), computed the
 /// same way enter-world does, must show exactly the numbers the Java client
-/// draws — including the Spellcraft-boosted casting speed of 499. Locks in the
+/// draws — including the Spellcraft-boosted casting speed of 599. Locks in the
 /// finalizer fixes (pDef levelMod + slot-sub, mDef MEN×levelMod, RunSpeedBoost,
 /// `(int)` truncation) *and* the armor-conditioned passives end to end.
 #[test]
@@ -54,21 +54,21 @@ fn human_mystic_lvl1_full_loadout_matches_java_client() {
     let b = Player::from_char(&data, &chr);
     let c = &b.combat;
     // Displayed via `(int)`/`as i32` truncation, matching the Java client panel.
-    assert_eq!(c.p_atk as i32, 2, "p.atk");
-    assert_eq!(c.m_atk as i32, 8, "m.atk");
+    assert_eq!(c.p_atk as i32, 3, "p.atk");
+    assert_eq!(c.m_atk as i32, 9, "m.atk");
     assert_eq!(c.p_def as i32, 52, "p.def");
-    assert_eq!(c.accuracy, 31, "p.accuracy");
-    assert_eq!(c.evasion, 23, "p.evasion");
-    assert_eq!(c.crit_hit as i32, 60, "p.critical");
-    assert_eq!(c.p_atk_spd, 384, "atk speed");
+    assert_eq!(c.accuracy, 34, "p.accuracy");
+    assert_eq!(c.evasion, 26, "p.evasion");
+    assert_eq!(c.crit_hit as i32, 61, "p.critical");
+    assert_eq!(c.p_atk_spd, 392, "atk speed");
     assert_eq!(b.speeds.run_spd as i32, 159, "run speed");
-    assert_eq!(c.m_def as i32, 54, "m.def");
-    assert_eq!(c.magic_accuracy, 15, "m.accuracy");
-    assert_eq!(c.magic_evasion, 15, "m.evasion");
-    assert_eq!(c.m_crit_hit as i32, 50, "m.critical");
+    assert_eq!(c.m_def as i32, 56, "m.def");
+    assert_eq!(c.magic_accuracy, 28, "m.accuracy");
+    assert_eq!(c.magic_evasion, 28, "m.evasion");
+    assert_eq!(c.m_crit_hit as i32, 59, "m.critical");
     assert_eq!(
-        c.m_atk_spd, 499,
-        "cast speed (333 × Spellcraft 1.5 in a robe)"
+        c.m_atk_spd, 599,
+        "cast speed (333 × WIT 1.197 × CHA 1.002 × Spellcraft 1.5 in a robe)"
     );
 
     // --- Now drive the real enter-world refresh tail (expertise + conditioned
@@ -82,19 +82,21 @@ fn human_mystic_lvl1_full_loadout_matches_java_client() {
     passive_skills::refresh_conditioned_passives(&mut world, 4212);
     assert_eq!(
         pcs(&world, 4212).m_atk_spd,
-        499,
+        599,
         "cast speed after enter-world refresh tail"
     );
     assert_eq!(
         pcs(&world, 4212).p_atk as i32,
-        2,
+        3,
         "p.atk after enter-world refresh tail"
     );
 }
 
 /// The armor-conditioned passives close the last gap: Spellcraft (163) multiplies
-/// a robe mystic's casting speed by 1.5 (333 → 499), while Magician's Movement
+/// a robe mystic's casting speed by 1.5 (399 → 599), while Magician's Movement
 /// (118) stays inert (its −20% atk-speed penalty is gated to non-robe armor).
+/// Out of the robe Spellcraft's other branch takes 50% off, which Java's 0.7
+/// multiplier floor holds at 399 × 0.7 = 279.
 #[test]
 fn spellcraft_passive_raises_mystic_cast_speed_in_a_robe() {
     const DIST: &str = crate::data::DIST_GAME;
@@ -122,17 +124,17 @@ fn spellcraft_passive_raises_mystic_cast_speed_in_a_robe() {
     // passives in: Spellcraft's MAGIC branch (+50%) applies, while Magician's
     // Movement stays inert (its −20% atk-speed penalty is gated to non-robe).
     assert_eq!(
-        bundle.combat.m_atk_spd, 499,
-        "Spellcraft: 333 × 1.5 in a robe"
+        bundle.combat.m_atk_spd, 599,
+        "Spellcraft: 399 × 1.5 in a robe"
     );
     assert_eq!(
-        bundle.combat.p_atk_spd, 384,
+        bundle.combat.p_atk_spd, 392,
         "Magician's Movement stays inert in a robe"
     );
     bundle.spawn_into(&mut world);
 
-    // Take the robe legs off: the MAGIC condition now fails (bare legs read as
-    // NONE), so `refresh_conditioned_passives` drops Spellcraft's bonus.
+    // Take the robe legs off: a robe chest over bare legs reads as NONE, so
+    // `refresh_conditioned_passives` swaps Spellcraft's bonus for its penalty.
     world
         .objects
         .get_component_mut::<Inventory>(&4211)
@@ -141,8 +143,8 @@ fn spellcraft_passive_raises_mystic_cast_speed_in_a_robe() {
     passive_skills::refresh_conditioned_passives(&mut world, 4211);
     assert_eq!(
         pcs(&world, 4211).m_atk_spd,
-        333,
-        "no robe → Spellcraft bonus gone"
+        279,
+        "no robe → Spellcraft's -50%, floored at ×0.7"
     );
 }
 
@@ -150,8 +152,8 @@ fn spellcraft_passive_raises_mystic_cast_speed_in_a_robe() {
 /// Mystic learns Weapon Mastery (249) at getLevel 7, whose `-30%
 /// MagicalAttackSpeed` is gated to `<weaponType>BOW/POLE`. Wielding a (non
 /// bow/pole) staff in a no-grade robe, that effect must NOT apply, so casting
-/// speed stays Spellcraft's 499 — but before the `<weaponType>` gate was
-/// honored it dropped to 349 (499 × 0.7). Driven through the real relogin path
+/// speed stays Spellcraft's 599 — but before the `<weaponType>` gate was
+/// honored it dropped to 419 (599 × 0.7). Driven through the real relogin path
 /// (delevel filter → `from_char` → enter-world refresh tail); the no-grade robe
 /// keeps the armor grade-penalty out of it, isolating the weapon-condition bug.
 #[test]
@@ -239,7 +241,7 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
     // 2. Build the player from the (filtered) select data.
     let b = Player::from_char(&world.data, &chr);
     assert_eq!(
-        b.combat.m_atk_spd, 499,
+        b.combat.m_atk_spd, 599,
         "cast speed after from_char (Spellcraft ×1.5 in a robe)"
     );
     b.spawn_into(&mut world);
@@ -248,13 +250,13 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
     expertise::refresh_expertise_penalty(&mut world, 4213);
     assert_eq!(
         pcs(&world, 4213).m_atk_spd,
-        499,
+        599,
         "cast speed after expertise refresh"
     );
     passive_skills::refresh_conditioned_passives(&mut world, 4213);
     assert_eq!(
         pcs(&world, 4213).m_atk_spd,
-        499,
+        599,
         "cast speed after conditioned-passive refresh"
     );
 }

@@ -414,7 +414,7 @@ fn wyvern_manager_exchanges_strider_and_crystals_for_wyvern() {
     assert!(
         pkts.iter()
             .filter_map(|p| decode_npc_html(p))
-            .any(|h| h.contains("ready to go")),
+            .any(|h| h.contains("You have ridden the wyvern")),
         "wyvernmanager-04 (success) served"
     );
 }

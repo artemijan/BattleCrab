@@ -1018,6 +1018,11 @@ restore Salvation's data where the dist was edited:
   - Confuse is carried by 1105 and 1213 only. Curse Discord (1163) is a `Distrust` skill, on S7's unported-effect list.
   - The Valakas Meteor Storm scope is `VALAKAS_SCOPE`. Under the old name it parsed as single-target and could hit Valakas himself.
 - **`Link` bypass:** this was a real gap. The whitelist was Interlude's; it is now Salvation's 57 pages, and a `teleporter/` page needs a teleporter targeted (Java's "precaution"). The `RequestLinkHtml` and bypass-casing tests use Salvation pages: Galladucci's `multisell 300974001`, and the Happy Hours `Multisell 34262xx` buttons for the capitalised verb.
+- **Armour condition:** this was a real gap. `ConditionUsingItemType` is now Salvation's form:
+  - A chest counts only with matching legs, or as full armour. A chest over bare or mismatched legs reads as NONE.
+  - Legs with no chest fall through to the worn mask, with an untyped left-hand armour treated as a SHIELD.
+  - Outside a full robe, Spellcraft's −50% branch now applies (floored at ×0.7).
+- **Stat tests:** the mystic stat tests use Salvation's WIT/CHA bonuses and Apprentice's Wand (cast speed 599, attack speed 392). The wyvern success page, ClanMaster's 9000-04 gate (Salvation has no 9000-03) and the territory residence skills (castles grant none) are updated too.
 - **Gap:** the NPC finalized-stats parity test (Interlude's Stakato 22109, which Salvation lacks) is removed. Re-derive it on a Salvation monster against the Java server with the parity recorder.
 - **Gap:** Salvation's custom SchemeBuffer NPC (Thiago, 50008, `type="SchemeBuffer"`, no spawn) has no port. Its `buffer_schemes` boot load and the store/delete DB commands stay for it.
 

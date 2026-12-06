@@ -8,7 +8,7 @@ use super::*;
 /// `UserInfo` is right the first time (the casting-speed-349 bug). A robe
 /// mystic delevelled to 4 has Weapon Mastery 2 (getLevel 14) fall outside the
 /// 9-level grace and drop to level 1, but keeps Spellcraft (getLevel 1), so
-/// casting speed stays 499.
+/// casting speed stays 599.
 #[test]
 fn delevel_filter_on_select_keeps_passive_stats() {
     const DIST: &str = crate::data::DIST_GAME;
@@ -53,7 +53,7 @@ fn delevel_filter_on_select_keeps_passive_stats() {
 
     // `from_char` on the corrected skills: Weapon Mastery at 1, Spellcraft
     // kept, so the casting-speed bonus is folded in and the first UserInfo is
-    // 499 (not 349).
+    // 599 (not 419).
     let bundle = Player::from_char(&world.data, &chr);
     assert_eq!(
         bundle.skills.0.get(&249),
@@ -62,7 +62,7 @@ fn delevel_filter_on_select_keeps_passive_stats() {
     );
     assert!(bundle.skills.0.contains_key(&163), "Spellcraft survives");
     assert_eq!(
-        bundle.combat.m_atk_spd, 499,
+        bundle.combat.m_atk_spd, 599,
         "Spellcraft's casting-speed bonus intact"
     );
 }
@@ -70,7 +70,7 @@ fn delevel_filter_on_select_keeps_passive_stats() {
 /// A live level-down (`check_player_skills`) downgrades a now-too-high passive
 /// and re-folds the stat block: Weapon Mastery 2 (249, getLevel 14, +m.atk)
 /// drops to level 1 at level 4, lowering m.atk, while Spellcraft (getLevel 1)
-/// stays and keeps casting speed at 499. Only passive skills move stats — step 4.
+/// stays and keeps casting speed at 599. Only passive skills move stats — step 4.
 #[test]
 fn live_delevel_removes_passive_and_recomputes_stats() {
     const DIST: &str = crate::data::DIST_GAME;
@@ -121,7 +121,7 @@ fn live_delevel_removes_passive_and_recomputes_stats() {
             .contains_key(&163),
         "Spellcraft kept"
     );
-    // Weapon Mastery 2's extra +m.atk is gone; Spellcraft's casting-speed bonus (499)
+    // Weapon Mastery 2's extra +m.atk is gone; Spellcraft's casting-speed bonus (599)
     // is now un-corrupted by 249 and correctly folded from the reduced book.
     assert!(
         pcs(&world, 4214).m_atk < m_atk_with_mastery,
@@ -129,7 +129,7 @@ fn live_delevel_removes_passive_and_recomputes_stats() {
     );
     assert_eq!(
         pcs(&world, 4214).m_atk_spd,
-        499,
+        599,
         "recompute re-folds only the surviving passives"
     );
 }

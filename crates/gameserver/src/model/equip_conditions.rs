@@ -9,10 +9,11 @@ use super::inventory::Inventory;
 use super::skill::active_buff::ActiveBuff;
 use super::skill::effects::StatModifierEffect;
 
-/// Port of `ConditionUsingItemType.testImpl`'s armor branch (the only branch a
-/// robe passive's `<armorType>` mask reaches): the condition passes when the
-/// worn chest — and, unless the chest is full-armor, the worn legs — matches the
-/// mask, treating a bare slot as `ArmorType::NONE`.
+/// Port of `ConditionUsingItemType.testImpl`'s armor branch, Salvation's form.
+/// A worn chest counts only with matching legs (or as full armor); a chest
+/// with bare or mismatched legs reads as `ArmorType::NONE`, as do two bare
+/// slots. Legs with no chest fall through to the worn mask, every equipped
+/// armor's type OR-ed together.
 pub(crate) fn armor_condition_passes(
     mask: u8,
     inventory: &Inventory,
@@ -22,23 +23,48 @@ pub(crate) fn armor_condition_passes(
     use crate::data::item_data::kinds::ArmorType;
     use crate::model::inventory::PaperdollSlot;
     const NONE_BIT: u8 = ArmorType::None.mask_bit();
-    let Some(chest) = inventory.paperdoll_item(PaperdollSlot::Chest) else {
-        return mask & NONE_BIT != 0;
-    };
-    if mask & items.armor_type(chest.item_id).mask_bit() == 0 {
-        return false;
+    let chest = inventory.paperdoll_item(PaperdollSlot::Chest);
+    let legs = inventory.paperdoll_item(PaperdollSlot::Legs);
+    match (chest, legs) {
+        (None, None) => mask & NONE_BIT != 0,
+        (Some(chest), None) => {
+            let full_armor = items
+                .get(chest.item_id)
+                .is_some_and(|t| t.body_part == SLOT_FULL_ARMOR);
+            if full_armor {
+                mask & items.armor_type(chest.item_id).mask_bit() != 0
+            } else {
+                mask & NONE_BIT != 0
+            }
+        }
+        (Some(chest), Some(legs)) => {
+            let chest_type = items.armor_type(chest.item_id);
+            if chest_type == items.armor_type(legs.item_id) {
+                mask & chest_type.mask_bit() != 0
+            } else {
+                mask & NONE_BIT != 0
+            }
+        }
+        (None, Some(_)) => mask & worn_armor_mask(inventory, items) != 0,
     }
-    if items
-        .get(chest.item_id)
-        .map(|t| t.body_part == SLOT_FULL_ARMOR)
-        .unwrap_or(false)
-    {
-        return true;
-    }
-    let Some(legs) = inventory.paperdoll_item(PaperdollSlot::Legs) else {
-        return mask & NONE_BIT != 0;
-    };
-    mask & items.armor_type(legs.item_id).mask_bit() != 0
+}
+
+/// Java `Inventory.getWearedMask` over the armor bits: the type of every
+/// equipped armor, where an untyped left-hand armor is a `SHIELD`
+/// (`Armor`'s constructor). Weapon bits never meet an armor mask.
+fn worn_armor_mask(inventory: &Inventory, items: &crate::data::item_data::ItemData) -> u8 {
+    use crate::data::item_data::SLOT_L_HAND;
+    use crate::data::item_data::kinds::{ArmorType, ItemKind};
+    inventory
+        .equipped_items()
+        .into_iter()
+        .filter_map(|item| items.get(item.item_id).map(|t| (item.item_id, t)))
+        .filter(|(_, t)| t.kind == ItemKind::Armor)
+        .map(|(id, t)| match items.armor_type(id) {
+            ArmorType::None if t.body_part == SLOT_L_HAND => ArmorType::Shield,
+            other => other,
+        })
+        .fold(0, |m, ty| m | ty.mask_bit())
 }
 
 /// Whether a skill effect's `<weaponType>` condition (`mask`, an OR of

@@ -173,12 +173,12 @@ fn clan_master_dialog_gates_on_leadership() {
     assert_eq!(html, page("9000-01.htm"));
 
     // Leader-gated page as a non-leader → the -no variant.
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script ClanMaster 9000-03.htm"));
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script ClanMaster 9000-04.htm"));
     let html = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
         .expect("gated html");
-    assert_eq!(html, page("9000-03-no.htm"));
+    assert_eq!(html, page("9000-04-no.htm"));
 
     // As a leader → the real page.
     world
@@ -186,12 +186,12 @@ fn clan_master_dialog_gates_on_leadership() {
         .get_component_mut::<Player>(&3001)
         .unwrap()
         .clan_leader = true;
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script ClanMaster 9000-03.htm"));
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script ClanMaster 9000-04.htm"));
     let html = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
         .expect("leader html");
-    assert_eq!(html, page("9000-03.htm"));
+    assert_eq!(html, page("9000-04.htm"));
 }
 
 /// **The Salvation roster is one packet for the whole clan.** Every member is
