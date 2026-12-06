@@ -133,6 +133,8 @@ pub const REQUEST_SHAPE_SHIFTING_ITEM: u16 = 0xC7;
 pub const REQUEST_ITEM_ENSOUL: u16 = 0x108;
 /// `RequestTryEnSoulExtraction` — take one soul crystal option back out.
 pub const REQUEST_TRY_EN_SOUL_EXTRACTION: u16 = 0x128;
+/// `RequestExPledgeLevelUp` — the clan window's level-up button.
+pub const EX_PLEDGE_LEVEL_UP: u16 = 0x141;
 /// Item auction (G30.5): bid on / request info about an auctioneer's auction.
 pub const REQUEST_BID_ITEM_AUCTION: u16 = 0x36;
 pub const REQUEST_INFO_ITEM_AUCTION: u16 = 0x37;

@@ -733,11 +733,30 @@ Four tests used a retired quest as a probe and were re-pointed:
     - The premium (4th) henna slot.
       *(Done 2026-12-06.)*
 - **Clans:**
-  - `ClanLevelData` exp-based levelling.
+  - `ClanLevelData` exp-based levelling. *(Done 2026-12-06.)*
   - Mastery and development points.
   - Clan shop.
   - Contribution.
   - The pledge V2 packets that go with these: 14 client and about 11 server.
+
+**Clan levels (`ClanLevelData`) — done 2026-12-06.**
+- `ClanLevelData` loads the 16 rows (levels 0–15). Test worlds load the real file too, because every join path reads its caps.
+- **Levelling:** `Clan.levelUpClan` spends reputation instead of the Interlude SP, adena and Blood Mark ladder.
+  - The cost is the current level's `exp`; there is no level-up past 15.
+  - It sends SM 1787 and then `changeLevel`, and ends with `ExPledgeShowInfoUpdate` (0xFE 0x1DF) to the leader.
+  - The village master keeps its 5103 flourish. `RequestExPledgeLevelUp` (ex 0x141) runs the same flow without it.
+- **`changeLevel` order now follows Java:** the leader's siege skills and the level-5 line come first, then the clan-wide level line and `PledgeShowInfoUpdate`.
+  - Removed the port's own per-member pledge-class recompute and UserInfo broadcast, which Java doesn't have (added 2026-07). A crown that the new level would change now shows at the member's next login.
+  - `removeSiegeSkills` below level 5 is still not ported.
+- **Member caps:** `commonMembers` caps pledge type 0 and `eliteMembers` caps every other type, replacing `getMaxNrOfMembers`.
+  - Invite, open-join and reorganize read them.
+  - A full unit of any type answers SM 1835 with the clan name, where Interlude's sub-units answered "The clan is full".
+  - The academy bound is Salvation's: Lv 75 or third class.
+- **`RequestPledgeReorganizeMember`** moves only the named member (Interlude swapped two).
+  - It gates on the target type's cap; the SM carries "Common Members" or "Elite Members".
+  - It no longer checks that the sub-unit exists. Moving an online member into a type the clan lacks founds an "ELITE" unit led by the clan leader (`Player.setPledgeType` → `createSubPledge`).
+- `//pledge setlevel` accepts 0–15 (`getMaxLevel`), not 0–11.
+- **Not done:** Salvation has no `create_academy`/`create_royal`/`create_knight`/`rename_pledge`/`assign_subpl_leader` village-master verbs, but the port still serves them. This is a removal still to do.
 
 **Ensoul, part 1 (data, persistence, skills, item block) — done 2026-10-30.** `EnsoulData` loads the 742 options, 104 stones and 10 fee grades. It keeps Java's `put`-per-`first` quirk: C's second block replaces its first, so C keeps only the practice-gemstone fee. Items carry two regular slots and one special slot. They load from `item_special_abilities` and are rewritten with the item on every flush. The data half of Java's restore (equipable, known option, position under the template's slot count) runs in `from_char`. An equipped ensouled weapon's skills go into the transient `OptionSkills`, and the conditioned passive pump now reads that component, so their stats come from the pump. The equip listener's expertise gate (`crystalType.isGreater(expertiseLevel)`) now covers augment bonuses too, which the port had been applying regardless. The enter-world apply has no gate, as in Java. The item block sets `SOUL_CRYSTAL` (0x10).
 

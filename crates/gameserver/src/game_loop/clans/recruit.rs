@@ -795,7 +795,7 @@ pub(crate) fn handle_request_pledge_sign_in_for_open_joining_method(
         );
         return;
     }
-    if clan.sub_pledge_members_count(0) >= clan.max_members_of(0) {
+    if clan.sub_pledge_members_count(0) >= world.data.clan_levels.member_limit(clan.level, 0) {
         send_sm_with(
             world,
             player,

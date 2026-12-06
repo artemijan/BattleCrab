@@ -110,7 +110,8 @@ fn check_clan_join_condition(
         );
         return false;
     }
-    if (target.level > 40 || class_level(world, target.class_id) >= 2) && pledge_type == -1 {
+    // Salvation's academy bound: Lv 75 / third class (Interlude's was 40 / second).
+    if (target.level > 75 || class_level(world, target.class_id) >= 3) && pledge_type == -1 {
         send_sm_with(
             world,
             requestor_oid,
@@ -125,17 +126,17 @@ fn check_clan_join_condition(
         );
         return false;
     }
-    if clan.sub_pledge_members_count(pledge_type) >= clan.max_members_of(pledge_type) {
-        if pledge_type == 0 {
-            send_sm_with(
-                world,
-                requestor_oid,
-                sm_ids::S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS,
-                &[SmParam::Text(clan.name.clone())],
-            );
-        } else {
-            send_sm_with(world, requestor_oid, sm_ids::THE_CLAN_IS_FULL, &[]);
-        }
+    // `ClanLevelData`'s cap for the type; Salvation sends the clan-name line
+    // for every pledge type (Interlude's sub-units got "The clan is full").
+    if clan.sub_pledge_members_count(pledge_type)
+        >= world.data.clan_levels.member_limit(clan.level, pledge_type)
+    {
+        send_sm_with(
+            world,
+            requestor_oid,
+            sm_ids::S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS,
+            &[SmParam::Text(clan.name.clone())],
+        );
         return false;
     }
     true

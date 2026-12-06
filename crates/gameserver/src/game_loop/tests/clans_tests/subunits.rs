@@ -252,17 +252,20 @@ fn rename_assign_reorganize_and_vacate_on_leave() {
             .contains(&server_packets::sm_ids::C1_HAS_BEEN_SELECTED_AS_THE_CAPTAIN_OF_S2)
     );
 
-    // Reorganize: P3003 (main pledge) trades places with the royal unit's
-    // plain roster slot — captaincy (a separate `leader_id` lookup) stays with
-    // P3005 regardless of P3005's own `pledge_type`, matching Java where a
-    // captain's `pledge_type` never changes just because they lead a unit.
+    // Reorganize: Salvation moves only the named member (P3003 → 100); the
+    // selected member (P3005) keeps its type, and the captaincy (a separate
+    // `leader_id` lookup) stays with P3005.
+    let p3005_type = world.clans[&5000].member(3005).unwrap().pledge_type;
     clans::handle_request_pledge_reorganize_member(
         &mut world,
         1,
         &reorganize_body("P3003", 100, "P3005"),
     );
     assert_eq!(world.clans[&5000].member(3003).unwrap().pledge_type, 100);
-    assert_eq!(world.clans[&5000].member(3005).unwrap().pledge_type, 0);
+    assert_eq!(
+        world.clans[&5000].member(3005).unwrap().pledge_type,
+        p3005_type
+    );
     assert_eq!(
         world
             .objects

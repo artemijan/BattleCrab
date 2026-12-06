@@ -917,6 +917,7 @@ async fn character_create_inserts_into_real_schema() {
         enchant_hp_bonus: crate::data::EnchantHpBonusData::empty(),
         ensoul: crate::data::EnsoulData::empty(),
         appearance: Default::default(),
+        clan_levels: crate::data::clan_level_data::ClanLevelData::load_from(crate::data::DIST_GAME),
         agathions: crate::data::AgathionData::empty(),
         experience_loss: crate::data::ExperienceLossData::empty(),
         map_region: crate::data::MapRegionData::empty(),

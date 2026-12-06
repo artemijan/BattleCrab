@@ -15,6 +15,21 @@ pub struct PledgeStanding {
     pub at_war: bool,
 }
 
+/// Port of `pledgeV2/ExPledgeShowInfoUpdate` — the clan window's level
+/// panel: the clan id, then `ClanLevelData`'s next-level cost and the common
+/// and elite caps at the clan's level.
+pub fn ex_pledge_show_info_update(
+    clan: &crate::model::clan::Clan,
+    levels: &crate::data::clan_level_data::ClanLevelData,
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PLEDGE_SHOW_INFO_UPDATE);
+    w.write_i32(clan.id);
+    w.write_i32(levels.level_exp(clan.level));
+    w.write_i32(levels.common_member_limit(clan.level));
+    w.write_i32(levels.elite_member_limit(clan.level));
+    w.into_bytes()
+}
+
 /// Port of `serverpackets/PledgeShowInfoUpdate` — the clan-info refresh.
 pub fn pledge_show_info_update(
     clan: &crate::model::clan::Clan,

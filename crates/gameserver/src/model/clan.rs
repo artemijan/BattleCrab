@@ -377,38 +377,6 @@ impl Clan {
 }
 
 impl Clan {
-    /// Java `Clan.getMaxNrOfMembers(pledgeType)` — the member cap per pledge
-    /// type at this clan's level. The full retail table is ported even though
-    /// only the main pledge (0) can be joined until sub-units land (G18
-    /// slice 6).
-    pub fn max_members_of(&self, pledge_type: i32) -> usize {
-        match pledge_type {
-            0 => match self.level {
-                0 => 10,
-                1 => 15,
-                2 => 20,
-                3 => 30,
-                _ => 40,
-            },
-            -1 => 20,
-            100 | 200 => {
-                if self.level == 11 {
-                    30
-                } else {
-                    20
-                }
-            }
-            1001 | 1002 | 2001 | 2002 => {
-                if self.level >= 9 {
-                    25
-                } else {
-                    10
-                }
-            }
-            _ => 0,
-        }
-    }
-
     /// Java `getSubPledgeMembersCount(pledgeType)`.
     pub fn sub_pledge_members_count(&self, pledge_type: i32) -> usize {
         self.members

@@ -900,6 +900,9 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::REQUEST_SHAPE_SHIFTING_ITEM => {
             crate::game_loop::items::appearance::handle_apply(world, client_id, ex_body)
         }
+        exop::EX_PLEDGE_LEVEL_UP => {
+            crate::game_loop::clans::handle_ex_pledge_level_up(world, client_id)
+        }
         exop::REQUEST_ITEM_ENSOUL => {
             crate::game_loop::items::ensoul::handle_request_item_ensoul(world, client_id, ex_body)
         }

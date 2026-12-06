@@ -12,6 +12,7 @@ pub mod castle_siege_guards;
 pub mod castle_zone_data;
 pub mod category_data;
 pub mod clan_hall_data;
+pub mod clan_level_data;
 pub mod cubic_data;
 pub mod cursed_weapon_data;
 /// The real datapack, loaded once per test process — the fixture every test
@@ -257,6 +258,9 @@ pub struct GameData {
     pub ensoul: EnsoulData,
     /// `AppearanceItemData` — the appearance stones.
     pub appearance: appearance_data::AppearanceData,
+    /// `ClanLevelData` — the reputation each clan level costs, and the member
+    /// caps per level.
+    pub clan_levels: clan_level_data::ClanLevelData,
     /// `AgathionData` — the skills a worn agathion charm grants.
     pub agathions: AgathionData,
     pub experience_loss: ExperienceLossData,
@@ -445,6 +449,7 @@ impl GameData {
             enchant_hp_bonus: EnchantHpBonusData::load_from(file_path),
             ensoul: EnsoulData::load_from(file_path),
             appearance,
+            clan_levels: clan_level_data::ClanLevelData::load_from(file_path),
             agathions,
             experience_loss: ExperienceLossData::load_from_with(file_path, maximum_player_level),
             map_region: MapRegionData::load_from(file_path),
@@ -530,6 +535,9 @@ impl GameData {
             enchant_hp_bonus: EnchantHpBonusData::empty(),
             ensoul: EnsoulData::empty(),
             appearance: Default::default(),
+            // Loaded, not empty: every clan-join path reads the member caps,
+            // and a zero cap would refuse every invite (the file is 16 rows).
+            clan_levels: clan_level_data::ClanLevelData::load_from(DIST_GAME),
             agathions: AgathionData::empty(),
             experience_loss: ExperienceLossData::empty(),
             map_region: MapRegionData::empty(),

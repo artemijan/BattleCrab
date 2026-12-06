@@ -78,12 +78,12 @@ pub(crate) use membership::{
 };
 pub(crate) use ranks::{
     broadcast_clan_status, handle_cancel_clan_leader_change, handle_change_clan_leader,
-    handle_increase_clan_level, handle_learn_pledge_skill, handle_request_give_nick_name,
-    handle_request_pledge_member_info, handle_request_pledge_member_list,
-    handle_request_pledge_member_power_info, handle_request_pledge_power,
-    handle_request_pledge_power_grade_list, handle_request_pledge_reorganize_member,
-    handle_request_pledge_set_member_power_grade, handle_request_pledge_skill_info,
-    show_pledge_skill_list,
+    handle_ex_pledge_level_up, handle_increase_clan_level, handle_learn_pledge_skill,
+    handle_request_give_nick_name, handle_request_pledge_member_info,
+    handle_request_pledge_member_list, handle_request_pledge_member_power_info,
+    handle_request_pledge_power, handle_request_pledge_power_grade_list,
+    handle_request_pledge_reorganize_member, handle_request_pledge_set_member_power_grade,
+    handle_request_pledge_skill_info, show_pledge_skill_list,
 };
 pub(crate) use recruit::{
     handle_request_pledge_draft_list_apply, handle_request_pledge_draft_list_search,
@@ -339,61 +339,42 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
     Some(clan_id)
 }
 
-/// `Clan.changeLevel` (admin `//pledge setlevel`): set the level, persist it,
-/// and refresh every online member — Java broadcasts `YOUR_CLAN_S_LEVEL_HAS_
-/// INCREASED` + `PledgeShowInfoUpdate`, and AdminPledge re-broadcasts UserInfo
-/// (`RELATION, CLAN`). Siege-skill grant/removal on the level-5 boundary is
-/// deferred (no siege system yet).
+/// Java `Clan.changeLevel` (Salvation): persist, set the level, then — with
+/// the leader online — at level 5+ the siege/leader skills and the "can now
+/// accumulate reputation" line to the leader. Only after that does the clan
+/// get `YOUR_CLAN_LEVEL_HAS_RISEN` and `PledgeShowInfoUpdate`. Java sends
+/// nothing per member: no pledge-class recompute and no UserInfo, so a crown
+/// that the new level would change shows at the member's next login.
+/// `removeSiegeSkills` below level 5 is not ported (only `//pledge setlevel`
+/// lowers a level).
 pub(crate) fn set_clan_level(world: &mut World, clan_id: i32, level: i32) {
-    let member_ids: Vec<i32> = {
-        let Some(clan) = world.clans.get_mut(&clan_id) else {
-            return;
-        };
-        clan.level = level;
-        clan.members.iter().map(|m| m.char_id).collect()
+    let Some(clan) = world.clans.get_mut(&clan_id) else {
+        return;
     };
+    clan.level = level;
+    let leader_id = clan.leader_id;
     let _ = world.db.send(DbCommand::UpdateClanLevel { clan_id, level });
-    let info = server_packets::pledge_show_info_update(
-        world.clans.get(&clan_id).expect("checked above"),
-        pledge_standing(world, clan_id),
-    );
-    broadcast_to_clan(world, clan_id, &info);
+    if leader_id != 0
+        && let Some(cid) = client_for_player(world, leader_id)
+        && level > 4
+    {
+        apply_siege_skills_to_leader(world, clan_id, leader_id);
+        helpers::send_sm_bare_to_client(
+            world,
+            cid,
+            sm_ids::NOW_THAT_YOUR_CLAN_LEVEL_IS_ABOVE_LEVEL_5_IT_CAN_ACCUMULATE_CLAN_REPUTATION,
+        );
+    }
     broadcast_to_clan(
         world,
         clan_id,
         &crate::network::enter_world::system_message(sm_ids::YOUR_CLAN_S_LEVEL_HAS_INCREASED),
     );
-    for oid in member_ids {
-        // The level change may cross a pledge-class boundary (the on-head crown);
-        // recompute per member before the UserInfo/CharInfo re-broadcast.
-        let pledge_class = world
-            .clans
-            .get(&clan_id)
-            .map_or(0, |c| c.pledge_class_of(oid));
-        if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
-            p.pledge_class = pledge_class;
-        }
-        // `setPledgeClass` → `checkItemRestriction()`.
-        crate::game_loop::items::check_item_restriction(world, oid);
-        super::character::player_info::broadcast_user_info(world, oid);
-    }
-    // Java `Clan.changeLevel`: on reaching the siege min level the online leader
-    // gains the siege/leader skills (`SiegeManager.addSiegeSkills(leader)`).
-    let leader_id = world.clans.get(&clan_id).map(|c| c.leader_id).unwrap_or(0);
-    if leader_id != 0 && client_for_player(world, leader_id).is_some() {
-        apply_siege_skills_to_leader(world, clan_id, leader_id);
-        // Java `changeLevel`: crossing level 5 tells the leader the clan can now
-        // accumulate reputation.
-        if level > 4
-            && let Some(cid) = client_for_player(world, leader_id)
-        {
-            helpers::send_sm_bare_to_client(
-                world,
-                cid,
-                sm_ids::NOW_THAT_YOUR_CLAN_LEVEL_IS_ABOVE_LEVEL_5_IT_CAN_ACCUMULATE_CLAN_REPUTATION,
-            );
-        }
-    }
+    let info = server_packets::pledge_show_info_update(
+        world.clans.get(&clan_id).expect("checked above"),
+        pledge_standing(world, clan_id),
+    );
+    broadcast_to_clan(world, clan_id, &info);
 }
 
 /// `Clan.addReputationScore` (admin `//pledge rep`): add signed points, clamp,
