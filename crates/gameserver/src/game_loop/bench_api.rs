@@ -255,6 +255,7 @@ fn bench_char(object_id: i32, name: &str) -> CharData {
         hennas: vec![],
         recipe_book: vec![],
         variables: vec![],
+        daily_missions: vec![],
         pets: vec![],
         summons: vec![],
         shortcuts: vec![],

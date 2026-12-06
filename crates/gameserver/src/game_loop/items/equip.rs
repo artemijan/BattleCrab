@@ -74,6 +74,11 @@ pub(crate) fn use_equipable_item(
         use_etc_item(world, client_id, object_id, item_object_id);
         return;
     }
+    // Java `UseItem`'s over-enchant protection, after the slot gates and
+    // before the mid-cast queueing.
+    if crate::game_loop::items::enchant::over_enchant_on_use(world, object_id, item_object_id) {
+        return;
+    }
 
     let mid_swing = world
         .objects

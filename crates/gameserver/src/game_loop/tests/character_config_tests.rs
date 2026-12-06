@@ -298,30 +298,19 @@ fn the_enchant_blacklist_vetoes_an_otherwise_enchantable_item() {
     assert!(c.enchant_black_list.binary_search(&57).is_err(), "adena");
 }
 
-/// **The deviation.** Java infers the three ceilings from enchant-group names;
-/// this dist names no accessory group, so retail leaves the accessory ceiling
-/// at 0 and destroys every enchanted ring/earring/necklace on login. The port
-/// reads a derived 0 as "no group data" instead. See
-/// `docs/CUSTOM_DIST_DEVIATIONS.md`.
+/// Java infers the three ceilings from enchant-group names. This dist names
+/// no accessory group, so Salvation's post-pass gives accessories the armour
+/// ceiling; all three are then the highest range + 1.
 #[test]
-fn the_accessory_ceiling_is_absent_on_this_dist_and_is_not_read_as_zero() {
+fn the_enchant_ceilings_derive_as_salvation_does() {
     use crate::data::item_data::{TYPE2_ACCESSORY, TYPE2_SHIELD_ARMOR, TYPE2_WEAPON};
     let e = &dist::game_data().enchant;
-    assert_eq!(e.max_weapon_enchant, 29, "derived from the WEAPON groups");
-    assert_eq!(e.max_armor_enchant, 29, "derived from the ARMOR groups");
-    assert_eq!(
-        e.max_accessory_enchant, 0,
-        "no group name matches ACCESSORIES/RING/EARRING/NECK on this dist"
-    );
-
-    assert_eq!(e.max_enchant_for_type2(TYPE2_WEAPON), Some(29));
-    assert_eq!(e.max_enchant_for_type2(TYPE2_SHIELD_ARMOR), Some(29));
-    assert_eq!(
-        e.max_enchant_for_type2(TYPE2_ACCESSORY),
-        None,
-        "a derived 0 is absent data, not a ceiling of zero — reading it as \
-         zero would destroy every enchanted accessory on the server"
-    );
+    assert_eq!(e.max_weapon_enchant, 30, "WEAPON groups' 29, + 1");
+    assert_eq!(e.max_armor_enchant, 30, "ARMOR groups' 29, + 1");
+    assert_eq!(e.max_accessory_enchant, 30, "no accessory group: armour's");
+    assert_eq!(e.max_enchant_for_type2(TYPE2_WEAPON), Some(30));
+    assert_eq!(e.max_enchant_for_type2(TYPE2_SHIELD_ARMOR), Some(30));
+    assert_eq!(e.max_enchant_for_type2(TYPE2_ACCESSORY), Some(30));
 }
 
 // ---------------------------------------------------------------------------
@@ -462,7 +451,7 @@ fn the_over_enchant_sweep_destroys_only_the_offending_instance() {
     // A real equipable weapon (type2 = WEAPON). `combat_test_world` carries no
     // enchant groups, so set the ceiling directly — the *derivation* from
     // `EnchantItemGroups.xml` is pinned by
-    // `the_accessory_ceiling_is_absent_on_this_dist_and_is_not_read_as_zero`.
+    // `the_enchant_ceilings_derive_as_salvation_does`.
     const SWORD: i32 = 2; // Long Sword
     let ceiling = 29;
     world.data.enchant.max_weapon_enchant = ceiling;
@@ -496,6 +485,50 @@ fn the_over_enchant_sweep_destroys_only_the_offending_instance() {
         inv.by_object_id(9_000_002).is_some(),
         "its plain duplicate — same item id — must survive"
     );
+}
+
+/// Salvation `UseItem`: clicking an over-enchanted item destroys it, warns
+/// (two chat lines and a banner) and punishes; a GM is exempt.
+#[test]
+fn using_an_over_enchanted_item_destroys_it_and_warns() {
+    use crate::model::inventory::Inventory;
+    use crate::model::punishment::IllegalActionPunishment;
+
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    world.data.item_data = dist::items_owned();
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    world.cfg.character.over_enchant_protection = true;
+    world.cfg.character.over_enchant_punishment = IllegalActionPunishment::Broadcast;
+    world.data.enchant.max_weapon_enchant = 30;
+    const SWORD: i32 = 2;
+    {
+        let World { data, objects, .. } = &mut world;
+        let inv = objects.get_component_mut::<Inventory>(&3001).unwrap();
+        inv.add_item(&data.item_data, 9_000_001, SWORD, 1);
+        inv.set_enchant_level(9_000_001, 31);
+        inv.add_item(&data.item_data, 9_000_002, SWORD, 1);
+        inv.set_enchant_level(9_000_002, 30);
+    }
+    drain(&mut rx);
+    on_packet(&mut world, 1, use_item_packet(9_000_001));
+    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    assert!(inv.by_object_id(9_000_001).is_none(), "+31 is past 30");
+    let pkts = drain(&mut rx);
+    assert!(
+        pkts.iter()
+            .filter_map(|p| system_message_text(p))
+            .any(|t| t.contains("You have over-enchanted items!")),
+        "the warning"
+    );
+    assert!(
+        pkts.iter()
+            .any(|p| is_ex(p, server_packets::opcodes::EX_SHOW_SCREEN_MESSAGE))
+    );
+
+    // At the ceiling the item is left alone.
+    on_packet(&mut world, 1, use_item_packet(9_000_002));
+    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    assert!(inv.by_object_id(9_000_002).is_some(), "+30 is not past 30");
 }
 
 // ---------------------------------------------------------------------------

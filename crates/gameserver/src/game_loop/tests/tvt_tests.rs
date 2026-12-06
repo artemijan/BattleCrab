@@ -910,10 +910,7 @@ fn can_register_honours_every_ported_busy_gate() {
 /// **skill-locked** — not invul alone — and the same for servitors, so nobody
 /// gets a free shot while the scoreboard is up. `teleport_out` thaws all of it.
 ///
-/// The servitor half deviates from Java on purpose: Java's thaw block re-runs
-/// the *freeze* calls on the servitor (a copy-paste), leaving a pet
-/// invulnerable and unable to act for the rest of the session with nothing to
-/// undo it. See `docs/CUSTOM_DIST_DEVIATIONS.md`.
+/// Salvation's thaw block unfreezes the servitor as well as the owner.
 #[test]
 fn end_fight_freezes_players_and_servitors_and_teleport_out_thaws_them() {
     use crate::model::components::combat::{Immobilized, SkillsDisabled};
@@ -952,10 +949,7 @@ fn end_fight_freezes_players_and_servitors_and_teleport_out_thaws_them() {
 
     tvt::teleport_out(&mut world);
     assert!(!frozen(&world, owner), "the participant is thawed");
-    assert!(
-        !frozen(&world, pet),
-        "and so is the servitor — Java leaves this one frozen forever"
-    );
+    assert!(!frozen(&world, pet), "and so is the servitor");
 }
 
 /// The arena stand-up regroups each side like Java's `StartFight`: old

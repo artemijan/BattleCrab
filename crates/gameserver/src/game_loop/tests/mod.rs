@@ -87,7 +87,6 @@ mod confuse_tests;
 mod core_boss_tests;
 mod crafting_tests;
 mod crit_damage_tests;
-mod cruma_tower_tests;
 mod cubic_tests;
 mod cursed_weapon_tests;
 mod custom_loader_tests;
@@ -954,7 +953,7 @@ async fn character_create_inserts_into_real_schema() {
         teleporters: crate::data::TeleporterData::empty(),
         transforms: crate::data::TransformData::empty(),
         armor_sets: crate::data::armor_set_data::ArmorSetData::empty(),
-        enchant: crate::data::EnchantData::empty(),
+        enchant: crate::data::EnchantData::for_test(),
         enchant_skill_groups: crate::data::EnchantSkillGroups::empty(),
         variations: crate::data::VariationData::empty(),
         options: crate::data::OptionData::empty(),

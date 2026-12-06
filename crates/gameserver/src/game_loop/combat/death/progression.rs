@@ -384,17 +384,14 @@ pub(crate) fn set_level(world: &mut World, player_oid: i32, new_level: i32) {
                 as i32;
         pvitals.max_cp =
             crate::model::max_vitals::calc_max_cp(data, &t, base, p.level, mods) as i32;
-        if leveled_up {
-            // Classic level-up: all vitals refill (Mobius Java only refills
-            // CP here, but retail Classic restores HP/MP too).
-            vitals.cur_hp = vitals.max_hp as f64;
-            vitals.cur_mp = vitals.max_mp as f64;
-            pvitals.cur_cp = pvitals.max_cp as f64;
+        vitals.cur_hp = vitals.cur_hp.min(vitals.max_hp as f64);
+        vitals.cur_mp = vitals.cur_mp.min(vitals.max_mp as f64);
+        // `PlayerStat.addLevel`: a level gained refills CP only.
+        pvitals.cur_cp = if leveled_up {
+            pvitals.max_cp as f64
         } else {
-            vitals.cur_hp = vitals.cur_hp.min(vitals.max_hp as f64);
-            vitals.cur_mp = vitals.cur_mp.min(vitals.max_mp as f64);
-            pvitals.cur_cp = pvitals.cur_cp.min(pvitals.max_cp as f64);
-        }
+            pvitals.cur_cp.min(pvitals.max_cp as f64)
+        };
         p.recalculate_stats(data, base, mods, inventory, &mut speeds, &mut combat);
     }
 
@@ -575,7 +572,7 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
 
 /// Java `Player.checkPlayerSkills` + `deacreaseSkillLevel`, as a reusable
 /// filter: downgrade or remove the entries in `skills` that the character's
-/// `level` no longer supports (config `StrictDelevelSkillRemoval` grace),
+/// `level` no longer supports (Java's 9-level grace),
 /// persisting each change to `character_skills`. Mutates `skills` in place and
 /// returns the applied `(skill_id, Some(new_level) | None)` changes so the
 /// caller can sync panel shortcuts and — for a live player — recompute passive

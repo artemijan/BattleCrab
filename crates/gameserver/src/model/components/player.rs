@@ -314,8 +314,7 @@ pub struct OlympiadObserver {
 /// (Java `SiegeFlag._isAdvanced`). Same NPC as the basic camp (35062); the
 /// flag only changes how much damage the thing takes.
 ///
-/// **Deliberate deviation from Java** — see `docs/CUSTOM_DIST_DEVIATIONS.md`.
-/// `SiegeFlagStatus.reduceHp` reads:
+/// A Java bug fixed (plan F16). `SiegeFlagStatus.reduceHp` reads:
 ///
 /// ```text
 /// if (isAdvancedHeadquarter()) super.reduceHp(value / 2, …);

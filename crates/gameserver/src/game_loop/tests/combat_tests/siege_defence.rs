@@ -593,9 +593,7 @@ fn siege_guard_aggros_intruding_attacker() {
 ///
 /// Java's `SiegeFlagStatus.reduceHp` omits an `else`, so upstream the advanced
 /// camp takes `value/2 + value` — 1.5x, making the noble-only skill *worse*
-/// than the basic one. This port halves instead, a deliberate deviation
-/// recorded in `docs/CUSTOM_DIST_DEVIATIONS.md`; the test pins the intended
-/// behaviour so a future "fix toward Java" has to argue with it.
+/// than the basic one. The port halves: a Java bug fixed (plan F16).
 #[test]
 fn an_advanced_headquarters_takes_half_damage() {
     use model::components::player::AdvancedHeadquarter;

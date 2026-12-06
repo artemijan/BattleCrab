@@ -1112,12 +1112,8 @@ fn set_team(world: &mut World, player: i32, team: u8) {
 /// `setInvul` + `setImmobilized` + `disable/enableAllSkills`, applied to the
 /// participant **and their servitor**.
 ///
-/// **Deviation from Java, deliberate.** Java's thaw block unfreezes the player
-/// but re-runs `setInvul(true)`/`setImmobilized(true)`/`disableAllSkills()` on
-/// the servitor — plainly a copy-paste of the freeze block, since nothing ever
-/// undoes it. A pet that survived a TvT event would stay invulnerable and
-/// unable to move or cast for the rest of the session. Recorded in
-/// `docs/CUSTOM_DIST_DEVIATIONS.md`.
+/// Salvation's `EndFight` freezes and later thaws both the player and their
+/// servitors.
 fn set_frozen(world: &mut World, player: i32, frozen: bool) {
     use crate::model::components::combat::{Immobilized, SkillsDisabled};
 

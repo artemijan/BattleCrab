@@ -581,7 +581,7 @@ impl GameData {
             teleporters: TeleporterData::empty(),
             transforms: TransformData::empty(),
             armor_sets: armor_set_data::ArmorSetData::empty(),
-            enchant: EnchantData::empty(),
+            enchant: EnchantData::for_test(),
             enchant_skill_groups: EnchantSkillGroups::empty(),
             variations: VariationData::empty(),
             options: OptionData::empty(),

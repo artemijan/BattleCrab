@@ -167,8 +167,8 @@ pub struct EnchantData {
     /// contains `WEAPON`, or one of `ACCESSORIES`/`RING`/`EARRING`/`NECK`,
     /// or neither (armour).
     ///
-    /// That inference is why the accessory ceiling is **0** on this dist —
-    /// see [`Self::max_enchant_for_type2`].
+    /// After the parse a missing accessory ceiling takes the armour one, and
+    /// all three get +1 (Salvation `parseDocument`'s tail).
     pub max_weapon_enchant: i32,
     pub max_armor_enchant: i32,
     pub max_accessory_enchant: i32,
@@ -199,6 +199,18 @@ impl EnchantData {
 
     pub fn empty() -> Self {
         Self::default()
+    }
+
+    /// No groups or scrolls, but the dist's derived ceilings (30 each), so a
+    /// test world's enchanted gear is not read as over a ceiling of 0.
+    #[cfg(test)]
+    pub fn for_test() -> Self {
+        Self {
+            max_weapon_enchant: 30,
+            max_armor_enchant: 30,
+            max_accessory_enchant: 30,
+            ..Self::default()
+        }
     }
 
     /// A branded scroll's definition, if `item_id` is one.
@@ -268,6 +280,18 @@ impl EnchantData {
         (chance + bonus_rate).min(100.0)
     }
 
+    /// The over-enchant ceiling for an item's `type2` (Java's `isWeapon()` /
+    /// `TYPE2_ACCESSORY` / other-armour arms in `EnterWorld` and `UseItem`);
+    /// `None` for anything else, which Java never checks.
+    pub fn max_enchant_for_type2(&self, type2: i32) -> Option<i32> {
+        match type2 {
+            crate::data::item_data::TYPE2_WEAPON => Some(self.max_weapon_enchant),
+            crate::data::item_data::TYPE2_ACCESSORY => Some(self.max_accessory_enchant),
+            crate::data::item_data::TYPE2_SHIELD_ARMOR => Some(self.max_armor_enchant),
+            _ => None,
+        }
+    }
+
     /// Whether `scroll` may enchant `target` at its current level, mirroring
     /// `EnchantScroll.isValid` + `AbstractEnchantItem.isValid` for the
     /// no-support case:
@@ -281,31 +305,6 @@ impl EnchantData {
     /// - the scroll's `targetGrade` must equal the target's `crystalTypePlus`.
     ///
     /// `scroll_is_weapon` is the scroll template's `EtcItemType::is_enchant_weapon`.
-    /// The `OverEnchantProtection` ceiling for an item, by `type2`. `None`
-    /// means **no ceiling is configured**, which is not the same as a ceiling
-    /// of zero.
-    ///
-    /// That distinction is a deliberate deviation from Java and it matters
-    /// here. Java infers the ceilings from enchant-group *names*, and this
-    /// dist's four groups are `ARMOR_GROUP`, `FULL_ARMOR_GROUP`,
-    /// `FIGHTER_WEAPON_GROUP` and `MAGE_WEAPON_GROUP` — none of which matches
-    /// its accessory patterns. Java therefore leaves `_maxAccessoryEnchant` at
-    /// its initial **0** and, with `OverEnchantProtection = True`, destroys
-    /// every enchanted ring, earring and necklace in the inventory on login
-    /// and jails the owner. That is data absence being read as a limit of
-    /// zero. The port treats a derived `0` as "this category has no group
-    /// data, so there is nothing to measure against" and leaves such items
-    /// alone. See `docs/CUSTOM_DIST_DEVIATIONS.md`.
-    pub fn max_enchant_for_type2(&self, type2: i32) -> Option<i32> {
-        let ceiling = match type2 {
-            crate::data::item_data::TYPE2_WEAPON => self.max_weapon_enchant,
-            crate::data::item_data::TYPE2_ACCESSORY => self.max_accessory_enchant,
-            crate::data::item_data::TYPE2_SHIELD_ARMOR => self.max_armor_enchant,
-            _ => return None,
-        };
-        (ceiling > 0).then_some(ceiling)
-    }
-
     pub fn is_target_valid(
         &self,
         scroll: &EnchantScroll,
@@ -445,12 +444,12 @@ impl EnchantData {
                                 .map(|c| c.max)
                                 .max()
                                 .unwrap_or(0);
-                            let upper = name.to_ascii_uppercase();
-                            let slot = if upper.contains("WEAPON") {
+                            // Java's `name.contains` is case-sensitive.
+                            let slot = if name.contains("WEAPON") {
                                 &mut self.max_weapon_enchant
                             } else if ["ACCESSORIES", "RING", "EARRING", "NECK"]
                                 .iter()
-                                .any(|k| upper.contains(k))
+                                .any(|k| name.contains(k))
                             {
                                 &mut self.max_accessory_enchant
                             } else {
@@ -477,6 +476,14 @@ impl EnchantData {
                 _ => {}
             }
         }
+        // "In case there is no accessories group set."
+        if self.max_accessory_enchant == 0 {
+            self.max_accessory_enchant = self.max_armor_enchant;
+        }
+        // "Max enchant values are set to current max enchant + 1."
+        self.max_weapon_enchant += 1;
+        self.max_armor_enchant += 1;
+        self.max_accessory_enchant += 1;
     }
 
     fn parse_scrolls(&mut self, content: &str) {

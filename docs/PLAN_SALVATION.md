@@ -339,7 +339,7 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **Transforms:** `TransformLevelData.getStats(stat, default)` makes the 60 transforms with `<levels>` ignore `<base>`/`<moving>` at levels that have data. Rust reads `<base>`/`<moving>` only. Transform `getBaseDefBySlot` is unused.
 - **NPC crit cap:** `npc_stats` caps NPC crit at the player cap. In Java NPCs are uncapped and only summons are capped.
 - **Brooch jewels** (`SHOTS_BONUS` ruby/sapphire) only reach the stat once item skills land.
-- **Deviations to clear in S11:** Rust refills HP/MP on level-up.
+- **Level-up refill:** cleared in S11; a level gained refills CP only, as `PlayerStat.addLevel`.
 - **Test environment:** `dist/game/data/geodata` was emptied in the working tree on 2026-10-29. The 8 geodata-dependent tests (`geo::tests::loads_real_dist_geodata`, `npc_path_tests`, the tower-mob test) fail until it is restored.
 
 ### S7 — Skills (2–3 weeks)
@@ -411,7 +411,7 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **`reduceHp` for every creature:** a monster now gets the stun break and both creature kinds get the Real Target break (`Rnd.get(100) <= 3` on every non-DoT hit). The stun break follows `calcStunBreak`'s abnormal-time guard, so a stun doubled by Skill Mastery holds until it is back to its normal length. A GM whose access level has `giveDamage="false"` deals nothing.
 - **NPC order** is `Attackable.reduceCurrentHp`'s: loot rights, `addDamage` (hate and the AI reaction, which now calls the minion pack), the raid curse, the second minion call, then the events and the HP cut. Before this, a damaging hit never called the pack.
 - **Damage lines:** the attacker's `C1_HAS_INFLICTED` line reports the adjusted amount (moved into `reduceCurrentHp` by the next slice).
-- **Kept:** the advanced-HQ halving deviation (S11).
+- **Kept:** the advanced-HQ halving, now a Java bug fix (F16).
 
 **`sendDamageMessage` — done 2026-10-29.**
 - **One sender** (`combat::damage_message`), called from the end of `apply_physical_damage` and door damage with the amount that landed, after the HP cut and any death. The call-site lines in the auto-attack and skill-damage paths are gone. Every `reduceCurrentHp` with an attacker now reports, so DoT ticks, reflect, counters, the servitor's Transfer Pain share, Open Chest and GM kills send the line too. Water and falling damage call it with the player as their own attacker.
@@ -755,6 +755,8 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F10 The reward claim counter never resets, though the refusal says "for this cycle". Reset it weekly.
 - [x] F11 The contribution rank writes no scores for a cycle other than 0 or 1, which corrupts the packet. Treat any cycle but 1 as the previous one.
 - [x] F12 Any clan member can rewrite the clan notice through `RequestExPledgeAnnounceSet`. Gate it on the leader, as the community board's notice edit is.
+- [x] F16 `SiegeFlagStatus.reduceHp` has no `else`, so an advanced HQ (skill 326) takes `value/2 + value`, 1.5× damage: the noble upgrade is worse than the basic camp. The port halves.
+- [x] F17 Salvation's `ShadowWeapons/exchange_d.html` links multisell 306893001, which Salvation does not ship, so a player holding only D-grade coupons cannot exchange them. The dist now carries 306893001 as the D-coupon entries of Salvation's own combined list, 306893003.
 - [x] F14 `requestReward` pays whenever `isLevelUpMission()`, which the level handler always answers true, so any clan member could claim every main-class level reward (reputation, fame, item) at any level. Pay only once the level is reached.
 - [x] F15 Java's `deleteCharByObjId` leaves `character_daily_rewards`, so a reused object id inherits completed missions. Delete it with the character. (The port's own `delete_char` deleted only the `characters` row; it now clears every table Java clears.)
 - [x] F13 `getSiegeSkills(noble)` adds Build Advanced Headquarters (326) for a noble, so `removeSiegeSkills` strips it from a noble ex-leader, though 326 is also an `autoGet` noble-tree skill. It stays lost until relog. Leave 326 to the noble tree.
@@ -953,7 +955,7 @@ Not ported: the `ON_PLAYER_SUMMON_AGATHION`/`UNSUMMON` events, whose only listen
   - **Not reproduced:** Java's `applyVisualSetSkills` grants every level of the set's skills once the set minimum is met, ignoring the per-skill piece counts, until the next equip settles them. Here the levels match the pieces worn.
 - **Found on the way:** 11 of the 13 `char_persistence` tests fail in the baseline. b8458176f made the DB thread send `CharactersLoaded` before `CharacterCreated`, and those tests still expect the old order. The new `item_appearance_persists` follows the current order.
 
-### S11 — Remove the deviations (2 days)
+### S11 — Remove the deviations (2 days) — done 2026-12-06
 Per D8, nothing from [CUSTOM_DIST_DEVIATIONS.md](CUSTOM_DIST_DEVIATIONS.md)
 carries over. Remove each Rust-side behaviour together with its tests, and
 restore Salvation's data where the dist was edited:
@@ -967,6 +969,18 @@ restore Salvation's data where the dist was edited:
   Salvation's as shipped.
 - Drop Q214 and the TvT thaw entries, and close CUSTOM_DIST_DEVIATIONS.md with a
   pointer to `interlude`.
+
+**Outcome:**
+- **Cruma Tower:** the dist already ships Salvation's two-floor entrance list; the deviation's tests are removed.
+- **Advanced HQ:** Salvation still has the 1.5× bug. Under the to-fix rule (2026-12-06) the halving stays as fix F16 rather than a deviation.
+- **`StrictDelevelSkillRemoval`:** the parameter was already gone; a stale doc mention is fixed.
+- **Over-enchant:** Salvation fixed this itself: a missing accessory ceiling takes the armour one, then all three ceilings get +1 (30 on this dist). The port does the same. The zero-means-absent `Option` is gone, and so is the case-insensitive name match (Java's is case-sensitive). Also ported: `UseItem`'s check on the clicked item, and the two chat lines and 6 s banner before the punishment. Test worlds use `EnchantData::for_test()`, which carries the dist's ceilings.
+- **`HtmCache`:** the dist ships Salvation's `False`, the Java default `true` is the port's default, and the lazy branch is implemented.
+- **Shadow Weapons:** the pages are Salvation's as shipped. Their D-grade button is dead in Java; fixed as F17.
+- **Formal Wear (Q33–Q37), Q214:** not in Salvation's dist; nothing to remove.
+- **TvT thaw:** Salvation's `EndFight` already thaws the servitor; the port matches, and only the comments changed.
+- **Level-up refill:** the port refilled HP/MP on level-up; it now refills CP only.
+- CUSTOM_DIST_DEVIATIONS.md is closed with a pointer to `interlude`.
 
 ### S12 — Content (open-ended)
 **Quests are out of scope for now (2026-10-28).** Mechanics and config parity

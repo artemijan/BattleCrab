@@ -228,7 +228,7 @@ Compared with `sqldiff.py`, ignoring CRLF:
 > **Superseded by D8 (2026-10-28):** nothing here is re-applied, and the
 > operator's ini values are not carried over either. `main` is strict Salvation
 > parity. The table stays as the record of what each deviation was. S11 in
-> [PLAN_SALVATION.md](../PLAN_SALVATION.md) removes them.
+> [PLAN_SALVATION.md](../PLAN_SALVATION.md) removed them (done 2026-12-06).
 
 | Deviation | S status | Action |
 |---|---|---|

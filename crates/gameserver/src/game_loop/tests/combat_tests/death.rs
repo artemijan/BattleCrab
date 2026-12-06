@@ -613,3 +613,27 @@ fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
 }
 
 // --- G24 sweep: siege sides ------------------------------------------------
+
+/// `PlayerStat.addLevel`: a level gained refills CP only; HP and MP stay
+/// where they were.
+#[test]
+fn level_up_refills_cp_but_not_hp_or_mp() {
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    {
+        let v = world.objects.get_component_mut::<Vitals>(&3001).unwrap();
+        v.cur_hp = 10.0;
+        v.cur_mp = 5.0;
+    }
+    world
+        .objects
+        .get_component_mut::<PlayerVitals>(&3001)
+        .unwrap()
+        .cur_cp = 1.0;
+    let level = world.objects.get_component::<Player>(&3001).unwrap().level;
+    crate::game_loop::combat::death::add_level(&mut world, 3001, level, level + 1);
+    let v = pvit(&world, 3001);
+    assert_eq!((v.cur_hp, v.cur_mp), (10.0, 5.0));
+    let cp = pcp(&world, 3001);
+    assert_eq!(cp.cur_cp, cp.max_cp as f64);
+}

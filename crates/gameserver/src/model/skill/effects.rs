@@ -1154,10 +1154,8 @@ pub enum SkillEffect {
     /// (`autoGet` in the noble tree) from the basic 247. Both plant the same
     /// NPC (35062); the advanced camp takes **half** incoming damage.
     ///
-    /// That halving is a **deliberate deviation** — Java's
-    /// `SiegeFlagStatus.reduceHp` omits an `else` and applies `value/2` *and*
-    /// `value`, i.e. 1.5x, which would make the noble-only skill worse than
-    /// the basic one. See `docs/CUSTOM_DIST_DEVIATIONS.md`.
+    /// Java's `SiegeFlagStatus.reduceHp` omits an `else` and applies
+    /// `value/2` *and* `value`, i.e. 1.5x; the port halves (plan F16).
     CreateHeadquarter {
         advanced: bool,
     },

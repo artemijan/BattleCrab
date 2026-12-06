@@ -747,26 +747,67 @@ fn apply_failure(
 // `OverEnchantPunishment`)
 // ---------------------------------------------------------------------------
 
-/// `EnterWorld`'s over-enchant sweep: destroy every equipable item enchanted
-/// past its category's ceiling, then punish the owner once if anything went.
-///
-/// Java runs the same sweep from `UseItem` as well; the port hooks only the
-/// login path, because the only way an item's enchant level changes in between
-/// is this module — which cannot exceed the ceiling it just checked. An item
-/// that arrives over the line got there out-of-band (a restored row, a GM
-/// `//enchant`), and login is where that shows up.
-///
-/// GMs are exempt (`&& !player.isGM()`), which is what makes `//enchant`
-/// testable at all.
-pub(crate) fn over_enchant_sweep(world: &mut World, player: i32) {
-    if !world.cfg.character.over_enchant_protection {
+/// Java's over-enchant test, shared by `EnterWorld` and `UseItem`: the
+/// item's category ceiling when an equipable item is enchanted past it.
+fn over_enchant_ceiling(world: &World, item_id: i32, enchant_level: i32) -> Option<i32> {
+    let t = world.data.item_data.get(item_id)?;
+    if !t.is_equipable() {
+        return None;
+    }
+    let ceiling = world.data.enchant.max_enchant_for_type2(t.type2)?;
+    (enchant_level > ceiling).then_some(ceiling)
+}
+
+/// Whether protection applies to `player` at all: `OverEnchantProtection`
+/// and `!player.isGM()` (which is what makes `//enchant` testable).
+fn over_enchant_protects(world: &World, player: i32) -> bool {
+    world.cfg.character.over_enchant_protection
+        && !world
+            .objects
+            .get_component::<crate::model::Player>(&player)
+            .is_some_and(|p| p.is_gm(&world.data))
+}
+
+/// The punishment block of both Java paths: two chat lines, a 6 s banner,
+/// then `handleIllegalPlayerAction`, all only when a punishment is set.
+fn punish_over_enchant(world: &mut World, player: i32) {
+    let punishment = world.cfg.character.over_enchant_punishment;
+    if punishment == crate::model::punishment::IllegalActionPunishment::None {
         return;
     }
-    if world
-        .objects
-        .get_component::<crate::model::Player>(&player)
-        .is_some_and(|p| p.is_gm(&world.data))
-    {
+    if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, player) {
+        crate::game_loop::helpers::send_message(
+            world,
+            client_id,
+            "[Server]: You have over-enchanted items!",
+        );
+        crate::game_loop::helpers::send_message(
+            world,
+            client_id,
+            "[Server]: Respect our server rules.",
+        );
+    }
+    crate::game_loop::helpers::send_to_player(
+        world,
+        player,
+        crate::network::server_packets::ex_show_screen_message(
+            "You have over-enchanted items!",
+            2,
+            6000,
+        ),
+    );
+    crate::game_loop::moderation::punishment::handle_illegal_player_action(
+        world,
+        player,
+        "has over-enchanted items.",
+        punishment,
+    );
+}
+
+/// `EnterWorld`'s over-enchant sweep: destroy every equipable item enchanted
+/// past its category's ceiling, then punish the owner once if anything went.
+pub(crate) fn over_enchant_sweep(world: &mut World, player: i32) {
+    if !over_enchant_protects(world, player) {
         return;
     }
     // Collect first: the destroy path takes `&mut world`. Keyed on the
@@ -780,12 +821,8 @@ pub(crate) fn over_enchant_sweep(world: &mut World, player: i32) {
         inv.items()
             .iter()
             .filter_map(|it| {
-                let t = world.data.item_data.get(it.item_id)?;
-                if !t.is_equipable() {
-                    return None;
-                }
-                let ceiling = world.data.enchant.max_enchant_for_type2(t.type2)?;
-                (it.enchant_level > ceiling).then_some((
+                let ceiling = over_enchant_ceiling(world, it.item_id, it.enchant_level)?;
+                Some((
                     it.object_id,
                     it.item_id,
                     it.enchant_level,
@@ -804,13 +841,30 @@ pub(crate) fn over_enchant_sweep(world: &mut World, player: i32) {
         );
         crate::game_loop::items::destroy_item_by_object_id(world, player, *object_id, *count);
     }
-    let punishment = world.cfg.character.over_enchant_punishment;
-    if punishment != crate::model::punishment::IllegalActionPunishment::None {
-        crate::game_loop::moderation::punishment::handle_illegal_player_action(
-            world,
-            player,
-            "has over-enchanted items.",
-            punishment,
-        );
+    punish_over_enchant(world, player);
+}
+
+/// `UseItem`'s over-enchant check on the clicked equipable item: destroy it
+/// and punish. Returns true when it fired, and the use stops there.
+pub(crate) fn over_enchant_on_use(world: &mut World, player: i32, item_object_id: i32) -> bool {
+    if !over_enchant_protects(world, player) {
+        return false;
     }
+    let Some((item_id, enchant, count)) = world
+        .objects
+        .get_component::<Inventory>(&player)
+        .and_then(|inv| inv.by_object_id(item_object_id))
+        .map(|it| (it.item_id, it.enchant_level, it.count))
+    else {
+        return false;
+    };
+    let Some(ceiling) = over_enchant_ceiling(world, item_id, enchant) else {
+        return false;
+    };
+    tracing::info!(
+        "Over-enchanted (+{enchant}) item {item_id} (ceiling {ceiling}) removed from player {player}"
+    );
+    crate::game_loop::items::destroy_item_by_object_id(world, player, item_object_id, count);
+    punish_over_enchant(world, player);
+    true
 }
