@@ -4,7 +4,6 @@ use crate::game_loop::antharas::ANTHARAS;
 use crate::game_loop::combat::death::calculate_rewards;
 use crate::game_loop::combat::{pvp, target};
 use crate::game_loop::core_boss::CORE;
-use crate::game_loop::dr_chaos::CHAOS_GOLEM;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::items::cursed_weapon;
 use crate::game_loop::net::broadcast;
@@ -12,8 +11,8 @@ use crate::game_loop::space::position::{maybe_position, region_cell_of, set_posi
 use crate::game_loop::space::visibility;
 use crate::game_loop::valakas::VALAKAS;
 use crate::game_loop::{
-    abnormal, antharas, boss_respawn, core_boss, dr_chaos, grand_boss, quests, sailren, servitor,
-    siege, valakas,
+    abnormal, antharas, boss_respawn, core_boss, grand_boss, quests, sailren, servitor, siege,
+    valakas,
 };
 use crate::model::Player;
 use crate::model::components::space::{Movement, RegionCell};
@@ -844,11 +843,6 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
             core_boss::on_core_killed(world);
         } else if core_boss::is_core_minion(npc_id) {
             core_boss::on_minion_killed(world, npc_id);
-        }
-        // The Gigantic Chaos Golem carries no config window, so the shared
-        // lifecycle no-ops for it — Dr. Chaos owns its death.
-        if npc_id == CHAOS_GOLEM {
-            dr_chaos::on_golem_killed(world, npc_oid);
         }
         // Sailren's wave ladder — only *tagged* mobs advance it (the same
         // dinosaurs also roam the open world).

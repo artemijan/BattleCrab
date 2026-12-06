@@ -14,7 +14,6 @@ pub(crate) mod boss_threat;
 pub(crate) mod combat;
 pub(crate) mod common;
 pub(crate) mod core_boss;
-pub(crate) mod dr_chaos;
 pub(crate) mod frintezza;
 pub(crate) mod grand_boss;
 pub(crate) mod orfen;

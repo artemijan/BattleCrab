@@ -35,11 +35,10 @@ pub(super) fn boot(world: &mut World) {
     restart::schedule_server_restart(world);
     // Grand bosses spawn/respawn once their data lands — the `grandboss_data`
     // table arrives asynchronously as `DbEvent::GrandBossesLoaded`, so
-    // `grand_boss::resolve_at_boot` (and `dr_chaos`) run from that handler, not
+    // `grand_boss::resolve_at_boot` runs from that handler, not
     // here where `world.grand_bosses` is still empty.
     boats::spawn_boats(world);
-    // Script-owned area NPCs (Toma is not in the spawn data — his script
-    // places and relocates him).
+    // Script-owned area NPCs (the Mammons, Eilhalder, the day/night groups).
     area::spawn_at_boot(world);
     // Each event's `config.xml` cron schedule (Java's per-event `loadConfig`).
     events::schedule_at_boot(world);

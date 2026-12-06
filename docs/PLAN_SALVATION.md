@@ -1003,6 +1003,10 @@ restore Salvation's data where the dist was edited:
   - The exchange-window tests use Pinter's unsealing list (311262506); Salvation's Mammon list 31126001 is a crafting list.
   - The DayNightSpawns census uses Salvation's counts. Found F20.
 - **Tutorial:** Interlude's Q255 tutorial, NewbieGuide and NpcLocationInfo are removed. Salvation's `ai/others/Tutorial` replaces them: the window opens 26 s after login, and `chat_window` finishes it. The tutorial-window packets now run Salvation's handlers (`admin_`, `TutorialClose`, `Script`), and only a bypass press fires `ON_PLAYER_BYPASS`. Found F21.
+- **Script inventory:** every script's Java path was checked against Salvation's tree.
+  - Removed (Interlude only): Toma's wandering spawn (Salvation spawns him statically), Pytan, Cave Maiden, and Dr. Chaos with the Gigantic Chaos Golem (his NPC stands with the default page).
+  - Still to do: Mammons (one Salvation script for all three), FeedableBeasts (replaced by Salvation's `ai/areas/BeastFarm`).
+  - **Gaps:** Salvation's `ai/areas/DragonValley` scripts (LairOfAntharas and the others) are not ported.
 - **Gap:** Salvation's custom SchemeBuffer NPC (Thiago, 50008, `type="SchemeBuffer"`, no spawn) has no port. Its `buffer_schemes` boot load and the store/delete DB commands stay for it.
 
 ### S12 — Content (open-ended)

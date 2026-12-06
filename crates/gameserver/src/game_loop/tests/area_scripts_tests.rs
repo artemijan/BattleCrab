@@ -1,39 +1,10 @@
-//! `ai/areas` slice 1 — the talk/teleporter NPCs: Toma's wandering spawn,
-//! the Elroki ferry pair, the Pagan Temple door gatekeepers, and Tunatun.
+//! `ai/areas` slice 1 — the talk/teleporter NPCs: the Elroki ferry pair, the Pagan Temple door gatekeepers, and Tunatun.
 
 use super::*;
 use crate::game_loop;
 
-use crate::game_loop::npc::area::{self, TOMA};
+use crate::game_loop::npc::area;
 use crate::game_loop::quests;
-
-const TOMA_LOCS: [(i32, i32, i32); 3] = [
-    (151680, -174891, -1782),
-    (154153, -220105, -3402),
-    (178834, -184336, -355),
-];
-
-/// Toma is script-owned (not in the spawn data): boot places exactly one at
-/// one of his three haunts, and the 30-minute beat moves him — never
-/// duplicates him.
-#[test]
-fn toma_spawns_at_boot_and_relocates_without_duplicating() {
-    let (mut world, _db, _l) = combat_test_world();
-    register_npc_kind(&mut world, TOMA, "Folk");
-
-    area::spawn_at_boot(&mut world);
-    let at_boot = insert_positions_for(&mut world, TOMA);
-    assert_eq!(at_boot.len(), 1, "exactly one Toma after boot");
-    assert!(TOMA_LOCS.contains(&at_boot[0]), "on a known haunt");
-
-    // The beat fires (directly — the scheduled path is the same fn).
-    for _ in 0..5 {
-        area::relocate_toma(&mut world);
-        let now = insert_positions_for(&mut world, TOMA);
-        assert_eq!(now.len(), 1, "relocation never duplicates him");
-        assert!(TOMA_LOCS.contains(&now[0]));
-    }
-}
 
 /// Orahochin ferries a peaceful player across, but refuses one whose attack
 /// stance is still running (Java `talker.isInCombat()`).
@@ -209,29 +180,6 @@ fn tunatun_hands_out_one_whip_at_level_82() {
 // ---------------------------------------------------------------------------
 // Slice 2 — the small combat scripts
 // ---------------------------------------------------------------------------
-
-/// Cave Maiden: a 20% kill proc swaps the corpse for a Banshee set on the
-/// killer (Pytan/Knoriks is the same script shape at 5%).
-#[test]
-fn cave_maiden_kill_can_spring_a_banshee() {
-    let (mut world, _db, _l) = combat_test_world();
-    const CAVE_MAIDEN: i32 = 20134;
-    const BANSHEE: i32 = 20412;
-    for id in [CAVE_MAIDEN, BANSHEE] {
-        world
-            .data
-            .npc_data
-            .insert_for_test(crate::data::npc_data::default_template(id));
-    }
-    add_test_npc(&mut world, NPC_OID, CAVE_MAIDEN, "Monster", 40, 100, 0, 0);
-    let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
-
-    // Roll under 20 → the proc fires.
-    world.force_roll(10);
-    quests::notify_kill(&mut world, 5001, NPC_OID, CAVE_MAIDEN, false);
-    assert_eq!(npc_count(&mut world, BANSHEE), 1, "banshee sprang");
-    assert_eq!(npc_count(&mut world, CAVE_MAIDEN), 0, "corpse consumed");
-}
 
 /// Frozen Labyrinth: a physical *skill* blow shatters a Pronghorn into six
 /// spirits; a magic one does not.
@@ -1142,95 +1090,6 @@ fn four_sepulchers_real_spawn_table_loads() {
             );
         }
     }
-}
-
-/// **A pet's kill sends the avenger after the pet, not its owner.** Java's
-/// `onKill(npc, killer, isSummon)` picks
-/// `isSummon ? killer.getServitors()… : killer` for `addAttackPlayerDesire`;
-/// aiming at the owner instead would send the banshee across the map at
-/// whoever was standing behind the pet.
-#[test]
-fn a_summons_kill_points_the_avenger_at_the_summon() {
-    use crate::model::npc::AggroList;
-    const CAVE_MAIDEN: i32 = 20134;
-    const BANSHEE: i32 = 20412;
-    let (mut world, _db, _l) = combat_test_world();
-    for id in [CAVE_MAIDEN, BANSHEE] {
-        world
-            .data
-            .npc_data
-            .insert_for_test(crate::data::npc_data::default_template(id));
-    }
-    add_test_npc(&mut world, NPC_OID, CAVE_MAIDEN, "Monster", 40, 100, 0, 0);
-    let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
-    // Give the player a servitor standing further off. The link is what
-    // `killing_playable` resolves through; the NPC only has to exist.
-    const SERVITOR_NPC: i32 = 14870;
-    world
-        .data
-        .npc_data
-        .insert_for_test(crate::data::npc_data::default_template(SERVITOR_NPC));
-    add_test_npc(
-        &mut world,
-        NPC_OID + 5,
-        SERVITOR_NPC,
-        "Servitor",
-        40,
-        300,
-        0,
-        0,
-    );
-    let servitor = NPC_OID + 5;
-    world.objects.add_components(
-        &5001,
-        model::components::summons::SummonRef {
-            servitor: Some(servitor),
-            pet: None,
-        },
-    );
-
-    world.force_roll(10); // under 20 → the proc fires
-    quests::notify_kill(&mut world, 5001, NPC_OID, CAVE_MAIDEN, true);
-
-    let banshee = *npcs_of(&mut world, BANSHEE)
-        .first()
-        .expect("banshee sprang");
-    // `addAttackPlayerDesire` seeds the hate list, which is what the AI reads.
-    let hated = |world: &World, npc: i32| -> Vec<i32> {
-        world
-            .objects
-            .get_component::<AggroList>(&npc)
-            .map(|a| a.0.keys().copied().collect())
-            .unwrap_or_default()
-    };
-    assert_eq!(
-        hated(&world, banshee),
-        vec![servitor],
-        "the banshee goes for the servitor that landed the kill, not its owner"
-    );
-
-    // The same kill by the player themselves targets the player.
-    add_test_npc(
-        &mut world,
-        NPC_OID + 1,
-        CAVE_MAIDEN,
-        "Monster",
-        40,
-        100,
-        0,
-        0,
-    );
-    world.force_roll(10);
-    quests::notify_kill(&mut world, 5001, NPC_OID + 1, CAVE_MAIDEN, false);
-    let second = npcs_of(&mut world, BANSHEE)
-        .into_iter()
-        .find(|&o| o != banshee)
-        .expect("a second banshee");
-    assert_eq!(
-        hated(&world, second),
-        vec![5001],
-        "…and after the player when the player struck"
-    );
 }
 
 // ---------------------------------------------------------------------------

@@ -3,10 +3,7 @@
 //! anchored to a player (`QuestTimerSeqs`), while these run from boot with
 //! nobody online.
 //!
-//! First resident: **Toma** (`ai/areas/DwarvenVillage/Toma`). Java spawns him
-//! at one of three haunts and relocates him every 30 minutes
-//! (`RESPAWN_TOMA`); his chat window is `scripts::toma`. The three **Mammon**
-//! merchants (`ai/others/Mammons/*`) are the same shape and live here too.
+//! The **Mammons** (`ai/others/Mammons`) move between towns on such a beat.
 
 use crate::game_loop::helpers::announce_to_all_online;
 use crate::game_loop::npc::despawn_npc_by_oid;
@@ -18,25 +15,10 @@ use crate::scheduler::ms_to_ticks;
 use crate::session::ClientSession;
 use crate::world::World;
 
-pub(crate) const TOMA: i32 = 30556;
-
-/// Java's `LOCATIONS` — the three spots Toma wanders between.
-const TOMA_LOCS: [(i32, i32, i32, i32); 3] = [
-    (151680, -174891, -1782, 0),
-    (154153, -220105, -3402, 0),
-    (178834, -184336, -355, 41400),
-];
-
-/// `TELEPORT_DELAY` (30 min) in ticks.
-const TOMA_RELOCATE_TICKS: u64 = 30 * 60 * 10;
-
-/// Boot: Toma is not in the spawn data — the script owns him entirely (Java
-/// ctor fires `RESPAWN_TOMA` immediately, then every 30 minutes). Eilhalder
-/// von Hellmann's day/night watch starts here too, treating boot as a
-/// transition so a night boot spawns him right away. The three Mammon
-/// merchants have the same "the ctor fires the beat once" shape.
+/// Boot: the Mammons' script ctor fires its beat once. Eilhalder von
+/// Hellmann's day/night watch starts here too, treating boot as a transition
+/// so a night boot spawns him right away.
 pub(crate) fn spawn_at_boot(world: &mut World) {
-    relocate_toma(world);
     for mammon in MAMMONS {
         relocate_mammon(world, mammon.npc_id);
     }
@@ -63,24 +45,6 @@ pub(crate) fn handle_fog_refresh(world: &mut World) {
     world
         .scheduler
         .schedule(world.tick + FOG_REFRESH_TICKS, ScheduledTask::FogRefresh);
-}
-
-/// The `RESPAWN_TOMA` beat: despawn the old Toma, spawn him at a random
-/// haunt, re-arm.
-pub(crate) fn relocate_toma(world: &mut World) {
-    if let Some(oid) = find_toma(world) {
-        despawn_npc_by_oid(world, oid);
-    }
-    let (x, y, z, heading) = TOMA_LOCS[world.roll(3) as usize];
-    crate::game_loop::npc::spawn_npc_at(world, TOMA, x, y, z, heading);
-    world.scheduler.schedule(
-        world.tick + TOMA_RELOCATE_TICKS,
-        ScheduledTask::TomaRelocate,
-    );
-}
-
-pub(crate) fn find_toma(world: &mut World) -> Option<i32> {
-    find_by_npc_id(world, TOMA)
 }
 
 pub fn find_by_npc_id(world: &mut World, npc_id: i32) -> Option<i32> {

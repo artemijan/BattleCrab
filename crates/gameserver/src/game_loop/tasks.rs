@@ -43,7 +43,6 @@ use crate::game_loop::npc::bosses::antharas;
 use crate::game_loop::npc::bosses::baium;
 use crate::game_loop::npc::bosses::boss_respawn;
 use crate::game_loop::npc::bosses::core_boss;
-use crate::game_loop::npc::bosses::dr_chaos;
 use crate::game_loop::npc::bosses::frintezza;
 use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::orfen;
@@ -175,7 +174,6 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::QueenAntHeal { queen_oid } => {
                 queen_ant::handle_heal_tick(world, queen_oid);
             }
-            ScheduledTask::TomaRelocate => area::relocate_toma(world),
             ScheduledTask::AuthDeadline { client_id } => {
                 crate::game_loop::net::auth_guard::on_deadline(world, client_id);
             }
@@ -277,18 +275,6 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             }
             ScheduledTask::ValakasSkillTask { valakas_oid } => {
                 valakas::handle_skill_task(world, valakas_oid);
-            }
-            ScheduledTask::DrChaosParanoia { dr_chaos_oid } => {
-                dr_chaos::handle_paranoia(world, dr_chaos_oid);
-            }
-            ScheduledTask::DrChaosTransform { dr_chaos_oid, step } => {
-                dr_chaos::handle_transform(world, dr_chaos_oid, step);
-            }
-            ScheduledTask::DrChaosGolemDespawn { golem_oid } => {
-                dr_chaos::handle_golem_despawn(world, golem_oid);
-            }
-            ScheduledTask::DrChaosReset => {
-                dr_chaos::handle_reset(world);
             }
             ScheduledTask::AntharasSpawn => {
                 antharas::handle_spawn_timer(world);

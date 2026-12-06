@@ -715,9 +715,6 @@ pub(crate) fn npc_receive_damage(
         if npc_id == crate::game_loop::valakas::VALAKAS {
             crate::game_loop::valakas::on_valakas_attacked(world, npc_oid, attacker_oid);
         }
-        if npc_id == crate::game_loop::dr_chaos::CHAOS_GOLEM {
-            crate::game_loop::dr_chaos::on_golem_attacked(world, npc_oid);
-        }
         if npc_id == crate::game_loop::orfen::ORFEN {
             crate::game_loop::orfen::on_orfen_attacked(world, npc_oid, attacker_oid);
         } else if npc_id == crate::game_loop::orfen::RIBA_IREN {

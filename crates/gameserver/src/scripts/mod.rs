@@ -26,14 +26,12 @@ pub mod baby_pets;
 pub mod baium;
 pub mod castle_chamberlain;
 mod castle_services;
-mod cave_maiden;
 mod chamber_of_prophecies;
 pub mod clan_hall_auctioneer;
 pub mod clan_hall_door_manager;
 pub mod clan_hall_manager;
 pub mod clan_master;
 mod den_of_evil;
-mod dr_chaos_talk;
 mod elroki_teleporters;
 mod evil_incubator;
 pub mod feedable_beasts;
@@ -57,7 +55,6 @@ mod pagan_keys;
 mod pagan_teleporters;
 mod plains_of_dion;
 pub mod primeval_isle;
-mod pytan;
 pub mod q00032_an_obvious_lie;
 pub mod q00033_make_a_pair_of_dress_shoes;
 pub mod q00034_in_search_of_cloth;
@@ -99,7 +96,6 @@ pub(crate) mod sin_eater;
 mod teleport_to_race_track;
 pub mod teleport_with_charm;
 pub mod third_class_transfer_quest;
-mod toma;
 mod tunatun;
 pub mod tutorial;
 pub mod tvt;
@@ -183,17 +179,13 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(clan_hall_door_manager::ClanHallDoorManager),
         Arc::new(clan_hall_manager::ClanHallManager),
         Arc::new(valakas_teleporters::ValakasTeleporters),
-        Arc::new(dr_chaos_talk::DrChaosTalk),
         Arc::new(teleport_with_charm::TeleportWithCharm),
         Arc::new(tvt::Tvt),
         // ai/areas — slice 1: talk/teleporter NPCs.
-        Arc::new(toma::Toma),
         Arc::new(elroki_teleporters::ElrokiTeleporters),
         Arc::new(pagan_teleporters::PaganTeleporters),
         Arc::new(tunatun::Tunatun),
         // ai/areas — slice 2: the small combat scripts.
-        Arc::new(cave_maiden::CaveMaiden),
-        Arc::new(pytan::Pytan),
         Arc::new(frozen_labyrinth::FrozenLabyrinth),
         Arc::new(pagan_keys::PaganKeys),
         Arc::new(hot_springs::HotSprings),

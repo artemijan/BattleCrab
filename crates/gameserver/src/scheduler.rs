@@ -169,22 +169,6 @@ pub enum ScheduledTask {
     },
     /// `remove_players` — 15 min after the death cubes appear, the lair empties.
     ValakasRemovePlayers,
-    /// Dr. Chaos's paranoia tick (1 s while NORMAL) — drains the timer by the
-    /// nearby-player count and transforms at ≤0 (G23 slice 22).
-    DrChaosParanoia {
-        dr_chaos_oid: i32,
-    },
-    /// One beat of Dr. Chaos's transformation cinematic (beat 5 spawns golem).
-    DrChaosTransform {
-        dr_chaos_oid: i32,
-        step: u8,
-    },
-    /// The golem's 60 s idle check — reverts to Dr. Chaos after 30 idle min.
-    DrChaosGolemDespawn {
-        golem_oid: i32,
-    },
-    /// `reset_drchaos` — the golem's death window elapsed; Dr. Chaos returns.
-    DrChaosReset,
     /// One of Antharas's five-minute minion waves.
     AntharasMinionWave {
         antharas_oid: i32,
@@ -650,10 +634,6 @@ pub enum ScheduledTask {
         seq: u64,
         period: Option<u64>,
     },
-    /// `ai/areas` Toma: the 30-minute beat that despawns Toma and respawns
-    /// him at one of his three haunts (Java `RESPAWN_TOMA`); reschedules
-    /// itself.
-    TomaRelocate,
     /// A new connection's authentication deadline (`Security.ini`
     /// `UnauthenticatedTimeout`): drop it if it is still unauthenticated.
     AuthDeadline {
