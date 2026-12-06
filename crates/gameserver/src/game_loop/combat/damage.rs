@@ -332,12 +332,14 @@ fn absorb_damage_to_mp(
     let Some(drainer) = world.objects.get_component::<Vitals>(&attacker) else {
         return;
     };
-    // Java caps at `getMaxRecoverableMp() - getCurrentMp()`. Two skills declare
-    // `LimitMp` (Seal of Limit 1509, Mass Restriction 11603) but **neither is
-    // reachable** — 1509 is on no skill tree, NPC or item, and 11603 is
-    // post-Interlude — so `MAX_RECOVERABLE_MP` is identity and this is
-    // `getMaxMp()`.
-    let missing = drainer.max_mp as f64 - drainer.cur_mp;
+    // Java caps at `getMaxRecoverableMp() - getCurrentMp()`.
+    let (max_mp, cur_mp) = (f64::from(drainer.max_mp), drainer.cur_mp);
+    let missing = crate::game_loop::skills::effects::max_recoverable(
+        world,
+        attacker,
+        crate::model::stats::Stat::MaxRecoverableMp,
+        max_mp,
+    ) - cur_mp;
     let victim_mp = world
         .objects
         .get_component::<Vitals>(&target)

@@ -181,6 +181,9 @@ pub enum Stat {
     /// restrictions rather than bonuses.
     MaxRecoverableHp,
     MaxRecoverableCp,
+    /// Java `MAX_RECOVERABLE_MP` (`LimitMp`: Seal of Limit 1509, Seal of
+    /// Extortion 11603) — the MP twin.
+    MaxRecoverableMp,
     MaxCubic,
     /// How many talisman, brooch-jewel and agathion slots are open. Java keeps
     /// talismans in a plain counter (`PlayerStat._talismanSlots`, bumped by
@@ -514,6 +517,9 @@ pub enum Stat {
     /// added to `getExpBonusMultiplier` / `getSpBonusMultiplier`.
     BonusExp,
     BonusSp,
+    /// Java `WORLD_CHAT_POINTS` (`WorldChatPoints`), around the daily quota
+    /// in `Player.getWorldChatPoints`.
+    WorldChatPoints,
 }
 
 /// Java `AttributeType` minus `NONE` (represented as `Option<Element>`): the

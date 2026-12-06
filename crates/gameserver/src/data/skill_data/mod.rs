@@ -151,6 +151,8 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
     // deliberately no consumer, because Java has none either.
     ("CubicMastery", Stat::MaxCubic),
     ("LimitHp", Stat::MaxRecoverableHp),
+    ("LimitMp", Stat::MaxRecoverableMp),
+    ("WorldChatPoints", Stat::WorldChatPoints),
     // The PvP/PvE balance family — every one an `AbstractStatPercentEffect`,
     // all consumed by `formulas::progression::calculate_pvp_pve_bonus`.
     (

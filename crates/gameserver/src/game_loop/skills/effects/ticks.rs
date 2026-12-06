@@ -84,8 +84,7 @@ pub(crate) fn handle_dam_over_time_tick(
                 // carriers, Noblesse Harmony (1326) and Noblesse Symphony
                 // (1327), are both learnable, so a regeneration running on a
                 // capped target has to stop at the cap like an instant heal
-                // does. (Its MP twin below keeps plain `maxMp`: `LimitMp`'s
-                // carriers, 1509 and 11603, are neither learnable nor reachable.)
+                // does.
                 let max_hp = crate::game_loop::skills::effects::max_recoverable(
                     world,
                     target_oid,
@@ -182,9 +181,12 @@ pub(crate) fn handle_dam_over_time_tick(
                     continue;
                 }
                 // `getMaxRecoverableMp()` — `MAX_RECOVERABLE_MP` over `maxMp`.
-                // `LimitMp`'s two carriers are unreachable here (see
-                // `restore_mp`), so the ceiling is plain `maxMp`.
-                let ceiling = v.max_mp as f64;
+                let ceiling = crate::game_loop::skills::effects::max_recoverable(
+                    world,
+                    target_oid,
+                    crate::model::stats::Stat::MaxRecoverableMp,
+                    v.max_mp as f64,
+                );
                 if *power > 0.0 {
                     if v.cur_mp >= ceiling {
                         continue;

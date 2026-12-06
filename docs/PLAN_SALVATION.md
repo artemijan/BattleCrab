@@ -508,6 +508,11 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **The multipliers:** `getExpBonusMultiplier` and `getSpBonusMultiplier` now add each stat's excess over 1 to the vitality bonus, floor at 1, and clamp to `MaxExpBonus` / `MaxSpBonus` when positive. Kill rewards read the sp multiplier for sp.
 - **Left on Essence:** Essence's `minLevel`/`maxLevel` params and `ExpModifyPet`/`BONUS_EXP_PET`, which Salvation's Java does not have.
 
+**`LimitMp` and `WorldChatPoints` — done 2026-12-06, from Essence (part of 6ad5bc891, by hand).**
+- **`LimitMp`** (Seal of Limit 1509, Seal of Extortion 11603): `MAX_RECOVERABLE_MP`, the ceiling of every MP restore Java caps — the mana heals, `ManaHealOverTime`, the vampiric MP absorb and `CheatDeath`'s MP leg.
+- **Regen:** `doRegeneration` now runs each pool only while it is under its `MAX_RECOVERABLE_*` cap (HP and CP too, which `LimitHp` already set), then clamps to the plain max.
+- **`WorldChatPoints`** (Dignity of the Exalted 19222): `getWorldChatPoints` is `(WorldChatPointsPerDay + add) × mul`, read by the world-chat gate and the points-left count.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.

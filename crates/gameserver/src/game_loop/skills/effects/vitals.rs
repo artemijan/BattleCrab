@@ -53,10 +53,7 @@ pub(crate) fn recharge_level_penalty(target_level: i32, skill_magic_level: i32) 
 /// system message.
 ///
 /// Java clamps against `getMaxRecoverableMp()` (`MAX_RECOVERABLE_MP` over
-/// `maxMp`). Two skills declare `LimitMp` — Seal of Limit (1509) and Mass
-/// Restriction (11603) — but **neither is reachable**: 1509 appears on no
-/// skill tree, NPC or item, and 11603 is post-Interlude. So the stat is
-/// identity and the ceiling is plain `maxMp` here.
+/// `maxMp`, which `LimitMp` lowers).
 pub(crate) fn restore_mp(world: &mut World, caster_oid: i32, target_oid: i32, amount: f64) {
     use server_packets::{SmParam, sm_ids};
     // `effected.isDead() || effected.isDoor() || effected.isMpBlocked()`.
@@ -67,11 +64,24 @@ pub(crate) fn restore_mp(world: &mut World, caster_oid: i32, target_oid: i32, am
         return;
     }
     // "Prevents overheal and negative amount".
+    let Some(max_mp) = world
+        .objects
+        .get_component::<Vitals>(&target_oid)
+        .map(|v| f64::from(v.max_mp))
+    else {
+        return;
+    };
+    let ceiling = super::max_recoverable(
+        world,
+        target_oid,
+        crate::model::stats::Stat::MaxRecoverableMp,
+        max_mp,
+    );
     let restored = {
         let Some(v) = world.objects.get_component_mut::<Vitals>(&target_oid) else {
             return;
         };
-        let headroom = (v.max_mp as f64 - v.cur_mp).max(0.0);
+        let headroom = (ceiling - v.cur_mp).max(0.0);
         let restored = amount.min(headroom).max(0.0);
         if restored != 0.0 {
             v.cur_mp += restored;
