@@ -215,6 +215,11 @@ impl CombatStats {
 /// STR/DEX/CON/INT/WIT/MEN/LUC/CHA (player-only for now — NPC base stats stay
 /// on the template until something buffs them). Inputs to the stat finalizers
 /// and the regen bonuses.
+///
+/// The eight public fields are Java's `getSTR()` … `getCHA()`: the
+/// `BaseStatFinalizer` value. `composed` is what it starts from — template,
+/// hennas and armor sets — and [`BaseStats::refinalize`] folds the `StatUp`
+/// modifiers onto it whenever the modifier maps are rebuilt.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct BaseStats {
     pub str_: i32,
@@ -225,21 +230,66 @@ pub struct BaseStats {
     pub men: i32,
     pub luc: i32,
     pub cha: i32,
+    composed: [i32; 8],
 }
 
 impl BaseStats {
     /// A class template's own eight values, before dyes and armor sets.
     pub fn from_template(t: &crate::data::player_template::PlayerTemplate) -> Self {
+        Self::composed([
+            t.base_str, t.base_dex, t.base_con, t.base_int, t.base_wit, t.base_men, t.base_luc,
+            t.base_cha,
+        ])
+    }
+
+    /// Composed `[STR, DEX, CON, INT, WIT, MEN, LUC, CHA]`, with no `StatUp` on top yet.
+    pub fn composed(v: [i32; 8]) -> Self {
         Self {
-            str_: t.base_str,
-            dex: t.base_dex,
-            con: t.base_con,
-            int_: t.base_int,
-            wit: t.base_wit,
-            men: t.base_men,
-            luc: t.base_luc,
-            cha: t.base_cha,
+            str_: v[0],
+            dex: v[1],
+            con: v[2],
+            int_: v[3],
+            wit: v[4],
+            men: v[5],
+            luc: v[6],
+            cha: v[7],
+            composed: v,
         }
+    }
+
+    /// `BaseStatFinalizer`'s tail over the composed values: `mul × base +
+    /// add`, validated to `1..=MAX_STAT_VALUE − 1` and read back as Java's
+    /// `(int)` getters do.
+    ///
+    /// With no `STAT_*` modifier at all the composed values stand as they are,
+    /// unclamped — every real template is inside the range, and the tests'
+    /// zeroed bases stay zero.
+    pub fn refinalize(&mut self, mods: &StatModifiers) {
+        use crate::model::stats::Stat;
+        const STATS: [Stat; 8] = [
+            Stat::StatStr,
+            Stat::StatDex,
+            Stat::StatCon,
+            Stat::StatInt,
+            Stat::StatWit,
+            Stat::StatMen,
+            Stat::StatLuc,
+            Stat::StatCha,
+        ];
+        let modified = STATS.iter().any(|s| {
+            mods.add.contains_key(s) || mods.mul.contains_key(s) || mods.fixed.contains_key(s)
+        });
+        let mut v = self.composed;
+        if modified {
+            for (value, stat) in v.iter_mut().zip(STATS) {
+                let finalized =
+                    crate::model::stat_finalize::finalize(mods, stat, f64::from(*value));
+                *value = finalized.clamp(1.0, 200.0) as i32;
+            }
+        }
+        let composed = self.composed;
+        *self = Self::composed(v);
+        self.composed = composed;
     }
 
     /// The value of one base stat (Java `getSTR()` … `getCHA()`).

@@ -24,7 +24,7 @@ use crate::world::World;
 pub(crate) struct StatCtx<'a> {
     data: &'a GameData,
     player: &'a Player,
-    base: &'a components::stats::BaseStats,
+    base: &'a mut components::stats::BaseStats,
     mods: &'a mut components::stats::StatModifiers,
     inventory: &'a Inventory,
     buffs: &'a mut components::skills::Buffs,
@@ -91,10 +91,10 @@ pub(crate) fn with_stat_ctx<R>(
     f: impl FnOnce(&mut StatCtx<'_>) -> R,
 ) -> Option<R> {
     let World { objects, data, .. } = world;
-    let (player, base, mut mods, inventory, mut buffs, mut speeds, mut combat) = objects
+    let (player, mut base, mut mods, inventory, mut buffs, mut speeds, mut combat) = objects
         .get_many_mut::<(
             &Player,
-            &components::stats::BaseStats,
+            &mut components::stats::BaseStats,
             &mut components::stats::StatModifiers,
             &Inventory,
             &mut components::skills::Buffs,
@@ -104,7 +104,7 @@ pub(crate) fn with_stat_ctx<R>(
     let mut ctx = StatCtx {
         data,
         player,
-        base,
+        base: &mut base,
         mods: &mut mods,
         inventory,
         buffs: &mut buffs,

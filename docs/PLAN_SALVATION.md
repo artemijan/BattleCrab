@@ -425,6 +425,11 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **`onExit`:** clears the target and goes walking and ACTIVE.
 - **Census:** 53 more effect names are reachable from the class trees (`only_the_recorded_gap_is_reachable_from_a_skill_tree`, run ignored). The biggest are StatUp (16 skills), PullBack and AirBind (11), OpNotAffectedBySkill (10) and PhysicalDamageWeaponBonus (9). Essence already has StatUp, PullBack and OpNotAffectedBySkill.
 
+**`StatUp` — done 2026-12-06, back-ported from Essence (E7, 0ce0d5311).**
+- **Stats:** `STAT_STR` … `STAT_CHA` are real stats. `BaseStats` keeps the composed template + henna + armour-set values, and `refinalize` folds the `StatUp` modifiers on top as `mul × base + add`, clamped to `1..=200` (`BaseStatFinalizer`). It runs whenever the buff modifiers are rebuilt.
+- **Carriers:** the territory benefaction skills (848–856) and the `StatUp` options. Salvation keeps LUC and CHA, which Essence dropped.
+- **Census:** the nine benefaction skills come off `RECORDED_OUT_OF_SCOPE`.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.

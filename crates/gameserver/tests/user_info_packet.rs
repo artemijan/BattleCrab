@@ -150,16 +150,7 @@ async fn user_info_test() {
         max_cp: 49,
         cur_cp: 49.0,
     };
-    let base = BaseStats {
-        str_: 22,
-        dex: 21,
-        con: 27,
-        int_: 41,
-        wit: 20,
-        men: 39,
-        luc: 34,
-        cha: 41,
-    };
+    let base = BaseStats::composed([22, 21, 27, 41, 20, 39, 34, 41]);
     let speeds = Speeds {
         run_spd: 0.0,
         walk_spd: 0.0,

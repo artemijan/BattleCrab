@@ -488,6 +488,18 @@ pub enum Stat {
     EarthRes,
     HolyRes,
     DarkRes,
+    /// Java `STAT_STR` … `STAT_CHA` (`BaseStatFinalizer`): the `StatUp`
+    /// modifiers on the eight base stats, folded by [`BaseStats::refinalize`].
+    ///
+    /// [`BaseStats::refinalize`]: crate::model::components::stats::BaseStats::refinalize
+    StatStr,
+    StatDex,
+    StatCon,
+    StatInt,
+    StatWit,
+    StatMen,
+    StatLuc,
+    StatCha,
 }
 
 /// Java `AttributeType` minus `NONE` (represented as `Option<Element>`): the
