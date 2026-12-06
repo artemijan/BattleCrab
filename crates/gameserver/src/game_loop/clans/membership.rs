@@ -174,17 +174,12 @@ pub(crate) fn handle_request_join_pledge(world: &mut World, client_id: u32, body
     if !check_clan_join_condition(world, player, target_oid, pledge_type) {
         return;
     }
-    if pledge_type != 0
-        && !world
-            .clans
-            .get(&clan_id)
-            .is_some_and(|c| c.sub_pledges.contains_key(&pledge_type))
-    {
-        // The client only ever offers real sub-units in the invite dialog; a
-        // request naming a pledge type the clan hasn't founded is dropped
-        // (Java trusts the client here too — this is the port's own guard
-        // against corrupting the roster on a malformed/hacked packet).
-        warn!("Clan invite with pledge type {pledge_type} refused — no such sub-unit.");
+    if !crate::model::clan::is_known_pledge_type(pledge_type) {
+        // Java trusts the client's pledge type, and the accept founds a unit
+        // of whatever type it names (`Player.setPledgeType` →
+        // `createSubPledge`). The port's own guard drops a type that is no
+        // `Clan.SUBUNIT_*`, so a hacked packet can't found a bogus unit.
+        warn!("Clan invite with pledge type {pledge_type} refused — no such sub-unit type.");
         return;
     }
     // Java `player.getRequest().setRequest(target, this)` — busy targets answer
@@ -284,6 +279,8 @@ pub(crate) fn handle_request_answer_join_pledge(world: &mut World, client_id: u3
 /// table is a later slice — Java's fresh-clan `getRankPrivs(5)` is CP_NOTHING).
 pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, pledge_type: i32) {
     send_to_member(world, player_oid, server_packets::join_pledge(clan_id));
+    // `Player.setPledgeType`: joining a unit the clan lacks founds it.
+    super::ranks::found_sub_pledge(world, clan_id, pledge_type);
 
     // Java: academy members start at power grade 9, everyone else at 5
     // ("not confirmed" per Java's own comment, kept faithfully).

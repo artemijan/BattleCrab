@@ -243,28 +243,6 @@ impl Clan {
             .find(|m| m.name.eq_ignore_ascii_case(name))
     }
 
-    /// A member eligible to be appointed captain of a sub-unit — Java's
-    /// `CreateSubPledgeLeader` / `AssignSubPledgeLeader` guard.
-    ///
-    /// Three conditions, and all three matter: the name has to resolve, the
-    /// member must sit in the **main** pledge (`pledge_type == 0` — someone
-    /// already in a royal guard or knight order cannot captain another), and
-    /// they must not already captain one. Both appointment paths check exactly
-    /// this, and both answer a failure with the same pair of system messages.
-    pub fn eligible_subunit_captain(&self, name: &str) -> Option<&ClanMember> {
-        self.member_by_name(name)
-            .filter(|m| m.pledge_type == 0)
-            .filter(|m| self.leader_sub_pledge_of(m.char_id) == 0)
-    }
-
-    /// The sub-unit holding `name`, matched case-insensitively like
-    /// [`member_by_name`](Self::member_by_name).
-    pub fn sub_pledge_by_name(&self, name: &str) -> Option<&SubPledge> {
-        self.sub_pledges
-            .values()
-            .find(|sp| sp.name.eq_ignore_ascii_case(name))
-    }
-
     /// The pledge class a member of this clan holds — Java
     /// `ClanMember.calculatePledgeClass`, a direct port of its per-level nested
     /// switch on `player.getPledgeType()` (own sub-unit membership) and
@@ -362,22 +340,6 @@ impl Clan {
             .map(|sp| sp.id)
             .unwrap_or(0)
     }
-
-    /// Java `Clan.getAvailablePledgeTypes(pledgeType)`: 0 when every slot of
-    /// that family is taken, else the next open id in the chain (Royal 1→2,
-    /// Knight 1→2→3→4).
-    pub fn available_pledge_type(&self, requested: i32) -> i32 {
-        if !self.sub_pledges.contains_key(&requested) {
-            return requested;
-        }
-        match requested {
-            SUBUNIT_ROYAL1 => self.available_pledge_type(SUBUNIT_ROYAL2),
-            SUBUNIT_KNIGHT1 => self.available_pledge_type(SUBUNIT_KNIGHT2),
-            SUBUNIT_KNIGHT2 => self.available_pledge_type(SUBUNIT_KNIGHT3),
-            SUBUNIT_KNIGHT3 => self.available_pledge_type(SUBUNIT_KNIGHT4),
-            _ => 0, // SUBUNIT_ACADEMY, SUBUNIT_ROYAL2, SUBUNIT_KNIGHT4: no fallback
-        }
-    }
 }
 
 /// `ClanPrivilege.CL_JOIN_CLAN` (ordinal 1) — required to invite into the clan.
@@ -395,6 +357,20 @@ pub const CL_DISMISS: i32 = 1 << 6;
 
 /// The academy pledge type (Java `Clan.SUBUNIT_ACADEMY`).
 pub const SUBUNIT_ACADEMY: i32 = -1;
+
+/// The main pledge (0) or one of Java's `Clan.SUBUNIT_*` types.
+pub fn is_known_pledge_type(pledge_type: i32) -> bool {
+    matches!(
+        pledge_type,
+        0 | SUBUNIT_ACADEMY
+            | SUBUNIT_ROYAL1
+            | SUBUNIT_ROYAL2
+            | SUBUNIT_KNIGHT1
+            | SUBUNIT_KNIGHT2
+            | SUBUNIT_KNIGHT3
+            | SUBUNIT_KNIGHT4
+    )
+}
 
 /// `ClanPrivilege.CL_MANAGE_RANKS` (ordinal 4) — required to edit member ranks.
 pub const CL_MANAGE_RANKS: i32 = 1 << 4;

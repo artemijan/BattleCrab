@@ -644,11 +644,6 @@ fn siege_skills_granted_to_level5_clan_leader_only() {
             "leader gains siege skill {id} at clan level 5"
         );
     }
-    // No castle yet → no Outpost skills.
-    assert!(
-        !has_clan_skill(&world, 3001, 844) && !has_clan_skill(&world, 3001, 845),
-        "Outpost skills need a castle"
-    );
     // A regular member never gets siege skills.
     clans::on_enter_world(&mut world, 2, 3002);
     assert!(
@@ -656,13 +651,25 @@ fn siege_skills_granted_to_level5_clan_leader_only() {
         "non-leader member gets no siege skills"
     );
 
-    // Owning a castle adds the two Outpost skills on the leader's next login.
+    // A castle adds nothing: Salvation's siege set has no Outpost skills.
     world.clans.get_mut(&clan_id).unwrap().castle_id = 3;
     clans::on_enter_world(&mut world, 1, 3001);
-    assert!(
-        has_clan_skill(&world, 3001, 844) && has_clan_skill(&world, 3001, 845),
-        "castle owner gets Outpost skills"
-    );
+    assert!(!has_clan_skill(&world, 3001, 844) && !has_clan_skill(&world, 3001, 845));
+
+    // Back below level 5: the online leader loses them (`removeSiegeSkills`).
+    clans::set_clan_level(&mut world, clan_id, 4);
+    for id in [247, 19034, 19035] {
+        assert!(
+            !has_clan_skill(&world, 3001, id),
+            "siege skill {id} removed"
+        );
+    }
+
+    // A leader change at level 5 moves them to the new leader.
+    clans::set_clan_level(&mut world, clan_id, 5);
+    assert!(clans::force_new_leader(&mut world, clan_id, 3002));
+    assert!(!has_clan_skill(&world, 3001, 247), "ex-leader loses them");
+    assert!(has_clan_skill(&world, 3002, 247), "new leader gains them");
 }
 
 /// A member logging in re-derives the clan's skills (Java `addSkillEffects` on

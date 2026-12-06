@@ -50,7 +50,6 @@ mod membership;
 mod ranks;
 mod recruit;
 pub(crate) mod shop;
-mod sub_pledge;
 pub(crate) mod wars;
 
 pub(crate) use alliance::{
@@ -96,10 +95,6 @@ pub(crate) use recruit::{
     handle_request_pledge_sign_in_for_open_joining_method, handle_request_pledge_waiting_applied,
     handle_request_pledge_waiting_apply, handle_request_pledge_waiting_list,
     handle_request_pledge_waiting_user, handle_request_pledge_waiting_user_accept,
-};
-pub(crate) use sub_pledge::{
-    handle_assign_subpledge_leader, handle_create_academy, handle_create_knight,
-    handle_create_royal, handle_rename_pledge,
 };
 #[cfg(test)]
 pub(crate) use wars::war_between;
@@ -351,9 +346,8 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
 /// accumulate reputation" line to the leader. Only after that does the clan
 /// get `YOUR_CLAN_LEVEL_HAS_RISEN` and `PledgeShowInfoUpdate`. Java sends
 /// nothing per member: no pledge-class recompute and no UserInfo, so a crown
-/// that the new level would change shows at the member's next login.
-/// `removeSiegeSkills` below level 5 is not ported (only `//pledge setlevel`
-/// lowers a level).
+/// that the new level would change shows at the member's next login. Below
+/// level 5 the online leader loses the siege skills (`removeSiegeSkills`).
 pub(crate) fn set_clan_level(world: &mut World, clan_id: i32, level: i32) {
     let Some(clan) = world.clans.get_mut(&clan_id) else {
         return;
@@ -363,14 +357,17 @@ pub(crate) fn set_clan_level(world: &mut World, clan_id: i32, level: i32) {
     let _ = world.db.send(DbCommand::UpdateClanLevel { clan_id, level });
     if leader_id != 0
         && let Some(cid) = client_for_player(world, leader_id)
-        && level > 4
     {
-        apply_siege_skills_to_leader(world, clan_id, leader_id);
-        helpers::send_sm_bare_to_client(
-            world,
-            cid,
-            sm_ids::NOW_THAT_YOUR_CLAN_LEVEL_IS_ABOVE_LEVEL_5_IT_CAN_ACCUMULATE_CLAN_REPUTATION,
-        );
+        if level > 4 {
+            apply_siege_skills_to_leader(world, clan_id, leader_id);
+            helpers::send_sm_bare_to_client(
+                world,
+                cid,
+                sm_ids::NOW_THAT_YOUR_CLAN_LEVEL_IS_ABOVE_LEVEL_5_IT_CAN_ACCUMULATE_CLAN_REPUTATION,
+            );
+        } else {
+            clan_skills::remove_siege_skills(world, leader_id);
+        }
     }
     broadcast_to_clan(
         world,

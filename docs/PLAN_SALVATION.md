@@ -711,7 +711,9 @@ Four tests used a retired quest as a probe and were re-pointed:
 ### S10 — Items and clans (3–4 weeks)
 - **Items:**
   - Ensoul: `item_special_abilities`, the `stats/ensoul/*` data and the ensoul window bypass.
+    *(Done 2026-10-30, parts 1–2.)*
   - Agathions: `AgathionData`, equip and the slot-count stat.
+    *(Done 2026-12-06, parts 1–2.)*
   - The recipe craft model (`RecipeHolder`). This includes the p140 craft
     offerings and the `RequestRecipeShopMakeItem` manufacture-price check,
     whose fields are already sent by the client. *(Done 2026-12-06.)*
@@ -755,6 +757,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F10 The reward claim counter never resets, though the refusal says "for this cycle". Reset it weekly.
 - [x] F11 The contribution rank writes no scores for a cycle other than 0 or 1, which corrupts the packet. Treat any cycle but 1 as the previous one.
 - [x] F12 Any clan member can rewrite the clan notice through `RequestExPledgeAnnounceSet`. Gate it on the leader, as the community board's notice edit is.
+- [x] F13 `getSiegeSkills(noble)` adds Build Advanced Headquarters (326) for a noble, so `removeSiegeSkills` strips it from a noble ex-leader, though 326 is also an `autoGet` noble-tree skill. It stays lost until relog. Leave 326 to the noble tree.
 
 **Clan announcement — done 2026-12-06.** `RequestExPledgeAnnounce` (ex 0x14B) answers `ExPledgeShowInfoUpdate` and then `ExPledgeAnnounce` (0x1EA). `RequestExPledgeAnnounceSet` (ex 0x14C) lets the clan leader set the clan notice and its flag. Anyone else gets SM 794 (F12; Java had no privilege check).
 - It is the same `clan_notices` row the community board edits.
@@ -807,7 +810,7 @@ Four tests used a retired quest as a probe and were re-pointed:
   - The village master keeps its 5103 flourish. `RequestExPledgeLevelUp` (ex 0x141) runs the same flow without it.
 - **`changeLevel` order now follows Java:** the leader's siege skills and the level-5 line come first, then the clan-wide level line and `PledgeShowInfoUpdate`.
   - Removed the port's own per-member pledge-class recompute and UserInfo broadcast, which Java doesn't have (added 2026-07). A crown that the new level would change now shows at the member's next login.
-  - `removeSiegeSkills` below level 5 is still not ported.
+  - Below level 5 the online leader loses the siege skills (`removeSiegeSkills`, added 2026-12-06).
 - **Member caps:** `commonMembers` caps pledge type 0 and `eliteMembers` caps every other type, replacing `getMaxNrOfMembers`.
   - Invite, open-join and reorganize read them.
   - A full unit of any type answers SM 1835 with the clan name, where Interlude's sub-units answered "The clan is full".
@@ -816,7 +819,13 @@ Four tests used a retired quest as a probe and were re-pointed:
   - It gates on the target type's cap; the SM carries "Common Members" or "Elite Members".
   - It no longer checks that the sub-unit exists. Moving an online member into a type the clan lacks founds an "ELITE" unit led by the clan leader (`Player.setPledgeType` → `createSubPledge`).
 - `//pledge setlevel` accepts 0–15 (`getMaxLevel`), not 0–11.
-- **Not done:** Salvation has no `create_academy`/`create_royal`/`create_knight`/`rename_pledge`/`assign_subpl_leader` village-master verbs, but the port still serves them. This is a removal still to do.
+- **Sub-unit verbs removed (2026-12-06):** Salvation's `VillageMaster` has no `create_academy`/`create_royal`/`create_knight`/`rename_pledge`/`assign_subpl_leader`, so `clans/sub_pledge.rs` and its three model helpers are gone.
+  - A unit is founded only by `Player.setPledgeType`: joining (invite accept) or being moved into a type the clan lacks creates the "ELITE" unit, led by the clan leader. One helper, `found_sub_pledge`, serves both.
+  - Java trusts the client's invite type. The port's guard now drops any type that is no `Clan.SUBUNIT_*`. Before, it dropped any unit the clan hadn't founded, which would now make the academy unreachable.
+- **Siege skills (2026-12-06):** the set is Salvation's `getSiegeSkills`: Imprint of Light, Imprint of Darkness and Build Headquarters.
+  - The port's Interlude extra, the castle owner's two Outpost skills (844/845), is gone.
+  - 326 stays with the noble tree (F13).
+  - A leader change (`setNewLeader`, the GM and delegated paths) moves them from the ex-leader to the new one at level 5 or more. A leaving leader already lost them with the clan skills.
 
 **Ensoul, part 1 (data, persistence, skills, item block) — done 2026-10-30.** `EnsoulData` loads the 742 options, 104 stones and 10 fee grades. It keeps Java's `put`-per-`first` quirk: C's second block replaces its first, so C keeps only the practice-gemstone fee. Items carry two regular slots and one special slot. They load from `item_special_abilities` and are rewritten with the item on every flush. The data half of Java's restore (equipable, known option, position under the template's slot count) runs in `from_char`. An equipped ensouled weapon's skills go into the transient `OptionSkills`, and the conditioned passive pump now reads that component, so their stats come from the pump. The equip listener's expertise gate (`crystalType.isGreater(expertiseLevel)`) now covers augment bonuses too, which the port had been applying regardless. The enter-world apply has no gate, as in Java. The item block sets `SOUL_CRYSTAL` (0x10).
 

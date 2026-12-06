@@ -553,6 +553,34 @@ pub(crate) fn handle_request_pledge_set_member_power_grade(
     broadcast_clan_status(world, clan_id);
 }
 
+/// Java `Clan.createSubPledge`, as `Player.setPledgeType` runs it: a
+/// non-main pledge type the clan lacks is founded on the spot, named "ELITE"
+/// ("For now only elite exists.") and led by the clan leader. Salvation has
+/// no other way to found a unit.
+pub(crate) fn found_sub_pledge(world: &mut World, clan_id: i32, pledge_type: i32) {
+    let Some(c) = world.clans.get_mut(&clan_id) else {
+        return;
+    };
+    if pledge_type == 0 || c.sub_pledges.contains_key(&pledge_type) {
+        return;
+    }
+    let leader_id = c.leader_id;
+    c.sub_pledges.insert(
+        pledge_type,
+        crate::model::clan::SubPledge {
+            id: pledge_type,
+            name: "ELITE".to_string(),
+            leader_id,
+        },
+    );
+    let _ = world.db.send(DbCommand::InsertSubPledge {
+        clan_id,
+        pledge_type,
+        name: "ELITE".to_string(),
+        leader_id,
+    });
+}
+
 /// Salvation `RequestPledgeReorganizeMember` (ex 0x2C): a MODIFY_RANKS holder
 /// moves **one** member (`member_name`) into `new_pledge_type`. The packet's
 /// selected flag and second name are read and ignored (Interlude swapped the
@@ -624,29 +652,10 @@ pub(crate) fn handle_request_pledge_reorganize_member(
         );
         return;
     }
-    let leader_id = clan.leader_id;
     let online = world.objects.get_component::<Player>(&member_oid).is_some();
 
-    if online
-        && new_pledge_type != 0
-        && let Some(c) = world.clans.get_mut(&clan_id)
-        && !c.sub_pledges.contains_key(&new_pledge_type)
-    {
-        // `Clan.createSubPledge` — "For now only elite exists."
-        c.sub_pledges.insert(
-            new_pledge_type,
-            crate::model::clan::SubPledge {
-                id: new_pledge_type,
-                name: "ELITE".to_string(),
-                leader_id,
-            },
-        );
-        let _ = world.db.send(DbCommand::InsertSubPledge {
-            clan_id,
-            pledge_type: new_pledge_type,
-            name: "ELITE".to_string(),
-            leader_id,
-        });
+    if online {
+        found_sub_pledge(world, clan_id, new_pledge_type);
     }
     if let Some(c) = world.clans.get_mut(&clan_id)
         && let Some(m) = c.members.iter_mut().find(|m| m.char_id == member_oid)
