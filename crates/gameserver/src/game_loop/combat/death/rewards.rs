@@ -1226,6 +1226,7 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
         // after scattering it on the ground.
         if equipped {
             crate::game_loop::stats::options::remove_item_options(world, victim_oid, obj_id);
+            crate::game_loop::items::enchant_options::clear(world, victim_oid, obj_id);
         }
         if let Some(inv) = world
             .objects

@@ -28,6 +28,8 @@ fn ex(sub: i16) -> PacketWriter {
 
 /// `ItemListType.AUGMENT_BONUS` — the item carries two augmentation options.
 const ITEM_MASK_AUGMENT_BONUS: u8 = 0x01;
+/// `ItemListType.ENCHANT_EFFECT` — the item has enchant options at its level.
+const ITEM_MASK_ENCHANT_EFFECT: u8 = 0x04;
 /// `ItemListType.SOUL_CRYSTAL` — the item carries soul crystal options.
 const ITEM_MASK_SOUL_CRYSTAL: u8 = 0x10;
 
@@ -35,9 +37,9 @@ const ITEM_MASK_SOUL_CRYSTAL: u8 = 0x10;
 /// `InventoryUpdate` and every store/trade/warehouse list: mask, object id,
 /// item id, T1, count, type2, customType1, equipped, body part, enchant level,
 /// customType2, mana, time, available, two protocol-140 zero bytes, then the
-/// masked blocks. The augment and soul crystal blocks can be set today:
-/// elemental attributes, enchant options (`EnchantItemOptions.xml`, S10) and
-/// visual ids are not ported, so their bits stay clear.
+/// masked blocks. The augment, enchant option and soul crystal blocks can be
+/// set today: elemental attributes and visual ids are not ported, so their
+/// bits stay clear.
 pub(crate) fn write_item_entry(
     w: &mut PacketWriter,
     item: &ItemInstance,
@@ -46,9 +48,13 @@ pub(crate) fn write_item_entry(
 ) {
     let augmented = item.is_augmented();
     let ensouled = item.ensoul_options != [0; 2] || item.ensoul_special_option != 0;
+    let enchant_options = template.enchant_options_at(item.enchant_level);
     let mut mask = 0;
     if augmented {
         mask |= ITEM_MASK_AUGMENT_BONUS;
+    }
+    if enchant_options.iter().any(|&id| id > 0) {
+        mask |= ITEM_MASK_ENCHANT_EFFECT;
     }
     if ensouled {
         mask |= ITEM_MASK_SOUL_CRYSTAL;
@@ -72,6 +78,11 @@ pub(crate) fn write_item_entry(
     if augmented {
         w.write_i32(item.augment_option1);
         w.write_i32(item.augment_option2);
+    }
+    if mask & ITEM_MASK_ENCHANT_EFFECT != 0 {
+        for id in enchant_options {
+            w.write_i32(id);
+        }
     }
     if ensouled {
         // `writeItemEnsoulOptions`: each list is Java's non-null entries in

@@ -20,6 +20,7 @@ pub(crate) mod dist;
 pub mod door_data;
 pub mod enchant_data;
 pub mod enchant_hp_bonus;
+pub mod enchant_item_options;
 pub mod enchant_skill_groups;
 pub mod ensoul_data;
 pub mod experience;
@@ -392,7 +393,10 @@ impl GameData {
         } = opts;
         // Buy lists read item reference prices (`CorrectPrices`), so items
         // load first.
-        let item_data = ItemData::load_from_with(file_path, custom_items_load);
+        let mut item_data = ItemData::load_from_with(file_path, custom_items_load);
+        // `EnchantItemOptionsData` checks each option id against `OptionData`.
+        let options = OptionData::load_from(file_path);
+        enchant_item_options::attach(file_path, &mut item_data, &options);
         let buy_lists =
             BuyListData::load_from(file_path, &item_data, custom_buylist_load, correct_prices);
         let multisells =
@@ -468,7 +472,7 @@ impl GameData {
             enchant: EnchantData::load_from(file_path),
             enchant_skill_groups: EnchantSkillGroups::load_from(file_path),
             variations: VariationData::load_from(file_path),
-            options: OptionData::load_from(file_path),
+            options,
             admin: AdminData::load_from(file_path),
             // Overwritten from the parsed `CharacterConfig` at boot (`main.rs`);
             // the default is this dist's Player.ini values.

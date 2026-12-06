@@ -257,6 +257,12 @@ pub struct ItemTemplate {
     /// `<set name="equip_reuse_delay">` in ms (Java reads seconds and
     /// multiplies by 1000) — the lock an equipped item's active skills get.
     pub equip_reuse_delay_ms: i32,
+    /// `EnchantItemOptions.xml` for this item: enchant level → the three
+    /// option ids it carries at that level (0 where none). Empty for the many
+    /// items that have no entry; filled after load by
+    /// [`crate::data::enchant_item_options`].
+    #[serde(default)]
+    pub enchant_options: std::collections::BTreeMap<i32, [i32; 3]>,
     /// `<set name="etcitem_type">`, narrowed to enchant classification.
     pub etc_item_type: EtcItemType,
     /// `<set name="enchant_enabled">` (Java `_enchantable`) — whether this item
@@ -332,6 +338,16 @@ impl ItemTemplate {
 }
 
 impl ItemTemplate {
+    /// Java `Item.getEnchantOptions()`: the three option ids at
+    /// `enchant_level`, zeros when the level has none. What the item block
+    /// and `EnchantResult` show.
+    pub fn enchant_options_at(&self, enchant_level: i32) -> [i32; 3] {
+        self.enchant_options
+            .get(&enchant_level)
+            .copied()
+            .unwrap_or([0; 3])
+    }
+
     /// `ItemTemplate.isEquipable`: has a body part and isn't an `EtcItem`.
     pub fn is_equipable(&self) -> bool {
         self.kind != ItemKind::Etc && self.body_part != SLOT_NONE

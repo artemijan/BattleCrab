@@ -825,6 +825,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // the player manually re-equipped it — the stat half included, not just the
     // G15.5 skill half this sits next to.
     crate::game_loop::stats::options::apply_equipped_item_options(world, object_id);
+    // `applyItemSkills`' `applyEnchantStats`, every worn item, no grade check.
+    crate::game_loop::items::enchant_options::apply_equipped(world, object_id);
     // `applyItemSkills`' soul crystal half; its stats land with the passive
     // pump below.
     crate::game_loop::items::ensoul::apply_equipped(world, object_id);

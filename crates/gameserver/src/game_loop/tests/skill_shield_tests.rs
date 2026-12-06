@@ -64,6 +64,7 @@ pub(super) fn gear(item_id: i32, kind: ItemKind, body_part: i64) -> ItemTemplate
         item_skills: Vec::new(),
         typed_skills: Vec::new(),
         equip_reuse_delay_ms: 0,
+        enchant_options: Default::default(),
         etc_item_type: EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,

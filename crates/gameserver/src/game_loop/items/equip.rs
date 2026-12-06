@@ -237,7 +237,14 @@ pub(crate) fn unequip_if_worn(world: &mut World, client_id: u32, object_id: i32,
 fn apply_paperdoll_change(world: &mut World, client_id: u32, object_id: i32, changed: &[i32]) {
     // `ItemSkillsListener`, for the moves this action actually made.
     super::item_skills::run_paperdoll_events(world, object_id);
+    // An item can be listed twice — `reequip_at_enchant` takes it off and puts
+    // it back on. Each item is settled once, at where it ended up.
+    let mut seen = Vec::with_capacity(changed.len());
     for &item_oid in changed {
+        if seen.contains(&item_oid) {
+            continue;
+        }
+        seen.push(item_oid);
         let equipped = world
             .objects
             .get_component::<Inventory>(&object_id)
@@ -247,8 +254,13 @@ fn apply_paperdoll_change(world: &mut World, client_id: u32, object_id: i32, cha
             // grants when the item's grade is above the wearer's expertise —
             // the augment bonus and the soul crystal skills alike. Unequip has
             // no such check.
+            // Clear first: an item that came off and went back on (Java's
+            // unequip then equip listener) must not carry its options twice.
+            crate::game_loop::stats::options::remove_item_options(world, object_id, item_oid);
+            super::enchant_options::clear(world, object_id, item_oid);
             if grade_permits_item_skills(world, object_id, item_oid) {
                 crate::game_loop::stats::options::apply_item_options(world, object_id, item_oid);
+                super::enchant_options::apply(world, object_id, item_oid);
                 super::ensoul::apply_item(world, object_id, item_oid);
             }
             // `setPaperdollItem`'s own agathion block, outside the listener:
@@ -256,6 +268,7 @@ fn apply_paperdoll_change(world: &mut World, client_id: u32, object_id: i32, cha
             super::agathion::on_equip(world, object_id, item_oid);
         } else {
             crate::game_loop::stats::options::remove_item_options(world, object_id, item_oid);
+            super::enchant_options::clear(world, object_id, item_oid);
             super::ensoul::clear_item(world, object_id, item_oid);
             let item = world
                 .objects
@@ -418,6 +431,7 @@ pub(crate) fn finish_equipped_item_destroyed(
             object_id,
             &[it.augment_option1, it.augment_option2],
         );
+        super::enchant_options::clear(world, object_id, it.object_id);
         super::ensoul::clear_options(world, object_id, &super::ensoul::option_ids(it));
         super::agathion::on_unequip(world, object_id, it);
     }

@@ -338,6 +338,18 @@ impl ItemData {
         );
     }
 
+    /// Attach an item's `EnchantItemOptions.xml` table (see
+    /// [`crate::data::enchant_item_options`]).
+    pub fn set_enchant_options(
+        &mut self,
+        item_id: i32,
+        options: std::collections::BTreeMap<i32, [i32; 3]>,
+    ) {
+        if let Some(t) = self.by_id.get_mut(&item_id) {
+            t.enchant_options = options;
+        }
+    }
+
     pub fn insert_for_test(&mut self, t: ItemTemplate) {
         self.by_id.insert(t.item_id, t);
     }

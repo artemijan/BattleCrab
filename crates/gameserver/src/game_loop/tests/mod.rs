@@ -3145,6 +3145,7 @@ fn shot_template(
         item_skills: vec![(skill_id, 1)],
         typed_skills: Vec::new(),
         equip_reuse_delay_ms: 0,
+        enchant_options: Default::default(),
         ..crate::data::item_data::template::ItemTemplate::for_test()
     }
 }

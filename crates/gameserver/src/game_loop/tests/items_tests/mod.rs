@@ -1,5 +1,6 @@
 mod augment;
 mod enchant;
+mod enchant_options;
 mod equip;
 mod equip_skills;
 mod granting;

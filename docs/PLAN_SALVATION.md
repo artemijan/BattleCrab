@@ -717,6 +717,7 @@ Four tests used a retired quest as a probe and were re-pointed:
     whose fields are already sent by the client. *(Done 2026-12-06.)*
   - Carried over from S4:
     - Enchant item options (`EnchantItemOptions.xml`, item mask bit 4).
+      *(Done 2026-12-06.)*
     - Ensoul and visual ids in the item block and the multisell/store reads.
     - The `MultiSellList` maintain-enchantment display: Java's fallback to
       the first unequipped ingredient, and the augment and elemental blocks.
@@ -792,6 +793,17 @@ Not ported: the `ON_PLAYER_SUMMON_AGATHION`/`UNSUMMON` events, whose only listen
 - `Player.isCrafting` is never observable, because a craft finishes inside its packet. Its checks (and the offline-craft logout gate) are left out.
 - **Lady Luck's quirk, kept:** the clover's reuse check reads a timestamp that the trigger cast never sets (it only `disableSkill`s), so she can smile on every roll.
 - **Gaps:** `tryLuck` is wired only into crafting; Java also calls it from the enchant, Plunder and NPC-drop rolls. `isProcessingTransaction` cannot see a trade request the player sent themselves (the port keeps no request timer). `setReputation`'s guard wake-up is not ported. A `<statUse>` other than the five that `doCraft` spends reads 0, which only matters if a recipe ever uses one; this dist uses only CUR_MP.
+
+**Enchant item options — done 2026-12-06.** `EnchantItemOptionsData` is loaded into each `ItemTemplate.enchant_options` (level → three option ids), so the item block writers can see it without `GameData`:
+- **Loader quirks, kept:** a level is filed by the first known option on its line, and a later line for the same level changes nothing. An unknown option id abandons the rest of the item but keeps what was already filed. A repeated item id adds to the same table. The dist has 82 entries for 71 items.
+- **Runtime (`items::enchant_options`):** `applyEnchantStats` / `clearEnchantStats`. The options applied are recorded per item on the wearer (`AppliedEnchantOptions`), so a destroyed, dropped or re-enchanted item clears what it gave. Calls follow Java's:
+  - equip applies, behind the listener's expertise gate;
+  - unequip, destroy and a worn-item drop clear;
+  - a scroll enchant on a worn item swaps the options for the new level's;
+  - enter-world applies every worn item's options, with no grade check.
+- **Packets:** the item block sets `ENCHANT_EFFECT` (0x04) when the level has an option and writes the three ids after the augment. `EnchantResult` carries the item's options on SUCCESS and SAFE_FAIL, zeros otherwise.
+- **Fix on the way:** `apply_paperdoll_change` used to run once per entry in `changed`, and `reequip_at_enchant` lists the item twice (off, then on). An augmented worn item therefore got its options three times after a `//set<slot>`. Each item is now settled once, at its final state, and the worn branch clears before it applies.
+- **Not reproduced:** Java can apply an item's options twice at login (once by the restore listener, once by `applyItemSkills`), because each apply is a new `BuffInfo`. Here an option applies once.
 
 ### S11 — Remove the deviations (2 days)
 Per D8, nothing from [CUSTOM_DIST_DEVIATIONS.md](CUSTOM_DIST_DEVIATIONS.md)

@@ -412,6 +412,7 @@ fn make_template(
             .and_then(|v| v.parse::<i32>().ok())
             .unwrap_or(0)
             .saturating_mul(1000),
+        enchant_options: Default::default(),
         etc_item_type: EtcItemType::from_name(attrs.get("etcitem_type").map(|s| s.as_str())),
         enchant_enabled: attrs
             .get("enchant_enabled")

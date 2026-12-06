@@ -343,7 +343,7 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
         send(
             world,
             client_id,
-            enchant_result(enchant_result::ERROR, 0, 0, 0),
+            enchant_result(enchant_result::ERROR, 0, 0, 0, [0; 3]),
         );
     };
 
@@ -468,7 +468,7 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
         send(
             world,
             client_id,
-            enchant_result(enchant_result::ERROR, 0, 0, 0),
+            enchant_result(enchant_result::ERROR, 0, 0, 0, [0; 3]),
         );
         return;
     }
@@ -603,6 +603,22 @@ fn roll_enchant_step(world: &mut World, min: i32, max: i32) -> i32 {
     }
 }
 
+/// `EnchantResult(result, item)`'s options: the item's at its level now.
+fn shown_options(world: &World, player: i32, item_oid: i32) -> [i32; 3] {
+    world
+        .objects
+        .get_component::<Inventory>(&player)
+        .and_then(|inv| inv.by_object_id(item_oid))
+        .and_then(|it| {
+            world
+                .data
+                .item_data
+                .get(it.item_id)
+                .map(|t| t.enchant_options_at(it.enchant_level))
+        })
+        .unwrap_or([0; 3])
+}
+
 fn apply_success(
     world: &mut World,
     client_id: u32,
@@ -622,10 +638,13 @@ fn apply_success(
         inv.set_item_enchant(item_oid, new_level);
     }
     super::agathion::on_enchant_change(world, player, item_oid, current);
+    // `setEnchantLevel`: a worn item swaps its options for the new level's.
+    super::enchant_options::on_enchant_change(world, player, item_oid);
+    let options = shown_options(world, player, item_oid);
     send(
         world,
         client_id,
-        enchant_result(enchant_result::SUCCESS, 0, 0, new_level),
+        enchant_result(enchant_result::SUCCESS, 0, 0, new_level, options),
     );
     // If the item is equipped, its enchant glow + stat bonus must refresh.
     if world
@@ -654,7 +673,13 @@ fn apply_failure(
         send(
             world,
             client_id,
-            enchant_result(enchant_result::SAFE_FAIL, 0, 0, current),
+            enchant_result(
+                enchant_result::SAFE_FAIL,
+                0,
+                0,
+                current,
+                shown_options(world, player, item_oid),
+            ),
         );
         return;
     }
@@ -676,7 +701,7 @@ fn apply_failure(
         send(
             world,
             client_id,
-            enchant_result(enchant_result::BLESSED_FAIL, 0, 0, 0),
+            enchant_result(enchant_result::BLESSED_FAIL, 0, 0, 0, [0; 3]),
         );
         return;
     }
@@ -702,13 +727,13 @@ fn apply_failure(
             send(
                 world,
                 client_id,
-                enchant_result(enchant_result::FAIL, cid, n, 0),
+                enchant_result(enchant_result::FAIL, cid, n, 0, [0; 3]),
             );
         }
         _ => send(
             world,
             client_id,
-            enchant_result(enchant_result::NO_CRYSTAL, 0, 0, 0),
+            enchant_result(enchant_result::NO_CRYSTAL, 0, 0, 0, [0; 3]),
         ),
     }
 }

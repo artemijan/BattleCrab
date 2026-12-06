@@ -70,15 +70,22 @@ pub fn ex_remove_enchant_support_item_result() -> Vec<u8> {
 /// the item's resulting level (success/safe/blessed). The three trailing shorts
 /// are the augment option ids — always 0 for a plain item
 /// (`Item.DEFAULT_ENCHANT_OPTIONS`).
-pub fn enchant_result(result: i32, crystal: i32, count: i64, enchant_level: i32) -> Vec<u8> {
+pub fn enchant_result(
+    result: i32,
+    crystal: i32,
+    count: i64,
+    enchant_level: i32,
+    options: [i32; 3],
+) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::ENCHANT_RESULT);
     w.write_i32(result);
     w.write_i32(crystal);
     w.write_i64(count);
     w.write_i32(enchant_level);
-    w.write_i16(0);
-    w.write_i16(0);
-    w.write_i16(0);
+    // The item's enchant options, each written as a short.
+    for option in options {
+        w.write_i16(option as i16);
+    }
     w.into_bytes()
 }
