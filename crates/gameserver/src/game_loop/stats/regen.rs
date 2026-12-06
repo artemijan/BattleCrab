@@ -125,6 +125,10 @@ pub(crate) fn mother_tree_regen_bonus(world: &World, object_id: i32) -> (f64, f6
 /// `HP_REGEN` / `MP_REGEN` function (Java `RegenHPFinalizer`/`RegenMPFinalizer`,
 /// whose `clanHallIndex == posChIndex` check is "you are in the hall your clan
 /// owns" — derived here from the hall's `owner_id`).
+///
+/// F18: Java multiplies by the raw value, and Salvation's values are percents
+/// (HP 200–1000, MP 500–…), so a level-1 hall gave 200× HP regen. The port
+/// reads them as percent of base, as Java's castle branch does: 200 → ×2.
 pub(crate) fn clan_hall_regen_mult(world: &World, object_id: i32) -> (f64, f64) {
     let Some(pos) = world
         .objects
@@ -145,10 +149,10 @@ pub(crate) fn clan_hall_regen_mult(world: &World, object_id: i32) -> (f64, f64) 
     }
     let hp =
         crate::game_loop::clans::hall_function::active_function_value(world, hall_id, "HP_REGEN")
-            .unwrap_or(1.0);
+            .map_or(1.0, |v| v / 100.0);
     let mp =
         crate::game_loop::clans::hall_function::active_function_value(world, hall_id, "MP_REGEN")
-            .unwrap_or(1.0);
+            .map_or(1.0, |v| v / 100.0);
     (hp, mp)
 }
 

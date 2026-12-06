@@ -755,6 +755,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F10 The reward claim counter never resets, though the refusal says "for this cycle". Reset it weekly.
 - [x] F11 The contribution rank writes no scores for a cycle other than 0 or 1, which corrupts the packet. Treat any cycle but 1 as the previous one.
 - [x] F12 Any clan member can rewrite the clan notice through `RequestExPledgeAnnounceSet`. Gate it on the leader, as the community board's notice edit is.
+- [x] F18 `RegenHPFinalizer`/`RegenMPFinalizer` multiply a clan member's regen in their own hall by the function's raw value, and Salvation's `ResidenceFunctions.xml` values are percents (HP 200–1000, MP 500+), so a level-1 function gave 200× HP regen. The port reads them as percent of base, as Java's castle branch does (200 → ×2).
 - [x] F16 `SiegeFlagStatus.reduceHp` has no `else`, so an advanced HQ (skill 326) takes `value/2 + value`, 1.5× damage: the noble upgrade is worse than the basic camp. The port halves.
 - [x] F17 Salvation's `ShadowWeapons/exchange_d.html` links multisell 306893001, which Salvation does not ship, so a player holding only D-grade coupons cannot exchange them. The dist now carries 306893001 as the D-coupon entries of Salvation's own combined list, 306893003.
 - [x] F14 `requestReward` pays whenever `isLevelUpMission()`, which the level handler always answers true, so any clan member could claim every main-class level reward (reputation, fame, item) at any level. Pay only once the level is reached.
