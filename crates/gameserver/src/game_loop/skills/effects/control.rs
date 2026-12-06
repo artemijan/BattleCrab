@@ -608,11 +608,12 @@ fn fly_creature_to(
     object_id: i32,
     dest: (i32, i32, i32),
     fly_type: crate::enums::FlyType,
+    timing: crate::model::skill::effects::FlyTiming,
 ) {
     world
         .objects
         .remove_component::<crate::model::components::combat::Intent>(&object_id);
-    position::slide_to(world, object_id, dest, fly_type);
+    position::slide_to_timed(world, object_id, dest, fly_type, timing);
     if let Some(at) = maybe_position(world, object_id) {
         broadcast::broadcast_including_self(
             world,
@@ -624,9 +625,16 @@ fn fly_creature_to(
 }
 
 /// `KnockBack.knockBack` — throw `effected` `distance` straight away from
-/// `effector`, stopping at the last walkable point. Raids and non-attackable
-/// ("town") NPCs are never moved. A knock-down also turns the victim to face
-/// whoever floored them.
+/// `effector`, stopping at the last walkable point. Raids, non-attackable
+/// ("town") NPCs, immobilized and invulnerable creatures are never moved. A
+/// knock-down also turns the victim to face whoever floored them.
+///
+/// Java's `ACTIVE_KNOCKBACKS` keeps one throw at a time. A knock-down holds
+/// its victim until the debuff ends (the caller's `knocked_down` check, and
+/// [`held_by_knock_down`] for a push). Salvation never releases an instant
+/// push's entry, since only `onExit` removes it and instant effects never
+/// exit; F24 releases it after `max(300, delay + animationSpeed + 200)` ms,
+/// as the Essence handler does.
 pub(crate) fn knock_back(
     world: &mut World,
     effector_oid: i32,
@@ -634,18 +642,22 @@ pub(crate) fn knock_back(
     distance: i32,
     knock_down: bool,
     fly_type: crate::enums::FlyType,
+    timing: crate::model::skill::effects::FlyTiming,
 ) {
-    // `effected.isRaid() || (effected.isNpc() && !effected.isAttackable())`.
-    // A servitor or pet is a `Playable` in Java, not an `Npc`.
-    let is_summon = world
+    use crate::model::components::combat::KnockbackLock;
+    if world
         .objects
-        .has_component::<crate::model::components::summons::ServitorOf>(&effected_oid)
+        .get_component::<KnockbackLock>(&effected_oid)
+        .is_some_and(|l| l.until_tick > world.tick)
+        || (!knock_down && held_by_knock_down(world, effected_oid))
+    {
+        return;
+    }
+    if raid_or_town_npc(world, effected_oid)
         || world
             .objects
-            .has_component::<crate::model::components::summons::PetOf>(&effected_oid);
-    if npc::is_raid_npc(world, effected_oid)
-        || (!is_summon
-            && npc::npc_template(world, effected_oid).is_some_and(|t| !t.is_attackable_class()))
+            .has_component::<crate::model::components::combat::Immobilized>(&effected_oid)
+        || crate::game_loop::combat::damage_message::is_invul(world, effected_oid)
     {
         return;
     }
@@ -669,7 +681,92 @@ pub(crate) fn knock_back(
         );
         position::set_position_heading(world, effected_oid, (at.x, at.y, at.z), heading);
     }
-    fly_creature_to(world, effected_oid, dest, fly_type);
+    fly_creature_to(world, effected_oid, dest, fly_type, timing);
+    if !knock_down {
+        let unlock_ms = (timing.delay + timing.animation_speed + 200).max(300);
+        world.objects.add_components(
+            &effected_oid,
+            KnockbackLock {
+                until_tick: world.tick + crate::scheduler::ms_to_ticks(unlock_ms),
+            },
+        );
+    }
+}
+
+/// `effected.isRaid() || (effected.isNpc() && !effected.isAttackable())`:
+/// the creatures `KnockBack` and `PullBack` never move. A servitor or pet is
+/// a `Playable` in Java, not an `Npc`.
+fn raid_or_town_npc(world: &World, oid: i32) -> bool {
+    let is_summon = world
+        .objects
+        .has_component::<crate::model::components::summons::ServitorOf>(&oid)
+        || world
+            .objects
+            .has_component::<crate::model::components::summons::PetOf>(&oid);
+    npc::is_raid_npc(world, oid)
+        || (!is_summon && npc::npc_template(world, oid).is_some_and(|t| !t.is_attackable_class()))
+}
+
+/// `PullBack.instant` — drag `effected` onto `effector` when geo lets it walk
+/// there: `setXYZ` at the effector's x/y and the geo height under its z + 20.
+/// Unlike `KnockBack` it leaves the victim's intention alone, and its
+/// `ValidateLocation` skips the victim itself. Java's `FlyToLocation` names
+/// the effector's own z as the destination; the packet here carries the
+/// landing z, which differs only by the geo snap.
+pub(crate) fn pull_back(
+    world: &mut World,
+    effector_oid: i32,
+    effected_oid: i32,
+    fly_type: crate::enums::FlyType,
+    timing: crate::model::skill::effects::FlyTiming,
+) {
+    if raid_or_town_npc(world, effected_oid)
+        || crate::game_loop::skills::abnormal::is_debuff_blocked(world, effected_oid)
+    {
+        return;
+    }
+    let (Some(to), Some(at)) = (
+        maybe_position(world, effector_oid),
+        maybe_position(world, effected_oid),
+    ) else {
+        return;
+    };
+    if !world
+        .geo
+        .can_move_to_target(at.x, at.y, at.z, to.x, to.y, to.z)
+    {
+        return;
+    }
+    let dest = (to.x, to.y, world.geo.get_height(to.x, to.y, to.z + 20));
+    position::slide_to_timed(world, effected_oid, dest, fly_type, timing);
+    if let Some(at) = maybe_position(world, effected_oid) {
+        broadcast::broadcast_to_others(
+            world,
+            effected_oid,
+            &server_packets::validate_location(effected_oid, at.x, at.y, at.z, at.heading),
+        );
+    }
+    crate::game_loop::space::zones::revalidate_zone(world, effected_oid, true);
+}
+
+/// Whether a landed knock-down debuff holds the creature (Java's
+/// `ACTIVE_KNOCKBACKS` entry for it, cleared by the debuff's `onExit`).
+pub(crate) fn held_by_knock_down(world: &World, oid: i32) -> bool {
+    super::buffs_snapshot(world, oid, |b| Some((b.skill_id, b.skill_level)))
+        .into_iter()
+        .any(|(id, level)| {
+            world.data.skill_data.get(id, level).is_some_and(|s| {
+                s.effects.iter().any(|e| {
+                    matches!(
+                        e,
+                        crate::model::skill::effects::SkillEffect::KnockBack {
+                            knock_down: true,
+                            ..
+                        }
+                    )
+                })
+            })
+        })
 }
 
 /// `Blink.instant`, behind its `canStart` (`!effected.cannotEscape()`).
@@ -689,5 +786,5 @@ pub(crate) fn blink(
     let (x, y, z) =
         position::heading_offset(&at, at.heading, (angle as f64).to_radians(), range as f64);
     let dest = world.geo.get_valid_location(at.x, at.y, at.z, x, y, z);
-    fly_creature_to(world, effected_oid, dest, fly_type);
+    fly_creature_to(world, effected_oid, dest, fly_type, Default::default());
 }

@@ -483,8 +483,11 @@ pub(crate) fn apply_continuous_effects(
                 distance,
                 knock_down: true,
                 fly_type,
+                timing,
             } if !knocked_down => {
-                super::knock_back(world, caster_oid, target_oid, *distance, true, *fly_type);
+                super::knock_back(
+                    world, caster_oid, target_oid, *distance, true, *fly_type, *timing,
+                );
             }
             _ => {}
         }

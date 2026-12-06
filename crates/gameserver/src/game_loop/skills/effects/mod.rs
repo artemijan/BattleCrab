@@ -58,7 +58,7 @@ pub(crate) use continuous::{
 pub(crate) use control::{
     apply_block_actions_interrupt, apply_mute_interrupt, blink, bluff, break_fake_death_on_damage,
     casting_resists_abnormal, confuse_chance_passes, fake_death, fear_action, fear_can_start,
-    knock_back, random_bystander, retarget_onto, skill_turning, stop_effects_on_damage,
+    knock_back, pull_back, random_bystander, retarget_onto, skill_turning, stop_effects_on_damage,
     try_break_real_target, try_break_stun,
 };
 #[cfg(test)]
@@ -603,9 +603,15 @@ pub(crate) fn apply_skill_effects(
             // `Formulas.calcProbability(100, …)`. The knock-down form is not
             // instant: it fires from `apply_continuous_effects` when the
             // skill lands.
-            SkillEffect::KnockBack { distance, knock_down, fly_type } => {
+            SkillEffect::KnockBack { distance, knock_down, fly_type, timing } => {
                 if !*knock_down && confuse_chance_passes(world, caster_oid, target_oid, skill, 100) {
-                    knock_back(world, caster_oid, target_oid, *distance, false, *fly_type);
+                    knock_back(world, caster_oid, target_oid, *distance, false, *fly_type, *timing);
+                }
+            }
+            // `PullBack.instant`, behind `calcProbability(100, …)`.
+            SkillEffect::PullBack { fly_type, timing } => {
+                if confuse_chance_passes(world, caster_oid, target_oid, skill, 100) {
+                    pull_back(world, caster_oid, target_oid, *fly_type, *timing);
                 }
             }
             SkillEffect::Blink { angle, range, fly_type } => {

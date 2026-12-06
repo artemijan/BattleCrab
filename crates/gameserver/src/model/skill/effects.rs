@@ -146,6 +146,15 @@ pub enum AppearancePart {
     HairColor,
 }
 
+/// `FlyToLocation`'s trailing fly speed, delay and animation speed, which the
+/// packet always carries (zero unless a `KnockBack` or `PullBack` sets them).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct FlyTiming {
+    pub speed: i32,
+    pub delay: i32,
+    pub animation_speed: i32,
+}
+
 /// A skill effect the pipeline knows how to apply. Java registers ~380 effect
 /// handler scripts by name; here each supported kind is a variant —
 /// `StatModifier` covers the whole `AbstractStatAddEffect`/
@@ -935,6 +944,14 @@ pub enum SkillEffect {
         distance: i32,
         knock_down: bool,
         fly_type: crate::enums::FlyType,
+        timing: FlyTiming,
+    },
+    /// `handlers/skill/effects/PullBack.java` — an instant drag of the
+    /// effected creature onto the effector, behind `calcProbability(100, …)`.
+    /// `delay` defaults to `speed`, `type` to `WARP_FORWARD`.
+    PullBack {
+        fly_type: crate::enums::FlyType,
+        timing: FlyTiming,
     },
     /// `handlers/effecthandlers/Blink.java` — warp the effected creature
     /// `range` along `angle` from its own heading (0 = straight back, 180 =

@@ -107,9 +107,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             ticks: cx.int_param("ticks", 0),
         }],
         "SilentMove" => vec![skill::effects::SkillEffect::SilentMove],
-        // `KnockBack.java`. `type` defaults by `knockDown`; the packet's
-        // `speed`/`delay`/`animationSpeed` tail does not exist on Interlude
-        // (see `server_packets::fly_to_location`), so those are not read.
+        // `KnockBack.java`. `type` defaults by `knockDown`; `speed`, `delay`
+        // and `animationSpeed` ride the `FlyToLocation` tail.
         "KnockBack" => {
             use crate::enums::FlyType;
             let knock_down = value_at(params, "knockDown", level)
@@ -117,6 +116,11 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             vec![skill::effects::SkillEffect::KnockBack {
                 distance: cx.int_param("distance", 50),
                 knock_down,
+                timing: skill::effects::FlyTiming {
+                    speed: cx.int_param("speed", 0),
+                    delay: cx.int_param("delay", 0),
+                    animation_speed: cx.int_param("animationSpeed", 0),
+                },
                 fly_type: value_at(params, "type", level)
                     .and_then(FlyType::from_name)
                     .unwrap_or(if knock_down {
@@ -124,6 +128,21 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                     } else {
                         FlyType::PushHorizontal
                     }),
+            }]
+        }
+        // `PullBack.java` — `delay` defaults to `speed`, `type` to
+        // `WARP_FORWARD`.
+        "PullBack" => {
+            let speed = cx.int_param("speed", 0);
+            vec![skill::effects::SkillEffect::PullBack {
+                fly_type: value_at(params, "type", level)
+                    .and_then(crate::enums::FlyType::from_name)
+                    .unwrap_or(crate::enums::FlyType::WarpForward),
+                timing: skill::effects::FlyTiming {
+                    speed,
+                    delay: cx.int_param("delay", speed),
+                    animation_speed: cx.int_param("animationSpeed", 0),
+                },
             }]
         }
         // `Blink.java` — `angle`/`range` are its `flyCourse`/`flyRadius`.

@@ -430,6 +430,12 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **Carriers:** the territory benefaction skills (848–856) and the `StatUp` options. Salvation keeps LUC and CHA, which Essence dropped.
 - **Census:** the nine benefaction skills come off `RECORDED_OUT_OF_SCOPE`.
 
+**`PullBack` and the `FlyToLocation` timing — done 2026-12-06, from Essence (387c6e6c2, 1a612120a).**
+- **Packet:** Salvation's `FlyToLocation` ends with fly speed, delay and animation speed, and the port's packet was 12 bytes short. `fly_to_location_timed` writes them; `slide_to_timed` carries them.
+- **`KnockBack`:** reads `speed`/`delay`/`animationSpeed`. It now spares immobilized and invulnerable creatures, and a push is refused while a knock-down holds the victim (`ACTIVE_KNOCKBACKS`). Salvation has no `chance` param. Found F24.
+- **`PullBack`:** behind `calcProbability(100, …)`; spares raids, town NPCs and the debuff-blocked; needs a walkable line. It lands the victim at the effector's x/y and the geo height under its z + 20, which is where Salvation differs from Essence's `getValidLocation`.
+- **Not ported:** `KnockBack`'s alter-skill chain prompt (`ExAlterSkillRequest` to nearby sixth-class players targeting the victim). It waits for the alter-skill infrastructure.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.
@@ -766,6 +772,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F10 The reward claim counter never resets, though the refusal says "for this cycle". Reset it weekly.
 - [x] F11 The contribution rank writes no scores for a cycle other than 0 or 1, which corrupts the packet. Treat any cycle but 1 as the previous one.
 - [x] F12 Any clan member can rewrite the clan notice through `RequestExPledgeAnnounceSet`. Gate it on the leader, as the community board's notice edit is.
+- [x] F24 An instant `KnockBack` adds its victim to `ACTIVE_KNOCKBACKS`, and only `onExit` removes it, which an instant effect never reaches. Once pushed, a creature can never be knocked back again until a restart. The port releases the hold after `max(300, delay + animationSpeed + 200)` ms, as the Essence handler does.
 - [x] F23 `BeastFarm.onSkillSee` writes the caster into `_feedInfo` before it checks that a grown animal is fed by the player who raised it, so the check always passes and anyone can finish raising someone else's animal. In the port, a raised animal keeps its feeder.
 - [x] F22 A Freya tamed beast keeps following an owner who logged out, and its food check keeps eating from the offline owner's bag. In the port, the beast leaves with its owner.
 - [x] F21 `DisableTutorial` does nothing on Salvation. `Tutorial.onPlayerCreate` only skips writing `TUTORIAL = 0`, and `onPlayerLogin` reads an unset variable as 0, so the window still opens. The port skips the login hook when the setting is on.

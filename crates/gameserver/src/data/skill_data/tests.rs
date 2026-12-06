@@ -1826,6 +1826,7 @@ fn knock_back_and_blink_effects_parse() {
             distance: 100,
             knock_down: true,
             fly_type: FlyType::PushDownHorizontal,
+            ..
         }]
     ));
     assert_ne!(
@@ -1842,11 +1843,13 @@ fn knock_back_and_blink_effects_parse() {
                 distance: 50,
                 knock_down: false,
                 fly_type: FlyType::PushHorizontal,
+                ..
             },
             SkillEffect::KnockBack {
                 distance: 60,
                 knock_down: false,
                 fly_type: FlyType::ThrowUp,
+                ..
             },
         ]
     ));

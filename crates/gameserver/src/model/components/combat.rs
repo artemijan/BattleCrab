@@ -155,6 +155,14 @@ pub struct NotLethalable;
 #[derive(Component, Debug, Clone, Copy)]
 pub struct Immobilized;
 
+/// An instant `KnockBack` push's hold on its victim (Java's
+/// `ACTIVE_KNOCKBACKS` entry, unlocked after `max(300, delay +
+/// animationSpeed + 200)` ms): no second throw lands before `until_tick`.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct KnockbackLock {
+    pub until_tick: u64,
+}
+
 /// Java `Creature.disableAllSkills()` — the `_allSkillsDisabled` flag, set
 /// directly by scripts rather than by any abnormal.
 ///
