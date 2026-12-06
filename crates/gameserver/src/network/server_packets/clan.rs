@@ -66,6 +66,49 @@ pub fn ex_pledge_skill_info(
     w.into_bytes()
 }
 
+/// Port of `pledgeV2/ExPledgeItemList`: the clan shop. Each product is the
+/// item block of a count-0 `TradeItem` (object id 0, mana -1, time -9999),
+/// then its state (0 locked below the product's clan level, 2 available),
+/// the adena and fame prices, the level, and the activation and stock fields
+/// Java leaves at zero.
+pub fn ex_pledge_item_list(
+    clan_level: i32,
+    shop: &crate::data::clan_shop_data::ClanShopData,
+    data: &crate::data::GameData,
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PLEDGE_ITEM_LIST);
+    let products = shop.products();
+    w.write_i16(products.len() as i16);
+    for p in products {
+        if let Some(t) = data.item_data.get(p.item_id) {
+            let mut item = crate::model::inventory::ItemInstance::detached(0, p.item_id, 0, 0);
+            item.mana_left = -1;
+            item.time = -9999;
+            crate::network::enter_world::write_item_entry(&mut w, &item, t, false);
+        }
+        w.write_u8(if clan_level < p.clan_level { 0 } else { 2 });
+        w.write_i64(p.adena);
+        w.write_i32(p.fame);
+        w.write_u8(p.clan_level as u8);
+        w.write_u8(0); // required mastery
+        w.write_i64(0); // activation price: adena
+        w.write_i32(0); // activation price: reputation
+        w.write_i32(0); // time to deactivation
+        w.write_i32(0); // time to restock
+        w.write_i16(0); // current stock
+        w.write_i16(0); // total stock
+    }
+    w.into_bytes()
+}
+
+/// Port of `pledgeV2/ExPledgeItemBuy`: 0 success, 1 invalid, 2 locked,
+/// 3 requirements not met.
+pub fn ex_pledge_item_buy(result: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PLEDGE_ITEM_BUY);
+    w.write_i32(result);
+    w.into_bytes()
+}
+
 /// Port of `pledgeV2/ExPledgeShowInfoUpdate` — the clan window's level
 /// panel: the clan id, then `ClanLevelData`'s next-level cost and the common
 /// and elite caps at the clan's level.

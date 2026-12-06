@@ -6,6 +6,7 @@ mod membership;
 mod ranks;
 mod recruit;
 mod residence;
+mod shop;
 mod skills;
 mod subunits;
 mod war;

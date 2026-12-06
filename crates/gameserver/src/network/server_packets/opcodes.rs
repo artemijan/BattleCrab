@@ -339,6 +339,10 @@ pub const EX_PLEDGE_SHOW_INFO_UPDATE: i16 = 0x1DF;
 pub const EX_PLEDGE_MASTERY_INFO: i16 = 0x1E2;
 /// `ExPledgeSkillInfo` — one timed mastery skill.
 pub const EX_PLEDGE_SKILL_INFO: i16 = 0x1E6;
+/// `ExPledgeItemList` — the clan shop.
+pub const EX_PLEDGE_ITEM_LIST: i16 = 0x1E8;
+/// `ExPledgeItemBuy` — a clan shop purchase's result.
+pub const EX_PLEDGE_ITEM_BUY: i16 = 0x1EF;
 pub const EX_ENSOUL_EXTRACTION_RESULT: i16 = 0x1B5;
 pub const EX_SHOW_VARIATION_CANCEL_WINDOW: i16 = 0x53;
 /// `ExPutItemResultForVariationMake` — the augment window's target-item echo.

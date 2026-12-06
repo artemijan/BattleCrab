@@ -145,6 +145,10 @@ pub const EX_PLEDGE_MASTERY_RESET: u16 = 0x146;
 pub const EX_PLEDGE_SKILL_INFO: u16 = 0x147;
 /// `RequestExPledgeSkillActivate` — switch a timed mastery skill.
 pub const EX_PLEDGE_SKILL_ACTIVATE: u16 = 0x148;
+/// `RequestExPledgeItemList` — open the clan shop.
+pub const EX_PLEDGE_ITEM_LIST: u16 = 0x149;
+/// `RequestExPledgeItemBuy` — buy from the clan shop.
+pub const EX_PLEDGE_ITEM_BUY: u16 = 0x14F;
 /// Item auction (G30.5): bid on / request info about an auctioneer's auction.
 pub const REQUEST_BID_ITEM_AUCTION: u16 = 0x36;
 pub const REQUEST_INFO_ITEM_AUCTION: u16 = 0x37;

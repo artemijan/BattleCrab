@@ -923,6 +923,7 @@ async fn character_create_inserts_into_real_schema() {
         appearance: Default::default(),
         clan_levels: crate::data::clan_level_data::ClanLevelData::load_from(crate::data::DIST_GAME),
         clan_masteries: Default::default(),
+        clan_shop: Default::default(),
         agathions: crate::data::AgathionData::empty(),
         experience_loss: crate::data::ExperienceLossData::empty(),
         map_region: crate::data::MapRegionData::empty(),

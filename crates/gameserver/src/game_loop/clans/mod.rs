@@ -47,6 +47,7 @@ pub(crate) mod mastery;
 mod membership;
 mod ranks;
 mod recruit;
+pub(crate) mod shop;
 mod sub_pledge;
 pub(crate) mod wars;
 

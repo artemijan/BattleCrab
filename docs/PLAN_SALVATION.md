@@ -735,9 +735,17 @@ Four tests used a retired quest as a probe and were re-pointed:
 - **Clans:**
   - `ClanLevelData` exp-based levelling. *(Done 2026-12-06.)*
   - Mastery and development points. *(Done 2026-12-06.)*
-  - Clan shop.
+  - Clan shop. *(Done 2026-12-06.)*
   - Contribution.
   - The pledge V2 packets that go with these: 14 client and about 11 server.
+
+**Clan shop — done 2026-12-06.**
+- **Data:** `ClanShopData` loads `config/ClanShop.xml`'s 13 products in file order. A product whose item has no template is dropped, as in Java.
+- **List:** `RequestExPledgeItemList` (ex 0x149) answers `ExPledgeItemList` (0x1E8). A product is locked (state 0) below its clan level and available (2) otherwise.
+- **Buy:** `RequestExPledgeItemBuy` (ex 0x14F) answers `ExPledgeItemBuy` (0x1EF): 1 for a bad count or product or a clanless buyer, 2 when locked, 3 for weight, slots, adena or fame.
+  - Adena goes through `reduceAdena`'s update and SM, and fame is taken with a UserInfo broadcast.
+  - The item comes with "You have obtained".
+- **Java quirk kept:** the weight and slot checks multiply by the product's count-0 `TradeItem`. Weight only refuses a buyer who is already overweight; a stackable product needs one free slot and a non-stackable product none.
 
 **Clan mastery and development points — done 2026-12-06.**
 - **`clan_variables` is now live:** loaded with each clan, and each change written straight through (`SaveClanVariable` deletes then inserts, because the table has no key).

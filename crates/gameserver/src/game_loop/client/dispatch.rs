@@ -918,6 +918,12 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_PLEDGE_SKILL_ACTIVATE => {
             crate::game_loop::clans::mastery::handle_skill_activate(world, client_id, ex_body)
         }
+        exop::EX_PLEDGE_ITEM_LIST => {
+            crate::game_loop::clans::shop::handle_item_list(world, client_id)
+        }
+        exop::EX_PLEDGE_ITEM_BUY => {
+            crate::game_loop::clans::shop::handle_item_buy(world, client_id, ex_body)
+        }
         exop::REQUEST_ITEM_ENSOUL => {
             crate::game_loop::items::ensoul::handle_request_item_ensoul(world, client_id, ex_body)
         }

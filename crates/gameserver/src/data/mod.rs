@@ -14,6 +14,7 @@ pub mod category_data;
 pub mod clan_hall_data;
 pub mod clan_level_data;
 pub mod clan_mastery_data;
+pub mod clan_shop_data;
 pub mod cubic_data;
 pub mod cursed_weapon_data;
 /// The real datapack, loaded once per test process — the fixture every test
@@ -264,6 +265,8 @@ pub struct GameData {
     pub clan_levels: clan_level_data::ClanLevelData,
     /// `ClanMasteryData` — the clan mastery tree.
     pub clan_masteries: clan_mastery_data::ClanMasteryData,
+    /// `ClanShopData` — the clan shop's products.
+    pub clan_shop: clan_shop_data::ClanShopData,
     /// `AgathionData` — the skills a worn agathion charm grants.
     pub agathions: AgathionData,
     pub experience_loss: ExperienceLossData,
@@ -412,6 +415,7 @@ impl GameData {
         let multisells =
             MultisellData::load_from(file_path, &item_data, custom_multisell_load, correct_prices);
         let appearance = appearance_data::AppearanceData::load_from(file_path, &item_data);
+        let clan_shop = clan_shop_data::ClanShopData::load_from(file_path, &item_data);
         let instance_templates = instance_data::InstanceData::load_from(file_path);
         let item_auctions = item_auction_data::ItemAuctionData::load_from(file_path);
         // The NPC AI skill index buckets each template's *active* skills by
@@ -455,6 +459,7 @@ impl GameData {
             appearance,
             clan_levels: clan_level_data::ClanLevelData::load_from(file_path),
             clan_masteries,
+            clan_shop,
             agathions,
             experience_loss: ExperienceLossData::load_from_with(file_path, maximum_player_level),
             map_region: MapRegionData::load_from(file_path),
@@ -544,6 +549,7 @@ impl GameData {
             // and a zero cap would refuse every invite (the file is 16 rows).
             clan_levels: clan_level_data::ClanLevelData::load_from(DIST_GAME),
             clan_masteries: Default::default(),
+            clan_shop: Default::default(),
             agathions: AgathionData::empty(),
             experience_loss: ExperienceLossData::empty(),
             map_region: MapRegionData::empty(),
