@@ -243,6 +243,9 @@ pub enum SkillCondition {
     /// `OpAffectedBySkill` — the caster carries this skill's buff, at
     /// `skill_level` or better when that is positive.
     AffectedBySkill { skill_id: i32, skill_level: i32 },
+    /// `OpNotAffectedBySkill` — the inverse: no buff from the skill, or (with
+    /// a positive `skill_level`) only a lower level of it.
+    NotAffectedBySkill { skill_id: i32, skill_level: i32 },
     /// `OpCheckCrtEffect` — the target is an NPC whose template `canBeCrt()`
     /// (`<exCrtEffect>`, default true).
     CheckCrtEffect,

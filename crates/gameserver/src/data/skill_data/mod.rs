@@ -1339,6 +1339,10 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
             skill_id: num("skillId").unwrap_or(-1),
             skill_level: num("skillLevel").unwrap_or(-1),
         }),
+        "OpNotAffectedBySkill" => Some(SkillCondition::NotAffectedBySkill {
+            skill_id: num("skillId").unwrap_or(-1),
+            skill_level: num("skillLevel").unwrap_or(-1),
+        }),
         "OpCheckCrtEffect" => Some(SkillCondition::CheckCrtEffect),
         "OpInSiege" => Some(SkillCondition::InSiege {
             residence_ids: id_list(c, "residenceIds"),

@@ -436,6 +436,8 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **`PullBack`:** behind `calcProbability(100, …)`; spares raids, town NPCs and the debuff-blocked; needs a walkable line. It lands the victim at the effector's x/y and the geo height under its z + 20, which is where Salvation differs from Essence's `getValidLocation`.
 - **Not ported:** `KnockBack`'s alter-skill chain prompt (`ExAlterSkillRequest` to nearby sixth-class players targeting the victim). It waits for the alter-skill infrastructure.
 
+**`OpNotAffectedBySkill` — done 2026-12-06, from Essence (19223f99b).** The caster carries no buff from the skill, or only a lower level when `skillLevel` is set. It gates Shield Charge and the other shield skills on Two-Hand Stance (10244).
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.

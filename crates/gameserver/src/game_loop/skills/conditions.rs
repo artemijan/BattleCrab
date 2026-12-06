@@ -514,6 +514,15 @@ fn eval(
                     e.skill_id == *skill_id && (*skill_level <= 0 || e.skill_level >= *skill_level)
                 })
             })),
+        // `getBuffInfoBySkillId` → none, or below `skill_level` when set.
+        skill::condition::SkillCondition::NotAffectedBySkill {
+            skill_id,
+            skill_level,
+        } => ok(world
+            .objects
+            .get_component::<components::skills::Buffs>(&caster)
+            .and_then(|b| b.0.iter().find(|e| e.skill_id == *skill_id))
+            .is_none_or(|e| *skill_level > 0 && e.skill_level < *skill_level)),
         skill::condition::SkillCondition::CheckCrtEffect => {
             ok(crate::game_loop::npc::npc_template(world, target).is_some_and(|t| t.ex_crt_effect))
         }

@@ -325,3 +325,28 @@ fn only_an_owner_ordered_cast_obeys_skill_conditions() {
         "a script's or the AI's cast has no such gate"
     );
 }
+
+/// `OpNotAffectedBySkill`: Shield Charge (10008) is refused under Two-Hand
+/// Stance (10244). With a level set, a lower level of the buff still passes.
+#[test]
+fn not_affected_by_skill_refuses_while_the_buff_is_on() {
+    let skills = dist::skills();
+    let cond = C::NotAffectedBySkill {
+        skill_id: 10244,
+        skill_level: -1,
+    };
+    assert!(skills.get(10008, 1).unwrap().conditions.contains(&cond));
+
+    let mut world = world();
+    assert!(passes(&world, CASTER, cond.clone()));
+    give_flag_buff(&mut world, CASTER, 10244, 0);
+    assert!(!passes(&world, CASTER, cond));
+    assert!(passes(
+        &world,
+        CASTER,
+        C::NotAffectedBySkill {
+            skill_id: 10244,
+            skill_level: 2,
+        }
+    ));
+}
