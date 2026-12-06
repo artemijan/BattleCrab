@@ -449,6 +449,7 @@ fn acquire_skill_list_carries_the_required_book() {
     let pkt = crate::network::enter_world::acquire_skill_list(
         view.p,
         skills,
+        None,
         &world.data,
         world.cfg.character.maximum_player_level,
     );

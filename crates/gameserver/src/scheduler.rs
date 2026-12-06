@@ -642,6 +642,11 @@ pub enum ScheduledTask {
     /// `ai/others/Mammons`: the hourly `RESPAWN_MAMMONS` beat — the three
     /// Mammons move to another town together. Reschedules itself.
     MammonRespawn,
+    /// `ReplaceSkillBySkill`'s `ThreadPool.schedule(ShortcutInit, 1100)`:
+    /// the whole panel again, once the client has the new skill list.
+    ShortcutInit {
+        player: i32,
+    },
     /// `ExAlterSkillRequest`'s scheduled withdrawal: the chain-skill offer
     /// leaves the bar and `Player._alterSkillActive` drops.
     AlterSkillReset {

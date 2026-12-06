@@ -12,6 +12,7 @@ pub(crate) mod effects;
 pub(crate) mod enchant;
 pub mod expertise;
 pub(crate) mod instant;
+pub(crate) mod replace;
 
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::character::inventory;
@@ -323,6 +324,9 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
         cs.send(crate::network::enter_world::acquire_skill_list(
             v.p,
             skills,
+            world
+                .objects
+                .get_component::<crate::model::components::skills::ReplacedSkills>(&object_id),
             &world.data,
             world.cfg.character.maximum_player_level,
         ));

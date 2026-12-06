@@ -765,6 +765,10 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
                 .collect()
         })
         .unwrap_or_default();
+    // `ReplaceSkillBySkill.onExit` — the swaps to undo.
+    let replacements = skill_level
+        .map(|lvl| crate::game_loop::skills::replace::effects_of(world, skill_id, lvl))
+        .unwrap_or_default();
     // `Disarmor.onExit` — the slots to unblock and re-equip.
     let disarmor_slots: Vec<i64> = skill_level
         .and_then(|lvl| world.data.skill_data.get(skill_id, lvl))
@@ -823,6 +827,9 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     }
     for slot in disarmor_slots {
         crate::game_loop::items::disarmor_exit(world, player_object_id, slot);
+    }
+    for effect in &replacements {
+        crate::game_loop::skills::replace::exit(world, player_object_id, effect);
     }
     if !reenable.is_empty() {
         crate::game_loop::skills::cast::enable_known_skills(world, player_object_id, &reenable);

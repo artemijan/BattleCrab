@@ -548,6 +548,12 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **`CheapShot`** (Silent Mind 946): the `CHEAPSHOT` flag; a bow or crossbow shot costs no MP. Essence's pistol and ammunition changes in the same commit were left behind.
 - **`HairAccessorySet`** (Change Hair Accessory 17192): flips the `HAIR_ACCESSORY_ENABLED` variable (shown by default) with Salvation's `HAIR_ACCESSORIES_*` messages. `UserInfo` and `CharInfo` now write the flag instead of a constant 1; the lobby already read it.
 
+**`AddMaxMagicCriticalRate` and `ReplaceSkillBySkill` — done 2026-12-06, from Essence (parts of 1f3faa6cf and c52cf6c7a, by hand).**
+- **`AddMaxMagicCriticalRate`** (Magic Potential 30031): raises a player's `MaxMCritRate` cap in the m.crit finalizer. Servitors and NPCs have no finalized m.crit here, so only the player cap moves.
+- **`ReplaceSkillBySkill`** (Resonant Halo 19430: Radiant Crash 11509 → 11513, Resolving Bash 11510 → 11514): Salvation's handler, not Essence's — Essence keeps the client seeing the original id and redirects casts; Salvation does the swap in the handler. On start and exit: the replacement goes into the book (session-only: the save writes the original's row back), SKILL shortcuts at the known level are rewritten with `ShortCutRegister`, the original leaves the book (`removeSkill(…, false)`, its buffs stopped), `SkillList` is resent and `ShortCutInit` follows 1.1 s later. The skill tree (`acquire_skill_list`, `reward_skills`) skips an original that is swapped out, as `hasReplacedSkill` does.
+- Java's buff carry-over compares the buff's whole `getAbnormalTime()` (seconds) with 2000, so only a buff of more than 2000 s is carried across; ported as written (Resonant Halo's originals are 20 s debuffs on enemies, so nothing here reaches it).
+- **Not ported:** the passive `pump` path — no passive skill on this dist carries the effect.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.

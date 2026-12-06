@@ -409,6 +409,9 @@ pub fn ex_enchant_skill_result(success: bool) -> Vec<u8> {
 pub fn acquire_skill_list(
     p: &Player,
     skills: &crate::model::components::skills::SkillBook,
+    // `hasReplacedSkill`: an original a `ReplaceSkillBySkill` swapped out is
+    // not offered again.
+    replaced: Option<&crate::model::components::skills::ReplacedSkills>,
     data: &GameData,
     // `Config.PLAYER_MAXIMUM_LEVEL` (already `+ 1`).
     max_player_level: i32,
@@ -429,6 +432,7 @@ pub fn acquire_skill_list(
             data.skill_trees
                 .next_available_skills(&learner, max_player_level),
         );
+        learnable.retain(|s| !replaced.is_some_and(|r| r.replaced.contains_key(&s.skill_id)));
     }
     let mut w = PacketWriter::new();
     w.write_u8(0x90);

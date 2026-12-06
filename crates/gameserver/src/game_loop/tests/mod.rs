@@ -190,6 +190,7 @@ mod raid_curse_tests;
 mod ranged_tests;
 mod reduce_current_hp_tests;
 mod reflect_tests;
+mod replace_skill_tests;
 mod resist_tests;
 mod resurrection_tests;
 mod sailren_tests;

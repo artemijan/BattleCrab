@@ -777,7 +777,8 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::DisableSkill { .. }
             | SkillEffect::SkillTurningOverTime { .. }
             | SkillEffect::Disarmor { .. }
-            | SkillEffect::Compelling => {}
+            | SkillEffect::Compelling
+            | SkillEffect::ReplaceSkillBySkill { .. } => {}
             SkillEffect::ConvertItem => crate::game_loop::items::convert_weapon(world, target_oid),
             SkillEffect::BlinkSwap => summoning::blink_swap(world, caster_oid, target_oid),
             SkillEffect::Faceoff | SkillEffect::CheapShot => {}

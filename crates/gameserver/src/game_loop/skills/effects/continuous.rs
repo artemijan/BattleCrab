@@ -187,6 +187,7 @@ pub(crate) fn apply_continuous_effects(
             | SkillEffect::BlockSkill { .. }
             | SkillEffect::Disarmor { .. }
             | SkillEffect::Compelling
+            | SkillEffect::ReplaceSkillBySkill { .. }
             // Its lock is lifted by the buff's exit.
             | SkillEffect::DisableSkill { .. }
         )
@@ -510,6 +511,9 @@ pub(crate) fn apply_continuous_effects(
             SkillEffect::Distrust => super::control::distrust_start(world, caster_oid, target_oid),
             SkillEffect::AirBind => super::control::air_bind_start(world, target_oid),
             SkillEffect::Disarm => crate::game_loop::items::disarm_start(world, target_oid),
+            SkillEffect::ReplaceSkillBySkill { .. } => {
+                crate::game_loop::skills::replace::start(world, target_oid, effect)
+            }
             // `continuousInstant`, run as the buff lands.
             SkillEffect::Disarmor { slot } => {
                 crate::game_loop::items::disarmor_start(world, target_oid, *slot)

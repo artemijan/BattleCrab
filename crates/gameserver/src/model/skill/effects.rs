@@ -892,6 +892,15 @@ pub enum SkillEffect {
     /// `handlers/skill/effects/HairAccessorySet.java` — Change Hair Accessory
     /// (17192): a live player shows or hides their hair accessories. Instant.
     HairAccessorySet,
+    /// `handlers/skill/effects/ReplaceSkillBySkill.java` — while it lasts the
+    /// bearer's `existing_id` gives way to `replacement_id` (a level of `-1`
+    /// means the known one). See `game_loop::skills::replace`.
+    ReplaceSkillBySkill {
+        existing_id: i32,
+        existing_level: i32,
+        replacement_id: i32,
+        replacement_level: i32,
+    },
     /// `handlers/skill/effects/BlockSkill.java` — an `OnCreatureSkillUse`
     /// listener on the bearer: a skill of one of `magic_types`, or one of
     /// `skill_ids`, is refused at `checkUseConditions` (`ActionFailed`).

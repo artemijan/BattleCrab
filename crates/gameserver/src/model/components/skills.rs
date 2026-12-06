@@ -36,6 +36,16 @@ pub struct AbsorbDamagePools {
 #[derive(Component, Debug, Clone, Default)]
 pub struct ClanSkills(pub HashMap<i32, i32>);
 
+/// Java `Player._replacedSkills`: the `ReplaceSkillBySkill` swaps in force,
+/// kept as original → replacement and back. While one is on, the replacement
+/// sits in the [`SkillBook`] instead of the original and the save writes the
+/// original back. Session-only. Player-only.
+#[derive(Component, Debug, Clone, Default)]
+pub struct ReplacedSkills {
+    pub replaced: HashMap<i32, i32>,
+    pub original: HashMap<i32, i32>,
+}
+
 /// Skills granted by currently-equipped items with `addSkill(skill, false)`
 /// (skill_id → level): the active skills of their **augment options**
 /// (`Options.apply`) and the passives of their **soul crystal options**

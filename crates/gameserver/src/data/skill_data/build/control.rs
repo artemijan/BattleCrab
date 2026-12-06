@@ -151,6 +151,22 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             .filter(|skills| !skills.is_empty())
             .map(|skills| vec![skill::effects::SkillEffect::CallRandomSkill { skills }])
             .unwrap_or_default(),
+        // Java's constructor reads both ids with `getInt` and no default, so
+        // an effect without them fails to load.
+        "ReplaceSkillBySkill" => match (
+            value_at(params, "existingSkillId", level).and_then(|v| v.parse().ok()),
+            value_at(params, "replacementSkillId", level).and_then(|v| v.parse().ok()),
+        ) {
+            (Some(existing_id), Some(replacement_id)) => {
+                vec![skill::effects::SkillEffect::ReplaceSkillBySkill {
+                    existing_id,
+                    existing_level: cx.int_param("existingSkillLevel", -1),
+                    replacement_id,
+                    replacement_level: cx.int_param("replacementSkillLevel", -1),
+                }]
+            }
+            _ => Vec::new(),
+        },
         "AirBind" => vec![skill::effects::SkillEffect::AirBind],
         "Betray" => vec![skill::effects::SkillEffect::Betray],
         // Fake Death 60. Two halves: the `FAKE_DEATH` flag and an

@@ -579,9 +579,8 @@ impl SkillTreeData {
     /// entry neither in the class's own tree nor in its awakening-save list.
     /// Ends with [`Self::drop_removed_by_known`].
     ///
-    /// `max_skill_level` is `SkillData.getMaxLevel`. `hasReplacedSkill` has no
-    /// counterpart: only `ReplaceSkillBySkill` feeds it, and that effect is
-    /// not ported.
+    /// `max_skill_level` is `SkillData.getMaxLevel`. `hasReplacedSkill` is
+    /// applied by the caller (`acquire_skill_list`, `reward_skills`).
     pub fn available_skills(
         &self,
         learner: &Learner,

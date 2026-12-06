@@ -290,6 +290,11 @@ pub(crate) fn remove_skill_shortcuts(world: &mut World, object_id: i32, skill_id
             shortcuts.remove(slot, page);
         }
     }
+    send_shortcut_init(world, object_id);
+}
+
+/// `ShortCutInit` — the whole panel to the player.
+pub(crate) fn send_shortcut_init(world: &World, object_id: i32) {
     if let (Some(client_id), Some(shortcuts)) = (
         crate::game_loop::helpers::client_for_player(world, object_id),
         world.objects.get_component::<Shortcuts>(&object_id),
@@ -299,6 +304,39 @@ pub(crate) fn remove_skill_shortcuts(world: &mut World, object_id: i32, skill_id
             client_id,
             server_packets::shortcut_init(
                 shortcuts,
+                crate::game_loop::items::appearance::player_shortcut_item_tail(world, object_id),
+            ),
+        );
+    }
+}
+
+/// `ReplaceSkillBySkill`'s shortcut pass: every SKILL slot holding `from`
+/// at exactly its level now holds `to`, each echoed with `ShortCutRegister`.
+pub(crate) fn replace_skill_shortcuts(
+    world: &mut World,
+    object_id: i32,
+    from: (i32, i32),
+    to: (i32, i32),
+) {
+    let Some(shortcuts) = world.objects.get_component_mut::<Shortcuts>(&object_id) else {
+        return;
+    };
+    let mut updated = Vec::new();
+    for sc in shortcuts.0.values_mut() {
+        if sc.kind == ShortcutType::Skill && (sc.id, sc.level) == from {
+            (sc.id, sc.level) = to;
+            updated.push(*sc);
+        }
+    }
+    let Some(client_id) = crate::game_loop::helpers::client_for_player(world, object_id) else {
+        return;
+    };
+    for sc in updated {
+        send(
+            world,
+            client_id,
+            server_packets::shortcut_register(
+                &sc,
                 crate::game_loop::items::appearance::player_shortcut_item_tail(world, object_id),
             ),
         );

@@ -205,6 +205,7 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
     ("ReflectMagic", Stat::VengeanceSkillMagicDamage),
     ("HateAttack", Stat::HateAttack),
     ("AutoAttackDamageBonus", Stat::AutoAttackDamageBonus),
+    ("AddMaxMagicCriticalRate", Stat::AddMaxMagicCriticalRate),
     ("PhysicalSkillPower", Stat::PhysicalSkillPower),
     ("MagicalSkillPower", Stat::MagicalSkillPower),
     // `SkillPowerAdd` — an `AbstractStatAddEffect` over `SKILL_POWER_ADD`.

@@ -240,6 +240,9 @@ pub enum Stat {
     /// Java `AUTO_ATTACK_DAMAGE_BONUS` — `calcAutoAttackDamage`'s last
     /// multiplier, the attacker's `getMul` (`AutoAttackDamageBonus`).
     AutoAttackDamageBonus,
+    /// Java `ADD_MAX_MAGIC_CRITICAL_RATE` (`AddMaxMagicCriticalRate`),
+    /// raising the playable `MaxMCritRate` cap in `MCritRateFinalizer`.
+    AddMaxMagicCriticalRate,
     PhysicalSkillPower,
     MagicalSkillPower,
     /// Java `Stat.SKILL_POWER_ADD` — flat power added to a damage skill's

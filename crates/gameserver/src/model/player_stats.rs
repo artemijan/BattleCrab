@@ -442,7 +442,11 @@ impl Player {
             Stat::MagicCriticalRate,
             m_crit_base * wit_bonus * 10.0,
         )
-        .clamp(0.0, cap(caps.max_m_crit_rate));
+        // A playable's cap is `MaxMCritRate + getValue(ADD_MAX_MAGIC_CRITICAL_RATE, 0)`.
+        .clamp(
+            0.0,
+            cap(caps.max_m_crit_rate) + finalize(mods, Stat::AddMaxMagicCriticalRate, 0.0),
+        );
         // `PSkillCritRateFinalizer`: `calcWeaponPlusBaseValue` (no item on this
         // dist declares `physicalSkillCriticalRate`, so the template's
         // `basePSkillCritRate` alone) plus the leggings bonus, × STR bonus, then
