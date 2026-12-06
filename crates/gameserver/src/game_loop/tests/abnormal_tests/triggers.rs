@@ -830,3 +830,123 @@ fn by_skill_triggers_parse_from_the_dist() {
                 && trigger.target_type == TargetType::Target
     )));
 }
+
+// ---------------------------------------------------------------------------
+// `TriggerSkillByKill`
+// ---------------------------------------------------------------------------
+
+fn by_kill(victim_type: model::skill::effects::AttackerType) -> SkillEffect {
+    SkillEffect::TriggerSkillByKill {
+        chance: 100,
+        skill_id: 9418,
+        skill_level: 1,
+        victim_type,
+    }
+}
+
+/// A kill fires the trigger on the killer when the victim is the wanted
+/// `victimType`; a monster is no `Player`.
+#[test]
+fn by_kill_fires_when_the_bearer_kills_its_victim_type() {
+    use model::skill::effects::AttackerType;
+    let (mut world, _db, _l) = magic_type_world(by_kill(AttackerType::Creature));
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
+    crate::game_loop::npc::npc_do_die(&mut world, NPC_OID, CASTER);
+    assert!(has_buff(&world, CASTER, 9418), "a Creature kill fires it");
+
+    let (mut world, _db, _l) = magic_type_world(by_kill(AttackerType::Player));
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
+    crate::game_loop::npc::npc_do_die(&mut world, NPC_OID, CASTER);
+    assert!(
+        !has_buff(&world, CASTER, 9418),
+        "a monster is not a Player victim"
+    );
+}
+
+/// Parses off the dist: Berserker (10274) fires HP Drain (10285) on any kill.
+#[test]
+fn by_kill_parses_from_the_dist() {
+    use model::skill::effects::AttackerType;
+    let skills = dist::skills();
+    assert!(
+        skills
+            .get(10274, 1)
+            .unwrap()
+            .effects
+            .iter()
+            .any(|e| matches!(
+                e,
+                SkillEffect::TriggerSkillByKill {
+                    chance: 100,
+                    skill_id: 10285,
+                    skill_level: 1,
+                    victim_type: AttackerType::Creature,
+                }
+            ))
+    );
+}
+
+// ---------------------------------------------------------------------------
+// `TriggerSkillByAvoid`
+// ---------------------------------------------------------------------------
+
+/// A dodged swing fires the trigger: `SELF` resolves to the dodger, and the
+/// attacker is the one casting.
+#[test]
+fn by_avoid_fires_on_a_dodged_swing() {
+    let (mut world, _db, _l) = magic_type_world(SkillEffect::TriggerSkillByAvoid {
+        chance: 100,
+        skill_id: 9418,
+        skill_level: 1,
+        target_type: TargetType::Self_,
+        skill_level_scale_to: 0,
+    });
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
+    combat::handle_attack_hit(&mut world, NPC_OID, CASTER, 50, false, false, 0);
+    assert!(
+        !has_buff(&world, CASTER, 9418),
+        "a landed hit fires nothing"
+    );
+    combat::handle_attack_hit(&mut world, NPC_OID, CASTER, 0, true, false, 0);
+    assert!(has_buff(&world, CASTER, 9418));
+    assert!(!has_buff(&world, NPC_OID, 9418));
+}
+
+/// `skillLevelScaleTo` steps the dodger's held copy up one level per dodge,
+/// up to the cap.
+#[test]
+fn by_avoid_scales_the_held_level() {
+    let (mut world, _db, _l) = magic_type_world(SkillEffect::TriggerSkillByAvoid {
+        chance: 100,
+        skill_id: 9418,
+        skill_level: 1,
+        target_type: TargetType::Self_,
+        skill_level_scale_to: 2,
+    });
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
+    effects::fire_avoid_triggers(&mut world, NPC_OID, CASTER);
+    assert_eq!(level_of(&world, CASTER, 9418), Some(1));
+    effects::fire_avoid_triggers(&mut world, NPC_OID, CASTER);
+    assert_eq!(level_of(&world, CASTER, 9418), Some(2));
+    effects::fire_avoid_triggers(&mut world, NPC_OID, CASTER);
+    assert_eq!(level_of(&world, CASTER, 9418), Some(2), "capped");
+}
+
+/// Parses off the dist: Evasion Haste 820 (fires 5675 on itself).
+#[test]
+fn by_avoid_parses_from_the_dist() {
+    let skills = dist::skills();
+    let effects = skills
+        .get(820, 1)
+        .map(|s| s.effects.clone())
+        .unwrap_or_default();
+    assert!(effects.iter().any(|e| matches!(
+        e,
+        SkillEffect::TriggerSkillByAvoid {
+            skill_id: 5675,
+            skill_level: 1,
+            target_type: TargetType::Self_,
+            ..
+        }
+    )));
+}
