@@ -547,10 +547,6 @@ fn request_quest_list_resends_the_journal() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Q255 Tutorial (the newbie starting quest)
-// ---------------------------------------------------------------------------
-
 /// `getRandomPartyMember`: the kill credit can land on a party mate — a
 /// killer who never took the quest still feeds a started cond-1 member in
 /// range, and a member parked across the map gets nothing.

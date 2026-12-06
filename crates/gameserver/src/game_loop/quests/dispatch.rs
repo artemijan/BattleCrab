@@ -537,25 +537,32 @@ pub(crate) fn notify_item_pickup(world: &mut World, client_id: u32, player: i32,
 }
 
 /// The tutorial window's `bypass`/`link` press (`RequestTutorialPassCmdToServer`
-/// 0x86 / `RequestTutorialLinkHtml` 0x85): `tutorial_close` closes the window
-/// (Java's `TutorialClose` bypass handler), a `Quest <Name> <event>` command
-/// fires the quest event with **no NPC** (this is Java's `OnPlayerBypass`
-/// path — the tutorial window has no folk NPC behind it).
-pub(crate) fn handle_tutorial_bypass(world: &mut World, client_id: u32, bypass: &str) {
+/// / `RequestTutorialLinkHtml`). Both run the command the way Java's handlers
+/// do with no NPC behind it: `admin_` goes to the admin handler,
+/// `tutorial_close` closes the window (`TutorialClose`), and
+/// `Script <Name> <event>` fires the script event (`ScriptLink` →
+/// `processScriptEvent`). Only the bypass press (`fire_bypass_event`) then
+/// notifies the `ON_PLAYER_BYPASS` listeners.
+pub(crate) fn handle_tutorial_bypass(
+    world: &mut World,
+    client_id: u32,
+    bypass: &str,
+    fire_bypass_event: bool,
+) {
     let Some(player) = world.player_oid(client_id) else {
         return;
     };
-    let bypass = bypass.trim();
-    if bypass == "tutorial_close" {
+    if bypass.starts_with("admin_") {
+        crate::game_loop::admin::use_admin_command(world, client_id, bypass, true);
+    } else if bypass == "tutorial_close" {
         helpers::send_to_client(world, client_id, server_packets::tutorial_close_html());
-        return;
+    } else if let Some(rest) = bypass.strip_prefix("Script ")
+        && let Some((name, event)) = rest.trim().split_once(' ')
+    {
+        process_script_event(world, client_id, player, name, event.trim());
     }
-    if let Some(rest) = bypass.strip_prefix("Quest ") {
-        let (name, event) = match rest.split_once(' ') {
-            Some((n, e)) => (n, e.trim()),
-            None => (rest, ""),
-        };
-        process_quest_event(world, client_id, player, 0, name, event);
+    if fire_bypass_event {
+        notify_player_bypass(world, client_id, player, bypass);
     }
 }
 

@@ -217,7 +217,7 @@ pub const REQUEST_FRIEND_LIST: u8 = 0x79;
 pub const REQUEST_FRIEND_DEL: u8 = 0x7A;
 /// `MultiSellChoose` — a purchase/exchange click in the multisell window.
 pub const MULTI_SELL_CHOOSE: u8 = 0xB0;
-/// Tutorial windows (Q255): a `link` click, a `bypass` press, a shown
+/// Tutorial windows: a `link` click, a `bypass` press, a shown
 /// question-mark click, and the dead client-event echo.
 pub const REQUEST_TUTORIAL_LINK_HTML: u8 = 0x85;
 pub const REQUEST_TUTORIAL_PASS_CMD_TO_SERVER: u8 = 0x86;

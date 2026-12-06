@@ -755,6 +755,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F10 The reward claim counter never resets, though the refusal says "for this cycle". Reset it weekly.
 - [x] F11 The contribution rank writes no scores for a cycle other than 0 or 1, which corrupts the packet. Treat any cycle but 1 as the previous one.
 - [x] F12 Any clan member can rewrite the clan notice through `RequestExPledgeAnnounceSet`. Gate it on the leader, as the community board's notice edit is.
+- [x] F21 `DisableTutorial` does nothing on Salvation. `Tutorial.onPlayerCreate` only skips writing `TUTORIAL = 0`, and `onPlayerLogin` reads an unset variable as 0, so the window still opens. The port skips the login hook when the setting is on.
 - [x] F20 At boot `SpawnTemplate.spawnAll` places every default group and `DayNightSpawns.onSpawnActivate` then runs `manageSpawns`, whose `spawnAll` makes `count` new spawns again. Salvation's day/night groups mostly spawn by default (205 of 236), so the current phase stands twice and the other phase stands until the first day/night change. At boot the port despawns the out-of-phase groups and spawns only the in-phase groups not already standing.
 - [x] F19 `AdminBuffs.showBuffs` keeps a skill's first entry's *remaining* time, but a repeat of the same skill stores `max(getAbnormalTime(), stored)`, mixing total duration into a remaining-time column. The port keeps the longest remaining time.
 - [x] F18 `RegenHPFinalizer`/`RegenMPFinalizer` multiply a clan member's regen in their own hall by the function's raw value, and Salvation's `ResidenceFunctions.xml` values are percents (HP 200–1000, MP 500+), so a level-1 function gave 200× HP regen. The port reads them as percent of base, as Java's castle branch does (200 → ×2).
@@ -1001,6 +1002,7 @@ restore Salvation's data where the dist was edited:
   - ToIVortex lives in `ai/areas/TowerOfInsolence/` (same tables).
   - The exchange-window tests use Pinter's unsealing list (311262506); Salvation's Mammon list 31126001 is a crafting list.
   - The DayNightSpawns census uses Salvation's counts. Found F20.
+- **Tutorial:** Interlude's Q255 tutorial, NewbieGuide and NpcLocationInfo are removed. Salvation's `ai/others/Tutorial` replaces them: the window opens 26 s after login, and `chat_window` finishes it. The tutorial-window packets now run Salvation's handlers (`admin_`, `TutorialClose`, `Script`), and only a bypass press fires `ON_PLAYER_BYPASS`. Found F21.
 - **Gap:** Salvation's custom SchemeBuffer NPC (Thiago, 50008, `type="SchemeBuffer"`, no spawn) has no port. Its `buffer_schemes` boot load and the store/delete DB commands stay for it.
 
 ### S12 — Content (open-ended)

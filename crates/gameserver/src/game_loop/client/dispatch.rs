@@ -361,18 +361,29 @@ pub(crate) fn on_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
         cop::REQUEST_QUEST_ABORT => {
             crate::game_loop::quests::handle_request_quest_abort(world, client_id, body)
         }
-        // Tutorial windows (Q255): link clicks and bypass presses share the
-        // same router; question-mark clicks fire the global mark event; the
-        // client-event echo is dead in this build (its Java handler looks the
-        // quest up under a wrong name and always misses) — consumed silently.
+        // Tutorial windows: link clicks and bypass presses run the same
+        // handlers, and only a bypass press fires `ON_PLAYER_BYPASS`;
+        // question-mark clicks fire the global mark event; the client-event
+        // echo is dead in this build (its Java handler looks the quest up
+        // under a wrong name and always misses) — consumed silently.
         cop::REQUEST_TUTORIAL_LINK_HTML => {
             if let Some(pkt) = cp::quests::RequestTutorialLinkHtml::read(body) {
-                crate::game_loop::quests::handle_tutorial_bypass(world, client_id, &pkt.bypass);
+                crate::game_loop::quests::handle_tutorial_bypass(
+                    world,
+                    client_id,
+                    &pkt.bypass,
+                    false,
+                );
             }
         }
         cop::REQUEST_TUTORIAL_PASS_CMD_TO_SERVER => {
             if let Some(pkt) = cp::quests::RequestTutorialPassCmd::read(body) {
-                crate::game_loop::quests::handle_tutorial_bypass(world, client_id, &pkt.bypass);
+                crate::game_loop::quests::handle_tutorial_bypass(
+                    world,
+                    client_id,
+                    &pkt.bypass,
+                    true,
+                );
             }
         }
         cop::REQUEST_TUTORIAL_QUESTION_MARK => {

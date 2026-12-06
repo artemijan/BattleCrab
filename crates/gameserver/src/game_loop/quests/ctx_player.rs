@@ -79,7 +79,7 @@ impl<'w> QuestCtx<'w> {
     /// `RadarControl(0, 1, x, y, z)` shows the new one. Dropping the leading
     /// clear — as this helper did until 2026-08-05 — leaves the client
     /// stacking duplicate flags when the same location is re-pinged, which is
-    /// exactly what the "find an NPC" services and Q255's tutorial do on every
+    /// exactly what the "find an NPC" services do on every
     /// repeat ask. `community_board::npc_trace` already sent the pair, so the
     /// two radar paths in this port disagreed with each other.
     ///

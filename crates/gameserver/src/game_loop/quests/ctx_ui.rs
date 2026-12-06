@@ -1,4 +1,4 @@
-//! `QuestCtx` tutorial-window and screen helpers (Q255), plus
+//! `QuestCtx` tutorial-window and screen helpers, plus
 //! ground-item drops near the NPC.
 
 use super::QuestCtx;
@@ -7,7 +7,7 @@ use crate::model::components::social::Quests;
 use crate::model::quest;
 use crate::network::server_packets;
 impl<'w> QuestCtx<'w> {
-    // --- Tutorial window / global-event helpers (Q255) ---------------------
+    // --- Tutorial window / global-event helpers ----------------------------
 
     /// `QuestState.isMemoState`.
     pub fn is_memo_state(&self, value: i32) -> bool {
@@ -71,8 +71,7 @@ impl<'w> QuestCtx<'w> {
     }
 
     /// Write a var on *another* quest's state (Java
-    /// `getQuestState(name).set(...)` — the NewbieGuide advancing Q255's
-    /// memoState). No-op when the player has no state for that quest.
+    /// `getQuestState(name).set(...)`). No-op when the player has no state for that quest.
     pub fn set_other_quest_var(&mut self, quest_name: &str, var: &str, value: impl Into<String>) {
         if let Some(qs) = self
             .world
@@ -178,6 +177,17 @@ impl<'w> QuestCtx<'w> {
 
     pub fn tutorial_close_html(&mut self) {
         self.send(server_packets::tutorial_close_html());
+    }
+
+    /// `new ExTutorialShowId(id)` — the client's built-in tutorial step.
+    pub fn tutorial_show_id(&mut self, id: i32) {
+        self.send(server_packets::ex_tutorial_show_id(id));
+    }
+
+    /// `new PlaySound(2, voice, 0, 0, 0, 0, 0)` — a tutorial voice with no
+    /// position.
+    pub fn play_unplaced_voice(&mut self, voice: &str) {
+        self.send(server_packets::play_tutorial_voice(voice, 0, 0, 0));
     }
 
     /// `playTutorialVoice` — a `PlaySound(2, voice, …)` anchored at the

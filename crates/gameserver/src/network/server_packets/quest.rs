@@ -93,7 +93,7 @@ pub fn play_tutorial_voice(voice: &str, x: i32, y: i32, z: i32) -> Vec<u8> {
 }
 
 /// Port of `serverpackets/TutorialShowHtml` (0xA6): the tutorial window.
-/// `type` is 1 (NORMAL_WINDOW) — the only shape Q255 uses.
+/// `type` is 1 (NORMAL_WINDOW), the only shape the scripts use.
 pub fn tutorial_show_html(html: &str) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::TUTORIAL_SHOW_HTML);
@@ -105,7 +105,7 @@ pub fn tutorial_show_html(html: &str) -> Vec<u8> {
 /// Port of `serverpackets/TutorialShowQuestionMark` (0xA7). This build writes
 /// a leading mark-type byte before the mark id (a later-chronicle field the
 /// Mobius build keeps; the paired client packet 0x87 reads the same layout) —
-/// Q255 always sends type 0.
+/// The scripts send type 0.
 pub fn tutorial_show_question_mark(mark_id: i32, mark_type: u8) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::TUTORIAL_SHOW_QUESTION_MARK);
@@ -118,6 +118,16 @@ pub fn tutorial_show_question_mark(mark_id: i32, mark_type: u8) -> Vec<u8> {
 pub fn tutorial_close_html() -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::TUTORIAL_CLOSE_HTML);
+    w.into_bytes()
+}
+
+/// Port of `serverpackets/ExTutorialShowId`: the client's built-in tutorial
+/// step `id`.
+pub fn ex_tutorial_show_id(id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_TUTORIAL_SHOW_ID);
+    w.write_i32(id);
     w.into_bytes()
 }
 

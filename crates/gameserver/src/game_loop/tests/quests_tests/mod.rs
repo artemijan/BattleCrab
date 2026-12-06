@@ -15,7 +15,6 @@ mod tutorial;
 use super::*;
 use crate::game_loop::character::inventory;
 use crate::game_loop::commerce::shop;
-use crate::game_loop::items::ground_items;
 use crate::game_loop::{npc, quests};
 
 fn inject(world: &mut World, oid: i32, obj: i32, item: i32, count: i64) {

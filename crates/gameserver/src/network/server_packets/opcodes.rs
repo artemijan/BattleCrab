@@ -144,7 +144,7 @@ pub const L2_FRIEND_SAY: u8 = 0x78;
 pub const FRIEND_ADD_REQUEST: u8 = 0x83;
 pub const PLAY_SOUND: u8 = 0x9E;
 pub const QUEST_LIST: u8 = 0x86;
-// Tutorial windows (Q255 newbie tutorial).
+// Tutorial windows.
 pub const TUTORIAL_SHOW_HTML: u8 = 0xA6;
 pub const TUTORIAL_SHOW_QUESTION_MARK: u8 = 0xA7;
 pub const TUTORIAL_CLOSE_HTML: u8 = 0xA9;
@@ -303,6 +303,7 @@ pub const EX_FLY_MOVE: i16 = 0xE8;
 pub const EX_FLY_MOVE_BROADCAST: i16 = 0x108;
 /// `ExShowUsm` — plays a client USM video.
 pub const EX_SHOW_USM: i16 = 0x109;
+pub const EX_TUTORIAL_SHOW_ID: i16 = 0x1E5;
 /// `ExChangeToAwakenedClass` — the awakening confirmation dialog for one
 /// class id; the client answers with `RequestChangeToAwakenedClass`.
 pub const EX_CHANGE_TO_AWAKENED_CLASS: i16 = 0xFF;

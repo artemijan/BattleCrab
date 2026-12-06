@@ -50,9 +50,7 @@ mod misc_npcs;
 mod mob_behaviours;
 pub mod monument_of_heroes;
 mod mysterious_wizard;
-pub mod newbie_guide;
 pub mod nobless_master;
-pub mod npc_location_info;
 pub mod oly_buffer;
 mod oly_manager;
 mod pagan_keys;
@@ -148,7 +146,6 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00662_a_game_of_cards::Q00662AGameOfCards),
         Arc::new(alliance_master::AllianceMaster),
         Arc::new(clan_master::ClanMaster),
-        Arc::new(newbie_guide::NewbieGuide),
         Arc::new(tutorial::Tutorial),
         Arc::new(q10331_start_of_fate::Q10331StartOfFate),
         Arc::new(labyrinth_of_belis::LabyrinthOfBelis),
@@ -176,7 +173,6 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(monument_of_heroes::MonumentOfHeroes),
         Arc::new(nobless_master::NoblessMaster),
         Arc::new(shadow_weapons::ShadowWeapons),
-        Arc::new(npc_location_info::NpcLocationInfo),
         Arc::new(teleport_to_race_track::TeleportToRaceTrack),
         Arc::new(antharas_heart::AntharasHeart),
         Arc::new(last_imperial_tomb::LastImperialTomb),

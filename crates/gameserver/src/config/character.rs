@@ -16,8 +16,8 @@
 //!   (Ertheia), whose fields nothing references.
 //! * `FeeDeleteSubClassSkills`, `FeeDeleteDualClassSkills`,
 //!   `FeeDeleteTransferSkills` — skill-reset fees with no reader.
-//! * `MaxNewbieBuffLevel` — the newbie-buffer ceiling; `newbie_guide` enforces
-//!   its own, and Java's field is unused.
+//! * `MaxNewbieBuffLevel` — the newbie-buffer ceiling; Java's field is
+//!   unused.
 //! * `MentorPenaltyForMenteeComplete`, `MentorPenaltyForMenteeLeave` — the
 //!   mentor system, and dead twice over: **both keys assign to the same
 //!   field** (`MENTOR_PENALTY_FOR_MENTEE_COMPLETE`), so the "leave" penalty has
@@ -90,8 +90,8 @@ pub struct CharacterConfig {
     /// `AutoLootRaids`: the raid counterpart of `AutoLoot` — **off** on this
     /// dist, so raid drops fall to the ground even though `AutoLoot` is on.
     pub auto_loot_raids: bool,
-    /// `DisableTutorial`: skips the Q255 newbie tutorial login hook (False on
-    /// this dist).
+    /// `DisableTutorial`: skips the first-login tutorial window
+    /// (`ai/others/Tutorial`, F21). False on this dist.
     pub disable_tutorial: bool,
     /// `RaidLootRightsInterval` (seconds): how long a raid drop stays owned by
     /// the privileged command channel's leader.
