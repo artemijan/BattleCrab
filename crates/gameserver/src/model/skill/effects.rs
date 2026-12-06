@@ -483,10 +483,15 @@ pub enum SkillEffect {
         magic: bool,
         amount: f64,
     },
+    /// `handlers/skill/effects/Distrust.java` — the effected monster turns on
+    /// a random monster near it for the debuff's length (Curse Discord 1163).
+    /// Its `onStart` picks the monster and its `onExit` sends the AI back to
+    /// ACTIVE; `DistrustAI.thinkAttack` swings at nothing else meanwhile.
+    Distrust,
     /// `handlers/effecthandlers/Confuse.java` — the victim turns on a random
-    /// bystander (Madness 1105, Curse Discord 1163, Seal of Mirage 1213).
-    /// Chance-gated by `calcProbability`. Madness and Curse Discord carry only
-    /// this effect, so both were dropped whole before it was ported.
+    /// bystander (Madness 1105, Seal of Mirage 1213). Chance-gated by
+    /// `calcProbability`. Madness carries only this effect, so it was dropped
+    /// whole before it was ported.
     Confuse {
         chance: i32,
     },

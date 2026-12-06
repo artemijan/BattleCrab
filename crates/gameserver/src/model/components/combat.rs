@@ -53,6 +53,12 @@ pub struct PvpState {
 #[derive(Component, Debug, Clone, Copy)]
 pub struct LockedTarget(pub i32);
 
+/// `DistrustAI._forcedTarget`: the monster a `Distrust` debuff (Curse Discord
+/// 1163) turned this monster on. While it is present the NPC's `thinkAttack`
+/// swings at this monster alone; `Distrust.onExit` removes it.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct DistrustTarget(pub i32);
+
 /// Currently targeted object id (Java `Creature._target`), player-only —
 /// NPC targeting goes through the aggro list.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]

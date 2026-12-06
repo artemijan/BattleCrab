@@ -419,6 +419,12 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **No miss lines:** Salvation never passes `miss`, so a missed swing sends no `C1_S_ATTACK_WENT_ASTRAY` / `C1_HAS_EVADED_C2_S_ATTACK`. The `DUELIST_FURY` term is always false (no skill carries the effect).
 - **`Hp` / `HealPercent`:** both open with Java's dead/door/HP-blocked/raid gate. A negative amount is `reduceCurrentHp` (no counter, absorb or reflect) followed by a second `sendDamageMessage`. `Hp` now has that branch at all and truncates `PER` as Java's int arithmetic does.
 
+**`Distrust` — done 2026-12-06.** Curse Discord (1163, `A2`, 20 s).
+- **`onStart`:** a dead, non-monster, chest, raid or raid-minion target answers the caster `INVALID_TARGET`. Otherwise a random living monster within 1100 (3D) that is none of those becomes the NPC's `DistrustTarget`.
+- **`DistrustAI.thinkAttack`:** replaces the NPC's whole `thinkAttack` (no hate, leash, faction call or cast). It drops to ACTIVE once the forced target is dead, and closes to attack range plus the target's collision radius before swinging.
+- **`onExit`:** clears the target and goes walking and ACTIVE.
+- **Census:** 53 more effect names are reachable from the class trees (`only_the_recorded_gap_is_reachable_from_a_skill_tree`, run ignored). The biggest are StatUp (16 skills), PullBack and AirBind (11), OpNotAffectedBySkill (10) and PhysicalDamageWeaponBonus (9). Essence already has StatUp, PullBack and OpNotAffectedBySkill.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.
@@ -1015,7 +1021,7 @@ restore Salvation's data where the dist was edited:
   - The noble tree has 21 entries.
   - The siege-guard ticket pays the list's 20% `baseTax`.
   - Angelina's Giran spawn is at z -3480.
-  - Confuse is carried by 1105 and 1213 only. Curse Discord (1163) is a `Distrust` skill, on S7's unported-effect list.
+  - Confuse is carried by 1105 and 1213 only. Curse Discord (1163) is a `Distrust` skill (ported below).
   - The Valakas Meteor Storm scope is `VALAKAS_SCOPE`. Under the old name it parsed as single-target and could hit Valakas himself.
 - **`Link` bypass:** this was a real gap. The whitelist was Interlude's; it is now Salvation's 57 pages, and a `teleporter/` page needs a teleporter targeted (Java's "precaution"). The `RequestLinkHtml` and bypass-casing tests use Salvation pages: Galladucci's `multisell 300974001`, and the Happy Hours `Multisell 34262xx` buttons for the capitalised verb.
 - **Armour condition:** this was a real gap. `ConditionUsingItemType` is now Salvation's form:

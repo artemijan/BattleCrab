@@ -93,6 +93,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "Confuse" => vec![skill::effects::SkillEffect::Confuse {
             chance: cx.int_param("chance", 100),
         }],
+        "Distrust" => vec![skill::effects::SkillEffect::Distrust],
         "Betray" => vec![skill::effects::SkillEffect::Betray],
         // Fake Death 60. Two halves: the `FAKE_DEATH` flag and an
         // MP upkeep with the same `power * getTicksMultiplier()`

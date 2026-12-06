@@ -67,6 +67,64 @@ pub(crate) fn random_bystander(
     candidates.get(idx).copied()
 }
 
+/// `Distrust.onStart`. A dead, non-monster, chest, raid or raid-minion target
+/// answers the caster `INVALID_TARGET`. Otherwise a random living monster
+/// within 1100 (3D) that is none of those becomes the forced target.
+pub(crate) fn distrust_start(world: &mut World, caster_oid: i32, target_oid: i32) {
+    let excluded = |world: &World, oid: i32| {
+        npc::npc_template(world, oid)
+            .is_none_or(|t| !t.is_monster() || t.type_name == "Chest" || t.is_raid())
+            || npc::minions::is_raid_minion(world, oid)
+    };
+    let dead = world
+        .objects
+        .get_component::<crate::model::components::stats::Vitals>(&target_oid)
+        .is_none_or(|v| v.dead);
+    if dead || excluded(world, target_oid) {
+        helpers::send_sm_bare_to_player(world, caster_oid, server_packets::sm_ids::INVALID_TARGET);
+        return;
+    }
+    let Some(origin) = maybe_position(world, target_oid) else {
+        return;
+    };
+    let mut candidates = crate::game_loop::space::visibility::visible_creatures(world, target_oid);
+    candidates.retain(|&oid| {
+        !excluded(world, oid)
+            && maybe_position(world, oid).is_some_and(|p| {
+                let (dx, dy, dz) = (
+                    f64::from(p.x - origin.x),
+                    f64::from(p.y - origin.y),
+                    f64::from(p.z - origin.z),
+                );
+                (dx * dx + dy * dy + dz * dz).sqrt() <= 1100.0
+            })
+    });
+    if candidates.is_empty() {
+        return;
+    }
+    let forced = candidates[world.roll(candidates.len() as i32) as usize];
+    world.objects.add_components(
+        &target_oid,
+        crate::model::components::combat::DistrustTarget(forced),
+    );
+}
+
+/// `Distrust.onExit`: a living monster gets a fresh `AttackableAI` (no forced
+/// target), drops its target, walks, and goes ACTIVE.
+pub(crate) fn distrust_exit(world: &mut World, npc_oid: i32) {
+    let alive = world
+        .objects
+        .get_component::<crate::model::components::stats::Vitals>(&npc_oid)
+        .is_some_and(|v| !v.dead);
+    if !crate::game_loop::combat::is_npc_oid(npc_oid) || !alive {
+        return;
+    }
+    world
+        .objects
+        .remove_component::<crate::model::components::combat::DistrustTarget>(&npc_oid);
+    npc::ai::set_active(world, npc_oid);
+}
+
 /// Java `((Attackable) cha).isInMyClan(effectedMob)` — two NPCs sharing a clan
 /// tag. A player is never in an NPC's faction.
 fn same_npc_faction(world: &World, a_oid: i32, b_oid: i32) -> bool {

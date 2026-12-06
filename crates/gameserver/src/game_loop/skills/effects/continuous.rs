@@ -156,6 +156,8 @@ pub(crate) fn apply_continuous_effects(
             // effect to keep the buff alive is exactly the trap the comments
             // above record, so `Grow` joins the list on its own account.
             | SkillEffect::Grow
+            // `Distrust`'s forced target is undone only by `handle_buff_expire`.
+            | SkillEffect::Distrust
             // Its grant is written *after* the buff lands (by `night_stats`),
             // so at guard time it looks modifier-less. Tenth slice caught here.
             | SkillEffect::NightStatModify { .. }
@@ -473,6 +475,7 @@ pub(crate) fn apply_continuous_effects(
             // `Grow.onStart` — `setCollisionHeight/Radius(getTemplate()
             // .getCollision*Grown())`, NPCs only.
             SkillEffect::Grow => set_collision_grown(world, target_oid, true),
+            SkillEffect::Distrust => super::control::distrust_start(world, caster_oid, target_oid),
             // `KnockBack.continuousInstant` — the knock-down push. The
             // `startParalyze()` beside it is the `BLOCK_ACTIONS` interrupt the
             // landed buff triggers below.

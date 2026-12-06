@@ -380,6 +380,59 @@ fn random_walk_move(world: &mut World, npc_oid: i32, cur: (i32, i32, i32), spawn
     }
 }
 
+/// `DistrustAI.thinkAttack`, which replaces the whole of `AttackableAI`'s
+/// while a `Distrust` debuff holds: no hate, leash, faction call or cast. A
+/// dead forced target sends the NPC back to ACTIVE; otherwise it closes to
+/// its attack range plus the target's collision radius (3D), and swings once
+/// it can see the target. The casting guard above still applies, standing in
+/// for `doAutoAttack`'s own refusal mid-cast.
+fn think_attack_distrusted(world: &mut World, npc_oid: i32, forced: i32) {
+    let alive = world
+        .objects
+        .get_component::<components::stats::Vitals>(&forced)
+        .is_some_and(|v| !v.dead);
+    if !alive {
+        set_active(world, npc_oid);
+        return;
+    }
+    let (Some(attacker), Some(victim)) = (
+        game_loop::combat::combatant(world, npc_oid),
+        game_loop::combat::combatant(world, forced),
+    ) else {
+        set_active(world, npc_oid);
+        return;
+    };
+    let range = attacker.atk_range as f64 + victim.collision_radius;
+    let (Some(npos), Some(tpos)) = (
+        maybe_position(world, npc_oid),
+        maybe_position(world, forced),
+    ) else {
+        return;
+    };
+    let dist = (f64::from(tpos.x - npos.x).powi(2)
+        + f64::from(tpos.y - npos.y).powi(2)
+        + f64::from(tpos.z - npos.z).powi(2))
+    .sqrt();
+    if dist > range {
+        chase(world, npc_oid, forced, range);
+        return;
+    }
+    if !world
+        .geo
+        .can_see_target(npos.x, npos.y, npos.z, tpos.x, tpos.y, tpos.z)
+    {
+        return;
+    }
+    let mid_swing = world
+        .objects
+        .get_component::<components::combat::AttackState>(&npc_oid)
+        .is_some_and(|st| st.attack_end_tick > world.tick);
+    if mid_swing {
+        return;
+    }
+    game_loop::combat::do_auto_attack(world, npc_oid, forced);
+}
+
 /// `AttackableAI.thinkAttack`: validate the hated target, time out, chase,
 /// swing.
 pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
@@ -399,6 +452,15 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
         .objects
         .has_component::<components::combat::Casting>(&npc_oid)
     {
+        return;
+    }
+
+    if let Some(&components::combat::DistrustTarget(forced)) =
+        world
+            .objects
+            .get_component::<components::combat::DistrustTarget>(&npc_oid)
+    {
+        think_attack_distrusted(world, npc_oid, forced);
         return;
     }
 
