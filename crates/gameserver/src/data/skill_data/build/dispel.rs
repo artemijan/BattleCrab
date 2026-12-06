@@ -102,6 +102,25 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             vec![skill::effects::SkillEffect::DispelByCategory { slot, rate, max }]
         }
         "DispelAll" => vec![skill::effects::SkillEffect::DispelAll],
+        // Any `mode` but `DIFF`/`DEBUFF` throws in the constructor, which
+        // drops the effect (Rainbow Dispersion's and Dreams Come True's `PER`).
+        "AbnormalTimeChange" => {
+            let debuff = match super::super::value_at(params, "mode", level).unwrap_or("DEBUFF") {
+                "DIFF" => false,
+                "DEBUFF" => true,
+                _ => return Some(Vec::new()),
+            };
+            vec![skill::effects::SkillEffect::AbnormalTimeChange {
+                slots: super::super::value_at(params, "slot", level)
+                    .unwrap_or("")
+                    .split(';')
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .collect(),
+                time: cx.int_param("time", -1),
+                debuff,
+            }]
+        }
         _ => return None,
     })
 }

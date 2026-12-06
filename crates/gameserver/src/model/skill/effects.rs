@@ -869,6 +869,18 @@ pub enum SkillEffect {
         skill_level_scale_to: i32,
         chance: i32,
     },
+    /// `handlers/skill/effects/AbnormalTimeChange.java` — reset the duration
+    /// of the effected's dispellable effects, those of `slots` when listed:
+    /// `DIFF` adds `time` seconds to what is left of every effect, `DEBUFF`
+    /// restarts each debuff from its full duration.
+    AbnormalTimeChange {
+        slots: Vec<String>,
+        time: i32,
+        debuff: bool,
+    },
+    /// `handlers/skill/effects/Faceoff.java` — the `FACEOFF` flag, on a
+    /// player.
+    Faceoff,
     /// `handlers/skill/effects/AbsorbDamage.java` — a damage shield. `DIFF`
     /// soaks up to `damage` in all, `PER` cuts each hit by that many
     /// percent; DoT ticks pass through.

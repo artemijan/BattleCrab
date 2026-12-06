@@ -513,6 +513,11 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **Regen:** `doRegeneration` now runs each pool only while it is under its `MAX_RECOVERABLE_*` cap (HP and CP too, which `LimitHp` already set), then clamps to the plain max.
 - **`WorldChatPoints`** (Dignity of the Exalted 19222): `getWorldChatPoints` is `(WorldChatPointsPerDay + add) × mul`, read by the world-chat gate and the points-left count.
 
+**`AbnormalTimeChange` and `Faceoff` — done 2026-12-06, from Essence (0fadf00a7).**
+- **`AbnormalTimeChange`** (Devil's Sway 11095, Reset 11783, Beat Extension 19507, Divine Meditation 19428): over the effected's dispellable effects, of the listed slots when there are any, `DIFF` adds `time` seconds to what is left and `DEBUFF` restarts each debuff from the duration it landed with (`ActiveBuff::abnormal_time`, new). The icons go out again. A `mode` other than `DIFF`/`DEBUFF` drops the effect, as Java's constructor throws. F28 widens `DEBUFF` to buffs when slots are listed.
+- **`Faceoff`** (10320): the `FACEOFF` flag; another creature's `Heal`, `ManaHeal` or `ManaHealByLevel` does nothing to its bearer (Salvation's `ManaHeal` checks it too, Essence's does not). `HpCpHeal` is to check it when it is ported.
+- **Left on Essence:** that commit's `ServitorShareSkills`, not a Salvation effect.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.
@@ -849,6 +854,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F10 The reward claim counter never resets, though the refusal says "for this cycle". Reset it weekly.
 - [x] F11 The contribution rank writes no scores for a cycle other than 0 or 1, which corrupts the packet. Treat any cycle but 1 as the previous one.
 - [x] F12 Any clan member can rewrite the clan notice through `RequestExPledgeAnnounceSet`. Gate it on the leader, as the community board's notice edit is.
+- [x] F28 `AbnormalTimeChange`'s `DEBUFF` mode walks `getDebuffs()` only, so Beat Extension (19507) and Divine Meditation (19428) — which name buff slots (the drums, `SONG_WEAPON`) and leave `mode` at its `DEBUFF` default — reset nothing. Fixed: with a slot list, `DEBUFF` resets every dispellable effect of those slots; with none (Reset 11783) it stays debuffs-only.
 - [x] F27 Ultimate Servitor Share (11288) is `isSharedWithSummon`, so the summon gets its own copy. Java pumps that copy in the summon's own effect pass and again in the owner's `ABILITY_CHANGE` pass, sharing every stat twice. The port folds the share only from the owner's buff, so it lands once.
 - [x] F26 `TransferDamageToPlayer` (Shield of Faith 528): Salvation's `PlayerStatus.reduceHp` takes the share off the caster's CP and then the **whole** share again off HP. The HP part goes through `reduceCurrentHp`, whose damage-taken modifiers push the capped share past its `currentHp − 1` cap. The port charges HP only what CP did not pay, straight to the pool, as the Essence handler does.
 - [x] F25 `KnockBack` and `AirBind` gate the chain-skill offer on `getSkillRemainingReuseTime(chainSkill) == -1`, passing the bare skill id where the reuse map is keyed by hash (`id × 2³² + level`). The lookup never matches, so a chain skill on cooldown is offered anyway. The port checks the chain skill's reuse at the player's own learned level.

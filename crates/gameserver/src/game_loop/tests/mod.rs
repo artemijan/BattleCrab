@@ -53,6 +53,7 @@ use std::time::Duration;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 mod abnormal_tests;
+mod abnormal_time_change_tests;
 mod absorb_damage_tests;
 mod admin_tests;
 mod affect_tests;
@@ -1500,6 +1501,7 @@ fn test_buff() -> model::skill::active_buff::ActiveBuff {
         abnormal_level: 0,
         slot: model::skill::BuffSlot::Buff,
         expires_at_tick: u64::MAX,
+        abnormal_time: 0,
         passive: false,
         effect_flags: 0,
         abnormal_visuals: Vec::new(),

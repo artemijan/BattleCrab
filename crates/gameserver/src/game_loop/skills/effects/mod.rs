@@ -367,6 +367,18 @@ pub(crate) fn clear_charges(world: &mut World, player_oid: i32) {
     }
 }
 
+/// `(effected != effector) && effected.isAffected(EffectFlag.FACEOFF)`: the
+/// heals that refuse a gripped player someone else's healing.
+fn faced_off(world: &World, caster_oid: i32, target_oid: i32) -> bool {
+    caster_oid != target_oid
+        && world
+            .objects
+            .has_component::<crate::model::Player>(&target_oid)
+        && crate::game_loop::abnormal::flags_of(world, target_oid)
+            & crate::model::skill::effect_flag::FACEOFF
+            != 0
+}
+
 pub(crate) fn apply_skill_effects(
     world: &mut World,
     caster_oid: i32,
@@ -533,9 +545,11 @@ pub(crate) fn apply_skill_effects(
             }
             // The MP-restore family (`ManaHeal`, `ManaHealByLevel`,
             // `ManaHealPercent`, `Mp`) — see `control::mana_heal`/`restore_mp`.
+            SkillEffect::ManaHeal { .. } if faced_off(world, caster_oid, target_oid) => {}
             SkillEffect::ManaHeal { power } => {
                 mana_heal(world, caster_oid, target_oid, skill, *power, ManaHealKind::Flat);
             }
+            SkillEffect::ManaHealByLevel { .. } if faced_off(world, caster_oid, target_oid) => {}
             SkillEffect::ManaHealByLevel { power } => {
                 mana_heal(world, caster_oid, target_oid, skill, *power, ManaHealKind::ByLevel);
             }
@@ -755,6 +769,10 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::PolearmSingleTarget => {}
             // Listeners, found on the bearer when the damage comes.
             SkillEffect::AbsorbDamage { .. } | SkillEffect::CheatDeath { .. } => {}
+            SkillEffect::Faceoff => {}
+            SkillEffect::AbnormalTimeChange { slots, time, debuff } => {
+                dispel::abnormal_time_change(world, target_oid, slots, *time, *debuff);
+            }
             // `effector.getKnownSkill(_skillId)` → `triggerCast`. The known
             // skill is the enchanted instance when it is enchanted.
             SkillEffect::CallLearnedSkill { skill_id } => {
@@ -862,6 +880,7 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::CpHealPercent { power } => instant::cp_heal_percent(world, &ctx, *power),
             SkillEffect::CpHeal { power } => instant::cp_heal(world, &ctx, *power),
             SkillEffect::HpByLevel { power } => hp_by_level(world, caster_oid, *power),
+            SkillEffect::Heal { .. } if faced_off(world, caster_oid, target_oid) => {}
             SkillEffect::Heal { power } => instant::heal(world, &ctx, skill, *power),
             SkillEffect::HealPercent { power } => instant::heal_percent(world, &ctx, skill, *power),
             SkillEffect::FocusMomentum { amount, max_charges } => {

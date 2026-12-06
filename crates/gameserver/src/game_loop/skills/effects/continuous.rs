@@ -417,6 +417,7 @@ pub(crate) fn apply_continuous_effects(
         abnormal_level: skill.abnormal_level,
         slot: skill.buff_slot(),
         expires_at_tick,
+        abnormal_time: if permanent { 0 } else { abnormal_time },
         // `BuffInfo.isDisplayedForEffected()`. A self-continuous skill that
         // also has `<selfEffects>` shows no icon to anyone but the caster.
         displayed: !skill.self_continuous
