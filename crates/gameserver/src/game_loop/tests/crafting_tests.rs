@@ -648,7 +648,9 @@ fn enlarge_slot_expand_dwarven_craft_raises_recipe_limit() {
 
 /// The `UserInfo` STATUS block's third byte is Salvation's
 /// `getCrystallizeGrade() != ItemGrade.NONE`: Crystallize (248) sets it, and
-/// Create Item (172), which Interlude also counted, no longer does.
+/// Create Item (172), which Interlude also counted, no longer does. The byte
+/// is read off the `Crystallize` effect of the known skill's level, so the
+/// world carries the dist skills.
 ///
 /// Rather than hard-code a byte offset into a block-structured packet, this
 /// builds the same `UserInfo` twice and compares.
@@ -663,6 +665,7 @@ fn user_info_advertises_crystallize() {
 
     for (skill_id, flips) in [(248, true), (172, false)] {
         let (mut world, ..) = cast_test_world();
+        world.data.skill_data = crate::data::dist::skills_owned();
         let _rx = ingame_caster(&mut world, 1, OID, 0, 0);
         let before = build(&world);
 

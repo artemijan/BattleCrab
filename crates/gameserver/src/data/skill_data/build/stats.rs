@@ -524,6 +524,12 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // lives in `Player.isLucky()`, which asks whether the
         // *buff* is present, so all this has to do is land.
         "Lucky" => vec![skill::effects::SkillEffect::Lucky],
+        // `params.getEnum("grade", ItemGrade.class)`.
+        "Crystallize" => vec![skill::effects::SkillEffect::Crystallize {
+            grade: crate::data::item_data::kinds::CrystalType::from_name(value_at(
+                params, "grade", level,
+            )),
+        }],
         "ReduceDropPenalty" => {
             use crate::model::skill::ReduceDropKind;
             vec![skill::effects::SkillEffect::ReduceDropPenalty {

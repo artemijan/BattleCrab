@@ -264,6 +264,13 @@ pub enum SkillEffect {
     /// whole implementation; it exempts a newbie from the death exp penalty
     /// and from vitality consumption.
     Lucky,
+    /// `Crystallize` (248) — sets `Player._crystallizeGrade` on start and
+    /// clears it on exit. Its one reader is `UserInfo`'s "can crystallize"
+    /// byte, which [`crate::network::user_info`] answers from the known
+    /// passive carrying this effect.
+    Crystallize {
+        grade: crate::data::item_data::kinds::CrystalType,
+    },
     /// `DispelBySlotMyself` — strip the bearer's own buffs of the listed
     /// abnormal types (Flames of Invincibility 1427 clears `MAGICAL_STANCE`
     /// before it lands). Two differences from `DispelBySlot`: the list carries

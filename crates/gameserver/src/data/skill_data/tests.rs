@@ -1893,6 +1893,27 @@ fn the_slot_effects_add_their_counts() {
     assert_eq!(flat(10312, 4), [(Stat::CraftingCritical, 5.4)]);
 }
 
+/// Crystallize (248) carries its level's grade, D at 1 through R at 6.
+#[test]
+fn crystallize_carries_its_grade() {
+    use crate::data::item_data::kinds::CrystalType;
+    let sd = dist::skills();
+    let grade = |level| {
+        sd.get(248, level)
+            .expect("Crystallize")
+            .effects
+            .iter()
+            .find_map(|e| match e {
+                skill::effects::SkillEffect::Crystallize { grade } => Some(*grade),
+                _ => None,
+            })
+    };
+    assert_eq!(grade(1), Some(CrystalType::D));
+    assert_eq!(grade(5), Some(CrystalType::S));
+    assert_eq!(grade(6), Some(CrystalType::R));
+    assert!(!sd.gaps().effects.contains_key("Crystallize"));
+}
+
 /// `SkillPowerAdd` lands on `SKILL_POWER_ADD`, and so does a `DIFF`
 /// `PhysicalSkillPower`/`MagicalSkillPower` — `AbstractStatEffect`'s add stat
 /// for those two is `SKILL_POWER_ADD`, not the multiplier. `PER` still

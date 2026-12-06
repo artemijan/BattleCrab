@@ -944,6 +944,9 @@ pub(crate) fn apply_skill_effects(
             // `Lucky` (194): nothing to do at application time — Java's
             // handler is empty and `isLucky()` reads the buff's presence.
             | SkillEffect::Lucky
+            // `Crystallize` (248, a passive): `UserInfo` reads it off the
+            // known skill, so a cast has nothing to do.
+            | SkillEffect::Crystallize { .. }
             // G34 S3 — flag-only effects, all the same shape as `SilentMove`:
             // nothing happens at application time, the gate reads the flag off
             // the landed buff. `AbnormalShield` has no gate at all, in Java

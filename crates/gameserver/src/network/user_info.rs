@@ -9,8 +9,10 @@
 use commons::network::PacketWriter;
 
 use crate::data::GameData;
+use crate::data::item_data::kinds::CrystalType;
 use crate::enums::UserInfoType;
 use crate::model::inventory::PaperdollSlot;
+use crate::model::skill::effects::SkillEffect;
 use crate::model::stat_finalize::finalize;
 use crate::model::stats::Element;
 use crate::network::masks::build_mask;
@@ -63,9 +65,6 @@ pub fn ex_user_info_abnormal_visual_effect(
     }
     w.into_bytes()
 }
-
-/// `CommonSkill.CRYSTALLIZE`.
-const CRYSTALLIZE_SKILL_ID: i32 = 248;
 
 pub fn user_info(
     v: &crate::model::PlayerView,
@@ -179,13 +178,16 @@ pub fn user_info(
     w.write_i16(UserInfoType::Status.block_length() as i16);
     w.write_u8(p.mount_type); // mount type (0 none, 1 strider, 2 wyvern, 3 wolf)
     w.write_u8(p.store_type); // private store type
-    // Java: `getCrystallizeGrade() != ItemGrade.NONE`. The grade is set by the
-    // `Crystallize` effect of the passive skill 248, every level of which
-    // grants one, so it is "knows Crystallize".
-    let can_crystallize = skills
-        .0
-        .get(&CRYSTALLIZE_SKILL_ID)
-        .is_some_and(|&lvl| lvl > 0);
+    // Java: `getCrystallizeGrade() != ItemGrade.NONE`. The grade is set by a
+    // passive's `Crystallize` effect while the skill is known (`addSkill`
+    // stops the old level's effects before it starts the new one's).
+    let can_crystallize = skills.0.iter().any(|(&id, &lvl)| {
+        data.skill_data.get(id, lvl).is_some_and(|s| {
+            s.effects.iter().any(
+                |e| matches!(e, SkillEffect::Crystallize { grade } if *grade != CrystalType::None),
+            )
+        })
+    });
     w.write_u8(can_crystallize as u8);
     // `getAbilityPoints() - getAbilityPointsUsed()`: one point per level past
     // 84. Nothing spends them yet, so the used count is Java's default 0.

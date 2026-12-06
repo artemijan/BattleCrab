@@ -722,6 +722,9 @@ Four tests used a retired quest as a probe and were re-pointed:
     - The `MultiSellList` maintain-enchantment display: Java's fallback to
       the first unequipped ingredient, and the augment and elemental blocks.
     - The crystallize effect, which the UserInfo crystallize byte reads.
+      *(Done 2026-12-06: the `Crystallize` effect parses with its grade;
+      `UserInfo` reads it off the known passive's level. Java's only other
+      reader, `RequestCrystallizeItem`, uses the skill level, as before.)*
     - The premium (4th) henna slot.
 - **Clans:**
   - `ClanLevelData` exp-based levelling.
