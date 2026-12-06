@@ -327,3 +327,78 @@ fn salvation_damage_names_parse_from_the_dist() {
         sonic.effects
     );
 }
+
+fn weapon_bonus(bonus: Vec<(crate::data::item_data::kinds::WeaponType, f64)>) -> SkillEffect {
+    SkillEffect::PhysicalDamageWeaponBonus {
+        power: 300.0,
+        p_def_mod: 1.0,
+        critical_chance: 0.0,
+        ignore_shield_defence: true,
+        weapon_bonus: bonus,
+    }
+}
+
+/// `PhysicalDamageWeaponBonus` multiplies by the bonus for the caster's
+/// attack type: FIST for the unarmed caster here, so a SWORD bonus does
+/// nothing. Without a bonus it hits like a plain `PhysicalDamage`.
+#[test]
+fn the_weapon_bonus_follows_the_attack_type() {
+    use crate::data::item_data::kinds::WeaponType;
+    let mut world = world_with_target();
+    assert_eq!(
+        crate::game_loop::combat::ranged::equipped_weapon_type(&world, CASTER),
+        None
+    );
+    let plain = hit(
+        &mut world,
+        POWER_STRIKE,
+        physical(&[], 1.0, 1.0, Vec::new(), 1.0),
+        |_| {},
+    );
+    let none = hit(&mut world, POWER_STRIKE, weapon_bonus(Vec::new()), |_| {});
+    let fist = hit(
+        &mut world,
+        POWER_STRIKE,
+        weapon_bonus(vec![(WeaponType::Fist, 2.0)]),
+        |_| {},
+    );
+    let sword = hit(
+        &mut world,
+        POWER_STRIKE,
+        weapon_bonus(vec![(WeaponType::Sword, 2.0)]),
+        |_| {},
+    );
+
+    assert!(none > 1.0);
+    assert_eq!(none, plain);
+    assert!((fist - none * 2.0).abs() < 1.0, "{none} → {fist}");
+    assert_eq!(sword, none);
+}
+
+/// Like `PhysicalDamage`, it treats a trait-invulnerable target's
+/// `generalTraitMod` of 0 as 1.
+#[test]
+fn the_weapon_bonus_handler_guards_the_general_trait() {
+    use crate::model::skill::traits::TraitType;
+    let mut world = world_with_target();
+    let mut traits = model::components::stats::DefenceTraits::default();
+    traits.invulnerable.insert(TraitType::Shock);
+    world.objects.add_components(&npc_oid(), traits);
+    let dealt = hit(&mut world, POWER_STRIKE, weapon_bonus(Vec::new()), |s| {
+        s.trait_type = TraitType::Shock;
+    });
+    assert!(dealt > 1.0, "{dealt}");
+}
+
+/// Spectral Slash (19435) is a carrier: power 100, no weapon bonus.
+#[test]
+fn spectral_slash_parses_its_weapon_bonus_damage() {
+    let skills = dist::skills();
+    let s = skills.get(19435, 1).unwrap();
+    assert!(s.over_hit);
+    assert!(s.effects.iter().any(|e| matches!(
+        e,
+        SkillEffect::PhysicalDamageWeaponBonus { power, weapon_bonus, .. }
+            if *power == 100.0 && weapon_bonus.is_empty()
+    )));
+}

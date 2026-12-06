@@ -631,6 +631,18 @@ pub enum SkillEffect {
         races: Vec<crate::enums::Race>,
         race_modifier: f64,
     },
+    /// `handlers/skill/effects/PhysicalDamageWeaponBonus.java` — the
+    /// [`SkillEffect::PhysicalDamage`] core with a `pDefMod` but no pAtk mod,
+    /// abnormal, race or crit-add terms and no `max(1, …)`, times the bonus
+    /// for the caster's attack type (each `WeaponType` name is a param,
+    /// default 1). No carrier on this dist declares a bonus.
+    PhysicalDamageWeaponBonus {
+        power: f64,
+        p_def_mod: f64,
+        critical_chance: f64,
+        ignore_shield_defence: bool,
+        weapon_bonus: Vec<(crate::data::item_data::kinds::WeaponType, f64)>,
+    },
     /// `handlers/skill/effects/PhysicalSoulDamage.java` — the
     /// [`SkillEffect::PhysicalDamage`] core without its pAtk/pDef mods,
     /// abnormal, race and crit-add terms, times `1 + souls·0.048`, where

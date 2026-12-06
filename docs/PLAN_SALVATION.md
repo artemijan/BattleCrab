@@ -444,6 +444,8 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **`KnockBack`:** the push now makes the offer, which was the last gap in its port above.
 - **`AirBind`:** has no stat of its own (the `BlockActions` beside it holds). The first bind marks the creature (`ACTIVE_AIRBINDS` → `AirBound`) and offers; a bind landing meanwhile offers nothing. `onExit` drops the mark, and its NPC `THINK` is the AI's next tick.
 
+**`PhysicalDamageWeaponBonus` — done 2026-12-06, from Salvation's Java (Essence has no carrier).** It is the `PhysicalDamage` core with `pDefMod` but no pAtk mod, abnormal, race or crit-add terms and no `max(1, …)`. Its damage is multiplied by the bonus for the caster's attack type (FIST when unarmed). Nine skills carry it, Spectral Slash (19435) among them, and none declares a bonus, so on this dist it is a trimmed `PhysicalDamage`.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.

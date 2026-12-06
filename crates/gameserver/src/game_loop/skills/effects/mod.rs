@@ -172,6 +172,7 @@ fn is_damage_effect(effect: &SkillEffect) -> bool {
             | SkillEffect::MagicalSoulDamage { .. }
             | SkillEffect::PhysicalDamageHpLink { .. }
             | SkillEffect::PhysicalSoulDamage { .. }
+            | SkillEffect::PhysicalDamageWeaponBonus { .. }
             | SkillEffect::Blow { .. }
             | SkillEffect::EnergyDamage { .. }
             | SkillEffect::HpDrain { .. }
@@ -672,6 +673,36 @@ pub(crate) fn apply_skill_effects(
             // come out of the **charges** pool (`min(soulMaxConsumeCount,
             // getCharges())`), and a refused `decreaseCharges` reports the
             // skill unusable and lands nothing.
+            // `_weaponBonus.get(effector.getAttackType())`: an unarmed
+            // creature's attack type is its template's, FIST.
+            SkillEffect::PhysicalDamageWeaponBonus {
+                power,
+                p_def_mod,
+                critical_chance,
+                ignore_shield_defence,
+                weapon_bonus,
+            } => {
+                let attack_type =
+                    crate::game_loop::combat::ranged::equipped_weapon_type(world, caster_oid)
+                        .unwrap_or(crate::data::item_data::kinds::WeaponType::Fist);
+                let bonus = weapon_bonus
+                    .iter()
+                    .find(|(w, _)| *w == attack_type)
+                    .map_or(1.0, |&(_, b)| b);
+                physical_attack(
+                    world,
+                    caster_oid,
+                    target_oid,
+                    skill,
+                    ss,
+                    *power,
+                    1.0,
+                    *p_def_mod,
+                    *critical_chance,
+                    *ignore_shield_defence,
+                    PhysicalSkill::WeaponBonus { bonus },
+                );
+            }
             SkillEffect::PhysicalSoulDamage { power, critical_chance, ignore_shield_defence } => {
                 if let Some(souls) = instant::spend_soul_charges(world, caster_oid, skill) {
                     physical_attack(

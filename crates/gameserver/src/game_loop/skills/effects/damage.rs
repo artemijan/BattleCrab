@@ -733,6 +733,9 @@ pub(crate) enum PhysicalSkill<'a> {
     HpLink,
     /// `PhysicalSoulDamage`: a raw `generalTraitMod` and `1 + souls·0.048`.
     Soul { souls: i32 },
+    /// `PhysicalDamageWeaponBonus`: the guarded `generalTraitMod` and the
+    /// bonus for the caster's attack type, already looked up.
+    WeaponBonus { bonus: f64 },
 }
 
 /// `PhysicalDamage.instant()` and its two siblings (see [`PhysicalSkill`]).
@@ -804,7 +807,7 @@ pub(crate) fn physical_attack(
                     .unwrap_or_default(),
             );
             let traits = match kind {
-                PhysicalSkill::Damage { .. } => {
+                PhysicalSkill::Damage { .. } | PhysicalSkill::WeaponBonus { .. } => {
                     skill_trait_mod(world, caster_oid, target_oid, skill, true)
                 }
                 PhysicalSkill::HpLink | PhysicalSkill::Soul { .. } => {
@@ -866,6 +869,7 @@ pub(crate) fn physical_attack(
                     }
                 }
                 PhysicalSkill::Soul { souls } => damage * (1.0 + souls as f64 * 0.048),
+                PhysicalSkill::WeaponBonus { bonus } => damage * bonus,
             }
         }
     };

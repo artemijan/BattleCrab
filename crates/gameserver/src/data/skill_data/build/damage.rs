@@ -172,6 +172,44 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             races: races(),
             race_modifier: param("raceModifier").unwrap_or(1.0),
         }],
+        // Java walks `WeaponType.values()` and keeps each name whose param
+        // differs from 1.
+        "PhysicalDamageWeaponBonus" => {
+            vec![skill::effects::SkillEffect::PhysicalDamageWeaponBonus {
+                power: param("power").unwrap_or(0.0),
+                p_def_mod: param("pDefMod").unwrap_or(1.0),
+                critical_chance: param("criticalChance").unwrap_or(10.0),
+                ignore_shield_defence: value_at(params, "ignoreShieldDefence", level)
+                    == Some("true"),
+                weapon_bonus: [
+                    "SWORD",
+                    "BLUNT",
+                    "DAGGER",
+                    "POLE",
+                    "DUALFIST",
+                    "BOW",
+                    "DUAL",
+                    "FIST",
+                    "FISHINGROD",
+                    "RAPIER",
+                    "CROSSBOW",
+                    "ANCIENTSWORD",
+                    "DUALDAGGER",
+                    "TWOHANDCROSSBOW",
+                    "DUALBLUNT",
+                ]
+                .into_iter()
+                .filter_map(|name| {
+                    param(name).filter(|&bonus| bonus != 1.0).map(|bonus| {
+                        (
+                            crate::data::item_data::kinds::WeaponType::from_name(name),
+                            bonus,
+                        )
+                    })
+                })
+                .collect(),
+            }]
+        }
         // Its `criticalChance` default is 0, and it has no pAtk/pDef mods.
         "PhysicalSoulDamage" => vec![skill::effects::SkillEffect::PhysicalSoulDamage {
             power: param("power").unwrap_or(0.0),
