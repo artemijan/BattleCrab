@@ -1694,3 +1694,133 @@ async fn ids_resume_above_the_stored_ones_after_a_restart() {
         .unwrap();
     test_db.remove().await;
 }
+
+/// `character_daily_rewards`: `StoreDailyMission` upserts (Java `REPLACE
+/// INTO`) and the load reads the rows back. Purging the character (an
+/// expired deletion) clears its rows here and in Java's other tables (F15).
+#[tokio::test]
+async fn daily_missions_persist_and_purge_with_the_character() {
+    let test_db = commons::db::testing::TestDb::new("dailymissions").await;
+    let url = test_db.url.clone();
+    migrate(&url).await;
+
+    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
+    let (event_tx, event_rx) = std::sync::mpsc::channel();
+    let handle = db::spawn(
+        url.clone(),
+        1,
+        7,
+        db::IdManagerBoot::dist(false),
+        db::GroundItemBootConfig {
+            save_dropped_item: false,
+            clear_dropped_item_table: false,
+            empty_dropped_item_table_after_load: false,
+        },
+        cmd_rx,
+        db::EventTx(event_tx),
+    );
+    cmd_tx
+        .send(DbCommand::CreateCharacter {
+            client_id: 1,
+            data: new_char("Missioner"),
+        })
+        .unwrap();
+    // The list is cached before `CharacterCreated` goes out (b8458176f).
+    let chars = match recv(&event_rx) {
+        DbEvent::CharactersLoaded { chars, .. } => chars,
+        _ => panic!("expected CharactersLoaded"),
+    };
+    assert!(matches!(
+        recv(&event_rx),
+        DbEvent::CharacterCreated {
+            result: CreateResult::Ok,
+            ..
+        }
+    ));
+    let id = chars[0].object_id;
+
+    for (status, last) in [(1, 0_i64), (3, 1234)] {
+        cmd_tx
+            .send(DbCommand::StoreDailyMission {
+                char_id: id,
+                reward_id: 3001,
+                status,
+                progress: 0,
+                last_completed: last,
+            })
+            .unwrap();
+    }
+    cmd_tx
+        .send(DbCommand::StoreCharVar {
+            char_id: id,
+            var: "DAILY_MISSION_ONE_TIME".into(),
+            value: "3001".into(),
+        })
+        .unwrap();
+    cmd_tx
+        .send(DbCommand::LoadCharacters {
+            client_id: 1,
+            account: "acc".into(),
+        })
+        .unwrap();
+    match recv(&event_rx) {
+        DbEvent::CharactersLoaded { chars, .. } => {
+            assert_eq!(chars[0].daily_missions, vec![(3001, 3, 0, 1234)]);
+        }
+        _ => panic!("expected CharactersLoaded"),
+    }
+
+    // Expire the deletion so the next load purges the character.
+    {
+        use models::entity::characters::{Column, Entity};
+        use models::sea_orm::sea_query::Expr;
+        use models::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+        let db = commons::db::connect(&url, 1).await.unwrap();
+        Entity::update_many()
+            .col_expr(Column::Deletetime, Expr::value(1_i64))
+            .filter(Column::CharId.eq(id))
+            .exec(&db)
+            .await
+            .unwrap();
+        db.close().await.unwrap();
+    }
+    cmd_tx
+        .send(DbCommand::LoadCharacters {
+            client_id: 1,
+            account: "acc".into(),
+        })
+        .unwrap();
+    match recv(&event_rx) {
+        DbEvent::CharactersLoaded { chars, .. } => assert!(chars.is_empty()),
+        _ => panic!("expected CharactersLoaded"),
+    }
+    {
+        use models::entity::{character_daily_rewards, character_skills, character_variables};
+        use models::sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter};
+        let db = commons::db::connect(&url, 1).await.unwrap();
+        let left = character_daily_rewards::Entity::find()
+            .filter(character_daily_rewards::Column::CharId.eq(id))
+            .count(&db)
+            .await
+            .unwrap()
+            + character_variables::Entity::find()
+                .filter(character_variables::Column::CharId.eq(id))
+                .count(&db)
+                .await
+                .unwrap()
+            + character_skills::Entity::find()
+                .filter(character_skills::Column::CharId.eq(id))
+                .count(&db)
+                .await
+                .unwrap();
+        assert_eq!(left, 0, "the purge clears the character's rows");
+        db.close().await.unwrap();
+    }
+
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+    test_db.remove().await;
+}

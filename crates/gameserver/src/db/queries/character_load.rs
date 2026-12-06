@@ -132,6 +132,7 @@ async fn char_data_of(
         let hennas_by_index = load_hennas(db, object_id).await;
         let recipe_book = load_recipe_book(db, object_id).await;
         let variables = load_variables(db, object_id).await;
+        let daily_missions = load_daily_missions(db, object_id).await;
         let pets = load_pets(db, object_id).await;
         let summons = load_summons(db, object_id).await;
         let shortcuts_by_index = load_shortcuts(db, object_id).await;
@@ -207,6 +208,7 @@ async fn char_data_of(
             hennas_by_index,
             recipe_book,
             variables,
+            daily_missions,
             pets,
             summons,
             shortcuts: shortcuts_by_index
@@ -310,6 +312,19 @@ async fn load_variables(db: &DatabaseConnection, owner_id: i32) -> Vec<(String, 
         .map(|row| (row.var, row.val))
         .collect()
 }
+/// A character's `character_daily_rewards` rows (Java
+/// `AbstractDailyMissionHandler.getPlayerEntry`'s `SELECT`).
+async fn load_daily_missions(db: &DatabaseConnection, owner_id: i32) -> Vec<(i32, i32, i32, i64)> {
+    entity::character_daily_rewards::Entity::find()
+        .filter(entity::character_daily_rewards::Column::CharId.eq(owner_id))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| (r.reward_id, r.status, r.progress, r.last_completed))
+        .collect()
+}
+
 /// Every pet this character owns (Java `Pet.restore`, hoisted from per-summon
 /// to per-login — see `PlayerPets`). Java reads one row by collar object id at
 /// summon time; loading the whole set here keeps the summon path off the DB

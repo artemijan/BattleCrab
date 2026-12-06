@@ -165,6 +165,29 @@ pub fn ex_pledge_contribution_rank(
     w.into_bytes()
 }
 
+/// Port of `pledgeV2/ExPledgeMissionInfo`: the row count, then per mission
+/// its id, progress and client status byte (0 hidden, 1 locked, 2 available,
+/// 3 completed).
+pub fn ex_pledge_mission_info(rows: &[(i32, i32, u8)]) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PLEDGE_MISSION_INFO);
+    w.write_i32(rows.len() as i32);
+    for &(id, progress, status) in rows {
+        w.write_i32(id);
+        w.write_i32(progress);
+        w.write_u8(status);
+    }
+    w.into_bytes()
+}
+
+/// Port of `pledgeV2/ExPledgeMissionRewardCount`: claims made, claims
+/// available.
+pub fn ex_pledge_mission_reward_count(done: i32, available: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PLEDGE_MISSION_REWARD_COUNT);
+    w.write_i32(done);
+    w.write_i32(available);
+    w.into_bytes()
+}
+
 /// Port of `pledgeV2/ExPledgeAnnounce`: the clan notice and its on/off flag.
 pub fn ex_pledge_announce(notice: &str, enabled: bool) -> Vec<u8> {
     let mut w = ex(opcodes::EX_PLEDGE_ANNOUNCE);

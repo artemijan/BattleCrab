@@ -671,6 +671,15 @@ pub enum DbCommand {
         var: String,
         value: String,
     },
+    /// Java `AbstractDailyMissionHandler.storePlayerEntry`: `REPLACE INTO
+    /// character_daily_rewards`.
+    StoreDailyMission {
+        char_id: i32,
+        reward_id: i32,
+        status: i32,
+        progress: i32,
+        last_completed: i64,
+    },
     /// Delete one `character_variables` row of one (possibly offline)
     /// character.
     DeleteCharVar {

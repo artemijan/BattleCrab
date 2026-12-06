@@ -790,11 +790,191 @@ fn ensoul_rows(it: &crate::db::character::ItemRow) -> std::collections::BTreeMap
     rows
 }
 
+/// Java `GameClient.deleteCharByObjId`: the character's rows in every table
+/// Java clears, in Java's order, then the `characters` row. The tables have
+/// no foreign keys, so before this a deleted character left all of them
+/// behind.
+///
+/// Fixed (F15): `character_daily_rewards` goes too. Java leaves it, and a
+/// reused object id would inherit the completed missions. `mods_wedding` is
+/// skipped, as Java skips it with `AllowWedding` off (the port has no
+/// wedding mod).
 pub(crate) async fn delete_char(db: &DatabaseConnection, char_id: i32) {
-    if let Err(e) = entity::characters::Entity::delete_by_id(char_id)
+    use entity::*;
+    if let Err(e) = character_contacts::Entity::delete_many()
+        .filter(
+            character_contacts::Column::CharId
+                .eq(char_id)
+                .or(character_contacts::Column::ContactId.eq(char_id)),
+        )
         .exec(db)
         .await
     {
+        warn!("DB thread: delete_char character_contacts failed: {e}");
+    }
+    if let Err(e) = character_friends::Entity::delete_many()
+        .filter(
+            character_friends::Column::CharId
+                .eq(char_id)
+                .or(character_friends::Column::FriendId.eq(char_id)),
+        )
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_friends failed: {e}");
+    }
+    if let Err(e) = character_hennas::Entity::delete_many()
+        .filter(character_hennas::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_hennas failed: {e}");
+    }
+    if let Err(e) = character_macroses::Entity::delete_many()
+        .filter(character_macroses::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_macroses failed: {e}");
+    }
+    if let Err(e) = character_quests::Entity::delete_many()
+        .filter(character_quests::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_quests failed: {e}");
+    }
+    if let Err(e) = character_recipebook::Entity::delete_many()
+        .filter(character_recipebook::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_recipebook failed: {e}");
+    }
+    if let Err(e) = character_shortcuts::Entity::delete_many()
+        .filter(character_shortcuts::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_shortcuts failed: {e}");
+    }
+    if let Err(e) = character_skills::Entity::delete_many()
+        .filter(character_skills::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_skills failed: {e}");
+    }
+    if let Err(e) = character_skills_save::Entity::delete_many()
+        .filter(character_skills_save::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_skills_save failed: {e}");
+    }
+    if let Err(e) = character_subclasses::Entity::delete_many()
+        .filter(character_subclasses::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_subclasses failed: {e}");
+    }
+    if let Err(e) = heroes::Entity::delete_many()
+        .filter(heroes::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char heroes failed: {e}");
+    }
+    if let Err(e) = olympiad_nobles::Entity::delete_many()
+        .filter(olympiad_nobles::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char olympiad_nobles failed: {e}");
+    }
+    // Java's `IN (SELECT object_id FROM items WHERE owner_id=?)`, in two steps.
+    let item_ids: Vec<i32> = items::Entity::find()
+        .filter(items::Column::OwnerId.eq(char_id))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|i| i.object_id)
+        .collect();
+    if !item_ids.is_empty() {
+        if let Err(e) = pets::Entity::delete_many()
+            .filter(pets::Column::ItemObjId.is_in(item_ids.clone()))
+            .exec(db)
+            .await
+        {
+            warn!("DB thread: delete_char pets failed: {e}");
+        }
+        if let Err(e) = item_variations::Entity::delete_many()
+            .filter(item_variations::Column::ItemId.is_in(item_ids.clone()))
+            .exec(db)
+            .await
+        {
+            warn!("DB thread: delete_char item_variations failed: {e}");
+        }
+        if let Err(e) = item_special_abilities::Entity::delete_many()
+            .filter(item_special_abilities::Column::ObjectId.is_in(item_ids.clone()))
+            .exec(db)
+            .await
+        {
+            warn!("DB thread: delete_char item_special_abilities failed: {e}");
+        }
+        if let Err(e) = item_variables::Entity::delete_many()
+            .filter(item_variables::Column::Id.is_in(item_ids))
+            .exec(db)
+            .await
+        {
+            warn!("DB thread: delete_char item_variables failed: {e}");
+        }
+    }
+    if let Err(e) = items::Entity::delete_many()
+        .filter(items::Column::OwnerId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char items failed: {e}");
+    }
+    if let Err(e) = merchant_lease::Entity::delete_many()
+        .filter(merchant_lease::Column::PlayerId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char merchant_lease failed: {e}");
+    }
+    if let Err(e) = character_reco_bonus::Entity::delete_many()
+        .filter(character_reco_bonus::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_reco_bonus failed: {e}");
+    }
+    if let Err(e) = character_instance_time::Entity::delete_many()
+        .filter(character_instance_time::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_instance_time failed: {e}");
+    }
+    if let Err(e) = character_variables::Entity::delete_many()
+        .filter(character_variables::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_variables failed: {e}");
+    }
+    if let Err(e) = character_daily_rewards::Entity::delete_many()
+        .filter(character_daily_rewards::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_daily_rewards failed: {e}");
+    }
+    if let Err(e) = characters::Entity::delete_by_id(char_id).exec(db).await {
         warn!("DB thread: delete_char failed: {e}");
     }
 }

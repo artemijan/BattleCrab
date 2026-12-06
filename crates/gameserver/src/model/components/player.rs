@@ -49,7 +49,79 @@ impl PlayerVariables {
     pub fn remove(&mut self, key: &str) {
         self.0.remove(key);
     }
+
+    /// Java `StatSet.getIntegerList(key)`: the comma-joined ids, or empty.
+    /// Java throws on a bad element; the port skips it.
+    pub fn get_int_list(&self, key: &str) -> Vec<i32> {
+        self.0
+            .get(key)
+            .map(|v| v.split(',').filter_map(|s| s.parse().ok()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Java `StatSet.setIntegerList(key, list)`: an empty list removes the key.
+    pub fn set_int_list(&mut self, key: &str, list: &[i32]) {
+        if list.is_empty() {
+            self.0.remove(key);
+            return;
+        }
+        let joined: Vec<String> = list.iter().map(i32::to_string).collect();
+        self.0.insert(key.to_string(), joined.join(","));
+    }
 }
+
+/// Java `DailyMissionStatus`, by client id.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MissionStatus {
+    Available = 1,
+    NotAvailable = 2,
+    Completed = 3,
+}
+
+impl MissionStatus {
+    pub fn client_id(self) -> i32 {
+        self as i32
+    }
+
+    /// Java `DailyMissionStatus.valueOf(clientId)`. Java gets `null` for an
+    /// unknown id; the port reads it as not available.
+    pub fn from_client_id(id: i32) -> Self {
+        match id {
+            1 => Self::Available,
+            3 => Self::Completed,
+            _ => Self::NotAvailable,
+        }
+    }
+}
+
+/// Java `DailyMissionPlayerEntry`: one `character_daily_rewards` row, plus the
+/// in-memory `recentlyCompleted` flag.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MissionEntry {
+    pub status: MissionStatus,
+    pub progress: i32,
+    pub last_completed: i64,
+    /// Set on a claim, never saved: a claimed one-time mission stays listed
+    /// until the next login.
+    pub recently_completed: bool,
+}
+
+impl Default for MissionEntry {
+    fn default() -> Self {
+        Self {
+            status: MissionStatus::NotAvailable,
+            progress: 0,
+            last_completed: 0,
+            recently_completed: false,
+        }
+    }
+}
+
+/// The player's daily mission entries by reward id. Java caches them per
+/// handler and reads each from the DB on first use; the port loads the
+/// character's rows with it.
+#[derive(Component, Debug, Clone, Default)]
+pub struct DailyMissionEntries(pub HashMap<i32, MissionEntry>);
 
 /// `PlayerVariables.VITALITY_ITEMS_USED_VARIABLE_NAME` — how many
 /// vitality-restoring items the character has consumed this week, capped by

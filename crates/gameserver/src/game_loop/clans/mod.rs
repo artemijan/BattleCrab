@@ -47,6 +47,7 @@ pub(crate) mod hall_auction;
 pub(crate) mod hall_function;
 pub(crate) mod mastery;
 mod membership;
+pub(crate) mod mission;
 mod ranks;
 mod recruit;
 pub(crate) mod shop;

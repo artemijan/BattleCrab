@@ -357,6 +357,40 @@ pub(super) async fn reset_recommends(db: &DatabaseConnection) {
     );
 }
 
+pub(super) async fn store_daily_mission(
+    db: &DatabaseConnection,
+    char_id: i32,
+    reward_id: i32,
+    status: i32,
+    progress: i32,
+    last_completed: i64,
+) {
+    use entity::character_daily_rewards as t;
+    warn_err(
+        t::Entity::insert(t::ActiveModel {
+            char_id: Set(char_id),
+            reward_id: Set(reward_id),
+            status: Set(status),
+            progress: Set(progress),
+            last_completed: Set(last_completed),
+        })
+        .on_conflict(
+            models::sea_orm::sea_query::OnConflict::columns([
+                t::Column::CharId,
+                t::Column::RewardId,
+            ])
+            .update_columns([
+                t::Column::Status,
+                t::Column::Progress,
+                t::Column::LastCompleted,
+            ])
+            .to_owned(),
+        )
+        .exec(db)
+        .await,
+    );
+}
+
 pub(super) async fn delete_char_var_for_all(db: &DatabaseConnection, var: String) {
     warn_err(
         entity::character_variables::Entity::delete_many()

@@ -5,6 +5,7 @@ mod contribution;
 mod crests;
 mod mastery;
 mod membership;
+mod mission;
 mod ranks;
 mod recruit;
 mod residence;

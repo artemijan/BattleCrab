@@ -17,6 +17,7 @@ pub mod clan_mastery_data;
 pub mod clan_shop_data;
 pub mod cubic_data;
 pub mod cursed_weapon_data;
+pub mod daily_mission_data;
 /// The real datapack, loaded once per test process — the fixture every test
 /// that wants dist content should go through.
 #[cfg(test)]
@@ -267,6 +268,7 @@ pub struct GameData {
     pub clan_masteries: clan_mastery_data::ClanMasteryData,
     /// `ClanShopData` — the clan shop's products.
     pub clan_shop: clan_shop_data::ClanShopData,
+    pub daily_missions: daily_mission_data::DailyMissionData,
     /// `AgathionData` — the skills a worn agathion charm grants.
     pub agathions: AgathionData,
     pub experience_loss: ExperienceLossData,
@@ -460,6 +462,7 @@ impl GameData {
             clan_levels: clan_level_data::ClanLevelData::load_from(file_path),
             clan_masteries,
             clan_shop,
+            daily_missions: daily_mission_data::DailyMissionData::load_from(file_path),
             agathions,
             experience_loss: ExperienceLossData::load_from_with(file_path, maximum_player_level),
             map_region: MapRegionData::load_from(file_path),
@@ -550,6 +553,7 @@ impl GameData {
             clan_levels: clan_level_data::ClanLevelData::load_from(DIST_GAME),
             clan_masteries: Default::default(),
             clan_shop: Default::default(),
+            daily_missions: Default::default(),
             agathions: AgathionData::empty(),
             experience_loss: ExperienceLossData::empty(),
             map_region: MapRegionData::empty(),

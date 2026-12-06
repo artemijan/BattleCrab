@@ -337,6 +337,10 @@ pub const EX_ENSOUL_EXTRACTION_SHOW: i16 = 0x1B4;
 pub const EX_PLEDGE_CONTRIBUTION_RANK: i16 = 0x1D9;
 /// `ExPledgeContributionInfo` — the player's own contribution.
 pub const EX_PLEDGE_CONTRIBUTION_INFO: i16 = 0x1DA;
+/// `ExPledgeMissionInfo` — the clan mission rows.
+pub const EX_PLEDGE_MISSION_INFO: i16 = 0x1E0;
+/// `ExPledgeMissionRewardCount` — claims made against claims available.
+pub const EX_PLEDGE_MISSION_REWARD_COUNT: i16 = 0x1E1;
 /// `ExPledgeShowInfoUpdate` — the clan level panel (`ClanLevelData`).
 pub const EX_PLEDGE_SHOW_INFO_UPDATE: i16 = 0x1DF;
 /// `ExPledgeMasteryInfo` — the clan mastery tree.

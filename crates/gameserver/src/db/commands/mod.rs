@@ -613,6 +613,23 @@ pub(crate) async fn run(
             DbCommand::DeleteCharVarForAll { var } => {
                 characters::delete_char_var_for_all(&db, var).await
             }
+            DbCommand::StoreDailyMission {
+                char_id,
+                reward_id,
+                status,
+                progress,
+                last_completed,
+            } => {
+                characters::store_daily_mission(
+                    &db,
+                    char_id,
+                    reward_id,
+                    status,
+                    progress,
+                    last_completed,
+                )
+                .await
+            }
             DbCommand::DeleteCharVar { char_id, var } => {
                 characters::delete_char_var(&db, char_id, var).await
             }

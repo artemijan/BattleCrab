@@ -157,6 +157,7 @@ impl PlayerData {
                     self.henna,
                     self.recipe_book,
                     self.variables,
+                    self.daily_missions,
                     self.pets,
                     self.pet_inventory,
                     self.summons,
@@ -591,6 +592,22 @@ impl Player {
             henna,
             recipe_book,
             variables: components::player::PlayerVariables(c.variables.iter().cloned().collect()),
+            daily_missions: components::player::DailyMissionEntries(
+                c.daily_missions
+                    .iter()
+                    .map(|&(id, status, progress, last_completed)| {
+                        (
+                            id,
+                            components::player::MissionEntry {
+                                status: components::player::MissionStatus::from_client_id(status),
+                                progress,
+                                last_completed,
+                                recently_completed: false,
+                            },
+                        )
+                    })
+                    .collect(),
+            ),
             pets: components::summons::PlayerPets(
                 c.pets
                     .iter()

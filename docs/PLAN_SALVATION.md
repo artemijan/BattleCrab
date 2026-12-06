@@ -740,9 +740,7 @@ Four tests used a retired quest as a probe and were re-pointed:
   - Clan shop. *(Done 2026-12-06.)*
   - Contribution. *(Done 2026-12-06.)*
   - The pledge V2 packets that go with these: 14 client and about 11 server.
-    *(Done 2026-12-06, except the two mission packets, ex 0x142/0x143, and
-    `ExPledgeMissionInfo`/`RewardCount`. They need Salvation's
-    `DailyMissionData`, which is not ported.)*
+    *(Done 2026-12-06, the two mission packets with `DailyMissionData`.)*
 
 **Java quirks to fix (S10 clans, listed 2026-12-06; all fixed 2026-12-06).** From now on a Java bug is not kept as written: it goes on this list and is fixed. Status:
 - [x] F1 Mastery set: the node lookup runs after the development-point check, so an unknown id gets the points refusal or ends silently. Look the node up first.
@@ -757,7 +755,23 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F10 The reward claim counter never resets, though the refusal says "for this cycle". Reset it weekly.
 - [x] F11 The contribution rank writes no scores for a cycle other than 0 or 1, which corrupts the packet. Treat any cycle but 1 as the previous one.
 - [x] F12 Any clan member can rewrite the clan notice through `RequestExPledgeAnnounceSet`. Gate it on the leader, as the community board's notice edit is.
+- [x] F14 `requestReward` pays whenever `isLevelUpMission()`, which the level handler always answers true, so any clan member could claim every main-class level reward (reputation, fame, item) at any level. Pay only once the level is reached.
+- [x] F15 Java's `deleteCharByObjId` leaves `character_daily_rewards`, so a reused object id inherits completed missions. Delete it with the character. (The port's own `delete_char` deleted only the `characters` row; it now clears every table Java clears.)
 - [x] F13 `getSiegeSkills(noble)` adds Build Advanced Headquarters (326) for a noble, so `removeSiegeSkills` strips it from a noble ex-leader, though 326 is also an `autoGet` noble-tree skill. It stays lost until relog. Leave 326 to the noble tree.
+
+**Clan missions (`DailyMissionData`) — done 2026-12-06.**
+- **Data:** `DailyMissionData` loads `data/DailyMission.xml`'s 24 rewards, all on the `level` handler: 3001–3012 main class (Lv 99–110), 3013–3024 dual class.
+  - Only the `level` handler is ported. The other nine Java registers are used by no shipped reward; a reward naming one loads with no handler, as an unregistered name does in Java.
+- **State:** `character_daily_rewards` rows load with the character into `DailyMissionEntries` and are upserted on change (Java `REPLACE INTO`). The claimed one-time ids live in `DAILY_MISSION_ONE_TIME` (comma-joined), the repeatable claims in `DAILY_MISSION_COUNT`.
+- **Packets:** ex 0x142 answers `ExPledgeMissionInfo` (0x1E0) with the displayable missions, then `ExPledgeMissionRewardCount` (0x1E1: claims of 16, 18 for a noble). Ex 0x143 (PlayerAction flood slot) claims every displayable, unclaimed mission under the id and answers each row, then the count.
+  - With no clan, Java's info packet writes nothing; the port sends none.
+- **Rewards:** -200 is clan reputation (SM 4695), -300 fame (clamped, SM 3764, UserInfo), anything else an item with "You have obtained".
+- **Level hook:** `ON_PLAYER_LEVEL_CHANGED` makes a clan member's reached missions available, and sends the row and the count.
+- **Wednesday reset:** clears `DAILY_MISSION_COUNT` online and in the DB. Java never resets the entries themselves.
+- **Not needed:** Java's 300 ms `RewardRequest` lock (the game loop is single-threaded and a claim is recorded before the next packet).
+- **Gaps:** the port has no dual class, so the dual missions never show. Java's honorable noble (20 claims) has no counterpart.
+- **Fixed:** F14 (level rewards claimable at any level), F15 (character delete).
+- **Found:** 11 `char_persistence` baseline failures come from b8458176f, which caches the list (`CharactersLoaded`) before `CharacterCreated`; those tests still expect the old order. The new mission test reads the current order.
 
 **Clan announcement — done 2026-12-06.** `RequestExPledgeAnnounce` (ex 0x14B) answers `ExPledgeShowInfoUpdate` and then `ExPledgeAnnounce` (0x1EA). `RequestExPledgeAnnounceSet` (ex 0x14C) lets the clan leader set the clan notice and its flag. Anyone else gets SM 794 (F12; Java had no privilege check).
 - It is the same `clan_notices` row the community board edits.

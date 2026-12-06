@@ -724,6 +724,8 @@ pub struct PlayerData {
     pub recipe_book: components::commerce::RecipeBook,
     /// `character_variables` key/value store (Java `PlayerVariables`).
     pub variables: components::player::PlayerVariables,
+    /// `character_daily_rewards` (Java `DailyMissionPlayerEntry`s).
+    pub daily_missions: components::player::DailyMissionEntries,
     /// Saved pet rows, keyed by collar object id (Java's `pets` table).
     pub pets: components::summons::PlayerPets,
     /// The servitor that was out at logout (`character_summons`).

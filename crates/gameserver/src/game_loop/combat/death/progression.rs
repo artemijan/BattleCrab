@@ -340,6 +340,8 @@ pub(crate) fn add_level(world: &mut World, player_oid: i32, old_level: i32, new_
     set_level(world, player_oid, new_level);
     let level = helpers::level_of(world, player_oid).unwrap_or(new_level);
     crate::game_loop::quests::dispatch::notify_level_changed(world, player_oid, old_level, level);
+    // `LevelDailyMissionHandler`'s `ON_PLAYER_LEVEL_CHANGED` listener.
+    crate::game_loop::clans::mission::on_level_changed(world, player_oid);
 }
 
 pub(crate) fn set_level(world: &mut World, player_oid: i32, new_level: i32) {

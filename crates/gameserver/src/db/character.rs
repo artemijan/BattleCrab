@@ -139,6 +139,9 @@ pub struct CharData {
     pub recipe_book: Vec<i32>,
     /// `character_variables` rows: (var, val) — the `PlayerVariables` store.
     pub variables: Vec<(String, String)>,
+    /// `character_daily_rewards` rows as `(reward id, status, progress,
+    /// lastCompleted)` — the `DailyMissionEntries` store.
+    pub daily_missions: Vec<(i32, i32, i32, i64)>,
     /// `pets` rows owned by this character — the `PlayerPets` store, keyed by
     /// collar object id.
     pub pets: Vec<crate::db::PetRow>,

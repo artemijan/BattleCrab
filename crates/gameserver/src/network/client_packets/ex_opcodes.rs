@@ -141,6 +141,10 @@ pub const EX_PLEDGE_CONTRIBUTION_INFO: u16 = 0x13F;
 pub const EX_PLEDGE_CONTRIBUTION_REWARD: u16 = 0x140;
 /// `RequestExPledgeLevelUp` — the clan window's level-up button.
 pub const EX_PLEDGE_LEVEL_UP: u16 = 0x141;
+/// `RequestExPledgeMissionInfo` — open the clan mission window.
+pub const EX_PLEDGE_MISSION_INFO: u16 = 0x142;
+/// `RequestExPledgeMissionReward` — claim a clan mission.
+pub const EX_PLEDGE_MISSION_REWARD: u16 = 0x143;
 /// `RequestExPledgeMasteryInfo` — open the mastery tree.
 pub const EX_PLEDGE_MASTERY_INFO: u16 = 0x144;
 /// `RequestExPledgeMasterySet` — learn a mastery node.
