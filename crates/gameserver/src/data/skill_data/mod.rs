@@ -1239,13 +1239,13 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         | "OpUsePraseed"
         | "CanChangeVitalItemCount"
         | "BuildAdvanceBase" => Some(SkillCondition::Constant { passes: true }),
+        "OpNeedAgathion" => Some(SkillCondition::OpNeedAgathion),
         // `OpCheckAccountType` is `return false`. The rest read state that is
-        // pinned here: `getAgathionId() != 0` with no agathions; a
-        // `ControllableAirShip` to refuel; a mentee; a fortress under siege
+        // pinned here: a `ControllableAirShip` to refuel; a mentee; a fortress under siege
         // (`OpCheckFlag`, whose own "unsuitable terms" line is the generic one
         // every refusal already sends); and an instance of a given template.
-        "OpCheckAccountType" | "OpNeedAgathion" | "CanRefuelAirship" | "TargetMyMentee"
-        | "OpCheckFlag" | "OpInstantzone" => Some(SkillCondition::Constant { passes: false }),
+        "OpCheckAccountType" | "CanRefuelAirship" | "TargetMyMentee" | "OpCheckFlag"
+        | "OpInstantzone" => Some(SkillCondition::Constant { passes: false }),
         // `caster.getInstanceId() == 0` — nobody is ever in an instance.
         "OpNotInstantzone" => Some(SkillCondition::Constant { passes: true }),
         "SoulSaved" => Some(SkillCondition::SoulSaved {

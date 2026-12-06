@@ -100,6 +100,8 @@ pub enum SkillCondition {
     CanSummon,
     /// `CanSummonCubic`.
     CanSummonCubic,
+    /// `OpNeedAgathion`: the caster is a player with an agathion out.
+    OpNeedAgathion,
     /// `CanSummonSiegeGolem`.
     CanSummonSiegeGolem,
     /// `CanUseInBattlefield`, `OpSiegeHammer` **and** `CanUseSwoopCannon` —

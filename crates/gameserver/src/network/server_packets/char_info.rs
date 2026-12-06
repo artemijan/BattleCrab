@@ -244,7 +244,7 @@ pub fn char_info(
     w.write_u8(state.cursed_weapon_level); // cursed-weapon glow stage
     w.write_i32(state.clan_reputation);
     w.write_i32(p.transform_display_id); // transformation display id
-    w.write_i32(0); // agathion id
+    w.write_i32(p.agathion_id);
     w.write_u8(0); // nPvPRestrainStatus
     w.write_i32(pvitals.cur_cp.round() as i32);
     w.write_i32(vitals.max_hp);

@@ -353,6 +353,12 @@ pub enum SkillEffect {
         wyvern: i32,
     },
 
+    /// `SummonAgathion` — sets the target player's agathion.
+    SummonAgathion {
+        npc_id: i32,
+    },
+    /// `UnsummonAgathion` — clears the caster's agathion.
+    UnsummonAgathion,
     /// `SummonCubic` — attaches a cubic to the caster (see `game_loop/cubic`).
     SummonCubic {
         cubic_id: i32,

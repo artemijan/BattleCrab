@@ -563,6 +563,10 @@ pub struct Player {
     /// template overrides `displayId`); 0 when not transformed.
     pub transform_display_id: i32,
 
+    /// `Player._agathionId`: the npc id of the summoned agathion, 0 for none.
+    /// Not saved; a worn charm's `ON_EQUIP` skill summons it again at login.
+    pub agathion_id: i32,
+
     /// `Player._privateStoreType` (Java `PrivateStoreType`): 0 none, 1 sell,
     /// 3 buy, … The CharInfo/UserInfo store byte; a non-zero value makes the
     /// client sit the character with the store title above it. The sell list

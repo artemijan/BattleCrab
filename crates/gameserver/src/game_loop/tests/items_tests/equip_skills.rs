@@ -185,3 +185,44 @@ fn enter_world_gives_worn_gear_its_passives_back() {
         "the passive of a C-grade weapon"
     );
 }
+
+/// A charm's `ON_EQUIP` skill summons its agathion (`SummonAgathion`), and its
+/// `ON_UNEQUIP` Release Seal sends it back; the owner is told with
+/// `ExUserInfoCubic`.
+#[test]
+fn a_charm_summons_its_agathion_while_worn() {
+    use crate::model::components::stats::StatModifiers;
+    use crate::model::stats::Stat;
+
+    const VIRGO_CHARM: i32 = 48048; // ON_EQUIP 28118 → npc 13553
+    let (mut world, mut rx) = world_with_dist();
+    world
+        .objects
+        .get_component_mut::<StatModifiers>(&PLAYER)
+        .unwrap()
+        .add
+        .insert(Stat::AgathionSlots, 1.0);
+    let charm = give(&mut world, VIRGO_CHARM);
+    let agathion = |world: &World| {
+        world
+            .objects
+            .get_component::<crate::model::Player>(&PLAYER)
+            .unwrap()
+            .agathion_id
+    };
+    drain(&mut rx);
+
+    items::use_equipable_item(&mut world, 1, PLAYER, charm);
+    assert_eq!(agathion(&world), 13553);
+    let cubic_info = |packets: &[Vec<u8>]| {
+        packets.iter().any(|p| {
+            p[0] == 0xFE
+                && i16::from_le_bytes([p[1], p[2]])
+                    == crate::network::server_packets::opcodes::EX_USER_INFO_CUBIC
+        })
+    };
+    assert!(cubic_info(&drain(&mut rx)), "ExUserInfoCubic to the owner");
+
+    items::use_equipable_item(&mut world, 1, PLAYER, charm);
+    assert_eq!(agathion(&world), 0, "Release Seal on unequip");
+}

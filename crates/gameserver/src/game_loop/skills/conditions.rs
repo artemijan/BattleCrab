@@ -365,6 +365,10 @@ fn eval(
         } => ok(check_residence(world, caster, residence_ids, *is_within)),
         // Java adds `isAlikeDead` and checks `inObserverMode` twice; the
         // duplicate is dropped, the rest is the summon gate minus teleporting.
+        skill::condition::SkillCondition::OpNeedAgathion => ok(world
+            .objects
+            .get_component::<crate::model::Player>(&caster)
+            .is_some_and(|p| p.agathion_id != 0)),
         skill::condition::SkillCondition::CanSummonCubic => {
             ok(!helpers::is_dead(world, caster) && can_summon(world, caster))
         }

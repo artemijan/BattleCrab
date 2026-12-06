@@ -25,6 +25,21 @@ use crate::model::skill::abnormal::STEALTH_CLIENT_ID;
 /// no transform field) and the abnormal-effect list, of which STEALTH
 /// (GM invisibility) is the only one we model (Java appends STEALTH whenever
 /// `isInvisible()`). Sent to the player's own client.
+/// `ExUserInfoCubic` — sent to the owner: its cubic template ids and its
+/// agathion's npc id.
+pub fn ex_user_info_cubic(object_id: i32, cubic_ids: &[i32], agathion_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_USER_INFO_CUBIC);
+    w.write_i32(object_id);
+    w.write_i16(cubic_ids.len() as i16);
+    for &id in cubic_ids {
+        w.write_i16(id as i16);
+    }
+    w.write_i32(agathion_id);
+    w.into_bytes()
+}
+
 pub fn ex_user_info_abnormal_visual_effect(
     object_id: i32,
     invisible: bool,

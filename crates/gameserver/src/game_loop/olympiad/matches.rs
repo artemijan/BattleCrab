@@ -206,6 +206,16 @@ pub(crate) fn handle_countdown(world: &mut World, arena: usize, step: usize) {
                 );
                 crate::game_loop::death::teleport_player(world, oid, spawn.0, spawn.1, spawn.2);
                 strip_buffs(world, oid);
+                // `removals`' "Remove Agathion": `setAgathionId(0)` then
+                // `broadcastUserInfo()`.
+                if world
+                    .objects
+                    .get_component::<Player>(&oid)
+                    .is_some_and(|p| p.agathion_id > 0)
+                {
+                    crate::game_loop::skills::cubic::clear_agathion(world, oid);
+                    crate::game_loop::character::player_info::broadcast_user_info(world, oid);
+                }
             }
         }
         Fight => {
@@ -351,9 +361,11 @@ fn resolve_match(world: &mut World, m: &OlympiadMatch, result: &MatchResult) {
             .remove_component::<crate::model::components::space::InstanceId>(&oid);
         if is_online(world, oid) {
             // `AbstractOlympiadGame.cleanEffects` (from `stopGame`, before the
-            // port back): `clearSouls()` then `clearCharges()`.
+            // port back): `clearSouls()`, `clearCharges()`, then the agathion
+            // goes, with no packet.
             crate::game_loop::skills::effects::souls::clear_souls(world, oid);
             crate::game_loop::skills::effects::clear_charges(world, oid);
+            crate::game_loop::skills::cubic::clear_agathion(world, oid);
             crate::game_loop::death::teleport_player(world, oid, ret.0, ret.1, ret.2);
         }
     }

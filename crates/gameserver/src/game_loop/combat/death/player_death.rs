@@ -59,6 +59,9 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     // Noblesse Blessing is up — then only the blessing goes.
     stop_effects_on_death(world, player_oid);
 
+    // `Player.doDie`: `if (_agathionId != 0) setAgathionId(0)`, with no packet.
+    crate::game_loop::skills::cubic::clear_agathion(world, player_oid);
+
     // `Player.doDie`'s `stopWaterTask()`: a corpse doesn't drown. Without this
     // the breath gauge would keep ticking damage into a dead body, and the bar
     // would still be on screen at the death dialog.

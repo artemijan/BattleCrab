@@ -776,8 +776,9 @@ Still open:
 - The unequip listener's stop of toggles whose conditions fail.
 - Rune items' passives held from the bag (`hasPassiveSkills`, 158 runes).
 
-Not done yet (part 2):
-- The summoned agathion: `Player.agathionId`, the `SummonAgathion`/`UnsummonAgathion` effects, `OpNeedAgathion`/`OpAgathionEnergy`, the id in `CharInfo` and `ExUserInfoCubic`, and the Olympiad and Ceremony of Chaos unsummon.
+**Agathions, part 2 (the summoned agathion) — done 2026-12-06.** `Player.agathion_id` is set by `SummonAgathion` (on the target) and cleared by `UnsummonAgathion` (on the caster, only when one is out). Each sends `ExUserInfoCubic` (FE 0x157, now also sent on every cubic change, as Java does) and re-broadcasts `CharInfo`, which carries the id. `OpNeedAgathion` reads it; `OpAgathionEnergy` stays Java's `return true`. Death and the Olympiad's `cleanEffects` clear it silently; the Olympiad's `removals` clears it and broadcasts `UserInfo`. The id is not saved: a worn charm's ON_EQUIP summon fires again at login through the restore-time listener.
+
+Not ported: the `ON_PLAYER_SUMMON_AGATHION`/`UNSUMMON` events, whose only listeners are the Rudolph's Blessing event and Q500 (quests are deferred), and the Ceremony of Chaos unsummon (no Ceremony of Chaos in the port).
 
 ### S11 — Remove the deviations (2 days)
 Per D8, nothing from [CUSTOM_DIST_DEVIATIONS.md](CUSTOM_DIST_DEVIATIONS.md)

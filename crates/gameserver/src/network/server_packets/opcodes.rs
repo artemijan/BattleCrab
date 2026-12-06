@@ -312,6 +312,8 @@ pub const EX_SEND_UI_EVENT: i16 = 0x8F;
 pub const EX_QUEST_NPC_LOG_LIST: i16 = 0xC6;
 /// `ExNotifyFlyMoveStart` — lights the client's Sayune jump button.
 pub const EX_NOTIFY_FLY_MOVE_START: i16 = 0x110;
+/// `ExUserInfoCubic` — the owner's cubics and summoned agathion.
+pub const EX_USER_INFO_CUBIC: i16 = 0x157;
 /// `ExUserInfoAbnormalVisualEffect` — the abnormal-visual list (incl. GM
 /// invisibility's STEALTH glow).
 pub const EX_USER_INFO_ABNORMAL_VISUAL_EFFECT: i16 = 0x158;

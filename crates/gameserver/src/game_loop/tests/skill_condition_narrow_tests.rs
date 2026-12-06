@@ -48,8 +48,8 @@ fn dist_carriers_build_their_conditions() {
         "Dash"
     );
     assert!(
-        conds(5413).contains(&C::Constant { passes: false }),
-        "an agathion trick, with no agathions"
+        conds(5413).contains(&C::OpNeedAgathion),
+        "an agathion trick"
     );
     assert!(
         conds(2444).iter().any(|c| matches!(
@@ -62,6 +62,20 @@ fn dist_carriers_build_their_conditions() {
         )),
         "Fighter's Will — not for the mage classes"
     );
+}
+
+/// `OpNeedAgathion`: a player caster with an agathion out.
+#[test]
+fn op_need_agathion_wants_one_out() {
+    let mut world = world();
+    assert!(!passes(&world, 0, C::OpNeedAgathion));
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&CASTER)
+        .unwrap()
+        .agathion_id = 13553;
+    assert!(passes(&world, 0, C::OpNeedAgathion));
+    assert!(!check_for_test(&world, MOB, 0, &[C::OpNeedAgathion]));
 }
 
 #[test]

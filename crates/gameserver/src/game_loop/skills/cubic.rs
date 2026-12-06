@@ -437,9 +437,66 @@ fn cast(world: &mut World, owner_oid: i32, caster_oid: i32, target: i32, cubic_s
 }
 
 fn broadcast_cubic_change(world: &mut World, owner_oid: i32) {
-    // Other players learn a cubic's existence from the owner's `CharInfo`,
-    // which carries the id list — this chronicle has no incremental cubic
-    // packet, so the whole record is re-sent. `UserInfo` carries no cubic
-    // field, so the owner's own client learns of it from the cast animation.
+    // Java: `ExUserInfoCubic` to the owner, then `broadcastCharInfo` for the
+    // players around, whose `CharInfo` carries the cubic id list.
+    send_user_info_cubic(world, owner_oid);
     crate::game_loop::space::visibility::refresh_char_info(world, owner_oid);
+}
+
+/// `player.sendPacket(new ExUserInfoCubic(player))`.
+pub(crate) fn send_user_info_cubic(world: &World, owner_oid: i32) {
+    let Some(client_id) = crate::game_loop::helpers::client_for_player(world, owner_oid) else {
+        return;
+    };
+    let cubic_ids = world
+        .objects
+        .get_component::<Cubics>(&owner_oid)
+        .map(Cubics::ids)
+        .unwrap_or_default();
+    let agathion_id = world
+        .objects
+        .get_component::<crate::model::Player>(&owner_oid)
+        .map_or(0, |p| p.agathion_id);
+    let packet = crate::network::user_info::ex_user_info_cubic(owner_oid, &cubic_ids, agathion_id);
+    crate::game_loop::helpers::send_to_client(world, client_id, packet);
+}
+
+fn set_agathion(world: &mut World, player_oid: i32, npc_id: i32) -> bool {
+    match world
+        .objects
+        .get_component_mut::<crate::model::Player>(&player_oid)
+    {
+        Some(p) => {
+            p.agathion_id = npc_id;
+            true
+        }
+        None => false,
+    }
+}
+
+/// `effects/SummonAgathion.instant`: a player target gets the agathion, and
+/// is shown it with `ExUserInfoCubic` and `broadcastCharInfo`. The
+/// `ON_PLAYER_SUMMON_AGATHION` event is not dispatched: its only listeners
+/// are a seasonal event and Q500, neither ported.
+pub(crate) fn summon_agathion(world: &mut World, player_oid: i32, npc_id: i32) {
+    if set_agathion(world, player_oid, npc_id) {
+        broadcast_cubic_change(world, player_oid);
+    }
+}
+
+/// `effects/UnsummonAgathion.instant` on the caster: only when one is out.
+pub(crate) fn unsummon_agathion(world: &mut World, player_oid: i32) {
+    let out = world
+        .objects
+        .get_component::<crate::model::Player>(&player_oid)
+        .is_some_and(|p| p.agathion_id > 0);
+    if out && set_agathion(world, player_oid, 0) {
+        broadcast_cubic_change(world, player_oid);
+    }
+}
+
+/// `setAgathionId(0)` with no packet of its own, as `doDie` and the Olympiad's
+/// `cleanEffects` do it.
+pub(crate) fn clear_agathion(world: &mut World, player_oid: i32) {
+    set_agathion(world, player_oid, 0);
 }
