@@ -177,3 +177,70 @@ fn spirit_of_the_cat_unsummons_every_servitor() {
     crate::game_loop::skills::effects::apply_skill_effects(&mut world, OWNER, OWNER, &spirit);
     assert!(servitors_of(&world, OWNER).is_empty());
 }
+
+fn set_hp(world: &mut World, oid: i32, cur: f64, max: i32) {
+    let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+    (v.max_hp, v.cur_hp) = (max, cur);
+}
+
+fn hp(world: &World, oid: i32) -> f64 {
+    world.objects.get_component::<Vitals>(&oid).unwrap().cur_hp
+}
+
+/// Servitor Balance Life (11299): the owner and both bears end on the
+/// pooled HP percentage — here (250 + 1000 + 1000) / 3000 = 75 %.
+#[test]
+fn servitor_balance_life_pools_owner_and_servitors() {
+    let mut world = multi_world();
+    grant_points(&mut world);
+    cast_bear(&mut world);
+    cast_bear(&mut world);
+    let bears = servitors_of(&world, OWNER);
+    set_hp(&mut world, OWNER, 250.0, 1000);
+    for &bear in &bears {
+        set_hp(&mut world, bear, 1000.0, 1000);
+    }
+    // The effect alone: the skill's HealOverTime buff would recompute the
+    // owner's real max HP over the hand-set pool.
+    let mut balance = dist::skills().get(11299, 1).unwrap().clone();
+    balance
+        .effects
+        .retain(|e| matches!(e, SkillEffect::RebalanceHpSummon));
+    assert_eq!(balance.effects.len(), 1);
+    crate::game_loop::skills::effects::apply_skill_effects(&mut world, OWNER, OWNER, &balance);
+    assert_eq!(hp(&world, OWNER), 750.0);
+    for &bear in &bears {
+        assert_eq!(hp(&world, bear), 750.0);
+    }
+}
+
+/// Sacrificial Soul (11152) aimed at a summon kills every servitor and says
+/// so; aimed at anything else it does nothing.
+#[test]
+fn sacrificial_soul_kills_every_servitor() {
+    let mut world = multi_world();
+    grant_points(&mut world);
+    cast_bear(&mut world);
+    cast_bear(&mut world);
+    let bears = servitors_of(&world, OWNER);
+    let soul = dist::skills().get(11152, 1).unwrap().clone();
+    assert!(
+        soul.effects
+            .iter()
+            .any(|e| matches!(e, SkillEffect::SacrificeSummon))
+    );
+
+    crate::game_loop::skills::effects::apply_skill_effects(&mut world, OWNER, OWNER, &soul);
+    assert!(
+        bears
+            .iter()
+            .all(|&b| !crate::game_loop::helpers::is_dead(&world, b))
+    );
+
+    crate::game_loop::skills::effects::apply_skill_effects(&mut world, OWNER, bears[0], &soul);
+    assert!(
+        bears
+            .iter()
+            .all(|&b| crate::game_loop::helpers::is_dead(&world, b))
+    );
+}

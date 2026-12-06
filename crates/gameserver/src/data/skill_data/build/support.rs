@@ -101,6 +101,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             power: param("power").unwrap_or(0.0),
         }],
         "RebalanceHP" => vec![skill::effects::SkillEffect::RebalanceHp],
+        "RebalanceHPSummon" => vec![skill::effects::SkillEffect::RebalanceHpSummon],
+        "SacrificeSummon" => vec![skill::effects::SkillEffect::SacrificeSummon],
         // Empty in Java — see the variant.
         "Recovery" => vec![skill::effects::SkillEffect::Recovery],
         // Pet food (Wolf Food 2048, etc.). Without this arm the

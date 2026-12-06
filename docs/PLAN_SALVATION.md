@@ -484,6 +484,10 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **Stat names:** `Stat::from_xml` gained the ten that the share names use.
 - **Found:** F27.
 
+**`RebalanceHPSummon` and `SacrificeSummon` — done 2026-12-06.**
+- **`RebalanceHPSummon`** (Servitor Balance Life 11299): the caster and their living servitors within `affectRange` share one HP percentage. It reuses RebalanceHP's two passes, now a shared `rebalance_hp`.
+- **`SacrificeSummon`** (Sacrificial Soul 11152): aimed at a summon, every servitor of the caster dies by its own hand, and the caster gets "Your servitor has vanished" (1521).
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.

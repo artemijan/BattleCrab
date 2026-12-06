@@ -105,7 +105,9 @@ pub(crate) use triggers::{
 };
 #[cfg(test)]
 pub(crate) use vitals::recharge_level_penalty;
-pub(crate) use vitals::{ManaHealKind, cp, hp_by_level, mana_heal, mp_restore, rebalance_party_hp};
+pub(crate) use vitals::{
+    ManaHealKind, cp, hp_by_level, mana_heal, mp_restore, rebalance_party_hp, rebalance_summon_hp,
+};
 
 /// The `callSkill` → `activateSkill` → effect-handler chain for the effect
 /// kinds ported so far. Continuous stat modifiers land as an `ActiveBuff` on
@@ -1175,6 +1177,25 @@ pub(crate) fn apply_skill_effects(
             // unchanged, so it robs the healthy to save the dying.
             SkillEffect::RebalanceHp => {
                 rebalance_party_hp(world, caster_oid, skill);
+            }
+            SkillEffect::RebalanceHpSummon => {
+                rebalance_summon_hp(world, caster_oid, skill);
+            }
+            // `SacrificeSummon`: `canStart` wants a summon as the effected;
+            // then each of the effector's servitors drops its swing, cast and
+            // effects and dies by its own hand, and the effector is told.
+            SkillEffect::SacrificeSummon => {
+                if crate::game_loop::servitor::owner_of(world, target_oid).is_none() {
+                    continue;
+                }
+                for servitor in crate::game_loop::servitor::servitors_of(world, caster_oid) {
+                    crate::game_loop::npc::npc_do_die(world, servitor, servitor);
+                }
+                crate::game_loop::helpers::send_sm_bare_to_player(
+                    world,
+                    caster_oid,
+                    crate::network::server_packets::sm_ids::YOUR_SERVITOR_HAS_VANISHED_YOU_LL_NEED_TO_SUMMON_A_NEW_ONE,
+                );
             }
             SkillEffect::Cp { amount, percent } => cp(world, target_oid, *amount, *percent),
             // `Transformation.instant` — the state mutation half of

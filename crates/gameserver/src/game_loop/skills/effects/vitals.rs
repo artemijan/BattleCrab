@@ -158,8 +158,37 @@ pub(crate) fn rebalance_party_hp(world: &mut World, caster_oid: i32, skill: &Ski
         }
     }
 
+    rebalance_hp(world, &touched);
+}
+
+/// `RebalanceHPSummon.instant` — the effector's living servitors in
+/// `affect_range`, and the effector itself, share their HP percentage.
+/// Players only; no party needed.
+pub(crate) fn rebalance_summon_hp(world: &mut World, caster_oid: i32, skill: &Skill) {
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&caster_oid)
+    {
+        return;
+    }
+    let range = skill.affect_range as f64;
+    let mut touched: Vec<i32> = crate::game_loop::servitor::servitors_of(world, caster_oid)
+        .into_iter()
+        .filter(|&oid| {
+            !helpers::is_dead(world, oid)
+                && (range <= 0.0
+                    || crate::geo::distance::within_3d_collision(world, caster_oid, oid, range))
+        })
+        .collect();
+    touched.push(caster_oid);
+    rebalance_hp(world, &touched);
+}
+
+/// The two passes both rebalance effects share: pool `maxHp` and `curHp`
+/// over `touched`, then set each to `maxHp × (sumCur / sumMax)`.
+fn rebalance_hp(world: &mut World, touched: &[i32]) {
     let (mut full_hp, mut current_hp) = (0.0f64, 0.0f64);
-    for &oid in &touched {
+    for &oid in touched {
         if let Some(v) = world.objects.get_component::<Vitals>(&oid) {
             full_hp += v.max_hp as f64;
             current_hp += v.cur_hp;
@@ -170,7 +199,7 @@ pub(crate) fn rebalance_party_hp(world: &mut World, caster_oid: i32, skill: &Ski
     }
     let percent = current_hp / full_hp;
 
-    for &oid in &touched {
+    for &oid in touched {
         let Some(v) = world.objects.get_component::<Vitals>(&oid).copied() else {
             continue;
         };

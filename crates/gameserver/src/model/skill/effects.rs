@@ -1119,6 +1119,14 @@ pub enum SkillEffect {
     /// is a redistribution, not a heal: the total does not change, so it robs
     /// the healthy to save the dying.
     RebalanceHp,
+    /// `handlers/skill/effects/RebalanceHPSummon.java` — Servitor Balance
+    /// Life (11299): the caster and their servitors in range share one HP
+    /// percentage.
+    RebalanceHpSummon,
+    /// `handlers/skill/effects/SacrificeSummon.java` — Sacrificial Soul
+    /// (11152): with a summon as the effected, every servitor of the
+    /// effector dies.
+    SacrificeSummon,
     /// `handlers/effecthandlers/MpConsumePerLevel.java` — periodic MP drain
     /// for fighter-class toggles (Accuracy 256, Guard Stance 288, Vicious
     /// Stance 312, Parry/Riposte Stance 339/340, War Frenzy 424, Super Haste
