@@ -983,6 +983,14 @@ restore Salvation's data where the dist was edited:
 - **Level-up refill:** the port refilled HP/MP on level-up; it now refills CP only.
 - CUSTOM_DIST_DEVIATIONS.md is closed with a pointer to `interlude`.
 
+**Baseline cleanup (from 2026-12-06):** every milestone is meant to end green, and 66 tests still failed. Each failure is either a test pinning Interlude data, or a gap.
+- **Clan halls (21):** the tests pinned Interlude's 48 halls and Onyx Hall's terms; they now use Salvation's (57 halls, 100M bid, 40M lease). Found F18.
+- **Community board (8):**
+  - The `_bbs_buff_scheme_*` commands were Interlude's `HomeBoard`; Salvation has none, so they are removed with their tests.
+  - `CommunityPremiumSystem` defaulted on; Java's default is off.
+  - The multisell tests use Salvation's 600026 and 1235 entries.
+- **Gap:** Salvation's custom SchemeBuffer NPC (Thiago, 50008, `type="SchemeBuffer"`, no spawn) has no port. Its `buffer_schemes` boot load and the store/delete DB commands stay for it.
+
 ### S12 — Content (open-ended)
 **Quests are out of scope for now (2026-10-28).** Mechanics and config parity
 come first; items 1 and 3 below wait until those are settled.

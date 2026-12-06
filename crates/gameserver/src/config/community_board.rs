@@ -103,7 +103,7 @@ impl Default for CommunityBoardConfig {
             peace_only: false,
             delevel_remove_abilities: false,
             cast_animations: false,
-            community_premium_system: true,
+            community_premium_system: false,
             premium_coin_id: 57,
             premium_price_per_day: 1_000_000,
             available_buffs: HashSet::new(),

@@ -263,6 +263,8 @@ fn premium_buy_grants_status_and_serves_thankyou() {
     // `EnablePremiumSystem` is False in Java's `Config` defaults (and so in
     // `PremiumConfig::default`); this dist's PremiumSystem.ini turns it on.
     world.cfg.premium.enabled = true;
+    // Salvation ships `CommunityPremiumSystem = False` (Java's default too).
+    world.cfg.community_board.community_premium_system = true;
     world.cfg.community_board.premium_price_per_day = 0; // free — isolate the grant path
     let mut rx = ingame_player(&mut world, 1, 7101, 0, 0, 0);
     drain(&mut rx);
@@ -313,170 +315,6 @@ fn premium_buy_rejects_out_of_range_days() {
     assert!(
         world.premium.is_empty(),
         "an out-of-range day count is refused"
-    );
-}
-
-#[test]
-fn scheme_create_from_active_buffs_persists() {
-    let (mut world, _tx, mut db_rx, _l) = test_world();
-    enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7110, 0, 0, 0);
-    give_flag_buff(&mut world, 7110, 1204, 0); // Wind Walk — on the dist whitelist
-    drain(&mut rx);
-    let _ = drain_db(&mut db_rx);
-
-    handle_parse_command(
-        &mut world,
-        1,
-        "_bbs_buff_scheme_create Windy buffer/schemes.html",
-    );
-
-    let schemes = world.buffer_schemes.get(&7110).expect("scheme registered");
-    assert_eq!(schemes.len(), 1);
-    assert_eq!(schemes[0].0, "Windy", "scheme stored under its name");
-    assert_eq!(
-        schemes[0].1,
-        vec![1204],
-        "the active whitelisted buff was captured"
-    );
-    let cmds = drain_db(&mut db_rx);
-    assert!(
-        cmds.iter().any(|c| matches!(
-            c,
-            db::DbCommand::StoreBufferScheme { object_id, scheme_name, .. }
-                if *object_id == 7110 && scheme_name == "Windy"
-        )),
-        "the scheme is written through to buffer_schemes"
-    );
-}
-
-#[test]
-fn scheme_create_without_buffs_shows_error() {
-    let (mut world, ..) = test_world();
-    enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7111, 0, 0, 0);
-    drain(&mut rx);
-
-    handle_parse_command(
-        &mut world,
-        1,
-        "_bbs_buff_scheme_create Empty buffer/schemes.html",
-    );
-    assert!(
-        world.buffer_schemes.get(&7111).is_none_or(|s| s.is_empty()),
-        "no scheme created without active buffs"
-    );
-    let pkts = drain(&mut rx);
-    let content = pkts
-        .iter()
-        .find(|p| p[0] == server_packets::opcodes::SHOW_BOARD)
-        .map(|p| cb_content(p))
-        .unwrap_or_default();
-    assert!(
-        content.contains("You don't have any buffs applied."),
-        "the error banner is rendered"
-    );
-}
-
-#[test]
-fn scheme_delete_removes_it() {
-    let (mut world, _tx, mut db_rx, _l) = test_world();
-    enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7112, 0, 0, 0);
-    give_flag_buff(&mut world, 7112, 1204, 0);
-    handle_parse_command(
-        &mut world,
-        1,
-        "_bbs_buff_scheme_create Gone buffer/schemes.html",
-    );
-    assert_eq!(world.buffer_schemes.get(&7112).unwrap().len(), 1);
-    let _ = drain_db(&mut db_rx);
-    drain(&mut rx);
-
-    handle_parse_command(
-        &mut world,
-        1,
-        "_bbs_buff_scheme_delete Gone buffer/schemes.html",
-    );
-    assert!(
-        world.buffer_schemes.get(&7112).unwrap().is_empty(),
-        "scheme removed"
-    );
-    let cmds = drain_db(&mut db_rx);
-    assert!(
-        cmds.iter().any(|c| matches!(
-            c,
-            db::DbCommand::DeleteBufferScheme { scheme_name, .. } if scheme_name == "Gone"
-        )),
-        "the delete is written through"
-    );
-}
-
-#[test]
-fn scheme_execute_pet_without_pet_errors() {
-    let (mut world, ..) = test_world();
-    enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7113, 0, 0, 0);
-    give_flag_buff(&mut world, 7113, 1204, 0);
-    handle_parse_command(
-        &mut world,
-        1,
-        "_bbs_buff_scheme_create Petless buffer/schemes.html",
-    );
-    drain(&mut rx);
-
-    handle_parse_command(
-        &mut world,
-        1,
-        "_bbs_buff_scheme_execute Petless buffer/schemes.html pet",
-    );
-    let pkts = drain(&mut rx);
-    let content = pkts
-        .iter()
-        .find(|p| p[0] == server_packets::opcodes::SHOW_BOARD)
-        .map(|p| cb_content(p))
-        .unwrap_or_default();
-    assert!(
-        content.contains("You don't have a pet."),
-        "the pet execute reports no pet"
-    );
-}
-
-#[test]
-fn scheme_create_enforces_max_schemes() {
-    let (mut world, ..) = test_world();
-    enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7114, 0, 0, 0);
-    give_flag_buff(&mut world, 7114, 1204, 0);
-    // `BufferMaxSchemesPerChar = 4` as Salvation ships it.
-    for i in 0..4 {
-        handle_parse_command(
-            &mut world,
-            1,
-            &format!("_bbs_buff_scheme_create S{i} buffer/schemes.html"),
-        );
-    }
-    assert_eq!(
-        world.buffer_schemes.get(&7114).unwrap().len(),
-        4,
-        "four schemes created"
-    );
-    drain(&mut rx);
-
-    handle_parse_command(
-        &mut world,
-        1,
-        "_bbs_buff_scheme_create S5 buffer/schemes.html",
-    );
-    assert_eq!(
-        world.buffer_schemes.get(&7114).unwrap().len(),
-        4,
-        "the fifth is rejected at the cap"
-    );
-    let content = filter_show_board_html(&mut rx);
-    assert!(
-        content.contains("Maximum schemes amount is already reached."),
-        "the cap error is shown"
     );
 }
 
@@ -641,8 +479,8 @@ fn multisell_choose_exchanges_adena_for_the_product() {
     load_real_multisell_data(&mut world, DIST);
     world.id_pool = 0x7000_0000..0x7000_1000;
     let mut rx = ingame_player(&mut world, 1, 7206, 0, 0, 0);
-    // 600026 entry 1: 50,000,000 adena → 1 Cloth Belt (13894).
-    inventory::add_inventory_item(&mut world, 7206, ADENA_ID, 50_000_000);
+    // 600026 entry 1: 20,000,000 adena → 1 Low-grade Magic Pouch Mithril Belt (13950).
+    inventory::add_inventory_item(&mut world, 7206, ADENA_ID, 20_000_000);
     drain(&mut rx);
 
     handle_parse_command(&mut world, 1, "_bbsmultisell;600026,_bbstop");
@@ -654,7 +492,7 @@ fn multisell_choose_exchanges_adena_for_the_product() {
 
     let inv = world.objects.get_component::<Inventory>(&7206).unwrap();
     assert_eq!(inv.count_of(ADENA_ID), 0, "adena was spent");
-    assert_eq!(inv.count_of(13894), 1, "the Cloth Belt was granted");
+    assert_eq!(inv.count_of(13950), 1, "the belt was granted");
     assert!(
         pkts.iter().any(|p| p[0] == server_packets::opcodes::EX && {
             let sub = i16::from_le_bytes([p[1], p[2]]);
@@ -1022,11 +860,11 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
     use crate::model::clan::{Clan, ClanMember};
 
     const PLAYER: i32 = 7290;
-    /// 1235 entry 1: 3,480 reputation + 1,740,000 adena → Sealed Apella Helm.
+    /// 1235 entry 1: 696 reputation + 1,392,000 adena → Apella Helm.
     const LIST: i32 = 1235;
-    const HELM: i32 = 7870;
-    const REP_COST: i32 = 3_480;
-    const ADENA_COST: i64 = 1_740_000;
+    const HELM: i32 = 7860;
+    const REP_COST: i32 = 696;
+    const ADENA_COST: i64 = 1_392_000;
     const CLAN: i32 = 4242;
 
     let build = |rep: i32, in_clan: bool, leader: bool| {

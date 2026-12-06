@@ -17,7 +17,6 @@ mod shots;
 mod skills;
 
 use super::*;
-use crate::game_loop::abnormal::has_buff;
 use crate::game_loop::character::inventory;
 use crate::game_loop::servitor::evolve;
 use crate::game_loop::servitor::pet_restore_exp;
