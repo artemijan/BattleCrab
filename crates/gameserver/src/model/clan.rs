@@ -32,6 +32,28 @@ pub struct ClanMember {
     /// offline member's pane still shows their partner.
     pub apprentice: i32,
     pub sponsor: i32,
+    /// What the contribution rank shows for this member while offline. Java
+    /// `ClanMember`'s four contribution fields, filled from
+    /// `character_variables`; online members are read from their own
+    /// variables instead.
+    pub contribution: MemberContribution,
+}
+
+/// Java `ClanMember._clanContribution`, `…Total`, `…Previous` and
+/// `…TotalPrevious`.
+///
+/// Java reads each one from the DB the first time it is asked for and never
+/// again, except that logout copies the current pair in. The port loads all
+/// four with the clan and applies the same changes Java writes to the DB:
+/// logout, the weekly reset, and the leave wipe. A rank opened after one of
+/// those changes therefore shows the new values where Java would still show
+/// its first read.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MemberContribution {
+    pub current: i32,
+    pub total: i32,
+    pub previous: i32,
+    pub total_previous: i32,
 }
 
 /// Java `Clan`, narrowed to the creation/display slice.
@@ -620,6 +642,7 @@ mod pledge_class_tests {
                     pledge_type: pt,
                     apprentice: 0,
                     sponsor: 0,
+                    contribution: Default::default(),
                 })
                 .collect(),
             skills: Default::default(),

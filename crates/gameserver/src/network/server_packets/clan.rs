@@ -109,6 +109,62 @@ pub fn ex_pledge_item_buy(result: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `ExPledgeContributionInfo`'s first four reward tiers: the reputation shown
+/// as needed and the fame shown as the reward, by claims made.
+const CONTRIBUTION_REPUTATION_TIERS: [i32; 5] = [2000, 7000, 15000, 30000, 45000];
+const CONTRIBUTION_FAME_TIERS: [i32; 5] = [1300, 3300, 5400, 10300, 10600];
+
+/// Port of `pledgeV2/ExPledgeContributionInfo`: the cycle's score, the total,
+/// then the next tier as reputation, -1, 0 and fame. With four or more claims
+/// the tier is computed: `15000 × claims` and `10600 + (claims − 4) × 200`.
+/// These display figures are not what the reward pays.
+pub fn ex_pledge_contribution_info(score: i32, total: i32, claims: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PLEDGE_CONTRIBUTION_INFO);
+    w.write_i32(score);
+    w.write_i32(total);
+    let (reputation, fame) = if claims < 4 {
+        let i = claims.max(0) as usize;
+        (CONTRIBUTION_REPUTATION_TIERS[i], CONTRIBUTION_FAME_TIERS[i])
+    } else {
+        (15_000 * claims, 10_600 + (claims - 4) * 200)
+    };
+    w.write_i32(reputation);
+    w.write_i32(-1);
+    w.write_i32(0);
+    w.write_i32(fame);
+    w.into_bytes()
+}
+
+/// Port of `pledgeV2/ExPledgeContributionRank`: the cycle byte, the member
+/// count, then per member a 1-based order, the name padded to 24 characters
+/// (`%-24s`), the pledge type, and the cycle's two scores: current and total
+/// for cycle 1, previous and previous total for 0, none otherwise.
+pub fn ex_pledge_contribution_rank(
+    cycle: u8,
+    rows: &[(String, i32, crate::model::clan::MemberContribution)],
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PLEDGE_CONTRIBUTION_RANK);
+    w.write_u8(cycle);
+    w.write_i32(rows.len() as i32);
+    for (order, (name, pledge_type, c)) in rows.iter().enumerate() {
+        w.write_i32(order as i32 + 1);
+        w.write_string(&format!("{name:<24}"));
+        w.write_i32(*pledge_type);
+        match cycle {
+            1 => {
+                w.write_i32(c.current);
+                w.write_i32(c.total);
+            }
+            0 => {
+                w.write_i32(c.previous);
+                w.write_i32(c.total_previous);
+            }
+            _ => {}
+        }
+    }
+    w.into_bytes()
+}
+
 /// Port of `pledgeV2/ExPledgeShowInfoUpdate` — the clan window's level
 /// panel: the clan id, then `ClanLevelData`'s next-level cost and the common
 /// and elite caps at the clan's level.

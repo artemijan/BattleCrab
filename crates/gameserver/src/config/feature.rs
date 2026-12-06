@@ -80,6 +80,15 @@ pub struct FeatureConfig {
     pub loose_castle_points: i32,
     /// `ReputationScorePerKill` — moved between clans on a mutual-war kill.
     pub reputation_score_per_kill: i32,
+    /// `ClanContributionRewardForRaid` — contribution per raid boss kill.
+    pub clan_contribution_reward_for_raid: i32,
+    /// `ClanContributionRewardForEnemy` — contribution for a clan-war death.
+    pub clan_contribution_reward_for_enemy: i32,
+    /// `ClanContributionRequired` — the weekly cap, and the total a reward
+    /// claim needs.
+    pub clan_contribution_required: i32,
+    /// `ClanContributionFameReward` — fame per reward claim.
+    pub clan_contribution_fame_reward: i32,
     /// `CreateRoyalGuardCost` / `CreateKnightUnitCost` /
     /// `ReinforceKnightUnitCost` — sub-pledge reputation prices.
     pub create_royal_guard_cost: i32,
@@ -128,6 +137,10 @@ impl Default for FeatureConfig {
             castle_defended_points: 750,
             loose_castle_points: 3000,
             reputation_score_per_kill: 1,
+            clan_contribution_reward_for_raid: 1,
+            clan_contribution_reward_for_enemy: 1,
+            clan_contribution_required: 100,
+            clan_contribution_fame_reward: 300,
             create_royal_guard_cost: 5000,
             create_knight_unit_cost: 10_000,
             reinforce_knight_unit_cost: 5000,
@@ -233,6 +246,20 @@ impl FeatureConfig {
             loose_castle_points: p.get_int("LooseCastlePoints", d.loose_castle_points),
             reputation_score_per_kill: p
                 .get_int("ReputationScorePerKill", d.reputation_score_per_kill),
+            clan_contribution_reward_for_raid: p.get_int(
+                "ClanContributionRewardForRaid",
+                d.clan_contribution_reward_for_raid,
+            ),
+            clan_contribution_reward_for_enemy: p.get_int(
+                "ClanContributionRewardForEnemy",
+                d.clan_contribution_reward_for_enemy,
+            ),
+            clan_contribution_required: p
+                .get_int("ClanContributionRequired", d.clan_contribution_required),
+            clan_contribution_fame_reward: p.get_int(
+                "ClanContributionFameReward",
+                d.clan_contribution_fame_reward,
+            ),
             create_royal_guard_cost: p.get_int("CreateRoyalGuardCost", d.create_royal_guard_cost),
             create_knight_unit_cost: p.get_int("CreateKnightUnitCost", d.create_knight_unit_cost),
             reinforce_knight_unit_cost: p

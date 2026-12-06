@@ -40,6 +40,7 @@ use super::helpers::client_for_player;
 pub(crate) mod academy;
 pub(crate) mod alliance;
 pub mod clan_skills;
+pub(crate) mod contribution;
 mod crests;
 pub(crate) mod hall_auction;
 pub(crate) mod hall_function;
@@ -264,6 +265,7 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
             pledge_type: 0,
             apprentice: 0,
             sponsor: 0,
+            contribution: Default::default(),
         }
     };
     let clan = Clan {
@@ -603,6 +605,7 @@ pub(crate) fn on_leave_world(world: &mut World, object_id: i32, clan_id: i32) {
     if clan_id == 0 {
         return;
     }
+    contribution::on_leave_world(world, object_id, clan_id);
     notify_members(world, clan_id, object_id, false);
     let is_leader = world
         .clans

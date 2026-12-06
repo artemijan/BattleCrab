@@ -357,6 +357,31 @@ pub(super) async fn reset_recommends(db: &DatabaseConnection) {
     );
 }
 
+pub(super) async fn delete_char_var_for_all(db: &DatabaseConnection, var: String) {
+    warn_err(
+        entity::character_variables::Entity::delete_many()
+            .filter(entity::character_variables::Column::Var.eq(var))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn reset_clan_contribution(db: &DatabaseConnection) {
+    warn_err(
+        entity::character_variables::Entity::update_many()
+            .col_expr(
+                entity::character_variables::Column::Var,
+                crate::game_loop::clans::contribution::CLAN_CONTRIBUTION_PREVIOUS.into(),
+            )
+            .filter(
+                entity::character_variables::Column::Var
+                    .eq(crate::game_loop::clans::contribution::CLAN_CONTRIBUTION),
+            )
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn reset_world_chat_points(db: &DatabaseConnection) {
     // Java `resetWorldChatPoints`:
     // `UPDATE character_variables SET val = 0 WHERE var = ?`,

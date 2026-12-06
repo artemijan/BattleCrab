@@ -231,6 +231,7 @@ pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
 pub fn action_for_ex_opcode(sub: u16) -> Option<FloodAction> {
     Some(match sub {
         exop::REQUEST_BID_ITEM_AUCTION
+        | exop::EX_PLEDGE_CONTRIBUTION_REWARD
         | exop::REQUEST_CANCEL_POST_ATTACHMENT
         | exop::REQUEST_POST_ATTACHMENT
         | exop::REQUEST_REFUND_ITEM

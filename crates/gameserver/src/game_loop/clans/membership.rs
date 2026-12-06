@@ -308,6 +308,7 @@ pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, 
             pledge_type,
             apprentice: 0,
             sponsor: 0,
+            contribution: Default::default(),
         }
     };
     let Some(clan) = world.clans.get_mut(&clan_id) else {
@@ -497,6 +498,9 @@ pub(crate) fn remove_clan_member(
         });
     }
 
+    // `removeClanMember`'s contribution lines and `removeMemberInDatabase`'s
+    // two unfiltered deletes.
+    super::contribution::on_member_removed(world, member_oid);
     let online = world.objects.get_component::<Player>(&member_oid).is_some();
     if online {
         // Java: title cleared unless noble, clan skills + Clan Advent stripped,

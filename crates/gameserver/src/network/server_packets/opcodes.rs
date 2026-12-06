@@ -333,6 +333,10 @@ pub const EX_PUT_SHAPE_SHIFTING_TARGET_ITEM_RESULT: i16 = 0x12A;
 pub const EX_PUT_SHAPE_SHIFTING_EXTRACTION_ITEM_RESULT: i16 = 0x12B;
 pub const EX_SHAPE_SHIFTING_RESULT: i16 = 0x12C;
 pub const EX_ENSOUL_EXTRACTION_SHOW: i16 = 0x1B4;
+/// `ExPledgeContributionRank` — every member's contribution.
+pub const EX_PLEDGE_CONTRIBUTION_RANK: i16 = 0x1D9;
+/// `ExPledgeContributionInfo` — the player's own contribution.
+pub const EX_PLEDGE_CONTRIBUTION_INFO: i16 = 0x1DA;
 /// `ExPledgeShowInfoUpdate` — the clan level panel (`ClanLevelData`).
 pub const EX_PLEDGE_SHOW_INFO_UPDATE: i16 = 0x1DF;
 /// `ExPledgeMasteryInfo` — the clan mastery tree.

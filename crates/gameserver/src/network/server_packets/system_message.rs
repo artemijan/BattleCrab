@@ -205,6 +205,7 @@ pub mod sm_ids {
     pub const THE_CLAN_SKILL_S1_HAS_BEEN_ADDED: i16 = 1788;
     pub const CLAN_HAS_DISPERSED: i16 = 193;
     pub const YOUR_CLAN_S_LEVEL_HAS_INCREASED: i16 = 274;
+    pub const YOUR_CONTRIBUTION_SCORE_HAS_INCREASED_BY_S1: i16 = 1267;
     pub const NOW_THAT_YOUR_CLAN_LEVEL_IS_ABOVE_LEVEL_5_IT_CAN_ACCUMULATE_CLAN_REPUTATION: i16 =
         1771;
     // Quests (G11): "earned" for quest gives, vs the loot "obtained" trio.

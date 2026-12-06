@@ -4,8 +4,10 @@
 //! recommends and world-chat points for online **and** offline characters,
 //! fires `OnDailyReset` (the birthday mail), then reschedules itself 24 h out.
 //!
+//! On Wednesday it also resets the clan contribution.
+//!
 //! Not ported yet, because their systems are not: Salvation's daily skill and
-//! item resets, the clan contribution, daily mission, prime shop, training
+//! item resets, the daily mission, prime shop, training
 //! camp and attendance resets, and the Ceremony of Chaos reset on the 1st.
 //!
 //! The port computes 06:30 in **UTC** (not server-local like Java's `Calendar`),
@@ -58,6 +60,9 @@ pub(crate) fn run_reset(world: &mut World, weekly: bool) {
         clan_leader_apply(world);
     }
     crate::game_loop::character::vitality::reset_vitality(world, weekly);
+    if weekly {
+        crate::game_loop::clans::contribution::weekly_reset(world);
+    }
     crate::game_loop::character::reco::reset_recommends(world);
     reset_world_chat_points(world);
     // `OnDailyReset`, fired after the resets: `CharacterBirthday` is its one

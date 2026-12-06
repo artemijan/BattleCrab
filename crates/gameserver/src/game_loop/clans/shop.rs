@@ -104,9 +104,7 @@ fn buy(world: &mut World, client_id: u32, oid: i32, item_id: i32, count: i32) ->
         );
     }
     if product.fame > 0 {
-        if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
-            p.fame -= fame_cost;
-        }
+        crate::game_loop::siege::set_fame_clamped(world, oid, |f| f - fame_cost);
         broadcast_user_info(world, oid);
     }
     // `addItem(BUY, …, true)`: "You have obtained", then the inventory update.

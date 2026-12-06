@@ -483,5 +483,7 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
             sm_ids::YOU_HAVE_EARNED_S1_RAID_POINTS,
             &[SmParam::Int(each)],
         );
+        let amount = world.cfg.feature.clan_contribution_reward_for_raid;
+        crate::game_loop::clans::contribution::increase(world, m, amount);
     }
 }

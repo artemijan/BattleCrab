@@ -133,6 +133,12 @@ pub const REQUEST_SHAPE_SHIFTING_ITEM: u16 = 0xC7;
 pub const REQUEST_ITEM_ENSOUL: u16 = 0x108;
 /// `RequestTryEnSoulExtraction` — take one soul crystal option back out.
 pub const REQUEST_TRY_EN_SOUL_EXTRACTION: u16 = 0x128;
+/// `RequestExPledgeContributionRank` — every member's contribution.
+pub const EX_PLEDGE_CONTRIBUTION_RANK: u16 = 0x13E;
+/// `RequestExPledgeContributionInfo` — the player's own contribution.
+pub const EX_PLEDGE_CONTRIBUTION_INFO: u16 = 0x13F;
+/// `RequestExPledgeContributionReward` — claim the contribution fame.
+pub const EX_PLEDGE_CONTRIBUTION_REWARD: u16 = 0x140;
 /// `RequestExPledgeLevelUp` — the clan window's level-up button.
 pub const EX_PLEDGE_LEVEL_UP: u16 = 0x141;
 /// `RequestExPledgeMasteryInfo` — open the mastery tree.

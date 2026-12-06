@@ -1,5 +1,6 @@
 mod ally;
 mod clan_warehouse;
+mod contribution;
 mod crests;
 mod mastery;
 mod membership;

@@ -736,14 +736,25 @@ Four tests used a retired quest as a probe and were re-pointed:
   - `ClanLevelData` exp-based levelling. *(Done 2026-12-06.)*
   - Mastery and development points. *(Done 2026-12-06.)*
   - Clan shop. *(Done 2026-12-06.)*
-  - Contribution.
+  - Contribution. *(Done 2026-12-06.)*
   - The pledge V2 packets that go with these: 14 client and about 11 server.
+
+**Clan contribution — done 2026-12-06.**
+- **Scores:** each member has a weekly `CLAN_CONTRIBUTION`, capped at `ClanContributionRequired`, and a running total. Both are player variables.
+  - A raid boss's raid-point split adds `ClanContributionRewardForRaid`. A clan-war death adds `…ForEnemy` to the **victim**, as Java does.
+  - SM 1267 (verified) reports each gain.
+- **Packets:** ex 0x13E–0x140 answer `ExPledgeContributionRank` (0x1D9) and `ExPledgeContributionInfo` (0x1DA).
+  - The reward sits on the Transaction flood slot and pays `ClanContributionFameReward` up to five times, never reset.
+- **Wednesday reset:** online members move both scores to the previous-cycle keys. Offline rows have `CLAN_CONTRIBUTION` renamed to `…_PREVIOUS`, with `…_TOTAL_PREVIOUS` untouched.
+- **Java quirk kept, and a big one:** removing any clan member deletes `CLAN_CONTRIBUTION` and `…_TOTAL` for **every** character in the DB (`removeMemberInDatabase`'s two unfiltered deletes). Online players write theirs back on the next save.
+- **Deviation:** Java reads an offline member's four values from the DB on the first rank request and caches them for good, apart from the copy at logout. The port loads them with the clan and applies every DB change Java makes (logout, the reset, the wipe). A rank opened after such a change shows the new values where Java shows its first read.
+- **Fame is clamped** to `MaxPersonalFamePoints` (0 on this dist), here and in the clan shop. On the shipped config the reward pays nothing and fame products can't be afforded, as in Java.
 
 **Clan shop — done 2026-12-06.**
 - **Data:** `ClanShopData` loads `config/ClanShop.xml`'s 13 products in file order. A product whose item has no template is dropped, as in Java.
 - **List:** `RequestExPledgeItemList` (ex 0x149) answers `ExPledgeItemList` (0x1E8). A product is locked (state 0) below its clan level and available (2) otherwise.
 - **Buy:** `RequestExPledgeItemBuy` (ex 0x14F) answers `ExPledgeItemBuy` (0x1EF): 1 for a bad count or product or a clanless buyer, 2 when locked, 3 for weight, slots, adena or fame.
-  - Adena goes through `reduceAdena`'s update and SM, and fame is taken with a UserInfo broadcast.
+  - Adena goes through `reduceAdena`'s update and SM, and fame is taken (clamped, as `setFame`) with a UserInfo broadcast.
   - The item comes with "You have obtained".
 - **Java quirk kept:** the weight and slot checks multiply by the product's count-0 `TradeItem`. Weight only refuses a buyer who is already overweight; a stackable product needs one free slot and a non-stackable product none.
 

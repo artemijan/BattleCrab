@@ -610,6 +610,10 @@ pub(crate) async fn run(
                 var,
                 value,
             } => characters::store_account_var(&db, account_name, var, value).await,
+            DbCommand::DeleteCharVarForAll { var } => {
+                characters::delete_char_var_for_all(&db, var).await
+            }
+            DbCommand::ResetClanContribution => characters::reset_clan_contribution(&db).await,
             DbCommand::StoreCharVar {
                 char_id,
                 var,

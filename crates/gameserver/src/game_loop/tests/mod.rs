@@ -2781,6 +2781,7 @@ fn clan_member(char_id: i32, name: &str) -> model::clan::ClanMember {
         pledge_type: 0,
         apprentice: 0,
         sponsor: 0,
+        contribution: Default::default(),
     }
 }
 
