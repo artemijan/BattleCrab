@@ -198,6 +198,18 @@ pub(crate) fn use_magic_on(
         helpers::send_action_failed(world, client_id);
         return;
     }
+    // `Player.useMagic`'s "Alter skills" step, right after the passive check:
+    // any cast withdraws a live chain-skill offer, a seated one included. A
+    // toggle switched off never gets here in Java (`RequestMagicSkillUse`
+    // turns it off first).
+    let toggling_off = skill.operate_type == OperateType::Toggle
+        && world
+            .objects
+            .get_component::<crate::model::components::skills::Buffs>(&object_id)
+            .is_some_and(|b| b.0.iter().any(|x| x.skill_id == skill.id));
+    if !toggling_off {
+        crate::game_loop::skills::alter::clear_on_use(world, object_id);
+    }
     // `Player.useMagic`: "Check if the caster is sitting" — a seated player may
     // cast nothing at all, passive-or-not, toggle-or-not, and is told so.
     // This gate is *not* the 2.5 s `SitBlock` animation block checked above:

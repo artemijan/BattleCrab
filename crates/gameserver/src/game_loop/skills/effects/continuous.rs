@@ -158,6 +158,8 @@ pub(crate) fn apply_continuous_effects(
             | SkillEffect::Grow
             // `Distrust`'s forced target is undone only by `handle_buff_expire`.
             | SkillEffect::Distrust
+            // `AirBind`'s bound mark is undone only by `handle_buff_expire`.
+            | SkillEffect::AirBind
             // Its grant is written *after* the buff lands (by `night_stats`),
             // so at guard time it looks modifier-less. Tenth slice caught here.
             | SkillEffect::NightStatModify { .. }
@@ -476,6 +478,7 @@ pub(crate) fn apply_continuous_effects(
             // .getCollision*Grown())`, NPCs only.
             SkillEffect::Grow => set_collision_grown(world, target_oid, true),
             SkillEffect::Distrust => super::control::distrust_start(world, caster_oid, target_oid),
+            SkillEffect::AirBind => super::control::air_bind_start(world, target_oid),
             // `KnockBack.continuousInstant` — the knock-down push. The
             // `startParalyze()` beside it is the `BLOCK_ACTIONS` interrupt the
             // landed buff triggers below.

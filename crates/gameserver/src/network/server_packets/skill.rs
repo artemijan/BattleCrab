@@ -189,3 +189,15 @@ pub fn ex_spawn_emitter(npc_oid: i32, player_oid: i32) -> Vec<u8> {
     w.write_i32(0);
     w.into_bytes()
 }
+
+/// Port of `serverpackets/ExAlterSkillRequest`: next skill, current skill,
+/// alter time in seconds.
+pub fn ex_alter_skill_request(current_skill: i32, next_skill: i32, alter_time: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_ALTER_SKILL_REQUEST);
+    w.write_i32(next_skill);
+    w.write_i32(current_skill);
+    w.write_i32(alter_time);
+    w.into_bytes()
+}

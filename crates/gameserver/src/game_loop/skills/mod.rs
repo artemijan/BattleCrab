@@ -3,6 +3,7 @@
 
 pub(crate) mod abnormal;
 pub(crate) mod affect;
+pub(crate) mod alter;
 pub(crate) mod cast;
 pub(crate) mod conditions;
 pub(in crate::game_loop) mod cubic;

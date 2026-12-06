@@ -642,6 +642,11 @@ pub enum ScheduledTask {
     /// `ai/others/Mammons`: the hourly `RESPAWN_MAMMONS` beat — the three
     /// Mammons move to another town together. Reschedules itself.
     MammonRespawn,
+    /// `ExAlterSkillRequest`'s scheduled withdrawal: the chain-skill offer
+    /// leaves the bar and `Player._alterSkillActive` drops.
+    AlterSkillReset {
+        player: i32,
+    },
     /// `ai/others/CastleTeleporter`: the mass gatekeeper's armed
     /// `MASS_TELEPORT` — pull everyone in the castle's owner-restart territory
     /// back inside and re-arm the gatekeeper. One-shot per arming.

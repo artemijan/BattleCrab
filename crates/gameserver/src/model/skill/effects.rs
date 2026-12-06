@@ -497,6 +497,11 @@ pub enum SkillEffect {
     /// Its `onStart` picks the monster and its `onExit` sends the AI back to
     /// ACTIVE; `DistrustAI.thinkAttack` swings at nothing else meanwhile.
     Distrust,
+    /// `handlers/skill/effects/AirBind.java` — no stat of its own (the
+    /// `BlockActions` beside it does the holding). Landing on a creature not
+    /// already bound offers nearby Awakened players their Heavy Hit chain
+    /// skill for 5 seconds.
+    AirBind,
     /// `handlers/effecthandlers/Confuse.java` — the victim turns on a random
     /// bystander (Madness 1105, Seal of Mirage 1213). Chance-gated by
     /// `calcProbability`. Madness carries only this effect, so it was dropped

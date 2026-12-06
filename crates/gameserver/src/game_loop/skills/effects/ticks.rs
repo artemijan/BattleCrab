@@ -479,6 +479,18 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     {
         super::control::distrust_exit(world, player_object_id);
     }
+    // `AirBind.onExit`: the bound mark goes. Its `notifyAction(THINK)` for an
+    // NPC is the AI's next tick.
+    if world
+        .data
+        .skill_data
+        .get(skill_id, expiring_level)
+        .is_some_and(|s| s.effects.iter().any(|e| matches!(e, SkillEffect::AirBind)))
+    {
+        world
+            .objects
+            .remove_component::<crate::model::components::combat::AirBound>(&player_object_id);
+    }
 
     // `ResurrectionSpecial.onExit` — the auto-resurrect. The buff does nothing
     // while it is up; what fires it is being *stripped*, which is what death

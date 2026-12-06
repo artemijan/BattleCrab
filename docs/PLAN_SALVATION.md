@@ -438,6 +438,12 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 
 **`OpNotAffectedBySkill` — done 2026-12-06, from Essence (19223f99b).** The caster carries no buff from the skill, or only a lower level when `skillLevel` is set. It gates Shield Charge and the other shield skills on Two-Hand Stance (10244).
 
+**`AirBind` and the alter-skill chain prompt — done 2026-12-06, from Salvation's Java (Essence has neither).**
+- **Prompt:** `ExAlterSkillRequest` (FE 0x10F), `Player._alterSkillActive` and the `EnableAlterSkills` key are in `skills/alter.rs`. A positive alter time arms the flag and schedules the `(-1, -1, -1)` withdrawal; any cast past the passive check withdraws it early (`Player.useMagic`).
+- **Offer:** both handlers share it. Each non-Ertheia `SIXTH_CLASS_GROUP` player within 1200 who targets the victim and has no offer up gets their class group's chain skill: knock-back 10250…12000 for 3 s, Heavy Hit 10249…11999 for 5 s. Found F25.
+- **`KnockBack`:** the push now makes the offer, which was the last gap in its port above.
+- **`AirBind`:** has no stat of its own (the `BlockActions` beside it holds). The first bind marks the creature (`ACTIVE_AIRBINDS` → `AirBound`) and offers; a bind landing meanwhile offers nothing. `onExit` drops the mark, and its NPC `THINK` is the AI's next tick.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.
@@ -774,6 +780,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F10 The reward claim counter never resets, though the refusal says "for this cycle". Reset it weekly.
 - [x] F11 The contribution rank writes no scores for a cycle other than 0 or 1, which corrupts the packet. Treat any cycle but 1 as the previous one.
 - [x] F12 Any clan member can rewrite the clan notice through `RequestExPledgeAnnounceSet`. Gate it on the leader, as the community board's notice edit is.
+- [x] F25 `KnockBack` and `AirBind` gate the chain-skill offer on `getSkillRemainingReuseTime(chainSkill) == -1`, passing the bare skill id where the reuse map is keyed by hash (`id × 2³² + level`). The lookup never matches, so a chain skill on cooldown is offered anyway. The port checks the chain skill's reuse at the player's own learned level.
 - [x] F24 An instant `KnockBack` adds its victim to `ACTIVE_KNOCKBACKS`, and only `onExit` removes it, which an instant effect never reaches. Once pushed, a creature can never be knocked back again until a restart. The port releases the hold after `max(300, delay + animationSpeed + 200)` ms, as the Essence handler does.
 - [x] F23 `BeastFarm.onSkillSee` writes the caster into `_feedInfo` before it checks that a grown animal is fed by the player who raised it, so the check always passes and anyone can finish raising someone else's animal. In the port, a raised animal keeps its feeder.
 - [x] F22 A Freya tamed beast keeps following an owner who logged out, and its food check keeps eating from the offline owner's bag. In the port, the beast leaves with its owner.

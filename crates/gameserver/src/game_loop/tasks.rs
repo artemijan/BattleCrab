@@ -178,6 +178,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 crate::game_loop::net::auth_guard::on_deadline(world, client_id);
             }
             ScheduledTask::MammonRespawn => area::respawn_mammons(world),
+            ScheduledTask::AlterSkillReset { player } => {
+                crate::game_loop::skills::alter::reset(world, player);
+            }
             ScheduledTask::SinEaterTalk { pet_oid } => {
                 crate::scripts::sin_eater::handle_talk_beat(world, pet_oid);
             }

@@ -55,6 +55,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 mod abnormal_tests;
 mod admin_tests;
 mod affect_tests;
+mod alter_skill_tests;
 mod antharas_tests;
 mod area_scripts_tests;
 mod armor_set_tests;

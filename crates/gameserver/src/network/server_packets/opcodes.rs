@@ -304,6 +304,9 @@ pub const EX_FLY_MOVE_BROADCAST: i16 = 0x108;
 /// `ExShowUsm` — plays a client USM video.
 pub const EX_SHOW_USM: i16 = 0x109;
 pub const EX_TUTORIAL_SHOW_ID: i16 = 0x1E5;
+/// `ExAlterSkillRequest` — offers a chain skill on the shortcut bar for
+/// `alter_time` seconds; `(-1, -1, -1)` withdraws it.
+pub const EX_ALTER_SKILL_REQUEST: i16 = 0x10F;
 /// `ExChangeToAwakenedClass` — the awakening confirmation dialog for one
 /// class id; the client answers with `RequestChangeToAwakenedClass`.
 pub const EX_CHANGE_TO_AWAKENED_CLASS: i16 = 0xFF;

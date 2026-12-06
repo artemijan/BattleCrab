@@ -480,6 +480,10 @@ pub struct CharacterConfig {
     /// `ticks="N"` effect fires every `N × ratio` ms and each tick is worth
     /// `power × N × ratio / 1000` (`AbstractEffect.getTicksMultiplier`).
     pub effect_tick_ratio_ms: i64,
+    /// `EnableAlterSkills` — **True**: the chain-skill prompts
+    /// (`ExAlterSkillRequest`) a `KnockBack` or `AirBind` offers nearby
+    /// Awakened players. Off, the packet writes nothing.
+    pub enable_alter_skills: bool,
     /// `MaxTriggeredBuffAmount` — `EffectList.isLimitExceeded`'s cap on
     /// concurrently active **trigger** buffs. Parsed and not wired: the port's
     /// buff list does not classify a buff as `SkillBuffType.TRIGGER`, so there
@@ -800,6 +804,7 @@ impl Default for CharacterConfig {
             fake_death_untarget: false,
             player_fake_death_up_protection: 0,
             effect_tick_ratio_ms: 666,
+            enable_alter_skills: true,
             triggered_buffs_max_amount: 12,
             armor_set_equip_active_skill_reuse_ms: 60_000,
             item_equip_active_skill_reuse_ms: 300_000,
@@ -1176,6 +1181,7 @@ impl CharacterConfig {
                 d.player_fake_death_up_protection,
             ),
             effect_tick_ratio_ms: p.get_long("EffectTickRatio", d.effect_tick_ratio_ms),
+            enable_alter_skills: p.get_bool("EnableAlterSkills", d.enable_alter_skills),
             triggered_buffs_max_amount: p
                 .get_int("MaxTriggeredBuffAmount", d.triggered_buffs_max_amount),
             armor_set_equip_active_skill_reuse_ms: p.get_int(

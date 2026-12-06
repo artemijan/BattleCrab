@@ -598,7 +598,7 @@ pub(crate) fn apply_skill_effects(
             }
             // `Distrust` works in `onStart`/`onExit`, on the buff apply and
             // expire paths.
-            SkillEffect::Distrust => {}
+            SkillEffect::Distrust | SkillEffect::AirBind => {}
             // `KnockBack.instant` — the plain push, behind `calcSuccess`'s
             // `Formulas.calcProbability(100, …)`. The knock-down form is not
             // instant: it fires from `apply_continuous_effects` when the

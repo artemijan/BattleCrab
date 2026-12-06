@@ -109,6 +109,23 @@ pub(crate) fn distrust_start(world: &mut World, caster_oid: i32, target_oid: i32
     );
 }
 
+/// `AirBind.continuousInstant`: the first bind on a creature marks it and
+/// offers the Heavy Hit chain skill for 5 seconds; a bind landing while it is
+/// marked offers nothing.
+pub(crate) fn air_bind_start(world: &mut World, effected: i32) {
+    use crate::model::components::combat::AirBound;
+    if world.objects.has_component::<AirBound>(&effected) {
+        return;
+    }
+    world.objects.add_components(&effected, AirBound);
+    crate::game_loop::skills::alter::offer_chain_skill(
+        world,
+        effected,
+        crate::game_loop::skills::alter::air_bind_chain_skill,
+        5,
+    );
+}
+
 /// `Distrust.onExit`: a living monster gets a fresh `AttackableAI` (no forced
 /// target), drops its target, walks, and goes ACTIVE.
 pub(crate) fn distrust_exit(world: &mut World, npc_oid: i32) {
@@ -682,6 +699,12 @@ pub(crate) fn knock_back(
         position::set_position_heading(world, effected_oid, (at.x, at.y, at.z), heading);
     }
     fly_creature_to(world, effected_oid, dest, fly_type, timing);
+    crate::game_loop::skills::alter::offer_chain_skill(
+        world,
+        effected_oid,
+        crate::game_loop::skills::alter::knock_back_chain_skill,
+        3,
+    );
     if !knock_down {
         let unlock_ms = (timing.delay + timing.animation_speed + 200).max(300);
         world.objects.add_components(

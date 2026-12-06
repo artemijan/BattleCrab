@@ -179,3 +179,8 @@ pub struct SkillsDisabled;
 /// scheduled clear, exactly like `Casting`/`Movement`.
 #[derive(Component, Debug, Clone, Copy)]
 pub struct SitBlock;
+
+/// `AirBind.ACTIVE_AIRBINDS`: the creature is held by an air bind, so a
+/// second bind landing meanwhile offers no chain skill.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct AirBound;
