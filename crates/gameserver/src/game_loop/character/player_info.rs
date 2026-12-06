@@ -154,6 +154,45 @@ pub(crate) fn send_user_info(world: &World, object_id: i32) {
 /// Every stat recompute on this port ends here, so this also carries the tail
 /// of `PlayerStat.onRecalculateStats`: an owner under an `ABILITY_CHANGE`
 /// buff recomputes its servitors, whose share follows its stats.
+/// `HairAccessorySet.instant`: between live players, flip the effected's
+/// `HAIR_ACCESSORY_ENABLED` (absent = shown), broadcast the new look and say
+/// which way it went.
+pub(crate) fn toggle_hair_accessory(world: &mut World, effector: i32, effected: i32) {
+    use crate::model::components::player::{HAIR_ACCESSORY_ENABLED, PlayerVariables};
+    if !world.objects.has_component::<Player>(&effector)
+        || !world.objects.has_component::<Player>(&effected)
+        || crate::game_loop::helpers::is_alike_dead(world, effected)
+    {
+        return;
+    }
+    if !world.objects.has_component::<PlayerVariables>(&effected) {
+        world
+            .objects
+            .add_components(&effected, PlayerVariables::default());
+    }
+    let Some(enabled) = world
+        .objects
+        .get_component_mut::<PlayerVariables>(&effected)
+        .map(|vars| {
+            let enabled = !vars.get_bool(HAIR_ACCESSORY_ENABLED, true);
+            vars.set_bool(HAIR_ACCESSORY_ENABLED, enabled);
+            enabled
+        })
+    else {
+        return;
+    };
+    broadcast_user_info(world, effected);
+    crate::game_loop::helpers::send_sm_bare_to_player(
+        world,
+        effected,
+        if enabled {
+            server_packets::sm_ids::HAIR_ACCESSORIES_WILL_BE_DISPLAYED_FROM_NOW_ON
+        } else {
+            server_packets::sm_ids::HAIR_ACCESSORIES_WILL_NO_LONGER_BE_DISPLAYED
+        },
+    );
+}
+
 pub(crate) fn broadcast_user_info(world: &mut World, object_id: i32) {
     let Some(pkt) = user_info_packet(world, object_id) else {
         return;

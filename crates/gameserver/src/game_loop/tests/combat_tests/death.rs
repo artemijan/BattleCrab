@@ -71,6 +71,7 @@ fn melee_kill_rewards_and_decay() {
         1.0,
         1.0,
         1.0,
+        1.0,
     );
     assert!(
         expected > 100.0,

@@ -881,6 +881,17 @@ pub enum SkillEffect {
     /// `handlers/skill/effects/Faceoff.java` — the `FACEOFF` flag, on a
     /// player.
     Faceoff,
+    /// `handlers/skill/effects/CallRandomSkill.java` — trigger-cast one of
+    /// `skills` (`(id, level)`), picked uniformly, at the effected.
+    CallRandomSkill {
+        skills: Vec<(i32, i32)>,
+    },
+    /// `handlers/skill/effects/CheapShot.java` — the `CHEAPSHOT` flag: bow
+    /// and crossbow shots cost no MP.
+    CheapShot,
+    /// `handlers/skill/effects/HairAccessorySet.java` — Change Hair Accessory
+    /// (17192): a live player shows or hides their hair accessories. Instant.
+    HairAccessorySet,
     /// `handlers/skill/effects/BlockSkill.java` — an `OnCreatureSkillUse`
     /// listener on the bearer: a skill of one of `magic_types`, or one of
     /// `skill_ids`, is refused at `checkUseConditions` (`ActionFailed`).

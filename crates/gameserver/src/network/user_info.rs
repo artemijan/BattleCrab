@@ -66,6 +66,17 @@ pub fn ex_user_info_abnormal_visual_effect(
     w.into_bytes()
 }
 
+/// `Player.isHairAccessoryEnabled()`: the `HAIR_ACCESSORY_ENABLED`
+/// variable, shown when absent.
+pub(crate) fn hair_accessory_enabled(v: &crate::model::PlayerView) -> bool {
+    v.variables.is_none_or(|vars| {
+        vars.get_bool(
+            crate::model::components::player::HAIR_ACCESSORY_ENABLED,
+            true,
+        )
+    })
+}
+
 pub fn user_info(
     v: &crate::model::PlayerView,
     data: &GameData,
@@ -172,7 +183,7 @@ pub fn user_info(
     w.write_i32(p.hair_style);
     w.write_i32(p.hair_color);
     w.write_i32(p.face);
-    w.write_u8(1); // hair accessory enabled
+    w.write_u8(hair_accessory_enabled(v) as u8);
 
     // STATUS
     w.write_i16(UserInfoType::Status.block_length() as i16);

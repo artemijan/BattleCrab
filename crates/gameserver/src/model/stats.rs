@@ -237,6 +237,9 @@ pub enum Stat {
     /// `OpSoulMax` read. Base 0; fed only by `SoulEating`'s pump.
     MaxSouls,
     HateAttack,
+    /// Java `AUTO_ATTACK_DAMAGE_BONUS` — `calcAutoAttackDamage`'s last
+    /// multiplier, the attacker's `getMul` (`AutoAttackDamageBonus`).
+    AutoAttackDamageBonus,
     PhysicalSkillPower,
     MagicalSkillPower,
     /// Java `Stat.SKILL_POWER_ADD` — flat power added to a damage skill's

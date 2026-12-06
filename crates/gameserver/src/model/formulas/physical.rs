@@ -210,10 +210,8 @@ pub fn crit_damage_add(critical_damage_add: f64, defence_critical_damage_add: f6
 /// reason this function takes `is_ranged` instead of deferring it.
 ///
 /// `defence` already carries the shield (a perfect block never reaches here;
-/// the caller shortcuts to 1 damage). `AUTO_ATTACK_DAMAGE_BONUS` is Java's
-/// last multiplier and is **not** a parameter: the only skill on this dist
-/// declaring `AutoAttackDamageBonus` is in the 30500 range, so nothing here
-/// can grant it and a 1.0 term would be noise.
+/// the caller shortcuts to 1 damage). `auto_attack_bonus` is Java's last
+/// multiplier, the attacker's `getMul(AUTO_ATTACK_DAMAGE_BONUS)`.
 #[allow(clippy::too_many_arguments)]
 pub fn calc_auto_attack_damage(
     p_atk: f64,
@@ -229,6 +227,7 @@ pub fn calc_auto_attack_damage(
     trait_bonus: f64,
     attribute_bonus: f64,
     pvp_pve_bonus: f64,
+    auto_attack_bonus: f64,
 ) -> f64 {
     let prox_bonus = match position {
         Position::Front => 0.0,
@@ -251,7 +250,7 @@ pub fn calc_auto_attack_damage(
         + (attack * (1.0 - crit_mod) * ss_bonus))
         * weapon_mod;
     let damage = attack / p_def.max(1.0);
-    (damage * trait_bonus * attribute_bonus * pvp_pve_bonus).max(1.0)
+    (damage * trait_bonus * attribute_bonus * pvp_pve_bonus * auto_attack_bonus).max(1.0)
 }
 
 /// `Formulas.calcCrit`'s physical-skill branch (balance multipliers 1.0):
@@ -506,6 +505,7 @@ mod tests {
                 1.0,
                 1.0,
                 1.0,
+                1.0,
             ) - 154.0)
                 .abs()
                 < 1e-9
@@ -524,6 +524,7 @@ mod tests {
                 1.0,
                 1.0,
                 1.0,
+                1.0,
             ) - 308.0)
                 .abs()
                 < 1e-9
@@ -539,6 +540,7 @@ mod tests {
                 false,
                 1.0,
                 false,
+                1.0,
                 1.0,
                 1.0,
                 1.0,
@@ -561,6 +563,7 @@ mod tests {
                 1.0,
                 1.0,
                 1.0,
+                1.0,
             ) - 154.0 * 2.01)
                 .abs()
                 < 1e-9
@@ -577,6 +580,7 @@ mod tests {
                 true,
                 1.07,
                 false,
+                1.0,
                 1.0,
                 1.0,
                 1.0,
@@ -599,6 +603,7 @@ mod tests {
                 1.0,
                 1.0,
                 1.0,
+                1.0,
             ),
             1.0
         );
@@ -614,6 +619,7 @@ mod tests {
                 false,
                 1.0,
                 false,
+                1.0,
                 1.0,
                 1.0,
                 1.0,

@@ -1269,6 +1269,7 @@ fn auto_attack_damage_matches_java_across_the_grid() {
                                                 m,
                                                 m,
                                                 m,
+                                                1.0,
                                             );
                                             let theirs = java::auto_attack_damage(
                                                 p_atk,
@@ -1326,6 +1327,7 @@ fn the_ranged_weapon_mod_doubles_and_its_crit_splits() {
             1.0,
             1.0,
             1.0,
+            1.0,
         )
     };
     assert!(
@@ -1347,6 +1349,7 @@ fn the_ranged_weapon_mod_doubles_and_its_crit_splits() {
             false,
             1.0,
             is_ranged,
+            1.0,
             1.0,
             1.0,
             1.0,

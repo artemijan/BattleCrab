@@ -71,6 +71,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "SummonPet" => vec![skill::effects::SkillEffect::SummonPet],
         "UnsummonServitors" => vec![skill::effects::SkillEffect::UnsummonServitors],
         "Faceoff" => vec![skill::effects::SkillEffect::Faceoff],
+        "CheapShot" => vec![skill::effects::SkillEffect::CheapShot],
+        "HairAccessorySet" => vec![skill::effects::SkillEffect::HairAccessorySet],
         "Disarm" => vec![skill::effects::SkillEffect::Disarm],
         "SummonAgathion" => vec![skill::effects::SkillEffect::SummonAgathion {
             npc_id: cx.int_param("npcId", 0),

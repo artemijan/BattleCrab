@@ -799,6 +799,9 @@ pub struct PlayerView<'a> {
     /// `false` from the entity-store-only [`Self::of`], which is why every
     /// packet builder must go through [`Self::of_world`].
     pub in_water: bool,
+    /// The `character_variables` bag, for `isHairAccessoryEnabled()`; `None`
+    /// when the entity has none yet.
+    pub variables: Option<&'a components::player::PlayerVariables>,
 }
 
 impl<'a> PlayerView<'a> {
@@ -823,6 +826,7 @@ impl<'a> PlayerView<'a> {
             mods: objects.get_component::<StatModifiers>(&object_id)?,
             skills: objects.get_component::<SkillBook>(&object_id)?,
             cursed_weapon_level: 0,
+            variables: objects.get_component::<components::player::PlayerVariables>(&object_id),
         })
     }
 
@@ -868,6 +872,7 @@ impl PlayerData {
             mods: &self.stat_modifiers,
             skills: &self.skills,
             cursed_weapon_level: 0,
+            variables: Some(&self.variables),
         }
     }
 }

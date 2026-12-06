@@ -251,6 +251,11 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
                         target_oid,
                         None,
                     ),
+                    helpers::stat_mul(
+                        world,
+                        attacker_oid,
+                        crate::model::stats::Stat::AutoAttackDamageBonus,
+                    ),
                 )
             };
             // Java `generateHit`'s `halfDamage` — each dual hit is half a swing.

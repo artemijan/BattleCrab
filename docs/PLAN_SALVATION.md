@@ -542,6 +542,12 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **`TransferHate`** no longer checks `effectRange`: Java asks `canStart` only of continuous effects.
 - The equip messages now carry Salvation's names (`S1_S2_HAS_BEEN_UNEQUIPPED`, `EQUIPPED_S1`), and the mount disarm shares the new `send_equip_line`. **Left on Essence:** that commit's `ExceedingPhysical/MagicalAttackSpeed` and `DamageEnabledByClass`.
 
+**`AutoAttackDamageBonus`, `CallRandomSkill`, `CheapShot` and `HairAccessorySet` — done 2026-12-06, from Essence (parts of 1a612120a, 0d44824c0 and ef6176714, by hand).**
+- **`AutoAttackDamageBonus`** (Steel Mind 30520): it already parsed as a percent effect, but no stat took it. It now maps to `Stat::AutoAttackDamageBonus`, which `calc_auto_attack_damage` applies last, as Java does. Door swings get it too.
+- **`CallRandomSkill`** (Coin of Maphr 19306): trigger-casts one of its `id,level` pairs, picked uniformly.
+- **`CheapShot`** (Silent Mind 946): the `CHEAPSHOT` flag; a bow or crossbow shot costs no MP. Essence's pistol and ammunition changes in the same commit were left behind.
+- **`HairAccessorySet`** (Change Hair Accessory 17192): flips the `HAIR_ACCESSORY_ENABLED` variable (shown by default) with Salvation's `HAIR_ACCESSORIES_*` messages. `UserInfo` and `CharInfo` now write the flag instead of a constant 1; the lobby already read it.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.

@@ -61,6 +61,7 @@ fn crit_stats_do_not_touch_a_normal_hit() {
         1.0,
         1.0,
         1.0,
+        1.0,
     );
     let with_stats = formulas::physical::calc_auto_attack_damage(
         100.0,
@@ -72,6 +73,7 @@ fn crit_stats_do_not_touch_a_normal_hit() {
         false,
         1.0,
         false,
+        1.0,
         1.0,
         1.0,
         1.0,
@@ -100,6 +102,7 @@ fn default_crit_damage_reproduces_the_old_hard_coded_double() {
         1.0,
         1.0,
         1.0,
+        1.0,
     );
     let crit = formulas::physical::calc_auto_attack_damage(
         100.0,
@@ -111,6 +114,7 @@ fn default_crit_damage_reproduces_the_old_hard_coded_double() {
         false,
         1.0,
         false,
+        1.0,
         1.0,
         1.0,
         1.0,
@@ -140,6 +144,7 @@ fn crit_multiplier_and_flat_add_follow_javas_bracketing() {
         1.0,
         1.0,
         1.0,
+        1.0,
     );
     let default_crit = formulas::physical::calc_auto_attack_damage(
         100.0,
@@ -151,6 +156,7 @@ fn crit_multiplier_and_flat_add_follow_javas_bracketing() {
         false,
         1.0,
         false,
+        1.0,
         1.0,
         1.0,
         1.0,
@@ -177,6 +183,7 @@ fn crit_multiplier_and_flat_add_follow_javas_bracketing() {
         1.0,
         1.0,
         1.0,
+        1.0,
     );
     assert!(
         (with_add - (250.0 * 77.0 / 50.0)).abs() < 1e-9,
@@ -198,6 +205,7 @@ fn crit_multiplier_and_flat_add_follow_javas_bracketing() {
         true,
         1.0,
         false,
+        1.0,
         1.0,
         1.0,
         1.0,

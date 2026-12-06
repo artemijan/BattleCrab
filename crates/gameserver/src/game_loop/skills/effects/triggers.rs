@@ -1164,3 +1164,13 @@ pub(crate) fn skill_use_blocked(world: &World, caster: i32, skill: &Skill) -> bo
             _ => false,
         })
 }
+
+/// `isAffected(EffectFlag.CHEAPSHOT)`, over the bearer's buffs and started
+/// passives (Silent Mind 946 is a passive, whose flags no buff carries).
+pub(crate) fn is_cheap_shot(world: &World, oid: i32) -> bool {
+    started_skills(world, oid).iter().any(|s| {
+        s.effects
+            .iter()
+            .any(|e| matches!(e, SkillEffect::CheapShot))
+    })
+}

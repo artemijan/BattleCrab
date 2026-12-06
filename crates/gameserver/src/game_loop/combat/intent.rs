@@ -272,6 +272,11 @@ fn do_door_swing(world: &mut World, attacker_oid: i32, door_oid: i32) {
         1.0,
         1.0,
         1.0,
+        helpers::stat_mul(
+            world,
+            attacker_oid,
+            crate::model::stats::Stat::AutoAttackDamageBonus,
+        ),
     ) as i32;
 
     // Face the gate (Java `doAttack` `setHeading`).

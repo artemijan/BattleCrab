@@ -151,6 +151,7 @@ mod manor_tests;
 mod melee_variants_tests;
 mod mercenary_tests;
 mod minion_tests;
+mod misc_effect_tests;
 mod misc_tests;
 mod mob_leash_tests;
 mod moderation_ip_tests;

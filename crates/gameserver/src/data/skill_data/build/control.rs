@@ -136,6 +136,21 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "Compelling" => vec![skill::effects::SkillEffect::Compelling],
         "BlinkSwap" => vec![skill::effects::SkillEffect::BlinkSwap],
         "ConvertItem" => vec![skill::effects::SkillEffect::ConvertItem],
+        // `CallRandomSkill.java` — `id,level;id,level`. A bad number
+        // throws in Java, and an empty list throws at cast time
+        // (`Rnd.get(0)` then `get(0)`): both drop the effect here.
+        "CallRandomSkill" => value_at(params, "skills", level)
+            .unwrap_or("")
+            .split(';')
+            .filter(|s| !s.is_empty())
+            .map(|pair| {
+                let (id, lvl) = pair.split_once(',')?;
+                Some((id.trim().parse().ok()?, lvl.trim().parse().ok()?))
+            })
+            .collect::<Option<Vec<(i32, i32)>>>()
+            .filter(|skills| !skills.is_empty())
+            .map(|skills| vec![skill::effects::SkillEffect::CallRandomSkill { skills }])
+            .unwrap_or_default(),
         "AirBind" => vec![skill::effects::SkillEffect::AirBind],
         "Betray" => vec![skill::effects::SkillEffect::Betray],
         // Fake Death 60. Two halves: the `FAKE_DEATH` flag and an

@@ -101,7 +101,7 @@ pub(crate) use traits::{
 pub(crate) use triggers::{
     absorb_damage, can_cheat_death, cheat_death, fire_avoid_triggers, fire_damage_dealt_triggers,
     fire_damage_received_triggers, fire_kill_triggers, fire_magic_type_triggers,
-    fire_option_attack_triggers, fire_option_cast_triggers, handle_call_skill_cast,
+    fire_option_attack_triggers, fire_option_cast_triggers, handle_call_skill_cast, is_cheap_shot,
     skill_use_blocked,
 };
 #[cfg(test)]
@@ -780,7 +780,18 @@ pub(crate) fn apply_skill_effects(
             | SkillEffect::Compelling => {}
             SkillEffect::ConvertItem => crate::game_loop::items::convert_weapon(world, target_oid),
             SkillEffect::BlinkSwap => summoning::blink_swap(world, caster_oid, target_oid),
-            SkillEffect::Faceoff => {}
+            SkillEffect::Faceoff | SkillEffect::CheapShot => {}
+            SkillEffect::CallRandomSkill { skills } => {
+                let (id, level) = skills[world.roll(skills.len() as i32) as usize];
+                if let Some(called) = world.data.skill_data.get(id, level).cloned() {
+                    crate::game_loop::skills::cast::trigger_cast(world, caster_oid, target_oid, called);
+                }
+            }
+            SkillEffect::HairAccessorySet => {
+                crate::game_loop::character::player_info::toggle_hair_accessory(
+                    world, caster_oid, target_oid,
+                );
+            }
             SkillEffect::AbnormalTimeChange { slots, time, debuff } => {
                 dispel::abnormal_time_change(world, target_oid, slots, *time, *debuff);
             }

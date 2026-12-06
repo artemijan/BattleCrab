@@ -18,6 +18,19 @@ use std::collections::HashMap;
 pub struct PlayerVariables(pub HashMap<String, String>);
 
 impl PlayerVariables {
+    /// Java `AbstractVariables.getBoolean(key, default)` — `"true"` in any
+    /// case is true, anything else present is false.
+    pub fn get_bool(&self, key: &str, default: bool) -> bool {
+        self.0
+            .get(key)
+            .map_or(default, |v| v.eq_ignore_ascii_case("true"))
+    }
+
+    /// Java `AbstractVariables.set(key, boolean)`.
+    pub fn set_bool(&mut self, key: &str, value: bool) {
+        self.0.insert(key.to_string(), value.to_string());
+    }
+
     /// Java `AbstractVariables.getInt(key, default)` — a non-numeric or absent
     /// value yields the default.
     pub fn get_int(&self, key: &str, default: i32) -> i32 {
