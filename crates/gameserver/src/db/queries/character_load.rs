@@ -643,6 +643,25 @@ pub(super) async fn load_items(db: &DatabaseConnection, owner_id: i32) -> Vec<It
             _ => {}
         }
     }
+    // Appearance (Java `ItemVariables`: `visualId`,
+    // `visualAppearanceStoneId`, `visualAppearanceLifetime`). Other variables
+    // are not read.
+    let mut appearances: std::collections::HashMap<i32, crate::model::inventory::ItemAppearance> =
+        std::collections::HashMap::new();
+    for v in entity::item_variables::Entity::find()
+        .filter(entity::item_variables::Column::Id.is_in(rows.iter().map(|r| r.object_id)))
+        .all(db)
+        .await
+        .unwrap_or_default()
+    {
+        let a = appearances.entry(v.id).or_default();
+        match v.var.as_str() {
+            crate::db::ITEM_VAR_VISUAL_ID => a.visual_id = v.val.parse().unwrap_or(0),
+            crate::db::ITEM_VAR_APPEARANCE_STONE_ID => a.stone_id = v.val.parse().unwrap_or(0),
+            crate::db::ITEM_VAR_APPEARANCE_LIFE_TIME => a.life_time = v.val.parse().unwrap_or(0),
+            _ => {}
+        }
+    }
     rows.into_iter()
         .map(|r| {
             let (augment_mineral, augment_option1, augment_option2) =
@@ -665,6 +684,7 @@ pub(super) async fn load_items(db: &DatabaseConnection, owner_id: i32) -> Vec<It
                 augment_option2,
                 ensoul_options,
                 ensoul_special_option,
+                appearance: appearances.get(&r.object_id).copied().unwrap_or_default(),
             }
         })
         .collect()

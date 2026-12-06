@@ -1426,6 +1426,96 @@ async fn current_cp_persists() {
     test_db.remove().await;
 }
 
+/// **An item's appearance survives the relog.** Java keeps it in three
+/// `item_variables` rows (`visualId`, `visualAppearanceStoneId`,
+/// `visualAppearanceLifetime`); clearing it deletes them.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn item_appearance_persists() {
+    use gameserver::model::inventory::ItemAppearance;
+    let test_db = commons::db::testing::TestDb::new("appearance").await;
+    let url = test_db.url.clone();
+
+    migrate(&url).await;
+
+    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
+    let (event_tx, event_rx) = std::sync::mpsc::channel();
+    let handle = db::spawn(
+        url.clone(),
+        1,
+        7,
+        db::IdManagerBoot::dist(false),
+        db::GroundItemBootConfig {
+            save_dropped_item: false,
+            clear_dropped_item_table: false,
+            empty_dropped_item_table_after_load: false,
+        },
+        cmd_rx,
+        db::EventTx(event_tx),
+    );
+
+    let mut data = new_char("Looks");
+    data.items = vec![db::NewItem {
+        item_id: 80,
+        count: 1,
+        paperdoll_index: None,
+    }];
+    cmd_tx
+        .send(DbCommand::CreateCharacter { client_id: 1, data })
+        .unwrap();
+    // The list is cached before `CharCreateOk` goes out (b8458176f).
+    let loaded = match recv(&event_rx) {
+        DbEvent::CharactersLoaded { chars, .. } => chars[0].clone(),
+        _ => panic!("expected CharactersLoaded"),
+    };
+    assert!(matches!(
+        recv(&event_rx),
+        DbEvent::CharacterCreated {
+            result: CreateResult::Ok,
+            ..
+        }
+    ));
+    assert_eq!(loaded.items[0].appearance, ItemAppearance::default());
+
+    let look = ItemAppearance {
+        visual_id: 2500,
+        stone_id: 23494,
+        life_time: 1_900_000_000_000,
+    };
+    let reload = |save: db::PlayerSaveData| {
+        cmd_tx
+            .send(DbCommand::StorePlayer {
+                save: Box::new(save),
+            })
+            .unwrap();
+        cmd_tx
+            .send(DbCommand::LoadCharacters {
+                client_id: 1,
+                account: "acc".into(),
+            })
+            .unwrap();
+        match recv(&event_rx) {
+            DbEvent::CharactersLoaded { chars, .. } => chars[0].clone(),
+            _ => panic!("expected CharactersLoaded"),
+        }
+    };
+    let mut save = save_from(&loaded);
+    save.items[0].appearance = look;
+    let restyled = reload(save);
+    assert_eq!(restyled.items[0].appearance, look);
+
+    let mut save = save_from(&restyled);
+    save.items[0].appearance = ItemAppearance::default();
+    let plain = reload(save);
+    assert_eq!(plain.items[0].appearance, ItemAppearance::default());
+
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+    test_db.remove().await;
+}
+
 /// **`characters.expBeforeDeath` survives the relog.** Java writes it in
 /// `UPDATE_CHARACTER` and reads it in `restore`, which is what lets a player
 /// die, log out, come back and *then* be resurrected with a share of the exp

@@ -68,6 +68,7 @@ pub(crate) async fn load_mail(
             augment_option2: 0,
             ensoul_options: [0; 2],
             ensoul_special_option: 0,
+            appearance: Default::default(),
         });
     }
     (messages, by_message.into_iter().collect())

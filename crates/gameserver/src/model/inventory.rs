@@ -173,6 +173,18 @@ pub struct PaperdollEvent {
     pub equipped: bool,
 }
 
+/// An item's appearance — Java's three `ItemVariables`: `visualId` (the item
+/// id it is drawn as, 0 for its own look), `visualAppearanceStoneId` (the
+/// FIXED stone that set it) and `visualAppearanceLifetime` (epoch ms the
+/// modification ends, 0 for permanent). See
+/// [`crate::game_loop::items::appearance`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ItemAppearance {
+    pub visual_id: i32,
+    pub stone_id: i32,
+    pub life_time: i64,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct ItemInstance {
     pub object_id: i32,
@@ -196,6 +208,8 @@ pub struct ItemInstance {
     /// [`crate::game_loop::items::ensoul`].
     pub ensoul_options: [i32; 2],
     pub ensoul_special_option: i32,
+    /// The appearance-stone modification, if any.
+    pub appearance: ItemAppearance,
 }
 
 impl ItemInstance {
@@ -214,6 +228,7 @@ impl ItemInstance {
             augment_option2: 0,
             ensoul_options: [0; 2],
             ensoul_special_option: 0,
+            appearance: ItemAppearance::default(),
         }
     }
 
@@ -385,6 +400,7 @@ impl Inventory {
                 augment_option2: r.augment_option2,
                 ensoul_options: r.ensoul_options,
                 ensoul_special_option: r.ensoul_special_option,
+                appearance: r.appearance,
             };
             inv.items.push(inst);
             if r.loc == "PAPERDOLL" && (r.loc_data as usize) < PAPERDOLL_TOTAL_SLOTS {
@@ -478,6 +494,7 @@ impl Inventory {
                     augment_option2: i.augment_option2,
                     ensoul_options: i.ensoul_options,
                     ensoul_special_option: i.ensoul_special_option,
+                    appearance: i.appearance,
                 }
             })
             .collect()
@@ -1152,10 +1169,19 @@ impl Inventory {
         self.paperdoll_item(slot).map_or(0, |i| i.item_id)
     }
 
-    /// `getPaperdollItemVisualId` — always 0 (appearance stones are a later
-    /// milestone).
-    pub fn paperdoll_visual_id(&self, _slot: PaperdollSlot) -> i32 {
-        0
+    /// The stored visual id of the item in `slot`, 0 when empty — what the
+    /// character-select screen reads (Java `restoreVisibleInventory` takes
+    /// the `visualId` variable as stored, without the race check).
+    pub fn paperdoll_visual_id(&self, slot: PaperdollSlot) -> i32 {
+        self.paperdoll_appearance(slot).visual_id
+    }
+
+    /// The appearance of the item in `slot` (default when empty), for
+    /// `getPaperdollItemVisualId` through
+    /// [`crate::data::appearance_data::AppearanceData::visual_id`].
+    pub fn paperdoll_appearance(&self, slot: PaperdollSlot) -> ItemAppearance {
+        self.paperdoll_item(slot)
+            .map_or_else(ItemAppearance::default, |i| i.appearance)
     }
 
     /// `getPaperdollAugmentation` — the option ids of the item equipped in
@@ -1195,6 +1221,14 @@ impl Inventory {
         if let Some(item) = self.items.iter_mut().find(|i| i.object_id == object_id) {
             item.ensoul_options = regular;
             item.ensoul_special_option = special;
+        }
+    }
+
+    /// Set an item's appearance outright (`Item.setVisualId` and the two
+    /// variables beside it).
+    pub fn set_item_appearance(&mut self, object_id: i32, appearance: ItemAppearance) {
+        if let Some(item) = self.items.iter_mut().find(|i| i.object_id == object_id) {
+            item.appearance = appearance;
         }
     }
 

@@ -239,5 +239,17 @@ pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::
             .map(|f| (f.bait_x, f.bait_y, f.bait_z)),
         armor_min_enchant: crate::game_loop::items::armor_sets::max_set_enchant(world, object_id)
             .clamp(0, u8::MAX as i32) as u8,
+        visual_ids: world
+            .objects
+            .get_component::<crate::model::inventory::Inventory>(&object_id)
+            .map(|inv| {
+                server_packets::CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID.map(|slot| {
+                    world
+                        .data
+                        .appearance
+                        .visual_id(&inv.paperdoll_appearance(slot), p.map_or(0, |p| p.race))
+                })
+            })
+            .unwrap_or_default(),
     }
 }

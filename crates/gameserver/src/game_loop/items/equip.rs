@@ -531,7 +531,16 @@ pub(crate) fn refresh_equip_state(world: &mut World, client_id: u32, object_id: 
     send_to_client(
         world,
         client_id,
-        crate::network::enter_world::ex_user_info_equip_slot(object_id, inventory),
+        crate::network::enter_world::ex_user_info_equip_slot(
+            object_id,
+            inventory,
+            &world.data.appearance,
+            world
+                .objects
+                .get_component::<crate::model::Player>(&object_id)
+                .map_or(0, |p| p.race),
+            None,
+        ),
     );
     crate::game_loop::character::player_info::send_user_info(world, object_id);
 }

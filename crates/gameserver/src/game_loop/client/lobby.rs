@@ -663,7 +663,14 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     for pkt in ew::item_lists(&bundle.inventory, data) {
         session.send(pkt);
     }
-    session.send(server_packets::shortcut_init(&bundle.shortcuts));
+    session.send(server_packets::shortcut_init(
+        &bundle.shortcuts,
+        crate::game_loop::items::appearance::shortcut_item_tail(
+            Some(&bundle.inventory),
+            data,
+            player.race,
+        ),
+    ));
     session.send(ew::ex_basic_action_list(data));
     // Java `EnterWorld` sends `HennaInfo` here, inside the burst and ahead of
     // the welcome message — with the player's real worn dyes (their stat bonus
@@ -715,6 +722,9 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     session.send(ew::ex_user_info_equip_slot(
         player.object_id,
         &bundle.inventory,
+        &world.data.appearance,
+        player.race,
+        None,
     ));
     session.send(ew::quest_list(&bundle.quests, &world.quests));
     session.send(ew::ex_rotation(player.object_id, bundle.position.heading));

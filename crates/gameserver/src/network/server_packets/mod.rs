@@ -10,6 +10,7 @@
 
 pub mod opcodes;
 
+mod appearance;
 mod char_info;
 mod chat;
 mod clan;
@@ -50,7 +51,15 @@ mod variation;
 mod vehicle;
 mod warehouse;
 
-pub use char_info::{CharInfoState, char_info, delete_object, ex_vote_system_info};
+pub use appearance::{
+    SHAPE_SHIFTING_CLOSE, SHAPE_SHIFTING_FAILED, SHAPE_SHIFTING_SUCCESS,
+    ex_choose_shape_shifting_item, ex_put_shape_shifting_extraction_item_result,
+    ex_put_shape_shifting_target_item_result, ex_shape_shifting_result,
+};
+pub use char_info::{
+    CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID, CharInfoState, char_info, delete_object,
+    ex_vote_system_info,
+};
 pub use chat::{creature_say, creature_say_system, ex_world_chat_cnt, petition_vote, snoop};
 pub use clan::{
     PledgeStanding, alliance_info, ally_crest, ask_join_ally, ask_join_pledge, ex_pledge_count,

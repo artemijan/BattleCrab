@@ -55,7 +55,7 @@ const CHAR_INFO_PAPERDOLL_ORDER_AUGMENT: [PaperdollSlot; 3] = [
 ];
 
 /// `ServerPacket.PAPERDOLL_ORDER_VISUAL_ID`.
-const CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID: [PaperdollSlot; 9] = [
+pub const CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID: [PaperdollSlot; 9] = [
     PaperdollSlot::RHand,
     PaperdollSlot::LHand,
     PaperdollSlot::RHand,
@@ -97,6 +97,9 @@ pub struct CharInfoState {
     /// Passed in rather than derived here because the packet builder has no
     /// `GameData` to reach `ArmorSetData` through.
     pub armor_min_enchant: u8,
+    /// `getPaperdollItemVisualId` for [`CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID`]:
+    /// the race check needs `AppearanceData`, which the builder has no path to.
+    pub visual_ids: [i32; 9],
 }
 
 /// Port of `serverpackets/CharInfo` — how this player appears on *other*
@@ -148,8 +151,7 @@ pub fn char_info(
         w.write_i32(augment.map_or(0, |a| a.1));
     }
     w.write_u8(state.armor_min_enchant);
-    for slot in CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID {
-        let visual_id = inventory.paperdoll_visual_id(slot);
+    for visual_id in state.visual_ids {
         w.write_i32(visual_id);
     }
 

@@ -192,12 +192,16 @@ impl Player {
         // own containers, everything else (inventory + paperdoll) to inventory.
         // Each row first goes through the soul crystal half of Java's item
         // restore, which needs the data `load_items` does not have.
+        // The appearance half (`scheduleVisualLifeTime`) drops a timed
+        // modification that ran out while the player was away.
+        let now_ms = commons::util::now_millis();
         let (wh_rows, rest): (Vec<_>, Vec<_>) = c
             .items
             .iter()
             .cloned()
             .map(|mut r| {
                 game_loop::items::ensoul::restore(data, &mut r);
+                game_loop::items::appearance::restore(&mut r, now_ms);
                 r
             })
             .partition(|r| r.loc == "WAREHOUSE");

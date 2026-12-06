@@ -549,7 +549,16 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
             .objects
             .get_component::<crate::model::components::player::Shortcuts>(&player_oid)
         {
-            helpers::send_to_client(world, client_id, server_packets::shortcut_init(shortcuts));
+            helpers::send_to_client(
+                world,
+                client_id,
+                server_packets::shortcut_init(
+                    shortcuts,
+                    crate::game_loop::items::appearance::player_shortcut_item_tail(
+                        world, player_oid,
+                    ),
+                ),
+            );
         }
         helpers::send_sm_to_client(
             world,

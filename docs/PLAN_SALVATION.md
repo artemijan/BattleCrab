@@ -719,8 +719,13 @@ Four tests used a retired quest as a probe and were re-pointed:
     - Enchant item options (`EnchantItemOptions.xml`, item mask bit 4).
       *(Done 2026-12-06.)*
     - Ensoul and visual ids in the item block and the multisell/store reads.
+      *(Ensoul done 2026-10-30. Visual ids done 2026-12-06 with the
+      appearance-stone system; the visual armor sets are still open. The
+      `SetPrivateStoreListBuy` line still drops its augment, element and
+      visual tail.)*
     - The `MultiSellList` maintain-enchantment display: Java's fallback to
       the first unequipped ingredient, and the augment and elemental blocks.
+      *(Done 2026-10-30, 3d63df090.)*
     - The crystallize effect, which the UserInfo crystallize byte reads.
       *(Done 2026-12-06: the `Crystallize` effect parses with its grade;
       `UserInfo` reads it off the known passive's level. Java's only other
@@ -820,6 +825,30 @@ Not ported: the `ON_PLAYER_SUMMON_AGATHION`/`UNSUMMON` events, whose only listen
   - `GMHennaInfo` carries the premium slot with its raw duration.
   - `HennaInfo` now goes before `UserInfo`, as Java sends them.
 - **Not reproduced:** a dye id `HennaData` does not know is skipped at restore; Java's exception would end the restore there. The flood protector on draw/remove is not ported.
+
+**Appearance stones — done 2026-12-06.** `AppearanceItemData` loads `AppearanceStones.xml` into `GameData.appearance`. Stones whose item does not exist are dropped. A stone with no grade takes every grade except NONE and EVENT; ACCESSORY and ALL also take NONE. Item templates read `isAppearanceable`.
+- **State:** an item's appearance is Java's three `ItemVariables`: `visualId`, `visualAppearanceStoneId` and `visualAppearanceLifetime`. It lives on `ItemInstance`/`ItemRow` as `ItemAppearance`. Each flush rewrites those three `item_variables` rows; a zero value is not written. `item_variables` is off the persistence census residue.
+- **Flow (`items::appearance`):**
+  - The `Appearance` item handler opens `ExChooseShapeShiftingItem`. A second stone gets SM 6084. Beside an enchant request Java's `addRequest` fails quietly but the window still opens; the port does the same. The enchant scroll now also refuses while a shape-shift request is open (Java's `hasItemRequest`).
+  - `RequestExTryToPutShapeShiftingTargetItem`, `…EnchantSupportItem`, `RequestExCancelShape_Shifting_Item` and `RequestShapeShiftingItem` follow Java's gate order and messages. `checkConditions` and `findVisualChange` are ported whole.
+  - Applying: NORMAL spends the extract, BLESSED keeps it, and the stone and cost are always spent. RESTORE goes through `setVisualId(0)` and so sends the "temporary modification has expired" message. FIXED takes the stone's look or the first matching `<visual>`.
+- **Quirks, kept:**
+  - NORMAL and BLESSED do not touch the stone variable.
+  - A stone with no lifetime leaves an older expiry in place.
+  - The extract result packet answers a failed `checkConditions` with the *target* packet's FAILED.
+- **Expiry:** a 1 s sweep ends a modification past its time. It drops the variables, sends `UserInfo` and `InventoryUpdate`, and sends SM 4113, or SM 4117 for an enchanted item. A modification that ran out offline is dropped at load without messages (Java's player is not in the world yet).
+- **Packets:**
+  - The item block sets `VISUAL_ID` (0x08) and writes the id after the enchant options. Its time field shows a timed look's seconds left when the item has no time of its own (`ItemInfo.getTime`).
+  - `CharInfo`, `ExUserInfoEquipSlot` and the two shortcut packets apply `getVisualId()`'s race check. The shortcut packets now also write the item's augment options.
+  - Char select writes the stored id, and shows a restyled item as its look, as in `restoreVisibleInventory`.
+  - An applied stone on a worn item sends `ExUserInfoEquipSlot` for that one slot.
+- **Not reproduced:**
+  - Item lists write the stored visual id without the race check. Only the 16 stones with race limits (4 `race`, 12 `raceNot`) can differ.
+  - The apply's `InventoryUpdate` lists a destroyed NORMAL extract as removed; Java lists it as modified.
+  - A warehouse item's modification ends at the next load, not on the minute.
+  - The expiry sends the full `UserInfo`, not just its appearance block.
+- **Still open:** the visual armor sets (`Visual_Sets.xml`). Sixteen FIXED looks are pieces of them, so `applyVisualSetSkills`/`removeVisualSetSkills` are reachable.
+- **Found on the way:** 11 of the 13 `char_persistence` tests fail in the baseline. b8458176f made the DB thread send `CharactersLoaded` before `CharacterCreated`, and those tests still expect the old order. The new `item_appearance_persists` follows the current order.
 
 ### S11 — Remove the deviations (2 days)
 Per D8, nothing from [CUSTOM_DIST_DEVIATIONS.md](CUSTOM_DIST_DEVIATIONS.md)

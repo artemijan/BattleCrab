@@ -66,7 +66,14 @@ pub(crate) fn handle_request_short_cut_reg(world: &mut World, client_id: u32, bo
         shortcuts.put(sc);
     }
 
-    send(world, client_id, server_packets::shortcut_register(&sc));
+    send(
+        world,
+        client_id,
+        server_packets::shortcut_register(
+            &sc,
+            crate::game_loop::items::appearance::player_shortcut_item_tail(world, object_id),
+        ),
+    );
     refresh_skill_list(world, object_id);
 }
 
@@ -103,7 +110,14 @@ pub(in crate::game_loop) fn delete_shortcut(
         return;
     }
     if let Some(shortcuts) = world.objects.get_component::<Shortcuts>(&object_id) {
-        send(world, client_id, server_packets::shortcut_init(shortcuts));
+        send(
+            world,
+            client_id,
+            server_packets::shortcut_init(
+                shortcuts,
+                crate::game_loop::items::appearance::player_shortcut_item_tail(world, object_id),
+            ),
+        );
     }
 }
 
@@ -236,7 +250,16 @@ pub(crate) fn update_skill_shortcuts(
     let client_id = crate::game_loop::helpers::client_for_player(world, object_id);
     for sc in updated {
         if let Some(client_id) = client_id {
-            send(world, client_id, server_packets::shortcut_register(&sc));
+            send(
+                world,
+                client_id,
+                server_packets::shortcut_register(
+                    &sc,
+                    crate::game_loop::items::appearance::player_shortcut_item_tail(
+                        world, object_id,
+                    ),
+                ),
+            );
         }
     }
 }
@@ -271,6 +294,13 @@ pub(crate) fn remove_skill_shortcuts(world: &mut World, object_id: i32, skill_id
         crate::game_loop::helpers::client_for_player(world, object_id),
         world.objects.get_component::<Shortcuts>(&object_id),
     ) {
-        send(world, client_id, server_packets::shortcut_init(shortcuts));
+        send(
+            world,
+            client_id,
+            server_packets::shortcut_init(
+                shortcuts,
+                crate::game_loop::items::appearance::player_shortcut_item_tail(world, object_id),
+            ),
+        );
     }
 }

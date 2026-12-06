@@ -212,14 +212,19 @@ pub fn char_selection_info(
         // `items` rows loaded alongside the character.
         let inv = crate::model::inventory::Inventory::from_rows(&c.items);
         for slot in CHAR_SELECT_PAPERDOLL_ORDER {
-            let item_id = inv.paperdoll_item_id(slot);
+            // `restoreVisibleInventory` shows a restyled item as its look
+            // ("fix for hair appearance conflicting with original model").
+            let item_id = match inv.paperdoll_visual_id(slot) {
+                0 => inv.paperdoll_item_id(slot),
+                visual_id => visual_id,
+            };
             w.write_i32(item_id);
         }
         for _ in 0..5 {
             w.write_i32(0); // Salvation
         }
         for slot in CHAR_SELECT_PAPERDOLL_VISUAL_ORDER {
-            let visual_id = inv.paperdoll_visual_id(slot); // always 0 (appearance: later milestone)
+            let visual_id = inv.paperdoll_visual_id(slot);
             w.write_i32(visual_id);
         }
         for slot in CHAR_SELECT_ENCHANT_ORDER {

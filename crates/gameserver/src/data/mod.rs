@@ -5,6 +5,7 @@
 pub mod action_data;
 pub mod admin_data;
 pub mod agathion_data;
+pub mod appearance_data;
 pub mod armor_set_data;
 pub mod buy_list_data;
 pub mod castle_siege_guards;
@@ -254,6 +255,8 @@ pub struct GameData {
     pub enchant_hp_bonus: EnchantHpBonusData,
     /// `EnsoulData` — soul crystal options, stones and fees.
     pub ensoul: EnsoulData,
+    /// `AppearanceItemData` — the appearance stones.
+    pub appearance: appearance_data::AppearanceData,
     /// `AgathionData` — the skills a worn agathion charm grants.
     pub agathions: AgathionData,
     pub experience_loss: ExperienceLossData,
@@ -401,6 +404,7 @@ impl GameData {
             BuyListData::load_from(file_path, &item_data, custom_buylist_load, correct_prices);
         let multisells =
             MultisellData::load_from(file_path, &item_data, custom_multisell_load, correct_prices);
+        let appearance = appearance_data::AppearanceData::load_from(file_path, &item_data);
         let instance_templates = instance_data::InstanceData::load_from(file_path);
         let item_auctions = item_auction_data::ItemAuctionData::load_from(file_path);
         // The NPC AI skill index buckets each template's *active* skills by
@@ -440,6 +444,7 @@ impl GameData {
             karma: KarmaLossData::load_from_with(file_path, maximum_player_level),
             enchant_hp_bonus: EnchantHpBonusData::load_from(file_path),
             ensoul: EnsoulData::load_from(file_path),
+            appearance,
             agathions,
             experience_loss: ExperienceLossData::load_from_with(file_path, maximum_player_level),
             map_region: MapRegionData::load_from(file_path),
@@ -524,6 +529,7 @@ impl GameData {
             karma: KarmaLossData::empty(),
             enchant_hp_bonus: EnchantHpBonusData::empty(),
             ensoul: EnsoulData::empty(),
+            appearance: Default::default(),
             agathions: AgathionData::empty(),
             experience_loss: ExperienceLossData::empty(),
             map_region: MapRegionData::empty(),

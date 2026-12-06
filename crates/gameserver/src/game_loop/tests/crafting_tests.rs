@@ -62,6 +62,7 @@ fn etc_template(item_id: i32, name: &str, stackable: bool, handler: ItemHandler)
         typed_skills: Vec::new(),
         equip_reuse_delay_ms: 0,
         enchant_options: Default::default(),
+        is_appearanceable: false,
         etc_item_type: EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,

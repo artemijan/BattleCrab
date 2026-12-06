@@ -302,6 +302,7 @@ fn make_template(
         Some("SpiritShot") => ItemHandler::SpiritShot,
         Some("BlessedSpiritShot") => ItemHandler::BlessedSpiritShot,
         Some("EnchantScrolls") => ItemHandler::EnchantScrolls,
+        Some("Appearance") => ItemHandler::Appearance,
         Some("Recipes") => ItemHandler::Recipes,
         Some("BeastSoulShot") => ItemHandler::BeastSoulShot,
         Some("BeastSpiritShot") => ItemHandler::BeastSpiritShot,
@@ -413,6 +414,9 @@ fn make_template(
             .unwrap_or(0)
             .saturating_mul(1000),
         enchant_options: Default::default(),
+        is_appearanceable: attrs
+            .get("isAppearanceable")
+            .is_some_and(|v| v.eq_ignore_ascii_case("true")),
         etc_item_type: EtcItemType::from_name(attrs.get("etcitem_type").map(|s| s.as_str())),
         enchant_enabled: attrs
             .get("enchant_enabled")

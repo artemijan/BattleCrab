@@ -1,3 +1,4 @@
+mod appearance;
 mod augment;
 mod enchant;
 mod enchant_options;

@@ -260,6 +260,9 @@ pub enum ItemHandler {
     /// `handlers/itemhandlers/EnchantScrolls` — opens the enchant window for an
     /// enchant scroll (adds an `EnchantRequest` + `ChooseInventoryItem`).
     EnchantScrolls,
+    /// `handlers/items/Appearance` — opens the shape-shifting window for an
+    /// appearance stone ([`crate::game_loop::items::appearance`]).
+    Appearance,
     /// `handlers/itemhandlers/Recipes` — registers the recipe the item teaches
     /// into the player's dwarven/common recipe book (G15.7).
     Recipes,

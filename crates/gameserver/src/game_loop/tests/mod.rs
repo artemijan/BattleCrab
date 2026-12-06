@@ -561,6 +561,7 @@ fn item_row_at(
         augment_option2: 0,
         ensoul_options: [0; 2],
         ensoul_special_option: 0,
+        appearance: Default::default(),
     }
 }
 
@@ -915,6 +916,7 @@ async fn character_create_inserts_into_real_schema() {
         karma: crate::data::KarmaLossData::empty(),
         enchant_hp_bonus: crate::data::EnchantHpBonusData::empty(),
         ensoul: crate::data::EnsoulData::empty(),
+        appearance: Default::default(),
         agathions: crate::data::AgathionData::empty(),
         experience_loss: crate::data::ExperienceLossData::empty(),
         map_region: crate::data::MapRegionData::empty(),
@@ -3146,6 +3148,7 @@ fn shot_template(
         typed_skills: Vec::new(),
         equip_reuse_delay_ms: 0,
         enchant_options: Default::default(),
+        is_appearanceable: false,
         ..crate::data::item_data::template::ItemTemplate::for_test()
     }
 }

@@ -327,6 +327,15 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
                 automation::use_items::tick(&mut world);
             });
         }
+        if world
+            .tick
+            .is_multiple_of(crate::game_loop::items::appearance::SWEEP_PERIOD)
+        {
+            timed!(
+                "appearance",
+                crate::game_loop::items::appearance::sweep(&mut world)
+            );
+        }
         if world.tick.is_multiple_of(automation::potions::TICK_PERIOD) {
             timed!("auto_potions", automation::potions::tick(&mut world));
         }

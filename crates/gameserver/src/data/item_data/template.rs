@@ -263,6 +263,10 @@ pub struct ItemTemplate {
     /// [`crate::data::enchant_item_options`].
     #[serde(default)]
     pub enchant_options: std::collections::BTreeMap<i32, [i32; 3]>,
+    /// `<set name="isAppearanceable">` (Java `isAppearanceable`) — an
+    /// appearance stone may modify it, and it may lend its look.
+    #[serde(default)]
+    pub is_appearanceable: bool,
     /// `<set name="etcitem_type">`, narrowed to enchant classification.
     pub etc_item_type: EtcItemType,
     /// `<set name="enchant_enabled">` (Java `_enchantable`) — whether this item

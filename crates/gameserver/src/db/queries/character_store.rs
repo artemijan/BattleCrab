@@ -439,6 +439,40 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         }
     }
 
+    // Appearance variables (Java `ItemVariables.storeMe`), the three this
+    // port keeps; a zero value is not written, which reads back the same.
+    entity::item_variables::Entity::delete_many()
+        .filter(entity::item_variables::Column::Id.is_in(s.items.iter().map(|it| it.object_id)))
+        .filter(entity::item_variables::Column::Var.is_in([
+            crate::db::ITEM_VAR_VISUAL_ID,
+            crate::db::ITEM_VAR_APPEARANCE_STONE_ID,
+            crate::db::ITEM_VAR_APPEARANCE_LIFE_TIME,
+        ]))
+        .exec(&tx)
+        .await?;
+    for it in &s.items {
+        let a = it.appearance;
+        for (var, val) in [
+            (crate::db::ITEM_VAR_VISUAL_ID, i64::from(a.visual_id)),
+            (
+                crate::db::ITEM_VAR_APPEARANCE_STONE_ID,
+                i64::from(a.stone_id),
+            ),
+            (crate::db::ITEM_VAR_APPEARANCE_LIFE_TIME, a.life_time),
+        ] {
+            if val == 0 {
+                continue;
+            }
+            entity::item_variables::Entity::insert(entity::item_variables::ActiveModel {
+                id: Set(it.object_id),
+                var: Set(var.to_string()),
+                val: Set(val.to_string()),
+            })
+            .exec(&tx)
+            .await?;
+        }
+    }
+
     entity::character_skills::Entity::delete_many()
         .filter(entity::character_skills::Column::CharId.eq(char_id))
         .exec(&tx)

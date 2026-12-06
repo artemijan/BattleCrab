@@ -56,7 +56,11 @@ fn item_facts(world: &World, player: i32, object_id: i32) -> Option<(i32, i32)> 
 /// request and send `ChooseInventoryItem`. Blocked if another enchant is
 /// already in progress. (Called from `items::use_etc_item`.)
 pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_object_id: i32) {
-    if world.objects.has_component::<EnchantRequest>(&player) {
+    if world.objects.has_component::<EnchantRequest>(&player)
+        || world
+            .objects
+            .has_component::<crate::model::components::commerce::ShapeShiftRequest>(&player)
+    {
         return;
     }
     let Some((scroll_item_id, _)) = item_facts(world, player, scroll_object_id) else {

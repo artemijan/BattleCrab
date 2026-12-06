@@ -121,6 +121,14 @@ pub const EX_SEND_SELECTED_QUEST_ZONE_ID: u16 = 0xFF;
 pub const REQUEST_AUTO_SOULSHOT: u16 = 0x0D;
 /// `ExRequestAutoFish` — toggle the auto-fishing loop (G32).
 pub const REQUEST_EX_AUTO_FISH: u16 = 0x105;
+/// `RequestExTryToPutShapeShiftingTargetItem` — the item to restyle.
+pub const REQUEST_EX_TRY_TO_PUT_SHAPE_SHIFTING_TARGET_ITEM: u16 = 0xC4;
+/// `RequestExTryToPutShapeShiftingEnchantSupportItem` — the item to copy.
+pub const REQUEST_EX_TRY_TO_PUT_SHAPE_SHIFTING_ENCHANT_SUPPORT_ITEM: u16 = 0xC5;
+/// `RequestExCancelShape_Shifting_Item` — close the window.
+pub const REQUEST_EX_CANCEL_SHAPE_SHIFTING_ITEM: u16 = 0xC6;
+/// `RequestShapeShiftingItem` — apply the stone.
+pub const REQUEST_SHAPE_SHIFTING_ITEM: u16 = 0xC7;
 /// `RequestItemEnsoul` — insert soul crystals into a weapon.
 pub const REQUEST_ITEM_ENSOUL: u16 = 0x108;
 /// `RequestTryEnSoulExtraction` — take one soul crystal option back out.

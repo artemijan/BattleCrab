@@ -22,6 +22,14 @@
 
 use std::thread::JoinHandle;
 
+/// Java `ItemVariables.VISUAL_ID` — the `item_variables.var` of an item's
+/// appearance (the item id it is drawn as).
+pub const ITEM_VAR_VISUAL_ID: &str = "visualId";
+/// Java `ItemVariables.VISUAL_APPEARANCE_STONE_ID`.
+pub const ITEM_VAR_APPEARANCE_STONE_ID: &str = "visualAppearanceStoneId";
+/// Java `ItemVariables.VISUAL_APPEARANCE_LIFE_TIME`.
+pub const ITEM_VAR_APPEARANCE_LIFE_TIME: &str = "visualAppearanceLifetime";
+
 mod boot;
 mod character;
 mod commands;

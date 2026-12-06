@@ -118,6 +118,18 @@ pub enum ActiveWarehouse {
 /// request). Present from the `EnchantScrolls` handler's `ChooseInventoryItem`
 /// until the enchant completes or is cancelled. Object ids are `0` (none) until
 /// the client fills them via the Ex-packet handshake.
+/// Java `ShapeShiftingItemRequest` — the appearance-stone window is open.
+/// Added by the stone's item handler, removed on cancel or when the modify
+/// finishes; see [`crate::game_loop::items::appearance`].
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct ShapeShiftRequest {
+    /// The appearance stone's object id.
+    pub stone_oid: i32,
+    /// The item whose look is borrowed (NORMAL/BLESSED stones), 0 until
+    /// `RequestExTryToPutShapeShiftingEnchantSupportItem` accepts one.
+    pub extract_oid: i32,
+}
+
 #[derive(Component, Debug, Clone, Copy, Default)]
 pub struct EnchantRequest {
     /// The scroll's inventory object id (set when the window opens).

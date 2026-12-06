@@ -30,6 +30,8 @@ fn ex(sub: i16) -> PacketWriter {
 const ITEM_MASK_AUGMENT_BONUS: u8 = 0x01;
 /// `ItemListType.ENCHANT_EFFECT` — the item has enchant options at its level.
 const ITEM_MASK_ENCHANT_EFFECT: u8 = 0x04;
+/// `ItemListType.VISUAL_ID` — the item has been restyled.
+const ITEM_MASK_VISUAL_ID: u8 = 0x08;
 /// `ItemListType.SOUL_CRYSTAL` — the item carries soul crystal options.
 const ITEM_MASK_SOUL_CRYSTAL: u8 = 0x10;
 
@@ -37,9 +39,10 @@ const ITEM_MASK_SOUL_CRYSTAL: u8 = 0x10;
 /// `InventoryUpdate` and every store/trade/warehouse list: mask, object id,
 /// item id, T1, count, type2, customType1, equipped, body part, enchant level,
 /// customType2, mana, time, available, two protocol-140 zero bytes, then the
-/// masked blocks. The augment, enchant option and soul crystal blocks can be
-/// set today: elemental attributes and visual ids are not ported, so their
-/// bits stay clear.
+/// masked blocks. Elemental attributes are not ported, so their bit stays
+/// clear. The visual id is the stored one: Java's `getVisualId()` race check
+/// is applied only where the paperdoll is written (see
+/// [`crate::game_loop::items::appearance`]).
 pub(crate) fn write_item_entry(
     w: &mut PacketWriter,
     item: &ItemInstance,
@@ -56,6 +59,10 @@ pub(crate) fn write_item_entry(
     if enchant_options.iter().any(|&id| id > 0) {
         mask |= ITEM_MASK_ENCHANT_EFFECT;
     }
+    let visual_id = item.appearance.visual_id;
+    if visual_id > 0 {
+        mask |= ITEM_MASK_VISUAL_ID;
+    }
     if ensouled {
         mask |= ITEM_MASK_SOUL_CRYSTAL;
     }
@@ -71,7 +78,18 @@ pub(crate) fn write_item_entry(
     w.write_u8(item.enchant_level as u8);
     w.write_u8(item.custom_type2 as u8);
     w.write_i32(item.mana_left);
-    w.write_i32(item.time);
+    // `ItemInfo.getTime()`: a timed restyle shows its seconds left where the
+    // item has no time of its own.
+    let visual_left = if item.appearance.life_time > 0 {
+        (item.appearance.life_time - commons::util::now_millis()) / 1000
+    } else {
+        0
+    };
+    w.write_i32(if item.time <= 0 && visual_left > 0 {
+        visual_left as i32
+    } else {
+        item.time
+    });
     w.write_u8(1); // available
     w.write_u8(0); // protocol 140
     w.write_u8(0); // protocol 140
@@ -83,6 +101,9 @@ pub(crate) fn write_item_entry(
         for id in enchant_options {
             w.write_i32(id);
         }
+    }
+    if visual_id > 0 {
+        w.write_i32(visual_id);
     }
     if ensouled {
         // `writeItemEnsoulOptions`: each list is Java's non-null entries in
@@ -821,17 +842,26 @@ pub fn ex_adena_inven_count(inventory: &crate::model::inventory::Inventory) -> V
     w.into_bytes()
 }
 
-/// `ExUserInfoEquipSlot` (0x156) — masked, all 33 `InventorySlot` components,
-/// values read from the real paperdoll.
+/// `ExUserInfoEquipSlot` (0x156) — masked `InventorySlot` components, values
+/// read from the real paperdoll. `only` is the paperdoll index of the one
+/// slot to send (Java's `addAll=false` plus `addComponentType`); `None` sends
+/// all 33.
 pub fn ex_user_info_equip_slot(
     object_id: i32,
     inventory: &crate::model::inventory::Inventory,
+    appearance: &crate::data::appearance_data::AppearanceData,
+    race: i32,
+    only: Option<usize>,
 ) -> Vec<u8> {
     let mut w = ex(0x156);
     w.write_i32(object_id);
     w.write_i16(InventorySlot::VALUES.len() as i16);
-    // Java's `addAll=true` constructor: every slot component is in the mask.
-    let masks = masks::build_mask::<5>(InventorySlot::VALUES.iter().map(|s| s.mask()));
+    let masks = masks::build_mask::<5>(
+        InventorySlot::VALUES
+            .iter()
+            .filter(|s| only.is_none_or(|i| s.slot() as usize == i))
+            .map(|s| s.mask()),
+    );
     w.write_bytes(&masks);
     for slot in InventorySlot::VALUES {
         // Match Java `writeImpl`: only write a block for slots set in the mask,
@@ -843,7 +873,7 @@ pub fn ex_user_info_equip_slot(
         let augment = inventory.paperdoll_augmentation(pd);
         let object_id_val = inventory.paperdoll_object_id(pd);
         let item_id = inventory.paperdoll_item_id(pd);
-        let visual_id = inventory.paperdoll_visual_id(pd);
+        let visual_id = appearance.visual_id(&inventory.paperdoll_appearance(pd), race);
         w.write_i16(22); // block length: 10 + 4 * 3
         w.write_i32(object_id_val);
         w.write_i32(item_id);
@@ -913,7 +943,7 @@ mod tests {
             crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
         );
 
-        let bytes = ex_user_info_equip_slot(3001, &inv);
+        let bytes = ex_user_info_equip_slot(3001, &inv, &Default::default(), 0, None);
         // ex(0x156): 1 (EX) + 2 (sub) = 3; + 4 (object id) + 2 (slot count) + 5 (mask) = 14.
         let mut offset = 14usize;
         let mut found_rear = None;
@@ -1059,6 +1089,7 @@ mod tests {
             augment_option2: 0,
             ensoul_options: [0; 2],
             ensoul_special_option: 0,
+            appearance: Default::default(),
         }
     }
 
@@ -1091,7 +1122,7 @@ mod tests {
             .collect();
         let inv = Inventory::from_rows(&rows);
 
-        let bytes = ex_user_info_equip_slot(3001, &inv);
+        let bytes = ex_user_info_equip_slot(3001, &inv, &Default::default(), 0, None);
 
         // Header: 1 (EX) + 2 (sub) + 4 (object id) + 2 (component count).
         assert_eq!(

@@ -888,6 +888,18 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::REQUEST_EX_ADD_ENCHANT_SCROLL_ITEM => {
             enchant::handle_add_scroll(world, client_id, ex_body)
         }
+        exop::REQUEST_EX_TRY_TO_PUT_SHAPE_SHIFTING_TARGET_ITEM => {
+            crate::game_loop::items::appearance::handle_put_target(world, client_id, ex_body)
+        }
+        exop::REQUEST_EX_TRY_TO_PUT_SHAPE_SHIFTING_ENCHANT_SUPPORT_ITEM => {
+            crate::game_loop::items::appearance::handle_put_extract(world, client_id, ex_body)
+        }
+        exop::REQUEST_EX_CANCEL_SHAPE_SHIFTING_ITEM => {
+            crate::game_loop::items::appearance::handle_cancel(world, client_id)
+        }
+        exop::REQUEST_SHAPE_SHIFTING_ITEM => {
+            crate::game_loop::items::appearance::handle_apply(world, client_id, ex_body)
+        }
         exop::REQUEST_ITEM_ENSOUL => {
             crate::game_loop::items::ensoul::handle_request_item_ensoul(world, client_id, ex_body)
         }

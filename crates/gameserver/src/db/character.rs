@@ -28,6 +28,9 @@ pub struct ItemRow {
     /// slots (`type` 1) and the special slot (`type` 2), `0` when empty.
     pub ensoul_options: [i32; 2],
     pub ensoul_special_option: i32,
+    /// The appearance from `item_variables` (`visualId`,
+    /// `visualAppearanceStoneId`, `visualAppearanceLifetime`).
+    pub appearance: crate::model::inventory::ItemAppearance,
 }
 
 /// One `character_friends` row joined with the friend's character row
