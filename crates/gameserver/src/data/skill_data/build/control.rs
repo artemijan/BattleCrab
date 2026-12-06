@@ -178,6 +178,16 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // `admin::transforms::apply_transform_state` — so without
         // this arm the effect fell through to `EFFECT_REGISTRY`,
         // wasn't found, and the buff was dropped whole.
+        "ChangeBody" => vec![skill::effects::SkillEffect::ChangeBody {
+            templates: value_at(params, "templates", level)
+                .unwrap_or_default()
+                .split(';')
+                .filter_map(|row| {
+                    let mut it = row.split(',').map(|v| v.trim().parse::<i32>().ok());
+                    Some((it.next()??, it.next()??, it.next()??))
+                })
+                .collect(),
+        }],
         "Transformation" => match param("transformationId") {
             Some(id) if id != 0.0 => vec![skill::effects::SkillEffect::Transform {
                 transformation_id: id as i32,

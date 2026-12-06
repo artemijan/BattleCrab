@@ -1138,7 +1138,18 @@ pub(crate) fn apply_skill_effects(
             // `skills::cast` already refuses a second transform, so this is
             // never reached while `transform_id != 0`.
             SkillEffect::Transform { transformation_id } => {
-                crate::game_loop::admin::transforms::apply_transform_state(world, target_oid, *transformation_id);
+                crate::game_loop::admin::transforms::apply_transform_state(world, target_oid, *transformation_id, true);
+            }
+            // `ChangeBody.onStart`: one `Rnd.get(100)`, the first row with
+            // `min <= roll < max`, and `transform(id, false)` — no transform
+            // skills. Only a player has a transform state in this port.
+            SkillEffect::ChangeBody { templates } => {
+                if world.objects.has_component::<crate::model::Player>(&target_oid) {
+                    let roll = world.roll(100);
+                    if let Some(&(id, ..)) = templates.iter().find(|&&(_, min, max)| max > roll && roll >= min) {
+                        crate::game_loop::admin::transforms::apply_transform_state(world, target_oid, id, false);
+                    }
+                }
             }
             SkillEffect::ProtectionBlessing => {}
             // DefenceTrait (Mental Shield / Resist Shock), VampiricAttack

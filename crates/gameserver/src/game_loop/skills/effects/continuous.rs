@@ -132,6 +132,7 @@ pub(crate) fn apply_continuous_effects(
                 | SkillEffect::Reuse { .. }
                 | SkillEffect::DamageShield { .. }
                 | SkillEffect::Transform { .. }
+                | SkillEffect::ChangeBody { .. }
                 | SkillEffect::AttackTrait { .. }
                 // `TargetMe` carries no stat modifier and stamps no
                 // `effect_flag` — its whole mechanic is the `LockedTarget`
@@ -576,11 +577,12 @@ pub(crate) fn apply_continuous_effects(
         // a refreshed `SkillList` for the transform's granted skills to show up
         // — the two extras `admin::transforms::apply_transform`'s broadcast
         // sends on top of `broadcast_user_info`.
-        if skill
-            .effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::Transform { .. }))
-        {
+        if skill.effects.iter().any(|e| {
+            matches!(
+                e,
+                SkillEffect::Transform { .. } | SkillEffect::ChangeBody { .. }
+            )
+        }) {
             crate::game_loop::admin::transforms::refresh_transform_visuals(world, target_oid);
         }
     }

@@ -450,6 +450,8 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 
 **`CallLearnedSkill` — done 2026-12-06, from Salvation's Java (Essence has no carrier).** It trigger-casts the effector's own known level of `skillId`, enchanted when the skill is, at the effected, and does nothing when the skill is not learned. Ensemble Melody (19421) and Vanguard of Baylor (19449) call the four Bard melodies this way.
 
+**`ChangeBody` — done 2026-12-06, from Salvation's Java (Essence has no carrier).** One `Rnd.get(100)` picks the first `<templates>` row with `min <= roll < max`, and the effected takes that transform through `transform(id, false)`: no transform skills, so a cursed player cannot use the form's own Dispel Transform. `apply_transform_state` takes `add_skills`. A `TransformSkillsWithheld` mark tells the revert there is nothing to take back, so a skill the player knows on their own survives it. `onExit` reverts. The port transforms players only; an NPC has no transform state here. The parser keeps the rows as a `templates` param (`id,min,max;…`).
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.

@@ -502,6 +502,13 @@ pub enum SkillEffect {
     /// Its `onStart` picks the monster and its `onExit` sends the AI back to
     /// ACTIVE; `DistrustAI.thinkAttack` swings at nothing else meanwhile.
     Distrust,
+    /// `handlers/skill/effects/ChangeBody.java` — one `Rnd.get(100)` picks the
+    /// `(template, min, max)` row with `min <= roll < max`, and the effected
+    /// takes that transform **without** its skills (`transform(id, false)`);
+    /// `onExit` reverts it. Frantic Curse (14524), Change All (15073).
+    ChangeBody {
+        templates: Vec<(i32, i32, i32)>,
+    },
     /// `handlers/skill/effects/AirBind.java` — no stat of its own (the
     /// `BlockActions` beside it does the holding). Landing on a creature not
     /// already bound offers nearby Awakened players their Heavy Hit chain

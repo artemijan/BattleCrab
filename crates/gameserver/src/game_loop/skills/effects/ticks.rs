@@ -691,9 +691,12 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     let skill_level = maybe_buff_level(world, player_object_id, skill_id);
     let is_transform = skill_level.is_some_and(|lvl| {
         world.data.skill_data.get(skill_id, lvl).is_some_and(|s| {
-            s.effects
-                .iter()
-                .any(|e| matches!(e, SkillEffect::Transform { .. }))
+            s.effects.iter().any(|e| {
+                matches!(
+                    e,
+                    SkillEffect::Transform { .. } | SkillEffect::ChangeBody { .. }
+                )
+            })
         })
     });
     if is_transform {

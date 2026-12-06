@@ -130,6 +130,30 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
                             max_enchant: attr_i32(&e, "maxEnchant").unwrap_or(0),
                         });
                     }
+                } else if in_effects
+                    && cur_effect_field == "templates"
+                    && path.len() == 4
+                    && e.name().as_ref() == "item"
+                {
+                    // `ChangeBody`'s `<templates><item templateId=".."
+                    // minChance=".." maxChance=".."/>`: kept as a scalar
+                    // `templates` param, `id,min,max` rows joined by `;`.
+                    if let (Some(id), Some(min), Some(max)) = (
+                        attr_i32(&e, "templateId"),
+                        attr_i32(&e, "minChance"),
+                        attr_i32(&e, "maxChance"),
+                    ) {
+                        let row = format!("{id},{min},{max}");
+                        let joined = cur_effect_params
+                            .entry("templates".to_string())
+                            .or_default()
+                            .entry(0)
+                            .or_default();
+                        if !joined.is_empty() {
+                            joined.push(';');
+                        }
+                        joined.push_str(&row);
+                    }
                 } else if in_effects && path.len() == 2 && e.name().as_ref() == "effect" {
                     // A param-less self-closing `<effect name="X" />` (Spoil,
                     // Sweeper, ConsumeBody, …). No Start/End pair fires for an

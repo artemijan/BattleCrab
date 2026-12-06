@@ -158,7 +158,7 @@ pub(super) fn admin_dismount_or_untransform(world: &mut World, object_id: i32) {
 /// already sending `UserInfo`/`CharInfo` for the buff that carries this.
 /// `game_loop::items::cursed_weapon` also calls it for `CursedWeapon.doTransform`.
 pub(crate) fn apply_transform(world: &mut World, target: i32, transform_id: i32) {
-    apply_transform_state(world, target, transform_id);
+    apply_transform_state(world, target, transform_id, true);
     broadcast_transform(world, target);
     // Java `Transform.onTransform` ends with the delayed
     // `updateAbnormalVisualEffects` ("you need to broadcast this to trigger the
@@ -167,10 +167,21 @@ pub(crate) fn apply_transform(world: &mut World, target: i32, transform_id: i32)
     crate::game_loop::abnormal::schedule_visual_refresh(world, target);
 }
 
+/// `Creature.transform(id, addSkills)` with `addSkills` false: the
+/// transform's skills were withheld (`ChangeBody`), so the revert has none to
+/// take back.
+#[derive(bevy_ecs::component::Component, Debug, Clone, Copy)]
+pub struct TransformSkillsWithheld;
+
 /// The state half of [`apply_transform`], without the broadcast: set the
-/// display state, override collision, grant the template's transform skills,
-/// recompute speed.
-pub(crate) fn apply_transform_state(world: &mut World, target: i32, transform_id: i32) {
+/// display state, override collision, grant the template's transform skills
+/// (unless `add_skills` is false), recompute speed.
+pub(crate) fn apply_transform_state(
+    world: &mut World,
+    target: i32,
+    transform_id: i32,
+    add_skills: bool,
+) {
     let is_female = world
         .objects
         .get_component::<Player>(&target)
@@ -193,7 +204,11 @@ pub(crate) fn apply_transform_state(world: &mut World, target: i32, transform_id
             .objects
             .add_components(&target, Collision { radius, height });
     }
-    if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
+    if !add_skills {
+        world
+            .objects
+            .add_components(&target, TransformSkillsWithheld);
+    } else if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
         for (id, level) in &skills {
             book.0.insert(*id, *level);
         }
@@ -274,10 +289,17 @@ pub(crate) fn remove_transform_state(world: &mut World, target: i32) -> bool {
         .objects
         .get_component::<Player>(&target)
         .is_some_and(|p| p.is_female);
+    let withheld = world
+        .objects
+        .has_component::<TransformSkillsWithheld>(&target);
+    world
+        .objects
+        .remove_component::<TransformSkillsWithheld>(&target);
     let skills: Vec<i32> = world
         .data
         .transforms
         .get(transform_id)
+        .filter(|_| !withheld)
         .map(|tf| {
             tf.template(is_female)
                 .skills
