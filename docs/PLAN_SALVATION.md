@@ -564,6 +564,16 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - Spoil ownership is `checkSpoilOwner`'s `isInLooterParty` (the command channel when there is one, else the party), where the port had the party alone. `sweep_fits` follows `checkInventorySlotsAndWeight`: one slot per loot line that is not stackable or not yet held, one unit's weight per line.
 - `RECORDED_OUT_OF_SCOPE` is empty, and no condition gap is left on the dist. `coverage_census` is still ignored, waiting for S7's rebaseline.
 
+**Drop, raid-point, fishing, rear-damage, reflect-resist and enchant-rate stats — done 2026-12-07, from Essence (its registry rows), with Salvation's consumers.**
+- `BonusDropRate`, `BonusDropAmount`, `BonusDropAdena`, `BonusSpoilRate`, `BonusRaidPoints`, `FishingExpSpBonus` and `RearDamage` are percent effects. `DamageShieldResist` and `EnchantRate` are add effects.
+- Kill drops: the killer's `BONUS_DROP_RATE` comes last in the chance chain, `BONUS_DROP_AMOUNT` (and `BONUS_DROP_ADENA` on adena) last in the amount chain, and `BONUS_SPOIL_RATE` after the premium spoil chance.
+- Raid points: each earner's share is × their own `BONUS_RAID_POINTS`.
+- Fishing: the XP and SP are × `FISHING_EXP_SP_BONUS`.
+- `doAttack` (auto-attack and skill hit): × the attacker's `REAR_DAMAGE_RATE` from behind, unless the hit is a DoT. The reflect percent subtracts the attacker's `REFLECT_DAMAGE_PERCENT_DEFENSE` before the clamp.
+- Enchant: a graded item's chance adds `ENCHANT_RATE`. The roll also gets Java's `|| player.tryLuck()`, which the port had left out.
+- The `NpcViewMod` drop list and the `DropSearchBoard` search now share `npc::view::drop_view_rates`, Java's real-time rate chain at the viewer's rates. That brings in the per-item adena chance cap, the herb multipliers, the premium rates and the bonuses, all of which the two views used to leave at ×1. The drop list also skips a line whose chance is 0, as Java does.
+- **Not ported:** `IMMOBILE_DAMAGE_*`, which sits next to the rear bonus in `doAttack`. It has no carrier on this dist and no stat here.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.

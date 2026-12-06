@@ -298,9 +298,15 @@ fn reel_in(world: &mut World, player: i32, win: bool, consume_bait: bool) {
             let fd = &world.data.fishing_data;
             match fd.bait(bait).and_then(|b| b.pick_catch(roll)) {
                 Some(c) => {
+                    // `× getMul(FISHING_EXP_SP_BONUS, 1)` on both.
                     let lvl_mod = (level as f64).powf(2.2) * c.multiplier as f64;
-                    let xp = (fd.xp_rate_min * lvl_mod) as i64;
-                    let sp = (fd.sp_rate_min * lvl_mod) as i64;
+                    let bonus = crate::game_loop::helpers::stat_mul(
+                        world,
+                        player,
+                        crate::model::stats::Stat::FishingExpSpBonus,
+                    );
+                    let xp = (fd.xp_rate_min * lvl_mod * bonus) as i64;
+                    let sp = (fd.sp_rate_min * lvl_mod * bonus) as i64;
                     (c.item_id, xp, sp)
                 }
                 None => (0, 0, 0),

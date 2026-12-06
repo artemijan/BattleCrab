@@ -206,6 +206,17 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
     ("HateAttack", Stat::HateAttack),
     ("AutoAttackDamageBonus", Stat::AutoAttackDamageBonus),
     ("AddMaxMagicCriticalRate", Stat::AddMaxMagicCriticalRate),
+    // `AbstractStatPercentEffect`s (see [`PERCENT_EFFECTS`]).
+    ("BonusDropRate", Stat::BonusDropRate),
+    ("BonusDropAmount", Stat::BonusDropAmount),
+    ("BonusDropAdena", Stat::BonusDropAdena),
+    ("BonusSpoilRate", Stat::BonusSpoilRate),
+    ("BonusRaidPoints", Stat::BonusRaidPoints),
+    ("FishingExpSpBonus", Stat::FishingExpSpBonus),
+    ("RearDamage", Stat::RearDamageRate),
+    // `AbstractStatAddEffect`s; neither declares a `<mode>` on this dist.
+    ("DamageShieldResist", Stat::ReflectDamagePercentDefense),
+    ("EnchantRate", Stat::EnchantRate),
     ("PhysicalSkillPower", Stat::PhysicalSkillPower),
     ("MagicalSkillPower", Stat::MagicalSkillPower),
     // `SkillPowerAdd` — an `AbstractStatAddEffect` over `SKILL_POWER_ADD`.

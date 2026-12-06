@@ -408,6 +408,9 @@ pub(crate) fn apply_skill_damage(
         skill_id,
         cast_range,
     } = hit;
+    let damage = crate::game_loop::combat::do_attack_multipliers(
+        world, caster_oid, target_oid, damage, is_dot,
+    );
     record_overhit(world, caster_oid, target_oid, damage, over_hit);
     // `Formulas.calcCounterAttack`, which Java runs from `reduceCurrentHp`
     // *before* the damage lands ("Counterattacks happen before damage

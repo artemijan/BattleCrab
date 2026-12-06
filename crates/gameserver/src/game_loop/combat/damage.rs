@@ -141,6 +141,40 @@ pub(crate) fn fire_damage_events(
     crate::game_loop::skills::effects::absorb_damage(world, target, damage, hit)
 }
 
+/// `Creature.doAttack`'s opening multiplier, ahead of the counter, the magic
+/// reflect and the absorbs: on a hit that is neither a DoT nor a reflect, the
+/// attacker's `REAR_DAMAGE_RATE` when it stands behind the target
+/// (`isBehind`). Java's `IMMOBILE_DAMAGE_*` pair, which sits just above it,
+/// has no carrier on this dist and no stat here.
+///
+/// Both doAttack ports call it: the auto-attack before
+/// [`apply_attack_damage`], the skill hit at the top of `apply_skill_damage`.
+pub(crate) fn do_attack_multipliers(
+    world: &World,
+    attacker: i32,
+    target: i32,
+    damage: f64,
+    is_dot: bool,
+) -> f64 {
+    use crate::model::stats::Stat;
+    let mut damage = damage;
+    if !is_dot {
+        let pos = |oid| {
+            world
+                .objects
+                .get_component::<crate::model::components::space::Position>(&oid)
+                .copied()
+        };
+        if let (Some(a), Some(t)) = (pos(attacker), pos(target))
+            && crate::model::movement::get_position(a.x, a.y, t.x, t.y, t.heading)
+                == crate::model::movement::Position::Back
+        {
+            damage *= helpers::stat_mul(world, attacker, Stat::RearDamageRate);
+        }
+    }
+    damage
+}
+
 /// Damage application shared by auto-attacks (and reusable by future physical
 /// skills): route to the right victim kind, waking NPC AI / breaking player
 /// casts / killing at 0 HP. `is_dot` is Java `CreatureStatus.reduceHp`'s
@@ -389,9 +423,10 @@ fn reflect_damage(
     let Some(mods) = world.objects.get_component::<StatModifiers>(&target) else {
         return;
     };
-    let percent = crate::model::stat_finalize::finalize(mods, Stat::ReflectDamagePercent, 0.0);
-    // Java subtracts the *attacker's* `REFLECT_DAMAGE_PERCENT_DEFENSE` before
-    // the clamp; no skill on this dist grants it, so it is the 0 default.
+    // The target's `REFLECT_DAMAGE_PERCENT` less the attacker's
+    // `REFLECT_DAMAGE_PERCENT_DEFENSE` (`DamageShieldResist`), then the clamp.
+    let percent = crate::model::stat_finalize::finalize(mods, Stat::ReflectDamagePercent, 0.0)
+        - helpers::stat_value(world, attacker, Stat::ReflectDamagePercentDefense, 0.0);
     let percent = percent.min(limit);
     if percent <= 0.0 {
         return;

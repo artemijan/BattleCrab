@@ -474,6 +474,10 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
     // `Math.max(points / size, 1)` — a split never rounds anyone down to zero.
     let each = (total / members.len() as i32).max(1);
     for m in members {
+        // `× getValue(BONUS_RAID_POINTS, 1)`, each member's own.
+        let each = (f64::from(each)
+            * helpers::stat_value(world, m, crate::model::stats::Stat::BonusRaidPoints, 1.0))
+            as i32;
         if let Some(p) = world.objects.get_component_mut::<Player>(&m) {
             p.raidboss_points += each;
         }

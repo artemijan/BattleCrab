@@ -243,6 +243,27 @@ pub enum Stat {
     /// Java `ADD_MAX_MAGIC_CRITICAL_RATE` (`AddMaxMagicCriticalRate`),
     /// raising the playable `MaxMCritRate` cap in `MCritRateFinalizer`.
     AddMaxMagicCriticalRate,
+    /// Java `BONUS_DROP_RATE`, `BONUS_DROP_AMOUNT` and `BONUS_DROP_ADENA`
+    /// (`getMul`): the killer's death-drop chance, drop amount and adena
+    /// amount, also shown by the drop views.
+    BonusDropRate,
+    BonusDropAmount,
+    BonusDropAdena,
+    /// Java `BONUS_SPOIL_RATE` (`getMul`), the killer's spoil chance.
+    BonusSpoilRate,
+    /// Java `BONUS_RAID_POINTS` (`getValue(…, 1)`), each earner's raid points.
+    BonusRaidPoints,
+    /// Java `FISHING_EXP_SP_BONUS` (`getMul`), a fishing reward's XP and SP.
+    FishingExpSpBonus,
+    /// Java `REAR_DAMAGE_RATE` (`RearDamage`), `doAttack`'s from-behind
+    /// multiplier.
+    RearDamageRate,
+    /// Java `REFLECT_DAMAGE_PERCENT_DEFENSE` (`DamageShieldResist`), read off
+    /// the attacker and subtracted from the target's reflect percent.
+    ReflectDamagePercentDefense,
+    /// Java `ENCHANT_RATE` (`EnchantRate`), percent added to a graded item's
+    /// enchant chance.
+    EnchantRate,
     PhysicalSkillPower,
     MagicalSkillPower,
     /// Java `Stat.SKILL_POWER_ADD` — flat power added to a damage skill's

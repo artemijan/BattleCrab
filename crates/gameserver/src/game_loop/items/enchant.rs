@@ -520,8 +520,26 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
     let support_bonus = support.map(|s| s.bonus_rate).unwrap_or(0.0);
-    let final_chance = (chance_no_bonus + scroll.bonus_rate + support_bonus).min(100.0);
-    let success = world.roll_f64() * 100.0 < final_chance;
+    // `ENCHANT_RATE` counts for a graded item only (above NONE, below EVENT).
+    let crystal_level = target_tpl.crystal_type.level();
+    let enchant_rate_stat = if crystal_level
+        > crate::data::item_data::kinds::CrystalType::None.level()
+        && crystal_level < crate::data::item_data::kinds::CrystalType::Event.level()
+    {
+        crate::game_loop::helpers::stat_value(
+            world,
+            player,
+            crate::model::stats::Stat::EnchantRate,
+            0.0,
+        )
+    } else {
+        0.0
+    };
+    let final_chance =
+        (chance_no_bonus + scroll.bonus_rate + support_bonus + enchant_rate_stat).min(100.0);
+    // `(random < finalChance) || player.tryLuck()`.
+    let success = world.roll_f64() * 100.0 < final_chance
+        || crate::game_loop::character::luck::try_luck(world, player);
 
     // Java `RequestEnchantItem` `Config.LOG_ITEM_ENCHANTS` — but recorded once
     // here, at the decision, rather than duplicated across Java's six

@@ -215,6 +215,7 @@ mod skills_tests;
 mod snoop_tests;
 mod social_tests;
 mod special_camera_tests;
+mod stat_bonus_effect_tests;
 mod stat_up_tests;
 mod stealth_tests;
 mod subclass_tests;

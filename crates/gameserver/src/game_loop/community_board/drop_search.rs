@@ -106,9 +106,8 @@ pub(super) fn build_item_search_result(world: &World, item_name: &str) -> String
 }
 
 /// Port of `DropSearchBoard`'s `_bbs_search_drop` branch: the paged drop/spoil
-/// list for one item, each row at the server's real-time rate (the herb /
-/// premium / stat-bonus factors stay ×1, like the `NpcViewMod` preview — exact
-/// for the stock rates).
+/// list for one item, each row at the searching player's real-time rates
+/// ([`drop_view_rates`](crate::game_loop::npc::view::drop_view_rates)).
 pub(super) fn do_search_drop(world: &World, client_id: u32, params: &[&str]) {
     let (Some(item_id), Some(page)) = (
         params.get(1).and_then(|s| s.parse::<i32>().ok()),
@@ -123,7 +122,9 @@ pub(super) fn do_search_drop(world: &World, client_id: u32, params: &[&str]) {
         .get(&item_id)
         .cloned()
         .unwrap_or_default();
-    let rates = &world.cfg.rates;
+    let Some(player) = crate::game_loop::helpers::player_of(world, client_id) else {
+        return;
+    };
 
     let mut pages = list.len() / 14;
     if pages == 0 {
@@ -136,36 +137,9 @@ pub(super) fn do_search_drop(world: &World, client_id: u32, params: &[&str]) {
     if !list.is_empty() {
         let end = (list.len() - 1).min(start + 14);
         for d in list.iter().take(end + 1).skip(start) {
-            let rate_chance = drop_rate(
-                rates.spoil_drop_chance_multiplier,
-                rates.raid_drop_chance_multiplier,
-                rates.death_drop_chance_multiplier,
-                d.is_spoil,
-                d.is_raid,
-            ) * if d.is_spoil {
-                1.0
-            } else {
-                rates
-                    .drop_chance_by_id
-                    .get(&d.item_id)
-                    .copied()
-                    .unwrap_or(1.0)
-            };
-            let rate_amount = drop_rate(
-                rates.spoil_drop_amount_multiplier,
-                rates.raid_drop_amount_multiplier,
-                rates.death_drop_amount_multiplier,
-                d.is_spoil,
-                d.is_raid,
-            ) * if d.is_spoil {
-                1.0
-            } else {
-                rates
-                    .drop_amount_by_id
-                    .get(&d.item_id)
-                    .copied()
-                    .unwrap_or(1.0)
-            };
+            let (rate_chance, rate_amount) = crate::game_loop::npc::view::drop_view_rates(
+                world, player, d.is_raid, d.is_spoil, d.item_id,
+            );
             let min = fmt_amount(d.min as f64 * rate_amount);
             let max = fmt_amount(d.max as f64 * rate_amount);
             result.push_str(&format!(
@@ -194,18 +168,6 @@ pub(super) fn do_search_drop(world: &World, client_id: u32, params: &[&str]) {
         html.replace("%searchResult%", &result)
             .replace("%pages%", &pages_html)
     });
-}
-
-/// The `is_spoil`/`is_raid`/normal base-rate pick shared by the chance and
-/// amount branches (mirrors `NpcViewMod`'s drop-list preview).
-pub(super) fn drop_rate(spoil: f64, raid: f64, death: f64, is_spoil: bool, is_raid: bool) -> f64 {
-    if is_spoil {
-        spoil
-    } else if is_raid {
-        raid
-    } else {
-        death
-    }
 }
 
 /// Java prints `min * rate` / `max * rate` as a raw double; at stock (integer)

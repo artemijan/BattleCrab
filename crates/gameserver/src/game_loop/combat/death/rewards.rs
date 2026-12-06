@@ -467,6 +467,12 @@ struct DropCtx {
     by_id_chance: std::collections::HashMap<i32, f64>,
     by_id_amount: std::collections::HashMap<i32, f64>,
     champion_cfg: crate::config::ChampionConfig,
+    /// The killer's `BONUS_DROP_RATE`, `BONUS_DROP_AMOUNT`, `BONUS_DROP_ADENA`
+    /// and `BONUS_SPOIL_RATE` multipliers.
+    bonus_rate: f64,
+    bonus_amount: f64,
+    bonus_adena: f64,
+    bonus_spoil: f64,
 }
 
 impl DropCtx {
@@ -512,11 +518,8 @@ fn death_rate_chance(world: &World, ctx: &DropCtx, item_id: i32) -> f64 {
     if ctx.premium {
         rate *= premium_drop_mult(world, item_id, ctx.is_raid, PremiumDropRate::Chance);
     }
-    // Java also folds `Stat.BONUS_DROP_RATE` in here for a player killer. No
-    // skill, item or option on this dist declares `bonusDropRate` (nor
-    // `bonusDropAmount`/`bonusDropAdena`/`bonusSpoilRate`), so the term is a
-    // fixed 1.0 and is left out rather than plumbed to nothing.
-    rate
+    // "bonus drop rate effect".
+    rate * ctx.bonus_rate
 }
 
 /// The amount half of the same chain.
@@ -542,6 +545,11 @@ fn death_rate_amount(world: &World, ctx: &DropCtx, item_id: i32) -> f64 {
     };
     if ctx.premium {
         rate *= premium_drop_mult(world, item_id, ctx.is_raid, PremiumDropRate::Amount);
+    }
+    // "bonus drop amount effect", and the adena one on adena.
+    rate *= ctx.bonus_amount;
+    if item_id == ADENA_ID {
+        rate *= ctx.bonus_adena;
     }
     rate
 }
@@ -715,7 +723,8 @@ fn calculate_ungrouped_drops(
             chance *= world.cfg.premium.rate_spoil_chance;
             amount *= world.cfg.premium.rate_spoil_amount;
         }
-        (chance, amount)
+        // "bonus spoil rate effect".
+        (chance * ctx.bonus_spoil, amount)
     } else {
         (1.0, 1.0)
     };
@@ -837,6 +846,7 @@ fn drop_ctx(
         100.0,
     );
     let is_raid = t.is_raid();
+    let bonus = |stat| crate::game_loop::helpers::stat_mul(world, killer_oid, stat);
     let ctx = DropCtx {
         killer_level,
         victim_level: t.level,
@@ -860,6 +870,10 @@ fn drop_ctx(
         by_id_chance: r.drop_chance_by_id.clone(),
         by_id_amount: r.drop_amount_by_id.clone(),
         champion_cfg: world.cfg.champion.clone(),
+        bonus_rate: bonus(crate::model::stats::Stat::BonusDropRate),
+        bonus_amount: bonus(crate::model::stats::Stat::BonusDropAmount),
+        bonus_adena: bonus(crate::model::stats::Stat::BonusDropAdena),
+        bonus_spoil: bonus(crate::model::stats::Stat::BonusSpoilRate),
     };
     Some(ctx)
 }
