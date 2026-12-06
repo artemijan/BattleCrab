@@ -447,6 +447,8 @@ fn tax_zone_npc_wears_owner_crest_when_display_is_on() {
         crest_id: 11,
         crest_large_id: 12,
         ally_crest_id: 13,
+        variables: Default::default(),
+        mastery_skill_tasks: Vec::new(),
         ..test_clan(500, 5000)
     };
     world.clans.insert(500, clan);

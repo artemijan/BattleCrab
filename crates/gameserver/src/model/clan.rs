@@ -100,6 +100,96 @@ pub struct Clan {
     pub crest_id: i32,
     pub crest_large_id: i32,
     pub ally_crest_id: i32,
+    /// Java `Clan.getVariables()` — the `clan_variables` rows.
+    pub variables: ClanVariables,
+    /// Java `masterySkillTasks`: the pending `removeMasterySkill(id)` timers as
+    /// `(skill id, fire at ms)`. Transient, rebuilt at load from the stored
+    /// end times still in the future. A timer is not cancelled when its skill
+    /// is switched off early, so it still fires on a later activation, as in
+    /// Java. Only `removeAllMasteries` clears the list.
+    pub mastery_skill_tasks: Vec<(i32, i64)>,
+}
+
+/// Java `ClanVariables` keys.
+pub const CLAN_DEVELOPMENT_POINTS: &str = "CLAN_DEVELOPMENT_POINTS";
+pub const CLAN_MASTERY: &str = "CLAN_MASTERY_";
+pub const CLAN_MASTERY_SKILL_TIME: &str = "CLAN_MASTERY_SKILL_TIME_";
+
+/// Java `ClanVariables` (an `AbstractVariables` string map). Values are
+/// stored the way Java's `StatSet` writes them: `"true"` and decimal numbers.
+/// Every change goes straight to the DB through the caller; Java instead
+/// flushes on `ClanVariablesStoreInterval`, one minute after a `storeMe`, and
+/// at shutdown.
+#[derive(Debug, Clone, Default)]
+pub struct ClanVariables {
+    vars: std::collections::BTreeMap<String, String>,
+}
+
+impl ClanVariables {
+    pub fn from_rows(rows: impl IntoIterator<Item = (String, String)>) -> Self {
+        Self {
+            vars: rows.into_iter().collect(),
+        }
+    }
+
+    pub fn get(&self, var: &str) -> Option<&str> {
+        self.vars.get(var).map(String::as_str)
+    }
+
+    /// `getBoolean(var, false)` — `Boolean.parseBoolean`, so only "true"
+    /// (any case) is true.
+    pub fn get_bool(&self, var: &str) -> bool {
+        self.get(var)
+            .is_some_and(|v| v.eq_ignore_ascii_case("true"))
+    }
+
+    /// `getInt(var, 0)`.
+    pub fn get_int(&self, var: &str) -> i32 {
+        self.get(var)
+            .and_then(|v| v.trim().parse().ok())
+            .unwrap_or(0)
+    }
+
+    /// `getLong(var, 0)`.
+    pub fn get_long(&self, var: &str) -> i64 {
+        self.get(var)
+            .and_then(|v| v.trim().parse().ok())
+            .unwrap_or(0)
+    }
+
+    pub fn set(&mut self, var: &str, val: String) {
+        self.vars.insert(var.to_string(), val);
+    }
+
+    pub fn remove(&mut self, var: &str) -> bool {
+        self.vars.remove(var).is_some()
+    }
+}
+
+impl Clan {
+    /// Java `hasMastery(id)`.
+    pub fn has_mastery(&self, id: i32) -> bool {
+        self.variables.get_bool(&format!("{CLAN_MASTERY}{id}"))
+    }
+
+    /// Java `getUsedDevelopmentPoints()`.
+    pub fn used_development_points(&self) -> i32 {
+        self.variables.get_int(CLAN_DEVELOPMENT_POINTS)
+    }
+
+    /// Java `getTotalDevelopmentPoints()` — one point per level past 4.
+    pub fn total_development_points(&self) -> i32 {
+        (self.level - 4).max(0)
+    }
+
+    /// Java `getMasterySkillRemainingTime(id)`: -1 when no end time is
+    /// stored, else the signed ms left (negative once past), cast to `int`.
+    pub fn mastery_skill_remaining_time(&self, id: i32, now_ms: i64) -> i32 {
+        let end = self
+            .variables
+            .get_long(&format!("{CLAN_MASTERY_SKILL_TIME}{id}"));
+        if end == 0 { -1 } else { (end - now_ms) as i32 }
+    }
 }
 
 impl Clan {
@@ -546,6 +636,8 @@ mod pledge_class_tests {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         }
     }

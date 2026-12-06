@@ -54,6 +54,16 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<crate::model::cla
             .map(|r| (r.rank, r.privs))
             .filter(|&(rank, _)| rank != -1)
             .collect();
+        // Java `ClanVariables.restoreMe`.
+        let variables = crate::model::clan::ClanVariables::from_rows(
+            entity::clan_variables::Entity::find()
+                .filter(entity::clan_variables::Column::ClanId.eq(clan_id))
+                .all(db)
+                .await
+                .unwrap_or_default()
+                .into_iter()
+                .map(|r| (r.var, r.val)),
+        );
         // Sub-pledges (Java `Clan.restoreSubPledges`).
         let sub_pledges: std::collections::HashMap<i32, crate::model::clan::SubPledge> =
             entity::clan_subpledges::Entity::find()
@@ -93,6 +103,9 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<crate::model::cla
             crest_id: row.crest_id.unwrap_or(0),
             crest_large_id: row.crest_large_id.unwrap_or(0),
             ally_crest_id: row.ally_crest_id.unwrap_or(0),
+            variables,
+            // Filled by `clans::mastery::restore_tasks` once the clans are in.
+            mastery_skill_tasks: Vec::new(),
             skills,
             warehouse: crate::model::inventory::Warehouse::from_rows(&wh_rows),
             members: member_rows

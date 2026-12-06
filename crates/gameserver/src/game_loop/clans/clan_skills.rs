@@ -448,6 +448,33 @@ pub(crate) fn add_clan_skill(world: &mut World, clan_id: i32, skill_id: i32, lev
     }
 }
 
+/// Java `Clan.removeSkill(skill)`: drop the skill from the clan and its DB
+/// row, take it off every online member who has it, and resend each online
+/// member's skill list (Java resends it to all of them, holders or not).
+/// Java deletes only the row at the given level; the port keeps one row per
+/// skill id, so the id is enough.
+pub(crate) fn remove_clan_skill(world: &mut World, clan_id: i32, skill_id: i32) {
+    if let Some(c) = world.clans.get_mut(&clan_id) {
+        c.skills.remove(&skill_id);
+    }
+    let _ = world
+        .db
+        .send(DbCommand::DeleteClanSkill { clan_id, skill_id });
+    for oid in online_members(world, clan_id) {
+        if world
+            .objects
+            .get_component::<ClanSkills>(&oid)
+            .is_some_and(|c| c.0.contains_key(&skill_id))
+        {
+            crate::game_loop::skills::effects::handle_buff_expire(world, oid, skill_id);
+            if let Some(c) = world.objects.get_component_mut::<ClanSkills>(&oid) {
+                c.0.remove(&skill_id);
+            }
+        }
+        refresh_skill_list(world, oid);
+    }
+}
+
 /// Java `AdminSkill.adminGiveClanSkills`: grant the clan every pledge skill it
 /// qualifies for at its level (plus squad skills when `include_squad`), applying
 /// each to online members. Returns how many skills were granted; the caller does

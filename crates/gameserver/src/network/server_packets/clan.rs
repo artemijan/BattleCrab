@@ -15,6 +15,57 @@ pub struct PledgeStanding {
     pub at_war: bool,
 }
 
+/// Port of `pledgeV2/ExPledgeMasteryInfo`: used and total development
+/// points, a fixed count of 16, then for each node with id below 17 its id, a
+/// zero, and a state byte. The state is 2 when learned, 1 when learnable
+/// (the clan level is met and the previous node, or either alternative, is
+/// known), else 0.
+pub fn ex_pledge_mastery_info(
+    clan: &crate::model::clan::Clan,
+    masteries: &crate::data::clan_mastery_data::ClanMasteryData,
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PLEDGE_MASTERY_INFO);
+    w.write_i32(clan.used_development_points());
+    w.write_i32(clan.total_development_points());
+    w.write_i32(16);
+    for m in masteries.masteries().filter(|m| m.id < 17) {
+        w.write_i32(m.id);
+        w.write_i32(0);
+        let available = if clan.level < m.clan_level {
+            false
+        } else if m.previous_mastery_alt > 0 {
+            clan.has_mastery(m.previous_mastery) || clan.has_mastery(m.previous_mastery_alt)
+        } else if m.previous_mastery > 0 {
+            clan.has_mastery(m.previous_mastery)
+        } else {
+            true
+        };
+        w.write_u8(if clan.has_mastery(m.id) {
+            2
+        } else if available {
+            1
+        } else {
+            0
+        });
+    }
+    w.into_bytes()
+}
+
+/// Port of `pledgeV2/ExPledgeSkillInfo`.
+pub fn ex_pledge_skill_info(
+    skill_id: i32,
+    skill_level: i32,
+    time_left: i32,
+    availability: u8,
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PLEDGE_SKILL_INFO);
+    w.write_i32(skill_id);
+    w.write_i32(skill_level);
+    w.write_i32(time_left);
+    w.write_u8(availability);
+    w.into_bytes()
+}
+
 /// Port of `pledgeV2/ExPledgeShowInfoUpdate` — the clan window's level
 /// panel: the clan id, then `ClanLevelData`'s next-level cost and the common
 /// and elite caps at the clan's level.

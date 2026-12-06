@@ -43,6 +43,7 @@ pub mod clan_skills;
 mod crests;
 pub(crate) mod hall_auction;
 pub(crate) mod hall_function;
+pub(crate) mod mastery;
 mod membership;
 mod ranks;
 mod recruit;
@@ -60,7 +61,7 @@ pub(crate) use crests::refresh_clan_crest_on_members_for_test;
 pub(crate) use clan_skills::{
     add_clan_skill, apply_clan_advent, apply_clan_advent_on_login, apply_clan_skills_to_member,
     apply_siege_skills_to_leader, clan_skill_pairs, force_new_leader, give_clan_skills,
-    grant_residential_skills_to_clan, online_members, remove_clan_advent,
+    grant_residential_skills_to_clan, online_members, remove_clan_advent, remove_clan_skill,
     remove_clan_skills_from_member, strip_residential_skills_from_clan,
 };
 #[cfg(test)]
@@ -286,6 +287,8 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
         crest_id: 0,
         crest_large_id: 0,
         ally_crest_id: 0,
+        variables: Default::default(),
+        mastery_skill_tasks: Vec::new(),
         blood_alliance_count: 0,
     };
     let _ = world.db.send(DbCommand::InsertClan {

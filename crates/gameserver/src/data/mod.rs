@@ -13,6 +13,7 @@ pub mod castle_zone_data;
 pub mod category_data;
 pub mod clan_hall_data;
 pub mod clan_level_data;
+pub mod clan_mastery_data;
 pub mod cubic_data;
 pub mod cursed_weapon_data;
 /// The real datapack, loaded once per test process — the fixture every test
@@ -261,6 +262,8 @@ pub struct GameData {
     /// `ClanLevelData` — the reputation each clan level costs, and the member
     /// caps per level.
     pub clan_levels: clan_level_data::ClanLevelData,
+    /// `ClanMasteryData` — the clan mastery tree.
+    pub clan_masteries: clan_mastery_data::ClanMasteryData,
     /// `AgathionData` — the skills a worn agathion charm grants.
     pub agathions: AgathionData,
     pub experience_loss: ExperienceLossData,
@@ -418,6 +421,7 @@ impl GameData {
         let npc_data = NpcData::load_from_with(file_path, custom_npc_data);
         let cubic_data = CubicData::load_from(file_path);
         let agathions = AgathionData::load_from(file_path, &item_data, &skill_data);
+        let clan_masteries = clan_mastery_data::ClanMasteryData::load_from(file_path, &skill_data);
         let fishing_data = FishingData::load_from(file_path);
         let four_sepulchers = FourSepulchersData::load_from(file_path);
         let npc_ai_skills = NpcAiSkillIndex::build(&npc_data, &skill_data);
@@ -450,6 +454,7 @@ impl GameData {
             ensoul: EnsoulData::load_from(file_path),
             appearance,
             clan_levels: clan_level_data::ClanLevelData::load_from(file_path),
+            clan_masteries,
             agathions,
             experience_loss: ExperienceLossData::load_from_with(file_path, maximum_player_level),
             map_region: MapRegionData::load_from(file_path),
@@ -538,6 +543,7 @@ impl GameData {
             // Loaded, not empty: every clan-join path reads the member caps,
             // and a zero cap would refuse every invite (the file is 16 rows).
             clan_levels: clan_level_data::ClanLevelData::load_from(DIST_GAME),
+            clan_masteries: Default::default(),
             agathions: AgathionData::empty(),
             experience_loss: ExperienceLossData::empty(),
             map_region: MapRegionData::empty(),

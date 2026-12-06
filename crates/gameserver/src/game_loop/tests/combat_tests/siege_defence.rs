@@ -397,6 +397,8 @@ fn siege_attacker_hq_flag_is_respawn_point_and_destructible() {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );
@@ -501,6 +503,8 @@ fn attacker_clan(world: &mut World, player_oid: i32) {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );

@@ -121,6 +121,8 @@ fn mk_clan(id: i32, level: i32) -> Clan {
         crest_id: 0,
         crest_large_id: 0,
         ally_crest_id: 0,
+        variables: Default::default(),
+        mastery_skill_tasks: Vec::new(),
         blood_alliance_count: 0,
     }
 }

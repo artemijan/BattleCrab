@@ -32,6 +32,8 @@ fn pledge_class_table_matches_calculate_pledge_class() {
         crest_id: 0,
         crest_large_id: 0,
         ally_crest_id: 0,
+        variables: Default::default(),
+        mastery_skill_tasks: Vec::new(),
         blood_alliance_count: 0,
     };
     // (leader, member) expected pledge class per clan level.
@@ -159,6 +161,8 @@ fn clan_advent_aura_tracks_leader_online_state() {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );
@@ -248,6 +252,8 @@ fn the_profession_change_listener_honours_javas_leader_gate() {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );

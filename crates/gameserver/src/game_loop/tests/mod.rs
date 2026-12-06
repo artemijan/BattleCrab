@@ -393,6 +393,8 @@ fn test_clan(id: i32, leader_id: i32) -> Clan {
         crest_id: 0,
         crest_large_id: 0,
         ally_crest_id: 0,
+        variables: Default::default(),
+        mastery_skill_tasks: Vec::new(),
         blood_alliance_count: 0,
     }
 }
@@ -691,6 +693,8 @@ fn own_castle(world: &mut World, castle_id: i32) {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );
@@ -918,6 +922,7 @@ async fn character_create_inserts_into_real_schema() {
         ensoul: crate::data::EnsoulData::empty(),
         appearance: Default::default(),
         clan_levels: crate::data::clan_level_data::ClanLevelData::load_from(crate::data::DIST_GAME),
+        clan_masteries: Default::default(),
         agathions: crate::data::AgathionData::empty(),
         experience_loss: crate::data::ExperienceLossData::empty(),
         map_region: crate::data::MapRegionData::empty(),

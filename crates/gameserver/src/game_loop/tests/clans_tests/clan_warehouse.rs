@@ -38,6 +38,8 @@ fn clan_warehouse_withdrawal_is_leader_only_at_the_shipped_setting() {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );
@@ -119,6 +121,8 @@ fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );

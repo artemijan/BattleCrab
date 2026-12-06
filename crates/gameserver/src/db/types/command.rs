@@ -437,6 +437,17 @@ pub enum DbCommand {
         clan_id: i32,
         skill_id: i32,
     },
+    /// Java `ClanVariables.set` + store: one `clan_variables` row, replaced.
+    SaveClanVariable {
+        clan_id: i32,
+        var: String,
+        val: String,
+    },
+    /// Java `ClanVariables.remove` + store.
+    DeleteClanVariable {
+        clan_id: i32,
+        var: String,
+    },
     /// Fire-and-forget clan reputation persist (`Clan.setReputationScore`, which
     /// Java writes via `updateClanScoreInDb`).
     UpdateClanReputation {

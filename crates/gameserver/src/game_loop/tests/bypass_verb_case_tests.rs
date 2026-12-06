@@ -323,6 +323,8 @@ fn territory_status_names_the_lord_of_an_owned_castle() {
         crest_id: 0,
         crest_large_id: 0,
         ally_crest_id: 0,
+        variables: Default::default(),
+        mastery_skill_tasks: Vec::new(),
         blood_alliance_count: 0,
     };
     clan.members.push(model::clan::ClanMember {

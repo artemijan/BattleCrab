@@ -183,6 +183,12 @@ pub(crate) async fn run(
             DbCommand::DeleteClanSkill { clan_id, skill_id } => {
                 clans::delete_clan_skill(&db, clan_id, skill_id).await
             }
+            DbCommand::SaveClanVariable { clan_id, var, val } => {
+                clans::save_clan_variable(&db, clan_id, var, val).await
+            }
+            DbCommand::DeleteClanVariable { clan_id, var } => {
+                clans::delete_clan_variable(&db, clan_id, &var).await
+            }
             DbCommand::StoreCursedWeapon {
                 item_id,
                 char_id,

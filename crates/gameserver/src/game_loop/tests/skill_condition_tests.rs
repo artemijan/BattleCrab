@@ -576,6 +576,8 @@ fn op_pledge_wants_a_clan_of_that_level() {
         crest_id: 0,
         crest_large_id: 0,
         ally_crest_id: 0,
+        variables: Default::default(),
+        mastery_skill_tasks: Vec::new(),
         blood_alliance_count: 0,
     };
     clan.level = 4;
@@ -739,6 +741,8 @@ fn clan_owning_for_cond(id: i32) -> crate::model::clan::Clan {
         crest_id: 0,
         crest_large_id: 0,
         ally_crest_id: 0,
+        variables: Default::default(),
+        mastery_skill_tasks: Vec::new(),
         blood_alliance_count: 0,
     }
 }

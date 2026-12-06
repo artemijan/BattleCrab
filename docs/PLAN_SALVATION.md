@@ -734,10 +734,27 @@ Four tests used a retired quest as a probe and were re-pointed:
       *(Done 2026-12-06.)*
 - **Clans:**
   - `ClanLevelData` exp-based levelling. *(Done 2026-12-06.)*
-  - Mastery and development points.
+  - Mastery and development points. *(Done 2026-12-06.)*
   - Clan shop.
   - Contribution.
   - The pledge V2 packets that go with these: 14 client and about 11 server.
+
+**Clan mastery and development points — done 2026-12-06.**
+- **`clan_variables` is now live:** loaded with each clan, and each change written straight through (`SaveClanVariable` deletes then inserts, because the table has no key).
+  - Java flushes on `ClanVariablesStoreInterval`, one minute after a `storeMe`, and at shutdown.
+  - As in Java, a dissolved clan's rows stay.
+- **Data:** `ClanMasteryData` loads the 16 nodes. A node with an unknown skill is dropped, as in Java.
+- **Packets:** ex 0x144–0x148 (mastery info, set and reset; skill info and activate), answered with `ExPledgeMasteryInfo` (0x1E2) and `ExPledgeSkillInfo` (0x1E6). A node costs reputation and one development point; points are `level - 4`. The reset costs 10000.
+- **Timed skills:** the five timed mastery skills (19538–19542) last 15 days.
+  - Their removal timers are kept on the clan. They are rebuilt at load from the stored end times that are still in the future, and a 1 s sweep fires them.
+  - `Clan.removeSkill` is ported as `remove_clan_skill`.
+- **Java quirks kept:**
+  - The node lookup comes after the points check, and an unknown id ends silently.
+  - Switching a timed skill off needs its price on hand, refunds nothing and sends nothing.
+  - A switch-off doesn't cancel the old timer, which can then end a later activation early.
+  - A timed skill that expired while the server was down is never removed.
+  - Refusals are Java's `sendMessage` texts, including the "develpment" typo.
+- **Not ported:** `ExPledgeSkillActivate` (0x1E7), which Java never sends.
 
 **Clan levels (`ClanLevelData`) — done 2026-12-06.**
 - `ClanLevelData` loads the 16 rows (levels 0–15). Test worlds load the real file too, because every join path reads its caps.

@@ -903,6 +903,21 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_PLEDGE_LEVEL_UP => {
             crate::game_loop::clans::handle_ex_pledge_level_up(world, client_id)
         }
+        exop::EX_PLEDGE_MASTERY_INFO => {
+            crate::game_loop::clans::mastery::handle_mastery_info(world, client_id)
+        }
+        exop::EX_PLEDGE_MASTERY_SET => {
+            crate::game_loop::clans::mastery::handle_mastery_set(world, client_id, ex_body)
+        }
+        exop::EX_PLEDGE_MASTERY_RESET => {
+            crate::game_loop::clans::mastery::handle_mastery_reset(world, client_id)
+        }
+        exop::EX_PLEDGE_SKILL_INFO => {
+            crate::game_loop::clans::mastery::handle_skill_info(world, client_id, ex_body)
+        }
+        exop::EX_PLEDGE_SKILL_ACTIVATE => {
+            crate::game_loop::clans::mastery::handle_skill_activate(world, client_id, ex_body)
+        }
         exop::REQUEST_ITEM_ENSOUL => {
             crate::game_loop::items::ensoul::handle_request_item_ensoul(world, client_id, ex_body)
         }

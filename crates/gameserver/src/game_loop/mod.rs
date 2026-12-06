@@ -329,6 +329,15 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
         }
         if world
             .tick
+            .is_multiple_of(crate::game_loop::clans::mastery::SWEEP_PERIOD)
+        {
+            timed!(
+                "clan_mastery",
+                crate::game_loop::clans::mastery::sweep(&mut world)
+            );
+        }
+        if world
+            .tick
             .is_multiple_of(crate::game_loop::items::appearance::SWEEP_PERIOD)
         {
             timed!(

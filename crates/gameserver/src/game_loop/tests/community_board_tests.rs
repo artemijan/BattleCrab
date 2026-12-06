@@ -1063,6 +1063,8 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
                     crest_id: 0,
                     crest_large_id: 0,
                     ally_crest_id: 0,
+                    variables: Default::default(),
+                    mastery_skill_tasks: Vec::new(),
                     blood_alliance_count: 0,
                 },
             );
@@ -1177,6 +1179,8 @@ fn cb_test_clan(id: i32, name: &str, leader: i32, level: i32, castle_id: i32) ->
         crest_id: 0,
         crest_large_id: 0,
         ally_crest_id: 0,
+        variables: Default::default(),
+        mastery_skill_tasks: Vec::new(),
         blood_alliance_count: 0,
     }
 }

@@ -52,7 +52,6 @@ const UNWRITTEN_TABLES: &[(&str, &str)] = &[
         "character_tpbookmark",
         "teleport bookmarks — the handler is null in this build (row 15)",
     ),
-    ("clan_variables", "the port has no clan variable store"),
     ("commission_items", "the commission house is post-Interlude"),
     (
         "fort",
