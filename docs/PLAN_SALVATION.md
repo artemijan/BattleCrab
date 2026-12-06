@@ -719,8 +719,8 @@ Four tests used a retired quest as a probe and were re-pointed:
     - Enchant item options (`EnchantItemOptions.xml`, item mask bit 4).
       *(Done 2026-12-06.)*
     - Ensoul and visual ids in the item block and the multisell/store reads.
-      *(Ensoul done 2026-10-30. Visual ids done 2026-12-06 with the
-      appearance-stone system; the visual armor sets are still open. The
+      *(Ensoul done 2026-10-30. Visual ids and the visual armor sets done
+      2026-12-06 with the appearance-stone system. The
       `SetPrivateStoreListBuy` line still drops its augment, element and
       visual tail.)*
     - The `MultiSellList` maintain-enchantment display: Java's fallback to
@@ -847,7 +847,8 @@ Not ported: the `ON_PLAYER_SUMMON_AGATHION`/`UNSUMMON` events, whose only listen
   - The apply's `InventoryUpdate` lists a destroyed NORMAL extract as removed; Java lists it as modified.
   - A warehouse item's modification ends at the next load, not on the minute.
   - The expiry sends the full `UserInfo`, not just its appearance block.
-- **Still open:** the visual armor sets (`Visual_Sets.xml`). Sixteen FIXED looks are pieces of them, so `applyVisualSetSkills`/`removeVisualSetSkills` are reachable.
+- **Visual armor sets:** the set skills follow Java's listener, which runs twice per worn item. The first pass goes by item id. The second, when the item's look comes from a FIXED stone (`getStone(stoneId > 0 ? stoneId : visualId)`), goes by visual id and counts every worn item by its own `getVisualId()`. The set's enchant floor is read by item id in both passes. Java never reads `visual="true"`, so the port's skips of visual sets are gone: wearing the real pieces (Metal Suit, Ninja, Special Ops) completes those sets too. A FIXED look applied to or ending on a worn item re-derives the sets.
+  - **Not reproduced:** Java's `applyVisualSetSkills` grants every level of the set's skills once the set minimum is met, ignoring the per-skill piece counts, until the next equip settles them. Here the levels match the pieces worn.
 - **Found on the way:** 11 of the 13 `char_persistence` tests fail in the baseline. b8458176f made the DB thread send `CharactersLoaded` before `CharacterCreated`, and those tests still expect the old order. The new `item_appearance_persists` follows the current order.
 
 ### S11 — Remove the deviations (2 days)

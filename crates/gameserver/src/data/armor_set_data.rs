@@ -18,9 +18,9 @@
 //!   which no reachable set can reach. SKIP(census) — noted at the grant site.
 //! - **4** carry a `<stats>` block, and the swings are real: set 13 is STR +4 /
 //!   CON −1, set 19 INT +4 / WIT −1.
-//! - **0** come from `Visual_Sets.xml`. Visual sets key off an item's
-//!   `visualId`/appearance stone, which is a post-Interlude mechanic with no
-//!   items on this dist — SKIP(census), see [`ArmorSet::visual`].
+//! - `Visual_Sets.xml` adds 3 more (289-291). Their pieces are also the looks
+//!   of 16 FIXED appearance stones, so they are reached through an item's
+//!   visual id too — see [`crate::game_loop::items::armor_sets`].
 //!
 //! ## Why set skills ride the `SkillBook`
 //!
@@ -68,12 +68,9 @@ pub struct ArmorSetSkill {
 pub struct ArmorSet {
     pub id: i32,
     pub minimum_pieces: i32,
-    /// `visual="true"`. Java matches these against an item's `visualId` behind
-    /// an `AppearanceType.FIXED` stone. SKIP(census): no appearance stone or
-    /// visual-id item exists on this dist, and no set in `Visual_Sets.xml` has
-    /// obtainable pieces, so the visual branch is unreachable and unported —
-    /// the flag is parsed only so such a set can be *excluded* from the
-    /// by-item index rather than silently behaving like a real set.
+    /// `visual="true"`. Parsed as Java does, and like Java never read: a
+    /// visual set is matched by item id and, behind a FIXED appearance stone,
+    /// by visual id, the same as any set.
     pub visual: bool,
     pub required_items: Vec<i32>,
     pub optional_items: Vec<i32>,

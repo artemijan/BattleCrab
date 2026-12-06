@@ -20,7 +20,10 @@
 //!   the next load, not on the minute.
 //! - `onVisualLifeTimeEnd` sends the whole `UserInfo`, not only its
 //!   appearance block.
-//! - The armor-set skills a FIXED visual can complete are not ported yet.
+//! - A FIXED look applied to or taken off a worn item re-derives the armor-set
+//!   skills the way an equip does. Java's `applyVisualSetSkills` instead adds
+//!   every level of the set's skills once the set minimum is met (it skips the
+//!   per-skill piece counts), until the next equip settles them.
 
 use commons::network::PacketReader;
 
@@ -576,6 +579,10 @@ pub(crate) fn handle_apply(world: &mut World, client_id: u32, body: &[u8]) {
                 set_visual_id(world, player, target_oid, visual);
                 with_appearance(world, player, target_oid, |a| a.stone_id = stone.id);
             }
+            // `removeVisualSetSkills` / `applyVisualSetSkills` on a worn item.
+            if is_equipped(world, player, target_oid) {
+                items::armor_sets::refresh_armor_sets(world, player);
+            }
         }
         AppearanceType::None => {}
     }
@@ -643,6 +650,10 @@ fn set_visual_id(world: &mut World, player: i32, oid: i32, visual_id: i32) {
 /// tell them the item looks like itself again.
 fn end_modification(world: &mut World, player: i32, oid: i32) {
     with_appearance(world, player, oid, |a| *a = ItemAppearance::default());
+    // `removeVisualSetSkills`, which only acts on a worn item.
+    if is_equipped(world, player, oid) {
+        items::armor_sets::refresh_armor_sets(world, player);
+    }
     let Some(it) = item(world, player, oid) else {
         return;
     };

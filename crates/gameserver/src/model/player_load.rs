@@ -455,9 +455,12 @@ impl Player {
         // silently drop every armor-set passive, which is precisely how the
         // augment options regressed before they were re-derived here too.
         let mut skills = skills;
-        for (id, level) in
-            game_loop::items::armor_sets::granted_skills_for(&data.armor_sets, &inventory)
-        {
+        for (id, level) in game_loop::items::armor_sets::granted_skills_for(
+            &data.armor_sets,
+            &inventory,
+            &data.appearance,
+            c.race,
+        ) {
             skills.0.insert(id, level);
         }
         // Java `Player.restore`: `player.setNoble(rset.getInt("nobless") == 1)`,

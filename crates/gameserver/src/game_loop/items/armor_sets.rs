@@ -31,10 +31,11 @@
 //! is the behaviour Java's re-`applySkills` pass is groping toward. Re-check
 //! that intersection before putting a set skill into a skill tree.
 
+use crate::data::appearance_data::{AppearanceData, AppearanceType};
 use crate::data::armor_set_data::{ArmorSetData, ArmorSetStats};
 use crate::game_loop::admin::refresh_skill_list;
 use crate::model::components::skills::SkillBook;
-use crate::model::inventory::{Inventory, PaperdollSlot};
+use crate::model::inventory::{Inventory, ItemInstance, PaperdollSlot};
 use crate::world::World;
 
 /// Java `ArmorSet.ARMORSET_SLOTS` — the five slots `getLowestSetEnchant` walks.
@@ -55,9 +56,15 @@ const ARMOR_SET_SLOTS: [PaperdollSlot; 5] = [
 /// only `Chest` (Java's `SLOT_FULL_ARMOR` case sets `Legs` to null), so a
 /// one-piece body armor counts once rather than twice.
 fn pieces_count(inv: &Inventory, required: &[i32]) -> i32 {
+    pieces_count_by(inv, required, |it| it.item_id)
+}
+
+/// `ArmorSet.getPieceCount(player, idProvider)`: [`pieces_count`] matching each
+/// worn item by `id` (its item id, or its visual id for a visual set).
+fn pieces_count_by(inv: &Inventory, required: &[i32], id: impl Fn(&ItemInstance) -> i32) -> i32 {
     inv.equipped_items()
         .iter()
-        .filter(|it| required.contains(&it.item_id))
+        .filter(|it| required.contains(&id(it)))
         .count() as i32
 }
 
@@ -82,10 +89,14 @@ fn lowest_set_enchant(inv: &Inventory, required: &[i32], minimum_pieces: i32) ->
 
 /// Java `ArmorSet.hasOptionalEquipped` — is one of the set's optional items
 /// (the shield) worn?
-fn has_optional_equipped(inv: &Inventory, optional: &[i32]) -> bool {
+fn has_optional_equipped(
+    inv: &Inventory,
+    optional: &[i32],
+    id: impl Fn(&ItemInstance) -> i32,
+) -> bool {
     inv.equipped_items()
         .iter()
-        .any(|it| optional.contains(&it.item_id))
+        .any(|it| optional.contains(&id(it)))
 }
 
 /// The skills every worn set should be granting right now, as `(id, level)`.
@@ -95,31 +106,59 @@ fn has_optional_equipped(inv: &Inventory, optional: &[i32]) -> bool {
 /// the same skill id, the higher level wins — Java reaches the same place by
 /// skipping a grant when the player already has `>=` that level, and this way
 /// the outcome doesn't depend on which set is visited first.
-pub(crate) fn granted_skills_for(data: &ArmorSetData, inv: &Inventory) -> Vec<(i32, i32)> {
+///
+/// Java's listener runs twice per item: by item id, and — when the item's look
+/// comes from a FIXED appearance stone — by visual id, with every worn item
+/// then counted by its own visual id. The set's enchant floor is read by item
+/// id in both (`getSetEnchant(player)`). A `visual="true"` set is otherwise an
+/// ordinary set: Java never reads the flag, so wearing its real pieces counts.
+pub(crate) fn granted_skills_for(
+    data: &ArmorSetData,
+    inv: &Inventory,
+    appearance: &AppearanceData,
+    race: i32,
+) -> Vec<(i32, i32)> {
     let mut best: std::collections::BTreeMap<i32, i32> = std::collections::BTreeMap::new();
+    let visual_id = |it: &ItemInstance| appearance.visual_id(&it.appearance, race);
     // Only sets some equipped item belongs to can qualify — Java's
     // `getSets(item.getId())` per paperdoll item. Visiting sets rather than
     // items keeps a set from being evaluated once per worn piece.
     let mut seen_sets = std::collections::BTreeSet::new();
+    let mut seen_visual_sets = std::collections::BTreeSet::new();
     for it in inv.equipped_items() {
-        for &set_id in data.sets_for_item(it.item_id) {
-            if !seen_sets.insert(set_id) {
-                continue;
-            }
+        let by_id = data
+            .sets_for_item(it.item_id)
+            .iter()
+            .filter_map(|&set_id| seen_sets.insert(set_id).then_some((set_id, false)));
+        let by_id: Vec<(i32, bool)> = by_id.collect();
+        let visual = visual_id(it);
+        let fixed = visual > 0
+            && appearance
+                .stone(if it.appearance.stone_id > 0 {
+                    it.appearance.stone_id
+                } else {
+                    visual
+                })
+                .is_some_and(|s| s.kind == AppearanceType::Fixed);
+        let by_visual: Vec<(i32, bool)> = if fixed {
+            data.sets_for_item(visual)
+                .iter()
+                .filter_map(|&set_id| seen_visual_sets.insert(set_id).then_some((set_id, true)))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        for (set_id, by_visual) in by_id.into_iter().chain(by_visual) {
             let Some(set) = data.get(set_id) else {
                 continue;
             };
-            // The visual branch is unported (no appearance stones on this
-            // dist); a visual set must not behave like a real one.
-            if set.visual {
-                continue;
-            }
-            let pieces = pieces_count(inv, &set.required_items);
+            let id = |it: &ItemInstance| if by_visual { visual_id(it) } else { it.item_id };
+            let pieces = pieces_count_by(inv, &set.required_items, id);
             if pieces < set.minimum_pieces {
                 continue;
             }
             let lowest = lowest_set_enchant(inv, &set.required_items, set.minimum_pieces);
-            let has_optional = has_optional_equipped(inv, &set.optional_items);
+            let has_optional = has_optional_equipped(inv, &set.optional_items, id);
             for skill in &set.skills {
                 if skill.minimum_pieces > pieces
                     || skill.minimum_enchant > lowest
@@ -148,7 +187,15 @@ pub(crate) fn granted_skills_for(data: &ArmorSetData, inv: &Inventory) -> Vec<(i
 /// [`refresh_armor_sets`], which is what equip/unequip uses.
 pub(crate) fn recompute_armor_set_skills(world: &mut World, oid: i32) -> bool {
     let desired = match world.objects.get_component::<Inventory>(&oid) {
-        Some(inv) => granted_skills_for(&world.data.armor_sets, inv),
+        Some(inv) => granted_skills_for(
+            &world.data.armor_sets,
+            inv,
+            &world.data.appearance,
+            world
+                .objects
+                .get_component::<crate::model::Player>(&oid)
+                .map_or(0, |p| p.race),
+        ),
         None => Vec::new(),
     };
     let Some(book) = world.objects.get_component::<SkillBook>(&oid) else {
@@ -272,7 +319,7 @@ pub(crate) fn set_stat_sums_for(data: &ArmorSetData, inv: &Inventory) -> ArmorSe
             let Some(set) = data.get(set_id) else {
                 continue;
             };
-            if set.visual || set.stats.is_zero() {
+            if set.stats.is_zero() {
                 continue;
             }
             if pieces_count(inv, &set.required_items) >= set.minimum_pieces {
@@ -309,9 +356,6 @@ pub(crate) fn max_set_enchant_for(data: &ArmorSetData, inv: &Inventory) -> i32 {
             let Some(set) = data.get(set_id) else {
                 continue;
             };
-            if set.visual {
-                continue;
-            }
             best = best.max(lowest_set_enchant(
                 inv,
                 &set.required_items,

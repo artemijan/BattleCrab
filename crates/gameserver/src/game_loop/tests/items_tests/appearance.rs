@@ -407,3 +407,96 @@ fn a_race_barred_stone_hides_the_look() {
     assert_eq!(data.visual_id(&a, crate::enums::Race::Human as i32), 22664);
     assert_eq!(data.visual_id(&a, crate::enums::Race::Ertheia as i32), 0);
 }
+
+/// Metal Suit set (291, `Visual_Sets.xml`): Resurrection Device per piece.
+const RESURRECTION_DEVICE: i32 = 22918;
+
+fn with_sets(world: &mut World) {
+    world.data.armor_sets =
+        crate::data::armor_set_data::ArmorSetData::load_from(crate::data::DIST_GAME);
+}
+
+fn skill_level(world: &World, id: i32) -> Option<i32> {
+    world
+        .objects
+        .get_component::<crate::model::components::skills::SkillBook>(&PLAYER)
+        .and_then(|b| b.0.get(&id).copied())
+}
+
+/// A worn item with a FIXED look that is a visual-set piece counts towards the
+/// set, through `getVisualId`.
+#[test]
+fn a_fixed_look_counts_as_a_visual_set_piece() {
+    let (mut world, _rx) = world();
+    with_sets(&mut world);
+    give_item(&mut world, PLAYER, TARGET_OID, CHAIN_GAITERS, 1);
+    set_appearance(
+        &mut world,
+        TARGET_OID,
+        ItemAppearance {
+            visual_id: METAL_SUIT_PANTS,
+            stone_id: METAL_PANTS_STONE,
+            life_time: 0,
+        },
+    );
+    items::use_equipable_item(&mut world, CID, PLAYER, TARGET_OID);
+    assert_eq!(skill_level(&world, RESURRECTION_DEVICE), Some(1));
+
+    items::use_equipable_item(&mut world, CID, PLAYER, TARGET_OID);
+    assert_eq!(skill_level(&world, RESURRECTION_DEVICE), None);
+}
+
+/// A look not set by a FIXED stone (NORMAL/BLESSED copy) does not count.
+#[test]
+fn a_copied_look_is_not_a_set_piece() {
+    let (mut world, _rx) = world();
+    with_sets(&mut world);
+    give_item(&mut world, PLAYER, TARGET_OID, CHAIN_GAITERS, 1);
+    set_appearance(
+        &mut world,
+        TARGET_OID,
+        ItemAppearance {
+            visual_id: METAL_SUIT_PANTS,
+            ..Default::default()
+        },
+    );
+    items::use_equipable_item(&mut world, CID, PLAYER, TARGET_OID);
+    assert_eq!(skill_level(&world, RESURRECTION_DEVICE), None);
+}
+
+/// Java never reads `visual="true"`: the real piece completes the set too.
+#[test]
+fn a_real_visual_set_piece_counts() {
+    let (mut world, _rx) = world();
+    with_sets(&mut world);
+    give_item(&mut world, PLAYER, TARGET_OID, METAL_SUIT_PANTS, 1);
+    items::use_equipable_item(&mut world, CID, PLAYER, TARGET_OID);
+    assert_eq!(skill_level(&world, RESURRECTION_DEVICE), Some(1));
+}
+
+/// Applying the FIXED stone to worn gear grants the set skill; the look
+/// running out takes it away.
+#[test]
+fn restyling_worn_gear_moves_the_set_skill() {
+    let (mut world, _rx) = world();
+    with_sets(&mut world);
+    give_item(&mut world, PLAYER, TARGET_OID, CHAIN_GAITERS, 1);
+    items::use_equipable_item(&mut world, CID, PLAYER, TARGET_OID);
+    use_stone(&mut world, METAL_PANTS_STONE);
+    put_target(&mut world);
+    apply(&mut world);
+    assert_eq!(skill_level(&world, RESURRECTION_DEVICE), Some(1));
+
+    let now = commons::util::now_millis();
+    set_appearance(
+        &mut world,
+        TARGET_OID,
+        ItemAppearance {
+            visual_id: METAL_SUIT_PANTS,
+            stone_id: METAL_PANTS_STONE,
+            life_time: now - 1,
+        },
+    );
+    appearance::sweep(&mut world);
+    assert_eq!(skill_level(&world, RESURRECTION_DEVICE), None);
+}
