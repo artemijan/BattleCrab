@@ -28,6 +28,10 @@ pub const REQUEST_HARDWARE_INFO: u16 = 0xAE;
 pub const REQUEST_FLY_MOVE: u16 = 0x91;
 /// `RequestFlyMoveStart` — the Sayune jump button was pressed.
 pub const REQUEST_FLY_MOVE_START: u16 = 0xAD;
+/// The My Teleports family: one Ex id whose first int picks the request
+/// (`GamePacketHandler`'s special case — `ExClientPackets` lists 0x4E with a
+/// null factory). 0 info, 1 save, 2 modify, 3 delete, 4 teleport, 5 change.
+pub const EX_BOOKMARK_PACKET: u16 = 0x4E;
 /// `RequestExMagicSkillUseGround` — a GROUND-target cast aimed at a world
 /// position (G19, PLAN_G19_GROUND_CHANNELING.md).
 pub const REQUEST_EX_MAGIC_SKILL_USE_GROUND: u16 = 0x41;

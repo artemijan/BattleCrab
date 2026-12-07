@@ -1279,9 +1279,8 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
             amount: num("amount").unwrap_or(0),
         }),
         "OpSoulMax" => Some(SkillCondition::SoulMax),
-        // `getBookMarkSlot() + slots > 18` refuses; the slot count is always 0.
-        "CanBookmarkAddSlot" => Some(SkillCondition::Constant {
-            passes: num("teleportBookmarkSlots").unwrap_or(0) <= 18,
+        "CanBookmarkAddSlot" => Some(SkillCondition::CanBookmarkAddSlot {
+            slots: num("teleportBookmarkSlots").unwrap_or(0),
         }),
         "OpCanNotUseAirship" => Some(SkillCondition::CasterIsPlayer),
         // ---- world state --------------------------------------------------

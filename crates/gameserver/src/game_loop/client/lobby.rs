@@ -659,7 +659,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     for pkt in server_packets::send_all_macros(&bundle.macros) {
         session.send(pkt);
     }
-    session.send(ew::ex_get_bookmark_info());
+    session.send(ew::ex_get_bookmark_info(&bundle.player));
     for pkt in ew::item_lists(&bundle.inventory, data) {
         session.send(pkt);
     }

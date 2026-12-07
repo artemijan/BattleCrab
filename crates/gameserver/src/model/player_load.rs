@@ -341,6 +341,8 @@ impl Player {
             souls_seq: 0,
             vitality_points: c.vitality_points,
             pccafe_points: c.pccafe_points,
+            bookmark_slot: c.bookmark_slot,
+            bookmarks: c.bookmarks.iter().map(|b| (b.id, b.clone())).collect(),
             prime_points: c.prime_points,
             fame: 0,
             // `character_reco_bonus` row (Java `Player.loadRecommendations`).

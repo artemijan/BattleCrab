@@ -137,6 +137,7 @@ async fn char_data_of(
         let summons = load_summons(db, object_id).await;
         let shortcuts_by_index = load_shortcuts(db, object_id).await;
         let macros = load_macros(db, object_id).await;
+        let bookmarks = load_bookmarks(db, object_id).await;
         let friends = load_friends(db, object_id).await;
         let quests = load_quests(db, object_id).await;
         let skill_reuses = load_skill_reuses(db, object_id, active_index).await;
@@ -184,6 +185,8 @@ async fn char_data_of(
             last_access: row.last_access,
             vitality_points: row.vitality_points,
             pccafe_points: row.pccafe_points,
+            bookmark_slot: row.bookmarkslot,
+            bookmarks,
             // `characters.expBeforeDeath` → the live delta. Java's `restoreExp`
             // computes `(_expBeforeDeath - getExp())` at restore time, so the
             // subtraction belongs here rather than at the write.
@@ -591,6 +594,29 @@ pub(super) async fn characters_by_id(
         .all(db)
         .await
         .unwrap_or_default()
+}
+/// A character's `character_tpbookmark` rows (Java
+/// `Player.restoreTeleportBookmark`).
+async fn load_bookmarks(
+    db: &DatabaseConnection,
+    owner_id: i32,
+) -> Vec<crate::model::TeleportBookmark> {
+    entity::character_tpbookmark::Entity::find()
+        .filter(entity::character_tpbookmark::Column::CharId.eq(owner_id))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| crate::model::TeleportBookmark {
+            id: r.id,
+            x: r.x,
+            y: r.y,
+            z: r.z,
+            icon: r.icon,
+            tag: r.tag.unwrap_or_default(),
+            name: r.name,
+        })
+        .collect()
 }
 /// A character's `character_macroses` rows (Java `MacroList.restoreMe`),
 /// commands decoded from the `type,d1,d2[,cmd];…` column encoding.

@@ -48,10 +48,6 @@ const UNWRITTEN_TABLES: &[(&str, &str)] = &[
         "character_premium_items",
         "premium item delivery is post-Interlude",
     ),
-    (
-        "character_tpbookmark",
-        "teleport bookmarks — the handler is null in this build (row 15)",
-    ),
     ("commission_items", "the commission house is post-Interlude"),
     (
         "fort",
@@ -78,11 +74,6 @@ const UNWRITTEN_TABLES: &[(&str, &str)] = &[
 
 /// Columns of tables the port *does* write, that it leaves alone.
 const UNWRITTEN_COLUMNS: &[(&str, &str, &str)] = &[
-    (
-        "characters",
-        "bookmarkslot",
-        "teleport bookmarks — not portable",
-    ),
     (
         "characters",
         "cancraft",

@@ -291,6 +291,19 @@ fn eval(
         skill::condition::SkillCondition::EnergySaved { amount } => {
             ok(charges(world, caster) >= *amount)
         }
+        skill::condition::SkillCondition::CanBookmarkAddSlot { slots } => {
+            if helpers::player(world, caster).is_none() {
+                ok(false)
+            } else if crate::game_loop::character::bookmarks::slots(world, caster) + slots
+                > crate::game_loop::character::bookmarks::MAX_SLOTS
+            {
+                Err(Refusal(Some(RefusalLine::Sm(
+                    sm_ids::YOUR_NUMBER_OF_MY_TELEPORTS_SLOTS_HAS_REACHED_ITS_MAXIMUM_LIMIT,
+                ))))
+            } else {
+                Ok(())
+            }
+        }
         skill::condition::SkillCondition::SoulSaved { amount } => {
             ok(helpers::player(world, caster).is_some_and(|p| p.souls >= *amount))
         }

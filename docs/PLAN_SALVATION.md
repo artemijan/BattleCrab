@@ -626,7 +626,7 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - The custom mount skills Twilight Dragon (49991, a strider) and Wind Dragon (49992, a wyvern) mount a player through `mount(npcId, 0, false)`. The mount type comes from `MountType.findByNpcId`, which moved from `user_commands` to `admin::mounts`.
 - **Mount split, as Java has it:** `mount_player` is `mount(Summon)`, with the siege-zone gate and the feed clock. The shared `mount(…, use_food)` has neither gate.
 - **Behaviour change:** `//ride` now passes `false`, so an admin ride no longer gets hungry and ignores the siege zone, as in Java. The wyvern manager passes `true`.
-- `AddTeleportBookmarkSlot` waits on the bookmark subsystem (listed below).
+- `AddTeleportBookmarkSlot` waits on the bookmark subsystem (since ported).
 
 **`DamOverTimePercent`, `ResistSkill`, `TriggerSkillByHpPercent` — done 2026-12-07, from Essence.** Salvation's Java differs only cosmetically for the first two. The third drops Essence's two affected-by gates.
 - `DamOverTimePercent` (Curse of the Plains / Dark Abyss, Awful Soup, Blood Siphon): `DamOverTime` with each tick a share of the current HP. Both share one tick body now.
@@ -714,13 +714,23 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - Not modelled: `ON_TRAP_ACTION` (no script listens), the olympiad damage tally (see the gap below), and rewards credited to the owner for a trap kill.
 - The census is down to 15 entries: fortresses, teleport bookmarks, airships, the Block Checker, the Doppelganger, and `TeleportToNpc`.
 
+**Teleport bookmarks (My Teleports) — done 2026-12-07, from Salvation's Java (Essence has none).** `game_loop::character::bookmarks`.
+- Ex `0x4E` is sub-dispatched on its first int, as `GamePacketHandler` does: 0 info, 1 save, 2 modify, 3 delete, 4 teleport, 5 change (empty in Java).
+- `characters.bookmarkslot` and `character_tpbookmark` load with the character, live on `Player` (`bookmark_slot`, `bookmarks` in id order), and are written with the character save like macros. Java writes each change at once. Character deletion removes the rows.
+- `ExGetBookMarkInfo` now carries the slot count and the list, at enter-world and after every change.
+- Saving spends `BookmarkConsumeItemId` (the My Teleport Flag, 20033, with its own "no flag" line; another item gets `INCORRECT_ITEM_COUNT_2`) and takes the lowest free id. Going spends a My Teleport Scroll (13016) and jumps without the random offset.
+- `teleportBookmarkCondition` in Java's order: combat, siege state, duel, flying, olympiad match, paralysed, dead, drowning; saving also refuses in an active siege zone, clan hall, jail, castle and no-summon-friend zone; both refuse in a `NoBookmark` zone (`no_bookmark.xml` now loads) or aboard a boat. Not checked: `FORT` and `isInAirShip` (neither is ported).
+- `AddTeleportBookmarkSlot` raises the slots; `CanBookmarkAddSlot` refuses past 18 with its own line (2390).
+- Names and tags are cut to the columns' 50 characters; a longer one would otherwise fail the whole character save.
+- F44 fixed.
+- The census is down to 11 entries: fortresses (4), airships (2), the Block Checker (2), the Doppelganger (1) and `TeleportToNpc` (2). The traps note's "15" was a miscount: it was 13.
+
 **Gaps found while porting it** (each its own slice):
 - **Flare (10785)** sweeps `INVISIBLE` (which, after F42, includes traps hidden from the caster), but its `TrapRemove` refuses a trap the caster cannot see. So Flare answers each hidden trap with `INVALID_TARGET` and removes none. Java's intent is unclear; left as written pending a decision.
 - **Doppelganger.** `Doppelganger` and `DoppelgangerAI` (Incarnation 13302–13308: summoned clones that follow their summoner, take its target and attack) are unported, so Clone Attack's `SummonHallucination` has nothing to spawn.
 - The Adventurers' Guide and Black Judge scripts (`setShilensBreathDebuffLevel`, lowering a level 3+ breath to 2) are unported.
 - Airships (`AirShip`, the Gracia docks, fuel) are unported, so `RefuelAirship` has nothing to fuel.
 - The ability tree (`abilitySkillTree.xml`, `RequestAcquireAbilityList`, `RequestResetAbilityPoint`, ability points) is unported, so `AddSkillBySkill`'s carriers can't be learned.
-- **Teleport bookmarks.** `ExGetBookMarkInfo` always sends 0 slots, and the four bookmark client packets plus `characters.bookmarkslot` are not ported. `AddTeleportBookmarkSlot` (2587, 2610) has nothing to add to until they are.
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.
 - **`Summon.reduceCurrentHp`'s owner line** (`C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2`). Java only reaches it from the three-argument overload (zone damage, Transfer Pain, counters, Open Chest, GM kills), not from `doAttack`.
@@ -1067,6 +1077,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F39 `AddPcCafePoints` sends `ExPCCafePointInfo(currentPoints, upgradePoints, 1)`, the old total as the total and the new total as the amount added. The port sends the new total and the amount.
 - [x] F41 The single-target traps (Fire, Binding, Oblivion, Explosion: `ENEMY` + `SINGLE`) trigger on `getTargetsAffected(trap, trap)`. Java's `Single` scope answers with the trap itself, so they went off a second after being laid and their `ENEMY` cast at themselves failed. The port waits for the nearest non-friend within the template's aggro range and casts at it.
 - [x] F42 Detect Trap, Find Trap and Flare sweep `AffectObject.INVISIBLE` (`isInvisible()`), but a trap hides through `canBeSeen` and is never invisible, so they reached no trap. The port's `INVISIBLE` also takes a trap the caster cannot see.
+- [x] F44 `Player.teleportBookmarkGo` sends "My Teleport Scroll disappeared" before looking the bookmark up, so an unknown id says the scroll is gone while nothing is taken. The port sends it only when it takes the scroll.
 - [x] F43 `Attackable.addDamageHate` skips hate whenever the attacker's *owner* has a triggered trap, so for the half second a trap was going off, the owner's own hits made no hate either. The port skips hate only for the triggered trap itself.
 - [x] F40 `TeleportToPlayer` copies `checkSummonTargetStatus` without its `isOnEvent()` term, so anyone could jump into a TvT arena to a participant. The port runs the whole check.
 - [x] F37 `LimitSkill`'s cuts are fixed totals written for 30-second buffs, so Limit of Sigel 1's "decrease by 20%" (24 s) lengthens the 15-second Protection of Faith and Nine Aegis. The port never lengthens a buff.

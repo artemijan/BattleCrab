@@ -189,6 +189,19 @@ pub struct SubClass {
 /// system-shaped lives in the extracted components (`model/components.rs`;
 /// PLAN_ECS_STAGE2 §2). Owned by the `World` object registry once in game;
 /// the `InGame` session links to it by `object_id`.
+/// One saved My Teleport location (Java `TeleportBookmark`), a
+/// `character_tpbookmark` row.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TeleportBookmark {
+    pub id: i32,
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+    pub icon: i32,
+    pub tag: String,
+    pub name: String,
+}
+
 #[derive(Debug, Clone, bevy_ecs::component::Component)]
 pub struct Player {
     pub object_id: i32,
@@ -335,6 +348,13 @@ pub struct Player {
     pub vitality_points: i32,
     /// `characters.pccafe_points` — PC-cafe loyalty points (`//pccafepoints`).
     pub pccafe_points: i32,
+    /// `characters.bookmarkslot` — how many My Teleport locations the
+    /// character may save (Java `_bookmarkslot`), raised by the My Teleport
+    /// Book. See `game_loop::character::bookmarks`.
+    pub bookmark_slot: i32,
+    /// The saved My Teleport locations by id (Java `_tpbookmarks`, a sorted
+    /// map: the client lists them in id order).
+    pub bookmarks: std::collections::BTreeMap<i32, TeleportBookmark>,
     /// Account-scoped NCoin balance (`account_gsdata` "PRIME_POINTS",
     /// `//primepoints`). Mirror of the account var, loaded at enter-world.
     pub prime_points: i32,

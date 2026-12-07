@@ -1536,6 +1536,11 @@ pub enum SkillEffect {
     CreateCommonItem {
         recipe_level: i32,
     },
+    /// `handlers/skill/effects/AddTeleportBookmarkSlot.java` — the My
+    /// Teleport Book (2587, 2610): `amount` more My Teleport slots.
+    AddTeleportBookmarkSlot {
+        amount: i32,
+    },
     /// `handlers/skill/effects/AddPcCafePoints.java` — PA Points (2841).
     AddPcCafePoints {
         amount: i32,

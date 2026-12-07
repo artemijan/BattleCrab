@@ -129,6 +129,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "RemoveEquipPenalty" => vec![skill::effects::SkillEffect::RemoveEquipPenalty],
         "DetectHiddenObjects" => vec![skill::effects::SkillEffect::DetectHiddenObjects],
         "ChangeFishingMastery" => vec![skill::effects::SkillEffect::ChangeFishingMastery],
+        "AddTeleportBookmarkSlot" => vec![skill::effects::SkillEffect::AddTeleportBookmarkSlot {
+            amount: cx.int_param("amount", 0),
+        }],
         "AddPcCafePoints" => vec![skill::effects::SkillEffect::AddPcCafePoints {
             amount: cx.int_param("amount", 0),
         }],

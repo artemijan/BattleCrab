@@ -15,17 +15,6 @@
 //!   the port validates its arguments and answers with the same usage message
 //!   Java sends after logging, so there is no exception to gate.
 //!
-//! # Read by Java, blocked on an unported feature
-//!
-//! * **`BookmarkConsumeItemId`** (20033, "My Teleport Flag") — the item
-//!   `Player.teleportBookmarkAdd` spends to save a teleport bookmark. The
-//!   bookmark subsystem is not ported: its four client packets arrive on Ex
-//!   `0x4E` and nothing here dispatches them, so `ExGetBookMarkInfo` goes out
-//!   at login declaring zero slots and no bookmark is ever saved. Unlike the
-//!   keys above this one is **not** dead in Java — the datapack does ship the
-//!   slot-granting effect and the flag item — so it is listed here rather than
-//!   with them, and it lands when the subsystem does.
-//!
 //! (`CustomTeleportTable` is dead in Java too but *does* have a field below,
 //! decided when the loader cluster landed. The two treatments are not a
 //! disagreement about the key: a field costs nothing and stops the next audit
@@ -411,6 +400,10 @@ pub struct GeneralConfig {
     /// freight. The port's save is a single transaction over all of it, so this
     /// selects whether the item half is included.
     pub update_items_on_char_store: bool,
+    /// `BookmarkConsumeItemId` (dist 20033 "My Teleport Flag", Java default
+    /// `-1`) — the item saving a My Teleport location spends; `<= 0` makes it
+    /// free. See `game_loop::character::bookmarks`.
+    pub bookmark_consume_item_id: i32,
     /// `DatabaseCleanUp` (`IdManager.ini`, dist **True**, Java default `true`) — delete orphaned
     /// rows at boot: every child table whose owning character, clan, item or
     /// forum is gone. Java runs 50 statements over 43 tables in `IdManager`;
@@ -779,6 +772,7 @@ impl GeneralConfig {
             // `false`, which is the silently-lossy branch.
             multiple_item_drop: p.get_bool("MultipleItemDrop", true),
             update_items_on_char_store: p.get_bool("UpdateItemsOnCharStore", false),
+            bookmark_consume_item_id: p.get_int("BookmarkConsumeItemId", -1),
             database_clean_up: true,
             first_object_id: 268_435_456,
             last_object_id: i32::MAX,

@@ -98,6 +98,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
     let vitals = world.objects.get_component::<Vitals>(&object_id)?;
     let pvitals = world.objects.get_component::<PlayerVitals>(&object_id)?;
     let base = db::PlayerSnapshot::of(p, pos, vitals, pvitals);
+    let bookmarks = p.bookmarks.values().cloned().collect();
 
     // The whole persisted item set = inventory + warehouse + freight (the save
     // deletes any `items` row not present, so every container must be included).
@@ -312,6 +313,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         variables,
         shortcuts,
         macros,
+        bookmarks,
         quests,
         skill_reuses,
         skill_buffs,

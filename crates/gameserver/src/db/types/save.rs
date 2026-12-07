@@ -99,6 +99,8 @@ pub struct PlayerSnapshot {
     pub base_class_id: i32,
     pub vitality_points: i32,
     pub pccafe_points: i32,
+    /// `characters.bookmarkslot`.
+    pub bookmark_slot: i32,
     /// `characters.expBeforeDeath` — Java `Player._expBeforeDeath`, the exp
     /// total the character had **before** its last death, so a resurrection
     /// can hand back a percentage of what the death penalty took. Java stores
@@ -151,6 +153,7 @@ impl PlayerSnapshot {
             base_class_id: p.base_class_id,
             vitality_points: p.vitality_points,
             pccafe_points: p.pccafe_points,
+            bookmark_slot: p.bookmark_slot,
             // The column is Java's absolute "exp before the death"; the live
             // side keeps the delta, so re-add the current total. Zero when
             // there is nothing to restore, which is also what Java writes once
@@ -211,6 +214,9 @@ pub struct PlayerSaveData {
     pub shortcuts: Vec<crate::model::shortcut::Shortcut>,
     /// Macro definitions (`Macros` component).
     pub macros: Vec<crate::model::shortcut::Macro>,
+    /// My Teleport locations (`Player::bookmarks`), the whole
+    /// `character_tpbookmark` set for the character.
+    pub bookmarks: Vec<crate::model::TeleportBookmark>,
     /// Quest states + vars (`Quests` component), keyed by quest name.
     pub quests: std::collections::HashMap<String, crate::model::quest::QuestState>,
     /// Live skill reuse cooldowns (`Reuses` component) as `character_skills_save`

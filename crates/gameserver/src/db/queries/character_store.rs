@@ -348,6 +348,7 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         base_class: Set(b.base_class_id),
         vitality_points: Set(b.vitality_points),
         pccafe_points: Set(b.pccafe_points),
+        bookmarkslot: Set(b.bookmark_slot),
         exp_before_death: Set(Some(b.exp_before_death)),
         nobless: Set(if b.noble { 1 } else { 0 }),
         online: Set(Some(0)),
@@ -675,6 +676,25 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         macro_upsert(char_id, m).exec(&tx).await?;
     }
 
+    entity::character_tpbookmark::Entity::delete_many()
+        .filter(entity::character_tpbookmark::Column::CharId.eq(char_id))
+        .exec(&tx)
+        .await?;
+    for b in &s.bookmarks {
+        entity::character_tpbookmark::Entity::insert(entity::character_tpbookmark::ActiveModel {
+            char_id: Set(char_id),
+            id: Set(b.id),
+            x: Set(b.x),
+            y: Set(b.y),
+            z: Set(b.z),
+            icon: Set(b.icon),
+            tag: Set(Some(b.tag.clone())),
+            name: Set(b.name.clone()),
+        })
+        .exec(&tx)
+        .await?;
+    }
+
     entity::character_quests::Entity::delete_many()
         .filter(entity::character_quests::Column::CharId.eq(char_id))
         .exec(&tx)
@@ -846,6 +866,13 @@ pub(crate) async fn delete_char(db: &DatabaseConnection, char_id: i32) {
         .await
     {
         warn!("DB thread: delete_char character_quests failed: {e}");
+    }
+    if let Err(e) = character_tpbookmark::Entity::delete_many()
+        .filter(character_tpbookmark::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_tpbookmark failed: {e}");
     }
     if let Err(e) = character_recipebook::Entity::delete_many()
         .filter(character_recipebook::Column::CharId.eq(char_id))

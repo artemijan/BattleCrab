@@ -111,6 +111,9 @@ pub struct CharData {
     /// `characters.pccafe_points` (PC bang loyalty points; capped by
     /// `PC_CAFE_MAX_POINTS`). Character-scoped like vitality.
     pub pccafe_points: i32,
+    /// `characters.bookmarkslot` and the `character_tpbookmark` rows.
+    pub bookmark_slot: i32,
+    pub bookmarks: Vec<crate::model::TeleportBookmark>,
     /// Account-scoped `account_gsdata` "PRIME_POINTS" (NCoin balance). Loaded at
     /// selection alongside the character row; not a `characters` column.
     pub prime_points: i32,

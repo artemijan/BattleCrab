@@ -314,6 +314,7 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
                         .collect(),
                     shortcuts: b.shortcuts.0.values().cloned().collect(),
                     macros: b.macros.entries.clone(),
+                    bookmarks: b.player.bookmarks.values().cloned().collect(),
                     quests: b.quests.0.clone(),
                     skill_reuses: reuses_to_save(world, Some(&b.reuses)),
                     // This character never spawned, so its buffs were never

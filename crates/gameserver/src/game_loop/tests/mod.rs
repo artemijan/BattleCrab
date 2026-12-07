@@ -72,6 +72,7 @@ mod baium_tests;
 mod basic_property_tests;
 mod block_list_tests;
 mod boats_tests;
+mod bookmark_tests;
 mod boss_respawn_tests;
 mod boss_zone_tests;
 mod bot_report_tests;
@@ -851,6 +852,8 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         last_access: 0,
         vitality_points: 0,
         pccafe_points: 0,
+        bookmark_slot: 0,
+        bookmarks: Vec::new(),
         prime_points: 0,
         access_level: 0,
         noble: false,

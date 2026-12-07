@@ -705,6 +705,10 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         // upstream ever builds or sends one. There is nothing here to port
         // (verified 2026-08-07).
         exop::REQUEST_USER_BAN_INFO => {}
+        // My Teleports (IN_GAME): sub-dispatched on the body's first int.
+        exop::EX_BOOKMARK_PACKET => {
+            crate::game_loop::character::bookmarks::handle_request(world, client_id, ex_body);
+        }
         // Sayune (IN_GAME): the jump button, and each hop after it.
         exop::REQUEST_FLY_MOVE_START => {
             crate::game_loop::space::sayune::handle_request_fly_move_start(world, client_id);

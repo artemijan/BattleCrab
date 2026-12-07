@@ -49,6 +49,9 @@ pub enum SkillCondition {
     /// cap, with its own "force has reached maximum capacity" message. This is
     /// what stops a charge skill from being cast at full charges.
     EnergyMax { amount: i32 },
+    /// `CanBookmarkAddSlot` — a player caster whose My Teleport slots plus
+    /// `slots` stay within 18, refused with its own "maximum limit" line.
+    CanBookmarkAddSlot { slots: i32 },
     /// `SoulSaved` — a player caster holding at least `amount` souls.
     SoulSaved { amount: i32 },
     /// `OpSoulMax` — the caster's souls are still below `MAX_SOULS`, so a

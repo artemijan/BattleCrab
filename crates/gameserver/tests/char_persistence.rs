@@ -80,6 +80,7 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
             base_class_id: c.base_class_id,
             vitality_points: c.vitality_points,
             pccafe_points: c.pccafe_points,
+            bookmark_slot: c.bookmark_slot,
             noble: false,
         },
         items: c.items.clone(),
@@ -95,6 +96,7 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
         summons: c.summons.clone(),
         shortcuts: c.shortcuts.clone(),
         macros: c.macros.clone(),
+        bookmarks: c.bookmarks.clone(),
         quests: c.quests.clone(),
         skill_reuses: c.skill_reuses.clone(),
         skill_buffs: c.skill_buffs.clone(),
@@ -521,6 +523,17 @@ async fn shortcuts_and_macros_persist() {
     save.base.pccafe_points = 4200;
     // Raid points ride the same `characters` row (G23).
     save.base.raidboss_points = 137;
+    // My Teleports: the slot column and the `character_tpbookmark` rows.
+    save.base.bookmark_slot = 6;
+    save.bookmarks = vec![gameserver::model::TeleportBookmark {
+        id: 2,
+        x: 10,
+        y: -20,
+        z: 30,
+        icon: 4,
+        tag: "T".into(),
+        name: "Home".into(),
+    }];
     for sc in save
         .shortcuts
         .iter_mut()
@@ -539,6 +552,7 @@ async fn shortcuts_and_macros_persist() {
         acronym: String::new(),
         commands: vec![],
     }];
+    let save_bookmarks = save.bookmarks.clone();
     cmd_tx
         .send(DbCommand::StorePlayer {
             save: Box::new(save),
@@ -578,6 +592,8 @@ async fn shortcuts_and_macros_persist() {
             );
             assert_eq!(c.pccafe_points, 4200, "pccafe points persisted");
             assert_eq!(c.raidboss_points, 137, "raid points persisted");
+            assert_eq!(c.bookmark_slot, 6, "bookmark slots persisted");
+            assert_eq!(c.bookmarks, save_bookmarks, "bookmarks persisted");
         }
         _ => panic!("expected CharactersLoaded"),
     }

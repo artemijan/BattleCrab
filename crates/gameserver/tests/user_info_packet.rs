@@ -69,6 +69,8 @@ async fn user_info_test() {
         souls_seq: 0,
         vitality_points: 0,
         pccafe_points: 0,
+        bookmark_slot: 0,
+        bookmarks: Default::default(),
         pc_cafe_seq: 0,
         prime_points: 0,
         fame: 0,

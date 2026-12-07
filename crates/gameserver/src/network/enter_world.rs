@@ -661,12 +661,22 @@ pub fn ex_vitality_point_info(points: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `ExGetBookMarkInfoPacket` (0x85) — no teleport bookmarks.
-pub fn ex_get_bookmark_info() -> Vec<u8> {
+/// `ExGetBookMarkInfoPacket` (0x85) — the My Teleports window: the slot
+/// count, then every saved location in id order.
+pub fn ex_get_bookmark_info(player: &crate::model::Player) -> Vec<u8> {
     let mut w = ex(0x85);
     w.write_i32(0); // dummy
-    w.write_i32(0); // bookmark slot
-    w.write_i32(0); // bookmark count
+    w.write_i32(player.bookmark_slot);
+    w.write_i32(player.bookmarks.len() as i32);
+    for b in player.bookmarks.values() {
+        w.write_i32(b.id);
+        w.write_i32(b.x);
+        w.write_i32(b.y);
+        w.write_i32(b.z);
+        w.write_string(&b.name);
+        w.write_i32(b.icon);
+        w.write_string(&b.tag);
+    }
     w.into_bytes()
 }
 

@@ -101,8 +101,8 @@ pub enum ZoneKind {
     /// Java `ConditionZone` (`no_drop_item.xml`, `no_bookmark.xml`): a zone
     /// whose whole behaviour is a pair of boolean `<stat>`s it latches onto the
     /// players inside — `NoItemDrop` (`ZoneId.NO_ITEM_DROP`, read by
-    /// `RequestDropItem`) and `NoBookmark` (a later-chronicle feature with no
-    /// consumer here). The flags live in [`Zone::condition`]; queried by
+    /// `RequestDropItem`) and `NoBookmark` (`ZoneId.NO_BOOKMARK`, read by My
+    /// Teleports). The flags live in [`Zone::condition`]; queried by
     /// geometry (`no_item_drop_at`), never by membership mask — the u8 mask is
     /// full — so it claims no bit.
     Condition,
@@ -234,8 +234,8 @@ pub struct ConditionZoneParams {
     /// `NoItemDrop` → `ZoneId.NO_ITEM_DROP`: `RequestDropItem` refuses the
     /// drop with `THAT_ITEM_CANNOT_BE_DISCARDED` while standing here.
     pub no_item_drop: bool,
-    /// `NoBookmark` → `ZoneId.NO_BOOKMARK`. Parsed for completeness; My
-    /// Teleport bookmarks are a post-Interlude feature, so nothing reads it.
+    /// `NoBookmark` → `ZoneId.NO_BOOKMARK`: My Teleports can neither save
+    /// nor use a location here (`Player.teleportBookmarkCondition`).
     pub no_bookmark: bool,
 }
 
@@ -370,9 +370,9 @@ impl ZoneData {
             // `no_drop_item.xml` is uniformly `ConditionZone` carrying
             // `NoItemDrop` — the areas (bascule bridge, Underground Coliseum,
             // …) where `RequestDropItem` must refuse. `no_bookmark.xml` is the
-            // sibling file; its flag has no consumer on Interlude, so it is
-            // deliberately not loaded.
+            // sibling file carrying `NoBookmark`, which My Teleports refuse.
             ("no_drop_item.xml", ZoneKind::Condition),
+            ("no_bookmark.xml", ZoneKind::Condition),
             // Row 10's four kinds, each in a file of its own bar the mother
             // trees. `ssq.xml`'s ten `MotherTreeZone`s are deliberately left
             // out with the rest of that file: they are the Seven Signs main
@@ -631,6 +631,13 @@ impl ZoneData {
         self.zones_at(x, y, z)
             .find(|zn| zn.kind == ZoneKind::Hq)
             .map(|zn| zn.castle_id)
+    }
+
+    /// Java `isInsideZone(ZoneId.NO_BOOKMARK)` — a `ConditionZone` declaring
+    /// `NoBookmark` covers this point, so My Teleports refuse it.
+    pub fn no_bookmark_at(&self, x: i32, y: i32, z: i32) -> bool {
+        self.zones_at(x, y, z)
+            .any(|zn| zn.condition.is_some_and(|c| c.no_bookmark))
     }
 
     /// Java `isInsideZone(ZoneId.NO_ITEM_DROP)` — a `ConditionZone` declaring
@@ -968,21 +975,28 @@ mod tests {
         // 190, Effect 218 → 225, ClanHall 48 → 57, Peace 134 → 108, Fishing
         // 13 → 21, NoSummonFriend 27 → 32, NoRestart 47 → 48, Damage 35 → 36.
         // 1460 → 1544: `sayune_zones.xml`'s 84 `SayuneZone`s.
-        assert_eq!(data.zones.len(), 1544);
+        // 1544 → 2618: `no_bookmark.xml`'s 1074 `ConditionZone`s (My Teleports).
+        assert_eq!(data.zones.len(), 2618);
         let count = |k: ZoneKind| data.zones.iter().filter(|z| z.kind == k).count();
         assert_eq!(count(ZoneKind::MotherTree), 6);
         assert_eq!(count(ZoneKind::NoStore), 18);
         assert_eq!(count(ZoneKind::NoSummonFriend), 32);
         assert_eq!(count(ZoneKind::Landing), 69);
-        assert_eq!(count(ZoneKind::Condition), 7, "no_drop_item.xml");
-        // Every zone in that file declares the flag, and nothing else does.
-        assert!(
+        assert_eq!(
+            count(ZoneKind::Condition),
+            7 + 1074,
+            "no_drop_item.xml + no_bookmark.xml"
+        );
+        // Each file's zones declare exactly its own flag.
+        let flagged = |f: fn(&ConditionZoneParams) -> bool| {
             data.zones
                 .iter()
-                .filter(|z| z.kind == ZoneKind::Condition)
-                .all(|z| z.condition.is_some_and(|c| c.no_item_drop)),
-            "every ConditionZone loaded carries NoItemDrop"
-        );
+                .filter(|z| z.condition.as_ref().is_some_and(f))
+                .count()
+        };
+        assert_eq!(flagged(|c| c.no_item_drop), 7);
+        assert_eq!(flagged(|c| c.no_bookmark), 1074);
+        assert_eq!(flagged(|c| c.no_item_drop || c.no_bookmark), 7 + 1074);
         // Steel Citadel's bascule bridge (the first zone in the file) refuses
         // drops; the sea outside it does not.
         assert!(data.no_item_drop_at(19000, 244100, 11400));
