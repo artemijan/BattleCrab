@@ -144,6 +144,7 @@ mod items_tests;
 mod limit_mp_tests;
 mod live_gap_tests;
 mod lobby_tests;
+mod magic_dot_and_expertise_tests;
 mod magic_resist_tests;
 mod mail_tests;
 mod mana_drain_tests;

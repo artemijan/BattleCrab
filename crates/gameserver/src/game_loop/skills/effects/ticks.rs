@@ -333,19 +333,30 @@ pub(crate) fn handle_dam_over_time_tick(
             _ => {}
         }
 
-        // `DamOverTime` / `DamOverTimePercent.onActionTime`: the second
-        // takes its tick as a share of the current HP.
-        let (power, ticks, can_kill, percent) = match effect {
+        // `DamOverTime`, `DamOverTimePercent` and `MagicalDamageOverTime`
+        // `.onActionTime`: the same body around three tick sizes — a flat
+        // power, a share of the current HP, a magic hit.
+        enum Tick {
+            Flat,
+            Percent,
+            Magic,
+        }
+        let (power, ticks, can_kill, kind) = match effect {
             SkillEffect::DamOverTime {
                 power,
                 ticks,
                 can_kill,
-            } => (*power, *ticks, *can_kill, false),
+            } => (*power, *ticks, *can_kill, Tick::Flat),
             SkillEffect::DamOverTimePercent {
                 power,
                 ticks,
                 can_kill,
-            } => (*power, *ticks, *can_kill, true),
+            } => (*power, *ticks, *can_kill, Tick::Percent),
+            SkillEffect::MagicalDamageOverTime {
+                power,
+                ticks,
+                can_kill,
+            } => (*power, *ticks, *can_kill, Tick::Magic),
             _ => continue,
         };
         if ticks <= 0 {
@@ -357,10 +368,15 @@ pub(crate) fn handle_dam_over_time_tick(
             .get_component::<Vitals>(&target_oid)
             .map(|v| v.cur_hp)
             .unwrap_or(0.0);
-        let mut damage = if percent {
-            dot_tick_damage(cur_hp * power, ticks, ratio_ms)
-        } else {
-            dot_tick_damage(power, ticks, ratio_ms)
+        let mut damage = match kind {
+            Tick::Flat => dot_tick_damage(power, ticks, ratio_ms),
+            Tick::Percent => dot_tick_damage(cur_hp * power, ticks, ratio_ms),
+            Tick::Magic => {
+                let hit = crate::game_loop::skills::instant::magical_dot_damage(
+                    world, caster_oid, target_oid, &skill, power,
+                );
+                dot_tick_damage(hit, ticks, ratio_ms)
+            }
         };
         if damage >= cur_hp - 1.0 {
             // A toggle that would bleed its bearer out switches off instead.

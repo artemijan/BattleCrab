@@ -95,6 +95,7 @@ pub(crate) fn apply_continuous_effects(
             e,
             SkillEffect::DamOverTime { .. }
                 | SkillEffect::DamOverTimePercent { .. }
+                | SkillEffect::MagicalDamageOverTime { .. }
                 | SkillEffect::HealOverTime { .. }
                 | SkillEffect::ManaDamOverTime { .. }
                 | SkillEffect::ManaHealOverTime { .. }
@@ -191,6 +192,7 @@ pub(crate) fn apply_continuous_effects(
             | SkillEffect::TriggerSkillByHpPercent { .. }
             | SkillEffect::EnableCloak
             | SkillEffect::IgnoreDeath
+            | SkillEffect::CrystalGradeModify { .. }
             | SkillEffect::Disarmor { .. }
             | SkillEffect::Compelling
             | SkillEffect::ReplaceSkillBySkill { .. }

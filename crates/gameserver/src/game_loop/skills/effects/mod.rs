@@ -105,7 +105,7 @@ pub(crate) use triggers::{
     fire_damage_dealt_triggers, fire_damage_received_triggers, fire_hp_change_triggers,
     fire_kill_triggers, fire_magic_type_triggers, fire_option_attack_triggers,
     fire_option_cast_triggers, handle_call_skill_cast, is_cheap_shot, is_ignoring_skill_effects,
-    skill_use_blocked,
+    skill_use_blocked, started_skills,
 };
 #[cfg(test)]
 pub(crate) use vitals::recharge_level_penalty;
@@ -837,7 +837,8 @@ pub(crate) fn apply_skill_effects(
             | SkillEffect::ResistSkill { .. }
             | SkillEffect::TriggerSkillByHpPercent { .. }
             | SkillEffect::EnableCloak
-            | SkillEffect::IgnoreDeath => {}
+            | SkillEffect::IgnoreDeath
+            | SkillEffect::CrystalGradeModify { .. } => {}
             // `onStart`/`onExit` (the skill lock) and the periodic ticks —
             // handled where the buff lands, ticks and expires.
             SkillEffect::DisableSkill { .. }
@@ -1112,7 +1113,7 @@ pub(crate) fn apply_skill_effects(
             // added to the effect list — i.e. only if the debuff landed. It is
             // applied after `apply_continuous_effects` reports that, below.
             SkillEffect::DamOverTime { .. } => {}
-            SkillEffect::DamOverTimePercent { .. } => {}
+            SkillEffect::DamOverTimePercent { .. } | SkillEffect::MagicalDamageOverTime { .. } => {}
             SkillEffect::DispelBySlotMyself { dispel } => {
                 dispel_by_slot_myself(world, target_oid, dispel);
             }

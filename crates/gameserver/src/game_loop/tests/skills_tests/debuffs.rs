@@ -380,9 +380,10 @@ fn a_trait_resistance_lowers_the_lethal_chance() {
         if resist {
             effects::merge_defence_traits(&mut world, npc_oid, &[(TraitType::Shock, 0.5)]);
         }
-        // magic-crit throwaway, then the full-lethal roll: 60 is under the
+        // magic-crit throwaway, the instant-kill-resist roll (resist 0, so
+        // it never evades), then the full-lethal roll: 60 is under the
         // unresisted 100 but over the halved 50.
-        world.force_rolls([0, 60]);
+        world.force_rolls([0, 0, 60]);
         effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
         world
             .objects

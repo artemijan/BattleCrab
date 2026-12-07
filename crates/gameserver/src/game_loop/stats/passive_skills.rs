@@ -28,6 +28,10 @@ pub(crate) fn refresh_conditioned_passives(world: &mut World, object_id: i32) {
     if recompute_conditioned_passives(world, object_id) {
         crate::game_loop::character::player_info::send_user_info(world, object_id);
     }
+    // Java's stat update ends with `refreshExpertisePenalty`, which is how a
+    // `CrystalGradeModify` passive coming or going moves the penalty. A no-op
+    // when nothing changed.
+    crate::game_loop::skills::expertise::refresh_expertise_penalty(world, object_id);
 }
 
 /// The HP-conditioned half of the same mechanism —

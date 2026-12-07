@@ -74,6 +74,32 @@ fn magic_damage(
     magic_damage_with(world, ctx, skill, m_atk, power, m_def, is_drain)
 }
 
+/// `MagicalDamageOverTime.onActionTime`'s `calcMagicDam(effector, effected,
+/// skill, mAtk, power, mDef, false, false, false)` — "In retail spiritshots
+/// change nothing", and a tick never crits. The failure roll is Java's too,
+/// made on every tick.
+pub(crate) fn magical_dot_damage(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+    power: f64,
+) -> f64 {
+    let ctx = CastCtx {
+        caster_oid,
+        target_oid,
+        mcrit: false,
+        ss: false,
+        sps: false,
+        bss: false,
+        shots_bonus: 1.0,
+        // Read only by `Heal`.
+        heal_caster: formulas::heal::HealCaster::Npc,
+    };
+    let m_def = effects::target_m_def(world, target_oid);
+    magic_damage(world, &ctx, skill, power, m_def, false)
+}
+
 /// [`magic_damage`] with the caster's mAtk supplied — `MagicalSoulDamage`
 /// scales it by its souls before handing it to `calcMagicDam`.
 fn magic_damage_with(

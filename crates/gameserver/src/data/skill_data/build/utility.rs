@@ -61,6 +61,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "TeleportToTarget" => vec![skill::effects::SkillEffect::TeleportToTarget],
         "EnableCloak" => vec![skill::effects::SkillEffect::EnableCloak],
         "IgnoreDeath" => vec![skill::effects::SkillEffect::IgnoreDeath],
+        "CrystalGradeModify" => vec![skill::effects::SkillEffect::CrystalGradeModify {
+            amount: cx.int_param("amount", 0),
+        }],
         // `params.getInt("radius")` has no default: a missing one throws.
         "FlyAway" => match value_at(params, "radius", level).and_then(|v| v.parse().ok()) {
             Some(radius) => vec![skill::effects::SkillEffect::FlyAway { radius }],

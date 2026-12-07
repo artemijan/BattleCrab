@@ -699,6 +699,7 @@ pub(crate) fn schedule_dam_over_time(
         .find_map(|e| match e {
             SkillEffect::DamOverTime { ticks, .. }
             | SkillEffect::DamOverTimePercent { ticks, .. }
+            | SkillEffect::MagicalDamageOverTime { ticks, .. }
             | SkillEffect::HealOverTime { ticks, .. }
             | SkillEffect::ManaDamOverTime { ticks, .. }
             | SkillEffect::MpConsumePerLevel { ticks, .. }

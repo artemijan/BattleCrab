@@ -1192,6 +1192,16 @@ pub enum SkillEffect {
         ticks: i32,
         can_kill: bool,
     },
+    /// `handlers/skill/effects/MagicalDamageOverTime.java` — [`DamOverTime`]
+    /// with each tick a magic hit: `calcMagicDam(mAtk, power, mDef)` with no
+    /// shots, crit or `bss`, times `getTicksMultiplier()`.
+    ///
+    /// [`DamOverTime`]: SkillEffect::DamOverTime
+    MagicalDamageOverTime {
+        power: f64,
+        ticks: i32,
+        can_kill: bool,
+    },
     /// `handlers/effecthandlers/Cp.java` — an instant CP change. `percent`
     /// selects Java's `PER` mode (a share of max CP) over `DIFF` (a flat
     /// amount). Braveheart 440 grants `+1000 DIFF`; Wrath 320 and Touch of
@@ -1494,6 +1504,12 @@ pub enum SkillEffect {
     /// `handlers/skill/effects/IgnoreDeath.java` — raises
     /// [`IGNORE_DEATH`](super::effect_flag::IGNORE_DEATH) while it lasts.
     IgnoreDeath,
+    /// `handlers/skill/effects/CrystalGradeModify.java` — the Expertise Rune
+    /// passives: `amount` grades added to the player's expertise for the
+    /// grade penalty (`Player.setExpertisePenaltyBonus`), 0 again on exit.
+    CrystalGradeModify {
+        amount: i32,
+    },
     /// `handlers/skill/effects/FlyAway.java` — Gust (1672) and the boss
     /// stuns: the effected is thrown to `effector radius + effected radius +
     /// radius` from the effector, along the line through it (so one already
