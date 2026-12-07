@@ -180,7 +180,7 @@ fn mount_wyvern(ctx: &mut QuestCtx) -> String {
     let player = ctx.player;
     crate::game_loop::admin::mounts::dismount(ctx.world, player);
     // Java `player.mount(WYVERN, 0, true)` — MountType.WYVERN ordinal 2.
-    crate::game_loop::admin::mounts::mount_player(ctx.world, player, WYVERN, 2);
+    crate::game_loop::admin::mounts::mount(ctx.world, player, WYVERN, 2, true);
     "wyvernmanager-04.html".to_string()
 }
 

@@ -622,7 +622,14 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - `false` (a dead effector) retires only a toggle, as Java's `BuffInfo` does.
 - Reuse note: the port keys reuse per skill, not per level as Java's `_reuseHashCode` does. Solidarity's 5 s reuse equals the pulse period, so the level swap still lands on the next pulse, as in Java.
 
+**`Ride` — done 2026-12-07, from Essence.**
+- The custom mount skills Twilight Dragon (49991, a strider) and Wind Dragon (49992, a wyvern) mount a player through `mount(npcId, 0, false)`. The mount type comes from `MountType.findByNpcId`, which moved from `user_commands` to `admin::mounts`.
+- **Mount split, as Java has it:** `mount_player` is `mount(Summon)`, with the siege-zone gate and the feed clock. The shared `mount(…, use_food)` has neither gate.
+- **Behaviour change:** `//ride` now passes `false`, so an admin ride no longer gets hungry and ignores the siege zone, as in Java. The wyvern manager passes `true`.
+- `AddTeleportBookmarkSlot` waits on the bookmark subsystem (listed below).
+
 **Gaps found while porting it** (each its own slice):
+- **Teleport bookmarks.** `ExGetBookMarkInfo` always sends 0 slots, and the four bookmark client packets plus `characters.bookmarkslot` are not ported. `AddTeleportBookmarkSlot` (2587, 2610) has nothing to add to until they are.
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.
 - **`Summon.reduceCurrentHp`'s owner line** (`C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2`). Java only reaches it from the three-argument overload (zone damage, Transfer Pain, counters, Open Chest, GM kills), not from `doAttack`.

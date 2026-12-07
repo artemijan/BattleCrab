@@ -630,6 +630,21 @@ pub(crate) fn apply_skill_effects(
                     crate::game_loop::servitor::unsummon(world, servitor);
                 }
             }
+            SkillEffect::Ride { npc_id } => {
+                // `if (!effected.isPlayer()) return; mount(_npcId, 0, false)`;
+                // the mount type is `MountType.findByNpcId`, NONE for an id
+                // in no mount category.
+                if world
+                    .objects
+                    .has_component::<crate::model::Player>(&target_oid)
+                {
+                    let mount_type =
+                        crate::game_loop::admin::mounts::mount_type_of(world, *npc_id).unwrap_or(0);
+                    crate::game_loop::admin::mounts::mount(
+                        world, target_oid, *npc_id, mount_type, false,
+                    );
+                }
+            }
             SkillEffect::SummonPet => {
                 crate::game_loop::servitor::summon_pet(world, target_oid);
             }

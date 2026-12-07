@@ -62,13 +62,14 @@ pub(super) fn ride_target(world: &World, object_id: i32) -> i32 {
 
 /// `AdminRide`'s `//ride_strider|ride_wolf|ride_wyvern` — mount the ride target
 /// on the fixed creature. Refused if already mounted or with a summon out.
-pub(super) fn admin_ride(world: &mut World, client_id: u32, object_id: i32, mount: Mount) {
+pub(super) fn admin_ride(world: &mut World, client_id: u32, object_id: i32, ride: Mount) {
     let target = ride_target(world, object_id);
     if has_mount_or_summon(world, target) {
         send_message(world, client_id, "Target already have a summon.");
         return;
     }
-    mount_player(world, target, mount.npc_id(), mount.mount_type());
+    // `player.mount(petRideId, 0, false)` — no siege gate, no feed clock.
+    mount(world, target, ride.npc_id(), ride.mount_type(), false);
 }
 
 /// Java `AdminRide`'s shared refusal gate — `player.isMounted() ||
@@ -84,6 +85,20 @@ pub(super) fn has_mount_or_summon(world: &World, target: i32) -> bool {
         || crate::game_loop::servitor::pet_of(world, target).is_some()
 }
 
+/// Java `Player.mount(Summon pet)`: the siege gate, then the shared mount
+/// body with the feed clock on. Only riding a summoned pet goes through here.
+pub(crate) fn mount_player(world: &mut World, target: i32, npc_id: i32, mount_type: u8) -> bool {
+    // Java's first gate: `if (!ALLOW_MOUNTS_DURING_SIEGE && isInsideZone(SIEGE))
+    // return false;` — silent, no message. **False** on this dist, so a rider
+    // standing in a live siege zone simply cannot mount. Only the `Summon`
+    // overload has it: the wyvern manager, `//ride` and the `Ride` effect go
+    // through `mount(npcId, 0, useFood)`, which does not look at the zone.
+    if !world.cfg.feature.allow_ride_mounts_during_siege && in_active_siege(world, target) {
+        return false;
+    }
+    mount(world, target, npc_id, mount_type, true)
+}
+
 /// Java `Player.mount(npcId, controlItemObjId, useFood)` +
 /// `setMount(npcId, getLevel())`: disarm both hands and stop toggles, then
 /// set the mount fields (mount level = the *rider's* level on this path),
@@ -91,15 +106,17 @@ pub(super) fn has_mount_or_summon(world: &World, target: i32) -> bool {
 /// UserInfo/CharInfo. Returns whether the mount happened (Java returns false
 /// when the weapon can't be removed or the rider is transformed).
 ///
-/// Java also starts the feed clock here ([`start_feed`]) — the gauge that
-/// drains every 10 s and force-dismounts at zero.
-pub(crate) fn mount_player(world: &mut World, target: i32, npc_id: i32, mount_type: u8) -> bool {
-    // Java's first gate: `if (!ALLOW_MOUNTS_DURING_SIEGE && isInsideZone(SIEGE))
-    // return false;` — silent, no message. **False** on this dist, so a rider
-    // standing in a live siege zone simply cannot mount.
-    if !world.cfg.feature.allow_ride_mounts_during_siege && in_active_siege(world, target) {
-        return false;
-    }
+/// `use_food` starts the feed clock ([`start_feed`]) — the gauge that drains
+/// every 10 s and force-dismounts at zero. A pet ride and the wyvern manager
+/// pass true; `//ride` and the `Ride` skill effect pass false, so their
+/// mounts never get hungry.
+pub(crate) fn mount(
+    world: &mut World,
+    target: i32,
+    npc_id: i32,
+    mount_type: u8,
+    use_food: bool,
+) -> bool {
     // Java: `if (!disarmWeapons() || !disarmShield() || isTransformed())
     // return false;` — then `getEffectList().stopAllToggles()`. The disarm is
     // load-bearing for the client, not cosmetic: a mounted paperdoll that
@@ -132,14 +149,16 @@ pub(crate) fn mount_player(world: &mut World, target: i32, npc_id: i32, mount_ty
     // `startFeed(pet.getId())` runs *before* Java unsummons the pet, so a live
     // pet's own food carries onto the mount's gauge; with no pet out (the
     // admin rides, the wyvern manager) the bar starts full.
-    let inherited = crate::game_loop::servitor::pet_of(world, target)
-        .and_then(|pet| {
-            world
-                .objects
-                .get_component::<crate::model::components::summons::PetOf>(&pet)
-        })
-        .map(|p| p.fed);
-    start_feed(world, target, inherited);
+    if use_food {
+        let inherited = crate::game_loop::servitor::pet_of(world, target)
+            .and_then(|pet| {
+                world
+                    .objects
+                    .get_component::<crate::model::components::summons::PetOf>(&pet)
+            })
+            .map(|p| p.fed);
+        start_feed(world, target, inherited);
+    }
     crate::game_loop::helpers::recalculate_player_stats_and_vitals(world, target);
     broadcast_ride(world, target, true);
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
@@ -508,4 +527,19 @@ pub(crate) fn is_hungry(world: &World, target: i32) -> bool {
         return false;
     };
     (feed as f64) < (limit as f64 / 100.0) * max as f64
+}
+
+/// Java `MountType.findByNpcId` — the pet template's mount category
+/// (`STRIDER` / `WYVERN_GROUP` / `WOLF_GROUP`), `None` for an unrideable pet.
+pub(crate) fn mount_type_of(world: &World, npc_id: i32) -> Option<u8> {
+    let c = &world.data.categories;
+    if c.contains("STRIDER", npc_id) {
+        Some(1)
+    } else if c.contains("WYVERN_GROUP", npc_id) {
+        Some(2)
+    } else if c.contains("WOLF_GROUP", npc_id) {
+        Some(3)
+    } else {
+        None
+    }
 }

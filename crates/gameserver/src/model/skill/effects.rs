@@ -904,6 +904,11 @@ pub enum SkillEffect {
     /// `handlers/skill/effects/Faceoff.java` — the `FACEOFF` flag, on a
     /// player.
     Faceoff,
+    /// `handlers/skill/effects/Ride.java` — a player mounts `npc_id` through
+    /// `mount(npcId, 0, false)`: no siege gate, no feed clock.
+    Ride {
+        npc_id: i32,
+    },
     /// `handlers/skill/effects/DuelistFury.java` — the `DUELIST_FURY` flag,
     /// on a player.
     DuelistFury,
