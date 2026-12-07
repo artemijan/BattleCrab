@@ -95,6 +95,28 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         }],
         "Distrust" => vec![skill::effects::SkillEffect::Distrust],
         // Java throws when both lists are empty, dropping the effect.
+        // `skillId1`/`skillLevel1`, `skillId2`/…, up to the first missing id;
+        // none at all throws.
+        "ResistSkill" => {
+            let mut skills = Vec::new();
+            for i in 1.. {
+                let id = cx.int_param(&format!("skillId{i}"), 0);
+                if id == 0 {
+                    break;
+                }
+                skills.push((id, cx.int_param(&format!("skillLevel{i}"), 0)));
+            }
+            if skills.is_empty() {
+                Vec::new()
+            } else {
+                vec![skill::effects::SkillEffect::ResistSkill { skills }]
+            }
+        }
+        "TriggerSkillByHpPercent" => vec![skill::effects::SkillEffect::TriggerSkillByHpPercent {
+            skill: (cx.int_param("skillId", 0), cx.int_param("skillLevel", 1)),
+            percent_from: cx.int_param("percentFrom", 0),
+            percent_to: cx.int_param("percentTo", 100),
+        }],
         "BlockSkill" => {
             let ints = |key: &str| -> Vec<i32> {
                 value_at(params, key, level)

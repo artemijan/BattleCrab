@@ -242,6 +242,10 @@ fn momentum_charge_gains_force_on_its_own_period() {
     let period = effects::dot_interval_ticks(15, world.cfg.character.effect_tick_ratio_ms);
 
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(10280, false));
+    // The landing rebuilds the pools to the real 138 HP, which the toggle's
+    // `DamOverTime` would drain in two ticks and switch itself off for lack
+    // of HP; refill so the period alone is under test.
+    fill_vitals(&mut world, 5608);
     advance_world(&mut world, period - 1);
     assert_eq!(charges(&world, 5608), 0, "not before the first period");
     advance_world(&mut world, 1);

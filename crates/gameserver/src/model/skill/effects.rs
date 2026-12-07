@@ -972,6 +972,23 @@ pub enum SkillEffect {
     DisableSkill {
         skill_ids: Vec<i32>,
     },
+    /// `handlers/skill/effects/ResistSkill.java` — the bearer ignores the
+    /// listed skills' effects (`isIgnoringSkillEffects`, the first gate of
+    /// `Skill.applyEffects`); a level below 1 means every level. Java keys the
+    /// set by skill id, so the first holder of an id fixes its level.
+    ResistSkill {
+        skills: Vec<(i32, i32)>,
+    },
+    /// `handlers/skill/effects/TriggerSkillByHpPercent.java` — on every HP
+    /// change of the bearer (`OnCreatureHpChange`): inside
+    /// `percent_from..=percent_to` it casts `skill` on itself unless that is
+    /// already up, outside it removes it. Salvation's has none of Essence's
+    /// `isAffectedBySkillId` gates.
+    TriggerSkillByHpPercent {
+        skill: (i32, i32),
+        percent_from: i32,
+        percent_to: i32,
+    },
     /// `handlers/skill/effects/SkillTurningOverTime.java` — each tick may
     /// break the effected's magic cast (`breakCast`).
     SkillTurningOverTime {
@@ -1161,6 +1178,16 @@ pub enum SkillEffect {
     /// so it leaves the target at 1 HP. Backs Curse Poison (1168), Poison,
     /// Bleed, etc.
     DamOverTime {
+        power: f64,
+        ticks: i32,
+        can_kill: bool,
+    },
+    /// `handlers/skill/effects/DamOverTimePercent.java` — [`DamOverTime`]
+    /// with the tick a share of the **current** HP: `curHp · power ·
+    /// getTicksMultiplier()`. No `onStart` crit burst.
+    ///
+    /// [`DamOverTime`]: SkillEffect::DamOverTime
+    DamOverTimePercent {
         power: f64,
         ticks: i32,
         can_kill: bool,

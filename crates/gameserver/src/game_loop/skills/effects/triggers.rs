@@ -1301,3 +1301,107 @@ pub(crate) fn synergy_tick(
     }
     true
 }
+
+/// `Creature.isIgnoringSkillEffects(id, level)`, built from the started
+/// `ResistSkill` holders: `applyEffects` lands nothing at all — instant,
+/// continuous or self — from a resisted skill. Java keys the holders by skill
+/// id and keeps the **first** holder's level (a second `ResistSkill` naming
+/// the same id only bumps a refcount), and a level below 1 matches any level.
+pub(crate) fn is_ignoring_skill_effects(world: &World, oid: i32, id: i32, level: i32) -> bool {
+    // Runs on every skill application: skip the build for the usual creature
+    // with no `ResistSkill` at all.
+    if !holds_effect(world, oid, |e| matches!(e, SkillEffect::ResistSkill { .. })) {
+        return false;
+    }
+    started_skills(world, oid)
+        .iter()
+        .flat_map(|s| s.effects.iter())
+        .filter_map(|e| match e {
+            SkillEffect::ResistSkill { skills } => Some(skills.iter()),
+            _ => None,
+        })
+        .flatten()
+        .find(|(skill_id, _)| *skill_id == id)
+        .is_some_and(|&(_, l)| l < 1 || l == level)
+}
+
+/// `OnCreatureHpChange` — every `TriggerSkillByHpPercent` started on the
+/// creature hears it (`TriggerSkillByHpPercent.onHpChange`).
+pub(crate) fn fire_hp_change_triggers(world: &mut World, oid: i32) {
+    use crate::game_loop::abnormal::has_buff;
+    // The common case, cheaply: nothing on the creature carries one.
+    if !holds_effect(world, oid, |e| {
+        matches!(e, SkillEffect::TriggerSkillByHpPercent { .. })
+    }) {
+        return;
+    }
+    let listeners: Vec<SkillEffect> = started_skills(world, oid)
+        .into_iter()
+        .flat_map(|s| s.effects)
+        .filter(|e| matches!(e, SkillEffect::TriggerSkillByHpPercent { .. }))
+        .collect();
+    for effect in listeners {
+        let SkillEffect::TriggerSkillByHpPercent {
+            skill: (skill_id, skill_level),
+            percent_from,
+            percent_to,
+        } = effect
+        else {
+            continue;
+        };
+        let Some(hp_percent) = world
+            .objects
+            .get_component::<Vitals>(&oid)
+            .map(|v| crate::model::max_vitals::hp_percent_of(v.cur_hp, v.max_hp))
+        else {
+            continue;
+        };
+        if hp_percent >= percent_from && hp_percent <= percent_to {
+            if !has_buff(world, oid, skill_id)
+                && let Some(fired) = skill_variant(world, skill_id, skill_level, 0)
+            {
+                crate::game_loop::skills::cast::trigger_cast(world, oid, oid, fired);
+            }
+        } else {
+            super::expire_buffs_where(world, oid, |_, b| b.skill_id == skill_id);
+        }
+    }
+}
+
+/// Whether any skill [`started_skills`] could return carries an effect
+/// matching `pred` — the same sources (buffs, then the book with its clan and
+/// augment grants, or an NPC's template list), without building the list or
+/// checking passive conditions. The cheap gate for the per-event hooks.
+fn holds_effect(world: &World, oid: i32, pred: fn(&SkillEffect) -> bool) -> bool {
+    use crate::model::components::skills::{ClanSkills, OptionSkills, SkillBook};
+    let carries = |id: i32, level: i32| {
+        world
+            .data
+            .skill_data
+            .get(id, level)
+            .is_some_and(|s| s.effects.iter().any(pred))
+    };
+    let in_map = |m: Option<&std::collections::HashMap<i32, i32>>| {
+        m.is_some_and(|m| m.iter().any(|(&id, &level)| carries(id, level)))
+    };
+    world
+        .objects
+        .get_component::<Buffs>(&oid)
+        .is_some_and(|b| b.0.iter().any(|x| carries(x.skill_id, x.skill_level)))
+        || in_map(world.objects.get_component::<SkillBook>(&oid).map(|b| &b.0))
+        || in_map(
+            world
+                .objects
+                .get_component::<ClanSkills>(&oid)
+                .map(|c| &c.0),
+        )
+        || in_map(
+            world
+                .objects
+                .get_component::<OptionSkills>(&oid)
+                .map(|o| &o.0),
+        )
+        || (!world.objects.has_component::<SkillBook>(&oid)
+            && crate::game_loop::npc::npc_template(world, oid)
+                .is_some_and(|t| t.skill_list.iter().any(|&(id, level)| carries(id, level))))
+}

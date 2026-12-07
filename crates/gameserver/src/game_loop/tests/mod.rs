@@ -196,6 +196,7 @@ mod reduce_current_hp_tests;
 mod reflect_tests;
 mod replace_skill_tests;
 mod reset_and_vitality_effect_tests;
+mod resist_and_hp_trigger_tests;
 mod resist_tests;
 mod resurrection_tests;
 mod ride_effect_tests;

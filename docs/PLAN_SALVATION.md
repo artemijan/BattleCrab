@@ -628,6 +628,14 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **Behaviour change:** `//ride` now passes `false`, so an admin ride no longer gets hungry and ignores the siege zone, as in Java. The wyvern manager passes `true`.
 - `AddTeleportBookmarkSlot` waits on the bookmark subsystem (listed below).
 
+**`DamOverTimePercent`, `ResistSkill`, `TriggerSkillByHpPercent` — done 2026-12-07, from Essence.** Salvation's Java differs only cosmetically for the first two. The third drops Essence's two affected-by gates.
+- `DamOverTimePercent` (Curse of the Plains / Dark Abyss, Awful Soup, Blood Siphon): `DamOverTime` with each tick a share of the current HP. Both share one tick body now.
+- **DoT fix, both effects:** a toggle tick that would leave its bearer under 1 HP switches the toggle off with `YOUR_SKILL_HAS_BEEN_CANCELED_DUE_TO_LACK_OF_HP` (610), as Java's `DamOverTime` does. The port had lacked that branch. The Momentum Charge (10280) period test now refills HP after the cast: at the rebuilt 138 HP, the toggle's own `DamOverTime` correctly cancels it on the second tick.
+- `ResistSkill` (Frozen Cores, the Giants protection potions): `isIgnoringSkillEffects` at the top of `apply_skill_effects`. The first holder of an id fixes its level, and a level below 1 matches any level.
+- `TriggerSkillByHpPercent` (Empire Legendary Cloak augment 28016 → Invincibility 28017 at 30% HP or below): fires on `refresh_on_hp_change`, the port's `ON_CREATURE_HP_CHANGE`.
+- **Cost:** both hooks start with `holds_effect`, a non-allocating scan of the same sources as `started_skills`, so creatures without a carrier pay no list build. Unlike Essence's gate, it includes the clan and augment skills; the cloak carrier is an augment.
+- `ResistSkill` does not gate the self-effects, which the port applies outside `apply_skill_effects`.
+
 **Gaps found while porting it** (each its own slice):
 - **Teleport bookmarks.** `ExGetBookMarkInfo` always sends 0 slots, and the four bookmark client packets plus `characters.bookmarkslot` are not ported. `AddTeleportBookmarkSlot` (2587, 2610) has nothing to add to until they are.
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.

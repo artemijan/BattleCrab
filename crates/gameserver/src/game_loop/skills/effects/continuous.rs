@@ -94,6 +94,7 @@ pub(crate) fn apply_continuous_effects(
         matches!(
             e,
             SkillEffect::DamOverTime { .. }
+                | SkillEffect::DamOverTimePercent { .. }
                 | SkillEffect::HealOverTime { .. }
                 | SkillEffect::ManaDamOverTime { .. }
                 | SkillEffect::ManaHealOverTime { .. }
@@ -186,6 +187,8 @@ pub(crate) fn apply_continuous_effects(
             | SkillEffect::AbsorbDamage { .. }
             | SkillEffect::CheatDeath { .. }
             | SkillEffect::BlockSkill { .. }
+            | SkillEffect::ResistSkill { .. }
+            | SkillEffect::TriggerSkillByHpPercent { .. }
             | SkillEffect::Disarmor { .. }
             | SkillEffect::Compelling
             | SkillEffect::ReplaceSkillBySkill { .. }

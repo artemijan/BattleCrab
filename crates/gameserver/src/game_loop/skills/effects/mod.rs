@@ -102,9 +102,9 @@ pub(crate) use traits::{
 };
 pub(crate) use triggers::{
     absorb_damage, can_cheat_death, cheat_death, fire_avoid_triggers, fire_damage_dealt_triggers,
-    fire_damage_received_triggers, fire_kill_triggers, fire_magic_type_triggers,
-    fire_option_attack_triggers, fire_option_cast_triggers, handle_call_skill_cast, is_cheap_shot,
-    skill_use_blocked,
+    fire_damage_received_triggers, fire_hp_change_triggers, fire_kill_triggers,
+    fire_magic_type_triggers, fire_option_attack_triggers, fire_option_cast_triggers,
+    handle_call_skill_cast, is_cheap_shot, is_ignoring_skill_effects, skill_use_blocked,
 };
 #[cfg(test)]
 pub(crate) use vitals::recharge_level_penalty;
@@ -408,6 +408,11 @@ pub(crate) fn apply_skill_effects(
     target_oid: i32,
     skill: &Skill,
 ) {
+    // `applyEffects`' first gate: a `ResistSkill` on the effected drops the
+    // whole application.
+    if is_ignoring_skill_effects(world, target_oid, skill.id, skill.level) {
+        return;
+    }
     // Magic crit is rolled once per cast (Java rolls in each instant effect's
     // `instant()`; one roll covers the single instant effect skills have).
     let m_crit_rate = world
@@ -827,7 +832,9 @@ pub(crate) fn apply_skill_effects(
             // Listeners, found on the bearer when the damage comes.
             SkillEffect::AbsorbDamage { .. }
             | SkillEffect::CheatDeath { .. }
-            | SkillEffect::BlockSkill { .. } => {}
+            | SkillEffect::BlockSkill { .. }
+            | SkillEffect::ResistSkill { .. }
+            | SkillEffect::TriggerSkillByHpPercent { .. } => {}
             // `onStart`/`onExit` (the skill lock) and the periodic ticks —
             // handled where the buff lands, ticks and expires.
             SkillEffect::DisableSkill { .. }
@@ -1096,6 +1103,7 @@ pub(crate) fn apply_skill_effects(
             // added to the effect list — i.e. only if the debuff landed. It is
             // applied after `apply_continuous_effects` reports that, below.
             SkillEffect::DamOverTime { .. } => {}
+            SkillEffect::DamOverTimePercent { .. } => {}
             SkillEffect::DispelBySlotMyself { dispel } => {
                 dispel_by_slot_myself(world, target_oid, dispel);
             }
