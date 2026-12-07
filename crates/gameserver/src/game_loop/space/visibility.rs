@@ -247,19 +247,28 @@ pub(crate) fn npc_clan_block(world: &World, npc_oid: i32) -> Option<[i32; 5]> {
         return None;
     }
     let t = npc.template(world)?;
-    if t.is_monster() {
-        return None;
-    }
-    // Positional (`zones_at`), not `ZoneFlags` — the flag component is
-    // maintained by the player zone tick and never exists on an NPC.
-    let pos = world.objects.get_component::<Position>(&npc_oid)?;
-    let in_peace = world
-        .data
-        .zone_data
-        .zones_at(pos.x, pos.y, pos.z)
-        .any(|z| z.kind == crate::data::zone_data::ZoneKind::Peace);
-    if !in_peace {
-        return None;
+    // `Doppelganger` wears its summoner's clan anywhere (Java asks it to be
+    // targetable and show its name); any other NPC only as a non-monster in a
+    // peace zone.
+    if t.type_name == "Doppelganger" {
+        if !(t.targetable && t.show_name) {
+            return None;
+        }
+    } else {
+        if t.is_monster() {
+            return None;
+        }
+        // Positional (`zones_at`), not `ZoneFlags` — the flag component is
+        // maintained by the player zone tick and never exists on an NPC.
+        let pos = world.objects.get_component::<Position>(&npc_oid)?;
+        let in_peace = world
+            .data
+            .zone_data
+            .zones_at(pos.x, pos.y, pos.z)
+            .any(|z| z.kind == crate::data::zone_data::ZoneKind::Peace);
+        if !in_peace {
+            return None;
+        }
     }
     let clan = world.clans.get(&npc.crest_clan_id)?;
     Some([

@@ -692,7 +692,7 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - `GiveItemByExp` (Nevit's Gold Hourglass 18797): every 5 billion exp gained while the buff is up pays one Shining Scroll of Growth. The tally (`GiveItemByExpProgress`) is one per player, as Java's static map is, and it ends with the buff. It listens where `SoulEating` does: kill/quest exp and the resurrection restore.
 - `CreateItem` / `CreateCommonItem` (172, 1320) set the craft level to `value`, which equals the skill level at every level; `crafting` already reads that level.
 - Follow-up to Shilen's Breath: its chance roll runs on every player death that is not exempt, a player killer included (Java rolls before the reputation term), and before the cursed-weapon disappear roll. Three cursed-weapon tests had queued a single forced roll for that disappear roll, and the breath roll took it, which made them flaky; they now queue the breath roll first.
-- Deferred: `SummonHallucination` (Clone Attack 10532) needs the `Doppelganger` NPC and its AI (new gap below).
+- Deferred: `SummonHallucination` (Clone Attack 10532) needs the `Doppelganger` NPC and its AI (since ported).
 
 **`SphericBarrier`, the START scope and `TakeCastleStart` — done 2026-12-07, from Salvation's Java (Essence has neither).**
 - `SphericBarrier` (Spallation 16843/30515, the Legendary Cloak's 28015/28019): `amount` onto the new `Stat::SphericBarrierRange`.
@@ -725,15 +725,24 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - F44 fixed.
 - The census is down to 11 entries: fortresses (4), airships (2), the Block Checker (2), the Doppelganger (1) and `TeleportToNpc` (2). The traps note's "15" was a miscount: it was 13.
 
+**Doppelganger (Clone Attack) — done 2026-12-07, from Salvation's Java (Essence has none).** `game_loop::npc::doppelganger`.
+- `SummonHallucination` spawns `npcCount` clones of the caster, each a random step of up to 20 on from the last, starting at the target. Refused for a dead target, a mounted caster or a missing template.
+- A clone looks like its summoner: `NpcInfo` now writes the `CLONE` block (the summoner's object id), `PVP_FLAG`, and the summoner's team and clan (a `Doppelganger` shows its clan anywhere, not only as a non-monster in a peace zone). The flag and team are taken at spawn; Java reads them live.
+- It starts with the summoner's timed buffs, each for its full duration, runs to its summoner and follows it, and is attackable by whoever may attack its summoner. It carries a `SummonerRef`, so the friend/foe sweeps treat it as the summoner.
+- Once a second it swings at the target, if neither side is dead, they are in neighbouring regions, a player target is outside peace zones and the clone isn't mid-swing or action-blocked. The summoner hears the damage under the clone's name. It goes after `despawnDelay` (17 s).
+- Not modelled: the summoner's "has received damage" line (the three-argument `reduceCurrentHp` gap below, shared with `Summon`), the olympiad tally, the `isSiegeFriend` and event-team refusals, and the `OBSERVERS_CANNOT_PARTICIPATE` line to an observing summoner.
+- F45–F48 fixed.
+- Found on the way and fixed: the port's `NpcInfo` wrote `ABNORMALS` before `VISUAL_STATE`; Java writes `VISUAL_STATE` first, so a mob carrying an abnormal visual was misread by the client.
+- The census is down to 10 entries: fortresses (4), airships (2), the Block Checker (2) and `TeleportToNpc` (2).
+
 **Gaps found while porting it** (each its own slice):
 - **Flare (10785)** sweeps `INVISIBLE` (which, after F42, includes traps hidden from the caster), but its `TrapRemove` refuses a trap the caster cannot see. So Flare answers each hidden trap with `INVALID_TARGET` and removes none. Java's intent is unclear; left as written pending a decision.
-- **Doppelganger.** `Doppelganger` and `DoppelgangerAI` (Incarnation 13302–13308: summoned clones that follow their summoner, take its target and attack) are unported, so Clone Attack's `SummonHallucination` has nothing to spawn.
 - The Adventurers' Guide and Black Judge scripts (`setShilensBreathDebuffLevel`, lowering a level 3+ breath to 2) are unported.
 - Airships (`AirShip`, the Gracia docks, fuel) are unported, so `RefuelAirship` has nothing to fuel.
 - The ability tree (`abilitySkillTree.xml`, `RequestAcquireAbilityList`, `RequestResetAbilityPoint`, ability points) is unported, so `AddSkillBySkill`'s carriers can't be learned.
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.
-- **`Summon.reduceCurrentHp`'s owner line** (`C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2`). Java only reaches it from the three-argument overload (zone damage, Transfer Pain, counters, Open Chest, GM kills), not from `doAttack`.
+- **`Summon.reduceCurrentHp`'s owner line** (`C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2`; `Doppelganger` has the same one). Java only reaches it from the three-argument overload (zone damage, Transfer Pain, counters, Open Chest, GM kills), not from `doAttack`.
 - **`DamOverTime.onStart`'s magic-crit burst** goes through the skill-damage (`doAttack`) path; Java calls `reduceCurrentHp` with `isDOT` and `critical` set.
 - **The other `ExMagicAttackInfo` types:** `OVERHIT` on the reward, `RESISTED` from `Formulas`, `CRITICAL_HEAL` from `Heal`/`HpCpHeal`.
 
@@ -1077,6 +1086,10 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F39 `AddPcCafePoints` sends `ExPCCafePointInfo(currentPoints, upgradePoints, 1)`, the old total as the total and the new total as the amount added. The port sends the new total and the amount.
 - [x] F41 The single-target traps (Fire, Binding, Oblivion, Explosion: `ENEMY` + `SINGLE`) trigger on `getTargetsAffected(trap, trap)`. Java's `Single` scope answers with the trap itself, so they went off a second after being laid and their `ENEMY` cast at themselves failed. The port waits for the nearest non-friend within the template's aggro range and casts at it.
 - [x] F42 Detect Trap, Find Trap and Flare sweep `AffectObject.INVISIBLE` (`isInvisible()`), but a trap hides through `canBeSeen` and is never invisible, so they reached no trap. The port's `INVISIBLE` also takes a trap the caster cannot see.
+- [x] F48 `Doppelganger.thinkCombat` calls `doAutoAttack`, which has no range check, so a clone that followed its summoner away still hit the target from up to a region off. The port swings only within the clone's reach.
+- [x] F47 "In retail, doppelgangers disappear when summoner teleports" is written as the clone's own `onTeleported`, which a clone never reaches. The port removes a summoner's clones when the summoner teleports (`teleToLocation`, not a skill dash).
+- [x] F46 `SummonHallucination` calls `setSummoner` but never `addSummonedNpc`, so `Player.doDie`'s "delete my Doppelgangers" loop never finds them. The port lists them, and they go when the summoner dies.
+- [x] F45 `Doppelganger.doAttack` and `Trap.doAttack` call `sendDamageMessage` on top of the one `Creature.reduceCurrentHp` already sends, so every hit was announced twice. The port sends it once.
 - [x] F44 `Player.teleportBookmarkGo` sends "My Teleport Scroll disappeared" before looking the bookmark up, so an unknown id says the scroll is gone while nothing is taken. The port sends it only when it takes the scroll.
 - [x] F43 `Attackable.addDamageHate` skips hate whenever the attacker's *owner* has a triggered trap, so for the half second a trap was going off, the owner's own hits made no hate either. The port skips hate only for the triggered trap itself.
 - [x] F40 `TeleportToPlayer` copies `checkSummonTargetStatus` without its `isOnEvent()` term, so anyone could jump into a TvT arena to a participant. The port runs the whole check.

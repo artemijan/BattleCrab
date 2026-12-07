@@ -128,6 +128,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::EffectPointCast { npc_oid } => {
                 effect_point::handle_effect_point_cast(world, npc_oid);
             }
+            ScheduledTask::DoppelgangerTick { npc_oid } => {
+                crate::game_loop::npc::doppelganger::handle_tick(world, npc_oid);
+            }
             ScheduledTask::TrapTick { npc_oid } => skills::trap::handle_tick(world, npc_oid),
             ScheduledTask::TrapTrigger { npc_oid } => skills::trap::handle_trigger(world, npc_oid),
             ScheduledTask::TrapUnsummon { npc_oid } => skills::trap::unsummon(world, npc_oid),

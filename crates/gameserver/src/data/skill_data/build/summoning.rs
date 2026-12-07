@@ -51,6 +51,11 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             }],
             None => vec![],
         },
+        "SummonHallucination" => vec![skill::effects::SkillEffect::SummonHallucination {
+            npc_id: cx.int_param("npcId", 0),
+            npc_count: cx.int_param("npcCount", 1),
+            despawn_ms: cx.int_param("despawnDelay", 20000),
+        }],
         "SummonNpc" => vec![skill::effects::SkillEffect::SummonNpc {
             npc_id: param("npcId").unwrap_or(0.0) as i32,
             npc_count: param("npcCount").unwrap_or(1.0) as i32,

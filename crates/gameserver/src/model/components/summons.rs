@@ -161,6 +161,17 @@ pub struct PlayerSummons(pub Vec<crate::db::SummonRow>);
 #[derive(Component, Debug, Clone, Default)]
 pub struct SummonedNpcs(pub Vec<i32>);
 
+/// A Clone Attack clone (Java `Doppelganger`, from `SummonHallucination`):
+/// it follows its summoner and swings at `target` once a second until
+/// `expires_tick`. See `game_loop::npc::doppelganger`.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct Doppelganger {
+    pub owner: i32,
+    /// Java `_attackTarget`; `None` once the attack task has stopped.
+    pub target: Option<i32>,
+    pub expires_tick: u64,
+}
+
 /// A player's trap (Java `Trap`, from `SummonTrap`): hidden from all but its
 /// owner, the owner's party and whoever detected it, until it goes off.
 #[derive(Component, Debug, Clone, Default)]

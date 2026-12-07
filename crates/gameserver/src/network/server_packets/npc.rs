@@ -290,6 +290,9 @@ pub fn npc_info(
     if npc.enchant_effect > 0 {
         b.add(T::Enchant);
     }
+    if npc.clone_object_id > 0 {
+        b.add(T::CloneObj);
+    }
     if npc.show_summon_animation {
         b.add(T::Summoned);
     }
@@ -309,6 +312,9 @@ pub fn npc_info(
         b.add(T::Clan);
     }
     b.add(T::PetEvolutionId);
+    if npc.pvp_flag > 0 {
+        b.add(T::PvpFlag);
+    }
     // Status mask: 0x01 in combat, 0x02 dead, 0x04 targetable, 0x08 show name.
     let mut status_mask = 0u8;
     if t.targetable {
@@ -318,8 +324,8 @@ pub fn npc_info(
         status_mask |= 0x08;
     }
     // Java: `if (!_abnormalVisualEffects.isEmpty() || npc.isInvisible())`.
-    // Declared before VISUAL_STATE because that is the order the blocks are
-    // written in below, and the client reads them positionally.
+    // The mask bit is the same whatever order it is added in; what the client
+    // reads positionally is the write order below, VISUAL_STATE first.
     if !abnormal_visuals.is_empty() {
         b.add(T::Abnormals);
     }
@@ -380,6 +386,9 @@ pub fn npc_info(
     if b.contains(T::Enchant) {
         w.write_i32(npc.enchant_effect);
     }
+    if b.contains(T::CloneObj) {
+        w.write_i32(npc.clone_object_id); // the player the clone looks like
+    }
     w.write_i32(0); // PET_EVOLUTION_ID
     if b.contains(T::DisplayEffect) {
         w.write_i32(npc.display_effect);
@@ -402,20 +411,24 @@ pub fn npc_info(
     if b.contains(T::Name) {
         w.write_string(&t.name);
     }
+    if b.contains(T::PvpFlag) {
+        w.write_u8(npc.pvp_flag);
+    }
     if b.contains(T::Clan) {
         // clanId, clanCrest, clanLargeCrest, allyId, allyCrest.
         for v in clan_block.unwrap_or_default() {
             w.write_i32(v);
         }
     }
+    // Java writes VISUAL_STATE, then ABNORMALS.
+    if b.contains(T::VisualState) {
+        w.write_u8(status_mask);
+    }
     if b.contains(T::Abnormals) {
         w.write_i16(abnormal_visuals.len() as i16);
         for id in abnormal_visuals {
             w.write_i16(*id);
         }
-    }
-    if b.contains(T::VisualState) {
-        w.write_u8(status_mask);
     }
     w.into_bytes()
 }

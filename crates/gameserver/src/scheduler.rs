@@ -420,6 +420,11 @@ pub enum ScheduledTask {
     EffectPointCast {
         npc_oid: i32,
     },
+    /// A Clone Attack clone's second: its attack task's swing, or its
+    /// `scheduleDespawn` once its time is up (`npc::doppelganger`).
+    DoppelgangerTick {
+        npc_oid: i32,
+    },
     /// `TrapTask`: a trap's 1 s lifetime/trigger check.
     TrapTick {
         npc_oid: i32,

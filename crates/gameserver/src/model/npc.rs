@@ -91,6 +91,15 @@ pub struct Npc {
     /// dist, so 0 unless an operator turns the display on. Read by
     /// `NpcInfo`'s CLAN component (non-monster, peace zone).
     pub crest_clan_id: i32,
+    /// Java `Npc._cloneObjId` — the player a Clone Attack clone looks like:
+    /// `NpcInfo`'s CLONE block, which makes the client draw that player.
+    /// 0 for every other NPC.
+    pub clone_object_id: i32,
+    /// `NpcInfo`'s PVP_FLAG: a clone shows its summoner's flag
+    /// (`Doppelganger.getPvpFlag`). Taken when the clone spawns; Java reads
+    /// it live, which only differs if the flag changes inside the clone's
+    /// 17 s. 0 for every other NPC.
+    pub pvp_flag: u8,
     /// `Attackable._spoilerObjectId` — object id of the player who landed the
     /// Spoil skill on this mob (0 = not spoiled). Set by the `Spoil` effect,
     /// checked on death to roll the sweep list. A fresh instance on respawn
@@ -366,6 +375,8 @@ impl Npc {
             spoiler_object_id: 0,
             decay_at_tick: 0,
             crest_clan_id: 0,
+            clone_object_id: 0,
+            pvp_flag: 0,
             sweep_items: None,
             plundered: false,
             seed_id: 0,

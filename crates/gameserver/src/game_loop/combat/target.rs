@@ -42,6 +42,10 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     {
         return crate::game_loop::siege::attackable_door(world, target_oid);
     }
+    // `Doppelganger.isAutoAttackable`: whatever its summoner is.
+    if let Some(owner) = crate::game_loop::npc::doppelganger::owner_of(world, target_oid) {
+        return is_auto_attackable(world, attacker_oid, owner);
+    }
     // `Trap.isAutoAttackable`: open to whoever cannot see it.
     if crate::game_loop::skills::trap::is_trap(world, target_oid) {
         return !crate::game_loop::skills::trap::can_be_seen(world, target_oid, attacker_oid);

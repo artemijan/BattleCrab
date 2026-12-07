@@ -564,6 +564,20 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::SummonCubic { cubic_id, cubic_level } => {
                 crate::game_loop::skills::cubic::summon_cubic(world, target_oid, *cubic_id, *cubic_level);
             }
+            SkillEffect::SummonHallucination {
+                npc_id,
+                npc_count,
+                despawn_ms,
+            } => {
+                crate::game_loop::npc::doppelganger::summon(
+                    world,
+                    caster_oid,
+                    target_oid,
+                    *npc_id,
+                    *npc_count,
+                    *despawn_ms,
+                );
+            }
             SkillEffect::SummonTrap { npc_id, despawn_ms } => {
                 crate::game_loop::skills::trap::summon(world, target_oid, *npc_id, *despawn_ms);
             }

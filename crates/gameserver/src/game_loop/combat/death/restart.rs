@@ -379,6 +379,8 @@ pub(crate) fn teleport_player(world: &mut World, player_oid: i32, x: i32, y: i32
     // for the client's own skill duration.
     helpers::send_to_player(world, player_oid, server_packets::action_failed());
     crate::game_loop::skills::cast::abort_cast_when_untargeted(world, player_oid);
+    // F47: a summoner's Clone Attack clones do not follow a teleport.
+    crate::game_loop::npc::doppelganger::remove_all_of(world, player_oid);
     crate::game_loop::combat::target::drop_target_notify(world, player_oid);
     let Some(heading) = world
         .objects

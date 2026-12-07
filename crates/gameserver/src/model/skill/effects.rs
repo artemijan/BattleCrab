@@ -702,6 +702,14 @@ pub enum SkillEffect {
         npc_id: i32,
         despawn_ms: i32,
     },
+    /// `handlers/skill/effects/SummonHallucination.java` — Clone Attack
+    /// (10532): `npc_count` Doppelganger clones of the caster beside the
+    /// target, for `despawn_ms` (`game_loop::npc::doppelganger`).
+    SummonHallucination {
+        npc_id: i32,
+        npc_count: i32,
+        despawn_ms: i32,
+    },
     /// `handlers/skill/effects/TrapDetect.java` — reveal a trap of level
     /// `power` or below to the caster.
     TrapDetect {

@@ -106,6 +106,7 @@ mod defence_crit_tests;
 mod dev_grid_config_tests;
 mod disarm_tests;
 mod distrust_tests;
+mod doppelganger_tests;
 mod drop_parity_tests;
 mod duel_tests;
 mod duelist_fury_tests;

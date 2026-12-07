@@ -28,6 +28,7 @@ pub(crate) mod area;
 pub(crate) mod bosses;
 pub(crate) mod cast;
 pub(crate) mod doors;
+pub(crate) mod doppelganger;
 pub(crate) mod minions;
 pub(crate) mod say;
 pub(crate) mod spawn_scripts;
@@ -536,6 +537,8 @@ fn spawn_npc_entity(
         spoiler_object_id: 0,
         decay_at_tick: 0,
         crest_clan_id,
+        clone_object_id: 0,
+        pvp_flag: 0,
         sweep_items: None,
         plundered: false,
         seed_id: 0,
