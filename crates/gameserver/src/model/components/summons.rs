@@ -161,6 +161,24 @@ pub struct PlayerSummons(pub Vec<crate::db::SummonRow>);
 #[derive(Component, Debug, Clone, Default)]
 pub struct SummonedNpcs(pub Vec<i32>);
 
+/// A player's trap (Java `Trap`, from `SummonTrap`): hidden from all but its
+/// owner, the owner's party and whoever detected it, until it goes off.
+#[derive(Component, Debug, Clone, Default)]
+pub struct Trap {
+    /// `_owner`; `None` once unsummoned.
+    pub owner: Option<i32>,
+    /// The template's `trap_skill` (id, level).
+    pub skill: Option<(i32, i32)>,
+    pub has_life_time: bool,
+    pub life_time_ms: i32,
+    pub remaining_ms: i32,
+    pub triggered: bool,
+    /// `_playersWhoDetectedMe`.
+    pub detected_by: Vec<i32>,
+    /// `_isInArena`: spawned in a PvP zone that is not a siege zone.
+    pub in_arena: bool,
+}
+
 /// A Beast Farm tamed beast (Java `TamedBeast`, Freya form): follows its
 /// tamer and eats from the tamer's bag.
 #[derive(Component, Debug, Clone, Copy)]

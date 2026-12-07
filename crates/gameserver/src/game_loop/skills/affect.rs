@@ -949,10 +949,17 @@ pub(crate) fn passes_affect_object(
         }
         // `Invisible.checkAffectedObject` — `target.isInvisible()`: `//hide`,
         // the `Hide` effect and the olympiad observer all set the same flag.
-        AffectObject::Invisible => world
-            .objects
-            .get_component::<crate::model::components::player::AdminFlags>(&candidate)
-            .is_some_and(|f| f.hidden),
+        // F42: and a trap the caster cannot see. Java's traps are hidden by
+        // `canBeSeen`, never `isInvisible()`, so Detect Trap, Find Trap and
+        // Flare reached none.
+        AffectObject::Invisible => {
+            world
+                .objects
+                .get_component::<crate::model::components::player::AdminFlags>(&candidate)
+                .is_some_and(|f| f.hidden)
+                || (crate::game_loop::skills::trap::is_trap(world, candidate)
+                    && !crate::game_loop::skills::trap::can_be_seen(world, candidate, caster_oid))
+        }
         // `ObjectDeadNpcBody.checkAffectedObject`.
         AffectObject::DeadNpcBody => {
             caster_oid != candidate

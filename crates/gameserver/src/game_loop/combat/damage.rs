@@ -549,6 +549,10 @@ pub(crate) fn npc_receive_damage(
     {
         return Some(damage);
     }
+    // A trap is `setInvul(true)`: the hit is blocked the same way.
+    if crate::game_loop::skills::trap::is_trap(world, npc_oid) {
+        return Some(damage);
+    }
     // `ai/others/Servitors/SinEater`'s `ON_CREATURE_ATTACKED` bark (a no-op for
     // every other NPC).
     crate::scripts::sin_eater::on_attacked(world, npc_oid);
@@ -634,6 +638,7 @@ pub(crate) fn npc_receive_damage(
                 .objects
                 .get_component::<Npc>(&attacker_oid)
                 .is_some_and(|n| n.friendly_ai(world)));
+    let trap_hit = crate::game_loop::skills::trap::is_triggered_trap(world, attacker_oid);
     if !attacker_ignored {
         let (mut aggro, mut ai, mut speeds) =
             world
@@ -648,6 +653,8 @@ pub(crate) fn npc_receive_damage(
         // why Sword/Blunt Weapon Mastery (217) helps a tank hold aggro through
         // ordinary swings and does nothing for their taunts.
         let hate = damage * 100.0 / (level + 7) as f64 * hate_attack_mul;
+        // "traps does not cause aggro" — damage is tallied, hate is not.
+        let hate = if trap_hit { 0.0 } else { hate };
         // The damage tally is kept either way — it is what `doDie` reads to
         // decide who gets the kill credit, and that is true of a summon that
         // never fought back.
@@ -655,7 +662,7 @@ pub(crate) fn npc_receive_damage(
         entry.damage += damage;
         if friendly_victim {
             entry.hate += hate;
-        } else if summon_retaliates {
+        } else if summon_retaliates && !trap_hit {
             entry.hate += hate;
             if ai.global_aggro < 0 {
                 ai.global_aggro = 0;
@@ -849,6 +856,12 @@ pub(crate) fn npc_wake_on_attacked(world: &mut World, npc_oid: i32, attacker_oid
     // a pack pulls in the leader and the rest of the escort.
     npc::minions::on_assist(world, npc_oid, attacker_oid);
     let now = world.tick;
+    // `addDamageHate`'s trap clause covers this `+1` too.
+    let hate = if crate::game_loop::skills::trap::is_triggered_trap(world, attacker_oid) {
+        0.0
+    } else {
+        1.0
+    };
     let became_running = {
         let Some((mut aggro, mut ai, mut speeds)) =
             world
@@ -857,7 +870,7 @@ pub(crate) fn npc_wake_on_attacked(world: &mut World, npc_oid: i32, attacker_oid
         else {
             return;
         };
-        aggro.0.entry(attacker_oid).or_default().hate += 1.0;
+        aggro.0.entry(attacker_oid).or_default().hate += hate;
         if ai.global_aggro < 0 {
             ai.global_aggro = 0;
         }

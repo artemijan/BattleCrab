@@ -564,6 +564,15 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::SummonCubic { cubic_id, cubic_level } => {
                 crate::game_loop::skills::cubic::summon_cubic(world, target_oid, *cubic_id, *cubic_level);
             }
+            SkillEffect::SummonTrap { npc_id, despawn_ms } => {
+                crate::game_loop::skills::trap::summon(world, target_oid, *npc_id, *despawn_ms);
+            }
+            SkillEffect::TrapDetect { power } => {
+                crate::game_loop::skills::trap::detect(world, caster_oid, target_oid, *power);
+            }
+            SkillEffect::TrapRemove { power } => {
+                crate::game_loop::skills::trap::remove(world, caster_oid, target_oid, *power);
+            }
             SkillEffect::SummonNpc { npc_id, npc_count, despawn_delay } => {
                 summon_npc(world, target_oid, skill, *npc_id, *npc_count, *despawn_delay);
             }

@@ -416,6 +416,12 @@ pub(crate) fn on_assist(world: &mut World, victim_oid: i32, attacker_oid: i32) {
 
 /// `addDamageHate(attacker, 0, n)` — hate without damage, plus the AI wake.
 pub(crate) fn add_hate(world: &mut World, npc_oid: i32, attacker_oid: i32, hate: f64) {
+    // "traps does not cause aggro" (see `trap::is_triggered_trap`).
+    let hate = if crate::game_loop::skills::trap::is_triggered_trap(world, attacker_oid) {
+        0.0
+    } else {
+        hate
+    };
     if let Some(aggro) = world.objects.get_component_mut::<npc::AggroList>(&npc_oid) {
         let entry = aggro.0.entry(attacker_oid).or_insert(npc::AggroInfo {
             hate: 0.0,

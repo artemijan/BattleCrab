@@ -124,6 +124,7 @@ pub(super) fn apply_cast_consequences(
             }
             let hate = (-skill.effect_point) as f64;
             if hate != 0.0
+                && !crate::game_loop::skills::trap::is_triggered_trap(world, player_object_id)
                 && let Some(aggro) = world
                     .objects
                     .get_component_mut::<crate::model::npc::AggroList>(&target_oid)

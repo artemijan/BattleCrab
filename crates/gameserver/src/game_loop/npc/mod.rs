@@ -1191,6 +1191,11 @@ pub(crate) fn introduce_npc(world: &mut World, object_id: i32) {
     let visuals = abnormal::visual_effects(world, object_id);
     let clan = visibility::npc_clan_block(world, object_id);
     let pkt = server_packets::npc_info(&v, t, &world.cfg.npc, &world.cfg.champion, &visuals, clan);
+    if crate::game_loop::skills::trap::is_trap(world, object_id) {
+        // `Trap.broadcastPacket`: only to those it is shown to.
+        crate::game_loop::skills::trap::send_to_viewers(world, object_id, &pkt.into());
+        return;
+    }
     broadcast::broadcast_near_region_in(world, region, instance_of(world, object_id), &pkt);
 }
 

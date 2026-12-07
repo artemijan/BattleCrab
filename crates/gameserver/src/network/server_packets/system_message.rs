@@ -379,6 +379,7 @@ pub mod sm_ids {
     pub const YOU_USE_S1: i16 = 46;
     pub const S1_IS_NOT_AVAILABLE_REUSE: i16 = 48;
     pub const INVALID_TARGET: i16 = 109;
+    pub const THE_TRAP_DEVICE_HAS_BEEN_STOPPED: i16 = 715;
     /// Spoil / Sweeper (`Spoil`/`Sweeper` effects, `ConditionPlayerCanSweep`).
     pub const SWEEPER_FAILED_TARGET_NOT_SPOILED: i16 = 343;
     pub const IT_HAS_ALREADY_BEEN_SPOILED: i16 = 357;

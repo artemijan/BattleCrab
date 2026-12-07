@@ -695,6 +695,23 @@ pub enum SkillEffect {
         power: f64,
         per: bool,
     },
+    /// `handlers/skill/effects/SummonTrap.java` — lay a trap NPC at the
+    /// caster (`game_loop::skills::trap`). `despawn_ms` 0 is Java's 30 s
+    /// lifetime, a negative one no lifetime at all.
+    SummonTrap {
+        npc_id: i32,
+        despawn_ms: i32,
+    },
+    /// `handlers/skill/effects/TrapDetect.java` — reveal a trap of level
+    /// `power` or below to the caster.
+    TrapDetect {
+        power: i32,
+    },
+    /// `handlers/skill/effects/TrapRemove.java` — disarm a seen trap of level
+    /// `power` or below.
+    TrapRemove {
+        power: i32,
+    },
     /// `handlers/effecthandlers/SummonNpc.java`, narrowed to the `EffectPoint`
     /// branch (PLAN_G19_SYMBOLS.md): drop a totem NPC at the aimed ground
     /// point that pulses its template's `union_skill` every `skill_delay`

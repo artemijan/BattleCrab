@@ -241,6 +241,7 @@ mod teleport_cmds_tests;
 mod teleport_to_summon_tests;
 mod third_class_transfer_tests;
 mod trait_damage_tests;
+mod trap_tests;
 mod trigger_damage_tests;
 mod trigger_skill_tests;
 mod tvt_tests;

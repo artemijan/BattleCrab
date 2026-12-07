@@ -33,6 +33,24 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     Some(match xml_name.as_str() {
         // The EffectPoint totem spawner (Symbol of Noise 455, Day
         // of Doom 1422, Anti-summoning Field 1424; PLAN_G19_SYMBOLS.md).
+        // The Kamael traps (`game_loop::skills::trap`).
+        "SummonTrap" => vec![skill::effects::SkillEffect::SummonTrap {
+            npc_id: param("npcId").unwrap_or(0.0) as i32,
+            despawn_ms: param("despawnTime").unwrap_or(0.0) as i32,
+        }],
+        // Java throws on an empty param set; no `power`, no effect.
+        "TrapDetect" => match param("power") {
+            Some(power) => vec![skill::effects::SkillEffect::TrapDetect {
+                power: power as i32,
+            }],
+            None => vec![],
+        },
+        "TrapRemove" => match param("power") {
+            Some(power) => vec![skill::effects::SkillEffect::TrapRemove {
+                power: power as i32,
+            }],
+            None => vec![],
+        },
         "SummonNpc" => vec![skill::effects::SkillEffect::SummonNpc {
             npc_id: param("npcId").unwrap_or(0.0) as i32,
             npc_count: param("npcCount").unwrap_or(1.0) as i32,

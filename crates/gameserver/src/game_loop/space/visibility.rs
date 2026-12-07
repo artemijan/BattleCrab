@@ -353,7 +353,10 @@ pub(crate) fn on_enter_world(world: &World, client_id: u32, object_id: i32) {
             continue;
         }
         // A servitor takes the summon packet; everything else the NPC one.
-        if send_summon_info(world, my_session, npc_id, object_id) {
+        // A hidden trap takes nothing (`Trap.sendInfo`).
+        if send_summon_info(world, my_session, npc_id, object_id)
+            || !crate::game_loop::skills::trap::shown_to(world, npc_id, object_id)
+        {
             continue;
         }
         send_npc_info(world, my_session, npc_id);
@@ -492,6 +495,7 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
             };
             if !regions_adjacent(old, npc_region.0)
                 && crate::game_loop::helpers::instance_of(world, npc_id) == my_instance
+                && crate::game_loop::skills::trap::shown_to(world, npc_id, object_id)
                 && !send_summon_info(world, cs, npc_id, object_id)
             {
                 send_npc_info(world, cs, npc_id);

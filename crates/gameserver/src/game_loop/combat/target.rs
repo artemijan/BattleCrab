@@ -42,6 +42,10 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     {
         return crate::game_loop::siege::attackable_door(world, target_oid);
     }
+    // `Trap.isAutoAttackable`: open to whoever cannot see it.
+    if crate::game_loop::skills::trap::is_trap(world, target_oid) {
+        return !crate::game_loop::skills::trap::can_be_seen(world, target_oid, attacker_oid);
+    }
     // `FriendlyNpc.isAutoAttackable`: open to anything but a playable or
     // another friendly.
     let friendly =
@@ -327,7 +331,10 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
     } else if let Some(npc) = world.objects.get_component::<npc::Npc>(&pkt.object_id) {
         // Java `Npc.canTarget` → `WorldObject.isTargetable` (template flag).
         let targetable = npc.template(world).is_none_or(|t| t.targetable);
-        if targetable {
+        if crate::game_loop::skills::trap::is_trap(world, pkt.object_id) {
+            // `TrapClick`: select it, nothing more.
+            set_target(world, client_id, object_id, Some(pkt.object_id));
+        } else if targetable {
             // `NpcAction.action`: every click on an NPC records it as the
             // player's last folk NPC (bare-bypass origin resolution).
             world

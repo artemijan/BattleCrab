@@ -702,12 +702,24 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - `TakeCastleStart` (Imprint of Light/Darkness 19034/19035): with the siege of the artifact's castle running, its defenders hear `THE_OPPOSING_CLAN_HAS_STARTED_S1` (287) naming the skill (`announceToPlayer(…, false)`).
 - The census is down to 29 entries: traps (17), fortresses (`TakeFort`, `TakeFortStart`, the two Fortress escape scrolls), teleport bookmarks, airships, the Block Checker, the Doppelganger, and `TeleportToNpc`, which Java itself drops.
 
+**Traps — done 2026-12-07, from Salvation's Java (Essence has none).** `game_loop::skills::trap`.
+- `SummonTrap` (the Kamael traps, 12 skills) lays the template as an NPC carrying a `Trap` component, a `SummonerRef` to the owner (so the friend/foe sweeps act as the owner, as `Trap.asPlayer()` does), and an empty `TargetRef`.
+  - The trap is invulnerable, wears the owner's name as its title, and is listed in the owner's `SummonedNpcs`. A second trap unsummons the first.
+- Hidden: until it goes off, only `can_be_seen` viewers get its `NpcInfo` or its packets. Those viewers are the owner, the owner's party, anyone who detected it, and everyone when it was laid in an arena. Olympiad opponents and spectators never see it.
+  - The gate covers entering visibility, crossing regions, the spawn itself and `introduce_npc` (relocation). `is_auto_attackable` on a trap is "cannot see it", and clicking a trap only selects it.
+- `TrapTask`: once a second. With a lifetime (30 s unless the skill says otherwise), it dances (`SocialAction 2`) for its last 15 s and goes off on itself at 0. It goes off on a creature as described below. Going off shows it to everyone, aims it and casts the trap skill 500 ms later; it leaves `hitTime + 300` ms after that.
+- The owner hears the trap's damage under the trap's name (`Trap.sendDamageMessage`).
+  - "Traps do not cause aggro" (F43) is applied in `minions::add_hate` (the port's `addDamageHate(…, 0, n)`), the attacked-wake +1, the damage hate and the skill's effect-point hate.
+- `TrapDetect`: a trap at or under `power` is revealed to the detector, but only when the owner is flagged or PK, or the trap is in an arena. `TrapRemove` needs to see the trap (else `INVALID_TARGET`); then a trap at or under `power` goes, with `THE_TRAP_DEVICE_HAS_BEEN_STOPPED` (715).
+- Not modelled: `ON_TRAP_ACTION` (no script listens), the olympiad damage tally (see the gap below), and rewards credited to the owner for a trap kill.
+- The census is down to 15 entries: fortresses, teleport bookmarks, airships, the Block Checker, the Doppelganger, and `TeleportToNpc`.
+
 **Gaps found while porting it** (each its own slice):
+- **Flare (10785)** sweeps `INVISIBLE` (which, after F42, includes traps hidden from the caster), but its `TrapRemove` refuses a trap the caster cannot see. So Flare answers each hidden trap with `INVALID_TARGET` and removes none. Java's intent is unclear; left as written pending a decision.
 - **Doppelganger.** `Doppelganger` and `DoppelgangerAI` (Incarnation 13302–13308: summoned clones that follow their summoner, take its target and attack) are unported, so Clone Attack's `SummonHallucination` has nothing to spawn.
 - The Adventurers' Guide and Black Judge scripts (`setShilensBreathDebuffLevel`, lowering a level 3+ breath to 2) are unported.
 - Airships (`AirShip`, the Gracia docks, fuel) are unported, so `RefuelAirship` has nothing to fuel.
 - The ability tree (`abilitySkillTree.xml`, `RequestAcquireAbilityList`, `RequestResetAbilityPoint`, ability points) is unported, so `AddSkillBySkill`'s carriers can't be learned.
-- **Traps.** `SummonTrap` (12: Fire/Poison/Slow/Flash Trap, …), `TrapDetect` (2) and `TrapRemove` (3) need the `Trap` NPC: an invul summoned NPC with a despawn time, hidden until detected, triggered by creatures stepping in, `ON_TRAP_ACTION` events, and `INVALID_TARGET` / `THE_TRAP_DEVICE_HAS_BEEN_STOPPED`.
 - **Teleport bookmarks.** `ExGetBookMarkInfo` always sends 0 slots, and the four bookmark client packets plus `characters.bookmarkslot` are not ported. `AddTeleportBookmarkSlot` (2587, 2610) has nothing to add to until they are.
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.
@@ -1053,6 +1065,9 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F36 Celestial Protection's `DebuffBlock` is still up when its `onExit` re-applies Limit of Aeore from the caster, and `addActive` refuses a debuff from anyone else, so Celestial cast on another player never builds the Limit. The port re-applies as the bearer.
 - [x] F38 `decreaseShilensBreathDebuff` applies the lower level over the higher one. The debuff is an `irreplaceableBuff`, so `addActive` parks the lower level hidden and the higher stays in force. From level 1 Java says "purified" and removes nothing. Scroll: Recovery never lowers the breath. The port takes the current level off first, then applies the one below; from level 1 the debuff is gone.
 - [x] F39 `AddPcCafePoints` sends `ExPCCafePointInfo(currentPoints, upgradePoints, 1)`, the old total as the total and the new total as the amount added. The port sends the new total and the amount.
+- [x] F41 The single-target traps (Fire, Binding, Oblivion, Explosion: `ENEMY` + `SINGLE`) trigger on `getTargetsAffected(trap, trap)`. Java's `Single` scope answers with the trap itself, so they went off a second after being laid and their `ENEMY` cast at themselves failed. The port waits for the nearest non-friend within the template's aggro range and casts at it.
+- [x] F42 Detect Trap, Find Trap and Flare sweep `AffectObject.INVISIBLE` (`isInvisible()`), but a trap hides through `canBeSeen` and is never invisible, so they reached no trap. The port's `INVISIBLE` also takes a trap the caster cannot see.
+- [x] F43 `Attackable.addDamageHate` skips hate whenever the attacker's *owner* has a triggered trap, so for the half second a trap was going off, the owner's own hits made no hate either. The port skips hate only for the triggered trap itself.
 - [x] F40 `TeleportToPlayer` copies `checkSummonTargetStatus` without its `isOnEvent()` term, so anyone could jump into a TvT arena to a participant. The port runs the whole check.
 - [x] F37 `LimitSkill`'s cuts are fixed totals written for 30-second buffs, so Limit of Sigel 1's "decrease by 20%" (24 s) lengthens the 15-second Protection of Faith and Nine Aegis. The port never lengthens a buff.
 - [x] F27 Ultimate Servitor Share (11288) is `isSharedWithSummon`, so the summon gets its own copy. Java pumps that copy in the summon's own effect pass and again in the owner's `ABILITY_CHANGE` pass, sharing every stat twice. The port folds the share only from the owner's buff, so it lands once.

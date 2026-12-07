@@ -37,6 +37,8 @@ pub(crate) fn send_damage_message(
         player_damage_message(world, attacker, target, damage, hit);
     } else if let Some(owner) = servitor::owner_of(world, attacker) {
         summon_damage_message(world, attacker, owner, target, damage, hit);
+    } else if crate::game_loop::skills::trap::is_trap(world, attacker) {
+        trap_damage_message(world, attacker, target, damage);
     } else if let Some(owner) = world
         .objects
         .get_component::<CubicOf>(&attacker)
@@ -177,6 +179,40 @@ fn cubic_damage_message(world: &World, owner: i32, target: i32, damage: i32) {
                 SmParam::Popup {
                     target,
                     attacker: owner,
+                    damage: -damage,
+                },
+            ],
+        );
+    }
+}
+
+/// `Trap.sendDamageMessage`: the owner hears what their trap did, under the
+/// trap's name.
+fn trap_damage_message(world: &World, trap: i32, target: i32, damage: i32) {
+    let Some(owner) = world
+        .objects
+        .get_component::<crate::model::components::summons::Trap>(&trap)
+        .and_then(|t| t.owner)
+    else {
+        return;
+    };
+    let Some(client_id) = helpers::client_for_player(world, owner) else {
+        return;
+    };
+    if is_hp_blocked(world, target) && !helpers::is_npc(world, target) {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED);
+    } else {
+        helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2,
+            &[
+                SmParam::Text(crate::game_loop::npc::npc_name_or_empty(world, trap)),
+                SmParam::Text(target_name(world, target)),
+                SmParam::Int(damage),
+                SmParam::Popup {
+                    target,
+                    attacker: trap,
                     damage: -damage,
                 },
             ],

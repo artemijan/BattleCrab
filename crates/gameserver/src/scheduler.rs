@@ -420,6 +420,18 @@ pub enum ScheduledTask {
     EffectPointCast {
         npc_oid: i32,
     },
+    /// `TrapTask`: a trap's 1 s lifetime/trigger check.
+    TrapTick {
+        npc_oid: i32,
+    },
+    /// `TrapTriggerTask`: the triggered trap casts its skill.
+    TrapTrigger {
+        npc_oid: i32,
+    },
+    /// `TrapUnsummonTask`: the trap goes once its cast is done.
+    TrapUnsummon {
+        npc_oid: i32,
+    },
     /// `Npc.scheduleDespawn` for an `EffectPoint` totem — the seal's 15 s
     /// lifetime running out.
     EffectPointDespawn {
