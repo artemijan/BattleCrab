@@ -26,7 +26,7 @@
 //! attribute is dropped, an element with nothing left is [`None`], and the
 //! evaluator skips a `<conditions>` block that parsed to nothing.
 //!
-//! Two of Java's attributes are parsed here into conditions that are
+//! One of Java's attributes is parsed here into a condition that is
 //! **constant** on this dist rather than left unported, because that is what
 //! Java computes, not a narrowing:
 //!
@@ -34,10 +34,6 @@
 //!   `getFortId()`. There are no fortresses on this chronicle, so the answer is
 //!   0 for every clan and the condition is false for everyone. [`Cond::HasFort`]
 //!   reads a clan fort id the port models as always 0.
-//! * `cloakStatus="true"` (49 items, all ≥ 13686) — `Inventory.canEquipCloak()`
-//!   forwards to `PlayerStat._cloakSlot`, whose only setter
-//!   (`setCloakSlotStatus`) has **no caller anywhere in the Java tree**. The
-//!   flag is therefore false for every character in Java too.
 //!
 //! See [`crate::game_loop::items::conditions`] for the evaluator.
 
@@ -129,8 +125,8 @@ pub enum Cond {
     /// `instanceId="43,44"` — `ConditionPlayerInstanceId`, matched against the
     /// instance **template** id.
     InstanceId(Vec<i32>),
-    /// `cloakStatus="true"` — `ConditionPlayerCloakStatus`; see the module
-    /// header for why it is constant.
+    /// `cloakStatus="true"` — `ConditionPlayerCloakStatus`: the slot an
+    /// `EnableCloak` armor-set passive opens.
     CloakStatus(bool),
     /// `insideZoneId="12010, 12001"` — `ConditionPlayerInsideZoneId`.
     InsideZoneId(Vec<i32>),

@@ -690,14 +690,6 @@ pub(super) fn lethal(
     if crate::game_loop::abnormal::duelist_fury_shields(world, caster_oid, target_oid) {
         return;
     }
-    // Java rolls a resist first — `Rnd.get(100) < getValue(INSTANT_KILL_RESIST, 0)`
-    // — and on a hit sends "has evaded"/"went astray" instead of executing.
-    // **19 skills declare `InstantKillResist`, and every one is off-chronicle**:
-    // the lowest id is 11395, the set is R-grade talismans, the eleven "Instant
-    // Kill Attack Resistance" entries (14814-14823) and four Ertheia
-    // accessories, and none is learnable or otherwise reachable here. So the
-    // stat is a fixed 0, the roll can only lose, and it is not rolled at all —
-    // which also keeps two `SystemMessage`s off a path that can never send them.
     // None of the four outcome messages below take parameters
     // (`"Lethal Strike!"`, `"Half-Kill!"`, …).
     //
@@ -715,6 +707,48 @@ pub(super) fn lethal(
     // harder to execute.
     let lethal_amod = effects::attribute_mod(world, caster_oid, target_oid, skill)
         * effects::calc_general_trait_bonus(world, caster_oid, target_oid, skill.trait_type, false);
+    // "Calculate instant kill resistance first": `Rnd.get(100) <
+    // getValue(INSTANT_KILL_RESIST, 0)` (base 0, so the flat add) evades the
+    // whole execution. Both lines go through `sendPacket`, which a summon
+    // forwards to its owner and an NPC drops.
+    let resist = helpers::stat_add(
+        world,
+        target_oid,
+        crate::model::stats::Stat::InstantKillResist,
+    );
+    if f64::from(world.roll(100)) < resist {
+        let recipient = |oid: i32| {
+            if world.objects.has_component::<crate::model::Player>(&oid) {
+                Some(oid)
+            } else {
+                crate::game_loop::servitor::owner_of(world, oid)
+            }
+        };
+        let (target_name, caster_name) = (
+            effects::creature_name(world, target_oid),
+            effects::creature_name(world, caster_oid),
+        );
+        if let Some(to) = recipient(target_oid) {
+            helpers::send_sm_to_player(
+                world,
+                to,
+                sm_ids::C1_HAS_EVADED_C2_S_ATTACK,
+                &[
+                    SmParam::Text(target_name),
+                    SmParam::Text(caster_name.clone()),
+                ],
+            );
+        }
+        if let Some(to) = recipient(caster_oid) {
+            helpers::send_sm_to_player(
+                world,
+                to,
+                sm_ids::C1_S_ATTACK_WENT_ASTRAY,
+                &[SmParam::Text(caster_name)],
+            );
+        }
+        return;
+    }
     if world.roll(100) < ((full_lethal) * lethal_amod) as i32 {
         if is_player_target {
             if let Some(v) = world

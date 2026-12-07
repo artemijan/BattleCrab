@@ -618,8 +618,7 @@ pub(crate) fn try_break_real_target(world: &mut World, object_id: i32) {
 }
 
 /// The shared tail of `KnockBack.knockBack` and `Blink.instant`:
-/// `setIntention(AI_INTENTION_IDLE)`, a `FlyToLocation` broadcast, `setXYZ`,
-/// a `ValidateLocation` broadcast and `revalidateZone(true)`.
+/// `setIntention(AI_INTENTION_IDLE)`, then [`fly_to`].
 fn fly_creature_to(
     world: &mut World,
     object_id: i32,
@@ -630,6 +629,18 @@ fn fly_creature_to(
     world
         .objects
         .remove_component::<crate::model::components::combat::Intent>(&object_id);
+    fly_to(world, object_id, dest, fly_type, timing);
+}
+
+/// A `FlyToLocation` broadcast, `setXYZ`, a `ValidateLocation` broadcast and
+/// `revalidateZone(true)`.
+fn fly_to(
+    world: &mut World,
+    object_id: i32,
+    dest: (i32, i32, i32),
+    fly_type: crate::enums::FlyType,
+    timing: crate::model::skill::effects::FlyTiming,
+) {
     position::slide_to_timed(world, object_id, dest, fly_type, timing);
     if let Some(at) = maybe_position(world, object_id) {
         broadcast::broadcast_including_self(
@@ -714,6 +725,42 @@ pub(crate) fn knock_back(
             },
         );
     }
+}
+
+/// `FlyAway.instant`: throw `effected` to the sum of both collision radii
+/// and `radius` from `effector`, along the line from the effector through
+/// it, and land it with [`fly_to`] (`THROW_UP`, no timing). No raid, immobile
+/// or invul gate, and the effected's intention is left alone.
+///
+/// F31: an effected on the effector's own x/y makes Java's direction `0/0`;
+/// `(int) NaN` is 0, so it is thrown toward (0, 0) as far as geodata lets it.
+/// The port leaves it where it stands.
+pub(crate) fn fly_away(world: &mut World, effector_oid: i32, effected_oid: i32, radius: i32) {
+    let (Some(from), Some(at)) = (
+        maybe_position(world, effector_oid),
+        maybe_position(world, effected_oid),
+    ) else {
+        return;
+    };
+    let (dx, dy) = (f64::from(from.x - at.x), f64::from(from.y - at.y));
+    let distance = (dx * dx + dy * dy).sqrt();
+    if distance == 0.0 {
+        return;
+    }
+    let collision = |oid: i32| {
+        crate::game_loop::combat::combatant(world, oid).map_or(0.0, |c| c.collision_radius)
+    };
+    let n_radius = collision(effector_oid) + collision(effected_oid) + f64::from(radius);
+    let x = (f64::from(from.x) - n_radius * (dx / distance)) as i32;
+    let y = (f64::from(from.y) - n_radius * (dy / distance)) as i32;
+    let dest = world.geo.get_valid_location(at.x, at.y, at.z, x, y, from.z);
+    fly_to(
+        world,
+        effected_oid,
+        dest,
+        crate::enums::FlyType::ThrowUp,
+        crate::model::skill::effects::FlyTiming::default(),
+    );
 }
 
 /// `effected.isRaid() || (effected.isNpc() && !effected.isAttackable())`:

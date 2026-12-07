@@ -59,6 +59,13 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             z: param("z").unwrap_or(0.0) as i32,
         }],
         "TeleportToTarget" => vec![skill::effects::SkillEffect::TeleportToTarget],
+        "EnableCloak" => vec![skill::effects::SkillEffect::EnableCloak],
+        "IgnoreDeath" => vec![skill::effects::SkillEffect::IgnoreDeath],
+        // `params.getInt("radius")` has no default: a missing one throws.
+        "FlyAway" => match value_at(params, "radius", level).and_then(|v| v.parse().ok()) {
+            Some(radius) => vec![skill::effects::SkillEffect::FlyAway { radius }],
+            None => Vec::new(),
+        },
         "TeleportToSummon" => vec![skill::effects::SkillEffect::TeleportToSummon {
             max_distance: param("distance").unwrap_or(-1.0),
         }],

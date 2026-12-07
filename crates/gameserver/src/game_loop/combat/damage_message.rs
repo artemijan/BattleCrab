@@ -211,6 +211,20 @@ pub(crate) fn is_invul(world: &World, oid: i32) -> bool {
             .is_some_and(|owner| super::spawn_protection::is_protected(world, owner))
 }
 
+/// Java `Creature.isUndying()`: the GM `//undying` flag, [`is_invul`], or an
+/// `IgnoreDeath` effect. A hit floors such a creature at 1 HP. (Java's
+/// `UNDYING` zone term has no zone of that type on this dist.)
+pub(crate) fn is_undying(world: &World, oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<AdminFlags>(&oid)
+        .is_some_and(|f| f.undying)
+        || is_invul(world, oid)
+        || crate::game_loop::abnormal::flags_of(world, oid)
+            & crate::model::skill::effect_flag::IGNORE_DEATH
+            != 0
+}
+
 fn is_door_or_control_tower(world: &World, oid: i32) -> bool {
     world
         .objects

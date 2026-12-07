@@ -179,13 +179,23 @@ pub(crate) fn granted_skills_for(
     best.into_iter().collect()
 }
 
+/// What [`recompute_armor_set_skills`] did to the granted set.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct SetSkillChange {
+    /// The granted set moved at all.
+    pub changed: bool,
+    /// A granted skill is gone or at a lower level — Java's
+    /// `verifyAndRemove` returning `true` on an unequip.
+    pub lost: bool,
+}
+
 /// Re-derive the armor-set skills on `oid` from the worn gear, applying the
-/// difference. Returns whether the granted set changed.
+/// difference.
 ///
 /// Does **not** touch the stat maps or send anything; callers pair it with a
 /// stat recompute and a `SkillList`/`UserInfo` — see
 /// [`refresh_armor_sets`], which is what equip/unequip uses.
-pub(crate) fn recompute_armor_set_skills(world: &mut World, oid: i32) -> bool {
+pub(crate) fn recompute_armor_set_skills(world: &mut World, oid: i32) -> SetSkillChange {
     let desired = match world.objects.get_component::<Inventory>(&oid) {
         Some(inv) => granted_skills_for(
             &world.data.armor_sets,
@@ -199,7 +209,7 @@ pub(crate) fn recompute_armor_set_skills(world: &mut World, oid: i32) -> bool {
         None => Vec::new(),
     };
     let Some(book) = world.objects.get_component::<SkillBook>(&oid) else {
-        return false;
+        return SetSkillChange::default();
     };
     let sets = &world.data.armor_sets;
     let mut current: Vec<(i32, i32)> = book
@@ -210,10 +220,15 @@ pub(crate) fn recompute_armor_set_skills(world: &mut World, oid: i32) -> bool {
         .collect();
     current.sort_unstable();
     if current == desired {
-        return false;
+        return SetSkillChange::default();
     }
+    // Gone, or down a level: only an unequip does that, which keeps the
+    // sweep to `notifyUnequiped` (an equip only adds or raises).
+    let lost = current
+        .iter()
+        .any(|&(id, lvl)| !desired.iter().any(|&(d, dl)| d == id && dl >= lvl));
     let Some(book) = world.objects.get_component_mut::<SkillBook>(&oid) else {
-        return false;
+        return SetSkillChange::default();
     };
     for (id, _) in &current {
         book.0.remove(id);
@@ -237,7 +252,10 @@ pub(crate) fn recompute_armor_set_skills(world: &mut World, oid: i32) -> bool {
         .copied()
         .collect();
     stamp_equip_reuse(world, oid, &newly_granted);
-    true
+    SetSkillChange {
+        changed: true,
+        lost,
+    }
 }
 
 /// Test hook for [`stamp_equip_reuse`] — the grant path itself needs a full
@@ -374,7 +392,8 @@ pub(crate) fn max_set_enchant_for(data: &ArmorSetData, inv: &Inventory) -> i32 {
 /// is what turns a passive in the book into stat modifiers, so it is also what
 /// makes a set's passives take effect — the same call the robe passives ride.
 pub(crate) fn refresh_armor_sets(world: &mut World, oid: i32) {
-    let skills_changed = recompute_armor_set_skills(world, oid);
+    let change = recompute_armor_set_skills(world, oid);
+    let skills_changed = change.changed;
     // The base-stat bonus moves with the *pieces*, not with the skills, so it
     // has to be re-composed even when the granted skills are unchanged (a
     // 3-piece set staying complete while a 4th piece is swapped changes
@@ -387,6 +406,12 @@ pub(crate) fn refresh_armor_sets(world: &mut World, oid: i32) {
     // maps (and a dropped one leaves). This sends its own `UserInfo` when the
     // applied set moved.
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, oid);
+    // `ArmorSetListener.notifyUnequiped`: a set that lost skills runs
+    // `checkItemRestriction` — how a cloak comes off once the `EnableCloak`
+    // passive is gone ("your armor set is no longer complete").
+    if change.lost {
+        crate::game_loop::items::check_item_restriction(world, oid);
+    }
     if skills_changed {
         refresh_skill_list(world, oid);
     }

@@ -1486,6 +1486,21 @@ pub enum SkillEffect {
     /// Carrier on this dist: skill 4671, the "Teleport" the Splendor mobs
     /// (21524/21531/21539) use to close on a fleeing player.
     TeleportToTarget,
+    /// `handlers/skill/effects/EnableCloak.java` — the armor-set passives
+    /// (Dynasty, Vesper Noble, Moirai, Vorpal, Elegia, …) open the cloak slot:
+    /// `PlayerStat.setCloakSlotStatus(true)` on start, `false` on exit. Read by
+    /// the items' `cloakStatus` condition through `can_equip_cloak`.
+    EnableCloak,
+    /// `handlers/skill/effects/IgnoreDeath.java` — raises
+    /// [`IGNORE_DEATH`](super::effect_flag::IGNORE_DEATH) while it lasts.
+    IgnoreDeath,
+    /// `handlers/skill/effects/FlyAway.java` — Gust (1672) and the boss
+    /// stuns: the effected is thrown to `effector radius + effected radius +
+    /// radius` from the effector, along the line through it (so one already
+    /// farther out is drawn in), `THROW_UP`, clipped by geodata.
+    FlyAway {
+        radius: i32,
+    },
     /// `handlers/skill/effects/TeleportToSummon.java` — Return (11775): the
     /// caster dashes to 25 units behind the effected player's first servitor.
     /// Nothing when the servitor is `distance` or more away (2D; `-1` = any

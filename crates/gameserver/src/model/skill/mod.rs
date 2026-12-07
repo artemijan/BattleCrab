@@ -652,6 +652,7 @@ impl Skill {
                 SkillEffect::Disarm => effect_flag::DISARMED,
                 SkillEffect::Faceoff => effect_flag::FACEOFF,
                 SkillEffect::DuelistFury => effect_flag::DUELIST_FURY,
+                SkillEffect::IgnoreDeath => effect_flag::IGNORE_DEATH,
                 SkillEffect::CheapShot => effect_flag::CHEAPSHOT,
                 SkillEffect::ResurrectionSpecial { .. } => effect_flag::RESURRECTION_SPECIAL,
                 SkillEffect::SilentMove => effect_flag::SILENT_MOVE,

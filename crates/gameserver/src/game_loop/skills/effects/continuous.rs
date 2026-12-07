@@ -189,6 +189,8 @@ pub(crate) fn apply_continuous_effects(
             | SkillEffect::BlockSkill { .. }
             | SkillEffect::ResistSkill { .. }
             | SkillEffect::TriggerSkillByHpPercent { .. }
+            | SkillEffect::EnableCloak
+            | SkillEffect::IgnoreDeath
             | SkillEffect::Disarmor { .. }
             | SkillEffect::Compelling
             | SkillEffect::ReplaceSkillBySkill { .. }

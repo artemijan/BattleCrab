@@ -1325,6 +1325,26 @@ pub(crate) fn is_ignoring_skill_effects(world: &World, oid: i32, id: i32, level:
         .is_some_and(|&(_, l)| l < 1 || l == level)
 }
 
+/// `PlayerStat.canEquipCloak()`: the cloak slot is open while an
+/// `EnableCloak` is started on the player — in practice an armor-set passive
+/// whose set is worn.
+///
+/// F30: Java keeps one boolean that each `EnableCloak` sets on start and
+/// clears on exit, so when two carriers overlap the first to end shuts the
+/// slot under the other. The port asks whether any carrier is still started.
+///
+/// Java answers `true` before `hasEnteredWorld()`, so the login restore keeps
+/// a worn cloak; the port checks item conditions only on equip and in the
+/// restriction sweep, neither of which runs during the restore.
+pub(crate) fn can_equip_cloak(world: &World, oid: i32) -> bool {
+    holds_effect(world, oid, |e| matches!(e, SkillEffect::EnableCloak))
+        && started_skills(world, oid).iter().any(|s| {
+            s.effects
+                .iter()
+                .any(|e| matches!(e, SkillEffect::EnableCloak))
+        })
+}
+
 /// `OnCreatureHpChange` — every `TriggerSkillByHpPercent` started on the
 /// creature hears it (`TriggerSkillByHpPercent.onHpChange`).
 pub(crate) fn fire_hp_change_triggers(world: &mut World, oid: i32) {

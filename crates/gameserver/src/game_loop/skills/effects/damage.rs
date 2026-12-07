@@ -1035,10 +1035,7 @@ pub(crate) fn real_damage(
         power - (power * (resist.min(1.8) - 1.0))
     };
     if damage > 0.0 {
-        let undying = world
-            .objects
-            .get_component::<crate::model::components::player::AdminFlags>(&target_oid)
-            .is_some_and(|f| f.undying);
+        let undying = crate::game_loop::combat::damage_message::is_undying(world, target_oid);
         let new_hp = (cur_hp - damage).max(if undying { 1.0 } else { 0.0 });
         if let Some(v) = world.objects.get_component_mut::<Vitals>(&target_oid) {
             v.cur_hp = new_hp;

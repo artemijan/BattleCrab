@@ -248,9 +248,13 @@ fn eval(world: &World, who: &Effector, node: &Cond) -> bool {
                 .get(instance_of(world, p))
                 .is_some_and(|i| template_ids.contains(&i.template_id)),
         },
-        // `PlayerStat._cloakSlot`, whose setter has no caller in the Java
-        // tree: false for everyone, on both sides.
-        Cond::CloakStatus(required) => who.player.is_some() && !*required,
+        // `effector.isPlayer()` — a summon is refused — then
+        // `PlayerStat.canEquipCloak()`, opened by `EnableCloak`.
+        Cond::CloakStatus(required) => {
+            who.player == Some(who.object_id)
+                && crate::game_loop::skills::effects::can_equip_cloak(world, who.object_id)
+                    == *required
+        }
         // Gated on there being an acting player, but read at the **effector's**
         // position (`ZoneManager.getZones(effector)`).
         Cond::InsideZoneId(zone_ids) => {

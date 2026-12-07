@@ -260,6 +260,9 @@ pub enum Stat {
     RearDamageRate,
     /// Java `REAL_DAMAGE_RESIST`, the `RealDamage` effect's resistance.
     RealDamageResist,
+    /// Java `INSTANT_KILL_RESIST`: the percent chance `Lethal` is evaded
+    /// outright, a flat add from the `InstantKillResist` effect.
+    InstantKillResist,
     /// Java `REFLECT_DAMAGE_PERCENT_DEFENSE` (`DamageShieldResist`), read off
     /// the attacker and subtracted from the target's reflect percent.
     ReflectDamagePercentDefense,

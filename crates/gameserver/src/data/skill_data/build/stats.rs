@@ -108,6 +108,12 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 .into_iter()
                 .collect()
         }
+        // `InstantKillResist.pump`: `mergeAdd(INSTANT_KILL_RESIST, amount)`
+        // whatever the `<mode>`.
+        "InstantKillResist" => vec![flat_add(
+            Stat::InstantKillResist,
+            param("amount").unwrap_or(0.0),
+        )],
         // `EnlargeAbnormalSlot` reads `<slots>`, not the
         // `<amount>` the generic registry expects, so it needs
         // its own arm to become a stat modifier.

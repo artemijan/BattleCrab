@@ -709,6 +709,8 @@ pub(crate) fn npc_receive_damage(
         crate::game_loop::skills::effects::try_break_stun(world, npc_oid);
         crate::game_loop::skills::effects::try_break_real_target(world, npc_oid);
     }
+    // `setCurrentHp(max(cur - value, isUndying() ? 1 : 0))`.
+    let undying = super::damage_message::is_undying(world, npc_oid);
     let (cur_hp, max_hp) = {
         let Some(vitals) = world.objects.get_component_mut::<Vitals>(&npc_oid) else {
             return Some(hp_damage);
@@ -723,8 +725,12 @@ pub(crate) fn npc_receive_damage(
         if !blocked {
             vitals.cur_hp -= hp_damage / champion_divisor;
             if vitals.cur_hp <= 0.0 {
-                vitals.cur_hp = 0.0;
-                died = true;
+                if undying {
+                    vitals.cur_hp = 1.0;
+                } else {
+                    vitals.cur_hp = 0.0;
+                    died = true;
+                }
             }
         }
         (vitals.cur_hp as i32, vitals.max_hp)
@@ -1083,11 +1089,9 @@ pub(crate) fn player_receive_damage_ex(
     // why a duel loser stands back up rather than dying).
     //
     // Java asks `CheatDeath` first, so a duellist who can cheat death does.
-    let can_cheat_death = !world
-        .objects
-        .get_component::<crate::model::components::player::AdminFlags>(&player_oid)
-        .is_some_and(|f| f.undying)
-        && crate::game_loop::skills::effects::can_cheat_death(world, player_oid);
+    let undying = super::damage_message::is_undying(world, player_oid);
+    let can_cheat_death =
+        !undying && crate::game_loop::skills::effects::can_cheat_death(world, player_oid);
     if !can_cheat_death
         && crate::game_loop::combat::duel::duel_lethal_guard(
             world,
@@ -1197,14 +1201,13 @@ pub(crate) fn player_receive_damage_ex(
             pvitals.cur_cp -= cp_absorb;
             remaining -= cp_absorb;
         }
-        if remaining > 0.0 && vitals.cur_hp - remaining <= 0.0 && !flags.undying && can_cheat_death
-        {
+        if remaining > 0.0 && vitals.cur_hp - remaining <= 0.0 && !undying && can_cheat_death {
             // `ON_PLAYER_CHEAT_DEATH`: `reduceHp` returns with HP as it was.
             cheated_death = true;
         } else {
             vitals.cur_hp -= remaining;
             if vitals.cur_hp <= 0.0 {
-                if flags.undying {
+                if undying {
                     vitals.cur_hp = 1.0;
                 } else {
                     vitals.cur_hp = 0.0;

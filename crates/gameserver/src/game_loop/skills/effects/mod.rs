@@ -101,10 +101,11 @@ pub(crate) use traits::{
     reuse_time_for, roll_physical_skill_crit,
 };
 pub(crate) use triggers::{
-    absorb_damage, can_cheat_death, cheat_death, fire_avoid_triggers, fire_damage_dealt_triggers,
-    fire_damage_received_triggers, fire_hp_change_triggers, fire_kill_triggers,
-    fire_magic_type_triggers, fire_option_attack_triggers, fire_option_cast_triggers,
-    handle_call_skill_cast, is_cheap_shot, is_ignoring_skill_effects, skill_use_blocked,
+    absorb_damage, can_cheat_death, can_equip_cloak, cheat_death, fire_avoid_triggers,
+    fire_damage_dealt_triggers, fire_damage_received_triggers, fire_hp_change_triggers,
+    fire_kill_triggers, fire_magic_type_triggers, fire_option_attack_triggers,
+    fire_option_cast_triggers, handle_call_skill_cast, is_cheap_shot, is_ignoring_skill_effects,
+    skill_use_blocked,
 };
 #[cfg(test)]
 pub(crate) use vitals::recharge_level_penalty;
@@ -834,7 +835,9 @@ pub(crate) fn apply_skill_effects(
             | SkillEffect::CheatDeath { .. }
             | SkillEffect::BlockSkill { .. }
             | SkillEffect::ResistSkill { .. }
-            | SkillEffect::TriggerSkillByHpPercent { .. } => {}
+            | SkillEffect::TriggerSkillByHpPercent { .. }
+            | SkillEffect::EnableCloak
+            | SkillEffect::IgnoreDeath => {}
             // `onStart`/`onExit` (the skill lock) and the periodic ticks —
             // handled where the buff lands, ticks and expires.
             SkillEffect::DisableSkill { .. }
@@ -1026,6 +1029,9 @@ pub(crate) fn apply_skill_effects(
             // `TeleportToTarget.instant` — the caster dashes behind the target.
             SkillEffect::TeleportToTarget => {
                 teleport_to_target(world, caster_oid, target_oid);
+            }
+            SkillEffect::FlyAway { radius } => {
+                control::fly_away(world, caster_oid, target_oid, *radius);
             }
             SkillEffect::TeleportToSummon { max_distance } => {
                 summoning::teleport_to_summon(world, caster_oid, target_oid, *max_distance);

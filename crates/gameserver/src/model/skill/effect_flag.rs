@@ -173,6 +173,10 @@ pub const FACEOFF: u32 = 1 << 27;
 /// no player without the fury lands a debuff, `Lethal`, `MagicalDamageMp` or
 /// `ModifyVital` on them. `DuelistFury.canStart` takes players only.
 pub const DUELIST_FURY: u32 = 1 << 29;
+/// `IGNORE_DEATH` — the `IgnoreDeath` effect (Last Patience 10022, Mass
+/// Servitor Ultimate Defense 11310, …): part of `Creature.isUndying()`, so a
+/// hit leaves the bearer at 1 HP instead of killing it.
+pub const IGNORE_DEATH: u32 = 1 << 30;
 /// `CHEAPSHOT` — Silent Mind (946): a bow or crossbow shot costs no MP.
 pub const CHEAPSHOT: u32 = 1 << 28;
 /// `BETRAYED` — Java `Summon.isBetrayed()`, with two consumers: the
