@@ -62,6 +62,22 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "GiveSp" => vec![skill::effects::SkillEffect::GiveSp {
             sp: param("sp").unwrap_or(0.0) as i64,
         }],
+        "VitalityPointUp" => vec![skill::effects::SkillEffect::VitalityPointUp {
+            value: param("value").unwrap_or(0.0) as i32,
+        }],
+        // `instanceId` is a `;` list; Java keeps it in a set.
+        "ResetInstanceEntry" => {
+            let mut instance_ids: Vec<i32> = value_at(params, "instanceId", level)
+                .map(|v| {
+                    v.split(';')
+                        .filter_map(|id| id.trim().parse().ok())
+                        .collect()
+                })
+                .unwrap_or_default();
+            instance_ids.sort_unstable();
+            instance_ids.dedup();
+            vec![skill::effects::SkillEffect::ResetInstanceEntry { instance_ids }]
+        }
         // Java throws if amount is 0/missing; we drop the effect
         // (silent no-op) to match how other bad effect bodies fall
         // through, rather than panicking at data-load.

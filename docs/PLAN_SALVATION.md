@@ -586,6 +586,12 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - `HealOverTime.onStart` now sends `ExRegenMax(abnormalTime, ticks, power)` (FE:01) for a player's `HP_RECOVER` regeneration, with a positive potion bonus folded in. Essence's Potion Mastery multiplier is Essence-only and not ported.
 - This closes the `Hp`/`HealPercent` gap listed below. `Hp`'s heal branch now sends the restored line (even for 0). `HealPercent` applies `HEAL_EFFECT` (above 1) and `HEAL_EFFECT_ADD` (above 0) on a positive amount, and caps at `MAX_RECOVERABLE_HP`.
 
+**`ResetInstanceEntry`, `VitalityPointUp`, `VitalityExpRate` — done 2026-12-07, from Essence.**
+- `ResetInstanceEntry` (the 42 Extra Pass items): per listed id, `"<name> entry has been reset."` to the effector, with the name from `InstanceNames.xml` (`null` for an id it lacks). Its `deleteInstanceTime` has nothing to remove: no reuse time is ever stored on this dist (see `admin_instancezone`).
+- `InstanceData` now loads `InstanceNames.xml`, as Java does. A template with no `name` takes its entry there, and a repeated template id keeps the first file.
+- `VitalityPointUp` (37 potions and cakes): a player only. It calls the rate-free, not-quiet `updateVitalityPoints`, then sends UserInfo. Salvation's handler has no item refresh, unlike Essence's.
+- `VitalityExpRate` (18 stones, circlets, talismans): a `PER` stat scaling the vitality exp/sp multiplier, with F29's fix.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.
@@ -922,6 +928,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F11 The contribution rank writes no scores for a cycle other than 0 or 1, which corrupts the packet. Treat any cycle but 1 as the previous one.
 - [x] F12 Any clan member can rewrite the clan notice through `RequestExPledgeAnnounceSet`. Gate it on the leader, as the community board's notice edit is.
 - [x] F28 `AbnormalTimeChange`'s `DEBUFF` mode walks `getDebuffs()` only, so Beat Extension (19507) and Divine Meditation (19428) — which name buff slots (the drums, `SONG_WEAPON`) and leave `mode` at its `DEBUFF` default — reset nothing. Fixed: with a slot list, `DEBUFF` resets every dispellable effect of those slots; with none (Reset 11783) it stays debuffs-only.
+- [x] F29 `PlayerStat.getVitalityExpBonus` reads `getMul(VITALITY_EXP_RATE, RATE_VITALITY_EXP_MULTIPLIER)`: the config rate is only the default, so any `VitalityExpRate` buff replaces it. With the dist's ×2, a +30% Vital Stone makes vitality worth ×1.3, less than with no stone. Fixed as later chronicles have it: `getMul(VITALITY_EXP_RATE, 1) × rate`.
 - [x] F27 Ultimate Servitor Share (11288) is `isSharedWithSummon`, so the summon gets its own copy. Java pumps that copy in the summon's own effect pass and again in the owner's `ABILITY_CHANGE` pass, sharing every stat twice. The port folds the share only from the owner's buff, so it lands once.
 - [x] F26 `TransferDamageToPlayer` (Shield of Faith 528): Salvation's `PlayerStatus.reduceHp` takes the share off the caster's CP and then the **whole** share again off HP. The HP part goes through `reduceCurrentHp`, whose damage-taken modifiers push the capped share past its `currentHp − 1` cap. The port charges HP only what CP did not pay, straight to the pool, as the Essence handler does.
 - [x] F25 `KnockBack` and `AirBind` gate the chain-skill offer on `getSkillRemainingReuseTime(chainSkill) == -1`, passing the bare skill id where the reuse map is keyed by hash (`id × 2³² + level`). The lookup never matches, so a chain skill on cooldown is offered anyway. The port checks the chain skill's reuse at the player's own learned level.

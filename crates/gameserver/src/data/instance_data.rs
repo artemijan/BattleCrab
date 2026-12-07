@@ -8,9 +8,10 @@ use std::collections::HashMap;
 use crate::data::xml;
 use crate::data::xml::{attr_i32_trimmed as attr_i32, attr_str};
 use quick_xml::events::{BytesStart, Event};
-use tracing::info;
+use tracing::{info, warn};
 
 const INSTANCE_DIR: &str = "data/instances";
+const INSTANCE_NAMES_FILE: &str = "data/InstanceNames.xml";
 
 /// One NPC placement in a spawn group (`<npc id x y z heading/>`).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -124,6 +125,8 @@ impl InstanceTemplate {
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct InstanceData {
     by_id: HashMap<i32, InstanceTemplate>,
+    /// `data/InstanceNames.xml` (Java `InstanceManager._instanceNames`).
+    names: HashMap<i32, String>,
 }
 
 impl InstanceData {
@@ -132,16 +135,48 @@ impl InstanceData {
     }
 
     pub fn load_from(root: &str) -> Self {
-        let mut by_id = HashMap::new();
+        let mut templates = Vec::new();
         for path in crate::data::xml::xml_files_under(format!("{root}{INSTANCE_DIR}")) {
             if let Ok(content) = std::fs::read_to_string(&path)
                 && let Some(t) = parse(&content)
             {
-                by_id.insert(t.id, t);
+                templates.push(t);
             }
         }
+        // Java reads `InstanceNames.xml` first: a template without a `name`
+        // takes its entry there, and a repeated id keeps the first template.
+        let mut names = HashMap::new();
+        if let Ok(content) = std::fs::read_to_string(format!("{root}{INSTANCE_NAMES_FILE}")) {
+            for event in xml::events(&content) {
+                if let Event::Start(e) | Event::Empty(e) = event
+                    && e.name().as_ref() == "instance"
+                    && let (Some(id), Some(name)) = (attr_i32(&e, "id"), attr_str(&e, "name"))
+                {
+                    names.insert(id, name);
+                }
+            }
+        }
+        let mut by_id = HashMap::new();
+        for mut t in templates {
+            if by_id.contains_key(&t.id) {
+                warn!(
+                    "InstanceData: Instance template with ID {} already exists",
+                    t.id
+                );
+                continue;
+            }
+            if t.name.is_none() {
+                t.name = names.get(&t.id).filter(|n| !n.is_empty()).cloned();
+            }
+            by_id.insert(t.id, t);
+        }
         info!("InstanceData: Loaded {} instance templates.", by_id.len());
-        Self { by_id }
+        Self { by_id, names }
+    }
+
+    /// `InstanceManager.getInstanceName(templateId)`.
+    pub fn instance_name(&self, template_id: i32) -> Option<&str> {
+        self.names.get(&template_id).map(String::as_str)
     }
 
     pub fn empty() -> Self {

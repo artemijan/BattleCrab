@@ -365,6 +365,8 @@ pub enum Stat {
     /// Schuttgart on this dist, so it is reachable content, not Gracia-only
     /// data.
     VitalityConsumeRate,
+    /// Java `VITALITY_EXP_RATE`: scales the vitality exp/sp multiplier.
+    VitalityExpRate,
     /// Java `Stat.WEIGHT_LIMIT` / `WEIGHT_PENALTY` — `Creature.getMaxLoad()`
     /// (`getValue(WEIGHT_LIMIT, CON bonus × 69000 × config)`) and
     /// `getBonusWeightPenalty()` (`getValue(WEIGHT_PENALTY, 1)`), the extra

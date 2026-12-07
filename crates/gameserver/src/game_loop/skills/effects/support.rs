@@ -521,3 +521,42 @@ pub(crate) fn random_damage_multiplier_of(world: &mut World, oid: i32) -> f64 {
     let roll = world.roll(2 * r + 1) - r;
     crate::model::formulas::physical::random_damage_multiplier(roll)
 }
+
+/// `VitalityPointUp.instant`: a player only (`canStart`), the rate-free,
+/// not-quiet `updateVitalityPoints`, then the `VITA_FAME` UserInfo. Essence's
+/// item refresh a second on is Essence-only.
+pub(crate) fn vitality_point_up(world: &mut World, target_oid: i32, value: i32) {
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&target_oid)
+    {
+        return;
+    }
+    crate::game_loop::character::vitality::update_vitality_points(
+        world, target_oid, value, false, false,
+    );
+    crate::game_loop::character::player_info::send_user_info(world, target_oid);
+}
+
+/// `ResetInstanceEntry.instant`: per id, `deleteInstanceTime` and
+/// `"<name> entry has been reset."` — `getInstanceName` of an id missing from
+/// `InstanceNames.xml` is `null`, which Java's concatenation prints as the
+/// word.
+///
+/// The delete has nothing to remove: no reuse time is ever stored on this
+/// dist (see `admin::instance::admin_instancezone`), so the line is all
+/// that happens.
+pub(crate) fn reset_instance_entry(world: &mut World, caster_oid: i32, instance_ids: &[i32]) {
+    let Some(client_id) = helpers::client_for_player(world, caster_oid) else {
+        return;
+    };
+    for &id in instance_ids {
+        let name = world
+            .data
+            .instance_templates
+            .instance_name(id)
+            .unwrap_or("null")
+            .to_string();
+        helpers::send_message(world, client_id, &format!("{name} entry has been reset."));
+    }
+}

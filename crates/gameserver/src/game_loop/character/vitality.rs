@@ -52,14 +52,21 @@ pub(crate) fn vitality_points(world: &World, object_id: i32) -> i32 {
 }
 
 /// `PlayerStat.getVitalityExpBonus` — the exp/sp multiplier vitality itself
-/// contributes: `RateVitalityExpMultiplier` while any points remain, else 1.
+/// contributes while any points remain, else 1: `RateVitalityExpMultiplier`
+/// scaled by the `VITALITY_EXP_RATE` buffs (Vital Stones, the vitality
+/// circlets).
 ///
-/// Java reads it as `getMul(Stat.VITALITY_EXP_RATE, RATE_VITALITY_EXP_MULTIPLIER)`,
-/// i.e. the config value is the *default* a `VITALITY_EXP_RATE` modifier could
-/// scale; nothing on this dist carries that stat, so the config value stands.
+/// F29: Java reads `getMul(VITALITY_EXP_RATE, RATE_VITALITY_EXP_MULTIPLIER)`,
+/// where the config value is only the default — any buff *replaces* it, so a
+/// +30% stone turns ×2 into ×1.3. Fixed as later chronicles have it:
+/// `getMul(VITALITY_EXP_RATE, 1) × rate`.
 pub(crate) fn vitality_exp_bonus(world: &World, object_id: i32) -> f64 {
     if vitality_points(world, object_id) > 0 {
-        world.cfg.rates.rate_vitality_exp_multiplier
+        crate::game_loop::helpers::stat_mul(
+            world,
+            object_id,
+            crate::model::stats::Stat::VitalityExpRate,
+        ) * world.cfg.rates.rate_vitality_exp_multiplier
     } else {
         1.0
     }

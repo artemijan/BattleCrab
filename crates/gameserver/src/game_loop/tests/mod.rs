@@ -192,6 +192,7 @@ mod ranged_tests;
 mod reduce_current_hp_tests;
 mod reflect_tests;
 mod replace_skill_tests;
+mod reset_and_vitality_effect_tests;
 mod resist_tests;
 mod resurrection_tests;
 mod sailren_tests;

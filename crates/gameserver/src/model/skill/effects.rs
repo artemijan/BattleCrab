@@ -1358,6 +1358,17 @@ pub enum SkillEffect {
     GiveSp {
         sp: i64,
     },
+    /// `handlers/effecthandlers/VitalityPointUp.java` — the quiet-less,
+    /// rate-free `updateVitalityPoints(value)` on a player, then UserInfo.
+    VitalityPointUp {
+        value: i32,
+    },
+    /// `handlers/effecthandlers/ResetInstanceEntry.java` — for each listed
+    /// instance template, `deleteInstanceTime` on the effector and the
+    /// `"<name> entry has been reset."` line.
+    ResetInstanceEntry {
+        instance_ids: Vec<i32>,
+    },
     /// `handlers/effecthandlers/TeleportToTarget.java` — the caster jumps to a
     /// point 25 units **behind** the target (the target's heading, flipped),
     /// with a `FlyToLocation(DUMMY)` so the client animates the dash.
