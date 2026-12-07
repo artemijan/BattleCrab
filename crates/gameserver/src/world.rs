@@ -622,6 +622,11 @@ pub struct World {
     /// `apply_physical_damage` and read by `quests::notify_attack`; `None` on
     /// the auto-attack path. Transient — never persisted, cleared after use.
     pub(crate) quest_attack_skill: Option<i32>,
+    /// Java's `Item item` argument to `instant`/`onStart`, reduced to
+    /// `item.isPotion() || item.isElixir()`: set while a potion or elixir's
+    /// skill lands, so the heal handlers add the `ADDITIONAL_POTION_*`
+    /// bonuses. Transient — set around the apply and cleared after it.
+    pub(crate) skill_item_potion: bool,
     /// Test hook: pre-queued values returned by `roll()` before touching the
     /// RNG. Cheaper and more explicit than seed archaeology in tests.
     #[cfg(test)]
@@ -755,6 +760,7 @@ impl World {
             auto_play_idle: HashMap::new(),
             rng: std::cell::RefCell::new(rand::make_rng()),
             quest_attack_skill: None,
+            skill_item_potion: false,
             #[cfg(test)]
             forced_rolls: std::cell::RefCell::new(std::collections::VecDeque::new()),
             #[cfg(test)]

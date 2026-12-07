@@ -294,6 +294,8 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
         );
     }
 
+    // The cast's `_item`, for the heal handlers' potion bonus.
+    world.skill_item_potion = cast.item_potion;
     for target_oid in affected {
         // Each target is re-checked: an AoE's effects on an early target can
         // kill or despawn a later one (Java re-resolves through the world too).
@@ -305,6 +307,7 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
         // a bad skill at this target, reflected or not.
         apply_cast_consequences(world, player_object_id, target_oid, &skill);
     }
+    world.skill_item_potion = false;
 
     // `Npc.onSkillSee` for each NPC that saw the cast, plus the support-aggro
     // rule that shares Java's scan.

@@ -180,6 +180,7 @@ mod pc_cafe_tests;
 mod periodic_tests;
 mod petition_tests;
 mod player_actions_tests;
+mod potion_bonus_tests;
 mod premium_rates_tests;
 mod punishment_tests;
 mod pvp_kill_tests;
@@ -1528,6 +1529,7 @@ fn test_buff() -> model::skill::active_buff::ActiveBuff {
         abnormal_time: 0,
         passive: false,
         effect_flags: 0,
+        item_potion: false,
         abnormal_visuals: Vec::new(),
         blocked_abnormals: Vec::new(),
         effects: Vec::new(),

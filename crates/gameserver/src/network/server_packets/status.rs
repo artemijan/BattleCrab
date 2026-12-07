@@ -17,6 +17,19 @@ pub mod status_update_type {
     pub const MAX_CP: u8 = 0x22;
 }
 
+/// `ExRegenMax(time, tickInterval, amountPerTick)` — the HP-recover potion
+/// bar that `HealOverTime.onStart` shows its drinker.
+pub fn ex_regen_max(time: i32, tick_interval: i32, amount_per_tick: f64) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_REGEN_MAX);
+    w.write_i32(1);
+    w.write_i32(time);
+    w.write_i32(tick_interval);
+    w.write_f64(amount_per_tick);
+    w.into_bytes()
+}
+
 /// Port of `serverpackets/StatusUpdate`. `updates` is a list of
 /// `(StatusUpdateType client id, value)` pairs, in the order Java's
 /// `LinkedHashMap` would iterate (insertion order). `isVisible`/caster id

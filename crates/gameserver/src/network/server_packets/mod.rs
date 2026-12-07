@@ -190,7 +190,7 @@ pub use skill::{
     ex_alter_skill_request, ex_spawn_emitter, magic_skill_canceld, magic_skill_launched,
     magic_skill_use, setup_gauge, setup_gauge_range, skill_cool_time,
 };
-pub use status::{relation_changed, status_update, status_update_type};
+pub use status::{ex_regen_max, relation_changed, status_update, status_update_type};
 pub use system_message::{
     S1_3_MESSAGE_ID, SmParam, confirm_dlg, confirm_dlg_text, confirm_dlg_with, obtained_item_sm,
     sm_ids, system_message, system_message_with,

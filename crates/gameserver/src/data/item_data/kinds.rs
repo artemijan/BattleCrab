@@ -395,12 +395,18 @@ pub enum EtcItemType {
     GiantEnchtAttrIncPropEnchtAm,
     BlessedGiantEnchtAttrIncPropEnchtWp,
     BlessedGiantEnchtAttrIncPropEnchtAm,
+    /// `POTION` and `ELIXIR` — `ItemTemplate.isPotion()` / `isElixir()`. The
+    /// heal handlers add the `ADDITIONAL_POTION_*` bonuses for either.
+    Potion,
+    Elixir,
 }
 
 impl EtcItemType {
     pub(super) fn from_name(name: Option<&str>) -> Self {
         match name {
             Some("ARROW") => EtcItemType::Arrow,
+            Some("POTION") => EtcItemType::Potion,
+            Some("ELIXIR") => EtcItemType::Elixir,
             Some("BOLT") => EtcItemType::Bolt,
             Some("CASTLE_GUARD") => EtcItemType::CastleGuard,
             Some("ENCHT_WP") => EtcItemType::EnchtWp,

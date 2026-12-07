@@ -1003,8 +1003,8 @@ pub(super) fn cp_heal(world: &mut World, ctx: &CastCtx, power: f64) {
 /// `isHpBlocked` guards, the clamp to `MAX_RECOVERABLE_CP`, and the restored
 /// message, which Java sends even when nothing was restored.
 ///
-/// Java adds `ADDITIONAL_POTION_CP` when the effect comes from a potion or
-/// elixir; the `AdditionalPotion*` effects that grant it are not ported yet.
+/// A potion or elixir adds `ADDITIONAL_POTION_CP` to the amount before the
+/// clamp.
 fn restore_cp(world: &mut World, ctx: &CastCtx, amount_of: impl Fn(f64) -> f64) {
     let CastCtx {
         caster_oid,
@@ -1035,7 +1035,13 @@ fn restore_cp(world: &mut World, ctx: &CastCtx, amount_of: impl Fn(f64) -> f64) 
         crate::model::stats::Stat::MaxRecoverableCp,
         max_cp,
     );
-    let amount = amount_of(max_cp)
+    let potion = effects::potion_bonus(
+        world,
+        target_oid,
+        crate::model::stats::Stat::AdditionalPotionCp,
+        world.skill_item_potion,
+    );
+    let amount = (amount_of(max_cp) + potion)
         .min((ceiling - cp.cur_cp).max(0.0))
         .max(0.0);
     if amount > 0.0 {
@@ -1251,10 +1257,28 @@ pub(super) fn hp_cp_heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power:
         Stat::MaxRecoverableHp,
         vitals.max_hp as f64,
     );
+    // "Additional potion HP/CP": a potion or elixir's bonus rides on top of
+    // each half, trimmed to what the recoverable cap leaves.
+    let mut additional_hp = effects::potion_bonus(
+        world,
+        target_oid,
+        Stat::AdditionalPotionHp,
+        world.skill_item_potion,
+    );
+    let mut additional_cp = effects::potion_bonus(
+        world,
+        target_oid,
+        Stat::AdditionalPotionCp,
+        world.skill_item_potion,
+    );
     let heal_amount = amount.min(max_hp - vitals.cur_hp).max(0.0);
     if heal_amount != 0.0 {
+        let new_hp = heal_amount + vitals.cur_hp;
+        if new_hp + additional_hp > max_hp {
+            additional_hp = (max_hp - new_hp).max(0.0);
+        }
         if let Some(v) = world.objects.get_component_mut::<Vitals>(&target_oid) {
-            v.cur_hp += heal_amount;
+            v.cur_hp = new_hp + additional_hp;
         }
         crate::game_loop::stats::passive_skills::refresh_on_hp_change(world, target_oid);
         if caster_oid != target_oid
@@ -1267,14 +1291,17 @@ pub(super) fn hp_cp_heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power:
                 world,
                 target_oid,
                 sm_ids::S2_HP_HAS_BEEN_RESTORED_BY_C1,
-                &[SmParam::PlayerName(name), SmParam::Int(heal_amount as i32)],
+                &[
+                    SmParam::PlayerName(name),
+                    SmParam::Int((heal_amount + additional_hp) as i32),
+                ],
             );
         } else {
             helpers::send_sm_to_player(
                 world,
                 target_oid,
                 sm_ids::S1_HP_HAS_BEEN_RESTORED,
-                &[SmParam::Int(heal_amount as i32)],
+                &[SmParam::Int((heal_amount + additional_hp) as i32)],
             );
         }
     }
@@ -1287,8 +1314,12 @@ pub(super) fn hp_cp_heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power:
             effects::max_recoverable(world, target_oid, Stat::MaxRecoverableCp, cp.max_cp as f64);
         let cp_amount = (amount - heal_amount).min(max_cp - cp.cur_cp).max(0.0);
         if cp_amount != 0.0 {
+            let new_cp = cp_amount + cp.cur_cp;
+            if new_cp + additional_cp > max_cp {
+                additional_cp = (max_cp - new_cp).max(0.0);
+            }
             if let Some(v) = world.objects.get_component_mut::<PlayerVitals>(&target_oid) {
-                v.cur_cp += cp_amount;
+                v.cur_cp = new_cp + additional_cp;
             }
             if caster_oid != target_oid {
                 let name = effects::caster_display_name(world, caster_oid);
@@ -1296,14 +1327,17 @@ pub(super) fn hp_cp_heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power:
                     world,
                     target_oid,
                     sm_ids::S2_CP_HAS_BEEN_RESTORED_BY_C1,
-                    &[SmParam::PlayerName(name), SmParam::Int(cp_amount as i32)],
+                    &[
+                        SmParam::PlayerName(name),
+                        SmParam::Int((cp_amount + additional_cp) as i32),
+                    ],
                 );
             } else {
                 helpers::send_sm_to_player(
                     world,
                     target_oid,
                     sm_ids::S1_CP_HAS_BEEN_RESTORED,
-                    &[SmParam::Int(cp_amount as i32)],
+                    &[SmParam::Int((cp_amount + additional_cp) as i32)],
                 );
             }
         }
@@ -1320,7 +1354,14 @@ pub(super) fn heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) 
         target_oid,
         ..
     } = *ctx;
-    let mut amount = power;
+    // A potion or elixir's `ADDITIONAL_POTION_HP`, ahead of the shot terms.
+    let mut amount = power
+        + effects::potion_bonus(
+            world,
+            target_oid,
+            crate::model::stats::Stat::AdditionalPotionHp,
+            world.skill_item_potion,
+        );
     if !skill.is_static() {
         amount = scaled_heal(world, ctx, skill, amount);
     }
@@ -1371,14 +1412,31 @@ pub(super) fn heal_percent(world: &mut World, ctx: &CastCtx, skill: &Skill, powe
     else {
         return;
     };
-    // Java `full = power == 100.0`, else `maxHp * power / 100`.
-    // Salvation's positive-amount `HEAL_EFFECT`/`HEAL_EFFECT_ADD` scaling and
-    // recoverable-HP cap are not ported yet (docs/PLAN_SALVATION.md).
-    let amount = if power == 100.0 {
+    // Java `full = power == 100.0`, else `maxHp * power / 100`; then a
+    // potion's `ADDITIONAL_POTION_HP`, and on a positive amount `HEAL_EFFECT`
+    // (only above 1) and `HEAL_EFFECT_ADD` (only above 0).
+    use crate::model::stats::Stat;
+    let mut amount = if power == 100.0 {
         max_hp
     } else {
         max_hp * power / 100.0
     };
+    amount += effects::potion_bonus(
+        world,
+        target_oid,
+        Stat::AdditionalPotionHp,
+        world.skill_item_potion,
+    );
+    if amount > 0.0 {
+        let heal_effect = helpers::stat_value(world, target_oid, Stat::HealEffect, 1.0);
+        if heal_effect > 1.0 {
+            amount *= heal_effect;
+        }
+        let heal_effect_add = helpers::stat_value(world, target_oid, Stat::HealEffectAdd, 0.0);
+        if heal_effect_add > 0.0 {
+            amount += heal_effect_add;
+        }
+    }
     if amount < 0.0 {
         hp_effect_damage(world, caster_oid, target_oid, skill, -amount);
         return;
@@ -1387,11 +1445,13 @@ pub(super) fn heal_percent(world: &mut World, ctx: &CastCtx, skill: &Skill, powe
         heal_npc(world, target_oid, amount);
         return;
     }
+    let ceiling = effects::max_recoverable(world, target_oid, Stat::MaxRecoverableHp, max_hp);
     let healed = {
         let Some(vitals) = world.objects.get_component_mut::<Vitals>(&target_oid) else {
             return;
         };
-        let amount = amount.min((vitals.max_hp as f64 - vitals.cur_hp).max(0.0));
+        // `getMaxRecoverableHp()`, not the pool.
+        let amount = amount.min((ceiling - vitals.cur_hp).max(0.0));
         vitals.cur_hp += amount;
         amount
     };
@@ -1501,11 +1561,20 @@ pub(super) fn hp(world: &mut World, ctx: &CastCtx, skill: &Skill, amount: f64, p
     let Some(v) = world.objects.get_component::<Vitals>(&target_oid).copied() else {
         return;
     };
-    // `PER`: `(getMaxHp() * basicAmount) / 100` — int arithmetic, truncated.
+    // `int basicAmount = _amount`, plus a potion's `ADDITIONAL_POTION_HP`
+    // (the `+=` truncates it back to an int). `PER`: `(getMaxHp() *
+    // basicAmount) / 100` — int arithmetic, truncated.
+    let basic_amount = (amount
+        + effects::potion_bonus(
+            world,
+            target_oid,
+            crate::model::stats::Stat::AdditionalPotionHp,
+            world.skill_item_potion,
+        )) as i32;
     let basic = if percent {
-        f64::from(v.max_hp * amount as i32 / 100)
+        f64::from(v.max_hp * basic_amount / 100)
     } else {
-        amount
+        f64::from(basic_amount)
     };
     let ceiling = effects::max_recoverable(
         world,
@@ -1522,6 +1591,8 @@ pub(super) fn hp(world: &mut World, ctx: &CastCtx, skill: &Skill, amount: f64, p
         helpers::absorb_into_hp(world, target_oid, gain);
         effects::broadcast_vitals(world, target_oid);
     }
+    // The restored line, sent even for 0.
+    notify_heal(world, caster_oid, target_oid, gain);
 }
 
 /// `Hp`/`HealPercent.instant`'s opening gate, ahead of both the heal and the

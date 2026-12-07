@@ -146,6 +146,7 @@ fn casting(world: &mut World, oid: i32, skill_id: i32) {
             cancel_ms: 0,
             cool_ms: 0,
             trigger_item_object_id: 0,
+            item_potion: false,
         }),
     );
 }

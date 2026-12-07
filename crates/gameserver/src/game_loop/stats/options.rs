@@ -146,6 +146,7 @@ fn apply_option(world: &mut World, player_oid: i32, option_id: i32) {
         abnormal_time: 0,
         passive: true,
         effect_flags: 0,
+        item_potion: false,
         abnormal_visuals: Vec::new(),
         blocked_abnormals: Vec::new(),
         effects,

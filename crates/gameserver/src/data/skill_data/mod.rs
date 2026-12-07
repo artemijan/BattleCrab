@@ -217,6 +217,9 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
     // `AbstractStatAddEffect`s; neither declares a `<mode>` on this dist.
     ("DamageShieldResist", Stat::ReflectDamagePercentDefense),
     ("EnchantRate", Stat::EnchantRate),
+    ("AdditionalPotionHp", Stat::AdditionalPotionHp),
+    ("AdditionalPotionMp", Stat::AdditionalPotionMp),
+    ("AdditionalPotionCp", Stat::AdditionalPotionCp),
     ("PhysicalSkillPower", Stat::PhysicalSkillPower),
     ("MagicalSkillPower", Stat::MagicalSkillPower),
     // `SkillPowerAdd` — an `AbstractStatAddEffect` over `SKILL_POWER_ADD`.

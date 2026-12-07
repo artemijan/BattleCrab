@@ -260,11 +260,29 @@ pub(crate) fn mana_heal(
         // `ManaHealPercent`: a straight share of the pool. Java special-cases
         // `power == 100` to the full pool, which is the same number the
         // multiply gives — kept as one branch.
-        ManaHealKind::Percent => (max_mp * power) / 100.0,
+        ManaHealKind::Percent => {
+            (max_mp * power) / 100.0
+                + super::potion_bonus(
+                    world,
+                    target_oid,
+                    crate::model::stats::Stat::AdditionalPotionMp,
+                    world.skill_item_potion,
+                )
+        }
         // `ManaHeal`: flat power, then the recipient's `MANA_CHARGE`. Java
         // skips that for a *static* skill; no skill in this family is static,
         // so it always applies.
-        ManaHealKind::Flat => mana_charge_of(world, target_oid, power),
+        // A potion's `ADDITIONAL_POTION_MP` joins the power first.
+        ManaHealKind::Flat => {
+            let power = power
+                + super::potion_bonus(
+                    world,
+                    target_oid,
+                    crate::model::stats::Stat::AdditionalPotionMp,
+                    world.skill_item_potion,
+                );
+            mana_charge_of(world, target_oid, power)
+        }
         // `ManaHealByLevel`: `MANA_CHARGE` first, *then* the level-gap
         // penalty.
         ManaHealKind::ByLevel => {
@@ -289,6 +307,16 @@ pub(crate) fn mp_restore(
         .get_component::<Vitals>(&target_oid)
         .map(|v| v.max_mp as f64)
         .unwrap_or(0.0);
+    // `int basicAmount = _amount`, plus a potion's `ADDITIONAL_POTION_MP`.
+    let amount = f64::from(
+        (amount
+            + super::potion_bonus(
+                world,
+                target_oid,
+                crate::model::stats::Stat::AdditionalPotionMp,
+                world.skill_item_potion,
+            )) as i32,
+    );
     let amount = if percent {
         (max_mp * amount) / 100.0
     } else {
@@ -361,6 +389,16 @@ pub(crate) fn cp(world: &mut World, target_oid: i32, amount: f64, percent: bool)
     else {
         return; // NPCs have no CP pool
     };
+    // `int basicAmount = _amount`, plus a potion's `ADDITIONAL_POTION_CP`.
+    let amount = f64::from(
+        (amount
+            + super::potion_bonus(
+                world,
+                target_oid,
+                crate::model::stats::Stat::AdditionalPotionCp,
+                world.skill_item_potion,
+            )) as i32,
+    );
     let basic = if percent {
         pv.max_cp as f64 * amount / 100.0
     } else {

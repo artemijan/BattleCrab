@@ -574,11 +574,22 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - The `NpcViewMod` drop list and the `DropSearchBoard` search now share `npc::view::drop_view_rates`, Java's real-time rate chain at the viewer's rates. That brings in the per-item adena chance cap, the herb multipliers, the premium rates and the bonuses, all of which the two views used to leave at ×1. The drop list also skips a line whose chance is 0, as Java does.
 - **Not ported:** `IMMOBILE_DAMAGE_*`, which sits next to the rear bonus in `doAttack`. It has no carrier on this dist and no stat here.
 
+**`AdditionalPotionHp` / `Mp` / `Cp` — done 2026-12-07, from Essence (the potion half of 6ad5bc891, by hand).**
+- **The item flag:** the heal handlers' `item.isPotion() || item.isElixir()` is a new `POTION`/`ELIXIR` etc-item type. An item skill that lands at once sets `World::skill_item_potion` around the apply. A cast item marks `CastState::item_potion`, and `finishSkill` sets the world flag around its target loop. A buff landed that way keeps `ActiveBuff::item_potion`, which the over-time ticks read.
+- **The bonus, at Java's point in each chain:**
+  - `Heal`: added to the power ahead of the shot terms.
+  - `HealPercent`, `ManaHealPercent` and `CpHealPercent`: added after the percentage.
+  - `ManaHeal`: added ahead of `MANA_CHARGE`. `CpHeal` before the clamp.
+  - `Hp`, `Mp` and `Cp`: added into the `int basicAmount`, so the sum truncates.
+  - `HpCpHeal`: added on top of each half, trimmed to the recoverable cap, and the line reports the sum.
+  - `HealOverTime` and `ManaHealOverTime`: `bonus / ticks` per tick.
+- `HealOverTime.onStart` now sends `ExRegenMax(abnormalTime, ticks, power)` (FE:01) for a player's `HP_RECOVER` regeneration, with a positive potion bonus folded in. Essence's Potion Mastery multiplier is Essence-only and not ported.
+- This closes the `Hp`/`HealPercent` gap listed below. `Hp`'s heal branch now sends the restored line (even for 0). `HealPercent` applies `HEAL_EFFECT` (above 1) and `HEAL_EFFECT_ADD` (above 0) on a positive amount, and caps at `MAX_RECOVERABLE_HP`.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.
 - **`Summon.reduceCurrentHp`'s owner line** (`C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2`). Java only reaches it from the three-argument overload (zone damage, Transfer Pain, counters, Open Chest, GM kills), not from `doAttack`.
-- **`Hp` / `HealPercent` heal branches:** `Hp` sends no restored line, `HealPercent` skips `HEAL_EFFECT`/`HEAL_EFFECT_ADD` and caps at max HP instead of `MAX_RECOVERABLE_HP`, and neither adds `ADDITIONAL_POTION_HP`.
 - **`RealDamage`** is not ported (13 skills).
 - **`DamOverTime.onStart`'s magic-crit burst** goes through the skill-damage (`doAttack`) path; Java calls `reduceCurrentHp` with `isDOT` and `critical` set.
 - **The other `ExMagicAttackInfo` types:** `OVERHIT` on the reward, `RESISTED` from `Formulas`, `CRITICAL_HEAL` from `Heal`/`HpCpHeal`.

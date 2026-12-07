@@ -264,6 +264,11 @@ pub enum Stat {
     /// Java `ENCHANT_RATE` (`EnchantRate`), percent added to a graded item's
     /// enchant chance.
     EnchantRate,
+    /// Java `ADDITIONAL_POTION_HP` / `_MP` / `_CP`: added to a heal whose
+    /// skill came from a potion or elixir.
+    AdditionalPotionHp,
+    AdditionalPotionMp,
+    AdditionalPotionCp,
     PhysicalSkillPower,
     MagicalSkillPower,
     /// Java `Stat.SKILL_POWER_ADD` — flat power added to a damage skill's

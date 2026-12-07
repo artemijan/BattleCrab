@@ -72,6 +72,13 @@ pub(crate) fn handle_dam_over_time_tick(
     let mut deactivate_toggle = false;
     let is_toggle = skill.operate_type == crate::model::skill::target::OperateType::Toggle;
 
+    // `BuffInfo._item` — whether a potion or elixir landed this buff, for the
+    // over-time heals' `ADDITIONAL_POTION_*` bonus.
+    let item_potion = world
+        .objects
+        .get_component::<Buffs>(&target_oid)
+        .and_then(|b| b.0.iter().find(|x| x.skill_id == skill_id))
+        .is_some_and(|b| b.item_potion);
     for effect in &skill.effects {
         match effect {
             // `HealOverTime.onActionTime`. `power` is negative for the upkeep
@@ -104,7 +111,15 @@ pub(crate) fn handle_dam_over_time_tick(
                     deactivate_toggle |= is_toggle;
                     continue;
                 }
-                let mut hp = v.cur_hp + dot_tick_damage(*power, *ticks, ratio_ms);
+                // A potion's `ADDITIONAL_POTION_HP / ticks`.
+                let tick_power = *power
+                    + super::potion_bonus(
+                        world,
+                        target_oid,
+                        crate::model::stats::Stat::AdditionalPotionHp,
+                        item_potion,
+                    ) / f64::from(*ticks);
+                let mut hp = v.cur_hp + dot_tick_damage(tick_power, *ticks, ratio_ms);
                 // Cap at max when healing, floor at 1 when draining — a HoT
                 // upkeep never kills its owner.
                 hp = if *power > 0.0 { hp.min(max_hp) } else { hp.max(1.0) };
@@ -214,7 +229,14 @@ pub(crate) fn handle_dam_over_time_tick(
                 } else if v.cur_mp - *power <= 0.0 {
                     continue;
                 }
-                let delta = dot_tick_damage(*power, *ticks, ratio_ms);
+                let tick_power = *power
+                    + super::potion_bonus(
+                        world,
+                        target_oid,
+                        crate::model::stats::Stat::AdditionalPotionMp,
+                        item_potion,
+                    ) / f64::from(*ticks);
+                let delta = dot_tick_damage(tick_power, *ticks, ratio_ms);
                 let restored = if *power > 0.0 {
                     (v.cur_mp + delta).min(ceiling)
                 } else {

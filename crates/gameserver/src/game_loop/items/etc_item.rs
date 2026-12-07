@@ -405,7 +405,7 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
     use crate::model::components::combat::Casting;
     use crate::model::skill::target::TargetType;
 
-    let (item_skills, immediate_effect, ex_immediate_effect, default_action) = {
+    let (item_skills, immediate_effect, ex_immediate_effect, default_action, item_potion) = {
         let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
             return;
         };
@@ -420,6 +420,11 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
             template.immediate_effect,
             template.ex_immediate_effect,
             template.default_action,
+            matches!(
+                template.etc_item_type,
+                crate::data::item_data::kinds::EtcItemType::Potion
+                    | crate::data::item_data::kinds::EtcItemType::Elixir
+            ),
         )
     };
     if item_skills.is_empty() {
@@ -472,7 +477,9 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
             }
         };
         if skill.without_action || immediate_effect || ex_immediate_effect {
+            world.skill_item_potion = item_potion;
             apply_skill_effects(world, object_id, target_oid, &skill);
+            world.skill_item_potion = false;
             set_skill_reuse(world, object_id, &skill);
         } else {
             if world.objects.has_component::<Casting>(&object_id) {
@@ -488,6 +495,9 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
             }
             // `start_casting` registers the reuse itself.
             start_casting(world, client_id, object_id, &skill, target_oid);
+            if item_potion {
+                skills::cast::set_cast_item_potion(world, object_id);
+            }
             // Java `SkillCaster(caster, target, skill, item, …)`: a
             // `SKILL_REDUCE_ON_SKILL_SUCCESS` item rides the cast and is spent
             // by `finishSkill` only if it lands.
