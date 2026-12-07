@@ -307,6 +307,7 @@ impl NpcTemplate {
                     | "Defender"
                     | "FortCommander"
                     | "Doppelganger"
+                    | "Block"
                     | "FriendlyMob"
                     | "FriendlyNpc"
             )

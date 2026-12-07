@@ -23,13 +23,13 @@ use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::{clans, combat, siege};
 
 /// `RelationChanged.RELATION_INSIEGE` (0x200) — the "in a siege" bit.
-const RELATION_INSIEGE: i32 = 0x200;
+pub(crate) const RELATION_INSIEGE: i32 = 0x200;
 /// `RelationChanged.RELATION_ENEMY` (0x1000) — the red, attackable siege icon.
-const RELATION_ENEMY: i32 = 0x1000;
+pub(crate) const RELATION_ENEMY: i32 = 0x1000;
 /// `RelationChanged.RELATION_ALLY` (0x800) — the blue same-side siege icon.
-const RELATION_ALLY: i32 = 0x800;
+pub(crate) const RELATION_ALLY: i32 = 0x800;
 /// `RelationChanged.RELATION_ATTACKER` (0x400) — set on a besieger's own crown.
-const RELATION_ATTACKER: i32 = 0x400;
+pub(crate) const RELATION_ATTACKER: i32 = 0x400;
 /// `Player.getSiegeState()`'s attacker value.
 const ATTACKER_SIDE: u8 = 1;
 

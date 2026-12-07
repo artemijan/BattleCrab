@@ -42,6 +42,10 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     {
         return crate::game_loop::siege::attackable_door(world, target_oid);
     }
+    // `Block.isAutoAttackable`: a player only from inside a match.
+    if crate::game_loop::events::block_checker::is_block(world, target_oid) {
+        return crate::game_loop::events::block_checker::block_attackable_by(world, attacker_oid);
+    }
     // `Doppelganger.isAutoAttackable`: whatever its summoner is.
     if let Some(owner) = crate::game_loop::npc::doppelganger::owner_of(world, target_oid) {
         return is_auto_attackable(world, attacker_oid, owner);
@@ -720,6 +724,12 @@ pub(crate) fn interact_with_npc(
         return;
     };
     let Some(t) = npc.template(world) else { return };
+    // `Block.onAction`: a block is only ever selected; the second click does
+    // nothing.
+    if t.type_name == "Block" {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
     // `Defender.onAction`: a siege guard is attacked on click (not talked to)
     // when the clicker is an attacker — same gate as the monster auto-attack.
     if t.is_auto_attackable()

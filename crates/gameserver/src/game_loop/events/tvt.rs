@@ -925,7 +925,8 @@ fn can_register(world: &mut World, client_id: u32, player: i32) -> bool {
         helpers::send_message(world, client_id, "Your level is too high to participate.");
         return false;
     }
-    if already_reg {
+    // `isRegisteredOnEvent() || getBlockCheckerArena() > -1`.
+    if already_reg || crate::game_loop::events::block_checker::arena_of(world, player).is_some() {
         helpers::send_message(world, client_id, "You are already registered on an event.");
         return false;
     }

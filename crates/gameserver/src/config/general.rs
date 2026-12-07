@@ -404,6 +404,15 @@ pub struct GeneralConfig {
     /// `-1`) — the item saving a My Teleport location spends; `<= 0` makes it
     /// free. See `game_loop::character::bookmarks`.
     pub bookmark_consume_item_id: i32,
+    /// `EnableBlockCheckerEvent` (dist **True**, Java default `false`) —
+    /// Handy's Block Checker arena managers take registrations.
+    pub enable_block_checker_event: bool,
+    /// `BlockCheckerMinTeamMembers` (dist 2), clamped to 1..=6 — players a
+    /// side needs before the ready vote is called.
+    pub min_block_checker_team_members: usize,
+    /// `HBCEFairPlay` (dist **True**, Java default `false`) — rebalance the
+    /// sides when the match starts.
+    pub hbce_fair_play: bool,
     /// `DatabaseCleanUp` (`IdManager.ini`, dist **True**, Java default `true`) — delete orphaned
     /// rows at boot: every child table whose owning character, clan, item or
     /// forum is gone. Java runs 50 statements over 43 tables in `IdManager`;
@@ -773,6 +782,10 @@ impl GeneralConfig {
             multiple_item_drop: p.get_bool("MultipleItemDrop", true),
             update_items_on_char_store: p.get_bool("UpdateItemsOnCharStore", false),
             bookmark_consume_item_id: p.get_int("BookmarkConsumeItemId", -1),
+            enable_block_checker_event: p.get_bool("EnableBlockCheckerEvent", false),
+            min_block_checker_team_members: p.get_int("BlockCheckerMinTeamMembers", 2).clamp(1, 6)
+                as usize,
+            hbce_fair_play: p.get_bool("HBCEFairPlay", false),
             database_clean_up: true,
             first_object_id: 268_435_456,
             last_object_id: i32::MAX,

@@ -132,6 +132,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "AddTeleportBookmarkSlot" => vec![skill::effects::SkillEffect::AddTeleportBookmarkSlot {
             amount: cx.int_param("amount", 0),
         }],
+        "FlipBlock" => vec![skill::effects::SkillEffect::FlipBlock],
         "AddPcCafePoints" => vec![skill::effects::SkillEffect::AddPcCafePoints {
             amount: cx.int_param("amount", 0),
         }],

@@ -709,6 +709,13 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_BOOKMARK_PACKET => {
             crate::game_loop::character::bookmarks::handle_request(world, client_id, ex_body);
         }
+        // Handy's Block Checker lobby (IN_GAME).
+        exop::REQUEST_EX_CUBE_GAME_CHANGE_TEAM => {
+            crate::game_loop::events::block_checker::handle_change_team(world, client_id, ex_body);
+        }
+        exop::REQUEST_EX_CUBE_GAME_READY_ANSWER => {
+            crate::game_loop::events::block_checker::handle_ready_answer(world, client_id, ex_body);
+        }
         // Sayune (IN_GAME): the jump button, and each hop after it.
         exop::REQUEST_FLY_MOVE_START => {
             crate::game_loop::space::sayune::handle_request_fly_move_start(world, client_id);

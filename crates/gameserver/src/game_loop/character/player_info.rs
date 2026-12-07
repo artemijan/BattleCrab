@@ -99,7 +99,7 @@ pub(crate) fn relation_to(world: &World, subject_oid: i32, viewer_oid: i32) -> i
             relation |= party_slot_bits(i);
         }
     }
-    relation
+    relation | crate::game_loop::events::block_checker::relation_bits(world, subject_oid)
 }
 
 /// Java `getRelation`'s party-index `switch` — the client reads the member's

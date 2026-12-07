@@ -294,6 +294,11 @@ fn apply_zone_config(world: &World, object_id: i32, pos: (i32, i32, i32), mask: 
             _ => {}
         }
     }
+    // Block Checker `setUpPlayers`: `setInsideZone(ZoneId.PVP, true)` for the
+    // match.
+    if crate::game_loop::events::block_checker::arena_of(world, object_id).is_some() {
+        mask |= ZoneKind::Pvp.bit();
+    }
     // `JailZone.onEnter`: `if (JAIL_IS_PVP) setInsideZone(ZoneId.PVP, true)`.
     // The jail is geometry-queried rather than masked, so this asks the same
     // question the keep-in check does.

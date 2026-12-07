@@ -1102,6 +1102,9 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::AddTeleportBookmarkSlot { amount } => {
                 crate::game_loop::character::bookmarks::add_slots(world, target_oid, *amount);
             }
+            SkillEffect::FlipBlock => {
+                crate::game_loop::events::block_checker::flip(world, caster_oid, target_oid);
+            }
             SkillEffect::AddPcCafePoints { amount } => {
                 crate::game_loop::character::pc_cafe::add_points(world, target_oid, *amount);
             }

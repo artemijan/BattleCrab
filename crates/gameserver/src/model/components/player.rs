@@ -17,6 +17,13 @@ use std::collections::HashMap;
 #[derive(Component, Debug, Clone, Default)]
 pub struct PlayerVariables(pub HashMap<String, String>);
 
+/// `Player._handysBlockCheckerEventArena` while a Block Checker match holds
+/// the player (Java's `-1` is the component's absence).
+#[derive(Component, Debug, Clone, Copy)]
+pub struct BlockCheckerPlayer {
+    pub arena: usize,
+}
+
 impl PlayerVariables {
     /// Java `AbstractVariables.getBoolean(key, default)` — `"true"` in any
     /// case is true, anything else present is false.

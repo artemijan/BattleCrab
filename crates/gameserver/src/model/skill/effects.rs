@@ -1549,6 +1549,10 @@ pub enum SkillEffect {
     AddTeleportBookmarkSlot {
         amount: i32,
     },
+    /// `handlers/skill/effects/FlipBlock.java` — Flip Block (5852/5853): a
+    /// Block Checker player turns an enemy-coloured block
+    /// (`game_loop::events::block_checker`).
+    FlipBlock,
     /// `handlers/skill/effects/AddPcCafePoints.java` — PA Points (2841).
     AddPcCafePoints {
         amount: i32,

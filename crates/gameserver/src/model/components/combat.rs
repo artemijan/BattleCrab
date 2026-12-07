@@ -3,6 +3,11 @@
 
 use bevy_ecs::component::Component;
 
+/// `Block._colorEffect`: a Block Checker block's colour,
+/// `block_checker::RED_BLOCK` or 0 for blue.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct BlockColor(pub i32);
+
 /// Swing/stance timing (Java `_attackEndTime` + `AttackStanceTaskManager`
 /// membership). `stance_until_tick` is player-only in practice (the client
 /// sword-drawn state); it stays 0 on NPCs.

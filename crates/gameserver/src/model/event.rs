@@ -4,7 +4,46 @@
 //! `PLAYER_SCORES`, `BLUE_TEAM`, `EVENT_ACTIVE`, …) live here as [`TvtState`],
 //! driven by `game_loop/events/`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+
+/// One of Handy's four Block Checker arenas: Java's `ArenaParticipantsHolder`
+/// (the two rosters) and the `BlockCheckerManager` it owns (the match).
+#[derive(Debug, Default)]
+pub struct BlockCheckerArena {
+    /// Team 0.
+    pub red: Vec<i32>,
+    /// Team 1.
+    pub blue: Vec<i32>,
+    /// Who has answered "ready" (Java counts answers; see F50).
+    pub votes: HashSet<i32>,
+    /// `HandysBlockCheckerManager._arenaStatus`: a match holds the arena.
+    pub in_use: bool,
+    /// `BlockCheckerManager._isStarted`.
+    pub started: bool,
+    /// Bumped per match, so a scheduled round or end from an earlier match
+    /// does nothing (Java cancels `_task`).
+    pub game: u32,
+    pub red_points: i32,
+    pub blue_points: i32,
+    /// `_redTeamPoints` / `_blueTeamPoints`: each player's flips.
+    pub red_scores: HashMap<i32, i32>,
+    pub blue_scores: HashMap<i32, i32>,
+    /// The blocks on the floor.
+    pub blocks: Vec<i32>,
+    /// Bonds and Land Mines the blocks dropped.
+    pub drops: Vec<i32>,
+    /// `_startedTime`: when the match ends.
+    pub ends_at_tick: u64,
+    pub red_won: bool,
+}
+
+/// `HandysBlockCheckerManager`.
+#[derive(Debug, Default)]
+pub struct BlockCheckerState {
+    pub arenas: [BlockCheckerArena; 4],
+    /// `_registrationPenalty`: who left a roster, and until when they wait.
+    pub penalty_until: HashMap<i32, u64>,
+}
 
 /// The TvT lifecycle phase. Java tracks this implicitly through `EVENT_ACTIVE`
 /// plus which quest timers are armed; the port makes it explicit so the
@@ -82,4 +121,5 @@ pub struct EventManager {
     /// but carries identity).
     pub active: Option<&'static str>,
     pub tvt: TvtState,
+    pub block_checker: BlockCheckerState,
 }

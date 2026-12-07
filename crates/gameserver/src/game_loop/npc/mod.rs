@@ -806,6 +806,10 @@ fn announce_boss_spawn(world: &World, object_id: i32) {
 /// `Npc/Attackable.doDie`: mark dead, hand out rewards, broadcast `Die`,
 /// schedule the decay task.
 pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
+    // `Block.doDie`: a Block Checker block never dies.
+    if crate::game_loop::events::block_checker::is_block(world, npc_oid) {
+        return;
+    }
     let (corpse_secs, max_hp) = {
         let Some((npc, mut vitals)) = world
             .objects

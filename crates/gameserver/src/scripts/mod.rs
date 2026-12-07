@@ -39,6 +39,7 @@ mod forge_of_the_gods;
 mod fortress_of_the_dead;
 pub mod four_sepulchers;
 mod frozen_labyrinth;
+mod handys_block_checker;
 mod harnak_underground_ruins;
 mod hot_springs;
 pub mod labyrinth_of_belis;
@@ -159,6 +160,7 @@ pub fn build_registry() -> QuestRegistry {
         // Salvation S8 — the Ertheia class transfers and their instances.
         Arc::new(q10751_winds_of_fate_encounters::Q10751WindsOfFateEncounters),
         Arc::new(mysterious_wizard::MysteriousWizard),
+        Arc::new(handys_block_checker::HandysBlockChecker),
         Arc::new(q10752_winds_of_fate_a_promise::Q10752WindsOfFateAPromise),
         Arc::new(fortress_of_the_dead::FortressOfTheDead),
         Arc::new(q10753_winds_of_fate_choices::Q10753WindsOfFateChoices),

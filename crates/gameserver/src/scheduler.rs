@@ -425,6 +425,22 @@ pub enum ScheduledTask {
     DoppelgangerTick {
         npc_oid: i32,
     },
+    /// Handy's Block Checker `SpawnRound`: blocks for round 1, 2 or 3 of
+    /// `game` in `arena`.
+    BlockCheckerRound {
+        arena: usize,
+        game: u32,
+        round: u8,
+    },
+    /// Handy's Block Checker `EndEvent`, scheduled by round 3.
+    BlockCheckerEnd {
+        arena: usize,
+        game: u32,
+    },
+    /// `CarryingGirlUnspawn`: the Block-Carrying Girl leaves after 9 s.
+    BlockCheckerGirlLeaves {
+        npc_oid: i32,
+    },
     /// `TrapTask`: a trap's 1 s lifetime/trigger check.
     TrapTick {
         npc_oid: i32,

@@ -128,6 +128,15 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::EffectPointCast { npc_oid } => {
                 effect_point::handle_effect_point_cast(world, npc_oid);
             }
+            ScheduledTask::BlockCheckerRound { arena, game, round } => {
+                crate::game_loop::events::block_checker::spawn_round(world, arena, game, round);
+            }
+            ScheduledTask::BlockCheckerEnd { arena, game } => {
+                crate::game_loop::events::block_checker::end_match(world, arena, game);
+            }
+            ScheduledTask::BlockCheckerGirlLeaves { npc_oid } => {
+                crate::game_loop::npc::despawn_npc_by_oid(world, npc_oid);
+            }
             ScheduledTask::DoppelgangerTick { npc_oid } => {
                 crate::game_loop::npc::doppelganger::handle_tick(world, npc_oid);
             }

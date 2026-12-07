@@ -245,15 +245,9 @@ fn surrounding(world: &World, a: i32, b: i32) -> bool {
 
 /// `Creature.isInsidePeaceZone`: either side standing in one.
 fn in_peace(world: &World, a: i32, b: i32) -> bool {
-    [a, b].into_iter().any(|oid| {
-        crate::game_loop::space::position::maybe_position(world, oid).is_some_and(|p| {
-            world
-                .data
-                .zone_data
-                .zones_at(p.x, p.y, p.z)
-                .any(|z| z.kind == crate::data::zone_data::ZoneKind::Peace)
-        })
-    })
+    use crate::data::zone_data::ZoneKind;
+    use crate::game_loop::space::zones::in_zone;
+    in_zone(world, a, ZoneKind::Peace) || in_zone(world, b, ZoneKind::Peace)
 }
 
 /// `Doppelganger.deleteMe`: stop the task, leave the summoner's list, go.

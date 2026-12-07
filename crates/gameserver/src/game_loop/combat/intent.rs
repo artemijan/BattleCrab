@@ -78,6 +78,13 @@ pub(crate) fn handle_attack_request(world: &mut World, client_id: u32, body: &[u
         target::set_target(world, client_id, object_id, Some(pkt.object_id));
     }
 
+    // `Creature.onForcedAttack`: nothing is force-attacked from a Block
+    // Checker match.
+    if crate::game_loop::events::block_checker::arena_of(world, object_id).is_some() {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+
     // `pkt.shift` is deliberately dropped — Java's `AttackRequest._attackId`
     // ("0 for simple click 1 for shift-click") is read and never used.
     attack_intent(world, client_id, object_id, pkt.object_id, true);

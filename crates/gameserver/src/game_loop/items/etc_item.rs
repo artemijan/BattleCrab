@@ -113,6 +113,10 @@ fn summon_item_allowed(world: &mut World, client_id: u32, object_id: i32) -> boo
     ) {
         return false;
     }
+    // `player.getBlockCheckerArena() != -1`.
+    if crate::game_loop::events::block_checker::arena_of(world, object_id).is_some() {
+        return false;
+    }
     if crate::game_loop::abnormal::all_skills_disabled(world, object_id)
         || world
             .objects

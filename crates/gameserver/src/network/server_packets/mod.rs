@@ -109,7 +109,12 @@ pub use friend::{
     FriendEntry, block_list, friend_add_request, friend_add_request_result, friend_remove,
     friend_status, friend_status_mode, l2_friend_list, l2_friend_say,
 };
-pub use games::{ex_cursed_weapon_list, ex_cursed_weapon_location, mon_race_info};
+pub use games::{
+    ex_cube_game_add_player, ex_cube_game_change_points, ex_cube_game_change_team,
+    ex_cube_game_change_time_to_start, ex_cube_game_close_ui, ex_cube_game_end,
+    ex_cube_game_extended_change_points, ex_cube_game_remove_player, ex_cube_game_request_ready,
+    ex_cube_game_team_list, ex_cursed_weapon_list, ex_cursed_weapon_location, mon_race_info,
+};
 pub use gm_view::{
     gm_henna_info, gm_view_character_info, gm_view_quest_info, gm_view_skill_info,
     gm_view_warehouse_withdraw_list,
