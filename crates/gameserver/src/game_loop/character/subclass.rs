@@ -326,6 +326,95 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     true
 }
 
+/// `Skill 1570`, Identity Crisis: the 15-second penalty a class change
+/// lays on, and the lock against the next one.
+const IDENTITY_CRISIS: i32 = 1570;
+
+/// `ClassChange.instant`: the class panel's switch to slot `index`.
+///
+/// Java runs it 500 ms later on another thread, only to keep the character
+/// save out of the packet thread; the port runs it at once. Its
+/// `isSubclassLocked` term is the lock this module does not model (see the
+/// header). `ExAcquireAPSkillList` is not sent: the ability tree is not ported.
+pub(crate) fn class_change_skill(world: &mut World, player_oid: i32, index: i32) {
+    let Some(transformed) = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .map(|p| p.transform_id != 0)
+    else {
+        return;
+    };
+    if transformed
+        || crate::game_loop::skills::abnormal::has_buff(world, player_oid, IDENTITY_CRISIS)
+    {
+        if let Some(cid) = crate::game_loop::helpers::client_for_player(world, player_oid) {
+            crate::game_loop::helpers::send_message(
+                world,
+                cid,
+                "You cannot switch your class right now!",
+            );
+        }
+        return;
+    }
+    if let Some(crisis) = world.data.skill_data.get(IDENTITY_CRISIS, 1).cloned() {
+        crate::game_loop::skills::effects::apply_skill_effects(
+            world, player_oid, player_oid, &crisis,
+        );
+    }
+    if world.olympiad.is_registered(player_oid) {
+        crate::game_loop::olympiad::registration::unregister(world, player_oid);
+    }
+    let from = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .map_or(0, |p| p.class_id);
+    // Java ignores `setActiveClass`'s answer and reports either way.
+    set_active_class(world, player_oid, index);
+    let to = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .map_or(0, |p| p.class_id);
+    use crate::network::server_packets::{self, SmParam, sm_ids};
+    crate::game_loop::helpers::send_to_player(
+        world,
+        player_oid,
+        server_packets::system_message_with(
+            sm_ids::YOU_HAVE_SUCCESSFULLY_SWITCHED_S1_TO_S2,
+            &[SmParam::ClassId(from), SmParam::ClassId(to)],
+        ),
+    );
+    super::player_info::broadcast_user_info(world, player_oid);
+    if let Some(v) = crate::model::PlayerView::of_world(world, player_oid) {
+        let book = world.objects.get_component::<SkillBook>(&player_oid);
+        let packets = [
+            crate::network::enter_world::ex_storage_max_count(
+                v.p.race,
+                v.p.is_gm(&world.data),
+                &world.cfg.character,
+                v.mods,
+            ),
+            crate::network::enter_world::acquire_skill_list(
+                v.p,
+                book.unwrap_or(&SkillBook::default()),
+                world
+                    .objects
+                    .get_component::<crate::model::components::skills::ReplacedSkills>(&player_oid),
+                &world.data,
+                world.cfg.character.maximum_player_level,
+            ),
+            crate::network::enter_world::ex_subjob_info(
+                v.p,
+                crate::network::enter_world::SUBJOB_CLASS_CHANGED,
+            ),
+            server_packets::acquire_skill_done(),
+        ];
+        for packet in packets {
+            crate::game_loop::helpers::send_to_player(world, player_oid, packet);
+        }
+    }
+    crate::game_loop::party::membership::refresh_windows_after_class_change(world, player_oid);
+}
+
 fn persist_slot(world: &World, player_oid: i32, slot: SubClass) {
     let _ = world.db.send(crate::db::DbCommand::StoreSubClass {
         char_id: player_oid,

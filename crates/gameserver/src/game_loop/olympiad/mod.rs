@@ -237,7 +237,7 @@ pub(crate) fn handle_weekly_change(world: &mut World) {
 mod heroes;
 pub(crate) mod matches;
 mod observer;
-mod registration;
+pub(crate) mod registration;
 mod season;
 
 pub(crate) use heroes::{

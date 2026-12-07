@@ -61,6 +61,13 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "TeleportToTarget" => vec![skill::effects::SkillEffect::TeleportToTarget],
         "EnableCloak" => vec![skill::effects::SkillEffect::EnableCloak],
         "IgnoreDeath" => vec![skill::effects::SkillEffect::IgnoreDeath],
+        "ClassChange" => vec![skill::effects::SkillEffect::ClassChange {
+            index: cx.int_param("index", 0),
+        }],
+        // Java's constructor reads `npcId` with no default, and neither
+        // carrier (Power of Sayha 9373, Instant Teleport 11363) declares one,
+        // so it throws and `SkillData` drops the effect: both are inert.
+        "TeleportToNpc" if value_at(params, "npcId", level).is_none() => vec![],
         "TrackLimitedSkill" => vec![skill::effects::SkillEffect::TrackLimitedSkill],
         "LimitSkill" => vec![skill::effects::SkillEffect::LimitSkill],
         "AddSkillBySkill" => vec![skill::effects::SkillEffect::AddSkillBySkill {

@@ -1515,6 +1515,11 @@ pub enum SkillEffect {
     /// `handlers/skill/effects/IgnoreDeath.java` — raises
     /// [`IGNORE_DEATH`](super::effect_flag::IGNORE_DEATH) while it lasts.
     IgnoreDeath,
+    /// `handlers/skill/effects/ClassChange.java` — the class panel's Class
+    /// Change skills (1566–1569): switch to class slot `index`.
+    ClassChange {
+        index: i32,
+    },
     /// `handlers/skill/effects/TrackLimitedSkill.java` — on the invincibility
     /// buffs: see [`crate::game_loop::skills::limits`].
     TrackLimitedSkill,

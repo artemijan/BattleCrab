@@ -122,7 +122,7 @@ pub(crate) fn broadcast_to_party(
 pub(crate) mod command_channel;
 mod invite;
 mod loot;
-mod membership;
+pub(crate) mod membership;
 mod rewards;
 pub(in crate::game_loop) mod rooms;
 mod tactical;

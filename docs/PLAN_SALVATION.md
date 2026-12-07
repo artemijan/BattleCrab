@@ -668,7 +668,15 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - Both hooks run once the buff is in the list, as Java's `addActive` has it: the landing tail of `apply_continuous_effects`, players and NPCs, and `handle_buff_expire` for any finish.
 - **END-scope fix:** `<endEffects>` now keep only instant effects, as `applyEffectScope(END, …, false)` starts no continuous one. Protection of Faith's END `TrackLimitedSkill` (the only non-instant END effect on this dist) used to re-land the buff it ended once the effect became landable; it now does nothing, so only Nine Aegis raises Limit of Sigel.
 
+**`ClassChange`, `TeleportToNpc` — done 2026-12-07, from Salvation's Java (Essence has neither).**
+- `ClassChange` (the class panel's Class Change skills 1566–1569): `subclass::class_change_skill`. Refused while transformed or under Identity Crisis (1570), with Java's plain-text line. Otherwise it lays on Identity Crisis, leaves the Olympiad waiting list, switches to slot `index`, and sends `YOU_HAVE_SUCCESSFULLY_SWITCHED_S1_TO_S2` (1270), UserInfo, `ExStorageMaxCount`, `AcquireSkillList`, `ExSubjobInfo(CLASS_CHANGED)` and `AcquireSkillDone`; the other party members rebuild their windows. Java's 500 ms delay is a threading workaround and is not kept; `ExAcquireAPSkillList` waits on the ability tree.
+  - `RequestMagicSkillUse` now lets 1566–1569 and the hair accessory toggle (17192) through unlearned at level 1, as Java does; the client casts them without anyone learning them.
+- `TeleportToNpc` (Power of Sayha 9373, Instant Teleport 11363): Java reads `npcId` with no default and neither carrier declares one, so the constructor throws and `SkillData` drops the effect. The port parses both to nothing.
+- **Wire fix:** `SystemMessage` writes castle names and system strings as shorts in Salvation; the port still wrote Interlude's ints, which shifted every later parameter (the loot-rule lines, for one). `SmParam::ClassId` (type 15, short) is new.
+- Deferred: `RefuelAirship` (Energy Star Stones 2647/2648) needs airships, which are unported (new gap below); `FlipBlock` (5852/5853) belongs to the Block Checker, out of scope under D7.
+
 **Gaps found while porting it** (each its own slice):
+- Airships (`AirShip`, the Gracia docks, fuel) are unported, so `RefuelAirship` has nothing to fuel.
 - The ability tree (`abilitySkillTree.xml`, `RequestAcquireAbilityList`, `RequestResetAbilityPoint`, ability points) is unported, so `AddSkillBySkill`'s carriers can't be learned.
 - **Traps.** `SummonTrap` (12: Fire/Poison/Slow/Flash Trap, …), `TrapDetect` (2) and `TrapRemove` (3) need the `Trap` NPC: an invul summoned NPC with a despawn time, hidden until detected, triggered by creatures stepping in, `ON_TRAP_ACTION` events, and `INVALID_TARGET` / `THE_TRAP_DEVICE_HAS_BEEN_STOPPED`.
 - **Teleport bookmarks.** `ExGetBookMarkInfo` always sends 0 slots, and the four bookmark client packets plus `characters.bookmarkslot` are not ported. `AddTeleportBookmarkSlot` (2587, 2610) has nothing to add to until they are.

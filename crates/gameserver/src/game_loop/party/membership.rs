@@ -384,3 +384,28 @@ pub(crate) fn on_player_leave_world(world: &mut World, object_id: i32) {
         remove_party_member(world, party_id, object_id, LeaveType::Disconnected);
     }
 }
+
+/// `ClassChange`'s party refresh: every other member drops its party window
+/// and rebuilds it, so the switched member's class shows.
+pub(crate) fn refresh_windows_after_class_change(world: &mut World, player: i32) {
+    let Some(party_id) = super::command_channel::party_id_of(world, player) else {
+        return;
+    };
+    let party = &world.parties[&party_id];
+    let (leader, rule, members) = (party.leader(), party.distribution, party.members.clone());
+    for &m in members.iter().filter(|&&m| m != player) {
+        send_to_player(world, m, server_packets::party_small_window_delete_all());
+    }
+    for &m in members.iter().filter(|&&m| m != player) {
+        let others: Vec<PartyMemberView> = members
+            .iter()
+            .filter(|&&o| o != m)
+            .filter_map(|&o| member_view(world, o))
+            .collect();
+        send_to_player(
+            world,
+            m,
+            server_packets::party_small_window_all(leader, rule.id(), &others),
+        );
+    }
+}

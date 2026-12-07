@@ -24,6 +24,9 @@ use crate::network::server_packets;
 use crate::world::World;
 /// Port of `clientpackets/RequestMagicSkillUse.runImpl`: parse and hand to
 /// `use_magic`.
+/// `CommonSkill.HAIR_ACCESSORY_SET`.
+const HAIR_ACCESSORY_SET: i32 = 17192;
+
 pub(crate) fn handle_request_magic_skill_use(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::combat::RequestMagicSkillUse::read(body) else {
         return;
@@ -170,7 +173,13 @@ pub(crate) fn use_magic_on(
     // to consult both: without the `OptionSkills` fallback an augment's active
     // skill appears on the bar (it is in the `SkillList`) and then answers
     // every click with `ActionFailed`.
-    let Some(skill_level) = known_skill_level(world, object_id, magic_id) else {
+    //
+    // Java lets two unknown ids through at level 1: the hair accessory
+    // toggle (17192) and the class-change skills 1566–1569, which the
+    // client's class panel casts without anyone learning them.
+    let Some(skill_level) = known_skill_level(world, object_id, magic_id)
+        .or((magic_id == HAIR_ACCESSORY_SET || (1566..=1569).contains(&magic_id)).then_some(1))
+    else {
         helpers::send_action_failed(world, client_id);
         return;
     };

@@ -830,6 +830,9 @@ pub(crate) fn apply_skill_effects(
             // `GiveFame.instant`: both sides players, the effected not alike
             // dead, and the fame goes to the **effector**. `setFame` clamps
             // to `0..=MaxPersonalFamePoints` and sends nothing.
+            SkillEffect::ClassChange { index } => {
+                crate::game_loop::character::subclass::class_change_skill(world, target_oid, *index);
+            }
             SkillEffect::GiveFame { fame } => {
                 let is_player = |oid: i32| world.objects.has_component::<crate::model::Player>(&oid);
                 if is_player(caster_oid)

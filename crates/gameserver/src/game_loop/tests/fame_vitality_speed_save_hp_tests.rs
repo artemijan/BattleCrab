@@ -275,3 +275,12 @@ fn add_skill_by_skill_needs_the_existing_skill_untransformed() {
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(&mut world, PLAYER);
     assert_eq!(unbind_level(&world), Some(1));
 }
+
+/// Neither `TeleportToNpc` carrier declares the `npcId` Java's constructor
+/// requires, so Java drops the effect and so does the port.
+#[test]
+fn teleport_to_npc_without_an_npc_id_is_dropped() {
+    for id in [9373, 11363] {
+        assert!(effects_of(id).is_empty(), "{id}");
+    }
+}

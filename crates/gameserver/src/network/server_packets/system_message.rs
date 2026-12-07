@@ -962,6 +962,7 @@ pub mod sm_ids {
     pub const YOU_ARE_CURRENTLY_REGISTERED_FOR_A_1V1_CLASS_IRRELEVANT_MATCH: i16 = 1504;
     pub const YOU_HAVE_BEEN_REMOVED_FROM_THE_OLYMPIAD_WAITING_LIST: i16 = 1505;
     pub const YOU_ARE_NOT_CURRENTLY_REGISTERED_FOR_THE_OLYMPIAD: i16 = 1506;
+    pub const YOU_HAVE_SUCCESSFULLY_SWITCHED_S1_TO_S2: i16 = 1270;
     pub const C1_IS_ALREADY_REGISTERED_ON_THE_CLASS_MATCH_WAITING_LIST: i16 = 1689;
     pub const C1_IS_ALREADY_REGISTERED_ON_THE_WAITING_LIST_FOR_THE_ALL_CLASS_BATTLE: i16 = 1690;
     pub const CONGRATULATIONS_C1_YOU_WIN_THE_MATCH: i16 = 1497;
@@ -1198,9 +1199,12 @@ pub fn system_message_with(message_id: i16, params: &[SmParam]) -> Vec<u8> {
                 w.write_u8(3);
                 w.write_i32(*item_id);
             }
+            // Salvation writes the castle, system-string and class ids as
+            // shorts; the Interlude layout had them as ints, which shifted
+            // every parameter after one.
             SmParam::CastleName(castle_id) => {
                 w.write_u8(5);
-                w.write_i32(*castle_id);
+                w.write_i16(*castle_id as i16);
             }
             SmParam::Long(v) => {
                 w.write_u8(6);
@@ -1218,7 +1222,11 @@ pub fn system_message_with(message_id: i16, params: &[SmParam]) -> Vec<u8> {
             }
             SmParam::SysString(id) => {
                 w.write_u8(13);
-                w.write_i32(*id);
+                w.write_i16(*id as i16);
+            }
+            SmParam::ClassId(id) => {
+                w.write_u8(15);
+                w.write_i16(*id as i16);
             }
             SmParam::Popup {
                 target,

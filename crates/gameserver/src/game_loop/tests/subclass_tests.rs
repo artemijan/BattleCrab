@@ -606,7 +606,10 @@ fn ex_subjob_info_lists_the_base_class_and_subclasses() {
     const ROW: usize = 13;
     let base_only = {
         let p = world.objects.get_component::<Player>(&PLAYER).unwrap();
-        crate::network::enter_world::ex_subjob_info(p)
+        crate::network::enter_world::ex_subjob_info(
+            p,
+            crate::network::enter_world::SUBJOB_NO_CHANGES,
+        )
     };
 
     world
@@ -631,7 +634,10 @@ fn ex_subjob_info_lists_the_base_class_and_subclasses() {
     ];
     let with_subs = {
         let p = world.objects.get_component::<Player>(&PLAYER).unwrap();
-        crate::network::enter_world::ex_subjob_info(p)
+        crate::network::enter_world::ex_subjob_info(
+            p,
+            crate::network::enter_world::SUBJOB_NO_CHANGES,
+        )
     };
 
     assert_eq!(
@@ -694,4 +700,77 @@ fn modify_subclass_wipes_the_slot_and_replaces_it() {
     let pl = p(&world);
     assert!(pl.subclasses.is_empty(), "the slot is gone even on failure");
     assert_eq!(pl.class_index, 0, "reverted to the base class");
+}
+
+// ---------------------------------------------------------------------------
+// `ClassChange` — the class panel's Class Change skills (1566–1569).
+
+fn class_change(world: &mut World, index: i32) {
+    let skill = dist::skills().get(1566 + index, 1).unwrap().clone();
+    crate::game_loop::skills::effects::apply_skill_effects(world, PLAYER, PLAYER, &skill);
+}
+
+fn crisis_world() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, ..) = sub_world();
+    let rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    let crisis = dist::skills().get(1570, 1).unwrap().clone();
+    world.data.skill_data.insert_for_test(crisis);
+    let index = add_subclass(&mut world, PLAYER, 3).unwrap();
+    (world, rx, index)
+}
+
+/// The skill switches slots, reports both classes and lays on Identity Crisis.
+#[test]
+fn the_class_change_skill_switches_and_reports() {
+    let (mut world, mut rx, index) = crisis_world();
+    let base = p(&world).class_id;
+    drain(&mut rx);
+    class_change(&mut world, index);
+    assert_eq!(p(&world).class_index, index);
+    assert_eq!(p(&world).class_id, 3);
+    let out = drain(&mut rx);
+    let sm = out
+        .iter()
+        .find(|p| {
+            p[0] == server_packets::opcodes::SYSTEM_MESSAGE
+                && sm_id(p) == server_packets::sm_ids::YOU_HAVE_SUCCESSFULLY_SWITCHED_S1_TO_S2
+        })
+        .expect("SM 1270");
+    // id, count 2, then (type 15, short class id) twice.
+    assert_eq!(&sm[3..], &[2, 15, base as u8, 0, 15, 3, 0]);
+    assert!(
+        out.iter()
+            .any(|p| p[0] == server_packets::opcodes::EX && p[1..3] == [0xEA, 0] && p[3] == 2),
+        "ExSubjobInfo CLASS_CHANGED"
+    );
+    assert!(crate::game_loop::skills::abnormal::has_buff(
+        &world, PLAYER, 1570
+    ));
+}
+
+/// Under Identity Crisis the next switch is refused.
+#[test]
+fn identity_crisis_blocks_the_next_switch() {
+    let (mut world, _rx, index) = crisis_world();
+    class_change(&mut world, index);
+    class_change(&mut world, 0);
+    assert_eq!(p(&world).class_index, index);
+}
+
+/// The client casts the Class Change skills without anyone knowing them.
+#[test]
+fn an_unlearned_class_change_skill_can_be_cast() {
+    let (mut world, mut rx, _) = crisis_world();
+    world
+        .data
+        .skill_data
+        .insert_for_test(dist::skills().get(1567, 1).unwrap().clone());
+    drain(&mut rx);
+    handle_request_magic_skill_use(&mut world, CID, &magic_skill_use_body(1567, false));
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE),
+        "the cast starts"
+    );
 }
