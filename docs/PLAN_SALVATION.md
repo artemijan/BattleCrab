@@ -592,6 +592,13 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - `VitalityPointUp` (37 potions and cakes): a player only. It calls the rate-free, not-quiet `updateVitalityPoints`, then sends UserInfo. Salvation's handler has no item refresh, unlike Essence's.
 - `VitalityExpRate` (18 stones, circlets, talismans): a `PER` stat scaling the vitality exp/sp multiplier, with F29's fix.
 
+**`PkCount`, `KarmaCount`, `GiveXp`, `ReuseSkillById` — done 2026-12-07.** PkCount, GiveXp and ReuseSkillById are from Essence (same Java). KarmaCount is from Salvation's Java; Essence has no carrier.
+- `PkCount` (the PK scrolls): a player with PK kills moves by `amount`, floored at 0, then UserInfo. A clean record is left alone. Salvation's `setPkKills` is a plain store, so Essence's PK-penalty refresh does not apply.
+- `KarmaCount` (the reputation scrolls): only negative reputation moves. `DIFF` adds `amount` capped at 0, and `RESET` (the top grades) sets 0, both through `setReputation`. That setter moved from crafting to `combat::pvp`. A mode other than `DIFF`/`RESET` drops the effect, as Java's constructor throws.
+- `GiveXp` (Fortune Bags, Scrolls of Growth): below `level` the player gets `xp / 100 · percentage`, otherwise `xp`, through the two-argument `addExpAndSp`, credited to the effector. `GiveSp` now shares its guard, which checks `isAlikeDead` as Java does (it had checked `isDead`).
+- `ReuseSkillById`: the effector's known skill has its running cooldown cut by `amount` ms, or cleared with its disable lock when `amount` is 0. Then `SkillCoolTime` is sent.
+- **Parser fix:** `<mode>` was held only in the effect's modifier mode, so the builders that read it from the params never saw it. AbsorbDamage's four `PER` carriers (13339–13341, 35189) had absorbed a flat amount. The params now keep it too, as Java's `StatSet` does. AbnormalTimeChange read it the same way, but no carrier on this dist sets it.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.

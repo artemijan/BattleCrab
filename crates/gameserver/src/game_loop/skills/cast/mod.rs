@@ -32,7 +32,7 @@ pub(crate) use request::{
 };
 pub(crate) use reuse::{
     add_time_stamp, check_skill_reuse, disable_known_skills, disable_skill, enable_known_skills,
-    has_skill_reuse, is_reuse_locked, is_skill_disabled, set_skill_reuse,
+    has_skill_reuse, is_reuse_locked, is_skill_disabled, reuse_skill_by_id, set_skill_reuse,
 };
 pub(crate) use start::{begin_cast, start_casting, stop_casting};
 pub(crate) use target::{

@@ -83,9 +83,9 @@ pub(crate) use summoning::{call_party, call_pc, call_pc_player, teleport_to_targ
 pub(crate) use support::send_sm;
 pub(crate) use support::{
     broadcast_social_action, change_appearance, focus_max_momentum, focus_momentum, get_momentum,
-    give_item, give_item_random, give_sp, grant_and_notify, magic_success_input, open_recipe_book,
-    random_damage_multiplier_of, reset_instance_entry, roll_magic_failure,
-    send_system_message_to_clan, vitality_point_up,
+    give_item, give_item_random, give_sp, give_xp, grant_and_notify, karma_count,
+    magic_success_input, open_recipe_book, pk_count, random_damage_multiplier_of,
+    reset_instance_entry, roll_magic_failure, send_system_message_to_clan, vitality_point_up,
 };
 pub(crate) use ticks::{
     expire_active_buffs, expire_buffs_where, handle_buff_expire, handle_dam_over_time_tick,
@@ -952,6 +952,20 @@ pub(crate) fn apply_skill_effects(
             }
             SkillEffect::GiveSp { sp } => give_sp(world, caster_oid, target_oid, *sp),
             SkillEffect::VitalityPointUp { value } => vitality_point_up(world, target_oid, *value),
+            SkillEffect::PkCount { amount } => pk_count(world, target_oid, *amount),
+            SkillEffect::KarmaCount { amount, reset } => {
+                karma_count(world, target_oid, *amount, *reset);
+            }
+            SkillEffect::GiveXp {
+                xp,
+                level,
+                percentage,
+            } => give_xp(world, caster_oid, target_oid, *xp, *level, *percentage),
+            SkillEffect::ReuseSkillById { skill_id, amount } => {
+                crate::game_loop::skills::cast::reuse_skill_by_id(
+                    world, caster_oid, *skill_id, *amount,
+                );
+            }
             SkillEffect::ResetInstanceEntry { instance_ids } => {
                 reset_instance_entry(world, caster_oid, instance_ids);
             }

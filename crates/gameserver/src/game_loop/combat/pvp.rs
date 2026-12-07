@@ -807,3 +807,27 @@ pub(crate) fn pay_kill_reward(world: &mut World, killer_oid: i32, victim_oid: i3
         );
     }
 }
+
+/// Java `Player.setReputation`: clamped to `MaxReputation`, and announced
+/// when it changes. The guards nearby turning on a player who just went
+/// negative are not ported.
+pub(crate) fn set_reputation(world: &mut World, oid: i32, value: i32) {
+    let value = value.min(world.cfg.pvp.max_reputation);
+    let Some(p) = world
+        .objects
+        .get_component_mut::<crate::model::Player>(&oid)
+    else {
+        return;
+    };
+    if p.reputation == value {
+        return;
+    }
+    p.reputation = value;
+    crate::game_loop::helpers::send_sm_to_player(
+        world,
+        oid,
+        server_packets::sm_ids::YOUR_REPUTATION_HAS_BEEN_CHANGED_TO_S1,
+        &[server_packets::SmParam::Int(value)],
+    );
+    crate::game_loop::character::player_info::broadcast_user_info(world, oid);
+}

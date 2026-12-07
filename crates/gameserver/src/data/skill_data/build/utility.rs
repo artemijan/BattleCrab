@@ -62,6 +62,27 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "GiveSp" => vec![skill::effects::SkillEffect::GiveSp {
             sp: param("sp").unwrap_or(0.0) as i64,
         }],
+        "PkCount" => vec![skill::effects::SkillEffect::PkCount {
+            amount: param("amount").unwrap_or(0.0) as i32,
+        }],
+        // Java's constructor throws on a mode other than DIFF/RESET; the
+        // effect is dropped instead.
+        "KarmaCount" => match value_at(params, "mode", level).unwrap_or("DIFF") {
+            mode @ ("DIFF" | "RESET") => vec![skill::effects::SkillEffect::KarmaCount {
+                amount: param("amount").unwrap_or(0.0) as i32,
+                reset: mode == "RESET",
+            }],
+            _ => vec![],
+        },
+        "GiveXp" => vec![skill::effects::SkillEffect::GiveXp {
+            xp: param("xp").unwrap_or(0.0) as i64,
+            level: param("level").unwrap_or(0.0) as i32,
+            percentage: param("percentage").unwrap_or(0.0),
+        }],
+        "ReuseSkillById" => vec![skill::effects::SkillEffect::ReuseSkillById {
+            skill_id: param("skillId").unwrap_or(0.0) as i32,
+            amount: param("amount").unwrap_or(0.0) as i32,
+        }],
         "VitalityPointUp" => vec![skill::effects::SkillEffect::VitalityPointUp {
             value: param("value").unwrap_or(0.0) as i32,
         }],

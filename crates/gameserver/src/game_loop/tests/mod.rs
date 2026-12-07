@@ -179,6 +179,7 @@ mod party_room_tests;
 mod pc_cafe_tests;
 mod periodic_tests;
 mod petition_tests;
+mod pk_karma_xp_reuse_tests;
 mod player_actions_tests;
 mod potion_bonus_tests;
 mod premium_rates_tests;

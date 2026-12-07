@@ -113,6 +113,8 @@ fn disarmor_takes_the_chest_off_for_the_buff() {
     skill
         .effects
         .retain(|e| matches!(e, SkillEffect::Disarmor { .. }));
+    // The land roll is not what this tests: unpinned, it missed ~1 run in 7.
+    skill.activate_rate = -1;
     world.data.skill_data.insert_for_test(skill.clone());
     drain(&mut b);
     effects::apply_continuous_effects(&mut world, PLAYER, OTHER, &skill, None);

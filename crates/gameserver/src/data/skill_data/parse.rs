@@ -330,8 +330,16 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
                         crate::data::item_data::kinds::WeaponType::from_name(text).mask_bit();
                 } else if in_effects {
                     match path.len() {
+                        // Kept in the params as well, as Java's `StatSet` has
+                        // it: the handlers that default an absent `<mode>` to
+                        // something other than `DIFF` (`AbnormalTimeChange`,
+                        // `KarmaCount`, `AbsorbDamage`) read it there.
                         4 if cur_effect_field == "mode" => {
                             cur_effect_mode = text.to_string();
+                            cur_effect_params
+                                .entry(cur_effect_field.clone())
+                                .or_default()
+                                .insert(0, text.to_string());
                         }
                         // Directly under `<effect><param>SCALAR</param>`.
                         4 => {

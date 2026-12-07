@@ -321,16 +321,79 @@ pub(crate) fn roll_magic_failure(
 /// `addExpAndSp` — which is `useBonuses = false`, so no vitality or rate
 /// multiplier applies to a scroll.
 pub(crate) fn give_sp(world: &mut World, caster_oid: i32, target_oid: i32, sp: i64) {
-    let both_players = world
+    if players_and_effected_alive(world, caster_oid, target_oid) {
+        crate::game_loop::death::add_exp_and_sp(world, caster_oid, 0.0, sp as f64, false);
+    }
+}
+
+/// The guard `GiveSp` and `GiveXp` share: both ends players, the effected
+/// not `isAlikeDead()`.
+fn players_and_effected_alive(world: &World, caster_oid: i32, target_oid: i32) -> bool {
+    world
         .objects
         .has_component::<crate::model::Player>(&caster_oid)
         && world
             .objects
-            .has_component::<crate::model::Player>(&target_oid);
-    let dead = helpers::is_dead(world, target_oid);
-    if both_players && !dead {
-        crate::game_loop::death::add_exp_and_sp(world, caster_oid, 0.0, sp as f64, false);
+            .has_component::<crate::model::Player>(&target_oid)
+        && !helpers::is_alike_dead(world, target_oid)
+}
+
+/// `GiveXp.instant`: below `level` the scroll pays `xp / 100.0 ·
+/// percentage`, otherwise `xp`, through the two-argument `addExpAndSp`.
+pub(crate) fn give_xp(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    xp: i64,
+    level: i32,
+    percentage: f64,
+) {
+    if !players_and_effected_alive(world, caster_oid, target_oid) {
+        return;
     }
+    let player_level = helpers::level_of(world, caster_oid).unwrap_or(0);
+    let amount = if player_level < level {
+        (xp as f64 / 100.0) * percentage
+    } else {
+        xp as f64
+    };
+    crate::game_loop::death::add_exp_and_sp(world, caster_oid, amount, 0.0, false);
+}
+
+/// `PkCount.instant`: a player with PK kills moves by `amount`, floored at
+/// 0, then `updateUserInfo`. A clean record is left alone.
+pub(crate) fn pk_count(world: &mut World, target_oid: i32, amount: i32) {
+    let Some(p) = world
+        .objects
+        .get_component_mut::<crate::model::Player>(&target_oid)
+    else {
+        return;
+    };
+    if p.pk_kills > 0 {
+        p.pk_kills = (p.pk_kills + amount).max(0);
+        crate::game_loop::character::player_info::send_user_info(world, target_oid);
+    }
+}
+
+/// `KarmaCount.instant`: only a player with negative reputation; `DIFF`
+/// adds `amount` capped at 0, `RESET` sets 0, both through `setReputation`.
+pub(crate) fn karma_count(world: &mut World, target_oid: i32, amount: i32, reset: bool) {
+    let Some(reputation) = world
+        .objects
+        .get_component::<crate::model::Player>(&target_oid)
+        .map(|p| p.reputation)
+    else {
+        return;
+    };
+    if reputation >= 0 {
+        return;
+    }
+    let value = if reset {
+        0
+    } else {
+        (reputation + amount).min(0)
+    };
+    crate::game_loop::combat::pvp::set_reputation(world, target_oid, value);
 }
 
 /// `OpenCommonRecipeBook`/`OpenDwarfRecipeBook.instant`: players only.

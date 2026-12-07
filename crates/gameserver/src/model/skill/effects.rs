@@ -1363,6 +1363,33 @@ pub enum SkillEffect {
     VitalityPointUp {
         value: i32,
     },
+    /// `handlers/effecthandlers/PkCount.java` — the PK scrolls: a player with
+    /// any PK kills moves by `amount` (negative on this dist), floored at 0.
+    PkCount {
+        amount: i32,
+    },
+    /// `handlers/effecthandlers/KarmaCount.java` — a player with negative
+    /// reputation moves by `amount` (`DIFF`, capped at 0) or is cleared
+    /// (`RESET`).
+    KarmaCount {
+        amount: i32,
+        reset: bool,
+    },
+    /// `handlers/effecthandlers/GiveXp.java` — the XP scrolls. A player below
+    /// `level` gets only `xp / 100 · percentage`; the grant is the two-argument
+    /// `addExpAndSp(amount, 0)`, credited to the **effector**.
+    GiveXp {
+        xp: i64,
+        level: i32,
+        percentage: f64,
+    },
+    /// `handlers/effecthandlers/ReuseSkillById.java` — an instant on the
+    /// caster's own cooldowns: cut `skill_id`'s running reuse by `amount` ms,
+    /// or clear it when `amount` is 0.
+    ReuseSkillById {
+        skill_id: i32,
+        amount: i32,
+    },
     /// `handlers/effecthandlers/ResetInstanceEntry.java` — for each listed
     /// instance template, `deleteInstanceTime` on the effector and the
     /// `"<name> entry has been reset."` line.

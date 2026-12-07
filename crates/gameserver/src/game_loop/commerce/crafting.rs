@@ -1064,34 +1064,10 @@ fn spend_stat(world: &mut World, oid: i32, stat: &str, amount: f64) {
             else {
                 return;
             };
-            set_reputation(world, oid, current - amount as i32);
+            crate::game_loop::combat::pvp::set_reputation(world, oid, current - amount as i32);
         }
         _ => {}
     }
-}
-
-/// Java `Player.setReputation`: clamped to `MaxReputation`, and announced
-/// when it changes. The guards nearby turning on a player who just went
-/// negative are not ported.
-fn set_reputation(world: &mut World, oid: i32, value: i32) {
-    let value = value.min(world.cfg.pvp.max_reputation);
-    let Some(p) = world
-        .objects
-        .get_component_mut::<crate::model::Player>(&oid)
-    else {
-        return;
-    };
-    if p.reputation == value {
-        return;
-    }
-    p.reputation = value;
-    send_sm_to_player(
-        world,
-        oid,
-        sm_ids::YOUR_REPUTATION_HAS_BEEN_CHANGED_TO_S1,
-        &[SmParam::Int(value)],
-    );
-    crate::game_loop::character::player_info::broadcast_user_info(world, oid);
 }
 
 /// `Player.addItem(CRAFT, product, manufacturer, true)`: the item, its
