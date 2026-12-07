@@ -127,6 +127,10 @@ fn send_char_info_with(
         }
     }
     observer.send(packet.clone());
+    // `Player.sendInfo`: an airship rider is drawn aboard.
+    if let Some(aboard) = crate::game_loop::space::airships::rider_packet(world, player_id) {
+        observer.send(aboard);
+    }
     // Java `Player.sendInfo` pairs each CharInfo with a RelationChanged, so the
     // viewer learns the relation bits CharInfo can't carry — notably the
     // clan-leader crown (`RELATION_LEADER`). Without it a leader shows no crown
@@ -384,6 +388,11 @@ pub(crate) fn on_enter_world(world: &World, client_id: u32, object_id: i32) {
         }
         send_static_object_info(world, my_session, so_id);
     }
+    for ship in crate::game_loop::space::airships::visible_from(world, my_region) {
+        for pkt in crate::game_loop::space::airships::description(world, ship) {
+            my_session.send(pkt);
+        }
+    }
     for item_id in world.ground_items_visible_from(my_region) {
         if crate::game_loop::helpers::instance_of(world, item_id) != my_instance {
             continue;
@@ -535,6 +544,27 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
             };
             if !regions_adjacent(new, door_region.0) {
                 cs.send(server_packets::delete_object(door_id));
+            }
+        }
+        // Airships, the same way.
+        for ship in crate::game_loop::space::airships::visible_from(world, new) {
+            if world
+                .objects
+                .get_component::<RegionCell>(&ship)
+                .is_some_and(|c| !regions_adjacent(old, c.0))
+            {
+                for pkt in crate::game_loop::space::airships::description(world, ship) {
+                    cs.send(pkt);
+                }
+            }
+        }
+        for ship in crate::game_loop::space::airships::visible_from(world, old) {
+            if world
+                .objects
+                .get_component::<RegionCell>(&ship)
+                .is_some_and(|c| !regions_adjacent(new, c.0))
+            {
+                cs.send(server_packets::delete_object(ship));
             }
         }
         for so_id in world.statics_visible_from(new) {

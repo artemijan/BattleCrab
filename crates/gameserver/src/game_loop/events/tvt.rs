@@ -21,13 +21,13 @@ use crate::game_loop::time::TICKS_PER_SECOND;
 use commons::util::rnd;
 use tracing::warn;
 
+use crate::game_loop::activities::fishing::is_fishing;
 use crate::game_loop::client::user_commands::in_combat;
 use crate::game_loop::combat::death::teleport_player;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::npc::{despawn_npc_by_oid, introduce_npc, spawn_npc_at};
 use crate::game_loop::space::instances;
 use crate::model::Player;
-use crate::model::components::player::FishingSession;
 use crate::model::event::TvtPhase;
 use crate::network::server_packets as sp;
 use crate::scheduler::ScheduledTask;
@@ -1186,13 +1186,6 @@ pub(crate) fn is_on_event(world: &World, player: i32) -> bool {
         .objects
         .get_component::<Player>(&player)
         .is_some_and(|p| p.on_event)
-}
-
-fn is_fishing(world: &World, player: i32) -> bool {
-    world
-        .objects
-        .get_component::<FishingSession>(&player)
-        .is_some_and(|f| f.is_fishing)
 }
 
 /// Drop the registration flag on every current registrant (Java's

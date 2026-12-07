@@ -34,6 +34,14 @@ const REASON_WIN: u8 = 0;
 const REASON_LOSE: u8 = 1;
 const REASON_STOP: u8 = 2;
 
+/// `Player.isFishing()`.
+pub(crate) fn is_fishing(world: &World, player: i32) -> bool {
+    world
+        .objects
+        .get_component::<FishingSession>(&player)
+        .is_some_and(|f| f.is_fishing)
+}
+
 /// `ExRequestAutoFish`: toggle the auto-fishing loop.
 pub(crate) fn toggle_fishing(world: &mut World, player: i32) {
     let fishing = world

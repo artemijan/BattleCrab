@@ -37,6 +37,7 @@ pub const EX_BOOKMARK_PACKET: u16 = 0x4E;
 pub const REQUEST_EX_MAGIC_SKILL_USE_GROUND: u16 = 0x41;
 /// `EndScenePlayer` — the client's notice that a cinematic finished; the
 /// body echoes the movie's client id.
+pub const MOVE_TO_LOCATION_IN_AIR_SHIP: u16 = 0x20;
 pub const REQUEST_EX_CUBE_GAME_CHANGE_TEAM: u16 = 0x57;
 pub const END_SCENE_PLAYER: u16 = 0x58;
 pub const REQUEST_EX_CUBE_GAME_READY_ANSWER: u16 = 0x59;

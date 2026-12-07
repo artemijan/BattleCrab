@@ -7,6 +7,7 @@
 //! ([`visibility`]); and the two ways a player leaves the shared map behind —
 //! a private [`instances`] world and the free-look camera of [`observation`].
 
+pub(crate) mod airships;
 pub(crate) mod boats;
 pub(crate) mod effect_zones;
 pub(crate) mod falling;

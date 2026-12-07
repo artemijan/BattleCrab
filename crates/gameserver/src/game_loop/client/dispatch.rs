@@ -709,6 +709,10 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_BOOKMARK_PACKET => {
             crate::game_loop::character::bookmarks::handle_request(world, client_id, ex_body);
         }
+        // An airship rider walking on deck (IN_GAME).
+        exop::MOVE_TO_LOCATION_IN_AIR_SHIP => {
+            crate::game_loop::space::airships::handle_move_in_air_ship(world, client_id, ex_body);
+        }
         // Handy's Block Checker lobby (IN_GAME).
         exop::REQUEST_EX_CUBE_GAME_CHANGE_TEAM => {
             crate::game_loop::events::block_checker::handle_change_team(world, client_id, ex_body);

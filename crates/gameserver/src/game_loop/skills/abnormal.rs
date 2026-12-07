@@ -56,6 +56,15 @@ pub(crate) fn is_buff_blocked(world: &World, object_id: i32) -> bool {
     flags_of(world, object_id) & effect_flag::BUFF_BLOCK != 0
 }
 
+/// `Creature.hasAbnormalType(type)`: does `object_id` carry a buff of this
+/// abnormal type?
+pub(crate) fn has_abnormal_type(world: &World, object_id: i32, abnormal_type: &str) -> bool {
+    world
+        .objects
+        .get_component::<Buffs>(&object_id)
+        .is_some_and(|b| b.0.iter().any(|x| x.abnormal_type == abnormal_type))
+}
+
 /// Java `Creature.getEffectList().isAffectedBySkill(id)` — whether a specific
 /// skill's buff is currently up, by skill id and ignoring its level.
 ///

@@ -12,6 +12,9 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     // `Player.deleteMe` → `HandysBlockCheckerManager.onDisconnect`, first, so
     // the position saved below is Handy's.
     crate::game_loop::events::block_checker::on_logout(world, player_object_id);
+    // `deleteMe` → `getVehicle().oustPlayer(this)`: an airship rider wakes up
+    // at its oust point.
+    crate::game_loop::space::airships::on_logout(world, player_object_id);
     // `Instance.onPlayerLogout`: with `RestorePlayerInstance` on, remember the
     // instance in a player variable so the next login puts them back in it;
     // with it off, Java moves them to the instance's exit location instead so

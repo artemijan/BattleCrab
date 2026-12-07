@@ -747,10 +747,22 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - Also removed a duplicate from the previous slice: the Doppelganger's peace-zone check copied `zones::in_zone`.
 - The census is down to 8 entries: fortresses (4), airships (2) and `TeleportToNpc` (2).
 
+**The scheduled airship — done 2026-12-07, from Salvation's Java (Essence has none).** `game_loop::space::airships`, `scripts::air_ship_gludio_gracia`.
+- One airship flies Gludio–Keucereus on `AirShipGludioGracia`'s eight-step cycle: a minute at the Wharf of Gludio Airships, out to the warp gate, a jump, 5 s, on to the Keucereus Alliance Base, a minute there, and back the same way. The Flight Devices (32609 Gludio, 32607 Keucereus) shout each departure and arrival (NpcStrings 1800220–1800223) when within 600 of the ship.
+- A device's "Board the airship" boards the docked ship nearby. Refusals in Java's order, each with its line (2247–2257): transformed, petrified, dead, fishing, in battle, in a duel, sitting, casting, a cursed weapon, a combat flag, a pet, servitor or mount.
+- Flight is the boats' model: `ExMoveToLocationAirShip` to each point, arrival after distance / 280, riders kept at the ship's position. A point with speed 0 is a jump: the ship and its riders teleport and stay aboard (`Vehicle.isTeleporting`). On arrival riders get `ExGetOffAirShip` and are set down at the dock; one who logs out aboard wakes up there.
+- Riders walk on deck (`MoveToLocationInAirShip`), cancelling a target aboard is broadcast (`TargetUnselected`), and riders are drawn aboard for others (`ExGetOnAirShip` after `CharInfo`). The ship is in the visibility system: `ExAirShipInfo` when it comes into view, `DeleteObject` when it leaves.
+- On board: no skills (`THIS_ACTION_IS_PROHIBITED_WHILE_MOUNTED_OR_ON_AN_AIRSHIP`, then `SkillCaster`'s own check), no summons (`CanSummon`, `CanSummonPet` and `CanSummonMulti` with `A_SERVITOR_OR_PET_CANNOT_BE_SUMMONED_WHILE_ON_AN_AIRSHIP`), and `OpCanNotUseAirship` now refuses. My Teleports, enchanting and the offline shop already refused any `InVehicle` rider.
+- Also fixed in the boats: a rider teleported by anything but their own ship's jump is off the vehicle, as in `Player.teleToLocation`; before, a ferry pulled a teleported passenger back aboard. The boat packets (`RequestGetOffVehicle`, `MoveToLocationInVehicle`, `CannotMoveAnymoreInVehicle`) now need a ferry, so an airship rider cannot use them.
+- F54 fixed.
+- Dedup: `has_abnormal_type` (ensoul, bookmarks, PvP) and `is_fishing` (TvT) now each have one copy.
+- The census is unchanged at 8: `RefuelAirship` is the clan airships' slice.
+
 **Gaps found while porting it** (each its own slice):
+- **Clan airships:** `ControllableAirShip`, `AirShipManager` (licences, the `airships` table), the four dock controllers, the helm and `AirshipAction`, `MoveToLocationAirShip`, `RefuelAirship` with `CanRefuelAirship`, and Refuel Airship's exemption from the on-board skill check. Next slice.
+- **Salvation's ferries:** the port sails the Interlude routes; Salvation has `BoatGludinRune`, `BoatInnadrilTour` and `BoatRunePrimeval`. Ferries are also still outside the visibility system.
 - **Flare (10785)** sweeps `INVISIBLE` (which, after F42, includes traps hidden from the caster), but its `TrapRemove` refuses a trap the caster cannot see. So Flare answers each hidden trap with `INVALID_TARGET` and removes none. Java's intent is unclear; left as written pending a decision.
 - The Adventurers' Guide and Black Judge scripts (`setShilensBreathDebuffLevel`, lowering a level 3+ breath to 2) are unported.
-- Airships (`AirShip`, the Gracia docks, fuel) are unported, so `RefuelAirship` has nothing to fuel.
 - The ability tree (`abilitySkillTree.xml`, `RequestAcquireAbilityList`, `RequestResetAbilityPoint`, ability points) is unported, so `AddSkillBySkill`'s carriers can't be learned.
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.
@@ -1098,6 +1110,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F39 `AddPcCafePoints` sends `ExPCCafePointInfo(currentPoints, upgradePoints, 1)`, the old total as the total and the new total as the amount added. The port sends the new total and the amount.
 - [x] F41 The single-target traps (Fire, Binding, Oblivion, Explosion: `ENEMY` + `SINGLE`) trigger on `getTargetsAffected(trap, trap)`. Java's `Single` scope answers with the trap itself, so they went off a second after being laid and their `ENEMY` cast at themselves failed. The port waits for the nearest non-friend within the template's aggro range and casts at it.
 - [x] F42 Detect Trap, Find Trap and Flare sweep `AffectObject.INVISIBLE` (`isInvisible()`), but a trap hides through `canBeSeen` and is never invisible, so they reached no trap. The port's `INVISIBLE` also takes a trap the caster cannot see.
+- [x] F54 `AirShipGludioGracia.broadcastInGludio`/`broadcastInGracia` look for the Flight Device once and keep the answer, even none: a device not spawned yet at the first announcement silenced that dock for good. The port looks it up at each announcement.
 - [x] F53 `HandysBlockCheckerManager.onDisconnect` runs only for a player in a running match; one who logs out in the lobby stays on the roster, and the match starts with them. The port drops lobby players too.
 - [x] F52 `ExCubeGameEnd` sends `_isRedWinner`, which a tie or an abandoned match never sets, so it named the previous match's winner. The port resets it per match.
 - [x] F51 `ArenaParticipantsHolder.checkAndShuffle` moves `needed + 1` players, one too many (four against one became one against four), and indexes the list it is shrinking, which throws past its end and so the match never starts. The port moves half the difference.

@@ -117,3 +117,108 @@ pub fn stop_move_in_vehicle(
     w.write_i32(heading);
     w.into_bytes()
 }
+
+// ---------------------------------------------------------------------------
+// Airships (Gracia): the `Ex…AirShip` family.
+// ---------------------------------------------------------------------------
+
+/// `ExAirShipInfo` (0xFE 0x61): the ship, its captain and helm, speeds and
+/// fuel. A ship without a helm writes zeros for the helm and captain seats.
+#[allow(clippy::too_many_arguments)]
+pub fn ex_air_ship_info(
+    object_id: i32,
+    (x, y, z): (i32, i32, i32),
+    heading: i32,
+    captain: i32,
+    move_speed: i32,
+    rotation_speed: i32,
+    helm: i32,
+    (fuel, max_fuel): (i32, i32),
+) -> Vec<u8> {
+    let mut w = super::ex(0x61);
+    w.write_i32(object_id);
+    w.write_i32(x);
+    w.write_i32(y);
+    w.write_i32(z);
+    w.write_i32(heading);
+    w.write_i32(captain);
+    w.write_i32(move_speed);
+    w.write_i32(rotation_speed);
+    w.write_i32(helm);
+    let seats = if helm != 0 {
+        [0x16e, 0, 0x6b, 0x15c, 0, 0x69]
+    } else {
+        [0; 6]
+    };
+    for v in seats {
+        w.write_i32(v);
+    }
+    w.write_i32(fuel);
+    w.write_i32(max_fuel);
+    w.into_bytes()
+}
+
+/// `ExGetOnAirShip` (0xFE 0x64): `player` is aboard `ship` at `pos` on deck.
+pub fn ex_get_on_air_ship(player: i32, ship: i32, pos: (i32, i32, i32)) -> Vec<u8> {
+    let mut w = super::ex(0x64);
+    w.write_i32(player);
+    w.write_i32(ship);
+    w.write_i32(pos.0);
+    w.write_i32(pos.1);
+    w.write_i32(pos.2);
+    w.into_bytes()
+}
+
+/// `ExGetOffAirShip` (0xFE 0x65): `player` stepped off at `(x, y, z)`.
+pub fn ex_get_off_air_ship(player: i32, ship: i32, (x, y, z): (i32, i32, i32)) -> Vec<u8> {
+    let mut w = super::ex(0x65);
+    w.write_i32(player);
+    w.write_i32(ship);
+    w.write_i32(x);
+    w.write_i32(y);
+    w.write_i32(z);
+    w.into_bytes()
+}
+
+/// `ExMoveToLocationAirShip` (0xFE 0x66): the ship flies from `from` to `to`.
+pub fn ex_move_to_location_air_ship(
+    ship: i32,
+    to: (i32, i32, i32),
+    from: (i32, i32, i32),
+) -> Vec<u8> {
+    let mut w = super::ex(0x66);
+    w.write_i32(ship);
+    for v in [to.0, to.1, to.2, from.0, from.1, from.2] {
+        w.write_i32(v);
+    }
+    w.into_bytes()
+}
+
+/// `ExStopMoveAirShip` (0xFE 0x67).
+pub fn ex_stop_move_air_ship(ship: i32, (x, y, z): (i32, i32, i32), heading: i32) -> Vec<u8> {
+    let mut w = super::ex(0x67);
+    w.write_i32(ship);
+    w.write_i32(x);
+    w.write_i32(y);
+    w.write_i32(z);
+    w.write_i32(heading);
+    w.into_bytes()
+}
+
+/// `ExMoveToLocationInAirShip` (0xFE 0x6E): a passenger walks on deck to
+/// `pos`.
+pub fn ex_move_to_location_in_air_ship(
+    player: i32,
+    ship: i32,
+    pos: (i32, i32, i32),
+    heading: i32,
+) -> Vec<u8> {
+    let mut w = super::ex(0x6E);
+    w.write_i32(player);
+    w.write_i32(ship);
+    w.write_i32(pos.0);
+    w.write_i32(pos.1);
+    w.write_i32(pos.2);
+    w.write_i32(heading);
+    w.into_bytes()
+}

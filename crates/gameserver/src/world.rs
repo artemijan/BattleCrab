@@ -287,6 +287,8 @@ pub struct World {
     /// `boats::spawn_boats` at boot (tests register synthetic routes). `Boat`
     /// components and boat scheduler tasks refer to these by `RouteId`.
     pub boat_routes: crate::model::boat::BoatRoutes,
+    /// Every airship in the world (`AirShipManager`'s ships), by object id.
+    pub air_ships: Vec<i32>,
     /// Geodata queries (LOS, walkability, heights). Constructed empty
     /// (`NullRegion` behaviour everywhere) and replaced with the loaded
     /// engine at boot — tests install synthetic regions instead. Shared with
@@ -686,6 +688,7 @@ impl World {
             starting_adena,
             data,
             boat_routes: Default::default(),
+            air_ships: Vec::new(),
             geo: std::sync::Arc::new(GeoEngine::empty()),
             path_finding: 2,
             path: std::sync::mpsc::channel().0,

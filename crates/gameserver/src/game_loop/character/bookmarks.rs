@@ -122,9 +122,9 @@ pub(crate) fn add_slots(world: &mut World, oid: i32, amount: i32) {
 /// `false`; Java's order is kept, since the first failing branch picks the
 /// message.
 ///
-/// Not checked: `ZoneId.FORT` (fortresses are not ported) and
-/// `isInAirShip()` (airships are not ported). Java's instance-zone branch is
-/// a commented-out TODO there too.
+/// Not checked: `ZoneId.FORT` (fortresses are not ported). Java's
+/// instance-zone branch is a commented-out TODO there too. `isInBoat() ||
+/// isInAirShip()` is one `InVehicle` check, since riders of both carry it.
 fn condition(world: &World, oid: i32, saving: bool) -> bool {
     let refuse = |sm| {
         send_sm_bare_to_player(world, oid, sm);
@@ -152,10 +152,7 @@ fn condition(world: &World, oid: i32, saving: bool) -> bool {
         );
     }
     // `hasBlockActions() && hasAbnormalType(PARALYZE)`.
-    let paralyzed = world
-        .objects
-        .get_component::<crate::model::components::skills::Buffs>(&oid)
-        .is_some_and(|b| b.0.iter().any(|x| x.abnormal_type == "PARALYZE"));
+    let paralyzed = crate::game_loop::abnormal::has_abnormal_type(world, oid, "PARALYZE");
     if paralyzed && crate::game_loop::abnormal::is_blocked_from_actions(world, oid) {
         return refuse(
             sm_ids::YOU_CANNOT_USE_MY_TELEPORTS_WHILE_YOU_ARE_IN_A_PETRIFIED_OR_PARALYZED_STATE,

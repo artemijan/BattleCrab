@@ -790,10 +790,11 @@ pub(crate) fn disembark(world: &mut World, player: i32, boat_oid: i32, exit: (i3
     else {
         return;
     };
-    if iv.boat_object_id != boat_oid {
-        return;
-    }
-    if boat_state(world, boat_oid).is_some_and(|(_, _, _, moving)| moving) {
+    // `!isInBoat() || getBoat().getObjectId() != _boatId ||
+    // getBoat().isMoving()`: an airship rider is not in a boat.
+    if iv.boat_object_id != boat_oid
+        || !boat_state(world, boat_oid).is_some_and(|(_, _, _, moving)| !moving)
+    {
         return;
     }
     world.objects.remove_component::<boat::InVehicle>(&player);
@@ -823,7 +824,7 @@ pub(crate) fn move_in_vehicle(
     else {
         return;
     };
-    if iv.boat_object_id != boat_oid {
+    if iv.boat_object_id != boat_oid || boat_state(world, boat_oid).is_none() {
         return;
     }
 
@@ -865,7 +866,7 @@ fn boat_state(world: &World, boat_oid: i32) -> Option<(i32, i32, i32, bool)> {
 }
 
 /// L2 heading (`0..65536`) from `(x1,y1)` toward `(x2,y2)`.
-fn heading_toward(x1: i32, y1: i32, x2: i32, y2: i32) -> i32 {
+pub(crate) fn heading_toward(x1: i32, y1: i32, x2: i32, y2: i32) -> i32 {
     let angle = ((y2 - y1) as f64).atan2((x2 - x1) as f64); // -π..π
     let units = angle / std::f64::consts::TAU * 65536.0;
     (units as i32).rem_euclid(65536)

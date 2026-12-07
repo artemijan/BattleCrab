@@ -178,8 +178,8 @@ pub enum SkillCondition {
     /// the absent state pins the answer. The builder says which, per name.
     Constant { passes: bool },
     /// `OpCanNotUseAirship` — `caster.isPlayer() && !(vehicle instanceof
-    /// AirShip)`. With no airships that is "the caster is a player".
-    CasterIsPlayer,
+    /// AirShip)`.
+    NotOnAirShip,
     /// `OpCheckAbnormal` — the subject does (`has_abnormal`) or does not carry
     /// an abnormal of this type at `level` or better. Java's `affectType`
     /// defaults to `TARGET` here, unlike most of its siblings.

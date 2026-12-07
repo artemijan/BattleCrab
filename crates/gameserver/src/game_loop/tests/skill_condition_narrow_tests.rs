@@ -39,7 +39,7 @@ fn dist_carriers_build_their_conditions() {
     let skills = dist::skills();
     let conds = |id: i32| skills.get(id, 1).expect("skill").conditions.clone();
 
-    assert!(conds(2003).contains(&C::CasterIsPlayer), "Squash Seed");
+    assert!(conds(2003).contains(&C::NotOnAirShip), "Squash Seed");
     assert!(conds(5110).contains(&C::InsideSiegeZone), "Cannon Fodder");
     assert!(
         conds(6642)
@@ -83,9 +83,9 @@ fn constants_and_caster_kind() {
     let world = world();
     assert!(passes(&world, 0, C::Constant { passes: true }));
     assert!(!passes(&world, 0, C::Constant { passes: false }));
-    assert!(passes(&world, 0, C::CasterIsPlayer));
+    assert!(passes(&world, 0, C::NotOnAirShip));
     assert!(
-        !check_for_test(&world, MOB, 0, &[C::CasterIsPlayer]),
+        !check_for_test(&world, MOB, 0, &[C::NotOnAirShip]),
         "Java's `caster.isPlayer() &&` leg"
     );
 }

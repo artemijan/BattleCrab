@@ -1282,7 +1282,7 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         "CanBookmarkAddSlot" => Some(SkillCondition::CanBookmarkAddSlot {
             slots: num("teleportBookmarkSlots").unwrap_or(0),
         }),
-        "OpCanNotUseAirship" => Some(SkillCondition::CasterIsPlayer),
+        "OpCanNotUseAirship" => Some(SkillCondition::NotOnAirShip),
         // ---- world state --------------------------------------------------
         "OpCheckAbnormal" => {
             value_at(&params, "type", level).map(|t| SkillCondition::CheckAbnormal {

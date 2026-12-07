@@ -57,6 +57,7 @@ mod abnormal_time_change_tests;
 mod absorb_damage_tests;
 mod admin_tests;
 mod affect_tests;
+mod airship_tests;
 mod alter_skill_tests;
 mod antharas_tests;
 mod area_scripts_tests;

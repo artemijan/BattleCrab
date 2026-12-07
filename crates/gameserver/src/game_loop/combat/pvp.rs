@@ -278,12 +278,8 @@ pub(crate) fn protection_blessing_blocks(world: &World, actor: i32, target: i32)
     ) {
         return false;
     }
-    let blessed = |oid: i32| {
-        world
-            .objects
-            .get_component::<crate::model::components::skills::Buffs>(&oid)
-            .is_some_and(|b| b.0.iter().any(|x| x.abnormal_type == "PK_PROTECT"))
-    };
+    let blessed =
+        |oid: i32| crate::game_loop::abnormal::has_abnormal_type(world, oid, "PK_PROTECT");
     (blessed(t) && ap.level - tp.level >= 10 && ap.reputation < 0)
         || (blessed(a) && tp.level - ap.level >= 10 && tp.reputation < 0)
 }

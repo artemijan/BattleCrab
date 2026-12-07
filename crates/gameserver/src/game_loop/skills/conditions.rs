@@ -365,7 +365,9 @@ fn eval(
                 .is_some_and(|lvl| lvl >= *min && lvl <= *max))
         }
         skill::condition::SkillCondition::CanTransform => can_transform(world, caster),
-        skill::condition::SkillCondition::CanSummon => ok(can_summon(world, caster)),
+        skill::condition::SkillCondition::CanSummon => {
+            ok(can_summon(world, caster)).and_then(|()| not_on_air_ship(world, caster))
+        }
         skill::condition::SkillCondition::CanSummonPet => can_summon_pet(world, caster),
         // `caster.isPlayer() && !isSubClassActive()`.
         skill::condition::SkillCondition::OpMainjob => {
@@ -402,7 +404,8 @@ fn eval(
         | skill::condition::SkillCondition::BuildCamp => ok(siege_deployable(world, caster)),
         // ---- the narrow ones (PLAN_G34: the off-chronicle tail) -----------
         skill::condition::SkillCondition::Constant { passes } => ok(*passes),
-        skill::condition::SkillCondition::CasterIsPlayer => ok(is_player(world, caster)),
+        skill::condition::SkillCondition::NotOnAirShip => ok(is_player(world, caster)
+            && !crate::game_loop::space::airships::in_air_ship(world, caster)),
         skill::condition::SkillCondition::CheckAbnormal {
             abnormal_type,
             level,
@@ -578,16 +581,17 @@ fn eval(
             .is_some_and(|t| t.change_weapon_id != 0)),
         // `CanSummonMultiSkillCondition`: one servitor that costs no points
         // (an ordinary `Summon`) refuses, so does a fifth, then the usual
-        // summon gate and the points cap. Java's airship refusal has no
-        // airships to fire on.
+        // summon gate, the airship (the one refusal with a line) and the
+        // points cap.
         skill::condition::SkillCondition::CanSummonMulti { summon_points } => {
             let servitors = crate::game_loop::servitor::servitors_of(world, caster).len();
             let used = crate::game_loop::servitor::summon_points_used(world, caster);
-            ok(can_summon(world, caster)
-                && !(servitors == 1 && used == 0)
-                && servitors <= 4
-                && used + *summon_points
-                    <= crate::game_loop::servitor::max_summon_points(world, caster))
+            ok(can_summon(world, caster) && !(servitors == 1 && used == 0) && servitors <= 4)
+                .and_then(|()| not_on_air_ship(world, caster))
+                .and_then(|()| {
+                    ok(used + *summon_points
+                        <= crate::game_loop::servitor::max_summon_points(world, caster))
+                })
         }
         skill::condition::SkillCondition::VitalityRoom { amount } => ok(is_player(world, caster)
             && crate::game_loop::character::vitality::vitality_points(world, caster) + *amount
@@ -1038,7 +1042,17 @@ fn can_transform(world: &World, caster: i32) -> Result<(), Refusal> {
     Ok(())
 }
 
-/// `CanSummonSkillCondition` minus the airship leg (no airships on this dist).
+/// The summon conditions' `isInAirShip` leg, the one that says why.
+fn not_on_air_ship(world: &World, caster: i32) -> Result<(), Refusal> {
+    if crate::game_loop::space::airships::in_air_ship(world, caster) {
+        return Err(Refusal(Some(RefusalLine::Sm(
+            sm_ids::A_SERVITOR_OR_PET_CANNOT_BE_SUMMONED_WHILE_ON_AN_AIRSHIP,
+        ))));
+    }
+    Ok(())
+}
+
+/// `CanSummonSkillCondition` up to its airship leg.
 /// Java's `isSpawnProtected`/`isTeleportProtected` are the post-login and
 /// post-teleport grace windows; the port models the teleport half only.
 /// `CanSummonSkillCondition.canUse`:
@@ -1067,7 +1081,8 @@ fn can_transform(world: &World, caster: i32) -> Result<(), Refusal> {
 ///
 /// `isTeleportProtected()` is narrowed away rather than dropped:
 /// `PlayerTeleportProtection` is **0** on this dist, so that window never arms.
-/// `isInAirShip()` has no Interlude analogue.
+/// The airship leg is [`not_on_air_ship`], which the caller chains after
+/// this.
 fn can_summon(world: &World, caster: i32) -> bool {
     if crate::game_loop::combat::spawn_protection::is_protected(world, caster) {
         return false;
@@ -1386,9 +1401,9 @@ fn resurrection(world: &World, caster: i32, target: i32) -> Result<(), Refusal> 
 /// `CanSummon`'s servitor chain: the first three refusals each send their own
 /// line, the rest are silent.
 ///
-/// Two legs of Java's chain cannot be reached here and are dropped rather than
+/// One leg of Java's chain cannot be reached here and is dropped rather than
 /// faked: `RESTORE_PET_ON_RECONNECT` (whose `CharSummonTable` re-summon this
-/// port does at login instead of holding a pending row) and `isInAirShip`.
+/// port does at login instead of holding a pending row).
 /// Spawn/teleport protection is Java's first guard and is kept.
 fn can_summon_pet(world: &World, caster: i32) -> Result<(), Refusal> {
     let Some(p) = helpers::player(world, caster) else {
@@ -1418,6 +1433,7 @@ fn can_summon_pet(world: &World, caster: i32) -> Result<(), Refusal> {
             sm_ids::YOU_CANNOT_SUMMON_DURING_COMBAT,
         ))));
     }
+    not_on_air_ship(world, caster)?;
     // The silent tail: mounted, observing, teleporting (already checked).
     if p.is_mounted()
         || world

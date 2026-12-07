@@ -913,9 +913,8 @@ pub(crate) fn handle_cannot_move_anymore(world: &mut World, client_id: u32, body
 /// mirrored to everyone who can see it so the character faces the same way on
 /// their screens mid-turn.
 ///
-/// SKIP(census): Java's airship branch (`isInAirShip() && isCaptain()`, which
-/// rotates the ship instead) has no counterpart — airships are Gracia, and no
-/// airship exists on this dist.
+/// Java's airship branch (`isInAirShip() && isCaptain()`, which rotates the
+/// ship instead) waits for clan airships, the only ones with a captain.
 pub(crate) fn handle_start_rotating(world: &mut World, client_id: u32, body: &[u8]) {
     if !world.cfg.character.keyboard_movement {
         return;
@@ -989,7 +988,10 @@ pub(crate) fn handle_cannot_move_anymore_in_vehicle(
     let aboard = world
         .objects
         .get_component::<InVehicle>(&object_id)
-        .is_some_and(|v| v.boat_object_id == boat_id);
+        .is_some_and(|v| v.boat_object_id == boat_id)
+        && world
+            .objects
+            .has_component::<crate::model::boat::Boat>(&boat_id);
     if !aboard {
         return;
     }

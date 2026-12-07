@@ -201,6 +201,16 @@ pub(crate) fn use_magic_on(
         return;
     };
 
+    // `RequestMagicSkillUse`: "Avoid Use of Skills in AirShip."
+    if crate::game_loop::space::airships::in_air_ship(world, object_id) {
+        helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            sm_ids::THIS_ACTION_IS_PROHIBITED_WHILE_MOUNTED_OR_ON_AN_AIRSHIP,
+            &[],
+        );
+        return;
+    }
     // Passive → ActionFailed (useMagic); toggles/unsupported targeting are
     // not castable yet and are consumed silently, same as before.
     if skill.operate_type == OperateType::Passive {
@@ -290,7 +300,9 @@ pub(crate) fn use_magic_on(
         if !check_skill_reuse(world, client_id, object_id, &skill) {
             return;
         }
-        if refused_in_sayune_zone(world, client_id, object_id) {
+        if refused_in_sayune_zone(world, client_id, object_id)
+            || refused_on_air_ship(world, client_id, object_id, &skill)
+        {
             return;
         }
         // `MagicSkillUse` with a 0 cast time — the client plays the toggle's
@@ -503,7 +515,9 @@ pub(crate) fn use_magic_on(
             return;
         }
     }
-    if refused_in_sayune_zone(world, client_id, object_id) {
+    if refused_in_sayune_zone(world, client_id, object_id)
+        || refused_on_air_ship(world, client_id, object_id, &skill)
+    {
         return;
     }
 
@@ -581,6 +595,29 @@ pub(crate) fn use_magic_on(
 
 /// `checkUseConditions`' player block: no skill at all inside a Sayune zone
 /// (`isInsideZone(ZoneId.SAYUNE)`).
+/// `SkillCaster.checkUseConditions`: "Check if not in AirShip". Refuel
+/// Airship's exemption arrives with the effect (clan airships).
+fn refused_on_air_ship(
+    world: &World,
+    client_id: u32,
+    object_id: i32,
+    skill: &crate::model::skill::Skill,
+) -> bool {
+    if !crate::game_loop::space::airships::in_air_ship(world, object_id) {
+        return false;
+    }
+    helpers::send_sm_and_action_failed(
+        world,
+        client_id,
+        server_packets::sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS,
+        &[server_packets::SmParam::SkillName {
+            id: skill.id,
+            level: skill.level,
+        }],
+    );
+    true
+}
+
 fn refused_in_sayune_zone(world: &World, client_id: u32, object_id: i32) -> bool {
     if !crate::game_loop::space::sayune::in_sayune_zone(world, object_id) {
         return false;

@@ -237,6 +237,14 @@ pub enum ScheduledTask {
     DespawnNpc {
         npc_oid: i32,
     },
+    /// An airship reached the point it flew to (`space::airships`).
+    AirShipArrive {
+        ship: i32,
+    },
+    /// `Vehicle.runEngine`: an airship's schedule takes its next step.
+    AirShipEngine {
+        ship: i32,
+    },
     /// Boats (G24.5): the ferry reached its current waypoint — snap there,
     /// broadcast its position, and set sail for the next one.
     BoatArrive {

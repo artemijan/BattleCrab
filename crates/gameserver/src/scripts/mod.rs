@@ -19,6 +19,7 @@ pub(crate) const VILLAGE_MASTERS: [i32; 60] = [
     30681, 30685, 30687, 30689, 30694, 30699, 30704, 30845, 30847, 30849, //
     30854, 30857, 30862, 30865, 30894, 30897, 30900, 30905, 30910, 30913,
 ];
+mod air_ship_gludio_gracia;
 pub mod alliance_master;
 pub mod antharas_heart;
 pub mod awakening_master;
@@ -161,6 +162,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10751_winds_of_fate_encounters::Q10751WindsOfFateEncounters),
         Arc::new(mysterious_wizard::MysteriousWizard),
         Arc::new(handys_block_checker::HandysBlockChecker),
+        Arc::new(air_ship_gludio_gracia::AirShipGludioGracia),
         Arc::new(q10752_winds_of_fate_a_promise::Q10752WindsOfFateAPromise),
         Arc::new(fortress_of_the_dead::FortressOfTheDead),
         Arc::new(q10753_winds_of_fate_choices::Q10753WindsOfFateChoices),

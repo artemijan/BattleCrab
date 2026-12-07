@@ -425,8 +425,8 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
 /// Port of `clientpackets/RequestTargetCanceld.runImpl`: clear a queued
 /// skill (`setQueuedSkill(null, …)`), abort an in-flight cast (Java
 /// `abortAllSkillCasters`, regardless of the `targetLost` flag), then clear
-/// the target if `targetLost`. The locked-target/air-ship guards are
-/// features that don't exist yet.
+/// the target if `targetLost`, and on an airship tell everyone the target is
+/// dropped. The locked-target guard is a feature that doesn't exist yet.
 ///
 /// The client sends this packet on a plain target *switch* too, not just
 /// Esc — Java's handler never touches the AI intention, so a walk-to-cast
@@ -453,9 +453,24 @@ pub(crate) fn handle_request_target_canceld(world: &mut World, client_id: u32, b
             .remove_component::<components::combat::QueuedAction>(&object_id);
     }
     abort_cast(world, object_id);
-    if !pkt.target_lost {
-        return;
+    if pkt.target_lost {
+        drop_target(world, client_id, object_id);
     }
+    // `if (player.isInAirShip()) broadcastPacket(new TargetUnselected(player))`.
+    if crate::game_loop::space::airships::in_air_ship(world, object_id)
+        && let Some(p) = crate::game_loop::space::position::maybe_position(world, object_id)
+    {
+        crate::game_loop::net::broadcast::broadcast_including_self(
+            world,
+            object_id,
+            &crate::network::server_packets::target_unselected(object_id, p.x, p.y, p.z),
+        );
+    }
+}
+
+/// `setTarget(null)` for the target-cancel request; it also ends an attack
+/// loop on the old target.
+fn drop_target(world: &mut World, client_id: u32, object_id: i32) {
     if matches!(
         world
             .objects
