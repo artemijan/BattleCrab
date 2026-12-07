@@ -636,6 +636,12 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **Cost:** both hooks start with `holds_effect`, a non-allocating scan of the same sources as `started_skills`, so creatures without a carrier pay no list build. Unlike Essence's gate, it includes the clan and augment skills; the cloak carrier is an augment.
 - `ResistSkill` does not gate the self-effects, which the port applies outside `apply_skill_effects`.
 
+**`TeleportToSummon` — done 2026-12-07, from Essence; `Escape` FORTRESS and `TakeFort` deferred.**
+- `TeleportToSummon` (Return, 11775): the caster dashes 25 units behind the effected player's first servitor, refused at 2D distance ≥ `distance` (1000). A servitor effected resolves to its owner (`Summon.asPlayer`). Salvation's Java has none of Essence's `summonId` or recall-creature targets. With no servitor Java throws, so nothing happens. `teleport_to_target`'s body is now the shared `dash_behind`.
+- `Escape` already ports TOWN, CLANHALL and CASTLE. Its remaining gap is `FORTRESS` (the two Scrolls of Escape: Fortress, 2364/2365). Salvation's Kratei Arena removal and Underground Coliseum refusal can't trigger without those systems.
+- `TakeFort` (Flag Display, 3318) only calls `fort.endOfSiege`. Salvation drops Essence's Orc Fortress flag drop and mail reward.
+- Both wait on fortresses, which D7 keeps out of scope; they come back with that subsystem.
+
 **Gaps found while porting it** (each its own slice):
 - **Teleport bookmarks.** `ExGetBookMarkInfo` always sends 0 slots, and the four bookmark client packets plus `characters.bookmarkslot` are not ported. `AddTeleportBookmarkSlot` (2587, 2610) has nothing to add to until they are.
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.

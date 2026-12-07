@@ -1027,6 +1027,9 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::TeleportToTarget => {
                 teleport_to_target(world, caster_oid, target_oid);
             }
+            SkillEffect::TeleportToSummon { max_distance } => {
+                summoning::teleport_to_summon(world, caster_oid, target_oid, *max_distance);
+            }
             // `Escape.instant()` → `teleToLocation(TeleportWhereType)`. Players
             // only — nothing else carries the effect.
             SkillEffect::Escape { dest } => {

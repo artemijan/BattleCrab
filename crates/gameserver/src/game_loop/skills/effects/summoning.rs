@@ -406,6 +406,46 @@ pub(crate) fn accept_summon_request(
 /// pipeline has already run that geodata check by the time an effect applies,
 /// so it is not repeated here.
 pub(crate) fn teleport_to_target(world: &mut World, caster_oid: i32, target_oid: i32) {
+    dash_behind(world, caster_oid, target_oid);
+}
+
+/// `TeleportToSummon.instant`. `effected.asPlayer()` is the effected player,
+/// or its owner when the effected is a servitor (`Summon.asPlayer`); the
+/// caster goes to that player's first servitor. With no player or no
+/// servitor Java throws, and nothing happens here. Java skips instant
+/// effects' `canStart`, so its `hasServitors()` gate never runs.
+pub(crate) fn teleport_to_summon(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    max_distance: f64,
+) {
+    use crate::game_loop::servitor;
+    let owner = if world
+        .objects
+        .has_component::<crate::model::Player>(&target_oid)
+    {
+        Some(target_oid)
+    } else {
+        servitor::owner_of(world, target_oid)
+    };
+    let Some(summon) = owner.and_then(|o| servitor::first_servitor(world, o)) else {
+        return;
+    };
+    // `calculateDistance2D(summon) >= maxDistance` refuses.
+    if max_distance > 0.0
+        && crate::geo::distance::distance_2d(world, caster_oid, summon)
+            .is_none_or(|d| d >= max_distance)
+    {
+        return;
+    }
+    dash_behind(world, caster_oid, summon);
+}
+
+/// Java's shared dash: `mover` lands 25 units behind `anchor` (the anchor's
+/// heading flipped), clipped by geodata, with the idle/abort prologue and the
+/// `FlyToLocation` / `ValidateLocation` pair.
+fn dash_behind(world: &mut World, caster_oid: i32, target_oid: i32) {
     let (Some(from), Some(to)) = (
         maybe_position(world, caster_oid),
         maybe_position(world, target_oid),

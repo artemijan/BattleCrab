@@ -1486,6 +1486,14 @@ pub enum SkillEffect {
     /// Carrier on this dist: skill 4671, the "Teleport" the Splendor mobs
     /// (21524/21531/21539) use to close on a fleeing player.
     TeleportToTarget,
+    /// `handlers/skill/effects/TeleportToSummon.java` — Return (11775): the
+    /// caster dashes to 25 units behind the effected player's first servitor.
+    /// Nothing when the servitor is `distance` or more away (2D; `-1` = any
+    /// range). Salvation's has none of Essence's `summonId` or recall-creature
+    /// targets.
+    TeleportToSummon {
+        max_distance: f64,
+    },
     /// `handlers/effecthandlers/SetSkill.java` — grant a skill outright
     /// (`addSkill(skill, true)`, so it persists). The Ancient Book: Divine
     /// Inspiration family (skills 9214-9217 → Divine Inspiration 1405 levels

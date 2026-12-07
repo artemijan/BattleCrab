@@ -59,6 +59,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             z: param("z").unwrap_or(0.0) as i32,
         }],
         "TeleportToTarget" => vec![skill::effects::SkillEffect::TeleportToTarget],
+        "TeleportToSummon" => vec![skill::effects::SkillEffect::TeleportToSummon {
+            max_distance: param("distance").unwrap_or(-1.0),
+        }],
         "GiveSp" => vec![skill::effects::SkillEffect::GiveSp {
             sp: param("sp").unwrap_or(0.0) as i64,
         }],
