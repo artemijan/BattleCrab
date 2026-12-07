@@ -315,6 +315,7 @@ pub(crate) fn do_revive_with(
     // loss to restore), so `ON_PLAYABLE_EXP_CHANGED` fires here too.
     if let Some(restored) = restored {
         crate::game_loop::skills::effects::souls::on_exp_gained(world, player_oid, restored);
+        crate::game_loop::skills::effects::support::on_exp_gained(world, player_oid, restored);
     }
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
 }

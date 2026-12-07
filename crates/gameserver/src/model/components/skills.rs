@@ -46,6 +46,11 @@ pub struct ReplacedSkills {
     pub original: HashMap<i32, i32>,
 }
 
+/// `GiveItemByExp.PLAYER_VALUES`: exp gained toward the next hourglass item.
+/// Java keys it by player in one map every carrier shares; `onExit` drops it.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct GiveItemByExpProgress(pub i64);
+
 /// The book raises `AddSkillBySkill` made, one per (carrier skill, added
 /// skill): the level the added skill had before (`None` when it was not
 /// known), what the save writes and what the carrier's exit restores.

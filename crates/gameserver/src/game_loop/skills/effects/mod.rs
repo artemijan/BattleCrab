@@ -42,10 +42,10 @@ mod dispel;
 mod gathering;
 pub(crate) mod souls;
 pub(crate) mod summoning;
-mod support;
+pub(crate) mod support;
 mod ticks;
 mod traits;
-mod triggers;
+pub(crate) mod triggers;
 mod vitals;
 
 use crate::game_loop::admin::refresh_skill_list;
@@ -1069,6 +1069,13 @@ pub(crate) fn apply_skill_effects(
             | SkillEffect::RemoveEquipPenalty
             | SkillEffect::DetectHiddenObjects
             | SkillEffect::ChangeFishingMastery => {}
+            // Listeners, found on the bearer when the event comes.
+            SkillEffect::TriggerSkillByDeathBlow { .. } | SkillEffect::GiveItemByExp { .. } => {}
+            SkillEffect::CreateItem { .. } | SkillEffect::CreateCommonItem { .. } => {}
+            SkillEffect::TeleportToPlayer => summoning::teleport_to_player(world, caster_oid),
+            SkillEffect::CallTargetParty => {
+                summoning::call_target_party(world, caster_oid, target_oid);
+            }
             SkillEffect::AddPcCafePoints { amount } => {
                 crate::game_loop::character::pc_cafe::add_points(world, target_oid, *amount);
             }

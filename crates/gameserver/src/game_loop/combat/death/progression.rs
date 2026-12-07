@@ -123,6 +123,7 @@ pub(crate) fn add_exp_and_sp(
     // `PlayableStat.addExp` notifies `ON_PLAYABLE_EXP_CHANGED` first, with the
     // full `finalExp` before any level cap trims it — `SoulEating`'s hook.
     crate::game_loop::skills::effects::souls::on_exp_gained(world, player_oid, exp);
+    crate::game_loop::skills::effects::support::on_exp_gained(world, player_oid, exp);
 
     let max_level = world.data.experience.max_level as i32;
     // `SubClassHolder.MAX_LEVEL` — a subclass has its own ceiling,

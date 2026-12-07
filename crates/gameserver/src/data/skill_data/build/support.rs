@@ -112,6 +112,18 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // Empty in Java — see the variant.
         "Recovery" => vec![skill::effects::SkillEffect::Recovery],
         "AttackBehind" => vec![skill::effects::SkillEffect::AttackBehind],
+        "TeleportToPlayer" => vec![skill::effects::SkillEffect::TeleportToPlayer],
+        "CallTargetParty" => vec![skill::effects::SkillEffect::CallTargetParty],
+        "GiveItemByExp" => vec![skill::effects::SkillEffect::GiveItemByExp {
+            exp: param("exp").unwrap_or(0.0) as i64,
+            item_id: cx.int_param("itemId", 0),
+        }],
+        "CreateItem" => vec![skill::effects::SkillEffect::CreateItem {
+            recipe_level: cx.int_param("value", 0),
+        }],
+        "CreateCommonItem" => vec![skill::effects::SkillEffect::CreateCommonItem {
+            recipe_level: cx.int_param("value", 0),
+        }],
         "HpCpHealCritical" => vec![skill::effects::SkillEffect::HpCpHealCritical],
         "ProtectDeathPenalty" => vec![skill::effects::SkillEffect::ProtectDeathPenalty],
         "RemoveEquipPenalty" => vec![skill::effects::SkillEffect::RemoveEquipPenalty],

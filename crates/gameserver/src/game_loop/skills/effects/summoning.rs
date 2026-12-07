@@ -119,17 +119,37 @@ pub(crate) fn betray(world: &mut World, caster_oid: i32, target_oid: i32) {
 /// Each member is gated by [`check_summon_target_status`], whose refusals are
 /// **messaged to the caster**, not the member.
 pub(crate) fn call_party(world: &mut World, caster_oid: i32) {
-    let Some(members) = crate::game_loop::party::party_members(world, caster_oid) else {
+    call_party_to(world, caster_oid, caster_oid);
+}
+
+/// `CallTargetParty.instant` — Master's Call (23249): the *target's* other
+/// party members are pulled to the target. `checkSummonTargetStatus` opens
+/// with `target == effector → false`, so the caster, if in that party, stays
+/// put without a message.
+pub(crate) fn call_target_party(world: &mut World, caster_oid: i32, target_oid: i32) {
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&target_oid)
+    {
+        return;
+    }
+    call_party_to(world, caster_oid, target_oid);
+}
+
+/// The loop both party recalls share: every member of `anchor`'s party but
+/// `anchor` and the caster is gated and teleported to `anchor`; refusals go
+/// to the caster.
+fn call_party_to(world: &mut World, caster_oid: i32, anchor: i32) {
+    let Some(members) = crate::game_loop::party::party_members(world, anchor) else {
         // `if (party == null) return` — solo, the cast is simply wasted.
         return;
     };
-    let Some(dest) = maybe_position(world, caster_oid) else {
+    let Some(dest) = maybe_position(world, anchor) else {
         return;
     };
 
     for member in members {
-        // `effector != partyMember` — the caster is not recalled to itself.
-        if member == caster_oid {
+        if member == anchor || member == caster_oid {
             continue;
         }
         if let Some((sm, params)) = check_summon_target_status(world, member) {
@@ -138,6 +158,29 @@ pub(crate) fn call_party(world: &mut World, caster_oid: i32) {
         }
         crate::game_loop::death::teleport_player(world, member, dest.x, dest.y, dest.z);
     }
+}
+
+/// `TeleportToPlayer.instant` — Belief of the Exalted (19223): the caster
+/// teleports to its selected player, gated as the recall is.
+///
+/// F40: Java copies `checkSummonTargetStatus` without its `isOnEvent()` term,
+/// so anyone could jump into a TvT arena to a participant. The port runs the
+/// whole check.
+pub(crate) fn teleport_to_player(world: &mut World, caster_oid: i32) {
+    let Some(target) = crate::game_loop::combat::target::current(world, caster_oid) else {
+        return;
+    };
+    if target == caster_oid || !world.objects.has_component::<crate::model::Player>(&target) {
+        return;
+    }
+    if let Some((sm, params)) = check_summon_target_status(world, target) {
+        send_sm_with(world, caster_oid, sm, &params);
+        return;
+    }
+    let Some(dest) = maybe_position(world, target) else {
+        return;
+    };
+    crate::game_loop::death::teleport_player(world, caster_oid, dest.x, dest.y, dest.z);
 }
 
 /// `CallPc.checkSummonTargetStatus` — the shared gate every recall effect runs

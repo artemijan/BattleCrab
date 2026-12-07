@@ -723,6 +723,18 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
             }
         }
     }
+    // `GiveItemByExp.onExit` — `PLAYER_VALUES.remove(player)`.
+    if world.data.skill_data.get(skill_id, 1).is_some_and(|s| {
+        s.effects
+            .iter()
+            .any(|e| matches!(e, SkillEffect::GiveItemByExp { .. }))
+    }) {
+        world
+            .objects
+            .remove_component::<crate::model::components::skills::GiveItemByExpProgress>(
+                &player_object_id,
+            );
+    }
     // `TargetMe.onExit` — `setLockedTarget(null)`. The lock is what stops the
     // victim clicking a different NPC ("Failed to change enmity"), so it must
     // go the moment the taunt does (G34 S4).

@@ -39,6 +39,13 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 hp_percent: cx.int_param("hpPercent", 100),
             }]
         }
+        // `params.getInt("skillId")` has no default: without it Java throws.
+        "TriggerSkillByDeathBlow" if value_at(params, "skillId", level).is_some() => {
+            let Some(trigger) = damage_trigger(cx) else {
+                return Some(Vec::new());
+            };
+            vec![skill::effects::SkillEffect::TriggerSkillByDeathBlow { trigger }]
+        }
         "TriggerSkillByMagicType" => {
             vec![skill::effects::SkillEffect::TriggerSkillByMagicType {
                 magic_types: value_at(params, "magicTypes", level)

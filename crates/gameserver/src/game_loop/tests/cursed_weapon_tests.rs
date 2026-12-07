@@ -1063,7 +1063,9 @@ fn real_death_path_drops_the_cursed_weapon() {
     admin::cursed_weapons::activate(&mut world, idx, PICKER_OID);
     assert!(world.cursed_weapons[idx].is_activated, "wielded to start");
 
-    world.force_roll(51); // miss the disappear roll → it drops
+    // Shilen's Breath rolls first (100 > 20, no breath), then the disappear
+    // roll misses (51) and the weapon drops.
+    world.force_rolls([99, 51]);
     death::player_do_die(&mut world, PICKER_OID, KILLER_OID);
 
     assert!(
@@ -1156,7 +1158,9 @@ fn guard_kill_also_drops_the_cursed_weapon() {
     let idx = cw_idx(&world, ZARICHE);
     admin::cursed_weapons::activate(&mut world, idx, PICKER_OID);
 
-    world.force_roll(51); // miss the disappear roll → it drops
+    // Shilen's Breath rolls first (100 > 20, no breath), then the disappear
+    // roll misses (51) and the weapon drops.
+    world.force_rolls([99, 51]);
     death::player_do_die(&mut world, PICKER_OID, MONSTER_OID);
 
     assert_eq!(
@@ -1269,7 +1273,9 @@ fn death_drop_takes_the_cursed_cp_back() {
         "cursed CP is up while the sword is held"
     );
 
-    world.force_roll(51); // miss the disappear roll → it drops
+    // Shilen's Breath rolls first (100 > 20, no breath), then the disappear
+    // roll misses (51) and the weapon drops.
+    world.force_rolls([99, 51]);
     death::player_do_die(&mut world, PICKER_OID, MONSTER_OID);
 
     assert_eq!(

@@ -1488,6 +1488,37 @@ pub enum SkillEffect {
     /// `handlers/skill/effects/ChangeFishingMastery.java` — the Fisherman's
     /// Potions. An empty class in Java: the buff and its icon are all there is.
     ChangeFishingMastery,
+    /// `handlers/skill/effects/TriggerSkillByDeathBlow.java` — the Empire
+    /// Legendary Cloak's augment (28009): a hit that would kill the bearer
+    /// (`damage >= currentHp`, a DoT tick included) casts `skill_id` from the
+    /// bearer. `min_damage`, `skill_level_scale_to` and `trigger_skills` are
+    /// unused. A carrier without `skillId` throws in Java and is dropped.
+    TriggerSkillByDeathBlow {
+        trigger: DamageTrigger,
+    },
+    /// `handlers/skill/effects/TeleportToPlayer.java` — Belief of the Exalted
+    /// (19223): the caster jumps to its selected player.
+    TeleportToPlayer,
+    /// `handlers/skill/effects/CallTargetParty.java` — Master's Call (23249):
+    /// the target's party is pulled to the target.
+    CallTargetParty,
+    /// `handlers/skill/effects/GiveItemByExp.java` — Nevit's Gold Hourglass
+    /// (18797): every `exp` gained while it is up earns one `item_id`.
+    GiveItemByExp {
+        exp: i64,
+        item_id: i32,
+    },
+    /// `handlers/skill/effects/CreateItem.java` / `CreateCommonItem.java` —
+    /// Create Item (172) and Create Common Item (1320). Java's `onStart` sets
+    /// the craft level to `value`, which on this dist equals the skill's level
+    /// at every level; `crafting` reads that level off the skill book, so the
+    /// effects have nothing to do.
+    CreateItem {
+        recipe_level: i32,
+    },
+    CreateCommonItem {
+        recipe_level: i32,
+    },
     /// `handlers/skill/effects/AddPcCafePoints.java` — PA Points (2841).
     AddPcCafePoints {
         amount: i32,

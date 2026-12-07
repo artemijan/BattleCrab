@@ -183,6 +183,8 @@ pub(crate) fn apply_continuous_effects(
             | SkillEffect::TriggerSkillBySkillDamage { .. }
             | SkillEffect::TriggerSkillByKill { .. }
             | SkillEffect::TriggerSkillByAvoid { .. }
+            | SkillEffect::TriggerSkillByDeathBlow { .. }
+            | SkillEffect::GiveItemByExp { .. }
             // Its invisibility is undone by the buff's exit.
             | SkillEffect::Hide
             // Listeners, found on the bearer when the event comes.

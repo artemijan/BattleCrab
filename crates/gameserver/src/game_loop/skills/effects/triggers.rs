@@ -709,6 +709,52 @@ pub(crate) fn fire_damage_received_triggers(
     }
 }
 
+/// `TriggerSkillByDeathBlow.onDamageReceivedEvent` — on the same event as
+/// [`fire_damage_received_triggers`], for a hit of at least the bearer's
+/// current HP. Unlike the damage twins it hears DoT ticks too and always casts
+/// as the bearer.
+pub(crate) fn fire_death_blow_triggers(world: &mut World, victim: i32, attacker: i32, damage: f64) {
+    let listeners: Vec<DamageTrigger> = started_skills(world, victim)
+        .into_iter()
+        .flat_map(|s| s.effects)
+        .filter_map(|e| match e {
+            SkillEffect::TriggerSkillByDeathBlow { trigger } => Some(trigger),
+            _ => None,
+        })
+        .collect();
+    for trigger in listeners {
+        let cur_hp = world
+            .objects
+            .get_component::<Vitals>(&victim)
+            .map_or(0.0, |v| v.cur_hp);
+        if damage < cur_hp || trigger.chance == 0 || trigger.skill_level == 0 {
+            continue;
+        }
+        if attacker == victim || !attacker_level_fits(world, attacker, &trigger) {
+            continue;
+        }
+        if (trigger.chance < 100 && world.roll(100) > trigger.chance)
+            || !attacker_type_matches(world, attacker, trigger.attacker_type)
+        {
+            continue;
+        }
+        let Some(skill) = skill_by_id(world, trigger.skill_id, trigger.skill_level) else {
+            continue;
+        };
+        let Some(resolved) = crate::game_loop::skills::cast::resolve_handler_target(
+            world,
+            victim,
+            attacker,
+            trigger.target_type,
+            &skill,
+            false,
+        ) else {
+            continue;
+        };
+        crate::game_loop::skills::cast::trigger_cast(world, victim, resolved, skill);
+    }
+}
+
 /// `event.getAttacker().getActiveWeaponItem().getItemType().mask() & _allowWeapons`.
 fn attacker_weapon_allowed(world: &World, attacker_oid: i32, mask: u32) -> bool {
     let Some(inv) = world

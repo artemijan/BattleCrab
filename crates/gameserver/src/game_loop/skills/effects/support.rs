@@ -12,7 +12,7 @@ use crate::game_loop::{helpers, npc};
 use crate::model::components::stats::CombatStats;
 use crate::model::formulas;
 use crate::model::skill::Skill;
-use crate::model::skill::effects::RestorationGroup;
+use crate::model::skill::effects::{RestorationGroup, SkillEffect};
 use crate::network::server_packets;
 use crate::world::World;
 
@@ -42,6 +42,40 @@ pub(crate) fn give_item(
         target_oid,
         &[(item_id, item_count, item_enchant_level.max(0))],
     );
+}
+
+/// `GiveItemByExp.onExperienceReceived`, for each started carrier: the gain
+/// adds to the shared tally, and reaching `exp` resets it and pays one item.
+pub(crate) fn on_exp_gained(world: &mut World, player_oid: i32, exp: i64) {
+    use crate::model::components::skills::GiveItemByExpProgress;
+    if exp < 1 {
+        return;
+    }
+    let listeners: Vec<(i64, i32)> = super::triggers::started_skills(world, player_oid)
+        .into_iter()
+        .flat_map(|s| s.effects)
+        .filter_map(|e| match e {
+            SkillEffect::GiveItemByExp { exp, item_id } => Some((exp, item_id)),
+            _ => None,
+        })
+        .collect();
+    for (threshold, item_id) in listeners {
+        let sum = world
+            .objects
+            .get_component::<GiveItemByExpProgress>(&player_oid)
+            .map_or(0, |p| p.0)
+            + exp;
+        if sum >= threshold {
+            world
+                .objects
+                .remove_component::<GiveItemByExpProgress>(&player_oid);
+            grant_and_notify(world, player_oid, &[(item_id, 1, 0)]);
+        } else {
+            world
+                .objects
+                .add_components(&player_oid, GiveItemByExpProgress(sum));
+        }
+    }
 }
 
 /// `handlers/effecthandlers/RestorationRandom.java` — one weighted roulette
