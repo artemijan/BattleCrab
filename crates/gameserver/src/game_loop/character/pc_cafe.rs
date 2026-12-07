@@ -59,6 +59,35 @@ fn award(world: &mut World, object_id: i32, mut points: i32, message_id: i16) {
     );
 }
 
+/// `AddPcCafePoints.instant` (PA Points 2841): `amount` more, clamped by
+/// `setPcCafePoints`, and the notice names the full `amount` either way.
+///
+/// F39: Java sends `ExPCCafePointInfo(currentPoints, upgradePoints, 1)`, the
+/// old total as the total and the new total as the amount added. The port
+/// sends the new total and the amount, as `award` does.
+pub(crate) fn add_points(world: &mut World, object_id: i32, amount: i32) {
+    if !world.objects.has_component::<Player>(&object_id) {
+        return;
+    }
+    let total = (points_of(world, object_id) + amount).min(world.cfg.premium.pc_cafe_max_points);
+    if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
+        p.pccafe_points = total;
+    }
+    send_to_player(
+        world,
+        object_id,
+        server_packets::system_message_with(
+            sm_ids::YOU_EARNED_S1_PA_POINT_S,
+            &[SmParam::Int(amount)],
+        ),
+    );
+    send_to_player(
+        world,
+        object_id,
+        server_packets::ex_pccafe_point_info(total, amount, 1),
+    );
+}
+
 /// Java's shared "double points?" coin flip, which also picks the message.
 /// Returns `(points, message_id)`.
 fn maybe_double(world: &mut World, points: i32, single_message: i16) -> (i32, i16) {

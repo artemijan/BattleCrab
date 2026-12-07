@@ -30,6 +30,11 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     // id, and there is no signal when that goes wrong.
     let raw_killer_oid = killer_oid;
     let killer_oid = crate::game_loop::combat::pvp::acting_player(world, killer_oid);
+    // "It must happen right before death, because buffs aren't applied on
+    // dead characters." Java asks it of the killer itself, a summon included.
+    if !crate::game_loop::helpers::is_dead(world, player_oid) {
+        super::shilens_breath::on_death(world, player_oid, raw_killer_oid);
+    }
     {
         // The `Player` half is the "is this actually a player?" test —
         // `get_many_mut` yields `None` unless every component is present — so

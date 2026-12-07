@@ -1012,6 +1012,8 @@ pub mod sm_ids {
     pub const YOU_OBTAINED_S1_RECOMMENDATION_S: i16 = 3207;
     /// "You earned $s1 PA Point(s)."
     pub const YOU_EARNED_S1_PA_POINT_S: i16 = 1707;
+    pub const YOU_VE_BEEN_AFFLICTED_BY_SHILEN_S_BREATH_LEVEL_S1: i16 = 1916;
+    pub const SHILEN_S_BREATH_HAS_BEEN_PURIFIED: i16 = 1917;
     /// "Double points! You earned $s1 PA Point(s)."
     pub const DOUBLE_POINTS_YOU_EARNED_S1_PA_POINT_S: i16 = 1708;
     /// "You have earned the maximum number of PA Points."

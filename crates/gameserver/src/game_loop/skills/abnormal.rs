@@ -27,7 +27,7 @@ use crate::model::skill::effect_flag;
 use crate::world::World;
 
 /// The creature's live abnormal-state mask — Java `EffectList.getEffectFlags`.
-pub(crate) fn flags_of(world: &World, object_id: i32) -> u32 {
+pub(crate) fn flags_of(world: &World, object_id: i32) -> u64 {
     world
         .objects
         .get_component::<Buffs>(&object_id)

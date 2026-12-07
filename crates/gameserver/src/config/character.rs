@@ -117,6 +117,9 @@ pub struct CharacterConfig {
     /// `Delevel` + `DelevelMinimum`: whether death XP loss can drop a level,
     /// and the floor it can't drop below.
     pub player_delevel: bool,
+    /// `DeathPenaltyChance` (20): the base percent for Shilen's Breath on a
+    /// death.
+    pub death_penalty_chance: i32,
     pub delevel_minimum: i32,
     /// `RandomRespawnInTownEnabled`: pick a random town respawn point instead
     /// of the first.
@@ -698,6 +701,7 @@ impl Default for CharacterConfig {
             max_pvtstore_sell_slots_dwarf: 4,
             max_pvtstore_sell_slots_other: 3,
             player_delevel: true,
+            death_penalty_chance: 20,
             delevel_minimum: 85,
             random_respawn_in_town: true,
             alt_party_max_members: 7,
@@ -990,6 +994,7 @@ impl CharacterConfig {
                 .get_int("MaxPvtStoreSellSlotsOther", d.max_pvtstore_sell_slots_other),
             alt_party_range: p.get_int("AltPartyRange", d.alt_party_range),
             player_delevel: p.get_bool("Delevel", d.player_delevel),
+            death_penalty_chance: p.get_int("DeathPenaltyChance", d.death_penalty_chance),
             delevel_minimum: p.get_int("DelevelMinimum", d.delevel_minimum),
             random_respawn_in_town: p
                 .get_bool("RandomRespawnInTownEnabled", d.random_respawn_in_town),

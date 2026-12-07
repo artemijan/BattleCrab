@@ -176,6 +176,9 @@ pub struct NpcTemplate {
     /// NPC cannot be killed. 681 NPCs carry it on this dist. Read by the
     /// champion-monster lottery, which must never pick one.
     pub undying: bool,
+    /// `<status isDeathPenalty>` (default false): a death to this NPC always
+    /// brings Shilen's Breath, with no chance roll.
+    pub death_penalty: bool,
     pub random_walk: bool,
     /// Java `isRandomAnimationEnabled` (`randomAnimation`, default true) — the
     /// NPC plays idle social animations while standing around.
@@ -599,6 +602,7 @@ pub fn default_template(id: i32) -> NpcTemplate {
         can_move: true,
         can_be_sown: false,
         undying: false,
+        death_penalty: false,
         random_walk: false,
         random_animation: true,
         is_aggressive: false,
@@ -891,6 +895,7 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                     t.can_move = attr_bool(&e, "canMove").unwrap_or(true);
                     t.can_be_sown = attr_bool(&e, "canBeSown").unwrap_or(false);
                     t.undying = attr_bool(&e, "undying").unwrap_or(false);
+                    t.death_penalty = attr_bool(&e, "isDeathPenalty").unwrap_or(false);
                     if let Some(v) = attr_bool(&e, "randomWalk") {
                         t.random_walk = v;
                     }

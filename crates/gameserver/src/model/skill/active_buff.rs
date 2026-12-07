@@ -44,7 +44,7 @@ pub struct ActiveBuff {
     /// OR of the [`super::effect_flag`] bits this buff's skill contributes (0 for the
     /// overwhelming majority). Stamped at creation so the creature's live mask
     /// is a fold over its buff list — see [`super::effect_flag`].
-    pub effect_flags: u32,
+    pub effect_flags: u64,
     /// Java `BuffInfo._item` reduced to `isPotion() || isElixir()`: the
     /// over-time heals add the `ADDITIONAL_POTION_*` bonus per tick.
     pub item_potion: bool,

@@ -360,12 +360,15 @@ pub enum Stat {
     /// playable. `calculateDeathExpPenalty` multiplies the lost-exp percentage
     /// by whichever one matches (`getValue(stat, 1)`, so identity is 1.0).
     ///
-    /// The `REDUCE_DEATH_PENALTY_BY_*` twins that the same handler grants are
-    /// **read by nothing in Java** — the third dead stat this epic has turned
-    /// up. Not modelled here; see the note on `SkillEffect::ReduceDropPenalty`.
     ReduceExpLostByMob,
     ReduceExpLostByPvp,
     ReduceExpLostByRaid,
+    /// The `REDUCE_DEATH_PENALTY_BY_*` twins the same handler grants, keyed
+    /// the same way: they scale the Shilen's Breath chance
+    /// (`Player.calculateShilensBreathDebuffLevel`).
+    ReduceDeathPenaltyByMob,
+    ReduceDeathPenaltyByPvp,
+    ReduceDeathPenaltyByRaid,
     Breath,
     /// Java `Stat.FALL` ("fall") — despite the name of its only effect
     /// (`SafeFallHeight`), this modifies the **damage** a fall deals, not the

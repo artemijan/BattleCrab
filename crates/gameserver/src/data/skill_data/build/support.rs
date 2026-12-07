@@ -111,6 +111,15 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "SacrificeSummon" => vec![skill::effects::SkillEffect::SacrificeSummon],
         // Empty in Java — see the variant.
         "Recovery" => vec![skill::effects::SkillEffect::Recovery],
+        "AttackBehind" => vec![skill::effects::SkillEffect::AttackBehind],
+        "HpCpHealCritical" => vec![skill::effects::SkillEffect::HpCpHealCritical],
+        "ProtectDeathPenalty" => vec![skill::effects::SkillEffect::ProtectDeathPenalty],
+        "RemoveEquipPenalty" => vec![skill::effects::SkillEffect::RemoveEquipPenalty],
+        "DetectHiddenObjects" => vec![skill::effects::SkillEffect::DetectHiddenObjects],
+        "ChangeFishingMastery" => vec![skill::effects::SkillEffect::ChangeFishingMastery],
+        "AddPcCafePoints" => vec![skill::effects::SkillEffect::AddPcCafePoints {
+            amount: cx.int_param("amount", 0),
+        }],
         // Pet food (Wolf Food 2048, etc.). Without this arm the
         // food item was consumed and restored nothing.
         "Feed" => vec![skill::effects::SkillEffect::Feed {

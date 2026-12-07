@@ -183,6 +183,7 @@ fn is_damage_effect(effect: &SkillEffect) -> bool {
             | SkillEffect::PhysicalSoulDamage { .. }
             | SkillEffect::PhysicalDamageWeaponBonus { .. }
             | SkillEffect::PhysicalDamageSaveHp { .. }
+            | SkillEffect::MagicalAbnormalDispelDamage { .. }
             | SkillEffect::Blow { .. }
             | SkillEffect::EnergyDamage { .. }
             | SkillEffect::HpDrain { .. }
@@ -1056,8 +1057,24 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::SendSystemMessageToClan { message_id } => {
                 send_system_message_to_clan(world, target_oid, *message_id);
             }
-            // `Recovery.instant` is an empty body in Java; see the variant.
-            SkillEffect::Recovery => {}
+            SkillEffect::Recovery => {
+                if world.objects.has_component::<crate::model::Player>(&target_oid) {
+                    crate::game_loop::combat::death::shilens_breath::decrease(world, target_oid);
+                }
+            }
+            // Flags, or nothing at all; see each variant.
+            SkillEffect::AttackBehind
+            | SkillEffect::HpCpHealCritical
+            | SkillEffect::ProtectDeathPenalty
+            | SkillEffect::RemoveEquipPenalty
+            | SkillEffect::DetectHiddenObjects
+            | SkillEffect::ChangeFishingMastery => {}
+            SkillEffect::AddPcCafePoints { amount } => {
+                crate::game_loop::character::pc_cafe::add_points(world, target_oid, *amount);
+            }
+            SkillEffect::MagicalAbnormalDispelDamage { power, abnormal_type } => {
+                instant::magical_abnormal_dispel_attack(world, &ctx, skill, *power, abnormal_type);
+            }
             // `SetSkill.instant` — `addSkill(skill, true)`: granted and stored,
             // exactly as if it had been learned from a trainer.
             SkillEffect::SetSkill {
@@ -1337,6 +1354,9 @@ pub(crate) fn apply_skill_effects(
             }
             SkillEffect::DeleteHateOfMe { chance } => {
                 delete_hate_of_me(world, caster_oid, target_oid, skill, *chance);
+            }
+            SkillEffect::DeleteTopAgro { chance } => {
+                aggro::delete_top_agro(world, caster_oid, target_oid, skill, *chance);
             }
             // Periodic effects do nothing on application; their work happens on
             // the tick chain armed by `schedule_dam_over_time` (`GetMomentum`:

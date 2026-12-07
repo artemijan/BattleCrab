@@ -179,6 +179,33 @@ pub(crate) fn delete_hate_of_me(
     crate::game_loop::ai::set_active(world, target_oid);
 }
 
+/// `DeleteTopAgro.instant` — an attackable `stopHating`s its most-hated (the
+/// entry stays, at 0) and walks back to idle. Same `calcSuccess` gate as
+/// [`delete_hate`].
+pub(crate) fn delete_top_agro(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+    chance: i32,
+) {
+    if !confuse_chance_passes(world, caster_oid, target_oid, skill, chance) {
+        return;
+    }
+    let Some(aggro) = world
+        .objects
+        .get_component_mut::<crate::model::npc::AggroList>(&target_oid)
+    else {
+        return;
+    };
+    if let Some(top) = aggro.most_hated()
+        && let Some(entry) = aggro.0.get_mut(&top)
+    {
+        entry.hate = 0.0;
+    }
+    crate::game_loop::ai::set_active(world, target_oid);
+}
+
 /// `TransferHate` (Shift Target 489): every attackable within the skill's
 /// `affectRange` of the **caster** that hates the caster drops that hate —
 /// `reduceHate(effector, -hate)`, which leaves the entry at exactly 0 — and

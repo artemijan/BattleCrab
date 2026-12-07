@@ -211,6 +211,7 @@ mod second_class_transfer_tests;
 mod sell_buffs_tests;
 mod servitor_tests;
 mod shadow_weapons_tests;
+mod shilens_breath_tests;
 mod shop_stock_tests;
 mod shortcuts_tests;
 mod siege_registration_tests;
@@ -1554,7 +1555,7 @@ fn test_buff() -> model::skill::active_buff::ActiveBuff {
 ///
 /// The creature must already carry `Buffs`; a target that does not (a pet, a
 /// freshly spawned mob) needs `add_components` with a built list instead.
-fn give_flag_buff(world: &mut World, oid: i32, skill_id: i32, flags: u32) {
+fn give_flag_buff(world: &mut World, oid: i32, skill_id: i32, flags: u64) {
     world
         .objects
         .get_component_mut::<Buffs>(&oid)

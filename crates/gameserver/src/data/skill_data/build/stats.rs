@@ -579,6 +579,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             vec![skill::effects::SkillEffect::ReduceDropPenalty {
                 // Java `mergeMul(stat, amount/100 + 1)`.
                 exp_mul: param("exp").unwrap_or(0.0) / 100.0 + 1.0,
+                death_penalty_mul: param("deathPenalty").unwrap_or(0.0) / 100.0 + 1.0,
                 kind: match value_at(params, "type", level) {
                     Some("PK") => ReduceDropKind::Pk,
                     Some("RAID") => ReduceDropKind::Raid,

@@ -195,6 +195,15 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             race_modifier: param("raceModifier").unwrap_or(1.0),
         }],
         // An `amount` throws.
+        "MagicalAbnormalDispelDamage" if value_at(params, "amount", level).is_none() => {
+            vec![skill::effects::SkillEffect::MagicalAbnormalDispelDamage {
+                power: param("power").unwrap_or(0.0),
+                abnormal_type: value_at(params, "abnormalType", level)
+                    .unwrap_or("NONE")
+                    .to_string(),
+            }]
+        }
+        // An `amount` throws.
         "PhysicalDamageSaveHp" if value_at(params, "amount", level).is_none() => {
             vec![skill::effects::SkillEffect::PhysicalDamageSaveHp {
                 power: param("power").unwrap_or(0.0),

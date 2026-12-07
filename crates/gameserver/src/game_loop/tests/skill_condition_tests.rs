@@ -275,7 +275,7 @@ fn the_recall_gate_refuses_each_state_with_javas_message_and_order() {
         world
     }
 
-    fn flag(world: &mut World, flags: u32) {
+    fn flag(world: &mut World, flags: u64) {
         let mut buffs = Buffs::default();
         buffs.0.push(ActiveBuff {
             skill_id: 1,

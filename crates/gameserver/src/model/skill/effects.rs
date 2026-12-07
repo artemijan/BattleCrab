@@ -816,12 +816,9 @@ pub enum SkillEffect {
     /// Fortune (610) and Noblesse Fortune (1325). Grants **two** stats per
     /// `type`: the exp-loss reduction and a death-penalty twin.
     ///
-    /// Only the exp half has a consumer. `REDUCE_DEATH_PENALTY_BY_MOB`/`_PVP`/
-    /// `_RAID` are merged by this handler and then read by **nothing in Java at
-    /// all** — so Noblesse Fortune, whose only param is `deathPenalty -100`
-    /// with `type RAID`, does *nothing whatever* on this dist. Ported as
-    /// written: the exp stat is granted and consumed, the dead twin is not
-    /// modelled, and the census stops counting the name.
+    /// The exp half scales the death exp loss; the death-penalty half scales
+    /// the Shilen's Breath roll (`death::shilens_breath`), so Noblesse
+    /// Fortune's `deathPenalty -100` against raids zeroes that chance.
     ///
     /// `type` selects which trio: `MOB` (the default), `PK` → the PvP stats,
     /// `RAID`.
@@ -829,6 +826,9 @@ pub enum SkillEffect {
         /// The exp-loss multiplier as Java merges it: `amount/100 + 1`, so
         /// `-12` becomes ×0.88.
         exp_mul: f64,
+        /// The Shilen's Breath chance multiplier, merged the same way from
+        /// `deathPenalty` (`REDUCE_DEATH_PENALTY_BY_*`).
+        death_penalty_mul: f64,
         kind: ReduceDropKind,
     },
     /// `handlers/effecthandlers/ResurrectionSpecial.java` — Salvation (1410),
@@ -1447,12 +1447,51 @@ pub enum SkillEffect {
     SendSystemMessageToClan {
         message_id: i16,
     },
-    /// `handlers/effecthandlers/Recovery.java` — **an empty instant**: the
-    /// whole body of Java's `instant()` is commented out, so the effect exists
-    /// and does nothing. Registered rather than dropped so the census stops
-    /// reporting Scroll: Recovery (2286) as a skill that lost something —
-    /// it did not; there was nothing to lose.
+    /// `handlers/skill/effects/Recovery.java` — Scroll: Recovery and its
+    /// kin: a player's Shilen's Breath drops one level
+    /// (`Player.decreaseShilensBreathDebuff`, `death::shilens_breath`).
     Recovery,
+    /// `handlers/skill/effects/AttackBehind.java` — Distortion (30512). Its
+    /// whole body is the `ATTACK_BEHIND` flag, and the only reader in Java is
+    /// a commented-out line in `Formulas`, so the flag does nothing. The
+    /// buff's stat half lands as usual.
+    AttackBehind,
+    /// `handlers/skill/effects/HpCpHealCritical.java` — the
+    /// `HPCPHEAL_CRITICAL` flag.
+    HpCpHealCritical,
+    /// `handlers/skill/effects/ProtectDeathPenalty.java` — the
+    /// `PROTECT_DEATH_PENALTY` flag.
+    ProtectDeathPenalty,
+    /// `handlers/skill/effects/DeleteTopAgro.java` — Mischief (10526): the
+    /// attackable stops hating its most-hated and walks back to idle. Gated by
+    /// `calcProbability(chance)`, as `DeleteHate`.
+    DeleteTopAgro {
+        chance: i32,
+    },
+    /// `handlers/skill/effects/MagicalAbnormalDispelDamage.java` — Mark
+    /// Retriever (11271): strips the target's `abnormal_type` debuff and, only
+    /// if one was there, hits it with a bare `calcMagicDam`. A carrier with
+    /// `amount` throws in Java and is dropped.
+    MagicalAbnormalDispelDamage {
+        power: f64,
+        abnormal_type: String,
+    },
+    /// `handlers/skill/effects/RemoveEquipPenalty.java` — the Expertise
+    /// passive (239). Java's `onStart` sets the expertise grade from `grade`;
+    /// the port reads the same grade off the skill's level
+    /// (`skills::expertise::expertise_level`), so the effect has nothing to do.
+    RemoveEquipPenalty,
+    /// `handlers/skill/effects/DetectHiddenObjects.java` — Nornil's Power
+    /// (2353) reveals a stealth door. No door on this dist is `stealth`, so
+    /// the effect can never find one to reveal.
+    DetectHiddenObjects,
+    /// `handlers/skill/effects/ChangeFishingMastery.java` — the Fisherman's
+    /// Potions. An empty class in Java: the buff and its icon are all there is.
+    ChangeFishingMastery,
+    /// `handlers/skill/effects/AddPcCafePoints.java` — PA Points (2841).
+    AddPcCafePoints {
+        amount: i32,
+    },
     /// `handlers/effecthandlers/GiveSp.java` — a flat SP grant.
     ///
     /// Two Java quirks that read like bugs and are kept verbatim: the SP goes

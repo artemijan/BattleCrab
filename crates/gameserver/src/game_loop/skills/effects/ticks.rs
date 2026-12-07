@@ -787,7 +787,7 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
             b.0.iter()
                 .any(|x| x.skill_id == skill_id && !x.abnormal_visuals.is_empty())
         });
-    fn is_effect(world: &World, object_id: i32, skill_id: i32, effect: u32) -> bool {
+    fn is_effect(world: &World, object_id: i32, skill_id: i32, effect: u64) -> bool {
         world
             .objects
             .get_component::<Buffs>(&object_id)

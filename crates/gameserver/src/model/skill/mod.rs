@@ -605,9 +605,6 @@ impl Skill {
     /// *shed* aggro must not wake the mob it was cast at. The hate *addition*
     /// beside it (`addDamageHate(caster, 0, -effectPoint)`) is **not** gated —
     /// only the AI wake is.
-    ///
-    /// `DeleteTopAgro` has no port variant: its sole carrier is Mischief
-    /// (10526), an off-chronicle skill no class learns.
     pub fn has_hate_effect(&self) -> bool {
         [
             &self.effects,
@@ -621,14 +618,16 @@ impl Skill {
         .any(|e| {
             matches!(
                 e,
-                SkillEffect::DeleteHate { .. } | SkillEffect::DeleteHateOfMe { .. }
+                SkillEffect::DeleteHate { .. }
+                    | SkillEffect::DeleteHateOfMe { .. }
+                    | SkillEffect::DeleteTopAgro { .. }
             )
         })
     }
 
     /// OR of the [`effect_flag`] bits this skill's effects contribute — Java's
     /// `AbstractEffect.getEffectFlags()` summed over the effect list.
-    pub fn effect_flags(&self) -> u32 {
+    pub fn effect_flags(&self) -> u64 {
         self.effects.iter().fold(0, |acc, e| {
             acc | match e {
                 // Java splits these into BLOCK_ACTIONS vs
@@ -654,6 +653,8 @@ impl Skill {
                 SkillEffect::DuelistFury => effect_flag::DUELIST_FURY,
                 SkillEffect::IgnoreDeath => effect_flag::IGNORE_DEATH,
                 SkillEffect::CheapShot => effect_flag::CHEAPSHOT,
+                SkillEffect::HpCpHealCritical => effect_flag::HPCPHEAL_CRITICAL,
+                SkillEffect::ProtectDeathPenalty => effect_flag::PROTECT_DEATH_PENALTY,
                 SkillEffect::ResurrectionSpecial { .. } => effect_flag::RESURRECTION_SPECIAL,
                 SkillEffect::SilentMove => effect_flag::SILENT_MOVE,
                 // `ChameleonRest.getEffectFlags()` returns SILENT_MOVE **and**
@@ -729,16 +730,32 @@ impl Skill {
                 }
                 // `ReduceDropPenalty.pump` merges a **mul**, not a diff — the
                 // parser has already turned `amount` into `amount/100 + 1`.
-                SkillEffect::ReduceDropPenalty { exp_mul, kind } => vec![StatModifierEffect {
-                    stat: match kind {
-                        ReduceDropKind::Mob => Stat::ReduceExpLostByMob,
-                        ReduceDropKind::Pk => Stat::ReduceExpLostByPvp,
-                        ReduceDropKind::Raid => Stat::ReduceExpLostByRaid,
-                    },
-                    mode: StatModifierType::Per,
-                    amount: (exp_mul - 1.0) * 100.0,
-                    ..Default::default()
-                }],
+                SkillEffect::ReduceDropPenalty {
+                    exp_mul,
+                    death_penalty_mul,
+                    kind,
+                } => {
+                    let (exp, death_penalty) = match kind {
+                        ReduceDropKind::Mob => {
+                            (Stat::ReduceExpLostByMob, Stat::ReduceDeathPenaltyByMob)
+                        }
+                        ReduceDropKind::Pk => {
+                            (Stat::ReduceExpLostByPvp, Stat::ReduceDeathPenaltyByPvp)
+                        }
+                        ReduceDropKind::Raid => {
+                            (Stat::ReduceExpLostByRaid, Stat::ReduceDeathPenaltyByRaid)
+                        }
+                    };
+                    [(exp, exp_mul), (death_penalty, death_penalty_mul)]
+                        .into_iter()
+                        .map(|(stat, mul)| StatModifierEffect {
+                            stat,
+                            mode: StatModifierType::Per,
+                            amount: (mul - 1.0) * 100.0,
+                            ..Default::default()
+                        })
+                        .collect()
+                }
                 SkillEffect::VampiricAttack { amount, chance } => vec![
                     one(Stat::AbsorbDamagePercent, amount / 100.0),
                     one(Stat::VampiricSum, amount * chance),

@@ -202,6 +202,9 @@ pub(crate) fn apply_continuous_effects(
             | SkillEffect::TrackLimitedSkill
             // Its lock is lifted by the buff's exit.
             | SkillEffect::DisableSkill { .. }
+            // Empty in Java: the buff and its icon are the whole effect.
+            | SkillEffect::AttackBehind
+            | SkillEffect::ChangeFishingMastery
         )
     });
     // A skill with no `<effect>` but an abnormal type is a bare abnormal

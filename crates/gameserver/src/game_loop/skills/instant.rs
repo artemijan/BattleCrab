@@ -219,6 +219,28 @@ pub(super) fn magical_attack_by_abnormal_slot(
     apply_magic_hit(world, ctx, skill, damage);
 }
 
+/// `MagicalAbnormalDispelDamage.instant`: nothing unless the caster stands
+/// and the target loses an `abnormal_type` effect to it; then the bare
+/// `calcMagicDam`.
+pub(super) fn magical_abnormal_dispel_attack(
+    world: &mut World,
+    ctx: &CastCtx,
+    skill: &Skill,
+    power: f64,
+    abnormal_type: &str,
+) {
+    if crate::game_loop::helpers::is_alike_dead(world, ctx.caster_oid) || abnormal_type == "NONE" {
+        return;
+    }
+    let stripped = effects::expire_buffs_where(world, ctx.target_oid, |_, b| {
+        !b.passive && b.abnormal_type == abnormal_type
+    });
+    if stripped == 0 {
+        return;
+    }
+    magical_attack_by_abnormal_slot(world, ctx, skill, power);
+}
+
 /// `MagicalDamageByAbnormal.instant`: the bare `calcMagicDam`, then
 /// `× (buffCount · 0.3 + 1.3) / 4` over the target's good buffs — Java's
 /// `getBuffCount()` counts the `BUFF` buff type only (no trigger, dance,
@@ -1243,7 +1265,13 @@ fn notify_heal(world: &mut World, caster_oid: i32, target_oid: i32, healed: f64)
 /// (before the crit, so a crit triples the flat add too), the class-balance
 /// `PlayerHealingSkillMultipliers` term (1 on this dist), then the magic
 /// crit's ×3 with its `M_CRITICAL` line and `ExMagicAttackInfo` popups.
-fn scaled_heal(world: &mut World, ctx: &CastCtx, skill: &Skill, mut amount: f64) -> f64 {
+fn scaled_heal(
+    world: &mut World,
+    ctx: &CastCtx,
+    skill: &Skill,
+    mut amount: f64,
+    forced_crit: bool,
+) -> f64 {
     use crate::model::stats::Stat;
     let CastCtx {
         caster_oid,
@@ -1277,9 +1305,8 @@ fn scaled_heal(world: &mut World, ctx: &CastCtx, skill: &Skill, mut amount: f64)
     amount *= helpers::stat_value(world, target_oid, Stat::HealEffect, 1.0);
     amount += helpers::stat_value(world, target_oid, Stat::HealEffectAdd, 0.0);
     // "Heal critic, since CT2.3 Gracia Final." `mcrit` is already gated on
-    // `skill.isMagic()`; `HPCPHEAL_CRITICAL`, `HpCpHeal`'s second way in, is
-    // set by no effect on this dist.
-    if mcrit {
+    // `skill.isMagic()`; `forced_crit` is `HpCpHeal`'s second way in.
+    if mcrit || forced_crit {
         amount *= 3.0;
         helpers::send_sm_bare_to_player(world, caster_oid, sm_ids::M_CRITICAL);
         let popup = server_packets::ex_magic_attack_info(
@@ -1324,7 +1351,13 @@ pub(super) fn hp_cp_heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power:
     }
     let mut amount = power;
     if !skill.is_static() {
-        amount = scaled_heal(world, ctx, skill, amount);
+        // `|| effector.isAffected(EffectFlag.HPCPHEAL_CRITICAL)`, still under
+        // `skill.isMagic()`.
+        let forced_crit = skill.magic_type == 1
+            && crate::game_loop::abnormal::flags_of(world, caster_oid)
+                & crate::model::skill::effect_flag::HPCPHEAL_CRITICAL
+                != 0;
+        amount = scaled_heal(world, ctx, skill, amount, forced_crit);
     }
     let Some(vitals) = world.objects.get_component::<Vitals>(&target_oid).copied() else {
         return;
@@ -1441,7 +1474,7 @@ pub(super) fn heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) 
             world.skill_item_potion,
         );
     if !skill.is_static() {
-        amount = scaled_heal(world, ctx, skill, amount);
+        amount = scaled_heal(world, ctx, skill, amount, false);
     }
     if crate::game_loop::combat::is_npc_oid(target_oid) {
         heal_npc(world, target_oid, amount);

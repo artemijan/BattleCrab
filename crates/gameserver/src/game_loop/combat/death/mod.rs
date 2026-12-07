@@ -26,6 +26,7 @@ mod progression;
 mod restart;
 mod resurrect;
 mod rewards;
+pub(crate) mod shilens_breath;
 
 #[cfg(test)]
 pub(crate) use player_death::apply_death_exp_penalty_ex;
