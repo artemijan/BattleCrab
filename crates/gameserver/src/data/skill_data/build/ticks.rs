@@ -58,6 +58,36 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 _ => Vec::new(),
             }
         }
+        // `partyBuffSkillId` and `ticks` are mandatory.
+        "Synergy" => {
+            let slots = |key: &str| -> Vec<String> {
+                value_at(params, key, level)
+                    .map(|v| {
+                        v.split(';')
+                            .map(str::trim)
+                            .filter(|t| !t.is_empty())
+                            .map(str::to_owned)
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            };
+            match (
+                value_at(params, "partyBuffSkillId", level).and_then(|v| v.parse::<i32>().ok()),
+                value_at(params, "ticks", level).and_then(|v| v.parse::<i32>().ok()),
+            ) {
+                (Some(party_buff_skill_id), Some(ticks)) => {
+                    vec![skill::effects::SkillEffect::Synergy {
+                        required_slots: slots("requiredSlots"),
+                        optional_slots: slots("optionalSlots"),
+                        party_buff_skill_id,
+                        skill_level_scale_to: cx.int_param("skillLevelScaleTo", 1),
+                        min_slot: cx.int_param("minSlot", 2),
+                        ticks,
+                    }]
+                }
+                _ => Vec::new(),
+            }
+        }
         // `CallSkillOnActionTime.java`: `skillLevel` defaults to 1, `ticks`
         // is mandatory.
         "CallSkillOnActionTime" => {

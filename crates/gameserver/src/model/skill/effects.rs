@@ -1214,6 +1214,20 @@ pub enum SkillEffect {
         range: i32,
         fly_type: crate::enums::FlyType,
     },
+    /// `handlers/skill/effects/Synergy.java` — a ticking dance/song effect:
+    /// with every `required_slots` abnormal on the caster and at least
+    /// `min_slot` of `optional_slots`, `party_buff_skill_id` at
+    /// `min(count − 1, skill_level_scale_to)` is trigger-cast — unless the
+    /// caster already holds that buff's abnormal at another level, which is
+    /// then only removed. Fewer than `min_slot` removes it.
+    Synergy {
+        required_slots: Vec<String>,
+        optional_slots: Vec<String>,
+        party_buff_skill_id: i32,
+        skill_level_scale_to: i32,
+        min_slot: i32,
+        ticks: i32,
+    },
     /// `handlers/effecthandlers/CallSkillOnActionTime.java` — the pulse of an
     /// aura toggle (`operateType AU`). Every `ticks` it trigger-casts
     /// `skill_id` at each creature within that skill's `affectRange` of the

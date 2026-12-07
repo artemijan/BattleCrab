@@ -226,6 +226,7 @@ mod stealth_tests;
 mod subclass_tests;
 mod sweeper_condition_tests;
 mod symbol_tests;
+mod synergy_tests;
 mod target_reconsider_tests;
 mod teleport_cmds_tests;
 mod third_class_transfer_tests;

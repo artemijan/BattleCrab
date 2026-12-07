@@ -1233,3 +1233,71 @@ pub(crate) fn trigger_skill(
         crate::game_loop::skills::cast::trigger_cast(world, effector, effected, cast);
     }
 }
+
+/// `Synergy.onActionTime` — the song/dance combo aura. Returns Java's
+/// `onActionTime` result: `false` (which retires a toggle) only for a dead
+/// effector; every other path returns `skill.isToggle()`.
+///
+/// Every `required_slots` abnormal must be on the effector, else nothing
+/// happens this tick. Then the `optional_slots` it carries are counted: below
+/// `min_slot` the party buff is stopped on the effector; otherwise the party
+/// buff at level `min(count − 1, skill_level_scale_to)` is resolved against
+/// its own target type, and if the effector already holds a buff of that
+/// abnormal type at a **different** abnormal level than `count − 1`, the
+/// party buff is stopped instead of recast — the next tick casts the new
+/// level. (Java compares against `count − 1`, not the capped level, kept.)
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn synergy_tick(
+    world: &mut World,
+    effector: i32,
+    effected: i32,
+    required_slots: &[String],
+    optional_slots: &[String],
+    party_buff_skill_id: i32,
+    skill_level_scale_to: i32,
+    min_slot: i32,
+) -> bool {
+    if crate::game_loop::helpers::is_dead(world, effector) {
+        return false;
+    }
+    let has = |world: &World, slot: &String| {
+        super::damage::has_any_abnormal(world, effector, std::slice::from_ref(slot))
+    };
+    if !required_slots.iter().all(|s| has(world, s)) {
+        return true;
+    }
+    let count = optional_slots.iter().filter(|s| has(world, s)).count() as i32;
+    if count < min_slot {
+        super::handle_buff_expire(world, effector, party_buff_skill_id);
+        return true;
+    }
+    let level = (count - 1).min(skill_level_scale_to);
+    let Some(party_buff) = skill_by_id(world, party_buff_skill_id, level) else {
+        return true;
+    };
+    let Some(target) = crate::game_loop::skills::cast::resolve_handler_target(
+        world,
+        effector,
+        effected,
+        party_buff.target_type,
+        &party_buff,
+        false,
+    )
+    .filter(|&t| crate::game_loop::npc::is_creature(world, t)) else {
+        return true;
+    };
+    let current_level = world
+        .objects
+        .get_component::<Buffs>(&effector)
+        .and_then(|b| {
+            b.0.iter()
+                .find(|x| x.abnormal_type == party_buff.abnormal_type)
+                .map(|x| x.abnormal_level)
+        });
+    if current_level.is_some_and(|l| l != count - 1) {
+        super::handle_buff_expire(world, effector, party_buff_skill_id);
+    } else {
+        crate::game_loop::skills::cast::trigger_cast(world, effector, target, party_buff);
+    }
+    true
+}

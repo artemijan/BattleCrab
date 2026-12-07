@@ -182,6 +182,29 @@ pub(crate) fn handle_dam_over_time_tick(
                 }
                 super::triggers::call_skill_on_action_time(world, caster_oid, *skill_id, *skill_level);
             }
+            // `Synergy.onActionTime`: `false` only for a dead effector, else
+            // `skill.isToggle()`.
+            SkillEffect::Synergy {
+                required_slots,
+                optional_slots,
+                party_buff_skill_id,
+                skill_level_scale_to,
+                min_slot,
+                ticks,
+            } if *ticks > 0 => {
+                interval = dot_interval_ticks(*ticks, ratio_ms);
+                let keep = super::triggers::synergy_tick(
+                    world,
+                    caster_oid,
+                    target_oid,
+                    required_slots,
+                    optional_slots,
+                    *party_buff_skill_id,
+                    *skill_level_scale_to,
+                    *min_slot,
+                );
+                deactivate_toggle |= is_toggle && !keep;
+            }
             // `SkillTurningOverTime.onActionTime` returns `false` every tick,
             // which retires a toggle carrier after its first pulse — Java's
             // shape, kept (no toggle carries it on this dist).

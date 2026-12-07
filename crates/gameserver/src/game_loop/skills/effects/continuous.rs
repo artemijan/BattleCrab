@@ -103,6 +103,7 @@ pub(crate) fn apply_continuous_effects(
                 | SkillEffect::Fear { .. }
                 | SkillEffect::FakeDeath { .. }
                 | SkillEffect::CallSkillOnActionTime { .. }
+                | SkillEffect::Synergy { .. }
                 | SkillEffect::SkillTurningOverTime { .. }
         )
     });

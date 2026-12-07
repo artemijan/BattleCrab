@@ -616,6 +616,12 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - `ModifyVital` (Absorb Wind 16389): `SET`/`DIFF`/`PER` on CP, HP and MP, with no heal pipeline and no kill. Raids and raid minions are immune. `PER` keeps Java's `int / 100` truncation, and a missing `type` drops the effect.
 - `MagicalDamageByAbnormalSlot` (Sword Wave, Soul Wave, Dark Spheres and others, 6 skills): the bare `calcMagicDam` nuke, only on a target carrying one of the listed abnormal types. It dodges like the other damage effects.
 
+**`Synergy` — done 2026-12-07, from Essence.** Sigel Force (1928) pulses every 5 s while its buff is up.
+- With both required slots on the caster (`SYNERGY_SIGEL`, `SYNERGY_EOLH`) and at least `minSlot` of the optional ones, it trigger-casts Party Solidarity (1955) at `min(count − 1, skillLevelScaleTo)`.
+- A held Solidarity at another abnormal level is stopped first, and the next pulse casts the new level. Below `minSlot` it is stopped.
+- `false` (a dead effector) retires only a toggle, as Java's `BuffInfo` does.
+- Reuse note: the port keys reuse per skill, not per level as Java's `_reuseHashCode` does. Solidarity's 5 s reuse equals the pulse period, so the level swap still lands on the next pulse, as in Java.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.
