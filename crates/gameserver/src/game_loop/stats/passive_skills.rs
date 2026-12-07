@@ -71,6 +71,9 @@ pub(crate) fn refresh_on_hp_change(world: &mut World, object_id: i32) {
 /// `UserInfo` on a delevel — doesn't send a redundant second one). Callers that
 /// aren't already refreshing the client use [`refresh_conditioned_passives`].
 pub(crate) fn recompute_conditioned_passives(world: &mut World, object_id: i32) -> bool {
+    // `AddSkillBySkill.pump`, which Java runs on every recalc: it edits the
+    // book the passive diff below reads.
+    let book_changed = crate::game_loop::skills::added::refresh(world, object_id);
     // Rate-carrying passives (`MagicMpCost`/`Reuse`) live in their own tables,
     // not in `StatModifiers`, so they are rebuilt here rather than riding the
     // buff diff below — which returns early when the *stat* set is unchanged
@@ -119,7 +122,8 @@ pub(crate) fn recompute_conditioned_passives(world: &mut World, object_id: i32) 
             .then(|| (buff.skill_id, buff.effects.clone()))
         });
     if same_buff_set(&current, &desired_pairs) {
-        return false;
+        // A raised skill still wants Java's `broadcastUserInfo`.
+        return book_changed;
     }
 
     // The universe to remove before re-adding: everything currently applied plus

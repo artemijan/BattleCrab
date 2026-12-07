@@ -99,6 +99,7 @@ pub(crate) fn apply_continuous_effects(
                 | SkillEffect::HealOverTime { .. }
                 | SkillEffect::ManaDamOverTime { .. }
                 | SkillEffect::ManaHealOverTime { .. }
+                | SkillEffect::RecoverVitalityInPeaceZone { .. }
                 | SkillEffect::MpConsumePerLevel { .. }
                 | SkillEffect::Relax { .. }
                 | SkillEffect::ChameleonRest { .. }

@@ -160,10 +160,15 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
                 // A `ReplaceSkillBySkill` replacement is session-only: Java
                 // adds it with `store = false` and never deletes the
                 // original's row, so the row stays the original's.
-                .map(|(id, lvl)| {
+                //
+                // An `AddSkillBySkill` raise is the same: the row keeps the
+                // level from before it, and a skill it brought in has none.
+                .filter_map(|(id, lvl)| {
+                    let lvl =
+                        crate::game_loop::skills::added::saved_level(world, object_id, *id, *lvl)?;
                     let id =
                         crate::game_loop::skills::replace::original_skill(world, object_id, *id);
-                    (id, *lvl, skill_enchants.get(&id).copied().unwrap_or(0))
+                    Some((id, lvl, skill_enchants.get(&id).copied().unwrap_or(0)))
                 })
                 .collect()
         })

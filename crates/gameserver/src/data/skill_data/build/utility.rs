@@ -61,6 +61,21 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "TeleportToTarget" => vec![skill::effects::SkillEffect::TeleportToTarget],
         "EnableCloak" => vec![skill::effects::SkillEffect::EnableCloak],
         "IgnoreDeath" => vec![skill::effects::SkillEffect::IgnoreDeath],
+        "AddSkillBySkill" => vec![skill::effects::SkillEffect::AddSkillBySkill {
+            existing_id: cx.int_param("existingSkillId", 0),
+            existing_level: cx.int_param("existingSkillLevel", 0),
+            added_id: cx.int_param("addedSkillId", 0),
+            added_level: cx.int_param("addedSkillLevel", 0),
+        }],
+        "GiveFame" => vec![skill::effects::SkillEffect::GiveFame {
+            fame: cx.int_param("fame", 0),
+        }],
+        "RecoverVitalityInPeaceZone" => {
+            vec![skill::effects::SkillEffect::RecoverVitalityInPeaceZone {
+                amount: cx.param("amount").unwrap_or(0.0),
+                ticks: cx.int_param("ticks", 10),
+            }]
+        }
         "CrystalGradeModify" => vec![skill::effects::SkillEffect::CrystalGradeModify {
             amount: cx.int_param("amount", 0),
         }],

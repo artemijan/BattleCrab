@@ -44,22 +44,13 @@ pub(crate) fn player_or_npc_level(world: &World, oid: i32) -> i32 {
 /// `getSTR()` & co. return for one (an NPC has no CHA or LUC, so 0).
 pub(crate) fn skill_crit_stat_bonus(world: &World, oid: i32) -> f64 {
     use crate::model::stats::BaseStat;
-    let stat = match crate::game_loop::helpers::stat_value(
+    let stat = BaseStat::from_java_ordinal(crate::game_loop::helpers::stat_value(
         world,
         oid,
         crate::model::stats::Stat::StatBonusSkillCritical,
         0.0,
-    ) as i8
-    {
-        1 => BaseStat::Int,
-        2 => BaseStat::Dex,
-        3 => BaseStat::Wit,
-        4 => BaseStat::Con,
-        5 => BaseStat::Men,
-        6 => BaseStat::Cha,
-        7 => BaseStat::Luc,
-        _ => BaseStat::Str,
-    };
+    ) as i8 as i32)
+    .unwrap_or(BaseStat::Str);
     let value = match world.objects.get_component::<BaseStats>(&oid) {
         Some(b) => Some(b.get(stat)),
         None => npc_template(world, oid).map(|t| match stat {

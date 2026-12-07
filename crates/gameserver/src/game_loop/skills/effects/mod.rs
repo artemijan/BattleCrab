@@ -182,6 +182,7 @@ fn is_damage_effect(effect: &SkillEffect) -> bool {
             | SkillEffect::PhysicalDamageHpLink { .. }
             | SkillEffect::PhysicalSoulDamage { .. }
             | SkillEffect::PhysicalDamageWeaponBonus { .. }
+            | SkillEffect::PhysicalDamageSaveHp { .. }
             | SkillEffect::Blow { .. }
             | SkillEffect::EnergyDamage { .. }
             | SkillEffect::HpDrain { .. }
@@ -808,6 +809,36 @@ pub(crate) fn apply_skill_effects(
                     PhysicalSkill::WeaponBonus { bonus },
                 );
             }
+            SkillEffect::PhysicalDamageSaveHp {
+                power,
+                critical_chance,
+                ignore_shield_defence,
+                save_hp,
+            } => physical_attack(
+                world,
+                caster_oid,
+                target_oid,
+                skill,
+                ss,
+                *power,
+                1.0,
+                1.0,
+                *critical_chance,
+                *ignore_shield_defence,
+                PhysicalSkill::SaveHp { save_hp: *save_hp },
+            ),
+            // `GiveFame.instant`: both sides players, the effected not alike
+            // dead, and the fame goes to the **effector**. `setFame` clamps
+            // to `0..=MaxPersonalFamePoints` and sends nothing.
+            SkillEffect::GiveFame { fame } => {
+                let is_player = |oid: i32| world.objects.has_component::<crate::model::Player>(&oid);
+                if is_player(caster_oid)
+                    && is_player(target_oid)
+                    && !crate::game_loop::helpers::is_alike_dead(world, target_oid)
+                {
+                    crate::game_loop::siege::set_fame_clamped(world, caster_oid, |f| f + *fame);
+                }
+            }
             SkillEffect::PhysicalSoulDamage { power, critical_chance, ignore_shield_defence } => {
                 if let Some(souls) = instant::spend_soul_charges(world, caster_oid, skill) {
                     physical_attack(
@@ -845,7 +876,9 @@ pub(crate) fn apply_skill_effects(
             | SkillEffect::SkillTurningOverTime { .. }
             | SkillEffect::Disarmor { .. }
             | SkillEffect::Compelling
-            | SkillEffect::ReplaceSkillBySkill { .. } => {}
+            | SkillEffect::ReplaceSkillBySkill { .. }
+            // `AddSkillBySkill` is a passive pump (`skills::added`).
+            | SkillEffect::AddSkillBySkill { .. } => {}
             SkillEffect::ConvertItem => crate::game_loop::items::convert_weapon(world, target_oid),
             SkillEffect::BlinkSwap => summoning::blink_swap(world, caster_oid, target_oid),
             SkillEffect::Faceoff | SkillEffect::CheapShot | SkillEffect::DuelistFury => {}
@@ -1306,7 +1339,7 @@ pub(crate) fn apply_skill_effects(
             // `SoulEating`'s listener is read off the skill book by
             // `souls::on_exp_gained`; its `maxSouls` pump is a sibling stat.
             SkillEffect::SoulEating { .. } => {}
-            SkillEffect::HealOverTime { .. } | SkillEffect::ManaDamOverTime { .. } | SkillEffect::ManaHealOverTime { .. } | SkillEffect::MpConsumePerLevel { .. } | SkillEffect::CallSkillOnActionTime { .. } | SkillEffect::Synergy { .. } => {}
+            SkillEffect::HealOverTime { .. } | SkillEffect::ManaDamOverTime { .. } | SkillEffect::ManaHealOverTime { .. } | SkillEffect::RecoverVitalityInPeaceZone { .. } | SkillEffect::MpConsumePerLevel { .. } | SkillEffect::CallSkillOnActionTime { .. } | SkillEffect::Synergy { .. } => {}
             // `Relax.onStart` — the toggle seats its holder. Java calls
             // `sitDown(false)`: the un-toggleable form, so the player cannot
             // stand straight back up while the effect is running.

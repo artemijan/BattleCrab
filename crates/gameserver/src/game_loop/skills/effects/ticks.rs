@@ -225,6 +225,31 @@ pub(crate) fn handle_dam_over_time_tick(
                 );
                 deactivate_toggle |= is_toggle;
             }
+            // `RecoverVitalityInPeaceZone.onActionTime`: a living player in a
+            // peace zone gains `amount`, capped at the maximum and set quietly
+            // (`setVitalityPoints(v, true)`). Its `false` returns only stop a
+            // toggle, and every carrier is a timed buff, so a tick outside town
+            // just does nothing. Its `onExit` bonus (`amount × 100`) never
+            // fires: `EffectList.removeActive` drops the buff before `onExit`
+            // looks it up with `getBuffInfoBySkillId`.
+            SkillEffect::RecoverVitalityInPeaceZone { amount, ticks } if *ticks > 0 => {
+                interval = dot_interval_ticks(*ticks, ratio_ms);
+                if world.objects.has_component::<crate::model::Player>(&target_oid)
+                    && !helpers::is_dead(world, target_oid)
+                    && crate::game_loop::mail::in_peace_zone(world, target_oid)
+                {
+                    let points = (f64::from(
+                        crate::game_loop::character::vitality::vitality_points(world, target_oid),
+                    ) + amount)
+                        .min(f64::from(crate::model::MAX_VITALITY_POINTS));
+                    crate::game_loop::character::vitality::set_vitality_points(
+                        world,
+                        target_oid,
+                        points as i32,
+                        true,
+                    );
+                }
+            }
             // `ManaHealOverTime.onActionTime` — the mirror of the drain arm
             // below. Java's two early-outs are asymmetric: a **positive** power
             // stops once MP is already full, a negative one stops when the tick

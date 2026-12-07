@@ -744,6 +744,17 @@ pub enum SkillEffect {
         ignore_shield_defence: bool,
         weapon_bonus: Vec<(crate::data::item_data::kinds::WeaponType, f64)>,
     },
+    /// `handlers/skill/effects/PhysicalDamageSaveHp.java` — Time Bomb and
+    /// Bullseye (fired from their debuffs' `<endEffects>`): the
+    /// [`SkillEffect::PhysicalDamage`] core with no pAtk/pDef mods, abnormal,
+    /// race or crit-add terms, a raw `generalTraitMod` and no `max(1, …)`,
+    /// then cut so the target keeps `save_hp` percent of its max HP.
+    PhysicalDamageSaveHp {
+        power: f64,
+        critical_chance: f64,
+        ignore_shield_defence: bool,
+        save_hp: f64,
+    },
     /// `handlers/skill/effects/PhysicalSoulDamage.java` — the
     /// [`SkillEffect::PhysicalDamage`] core without its pAtk/pDef mods,
     /// abnormal, race and crit-add terms, times `1 + souls·0.048`, where
@@ -1504,6 +1515,29 @@ pub enum SkillEffect {
     /// `handlers/skill/effects/IgnoreDeath.java` — raises
     /// [`IGNORE_DEATH`](super::effect_flag::IGNORE_DEATH) while it lasts.
     IgnoreDeath,
+    /// `handlers/skill/effects/AddSkillBySkill.java` — while a player knows
+    /// `existing_id` at exactly `existing_level`, the carrier passive gives
+    /// it `added_id` at `added_level`, unsaved (see
+    /// [`crate::game_loop::skills::added`]).
+    AddSkillBySkill {
+        existing_id: i32,
+        existing_level: i32,
+        added_id: i32,
+        added_level: i32,
+    },
+    /// `handlers/skill/effects/GiveFame.java` — the fame scrolls: the
+    /// **effector** gains `fame`, when both sides are players and the
+    /// effected is not alike dead.
+    GiveFame {
+        fame: i32,
+    },
+    /// `handlers/skill/effects/RecoverVitalityInPeaceZone.java` — the
+    /// vitality treats: every `ticks` tick a living player inside a peace zone
+    /// gains `amount` vitality points, quietly.
+    RecoverVitalityInPeaceZone {
+        amount: f64,
+        ticks: i32,
+    },
     /// `handlers/skill/effects/CrystalGradeModify.java` — the Expertise Rune
     /// passives: `amount` grades added to the player's expertise for the
     /// grade penalty (`Player.setExpertisePenaltyBonus`), 0 again on exit.

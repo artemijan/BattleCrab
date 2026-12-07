@@ -179,7 +179,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // `mergeAdd(STAT_BONUS_SKILL_CRITICAL, stat.ordinal())`, Java's
         // ordinal (`STR, INT, DEX, WIT, CON, MEN, CHA, LUC`), default DEX;
         // the `armorType` condition rides the usual armor mask.
-        "StatBonusSkillCritical" => {
+        // `StatBonusSpeed` is the same shape: a Java `BaseStat` ordinal,
+        // DEX by default, merged as a flat add under the armor condition.
+        "StatBonusSkillCritical" | "StatBonusSpeed" => {
             let ordinal = match value_at(params, "stat", level).unwrap_or("DEX") {
                 "STR" => 0.0,
                 "INT" => 1.0,
@@ -191,12 +193,12 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 "LUC" => 7.0,
                 _ => return Some(Vec::new()),
             };
-            vec![cx.fixed_stat_mod(
-                Stat::StatBonusSkillCritical,
-                StatModifierType::Diff,
-                ordinal,
-                None,
-            )]
+            let stat = if xml_name == "StatBonusSpeed" {
+                Stat::StatBonusSpeed
+            } else {
+                Stat::StatBonusSkillCritical
+            };
+            vec![cx.fixed_stat_mod(stat, StatModifierType::Diff, ordinal, None)]
         }
         "SkillMastery" => vec![skill::effects::SkillEffect::StatModifier(
             skill::effects::StatModifierEffect {

@@ -46,6 +46,21 @@ pub struct ReplacedSkills {
     pub original: HashMap<i32, i32>,
 }
 
+/// The book raises `AddSkillBySkill` made, one per (carrier skill, added
+/// skill): the level the added skill had before (`None` when it was not
+/// known), what the save writes and what the carrier's exit restores.
+/// Session-only. Player-only.
+#[derive(Component, Debug, Clone, Default)]
+pub struct SkillsAddedBySkill(pub Vec<AddedSkill>);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AddedSkill {
+    pub carrier: i32,
+    pub skill_id: i32,
+    pub level: i32,
+    pub previous: Option<i32>,
+}
+
 /// Skills granted by currently-equipped items with `addSkill(skill, false)`
 /// (skill_id → level): the active skills of their **augment options**
 /// (`Options.apply`) and the passives of their **soul crystal options**

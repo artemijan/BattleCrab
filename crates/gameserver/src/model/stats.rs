@@ -29,6 +29,22 @@ pub enum BaseStat {
 }
 
 impl BaseStat {
+    /// Java's `BaseStat.values()[ordinal]`, in Java's order (`STR, INT, DEX,
+    /// WIT, CON, MEN, CHA, LUC`); `None` outside it.
+    pub fn from_java_ordinal(ordinal: i32) -> Option<BaseStat> {
+        Some(match ordinal {
+            0 => BaseStat::Str,
+            1 => BaseStat::Int,
+            2 => BaseStat::Dex,
+            3 => BaseStat::Wit,
+            4 => BaseStat::Con,
+            5 => BaseStat::Men,
+            6 => BaseStat::Cha,
+            7 => BaseStat::Luc,
+            _ => return None,
+        })
+    }
+
     /// Parse the `<stat>` name a `SkillMastery` effect declares.
     ///
     /// **Deliberately by name, never by ordinal.** Java's `BaseStat` is
@@ -560,6 +576,10 @@ pub enum Stat {
     /// (`STR, INT, DEX, WIT, CON, MEN, CHA, LUC`) whose bonus replaces STR's
     /// in the physical skill-crit roll. `StatBonusSkillCritical` adds it.
     StatBonusSkillCritical,
+    /// Java `STAT_BONUS_SPEED`: the `BaseStat` ordinal (Java order) whose
+    /// value over 55 `SpeedFinalizer` adds to the base speeds.
+    /// `StatBonusSpeed` adds it.
+    StatBonusSpeed,
     /// Java `WORLD_CHAT_POINTS` (`WorldChatPoints`), around the daily quota
     /// in `Player.getWorldChatPoints`.
     WorldChatPoints,

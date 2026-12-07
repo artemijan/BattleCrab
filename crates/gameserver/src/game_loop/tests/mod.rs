@@ -115,6 +115,7 @@ mod equip_effect_tests;
 mod ertheia_tests;
 mod exp_bonus_tests;
 mod falling_tests;
+mod fame_vitality_speed_save_hp_tests;
 mod fear_tests;
 mod feature_gate_tests;
 mod first_class_transfer_tests;

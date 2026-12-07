@@ -593,9 +593,20 @@ impl Player {
             .filter(|tf| !tf.kind.is_stance())
             .map(|tf| tf.template(self.is_female));
         let swamp = speeds.swamp_multiplier;
+        // `SpeedFinalizer`'s `STAT_BONUS_SPEED` term (Superior Light Armor
+        // Mastery): `getAdd(STAT_BONUS_SPEED, -1)` names a `BaseStat`, and its
+        // value over 55 adds to every base speed after the boots bonus.
+        let stat_bonus_speed = mods
+            .add
+            .get(&Stat::StatBonusSpeed)
+            .and_then(|&ordinal| {
+                crate::model::stats::BaseStat::from_java_ordinal(ordinal as i8 as i32)
+            })
+            .map_or(0.0, |stat| f64::from((base.get(stat) - 55).max(0)));
         let base_speed = |ride_spd: Option<f64>, class_base: f64| {
             (ride_spd.map_or(class_base, |s| s * level_gap_penalty) + caps.run_spd_boost) * swamp
                 + eq.body_speed
+                + stat_bonus_speed
         };
         speeds.run_spd = finalize(
             mods,

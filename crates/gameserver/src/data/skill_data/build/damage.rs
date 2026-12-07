@@ -194,6 +194,16 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             races: races(),
             race_modifier: param("raceModifier").unwrap_or(1.0),
         }],
+        // An `amount` throws.
+        "PhysicalDamageSaveHp" if value_at(params, "amount", level).is_none() => {
+            vec![skill::effects::SkillEffect::PhysicalDamageSaveHp {
+                power: param("power").unwrap_or(0.0),
+                critical_chance: param("criticalChance").unwrap_or(0.0),
+                ignore_shield_defence: value_at(params, "ignoreShieldDefence", level)
+                    == Some("true"),
+                save_hp: param("saveHp").unwrap_or(0.0),
+            }]
+        }
         // Java walks `WeaponType.values()` and keeps each name whose param
         // differs from 1.
         "PhysicalDamageWeaponBonus" => {

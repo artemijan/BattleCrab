@@ -2,6 +2,7 @@
 //! (`effects`), and skill acquisition (inline here).
 
 pub(crate) mod abnormal;
+pub(crate) mod added;
 pub(crate) mod affect;
 pub(crate) mod alter;
 pub(crate) mod cast;

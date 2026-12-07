@@ -706,6 +706,7 @@ pub(crate) fn schedule_dam_over_time(
             | SkillEffect::Relax { ticks, .. }
             | SkillEffect::ChameleonRest { ticks, .. }
             | SkillEffect::ManaHealOverTime { ticks, .. }
+            | SkillEffect::RecoverVitalityInPeaceZone { ticks, .. }
             | SkillEffect::Fear { ticks }
             | SkillEffect::FakeDeath { ticks, .. }
             | SkillEffect::CallSkillOnActionTime { ticks, .. }
@@ -779,6 +780,9 @@ pub(crate) enum PhysicalSkill<'a> {
     /// `PhysicalDamageWeaponBonus`: the guarded `generalTraitMod` and the
     /// bonus for the caster's attack type, already looked up.
     WeaponBonus { bonus: f64 },
+    /// `PhysicalDamageSaveHp`: a raw `generalTraitMod`, then the cut that
+    /// leaves the target `save_hp` percent of its max HP.
+    SaveHp { save_hp: f64 },
 }
 
 /// `PhysicalDamage.instant()` and its two siblings (see [`PhysicalSkill`]).
@@ -853,7 +857,9 @@ pub(crate) fn physical_attack(
                 PhysicalSkill::Damage { .. } | PhysicalSkill::WeaponBonus { .. } => {
                     skill_trait_mod(world, caster_oid, target_oid, skill, true)
                 }
-                PhysicalSkill::HpLink | PhysicalSkill::Soul { .. } => {
+                PhysicalSkill::HpLink
+                | PhysicalSkill::Soul { .. }
+                | PhysicalSkill::SaveHp { .. } => {
                     skill_trait_mod_raw(world, caster_oid, target_oid, skill)
                 }
             };
@@ -913,12 +919,35 @@ pub(crate) fn physical_attack(
                 }
                 PhysicalSkill::Soul { souls } => damage * (1.0 + souls as f64 * 0.048),
                 PhysicalSkill::WeaponBonus { bonus } => damage * bonus,
+                PhysicalSkill::SaveHp { .. } => damage,
             }
         }
     };
     // `PhysicalDamage` alone hands `doAttack` a `Math.max(1, damage)`.
+    // `PhysicalDamageSaveHp` cuts its damage — a perfect block's 1 included —
+    // so `curHp - damage` stays at or above `maxHp · saveHp / 100`.
+    //
+    // F33: a target already under that line makes Java's cut negative, and
+    // `PlayerStatus.reduceHp` takes `curHp - damage`, so the "damage" heals a
+    // player (an NPC's `reduceHp` skips a value ≤ 0). The port floors it at 0.
     let damage = match kind {
         PhysicalSkill::Damage { .. } => damage.max(1.0),
+        PhysicalSkill::SaveHp { save_hp } => {
+            match world
+                .objects
+                .get_component::<components::stats::Vitals>(&target_oid)
+            {
+                Some(v) => {
+                    let min_hp = f64::from(v.max_hp) * save_hp / 100.0;
+                    if v.cur_hp - damage < min_hp {
+                        (v.cur_hp - min_hp).max(0.0)
+                    } else {
+                        damage
+                    }
+                }
+                None => damage,
+            }
+        }
         _ => damage,
     };
     apply_skill_damage(
