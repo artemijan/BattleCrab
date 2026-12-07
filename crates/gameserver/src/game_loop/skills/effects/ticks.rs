@@ -563,6 +563,9 @@ pub(crate) fn handle_buff_expire(world: &mut World, player_object_id: i32, skill
         .unwrap_or_default();
 
     handle_buff_expire_inner(world, player_object_id, skill_id);
+    if was_active {
+        crate::game_loop::skills::limits::on_removed(world, player_object_id, skill_id);
+    }
 
     // Anchor (1170) is the learnable carrier: its first stage holds the body
     // rigid and this fires skill 6091 for the paralysis its own description

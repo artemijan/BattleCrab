@@ -1515,6 +1515,12 @@ pub enum SkillEffect {
     /// `handlers/skill/effects/IgnoreDeath.java` — raises
     /// [`IGNORE_DEATH`](super::effect_flag::IGNORE_DEATH) while it lasts.
     IgnoreDeath,
+    /// `handlers/skill/effects/TrackLimitedSkill.java` — on the invincibility
+    /// buffs: see [`crate::game_loop::skills::limits`].
+    TrackLimitedSkill,
+    /// `handlers/skill/effects/LimitSkill.java` — on the Limit debuffs: see
+    /// [`crate::game_loop::skills::limits`].
+    LimitSkill,
     /// `handlers/skill/effects/AddSkillBySkill.java` — while a player knows
     /// `existing_id` at exactly `existing_level`, the carrier passive gives
     /// it `added_id` at `added_level`, unsaved (see

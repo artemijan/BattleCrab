@@ -259,7 +259,13 @@ pub(crate) fn build_skill(
         let pve_effects = build_scope(EffectScope::Pve);
         let pvp_effects = build_scope(EffectScope::Pvp);
         let channeling_effects = build_scope(EffectScope::Channeling);
-        let end_effects = build_scope(EffectScope::End);
+        // `applyEffectScope(END, info, true, false)`: instant effects only — a
+        // continuous one is never started. Protection of Faith's END
+        // `TrackLimitedSkill` is the one on this dist, so it does nothing.
+        let end_effects: Vec<_> = build_scope(EffectScope::End)
+            .into_iter()
+            .filter(|e| !matches!(e, skill::effects::SkillEffect::TrackLimitedSkill))
+            .collect();
 
         // Effect names present in the XML but not in `EFFECT_REGISTRY` are
         // silently dropped (see module docs) — expected for the vast majority

@@ -13,6 +13,7 @@ pub(crate) mod effects;
 pub(crate) mod enchant;
 pub mod expertise;
 pub(crate) mod instant;
+pub(crate) mod limits;
 pub(crate) mod replace;
 
 use crate::game_loop::admin::refresh_skill_list;

@@ -197,6 +197,9 @@ pub(crate) fn apply_continuous_effects(
             | SkillEffect::Disarmor { .. }
             | SkillEffect::Compelling
             | SkillEffect::ReplaceSkillBySkill { .. }
+            // The Limit debuffs carry nothing else; their buffs' exit raises them.
+            | SkillEffect::LimitSkill
+            | SkillEffect::TrackLimitedSkill
             // Its lock is lifted by the buff's exit.
             | SkillEffect::DisableSkill { .. }
         )
@@ -583,6 +586,7 @@ pub(crate) fn apply_continuous_effects(
                 },
             );
         }
+        crate::game_loop::skills::limits::on_landed(world, target_oid, skill);
         // The NPC branch is the *success* tail, not a guard: the buff was
         // applied, so an `onStart` side effect keyed on landing (the DoT
         // magic-crit burst) is due.
@@ -682,6 +686,7 @@ pub(crate) fn apply_continuous_effects(
         }) {
             crate::game_loop::admin::transforms::refresh_transform_visuals(world, target_oid);
         }
+        crate::game_loop::skills::limits::on_landed(world, target_oid, skill);
     }
     true
 }

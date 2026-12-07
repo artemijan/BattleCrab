@@ -143,6 +143,7 @@ mod item_condition_tests;
 mod item_link_tests;
 mod items_tests;
 mod limit_mp_tests;
+mod limit_skill_tests;
 mod live_gap_tests;
 mod lobby_tests;
 mod magic_dot_and_expertise_tests;

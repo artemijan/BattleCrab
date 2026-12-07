@@ -61,6 +61,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "TeleportToTarget" => vec![skill::effects::SkillEffect::TeleportToTarget],
         "EnableCloak" => vec![skill::effects::SkillEffect::EnableCloak],
         "IgnoreDeath" => vec![skill::effects::SkillEffect::IgnoreDeath],
+        "TrackLimitedSkill" => vec![skill::effects::SkillEffect::TrackLimitedSkill],
+        "LimitSkill" => vec![skill::effects::SkillEffect::LimitSkill],
         "AddSkillBySkill" => vec![skill::effects::SkillEffect::AddSkillBySkill {
             existing_id: cx.int_param("existingSkillId", 0),
             existing_level: cx.int_param("existingSkillLevel", 0),
