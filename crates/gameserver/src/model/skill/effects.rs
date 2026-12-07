@@ -155,6 +155,14 @@ pub struct FlyTiming {
     pub animation_speed: i32,
 }
 
+/// `ModifyVital`'s `<type>`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum VitalModify {
+    Diff,
+    Set,
+    Per,
+}
+
 /// A skill effect the pipeline knows how to apply. Java registers ~380 effect
 /// handler scripts by name; here each supported kind is a variant —
 /// `StatModifier` covers the whole `AbstractStatAddEffect`/
@@ -896,6 +904,26 @@ pub enum SkillEffect {
     /// `handlers/skill/effects/Faceoff.java` — the `FACEOFF` flag, on a
     /// player.
     Faceoff,
+    /// `handlers/skill/effects/DuelistFury.java` — the `DUELIST_FURY` flag,
+    /// on a player.
+    DuelistFury,
+    /// `handlers/skill/effects/MagicalDamageByAbnormalSlot.java` — the plain
+    /// `calcMagicDam(mAtk, power, mDef)` nuke, landing only on a target that
+    /// carries one of `abnormals`.
+    MagicalDamageByAbnormalSlot {
+        power: f64,
+        abnormals: Vec<String>,
+    },
+    /// `handlers/skill/effects/ModifyVital.java` — set (`SET`, `-1` leaves a
+    /// pool alone), add (`DIFF`) or add a share of the max (`PER`, where
+    /// Java's `int / 100` truncates anything under 100 to nothing) of CP, HP
+    /// and MP. Raids and their minions are immune.
+    ModifyVital {
+        mode: VitalModify,
+        hp: i32,
+        mp: i32,
+        cp: i32,
+    },
     /// `handlers/skill/effects/CallRandomSkill.java` — trigger-cast one of
     /// `skills` (`(id, level)`), picked uniformly, at the effected.
     CallRandomSkill {

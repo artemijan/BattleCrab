@@ -1104,6 +1104,11 @@ pub(crate) fn player_receive_damage_ex(
     if crate::game_loop::commerce::offline_trade::is_damage_immune(world, player_oid) {
         return;
     }
+    // `if (player.isAffected(DUELIST_FURY) && !attacker.isAffected(FACEOFF))
+    // return;` — DoTs and HP consumption included, as Java has it.
+    if crate::game_loop::abnormal::fury_unfaced(world, player_oid, attacker_oid) {
+        return;
+    }
     // `PlayerStatus.reduceHp`: `if (!isHPConsumption) { if (awake)
     // stopEffectsOnDamage(); … }` — being hit strips every `<removedOnDamage>`
     // buff, which is what wakes a slept player and un-hides a hidden one.

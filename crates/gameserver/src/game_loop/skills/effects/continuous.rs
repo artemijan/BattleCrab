@@ -324,6 +324,14 @@ pub(crate) fn apply_continuous_effects(
     {
         return false;
     }
+    // `EffectList.add`, the same branch: a player without Duelist's Fury
+    // lands no debuff on a player with it.
+    if skill.is_debuff
+        && caster_oid != target_oid
+        && crate::game_loop::abnormal::duelist_fury_shields(world, caster_oid, target_oid)
+    {
+        return false;
+    }
     // The mirror image, from `EffectList.add`:
     // `if (info.getEffected().isBuffBlocked() && !skill.isBad()) return;`.
     // Note it keys on `isBad()` (effectPoint < 0) rather than `isDebuff()`, and

@@ -88,6 +88,14 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 power: param("power").unwrap_or(0.0),
             }]
         }
+        // Java's constructor throws on an `amount` param ("should use power
+        // instead of amount"), dropping the effect.
+        "MagicalDamageByAbnormalSlot" if value_at(params, "amount", level).is_none() => {
+            vec![skill::effects::SkillEffect::MagicalDamageByAbnormalSlot {
+                power: param("power").unwrap_or(0.0),
+                abnormals: list("abnormalType"),
+            }]
+        }
         // Java's constructor throws when `amount` is given instead of `power`.
         "RealDamage" if value_at(params, "amount", level).is_none() => {
             vec![skill::effects::SkillEffect::RealDamage {

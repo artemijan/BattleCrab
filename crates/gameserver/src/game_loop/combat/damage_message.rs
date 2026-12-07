@@ -8,9 +8,7 @@
 //!
 //! Java's `miss` argument is `false` at every Salvation caller, so the miss
 //! branches (`C1_S_ATTACK_WENT_ASTRAY`, `C1_HAS_EVADED_C2_S_ATTACK`, the
-//! `EVADED` popup) never run and are not ported. The `DUELIST_FURY` term of
-//! the blocked check is always false here: the `DuelistFury` effect is on no
-//! skill in this datapack.
+//! `EVADED` popup) never run and are not ported.
 //!
 //! `OlympiadGameManager.notifyCompetitorDamage` is not ported yet: the port's
 //! matches keep no per-competitor damage tally to feed (docs/PLAN_SALVATION.md).
@@ -77,8 +75,12 @@ fn player_damage_message(world: &World, attacker: i32, target: i32, damage: i32,
             );
         }
     }
-    // `(target.isHpBlocked() && !target.isNpc()) || target.isInvul()`.
-    if (is_hp_blocked(world, target) && !helpers::is_npc(world, target)) || is_invul(world, target)
+    // `(target.isHpBlocked() && !target.isNpc()) || (target.isPlayer() &&
+    // target.isAffected(DUELIST_FURY) && !isAffected(FACEOFF)) ||
+    // target.isInvul()`.
+    if (is_hp_blocked(world, target) && !helpers::is_npc(world, target))
+        || fury_blocks(world, target, attacker)
+        || is_invul(world, target)
     {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED);
     } else if is_door_or_control_tower(world, target) {
@@ -131,7 +133,10 @@ fn summon_damage_message(
         };
         helpers::send_sm_bare_to_client(world, client_id, message);
     }
-    if is_hp_blocked(world, target) && !helpers::is_npc(world, target) {
+    // The fury term asks the **owner** for `FACEOFF`.
+    if (is_hp_blocked(world, target) && !helpers::is_npc(world, target))
+        || fury_blocks(world, target, owner)
+    {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED);
     } else {
         helpers::send_sm_to_client(
@@ -177,6 +182,13 @@ fn cubic_damage_message(world: &World, owner: i32, target: i32, damage: i32) {
             ],
         );
     }
+}
+
+/// `target.isPlayer() && target.isAffected(DUELIST_FURY) &&
+/// !faced.isAffected(FACEOFF)`.
+fn fury_blocks(world: &World, target: i32, faced: i32) -> bool {
+    world.objects.has_component::<crate::model::Player>(&target)
+        && crate::game_loop::abnormal::fury_unfaced(world, target, faced)
 }
 
 /// Java `Creature.isHpBlocked()`: `isInvul() || isAffected(HP_BLOCK)`.

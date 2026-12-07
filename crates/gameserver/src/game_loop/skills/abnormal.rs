@@ -215,6 +215,29 @@ pub(crate) fn is_debuff_blocked(world: &World, object_id: i32) -> bool {
     flags_of(world, object_id) & effect_flag::DEBUFF_BLOCK != 0
 }
 
+/// `effector.isPlayer() && effected.isPlayer() &&
+/// effected.isAffected(DUELIST_FURY) && !effector.isAffected(DUELIST_FURY)` —
+/// the gate `Lethal`, `MagicalDamageMp`, `ModifyVital` and `EffectList.add`'s
+/// debuffs share.
+pub(crate) fn duelist_fury_shields(world: &World, effector: i32, effected: i32) -> bool {
+    world
+        .objects
+        .has_component::<crate::model::Player>(&effector)
+        && world
+            .objects
+            .has_component::<crate::model::Player>(&effected)
+        && flags_of(world, effected) & effect_flag::DUELIST_FURY != 0
+        && flags_of(world, effector) & effect_flag::DUELIST_FURY == 0
+}
+
+/// `target.isAffected(DUELIST_FURY) && !attacker.isAffected(FACEOFF)` — a
+/// Duelist's Fury bearer is out of reach of anyone not faced off with them
+/// (`PlayerStatus.reduceHp`, and the "blocked" damage line).
+pub(crate) fn fury_unfaced(world: &World, target: i32, attacker: i32) -> bool {
+    flags_of(world, target) & effect_flag::DUELIST_FURY != 0
+        && flags_of(world, attacker) & effect_flag::FACEOFF == 0
+}
+
 /// Java `Creature.isControlBlocked()` — "out of control"; blocks item use here.
 pub(crate) fn is_control_blocked(world: &World, object_id: i32) -> bool {
     flags_of(world, object_id) & effect_flag::BLOCK_CONTROL != 0

@@ -106,6 +106,7 @@ mod disarm_tests;
 mod distrust_tests;
 mod drop_parity_tests;
 mod duel_tests;
+mod duelist_fury_tests;
 mod effect_level_tests;
 mod effect_scope_tests;
 mod effect_zone_tests;

@@ -177,6 +177,7 @@ fn is_damage_effect(effect: &SkillEffect) -> bool {
             | SkillEffect::MagicalDamageRange { .. }
             | SkillEffect::MagicalSoulDamage { .. }
             | SkillEffect::MagicalDamageByAbnormal { .. }
+            | SkillEffect::MagicalDamageByAbnormalSlot { .. }
             | SkillEffect::PhysicalDamageHpLink { .. }
             | SkillEffect::PhysicalSoulDamage { .. }
             | SkillEffect::PhysicalDamageWeaponBonus { .. }
@@ -565,6 +566,16 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::MagicalDamageByAbnormal { power } => {
                 instant::magical_attack_by_abnormal(world, &ctx, skill, *power)
             }
+            SkillEffect::MagicalDamageByAbnormalSlot { power, abnormals } => {
+                if damage::has_any_abnormal(world, target_oid, abnormals) {
+                    instant::magical_attack_by_abnormal_slot(world, &ctx, skill, *power);
+                }
+            }
+            SkillEffect::ModifyVital { mode, hp, mp, cp } => {
+                if !crate::game_loop::abnormal::duelist_fury_shields(world, caster_oid, target_oid) {
+                    vitals::modify_vital(world, target_oid, *mode, *hp, *mp, *cp);
+                }
+            }
             SkillEffect::RealDamage { power, per } => {
                 damage::real_damage(world, caster_oid, target_oid, skill, *power, *per);
             }
@@ -811,7 +822,7 @@ pub(crate) fn apply_skill_effects(
             | SkillEffect::ReplaceSkillBySkill { .. } => {}
             SkillEffect::ConvertItem => crate::game_loop::items::convert_weapon(world, target_oid),
             SkillEffect::BlinkSwap => summoning::blink_swap(world, caster_oid, target_oid),
-            SkillEffect::Faceoff | SkillEffect::CheapShot => {}
+            SkillEffect::Faceoff | SkillEffect::CheapShot | SkillEffect::DuelistFury => {}
             SkillEffect::CallRandomSkill { skills } => {
                 let (id, level) = skills[world.roll(skills.len() as i32) as usize];
                 if let Some(called) = world.data.skill_data.get(id, level).cloned() {

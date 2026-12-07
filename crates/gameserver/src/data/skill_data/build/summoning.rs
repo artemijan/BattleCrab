@@ -71,6 +71,32 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "SummonPet" => vec![skill::effects::SkillEffect::SummonPet],
         "UnsummonServitors" => vec![skill::effects::SkillEffect::UnsummonServitors],
         "Faceoff" => vec![skill::effects::SkillEffect::Faceoff],
+        "DuelistFury" => vec![skill::effects::SkillEffect::DuelistFury],
+        // `getEnum("type")` has no default: no type, no effect.
+        "ModifyVital" => {
+            let mode = match value_at(params, "type", level) {
+                Some("DIFF") => Some(skill::effects::VitalModify::Diff),
+                Some("SET") => Some(skill::effects::VitalModify::Set),
+                Some("PER") => Some(skill::effects::VitalModify::Per),
+                _ => None,
+            };
+            match mode {
+                Some(mode) => {
+                    let unset = if mode == skill::effects::VitalModify::Set {
+                        -1
+                    } else {
+                        0
+                    };
+                    vec![skill::effects::SkillEffect::ModifyVital {
+                        mode,
+                        hp: cx.int_param("hp", unset),
+                        mp: cx.int_param("mp", unset),
+                        cp: cx.int_param("cp", unset),
+                    }]
+                }
+                None => Vec::new(),
+            }
+        }
         "CheapShot" => vec![skill::effects::SkillEffect::CheapShot],
         "HairAccessorySet" => vec![skill::effects::SkillEffect::HairAccessorySet],
         "Disarm" => vec![skill::effects::SkillEffect::Disarm],

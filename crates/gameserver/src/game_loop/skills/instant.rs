@@ -180,6 +180,19 @@ pub(super) fn magical_attack(
     apply_magic_hit(world, ctx, skill, damage);
 }
 
+/// `MagicalDamageByAbnormalSlot.instant` past its abnormal gate: the bare
+/// `calcMagicDam`, without `MagicalDamage`'s debuff and race terms.
+pub(super) fn magical_attack_by_abnormal_slot(
+    world: &mut World,
+    ctx: &CastCtx,
+    skill: &Skill,
+    power: f64,
+) {
+    let m_def = effects::target_m_def(world, ctx.target_oid);
+    let damage = magic_damage(world, ctx, skill, power, m_def, false);
+    apply_magic_hit(world, ctx, skill, damage);
+}
+
 /// `MagicalDamageByAbnormal.instant`: the bare `calcMagicDam`, then
 /// `× (buffCount · 0.3 + 1.3) / 4` over the target's good buffs — Java's
 /// `getBuffCount()` counts the `BUFF` buff type only (no trigger, dance,
@@ -332,8 +345,11 @@ pub(super) fn magical_attack_mp(
         shots_bonus,
         ..
     } = *ctx;
-    // `calcSuccess`: `isMpBlocked()` refuses outright.
-    if crate::game_loop::abnormal::is_mp_blocked(world, target_oid) {
+    // `calcSuccess`: `isMpBlocked()` refuses outright, and so does a
+    // Duelist's Fury target to a player without it.
+    if crate::game_loop::abnormal::is_mp_blocked(world, target_oid)
+        || crate::game_loop::abnormal::duelist_fury_shields(world, caster_oid, target_oid)
+    {
         return;
     }
     let m_atk = effects::caster_m_atk(world, caster_oid);
@@ -671,6 +687,9 @@ pub(super) fn lethal(
     if crate::game_loop::abnormal::is_hp_blocked(world, target_oid) {
         return;
     }
+    if crate::game_loop::abnormal::duelist_fury_shields(world, caster_oid, target_oid) {
+        return;
+    }
     // Java rolls a resist first — `Rnd.get(100) < getValue(INSTANT_KILL_RESIST, 0)`
     // — and on a hit sends "has evaded"/"went astray" instead of executing.
     // **19 skills declare `InstantKillResist`, and every one is off-chronicle**:
@@ -682,9 +701,8 @@ pub(super) fn lethal(
     // None of the four outcome messages below take parameters
     // (`"Lethal Strike!"`, `"Half-Kill!"`, …).
     //
-    // Java's other two gates are narrowed the same way: `canGiveDamage()` is a
-    // GM access-level permission, and the `DUELIST_FURY` exemption has exactly
-    // one carrier (Duelist's Fury 10319), also post-Interlude.
+    // Java's `canGiveDamage()` gate is a GM access-level permission, not
+    // modelled here.
     let caster_client = helpers::client_for_player(world, caster_oid);
     let is_player_target = world
         .objects

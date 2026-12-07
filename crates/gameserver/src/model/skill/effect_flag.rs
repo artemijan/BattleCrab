@@ -165,8 +165,14 @@ pub const CHAT_BLOCK: u32 = 1 << 25;
 pub const DISARMED: u32 = 1 << 26;
 /// `FACEOFF` — Faceoff (10320): nobody else's `Heal`, `HpCpHeal`,
 /// `ManaHeal` or `ManaHealByLevel` reaches the bearer. `Faceoff.canStart` takes players
-/// only, so the readers ask it of players.
+/// only, so the readers ask it of players. It is also the one way through a
+/// [`DUELIST_FURY`] bearer's damage immunity.
 pub const FACEOFF: u32 = 1 << 27;
+/// `DUELIST_FURY` — Duelist's Fury (10319). Its bearer takes no HP damage
+/// from an attacker without [`FACEOFF`] (and the attack reads "blocked"), and
+/// no player without the fury lands a debuff, `Lethal`, `MagicalDamageMp` or
+/// `ModifyVital` on them. `DuelistFury.canStart` takes players only.
+pub const DUELIST_FURY: u32 = 1 << 29;
 /// `CHEAPSHOT` — Silent Mind (946): a bow or crossbow shot costs no MP.
 pub const CHEAPSHOT: u32 = 1 << 28;
 /// `BETRAYED` — Java `Summon.isBetrayed()`, with two consumers: the

@@ -416,7 +416,7 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 **`sendDamageMessage` — done 2026-10-29.**
 - **One sender** (`combat::damage_message`), called from the end of `apply_physical_damage` and door damage with the amount that landed, after the HP cut and any death. The call-site lines in the auto-attack and skill-damage paths are gone. Every `reduceCurrentHp` with an attacker now reports, so DoT ticks, reflect, counters, the servitor's Transfer Pain share, Open Chest and GM kills send the line too. Water and falling damage call it with the player as their own attacker.
 - **Overrides:** `Player` (crit line, the `ExMagicAttackInfo` `CRITICAL` popup for a skill, blocked, `YOU_HIT_FOR_S1_DAMAGE` on a door or control tower, the damage line with the target as a plain string), `Summon` (to the owner: `PET_S_CRITICAL_HIT` / `SUMMONED_MONSTER_S_CRITICAL_HIT`, the line under the summon's NPC name, nothing when it hits its owner) and `Cubic` (to the owner, under the owner's name).
-- **No miss lines:** Salvation never passes `miss`, so a missed swing sends no `C1_S_ATTACK_WENT_ASTRAY` / `C1_HAS_EVADED_C2_S_ATTACK`. The `DUELIST_FURY` term is always false (no skill carries the effect).
+- **No miss lines:** Salvation never passes `miss`, so a missed swing sends no `C1_S_ATTACK_WENT_ASTRAY` / `C1_HAS_EVADED_C2_S_ATTACK`. The `DUELIST_FURY` term came in with the `DuelistFury` slice.
 - **`Hp` / `HealPercent`:** both open with Java's dead/door/HP-blocked/raid gate. A negative amount is `reduceCurrentHp` (no counter, absorb or reflect) followed by a second `sendDamageMessage`. `Hp` now has that branch at all and truncates `PER` as Java's int arithmetic does.
 
 **`Distrust` — done 2026-12-06.** Curse Discord (1163, `A2`, 20 s).
@@ -606,6 +606,15 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
   - Spared: dead targets, doors, raids, HP-blocked or invulnerable targets, and NPCs that are not `Attackable`.
   - The fake-player gate has nothing to gate on this branch.
 - `RealDamageResist` (the Empire Legendary Cloak augment) is a `PER` stat.
+
+**`DuelistFury`, `ModifyVital`, `MagicalDamageByAbnormalSlot` — done 2026-12-07.** ModifyVital and MagicalDamageByAbnormalSlot are from Essence (same Java). DuelistFury is from Salvation's Java; Essence has no carrier.
+- `DuelistFury` (Duelist's Fury 10319) raises a new `DUELIST_FURY` flag. Java's consumers are all wired:
+  - `PlayerStatus.reduceHp`: the bearer takes no HP damage from an attacker without `FACEOFF`, DoTs and HP consumption included, as Java has it.
+  - `sendDamageMessage`: that attacker reads `THE_ATTACK_HAS_BEEN_BLOCKED`. A summon's line asks its owner for `FACEOFF`.
+  - `Lethal`, `MagicalDamageMp`, `ModifyVital` and `EffectList.add`'s debuffs: a player without the fury reaches no player with it.
+  - Not wired: `Summon.reduceCurrentHp`'s owner line (still a listed gap below) and `Doppelganger`'s damage line.
+- `ModifyVital` (Absorb Wind 16389): `SET`/`DIFF`/`PER` on CP, HP and MP, with no heal pipeline and no kill. Raids and raid minions are immune. `PER` keeps Java's `int / 100` truncation, and a missing `type` drops the effect.
+- `MagicalDamageByAbnormalSlot` (Sword Wave, Soul Wave, Dark Spheres and others, 6 skills): the bare `calcMagicDam` nuke, only on a target carrying one of the listed abnormal types. It dodges like the other damage effects.
 
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
