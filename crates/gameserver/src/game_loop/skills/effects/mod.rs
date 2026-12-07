@@ -565,6 +565,9 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::MagicalDamageByAbnormal { power } => {
                 instant::magical_attack_by_abnormal(world, &ctx, skill, *power)
             }
+            SkillEffect::RealDamage { power, per } => {
+                damage::real_damage(world, caster_oid, target_oid, skill, *power, *per);
+            }
             SkillEffect::TriggerSkill { .. } => {
                 triggers::trigger_skill(world, caster_oid, target_oid, skill, effect)
             }

@@ -258,6 +258,8 @@ pub enum Stat {
     /// Java `REAR_DAMAGE_RATE` (`RearDamage`), `doAttack`'s from-behind
     /// multiplier.
     RearDamageRate,
+    /// Java `REAL_DAMAGE_RESIST`, the `RealDamage` effect's resistance.
+    RealDamageResist,
     /// Java `REFLECT_DAMAGE_PERCENT_DEFENSE` (`DamageShieldResist`), read off
     /// the attacker and subtracted from the target's reflect percent.
     ReflectDamagePercentDefense,

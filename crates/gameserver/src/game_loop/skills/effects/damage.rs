@@ -980,3 +980,96 @@ pub(crate) fn record_overhit(
         },
     );
 }
+
+/// `RealDamage.instant`: HP off the top — no CP soak, no damage events, no
+/// modifiers — then `doDie` below 0.5 HP (never for a player in an Olympiad
+/// match, who is left at 0), and the caster's damage message. Salvation's
+/// `PER` has none of Essence's level-gap scaling. The fake-player gate has
+/// nothing to gate: there are no fake players on this branch.
+pub(crate) fn real_damage(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+    power: f64,
+    per: bool,
+) {
+    use crate::game_loop::combat::is_npc_oid;
+    use crate::model::components::stats::Vitals;
+    if helpers::is_dead(world, target_oid)
+        || world
+            .objects
+            .has_component::<crate::model::door::Door>(&target_oid)
+        || npc::is_raid_npc(world, target_oid)
+    {
+        return;
+    }
+    // `isHpBlocked() || isInvul()`.
+    if crate::game_loop::abnormal::is_hp_blocked(world, target_oid)
+        || crate::game_loop::combat::damage_message::is_invul(world, target_oid)
+    {
+        return;
+    }
+    // `isNpc() && !isAttackable()`: a summon is not an `Npc`, a peaceful
+    // Folk is not an `Attackable`.
+    if is_npc_oid(target_oid)
+        && crate::game_loop::servitor::owner_of(world, target_oid).is_none()
+        && !npc::npc_template(world, target_oid).is_some_and(|t| t.is_attackable_class())
+    {
+        return;
+    }
+    let cur_hp = world
+        .objects
+        .get_component::<Vitals>(&target_oid)
+        .map_or(0.0, |v| v.cur_hp);
+    let damage = if per {
+        (cur_hp * power) / 100.0
+    } else {
+        let resist = helpers::stat_mul(
+            world,
+            target_oid,
+            crate::model::stats::Stat::RealDamageResist,
+        );
+        power - (power * (resist.min(1.8) - 1.0))
+    };
+    if damage > 0.0 {
+        let undying = world
+            .objects
+            .get_component::<crate::model::components::player::AdminFlags>(&target_oid)
+            .is_some_and(|f| f.undying);
+        let new_hp = (cur_hp - damage).max(if undying { 1.0 } else { 0.0 });
+        if let Some(v) = world.objects.get_component_mut::<Vitals>(&target_oid) {
+            v.cur_hp = new_hp;
+        }
+        super::broadcast_vitals(world, target_oid);
+        let is_player = world
+            .objects
+            .has_component::<crate::model::Player>(&target_oid);
+        if new_hp < 0.5 {
+            if is_player {
+                if !crate::game_loop::olympiad::matches::in_match(world, target_oid) {
+                    crate::game_loop::death::player_do_die(world, target_oid, caster_oid);
+                }
+            } else {
+                npc::npc_do_die(world, target_oid, caster_oid);
+            }
+        }
+    }
+    if world
+        .objects
+        .has_component::<crate::model::Player>(&caster_oid)
+    {
+        crate::game_loop::combat::send_damage_message(
+            world,
+            caster_oid,
+            target_oid,
+            damage as i32,
+            crate::game_loop::combat::DamageHit {
+                magic: skill.magic_type == 1,
+                cast_range: skill.cast_range,
+                skill_id: skill.id,
+                ..crate::game_loop::combat::DamageHit::SKILL
+            },
+        );
+    }
+}

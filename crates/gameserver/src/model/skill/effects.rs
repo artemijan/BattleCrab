@@ -678,6 +678,15 @@ pub enum SkillEffect {
     MagicalDamageByAbnormal {
         power: f64,
     },
+    /// `handlers/effecthandlers/RealDamage.java` — HP taken straight off,
+    /// past CP and every damage modifier. `DIFF` (the default) is `power`
+    /// less `power · (min(REAL_DAMAGE_RESIST mul, 1.8) − 1)`; `PER` is
+    /// `power`% of the current HP. Doors, raids, HP-blocked or invulnerable
+    /// targets and non-`Attackable` NPCs are spared.
+    RealDamage {
+        power: f64,
+        per: bool,
+    },
     /// `handlers/effecthandlers/SummonNpc.java`, narrowed to the `EffectPoint`
     /// branch (PLAN_G19_SYMBOLS.md): drop a totem NPC at the aimed ground
     /// point that pulses its template's `union_skill` every `skill_delay`

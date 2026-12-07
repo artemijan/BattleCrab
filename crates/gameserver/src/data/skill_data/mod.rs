@@ -216,6 +216,7 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
     ("RearDamage", Stat::RearDamageRate),
     // `AbstractStatAddEffect`s; neither declares a `<mode>` on this dist.
     ("DamageShieldResist", Stat::ReflectDamagePercentDefense),
+    ("RealDamageResist", Stat::RealDamageResist),
     ("EnchantRate", Stat::EnchantRate),
     ("AdditionalPotionHp", Stat::AdditionalPotionHp),
     ("AdditionalPotionMp", Stat::AdditionalPotionMp),

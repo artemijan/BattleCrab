@@ -599,11 +599,18 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - `ReuseSkillById`: the effector's known skill has its running cooldown cut by `amount` ms, or cleared with its disable lock when `amount` is 0. Then `SkillCoolTime` is sent.
 - **Parser fix:** `<mode>` was held only in the effect's modifier mode, so the builders that read it from the params never saw it. AbsorbDamage's four `PER` carriers (13339–13341, 35189) had absorbed a flat amount. The params now keep it too, as Java's `StatSet` does. AbnormalTimeChange read it the same way, but no carrier on this dist sets it.
 
+**`RealDamage` and `RealDamageResist` — done 2026-12-07, from Essence.**
+- `RealDamage` (13 skills, Einhasad's Strike, Mass Kill and the like): HP straight off, with no CP, damage events or modifiers.
+  - `DIFF` is `power − power · (min(REAL_DAMAGE_RESIST, 1.8) − 1)`. `PER` is `power`% of the current HP, with none of Essence's level-gap scaling (Salvation's Java has none). No carrier on this dist uses `PER`.
+  - Below 0.5 HP the target dies, except a player in an Olympiad match, who is left at 0 as in Java. The caster gets the damage line.
+  - Spared: dead targets, doors, raids, HP-blocked or invulnerable targets, and NPCs that are not `Attackable`.
+  - The fake-player gate has nothing to gate on this branch.
+- `RealDamageResist` (the Empire Legendary Cloak augment) is a `PER` stat.
+
 **Gaps found while porting it** (each its own slice):
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
 - **Olympiad damage tally.** `notifyCompetitorDamage` has nothing to feed: matches keep no per-side damage, and a timed-out match is a draw instead of going to the bigger damage dealer.
 - **`Summon.reduceCurrentHp`'s owner line** (`C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2`). Java only reaches it from the three-argument overload (zone damage, Transfer Pain, counters, Open Chest, GM kills), not from `doAttack`.
-- **`RealDamage`** is not ported (13 skills).
 - **`DamOverTime.onStart`'s magic-crit burst** goes through the skill-damage (`doAttack`) path; Java calls `reduceCurrentHp` with `isDOT` and `critical` set.
 - **The other `ExMagicAttackInfo` types:** `OVERHIT` on the reward, `RESISTED` from `Formulas`, `CRITICAL_HEAL` from `Heal`/`HpCpHeal`.
 
