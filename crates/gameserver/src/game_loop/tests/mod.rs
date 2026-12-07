@@ -85,6 +85,7 @@ mod change_body_tests;
 mod character_config_tests;
 mod chase_parity_tests;
 mod chat_guard_tests;
+mod clan_airship_tests;
 mod clan_hall_tests;
 mod clans_tests;
 mod combat_tests;

@@ -63,8 +63,8 @@ pub(crate) use queries::social::{
 };
 pub use queries::world::NpcRespawnRow;
 pub(crate) use queries::world::{
-    clear_ground_items, load_global_variables, load_grandboss_data, load_ground_items,
-    load_next_id, load_npc_respawns, store_ground_items,
+    clear_ground_items, load_air_ships, load_global_variables, load_grandboss_data,
+    load_ground_items, load_next_id, load_npc_respawns, store_ground_items,
 };
 pub(crate) use queries::{item_row_model, warn_err};
 pub use types::command::DbCommand;

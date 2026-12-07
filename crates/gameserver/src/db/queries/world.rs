@@ -119,6 +119,16 @@ pub(crate) async fn load_grandboss_data(
     }
 }
 /// `CastleManager.load`: every `castle` row (id/name/side).
+/// `AirShipManager.load` — every licence and its fuel.
+pub(crate) async fn load_air_ships(db: &DatabaseConnection) -> Vec<(i32, i32)> {
+    entity::airships::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| (r.owner_id, r.fuel))
+        .collect()
+}
 /// `GlobalVariablesManager.restoreMe` — the whole `global_variables` table.
 pub(crate) async fn load_global_variables(db: &DatabaseConnection) -> Vec<(String, String)> {
     entity::global_variables::Entity::find()

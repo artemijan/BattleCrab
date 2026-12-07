@@ -1055,6 +1055,9 @@ pub(crate) fn apply_skill_effects(
             }
             SkillEffect::GiveSp { sp } => give_sp(world, caster_oid, target_oid, *sp),
             SkillEffect::VitalityPointUp { value } => vitality_point_up(world, target_oid, *value),
+            SkillEffect::RefuelAirship { value } => {
+                crate::game_loop::space::clan_airships::refuel(world, caster_oid, *value);
+            }
             SkillEffect::PkCount { amount } => pk_count(world, target_oid, *amount),
             SkillEffect::KarmaCount { amount, reset } => {
                 karma_count(world, target_oid, *amount, *reset);

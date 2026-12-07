@@ -28,7 +28,7 @@ pub(crate) use lifecycle::resume_action_after_cast_for_test;
 pub(crate) use lifecycle::{handle_cast_end, handle_skill_finish, handle_skill_launch};
 pub(crate) use request::{
     handle_request_magic_skill_use, handle_request_magic_skill_use_ground, op_exist_npc_around,
-    use_magic, use_magic_on,
+    refused_on_air_ship, use_magic, use_magic_on,
 };
 pub(crate) use reuse::{
     add_time_stamp, check_skill_reuse, disable_known_skills, disable_skill, enable_known_skills,

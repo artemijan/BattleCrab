@@ -16,6 +16,8 @@ use super::rows::{
 pub enum DbEvent {
     /// `GlobalVariablesManager.restoreMe()` — the whole table, at boot.
     GlobalVariablesLoaded { entries: Vec<(String, String)> },
+    /// `AirShipManager.load()` — every `airships` row, owner and fuel.
+    AirShipLicensesLoaded { entries: Vec<(i32, i32)> },
     /// `ItemsOnGroundManager.load()` — every row of `itemsonground`, sent only
     /// when `SaveDroppedItem` is on (Java returns early otherwise).
     GroundItemsLoaded { items: Vec<GroundItemRow> },

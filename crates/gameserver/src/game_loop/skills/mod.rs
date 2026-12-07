@@ -19,7 +19,6 @@ pub(crate) mod trap;
 
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::character::inventory;
-use crate::game_loop::helpers::send_sm_to_client;
 use crate::game_loop::helpers::send_to_client;
 use crate::model;
 use crate::network::client_packets as cp;
@@ -271,24 +270,7 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
             if !inventory::take_items(world, client_id, object_id, item_id, count) {
                 continue;
             }
-            if count > 1 {
-                send_sm_to_client(
-                    world,
-                    client_id,
-                    server_packets::sm_ids::S2_S1_S_DISAPPEARED,
-                    &[
-                        server_packets::SmParam::ItemName(item_id),
-                        server_packets::SmParam::Long(count),
-                    ],
-                );
-            } else {
-                send_sm_to_client(
-                    world,
-                    client_id,
-                    server_packets::sm_ids::S1_DISAPPEARED,
-                    &[server_packets::SmParam::ItemName(item_id)],
-                );
-            }
+            inventory::send_disappeared(world, client_id, item_id, count);
         }
     }
 

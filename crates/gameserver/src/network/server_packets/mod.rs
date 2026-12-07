@@ -208,9 +208,10 @@ pub use variation::{
     ex_variation_result,
 };
 pub use vehicle::{
-    ex_air_ship_info, ex_get_off_air_ship, ex_get_on_air_ship, ex_move_to_location_air_ship,
-    ex_move_to_location_in_air_ship, ex_stop_move_air_ship, get_off_vehicle, get_on_vehicle,
-    move_to_location_in_vehicle, stop_move_in_vehicle, vehicle_departure, vehicle_info,
+    ex_air_ship_info, ex_air_ship_teleport_list, ex_get_off_air_ship, ex_get_on_air_ship,
+    ex_move_to_location_air_ship, ex_move_to_location_in_air_ship, ex_stop_move_air_ship,
+    get_off_vehicle, get_on_vehicle, move_to_location_in_vehicle, stop_move_in_vehicle,
+    vehicle_departure, vehicle_info,
 };
 pub use warehouse::{
     WH_TYPE_CLAN, WH_TYPE_PRIVATE, package_sendable_list, package_to_list, warehouse_deposit_list,

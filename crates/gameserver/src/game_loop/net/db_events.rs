@@ -53,6 +53,10 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         DbEvent::IdBlock { start, end } => {
             world.id_pool = start..end;
         }
+        DbEvent::AirShipLicensesLoaded { entries } => {
+            info!("GameLoop: loaded {} private airships.", entries.len());
+            world.air_ship_licenses = entries.into_iter().collect();
+        }
         DbEvent::GlobalVariablesLoaded { entries } => {
             info!("GameLoop: loaded {} global variables.", entries.len());
             world.global_vars = entries.into_iter().collect();

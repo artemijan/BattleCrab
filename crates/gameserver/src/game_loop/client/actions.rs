@@ -127,6 +127,9 @@ fn dispatch(
         "SitStand" => crate::game_loop::character::sit_stand::handle_sit_stand(world, object_id),
         "RunWalk" => run_walk(world, object_id),
         "SocialAction" => social_action(world, client_id, object_id, row.option),
+        "AirshipAction" => {
+            crate::game_loop::space::clan_airships::airship_action(world, object_id, row.option);
+        }
         "BotReport" => crate::game_loop::moderation::bot_report::handle_bot_report_action(
             world, client_id, object_id,
         ),

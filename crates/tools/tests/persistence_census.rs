@@ -28,7 +28,6 @@ use std::path::Path;
 /// is the login server's peer for `accounts`/`gameservers`, which *are* written
 /// (through `crates/models/src/repo`), so they are not residue.
 const UNWRITTEN_TABLES: &[(&str, &str)] = &[
-    ("airships", "Gracia airships — off-chronicle"),
     (
         "announcements",
         "server announcements are config-driven here, not stored",

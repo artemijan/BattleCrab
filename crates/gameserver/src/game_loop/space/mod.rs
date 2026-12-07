@@ -9,6 +9,7 @@
 
 pub(crate) mod airships;
 pub(crate) mod boats;
+pub(crate) mod clan_airships;
 pub(crate) mod effect_zones;
 pub(crate) mod falling;
 pub(crate) mod instances;

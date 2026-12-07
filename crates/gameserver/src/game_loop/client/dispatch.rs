@@ -713,6 +713,10 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::MOVE_TO_LOCATION_IN_AIR_SHIP => {
             crate::game_loop::space::airships::handle_move_in_air_ship(world, client_id, ex_body);
         }
+        // The captain steering (IN_GAME).
+        exop::MOVE_TO_LOCATION_AIR_SHIP => {
+            crate::game_loop::space::clan_airships::handle_move_air_ship(world, client_id, ex_body);
+        }
         // Handy's Block Checker lobby (IN_GAME).
         exop::REQUEST_EX_CUBE_GAME_CHANGE_TEAM => {
             crate::game_loop::events::block_checker::handle_change_team(world, client_id, ex_body);

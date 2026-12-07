@@ -237,8 +237,35 @@ pub enum ScheduledTask {
     DespawnNpc {
         npc_oid: i32,
     },
-    /// An airship reached the point it flew to (`space::airships`).
+    /// An airship reached the point it flew to (`space::airships`); `seq`
+    /// names the flight, so a retargeted ship ignores the old arrival.
     AirShipArrive {
+        ship: i32,
+        seq: u32,
+    },
+    /// A clan airship in flight crosses a dock zone's edge.
+    AirShipZoneEdge {
+        ship: i32,
+        seq: u32,
+    },
+    /// `AirShipController.DepartTask`: five minutes after an empty ship
+    /// docked, it leaves (`seq` is the docking it belongs to).
+    AirShipDepart {
+        dock: usize,
+        seq: u32,
+    },
+    /// `AirShipController.DecayTask`: a ship that docked with riders is gone a
+    /// second later.
+    AirShipDockDecay {
+        dock: usize,
+    },
+    /// `ControllableAirShip.CheckTask` (every 10 s): an empty ship away from a
+    /// dock is removed.
+    AirShipCheck {
+        ship: i32,
+    },
+    /// `ControllableAirShip.ConsumeFuelTask` (every minute).
+    AirShipConsumeFuel {
         ship: i32,
     },
     /// `Vehicle.runEngine`: an airship's schedule takes its next step.

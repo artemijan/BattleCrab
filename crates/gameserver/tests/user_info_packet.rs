@@ -196,6 +196,7 @@ async fn user_info_test() {
         cursed_weapon_level: 0,
         variables: None,
         in_water: false,
+        vehicle: None,
     };
     let gd = GameData::load_from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../dist/game/"));
     let cfg = CharacterConfig::default();

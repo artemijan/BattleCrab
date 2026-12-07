@@ -574,6 +574,50 @@ pub(crate) fn take_items(
 // The inventory-refresh block.
 // ---------------------------------------------------------------------------
 
+/// The `sendMessage` half of `destroyItem`: what left the bag.
+pub(crate) fn send_disappeared(world: &World, client_id: u32, item_id: i32, count: i64) {
+    if count > 1 {
+        crate::game_loop::helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S2_S1_S_DISAPPEARED,
+            &[SmParam::ItemName(item_id), SmParam::Long(count)],
+        );
+    } else {
+        crate::game_loop::helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S1_DISAPPEARED,
+            &[SmParam::ItemName(item_id)],
+        );
+    }
+}
+
+/// `Player.destroyItemByItemId(…, count, …, sendMessage = true)`: too few
+/// is `INCORRECT_ITEM_COUNT_2`; otherwise the `InventoryUpdate` and the
+/// disappear message.
+pub(crate) fn destroy_item_by_item_id(
+    world: &mut World,
+    player: i32,
+    item_id: i32,
+    count: i64,
+) -> bool {
+    let client_id = client_for_player(world, player).unwrap_or(0);
+    if count <= 0
+        || count_of(world, player, item_id) < count
+        || !take_items(world, client_id, player, item_id, count)
+    {
+        crate::game_loop::helpers::send_sm_bare_to_player(
+            world,
+            player,
+            sm_ids::INCORRECT_ITEM_COUNT_2,
+        );
+        return false;
+    }
+    send_disappeared(world, client_id, item_id, count);
+    true
+}
+
 /// Java `Player.setInventoryBlockingStatus(true)` — suppress inventory
 /// refreshes for this player, and schedule the 1500 ms `InventoryEnableTask`
 /// that lifts it.

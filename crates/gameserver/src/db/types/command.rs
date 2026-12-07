@@ -335,6 +335,12 @@ pub enum DbCommand {
     /// this port writes each change through, matching how every other piece of
     /// small global state here is persisted (and removing the "lost the last
     /// 30 minutes on a crash" window).
+    /// `AirShipManager.registerLicense` / `storeInDb` — upsert one
+    /// `airships` row: a clan's airship licence and its fuel.
+    SaveAirShip {
+        owner_id: i32,
+        fuel: i32,
+    },
     SaveGlobalVariable {
         var: String,
         value: String,

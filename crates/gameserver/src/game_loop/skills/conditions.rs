@@ -596,6 +596,9 @@ fn eval(
         skill::condition::SkillCondition::VitalityRoom { amount } => ok(is_player(world, caster)
             && crate::game_loop::character::vitality::vitality_points(world, caster) + *amount
                 <= crate::model::MAX_VITALITY_POINTS),
+        skill::condition::SkillCondition::CanRefuelAirship { amount } => ok(
+            crate::game_loop::space::clan_airships::can_refuel(world, caster, *amount),
+        ),
         skill::condition::SkillCondition::PossessHolything => {
             possess_holything(world, caster, skill, target)
         }

@@ -289,6 +289,11 @@ pub struct World {
     pub boat_routes: crate::model::boat::BoatRoutes,
     /// Every airship in the world (`AirShipManager`'s ships), by object id.
     pub air_ships: Vec<i32>,
+    /// `AirShipManager._airShipsInfo`: clan (or player) id → fuel, one per
+    /// airship licence.
+    pub air_ship_licenses: std::collections::HashMap<i32, i32>,
+    /// The four `AirShipController` docks, in `airships::DOCKS` order.
+    pub air_ship_docks: [crate::game_loop::space::clan_airships::Dock; 4],
     /// Geodata queries (LOS, walkability, heights). Constructed empty
     /// (`NullRegion` behaviour everywhere) and replaced with the loaded
     /// engine at boot — tests install synthetic regions instead. Shared with
@@ -689,6 +694,8 @@ impl World {
             data,
             boat_routes: Default::default(),
             air_ships: Vec::new(),
+            air_ship_licenses: Default::default(),
+            air_ship_docks: Default::default(),
             geo: std::sync::Arc::new(GeoEngine::empty()),
             path_finding: 2,
             path: std::sync::mpsc::channel().0,

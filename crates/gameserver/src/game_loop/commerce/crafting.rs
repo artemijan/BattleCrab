@@ -10,7 +10,7 @@
 
 use crate::data::item_data::ADENA_ID;
 use crate::data::recipe_data::{RecipeHolder, RecipeProduct};
-use crate::game_loop::character::inventory;
+use crate::game_loop::character::inventory::{self, send_disappeared};
 use crate::game_loop::helpers::{
     is_alike_dead, is_dead, player_name_or_empty, player_of, send_message, send_sm_to_client,
     send_sm_to_player, send_to_client, send_to_player,
@@ -1095,25 +1095,6 @@ fn give_crafted(world: &mut World, client_id: u32, player: i32, product: &Recipe
             client_id,
             sm_ids::YOU_HAVE_OBTAINED_S1,
             &[SmParam::ItemName(product.item_id)],
-        );
-    }
-}
-
-/// The `sendMessage` half of `destroyItem`: what left the bag.
-fn send_disappeared(world: &World, client_id: u32, item_id: i32, count: i64) {
-    if count > 1 {
-        send_sm_to_client(
-            world,
-            client_id,
-            sm_ids::S2_S1_S_DISAPPEARED,
-            &[SmParam::ItemName(item_id), SmParam::Long(count)],
-        );
-    } else {
-        send_sm_to_client(
-            world,
-            client_id,
-            sm_ids::S1_DISAPPEARED,
-            &[SmParam::ItemName(item_id)],
         );
     }
 }

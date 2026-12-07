@@ -1566,6 +1566,11 @@ pub enum SkillEffect {
     GiveSp {
         sp: i64,
     },
+    /// `handlers/effecthandlers/RefuelAirship.java` — `value` more fuel in the
+    /// effector's airship.
+    RefuelAirship {
+        value: i32,
+    },
     /// `handlers/effecthandlers/VitalityPointUp.java` — the quiet-less,
     /// rate-free `updateVitalityPoints(value)` on a player, then UserInfo.
     VitalityPointUp {

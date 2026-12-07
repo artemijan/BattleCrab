@@ -913,8 +913,8 @@ pub(crate) fn handle_cannot_move_anymore(world: &mut World, client_id: u32, body
 /// mirrored to everyone who can see it so the character faces the same way on
 /// their screens mid-turn.
 ///
-/// Java's airship branch (`isInAirShip() && isCaptain()`, which rotates the
-/// ship instead) waits for clan airships, the only ones with a captain.
+/// An airship's captain turns the ship instead, and everyone sees it
+/// (`getAirShip().broadcastPacket`).
 pub(crate) fn handle_start_rotating(world: &mut World, client_id: u32, body: &[u8]) {
     if !world.cfg.character.keyboard_movement {
         return;
@@ -926,13 +926,15 @@ pub(crate) fn handle_start_rotating(world: &mut World, client_id: u32, body: &[u
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
+    let subject = crate::game_loop::space::clan_airships::rotation_subject(world, object_id);
+    let pkt = server_packets::start_rotation(subject, degree, side, 0);
+    if subject != object_id {
+        broadcast::broadcast_including_self(world, object_id, &pkt);
+        return;
+    }
     // `broadcastPacket` — onlookers only; the turning client is already
     // drawing its own rotation.
-    broadcast::broadcast_to_others(
-        world,
-        object_id,
-        &server_packets::start_rotation(object_id, degree, side, 0),
-    );
+    broadcast::broadcast_to_others(world, object_id, &pkt);
 }
 
 /// `FinishRotating` (0x5C) — the turn settled. Unlike its opening half this
@@ -950,17 +952,20 @@ pub(crate) fn handle_finish_rotating(world: &mut World, client_id: u32, body: &[
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
+    // A captain sets the ship's heading.
+    let subject = crate::game_loop::space::clan_airships::rotation_subject(world, object_id);
     if let Some(pos) = world
         .objects
-        .get_component_mut::<components::space::Position>(&object_id)
+        .get_component_mut::<components::space::Position>(&subject)
     {
         pos.heading = degree;
     }
-    broadcast::broadcast_to_others(
-        world,
-        object_id,
-        &server_packets::stop_rotation(object_id, degree, 0),
-    );
+    let pkt = server_packets::stop_rotation(subject, degree, 0);
+    if subject != object_id {
+        broadcast::broadcast_including_self(world, object_id, &pkt);
+    } else {
+        broadcast::broadcast_to_others(world, object_id, &pkt);
+    }
 }
 
 /// `CannotMoveAnymoreInVehicle` (0x76) — the deck-walking counterpart of

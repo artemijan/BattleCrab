@@ -758,8 +758,25 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - Dedup: `has_abnormal_type` (ensoul, bookmarks, PvP) and `is_fishing` (TvT) now each have one copy.
 - The census is unchanged at 8: `RefuelAirship` is the clan airships' slice.
 
+**Clan airships — done 2026-12-07, from Salvation's Java (Essence has none).** `game_loop::space::clan_airships`, `scripts::{air_ship_controller, lekon, nottingale}`.
+- Licences (`AirShipManager`): a level 5 clan's leader buys an Airship Summon License from Lekon (32557) for 10 Energy Star Stones and registers it at the Keucereus North or South controller ("register"). That clan gets 600 fuel in the `airships` table. The licences load at boot and a ship's fuel is written back when it is gone.
+- The four docks (`SoIController`, `SoDController`, `KeucereusNorthController`, `KeucereusSouthController`), with Java's paths, oust points, teleport lists, fuel costs and landing movies:
+  - "summon" (the airship privilege, a licence, no ship out, 5 Energy Star Stones) flies the clan's ship in. The controller shouts that it leaves in 5 minutes.
+  - "board" puts anyone aboard the docked ship, with the scheduled ship's refusals.
+  - An empty docked ship leaves after 5 minutes. One that enters a dock zone with riders lands: the movie, then a second later everyone is set down at the dock and the ship is gone. An empty ship away from a dock disappears at the next 10 s check.
+- The helm (`AirshipAction`, actions 67–70):
+  - Steer: Java's refusals in order, then too far from the helm.
+  - Let go, the destination list (`ExAirShipTeleportList`), and get off (docked only; the captain just lets go).
+  - The captain steers with `MoveToLocationAirShip` (ex 0x35): to a point west of Gracia's edge, stop, up or down 300 within Gracia's heights, or, docked, one of the dock's destination paths for its fuel cost (a jump at the end). A captain's `StartRotating`/`FinishRotating` turn the ship.
+- Movement is now interpolated: the ship's position mid-flight is read off its line, so it can stop or turn anywhere. Arrivals are sequence-checked. A clan ship's dock-zone crossings mid-flight are found by sampling the line every half second (the zone itself is 3D and Java checks on every position update).
+- Fuel: 10 a minute from the first minute, with the low-fuel (below 40) and out-of-fuel lines to the passengers. An empty tank flies at 5% speed. Energy Star Stones (2647 for 25, 2648 for 100) refuel: `RefuelAirship` with `CanRefuelAirship`, and Refuel Airship is the one skill allowed on board.
+- `CharInfo` and `UserInfo` now carry a rider's vehicle id (and `CharInfo` the seat), as in Java.
+- Also fixed: an item's skills were never checked against their conditions (Java's `ItemSkillsTemplate` calls `checkCondition`). The port now runs `check_cast` for each one but a pet summon's, with its refusal lines; the full suite found nothing that relied on the gap.
+- F55 and F56 fixed.
+- Dedup: the "S1 disappeared" message pair (crafting, ensoul, skill item costs) and `destroyItemByItemId` now each have one copy in `character::inventory`.
+- `airships` is off the persistence census's unwritten list. The skill census is down to 6: fortresses (4) and `TeleportToNpc` (2).
+
 **Gaps found while porting it** (each its own slice):
-- **Clan airships:** `ControllableAirShip`, `AirShipManager` (licences, the `airships` table), the four dock controllers, the helm and `AirshipAction`, `MoveToLocationAirShip`, `RefuelAirship` with `CanRefuelAirship`, and Refuel Airship's exemption from the on-board skill check. Next slice.
 - **Salvation's ferries:** the port sails the Interlude routes; Salvation has `BoatGludinRune`, `BoatInnadrilTour` and `BoatRunePrimeval`. Ferries are also still outside the visibility system.
 - **Flare (10785)** sweeps `INVISIBLE` (which, after F42, includes traps hidden from the caster), but its `TrapRemove` refuses a trap the caster cannot see. So Flare answers each hidden trap with `INVALID_TARGET` and removes none. Java's intent is unclear; left as written pending a decision.
 - The Adventurers' Guide and Black Judge scripts (`setShilensBreathDebuffLevel`, lowering a level 3+ breath to 2) are unported.
@@ -1110,6 +1127,8 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F39 `AddPcCafePoints` sends `ExPCCafePointInfo(currentPoints, upgradePoints, 1)`, the old total as the total and the new total as the amount added. The port sends the new total and the amount.
 - [x] F41 The single-target traps (Fire, Binding, Oblivion, Explosion: `ENEMY` + `SINGLE`) trigger on `getTargetsAffected(trap, trap)`. Java's `Single` scope answers with the trap itself, so they went off a second after being laid and their `ENEMY` cast at themselves failed. The port waits for the nearest non-friend within the template's aggro range and casts at it.
 - [x] F42 Detect Trap, Find Trap and Flare sweep `AffectObject.INVISIBLE` (`isInvisible()`), but a trap hides through `canBeSeen` and is never invisible, so they reached no trap. The port's `INVISIBLE` also takes a trap the caster cannot see.
+- [x] F56 `AirShipController`'s "register" answers a missing licence with "you don't have enough Energy Star Stone": it reuses the summon line, item and all. The port names the licence.
+- [x] F55 `AirShipManager.removeAirShip` stores the licence's fuel in the database before copying the ship's fuel into it, so the database always held the previous flight's fuel. The port stores the ship's.
 - [x] F54 `AirShipGludioGracia.broadcastInGludio`/`broadcastInGracia` look for the Flight Device once and keep the answer, even none: a device not spawned yet at the first announcement silenced that dock for good. The port looks it up at each announcement.
 - [x] F53 `HandysBlockCheckerManager.onDisconnect` runs only for a player in a running match; one who logs out in the lobby stays on the roster, and the match starts with them. The port drops lobby players too.
 - [x] F52 `ExCubeGameEnd` sends `_isRedWinner`, which a tie or an abandoned match never sets, so it named the previous match's winner. The port resets it per match.

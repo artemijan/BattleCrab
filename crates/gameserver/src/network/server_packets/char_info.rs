@@ -103,9 +103,9 @@ pub struct CharInfoState {
 }
 
 /// Port of `serverpackets/CharInfo` — how this player appears on *other*
-/// players' clients (the counterpart of `UserInfo` for the owner). The vehicle
-/// branch and the GM-sees-invisible variant are skipped (no boats here; hidden
-/// GMs are suppressed wholesale by the callers). `visuals` is the creature's
+/// players' clients (the counterpart of `UserInfo` for the owner). A rider is
+/// placed by their seat on the vehicle. The GM-sees-invisible variant is
+/// skipped (hidden GMs are suppressed wholesale by the callers). `visuals` is the creature's
 /// live abnormal-visual client-id list (`game_loop::abnormal::visual_effects`),
 /// passed in rather than read off the view because `PlayerView` carries no
 /// `Buffs`; `state` carries the manager-sourced fields ([`CharInfoState`]).
@@ -131,10 +131,20 @@ pub fn char_info(
     let mut w = PacketWriter::with_capacity(512);
     w.write_u8(opcodes::CHAR_INFO);
     w.write_u8(0); // Grand Crusade
-    w.write_i32(pos.x);
-    w.write_i32(pos.y);
-    w.write_i32(pos.z);
-    w.write_i32(0); // vehicle object id
+    match v.vehicle {
+        Some(seat) => {
+            w.write_i32(seat.seat_x);
+            w.write_i32(seat.seat_y);
+            w.write_i32(seat.seat_z);
+            w.write_i32(seat.boat_object_id);
+        }
+        None => {
+            w.write_i32(pos.x);
+            w.write_i32(pos.y);
+            w.write_i32(pos.z);
+            w.write_i32(0);
+        }
+    }
     w.write_i32(p.object_id);
     w.write_string(&p.name);
     w.write_i16(p.race as i16);

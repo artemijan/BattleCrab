@@ -120,6 +120,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             skill_id: param("skillId").unwrap_or(0.0) as i32,
             amount: param("amount").unwrap_or(0.0) as i32,
         }],
+        "RefuelAirship" => vec![skill::effects::SkillEffect::RefuelAirship {
+            value: param("value").unwrap_or(0.0) as i32,
+        }],
         "VitalityPointUp" => vec![skill::effects::SkillEffect::VitalityPointUp {
             value: param("value").unwrap_or(0.0) as i32,
         }],

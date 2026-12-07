@@ -595,15 +595,21 @@ pub(crate) fn use_magic_on(
 
 /// `checkUseConditions`' player block: no skill at all inside a Sayune zone
 /// (`isInsideZone(ZoneId.SAYUNE)`).
-/// `SkillCaster.checkUseConditions`: "Check if not in AirShip". Refuel
-/// Airship's exemption arrives with the effect (clan airships).
-fn refused_on_air_ship(
+/// `SkillCaster.checkUseConditions`: "Check if not in AirShip", which lets
+/// Refuel Airship through.
+pub(crate) fn refused_on_air_ship(
     world: &World,
     client_id: u32,
     object_id: i32,
     skill: &crate::model::skill::Skill,
 ) -> bool {
-    if !crate::game_loop::space::airships::in_air_ship(world, object_id) {
+    let refuels = skill.effects.iter().any(|e| {
+        matches!(
+            e,
+            crate::model::skill::effects::SkillEffect::RefuelAirship { .. }
+        )
+    });
+    if refuels || !crate::game_loop::space::airships::in_air_ship(world, object_id) {
         return false;
     }
     helpers::send_sm_and_action_failed(

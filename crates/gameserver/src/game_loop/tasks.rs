@@ -331,8 +331,23 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::DespawnNpc { npc_oid } => {
                 npc::despawn_npc_by_oid(world, npc_oid);
             }
-            ScheduledTask::AirShipArrive { ship } => {
-                crate::game_loop::space::airships::handle_arrive(world, ship);
+            ScheduledTask::AirShipArrive { ship, seq } => {
+                crate::game_loop::space::airships::handle_arrive(world, ship, seq);
+            }
+            ScheduledTask::AirShipZoneEdge { ship, seq } => {
+                crate::game_loop::space::airships::handle_zone_edge(world, ship, seq);
+            }
+            ScheduledTask::AirShipDepart { dock, seq } => {
+                crate::game_loop::space::clan_airships::handle_depart(world, dock, seq);
+            }
+            ScheduledTask::AirShipDockDecay { dock } => {
+                crate::game_loop::space::clan_airships::handle_dock_decay(world, dock);
+            }
+            ScheduledTask::AirShipCheck { ship } => {
+                crate::game_loop::space::clan_airships::handle_check(world, ship);
+            }
+            ScheduledTask::AirShipConsumeFuel { ship } => {
+                crate::game_loop::space::clan_airships::handle_consume_fuel(world, ship);
             }
             ScheduledTask::AirShipEngine { ship } => {
                 crate::game_loop::space::airships::run_schedule(world, ship);

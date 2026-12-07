@@ -339,6 +339,9 @@ pub(crate) async fn run(
                 )
                 .await
             }
+            DbCommand::SaveAirShip { owner_id, fuel } => {
+                world::save_air_ship(&db, owner_id, fuel).await
+            }
             DbCommand::SaveGlobalVariable { var, value } => {
                 world::save_global_variable(&db, var, value).await
             }

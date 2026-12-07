@@ -276,6 +276,9 @@ pub enum SkillCondition {
     /// `CanUseVitalityIncreaseItem` — the item's `amount` still fits under the
     /// vitality cap.
     VitalityRoom { amount: i32 },
+    /// `CanRefuelAirship` — the caster is on a clan airship with room for
+    /// `amount` more fuel.
+    CanRefuelAirship { amount: i32 },
 }
 
 /// `enums/ResidenceType` — [`SkillCondition::Home`]'s parameter. `FORTRESS` is

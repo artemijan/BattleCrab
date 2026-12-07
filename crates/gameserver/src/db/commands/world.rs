@@ -93,6 +93,22 @@ pub(super) async fn delete_npc_respawn(db: &DatabaseConnection, npc_id: i32) {
     );
 }
 
+pub(super) async fn save_air_ship(db: &DatabaseConnection, owner_id: i32, fuel: i32) {
+    warn_err(
+        entity::airships::Entity::insert(entity::airships::ActiveModel {
+            owner_id: Set(owner_id),
+            fuel: Set(fuel),
+        })
+        .on_conflict(
+            OnConflict::column(entity::airships::Column::OwnerId)
+                .update_column(entity::airships::Column::Fuel)
+                .to_owned(),
+        )
+        .exec(db)
+        .await,
+    );
+}
+
 pub(super) async fn save_global_variable(db: &DatabaseConnection, var: String, value: String) {
     warn_err(
         entity::global_variables::Entity::insert(entity::global_variables::ActiveModel {

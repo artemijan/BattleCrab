@@ -826,6 +826,9 @@ pub struct PlayerView<'a> {
     /// The `character_variables` bag, for `isHairAccessoryEnabled()`; `None`
     /// when the entity has none yet.
     pub variables: Option<&'a components::player::PlayerVariables>,
+    /// `getVehicle()` / `getInVehiclePosition()`: the boat or airship ridden,
+    /// and the seat on it.
+    pub vehicle: Option<&'a crate::model::boat::InVehicle>,
 }
 
 impl<'a> PlayerView<'a> {
@@ -851,6 +854,7 @@ impl<'a> PlayerView<'a> {
             skills: objects.get_component::<SkillBook>(&object_id)?,
             cursed_weapon_level: 0,
             variables: objects.get_component::<components::player::PlayerVariables>(&object_id),
+            vehicle: objects.get_component::<crate::model::boat::InVehicle>(&object_id),
         })
     }
 
@@ -897,6 +901,7 @@ impl PlayerData {
             skills: &self.skills,
             cursed_weapon_level: 0,
             variables: Some(&self.variables),
+            vehicle: None,
         }
     }
 }

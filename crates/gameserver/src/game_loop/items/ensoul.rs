@@ -21,19 +21,17 @@ use crate::data::item_data::kinds::ItemKind;
 use crate::db::ItemRow;
 use crate::game_loop::abnormal::has_abnormal_type;
 use crate::game_loop::admin::refresh_skill_list;
-use crate::game_loop::character::inventory::{self, item_id_of};
+use crate::game_loop::character::inventory::{self, item_id_of, send_disappeared};
 use crate::game_loop::character::sit_stand::is_sitting;
 use crate::game_loop::combat::has_attack_stance;
-use crate::game_loop::helpers::{
-    is_dead, player_of, send_sm_bare_to_client, send_sm_to_client, send_to_client,
-};
+use crate::game_loop::helpers::{is_dead, player_of, send_sm_bare_to_client, send_to_client};
 use crate::game_loop::items::{self, item_mana};
 use crate::game_loop::stats::passive_skills::refresh_conditioned_passives;
 use crate::model::components::commerce::{EnchantRequest, Trade};
 use crate::model::components::player::FishingSession;
 use crate::model::components::skills::{OptionSkills, SkillBook};
 use crate::model::inventory::{Inventory, ItemChange, ItemInstance};
-use crate::network::server_packets::{self as sp, SmParam, sm_ids};
+use crate::network::server_packets::{self as sp, sm_ids};
 use crate::world::World;
 
 /// Java `Item.restoreSpecialAbilities` — the data half of the load.
@@ -392,24 +390,6 @@ fn destroy_with_message(
     inventory::send_inventory_update(world, player_oid, vec![change]);
     send_disappeared(world, client_id, item_id, count);
     Some(change)
-}
-
-fn send_disappeared(world: &World, client_id: u32, item_id: i32, count: i64) {
-    if count > 1 {
-        send_sm_to_client(
-            world,
-            client_id,
-            sm_ids::S2_S1_S_DISAPPEARED,
-            &[SmParam::ItemName(item_id), SmParam::Long(count)],
-        );
-    } else {
-        send_sm_to_client(
-            world,
-            client_id,
-            sm_ids::S1_DISAPPEARED,
-            &[SmParam::ItemName(item_id)],
-        );
-    }
 }
 
 /// `RequestItemEnsoul` (0xD0 0x108) — put soul crystals into a weapon.

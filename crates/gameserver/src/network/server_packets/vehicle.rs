@@ -222,3 +222,19 @@ pub fn ex_move_to_location_in_air_ship(
     w.write_i32(heading);
     w.into_bytes()
 }
+
+/// `ExAirShipTeleportList` (0xFE 0x9B): the captain's destinations from this
+/// dock — index (from -1), fuel, and where each path ends.
+pub fn ex_air_ship_teleport_list(location_id: i32, entries: &[(i32, (i32, i32, i32))]) -> Vec<u8> {
+    let mut w = super::ex(0x9B);
+    w.write_i32(location_id);
+    w.write_i32(entries.len() as i32);
+    for (i, &(fuel, (x, y, z))) in entries.iter().enumerate() {
+        w.write_i32(i as i32 - 1);
+        w.write_i32(fuel);
+        w.write_i32(x);
+        w.write_i32(y);
+        w.write_i32(z);
+    }
+    w.into_bytes()
+}

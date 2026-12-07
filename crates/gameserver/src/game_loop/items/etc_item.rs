@@ -461,6 +461,24 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
         if skill.item_consume_id > 0 {
             has_consume_skill = true;
         }
+        // `!hasEffectType(SUMMON_PET) && !checkCondition(playable,
+        // playable.getTarget())`: the skill's own conditions, against the
+        // current target, before anything else about the cast.
+        let summons_pet = skill
+            .effects
+            .iter()
+            .any(|e| matches!(e, crate::model::skill::effects::SkillEffect::SummonPet));
+        if !summons_pet {
+            let target = crate::game_loop::combat::target::current(world, object_id).unwrap_or(0);
+            if let Err(refusal) =
+                crate::game_loop::skills::conditions::check_cast(world, object_id, &skill, target)
+            {
+                crate::game_loop::skills::conditions::send_refusal_lines(
+                    world, client_id, object_id, &skill, target, &refusal,
+                );
+                continue;
+            }
+        }
         if !check_skill_reuse(world, client_id, object_id, &skill) {
             continue;
         }
@@ -495,6 +513,10 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
                     &object_id,
                     crate::model::components::combat::QueuedAction::UseItem { item_object_id },
                 );
+                continue;
+            }
+            // `useMagic` → `SkillCaster.checkUseConditions`.
+            if skills::cast::refused_on_air_ship(world, client_id, object_id, &skill) {
                 continue;
             }
             // `start_casting` registers the reuse itself.

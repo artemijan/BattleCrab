@@ -1,6 +1,7 @@
 use super::DbEvent;
 use super::EventTx;
 use super::clear_ground_items;
+use super::load_air_ships;
 use super::load_all_block_lists;
 use super::load_bot_reports;
 use super::load_buffer_schemes;
@@ -85,6 +86,11 @@ pub(crate) async fn send_boot_events(
     // runs before the world is up, so it goes first.
     let _ = event_tx.send(DbEvent::GlobalVariablesLoaded {
         entries: load_global_variables(db).await,
+    });
+
+    // `AirShipManager.load()`.
+    let _ = event_tx.send(DbEvent::AirShipLicensesLoaded {
+        entries: load_air_ships(db).await,
     });
 
     // `ItemsOnGroundManager` construction, in Java's own order: the
