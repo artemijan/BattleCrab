@@ -228,6 +228,7 @@ mod skills_tests;
 mod snoop_tests;
 mod social_tests;
 mod special_camera_tests;
+mod spheric_barrier_tests;
 mod stat_bonus_effect_tests;
 mod stat_up_tests;
 mod stealth_tests;
@@ -1196,6 +1197,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         sub_level: 0,
         attribute_value: 0,
         end_effects: Vec::new(),
+        start_effects: Vec::new(),
         channeling_effects: Vec::new(),
         mp_per_channeling: 0,
         channeling_skill_id: 0,
@@ -2482,6 +2484,7 @@ fn passive_clan_test_skill(id: i32) -> Skill {
         sub_level: 0,
         attribute_value: 0,
         end_effects: Vec::new(),
+        start_effects: Vec::new(),
         channeling_effects: Vec::new(),
         mp_per_channeling: 0,
         channeling_skill_id: 0,
@@ -2577,6 +2580,7 @@ fn clan_advent_test_skill() -> Skill {
         sub_level: 0,
         attribute_value: 0,
         end_effects: Vec::new(),
+        start_effects: Vec::new(),
         channeling_effects: Vec::new(),
         mp_per_channeling: 0,
         channeling_skill_id: 0,

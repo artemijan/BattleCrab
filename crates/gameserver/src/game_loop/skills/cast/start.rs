@@ -304,6 +304,17 @@ pub(crate) fn begin_cast(
             cast_seq: seq,
         },
     );
+    // "Trigger any skill cast start effects." — on a creature target only.
+    if !skill.start_effects.is_empty() && crate::game_loop::npc::is_creature(world, target_oid) {
+        let started = Skill {
+            effects: skill.start_effects.clone(),
+            self_continuous: false,
+            ..skill.clone()
+        };
+        crate::game_loop::skills::effects::apply_skill_effects(
+            world, caster_oid, target_oid, &started,
+        );
+    }
 }
 
 /// Every cast-stop path funnels here — Java `SkillCaster.stopCasting`: free

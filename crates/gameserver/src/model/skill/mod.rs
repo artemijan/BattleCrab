@@ -266,6 +266,10 @@ pub struct Skill {
     /// end-effect fires skill 6091 for the paralysis its own description
     /// promises. Without it Anchor did half its job.
     pub end_effects: Vec<SkillEffect>,
+    /// Java `EffectScope.START` (`<startEffects>`) — applied to the target as
+    /// the cast begins, instants only (Imprint of Light/Darkness'
+    /// `TakeCastleStart`).
+    pub start_effects: Vec<SkillEffect>,
     /// Java `mpPerChanneling` — MP drained per channeling tick, **defaulting
     /// to `mpConsume`** (`set.getInt("mpPerChanneling", _mpConsume)`), so a
     /// channeling skill without the tag still drains. Running dry aborts the
@@ -490,6 +494,7 @@ impl Default for Skill {
             pvp_effects: Vec::new(),
             channeling_effects: Vec::new(),
             end_effects: Vec::new(),
+            start_effects: Vec::new(),
             mp_per_channeling: 0,
             channeling_skill_id: 0,
             channeling_tick_ms: 0,
@@ -768,6 +773,9 @@ impl Skill {
                 // pipeline instead of needing its own plumbing.
                 // `DamageShield`/`VampiricAttack` are the same shape: Java
                 // handlers that only `pump` additive stats.
+                SkillEffect::SphericBarrier { amount } => {
+                    vec![one(Stat::SphericBarrierRange, *amount)]
+                }
                 SkillEffect::DamageShield { amount } => {
                     vec![one(Stat::ReflectDamagePercent, *amount)]
                 }

@@ -644,6 +644,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // (like `VampiricAttack`) rather than dropping the buff
         // whole at the empty-effects guard — it must still show
         // and expire.
+        "SphericBarrier" => vec![skill::effects::SkillEffect::SphericBarrier {
+            amount: param("amount").unwrap_or(0.0),
+        }],
         "DamageShield" => vec![skill::effects::SkillEffect::DamageShield {
             amount: param("amount").unwrap_or(0.0),
         }],

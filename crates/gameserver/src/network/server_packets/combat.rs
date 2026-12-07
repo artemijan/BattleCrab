@@ -201,6 +201,7 @@ pub fn social_action(object_id: i32, action_id: i32) -> Vec<u8> {
 pub mod magic_attack_info {
     pub const CRITICAL: i32 = 1;
     pub const CRITICAL_HEAL: i32 = 2;
+    pub const RESISTED: i32 = 6;
 }
 
 /// `ExMagicAttackInfo` — the popup `type` over `target`, as `caster` sees it.

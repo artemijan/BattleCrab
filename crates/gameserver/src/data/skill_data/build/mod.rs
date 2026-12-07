@@ -262,6 +262,8 @@ pub(crate) fn build_skill(
         // `applyEffectScope(END, info, true, false)`: instant effects only — a
         // continuous one is never started. Protection of Faith's END
         // `TrackLimitedSkill` is the one on this dist, so it does nothing.
+        // `applyEffectScope(START, info, true, false)`: instants only, as END.
+        let start_effects = build_scope(EffectScope::Start);
         let end_effects: Vec<_> = build_scope(EffectScope::End)
             .into_iter()
             .filter(|e| !matches!(e, skill::effects::SkillEffect::TrackLimitedSkill))
@@ -380,6 +382,7 @@ pub(crate) fn build_skill(
             pve_effects,
             pvp_effects,
             channeling_effects,
+            start_effects,
             end_effects,
             basic_property: value_at(values, "basicProperty", level)
                 .map(skill::BasicProperty::from_xml)

@@ -884,31 +884,49 @@ pub(super) fn absorb_damage_start(world: &mut World, effected: i32, damage: f64,
     }
 }
 
-/// The `AbsorbDamage` listeners of `OnCreatureDamageReceived`: each sees the
-/// event's own damage, and the last one's `DamageReturn` (they all override)
-/// is the damage that goes on. `None` with no shield or on a DoT tick.
+/// The overriding listeners of `OnCreatureDamageReceived`, in the order the
+/// buffs started: each sees the event's own damage, and the last override is
+/// the damage that goes on (`EventDispatcher` keeps a later result only when
+/// it overrides). `AbsorbDamage` always overrides and skips DoT ticks;
+/// `SphericBarrier` overrides to 0 only for an attacker beyond its range.
+/// `None` when nothing overrode.
 pub(crate) fn absorb_damage(
     world: &mut World,
     victim: i32,
+    attacker: i32,
     damage: f64,
     hit: DamageHit,
 ) -> Option<f64> {
     use crate::model::components::skills::AbsorbDamagePools;
-    if hit.dot {
-        return None;
+    enum Listener {
+        Absorb(i32, bool),
+        Barrier(f64),
     }
-    let shields: Vec<(i32, bool)> = started_skills(world, victim)
+    let listeners: Vec<Listener> = started_skills(world, victim)
         .into_iter()
         .flat_map(|s| {
             let id = s.id;
             s.effects.into_iter().filter_map(move |e| match e {
-                SkillEffect::AbsorbDamage { per, .. } => Some((id, per)),
+                SkillEffect::AbsorbDamage { per, .. } => Some(Listener::Absorb(id, per)),
+                SkillEffect::SphericBarrier { amount } => Some(Listener::Barrier(amount)),
                 _ => None,
             })
         })
         .collect();
     let mut out = None;
-    for (skill_id, per) in shields {
+    for listener in listeners {
+        let (skill_id, per) = match listener {
+            Listener::Barrier(range) => {
+                if crate::geo::distance::distance_3d(world, attacker, victim)
+                    .is_some_and(|d| d > range)
+                {
+                    out = Some(0.0);
+                }
+                continue;
+            }
+            Listener::Absorb(..) if hit.dot => continue,
+            Listener::Absorb(skill_id, per) => (skill_id, per),
+        };
         let pools = world
             .objects
             .get_component::<AbsorbDamagePools>(&victim)

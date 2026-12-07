@@ -275,6 +275,7 @@ pub mod sm_ids {
     /// "$c1 has resisted your $s2." — a debuff failed its landing roll
     /// (`Formulas.calcEffectSuccess`). Params: `[Text(targetName), SkillName]`.
     pub const C1_HAS_RESISTED_YOUR_S2: i16 = 139;
+    pub const THE_OPPOSING_CLAN_HAS_STARTED_S1: i16 = 287;
     /// "Drain was only 50% successful." — `calcMagicDam`'s half-damage branch
     /// on an HP-drain skill.
     pub const DRAIN_WAS_ONLY_50_SUCCESSFUL: i16 = 156;

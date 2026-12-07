@@ -16,7 +16,7 @@
 
 mod battlefield;
 mod capture;
-mod doors;
+pub(crate) mod doors;
 mod mercenaries;
 // Unlike the tick drivers in `game_loop/mod.rs`, this re-export is load-bearing:
 // `game_loop::tests` is a **sibling** of `siege`, not a descendant, so it cannot

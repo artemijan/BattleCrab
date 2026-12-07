@@ -1875,6 +1875,16 @@ pub enum SkillEffect {
         magic_type: i32,
         amount: f64,
     },
+    /// `handlers/skill/effects/TakeCastleStart.java` — the Imprint skills'
+    /// `<startEffects>`: the castle's defenders are told the engraving began.
+    TakeCastleStart,
+    /// `handlers/skill/effects/SphericBarrier.java` — Spallation (16843,
+    /// 30515) and the Legendary Cloak's (28015, 28019): `amount` onto
+    /// `SPHERIC_BARRIER_RANGE`, and a damage listener that zeroes any hit from
+    /// an attacker farther than `amount` (DoT ticks included).
+    SphericBarrier {
+        amount: f64,
+    },
     /// `handlers/effecthandlers/DamageShield.java` — `Stat.REFLECT_DAMAGE_PERCENT`:
     /// reflects `amount`% of received damage back at the attacker. Backs Song of
     /// Vengeance (305). The combat damage-reflect path isn't modeled yet, so this

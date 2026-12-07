@@ -755,8 +755,9 @@ pub(crate) fn record_dropped_scope(
 /// first stage holds the body rigid, the end-effect fires skill 6091 for the
 /// paralysis its own description promises.
 ///
-/// `START` is still parsed as [`Self::Other`] and dropped — no reachable skill
-/// on this dist declares one. `CHANNELING` feeds `Skill.channeling_effects`,
+/// `START` feeds `Skill.start_effects`, applied when a cast begins
+/// (`SkillCaster.startCasting`): the Imprint skills' siege announcement.
+/// `CHANNELING` feeds `Skill.channeling_effects`,
 /// applied per `ChannelingTick` (PLAN_G19_GROUND_CHANNELING.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum EffectScope {
@@ -765,6 +766,7 @@ pub(crate) enum EffectScope {
     Pve,
     Pvp,
     Channeling,
+    Start,
     End,
     Other,
 }
@@ -777,6 +779,7 @@ impl EffectScope {
             "pveEffects" => Self::Pve,
             "pvpEffects" => Self::Pvp,
             "channelingEffects" => Self::Channeling,
+            "startEffects" => Self::Start,
             "endEffects" => Self::End,
             _ => Self::Other,
         }

@@ -369,6 +369,9 @@ pub enum Stat {
     ReduceDeathPenaltyByMob,
     ReduceDeathPenaltyByPvp,
     ReduceDeathPenaltyByRaid,
+    /// Java `Stat.SPHERIC_BARRIER_RANGE`, from `SphericBarrier` (Spallation):
+    /// a debuff cast from farther away is resisted (`calcEffectSuccess`).
+    SphericBarrierRange,
     Breath,
     /// Java `Stat.FALL` ("fall") — despite the name of its only effect
     /// (`SafeFallHeight`), this modifies the **damage** a fall deals, not the

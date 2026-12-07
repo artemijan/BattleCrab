@@ -239,10 +239,47 @@ pub(crate) fn apply_continuous_effects(
     // `abnormalType` shrugs it off outright. That is what makes the long-ritual
     // skills uninterruptible — 176 skills declare a list, 146 of them the full
     // crowd-control set.
+    //
+    // Then the `SPHERIC_BARRIER_RANGE` clause (Spallation): a debuff from
+    // farther than the range is resisted. Either way the caster hears
+    // `C1_HAS_RESISTED_YOUR_S2` and sees the `RESISTED` popup.
     if skill.is_debuff
         && caster_oid != target_oid
-        && casting_resists_abnormal(world, target_oid, &skill.abnormal_type)
+        && (casting_resists_abnormal(world, target_oid, &skill.abnormal_type) || {
+            let range = crate::game_loop::helpers::stat_value(
+                world,
+                target_oid,
+                crate::model::stats::Stat::SphericBarrierRange,
+                0.0,
+            );
+            range > 0.0
+                && crate::geo::distance::distance_3d(world, caster_oid, target_oid)
+                    .is_some_and(|d| d > range)
+        })
     {
+        use crate::network::server_packets::{self, SmParam, sm_ids};
+        let target_name = super::creature_name(world, target_oid);
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            caster_oid,
+            sm_ids::C1_HAS_RESISTED_YOUR_S2,
+            &[
+                SmParam::Text(target_name),
+                SmParam::SkillName {
+                    id: skill.id,
+                    level: skill.level,
+                },
+            ],
+        );
+        crate::game_loop::helpers::send_to_player(
+            world,
+            caster_oid,
+            server_packets::ex_magic_attack_info(
+                caster_oid,
+                target_oid,
+                server_packets::magic_attack_info::RESISTED,
+            ),
+        );
         return false;
     }
     // Java gates this on **`activateRate != -1` alone** — not on `isBad()`.

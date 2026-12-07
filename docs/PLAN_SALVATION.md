@@ -694,6 +694,14 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - Follow-up to Shilen's Breath: its chance roll runs on every player death that is not exempt, a player killer included (Java rolls before the reputation term), and before the cursed-weapon disappear roll. Three cursed-weapon tests had queued a single forced roll for that disappear roll, and the breath roll took it, which made them flaky; they now queue the breath roll first.
 - Deferred: `SummonHallucination` (Clone Attack 10532) needs the `Doppelganger` NPC and its AI (new gap below).
 
+**`SphericBarrier`, the START scope and `TakeCastleStart` — done 2026-12-07, from Salvation's Java (Essence has neither).**
+- `SphericBarrier` (Spallation 16843/30515, the Legendary Cloak's 28015/28019): `amount` onto the new `Stat::SphericBarrierRange`.
+  - Its damage listener zeroes a hit, DoT ticks included, from an attacker farther away than `amount`. It shares `absorb_damage`'s loop with `AbsorbDamage`, in buff-start order, because `EventDispatcher` keeps the last *overriding* result and an in-range barrier hit does not override.
+  - `calcEffectSuccess` resists a debuff from beyond the range. That clause sits beside the casting-`abnormalResists` one, and both now send `C1_HAS_RESISTED_YOUR_S2` and the `RESISTED` (6) `ExMagicAttackInfo` popup, as Java does. The casting clause used to resist silently.
+- `<startEffects>` (Java `EffectScope.START`) are now built, instants only, into `Skill.start_effects`. `begin_cast` applies them to a creature target as the cast starts (`SkillCaster.startCasting`), for players and NPCs alike.
+- `TakeCastleStart` (Imprint of Light/Darkness 19034/19035): with the siege of the artifact's castle running, its defenders hear `THE_OPPOSING_CLAN_HAS_STARTED_S1` (287) naming the skill (`announceToPlayer(…, false)`).
+- The census is down to 29 entries: traps (17), fortresses (`TakeFort`, `TakeFortStart`, the two Fortress escape scrolls), teleport bookmarks, airships, the Block Checker, the Doppelganger, and `TeleportToNpc`, which Java itself drops.
+
 **Gaps found while porting it** (each its own slice):
 - **Doppelganger.** `Doppelganger` and `DoppelgangerAI` (Incarnation 13302–13308: summoned clones that follow their summoner, take its target and attack) are unported, so Clone Attack's `SummonHallucination` has nothing to spawn.
 - The Adventurers' Guide and Black Judge scripts (`setShilensBreathDebuffLevel`, lowering a level 3+ breath to 2) are unported.

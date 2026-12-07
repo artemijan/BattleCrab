@@ -1147,6 +1147,13 @@ pub(crate) fn apply_skill_effects(
                 // `BuildCampSkillCondition`).
                 crate::game_loop::siege::place_siege_flag(world, caster_oid, *advanced);
             }
+            SkillEffect::TakeCastleStart => crate::game_loop::siege::doors::announce_engraving_start(
+                world,
+                caster_oid,
+                target_oid,
+                skill.id,
+                skill.level,
+            ),
             SkillEffect::TakeCastle { side } => {
                 crate::game_loop::siege::engrave(world, caster_oid, target_oid, *side);
             }
@@ -1454,7 +1461,8 @@ pub(crate) fn apply_skill_effects(
             // a hit.
             SkillEffect::MagicMpCost { .. }
             | SkillEffect::Reuse { .. }
-            | SkillEffect::DamageShield { .. } => {}
+            | SkillEffect::DamageShield { .. }
+            | SkillEffect::SphericBarrier { .. } => {}
         }
     }
 
