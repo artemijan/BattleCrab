@@ -518,9 +518,15 @@ impl<'w> QuestCtx<'w> {
         if !in_range(self.world, pick, self.npc) {
             return false;
         }
-        self.player = pick;
-        self.client_id = client_for_player(self.world, pick).unwrap_or(0);
+        self.retarget(pick);
         true
+    }
+
+    /// Point this ctx at another player, so every later give/set lands on
+    /// them: for scripts that pick a party member their own way.
+    pub fn retarget(&mut self, player: i32) {
+        self.player = player;
+        self.client_id = client_for_player(self.world, player).unwrap_or(0);
     }
 
     /// `addSpawn(npcId, x, y, z, heading, false, 0)` **without** any attack

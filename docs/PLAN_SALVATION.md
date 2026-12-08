@@ -1127,6 +1127,14 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F39 `AddPcCafePoints` sends `ExPCCafePointInfo(currentPoints, upgradePoints, 1)`, the old total as the total and the new total as the amount added. The port sends the new total and the amount.
 - [x] F41 The single-target traps (Fire, Binding, Oblivion, Explosion: `ENEMY` + `SINGLE`) trigger on `getTargetsAffected(trap, trap)`. Java's `Single` scope answers with the trap itself, so they went off a second after being laid and their `ENEMY` cast at themselves failed. The port waits for the nearest non-friend within the template's aggro range and casts at it.
 - [x] F42 Detect Trap, Find Trap and Flare sweep `AffectObject.INVISIBLE` (`isInvisible()`), but a trap hides through `canBeSeen` and is never invisible, so they reached no trap. The port's `INVISIBLE` also takes a trap the caster cannot see.
+- [x] F74 `Q00620_FourGoblets`'s Sealed Box openings: the Chamberlain's (`19`) takes a box without checking for one, and in its fourth roll branch a misplaced brace hands out an A/B/S weapon enchant scroll every time, on top of any armor scroll; Ghost of Wigoth's (`11`) never shows its nothing-inside pages (`reward == 0` hangs off the roll chain). The port opens a box only when there is one, with Wigoth's table for both, and shows the empty-box pages when nothing came out.
+- [x] F73 `Q00620_FourGoblets`'s 1000-relic recipe trade gives `qs.getInt(event)`, a variable never set, so item 0. The port gives the recipe the button names.
+- [x] F72 `Q00620_FourGoblets` gives a boss's goblet to `getRandomPartyMember(killer, 3)`, but the quest has only conds 1 and 2, so no goblet ever drops and the quest cannot be finished. The port gives it to a cond-1 party member within Java's 1000 of the boss.
+- [x] F71 `Q00662_AGameOfCards`'s Klump answers a just-accepted player (cond 1, no hand) with the no-quest page, and after a game (cond 0) always with "you haven't collected 50 Red Gems", even holding 50; the play button is only reachable through the rules pages' `return`. The port answers a talk with no hand in play as `return` does, by gem count.
+- [x] F70 `Q00421_LittleWingsBigAdventure`'s `onKill` spawns 20 Soul of Tree Guardians but orders the dead tree, not them, to attack the killer, so the ambush stands idle. The port sets each guardian on the killer.
+- [x] F69 `Q00420_LittleWing` sends a Shamhai hunter after Lesser Basilisks only (`drake_hunt` holds one id), though its egg table gives Shamhai eggs for Basilisks too and it registers them for kills. The port counts any monster whose egg is the hunted drake's.
+- [x] F68 `Q00622_SpecialtyLiquorDelivery`'s Jeremy calls `takeItems(player, -1, SPECIAL_DRINK_PRICE)` with its arguments swapped, so the five payment slips are never taken. The port takes them.
+- [x] F67 `Q00617_GatherTheFlames` runs `31539-04`, `31539-06` and `32049-02` through Vulcan's 1000-torch random payout: "I don't want to trade" and "I want to continue collecting" pay out (or answer no-quest under 1000), and Rooney's "Receive reward again" sells 1000 torches at random instead of reopening his 1200-torch list. The port shows `31539-06` as a page and answers the other two as talking to Vulcan or Rooney does; only "Let's trade" pays.
 - [x] F66 `Q00643_RiseAndFallOfTheElrokiTribe` keeps Karakawei's `isFirstTalk` as a field on the quest singleton, so his introduction plays once per server and every later visitor is greeted "You are the adventurer from earlier". The port keeps the flag per player, as a quest variable.
 - [x] F65 `Q00126_TheNameOfEvil2`'s Bone Powder event (`32122-7.html`) and Mushika's reward event (`32114-3.html`) check nothing, so a replayed bypass gives more powder, or the whole reward again even after completion (`getQuestState(player, false)` returns the completed state). The port answers them only at cond 17 and 23, where their buttons appear.
 - [x] F64 `Q00125_TheNameOfEvil1`'s Balu Kaimu answers past his step with Ulu's page `32119-18.html` (a copy-paste slip); the quest ships Balu's own `32120-18.html`, which the port shows.
@@ -1453,8 +1461,8 @@ not hand-kept. The second is the 28 re-checks.
 
 **Quest census — done 2026-12-08.** `crates/tools/tests/quest_census.rs`.
 - It counts the `Q<id>_<Name>/` folders with a Java script (557; `QuestMasterHandler.java` sits beside them and is not one) against the quest ids `scripts::build_registry` registers (40), and fails when either moves, or when the port registers a quest Salvation does not have.
-- `INTERLUDE_ERA` lists the 28 ports still to re-check against Salvation's Java; an id comes off when its quest is re-checked.
-- `dump_quests_tsv` (ignored) writes `target/quests.tsv`: id, name, start level, band and status (todo, recheck, done), ordered by level. The start level is read off `addCondMinLevel`/`addCondLevel`, a `getLevel()` check or a `MIN_LEVEL` constant; 20 quests have none it can read.
+- `INTERLUDE_ERA` listed the 28 ports still to re-check against Salvation's Java; it went with the last re-check.
+- `dump_quests_tsv` (ignored) writes `target/quests.tsv`: id, name, start level, band and status (todo, done), ordered by level. The start level is read off `addCondMinLevel`/`addCondLevel`, a `getLevel()` check or a `MIN_LEVEL` constant; 20 quests have none it can read.
 - Done / total by start level, 2026-12-08 (re-checks not counted as done):
 
   | Band | Done | Total |
@@ -1484,6 +1492,17 @@ not hand-kept. The second is the 28 re-checks.
 - 110 and 111 show `noquestlevelreward.html` when the player has dropped below the level by the time of the reward (new `QuestCtx::no_quest_level_reward_html`).
 - The test helper `decode_any_html` read any extended packet as a page; it now takes only `NpcHtmlMessage` and `ExNpcQuestHtmlMessage`.
 - F61–F66 fixed. `INTERLUDE_ERA` is down to 9: 210, 344, 420, 421, 617, 620, 622, 623, 662.
+
+**Quest re-checks, batch 3 (210, 344, 420, 421, 617, 620, 622, 623, 662) — done 2026-12-08.** The re-checks are finished: all 40 ported quests follow Salvation's Java.
+- **Obtain a Wolf Pet (210):** steps advance quietly (`setCond(n)`), a step that doesn't apply shows nothing, and the level gate is the start condition.
+- **1000 Years, the End of Lamentation (344):** Salvation's level window, 48–55, with its `nolevel.html` (the port had Interlude's 52 cap).
+- **Little Wing (420):** Salvation's materials (Accessory Gems, Armor Fragments, Cokes) and stone breakers (the Nymphs, seeds and Apherus); a Fairy Dust reward is one Dragonflute (the port gave two); F69.
+- **Little Wing's Big Adventure (421):** the trees speak their `NpcStringId`s; F70. Salvation ships the hatchling and strider pets, so the old "dist-data gap" note is gone.
+- **A Game of Cards (662):** Salvation's 31 gem monsters, gems and prizes by plain `giveItems`, and Java's own party pick (the killer twice, plus members holding the quest); F71.
+- **Four Goblets (620):** F72–F74. **Gather the Flames (617):** F67. **Specialty Liquor Delivery (622):** F68.
+- Party kill credit replaces the killer-only kills in 344, 420, 617, 623 and 662.
+- New `QuestCtx::retarget` and `QuestCtx::party_members`, for scripts that pick a party member their own way.
+- Census by start level, done / total: 1–19 2/21, 20–39 6/28, 40–59 3/57, 60–75 11/63, 76–84 11/94, 85–99 7/195, 100+ 0/79, unknown 0/20. Next: new quests by band, interleaved with the mechanics slices.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.

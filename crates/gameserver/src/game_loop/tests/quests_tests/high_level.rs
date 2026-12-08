@@ -82,7 +82,7 @@ fn quest_q00617_gather_the_flames() {
     register_npc(&mut world, 22634, "Monster", 74);
     add_test_npc(&mut world, NPC_OID, 31539, "Folk", 70, 100, 0, 0); // Vulcan
     add_test_npc(&mut world, NPC_OID + 1, 32049, "Folk", 70, 100, 0, 0); // Rooney
-    let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     world
         .objects
         .get_component_mut::<Player>(&3001)
@@ -109,6 +109,17 @@ fn quest_q00617_gather_the_flames() {
     );
     // Vulcan: 1000 torches → one random S-grade recipe (force index 0 → 6881).
     inject(&mut world, 3001, 0x7264_0000, 7264, 998);
+    // F67: "I don't want to trade right now" keeps the torches.
+    handle_request_bypass_to_server(
+        &mut world,
+        1,
+        &bypass_body(&format!("npc_{NPC_OID}_Script {q} 31539-06.html")),
+    );
+    assert_eq!(
+        item_count(&world, 3001, 7264),
+        1000,
+        "declining pays nothing"
+    );
     world.force_roll(0); // getRandomEntry index
     handle_request_bypass_to_server(
         &mut world,
@@ -119,6 +130,18 @@ fn quest_q00617_gather_the_flames() {
     assert_eq!(item_count(&world, 3001, 7264), 0, "1000 torches consumed");
     // Rooney: 1200 torches → the chosen recipe 6883.
     inject(&mut world, 3001, 0x7264_0001, 7264, 1200);
+    // F67: "Receive reward again" reopens Rooney's list; it sells nothing.
+    drain(&mut rx);
+    handle_request_bypass_to_server(
+        &mut world,
+        1,
+        &bypass_body(&format!("npc_{}_Script {q} 32049-02.html", NPC_OID + 1)),
+    );
+    assert_eq!(item_count(&world, 3001, 7264), 1200, "no random sale");
+    assert!(
+        any_html(&mut rx).contains("Forgotten Blade"),
+        "Rooney's list"
+    );
     handle_request_bypass_to_server(
         &mut world,
         1,
@@ -720,7 +743,7 @@ fn quest_q00620_four_goblets() {
 fn quest_q00662_a_game_of_cards() {
     const KLUMP: i32 = 30845;
     const RED_GEM: i32 = 8765;
-    const BLOOD_QUEEN: i32 = 20142; // chip value 232
+    const DEATH_AGENT: i32 = 20958; // chip value 283
     const ONE_PAIR_PRIZE: i32 = 956; // i6 == 10 pays 2× item 956
     let q = "Q00662_AGameOfCards";
 
@@ -734,13 +757,13 @@ fn quest_q00662_a_game_of_cards() {
         ],
     );
     {
-        register_npc(&mut world, BLOOD_QUEEN, "Monster", 63);
+        register_npc(&mut world, DEATH_AGENT, "Monster", 63);
     }
     let klump = NPC_OID;
     let mob = NPC_OID + 1;
     add_test_npc(&mut world, klump, KLUMP, "Folk", 63, 100, 200, 0);
-    add_test_npc(&mut world, mob, BLOOD_QUEEN, "Monster", 63, 300, 300, 0);
-    let _rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
+    add_test_npc(&mut world, mob, DEATH_AGENT, "Monster", 63, 300, 300, 0);
+    let mut rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
     world
         .objects
         .get_component_mut::<Player>(&3001)
@@ -759,11 +782,18 @@ fn quest_q00662_a_game_of_cards() {
         &bypass_body(&format!("npc_{klump}_Script {q}")),
     );
     ev(&mut world, "30845-03.htm");
+    // F71: back at Klump with no hand dealt, the gem-count menu.
+    let talk = |w: &mut World| {
+        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{klump}_Script {q}")));
+    };
+    drain(&mut rx);
+    talk(&mut world);
+    assert!(any_html(&mut rx).contains("haven't collected 50"));
 
-    // A Blood Queen kill (value 232 < forced roll 999) drops a chip.
-    world.force_roll(999); // roll(1000) → 999 > 232
-    world.force_roll(0); // roll_f64 for the give
-    quests::notify_kill(&mut world, 3001, mob, BLOOD_QUEEN, false);
+    // A Death Agent kill (value 283 < forced roll 999) drops a chip.
+    world.force_roll(0); // the pick among [killer, killer]
+    world.force_roll(999); // roll(1000) → 999 > 283
+    quests::notify_kill(&mut world, 3001, mob, DEATH_AGENT, false);
     assert_eq!(
         item_count(&world, 3001, RED_GEM),
         1,
@@ -773,6 +803,9 @@ fn quest_q00662_a_game_of_cards() {
     // Stake 50 chips and deal a forced hand: raw [1,15,2,3,4] folds to values
     // [1,1,2,3,4] — a single pair (i1 == i2).
     inject(&mut world, 3001, 0x0066_2000, RED_GEM, 49); // top up to 50
+    drain(&mut rx);
+    talk(&mut world);
+    assert!(any_html(&mut rx).contains("Ready to play some cards"));
     for r in [0, 14, 1, 2, 3] {
         world.force_roll(r); // roll(70)+1 → the five raw cards
     }
@@ -805,4 +838,47 @@ fn quest_q00662_a_game_of_cards() {
         0,
         "the board is cleared after scoring"
     );
+}
+
+/// F72: a boss's goblet goes to a cond-1 party member near the boss, even
+/// when the killer has no quest. F74: the Chamberlain opens no box that
+/// isn't there.
+#[test]
+fn q00620_goblet_to_party_member_and_no_free_box() {
+    const GOBLET_1: i32 = 7256;
+    const SEALED_BOX: i32 = 7255;
+    let q = "Q00620_FourGoblets";
+    let (mut world, _db, _l) = quest_test_world();
+    add_quest_items(
+        &mut world,
+        &[(GOBLET_1, "goblet", true), (SEALED_BOX, "box", true)],
+    );
+    register_npc_hp(&mut world, 25339, "Monster", 78, 100.0);
+    add_test_npc(&mut world, NPC_OID, 31919, "Folk", 78, 100, 0, 0); // Chamberlain
+    let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0); // the killer, questless
+    let _rx2 = ingame_player(&mut world, 2, 3005, 40, 0, 0);
+    let qs = world
+        .objects
+        .get_component_mut::<model::components::social::Quests>(&3005)
+        .unwrap();
+    let st = qs.0.entry(q.to_string()).or_default();
+    st.state = model::quest::state::STARTED;
+    st.vars.insert("cond".to_string(), "1".to_string());
+    make_party(&mut world, &[3001, 3005], LootRule::FindersKeepers);
+
+    add_test_npc(&mut world, NPC_OID + 40, 25339, "Monster", 78, 30, 0, 0);
+    world.force_rolls([0, 0]);
+    game_loop::npc::npc_do_die(&mut world, NPC_OID + 40, 3001);
+    assert_eq!(item_count(&world, 3005, GOBLET_1), 1, "the member's goblet");
+
+    // Player 2 at the Chamberlain with no Sealed Box: nothing is paid out
+    // (a first roll of 0 would be the 10,000 Adena prize).
+    let adena = item_count(&world, 3005, 57);
+    world.force_roll(0);
+    handle_request_bypass_to_server(
+        &mut world,
+        2,
+        &bypass_body(&format!("npc_{NPC_OID}_Script {q} 19")),
+    );
+    assert_eq!(item_count(&world, 3005, 57), adena, "no box, no treasure");
 }

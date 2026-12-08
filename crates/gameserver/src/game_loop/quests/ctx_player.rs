@@ -278,6 +278,11 @@ impl<'w> QuestCtx<'w> {
         crate::game_loop::party::command_channel::party_id_of(self.world, self.player).is_some()
     }
 
+    /// `player.getParty().getMembers()`, empty when not in a party.
+    pub fn party_members(&self) -> Vec<i32> {
+        crate::game_loop::party::party_members(self.world, self.player).unwrap_or_default()
+    }
+
     /// `AttackStanceTaskManager.hasAttackStanceTask(player)`.
     pub fn has_attack_stance(&self) -> bool {
         crate::game_loop::combat::has_attack_stance(self.world, self.player)

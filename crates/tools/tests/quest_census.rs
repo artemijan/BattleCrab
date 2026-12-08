@@ -21,10 +21,6 @@ use common::DIST;
 /// the 28 Interlude-era ports.
 const PORTED: usize = 40;
 
-/// Quests ported against Interlude's Java that still need checking against
-/// Salvation's. Strike an id off once its quest has been re-checked.
-const INTERLUDE_ERA: &[i32] = &[210, 344, 420, 421, 617, 620, 622, 623, 662];
-
 /// One Java quest: its id, name and the level its start condition asks for.
 struct JavaQuest {
     id: i32,
@@ -142,14 +138,6 @@ fn quest_coverage_matches_the_recorded_figures() {
         PORTED,
         "the port's quest count moved; update PORTED (and the plan)"
     );
-    let unported: Vec<_> = INTERLUDE_ERA
-        .iter()
-        .filter(|id| !ported.contains(id))
-        .collect();
-    assert!(
-        unported.is_empty(),
-        "INTERLUDE_ERA lists unported quests: {unported:?}"
-    );
 }
 
 /// `id<TAB>name<TAB>min level<TAB>band<TAB>status`, by band then id, and a
@@ -163,12 +151,10 @@ fn dump_quests_tsv() {
     let mut out = String::new();
     let mut summary: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
     for q in &java {
-        let status = if !ported.contains(&q.id) {
-            "todo"
-        } else if INTERLUDE_ERA.contains(&q.id) {
-            "recheck"
-        } else {
+        let status = if ported.contains(&q.id) {
             "done"
+        } else {
+            "todo"
         };
         let b = band(q.min_level);
         let row = summary.entry(b).or_default();

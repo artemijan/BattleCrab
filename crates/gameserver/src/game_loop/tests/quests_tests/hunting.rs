@@ -97,3 +97,32 @@ fn quest_q00344_1000_years_the_end_of_lamentation() {
     );
     assert_eq!(item_count(&world, 3001, 4269), 0, "articles consumed");
 }
+
+/// Gilmore takes levels 48–55 (Salvation's `addCondLevel(48, 55)`); above
+/// that the start gate answers `nolevel.html`.
+#[test]
+fn q00344_level_window_is_48_to_55() {
+    let (mut world, _db, _l) = quest_test_world();
+    add_test_npc(&mut world, NPC_OID, 30754, "Folk", 50, 100, 0, 0); // Gilmore
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let q = "Q00344_1000YearsTheEndOfLamentation";
+    for (level, expect) in [
+        (55, "so they can rest in peace"),
+        (56, "max Lv.55"),
+        (47, "max Lv.55"),
+    ] {
+        world
+            .objects
+            .get_component_mut::<Player>(&3001)
+            .unwrap()
+            .level = level;
+        drain(&mut rx);
+        handle_request_bypass_to_server(
+            &mut world,
+            1,
+            &bypass_body(&format!("npc_{NPC_OID}_Script {q}")),
+        );
+        let html = any_html(&mut rx);
+        assert!(html.contains(expect), "level {level}: {html}");
+    }
+}

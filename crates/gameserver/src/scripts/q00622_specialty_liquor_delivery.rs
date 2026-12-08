@@ -4,6 +4,10 @@
 //! each swapping a drink for a payment slip. Five slips back to Jeremy (cond 7),
 //! then Lietta (31267) pays a weighted 1000-slot reward. A pure delivery chain,
 //! `cond` 1 → 7, no kills.
+//!
+//! F68: Jeremy's `takeItems(player, -1, SPECIAL_DRINK_PRICE)` has its
+//! arguments swapped (item -1, count 7198), so the five payment slips are
+//! never taken and ride along until the quest exits. Here Jeremy takes them.
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const JEREMY: i32 = 31521;

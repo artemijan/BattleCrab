@@ -1,5 +1,5 @@
 //! 1000 Years, the End of Lamentation (344) — `quests/Q00344_1000YearsTheEndOfLamentation`.
-//! Gilmore (30754, level 48–52) sends the player into the Cave of Trials for
+//! Gilmore (30754, level 48–55) sends the player into the Cave of Trials for
 //! Articles of Sacrifice off the Cave Servants. Turning a batch in is a gamble:
 //! usually it just sells for 60 adena each, but the more you hand over the
 //! likelier you instead get one of four ancient relics — and each relic goes to
@@ -19,6 +19,7 @@ const OLD_HILT: i32 = 4271;
 const TOTEM_NECKLACE: i32 = 4272;
 const CRUCIFIX: i32 = 4273;
 const MIN_LEVEL: i32 = 48;
+const MAX_LEVEL: i32 = 55;
 
 /// `MONSTER_CHANCES`: per-mob Article drop chance (0..1 for `giveItemRandomly`).
 fn article_chance(npc_id: i32) -> Option<f64> {
@@ -71,9 +72,9 @@ impl QuestScript for Q003441000YearsTheEndOfLamentation {
         &[ARTICLES, OLD_KEY, OLD_HILT, TOTEM_NECKLACE, CRUCIFIX]
     }
 
-    /// `addCondMaxLevel(52, getNoQuestMsg(null))`.
+    /// `addCondLevel(48, 55, "nolevel.html")`.
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() > 52).then(|| ctx.no_quest_html())
+        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "nolevel.html")
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -82,7 +83,7 @@ impl QuestScript for Q003441000YearsTheEndOfLamentation {
             GILMORE => {
                 if ctx.is_created() {
                     return Some(
-                        if ctx.player_level() >= MIN_LEVEL {
+                        if (MIN_LEVEL..=MAX_LEVEL).contains(&ctx.player_level()) {
                             "30754-02.htm"
                         } else {
                             "30754-01.htm"
@@ -210,9 +211,8 @@ impl QuestScript for Q003441000YearsTheEndOfLamentation {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // `getRandomPartyMemberState(killer, 1, 3, npc)` — a cond-1 member. Port is
-        // killer-only (G11 party deviation).
-        if !ctx.has_qs() || !ctx.is_cond(1) {
+        // `getRandomPartyMemberState(killer, 1, 3, npc)`.
+        if !ctx.retarget_random_party_member(1, 3) {
             return;
         }
         if let Some(chance) = article_chance(ctx.npc_id) {
