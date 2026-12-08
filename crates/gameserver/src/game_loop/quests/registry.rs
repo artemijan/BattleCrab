@@ -19,6 +19,7 @@ pub struct QuestRegistry {
     spell_finished: HashMap<i32, Vec<usize>>,
     creature_see: HashMap<i32, Vec<usize>>,
     move_finished: HashMap<i32, Vec<usize>>,
+    route_finished: HashMap<i32, Vec<usize>>,
     enter_zone: HashMap<i32, Vec<usize>>,
     exit_zone: HashMap<i32, Vec<usize>>,
     creature_death: HashMap<i32, Vec<usize>>,
@@ -43,6 +44,7 @@ impl QuestRegistry {
         let mut spell_finished: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut creature_see: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut move_finished: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut route_finished: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut enter_zone: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut exit_zone: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut creature_death: HashMap<i32, Vec<usize>> = HashMap::new();
@@ -88,6 +90,9 @@ impl QuestRegistry {
             for &id in s.move_finished_npcs() {
                 move_finished.entry(id).or_default().push(idx);
             }
+            for &id in s.route_finished_npcs() {
+                route_finished.entry(id).or_default().push(idx);
+            }
             for &id in s.enter_zone_ids() {
                 enter_zone.entry(id).or_default().push(idx);
             }
@@ -119,6 +124,7 @@ impl QuestRegistry {
             aggro_enter,
             creature_see,
             move_finished,
+            route_finished,
             enter_zone,
             exit_zone,
             creature_death,
@@ -248,6 +254,14 @@ impl QuestRegistry {
     /// Scripts listing `npc_id` as a move-finished NPC.
     pub fn move_finished_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
         self.move_finished
+            .get(&id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Scripts listing `npc_id` as a route-finished NPC.
+    pub fn route_finished_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.route_finished
             .get(&id)
             .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
             .unwrap_or_default()

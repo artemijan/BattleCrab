@@ -45,6 +45,7 @@ mod frozen_labyrinth;
 mod handys_block_checker;
 mod harnak_underground_ruins;
 mod hot_springs;
+mod karaphon_habitat;
 pub mod labyrinth_of_belis;
 pub mod last_imperial_tomb;
 mod lekon;
@@ -113,10 +114,18 @@ pub mod q10735_a_special_power;
 pub mod q10737_grakons_warehouse;
 pub mod q10738_an_inner_beauty;
 pub mod q10739_supply_and_demand;
+pub mod q10740_never_forget;
+pub mod q10741_a_draught_for_the_cold;
+pub mod q10742_a_furry_friend;
+pub mod q10743_strange_fungus;
+pub mod q10744_stronger_than_steel;
+pub mod q10745_the_secret_ingredients;
+pub mod q10746_see_the_world;
 pub mod q10751_winds_of_fate_encounters;
 pub mod q10752_winds_of_fate_a_promise;
 pub mod q10753_winds_of_fate_choices;
 pub mod quest_common;
+pub mod remembrance_tower;
 pub mod sailren_altar;
 pub mod shadow_weapons;
 pub(crate) mod sin_eater;
@@ -198,6 +207,15 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10737_grakons_warehouse::Q10737GrakonsWarehouse),
         Arc::new(q10738_an_inner_beauty::Q10738AnInnerBeauty),
         Arc::new(q10739_supply_and_demand::Q10739SupplyAndDemand),
+        Arc::new(remembrance_tower::RemembranceTower),
+        Arc::new(q10740_never_forget::Q10740NeverForget),
+        Arc::new(q10741_a_draught_for_the_cold::Q10741ADraughtForTheCold),
+        Arc::new(q10742_a_furry_friend::Q10742AFurryFriend),
+        Arc::new(q10743_strange_fungus::Q10743StrangeFungus),
+        Arc::new(q10744_stronger_than_steel::Q10744StrongerThanSteel),
+        Arc::new(q10745_the_secret_ingredients::Q10745TheSecretIngredients),
+        Arc::new(karaphon_habitat::KaraphonHabitat),
+        Arc::new(q10746_see_the_world::Q10746SeeTheWorld),
         Arc::new(q10360_certification_of_fate::Q10360CertificationOfFate),
         Arc::new(third_class_transfer_quest::HUMANS_FATE),
         Arc::new(third_class_transfer_quest::ELVEN_FATE),

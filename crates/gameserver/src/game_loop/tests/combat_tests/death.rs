@@ -407,6 +407,7 @@ fn dead_monster_decays_and_respawns() {
                     db_save: false,
                     locations: Vec::new(),
                     minions: Vec::new(),
+                    parameters: Default::default(),
                 }],
             }],
         }],

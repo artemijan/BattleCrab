@@ -1186,6 +1186,9 @@ pub mod sm_ids {
     pub const YOU_HAVE_ENTERED_ANOTHER_INSTANT_ZONE_THEREFORE_YOU_CANNOT_ENTER_CORRESPONDING_DUNGEON: i16 = 2105;
     pub const THIS_INSTANT_ZONE_WILL_BE_TERMINATED_IN_S1_MIN_YOU_WILL_BE_FORCED_OUT_OF_THE_DUNGEON_WHEN_THE_TIME_EXPIRES: i16 = 2107;
     pub const THE_NUMBER_OF_INSTANT_ZONES_THAT_CAN_BE_CREATED_HAS_BEEN_EXCEEDED_PLEASE_TRY_AGAIN_LATER: i16 = 3148;
+    pub const C1_S_QUEST_REQUIREMENT_IS_NOT_SUFFICIENT_AND_CANNOT_BE_ENTERED: i16 = 2098;
+    pub const C1_MAY_NOT_RE_ENTER_YET: i16 = 2100;
+    pub const INSTANT_ZONE_S1_S_ENTRY_HAS_BEEN_RESTRICTED_YOU_CAN_CHECK_THE_NEXT_POSSIBLE_ENTRY_TIME_BY_USING_THE_COMMAND_INSTANCEZONE: i16 = 2720;
     // Appearance stones (`AppearanceStone.checkConditions`, the four
     // shape-shifting packets, `Item.onVisualLifeTimeEnd`).
     pub const YOUR_PET_CANNOT_CARRY_THIS_ITEM: i16 = 544;
@@ -1292,6 +1295,10 @@ pub fn system_message_with(message_id: i16, params: &[SmParam]) -> Vec<u8> {
             }
             SmParam::SysString(id) => {
                 w.write_u8(13);
+                w.write_i16(*id as i16);
+            }
+            SmParam::InstanceName(id) => {
+                w.write_u8(10);
                 w.write_i16(*id as i16);
             }
             SmParam::ClassId(id) => {

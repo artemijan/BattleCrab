@@ -158,6 +158,17 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             // `DBSpawnManager.load` + the `spawnNpc` hand-off).
             crate::game_loop::boss_respawn::resolve_boot(world, rows);
         }
+        DbEvent::InstanceTimesLoaded { rows } => {
+            // `restoreInstanceTimes` keeps only the penalties still running.
+            let now = commons::util::now_millis();
+            for (char_id, template_id, time) in rows {
+                if time > now {
+                    world
+                        .instances
+                        .set_reenter_penalty(char_id, template_id, time);
+                }
+            }
+        }
         DbEvent::OfflineTradersLoaded { traders } => {
             // `GameServer.main`'s `OfflineTraderTable.restoreOfflineTraders()`.
             crate::game_loop::commerce::offline_trade::restore_offline_traders(world, traders);

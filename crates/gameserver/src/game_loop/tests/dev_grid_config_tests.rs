@@ -152,6 +152,7 @@ fn no_spawns_places_nothing() {
                         db_save: false,
                         locations: Vec::new(),
                         minions: Vec::new(),
+                        parameters: Default::default(),
                     }],
                 }],
             });

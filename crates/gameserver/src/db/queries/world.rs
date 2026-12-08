@@ -51,6 +51,25 @@ pub(crate) async fn load_npc_respawns(db: &DatabaseConnection) -> Vec<NpcRespawn
         }
     }
 }
+/// Boot load of `character_instance_time` (Java
+/// `InstanceManager.restoreInstanceTimes`): `(charId, instanceId, time)`,
+/// passed penalties included; the game thread drops those.
+pub(crate) async fn load_instance_times(db: &DatabaseConnection) -> Vec<(i32, i32, i64)> {
+    match entity::character_instance_time::Entity::find()
+        .all(db)
+        .await
+    {
+        Ok(rows) => rows
+            .into_iter()
+            .map(|r| (r.char_id, r.instance_id, r.time))
+            .collect(),
+        Err(e) => {
+            warn!("load_instance_times: {e}; no instance re-entry penalty restored");
+            Vec::new()
+        }
+    }
+}
+
 /// Java's `IdManager` hands out ids from a single pool shared by every
 /// world-object type, so the next free id must clear the high-water mark of
 /// every table that stores one — not just `characters` (a fresh id here that

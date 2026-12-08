@@ -702,6 +702,16 @@ pub(crate) fn notify_move_finished(world: &mut World, npc_oid: i32, npc_id: i32)
     }
 }
 
+/// `ON_NPC_MOVE_ROUTE_FINISHED` (`WalkingManager.onArrived` at the last node
+/// of a non-repeating route). No player is involved.
+pub(crate) fn notify_route_finished(world: &mut World, npc_oid: i32, npc_id: i32) {
+    let registry = world.quests.clone();
+    for script in registry.route_finished_quests(npc_id) {
+        let mut ctx = QuestCtx::new(world, 0, 0, npc_oid, script.clone());
+        script.on_route_finished(&mut ctx);
+    }
+}
+
 /// The in-context player for a creature notification: the creature itself when
 /// it is a player.
 fn ctx_player_of(world: &World, creature: i32) -> (i32, u32) {

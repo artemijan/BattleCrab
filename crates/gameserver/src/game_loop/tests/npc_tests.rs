@@ -474,6 +474,7 @@ fn gm_npc_info_names_the_spawn_file() {
                 db_save: false,
                 locations: Vec::new(),
                 minions: Vec::new(),
+                parameters: Default::default(),
             }],
         }],
     });
@@ -1154,6 +1155,7 @@ fn spawn_line(npc_id: i32) -> crate::data::spawn_data::NpcSpawnDef {
         db_save: false,
         locations: Vec::new(),
         minions: Vec::new(),
+        parameters: Default::default(),
     }
 }
 

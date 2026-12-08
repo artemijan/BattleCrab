@@ -100,6 +100,22 @@ impl QuestCtx<'_> {
         );
     }
 
+    /// `npc.broadcastPacket(new OnEventTrigger(emitterId, enabled))`: a
+    /// client-side emitter switched on or off for everyone near `npc`.
+    pub fn npc_broadcast_event_trigger(&mut self, npc: i32, emitter_id: i32, enabled: bool) {
+        if self.simulated {
+            return;
+        }
+        let Some(region) = region_cell_of(self.world, npc) else {
+            return;
+        };
+        let pkt = crate::network::enter_world::event_trigger(emitter_id, enabled);
+        let instance = helpers::instance_of(self.world, npc);
+        crate::game_loop::net::broadcast::broadcast_near_region_in(
+            self.world, region, instance, &pkt,
+        );
+    }
+
     /// `npc.abortAttack()`.
     pub fn npc_abort_attack(&mut self, npc: i32) {
         if self.simulated {

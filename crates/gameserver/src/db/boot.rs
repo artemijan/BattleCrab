@@ -22,6 +22,7 @@ use super::load_ground_items;
 use super::load_hero_diary;
 use super::load_heroes;
 use super::load_hired_siege_guards;
+use super::load_instance_times;
 use super::load_item_auctions;
 use super::load_mail;
 use super::load_manor_procure;
@@ -167,6 +168,11 @@ pub(crate) async fn send_boot_events(
     // `DBSpawnManager.load` — likewise unprompted, before `ClansLoaded`.
     let _ = event_tx.send(DbEvent::NpcRespawnsLoaded {
         rows: load_npc_respawns(db).await,
+    });
+
+    // `InstanceManager.restoreInstanceTimes` — likewise unprompted.
+    let _ = event_tx.send(DbEvent::InstanceTimesLoaded {
+        rows: load_instance_times(db).await,
     });
 
     // `OfflineTraderTable.restoreOfflineTraders` — the stored shops. The rows

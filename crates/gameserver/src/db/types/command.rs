@@ -188,6 +188,18 @@ pub enum DbCommand {
         exp: i64,
         sp: i64,
     },
+    /// `Instance.setReenterTime`'s `INSERT IGNORE INTO
+    /// character_instance_time`: a row already there is kept.
+    InsertInstanceTime {
+        char_id: i32,
+        instance_id: i32,
+        time: i64,
+    },
+    /// `InstanceManager.deleteInstanceTime` — a passed or cleared penalty.
+    DeleteInstanceTime {
+        char_id: i32,
+        instance_id: i32,
+    },
     /// `DBSpawnManager.deleteSpawn` — drop a raid boss's respawn row.
     DeleteNpcRespawn {
         npc_id: i32,

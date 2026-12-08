@@ -247,6 +247,15 @@ pub(crate) async fn run(
                     .await
             }
             DbCommand::DeleteNpcRespawn { npc_id } => world::delete_npc_respawn(&db, npc_id).await,
+            DbCommand::InsertInstanceTime {
+                char_id,
+                instance_id,
+                time,
+            } => world::insert_instance_time(&db, char_id, instance_id, time).await,
+            DbCommand::DeleteInstanceTime {
+                char_id,
+                instance_id,
+            } => world::delete_instance_time(&db, char_id, instance_id).await,
             DbCommand::RemoveCursedWeapon { item_id } => {
                 residences::remove_cursed_weapon(&db, item_id).await
             }

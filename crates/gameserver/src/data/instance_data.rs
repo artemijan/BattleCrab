@@ -72,6 +72,20 @@ impl EnterCondition {
     }
 }
 
+/// One `<reenter>/<reset>` (Java `InstanceReenterTimeHolder`): a fixed
+/// delay, or the next `day` (any day when absent) at `hour`:`minute`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum ReenterReset {
+    /// `time` minutes, kept in milliseconds.
+    After(i64),
+    /// `day` as `Mon=0..Sun=6`.
+    At {
+        day: Option<u32>,
+        hour: u32,
+        minute: u32,
+    },
+}
+
 /// A door in the template's `<doorlist>`, with its `<openStatus default>`
 /// override (Java merges the instance node over the door template).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -103,9 +117,50 @@ pub struct InstanceTemplate {
     pub doors: Vec<TemplateDoor>,
     pub groups: Vec<SpawnGroup>,
     pub conditions: Vec<EnterCondition>,
+    /// `<reenter><reset …/>` (Java `_reenterData`). The `apply` type is not
+    /// kept: no template on this dist declares one, so Java's is always
+    /// `NONE` and only a script's `setReenterTime()` uses these.
+    pub reenter: Vec<ReenterReset>,
 }
 
 impl InstanceTemplate {
+    /// `InstanceTemplate.calculateReenterTime`: the penalty's end, or -1
+    /// with no `<reset>`. A fixed delay wins at once; otherwise the
+    /// earliest of the weekly or daily times strictly after `now_ms`.
+    ///
+    /// The weekly and daily times are UTC, as the siege schedule's are:
+    /// Rust's std has no time zone, so they differ from Java's server-local
+    /// `Calendar` by the deployment's UTC offset.
+    pub fn calculate_reenter_time(&self, now_ms: i64) -> i64 {
+        const DAY: i64 = 86_400_000;
+        let mut time = -1;
+        for reset in &self.reenter {
+            match *reset {
+                ReenterReset::After(ms) => return now_ms + ms,
+                ReenterReset::At { day, hour, minute } => {
+                    let today = now_ms.div_euclid(DAY);
+                    let offset = hour as i64 * 3_600_000 + minute as i64 * 60_000;
+                    let mut candidate = today * DAY + offset;
+                    if candidate <= now_ms {
+                        candidate += DAY;
+                    }
+                    if let Some(day) = day {
+                        // 1970-01-01 was a Thursday (3 with Monday 0).
+                        let at = (candidate.div_euclid(DAY) + 3).rem_euclid(7);
+                        candidate += (day as i64 - at).rem_euclid(7) * DAY;
+                        if candidate <= now_ms {
+                            candidate += 7 * DAY;
+                        }
+                    }
+                    if time == -1 || candidate < time {
+                        time = candidate;
+                    }
+                }
+            }
+        }
+        time
+    }
+
     /// `InstanceTemplate.getEnterLocation`: the first location, or a random
     /// one (`roll(n)` picks the index).
     pub fn enter_location(&self, roll: impl FnOnce(i32) -> i32) -> Option<(i32, i32, i32)> {
@@ -219,6 +274,7 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
     let mut groups = Vec::new();
     let mut group: Option<SpawnGroup> = None;
     let mut conditions: Vec<EnterCondition> = Vec::new();
+    let mut reenter: Vec<ReenterReset> = Vec::new();
     let mut in_enter = false;
     let mut in_exit = false;
     let mut in_condition = false;
@@ -240,6 +296,7 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
                         doors: &mut doors,
                         group: &mut group,
                         conditions: &mut conditions,
+                        reenter: &mut reenter,
                         in_enter: &mut in_enter,
                         in_exit: &mut in_exit,
                         in_condition: &mut in_condition,
@@ -272,6 +329,7 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
         doors,
         groups,
         conditions,
+        reenter,
     })
 }
 
@@ -288,6 +346,7 @@ struct Parsed<'a> {
     doors: &'a mut Vec<TemplateDoor>,
     group: &'a mut Option<SpawnGroup>,
     conditions: &'a mut Vec<EnterCondition>,
+    reenter: &'a mut Vec<ReenterReset>,
     in_enter: &'a mut bool,
     in_exit: &'a mut bool,
     in_condition: &'a mut bool,
@@ -305,6 +364,31 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
             // `setEmptyDestroyTime` ignores a negative value.
             if let Some(empty) = attr_i32(e, "empty").filter(|&v| v >= 0) {
                 *p.empty_destroy_min = empty;
+            }
+        }
+        "reset" => {
+            if let Some(time) = attr_i32(e, "time").filter(|&t| t > 0) {
+                p.reenter.push(ReenterReset::After(time as i64 * 60_000));
+            } else {
+                let day = attr_str(e, "day").and_then(|d| {
+                    [
+                        "MONDAY",
+                        "TUESDAY",
+                        "WEDNESDAY",
+                        "THURSDAY",
+                        "FRIDAY",
+                        "SATURDAY",
+                        "SUNDAY",
+                    ]
+                    .iter()
+                    .position(|&n| n == d)
+                    .map(|i| i as u32)
+                });
+                p.reenter.push(ReenterReset::At {
+                    day,
+                    hour: attr_i32(e, "hour").unwrap_or(0).max(0) as u32,
+                    minute: attr_i32(e, "minute").unwrap_or(0).max(0) as u32,
+                });
             }
         }
         "enter" => {

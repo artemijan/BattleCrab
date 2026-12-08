@@ -59,6 +59,9 @@ pub enum DbEvent {
     /// The whole `npc_respawns` table (Java `DBSpawnManager.load`), pushed
     /// unprompted at boot. See [`NpcRespawnRow`].
     NpcRespawnsLoaded { rows: Vec<NpcRespawnRow> },
+    /// `character_instance_time` as `(charId, instanceId, time)` (Java
+    /// `InstanceManager.restoreInstanceTimes`), pushed unprompted at boot.
+    InstanceTimesLoaded { rows: Vec<(i32, i32, i64)> },
     /// `OfflineTraderTable.restoreOfflineTraders`' two queries, already joined:
     /// every stored shop with its full character and its item lines. Pushed
     /// unprompted at boot (before `ClansLoaded`), like the other restores; the

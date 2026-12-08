@@ -181,8 +181,10 @@ fn send_world_destroy_message(world: &World, instance_id: i32, minutes: i32) {
     broadcast_to_instance(world, instance_id, &packet);
 }
 
-/// `Instance.finishInstance(delay)`. No template this port enters declares a
-/// `<reenter>`, so the `ON_FINISH` re-entry stamp has nothing to write.
+/// `Instance.finishInstance(delay)`. Java's `ON_FINISH` re-entry stamp is not
+/// ported: the ten templates that declare `apply="ON_ENTER"` or `ON_FINISH`
+/// (Altar of Shilen, the Crystal Caverns, Nornils Garden, …) have no ported
+/// script yet. A script's own [`set_reenter_time`] is.
 pub(crate) fn finish_instance(world: &mut World, instance_id: i32, delay_min: i32) {
     set_duration(world, instance_id, delay_min);
 }
@@ -749,40 +751,20 @@ fn enter_group(
 }
 
 /// `InstanceTemplate.validateConditions` for the condition types the ported
-/// instances declare. `Level` sends SM 2097 to the whole group naming the
-/// member who failed. Any other type refuses entry: its Java test is not
+/// instances declare: `Level`, `Quest` and `Reenter`. A failing member's name
+/// goes in the condition's SM to the whole group (to that member alone for
+/// an `onlyLeader` one). Any other type refuses entry: its Java test is not
 /// ported, and letting the group through would skip it.
 fn validate_conditions(
-    world: &World,
+    world: &mut World,
     template: &crate::data::instance_data::InstanceTemplate,
     group: &[i32],
 ) -> bool {
     for c in &template.conditions {
-        match c.kind.as_str() {
-            "Level" => {
-                let max_level = world.cfg.character.maximum_player_level;
-                let min = c.int_param("min").unwrap_or(1).min(max_level);
-                let max = c.int_param("max").unwrap_or(i32::MAX).min(max_level);
-                let members: &[i32] = if c.only_leader { &group[..1] } else { group };
-                for &member in members {
-                    let level = crate::game_loop::helpers::level_of(world, member).unwrap_or(0);
-                    if level >= min && level <= max {
-                        continue;
-                    }
-                    let name =
-                        crate::game_loop::helpers::player_name(world, member).unwrap_or_default();
-                    let to: &[i32] = if c.only_leader { &[member] } else { group };
-                    for &p in to {
-                        crate::game_loop::helpers::send_sm_to_player(
-                            world,
-                            p,
-                            server_packets::sm_ids::C1_S_LEVEL_DOES_NOT_CORRESPOND_TO_THE_REQUIREMENTS_FOR_ENTRY,
-                            &[server_packets::SmParam::Text(name.clone())],
-                        );
-                    }
-                    return false;
-                }
-            }
+        let sm = match c.kind.as_str() {
+            "Level" => server_packets::sm_ids::C1_S_LEVEL_DOES_NOT_CORRESPOND_TO_THE_REQUIREMENTS_FOR_ENTRY,
+            "Quest" => server_packets::sm_ids::C1_S_QUEST_REQUIREMENT_IS_NOT_SUFFICIENT_AND_CANNOT_BE_ENTERED,
+            "Reenter" => server_packets::sm_ids::C1_MAY_NOT_RE_ENTER_YET,
             // Read by `group_mask`; their own tests are not ported.
             other => {
                 tracing::warn!(
@@ -791,18 +773,163 @@ fn validate_conditions(
                 );
                 return false;
             }
+        };
+        let members: Vec<i32> = if c.only_leader {
+            group[..1].to_vec()
+        } else {
+            group.to_vec()
+        };
+        for member in members {
+            if condition_holds(world, template, c, member) {
+                continue;
+            }
+            let name = crate::game_loop::helpers::player_name(world, member).unwrap_or_default();
+            let to: &[i32] = if c.only_leader { &[member] } else { group };
+            for &p in to {
+                crate::game_loop::helpers::send_sm_to_player(
+                    world,
+                    p,
+                    sm,
+                    &[server_packets::SmParam::Text(name.clone())],
+                );
+            }
+            return false;
         }
     }
     true
+}
+
+/// One condition's `test(player, npc)`.
+fn condition_holds(
+    world: &mut World,
+    template: &crate::data::instance_data::InstanceTemplate,
+    c: &crate::data::instance_data::EnterCondition,
+    member: i32,
+) -> bool {
+    match c.kind.as_str() {
+        "Level" => {
+            let max_level = world.cfg.character.maximum_player_level;
+            let min = c.int_param("min").unwrap_or(1).min(max_level);
+            let max = c.int_param("max").unwrap_or(i32::MAX).min(max_level);
+            let level = crate::game_loop::helpers::level_of(world, member).unwrap_or(0);
+            level >= min && level <= max
+        }
+        // `ConditionQuest`: a state for quest `id`, at `cond` when given.
+        "Quest" => {
+            let Some(quest) = c.int_param("id").and_then(|id| world.quests.by_id(id)) else {
+                return false;
+            };
+            let cond = c.int_param("cond").unwrap_or(-1);
+            world
+                .objects
+                .get_component::<crate::model::components::social::Quests>(&member)
+                .and_then(|q| q.0.get(quest.name()))
+                .is_some_and(|qs| cond == -1 || qs.is_cond(cond))
+        }
+        // `ConditionReenter`: no running penalty for `instanceId` (this
+        // template by default).
+        "Reenter" => {
+            let id = c.int_param("instanceId").unwrap_or(template.id);
+            instance_time(world, member, id).is_none()
+        }
+        _ => false,
+    }
+}
+
+/// `InstanceManager.getInstanceTime`: the penalty end, `None` without one.
+/// A passed penalty is dropped, its row deleted.
+pub(crate) fn instance_time(world: &mut World, player: i32, template_id: i32) -> Option<i64> {
+    let now = world.now_millis();
+    let (time, expired) = world.instances.instance_time(player, template_id, now);
+    if expired {
+        let _ = world.db.send(crate::db::DbCommand::DeleteInstanceTime {
+            char_id: player,
+            instance_id: template_id,
+        });
+    }
+    time
+}
+
+/// `InstanceManager.getAllInstanceTimes`: every running penalty as
+/// `(template id, end)`, the passed ones dropped and their rows deleted.
+pub(crate) fn all_instance_times(world: &mut World, player: i32) -> Vec<(i32, i64)> {
+    let now = world.now_millis();
+    let (live, expired) = world.instances.all_instance_times(player, now);
+    for instance_id in expired {
+        let _ = world.db.send(crate::db::DbCommand::DeleteInstanceTime {
+            char_id: player,
+            instance_id,
+        });
+    }
+    live
+}
+
+/// `InstanceManager.deleteInstanceTime`.
+pub(crate) fn delete_instance_time(world: &mut World, player: i32, template_id: i32) {
+    world.instances.remove_reenter_penalty(player, template_id);
+    let _ = world.db.send(crate::db::DbCommand::DeleteInstanceTime {
+        char_id: player,
+        instance_id: template_id,
+    });
+}
+
+/// `Instance.setReenterTime()`: every player the instance lets in gets its
+/// template's penalty (`calculateReenterTime`), written `INSERT IGNORE` (a
+/// row already there stays) and set in memory, and each online one is told
+/// (SM 2720 with the instance's name). Nothing for a template without a
+/// `<reset>` (-1).
+pub(crate) fn set_reenter_time(world: &mut World, instance_id: i32) {
+    let Some(inst) = world.instances.get(instance_id) else {
+        return;
+    };
+    let template_id = inst.template_id;
+    let mut allowed: Vec<i32> = inst.allowed.iter().copied().collect();
+    allowed.sort_unstable();
+    let Some(template) = world.data.instance_templates.get(template_id) else {
+        return;
+    };
+    let time = template.calculate_reenter_time(world.now_millis());
+    if time <= 0 {
+        return;
+    }
+    let name_param = if world
+        .data
+        .instance_templates
+        .instance_name(template_id)
+        .is_some()
+    {
+        server_packets::SmParam::InstanceName(template_id)
+    } else {
+        server_packets::SmParam::Text(
+            template
+                .name
+                .clone()
+                .unwrap_or_else(|| "UnknownInstance".into()),
+        )
+    };
+    for player in allowed {
+        let _ = world.db.send(crate::db::DbCommand::InsertInstanceTime {
+            char_id: player,
+            instance_id: template_id,
+            time,
+        });
+        world
+            .instances
+            .set_reenter_penalty(player, template_id, time);
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            player,
+            server_packets::sm_ids::INSTANT_ZONE_S1_S_ENTRY_HAS_BEEN_RESTRICTED_YOU_CAN_CHECK_THE_NEXT_POSSIBLE_ENTRY_TIME_BY_USING_THE_COMMAND_INSTANCEZONE,
+            std::slice::from_ref(&name_param),
+        );
+    }
 }
 
 /// `InstanceScript.enterInstance`: re-enter the instance that already lets the
 /// player in, or create one from `template_id` for the player's enter group
 /// and move them all in. Returns the instance entered.
 ///
-/// No template a ported script enters declares `<reenter>`, so the
-/// `C1_MAY_NOT_RE_ENTER_YET` check has no stored times to read, and none of
-/// their conditions has a success effect to apply.
+/// None of the ported templates' conditions has a success effect to apply.
 pub(crate) fn enter_instance(world: &mut World, player: i32, template_id: i32) -> Option<i32> {
     use server_packets::sm_ids;
     if let Some(instance_id) = world.instances.allowed_instance_of(player) {

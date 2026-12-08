@@ -44,6 +44,19 @@ impl<'w> QuestCtx<'w> {
         Some(f(&mut ctx))
     }
 
+    /// `ScriptManager.getScript(name).notifyEvent(event, npc, null)`: another
+    /// script's `onEvent`, with no player; its returned page goes nowhere.
+    pub fn notify_script_event(&mut self, script_name: &str, event: &str, npc: i32) {
+        if self.simulated {
+            return;
+        }
+        let Some(script) = self.world.quests.by_name(script_name) else {
+            return;
+        };
+        let mut ctx = QuestCtx::new(self.world, 0, 0, npc, script.clone());
+        script.on_event(&mut ctx, event);
+    }
+
     /// `otherPlayer.getQuestState(name)`, worked through: `f` runs on that
     /// script's context for `player` (with no NPC). `None` when no script has
     /// the name.

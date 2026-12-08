@@ -47,6 +47,7 @@ fn boss_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
                     db_save: true,
                     locations: Vec::new(),
                     minions: Vec::new(),
+                    parameters: Default::default(),
                 }],
                 territories: Vec::new(),
                 banned_territories: Vec::new(),

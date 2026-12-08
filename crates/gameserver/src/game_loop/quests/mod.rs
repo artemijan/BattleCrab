@@ -137,6 +137,16 @@ pub trait QuestScript: Send + Sync {
     fn on_move_finished(&self, ctx: &mut QuestCtx) {
         let _ = ctx;
     }
+    /// NPCs whose walking route ending fires `on_route_finished`
+    /// (`addRouteFinishedId`).
+    fn route_finished_npcs(&self) -> &[i32] {
+        &[]
+    }
+    /// `onRouteFinished(npc)` — the NPC reached the last node of a
+    /// non-repeating walking route. No player is involved.
+    fn on_route_finished(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
     /// Zones whose entry fires `on_enter_zone` (`addEnterZoneId`).
     fn enter_zone_ids(&self) -> &[i32] {
         &[]

@@ -87,13 +87,10 @@ fn quest_started(world: &World, quest: &str) -> bool {
         .is_some_and(|q| q.is_started())
 }
 
+/// Next to `npc`, by a real teleport (the region cell follows).
 fn stand_by(world: &mut World, npc: i32) {
     let p = *world.objects.get_component::<Position>(&npc).unwrap();
-    let me = world
-        .objects
-        .get_component_mut::<Position>(&PLAYER)
-        .unwrap();
-    (me.x, me.y, me.z) = (p.x + 30, p.y, p.z);
+    crate::game_loop::death::teleport_player(world, PLAYER, p.x + 30, p.y, p.z);
 }
 
 fn instance_npcs(world: &World, id: i32, npc_id: i32) -> Vec<i32> {
@@ -366,4 +363,382 @@ fn q10737_to_q10739_equip_a_fighter() {
     assert!(quest_completed(&world, PLAYER, Q10739));
     assert_eq!(item_count(&world, PLAYER, EARRING), 2);
     assert_eq!(item_count(&world, PLAYER, ACCESSORY_BOX), 0);
+}
+
+// ---------------------------------------------------------------------------
+// Batch 7: 10740–10746, the Remembrance Tower, Karaphon Habitat (253).
+// ---------------------------------------------------------------------------
+
+const Q10740: &str = "Q10740_NeverForget";
+const Q10741: &str = "Q10741_ADraughtForTheCold";
+const Q10742: &str = "Q10742_AFurryFriend";
+const Q10743: &str = "Q10743_StrangeFungus";
+const Q10745: &str = "Q10745_TheSecretIngredients";
+const Q10746: &str = "Q10746_SeeTheWorld";
+
+const LEIRA: i32 = 33952;
+const RICKY: i32 = 19552;
+const KIKU_S_CAVE: i32 = 33995;
+const KIKU: i32 = 23453;
+const DOLKIN: i32 = 33954;
+const DOLKIN_INSTANCE: i32 = 34002;
+const KARAPHON: i32 = 23459;
+const KEEN_HONEYBEE: i32 = 23460;
+const KEEN_GROWLER: i32 = 23461;
+const KARLA: i32 = 33933;
+
+/// Every live NPC with `npc_id` in the overworld.
+fn npcs_of(world: &mut World, npc_id: i32) -> Vec<i32> {
+    let mut out = Vec::new();
+    world
+        .objects
+        .for_each_mut::<(&model::npc::Npc, &Vitals)>(|(n, v)| {
+            if n.npc_id == npc_id && !v.dead {
+                out.push(n.object_id);
+            }
+        });
+    out
+}
+
+fn kill(world: &mut World, npc_id: i32) {
+    let mob = npc_here(world, npc_id);
+    game_loop::npc::npc_do_die(world, mob, PLAYER);
+}
+
+/// Sivanthe's relics, the tower lighting up for 3 s (its emitter on and
+/// off), Sivanthe's ring.
+#[test]
+fn q10740_lights_the_remembrance_tower() {
+    let (mut world, mut rx) = ertheia_world(8, ERTHEIA_FIGHTER);
+    let sivanthe = npc_here(&mut world, SIVANTHE);
+    let tower = npc_here(&mut world, 33989);
+    talk(&mut world, sivanthe, Q10740);
+    event(&mut world, sivanthe, Q10740, "33951-03.htm");
+    for _ in 0..20 {
+        kill(&mut world, 23449);
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q10740), Some(2));
+    drain(&mut rx);
+    event(&mut world, tower, Q10740, "33989-02.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q10740), Some(3));
+    assert_eq!(item_count(&world, PLAYER, 39526), 0);
+    let trigger = |on: u8| {
+        let mut pkt = vec![0xCF];
+        pkt.extend_from_slice(&17250700i32.to_le_bytes());
+        pkt.push(on);
+        pkt
+    };
+    assert!(drain(&mut rx).contains(&trigger(1)), "the emitter lights");
+    advance_world(&mut world, 40);
+    assert!(
+        drain(&mut rx).contains(&trigger(0)),
+        "and goes out 3 s later"
+    );
+    talk(&mut world, sivanthe, Q10740);
+    assert!(quest_completed(&world, PLAYER, Q10740));
+    assert_eq!(item_count(&world, PLAYER, 875), 2);
+}
+
+/// Ten jars (once — F85), honey from the bees, meat from the Kikus.
+#[test]
+fn q10741_fills_ten_honey_jars() {
+    let (mut world, _rx) = ertheia_world(10, ERTHEIA_FIGHTER);
+    let sivanthe = npc_here(&mut world, SIVANTHE);
+    talk(&mut world, sivanthe, Q10741);
+    event(&mut world, sivanthe, Q10741, "33951-03.htm");
+    event(&mut world, sivanthe, Q10741, "33951-03.htm");
+    assert_eq!(item_count(&world, PLAYER, 39527), 10, "F85: ten jars once");
+    for _ in 0..12 {
+        kill(&mut world, 23452);
+    }
+    assert_eq!(item_count(&world, PLAYER, 39528), 10, "one honey a jar");
+    assert_eq!(quest_cond(&world, PLAYER, Q10741), Some(1));
+    for _ in 0..10 {
+        kill(&mut world, KIKU);
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q10741), Some(2));
+    let leira = npc_here(&mut world, LEIRA);
+    event(&mut world, leira, Q10741, "33952-02.html");
+    assert!(quest_completed(&world, PLAYER, Q10741));
+}
+
+/// Ricky's run: the start Ricky on Leira's route (once — F89), leaving at
+/// its end; the caves' own `caveId`s; the wrong cave's Kiku; Ricky following
+/// the player back to Leira.
+#[test]
+fn q10742_brings_ricky_home() {
+    let (mut world, mut rx) = ertheia_world(11, ERTHEIA_FIGHTER);
+    let leira = npc_here(&mut world, LEIRA);
+    talk(&mut world, leira, Q10742);
+    event(&mut world, leira, Q10742, "33952-03.htm");
+    assert_eq!(quest_cond(&world, PLAYER, Q10742), Some(1));
+    event(&mut world, leira, Q10742, "33952-03.htm");
+    let walkers = npcs_of(&mut world, RICKY);
+    assert_eq!(walkers.len(), 1, "F89: one Ricky");
+    assert!(
+        world
+            .objects
+            .has_component::<game_loop::walkers::WalkState>(&walkers[0]),
+        "on the ricky_quest route"
+    );
+    crate::game_loop::quests::dispatch::notify_route_finished(&mut world, walkers[0], RICKY);
+    advance_world(&mut world, 15);
+    assert!(
+        npcs_of(&mut world, RICKY).is_empty(),
+        "gone at the route's end"
+    );
+
+    // The three caves, from their spawn lines.
+    let mut caves = Vec::new();
+    let lines: Vec<(usize, usize, usize)> = world
+        .data
+        .spawn_data
+        .spawns
+        .iter()
+        .enumerate()
+        .flat_map(|(s, t)| {
+            t.groups.iter().enumerate().flat_map(move |(g, grp)| {
+                grp.npcs
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, d)| d.npc_id == KIKU_S_CAVE)
+                    .map(move |(n, _)| (s, g, n))
+            })
+        })
+        .collect();
+    for (s, g, n) in lines {
+        caves.push(game_loop::npc::spawn_one(&mut world, s, g, n).expect("cave"));
+    }
+    assert_eq!(caves.len(), 3);
+    let cave = quest_var_int(&world, PLAYER, Q10742, "cave");
+    let cave_id = |world: &mut World, oid: i32| -> i32 {
+        let (t, g, n) = world
+            .objects
+            .get_component::<model::npc::Npc>(&oid)
+            .unwrap()
+            .spawn_ref;
+        world.data.spawn_data.spawns[t].groups[g].npcs[n].parameters["caveId"]
+            .parse()
+            .unwrap()
+    };
+    let mut ids: Vec<i32> = caves.iter().map(|&c| cave_id(&mut world, c)).collect();
+    ids.sort_unstable();
+    assert_eq!(ids, vec![0, 1, 2], "each cave's own caveId");
+    let right = *caves
+        .iter()
+        .find(|&&c| cave_id(&mut world, c) == cave)
+        .unwrap();
+    let wrong = *caves
+        .iter()
+        .find(|&&c| cave_id(&mut world, c) != cave)
+        .unwrap();
+
+    stand_by(&mut world, wrong);
+    drain(&mut rx);
+    event(&mut world, wrong, Q10742, "spawn_ricky");
+    assert!(any_html(&mut rx).contains("No Ricky"), "the wrong cave");
+    assert_eq!(npcs_of(&mut world, KIKU).len(), 1, "a Kiku comes out");
+    assert!(npcs_of(&mut world, RICKY).is_empty());
+
+    stand_by(&mut world, right);
+    event(&mut world, right, Q10742, "spawn_ricky");
+    let ricky = npcs_of(&mut world, RICKY);
+    assert_eq!(ricky.len(), 1, "Ricky comes out");
+    event(&mut world, right, Q10742, "spawn_ricky");
+    assert_eq!(npcs_of(&mut world, RICKY).len(), 1, "only one follows");
+
+    // Back at Leira's, with Ricky beside.
+    stand_by(&mut world, leira);
+    let me = *world.objects.get_component::<Position>(&PLAYER).unwrap();
+    // As if Ricky had walked along: drop the leg in flight, then place him.
+    world
+        .objects
+        .remove_component::<model::components::space::Movement>(&ricky[0]);
+    game_loop::npc::relocate_npc(&mut world, ricky[0], me.x + 20, me.y, me.z, 0);
+    advance_world(&mut world, 30);
+    assert_eq!(
+        quest_cond(&world, PLAYER, Q10742),
+        Some(2),
+        "Ricky found Leira"
+    );
+    advance_world(&mut world, 15);
+    assert!(npcs_of(&mut world, RICKY).is_empty(), "and goes home");
+    talk(&mut world, leira, Q10742);
+    assert!(quest_completed(&world, PLAYER, Q10742));
+}
+
+/// Every third Growler brings out an Evolved Growler on the player; ten
+/// spores from those.
+#[test]
+fn q10743_evolves_every_third_growler() {
+    let (mut world, _rx) = ertheia_world(13, ERTHEIA_FIGHTER);
+    let leira = npc_here(&mut world, LEIRA);
+    talk(&mut world, leira, Q10743);
+    event(&mut world, leira, Q10743, "33952-03.htm");
+    kill(&mut world, 23455);
+    kill(&mut world, 23455);
+    assert!(npcs_of(&mut world, 23456).is_empty());
+    kill(&mut world, 23486);
+    assert_eq!(npcs_of(&mut world, 23456).len(), 1, "the third evolves");
+    assert_eq!(quest_var_int(&world, PLAYER, Q10743, "KillCount"), 3);
+    for _ in 0..10 {
+        kill(&mut world, 23456);
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q10743), Some(2));
+}
+
+/// Karaphon Habitat: the Quest and Reenter entry conditions, the
+/// Karaphon's ingredients (cond 1 only — F87), the 12 h 45 min penalty and
+/// its SM, Dolkin's double once (F88), the report and Karla's box.
+#[test]
+fn q10745_runs_the_karaphon_habitat() {
+    let (mut world, mut rx) = ertheia_world(17, ERTHEIA_WIZARD);
+    world.cfg.character.maximum_player_level = 111;
+    let dolkin = npc_here(&mut world, DOLKIN);
+    event(&mut world, dolkin, "KaraphonHabitat", "enter_instance");
+    assert!(
+        world.instances.allowed_instance_of(PLAYER).is_none(),
+        "no quest, no entry"
+    );
+
+    talk(&mut world, dolkin, Q10745);
+    event(&mut world, dolkin, Q10745, "33954-02.htm");
+    assert_eq!(quest_cond(&world, PLAYER, Q10745), Some(1));
+    event(&mut world, dolkin, "KaraphonHabitat", "enter_instance");
+    let id = world
+        .instances
+        .allowed_instance_of(PLAYER)
+        .expect("entered at cond 1");
+    drain(&mut rx);
+    let before = world.now_millis();
+    for mob in [KEEN_HONEYBEE, KEEN_GROWLER, KARAPHON] {
+        let oid = instance_npcs(&world, id, mob)[0];
+        game_loop::npc::npc_do_die(&mut world, oid, PLAYER);
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q10745), Some(2));
+    assert_eq!(item_count(&world, PLAYER, 39533), 1);
+    assert!(has_sm(&drain(&mut rx), 2720), "the entry-restricted SM");
+    let times = game_loop::space::instances::all_instance_times(&mut world, PLAYER);
+    assert_eq!(times.len(), 1);
+    assert_eq!(times[0].0, 253);
+    let left = times[0].1 - before;
+    assert!(
+        (765 * 60_000..765 * 60_000 + 5_000).contains(&left),
+        "{left}"
+    );
+
+    advance_world(&mut world, 60);
+    assert_eq!(instance_npcs(&world, id, DOLKIN_INSTANCE).len(), 1);
+    let extra = game_loop::space::instances::spawn_npc(
+        &mut world,
+        id,
+        KEEN_GROWLER,
+        -82298,
+        246047,
+        -14152,
+        0,
+    )
+    .unwrap();
+    game_loop::npc::npc_do_die(&mut world, extra, PLAYER);
+    advance_world(&mut world, 60);
+    assert_eq!(
+        instance_npcs(&world, id, DOLKIN_INSTANCE).len(),
+        1,
+        "F88: one Dolkin"
+    );
+
+    let double = instance_npcs(&world, id, DOLKIN_INSTANCE)[0];
+    stand_by(&mut world, double);
+    event(&mut world, double, "KaraphonHabitat", "exit_instance");
+    advance_world(&mut world, 10);
+    stand_by(&mut world, dolkin);
+
+    // Back at cond 1 (by hand), the penalty still bars the way.
+    {
+        let qs = world
+            .objects
+            .get_component_mut::<model::components::social::Quests>(&PLAYER)
+            .unwrap();
+        qs.0.get_mut(Q10745)
+            .unwrap()
+            .vars
+            .insert("cond".into(), "1".into());
+    }
+    drain(&mut rx);
+    event(&mut world, dolkin, "KaraphonHabitat", "enter_instance");
+    assert!(has_sm(&drain(&mut rx), 2100), "may not re-enter yet");
+    assert!(world.instances.allowed_instance_of(PLAYER).is_none());
+    {
+        let qs = world
+            .objects
+            .get_component_mut::<model::components::social::Quests>(&PLAYER)
+            .unwrap();
+        qs.0.get_mut(Q10745)
+            .unwrap()
+            .vars
+            .insert("cond".into(), "2".into());
+    }
+
+    event(&mut world, dolkin, Q10745, "33954-05.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q10745), Some(3));
+    assert_eq!(item_count(&world, PLAYER, 39534), 1);
+    kill(&mut world, KARAPHON);
+    assert_eq!(
+        quest_cond(&world, PLAYER, Q10745),
+        Some(3),
+        "F87: not back to 2"
+    );
+    assert_eq!(item_count(&world, PLAYER, 39533), 0);
+    let karla = npc_here(&mut world, KARLA);
+    event(&mut world, karla, Q10745, "33933-02.html");
+    assert!(quest_completed(&world, PLAYER, Q10745));
+    assert_eq!(item_count(&world, PLAYER, 40263), 1, "the mage's box");
+}
+
+/// `calculateReenterTime`: the earliest of a template's weekly resets, in
+/// UTC; a fixed delay at once.
+#[test]
+fn reenter_times_follow_the_template() {
+    let data = dist::game_data_owned();
+    // Tuesday 2026-12-08 12:00 UTC.
+    let now = 1_796_731_200_000;
+    let altar = data.instance_templates.get(194).unwrap();
+    assert_eq!(
+        altar.calculate_reenter_time(now),
+        now + 18 * 3_600_000 + 30 * 60_000,
+        "every day 06:30: tomorrow's"
+    );
+    let mut friday = altar.clone();
+    friday.reenter.retain(|r| {
+        matches!(
+            r,
+            crate::data::instance_data::ReenterReset::At { day: Some(4), .. }
+        )
+    });
+    assert_eq!(
+        friday.calculate_reenter_time(now),
+        1_796_970_600_000,
+        "Friday 06:30"
+    );
+    let karaphon = data.instance_templates.get(253).unwrap();
+    assert_eq!(karaphon.calculate_reenter_time(now), now + 765 * 60_000);
+}
+
+/// Karla to Astiel, the trip to Gludin, Levian's equipment set.
+#[test]
+fn q10746_sends_the_player_to_gludin() {
+    let (mut world, _rx) = ertheia_world(19, ERTHEIA_FIGHTER);
+    let karla = npc_here(&mut world, KARLA);
+    talk(&mut world, karla, Q10746);
+    event(&mut world, karla, Q10746, "33933-02.htm");
+    let astiel = npc_here(&mut world, 33948);
+    talk(&mut world, astiel, Q10746);
+    assert_eq!(quest_cond(&world, PLAYER, Q10746), Some(2));
+    event(&mut world, astiel, Q10746, "33948-03.html");
+    let p = *world.objects.get_component::<Position>(&PLAYER).unwrap();
+    assert_eq!((p.x, p.y), (-80684, 149770), "Gludin");
+    let levian = npc_here(&mut world, 30037);
+    talk(&mut world, levian, Q10746);
+    assert!(quest_completed(&world, PLAYER, Q10746));
+    assert_eq!(item_count(&world, PLAYER, 46849), 1);
 }

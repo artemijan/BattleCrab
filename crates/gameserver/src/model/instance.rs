@@ -39,9 +39,70 @@ pub struct Instance {
 pub struct InstanceManager {
     next_id: i32,
     live: HashMap<i32, Instance>,
+    /// Java `_playerTimes`: per player object id, each template's re-entry
+    /// penalty end in unix milliseconds.
+    reenter: HashMap<i32, HashMap<i32, i64>>,
 }
 
 impl InstanceManager {
+    /// `InstanceManager.setReenterPenalty`: memory only; the caller writes
+    /// the row.
+    pub fn set_reenter_penalty(&mut self, player: i32, template_id: i32, time: i64) {
+        self.reenter
+            .entry(player)
+            .or_default()
+            .insert(template_id, time);
+    }
+
+    /// The penalty end for `template_id`, `None` when there is none or it
+    /// has passed by `now_ms` (Java `getInstanceTime`'s -1). A passed one is
+    /// dropped and reported in the second value, for the caller to delete
+    /// its row.
+    pub fn instance_time(
+        &mut self,
+        player: i32,
+        template_id: i32,
+        now_ms: i64,
+    ) -> (Option<i64>, bool) {
+        let Some(times) = self.reenter.get_mut(&player) else {
+            return (None, false);
+        };
+        match times.get(&template_id).copied() {
+            None => (None, false),
+            Some(t) if t <= now_ms => {
+                times.remove(&template_id);
+                (None, true)
+            }
+            Some(t) => (Some(t), false),
+        }
+    }
+
+    /// `getAllInstanceTimes`: every live penalty, the passed ones dropped and
+    /// returned second.
+    pub fn all_instance_times(&mut self, player: i32, now_ms: i64) -> (Vec<(i32, i64)>, Vec<i32>) {
+        let Some(times) = self.reenter.get_mut(&player) else {
+            return (Vec::new(), Vec::new());
+        };
+        let expired: Vec<i32> = times
+            .iter()
+            .filter(|&(_, &t)| t <= now_ms)
+            .map(|(&id, _)| id)
+            .collect();
+        for id in &expired {
+            times.remove(id);
+        }
+        let mut live: Vec<(i32, i64)> = times.iter().map(|(&id, &t)| (id, t)).collect();
+        live.sort_unstable();
+        (live, expired)
+    }
+
+    /// `deleteInstanceTime`'s memory half.
+    pub fn remove_reenter_penalty(&mut self, player: i32, template_id: i32) {
+        if let Some(times) = self.reenter.get_mut(&player) {
+            times.remove(&template_id);
+        }
+    }
+
     /// Create a new instance and return its id — always ≥ 1, since 0 is the
     /// shared overworld.
     pub fn create(&mut self, template_id: i32) -> i32 {

@@ -140,6 +140,7 @@ fn recv(rx: &std::sync::mpsc::Receiver<gameserver::events::GameEvent>) -> DbEven
             | DbEvent::OlympiadLoaded { .. }
             | DbEvent::HeroesLoaded { .. }
             | DbEvent::NpcRespawnsLoaded { .. }
+            | DbEvent::InstanceTimesLoaded { .. }
             | DbEvent::OfflineTradersLoaded { .. } => continue,
             other => return other,
         }
@@ -1841,4 +1842,69 @@ async fn daily_missions_persist_and_purge_with_the_character() {
         .unwrap()
         .unwrap();
     test_db.remove().await;
+}
+
+/// Instance re-entry penalties: `INSERT IGNORE` keeps the first time, a
+/// delete drops one, and the next boot's `InstanceTimesLoaded` restores the
+/// rest (Java `restoreInstanceTimes`).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn instance_reenter_times_persist() {
+    let test_db = commons::db::testing::TestDb::new("instancetime").await;
+    let url = test_db.url.clone();
+    migrate(&url).await;
+
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+    cmd_tx
+        .send(DbCommand::CreateCharacter {
+            client_id: 1,
+            data: new_char("Penalized"),
+        })
+        .unwrap();
+    let char_id = match recv(&event_rx) {
+        DbEvent::CharactersLoaded { chars, .. } => chars[0].object_id,
+        _ => panic!("expected CharactersLoaded"),
+    };
+    for (instance_id, time) in [(253, 1_000), (253, 2_000), (194, 3_000)] {
+        cmd_tx
+            .send(DbCommand::InsertInstanceTime {
+                char_id,
+                instance_id,
+                time,
+            })
+            .unwrap();
+    }
+    cmd_tx
+        .send(DbCommand::DeleteInstanceTime {
+            char_id,
+            instance_id: 194,
+        })
+        .unwrap();
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+    let rows = loop {
+        let gameserver::events::GameEvent::Db(event) = event_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("db event")
+        else {
+            unreachable!("the DB thread only sends DB events");
+        };
+        if let DbEvent::InstanceTimesLoaded { rows } = event {
+            break rows;
+        }
+    };
+    assert_eq!(
+        rows,
+        vec![(char_id, 253, 1_000)],
+        "the first time kept, 194 gone"
+    );
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
 }

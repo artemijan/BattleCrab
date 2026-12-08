@@ -414,6 +414,9 @@ impl<'w> QuestCtx<'w> {
         } else {
             let oid = crate::game_loop::npc::spawn_npc_at(self.world, npc_id, x, y, z, heading)?;
             crate::game_loop::npc::introduce_npc(self.world, oid);
+            // `WalkingManager.onSpawn` runs for every spawn: a quest NPC
+            // placed on a route's spawn point walks it (10742's Ricky).
+            crate::game_loop::walkers::on_npc_spawn(self.world, oid, npc_id);
             oid
         };
         if despawn_ms > 0 {
@@ -438,6 +441,46 @@ impl<'w> QuestCtx<'w> {
             &npc,
             crate::model::components::summons::SummonerRef(summoner),
         );
+    }
+
+    /// `npc.getParameters().getInt(name, default)`: the NPC's spawn line's
+    /// own `<parameters>` over its template's, as Java merges them.
+    ///
+    /// A runtime spawn carries the placeholder `spawn_ref` (0, 0, 0), so the
+    /// line counts only when it names this NPC's id and spawn point (x and
+    /// y: a fixed point's z may be settled on the ground).
+    pub fn npc_param_int(&self, npc: i32, name: &str, default: i32) -> i32 {
+        let Some(n) = self
+            .world
+            .objects
+            .get_component::<crate::model::npc::Npc>(&npc)
+        else {
+            return default;
+        };
+        let (t, g, l) = n.spawn_ref;
+        let line = self
+            .world
+            .data
+            .spawn_data
+            .spawns
+            .get(t)
+            .and_then(|t| t.groups.get(g))
+            .and_then(|g| g.npcs.get(l))
+            .filter(|d| {
+                d.npc_id == n.npc_id
+                    && d.loc
+                        .is_none_or(|p| (p.x, p.y) == (n.spawn_loc.0, n.spawn_loc.1))
+            });
+        line.and_then(|d| d.parameters.get(name))
+            .or_else(|| {
+                self.world
+                    .data
+                    .npc_data
+                    .get(n.npc_id)
+                    .and_then(|t| t.ai_params.get(name))
+            })
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(default)
     }
 
     /// `npc.getSummoner()`'s object id, 0 for none.

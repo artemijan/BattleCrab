@@ -121,6 +121,9 @@ pub(crate) fn walker_tick(world: &mut World) {
         let Some(next) = next else {
             // A non-repeating route ends at its last node.
             world.objects.remove_component::<WalkState>(&oid);
+            if let Some(npc_id) = super::npc_id_of(world, oid) {
+                crate::game_loop::quests::dispatch::notify_route_finished(world, oid, npc_id);
+            }
             continue;
         };
         state.node = next;

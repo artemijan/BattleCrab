@@ -93,6 +93,15 @@ impl QuestCtx<'_> {
         instances::finish_instance(self.world, instance_id, delay_min);
     }
 
+    /// `Instance.setReenterTime()`: the template's re-entry penalty for
+    /// everyone the instance lets in.
+    pub fn instance_set_reenter_time(&mut self, instance_id: i32) {
+        if self.simulated {
+            return;
+        }
+        instances::set_reenter_time(self.world, instance_id);
+    }
+
     /// `Instance.getNpc(id)`: the first of the world's NPCs with that id.
     pub fn instance_npc(&self, instance_id: i32, npc_id: i32) -> Option<i32> {
         self.instance_npcs(instance_id, npc_id).into_iter().next()

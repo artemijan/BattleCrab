@@ -4,9 +4,9 @@
 //! uses: fixed-location spawns, `count`, `respawnTime`/`respawnRandom`
 //! (sec/min/hour), `chaseRange`, `<territories>` and `<banned_territory>` on
 //! the spawn or group, and an `<npc>`'s `<locations>` (chance-weighted spawn
-//! points, 2 lines) and `<minions>` (1 line). Unused-by-data features are not
-//! ported: `zone=`/`respawnPattern` (0 occurrences each), `<parameters>`
-//! (consumed by AI scripts only, G11). `dbSave` raid persistence
+//! points, 2 lines), `<minions>` (1 line) and `<parameters>` (on the template
+//! and on an `<npc>` line, read by scripts). Unused-by-data features are not
+//! ported: `zone=`/`respawnPattern` (0 occurrences each). `dbSave` raid persistence
 //! (`DBSpawnManager`) is ported — see [`crate::game_loop::boss_respawn`].
 
 use crate::data::xml;
@@ -86,6 +86,9 @@ pub struct NpcSpawnDef {
     /// `<minions><minion id count/>` (Java `NpcSpawnTemplate._minions`) — an
     /// escort the spawn line adds on top of the template's `Privates`.
     pub minions: Vec<SpawnMinion>,
+    /// The line's own `<parameters><param name value/>` (Java
+    /// `NpcSpawnTemplate.getParameters()`): Kiku's caves' `caveId`.
+    pub parameters: std::collections::HashMap<String, String>,
 }
 
 /// Java `ChanceLocation`.
@@ -401,8 +404,17 @@ fn parse_file(path: &std::path::Path, rel_path: &str, out: &mut Vec<SpawnTemplat
                     finish_territory(&mut cur_territory, &mut cur_spawn, &mut cur_group, in_group);
                 }
             }
-            // `<parameters><param name value/>` — kept only at template level,
-            // which is where this dist puts them.
+            // `<parameters><param name value/>` inside an `<npc>` line.
+            "param" if in_npc => {
+                if let (Some(def), Some(name), Some(value)) = (
+                    last_npc(&mut cur_group, &mut default_group, in_group),
+                    attr_str(&e, "name"),
+                    attr_str(&e, "value"),
+                ) {
+                    def.parameters.insert(name, value);
+                }
+            }
+            // … and on the template.
             "param" => {
                 if let (Some(sp), Some(name), Some(value)) = (
                     cur_spawn.as_mut(),
@@ -484,6 +496,7 @@ fn parse_file(path: &std::path::Path, rel_path: &str, out: &mut Vec<SpawnTemplat
                     db_save: attr_str(&e, "dbSave").as_deref() == Some("true"),
                     locations: Vec::new(),
                     minions: Vec::new(),
+                    parameters: Default::default(),
                 };
                 if in_group {
                     if let Some(g) = cur_group.as_mut() {
@@ -507,8 +520,8 @@ fn parse_file(path: &std::path::Path, rel_path: &str, out: &mut Vec<SpawnTemplat
     }
 }
 
-/// The `<npc>` line most recently pushed — the one a `<locations>` or
-/// `<minions>` child belongs to.
+/// The `<npc>` line most recently pushed — the one a `<locations>`,
+/// `<minions>` or `<parameters>` child belongs to.
 fn last_npc<'a>(
     group: &'a mut Option<SpawnGroup>,
     default_group: &'a mut Option<SpawnGroup>,

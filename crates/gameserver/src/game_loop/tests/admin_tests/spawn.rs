@@ -170,6 +170,7 @@ fn respawnall_shows_the_new_npcs_to_a_player_standing_there() {
                     db_save: false,
                     locations: Vec::new(),
                     minions: Vec::new(),
+                    parameters: Default::default(),
                 }],
             }],
         });
