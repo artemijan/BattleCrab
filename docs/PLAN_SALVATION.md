@@ -1419,8 +1419,27 @@ restore Salvation's data where the dist was edited:
 - **Gap:** Salvation's custom SchemeBuffer NPC (Thiago, 50008, `type="SchemeBuffer"`, no spawn) has no port. Its `buffer_schemes` boot load and the store/delete DB commands stay for it.
 
 ### S12 — Content (open-ended)
-**Quests are out of scope for now (2026-10-28).** Mechanics and config parity
-come first; items 1 and 3 below wait until those are settled.
+**Quests are in scope (user, 2026-12-08).** They had been deferred since
+2026-10-28 while mechanics and config parity were settled; the class-change
+quests were the only exception.
+
+**Quest scope.** Salvation's Java has 558 quest scripts in `scripts/quests/`.
+Out of scope: its `not_done/` folder (26 unfinished scripts) and the 105 quests
+`MissingQuests.txt` lists as never written. The port has 40 today:
+- the 12 class-change quests (S8: 10331, 10360, 10341–10346, 10338,
+  10751–10753), already ported from Salvation's Java;
+- 28 quests that also existed in Interlude. Their Rust ports were written
+  against Interlude's Java and must be re-checked against Salvation's.
+
+Same rules as the mechanics: Java parity, Java bugs on the F-list and fixed,
+tests for each quest. Quest work is interleaved with the remaining mechanics
+slices (the S7 gaps, Raina and dual class, the ability tree, fortresses), not
+held until they are done.
+
+The first quest slice is a **quest census** in `crates/tools/tests`, alongside
+`coverage_census`. It lists Salvation's quest scripts, the port's registered
+script ids, and the difference, grouped by level band, so the gap is counted,
+not hand-kept. The second is the 28 re-checks.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
