@@ -1127,6 +1127,10 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F39 `AddPcCafePoints` sends `ExPCCafePointInfo(currentPoints, upgradePoints, 1)`, the old total as the total and the new total as the amount added. The port sends the new total and the amount.
 - [x] F41 The single-target traps (Fire, Binding, Oblivion, Explosion: `ENEMY` + `SINGLE`) trigger on `getTargetsAffected(trap, trap)`. Java's `Single` scope answers with the trap itself, so they went off a second after being laid and their `ENEMY` cast at themselves failed. The port waits for the nearest non-friend within the template's aggro range and casts at it.
 - [x] F42 Detect Trap, Find Trap and Flare sweep `AffectObject.INVISIBLE` (`isInvisible()`), but a trap hides through `canBeSeen` and is never invisible, so they reached no trap. The port's `INVISIBLE` also takes a trap the caster cannot see.
+- [x] F60 `Q00043_HelpTheSister` and `Q00044_HelpTheSon` give the Pet Ticket on their last event without checking the cond (`Q00042_HelpTheUncle` checks for 5), so the reward could be claimed at any point of the quest. The port checks for cond 5.
+- [x] F59 `Q00036_MakeASewingKit` asks for 180 Iron Ore and 360 Cokes (its pages and its `takeItems`) but checks for only 10 of each, so ten of each made the kit and took what there was. The port checks for 180 and 360.
+- [x] F58 `Q00034_InSearchOfCloth`, `Q00035_FindGlitteringJewelry` and `Q00036_MakeASewingKit` pick a random party member on the right cond, then give the drop to the killer and count the killer's, so a killer off the quest collected the items and the member picked never advanced. The port gives the drop to the member picked.
+- [x] F57 `Q00033_MakeAPairOfDressShoes`: Ian answers "go see Woodley" at cond 4, which the quest never sets, so once paid (cond 5) he had nothing to say. The port answers at cond 5.
 - [x] F56 `AirShipController`'s "register" answers a missing licence with "you don't have enough Energy Star Stone": it reuses the summon line, item and all. The port names the licence.
 - [x] F55 `AirShipManager.removeAirShip` stores the licence's fuel in the database before copying the ship's fuel into it, so the database always held the previous flight's fuel. The port stores the ship's.
 - [x] F54 `AirShipGludioGracia.broadcastInGludio`/`broadcastInGracia` look for the Flight Device once and keep the answer, even none: a device not spawned yet at the first announcement silenced that dock for good. The port looks it up at each announcement.
@@ -1457,6 +1461,13 @@ not hand-kept. The second is the 28 re-checks.
   | 85–99 | 2 | 195 |
   | 100+ | 0 | 79 |
   | unknown | 0 | 20 |
+
+**Quest re-checks, batch 1 (32–37, 42–44) — done 2026-12-08.** Each port compared line by line with Salvation's Java, not with the Interlude-to-Salvation diff: several ports had been "restored to authentic Interlude" on purpose and differed from both.
+- **An Obvious Lie (32):** Gentler's last materials are 70 Armor Fragments and 145 Gems (were Thread and Suede). Maximilian's under-level page is `30120-03.htm`. Kill credit goes to a random cond-3 party member near the Alligator (the killer weighted 3×), and reaching 20 herbs sets cond 4 without a second sound.
+- **The Formal Wear chain (33–37)** is Salvation's level-85 version: Salvation's materials (Leather, Thread, Armor Fragments, Accessory Gems, Iron Ore, Cokes), Corpse and Explosive Spiders for the Spinnerets, no gate on Make Formal Wear, Jeremy no longer takes the Signet Ring, and Woodley wants 500,000 Adena on hand at cond 3. The kill hooks credit a random party member on the right cond.
+- **Help the Uncle/Sister/Son (42–44)** already matched apart from F60.
+- F57–F60 fixed.
+- The census's `INTERLUDE_ERA` is down to 19.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.

@@ -1,9 +1,11 @@
 //! Find Glittering Jewelry (35) — `quests/Q00035_FindGlitteringJewelry`,
-//! restored to **authentic Interlude** (level 60; the shipped datapack is the
-//! level-85 Grand Crusade version). A [`Make Formal Wear`](super::q00037_make_formal_wear)
-//! component quest: Jeweler Ellie sends the player (via Wharf Manager Felton) to
-//! collect ten Rough Jewels from Alligators, then 5 Oriharukon, 500 Silver
-//! Nuggets and 150 Thons, to craft the Jewel Box.
+//! Salvation's level-85 version. Ellie sends the player to Felton, then wants
+//! ten Rough Jewels from Alligators; with 95 Iron Ore, 385 Accessory Gems and
+//! 405 Armor Fragments she makes the Jewel Box.
+//!
+//! As in Java, the events check no cond and the quest has no prerequisite.
+//! F58 (see `q00034_in_search_of_cloth`): the jewel goes to the party member
+//! picked, not to the killer.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -14,23 +16,22 @@ const FELTON: i32 = 30879;
 // Monster
 const ALLIGATOR: i32 = 20135;
 // Items
-const ROUGH_JEWEL: i32 = 7162;
-const ORIHARUKON: i32 = 1893;
-const SILVER_NUGGET: i32 = 1873;
-const THONS: i32 = 4044;
+const ACCESSORY_GEM: i32 = 36556;
+const IRON_ORE: i32 = 36521;
+const ARMOR_FRAGMENT: i32 = 36551;
 const JEWEL_BOX: i32 = 7077;
+const ROUGH_JEWEL: i32 = 7162;
 // Misc
-const MIN_LEVEL: i32 = 60;
+const MIN_LEVEL: i32 = 85;
 const JEWEL_COUNT: i64 = 10;
-const ORIHARUKON_COUNT: i64 = 5;
-const SILVER_NUGGET_COUNT: i64 = 500;
-const THONS_COUNT: i64 = 150;
-const PARENT: &str = "Q00037_MakeFormalWear";
+const IRON_ORE_COUNT: i64 = 95;
+const ACCESSORY_GEM_COUNT: i64 = 385;
+const ARMOR_FRAGMENT_COUNT: i64 = 405;
 
-fn has_mats(ctx: &QuestCtx) -> bool {
-    ctx.quest_items_count(ORIHARUKON) >= ORIHARUKON_COUNT
-        && ctx.quest_items_count(SILVER_NUGGET) >= SILVER_NUGGET_COUNT
-        && ctx.quest_items_count(THONS) >= THONS_COUNT
+fn has_materials(ctx: &QuestCtx) -> bool {
+    ctx.quest_items_count(IRON_ORE) >= IRON_ORE_COUNT
+        && ctx.quest_items_count(ACCESSORY_GEM) >= ACCESSORY_GEM_COUNT
+        && ctx.quest_items_count(ARMOR_FRAGMENT) >= ARMOR_FRAGMENT_COUNT
 }
 
 pub struct Q00035FindGlitteringJewelry;
@@ -64,9 +65,7 @@ impl QuestScript for Q00035FindGlitteringJewelry {
         let html = match ctx.npc_id {
             ELLIE => {
                 if ctx.is_created() {
-                    if ctx.other_quest_cond(PARENT) < 6 {
-                        ctx.no_quest_html()
-                    } else if ctx.player_level() >= MIN_LEVEL {
+                    if ctx.player_level() >= MIN_LEVEL {
                         "30091-01.htm".to_string()
                     } else {
                         "30091-02.html".to_string()
@@ -76,20 +75,12 @@ impl QuestScript for Q00035FindGlitteringJewelry {
                 } else {
                     match cond {
                         1 => "30091-04.html".to_string(),
-                        3 => {
-                            if ctx.quest_items_count(ROUGH_JEWEL) >= JEWEL_COUNT {
-                                "30091-06.html".to_string()
-                            } else {
-                                "30091-05.html".to_string()
-                            }
+                        3 if ctx.quest_items_count(ROUGH_JEWEL) >= JEWEL_COUNT => {
+                            "30091-06.html".to_string()
                         }
-                        4 => {
-                            if has_mats(ctx) {
-                                "30091-09.html".to_string()
-                            } else {
-                                "30091-10.html".to_string()
-                            }
-                        }
+                        3 => "30091-05.html".to_string(),
+                        4 if has_materials(ctx) => "30091-09.html".to_string(),
+                        4 => "30091-10.html".to_string(),
                         _ => ctx.no_quest_html(),
                     }
                 }
@@ -109,40 +100,33 @@ impl QuestScript for Q00035FindGlitteringJewelry {
             return None;
         }
         match event {
-            "30091-03.htm" => {
-                ctx.start_quest();
-                Some(event.to_string())
-            }
-            "30879-02.html" => {
-                ctx.set_cond(2, true);
-                Some(event.to_string())
-            }
+            "30091-03.htm" => ctx.start_quest(),
+            "30879-02.html" => ctx.set_cond(2, true),
             "30091-07.html" => {
                 if ctx.quest_items_count(ROUGH_JEWEL) < JEWEL_COUNT {
                     return Some("30091-08.html".to_string());
                 }
                 ctx.take_items(ROUGH_JEWEL, -1);
                 ctx.set_cond(4, true);
-                Some(event.to_string())
             }
             "30091-11.html" => {
-                if has_mats(ctx) {
-                    ctx.take_items(ORIHARUKON, ORIHARUKON_COUNT);
-                    ctx.take_items(SILVER_NUGGET, SILVER_NUGGET_COUNT);
-                    ctx.take_items(THONS, THONS_COUNT);
-                    ctx.give_items(JEWEL_BOX, 1);
-                    ctx.exit_quest(false, true);
-                    Some(event.to_string())
-                } else {
-                    Some("30091-12.html".to_string())
+                if !has_materials(ctx) {
+                    return Some("30091-12.html".to_string());
                 }
+                ctx.take_items(IRON_ORE, IRON_ORE_COUNT);
+                ctx.take_items(ACCESSORY_GEM, ACCESSORY_GEM_COUNT);
+                ctx.take_items(ARMOR_FRAGMENT, ARMOR_FRAGMENT_COUNT);
+                ctx.give_items(JEWEL_BOX, 1);
+                ctx.exit_quest(false, true);
             }
-            _ => None,
+            _ => return None,
         }
+        Some(event.to_string())
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() || !ctx.is_cond(2) || ctx.roll(2) != 0 {
+        // `getRandomPartyMember(player, 2)`, then a coin flip.
+        if !ctx.retarget_random_party_member(2, 1) || ctx.roll(2) != 0 {
             return;
         }
         ctx.give_items(ROUGH_JEWEL, 1);
