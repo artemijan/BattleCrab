@@ -18,8 +18,9 @@ mod common;
 use common::DIST;
 
 /// Quests the port registers. 2026-12-08: the 12 class-change quests, the 28
-/// Interlude-era ports and Talking Island's 10320, 10321, 10541–10544.
-const PORTED: usize = 46;
+/// Interlude-era ports and Talking Island's newbie chain (10320, 10321,
+/// 10541–10544, 10330, 10362–10366).
+const PORTED: usize = 52;
 
 /// One Java quest: its id, name and the level its start condition asks for.
 struct JavaQuest {

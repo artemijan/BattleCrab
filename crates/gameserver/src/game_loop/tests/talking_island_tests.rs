@@ -404,3 +404,164 @@ fn pantheon_points_at_the_tutorial_and_spams() {
         "under level 20: no museum"
     );
 }
+
+const Q10330: &str = "Q10330_ToTheRuinsOfYeSagira";
+const Q10362: &str = "Q10362_CertificationOfTheSeeker";
+const Q10363: &str = "Q10363_RequestOfTheSeeker";
+const Q10364: &str = "Q10364_ObligationsOfTheSeeker";
+const Q10365: &str = "Q10365_ForTheSearchdogKing";
+const Q10366: &str = "Q10366_ReportOnTheSituationAtTheRuins";
+
+const FRANCO: i32 = 32153;
+const MILA: i32 = 30006;
+const LAKCIS: i32 = 32977;
+const CHESHA: i32 = 33449;
+const NAGEL: i32 = 33450;
+const CELIN: i32 = 33451;
+const WALTER: i32 = 33452;
+const DEP: i32 = 33453;
+const SEBION: i32 = 32978;
+
+/// Kill `npc_id` next to the player.
+fn kill(world: &mut World, npc_id: i32) {
+    let mob = npc_here(world, npc_id);
+    game_loop::npc::npc_do_die(world, mob, PLAYER);
+}
+
+/// The master of the player's race offers the quest, another race's master
+/// does not. F80: Lakcis pays only after Mila.
+#[test]
+fn q10330_to_the_ruins() {
+    let (mut world, mut rx) = ti_world(8);
+    complete(&mut world, Q10544);
+    let rivian = npc_here(&mut world, RIVIAN);
+    let franco = npc_here(&mut world, FRANCO);
+    let mila = npc_here(&mut world, MILA);
+    let lakcis = npc_here(&mut world, LAKCIS);
+    talk(&mut world, rivian, Q10330);
+    let elf_page = any_html(&mut rx);
+    talk(&mut world, franco, Q10330);
+    let human_page = any_html(&mut rx);
+    assert_ne!(elf_page, human_page, "Rivian turns a human away");
+    event(&mut world, franco, Q10330, "32153-04.htm");
+    assert_eq!(quest_cond(&world, PLAYER, Q10330), Some(1));
+
+    event(&mut world, lakcis, Q10330, "32977-02.html");
+    assert!(
+        !quest_completed(&world, PLAYER, Q10330),
+        "F80: not before Mila"
+    );
+    event(&mut world, mila, Q10330, "32169-03.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q10330), Some(2));
+    event(&mut world, lakcis, Q10330, "32977-02.html");
+    assert!(quest_completed(&world, PLAYER, Q10330));
+    assert_eq!(item_count(&world, PLAYER, 875), 2, "two Rings of Knowledge");
+}
+
+/// Ten of each husk for Chesha; F81: her button does not undo cond 3.
+#[test]
+fn q10362_ten_of_each() {
+    let (mut world, _rx) = ti_world(10);
+    complete(&mut world, Q10330);
+    let lakcis = npc_here(&mut world, LAKCIS);
+    let chesha = npc_here(&mut world, CHESHA);
+    let nagel = npc_here(&mut world, NAGEL);
+    talk(&mut world, lakcis, Q10362);
+    event(&mut world, lakcis, Q10362, "32977-04.htm");
+    event(&mut world, chesha, Q10362, "33449-03.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q10362), Some(2));
+    for _ in 0..12 {
+        kill(&mut world, 22992);
+    }
+    assert_eq!(
+        quest_cond(&world, PLAYER, Q10362),
+        Some(2),
+        "crawlers still due"
+    );
+    for _ in 0..10 {
+        kill(&mut world, 22991);
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q10362), Some(3));
+    event(&mut world, chesha, Q10362, "33449-03.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q10362), Some(3), "F81");
+    event(&mut world, nagel, Q10362, "33450-02.html");
+    assert!(quest_completed(&world, PLAYER, Q10362));
+}
+
+/// 10363 to 10366: the drops (topped up to the limit, where the next kill
+/// moves the quest), then the kill count.
+#[test]
+fn q10363_to_q10366_through_the_ruins() {
+    let (mut world, _rx) = ti_world(17);
+    complete(&mut world, Q10362);
+    let nagel = npc_here(&mut world, NAGEL);
+    let celin = npc_here(&mut world, CELIN);
+    let walter = npc_here(&mut world, WALTER);
+    let dep = npc_here(&mut world, DEP);
+    let sebion = npc_here(&mut world, SEBION);
+
+    talk(&mut world, nagel, Q10363);
+    event(&mut world, nagel, Q10363, "33450-03.htm");
+    give_item(&mut world, PLAYER, 990_001, 47606, 15);
+    kill(&mut world, 22996);
+    assert_eq!(quest_cond(&world, PLAYER, Q10363), Some(2));
+    event(&mut world, celin, Q10363, "33451-02.html");
+    assert!(quest_completed(&world, PLAYER, Q10363));
+    assert_eq!(item_count(&world, PLAYER, 47606), 0);
+
+    // `set_level` leaves the exp at 0; the rewards' exp re-levels the player.
+    set_level(&mut world, PLAYER, 17);
+    talk(&mut world, celin, Q10364);
+    event(&mut world, celin, Q10364, "33451-03.html");
+    event(&mut world, walter, Q10364, "33452-04.html");
+    give_item(&mut world, PLAYER, 990_002, 17578, 5);
+    kill(&mut world, 22994);
+    assert_eq!(quest_cond(&world, PLAYER, Q10364), Some(3));
+    event(&mut world, dep, Q10364, "33453-04.html");
+    assert!(quest_completed(&world, PLAYER, Q10364));
+    assert_eq!(item_count(&world, PLAYER, 37), 1, "Leather Shoes");
+
+    set_level(&mut world, PLAYER, 17);
+    talk(&mut world, dep, Q10365);
+    event(&mut world, dep, Q10365, "33453-04.htm");
+    give_item(&mut world, PLAYER, 990_003, 47607, 20);
+    kill(&mut world, 22993);
+    assert_eq!(quest_cond(&world, PLAYER, Q10365), Some(2));
+    event(&mut world, sebion, Q10365, "32978-02.html");
+    assert!(quest_completed(&world, PLAYER, Q10365));
+
+    set_level(&mut world, PLAYER, 17);
+    talk(&mut world, sebion, Q10366);
+    event(&mut world, sebion, Q10366, "32978-03.htm");
+    for _ in 0..39 {
+        kill(&mut world, 22995);
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q10366), Some(1));
+    kill(&mut world, 23122);
+    assert_eq!(quest_cond(&world, PLAYER, Q10366), Some(2), "forty husks");
+    event(&mut world, sebion, Q10366, "32978-06.html");
+    assert!(quest_completed(&world, PLAYER, Q10366));
+}
+
+/// The devices teleport; the observatory's movie plays once.
+#[test]
+fn ye_sagira_devices_teleport_and_play_the_ruins_movie_once() {
+    use crate::scripts::ye_segira_teleport_device::on_player_create;
+    assert_eq!(on_player_create(1).len(), 1);
+    assert!(on_player_create(6).is_empty());
+
+    let (mut world, _rx) = ti_world(10);
+    game_loop::helpers::set_player_var(&mut world, PLAYER, "TI_YESEGIRA_MOVIE", "true");
+    let device = npc_here(&mut world, 33180);
+    event(&mut world, device, "YeSegiraTeleportDevice", "observatory");
+    let p = *world.objects.get_component::<Position>(&PLAYER).unwrap();
+    assert!(
+        (p.x + 114675).abs() <= 50 && (p.y - 230171).abs() <= 50,
+        "{p:?}"
+    );
+    assert!(world.objects.has_component::<InMovie>(&PLAYER));
+    assert_eq!(
+        game_loop::helpers::player_var(&world, PLAYER, "TI_YESEGIRA_MOVIE"),
+        None
+    );
+}

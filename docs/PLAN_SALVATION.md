@@ -1127,6 +1127,8 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F39 `AddPcCafePoints` sends `ExPCCafePointInfo(currentPoints, upgradePoints, 1)`, the old total as the total and the new total as the amount added. The port sends the new total and the amount.
 - [x] F41 The single-target traps (Fire, Binding, Oblivion, Explosion: `ENEMY` + `SINGLE`) trigger on `getTargetsAffected(trap, trap)`. Java's `Single` scope answers with the trap itself, so they went off a second after being laid and their `ENEMY` cast at themselves failed. The port waits for the nearest non-friend within the template's aggro range and casts at it.
 - [x] F42 Detect Trap, Find Trap and Flare sweep `AffectObject.INVISIBLE` (`isInvisible()`), but a trap hides through `canBeSeen` and is never invisible, so they reached no trap. The port's `INVISIBLE` also takes a trap the caster cannot see.
+- [x] F81 `Q10362_CertificationOfTheSeeker`'s Chesha button (`33449-03.html`) sets cond 2 from any step. Pressed again at cond 3 it sends the quest back to the hunt with both counts full; the finishing check (`== 10` on the count after the kill) can then never pass, and the quest is stuck. The port moves only cond 1.
+- [x] F80 `Q10330_ToTheRuinsOfYeSagira`'s reward button (`32977-02.html`) asks only that the quest be under way, so Lakcis pays at cond 1, before Mila. The port pays at cond 2.
 - [x] F79 `Q10544_SeekerSupplies`'s supply and reward buttons check no step: a box can be drawn out of turn, and the race master's reward (`32153-03.html`: leather armor, two earrings, a necklace and experience) pays again on every press, the quest finished or not. Trevor's reminder page answers a human (cond 5) only. The port answers each button at its own step and the reminder for every race.
 - [x] F78 `Q10543_SheddingWeight`'s reward button (`30005-03.html`) checks nothing, so Wilford's six weapons and the experience pay again on every press. The port pays once, at cond 1.
 - [x] F77 `Q10542_SearchingForNewPower`'s Toyron button (`33004-02.html`) answers with Shannon's reward page (`32974-08.html`). The port shows Toyron's own page.
@@ -1518,6 +1520,11 @@ not hand-kept. The second is the 28 re-checks.
 - New `QuestCtx` helpers: `npc_name`, `set_npc_var_int_of`, `send_npc_log` / `send_npc_log_list`, `npc_set_invul`, `npc_max_hp`, `player_target`.
 - Gaps: a plain hit on a museum thief is a hit for 0 rather than no hit; the Spoil check matches the skill id only.
 - Census: 46 ported; the "unknown" band is at 6/20.
+
+**New quests, batch 5 (Talking Island 2: 10330, 10362–10366) — done 2026-12-08.** The newbie chain is complete up to the already-ported 10331.
+- **10330:** the race's master, Mila, Lakcis; F80. **10362:** ten Stalkers and ten Crawlers; F81. **10363–10365:** the drops of exploration areas 2–4 (`giveItemRandomly`). **10366:** forty husks.
+- **Ye Sagira teleport devices** (`ai/areas/TalkingIsland/YeSegiraTeleportDevice`, 14 devices): the village, the observatory, the exits and the five exploration areas, landing within the teleport offset (new `QuestCtx::teleport_scattered`). A new non-Ertheia character is flagged `TI_YESEGIRA_MOVIE`; their first trip to the observatory plays the ruins' movie. Character creation now collects every `ON_PLAYER_CREATE` listener's variables. Java's `TELEPORT_TO_NEXT_STAGE` event to 10365, which 10365 does not handle, is left out.
+- Census: 52 ported. By start level: 1–19 8/21, 20–39 6/28, unknown 6/20, the rest unchanged.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.

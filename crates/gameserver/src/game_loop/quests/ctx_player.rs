@@ -394,6 +394,15 @@ impl<'w> QuestCtx<'w> {
         crate::game_loop::death::teleport_player(self.world, self.player, x, y, z);
     }
 
+    /// `player.teleToLocation(loc, true)`: landing within the configured
+    /// teleport offset of the point.
+    pub fn teleport_scattered(&mut self, x: i32, y: i32, z: i32) {
+        if self.simulated {
+            return;
+        }
+        crate::game_loop::death::teleport_player_scattered(self.world, self.player, x, y, z);
+    }
+
     /// `player.getVariables().getInt(key, default)` — the *character*
     /// key/value store (`character_variables`), not the per-quest
     /// `QuestState` vars: it outlives the script's quest state and is what

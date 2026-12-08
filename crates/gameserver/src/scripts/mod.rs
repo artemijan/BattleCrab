@@ -92,9 +92,15 @@ pub mod q00662_a_game_of_cards;
 pub mod q00688_defeat_the_elrokian_raiders;
 pub mod q10320_lets_go_to_the_central_square;
 pub mod q10321_qualifications_of_the_seeker;
+pub mod q10330_to_the_ruins_of_ye_sagira;
 pub mod q10331_start_of_fate;
 pub mod q10338_seize_your_destiny;
 pub mod q10360_certification_of_fate;
+pub mod q10362_certification_of_the_seeker;
+pub mod q10363_request_of_the_seeker;
+pub mod q10364_obligations_of_the_seeker;
+pub mod q10365_for_the_searchdog_king;
+pub mod q10366_report_on_the_situation_at_the_ruins;
 pub mod q10541_train_like_the_real_thing;
 pub mod q10542_searching_for_new_power;
 pub mod q10543_shedding_weight;
@@ -115,6 +121,7 @@ pub mod tutorial;
 pub mod tvt;
 mod valakas_teleporters;
 pub mod wyvern_manager;
+pub mod ye_segira_teleport_device;
 
 use std::sync::Arc;
 
@@ -166,6 +173,13 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(museum_dungeon::MuseumDungeon),
         Arc::new(pantheon::Pantheon),
         Arc::new(toyron::Toyron),
+        Arc::new(q10330_to_the_ruins_of_ye_sagira::Q10330ToTheRuinsOfYeSagira),
+        Arc::new(q10362_certification_of_the_seeker::Q10362CertificationOfTheSeeker),
+        Arc::new(q10363_request_of_the_seeker::Q10363RequestOfTheSeeker),
+        Arc::new(q10364_obligations_of_the_seeker::Q10364ObligationsOfTheSeeker),
+        Arc::new(q10365_for_the_searchdog_king::Q10365ForTheSearchdogKing),
+        Arc::new(q10366_report_on_the_situation_at_the_ruins::Q10366ReportOnTheSituationAtTheRuins),
+        Arc::new(ye_segira_teleport_device::YeSegiraTeleportDevice),
         Arc::new(q10360_certification_of_fate::Q10360CertificationOfFate),
         Arc::new(third_class_transfer_quest::HUMANS_FATE),
         Arc::new(third_class_transfer_quest::ELVEN_FATE),
