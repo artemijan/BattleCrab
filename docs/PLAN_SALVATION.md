@@ -1423,7 +1423,7 @@ restore Salvation's data where the dist was edited:
 2026-10-28 while mechanics and config parity were settled; the class-change
 quests were the only exception.
 
-**Quest scope.** Salvation's Java has 558 quest scripts in `scripts/quests/`.
+**Quest scope.** Salvation's Java has 557 quest scripts in `scripts/quests/`.
 Out of scope: its `not_done/` folder (26 unfinished scripts) and the 105 quests
 `MissingQuests.txt` lists as never written. The port has 40 today:
 - the 12 class-change quests (S8: 10331, 10360, 10341–10346, 10338,
@@ -1440,6 +1440,23 @@ The first quest slice is a **quest census** in `crates/tools/tests`, alongside
 `coverage_census`. It lists Salvation's quest scripts, the port's registered
 script ids, and the difference, grouped by level band, so the gap is counted,
 not hand-kept. The second is the 28 re-checks.
+
+**Quest census — done 2026-12-08.** `crates/tools/tests/quest_census.rs`.
+- It counts the `Q<id>_<Name>/` folders with a Java script (557; `QuestMasterHandler.java` sits beside them and is not one) against the quest ids `scripts::build_registry` registers (40), and fails when either moves, or when the port registers a quest Salvation does not have.
+- `INTERLUDE_ERA` lists the 28 ports still to re-check against Salvation's Java; an id comes off when its quest is re-checked.
+- `dump_quests_tsv` (ignored) writes `target/quests.tsv`: id, name, start level, band and status (todo, recheck, done), ordered by level. The start level is read off `addCondMinLevel`/`addCondLevel`, a `getLevel()` check or a `MIN_LEVEL` constant; 20 quests have none it can read.
+- Done / total by start level, 2026-12-08 (re-checks not counted as done):
+
+  | Band | Done | Total |
+  |---|---|---|
+  | 1–19 | 1 | 21 |
+  | 20–39 | 2 | 28 |
+  | 40–59 | 0 | 57 |
+  | 60–75 | 0 | 63 |
+  | 76–84 | 7 | 94 |
+  | 85–99 | 2 | 195 |
+  | 100+ | 0 | 79 |
+  | unknown | 0 | 20 |
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
