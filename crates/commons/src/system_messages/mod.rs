@@ -3,11 +3,11 @@
 //! A system message on the wire is an id plus a list of typed parameters. The
 //! client owns everything else — the wording, the colour, the font — looked up
 //! in its own `SystemMsg*.dat`. That is why nothing here sends text: changing
-//! a string in [`generated::ALL`] changes nothing until the client table is
-//! rebuilt from it with `l2r-tools client-dat sync-messages`.
+//! a string in [`generated::ALL`] changes nothing on the client.
 //!
-//! [`generated`] is produced by `l2r-tools gen-messages` (`tools::msg_gen`)
-//! from the Java reference plus the client table. Messages that take
+//! [`generated`] was produced from the Java reference plus the client table by
+//! a generator since removed with the client tooling; it is now kept by hand.
+//! Messages that take
 //! parameters are types whose constructor takes exactly the right number of
 //! arguments; the rest are constants.
 //!

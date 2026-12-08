@@ -1017,9 +1017,9 @@ fn parse_race(text: &str) -> Option<i32> {
 ///
 /// The raw text is not the string: `&amp;` is five characters in the file and
 /// one in the name a player reads. Two attributes on this dist carry one (npc
-/// 1594, "Singer & Dancer Agathion"), and without the unescape they reach both
-/// `NpcInfo` — for a template flagged `usingServerSideName` — and
-/// `l2r-tools sync-npc` still spelled `&amp;`.
+/// 1594, "Singer & Dancer Agathion"), and without the unescape they reach
+/// `NpcInfo` — for a template flagged `usingServerSideName` — still spelled
+/// `&amp;`.
 fn attr_str(e: &quick_xml::events::BytesStart, key: &str) -> Option<String> {
     e.attributes()
         .flatten()

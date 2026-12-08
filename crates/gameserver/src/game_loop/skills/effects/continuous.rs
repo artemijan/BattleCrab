@@ -340,8 +340,8 @@ pub(crate) fn apply_continuous_effects(
         if skill.affect_scope == crate::model::skill::target::AffectScope::Single {
             // Two of this server's own messages (ids 9000/9001), so the client
             // renders and colours them like any other rather than receiving a
-            // sentence we formatted. They only display once the client table
-            // has been rebuilt — `l2r-tools client-dat sync-messages`.
+            // sentence we formatted. They only display on a client whose
+            // SystemMsg table carries them.
             use commons::system_messages::SmValue;
             use commons::system_messages::generated::{
                 C1_HAS_RESISTED_S2_CHANCE_WAS_S3, S1_LANDED_ON_C2_CHANCE_WAS_S3,

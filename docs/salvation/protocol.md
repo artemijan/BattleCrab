@@ -162,7 +162,7 @@ Coordinate this with the model/DB axis.
   - `ServerListType = Normal`, so the KeyPacket `isClassic` byte is 0 and the login ServerList type changes (Interlude: Classic = 0x400).
 - **Login server**: `LoginEncryption`, `NewCrypt` (both copies), `BlowfishEngine` and `ScrambledKeyPair` are refactored but algorithmically identical. Login client/server packets (`Init`, `RequestAuthLogin`, `ServerList`, `RequestServerLogin`, `AuthGameGuard`, `PlayOk`...) have **zero wire changes**; the normalized diff of `loginserver/network/serverpackets` is empty apart from debug printlns.
 - **GS↔LS internal link** (`GameServerAuth`, `BlowFishKey`, `PlayerInGame`, `ServerStatus`): hardening/refactor only, same wire. Rust's `commons/src/crypt/*` and `loginserver/src/network/*` need **no changes**.
-- **SystemMessageId** (4908 → 5220 entries; 342 ids new, 30 gone, 11 names renumbered such as `BEGIN_MATCHMAKING 5509→5521`) and **NpcStringId** (8502 → 11419) change. Rust's `crates/commons/src/system_messages/generated.rs` is generated (`l2r-tools gen-messages`), so it needs regenerating from the Salvation client's `SystemMsg*.dat`, with a check of the few ids Rust uses by name.
+- **SystemMessageId** (4908 → 5220 entries; 342 ids new, 30 gone, 11 names renumbered such as `BEGIN_MATCHMAKING 5509→5521`) and **NpcStringId** (8502 → 11419) change. Rust's `crates/commons/src/system_messages/generated.rs` was generated from the client's `SystemMsg*.dat`; the generator went with the client tooling (2026-12-09), so the table is kept by hand and the server sends its own checked `sm_ids`.
 
 ---
 

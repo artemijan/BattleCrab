@@ -88,7 +88,9 @@ re-baselined deliberately, never by blanket `--accept`.
 
 ### S1 — Datapack swap and config layout (2–3 days)
 - [x] Replace `dist/game` and `dist/login` with Salvation's dist. Keep the
-  Rust-owned `dist/client`, `ipconfig.xml` and the extra ini files.
+  Rust-owned `dist/client`, `ipconfig.xml` and the extra ini files. (`dist/client`
+  and the `l2r-tools` client commands were removed on 2026-12-09: the client is
+  being rebuilt in UE 5.)
 - [x] Apply D4: move the loaders to `Player.ini`, `Database.ini`, `Threads.ini`,
   `IdManager.ini` and `Development.ini`, and rename `AltOly*` to `Olympiad*`.
   Every new key without a consumer is listed in

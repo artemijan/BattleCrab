@@ -19,7 +19,7 @@ module that departs.
 | `crates/gameserver` | The game server binary — the bulk of the port. |
 | `crates/models` | SeaORM entities for every table, plus thin shared repositories. |
 | `crates/migration` | The schema as SeaORM migrations, and the `l2r-migrate` binary. |
-| `crates/tools` | Offline datapack/client tools and the `l2r-tools` binary ([README](../crates/tools/README.md)). |
+| `crates/tools` | Offline datapack tools and the `l2r-tools` binary ([README](../crates/tools/README.md)). |
 | `crates/dashboard_api` | HTTP API behind the web dashboard ([DASHBOARD.md](DASHBOARD.md)). |
 | `crates/launcher` | The player-facing updater/launcher (egui). |
 | `web/dashboard` | The dashboard SPA (React + Bun + Biome). |

@@ -110,7 +110,7 @@ one overruns. Full reasoning, diagrams and trade-offs in
 - `crates/gameserver` — the game server binary
 - `crates/models` — SeaORM entities for every table, plus the shared repositories
 - `crates/migration` — the schema as migrations, and the `l2r-migrate` binary
-- `crates/tools` — offline datapack/client tools, and the `l2r-tools` binary
+- `crates/tools` — offline datapack tools, and the `l2r-tools` binary
 - `crates/dashboard_api` + `web/dashboard` — the web dashboard and its API
 - `crates/launcher` — the player-facing updater
 
@@ -265,21 +265,17 @@ login server hands back for the game server comes from
 rely on `AutoCreateAccounts` in `dist/login/config/Server.ini` — this dist
 ships it **True** (Salvation's default), so an unknown login creates the account.
 
-## Datapack & client tools
+## Datapack tools
 
 `l2r-tools` answers questions about the datapack by running the *server's* own
-geo code over it, so a verdict from it is a verdict in game. It also unpacks and
-repacks the client's `system` directory, and reconciles the strings the client
-owns (NPC names, system messages) with the server's data.
+geo code over it, so a verdict from it is a verdict in game.
 
 ```sh
 cargo build --release -p tools
 ./target/release/l2r-tools spawn-pockets --region 20_21   # mobs buried under the floor
-./target/release/l2r-tools client-dat decrypt             # system -> editable text
-./target/release/l2r-tools sync-npc --dry-run             # datapack names -> client
 ```
 
-All six commands are documented in
+It is documented in
 **[`crates/tools/README.md`](crates/tools/README.md)**.
 
 ## Testing

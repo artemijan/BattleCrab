@@ -211,7 +211,7 @@ Compared with `sqldiff.py`, ignoring CRLF:
 
 ## 5. Client side
 
-- `dist/client/system` holds 424 files, all `Lineage2Ver413`. It is the Classic client: 67 `*_Classic*` files plus the mainline copies (`NpcName-eu.dat`, `SystemMsg-eu.dat`, …).
+- (Survey as of the swap; `dist/client` was removed on 2026-12-09.) `dist/client/system` held 424 files, all `Lineage2Ver413`. It is the Classic client: 67 `*_Classic*` files plus the mainline copies (`NpcName-eu.dat`, `SystemMsg-eu.dat`, …).
 - `crates/tools` dependencies:
   - The `.dat` schema set (`dist/client/structure/structure/*.xml`) already contains `28_salvation.xml` (alongside 06_interlude, 25_underground, 26_helios, 27_grand_crusade). Layout auto-detection should therefore work on a Salvation client.
   - **CLI defaults are hard-wired to Classic file names:** `SystemMsg_Classic-eu.dat` in gen_messages, sync_messages and msg_color, and `NpcName_Classic-eu.dat` in sync_npc. `dat_schema.rs:647` matches `Armorgrp_Classic(Aden)?.dat`. Salvation uses the non-Classic files, so these defaults need switching.
