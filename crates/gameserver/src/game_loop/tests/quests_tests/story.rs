@@ -3,66 +3,64 @@
 use super::*;
 
 /// Q00109 In Search of the Nest: the three-NPC cond 1→2→3 chain ends in a
-/// one-time completion — the quest survives as COMPLETED and answers with
-/// the already-completed page.
+/// one-time completion. Each step shows its page (F61: Java shows none).
 #[test]
 fn quest_q00109_multi_cond_one_time() {
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    add_quest_items(&mut world, &[(14858, "Scout's Note", true)]);
     let (pierce, corpse, kahman) = (NPC_OID, NPC_OID + 1, NPC_OID + 2);
-    add_test_npc(&mut world, pierce, 31553, "Folk", 5, 100, 0, 0);
-    add_test_npc(&mut world, corpse, 32015, "Folk", 5, 120, 0, 0);
-    add_test_npc(&mut world, kahman, 31554, "Folk", 5, 140, 0, 0);
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let (mut world, mut rx) = formal_wear_world(
+        &[(pierce, 31553), (corpse, 32015), (kahman, 31554)],
+        &[(14858, "Scout's Note", true)],
+    );
+    let q = "Q00109_InSearchOfTheNest";
+
+    // Below 81 Pierce turns the player away.
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .level = 80;
+    drain(&mut rx);
+    quest_talk(&mut world, q, pierce);
+    assert!(any_html(&mut rx).contains("level 81 or above"));
     world
         .objects
         .get_component_mut::<Player>(&3001)
         .unwrap()
         .level = 81;
-    drain_db(&mut db_rx);
 
-    let q = "Q00109_InSearchOfTheNest";
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{pierce}_Script {q}")),
+    quest_talk(&mut world, q, pierce);
+    drain(&mut rx);
+    quest_event(&mut world, q, pierce, "31553-02.html");
+    assert_eq!(quest_cond(&world, 3001, q), Some(1));
+    assert!(
+        any_html(&mut rx).contains("Swamp of Screams"),
+        "accept page"
     );
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{pierce}_Script {q} 31553-0.htm")),
-    );
+
+    // Out of order, Kahman's payout does nothing.
+    quest_event(&mut world, q, kahman, "31554-02.html");
+    assert!(any_html(&mut rx).is_empty());
     assert_eq!(quest_cond(&world, 3001, q), Some(1));
 
     // The corpse: cond 2 + the note.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{corpse}_Script {q} 32015-2.html")),
-    );
+    quest_event(&mut world, q, corpse, "32015-02.html");
     assert_eq!(quest_cond(&world, 3001, q), Some(2));
     assert_eq!(item_count(&world, 3001, 14858), 1);
+    assert!(any_html(&mut rx).contains("you find a memo"));
 
     // Back to Pierce: cond 3, note taken.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{pierce}_Script {q} 31553-3.html")),
-    );
+    quest_event(&mut world, q, pierce, "31553-06.html");
     assert_eq!(quest_cond(&world, 3001, q), Some(3));
     assert_eq!(item_count(&world, 3001, 14858), 0);
+    assert!(any_html(&mut rx).contains("Kahman"));
 
     // Kahman pays out; one-time exit keeps the COMPLETED state.
     let (adena, exp) = (
         item_count(&world, 3001, 57),
         world.objects.get_component::<Player>(&3001).unwrap().exp,
     );
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{kahman}_Script {q} 31554-2.html")),
-    );
-    assert_eq!(item_count(&world, 3001, 57), adena + 161500);
+    quest_event(&mut world, q, kahman, "31554-02.html");
+    assert_eq!(item_count(&world, 3001, 57), adena + 900990);
     assert!(world.objects.get_component::<Player>(&3001).unwrap().exp > exp);
     assert!(
         quest_completed(&world, 3001, q),
@@ -71,21 +69,8 @@ fn quest_q00109_multi_cond_one_time() {
 
     // Talking to Pierce again answers the already-completed page.
     drain(&mut rx);
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{pierce}_Script {q}")),
-    );
-    let pkts = drain(&mut rx);
-    eprintln!(
-        "DBG opcodes: {:?}",
-        pkts.iter().map(|p| p[0]).collect::<Vec<_>>()
-    );
-    let html = pkts
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .unwrap_or_default();
-    eprintln!("DBG html: {html}");
+    quest_talk(&mut world, q, pierce);
+    let html = any_html(&mut rx);
     assert!(
         html.contains("already completed") || html.contains("already been completed"),
         "already-completed message, got: {html}"
@@ -98,7 +83,7 @@ fn quest_q00110_to_the_primeval_isle() {
     add_quest_items(&mut world, &[(8777, "Ancient Book", true)]);
     add_test_npc(&mut world, NPC_OID, 31338, "Folk", 70, 100, 0, 0); // Anton
     add_test_npc(&mut world, NPC_OID + 1, 32113, "Folk", 70, 100, 0, 0); // Marquez
-    let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     world
         .objects
         .get_component_mut::<Player>(&3001)
@@ -128,12 +113,21 @@ fn quest_q00110_to_the_primeval_isle() {
         1,
         &bypass_body(&format!("npc_{NPC_OID}_Script {q}")),
     );
+    drain(&mut rx);
     handle_request_bypass_to_server(
         &mut world,
         1,
         &bypass_body(&format!("npc_{NPC_OID}_Script {q} 31338-05.html")),
     );
     assert_eq!(quest_cond(&world, 3001, q), Some(1));
+    // F62: the accept page shows, and Anton's reminder is his own page.
+    assert!(any_html(&mut rx).contains("Let me fetch the book"));
+    handle_request_bypass_to_server(
+        &mut world,
+        1,
+        &bypass_body(&format!("npc_{NPC_OID}_Script {q}")),
+    );
+    assert!(any_html(&mut rx).contains("Please take that book"));
     assert_eq!(
         item_count(&world, 3001, 8777),
         1,
@@ -149,6 +143,10 @@ fn quest_q00110_to_the_primeval_isle() {
         item_count(&world, 3001, 57),
         a + 189208,
         "Marquez pays 189208 adena"
+    );
+    assert!(
+        any_html(&mut rx).contains("In the days of old"),
+        "reward page"
     );
     assert_eq!(
         item_count(&world, 3001, 8777),
@@ -881,6 +879,43 @@ fn in_search_of_cloth_credits_the_member_picked() {
     assert_eq!(item_count(&world, 3001, SPINNERET), 0, "not the killer's");
 }
 
+/// F63: The Name of Evil - 1 drops the claw to the cond-3 member it picked,
+/// not to the questless killer.
+#[test]
+fn name_of_evil_1_credits_the_member_picked() {
+    const ORNITHOMIMUS: i32 = 22200;
+    const CLAW: i32 = 8779;
+    let (mut world, _db, _l) = quest_test_world();
+    add_quest_items(&mut world, &[(CLAW, "q", true)]);
+    register_npc_hp(&mut world, ORNITHOMIMUS, "Monster", 78, 100.0);
+    let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0); // the killer, questless
+    let _rx2 = ingame_player(&mut world, 2, 3005, 40, 0, 0);
+    let q = "Q00125_TheNameOfEvil1";
+    let qs = world
+        .objects
+        .get_component_mut::<model::components::social::Quests>(&3005)
+        .unwrap();
+    let st = qs.0.entry(q.to_string()).or_default();
+    st.state = model::quest::state::STARTED;
+    st.vars.insert("cond".to_string(), "3".to_string());
+    make_party(&mut world, &[3001, 3005], LootRule::FindersKeepers);
+
+    add_test_npc(
+        &mut world,
+        NPC_OID + 40,
+        ORNITHOMIMUS,
+        "Monster",
+        78,
+        30,
+        0,
+        0,
+    );
+    world.force_rolls([0, 0]);
+    game_loop::npc::npc_do_die(&mut world, NPC_OID + 40, 3001);
+    assert_eq!(item_count(&world, 3005, CLAW), 1, "the member's");
+    assert_eq!(item_count(&world, 3001, CLAW), 0, "not the killer's");
+}
+
 /// F57: once Ian has been paid (cond 5) he sends the player back to Woodley.
 #[test]
 fn quest_q00033_make_a_pair_of_dress_shoes() {
@@ -1220,6 +1255,9 @@ fn quest_q00126_the_name_of_evil_2() {
         "Bone Powder raised"
     );
     ev(&mut world, grave, "32122-8.html"); // → 18
+    // F65: past cond 17 a replayed powder bypass gives nothing.
+    ev(&mut world, grave, "32122-7.html");
+    assert_eq!(item_count(&world, 3001, BONE_POWDER), 1, "no second powder");
     ev(&mut world, statue, "32109-2.html"); // → 19
     ev(&mut world, statue, "32109-3.html"); // → 20, takes Bone Powder
     assert_eq!(item_count(&world, 3001, BONE_POWDER), 0, "Bone Powder read");
@@ -1239,6 +1277,15 @@ fn quest_q00126_the_name_of_evil_2() {
         quest_completed(&world, 3001, q),
         "The Name of Evil - 2 complete"
     );
+    // F65: the completed quest's reward bypass can't be replayed.
+    let adena = item_count(&world, 3001, 57);
+    ev(&mut world, mushika, "32114-3.html");
+    assert_eq!(
+        item_count(&world, 3001, ENCHANT_WEAPON_A),
+        1,
+        "no second scroll"
+    );
+    assert_eq!(item_count(&world, 3001, 57), adena, "no second payout");
 }
 
 /// An Obvious Lie (32): Maximilian → Gentler's map → Miki → farm 20 Medicinal

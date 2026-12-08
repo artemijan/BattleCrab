@@ -1127,6 +1127,12 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F39 `AddPcCafePoints` sends `ExPCCafePointInfo(currentPoints, upgradePoints, 1)`, the old total as the total and the new total as the amount added. The port sends the new total and the amount.
 - [x] F41 The single-target traps (Fire, Binding, Oblivion, Explosion: `ENEMY` + `SINGLE`) trigger on `getTargetsAffected(trap, trap)`. Java's `Single` scope answers with the trap itself, so they went off a second after being laid and their `ENEMY` cast at themselves failed. The port waits for the nearest non-friend within the template's aggro range and casts at it.
 - [x] F42 Detect Trap, Find Trap and Flare sweep `AffectObject.INVISIBLE` (`isInvisible()`), but a trap hides through `canBeSeen` and is never invisible, so they reached no trap. The port's `INVISIBLE` also takes a trap the caster cannot see.
+- [x] F66 `Q00643_RiseAndFallOfTheElrokiTribe` keeps Karakawei's `isFirstTalk` as a field on the quest singleton, so his introduction plays once per server and every later visitor is greeted "You are the adventurer from earlier". The port keeps the flag per player, as a quest variable.
+- [x] F65 `Q00126_TheNameOfEvil2`'s Bone Powder event (`32122-7.html`) and Mushika's reward event (`32114-3.html`) check nothing, so a replayed bypass gives more powder, or the whole reward again even after completion (`getQuestState(player, false)` returns the completed state). The port answers them only at cond 17 and 23, where their buttons appear.
+- [x] F64 `Q00125_TheNameOfEvil1`'s Balu Kaimu answers past his step with Ulu's page `32119-18.html` (a copy-paste slip); the quest ships Balu's own `32120-18.html`, which the port shows.
+- [x] F63 `Q00125_TheNameOfEvil1`'s `onKill` picks a cond-3 party member but gives the claws and bones to the killer, and sets the member's cond 4 from the killer's counts. The port gives the drop and the cond to the member picked.
+- [x] F62 `Q00110_ToThePrimevalIsle` shows no page on accept (`31338-05.html`) or on the reward (`32113-04/05.html`), and Anton's in-progress talk names `32113-06.html`, which the quest doesn't ship. The port shows the accept and reward pages, and Anton answers with his own `31338-06.html`.
+- [x] F61 `Q00109_InSearchOfTheNest`'s `onEvent` returns a constant `null`, so none of its four steps (accept, the note, Pierce's thanks, Kahman's payout) shows its page. The port shows each page when its step applies.
 - [x] F60 `Q00043_HelpTheSister` and `Q00044_HelpTheSon` give the Pet Ticket on their last event without checking the cond (`Q00042_HelpTheUncle` checks for 5), so the reward could be claimed at any point of the quest. The port checks for cond 5.
 - [x] F59 `Q00036_MakeASewingKit` asks for 180 Iron Ore and 360 Cokes (its pages and its `takeItems`) but checks for only 10 of each, so ten of each made the kit and took what there was. The port checks for 180 and 360.
 - [x] F58 `Q00034_InSearchOfCloth`, `Q00035_FindGlitteringJewelry` and `Q00036_MakeASewingKit` pick a random party member on the right cond, then give the drop to the killer and count the killer's, so a killer off the quest collected the items and the member picked never advanced. The port gives the drop to the member picked.
@@ -1468,6 +1474,16 @@ not hand-kept. The second is the 28 re-checks.
 - **Help the Uncle/Sister/Son (42–44)** already matched apart from F60.
 - F57–F60 fixed.
 - The census's `INTERLUDE_ERA` is down to 19.
+
+**Quest re-checks, batch 2 (Primeval Isle: 109–111, 124–126, 641–643, 688) — done 2026-12-08.**
+- **In Search of the Nest (109)** was the Interlude version: now level 81 with Salvation's pages (`31553-01…07`), its 900,990 Adena / 8.55M XP reward, and its own level gate page; F61.
+- **To the Primeval Isle (110)**: F62.
+- **Elrokian Hunter's Proof (111), Attack Sailren (641), A Powerful Primeval Creature (642), Rise and Fall of the Elroki Tribe (643), Defeat the Elrokian Raiders (688):** kill credit now goes to a party member, as Java picks (they were killer-only). 642 also opens its navigation pages again (`32105-03/04/10/12`), which the port had dropped; 643 has F66.
+- **Meeting the Elroki (124)** already matched.
+- **The Name of Evil 1/2 (125, 126):** F63–F65. 126's Weapon Enchant is a plain `giveItems`, no longer scaled by the reward rate.
+- 110 and 111 show `noquestlevelreward.html` when the player has dropped below the level by the time of the reward (new `QuestCtx::no_quest_level_reward_html`).
+- The test helper `decode_any_html` read any extended packet as a page; it now takes only `NpcHtmlMessage` and `ExNpcQuestHtmlMessage`.
+- F61–F66 fixed. `INTERLUDE_ERA` is down to 9: 210, 344, 420, 421, 617, 620, 622, 623, 662.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.

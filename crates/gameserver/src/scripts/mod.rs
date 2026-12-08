@@ -137,9 +137,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00124_meeting_the_elroki::Q00124MeetingTheElroki),
         Arc::new(q00125_the_name_of_evil_1::Q00125TheNameOfEvil1),
         Arc::new(q00126_the_name_of_evil_2::Q00126TheNameOfEvil2),
-        Arc::new(
-            q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe::new(),
-        ),
+        Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),
         Arc::new(q00420_little_wing::Q00420LittleWing),

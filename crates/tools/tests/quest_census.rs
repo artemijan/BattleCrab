@@ -23,9 +23,7 @@ const PORTED: usize = 40;
 
 /// Quests ported against Interlude's Java that still need checking against
 /// Salvation's. Strike an id off once its quest has been re-checked.
-const INTERLUDE_ERA: &[i32] = &[
-    109, 110, 111, 124, 125, 126, 210, 344, 420, 421, 617, 620, 622, 623, 641, 642, 643, 662, 688,
-];
+const INTERLUDE_ERA: &[i32] = &[210, 344, 420, 421, 617, 620, 622, 623, 662];
 
 /// One Java quest: its id, name and the level its start condition asks for.
 struct JavaQuest {

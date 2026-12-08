@@ -2667,16 +2667,7 @@ fn decode_quest_html(pkt: &[u8]) -> Option<String> {
 /// `(sub-opcode, npc oid, string)`, which is what the call sites this replaced
 /// did; [`decode_quest_html`] is the strict form that checks the sub-opcode.
 fn decode_any_html(pkt: &[u8]) -> Option<String> {
-    if pkt[0] == server_packets::opcodes::NPC_HTML_MESSAGE {
-        return decode_npc_html(pkt);
-    }
-    if pkt[0] != server_packets::opcodes::EX {
-        return None;
-    }
-    let mut r = commons::network::PacketReader::new(&pkt[1..]);
-    r.read_i16()?; // ex sub-opcode
-    r.read_i32()?; // npc oid
-    r.read_string()
+    decode_npc_html(pkt).or_else(|| decode_quest_html(pkt))
 }
 
 /// The first html of either kind waiting on `rx` — [`served_html`] that also

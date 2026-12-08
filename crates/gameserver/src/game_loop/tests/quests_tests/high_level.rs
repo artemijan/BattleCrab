@@ -363,6 +363,51 @@ fn quest_q00643_rise_and_fall_of_the_elroki_tribe() {
     assert_eq!(item_count(&world, 3001, 8776), 0, "300 bones consumed");
 }
 
+/// F66: Karakawei introduces himself once to each player, not once per server.
+#[test]
+fn q00643_karakawei_intro_is_per_player() {
+    let (mut world, _db, _l) = quest_test_world();
+    add_test_npc(&mut world, NPC_OID, 32106, "Folk", 75, 100, 0, 0); // Singsing
+    add_test_npc(&mut world, NPC_OID + 1, 32117, "Folk", 75, 100, 0, 0); // Karakawei
+    let mut rx1 = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut rx2 = ingame_player(&mut world, 2, 3002, 0, 0, 0);
+    let q = "Q00643_RiseAndFallOfTheElrokiTribe";
+    for (client, oid) in [(1, 3001), (2, 3002)] {
+        world
+            .objects
+            .get_component_mut::<Player>(&oid)
+            .unwrap()
+            .level = 75;
+        handle_request_bypass_to_server(
+            &mut world,
+            client,
+            &bypass_body(&format!("npc_{NPC_OID}_Script {q}")),
+        );
+        handle_request_bypass_to_server(
+            &mut world,
+            client,
+            &bypass_body(&format!("npc_{NPC_OID}_Script {q} quest_accept")),
+        );
+    }
+    let talk = |world: &mut World, client: u32| {
+        handle_request_bypass_to_server(
+            world,
+            client,
+            &bypass_body(&format!("npc_{}_Script {q}", NPC_OID + 1)),
+        );
+    };
+    let intro = "Once our race was strong";
+    let again = "You are the adventurer from earlier";
+    drain(&mut rx1);
+    drain(&mut rx2);
+    talk(&mut world, 1);
+    assert!(any_html(&mut rx1).contains(intro), "player 1 meets him");
+    talk(&mut world, 2);
+    assert!(any_html(&mut rx2).contains(intro), "player 2 meets him too");
+    talk(&mut world, 1);
+    assert!(any_html(&mut rx1).contains(again), "player 1 is remembered");
+}
+
 #[test]
 fn quest_q00642_a_powerful_primeval_creature() {
     const DINN: i32 = 32105;
@@ -382,7 +427,7 @@ fn quest_q00642_a_powerful_primeval_creature() {
     }
     let dinn = NPC_OID;
     add_test_npc(&mut world, dinn, DINN, "Folk", 78, 100, 200, 0);
-    let _rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
+    let mut rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
     world
         .objects
         .get_component_mut::<Player>(&3001)
@@ -397,6 +442,10 @@ fn quest_q00642_a_powerful_primeval_creature() {
     };
 
     talk(&mut world, dinn);
+    // Dinn's explanation pages are plain navigation events.
+    drain(&mut rx);
+    ev(&mut world, dinn, "32105-03.htm");
+    assert!(!any_html(&mut rx).is_empty(), "32105-03.htm opens");
     ev(&mut world, dinn, "32105-05.html"); // accept
     assert_eq!(
         quest_state(&world, 3001, q),

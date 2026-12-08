@@ -4,6 +4,12 @@
 //! Deinonychus Bones, and finally to decrypt the "ancient word" from the three
 //! Kaimu pillars (Ulu, Balu, Chuta) — a letter puzzle spelling the name of evil
 //! — earning the Epitaph of Wisdom.
+//!
+//! F63: Java's `onKill` picks a party member on cond 3 but drops the claws
+//! and bones to the killer, and sets cond 4 on the member from the killer's
+//! counts. Here the member picked gets the drop and the cond.
+//! F64: Balu Kaimu's past-pillar page is Ulu's `32119-18.html` in Java
+//! (a copy-paste slip); Balu answers with his own `32120-18.html`.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -274,7 +280,8 @@ impl QuestScript for Q00125TheNameOfEvil1 {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() || !ctx.is_started() {
+        // `getRandomPartyMember(player, 3)`.
+        if !ctx.retarget_random_party_member(3, 1) {
             return;
         }
         if let Some(chance) = claw_chance(ctx.npc_id) {
@@ -381,8 +388,7 @@ fn ulu_talk(ctx: &mut QuestCtx, cond: i32) -> String {
     }
 }
 
-/// Balu Kaimu (live at cond 6). The past-pillar default reproduces Java's
-/// copy-paste quirk: it shows Ulu's `32119-18`, not a `32120` page.
+/// Balu Kaimu (live at cond 6).
 fn balu_talk(ctx: &mut QuestCtx, cond: i32) -> String {
     match cond {
         1..=5 => "32120-01.html".to_string(),
@@ -398,7 +404,7 @@ fn balu_talk(ctx: &mut QuestCtx, cond: i32) -> String {
             }
         }
         7 => "32120-17.html".to_string(),
-        _ => "32119-18.html".to_string(),
+        _ => "32120-18.html".to_string(),
     }
 }
 

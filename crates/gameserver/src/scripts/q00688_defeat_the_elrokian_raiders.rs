@@ -109,9 +109,8 @@ impl QuestScript for Q00688DefeatTheElrokianRaiders {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // `getRandomPartyMember(player, 1)`: a cond-1 member. Port is killer-only
-        // (G11 party deviation).
-        if !ctx.has_qs() || !ctx.is_cond(1) {
+        // `getRandomPartyMember(player, 1)`.
+        if !ctx.retarget_random_party_member(1, 1) {
             return;
         }
         // A plain `getRandom(1000) < DROP_RATE`, then `rewardItems` scales the

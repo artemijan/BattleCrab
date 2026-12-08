@@ -664,6 +664,19 @@ impl<'w> QuestCtx<'w> {
         self.send(pkt);
     }
 
+    /// `Quest.getNoQuestLevelRewardMsg` (`data/html/noquestlevelreward.html`):
+    /// the player fell below the quest's level before claiming the reward.
+    pub fn no_quest_level_reward_html(&self) -> String {
+        crate::data::htm_cache::read_htm_for(
+            self.world,
+            self.player,
+            format!("{}data/html/noquestlevelreward.html", self.world.data.root),
+        )
+        .unwrap_or_else(|| {
+            "<html><body>You cannot receive quest rewards as your character's level is lower than the minimum required for the quest.</body></html>".to_string()
+        })
+    }
+
     /// `Quest.getAlreadyCompletedMsg` (`data/html/alreadyCompleted.html`).
     pub fn already_completed_html(&self) -> String {
         crate::data::htm_cache::read_htm_for(
