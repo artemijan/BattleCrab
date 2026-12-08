@@ -711,6 +711,7 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - The owner hears the trap's damage under the trap's name (`Trap.sendDamageMessage`).
   - "Traps do not cause aggro" (F43) is applied in `minions::add_hate` (the port's `addDamageHate(…, 0, n)`), the attacked-wake +1, the damage hate and the skill's effect-point hate.
 - `TrapDetect`: a trap at or under `power` is revealed to the detector, but only when the owner is flagged or PK, or the trap is in an arena. `TrapRemove` needs to see the trap (else `INVALID_TARGET`); then a trap at or under `power` goes, with `THE_TRAP_DEVICE_HAS_BEEN_STOPPED` (715).
+- Flare (10785) stays as Java wrote it (decided 2026-12-08): it sweeps `INVISIBLE`, which after F42 includes traps hidden from the caster, but its `TrapRemove` refuses a trap the caster cannot see, so Flare answers each hidden trap with `INVALID_TARGET` and removes none.
 - Not modelled: `ON_TRAP_ACTION` (no script listens), the olympiad damage tally (see the gap below), and rewards credited to the owner for a trap kill.
 - The census is down to 15 entries: fortresses, teleport bookmarks, airships, the Block Checker, the Doppelganger, and `TeleportToNpc`.
 
@@ -778,7 +779,6 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 
 **Gaps found while porting it** (each its own slice):
 - **Salvation's ferries:** the port sails the Interlude routes; Salvation has `BoatGludinRune`, `BoatInnadrilTour` and `BoatRunePrimeval`. Ferries are also still outside the visibility system.
-- **Flare (10785)** sweeps `INVISIBLE` (which, after F42, includes traps hidden from the caster), but its `TrapRemove` refuses a trap the caster cannot see. So Flare answers each hidden trap with `INVALID_TARGET` and removes none. Java's intent is unclear; left as written pending a decision.
 - The Adventurers' Guide and Black Judge scripts (`setShilensBreathDebuffLevel`, lowering a level 3+ breath to 2) are unported.
 - The ability tree (`abilitySkillTree.xml`, `RequestAcquireAbilityList`, `RequestResetAbilityPoint`, ability points) is unported, so `AddSkillBySkill`'s carriers can't be learned.
 - **`isHpBlocked` includes `isInvul`.** The `reduceHp` gates still treat invulnerability apart: a DoT tick goes through GM invul in Java and not here, a teleporting player is not invulnerable here, and an NPC's `AdminFlags.invul` does not block its HP.
