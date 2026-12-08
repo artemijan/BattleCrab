@@ -732,6 +732,50 @@ pub(crate) fn notify_exit_zone(world: &mut World, creature: i32, zone_id: i32) {
     }
 }
 
+/// `ON_CREATURE_DAMAGE_RECEIVED` (and `ON_CREATURE_ATTACKED`) on an NPC, from
+/// `Creature.reduceCurrentHp`, whoever struck. The first script answering a
+/// `DamageReturn` sets the damage.
+pub(crate) fn notify_damage_received(
+    world: &mut World,
+    npc_oid: i32,
+    attacker: i32,
+    damage: f64,
+    skill: bool,
+) -> Option<f64> {
+    let npc_id = crate::game_loop::npc::npc_id_of(world, npc_oid)?;
+    let registry = world.quests.clone();
+    let scripts = registry.damage_received_quests(npc_id);
+    if scripts.is_empty() {
+        return None;
+    }
+    let (player, client_id) = ctx_player_of(world, attacker);
+    let mut out = None;
+    for script in scripts {
+        let mut ctx = QuestCtx::new(world, client_id, player, npc_oid, script.clone());
+        let r = script.on_damage_received(&mut ctx, attacker, damage, skill);
+        out = out.or(r);
+    }
+    out
+}
+
+/// `InstanceScript.onEnter` for a player just moved into `instance_id`.
+pub(crate) fn notify_instance_enter(
+    world: &mut World,
+    player: i32,
+    instance_id: i32,
+    first_enter: bool,
+) {
+    let Some(template_id) = world.instances.get(instance_id).map(|i| i.template_id) else {
+        return;
+    };
+    let registry = world.quests.clone();
+    let (player, client_id) = ctx_player_of(world, player);
+    for script in registry.instance_enter_quests(template_id) {
+        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+        script.on_instance_enter(&mut ctx, instance_id, first_enter);
+    }
+}
+
 /// `ON_CREATURE_DEATH` on an NPC (`Creature.doDie`, right after the dead
 /// flag is set), whatever the killer. The killer is the in-context player
 /// when it is one.

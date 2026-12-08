@@ -22,6 +22,8 @@ pub struct QuestRegistry {
     enter_zone: HashMap<i32, Vec<usize>>,
     exit_zone: HashMap<i32, Vec<usize>>,
     creature_death: HashMap<i32, Vec<usize>>,
+    damage_received: HashMap<i32, Vec<usize>>,
+    instance_enter: HashMap<i32, Vec<usize>>,
     first_talk: HashMap<i32, Vec<usize>>,
     /// Scripts with `handles_global_events()` (login / tutorial-mark /
     /// item-pickup listeners).
@@ -44,6 +46,8 @@ impl QuestRegistry {
         let mut enter_zone: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut exit_zone: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut creature_death: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut damage_received: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut instance_enter: HashMap<i32, Vec<usize>> = HashMap::new();
         // Java notifies every `ON_NPC_FIRST_TALK` listener; each shows its own
         // page. Only the Mysterious Wizard (33980) has two (its AI and
         // `ChamberOfProphecies`), whose pages never apply at the same time.
@@ -96,6 +100,12 @@ impl QuestRegistry {
             for &id in s.first_talk_npcs() {
                 first_talk.entry(id).or_default().push(idx);
             }
+            for &id in s.damage_received_npcs() {
+                damage_received.entry(id).or_default().push(idx);
+            }
+            for &id in s.instance_templates() {
+                instance_enter.entry(id).or_default().push(idx);
+            }
         }
         Self {
             scripts,
@@ -112,6 +122,8 @@ impl QuestRegistry {
             enter_zone,
             exit_zone,
             creature_death,
+            damage_received,
+            instance_enter,
             spell_finished,
             first_talk,
             global_events,
@@ -252,6 +264,22 @@ impl QuestRegistry {
     /// Scripts listening for exit from zone `id`.
     pub fn exit_zone_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
         self.exit_zone
+            .get(&id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Scripts with an `ON_CREATURE_DAMAGE_RECEIVED` listener on `npc_id`.
+    pub fn damage_received_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.damage_received
+            .get(&id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Scripts whose `InstanceScript.onEnter` serves template `id`.
+    pub fn instance_enter_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.instance_enter
             .get(&id)
             .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
             .unwrap_or_default()

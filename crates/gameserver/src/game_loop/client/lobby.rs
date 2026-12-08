@@ -189,6 +189,10 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
         } else {
             0
         },
+        // The scripts' `ON_PLAYER_CREATE` listeners.
+        variables: crate::scripts::q10320_lets_go_to_the_central_square::on_player_create(
+            race.ordinal(),
+        ),
     };
     let _ = world
         .db

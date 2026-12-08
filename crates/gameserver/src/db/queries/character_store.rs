@@ -280,6 +280,17 @@ pub(crate) async fn create_character(
     for m in &data.macros {
         upsert_macro(db, char_id as i32, m).await;
     }
+    for (var, val) in &data.variables {
+        insert_or_warn(
+            db,
+            entity::character_variables::Entity::insert(entity::character_variables::ActiveModel {
+                char_id: Set(char_id as i32),
+                var: Set(var.clone()),
+                val: Set(val.clone()),
+            }),
+        )
+        .await;
+    }
     info!(
         "Created character '{}' ({}) for account {} with {} initial skill(s), {} item(s).",
         data.name,

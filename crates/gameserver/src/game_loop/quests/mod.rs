@@ -164,6 +164,36 @@ pub trait QuestScript: Send + Sync {
     fn on_creature_death(&self, ctx: &mut QuestCtx, killer: i32) {
         let _ = (ctx, killer);
     }
+    /// NPCs carrying `ON_CREATURE_DAMAGE_RECEIVED` / `ON_CREATURE_ATTACKED`
+    /// listeners (`@RegisterType(NPC)`).
+    fn damage_received_npcs(&self) -> &[i32] {
+        &[]
+    }
+    /// A hit on one of [`Self::damage_received_npcs`], from
+    /// `Creature.reduceCurrentHp`, whoever struck. `ctx.npc` is the victim,
+    /// `ctx.player` the attacker when that is a player, else 0. `Some(d)` is a
+    /// `DamageReturn` that overrides the damage with `d` (0 for Java's
+    /// `terminate`).
+    fn on_damage_received(
+        &self,
+        ctx: &mut QuestCtx,
+        attacker: i32,
+        damage: f64,
+        skill: bool,
+    ) -> Option<f64> {
+        let _ = (ctx, attacker, damage, skill);
+        None
+    }
+    /// `InstanceScript.onEnter(player, instance, firstEnter)` for the instance
+    /// templates of [`Self::instance_templates`]. `ctx.player` is the player
+    /// coming in.
+    fn on_instance_enter(&self, ctx: &mut QuestCtx, instance_id: i32, first_enter: bool) {
+        let _ = (ctx, instance_id, first_enter);
+    }
+    /// The instance templates whose `onEnter` this script handles.
+    fn instance_templates(&self) -> &[i32] {
+        &[]
+    }
     /// A registered NPC witnessed `skill_id` being cast (`onSkillSee`).
     /// `ctx.npc` is the witnessing NPC and `ctx.player` the caster.
     /// `onAggroRangeEnter` — a player walked into this monster's aggro

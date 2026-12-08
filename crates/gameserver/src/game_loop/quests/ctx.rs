@@ -359,6 +359,26 @@ impl<'w> QuestCtx<'w> {
         send_to_client(self.world, self.client_id, pkt);
     }
 
+    /// An `ExQuestNpcLogList` of this quest with `log` (`(id, is_npc_string,
+    /// count)`), as a script builds by hand.
+    pub fn send_npc_log(&self, log: &[(i32, bool, i32)]) {
+        self.send(crate::network::server_packets::ex_quest_npc_log_list(
+            self.script.id(),
+            log,
+        ));
+    }
+
+    /// `Quest.sendNpcLogList(player)`: the quest's `getNpcLogList`, sent
+    /// (even empty) while the player holds the quest.
+    pub fn send_npc_log_list(&mut self) {
+        if !self.has_qs() {
+            return;
+        }
+        let script = self.script.clone();
+        let log = script.npc_log_list(self);
+        self.send_npc_log(&log);
+    }
+
     /// Push a fresh `QuestList` (Java sends it after every state/cond
     /// change).
     pub fn send_quest_list(&self) {

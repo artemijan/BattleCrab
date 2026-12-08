@@ -816,6 +816,12 @@ pub(crate) fn enter_instance(world: &mut World, player: i32, template_id: i32) -
             return None;
         }
         teleport_in(world, player, instance_id);
+        crate::game_loop::quests::dispatch::notify_instance_enter(
+            world,
+            player,
+            instance_id,
+            false,
+        );
         return Some(instance_id);
     }
     let Some(template) = world.data.instance_templates.get(template_id).cloned() else {
@@ -862,6 +868,7 @@ pub(crate) fn enter_instance(world: &mut World, player: i32, template_id: i32) -
     for &member in &group {
         world.instances.add_allowed(instance_id, member);
         teleport_in(world, member, instance_id);
+        crate::game_loop::quests::dispatch::notify_instance_enter(world, member, instance_id, true);
     }
     Some(instance_id)
 }

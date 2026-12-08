@@ -141,7 +141,12 @@ pub(crate) fn fire_damage_events(
     crate::game_loop::skills::effects::triggers::fire_death_blow_triggers(
         world, target, attacker, damage,
     );
-    crate::game_loop::skills::effects::absorb_damage(world, target, attacker, damage, hit)
+    let script = crate::game_loop::quests::dispatch::notify_damage_received(
+        world, target, attacker, damage, hit.skill,
+    );
+    script.or_else(|| {
+        crate::game_loop::skills::effects::absorb_damage(world, target, attacker, damage, hit)
+    })
 }
 
 /// `Creature.doAttack`'s opening multiplier, ahead of the counter, the magic

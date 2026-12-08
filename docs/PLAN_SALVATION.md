@@ -1127,6 +1127,11 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F39 `AddPcCafePoints` sends `ExPCCafePointInfo(currentPoints, upgradePoints, 1)`, the old total as the total and the new total as the amount added. The port sends the new total and the amount.
 - [x] F41 The single-target traps (Fire, Binding, Oblivion, Explosion: `ENEMY` + `SINGLE`) trigger on `getTargetsAffected(trap, trap)`. Java's `Single` scope answers with the trap itself, so they went off a second after being laid and their `ENEMY` cast at themselves failed. The port waits for the nearest non-friend within the template's aggro range and casts at it.
 - [x] F42 Detect Trap, Find Trap and Flare sweep `AffectObject.INVISIBLE` (`isInvisible()`), but a trap hides through `canBeSeen` and is never invisible, so they reached no trap. The port's `INVISIBLE` also takes a trap the caster cannot see.
+- [x] F79 `Q10544_SeekerSupplies`'s supply and reward buttons check no step: a box can be drawn out of turn, and the race master's reward (`32153-03.html`: leather armor, two earrings, a necklace and experience) pays again on every press, the quest finished or not. Trevor's reminder page answers a human (cond 5) only. The port answers each button at its own step and the reminder for every race.
+- [x] F78 `Q10543_SheddingWeight`'s reward button (`30005-03.html`) checks nothing, so Wilford's six weapons and the experience pay again on every press. The port pays once, at cond 1.
+- [x] F77 `Q10542_SearchingForNewPower`'s Toyron button (`33004-02.html`) answers with Shannon's reward page (`32974-08.html`). The port shows Toyron's own page.
+- [x] F76 `Q10542_SearchingForNewPower`'s accept button (`check`) hands out 100 shots on every press, whatever the quest's state. The port answers it only while the quest is new.
+- [x] F75 `Q10541_TrainLikeTheRealThing`'s `buff` event checks no step, so the Adventurers' Guide's buffs come from the button at any time. The port answers it at cond 3 only.
 - [x] F74 `Q00620_FourGoblets`'s Sealed Box openings: the Chamberlain's (`19`) takes a box without checking for one, and in its fourth roll branch a misplaced brace hands out an A/B/S weapon enchant scroll every time, on top of any armor scroll; Ghost of Wigoth's (`11`) never shows its nothing-inside pages (`reward == 0` hangs off the roll chain). The port opens a box only when there is one, with Wigoth's table for both, and shows the empty-box pages when nothing came out.
 - [x] F73 `Q00620_FourGoblets`'s 1000-relic recipe trade gives `qs.getInt(event)`, a variable never set, so item 0. The port gives the recipe the button names.
 - [x] F72 `Q00620_FourGoblets` gives a boss's goblet to `getRandomPartyMember(killer, 3)`, but the quest has only conds 1 and 2, so no goblet ever drops and the quest cannot be finished. The port gives it to a cond-1 party member within Java's 1000 of the boss.
@@ -1503,6 +1508,16 @@ not hand-kept. The second is the 28 re-checks.
 - Party kill credit replaces the killer-only kills in 344, 420, 617, 623 and 662.
 - New `QuestCtx::retarget` and `QuestCtx::party_members`, for scripts that pick a party member their own way.
 - Census by start level, done / total: 1–19 2/21, 20–39 6/28, 40–59 3/57, 60–75 11/63, 76–84 11/94, 85–99 7/195, 100+ 0/79, unknown 0/20. Next: new quests by band, interleaved with the mechanics slices.
+
+**New quests, batch 4 (Talking Island 1: 10320, 10321, 10541–10544) — done 2026-12-08.** The newbie chain runs 10320 → 10321 → 10541 → 10542 → 10543 → 10544 → 10330 → 10362 → 10363 → 10364 → 10365 → 10366 → 10331; this batch is its first six. All six sit in the census's "unknown" band: their start conditions give a maximum level only.
+- **10320:** Pantheon to Theodore. A new non-Ertheia character is flagged `TI_presentation_movie`; the first walk into the square's zone (200034) plays the island presentation. New: `NewCharacter.variables`, the `character_variables` rows an `ON_PLAYER_CREATE` listener writes, inserted with the character.
+- **10541:** the Training Dummies, the Adventurers' Guide's buffs, the dummies again; F75.
+- **10542** and the **Museum Dungeon** (instance 182): shots, the museum, Toyron, the book desk, two thieves that only skills hurt; F76, F77. New engine hooks: `QuestScript::on_instance_enter` (Java `InstanceScript.onEnter`, called for each member on entry, `first_enter` for a fresh instance), and `on_damage_received` / `damage_received_npcs` (`ON_CREATURE_DAMAGE_RECEIVED` and `ON_CREATURE_ATTACKED` on an NPC; a `DamageReturn` overrides the damage, Java's `terminate` as 0).
+- **10543** (F78) and **10544** (F79): Wilford's weapons; the four supply boxes and the race master's reward, the master's pages naming him (`%name%`).
+- **Pantheon** and **Toyron** AIs (their pages, the museum teleports, Pantheon's line every 10 s). Talking Island's other area AIs (Shannon's and Theodore's lines, the training soldiers, the golems, …) are flavor and wait for a Talking Island area slice.
+- New `QuestCtx` helpers: `npc_name`, `set_npc_var_int_of`, `send_npc_log` / `send_npc_log_list`, `npc_set_invul`, `npc_max_hp`, `player_target`.
+- Gaps: a plain hit on a museum thief is a hit for 0 rather than no hit; the Spoil check matches the skill id only.
+- Census: 46 ported; the "unknown" band is at 6/20.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.

@@ -56,6 +56,8 @@ pub struct NewCharacter {
     /// when `EnableVitality`, else the column default (0). Resolved on the game
     /// thread, which owns the config.
     pub vitality_points: i32,
+    /// `character_variables` rows the `ON_PLAYER_CREATE` listeners write.
+    pub variables: Vec<(String, String)>,
 }
 
 /// The persistable slice of a `Player`, snapshotted on the game thread when the

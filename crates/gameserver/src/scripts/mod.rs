@@ -51,6 +51,7 @@ mod mammons;
 mod misc_npcs;
 mod mob_behaviours;
 pub mod monument_of_heroes;
+pub mod museum_dungeon;
 mod mysterious_wizard;
 pub mod nobless_master;
 mod nottingale;
@@ -58,6 +59,7 @@ pub mod oly_buffer;
 mod oly_manager;
 mod pagan_keys;
 mod pagan_teleporters;
+pub mod pantheon;
 mod plains_of_dion;
 pub mod primeval_isle;
 pub mod q00032_an_obvious_lie;
@@ -88,9 +90,15 @@ pub mod q00642_a_powerful_primeval_creature;
 pub mod q00643_rise_and_fall_of_the_elroki_tribe;
 pub mod q00662_a_game_of_cards;
 pub mod q00688_defeat_the_elrokian_raiders;
+pub mod q10320_lets_go_to_the_central_square;
+pub mod q10321_qualifications_of_the_seeker;
 pub mod q10331_start_of_fate;
 pub mod q10338_seize_your_destiny;
 pub mod q10360_certification_of_fate;
+pub mod q10541_train_like_the_real_thing;
+pub mod q10542_searching_for_new_power;
+pub mod q10543_shedding_weight;
+pub mod q10544_seeker_supplies;
 pub mod q10751_winds_of_fate_encounters;
 pub mod q10752_winds_of_fate_a_promise;
 pub mod q10753_winds_of_fate_choices;
@@ -101,6 +109,7 @@ pub(crate) mod sin_eater;
 mod teleport_to_race_track;
 pub mod teleport_with_charm;
 pub mod third_class_transfer_quest;
+pub mod toyron;
 mod tunatun;
 pub mod tutorial;
 pub mod tvt;
@@ -148,6 +157,15 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(tutorial::Tutorial),
         Arc::new(q10331_start_of_fate::Q10331StartOfFate),
         Arc::new(labyrinth_of_belis::LabyrinthOfBelis),
+        Arc::new(q10320_lets_go_to_the_central_square::Q10320LetsGoToTheCentralSquare),
+        Arc::new(q10321_qualifications_of_the_seeker::Q10321QualificationsOfTheSeeker),
+        Arc::new(q10541_train_like_the_real_thing::Q10541TrainLikeTheRealThing),
+        Arc::new(q10542_searching_for_new_power::Q10542SearchingForNewPower),
+        Arc::new(q10543_shedding_weight::Q10543SheddingWeight),
+        Arc::new(q10544_seeker_supplies::Q10544SeekerSupplies),
+        Arc::new(museum_dungeon::MuseumDungeon),
+        Arc::new(pantheon::Pantheon),
+        Arc::new(toyron::Toyron),
         Arc::new(q10360_certification_of_fate::Q10360CertificationOfFate),
         Arc::new(third_class_transfer_quest::HUMANS_FATE),
         Arc::new(third_class_transfer_quest::ELVEN_FATE),

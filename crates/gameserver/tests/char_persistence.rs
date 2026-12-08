@@ -37,6 +37,7 @@ fn new_char(name: &str) -> NewCharacter {
         shortcuts: vec![],
         macros: vec![],
         vitality_points: 0,
+        variables: Vec::new(),
     }
 }
 

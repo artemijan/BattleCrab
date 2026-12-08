@@ -594,13 +594,18 @@ impl<'w> QuestCtx<'w> {
 
     /// `npc.getVariables().set(key, value)`.
     pub fn set_npc_var_int(&mut self, key: &str, value: i32) {
+        self.set_npc_var_int_of(self.npc, key, value);
+    }
+
+    /// [`Self::set_npc_var_int`] on another NPC.
+    pub fn set_npc_var_int_of(&mut self, npc: i32, key: &str, value: i32) {
         if self.simulated {
             return;
         }
         if let Some(n) = self
             .world
             .objects
-            .get_component_mut::<crate::model::npc::Npc>(&self.npc)
+            .get_component_mut::<crate::model::npc::Npc>(&npc)
         {
             n.vars.insert(key.to_string(), value);
         }
@@ -702,6 +707,14 @@ impl<'w> QuestCtx<'w> {
     /// string if the file is missing, matching Java's null collapsing to "".
     pub fn get_htm(&self, filename: &str) -> String {
         load_quest_html(self.world, self.player, &self.script, filename).unwrap_or_default()
+    }
+
+    /// `npc.getName()` — the in-context NPC's template name, empty without
+    /// one.
+    pub fn npc_name(&self) -> String {
+        crate::game_loop::npc::npc_template(self.world, self.npc)
+            .map(|t| t.name.clone())
+            .unwrap_or_default()
     }
 
     /// `ItemData.getInstance().getTemplate(id).getName()` — an item's display

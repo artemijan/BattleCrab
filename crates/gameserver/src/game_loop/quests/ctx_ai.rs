@@ -159,6 +159,37 @@ impl QuestCtx<'_> {
         crate::game_loop::admin::effects::set_display_effect(self.world, npc, state);
     }
 
+    /// `npc.setInvul(value)`.
+    pub fn npc_set_invul(&mut self, npc: i32, value: bool) {
+        use crate::model::components::player::AdminFlags;
+        if self.simulated {
+            return;
+        }
+        match self.world.objects.get_component_mut::<AdminFlags>(&npc) {
+            Some(f) => f.invul = value,
+            None => self.world.objects.add_components(
+                &npc,
+                AdminFlags {
+                    invul: value,
+                    ..Default::default()
+                },
+            ),
+        }
+    }
+
+    /// `npc.getMaxHp()`, 0 without vitals.
+    pub fn npc_max_hp(&self, npc: i32) -> f64 {
+        self.world
+            .objects
+            .get_component::<crate::model::components::stats::Vitals>(&npc)
+            .map_or(0.0, |v| f64::from(v.max_hp))
+    }
+
+    /// `player.getTarget()`'s object id.
+    pub fn player_target(&self) -> Option<i32> {
+        crate::game_loop::combat::target::current(self.world, self.player)
+    }
+
     /// `new SkillHolder(id, level).getSkill().applyEffects(effector, effected)`.
     pub fn apply_skill_effects(&mut self, skill_id: i32, level: i32, effector: i32, effected: i32) {
         if self.simulated {
