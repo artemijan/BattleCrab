@@ -360,7 +360,10 @@ fn katalin_offers_q10752_to_a_level_76_marauder() {
 /// page from Q10751 (its completed arm is Ayanthe's for a mage) and from
 /// Q10753 (Katalin answers cond 1, 13 and 14). Java drops a quest with
 /// nothing to say before choosing rather than list a button that answers
-/// `noquest.htm`; with only Q10752 left, the window talks to it directly.
+/// `noquest.htm`. Q10736 (A Special Power, a fighter's) survives that
+/// filter, since its talk answers the start page whatever the class, so
+/// the window is still a list; there `ScriptLink` drops it for its empty
+/// class-gate page, leaving Q10752's grey button alone.
 #[test]
 fn the_quest_window_drops_a_quest_with_nothing_to_say() {
     let (mut world, mut rx) = ertheia_world(85, STRATOMANCER);
@@ -377,7 +380,11 @@ fn the_quest_window_drops_a_quest_with_nothing_to_say() {
     );
     assert_eq!(
         html(&mut rx),
-        dist_page("data/html/alreadyCompleted.html", katalin)
+        format!(
+            "<html><body><font color=\"787878\"><button icon=\"quest\" align=\"left\" \
+             action=\"bypass npc_{katalin}_Script {Q10752}\"><fstring>1075203</fstring>\
+             </button></font></body></html>"
+        )
     );
 }
 

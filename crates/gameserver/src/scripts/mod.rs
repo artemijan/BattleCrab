@@ -37,6 +37,7 @@ pub mod clan_master;
 mod den_of_evil;
 mod elroki_teleporters;
 mod evil_incubator;
+pub mod faeron_training_grounds;
 mod forge_of_the_gods;
 mod fortress_of_the_dead;
 pub mod four_sepulchers;
@@ -105,6 +106,13 @@ pub mod q10541_train_like_the_real_thing;
 pub mod q10542_searching_for_new_power;
 pub mod q10543_shedding_weight;
 pub mod q10544_seeker_supplies;
+pub mod q10732_a_foreign_land;
+pub mod q10733_the_test_for_survival;
+pub mod q10734_do_or_die;
+pub mod q10735_a_special_power;
+pub mod q10737_grakons_warehouse;
+pub mod q10738_an_inner_beauty;
+pub mod q10739_supply_and_demand;
 pub mod q10751_winds_of_fate_encounters;
 pub mod q10752_winds_of_fate_a_promise;
 pub mod q10753_winds_of_fate_choices;
@@ -180,6 +188,16 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10365_for_the_searchdog_king::Q10365ForTheSearchdogKing),
         Arc::new(q10366_report_on_the_situation_at_the_ruins::Q10366ReportOnTheSituationAtTheRuins),
         Arc::new(ye_segira_teleport_device::YeSegiraTeleportDevice),
+        Arc::new(q10732_a_foreign_land::Q10732AForeignLand),
+        Arc::new(q10733_the_test_for_survival::Q10733TheTestForSurvival),
+        Arc::new(q10734_do_or_die::Q10734DoOrDie),
+        Arc::new(q10735_a_special_power::Q10735),
+        Arc::new(q10735_a_special_power::Q10736),
+        Arc::new(faeron_training_grounds::FAERON_TRAINING_GROUNDS_1),
+        Arc::new(faeron_training_grounds::FAERON_TRAINING_GROUNDS_2),
+        Arc::new(q10737_grakons_warehouse::Q10737GrakonsWarehouse),
+        Arc::new(q10738_an_inner_beauty::Q10738AnInnerBeauty),
+        Arc::new(q10739_supply_and_demand::Q10739SupplyAndDemand),
         Arc::new(q10360_certification_of_fate::Q10360CertificationOfFate),
         Arc::new(third_class_transfer_quest::HUMANS_FATE),
         Arc::new(third_class_transfer_quest::ELVEN_FATE),

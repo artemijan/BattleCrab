@@ -176,11 +176,16 @@ fn show_quest_choose_window(
                 if !registry.is_start_npc(q.name(), npc_id) {
                     continue;
                 }
-                let eligible = {
+                let gate = {
                     let mut ctx = QuestCtx::new(world, client_id, player, npc_oid, q.clone());
-                    q.start_condition_html(&mut ctx).is_none()
+                    q.start_condition_html(&mut ctx)
                 };
-                if eligible {
+                // `ScriptLink`: an empty start-condition page (a race or
+                // class gate) hides the quest rather than listing it red.
+                if gate.as_deref() == Some("") {
+                    continue;
+                }
+                if gate.is_none() {
                     start_count += 1;
                     start_quest = Some(q.name());
                     button(&mut can_start, "bbaa88", "01");
