@@ -1037,6 +1037,39 @@ fn sitting_down_and_standing_up_each_take_an_animation() {
     assert!(!seated(&world), "on their feet");
 }
 
+/// **Sitting down keeps the selection.** `PlayerAI.onIntentionRest` calls
+/// `setTarget(null)`, but that is `AbstractAI.setTarget` — the AI's own
+/// attack/cast target — not the player's selection. The port used to drop the
+/// selection and broadcast `TargetUnselected`, so the target ring vanished
+/// every time a player sat.
+#[test]
+fn sitting_down_keeps_the_selected_target() {
+    let (mut world, ..) = cast_test_world();
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let _b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
+    handle_action(&mut world, 1, &action_body(3002, 0));
+    assert_eq!(
+        crate::game_loop::combat::target::current(&world, 3001),
+        Some(3002),
+        "selected before sitting"
+    );
+    drain(&mut rx);
+
+    crate::game_loop::character::sit_stand::sit_down(&mut world, 3001);
+    advance_ticks(&mut world, 26);
+    assert_eq!(
+        crate::game_loop::combat::target::current(&world, 3001),
+        Some(3002),
+        "still selected once seated"
+    );
+    assert!(
+        !drain(&mut rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::TARGET_UNSELECTED),
+        "no TargetUnselected"
+    );
+}
+
 /// **The seated regen bonus is the point of sitting**: `MoveType::Sitting`
 /// wins over standing/running, and it is the largest multiplier.
 #[test]
