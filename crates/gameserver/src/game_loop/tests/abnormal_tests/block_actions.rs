@@ -700,3 +700,44 @@ fn breaking_a_stun_leaves_other_block_actions_debuffs_alone() {
         "a sleep is not a stun and must not be shaken off"
     );
 }
+
+/// Issue #65: a player already in an attack loop stops swinging when a stun
+/// lands (`doAutoAttack`'s `isAttackDisabled()` gate), and swings again once
+/// it ends — the attack intention survives the stun.
+#[test]
+fn a_stun_stops_a_running_attack_loop() {
+    use crate::model::components::combat::Intent;
+    let (mut world, _db, _l) = cc_world();
+    let mut vout = ingame_caster(&mut world, VICTIM_CID, VICTIM, 0, 0);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 5, 0, 0);
+    world.objects.add_components(
+        &VICTIM,
+        Intent(model::PlayerIntent::Attack {
+            target_object_id: NPC_OID,
+        }),
+    );
+    // In reach: a stunned player whose target is out of reach drops the
+    // order instead (`maybeMoveToPawn`'s `isMovementDisabled()` arm).
+    land(&mut world, STUN_ID, VICTIM);
+    drain(&mut vout);
+    advance_world(&mut world, 30);
+    assert!(
+        !drain(&mut vout)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::ATTACK),
+        "no swing while stunned"
+    );
+    assert!(
+        world.objects.has_component::<Intent>(&VICTIM),
+        "the attack order outlives the stun"
+    );
+
+    effects::handle_buff_expire(&mut world, VICTIM, STUN_ID);
+    advance_world(&mut world, 30);
+    assert!(
+        drain(&mut vout)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::ATTACK),
+        "the loop resumes when the stun ends"
+    );
+}
