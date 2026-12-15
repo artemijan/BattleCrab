@@ -229,6 +229,7 @@ mod resist_tests;
 mod resurrection_tests;
 mod ride_effect_tests;
 mod sailren_tests;
+mod sakum_tests;
 mod sayune_tests;
 mod script_hook_tests;
 mod second_class_transfer_tests;

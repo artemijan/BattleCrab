@@ -1624,6 +1624,13 @@ not hand-kept. The second is the 28 re-checks.
 - Other engine additions: an `<npc>` spawn line's own `<parameters>` (`NpcSpawnDef.parameters`) and `QuestCtx::npc_param_int` (Java `npc.getParameters()`, the line's over the template's); `QuestScript::on_route_finished` / `route_finished_npcs` (`ON_NPC_MOVE_ROUTE_FINISHED`, fired by the walker at a non-repeating route's end); a quest `add_spawn` attaches a walking route when it lands on a route's spawn point, as Java's `WalkingManager.onSpawn` does for every spawn; `QuestCtx::notify_script_event` (`ScriptManager.getScript(name).notifyEvent`), `npc_broadcast_event_trigger` (`OnEventTrigger`), `instance_set_reenter_time`.
 - Census: 67 ported. By start level: 1–19 20/21, the rest unchanged.
 
+**New quests, batch 8 (the Sakum line: 10332–10337) — done 2026-12-15.** R16 begins: the band 1–19 is complete, and 20–39 is under way.
+- **10332:** Kakai to Bathis. The first walk into zone 12016 after Start of Fate, by a player at level 20–40 without the quest, plays `SI_ILLUSION_04_QUE` (107) once (`Q10332_MOVIE`, cleared when the quest ends); 11 s later, while the player still has no quest state, "Pa'agrio Lord Kakai is calling for you."
+- **10333:** Bathis, Vent, and Schunain at Windmill Hill: seven Lizardmen, five Vaku Orcs, and five badges (one in two spider kills). **10334:** Schunain's report to Bathis.
+- **10335:** Kallesin's hunt in the Ruins of Agony; a Zombie Leader counts as a Ruin Zombie. **10336:** Kanilov, then Zenath's Sakum's Sketch for the Adventurers' Guildsman. **10337:** Silvan's hunt; Java's empty start pages hide the quest from Ertheia and from players outside levels 28–40, and the bat counter shows under id 27458, as Java logs it.
+- No Java bugs in this batch.
+- Census: 73 ported. By start level: 1–19 21/21, 20–39 12/28.
+
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
 2. **Core instances:** extend `instance_data.rs` to the full Salvation instance XML (6 → 175 templates), then Kamaloka, Pailakas and the level-band instances.
@@ -2316,12 +2323,12 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 490 to go, by start-level band:
+- **R16. Quests.** 484 to go (batch 8 done), by start-level band:
 
   | Band | To do |
   |---|---|
-  | 1–19 | 1 (10333) |
-  | 20–39 | 21 |
+  | 1–19 | 0 |
+  | 20–39 | 16 |
   | 40–59 | 54 |
   | 60–75 | 52 |
   | 76–84 | 83 |

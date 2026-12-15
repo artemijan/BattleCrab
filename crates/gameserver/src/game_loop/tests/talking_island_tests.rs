@@ -6,7 +6,7 @@ use super::*;
 use crate::game_loop::quests;
 use crate::model::components::space::InMovie;
 
-const PLAYER: i32 = 7401;
+pub(super) const PLAYER: i32 = 7401;
 const SPOT: (i32, i32, i32) = (-114500, 255000, -1440);
 
 const PANTHEON: i32 = 32972;
@@ -34,7 +34,7 @@ const Q10544: &str = "Q10544_SeekerSupplies";
 const SOULSHOTS: i32 = 5789;
 const BOOK: i32 = 17575;
 
-fn ti_world(level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+pub(super) fn ti_world(level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = quest_test_world();
     world.data = dist::game_data_owned();
     let rx = ingame_player(&mut world, 1, PLAYER, SPOT.0, SPOT.1, SPOT.2);
@@ -43,11 +43,11 @@ fn ti_world(level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 /// An NPC next to the player.
-fn npc_here(world: &mut World, npc_id: i32) -> i32 {
+pub(super) fn npc_here(world: &mut World, npc_id: i32) -> i32 {
     game_loop::npc::spawn_npc_at(world, npc_id, SPOT.0 + 50, SPOT.1, SPOT.2, 0).expect("spawned")
 }
 
-fn event(world: &mut World, npc: i32, script: &str, event: &str) {
+pub(super) fn event(world: &mut World, npc: i32, script: &str, event: &str) {
     handle_request_bypass_to_server(
         world,
         1,
@@ -55,11 +55,11 @@ fn event(world: &mut World, npc: i32, script: &str, event: &str) {
     );
 }
 
-fn talk(world: &mut World, npc: i32, quest: &str) {
+pub(super) fn talk(world: &mut World, npc: i32, quest: &str) {
     handle_request_bypass_to_server(world, 1, &bypass_body(&format!("npc_{npc}_Script {quest}")));
 }
 
-fn complete(world: &mut World, quest: &str) {
+pub(super) fn complete(world: &mut World, quest: &str) {
     let qs = world
         .objects
         .get_component_mut::<model::components::social::Quests>(&PLAYER)
@@ -427,7 +427,7 @@ const DEP: i32 = 33453;
 const SEBION: i32 = 32978;
 
 /// Kill `npc_id` next to the player.
-fn kill(world: &mut World, npc_id: i32) {
+pub(super) fn kill(world: &mut World, npc_id: i32) {
     let mob = npc_here(world, npc_id);
     game_loop::npc::npc_do_die(world, mob, PLAYER);
 }

@@ -122,6 +122,12 @@ pub mod q10320_lets_go_to_the_central_square;
 pub mod q10321_qualifications_of_the_seeker;
 pub mod q10330_to_the_ruins_of_ye_sagira;
 pub mod q10331_start_of_fate;
+pub mod q10332_tough_road;
+pub mod q10333_disappeared_sakum;
+pub mod q10334_reporting_the_status_of_the_windmill_hill;
+pub mod q10335_request_to_find_sakum;
+pub mod q10336_divided_sakum_kanilov;
+pub mod q10337_sakums_impact;
 pub mod q10338_seize_your_destiny;
 pub mod q10360_certification_of_fate;
 pub mod q10362_certification_of_the_seeker;
@@ -217,6 +223,12 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(proof_of_courage::ProofOfJustice),
         Arc::new(tutorial::Tutorial),
         Arc::new(q10331_start_of_fate::Q10331StartOfFate),
+        Arc::new(q10332_tough_road::Q10332ToughRoad),
+        Arc::new(q10333_disappeared_sakum::Q10333DisappearedSakum),
+        Arc::new(q10334_reporting_the_status_of_the_windmill_hill::Q10334ReportingTheStatusOfTheWindmillHill),
+        Arc::new(q10335_request_to_find_sakum::Q10335RequestToFindSakum),
+        Arc::new(q10336_divided_sakum_kanilov::Q10336DividedSakumKanilov),
+        Arc::new(q10337_sakums_impact::Q10337SakumsImpact),
         Arc::new(labyrinth_of_belis::LabyrinthOfBelis),
         Arc::new(q10320_lets_go_to_the_central_square::Q10320LetsGoToTheCentralSquare),
         Arc::new(q10321_qualifications_of_the_seeker::Q10321QualificationsOfTheSeeker),
