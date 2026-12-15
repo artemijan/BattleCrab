@@ -365,3 +365,46 @@ fn a_negative_hp_effect_damages_and_reports_twice() {
         ]
     );
 }
+
+/// `Summon.reduceCurrentHp(damage, attacker, skill)`, the three-argument
+/// overload (zone damage, Transfer Pain, counters, Open Chest): the owner
+/// hears what the summon took. `doAttack`'s hits do not send it, and an
+/// HP-blocked summon is silent.
+#[test]
+fn the_overload_tells_the_owner_what_the_summon_took() {
+    let (mut world, _db, _l) = world();
+    let mut rx = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
+    own_summon(&mut world, ATTACKER, false);
+    drain(&mut rx);
+
+    let overload = combat::DamageHit {
+        overload: true,
+        ..Default::default()
+    };
+    hit(&mut world, NPC_OID, SUMMON, overload);
+    let line = server_packets::system_message_with(
+        sm_ids::C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2,
+        &[
+            SmParam::NpcName(12077),
+            SmParam::Text(game_loop::npc::npc_name_or_empty(&world, NPC_OID)),
+            SmParam::Int(10),
+            SmParam::Popup {
+                target: SUMMON,
+                attacker: NPC_OID,
+                damage: -10,
+            },
+        ],
+    );
+    assert!(drain(&mut rx).contains(&line));
+
+    hit(&mut world, NPC_OID, SUMMON, combat::DamageHit::default());
+    assert!(
+        !sm_ids_of(&drain(&mut rx)).contains(&sm_ids::C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2),
+        "doAttack's hit is the five-argument call"
+    );
+
+    hp_block(&mut world, SUMMON);
+    hit(&mut world, NPC_OID, SUMMON, overload);
+    assert!(!sm_ids_of(&drain(&mut rx)).contains(&sm_ids::C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2));
+}

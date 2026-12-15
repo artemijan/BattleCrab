@@ -306,6 +306,7 @@ fn admin_kill_on_a_monster_awards_its_drops() {
         min: 100,
         max: 100,
         chance: 100.0,
+        lucky: false,
     }];
     world.data.npc_data.insert_for_test(template);
     // At the GM's feet: the reward split drops any dealer outside

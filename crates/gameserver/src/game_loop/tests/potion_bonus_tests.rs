@@ -128,14 +128,16 @@ fn a_healing_potion_regenerates_with_the_bonus() {
     let hp = |w: &World| w.objects.get_component::<Vitals>(&PLAYER).unwrap().cur_hp;
     low_hp(&mut world);
     let before = hp(&world);
-    effects::handle_dam_over_time_tick(&mut world, PLAYER, PLAYER, 2037, 1);
+    let chain = effects::damage::tick_chain(&world, PLAYER, 2037);
+    effects::handle_dam_over_time_tick(&mut world, PLAYER, PLAYER, 2037, 1, chain);
     let with_bonus = hp(&world) - before;
     for b in &mut world.objects.get_component_mut::<Buffs>(&PLAYER).unwrap().0 {
         b.item_potion = false;
     }
     low_hp(&mut world);
     let before = hp(&world);
-    effects::handle_dam_over_time_tick(&mut world, PLAYER, PLAYER, 2037, 1);
+    let chain = effects::damage::tick_chain(&world, PLAYER, 2037);
+    effects::handle_dam_over_time_tick(&mut world, PLAYER, PLAYER, 2037, 1, chain);
     let without = hp(&world) - before;
     assert!(without > 0.0);
     assert!(

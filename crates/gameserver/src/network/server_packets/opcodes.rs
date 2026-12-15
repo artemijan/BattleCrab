@@ -87,7 +87,6 @@ pub const TRADE_OWN_ADD: u8 = 0x1A;
 pub const TRADE_OTHER_ADD: u8 = 0x1B;
 pub const TRADE_DONE: u8 = 0x1C;
 pub const TRADE_UPDATE: u8 = 0x81;
-pub const TRADE_PRESS_OWN_OK: u8 = 0x53;
 pub const SEND_TRADE_REQUEST: u8 = 0x70;
 pub const TRADE_PRESS_OTHER_OK: u8 = 0x82;
 pub const AUTO_ATTACK_START: u8 = 0x25;
@@ -140,6 +139,7 @@ pub const FRIEND_ADD_REQUEST_RESULT: u8 = 0x55;
 pub const FRIEND_REMOVE: u8 = 0x57;
 pub const FRIEND_STATUS: u8 = 0x59;
 pub const L2_FRIEND_LIST: u8 = 0x75;
+pub const FRIEND_LIST: u8 = 0x58;
 pub const L2_FRIEND_SAY: u8 = 0x78;
 pub const FRIEND_ADD_REQUEST: u8 = 0x83;
 pub const PLAY_SOUND: u8 = 0x9E;
@@ -235,6 +235,8 @@ pub const EX_MULTI_PARTY_COMMAND_CHANNEL_INFO: i16 = 0x31;
 pub const EX_INZONE_WAITING_INFO: i16 = 0x11E;
 /// `ExPrivateStoreSetWholeMsg` — the package-sell store title.
 pub const EX_PRIVATE_STORE_WHOLE_MSG: i16 = 0x81;
+pub const EX_PRIVATE_STORE_BUYING_RESULT: i16 = 0x1C5;
+pub const EX_PRIVATE_STORE_SELLING_RESULT: i16 = 0x1C6;
 /// `ExCursedWeaponList` — the ids of every cursed weapon this server knows.
 pub const EX_CURSED_WEAPON_LIST: i16 = 0x47;
 /// `ExCursedWeaponLocation` — where the live ones currently are.
@@ -291,6 +293,30 @@ pub const EX_PLEDGE_WAITING_USER: i16 = 0x145;
 pub const EX_PLEDGE_DRAFT_LIST_SEARCH: i16 = 0x146;
 pub const EX_PLEDGE_WAITING_LIST_ALARM: i16 = 0x147;
 pub const EX_ACQUIRABLE_SKILL_LIST_BY_CLASS: i16 = 0xFA;
+pub const EX_ACQUIRE_SKILL_INFO: i16 = 0xFC;
+pub const EX_ALCHEMY_SKILL_LIST: i16 = 0x176;
+pub const EX_ACQUIRE_AP_SKILL_LIST: i16 = 0x15F;
+pub const EX_TRAINING_ZONE_ADMISSION: i16 = 0x162;
+pub const EX_TRAINING_ZONE_LEAVING: i16 = 0x163;
+pub const EX_AGIT_AUCTION_CMD: i16 = 0xD2;
+pub const EX_RECEIVE_SHOW_POST_FRIEND: i16 = 0xD4;
+pub const EX_FRIEND_DETAIL_INFO: i16 = 0xEC;
+pub const EX_SHOW_AGIT_INFO: i16 = 0x16;
+pub const EX_CHANGE_NICKNAME_NCOLOR: i16 = 0x84;
+pub const EX_GET_PREMIUM_ITEM_LIST: i16 = 0x87;
+pub const EX_SHOW_SEED_MAP_INFO: i16 = 0xA2;
+pub const EX_ASK_COUPLE_ACTION: i16 = 0xBC;
+pub const EX_ROTATION: i16 = 0xC2;
+pub const EX_GET_CRYSTALIZING_ESTIMATION: i16 = 0xE1;
+pub const EX_GET_CRYSTALIZING_FAIL: i16 = 0xE2;
+pub const EX_DIVIDE_ADENA_START: i16 = 0x15B;
+pub const EX_DIVIDE_ADENA_CANCEL: i16 = 0x15C;
+pub const EX_DIVIDE_ADENA_DONE: i16 = 0x15D;
+pub const EX_PARTY_MATCHING_ROOM_HISTORY: i16 = 0x1A5;
+pub const EX_RAID_BOSS_SPAWN_INFO: i16 = 0x1B9;
+pub const EX_ITEM_AUCTION_STATUS: i16 = 0x1BC;
+pub const EX_SHOW_AP_LIST_WND: i16 = 0x165;
+pub const EX_CLOSE_AP_LIST_WND: i16 = 0x167;
 pub const EX_PLEDGE_SKILL_LIST: i16 = 0x3A;
 /// `PledgeSkillListAdd` — one newly-learned clan skill `(id, level)`.
 pub const EX_PLEDGE_SKILL_LIST_ADD: i16 = 0x3B;
@@ -390,3 +416,44 @@ pub const CASTLE_SIEGE_ATTACKER_LIST: u8 = 0xCA;
 
 /// Siege defender roster (`CASTLE_SIEGE_DEFENDER_LIST`).
 pub const CASTLE_SIEGE_DEFENDER_LIST: u8 = 0xCB;
+
+// Elemental attributes: the stone window, its result, the removal window and
+// the attribute-change crystal (Ex sub-opcodes).
+pub const EX_ATTRIBUTE_ENCHANT_RESULT: i16 = 0x62;
+pub const EX_CHOOSE_INVENTORY_ATTRIBUTE_ITEM: i16 = 0x63;
+pub const EX_SHOW_BASE_ATTRIBUTE_CANCEL_WINDOW: i16 = 0x75;
+pub const EX_BASE_ATTRIBUTE_CANCEL_RESULT: i16 = 0x76;
+pub const EX_CHANGE_ATTRIBUTE_ITEM_LIST: i16 = 0x113;
+pub const EX_CHANGE_ATTRIBUTE_INFO: i16 = 0x114;
+pub const EX_CHANGE_ATTRIBUTE_OK: i16 = 0x115;
+pub const EX_CHANGE_ATTRIBUTE_FAIL: i16 = 0x116;
+
+// Mentoring (Ex sub-opcodes).
+pub const EX_MENTOR_LIST: i16 = 0x11B;
+pub const EX_MENTOR_ADD: i16 = 0x11C;
+pub const LIST_MENTEE_WAITING: i16 = 0x11D;
+
+// Compound (Ex sub-opcodes).
+pub const EX_ENCHANT_ONE_OK: i16 = 0x168;
+pub const EX_ENCHANT_ONE_FAIL: i16 = 0x169;
+pub const EX_ENCHANT_ONE_REMOVE_OK: i16 = 0x16A;
+pub const EX_ENCHANT_ONE_REMOVE_FAIL: i16 = 0x16B;
+pub const EX_ENCHANT_TWO_OK: i16 = 0x16C;
+pub const EX_ENCHANT_TWO_FAIL: i16 = 0x16D;
+pub const EX_ENCHANT_TWO_REMOVE_OK: i16 = 0x16E;
+pub const EX_ENCHANT_TWO_REMOVE_FAIL: i16 = 0x16F;
+pub const EX_ENCHANT_SUCESS: i16 = 0x170;
+pub const EX_ENCHANT_FAIL: i16 = 0x171;
+pub const EX_ENCHANT_RETRY_TO_PUT_ITEM_OK: i16 = 0x172;
+pub const EX_ENCHANT_RETRY_TO_PUT_ITEM_FAIL: i16 = 0x173;
+
+// Commission / auction house (Ex sub-opcodes).
+pub const EX_SHOW_COMMISSION: i16 = 0xF2;
+pub const EX_RESPONSE_COMMISSION_ITEM_LIST: i16 = 0xF3;
+pub const EX_RESPONSE_COMMISSION_INFO: i16 = 0xF4;
+pub const EX_RESPONSE_COMMISSION_REGISTER: i16 = 0xF5;
+pub const EX_RESPONSE_COMMISSION_DELETE: i16 = 0xF6;
+pub const EX_RESPONSE_COMMISSION_LIST: i16 = 0xF7;
+pub const EX_RESPONSE_COMMISSION_BUY_INFO: i16 = 0xF8;
+pub const EX_RESPONSE_COMMISSION_BUY_ITEM: i16 = 0xF9;
+pub const EX_CLOSE_COMMISSION: i16 = 0x112;

@@ -386,6 +386,14 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
         // records here, where the config gate and the owning player exist.
         // Every tick: a record that waits is a record that a crash loses.
         timed!("item_audit", inventory::drain_item_audit(&mut world));
+        timed!(
+            "item_lock",
+            items::item_lock::drop_requests_of_removed_sweep(&mut world)
+        );
+        timed!(
+            "rune_skills",
+            items::item_skills::sync_rune_skills_sweep(&mut world)
+        );
         // Monitoring: sessions per lifecycle stage (login / lobby / in game).
         timed!("session_gauges", net::refresh_session_gauges(&world));
         // 4. Flush outbound packets / DB commands — added in G3+.

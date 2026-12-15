@@ -259,14 +259,10 @@ fn social_action(world: &mut World, client_id: u32, object_id: i32, option: i32)
                 crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
             }
         }
-        // SKIP(census): 16/17/18 — Exchange Bows, High Five, Couple Dance.
-        // Java's `useCoupleSocial` asks the target to agree over
-        // `ExAskCoupleAction` and completes on `RequestAnswerCoupleAction`,
-        // neither of which exists before Gracia; an Interlude client has no
-        // way to answer, so the negotiation could only ever time out. The
-        // three rows ship in `ActionData.xml` regardless, which is why they
-        // are named here rather than left to the fallback warn.
-        16..=18 => {}
+        // 16/17/18 — Exchange Bows, High Five, Couple Dance.
+        16..=18 => crate::game_loop::social::couple_action::use_couple_social(
+            world, client_id, object_id, option,
+        ),
         other => {
             warn!("player_actions: SocialAction with unknown option {other}");
         }
@@ -306,15 +302,13 @@ fn use_social(world: &mut World, client_id: u32, object_id: i32, social_id: i32)
 /// and not seated (`sit_stand::is_resting`, which stands in for
 /// `AI_INTENTION_REST` exactly as that module documents). Together those are
 /// every non-IDLE intention a player can hold here.
-fn can_make_social_action(world: &World, object_id: i32) -> bool {
+fn can_make_social_action(world: &mut World, object_id: i32) -> bool {
     let store_none = world
         .objects
         .get_component::<Player>(&object_id)
         .is_some_and(|p| p.store_type == 0);
     store_none
-        && !world
-            .objects
-            .has_component::<components::commerce::PendingTrade>(&object_id)
+        && crate::game_loop::character::requests::active_requester(world, object_id).is_none()
         && !is_alike_dead(world, object_id)
         && !crate::game_loop::abnormal::all_skills_disabled(world, object_id)
         && !world
@@ -334,26 +328,8 @@ fn can_make_social_action(world: &World, object_id: i32) -> bool {
 // ---------------------------------------------------------------------------
 
 /// `PrivateStore.useAction`, keyed on `PrivateStoreType.findById(optionId)`.
-///
-/// Options 1 (`/vendor`) and 3 (`/buy`) also have dedicated client packets
-/// (`RequestPrivateStoreManageSell`/`Buy`) that the client sends alongside, and
-/// those already route to the same windows — so both arms land on the ported
-/// opener rather than duplicating its guards.
 fn private_store(world: &mut World, client_id: u32, option: i32) {
-    // Java's `!player.canOpenPrivateStore()` guard is not repeated here: each
-    // opener below already runs `can_open_private_store`, which both refuses
-    // and sends the no-store-zone message. Duplicating it would send the
-    // message twice.
-    match option {
-        // SELL(1) / SELL_MANAGE(2) / PACKAGE_SELL(8)
-        1 | 2 => crate::game_loop::commerce::private_store::open_manage(world, client_id),
-        8 => crate::game_loop::commerce::private_store::open_manage_package(world, client_id),
-        // BUY(3) / BUY_MANAGE(4)
-        3 | 4 => crate::game_loop::commerce::private_store::open_manage_buy(world, client_id),
-        // MANUFACTURE(5)
-        5 => crate::game_loop::commerce::crafting::open_manage(world, client_id),
-        other => warn!("player_actions: incorrect private store type: {other}"),
-    }
+    crate::game_loop::commerce::private_store::handle_store_action(world, client_id, option);
 }
 
 /// `RequestActionUse.runImpl`'s fallback for action 51 — the manufacture

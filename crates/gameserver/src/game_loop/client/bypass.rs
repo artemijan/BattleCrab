@@ -140,6 +140,21 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
         // The hero-diary window (Java `Hero.showHeroDiary`): a hero-list link
         // `_diary?class=<classId>&page=<n>`.
         crate::game_loop::olympiad::show_hero_diary(world, client_id, object_id, args);
+    } else if command.starts_with("menu_select") {
+        // Java: the last folk NPC, `canInteract`, and an `ON_NPC_MENU_SELECT`
+        // listener on it.
+        if let Some(&LastFolkNpc(npc_object_id)) =
+            world.objects.get_component::<LastFolkNpc>(&object_id)
+            && can_interact(world, object_id, npc_object_id)
+        {
+            crate::game_loop::quests::dispatch::notify_menu_select(
+                world,
+                client_id,
+                object_id,
+                npc_object_id,
+                &command,
+            );
+        }
     } else if command.starts_with("manor_menu_select") {
         // The chamberlain's manor.html buttons (Java `RequestBypassToServer`'s
         // `manor_menu_select` branch → `OnNpcManorBypass`). The folk NPC and
@@ -564,6 +579,10 @@ fn npc_bypass(
                 .unwrap_or(true);
             augment::open_window(world, client_id, make);
         }
+        // `bypass/npc/ReleaseAttribute.java`: the attribute removal window.
+        "ReleaseAttribute" => {
+            crate::game_loop::items::attributes::show_cancel_window(world, client_id, object_id)
+        }
         // `bypass/npc/EnsoulWindow.java`. Java matches with `startsWith` on the
         // lower-cased command, so trailing text is ignored.
         "show_ensoul_window" => {
@@ -667,6 +686,23 @@ fn npc_bypass(
         ),
         // `ai/others/SymbolMaker`: the dye-symbol NPC's "Draw"/"Remove" buttons
         // (only that script's htms emit these verbs).
+        // `bypasshandlers/npc/SkillList.java` → `Folk.showSkillList`.
+        "SkillList" => {
+            crate::game_loop::skills::acquire::show_skill_list(world, object_id, npc_object_id)
+        }
+        // `Fisherman.onBypassFeedback` (`equalsIgnoreCase`).
+        v if v.eq_ignore_ascii_case("FishSkillList")
+            && npc_template(world, npc_object_id).is_some_and(|t| t.type_name == "Fisherman") =>
+        {
+            crate::game_loop::skills::acquire::show_fish_skill_list(world, object_id)
+        }
+        // `CommissionManager.onBypassFeedback` (`equalsIgnoreCase`).
+        v if v.eq_ignore_ascii_case("show_commission")
+            && npc_template(world, npc_object_id)
+                .is_some_and(|t| t.type_name == "CommissionManager") =>
+        {
+            crate::game_loop::commerce::commission::show_commission(world, client_id)
+        }
         "Draw" => crate::game_loop::character::henna::handle_item_list(world, client_id),
         "Remove" => crate::game_loop::character::henna::handle_remove_list(world, client_id),
         // Same treatment as the top-level router's fallback: an unrecognised
@@ -696,6 +732,7 @@ fn canonical_handler_verb(verb: &str) -> Option<&'static str> {
         "observeoracle",
         "Buy",
         "Augment",
+        "ReleaseAttribute",
         "show_ensoul_window",
         "show_extract_ensoul_window",
         "multisell",
@@ -709,6 +746,7 @@ fn canonical_handler_verb(verb: &str) -> Option<&'static str> {
         "GiveBlessing",
         "SupportMagic",
         "SupportMagicServitor",
+        "SkillList",
     ];
     HANDLER_VERBS
         .iter()

@@ -5,7 +5,7 @@ use super::*;
 
 use crate::game_loop::combat::duel::{self, DuelResult};
 use crate::model::Player;
-use crate::model::components::social::{DuelRef, PendingDuel};
+use crate::model::components::social::DuelRef;
 
 const A: i32 = 2001;
 const B: i32 = 2002;
@@ -45,6 +45,14 @@ fn challenge(world: &mut World, from_cid: u32, target: i32) {
     duel::handle_request_duel_start(world, from_cid, &w.into_bytes());
 }
 
+/// Whether a request is waiting on `oid` (Java `_activeRequester`).
+fn has_requester(world: &World, oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::Player>(&oid)
+        .is_some_and(|p| p.active_requester.is_some())
+}
+
 fn answer(world: &mut World, cid: u32, accept: bool) {
     let mut w = PacketWriter::new();
     w.write_i32(0); // partyDuel
@@ -68,7 +76,7 @@ fn challenge_asks_the_target() {
     challenge(&mut world, A_CID, B);
 
     assert!(
-        world.objects.has_component::<PendingDuel>(&B),
+        has_requester(&world, B),
         "the challenge is pending on the target"
     );
     let pkts = drain(&mut ob);
@@ -90,7 +98,7 @@ fn declining_ends_it() {
     answer(&mut world, B_CID, false);
 
     assert!(
-        !world.objects.has_component::<PendingDuel>(&B),
+        !has_requester(&world, B),
         "the pending challenge is cleared"
     );
     assert!(world.duels.is_empty(), "no duel started");
@@ -115,6 +123,45 @@ fn accepting_starts_the_countdown() {
     assert!(duel::are_dueling(&world, A, B));
 }
 
+/// A player with a challenge waiting on them is on another task: a second
+/// challenge does not reach them.
+#[test]
+fn a_challenged_player_is_on_another_task() {
+    let (mut world, _db, _l) = cast_test_world();
+    let (mut oa, _ob) = duelists(&mut world);
+    challenge(&mut world, A_CID, B);
+    drain(&mut oa);
+
+    challenge(&mut world, A_CID, B);
+
+    assert!(has_sm(
+        &drain(&mut oa),
+        server_packets::sm_ids::C1_IS_ON_ANOTHER_TASK_PLEASE_TRY_AGAIN_LATER
+    ));
+}
+
+/// A client set to refuse duels answers -1, and the challenger is told so.
+#[test]
+fn an_automatic_refusal_names_the_setting() {
+    let (mut world, _db, _l) = cast_test_world();
+    let (mut oa, _ob) = duelists(&mut world);
+    challenge(&mut world, A_CID, B);
+    drain(&mut oa);
+
+    let mut w = PacketWriter::new();
+    w.write_i32(0);
+    w.write_i32(0);
+    w.write_i32(-1);
+    duel::handle_request_duel_answer(&mut world, B_CID, &w.into_bytes());
+
+    assert!(has_sm(
+        &drain(&mut oa),
+        server_packets::sm_ids::C1_IS_SET_TO_REFUSE_DUEL_REQUESTS_AND_CANNOT_RECEIVE_A_DUEL_REQUEST
+    ));
+    assert!(!has_requester(&world, B));
+    assert!(world.duels.is_empty());
+}
+
 // ---------------------------------------------------------------------------
 // canDuel gates
 // ---------------------------------------------------------------------------
@@ -133,10 +180,7 @@ fn low_hp_refuses_the_duel() {
 
     challenge(&mut world, A_CID, B);
 
-    assert!(
-        !world.objects.has_component::<PendingDuel>(&B),
-        "no challenge is sent"
-    );
+    assert!(!has_requester(&world, B), "no challenge is sent");
     assert!(has_sm(
         &drain(&mut oa),
         server_packets::sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_S_HP_OR_MP_IS_BELOW_50
@@ -169,7 +213,7 @@ fn out_of_range_refuses() {
 
     challenge(&mut world, A_CID, B);
 
-    assert!(!world.objects.has_component::<PendingDuel>(&B));
+    assert!(!has_requester(&world, B));
     assert!(has_sm(
         &drain(&mut oa),
         server_packets::sm_ids::C1_IS_TOO_FAR_AWAY_TO_RECEIVE_A_DUEL_CHALLENGE
@@ -363,7 +407,7 @@ fn a_party_duel_fights_in_an_instance_and_returns_everyone() {
     w.write_i32(1); // party duel
     duel::handle_request_duel_start(&mut world, 1, &w.into_bytes());
     assert!(
-        world.objects.has_component::<PendingDuel>(&2003),
+        has_requester(&world, 2003),
         "the target party's leader got the ask"
     );
     assert!(!drain(&mut rb).is_empty(), "ExDuelAskStart to leader B");

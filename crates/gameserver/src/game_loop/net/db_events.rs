@@ -43,6 +43,20 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
                 del_times,
             });
         }
+        DbEvent::PetNameChecked {
+            client_id,
+            name,
+            exists,
+        } => crate::game_loop::servitor::pet_name::on_pet_name_checked(
+            world, client_id, name, exists,
+        ),
+        DbEvent::CharDetailLoaded {
+            client_id,
+            name,
+            detail,
+        } => {
+            crate::game_loop::social::friends::on_char_detail_loaded(world, client_id, name, detail)
+        }
         DbEvent::NameCreatable { client_id, result } => {
             send_to_client(
                 world,
@@ -102,6 +116,17 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             punishments,
         } => {
             crate::game_loop::moderation::punishment::on_loaded(world, next_id, punishments);
+        }
+        DbEvent::CommissionItemsLoaded { rows } => {
+            crate::game_loop::commerce::commission::on_loaded(world, rows);
+        }
+        DbEvent::MenteesLoaded { pairs, infos } => {
+            crate::game_loop::social::mentoring::on_loaded(world, pairs, infos);
+        }
+        DbEvent::PartyMatchingHistoryLoaded { rows } => {
+            for (title, leader) in rows {
+                world.matching_rooms.add_history(title, leader);
+            }
         }
         DbEvent::BotReportsLoaded { rows } => {
             let last_reset = crate::game_loop::moderation::bot_report::last_reset_millis(

@@ -116,6 +116,9 @@ pub struct PlayerSnapshot {
     pub exp_before_death: i64,
     /// `characters.nobless` — Olympiad nobless, toggled by `//setnoble`.
     pub noble: bool,
+    /// `characters.title` / `title_color`.
+    pub title: String,
+    pub title_color: i32,
 }
 
 impl PlayerSnapshot {
@@ -125,9 +128,13 @@ impl PlayerSnapshot {
         vitals: &crate::model::components::stats::Vitals,
         pvitals: &crate::model::components::stats::PlayerVitals,
     ) -> Self {
+        // Java `storeCharBase` writes the base class's progress
+        // (`getBaseLevel`/`getBaseExp`/`getBaseSp`); while a subclass is
+        // active the live values are the subclass's, stored by `storeCharSub`.
+        let on_base = p.class_index == 0;
         Self {
             object_id: p.object_id,
-            level: p.level,
+            level: if on_base { p.level } else { p.base_level },
             max_hp: vitals.max_hp,
             cur_hp: vitals.cur_hp,
             max_cp: pvitals.max_cp,
@@ -142,8 +149,8 @@ impl PlayerSnapshot {
             x: pos.x,
             y: pos.y,
             z: pos.z,
-            exp: p.exp,
-            sp: p.sp,
+            exp: if on_base { p.exp } else { p.base_exp },
+            sp: if on_base { p.sp } else { p.base_sp },
             reputation: p.reputation,
             pvp_kills: p.pvp_kills,
             pk_kills: p.pk_kills,
@@ -153,9 +160,15 @@ impl PlayerSnapshot {
             race: p.race,
             class_id: p.class_id,
             base_class_id: p.base_class_id,
-            vitality_points: p.vitality_points,
+            vitality_points: if on_base {
+                p.vitality_points
+            } else {
+                p.base_vitality_points
+            },
             pccafe_points: p.pccafe_points,
             bookmark_slot: p.bookmark_slot,
+            title: p.title.clone(),
+            title_color: p.title_color,
             // The column is Java's absolute "exp before the death"; the live
             // side keeps the delta, so re-add the current total. Zero when
             // there is nothing to restore, which is also what Java writes once
@@ -207,6 +220,9 @@ pub struct PlayerSaveData {
     pub shortcuts_by_index: std::collections::HashMap<i32, Vec<crate::model::shortcut::Shortcut>>,
     /// Which class index [`Self::skills`] belongs to.
     pub class_index: i32,
+    /// Every subclass slot, the active one carrying the live progress (Java
+    /// `storeCharSub`'s `UPDATE` per holder).
+    pub subclasses: Vec<crate::model::SubClass>,
     /// Worn henna dyes as `(slot 1-3, symbol_id)` (class_index 0).
     pub hennas: Vec<(i32, i32)>,
     /// Registered recipes as `(recipe_list_id, is_dwarven)` — the `type` column

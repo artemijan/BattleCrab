@@ -3,8 +3,8 @@
 
 use super::super::ItemRow;
 use super::rows::{
-    BirthdayDay, FreightItemRow, GroundItemRow, HeroRow, MailRow, ManorProcureRow,
-    ManorProductionRow, OlympiadNobleRow,
+    BirthdayDay, GroundItemRow, HeroRow, MailRow, ManorProcureRow, ManorProductionRow,
+    OlympiadNobleRow,
 };
 use super::save::{NewCharacter, PlayerSaveData};
 
@@ -36,6 +36,18 @@ pub enum DbCommand {
     /// Fire-and-forget delete of a `pets` row whose collar was destroyed (Java
     /// `RequestDestroyItem`). Object ids are recycled, so leaving the row would
     /// let a future item inherit a stale pet.
+    /// Java `Pet.storeMe` for one pet, now (the rename path).
+    StorePet {
+        owner_id: i32,
+        row: crate::db::PetRow,
+    },
+    /// Java `PetNameTable.doesPetNameExist`: is `name` taken by a pet whose
+    /// collar is `pet_item_id`? Answered with `DbEvent::PetNameChecked`.
+    CheckPetName {
+        client_id: u32,
+        name: String,
+        pet_item_id: i32,
+    },
     DeletePetRow {
         collar_object_id: i32,
     },
@@ -118,6 +130,28 @@ pub enum DbCommand {
         owner: i32,
         target: i32,
     },
+    /// `ConfirmMenteeAdd`: `INSERT INTO character_mentees (charId, mentorId)`.
+    InsertMentee {
+        char_id: i32,
+        mentor_id: i32,
+    },
+    /// `ItemCommissionManager.registerItem`: the listing's row, and its item
+    /// moved to `loc = COMMISSION` under the seller.
+    InsertCommissionItem {
+        row: crate::db::CommissionItemRow,
+    },
+    /// `ItemCommissionManager.deleteItemFromDB`: the listing's row. Its
+    /// `COMMISSION` item row goes too: the item is back in an inventory or
+    /// a mail now, whose own store writes it.
+    DeleteCommissionItem {
+        commission_id: i64,
+        object_id: i32,
+    },
+    /// `MentorManager.deleteMentor`: the one bond's row.
+    DeleteMentee {
+        mentor_id: i32,
+        char_id: i32,
+    },
     /// Fire-and-forget block delete (`BlockList.updateInDB`, remove branch).
     /// Relation-scoped, so it can never take a friendship row with it.
     DeleteBlock {
@@ -187,6 +221,8 @@ pub enum DbCommand {
         level: i32,
         exp: i64,
         sp: i64,
+        vitality_points: i32,
+        dual: bool,
     },
     /// `Instance.setReenterTime`'s `INSERT IGNORE INTO
     /// character_instance_time`: a row already there is kept.
@@ -291,7 +327,7 @@ pub enum DbCommand {
     /// component is updated instead, so the two paths never both fire.
     AddFreightItems {
         owner_id: i32,
-        items: Vec<FreightItemRow>,
+        items: Vec<crate::db::ItemRow>,
     },
     /// `OfflineTraderTable.onTransaction(trader, false, true)` — rewrite one
     /// unattended shop's two tables (status row + its item lines). Sent when a
@@ -412,6 +448,11 @@ pub enum DbCommand {
         next_weekly_change: i64,
         nobles: Vec<OlympiadNobleRow>,
     },
+    /// `Hero.deleteItemsInDb`: delete the rows of these item ids owned by any
+    /// character whose access level is not above 0.
+    DeleteHeroItems {
+        item_ids: Vec<i32>,
+    },
     /// `Hero.computeNewHeroes` — replace the `heroes` table with the new crown
     /// (all `played = 1`, `claimed = 'false'`).
     SaveHeroes {
@@ -421,6 +462,11 @@ pub enum DbCommand {
     /// rewrites the row): flip `heroes.claimed` for one crowned character.
     ClaimHero {
         char_id: i32,
+    },
+    /// `Hero.saveHeroMessage`: `UPDATE heroes SET message=? WHERE charId=?`.
+    UpdateHeroMessage {
+        char_id: i32,
+        message: String,
     },
     /// `Olympiad.updateMonthlyData` — replace `olympiad_nobles_eom` with a copy
     /// of the live `olympiad_nobles`, run at the round end right after the
@@ -709,6 +755,58 @@ pub enum DbCommand {
     DeleteCharVarForAll {
         var: String,
     },
+    /// Delete one `account_gsdata` row (Java `AccountVariables.remove`).
+    DeleteAccountVar {
+        account_name: String,
+        var: String,
+    },
+    /// Every account's `account_gsdata` row named `var`.
+    DeleteAccountVarForAll {
+        var: String,
+    },
+    /// `UPDATE character_friends SET memo=? WHERE charId=? AND friendId=?`
+    /// (Java `Player.updateFriendMemo`): friends and blocks alike.
+    UpdateFriendMemo {
+        char_id: i32,
+        friend_id: i32,
+        memo: String,
+    },
+    /// `UPDATE character_premium_items SET itemCount=? WHERE charId=? AND
+    /// itemNum=?` (Java `Player.updatePremiumItem`).
+    UpdatePremiumItem {
+        char_id: i32,
+        item_num: i32,
+        count: i64,
+    },
+    /// `DELETE FROM character_premium_items WHERE charId=? AND itemNum=?`
+    /// (Java `Player.deletePremiumItem`).
+    DeletePremiumItem {
+        char_id: i32,
+        item_num: i32,
+    },
+    /// A new `party_matching_history` row, keeping only the newest
+    /// `HISTORY_SIZE` (Java rewrites the table from memory at shutdown).
+    InsertPartyMatchingHistory {
+        title: String,
+        leader: String,
+    },
+    /// `REPLACE INTO character_contacts` (Java `ContactList.add`).
+    StoreContact {
+        char_id: i32,
+        contact_id: i32,
+    },
+    /// `DELETE FROM character_contacts` (Java `ContactList.remove`).
+    DeleteContact {
+        char_id: i32,
+        contact_id: i32,
+    },
+    /// The offline half of `ExFriendDetailInfo`: the character row Java reads
+    /// through `CharInfoTable`. Answered with `DbEvent::CharDetailLoaded`.
+    LoadCharDetail {
+        client_id: u32,
+        name: String,
+        char_id: i32,
+    },
     /// Upsert / delete an `account_premium` row (Java `PremiumManager`
     /// UPDATE/DELETE). Used by `//premium_*`.
     StorePremium {
@@ -737,11 +835,13 @@ pub enum DbCommand {
     DeleteMail {
         message_id: i32,
     },
-    /// Park items in an **offline** character's warehouse (G30) — how expired
-    /// mail attachments get back to a sender who is not logged in. Additive:
-    /// the owner's other warehouse rows are untouched.
-    StoreOfflineWarehouseItems {
+    /// Park items with an **offline** character at `loc` (`"WAREHOUSE"` or
+    /// `"INVENTORY"`, location data 0) — how expired mail attachments get
+    /// back to a sender who is not logged in, and how a payment-request mail
+    /// pays one. Additive: the owner's other rows are untouched.
+    StoreOfflineItems {
         owner_id: i32,
+        loc: &'static str,
         items: Vec<ItemRow>,
     },
     /// Replace the `loc = 'MAIL'` item rows of one message (delete-then-insert,

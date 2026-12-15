@@ -62,7 +62,7 @@ pub fn ex_put_item_result_for_variation_make(item_obj_id: i32, item_id: i32) -> 
 }
 
 /// `ExPutCommissionResultForVariationMake` — echo the gemstone fee the window
-/// asked for. Java's two trailing unknowns are `1` and `1`.
+/// asked for. Java's two trailing unknowns are `0` (a long) and `1`.
 pub fn ex_put_commission_result_for_variation_make(
     gemstone_obj_id: i32,
     gemstone_item_id: i32,
@@ -74,7 +74,7 @@ pub fn ex_put_commission_result_for_variation_make(
     w.write_i32(gemstone_obj_id);
     w.write_i32(gemstone_item_id);
     w.write_i64(gemstone_count);
-    w.write_i64(1);
+    w.write_i64(0);
     w.write_i32(1);
     w.into_bytes()
 }

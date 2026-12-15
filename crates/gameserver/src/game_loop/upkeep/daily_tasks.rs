@@ -66,6 +66,7 @@ pub(crate) fn run_reset(world: &mut World, weekly: bool) {
         crate::game_loop::clans::mission::weekly_reset(world);
     }
     crate::game_loop::character::reco::reset_recommends(world);
+    crate::game_loop::character::training_camp::on_daily_reset(world);
     reset_world_chat_points(world);
     // `OnDailyReset`, fired after the resets: `CharacterBirthday` is its one
     // listener here.

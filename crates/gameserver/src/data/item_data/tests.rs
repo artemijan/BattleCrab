@@ -222,7 +222,7 @@ mod for_test_is_faithful {
         assert_eq!(t.duration, -1);
         assert!(!t.immediate_effect);
         assert!(!t.ex_immediate_effect);
-        assert_eq!(t.default_action, ActionType::Other);
+        assert_eq!(t.default_action, ActionType::None);
         assert_eq!(t.weight, 0);
         assert!(!t.is_infinite);
         assert_eq!(t.type1, 0);

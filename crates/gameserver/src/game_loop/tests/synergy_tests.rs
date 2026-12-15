@@ -36,7 +36,8 @@ fn solidarity_level(world: &World) -> Option<i32> {
 /// has run out by then, as it has between real ticks.
 fn tick(world: &mut World) {
     world.tick += 50;
-    effects::handle_dam_over_time_tick(world, PLAYER, PLAYER, 1928, 1);
+    let chain = effects::damage::tick_chain(&*world, PLAYER, 1928);
+    effects::handle_dam_over_time_tick(world, PLAYER, PLAYER, 1928, 1, chain);
 }
 
 #[test]

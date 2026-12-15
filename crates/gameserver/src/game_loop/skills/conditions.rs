@@ -129,6 +129,20 @@ pub(crate) fn check_cast(
     Ok(())
 }
 
+/// `skill.checkConditions(SkillConditionScope.GENERAL, caster, target)`: the
+/// GENERAL block alone, with no GM exemption, mount gate or message.
+pub(crate) fn general_conditions_pass(
+    world: &World,
+    caster_oid: i32,
+    skill: &skill::Skill,
+    target_oid: i32,
+) -> bool {
+    skill
+        .conditions
+        .iter()
+        .all(|cond| eval(world, caster_oid, skill, target_oid, cond).is_ok())
+}
+
 /// `checkConditions(PASSIVE, …)` — whether a passive skill's stat modifiers
 /// count right now.
 ///
@@ -400,6 +414,10 @@ fn eval(
             ok(!helpers::is_dead(world, caster) && can_summon(world, caster))
         }
         skill::condition::SkillCondition::OpSweeper => op_sweeper(world, caster, target),
+        skill::condition::SkillCondition::TargetMyMentee => {
+            ok(world.objects.has_component::<crate::model::Player>(&target)
+                && world.mentoring.is_pair(caster, target))
+        }
         skill::condition::SkillCondition::CanSummonSiegeGolem
         | skill::condition::SkillCondition::BuildCamp => ok(siege_deployable(world, caster)),
         // ---- the narrow ones (PLAN_G34: the off-chronicle tail) -----------
@@ -1425,7 +1443,8 @@ fn can_summon_pet(world: &World, caster: i32) -> Result<(), Refusal> {
         .has_component::<components::commerce::Trade>(&caster)
         || world
             .objects
-            .has_component::<components::commerce::PrivateStore>(&caster)
+            .get_component::<crate::model::Player>(&caster)
+            .is_some_and(|p| p.store_type != 0)
     {
         return Err(Refusal(Some(RefusalLine::Sm(
             sm_ids::YOU_CANNOT_SUMMON_DURING_A_TRADE_OR_WHILE_USING_A_PRIVATE_STORE,

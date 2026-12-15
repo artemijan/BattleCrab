@@ -85,6 +85,19 @@ pub(crate) fn handle_attack_request(world: &mut World, client_id: u32, body: &[u
         return;
     }
 
+    // `target != player && !isInStoreMode() && getActiveRequester() == null`
+    // before `onForcedAttack`; anything else is an ActionFailed.
+    if pkt.object_id == object_id
+        || world
+            .objects
+            .get_component::<crate::model::Player>(&object_id)
+            .is_some_and(|p| p.store_type != 0)
+        || crate::game_loop::character::requests::active_requester(world, object_id).is_some()
+    {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+
     // `pkt.shift` is deliberately dropped — Java's `AttackRequest._attackId`
     // ("0 for simple click 1 for shift-click") is read and never used.
     attack_intent(world, client_id, object_id, pkt.object_id, true);

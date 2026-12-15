@@ -7,7 +7,9 @@
 //! - `ON_EQUIP` / `ON_UNEQUIP` skills are fired on the wearer as the item goes
 //!   on or comes off (on this dist: the agathion summons and seals, and
 //!   Dismount);
-//! - `ON_CRITICAL_SKILL` / `ON_MAGIC_SKILL` are weapon procs, not handled here.
+//! - `ON_CRITICAL_SKILL` / `ON_MAGIC_SKILL` are the worn weapon's procs
+//!   ([`apply_conditional_skills`]), on a critical auto-attack hit and on a
+//!   finished skill's every live target.
 //!
 //! Java grants with `addSkill(skill, false)` (`store = false`), so the skills
 //! go into the transient [`OptionSkills`] beside the augment, soul crystal and
@@ -22,8 +24,10 @@
 //! listener does not run for it, as in Java.
 //!
 //! Kept from Java:
-//! - Over-grade gear grants nothing and fires no `ON_EQUIP` skill; unequip
-//!   has no grade check.
+//! - Over-grade gear's listener grants nothing and fires no `ON_EQUIP`
+//!   skill; unequip has no grade check. Its passives still go on: the equip's
+//!   `setItemLocation(PAPERDOLL)` runs `giveSkillsToOwner` first, with no
+//!   grade check, and sends no skill list.
 //! - The skills an unequip takes away go by id, so when another worn item
 //!   grants the same skill, it goes too. The armor branch that hands back the
 //!   other items' `NORMAL` skills skips any skill still known at that moment,
@@ -35,10 +39,16 @@
 //!   player has also learned removes the learned one until relog. Here the
 //!   learned skill lives in the persisted `SkillBook`, which item removal does
 //!   not touch.
-//! - The unequip listener's stop of toggles whose conditions fail, and of
-//!   `removedOnUnequipWeapon` skills (none on this dist), is not ported.
-//! - Rune items (`ENCHT_ATTR_RUNE`, 158 with skills) grant their passives from
-//!   the bag in Java (`hasPassiveSkills`); not ported.
+//! - The unequip listener's stop of `removedOnUnequipWeapon` skills: none on
+//!   this dist sets it. (Its stop of toggles whose conditions fail is ported.)
+//! - Rune items (`ENCHT_ATTR_RUNE`, 158 with skills) hold their passives from
+//!   the bag (`hasPassiveSkills`): Java's `setItemLocation` / `setOwnerId`
+//!   run `giveSkillsToOwner` / `removeSkillsFromOwner` on every move. Here
+//!   [`sync_rune_skills`] re-derives them from the bag, after any change the
+//!   `Inventory` notes, once per tick — the item audit's pattern, as the
+//!   bag's ~70 mutation sites share no world-aware hook. The result is
+//!   Java's: a rune leaving takes its passives, then `applyItemSkills` gives
+//!   back what the other runes and the worn items still grant.
 
 use std::collections::BTreeMap;
 
@@ -346,6 +356,12 @@ fn notify_unequiped(
             }
         }
     }
+    // "Must check for toggle … item conditions": a running toggle whose
+    // GENERAL conditions no longer hold stops. (`isRemovedOnUnequipWeapon`
+    // is set by no skill on this dist.)
+    if stop_failed_toggles(world, player_oid) {
+        out.update = true;
+    }
     if fires_equip_skills(slot) {
         activate(world, player_oid, &template, ItemSkillType::OnUnequip);
     }
@@ -374,6 +390,156 @@ fn activate(world: &mut World, player_oid: i32, template: &ItemTemplate, kind: I
             world, player_oid, player_oid, &skill,
         );
     }
+}
+
+/// `Weapon.applyConditionalSkills(caster, target, trigger, type)`: each
+/// proc of the worn weapon rolls its chance and, if its conditions hold,
+/// lands on `target` at once (`activateSkill`). `trigger` is the finished
+/// skill for `ON_MAGIC_SKILL`, which must match the proc's good / bad side
+/// and magic flag, must not be a toggle, and a bad proc is stopped by a
+/// perfect shield block; the player hears "$s1 has been activated" and the
+/// NPCs within 1000 see the proc.
+pub(crate) fn apply_conditional_skills(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    trigger: Option<&Skill>,
+    kind: ItemSkillType,
+) {
+    use crate::game_loop::skills::conditions;
+    let procs: Vec<ItemSkill> = {
+        let Some(inv) = world.objects.get_component::<Inventory>(&caster_oid) else {
+            return;
+        };
+        let weapon = inv.paperdoll_item_id(PaperdollSlot::RHand);
+        let Some(template) = world.data.item_data.get(weapon) else {
+            return;
+        };
+        typed(template, kind).copied().collect()
+    };
+    for holder in procs {
+        let Some(skill) = world
+            .data
+            .skill_data
+            .get(holder.skill_id, holder.level)
+            .cloned()
+        else {
+            continue;
+        };
+        if world.roll(100) >= holder.chance {
+            continue;
+        }
+        if kind == ItemSkillType::OnMagicSkill {
+            let Some(trigger) = trigger else {
+                continue;
+            };
+            if trigger.is_bad() != skill.is_bad()
+                || (trigger.magic_type == 1) != (skill.magic_type == 1)
+                || trigger.operate_type == OperateType::Toggle
+            {
+                continue;
+            }
+            if skill.is_bad()
+                && crate::game_loop::combat::roll_shield_use(world, caster_oid, target_oid)
+                    == crate::model::formulas::physical::SHIELD_PERFECT
+            {
+                continue;
+            }
+        }
+        // `skill.checkCondition(caster, target)`, whose refusal lines reach
+        // the player.
+        if let Err(refusal) = conditions::check_cast(world, caster_oid, &skill, target_oid) {
+            if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, caster_oid)
+            {
+                conditions::send_refusal_lines(
+                    world, client_id, caster_oid, &skill, target_oid, &refusal,
+                );
+            }
+            continue;
+        }
+        crate::game_loop::skills::cast::activate_on_target(world, caster_oid, target_oid, &skill);
+        crate::game_loop::skills::cast::apply_self_effects(world, caster_oid, &skill);
+        if kind == ItemSkillType::OnMagicSkill {
+            notify_npcs_of_proc(world, caster_oid, target_oid, &skill);
+            crate::game_loop::helpers::send_sm_to_player(
+                world,
+                caster_oid,
+                crate::network::server_packets::sm_ids::S1_HAS_BEEN_ACTIVATED,
+                &[crate::network::server_packets::SmParam::SkillName {
+                    id: skill.id,
+                    level: skill.level,
+                }],
+            );
+        }
+    }
+}
+
+/// `OnNpcSkillSee` for every NPC within 1000 of the caster.
+fn notify_npcs_of_proc(world: &mut World, caster_oid: i32, target_oid: i32, skill: &Skill) {
+    use crate::model::components::space::Position;
+    let Some(at) = world
+        .objects
+        .get_component::<Position>(&caster_oid)
+        .copied()
+    else {
+        return;
+    };
+    let Some(region) = crate::game_loop::space::position::region_cell_of(world, caster_oid) else {
+        return;
+    };
+    let witnesses: Vec<(i32, i32)> = world
+        .npcs_visible_from(region)
+        .into_iter()
+        .filter(|oid| {
+            world
+                .objects
+                .get_component::<Position>(oid)
+                .is_some_and(|p| at.distance_2d(p) <= 1000.0)
+        })
+        .filter_map(|oid| crate::game_loop::npc::npc_id_of(world, oid).map(|id| (oid, id)))
+        .collect();
+    for (oid, npc_id) in witnesses {
+        crate::game_loop::quests::notify_skill_see(
+            world,
+            caster_oid,
+            oid,
+            npc_id,
+            skill.id,
+            &[target_oid],
+        );
+    }
+}
+
+/// `player.getAllSkills()` filtered to the toggles running, whose GENERAL
+/// conditions now fail: each stops (`stopSkillEffects(REMOVED, id)`).
+/// Whether any did.
+fn stop_failed_toggles(world: &mut World, player_oid: i32) -> bool {
+    let mut known: Vec<(i32, i32)> = Vec::new();
+    if let Some(book) = world
+        .objects
+        .get_component::<crate::model::components::skills::SkillBook>(&player_oid)
+    {
+        known.extend(book.0.iter().map(|(&id, &lvl)| (id, lvl)));
+    }
+    if let Some(o) = world.objects.get_component::<OptionSkills>(&player_oid) {
+        known.extend(o.0.iter().map(|(&id, &lvl)| (id, lvl)));
+    }
+    let failed: Vec<i32> = known
+        .into_iter()
+        .filter_map(|(id, lvl)| world.data.skill_data.get(id, lvl))
+        .filter(|s| {
+            s.operate_type == OperateType::Toggle
+                && crate::game_loop::skills::cast::buff_level(world, player_oid, s.id).is_some()
+                && !crate::game_loop::skills::conditions::general_conditions_pass(
+                    world, player_oid, s, player_oid,
+                )
+        })
+        .map(|s| s.id)
+        .collect();
+    for &id in &failed {
+        crate::game_loop::skills::effects::handle_buff_expire(world, player_oid, id);
+    }
+    !failed.is_empty()
 }
 
 /// `player.removeSkill(skill, false, …)` for each id. The pump buff goes too:
@@ -444,6 +610,12 @@ pub(crate) fn run_paperdoll_events(world: &mut World, player_oid: i32) {
     {
         if equipped {
             doll[slot] = Some(item);
+            // `setItemLocation(PAPERDOLL)` runs `giveSkillsToOwner` before the
+            // listeners: the passives go on whatever the grade.
+            let granted = give_skills_to_owner(world, player_oid, &item);
+            if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
+                o.0.extend(granted);
+            }
             notify_equiped(world, player_oid, slot, &item, &doll, expertise, entered);
         } else {
             doll[slot] = None;
@@ -452,7 +624,7 @@ pub(crate) fn run_paperdoll_events(world: &mut World, player_oid: i32) {
     }
 }
 
-/// The two enter-world halves:
+/// The enter-world halves:
 /// - Java's inventory restore equips each worn item before the character's
 ///   skills load, so the listener runs with expertise still `NONE`: only
 ///   no-grade gear grants its skills and fires its `ON_EQUIP` skills, and
@@ -460,7 +632,7 @@ pub(crate) fn run_paperdoll_events(world: &mut World, player_oid: i32) {
 ///   own `equip_reuse_delay`.
 /// - `applyItemSkills` then calls `giveSkillsToOwner` on every worn item: its
 ///   passive `NORMAL` skills, and its passive `ON_ENCHANT` skills at the
-///   item's enchant, whatever the grade.
+///   item's enchant, whatever the grade; and on every rune in the bag.
 ///
 /// `giveSkillsToOwner` replaces a passive the player is affected by only when
 /// the item's level is higher; one the player is not affected by is added
@@ -491,29 +663,160 @@ pub(crate) fn apply_at_enter_world(world: &mut World, player_oid: i32) {
 
     let mut granted: Vec<(i32, i32)> = Vec::new();
     for item in worn(&doll) {
-        let Some(template) = world.data.item_data.get(item.item_id) else {
-            continue;
-        };
-        for &(skill_id, level) in &template.item_skills {
-            let Some(skill) = world.data.skill_data.get(skill_id, level) else {
-                continue;
-            };
-            if is_passive(skill) && known_level(world, player_oid, skill_id) < level {
-                granted.push((skill_id, level));
-            }
-        }
-        for holder in typed(template, ItemSkillType::OnEnchant) {
-            let Some(skill) = world.data.skill_data.get(holder.skill_id, holder.level) else {
-                continue;
-            };
-            if is_passive(skill) && item.enchant_level >= holder.value {
-                granted.push((holder.skill_id, holder.level));
-            }
-        }
+        granted.extend(give_skills_to_owner(world, player_oid, &item));
     }
     if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
         o.0.extend(granted);
     }
+    // …and every rune in the bag.
+    if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player_oid) {
+        inv.take_bag_changed();
+    }
+    sync_rune_skills(world, player_oid);
+}
+
+/// The passives the runes in the bag grant now: each `ENCHT_ATTR_RUNE`'s
+/// passive `NORMAL` skills, the highest level per id.
+fn rune_grants(world: &World, inv: &Inventory) -> std::collections::HashMap<i32, i32> {
+    let mut out = std::collections::HashMap::new();
+    for item in inv.items() {
+        if inv.paperdoll_slot_of(item.object_id).is_some() {
+            continue;
+        }
+        let Some(template) = world.data.item_data.get(item.item_id) else {
+            continue;
+        };
+        if template.etc_item_type != crate::data::item_data::kinds::EtcItemType::EnchtAttrRune {
+            continue;
+        }
+        for &(skill_id, level) in &template.item_skills {
+            if world
+                .data
+                .skill_data
+                .get(skill_id, level)
+                .is_some_and(is_passive)
+            {
+                let at = out.entry(skill_id).or_insert(level);
+                *at = (*at).max(level);
+            }
+        }
+    }
+    out
+}
+
+/// Bring the rune passives in line with the bag: the ones no rune grants any
+/// more are taken (and the worn items' passives given back, as
+/// `applyItemSkills` does), the new or higher ones go on. No skill list is
+/// sent: Java's `addSkill(skill, false)` sends none either.
+pub(crate) fn sync_rune_skills(world: &mut World, player_oid: i32) {
+    use crate::model::components::skills::RuneSkills;
+    let Some(want) = world
+        .objects
+        .get_component::<Inventory>(&player_oid)
+        .map(|inv| rune_grants(world, inv))
+    else {
+        return;
+    };
+    let had = world
+        .objects
+        .get_component::<RuneSkills>(&player_oid)
+        .map(|r| r.0.clone())
+        .unwrap_or_default();
+    if want == had {
+        return;
+    }
+    let gone: Vec<i32> = had
+        .iter()
+        .filter(|(id, lvl)| want.get(id) != Some(lvl))
+        .map(|(&id, _)| id)
+        .collect();
+    remove_skills(world, player_oid, &gone);
+    // `applyItemSkills`: the worn items' passives come back.
+    if !gone.is_empty() {
+        let worn_items: Vec<ItemInstance> = world
+            .objects
+            .get_component::<Inventory>(&player_oid)
+            .map(|inv| worn(&doll_of(inv)))
+            .unwrap_or_default();
+        let mut back = Vec::new();
+        for item in &worn_items {
+            back.extend(give_skills_to_owner(world, player_oid, item));
+        }
+        if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
+            o.0.extend(back);
+        }
+    }
+    let grants: Vec<(i32, i32)> = want
+        .iter()
+        .filter(|&(&id, &lvl)| {
+            known_level(world, player_oid, id) < lvl || had.get(&id) != Some(&lvl)
+        })
+        .map(|(&id, &lvl)| (id, lvl))
+        .collect();
+    if !world.objects.has_component::<OptionSkills>(&player_oid) {
+        world
+            .objects
+            .add_components(&player_oid, OptionSkills::default());
+    }
+    if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
+        for (id, lvl) in grants {
+            let at = o.0.entry(id).or_insert(lvl);
+            *at = (*at).max(lvl);
+        }
+    }
+    world.objects.add_components(&player_oid, RuneSkills(want));
+    crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, player_oid);
+}
+
+/// The per-tick sweep: every in-game player whose bag changed.
+pub(crate) fn sync_rune_skills_sweep(world: &mut World) {
+    let changed: Vec<i32> = world
+        .clients
+        .values()
+        .filter_map(|cs| match cs {
+            crate::session::ClientSession::InGame(s) => Some(s.player_object_id()),
+            _ => None,
+        })
+        .filter(|oid| {
+            world
+                .objects
+                .get_component::<Inventory>(oid)
+                .is_some_and(Inventory::bag_changed)
+        })
+        .collect();
+    for oid in changed {
+        if let Some(inv) = world.objects.get_component_mut::<Inventory>(&oid) {
+            inv.take_bag_changed();
+        }
+        sync_rune_skills(world, oid);
+    }
+}
+
+/// `Item.giveSkillsToOwner` for a worn item: its passive `NORMAL` skills the
+/// player does not know at that level, and its passive `ON_ENCHANT` skills at
+/// the item's enchant, whatever the grade. The grants, for `OptionSkills`.
+fn give_skills_to_owner(world: &World, player_oid: i32, item: &ItemInstance) -> Vec<(i32, i32)> {
+    let mut granted = Vec::new();
+    let Some(template) = world.data.item_data.get(item.item_id) else {
+        return granted;
+    };
+    for &(skill_id, level) in &template.item_skills {
+        let Some(skill) = world.data.skill_data.get(skill_id, level) else {
+            continue;
+        };
+        if is_passive(skill) && known_level(world, player_oid, skill_id) < level {
+            granted.push((skill_id, level));
+        }
+    }
+    for holder in typed(template, ItemSkillType::OnEnchant) {
+        let Some(skill) = world.data.skill_data.get(holder.skill_id, holder.level) else {
+            continue;
+        };
+        if is_passive(skill) && item.enchant_level >= holder.value {
+            granted.push((holder.skill_id, holder.level));
+        }
+    }
+    granted
 }
 
 /// `RequestEnchantItem`'s success branch for a worn armor piece: each

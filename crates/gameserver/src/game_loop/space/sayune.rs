@@ -94,13 +94,15 @@ pub(crate) fn in_sayune_zone(world: &World, object_id: i32) -> bool {
 }
 
 /// Java `Player.hasRequests()` — any `AbstractRequest` open. Of Java's request
-/// classes this port has the enchant window, a party invitation and Sayune
-/// itself; the rest belong to systems not ported.
+/// classes this port has the item windows (enchant, attribute, appearance), a
+/// party invitation, the ability learn and Sayune itself; the rest belong to
+/// systems not ported.
 fn has_requests(world: &World, object_id: i32) -> bool {
-    world
-        .objects
-        .has_component::<crate::model::components::commerce::EnchantRequest>(&object_id)
+    crate::game_loop::helpers::has_item_request(world, object_id)
         || world.objects.has_component::<SayuneRequest>(&object_id)
+        || world
+            .objects
+            .has_component::<crate::model::components::skills::AbilityLearnRequest>(&object_id)
         || world
             .objects
             .get_component::<crate::model::components::social::PendingRequest>(&object_id)

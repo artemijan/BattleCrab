@@ -81,6 +81,76 @@ fn character_delete_marks_slot() {
     }
 }
 
+/// `markToDeleteChar`'s refusals: a mentor (6), a mentee (7), mail with
+/// attachments in flight (8), a clan leader (3) and member (2). Each still
+/// gets the selection list back.
+#[test]
+fn character_delete_refuses_bonds_mail_and_clans() {
+    let cases: [(i32, &dyn Fn(&mut World)); 6] = [
+        (6, &|w: &mut World| w.mentoring.add(555, 777)),
+        (7, &|w: &mut World| w.mentoring.add(777, 555)),
+        // F115: a character with a listing up.
+        (5, &|w: &mut World| {
+            w.commission
+                .insert(crate::model::commission::CommissionItem {
+                    commission_id: 1,
+                    owner_id: 555,
+                    item: crate::model::inventory::ItemInstance::new(9000, 1876, 1),
+                    price_per_unit: 5000,
+                    start_millis: 0,
+                    duration_days: 1,
+                    discount_percent: 0,
+                });
+        }),
+        (8, &|w: &mut World| {
+            let mut m = crate::model::mail::Message::new_system_mail(
+                1,
+                555,
+                "s".into(),
+                "t".into(),
+                crate::model::mail::MailType::Regular,
+                0,
+            );
+            m.has_attachments = true;
+            w.mail.messages.insert(1, m);
+        }),
+        (3, &|w: &mut World| {
+            w.clans.insert(42, test_clan(42, 555));
+        }),
+        (2, &|w: &mut World| {
+            w.clans.insert(42, test_clan(42, 9));
+        }),
+    ];
+    for (reason, setup) in cases {
+        let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
+        let mut out_rx = connect(&mut world, 1);
+        let ClientSession::Connecting(s) = world.clients.remove(&1).unwrap() else {
+            unreachable!()
+        };
+        let mut chr = dummy_char(555, "Hero");
+        if reason <= 3 {
+            chr.clan_id = 42;
+        }
+        let s = s
+            .into_authenticated("bob".into(), SessionKey::new(1, 2, 3, 4))
+            .into_lobby(vec![chr]);
+        world.clients.insert(1, ClientSession::InLobby(s));
+        setup(&mut world);
+
+        let mut body = PacketWriter::new();
+        body.write_i32(0);
+        handle_character_delete(&mut world, 1, &body.into_bytes());
+        assert_eq!(
+            out_rx.try_recv().unwrap(),
+            server_packets::char_delete_fail(reason)
+        );
+        assert!(matches!(
+            db_rx.try_recv().unwrap(),
+            db::DbCommand::LoadCharacters { .. }
+        ));
+    }
+}
+
 #[test]
 fn wrong_session_key_closes_connection() {
     let (mut world, _db_tx, _db_rx, mut link_rx) = test_world();

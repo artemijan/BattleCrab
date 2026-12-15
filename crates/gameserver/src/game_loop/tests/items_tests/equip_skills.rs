@@ -79,9 +79,11 @@ fn a_worn_item_grants_its_skill_until_the_last_copy_comes_off() {
     assert_eq!(granted(&world, 3406), None);
 }
 
-/// Over-grade gear grants nothing: `notifyEquiped` returns first.
+/// Over-grade gear's listener grants nothing (`notifyEquiped` returns
+/// first), but the equip's `setItemLocation(PAPERDOLL)` has already run
+/// `giveSkillsToOwner`, which puts the passives on with no grade check.
 #[test]
-fn over_grade_gear_grants_no_skills() {
+fn over_grade_gear_still_gets_its_passives() {
     let (mut world, _rx) = world_with_dist();
     let weapon = give(&mut world, BEC_DE_CORBIN);
     items::use_equipable_item(&mut world, 1, PLAYER, weapon);
@@ -93,7 +95,7 @@ fn over_grade_gear_grants_no_skills() {
             .paperdoll_slot_of(weapon)
             .is_some()
     );
-    assert_eq!(granted(&world, 3599), None);
+    assert_eq!(granted(&world, 3599), Some(1));
 }
 
 /// An active item skill starts locked for the item's `equip_reuse_delay`,

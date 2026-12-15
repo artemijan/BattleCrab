@@ -41,6 +41,18 @@ pub enum DbEvent {
     },
     /// `ExIsCharNameCreatable` result: -1 = creatable, else a failure code.
     NameCreatable { client_id: u32, result: i32 },
+    /// `DbCommand::CheckPetName`'s answer.
+    PetNameChecked {
+        client_id: u32,
+        name: String,
+        exists: bool,
+    },
+    /// `DbCommand::LoadCharDetail`'s answer; `None` when the row is gone.
+    CharDetailLoaded {
+        client_id: u32,
+        name: String,
+        detail: Option<crate::db::CharDetailRow>,
+    },
     /// A reserved object-id block `[start, end)` for the game thread's
     /// runtime allocations (loot items). One is pushed unprompted at boot.
     IdBlock { start: i64, end: i64 },
@@ -96,7 +108,8 @@ pub enum DbEvent {
     MailLoaded {
         messages: Vec<crate::model::mail::Message>,
         attachments: Vec<(i32, Vec<ItemRow>)>,
-        char_ids_by_name: Vec<(String, i32)>,
+        /// `(lowercased name, char id, stored access level)`.
+        char_ids_by_name: Vec<(String, i32, i32)>,
         /// Every character's ignore list (Java `BlockList`). Rides this event
         /// because it is wanted at the same moment and for the same reason as
         /// the name table: mail must be filtered against an addressee who need
@@ -114,6 +127,18 @@ pub enum DbEvent {
     /// `BotReportTable.loadReportedCharData`), pushed unprompted at boot as
     /// `(bot_id, reporter_id, report_date)`.
     BotReportsLoaded { rows: Vec<(i32, i32, i64)> },
+    /// `PartyMatchingHistoryTable`'s boot load, oldest first.
+    PartyMatchingHistoryLoaded { rows: Vec<(String, String)> },
+    /// `ItemCommissionManager`'s constructor load, pushed unprompted at boot.
+    CommissionItemsLoaded {
+        rows: Vec<crate::db::CommissionItemRow>,
+    },
+    /// `MentorManager.load`, pushed unprompted at boot: `(mentor, mentee)`
+    /// pairs and `(charId, name, base_class, level)` for both sides.
+    MenteesLoaded {
+        pairs: Vec<(i32, i32)>,
+        infos: Vec<(i32, String, i32, i32)>,
+    },
     /// The whole `buffer_schemes` table (Java `SchemeBufferTable.load`), pushed
     /// unprompted at boot. `(object_id, scheme_name, skill_ids)`; skills not in
     /// the available-buff table are filtered on the game thread.

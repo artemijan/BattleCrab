@@ -40,8 +40,7 @@ use crate::game_loop::helpers::{
     send_to_client,
 };
 use crate::game_loop::items;
-use crate::model::components::commerce::{EnchantRequest, ShapeShiftRequest};
-use crate::model::components::social::PendingRequest;
+use crate::model::components::commerce::ShapeShiftRequest;
 use crate::model::inventory::{Inventory, ItemAppearance, ItemChange, ItemInstance};
 use crate::network::server_packets::{self as sp, SmParam, sm_ids};
 use crate::world::World;
@@ -77,7 +76,8 @@ pub(crate) fn open(world: &mut World, client_id: u32, player: i32, stone_oid: i3
         stone.first_target().unwrap_or_default()
     };
     let packet = sp::ex_choose_shape_shifting_item(target as i32, stone.kind as i32, stone.id);
-    if !world.objects.has_component::<EnchantRequest>(&player) {
+    // Java's `addRequest` refuses the request beside another item request.
+    if !crate::game_loop::helpers::has_item_request(world, player) {
         world.objects.add_components(
             &player,
             ShapeShiftRequest {
@@ -91,14 +91,14 @@ pub(crate) fn open(world: &mut World, client_id: u32, player: i32, stone_oid: i3
 
 /// Java's opening gate of the three window packets: no request, or the
 /// player is in a store, crafting, answering a request or trading.
-fn busy(world: &World, player: i32) -> bool {
+fn busy(world: &mut World, player: i32) -> bool {
     !world.objects.has_component::<ShapeShiftRequest>(&player)
         || world
             .objects
             .get_component::<crate::model::Player>(&player)
             .is_some_and(|p| p.store_type != 0)
-        || world.objects.has_component::<PendingRequest>(&player)
-        || crate::game_loop::commerce::crafting::is_processing_transaction(world, player)
+        || crate::game_loop::character::requests::is_processing_request(world, player)
+        || crate::game_loop::character::requests::is_processing_transaction(world, player)
 }
 
 fn request(world: &World, player: i32) -> ShapeShiftRequest {

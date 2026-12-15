@@ -571,7 +571,7 @@ fn a_qualifying_pet_evolves_and_keeps_its_experience() {
             collar,
             db::PetRow {
                 collar_object_id: collar,
-                name: "Rex".into(),
+                name: Some("Rex".into()),
                 level: EVOLVE_MIN_LEVEL,
                 cur_hp: 1.0,
                 cur_mp: 1.0,
@@ -624,7 +624,7 @@ fn a_qualifying_pet_evolves_and_keeps_its_experience() {
             .unwrap()
             .0
             .get(&new_collar.object_id)
-            .map(|r| r.name.as_str()),
+            .and_then(|r| r.name.as_deref()),
         Some("Rex"),
         "the pet keeps its name (the html promises it)"
     );

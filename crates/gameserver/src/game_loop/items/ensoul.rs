@@ -21,13 +21,13 @@ use crate::data::item_data::kinds::ItemKind;
 use crate::db::ItemRow;
 use crate::game_loop::abnormal::has_abnormal_type;
 use crate::game_loop::admin::refresh_skill_list;
-use crate::game_loop::character::inventory::{self, item_id_of, send_disappeared};
+use crate::game_loop::character::inventory::{self, send_disappeared};
 use crate::game_loop::character::sit_stand::is_sitting;
 use crate::game_loop::combat::has_attack_stance;
 use crate::game_loop::helpers::{is_dead, player_of, send_sm_bare_to_client, send_to_client};
 use crate::game_loop::items::{self, item_mana};
 use crate::game_loop::stats::passive_skills::refresh_conditioned_passives;
-use crate::model::components::commerce::{EnchantRequest, Trade};
+use crate::model::components::commerce::Trade;
 use crate::model::components::player::FishingSession;
 use crate::model::components::skills::{OptionSkills, SkillBook};
 use crate::model::inventory::{Inventory, ItemChange, ItemInstance};
@@ -372,26 +372,6 @@ fn read_item_ensoul(body: &[u8]) -> Option<(i32, i32, Option<Vec<Option<EnsoulEn
     Some((item_oid, last_type, Some(entries)))
 }
 
-/// Java `Player.destroyItem(…, item, count, …, sendMessage = true)`: its own
-/// `InventoryUpdate`, then the disappear message. Returns the change, or
-/// `None` when nothing was taken (Java's `INCORRECT_ITEM_COUNT_2` branch).
-fn destroy_with_message(
-    world: &mut World,
-    client_id: u32,
-    player_oid: i32,
-    item_oid: i32,
-    count: i64,
-) -> Option<crate::model::inventory::ItemChange> {
-    let item_id = item_id_of(world, player_oid, item_oid)?;
-    let Some(change) = items::destroy_item_by_object_id(world, player_oid, item_oid, count) else {
-        send_sm_bare_to_client(world, client_id, sm_ids::INCORRECT_ITEM_COUNT_2);
-        return None;
-    };
-    inventory::send_inventory_update(world, player_oid, vec![change]);
-    send_disappeared(world, client_id, item_id, count);
-    Some(change)
-}
-
 /// `RequestItemEnsoul` (0xD0 0x108) — put soul crystals into a weapon.
 ///
 /// Java's own quirks, kept:
@@ -438,7 +418,7 @@ pub(crate) fn handle_request_item_ensoul(world: &mut World, client_id: u32, body
         return refuse(world, sm_ids::CANNOT_USE_THE_SOUL_CRYSTAL_SYSTEM_WHILE_DEAD);
     }
     if world.objects.has_component::<Trade>(&player_oid)
-        || world.objects.has_component::<EnchantRequest>(&player_oid)
+        || crate::game_loop::helpers::has_item_request(world, player_oid)
     {
         return refuse(
             world,
@@ -592,9 +572,15 @@ pub(crate) fn handle_request_item_ensoul(world: &mut World, client_id: u32, body
         }
 
         let crystal_change =
-            destroy_with_message(world, client_id, player_oid, crystal.object_id, 1);
+            items::destroy_with_message(world, client_id, player_oid, crystal.object_id, 1);
         let gemstone_change = crystal_change.and_then(|_| {
-            destroy_with_message(world, client_id, player_oid, gemstones.object_id, fee_count)
+            items::destroy_with_message(
+                world,
+                client_id,
+                player_oid,
+                gemstones.object_id,
+                fee_count,
+            )
         });
         if gemstone_change.is_some() {
             add_special_ability(

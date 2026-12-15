@@ -103,7 +103,7 @@ fn flooding_one_slot_does_not_gate_another() {
     // and that window is live — the *second* one is refused, which is what
     // separates "independent slot" from "gate not running at all".
     assert_eq!(
-        flood::action_for_opcode(cop::TRADE_DONE),
+        flood::action_for_opcode(cop::REQUEST_DESTROY_ITEM),
         Some(FloodAction::Transaction)
     );
     assert!(
@@ -189,8 +189,8 @@ fn the_ban_punishment_records_an_account_ban() {
 #[test]
 fn the_ex_packet_path_is_gated_by_sub_opcode() {
     assert_eq!(
-        flood::action_for_ex_opcode(exop::REQUEST_SEND_POST),
-        Some(FloodAction::SendMail)
+        flood::action_for_ex_opcode(exop::REQUEST_POST_ATTACHMENT),
+        Some(FloodAction::Transaction)
     );
     assert_eq!(
         flood::action_for_opcode(cop::EX_PACKET),
@@ -199,16 +199,16 @@ fn the_ex_packet_path_is_gated_by_sub_opcode() {
     );
 
     let (mut world, ..) = test_world();
-    set_flood_config(&mut world, "FloodProtectorSendMailInterval = 6000\n");
+    set_flood_config(&mut world, "FloodProtectorTransactionInterval = 6000\n");
     let _rx = ingame_player(&mut world, 1, 5006, 0, 0, 0);
 
     assert!(
-        flood::gate(&mut world, 1, FloodAction::SendMail),
-        "first mail allowed"
+        flood::gate(&mut world, 1, FloodAction::Transaction),
+        "first transaction allowed"
     );
     assert!(
-        !flood::gate(&mut world, 1, FloodAction::SendMail),
-        "second mail inside the window refused"
+        !flood::gate(&mut world, 1, FloodAction::Transaction),
+        "second transaction inside the window refused"
     );
 }
 

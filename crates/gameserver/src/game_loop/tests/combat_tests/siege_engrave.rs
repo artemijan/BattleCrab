@@ -304,11 +304,7 @@ fn the_remaining_narrow_target_types() {
         "a destroyed outpost"
     );
 
-    for t in [
-        TargetType::Item,
-        TargetType::MyMentor,
-        TargetType::WyvernTarget,
-    ] {
+    for t in [TargetType::Item, TargetType::WyvernTarget] {
         assert!(t.resolves_to_nothing());
     }
     assert!(!TargetType::HolyThing.resolves_to_nothing());

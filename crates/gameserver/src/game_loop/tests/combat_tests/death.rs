@@ -478,9 +478,12 @@ fn charcoal_spoil_mob(world: &mut World) -> i32 {
             is_oly_restricted: false,
             is_event_restricted: false,
             for_npc: false,
+            commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
             change_weapon_id: 0,
             ensoul_normal_slots: 0,
             ensoul_special_slots: 0,
+            elementable: false,
+            attributes: Default::default(),
             time: -1,
             duration: -1,
             immediate_effect: false,
@@ -533,6 +536,7 @@ fn charcoal_spoil_mob(world: &mut World) -> i32 {
         min: 3,
         max: 3,
         chance: 100.0,
+        lucky: false,
     });
     world.data.npc_data.insert_for_test(t);
     let npc_oid = NPC_OID + 77;
@@ -723,6 +727,36 @@ fn a_lucky_plunder_doubles_the_loot() {
         p.first() == Some(&server_packets::opcodes::SYSTEM_MESSAGE)
             && sm_id(p) == server_packets::sm_ids::LADY_LUCK_SMILES_UPON_YOU
     }));
+}
+
+/// `DropType.LUCKY`: a `<lucky>` line rides the death list, but drops only
+/// when its chance hits **and** Lady Luck smiles on the killer.
+#[test]
+fn a_lucky_line_drops_only_when_lady_luck_smiles() {
+    use crate::data::npc_data::DropHolder;
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    world
+        .data
+        .skill_data
+        .insert_for_test(dist::skills().get(18103, 1).unwrap().clone());
+    let mut t = crate::data::npc_data::default_template(40778);
+    t.type_name = "Monster".into();
+    t.level = 1;
+    t.drop_list_death = vec![DropHolder {
+        item_id: 39629,
+        min: 1,
+        max: 1,
+        chance: 100.0,
+        lucky: true,
+    }];
+    let rolled = |world: &mut World| crate::game_loop::death::roll_drops_for_test(world, &t, 3001);
+
+    world.cfg.rates.lucky_chance_multiplier = 0.0;
+    assert!(rolled(&mut world).is_empty(), "no luck, no pocket");
+
+    world.cfg.rates.lucky_chance_multiplier = 1.0e9;
+    assert_eq!(rolled(&mut world), vec![(39629, 1)]);
 }
 
 // --- G24 sweep: siege sides ------------------------------------------------

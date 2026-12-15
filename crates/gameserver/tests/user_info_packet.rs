@@ -35,6 +35,8 @@ async fn user_info_test() {
         team: 0,
         on_event: false,
         registered_on_event: false,
+        active_requester: None,
+        request_expire_tick: 0,
         hennas_by_index: Default::default(),
         shortcuts_by_index: Default::default(),
 
@@ -43,6 +45,8 @@ async fn user_info_test() {
         base_exp: 0,
 
         base_sp: 0,
+        base_vitality_points: 0,
+        original_class_id: None,
         is_hero: false,
         true_hero: false,
         tele_mode: Default::default(),
@@ -129,6 +133,7 @@ async fn user_info_test() {
         agathion_id: 0,
         store_type: 0,
         spawn_protect_end_tick: 0,
+        teleport_protect_end_tick: 0,
         lost_exp_on_death: 0,
         revive_request: None,
         summon_request: None,

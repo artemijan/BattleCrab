@@ -108,6 +108,8 @@ pub enum SkillCondition {
     OpSweeper,
     /// `OpNeedAgathion`: the caster is a player with an agathion out.
     OpNeedAgathion,
+    /// `TargetMyMentee`: the target is a player the caster mentors.
+    TargetMyMentee,
     /// `CanSummonSiegeGolem`.
     CanSummonSiegeGolem,
     /// `CanUseInBattlefield`, `OpSiegeHammer` **and** `CanUseSwoopCannon` —

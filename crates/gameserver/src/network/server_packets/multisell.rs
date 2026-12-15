@@ -76,7 +76,7 @@ pub fn multi_sell_list(
         w.write_u8(entry.stackable as u8);
         // Echoed back by `MultiSellChoose`.
         w.write_i16(info.map_or(0, |i| i.enchant_level) as i16);
-        write_item_info(&mut w, info.as_ref());
+        write_item_info(&mut w, info.as_ref(), items);
         w.write_i16(entry.products.len() as i16);
         w.write_i16(entry.ingredients.len() as i16);
 
@@ -98,7 +98,7 @@ pub fn multi_sell_list(
             w.write_i16(display_enchant(product.enchant_level, display.as_ref()));
             // `(int) Math.ceil(chance)`; NaN/None → 0 (display-only product).
             w.write_i32(product.chance.map(|c| c.ceil() as i32).unwrap_or(0));
-            write_item_info(&mut w, display.as_ref());
+            write_item_info(&mut w, display.as_ref(), items);
         }
 
         for ingredient in &entry.ingredients {
@@ -115,7 +115,7 @@ pub fn multi_sell_list(
             let display = info.filter(|_| same_kind(ingredient.id));
             w.write_i64(list.ingredient_count_taxed(ingredient, tax_rate));
             w.write_i16(display_enchant(ingredient.enchant_level, display.as_ref()));
-            write_item_info(&mut w, display.as_ref());
+            write_item_info(&mut w, display.as_ref(), items);
         }
     }
     w.into_bytes()
@@ -132,7 +132,7 @@ fn display_enchant(own: i16, display: Option<&ItemInstance>) -> i16 {
 
 /// `writeItemAugment`, `writeItemElemental` and `writeItemEnsoulOptions` for
 /// one `ItemInfo`, or their null forms.
-fn write_item_info(w: &mut PacketWriter, info: Option<&ItemInstance>) {
+fn write_item_info(w: &mut PacketWriter, info: Option<&ItemInstance>, items: &ItemData) {
     let Some(item) = info else {
         w.write_i32(0);
         w.write_i32(0);
@@ -145,7 +145,10 @@ fn write_item_info(w: &mut PacketWriter, info: Option<&ItemInstance>) {
     };
     w.write_i32(item.augment_option1);
     w.write_i32(item.augment_option2);
-    for value in NO_ATTRIBUTES {
+    let attributes = items.get(item.item_id).map_or(NO_ATTRIBUTES, |t| {
+        crate::network::enter_world::item_elementals(item, t)
+    });
+    for value in attributes {
         w.write_i16(value);
     }
     let regular: Vec<i32> = item

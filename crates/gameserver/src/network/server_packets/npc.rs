@@ -496,6 +496,9 @@ pub fn summon_info(
     speeds: &crate::model::components::stats::Speeds,
     combat: &crate::model::components::stats::CombatStats,
     owner_name: &str,
+    // `Summon.getName()` for the `NAME` block: a pet's own name; a servitor
+    // (never named) the template's.
+    name: &str,
     relation: i32,
     summoned: bool,
     // `Summon.isBetrayed()` — Betray (1380) sets status bit `0x01`, which is
@@ -504,7 +507,7 @@ pub fn summon_info(
 ) -> Vec<u8> {
     use NpcInfoType as T;
 
-    let mut b = Blocks::new(owner_name, &t.name);
+    let mut b = Blocks::new(owner_name, name);
 
     // Java's unconditional set for a summon.
     b.add(T::Attackable);
@@ -746,6 +749,61 @@ pub fn shop_preview_info(slots: &std::collections::HashMap<PaperdollSlot, i32>) 
         P::LBracelet,
     ] {
         w.write_i32(at(slot));
+    }
+    w.into_bytes()
+}
+
+/// `ExRequestChangeNicknameColor`: open the title-color dialog for an item.
+pub fn ex_change_nickname_ncolor(item_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_CHANGE_NICKNAME_NCOLOR);
+    w.write_i32(item_id);
+    w.into_bytes()
+}
+
+/// `ExRaidBossSpawnInfo`: the ids of the asked bosses that are alive.
+pub fn ex_raid_boss_spawn_info(ids: &[i32]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_RAID_BOSS_SPAWN_INFO);
+    w.write_i32(ids.len() as i32);
+    for id in ids {
+        w.write_i32(*id);
+    }
+    w.into_bytes()
+}
+
+/// `ExGetCrystalizingEstimation`: what crystallizing an item may yield.
+pub fn ex_get_crystalizing_estimation(
+    items: &[crate::data::item_crystallization::ChanceItem],
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_GET_CRYSTALIZING_ESTIMATION);
+    w.write_i32(items.len() as i32);
+    for i in items {
+        w.write_i32(i.id);
+        w.write_i64(i.count);
+        w.write_f64(i.chance);
+    }
+    w.into_bytes()
+}
+
+/// `ExGetPremiumItemList`: the Dimensional Merchant's waiting items.
+pub fn ex_get_premium_item_list(
+    items: &std::collections::BTreeMap<i32, crate::model::components::social::PremiumItem>,
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_GET_PREMIUM_ITEM_LIST);
+    w.write_i32(items.len() as i32);
+    for (num, item) in items {
+        w.write_i64(i64::from(*num));
+        w.write_i32(item.item_id);
+        w.write_i64(item.count);
+        w.write_i32(0);
+        w.write_string(&item.sender);
     }
     w.into_bytes()
 }

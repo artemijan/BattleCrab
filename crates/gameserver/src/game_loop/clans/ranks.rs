@@ -148,9 +148,17 @@ pub(crate) fn show_pledge_skill_list(world: &World, client_id: u32, player_oid: 
         }
         return;
     }
-    let rows: Vec<(i32, i32, i32, i64)> = available
+    let rows: Vec<(i32, i32, i32, i64, u8)> = available
         .iter()
-        .map(|l| (l.skill_id, l.skill_level, l.get_level, l.level_up_sp))
+        .map(|l| {
+            (
+                l.skill_id,
+                l.skill_level,
+                l.get_level,
+                l.level_up_sp,
+                0, // no pledge entry on this dist carries items
+            )
+        })
         .collect();
     send_to_client(
         world,
@@ -200,6 +208,7 @@ pub(crate) fn handle_request_pledge_skill_info(
             learn.skill_level,
             learn.level_up_sp,
             ACQUIRE_TYPE_PLEDGE as i32,
+            &[],
         ),
     );
 }

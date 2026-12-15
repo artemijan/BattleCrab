@@ -6,6 +6,7 @@ use super::client::lobby::*;
 use super::combat::handle_attack_request;
 use super::combat::target::*;
 use super::net::*;
+use super::skills::acquire::handle_request_acquire_skill;
 use super::skills::cast::*;
 use super::skills::*;
 use super::space::position::*;
@@ -52,6 +53,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
+mod ability_tests;
 mod abnormal_tests;
 mod abnormal_time_change_tests;
 mod absorb_damage_tests;
@@ -78,6 +80,7 @@ mod bookmark_tests;
 mod boss_respawn_tests;
 mod boss_zone_tests;
 mod bot_report_tests;
+mod breath_and_guide_tests;
 mod bypass_verb_case_tests;
 mod castle_treasury_tests;
 mod champion_tests;
@@ -88,13 +91,17 @@ mod chat_guard_tests;
 mod clan_airship_tests;
 mod clan_hall_tests;
 mod clans_tests;
+mod client_requests_tests;
 mod combat_tests;
 mod command_channel_tests;
+mod commission_tests;
 mod community_board_tests;
+mod compound_tests;
 mod confuse_tests;
 mod core_boss_tests;
 mod crafting_tests;
 mod crit_damage_tests;
+mod crystallize_tests;
 mod cubic_tests;
 mod cursed_weapon_tests;
 mod custom_loader_tests;
@@ -107,6 +114,7 @@ mod death_buff_tests;
 mod death_drop_tests;
 mod defence_crit_tests;
 mod dev_grid_config_tests;
+mod dimensional_merchant_tests;
 mod disarm_tests;
 mod distrust_tests;
 mod doppelganger_tests;
@@ -128,6 +136,7 @@ mod feature_gate_tests;
 mod first_class_transfer_tests;
 mod flood_tests;
 mod friendly_npc_tests;
+mod friends_and_titles_tests;
 mod frintezza_tests;
 mod geo_editor_tests;
 mod geo_vertical_tests;
@@ -138,6 +147,7 @@ mod grand_boss_tests;
 mod ground_channeling_tests;
 mod ground_persistence_tests;
 mod guard_aggro_tests;
+mod hardin_tests;
 mod henna_tests;
 mod hero_voice_tests;
 mod hide_tests;
@@ -145,9 +155,12 @@ mod hwid_tests;
 mod instance_script_tests;
 mod instance_tests;
 mod instance_zone_config_tests;
+mod item_attribute_tests;
 mod item_auction_tests;
 mod item_condition_tests;
 mod item_link_tests;
+mod item_lock_tests;
+mod item_moving_tests;
 mod items_tests;
 mod limit_mp_tests;
 mod limit_skill_tests;
@@ -160,6 +173,7 @@ mod mana_drain_tests;
 mod mana_restore_tests;
 mod manor_tests;
 mod melee_variants_tests;
+mod mentoring_tests;
 mod mercenary_tests;
 mod minion_tests;
 mod misc_effect_tests;
@@ -194,12 +208,14 @@ mod pk_karma_xp_reuse_tests;
 mod player_actions_tests;
 mod potion_bonus_tests;
 mod premium_rates_tests;
+mod private_store_setup_tests;
 mod punishment_tests;
 mod pvp_kill_tests;
 mod queen_ant_tests;
 mod quest_config_tests;
 mod quests_tests;
 mod raid_curse_tests;
+mod raina_tests;
 mod ranged_tests;
 mod real_damage_tests;
 mod reduce_current_hp_tests;
@@ -228,10 +244,12 @@ mod skill_condition_narrow_tests;
 mod skill_condition_tests;
 mod skill_control_tests;
 mod skill_enchant_tests;
+mod skill_learn_npc_tests;
 mod skill_rate_tests;
 mod skill_shield_tests;
 mod skills_tests;
 mod snoop_tests;
+mod social_requests_tests;
 mod social_tests;
 mod special_camera_tests;
 mod spheric_barrier_tests;
@@ -247,6 +265,8 @@ mod target_reconsider_tests;
 mod teleport_cmds_tests;
 mod teleport_to_summon_tests;
 mod third_class_transfer_tests;
+mod trade_request_tests;
+mod training_camp_tests;
 mod trait_damage_tests;
 mod trap_tests;
 mod trigger_damage_tests;
@@ -259,6 +279,7 @@ mod visibility_tests;
 mod vitality_tests;
 mod walker_tests;
 mod water_tests;
+mod weapon_proc_tests;
 mod weight_tests;
 mod world_chat_tests;
 mod wyvern_tests;
@@ -557,6 +578,16 @@ fn find_npc_object_id(world: &mut World, npc_id: i32) -> Option<i32> {
 /// A `SkillLearn` row: `skill_id` at `skill_level`, learnable from character
 /// level `get_level` for `level_up_sp` SP. Not auto-granted and with no item
 /// requirement — the two fields a test overrides when it is testing them.
+/// A bare skill-data entry, so a made-up tree entry names a skill that
+/// exists (`RequestAcquireSkill` drops a learn of an unknown skill).
+fn stub_skill(world: &mut World, id: i32, level: i32) {
+    world.data.skill_data.insert_for_test(Skill {
+        id,
+        level,
+        ..Default::default()
+    });
+}
+
 fn skill_learn(
     skill_id: i32,
     skill_level: i32,
@@ -604,6 +635,7 @@ fn item_row_at(
         ensoul_options: [0; 2],
         ensoul_special_option: 0,
         appearance: Default::default(),
+        attributes: Default::default(),
     }
 }
 
@@ -861,6 +893,12 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         bookmark_slot: 0,
         bookmarks: Vec::new(),
         prime_points: 0,
+        account_vars: Vec::new(),
+        title: String::new(),
+        title_color: crate::model::APPEARANCE_DEFAULT_TITLE_COLOR,
+        friend_memos: Vec::new(),
+        premium_items: Vec::new(),
+        contacts: Vec::new(),
         access_level: 0,
         noble: false,
         subclasses: Vec::new(),
@@ -980,7 +1018,11 @@ async fn character_create_inserts_into_real_schema() {
         karma: crate::data::KarmaLossData::empty(),
         enchant_hp_bonus: crate::data::EnchantHpBonusData::empty(),
         ensoul: crate::data::EnsoulData::empty(),
+        elemental_items: Default::default(),
+        mentor_coins: Default::default(),
+        combination_items: Default::default(),
         appearance: Default::default(),
+        item_crystallization: Default::default(),
         clan_levels: crate::data::clan_level_data::ClanLevelData::load_from(crate::data::DIST_GAME),
         clan_masteries: Default::default(),
         clan_shop: Default::default(),
@@ -1002,6 +1044,7 @@ async fn character_create_inserts_into_real_schema() {
         routes: Default::default(),
         sayune: Default::default(),
         categories: crate::data::CategoryData::empty(),
+        class_list: crate::data::class_list_data::ClassListData::load_from(crate::data::DIST_GAME),
         cursed_weapons: crate::data::CursedWeaponData::empty(),
         four_sepulchers: crate::data::FourSepulchersData::empty(),
         siege_towers: std::collections::HashMap::new(),
@@ -1161,6 +1204,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         passive_conditions: Vec::new(),
         without_action: false,
         is_suicide_attack: false,
+        is_mentoring: false,
         icon: String::from("icon.skill0000"),
         trait_type: model::skill::traits::TraitType::None,
         static_reuse: false,
@@ -1771,6 +1815,20 @@ fn kill_mob(world: &mut World, mob_oid: i32, npc_id: i32, level: i32, roll: i32)
     kill_mob_at(world, mob_oid, npc_id, level, 30, 0, roll);
 }
 
+/// Stand `player` beside a warehouse keeper (object `oid`, a made-up npc id
+/// of type `Warehouse`) and make it their last folk NPC, as talking to one
+/// does: Java's warehouse packets refuse anyone not at a keeper.
+fn stand_at_warehouse_keeper(world: &mut World, player: i32, oid: i32) {
+    let p = *world
+        .objects
+        .get_component::<model::components::space::Position>(&player)
+        .unwrap();
+    add_test_npc(world, oid, 99_301, "Warehouse", 1, p.x + 30, p.y, p.z);
+    world
+        .objects
+        .add_components(&player, model::components::player::LastFolkNpc(oid));
+}
+
 fn add_test_npc(
     world: &mut World,
     object_id: i32,
@@ -2007,6 +2065,7 @@ fn combat_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>
         min: 5,
         max: 5,
         chance: 70.0,
+        lucky: false,
     });
     world.data.npc_data.insert_for_test(t);
     // Loot needs a runtime id block (normally pushed by the DB thread at boot).
@@ -2448,6 +2507,7 @@ fn passive_clan_test_skill(id: i32) -> Skill {
         passive_conditions: Vec::new(),
         without_action: false,
         is_suicide_attack: false,
+        is_mentoring: false,
         icon: String::from("icon.skill0000"),
         trait_type: model::skill::traits::TraitType::None,
         static_reuse: false,
@@ -2544,6 +2604,7 @@ fn clan_advent_test_skill() -> Skill {
         passive_conditions: Vec::new(),
         without_action: false,
         is_suicide_attack: false,
+        is_mentoring: false,
         icon: String::from("icon.skill0000"),
         trait_type: model::skill::traits::TraitType::None,
         static_reuse: false,

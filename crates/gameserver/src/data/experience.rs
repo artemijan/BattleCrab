@@ -42,6 +42,9 @@ pub const DIST_PLAYER_MAXIMUM_LEVEL: i32 = 111;
 pub struct ExperienceData {
     /// `exp_for_level[level]` = cumulative XP to reach `level` (Java `tolevel`).
     exp_for_level: Vec<i64>,
+    /// `training_rates[level]`: the Training Camp's `trainingRate`.
+    #[serde(default)]
+    training_rates: Vec<f64>,
     /// Java `MAX_LEVEL`: one **above** the highest attainable level. See the
     /// module header — `max_level - 1` is the cap a player can reach.
     pub max_level: u8,
@@ -73,7 +76,7 @@ impl ExperienceData {
         let mut table_max_pet_level = 0i32;
         let mut max_level = 0i32;
         let mut max_pet_level = 0i32;
-        let mut entries: Vec<(u8, i64)> = Vec::new();
+        let mut entries: Vec<(u8, i64, f64)> = Vec::new();
 
         loop {
             match reader.read_event() {
@@ -95,10 +98,12 @@ impl ExperienceData {
                     "experience" => {
                         let mut level = 0i32;
                         let mut tolevel = 0i64;
+                        let mut training_rate = 0f64;
                         for a in e.attributes().flatten() {
                             match a.key.as_ref() {
                                 "level" => level = a.value.parse().unwrap_or(0),
                                 "tolevel" => tolevel = a.value.parse().unwrap_or(0),
+                                "trainingRate" => training_rate = a.value.parse().unwrap_or(0.0),
                                 _ => {}
                             }
                         }
@@ -107,7 +112,7 @@ impl ExperienceData {
                         if level > player_maximum_level || level > max_level {
                             continue;
                         }
-                        entries.push((level as u8, tolevel));
+                        entries.push((level as u8, tolevel, training_rate));
                     }
                     _ => {}
                 },
@@ -119,16 +124,19 @@ impl ExperienceData {
 
         let max_level = max_level.max(0) as u8;
         let max_pet_level = max_pet_level.max(0) as u8;
-        let top = entries.iter().map(|(l, _)| *l).max().unwrap_or(0) as usize;
+        let top = entries.iter().map(|(l, _, _)| *l).max().unwrap_or(0) as usize;
         let mut exp_for_level = vec![0i64; top + 1];
-        for (level, tolevel) in entries {
+        let mut training_rates = vec![0f64; top + 1];
+        for (level, tolevel, training_rate) in entries {
             exp_for_level[level as usize] = tolevel;
+            training_rates[level as usize] = training_rate;
         }
         info!("ExperienceData: Loaded {} levels.", top);
         info!("ExperienceData: Max Player Level is {}.", max_level - 1);
         info!("ExperienceData: Max Pet Level is {}.", max_pet_level - 1);
         Self {
             exp_for_level,
+            training_rates,
             max_level,
             max_pet_level,
         }
@@ -138,6 +146,7 @@ impl ExperienceData {
     pub fn empty() -> Self {
         Self {
             exp_for_level: vec![0, 0],
+            training_rates: Vec::new(),
             max_level: 0,
             max_pet_level: 0,
         }
@@ -149,6 +158,7 @@ impl ExperienceData {
     pub fn from_table(exp_for_level: Vec<i64>, max_level: u8) -> Self {
         Self {
             exp_for_level,
+            training_rates: Vec::new(),
             max_level,
             max_pet_level: max_level.saturating_add(1),
         }
@@ -160,6 +170,16 @@ impl ExperienceData {
     pub fn exp_for_level(&self, level: i32) -> i64 {
         let idx = level.clamp(1, self.exp_for_level.len() as i32 - 1) as usize;
         self.exp_for_level[idx]
+    }
+
+    /// `getTrainingRate(level)`, clamped the same way as
+    /// [`Self::exp_for_level`]; 0 for a table without the column.
+    pub fn training_rate(&self, level: i32) -> f64 {
+        let last = self.training_rates.len() as i32 - 1;
+        if last < 0 {
+            return 0.0;
+        }
+        self.training_rates[level.clamp(0, last) as usize]
     }
 }
 
@@ -212,5 +232,16 @@ mod tests {
         let at_cap = data.exp_for_level(41);
         assert_eq!(data.exp_for_level(42), at_cap, "nothing above 41 loaded");
         assert!(at_cap > data.exp_for_level(40));
+    }
+
+    /// `trainingRate`: 0 up to level 18, 0.4 from 19, and the top row
+    /// answers past the table.
+    #[test]
+    fn training_rates_come_with_the_table() {
+        let d = ExperienceData::load_from(DIST);
+        assert_eq!(d.training_rate(18), 0.0);
+        assert_eq!(d.training_rate(19), 0.4);
+        assert_eq!(d.training_rate(500), d.training_rate(110));
+        assert_eq!(ExperienceData::empty().training_rate(40), 0.0);
     }
 }

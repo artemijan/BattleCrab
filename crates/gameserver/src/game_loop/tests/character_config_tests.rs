@@ -218,6 +218,38 @@ fn a_zero_spawn_protection_never_arms() {
     assert!(!spawn_protection::is_protected(&world, 3001));
 }
 
+/// `PlayerTeleportProtection`: a finished teleport makes the player
+/// invulnerable (`Player.isInvul` → `isHpBlocked`), until the first
+/// deliberate action.
+#[test]
+fn teleport_protection_is_invulnerability_until_the_first_action() {
+    use crate::game_loop::combat::{damage_message, death as restart, spawn_protection};
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    world.cfg.character.player_teleport_protection = 5;
+
+    restart::teleport_player(&mut world, 3001, 100, 100, 0);
+    restart::handle_appearing(&mut world, 1);
+    assert!(spawn_protection::is_teleport_protected(&world, 3001));
+    assert!(damage_message::is_invul(&world, 3001));
+    assert!(crate::game_loop::abnormal::is_hp_blocked(&world, 3001));
+
+    spawn_protection::on_action_request(&mut world, 1, 3001);
+    assert!(!spawn_protection::is_teleport_protected(&world, 3001));
+    assert!(!crate::game_loop::abnormal::is_hp_blocked(&world, 3001));
+}
+
+/// Shipped at 0: a teleport arms nothing.
+#[test]
+fn a_zero_teleport_protection_never_arms() {
+    use crate::game_loop::combat::{death as restart, spawn_protection};
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    restart::teleport_player(&mut world, 3001, 100, 100, 0);
+    restart::handle_appearing(&mut world, 1);
+    assert!(!spawn_protection::is_teleport_protected(&world, 3001));
+}
+
 // ---------------------------------------------------------------------------
 // Cluster 3 — what may be enchanted, and what may be augmented
 // ---------------------------------------------------------------------------

@@ -152,38 +152,48 @@ fn attribute_mod_of(
     target_oid: i32,
     skill_element: Option<(crate::model::stats::Element, f64)>,
 ) -> f64 {
-    use crate::model::stats::Element;
     let (attack, element) = match skill_element {
         Some((el, value)) => (element_stat(world, caster_oid, el, false) + value, el),
-        None => {
-            let mut best: Option<(Element, f64)> = None;
-            for el in Element::ALL {
-                let v = element_stat(world, caster_oid, el, false);
-                if v > best.map_or(0.0, |(_, b)| b) {
-                    best = Some((el, v));
-                }
-            }
-            match best {
-                Some((el, v)) => (v, el),
-                None => return 1.0,
-            }
-        }
+        None => match attack_element(world, caster_oid) {
+            Some(el) => (element_stat(world, caster_oid, el, false), el),
+            None => return 1.0,
+        },
     };
     let defence = element_stat(world, target_oid, element, true);
     formulas::land_rate::calc_attribute_bonus(attack, defence)
 }
 
-/// One element stat (`*_POWER` / `*_RES`) read the `AttributeFinalizer` way:
-/// template base (NPCs — players have none), then the merged modifiers.
-/// Players read their rebuilt `StatModifiers`; NPCs keep none, so their
-/// active buffs are folded on read (the abnormal-flags pattern) — which is
-/// what lets Day of Doom's −50s bite a mob.
+/// `Servitor.getAttack/DefenseElementValue` and `getAttackElement`: a
+/// servitor answers with its owner's.
+fn element_holder(world: &World, oid: i32) -> i32 {
+    crate::game_loop::servitor::owner_of(world, oid).unwrap_or(oid)
+}
+
+/// `getAttackElement`: the weapon's attribute, else the strongest attack.
+fn attack_element(world: &World, oid: i32) -> Option<crate::model::stats::Element> {
+    let oid = element_holder(world, oid);
+    if let Some(mods) = world
+        .objects
+        .get_component::<components::stats::StatModifiers>(&oid)
+    {
+        return crate::model::attributes::attack_element(mods);
+    }
+    crate::model::attributes::strongest_attack(|el| element_stat(world, oid, el, false) as i32)
+}
+
+/// One element stat (`*_POWER` / `*_RES`) read the `AttributeFinalizer` way,
+/// as Java's `(int) getValue(stat)`: template base (NPCs) plus the worn gear
+/// (players), then the merged modifiers. Players read their rebuilt
+/// `StatModifiers`; NPCs keep none, so their active buffs are folded on read
+/// (the abnormal-flags pattern), which is what lets Day of Doom's −50s bite a
+/// mob.
 fn element_stat(
     world: &World,
     oid: i32,
     element: crate::model::stats::Element,
     defence: bool,
 ) -> f64 {
+    let oid = element_holder(world, oid);
     let stat = element.attribute_stat(defence);
     let base = npc::npc_template(world, oid)
         .map(|t| {
@@ -201,8 +211,9 @@ fn element_stat(
         .objects
         .get_component::<components::stats::StatModifiers>(&oid)
     {
-        return base * mods.mul.get(&stat).copied().unwrap_or(1.0)
-            + mods.add.get(&stat).copied().unwrap_or(0.0);
+        return f64::from(crate::model::attributes::element_value(
+            mods, element, defence, base,
+        ));
     }
     // NPC: fold the active buffs' stat modifiers for this stat.
     let (mut add, mut mul) = (0.0, 1.0);
@@ -221,7 +232,7 @@ fn element_stat(
             }
         }
     }
-    base * mul + add
+    f64::from((base * mul + add) as i32)
 }
 
 /// The caster's magic attack — the `mAtk` term of every magic formula
@@ -353,6 +364,7 @@ pub(crate) fn calc_counter_attack(
         crate::game_loop::combat::DamageHit {
             cast_range: skill.cast_range,
             skill_id: skill.id,
+            overload: true,
             ..crate::game_loop::combat::DamageHit::SKILL
         },
     );
@@ -443,6 +455,7 @@ pub(crate) fn apply_skill_damage(
                     reflect: true,
                     cast_range,
                     skill_id,
+                    overload: false,
                 },
             );
             return;
@@ -468,6 +481,7 @@ pub(crate) fn apply_skill_damage(
                 reflect: false,
                 cast_range,
                 skill_id,
+                overload: false,
             },
         );
         return;
@@ -692,6 +706,7 @@ pub(crate) fn schedule_dam_over_time(
     caster_oid: i32,
     target_oid: i32,
     skill: &Skill,
+    chain: u64,
 ) {
     let interval = skill
         .effects
@@ -732,8 +747,43 @@ pub(crate) fn schedule_dam_over_time(
             target: target_oid,
             skill_id: skill.id,
             skill_level: skill.level,
+            chain,
         },
     );
+}
+
+/// A new tick chain for `skill_id` on `target_oid`: the older one, if any,
+/// ends at its next tick.
+pub(crate) fn new_tick_chain(world: &mut World, target_oid: i32, skill_id: i32) -> u64 {
+    use crate::model::components::skills::TickChains;
+    if !world.objects.has_component::<TickChains>(&target_oid) {
+        world
+            .objects
+            .add_components(&target_oid, TickChains::default());
+    }
+    world
+        .objects
+        .get_component_mut::<TickChains>(&target_oid)
+        .map_or(0, |c| {
+            let seq = c.0.entry(skill_id).or_insert(0);
+            *seq += 1;
+            *seq
+        })
+}
+
+/// The buff's current tick chain; 0 before it has landed through the
+/// effect pipeline.
+pub(crate) fn tick_chain(world: &World, target_oid: i32, skill_id: i32) -> u64 {
+    world
+        .objects
+        .get_component::<crate::model::components::skills::TickChains>(&target_oid)
+        .and_then(|c| c.0.get(&skill_id).copied())
+        .unwrap_or(0)
+}
+
+/// Whether a tick armed under `chain` is still the buff's current one.
+pub(crate) fn tick_chain_live(world: &World, target_oid: i32, skill_id: i32, chain: u64) -> bool {
+    tick_chain(world, target_oid, skill_id) == chain
 }
 
 pub(crate) fn broadcast_vitals(world: &World, target_oid: i32) {

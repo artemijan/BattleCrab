@@ -32,23 +32,31 @@ fn debuff_block_refuses_incoming_debuffs() {
     );
 }
 
-/// `BLOCK_CONTROL` refuses item use (Java's `UseItem` gate).
+/// `BLOCK_CONTROL` refuses item use (Java's `UseItem` gate), silently.
 #[test]
 fn control_block_refuses_item_use() {
+    use super::skill_shield_tests::gear;
+    use crate::data::item_data::SLOT_R_HAND;
+    use crate::data::item_data::kinds::ItemKind;
     let (mut world, _db, _l) = cc2_world();
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    world
+        .data
+        .item_data
+        .insert_for_test(gear(7701, ItemKind::Weapon, SLOT_R_HAND));
+    let sword = 50_001;
+    give_item(&mut world, CASTER, sword, 7701, 1);
+    land(&mut world, CBLOCK_ID, CASTER);
     drain(&mut out);
 
-    land(&mut world, CBLOCK_ID, CASTER);
-    // A bogus item object id is fine: the gate must reject before any lookup,
-    // so the only reply is ActionFailed.
-    items::handle_use_item(&mut world, CID, &use_item_body(1234));
-    let pkts = drain(&mut out);
-    assert!(
-        pkts.iter()
-            .any(|p| p[0] == server_packets::opcodes::ACTION_FAIL),
-        "item use is refused while control-blocked"
-    );
+    items::handle_use_item(&mut world, CID, &use_item_body(sword));
+    let worn = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&CASTER)
+        .unwrap()
+        .paperdoll_slot_of(sword);
+    assert!(worn.is_none(), "item use is refused while control-blocked");
+    assert!(drain(&mut out).is_empty(), "Java answers with nothing");
 }
 
 const BUFFBLOCK_ID: i32 = 9321;

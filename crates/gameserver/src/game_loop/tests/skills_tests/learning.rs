@@ -302,6 +302,8 @@ fn skill_acquire_gates_send_system_messages() {
         .data
         .skill_trees
         .insert_for_test(0, skill_learn(1002, 1, "Too Pricey", 1, 100));
+    stub_skill(&mut world, 1001, 1);
+    stub_skill(&mut world, 1002, 1);
 
     handle_request_acquire_skill(
         &mut world,
@@ -349,6 +351,7 @@ fn skill_acquire_requires_and_consumes_the_book() {
             ..skill_learn(1003, 1, "Book Gated", 1, 100)
         },
     );
+    stub_skill(&mut world, 1003, 1);
     drain(&mut rx);
 
     // No book in the bag → `YOU_DO_NOT_HAVE_ENOUGH_ITEMS_TO_LEARN_THIS_SKILL`,
@@ -502,6 +505,8 @@ fn divine_inspiration_book_waiver_also_waives_sp() {
             ..skill_learn(1003, 1, "Book Gated", 1, 100)
         },
     );
+    stub_skill(&mut world, DIVINE_INSPIRATION_SKILL_ID, 1);
+    stub_skill(&mut world, 1003, 1);
     drain(&mut rx);
 
     handle_request_acquire_skill(

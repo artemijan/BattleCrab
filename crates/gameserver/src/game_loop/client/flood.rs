@@ -182,22 +182,13 @@ impl FloodProtectors {
 pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
     Some(match opcode {
         // --- Transaction (Java: 24 sites, one shared protector) -------------
-        cop::REQUEST_BUY_ITEM
-        | cop::REQUEST_BUY_SEED
+        cop::REQUEST_BUY_SEED
         | cop::REQUEST_CRYSTALLIZE_ITEM
         | cop::REQUEST_DESTROY_ITEM
-        | cop::REQUEST_GET_ITEM_FROM_PET
-        | cop::REQUEST_GIVE_ITEM_TO_PET
         | cop::REQUEST_HENNA_EQUIP
         | cop::REQUEST_HENNA_REMOVE
         | cop::REQUEST_PACKAGE_SEND
-        | cop::REQUEST_PRIVATE_STORE_BUY
-        | cop::REQUEST_PRIVATE_STORE_SELL
-        | cop::REQUEST_RECIPE_BOOK_DESTROY
-        | cop::REQUEST_SELL_ITEM
-        | cop::SEND_WARE_HOUSE_DEPOSIT_LIST
-        | cop::SEND_WARE_HOUSE_WITH_DRAW_LIST
-        | cop::TRADE_DONE => FloodAction::Transaction,
+        | cop::REQUEST_RECIPE_BOOK_DESTROY => FloodAction::Transaction,
 
         // --- PlayerAction ---------------------------------------------------
         // `ATTACK` (0x01) and `ATTACK_REQUEST` (0x32) share one handler here;
@@ -234,14 +225,12 @@ pub fn action_for_ex_opcode(sub: u16) -> Option<FloodAction> {
         | exop::EX_PLEDGE_CONTRIBUTION_REWARD
         | exop::REQUEST_CANCEL_POST_ATTACHMENT
         | exop::REQUEST_POST_ATTACHMENT
-        | exop::REQUEST_REFUND_ITEM
         | exop::REQUEST_REJECT_POST_ATTACHMENT => FloodAction::Transaction,
 
         exop::REQUEST_EX_ENCHANT_SKILL | exop::EX_PLEDGE_MISSION_REWARD => {
             FloodAction::PlayerAction
         }
         exop::REQUEST_INFO_ITEM_AUCTION => FloodAction::ItemAuction,
-        exop::REQUEST_SEND_POST => FloodAction::SendMail,
 
         _ => return None,
     })
@@ -364,7 +353,7 @@ fn apply_punishment(
 /// call sites for these live in the **datapack scripts**, not under `java/`
 /// (the same grep blind spot `game_loop::social::chat`'s module header describes).
 #[cfg(test)]
-const UNMAPPED_ACTIONS: [FloodAction; 5] = [
+const UNMAPPED_ACTIONS: [FloodAction; 6] = [
     // `handlers/itemhandlers/RollingDice.java` / `SummonItems.java` call these
     // two; the port's item handlers do not consult them yet.
     FloodAction::RollDice,
@@ -377,6 +366,9 @@ const UNMAPPED_ACTIONS: [FloodAction; 5] = [
     // packet-driven (`game_loop::social::chat::hero_voice` calls `gate` directly).
     FloodAction::Subclass,
     FloodAction::HeroVoice,
+    // `RequestSendPost` asks `canSendMail` only after all its other checks,
+    // and answers a refusal with a message, so the handler calls `gate`.
+    FloodAction::SendMail,
 ];
 
 #[cfg(test)]
@@ -555,7 +547,7 @@ mod tests {
     #[test]
     fn opcodes_map_to_the_java_call_sites() {
         assert_eq!(
-            action_for_opcode(cop::TRADE_DONE),
+            action_for_opcode(cop::REQUEST_DESTROY_ITEM),
             Some(FloodAction::Transaction)
         );
         assert_eq!(
@@ -566,10 +558,8 @@ mod tests {
             action_for_opcode(cop::REQUEST_BYPASS_TO_SERVER),
             Some(FloodAction::ServerBypass)
         );
-        assert_eq!(
-            action_for_ex_opcode(exop::REQUEST_SEND_POST),
-            Some(FloodAction::SendMail)
-        );
+        // `RequestSendPost` charges `SendMail` itself, after its own checks.
+        assert_eq!(action_for_ex_opcode(exop::REQUEST_SEND_POST), None);
         assert_eq!(
             action_for_ex_opcode(exop::REQUEST_INFO_ITEM_AUCTION),
             Some(FloodAction::ItemAuction)

@@ -142,39 +142,141 @@ pub fn acquire_skill_done() -> Vec<u8> {
 }
 
 /// Port of `serverpackets/ExAcquirableSkillListByClass` — the learnable-skill
-/// window for the non-class trees; G18 uses it for the village master's
-/// pledge-skill list (`AcquireSkillType.PLEDGE` = 2). Entries are
-/// `(skill_id, skill_level, get_level, level_up_sp)`; the required-items
-/// count is always 0 (no pledge entry on this dist carries items).
-pub fn ex_acquirable_skill_list_by_class(type_id: i16, skills: &[(i32, i32, i32, i64)]) -> Vec<u8> {
+/// window for the non-class trees. Rows are `(skill_id, skill_level,
+/// get_level, level_up_sp, required_item_count)`; Java writes only the count
+/// of the required items, never the items. The SUBPLEDGE trailer (a short per
+/// row) is not written: nothing here sends a squad list.
+pub fn ex_acquirable_skill_list_by_class(
+    type_id: i16,
+    skills: &[(i32, i32, i32, i64, u8)],
+) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EX);
     w.write_i16(opcodes::EX_ACQUIRABLE_SKILL_LIST_BY_CLASS);
     w.write_i16(type_id);
     w.write_i16(skills.len() as i16);
-    for &(id, level, get_level, sp) in skills {
+    for &(id, level, get_level, sp, items) in skills {
         w.write_i32(id);
         w.write_i16(level as i16);
         w.write_i16(level as i16);
         w.write_u8(get_level as u8);
         w.write_i64(sp);
-        w.write_u8(0); // required items
+        w.write_u8(items);
     }
     w.into_bytes()
 }
 
 /// Port of `serverpackets/AcquireSkillInfo` — the cost detail the client asks
-/// for (`RequestAcquireSkillInfo`) before confirming a learn. For pledge
-/// skills `sp_cost` is the clan-reputation price; no required items on this
-/// dist's pledge tree.
-pub fn acquire_skill_info(skill_id: i32, skill_level: i32, sp_cost: i64, type_id: i32) -> Vec<u8> {
+/// for (`RequestAcquireSkillInfo`) before confirming a learn: SP (or, for
+/// pledge skills, the clan-reputation price) and the required items, each as
+/// `(99, item_id, count, 50)`.
+pub fn acquire_skill_info(
+    skill_id: i32,
+    skill_level: i32,
+    sp_cost: i64,
+    type_id: i32,
+    items: &[(i32, i64)],
+) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::ACQUIRE_SKILL_INFO);
     w.write_i32(skill_id);
     w.write_i32(skill_level);
     w.write_i64(sp_cost);
     w.write_i32(type_id);
-    w.write_i32(0); // requirements
+    w.write_i32(items.len() as i32);
+    for &(item_id, count) in items {
+        w.write_i32(99);
+        w.write_i32(item_id);
+        w.write_i64(count);
+        w.write_i32(50);
+    }
+    w.into_bytes()
+}
+
+/// Port of `serverpackets/ExAcquireSkillInfo` — the class-skill cost detail:
+/// SP, minimum level, dual-class level, required items, and the known skills
+/// the learn removes.
+pub fn ex_acquire_skill_info(
+    skill_id: i32,
+    skill_level: i32,
+    sp_cost: i64,
+    min_level: i32,
+    dual_class_level: i32,
+    items: &[(i32, i64)],
+    removed: &[(i32, i32)],
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_ACQUIRE_SKILL_INFO);
+    w.write_i32(skill_id);
+    w.write_i32(skill_level);
+    w.write_i64(sp_cost);
+    w.write_i16(min_level as i16);
+    w.write_i16(dual_class_level as i16);
+    w.write_i32(items.len() as i32);
+    for &(item_id, count) in items {
+        w.write_i32(item_id);
+        w.write_i64(count);
+    }
+    w.write_i32(removed.len() as i32);
+    for &(id, level) in removed {
+        w.write_i32(id);
+        w.write_i32(level);
+    }
+    w.into_bytes()
+}
+
+/// Port of `serverpackets/ExAlchemySkillList`: the alchemy skills known, then
+/// the Alchemy Cube (17943), the one entry flagged invisible.
+pub fn ex_alchemy_skill_list(known: &[(i32, i32)]) -> Vec<u8> {
+    const ALCHEMY_CUBE: i32 = 17943;
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_ALCHEMY_SKILL_LIST);
+    w.write_i32(known.len() as i32 + 1);
+    for &(id, level) in known.iter().chain(std::iter::once(&(ALCHEMY_CUBE, 1))) {
+        w.write_i32(id);
+        w.write_i32(level);
+        w.write_i64(0);
+        w.write_u8((id != ALCHEMY_CUBE) as u8);
+    }
+    w.into_bytes()
+}
+
+/// `ExAcquireAPSkillList`: the ability window's state. `enable` is
+/// `(!isSubClassActive() || isDualClassActive()) && level >= 85`; `skills`
+/// the ability-tree entries known at exactly their level.
+pub fn ex_acquire_ap_skill_list(
+    enable: bool,
+    reset_sp: i64,
+    points: i32,
+    used: i32,
+    skills: &[(i32, i32)],
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_ACQUIRE_AP_SKILL_LIST);
+    w.write_i32(enable as i32);
+    w.write_i64(reset_sp);
+    w.write_i32(points);
+    w.write_i32(used);
+    w.write_i32(skills.len() as i32);
+    for &(id, level) in skills {
+        w.write_i32(id);
+        w.write_i32(level);
+    }
+    w.into_bytes()
+}
+
+/// `ExShowAPListWnd` / `ExCloseAPListWnd`: open or close the ability window.
+pub fn ex_ap_list_wnd(open: bool) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(if open {
+        opcodes::EX_SHOW_AP_LIST_WND
+    } else {
+        opcodes::EX_CLOSE_AP_LIST_WND
+    });
     w.into_bytes()
 }
 

@@ -204,13 +204,26 @@ fn a_magic_crit_dot_bursts_only_when_the_debuff_lands() {
     make_critter(&mut world);
     normalise(&mut world, npc_oid);
     let before = hp(&world, npc_oid);
-    world.force_rolls([0, 0]); // crit, then 0 < 90 -> lands
+    // The cast's crit, 0 < 90 -> lands, then `onStart`'s own crit roll.
+    world.force_rolls([0, 0, 0]);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
     assert_eq!(
         before - hp(&world, npc_oid),
         50.0,
         "power 5 x 10 on the magic crit"
     );
+
+    // --- landed, but `onStart`'s own roll misses: no burst ---
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
+    let skill = dot_skill(&world);
+    make_critter(&mut world);
+    normalise(&mut world, npc_oid);
+    let before = hp(&world, npc_oid);
+    world.force_rolls([0, 0, 999]);
+    effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
+    assert_eq!(hp(&world, npc_oid), before, "the burst rolls its own crit");
 }
 
 /// G19 `AttackTrait` effect: "Detect Beast Weakness" (80, real dist data,

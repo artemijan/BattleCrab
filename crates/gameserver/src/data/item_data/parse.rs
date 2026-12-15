@@ -58,6 +58,7 @@ pub(super) fn parse_file(
     let mut in_stats = false;
     let mut cur_stat_type: Option<String> = None;
     let mut cur_stats = ItemStats::default();
+    let mut cur_attributes = crate::model::attributes::ItemAttributes::default();
     let mut cur_conditions: Vec<ItemCondition> = Vec::new();
     let mut conds = CondBuilder::default();
 
@@ -76,6 +77,7 @@ pub(super) fn parse_file(
                 cur_item_skills.clear();
                 cur_conditions.clear();
                 cur_stats = ItemStats::default();
+                cur_attributes = Default::default();
             }
             Event::Start(e) if e.name().as_ref() == "stats" => {
                 in_stats = true;
@@ -97,6 +99,11 @@ pub(super) fn parse_file(
                         "randomDamage" => cur_stats.random_damage = Some(val as i32),
                         "sDef" => cur_stats.shield_def = Some(val as i32),
                         "rShld" => cur_stats.shield_rate = Some(val as i32),
+                        _ if attribute_from_xml(ty).is_some() => {
+                            if let Some(element) = attribute_from_xml(ty) {
+                                cur_attributes.set(element, val as i32);
+                            }
+                        }
                         _ => {
                             if let Some(stat) = stat_from_xml(ty) {
                                 cur_stats.bonuses.push((stat, val));
@@ -189,18 +196,17 @@ pub(super) fn parse_file(
             }
             Event::End(e) if e.name().as_ref() == "item" => {
                 if let Some(item_id) = cur_id.take() {
-                    out.insert(
+                    let mut template = make_template(
                         item_id,
-                        make_template(
-                            item_id,
-                            std::mem::take(&mut cur_name),
-                            cur_kind,
-                            &attrs,
-                            std::mem::take(&mut cur_capsules),
-                            std::mem::take(&mut cur_item_skills),
-                            std::mem::take(&mut cur_conditions),
-                        ),
+                        std::mem::take(&mut cur_name),
+                        cur_kind,
+                        &attrs,
+                        std::mem::take(&mut cur_capsules),
+                        std::mem::take(&mut cur_item_skills),
+                        std::mem::take(&mut cur_conditions),
                     );
+                    template.attributes = std::mem::take(&mut cur_attributes);
+                    out.insert(item_id, template);
                     let stats = std::mem::take(&mut cur_stats);
                     if !stats.bonuses.is_empty()
                         || stats.atk_range.is_some()
@@ -303,6 +309,8 @@ fn make_template(
         Some("BlessedSpiritShot") => ItemHandler::BlessedSpiritShot,
         Some("EnchantScrolls") => ItemHandler::EnchantScrolls,
         Some("Appearance") => ItemHandler::Appearance,
+        Some("EnchantAttribute") => ItemHandler::EnchantAttribute,
+        Some("ChangeAttributeCrystal") => ItemHandler::ChangeAttributeCrystal,
         Some("Recipes") => ItemHandler::Recipes,
         Some("BeastSoulShot") => ItemHandler::BeastSoulShot,
         Some("BeastSpiritShot") => ItemHandler::BeastSpiritShot,
@@ -311,6 +319,7 @@ fn make_template(
         Some("Book") => ItemHandler::Book,
         Some("RollingDice") => ItemHandler::RollingDice,
         Some("PetFood") => ItemHandler::PetFood,
+        Some("NicknameColor") => ItemHandler::NicknameColor,
         Some("MercTicket") => ItemHandler::MercTicket,
         // `Elixir extends ItemSkills` and adds one guard — "not a pet" — which
         // the port gets for free: an etc-item use always arrives from a player's
@@ -449,6 +458,11 @@ fn make_template(
             .get("is_event_restricted")
             .map(|v| v == "true")
             .unwrap_or(false),
+        // `set.getEnum("commissionItemType", …, OTHER_ITEM)`.
+        commission_item_type: attrs
+            .get("commissionItemType")
+            .and_then(|v| super::kinds::commission_item_type_id(v))
+            .unwrap_or(super::kinds::COMMISSION_OTHER_ITEM),
         for_npc: attrs.get("for_npc").map(|v| v == "true").unwrap_or(false),
         change_weapon_id: attrs
             .get("change_weaponId")
@@ -462,7 +476,24 @@ fn make_template(
             .get("ensoulSpecialSlots")
             .and_then(|v| v.parse().ok())
             .unwrap_or(0),
+        elementable: attrs.get("element_enabled").is_some_and(|v| v == "true"),
+        attributes: Default::default(),
     }
+}
+
+/// `ItemTemplate.addFunctionTemplate`: a `<stat>` of an element's power or
+/// resistance also sets the template's attribute of that element.
+fn attribute_from_xml(name: &str) -> Option<crate::model::stats::Element> {
+    use crate::model::stats::Element;
+    Some(match name {
+        "firePower" | "fireRes" => Element::Fire,
+        "waterPower" | "waterRes" => Element::Water,
+        "windPower" | "windRes" => Element::Wind,
+        "earthPower" | "earthRes" => Element::Earth,
+        "holyPower" | "holyRes" => Element::Holy,
+        "darkPower" | "darkRes" => Element::Dark,
+        _ => return None,
+    })
 }
 
 /// Map an item `<stat type="..">` name to the engine [`Stat`] it feeds.

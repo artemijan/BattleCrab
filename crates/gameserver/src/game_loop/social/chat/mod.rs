@@ -502,8 +502,6 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 );
                 return;
             }
-            // Relation mask: bit 0x01 = sender on the receiver's friend list
-            // (wired with the friend system); other bits need clans/mentors.
             let mask = whisper_relation_mask(world, sender_oid, receiver_oid);
             helpers::send_to_client(
                 world,
@@ -840,14 +838,32 @@ fn hero_voice(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
 }
 
 /// The `CreatureSay` whisper-tail relation mask (receiver's view of the
-/// sender). Only the friend bit (0x01) is representable so far — the
-/// clan/mentor/ally bits need their systems.
+/// sender), as Java's player constructor builds it: 0x01 friend, 0x02 same
+/// clan, 0x04 mentor or mentee of each other, 0x08 same alliance, and 0x10
+/// for a GM sender, whose level is then left out.
 fn whisper_relation_mask(world: &World, sender_oid: i32, receiver_oid: i32) -> u8 {
-    if helpers::is_friend(world, sender_oid, receiver_oid) {
-        0x01
-    } else {
-        0
+    let player = |oid| world.objects.get_component::<crate::model::Player>(&oid);
+    let mut mask = 0;
+    if let (Some(receiver), Some(sender)) = (player(receiver_oid), player(sender_oid)) {
+        if helpers::is_friend(world, receiver_oid, sender_oid) {
+            mask |= 0x01;
+        }
+        if receiver.clan_id > 0 && receiver.clan_id == sender.clan_id {
+            mask |= 0x02;
+        }
+        if world.mentoring.is_pair(receiver_oid, sender_oid)
+            || world.mentoring.is_pair(sender_oid, receiver_oid)
+        {
+            mask |= 0x04;
+        }
+        if receiver.ally_id > 0 && receiver.ally_id == sender.ally_id {
+            mask |= 0x08;
+        }
     }
+    if helpers::is_gm(world, sender_oid) {
+        mask |= 0x10;
+    }
+    mask
 }
 
 /// `SnoopQuit` (0xB4) — the GM closed a snoop window, so both halves of the

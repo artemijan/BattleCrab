@@ -191,7 +191,7 @@ fn add_player(world: &mut World, player: i32, i: usize) -> bool {
     let Some((cursed, on_event)) = world
         .objects
         .get_component::<Player>(&player)
-        .map(|p| (p.cursed_weapon_equipped_id != 0, p.registered_on_event))
+        .map(|p| (p.cursed_weapon_equipped_id != 0, p.is_registered_on_event()))
     else {
         return false;
     };

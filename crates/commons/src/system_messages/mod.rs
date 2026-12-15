@@ -51,6 +51,9 @@ pub enum SmParam {
     /// `TYPE_ZONE_NAME` (7) — the *client* resolves the region from the
     /// coordinates; there is no server-side lookup.
     ZoneName { x: i32, y: i32, z: i32 },
+    /// `TYPE_ELEMENT_NAME` (9) — an attribute's client id (`addAttribute`),
+    /// written as a byte.
+    ElementName(i32),
     /// `TYPE_INSTANCE_NAME` (10) — an instance template id the client names.
     InstanceName(i32),
     /// `TYPE_PLAYER_NAME` (12)

@@ -360,6 +360,8 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         vitality_points: Set(b.vitality_points),
         pccafe_points: Set(b.pccafe_points),
         bookmarkslot: Set(b.bookmark_slot),
+        title: Set(Some(b.title.clone())),
+        title_color: Set(b.title_color),
         exp_before_death: Set(Some(b.exp_before_death)),
         nobless: Set(if b.noble { 1 } else { 0 }),
         online: Set(Some(0)),
@@ -396,6 +398,7 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
     if s.store_items {
         entity::items::Entity::delete_many()
             .filter(entity::items::Column::OwnerId.eq(char_id))
+            .filter(super::character_item_rows())
             .exec(&tx)
             .await?;
         for it in &s.items {
@@ -405,85 +408,7 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         }
     }
 
-    // Augmentations, keyed to the item rows just written (the old statement
-    // sub-selected the same set).
-    entity::item_variations::Entity::delete_many()
-        .filter(
-            entity::item_variations::Column::ItemId.is_in(s.items.iter().map(|it| it.object_id)),
-        )
-        .exec(&tx)
-        .await?;
-    for it in s
-        .items
-        .iter()
-        .filter(|it| it.augment_option1 != 0 || it.augment_option2 != 0)
-    {
-        entity::item_variations::Entity::insert(entity::item_variations::ActiveModel {
-            item_id: Set(it.object_id),
-            mineral_id: Set(it.augment_mineral),
-            option1: Set(it.augment_option1),
-            option2: Set(it.augment_option2),
-        })
-        .exec(&tx)
-        .await?;
-    }
-
-    // Soul crystal options, the same way (Java `Item.updateSpecialAbilities`).
-    entity::item_special_abilities::Entity::delete_many()
-        .filter(
-            entity::item_special_abilities::Column::ObjectId
-                .is_in(s.items.iter().map(|it| it.object_id)),
-        )
-        .exec(&tx)
-        .await?;
-    for it in &s.items {
-        for (option_id, (r#type, position)) in ensoul_rows(it) {
-            entity::item_special_abilities::Entity::insert(
-                entity::item_special_abilities::ActiveModel {
-                    object_id: Set(it.object_id),
-                    r#type: Set(r#type),
-                    option_id: Set(option_id),
-                    position: Set(position),
-                },
-            )
-            .exec(&tx)
-            .await?;
-        }
-    }
-
-    // Appearance variables (Java `ItemVariables.storeMe`), the three this
-    // port keeps; a zero value is not written, which reads back the same.
-    entity::item_variables::Entity::delete_many()
-        .filter(entity::item_variables::Column::Id.is_in(s.items.iter().map(|it| it.object_id)))
-        .filter(entity::item_variables::Column::Var.is_in([
-            crate::db::ITEM_VAR_VISUAL_ID,
-            crate::db::ITEM_VAR_APPEARANCE_STONE_ID,
-            crate::db::ITEM_VAR_APPEARANCE_LIFE_TIME,
-        ]))
-        .exec(&tx)
-        .await?;
-    for it in &s.items {
-        let a = it.appearance;
-        for (var, val) in [
-            (crate::db::ITEM_VAR_VISUAL_ID, i64::from(a.visual_id)),
-            (
-                crate::db::ITEM_VAR_APPEARANCE_STONE_ID,
-                i64::from(a.stone_id),
-            ),
-            (crate::db::ITEM_VAR_APPEARANCE_LIFE_TIME, a.life_time),
-        ] {
-            if val == 0 {
-                continue;
-            }
-            entity::item_variables::Entity::insert(entity::item_variables::ActiveModel {
-                id: Set(it.object_id),
-                var: Set(var.to_string()),
-                val: Set(val.to_string()),
-            })
-            .exec(&tx)
-            .await?;
-        }
-    }
+    super::store_item_extras(&tx, &s.items).await?;
 
     entity::character_skills::Entity::delete_many()
         .filter(entity::character_skills::Column::CharId.eq(char_id))
@@ -517,6 +442,39 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
             .exec(&tx)
             .await?;
         }
+    }
+    // Java `storeCharSub`: `UPDATE character_subclasses SET exp, sp, level,
+    // vitality_points, class_id, dual_class WHERE charId AND class_index`.
+    for sub in &s.subclasses {
+        entity::character_subclasses::Entity::update_many()
+            .col_expr(
+                entity::character_subclasses::Column::Exp,
+                Expr::value(sub.exp),
+            )
+            .col_expr(
+                entity::character_subclasses::Column::Sp,
+                Expr::value(sub.sp),
+            )
+            .col_expr(
+                entity::character_subclasses::Column::Level,
+                Expr::value(sub.level),
+            )
+            .col_expr(
+                entity::character_subclasses::Column::VitalityPoints,
+                Expr::value(sub.vitality_points),
+            )
+            .col_expr(
+                entity::character_subclasses::Column::ClassId,
+                Expr::value(sub.class_id),
+            )
+            .col_expr(
+                entity::character_subclasses::Column::DualClass,
+                Expr::value(i32::from(sub.dual)),
+            )
+            .filter(entity::character_subclasses::Column::CharId.eq(char_id))
+            .filter(entity::character_subclasses::Column::ClassIndex.eq(sub.class_index))
+            .exec(&tx)
+            .await?;
     }
     let mut per_index: Vec<(i32, &Vec<(i32, i32, i32)>)> =
         s.skills_by_index.iter().map(|(i, v)| (*i, v)).collect();
@@ -578,35 +536,7 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
     }
 
     for pet in &s.pets {
-        entity::pets::Entity::insert(entity::pets::ActiveModel {
-            item_obj_id: Set(pet.collar_object_id),
-            name: Set(Some(pet.name.clone())),
-            level: Set(pet.level),
-            cur_hp: Set(Some(pet.cur_hp.into())),
-            cur_mp: Set(Some(pet.cur_mp.into())),
-            exp: Set(Some(pet.exp)),
-            sp: Set(Some(pet.sp)),
-            fed: Set(Some(pet.fed)),
-            owner_id: Set(char_id),
-            restore: Set(if pet.restore { "true" } else { "false" }.to_string()),
-        })
-        .on_conflict(
-            OnConflict::column(entity::pets::Column::ItemObjId)
-                .update_columns([
-                    entity::pets::Column::Name,
-                    entity::pets::Column::Level,
-                    entity::pets::Column::CurHp,
-                    entity::pets::Column::CurMp,
-                    entity::pets::Column::Exp,
-                    entity::pets::Column::Sp,
-                    entity::pets::Column::Fed,
-                    entity::pets::Column::OwnerId,
-                    entity::pets::Column::Restore,
-                ])
-                .to_owned(),
-        )
-        .exec(&tx)
-        .await?;
+        upsert_pet(&tx, char_id, pet).await?;
     }
 
     // Summons are best-effort, as they were before: a servitor that fails to
@@ -804,25 +734,6 @@ pub(crate) async fn count_characters(db: &DatabaseConnection, account: &str) -> 
     }
     (count, del_times)
 }
-/// An item's `item_special_abilities` rows as `option_id → (type, position)`.
-///
-/// Java writes the slots in order — regular 0, regular 1, special 0 — each as
-/// an `INSERT … ON DUPLICATE KEY UPDATE` on the `(objectId, optionId)` key. So
-/// an option sitting in two slots at once is one row, and the slot written
-/// last owns it: after a relog the item carries that option once. Filing into
-/// a map keyed by the option id in the same order gives the same rows.
-fn ensoul_rows(it: &crate::db::character::ItemRow) -> std::collections::BTreeMap<i32, (i32, i32)> {
-    let mut rows = std::collections::BTreeMap::new();
-    for (position, &option_id) in it.ensoul_options.iter().enumerate() {
-        if option_id != 0 {
-            rows.insert(option_id, (1, position as i32));
-        }
-    }
-    if it.ensoul_special_option != 0 {
-        rows.insert(it.ensoul_special_option, (2, 0));
-    }
-    rows
-}
 
 /// Java `GameClient.deleteCharByObjId`: the character's rows in every table
 /// Java clears, in Java's order, then the `characters` row. The tables have
@@ -965,6 +876,13 @@ pub(crate) async fn delete_char(db: &DatabaseConnection, char_id: i32) {
         {
             warn!("DB thread: delete_char item_special_abilities failed: {e}");
         }
+        if let Err(e) = entity::item_elementals::Entity::delete_many()
+            .filter(entity::item_elementals::Column::ItemId.is_in(item_ids.clone()))
+            .exec(db)
+            .await
+        {
+            warn!("DB thread: delete_char item_elementals failed: {e}");
+        }
         if let Err(e) = item_variables::Entity::delete_many()
             .filter(item_variables::Column::Id.is_in(item_ids))
             .exec(db)
@@ -1018,4 +936,43 @@ pub(crate) async fn delete_char(db: &DatabaseConnection, char_id: i32) {
     if let Err(e) = characters::Entity::delete_by_id(char_id).exec(db).await {
         warn!("DB thread: delete_char failed: {e}");
     }
+}
+
+/// One `pets` row, inserted or updated (Java `Pet.storeMe`).
+pub(crate) async fn upsert_pet<C: models::sea_orm::ConnectionTrait>(
+    c: &C,
+    char_id: i32,
+    pet: &crate::db::PetRow,
+) -> Result<(), DbErr> {
+    use models::sea_orm::sea_query::OnConflict;
+    entity::pets::Entity::insert(entity::pets::ActiveModel {
+        item_obj_id: Set(pet.collar_object_id),
+        name: Set(pet.name.clone()),
+        level: Set(pet.level),
+        cur_hp: Set(Some(pet.cur_hp.into())),
+        cur_mp: Set(Some(pet.cur_mp.into())),
+        exp: Set(Some(pet.exp)),
+        sp: Set(Some(pet.sp)),
+        fed: Set(Some(pet.fed)),
+        owner_id: Set(char_id),
+        restore: Set(if pet.restore { "true" } else { "false" }.to_string()),
+    })
+    .on_conflict(
+        OnConflict::column(entity::pets::Column::ItemObjId)
+            .update_columns([
+                entity::pets::Column::Name,
+                entity::pets::Column::Level,
+                entity::pets::Column::CurHp,
+                entity::pets::Column::CurMp,
+                entity::pets::Column::Exp,
+                entity::pets::Column::Sp,
+                entity::pets::Column::Fed,
+                entity::pets::Column::OwnerId,
+                entity::pets::Column::Restore,
+            ])
+            .to_owned(),
+    )
+    .exec(c)
+    .await?;
+    Ok(())
 }

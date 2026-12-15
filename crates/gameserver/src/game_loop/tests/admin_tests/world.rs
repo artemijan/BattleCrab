@@ -454,9 +454,10 @@ fn tradeoff_refuses_trade_requests() {
     body.extend_from_slice(&7901i32.to_le_bytes());
     crate::game_loop::commerce::trade::handle_request(&mut world, 2, &body);
     assert!(
-        !world
+        world
             .objects
-            .has_component::<model::components::commerce::PendingTrade>(&7901),
+            .get_component::<model::Player>(&7901)
+            .is_some_and(|p| p.active_requester.is_none()),
         "no trade request while refusing"
     );
     assert!(

@@ -340,6 +340,7 @@ fn send_npc_drop_list(
                     min: d.min,
                     max: d.max,
                     chance: d.chance * group_chance,
+                    lucky: false,
                 });
             }
         }

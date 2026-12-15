@@ -11,9 +11,9 @@ use super::send_pet_item_list;
 use super::set_pet_link;
 use super::start_feed;
 use crate::game_loop::character::inventory;
+use crate::game_loop::helpers;
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
-use crate::game_loop::{helpers, npc};
 
 use crate::model::components::stats::Vitals;
 use crate::model::components::summons::ServitorOf;
@@ -51,6 +51,27 @@ pub(crate) fn pet_of(world: &World, owner_oid: i32) -> Option<i32> {
 /// Called before every character save and on unsummon. A no-op when the player
 /// has no pet out, which is the common case, so it is cheap to call
 /// unconditionally rather than tracking a dirty flag.
+/// The pet's name (Java `Summon.getName()`): `None` until named.
+pub(crate) fn pet_name(world: &World, owner_oid: i32, collar_object_id: i32) -> Option<String> {
+    world
+        .objects
+        .get_component::<crate::model::components::summons::PlayerPets>(&owner_oid)
+        .and_then(|p| p.0.get(&collar_object_id))
+        .and_then(|r| r.name.clone())
+}
+
+/// [`pet_name`] for a live summon, `None` for a servitor or an unnamed pet.
+pub(crate) fn summon_pet_name(world: &World, summon_oid: i32) -> Option<String> {
+    let pet = world
+        .objects
+        .get_component::<crate::model::components::summons::PetOf>(&summon_oid)?;
+    let owner = world
+        .objects
+        .get_component::<crate::model::components::summons::ServitorOf>(&summon_oid)?
+        .owner_object_id;
+    pet_name(world, owner, pet.collar_object_id)
+}
+
 pub(crate) fn sync_pet_row(world: &mut World, owner_oid: i32) {
     let Some(pet_oid) = pet_of(world, owner_oid) else {
         return;
@@ -67,8 +88,8 @@ pub(crate) fn sync_pet_row(world: &mut World, owner_oid: i32) {
         .get_component::<Vitals>(&pet_oid)
         .map(|v| (v.cur_hp, v.cur_mp))
         .unwrap_or((0.0, 0.0));
-    // Java stores `getName()`, which for an unnamed pet is the template name.
-    let name = npc::npc_name_or_empty(world, pet_oid);
+    // Java stores `getName()`: NULL until the owner names the pet.
+    let name = pet_name(world, owner_oid, pet.collar_object_id);
     let row = crate::db::PetRow {
         collar_object_id: pet.collar_object_id,
         name,
@@ -256,6 +277,16 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
     unequip_items_this_pet_cannot_wear(world, owner_oid, pet_oid);
     // Java `Pet.spawnMe` → `startFeed()`: the food clock runs from summon.
     start_feed(world, pet_oid);
+    // `Pet.restore` → `setName(rset.getString("name"))`: the collar's named
+    // flag follows the saved name. A fresh pet never calls `setName`.
+    if let Some(row) = &saved {
+        crate::game_loop::servitor::pet_name::sync_collar_flag(
+            world,
+            owner_oid,
+            collar_object_id,
+            row.name.is_some(),
+        );
+    }
     send_pet_info(world, owner_oid, pet_oid, PetInfoKind::Summoned);
     broadcast_summon_info(world, pet_oid, true);
     send_pet_item_list(world, owner_oid);

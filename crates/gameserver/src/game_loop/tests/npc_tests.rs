@@ -678,12 +678,14 @@ fn npc_view_drop_page_uses_board_channel_real_icons_and_java_chance_format() {
             min: 1,
             max: 1,
             chance: 0.0123,
+            lucky: false,
         },
         crate::data::npc_data::DropHolder {
             item_id: 57,
             min: 10,
             max: 20,
             chance: 1.5,
+            lucky: false,
         },
     ];
     world.data.npc_data.insert_for_test(t);

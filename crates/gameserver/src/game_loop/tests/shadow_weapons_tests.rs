@@ -381,7 +381,7 @@ fn a_shadow_weapon_cannot_be_crystallized() {
     let mut w = PacketWriter::new();
     w.write_i32(item_oid);
     w.write_i64(1);
-    items::handle_request_crystallize_item(&mut world, 1, &w.into_bytes());
+    items::crystallize::handle_request_crystallize_item(&mut world, 1, &w.into_bytes());
 
     assert_eq!(
         item_count(&world, PLAYER_OID, BASTARD_SWORD),

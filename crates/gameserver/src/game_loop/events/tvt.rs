@@ -911,7 +911,7 @@ fn can_register(world: &mut World, client_id: u32, player: i32) -> bool {
                 p.level,
                 p.reputation,
                 p.cursed_weapon_equipped_id != 0,
-                p.registered_on_event,
+                p.is_registered_on_event(),
             )
         })
     else {

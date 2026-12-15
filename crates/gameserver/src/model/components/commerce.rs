@@ -28,6 +28,11 @@ pub struct GroundItem {
     /// reloaded from `itemsonground` has to know how much of its lifetime was
     /// already spent, and ticks do not survive a restart.
     pub drop_time_ms: i64,
+    /// The instance a player dropped, whose enchant, augmentation, soul
+    /// crystals, appearance and attributes the item keeps on the ground (Java
+    /// drops the `Item` itself). `None` for a new item, a monster's drop or a
+    /// row reloaded after a restart.
+    pub carried: Option<crate::model::inventory::ItemInstance>,
 }
 
 /// Java `Attackable._firstCommandChannelAttacked` + `_commandChannelLastAttack`:
@@ -62,6 +67,10 @@ pub struct PrivateStore {
     /// `PrivateStoreType.PACKAGE_SELL`): the whole list is sold as one lot, so
     /// a buyer must take every line at once.
     pub packaged: bool,
+    /// Java `TradeList._locked`: set when a purchase finds the list invalid
+    /// or overflowing; every later purchase is refused until the list is
+    /// set again.
+    pub locked: bool,
 }
 
 /// One line of a private **buy** store: what the owner wants, how many are
@@ -83,6 +92,8 @@ pub struct WantedItem {
 pub struct PrivateBuyStore {
     pub items: Vec<WantedItem>,
     pub title: String,
+    /// Java `TradeList._locked`, as on [`PrivateStore::locked`].
+    pub locked: bool,
 }
 
 /// An in-progress player-to-player trade (Java `Player._activeTradeList`).
@@ -93,13 +104,9 @@ pub struct Trade {
     pub partner: i32,
     pub items: Vec<StoreItem>,
     pub confirmed: bool,
-}
-
-/// A pending trade *request* on the target (Java `Player._activeRequester`):
-/// `from` asked to trade; cleared on answer/timeout.
-#[derive(Component, Debug, Clone, Copy)]
-pub struct PendingTrade {
-    pub from: i32,
+    /// Java `TradeList._locked`: set once both sides confirmed, before the
+    /// exchange validates.
+    pub locked: bool,
 }
 
 /// Which warehouse the player currently has open (Java
@@ -128,6 +135,29 @@ pub struct ShapeShiftRequest {
     /// The item whose look is borrowed (NORMAL/BLESSED stones), 0 until
     /// `RequestExTryToPutShapeShiftingEnchantSupportItem` accepts one.
     pub extract_oid: i32,
+}
+
+/// Java `EnchantItemAttributeRequest` — an attribute stone's window is open.
+/// Added by the `EnchantAttribute` item handler, removed by
+/// `RequestExEnchantItemAttribute` whatever it decides; see
+/// [`crate::game_loop::items::attributes`].
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct EnchantItemAttributeRequest {
+    /// The stone's object id.
+    pub stone_oid: i32,
+    /// `setProcessing(true)` — set when the client answers the window.
+    pub processing: bool,
+}
+
+/// Java `CompoundRequest`: the compound window's two slots, by object id (0
+/// for an empty one). An item request, so it shuts out the other item
+/// windows, and they it. See [`crate::game_loop::items::compound`].
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct CompoundRequest {
+    pub item_one: i32,
+    pub item_two: i32,
+    /// `setProcessing(true)`, set by `RequestNewEnchantTry`.
+    pub processing: bool,
 }
 
 #[derive(Component, Debug, Clone, Copy, Default)]
@@ -227,4 +257,13 @@ pub struct PreparedRow {
     pub augment_options: [i32; 2],
     pub ensoul_options: [i32; 2],
     pub ensoul_special_option: i32,
+    /// And its attributes, in `writeItemElemental` order.
+    pub attributes: [i16; 8],
 }
+
+/// Java `Player.getLastCommissionInfos()`: by item id, the price per unit,
+/// count and duration type of the player's last auction house registration of
+/// that item, which `RequestCommissionInfo` hands back as the form's preset.
+/// Lives as long as the player object, as Java's map does.
+#[derive(Component, Debug, Clone, Default)]
+pub struct LastCommissionInfos(pub std::collections::HashMap<i32, (i64, i64, i32)>);

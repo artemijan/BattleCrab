@@ -712,6 +712,48 @@ pub(crate) fn notify_route_finished(world: &mut World, npc_oid: i32, npc_id: i32
     }
 }
 
+/// `RequestBypassToServer`'s `menu_select` branch: the last folk NPC, if the
+/// player can interact with it and it has a listener, gets
+/// `OnNpcMenuSelect(ask, reply)`. A malformed command is dropped (Java's
+/// `parseInt` throws and the packet ends).
+pub(crate) fn notify_menu_select(
+    world: &mut World,
+    client_id: u32,
+    player_oid: i32,
+    npc_oid: i32,
+    command: &str,
+) {
+    let Some(npc_id) = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&npc_oid)
+        .map(|n| n.npc_id)
+    else {
+        return;
+    };
+    let registry = world.quests.clone();
+    let scripts = registry.menu_select_quests(npc_id);
+    if scripts.is_empty() {
+        return;
+    }
+    let Some((ask, reply)) = parse_menu_select(command) else {
+        return;
+    };
+    for script in scripts {
+        let mut ctx = QuestCtx::new(world, client_id, player_oid, npc_oid, script.clone());
+        script.on_menu_select(&mut ctx, ask, reply);
+    }
+}
+
+/// `menu_select?ask=<int>&reply=<int>`: the first two parameters' values.
+fn parse_menu_select(command: &str) -> Option<(i32, i32)> {
+    let query = &command[command.find('?')? + 1..];
+    let mut parts = query.split('&');
+    let value = |p: Option<&str>| p?.split('=').nth(1)?.trim().parse::<i32>().ok();
+    let ask = value(parts.next())?;
+    let reply = value(parts.next())?;
+    Some((ask, reply))
+}
+
 /// The in-context player for a creature notification: the creature itself when
 /// it is a player.
 fn ctx_player_of(world: &World, creature: i32) -> (i32, u32) {
@@ -902,5 +944,19 @@ pub(crate) fn handle_request_quest_abort(world: &mut World, client_id: u32, body
     let mut ctx = QuestCtx::new(world, client_id, player, 0, script);
     if ctx.is_started() {
         ctx.exit_quest(true, false);
+    }
+}
+
+/// `RequestAddExpandQuestAlarm` → `Quest.sendNpcLogList`: the quest's kill
+/// counters, sent (even empty) while the player holds the quest.
+pub(crate) fn send_npc_log_list(world: &mut World, client_id: u32, player: i32, quest_id: i32) {
+    let registry = world.quests.clone();
+    let Some(script) = registry.by_id(quest_id) else {
+        return;
+    };
+    let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+    if ctx.has_qs() {
+        let log = script.npc_log_list(&mut ctx);
+        ctx.send(server_packets::ex_quest_npc_log_list(script.id(), &log));
     }
 }

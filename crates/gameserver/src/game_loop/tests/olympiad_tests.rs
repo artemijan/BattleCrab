@@ -1607,3 +1607,43 @@ fn start_points_and_weekly_cap_follow_the_config() {
         "and it is the caller's number, not a constant"
     );
 }
+
+/// R12b: `Hero.computeNewHeroes` takes the old hero's hero items — worn ones
+/// come off first — and `deleteItemsInDb` clears the stored ones.
+#[test]
+fn a_season_end_strips_the_old_heroes_hero_items() {
+    let (mut world, _tx, mut db_rx, _l) = test_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0100;
+    let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
+    world.olympiad.heroes = vec![(100, 88)];
+    world
+        .objects
+        .get_component_mut::<Player>(&100)
+        .unwrap()
+        .is_hero = true;
+    // Infinity Blade, worn, and a plain sword next to it.
+    let blade = inventory::add_inventory_item(&mut world, 100, 6611, 1).unwrap()[0];
+    inventory::add_inventory_item(&mut world, 100, 1, 1).unwrap();
+    {
+        let World { data, objects, .. } = &mut world;
+        objects
+            .get_component_mut::<Inventory>(&100)
+            .unwrap()
+            .equip_item(
+                &data.item_data,
+                blade,
+                crate::model::inventory::OpenSlots::NONE,
+            );
+    }
+    world.olympiad.period = 0;
+    crate::game_loop::olympiad::handle_olympiad_end(&mut world);
+    let inv = world.objects.get_component::<Inventory>(&100).unwrap();
+    assert_eq!(inv.count_of(6611), 0, "the hero weapon is gone");
+    assert_eq!(inv.paperdoll_slot_of(blade), None);
+    assert_eq!(inv.count_of(1), 1, "other items stay");
+    assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
+        c,
+        crate::db::DbCommand::DeleteHeroItems { item_ids } if item_ids.contains(&6611)
+    )));
+}

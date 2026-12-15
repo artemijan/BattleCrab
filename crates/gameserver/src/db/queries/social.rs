@@ -5,7 +5,7 @@ use commons::util::now_millis;
 use models::entity;
 
 use models::sea_orm::DatabaseConnection;
-use models::sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
+use models::sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect};
 
 /// Every persisted item auction + its bids, plus the next auction id (Java
 /// `ItemAuctionManager` boot load: `MAX(auctionId)+1` and each instance's
@@ -39,37 +39,22 @@ pub(crate) async fn load_mail(
             deleted_by_receiver: truthy(&r.is_deleted_by_receiver),
             mail_type: MailType::from_id(r.send_by_system),
             returned: truthy(&r.is_returned),
+            item_id: r.item_id,
+            enchant_lvl: r.enchant_lvl,
+            elementals: parse_elementals(r.elementals.as_deref()),
         })
         .collect();
 
     let mut by_message: std::collections::HashMap<i32, Vec<ItemRow>> =
         std::collections::HashMap::new();
-    for r in entity::items::Entity::find()
+    let rows = entity::items::Entity::find()
         .filter(entity::items::Column::Loc.eq("MAIL"))
         .all(db)
         .await
-        .unwrap_or_default()
-    {
-        // Attachments hang off the message through `loc_data`.
-        let message_id = r.loc_data.unwrap_or(0);
-        by_message.entry(message_id).or_default().push(ItemRow {
-            object_id: r.object_id,
-            item_id: r.item_id.unwrap_or(0),
-            count: r.count,
-            enchant_level: r.enchant_level.unwrap_or(0),
-            loc: "MAIL".to_string(),
-            loc_data: message_id,
-            custom_type1: r.custom_type1.unwrap_or(0),
-            custom_type2: r.custom_type2.unwrap_or(0),
-            mana_left: r.mana_left,
-            time: r.time as i32,
-            augment_mineral: 0,
-            augment_option1: 0,
-            augment_option2: 0,
-            ensoul_options: [0; 2],
-            ensoul_special_option: 0,
-            appearance: Default::default(),
-        });
+        .unwrap_or_default();
+    // Attachments hang off the message through `loc_data`.
+    for r in super::character_load::with_extras(db, rows).await {
+        by_message.entry(r.loc_data).or_default().push(r);
     }
     (messages, by_message.into_iter().collect())
 }
@@ -151,4 +136,66 @@ pub(crate) async fn load_all_block_lists(
         }
     }
     out.into_iter().collect()
+}
+
+/// `MentorManager.load` (`SELECT * FROM character_mentees`) and, for everyone
+/// on either side, what `Mentee.load` reads of an offline character:
+/// `(mentor, mentee)` pairs and `(charId, char_name, base_class, level)`.
+pub(crate) async fn load_mentees(
+    db: &DatabaseConnection,
+) -> (Vec<(i32, i32)>, Vec<(i32, String, i32, i32)>) {
+    let pairs: Vec<(i32, i32)> = entity::character_mentees::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| (r.mentor_id, r.char_id))
+        .collect();
+    let ids: std::collections::BTreeSet<i32> = pairs.iter().flat_map(|&(a, b)| [a, b]).collect();
+    if ids.is_empty() {
+        return (pairs, Vec::new());
+    }
+    let infos = entity::characters::Entity::find()
+        .filter(entity::characters::Column::CharId.is_in(ids))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|c| (c.char_id, c.char_name, c.base_class, c.level.unwrap_or(1)))
+        .collect();
+    (pairs, infos)
+}
+
+/// Java's `MailMessage(ResultSet)`: `elementals` is six `;`-separated values;
+/// anything else leaves them all zero.
+fn parse_elementals(text: Option<&str>) -> [i32; 6] {
+    let mut out = [0; 6];
+    let Some(text) = text else {
+        return out;
+    };
+    let parts: Vec<&str> = text.split(';').collect();
+    if parts.len() == 6 {
+        for (slot, part) in out.iter_mut().zip(parts) {
+            *slot = part.trim().parse().unwrap_or(0);
+        }
+    }
+    out
+}
+
+/// Java `PartyMatchingHistoryTable`'s load: the newest
+/// `HISTORY_SIZE` rows. F125: Java reads them newest first and then appends
+/// new rooms at the end, so the order flipped on every restart and the
+/// overflow dropped the newest restored room; this returns them oldest first.
+pub(crate) async fn load_party_matching_history(db: &DatabaseConnection) -> Vec<(String, String)> {
+    let mut rows: Vec<(String, String)> = entity::party_matching_history::Entity::find()
+        .order_by_desc(entity::party_matching_history::Column::Id)
+        .limit(crate::model::matching_room::HISTORY_SIZE as u64)
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| (r.title.unwrap_or_default(), r.leader.unwrap_or_default()))
+        .collect();
+    rows.reverse();
+    rows
 }

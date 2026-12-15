@@ -171,6 +171,13 @@ fn overhit_kill_pays_bonus_exp_and_announces() {
                 && sm_id(p) == server_packets::sm_ids::OVER_HIT),
         "the killer is told it was an over-hit"
     );
+    assert!(
+        pkts.iter().any(|p| p[0] == 0xFE
+            && i16::from_le_bytes([p[1], p[2]]) == server_packets::opcodes::EX_MAGIC_ATTACK_INFO
+            && i32::from_le_bytes([p[11], p[12], p[13], p[14]])
+                == server_packets::magic_attack_info::OVERHIT),
+        "with the OVERHIT popup"
+    );
 }
 
 /// The bonus is capped at **25 %** of the exp share, however far the blow

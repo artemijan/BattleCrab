@@ -24,9 +24,22 @@ fn kill(world: &mut World, oid: i32, lost_exp: i64) {
         .get_component_mut::<Vitals>(&oid)
         .unwrap()
         .dead = true;
-    let p = world.objects.get_component_mut::<Player>(&oid).unwrap();
+    // Deep inside level 40, so a restore does not relevel them.
+    let exp = world.data.experience.exp_for_level(KILL_LEVEL) + BASE_EXP;
+    let p = &mut world.objects.get_component_mut::<Player>(&oid).unwrap();
+    p.level = KILL_LEVEL;
     p.lost_exp_on_death = lost_exp;
-    p.exp = 100_000;
+    p.exp = exp;
+}
+
+const KILL_LEVEL: i32 = 40;
+
+/// What `kill` leaves above the level's threshold.
+const BASE_EXP: i64 = 100;
+
+fn level_floor(world: &World, oid: i32) -> i64 {
+    let level = world.objects.get_component::<Player>(&oid).unwrap().level;
+    world.data.experience.exp_for_level(level)
 }
 
 fn is_dead(world: &World, oid: i32) -> bool {
@@ -154,6 +167,8 @@ fn a_living_player_gets_no_proposal() {
 #[test]
 fn accepting_revives_with_the_skills_percentages_and_restores_xp() {
     let (mut world, _db, _l) = cast_test_world();
+    // `restoreExp` is `addExp`, which relevels off the table.
+    world.data.experience = crate::data::ExperienceData::load_from(DIST);
     let _r = ingame_caster(&mut world, CID, REVIVER, 0, 0);
     let _c = ingame_caster(&mut world, TCID, CORPSE, 40, 0);
     kill(&mut world, CORPSE, 10_000);
@@ -176,10 +191,40 @@ fn accepting_revives_with_the_skills_percentages_and_restores_xp() {
     let p = world.objects.get_component::<Player>(&CORPSE).unwrap();
     assert_eq!(
         p.exp,
-        100_000 + 4_000,
+        level_floor(&world, CORPSE) + BASE_EXP + 4_000,
         "40% of the 10 000 lost XP is given back"
     );
     assert_eq!(p.lost_exp_on_death, 0, "and the debt is cleared");
+}
+
+/// `restoreExp` is `PlayerStat.addExp`: exp given back across a threshold
+/// brings the lost level back, and a PK's restored exp works off karma.
+#[test]
+fn restored_exp_relevels_and_works_off_karma() {
+    let (mut world, _db, _l) = cast_test_world();
+    world.data.experience = crate::data::ExperienceData::load_from(DIST);
+    let _c = ingame_caster(&mut world, TCID, CORPSE, 40, 0);
+    let lvl40 = world.data.experience.exp_for_level(40);
+    let lost = world.data.experience.exp_for_level(41) - lvl40;
+    {
+        let p = &mut world.objects.get_component_mut::<Player>(&CORPSE).unwrap();
+        p.level = 39;
+        p.exp = lvl40 - 1;
+        p.lost_exp_on_death = lost;
+        p.reputation = -100;
+    }
+    world
+        .objects
+        .get_component_mut::<Vitals>(&CORPSE)
+        .unwrap()
+        .dead = true;
+
+    do_revive_with(&mut world, CORPSE, 50, 30, 0, 100.0);
+
+    let p = world.objects.get_component::<Player>(&CORPSE).unwrap();
+    assert_eq!(p.exp, lvl40 - 1 + lost);
+    assert_eq!(p.level, 40, "the level comes back with the exp");
+    assert!(p.reputation > -100, "karma worked off: {}", p.reputation);
 }
 
 /// Declining consumes the proposal and leaves the corpse dead.

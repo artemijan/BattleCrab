@@ -149,7 +149,10 @@ pub fn char_info(
     w.write_string(&p.name);
     w.write_i16(p.race as i16);
     w.write_u8(p.is_female as u8);
-    w.write_i32(p.base_class_id); // root class id
+    // `getBaseTemplate().getPlayerClass().getRootClass()`.
+    w.write_i32(crate::model::class_names::root_class(
+        p.base_template_class(),
+    ));
 
     for slot in CHAR_INFO_PAPERDOLL_ORDER {
         let item_id = inventory.paperdoll_item_id(slot);
@@ -274,6 +277,6 @@ pub fn char_info(
     }
     w.write_u8(if p.true_hero { 100 } else { 0 }); // Java isTrueHero (//settruehero)
     w.write_u8(crate::network::user_info::hair_accessory_enabled(v) as u8);
-    w.write_u8(0); // used ability points
+    w.write_u8(v.ability_points_used() as u8); // used ability points
     w.into_bytes()
 }

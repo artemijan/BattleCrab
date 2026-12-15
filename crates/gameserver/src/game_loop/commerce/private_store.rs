@@ -22,6 +22,8 @@ use crate::network::server_packets::{self as sp, StoreLine};
 use crate::world::World;
 
 const STORE_TYPE_SELL: u8 = 1;
+/// Java `PrivateStoreType.SELL_MANAGE`: the sell manage window is open.
+const STORE_TYPE_SELL_MANAGE: u8 = 2;
 /// Java `PrivateStoreType.PACKAGE_SELL` — the whole list sells as one lot.
 const STORE_TYPE_PACKAGE_SELL: u8 = 8;
 
@@ -35,158 +37,242 @@ fn instance(object_id: i32, item_id: i32, count: i64, enchant: i32) -> ItemInsta
     ItemInstance::detached(object_id, item_id, count, enchant)
 }
 
-/// `RequestPrivateStoreManageSell` (0x30) / the `PrivateStore` player action:
-/// open the setup window — the owner's sellable inventory items plus any
-/// already in the store. `packaged` opens it in **package** mode
-/// (`/packagesale`, action 61), which the client renders differently and
-/// echoes back in `SetPrivateStoreListSell`.
-pub(crate) fn open_manage(world: &mut World, client_id: u32) {
-    open_manage_kind(world, client_id, false);
+/// A sell row as Java's `TradeItem(Item)` shows it: the seller's instance,
+/// attributes and all, at the row's count.
+fn offered(world: &World, owner: i32, s: &StoreItem) -> ItemInstance {
+    world
+        .objects
+        .get_component::<Inventory>(&owner)
+        .and_then(|inv| inv.by_object_id(s.object_id))
+        .map_or_else(
+            || instance(s.object_id, s.item_id, s.count, s.enchant),
+            |live| ItemInstance {
+                count: s.count,
+                enchant_level: s.enchant,
+                ..*live
+            },
+        )
 }
 
-/// The package-sell manage window (Java `PrivateStoreManageListSell(player,
-/// true)`).
-pub(crate) fn open_manage_package(world: &mut World, client_id: u32) {
-    open_manage_kind(world, client_id, true);
+fn store_type(world: &World, owner: i32) -> u8 {
+    world
+        .objects
+        .get_component::<crate::model::Player>(&owner)
+        .map_or(0, |p| p.store_type)
 }
 
-fn open_manage_kind(world: &mut World, client_id: u32, packaged: bool) {
-    let Some(owner) = player_of(world, client_id) else {
-        return;
-    };
-    if !can_open_private_store(world, client_id, owner) {
-        return;
+/// Java `Player.setPrivateStoreType`: clearing it also ends an unattended
+/// shop under `OfflineDisconnectFinished`.
+fn set_store_type(world: &mut World, owner: i32, store_type: u8) {
+    if let Some(p) = world
+        .objects
+        .get_component_mut::<crate::model::Player>(&owner)
+    {
+        p.store_type = store_type;
     }
-    let Some(inv) = world.objects.get_component::<Inventory>(&owner) else {
-        return;
+    if store_type == 0 {
+        super::offline_trade::on_store_type_cleared(world, owner);
+    }
+}
+
+fn is_alike_dead(world: &World, owner: i32) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::components::stats::Vitals>(&owner)
+        .is_none_or(|v| v.dead)
+}
+
+/// `PrivateStoreManageListSell(1 and 2, player, packaged)`: the owner's
+/// available items and the sell list.
+fn send_manage_sell_window(world: &mut World, client_id: u32, owner: i32, packaged: bool) {
+    let packets = {
+        let Some(inv) = world.objects.get_component::<Inventory>(&owner) else {
+            return;
+        };
+        let sellable: Vec<StoreLine> = inv
+            .unequipped_with_templates(&world.data.item_data)
+            // Java `getAvailableItems(sellList)`: `Item.isAvailable(owner,
+            // false, false)` over the unequipped items.
+            .filter(|(it, t)| {
+                crate::game_loop::items::item_lock::is_available(world, owner, it, t, false, false)
+                    && t.price > 0
+            })
+            .map(|(it, t)| StoreLine {
+                item: *it,
+                template: t,
+                price: 0,
+            })
+            .collect();
+        let in_store = store_lines(world, owner);
+        let adena = inventory::adena(world, owner);
+        [1, 2]
+            .map(|phase| sp::manage_list_sell(phase, owner, adena, &sellable, &in_store, packaged))
     };
-    let sellable: Vec<StoreLine> = inv
-        .unequipped_with_templates(&world.data.item_data)
-        // Java `TradeList.addItem` (behind `PrivateStoreManageListSell`)
-        // refuses untradable items — bound items never reach the window.
-        .filter(|(_, t)| !t.is_quest_item && t.is_tradable() && t.price > 0)
-        .map(|(it, t)| StoreLine {
-            item: *it,
-            template: t,
-            price: 0,
-        })
-        .collect();
-    let in_store = store_lines(world, owner);
-    let adena = inventory::adena(world, owner);
-    let packets = [1, 2]
-        .map(|phase| sp::manage_list_sell(phase, owner, adena, &sellable, &in_store, packaged));
     for packet in packets {
         send_to_client(world, client_id, packet);
     }
 }
 
-/// `SetPrivateStoreListSell` (0x31): activate the store with the given
-/// items+prices (validated against the owner's inventory). An empty list is a
-/// no-op; a valid list sits the owner with a titled store visible to others.
-/// `Player.getPrivateSellStoreLimit()` / `getPrivateBuyStoreLimit()` — the
-/// dwarf/non-dwarf base finalized through `Stat::TradeSell`/`TradeBuy`
-/// (Expand Trade), matching `ex_storage_max_count`'s reporting.
-fn store_slot_limit(world: &World, owner: i32, sell: bool) -> usize {
-    let race = world
-        .objects
-        .get_component::<crate::model::Player>(&owner)
-        .map_or(0, |p| p.race);
-    let is_dwarf = race == crate::enums::Race::Dwarf as i32;
-    let (stat, base) = if sell {
-        (
-            crate::model::stats::Stat::TradeSell,
-            if is_dwarf { 4 } else { 3 },
-        )
-    } else {
-        (
-            crate::model::stats::Stat::TradeBuy,
-            if is_dwarf { 5 } else { 4 },
-        )
+/// The `PrivateStore` user action (`PrivateStoreType.findById(optionId)`):
+/// a store of the same kind closes (a sell list is cleared), the owner
+/// stands, and the matching manage window opens.
+pub(crate) fn handle_store_action(world: &mut World, client_id: u32, option: i32) {
+    let Some(owner) = player_of(world, client_id) else {
+        return;
     };
-    world
-        .objects
-        .get_component::<crate::model::components::stats::StatModifiers>(&owner)
-        .map_or(base, |m| {
-            crate::model::stat_finalize::finalize(m, stat, f64::from(base)) as i32
-        })
-        .max(0) as usize
+    if !matches!(option, 0..=5 | 8 | 9) {
+        tracing::warn!("Incorrect private store type: {option}");
+        return;
+    }
+    if !can_open_private_store(world, client_id, owner) {
+        if in_no_store_zone(world, owner) {
+            send_cannot_open_here(world, client_id);
+        }
+        send_to_client(world, client_id, sp::action_failed());
+        return;
+    }
+    let current = store_type(world, owner);
+    match option {
+        1 | 2 | 8 if matches!(current, 1 | 2 | 8) => {
+            set_store_type(world, owner, 0);
+            if let Some(store) = world.objects.get_component_mut::<PrivateStore>(&owner) {
+                store.items.clear();
+                store.locked = false;
+            }
+        }
+        3 | 4 if matches!(current, 3 | 4) => set_store_type(world, owner, 0),
+        5 => {
+            set_store_type(world, owner, 0);
+            crate::game_loop::character::player_info::broadcast_user_info(world, owner);
+        }
+        _ => {}
+    }
+    if store_type(world, owner) != 0 {
+        return;
+    }
+    if crate::game_loop::character::sit_stand::is_sitting(world, owner) {
+        crate::game_loop::character::sit_stand::stand_up(world, owner);
+    }
+    match option {
+        1 | 2 | 8 => {
+            set_store_type(world, owner, STORE_TYPE_SELL_MANAGE);
+            send_manage_sell_window(world, client_id, owner, option == 8);
+        }
+        3 | 4 => {
+            set_store_type(world, owner, STORE_TYPE_BUY_MANAGE);
+            send_manage_buy_window(world, client_id);
+        }
+        5 => super::crafting::send_manage_list(world, client_id, owner),
+        _ => {}
+    }
 }
 
+/// `RequestPrivateStoreManageSell` (0x30): opens nothing (the user action
+/// does); a dead or Olympiad player gets an `ActionFailed`.
+pub(crate) fn handle_manage_sell(world: &mut World, client_id: u32) {
+    let Some(owner) = player_of(world, client_id) else {
+        return;
+    };
+    if is_alike_dead(world, owner) || world.olympiad.is_in_competition(owner) {
+        send_to_client(world, client_id, sp::action_failed());
+    }
+}
+
+/// `Player.getPrivateSellStoreLimit()`: `MaxPvtStoreSellSlots*` plus the
+/// `TRADE_SELL` stat (Expand Trade).
+pub(crate) fn sell_store_limit(world: &World, owner: i32) -> i32 {
+    store_limit(world, owner, true)
+}
+
+/// `Player.getPrivateBuyStoreLimit()`: `MaxPvtStoreBuySlots*` plus the
+/// `TRADE_BUY` stat.
+pub(crate) fn buy_store_limit(world: &World, owner: i32) -> i32 {
+    store_limit(world, owner, false)
+}
+
+fn store_limit(world: &World, owner: i32, sell: bool) -> i32 {
+    let dwarf = crate::game_loop::helpers::player_race(world, owner)
+        .is_some_and(|r| r == crate::enums::Race::Dwarf);
+    let cfg = &world.cfg.character;
+    let (stat, base) = match (sell, dwarf) {
+        (true, true) => (
+            crate::model::stats::Stat::TradeSell,
+            cfg.max_pvtstore_sell_slots_dwarf,
+        ),
+        (true, false) => (
+            crate::model::stats::Stat::TradeSell,
+            cfg.max_pvtstore_sell_slots_other,
+        ),
+        (false, true) => (
+            crate::model::stats::Stat::TradeBuy,
+            cfg.max_pvtstore_buy_slots_dwarf,
+        ),
+        (false, false) => (
+            crate::model::stats::Stat::TradeBuy,
+            cfg.max_pvtstore_buy_slots_other,
+        ),
+    };
+    let bonus = world
+        .objects
+        .get_component::<crate::model::components::stats::StatModifiers>(&owner)
+        .map_or(0, |m| {
+            crate::model::stat_finalize::finalize(m, stat, 0.0) as i32
+        });
+    base + bonus
+}
+
+/// `SetPrivateStoreListSell` (0x31): open the sell (or package) store.
 pub(crate) fn handle_set_list(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some((packaged, pkt)) = cp::commerce::PrivateStoreItemList::read_set_list(body) else {
+    let Some((packaged, lines)) = cp::commerce::PrivateStoreItemList::read_set_list(body) else {
         return;
     };
     let Some(owner) = player_of(world, client_id) else {
         return;
     };
-    // "Check maximum number of allowed slots for pvt shops" — the raw list
-    // length against `getPrivateSellStoreLimit()`, refused with SM 1036
-    // before any validation, as in Java.
-    if pkt.items.len() > store_slot_limit(world, owner, true) {
-        send_to_client(
+    let cap = world.cfg.character.max_item_in_packet().max(0) as usize;
+    let lines = lines.filter(|l| l.len() <= cap);
+    let Some(lines) = lines else {
+        send_sm_bare_to_client(world, client_id, sp::sm_ids::INCORRECT_ITEM_COUNT);
+        set_store_type(world, owner, 0);
+        crate::game_loop::character::player_info::broadcast_user_info(world, owner);
+        return;
+    };
+    if !crate::game_loop::helpers::allows_transaction(world, owner) {
+        send_sm_bare_to_client(
             world,
             client_id,
-            sp::system_message_with(
-                sp::sm_ids::YOU_HAVE_EXCEEDED_THE_QUANTITY_THAT_CAN_BE_INPUTTED,
-                &[],
-            ),
+            sp::sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT,
         );
         return;
     }
-    // Java `Item.addToTradeList`'s `(MAX_ADENA / count) < price` per-line
-    // guard, then the running total seeded with the seller's held adena
-    // (`totalCost = player.getAdena()` — Java counts the coins already in the
-    // pocket toward the cap). Either overflow punishes.
-    let mut total: i64 = world
-        .objects
-        .get_component::<Inventory>(&owner)
-        .map(|inv| inv.count_of(ADENA_ID))
-        .unwrap_or(0);
-    for (_, count, price) in &pkt.items {
-        if (*count > 0 && (MAX_ADENA / count) < *price) || {
-            total = total.saturating_add(count.saturating_mul(*price));
-            total > MAX_ADENA
-        } {
-            crate::game_loop::moderation::punishment::illegal_action(
-                world,
-                owner,
-                &format!(
-                    "Player {owner} tried to set price more than {MAX_ADENA} adena in Private Store - Sell."
-                ),
-            );
-            return;
-        }
-    }
-    let mut items = Vec::new();
-    for (obj_id, count, price) in pkt.items {
-        let Some(inv) = world.objects.get_component::<Inventory>(&owner) else {
-            return;
-        };
-        let Some(inst) = inv.by_object_id(obj_id) else {
-            continue;
-        };
-        // Can't sell equipped/quest/untradable items, or more than held.
-        if inv.paperdoll_slot_of(obj_id).is_some()
-            || world
-                .data
-                .item_data
-                .get(inst.item_id)
-                .is_some_and(|t| t.is_quest_item || !t.is_tradable())
-        {
-            continue;
-        }
-        let count = count.min(inst.count);
-        items.push(StoreItem {
-            object_id: obj_id,
-            item_id: inst.item_id,
-            count,
-            price,
-            enchant: inst.enchant_level,
-        });
-    }
-    if items.is_empty() {
+    if crate::game_loop::combat::has_attack_stance(world, owner)
+        || crate::game_loop::combat::duel::is_in_duel(world, owner)
+    {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sp::sm_ids::WHILE_YOU_ARE_ENGAGED_IN_COMBAT_YOU_CANNOT_OPERATE_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP,
+        );
+        send_manage_sell_window(world, client_id, owner, packaged);
+        send_to_client(world, client_id, sp::action_failed());
         return;
     }
+    if in_no_store_zone(world, owner) {
+        send_manage_sell_window(world, client_id, owner, packaged);
+        send_cannot_open_here(world, client_id);
+        send_to_client(world, client_id, sp::action_failed());
+        return;
+    }
+    if lines.len() as i32 > sell_store_limit(world, owner) {
+        send_manage_sell_window(world, client_id, owner, packaged);
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sp::sm_ids::YOU_HAVE_EXCEEDED_THE_QUANTITY_THAT_CAN_BE_INPUTTED,
+        );
+        return;
+    }
+    // `tradeList.clear()` and `setPackaged`: the title stays.
     let title = world
         .objects
         .get_component::<PrivateStore>(&owner)
@@ -195,33 +281,116 @@ pub(crate) fn handle_set_list(world: &mut World, client_id: u32, body: &[u8]) {
     world.objects.add_components(
         &owner,
         PrivateStore {
-            items,
+            items: Vec::new(),
             title: title.clone(),
             packaged,
+            locked: false,
         },
     );
-    if let Some(p) = world
-        .objects
-        .get_component_mut::<crate::model::Player>(&owner)
-    {
-        p.store_type = if packaged {
+    // `totalCost` starts at the adena held.
+    let max_adena = world.cfg.character.max_adena;
+    let mut total = inventory::adena(world, owner);
+    for (object_id, count, price) in lines {
+        if max_adena / count < price {
+            send_sm_bare_to_client(
+                world,
+                client_id,
+                sp::sm_ids::YOU_HAVE_EXCEEDED_YOUR_OUT_OF_POCKET_ADENA_LIMIT,
+            );
+            return;
+        }
+        if let Some(line) = sell_list_line(world, owner, object_id, count, price)
+            && let Some(store) = world.objects.get_component_mut::<PrivateStore>(&owner)
+        {
+            store.items.push(line);
+        }
+        total = total.saturating_add(count * price);
+        if total > max_adena {
+            send_sm_bare_to_client(
+                world,
+                client_id,
+                sp::sm_ids::YOU_HAVE_EXCEEDED_YOUR_OUT_OF_POCKET_ADENA_LIMIT,
+            );
+            return;
+        }
+    }
+    crate::game_loop::character::sit_stand::sit_down(world, owner);
+    set_store_type(
+        world,
+        owner,
+        if packaged {
             STORE_TYPE_PACKAGE_SELL
         } else {
             STORE_TYPE_SELL
-        };
-    }
-    // Java broadcasts `ExPrivateStoreSetWholeMsg` for a package store and
-    // `PrivateStoreMsgSell` for a normal one — the two title packets the client
-    // renders above the seller's head.
-    broadcast_store(world, owner, &title, packaged);
+        },
+    );
+    crate::game_loop::character::player_info::broadcast_user_info(world, owner);
+    let packet = if packaged {
+        sp::ex_private_store_whole_msg(owner, &title)
+    } else {
+        sp::msg_sell(owner, &title)
+    };
+    broadcast::broadcast_including_self(world, owner, &packet);
 }
 
-/// `RequestPrivateStoreQuitSell` (0x96): close the store.
+/// Java `TradeList.addItem(objectId, count, price)` for the sell list: every
+/// refusal is silent. F130: the item must be the owner's and not worn.
+fn sell_list_line(
+    world: &World,
+    owner: i32,
+    object_id: i32,
+    count: i64,
+    price: i64,
+) -> Option<StoreItem> {
+    let store = world.objects.get_component::<PrivateStore>(&owner)?;
+    if store.locked {
+        return None;
+    }
+    let inv = world.objects.get_component::<Inventory>(&owner)?;
+    let item = *inv.by_object_id(object_id)?;
+    if inv.paperdoll_slot_of(object_id).is_some() {
+        return None;
+    }
+    let t = world.data.item_data.get(item.item_id)?;
+    let gm_exempt = world.cfg.general.gm_trade_restricted_items
+        && crate::game_loop::helpers::is_gm(world, owner);
+    if !(crate::game_loop::items::item_lock::is_tradeable(world, &item, t) || gm_exempt)
+        || t.is_quest_item
+    {
+        return None;
+    }
+    if count <= 0
+        || count > item.count
+        || (!t.is_stackable && count > 1)
+        || world.cfg.character.max_adena / count < price
+        || store.items.iter().any(|s| s.object_id == object_id)
+    {
+        return None;
+    }
+    Some(StoreItem {
+        object_id,
+        item_id: item.item_id,
+        count,
+        price,
+        enchant: item.enchant_level,
+    })
+}
+
+/// Java's store close (`RequestPrivateStoreQuitSell` / `QuitBuy`, a hit
+/// taken in store mode): no store type, stand up, `broadcastUserInfo`. The
+/// lists stay, as Java's `TradeList`s do.
+pub(crate) fn quit_store(world: &mut World, owner: i32) {
+    set_store_type(world, owner, 0);
+    crate::game_loop::character::sit_stand::stand_up(world, owner);
+    crate::game_loop::character::player_info::broadcast_user_info(world, owner);
+}
+
+/// `RequestPrivateStoreQuitSell` (0x96).
 pub(crate) fn handle_quit(world: &mut World, client_id: u32) {
     let Some(owner) = player_of(world, client_id) else {
         return;
     };
-    close_store(world, owner);
+    quit_store(world, owner);
 }
 
 /// A customer clicked the store owner (`Action`): show them the store.
@@ -242,8 +411,130 @@ pub(crate) fn open_buyer_view(world: &mut World, client_id: u32, buyer: i32, sel
     send_to_client(world, client_id, packet);
 }
 
-/// `RequestPrivateStoreBuy` (0x83): a customer buys items from `seller`'s store —
-/// items move seller→buyer, adena buyer→seller. The store closes when emptied.
+/// The opening `RequestPrivateStoreBuy` and `RequestPrivateStoreSell` share:
+/// the malformed list, the event registration, the flood message, then the
+/// store owner in `INTERACTION_DISTANCE` and the same instance. `None` means
+/// refused.
+fn store_request_opening(
+    world: &mut World,
+    client_id: u32,
+    customer: i32,
+    store_player: i32,
+    lines: Option<usize>,
+    flood_text: &str,
+) -> bool {
+    if lines.is_none_or(|n| n > world.cfg.character.max_item_in_packet().max(0) as usize) {
+        send_to_client(world, client_id, sp::action_failed());
+        return false;
+    }
+    if world
+        .objects
+        .get_component::<crate::model::Player>(&customer)
+        .is_some_and(|p| p.is_registered_on_event())
+    {
+        crate::game_loop::helpers::send_message(
+            world,
+            client_id,
+            "You cannot open a private store while participating in an event.",
+        );
+        return false;
+    }
+    if !crate::game_loop::client::flood::gate(
+        world,
+        client_id,
+        crate::config::flood_protector::FloodAction::Transaction,
+    ) {
+        crate::game_loop::helpers::send_message(world, client_id, flood_text);
+        return false;
+    }
+    world
+        .objects
+        .has_component::<crate::model::Player>(&store_player)
+        && crate::geo::distance::within_3d(
+            world,
+            customer,
+            store_player,
+            crate::game_loop::combat::target::INTERACTION_DISTANCE,
+        )
+        && crate::game_loop::helpers::instance_of(world, customer)
+            == crate::game_loop::helpers::instance_of(world, store_player)
+}
+
+/// The access-level refusal both store requests end their checks with.
+fn refuse_without_transactions(world: &mut World, client_id: u32, customer: i32) -> bool {
+    if crate::game_loop::helpers::allows_transaction(world, customer) {
+        return false;
+    }
+    crate::game_loop::helpers::send_message(
+        world,
+        client_id,
+        "Transactions are disabled for your Access Level.",
+    );
+    send_to_client(world, client_id, sp::action_failed());
+    true
+}
+
+/// The store-purchase messages (`TradeList.privateStoreBuy` /
+/// `privateStoreSell`): "C1 purchased" to `seller_side`, "You have purchased
+/// from C1" to `buyer_side`, with the count for a stackable item.
+fn send_purchase_messages(
+    world: &World,
+    buyer_side: i32,
+    seller_side: i32,
+    item_id: i32,
+    count: i64,
+) {
+    let buyer_name = crate::game_loop::helpers::player_name_or_empty(world, buyer_side);
+    let seller_name = crate::game_loop::helpers::player_name_or_empty(world, seller_side);
+    let stackable = world
+        .data
+        .item_data
+        .get(item_id)
+        .is_some_and(|t| t.is_stackable);
+    let (to_seller, to_buyer) = if stackable {
+        (
+            sp::system_message_with(
+                sp::sm_ids::C1_PURCHASED_S3_S2_S,
+                &[
+                    sp::SmParam::Text(buyer_name),
+                    sp::SmParam::ItemName(item_id),
+                    sp::SmParam::Long(count),
+                ],
+            ),
+            sp::system_message_with(
+                sp::sm_ids::YOU_HAVE_PURCHASED_S3_S2_S_FROM_C1,
+                &[
+                    sp::SmParam::Text(seller_name),
+                    sp::SmParam::ItemName(item_id),
+                    sp::SmParam::Long(count),
+                ],
+            ),
+        )
+    } else {
+        (
+            sp::system_message_with(
+                sp::sm_ids::C1_PURCHASED_S2,
+                &[
+                    sp::SmParam::Text(buyer_name),
+                    sp::SmParam::ItemName(item_id),
+                ],
+            ),
+            sp::system_message_with(
+                sp::sm_ids::YOU_HAVE_PURCHASED_S2_FROM_C1,
+                &[
+                    sp::SmParam::Text(seller_name),
+                    sp::SmParam::ItemName(item_id),
+                ],
+            ),
+        )
+    };
+    crate::game_loop::helpers::send_to_player(world, seller_side, to_seller);
+    crate::game_loop::helpers::send_to_player(world, buyer_side, to_buyer);
+}
+
+/// `RequestPrivateStoreBuy` (0x83): a customer buys from `seller`'s sell
+/// store. Ends `setPrivateStoreType(NONE)` + `broadcastUserInfo` once the
+/// store is empty.
 pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::commerce::PrivateStoreItemList::read_buy(body) else {
         return;
@@ -251,25 +542,34 @@ pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(buyer) = player_of(world, client_id) else {
         return;
     };
-    // Java `RequestPrivateStoreBuy`: a cursed wielder can't buy from a store.
-    if crate::game_loop::items::cursed_weapon::is_cursed(world, buyer) {
-        return;
-    }
-    let seller = pkt.target_object_id;
-    if seller == buyer
-        || !world
-            .objects
-            .get_component::<crate::model::Player>(&seller)
-            .is_some_and(|p| is_sell_store(p.store_type))
+    let seller = pkt.store_player;
+    if !store_request_opening(
+        world,
+        client_id,
+        buyer,
+        seller,
+        pkt.items.as_ref().map(Vec::len),
+        "You are buying items too fast.",
+    ) || crate::game_loop::items::cursed_weapon::is_cursed(world, buyer)
     {
         return;
     }
-    // Java: a package store is all-or-nothing — asking for fewer lines than it
-    // holds is treated as a bot signature and punished.
+    let mut items = pkt.items.unwrap_or_default();
+    if !world
+        .objects
+        .get_component::<crate::model::Player>(&seller)
+        .is_some_and(|p| is_sell_store(p.store_type))
+        || !world.objects.has_component::<PrivateStore>(&seller)
+    {
+        return;
+    }
+    if refuse_without_transactions(world, client_id, buyer) {
+        return;
+    }
     let package_short = world
         .objects
         .get_component::<PrivateStore>(&seller)
-        .is_some_and(|s| s.packaged && s.items.len() > pkt.items.len());
+        .is_some_and(|s| s.packaged && s.items.len() > items.len());
     if package_short {
         crate::game_loop::moderation::punishment::illegal_action(
             world,
@@ -278,89 +578,204 @@ pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
                 "[RequestPrivateStoreBuy] player {buyer} tried to buy less items than sold by package-sell, ban this player for bot usage!"
             ),
         );
+        return;
+    }
+    let result = private_store_buy(world, buyer, seller, &mut items);
+    if result > 0 {
         send_to_client(world, client_id, sp::action_failed());
+        if result > 1 {
+            tracing::warn!(
+                "PrivateStore buy has failed due to invalid list or request. Player: {buyer}, Private store of: {seller}"
+            );
+        }
         return;
     }
-    // Match each requested line against the live store + verify the seller still
-    // holds the item, and total the price.
-    let mut buys: Vec<(i32, i32, i64, i32)> = Vec::new(); // (obj_id, item_id, count, enchant)
-    let mut total: i64 = 0;
-    for (obj_id, count, price) in &pkt.items {
-        let Some(store) = world.objects.get_component::<PrivateStore>(&seller) else {
-            return;
-        };
-        let Some(line) = store
-            .items
-            .iter()
-            .find(|s| s.object_id == *obj_id && s.price == *price)
-        else {
-            continue;
-        };
-        let held = world
-            .objects
-            .get_component::<Inventory>(&seller)
-            .and_then(|inv| {
-                inv.items()
-                    .iter()
-                    .find(|it| it.object_id == *obj_id)
-                    .map(|it| it.count)
-            })
-            .unwrap_or(0);
-        let n = (*count).min(line.count).min(held);
-        if n <= 0 {
-            continue;
-        }
-        total = total.saturating_add(line.price * n);
-        buys.push((*obj_id, line.item_id, n, line.enchant));
-    }
-    if buys.is_empty() || inventory::adena(world, buyer) < total {
-        send_to_client(
-            world,
-            client_id,
-            sp::system_message_with(sp::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA, &[]),
-        );
-        return;
-    }
-    // Move the items seller → buyer.
-    let mut seller_changes = Vec::new();
-    for &(obj_id, item_id, n, enchant) in &buys {
-        if let Some(change) = inventory::remove_inventory_item_change(world, seller, obj_id, n) {
-            seller_changes.push(change);
-        }
-        // Buyer gets a fresh instance preserving enchant.
-        inventory::give_transferred_item(world, buyer, item_id, n, enchant);
-        // Reduce the store line.
-        if let Some(store) = world.objects.get_component_mut::<PrivateStore>(&seller) {
-            if let Some(line) = store.items.iter_mut().find(|s| s.object_id == obj_id) {
-                line.count -= n;
-            }
-            store.items.retain(|s| s.count > 0);
-        }
-    }
-    // Adena buyer → seller.
-    if let Some(inv) = world.objects.get_component_mut::<Inventory>(&buyer) {
-        inv.remove_item(ADENA_ID, total);
-    }
-    inventory::add_inventory_item(world, seller, ADENA_ID, total);
-
-    // Refresh both inventories.
-    inventory::send_inventory_item_list(world, buyer);
-    inventory::send_inventory_item_list(world, seller);
-    let _ = seller_changes;
-
-    // Close the store if empty, else re-show the buyer view.
-    let empty = world
+    super::offline_trade::on_transaction(world, seller);
+    if world
         .objects
         .get_component::<PrivateStore>(&seller)
-        .is_none_or(|s| s.items.is_empty());
-    if empty {
-        close_store(world, seller);
-    } else {
-        open_buyer_view(world, client_id, buyer, seller);
+        .is_none_or(|s| s.items.is_empty())
+    {
+        store_sold_out(world, seller);
     }
-    // Java `RequestPrivateStoreBuy`: `onTransaction(storePlayer, itemCount == 0,
-    // false)` — an unattended shop's rows follow every sale.
-    super::offline_trade::on_transaction(world, seller);
+}
+
+fn lock_sell_store(world: &mut World, owner: i32) {
+    if let Some(store) = world.objects.get_component_mut::<PrivateStore>(&owner) {
+        store.locked = true;
+    }
+}
+
+/// Java `TradeList.privateStoreBuy`: 0 on success, 1 refused, 2 an invalid
+/// list or request. Request lines are clamped to the store's count in place.
+fn private_store_buy(
+    world: &mut World,
+    buyer: i32,
+    owner: i32,
+    items: &mut [(i32, i64, i64)],
+) -> u8 {
+    let Some(store) = world.objects.get_component::<PrivateStore>(&owner).cloned() else {
+        return 1;
+    };
+    if store.locked {
+        return 1;
+    }
+    // `validate()`: every store line still manipulable and held.
+    let valid = store.items.iter().all(|line| {
+        crate::game_loop::items::item_lock::check_item_manipulation(
+            world,
+            owner,
+            line.object_id,
+            line.count,
+        )
+        .is_some_and(|it| it.count >= 1)
+    });
+    if !valid {
+        lock_sell_store(world, owner);
+        return 1;
+    }
+    let max_adena = world.cfg.character.max_adena;
+    let (mut slots, mut weight, mut total_price): (i64, i64, i64) = (0, 0, 0);
+    for (object_id, count, price) in items.iter_mut() {
+        // The first store line with this object id; only a matching price
+        // counts as found.
+        let found = match store.items.iter().find(|ti| ti.object_id == *object_id) {
+            Some(ti) if ti.price == *price => {
+                if ti.count < *count {
+                    *count = ti.count;
+                }
+                true
+            }
+            _ => false,
+        };
+        if !found {
+            if store.packaged {
+                crate::game_loop::moderation::punishment::illegal_action(
+                    world,
+                    buyer,
+                    &format!(
+                        "[TradeList.privateStoreBuy()] player {buyer} tried to cheat the package sell and buy only a part of the package! Ban this player for bot usage!"
+                    ),
+                );
+                return 2;
+            }
+            *count = 0;
+            continue;
+        }
+        if max_adena / *count < *price {
+            lock_sell_store(world, owner);
+            return 1;
+        }
+        total_price += *count * *price;
+        if max_adena < total_price || total_price < 0 {
+            lock_sell_store(world, owner);
+            return 1;
+        }
+        let Some(old) = crate::game_loop::items::item_lock::check_item_manipulation(
+            world, owner, *object_id, *count,
+        ) else {
+            lock_sell_store(world, owner);
+            return 2;
+        };
+        let Some(t) = world.data.item_data.get(old.item_id) else {
+            continue;
+        };
+        if !crate::game_loop::items::item_lock::is_tradeable(world, &old, t) {
+            lock_sell_store(world, owner);
+            return 2;
+        }
+        // F129: Java sums the weight and slots into `int`s, which wrap.
+        weight = weight.saturating_add(count.saturating_mul(i64::from(t.weight)));
+        if !t.is_stackable {
+            slots += *count;
+        } else if world
+            .objects
+            .get_component::<Inventory>(&buyer)
+            .is_none_or(|inv| inv.count_of(old.item_id) == 0)
+        {
+            slots += 1;
+        }
+    }
+    if total_price > inventory::adena(world, buyer) {
+        crate::game_loop::helpers::send_sm_bare_to_player(
+            world,
+            buyer,
+            sp::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA,
+        );
+        return 1;
+    }
+    if !crate::game_loop::stats::weight::validate_weight(world, buyer, weight) {
+        crate::game_loop::helpers::send_sm_bare_to_player(
+            world,
+            buyer,
+            sp::sm_ids::YOU_HAVE_EXCEEDED_THE_WEIGHT_LIMIT,
+        );
+        return 1;
+    }
+    if !crate::game_loop::stats::weight::validate_capacity(world, buyer, slots) {
+        crate::game_loop::helpers::send_sm_bare_to_player(
+            world,
+            buyer,
+            sp::sm_ids::YOUR_INVENTORY_IS_FULL,
+        );
+        return 1;
+    }
+    if let Some(inv) = world.objects.get_component_mut::<Inventory>(&buyer) {
+        inv.remove_item(ADENA_ID, total_price);
+    }
+    inventory::add_inventory_item(world, owner, ADENA_ID, total_price);
+    let buyer_name = crate::game_loop::helpers::player_name_or_empty(world, buyer);
+    let mut ok = true;
+    for &(object_id, count, _) in items.iter() {
+        if count == 0 {
+            continue;
+        }
+        let Some(src) = crate::game_loop::items::item_lock::check_item_manipulation(
+            world, owner, object_id, count,
+        ) else {
+            lock_sell_store(world, owner);
+            ok = false;
+            break;
+        };
+        if inventory::remove_inventory_item_change(world, owner, object_id, count).is_none() {
+            ok = false;
+            break;
+        }
+        inventory::give_transferred_item(world, buyer, &src, count);
+        // `removeItem(objectId, -1, count)`.
+        if let Some(store) = world.objects.get_component_mut::<PrivateStore>(&owner)
+            && let Some(i) = store.items.iter().position(|s| s.object_id == object_id)
+        {
+            if store.items[i].count > count {
+                store.items[i].count -= count;
+            } else {
+                store.items.remove(i);
+            }
+        }
+        send_purchase_messages(world, buyer, owner, src.item_id, count);
+        crate::game_loop::helpers::send_to_player(
+            world,
+            owner,
+            sp::ex_private_store_selling_result(object_id, count, &buyer_name),
+        );
+    }
+    inventory::send_inventory_item_list(world, owner);
+    inventory::send_inventory_item_list(world, buyer);
+    if ok { 0 } else { 2 }
+}
+
+/// What both store requests do once a store's list is empty: Java
+/// `setPrivateStoreType(NONE)` (which also ends an unattended shop under
+/// `OfflineDisconnectFinished`) and `broadcastUserInfo`.
+fn store_sold_out(world: &mut World, owner: i32) {
+    if let Some(p) = world
+        .objects
+        .get_component_mut::<crate::model::Player>(&owner)
+    {
+        p.store_type = 0;
+    }
+    crate::game_loop::character::player_info::broadcast_user_info(world, owner);
+    super::offline_trade::on_store_type_cleared(world, owner);
 }
 
 // --- helpers ---
@@ -377,7 +792,7 @@ fn store_lines(world: &World, owner: i32) -> Vec<StoreLine<'_>> {
                 .filter_map(|s| {
                     let t = world.data.item_data.get(s.item_id)?;
                     Some(StoreLine {
-                        item: instance(s.object_id, s.item_id, s.count, s.enchant),
+                        item: offered(world, owner, s),
                         template: t,
                         price: s.price,
                     })
@@ -385,50 +800,6 @@ fn store_lines(world: &World, owner: i32) -> Vec<StoreLine<'_>> {
                 .collect()
         })
         .unwrap_or_default()
-}
-
-/// Activate the store visually: the store title to self + nearby, and a CharInfo
-/// re-send so the store byte / sitting shows on other clients.
-fn broadcast_store(world: &mut World, owner: i32, title: &str, packaged: bool) {
-    let packet = if packaged {
-        sp::ex_private_store_whole_msg(owner, title)
-    } else {
-        sp::msg_sell(owner, title)
-    };
-    broadcast::broadcast_including_self(world, owner, &packet);
-    crate::game_loop::character::player_info::broadcast_user_info(world, owner);
-}
-
-/// Clear the store, drop the store byte, and re-broadcast.
-/// `setPrivateStoreType(NONE)` from outside the store handlers — the seated
-/// shopkeeper who just took a hit (Java `PlayerStatus.reduceHp`). Routes to
-/// whichever store kind is actually open so the right close packet goes out.
-pub(crate) fn close_any_store(world: &mut World, owner: i32) {
-    if is_buy_store_owner(world, owner)
-        || world
-            .objects
-            .get_component::<crate::model::Player>(&owner)
-            .is_some_and(|p| p.store_type == STORE_TYPE_BUY_MANAGE)
-    {
-        close_buy_store(world, owner);
-    } else {
-        close_store(world, owner);
-    }
-}
-
-fn close_store(world: &mut World, owner: i32) {
-    world.objects.remove_component::<PrivateStore>(&owner);
-    if let Some(p) = world
-        .objects
-        .get_component_mut::<crate::model::Player>(&owner)
-    {
-        p.store_type = 0;
-    }
-    broadcast::broadcast_including_self(world, owner, &sp::msg_sell(owner, ""));
-    crate::game_loop::character::player_info::broadcast_user_info(world, owner);
-    // Java `Player.setPrivateStoreType(NONE)` → `OFFLINE_DISCONNECT_FINISHED`:
-    // an unattended shop that sold out leaves the world.
-    super::offline_trade::on_store_type_cleared(world, owner);
 }
 
 /// Whether the object is a store owner (for `Action` routing).
@@ -455,33 +826,36 @@ use crate::model::components::commerce::{PrivateBuyStore, WantedItem};
 
 const STORE_TYPE_BUY: u8 = 3;
 const STORE_TYPE_BUY_MANAGE: u8 = 4;
-/// `Inventory.MAX_ADENA`.
-const MAX_ADENA: i64 = 99_900_000_000;
 
-/// `RequestPrivateStoreManageBuy` (0x99) → `Player.tryOpenPrivateBuyStore`:
-/// open the setup window (the owner's inventory as a price reference, plus
-/// whatever is already on the wanted list) and flag them BUY_MANAGE.
+/// `RequestPrivateStoreManageBuy` (0x99): a dead or Olympiad player is
+/// ignored; anyone else goes through `Player.tryOpenPrivateBuyStore`.
 pub(crate) fn open_manage_buy(world: &mut World, client_id: u32) {
     let Some(owner) = player_of(world, client_id) else {
         return;
     };
-    // Java: an already-open buy store is torn down first (`setPrivateStoreType
-    // (NONE)`), so re-opening the manage window closes the live store.
-    if world
-        .objects
-        .get_component::<crate::model::Player>(&owner)
-        .map(|p| p.store_type)
-        == Some(STORE_TYPE_BUY)
-    {
-        close_buy_store(world, owner);
+    if is_alike_dead(world, owner) || world.olympiad.is_in_competition(owner) {
+        return;
     }
-    if let Some(p) = world
-        .objects
-        .get_component_mut::<crate::model::Player>(&owner)
-    {
-        p.store_type = STORE_TYPE_BUY_MANAGE;
+    if !can_open_private_store(world, client_id, owner) {
+        if in_no_store_zone(world, owner) {
+            send_cannot_open_here(world, client_id);
+        }
+        send_to_client(world, client_id, sp::action_failed());
+        return;
     }
-    send_manage_buy_window(world, client_id);
+    if matches!(
+        store_type(world, owner),
+        STORE_TYPE_BUY | STORE_TYPE_BUY_MANAGE
+    ) {
+        set_store_type(world, owner, 0);
+    }
+    if store_type(world, owner) == 0 {
+        if crate::game_loop::character::sit_stand::is_sitting(world, owner) {
+            crate::game_loop::character::sit_stand::stand_up(world, owner);
+        }
+        set_store_type(world, owner, STORE_TYPE_BUY_MANAGE);
+        send_manage_buy_window(world, client_id);
+    }
 }
 
 /// Re-send `PrivateStoreManageListBuy` **without** touching the store type —
@@ -491,22 +865,17 @@ fn send_manage_buy_window(world: &mut World, client_id: u32) {
     let Some(owner) = player_of(world, client_id) else {
         return;
     };
-    let collar = crate::game_loop::servitor::active_pet_collar(world, owner);
     let packets = {
         let Some(inv) = world.objects.get_component::<Inventory>(&owner) else {
             return;
         };
         // Java `getUniqueItems(false, true, true)`: one line per item id, no
-        // adena, and only items `isAvailable(owner, false, false)` — not
-        // equipped, not a quest item, tradable, not the summoned pet's collar.
+        // adena, and only items `isAvailable(owner, false, false)`.
         let mut seen = std::collections::HashSet::new();
         let inventory: Vec<StoreLine> = inv
             .unequipped_with_templates(&world.data.item_data)
             .filter(|(it, t)| {
-                it.item_id != crate::data::item_data::ADENA_ID
-                    && !t.is_quest_item
-                    && t.is_tradable()
-                    && collar != Some(it.object_id)
+                crate::game_loop::items::item_lock::is_available(world, owner, it, t, false, false)
             })
             // The duplicate check runs on what was kept, so an equipped first
             // copy doesn't hide a spare one.
@@ -526,90 +895,48 @@ fn send_manage_buy_window(world: &mut World, client_id: u32) {
     }
 }
 
-/// `SetPrivateStoreListBuy` (0x9A): open the store for business. Java's gates,
-/// in order — combat/duel, the store limit, per-line and total price overflow,
-/// and "can you actually afford everything you just asked for".
+/// `SetPrivateStoreListBuy` (0x9A): open the buy store.
 pub(crate) fn handle_set_list_buy(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(owner) = player_of(world, client_id) else {
         return;
     };
-    let Some(lines) = cp::commerce::PrivateStoreItemList::read_set_list_buy(body) else {
-        // Java: a malformed list drops the store type back to NONE.
-        close_buy_store(world, owner);
+    let lines = cp::commerce::PrivateStoreItemList::read_set_list_buy(body).filter(|l| {
+        l.len() <= world.cfg.character.max_item_in_packet().max(0) as usize
+            && l.iter()
+                .all(|w| world.data.item_data.get(w.item_id).is_some())
+    });
+    let Some(lines) = lines else {
+        set_store_type(world, owner, 0);
+        crate::game_loop::character::player_info::broadcast_user_info(world, owner);
         return;
     };
-    // `AttackStanceTaskManager.hasAttackStanceTask(player) || player.isInDuel()`.
-    if crate::game_loop::combat::has_attack_stance(world, owner) {
+    if !crate::game_loop::helpers::allows_transaction(world, owner) {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sp::sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT,
+        );
+        return;
+    }
+    if crate::game_loop::combat::has_attack_stance(world, owner)
+        || crate::game_loop::combat::duel::is_in_duel(world, owner)
+    {
         send_sm_bare_to_client(
             world,
             client_id,
             sp::sm_ids::WHILE_YOU_ARE_ENGAGED_IN_COMBAT_YOU_CANNOT_OPERATE_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP,
         );
         send_manage_buy_window(world, client_id);
+        send_to_client(world, client_id, sp::action_failed());
         return;
     }
-    let limit = private_store_limit(world, owner);
-    if lines.len() as i32 > limit {
-        send_sm_bare_to_client(
-            world,
-            client_id,
-            sp::sm_ids::YOU_HAVE_EXCEEDED_THE_QUANTITY_THAT_CAN_BE_INPUTTED,
-        );
+    if in_no_store_zone(world, owner) {
         send_manage_buy_window(world, client_id);
+        send_cannot_open_here(world, client_id);
+        send_to_client(world, client_id, sp::action_failed());
         return;
     }
-
-    let mut items = Vec::with_capacity(lines.len());
-    let mut total: i64 = 0;
-    for line in &lines {
-        if world.data.item_data.get(line.item_id).is_none() {
-            continue;
-        }
-        // `(MAX_ADENA / count) < price` — the per-line overflow guard; either
-        // overflow punishes (Java `handleIllegalPlayerAction`).
-        if line.count > 0 && (MAX_ADENA / line.count) < line.price {
-            crate::game_loop::moderation::punishment::illegal_action(
-                world,
-                owner,
-                &format!(
-                    "Player {owner} tried to set price more than {MAX_ADENA} adena in Private Store - Buy."
-                ),
-            );
-            return;
-        }
-        total = total.saturating_add(line.count.saturating_mul(line.price));
-        if total > MAX_ADENA {
-            crate::game_loop::moderation::punishment::illegal_action(
-                world,
-                owner,
-                &format!(
-                    "Player {owner} tried to set total price more than {MAX_ADENA} adena in Private Store - Buy."
-                ),
-            );
-            return;
-        }
-        items.push(WantedItem {
-            item_id: line.item_id,
-            count: line.count,
-            price: line.price,
-            enchant: line.enchant,
-        });
-    }
-    if items.is_empty() {
-        close_buy_store(world, owner);
-        return;
-    }
-    // "The purchase price is higher than the amount of money that you have."
-    if total > inventory::adena(world, owner) {
-        send_sm_bare_to_client(
-            world,
-            client_id,
-            sp::sm_ids::THE_PURCHASE_PRICE_IS_HIGHER_THAN_YOUR_MONEY,
-        );
-        send_manage_buy_window(world, client_id);
-        return;
-    }
-
+    // `tradeList.clear()` comes before the slot check; the title stays.
     let title = world
         .objects
         .get_component::<PrivateBuyStore>(&owner)
@@ -618,19 +945,72 @@ pub(crate) fn handle_set_list_buy(world: &mut World, client_id: u32, body: &[u8]
     world.objects.add_components(
         &owner,
         PrivateBuyStore {
-            items,
+            items: Vec::new(),
             title: title.clone(),
+            locked: false,
         },
     );
-    if let Some(p) = world
-        .objects
-        .get_component_mut::<crate::model::Player>(&owner)
-    {
-        p.store_type = STORE_TYPE_BUY;
+    if lines.len() as i32 > buy_store_limit(world, owner) {
+        send_manage_buy_window(world, client_id);
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sp::sm_ids::YOU_HAVE_EXCEEDED_THE_QUANTITY_THAT_CAN_BE_INPUTTED,
+        );
+        return;
     }
-    // Java `sitDown()` then broadcasts the type + the title.
-    broadcast::broadcast_including_self(world, owner, &sp::msg_buy(owner, &title));
+    let max_adena = world.cfg.character.max_adena;
+    let mut total: i64 = 0;
+    for line in &lines {
+        if max_adena / line.count < line.price {
+            crate::game_loop::moderation::punishment::illegal_action(
+                world,
+                owner,
+                &format!(
+                    "Player {owner} tried to set price more than {max_adena} adena in Private Store - Buy."
+                ),
+            );
+            return;
+        }
+        // `addItemByItemId`'s silent refusals; the line counts toward the
+        // total either way.
+        let accepted = world.data.item_data.get(line.item_id).is_some_and(|t| {
+            t.is_tradable() && !t.is_quest_item && (t.is_stackable || line.count <= 1)
+        });
+        if accepted && let Some(store) = world.objects.get_component_mut::<PrivateBuyStore>(&owner)
+        {
+            store.items.push(WantedItem {
+                item_id: line.item_id,
+                count: line.count,
+                price: line.price,
+                enchant: line.enchant,
+            });
+        }
+        total += line.count * line.price;
+        if total > max_adena {
+            crate::game_loop::moderation::punishment::illegal_action(
+                world,
+                owner,
+                &format!(
+                    "Player {owner} tried to set total price more than {max_adena} adena in Private Store - Buy."
+                ),
+            );
+            return;
+        }
+    }
+    if total > inventory::adena(world, owner) {
+        send_manage_buy_window(world, client_id);
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sp::sm_ids::THE_PURCHASE_PRICE_IS_HIGHER_THAN_YOUR_MONEY,
+        );
+        return;
+    }
+    crate::game_loop::character::sit_stand::sit_down(world, owner);
+    set_store_type(world, owner, STORE_TYPE_BUY);
     crate::game_loop::character::player_info::broadcast_user_info(world, owner);
+    broadcast::broadcast_including_self(world, owner, &sp::msg_buy(owner, &title));
 }
 
 /// `RequestPrivateStoreQuitBuy` (0x9C).
@@ -638,7 +1018,7 @@ pub(crate) fn handle_quit_buy(world: &mut World, client_id: u32) {
     let Some(owner) = player_of(world, client_id) else {
         return;
     };
-    close_buy_store(world, owner);
+    quit_store(world, owner);
 }
 
 /// `SetPrivateStoreMsgBuy` (0x9D) / `SetPrivateStoreMsgSell` (0x97): name the
@@ -739,9 +1119,10 @@ pub(crate) fn open_seller_view(world: &mut World, client_id: u32, viewer: i32, o
     send_to_client(world, client_id, packet);
 }
 
-/// `RequestPrivateStoreSell` (0x9F): the customer hands items over and takes
-/// the owner's adena. Items customer → owner, adena owner → customer; the
-/// store closes once every line is filled.
+/// `RequestPrivateStoreSell` (0x9F): a customer fills `owner`'s buy store —
+/// items customer → owner, adena owner → customer. Ends
+/// `setPrivateStoreType(NONE)` + `broadcastUserInfo` once every line is
+/// filled.
 pub(crate) fn handle_store_sell(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::commerce::PrivateStoreItemList::read_store_sell(body) else {
         return;
@@ -749,116 +1130,169 @@ pub(crate) fn handle_store_sell(world: &mut World, client_id: u32, body: &[u8]) 
     let Some(seller) = player_of(world, client_id) else {
         return;
     };
-    // Java `RequestPrivateStoreSell`: nor sell into a buy-store.
-    if crate::game_loop::items::cursed_weapon::is_cursed(world, seller) {
+    let owner = pkt.store_player;
+    if !store_request_opening(
+        world,
+        client_id,
+        seller,
+        owner,
+        pkt.items.as_ref().map(Vec::len),
+        "You are selling items too fast.",
+    ) {
         return;
     }
-    let owner = pkt.store_player;
-    if owner == seller
-        || world
-            .objects
-            .get_component::<crate::model::Player>(&owner)
-            .map(|p| p.store_type)
-            != Some(STORE_TYPE_BUY)
+    let items = pkt.items.unwrap_or_default();
+    if world
+        .objects
+        .get_component::<crate::model::Player>(&owner)
+        .map(|p| p.store_type)
+        != Some(STORE_TYPE_BUY)
+        || crate::game_loop::items::cursed_weapon::is_cursed(world, seller)
+        || !world.objects.has_component::<PrivateBuyStore>(&owner)
     {
         return;
     }
-    // Java `isInsideRadius3D(storePlayer, INTERACTION_DISTANCE)`.
-    if !crate::game_loop::combat::target::can_interact(world, seller, owner) {
+    if refuse_without_transactions(world, client_id, seller) {
         return;
     }
+    if !private_store_sell(world, seller, owner, items) {
+        send_to_client(world, client_id, sp::action_failed());
+        tracing::warn!(
+            "PrivateStore sell has failed due to invalid list or request. Player: {seller}, Private store of: {owner}"
+        );
+        return;
+    }
+    super::offline_trade::on_transaction(world, owner);
+    if world
+        .objects
+        .get_component::<PrivateBuyStore>(&owner)
+        .is_none_or(|s| s.items.is_empty())
+    {
+        store_sold_out(world, owner);
+    }
+}
 
-    // Match each offered line against a live wanted line + the seller's actual
-    // holdings, and total what the owner owes.
-    let mut sales: Vec<(i32, i32, i64, i64)> = Vec::new(); // (obj, item, count, price)
-    let mut total: i64 = 0;
-    for line in &pkt.items {
-        let Some(store) = world.objects.get_component::<PrivateBuyStore>(&owner) else {
-            return;
+fn lock_buy_store(world: &mut World, owner: i32) {
+    if let Some(store) = world.objects.get_component_mut::<PrivateBuyStore>(&owner) {
+        store.locked = true;
+    }
+}
+
+/// Java `TradeList.privateStoreSell`: true once at least one line moved.
+fn private_store_sell(
+    world: &mut World,
+    seller: i32,
+    owner: i32,
+    mut requested: Vec<cp::commerce::StoreSellLine>,
+) -> bool {
+    let Some(store) = world
+        .objects
+        .get_component::<PrivateBuyStore>(&owner)
+        .cloned()
+    else {
+        return false;
+    };
+    if store.locked {
+        return false;
+    }
+    let max_adena = world.cfg.character.max_adena;
+    let seller_name = crate::game_loop::helpers::player_name_or_empty(world, seller);
+    let mut ok = false;
+    let mut total_price: i64 = 0;
+    for item in requested.iter_mut() {
+        // The first wanted line with this item id; only a matching price
+        // with something left to take counts as found.
+        let found = match store.items.iter().find(|ti| ti.item_id == item.item_id) {
+            Some(ti) if ti.price == item.price => {
+                if ti.count < item.count {
+                    item.count = ti.count;
+                }
+                item.count > 0
+            }
+            _ => false,
         };
-        let Some(wanted) = store
-            .items
-            .iter()
-            .find(|w| w.item_id == line.item_id && w.price == line.price)
+        if !found {
+            continue;
+        }
+        if max_adena / item.count < item.price {
+            lock_buy_store(world, owner);
+            break;
+        }
+        let next_total = total_price + item.count * item.price;
+        if max_adena < next_total || next_total < 0 {
+            lock_buy_store(world, owner);
+            break;
+        }
+        if inventory::adena(world, owner) < next_total {
+            continue;
+        }
+        // The packet's object id is the 1-based slot in the wanted list.
+        let slot = item.object_id;
+        if slot < 1 || slot as usize > store.items.len() {
+            continue;
+        }
+        if store.items[slot as usize - 1].item_id != item.item_id {
+            continue;
+        }
+        // Java tries the wanted line's object id first; a buy list holds item
+        // templates, whose object id is 0, so it always falls back to the
+        // seller's first instance of the item id.
+        let Some(object_id) = world
+            .objects
+            .get_component::<Inventory>(&seller)
+            .and_then(|inv| inv.first_of_item(item.item_id))
+            .map(|it| it.object_id)
         else {
             continue;
         };
-        // Java `TradeList.privateStoreSell`: `if (!oldItem.isTradeable())
-        // return null` — an untradable item can't be sold into a buy store
-        // either, whatever the store advertises.
-        if world
-            .data
-            .item_data
-            .get(line.item_id)
-            .is_some_and(|t| !t.is_tradable())
+        let Some(old) = crate::game_loop::items::item_lock::check_item_manipulation(
+            world, seller, object_id, item.count,
+        ) else {
+            continue;
+        };
+        let Some(t) = world.data.item_data.get(old.item_id) else {
+            continue;
+        };
+        if !crate::game_loop::items::item_lock::is_tradeable(world, &old, t) {
+            continue;
+        }
+        if inventory::remove_inventory_item_change(world, seller, object_id, item.count).is_none() {
+            continue;
+        }
+        inventory::give_transferred_item(world, owner, &old, item.count);
+        // `removeItem(-1, itemId, count)`.
+        if let Some(store) = world.objects.get_component_mut::<PrivateBuyStore>(&owner)
+            && let Some(i) = store.items.iter().position(|w| w.item_id == item.item_id)
         {
-            continue;
-        }
-        let held = world
-            .objects
-            .get_component::<Inventory>(&seller)
-            .and_then(|inv| {
-                inv.items()
-                    .iter()
-                    .find(|it| it.object_id == line.object_id && it.item_id == line.item_id)
-                    .filter(|it| inv.paperdoll_slot_of(it.object_id).is_none())
-                    .map(|it| it.count)
-            })
-            .unwrap_or(0);
-        let n = line.count.min(wanted.count).min(held);
-        if n <= 0 {
-            continue;
-        }
-        total = total.saturating_add(wanted.price * n);
-        sales.push((line.object_id, line.item_id, n, wanted.price));
-    }
-    if sales.is_empty() {
-        return;
-    }
-    // The owner may have spent their adena elsewhere since opening the store.
-    if inventory::adena(world, owner) < total {
-        send_sm_bare_to_client(world, client_id, sp::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA);
-        return;
-    }
-
-    for &(obj_id, item_id, n, _price) in &sales {
-        if inventory::remove_inventory_item_change(world, seller, obj_id, n).is_none() {
-            continue;
-        }
-        let enchant = world
-            .objects
-            .get_component::<PrivateBuyStore>(&owner)
-            .and_then(|s| s.items.iter().find(|w| w.item_id == item_id))
-            .map(|w| w.enchant)
-            .unwrap_or(0);
-        inventory::give_transferred_item(world, owner, item_id, n, enchant);
-        if let Some(store) = world.objects.get_component_mut::<PrivateBuyStore>(&owner) {
-            if let Some(w) = store.items.iter_mut().find(|w| w.item_id == item_id) {
-                w.count -= n;
+            if store.items[i].count > item.count {
+                store.items[i].count -= item.count;
+            } else {
+                store.items.remove(i);
             }
-            store.items.retain(|w| w.count > 0);
         }
+        ok = true;
+        total_price = next_total;
+        send_purchase_messages(world, owner, seller, item.item_id, item.count);
+        crate::game_loop::helpers::send_to_player(
+            world,
+            owner,
+            sp::ex_private_store_buying_result(slot, item.count, &seller_name),
+        );
     }
-    // Adena owner → seller.
-    if let Some(inv) = world.objects.get_component_mut::<Inventory>(&owner) {
-        inv.remove_item(ADENA_ID, total);
+    if total_price > 0 {
+        if total_price > inventory::adena(world, owner) {
+            return false;
+        }
+        if let Some(inv) = world.objects.get_component_mut::<Inventory>(&owner) {
+            inv.remove_item(ADENA_ID, total_price);
+        }
+        inventory::add_inventory_item(world, seller, ADENA_ID, total_price);
     }
-    inventory::add_inventory_item(world, seller, ADENA_ID, total);
-
-    inventory::send_inventory_item_list(world, seller);
-    inventory::send_inventory_item_list(world, owner);
-
-    let empty = world
-        .objects
-        .get_component::<PrivateBuyStore>(&owner)
-        .is_none_or(|s| s.items.is_empty());
-    if empty {
-        close_buy_store(world, owner);
-    } else {
-        open_seller_view(world, client_id, seller, owner);
+    if ok {
+        inventory::send_inventory_item_list(world, owner);
+        inventory::send_inventory_item_list(world, seller);
     }
-    // `RequestPrivateStoreSell`'s `onTransaction(storePlayer, …)`.
-    super::offline_trade::on_transaction(world, owner);
+    ok
 }
 
 /// Whether the object is a buy-store owner (for `Action` routing).
@@ -895,29 +1329,6 @@ fn wanted_lines(world: &World, owner: i32) -> Vec<StoreLine<'_>> {
 
 /// `Player.getPrivateBuyStoreLimit()` — 5 lines for a Dwarf, 4 for everyone
 /// else on this dist.
-fn private_store_limit(world: &World, owner: i32) -> i32 {
-    let dwarf = crate::game_loop::helpers::player_race(world, owner)
-        .is_some_and(|r| r == crate::enums::Race::Dwarf);
-    if dwarf {
-        world.cfg.character.max_pvtstore_buy_slots_dwarf
-    } else {
-        world.cfg.character.max_pvtstore_buy_slots_other
-    }
-}
-
-fn close_buy_store(world: &mut World, owner: i32) {
-    world.objects.remove_component::<PrivateBuyStore>(&owner);
-    if let Some(p) = world
-        .objects
-        .get_component_mut::<crate::model::Player>(&owner)
-    {
-        p.store_type = 0;
-    }
-    broadcast::broadcast_including_self(world, owner, &sp::msg_buy(owner, ""));
-    crate::game_loop::character::player_info::broadcast_user_info(world, owner);
-    super::offline_trade::on_store_type_cleared(world, owner);
-}
-
 /// Java `Player.canOpenPrivateStore` — the shared gate on every
 /// `tryOpenPrivateXStore`. Its first half is the `Custom/PrivateStoreRange.ini`
 /// spacing rule: nothing within 1000 units may have a **minimum shop distance**
@@ -928,8 +1339,8 @@ fn close_buy_store(world: &mut World, owner: i32) {
 /// on any passer-by.
 ///
 /// The second half is the state check, `isInsideZone(NO_STORE)` included: 18
-/// zones on this dist forbid a shop outright, and Java answers that leg with
-/// its own message before the generic refusal.
+/// zones on this dist forbid a shop outright. The callers answer that leg
+/// with its own message before the `ActionFailed`.
 pub(crate) fn can_open_private_store(world: &World, client_id: u32, owner: i32) -> bool {
     // Java `!_isSellingBuffs` — a buff shop and an ordinary store are mutually
     // exclusive, and both ride the same `PACKAGE_SELL` store type.
@@ -983,17 +1394,9 @@ pub(crate) fn can_open_private_store(world: &World, client_id: u32, owner: i32) 
             }
         }
     }
-    // `isInsideZone(ZoneId.NO_STORE)`. Java's callers re-test the zone after a
-    // refusal purely to pick the message; testing it here and sending the
-    // message on the spot is the same behaviour with one lookup.
-    if in_no_store_zone(world, owner) {
-        send_cannot_open_here(world, client_id);
-        return false;
-    }
-    world
-        .objects
-        .get_component::<crate::model::components::stats::Vitals>(&owner)
-        .is_some_and(|v| !v.dead)
+    // `isInsideZone(ZoneId.NO_STORE)`: the callers send its message.
+    !in_no_store_zone(world, owner)
+        && !is_alike_dead(world, owner)
         && !world
             .objects
             .get_component::<crate::model::Player>(&owner)

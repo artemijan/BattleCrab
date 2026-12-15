@@ -161,6 +161,8 @@ fn set_access(world: &mut World, target: i32, level: i32, persist: bool) {
         p.name_color = name_color;
         p.title_color = title_color;
     }
+    // `Player.setAccessLevel` → `CharInfoTable.addName(this)`.
+    world.char_access_levels.insert(target, level);
     if persist {
         let _ = world.db.send(crate::db::DbCommand::SetAccessLevel {
             char_id: target,

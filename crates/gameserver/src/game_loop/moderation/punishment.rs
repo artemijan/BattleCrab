@@ -600,6 +600,7 @@ pub(crate) fn handle_illegal_player_action(
                         p.access_level = -1;
                         p.account.clone()
                     });
+                world.char_access_levels.insert(object_id, -1);
                 let _ = world.db.send(DbCommand::SetAccessLevel {
                     char_id: object_id,
                     level: -1,
@@ -671,22 +672,7 @@ pub(crate) fn on_illegal_action_punish(
         commons::util::now_millis() + world.cfg.general.default_punish_param.max(1) * 1000;
     match punishment {
         IllegalActionPunishment::None => {}
-        IllegalActionPunishment::Broadcast => {
-            // Java `AdminData.broadcastMessageToGMs` — a plain text line to
-            // every online GM.
-            let gms: Vec<i32> = world
-                .in_game_player_oids()
-                .filter(|oid| {
-                    world
-                        .objects
-                        .get_component::<Player>(oid)
-                        .is_some_and(|p| p.is_gm(&world.data))
-                })
-                .collect();
-            for gm in gms {
-                send_text(world, gm, message);
-            }
-        }
+        IllegalActionPunishment::Broadcast => broadcast_message_to_gms(world, message),
         IllegalActionPunishment::Kick => disconnect_player(world, object_id),
         IllegalActionPunishment::KickBan => {
             start_punishment(
@@ -715,6 +701,23 @@ pub(crate) fn on_illegal_action_punish(
 }
 
 /// Send a plain-text system line to a player's client (Java `sendMessage`).
+/// Java `AdminData.broadcastMessageToGMs`: a plain text line to every online
+/// GM.
+pub(crate) fn broadcast_message_to_gms(world: &World, message: &str) {
+    let gms: Vec<i32> = world
+        .in_game_player_oids()
+        .filter(|oid| {
+            world
+                .objects
+                .get_component::<Player>(oid)
+                .is_some_and(|p| p.is_gm(&world.data))
+        })
+        .collect();
+    for gm in gms {
+        send_text(world, gm, message);
+    }
+}
+
 fn send_text(world: &World, player_oid: i32, text: &str) {
     send_sm_to_player(
         world,

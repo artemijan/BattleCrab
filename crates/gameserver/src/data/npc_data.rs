@@ -14,7 +14,7 @@ use tracing::info;
 pub const NPCS_DIR: &str = "data/stats/npcs";
 
 /// One `<item id min max chance>` drop line (Java `DropHolder`), shared by the
-/// death (`<drop>`) and spoil (`<spoil>`) lists.
+/// death (`<drop>`, `<lucky>`) and spoil (`<spoil>`) lists.
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct DropHolder {
     pub item_id: i32,
@@ -22,6 +22,10 @@ pub struct DropHolder {
     pub max: i64,
     /// Percent (0–100, fractional).
     pub chance: f64,
+    /// `DropType.LUCKY`: a `<lucky>` line. It rides the death list, but rolls
+    /// its own chance and then needs `Player.tryLuck`, with no rates.
+    #[serde(default)]
+    pub lucky: bool,
 }
 
 /// `<group chance>` around drop lines (Java `DropGroupHolder`).
@@ -638,6 +642,7 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
     enum DropScope {
         None,
         Death,
+        Lucky,
         Spoil,
     }
     let mut drop_scope = DropScope::None;
@@ -716,7 +721,7 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                     "race" => in_race = false,
                     "clan" => in_clan = false,
                     "ignorenpcid" => in_ignore_npc_id = false,
-                    "drop" | "spoil" => drop_scope = DropScope::None,
+                    "drop" | "lucky" | "spoil" => drop_scope = DropScope::None,
                     "group" => {
                         if let (Some(t), Some(g)) = (cur.as_mut(), cur_group.take()) {
                             t.drop_groups.push(g);
@@ -932,10 +937,9 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
             "ignorenpcid" => in_ignore_npc_id = !self_closing,
             "drop" => drop_scope = DropScope::Death,
             "spoil" => drop_scope = DropScope::Spoil,
-            // TODO(salvation): `<lucky>` (DropType.LUCKY, 2,333 blocks) joins the
-            // drop list in Java but rolls through `Player.tryLuck`, which
-            // needs the LUC stat (S5); until then its items are not read, so
-            // they never reach the plain `<drop>` roll.
+            // `DropType.LUCKY`: "Lucky drops are added to normal drops and
+            // calculated later."
+            "lucky" => drop_scope = DropScope::Lucky,
             "group" => {
                 cur_group = Some(DropGroup {
                     chance: attr_f64(&e, "chance").unwrap_or(0.0),
@@ -948,10 +952,11 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                     min: attr_i32(&e, "min").unwrap_or(1) as i64,
                     max: attr_i32(&e, "max").unwrap_or(1) as i64,
                     chance: attr_f64(&e, "chance").unwrap_or(0.0),
+                    lucky: drop_scope == DropScope::Lucky,
                 };
                 if let Some(g) = cur_group.as_mut() {
                     g.items.push(holder);
-                } else if drop_scope == DropScope::Death {
+                } else if matches!(drop_scope, DropScope::Death | DropScope::Lucky) {
                     if let Some(t) = cur.as_mut() {
                         t.drop_list_death.push(holder);
                     }
@@ -986,6 +991,12 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
 }
 
 fn finish_template(mut t: NpcTemplate, out: &mut HashMap<i32, NpcTemplate>) {
+    // `NpcData`: "Drops are sorted by chance (high to low)" — a stable sort,
+    // so equal chances keep the file's order. The occurrence cap keeps the
+    // first lines that drop, so the order decides what a kill can give.
+    let by_chance = |a: &DropHolder, b: &DropHolder| b.chance.total_cmp(&a.chance);
+    t.drop_list_death.sort_by(by_chance);
+    t.drop_list_spoil.sort_by(by_chance);
     // NpcTemplate.set: `_canMove = baseWalkSpd <= 0.1 || canMove` — the 0.1
     // walk-speed sentinel (see the `<walk>` branch) means "pinned in place",
     // but Java ORs it, so it *enables* movement. Kept faithfully.
@@ -1247,7 +1258,7 @@ mod tests {
     /// not overwrite the parent's `cur` (which used to swallow the parent's
     /// whole body — stats *and* the `<dropLists>` that follow `<parameters>`).
     /// Raid boss 3404 (Tracker Captain Sharuk) declares minions 3405/3406 then
-    /// a 24-line `<drop>` list.
+    /// a 24-line `<drop>` list and a `<lucky>` one.
     #[test]
     fn npc_with_nested_minions_keeps_its_body_and_drops() {
         let data = dist::npcs();
@@ -1257,7 +1268,15 @@ mod tests {
             .expect("npc 3404 must load despite nested minions");
         assert_eq!(boss.type_name, "RaidBoss");
         assert_eq!(boss.level, 23);
-        assert_eq!(boss.drop_list_death.len(), 24, "all 24 death drops parsed");
+        // The 24 `<drop>` lines and the `<lucky>` one Java adds to them.
+        assert_eq!(boss.drop_list_death.len(), 25, "all 25 death drops parsed");
+        assert_eq!(boss.drop_list_death.iter().filter(|d| d.lucky).count(), 1);
+        assert!(
+            boss.drop_list_death
+                .windows(2)
+                .all(|w| w[0].chance >= w[1].chance),
+            "sorted by chance, high to low"
+        );
         assert!(
             boss.drop_list_death.iter().any(|d| d.item_id == 955),
             "D-grade enchant scroll drop"

@@ -9,6 +9,11 @@ use std::collections::HashMap;
 #[derive(Component, Debug, Clone, Default)]
 pub struct SkillBook(pub HashMap<i32, i32>);
 
+/// Java `AbilityLearnRequest`: an ability learn or reset in progress, held
+/// until its 300 ms follow-up has gone out.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct AbilityLearnRequest;
+
 /// The enchant sub-level per skill id (0/absent = unenchanted) — Java keeps
 /// this on the `Skill` instance itself (`getSubLevel()`); the port's book is
 /// (id → level), so the routes live in a parallel map. Persisted in the same
@@ -81,6 +86,20 @@ pub struct AddedSkill {
 /// pump, which is where an ensoul passive's stats come from. Player-only.
 #[derive(Component, Debug, Clone, Default)]
 pub struct OptionSkills(pub HashMap<i32, i32>);
+
+/// The current tick chain of each buff on this creature, by skill id: every
+/// landing bumps it, and a `DamOverTimeTick` or `GetMomentumTick` armed under
+/// an older value ends itself. Java's `BuffInfo` owns its tasks and a
+/// replaced or removed info cancels them; without this a buff re-landed (or a
+/// toggle switched off and on) within one period ran two chains.
+#[derive(Component, Debug, Clone, Default)]
+pub struct TickChains(pub HashMap<i32, u64>);
+
+/// The passives the runes in the bag hold in [`OptionSkills`] (Java
+/// `Item.giveSkillsToOwner` on an `ENCHT_ATTR_RUNE` in the inventory), so
+/// the sweep can take back the ones whose rune has left.
+#[derive(Component, Debug, Clone, Default)]
+pub struct RuneSkills(pub HashMap<i32, i32>);
 
 /// Augment **activation** skills — Java `Creature._triggerSkills`, a map keyed
 /// by the triggered skill's id (so re-adding the same skill replaces rather

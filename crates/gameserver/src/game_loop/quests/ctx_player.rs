@@ -257,6 +257,33 @@ impl<'w> QuestCtx<'w> {
         size as f64 <= f64::from(limit) * 0.8
     }
 
+    /// `player.isInventoryUnder90(includeQuestInv)` / `isInventoryUnder80`:
+    /// the item count (every item, or the non-quest ones) is at most `ratio`
+    /// of the inventory limit.
+    pub fn is_inventory_under(&self, ratio: f64, include_quest: bool) -> bool {
+        let size = self
+            .world
+            .objects
+            .get_component::<crate::model::inventory::Inventory>(&self.player)
+            .map_or(0, |inv| {
+                if include_quest {
+                    inv.items().len()
+                } else {
+                    inv.non_quest_size(&self.world.data.item_data)
+                }
+            });
+        let limit = crate::game_loop::stats::weight::inventory_limit(self.world, self.player);
+        size as f64 <= f64::from(limit) * ratio
+    }
+
+    /// `player.getWeightPenalty()`: the weight band, 0–4.
+    pub fn weight_penalty(&self) -> i32 {
+        self.world
+            .objects
+            .get_component::<crate::model::components::stats::WeightPenalty>(&self.player)
+            .map_or(0, |w| w.level)
+    }
+
     /// `player.isMounted() || player.isTransformed()`.
     pub fn is_mounted_or_transformed(&self) -> bool {
         self.world
@@ -345,6 +372,25 @@ impl<'w> QuestCtx<'w> {
                 skill_id,
             );
         }
+    }
+
+    /// `player.removeSkill(player.getKnownSkill(id))`: out of the book, its
+    /// effects stopped, its shortcuts gone. Nothing for an unknown skill.
+    pub fn remove_skill(&mut self, skill_id: i32) {
+        let known = self
+            .world
+            .objects
+            .get_component::<crate::model::components::skills::SkillBook>(&self.player)
+            .is_some_and(|b| b.0.contains_key(&skill_id));
+        if !known {
+            return;
+        }
+        crate::game_loop::skills::remove_player_skill(self.world, self.player, skill_id);
+        crate::game_loop::client::shortcuts::remove_skill_shortcuts(
+            self.world,
+            self.player,
+            skill_id,
+        );
     }
 
     /// `player.addSkill(skill, true)` for every entry of the player's race

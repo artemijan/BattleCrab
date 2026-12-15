@@ -15,6 +15,12 @@ fn warehouse_deposit_withdraw_and_persist() {
     let mut rx = ingame_player_access(&mut world, 1, 9400, 0);
     drain(&mut rx);
     inventory::add_inventory_item(&mut world, 9400, 57, 1000).expect("adena");
+    stand_at_warehouse_keeper(&mut world, 9400, NPC_OID);
+    warehouse::set_active(
+        &mut world,
+        9400,
+        crate::model::components::commerce::ActiveWarehouse::Private,
+    );
     let inv_adena = |w: &World| {
         w.objects
             .get_component::<Inventory>(&9400)
@@ -37,7 +43,7 @@ fn warehouse_deposit_withdraw_and_persist() {
     w.write_i32(adena_oid);
     w.write_i64(400);
     on_packet(&mut world, 1, w.into_bytes());
-    assert_eq!(inv_adena(&world), 600, "400 left inventory");
+    assert_eq!(inv_adena(&world), 570, "400 and the 30 fee left inventory");
     assert_eq!(wh_adena(&world), 400, "400 in warehouse");
 
     // The whole persisted set carries both containers with distinct locs.
@@ -52,7 +58,7 @@ fn warehouse_deposit_withdraw_and_persist() {
         .iter()
         .find(|r| r.item_id == 57 && r.loc == "WAREHOUSE")
         .expect("wh adena row");
-    assert_eq!((inv_row.count, wh_row.count), (600, 400));
+    assert_eq!((inv_row.count, wh_row.count), (570, 400));
 
     // Withdraw 150 back.
     let wh_oid = world
@@ -70,9 +76,10 @@ fn warehouse_deposit_withdraw_and_persist() {
     w.write_i32(1);
     w.write_i32(wh_oid);
     w.write_i64(150);
+    world.tick += 20; // past the transaction flood protector
     on_packet(&mut world, 1, w.into_bytes());
     assert_eq!(wh_adena(&world), 250, "150 withdrawn");
-    assert_eq!(inv_adena(&world), 750, "back in inventory");
+    assert_eq!(inv_adena(&world), 720, "back in inventory");
 }
 
 /// Crystallizing a D-grade item destroys it and yields its `crystal_count` of
@@ -118,6 +125,28 @@ fn crystallize_item_yields_crystals_when_skilled() {
         .unwrap()
         .0
         .insert(248, 1);
+    // Java needs the estimate open first (`isInCrystallize`).
+    on_packet(&mut world, 1, crystallize(boots_oid));
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Inventory>(&9500)
+            .unwrap()
+            .count_of(40),
+        1,
+        "no estimate, no crystallize"
+    );
+    let mut estimate = Vec::new();
+    estimate.extend_from_slice(&boots_oid.to_le_bytes());
+    estimate.extend_from_slice(&1i64.to_le_bytes());
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(
+            crate::network::client_packets::ex_opcodes::REQUEST_CRYSTALLIZE_ESTIMATE,
+            &estimate,
+        ),
+    );
     on_packet(&mut world, 1, crystallize(boots_oid));
     let inv = world.objects.get_component::<Inventory>(&9500).unwrap();
     assert_eq!(inv.count_of(40), 0, "boots crystallized away");
@@ -152,6 +181,7 @@ fn freight_withdraw_and_persist() {
     }
 
     // package_withdraw → active = freight, window opens.
+    stand_at_warehouse_keeper(&mut world, 9600, NPC_OID);
     warehouse::open_freight_withdraw(&mut world, 1);
     let withdraw = {
         let mut w = PacketWriter::new();

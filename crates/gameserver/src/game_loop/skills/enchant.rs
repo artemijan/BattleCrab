@@ -85,10 +85,8 @@ fn busy_for_enchant(world: &World, object_id: i32) -> bool {
             .has_component::<crate::model::boat::InVehicle>(&object_id)
         || world
             .objects
-            .has_component::<crate::model::components::commerce::PrivateStore>(&object_id)
-        || world
-            .objects
-            .has_component::<crate::model::components::commerce::PrivateBuyStore>(&object_id)
+            .get_component::<Player>(&object_id)
+            .is_some_and(|p| p.store_type != 0)
         || crate::game_loop::combat::has_attack_stance(world, object_id)
         || crate::game_loop::olympiad::in_match(world, object_id)
 }

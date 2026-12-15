@@ -100,9 +100,7 @@ pub(crate) fn start_casting(
     set_skill_reuse(world, object_id, skill);
 
     // Reagent consume (`SkillCaster.startCasting`): bad skills and pure
-    // reagents (Java `defaultAction == NONE` — this port's `ActionType::Other`
-    // covers NONE plus values `checkConsume` never branches on) pay at cast
-    // start; usable items pay in their own handler, so scrolls don't consume
+    // reagents (Java `defaultAction == NONE`) pay at cast start; usable items pay in their own handler, so scrolls don't consume
     // twice. Volcano's Magic Symbol 8876 lands here.
     if skill.item_consume_id > 0 && skill.item_consume_count > 0 {
         let is_reagent = skill.is_bad()
@@ -111,7 +109,7 @@ pub(crate) fn start_casting(
                 .item_data
                 .get(skill.item_consume_id)
                 .is_none_or(|t| {
-                    t.default_action == crate::data::item_data::kinds::ActionType::Other
+                    t.default_action == crate::data::item_data::kinds::ActionType::None
                 });
         if is_reagent {
             inventory::take_items(
@@ -327,4 +325,5 @@ pub(crate) fn stop_casting(world: &mut World, object_id: i32) {
     // Java `stopChanneling()` runs off the same stop path.
     stop_channelizing(world, object_id);
     run_queued_action(world, object_id);
+    crate::game_loop::social::couple_action::on_finish_casting(world, object_id);
 }

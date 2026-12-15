@@ -1267,14 +1267,15 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         | "BuildAdvanceBase" => Some(SkillCondition::Constant { passes: true }),
         "OpNeedAgathion" => Some(SkillCondition::OpNeedAgathion),
         // `OpCheckAccountType` is `return false`. The rest read state that is
-        // pinned here: a mentee; a fortress under siege
+        // pinned here: a fortress under siege
         // (`OpCheckFlag`, whose own "unsuitable terms" line is the generic one
         // every refusal already sends); and an instance of a given template.
         "OpSweeper" => Some(SkillCondition::OpSweeper),
         "CanRefuelAirship" => Some(SkillCondition::CanRefuelAirship {
             amount: num("amount").unwrap_or(0),
         }),
-        "OpCheckAccountType" | "TargetMyMentee" | "OpCheckFlag" | "OpInstantzone" => {
+        "TargetMyMentee" => Some(SkillCondition::TargetMyMentee),
+        "OpCheckAccountType" | "OpCheckFlag" | "OpInstantzone" => {
             Some(SkillCondition::Constant { passes: false })
         }
         // `caster.getInstanceId() == 0` — nobody is ever in an instance.

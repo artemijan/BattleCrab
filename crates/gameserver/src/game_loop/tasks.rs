@@ -66,6 +66,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
     for task in world.drain_due_tasks() {
         match task {
             ScheduledTask::Noop { .. } => {}
+            ScheduledTask::AbilityLearnDone { object_id, reset } => {
+                skills::ability::ability_learn_done(world, object_id, reset);
+            }
             ScheduledTask::ArrivedRevalidate { object_id } => {
                 crate::game_loop::combat::arrived_revalidate(world, object_id);
             }
@@ -450,6 +453,7 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 target,
                 skill_id,
                 skill_level,
+                chain,
             } => {
                 skills::effects::handle_dam_over_time_tick(
                     world,
@@ -457,6 +461,7 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                     target,
                     skill_id,
                     skill_level,
+                    chain,
                 );
             }
             ScheduledTask::AttackHit {
@@ -473,8 +478,15 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 target,
                 skill_id,
                 skill_level,
+                chain,
             } => {
-                skills::effects::handle_get_momentum_tick(world, target, skill_id, skill_level);
+                skills::effects::handle_get_momentum_tick(
+                    world,
+                    target,
+                    skill_id,
+                    skill_level,
+                    chain,
+                );
             }
             ScheduledTask::ResetCharges { player_oid, seq } => {
                 skills::effects::reset_charges(world, player_oid, seq);
@@ -581,6 +593,12 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 seq,
             } => {
                 pc_cafe::handle_reward(world, player_object_id, seq);
+            }
+            ScheduledTask::CommissionExpire { commission_id } => {
+                crate::game_loop::commerce::commission::handle_expiry(world, commission_id);
+            }
+            ScheduledTask::MentorBuffsRemoval { mentor, seq } => {
+                crate::game_loop::social::mentoring::handle_remove_buffs(world, mentor, seq);
             }
             ScheduledTask::DailyReset => {
                 daily_tasks::handle_daily_reset(world);

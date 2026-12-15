@@ -37,9 +37,9 @@ use crate::world::World;
 use crate::game_loop::combat::death::is_lucky;
 use crate::game_loop::helpers::send_sm_bare_to_player as send_sm;
 
-/// `PlayerStat.getVitalityPoints` — the stored pool, clamped. (Java's
-/// subclass branch is absent: no subclasses on this dist, `class_index` is
-/// always 0.)
+/// `PlayerStat.getVitalityPoints` — the active class's pool, clamped. The
+/// player carries the active class's pool; a subclass slot banks its own on a
+/// switch (`subclass::set_active_class`).
 pub(crate) fn vitality_points(world: &World, object_id: i32) -> i32 {
     world
         .objects
@@ -312,6 +312,25 @@ pub(crate) fn reset_vitality(world: &mut World, weekly: bool) {
         };
         // Java passes `quiet = false` — players see the vitality-increased line.
         set_vitality_points(world, oid, target, false);
+        // The banked pools: the base class's while a subclass is active, and
+        // every other slot's. F90: Java's loop also adds to the active
+        // subclass a second time; each pool gets the step once here.
+        if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
+            let refill = |v: i32| {
+                if weekly {
+                    MAX_VITALITY_POINTS
+                } else {
+                    (v + VITALITY_DAILY_ADD).min(MAX_VITALITY_POINTS)
+                }
+            };
+            let active = p.class_index;
+            if active != 0 {
+                p.base_vitality_points = refill(p.base_vitality_points);
+            }
+            for s in p.subclasses.iter_mut().filter(|s| s.class_index != active) {
+                s.vitality_points = refill(s.vitality_points);
+            }
+        }
     }
 
     // Offline characters + every subclass row (Java's two `CASE WHEN` UPDATEs).

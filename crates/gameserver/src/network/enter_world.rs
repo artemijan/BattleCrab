@@ -28,6 +28,8 @@ fn ex(sub: i16) -> PacketWriter {
 
 /// `ItemListType.AUGMENT_BONUS` — the item carries two augmentation options.
 const ITEM_MASK_AUGMENT_BONUS: u8 = 0x01;
+/// `ItemListType.ELEMENTAL_ATTRIBUTE` — the item carries attributes.
+const ITEM_MASK_ELEMENTAL_ATTRIBUTE: u8 = 0x02;
 /// `ItemListType.ENCHANT_EFFECT` — the item has enchant options at its level.
 const ITEM_MASK_ENCHANT_EFFECT: u8 = 0x04;
 /// `ItemListType.VISUAL_ID` — the item has been restyled.
@@ -35,12 +37,32 @@ const ITEM_MASK_VISUAL_ID: u8 = 0x08;
 /// `ItemListType.SOUL_CRYSTAL` — the item carries soul crystal options.
 const ITEM_MASK_SOUL_CRYSTAL: u8 = 0x10;
 
+/// `ItemInfo`'s attribute fields in `writeItemElemental` order: the attack
+/// attribute's client id (-2 for none) and power, then the six defences.
+pub(crate) fn item_elementals(item: &ItemInstance, template: &ItemTemplate) -> [i16; 8] {
+    let attack = crate::model::attributes::attack_attribute(item, template);
+    let mut out = [
+        attack.map_or(-2, |(el, _)| el.index() as i16),
+        attack.map_or(0, |(_, v)| v as i16),
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+    ];
+    for el in crate::model::stats::Element::ALL {
+        out[2 + el.index()] =
+            crate::model::attributes::defence_attribute(item, template, el) as i16;
+    }
+    out
+}
+
 /// `AbstractItemPacket.writeItem` (protocol 140), shared by `ItemList`,
 /// `InventoryUpdate` and every store/trade/warehouse list: mask, object id,
 /// item id, T1, count, type2, customType1, equipped, body part, enchant level,
 /// customType2, mana, time, available, two protocol-140 zero bytes, then the
-/// masked blocks. Elemental attributes are not ported, so their bit stays
-/// clear. The visual id is the stored one: Java's `getVisualId()` race check
+/// masked blocks. The visual id is the stored one: Java's `getVisualId()` race check
 /// is applied only where the paperdoll is written (see
 /// [`crate::game_loop::items::appearance`]).
 pub(crate) fn write_item_entry(
@@ -52,9 +74,13 @@ pub(crate) fn write_item_entry(
     let augmented = item.is_augmented();
     let ensouled = item.ensoul_options != [0; 2] || item.ensoul_special_option != 0;
     let enchant_options = template.enchant_options_at(item.enchant_level);
+    let elementals = item_elementals(item, template);
     let mut mask = 0;
     if augmented {
         mask |= ITEM_MASK_AUGMENT_BONUS;
+    }
+    if elementals[0] >= 0 || elementals[2..].iter().any(|&d| d > 0) {
+        mask |= ITEM_MASK_ELEMENTAL_ATTRIBUTE;
     }
     if enchant_options.iter().any(|&id| id > 0) {
         mask |= ITEM_MASK_ENCHANT_EFFECT;
@@ -96,6 +122,11 @@ pub(crate) fn write_item_entry(
     if augmented {
         w.write_i32(item.augment_option1);
         w.write_i32(item.augment_option2);
+    }
+    if mask & ITEM_MASK_ELEMENTAL_ATTRIBUTE != 0 {
+        for v in elementals {
+            w.write_i16(v);
+        }
     }
     if mask & ITEM_MASK_ENCHANT_EFFECT != 0 {
         for id in enchant_options {
@@ -402,10 +433,9 @@ pub fn ex_enchant_skill_result(success: bool) -> Vec<u8> {
 /// level, the dual-class level, whether the skill is new to the player, the
 /// required items, and the `<removeSkill>` entries the player knows.
 ///
-/// Java's set order is unspecified; this keeps the tree's. Dual class is not
-/// modeled, so an Ertheia never counts as awakened here, and the
-/// `isSubclassLocked` skip has nothing to guard: a class switch finishes
-/// within one tick.
+/// Java's set order is unspecified; this keeps the tree's. An Ertheia counts
+/// as awakened only on the dual class. The `isSubclassLocked` skip has
+/// nothing to guard: a class switch finishes within one tick.
 pub fn acquire_skill_list(
     p: &Player,
     skills: &crate::model::components::skills::SkillBook,
@@ -421,7 +451,7 @@ pub fn acquire_skill_list(
         level: p.level,
         known: &skills.0,
         awakened: data.categories.contains("SIXTH_CLASS_GROUP", p.class_id)
-            && p.race != crate::enums::Race::Ertheia as i32,
+            && (p.race != crate::enums::Race::Ertheia as i32 || p.is_dual_class_active()),
     };
     let mut learnable = Vec::new();
     if p.transform_id == 0 {
@@ -748,6 +778,8 @@ pub fn ex_basic_action_list_ids(ids: &[i32]) -> Vec<u8> {
 
 /// `SubclassInfoType.NO_CHANGES`.
 pub const SUBJOB_NO_CHANGES: u8 = 0;
+/// `SubclassInfoType.NEW_SLOT_USED`.
+pub const SUBJOB_NEW_SLOT_USED: u8 = 1;
 /// `SubclassInfoType.CLASS_CHANGED`.
 pub const SUBJOB_CLASS_CHANGED: u8 = 2;
 
@@ -763,20 +795,30 @@ pub fn ex_subjob_info(p: &Player, info_type: u8) -> Vec<u8> {
     // character that has never subclassed. It was hard-coded to 0 here, which
     // predates G17 landing subclasses; the client's class list stayed empty.
     //
-    // `SubclassType`: 0 = BASECLASS, 1 = DUALCLASS, 2 = SUBCLASS. Interlude
-    // has no dual class, so a subclass row is always type 2.
+    // `SubclassType`: 0 = BASECLASS, 1 = DUALCLASS, 2 = SUBCLASS.
     const TYPE_BASECLASS: u8 = 0;
+    const TYPE_DUALCLASS: u8 = 1;
     const TYPE_SUBCLASS: u8 = 2;
     w.write_i32(1 + p.subclasses.len() as i32);
     w.write_i32(0); // index 0 — the base class
     w.write_i32(p.base_class_id);
-    w.write_i32(p.base_level);
+    // `getStat().getBaseLevel()`: the live level while the base class is the
+    // active one; the banked slots' levels the same way.
+    w.write_i32(if p.is_subclass_active() {
+        p.base_level
+    } else {
+        p.level
+    });
     w.write_u8(TYPE_BASECLASS);
-    for sub in &p.subclasses {
+    for sub in &p.live_subclasses() {
         w.write_i32(sub.class_index);
         w.write_i32(sub.class_id);
         w.write_i32(sub.level);
-        w.write_u8(TYPE_SUBCLASS);
+        w.write_u8(if sub.dual {
+            TYPE_DUALCLASS
+        } else {
+            TYPE_SUBCLASS
+        });
     }
     w.into_bytes()
 }
@@ -838,8 +880,21 @@ pub fn ex_storage_max_count(
     w.write_i32(f(Stat::StoragePrivate, if is_dwarf { 120 } else { 100 })); // warehouse (Java defaults)
     w.write_i32(200); // freight (unimplemented; Java default)
     w.write_i32(150); // clan warehouse (unimplemented; Java default)
-    w.write_i32(f(Stat::TradeSell, if is_dwarf { 4 } else { 3 })); // private sell (Java defaults)
-    w.write_i32(f(Stat::TradeBuy, if is_dwarf { 5 } else { 4 })); // private buy (Java defaults)
+    // `getPrivateSellStoreLimit()` / `getPrivateBuyStoreLimit()`: the config
+    // slots plus the stat's own value.
+    let (sell, buy) = if is_dwarf {
+        (
+            cfg.max_pvtstore_sell_slots_dwarf,
+            cfg.max_pvtstore_buy_slots_dwarf,
+        )
+    } else {
+        (
+            cfg.max_pvtstore_sell_slots_other,
+            cfg.max_pvtstore_buy_slots_other,
+        )
+    };
+    w.write_i32(sell + f(Stat::TradeSell, 0));
+    w.write_i32(buy + f(Stat::TradeBuy, 0));
     w.write_i32(f(Stat::RecipeDwarven, cfg.dwarf_recipe_limit)); // dwarf recipe book
     w.write_i32(f(Stat::RecipeCommon, cfg.common_recipe_limit)); // common recipe book
     w.write_i32(cfg.inventory_max_quest_items); // quest-items tab capacity
@@ -1109,6 +1164,7 @@ mod tests {
             ensoul_options: [0; 2],
             ensoul_special_option: 0,
             appearance: Default::default(),
+            attributes: Default::default(),
         }
     }
 

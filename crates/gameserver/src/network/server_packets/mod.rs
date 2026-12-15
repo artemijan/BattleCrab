@@ -11,12 +11,15 @@
 pub mod opcodes;
 
 mod appearance;
+mod attribute;
 mod char_info;
 mod chat;
 mod clan;
 mod combat;
 mod command_channel;
+mod commission;
 mod community_board;
+mod compound;
 mod door;
 mod effect;
 mod enchant;
@@ -30,6 +33,7 @@ mod henna;
 mod lobby;
 mod mail;
 mod manor;
+mod mentoring;
 mod movement;
 mod multisell;
 mod npc;
@@ -47,6 +51,7 @@ mod skill;
 mod status;
 mod system_message;
 mod target;
+mod training;
 mod variation;
 mod vehicle;
 mod warehouse;
@@ -55,6 +60,11 @@ pub use appearance::{
     SHAPE_SHIFTING_CLOSE, SHAPE_SHIFTING_FAILED, SHAPE_SHIFTING_SUCCESS,
     ex_choose_shape_shifting_item, ex_put_shape_shifting_extraction_item_result,
     ex_put_shape_shifting_target_item_result, ex_shape_shifting_result,
+};
+pub use attribute::{
+    ex_attribute_enchant_result, ex_base_attribute_cancel_result, ex_change_attribute_fail,
+    ex_change_attribute_info, ex_change_attribute_item_list, ex_change_attribute_ok,
+    ex_choose_inventory_attribute_item, ex_show_base_attribute_cancel_window,
 };
 pub use char_info::{
     CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID, CharInfoState, char_info, delete_object,
@@ -78,9 +88,9 @@ pub use clan::{
 };
 pub use combat::{
     AttackHit, DieOptions, SOCIAL_ACTION_LEVEL_UP, attack, auto_attack_start, auto_attack_stop,
-    change_wait_type, dice, die, ex_duel_ask_start, ex_duel_end, ex_duel_ready, ex_duel_start,
-    ex_duel_update_user_info, ex_magic_attack_info, magic_attack_info, revive, social_action,
-    wait_type,
+    change_wait_type, dice, die, ex_ask_couple_action, ex_duel_ask_start, ex_duel_end,
+    ex_duel_ready, ex_duel_start, ex_duel_update_user_info, ex_magic_attack_info, ex_rotation,
+    magic_attack_info, revive, social_action, wait_type,
 };
 pub use command_channel::{
     MpccRoomListView, MpccRoomMemberView, PartyMemberInfoView, ex_ask_join_mpcc, ex_close_mpcc,
@@ -88,7 +98,15 @@ pub use command_channel::{
     ex_mpcc_party_info_update, ex_mpcc_partymaster_list, ex_mpcc_room_info, ex_mpcc_room_member,
     ex_mpcc_show_party_member_info, ex_multi_party_command_channel_info, ex_open_mpcc,
 };
+pub use commission::{
+    COMMISSION_LIST_AUCTIONS, COMMISSION_LIST_ITEM_DOES_NOT_EXIST, COMMISSION_LIST_PLAYER_AUCTIONS,
+    COMMISSION_LIST_PLAYER_AUCTIONS_EMPTY, CommissionLine, ex_close_commission,
+    ex_response_commission_buy_info, ex_response_commission_buy_item,
+    ex_response_commission_delete, ex_response_commission_info, ex_response_commission_item_list,
+    ex_response_commission_list, ex_response_commission_register, ex_show_commission,
+};
 pub use community_board::{radar_control, show_board, show_board_hide};
+pub use compound::{ex_compound_bare, ex_enchant_fail, ex_enchant_sucess};
 pub use door::{door_status_update, static_object_info, static_object_info_door};
 pub use effect::{
     PVP_MATCH_FINISH, PVP_MATCH_INITIALIZE, PVP_MATCH_UPDATE, earthquake, ex_pvp_match_cc_record,
@@ -106,8 +124,9 @@ pub use ensoul::{
 };
 pub use fishing::{ex_auto_fish_available, ex_fishing_end, ex_fishing_start, ex_user_info_fishing};
 pub use friend::{
-    FriendEntry, block_list, friend_add_request, friend_add_request_result, friend_remove,
-    friend_status, friend_status_mode, l2_friend_list, l2_friend_say,
+    FriendDetail, FriendEntry, block_list, ex_confirm_adding_contact, ex_friend_detail_info,
+    ex_show_contact_list, friend_add_request, friend_add_request_result, friend_list,
+    friend_remove, friend_status, friend_status_mode, l2_friend_list, l2_friend_say,
 };
 pub use games::{
     ex_cube_game_add_player, ex_cube_game_change_points, ex_cube_game_change_team,
@@ -140,6 +159,7 @@ pub use manor::{
     ex_set_compass_zone_code, ex_show_crop_info, ex_show_crop_setting, ex_show_manor_default_info,
     ex_show_seed_info, ex_show_seed_setting, ex_ui_setting, show_mini_map,
 };
+pub use mentoring::{MentorListRow, ex_mentor_add, ex_mentor_list, list_mentee_waiting};
 pub use movement::{
     SAYUNE_MULTI_WAY_LOC, SAYUNE_ONE_WAY_LOC, SAYUNE_START_LOC, action_failed, change_move_type,
     ex_fly_move, ex_fly_move_broadcast, ex_notify_fly_move_start, ex_server_primitive,
@@ -149,18 +169,21 @@ pub use movement::{
 };
 pub use multisell::{NO_ATTRIBUTES, ex_multi_sell_result, multi_sell_list};
 pub use npc::{
-    nickname_changed, npc_html_message, npc_html_message_item, npc_info, npc_say, npc_say_param,
-    npc_say_param_typed, npc_say_text, npc_say_typed, npc_title, pet_item_list,
-    set_summon_remain_time, shop_preview_info, special_camera, summon_info,
+    ex_change_nickname_ncolor, ex_get_crystalizing_estimation, ex_get_premium_item_list,
+    ex_raid_boss_spawn_info, nickname_changed, npc_html_message, npc_html_message_item, npc_info,
+    npc_say, npc_say_param, npc_say_param_typed, npc_say_text, npc_say_typed, npc_title,
+    pet_item_list, set_summon_remain_time, shop_preview_info, special_camera, summon_info,
 };
 pub use olympiad::{
     HeroListRow, OlympiadMatchRow, ex_hero_list, ex_olympiad_match_list, ex_olympiad_mode,
 };
 pub use party::{
     PartyMemberView, PartySummonView, ask_join_party, ex_ask_modify_party_looting,
-    ex_inzone_waiting, ex_set_party_looting, ex_tactical_sign, join_party, party_member_position,
-    party_small_window_add, party_small_window_all, party_small_window_delete,
-    party_small_window_delete_all, party_small_window_update, party_window_flags,
+    ex_divide_adena_cancel, ex_divide_adena_done, ex_divide_adena_start, ex_inzone_waiting,
+    ex_party_matching_room_history, ex_set_party_looting, ex_tactical_sign, join_party,
+    party_member_position, party_small_window_add, party_small_window_all,
+    party_small_window_delete, party_small_window_delete_all, party_small_window_update,
+    party_window_flags,
 };
 pub use party_room::{
     ROOMS_PER_PAGE, RoomListView, RoomMemberView, WaitingPlayerView, ex_ask_join_party_room,
@@ -168,12 +191,13 @@ pub use party_room::{
     list_party_waiting, party_room_info,
 };
 pub use player_trade::{
-    TRADE_MASK_GM, send_trade_request, trade_add, trade_done, trade_press_ok, trade_start,
+    TRADE_MASK_GM, send_trade_request, trade_add, trade_done, trade_other_done, trade_start,
     trade_update,
 };
 pub use private_store::{
-    StoreLine, ex_private_store_whole_msg, list_buy, list_sell, manage_list_buy, manage_list_sell,
-    msg_buy, msg_sell,
+    StoreLine, ex_private_store_buying_result, ex_private_store_selling_result,
+    ex_private_store_whole_msg, list_buy, list_sell, manage_list_buy, manage_list_sell, msg_buy,
+    msg_sell,
 };
 pub use quest::{
     ex_change_to_awakened_class, ex_npc_quest_html_message, ex_quest_npc_log_list,
@@ -185,15 +209,18 @@ pub use recipe::{
     recipe_book_item_list, recipe_item_make_info, recipe_shop_item_info, recipe_shop_manage_list,
     recipe_shop_msg, recipe_shop_sell_list,
 };
-pub use residence::{ex_show_castle_info, ex_show_fortress_info};
+pub use residence::{
+    ex_item_auction_status, ex_show_agit_info, ex_show_castle_info, ex_show_fortress_info,
+};
 pub use shortcut::{send_all_macros, send_macro_list, shortcut_init, shortcut_register};
 pub use siege::{
     AttackerEntry, DefenderEntry, siege_attacker_list, siege_defender_list, siege_info,
 };
 pub use skill::{
     acquire_skill_done, acquire_skill_info, ex_acquirable_skill_list_by_class,
-    ex_alter_skill_request, ex_spawn_emitter, magic_skill_canceld, magic_skill_launched,
-    magic_skill_use, setup_gauge, setup_gauge_range, skill_cool_time,
+    ex_acquire_ap_skill_list, ex_acquire_skill_info, ex_alchemy_skill_list, ex_alter_skill_request,
+    ex_ap_list_wnd, ex_spawn_emitter, magic_skill_canceld, magic_skill_launched, magic_skill_use,
+    setup_gauge, setup_gauge_range, skill_cool_time,
 };
 pub use status::{ex_regen_max, relation_changed, status_update, status_update_type};
 pub use system_message::{
@@ -201,6 +228,7 @@ pub use system_message::{
     sm_ids, system_message, system_message_with,
 };
 pub use target::{my_target_selected, target_selected, target_unselected};
+pub use training::{ex_training_zone_admission, ex_training_zone_leaving};
 pub use variation::{
     ex_put_commission_result_for_variation_make, ex_put_intensive_result_for_variation_make,
     ex_put_item_result_for_variation_cancel, ex_put_item_result_for_variation_make,

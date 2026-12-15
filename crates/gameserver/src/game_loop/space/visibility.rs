@@ -199,6 +199,17 @@ fn send_summon_info(
         .get_component::<crate::model::Player>(&link.owner_object_id)
         .map(|p| p.name.clone())
         .unwrap_or_default();
+    let summon_name = crate::game_loop::servitor::pet::summon_pet_name(world, servitor_oid)
+        .unwrap_or_else(|| {
+            if world
+                .objects
+                .has_component::<crate::model::components::summons::PetOf>(&servitor_oid)
+            {
+                String::new()
+            } else {
+                t.name.clone()
+            }
+        });
     session.send(server_packets::summon_info(
         servitor_oid,
         t,
@@ -207,6 +218,7 @@ fn send_summon_info(
         speeds,
         combat,
         &owner_name,
+        &summon_name,
         0, // relation — the per-viewer PvP relation isn't resolved here yet
         false,
         crate::game_loop::abnormal::flags_of(world, servitor_oid)
@@ -839,6 +851,7 @@ pub(crate) fn movement_tick(world: &mut World) {
     // closed on its target swing immediately: the chase destination is already
     // shortened to attack range, so arrival means "in range".
     for id in &outcome.arrived {
+        crate::game_loop::social::couple_action::on_arrived(world, *id);
         if let Some(ai) = world
             .objects
             .get_component_mut::<crate::model::npc::NpcAi>(id)

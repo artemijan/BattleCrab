@@ -131,22 +131,18 @@ pub(super) async fn wipe_subclass_slot(
 pub(super) async fn store_sub_class(
     db: &DatabaseConnection,
     char_id: i32,
-    class_id: i32,
-    class_index: i32,
-    level: i32,
-    exp: i64,
-    sp: i64,
+    slot: crate::model::SubClass,
 ) {
     warn_err(
         entity::character_subclasses::Entity::insert(entity::character_subclasses::ActiveModel {
             char_id: Set(char_id),
-            class_id: Set(class_id),
-            exp: Set(exp),
-            sp: Set(sp),
-            level: Set(level),
-            vitality_points: Set(0),
-            class_index: Set(class_index),
-            dual_class: Set(0),
+            class_id: Set(slot.class_id),
+            exp: Set(slot.exp),
+            sp: Set(slot.sp),
+            level: Set(slot.level),
+            vitality_points: Set(slot.vitality_points),
+            class_index: Set(slot.class_index),
+            dual_class: Set(i32::from(slot.dual)),
         })
         .on_conflict(
             OnConflict::columns([
@@ -158,6 +154,8 @@ pub(super) async fn store_sub_class(
                 entity::character_subclasses::Column::Sp,
                 entity::character_subclasses::Column::Level,
                 entity::character_subclasses::Column::ClassIndex,
+                entity::character_subclasses::Column::VitalityPoints,
+                entity::character_subclasses::Column::DualClass,
             ])
             .to_owned(),
         )
@@ -388,6 +386,25 @@ pub(super) async fn store_daily_mission(
         )
         .exec(db)
         .await,
+    );
+}
+
+pub(super) async fn delete_account_var(db: &DatabaseConnection, account_name: String, var: String) {
+    warn_err(
+        entity::account_gsdata::Entity::delete_many()
+            .filter(entity::account_gsdata::Column::AccountName.eq(account_name))
+            .filter(entity::account_gsdata::Column::Var.eq(var))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn delete_account_var_for_all(db: &DatabaseConnection, var: String) {
+    warn_err(
+        entity::account_gsdata::Entity::delete_many()
+            .filter(entity::account_gsdata::Column::Var.eq(var))
+            .exec(db)
+            .await,
     );
 }
 

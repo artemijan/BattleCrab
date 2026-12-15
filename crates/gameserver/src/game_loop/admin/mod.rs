@@ -402,6 +402,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         }
         // Destroy part or all of one stack, by the item's object id.
         "admin_delete_item" => admin_delete_item(world, client_id, &args),
+        "admin_use_item" => admin_use_item(world, client_id, &args),
         // Custom: destroy by item (template) id, on the target or a named player.
         "admin_delete_quest_item" => admin_delete_quest_item(world, client_id, object_id, &args),
         // Give an item to the targeted player.
@@ -551,6 +552,22 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // Skill catalog HTML menus (browse skills to add).
         "admin_skill_list" | "admin_skill_index" | "admin_remove_skills" => {
             admin_skill_menu(world, client_id, command, &args)
+        }
+        // Per-slot attributes (`AdminElement`): //setl<slot> <element> <0..450>.
+        "admin_setlh" => admin_set_element(world, client_id, object_id, PaperdollSlot::Head, &args),
+        "admin_setlc" => {
+            admin_set_element(world, client_id, object_id, PaperdollSlot::Chest, &args)
+        }
+        "admin_setlg" => {
+            admin_set_element(world, client_id, object_id, PaperdollSlot::Gloves, &args)
+        }
+        "admin_setll" => admin_set_element(world, client_id, object_id, PaperdollSlot::Legs, &args),
+        "admin_setlb" => admin_set_element(world, client_id, object_id, PaperdollSlot::Feet, &args),
+        "admin_setlw" => {
+            admin_set_element(world, client_id, object_id, PaperdollSlot::RHand, &args)
+        }
+        "admin_setls" => {
+            admin_set_element(world, client_id, object_id, PaperdollSlot::LHand, &args)
         }
         // Per-slot enchant (`AdminEnchant`): //set<slot> <0..127>.
         "admin_seteh" => admin_set_enchant(world, client_id, object_id, PaperdollSlot::Head, &args),

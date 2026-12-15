@@ -101,7 +101,8 @@ fn dam_over_time_percent_scales_with_current_hp() {
     land(&mut world, PLAYER, NPC_OID, &curse);
     let tick = |world: &mut World, start: f64| {
         set_hp(world, NPC_OID, 100_000, start);
-        effects::handle_dam_over_time_tick(world, PLAYER, NPC_OID, 9810, 1);
+        let chain = effects::damage::tick_chain(&*world, NPC_OID, 9810);
+        effects::handle_dam_over_time_tick(world, PLAYER, NPC_OID, 9810, 1, chain);
         start - hp(world, NPC_OID)
     };
     let full = tick(&mut world, 80_000.0);
@@ -131,7 +132,8 @@ fn a_dot_toggle_cancels_for_lack_of_hp() {
     assert!(crate::game_loop::abnormal::has_buff(&world, PLAYER, 9811));
     set_hp(&mut world, PLAYER, 1000, 10.0);
     drain(&mut rx);
-    effects::handle_dam_over_time_tick(&mut world, PLAYER, PLAYER, 9811, 1);
+    let chain = effects::damage::tick_chain(&world, PLAYER, 9811);
+    effects::handle_dam_over_time_tick(&mut world, PLAYER, PLAYER, 9811, 1, chain);
     assert!(!crate::game_loop::abnormal::has_buff(&world, PLAYER, 9811));
     assert_eq!(hp(&world, PLAYER), 10.0);
     assert!(has_sm(
@@ -190,4 +192,41 @@ fn trigger_skill_by_hp_percent_follows_the_band() {
     assert!(has(&world));
     change(&mut world, 310.0);
     assert!(!has(&world));
+}
+
+/// One tick chain per buff: landing the same DoT again inside one period
+/// replaces the chain (Java's new `BuffInfo` schedules its own task and the
+/// old one is cancelled with the old info), so a period takes one tick, as
+/// after a single landing, not two.
+#[test]
+fn a_relanded_dot_runs_one_tick_chain() {
+    // The damage one period after the last of `landings` landings, one tick
+    // apart.
+    let period_damage = |landings: u32| {
+        let (mut world, ..) = combat_test_world();
+        let _rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
+        add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
+        let curse = timed(
+            9812,
+            "TEST_DOT_PERCENT",
+            vec![SkillEffect::DamOverTimePercent {
+                power: 0.01,
+                ticks: 5,
+                can_kill: false,
+            }],
+        );
+        let interval = effects::dot_interval_ticks(5, world.cfg.character.effect_tick_ratio_ms);
+        for i in 0..landings {
+            if i > 0 {
+                advance_ticks(&mut world, 1);
+            }
+            land(&mut world, PLAYER, NPC_OID, &curse);
+        }
+        set_hp(&mut world, NPC_OID, 100_000, 100_000.0);
+        advance_ticks(&mut world, interval);
+        100_000.0 - hp(&world, NPC_OID)
+    };
+    let single = period_damage(1);
+    assert!(single > 0.0, "the chain ticked");
+    assert_eq!(period_damage(2), single, "one tick per period, not two");
 }

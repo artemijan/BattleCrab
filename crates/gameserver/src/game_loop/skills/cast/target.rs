@@ -251,9 +251,15 @@ pub(crate) fn resolve_cast_target(
                 .filter(|&t| selection_fits(world, caster.object_id, t, skill.target_type))
                 .ok_or(sm_ids::THAT_IS_AN_INCORRECT_TARGET);
         }
+        // `MyMentor.java`: `getMentor(id).getPlayer()`, with no gate of its
+        // own. A mentor out of the world is `null`, which `request` answers
+        // before resolving.
+        TargetType::MyMentor => {
+            return my_mentor(world, caster.object_id).ok_or(sm_ids::INVALID_TARGET);
+        }
         // The handlers that return null. `use_magic_on` refuses these before
         // resolving; this is the tick's quiet re-resolve.
-        TargetType::Item | TargetType::MyMentor | TargetType::WyvernTarget | TargetType::Other => {
+        TargetType::Item | TargetType::WyvernTarget | TargetType::Other => {
             return Err(sm_ids::INVALID_TARGET);
         }
     };
@@ -270,6 +276,14 @@ pub(crate) fn resolve_cast_target(
         return Err(sm_ids::INVALID_TARGET);
     }
     finalize_target(world, caster.object_id, resolved, skill.target_type, skill)
+}
+
+/// `MyMentor.java`'s answer for a player caster: their mentor, if in the world.
+pub(crate) fn my_mentor(world: &World, caster: i32) -> Option<i32> {
+    world
+        .mentoring
+        .mentor_of(caster)
+        .filter(|m| world.objects.has_component::<Player>(m))
 }
 
 /// The outpost NPC `AdvanceBase.java` hard-codes.

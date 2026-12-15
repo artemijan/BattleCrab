@@ -21,6 +21,8 @@ fn level_mission(id: i32, min_level: i32, dual: bool) -> DailyMission {
         class_restriction: vec![],
         handler: MissionHandler::Level,
         min_level,
+        max_level: 127,
+        win_only: false,
         daily_reset: true,
         is_one_time: true,
         is_main_class_only: !dual,

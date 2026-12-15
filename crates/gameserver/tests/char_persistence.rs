@@ -83,6 +83,8 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
             pccafe_points: c.pccafe_points,
             bookmark_slot: c.bookmark_slot,
             noble: false,
+            title: c.title.clone(),
+            title_color: c.title_color,
         },
         items: c.items.clone(),
         skills: c.skills.clone(),
@@ -90,6 +92,7 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
         hennas_by_index: Default::default(),
         shortcuts_by_index: Default::default(),
         class_index: 0,
+        subclasses: c.subclasses.clone(),
         hennas: c.hennas.clone(),
         recipe_book: c.recipe_book.iter().map(|&id| (id, true)).collect(),
         variables: c.variables.clone(),
@@ -122,6 +125,9 @@ fn recv(rx: &std::sync::mpsc::Receiver<gameserver::events::GameEvent>) -> DbEven
             | DbEvent::ItemAuctionsLoaded { .. }
             | DbEvent::PunishmentsLoaded { .. }
             | DbEvent::BotReportsLoaded { .. }
+            | DbEvent::PartyMatchingHistoryLoaded { .. }
+            | DbEvent::MenteesLoaded { .. }
+            | DbEvent::CommissionItemsLoaded { .. }
             | DbEvent::BufferSchemesLoaded { .. }
             | DbEvent::FavoritesLoaded { .. }
             | DbEvent::AirShipLicensesLoaded { .. }
@@ -1254,7 +1260,7 @@ async fn pets_persist() {
     let mut save = save_from(&loaded);
     save.pets = vec![db::PetRow {
         collar_object_id: collar_oid,
-        name: "Wolf".into(),
+        name: Some("Wolf".into()),
         level: 5,
         cur_hp: 91.5,
         cur_mp: 20.0,
@@ -1907,4 +1913,400 @@ async fn instance_reenter_times_persist() {
         .await
         .unwrap()
         .unwrap();
+}
+
+/// **A subclass slot's progress and its dual flag survive the relog.** Java's
+/// `storeCharSub` updates every `character_subclasses` row on each store,
+/// `restoreSubClassData` reads `vitality_points` and `dual_class` back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn subclass_slots_persist() {
+    let test_db = commons::db::testing::TestDb::new("subclass_slots").await;
+    let url = test_db.url.clone();
+    migrate(&url).await;
+
+    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
+    let (event_tx, event_rx) = std::sync::mpsc::channel();
+    let handle = db::spawn(
+        url.clone(),
+        1,
+        7,
+        db::IdManagerBoot::dist(false),
+        db::GroundItemBootConfig {
+            save_dropped_item: false,
+            clear_dropped_item_table: false,
+            empty_dropped_item_table_after_load: false,
+        },
+        cmd_rx,
+        db::EventTx(event_tx),
+    );
+    cmd_tx
+        .send(DbCommand::CreateCharacter {
+            client_id: 1,
+            data: new_char("Subby"),
+        })
+        .unwrap();
+    let loaded = match recv(&event_rx) {
+        DbEvent::CharactersLoaded { chars, .. } => chars[0].clone(),
+        _ => panic!("expected CharactersLoaded"),
+    };
+    let _ = recv(&event_rx);
+
+    // `addSubClass`'s insert, then a store with the slot moved on.
+    cmd_tx
+        .send(DbCommand::StoreSubClass {
+            char_id: loaded.object_id,
+            class_id: 88,
+            class_index: 1,
+            level: 85,
+            exp: 1,
+            sp: 0,
+            vitality_points: 140_000,
+            dual: true,
+        })
+        .unwrap();
+    let mut save = save_from(&loaded);
+    save.subclasses = vec![gameserver::model::SubClass {
+        class_id: 88,
+        class_index: 1,
+        level: 91,
+        exp: 999_999,
+        sp: 42,
+        vitality_points: 1234,
+        dual: true,
+    }];
+    cmd_tx
+        .send(DbCommand::StorePlayer {
+            save: Box::new(save),
+        })
+        .unwrap();
+    cmd_tx
+        .send(DbCommand::LoadCharacters {
+            client_id: 1,
+            account: "acc".into(),
+        })
+        .unwrap();
+    match recv(&event_rx) {
+        DbEvent::CharactersLoaded { chars, .. } => {
+            let s = chars[0].subclasses[0];
+            assert_eq!(
+                (s.class_id, s.level, s.exp, s.sp, s.vitality_points, s.dual),
+                (88, 91, 999_999, 42, 1234, true)
+            );
+            assert_eq!(chars[0].level, loaded.level, "the base row is untouched");
+        }
+        _ => panic!("expected CharactersLoaded"),
+    }
+
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+    test_db.remove().await;
+}
+
+/// The next boot's `MailLoaded` and `CommissionItemsLoaded`, in that order.
+#[allow(clippy::type_complexity)]
+fn boot_mail_and_listings(
+    rx: &std::sync::mpsc::Receiver<gameserver::events::GameEvent>,
+) -> (
+    Vec<(i32, Vec<gameserver::db::ItemRow>)>,
+    Vec<gameserver::db::CommissionItemRow>,
+) {
+    let mut mail = None;
+    loop {
+        let gameserver::events::GameEvent::Db(event) =
+            rx.recv_timeout(Duration::from_secs(5)).expect("db event")
+        else {
+            unreachable!("the DB thread only sends DB events");
+        };
+        match event {
+            DbEvent::MailLoaded { attachments, .. } => mail = Some(attachments),
+            DbEvent::CommissionItemsLoaded { rows } => {
+                return (mail.expect("mail loads first"), rows);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// R9: an auction house listing and a sent letter's attachment are `items`
+/// rows still owned by the seller/sender, at `COMMISSION` and `MAIL`. The
+/// character's save must not delete them, its load must not take them into
+/// the inventory, and a listing comes back at boot. A whole stack keeps its
+/// object id when it moves, so its old `INVENTORY` row is overwritten.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn listings_and_sent_attachments_outlive_the_owners_save() {
+    let test_db = commons::db::testing::TestDb::new("commission").await;
+    let url = test_db.url.clone();
+    migrate(&url).await;
+
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+    let mut seller = new_char("Seller");
+    seller.items = vec![
+        db::NewItem {
+            item_id: 1876,
+            count: 10,
+            paperdoll_index: None,
+        },
+        db::NewItem {
+            item_id: 57,
+            count: 500,
+            paperdoll_index: None,
+        },
+    ];
+    cmd_tx
+        .send(DbCommand::CreateCharacter {
+            client_id: 1,
+            data: seller,
+        })
+        .unwrap();
+    let loaded = match recv(&event_rx) {
+        DbEvent::CharactersLoaded { chars, .. } => chars[0].clone(),
+        _ => panic!("expected CharactersLoaded"),
+    };
+    assert!(matches!(
+        recv(&event_rx),
+        DbEvent::CharacterCreated {
+            result: CreateResult::Ok,
+            ..
+        }
+    ));
+    let char_id = loaded.object_id;
+    let by_item = |id: i32| {
+        loaded
+            .items
+            .iter()
+            .find(|r| r.item_id == id)
+            .unwrap()
+            .clone()
+    };
+    let (ore, adena) = (by_item(1876), by_item(57));
+
+    // The ore goes up for sale whole, the adena into a letter.
+    let mut listed = ore.clone();
+    listed.loc = "COMMISSION".into();
+    cmd_tx
+        .send(DbCommand::InsertCommissionItem {
+            row: db::CommissionItemRow {
+                commission_id: 1,
+                owner_id: char_id,
+                item: listed,
+                price_per_unit: 2000,
+                start_millis: 1_765_000_000_000,
+                duration_days: 3,
+                discount_percent: 30,
+            },
+        })
+        .unwrap();
+    let message_id = 0x7000_0001;
+    cmd_tx
+        .send(DbCommand::StoreMail {
+            message: db::MailRow {
+                message_id,
+                sender_id: char_id,
+                receiver_id: char_id + 1,
+                subject: "s".into(),
+                content: "c".into(),
+                expiration: i64::MAX / 2,
+                req_adena: 0,
+                has_attachments: true,
+                unread: true,
+                deleted_by_sender: false,
+                deleted_by_receiver: false,
+                send_by_system: 0,
+                returned: false,
+                item_id: 0,
+                enchant_lvl: 0,
+                elementals: [0; 6],
+            },
+        })
+        .unwrap();
+    cmd_tx
+        .send(DbCommand::StoreMailItems {
+            message_id,
+            owner_id: char_id,
+            items: vec![adena.clone()],
+        })
+        .unwrap();
+
+    // The seller's next save holds neither.
+    let mut save = save_from(&loaded);
+    save.items.clear();
+    cmd_tx
+        .send(DbCommand::StorePlayer {
+            save: Box::new(save),
+        })
+        .unwrap();
+    cmd_tx
+        .send(DbCommand::LoadCharacters {
+            client_id: 1,
+            account: "acc".into(),
+        })
+        .unwrap();
+    match recv(&event_rx) {
+        DbEvent::CharactersLoaded { chars, .. } => {
+            assert!(chars[0].items.is_empty(), "{:?}", chars[0].items);
+        }
+        _ => panic!("expected CharactersLoaded"),
+    }
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+    let (attachments, rows) = boot_mail_and_listings(&event_rx);
+    let letter = attachments
+        .iter()
+        .find(|(id, _)| *id == message_id)
+        .unwrap();
+    assert_eq!(letter.1.len(), 1);
+    assert_eq!(
+        (letter.1[0].object_id, letter.1[0].count),
+        (adena.object_id, 500)
+    );
+    assert_eq!(rows.len(), 1);
+    let row = &rows[0];
+    assert_eq!(
+        (
+            row.commission_id,
+            row.owner_id,
+            row.item.object_id,
+            row.item.count
+        ),
+        (1, char_id, ore.object_id, 10)
+    );
+    assert_eq!(
+        (
+            row.price_per_unit,
+            row.start_millis,
+            row.duration_days,
+            row.discount_percent
+        ),
+        (2000, 1_765_000_000_000, 3, 30)
+    );
+
+    // Taken down: neither row is left.
+    cmd_tx
+        .send(DbCommand::DeleteCommissionItem {
+            commission_id: 1,
+            object_id: ore.object_id,
+        })
+        .unwrap();
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+    let (_, rows) = boot_mail_and_listings(&event_rx);
+    assert!(rows.is_empty());
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+    test_db.remove().await;
+}
+
+/// The account's `account_gsdata` rows come back on every character it lists;
+/// a removed one and one wiped for all accounts are gone.
+#[tokio::test]
+async fn account_variables_load_with_the_characters() {
+    let test_db = commons::db::testing::TestDb::new("accountvars").await;
+    let url = test_db.url.clone();
+    migrate(&url).await;
+
+    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
+    let (event_tx, event_rx) = std::sync::mpsc::channel();
+    let handle = db::spawn(
+        url.clone(),
+        1,
+        7,
+        db::IdManagerBoot::dist(false),
+        db::GroundItemBootConfig {
+            save_dropped_item: false,
+            clear_dropped_item_table: false,
+            empty_dropped_item_table_after_load: false,
+        },
+        cmd_rx,
+        db::EventTx(event_tx),
+    );
+    cmd_tx
+        .send(DbCommand::CreateCharacter {
+            client_id: 1,
+            data: new_char("Trainee"),
+        })
+        .unwrap();
+    assert!(matches!(recv(&event_rx), DbEvent::CharactersLoaded { .. }));
+    assert!(matches!(recv(&event_rx), DbEvent::CharacterCreated { .. }));
+
+    for (var, value) in [
+        ("TRAINING_CAMP", "1;0;40;100;-1"),
+        ("TRAINING_CAMP_DURATION", "600"),
+        ("GONE", "x"),
+    ] {
+        cmd_tx
+            .send(DbCommand::StoreAccountVar {
+                account_name: "acc".into(),
+                var: var.into(),
+                value: value.into(),
+            })
+            .unwrap();
+    }
+    cmd_tx
+        .send(DbCommand::DeleteAccountVar {
+            account_name: "acc".into(),
+            var: "GONE".into(),
+        })
+        .unwrap();
+    cmd_tx
+        .send(DbCommand::LoadCharacters {
+            client_id: 1,
+            account: "acc".into(),
+        })
+        .unwrap();
+    match recv(&event_rx) {
+        DbEvent::CharactersLoaded { chars, .. } => {
+            let mut vars = chars[0].account_vars.clone();
+            vars.sort();
+            assert_eq!(
+                vars,
+                vec![
+                    ("TRAINING_CAMP".into(), "1;0;40;100;-1".into()),
+                    ("TRAINING_CAMP_DURATION".into(), "600".into()),
+                ]
+            );
+        }
+        _ => panic!("expected CharactersLoaded"),
+    }
+
+    cmd_tx
+        .send(DbCommand::DeleteAccountVarForAll {
+            var: "TRAINING_CAMP_DURATION".into(),
+        })
+        .unwrap();
+    cmd_tx
+        .send(DbCommand::LoadCharacters {
+            client_id: 1,
+            account: "acc".into(),
+        })
+        .unwrap();
+    match recv(&event_rx) {
+        DbEvent::CharactersLoaded { chars, .. } => {
+            assert_eq!(
+                chars[0].account_vars,
+                vec![("TRAINING_CAMP".into(), "1;0;40;100;-1".into())]
+            );
+        }
+        _ => panic!("expected CharactersLoaded"),
+    }
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+    test_db.remove().await;
 }

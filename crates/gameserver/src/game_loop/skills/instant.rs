@@ -361,9 +361,7 @@ pub(super) fn magical_attack_range(
             _ => (formulas::physical::SHIELD_NONE, 0.0),
         }
     };
-    if shield != formulas::physical::SHIELD_NONE {
-        helpers::send_sm_bare_to_player(world, target_oid, sm_ids::SHIELD_DEFENSE_SUCCEEDED);
-    }
+    crate::game_loop::combat::send_shield_message(world, target_oid, shield);
     let damage = if shield == formulas::physical::SHIELD_PERFECT {
         1.0
     } else {
@@ -1015,7 +1013,10 @@ pub(super) fn open_chest(world: &mut World, ctx: &CastCtx) {
             caster_oid,
             target_oid,
             max_hp,
-            crate::game_loop::combat::DamageHit::SKILL,
+            crate::game_loop::combat::DamageHit {
+                overload: true,
+                ..crate::game_loop::combat::DamageHit::SKILL
+            },
         );
     } else {
         // Out of band the box is a mimic: Java gives it a single

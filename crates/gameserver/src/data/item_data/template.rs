@@ -2,8 +2,8 @@
 //! carries: the equipped stat bonuses, the trade/drop flags, and the
 //! `<capsuled_items>` list an extractable rolls against.
 
-use super::SLOT_NONE;
 use super::kinds::{ActionType, CrystalType, EtcItemType, ItemHandler, ItemKind};
+use super::{SLOT_NONE, TYPE2_ACCESSORY, TYPE2_SHIELD_ARMOR, TYPE2_WEAPON};
 use crate::data::item_cond::ItemCondition;
 use crate::model::stats::Stat;
 
@@ -299,6 +299,11 @@ pub struct ItemTemplate {
     /// `<set name="is_event_restricted">` (Java `_isEventRestricted`) — barred
     /// while the holder is on an event.
     pub is_event_restricted: bool,
+    /// `<set name="commissionItemType"/>` as its client id (Java
+    /// `ItemTemplate.getCommissionItemType()`, default `OTHER_ITEM`): the
+    /// auction house category the item lists under.
+    #[serde(default)]
+    pub commission_item_type: i32,
     /// `<set name="for_npc">` (Java `_forNpc`, 508 items here) — the item may
     /// be handed to a pet at all. `RequestPetUseItem` refuses anything else
     /// before it reaches the conditions.
@@ -314,6 +319,15 @@ pub struct ItemTemplate {
     /// special (mystic) soul crystal slot, 0 or 1.
     #[serde(default)]
     pub ensoul_special_slots: i32,
+    /// `<set name="element_enabled">` (Java `ItemTemplate.isElementable`):
+    /// attribute stones and crystals can be used on it.
+    #[serde(default)]
+    pub elementable: bool,
+    /// The template's own attributes, from its element `<stat>`s (Java
+    /// `ItemTemplate.getAttributes`). An item that has them shows them in
+    /// place of any it was given.
+    #[serde(default)]
+    pub attributes: crate::model::attributes::ItemAttributes,
 }
 
 #[cfg(test)]
@@ -342,6 +356,31 @@ impl ItemTemplate {
 }
 
 impl ItemTemplate {
+    /// Java `isCrystallizable`: a grade and a crystal count.
+    pub fn is_crystallizable(&self) -> bool {
+        self.crystal_type != CrystalType::None && self.crystal_count > 0
+    }
+
+    /// Java `getCrystalCount(enchantLevel)`: past +3, armor and accessories
+    /// add the grade's armor bonus × (3e − 6), weapons its weapon bonus ×
+    /// (2e − 3).
+    pub fn crystal_count_at(&self, enchant: i32) -> i32 {
+        if enchant <= 3 {
+            return self.crystal_count;
+        }
+        match self.type2 {
+            TYPE2_SHIELD_ARMOR | TYPE2_ACCESSORY => {
+                self.crystal_count
+                    + self.crystal_type.crystal_enchant_bonus(false) * (3 * enchant - 6)
+            }
+            TYPE2_WEAPON => {
+                self.crystal_count
+                    + self.crystal_type.crystal_enchant_bonus(true) * (2 * enchant - 3)
+            }
+            _ => self.crystal_count,
+        }
+    }
+
     /// Java `Item.getEnchantOptions()`: the three option ids at
     /// `enchant_level`, zeros when the level has none. What the item block
     /// and `EnchantResult` show.
@@ -370,6 +409,26 @@ impl ItemTemplate {
     /// 20639-20653.
     pub fn is_common(&self) -> bool {
         (11605..=12361).contains(&self.item_id) || (20639..=20653).contains(&self.item_id)
+    }
+
+    /// `ItemTemplate._pvpItem` — a constructor id range, like the two above.
+    /// Only the augment packets read it (`AltAllowAugmentPvPItems`).
+    pub fn is_pvp_item(&self) -> bool {
+        let id = self.item_id;
+        (10667..=10835).contains(&id)
+            || (12852..=12977).contains(&id)
+            || (14363..=14525).contains(&id)
+            || matches!(id, 14528 | 14529 | 14558)
+            || (15913..=16024).contains(&id)
+            || (16134..=16147).contains(&id)
+            || matches!(id, 16149 | 16151 | 16153 | 16155 | 16157 | 16159)
+            || (16168..=16176).contains(&id)
+            || (16179..=16220).contains(&id)
+            || (21932..=21934).contains(&id)
+            || id == 21938
+            || (21952..=21954).contains(&id)
+            || id == 21958
+            || (21970..=21972).contains(&id)
     }
 
     /// `ItemTemplate.isEnchantable` — narrowed to the `enchant_enabled` flag

@@ -14,7 +14,10 @@ use super::components::stats::{CombatStats, PlayerVitals, Speeds, StatModifiers,
 use super::equip_conditions::conditioned_passive_buffs;
 use super::inventory::{self, Inventory};
 use super::max_vitals::{calc_max_cp, calc_max_hp, calc_max_mp, hp_percent_of};
-use super::{DEFAULT_NAME_COLOR, DEFAULT_TITLE_COLOR, Player, PlayerData, SkillReuse};
+use super::{
+    APPEARANCE_DEFAULT_TITLE_COLOR, DEFAULT_NAME_COLOR, DEFAULT_TITLE_COLOR, Player, PlayerData,
+    SkillReuse,
+};
 use super::{components, shortcut};
 
 /// Java `Player.restoreSkills`' skill check, factored out of
@@ -158,6 +161,8 @@ impl PlayerData {
                     self.recipe_book,
                     self.variables,
                     self.daily_missions,
+                    self.account_variables,
+                    (self.friend_memos, self.contacts, self.premium_items),
                     self.pets,
                     self.pet_inventory,
                     self.summons,
@@ -188,6 +193,11 @@ impl Player {
             .get_or_base(c.class_id, c.base_class_id)
             .cloned()
             .unwrap_or_default();
+        // Java `restore`: the `classid` column names the active class; when it
+        // is not the base class, the subclass holding it becomes active.
+        let active = (c.class_id != c.base_class_id)
+            .then(|| c.subclasses.iter().find(|s| s.class_id == c.class_id))
+            .flatten();
 
         // Split stored items by location: warehouse / freight rows go to their
         // own containers, everything else (inventory + paperdoll) to inventory.
@@ -272,9 +282,19 @@ impl Player {
             swimming: false,
             swamp_multiplier: 1.0,
         };
-        // Java `PlayerTemplate.getCollisionRadius()` picks the box by
-        // `appearance.isFemale()`; the two differ for every class on this dist.
-        let (radius, height) = t.collision(c.sex != 0);
+        // Java `getBaseTemplate()`: the original class Hardin recorded, else
+        // the base class. Its box, picked by `appearance.isFemale()`, is the
+        // collision (the two differ for every class on this dist).
+        let original_class_id = c
+            .variables
+            .iter()
+            .find(|(k, _)| k == super::ORIGINAL_CLASS_VAR)
+            .and_then(|(_, v)| super::class_names::class_id_by_name(v));
+        let base_template = data
+            .player_templates
+            .get(original_class_id.unwrap_or(c.base_class_id))
+            .unwrap_or(&t);
+        let (radius, height) = base_template.collision(c.sex != 0);
         let collision = Collision { radius, height };
         // Java `setAccessLevel` folds the tier's name/title color into the
         // appearance; a level-0 player keeps the client defaults (see
@@ -293,40 +313,45 @@ impl Player {
             object_id: c.object_id,
             name: c.name.clone(),
             account: c.account_name.clone(),
-            title: String::new(),
+            title: c.title.clone(),
             access_level,
             name_color,
-            title_color,
+            title_color: if c.title_color != APPEARANCE_DEFAULT_TITLE_COLOR {
+                c.title_color
+            } else {
+                title_color
+            },
             hero_aura,
             is_noble: c.noble,
-            class_index: c
-                .subclasses
-                .iter()
-                .find(|s| s.class_id == c.class_id)
-                .map(|s| s.class_index)
-                .unwrap_or(0),
+            class_index: active.map_or(0, |s| s.class_index),
             subclasses: c.subclasses.clone(),
             skills_by_index: c.skills_by_index.clone(),
             team: 0,
             on_event: false,
             registered_on_event: false,
+            active_requester: None,
+            request_expire_tick: 0,
             hennas_by_index: c.hennas_by_index.clone(),
             shortcuts_by_index: c.shortcuts_by_index.clone(),
             base_level: c.level,
             base_exp: c.exp,
             base_sp: c.sp,
+            base_vitality_points: c.vitality_points,
+            original_class_id,
             is_hero: false,
             true_hero: false,
             tele_mode: crate::enums::AdminTeleportType::Normal,
             blink_active: false,
             falling_until_tick: 0,
-            level: c.level,
+            // Java keeps the base class's progress in the `characters` row and
+            // reads a subclass's from its holder (`PlayerStat.getLevel`).
+            level: active.map_or(c.level, |s| s.level),
             class_id: c.class_id,
             base_class_id: c.base_class_id,
             race: c.race,
             is_female: c.sex != 0,
-            exp: c.exp,
-            sp: c.sp,
+            exp: active.map_or(c.exp, |s| s.exp),
+            sp: active.map_or(c.sp, |s| s.sp),
             reputation: c.reputation,
             pk_kills: c.pk_kills,
             raidboss_points: c.raidboss_points,
@@ -339,7 +364,7 @@ impl Player {
             charges_seq: 0,
             souls: 0,
             souls_seq: 0,
-            vitality_points: c.vitality_points,
+            vitality_points: active.map_or(c.vitality_points, |s| s.vitality_points),
             pccafe_points: c.pccafe_points,
             bookmark_slot: c.bookmark_slot,
             bookmarks: c.bookmarks.iter().map(|b| (b.id, b.clone())).collect(),
@@ -406,11 +431,15 @@ impl Player {
             agathion_id: 0,
             store_type: 0,
             spawn_protect_end_tick: 0,
+            teleport_protect_end_tick: 0,
         };
         // Filled in by `recalculate_stats` (incl. atk_range/random_dmg, which it
         // sets from the equipped weapon or the class template).
         let mut combat = CombatStats::default();
-        let mut mods = StatModifiers::default();
+        let mut mods = StatModifiers {
+            item_elements: crate::model::attributes::ItemElementBase::of(data, &inventory),
+            ..StatModifiers::default()
+        };
         let mut buffs = Buffs::default();
         p.recalculate_stats(
             data,
@@ -594,6 +623,9 @@ impl Player {
             henna,
             recipe_book,
             variables: components::player::PlayerVariables(c.variables.iter().cloned().collect()),
+            account_variables: components::player::AccountVariables(
+                c.account_vars.iter().cloned().collect(),
+            ),
             daily_missions: components::player::DailyMissionEntries(
                 c.daily_missions
                     .iter()
@@ -621,6 +653,23 @@ impl Player {
             shortcuts: Shortcuts::from_list(shortcuts),
             macros: Macros::from_list(c.macros.clone()),
             friends: components::social::Friends(c.friends.clone()),
+            friend_memos: components::social::FriendMemos(c.friend_memos.iter().cloned().collect()),
+            premium_items: components::social::PremiumItems(
+                c.premium_items
+                    .iter()
+                    .map(|(num, item_id, count, sender)| {
+                        (
+                            *num,
+                            components::social::PremiumItem {
+                                item_id: *item_id,
+                                count: *count,
+                                sender: sender.clone(),
+                            },
+                        )
+                    })
+                    .collect(),
+            ),
+            contacts: components::social::Contacts(c.contacts.clone()),
             quests: components::social::Quests(c.quests.clone()),
             // Filled by the select path via `restore_reuses` (needs the game
             // tick); empty here keeps the many test callers unchanged.

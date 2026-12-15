@@ -47,26 +47,8 @@ pub(crate) fn handle_received_post(world: &mut World, client_id: u32, body: &[u8
     } else {
         char_name_by_id(world, m.sender_id)
     };
-    let (subject, content, locked, req_adena, has_attachments, returned) = (
-        m.subject.clone(),
-        m.content.clone(),
-        m.is_locked(),
-        m.req_adena,
-        m.has_attachments,
-        m.returned,
-    );
     let items = attachment_views(world, message_id);
-    let pkt = server_packets::ex_reply_received_post(
-        message_id,
-        locked,
-        &sender_name,
-        &subject,
-        &content,
-        &items,
-        req_adena,
-        has_attachments,
-        returned,
-    );
+    let pkt = server_packets::ex_reply_received_post(m, &sender_name, &items);
     send_to_player(world, player, pkt);
     send_to_player(
         world,

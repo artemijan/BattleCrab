@@ -745,4 +745,5 @@ pub(super) async fn store_clan_warehouse(
                 .await,
         );
     }
+    warn_err(crate::db::queries::store_item_extras(db, &items).await);
 }

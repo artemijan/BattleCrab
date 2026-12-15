@@ -13,7 +13,6 @@ use crate::data::item_data::kinds::CrystalType;
 use crate::enums::UserInfoType;
 use crate::model::inventory::PaperdollSlot;
 use crate::model::skill::effects::SkillEffect;
-use crate::model::stat_finalize::finalize;
 use crate::model::stats::Element;
 use crate::network::masks::build_mask;
 use crate::network::server_packets::opcodes;
@@ -137,7 +136,10 @@ pub fn user_info(
     w.write_u8(p.is_gm(data) as u8); // isGM — enables the client's `//command` bar
     w.write_u8(p.race as u8);
     w.write_u8(p.is_female as u8);
-    w.write_i32(p.base_class_id); // root class id
+    // `getBaseTemplate().getPlayerClass().getRootClass()`.
+    w.write_i32(crate::model::class_names::root_class(
+        p.base_template_class(),
+    ));
     w.write_i32(p.class_id);
     w.write_u8(p.level as u8);
 
@@ -200,9 +202,8 @@ pub fn user_info(
         })
     });
     w.write_u8(can_crystallize as u8);
-    // `getAbilityPoints() - getAbilityPointsUsed()`: one point per level past
-    // 84. Nothing spends them yet, so the used count is Java's default 0.
-    w.write_u8((p.level - 84).max(0) as u8);
+    // `getAbilityPoints() - getAbilityPointsUsed()`.
+    w.write_u8((p.ability_points() - v.ability_points_used()) as u8);
 
     // STATS — the finalized combat stats.
     //
@@ -228,11 +229,10 @@ pub fn user_info(
     w.write_i32(combat.m_crit_hit as i32);
 
     // ELEMENTALS — `getDefenseElementValue` for the six attributes in client
-    // order. Players have no template base, and no item attributes are ported,
-    // so the value is the stat modifiers alone.
+    // order: the worn armor's attributes and the modifiers.
     w.write_i16(UserInfoType::Elementals.block_length() as i16);
     for element in Element::ALL {
-        w.write_i16(finalize(v.mods, element.attribute_stat(true), 0.0) as i32 as i16);
+        w.write_i16(crate::model::attributes::element_value(v.mods, element, true, 0.0) as i16);
     }
 
     // POSITION
@@ -272,21 +272,14 @@ pub fn user_info(
     w.write_f64(collision.height);
 
     // ATK_ELEMENTAL — `CreatureStat.getAttackElement`: the weapon's own
-    // attribute (none are ported), else the first attribute whose power is the
-    // strictly highest above 0; NONE (client id -2) when there is none.
+    // attribute, else the first attribute whose power is the strictly highest
+    // above 0; NONE (client id -2), with value 0, when there is none.
     w.write_i16(UserInfoType::AtkElemental.block_length() as i16);
-    let (attack_element, attack_value) = Element::ALL
-        .iter()
-        .map(|&el| (el, finalize(v.mods, el.attribute_stat(false), 0.0) as i32))
-        .fold((None, 0), |(best, top), (el, value)| {
-            if value > top {
-                (Some(el), value)
-            } else {
-                (best, top)
-            }
-        });
+    let attack_element = crate::model::attributes::attack_element(v.mods);
     w.write_u8(attack_element.map_or(-2i8, |el| el.index() as i8) as u8);
-    w.write_i16(attack_value as i16);
+    w.write_i16(attack_element.map_or(0, |el| {
+        crate::model::attributes::element_value(v.mods, el, false, 0.0)
+    }) as i16);
 
     // CLAN (+ title*2). The large crest is mirrored onto the player at
     // enter-world (and on every crest change), because this builder has no

@@ -121,6 +121,14 @@ pub(super) fn do_delevel(world: &mut World, client_id: u32, object_id: i32) {
     }
     crate::game_loop::death::set_level(world, object_id, new_level);
     crate::game_loop::admin::vitals::heal_creature(world, object_id);
+    if world.cfg.community_board.delevel_remove_abilities {
+        crate::game_loop::skills::ability::reset_abilities(world, object_id);
+    }
+    send_message(
+        world,
+        client_id,
+        &format!("Your level is set to {new_level}!"),
+    );
     if let Some(html) = read_html(
         world,
         client_id,

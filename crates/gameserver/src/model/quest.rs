@@ -42,6 +42,8 @@ pub const COND_VAR: &str = "cond";
 pub const FLAGS_VAR: &str = "__compltdStateFlags";
 /// `QuestState.MEMO_VAR` — the Mobius scripts' step variable.
 pub const MEMO_VAR: &str = "memoState";
+/// Java `QuestState.RESTART_VAR`: when a daily quest may be taken again.
+pub const RESTART_VAR: &str = "restartTime";
 
 /// One quest's progress on one player (`QuestState`): the state byte plus
 /// the string-keyed variable map (`cond`, `memoState`, script-specific keys).
@@ -76,6 +78,14 @@ impl QuestState {
         } else {
             0
         }
+    }
+
+    /// `QuestState.isNowAvailable`: a restart time is set and has passed.
+    pub fn is_now_available(&self, now_ms: i64) -> bool {
+        self.vars
+            .get(RESTART_VAR)
+            .and_then(|v| v.parse::<i64>().ok())
+            .is_some_and(|t| t <= now_ms)
     }
 
     /// `QuestState.isCond`.

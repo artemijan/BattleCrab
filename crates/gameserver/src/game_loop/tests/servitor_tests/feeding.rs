@@ -165,6 +165,7 @@ fn food_transfers_to_the_pet_and_back() {
     let mut body = Vec::new();
     body.extend_from_slice(&food_oid.to_le_bytes());
     body.extend_from_slice(&3i64.to_le_bytes());
+    world.tick += 20; // past the Transaction flood protector
     crate::game_loop::servitor::handle_give_item_to_pet(&mut world, CID, &body);
 
     assert_eq!(
@@ -197,6 +198,7 @@ fn food_transfers_to_the_pet_and_back() {
     let mut body = Vec::new();
     body.extend_from_slice(&pet_food_oid.to_le_bytes());
     body.extend_from_slice(&3i64.to_le_bytes());
+    world.tick += 20; // past the Transaction flood protector
     crate::game_loop::servitor::handle_get_item_from_pet(&mut world, CID, &body);
     assert_eq!(
         world
@@ -447,4 +449,144 @@ fn a_starving_pet_ignores_its_owner() {
             .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE),
         "and the owner is told why"
     );
+}
+
+/// R12b: `RequestGiveItemToPet` / `GetItemFromPet` against Salvation's Java.
+fn pet_with_food(world: &mut World) -> (i32, i32, UnboundedReceiver<bytes::Bytes>) {
+    let rx = ingame_caster(world, CID, OWNER, 0, 0);
+    let collar = give_collar(world);
+    register_food(world, 100);
+    park_collar(world, collar);
+    let pet_oid = summon_pet(world, OWNER).unwrap();
+    let food_oid = {
+        let World { data, objects, .. } = world;
+        objects
+            .get_component_mut::<Inventory>(&OWNER)
+            .unwrap()
+            .add_item(&data.item_data, 7_300_001, WOLF_FOOD, 5)
+    };
+    (pet_oid, food_oid, rx)
+}
+
+fn transfer_body(oid: i32, count: i64) -> Vec<u8> {
+    let mut body = oid.to_le_bytes().to_vec();
+    body.extend_from_slice(&count.to_le_bytes());
+    body
+}
+
+fn pet_food(world: &World) -> i64 {
+    world
+        .objects
+        .get_component::<PetInventory>(&OWNER)
+        .unwrap()
+        .0
+        .count_of(WOLF_FOOD)
+}
+
+#[test]
+fn a_dead_pet_takes_nothing() {
+    let (mut world, _db, _l) = servitor_world();
+    let (pet_oid, food_oid, mut rx) = pet_with_food(&mut world);
+    world
+        .objects
+        .get_component_mut::<crate::model::components::stats::Vitals>(&pet_oid)
+        .unwrap()
+        .dead = true;
+    drain(&mut rx);
+    world.tick += 20;
+    crate::game_loop::servitor::handle_give_item_to_pet(
+        &mut world,
+        CID,
+        &transfer_body(food_oid, 1),
+    );
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::YOUR_PET_IS_DEAD_AND_ANY_ATTEMPT_YOU_MAKE_TO_GIVE_IT_SOMETHING_GOES_UNRECOGNIZED
+    ));
+    assert_eq!(pet_food(&world), 0);
+}
+
+#[test]
+fn giving_to_the_pet_too_fast_says_so() {
+    let (mut world, _db, _l) = servitor_world();
+    world.cfg.flood_protector = crate::config::flood_protector::FloodProtectorsConfig::from_parser(
+        &commons::config::PropertiesParser::from_content(
+            "FloodProtector.ini",
+            "FloodProtectorTransactionInterval = 100\n",
+        ),
+    );
+    let (_pet_oid, food_oid, mut rx) = pet_with_food(&mut world);
+    crate::game_loop::servitor::handle_give_item_to_pet(
+        &mut world,
+        CID,
+        &transfer_body(food_oid, 1),
+    );
+    drain(&mut rx);
+    crate::game_loop::servitor::handle_give_item_to_pet(
+        &mut world,
+        CID,
+        &transfer_body(food_oid, 1),
+    );
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| contains_utf16(p, "You are giving items to pet too fast."))
+    );
+    assert_eq!(pet_food(&world), 1);
+}
+
+#[test]
+fn an_item_travels_to_the_pet_and_back_whole() {
+    let (mut world, _db, _l) = servitor_world();
+    let (_pet_oid, food_oid, _rx) = pet_with_food(&mut world);
+    world
+        .objects
+        .get_component_mut::<Inventory>(&OWNER)
+        .unwrap()
+        .set_item_enchant(food_oid, 3);
+    world.tick += 20;
+    crate::game_loop::servitor::handle_give_item_to_pet(
+        &mut world,
+        CID,
+        &transfer_body(food_oid, 5),
+    );
+    let in_pet = world
+        .objects
+        .get_component::<PetInventory>(&OWNER)
+        .unwrap()
+        .0
+        .items()[0];
+    assert_eq!(in_pet.enchant_level, 3);
+    world.tick += 20;
+    crate::game_loop::servitor::handle_get_item_from_pet(
+        &mut world,
+        CID,
+        &transfer_body(in_pet.object_id, 5),
+    );
+    let back = *world
+        .objects
+        .get_component::<Inventory>(&OWNER)
+        .unwrap()
+        .first_of_item(WOLF_FOOD)
+        .unwrap();
+    assert_eq!((back.count, back.enchant_level), (5, 3));
+}
+
+#[test]
+fn a_full_pet_bag_refuses_a_new_item() {
+    let (mut world, _db, _l) = servitor_world();
+    let (_pet_oid, food_oid, mut rx) = pet_with_food(&mut world);
+    world.cfg.npc.inventory_maximum_pet = 0;
+    drain(&mut rx);
+    world.tick += 20;
+    crate::game_loop::servitor::handle_give_item_to_pet(
+        &mut world,
+        CID,
+        &transfer_body(food_oid, 1),
+    );
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::YOUR_PET_CANNOT_CARRY_ANY_MORE_ITEMS
+    ));
+    assert_eq!(pet_food(&world), 0);
 }

@@ -205,3 +205,40 @@ fn now_millis() -> i64 {
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
 }
+
+/// `RequestRaidBossSpawnInfo`: of the asked ids, those alive. A raid boss the
+/// DB owns counts while it stands alive (`DatabaseSpawnManager.getStatus ==
+/// ALIVE`); a grand boss while its status is 0 (`GrandBossManager`).
+pub(crate) fn handle_request_raid_boss_spawn_info(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let mut r = commons::network::PacketReader::new(body);
+    let Some(count) = r.read_i32() else {
+        return;
+    };
+    let mut alive = Vec::new();
+    for _ in 0..count.max(0) {
+        let Some(id) = r.read_i32() else {
+            break;
+        };
+        let raid_alive = world.npcs_with_id(id).iter().any(|oid| {
+            world
+                .objects
+                .get_component::<crate::model::npc::Npc>(oid)
+                .is_some_and(|n| is_db_saved(world, n.spawn_ref))
+                && world
+                    .objects
+                    .get_component::<Vitals>(oid)
+                    .is_some_and(|v| !v.dead)
+        });
+        if raid_alive || crate::game_loop::npc::bosses::grand_boss::status(world, id) == Some(0) {
+            alive.push(id);
+        }
+    }
+    crate::game_loop::helpers::send_to_player(
+        world,
+        player,
+        crate::network::server_packets::ex_raid_boss_spawn_info(&alive),
+    );
+}

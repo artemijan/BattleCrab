@@ -49,10 +49,13 @@ pub(crate) fn handle_dam_over_time_tick(
     target_oid: i32,
     skill_id: i32,
     skill_level: i32,
+    chain: u64,
 ) {
-    // Buff gone (expired / removed / dispelled) → end the tick chain.
-    let buff_present = has_buff(world, target_oid, skill_id);
-    if !buff_present {
+    // Buff gone (expired / removed / dispelled), or landed again since this
+    // chain was armed → end the tick chain.
+    if !has_buff(world, target_oid, skill_id)
+        || !super::damage::tick_chain_live(world, target_oid, skill_id, chain)
+    {
         return;
     }
     // Dead target → stop (Java `onActionTime`: `isDead()` bails).
@@ -459,6 +462,7 @@ pub(crate) fn handle_dam_over_time_tick(
                 target: target_oid,
                 skill_id,
                 skill_level,
+                chain,
             },
         );
     }
@@ -467,7 +471,7 @@ pub(crate) fn handle_dam_over_time_tick(
 /// Arm `GetMomentum`'s own fixed-rate tick (`BuffInfo.scheduleEffects` gives
 /// each ticking effect its own task, so it does not ride the skill's DoT
 /// interval). A `ticks` of 0 never ticks.
-pub(crate) fn schedule_get_momentum(world: &mut World, target_oid: i32, skill: &Skill) {
+pub(crate) fn schedule_get_momentum(world: &mut World, target_oid: i32, skill: &Skill, chain: u64) {
     let Some(ticks) = skill.effects.iter().find_map(|e| match e {
         SkillEffect::GetMomentum { ticks } if *ticks > 0 => Some(*ticks),
         _ => None,
@@ -481,6 +485,7 @@ pub(crate) fn schedule_get_momentum(world: &mut World, target_oid: i32, skill: &
             target: target_oid,
             skill_id: skill.id,
             skill_level: skill.level,
+            chain,
         },
     );
 }
@@ -492,15 +497,18 @@ pub(crate) fn handle_get_momentum_tick(
     target_oid: i32,
     skill_id: i32,
     skill_level: i32,
+    chain: u64,
 ) {
-    if !has_buff(world, target_oid, skill_id) {
+    if !has_buff(world, target_oid, skill_id)
+        || !super::damage::tick_chain_live(world, target_oid, skill_id, chain)
+    {
         return;
     }
     let Some(skill) = skills::skill_by_id(world, skill_id, skill_level) else {
         return;
     };
     super::get_momentum(world, target_oid);
-    schedule_get_momentum(world, target_oid, &skill);
+    schedule_get_momentum(world, target_oid, &skill, chain);
 }
 
 /// Java `EffectList.stopEffects(Predicate)` — take off every buff the predicate

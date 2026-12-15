@@ -121,6 +121,17 @@ pub(crate) fn handle_request_magic_skill_use_ground(
     );
 }
 
+/// `!AltKarmaPlayerCanTeleport && getReputation() < 0`: the half of Java's
+/// teleport ban that is about the player. `useMagic` and `UseItem` pair it
+/// with a teleport effect.
+pub(crate) fn karma_forbids_teleport(world: &World, object_id: i32) -> bool {
+    !world.cfg.character.alt_karma_player_can_teleport
+        && world
+            .objects
+            .get_component::<crate::model::Player>(&object_id)
+            .is_some_and(|p| p.reputation < 0)
+}
+
 /// Port of `Player.useMagic`'s guards + `SkillCaster.castSkill`/
 /// `checkUseConditions`, entered from the packet handler and from the
 /// queued-skill replay (`run_queued_action`). Narrowing: no mute/sit/
@@ -214,6 +225,12 @@ pub(crate) fn use_magic_on(
     // Passive → ActionFailed (useMagic); toggles/unsupported targeting are
     // not castable yet and are consumed silently, same as before.
     if skill.operate_type == OperateType::Passive {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+    // "If Alternate rule Karma punishment is set to true, forbid skill Return
+    // to player with Karma."
+    if karma_forbids_teleport(world, object_id) && skill.has_teleport_effect() {
         helpers::send_action_failed(world, client_id);
         return;
     }
@@ -338,7 +355,10 @@ pub(crate) fn use_magic_on(
     }
     // The target handlers that return null with no message of their own;
     // `useMagic` answers `target == null` with a bare ActionFailed.
-    if skill.target_type.resolves_to_nothing() {
+    if skill.target_type.resolves_to_nothing()
+        || (skill.target_type == TargetType::MyMentor
+            && super::target::my_mentor(world, object_id).is_none())
+    {
         helpers::send_action_failed(world, client_id);
         return;
     }
@@ -562,6 +582,7 @@ pub(crate) fn use_magic_on(
     // still in flight is superseded (Java: each accepted `useMagic` sets a
     // fresh CAST intention; a rejected one leaves the old intention running).
     crate::game_loop::combat::stop_follow(world, object_id);
+    crate::game_loop::social::couple_action::on_intention(world, object_id, true);
     if matches!(
         world
             .objects

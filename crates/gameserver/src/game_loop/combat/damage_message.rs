@@ -11,7 +11,7 @@
 //! `EVADED` popup) never run and are not ported.
 //!
 //! `OlympiadGameManager.notifyCompetitorDamage` is not ported yet: the port's
-//! matches keep no per-competitor damage tally to feed (docs/PLAN_SALVATION.md).
+//! matches keep no per-competitor damage tally to feed (R22 in docs/PLAN_SALVATION.md).
 
 use super::DamageHit;
 use crate::game_loop::{helpers, npc, servitor};
@@ -82,7 +82,7 @@ fn player_damage_message(world: &World, attacker: i32, target: i32, damage: i32,
     // `(target.isHpBlocked() && !target.isNpc()) || (target.isPlayer() &&
     // target.isAffected(DUELIST_FURY) && !isAffected(FACEOFF)) ||
     // target.isInvul()`.
-    if (is_hp_blocked(world, target) && !helpers::is_npc(world, target))
+    if (crate::game_loop::abnormal::is_hp_blocked(world, target) && !helpers::is_npc(world, target))
         || fury_blocks(world, target, attacker)
         || is_invul(world, target)
     {
@@ -138,7 +138,7 @@ fn summon_damage_message(
         helpers::send_sm_bare_to_client(world, client_id, message);
     }
     // The fury term asks the **owner** for `FACEOFF`.
-    if (is_hp_blocked(world, target) && !helpers::is_npc(world, target))
+    if (crate::game_loop::abnormal::is_hp_blocked(world, target) && !helpers::is_npc(world, target))
         || fury_blocks(world, target, owner)
     {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED);
@@ -167,7 +167,7 @@ fn cubic_damage_message(world: &World, owner: i32, target: i32, damage: i32) {
     let Some(client_id) = helpers::client_for_player(world, owner) else {
         return;
     };
-    if is_hp_blocked(world, target) && !helpers::is_npc(world, target) {
+    if crate::game_loop::abnormal::is_hp_blocked(world, target) && !helpers::is_npc(world, target) {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED);
     } else {
         helpers::send_sm_to_client(
@@ -201,7 +201,7 @@ fn trap_damage_message(world: &World, trap: i32, target: i32, damage: i32) {
     let Some(client_id) = helpers::client_for_player(world, owner) else {
         return;
     };
-    if is_hp_blocked(world, target) && !helpers::is_npc(world, target) {
+    if crate::game_loop::abnormal::is_hp_blocked(world, target) && !helpers::is_npc(world, target) {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED);
     } else {
         helpers::send_sm_to_client(
@@ -231,7 +231,7 @@ fn doppelganger_damage_message(world: &World, clone: i32, owner: i32, target: i3
     let Some(client_id) = helpers::client_for_player(world, owner) else {
         return;
     };
-    if (is_hp_blocked(world, target) && !helpers::is_npc(world, target))
+    if (crate::game_loop::abnormal::is_hp_blocked(world, target) && !helpers::is_npc(world, target))
         || fury_blocks(world, target, owner)
     {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED);
@@ -254,6 +254,48 @@ fn doppelganger_damage_message(world: &World, clone: i32, owner: i32, target: i3
     }
 }
 
+/// The three-argument `reduceCurrentHp` overrides, after the hit:
+/// - `Summon`: unless it died or is HP-blocked, and unless the owner is in
+///   Duelist Fury against an attacker without Face Off, the owner hears
+///   "$c1 has received $s3 damage from $c2".
+/// - `Doppelganger`: the same line to its player summoner, without the
+///   Fury term.
+///
+/// `damage` is the amount the call was given, not what landed.
+pub(crate) fn creature_received_damage(world: &World, target: i32, attacker: i32, damage: i32) {
+    let owner = if let Some(owner) = servitor::owner_of(world, target) {
+        if fury_blocks(world, owner, attacker) {
+            return;
+        }
+        owner
+    } else if let Some(owner) = npc::doppelganger::owner_of(world, target) {
+        owner
+    } else {
+        return;
+    };
+    if helpers::is_dead(world, target) || crate::game_loop::abnormal::is_hp_blocked(world, target) {
+        return;
+    }
+    let Some(client_id) = helpers::client_for_player(world, owner) else {
+        return;
+    };
+    helpers::send_sm_to_client(
+        world,
+        client_id,
+        sm_ids::C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2,
+        &[
+            SmParam::NpcName(npc::npc_id_of(world, target).unwrap_or(0)),
+            SmParam::Text(target_name(world, attacker)),
+            SmParam::Int(damage),
+            SmParam::Popup {
+                target,
+                attacker,
+                damage: -damage,
+            },
+        ],
+    );
+}
+
 /// `target.isPlayer() && target.isAffected(DUELIST_FURY) &&
 /// !faced.isAffected(FACEOFF)`.
 fn fury_blocks(world: &World, target: i32, faced: i32) -> bool {
@@ -261,13 +303,9 @@ fn fury_blocks(world: &World, target: i32, faced: i32) -> bool {
         && crate::game_loop::abnormal::fury_unfaced(world, target, faced)
 }
 
-/// Java `Creature.isHpBlocked()`: `isInvul() || isAffected(HP_BLOCK)`.
-fn is_hp_blocked(world: &World, oid: i32) -> bool {
-    crate::game_loop::abnormal::is_hp_blocked(world, oid) || is_invul(world, oid)
-}
-
-/// Java `Creature.isInvul()`: the invul flag or a teleport in progress, and for
-/// a summon its owner's spawn protection (`Summon.isInvul`).
+/// Java `Creature.isInvul()`: the invul flag or a teleport in progress; for a
+/// player its teleport protection too (`Player.isInvul`), and for a summon
+/// its owner's spawn protection (`Summon.isInvul`).
 pub(crate) fn is_invul(world: &World, oid: i32) -> bool {
     world
         .objects
@@ -277,6 +315,7 @@ pub(crate) fn is_invul(world: &World, oid: i32) -> bool {
             .objects
             .get_component::<crate::model::Player>(&oid)
             .is_some_and(|p| p.teleporting)
+        || super::spawn_protection::is_teleport_protected(world, oid)
         || servitor::owner_of(world, oid)
             .is_some_and(|owner| super::spawn_protection::is_protected(world, owner))
 }

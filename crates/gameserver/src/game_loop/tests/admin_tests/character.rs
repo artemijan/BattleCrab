@@ -433,16 +433,22 @@ fn admin_invul_blocks_damage() {
     );
 
     let hp_before = pvit(&world, 7801).cur_hp;
-    combat::player_receive_damage(&mut world, 7801, 12345, 50.0);
+    let hit = combat::DamageHit::default();
+    combat::apply_physical_damage(&mut world, 12345, 7801, 50.0, hit);
     assert_eq!(
         pvit(&world, 7801).cur_hp,
         hp_before,
         "invul: no damage taken"
     );
+    // `reduceHp` lets a DoT tick through: `isHpBlocked() && !isDOT`.
+    let dot = combat::DamageHit { dot: true, ..hit };
+    combat::apply_physical_damage(&mut world, 12345, 7801, 50.0, dot);
+    assert!(pvit(&world, 7801).cur_hp < hp_before, "a DoT tick lands");
+    let hp_before = pvit(&world, 7801).cur_hp;
 
     // Toggle off → damage lands.
     on_packet(&mut world, 1, build_admin("invul"));
-    combat::player_receive_damage(&mut world, 7801, 12345, 50.0);
+    combat::apply_physical_damage(&mut world, 12345, 7801, 50.0, hit);
     assert!(
         pvit(&world, 7801).cur_hp < hp_before,
         "damage applies once invul is off"

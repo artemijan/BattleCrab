@@ -32,22 +32,15 @@ const UNWRITTEN_TABLES: &[(&str, &str)] = &[
         "announcements",
         "server announcements are config-driven here, not stored",
     ),
-    ("character_contacts", "the contact list is post-Interlude"),
     (
         "character_item_reuse_save",
         "item reuse rides the skill-reuse map here and persists through \
          character_skills_save; Java keeps a second, item-keyed table",
     ),
-    ("character_mentees", "mentoring is post-Interlude"),
     (
         "character_pet_skills_save",
         "a pet's own skill cooldowns; pets persist, their reuses do not",
     ),
-    (
-        "character_premium_items",
-        "premium item delivery is post-Interlude",
-    ),
-    ("commission_items", "the commission house is post-Interlude"),
     (
         "fort",
         "fortresses are off-chronicle per the scope gate (docs/SCOPE.md)",
@@ -62,10 +55,6 @@ const UNWRITTEN_TABLES: &[(&str, &str)] = &[
     (
         "olympiad_fights",
         "per-match history rows; the port keeps no fight log",
-    ),
-    (
-        "party_matching_history",
-        "party-matching history is post-Interlude",
     ),
     ("posts", "BBS forums — as above"),
     ("topic", "BBS forums — as above"),
@@ -97,12 +86,6 @@ const UNWRITTEN_COLUMNS: &[(&str, &str, &str)] = &[
     ),
     (
         "characters",
-        "title_color",
-        "recomputed at login from the access level and the PvP title ladder \
-         rather than stored",
-    ),
-    (
-        "characters",
         "wantspeace",
         "dead in Java too: restored and read, but nothing ever sets it",
     ),
@@ -111,13 +94,6 @@ const UNWRITTEN_COLUMNS: &[(&str, &str, &str)] = &[
         "auction_bid_at",
         "the port tracks clan-hall bids in clanhall_auctions_bidders",
     ),
-    (
-        "messages",
-        "itemId",
-        "the commission-mail item preview — post-Interlude",
-    ),
-    ("messages", "enchantLvl", "commission mail — as above"),
-    ("messages", "elementals", "commission mail — as above"),
 ];
 
 /// Every `.rs` under the game server's persistence layer, which is where all of

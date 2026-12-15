@@ -482,11 +482,20 @@ pub struct World {
     /// Java `MailManager`. Both parties to a message can be offline, so this
     /// is world state with write-through persistence, not a player component.
     pub mail: crate::model::mail::MailManager,
+    /// `MentorManager` (R7).
+    pub mentoring: crate::model::mentoring::Mentoring,
+    /// `ItemCommissionManager` (R9): the auction house listings.
+    pub commission: crate::model::commission::Commission,
 
     /// Offline character name -> object id, loaded once at boot (Java
     /// `CharInfoTable`). Mail is addressed by name to characters who need not
     /// be online, which is the only reason this exists. Keys are lowercased.
     pub char_ids_by_name: HashMap<String, i32>,
+    /// Java `CharInfoTable._accessLevels`: every character's access level,
+    /// for the checks that must answer it for an offline character (mail to
+    /// a GM, the block list). Loaded with [`Self::char_ids_by_name`] and
+    /// rewritten wherever the port changes an access level.
+    pub char_access_levels: HashMap<i32, i32>,
 
     /// Every character's ignore list — owner id → blocked ids (Java
     /// `BlockList`, the `relation = 1` rows of `character_friends`).
@@ -741,7 +750,10 @@ impl World {
             item_auctions: crate::model::item_auction::ItemAuctionManager::default(),
             matching_rooms: crate::model::matching_room::MatchingRoomManager::default(),
             mail: crate::model::mail::MailManager::default(),
+            mentoring: Default::default(),
+            commission: Default::default(),
             char_ids_by_name: HashMap::new(),
+            char_access_levels: HashMap::new(),
             block_lists: HashMap::new(),
             monster_race: crate::model::monster_race::MonsterRaceState::default(),
             punishments: crate::model::punishment::PunishmentManager::default(),

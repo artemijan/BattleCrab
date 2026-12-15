@@ -262,12 +262,9 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
             let dmg = if is_dual { dmg / 2.0 } else { dmg };
             (crit, dmg as i32, shield)
         };
-        // Notify a shielding player their block landed (Interlude has only the
-        // "succeeded" message; the perfect block reuses it) — per hit, like
+        // Notify a shielding player their block landed — per hit, like
         // Java's `calcShldUse`.
-        if shield != formulas::physical::SHIELD_NONE {
-            helpers::send_sm_bare_to_player(world, target_oid, sm_ids::SHIELD_DEFENSE_SUCCEEDED);
-        }
+        super::send_shield_message(world, target_oid, shield);
         rolled.push((miss, crit, damage, ss, shield));
     }
     let (miss, crit, damage, ss, _shield) = rolled[0];
@@ -587,6 +584,16 @@ pub(crate) fn handle_attack_hit(
     // The augment-option procs ride the same event (Java runs both loops in
     // `onHitTarget`): `ATTACK` on a normal hit, `CRITICAL` on a crit.
     crate::game_loop::skills::effects::fire_option_attack_triggers(world, attacker, target, crit);
+    // Then the weapon's own `ON_CRITICAL_SKILL` procs on a crit.
+    if crit {
+        crate::game_loop::items::item_skills::apply_conditional_skills(
+            world,
+            attacker,
+            target,
+            None,
+            crate::data::item_data::template::ItemSkillType::OnCriticalSkill,
+        );
+    }
 }
 
 /// How an attacker shows up in the *victim's* damage messages ($c2).

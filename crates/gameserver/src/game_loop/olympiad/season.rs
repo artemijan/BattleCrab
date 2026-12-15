@@ -18,6 +18,66 @@ use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+
+/// The item ids `Hero.DELETE_ITEMS` removes at a season's end — the hero
+/// weapons, cloak and circlet, plus the 30372-30405 block that
+/// `ItemTemplate.isHeroItem` does not cover.
+const HERO_ITEM_IDS: [i32; 31] = [
+    30392, 30393, 30394, 30395, 30396, 30397, 30398, 30399, 30400, 30401, 30402, 30403, 30404,
+    30405, 30372, 30373, 6842, 6611, 6612, 6613, 6614, 6615, 6616, 6617, 6618, 6619, 6620, 6621,
+    9388, 9389, 9390,
+];
+
+/// `Hero.computeNewHeroes`' strip of one online old hero, after `setHero(false)`:
+/// take every worn hero item off, destroy the hero items (F132: Java looks
+/// for them through `getAvailableItems(false, false, false)`, which leaves out
+/// untradeable items, hero items among them, so it destroys none and leaves
+/// them to the database delete), then `broadcastUserInfo`.
+fn strip_hero_items(world: &mut World, hero: i32) {
+    let Some(client_id) = crate::game_loop::helpers::client_for_player(world, hero) else {
+        return;
+    };
+    let hero_items: Vec<(i32, i64)> = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&hero)
+        .map(|inv| {
+            inv.items()
+                .iter()
+                .filter(|it| {
+                    world
+                        .data
+                        .item_data
+                        .get(it.item_id)
+                        .is_some_and(|t| t.is_hero_item())
+                })
+                .map(|it| (it.object_id, it.count))
+                .collect()
+        })
+        .unwrap_or_default();
+    for &(object_id, _) in &hero_items {
+        crate::game_loop::items::unequip_if_worn(world, client_id, hero, object_id);
+    }
+    // `DELETE_ITEMS` spares characters with an access level above 0; the
+    // in-memory strip follows it.
+    let spared = world
+        .objects
+        .get_component::<crate::model::Player>(&hero)
+        .is_some_and(|p| p.access_level > 0);
+    if !spared {
+        let changes: Vec<_> = hero_items
+            .iter()
+            .filter_map(|&(object_id, count)| {
+                crate::game_loop::character::inventory::remove_inventory_item_change(
+                    world, hero, object_id, count,
+                )
+            })
+            .collect();
+        if !changes.is_empty() {
+            crate::game_loop::character::inventory::send_inventory_update(world, hero, changes);
+        }
+    }
+    crate::game_loop::character::player_info::broadcast_user_info(world, hero);
+}
 /// `Olympiad.loadNoblesRank`: rank the classified nobles (≥ 10 matches) by points
 /// into percentile tiers — 1 (top 1 %), 2 (10 %), 3 (25 %), 4 (50 %), 5 (rest).
 fn compute_noble_ranks(world: &World) -> std::collections::HashMap<i32, u8> {
@@ -128,8 +188,14 @@ pub(crate) fn handle_olympiad_end(world: &mut World) {
     for id in old {
         if is_online(world, id) {
             crate::game_loop::admin::hero::set_hero(world, id, false);
+            strip_hero_items(world, id);
         }
     }
+    // `deleteItemsInDb`: every stored hero item of a character whose access
+    // level is not above 0.
+    let _ = world.db.send(DbCommand::DeleteHeroItems {
+        item_ids: HERO_ITEM_IDS.to_vec(),
+    });
     // The new crown grants **no** status yet: Java's `computeNewHeroes` writes
     // `claimed = false` and stops, so each hero must collect the title at the
     // Monument of Heroes (`claim_hero`) before `setHero` runs.

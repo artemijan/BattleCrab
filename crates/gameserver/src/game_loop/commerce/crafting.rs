@@ -78,7 +78,7 @@ pub(crate) fn request_book_open(world: &mut World, client_id: u32, is_dwarven: b
         Some(sm_ids::YOUR_RECIPE_BOOK_MAY_NOT_BE_ACCESSED_WHILE_USING_A_SKILL)
     } else if store_type(world, oid) == STORE_TYPE_MANUFACTURE {
         Some(sm_ids::YOU_MAY_NOT_ALTER_YOUR_RECIPE_BOOK_WHILE_ENGAGED_IN_MANUFACTURING)
-    } else if is_processing_transaction(world, oid) {
+    } else if crate::game_loop::character::requests::is_processing_transaction(world, oid) {
         Some(sm_ids::ITEM_CREATION_IS_NOT_POSSIBLE_WHILE_ENGAGED_IN_A_TRADE)
     } else {
         None
@@ -99,7 +99,7 @@ pub(crate) fn open_book_by_skill(world: &mut World, oid: i32, is_dwarven: bool) 
             sm_ids::YOU_MAY_NOT_ALTER_YOUR_RECIPE_BOOK_WHILE_ENGAGED_IN_MANUFACTURING,
             &[],
         );
-    } else if is_processing_transaction(world, oid) {
+    } else if crate::game_loop::character::requests::is_processing_transaction(world, oid) {
         send_sm_to_player(
             world,
             oid,
@@ -356,7 +356,12 @@ pub(crate) fn open_manage(world: &mut World, client_id: u32) {
             crate::game_loop::character::sit_stand::stand_up(world, oid);
         }
     }
-    // `_isDwarven && getCreateItemLevel() > 0` selects the book.
+    send_manage_list(world, client_id, oid);
+}
+
+/// `RecipeShopManageList(player, true)`: the setup window, the book chosen
+/// by `_isDwarven && getCreateItemLevel() > 0`.
+pub(crate) fn send_manage_list(world: &mut World, client_id: u32, oid: i32) {
     let is_dwarven = craft_skill_level(world, oid, true) > 0;
     let recipes = book_ids(world, oid, is_dwarven);
     let store = active_store_items(world, oid, is_dwarven);
@@ -449,13 +454,7 @@ pub(crate) fn handle_list_set(
     let Some(oid) = player_of(world, client_id) else {
         return;
     };
-    // `MAX_ITEM_IN_PACKET`: the largest of the three inventory sizes.
-    let max_items = {
-        let c = &world.cfg.character;
-        c.inventory_max_no_dwarf
-            .max(c.inventory_max_dwarf)
-            .max(c.inventory_max_gm)
-    };
+    let max_items = world.cfg.character.max_item_in_packet();
     let Some(lines) = lines.filter(|l| l.len() <= max_items.max(0) as usize) else {
         send_sm_to_client(
             world,
@@ -649,7 +648,7 @@ pub(crate) fn handle_make_self(
         );
         return;
     }
-    if is_processing_transaction(world, oid) {
+    if crate::game_loop::character::requests::is_processing_transaction(world, oid) {
         refuse(
             world,
             sm_ids::ITEM_CREATION_IS_NOT_POSSIBLE_WHILE_ENGAGED_IN_A_TRADE,
@@ -772,7 +771,9 @@ pub(crate) fn handle_shop_make_item(
     if !in_reach || store_type(world, manufacturer) != STORE_TYPE_MANUFACTURE {
         return;
     }
-    if is_processing_transaction(world, player) || is_processing_transaction(world, manufacturer) {
+    if crate::game_loop::character::requests::is_processing_transaction(world, player)
+        || crate::game_loop::character::requests::is_processing_transaction(world, manufacturer)
+    {
         send_sm_to_client(
             world,
             client_id,
@@ -816,9 +817,9 @@ pub(crate) fn handle_shop_make_item(
     if !offerings_are_legit(world, player, &recipe, &req.offerings) {
         return;
     }
-    // The manufacturing price is paid first. The adena was checked above, so
-    // this cannot fail; Java's failure arm would also leave the manufacturer
-    // stuck "crafting".
+    // The manufacturing price is paid first. The amount was checked above;
+    // what can still refuse is adena an open adena split holds. Java's
+    // failure arm leaves the manufacturer "crafting" as well.
     if price > 0 && !pay_manufacturer(world, player, manufacturer, price) {
         send_sm_to_client(world, client_id, sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA, &[]);
         return;
@@ -1202,6 +1203,13 @@ fn pay_manufacturer(world: &mut World, player: i32, manufacturer: i32, price: i6
     let Some(adena_oid) = inventory::carried_item(world, player, ADENA_ID) else {
         return false;
     };
+    // `transferItem` runs `checkItemManipulation(objectId, count, "transfer")`:
+    // adena an open adena split holds cannot pay.
+    if crate::game_loop::items::item_lock::check_item_manipulation(world, player, adena_oid, price)
+        .is_none()
+    {
+        return false;
+    }
     let Some(change) = inventory::remove_inventory_item_change(world, player, adena_oid, price)
     else {
         return false;
@@ -1222,18 +1230,6 @@ fn is_casting(world: &World, oid: i32) -> bool {
     world
         .objects
         .has_component::<components::combat::Casting>(&oid)
-}
-
-/// Java `Player.isProcessingTransaction()`: a trade window open, or a trade
-/// request waiting on this player. Java also counts the seconds after the
-/// player sent a request themselves, which the port does not track.
-pub(crate) fn is_processing_transaction(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .has_component::<components::commerce::Trade>(&oid)
-        || world
-            .objects
-            .has_component::<components::commerce::PendingTrade>(&oid)
 }
 
 /// `Player.hasRecipeList(id)`.

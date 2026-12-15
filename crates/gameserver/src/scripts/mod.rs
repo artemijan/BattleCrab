@@ -19,14 +19,18 @@ pub(crate) const VILLAGE_MASTERS: [i32; 60] = [
     30681, 30685, 30687, 30689, 30694, 30699, 30704, 30845, 30847, 30849, //
     30854, 30857, 30862, 30865, 30894, 30897, 30900, 30905, 30910, 30913,
 ];
+pub mod adventurers_guide;
 mod air_ship_controller;
 mod air_ship_gludio_gracia;
+pub mod alchemist_manager;
 pub mod alliance_master;
 pub mod antharas_heart;
+pub mod avant_garde;
 pub mod awakening_master;
 pub mod baby_pets;
 pub mod baium;
 mod beast_farm;
+pub mod black_judge;
 pub mod castle_chamberlain;
 mod castle_services;
 mod chamber_of_prophecies;
@@ -35,6 +39,7 @@ pub mod clan_hall_door_manager;
 pub mod clan_hall_manager;
 pub mod clan_master;
 mod den_of_evil;
+pub mod dimensional_merchant;
 mod elroki_teleporters;
 mod evil_incubator;
 pub mod faeron_training_grounds;
@@ -43,15 +48,19 @@ mod fortress_of_the_dead;
 pub mod four_sepulchers;
 mod frozen_labyrinth;
 mod handys_block_checker;
+pub mod hardin;
 mod harnak_underground_ruins;
+pub mod healer_trainer;
 mod hot_springs;
 mod karaphon_habitat;
 pub mod labyrinth_of_belis;
 pub mod last_imperial_tomb;
 mod lekon;
 mod mammons;
+pub mod mentor_guide;
 mod misc_npcs;
 mod mob_behaviours;
+pub mod monk_of_chaos;
 pub mod monument_of_heroes;
 pub mod museum_dungeon;
 mod mysterious_wizard;
@@ -125,6 +134,7 @@ pub mod q10751_winds_of_fate_encounters;
 pub mod q10752_winds_of_fate_a_promise;
 pub mod q10753_winds_of_fate_choices;
 pub mod quest_common;
+pub mod raina;
 pub mod remembrance_tower;
 pub mod sailren_altar;
 pub mod shadow_weapons;
@@ -133,6 +143,8 @@ mod teleport_to_race_track;
 pub mod teleport_with_charm;
 pub mod third_class_transfer_quest;
 pub mod toyron;
+pub(crate) mod training_camp;
+pub mod trandon;
 mod tunatun;
 pub mod tutorial;
 pub mod tvt;
@@ -189,6 +201,16 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10544_seeker_supplies::Q10544SeekerSupplies),
         Arc::new(museum_dungeon::MuseumDungeon),
         Arc::new(pantheon::Pantheon),
+        Arc::new(raina::Raina),
+        Arc::new(hardin::Hardin),
+        Arc::new(adventurers_guide::AdventurersGuide),
+        Arc::new(black_judge::BlackJudge),
+        Arc::new(mentor_guide::MentorGuide),
+        Arc::new(trandon::Trandon),
+        Arc::new(monk_of_chaos::MonkOfChaos),
+        Arc::new(avant_garde::AvantGarde),
+        Arc::new(alchemist_manager::AlchemistManager),
+        Arc::new(healer_trainer::HealerTrainer),
         Arc::new(toyron::Toyron),
         Arc::new(q10330_to_the_ruins_of_ye_sagira::Q10330ToTheRuinsOfYeSagira),
         Arc::new(q10362_certification_of_the_seeker::Q10362CertificationOfTheSeeker),
@@ -247,6 +269,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(oly_manager::OlyManager),
         Arc::new(monument_of_heroes::MonumentOfHeroes),
         Arc::new(nobless_master::NoblessMaster),
+        Arc::new(dimensional_merchant::DimensionalMerchant),
         Arc::new(shadow_weapons::ShadowWeapons),
         Arc::new(teleport_to_race_track::TeleportToRaceTrack),
         Arc::new(antharas_heart::AntharasHeart),
@@ -308,6 +331,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(misc_npcs::ToIVortex),
         Arc::new(misc_npcs::SymbolMaker),
         Arc::new(misc_npcs::RandomWalkingGuards),
+        // ai/others — the Royal Training Camp recruiter (R11).
+        Arc::new(training_camp::TrainingCamp),
     ];
     QuestRegistry::new(scripts)
 }

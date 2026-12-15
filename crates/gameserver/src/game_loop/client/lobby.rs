@@ -285,6 +285,56 @@ pub(crate) fn resolve_initial_shortcuts(
     (shortcuts, macros)
 }
 
+/// `CharacterDeleteFailType` ordinals, as `CharDeleteFail` writes them.
+const DELETE_FAIL_PLEDGE_MEMBER: i32 = 2;
+const DELETE_FAIL_PLEDGE_MASTER: i32 = 3;
+const DELETE_FAIL_COMMISSION: i32 = 5;
+const DELETE_FAIL_MENTOR: i32 = 6;
+const DELETE_FAIL_MENTEE: i32 = 7;
+const DELETE_FAIL_MAIL: i32 = 8;
+
+/// `MailManager.getMailsInProgress`: regular mail with attachments, still
+/// held by either side and not returned.
+fn mails_in_progress(world: &World, char_id: i32) -> usize {
+    world
+        .mail
+        .messages
+        .values()
+        .filter(|m| m.mail_type == crate::model::mail::MailType::Regular)
+        .filter(|m| m.has_attachments && !m.returned)
+        .filter(|m| {
+            (m.receiver_id == char_id && !m.deleted_by_receiver)
+                || (m.sender_id == char_id && !m.deleted_by_sender)
+        })
+        .count()
+}
+
+/// `GameClient.markToDeleteChar`'s refusals, in Java's order. Java's
+/// commission check compares an item's object id with the character's, so it
+/// never refuses; the port asks whether the character has anything listed
+/// (F115). Java looks the clan up by the character's *class* id, so its two
+/// clan refusals never fire either; the clan id is used here (F110).
+fn delete_refusal(world: &World, char_id: i32, clan_id: i32) -> Option<i32> {
+    if crate::game_loop::social::mentoring::is_mentor(world, char_id) {
+        return Some(DELETE_FAIL_MENTOR);
+    }
+    if crate::game_loop::social::mentoring::is_mentee(world, char_id) {
+        return Some(DELETE_FAIL_MENTEE);
+    }
+    if crate::game_loop::commerce::commission::has_listings(world, char_id) {
+        return Some(DELETE_FAIL_COMMISSION);
+    }
+    if mails_in_progress(world, char_id) > 0 {
+        return Some(DELETE_FAIL_MAIL);
+    }
+    let clan = world.clans.get(&clan_id).filter(|_| clan_id > 0)?;
+    Some(if clan.leader_id == char_id {
+        DELETE_FAIL_PLEDGE_MASTER
+    } else {
+        DELETE_FAIL_PLEDGE_MEMBER
+    })
+}
+
 /// Port of `CharacterDelete.runImpl`: mark the slot's character for deletion.
 pub(crate) fn handle_character_delete(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(slot) = cp::session::read_char_slot(body) else {
@@ -301,6 +351,14 @@ pub(crate) fn handle_character_delete(world: &mut World, client_id: u32, body: &
         return;
     };
     let (char_id, account, char_name) = (chr.object_id, s.account().to_string(), chr.name.clone());
+    if let Some(reason) = delete_refusal(world, char_id, chr.clan_id) {
+        s.send(server_packets::char_delete_fail(reason));
+        // Java sends the selection list whatever the outcome.
+        let _ = world
+            .db
+            .send(db::DbCommand::LoadCharacters { client_id, account });
+        return;
+    }
     s.send(server_packets::char_delete_success());
     crate::game_loop::mail::on_character_deleted(world, &char_name);
     if world.delete_days == 0 {
@@ -863,10 +921,16 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     crate::game_loop::items::item_skills::apply_at_enter_world(world, object_id);
     // `restoreHenna`'s dye skills.
     crate::game_loop::character::henna::grant_worn_skills(world, object_id);
+    // `restoreSkills` ends with `restoreDualSkills`.
+    let dual_skills = crate::game_loop::character::subclass::restore_dual_skills(world, object_id);
+    // …and its ability-skill count check.
+    let abilities = crate::game_loop::skills::ability::check_ability_skill_count(world, object_id);
+    // Trandon's `onLogin`: the certification skills, never stored.
+    let certified = crate::game_loop::character::certification::restore(world, object_id);
     // Java's restore grants these before `EnterWorld`'s `sendSkillList`; the
     // burst's list here went out without them, so it goes again when they
     // added anything.
-    if option_skills(world) != before {
+    if dual_skills || abilities || certified || option_skills(world) != before {
         crate::game_loop::admin::refresh_skill_list(world, object_id);
     }
     // Java `EnterWorld`'s clan-notice popup: an enabled notice greets every
@@ -936,6 +1000,11 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // Java `Player.onPlayerEnter` → `ON_PLAYER_LOGIN` listeners — the
     // tutorial window's entry point (it queues its own 26 s timer).
     crate::game_loop::quests::notify_login(world, client_id, object_id);
+    // The `loginmonth` and `loginweekend` daily missions, on the same event.
+    crate::game_loop::clans::mission::on_login(world, object_id);
+    // `OnPlayerMenteeStatus` / `OnPlayerMentorStatus`, right after the login
+    // event.
+    crate::game_loop::social::mentoring::on_enter_world(world, object_id);
     // Java `EnterWorld`'s `onTransaction(player, true, false)`: this character
     // is back for real, so whatever offline-shop rows it left behind go away.
     crate::game_loop::commerce::offline_trade::on_enter_world(world, object_id);

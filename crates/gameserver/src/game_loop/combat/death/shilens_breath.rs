@@ -2,9 +2,9 @@
 //! levels that a death may lay on, that wears down one level at a time (each
 //! level's END scope calls the one below) and that Scroll: Recovery lowers.
 //!
-//! Java: `Player.calculateShilensBreathDebuffLevel`, `increaseShilensBreathDebuff`
-//! and `decreaseShilensBreathDebuff`. `setShilensBreathDebuffLevel` belongs to
-//! the Adventurers' Guide and Black Judge scripts, which are not ported.
+//! Java: `Player.calculateShilensBreathDebuffLevel`, `increaseShilensBreathDebuff`,
+//! `decreaseShilensBreathDebuff` and `setShilensBreathDebuffLevel` (the
+//! Adventurers' Guide and Black Judge "weaken" service).
 
 use crate::data::zone_data::ZoneKind;
 use crate::game_loop::helpers;
@@ -109,6 +109,30 @@ pub(crate) fn decrease(world: &mut World, player_oid: i32) {
             server_packets::system_message_with(sm_ids::SHILEN_S_BREATH_HAS_BEEN_PURIFIED, &[]),
         );
     }
+}
+
+/// `setShilensBreathDebuffLevel(level)`: the breath at `level`, with the
+/// "afflicted" line; 0 does nothing.
+///
+/// F96: Java only applies `level` on top, and the breath is an
+/// `irreplaceableBuff`, so a higher level stays in force and the "weakened"
+/// page lies (the F38 bug again). The port takes the levels above off first;
+/// each one's END scope steps it down.
+pub(crate) fn set_level(world: &mut World, player_oid: i32, target: i32) {
+    if target <= 0 {
+        return;
+    }
+    loop {
+        let current = level(world, player_oid);
+        if current <= target {
+            break;
+        }
+        crate::game_loop::skills::effects::handle_buff_expire(world, player_oid, SHILENS_BREATH);
+        if level(world, player_oid) >= current {
+            break;
+        }
+    }
+    afflict(world, player_oid, target);
 }
 
 /// `skill.applyEffects(this, this)` and the "afflicted, level N" line.

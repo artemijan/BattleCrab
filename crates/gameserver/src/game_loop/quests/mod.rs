@@ -147,6 +147,16 @@ pub trait QuestScript: Send + Sync {
     fn on_route_finished(&self, ctx: &mut QuestCtx) {
         let _ = ctx;
     }
+    /// NPCs carrying an `ON_NPC_MENU_SELECT` listener: a `menu_select?ask=…
+    /// &reply=…` bypass (an `<fstring>` row, a `menu_select` button) on their
+    /// page fires `on_menu_select`.
+    fn menu_select_npcs(&self) -> &[i32] {
+        &[]
+    }
+    /// `OnNpcMenuSelect(talker, npc, ask, reply)`.
+    fn on_menu_select(&self, ctx: &mut QuestCtx, ask: i32, reply: i32) {
+        let _ = (ctx, ask, reply);
+    }
     /// Zones whose entry fires `on_enter_zone` (`addEnterZoneId`).
     fn enter_zone_ids(&self) -> &[i32] {
         &[]
@@ -276,10 +286,20 @@ pub trait QuestScript: Send + Sync {
     }
 }
 
+/// Java `quest/QuestType`: how `exitQuest(QuestType)` finishes a quest, as
+/// `OnPlayerQuestComplete` reports it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QuestType {
+    OneTime,
+    Repeatable,
+    /// Finished for today: the state stays `COMPLETED` until the next 06:30.
+    Daily,
+}
+
 mod ctx;
 mod ctx_ai;
 mod ctx_instance;
-mod ctx_items;
+pub(crate) mod ctx_items;
 mod ctx_npc;
 mod ctx_player;
 mod ctx_ui;
@@ -294,6 +314,7 @@ pub(crate) use dispatch::{
     handle_request_quest_list, handle_tutorial_bypass, notify_aggro_range_enter, notify_attack,
     notify_first_talk, notify_item_pickup, notify_kill, notify_login, notify_skill_see,
     notify_spawn, notify_spell_finished, notify_tutorial_mark, process_script_event, quest_link,
+    send_npc_log_list,
 };
 pub(crate) use registry::QuestRegistry;
 use render::{load_quest_html, no_quest_html, send_no_quest_html, show_result};

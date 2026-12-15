@@ -232,8 +232,8 @@ fn player_trade_swaps_items() {
     assert_eq!(
         world
             .objects
-            .get_component::<model::components::commerce::PendingTrade>(&9701)
-            .map(|p| p.from),
+            .get_component::<model::Player>(&9701)
+            .and_then(|p| p.active_requester),
         Some(9700)
     );
     on_packet(&mut world, 2, one_int(cop::ANSWER_TRADE_REQUEST, 1));
@@ -448,7 +448,6 @@ fn private_buy_store_takes_items_and_pays_out() {
     // The buyer has 1000 adena to spend; the seller has 10 D-grade crystals.
     inventory::add_inventory_item(&mut world, 9610, 57, 1000).unwrap();
     inventory::add_inventory_item(&mut world, 9611, 1458, 10).unwrap();
-    let crystal_oid = item_oid(&world, 9611, 1458);
 
     // Wanted: 4 crystals at 100 adena each (400 total, affordable).
     on_packet(&mut world, 1, set_buy_list(&[(1458, 4, 100)]));
@@ -463,11 +462,9 @@ fn private_buy_store_takes_items_and_pays_out() {
     );
 
     // The customer offers ten, but only four are wanted — the rest stay put.
-    on_packet(
-        &mut world,
-        2,
-        store_sell_body(9610, &[(crystal_oid, 1458, 10, 100)]),
-    );
+    // The line's first field is the slot in the wanted list (1-based).
+    world.tick += 20; // past the Transaction flood protector
+    on_packet(&mut world, 2, store_sell_body(9610, &[(1, 1458, 10, 100)]));
     {
         let seller_inv = world.objects.get_component::<Inventory>(&9611).unwrap();
         assert_eq!(
@@ -493,11 +490,8 @@ fn private_buy_store_takes_items_and_pays_out() {
 
     // Re-open a smaller store and fill it in two goes.
     on_packet(&mut world, 1, set_buy_list(&[(1458, 4, 100)]));
-    on_packet(
-        &mut world,
-        2,
-        store_sell_body(9610, &[(crystal_oid, 1458, 3, 100)]),
-    );
+    world.tick += 20; // past the Transaction flood protector
+    on_packet(&mut world, 2, store_sell_body(9610, &[(1, 1458, 3, 100)]));
     let seller_inv = world.objects.get_component::<Inventory>(&9611).unwrap();
     assert_eq!(
         seller_inv.count_of(1458),
@@ -521,11 +515,8 @@ fn private_buy_store_takes_items_and_pays_out() {
     );
 
     // Filling the last one closes the store.
-    on_packet(
-        &mut world,
-        2,
-        store_sell_body(9610, &[(crystal_oid, 1458, 1, 100)]),
-    );
+    world.tick += 20; // past the Transaction flood protector
+    on_packet(&mut world, 2, store_sell_body(9610, &[(1, 1458, 1, 100)]));
     assert_eq!(
         world
             .objects

@@ -298,6 +298,10 @@ fn q10542_museum_run() {
         "the last thief"
     );
 
+    // "Speak with Toyron in order to return to Shannon": his
+    // `museum_teleport` closes the instance and puts the player outside.
+    stand_by(&mut world, toyron);
+    event(&mut world, toyron, "Toyron", "museum_teleport");
     let (x, y, z) = SPOT;
     game_loop::death::teleport_player(&mut world, PLAYER, x, y, z);
     talk(&mut world, shannon, Q10542);

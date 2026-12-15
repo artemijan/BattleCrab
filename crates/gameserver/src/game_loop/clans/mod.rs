@@ -76,9 +76,9 @@ pub(crate) use crests::{
 };
 pub(crate) use membership::{
     add_clan_member, handle_clan_dissolve_task, handle_dissolve_clan, handle_recover_clan,
-    handle_request_answer_join_pledge, handle_request_join_pledge,
-    handle_request_oust_pledge_member, handle_request_withdrawal_pledge, remove_clan_member,
-    schedule_clan_dissolve,
+    handle_request_answer_join_pledge, handle_request_clan_ask_join_by_name,
+    handle_request_join_pledge, handle_request_oust_pledge_member,
+    handle_request_withdrawal_pledge, remove_clan_member, schedule_clan_dissolve,
 };
 pub(crate) use ranks::{
     broadcast_clan_status, handle_cancel_clan_leader_change, handle_change_clan_leader,
@@ -339,6 +339,8 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
     // `broadcastUserInfo(RELATION, CLAN)` — the full re-send stands in
     // (same G10 substitution for RelationChanged).
     super::character::player_info::broadcast_user_info(world, leader_oid);
+    // `ON_PLAYER_CLAN_CREATE`: the join-clan daily mission.
+    mission::on_clan_join(world, leader_oid);
     Some(clan_id)
 }
 

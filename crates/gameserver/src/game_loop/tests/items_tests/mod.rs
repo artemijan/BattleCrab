@@ -12,6 +12,7 @@ mod session;
 mod shots;
 mod storage;
 mod trade;
+mod use_item;
 
 use super::*;
 use crate::game_loop::character::inventory;

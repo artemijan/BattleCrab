@@ -164,14 +164,11 @@ pub(crate) fn apply_modifier(mods: &mut StatModifiers, effect: &StatModifierEffe
         Some(StatQualifier::StrongestAttackAttribute(element)) => {
             // `getAttackElementValue` is `(int) getValue(*_POWER)`; the first
             // strictly greater positive value wins, FIRE when none is positive.
-            let mut best = (crate::model::stats::Element::Fire, 0);
-            for el in crate::model::stats::Element::ALL {
-                let v = finalize(mods, el.attribute_stat(false), 0.0) as i32;
-                if v > 0 && v > best.1 {
-                    best = (el, v);
-                }
-            }
-            if best.0 != element {
+            let best = crate::model::attributes::strongest_attack(|el| {
+                crate::model::attributes::element_value(mods, el, false, 0.0)
+            })
+            .unwrap_or(crate::model::stats::Element::Fire);
+            if best != element {
                 return;
             }
         }

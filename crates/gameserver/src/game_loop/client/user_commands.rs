@@ -329,6 +329,12 @@ fn clan_wars_list(world: &World, client_id: u32, object_id: i32, command_id: i32
 /// instance re-enter window: the current instance's template id and every
 /// running re-entry penalty, in seconds left.
 fn instance_zone(world: &mut World, client_id: u32, object_id: i32) {
+    send_inzone_waiting(world, client_id, object_id, false);
+}
+
+/// `ExInzoneWaiting(player, hide)`: the user command and
+/// `RequestInzoneWaitingTime` both send it.
+pub(crate) fn send_inzone_waiting(world: &mut World, client_id: u32, object_id: i32, hide: bool) {
     // Java `InstanceManager.getPlayerInstance(player, false).getTemplateId()`;
     // -1 when the player is in the overworld.
     let instance_id = helpers::instance_of(world, object_id);
@@ -347,7 +353,7 @@ fn instance_zone(world: &mut World, client_id: u32, object_id: i32) {
     helpers::send_to_client(
         world,
         client_id,
-        server_packets::ex_inzone_waiting(template_id, &reuse),
+        server_packets::ex_inzone_waiting(!hide, template_id, &reuse),
     );
 }
 

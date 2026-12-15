@@ -125,6 +125,7 @@ impl Player {
         mods.mul.clear();
         mods.by_move_type.clear();
         mods.by_position.clear();
+        mods.item_elements = crate::model::attributes::ItemElementBase::of(data, inventory);
         for buff in &buffs.0 {
             for effect in &buff.effects {
                 apply_modifier(mods, effect);

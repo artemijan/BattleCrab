@@ -17,6 +17,11 @@ use std::collections::HashMap;
 #[derive(Component, Debug, Clone, Default)]
 pub struct PlayerVariables(pub HashMap<String, String>);
 
+/// Java `AccountVariables`: the account's `account_gsdata` rows, held by its
+/// character in the world and written through on every change.
+#[derive(Component, Debug, Clone, Default)]
+pub struct AccountVariables(pub HashMap<String, String>);
+
 /// `Player._handysBlockCheckerEventArena` while a Block Checker match holds
 /// the player (Java's `-1` is the component's absence).
 #[derive(Component, Debug, Clone, Copy)]
@@ -68,6 +73,36 @@ impl PlayerVariables {
     /// Java `AbstractVariables.remove(key)`.
     pub fn remove(&mut self, key: &str) {
         self.0.remove(key);
+    }
+
+    /// Java `StatSet.getIntegerMap(key)`: `k-v` pairs joined by commas, in
+    /// stored order. Java throws on a bad pair; the port skips it.
+    pub fn get_int_map(&self, key: &str) -> Vec<(i32, i32)> {
+        self.0
+            .get(key)
+            .map(|v| {
+                v.split(',')
+                    .filter_map(|pair| {
+                        let (k, v) = pair.split_once('-')?;
+                        Some((k.parse().ok()?, v.parse().ok()?))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Java `StatSet.setIntegerMap(key, map)`: an empty map removes the key.
+    pub fn set_int_map(&mut self, key: &str, map: &[(i32, i32)]) {
+        if map.is_empty() {
+            self.0.remove(key);
+            return;
+        }
+        let joined = map
+            .iter()
+            .map(|(k, v)| format!("{k}-{v}"))
+            .collect::<Vec<_>>()
+            .join(",");
+        self.0.insert(key.to_string(), joined);
     }
 
     /// Java `StatSet.getIntegerList(key)`: the comma-joined ids, or empty.
@@ -151,6 +186,11 @@ pub const VITALITY_ITEMS_USED: &str = "VITALITY_ITEMS_USED";
 /// `PlayerVariables.HAIR_ACCESSORY_VARIABLE_NAME` — whether the hair
 /// accessory is drawn (absent = shown). Read by `CharSelectionInfo`.
 pub const HAIR_ACCESSORY_ENABLED: &str = "HAIR_ACCESSORY_ENABLED";
+
+/// `PlayerVariables.ABILITY_POINTS_USED_MAIN_CLASS` /
+/// `ABILITY_POINTS_USED_DUAL_CLASS`: the ability points spent, per class.
+pub const ABILITY_POINTS_USED_MAIN_CLASS: &str = "ABILITY_POINTS_USED";
+pub const ABILITY_POINTS_USED_DUAL_CLASS: &str = "ABILITY_POINTS_DUAL_CLASS_USED";
 
 /// `PlayerVariables.UI_KEY_MAPPING` — the client's saved key layout, stored as
 /// Java stores it: the raw bytes joined by tabs (`RequestSaveKeyMapping`'s
@@ -242,6 +282,12 @@ pub struct Macros {
 #[derive(Component, Debug, Clone, Default)]
 pub struct AdminVisuals(pub Vec<i16>);
 
+/// Java `Player._inCrystallize`: a crystallization estimate is open. Set by
+/// `RequestCrystallizeEstimate`, cleared by the crystallize itself or
+/// `RequestCrystallizeItemCancel`; `RequestCrystallizeItem` needs it.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct InCrystallize;
+
 /// GM-toggled state on a player (Java `Creature._isInvul`, `_isUndying`,
 /// `Player.setInvisible`/`setSilenceMode`/`setDietMode`). Presence-based:
 /// absent = every flag `false`, added on the first toggle or by the GM-startup
@@ -306,6 +352,14 @@ pub struct FishingSession {
     pub bait_x: i32,
     pub bait_y: i32,
     pub bait_z: i32,
+}
+
+/// Present while a character trains in the Royal Training Camp
+/// (`game_loop::character::training_camp`).
+#[derive(Component, Debug, Clone, Copy)]
+pub struct InTrainingCamp {
+    /// Java `_lastLoc`: where the character entered from.
+    pub return_pos: (i32, i32, i32),
 }
 
 /// Java `Player._observerMode` for the **plain** flavour — the Broadcasting

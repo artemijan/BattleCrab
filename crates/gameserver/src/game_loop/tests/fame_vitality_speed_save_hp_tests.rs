@@ -90,7 +90,8 @@ fn vitality_recovers_only_in_a_peace_zone() {
         .unwrap()
         .vitality_points = 1000;
 
-    effects::handle_dam_over_time_tick(&mut world, PLAYER, PLAYER, 9840, 1);
+    let chain = effects::damage::tick_chain(&world, PLAYER, 9840);
+    effects::handle_dam_over_time_tick(&mut world, PLAYER, PLAYER, 9840, 1, chain);
     assert_eq!(player(&world).vitality_points, 1000, "outside town");
 
     world
@@ -98,7 +99,8 @@ fn vitality_recovers_only_in_a_peace_zone() {
         .get_component_mut::<crate::model::components::space::ZoneFlags>(&PLAYER)
         .unwrap()
         .mask |= crate::data::zone_data::ZoneKind::Peace.bit();
-    effects::handle_dam_over_time_tick(&mut world, PLAYER, PLAYER, 9840, 1);
+    let chain = effects::damage::tick_chain(&world, PLAYER, 9840);
+    effects::handle_dam_over_time_tick(&mut world, PLAYER, PLAYER, 9840, 1, chain);
     assert_eq!(player(&world).vitality_points, 1100, "in town");
 }
 

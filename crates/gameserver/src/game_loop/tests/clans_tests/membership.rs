@@ -1002,3 +1002,50 @@ fn pledge_info_reports_residences_and_war() {
     r.read_i32().unwrap(); // ally crest
     assert_eq!(r.read_i32().unwrap(), 1, "at war");
 }
+
+fn ask_by_name_body(name: &str, pledge_type: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_string(name);
+    w.write_i32(pledge_type);
+    w.into_bytes()
+}
+
+/// `RequestClanAskJoinByName` (R12): an unknown name answers through the join
+/// condition (wrong target), an online name gets the same `AskJoinPledge` as
+/// an invite by object id.
+#[test]
+fn clan_invite_by_name() {
+    let (mut world, mut db_rx, _link_rx) = quest_test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001]);
+    drain_db(&mut db_rx);
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(
+            crate::network::client_packets::ex_opcodes::REQUEST_CLAN_ASK_JOIN_BY_NAME,
+            &ask_by_name_body("Nobody", 0),
+        ),
+    );
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::YOU_HAVE_INVITED_THE_WRONG_TARGET)
+    );
+
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(
+            crate::network::client_packets::ex_opcodes::REQUEST_CLAN_ASK_JOIN_BY_NAME,
+            &ask_by_name_body("P3002", 0),
+        ),
+    );
+    assert!(has_opcode(
+        &drain(&mut b_rx),
+        server_packets::opcodes::ASK_JOIN_PLEDGE
+    ));
+}

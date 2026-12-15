@@ -10,6 +10,7 @@ fn request_buy_item_purchases_and_guards() {
     let (mut world, _db_rx, mut rx) = shop_world();
 
     // 1 Cloth Cap (100) + 5 potions (50) = 150 adena.
+    world.tick += 20; // past the Transaction flood protector
     shop::handle_request_buy_item(&mut world, 1, &buy_body(3, &[(41, 1), (1061, 5)]));
     assert_eq!(adena_of(&world, 3001), 850);
     assert_eq!(count_of_item(&world, 3001, 41), 1);
@@ -27,10 +28,11 @@ fn request_buy_item_purchases_and_guards() {
     assert_eq!(*sell_done.last().unwrap(), 1, "done flag");
     assert!(
         ids_after_opcode(&pkts, server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::EXCHANGE_IS_SUCCESSFUL)
+            .contains(&server_packets::sm_ids::THE_TRADE_WAS_SUCCESSFUL)
     );
 
     // Non-stackable quantity > 1: SM 1036, nothing purchased.
+    world.tick += 20; // past the Transaction flood protector
     shop::handle_request_buy_item(&mut world, 1, &buy_body(3, &[(41, 2)]));
     assert!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
@@ -39,6 +41,7 @@ fn request_buy_item_purchases_and_guards() {
     assert_eq!(adena_of(&world, 3001), 850);
 
     // Too expensive: SM 279.
+    world.tick += 20; // past the Transaction flood protector
     shop::handle_request_buy_item(&mut world, 1, &buy_body(3, &[(1061, 100)]));
     assert!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
@@ -48,6 +51,7 @@ fn request_buy_item_purchases_and_guards() {
 
     // Off-list item: no charge, and the probe now punishes (the illegal-action
     // warning line is the only reply — no inventory or trade packet).
+    world.tick += 20; // past the Transaction flood protector
     shop::handle_request_buy_item(&mut world, 1, &buy_body(3, &[(702, 1)]));
     let pkts = drain(&mut rx);
     assert!(!pkts.iter().any(|p| p[0] == 0x21), "no InventoryUpdate");
@@ -56,6 +60,7 @@ fn request_buy_item_purchases_and_guards() {
     // No merchant targeted: ActionFailed.
     handle_request_target_canceld(&mut world, 1, &target_canceld_body(true));
     drain(&mut rx);
+    world.tick += 20; // past the Transaction flood protector
     shop::handle_request_buy_item(&mut world, 1, &buy_body(3, &[(1061, 1)]));
     let pkts = drain(&mut rx);
     assert!(
@@ -163,16 +168,28 @@ fn sell_list_hides_unsellable_and_refund_round_trips() {
     assert!(sell.contains(&(9003, 30)), "potion at price/2");
     assert!(refund.is_empty(), "refund tab starts empty");
 
-    // Selling the non-sellable bracelet is refused (Java skips it silently).
+    // Selling the non-sellable bracelet skips the line silently; Java still
+    // ends on the sell-window refresh and "The trade was successful.".
     let bracelet_oid = obj_of(&world, 9001);
+    world.tick += 20; // past the Transaction flood protector
     shop::handle_request_sell_item(&mut world, 1, &sell_body(3, &[(bracelet_oid, 9001, 1)]));
-    assert!(drain(&mut rx).is_empty(), "nothing sold, no refresh");
+    let pkts = drain(&mut rx);
+    assert!(
+        pkts.iter()
+            .any(|p| is_ex(p, crate::network::trade::EX_BUY_SELL_LIST)),
+        "the sell window is redrawn"
+    );
+    assert!(
+        ids_after_opcode(&pkts, server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::THE_TRADE_WAS_SUCCESSFUL)
+    );
     assert_eq!(count_of_item(&world, 3001, 9001), 1);
     assert_eq!(adena_of(&world, 3001), 1000);
 
     // Sell the +5 sword and 4 potions: 100 + 4*30 = 220 adena, both chunks
     // appear in the refund tab (the partial stack under a fresh object id).
     let potion_oid = obj_of(&world, 9003);
+    world.tick += 20; // past the Transaction flood protector
     shop::handle_request_sell_item(
         &mut world,
         1,
@@ -192,22 +209,22 @@ fn sell_list_hides_unsellable_and_refund_round_trips() {
     );
 
     // Buy the potions back: 120 adena, the chunk merges into the stack.
+    world.tick += 20; // past the Transaction flood protector
     shop::handle_request_refund_item(&mut world, 1, &refund_body(3, &[1]));
     assert_eq!(adena_of(&world, 3001), 1100);
     assert_eq!(count_of_item(&world, 3001, 9003), 10);
     let (_, refund) = parse_sell_window(&sell_window_of(&drain(&mut rx)));
     assert_eq!(refund, vec![(9002, 1, 0, 100)], "sword re-indexed at 0");
 
-    // A bad slot refuses the whole request (Java: illegal-action punish).
+    // A bad slot refuses the whole request with an illegal-action punish.
+    world.tick += 20; // past the Transaction flood protector
     shop::handle_request_refund_item(&mut world, 1, &refund_body(3, &[5]));
-    assert!(
-        drain(&mut rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::ACTION_FAIL)
-    );
+    drain(&mut rx);
     assert_eq!(adena_of(&world, 3001), 1100);
+    assert_eq!(shop::refund_items_of(&world, 3001).len(), 1);
 
     // Buy the sword back: same object id, enchant intact, refund tab empty.
+    world.tick += 20; // past the Transaction flood protector
     shop::handle_request_refund_item(&mut world, 1, &refund_body(3, &[0]));
     assert_eq!(adena_of(&world, 3001), 1000);
     assert_eq!(count_of_item(&world, 3001, 9002), 1);
@@ -225,6 +242,7 @@ fn sell_list_hides_unsellable_and_refund_round_trips() {
     // No merchant targeted: refund refused.
     handle_request_target_canceld(&mut world, 1, &target_canceld_body(true));
     drain(&mut rx);
+    world.tick += 20; // past the Transaction flood protector
     shop::handle_request_refund_item(&mut world, 1, &refund_body(3, &[0]));
     assert!(
         drain(&mut rx)
@@ -263,6 +281,7 @@ fn refund_container_caps_at_twelve() {
         .unwrap()
         .object_id;
     for _ in 0..13 {
+        world.tick += 20; // past the Transaction flood protector
         shop::handle_request_sell_item(&mut world, 1, &sell_body(3, &[(potion_oid, 9003, 1)]));
     }
     drain(&mut rx);
@@ -284,9 +303,12 @@ fn request_sell_item_pays_adena() {
             is_oly_restricted: false,
             is_event_restricted: false,
             for_npc: false,
+            commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
             change_weapon_id: 0,
             ensoul_normal_slots: 0,
             ensoul_special_slots: 0,
+            elementable: false,
+            attributes: Default::default(),
             time: -1,
             duration: -1,
             immediate_effect: false,

@@ -183,22 +183,14 @@ fn restore_clanhall_exp(world: &mut World, player_oid: i32) {
 /// Shared by the clan-hall `EXP_RESTORE` function and the castle
 /// `FUNC_RESTORE_EXP` one, which differ only in where the percent comes from.
 fn restore_lost_exp(world: &mut World, player_oid: i32, percent: f64) {
-    let restored = {
-        let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
-            return;
-        };
-        if p.lost_exp_on_death <= 0 {
-            return;
-        }
-        let restored = ((p.lost_exp_on_death as f64 * percent) / 100.0).round() as i64;
-        p.exp += restored;
-        p.lost_exp_on_death = 0;
-        restored
+    let Some(restored) = world
+        .objects
+        .get_component_mut::<Player>(&player_oid)
+        .and_then(|p| super::resurrect::take_lost_exp(p, percent))
+    else {
+        return;
     };
-    if restored > 0 {
-        // Java's `addExp` pushes the new exp to the client immediately.
-        crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
-    }
+    super::progression::add_exp(world, player_oid, restored);
 }
 
 /// Java `Player.restoreExp` off the castle's `FUNC_RESTORE_EXP` (the levels
@@ -496,6 +488,7 @@ fn on_teleported(world: &mut World, client_id: Option<u32>, object_id: i32) {
     // it with: this is how the zone- and instance-gated items come off when a
     // teleport takes the wearer out of the place that allowed them.
     crate::game_loop::items::check_item_restriction(world, object_id);
+    crate::game_loop::combat::spawn_protection::arm_teleport(world, object_id);
     if let (Some(pkt), Some(cid)) = (
         crate::game_loop::character::player_info::user_info_packet(world, object_id),
         client_id,

@@ -245,6 +245,17 @@ impl QuestCtx<'_> {
         self.world.geo.can_see_target(x, y, z, tx, ty, tz)
     }
 
+    /// `SkillCaster.triggerCast(npc, player, skill)`.
+    pub fn npc_trigger_cast_on_player(&mut self, skill_id: i32, level: i32) {
+        if self.simulated {
+            return;
+        }
+        let Some(skill) = crate::game_loop::skills::skill_by_id(self.world, skill_id, level) else {
+            return;
+        };
+        crate::game_loop::skills::cast::trigger_cast(self.world, self.npc, self.player, skill);
+    }
+
     /// `giveStoryQuestReward(npc, player)`: with `StoryQuestRewardBuff`, the
     /// NPC trigger-casts the story-quest buff (27580) on the player.
     pub fn give_story_quest_reward(&mut self) {

@@ -32,8 +32,9 @@ use super::shortcuts::{
     handle_request_short_cut_reg,
 };
 use crate::game_loop::combat::target::{handle_action, handle_request_target_canceld};
+use crate::game_loop::skills::ability;
+use crate::game_loop::skills::acquire::handle_request_acquire_skill;
 use crate::game_loop::skills::cast::handle_request_magic_skill_use;
-use crate::game_loop::skills::handle_request_acquire_skill;
 use crate::game_loop::skills::handle_request_dispel;
 use crate::game_loop::space::position::{
     handle_ex_send_selected_quest_zone_id, handle_move_to_location, handle_request_stop_move,
@@ -44,6 +45,15 @@ use crate::game_loop::space::position::{
 /// thread, gated by the client's session state (Java's per-`ConnectionState`
 /// validity).
 pub(crate) fn on_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
+    dispatch_packet(world, client_id, data);
+    // Java drops a request the moment an item it holds leaves the bag; the
+    // bag notes the ids and the requests go once the packet is handled.
+    if let Some(player) = world.player_oid(client_id) {
+        crate::game_loop::items::item_lock::drop_requests_of_removed(world, player);
+    }
+}
+
+fn dispatch_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
     let Some(&opcode) = data.first() else { return };
     let body = &data[1..];
     trace!(
@@ -80,10 +90,9 @@ pub(crate) fn on_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
         }
         return;
     }
-    // `Player.onActionRequest()` — Java calls it from exactly these five
-    // packets (its sixth caller, `AutoPlayTaskManager`, is post-Interlude).
-    // Kept as one hook rather than five scattered calls so the set stays
-    // greppable; see `game_loop::spawn_protection`.
+    // `Player.onActionRequest()` — Java calls it at the head of these four
+    // packets; `UseItem` calls it itself, after its gates (its other caller,
+    // `AutoPlayTaskManager`, is not ported). See `game_loop::spawn_protection`.
     if matches!(
         opcode,
         cop::ACTION
@@ -91,7 +100,6 @@ pub(crate) fn on_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
             | cop::ATTACK_REQUEST
             | cop::MOVE_TO_LOCATION
             | cop::REQUEST_MAGIC_SKILL_USE
-            | cop::USE_ITEM
     ) && let Some(player) = world.player_oid(client_id)
     {
         crate::game_loop::combat::spawn_protection::on_action_request(world, client_id, player);
@@ -139,8 +147,15 @@ pub(crate) fn on_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
         cop::REQUEST_DESTROY_ITEM => {
             crate::game_loop::items::handle_request_destroy_item(world, client_id, body)
         }
+        cop::REQUEST_CHANGE_PET_NAME => {
+            crate::game_loop::servitor::pet_name::handle_request_change_pet_name(
+                world, client_id, body,
+            )
+        }
         cop::REQUEST_CRYSTALLIZE_ITEM => {
-            crate::game_loop::items::handle_request_crystallize_item(world, client_id, body)
+            crate::game_loop::items::crystallize::handle_request_crystallize_item(
+                world, client_id, body,
+            )
         }
         cop::REQUEST_DROP_ITEM => ground_items::handle_request_drop_item(world, client_id, body),
         cop::REQUEST_PACKAGE_SENDABLE_ITEM_LIST => {
@@ -162,18 +177,11 @@ pub(crate) fn on_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
         cop::REQUEST_MAGIC_SKILL_USE => handle_request_magic_skill_use(world, client_id, body),
         cop::REQUEST_ACQUIRE_SKILL => handle_request_acquire_skill(world, client_id, body),
         cop::REQUEST_ACQUIRE_SKILL_INFO => {
-            // `RequestAcquireSkillInfo` (ddd): only the PLEDGE branch is
-            // answered (the class flow works off the enter-world skill list).
-            // The SUBPLEDGE branch stays unanswered on purpose: squad skills
-            // (`subPledgeSkillTree.xml`) need clan level 8+ and Knight's
-            // Epaulettes (9910/9911), and the tree's own comment marks it
-            // "Confirmed CT2.5" — no Interlude clan can reach it.
             let mut r = commons::network::PacketReader::new(body);
             if let (Some(id), Some(level), Some(kind)) = (r.read_i32(), r.read_i32(), r.read_i32())
-                && kind == crate::network::client_packets::combat::RequestAcquireSkill::PLEDGE
             {
-                crate::game_loop::clans::handle_request_pledge_skill_info(
-                    world, client_id, id, level,
+                crate::game_loop::skills::acquire::handle_request_acquire_skill_info(
+                    world, client_id, id, level, kind,
                 );
             }
         }
@@ -192,6 +200,17 @@ pub(crate) fn on_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
         // pushed by the castle Siege Manager's bypass instead. Accepted and
         // dropped, exactly as Java does.
         cop::REQUEST_SIEGE_INFO => {}
+        // `RequestPledgeExtendedInfo` reads a name and does nothing.
+        cop::REQUEST_PLEDGE_EXTENDED_INFO => {}
+        // F122: the three pledge-war replies. Java answers whatever
+        // transaction request is pending (a trade, a party invite) as if it
+        // were a war proposal, so a member answering an enemy's trade request
+        // with "stop" ended the war. Salvation never sends a war proposal
+        // (`RequestStartPledgeWar` declares outright), so there is no request
+        // these can answer.
+        cop::REQUEST_REPLY_START_PLEDGE_WAR
+        | cop::REQUEST_REPLY_STOP_PLEDGE_WAR
+        | cop::REQUEST_REPLY_SURRENDER_PLEDGE_WAR => {}
         cop::REQUEST_SHORT_CUT_REG => handle_request_short_cut_reg(world, client_id, body),
         cop::REQUEST_SHORT_CUT_DEL => handle_request_short_cut_del(world, client_id, body),
         cop::REQUEST_MAKE_MACRO => handle_request_make_macro(world, client_id, body),
@@ -303,7 +322,7 @@ pub(crate) fn on_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
             crate::game_loop::commerce::multisell::handle_multi_sell_choose(world, client_id, body)
         }
         cop::REQUEST_PRIVATE_STORE_MANAGE_SELL => {
-            crate::game_loop::commerce::private_store::open_manage(world, client_id)
+            crate::game_loop::commerce::private_store::handle_manage_sell(world, client_id)
         }
         cop::SET_PRIVATE_STORE_LIST_SELL => {
             crate::game_loop::commerce::private_store::handle_set_list(world, client_id, body)
@@ -915,6 +934,21 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         }
         exop::REQUEST_BID_ITEM_AUCTION => item_auction::on_request_bid(world, client_id, ex_body),
         exop::REQUEST_INFO_ITEM_AUCTION => item_auction::on_request_info(world, client_id, ex_body),
+        exop::REQUEST_ACQUIRE_ABILITY_LIST => {
+            ability::handle_request_acquire_ability_list(world, client_id, ex_body)
+        }
+        exop::REQUEST_ABILITY_LIST => ability::handle_request_ability_list(world, client_id),
+        exop::REQUEST_RESET_ABILITY_POINT => {
+            ability::handle_request_reset_ability_point(world, client_id)
+        }
+        // Java reads nothing and does nothing.
+        exop::REQUEST_CHANGE_ABILITY_POINT => {}
+        exop::REQUEST_ABILITY_WND_OPEN => {
+            ability::handle_request_ability_wnd(world, client_id, true)
+        }
+        exop::REQUEST_ABILITY_WND_CLOSE => {
+            ability::handle_request_ability_wnd(world, client_id, false)
+        }
         exop::REQUEST_EX_ADD_ENCHANT_SCROLL_ITEM => {
             enchant::handle_add_scroll(world, client_id, ex_body)
         }
@@ -974,6 +1008,105 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         }
         exop::EX_PLEDGE_ITEM_BUY => {
             crate::game_loop::clans::shop::handle_item_buy(world, client_id, ex_body)
+        }
+        exop::REQUEST_EX_ENCHANT_ITEM_ATTRIBUTE => {
+            crate::game_loop::items::attributes::handle_enchant_item_attribute(
+                world, client_id, ex_body,
+            )
+        }
+        exop::REQUEST_EX_REMOVE_ITEM_ATTRIBUTE => {
+            crate::game_loop::items::attributes::handle_remove_item_attribute(
+                world, client_id, ex_body,
+            )
+        }
+        exop::SEND_CHANGE_ATTRIBUTE_TARGET_ITEM => {
+            crate::game_loop::items::attributes::handle_send_change_attribute_target_item(
+                world, client_id, ex_body,
+            )
+        }
+        exop::REQUEST_CHANGE_ATTRIBUTE_ITEM => {
+            crate::game_loop::items::attributes::handle_change_attribute_item(
+                world, client_id, ex_body,
+            )
+        }
+        exop::REQUEST_CHANGE_ATTRIBUTE_CANCEL => {
+            crate::game_loop::items::attributes::handle_change_attribute_cancel(world, client_id)
+        }
+        exop::NOTIFY_TRAINING_ROOM_END => {
+            crate::game_loop::character::training_camp::handle_room_end(world, client_id)
+        }
+        exop::REQUEST_NEW_ENCHANT_PUSH_ONE => {
+            crate::game_loop::items::compound::handle_push_one(world, client_id, ex_body)
+        }
+        exop::REQUEST_NEW_ENCHANT_REMOVE_ONE => {
+            crate::game_loop::items::compound::handle_remove_one(world, client_id, ex_body)
+        }
+        exop::REQUEST_NEW_ENCHANT_PUSH_TWO => {
+            crate::game_loop::items::compound::handle_push_two(world, client_id, ex_body)
+        }
+        exop::REQUEST_NEW_ENCHANT_REMOVE_TWO => {
+            crate::game_loop::items::compound::handle_remove_two(world, client_id, ex_body)
+        }
+        exop::REQUEST_NEW_ENCHANT_CLOSE => {
+            crate::game_loop::items::compound::handle_close(world, client_id, ex_body)
+        }
+        exop::REQUEST_NEW_ENCHANT_TRY => {
+            crate::game_loop::items::compound::handle_try(world, client_id, ex_body)
+        }
+        exop::REQUEST_NEW_ENCHANT_RETRY_TO_PUT_ITEMS => {
+            crate::game_loop::items::compound::handle_retry_to_put_items(world, client_id, ex_body)
+        }
+        exop::REQUEST_COMMISSION_REGISTRABLE_ITEM_LIST => {
+            crate::game_loop::commerce::commission::handle_registrable_item_list(
+                world, client_id, ex_body,
+            )
+        }
+        exop::REQUEST_COMMISSION_INFO => {
+            crate::game_loop::commerce::commission::handle_info(world, client_id, ex_body)
+        }
+        exop::REQUEST_COMMISSION_REGISTER => {
+            crate::game_loop::commerce::commission::handle_register(world, client_id, ex_body)
+        }
+        exop::REQUEST_COMMISSION_CANCEL => {
+            crate::game_loop::commerce::commission::handle_cancel(world, client_id, ex_body)
+        }
+        exop::REQUEST_COMMISSION_DELETE => {
+            crate::game_loop::commerce::commission::handle_delete(world, client_id, ex_body)
+        }
+        exop::REQUEST_COMMISSION_LIST => {
+            crate::game_loop::commerce::commission::handle_list(world, client_id, ex_body)
+        }
+        exop::REQUEST_COMMISSION_BUY_INFO => {
+            crate::game_loop::commerce::commission::handle_buy_info(world, client_id, ex_body)
+        }
+        exop::REQUEST_COMMISSION_BUY_ITEM => {
+            crate::game_loop::commerce::commission::handle_buy_item(world, client_id, ex_body)
+        }
+        exop::REQUEST_COMMISSION_REGISTERED_ITEM => {
+            crate::game_loop::commerce::commission::handle_registered_item(
+                world, client_id, ex_body,
+            )
+        }
+        exop::CONFIRM_MENTEE_ADD => crate::game_loop::social::mentoring::handle_confirm_mentee_add(
+            world, client_id, ex_body,
+        ),
+        exop::REQUEST_MENTOR_CANCEL => {
+            crate::game_loop::social::mentoring::handle_request_mentor_cancel(
+                world, client_id, ex_body,
+            )
+        }
+        exop::REQUEST_MENTOR_LIST => {
+            crate::game_loop::social::mentoring::handle_request_mentor_list(
+                world, client_id, ex_body,
+            )
+        }
+        exop::REQUEST_MENTEE_ADD => crate::game_loop::social::mentoring::handle_request_mentee_add(
+            world, client_id, ex_body,
+        ),
+        exop::REQUEST_MENTEE_WAITING_LIST => {
+            crate::game_loop::social::mentoring::handle_request_mentee_waiting_list(
+                world, client_id, ex_body,
+            )
         }
         exop::REQUEST_ITEM_ENSOUL => {
             crate::game_loop::items::ensoul::handle_request_item_ensoul(world, client_id, ex_body)
@@ -1187,6 +1320,128 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
                 );
                 session.send(body);
             }
+        }
+        // R12. Read and dropped, as Java does: `RequestPVPMatchRecord`,
+        // `RequestRaidServerInfo` and `RequestGetBossRecord` have empty
+        // handlers (the last only logs), `RequestExFishRanking` and
+        // `RequestExChangeName` only log what they read.
+        exop::REQUEST_PVP_MATCH_RECORD
+        | exop::REQUEST_RAID_SERVER_INFO
+        | exop::REQUEST_GET_BOSS_RECORD
+        | exop::REQUEST_EX_FISH_RANKING
+        | exop::REQUEST_EX_CHANGE_NAME => {}
+        exop::REQUEST_EX_FRIEND_LIST_EXTENDED => {
+            crate::game_loop::social::friends::handle_request_ex_friend_list_extended(
+                world, client_id,
+            )
+        }
+        exop::REQUEST_FRIEND_DETAIL_INFO | exop::REQUEST_BLOCK_MEMO_INFO => {
+            crate::game_loop::social::friends::handle_request_detail_info(world, client_id, ex_body)
+        }
+        exop::REQUEST_UPDATE_FRIEND_MEMO | exop::REQUEST_UPDATE_BLOCK_MEMO => {
+            crate::game_loop::social::friends::handle_request_update_memo(world, client_id, ex_body)
+        }
+        exop::REQUEST_ALL_AGIT_INFO => {
+            crate::game_loop::clans::hall_auction::handle_request_all_agit_info(world, client_id)
+        }
+        exop::REQUEST_ITEM_AUCTION_STATUS => {
+            crate::game_loop::items::item_auction::handle_request_item_auction_status(
+                world, client_id,
+            )
+        }
+        exop::REQUEST_PARTY_MATCHING_HISTORY => {
+            crate::game_loop::party::rooms::handle_request_party_matching_history(world, client_id)
+        }
+        // `RequestInzoneWaitingTime`: `_hide = readByte() == 0`.
+        exop::REQUEST_IN_ZONE_WAITING_TIME => {
+            if let (Some(&flag), Some(player)) = (ex_body.first(), world.player_oid(client_id)) {
+                crate::game_loop::client::user_commands::send_inzone_waiting(
+                    world,
+                    client_id,
+                    player,
+                    flag == 0,
+                );
+            }
+        }
+        exop::REQUEST_CHANGE_NICKNAME_COLOR => {
+            crate::game_loop::character::nickname::handle_request_change_nickname_color(
+                world, client_id, ex_body,
+            )
+        }
+        exop::REQUEST_RESET_NICKNAME => {
+            crate::game_loop::character::nickname::handle_request_reset_nickname(world, client_id)
+        }
+        exop::REQUEST_WRITE_HERO_WORDS => {
+            crate::game_loop::olympiad::handle_request_write_hero_words(world, client_id, ex_body)
+        }
+        exop::REQUEST_TARGET_ACTION_MENU => {
+            crate::game_loop::combat::target::handle_request_target_action_menu(
+                world, client_id, ex_body,
+            )
+        }
+        exop::REQUEST_ADD_EXPAND_QUEST_ALARM => {
+            let quest_id = commons::network::PacketReader::new(ex_body).read_i32();
+            if let (Some(quest_id), Some(player)) = (quest_id, world.player_oid(client_id)) {
+                crate::game_loop::quests::send_npc_log_list(world, client_id, player, quest_id);
+            }
+        }
+        exop::REQUEST_RAIDBOSS_SPAWN_INFO => {
+            crate::game_loop::npc::bosses::boss_respawn::handle_request_raid_boss_spawn_info(
+                world, client_id, ex_body,
+            )
+        }
+        exop::REQUEST_CRYSTALLIZE_ESTIMATE => {
+            crate::game_loop::items::crystallize::handle_request_crystallize_estimate(
+                world, client_id, ex_body,
+            )
+        }
+        exop::REQUEST_CRYSTALLIZE_ITEM_CANCEL => {
+            crate::game_loop::items::crystallize::handle_request_crystallize_item_cancel(
+                world, client_id,
+            )
+        }
+        exop::REQUEST_CLAN_ASK_JOIN_BY_NAME => {
+            crate::game_loop::clans::handle_request_clan_ask_join_by_name(world, client_id, ex_body)
+        }
+        exop::REQUEST_DIVIDE_ADENA_START => {
+            crate::game_loop::party::divide_adena::handle_request_divide_adena_start(
+                world, client_id,
+            )
+        }
+        exop::REQUEST_DIVIDE_ADENA_CANCEL => {
+            crate::game_loop::party::divide_adena::handle_request_divide_adena_cancel(
+                world, client_id, ex_body,
+            )
+        }
+        exop::REQUEST_DIVIDE_ADENA => {
+            crate::game_loop::party::divide_adena::handle_request_divide_adena(
+                world, client_id, ex_body,
+            )
+        }
+        exop::REQUEST_WITHDRAW_PREMIUM_ITEM => {
+            crate::game_loop::items::premium_items::handle_request_withdraw_premium_item(
+                world, client_id, ex_body,
+            )
+        }
+        exop::ANSWER_COUPLE_ACTION => {
+            crate::game_loop::social::couple_action::handle_answer_couple_action(
+                world, client_id, ex_body,
+            )
+        }
+        exop::REQUEST_EX_SHOW_CONTACT_LIST => {
+            crate::game_loop::social::contacts::handle_request_ex_show_contact_list(
+                world, client_id,
+            )
+        }
+        exop::REQUEST_EX_ADD_CONTACT_TO_CONTACT_LIST => {
+            crate::game_loop::social::contacts::handle_request_ex_add_contact(
+                world, client_id, ex_body,
+            )
+        }
+        exop::REQUEST_EX_DELETE_CONTACT_FROM_CONTACT_LIST => {
+            crate::game_loop::social::contacts::handle_request_ex_delete_contact(
+                world, client_id, ex_body,
+            )
         }
         _ => report_probe(world, client_id, Probe::ExOpcode(sub, ex_body)),
     }

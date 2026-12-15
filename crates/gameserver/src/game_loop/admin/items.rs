@@ -223,6 +223,53 @@ pub(super) fn admin_destroy_items(
     );
 }
 
+/// `AdminCreateItem`'s `//use_item <objectId>`, which `UseItem` sends for a
+/// GM's click on an item that is not theirs (a `GMViewItemList` window): the
+/// owner equips or uses it, and the GM gets the refreshed list.
+///
+/// Java finds the item in the world object table. Here an item is found in a
+/// loaded inventory or on the ground, so an offline owner's item is not found
+/// at all and "Player is not online." cannot come up.
+pub(super) fn admin_use_item(world: &mut World, client_id: u32, args: &[&str]) {
+    let Some(item_oid) = nth_arg::<i32>(args, 0) else {
+        return;
+    };
+    let players: Vec<i32> = world.in_game_player_oids().collect();
+    let owned = players.into_iter().find_map(|oid| {
+        let item = world
+            .objects
+            .get_component::<Inventory>(&oid)?
+            .by_object_id(item_oid)?;
+        Some((oid, item.item_id))
+    });
+    let Some((owner, item_id)) = owned else {
+        if world
+            .objects
+            .has_component::<crate::model::components::commerce::GroundItem>(&item_oid)
+        {
+            send_message(world, client_id, "Item doesn't have owner.");
+        }
+        return;
+    };
+    let owner_client = crate::game_loop::helpers::client_for_player(world, owner).unwrap_or(0);
+    if world
+        .data
+        .item_data
+        .get(item_id)
+        .is_some_and(|t| t.is_equipable())
+    {
+        crate::game_loop::items::use_equippable_item_now(world, owner_client, owner, item_oid);
+    } else {
+        crate::game_loop::items::use_etc_item(world, owner_client, owner, item_oid);
+    }
+    let limit = crate::game_loop::stats::weight::inventory_limit(world, owner);
+    if let Some(inv) = world.objects.get_component::<Inventory>(&owner) {
+        let name = player_name_or_empty(world, owner);
+        let pkt = crate::network::enter_world::gm_view_item_list(1, &name, inv, &world.data, limit);
+        send_to_client(world, client_id, pkt);
+    }
+}
+
 /// `AdminCreateItem`'s `//delete_item <objectId> [count]` — destroy part or all
 /// of a single stack from its owner's inventory.
 ///

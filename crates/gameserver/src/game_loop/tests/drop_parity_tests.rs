@@ -406,6 +406,7 @@ fn line(item_id: i32, min: i64, max: i64, chance: f64) -> DropHolder {
         min,
         max,
         chance,
+        lucky: false,
     }
 }
 

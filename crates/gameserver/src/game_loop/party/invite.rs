@@ -8,10 +8,12 @@ use super::PARTY_REQUEST_TIMEOUT_TICKS;
 use super::REQUEST_TIMEOUT_TICKS;
 use super::add_party_member;
 use super::find_player_by_name;
-use crate::game_loop::helpers::player_name_or_empty;
+use crate::game_loop::character::requests;
 use crate::game_loop::helpers::send_action_failed;
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::helpers::send_to_player;
+use crate::game_loop::helpers::{self, client_for_player, player_name_or_empty, send_message};
+use crate::model::Player;
 use crate::model::components::social::PartyRef;
 use crate::model::components::social::PendingRequest;
 use crate::model::components::social::RequestKind;
@@ -143,12 +145,69 @@ pub(crate) fn handle_request_join_party(world: &mut World, client_id: u32, body:
         );
         return;
     };
+    if client_for_player(world, target).is_none() {
+        send_message(world, client_id, "Player is in offline mode.");
+        return;
+    }
+    // Party-ban gate (G31): a party-banned requestor can't invite, and a
+    // party-banned target can't be invited. CHARACTER-affect only (Java
+    // `isPartyBanned`).
+    if crate::game_loop::moderation::punishment::is_party_banned(world, requestor) {
+        send_sm_to_player(
+            world,
+            requestor,
+            sm_ids::YOU_HAVE_BEEN_REPORTED_AS_AN_ILLEGAL_PROGRAM_USER_SO_PARTICIPATING_IN_A_PARTY_IS_NOT_ALLOWED,
+            &[],
+        );
+        send_action_failed(world, client_id);
+        return;
+    }
+    let target_name = player_name_or_empty(world, target);
+    if crate::game_loop::moderation::punishment::is_party_banned(world, target) {
+        send_sm_to_player(
+            world,
+            requestor,
+            sm_ids::C1_HAS_BEEN_REPORTED_AS_AN_ILLEGAL_PROGRAM_USER_AND_CANNOT_JOIN_A_PARTY,
+            &[SmParam::Text(target_name)],
+        );
+        return;
+    }
+    let player = |oid| world.objects.get_component::<Player>(&oid);
+    let on_event = |oid| player(oid).is_some_and(|p| p.is_registered_on_event());
+    if on_event(requestor) || on_event(target) {
+        let refusal = if !world.cfg.general.allow_party_in_same_event
+            || !(helpers::instance_of(world, requestor) == helpers::instance_of(world, target)
+                && on_event(requestor)
+                && on_event(target))
+        {
+            Some("Event paticipants cannot be invited to parties.")
+        } else if player(requestor).map(|p| p.team) != player(target).map(|p| p.team) {
+            Some("You cannot be invited to a party of another team.")
+        } else {
+            None
+        };
+        if let Some(text) = refusal {
+            send_message(world, client_id, text);
+            return;
+        }
+    }
     if world.objects.has_component::<PartyRef>(&target) {
         send_sm_to_player(
             world,
             requestor,
             sm_ids::C1_IS_A_MEMBER_OF_ANOTHER_PARTY_AND_CANNOT_BE_INVITED,
-            &[SmParam::Text(player_name_or_empty(world, target))],
+            &[SmParam::Text(target_name)],
+        );
+        return;
+    }
+    // `BlockList.isBlocked(target, requestor)` — the *invitee's* list
+    // decides, and the refusal names them.
+    if crate::game_loop::social::chat::block_list::is_blocked(world, target, requestor) {
+        send_sm_to_player(
+            world,
+            requestor,
+            sm_ids::C1_HAS_PLACED_YOU_ON_HIS_HER_IGNORE_LIST,
+            &[SmParam::Text(target_name)],
         );
         return;
     }
@@ -161,42 +220,58 @@ pub(crate) fn handle_request_join_party(world: &mut World, client_id: u32, body:
         );
         return;
     }
-    // Party-ban gate (Java `RequestJoinParty`, G31): a party-banned requestor
-    // can't invite, and a party-banned target can't be invited. CHARACTER-affect
-    // only (Java `isPartyBanned`).
-    if crate::game_loop::moderation::punishment::is_party_banned(world, requestor) {
+    let cursed = |oid| player(oid).is_some_and(|p| p.cursed_weapon_equipped_id != 0);
+    if cursed(target) || cursed(requestor) {
+        send_sm_to_player(world, requestor, sm_ids::INVALID_TARGET, &[]);
+        return;
+    }
+    let jailed = |oid| player(oid).is_some_and(|p| p.jailed);
+    if jailed(target) || jailed(requestor) {
+        send_message(
+            world,
+            client_id,
+            "You cannot invite a player while is in Jail.",
+        );
+        return;
+    }
+    // Java refuses unless both stand on one side of one Olympiad game; a
+    // game here is one player a side, so any Olympiad fighter is refused.
+    if world.olympiad.is_in_competition(target) || world.olympiad.is_in_competition(requestor) {
         send_sm_to_player(
             world,
             requestor,
-            sm_ids::YOU_HAVE_BEEN_REPORTED_AS_AN_ILLEGAL_PROGRAM_USER_SO_PARTICIPATING_IN_A_PARTY_IS_NOT_ALLOWED,
+            sm_ids::A_USER_CURRENTLY_PARTICIPATING_IN_THE_OLYMPIAD_CANNOT_SEND_PARTY_AND_FRIEND_INVITATIONS,
             &[],
         );
-        send_action_failed(world, client_id);
         return;
     }
-    if crate::game_loop::moderation::punishment::is_party_banned(world, target) {
+    if requests::is_processing_request(world, requestor) {
+        send_sm_to_player(world, requestor, sm_ids::WAITING_FOR_ANOTHER_REPLY, &[]);
+        return;
+    }
+    if requests::is_processing_request(world, target) {
         send_sm_to_player(
             world,
             requestor,
-            sm_ids::C1_HAS_BEEN_REPORTED_AS_AN_ILLEGAL_PROGRAM_USER_AND_CANNOT_JOIN_A_PARTY,
+            sm_ids::C1_IS_ON_ANOTHER_TASK_PLEASE_TRY_AGAIN_LATER,
             &[SmParam::Text(player_name_or_empty(world, target))],
         );
         return;
     }
-    // Java `RequestJoinParty`: `BlockList.isBlocked(target, requestor)` — the
-    // *invitee's* list decides. The refusal names the target, so the requestor
-    // is told who is ignoring them.
-    if crate::game_loop::social::chat::block_list::is_blocked(world, target, requestor) {
+    if world
+        .objects
+        .get_component::<PartyRef>(&requestor)
+        .and_then(|r| world.parties.get(&r.0))
+        .is_some_and(|party| !party.is_leader(requestor))
+    {
         send_sm_to_player(
             world,
             requestor,
-            sm_ids::C1_HAS_PLACED_YOU_ON_HIS_HER_IGNORE_LIST,
-            &[SmParam::Text(player_name_or_empty(world, target))],
+            sm_ids::ONLY_THE_LEADER_CAN_GIVE_OUT_INVITATIONS,
+            &[],
         );
         return;
     }
-    // (Cursed weapons / jail / olympiad / event guards skipped — systems
-    // absent.)
 
     // Java sends "C1 has been invited" before the create/add branches — a
     // later guard failing still leaves this on the requestor's screen.

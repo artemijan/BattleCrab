@@ -45,7 +45,7 @@ use tracing::warn;
 fn check_clan_join_condition(
     world: &World,
     requestor_oid: i32,
-    target_oid: i32,
+    target_oid: Option<i32>,
     pledge_type: i32,
 ) -> bool {
     let Some(req) = world.objects.get_component::<Player>(&requestor_oid) else {
@@ -65,6 +65,16 @@ fn check_clan_join_condition(
         );
         return false;
     }
+    // `RequestClanAskJoinByName` names a player who may not be online.
+    let Some(target_oid) = target_oid else {
+        send_sm_with(
+            world,
+            requestor_oid,
+            sm_ids::YOU_HAVE_INVITED_THE_WRONG_TARGET,
+            &[],
+        );
+        return false;
+    };
     let Some(target) = world.objects.get_component::<Player>(&target_oid) else {
         send_sm_with(
             world,
@@ -171,9 +181,37 @@ pub(crate) fn handle_request_join_pledge(world: &mut World, client_id: u32, body
         );
         return;
     }
-    if !check_clan_join_condition(world, player, target_oid, pledge_type) {
+    if !check_clan_join_condition(world, player, Some(target_oid), pledge_type) {
         return;
     }
+    ask_join(world, player, target_oid, clan_id, pledge_type);
+}
+
+/// `RequestClanAskJoinByName`: [`handle_request_join_pledge`] by name, with
+/// no wrong-target check of its own (the join condition answers it).
+pub(crate) fn handle_request_clan_ask_join_by_name(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let mut r = PacketReader::new(body);
+    let (Some(name), Some(pledge_type)) = (r.read_string(), r.read_i32()) else {
+        return;
+    };
+    let clan_id = clan_of_or_zero(world, player);
+    if clan_id == 0 {
+        return;
+    }
+    let target = crate::game_loop::party::find_player_by_name(world, &name).map(|(_, oid)| oid);
+    if !check_clan_join_condition(world, player, target, pledge_type) {
+        return;
+    }
+    if let Some(target) = target {
+        ask_join(world, player, target, clan_id, pledge_type);
+    }
+}
+
+/// `setRequest` + `AskJoinPledge`: the invite both packets end in.
+fn ask_join(world: &mut World, player: i32, target_oid: i32, clan_id: i32, pledge_type: i32) {
     if !crate::model::clan::is_known_pledge_type(pledge_type) {
         // Java trusts the client's pledge type, and the accept founds a unit
         // of whatever type it names (`Player.setPledgeType` →
@@ -264,7 +302,7 @@ pub(crate) fn handle_request_answer_join_pledge(world: &mut World, client_id: u3
     {
         return;
     }
-    if !check_clan_join_condition(world, requestor, player, pledge_type) {
+    if !check_clan_join_condition(world, requestor, Some(player), pledge_type) {
         return;
     }
     if clan_of_or_zero(world, player) != 0 {
@@ -362,6 +400,8 @@ pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, 
     // clan's castle residential skills, so a member who joins mid-ownership
     // gets them now rather than only at their next login.
     apply_clan_skills_to_member(world, clan_id, player_oid);
+    // Java sends these between `PledgeSkillList` and `addSkillEffects`.
+    super::mission::send_to_new_member(world, player_oid);
     // Clan Advent — Java fires ON_PLAYER_CLAN_JOIN, the ClanMaster script
     // lights the aura on the joiner when the leader is online.
     let leader_online = world
@@ -372,6 +412,8 @@ pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, 
     if leader_online {
         apply_clan_advent(world, player_oid);
     }
+    // The join-clan daily mission, on the same event.
+    super::mission::on_clan_join(world, player_oid);
 
     let add = server_packets::pledge_show_member_list_add(&member);
     let info = server_packets::pledge_show_info_update(

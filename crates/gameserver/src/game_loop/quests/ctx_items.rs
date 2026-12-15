@@ -9,6 +9,7 @@ use crate::game_loop::character::inventory::take_items;
 use crate::model::inventory::Inventory;
 use crate::network::server_packets;
 use crate::network::server_packets::quest_sounds;
+use crate::world::World;
 use tracing::warn;
 
 impl<'w> QuestCtx<'w> {
@@ -21,6 +22,11 @@ impl<'w> QuestCtx<'w> {
             .get_component::<Inventory>(&self.player)
             .map(|inv| inv.count_of(item_id))
             .unwrap_or(0)
+    }
+
+    /// `Quest.ownsAtLeastOneItem`; see [`owns_at_least_one_item`].
+    pub fn owns_at_least_one_item(&self, item_ids: &[i32]) -> bool {
+        owns_at_least_one_item(self.world, self.player, item_ids)
     }
 
     /// `Quest.giveItems(player, id, count)`: a quest-item template's count is
@@ -262,4 +268,43 @@ impl<'w> QuestCtx<'w> {
         let level = self.player_level();
         (level < min || level > max).then(|| html.to_string())
     }
+}
+
+/// `Quest.ownsAtLeastOneItem`: any of `item_ids` held anywhere the player owns
+/// things: the inventory, the warehouse, the summoned pet, a letter in the
+/// inbox or outbox (with mail allowed), or an auction house listing. Java's
+/// servitors carry no inventory, so they add nothing.
+pub(crate) fn owns_at_least_one_item(w: &World, player: i32, item_ids: &[i32]) -> bool {
+    let holds = |inv: &Inventory| item_ids.iter().any(|&id| inv.first_of_item(id).is_some());
+    if w.objects
+        .get_component::<Inventory>(&player)
+        .is_some_and(holds)
+        || w.objects
+            .get_component::<crate::model::inventory::Warehouse>(&player)
+            .is_some_and(|wh| holds(&wh.0))
+    {
+        return true;
+    }
+    if crate::game_loop::servitor::active_pet_collar(w, player).is_some()
+        && w.objects
+            .get_component::<crate::model::inventory::PetInventory>(&player)
+            .is_some_and(|pet| holds(&pet.0))
+    {
+        return true;
+    }
+    if w.cfg.general.allow_mail {
+        let letters = w
+            .mail
+            .inbox(player)
+            .into_iter()
+            .chain(w.mail.outbox(player));
+        for m in letters {
+            if w.mail.attachments.get(&m.id).is_some_and(holds) {
+                return true;
+            }
+        }
+    }
+    item_ids
+        .iter()
+        .any(|&id| w.commission.has_item_id(player, id))
 }

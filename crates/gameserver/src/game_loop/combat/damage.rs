@@ -39,11 +39,15 @@ pub(crate) struct DamageHit {
     pub cast_range: i32,
     /// The skill's id (0 with no skill), for the `ExDamagePopUp` icon.
     pub skill_id: i32,
+    /// The call is the three-argument `reduceCurrentHp(amount, attacker,
+    /// skill)` overload, which `Summon` and `Doppelganger` override to tell
+    /// the owner what their creature took. `doAttack`'s calls are not.
+    pub overload: bool,
 }
 
 impl DamageHit {
-    /// The three-argument `reduceCurrentHp(amount, attacker, skill)` with a
-    /// skill: every flag false.
+    /// A skill hit: every other flag false. A three-argument
+    /// `reduceCurrentHp(amount, attacker, skill)` also sets `overload`.
     pub(crate) const SKILL: Self = Self {
         dot: false,
         skill: true,
@@ -52,6 +56,7 @@ impl DamageHit {
         reflect: false,
         cast_range: 0,
         skill_id: 0,
+        overload: false,
     };
 }
 
@@ -219,6 +224,7 @@ pub(crate) fn apply_attack_damage(
         cast_range,
         // `apply_skill_damage` sets the hit's skill around this call.
         skill_id: world.quest_attack_skill.unwrap_or(0),
+        overload: false,
     };
     absorb_damage_to_hp(world, attacker, target, damage, is_dot, skill_magic);
     absorb_damage_to_mp(world, attacker, target, damage, is_dot, skill_magic);
@@ -520,6 +526,9 @@ pub(crate) fn apply_physical_damage(
     if let Some(amount) = landed {
         super::send_damage_message(world, attacker, target, amount as i32, hit);
     }
+    if hit.overload {
+        super::damage_message::creature_received_damage(world, target, attacker, damage as i32);
+    }
 }
 
 /// `Attackable.reduceCurrentHp` → `addDamage`/`addDamageHate` + the
@@ -542,18 +551,8 @@ pub(crate) fn npc_receive_damage(
     // What the events publish: Java's `value`, before the siege-flag halving
     // below, which lives in `SiegeFlagStatus.reduceHp`.
     let event_damage = damage;
-    // `Summon.isInvul() = super.isInvul() || _owner.isSpawnProtected()`: while
-    // a character is inside their entry grace period their *servitor* is
-    // genuinely invulnerable — an asymmetry with the owner, who is only
-    // ignored by monsters. Nothing else in the port makes an NPC invulnerable
-    // through its owner, so the check lives here rather than in a shared
-    // predicate.
-    // The attacker is still told the attack was blocked.
-    if crate::game_loop::servitor::owner_of(world, npc_oid)
-        .is_some_and(|owner| super::spawn_protection::is_protected(world, owner))
-    {
-        return Some(damage);
-    }
+    // `Summon.isInvul()` (its owner's spawn protection) is part of the
+    // `isHpBlocked` gate below, after the events, as in `reduceHp`.
     // A trap is `setInvul(true)`: the hit is blocked the same way.
     if crate::game_loop::skills::trap::is_trap(world, npc_oid) {
         return Some(damage);
@@ -941,7 +940,10 @@ fn transfer_damage_to_servitor(
         attacker_oid,
         servitor,
         transferred,
-        DamageHit::default(),
+        DamageHit {
+            overload: true,
+            ..DamageHit::default()
+        },
     );
     damage - transferred
 }
@@ -1147,14 +1149,13 @@ pub(crate) fn player_receive_damage_ex(
     // `PlayerStatus.reduceHp`: being hit stands a seated victim up — and a
     // crafter/shopkeeper loses their store with it. This is why you cannot
     // sit-tank.
-    if crate::game_loop::character::sit_stand::is_sitting(world, player_oid) {
-        if world
-            .objects
-            .get_component::<crate::model::Player>(&player_oid)
-            .is_some_and(|p| p.store_type != 0)
-        {
-            crate::game_loop::commerce::private_store::close_any_store(world, player_oid);
-        }
+    if world
+        .objects
+        .get_component::<crate::model::Player>(&player_oid)
+        .is_some_and(|p| p.store_type != 0)
+    {
+        crate::game_loop::commerce::private_store::quit_store(world, player_oid);
+    } else if crate::game_loop::character::sit_stand::is_sitting(world, player_oid) {
         crate::game_loop::character::sit_stand::stand_up(world, player_oid);
     }
     // `PlayerStatus.reduceHp`: a GM whose access level gives no damage deals
@@ -1173,16 +1174,8 @@ pub(crate) fn player_receive_damage_ex(
     // without the guard drowning printed "Bob has received 4 damage from Bob"
     // next to its own "unable to breathe" line, and lava let CP soak the tick.
     let attacker_is_other = attacker_oid != player_oid;
-    // GM `//invul`/`//undying` (Java `isInvul`/`isUndying`): invul ignores the
-    // hit entirely; undying lets damage apply but floors HP at 1.
-    let flags = world
-        .objects
-        .get_component::<crate::model::components::player::AdminFlags>(&player_oid)
-        .copied()
-        .unwrap_or_default();
-    if flags.invul {
-        return;
-    }
+    // Invulnerability is the caller's `isHpBlocked` gate, which a DoT tick
+    // passes: Java's `PlayerStatus.reduceHp` has no other.
     // `PlayerStatus.reduceHp`'s transfer block (Transfer Pain 1262), ahead of
     // the CP pool exactly as Java has it: a share of the incoming damage is
     // redirected to the first servitor **within 1000 units**, capped so it can

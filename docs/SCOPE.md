@@ -20,7 +20,7 @@ milestone settles what is in and out.)*
 
 | Not ported | Why |
 |---|---|
-| Gracia / Hellbound content, elemental item attributes, `AdminGraciaSeeds`, `AdminElement` | Kamael-era content. |
+| Gracia / Hellbound content, `AdminGraciaSeeds` | Kamael-era content. (Elemental item attributes and `AdminElement` are ported: Salvation R6.) |
 | Sayune, shuttles, airships | Post-Interlude travel systems, inert on Interlude maps. |
 | Fort sieges, territory war, siegable clan halls, fences | Off-chronicle for this build. |
 | Seven Signs (`SSQZone`, 41 zones) | Same. |
@@ -50,7 +50,7 @@ genuinely disabled on this dist and stay out — among them `FakePlayers.ini` an
 Not gaps — an audit reached these and they are off-chronicle, config-disabled,
 or unimplemented in Java too:
 
-mentor, item commission, the 9 daily-mission handlers, prime shop, beauty shop,
+item commission (both were, and are ported: mentoring in Salvation R7, the commission in R9), the 9 daily-mission handlers, prime shop, beauty shop,
 appearance stones, 96 wired Ex opcodes, and 13 base opcodes that are `null` in
 Java's own enum (`SOCIAL_ACTION`, `CHANGE_MOVE_TYPE`, `CHANGE_WAIT_TYPE`,
 `REQUEST_EVALUATE`, `REQUEST_MAGIC_LIST`, `NET_PING`, `REQUEST_SSQ_STATUS`,

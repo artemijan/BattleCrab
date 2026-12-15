@@ -19,9 +19,8 @@
 //!
 //! The sibling key `PlayerTeleportProtection` is a different rule despite the
 //! matching name: it *is* real invulnerability (`Player.isInvul()` ORs it in).
-//! It ships at **0**, so it never arms, and the port parses it without wiring
-//! the invulnerability — see the field doc in
-//! [`crate::config::character::CharacterConfig::player_teleport_protection`].
+//! A teleport arms it ([`arm_teleport`]) and the same first action ends it.
+//! It ships at **0**.
 
 use crate::game_loop::helpers::send_sm_bare_to_client;
 use crate::model::Player;
@@ -40,6 +39,27 @@ pub(crate) fn arm(world: &mut World, player_oid: i32) {
     }
 }
 
+/// `Player.onTeleported`: `if ((PLAYER_TELEPORT_PROTECTION > 0) &&
+/// !_inOlympiadMode) setTeleportProtection(true)`.
+pub(crate) fn arm_teleport(world: &mut World, player_oid: i32) {
+    let secs = world.cfg.character.player_teleport_protection;
+    if secs <= 0 || world.olympiad.is_in_competition(player_oid) {
+        return;
+    }
+    let until = world.tick + secs as u64 * crate::game_loop::time::TICKS_PER_SECOND;
+    if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
+        p.teleport_protect_end_tick = until;
+    }
+}
+
+/// `Player.isTeleportProtected()` — set, and not yet expired.
+pub(crate) fn is_teleport_protected(world: &World, object_id: i32) -> bool {
+    world
+        .objects
+        .get_component::<Player>(&object_id)
+        .is_some_and(|p| p.teleport_protect_end_tick > world.tick)
+}
+
 /// `Player.isSpawnProtected()` — set, and not yet expired.
 pub(crate) fn is_protected(world: &World, object_id: i32) -> bool {
     world
@@ -48,11 +68,36 @@ pub(crate) fn is_protected(world: &World, object_id: i32) -> bool {
         .is_some_and(|p| p.spawn_protect_end_tick > world.tick)
 }
 
-/// `Player.onActionRequest()` — the first deliberate action ends the window.
+/// `Player.onActionRequest()` — the first deliberate action ends both
+/// windows.
 ///
 /// Java's servitor/pet `RESTORE_*_ON_RECONNECT` restores hang off this same
 /// method; both are `False` on this dist, so nothing else belongs here.
 pub(crate) fn on_action_request(world: &mut World, client_id: u32, player_oid: i32) {
+    end_spawn_protection(world, client_id, player_oid);
+    if is_teleport_protected(world, player_oid) {
+        if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
+            p.teleport_protect_end_tick = 0;
+        }
+        if !in_peace(world, player_oid) {
+            crate::game_loop::helpers::send_message(
+                world,
+                client_id,
+                "Teleport spawn protection ended.",
+            );
+        }
+    }
+}
+
+fn in_peace(world: &World, player_oid: i32) -> bool {
+    crate::game_loop::space::zones::has_zone_flag(
+        world,
+        player_oid,
+        crate::data::zone_data::ZoneKind::Peace,
+    )
+}
+
+fn end_spawn_protection(world: &mut World, client_id: u32, player_oid: i32) {
     if !is_protected(world, player_oid) {
         return;
     }
@@ -61,12 +106,7 @@ pub(crate) fn on_action_request(world: &mut World, client_id: u32, player_oid: i
     }
     // `if (!isInsideZone(ZoneId.PEACE))` — no point telling someone standing
     // in town that the monsters can see them again.
-    let in_peace = crate::game_loop::space::zones::has_zone_flag(
-        world,
-        player_oid,
-        crate::data::zone_data::ZoneKind::Peace,
-    );
-    if !in_peace {
+    if !in_peace(world, player_oid) {
         send_sm_bare_to_client(
             world,
             client_id,

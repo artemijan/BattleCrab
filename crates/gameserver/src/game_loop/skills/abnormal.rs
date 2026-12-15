@@ -252,13 +252,12 @@ pub(crate) fn is_control_blocked(world: &World, object_id: i32) -> bool {
     flags_of(world, object_id) & effect_flag::BLOCK_CONTROL != 0
 }
 
-/// Java `Creature.isHpBlocked()` — incoming HP damage is refused outright
-/// (Celestial Shield, Flames of Invincibility, …). (Java also ORs
-/// `isInvul()`; GM invulnerability is checked separately at the one real
-/// consumer, `game_loop::combat::player_receive_damage`, which already has
-/// its own `AdminFlags.invul` gate right next to this one.)
+/// Java `Creature.isHpBlocked()`: `isInvul() || isAffected(HP_BLOCK)` —
+/// incoming HP damage is refused outright (Celestial Shield, Flames of
+/// Invincibility, a GM's `//invul`, a teleport in progress, …).
 pub(crate) fn is_hp_blocked(world: &World, object_id: i32) -> bool {
     flags_of(world, object_id) & effect_flag::HP_BLOCK != 0
+        || crate::game_loop::combat::damage_message::is_invul(world, object_id)
 }
 
 /// Java `Creature.isMovementDisabled()`, effect-driven terms only: a stun

@@ -297,7 +297,8 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
                     skills_by_index: Default::default(),
                     hennas_by_index: Default::default(),
                     shortcuts_by_index: Default::default(),
-                    class_index: 0,
+                    class_index: b.player.class_index,
+                    subclasses: b.player.live_subclasses(),
                     hennas: henna_rows(&b.henna),
                     recipe_book: b
                         .recipe_book

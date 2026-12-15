@@ -120,6 +120,7 @@ pub(crate) fn broadcast_to_party(
 }
 
 pub(crate) mod command_channel;
+pub(crate) mod divide_adena;
 mod invite;
 mod loot;
 pub(crate) mod membership;

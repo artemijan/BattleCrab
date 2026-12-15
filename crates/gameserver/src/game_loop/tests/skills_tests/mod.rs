@@ -74,6 +74,7 @@ fn synthetic_buff(
         passive_conditions: Vec::new(),
         without_action: false,
         is_suicide_attack: false,
+        is_mentoring: false,
         icon: String::from("icon.skill0000"),
         trait_type: model::skill::traits::TraitType::None,
         static_reuse: false,

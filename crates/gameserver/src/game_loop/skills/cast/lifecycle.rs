@@ -282,10 +282,20 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
         &skill,
     );
 
-    // `callSkill`'s initial-checks loop, ahead of `activateSkill`: the
-    // augment-option procs, `MAGIC` on a magic cast and `ATTACK` on a physical
-    // one, rolled per affected target.
+    // `callSkill`'s initial-checks loop, ahead of `activateSkill`: per
+    // affected target, the weapon's `ON_MAGIC_SKILL` procs on a live target,
+    // then the augment-option procs, `MAGIC` on a magic cast and `ATTACK` on a
+    // physical one. A static skill fires neither.
     for &target_oid in &affected {
+        if !skill.is_static() && !crate::game_loop::helpers::is_dead(world, target_oid) {
+            crate::game_loop::items::item_skills::apply_conditional_skills(
+                world,
+                player_object_id,
+                target_oid,
+                Some(&skill),
+                crate::data::item_data::template::ItemSkillType::OnMagicSkill,
+            );
+        }
         crate::game_loop::skills::effects::fire_option_cast_triggers(
             world,
             player_object_id,

@@ -23,7 +23,9 @@ pub(crate) fn overhit_bonus(world: &mut World, npc_oid: i32, attacker_oid: i32, 
     let Some(oh) = world.objects.get_component::<Overhit>(&npc_oid).copied() else {
         return 0.0;
     };
-    if oh.attacker != attacker_oid {
+    // `overhitAttacker.asPlayer() == attacker`: a summon's blow is its owner's.
+    let player = crate::game_loop::servitor::owner_of(world, oh.attacker).unwrap_or(oh.attacker);
+    if player != attacker_oid {
         return 0.0;
     }
     let max_hp = world
@@ -37,6 +39,15 @@ pub(crate) fn overhit_bonus(world: &mut World, npc_oid: i32, attacker_oid: i32, 
     world.objects.remove_component::<Overhit>(&npc_oid);
     let percentage = ((oh.damage * 100.0) / max_hp).min(25.0);
     helpers::send_sm_bare_to_player(world, attacker_oid, sm_ids::OVER_HIT);
+    helpers::send_to_player(
+        world,
+        attacker_oid,
+        crate::network::server_packets::ex_magic_attack_info(
+            oh.attacker,
+            npc_oid,
+            crate::network::server_packets::magic_attack_info::OVERHIT,
+        ),
+    );
     (percentage / 100.0) * exp
 }
 
@@ -96,6 +107,10 @@ pub(crate) fn add_exp_and_sp(
     sp: f64,
     use_bonuses: bool,
 ) {
+    // "Allowed to gain exp/sp?"
+    if !can_gain_exp(world, player_oid) {
+        return;
+    }
     let (bonus_exp, bonus_sp) = if use_bonuses {
         (
             crate::game_loop::character::vitality::exp_bonus_multiplier(world, player_oid),
@@ -126,30 +141,7 @@ pub(crate) fn add_exp_and_sp(
     crate::game_loop::skills::effects::support::on_exp_gained(world, player_oid, exp);
 
     let max_level = world.data.experience.max_level as i32;
-    // `SubClassHolder.MAX_LEVEL` — a subclass has its own ceiling,
-    // `min(MaxSubclassLevel, experienceTable.maxLevel - 1)`, below the base
-    // class's. The port had none, so a subclass levelled all the way to the
-    // table maximum. Applied as an exp cap, the same way the table cap is:
-    // stop the bar one point short of the next level and the level never
-    // follows.
-    //
-    // The bound below is the level the character may *reach*; the cap is the
-    // exp one point short of the level above it, because `exp_for_level(N) - 1`
-    // stops you at `N - 1`.
-    let reachable = if world
-        .objects
-        .get_component::<Player>(&player_oid)
-        .is_some_and(|p| p.class_index != 0)
-    {
-        world
-            .cfg
-            .character
-            .max_subclass_level
-            .clamp(1, max_level - 1)
-    } else {
-        max_level - 1
-    };
-    let cap = world.data.experience.exp_for_level(reachable + 1) - 1;
+    let cap = exp_cap(world, player_oid);
     let sp_ceiling = world.cfg.character.sp_ceiling();
     let (old_level, new_exp) = {
         let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
@@ -181,6 +173,72 @@ pub(crate) fn add_exp_and_sp(
     // amount that was asked for, not on what the level cap let through.
     reduce_karma_for_exp(world, player_oid, exp);
 
+    let new_level = level_for_exp(world, new_exp, max_level);
+    apply_level_change(world, player_oid, old_level, new_level);
+}
+
+/// `AccessLevel.canGainExp()`: the Banned and the GM levels 20–50 earn none.
+fn can_gain_exp(world: &World, player_oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .is_none_or(|p| p.access_level_def(&world.data).gain_exp)
+}
+
+/// The most exp the player may hold: one point short of the level above the
+/// highest one they may reach.
+fn exp_cap(world: &World, player_oid: i32) -> i64 {
+    let max_level = world.data.experience.max_level as i32;
+    // `SubClassHolder.MAX_LEVEL` — a subclass has its own ceiling,
+    // `min(MaxSubclassLevel, experienceTable.maxLevel - 1)`, below the base
+    // class's. The port had none, so a subclass levelled all the way to the
+    // table maximum. Applied as an exp cap, the same way the table cap is:
+    // stop the bar one point short of the next level and the level never
+    // follows.
+    //
+    // The bound below is the level the character may *reach*; the cap is the
+    // exp one point short of the level above it, because `exp_for_level(N) - 1`
+    // stops you at `N - 1`.
+    // `SubClassHolder.setExp`: a dual class is not held to the cap.
+    let reachable = if world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .is_some_and(|p| p.is_subclass_active() && !p.is_dual_class_active())
+    {
+        world
+            .cfg
+            .character
+            .max_subclass_level
+            .clamp(1, max_level - 1)
+    } else {
+        max_level - 1
+    };
+    world.data.experience.exp_for_level(reachable + 1) - 1
+}
+
+/// `PlayerStat.addExp(value)`, the exp-only gain (`restoreExp`): the
+/// exp-changed listeners with the full amount, the cap, the karma it works
+/// off, then the level or the exp bar.
+pub(crate) fn add_exp(world: &mut World, player_oid: i32, value: i64) {
+    if !can_gain_exp(world, player_oid) {
+        return;
+    }
+    crate::game_loop::skills::effects::souls::on_exp_gained(world, player_oid, value);
+    crate::game_loop::skills::effects::support::on_exp_gained(world, player_oid, value);
+    let cap = exp_cap(world, player_oid);
+    let (old_level, new_exp) = {
+        let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
+            return;
+        };
+        // `(getExp() + amount) < 0` changes nothing.
+        if p.exp + value < 0 {
+            return;
+        }
+        p.exp = (p.exp + value).min(cap.max(p.exp));
+        (p.level, p.exp)
+    };
+    reduce_karma_for_exp(world, player_oid, value);
+    let max_level = world.data.experience.max_level as i32;
     let new_level = level_for_exp(world, new_exp, max_level);
     apply_level_change(world, player_oid, old_level, new_level);
 }
@@ -341,6 +399,8 @@ pub(crate) fn add_level(world: &mut World, player_oid: i32, old_level: i32, new_
     crate::game_loop::quests::dispatch::notify_level_changed(world, player_oid, old_level, level);
     // `LevelDailyMissionHandler`'s `ON_PLAYER_LEVEL_CHANGED` listener.
     crate::game_loop::clans::mission::on_level_changed(world, player_oid);
+    // MentorGuide's `ON_PLAYER_LEVEL_CHANGED` listener.
+    crate::game_loop::social::mentoring::on_level_changed(world, player_oid);
 }
 
 pub(crate) fn set_level(world: &mut World, player_oid: i32, new_level: i32) {

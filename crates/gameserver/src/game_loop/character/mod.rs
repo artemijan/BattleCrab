@@ -7,12 +7,16 @@
 //! packets that let a player change it.
 
 pub(crate) mod bookmarks;
+pub(crate) mod certification;
 pub(crate) mod henna;
 pub mod inventory;
 pub(crate) mod luck;
+pub(crate) mod nickname;
 pub(crate) mod pc_cafe;
 pub(crate) mod player_info;
 pub(in crate::game_loop) mod reco;
+pub(crate) mod requests;
 pub(in crate::game_loop) mod sit_stand;
 pub(crate) mod subclass;
+pub(crate) mod training_camp;
 pub(in crate::game_loop) mod vitality;

@@ -67,6 +67,13 @@ pub enum ScheduledTask {
     ArrivedRevalidate {
         object_id: i32,
     },
+    /// The 300 ms follow-up of `RequestAcquireAbilityList` (`reset: false`)
+    /// or `RequestResetAbilityPoint`, which also ends the
+    /// `AbilityLearnRequest`.
+    AbilityLearnDone {
+        object_id: i32,
+        reset: bool,
+    },
     /// The `//server_shutdown|restart` countdown beat (announce marks + the
     /// final `Shutdown::request`).
     ServerShutdownTick,
@@ -536,6 +543,8 @@ pub enum ScheduledTask {
         target: i32,
         skill_id: i32,
         skill_level: i32,
+        /// The `TickChains` value it was armed under.
+        chain: u64,
     },
     /// `CreatureAttackTaskManager.onHitTimeNotDual` — one auto-attack swing
     /// landing. The hit was rolled at swing start (Java
@@ -565,6 +574,8 @@ pub enum ScheduledTask {
         target: i32,
         skill_id: i32,
         skill_level: i32,
+        /// The `TickChains` value it was armed under.
+        chain: u64,
     },
     /// `ResetChargesTask` — the ten-minute Force decay. `seq` is the
     /// `Player::charges_seq` current when it was armed; a mismatch means a
@@ -825,6 +836,18 @@ pub enum ScheduledTask {
     /// `pc_cafe_seq` or the firing is stale and no-ops.
     PcCafeReward {
         player_object_id: i32,
+        seq: u64,
+    },
+    /// `ItemCommissionManager.expireSale`: a listing's time is up. Stale once
+    /// the listing was bought or taken down (ids are never reused).
+    CommissionExpire {
+        commission_id: i64,
+    },
+    /// MentorGuide's `REMOVE_BUFFS <mentorId>` quest timer: five minutes
+    /// after a mentor logs out, their online mentees lose Mentor's Guidance.
+    /// Stale unless `seq` is still the mentor's in `Mentoring`.
+    MentorBuffsRemoval {
+        mentor: i32,
         seq: u64,
     },
     /// Java `DailyTaskManager.onReset`, fired daily at 06:30: the recommends

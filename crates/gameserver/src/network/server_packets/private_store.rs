@@ -196,3 +196,29 @@ pub fn ex_private_store_whole_msg(owner_object_id: i32, title: &str) -> Vec<u8> 
     w.write_string(title);
     w.into_bytes()
 }
+
+/// `ExPrivateStoreSellingResult` (0xFE:0x1C6): tells a sell-store owner what
+/// a customer bought — the store line's object id, the count, the buyer's
+/// visible name.
+pub fn ex_private_store_selling_result(object_id: i32, count: i64, buyer: &str) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_PRIVATE_STORE_SELLING_RESULT);
+    w.write_i32(object_id);
+    w.write_i64(count);
+    w.write_string(buyer);
+    w.into_bytes()
+}
+
+/// `ExPrivateStoreBuyingResult` (0xFE:0x1C5): tells a buy-store owner what a
+/// customer sold them — the slot the customer sent, the count, the seller's
+/// visible name.
+pub fn ex_private_store_buying_result(object_id: i32, count: i64, seller: &str) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_PRIVATE_STORE_BUYING_RESULT);
+    w.write_i32(object_id);
+    w.write_i64(count);
+    w.write_string(seller);
+    w.into_bytes()
+}

@@ -105,14 +105,10 @@ pub fn trade_update(
     w.into_bytes()
 }
 
-/// `TradePressOwnOk` (0x53) / `TradePressOtherOk` (0x82): a confirm press echo.
-pub fn trade_press_ok(own: bool) -> Vec<u8> {
+/// `TradeOtherDone` (0x82, `TRADE_PRESS_OTHER_OK`): the partner confirmed.
+pub fn trade_other_done() -> Vec<u8> {
     let mut w = PacketWriter::new();
-    w.write_u8(if own {
-        opcodes::TRADE_PRESS_OWN_OK
-    } else {
-        opcodes::TRADE_PRESS_OTHER_OK
-    });
+    w.write_u8(opcodes::TRADE_PRESS_OTHER_OK);
     w.into_bytes()
 }
 

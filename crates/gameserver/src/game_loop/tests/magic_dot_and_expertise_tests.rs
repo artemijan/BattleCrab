@@ -60,7 +60,8 @@ fn magical_damage_over_time_ticks_a_magic_hit() {
         }
         // High rolls: no magic failure, the top of the random spread.
         world.force_rolls(std::iter::repeat_n(99, 50));
-        effects::handle_dam_over_time_tick(&mut world, PLAYER, NPC_OID, 9830, 1);
+        let chain = effects::damage::tick_chain(&world, NPC_OID, 9830);
+        effects::handle_dam_over_time_tick(&mut world, PLAYER, NPC_OID, 9830, 1, chain);
         1_000_000.0
             - world
                 .objects

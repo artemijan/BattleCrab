@@ -163,6 +163,19 @@ pub(crate) async fn run(
             DbCommand::DeleteBlock { owner, target } => {
                 social::delete_block(&db, owner, target).await
             }
+            DbCommand::InsertMentee { char_id, mentor_id } => {
+                social::insert_mentee(&db, char_id, mentor_id).await
+            }
+            DbCommand::InsertCommissionItem { row } => {
+                commerce::insert_commission_item(&db, row).await
+            }
+            DbCommand::DeleteCommissionItem {
+                commission_id,
+                object_id,
+            } => commerce::delete_commission_item(&db, commission_id, object_id).await,
+            DbCommand::DeleteMentee { mentor_id, char_id } => {
+                social::delete_mentee(&db, mentor_id, char_id).await
+            }
             DbCommand::DeleteFriendPair { a, b } => social::delete_friend_pair(&db, a, b).await,
             DbCommand::InsertClan {
                 clan_id,
@@ -242,9 +255,23 @@ pub(crate) async fn run(
                 level,
                 exp,
                 sp,
+                vitality_points,
+                dual,
             } => {
-                characters::store_sub_class(&db, char_id, class_id, class_index, level, exp, sp)
-                    .await
+                characters::store_sub_class(
+                    &db,
+                    char_id,
+                    crate::model::SubClass {
+                        class_id,
+                        class_index,
+                        level,
+                        exp,
+                        sp,
+                        vitality_points,
+                        dual,
+                    },
+                )
+                .await
             }
             DbCommand::DeleteNpcRespawn { npc_id } => world::delete_npc_respawn(&db, npc_id).await,
             DbCommand::InsertInstanceTime {
@@ -412,8 +439,14 @@ pub(crate) async fn run(
                 .await
             }
             DbCommand::SaveHeroes { heroes } => olympiad::save_heroes(&db, heroes).await,
+            DbCommand::DeleteHeroItems { item_ids } => {
+                olympiad::delete_hero_items(&db, item_ids).await
+            }
             DbCommand::SnapshotOlympiadEom => olympiad::snapshot_olympiad_eom(&db).await,
             DbCommand::ClaimHero { char_id } => olympiad::claim_hero(&db, char_id).await,
+            DbCommand::UpdateHeroMessage { char_id, message } => {
+                olympiad::update_hero_message(&db, char_id, message).await
+            }
             DbCommand::SaveHeroDiary {
                 char_id,
                 time,
@@ -625,6 +658,53 @@ pub(crate) async fn run(
             DbCommand::DeleteCharVarForAll { var } => {
                 characters::delete_char_var_for_all(&db, var).await
             }
+            DbCommand::DeleteAccountVar { account_name, var } => {
+                characters::delete_account_var(&db, account_name, var).await
+            }
+            DbCommand::DeleteAccountVarForAll { var } => {
+                characters::delete_account_var_for_all(&db, var).await
+            }
+            DbCommand::UpdateFriendMemo {
+                char_id,
+                friend_id,
+                memo,
+            } => social::update_friend_memo(&db, char_id, friend_id, memo).await,
+            DbCommand::UpdatePremiumItem {
+                char_id,
+                item_num,
+                count,
+            } => social::update_premium_item(&db, char_id, item_num, count).await,
+            DbCommand::DeletePremiumItem { char_id, item_num } => {
+                social::delete_premium_item(&db, char_id, item_num).await
+            }
+            DbCommand::InsertPartyMatchingHistory { title, leader } => {
+                social::insert_party_matching_history(&db, title, leader).await
+            }
+            DbCommand::StoreContact {
+                char_id,
+                contact_id,
+            } => social::store_contact(&db, char_id, contact_id).await,
+            DbCommand::DeleteContact {
+                char_id,
+                contact_id,
+            } => social::delete_contact(&db, char_id, contact_id).await,
+            DbCommand::StorePet { owner_id, row } => {
+                if let Err(e) =
+                    crate::db::queries::character_store::upsert_pet(&db, owner_id, &row).await
+                {
+                    tracing::warn!("DB thread: store pet {} failed: {e}", row.collar_object_id);
+                }
+            }
+            DbCommand::CheckPetName {
+                client_id,
+                name,
+                pet_item_id,
+            } => social::check_pet_name(&db, &event_tx, client_id, name, pet_item_id).await,
+            DbCommand::LoadCharDetail {
+                client_id,
+                name,
+                char_id,
+            } => social::load_char_detail(&db, &event_tx, client_id, name, char_id).await,
             DbCommand::StoreDailyMission {
                 char_id,
                 reward_id,
@@ -676,9 +756,11 @@ pub(crate) async fn run(
                 .await
             }
             DbCommand::DeleteMail { message_id } => social::delete_mail(&db, message_id).await,
-            DbCommand::StoreOfflineWarehouseItems { owner_id, items } => {
-                commerce::store_offline_warehouse_items(&db, owner_id, items).await
-            }
+            DbCommand::StoreOfflineItems {
+                owner_id,
+                loc,
+                items,
+            } => commerce::store_offline_items(&db, owner_id, loc, items).await,
             DbCommand::StoreMailItems {
                 message_id,
                 owner_id,

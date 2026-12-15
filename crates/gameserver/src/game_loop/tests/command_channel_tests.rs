@@ -468,6 +468,7 @@ fn spawn_dropper(world: &mut World, npc_oid: i32, npc_id: i32, type_name: &str, 
             min: 1,
             max: 1,
             chance: 100.0,
+            lucky: false,
         }],
     });
     world.data.npc_data.insert_for_test(t);

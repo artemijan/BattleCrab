@@ -28,6 +28,11 @@ pub enum MailType {
     NewsInformer = 1,
     Npc = 2,
     Birthday = 3,
+    /// The auction house's letters (`ItemCommissionManager`).
+    CommissionItemReturned = 4,
+    CommissionItemSold = 5,
+    /// The Mentor Guide's letters (`ai/others/MentorGuide`).
+    MentorNpc = 6,
 }
 
 impl MailType {
@@ -57,7 +62,7 @@ pub const STATE_REJECTED: i32 = 2;
 
 /// One mail message. Mirrors the `messages` table one-to-one, minus the
 /// vestigial `isLocked` column (Java never reads or writes it and derives the
-/// flag from `req_adena > 0`) and the commission-only display columns.
+/// flag from `req_adena > 0`).
 #[derive(Debug, Clone)]
 pub struct Message {
     pub id: i32,
@@ -77,6 +82,12 @@ pub struct Message {
     pub mail_type: MailType,
     /// Set on the copy generated when a receiver rejects the attachments.
     pub returned: bool,
+    /// The sold item's preview a `CommissionItemSold` letter shows: its item
+    /// id, enchant level and the six attribute values by client id. Zero on
+    /// every other mail.
+    pub item_id: i32,
+    pub enchant_lvl: i32,
+    pub elementals: [i32; 6],
 }
 
 impl Message {
@@ -110,6 +121,9 @@ impl Message {
             deleted_by_receiver: false,
             mail_type: MailType::Regular,
             returned: false,
+            item_id: 0,
+            enchant_lvl: 0,
+            elementals: [0; 6],
         }
     }
 
@@ -137,6 +151,9 @@ impl Message {
             deleted_by_receiver: false,
             mail_type,
             returned: false,
+            item_id: 0,
+            enchant_lvl: 0,
+            elementals: [0; 6],
         }
     }
 

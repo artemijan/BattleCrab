@@ -31,9 +31,6 @@ use crate::game_loop::helpers::send_sm_and_action_failed;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::siege::treasury::{handle_tax_payment, npc_tax_rate as merchant_tax_rate};
 
-/// `MAX_ADENA` (Config.MAX_ADENA default 99 999 999 999).
-const MAX_ADENA: i64 = 99_999_999_999;
-
 /// What Java stores in `Product._count` plus what `BuyListTaskManager` holds
 /// for it — kept together because they are written together on every sale.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -152,12 +149,22 @@ fn save_stock(world: &mut World, list_id: i32, item_id: i32, stock: ProductStock
     });
 }
 
-/// Whether the NPC is a merchant (Java `instanceof Merchant` — the
-/// `Merchant`/`Fisherman` instance classes; the `type` attribute stands in
-/// for the class hierarchy, like the VillageMaster check).
+/// Whether the NPC is a merchant (Java `instanceof Merchant` — `Merchant`
+/// and its subclasses `Fisherman`, `PetManager`, `Teleporter`,
+/// `FortLogistics` and `FortManager`; the `type` attribute stands in for the
+/// class hierarchy, like the VillageMaster check).
 pub(crate) fn is_merchant(world: &World, npc_object_id: i32) -> bool {
-    npc_template(world, npc_object_id)
-        .is_some_and(|t| t.type_name == "Merchant" || t.type_name == "Fisherman")
+    npc_template(world, npc_object_id).is_some_and(|t| {
+        matches!(
+            t.type_name.as_str(),
+            "Merchant"
+                | "Fisherman"
+                | "PetManager"
+                | "Teleporter"
+                | "FortLogistics"
+                | "FortManager"
+        )
+    })
 }
 
 /// The `Merchant merchant = (target instanceof Merchant) ? … : null` prologue
@@ -244,10 +251,95 @@ pub(crate) fn show_buy_window_taxed(
     inventory::block_inventory(world, player);
 }
 
-/// Port of `clientpackets/RequestBuyItem.runImpl`, minus the karma gate and
-/// the GM bypasses. Castle tax is applied and paid into the merchant's castle
-/// treasury; limited stock is gated here and consumed in the delivery loop,
-/// and the weight and slot checks are Java's, quirk included (see below).
+/// Java's `CUSTOM_CB_SELL_LIST`: the community board's shop window, which
+/// needs no merchant. (Absent from this dist's buy lists, so a request against
+/// it ends at the false-list punishment, as in Java.)
+const CUSTOM_CB_SELL_LIST: i32 = 423;
+
+/// The prologue `RequestBuyItem`, `RequestSellItem` and `RequestRefundItem`
+/// share after their flood, list and karma checks: a non-GM outside the
+/// community-board list needs a `Merchant` target within
+/// `INTERACTION_DISTANCE` in the same instance; the buy list must exist (or
+/// the player is punished) and allow that merchant. `None` means refused
+/// (`ActionFailed` already sent); `Some(merchant)` carries the merchant, absent
+/// for a GM or the board.
+fn shop_merchant(
+    world: &mut World,
+    client_id: u32,
+    player: i32,
+    list_id: i32,
+) -> Option<Option<i32>> {
+    let mut merchant = None;
+    if !helpers::is_gm(world, player) && list_id != CUSTOM_CB_SELL_LIST {
+        let Some(target) = target::current(world, player).filter(|&t| {
+            is_merchant(world, t)
+                && crate::geo::distance::within_3d(world, player, t, target::INTERACTION_DISTANCE)
+                && helpers::instance_of(world, player) == helpers::instance_of(world, t)
+        }) else {
+            send_action_failed(world, client_id);
+            return None;
+        };
+        merchant = Some(target);
+    }
+    let Some(list) = world.data.buy_lists.get(list_id) else {
+        crate::game_loop::moderation::punishment::illegal_action(
+            world,
+            player,
+            &format!("Player {player} sent a false BuyList list_id {list_id}"),
+        );
+        return None;
+    };
+    if let Some(m) = merchant
+        && !list.is_npc_allowed(npc_id_of(world, m).unwrap_or(0))
+    {
+        send_action_failed(world, client_id);
+        return None;
+    }
+    Some(merchant)
+}
+
+/// The flood, malformed-list, `MAX_ITEM_IN_PACKET` and karma checks the three
+/// merchant packets open with, in Java's order. `flood_text` is the packet's
+/// own "too fast" message; `karma_applies` is false for refund, which has no
+/// karma check.
+fn shop_opening(
+    world: &mut World,
+    client_id: u32,
+    player: i32,
+    flood_text: &str,
+    lines: Option<usize>,
+    karma_applies: bool,
+) -> bool {
+    if !crate::game_loop::client::flood::gate(
+        world,
+        client_id,
+        crate::config::flood_protector::FloodAction::Transaction,
+    ) {
+        helpers::send_message(world, client_id, flood_text);
+        return false;
+    }
+    if lines.is_none_or(|n| n > world.cfg.character.max_item_in_packet().max(0) as usize) {
+        send_action_failed(world, client_id);
+        return false;
+    }
+    // `!ALT_GAME_KARMA_PLAYER_CAN_SHOP && (player.getReputation() < 0)`.
+    if karma_applies
+        && !world.cfg.character.alt_karma_player_can_shop
+        && world
+            .objects
+            .get_component::<crate::model::Player>(&player)
+            .is_some_and(|p| p.reputation < 0)
+    {
+        send_action_failed(world, client_id);
+        return false;
+    }
+    true
+}
+
+/// Port of `clientpackets/RequestBuyItem.runImpl`. Castle tax is applied and
+/// paid into the merchant's castle treasury; limited stock is gated here and
+/// consumed in the delivery loop, and the weight and slot checks are Java's,
+/// quirk included (see below).
 pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::commerce::RequestBuyItem::read(body) else {
         return;
@@ -255,36 +347,30 @@ pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &
     let Some(player) = world.player_oid(client_id) else {
         return;
     };
-
-    // The target must be a merchant within interaction distance.
-    let Some(merchant_oid) = targeted_merchant(world, player) else {
-        send_action_failed(world, client_id);
-        return;
-    };
-    let merchant_id = npc_id_of(world, merchant_oid).unwrap_or(0);
-
-    let Some(list) = world.data.buy_lists.get(pkt.list_id) else {
-        crate::game_loop::moderation::punishment::illegal_action(
-            world,
-            player,
-            &format!(
-                "Player {player} sent a false BuyList list_id {}",
-                pkt.list_id
-            ),
-        );
-        return;
-    };
-    if !list.is_npc_allowed(merchant_id) {
-        send_action_failed(world, client_id);
+    if !shop_opening(
+        world,
+        client_id,
+        player,
+        "You are buying too fast.",
+        pkt.items.as_ref().map(Vec::len),
+        true,
+    ) {
         return;
     }
+    let items = pkt.items.unwrap_or_default();
+    let Some(merchant) = shop_merchant(world, client_id, player, pkt.list_id) else {
+        return;
+    };
+    let Some(list) = world.data.buy_lists.get(pkt.list_id) else {
+        return;
+    };
 
     // Java `merchant.getCastleTaxRate(TaxType.BUY)`: 0 outside a tax zone.
-    let castle_tax_rate = merchant_tax_rate(world, merchant_oid);
+    let castle_tax_rate = merchant.map_or(0.0, |m| merchant_tax_rate(world, m));
 
     // Validate every line and total the price (Java's first pass).
     let mut sub_total: i64 = 0;
-    for line in &pkt.items {
+    for line in &items {
         let Some(product) = list.product(line.item_id) else {
             crate::game_loop::moderation::punishment::illegal_action(
                 world,
@@ -356,12 +442,13 @@ pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &
             send_action_failed(world, client_id);
             return;
         }
-        if MAX_ADENA / line.count < unit_price {
+        if world.cfg.character.max_adena / line.count < unit_price {
             crate::game_loop::moderation::punishment::illegal_action(
                 world,
                 player,
                 &format!(
-                    "Player {player} tried to purchase over {MAX_ADENA} adena worth of goods."
+                    "Player {player} tried to purchase over {max_adena} adena worth of goods.",
+                    max_adena = world.cfg.character.max_adena
                 ),
             );
             return;
@@ -371,12 +458,13 @@ pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &
             * (1.0 + castle_tax_rate + f64::from(product.base_tax) / 100.0))
             as i64;
         sub_total += line.count * price;
-        if sub_total > MAX_ADENA {
+        if sub_total > world.cfg.character.max_adena {
             crate::game_loop::moderation::punishment::illegal_action(
                 world,
                 player,
                 &format!(
-                    "Player {player} tried to purchase over {MAX_ADENA} adena worth of goods."
+                    "Player {player} tried to purchase over {max_adena} adena worth of goods.",
+                    max_adena = world.cfg.character.max_adena
                 ),
             );
             return;
@@ -397,7 +485,7 @@ pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &
     // is broader than `validate_weight`'s own diet-mode exemption.
     if !helpers::is_gm(world, player) {
         let (mut weight, mut slots): (i64, i64) = (0, 0);
-        for line in &pkt.items {
+        for line in &items {
             let unit_weight = world
                 .data
                 .item_data
@@ -446,7 +534,7 @@ pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &
     // Deliver. A limited-stock line is decremented first and handed over only
     // if the decrement stayed at or above zero, which is Java's order.
     let mut added: Vec<crate::model::inventory::ItemChange> = Vec::new();
-    for line in &pkt.items {
+    for line in &items {
         let Some(product) = world
             .data
             .buy_lists
@@ -469,11 +557,9 @@ pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &
     // Java `merchant.handleTaxPayment(subTotal * castleTaxRate)` — the castle
     // whose tax zone the merchant stands in takes its cut, after the buyer has
     // already paid the taxed price.
-    handle_tax_payment(
-        world,
-        merchant_oid,
-        (sub_total as f64 * castle_tax_rate) as i64,
-    );
+    if let Some(m) = merchant {
+        handle_tax_payment(world, m, (sub_total as f64 * castle_tax_rate) as i64);
+    }
 
     let refund_items = refund_items_of(world, player);
     inventory::send_inventory_update(world, player, added);
@@ -492,18 +578,15 @@ pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &
         helpers::send_to_client(
             world,
             client_id,
-            crate::network::enter_world::system_message(sm_ids::EXCHANGE_IS_SUCCESSFUL),
+            crate::network::enter_world::system_message(sm_ids::THE_TRADE_WAS_SUCCESSFUL),
         );
     }
 }
 
-/// Port of `clientpackets/RequestSellItem.runImpl`: sell inventory items to the
-/// targeted merchant for adena (reference price / 2 each). The buy-list gate is
-/// skipped (a merchant buys anything sellable); the sellable gate is Java's
-/// `Item.isSellable` — the `is_sellable` template flag (which already covers
-/// adena and this dist's quest items) plus unaugmented — and equipped items
-/// are refused. Sold items move to the `Refund` buy-back container (Java
-/// `Config.ALLOW_REFUND`, on for this dist).
+/// Port of `clientpackets/RequestSellItem.runImpl`: sell inventory items to
+/// the targeted merchant for half their reference price each. Sold items move
+/// to the `Refund` buy-back container (`AllowRefund`, on for this dist), or
+/// are destroyed with it off.
 pub(crate) fn handle_request_sell_item(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::commerce::RequestSellItem::read(body) else {
         return;
@@ -511,46 +594,58 @@ pub(crate) fn handle_request_sell_item(world: &mut World, client_id: u32, body: 
     let Some(player) = world.player_oid(client_id) else {
         return;
     };
-
-    if targeted_merchant(world, player).is_none() {
-        send_action_failed(world, client_id);
+    if !shop_opening(
+        world,
+        client_id,
+        player,
+        "You are selling too fast.",
+        pkt.items.as_ref().map(Vec::len),
+        true,
+    ) {
+        return;
+    }
+    let items = pkt.items.unwrap_or_default();
+    if shop_merchant(world, client_id, player, pkt.list_id).is_none() {
         return;
     }
 
     let mut total_price: i64 = 0;
     let mut changes: Vec<crate::model::inventory::ItemChange> = Vec::new();
     let mut sold: Vec<crate::model::inventory::ItemInstance> = Vec::new();
-    for (obj_id, item_id, count) in pkt.items {
-        // The instance must exist, match the claimed item id, and be unequipped.
-        let Some((inst, equipped)) =
-            world
-                .objects
-                .get_component::<Inventory>(&player)
-                .and_then(|inv| {
-                    inv.items()
-                        .iter()
-                        .find(|it| it.object_id == obj_id && it.item_id == item_id)
-                        .map(|it| (*it, inv.paperdoll_slot_of(obj_id).is_some()))
-                })
-        else {
+    let mut over_limit = false;
+    for (obj_id, _item_id, count) in items {
+        // `checkItemManipulation(objectId, count, "sell")` and
+        // `Item.isSellable()`. The packet's item id is not consulted.
+        let Some(inst) = crate::game_loop::items::item_lock::check_item_manipulation(
+            world, player, obj_id, count,
+        ) else {
             continue;
         };
-        let t = world.data.item_data.get(item_id);
-        let unit_price = t.map(|t| t.sell_price()).unwrap_or(0);
-        let quest = t.map(|t| t.is_quest_item).unwrap_or(false);
-        let sellable = t.map(|t| t.is_sellable).unwrap_or(false);
-        if equipped || quest || !sellable || inst.is_augmented() {
+        let Some(t) = world.data.item_data.get(inst.item_id) else {
+            continue;
+        };
+        let sellable =
+            t.is_sellable && (!inst.is_augmented() || world.cfg.character.alt_allow_augment_trade);
+        if !sellable {
             continue;
         }
-        let sell = count.min(inst.count);
-        total_price = total_price.saturating_add(unit_price * sell).min(MAX_ADENA);
-        if let Some(change) = inventory::remove_inventory_item_change(world, player, obj_id, sell) {
+        let price = t.sell_price();
+        total_price = total_price.saturating_add(price.saturating_mul(count));
+        if world.cfg.character.max_adena / count < price
+            || total_price > world.cfg.character.max_adena
+        {
+            // Java returns here: what was already sold stays sold, unpaid.
+            over_limit = true;
+            break;
+        }
+        if let Some(change) = inventory::remove_inventory_item_change(world, player, obj_id, count)
+        {
             // The refund entry is the sold chunk. A full removal keeps the
             // instance's identity; a partial one (stackables) leaves the
             // original in the inventory, so the split gets a fresh object id
             // (Java `transferItem` splits the same way).
             let mut refund_inst = inst;
-            refund_inst.count = sell;
+            refund_inst.count = count;
             match change {
                 crate::model::inventory::ItemChange::Removed(_) => sold.push(refund_inst),
                 crate::model::inventory::ItemChange::Modified(_) => {
@@ -590,7 +685,20 @@ pub(crate) fn handle_request_sell_item(world: &mut World, client_id: u32, body: 
             }
         }
     }
+    if over_limit {
+        if !changes.is_empty() {
+            inventory::send_inventory_update(world, player, changes);
+        }
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_HAVE_EXCEEDED_YOUR_OUT_OF_POCKET_ADENA_LIMIT,
+        );
+        return;
+    }
 
+    // `player.addAdena(SELL, totalPrice)` (the custom
+    // `MerchantZeroSellPrice` is off).
     if total_price > 0 {
         inventory::add_inventory_item(world, player, ADENA_ID, total_price);
         // Fold the (grown) adena stack into the same InventoryUpdate.
@@ -602,10 +710,10 @@ pub(crate) fn handle_request_sell_item(world: &mut World, client_id: u32, body: 
             changes.push(crate::model::inventory::ItemChange::Modified(adena));
         }
     }
-    if changes.is_empty() {
-        return;
-    }
+    // `ExUserInfoInvenWeight` rides the inventory update; then
+    // `ExBuySellList(player, true)` and "The trade was successful.".
     send_sell_list_refresh(world, client_id, player, changes);
+    helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_TRADE_WAS_SUCCESSFUL);
 }
 
 /// The tail every sell-tab mutation ends on: push the inventory delta, then
@@ -655,9 +763,7 @@ pub(crate) fn refund_items_of(
 }
 
 /// Port of `clientpackets/RequestRefundItem.runImpl` (ex 0x72): buy back items
-/// from the refund tab at the same half-reference-price. The buy-list gate is
-/// skipped like the sell path; the weight/slot capacity checks are the same
-/// G5 encumbrance deferral as `RequestBuyItem`.
+/// from the refund tab at the same half-reference-price.
 pub(crate) fn handle_request_refund_item(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::commerce::RequestRefundItem::read(body) else {
         return;
@@ -665,37 +771,89 @@ pub(crate) fn handle_request_refund_item(world: &mut World, client_id: u32, body
     let Some(player) = world.player_oid(client_id) else {
         return;
     };
-
-    if targeted_merchant(world, player).is_none() {
+    if !shop_opening(
+        world,
+        client_id,
+        player,
+        "You are using refund too fast.",
+        pkt.indexes.as_ref().map(Vec::len),
+        false,
+    ) {
+        return;
+    }
+    // `!player.hasRefund()`.
+    let refund_items = refund_items_of(world, player);
+    if refund_items.is_empty() {
         send_action_failed(world, client_id);
         return;
     }
+    let indexes = pkt.indexes.unwrap_or_default();
+    if shop_merchant(world, client_id, player, pkt.list_id).is_none() {
+        return;
+    }
 
-    // Validate the requested slots against the container (Java refuses the
-    // whole request on any bad or duplicate index) and total the price.
-    let refund_items = refund_items_of(world, player);
-    let mut adena_cost: i64 = 0;
-    for (i, &idx) in pkt.indexes.iter().enumerate() {
-        if idx < 0 || idx as usize >= refund_items.len() || pkt.indexes[..i].contains(&idx) {
-            send_action_failed(world, client_id);
+    // Java refuses the whole request, with a punishment, on any bad or
+    // duplicate index; then totals weight, price and slots.
+    let (mut weight, mut adena_cost, mut slots): (i64, i64, i64) = (0, 0, 0);
+    for (i, &idx) in indexes.iter().enumerate() {
+        if idx < 0 || idx as usize >= refund_items.len() {
+            crate::game_loop::moderation::punishment::illegal_action(
+                world,
+                player,
+                &format!("Player {player} sent invalid refund index"),
+            );
+            return;
+        }
+        if indexes[i + 1..].contains(&idx) {
+            crate::game_loop::moderation::punishment::illegal_action(
+                world,
+                player,
+                &format!("Player {player} sent duplicate refund index"),
+            );
             return;
         }
         let inst = &refund_items[idx as usize];
-        let unit_price = world
-            .data
-            .item_data
-            .get(inst.item_id)
-            .map(|t| t.sell_price())
-            .unwrap_or(0);
-        adena_cost = adena_cost.saturating_add(unit_price * inst.count);
+        let Some(t) = world.data.item_data.get(inst.item_id) else {
+            continue;
+        };
+        weight = weight.saturating_add(inst.count.saturating_mul(i64::from(t.weight)));
+        adena_cost = adena_cost.saturating_add(inst.count.saturating_mul(t.sell_price()));
+        if !t.is_stackable {
+            slots += inst.count;
+        } else if world
+            .objects
+            .get_component::<Inventory>(&player)
+            .is_none_or(|inv| inv.count_of(inst.item_id) == 0)
+        {
+            slots += 1;
+        }
     }
-
+    if weight > i64::from(i32::MAX)
+        || weight < 0
+        || !crate::game_loop::stats::weight::validate_weight(world, player, weight)
+    {
+        send_sm_and_action_failed(
+            world,
+            client_id,
+            sm_ids::YOU_HAVE_EXCEEDED_THE_WEIGHT_LIMIT,
+            &[],
+        );
+        return;
+    }
+    if slots > i64::from(i32::MAX)
+        || !crate::game_loop::stats::weight::validate_capacity(world, player, slots)
+    {
+        send_sm_and_action_failed(world, client_id, sm_ids::YOUR_INVENTORY_IS_FULL, &[]);
+        return;
+    }
+    // `reduceAdena(FEE, adena)` (the custom `MerchantZeroSellPrice` is off).
     let held_adena = world
         .objects
         .get_component::<Inventory>(&player)
         .map(|i| i.adena())
         .unwrap_or(0);
-    if held_adena < adena_cost
+    if adena_cost < 0
+        || held_adena < adena_cost
         || (adena_cost > 0
             && !inventory::take_items(world, client_id, player, ADENA_ID, adena_cost))
     {
@@ -705,7 +863,7 @@ pub(crate) fn handle_request_refund_item(world: &mut World, client_id: u32, body
 
     // Move the bought-back items home. Indexes are taken highest-first so the
     // remaining container positions stay valid while removing.
-    let mut indexes = pkt.indexes;
+    let mut indexes = indexes;
     indexes.sort_unstable_by(|a, b| b.cmp(a));
     let mut restored: Vec<crate::model::inventory::ItemInstance> = Vec::new();
     for idx in indexes {
@@ -852,12 +1010,13 @@ pub(crate) fn handle_request_preview_item(world: &mut World, client_id: u32, bod
         }
         outfit.insert(slot, item_id);
         total_price += wear_price;
-        if total_price > MAX_ADENA {
+        if total_price > world.cfg.character.max_adena {
             crate::game_loop::moderation::punishment::illegal_action(
                 world,
                 player,
                 &format!(
-                    "Player {player} tried to purchase over {MAX_ADENA} adena worth of goods."
+                    "Player {player} tried to purchase over {max_adena} adena worth of goods.",
+                    max_adena = world.cfg.character.max_adena
                 ),
             );
             return;

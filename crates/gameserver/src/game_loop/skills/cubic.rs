@@ -210,6 +210,18 @@ pub(crate) fn remove_cubic(world: &mut World, owner_oid: i32, cubic_id: i32) {
     broadcast_cubic_change(world, owner_oid);
 }
 
+/// Java `Player.stopCubics()`: every cubic deactivates.
+pub(crate) fn stop_cubics(world: &mut World, owner_oid: i32) {
+    let ids: Vec<i32> = world
+        .objects
+        .get_component::<Cubics>(&owner_oid)
+        .map(|c| c.0.iter().map(|c| c.id).collect())
+        .unwrap_or_default();
+    for id in ids {
+        remove_cubic(world, owner_oid, id);
+    }
+}
+
 /// Cubics do not survive their owner leaving the world (Java drops them in
 /// `deleteMe`); nothing persists them.
 pub(crate) fn on_owner_leave_world(world: &mut World, owner_oid: i32) {

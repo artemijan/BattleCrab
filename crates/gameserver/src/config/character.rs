@@ -8,26 +8,33 @@
 //!
 //! # Parsed by Java and read by nothing
 //!
-//! These eight are assigned to a `Config` field and then consulted by no code
+//! These are assigned to a `Config` field and then consulted by no code
 //! outside `Config.java`, in Java as much as here. They are named here rather
 //! than in a field, because a field would imply something reads it:
 //!
-//! * `AbilityMaxPoints`, `AbilityPointsResetAdena` — the ability-point system
-//!   (Ertheia), whose fields nothing references.
-//! * `FeeDeleteSubClassSkills`, `FeeDeleteDualClassSkills`,
-//!   `FeeDeleteTransferSkills` — skill-reset fees with no reader.
 //! * `MaxNewbieBuffLevel` — the newbie-buffer ceiling; Java's field is
 //!   unused.
-//! * `MentorPenaltyForMenteeComplete`, `MentorPenaltyForMenteeLeave` — the
-//!   mentor system, and dead twice over: **both keys assign to the same
-//!   field** (`MENTOR_PENALTY_FOR_MENTEE_COMPLETE`), so the "leave" penalty has
-//!   never done anything in any Mobius build.
 
 use std::collections::HashMap;
 
 use crate::config::common::parse_tuples_separated_by_semicolon;
 use crate::model::MAX_VITALITY_POINTS;
 use commons::config::PropertiesParser;
+
+/// `HardinRemovedSkills`: `classId,skillId,…;classId,…`. Java's
+/// `Integer.parseInt` fails the whole load on a bad number; a bad row is
+/// skipped here.
+fn parse_hardin_removed_skills(raw: &str) -> HashMap<i32, Vec<i32>> {
+    let mut out = HashMap::new();
+    for row in raw.split(';') {
+        let mut parts = row.split(',').map(str::trim);
+        let Some(Ok(class_id)) = parts.next().filter(|s| !s.is_empty()).map(str::parse) else {
+            continue;
+        };
+        out.insert(class_id, parts.filter_map(|s| s.parse().ok()).collect());
+    }
+    out
+}
 
 pub const CHARACTER_CONFIG_FILE: &str = "config/Player.ini";
 /// `CharacterDataStoreInterval` lives in Java's `General.ini`, not `Player.ini`.
@@ -52,6 +59,12 @@ pub struct CharacterConfig {
     pub remove_castle_circlets: bool,
     /// `DeleteCharAfterDays`: 0 = delete immediately, else mark with a timer.
     pub delete_days: i32,
+    /// `MentorPenaltyForMenteeComplete` (days, held in ms): how long a mentor
+    /// waits for a new mentee after one graduates.
+    pub mentor_penalty_for_mentee_complete: i64,
+    /// `MentorPenaltyForMenteeLeave` (days, held in ms): the wait after a bond
+    /// is cancelled from either side.
+    pub mentor_penalty_for_mentee_leave: i64,
     /// `StartingAdena`: adena a freshly created character receives.
     pub starting_adena: i64,
     /// `MaxAdena` (Java `Config.MAX_ADENA` → `Inventory.MAX_ADENA`): the ceiling
@@ -180,10 +193,32 @@ pub struct CharacterConfig {
     /// `Stat.RECIPE_DWARVEN/COMMON` modifiers — no source grants those here).
     pub dwarf_recipe_limit: i32,
     pub common_recipe_limit: i32,
-    /// `AltSubClassWithoutQuests`. Salvation still loads it, but nothing reads
-    /// it: the Interlude village-master subclass menu whose quest gate it
-    /// skipped is gone.
+    /// `AltSubClassWithoutQuests`: Raina adds a subclass (or an Ertheia's
+    /// dual class) without Q10385 / Q10472 done.
     pub alt_sub_class_without_quests: bool,
+    /// `AltDualClassWithoutQuest`: Raina greets with the subclass-to-dual
+    /// upgrade page instead.
+    pub alt_dual_class_without_quest: bool,
+    /// `FeeDeleteTransferSkills`: the healers' skill-transfer reset.
+    pub fee_delete_transfer_skills: i64,
+    /// `AbilityPointsResetSP`: the SP `RequestResetAbilityPoint` costs.
+    pub ability_points_reset_sp: i64,
+    /// `FeeDeleteSubClassSkills`, `FeeDeleteDualClassSkills`: Trandon's
+    /// certification-skill resets.
+    pub fee_delete_subclass_skills: i64,
+    pub fee_delete_dualclass_skills: i64,
+    /// Hardin (Agent of Chaos): `HardinEnableAllRaces`, `HardinEnableAllSpecs`,
+    /// `HardinSameAwakenGroup`, `HardinRetailLimitations`,
+    /// `HardinEnableDualClassChecks`, `HardinEnableErtheias`.
+    pub hardin_enable_all_races: bool,
+    pub hardin_enable_all_specs: bool,
+    pub hardin_same_awaken_group: bool,
+    pub hardin_retail_limitations: bool,
+    pub hardin_enable_dual_class_checks: bool,
+    pub hardin_enable_ertheias: bool,
+    /// `HardinRemovedSkills`: class → the skills the re-awakening into it
+    /// takes away.
+    pub hardin_removed_skills: HashMap<i32, Vec<i32>>,
     /// `AutoLearnSkills`: when true, `Player.rewardSkills` grants every class
     /// skill reachable at the player's level (not just autoGet skills), on
     /// enter-world and every level-up (Java `giveAvailableSkills`).
@@ -271,7 +306,8 @@ pub struct CharacterConfig {
     /// `getMaxBuffCount`; 24 on this dist). When exceeded the oldest buff is
     /// dropped (`EffectList.addActive`).
     pub max_buff_count: i32,
-    /// `MaxSubclass` (5) — how many subclass slots a character may hold.
+    /// `MaxSubclass` — how many subclass slots a character may hold; Java
+    /// clamps it to 3 (`Math.min(3, …)`).
     pub max_subclass: i32,
     /// `MaxDanceAmount`: the dance/song slot cap (Java `DANCES_MAX_AMOUNT`; 12
     /// on this dist). Dances/songs are counted separately from buffs.
@@ -359,8 +395,7 @@ pub struct CharacterConfig {
     /// `PlayerTeleportProtection` (seconds) — the same idea after a teleport,
     /// except that this one *is* real invulnerability
     /// (`Player.isInvul() = super.isInvul() || isTeleportProtected()`).
-    /// **0 on this dist**, so it never arms; the port parses it and does not
-    /// wire the invulnerability, because that branch cannot fire here.
+    /// **0 on this dist**, so it never arms.
     pub player_teleport_protection: i32,
     /// `OffsetOnTeleportEnabled` / `MaxOffsetOnTeleport` — scatter a teleport
     /// arrival inside a radius instead of stacking everyone on the exact point
@@ -584,8 +619,8 @@ pub struct CharacterConfig {
     /// main class's cap: a subclass stops at 80 here while the base class does
     /// not.
     pub max_subclass_level: i32,
-    /// `BaseDualclassLevel` — the dual-class starting level. Dual class is an
-    /// Ertheia system with no Interlude counterpart, so nothing reaches this.
+    /// `BaseDualclassLevel` — the level a new dual class starts at
+    /// (`Player.addSubClass` with `isDualClass`).
     pub base_dualclass_level: i32,
     /// `AutoLearnForgottenScrollSkills` — whether the `AutoLearnSkills` grant
     /// also hands out Forgotten Scroll skills. Reachable here (`AutoLearnSkills`
@@ -678,6 +713,8 @@ impl Default for CharacterConfig {
             fame_for_dead_players: true,
             remove_castle_circlets: true,
             delete_days: 1,
+            mentor_penalty_for_mentee_complete: 86_400_000,
+            mentor_penalty_for_mentee_leave: 2 * 86_400_000,
             starting_adena: 0,
             max_adena: 99_900_000_000,
             warehouse_slots_clan: 150,
@@ -729,6 +766,18 @@ impl Default for CharacterConfig {
             dwarf_recipe_limit: 100,
             common_recipe_limit: 100,
             alt_sub_class_without_quests: false,
+            alt_dual_class_without_quest: false,
+            fee_delete_transfer_skills: 10_000_000,
+            ability_points_reset_sp: 500_000_000,
+            fee_delete_subclass_skills: 10_000_000,
+            fee_delete_dualclass_skills: 20_000_000,
+            hardin_enable_all_races: true,
+            hardin_enable_all_specs: false,
+            hardin_same_awaken_group: true,
+            hardin_retail_limitations: true,
+            hardin_enable_dual_class_checks: true,
+            hardin_enable_ertheias: false,
+            hardin_removed_skills: HashMap::new(),
             auto_learn_skills: false,
             auto_learn_skills_without_items: true,
             auto_learn_divine_inspiration: false,
@@ -758,7 +807,7 @@ impl Default for CharacterConfig {
             max_num_of_clans_in_ally: 3,
             clan_members_for_war: 15,
             max_buff_count: 24,
-            max_subclass: 5,
+            max_subclass: 3,
             max_dance_count: 12,
             vampiric_attack_works_with_skills: true,
             vampiric_attack_affects_pvp: false,
@@ -824,11 +873,11 @@ impl Default for CharacterConfig {
             auto_loot_herbs: false,
             auto_loot_item_ids: std::collections::HashSet::new(),
             auto_loot_slot_limit: true,
-            // The dist's 80, incremented as Java does.
-            maximum_player_level: 81,
+            // Java's default 99, incremented as Java does.
+            maximum_player_level: 100,
             base_subclass_level: 40,
             max_subclass_level: 80,
-            base_dualclass_level: 80,
+            base_dualclass_level: 85,
             auto_learn_fs_skills: true,
             allow_transform_without_quest: false,
             max_personal_fame_points: 100_000,
@@ -880,6 +929,14 @@ fn parse_id_list(raw: &str) -> Vec<i32> {
 }
 
 impl CharacterConfig {
+    /// Java `MAX_ITEM_IN_PACKET`: the largest of the three inventory sizes,
+    /// the cap on how many lines an item-list packet may carry.
+    pub fn max_item_in_packet(&self) -> i32 {
+        self.inventory_max_no_dwarf
+            .max(self.inventory_max_dwarf)
+            .max(self.inventory_max_gm)
+    }
+
     /// `(randomOffset) ? Config.MAX_OFFSET_ON_TELEPORT : 0`, with
     /// `OFFSET_ON_TELEPORT_ENABLED` folded in — the radius a *scattering*
     /// teleport lands within, or `0` when it should land on the exact point.
@@ -950,6 +1007,12 @@ impl CharacterConfig {
         let d = Self::default();
         Self {
             delete_days: p.get_int("DeleteCharAfterDays", 1),
+            // Java multiplies in `int` and wraps from 25 days up (F105).
+            mentor_penalty_for_mentee_complete: i64::from(
+                p.get_int("MentorPenaltyForMenteeComplete", 1),
+            ) * 86_400_000,
+            mentor_penalty_for_mentee_leave: i64::from(p.get_int("MentorPenaltyForMenteeLeave", 2))
+                * 86_400_000,
             starting_adena: p.get_int("StartingAdena", 0) as i64,
             // Java: `if (MAX_ADENA < 0) MAX_ADENA = Long.MAX_VALUE;`
             max_adena: match p.get_long("MaxAdena", d.max_adena) {
@@ -1032,6 +1095,35 @@ impl CharacterConfig {
             common_recipe_limit: p.get_int("CommonRecipeLimit", d.common_recipe_limit),
             alt_sub_class_without_quests: p
                 .get_bool("AltSubClassWithoutQuests", d.alt_sub_class_without_quests),
+            alt_dual_class_without_quest: p
+                .get_bool("AltDualClassWithoutQuest", d.alt_dual_class_without_quest),
+            ability_points_reset_sp: p.get_long("AbilityPointsResetSP", d.ability_points_reset_sp),
+            fee_delete_transfer_skills: p.get_int(
+                "FeeDeleteTransferSkills",
+                d.fee_delete_transfer_skills as i32,
+            ) as i64,
+            fee_delete_subclass_skills: p.get_int(
+                "FeeDeleteSubClassSkills",
+                d.fee_delete_subclass_skills as i32,
+            ) as i64,
+            fee_delete_dualclass_skills: p.get_int(
+                "FeeDeleteDualClassSkills",
+                d.fee_delete_dualclass_skills as i32,
+            ) as i64,
+            hardin_enable_all_races: p.get_bool("HardinEnableAllRaces", d.hardin_enable_all_races),
+            hardin_enable_all_specs: p.get_bool("HardinEnableAllSpecs", d.hardin_enable_all_specs),
+            hardin_same_awaken_group: p
+                .get_bool("HardinSameAwakenGroup", d.hardin_same_awaken_group),
+            hardin_retail_limitations: p
+                .get_bool("HardinRetailLimitations", d.hardin_retail_limitations),
+            hardin_enable_dual_class_checks: p.get_bool(
+                "HardinEnableDualClassChecks",
+                d.hardin_enable_dual_class_checks,
+            ),
+            hardin_enable_ertheias: p.get_bool("HardinEnableErtheias", d.hardin_enable_ertheias),
+            hardin_removed_skills: parse_hardin_removed_skills(
+                &p.get_string("HardinRemovedSkills", ""),
+            ),
             auto_learn_skills: p.get_bool("AutoLearnSkills", d.auto_learn_skills),
             auto_learn_skills_without_items: p.get_bool(
                 "AutoLearnSkillsWithoutItems",
@@ -1076,7 +1168,7 @@ impl CharacterConfig {
             max_num_of_clans_in_ally: p.get_int("AltMaxNumOfClansInAlly", 3).max(0) as usize,
             clan_members_for_war: p.get_int("AltClanMembersForWar", 15).max(0) as usize,
             max_buff_count: p.get_int("MaxBuffAmount", 24),
-            max_subclass: p.get_int("MaxSubclass", 5),
+            max_subclass: p.get_int("MaxSubclass", 3).min(3),
             max_dance_count: p.get_int("MaxDanceAmount", 12),
             vampiric_attack_works_with_skills: p.get_bool(
                 "VampiricAttackWorkWithSkills",
@@ -1228,7 +1320,7 @@ impl CharacterConfig {
             auto_loot_slot_limit: p.get_bool("AutoLootSlotLimit", d.auto_loot_slot_limit),
             // `PLAYER_MAXIMUM_LEVEL = getByte("MaximumPlayerLevel", 90);
             // PLAYER_MAXIMUM_LEVEL++;` — the increment is part of the read.
-            maximum_player_level: p.get_int("MaximumPlayerLevel", 90) + 1,
+            maximum_player_level: p.get_int("MaximumPlayerLevel", 99) + 1,
             base_subclass_level: p.get_int("BaseSubclassLevel", d.base_subclass_level),
             max_subclass_level: p.get_int("MaxSubclassLevel", d.max_subclass_level),
             base_dualclass_level: p.get_int("BaseDualclassLevel", d.base_dualclass_level),

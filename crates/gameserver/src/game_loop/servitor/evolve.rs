@@ -230,8 +230,7 @@ fn do_evolve(
     let old_name = world
         .objects
         .get_component::<crate::model::components::summons::PlayerPets>(&player_oid)
-        .and_then(|p| p.0.get(&collar_object_id).map(|r| r.name.clone()))
-        .unwrap_or_default();
+        .and_then(|p| p.0.get(&collar_object_id).and_then(|r| r.name.clone()));
     let old_pos = maybe_position(world, pet_oid);
 
     // `unSummon` then `destroyControlItem(player, true)`: the old collar and
@@ -260,7 +259,7 @@ fn do_evolve(
         npc_object_id,
         new_collar,
         old_exp.max(floor),
-        (!old_name.is_empty()).then_some(old_name),
+        old_name,
         old_pos,
     )
 }
@@ -367,7 +366,7 @@ fn summon_evolved(
             collar_object_id,
             crate::db::PetRow {
                 collar_object_id,
-                name: name.unwrap_or_default(),
+                name,
                 level,
                 // Java sets the new pet to full HP/MP/food; `summon_pet` clamps
                 // these to the recomputed maxima, so "very large" is simply

@@ -59,6 +59,7 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         passive_conditions: Vec::new(),
         without_action: false,
         is_suicide_attack: false,
+        is_mentoring: false,
         icon: String::from("icon.skill0000"),
         trait_type: model::skill::traits::TraitType::None,
         static_reuse: false,
@@ -177,13 +178,16 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         100,
         "200 SP - levelUpSp(100)"
     );
-    assert_eq!(
-        out_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACQUIRE_SKILL_DONE
+    // Java's class learn: the SP `UserInfo`, "You have earned", the item
+    // list, the shortcuts, the action list, then `SkillList` and
+    // `AcquireSkillList`; no `AcquireSkillDone`.
+    let learned = drain(&mut out_rx);
+    assert!(learned.iter().any(|p| p[0] == 0x5F), "SkillList");
+    assert!(
+        !learned
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::ACQUIRE_SKILL_DONE)
     );
-    assert_eq!(out_rx.try_recv().unwrap()[0], 0x5F); // SkillList
-    let _ = out_rx.try_recv().unwrap(); // AcquireSkillList
-    let _ = out_rx.try_recv().unwrap(); // UserInfo
 
     // --- Cast: RequestMagicSkillUse(91). ---
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(91, false));

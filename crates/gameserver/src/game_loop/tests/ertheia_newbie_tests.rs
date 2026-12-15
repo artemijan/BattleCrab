@@ -296,6 +296,14 @@ fn q10735_runs_the_faeron_training_grounds() {
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10735), Some(7));
 
+    // "Talk to Ayanthe to leave the training grounds": her `exit_instance`
+    // takes the player out before the report outside.
+    event(
+        &mut world,
+        teacher,
+        "FaeronTrainingGrounds1",
+        "exit_instance",
+    );
     stand_by(&mut world, ayanthe);
     talk(&mut world, ayanthe, Q10735);
     assert!(quest_completed(&world, PLAYER, Q10735));

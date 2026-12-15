@@ -338,10 +338,21 @@ fn resolve_match(world: &mut World, m: &OlympiadMatch, result: &MatchResult) {
             );
             reward_participant(world, *winner, &win);
             reward_participant(world, *loser, &lose);
+            // `ON_OLYMPIAD_MATCH_RESULT(winner, loser)`.
+            crate::game_loop::clans::mission::on_olympiad_result(
+                world,
+                Some(*winner),
+                Some(*loser),
+            );
         }
         MatchResult::Draw => {
             update_noble(world, m.player_a, |n| n.comp_drawn += 1);
             update_noble(world, m.player_b, |n| n.comp_drawn += 1);
+            // Java's tie raises the event twice, each side as a loser with
+            // no winner.
+            for side in [m.player_a, m.player_b] {
+                crate::game_loop::clans::mission::on_olympiad_result(world, None, Some(side));
+            }
         }
     }
     // Both played a match this week (Java increments COMP_DONE / COMP_DONE_WEEK

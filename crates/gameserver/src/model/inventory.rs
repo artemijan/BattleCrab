@@ -210,10 +210,57 @@ pub struct ItemInstance {
     pub ensoul_special_option: i32,
     /// The appearance-stone modification, if any.
     pub appearance: ItemAppearance,
+    /// Elemental attributes added by stones and crystals (`item_elementals`).
+    pub attributes: crate::model::attributes::ItemAttributes,
 }
 
 impl ItemInstance {
-    fn new(object_id: i32, item_id: i32, count: i64) -> Self {
+    /// The instance a stored `items` row describes, wherever it is stored.
+    pub fn from_row(r: &ItemRow) -> Self {
+        Self {
+            object_id: r.object_id,
+            item_id: r.item_id,
+            count: r.count,
+            enchant_level: r.enchant_level,
+            custom_type1: r.custom_type1,
+            custom_type2: r.custom_type2,
+            mana_left: r.mana_left,
+            time: r.time,
+            augment_mineral: r.augment_mineral,
+            augment_option1: r.augment_option1,
+            augment_option2: r.augment_option2,
+            ensoul_options: r.ensoul_options,
+            ensoul_special_option: r.ensoul_special_option,
+            appearance: r.appearance,
+            attributes: r.attributes,
+        }
+    }
+
+    /// The `items` row for this instance at `loc`/`loc_data`, the inverse of
+    /// [`Self::from_row`].
+    pub fn to_row(&self, loc: String, loc_data: i32) -> ItemRow {
+        ItemRow {
+            object_id: self.object_id,
+            item_id: self.item_id,
+            count: self.count,
+            enchant_level: self.enchant_level,
+            loc,
+            loc_data,
+            custom_type1: self.custom_type1,
+            custom_type2: self.custom_type2,
+            mana_left: self.mana_left,
+            time: self.time,
+            augment_mineral: self.augment_mineral,
+            augment_option1: self.augment_option1,
+            augment_option2: self.augment_option2,
+            ensoul_options: self.ensoul_options,
+            ensoul_special_option: self.ensoul_special_option,
+            appearance: self.appearance,
+            attributes: self.attributes,
+        }
+    }
+
+    pub(crate) fn new(object_id: i32, item_id: i32, count: i64) -> Self {
         Self {
             object_id,
             item_id,
@@ -229,6 +276,7 @@ impl ItemInstance {
             ensoul_options: [0; 2],
             ensoul_special_option: 0,
             appearance: ItemAppearance::default(),
+            attributes: Default::default(),
         }
     }
 
@@ -348,6 +396,19 @@ pub struct Inventory {
     /// the sweep re-derives and asserts the cache in debug builds.
     load_settled: bool,
     cached_load: i64,
+    /// Set by the same funnel as `load_settled`: the bag's contents changed
+    /// since [`Self::take_bag_changed`] last ran. The rune-skill sweep
+    /// (`item_skills::sync_rune_skills_sweep`) reads it, because the
+    /// `giveSkillsToOwner` / `removeSkillsFromOwner` Java runs on each move
+    /// needs the world this component cannot reach.
+    bag_changed: bool,
+    /// The object ids that left the bag whole since the last
+    /// [`Self::take_removed_objects`]. Java's `PlayerInventory.removeItem`
+    /// drops every request using the item right there
+    /// (`removeRequestsThatProcessesItem`); this component has no `World`, so
+    /// the ids are noted and `items::item_lock::drop_requests_of_removed`
+    /// does it.
+    removed_objects: Vec<i32>,
 }
 
 // By hand: `Default` stops at 32-element arrays.
@@ -360,6 +421,8 @@ impl Default for Inventory {
             paperdoll_events: Vec::new(),
             load_settled: false,
             cached_load: 0,
+            bag_changed: true,
+            removed_objects: Vec::new(),
         }
     }
 }
@@ -386,23 +449,7 @@ impl Inventory {
     pub fn from_rows(rows: &[ItemRow]) -> Self {
         let mut inv = Self::new();
         for r in rows {
-            let inst = ItemInstance {
-                object_id: r.object_id,
-                item_id: r.item_id,
-                count: r.count,
-                enchant_level: r.enchant_level,
-                custom_type1: r.custom_type1,
-                custom_type2: r.custom_type2,
-                mana_left: r.mana_left,
-                time: r.time,
-                augment_mineral: r.augment_mineral,
-                augment_option1: r.augment_option1,
-                augment_option2: r.augment_option2,
-                ensoul_options: r.ensoul_options,
-                ensoul_special_option: r.ensoul_special_option,
-                appearance: r.appearance,
-            };
-            inv.items.push(inst);
+            inv.items.push(ItemInstance::from_row(r));
             if r.loc == "PAPERDOLL" && (r.loc_data as usize) < PAPERDOLL_TOTAL_SLOTS {
                 inv.paperdoll[r.loc_data as usize] = Some(r.object_id);
             }
@@ -478,24 +525,7 @@ impl Inventory {
                             ("INVENTORY".to_string(), order)
                         }
                     };
-                ItemRow {
-                    object_id: i.object_id,
-                    item_id: i.item_id,
-                    count: i.count,
-                    enchant_level: i.enchant_level,
-                    loc,
-                    loc_data,
-                    custom_type1: i.custom_type1,
-                    custom_type2: i.custom_type2,
-                    mana_left: i.mana_left,
-                    time: i.time,
-                    augment_mineral: i.augment_mineral,
-                    augment_option1: i.augment_option1,
-                    augment_option2: i.augment_option2,
-                    ensoul_options: i.ensoul_options,
-                    ensoul_special_option: i.ensoul_special_option,
-                    appearance: i.appearance,
-                }
+                i.to_row(loc, loc_data)
             })
             .collect()
     }
@@ -567,6 +597,7 @@ impl Inventory {
         count: i64,
     ) -> i32 {
         self.load_settled = false;
+        self.bag_changed = true;
         let stackable = catalog
             .get(item_id)
             .map(|t| t.is_stackable)
@@ -623,6 +654,14 @@ impl Inventory {
         }
     }
 
+    /// `Item.setCustomType2` on one instance; the changed item for the
+    /// `InventoryUpdate`, or `None` if the object id is gone.
+    pub fn set_custom_type2(&mut self, object_id: i32, custom_type2: i32) -> Option<ItemChange> {
+        let it = self.items.iter_mut().find(|i| i.object_id == object_id)?;
+        it.custom_type2 = custom_type2;
+        Some(ItemChange::Modified(*it))
+    }
+
     /// Insert an item preserving its enchant level (warehouse deposit/withdraw
     /// transfers), stacking into an existing same-id stack when stackable. Unlike
     /// [`add_item`](Self::add_item) — which always starts enchant 0 — this keeps
@@ -646,6 +685,7 @@ impl Inventory {
         mana: i32,
     ) {
         self.load_settled = false;
+        self.bag_changed = true;
         let stackable = catalog
             .get(item_id)
             .map(|t| t.is_stackable)
@@ -660,12 +700,52 @@ impl Inventory {
         self.items.push(inst);
     }
 
+    /// Insert `count` of a moved instance under `object_id`, as Java's
+    /// `transferItem` moves the `Item` itself: enchant, mana, augmentation,
+    /// soul crystal options, appearance and attributes come along. A stackable
+    /// merges into the stack already held.
+    pub fn insert_moved(
+        &mut self,
+        catalog: &ItemData,
+        object_id: i32,
+        src: &ItemInstance,
+        count: i64,
+    ) {
+        self.insert_instance(
+            catalog,
+            object_id,
+            src.item_id,
+            count,
+            src.enchant_level,
+            src.mana_left,
+        );
+        self.carry_extras(object_id, src);
+    }
+
+    /// Give the instance `object_id` what `src` carries beyond its id and
+    /// count: enchant, augmentation, soul crystal options, appearance and
+    /// attributes. A stackable carries none of them, so a stack it merged
+    /// into is left as it was.
+    pub fn carry_extras(&mut self, object_id: i32, src: &ItemInstance) {
+        if let Some(item) = self.items.iter_mut().find(|i| i.object_id == object_id) {
+            item.enchant_level = src.enchant_level;
+            item.augment_mineral = src.augment_mineral;
+            item.augment_option1 = src.augment_option1;
+            item.augment_option2 = src.augment_option2;
+            item.ensoul_options = src.ensoul_options;
+            item.ensoul_special_option = src.ensoul_special_option;
+            item.appearance = src.appearance;
+            item.attributes = src.attributes;
+        }
+    }
+
     /// Put a complete instance back (refund buy-back): merge into an existing
     /// stack when stackable, otherwise re-add the instance as-is — keeping its
     /// object id, enchant, augment, and remaining time. Returns the resulting
     /// instance snapshot for the `InventoryUpdate`.
     pub fn restore_instance(&mut self, catalog: &ItemData, inst: ItemInstance) -> ItemInstance {
         self.load_settled = false;
+        self.bag_changed = true;
         let stackable = catalog
             .get(inst.item_id)
             .map(|t| t.is_stackable)
@@ -707,6 +787,7 @@ impl Inventory {
     /// unequipped to `game_loop::items::finish_equipped_item_destroyed`.
     pub fn remove_item(&mut self, item_id: i32, count: i64) -> Vec<ItemChange> {
         self.load_settled = false;
+        self.bag_changed = true;
         let mut remaining = if count < 0 { i64::MAX } else { count };
         // The *actual* amount that left, which is not `count`: a request for
         // more than the player holds removes only what is there, and `count < 0`
@@ -724,6 +805,7 @@ impl Inventory {
                 break;
             }
             let removed = self.items.remove(idx);
+            self.removed_objects.push(removed.object_id);
             remaining -= removed.count;
             removed_total += removed.count;
             self.vacate(&removed); // Java `Inventory.removeItem`; see doc comment
@@ -748,6 +830,28 @@ impl Inventory {
                 });
             }
         }
+    }
+
+    /// Whether the bag changed since the last call, clearing the note.
+    pub fn take_bag_changed(&mut self) -> bool {
+        std::mem::take(&mut self.bag_changed)
+    }
+
+    /// The object ids that left the bag whole since the last call, leaving
+    /// the list empty — see [`Self::removed_objects`].
+    pub fn take_removed_objects(&mut self) -> Vec<i32> {
+        std::mem::take(&mut self.removed_objects)
+    }
+
+    /// Whether any object left the bag since the last
+    /// [`Self::take_removed_objects`].
+    pub fn has_removed_objects(&self) -> bool {
+        !self.removed_objects.is_empty()
+    }
+
+    /// Whether the bag changed since the last [`Self::take_bag_changed`].
+    pub fn bag_changed(&self) -> bool {
+        self.bag_changed
     }
 
     /// The paperdoll moves noted since the last call, oldest first, leaving
@@ -788,6 +892,7 @@ impl Inventory {
     /// item id.
     pub fn remove_by_object_id(&mut self, object_id: i32, count: i64) -> Option<ItemChange> {
         self.load_settled = false;
+        self.bag_changed = true;
         let idx = self.items.iter().position(|i| i.object_id == object_id)?;
         let item_id = self.items[idx].item_id;
         if self.items[idx].count > count {
@@ -798,6 +903,7 @@ impl Inventory {
             return Some(ItemChange::Modified(self.items[idx]));
         }
         let removed = self.items.remove(idx);
+        self.removed_objects.push(removed.object_id);
         self.pending_audit.push((item_id, removed.count));
         self.vacate(&removed); // defensive; see remove_item's doc comment
         Some(ItemChange::Removed(removed))
@@ -1213,6 +1319,18 @@ impl Inventory {
             item.augment_option1 = option1;
             item.augment_option2 = option2;
         }
+    }
+
+    /// An item's elemental attributes, to change (Java `Item.setAttribute`,
+    /// `clearAttribute`, `clearAllAttributes`).
+    pub fn attributes_mut(
+        &mut self,
+        object_id: i32,
+    ) -> Option<&mut crate::model::attributes::ItemAttributes> {
+        self.items
+            .iter_mut()
+            .find(|i| i.object_id == object_id)
+            .map(|i| &mut i.attributes)
     }
 
     /// Set an item's soul crystal options outright, slot by slot (`0` = empty).

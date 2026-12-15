@@ -1,16 +1,13 @@
-//! Mail / post packets (G30).
-//!
-//! Interlude scoping (PLAN_G30_MAIL_PARTY_MATCHING.md): the conditional
-//! commission-house blocks Java writes for `COMMISSION_ITEM_SOLD` /
-//! `COMMISSION_ITEM_RETURNED` are omitted — those mail types are Kamael-era and
-//! can't exist on this dist, so the branches would be dead.
+//! Mail / post packets (G30), with the auction house letters' blocks (R9).
 
 use commons::network::PacketWriter;
 
 use super::ex;
 use super::opcodes;
+use super::sm_ids;
 use crate::data::item_data::template::ItemTemplate;
 use crate::model::inventory::ItemInstance;
+use crate::model::mail::MailType;
 use crate::network::enter_world::write_item_entry;
 
 /// Java `RequestSendPost.MESSAGE_FEE` — the flat adena cost of sending mail.
@@ -40,15 +37,25 @@ pub fn ex_show_received_post_list(now_seconds: i32, mails: &[MailListView]) -> V
     w.write_i32(mails.len() as i32);
     for m in mails {
         w.write_i32(m.mail_type);
+        let commission = if m.mail_type == MailType::CommissionItemSold.id() {
+            w.write_i32(i32::from(sm_ids::THE_ITEM_YOU_REGISTERED_HAS_BEEN_SOLD));
+            true
+        } else if m.mail_type == MailType::CommissionItemReturned.id() {
+            w.write_i32(i32::from(
+                sm_ids::THE_REGISTRATION_PERIOD_FOR_THE_ITEM_YOU_REGISTERED_HAS_EXPIRED,
+            ));
+            true
+        } else {
+            false
+        };
         w.write_i32(m.message_id);
         w.write_string(&m.subject);
         w.write_string(&m.counterparty);
         w.write_i32(m.locked as i32);
         w.write_i32(m.expiration_seconds);
         w.write_i32(m.unread as i32);
-        // "deletable" — always true here; Java only clears it for the
-        // commission mail types this dist cannot produce.
-        w.write_i32(1);
+        // "deletable": every mail but the auction house's letters.
+        w.write_i32(!commission as i32);
         w.write_i32(m.has_attachments as i32);
         w.write_i32(m.returned as i32);
         w.write_i32(0); // SysString slot, unused
@@ -89,28 +96,42 @@ fn write_attachments(w: &mut PacketWriter, items: &[(&ItemInstance, &ItemTemplat
 
 /// `ExReplyReceivedPost` (0xFE 0xAC) — one opened inbox message.
 pub fn ex_reply_received_post(
-    message_id: i32,
-    locked: bool,
+    message: &crate::model::mail::Message,
     sender_name: &str,
-    subject: &str,
-    content: &str,
     items: &[(&ItemInstance, &ItemTemplate)],
-    req_adena: i64,
-    has_attachments: bool,
-    returned: bool,
 ) -> Vec<u8> {
     let mut w = ex(opcodes::EX_SHOW_RECEIVED_POST);
-    w.write_i32(crate::model::mail::MailType::Regular.id());
-    w.write_i32(message_id);
-    w.write_i32(locked as i32);
+    w.write_i32(message.mail_type.id());
+    match message.mail_type {
+        MailType::CommissionItemReturned => {
+            w.write_i32(i32::from(
+                sm_ids::THE_REGISTRATION_PERIOD_FOR_THE_ITEM_YOU_REGISTERED_HAS_EXPIRED,
+            ));
+            w.write_i32(i32::from(
+                sm_ids::THE_AUCTION_HOUSE_REGISTRATION_PERIOD_HAS_EXPIRED_AND_THE_CORRESPONDING_ITEM_IS_BEING_FORWARDED,
+            ));
+        }
+        MailType::CommissionItemSold => {
+            w.write_i32(message.item_id);
+            w.write_i32(message.enchant_lvl);
+            for value in message.elementals {
+                w.write_i32(value);
+            }
+            w.write_i32(i32::from(sm_ids::THE_ITEM_YOU_REGISTERED_HAS_BEEN_SOLD));
+            w.write_i32(i32::from(sm_ids::S1_HAS_BEEN_SOLD));
+        }
+        _ => {}
+    }
+    w.write_i32(message.id);
+    w.write_i32(message.is_locked() as i32);
     w.write_i32(0); // unknown, Java writes a literal 0
     w.write_string(sender_name);
-    w.write_string(subject);
-    w.write_string(content);
+    w.write_string(&message.subject);
+    w.write_string(&message.content);
     write_attachments(&mut w, items);
-    w.write_i64(req_adena);
-    w.write_i32(has_attachments as i32);
-    w.write_i32(returned as i32);
+    w.write_i64(message.req_adena);
+    w.write_i32(message.has_attachments as i32);
+    w.write_i32(message.returned as i32);
     w.into_bytes()
 }
 

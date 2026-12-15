@@ -116,6 +116,8 @@ pub(crate) fn start_siege(world: &mut World, castle_id: i32) {
     world
         .scheduler
         .schedule(fire_at, ScheduledTask::SiegeEnd { castle_id });
+    // `ON_CASTLE_SIEGE_START`: the siege daily mission.
+    crate::game_loop::clans::mission::on_siege_start(world, castle_id);
 
     // `teleportPlayer(NotOwner, TOWN)` — Java clears the battlefield of
     // everyone but the owning clan at the bell, attackers included; they walk

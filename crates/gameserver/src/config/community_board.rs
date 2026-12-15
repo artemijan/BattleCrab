@@ -57,8 +57,7 @@ pub struct CommunityBoardConfig {
     /// False here.
     pub peace_only: bool,
     /// `DelevelRemoveAbilities`: whether the `_bbsdelevel` action also resets
-    /// ability points. False here, and inert: the ability system is not
-    /// ported yet (S8).
+    /// ability points. False here.
     pub delevel_remove_abilities: bool,
     /// `CommunityCastAnimations`: play the buff cast animation to the caster.
     pub cast_animations: bool,

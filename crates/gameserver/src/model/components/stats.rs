@@ -340,6 +340,10 @@ pub struct StatModifiers {
     /// identity from `by_move_type`, which is why Java keeps two maps and so
     /// does this.
     pub by_position: HashMap<(crate::model::stats::Stat, crate::model::movement::Position), f64>,
+    /// The worn gear's attributes, the base of the element stats (Java
+    /// `AttributeFinalizer`). Set by `rebuild_modifiers`, before the effects
+    /// merge, since `AttackAttributeAdd` reads the element values.
+    pub item_elements: crate::model::attributes::ItemElementBase,
 }
 
 impl StatModifiers {

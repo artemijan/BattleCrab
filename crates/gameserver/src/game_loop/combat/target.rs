@@ -61,6 +61,13 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     if friendly(target_oid) {
         return !helpers::is_playable(world, attacker_oid) && !friendly(attacker_oid);
     }
+    // `CommissionManager.isAutoAttackable`: open to a monster, otherwise the
+    // plain NPC's answer below.
+    if npc_template(world, target_oid).is_some_and(|t| t.type_name == "CommissionManager")
+        && npc_template(world, attacker_oid).is_some_and(|t| t.is_monster())
+    {
+        return true;
+    }
     // `Monster.isAutoAttackable`: `if (attacker.isMonster()) return
     // attacker.isFakePlayer();` — for a plain monster attacker that is `false`.
     // Only ever consulted for an NPC attacker, so no player path changes.
@@ -115,18 +122,45 @@ pub(crate) fn npc_can_be_attacked(world: &World, target_oid: i32) -> bool {
     }
 }
 
-/// `Npc.canInteract(player)`: 3D distance vs `INTERACTION_DISTANCE` between two
-/// world objects, plus the seated refusal. Shared by the interact path here and
-/// the bypass router (Java re-checks it on every `npc_…` bypass).
+/// `Npc.canInteract(player)`, in Java's order: the player is not casting,
+/// not dead or faking death, not seated (except at the Mystic Tavern globe,
+/// 34200, which wants them seated), not running a private store, within
+/// `INTERACTION_DISTANCE` in 3D, and in the NPC's instance. (Java's last
+/// term, the NPC's `_isBusy`, is only ever set by the Chamber of Delusion and
+/// Q00450 scripts, neither of which is ported.) Shared by the interact path
+/// here and the bypass router (Java re-checks it on every `npc_…` bypass).
 pub(crate) fn can_interact(world: &World, player_object_id: i32, npc_object_id: i32) -> bool {
-    // `else if (player.isSitting()) return false;` — you talk to nobody from a
-    // chair. `combat::start_interact_intent` refuses the walk-over that a
-    // failed `canInteract` would otherwise trigger, so the click is inert
+    if world
+        .objects
+        .has_component::<components::combat::Casting>(&player_object_id)
+    {
+        return false;
+    }
+    if crate::game_loop::helpers::is_dead(world, player_object_id)
+        || crate::game_loop::abnormal::flags_of(world, player_object_id)
+            & crate::model::skill::effect_flag::FAKE_DEATH
+            != 0
+    {
+        return false;
+    }
+    // `combat::start_interact_intent` refuses the walk-over that a failed
+    // `canInteract` would otherwise trigger, so a click from a chair is inert
     // rather than turning into an approach.
-    if crate::game_loop::character::sit_stand::is_resting(world, player_object_id) {
+    if crate::game_loop::character::sit_stand::is_resting(world, player_object_id)
+        && crate::game_loop::npc::npc_template(world, npc_object_id).is_none_or(|t| t.id != 34200)
+    {
+        return false;
+    }
+    if world
+        .objects
+        .get_component::<crate::model::Player>(&player_object_id)
+        .is_some_and(|p| p.store_type != 0)
+    {
         return false;
     }
     crate::geo::distance::within_3d(world, player_object_id, npc_object_id, INTERACTION_DISTANCE)
+        && crate::game_loop::helpers::instance_of(world, player_object_id)
+            == crate::game_loop::helpers::instance_of(world, npc_object_id)
 }
 
 /// Port of `clientpackets/Action.runImpl`, now resolving both players and NPCs.
@@ -182,6 +216,14 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
     // free-look camera would otherwise let a viewer target and act on whatever
     // it is pointed at.
     if crate::game_loop::space::observation::is_observing(world, object_id) {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+
+    // `player.getActiveRequester() != null`: a player with a request waiting
+    // on them clicks nothing. Every Java gate before this one answers with a
+    // bare ActionFailed too, so its place among them does not show.
+    if crate::game_loop::character::requests::active_requester(world, object_id).is_some() {
         helpers::send_action_failed(world, client_id);
         return;
     }
@@ -941,4 +983,49 @@ pub(crate) fn current_player(world: &World, object_id: i32) -> Option<i32> {
 /// The current target, but only when it is an NPC.
 pub(crate) fn current_npc(world: &World, object_id: i32) -> Option<i32> {
     current(world, object_id).filter(|oid| world.objects.has_component::<npc::Npc>(oid))
+}
+
+/// `RequestTargetActionMenu`: target a visible object the player could attack
+/// (the client's "next target" menu). The first visible object with that id
+/// decides; none sends `ActionFailed`.
+pub(crate) fn handle_request_target_action_menu(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let Some(target) = commons::network::PacketReader::new(body).read_i32() else {
+        return;
+    };
+    if crate::game_loop::abnormal::is_targeting_disabled(world, player) {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+    let Some(cell) = crate::game_loop::space::position::region_cell_of(world, player) else {
+        return;
+    };
+    let visible = target != player
+        && world
+            .players_visible_from(cell)
+            .chain(world.npcs_visible_from(cell))
+            .any(|oid| oid == target);
+    if !visible {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+    if is_targetable(world, target) && is_auto_attackable(world, player, target) {
+        set_target(world, client_id, player, Some(target));
+    }
+}
+
+/// Java `WorldObject.isTargetable()`: the `//settargetable` flag, the
+/// `UNTARGETABLE` effect, and an NPC template's `targetable`.
+fn is_targetable(world: &World, object_id: i32) -> bool {
+    let flagged = world
+        .objects
+        .get_component::<components::player::AdminFlags>(&object_id)
+        .is_some_and(|f| f.untargetable);
+    let template_off = world
+        .objects
+        .get_component::<npc::Npc>(&object_id)
+        .is_some_and(|n| n.template(world).is_some_and(|t| !t.targetable));
+    !flagged && !template_off && !crate::game_loop::abnormal::is_untargetable(world, object_id)
 }

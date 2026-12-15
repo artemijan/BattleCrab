@@ -50,7 +50,9 @@ pub(crate) use queries::clans::{
     load_recruit_clans, load_recruit_waiting,
 };
 pub use queries::commerce::OfflineTraderRow;
-pub(crate) use queries::commerce::{load_buy_list_stock, load_item_auctions, load_offline_traders};
+pub(crate) use queries::commerce::{
+    load_buy_list_stock, load_commission_items, load_item_auctions, load_offline_traders,
+};
 pub(crate) use queries::minigames::{load_mdt_bets, load_mdt_history};
 pub(crate) use queries::olympiad::{load_hero_diary, load_heroes, load_olympiad};
 pub(crate) use queries::residences::{
@@ -59,21 +61,22 @@ pub(crate) use queries::residences::{
     load_siege_clans, load_siege_guards,
 };
 pub(crate) use queries::social::{
-    BLOCK_RELATION, load_all_block_lists, load_bot_reports, load_mail, load_punishments,
+    BLOCK_RELATION, load_all_block_lists, load_bot_reports, load_mail, load_mentees,
+    load_punishments,
 };
 pub use queries::world::NpcRespawnRow;
 pub(crate) use queries::world::{
     clear_ground_items, load_air_ships, load_global_variables, load_grandboss_data,
     load_ground_items, load_instance_times, load_next_id, load_npc_respawns, store_ground_items,
 };
-pub(crate) use queries::{item_row_model, warn_err};
+pub(crate) use queries::{item_row_model, item_row_upsert, warn_err};
 pub use types::command::DbCommand;
 pub use types::event::DbEvent;
 pub use types::rows::{
-    BirthdayDay, BirthdayMatch, ClanHallBidRow, ClanHallRow, CursedWeaponRow, CustomMailRow,
-    FreightItemRow, GroundItemRow, HeroRow, MailRow, ManorProcureRow, ManorProductionRow,
-    OlympiadEomRow, OlympiadNobleRow, PetRow, ResidenceFunctionRow, SiegeClanRow, SkillBuffRow,
-    SkillReuseRow, SummonRow,
+    BirthdayDay, BirthdayMatch, CharDetailRow, ClanHallBidRow, ClanHallRow, CommissionItemRow,
+    CursedWeaponRow, CustomMailRow, GroundItemRow, HeroRow, MailRow, ManorProcureRow,
+    ManorProductionRow, OlympiadEomRow, OlympiadNobleRow, PetRow, ResidenceFunctionRow,
+    SiegeClanRow, SkillBuffRow, SkillReuseRow, SummonRow,
 };
 pub use types::save::{NewCharacter, NewItem, NewShortcut, PlayerSaveData, PlayerSnapshot};
 pub use types::{CmdTx, CreateResult};

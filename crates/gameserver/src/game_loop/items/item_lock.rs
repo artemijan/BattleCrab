@@ -1,0 +1,202 @@
+//! Java's item lock: the items an open request holds (`AbstractRequest
+//! .isUsing`, `Player.isProcessingItem`), and the two gates every item move
+//! runs through, `Player.checkItemManipulation` and
+//! `Player.validateItemManipulation`.
+//!
+//! The requests that hold items, as Java's `isUsing` reads them:
+//! - the adena split holds the distributor's adena stack;
+//! - an enchant holds its scroll, item and support item;
+//! - an attribute enchant holds its stone (Java never sets its item);
+//! - the compound window holds its two slots;
+//! - the appearance window holds its stone and the borrowed item, once both
+//!   are set.
+//!
+//! Java's `PlayerInventory.removeItem` drops every request using an item
+//! that leaves the bag. The inventory notes those ids and
+//! [`drop_requests_of_removed`] drops the requests: after each of the
+//! player's own packets and once a tick for everyone.
+
+use crate::data::item_data::template::ItemTemplate;
+use crate::data::item_data::{ADENA_ID, TYPE1_SHIELD_ARMOR, TYPE2_MONEY};
+use crate::model::components::commerce::{
+    CompoundRequest, EnchantItemAttributeRequest, EnchantRequest, ShapeShiftRequest,
+};
+use crate::model::components::social::AdenaDistribution;
+use crate::model::inventory::{Inventory, ItemInstance, PetInventory};
+use crate::world::World;
+
+/// The requests of `player` using `object_id`, as (adena, enchant,
+/// attribute, compound, appearance).
+fn using(world: &World, player: i32, object_id: i32) -> [bool; 5] {
+    let held = |ids: &[i32]| object_id > 0 && ids.contains(&object_id);
+    let o = &world.objects;
+    [
+        o.get_component::<AdenaDistribution>(&player)
+            .is_some_and(|r| r.adena_oid == object_id),
+        o.get_component::<EnchantRequest>(&player)
+            .is_some_and(|r| held(&[r.scroll_oid, r.item_oid, r.support_oid])),
+        o.get_component::<EnchantItemAttributeRequest>(&player)
+            .is_some_and(|r| held(&[r.stone_oid])),
+        o.get_component::<CompoundRequest>(&player)
+            .is_some_and(|r| held(&[r.item_one, r.item_two])),
+        o.get_component::<ShapeShiftRequest>(&player)
+            .is_some_and(|r| r.extract_oid != 0 && held(&[r.stone_oid, r.extract_oid])),
+    ]
+}
+
+/// Java `Player.isProcessingItem`.
+pub(crate) fn is_processing_item(world: &World, player: i32, object_id: i32) -> bool {
+    using(world, player, object_id).contains(&true)
+}
+
+/// Java `Player.removeRequestsThatProcessesItem`.
+pub(crate) fn remove_requests_using(world: &mut World, player: i32, object_id: i32) {
+    let [adena, enchant, attribute, compound, appearance] = using(world, player, object_id);
+    let o = &mut world.objects;
+    if adena {
+        o.remove_component::<AdenaDistribution>(&player);
+    }
+    if enchant {
+        o.remove_component::<EnchantRequest>(&player);
+    }
+    if attribute {
+        o.remove_component::<EnchantItemAttributeRequest>(&player);
+    }
+    if compound {
+        o.remove_component::<CompoundRequest>(&player);
+    }
+    if appearance {
+        o.remove_component::<ShapeShiftRequest>(&player);
+    }
+}
+
+/// The removal half of Java's `PlayerInventory.removeItem` for `player`.
+pub(crate) fn drop_requests_of_removed(world: &mut World, player: i32) {
+    let Some(removed) = world
+        .objects
+        .get_component_mut::<Inventory>(&player)
+        .filter(|inv| inv.has_removed_objects())
+        .map(|inv| inv.take_removed_objects())
+    else {
+        return;
+    };
+    for object_id in removed {
+        remove_requests_using(world, player, object_id);
+    }
+}
+
+/// The per-tick pass of [`drop_requests_of_removed`], for removals no packet
+/// of the owner made. A pet's bag has no requests; its notes are cleared.
+pub(crate) fn drop_requests_of_removed_sweep(world: &mut World) {
+    let players: Vec<i32> = world
+        .clients
+        .values()
+        .filter_map(|cs| match cs {
+            crate::session::ClientSession::InGame(s) => Some(s.player_object_id()),
+            _ => None,
+        })
+        .collect();
+    for player in players {
+        drop_requests_of_removed(world, player);
+    }
+    world.objects.for_each_mut::<&mut PetInventory>(|mut inv| {
+        if inv.0.has_removed_objects() {
+            inv.0.take_removed_objects();
+        }
+    });
+}
+
+/// The summoned pet's collar or the mount's: Java's
+/// `(_pet != null && _pet.getControlObjectId() == objectId) ||
+/// _mountObjectID == objectId`.
+fn is_summon_item(world: &World, player: i32, object_id: i32) -> bool {
+    crate::game_loop::servitor::active_pet_collar(world, player) == Some(object_id)
+        || world
+            .objects
+            .get_component::<crate::model::Player>(&player)
+            .is_some_and(|p| p.mount_collar_object_id == object_id)
+}
+
+/// Java `Player.checkItemManipulation(objectId, count, action)`: the item,
+/// if `player` may move `count` of it.
+pub(crate) fn check_item_manipulation(
+    world: &World,
+    player: i32,
+    object_id: i32,
+    count: i64,
+) -> Option<ItemInstance> {
+    let item = *world
+        .objects
+        .get_component::<Inventory>(&player)?
+        .by_object_id(object_id)?;
+    let stackable = world
+        .data
+        .item_data
+        .get(item.item_id)
+        .is_some_and(|t| t.is_stackable);
+    if count < 0 || (count > 1 && !stackable) || count > item.count {
+        return None;
+    }
+    if is_summon_item(world, player, object_id) || is_processing_item(world, player, object_id) {
+        return None;
+    }
+    let casting = world
+        .objects
+        .has_component::<crate::model::components::combat::Casting>(&player);
+    if item.is_augmented() && casting {
+        return None;
+    }
+    Some(item)
+}
+
+/// Java `Player.validateItemManipulation(objectId, process)`.
+pub(crate) fn validate_item_manipulation(world: &World, player: i32, object_id: i32) -> bool {
+    let Some(item) = world
+        .objects
+        .get_component::<Inventory>(&player)
+        .and_then(|inv| inv.by_object_id(object_id))
+    else {
+        return false;
+    };
+    !is_summon_item(world, player, object_id)
+        && !is_processing_item(world, player, object_id)
+        && !crate::game_loop::items::cursed_weapon::is_cursed_item(world, item.item_id)
+}
+
+/// Java `Item.isAvailable(player, allowAdena, allowNonTradeable)` for an
+/// unequipped item. The casting test is the reverse of Java's (F114): an item
+/// is held back only while a cast consumes it.
+pub(crate) fn is_available(
+    world: &World,
+    player: i32,
+    item: &ItemInstance,
+    template: &ItemTemplate,
+    allow_adena: bool,
+    allow_non_tradeable: bool,
+) -> bool {
+    let collar = crate::game_loop::servitor::active_pet_collar(world, player);
+    let consumed_by_cast = world
+        .objects
+        .get_component::<crate::model::components::combat::Casting>(&player)
+        .and_then(|c| world.data.skill_data.get(c.0.skill_id, c.0.skill_level))
+        .is_some_and(|s| s.item_consume_id == item.item_id);
+    let loaded_collar = world.data.pet_data.is_pet_collar(item.item_id)
+        && world
+            .objects
+            .get_component::<crate::model::inventory::PetInventory>(&player)
+            .is_some_and(|inv| !inv.0.items().is_empty());
+    !template.is_quest_item
+        && (template.type2 != TYPE2_MONEY || template.type1 != TYPE1_SHIELD_ARMOR)
+        && collar != Some(item.object_id)
+        && !is_processing_item(world, player, item.object_id)
+        && (allow_adena || item.item_id != ADENA_ID)
+        && !consumed_by_cast
+        && (allow_non_tradeable || (is_tradeable(world, item, template) && !loaded_collar))
+}
+
+/// Java `Item.isTradeable`: the template's flag, refused for an augmented
+/// item unless `AltAllowAugmentTrade`.
+/// (`getTransmogId()` is 0 with the custom transmog feature off.)
+pub(crate) fn is_tradeable(world: &World, item: &ItemInstance, template: &ItemTemplate) -> bool {
+    template.is_tradable() && (!item.is_augmented() || world.cfg.character.alt_allow_augment_trade)
+}

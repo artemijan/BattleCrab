@@ -1,7 +1,6 @@
 //! Chat, mail, friends and the html-driven commands (bypass, community
 //! board, `//` build commands, user commands).
 
-use super::items::read_item_lines;
 use commons::network::PacketReader;
 
 /// Port of `clientpackets/RequestSendPost` (G30): recipient, COD flag, subject,
@@ -11,7 +10,11 @@ pub struct RequestSendPost {
     pub is_cod: bool,
     pub subject: String,
     pub text: String,
-    /// `(object id, count)` per attached item; empty when nothing is attached.
+    /// The declared attachment count, for the `MAX_ITEM_IN_PACKET` cap the
+    /// handler applies (it needs the config).
+    pub attach_count: i32,
+    /// `(object id, count)` per attached item; empty when nothing is attached
+    /// (Java's `_items == null`).
     pub items: Vec<(i32, i64)>,
     pub req_adena: i64,
 }
@@ -20,32 +23,48 @@ impl RequestSendPost {
     /// Java's own caps, re-checked in the handler for the ones that carry a
     /// system message.
     pub const MAX_ATTACHMENTS: usize = 8;
+    /// One attachment line: object id + count.
+    const BATCH_LENGTH: usize = 12;
 
+    /// Java's `readImpl` never refuses the packet: a malformed attachment
+    /// list stops the read early and the mail goes on with no items and the
+    /// payment request still at 0. A count that is negative or does not match
+    /// the bytes left stops it before the items; an item with an object id or
+    /// count below 1 stops it after them. A negative payment request clears
+    /// the items (and the handler then refuses the mail).
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         let receiver = r.read_string()?;
         let is_cod = r.read_i32()? != 0;
         let subject = r.read_string()?;
         let text = r.read_string()?;
-        let count = r.read_i32()?;
-        let mut items = Vec::new();
-        if count > 0 {
-            // Java rejects the whole packet when the declared count doesn't
-            // match the bytes left (`count * 12 + 8 != remaining`).
-            if count as usize > Self::MAX_ATTACHMENTS * 4 {
-                return None;
-            }
-            items = read_item_lines(&mut r, count)?;
-        }
-        let req_adena = r.read_i64()?;
-        Some(Self {
+        let attach_count = r.read_i32()?;
+        let mut pkt = Self {
             receiver,
             is_cod,
             subject,
             text,
-            items,
-            req_adena,
-        })
+            attach_count,
+            items: Vec::new(),
+            req_adena: 0,
+        };
+        if attach_count < 0 || attach_count as usize * Self::BATCH_LENGTH + 8 != r.remaining() {
+            return Some(pkt);
+        }
+        for _ in 0..attach_count {
+            let object_id = r.read_i32()?;
+            let count = r.read_i64()?;
+            if object_id < 1 || count < 1 {
+                pkt.items.clear();
+                return Some(pkt);
+            }
+            pkt.items.push((object_id, count));
+        }
+        pkt.req_adena = r.read_i64()?;
+        if pkt.req_adena < 0 {
+            pkt.items.clear();
+        }
+        Some(pkt)
     }
 }
 

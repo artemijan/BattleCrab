@@ -249,17 +249,69 @@ pub fn ex_tactical_sign(target: i32, token_id: i32) -> Vec<u8> {
 /// `ExInzoneWaiting` — the `/instancezone` re-enter window: the template id of
 /// the instance the player is standing in (`-1` for the overworld) and one
 /// `(templateId, secondsLeft)` pair per instance still on cooldown. Java's
-/// leading byte is `!hide`, and the command always passes `hide = false`.
-pub fn ex_inzone_waiting(current_template_id: i32, reuse: &[(i32, i32)]) -> Vec<u8> {
+/// leading byte is `!hide`: the user command always passes `hide = false`,
+/// `RequestInzoneWaitingTime` passes what the client asked.
+pub fn ex_inzone_waiting(show: bool, current_template_id: i32, reuse: &[(i32, i32)]) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EX);
     w.write_i16(opcodes::EX_INZONE_WAITING_INFO);
-    w.write_u8(1); // !hide
+    w.write_u8(show as u8); // !hide
     w.write_i32(current_template_id);
     w.write_i32(reuse.len() as i32);
     for (template_id, seconds) in reuse {
         w.write_i32(*template_id);
         w.write_i32(*seconds);
     }
+    w.into_bytes()
+}
+
+/// `ExRequestPartyMatchingHistory`: `(title, leader)` of the last rooms.
+pub fn ex_party_matching_room_history(rows: &[(String, String)]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_PARTY_MATCHING_ROOM_HISTORY);
+    w.write_i32(rows.len() as i32);
+    for (title, leader) in rows {
+        w.write_string(title);
+        w.write_string(leader);
+    }
+    w.into_bytes()
+}
+
+/// `ExDivideAdenaStart`: open the distributor's split window.
+pub fn ex_divide_adena_start() -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_DIVIDE_ADENA_START);
+    w.into_bytes()
+}
+
+/// `ExDivideAdenaCancel`: close the split window.
+pub fn ex_divide_adena_cancel() -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_DIVIDE_ADENA_CANCEL);
+    w.write_u8(0);
+    w.into_bytes()
+}
+
+/// `ExDivideAdenaDone`: the split's result, as one member sees it.
+pub fn ex_divide_adena_done(
+    is_party_leader: bool,
+    is_cc_leader: bool,
+    adena_count: i64,
+    share: i64,
+    member_count: i32,
+    distributor: &str,
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_DIVIDE_ADENA_DONE);
+    w.write_u8(u8::from(is_party_leader));
+    w.write_u8(u8::from(is_cc_leader));
+    w.write_i32(member_count);
+    w.write_i64(share);
+    w.write_i64(adena_count);
+    w.write_string(distributor);
     w.into_bytes()
 }

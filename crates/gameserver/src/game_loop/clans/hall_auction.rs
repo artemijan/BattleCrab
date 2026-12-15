@@ -19,8 +19,6 @@ use crate::model::clan_hall::{ClanHallBid, ClanHallType};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
-/// `Inventory.MAX_ADENA` — 999.9 billion.
-const MAX_ADENA: i64 = 99_900_000_000;
 /// Java: only a clan of level 2+ may bid.
 const MIN_CLAN_LEVEL: i32 = 2;
 /// The auction cycle length — one week (Java `ClanHallAuctionManager`'s
@@ -193,7 +191,7 @@ pub(crate) fn place_bid(
     if is_bidding_elsewhere(world, hall_id, clan_id) {
         return BidOutcome::BiddingElsewhere;
     }
-    if amount > MAX_ADENA {
+    if amount > world.cfg.character.max_adena {
         return BidOutcome::BidTooHigh;
     }
     if amount < highest_bid(world, hall_id) {
@@ -442,4 +440,36 @@ fn give_clan_adena(world: &mut World, clan_id: i32, amount: i64) {
     if let Some(clan) = world.clans.get_mut(&clan_id) {
         clan.warehouse.0.add_item(catalog, oid, ADENA_ID, amount);
     }
+}
+
+/// `RequestAllAgitInfo`: `ExShowAgitInfo`, every clan hall with its owner.
+/// F126: Java's packet is a `STATIC_PACKET` built on first use, so the owners
+/// it lists never change until a restart; this builds it on every request.
+pub(crate) fn handle_request_all_agit_info(world: &mut World, client_id: u32) {
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let mut ids: Vec<i32> = world.clan_halls.keys().copied().collect();
+    ids.sort_unstable();
+    let halls: Vec<(i32, String, String, i32)> = ids
+        .into_iter()
+        .filter_map(|id| world.clan_halls.get(&id))
+        .map(|h| {
+            let (clan, leader) = match world.clans.get(&h.owner_id).filter(|_| h.owner_id > 0) {
+                Some(c) => (c.name.clone(), c.leader_name().to_string()),
+                None => (String::new(), String::new()),
+            };
+            let kind = match h.hall_type {
+                crate::model::clan_hall::ClanHallType::Auctionable => 0,
+                crate::model::clan_hall::ClanHallType::Siegeable => 1,
+                crate::model::clan_hall::ClanHallType::Other => 2,
+            };
+            (h.id, clan, leader, kind)
+        })
+        .collect();
+    crate::game_loop::helpers::send_to_player(
+        world,
+        player,
+        crate::network::server_packets::ex_show_agit_info(&halls),
+    );
 }

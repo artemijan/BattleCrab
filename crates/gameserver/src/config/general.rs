@@ -128,6 +128,9 @@ pub struct GeneralConfig {
     /// on. Java's own default is `false` too, so nothing changes unless an
     /// operator turns it on.
     pub jail_disable_transaction: bool,
+    /// `AllowPartyInSameEvent` (dist and Java `True`): two players registered
+    /// on the same event, in one instance and on one team, may party.
+    pub allow_party_in_same_event: bool,
     /// `JailDisableChat` (dist `True`): a jailed non-GM is refused chat.
     ///
     /// **Only the world-chat branch consumes this today.** Java gates two
@@ -712,6 +715,7 @@ impl GeneralConfig {
                 .collect(),
             jail_disable_transaction: p
                 .get_bool("JailDisableTransaction", d.jail_disable_transaction),
+            allow_party_in_same_event: p.get_bool("AllowPartyInSameEvent", true),
             // Java's code default is `true`, not the derived `Default`'s false.
             jail_disable_chat: p.get_bool("JailDisableChat", true),
             // Java's code default is `true` (not `d.allow_water`, which the

@@ -162,6 +162,9 @@ pub struct Skill {
     /// Java `isSuicideAttack` — its only consumer is `NpcData.parse`, which
     /// routes the skill into the AI's SUICIDE bucket (cast below 30 % HP).
     pub is_suicide_attack: bool,
+    /// Java `isMentoring`: the mentor/mentee buffs, which are never saved
+    /// with the effects and are dropped together (`cancelAllMentoringBuffs`).
+    pub is_mentoring: bool,
     /// `<itemConsumeId>`/`<itemConsumeCount>` (Java `Skill.getItemConsumeId`
     /// / `getItemConsumeCount`, 0 = none) — the "reagent" the skill spends.
     /// Read by `ItemSkillsTemplate.checkConsume` to decide whether the item
@@ -471,6 +474,7 @@ impl Default for Skill {
             hp_consume: 0,
             without_action: false,
             is_suicide_attack: false,
+            is_mentoring: false,
             item_consume_id: 0,
             item_consume_count: 0,
             abnormal_time: 0,
@@ -524,6 +528,23 @@ pub enum BuffSlot {
 }
 
 impl Skill {
+    /// Java `Skill.hasEffectType(EffectType.TELEPORT)`: a `Teleport` or
+    /// `Escape` effect in any scope.
+    pub fn has_teleport_effect(&self) -> bool {
+        [
+            &self.effects,
+            &self.self_effects,
+            &self.pve_effects,
+            &self.pvp_effects,
+            &self.channeling_effects,
+            &self.end_effects,
+            &self.start_effects,
+        ]
+        .into_iter()
+        .flatten()
+        .any(|e| matches!(e, SkillEffect::Teleport { .. } | SkillEffect::Escape { .. }))
+    }
+
     /// Java `Skill.isBad()`: `effectPoint < 0` (aggro/debuff/damage skills).
     pub fn is_bad(&self) -> bool {
         self.effect_point < 0

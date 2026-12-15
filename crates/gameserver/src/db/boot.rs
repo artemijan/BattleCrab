@@ -29,6 +29,7 @@ use super::load_manor_procure;
 use super::load_manor_production;
 use super::load_mdt_bets;
 use super::load_mdt_history;
+use super::load_mentees;
 use super::load_npc_respawns;
 use super::load_offline_traders;
 use super::load_olympiad;
@@ -155,9 +156,23 @@ pub(crate) async fn send_boot_events(
         punishments,
     });
 
+    // `ItemCommissionManager`'s constructor — likewise unprompted.
+    let _ = event_tx.send(DbEvent::CommissionItemsLoaded {
+        rows: crate::db::load_commission_items(db).await,
+    });
+
+    // `MentorManager.load` — likewise unprompted.
+    let (pairs, infos) = load_mentees(db).await;
+    let _ = event_tx.send(DbEvent::MenteesLoaded { pairs, infos });
+
     // Java `BotReportTable`'s constructor load — likewise unprompted.
     let _ = event_tx.send(DbEvent::BotReportsLoaded {
         rows: load_bot_reports(db).await,
+    });
+
+    // `PartyMatchingHistoryTable`'s constructor load — likewise unprompted.
+    let _ = event_tx.send(DbEvent::PartyMatchingHistoryLoaded {
+        rows: crate::db::queries::social::load_party_matching_history(db).await,
     });
 
     // `FavoriteBoard` favorites cache — likewise unprompted, before `ClansLoaded`.

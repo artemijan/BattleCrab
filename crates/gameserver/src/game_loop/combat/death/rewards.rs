@@ -447,6 +447,8 @@ fn chest_drop_template(world: &World, npc_oid: i32, t: &NpcTemplate) -> Option<N
 /// world once, so the two loops below can take `&mut World` for their rolls
 /// without re-borrowing config out of it per item.
 struct DropCtx {
+    /// The killing player, whose `tryLuck` a LUCKY line asks.
+    killer_oid: i32,
     killer_level: i32,
     victim_level: i32,
     adena_gap_chance: f64,
@@ -734,6 +736,17 @@ fn calculate_ungrouped_drops(
             if world.roll_f64() * 100.0 > ctx.gap_chance(drop.item_id) {
                 continue;
             }
+            // `case LUCKY`: its own chance, then Lady Luck; no rates.
+            if drop.lucky {
+                if world.roll_f64() * 100.0 >= drop.chance
+                    || !crate::game_loop::character::luck::try_luck(world, ctx.killer_oid)
+                {
+                    continue;
+                }
+                let item = (drop.item_id, rolled_count(world, drop, 1.0));
+                budget.record(ctx, drop.item_id, drop.chance, item, true);
+                continue;
+            }
             let rate_chance = if spoil {
                 spoil_chance_mult
             } else {
@@ -848,6 +861,7 @@ fn drop_ctx(
     let is_raid = t.is_raid();
     let bonus = |stat| crate::game_loop::helpers::stat_mul(world, killer_oid, stat);
     let ctx = DropCtx {
+        killer_oid,
         killer_level,
         victim_level: t.level,
         adena_gap_chance,
@@ -1247,13 +1261,17 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
             crate::game_loop::stats::options::remove_item_options(world, victim_oid, obj_id);
             crate::game_loop::items::enchant_options::clear(world, victim_oid, obj_id);
         }
+        let src = world
+            .objects
+            .get_component::<crate::model::inventory::Inventory>(&victim_oid)
+            .and_then(|inv| inv.by_object_id(obj_id).copied());
         if let Some(inv) = world
             .objects
             .get_component_mut::<crate::model::inventory::Inventory>(&victim_oid)
         {
             inv.remove_item(item_id, count);
         }
-        crate::game_loop::items::ground_items::spawn_ground_item(
+        let ground_oid = crate::game_loop::items::ground_items::spawn_ground_item(
             world,
             item_id,
             count,
@@ -1264,6 +1282,7 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
             victim_oid,
             crate::game_loop::items::ground_items::DropSource::Player,
         );
+        crate::game_loop::items::ground_items::set_carried(world, ground_oid, src);
         dropped += 1;
     }
     if dropped > 0

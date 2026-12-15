@@ -123,14 +123,16 @@ fn inventory_rows(world: &World, player: i32, list: &MultisellList) -> Vec<Prepa
     };
     let mut rows = Vec::new();
     for item in inv.items() {
-        let equippable = world.data.item_data.get(item.item_id).is_some_and(|t| {
+        let Some(template) = world.data.item_data.get(item.item_id).filter(|t| {
             matches!(
                 t.kind,
                 crate::data::item_data::kinds::ItemKind::Weapon
                     | crate::data::item_data::kinds::ItemKind::Armor
             )
-        });
-        if !equippable || inv.paperdoll_slot_of(item.object_id).is_some() {
+        }) else {
+            continue;
+        };
+        if inv.paperdoll_slot_of(item.object_id).is_some() {
             continue;
         }
         for (entry_index, entry) in list.entries.iter().enumerate() {
@@ -142,6 +144,7 @@ fn inventory_rows(world: &World, player: i32, list: &MultisellList) -> Vec<Prepa
                     augment_options: [item.augment_option1, item.augment_option2],
                     ensoul_options: item.ensoul_options,
                     ensoul_special_option: item.ensoul_special_option,
+                    attributes: crate::network::enter_world::item_elementals(item, template),
                 });
             }
         }
@@ -295,8 +298,7 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
 
     // Java's `itemEnchantment` guard: a row bound to one item instance can only
     // be exchanged once at a time, and the client must echo that item's stats
-    // back as the window showed them. The port tracks no attributes, so the
-    // only valid echo is "none": attack type -2, every value 0.
+    // back as the window showed them.
     //
     // **Java's soul crystal match is one-way, kept:** every option on the item
     // has to be among those echoed, but extra echoed options pass, and the
@@ -310,7 +312,7 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
     if row.item_object_id != 0
         && (pkt.amount > 1
             || pkt.enchant_level != row.enchant_level
-            || pkt.attributes != sp::NO_ATTRIBUTES
+            || pkt.attributes != row.attributes
             || pkt.augment_options != row.augment_options
             || !subset(&row.ensoul_options, &pkt.ensoul_options)
             || !subset(&[row.ensoul_special_option], &pkt.ensoul_special_options))
@@ -560,8 +562,32 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
             && let Some(src) = carried.take()
         {
             for oid in &added {
+                let product_weapon = world
+                    .data
+                    .item_data
+                    .get(product.id)
+                    .is_some_and(|t| t.kind == crate::data::item_data::kinds::ItemKind::Weapon);
                 if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
                     inv.set_item_enchant(*oid, src.enchant_level);
+                    // The snapshot's attributes: a weapon takes the attack
+                    // attribute, anything else each defence above 0.
+                    if let Some(held) = inv.attributes_mut(*oid) {
+                        let a = row.attributes;
+                        if product_weapon {
+                            if a[1] > 0
+                                && let Some(el) =
+                                    crate::model::stats::Element::from_index(a[0].into())
+                            {
+                                held.set(el, a[1].into());
+                            }
+                        } else {
+                            for el in crate::model::stats::Element::ALL {
+                                if a[2 + el.index()] > 0 {
+                                    held.set(el, a[2 + el.index()].into());
+                                }
+                            }
+                        }
+                    }
                     if src.augment_option1 != 0 || src.augment_option2 != 0 {
                         inv.set_augmentation(
                             *oid,

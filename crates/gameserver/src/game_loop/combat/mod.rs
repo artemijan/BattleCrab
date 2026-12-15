@@ -430,6 +430,44 @@ fn move_type_evasion_bonus(world: &World, object_id: i32) -> i32 {
     mods.move_type_value(crate::model::stats::Stat::EvasionRate, move_type) as i32
 }
 
+/// `calcShldUse`'s message to a shielding player: "succeeded" for a block,
+/// "excellent" for a perfect one.
+pub(crate) fn send_shield_message(world: &World, target_oid: i32, shield: u8) {
+    use crate::model::formulas::physical::{SHIELD_PERFECT, SHIELD_SUCCEED};
+    let id = match shield {
+        SHIELD_SUCCEED => crate::network::server_packets::sm_ids::SHIELD_DEFENSE_SUCCEEDED,
+        SHIELD_PERFECT => {
+            crate::network::server_packets::sm_ids::YOUR_EXCELLENT_SHIELD_DEFENSE_WAS_A_SUCCESS
+        }
+        _ => return,
+    };
+    crate::game_loop::helpers::send_sm_bare_to_player(world, target_oid, id);
+}
+
+/// `Formulas.calcShldUse(attacker, target)`: the block roll with its message.
+/// A back attack is not blocked unless the target shields from every angle.
+pub(crate) fn roll_shield_use(world: &mut World, attacker_oid: i32, target_oid: i32) -> u8 {
+    use crate::model::formulas::physical::{SHIELD_NONE, calc_shield_use};
+    let (Some(a), Some(t)) = (combatant(world, attacker_oid), combatant(world, target_oid)) else {
+        return SHIELD_NONE;
+    };
+    let position = crate::model::movement::get_position(a.x, a.y, t.x, t.y, t.heading);
+    let from_behind = matches!(position, crate::model::movement::Position::Back)
+        && !crate::game_loop::abnormal::shields_from_all_angles(world, target_oid);
+    let ranged = ranged::attacker_is_ranged(world, attacker_oid);
+    let (rate_roll, perfect_roll) = (world.roll(100), world.roll(100));
+    let shield = calc_shield_use(
+        t.shield_rate,
+        t.con_bonus,
+        ranged,
+        from_behind,
+        rate_roll,
+        perfect_roll,
+    );
+    send_shield_message(world, target_oid, shield);
+    shield
+}
+
 /// A creature's shield block stats: `(shieldDef, shieldRate×CON, conBonus)`.
 /// Only players carry an inventory/shield here; NPCs return no shield with a
 /// neutral CON bonus.

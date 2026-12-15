@@ -151,12 +151,14 @@ pub fn gm_view_character_info(
     w.write_u8(u8::from(p.is_hero));
     w.write_i32(p.name_color);
     w.write_i32(p.title_color);
-    // Attribute attack/defence — no elemental system on this dist, so the
-    // attack type is "none" (-2) and every defence is 0, matching `UserInfo`.
-    w.write_i16(-2);
-    w.write_i16(0);
-    for _ in 0..6 {
-        w.write_i16(0);
+    // `getAttackElement` and its value, then the six defences.
+    let attack_element = crate::model::attributes::attack_element(v.mods);
+    w.write_i16(attack_element.map_or(-2, |el| el.index() as i16));
+    w.write_i16(attack_element.map_or(0, |el| {
+        crate::model::attributes::element_value(v.mods, el, false, 0.0)
+    }) as i16);
+    for el in crate::model::stats::Element::ALL {
+        w.write_i16(crate::model::attributes::element_value(v.mods, el, true, 0.0) as i16);
     }
     w.write_i32(p.fame);
     w.write_i32(p.vitality_points);

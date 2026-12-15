@@ -625,6 +625,20 @@ impl Element {
         })
     }
 
+    /// `AttributeType.findByClientId` for the six elements.
+    pub fn from_index(index: i32) -> Option<Self> {
+        usize::try_from(index)
+            .ok()
+            .and_then(|i| Self::ALL.get(i))
+            .copied()
+    }
+
+    /// `AttributeType.getOpposite`: fire/water, wind/earth, holy/dark.
+    pub fn opposite(self) -> Self {
+        let i = self.index();
+        Self::ALL[if i.is_multiple_of(2) { i + 1 } else { i - 1 }]
+    }
+
     /// Index into per-element arrays (client-id order).
     pub fn index(self) -> usize {
         match self {

@@ -47,6 +47,30 @@ pub(crate) fn remove_auto_shot(world: &mut World, object_id: i32, item_id: i32) 
         })
 }
 
+/// Java `Player.disableAutoShotsAll`: every armed shot goes dark, each with
+/// `ExAutoSoulShot(id, false, 0)` and the deactivation message.
+pub(crate) fn disable_auto_shots_all(world: &mut World, object_id: i32) {
+    for item_id in auto_shots(world, object_id) {
+        crate::game_loop::helpers::send_to_player(
+            world,
+            object_id,
+            server_packets::ex_auto_soul_shot(item_id, false, 0),
+        );
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            object_id,
+            sm_ids::THE_AUTOMATIC_USE_OF_S1_HAS_BEEN_DEACTIVATED,
+            &[SmParam::ItemName(item_id)],
+        );
+    }
+    if let Some(p) = world
+        .objects
+        .get_component_mut::<crate::model::Player>(&object_id)
+    {
+        p.auto_shots.clear();
+    }
+}
+
 /// The items armed for auto-use, cloned — every caller iterates the list while
 /// mutating the world (charging shots, dropping entries), which a borrow of the
 /// component cannot survive.
@@ -213,8 +237,14 @@ pub(crate) fn handle_request_auto_soul_shot(world: &mut World, client_id: u32, e
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
-    // `!player.isDead()` — a dead player can't toggle shots.
-    if is_dead(world, object_id) {
+    // `!isInStoreMode() && getActiveRequester() == null && !isDead()`.
+    if is_dead(world, object_id)
+        || world
+            .objects
+            .get_component::<crate::model::Player>(&object_id)
+            .is_some_and(|p| p.store_type != 0)
+        || crate::game_loop::character::requests::active_requester(world, object_id).is_some()
+    {
         return;
     }
     // The item must be in the inventory, and be a player shot we handle.

@@ -139,6 +139,7 @@ pub const REQUEST_OUST_PLEDGE_MEMBER: u8 = 0x29;
 pub const REQUEST_PLEDGE_INFO: u8 = 0x65;
 pub const REQUEST_PLEDGE_POWER: u8 = 0xCC;
 pub const REQUEST_START_PLEDGE_WAR: u8 = 0x03;
+pub const REQUEST_REPLY_START_PLEDGE_WAR: u8 = 0x04;
 pub const REQUEST_ALLY_INFO: u8 = 0x2E;
 pub const REQUEST_SET_PLEDGE_CREST: u8 = 0x09;
 pub const REQUEST_PLEDGE_CREST: u8 = 0x67;
@@ -150,7 +151,11 @@ pub const REQUEST_DISMISS_ALLY: u8 = 0x90;
 pub const REQUEST_SET_ALLY_CREST: u8 = 0x91;
 pub const REQUEST_ALLY_CREST: u8 = 0x92;
 pub const REQUEST_STOP_PLEDGE_WAR: u8 = 0x05;
+pub const REQUEST_REPLY_STOP_PLEDGE_WAR: u8 = 0x06;
 pub const REQUEST_SURRENDER_PLEDGE_WAR: u8 = 0x07;
+pub const REQUEST_REPLY_SURRENDER_PLEDGE_WAR: u8 = 0x08;
+pub const REQUEST_PLEDGE_EXTENDED_INFO: u8 = 0x66;
+pub const REQUEST_CHANGE_PET_NAME: u8 = 0x93;
 /// `RequestPledgeMemberList` — the clan window's roster tab, re-requested.
 /// Empty body.
 pub const REQUEST_PLEDGE_MEMBER_LIST: u8 = 0x4D;

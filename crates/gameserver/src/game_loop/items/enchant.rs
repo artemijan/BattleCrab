@@ -53,14 +53,15 @@ fn item_facts(world: &World, player: i32, object_id: i32) -> Option<(i32, i32)> 
 }
 
 /// `EnchantScrolls.useItem`: open the enchant window for a scroll — add the
-/// request and send `ChooseInventoryItem`. Blocked if another enchant is
-/// already in progress. (Called from `items::use_etc_item`.)
+/// request and send `ChooseInventoryItem`. Blocked, with Java's message, if
+/// any item window is already open. (Called from `items::use_etc_item`.)
 pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_object_id: i32) {
-    if world.objects.has_component::<EnchantRequest>(&player)
-        || world
-            .objects
-            .has_component::<crate::model::components::commerce::ShapeShiftRequest>(&player)
-    {
+    if crate::game_loop::helpers::has_item_request(world, player) {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            crate::network::server_packets::sm_ids::ANOTHER_ENCHANTMENT_IS_IN_PROGRESS_PLEASE_COMPLETE_THE_PREVIOUS_TASK_THEN_TRY_AGAIN,
+        );
         return;
     }
     let Some((scroll_item_id, _)) = item_facts(world, player, scroll_object_id) else {

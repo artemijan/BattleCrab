@@ -15,6 +15,8 @@ pub mod clan_hall_data;
 pub mod clan_level_data;
 pub mod clan_mastery_data;
 pub mod clan_shop_data;
+pub mod class_list_data;
+pub mod combination_items;
 pub mod cubic_data;
 pub mod cursed_weapon_data;
 pub mod daily_mission_data;
@@ -23,6 +25,7 @@ pub mod daily_mission_data;
 #[cfg(test)]
 pub(crate) mod dist;
 pub mod door_data;
+pub mod elemental_attribute_data;
 pub mod enchant_data;
 pub mod enchant_hp_bonus;
 pub mod enchant_item_options;
@@ -40,10 +43,12 @@ pub mod initial_shortcut;
 pub mod instance_data;
 pub mod item_auction_data;
 pub mod item_cond;
+pub mod item_crystallization;
 pub mod item_data;
 pub mod karma_loss_data;
 pub mod manor_data;
 pub mod map_region;
+pub mod mentor_coins;
 pub mod multisell_data;
 pub mod npc_ai_skills;
 pub mod npc_data;
@@ -259,8 +264,14 @@ pub struct GameData {
     pub enchant_hp_bonus: EnchantHpBonusData,
     /// `EnsoulData` — soul crystal options, stones and fees.
     pub ensoul: EnsoulData,
+    /// `ElementalAttributeData.xml` — the attribute stones and crystals.
+    pub elemental_items: elemental_attribute_data::ElementalAttributeData,
+    pub mentor_coins: mentor_coins::MentorCoins,
+    pub combination_items: combination_items::CombinationItemsData,
     /// `AppearanceItemData` — the appearance stones.
     pub appearance: appearance_data::AppearanceData,
+    /// `ItemCrystallizationData` — what crystallizing an item yields.
+    pub item_crystallization: item_crystallization::ItemCrystallizationData,
     /// `ClanLevelData` — the reputation each clan level costs, and the member
     /// caps per level.
     pub clan_levels: clan_level_data::ClanLevelData,
@@ -298,6 +309,8 @@ pub struct GameData {
     /// `SayuneData.xml` — the Sayune jump maps, see [`sayune_data::SayuneData`].
     pub sayune: sayune_data::SayuneData,
     pub categories: CategoryData,
+    /// `classList.xml`, the class display names.
+    pub class_list: class_list_data::ClassListData,
     pub cursed_weapons: CursedWeaponData,
     /// Control/flame tower spawns per castle, from `Siege.ini`.
     pub siege_towers: std::collections::HashMap<i32, Vec<crate::model::siege::SiegeSpawn>>,
@@ -417,6 +430,8 @@ impl GameData {
         let multisells =
             MultisellData::load_from(file_path, &item_data, custom_multisell_load, correct_prices);
         let appearance = appearance_data::AppearanceData::load_from(file_path, &item_data);
+        let item_crystallization =
+            item_crystallization::ItemCrystallizationData::load_from(file_path, &item_data);
         let clan_shop = clan_shop_data::ClanShopData::load_from(file_path, &item_data);
         let instance_templates = instance_data::InstanceData::load_from(file_path);
         let item_auctions = item_auction_data::ItemAuctionData::load_from(file_path);
@@ -427,6 +442,10 @@ impl GameData {
         let npc_data = NpcData::load_from_with(file_path, custom_npc_data);
         let cubic_data = CubicData::load_from(file_path);
         let agathions = AgathionData::load_from(file_path, &item_data, &skill_data);
+        let elemental_items =
+            elemental_attribute_data::ElementalAttributeData::load_from(file_path, &item_data);
+        let mentor_coins = mentor_coins::MentorCoins::load_from(file_path);
+        let combination_items = combination_items::CombinationItemsData::load_from(file_path);
         let clan_masteries = clan_mastery_data::ClanMasteryData::load_from(file_path, &skill_data);
         let fishing_data = FishingData::load_from(file_path);
         let four_sepulchers = FourSepulchersData::load_from(file_path);
@@ -458,7 +477,11 @@ impl GameData {
             karma: KarmaLossData::load_from_with(file_path, maximum_player_level),
             enchant_hp_bonus: EnchantHpBonusData::load_from(file_path),
             ensoul: EnsoulData::load_from(file_path),
+            elemental_items,
+            mentor_coins,
+            combination_items,
             appearance,
+            item_crystallization,
             clan_levels: clan_level_data::ClanLevelData::load_from(file_path),
             clan_masteries,
             clan_shop,
@@ -480,6 +503,7 @@ impl GameData {
             routes: RouteData::load_from(file_path),
             sayune: sayune_data::SayuneData::load_from(file_path),
             categories: CategoryData::load_from(file_path),
+            class_list: class_list_data::ClassListData::load_from(file_path),
             cursed_weapons: CursedWeaponData::load_from(file_path),
             siege_towers: siege_data::load_siege_towers(file_path),
             siege_schedule: siege_data::load_siege_schedule(file_path),
@@ -547,7 +571,11 @@ impl GameData {
             karma: KarmaLossData::empty(),
             enchant_hp_bonus: EnchantHpBonusData::empty(),
             ensoul: EnsoulData::empty(),
+            elemental_items: Default::default(),
+            mentor_coins: Default::default(),
+            combination_items: Default::default(),
             appearance: Default::default(),
+            item_crystallization: Default::default(),
             // Loaded, not empty: every clan-join path reads the member caps,
             // and a zero cap would refuse every invite (the file is 16 rows).
             clan_levels: clan_level_data::ClanLevelData::load_from(DIST_GAME),
@@ -571,6 +599,7 @@ impl GameData {
             routes: RouteData::default(),
             sayune: sayune_data::SayuneData::default(),
             categories: CategoryData::empty(),
+            class_list: Default::default(),
             cursed_weapons: CursedWeaponData::empty(),
             siege_towers: std::collections::HashMap::new(),
             siege_schedule: std::collections::HashMap::new(),

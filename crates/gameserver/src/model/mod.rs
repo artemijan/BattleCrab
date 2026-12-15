@@ -3,6 +3,7 @@
 //! to enter the world and display correctly. Inventory, skills, effects, and the
 //! full stat pipeline arrive in later milestones.
 
+pub mod attributes;
 pub mod boat;
 pub mod castle;
 pub mod clan;
@@ -10,6 +11,7 @@ pub mod clan_entry;
 pub mod clan_hall;
 pub mod class_names;
 pub mod command_channel;
+pub mod commission;
 pub mod components;
 pub mod cursed_weapon;
 pub mod door;
@@ -23,6 +25,7 @@ pub mod item_auction;
 pub mod mail;
 pub mod manor;
 pub mod matching_room;
+pub mod mentoring;
 pub mod monster_race;
 pub mod movement;
 pub mod npc;
@@ -44,6 +47,20 @@ use crate::data::admin_data::AccessLevel;
 /// real UserInfo capture. See [`Player::name_color`].
 pub const DEFAULT_NAME_COLOR: i32 = 0x00FF_FFFF;
 pub const DEFAULT_TITLE_COLOR: i32 = 0x00FF_FF77;
+/// Java `PlayerAppearance.DEFAULT_TITLE_COLOR`: a stored `title_color` equal
+/// to it is not restored (the access level's color stands), and it is the
+/// column's default.
+pub const APPEARANCE_DEFAULT_TITLE_COLOR: i32 = 0x00EC_F9A2;
+
+/// Java `Creature.setTitle` for a player: over 21 characters keeps the first
+/// 20.
+pub fn player_title(value: &str) -> String {
+    if value.encode_utf16().count() > 21 {
+        String::from_utf16_lossy(&value.encode_utf16().take(20).collect::<Vec<u16>>())
+    } else {
+        value.to_string()
+    }
+}
 
 /// `PlayerStat.MAX_VITALITY_POINTS` / `MIN_VITALITY_POINTS` — the bounds every
 /// vitality read and write clamps to. Lives here (rather than in
@@ -182,7 +199,15 @@ pub struct SubClass {
     pub level: i32,
     pub exp: i64,
     pub sp: i64,
+    /// `SubClassHolder._vitalityPoints`: each slot keeps its own pool.
+    pub vitality_points: i32,
+    /// `SubClassHolder._dualClass`: the Ertheia (or Raina-upgraded) dual
+    /// class. A dual slot is not held to `MaxSubclassLevel`.
+    pub dual: bool,
 }
+
+/// `Player.ORIGINAL_CLASS_VAR`.
+pub const ORIGINAL_CLASS_VAR: &str = "OriginalClass";
 
 /// The player residual core component: identity, class/appearance,
 /// progression counters, and the few flags nothing sweeps — everything
@@ -253,6 +278,15 @@ pub struct Player {
     /// event but the fight hasn't teleported them in yet (TvT registration
     /// window, G28). Blocks registering for a second event. Transient.
     pub registered_on_event: bool,
+    /// Java `Player._activeRequester`: who asked this player to trade,
+    /// befriend, duel, join a command channel or a party room. Read through
+    /// `character::requests::active_requester`, which drops it once the
+    /// requester's request has expired. Transient.
+    pub active_requester: Option<i32>,
+    /// Java `Player._requestExpireTime`: the game tick until which this
+    /// player's own request is pending (`onTransactionRequest`,
+    /// `blockRequest`). Transient.
+    pub request_expire_tick: u64,
     /// Inactive indices' worn hennas — dyes are per-subclass.
     pub hennas_by_index: std::collections::HashMap<i32, Vec<(i32, i32)>>,
     /// Inactive indices' shortcut bars.
@@ -260,6 +294,15 @@ pub struct Player {
     pub base_level: i32,
     pub base_exp: i64,
     pub base_sp: i64,
+    /// The base class's vitality pool while a subclass is active (the
+    /// `characters.vitality_points` column); `vitality_points` is the active
+    /// class's, as Java's `PlayerStat.getVitalityPoints` reads it.
+    pub base_vitality_points: i32,
+    /// Java `getOriginalClass()`: the class Hardin's re-awakening replaced,
+    /// stored as the `OriginalClass` variable. It names the base template
+    /// (`getBaseTemplate`): the root class the client is told and the
+    /// collision box.
+    pub original_class_id: Option<i32>,
     /// Java `Player._hero`. Set by the olympiad's period-end crowning
     /// (`olympiad::crown` → `admin::hero::set_hero`, G25) and cleared when the
     /// next period starts; a fresh session loads whatever was persisted.
@@ -604,6 +647,10 @@ pub struct Player {
     /// Cleared by the first deliberate action, which is Java's
     /// `Player.onActionRequest`.
     pub spawn_protect_end_tick: u64,
+    /// Java `Player._teleportProtectEndTime`, as an absolute world tick (0 =
+    /// none): armed by a teleport when `PlayerTeleportProtection` is set, and
+    /// real invulnerability while it lasts (`Player.isInvul`).
+    pub teleport_protect_end_tick: u64,
 }
 
 /// Port of `enums/ShotType`, narrowed to the kinds this slice charges. The
@@ -626,6 +673,66 @@ impl ShotType {
 }
 
 impl Player {
+    /// Java `Player.isSubClassActive()`.
+    /// `getBaseTemplate().getPlayerClass()`: the original class, else the
+    /// base class.
+    pub fn base_template_class(&self) -> i32 {
+        self.original_class_id.unwrap_or(self.base_class_id)
+    }
+
+    pub fn is_subclass_active(&self) -> bool {
+        self.class_index > 0
+    }
+
+    /// Java `getAbilityPoints()`: one point per level past 84.
+    pub fn ability_points(&self) -> i32 {
+        (self.level - 84).max(0)
+    }
+
+    /// Java `Player.isDualClassActive()`: the active slot is the dual class.
+    pub fn is_dual_class_active(&self) -> bool {
+        self.class_index > 0
+            && self
+                .subclasses
+                .iter()
+                .any(|s| s.class_index == self.class_index && s.dual)
+    }
+
+    /// Java `Player.hasDualClass()`.
+    pub fn has_dual_class(&self) -> bool {
+        self.subclasses.iter().any(|s| s.dual)
+    }
+
+    /// Java `Player.getDualClass()`, with the live progress when it is the
+    /// active slot.
+    pub fn dual_class(&self) -> Option<SubClass> {
+        self.live_subclasses().into_iter().find(|s| s.dual)
+    }
+
+    /// The subclass slots with the active one's live level, exp, sp and
+    /// vitality folded in. The port keeps the active class's progress on the
+    /// player (`level`, `exp`, …) and banks it into the slot on a switch; Java
+    /// reads and writes the holder directly.
+    pub fn live_subclasses(&self) -> Vec<SubClass> {
+        self.subclasses
+            .iter()
+            .map(|s| {
+                if s.class_index == self.class_index {
+                    SubClass {
+                        class_id: self.class_id,
+                        level: self.level,
+                        exp: self.exp,
+                        sp: self.sp,
+                        vitality_points: self.vitality_points,
+                        ..*s
+                    }
+                } else {
+                    *s
+                }
+            })
+            .collect()
+    }
+
     /// Java `PlayerAppearance.getVisibleClanId()` and its crest/ally siblings:
     /// while a cursed weapon is held the wielder shows **no pledge at all** —
     /// clan id, both crests, ally id and ally crest all report 0. The demon is
@@ -668,6 +775,12 @@ impl Player {
         } else {
             self.ally_crest_id
         }
+    }
+
+    /// Java `Player.isRegisteredOnEvent()`: signed up for an event, or
+    /// already in its arena.
+    pub fn is_registered_on_event(&self) -> bool {
+        self.registered_on_event || self.on_event
     }
 
     /// Java `Player.isGM()` — `getAccessLevel().isGm()`.
@@ -750,6 +863,7 @@ pub struct PlayerData {
     pub variables: components::player::PlayerVariables,
     /// `character_daily_rewards` (Java `DailyMissionPlayerEntry`s).
     pub daily_missions: components::player::DailyMissionEntries,
+    pub account_variables: components::player::AccountVariables,
     /// Saved pet rows, keyed by collar object id (Java's `pets` table).
     pub pets: components::summons::PlayerPets,
     /// The servitor that was out at logout (`character_summons`).
@@ -759,6 +873,9 @@ pub struct PlayerData {
     pub shortcuts: Shortcuts,
     pub macros: Macros,
     pub friends: components::social::Friends,
+    pub friend_memos: components::social::FriendMemos,
+    pub contacts: components::social::Contacts,
+    pub premium_items: components::social::PremiumItems,
     pub quests: components::social::Quests,
     /// Live skill-reuse cooldowns. Empty out of `from_char`; the real select
     /// path fills it from the DB via [`PlayerData::restore_reuses`].
@@ -832,6 +949,16 @@ pub struct PlayerView<'a> {
 }
 
 impl<'a> PlayerView<'a> {
+    /// Java `getAbilityPointsUsed()`: the active class's variable.
+    pub fn ability_points_used(&self) -> i32 {
+        let key = if self.p.is_dual_class_active() {
+            components::player::ABILITY_POINTS_USED_DUAL_CLASS
+        } else {
+            components::player::ABILITY_POINTS_USED_MAIN_CLASS
+        };
+        self.variables.map_or(0, |v| v.get_int(key, 0))
+    }
+
     pub fn of(objects: &'a crate::store::EntityStore, object_id: i32) -> Option<Self> {
         Some(Self {
             p: objects.get_component::<Player>(&object_id)?,

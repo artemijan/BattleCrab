@@ -405,6 +405,30 @@ fn faced_off(world: &World, caster_oid: i32, target_oid: i32) -> bool {
             != 0
 }
 
+/// `Formulas.calcCrit` for a magic skill: one roll.
+fn roll_magic_crit(world: &mut World, caster_oid: i32, target_oid: i32, skill: &Skill) -> bool {
+    let m_crit_rate = world
+        .objects
+        .get_component::<CombatStats>(&caster_oid)
+        .map(|c| c.m_crit_hit)
+        .unwrap_or(0.0);
+    let crit_roll = world.roll(1000);
+    // `DEFENCE_MAGIC_CRITICAL_RATE`/`_ADD` are the **target's**, read only when
+    // the skill has a negative effect.
+    let (def_m_crit_rate, def_m_crit_add) =
+        crate::game_loop::combat::defence_magic_crit_rate(world, target_oid);
+    formulas::magic::calc_magic_crit(
+        m_crit_rate,
+        skill.is_bad(),
+        def_m_crit_rate,
+        def_m_crit_add,
+        creature_level(world, caster_oid),
+        creature_level(world, target_oid),
+        world.data.combat_caps.max_m_crit_rate,
+        crit_roll,
+    )
+}
+
 pub(crate) fn apply_skill_effects(
     world: &mut World,
     caster_oid: i32,
@@ -418,27 +442,8 @@ pub(crate) fn apply_skill_effects(
     }
     // Magic crit is rolled once per cast (Java rolls in each instant effect's
     // `instant()`; one roll covers the single instant effect skills have).
-    let m_crit_rate = world
-        .objects
-        .get_component::<CombatStats>(&caster_oid)
-        .map(|c| c.m_crit_hit)
-        .unwrap_or(0.0);
-    let crit_roll = world.roll(1000);
-    // `DEFENCE_MAGIC_CRITICAL_RATE`/`_ADD` are the **target's**, read only when
-    // the skill has a negative effect.
-    let (def_m_crit_rate, def_m_crit_add) =
-        crate::game_loop::combat::defence_magic_crit_rate(world, target_oid);
-    let mcrit = skill.magic_type == 1
-        && formulas::magic::calc_magic_crit(
-            m_crit_rate,
-            skill.is_bad(),
-            def_m_crit_rate,
-            def_m_crit_add,
-            creature_level(world, caster_oid),
-            creature_level(world, target_oid),
-            world.data.combat_caps.max_m_crit_rate,
-            crit_roll,
-        );
+    // The roll is taken for every skill; only a magic one can crit.
+    let mcrit = roll_magic_crit(world, caster_oid, target_oid, skill) && skill.magic_type == 1;
 
     // Spiritshots (magic skills only, `useSpiritShot() == _magic == 1`): read
     // the charged flag once per cast for the damage/heal bonus; the shot is
@@ -1523,7 +1528,7 @@ pub(crate) fn apply_skill_effects(
     }
 
     if apply_continuous_effects(world, caster_oid, target_oid, skill, None) {
-        dam_over_time_crit_burst(world, caster_oid, target_oid, skill, mcrit);
+        dam_over_time_crit_burst(world, caster_oid, target_oid, skill);
         share_with_servitor(world, caster_oid, target_oid, skill);
     }
 }
@@ -1703,7 +1708,10 @@ fn share_with_servitor(world: &mut World, caster_oid: i32, target_oid: i32, skil
 
 /// `DamOverTime.onStart` — a magic (non-toggle) DoT bursts for `power * 10` on
 /// a magic-crit ("Tests show that 10 times HP DOT is taken during magic
-/// critical"), clamped to leave the target alive unless `canKill`.
+/// critical"), clamped to leave the target alive unless `canKill`. Each
+/// `DamOverTime` rolls its own crit, and the burst is a plain
+/// `reduceCurrentHp(…, isDOT, critical)`: no `doAttack` (rear damage,
+/// counter, reflect, absorbs) and no overhit.
 ///
 /// **Only on a debuff that landed.** `onStart` is driven by
 /// `EffectList.add(info)`, which `Skill.applyEffects` reaches only when
@@ -1711,29 +1719,20 @@ fn share_with_servitor(world: &mut World, caster_oid: i32, target_oid: i32, skil
 /// an inline note that `M.Crit can occur even if this skill is resisted` at that
 /// very spot, but that is aspirational: the shipped code does not burst on a
 /// resist, and neither does this.
-///
-/// (Java re-rolls the crit inside `onStart` rather than reusing the cast's;
-/// the port passes the cast's roll through, which keeps one roll per cast.)
-fn dam_over_time_crit_burst(
-    world: &mut World,
-    caster_oid: i32,
-    target_oid: i32,
-    skill: &Skill,
-    mcrit: bool,
-) {
-    if skill.magic_type != 1 || !mcrit {
+fn dam_over_time_crit_burst(world: &mut World, caster_oid: i32, target_oid: i32, skill: &Skill) {
+    if skill.operate_type == crate::model::skill::target::OperateType::Toggle
+        || skill.magic_type != 1
+    {
         return;
     }
     for effect in &skill.effects {
         let SkillEffect::DamOverTime {
-            power,
-            ticks,
-            can_kill,
+            power, can_kill, ..
         } = effect
         else {
             continue;
         };
-        if *ticks <= 0 {
+        if !roll_magic_crit(world, caster_oid, target_oid, skill) {
             continue;
         }
         let mut damage = *power * 10.0;
@@ -1747,22 +1746,20 @@ fn dam_over_time_crit_burst(
                 damage = cur_hp - 1.0;
             }
         }
-        if damage > 0.0 {
-            apply_skill_damage(
-                world,
-                caster_oid,
-                target_oid,
-                SkillHit {
-                    damage,
-                    crit: true,
-                    is_magic: true,
-                    over_hit: skill.over_hit,
-                    skill_id: skill.id,
-                    cast_range: skill.cast_range,
-                    ..Default::default()
-                },
-            );
-        }
+        crate::game_loop::combat::apply_physical_damage(
+            world,
+            caster_oid,
+            target_oid,
+            damage,
+            crate::game_loop::combat::DamageHit {
+                dot: true,
+                magic: true,
+                critical: true,
+                cast_range: skill.cast_range,
+                skill_id: skill.id,
+                ..crate::game_loop::combat::DamageHit::SKILL
+            },
+        );
     }
 }
 

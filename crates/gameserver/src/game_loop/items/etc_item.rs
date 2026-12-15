@@ -23,7 +23,7 @@ use tracing::warn;
 /// `ItemTemplate.handler`; only `ExtractableItems` (pack/box items) is
 /// implemented so far. Anything else is consumed as a no-op, matching Java's
 /// "Unmanaged Item handler" branch (logged, no visible effect to the player).
-pub(super) fn use_etc_item(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) {
+pub(crate) fn use_etc_item(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) {
     let handler = {
         let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
             return;
@@ -57,6 +57,30 @@ pub(super) fn use_etc_item(world: &mut World, client_id: u32, object_id: i32, it
         }
         ItemHandler::Appearance => {
             crate::game_loop::items::appearance::open(world, client_id, object_id, item_object_id)
+        }
+        ItemHandler::EnchantAttribute => crate::game_loop::items::attributes::open_stone(
+            world,
+            client_id,
+            object_id,
+            item_object_id,
+        ),
+        ItemHandler::ChangeAttributeCrystal => {
+            crate::game_loop::items::attributes::open_change_crystal(
+                world,
+                client_id,
+                object_id,
+                item_object_id,
+            )
+        }
+        // Java `NicknameColor`: open the color dialog for this item.
+        ItemHandler::NicknameColor => {
+            if let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) {
+                crate::game_loop::helpers::send_to_client(
+                    world,
+                    client_id,
+                    crate::network::server_packets::ex_change_nickname_ncolor(item_id),
+                );
+            }
         }
         ItemHandler::Recipes => crate::game_loop::commerce::crafting::learn_recipe(
             world,
@@ -562,7 +586,7 @@ fn check_consume(
         // by `servitor::recharge_shots` when the summon swings, in the count
         // the pet's level demands. Using one by hand does nothing.
         ActionType::SummonSoulshot | ActionType::SummonSpiritshot => false,
-        ActionType::Other => has_consume_skill,
+        ActionType::None | ActionType::Other => has_consume_skill,
     }
 }
 

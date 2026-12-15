@@ -552,6 +552,7 @@ fn restore_one(world: &mut World, row: db::OfflineTraderRow, store_type: u8) -> 
                     items,
                     title: row.title,
                     packaged: store_type == STORE_PACKAGE_SELL,
+                    locked: false,
                 },
             );
         }
@@ -573,6 +574,7 @@ fn restore_one(world: &mut World, row: db::OfflineTraderRow, store_type: u8) -> 
                 PrivateBuyStore {
                     items,
                     title: row.title,
+                    locked: false,
                 },
             );
         }

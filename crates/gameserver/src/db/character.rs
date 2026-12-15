@@ -31,6 +31,8 @@ pub struct ItemRow {
     /// The appearance from `item_variables` (`visualId`,
     /// `visualAppearanceStoneId`, `visualAppearanceLifetime`).
     pub appearance: crate::model::inventory::ItemAppearance,
+    /// Elemental attributes from `item_elementals`.
+    pub attributes: crate::model::attributes::ItemAttributes,
 }
 
 /// One `character_friends` row joined with the friend's character row
@@ -117,6 +119,9 @@ pub struct CharData {
     /// Account-scoped `account_gsdata` "PRIME_POINTS" (NCoin balance). Loaded at
     /// selection alongside the character row; not a `characters` column.
     pub prime_points: i32,
+    /// Every `account_gsdata` row of the account (Java `AccountVariables`),
+    /// loaded beside `prime_points`.
+    pub account_vars: Vec<(String, String)>,
     pub access_level: i32,
     pub noble: bool,
     /// `character_subclasses` rows for this character (class index 1..N).
@@ -157,6 +162,20 @@ pub struct CharData {
     /// `character_friends` joined with each friend's character row
     /// (`relation = 0`).
     pub friends: Vec<FriendInfo>,
+    /// `characters.title` / `title_color` (Java restores the color only when
+    /// it is not `PlayerAppearance.DEFAULT_TITLE_COLOR`).
+    pub title: String,
+    pub title_color: i32,
+    /// `character_friends.memo` of every row this character owns, friends
+    /// and blocks alike, keyed by the other character (Java
+    /// `CharInfoTable.getFriendMemo`, read on demand there).
+    pub friend_memos: Vec<(i32, String)>,
+    /// The mail contact list: the names behind `character_contacts`, minus
+    /// deleted characters and the owner (Java `ContactList.restore`).
+    pub contacts: Vec<String>,
+    /// `character_premium_items` rows: `(itemNum, itemId, itemCount,
+    /// itemSender)` (Java `Player.loadPremiumItemList`).
+    pub premium_items: Vec<(i32, i32, i64, String)>,
     /// `character_quests` rows grouped by quest name (Java
     /// `Quest.playerEnter`); only quests with a `<state>` row count.
     pub quests: std::collections::HashMap<String, crate::model::quest::QuestState>,
