@@ -17,7 +17,7 @@ pub const DUALBOX_CHECK_CONFIG_FILE: &str = "config/Custom/DualboxCheck.ini";
 #[derive(Debug, Clone, Default)]
 pub struct DualboxConfig {
     /// `DualboxCheckMaxPlayersPerIP` — characters per IP allowed in game at
-    /// once (2 here). No consumer yet: the port does not gate login on it.
+    /// once (0 here: unlimited). Read at character select.
     pub max_players_per_ip: i32,
     /// `DualboxCheckMaxOlympiadParticipantsPerIP` (1 here). No consumer yet.
     pub max_olympiad_participants_per_ip: i32,
