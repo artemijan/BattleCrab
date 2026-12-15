@@ -106,6 +106,11 @@ pub mod q00111_elrokian_hunters_proof;
 pub mod q00124_meeting_the_elroki;
 pub mod q00125_the_name_of_evil_1;
 pub mod q00126_the_name_of_evil_2;
+pub mod q00137_temple_champion_part1;
+pub mod q00138_temple_champion_part2;
+pub mod q00139_shadow_fox_part1;
+pub mod q00140_shadow_fox_part2;
+pub mod q00141_shadow_fox_part3;
 pub mod q00210_obtain_a_wolf_pet;
 pub mod q00344_1000_years_the_end_of_lamentation;
 pub mod q00420_little_wing;
@@ -130,6 +135,8 @@ pub mod q10335_request_to_find_sakum;
 pub mod q10336_divided_sakum_kanilov;
 pub mod q10337_sakums_impact;
 pub mod q10338_seize_your_destiny;
+pub mod q10358_divided_sakum_poslof;
+pub mod q10359_traces_of_evil;
 pub mod q10360_certification_of_fate;
 pub mod q10362_certification_of_the_seeker;
 pub mod q10363_request_of_the_seeker;
@@ -221,6 +228,11 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00124_meeting_the_elroki::Q00124MeetingTheElroki),
         Arc::new(q00125_the_name_of_evil_1::Q00125TheNameOfEvil1),
         Arc::new(q00126_the_name_of_evil_2::Q00126TheNameOfEvil2),
+        Arc::new(q00137_temple_champion_part1::Q00137TempleChampionPart1),
+        Arc::new(q00138_temple_champion_part2::Q00138TempleChampionPart2),
+        Arc::new(q00139_shadow_fox_part1::Q00139ShadowFoxPart1),
+        Arc::new(q00140_shadow_fox_part2::Q00140ShadowFoxPart2),
+        Arc::new(q00141_shadow_fox_part3::Q00141ShadowFoxPart3),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),
@@ -239,6 +251,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10335_request_to_find_sakum::Q10335RequestToFindSakum),
         Arc::new(q10336_divided_sakum_kanilov::Q10336DividedSakumKanilov),
         Arc::new(q10337_sakums_impact::Q10337SakumsImpact),
+        Arc::new(q10358_divided_sakum_poslof::Q10358DividedSakumPoslof),
+        Arc::new(q10359_traces_of_evil::Q10359TracesOfEvil),
         Arc::new(labyrinth_of_belis::LabyrinthOfBelis),
         Arc::new(q10320_lets_go_to_the_central_square::Q10320LetsGoToTheCentralSquare),
         Arc::new(q10321_qualifications_of_the_seeker::Q10321QualificationsOfTheSeeker),

@@ -268,6 +268,7 @@ mod talking_island_tests;
 mod target_reconsider_tests;
 mod teleport_cmds_tests;
 mod teleport_to_summon_tests;
+mod temple_fox_tests;
 mod third_class_transfer_tests;
 mod trade_request_tests;
 mod training_camp_tests;

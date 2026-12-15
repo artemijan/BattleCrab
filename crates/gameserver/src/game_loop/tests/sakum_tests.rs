@@ -223,3 +223,85 @@ fn q10337_sakums_impact() {
     event(&mut world, lef, Q10337, "33510-04.html");
     assert!(quest_completed(&world, PLAYER, Q10337));
 }
+
+const Q10358: &str = "Q10358_DividedSakumPoslof";
+const Q10359: &str = "Q10359_TracesOfEvil";
+
+/// Lef's hunt counts Zombie Warriors and Veelans only, his sketch sends the
+/// player after Poslof, and the Guildsman pays. F168: at cond 3 only Poslof
+/// counts, and Poslof is not a Veelan at cond 1.
+#[test]
+fn q10358_lef_and_poslof() {
+    let (mut world, _rx) = ti_world(33);
+    complete(&mut world, Q10337);
+    let lef = npc_here(&mut world, LEF);
+    let guide = npc_here(&mut world, GUILDSMAN);
+    talk(&mut world, lef, Q10358);
+    event(&mut world, lef, Q10358, "33510-03.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q10358), Some(1));
+    kill(&mut world, 27452);
+    for _ in 0..20 {
+        kill(&mut world, 20458);
+    }
+    for _ in 0..22 {
+        kill(&mut world, 20402);
+    }
+    assert_eq!(
+        quest_cond(&world, PLAYER, Q10358),
+        Some(1),
+        "Poslof is no Veelan"
+    );
+    kill(&mut world, 20402);
+    assert_eq!(quest_cond(&world, PLAYER, Q10358), Some(2));
+    talk(&mut world, lef, Q10358);
+    assert_eq!(quest_cond(&world, PLAYER, Q10358), Some(3));
+    assert_eq!(item_count(&world, PLAYER, 17585), 1, "Sakum's sketch");
+    kill(&mut world, 20458);
+    assert_eq!(quest_cond(&world, PLAYER, Q10358), Some(3), "F168");
+    kill(&mut world, 27452);
+    assert_eq!(quest_cond(&world, PLAYER, Q10358), Some(4));
+    event(&mut world, guide, Q10358, "31795-05.html");
+    assert!(quest_completed(&world, PLAYER, Q10358));
+}
+
+/// The Guildsman sends a human mage to Fred; twenty fragments later Fred
+/// names Raymond, who pays. Not for an Ertheia.
+#[test]
+fn q10359_fred_and_the_masters() {
+    let (mut world, mut rx) = ti_world(34);
+    // Human mystic.
+    set_level_race_class(&mut world, PLAYER, 34, 0, 10);
+    let guide = npc_here(&mut world, GUILDSMAN);
+    let fred = npc_here(&mut world, 33179);
+    let raymond = npc_here(&mut world, 30289);
+    talk(&mut world, guide, Q10359);
+    event(&mut world, guide, Q10359, "31795-04.htm");
+    assert_eq!(quest_cond(&world, PLAYER, Q10359), Some(1));
+    event(&mut world, fred, Q10359, "33179-03.htm");
+    assert_eq!(quest_cond(&world, PLAYER, Q10359), Some(2));
+    for _ in 0..500 {
+        if quest_cond(&world, PLAYER, Q10359) == Some(3) {
+            break;
+        }
+        kill(&mut world, 20067);
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q10359), Some(3));
+    talk(&mut world, fred, Q10359);
+    assert_eq!(quest_cond(&world, PLAYER, Q10359), Some(4), "a human mage");
+    assert_eq!(item_count(&world, PLAYER, 17586), 0);
+    drain(&mut rx);
+    talk(&mut world, raymond, Q10359);
+    assert!(
+        any_html(&mut rx).contains("urgent matter"),
+        "Raymond's human-mage page, not the one sending a fighter on"
+    );
+    event(&mut world, raymond, Q10359, "30289-10.html");
+    assert!(quest_completed(&world, PLAYER, Q10359));
+
+    let (mut ertheia, _erx) = ti_world(34);
+    set_level_race_class(&mut ertheia, PLAYER, 34, ERTHEIA, ERTHEIA_FIGHTER);
+    let g = npc_here(&mut ertheia, GUILDSMAN);
+    talk(&mut ertheia, g, Q10359);
+    event(&mut ertheia, g, Q10359, "31795-04.htm");
+    assert_eq!(quest_cond(&ertheia, PLAYER, Q10359), None);
+}

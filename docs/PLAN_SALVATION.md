@@ -1138,6 +1138,9 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F165 `//fcs` adds the first side's random damage multiplier to its pAtk where the second side multiplies by it, and a template id that doesn't exist throws on `new Monster(null)`. The port multiplies on both sides and shows nothing for an unknown id.
 - [x] F166 `BoatGludinRune` announces the departure from Gludin for Rune with 1624, "We are now departing for Gludin Harbor", although 1629 says Rune Harbor. The port uses 1629. The "make haste" line at Gludin (1628) stays, because the client also gives it Gludin's text and there is no Rune version.
 - [x] F167 Q10758's "Summon it, and do it right." button spawns another Windima (3 min) on every press, so a player can farm as many as they like. The port spawns one only when the player's last Windima is gone.
+- [x] F168 Q10358's kill handler counts a Poslof as a Veelan Bugbear Warrior at cond 1, and at cond 3 sets cond 4 on any of the three monsters, so a Zombie Warrior stands in for Poslof. The port counts only the two hunts at cond 1 and only Poslof at cond 3.
+- [x] F169 Q139 and Q141 credit a kill to a random party member on the right cond, then give the drop to the killer, who may not be on the quest; Q141 also moves the member's cond by the killer's report count. The port gives the drop to the member and counts the member's reports.
+- [x] F170 Reward and step buttons that check no step: Q138's reward (any cond), Q139's chest and reward, Q140's crystal exchange and reward, Q141's hunt-skipping report and reward. A crafted bypass paid the reward right after the start. The port checks the step each button belongs to.
 - [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
 - [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
 - [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
@@ -1638,6 +1641,11 @@ not hand-kept. The second is the 28 re-checks.
 - **10761–10764:** Vorbos's line. Thirty Turek Orcs; the Marionette's key (70%); Chertuba's key; ten chained spirits freed for Loosened Chains.
 - Engine: `QuestScript::on_quest_aborted` (Java `onQuestAborted`, called by `RequestQuestAbort`); `QuestCtx::tutorial_show_html`. **`deleteMe` now runs `onDecay`:** `delete_npc` used to only despawn. Like Java, it now goes through `Spawn.decreaseCount`, so a spawn-list NPC a script removes comes back after its respawn time instead of staying gone until restart (`npc::on_decay`, split out of `handle_npc_decay`).
 - Census: 82 ported. By start level: 1–19 21/21, 20–39 21/28.
+
+**New quests, batch 10 (the rest of 20–39: 10358, 10359, 137–141) — done 2026-12-15.** Levels 1–39 are complete.
+- **10358:** Lef's Divided Sakum, Poslof, the last of the Sakum line (F168). **10359:** Traces of Evil, the Guildsman and Fred, then one of eight masters by race and class; Java's eight race switches are kept as one table.
+- **137, 138:** Sylvain's Temple Champion. 137 waits for 134 and 135 (level 41, not yet ported). **139–141:** Shadow Fox: Mia, Kluck and Xenovia, Natools (F169, F170).
+- Census: 89 ported. By start level: 1–19 21/21, 20–39 28/28.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2331,12 +2339,12 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 475 to go (batches 8–9 done), by start-level band:
+- **R16. Quests.** 468 to go (batches 8–10 done), by start-level band:
 
   | Band | To do |
   |---|---|
   | 1–19 | 0 |
-  | 20–39 | 7 |
+  | 20–39 | 0 |
   | 40–59 | 54 |
   | 60–75 | 52 |
   | 76–84 | 83 |
