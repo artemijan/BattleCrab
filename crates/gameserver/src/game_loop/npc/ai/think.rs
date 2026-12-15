@@ -44,6 +44,13 @@ pub(super) fn think(world: &mut World, npc_oid: i32) {
     if helpers::is_dead(world, npc_oid) {
         return;
     }
+    // `disableCoreAI(true)`: no thinking, no aggro, no fighting back.
+    if world
+        .objects
+        .has_component::<crate::model::components::combat::CoreAiDisabled>(&npc_oid)
+    {
+        return;
+    }
     // A stunned/asleep/paralyzed mob does nothing at all — Java's `isDisabled()`
     // short-circuits `AttackableAI.onEvtThink`. A *rooted* one still thinks
     // (it can attack an adjacent target); the movement primitives refuse the
@@ -210,6 +217,12 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         let mut in_range = players_in_range_los(world, region, nx, ny, nz, aggro_range as f64);
         // Stealth / fake death (`isAggressiveTowards`).
         in_range.retain(|&pid| notices_target(world, npc_oid, pid));
+        // `ON_NPC_HATE`: a script may refuse a player before the hate lands
+        // (the Prison Guards ignore anyone without the race timer).
+        let npc_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
+        in_range.retain(|&pid| {
+            game_loop::quests::dispatch::notify_npc_hate(world, npc_oid, npc_id, pid)
+        });
         let mut newly_seen: Vec<i32> = Vec::new();
         if let Some(aggro) = world.objects.get_component_mut::<AggroList>(&npc_oid) {
             for player_oid in in_range {

@@ -76,6 +76,18 @@ pub(crate) fn hair_accessory_enabled(v: &crate::model::PlayerView) -> bool {
     })
 }
 
+/// `Player.getVisualHair()`, `getVisualHairColor()`, `getVisualFace()`: the
+/// Beauty Shop's look where one is set, the character's own otherwise.
+pub(crate) fn visual_appearance(v: &crate::model::PlayerView) -> (i32, i32, i32) {
+    use crate::model::components::player::{VISUAL_FACE_ID, VISUAL_HAIR_COLOR_ID, VISUAL_HAIR_ID};
+    let get = |key, own| v.variables.map_or(own, |vars| vars.get_int(key, own));
+    (
+        get(VISUAL_HAIR_ID, v.p.hair_style),
+        get(VISUAL_HAIR_COLOR_ID, v.p.hair_color),
+        get(VISUAL_FACE_ID, v.p.face),
+    )
+}
+
 pub fn user_info(
     v: &crate::model::PlayerView,
     data: &GameData,
@@ -182,9 +194,10 @@ pub fn user_info(
 
     // APPAREANCE (sic)
     w.write_i16(UserInfoType::Appearance.block_length() as i16);
-    w.write_i32(p.hair_style);
-    w.write_i32(p.hair_color);
-    w.write_i32(p.face);
+    let (hair, hair_color, face) = visual_appearance(v);
+    w.write_i32(hair);
+    w.write_i32(hair_color);
+    w.write_i32(face);
     w.write_u8(hair_accessory_enabled(v) as u8);
 
     // STATUS

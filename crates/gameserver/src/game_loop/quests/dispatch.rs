@@ -386,6 +386,43 @@ pub(crate) fn notify_aggro_range_enter(
     }
 }
 
+/// `ON_NPC_HATE` (`AttackableAI.thinkActive`'s aggro scan): whether every
+/// listening script lets `npc_oid` hate `player_oid`. With no listener the
+/// answer is yes.
+pub(crate) fn notify_npc_hate(
+    world: &mut World,
+    npc_oid: i32,
+    npc_id: i32,
+    player_oid: i32,
+) -> bool {
+    let registry = world.quests.clone();
+    let scripts = registry.npc_hate_quests(npc_id);
+    if scripts.is_empty() {
+        return true;
+    }
+    let Some(client_id) = helpers::client_for_player(world, player_oid) else {
+        return true;
+    };
+    scripts.into_iter().all(|script| {
+        let mut ctx = QuestCtx::new(world, client_id, player_oid, npc_oid, script.clone());
+        script.on_npc_hate(&mut ctx)
+    })
+}
+
+/// `ON_SUMMON_SPAWN`: a servitor came out for `owner_oid`.
+pub(crate) fn notify_summon_spawn(world: &mut World, owner_oid: i32, summon_oid: i32, npc_id: i32) {
+    let registry = world.quests.clone();
+    let scripts = registry.summon_spawn_quests(npc_id);
+    if scripts.is_empty() {
+        return;
+    }
+    let client_id = helpers::client_for_player(world, owner_oid).unwrap_or(0);
+    for script in scripts {
+        let mut ctx = QuestCtx::new(world, client_id, owner_oid, summon_oid, script.clone());
+        script.on_summon_spawn(&mut ctx);
+    }
+}
+
 /// `onSpellFinished`: a registered NPC's cast completed. The in-context
 /// player is the cast's target when that target is a player (Java passes it
 /// along); handlers that only touch the NPC work either way.
@@ -495,6 +532,7 @@ pub(crate) fn notify_skill_see(
     npc_oid: i32,
     npc_id: i32,
     skill_id: i32,
+    skill_level: i32,
     targets: &[i32],
 ) {
     let registry = world.quests.clone();
@@ -507,7 +545,7 @@ pub(crate) fn notify_skill_see(
     };
     for script in scripts {
         let mut ctx = QuestCtx::new(world, client_id, caster_oid, npc_oid, script.clone());
-        script.on_skill_see(&mut ctx, skill_id, targets);
+        script.on_skill_see(&mut ctx, skill_id, skill_level, targets);
     }
 }
 

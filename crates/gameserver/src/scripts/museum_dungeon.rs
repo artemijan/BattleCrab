@@ -163,7 +163,7 @@ impl QuestScript for MuseumDungeon {
         }
     }
 
-    fn on_skill_see(&self, ctx: &mut QuestCtx, skill_id: i32, _targets: &[i32]) {
+    fn on_skill_see(&self, ctx: &mut QuestCtx, skill_id: i32, _level: i32, _targets: &[i32]) {
         let npc = ctx.npc;
         if ctx.npc_script_value() != 0
             || skill_id != SPOIL

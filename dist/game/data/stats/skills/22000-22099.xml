@@ -1169,7 +1169,7 @@
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>1200</abnormalTime>
 		<abnormalType>VP_UP</abnormalType>
-		<affectObject>NOT_FRIEND</affectObject>
+		<affectObject>FRIEND</affectObject> <!-- F147: NOT_FRIEND from the cake reaches nobody -->
 		<affectRange>200</affectRange>
 		<affectScope>RANGE</affectScope>
 		<basicProperty>NONE</basicProperty>

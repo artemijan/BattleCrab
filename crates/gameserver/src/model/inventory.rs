@@ -409,6 +409,26 @@ pub struct Inventory {
     /// the ids are noted and `items::item_lock::drop_requests_of_removed`
     /// does it.
     removed_objects: Vec<i32>,
+    /// Java `_blockMode`/`_blockItems`: the item ids a transformation lets the
+    /// player handle (whitelist) or keeps from them (blacklist). Not stored;
+    /// set and cleared by the transformation.
+    block: Option<(InventoryBlockType, Vec<i32>)>,
+}
+
+/// Java `InventoryBlockType`; the client id is what `ItemList` writes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InventoryBlockType {
+    Blacklist,
+    Whitelist,
+}
+
+impl InventoryBlockType {
+    pub fn client_id(self) -> u8 {
+        match self {
+            InventoryBlockType::Blacklist => 0,
+            InventoryBlockType::Whitelist => 1,
+        }
+    }
 }
 
 // By hand: `Default` stops at 32-element arrays.
@@ -423,6 +443,7 @@ impl Default for Inventory {
             cached_load: 0,
             bag_changed: true,
             removed_objects: Vec::new(),
+            block: None,
         }
     }
 }
@@ -459,6 +480,34 @@ impl Inventory {
 
     pub fn items(&self) -> &[ItemInstance] {
         &self.items
+    }
+
+    /// Java `setInventoryBlock(items, mode)`.
+    pub fn set_block(&mut self, items: Vec<i32>, mode: InventoryBlockType) {
+        self.block = Some((mode, items));
+    }
+
+    /// Java `unblock()`.
+    pub fn unblock(&mut self) {
+        self.block = None;
+    }
+
+    /// Java `hasInventoryBlock` + `getBlockMode`/`getBlockItems`: the block
+    /// when one with items is set.
+    pub fn block(&self) -> Option<(InventoryBlockType, &[i32])> {
+        self.block
+            .as_ref()
+            .filter(|(_, ids)| !ids.is_empty())
+            .map(|(mode, ids)| (*mode, ids.as_slice()))
+    }
+
+    /// Java `canManipulateWithItemId`.
+    pub fn can_manipulate_with_item_id(&self, item_id: i32) -> bool {
+        match &self.block {
+            None => true,
+            Some((InventoryBlockType::Whitelist, ids)) => ids.contains(&item_id),
+            Some((InventoryBlockType::Blacklist, ids)) => !ids.contains(&item_id),
+        }
     }
 
     /// Java `PlayerInventory.getAvailableItems` — every **unequipped** instance

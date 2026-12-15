@@ -265,11 +265,15 @@ pub enum ItemHandler {
     #[default]
     None,
     ExtractableItems,
-    /// `ItemSkills`/`ItemSkillsTemplate` — casts the item's `<skills>` list
-    /// (potions, buff scrolls, …) via `ItemTemplate::item_skills`. Both Java
-    /// classes collapse to one variant: the only difference between them is
-    /// an Olympiad-mode guard, and there's no Olympiad here.
+    /// `ItemSkills` — casts the item's `<skills>` list (potions, buff
+    /// scrolls, …) via `ItemTemplate::item_skills`, refused in an Olympiad
+    /// match.
     ItemSkills,
+    /// `ItemSkillsTemplate` — the same cast without the Olympiad guard (the
+    /// two Full Bottle of Souls items).
+    ItemSkillsTemplate,
+    /// `Elixir extends ItemSkills` — refused to pets.
+    Elixir,
     /// `handlers/itemhandlers/Seed` — sow a manor seed on a monster: flags the
     /// mob with the seed, then casts the item's `<skills>` (the Sow skill).
     Seed,
@@ -328,6 +332,9 @@ pub enum ItemHandler {
     /// where a mounted rider feeds the mount they are sitting on.
     PetFood,
     NicknameColor,
+    /// `handlers/items/Bypass` — opens `data/html/item/<itemId>.htm`, whose
+    /// buttons send `item_<objectId>_…` bypasses (the Name Change Ticket).
+    Bypass,
 }
 
 impl ItemHandler {
@@ -437,6 +444,9 @@ pub enum EtcItemType {
     /// heal handlers add the `ADDITIONAL_POTION_*` bonuses for either.
     Potion,
     Elixir,
+    /// `SCROLL` — `ItemTemplate.isScroll()`, which lets `ItemSkillsTemplate`
+    /// use the item while its user is casting.
+    Scroll,
     /// `ENCHT_ATTR_RUNE` — the runes whose passives work from the bag
     /// (`Item.hasPassiveSkills`).
     EnchtAttrRune,
@@ -448,6 +458,7 @@ impl EtcItemType {
             Some("ARROW") => EtcItemType::Arrow,
             Some("POTION") => EtcItemType::Potion,
             Some("ELIXIR") => EtcItemType::Elixir,
+            Some("SCROLL") => EtcItemType::Scroll,
             Some("ENCHT_ATTR_RUNE") => EtcItemType::EnchtAttrRune,
             Some("BOLT") => EtcItemType::Bolt,
             Some("CASTLE_GUARD") => EtcItemType::CastleGuard,
@@ -489,7 +500,20 @@ impl EtcItemType {
     /// Any of the enchant-scroll kinds (Java `AbstractEnchantItem.isEnchantScroll`,
     /// narrowed to the scroll — not the support — types).
     pub fn is_enchant_scroll(self) -> bool {
-        self != EtcItemType::Other && !self.is_enchant_support()
+        matches!(
+            self,
+            EtcItemType::EnchtWp
+                | EtcItemType::EnchtAm
+                | EtcItemType::BlessEnchtWp
+                | EtcItemType::BlessEnchtAm
+                | EtcItemType::BlessEnchtAmDown
+                | EtcItemType::GiantEnchtWp
+                | EtcItemType::GiantEnchtAm
+                | EtcItemType::EnchtAttrCrystalEnchantWp
+                | EtcItemType::EnchtAttrCrystalEnchantAm
+                | EtcItemType::EnchtAttrAncientCrystalEnchantWp
+                | EtcItemType::EnchtAttrAncientCrystalEnchantAm
+        )
     }
 
     /// An `EnchantSupportItem` type (the `INC_PROP` family).

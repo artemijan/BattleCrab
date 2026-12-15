@@ -91,7 +91,10 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
             .has_component::<components::summons::PetOf>(&attacker_oid);
 
     (!attacker_is_wild_monster
-        && npc_template(world, target_oid).is_some_and(|t| t.is_auto_attackable()))
+        && (npc_template(world, target_oid).is_some_and(|t| t.is_auto_attackable())
+            || world
+                .objects
+                .has_component::<components::combat::AutoAttackableNpc>(&target_oid)))
         || crate::game_loop::siege::attackable_siege_tower(world, target_oid)
         || crate::game_loop::siege::attackable_siege_flag(world, target_oid)
         || crate::game_loop::siege::attackable_siege_guard(world, target_oid, attacker_oid)

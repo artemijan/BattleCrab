@@ -68,6 +68,7 @@ fn weapon_template(item_id: i32, name: &str, radius: i32, angle: i32) -> ItemTem
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
+        is_force_equip: false,
     }
 }
 

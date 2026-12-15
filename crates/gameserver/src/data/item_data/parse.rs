@@ -302,7 +302,8 @@ fn make_template(
 
     let handler = match attrs.get("handler").map(|s| s.as_str()) {
         Some("ExtractableItems") => ItemHandler::ExtractableItems,
-        Some("ItemSkills") | Some("ItemSkillsTemplate") => ItemHandler::ItemSkills,
+        Some("ItemSkills") => ItemHandler::ItemSkills,
+        Some("ItemSkillsTemplate") => ItemHandler::ItemSkillsTemplate,
         Some("Seed") => ItemHandler::Seed,
         Some("SoulShots") => ItemHandler::SoulShots,
         Some("SpiritShot") => ItemHandler::SpiritShot,
@@ -320,12 +321,9 @@ fn make_template(
         Some("RollingDice") => ItemHandler::RollingDice,
         Some("PetFood") => ItemHandler::PetFood,
         Some("NicknameColor") => ItemHandler::NicknameColor,
+        Some("Bypass") => ItemHandler::Bypass,
         Some("MercTicket") => ItemHandler::MercTicket,
-        // `Elixir extends ItemSkills` and adds one guard — "not a pet" — which
-        // the port gets for free: an etc-item use always arrives from a player's
-        // own inventory. So it collapses onto `ItemSkills`, the same way
-        // `ItemSkillsTemplate` does above.
-        Some("Elixir") => ItemHandler::ItemSkills,
+        Some("Elixir") => ItemHandler::Elixir,
         _ => ItemHandler::None,
     };
 
@@ -446,6 +444,11 @@ fn make_template(
         is_magic_weapon: kind == ItemKind::Weapon
             && attrs
                 .get("is_magic_weapon")
+                .map(|v| v == "true")
+                .unwrap_or(false),
+        is_force_equip: kind == ItemKind::Weapon
+            && attrs
+                .get("isForceEquip")
                 .map(|v| v == "true")
                 .unwrap_or(false),
         immediate_effect: attrs

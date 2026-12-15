@@ -69,6 +69,7 @@ pub(crate) fn run_reset(world: &mut World, weekly: bool) {
     crate::game_loop::character::reco::reset_recommends(world);
     crate::game_loop::character::training_camp::on_daily_reset(world);
     reset_world_chat_points(world);
+    reset_pc_lottery_ticket(world);
     // `OnDailyReset`, fired after the resets: `CharacterBirthday` is its one
     // listener here.
     super::birthday::check_birthdays(world);
@@ -175,6 +176,21 @@ fn reset_world_chat_points(world: &mut World) {
             oid,
             crate::network::server_packets::ex_world_chat_cnt(left),
         );
+    }
+}
+
+/// F141: the Adventure Guildsman's PC Café lottery ticket is one a day, as
+/// its page says; Java never clears the flag.
+fn reset_pc_lottery_ticket(world: &mut World) {
+    let var = crate::scripts::adventure_guildsman::USED_PC_LOTTERY_TICKET;
+    let _ = world
+        .db
+        .send(crate::db::DbCommand::DeleteCharacterVariableEverywhere {
+            var: var.to_string(),
+        });
+    let online: Vec<i32> = world.in_game_player_oids().collect();
+    for oid in online {
+        crate::game_loop::helpers::unset_player_var(world, oid, var);
     }
 }
 

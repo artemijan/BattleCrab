@@ -151,7 +151,7 @@ pub(crate) fn open_deposit_window(world: &mut World, client_id: u32) {
     )> = inv
         .unequipped_with_templates(&world.data.item_data)
         .filter(|(it, t)| {
-            crate::game_loop::items::item_lock::is_available(
+            crate::game_loop::items::item_lock::in_available_items(
                 world, player_oid, it, t, true, private,
             ) && t.is_depositable(private)
         })
@@ -733,8 +733,9 @@ pub(crate) fn handle_package_sendable_list(world: &mut World, client_id: u32, bo
         // `getAvailableItems(true, true, true)`: `isAvailable` with adena and
         // untradeables allowed, then freightable.
         .filter(|(it, t)| {
-            crate::game_loop::items::item_lock::is_available(world, player_oid, it, t, true, true)
-                && t.is_freightable
+            crate::game_loop::items::item_lock::in_available_items(
+                world, player_oid, it, t, true, true,
+            ) && t.is_freightable
         })
         .collect();
     let packets = [1, 2]

@@ -16,6 +16,8 @@ pub struct QuestRegistry {
     spawn: HashMap<i32, Vec<usize>>,
     skill_see: HashMap<i32, Vec<usize>>,
     aggro_enter: HashMap<i32, Vec<usize>>,
+    npc_hate: HashMap<i32, Vec<usize>>,
+    summon_spawn: HashMap<i32, Vec<usize>>,
     spell_finished: HashMap<i32, Vec<usize>>,
     creature_see: HashMap<i32, Vec<usize>>,
     move_finished: HashMap<i32, Vec<usize>>,
@@ -42,6 +44,8 @@ impl QuestRegistry {
         let mut spawn: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut skill_see: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut aggro_enter: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut npc_hate: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut summon_spawn: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut spell_finished: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut creature_see: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut move_finished: HashMap<i32, Vec<usize>> = HashMap::new();
@@ -82,6 +86,12 @@ impl QuestRegistry {
             }
             for &id in s.aggro_enter_npcs() {
                 aggro_enter.entry(id).or_default().push(idx);
+            }
+            for &id in s.npc_hate_npcs() {
+                npc_hate.entry(id).or_default().push(idx);
+            }
+            for &id in s.summon_spawn_npcs() {
+                summon_spawn.entry(id).or_default().push(idx);
             }
             for &id in s.spell_finished_npcs() {
                 spell_finished.entry(id).or_default().push(idx);
@@ -127,6 +137,8 @@ impl QuestRegistry {
             spawn,
             skill_see,
             aggro_enter,
+            npc_hate,
+            summon_spawn,
             creature_see,
             move_finished,
             route_finished,
@@ -236,6 +248,22 @@ impl QuestRegistry {
     /// Scripts listing `npc_id` as an aggro-range-enter NPC.
     pub fn aggro_enter_quests(&self, npc_id: i32) -> Vec<Arc<dyn QuestScript>> {
         self.aggro_enter
+            .get(&npc_id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Scripts listing `npc_id` as an `onNpcHate` NPC.
+    pub fn npc_hate_quests(&self, npc_id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.npc_hate
+            .get(&npc_id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Scripts listing `npc_id` as an `onSummonSpawn` summon.
+    pub fn summon_spawn_quests(&self, npc_id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.summon_spawn
             .get(&npc_id)
             .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
             .unwrap_or_default()

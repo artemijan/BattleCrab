@@ -19,6 +19,8 @@ pub(crate) const VILLAGE_MASTERS: [i32; 60] = [
     30681, 30685, 30687, 30689, 30694, 30699, 30704, 30845, 30847, 30849, //
     30854, 30857, 30862, 30865, 30894, 30897, 30900, 30905, 30910, 30913,
 ];
+mod aden_reconstructor_manager;
+pub(crate) mod adventure_guildsman;
 pub mod adventurers_guide;
 mod air_ship_controller;
 mod air_ship_gludio_gracia;
@@ -31,6 +33,7 @@ pub mod baby_pets;
 pub mod baium;
 mod beast_farm;
 pub mod black_judge;
+mod black_marketeer_of_mammon;
 pub mod castle_chamberlain;
 mod castle_services;
 mod chamber_of_prophecies;
@@ -38,11 +41,15 @@ pub mod clan_hall_auctioneer;
 pub mod clan_hall_door_manager;
 pub mod clan_hall_manager;
 pub mod clan_master;
+mod clan_trader;
+mod combat_npcs;
+mod delusion_teleport;
 mod den_of_evil;
 pub mod dimensional_merchant;
 mod elroki_teleporters;
 mod evil_incubator;
 pub mod faeron_training_grounds;
+mod fame_manager;
 mod forge_of_the_gods;
 mod fortress_of_the_dead;
 pub mod four_sepulchers;
@@ -51,21 +58,28 @@ mod handys_block_checker;
 pub mod hardin;
 mod harnak_underground_ruins;
 pub mod healer_trainer;
+mod hermuncus_minion;
 mod hot_springs;
 mod karaphon_habitat;
+mod la_vie_en_rose;
 pub mod labyrinth_of_belis;
 pub mod last_imperial_tomb;
 mod lekon;
 mod mammons;
+mod manor_manager;
 pub mod mentor_guide;
+mod minigame;
 mod misc_npcs;
 mod mob_behaviours;
 pub mod monk_of_chaos;
 pub mod monument_of_heroes;
 pub mod museum_dungeon;
 mod mysterious_wizard;
+mod name_change_ticket;
 pub mod nobless_master;
+mod nornil_teleport_device;
 mod nottingale;
+mod npc_buffers;
 pub mod oly_buffer;
 mod oly_manager;
 mod pagan_keys;
@@ -73,6 +87,8 @@ mod pagan_teleporters;
 pub mod pantheon;
 mod plains_of_dion;
 pub mod primeval_isle;
+mod proclaimer;
+pub(crate) mod provisional_halls;
 pub mod q00032_an_obvious_lie;
 pub mod q00033_make_a_pair_of_dress_shoes;
 pub mod q00034_in_search_of_cloth;
@@ -137,10 +153,14 @@ pub mod quest_common;
 pub mod raina;
 pub mod remembrance_tower;
 pub mod sailren_altar;
+mod servitor_npcs;
 pub mod shadow_weapons;
 pub(crate) mod sin_eater;
+mod star_stones;
+mod teleport_to_fantasy;
 mod teleport_to_race_track;
 pub mod teleport_with_charm;
+mod tersis_herald;
 pub mod third_class_transfer_quest;
 pub mod toyron;
 pub(crate) mod training_camp;
@@ -149,6 +169,8 @@ mod tunatun;
 pub mod tutorial;
 pub mod tvt;
 mod valakas_teleporters;
+mod warrior_fishing_block;
+mod weaver_olf;
 pub mod wyvern_manager;
 pub mod ye_segira_teleport_device;
 
@@ -201,6 +223,34 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10544_seeker_supplies::Q10544SeekerSupplies),
         Arc::new(museum_dungeon::MuseumDungeon),
         Arc::new(pantheon::Pantheon),
+        Arc::new(delusion_teleport::DelusionTeleport),
+        Arc::new(teleport_to_fantasy::TeleportToFantasy),
+        Arc::new(aden_reconstructor_manager::AdenReconstructorManager),
+        Arc::new(proclaimer::Proclaimer),
+        Arc::new(black_marketeer_of_mammon::BlackMarketeerOfMammon),
+        Arc::new(nornil_teleport_device::NornilTeleportDevice),
+        Arc::new(star_stones::StarStones),
+        Arc::new(clan_trader::ClanTrader),
+        Arc::new(fame_manager::FameManager),
+        Arc::new(servitor_npcs::ClanFlag),
+        Arc::new(servitor_npcs::GateOfUnlimitedSummoning),
+        Arc::new(servitor_npcs::TreeOfLife),
+        Arc::new(servitor_npcs::DivineBeast),
+        Arc::new(combat_npcs::AltarOfEvil),
+        Arc::new(combat_npcs::SummonPc),
+        Arc::new(combat_npcs::CrimsonHatuOtis),
+        Arc::new(combat_npcs::PrisonGuards),
+        Arc::new(manor_manager::ManorManager),
+        Arc::new(name_change_ticket::NameChangeTicket),
+        Arc::new(warrior_fishing_block::WarriorFishingBlock),
+        Arc::new(hermuncus_minion::HermuncusMinion),
+        Arc::new(weaver_olf::WeaverOlf),
+        Arc::new(tersis_herald::TersisHerald),
+        Arc::new(provisional_halls::ProvisionalHalls),
+        Arc::new(adventure_guildsman::AdventureGuildsman),
+        Arc::new(npc_buffers::NpcBuffers),
+        Arc::new(minigame::Minigame),
+        Arc::new(la_vie_en_rose::LaVieEnRose),
         Arc::new(raina::Raina),
         Arc::new(hardin::Hardin),
         Arc::new(adventurers_guide::AdventurersGuide),
@@ -319,6 +369,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(castle_services::CastleDoorManager),
         Arc::new(castle_services::CastleSiegeManager),
         Arc::new(castle_services::CastleTeleporter),
+        Arc::new(castle_services::CastleCourtMagician),
         // ai/others — slice 3: the small combat behaviours.
         Arc::new(mob_behaviours::PolymorphingOnAttack),
         Arc::new(mob_behaviours::PolymorphingAngel),

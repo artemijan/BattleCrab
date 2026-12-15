@@ -285,6 +285,10 @@ pub struct ItemTemplate {
     /// `<set name="is_magic_weapon">` (Java `Weapon._isMagicWeapon`; false for
     /// non-weapons) — splits the fighter/mage enchant rate groups.
     pub is_magic_weapon: bool,
+    /// `<set name="isForceEquip">` (Java `Weapon._isForceEquip`; false for
+    /// non-weapons): the combat flag and territory wards, which neither the
+    /// player (unless GM) nor a disarm takes off.
+    pub is_force_equip: bool,
     /// `<set name="immediate_effect">` / `<set name="ex_immediate_effect">`
     /// (Java `ItemTemplate.hasImmediateEffect`/`hasExImmediateEffect`, both
     /// default false). Either one makes `ItemSkillsTemplate` fire the item's

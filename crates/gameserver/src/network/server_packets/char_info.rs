@@ -194,9 +194,10 @@ pub fn char_info(
     w.write_f64(combat.client_atk_speed_multiplier()); // Java getAttackSpeedMultiplier (swing-anim rate)
     w.write_f64(collision.radius);
     w.write_f64(collision.height);
-    w.write_i32(p.hair_style); // visual hair
-    w.write_i32(p.hair_color);
-    w.write_i32(p.face);
+    let (hair, hair_color, face) = crate::network::user_info::visual_appearance(v);
+    w.write_i32(hair);
+    w.write_i32(hair_color);
+    w.write_i32(face);
     w.write_string(&p.title);
     // Java reads these through `PlayerAppearance.getVisible*`, which blanks the
     // whole pledge identity while a cursed weapon is held.

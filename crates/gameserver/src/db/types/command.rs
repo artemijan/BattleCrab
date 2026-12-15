@@ -393,6 +393,10 @@ pub enum DbCommand {
         var: String,
         value: String,
     },
+    /// `GlobalVariablesManager.remove(var)`.
+    DeleteGlobalVariable {
+        var: String,
+    },
     /// `Siege.saveSiegeClan` — register a clan for a castle's siege.
     SaveSiegeClan {
         castle_id: i32,
@@ -1000,6 +1004,11 @@ pub enum DbCommand {
     /// Harmless there and here: the online half runs straight after and writes
     /// the same 0 into memory.
     ResetWorldChatPoints,
+    /// `DELETE FROM character_variables WHERE var = ?`, every character's
+    /// copy: a daily flag the reset clears (F141).
+    DeleteCharacterVariableEverywhere {
+        var: String,
+    },
     /// Java `DailyResetManager.resetDailySkills`' offline half: drop the
     /// stored reuse rows of these skills. Java filters on `online = 0`; the
     /// port keeps no such column, and an online player's rows are rewritten

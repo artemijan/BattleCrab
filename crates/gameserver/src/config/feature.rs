@@ -98,6 +98,12 @@ pub struct FeatureConfig {
     /// `Clan` in Java, but forts do not exist on this dist, so nothing ever
     /// asks.
     pub fortress_blood_oath_count: i32,
+    /// `BloodAlliancePoints` / `BloodOathPoints` / `KnightsEpaulettePoints`
+    /// — the reputation the clan traders give for one Blood Alliance, ten
+    /// Blood Oaths and a hundred Knight's Epaulettes.
+    pub blood_alliance_points: i32,
+    pub blood_oath_points: i32,
+    pub knights_epaulette_points: i32,
 }
 
 impl Default for FeatureConfig {
@@ -145,6 +151,9 @@ impl Default for FeatureConfig {
             create_knight_unit_cost: 10_000,
             reinforce_knight_unit_cost: 5000,
             fortress_blood_oath_count: 1,
+            blood_alliance_points: 500,
+            blood_oath_points: 200,
+            knights_epaulette_points: 20,
         }
     }
 }
@@ -266,6 +275,10 @@ impl FeatureConfig {
                 .get_int("ReinforceKnightUnitCost", d.reinforce_knight_unit_cost),
             fortress_blood_oath_count: p
                 .get_int("FortressBloodOathCount", d.fortress_blood_oath_count),
+            blood_alliance_points: p.get_int("BloodAlliancePoints", d.blood_alliance_points),
+            blood_oath_points: p.get_int("BloodOathPoints", d.blood_oath_points),
+            knights_epaulette_points: p
+                .get_int("KnightsEpaulettePoints", d.knights_epaulette_points),
         }
     }
 }

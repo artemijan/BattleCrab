@@ -203,6 +203,12 @@ pub const EX: u8 = 0xFE;
 /// `ChatWorld` and `DailyTaskManager` both do, and dropping a Java side effect
 /// silently is how parity gaps hide. See [`crate::enums::ChatType::World`].
 pub const EX_WORLD_CHAT_CNT: i16 = 0x175;
+/// The Beauty Shop.
+pub const EX_SHOW_BEAUTY_MENU: i16 = 0x134;
+pub const EX_RESPONSE_BEAUTY_LIST: i16 = 0x135;
+pub const EX_RESPONSE_BEAUTY_REGIST_RESET: i16 = 0x136;
+pub const EX_RESPONSE_RESET_LIST: i16 = 0x137;
+pub const EX_BEAUTY_ITEM_LIST: i16 = 0x179;
 /// Mail / post (G30). `EX_REPLY_WRITE_POST` is what Java's `ExNoticePostSent`
 /// writes — the id name is Java's, the packet is the sent-confirmation.
 pub const EX_NOTICE_POST_ARRIVED: i16 = 0xAA;
@@ -250,8 +256,12 @@ pub const EX_IS_CHAR_NAME_CREATABLE: i16 = 0x10B;
 pub const EX_SEND_MANOR_LIST: i16 = 0x22;
 pub const EX_SHOW_CASTLE_INFO: i16 = 0x14;
 pub const EX_SHOW_FORTRESS_INFO: i16 = 0x15;
+pub const EX_SHOW_QUEST_INFO: i16 = 0x20;
 pub const EX_SHOW_SEED_INFO: i16 = 0x23;
 pub const EX_SHOW_CROP_INFO: i16 = 0x24;
+pub const EX_SHOW_SELL_CROP_LIST: i16 = 0x2C;
+pub const EX_SHOW_PROCURE_CROP_DETAIL: i16 = 0x79;
+pub const BUY_LIST_SEED: u8 = 0xE9;
 pub const EX_SHOW_MANOR_DEFAULT_INFO: i16 = 0x25;
 pub const EX_SHOW_SEED_SETTING: i16 = 0x26;
 pub const EX_SHOW_CROP_SETTING: i16 = 0x2B;

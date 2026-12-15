@@ -1,5 +1,6 @@
 mod appearance;
 mod augment;
+mod destroy;
 mod enchant;
 mod enchant_options;
 mod equip;
@@ -13,6 +14,7 @@ mod session;
 mod shots;
 mod storage;
 mod trade;
+mod transform_block;
 mod use_item;
 
 use super::*;

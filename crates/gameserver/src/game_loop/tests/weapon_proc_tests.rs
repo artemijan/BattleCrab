@@ -233,3 +233,76 @@ fn runes_in_the_bag_hold_their_passives() {
     sweep(&mut world);
     assert_eq!(option_skill(&world, XP_RUNE_SKILL), None);
 }
+
+// ---------------------------------------------------------------------------
+// F136: only a single-target cast sets off the weapon
+// ---------------------------------------------------------------------------
+
+const CURSED_STAFF_MAGIC_HOLD: i32 = 4873;
+const DRYAD_ROOT: i32 = 1201;
+const SHADOW_SNARE: i32 = 11058;
+const VOLCANO: i32 = 1419;
+/// A magic `RANGE` skill at an enemy.
+const DIVINE_CLOUD: i32 = 695;
+/// Whisper of Fear, the snare's zone.
+const WHISPER_OF_FEAR: i32 = 13323;
+
+/// The rule on the real data: a cast at one creature procs; a ground skill
+/// (whatever its scope) and an area skill do not.
+#[test]
+fn only_a_single_target_cast_procs_the_weapon() {
+    let (world, _rx) = proc_world();
+    assert!(skill(&world, WIND_STRIKE, 1).procs_weapon_skills());
+    assert!(skill(&world, BLESSED_BODY, 1).procs_weapon_skills());
+    assert!(
+        !skill(&world, SHADOW_SNARE, 1).procs_weapon_skills(),
+        "ground, single scope"
+    );
+    assert!(
+        !skill(&world, VOLCANO, 1).procs_weapon_skills(),
+        "ground, point blank"
+    );
+    assert!(
+        !skill(&world, DIVINE_CLOUD, 1).procs_weapon_skills(),
+        "an area skill"
+    );
+}
+
+/// Shadow Snare's only "target" is its caster, standing in for the point.
+/// With a Magic Hold staff and every roll won, the caster still does not
+/// root themselves.
+#[test]
+fn shadow_snare_does_not_root_its_caster() {
+    let (mut world, mut rx) = proc_world();
+    set_level(&mut world, PLAYER, 99);
+    grant_and_equip(&mut world, PLAYER, 1, CURSED_STAFF_MAGIC_HOLD);
+    let snare = skill(&world, SHADOW_SNARE, 1);
+    learn_skill(&mut world, PLAYER, &snare);
+    world
+        .objects
+        .get_component_mut::<Vitals>(&PLAYER)
+        .unwrap()
+        .cur_mp = 10_000.0;
+    drain(&mut rx);
+
+    world.force_rolls([0; 64]);
+    let mut body = Vec::new();
+    for v in [300i32, 0, 0, SHADOW_SNARE, 0] {
+        body.extend_from_slice(&v.to_le_bytes());
+    }
+    body.push(0);
+    handle_request_magic_skill_use_ground(&mut world, 1, &body);
+    advance_ticks(&mut world, 30);
+    world.clear_forced_rolls();
+
+    assert_eq!(
+        npc_count(&mut world, WHISPER_OF_FEAR),
+        1,
+        "the snare was cast"
+    );
+    assert!(
+        !has_sm(&drain(&mut rx), sm_ids::S1_HAS_BEEN_ACTIVATED),
+        "no proc"
+    );
+    assert_eq!(buff_level(&world, PLAYER, DRYAD_ROOT), None, "not rooted");
+}

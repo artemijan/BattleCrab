@@ -293,7 +293,7 @@ fn open_window(world: &World, viewer: i32, partner: i32) {
                 // `Item.isAvailable(viewer, true, lists_bound_items)`: an
                 // exempt viewer sees untradeables, and `addItem` still decides.
                 .filter(|(it, t)| {
-                    crate::game_loop::items::item_lock::is_available(
+                    crate::game_loop::items::item_lock::in_available_items(
                         world,
                         viewer,
                         it,
@@ -418,6 +418,9 @@ fn add_item(
     if !(crate::game_loop::items::item_lock::is_tradeable(world, &item, t) || gm_exempt)
         || t.is_quest_item
     {
+        return None;
+    }
+    if !crate::game_loop::items::item_lock::can_manipulate(world, me, item.item_id) {
         return None;
     }
     if count <= 0 || count > item.count || (!t.is_stackable && count > 1) {

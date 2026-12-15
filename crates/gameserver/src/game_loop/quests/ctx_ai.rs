@@ -175,6 +175,24 @@ impl QuestCtx<'_> {
         crate::game_loop::admin::effects::set_display_effect(self.world, npc, state);
     }
 
+    /// `npc.setAutoAttackable(true)`.
+    pub fn npc_set_auto_attackable(&mut self, npc: i32) {
+        if !self.simulated {
+            self.world
+                .objects
+                .add_components(&npc, crate::model::components::combat::AutoAttackableNpc);
+        }
+    }
+
+    /// `npc.disableCoreAI(true)`.
+    pub fn npc_disable_core_ai(&mut self, npc: i32) {
+        if !self.simulated {
+            self.world
+                .objects
+                .add_components(&npc, crate::model::components::combat::CoreAiDisabled);
+        }
+    }
+
     /// `npc.setInvul(value)`.
     pub fn npc_set_invul(&mut self, npc: i32, value: bool) {
         use crate::model::components::player::AdminFlags;
@@ -204,6 +222,11 @@ impl QuestCtx<'_> {
     /// `player.getTarget()`'s object id.
     pub fn player_target(&self) -> Option<i32> {
         crate::game_loop::combat::target::current(self.world, self.player)
+    }
+
+    /// `npc.getTarget()`'s object id.
+    pub fn npc_target(&self, npc: i32) -> Option<i32> {
+        crate::game_loop::combat::target::current(self.world, npc)
     }
 
     /// `new SkillHolder(id, level).getSkill().applyEffects(effector, effected)`.

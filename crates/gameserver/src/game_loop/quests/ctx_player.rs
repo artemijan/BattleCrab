@@ -440,6 +440,22 @@ impl<'w> QuestCtx<'w> {
         crate::game_loop::death::teleport_player(self.world, self.player, x, y, z);
     }
 
+    /// `player.teleToLocation(new Location(x, y, z, heading))`: the player
+    /// lands facing `heading`.
+    pub fn teleport_to_with_heading(&mut self, x: i32, y: i32, z: i32, heading: i32) {
+        if self.simulated {
+            return;
+        }
+        if let Some(pos) = self
+            .world
+            .objects
+            .get_component_mut::<crate::model::components::space::Position>(&self.player)
+        {
+            pos.heading = heading;
+        }
+        crate::game_loop::death::teleport_player(self.world, self.player, x, y, z);
+    }
+
     /// `player.teleToLocation(loc, true)`: landing within the configured
     /// teleport offset of the point.
     pub fn teleport_scattered(&mut self, x: i32, y: i32, z: i32) {
@@ -478,6 +494,14 @@ impl<'w> QuestCtx<'w> {
             return;
         }
         crate::game_loop::helpers::set_player_var_int(self.world, self.player, key, value);
+    }
+
+    /// `player.getVariables().set(key, value)` for a string value.
+    pub fn set_player_var(&mut self, key: &str, value: &str) {
+        if self.simulated {
+            return;
+        }
+        crate::game_loop::helpers::set_player_var(self.world, self.player, key, value);
     }
 
     /// `player.getVariables().remove(key)`.

@@ -371,6 +371,32 @@ pub(crate) fn disband_party(world: &mut World, party_id: u32) {
     }
 }
 
+/// After `player` is renamed: the other members' party windows are wiped
+/// and redrawn (`broadcastToPartyMembers(player, PartySmallWindowDeleteAll)`,
+/// then `PartySmallWindowAll` to each of them).
+pub(crate) fn redraw_windows_of_others(world: &mut World, player: i32) {
+    let Some(PartyRef(party_id)) = world.objects.get_component::<PartyRef>(&player).copied() else {
+        return;
+    };
+    let Some(party) = world.parties.get(&party_id) else {
+        return;
+    };
+    let (leader, rule, members) = (party.leader(), party.distribution, party.members.clone());
+    for &m in members.iter().filter(|&&m| m != player) {
+        send_to_player(world, m, server_packets::party_small_window_delete_all());
+        let others: Vec<PartyMemberView> = members
+            .iter()
+            .filter(|&&o| o != m)
+            .filter_map(|&o| member_view(world, o))
+            .collect();
+        send_to_player(
+            world,
+            m,
+            server_packets::party_small_window_all(leader, rule.id(), &others),
+        );
+    }
+}
+
 /// Player left the world (logout/restart/disconnect): party + request
 /// cleanup. Called by `store_and_remove_player`.
 pub(crate) fn on_player_leave_world(world: &mut World, object_id: i32) {

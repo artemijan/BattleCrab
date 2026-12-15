@@ -172,7 +172,7 @@ impl QuestScript for BeastFarm {
         None
     }
 
-    fn on_skill_see(&self, ctx: &mut QuestCtx, skill_id: i32, targets: &[i32]) {
+    fn on_skill_see(&self, ctx: &mut QuestCtx, skill_id: i32, _level: i32, targets: &[i32]) {
         if !targets.contains(&ctx.npc)
             || !(SKILL_GOLDEN_SPICE..=SKILL_SGRADE_CRYSTAL_SPICE).contains(&skill_id)
         {

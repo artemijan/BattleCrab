@@ -382,6 +382,10 @@ pub const CL_PLEDGE_WAR: i32 = 1 << 5;
 /// academy member with a sponsor (`RequestPledgeSetAcademyMaster`).
 pub const CL_APPRENTICE: i32 = 1 << 8;
 
+/// `ClanAccess.MEMBER_FAME` (ordinal 9) — trade the clan's Blood Alliance,
+/// Blood Oaths and Knight's Epaulettes for reputation at the clan traders.
+pub const CL_MEMBER_FAME: i32 = 1 << 9;
+
 /// `ClanPrivilege.CL_REGISTER_CREST` (ordinal 7) — required to register/
 /// delete a clan or large crest.
 pub const CL_REGISTER_CREST: i32 = 1 << 7;

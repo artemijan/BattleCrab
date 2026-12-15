@@ -134,6 +134,7 @@ fn items_tests_template() -> crate::data::item_data::template::ItemTemplate {
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
+        is_force_equip: false,
     }
 }
 

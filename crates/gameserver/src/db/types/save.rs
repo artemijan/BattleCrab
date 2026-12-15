@@ -119,6 +119,9 @@ pub struct PlayerSnapshot {
     /// `characters.title` / `title_color`.
     pub title: String,
     pub title_color: i32,
+    /// `characters.char_name`: Java's `UPDATE_CHARACTER` writes it, so a
+    /// rename (Name Change Ticket, `//changename`) survives a relog.
+    pub name: String,
 }
 
 impl PlayerSnapshot {
@@ -169,6 +172,7 @@ impl PlayerSnapshot {
             bookmark_slot: p.bookmark_slot,
             title: p.title.clone(),
             title_color: p.title_color,
+            name: p.name.clone(),
             // The column is Java's absolute "exp before the death"; the live
             // side keeps the delta, so re-add the current total. Zero when
             // there is nothing to restore, which is also what Java writes once

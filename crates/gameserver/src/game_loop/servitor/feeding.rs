@@ -541,14 +541,21 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
         return;
     }
 
-    // The handler, as Java's `useItem` dispatches it for a pet. Only `PetFood`
-    // is ported for pets: `ItemSkills` and `Elixir` (pet potions and scrolls)
-    // come with R12h. The player-only shot handlers answer "cannot carry", and
-    // an item with no handler "cannot use".
+    // The handler, as Java's `useItem` dispatches it for a pet: food, the
+    // item-skill family, and the player-only shot handlers, which answer
+    // "cannot carry". An item with no handler "cannot use".
     use crate::data::item_data::kinds::ItemHandler;
     match template.as_ref().map(|t| t.handler) {
         Some(ItemHandler::PetFood) => {}
-        Some(ItemHandler::None) | None | Some(ItemHandler::ItemSkills) => {
+        Some(
+            h @ (ItemHandler::ItemSkills | ItemHandler::ItemSkillsTemplate | ItemHandler::Elixir),
+        ) => {
+            if super::pet_items::use_item(world, owner, pet_oid, object_id, h) {
+                finish_pet_use(world, owner, pet_oid, object_id, item_id, reuse);
+            }
+            return;
+        }
+        Some(ItemHandler::None) | None => {
             notify_owner(world, owner, sm_ids::THIS_PET_CANNOT_USE_THIS_ITEM, &[]);
             return;
         }
@@ -584,6 +591,19 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
             &[],
         );
     }
+    finish_pet_use(world, owner, pet_oid, object_id, item_id, reuse);
+}
+
+/// `useItem` after a handler answered `true`: the reuse stamp, `PetItemList`
+/// and `updateAndBroadcastStatus`.
+fn finish_pet_use(
+    world: &mut World,
+    owner: i32,
+    pet_oid: i32,
+    object_id: i32,
+    item_id: i32,
+    reuse: i32,
+) {
     // Fixed (F134): Java stamps the owner, while the check above reads the
     // pet, so a pet's item reuse never held. The stamp goes on the pet.
     if reuse > 0 {

@@ -137,35 +137,38 @@ fn a_pet_survives_an_unsummon_round_trip() {
     );
 }
 
-/// Destroying the collar destroys the pet bound to it — Java unsummons it and
-/// deletes the row. Object ids are recycled, so a surviving row would
+/// The collar of a pet that is out cannot be destroyed; once the pet is
+/// back in it, destroying the collar deletes the pet's row (Java's
+/// `DELETE FROM pets`). Object ids are recycled, so a surviving row would
 /// eventually hand a stale pet to an unrelated item.
 #[test]
 fn destroying_the_collar_drops_the_saved_pet() {
     let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let mut t = crate::data::item_data::template::ItemTemplate::default();
+    t.item_id = WOLF_COLLAR;
+    t.name = "Wolf Collar".into();
+    t.kind = crate::data::item_data::kinds::ItemKind::Etc;
+    world.data.item_data.insert_for_test(t);
     let collar = give_collar(&mut world);
     park_collar(&mut world, collar);
-    let _ = summon_pet(&mut world, OWNER).unwrap();
+    let pet_oid = summon_pet(&mut world, OWNER).unwrap();
     crate::game_loop::servitor::sync_pet_row(&mut world, OWNER);
-    assert!(
-        world
-            .objects
-            .get_component::<PlayerPets>(&OWNER)
-            .unwrap()
-            .0
-            .contains_key(&collar)
-    );
+    drain(&mut rx);
 
     let mut body = Vec::new();
     body.extend_from_slice(&collar.to_le_bytes());
     body.extend_from_slice(&1i64.to_le_bytes());
     items::handle_request_destroy_item(&mut world, CID, &body);
+    assert!(pet_of(&world, OWNER).is_some(), "the pet stays out");
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::AS_YOUR_PET_IS_CURRENTLY_OUT_ITS_SUMMONING_ITEM_CANNOT_BE_DESTROYED
+    ));
 
-    assert!(
-        pet_of(&world, OWNER).is_none(),
-        "the summoned pet is unsummoned with its collar"
-    );
+    crate::game_loop::servitor::unsummon(&mut world, pet_oid);
+    world.tick += 20; // past the Transaction flood protector
+    items::handle_request_destroy_item(&mut world, CID, &body);
     assert!(
         !world
             .objects
@@ -173,7 +176,7 @@ fn destroying_the_collar_drops_the_saved_pet() {
             .unwrap()
             .0
             .contains_key(&collar),
-        "and its saved row goes with it"
+        "the saved row goes with the collar"
     );
 }
 

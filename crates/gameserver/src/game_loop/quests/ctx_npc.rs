@@ -640,6 +640,15 @@ impl<'w> QuestCtx<'w> {
         self.set_npc_var_int_of(self.npc, key, value);
     }
 
+    /// [`Self::npc_var_int`] of another NPC.
+    pub fn npc_var_int_of(&self, npc: i32, key: &str) -> i32 {
+        self.world
+            .objects
+            .get_component::<crate::model::npc::Npc>(&npc)
+            .and_then(|n| n.vars.get(key).copied())
+            .unwrap_or(0)
+    }
+
     /// [`Self::set_npc_var_int`] on another NPC.
     pub fn set_npc_var_int_of(&mut self, npc: i32, key: &str, value: i32) {
         if self.simulated {
@@ -715,6 +724,17 @@ impl<'w> QuestCtx<'w> {
             return;
         };
         let pkt = server_packets::npc_say(self.npc, npc.npc_id, npc_string_id);
+        self.send(pkt);
+    }
+
+    /// `player.sendPacket(new NpcSay(npc, chatType, npcStringId))`: the
+    /// in-context NPC's line in another `ChatType`, to the acting player only
+    /// (the Proclaimers' `WHISPER`).
+    pub fn npc_say_typed_to_player(&mut self, chat_type: i32, npc_string_id: i32) {
+        let Some(npc_id) = crate::game_loop::npc::npc_id_of(self.world, self.npc) else {
+            return;
+        };
+        let pkt = server_packets::npc_say_typed(self.npc, npc_id, chat_type, npc_string_id);
         self.send(pkt);
     }
 

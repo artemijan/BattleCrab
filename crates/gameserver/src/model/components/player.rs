@@ -187,6 +187,12 @@ pub const VITALITY_ITEMS_USED: &str = "VITALITY_ITEMS_USED";
 /// accessory is drawn (absent = shown). Read by `CharSelectionInfo`.
 pub const HAIR_ACCESSORY_ENABLED: &str = "HAIR_ACCESSORY_ENABLED";
 
+/// `Player.setVisualHair`/`setVisualHairColor`/`setVisualFace`: the Beauty
+/// Shop's look, over the character's own while set.
+pub const VISUAL_HAIR_ID: &str = "visualHairId";
+pub const VISUAL_HAIR_COLOR_ID: &str = "visualHairColorId";
+pub const VISUAL_FACE_ID: &str = "visualFaceId";
+
 /// `PlayerVariables.ABILITY_POINTS_USED_MAIN_CLASS` /
 /// `ABILITY_POINTS_USED_DUAL_CLASS`: the ability points spent, per class.
 pub const ABILITY_POINTS_USED_MAIN_CLASS: &str = "ABILITY_POINTS_USED";

@@ -5,7 +5,8 @@
 //! Scope: display id (always == the transform id here; no template carries a
 //! `displayId` attribute), the `FLYING` flag, per-gender `collision` /
 //! `moving` (walk+run) / `skills`, the `<actions>` action-bar list
-//! (`ExBasicActionList`), and the `<base>` combat overrides.
+//! (`ExBasicActionList`), the `<items>` inventory block, and the `<base>`
+//! combat overrides.
 //!
 //! **Deliberately not ported: `<stats>`, `<defense>`, `<magicDefense>` and
 //! `<levels>`** — the `SKIP(census)` sits on the parser's element match, where
@@ -143,6 +144,11 @@ pub struct TransformTemplate {
     /// branch). All 174 templates carry one; untransforming restores the
     /// default list (`ExBasicActionList.STATIC_PACKET`).
     pub actions: Vec<i32>,
+    /// `<items>` — Java `AdditionalItemHolder`s, `(item id, allowed)`: the
+    /// allowed ones become the inventory whitelist on transform, the others
+    /// the blacklist (12 templates carry the block).
+    #[serde(default)]
+    pub items: Vec<(i32, bool)>,
 }
 
 /// A transform (`Transform`): id, display id, flying flag, and the two gender
@@ -230,6 +236,13 @@ impl TransformData {
         self.by_id.get(&id)
     }
 
+    /// Add one `<transform>` from XML text, as the loader would.
+    #[cfg(test)]
+    pub(crate) fn insert_xml_for_test(&mut self, xml: &str) {
+        let t = parse(xml).expect("test transform parses");
+        self.by_id.insert(t.id, t);
+    }
+
     /// Whether `id` is a transform-granted skill (Dismount 839, Dissonance
     /// 5437, …). These live in the `SkillBook` only while the transform is
     /// active and must never reach `character_skills` — a row that leaks there
@@ -258,6 +271,7 @@ fn parse(content: &str) -> Option<Transform> {
     // so the text event that follows the open tag has to be routed to the
     // gender block that opened it.
     let mut in_actions = false;
+    let mut in_items = false;
 
     let handle =
         |e: &quick_xml::events::BytesStart, tmpl: &mut TransformTemplate, in_skills: &mut bool| {
@@ -333,6 +347,15 @@ fn parse(content: &str) -> Option<Transform> {
                     in_skills = false;
                 }
                 "actions" => in_actions = true,
+                "items" => in_items = true,
+                "item" if in_items => {
+                    let tmpl = if gender == 0 { &mut male } else { &mut female };
+                    if let Some(item_id) = attr(&e, "id").and_then(|s| s.parse().ok()) {
+                        // `parseBoolean(attrs, "allowed")`: absent reads false.
+                        let allowed = attr(&e, "allowed").as_deref() == Some("true");
+                        tmpl.items.push((item_id, allowed));
+                    }
+                }
                 _ => {
                     let tmpl = if gender == 0 { &mut male } else { &mut female };
                     handle(&e, tmpl, &mut in_skills);
@@ -344,6 +367,7 @@ fn parse(content: &str) -> Option<Transform> {
                     .extend(t.split_whitespace().filter_map(|s| s.parse::<i32>().ok()));
             }
             Ok(Event::End(e)) if e.name().as_ref() == "actions" => in_actions = false,
+            Ok(Event::End(e)) if e.name().as_ref() == "items" => in_items = false,
             Ok(Event::End(e)) if e.name().as_ref() == "skills" => in_skills = false,
             Ok(Event::Eof) => break,
             Err(_) => break,
@@ -420,6 +444,40 @@ mod tests {
         let f = t.female.base.as_ref().expect("female <base>");
         assert_eq!(f.p_atk, Some(10.0), "female base is the female block's");
         assert_eq!(f.attack_type.as_deref(), Some("FIST"));
+    }
+
+    /// `<items>` per gender, as `(id, allowed)`; a missing `allowed` reads
+    /// false, as Java's `parseBoolean` does.
+    #[test]
+    fn items_parse_per_gender() {
+        let xml = r#"
+        <list>
+          <transform id="4243" type="COMBAT">
+            <Male>
+              <items>
+                <item id="57" allowed="true" />
+                <item id="1463" />
+              </items>
+            </Male>
+            <Female>
+              <items>
+                <item id="1835" allowed="false" />
+              </items>
+            </Female>
+          </transform>
+        </list>"#;
+        let t = parse(xml).expect("parses");
+        assert_eq!(t.male.items, vec![(57, true), (1463, false)]);
+        assert_eq!(t.female.items, vec![(1835, false)]);
+    }
+
+    /// The dist's fortress forms carry a one-item whitelist.
+    #[test]
+    fn the_dist_frog_whitelists_adena() {
+        let data = TransformData::load_from(crate::data::DIST_GAME);
+        let frog = data.get(111).expect("transform 111");
+        assert_eq!(frog.male.items, vec![(57, true)]);
+        assert_eq!(frog.female.items, vec![(57, true)]);
     }
 
     /// A template with no `<base>` must report `None`, not a zero-filled block:

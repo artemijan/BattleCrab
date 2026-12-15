@@ -526,6 +526,7 @@ fn charcoal_spoil_mob(world: &mut World) -> i32 {
             enchant_enabled: false,
             enchant_limit: 0,
             is_magic_weapon: false,
+            is_force_equip: false,
         });
     let mut t = crate::data::npc_data::default_template(40777);
     t.type_name = "Monster".into();

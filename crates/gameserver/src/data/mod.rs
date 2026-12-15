@@ -7,6 +7,7 @@ pub mod admin_data;
 pub mod agathion_data;
 pub mod appearance_data;
 pub mod armor_set_data;
+pub mod beauty_shop;
 pub mod buy_list_data;
 pub mod castle_siege_guards;
 pub mod castle_zone_data;
@@ -240,6 +241,8 @@ pub struct GameData {
     pub skill_trees: SkillTreeData,
     /// `SellBuffData.xml` — the skills a player buff shop may list.
     pub sell_buff_data: sell_buff_data::SellBuffData,
+    /// `BeautyShop.xml`.
+    pub beauty_shop: beauty_shop::BeautyShopData,
     /// Clan (pledge/sub-pledge) skill trees — see [`PledgeSkillTreeData`].
     pub pledge_skill_trees: PledgeSkillTreeData,
     pub stat_bonus: StatBonus,
@@ -459,6 +462,7 @@ impl GameData {
             player_templates,
             skill_trees: SkillTreeData::load_from(file_path),
             sell_buff_data: sell_buff_data::SellBuffData::load_from(file_path),
+            beauty_shop: beauty_shop::BeautyShopData::load_from(file_path),
             pledge_skill_trees: PledgeSkillTreeData::load_from(file_path),
             stat_bonus: StatBonus::load_from(file_path),
             action_data: ActionData::load_from(file_path),
@@ -553,6 +557,7 @@ impl GameData {
             player_templates: PlayerTemplateData::empty(),
             skill_trees: SkillTreeData::empty(),
             sell_buff_data: sell_buff_data::SellBuffData::default(),
+            beauty_shop: beauty_shop::BeautyShopData::default(),
             pledge_skill_trees: PledgeSkillTreeData::empty(),
             stat_bonus: StatBonus::empty(),
             action_data: ActionData::empty(),

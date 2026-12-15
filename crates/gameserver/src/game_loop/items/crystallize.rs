@@ -2,9 +2,6 @@
 //! `InCrystallize` state), `RequestCrystallizeItem` melts the item into its
 //! crystals and the rolled extras, `RequestCrystallizeItemCancel` closes the
 //! estimate. Rewards come from `ItemCrystallizationData`.
-//!
-//! Java's `Inventory.canManipulateWithItemId` gate always passes here: only
-//! transformations block items in Java, and the port's transformations do not.
 
 use crate::data::item_crystallization::ChanceItem;
 use crate::game_loop::character::inventory;
@@ -156,6 +153,10 @@ pub(crate) fn handle_request_crystallize_estimate(world: &mut World, client_id: 
         send_action_failed(world, client_id);
         return;
     }
+    if !super::item_lock::can_manipulate(world, player, f.item_id) {
+        crate::game_loop::helpers::send_message(world, client_id, "You cannot use this item.");
+        return;
+    }
     if !skill_enough(world, f.item_id, level) {
         skill_too_low(world, client_id);
         return;
@@ -223,6 +224,10 @@ pub(crate) fn handle_request_crystallize_item(world: &mut World, client_id: u32,
         return;
     }
     if !crystallizable(world, f.item_id) {
+        send_sm_bare_to_client(world, client_id, sm_ids::THIS_ITEM_CANNOT_BE_CRYSTALLIZED);
+        return;
+    }
+    if !super::item_lock::can_manipulate(world, player, f.item_id) {
         send_sm_bare_to_client(world, client_id, sm_ids::THIS_ITEM_CANNOT_BE_CRYSTALLIZED);
         return;
     }

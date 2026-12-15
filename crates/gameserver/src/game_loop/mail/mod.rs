@@ -201,7 +201,7 @@ pub(crate) fn handle_post_item_list(world: &mut World, client_id: u32) {
         .map(|inv| {
             inv.unequipped_with_templates(&world.data.item_data)
                 .filter(|(it, t)| {
-                    crate::game_loop::items::item_lock::is_available(
+                    crate::game_loop::items::item_lock::in_available_items(
                         world, player, it, t, true, false,
                     )
                 })

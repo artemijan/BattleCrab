@@ -950,6 +950,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // get a `CharInfo` that already carries the buffed speed and visuals.
     crate::game_loop::skills::effects::restore_persisted_buffs(world, object_id, &pending_buffs);
     crate::game_loop::items::item_reuse::send_restored_groups(world, client_id, object_id);
+    // `EnterWorld`: `ExBeautyItemList` when the race and sex have a list.
+    crate::game_loop::character::beauty_shop::send_item_list(world, object_id);
     // Java `EnterWorld.runImpl`'s GM branch: apply the configured default GM
     // state (builder-hide / invul / invis / silence / diet) before the spawn
     // broadcast, so an invisible GM is never described to nearby players.

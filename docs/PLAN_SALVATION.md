@@ -1124,6 +1124,25 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F133 `RequestRefineCancel` calls `reduceAdena(…, true)`, which already sends `YOU_DO_NOT_HAVE_ENOUGH_ADENA`, then sends it again itself. The port sends it once (R12e).
 - [x] F134 `RequestPetUseItem` checks the **pet's** item reuse but stamps the **owner** after a successful use, so a pet item's reuse never holds. The port stamps the pet (R12f).
 - [x] F135 `restoreItemReuse` sends `ExUseSharedGroupItem` for restored group items, but it runs inside `client.load` before `setClient`, and `Player.sendPacket` drops packets with no client: the client shows no group cooldown after a relog. The port sends them at enter-world (R12f).
+- [x] F154 `RequestRegistBeauty` skips the hair's price when the hair is unchanged but charges the colour whenever one is sent, so a player changing only the face pays again for the colour they already wear. The port charges the colour only when the hair or the colour changes.
+- [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
+- [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
+- [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
+- [x] F150 `Minigame.onEvent` returns the event name, and `showResult` sends a bare string as a chat line, so `teleport1`/`teleport2` tell the player "teleport1". The port sends nothing.
+- [x] F149 Sumiel's pattern rolls `getRandom(8)` for each of nine pots, so the ninth furnace never shows. The port rolls all nine.
+- [x] F148 Sumiel adds a skill-finish listener every time her pattern ends and removes `ON_CREATURE_SKILL_USE` listeners, a different event, so none is ever removed. After a retry each Torch Light counts once per listener, moving two pots or spending two attempts; hits in the 4 s after a win or the last miss still count; and the same player's later Torch Light, with the room cleared, throws on its null room. The port checks each cast once, only between the pattern's end and the try's end.
+- [x] F147 Skill 22035 (cake 106's buff once F144 pairs it) has `affectObject` `NOT_FRIEND`. From an NPC caster `NotFriend` is `target.isAutoAttackable(npc)`, false for a player near a Folk cake, so the cake buffs nobody. The port's datapack says `FRIEND`, like the holiday tree's 2139.
+- [x] F146 `NpcBufferAI` reschedules itself after the skill's `reuseDelay`, and the cakes' and the tree's buffs have none: the task runs again at 0 ms, a spin for as long as the NPC stands. The port retries after a second when there is no reuse.
+- [x] F145 `NpcBufferAI` calls `npc.doCast(skill)` with no target set, and the `TARGET` handler returns nothing for a null target, so a buffer whose skill targets one creature (cake 139's 22250, the Protection Stones' Arcane Protection) never casts. The port aims those at the summoner, whose buff level the stones already scale from.
+- [x] F144 `NpcBuffersData.xml` gives cake 106 the buff 22250 and cake 139 the buff 22035. Cake 106 comes from skill 22034 and cake 139 from 22249, each one id before its own buff. The port pairs 106 with 22035 and 139 with 22250.
+- [x] F143 `CastleCourtMagician`'s `giveTalismanR_active` opens multisell 789 for levels 85–89, the R85 *passive* list its `giveTalismanR_passive` also opens. The active lists are 793–796, and 793 names the court magicians as its NPCs. The port opens 793.
+- [x] F142 The Adventure Guildsman spends and pays PC points with `setPcCafePoints` alone, so the client's counter shows the old total until something else sends `ExPCCafePointInfo`. The port sends it with every change (`pc_cafe::set_points`).
+- [x] F141 The Guildsman's lottery page says one ticket a day after 6:30 AM, but `USED_PC_LOTTERY_TICKET` is set for good and nothing clears it, so each character gets one ticket ever. The port clears it in the daily reset.
+- [x] F140 The Guildsman's `GROUP_MELODY` holds four melodies, but its page offers six and the set says "6 Melodies": `melody 4` (Harp) and `melody 5` (Lute) index past the array and throw, and the 120-point set casts four. The port has all six (Harp 9278, Lute 9275).
+- [x] F139 `TersisHerald` arms `TEXT_SPAM` once with `getTimers().addTimer`, so the heralds shout one line five minutes after a dragon falls and never again in their four hours, and `DESPAWN_NPCS` cancels it through `cancelQuestTimer`, a different timer list. The port shouts every five minutes until they leave.
+- [x] F138 `WeaverOlf` unseals only when `getAdena() > price`, so a player holding exactly the fee is told they lack adena. The port takes the fee from anyone who has it.
+- [x] F137 `HermuncusMinion`'s `teleport <id>` takes any id on either list from anyone with 150 000 adena: the awakening check and the level-90 split apply only to the list it draws, so a hand-typed bypass skips both. The port answers only a place the list would offer.
+- [x] F136 `SkillCaster.callSkill` rolls the weapon's `ON_MAGIC_SKILL` procs and the augment-option procs once per affected creature. A ground skill's target is the caster standing in for the point (`Ground.java`), and `Single.java` adds the caster for a GROUND skill, twice over: Shadow Snare (11058/11241) with a Magic Hold weapon (Dryad Root on magic) could root its own caster, with two rolls per cast. Poison Swarm (10522) does the same with an augment's attack proc. The user's rule replaces Java's here: only a skill aimed at one chosen creature sets off the weapon, never a mass or a ground skill (`Skill::procs_weapon_skills`, checked once before the proc loop).
 - [x] F132 `Hero.computeNewHeroes` looks for the old heroes' hero items through `getAvailableItems(false, false, false)`, which leaves out untradeable items, hero items among them, so an online old hero keeps them until `deleteItemsInDb`'s rows are missed at the next restart. The port destroys them in memory too, sparing the access levels the delete spares.
 - [x] F131 `Pet.transferItem` sends the owner an `InventoryUpdate` only when the item merges into a stack the owner already holds, so an item taken from the pet into an empty slot stays out of the client's bag until the next full item list. The port always sends the update.
 - [x] F130 `TradeList.addItem` finds the item through `World.findObject`, not the owner's inventory, and never asks whether it is equipped, so a hand-made `SetPrivateStoreListSell` lists another player's item (the sale then fails and locks the store) or the owner's worn gear. The port lists only the owner's unequipped items (R12d).
@@ -2094,29 +2113,120 @@ D7 systems come last.
     packets at enter-world (F135). Census entry removed.
   - [x] `DailyResetManager.resetDailySkills` (2510, 22180) and
     `resetDailyItems` (47387, which `ExtractableItems` now keeps).
-- **R12h. Pet item skills.** Found during R12f: `RequestPetUseItem` runs the
-  item's handler for the pet, and 274 `for_npc` items use `ItemSkills` (99
-  of them with a reuse) and 10 `Elixir`. The port's pet window only handles
-  `PetFood`; the rest answer `THIS_PET_CANNOT_USE_THIS_ITEM`. To port:
-  `ItemSkillsTemplate`'s pet branch (the `isTradeable` refusal,
-  `YOUR_PET_USES_S1`, the cast by the pet), `Elixir`'s pet refusal, then
-  `PetItemList` and the status update.
-- **R12g. Transformation item lists.** Found during R12e: a transformation's
-  `<items>` (12 templates: the fortress ones and two event ones) set
-  `PlayerInventory.setInventoryBlock` white- or blacklists, cleared on
-  untransform. Java checks `canManipulateWithItemId` in `UseItem`, drop,
-  destroy, crystallize and its estimate, unequip, auto soulshots,
-  `TradeList.addItem` and `getUniqueItems`. The port parses none of it.
-- **R13. NPC services from `ai/others`** (no name match): NpcBuffers,
-  Proclaimer, FameManager, CastleAmbassador, CastleCourtMagician, ClanTrader,
-  ManorManager, BlackMarketeerOfMammon, WeaverOlf, LaVieEnRose,
-  NameChangeTicket, Minigame, AltarOfEvil, StarStones, EnergySeeds,
-  PrisonGuards, SummonPc, DivineBeast, Servitors (ClanFlag,
-  GateOfUnlimitedSummoning, TreeOfLife), Ballista, CrimsonHatuOtis,
-  TersisHerald, ProvisionalHalls, AdenReconstructorManager,
-  AdventureGuildsman, SupportUnitCaptain, DelusionTeleport,
-  NornilTeleportDevice, HermuncusMinion, TeleportToFantasy and
-  WarriorFishingBlock. (HealerTrainer came with R1c.)
+- [x] **R12g. Transformation item lists.** Found during R12e. Done:
+  - [x] `<items>` parsed per gender; `apply_transform_state` sets the
+    whitelist, then the blacklist (which replaces it, as in Java), and the
+    revert clears it. The block lives on `Inventory`, like Java's
+    `PlayerInventory`, and is not stored.
+  - [x] `canManipulateWithItemId` at `UseItem` (with the dead check),
+    `RequestDropItem`, `RequestDestroyItem`, `RequestCrystallizeItem` and
+    `RequestCrystallizeEstimate`, `RequestUnEquipItem`, `RequestAutoSoulShot`
+    (enable), both `TradeList.addItem` ports, and the
+    `getAvailableItems(allowAdena, …)` lists (trade start, warehouse deposit,
+    freight, mail, commission) through `item_lock::in_available_items`.
+  - [x] `ItemList`/`ExQuestItemList` write the block.
+  - [x] `RequestUnEquipItem`'s other gates: mid-attack/mid-cast
+    (`YOU_CANNOT_CHANGE_WEAPONS_DURING_AN_ATTACK`), blocked/alike-dead,
+    force-equip for non-GMs. `isForceEquip` is parsed; the mount's
+    `disarmWeapons` refuses a force-equip weapon too.
+  - Left for R20: the combat-flag checks in unequip and disarm. Not ported:
+    the CtF event's `blockAllItems` (the event is not ported).
+- [x] **R12h. Pet item skills.** Found during R12f. Done:
+  - [x] `servitor/pet_items.rs`: `ItemSkillsTemplate.onItemUse` with the pet
+    as the user: the tradable refusal (`YOUR_PET_CANNOT_CARRY_THIS_ITEM`),
+    the silent item and skill reuse checks, the skill conditions against
+    the pet's target, the casting check (potions, elixirs and scrolls go
+    through it), `YOUR_PET_USES_S1` to the owner, the immediate effect or
+    the pet's own cast, the skill stamp, `checkConsume` from the pet's bag.
+    Then the item stamp (F134), `PetItemList` and the status update.
+  - [x] Handlers split as in Java: `ItemSkills` (refused in an Olympiad
+    match, for a pet by its owner's), `ItemSkillsTemplate` (items
+    10410/10411, no guard), `Elixir` (refused to pets). The port had
+    collapsed all three, so players could use item skills in a match.
+  - [x] `EXTRACT_ITEM` (`Restoration`/`RestorationRandom`) item skills stop
+    the use when the bag is past 80 %, with Java's message 7452, which
+    `ExtractableItems` now sends too (it sent `YOUR_INVENTORY_IS_FULL`).
+  - [x] `EtcItemType::Scroll` parsed (`isScroll`).
+- [x] **R12i. RequestDestroyItem in Java's order.** Done:
+  - [x] A count below 1 gets message 163 (below 0 also punishes); the
+    Transaction flood check runs after it, in the handler, with its own
+    text ("You are destroying items too fast."), so the opcode left the
+    dispatch table.
+  - [x] Store owner or trade in progress (1065), an open enchant window
+    (4148), the item the current cast consumes (98).
+  - [x] A GM's object id from another player's bag goes through
+    `admin_delete_item`; a player's gets 98.
+  - [x] `DestroyAllItems` off: an undestroyable item is refused unless the
+    destroyer is a GM, and a cursed weapon always is; a hero weapon gets
+    1845. A non-stackable count above 1 is punished.
+  - [x] A collar whose pet is out or ridden is refused (557). The port
+    had unsummoned the pet and destroyed the collar. Any other collar
+    still takes its pet row with it.
+  - [x] A worn item comes off first with its message (417 or 1064, the
+    enchant level). The result is sent as "disappeared" (301 with the
+    count, else 1818), which the port never sent.
+- **R13. NPC services from `ai/others`** (no name match). About 6,700
+  lines of Java across 33 scripts, split by what each needs.
+  - [x] **R13a. Dialogs, teleports and exchanges on existing hooks.**
+    DelusionTeleport (no spawn sets `Level`, so every return is to Rune, as
+    in Java), TeleportToFantasy, AdenReconstructorManager, Proclaimer (new
+    `npc_say_typed_to_player` for its whisper), BlackMarketeerOfMammon,
+    NornilTeleportDevice, StarStones (the skill-see hook now carries the
+    skill level), ClanTrader (`BloodAlliancePoints`, `BloodOathPoints`,
+    `KnightsEpaulettePoints` added to Feature config; `CL_MEMBER_FAME`),
+    FameManager. Tests in `ai_others_tests.rs`.
+  - [x] **R13b. Scripts that need new hooks.** Two hooks added to the
+    script framework: `on_npc_hate` (asked in the aggressive mob's aggro
+    scan before it hates a player) and `on_summon_spawn` (servitors and
+    pets, with timers). `spawn_summoned_npc_at` attaches the summoner
+    before the spawn scripts run, as Java's `setSummoner` before `spawnMe`
+    (the totems and plain summons use it). New `QuestCtx::visible_players`.
+    Ported: ClanFlag, GateOfUnlimitedSummoning, TreeOfLife, DivineBeast
+    (`servitor_npcs.rs`), AltarOfEvil, SummonPc, CrimsonHatuOtis,
+    PrisonGuards (`combat_npcs.rs`).
+    - Found on the way: `onSpellFinished` fired at the end of the cool
+      phase, and never for a skill without a cool time. It now fires in
+      `finishSkill`'s place, right after the effects, as in Java.
+    - The Rifter casts its pull where it stands; Java's
+      `addSkillCastDesire` would walk it into the 600 cast range first.
+      The port has no cast-desire intention for script casts yet.
+  - [x] **R13c. Larger services.**
+    - ManorManager: greeting and help pages, and its side of the
+      `manor_menu_select` bypass (seed shop `BuyListSeed`, crop sale
+      `ExShowSellCropList`, harvester buylist, `ExShowProcureCropDetail`).
+      The chamberlain's side gained Java's owner and maintenance checks,
+      and both now send no next-period list before the manor is approved.
+    - NameChangeTicket, with the `Bypass` item handler, the `item_` bypass
+      and one shared rename (`character::rename`) that `//changename` uses
+      too. The character save now writes `char_name`, so a rename survives
+      a relog. F137–F139 came from this batch.
+    - WarriorFishingBlock, HermuncusMinion, WeaverOlf, TersisHerald.
+    - ProvisionalHalls: lease, entry and exit, the weekly reset timer
+      re-armed at boot from its global variable, and the hall's functions
+      dropped when the lease ends.
+    - AdventureGuildsman (F140–F142) and CastleCourtMagician (F143). The
+      magician's `squadSkill` answers "no other skills to learn", as Java
+      does with no sub-pledge tree in this datapack.
+    - NpcBuffers (F144–F147).
+    - Minigame (F148–F152), with `Npc.setAutoAttackable` and
+      `disableCoreAI` as the `AutoAttackableNpc` and `CoreAiDisabled`
+      markers.
+    - EnergySeeds moved to R17's Gracia seeds sub-slice: its spawns, the
+      zone kick and the door open/close all follow `GraciaSeedsManager`'s
+      Seed of Destruction state.
+    - LaVieEnRose went with R13d.
+  - [x] **R13d. Beauty Shop.** `data::beauty_shop` (F153),
+    `character::beauty_shop` with `RequestShowBeautyList`,
+    `RequestRegistBeauty` (F154), `RequestShowResetShopList` and
+    `NotifyExitBeautyShop`, the five server packets, `ExBeautyItemList` at
+    enter-world, and the `visualHairId`/`visualHairColorId`/`visualFaceId`
+    variables drawn by UserInfo and CharInfo. LaVieEnRose opens the shop.
+  - SupportUnitCaptain waits with fortresses too: every page turns on
+    the fort's owner clan.
+  - CastleAmbassador and Ballista wait with fortresses (D7): one reads
+    and sets the fort's state, the other pays out only during a fort
+    siege, and the port has no fortress model.
+  (HealerTrainer came with R1c.)
 - **R14. Handlers with no name match.** Item handlers BlessedSoulShots,
   CharmOfCourage, FatedSupportBox, PaulinasSupportBox, SpecialXMas, EventItem,
   Harvester. `features/SkillTransfer`. `village_master/ProofOfCourage` and
@@ -2159,8 +2269,8 @@ D7 systems come last.
   MessiahOuter, MysticTavern, TaintedDimension, AdventOfDelusion,
   CastleDungeon, and BalthusKnights (partly ported). FortressDungeon waits for
   R20, CeremonyOfChaos for R21. Gracia's seeds (`GraciaSeedsManager`, the
-  SoD/SoI controllers, the Seed of Annihilation and Hellbound areas) are one
-  sub-slice.
+  SoD/SoI controllers, the Seed of Annihilation and Hellbound areas, and
+  `ai/others/EnergySeeds`) are one sub-slice.
 - **R18. Bosses, 18 to go:** Zaken, Freya, Tiat, Beleth, Baylor, Balok,
   Istina, Octavis, Spezion, Teredor, Tauti, Trasken, Lindvior, Helios, Ramona,
   Kimerian, QueenShyeed and LimitBarrier.
@@ -2197,7 +2307,7 @@ D7 systems come last.
   seasonal events with `EventShrines` and `EventDropManager`.
 - **Stay out** because the config disables them: Wedding, Captcha, the
   secondary password (`RequestEx2ndPassword*`), PC Café, Prime Shop
-  (`RequestBR*`), Beauty Shop, Lucky Game, VIP attendance, the faction system,
+  (`RequestBR*`), Lucky Game, VIP attendance, the faction system,
   fake players, offline play and `custom/*`. `SellBuffs.ini` is enabled, and
   sell-buff is already ported. Wedding and Captcha would come back only if
   their ini is turned on.

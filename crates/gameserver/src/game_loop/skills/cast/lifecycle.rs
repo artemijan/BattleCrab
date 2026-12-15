@@ -285,23 +285,26 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
     // `callSkill`'s initial-checks loop, ahead of `activateSkill`: per
     // affected target, the weapon's `ON_MAGIC_SKILL` procs on a live target,
     // then the augment-option procs, `MAGIC` on a magic cast and `ATTACK` on a
-    // physical one. A static skill fires neither.
-    for &target_oid in &affected {
-        if !skill.is_static() && !crate::game_loop::helpers::is_dead(world, target_oid) {
-            crate::game_loop::items::item_skills::apply_conditional_skills(
+    // physical one. A static skill fires neither, and only a single-target
+    // cast fires either (F136).
+    if skill.procs_weapon_skills() {
+        for &target_oid in &affected {
+            if !skill.is_static() && !crate::game_loop::helpers::is_dead(world, target_oid) {
+                crate::game_loop::items::item_skills::apply_conditional_skills(
+                    world,
+                    player_object_id,
+                    target_oid,
+                    Some(&skill),
+                    crate::data::item_data::template::ItemSkillType::OnMagicSkill,
+                );
+            }
+            crate::game_loop::skills::effects::fire_option_cast_triggers(
                 world,
                 player_object_id,
                 target_oid,
-                Some(&skill),
-                crate::data::item_data::template::ItemSkillType::OnMagicSkill,
+                skill.magic_type,
             );
         }
-        crate::game_loop::skills::effects::fire_option_cast_triggers(
-            world,
-            player_object_id,
-            target_oid,
-            skill.magic_type,
-        );
     }
 
     // The cast's `_item`, for the heal handlers' potion bonus.
@@ -330,6 +333,7 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
                 witness,
                 npc_id,
                 cast.skill_id,
+                cast.skill_level,
                 &affected_for_hate,
             );
         }
@@ -377,6 +381,20 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
         // skills and `DOOR_TREASURE` targets; neither is modeled here, so
         // `is_bad()` is the whole gate.
         crate::game_loop::combat::refresh_attack_stance(world, player_object_id);
+    }
+
+    // `finishSkill`'s "Notify DP Scripts" (`notifyQuestEventSkillFinished`):
+    // script `onSpellFinished` for an NPC caster, right after the effects
+    // and before the cool phase. It used to fire at the cast's end, after
+    // the cool time, and not at all for a skill without one.
+    if let Some(npc_id) = npc::npc_id_of(world, player_object_id) {
+        crate::game_loop::quests::notify_spell_finished(
+            world,
+            player_object_id,
+            npc_id,
+            cast.skill_id,
+            cast.target_object_id,
+        );
     }
 
     // Hold the cast slot for the cool phase (`stopCasting(false)` after
@@ -462,18 +480,6 @@ pub(crate) fn handle_cast_end(world: &mut World, player_object_id: i32, cast_seq
     // vacuous). The `CAST` branch is inert here; see `resume_action_after_cast`
     // for why that costs nothing on this dist.
     resume_action_after_cast(world, player_object_id, target, skill_id, skill_level);
-    // `EVT_FINISH_CASTING` → script `onSpellFinished`, for NPC casters a
-    // script registered (the Primeval Isle Tyrannosaurus's berserk chains).
-    let npc_id = npc::npc_id_of(world, player_object_id);
-    if let Some(npc_id) = npc_id {
-        crate::game_loop::quests::notify_spell_finished(
-            world,
-            player_object_id,
-            npc_id,
-            skill_id,
-            target,
-        );
-    }
 }
 
 /// Test hook for [`resume_action_after_cast`], private to this module.

@@ -173,9 +173,9 @@ pub(crate) fn mount(
 /// before the `Ride` goes out, with the same client traffic as a manual
 /// unequip (InventoryUpdate/UserInfo/equip-slot via `finish_equip_change`)
 /// plus Java's per-item system message. Returns false when the weapon can't
-/// be removed: a cursed weapon refuses the whole mount (Java also refuses on
-/// an equipped Combat Flag and on force-equip weapons — neither state exists
-/// in the port yet). Java additionally calls `abortAttack()` here; the mount
+/// be removed: a cursed weapon or a force-equip weapon refuses the whole
+/// mount (Java also refuses on an equipped Combat Flag, a state the port does
+/// not have yet). Java additionally calls `abortAttack()` here; the mount
 /// paths can't currently be reached mid-swing, so that leg is skipped.
 fn disarm_hands(world: &mut World, target: i32) -> bool {
     if world
@@ -183,6 +183,16 @@ fn disarm_hands(world: &mut World, target: i32) -> bool {
         .get_component::<Player>(&target)
         .is_some_and(|p| p.cursed_weapon_equipped_id != 0)
     {
+        return false;
+    }
+    // "Don't allow disarming if the weapon is force equip."
+    let force_equip = world
+        .objects
+        .get_component::<Inventory>(&target)
+        .map(|inv| inv.paperdoll_item_id(PaperdollSlot::RHand))
+        .and_then(|id| world.data.item_data.get(id))
+        .is_some_and(|t| t.is_force_equip);
+    if force_equip {
         return false;
     }
     let client_id = super::helpers::client_for_player(world, target).unwrap_or(0);

@@ -150,6 +150,12 @@ impl<'w> QuestCtx<'w> {
         self.send(server_packets::npc_html_message(self.npc, &html));
     }
 
+    /// `player.sendPacket(ExShowQuestInfo.STATIC_PACKET)`: the client's quest
+    /// information window.
+    pub fn show_quest_info(&self) {
+        self.send(server_packets::ex_show_quest_info());
+    }
+
     /// `MultisellData.separateAndSend(list_id, player, npc, false)`.
     pub fn show_multisell(&mut self, list_id: i32) {
         if self.simulated {

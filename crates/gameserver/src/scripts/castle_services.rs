@@ -776,3 +776,297 @@ mod tests {
         assert_eq!(doormen, all_doormen, "doorman id lists agree");
     }
 }
+
+// ---------------------------------------------------------------------------
+// CastleCourtMagician
+// ---------------------------------------------------------------------------
+
+/// `CastleCourtMagician`: talismans for Knight's Epaulettes, the awakened
+/// R-grade talisman multisells, the clan-gate jump to the lord, and the
+/// castle's cloak.
+///
+/// - F143: Java opens the passive list (789) for an 85–89 asking for the
+///   active talismans; the port opens 793, the R85 active list.
+/// - `squadSkill`: Salvation ships no sub-pledge tree, so Java's
+///   `showSubUnitSkillList` always ends in "no other skills to learn".
+pub struct CastleCourtMagician;
+
+const COURT_MAGICIANS: &[i32] = &[
+    35648, // Gludio
+    35649, // Dion
+    35650, // Giran
+    35651, // Oren
+    35652, // Aden
+    35653, // Innadril
+    35654, // Goddard
+    35655, // Rune
+    35656, // Schuttgart
+];
+
+const CLAN_GATE: i32 = 3632;
+const DISPLAY_CLAN_GATE: i32 = 5109;
+const CLOAK_OF_LIGHT: i32 = 34925;
+const CLOAK_OF_DARK: i32 = 34926;
+const EPAULETTE: i32 = 9912;
+
+/// `getRandom(100) <= 5` and its three siblings: each band and the rolls
+/// within it, as Java's `chance <= n` ladders.
+const TALISMAN_BANDS: [(i32, &[(i32, i32)]); 3] = [
+    (5, &[(25, 9931), (50, 9932), (75, 10416), (i32::MAX, 10417)]),
+    (
+        15,
+        &[
+            (20, 9917),
+            (40, 9918),
+            (60, 9928),
+            (80, 9929),
+            (i32::MAX, 9920),
+        ],
+    ),
+    (
+        30,
+        &[
+            (12, 9916),
+            (25, 9923),
+            (37, 9924),
+            (50, 9925),
+            (62, 9926),
+            (75, 9927),
+            (87, 10518),
+            (i32::MAX, 10424),
+        ],
+    ),
+];
+/// The common band, rolled `getRandom(46)`: past the list, White Talisman -
+/// Fire.
+const COMMON_TALISMANS: [i32; 43] = [
+    9914, 9915, 9920, 9921, 9922, 9933, 9934, 9935, 9936, 9937, 9938, 9939, 9940, 9941, 9942, 9943,
+    9944, 9945, 9946, 9947, 9948, 9949, 9950, 9952, 9953, 9954, 9955, 9956, 9957, 9958, 9959, 9960,
+    9961, 9962, 9963, 9964, 9965, 10418, 10420, 10519, 10422, 10423, 10419,
+];
+const WHITE_FIRE: i32 = 10421;
+
+/// Java's `AWAKENED_CT`, in its order: a class-specific list sits at the
+/// band's first plus the group's place here.
+const AWAKENED_GROUPS: [&str; 8] = [
+    "SIXTH_SIGEL_GROUP",
+    "SIXTH_TIR_GROUP",
+    "SIXTH_OTHEL_GROUP",
+    "SIXTH_YR_GROUP",
+    "SIXTH_FEOH_GROUP",
+    "SIXTH_IS_GROUP",
+    "SIXTH_WYNN_GROUP",
+    "SIXTH_EOLH_GROUP",
+];
+
+/// The talisman for Java's two rolls: `band_roll` of 100, then `item_roll`
+/// of 100 (46 in the common band).
+fn court_talisman(band_roll: i32, item_roll: i32) -> i32 {
+    for (top, items) in TALISMAN_BANDS {
+        if band_roll <= top {
+            return items
+                .iter()
+                .find(|(limit, _)| item_roll <= *limit)
+                .map_or(WHITE_FIRE, |(_, id)| *id);
+        }
+    }
+    usize::try_from(item_roll)
+        .ok()
+        .and_then(|i| COMMON_TALISMANS.get(i))
+        .copied()
+        .unwrap_or(WHITE_FIRE)
+}
+
+/// The R-grade list by level band: 85–89, 90–94, 95–98, 99+.
+fn by_level(level: i32, lists: [i32; 4]) -> Option<i32> {
+    match level {
+        85..=89 => Some(lists[0]),
+        90..=94 => Some(lists[1]),
+        95..=98 => Some(lists[2]),
+        99.. => Some(lists[3]),
+        _ => None,
+    }
+}
+
+impl QuestScript for CastleCourtMagician {
+    fn id(&self) -> i32 {
+        -1
+    }
+    fn name(&self) -> &'static str {
+        "CastleCourtMagician"
+    }
+    fn html_dir(&self) -> &'static str {
+        "ai/others/CastleCourtMagician"
+    }
+    fn start_npcs(&self) -> &[i32] {
+        COURT_MAGICIANS
+    }
+    fn talk_npcs(&self) -> &[i32] {
+        COURT_MAGICIANS
+    }
+    fn first_talk_npcs(&self) -> &[i32] {
+        COURT_MAGICIANS
+    }
+
+    fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        None
+    }
+
+    fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
+        Some(
+            if is_owning_clan(ctx) {
+                "courtmagician.html"
+            } else {
+                "courtmagician-01.html"
+            }
+            .to_string(),
+        )
+    }
+
+    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
+        if !is_owning_clan(ctx) {
+            return Some("courtmagician-01.html".to_string());
+        }
+        let level = ctx.player_level();
+        match event {
+            "courtmagician.html"
+            | "courtmagician-03.html"
+            | "courtmagician-07.html"
+            | "courtmagician-11.html" => Some(event.to_string()),
+            "giveTalisman" => {
+                if ctx.quest_items_count(EPAULETTE) < 10 {
+                    return Some("courtmagician-06.html".to_string());
+                }
+                let size = ctx
+                    .world
+                    .objects
+                    .get_component::<crate::model::inventory::Inventory>(&ctx.player)
+                    .map_or(0, |inv| inv.items().len());
+                let limit = crate::game_loop::stats::weight::inventory_limit(ctx.world, ctx.player);
+                if size >= usize::try_from(limit).unwrap_or(0) {
+                    ctx.send_sm(crate::network::server_packets::sm_ids::YOUR_INVENTORY_IS_FULL);
+                    return None;
+                }
+                let band_roll = ctx.roll(100);
+                let item_roll = ctx.roll(if band_roll <= 30 { 100 } else { 46 });
+                ctx.take_items(EPAULETTE, 10);
+                ctx.give_items(court_talisman(band_roll, item_roll), 1);
+                Some("courtmagician-04.html".to_string())
+            }
+            "giveTalismanR" => Some(
+                if ctx.is_in_category("SIXTH_CLASS_GROUP") {
+                    "courtmagician-09.html"
+                } else {
+                    "courtmagician-10.html"
+                }
+                .to_string(),
+            ),
+            "giveTalismanR_classSpecific" => {
+                let base = by_level(level, [797, 805, 813, 821])?;
+                let place = AWAKENED_GROUPS.iter().position(|g| ctx.is_in_category(g))?;
+                ctx.show_multisell(base + place as i32);
+                None
+            }
+            "giveTalismanR_active" => {
+                ctx.show_multisell(by_level(level, [793, 794, 795, 796])?);
+                None
+            }
+            "giveTalismanR_passive" => {
+                ctx.show_multisell(by_level(level, [789, 790, 791, 792])?);
+                None
+            }
+            "squadSkill" => {
+                if ctx.is_clan_leader()
+                    || ctx.has_clan_privilege(crate::model::clan::CL_MEMBER_FAME)
+                {
+                    ctx.send_sm(
+                        crate::network::server_packets::sm_ids::THERE_ARE_NO_OTHER_SKILLS_TO_LEARN,
+                    );
+                    None
+                } else {
+                    Some("courtmagician-05.html".to_string())
+                }
+            }
+            "clanTeleport" => clan_teleport(ctx),
+            "giveCloak" => {
+                let dark = castle_id(ctx)
+                    .and_then(|id| ctx.world.castles.iter().find(|c| c.id == id))
+                    .is_some_and(|c| c.side == crate::model::castle::CastleSide::Dark);
+                let cloak = if dark { CLOAK_OF_DARK } else { CLOAK_OF_LIGHT };
+                if ctx.quest_items_count(cloak) > 0 {
+                    return Some("courtmagician-08.html".to_string());
+                }
+                ctx.give_items(cloak, 1);
+                None
+            }
+            _ => None,
+        }
+    }
+}
+
+/// `clanTeleport`: to the lord while the lord's Clan Gate holds, if the
+/// summon gate (`CallPc.checkSummonTargetStatus`) lets the member go.
+fn clan_teleport(ctx: &mut QuestCtx) -> Option<String> {
+    let leader = ctx
+        .world
+        .clans
+        .get(&player_clan_id(ctx))
+        .map_or(0, |c| c.leader_id);
+    let gate_up = ctx.world.objects.has_component::<Player>(&leader)
+        && crate::game_loop::skills::abnormal::has_buff(ctx.world, leader, CLAN_GATE);
+    if !gate_up {
+        return Some("courtmagician-02.html".to_string());
+    }
+    if let Some((sm, params)) =
+        crate::game_loop::skills::effects::summoning::check_summon_target_status(
+            ctx.world, ctx.player,
+        )
+    {
+        crate::game_loop::helpers::send_to_player(
+            ctx.world,
+            ctx.player,
+            crate::network::server_packets::system_message_with(sm, &params),
+        );
+        return None;
+    }
+    let &crate::model::components::space::Position { x, y, z, .. } =
+        ctx.world
+            .objects
+            .get_component::<crate::model::components::space::Position>(&leader)?;
+    let (npc, player) = (ctx.npc, ctx.player);
+    ctx.npc_cast(npc, player, DISPLAY_CLAN_GATE, 1);
+    // `teleToLocation(loc, true)`: the scattering teleport.
+    let offset = ctx.world.cfg.character.teleport_offset();
+    let (x, y) = if offset > 0 {
+        let span = offset * 2 + 1;
+        (x - offset + ctx.roll(span), y - offset + ctx.roll(span))
+    } else {
+        (x, y)
+    };
+    ctx.teleport_to(x, y, z);
+    None
+}
+
+#[cfg(test)]
+mod court_tests {
+    use super::*;
+
+    #[test]
+    fn the_talisman_ladder_follows_javas_bands() {
+        assert_eq!(court_talisman(0, 25), 9931);
+        assert_eq!(court_talisman(5, 99), 10417);
+        assert_eq!(court_talisman(6, 81), 9920);
+        assert_eq!(court_talisman(30, 88), 10424);
+        assert_eq!(court_talisman(31, 0), 9914);
+        assert_eq!(court_talisman(99, 42), 10419);
+        assert_eq!(court_talisman(99, 43), WHITE_FIRE);
+    }
+
+    #[test]
+    fn the_level_bands_match_java() {
+        assert_eq!(by_level(84, [1, 2, 3, 4]), None);
+        assert_eq!(by_level(89, [1, 2, 3, 4]), Some(1));
+        assert_eq!(by_level(98, [1, 2, 3, 4]), Some(3));
+        assert_eq!(by_level(106, [1, 2, 3, 4]), Some(4));
+    }
+}

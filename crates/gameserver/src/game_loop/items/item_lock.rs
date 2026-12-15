@@ -163,6 +163,37 @@ pub(crate) fn validate_item_manipulation(world: &World, player: i32, object_id: 
         && !crate::game_loop::items::cursed_weapon::is_cursed_item(world, item.item_id)
 }
 
+/// Java `PlayerInventory.canManipulateWithItemId` on the player's bag: `false`
+/// only while a transformation's item block keeps the id from them.
+pub(crate) fn can_manipulate(world: &World, player: i32, item_id: i32) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&player)
+        .is_none_or(|inv| inv.can_manipulate_with_item_id(item_id))
+}
+
+/// The filter of Java `PlayerInventory.getAvailableItems(allowAdena,
+/// allowNonTradeable, …)`: [`is_available`] and the transformation's item
+/// block. (`getAvailableItems(TradeList)`, the private store's list, reads
+/// `isAvailable` alone.)
+pub(crate) fn in_available_items(
+    world: &World,
+    player: i32,
+    item: &ItemInstance,
+    template: &ItemTemplate,
+    allow_adena: bool,
+    allow_non_tradeable: bool,
+) -> bool {
+    is_available(
+        world,
+        player,
+        item,
+        template,
+        allow_adena,
+        allow_non_tradeable,
+    ) && can_manipulate(world, player, item.item_id)
+}
+
 /// Java `Item.isAvailable(player, allowAdena, allowNonTradeable)` for an
 /// unequipped item. The casting test is the reverse of Java's (F114): an item
 /// is held back only while a cast consumes it.

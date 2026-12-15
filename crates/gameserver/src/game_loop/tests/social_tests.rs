@@ -775,6 +775,7 @@ fn party_loot_split_and_rotation() {
             enchant_enabled: false,
             enchant_limit: 0,
             is_magic_weapon: false,
+            is_force_equip: false,
         });
     drain(&mut a_rx);
     drain(&mut b_rx);

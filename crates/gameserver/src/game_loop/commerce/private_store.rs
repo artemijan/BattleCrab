@@ -359,6 +359,9 @@ fn sell_list_line(
     {
         return None;
     }
+    if !crate::game_loop::items::item_lock::can_manipulate(world, owner, item.item_id) {
+        return None;
+    }
     if count <= 0
         || count > item.count
         || (!t.is_stackable && count > 1)

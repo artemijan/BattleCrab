@@ -119,7 +119,9 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
     // `isDead() || !canManipulateWithItemId(itemId)`.
-    if crate::game_loop::helpers::is_dead(world, object_id) {
+    if crate::game_loop::helpers::is_dead(world, object_id)
+        || !super::item_lock::can_manipulate(world, object_id, item.item_id)
+    {
         send_sm_to_client(
             world,
             client_id,
@@ -233,8 +235,7 @@ fn equip_allowed(
 /// Formal Wear — Java `UseItem` names the id inline in the cursed-weapon guard.
 const FORMAL_WEAR_ITEM_ID: i32 = 6408;
 
-/// Port of `clientpackets/RequestUnEquipItem.runImpl` (the mid-attack /
-/// mid-cast guards are still skipped).
+/// Port of `clientpackets/RequestUnEquipItem.runImpl`.
 ///
 /// The client sends a paperdoll index, which Java turns into a body part
 /// (`BodyPart.fromPaperdollSlot`) and then back into that part's own slot. A
@@ -269,6 +270,24 @@ pub(crate) fn handle_request_un_equip_item(world: &mut World, client_id: u32, bo
     let Some(worn_item_id) = worn else {
         return;
     };
+    // `isAttackingNow() || isCastingNow()`: "the English system message say
+    // weapon, but it's applied to any equipped item".
+    let attacking = world
+        .objects
+        .get_component::<crate::model::components::combat::AttackState>(&object_id)
+        .is_some_and(|a| a.attack_end_tick > world.tick);
+    if attacking
+        || world
+            .objects
+            .has_component::<crate::model::components::combat::Casting>(&object_id)
+    {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_CANNOT_CHANGE_WEAPONS_DURING_AN_ATTACK,
+        );
+        return;
+    }
     // "Arrows and bolts." stay in the left hand.
     if body_part == crate::data::item_data::SLOT_L_HAND
         && world
@@ -291,6 +310,27 @@ pub(crate) fn handle_request_un_equip_item(world: &mut World, client_id: u32, bo
     {
         return;
     }
+    // "Prevent player from unequipping items in special conditions."
+    if crate::game_loop::abnormal::is_blocked_from_actions(world, object_id)
+        || crate::game_loop::helpers::is_alike_dead(world, object_id)
+    {
+        return;
+    }
+    let force_equip = world
+        .data
+        .item_data
+        .get(worn_item_id)
+        .is_some_and(|t| t.is_force_equip);
+    if !super::item_lock::can_manipulate(world, object_id, worn_item_id)
+        || (force_equip && !crate::game_loop::helpers::is_gm(world, object_id))
+    {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::THAT_ITEM_CANNOT_BE_TAKEN_OFF,
+        );
+        return;
+    }
     let Some(inventory) = world.objects.get_component_mut::<Inventory>(&object_id) else {
         return;
     };
@@ -298,82 +338,132 @@ pub(crate) fn handle_request_un_equip_item(world: &mut World, client_id: u32, bo
     finish_equip_change(world, client_id, object_id, &changed);
 }
 
-/// Port of `clientpackets/RequestDestroyItem.runImpl`: destroy `count` of an
-/// inventory item. Quest items are protected (Java's non-`isDestroyable` +
-/// `DESTROY_ALL_ITEMS=false` guard, narrowed to the flag the port models); an
-/// equipped item is unequipped first. The cursed-weapon / hero-item / pet /
-/// enchant-transaction guards are skipped (those subsystems aren't ported).
+/// Port of `clientpackets/RequestDestroyItem.runImpl`, in Java's order.
 pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, body: &[u8]) {
+    use crate::game_loop::helpers::{send_message, send_sm_bare_to_client, send_sm_to_client};
+
     let Some(pkt) = cp::items::RequestDestroyItem::read(body) else {
         return;
     };
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
-    // Java: `_count < 0` punishes; `_count == 0` is a plain refusal.
-    if pkt.count < 0 {
-        crate::game_loop::moderation::punishment::illegal_action(
+    // `_count < 1`: the message, and a punishment below zero.
+    if pkt.count < 1 {
+        send_sm_bare_to_client(
             world,
-            object_id,
-            &format!(
-                "[RequestDestroyItem] Player {object_id} tried to destroy item with oid {} but has count < 0!",
-                pkt.object_id
-            ),
+            client_id,
+            sm_ids::YOU_CANNOT_DESTROY_IT_BECAUSE_THE_NUMBER_IS_INCORRECT,
+        );
+        if pkt.count < 0 {
+            crate::game_loop::moderation::punishment::illegal_action(
+                world,
+                object_id,
+                &format!(
+                    "[RequestDestroyItem] Player {object_id} tried to destroy item with oid {} but has count < 0!",
+                    pkt.object_id
+                ),
+            );
+        }
+        return;
+    }
+    // `canPerformTransaction()`, charged here rather than at dispatch so the
+    // count check comes first and the refusal has its text.
+    if !crate::game_loop::client::flood::gate(
+        world,
+        client_id,
+        crate::config::flood_protector::FloodAction::Transaction,
+    ) {
+        send_message(world, client_id, "You are destroying items too fast.");
+        return;
+    }
+    if crate::game_loop::character::requests::is_processing_transaction(world, object_id)
+        || world
+            .objects
+            .get_component::<crate::model::Player>(&object_id)
+            .is_some_and(|p| p.store_type != 0)
+    {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::WHILE_OPERATING_A_PRIVATE_STORE_OR_WORKSHOP_YOU_CANNOT_DISCARD_DESTROY_OR_TRADE_AN_ITEM,
         );
         return;
     }
-    if pkt.count == 0 {
+    if crate::game_loop::helpers::has_item_request(world, object_id) {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_CANNOT_DESTROY_OR_CRYSTALLIZE_ITEMS_WHILE_ENCHANTING_ATTRIBUTES,
+        );
         return;
     }
-    // Locate the item + its template facts.
-    let Some((item_id, held, is_stackable, undestroyable)) = world
+    let is_gm = crate::game_loop::helpers::is_gm(world, object_id);
+    let Some(item) = world
         .objects
         .get_component::<Inventory>(&object_id)
-        .and_then(|inv| {
-            inv.by_object_id(pkt.object_id)
-                .map(|it| (it.item_id, it.count))
-        })
-        .map(|(id, cnt)| {
-            let t = world.data.item_data.get(id);
-            (
-                id,
-                cnt,
-                t.map(|t| t.is_stackable).unwrap_or(false),
-                // Java's guard is `!isDestroyable()` — quest items are one case
-                // of it, `is_destroyable="false"` in the datapack is the other.
-                t.map(|t| t.is_quest_item || !t.is_destroyable())
-                    .unwrap_or(false),
-            )
-        })
+        .and_then(|inv| inv.by_object_id(pkt.object_id).copied())
     else {
-        send_item_message(world, client_id, "This item cannot be destroyed.");
-        return;
-    };
-    // Java's whole refusal is one expression:
-    //
-    // ```java
-    // if (!Config.DESTROY_ALL_ITEMS
-    //     && ((!player.isGM() && !itemToRemove.isDestroyable())
-    //         || CursedWeaponsManager.getInstance().isCursed(itemId)))
-    // ```
-    //
-    // Two things fall out of that shape. `DestroyAllItems` (**False** here)
-    // switches off the gate *entirely*, cursed weapons included. And a GM is
-    // exempt from the undestroyable half only — `isCursed` sits outside its
-    // parenthesis, so a GM still cannot delete their way out of a curse and
-    // strand the manager's row.
-    if !world.cfg.general.destroy_all_items {
-        let is_gm = world
-            .objects
-            .get_component::<crate::model::Player>(&object_id)
-            .is_some_and(|p| p.is_gm(&world.data));
-        if (undestroyable && !is_gm) || super::cursed_weapon::is_cursed_item(world, item_id) {
-            send_item_message(world, client_id, "This item cannot be destroyed.");
+        // A GM may destroy another player's item (`admin_delete_item`); an
+        // object id found nowhere is a silent return.
+        if is_gm {
+            let held: Vec<i32> = world.in_game_player_oids().collect();
+            let found = held.into_iter().find_map(|oid| {
+                world
+                    .objects
+                    .get_component::<Inventory>(&oid)
+                    .and_then(|inv| inv.by_object_id(pkt.object_id).map(|i| i.count))
+            });
+            if let Some(stack) = found {
+                crate::game_loop::admin::use_admin_command(
+                    world,
+                    client_id,
+                    &format!(
+                        "admin_delete_item {} {}",
+                        pkt.object_id,
+                        pkt.count.min(stack)
+                    ),
+                    true,
+                );
+            }
             return;
         }
+        send_sm_bare_to_client(world, client_id, sm_ids::THIS_ITEM_CANNOT_BE_DESTROYED);
+        return;
+    };
+    let item_id = item.item_id;
+    // "Cannot discard item that the skill is consuming."
+    let consumed_by_cast = world
+        .objects
+        .get_component::<crate::model::components::combat::Casting>(&object_id)
+        .and_then(|c| world.data.skill_data.get(c.0.skill_id, c.0.skill_level))
+        .is_some_and(|s| s.item_consume_id == item_id);
+    if consumed_by_cast {
+        send_sm_bare_to_client(world, client_id, sm_ids::THIS_ITEM_CANNOT_BE_DESTROYED);
+        return;
     }
-    // A non-stackable item can only be destroyed one at a time; asking for
-    // more punishes (Java `handleIllegalPlayerAction`).
+    let Some(template) = world.data.item_data.get(item_id) else {
+        return;
+    };
+    let (is_stackable, destroyable, hero, pet_item) = (
+        template.is_stackable,
+        template.is_destroyable(),
+        template.is_hero_item(),
+        world.data.pet_data.is_pet_collar(item_id),
+    );
+    // `!DESTROY_ALL_ITEMS && ((!isGM() && !isDestroyable()) || isCursed(id))`:
+    // the GM exemption does not reach a cursed weapon.
+    if !world.cfg.general.destroy_all_items
+        && ((!is_gm && !destroyable) || super::cursed_weapon::is_cursed_item(world, item_id))
+    {
+        let sm = if hero {
+            sm_ids::HERO_WEAPONS_CANNOT_BE_DESTROYED
+        } else {
+            sm_ids::THIS_ITEM_CANNOT_BE_DESTROYED
+        };
+        send_sm_bare_to_client(world, client_id, sm);
+        return;
+    }
     if !is_stackable && pkt.count > 1 {
         crate::game_loop::moderation::punishment::illegal_action(
             world,
@@ -385,28 +475,32 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
         );
         return;
     }
-    let count = pkt.count.min(held);
+    if !super::item_lock::can_manipulate(world, object_id, item_id) {
+        send_message(world, client_id, "You cannot use this item.");
+        return;
+    }
+    let count = pkt.count.min(item.count);
 
-    // Unequip first if it's worn (Java unequips, sending its own InventoryUpdate).
-    unequip_if_worn(world, client_id, object_id, pkt.object_id);
-
-    // `if (itemToRemove.getTemplate().isPetItem())` — destroying a collar
-    // destroys the pet bound to it: unsummon it if it's out, then drop the
-    // saved row. Object ids are recycled, so an orphan row would eventually
-    // bind a stale pet to an unrelated item.
-    if world.data.pet_data.is_pet_collar(item_id) {
-        if let Some(pet_oid) = crate::game_loop::servitor::pet_of(world, object_id) {
-            let bound = world
+    // `isPetItem()`: the collar of a pet that is out, or of the mount being
+    // ridden, is refused; any other collar takes its pet row with it.
+    if pet_item {
+        let out = crate::game_loop::servitor::pet_of(world, object_id).and_then(|pet| {
+            world
                 .objects
-                .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
-                .map(|p| p.collar_object_id);
-            if bound == Some(pkt.object_id) {
-                // Capture the pet's state first (Java `unSummon` → `storeMe`);
-                // without this a voluntary recall dropped every delta since
-                // the summon.
-                crate::game_loop::servitor::sync_pet_row(world, object_id);
-                crate::game_loop::servitor::unsummon(world, pet_oid);
-            }
+                .get_component::<crate::model::components::summons::PetOf>(&pet)
+                .map(|p| p.collar_object_id)
+        }) == Some(pkt.object_id);
+        let ridden = world
+            .objects
+            .get_component::<crate::model::Player>(&object_id)
+            .is_some_and(|p| p.mount_type != 0 && p.mount_collar_object_id == pkt.object_id);
+        if out || ridden {
+            send_sm_bare_to_client(
+                world,
+                client_id,
+                sm_ids::AS_YOUR_PET_IS_CURRENTLY_OUT_ITS_SUMMONING_ITEM_CANNOT_BE_DESTROYED,
+            );
+            return;
         }
         world
             .objects
@@ -415,6 +509,30 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
         let _ = world.db.send(crate::db::DbCommand::DeletePetRow {
             collar_object_id: pkt.object_id,
         });
+    }
+
+    // An equipped item comes off first, with its message.
+    let worn = world
+        .objects
+        .get_component::<Inventory>(&object_id)
+        .is_some_and(|inv| inv.paperdoll_slot_of(pkt.object_id).is_some());
+    if worn {
+        if item.enchant_level > 0 {
+            send_sm_to_client(
+                world,
+                client_id,
+                sm_ids::S1_S2_HAS_BEEN_UNEQUIPPED,
+                &[SmParam::Int(item.enchant_level), SmParam::ItemName(item_id)],
+            );
+        } else {
+            send_sm_to_client(
+                world,
+                client_id,
+                sm_ids::S1_HAS_BEEN_UNEQUIPPED,
+                &[SmParam::ItemName(item_id)],
+            );
+        }
+        unequip_if_worn(world, client_id, object_id, pkt.object_id);
     }
 
     let Some(change) =
@@ -426,6 +544,21 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
     // `drain_item_audit` turns it into a record on the next tick. Recording it
     // here as well would double-count exactly the destroys people look at most.
     inventory::send_inventory_update(world, object_id, vec![change]);
+    if count > 1 {
+        send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S2_S1_S_DISAPPEARED,
+            &[SmParam::ItemName(item_id), SmParam::Long(count)],
+        );
+    } else {
+        send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S1_HAS_DISAPPEARED,
+            &[SmParam::ItemName(item_id)],
+        );
+    }
 }
 
 /// Send a bare `$s1` system-message line to one client.

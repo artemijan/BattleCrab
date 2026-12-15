@@ -34,7 +34,7 @@ impl ScriptTimers {
 /// `TimerExecutor.addTimer` / `addRepeatingTimer`: a same-key holder is
 /// cancelled first, then the new one is armed. `period` is the repeat
 /// interval (`scheduleAtFixedRate(this, time, time)`), `None` for one-shot.
-fn add(
+pub(crate) fn add(
     world: &mut World,
     script: &'static str,
     event: &str,

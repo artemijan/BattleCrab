@@ -199,7 +199,7 @@ pub fn item_list(
         w.write_i32(0);
         w.write_i32(entries.len() as i32);
     }
-    w.write_i16(0); // inventory block (none)
+    write_inventory_block(&mut w, inventory);
     w.into_bytes()
 }
 
@@ -710,6 +710,21 @@ pub fn ex_get_bookmark_info(player: &crate::model::Player) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `AbstractItemPacket.writeInventoryBlock`: the transformation's item block,
+/// or an empty count.
+fn write_inventory_block(w: &mut PacketWriter, inventory: &crate::model::inventory::Inventory) {
+    match inventory.block() {
+        Some((mode, ids)) => {
+            w.write_i16(ids.len() as i16);
+            w.write_u8(mode.client_id());
+            for &id in ids {
+                w.write_i32(id);
+            }
+        }
+        None => w.write_i16(0),
+    }
+}
+
 /// `ExQuestItemList` (0xC7) — the quest-inventory tab, the `is_quest_item`
 /// complement of `item_list`. Sent as `send_type` 1 then 2 like `ItemList`,
 /// but both carry the items.
@@ -732,7 +747,7 @@ pub fn ex_quest_item_list(
     for (item, template) in &entries {
         write_item_entry(&mut w, item, template, false);
     }
-    w.write_i16(0); // inventory block (none)
+    write_inventory_block(&mut w, inventory);
     w.into_bytes()
 }
 

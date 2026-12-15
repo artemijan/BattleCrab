@@ -86,6 +86,7 @@ fn extractable_pack_item_unpacks_into_its_contents() {
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
+        is_force_equip: false,
     });
     for item_id in [15230, 15270] {
         world.data.item_data.insert_for_test(ItemTemplate {
@@ -142,6 +143,7 @@ fn extractable_pack_item_unpacks_into_its_contents() {
             enchant_enabled: false,
             enchant_limit: 0,
             is_magic_weapon: false,
+            is_force_equip: false,
         });
     }
     {
@@ -257,6 +259,7 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
+        is_force_equip: false,
     });
     world.data.item_data.insert_for_test(ItemTemplate {
         trade_flags: Default::default(),
@@ -312,6 +315,7 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
+        is_force_equip: false,
     });
     {
         let World { objects, data, .. } = &mut world;
@@ -450,6 +454,7 @@ fn extractable_pack_item_blocked_when_inventory_is_over_80_percent() {
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
+        is_force_equip: false,
     });
 
     {
@@ -477,9 +482,11 @@ fn extractable_pack_item_blocked_when_inventory_is_over_80_percent() {
     let packets = drain(&mut rx);
     let full_count = ids_after_opcode(&packets, server_packets::opcodes::SYSTEM_MESSAGE)
         .into_iter()
-        .filter(|&id| id == server_packets::sm_ids::YOUR_INVENTORY_IS_FULL)
+        .filter(|&id| {
+            id == server_packets::sm_ids::YOU_VE_EXCEEDED_THE_LIMIT_AND_CANNOT_RETRIEVE_THE_ITEM_PLEASE_CHECK_YOUR_LIMIT_IN_THE_INVENTORY
+        })
         .count();
-    assert_eq!(full_count, 1, "YOUR_INVENTORY_IS_FULL sent");
+    assert_eq!(full_count, 1, "the limit message sent");
 }
 
 /// The bug this guards: a `Restoration`-effect skill (e.g. the "Mysterious
@@ -564,6 +571,7 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
+        is_force_equip: false,
     });
     world.data.item_data.insert_for_test(ItemTemplate {
         trade_flags: Default::default(),
@@ -619,6 +627,7 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
+        is_force_equip: false,
     });
     {
         let World { objects, data, .. } = &mut world;
@@ -763,6 +772,7 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
+        is_force_equip: false,
     });
     world.data.item_data.insert_for_test(ItemTemplate {
         trade_flags: Default::default(),
@@ -818,6 +828,7 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
+        is_force_equip: false,
     });
     {
         let World { objects, data, .. } = &mut world;
@@ -932,6 +943,7 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
+        is_force_equip: false,
     });
     world.data.item_data.insert_for_test(ItemTemplate {
         trade_flags: Default::default(),
@@ -987,6 +999,7 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
+        is_force_equip: false,
     });
     {
         let World { objects, data, .. } = &mut world;

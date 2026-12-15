@@ -351,6 +351,7 @@ fn request_sell_item_pays_adena() {
             enchant_enabled: false,
             enchant_limit: 0,
             is_magic_weapon: false,
+            is_force_equip: false,
         });
     inventory::add_inventory_item(&mut world, 3001, 5000, 10).expect("trophies");
     let oid = item_oid(&world, 3001, 5000);

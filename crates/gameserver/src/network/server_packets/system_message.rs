@@ -139,6 +139,13 @@ pub mod sm_ids {
     pub const THIS_ITEM_CANNOT_BE_TRADED_OR_SOLD: i16 = 99;
     /// `This item cannot be destroyed.` (Java `RequestDestroyItem`.)
     pub const THIS_ITEM_CANNOT_BE_DESTROYED: i16 = 98;
+    pub const YOUR_CLAN_HAS_ADDED_S1_POINT_S_TO_ITS_CLAN_REPUTATION: i16 = 1781;
+    pub const YOU_HAVE_ACQUIRED_50_CLAN_REPUTATION: i16 = 2326;
+    pub const THE_COLLECTION_HAS_FAILED: i16 = 2424;
+    pub const YOUR_COLLECTION_HAS_SUCCEEDED: i16 = 2500;
+    pub const YOU_CANNOT_DESTROY_IT_BECAUSE_THE_NUMBER_IS_INCORRECT: i16 = 163;
+    pub const AS_YOUR_PET_IS_CURRENTLY_OUT_ITS_SUMMONING_ITEM_CANNOT_BE_DESTROYED: i16 = 557;
+    pub const HERO_WEAPONS_CANNOT_BE_DESTROYED: i16 = 1845;
     // Gatekeeper teleports (G15.5 tail).
     pub const YOU_CANNOT_TELEPORT_TO_A_VILLAGE_THAT_IS_IN_A_SIEGE: i16 = 707;
     pub const YOU_CANNOT_TELEPORT_WHILE_IN_POSSESSION_OF_A_WARD: i16 = 2778;
@@ -152,6 +159,9 @@ pub mod sm_ids {
     pub const THIS_SEED_MAY_NOT_BE_SOWN_HERE: i16 = 872;
     /// `A manor cannot be set up between 4:30 am and 8 pm.`
     pub const A_MANOR_CANNOT_BE_SET_UP_BETWEEN_4_30_AM_AND_8_PM: i16 = 1675;
+    pub const THE_MANOR_SYSTEM_IS_CURRENTLY_UNDER_MAINTENANCE: i16 = 879;
+    /// `* Here, you can buy only seeds of $s1 Manor.`
+    pub const HERE_YOU_CAN_BUY_ONLY_SEEDS_OF_S1_MANOR: i16 = 1605;
     /// `Failed in trading $s2 of $s1 crops.`
     pub const FAILED_IN_TRADING_S2_OF_S1_CROPS: i16 = 1491;
     // Community board (G30)
@@ -260,6 +270,7 @@ pub mod sm_ids {
     // Item use (G14): `ExtractableItems` (pack/box unpacking).
     pub const THERE_WAS_NOTHING_FOUND_INSIDE: i16 = 1669;
     pub const YOUR_INVENTORY_IS_FULL: i16 = 129;
+    pub const YOU_CANNOT_USE_THE_BEAUTY_SHOP_WHILE_REGISTERED_IN_THE_OLYMPIAD: i16 = 4127;
     // Clan-hall lease (G24) — broadcast to the owning clan's online members.
     /// `Payment for your clan hall has not been made. Please make payment to
     /// your clan warehouse by $s1 tomorrow.` — takes the lease as an `Int`.
@@ -692,6 +703,9 @@ pub mod sm_ids {
     pub const RESURRECTION_HAS_ALREADY_BEEN_PROPOSED: i16 = 1513;
     /// "$s1 cannot be used due to unsuitable terms."
     pub const S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS: i16 = 113;
+    pub const YOU_CANNOT_CHANGE_WEAPONS_DURING_AN_ATTACK: i16 = 104;
+    pub const THAT_ITEM_CANNOT_BE_TAKEN_OFF: i16 = 2065;
+    pub const YOU_VE_EXCEEDED_THE_LIMIT_AND_CANNOT_RETRIEVE_THE_ITEM_PLEASE_CHECK_YOUR_LIMIT_IN_THE_INVENTORY: i16 = 7452;
     // Item conditions (`ItemTemplate.checkCondition`) — the two Olympiad
     // refusals it picks between by whether the item is equippable.
     pub const YOU_CANNOT_EQUIP_THAT_ITEM_IN_A_OLYMPIAD_MATCH: i16 = 1507;

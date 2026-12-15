@@ -434,20 +434,18 @@ pub(super) fn admin_edit_character(world: &mut World, client_id: u32, object_id:
     super::menu::show_admin_html_replace(world, client_id, "charedit.htm", &r);
 }
 
-/// `//changename <newname>` — rename the targeted player. Rejected if the name
-/// collides with an *online* player (Java also checks the offline name table).
-/// The rename lives in memory (persisted on the next flush, per the memory-first
-/// model) and rebroadcasts UserInfo/CharInfo.
+/// `//changename <newname>` — rename the targeted player. Refused when any
+/// character, online or not, already has the name.
 pub(super) fn admin_changename(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(new_name) = args.first().map(|s| s.to_string()) else {
-        send_message(world, client_id, "Usage: //changename <new_name>");
+        send_message(world, client_id, "Usage: //setname new_name_for_target");
         return;
     };
     let Some(target) = target::current_player(world, object_id) else {
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     };
-    if find_online_player(world, &new_name).is_some() {
+    if crate::game_loop::character::rename::name_exists(world, &new_name) {
         send_message(
             world,
             client_id,
@@ -455,13 +453,13 @@ pub(super) fn admin_changename(world: &mut World, client_id: u32, object_id: i32
         );
         return;
     }
-    if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
-        p.name = new_name.clone();
+    crate::game_loop::character::rename::rename(world, target, &new_name);
+    send_message(world, client_id, &format!("Changed name to {new_name}"));
+    if let Some(target_client) = crate::game_loop::helpers::client_for_player(world, target) {
+        send_message(world, target_client, "Your name has been changed by a GM.");
     }
-    crate::game_loop::character::player_info::broadcast_user_info(world, target);
     // CharInfo to nearby so the new name shows on other clients too.
     super::visibility::update_region(world, target);
-    send_message(world, client_id, &format!("Changed name to {new_name}"));
 }
 
 /// `//set_pvp_flag` — toggle the target playable's PvP flag (Java

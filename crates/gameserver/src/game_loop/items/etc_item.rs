@@ -49,7 +49,22 @@ pub(crate) fn use_etc_item(
     // rest answer `true` once they have run.
     match handler {
         ItemHandler::ExtractableItems => extract_item(world, client_id, object_id, item_object_id),
-        ItemHandler::ItemSkills => use_item_skills(world, client_id, object_id, item_object_id),
+        // `ItemSkills` (and `Elixir`, its subclass): no item use in an
+        // Olympiad match.
+        ItemHandler::ItemSkills | ItemHandler::Elixir => {
+            if crate::game_loop::olympiad::in_match(world, object_id) {
+                helpers::send_sm_bare_to_client(
+                    world,
+                    client_id,
+                    sm_ids::YOU_CANNOT_USE_THAT_ITEM_IN_A_OLYMPIAD_MATCH,
+                );
+                return false;
+            }
+            use_item_skills(world, client_id, object_id, item_object_id)
+        }
+        ItemHandler::ItemSkillsTemplate => {
+            use_item_skills(world, client_id, object_id, item_object_id)
+        }
         ItemHandler::Seed => {
             use_seed_item(world, client_id, object_id, item_object_id);
             true
@@ -130,6 +145,10 @@ pub(crate) fn use_etc_item(
         }
         ItemHandler::Book => {
             read_book(world, client_id, object_id, item_object_id);
+            true
+        }
+        ItemHandler::Bypass => {
+            show_item_html(world, client_id, object_id, item_object_id);
             true
         }
         ItemHandler::RollingDice => roll_dice(world, client_id, object_id, item_object_id),
@@ -228,6 +247,25 @@ fn read_book(world: &mut World, client_id: u32, object_id: i32, item_object_id: 
         server_packets::npc_html_message_item(0, item_id, &html),
     );
     helpers::send_action_failed(world, client_id);
+}
+
+/// `handlers/items/Bypass`: the item's own page, `%itemId%` standing for its
+/// object id.
+fn show_item_html(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) {
+    let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) else {
+        return;
+    };
+    let file = format!("data/html/item/{item_id}.htm");
+    let path = format!("{}{file}", world.data.root);
+    let html = match crate::data::htm_cache::read_htm_for(world, object_id, &path) {
+        Some(html) => html.replace("%itemId%", &item_object_id.to_string()),
+        None => format!("<html><body>My Text is missing:<br>{file}</body></html>"),
+    };
+    helpers::send_to_client(
+        world,
+        client_id,
+        server_packets::npc_html_message_item(0, item_id, &html),
+    );
 }
 
 /// `handlers/itemhandlers/RollingDice` — roll 1–6 and land the die in front of
@@ -540,6 +578,18 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
         let Some(skill) = skills::skill_by_id(world, skill_id, skill_level) else {
             continue;
         };
+        // `hasEffectType(EXTRACT_ITEM)` with a bag past 80 %: the whole use
+        // stops.
+        if skill.has_extract_item_effect()
+            && !crate::game_loop::stats::weight::is_inventory_under_80(world, object_id)
+        {
+            helpers::send_sm_bare_to_client(
+                world,
+                client_id,
+                sm_ids::YOU_VE_EXCEEDED_THE_LIMIT_AND_CANNOT_RETRIEVE_THE_ITEM_PLEASE_CHECK_YOUR_LIMIT_IN_THE_INVENTORY,
+            );
+            return false;
+        }
         if skill.item_consume_id > 0 {
             has_consume_skill = true;
         }
@@ -626,7 +676,7 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
 
 /// Port of `ItemSkillsTemplate.checkConsume`: whether the *item handler* is
 /// the one that destroys the item.
-fn check_consume(
+pub(crate) fn check_consume(
     default_action: crate::data::item_data::kinds::ActionType,
     has_consume_skill: bool,
     immediate_effect: bool,
@@ -707,7 +757,7 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
         helpers::send_to_client(
             world,
             client_id,
-            server_packets::system_message_with(sm_ids::YOUR_INVENTORY_IS_FULL, &[]),
+            server_packets::system_message_with(sm_ids::YOU_VE_EXCEEDED_THE_LIMIT_AND_CANNOT_RETRIEVE_THE_ITEM_PLEASE_CHECK_YOUR_LIMIT_IN_THE_INVENTORY, &[]),
         );
         return false;
     }

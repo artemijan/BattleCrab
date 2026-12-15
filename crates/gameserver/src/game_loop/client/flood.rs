@@ -184,7 +184,6 @@ pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
         // --- Transaction (Java: 24 sites, one shared protector) -------------
         cop::REQUEST_BUY_SEED
         | cop::REQUEST_CRYSTALLIZE_ITEM
-        | cop::REQUEST_DESTROY_ITEM
         | cop::REQUEST_HENNA_EQUIP
         | cop::REQUEST_HENNA_REMOVE
         | cop::REQUEST_PACKAGE_SEND
@@ -547,9 +546,12 @@ mod tests {
     #[test]
     fn opcodes_map_to_the_java_call_sites() {
         assert_eq!(
-            action_for_opcode(cop::REQUEST_DESTROY_ITEM),
+            action_for_opcode(cop::REQUEST_CRYSTALLIZE_ITEM),
             Some(FloodAction::Transaction)
         );
+        // `RequestDestroyItem` charges `Transaction` itself, after its count
+        // check, with its own refusal text.
+        assert_eq!(action_for_opcode(cop::REQUEST_DESTROY_ITEM), None);
         assert_eq!(
             action_for_opcode(cop::MULTI_SELL_CHOOSE),
             Some(FloodAction::MultiSell)

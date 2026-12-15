@@ -363,6 +363,7 @@ pub(crate) fn spawn_one(
         respawn_random_secs,
         (spawn_idx, group_idx, npc_idx),
         chase_range,
+        None,
     )?;
     // `NpcSpawnTemplate.spawnNpc`: a leader brings its escort. Hooked here
     // rather than in `spawn_npc_entity` so a minion that itself declares
@@ -395,7 +396,37 @@ pub(crate) fn spawn_npc_at(
     z: i32,
     heading: i32,
 ) -> Option<i32> {
-    let oid = spawn_npc_entity(world, npc_id, x, y, z, heading, 0, 0, (0, 0, 0), 0);
+    let oid = spawn_npc_entity(world, npc_id, x, y, z, heading, 0, 0, (0, 0, 0), 0, None);
+    if let Some(oid) = oid {
+        announce_boss_spawn(world, oid);
+    }
+    oid
+}
+
+/// [`spawn_npc_at`] for an NPC a player summoned (`SummonNpc`): Java sets
+/// `npc.setSummoner(player)` before `spawnMe`, so the summoner is already
+/// there when the spawn scripts run (the Clan Flag and the Death Gates read
+/// it in `onSpawn`).
+pub(crate) fn spawn_summoned_npc_at(
+    world: &mut World,
+    npc_id: i32,
+    (x, y, z): (i32, i32, i32),
+    heading: i32,
+    summoner: i32,
+) -> Option<i32> {
+    let oid = spawn_npc_entity(
+        world,
+        npc_id,
+        x,
+        y,
+        z,
+        heading,
+        0,
+        0,
+        (0, 0, 0),
+        0,
+        Some(summoner),
+    );
     if let Some(oid) = oid {
         announce_boss_spawn(world, oid);
     }
@@ -416,7 +447,7 @@ pub(crate) fn spawn_minion_npc_at(
     z: i32,
     heading: i32,
 ) -> Option<i32> {
-    spawn_npc_entity(world, npc_id, x, y, z, heading, 0, 0, (0, 0, 0), 0)
+    spawn_npc_entity(world, npc_id, x, y, z, heading, 0, 0, (0, 0, 0), 0, None)
 }
 
 /// `Attackable.onRespawn`'s champion lottery — the whole of Java's guard chain
@@ -469,6 +500,7 @@ fn spawn_npc_entity(
     respawn_random_secs: i32,
     spawn_ref: (usize, usize, usize),
     chase_range: i32,
+    summoner: Option<i32>,
 ) -> Option<i32> {
     let t = world.data.npc_data.get(npc_id)?;
     // `initializeNpc`: monsters snap to the geodata surface unless it's more
@@ -595,6 +627,12 @@ fn spawn_npc_entity(
             crate::model::components::skills::Buffs::default(),
         ),
     );
+    if let Some(summoner) = summoner {
+        world.objects.add_components(
+            &object_id,
+            crate::model::components::summons::SummonerRef(summoner),
+        );
+    }
     // `onSpawn` hook (Java `Quest.notifySpawn` via `addSpawnId`) — fires for
     // the boot pass and every respawn alike.
     quests::notify_spawn(world, object_id, npc_id);

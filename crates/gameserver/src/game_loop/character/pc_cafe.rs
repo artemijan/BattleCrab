@@ -34,6 +34,23 @@ pub(crate) fn points_of(world: &World, object_id: i32) -> i32 {
         .unwrap_or(0)
 }
 
+/// `Player.setPcCafePoints(count)`, capped at `PCCafeMaxPoints`, and (F142)
+/// the client's counter told of the change, which Java's setter leaves to
+/// whoever calls it and the Adventure Guildsman never does.
+pub(crate) fn set_points(world: &mut World, object_id: i32, count: i32) {
+    let before = points_of(world, object_id);
+    let total = count.min(world.cfg.premium.pc_cafe_max_points);
+    let Some(p) = world.objects.get_component_mut::<Player>(&object_id) else {
+        return;
+    };
+    p.pccafe_points = total;
+    send_to_player(
+        world,
+        object_id,
+        server_packets::ex_pccafe_point_info(total, total - before, 1),
+    );
+}
+
 /// Award `points`, announce it, and refresh the client's counter — the tail
 /// both Java methods share verbatim: clamp to the ceiling, `addLong(points)`
 /// on the already-chosen message, `setPcCafePoints`, `ExPCCafePointInfo`.

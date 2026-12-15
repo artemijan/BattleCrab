@@ -59,6 +59,12 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
             npc_bypass(world, client_id, object_id, npc_object_id, npc_command);
         }
         send_action_failed(world, client_id);
+    } else if command.starts_with("item_") {
+        // `item_<objectId>_Script <Name> <event>` → `Item.onBypassFeedback`,
+        // which notifies the template's `ON_ITEM_BYPASS_EVENT` listeners.
+        // Salvation ships none: the Name Change Ticket acts through
+        // `ON_PLAYER_BYPASS` above. What is left is Java's terminator.
+        send_action_failed(world, client_id);
     } else if command == "Script" || command.starts_with("Script ") {
         // Bare script link (`bypass -h Script <Name> [<event>]`) — the form
         // the quest/script htmls use. An event resolves its own NPC

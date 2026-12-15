@@ -262,6 +262,12 @@ pub(crate) fn handle_request_auto_soul_shot(world: &mut World, client_id: u32, e
             .map(|t| t.handler)
             .unwrap_or_default()
     };
+    // `if (_enable) { if (!canManipulateWithItemId(item.getId())) … }`, ahead
+    // of every shot-type test.
+    if enable && !super::item_lock::can_manipulate(world, object_id, item_id) {
+        crate::game_loop::helpers::send_message(world, client_id, "Cannot use this item.");
+        return;
+    }
     if !handler.is_soulshot() && !handler.is_spiritshot() && !handler.is_fishshot() {
         return;
     }

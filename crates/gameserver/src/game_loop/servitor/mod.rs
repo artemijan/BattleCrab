@@ -18,6 +18,7 @@ mod exp;
 mod feeding;
 mod lifetime;
 pub(crate) mod pet;
+mod pet_items;
 pub(crate) mod pet_name;
 mod restore;
 mod shots;
@@ -276,6 +277,7 @@ fn spawn_servitor(
     // Everyone else nearby gets `SummonInfo` with the spawn animation — Java's
     // `setShowSummonAnimation(true)` before `spawnMe()`.
     broadcast_summon_info(world, servitor_oid, true);
+    crate::game_loop::quests::dispatch::notify_summon_spawn(world, owner_oid, servitor_oid, npc_id);
     Some(servitor_oid)
 }
 

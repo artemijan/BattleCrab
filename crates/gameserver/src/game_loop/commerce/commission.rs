@@ -213,7 +213,7 @@ pub(crate) fn handle_registrable_item_list(world: &mut World, client_id: u32, _b
         .get_component::<Inventory>(&player)
         .map(|inv| {
             inv.unequipped_with_templates(&world.data.item_data)
-                .filter(|(it, t)| item_lock::is_available(world, player, it, t, false, false))
+                .filter(|(it, t)| item_lock::in_available_items(world, player, it, t, false, false))
                 .collect()
         })
         .unwrap_or_default();

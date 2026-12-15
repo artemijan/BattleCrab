@@ -59,6 +59,7 @@ mod abnormal_time_change_tests;
 mod absorb_damage_tests;
 mod admin_tests;
 mod affect_tests;
+mod ai_others_tests;
 mod airship_tests;
 mod alter_skill_tests;
 mod antharas_tests;
@@ -770,8 +771,9 @@ fn own_castle(world: &mut World, castle_id: i32) {
             blood_alliance_count: 0,
         },
     );
-    let p = world.objects.get_component_mut::<Player>(&100).unwrap();
-    p.clan_id = clan_id;
+    if let Some(p) = world.objects.get_component_mut::<Player>(&100) {
+        p.clan_id = clan_id;
+    }
 }
 /// The lines a refused cast condition sends of its own, in order — empty for
 /// a pass or a silent refusal. A plain-text line counts as `S1_TEXT`.
@@ -1002,6 +1004,7 @@ async fn character_create_inserts_into_real_schema() {
         player_templates: crate::data::PlayerTemplateData::from_vec(vec![human_fighter_template()]),
         skill_trees: crate::data::SkillTreeData::empty(),
         sell_buff_data: crate::data::sell_buff_data::SellBuffData::default(),
+        beauty_shop: Default::default(),
         pledge_skill_trees: crate::data::PledgeSkillTreeData::empty(),
         stat_bonus: crate::data::StatBonus::empty(),
         action_data: crate::data::ActionData::empty(),

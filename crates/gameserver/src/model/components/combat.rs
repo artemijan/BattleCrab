@@ -160,6 +160,16 @@ pub struct NotLethalable;
 #[derive(Component, Debug, Clone, Copy)]
 pub struct Immobilized;
 
+/// Java `Npc.setAutoAttackable(true)`: a script opens this NPC to players'
+/// attacks and offensive skills (the Minigame's furnaces, for Torch Light).
+#[derive(Component, Debug, Clone, Copy)]
+pub struct AutoAttackableNpc;
+
+/// Java `Creature.disableCoreAI(true)`: the NPC's own AI neither thinks,
+/// aggroes nor fights back; only its scripts move it.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct CoreAiDisabled;
+
 /// An instant `KnockBack` push's hold on its victim (Java's
 /// `ACTIVE_KNOCKBACKS` entry, unlocked after `max(300, delay +
 /// animationSpeed + 200)` ms): no second throw lands before `until_tick`.

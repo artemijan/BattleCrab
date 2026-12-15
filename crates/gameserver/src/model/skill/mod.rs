@@ -530,6 +530,28 @@ pub enum BuffSlot {
 impl Skill {
     /// Java `Skill.hasEffectType(EffectType.TELEPORT)`: a `Teleport` or
     /// `Escape` effect in any scope.
+    /// `hasEffectType(EffectType.EXTRACT_ITEM)`: a `Restoration` or
+    /// `RestorationRandom` in any scope.
+    pub fn has_extract_item_effect(&self) -> bool {
+        [
+            &self.effects,
+            &self.self_effects,
+            &self.pve_effects,
+            &self.pvp_effects,
+            &self.channeling_effects,
+            &self.end_effects,
+            &self.start_effects,
+        ]
+        .into_iter()
+        .flatten()
+        .any(|e| {
+            matches!(
+                e,
+                SkillEffect::GiveItem { .. } | SkillEffect::GiveItemRandom { .. }
+            )
+        })
+    }
+
     pub fn has_teleport_effect(&self) -> bool {
         [
             &self.effects,
@@ -572,6 +594,19 @@ impl Skill {
     /// reuse are fixed (no attack-speed scaling, no reuse-rate buff).
     pub fn is_static(&self) -> bool {
         self.magic_type == 2
+    }
+
+    /// Whether the cast may set off the weapon's procs (`ON_MAGIC_SKILL` and
+    /// the augment options): only a skill aimed at one chosen creature.
+    ///
+    /// A deliberate departure from Java (F136), which procs once per affected
+    /// creature. A mass skill would roll the weapon on everyone it hits, and
+    /// a ground skill's only "target" is the caster standing in for the
+    /// point (`Ground.java`), so Shadow Snare with a Magic Hold weapon rooted
+    /// its own caster.
+    pub fn procs_weapon_skills(&self) -> bool {
+        self.target_type != TargetType::Ground
+            && matches!(self.affect_scope, AffectScope::Single | AffectScope::Other)
     }
 
     /// Java `Skill.isDance()` — `isMagic == 3`, the dance/song pool.

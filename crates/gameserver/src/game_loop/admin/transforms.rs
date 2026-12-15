@@ -10,8 +10,11 @@
 //! list on the way out), and applies the `<base>` combat overrides through
 //! `Player::recalculate_stats`.
 //!
+//! The template's `<items>` set the inventory block (whitelist, then
+//! blacklist) and the revert clears it.
+//!
 //! Still not applied, deliberately: the `<stats>`/`<defense>`/`<magicDefense>`/
-//! `<levels>` blocks and the additional-item inventory blocks. A reachability
+//! `<levels>` blocks. A reachability
 //! census found no template carrying any of them is enterable on this dist —
 //! the evidence lives in `data::transform_data`'s module header.
 
@@ -194,6 +197,7 @@ pub(crate) fn apply_transform_state(
     let (radius, height) = (tmpl.collision_radius, tmpl.collision_height);
     let skills = tmpl.skills.clone();
     let actions = tmpl.actions.clone();
+    let items = tmpl.items.clone();
 
     if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
         p.transform_id = transform_id;
@@ -211,6 +215,28 @@ pub(crate) fn apply_transform_state(
     } else if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
         for (id, level) in &skills {
             book.0.insert(*id, *level);
+        }
+    }
+    // `Set inventory blocks if needed`: the allowed ids as a whitelist, then
+    // the others as a blacklist, which replaces it when both are present.
+    if !items.is_empty()
+        && let Some(inv) = world
+            .objects
+            .get_component_mut::<crate::model::inventory::Inventory>(&target)
+    {
+        use crate::model::inventory::InventoryBlockType;
+        let (allowed, not_allowed): (Vec<_>, Vec<_>) = items.iter().partition(|(_, a)| *a);
+        if !allowed.is_empty() {
+            inv.set_block(
+                allowed.iter().map(|(id, _)| *id).collect(),
+                InventoryBlockType::Whitelist,
+            );
+        }
+        if !not_allowed.is_empty() {
+            inv.set_block(
+                not_allowed.iter().map(|(id, _)| *id).collect(),
+                InventoryBlockType::Blacklist,
+            );
         }
     }
     // Java `Transform.onTransform`: `if (template.hasBasicActionList())` — swap
@@ -295,6 +321,19 @@ pub(crate) fn remove_transform_state(world: &mut World, target: i32) -> bool {
     world
         .objects
         .remove_component::<TransformSkillsWithheld>(&target);
+    // `Remove inventory blocks if needed`.
+    let had_items = world
+        .data
+        .transforms
+        .get(transform_id)
+        .is_some_and(|tf| !tf.template(is_female).items.is_empty());
+    if had_items
+        && let Some(inv) = world
+            .objects
+            .get_component_mut::<crate::model::inventory::Inventory>(&target)
+    {
+        inv.unblock();
+    }
     let skills: Vec<i32> = world
         .data
         .transforms

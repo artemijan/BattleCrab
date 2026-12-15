@@ -938,6 +938,18 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
             ability::handle_request_acquire_ability_list(world, client_id, ex_body)
         }
         exop::REQUEST_ABILITY_LIST => ability::handle_request_ability_list(world, client_id),
+        exop::REQUEST_SHOW_BEAUTY_LIST => {
+            crate::game_loop::character::beauty_shop::handle_show_list(world, client_id, ex_body)
+        }
+        exop::REQUEST_REGIST_BEAUTY => {
+            crate::game_loop::character::beauty_shop::handle_regist(world, client_id, ex_body)
+        }
+        exop::REQUEST_SHOW_RESET_SHOP_LIST => {
+            crate::game_loop::character::beauty_shop::handle_reset(world, client_id, ex_body)
+        }
+        exop::NOTIFY_EXIT_BEAUTY_SHOP => {
+            crate::game_loop::character::beauty_shop::handle_exit(world, client_id)
+        }
         exop::REQUEST_RESET_ABILITY_POINT => {
             ability::handle_request_reset_ability_point(world, client_id)
         }

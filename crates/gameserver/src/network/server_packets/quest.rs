@@ -207,6 +207,15 @@ pub fn ex_quest_npc_log_list(quest_id: i32, entries: &[(i32, bool, i32)]) -> Vec
     w.into_bytes()
 }
 
+/// Port of `serverpackets/ExShowQuestInfo` — opens the client's quest
+/// information window (the Adventure Guildsman's quest list).
+pub fn ex_show_quest_info() -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_SHOW_QUEST_INFO);
+    w.into_bytes()
+}
+
 /// Port of `serverpackets/ExShowQuestMark` — the on-screen quest marker,
 /// sent after every cond change (Java `QuestState.setCond`).
 pub fn ex_show_quest_mark(quest_id: i32, quest_state: i32) -> Vec<u8> {

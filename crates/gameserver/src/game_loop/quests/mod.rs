@@ -39,6 +39,16 @@ pub trait QuestScript: Send + Sync {
     }
     /// NPCs that notify this quest when a player enters their aggro range
     /// (`addAggroRangeEnterId`).
+    /// `addNpcHateId`: NPCs whose aggro scan asks [`Self::on_npc_hate`]
+    /// before it hates a player.
+    fn npc_hate_npcs(&self) -> &[i32] {
+        &[]
+    }
+    /// `addSummonSpawnId`: servitors whose arrival fires
+    /// [`Self::on_summon_spawn`].
+    fn summon_spawn_npcs(&self) -> &[i32] {
+        &[]
+    }
     fn aggro_enter_npcs(&self) -> &[i32] {
         &[]
     }
@@ -218,6 +228,19 @@ pub trait QuestScript: Send + Sync {
     /// `ctx.npc` is the witnessing NPC and `ctx.player` the caster.
     /// `onAggroRangeEnter` — a player walked into this monster's aggro
     /// range and the scan just noticed them (first hate seeded).
+    /// `onNpcHate(mob, player, isSummon)`: whether the NPC's aggro scan may
+    /// hate the in-context player. `false` skips them this scan.
+    fn on_npc_hate(&self, ctx: &mut QuestCtx) -> bool {
+        let _ = ctx;
+        true
+    }
+
+    /// `onSummonSpawn(summon)`: the in-context NPC is the summon, the player
+    /// its owner.
+    fn on_summon_spawn(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
+
     fn on_aggro_range_enter(&self, ctx: &mut QuestCtx) {
         let _ = ctx;
     }
@@ -229,9 +252,10 @@ pub trait QuestScript: Send + Sync {
     }
 
     /// `onSkillSee(npc, caster, skill, targets, isSummon)`: a player within
-    /// 1000 of this NPC finished casting `skill_id` at `targets`.
-    fn on_skill_see(&self, ctx: &mut QuestCtx, skill_id: i32, targets: &[i32]) {
-        let _ = (ctx, skill_id, targets);
+    /// 1000 of this NPC finished casting `skill_id` at `skill_level` at
+    /// `targets`.
+    fn on_skill_see(&self, ctx: &mut QuestCtx, skill_id: i32, skill_level: i32, targets: &[i32]) {
+        let _ = (ctx, skill_id, skill_level, targets);
     }
 
     /// `onCreatureSee` — `creature` (a player or another NPC) entered this
