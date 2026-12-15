@@ -65,6 +65,7 @@ mod la_vie_en_rose;
 pub mod labyrinth_of_belis;
 pub mod last_imperial_tomb;
 mod lekon;
+mod letter_quest;
 mod mammons;
 mod manor_manager;
 pub mod mentor_guide;
@@ -156,6 +157,15 @@ pub mod q10746_see_the_world;
 pub mod q10751_winds_of_fate_encounters;
 pub mod q10752_winds_of_fate_a_promise;
 pub mod q10753_winds_of_fate_choices;
+pub mod q10755_letters_from_the_queen_windy_hill;
+pub mod q10756_an_interdimensional_draft;
+pub mod q10757_quieting_the_storm;
+pub mod q10758_the_oath_of_the_wind;
+pub mod q10760_letters_from_the_queen_orc_barracks;
+pub mod q10761_an_orc_in_love;
+pub mod q10762_marionette_spirit;
+pub mod q10763_terrifying_chertuba;
+pub mod q10764_free_spirit;
 pub mod quest_common;
 pub mod raina;
 pub mod remembrance_tower;
@@ -328,6 +338,15 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10752_winds_of_fate_a_promise::Q10752WindsOfFateAPromise),
         Arc::new(fortress_of_the_dead::FortressOfTheDead),
         Arc::new(q10753_winds_of_fate_choices::Q10753WindsOfFateChoices),
+        Arc::new(q10755_letters_from_the_queen_windy_hill::Q10755LettersFromTheQueenWindyHill),
+        Arc::new(q10756_an_interdimensional_draft::Q10756AnInterdimensionalDraft),
+        Arc::new(q10757_quieting_the_storm::Q10757QuietingTheStorm),
+        Arc::new(q10758_the_oath_of_the_wind::Q10758TheOathOfTheWind),
+        Arc::new(q10760_letters_from_the_queen_orc_barracks::Q10760LettersFromTheQueenOrcBarracks),
+        Arc::new(q10761_an_orc_in_love::Q10761AnOrcInLove),
+        Arc::new(q10762_marionette_spirit::Q10762MarionetteSpirit),
+        Arc::new(q10763_terrifying_chertuba::Q10763TerrifyingChertuba),
+        Arc::new(q10764_free_spirit::Q10764FreeSpirit),
         Arc::new(chamber_of_prophecies::ChamberOfProphecies),
         Arc::new(wyvern_manager::WyvernManager),
         Arc::new(oly_buffer::OlyBuffer),

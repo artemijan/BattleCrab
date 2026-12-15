@@ -234,6 +234,8 @@ fn npc_log_counts(pkt: &[u8]) -> Vec<(i32, i32)> {
 #[test]
 fn navaris_letter_shows_from_38_and_its_popup_teleports() {
     let (mut world, mut rx) = ertheia_world(37, ERTHEIA_FIGHTER);
+    // The level 30–39 letter (10760) would show its own mark at login.
+    set_quest(&mut world, "Q10760_LettersFromTheQueenOrcBarracks", None);
     drain(&mut rx);
     quests::notify_login(&mut world, 1, PLAYER);
     assert!(!has_opcode(&drain(&mut rx), TUTORIAL_SHOW_QUESTION_MARK));

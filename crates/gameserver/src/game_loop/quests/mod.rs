@@ -296,6 +296,11 @@ pub trait QuestScript: Send + Sync {
     fn on_change_to_awakened_class(&self, ctx: &mut QuestCtx) {
         let _ = ctx;
     }
+    /// `Quest.onQuestAborted(player)`: the player abandoned the quest from
+    /// the quest window, after it was exited.
+    fn on_quest_aborted(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
     /// `ON_PLAYER_BYPASS` (global): every `RequestBypassToServer` command,
     /// before it is routed. `ctx.npc` is 0.
     fn on_player_bypass(&self, ctx: &mut QuestCtx, command: &str) {

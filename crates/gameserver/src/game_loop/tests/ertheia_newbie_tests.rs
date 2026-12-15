@@ -3,10 +3,10 @@
 
 use super::*;
 
-const PLAYER: i32 = 7501;
+pub(super) const PLAYER: i32 = 7501;
 const SPOT: (i32, i32, i32) = (-80000, 249000, -3300);
-const ERTHEIA: i32 = 6;
-const ERTHEIA_FIGHTER: i32 = 182;
+pub(super) const ERTHEIA: i32 = 6;
+pub(super) const ERTHEIA_FIGHTER: i32 = 182;
 const ERTHEIA_WIZARD: i32 = 183;
 
 const NAVARI: i32 = 33931;
@@ -46,7 +46,7 @@ const WEAPON_BOX: i32 = 39522;
 const ACCESSORY_BOX: i32 = 39525;
 const EARRING: i32 = 112;
 
-fn ertheia_world(level: i32, class_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+pub(super) fn ertheia_world(level: i32, class_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = quest_test_world();
     world.data = dist::game_data_owned();
     let rx = ingame_player(&mut world, 1, PLAYER, SPOT.0, SPOT.1, SPOT.2);
@@ -54,12 +54,12 @@ fn ertheia_world(level: i32, class_id: i32) -> (World, UnboundedReceiver<bytes::
     (world, rx)
 }
 
-fn npc_here(world: &mut World, npc_id: i32) -> i32 {
+pub(super) fn npc_here(world: &mut World, npc_id: i32) -> i32 {
     let p = *world.objects.get_component::<Position>(&PLAYER).unwrap();
     game_loop::npc::spawn_npc_at(world, npc_id, p.x + 50, p.y, p.z, 0).expect("spawned")
 }
 
-fn event(world: &mut World, npc: i32, script: &str, event: &str) {
+pub(super) fn event(world: &mut World, npc: i32, script: &str, event: &str) {
     handle_request_bypass_to_server(
         world,
         1,
@@ -67,11 +67,11 @@ fn event(world: &mut World, npc: i32, script: &str, event: &str) {
     );
 }
 
-fn talk(world: &mut World, npc: i32, quest: &str) {
+pub(super) fn talk(world: &mut World, npc: i32, quest: &str) {
     handle_request_bypass_to_server(world, 1, &bypass_body(&format!("npc_{npc}_Script {quest}")));
 }
 
-fn complete(world: &mut World, quest: &str) {
+pub(super) fn complete(world: &mut World, quest: &str) {
     let qs = world
         .objects
         .get_component_mut::<model::components::social::Quests>(&PLAYER)

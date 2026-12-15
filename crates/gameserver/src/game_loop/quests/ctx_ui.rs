@@ -104,6 +104,11 @@ impl<'w> QuestCtx<'w> {
         self.send(server_packets::tutorial_show_html(&html));
     }
 
+    /// `new TutorialShowHtml(html)` with html the script already built.
+    pub fn tutorial_show_html(&mut self, html: &str) {
+        self.send(server_packets::tutorial_show_html(html));
+    }
+
     /// `new TutorialShowQuestionMark(markId, markType)`.
     pub fn tutorial_show_question_mark(&mut self, mark_id: i32, mark_type: u8) {
         self.send(server_packets::tutorial_show_question_mark(

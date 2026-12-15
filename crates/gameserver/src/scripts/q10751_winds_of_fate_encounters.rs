@@ -98,7 +98,10 @@ pub(super) fn tutorial_bypass(
     }
 }
 
-fn tutorial_teleport(ctx: &mut QuestCtx, (x, y, z): (i32, i32, i32)) {
+/// `player.teleToLocation(loc)` behind Java's tutorial-teleport refusals
+/// (siege, party, instance, combat, transformed, dead), each answered with
+/// its screen message. Whether the player was moved.
+pub(super) fn tutorial_teleport(ctx: &mut QuestCtx, (x, y, z): (i32, i32, i32)) -> bool {
     let refusal = if ctx.any_siege_in_progress() {
         YOU_MAY_NOT_TELEPORT_IN_MIDDLE_OF_A_SIEGE
     } else if ctx.is_in_party() {
@@ -113,9 +116,10 @@ fn tutorial_teleport(ctx: &mut QuestCtx, (x, y, z): (i32, i32, i32)) {
         YOU_CANNOT_TELEPORT_WHILE_YOU_ARE_DEAD
     } else {
         ctx.teleport_to(x, y, z);
-        return;
+        return true;
     };
     ctx.send_screen_message_npc_string(refusal, TOP_CENTER, 5000);
+    false
 }
 
 /// `newClass.childOf(player.getPlayerClass())`: the current class is a

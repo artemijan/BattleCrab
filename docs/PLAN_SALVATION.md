@@ -1137,6 +1137,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F164 `//setolypoints N` stores the old points minus N, and its range check `(points < 1) && (points > 1000)` can never hold. The port sets N and refuses anything above 1000.
 - [x] F165 `//fcs` adds the first side's random damage multiplier to its pAtk where the second side multiplies by it, and a template id that doesn't exist throws on `new Monster(null)`. The port multiplies on both sides and shows nothing for an unknown id.
 - [x] F166 `BoatGludinRune` announces the departure from Gludin for Rune with 1624, "We are now departing for Gludin Harbor", although 1629 says Rune Harbor. The port uses 1629. The "make haste" line at Gludin (1628) stays, because the client also gives it Gludin's text and there is no Rune version.
+- [x] F167 Q10758's "Summon it, and do it right." button spawns another Windima (3 min) on every press, so a player can farm as many as they like. The port spawns one only when the player's last Windima is gone.
 - [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
 - [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
 - [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
@@ -1630,6 +1631,13 @@ not hand-kept. The second is the 28 re-checks.
 - **10335:** Kallesin's hunt in the Ruins of Agony; a Zombie Leader counts as a Ruin Zombie. **10336:** Kanilov, then Zenath's Sakum's Sketch for the Adventurers' Guildsman. **10337:** Silvan's hunt; Java's empty start pages hide the quest from Ertheia and from players outside levels 28–40, and the bat counter shows under id 27458, as Java logs it.
 - No Java bugs in this batch.
 - Census: 73 ported. By start level: 1–19 21/21, 20–39 12/28.
+
+**New quests, batch 9 (Ertheia 20–39: 10755–10764) — done 2026-12-15.** Ertheia's levels 20–39 are complete.
+- **`LetterQuest`** (`scripts/letter_quest.rs`), the base class of 24 Salvation quests. A letter quest has no start NPC. A qualifying player gets a tutorial question mark at login and on level-up (not with `DisableTutorial`, not for `ALLOWED_BALTHUS_CLASSES`). Clicking it starts the quest, plays the sender's voice line, gives the start scroll and shows `popup.html`, whose button teleports the player (behind 10751's tutorial-teleport refusals) and takes the scroll. At cond 1, any bypass moves the quest to cond 2, as Java's listener does. Abandoning the quest restarts it with SM 4091. **10755** (Windy Hill) and **10760** (Orc Barracks) are the first two subclasses.
+- **10756–10758:** Pio's Windy Hill line. Thirty Unworldly Winds; five Wind Vortexes and a Giant or Immense Windima; the summoned Windima (F167).
+- **10761–10764:** Vorbos's line. Thirty Turek Orcs; the Marionette's key (70%); Chertuba's key; ten chained spirits freed for Loosened Chains.
+- Engine: `QuestScript::on_quest_aborted` (Java `onQuestAborted`, called by `RequestQuestAbort`); `QuestCtx::tutorial_show_html`. **`deleteMe` now runs `onDecay`:** `delete_npc` used to only despawn. Like Java, it now goes through `Spawn.decreaseCount`, so a spawn-list NPC a script removes comes back after its respawn time instead of staying gone until restart (`npc::on_decay`, split out of `handle_npc_decay`).
+- Census: 82 ported. By start level: 1–19 21/21, 20–39 21/28.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2323,12 +2331,12 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 484 to go (batch 8 done), by start-level band:
+- **R16. Quests.** 475 to go (batches 8–9 done), by start-level band:
 
   | Band | To do |
   |---|---|
   | 1–19 | 0 |
-  | 20–39 | 16 |
+  | 20–39 | 7 |
   | 40–59 | 54 |
   | 60–75 | 52 |
   | 76–84 | 83 |

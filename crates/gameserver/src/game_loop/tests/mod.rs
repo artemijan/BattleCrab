@@ -129,6 +129,7 @@ mod ensoul_tests;
 mod equip_effect_tests;
 mod ertheia_newbie_tests;
 mod ertheia_tests;
+mod ertheia_wind_tests;
 mod exp_bonus_tests;
 mod falling_tests;
 mod fame_vitality_speed_save_hp_tests;

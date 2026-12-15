@@ -42,20 +42,13 @@ impl<'w> QuestCtx<'w> {
         self.delete_npc_of(self.npc);
     }
 
-    /// `npc.deleteMe()` on any NPC.
+    /// `npc.deleteMe()` on any NPC: `onDecay`, so a spawn-list NPC comes back
+    /// after its line's respawn time (`Spawn.decreaseCount`), as in Java.
     pub fn delete_npc_of(&mut self, npc: i32) {
         if self.simulated {
             return;
         }
-        let Some(region) = self
-            .world
-            .objects
-            .get_component::<crate::model::components::space::RegionCell>(&npc)
-            .map(|r| r.0)
-        else {
-            return;
-        };
-        crate::game_loop::npc::despawn_npc(self.world, npc, region);
+        crate::game_loop::npc::on_decay(self.world, npc);
     }
 
     /// `addSpawn(npcId, npc, randomOffset, 0, …)` followed by

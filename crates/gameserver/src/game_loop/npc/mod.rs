@@ -1087,6 +1087,13 @@ pub(crate) fn handle_npc_decay(world: &mut World, npc_oid: i32) {
     {
         return;
     }
+    on_decay(world, npc_oid);
+}
+
+/// `Npc.onDecay`: remove the NPC from the world and, through
+/// `Spawn.decreaseCount`, schedule its spawn line's respawn. Reached by a
+/// corpse decaying and by `npc.deleteMe()` on a living NPC alike.
+pub(crate) fn on_decay(world: &mut World, npc_oid: i32) {
     // `Summon.onDecay` → `unSummon` + `Pet.deleteMe`: a pet's corpse decaying
     // **destroys the pet permanently**. Handled before the generic despawn
     // because it needs the pet's components, which drop with the entity.

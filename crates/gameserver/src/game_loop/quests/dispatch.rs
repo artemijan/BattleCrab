@@ -954,7 +954,8 @@ pub(crate) fn handle_quest_timer(
 }
 
 /// `RequestQuestAbort` (0x63): the quest UI's Abandon button —
-/// `qs.exitQuest(true)` + `QuestList`, no sound.
+/// `qs.exitQuest(true)` + `QuestList`, no sound, then the script's
+/// `onQuestAborted`.
 /// `RequestQuestList` (0x62, G33): the client opened its quest journal — resend
 /// the `QuestList` (Java `player.sendPacket(new QuestList(player))`). Empty body.
 pub(crate) fn handle_request_quest_list(world: &World, client_id: u32) {
@@ -979,9 +980,10 @@ pub(crate) fn handle_request_quest_abort(world: &mut World, client_id: u32, body
     let Some(script) = registry.by_id(pkt.quest_id) else {
         return;
     };
-    let mut ctx = QuestCtx::new(world, client_id, player, 0, script);
+    let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
     if ctx.is_started() {
         ctx.exit_quest(true, false);
+        script.on_quest_aborted(&mut ctx);
     }
 }
 
