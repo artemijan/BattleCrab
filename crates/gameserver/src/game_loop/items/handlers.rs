@@ -150,8 +150,17 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
     let equipable = template.is_equipable();
+    if super::item_reuse::refuses_use(world, client_id, object_id, pkt.object_id, item.item_id) {
+        return;
+    }
     crate::game_loop::combat::spawn_protection::on_action_request(world, client_id, object_id);
-    if equipable && !equip_allowed(world, client_id, object_id, &item) {
+    if !equipable {
+        if super::use_etc_item(world, client_id, object_id, pkt.object_id) {
+            super::item_reuse::on_used(world, client_id, object_id, pkt.object_id, item.item_id);
+        }
+        return;
+    }
+    if !equip_allowed(world, client_id, object_id, &item) {
         return;
     }
     use_equipable_item(world, client_id, object_id, pkt.object_id);

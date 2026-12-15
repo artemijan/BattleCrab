@@ -147,6 +147,25 @@ impl HennaSlots {
 #[derive(Component, Debug, Clone, Default)]
 pub struct Reuses(pub HashMap<i32, crate::model::SkillReuse>);
 
+/// Java `Creature._reuseTimeStampsItems`: an item's own reuse, keyed by the
+/// item's object id. Stamped by `UseItem` (and a pet's use) after a
+/// successful handler; `getReuseDelayOnGroup` scans it for a shared group.
+/// Persisted through `character_item_reuse_save` for players.
+#[derive(Component, Debug, Clone, Default)]
+pub struct ItemReuses(pub HashMap<i32, ItemReuse>);
+
+/// One item stamp (Java `TimeStamp(Item, …)`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemReuse {
+    pub item_id: i32,
+    /// Absolute tick the reuse ends at.
+    pub until_tick: u64,
+    /// Full reuse in ms (`TimeStamp.getReuse()`).
+    pub total_ms: i32,
+    /// The template's `shared_reuse_group`.
+    pub group: i32,
+}
+
 /// Java `Creature._disabledSkills` on its own — what `disableSkill` writes
 /// when nothing else does: a trigger cast's `reuseDelay`
 /// (`SkillCaster.triggerCast`). Keyed by `Skill::reuse_key()`, value the tick

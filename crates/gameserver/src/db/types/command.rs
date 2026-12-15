@@ -1000,6 +1000,17 @@ pub enum DbCommand {
     /// Harmless there and here: the online half runs straight after and writes
     /// the same 0 into memory.
     ResetWorldChatPoints,
+    /// Java `DailyResetManager.resetDailySkills`' offline half: drop the
+    /// stored reuse rows of these skills. Java filters on `online = 0`; the
+    /// port keeps no such column, and an online player's rows are rewritten
+    /// from memory, which the online half has already cleared.
+    ResetDailySkillReuse {
+        skill_ids: Vec<i32>,
+    },
+    /// `resetDailyItems`' offline half, the same way for item reuse rows.
+    ResetDailyItemReuse {
+        item_ids: Vec<i32>,
+    },
     /// The offline-population vitality refill (Java `DailyTaskManager
     /// .resetVitalityDaily`/`resetVitalityWeekly`, G33): `weekly` sets the pool
     /// to max, otherwise adds `MAX/4`. Online players are refilled in memory on

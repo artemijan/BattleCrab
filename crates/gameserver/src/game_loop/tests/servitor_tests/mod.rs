@@ -216,6 +216,7 @@ fn register_food(world: &mut World, restores: i32) {
     item.for_npc = true;
     item.is_stackable = true;
     item.item_skills = vec![(WOLF_FOOD_SKILL, 1)];
+    item.handler = crate::data::item_data::kinds::ItemHandler::PetFood;
     world.data.item_data.insert_for_test(item);
 
     let skill = Skill {

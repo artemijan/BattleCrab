@@ -257,6 +257,13 @@ pub struct ItemTemplate {
     /// `<set name="equip_reuse_delay">` in ms (Java reads seconds and
     /// multiplies by 1000) — the lock an equipped item's active skills get.
     pub equip_reuse_delay_ms: i32,
+    /// `<set name="reuse_delay">` in ms (Java `ItemTemplate._reuseDelay`): an
+    /// etc item's own reuse, stamped by `UseItem` after a successful use. A
+    /// weapon's attack reuse reads the same key; no use path stamps a weapon.
+    pub reuse_delay: i32,
+    /// `<set name="shared_reuse_group">`: items in one group share the stamp
+    /// (`getReuseDelayOnGroup`), and the client greys them out together.
+    pub shared_reuse_group: i32,
     /// `EnchantItemOptions.xml` for this item: enchant level → the three
     /// option ids it carries at that level (0 where none). Empty for the many
     /// items that have no entry; filled after load by

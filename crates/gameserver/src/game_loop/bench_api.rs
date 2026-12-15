@@ -272,5 +272,6 @@ fn bench_char(object_id: i32, name: &str) -> CharData {
         quests: Default::default(),
         skill_reuses: vec![],
         skill_buffs: vec![],
+        item_reuses: vec![],
     }
 }

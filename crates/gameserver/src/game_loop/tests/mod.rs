@@ -923,6 +923,7 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         quests: Default::default(),
         skill_reuses: vec![],
         skill_buffs: vec![],
+        item_reuses: vec![],
     }
 }
 
@@ -3276,6 +3277,8 @@ fn shot_template(
         item_skills: vec![(skill_id, 1)],
         typed_skills: Vec::new(),
         equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         enchant_options: Default::default(),
         is_appearanceable: false,
         ..crate::data::item_data::template::ItemTemplate::for_test()

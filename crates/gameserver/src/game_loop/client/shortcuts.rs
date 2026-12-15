@@ -50,16 +50,20 @@ pub(crate) fn handle_request_short_cut_reg(world: &mut World, client_id: u32, bo
     };
     let mut store = true;
     if sc.kind == ShortcutType::Item {
-        let exists = world
+        let item_id = world
             .objects
             .get_component::<crate::model::inventory::Inventory>(&object_id)
-            .is_some_and(|inv| inv.items().iter().any(|i| i.object_id == sc.id));
-        if exists {
-            // `item.getSharedReuseGroup()` — the template default (0);
-            // `shared_reuse_group` is never set in this dist's item XMLs.
-            sc.shared_reuse_group = 0;
-        } else {
-            store = false;
+            .and_then(|inv| inv.by_object_id(sc.id).map(|i| i.item_id));
+        match item_id {
+            // `item.getSharedReuseGroup()`.
+            Some(item_id) => {
+                sc.shared_reuse_group = world
+                    .data
+                    .item_data
+                    .get(item_id)
+                    .map_or(0, |t| t.shared_reuse_group);
+            }
+            None => store = false,
         }
     }
     if store && let Some(shortcuts) = world.objects.get_component_mut::<Shortcuts>(&object_id) {

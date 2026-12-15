@@ -303,3 +303,19 @@ pub fn ex_alter_skill_request(current_skill: i32, next_skill: i32, alter_time: i
     w.write_i32(alter_time);
     w.into_bytes()
 }
+
+/// `ExUseSharedGroupItem`: grey out a shared reuse group's items for
+/// `remaining_ms` of `total_ms`. Java sends whole seconds.
+pub fn ex_use_shared_group_item(
+    item_id: i32,
+    group: i32,
+    remaining_ms: i64,
+    total_ms: i32,
+) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_USE_SHARED_GROUP_ITEM);
+    w.write_i32(item_id);
+    w.write_i32(group);
+    w.write_i32((remaining_ms / 1000) as i32);
+    w.write_i32(total_ms / 1000);
+    w.into_bytes()
+}

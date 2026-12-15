@@ -481,6 +481,8 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
     // Java `restoreEffects` (skill-reuse half): re-arm persisted cooldowns off
     // the current game tick before the bundle enters the world.
     bundle.restore_reuses(&chr, world.tick, commons::util::now_millis());
+    // Java `restoreItemReuse`, run by the same `restore`.
+    bundle.restore_item_reuses(&world.data, &chr, world.tick, commons::util::now_millis());
     // The buff half only rides along on the bundle here: a buff can't be applied
     // to a character that isn't in the world yet, so enter-world does it.
     bundle.restore_buffs(&chr);
@@ -947,6 +949,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // path would have seen, and before the spawn broadcast so nearby players
     // get a `CharInfo` that already carries the buffed speed and visuals.
     crate::game_loop::skills::effects::restore_persisted_buffs(world, object_id, &pending_buffs);
+    crate::game_loop::items::item_reuse::send_restored_groups(world, client_id, object_id);
     // Java `EnterWorld.runImpl`'s GM branch: apply the configured default GM
     // state (builder-hide / invul / invis / silence / diet) before the spawn
     // broadcast, so an invisible GM is never described to nearby players.

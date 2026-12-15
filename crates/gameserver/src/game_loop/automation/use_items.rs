@@ -97,7 +97,33 @@ fn use_supply_items(world: &mut World, player_oid: i32) {
         {
             continue;
         }
-        crate::game_loop::items::use_item_by_object_id(world, player_oid, item_object_id);
+        use_reusable(world, player_oid, item_object_id, item_id);
+    }
+}
+
+/// `AutoUseTaskManager`'s use: skipped silently while the item's own reuse
+/// runs, stamped after a successful handler (no group packet, as in Java).
+fn use_reusable(world: &mut World, player_oid: i32, item_object_id: i32, item_id: i32) {
+    use crate::game_loop::items::item_reuse;
+    let reuse = world
+        .data
+        .item_data
+        .get(item_id)
+        .map_or(0, |t| t.reuse_delay);
+    if reuse > 0 && item_reuse::remaining_ms(world, player_oid, item_object_id) > 0 {
+        return;
+    }
+    if crate::game_loop::items::use_item_by_object_id(world, player_oid, item_object_id)
+        && reuse > 0
+    {
+        item_reuse::stamp(
+            world,
+            player_oid,
+            item_object_id,
+            item_id,
+            reuse,
+            i64::from(reuse),
+        );
     }
 }
 
@@ -130,7 +156,7 @@ fn use_potion(world: &mut World, player_oid: i32) {
         store(world, player_oid, s);
         return;
     };
-    crate::game_loop::items::use_item_by_object_id(world, player_oid, item_object_id);
+    use_reusable(world, player_oid, item_object_id, item_id);
 }
 
 /// The buff loop — the one that also runs **in town**. A skill the player has

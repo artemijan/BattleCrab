@@ -7,9 +7,8 @@
 //! On Wednesday it also resets the clan contribution and the clan mission
 //! claim count.
 //!
-//! Not ported yet, because their systems are not: Salvation's daily skill and
-//! item resets, prime shop, training
-//! camp and attendance resets, and the Ceremony of Chaos reset on the 1st.
+//! Not ported yet, because their systems are not: the prime shop and
+//! attendance resets, and the Ceremony of Chaos reset on the 1st.
 //!
 //! The port computes 06:30 in **UTC** (not server-local like Java's `Calendar`),
 //! so "Wednesday" here is UTC-Wednesday — consistent with the reco reset this
@@ -65,12 +64,78 @@ pub(crate) fn run_reset(world: &mut World, weekly: bool) {
         crate::game_loop::clans::contribution::weekly_reset(world);
         crate::game_loop::clans::mission::weekly_reset(world);
     }
+    reset_daily_skills(world);
+    reset_daily_items(world);
     crate::game_loop::character::reco::reset_recommends(world);
     crate::game_loop::character::training_camp::on_daily_reset(world);
     reset_world_chat_points(world);
     // `OnDailyReset`, fired after the resets: `CharacterBirthday` is its one
     // listener here.
     super::birthday::check_birthdays(world);
+}
+
+/// Java `DailyResetManager.RESET_SKILLS`: Wondrous Cubic and its one-use
+/// form, whose reuse lasts until the next reset.
+const RESET_SKILLS: [i32; 2] = [2510, 22180];
+
+/// Java `DailyResetManager.RESET_ITEMS`: the Balthus Knights supply box, which
+/// `ExtractableItems` keeps rather than destroys.
+pub(crate) const RESET_ITEMS: [i32; 1] = [47387];
+
+/// Java `resetDailySkills`: the stored reuse rows, then every online player's
+/// stamp (level 1's reuse key, as Java looks it up).
+fn reset_daily_skills(world: &mut World) {
+    let _ = world.db.send(crate::db::DbCommand::ResetDailySkillReuse {
+        skill_ids: RESET_SKILLS.to_vec(),
+    });
+    let keys: Vec<i32> = RESET_SKILLS
+        .iter()
+        .filter_map(|&id| crate::game_loop::skills::skill_by_id(world, id, 1))
+        .map(|s| s.reuse_key())
+        .collect();
+    let online: Vec<i32> = world.in_game_player_oids().collect();
+    for oid in online {
+        if let Some(r) = world
+            .objects
+            .get_component_mut::<crate::model::components::skills::Reuses>(&oid)
+        {
+            for key in &keys {
+                r.0.remove(key);
+            }
+        }
+    }
+}
+
+/// Java `resetDailyItems`: the stored rows, then each online player's stamps
+/// on those items, with a fresh item list for whoever had one.
+fn reset_daily_items(world: &mut World) {
+    use crate::model::components::skills::ItemReuses;
+    let _ = world.db.send(crate::db::DbCommand::ResetDailyItemReuse {
+        item_ids: RESET_ITEMS.to_vec(),
+    });
+    let online: Vec<i32> = world.in_game_player_oids().collect();
+    for oid in online {
+        let held: Vec<i32> = world
+            .objects
+            .get_component::<crate::model::inventory::Inventory>(&oid)
+            .map(|inv| {
+                inv.items()
+                    .iter()
+                    .filter(|i| RESET_ITEMS.contains(&i.item_id))
+                    .map(|i| i.object_id)
+                    .collect()
+            })
+            .unwrap_or_default();
+        if held.is_empty() {
+            continue;
+        }
+        if let Some(r) = world.objects.get_component_mut::<ItemReuses>(&oid) {
+            for item_oid in &held {
+                r.0.remove(item_oid);
+            }
+        }
+        crate::game_loop::character::inventory::send_inventory_item_list(world, oid);
+    }
 }
 
 /// Java `DailyResetManager.resetWorldChatPoints`: zero every character's spent

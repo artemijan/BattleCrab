@@ -24,7 +24,7 @@ pub(crate) use persistence::{
     autosave_tick, save_all_players, store_and_remove_player, store_player_now,
 };
 
-use persistence::{henna_rows, reuses_to_save};
+use persistence::{henna_rows, item_reuses_to_save, reuses_to_save};
 pub(crate) use session::{
     handle_login_link_event, handle_logout, handle_net_event, handle_request_restart,
     on_characters_loaded,

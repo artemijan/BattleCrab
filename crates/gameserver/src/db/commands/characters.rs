@@ -443,6 +443,24 @@ pub(super) async fn reset_world_chat_points(db: &DatabaseConnection) {
     );
 }
 
+pub(super) async fn reset_daily_skill_reuse(db: &DatabaseConnection, skill_ids: Vec<i32>) {
+    warn_err(
+        entity::character_skills_save::Entity::delete_many()
+            .filter(entity::character_skills_save::Column::SkillId.is_in(skill_ids))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn reset_daily_item_reuse(db: &DatabaseConnection, item_ids: Vec<i32>) {
+    warn_err(
+        entity::character_item_reuse_save::Entity::delete_many()
+            .filter(entity::character_item_reuse_save::Column::ItemId.is_in(item_ids))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn reset_vitality(db: &DatabaseConnection, weekly: bool) {
     // Java `resetVitalityDaily`/`resetVitalityWeekly` — both the
     // `characters` and `character_subclasses` rows. `MAX/4` is added

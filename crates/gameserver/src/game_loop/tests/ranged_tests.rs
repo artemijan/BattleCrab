@@ -61,6 +61,8 @@ fn template(item_id: i32, name: &str, kind: ItemKind, body_part: i64) -> ItemTem
         item_skills: Vec::new(),
         typed_skills: Vec::new(),
         equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         enchant_options: Default::default(),
         is_appearanceable: false,
         etc_item_type: EtcItemType::Other,

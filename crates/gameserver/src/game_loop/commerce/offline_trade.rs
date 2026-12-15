@@ -508,6 +508,7 @@ fn restore_one(world: &mut World, row: db::OfflineTraderRow, store_type: u8) -> 
     // every child collection, and the store byte rides `Player.store_type`.
     let mut bundle = Player::from_char(&world.data, &row.char);
     bundle.restore_reuses(&row.char, world.tick, now_millis());
+    bundle.restore_item_reuses(&world.data, &row.char, world.tick, now_millis());
     bundle.restore_buffs(&row.char);
     bundle.player.store_type = store_type;
     if world.cfg.offline_trade.set_name_color {

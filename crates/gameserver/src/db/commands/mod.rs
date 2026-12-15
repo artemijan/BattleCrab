@@ -880,6 +880,12 @@ pub(crate) async fn run(
             }
             DbCommand::ResetRecommends => characters::reset_recommends(&db).await,
             DbCommand::ResetWorldChatPoints => characters::reset_world_chat_points(&db).await,
+            DbCommand::ResetDailySkillReuse { skill_ids } => {
+                characters::reset_daily_skill_reuse(&db, skill_ids).await
+            }
+            DbCommand::ResetDailyItemReuse { item_ids } => {
+                characters::reset_daily_item_reuse(&db, item_ids).await
+            }
             DbCommand::ResetVitality { weekly } => characters::reset_vitality(&db, weekly).await,
             DbCommand::RepairCharacter { char_name } => {
                 characters::repair_character(&db, char_name).await

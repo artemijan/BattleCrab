@@ -880,6 +880,9 @@ pub struct PlayerData {
     /// Live skill-reuse cooldowns. Empty out of `from_char`; the real select
     /// path fills it from the DB via [`PlayerData::restore_reuses`].
     pub reuses: Reuses,
+    /// Item stamps (Java `_reuseTimeStampsItems`), filled by
+    /// [`PlayerData::restore_item_reuses`].
+    pub item_reuses: components::skills::ItemReuses,
     /// Persisted buffs waiting to be re-applied. Unlike every other field here
     /// this is *not* a component: a buff can only be applied to a character
     /// that is already in the world (it drives stats, the expiry scheduler and

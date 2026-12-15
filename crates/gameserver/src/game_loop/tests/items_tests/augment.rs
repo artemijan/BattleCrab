@@ -175,6 +175,8 @@ fn augment_options_apply_while_the_item_is_equipped() {
         item_skills: Vec::new(),
         typed_skills: Vec::new(),
         equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
         enchant_options: Default::default(),
         is_appearanceable: false,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,

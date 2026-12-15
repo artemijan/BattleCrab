@@ -1122,6 +1122,8 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F35 `TrackLimitedSkill` keeps the Limit levels in fields of the effect object, one per skill template and so shared by every creature: a buff ending on one player raises the Limit from whatever level the last bearer anywhere started with. The port reads the bearer's own Limit.
 - [x] F36 Celestial Protection's `DebuffBlock` is still up when its `onExit` re-applies Limit of Aeore from the caster, and `addActive` refuses a debuff from anyone else, so Celestial cast on another player never builds the Limit. The port re-applies as the bearer.
 - [x] F133 `RequestRefineCancel` calls `reduceAdena(…, true)`, which already sends `YOU_DO_NOT_HAVE_ENOUGH_ADENA`, then sends it again itself. The port sends it once (R12e).
+- [x] F134 `RequestPetUseItem` checks the **pet's** item reuse but stamps the **owner** after a successful use, so a pet item's reuse never holds. The port stamps the pet (R12f).
+- [x] F135 `restoreItemReuse` sends `ExUseSharedGroupItem` for restored group items, but it runs inside `client.load` before `setClient`, and `Player.sendPacket` drops packets with no client: the client shows no group cooldown after a relog. The port sends them at enter-world (R12f).
 - [x] F132 `Hero.computeNewHeroes` looks for the old heroes' hero items through `getAvailableItems(false, false, false)`, which leaves out untradeable items, hero items among them, so an online old hero keeps them until `deleteItemsInDb`'s rows are missed at the next restart. The port destroys them in memory too, sparing the access levels the delete spares.
 - [x] F131 `Pet.transferItem` sends the owner an `InventoryUpdate` only when the item merges into a stack the owner already holds, so an item taken from the pet into an empty slot stays out of the client's bag until the next full item list. The port always sends the update.
 - [x] F130 `TradeList.addItem` finds the item through `World.findObject`, not the owner's inventory, and never asks whether it is equipped, so a hand-made `SetPrivateStoreListSell` lists another player's item (the sale then fails and locks the store) or the owner's worn gear. The port lists only the owner's unequipped items (R12d).
@@ -2068,19 +2070,37 @@ D7 systems come last.
     with `NONE` exactly.
   - Left for R12f: item reuse. Left for R12g: `canManipulateWithItemId`.
     Left for R20: the fortress combat flag checks.
-- **R12f. Item reuse timers.** Found during R12e: Java keeps an item-keyed
-  reuse map (`addTimeStampItem`, `getItemRemainingReuseTime`,
-  `getReuseDelayOnGroup`) that the port never had: 1 775 items carry
-  `reuse_delay`, and `shared_reuse_group` ties potions together. The port
-  only has the item skills' own reuse. To port: the template fields;
-  `UseItem`'s two reuse checks with the three remaining-time messages and
-  `ExUseSharedGroupItem`, and the stamp after a successful handler;
-  `ItemSkillsTemplate.checkReuse(item)`; `RequestPetUseItem`'s pair;
-  `character_item_reuse_save` (store, and restore with the warehouse
-  fallback, the 10 ms floor and the login `ExUseSharedGroupItem`); the
-  shortcut packets' shared group; and `DailyResetManager.resetDailyItems`.
-  The persistence census's reason for leaving the table unwritten goes with
-  it.
+- [x] **R12f. Item reuse timers.** Found during R12e: Java keeps an
+  item-keyed reuse map that the port never had (1 775 items carry
+  `reuse_delay`, 143 a `shared_reuse_group`). Done:
+  - [x] `reuse_delay`/`shared_reuse_group` on the template; item shortcuts
+    carry the group (etc items only on restore, as Java).
+  - [x] `ItemReuses` component and `items/item_reuse.rs`: `UseItem`'s item
+    then group check (the hour/minute/second message and
+    `ExUseSharedGroupItem`), the stamp and group packet after a successful
+    handler. `use_etc_item` now answers like `onItemUse`: ItemSkills,
+    ExtractableItems, RollingDice and SummonItems as Java (false on their
+    refusals), the rest true. RollingDice gained its olympiad refusal.
+  - [x] `ItemSkillsTemplate.checkReuse(item)` at the head of the item-skill
+    use.
+  - [x] `AutoUseTaskManager`'s supply loop skips a cooling item and stamps
+    after use, without the group packet; the auto-potion task does neither,
+    as Java.
+  - [x] `RequestPetUseItem`: the alike-dead/dead-pet refusal
+    (`S1_CANNOT_BE_USED…`), the silent pet reuse check, the stamp (F134);
+    player-only handlers answer `YOUR_PET_CANNOT_CARRY_THIS_ITEM`.
+  - [x] `character_item_reuse_save`: stored with the character (replace all),
+    restored with the warehouse fallback and the 10 ms floor; the group
+    packets at enter-world (F135). Census entry removed.
+  - [x] `DailyResetManager.resetDailySkills` (2510, 22180) and
+    `resetDailyItems` (47387, which `ExtractableItems` now keeps).
+- **R12h. Pet item skills.** Found during R12f: `RequestPetUseItem` runs the
+  item's handler for the pet, and 274 `for_npc` items use `ItemSkills` (99
+  of them with a reuse) and 10 `Elixir`. The port's pet window only handles
+  `PetFood`; the rest answer `THIS_PET_CANNOT_USE_THIS_ITEM`. To port:
+  `ItemSkillsTemplate`'s pet branch (the `isTradeable` refusal,
+  `YOUR_PET_USES_S1`, the cast by the pet), `Elixir`'s pet refusal, then
+  `PetItemList` and the status update.
 - **R12g. Transformation item lists.** Found during R12e: a transformation's
   `<items>` (12 templates: the fortress ones and two event ones) set
   `PlayerInventory.setInventoryBlock` white- or blacklists, cleared on

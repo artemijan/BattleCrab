@@ -82,6 +82,17 @@ pub struct SkillReuseRow {
     pub systime_ms: i64,
 }
 
+/// One `character_item_reuse_save` row (Java `Player.storeItemReuseDelay`):
+/// `systime_ms` is the absolute end, like [`SkillReuseRow`]'s.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemReuseRow {
+    pub item_id: i32,
+    pub item_object_id: i32,
+    /// Full reuse in ms.
+    pub reuse_delay: i32,
+    pub systime_ms: i64,
+}
+
 /// One `character_skills_save` **buff** row (Java `Player.storeEffect`'s
 /// `restore_type = 0` half). Unlike a reuse row this stores a *relative*
 /// `remaining_time` (seconds left at logout), never an absolute instant:

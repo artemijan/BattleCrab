@@ -349,7 +349,37 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         quests,
         skill_reuses,
         skill_buffs,
+        item_reuses: item_reuses_to_save(
+            world,
+            world
+                .objects
+                .get_component::<crate::model::components::skills::ItemReuses>(&object_id),
+        ),
     })
+}
+
+/// Java `storeItemReuseDelay`: every stamp with time left, as an absolute end.
+pub(super) fn item_reuses_to_save(
+    world: &World,
+    reuses: Option<&crate::model::components::skills::ItemReuses>,
+) -> Vec<db::ItemReuseRow> {
+    let Some(reuses) = reuses else {
+        return Vec::new();
+    };
+    let now_ms = commons::util::now_millis();
+    reuses
+        .0
+        .iter()
+        .filter_map(|(&item_object_id, s)| {
+            let remaining_ticks = s.until_tick.saturating_sub(world.tick);
+            (remaining_ticks > 0).then_some(db::ItemReuseRow {
+                item_id: s.item_id,
+                item_object_id,
+                reuse_delay: s.total_ms,
+                systime_ms: now_ms + remaining_ticks as i64 * 100,
+            })
+        })
+        .collect()
 }
 
 /// Worn henna dyes → `character_hennas` rows as `(slot 1-3, dye_id)`.

@@ -104,6 +104,7 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
         quests: c.quests.clone(),
         skill_reuses: c.skill_reuses.clone(),
         skill_buffs: c.skill_buffs.clone(),
+        item_reuses: c.item_reuses.clone(),
     }
 }
 
@@ -1066,6 +1067,102 @@ async fn skill_reuse_cooldowns_persist() {
         .unwrap();
     match recv(&event_rx) {
         DbEvent::CharactersLoaded { chars, .. } => assert!(chars[0].skill_reuses.is_empty()),
+        _ => panic!("expected CharactersLoaded"),
+    }
+
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+    test_db.remove().await;
+}
+
+/// Item reuse stamps round-trip through `character_item_reuse_save` (Java
+/// `storeItemReuseDelay`/`restoreItemReuse`): every row comes back as stored
+/// (expiry is judged on restore), and a flush with no stamps clears them.
+#[tokio::test]
+async fn item_reuse_stamps_persist() {
+    let test_db = commons::db::testing::TestDb::new("r12f").await;
+    let url = test_db.url.clone();
+
+    migrate(&url).await;
+
+    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
+    let (event_tx, event_rx) = std::sync::mpsc::channel();
+    let handle = db::spawn(
+        url.clone(),
+        1,
+        7,
+        db::IdManagerBoot::dist(false),
+        db::GroundItemBootConfig {
+            save_dropped_item: false,
+            clear_dropped_item_table: false,
+            empty_dropped_item_table_after_load: false,
+        },
+        cmd_rx,
+        db::EventTx(event_tx),
+    );
+
+    cmd_tx
+        .send(DbCommand::CreateCharacter {
+            client_id: 1,
+            data: new_char("Potions"),
+        })
+        .unwrap();
+    let loaded = match recv(&event_rx) {
+        DbEvent::CharactersLoaded { chars, .. } => chars[0].clone(),
+        _ => panic!("expected CharactersLoaded"),
+    };
+    recv(&event_rx); // CharacterCreated
+
+    let now = commons::util::now_millis();
+    let mut save = save_from(&loaded);
+    save.item_reuses = vec![db::ItemReuseRow {
+        item_id: 10166,
+        item_object_id: 7_000_001,
+        reuse_delay: 300_000,
+        systime_ms: now + 120_000,
+    }];
+    cmd_tx
+        .send(DbCommand::StorePlayer {
+            save: Box::new(save),
+        })
+        .unwrap();
+    cmd_tx
+        .send(DbCommand::LoadCharacters {
+            client_id: 1,
+            account: "acc".into(),
+        })
+        .unwrap();
+    match recv(&event_rx) {
+        DbEvent::CharactersLoaded { chars, .. } => {
+            assert_eq!(
+                chars[0].item_reuses,
+                vec![db::ItemReuseRow {
+                    item_id: 10166,
+                    item_object_id: 7_000_001,
+                    reuse_delay: 300_000,
+                    systime_ms: now + 120_000,
+                }]
+            );
+        }
+        _ => panic!("expected CharactersLoaded"),
+    }
+
+    cmd_tx
+        .send(DbCommand::StorePlayer {
+            save: Box::new(save_from(&loaded)),
+        })
+        .unwrap();
+    cmd_tx
+        .send(DbCommand::LoadCharacters {
+            client_id: 1,
+            account: "acc".into(),
+        })
+        .unwrap();
+    match recv(&event_rx) {
+        DbEvent::CharactersLoaded { chars, .. } => assert!(chars[0].item_reuses.is_empty()),
         _ => panic!("expected CharactersLoaded"),
     }
 

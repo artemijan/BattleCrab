@@ -6,6 +6,7 @@ mod equip;
 mod equip_skills;
 mod granting;
 mod ground;
+mod item_reuse;
 mod item_skills;
 mod lists;
 mod session;

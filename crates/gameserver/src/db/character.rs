@@ -186,4 +186,7 @@ pub struct CharData {
     /// Re-applied as live `Buffs` once the character has spawned at
     /// enter-world, each with its stored remaining time.
     pub skill_buffs: Vec<crate::db::SkillBuffRow>,
+    /// `character_item_reuse_save` rows still running (Java
+    /// `restoreItemReuse`); re-armed by `PlayerData::restore_item_reuses`.
+    pub item_reuses: Vec<crate::db::ItemReuseRow>,
 }

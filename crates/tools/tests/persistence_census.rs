@@ -33,11 +33,6 @@ const UNWRITTEN_TABLES: &[(&str, &str)] = &[
         "server announcements are config-driven here, not stored",
     ),
     (
-        "character_item_reuse_save",
-        "item reuse rides the skill-reuse map here and persists through \
-         character_skills_save; Java keeps a second, item-keyed table",
-    ),
-    (
         "character_pet_skills_save",
         "a pet's own skill cooldowns; pets persist, their reuses do not",
     ),

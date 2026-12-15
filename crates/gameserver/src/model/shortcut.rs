@@ -88,8 +88,8 @@ pub struct Shortcut {
     pub level: i32,
     /// 1 player, 2 summon (stored, nothing consumes it — no pets).
     pub character_type: i32,
-    /// -1 ungrouped; runtime ITEM registration copies the item template's
-    /// `shared_reuse_group` (never set in this dist's XMLs, so 0).
+    /// -1 ungrouped; ITEM registration and restore copy the item template's
+    /// `shared_reuse_group`.
     pub shared_reuse_group: i32,
 }
 

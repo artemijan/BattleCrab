@@ -590,3 +590,47 @@ fn a_full_pet_bag_refuses_a_new_item() {
     ));
     assert_eq!(pet_food(&world), 0);
 }
+
+/// A pet item with a reuse is stamped on the **pet** (F134: Java stamps the
+/// owner, so the pet's check never held) and a second use inside it is
+/// dropped silently.
+#[test]
+fn a_pet_item_reuse_is_stamped_on_the_pet() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let collar = give_collar(&mut world);
+    register_food(&mut world, 100);
+    {
+        let mut t = world.data.item_data.get(WOLF_FOOD).unwrap().clone();
+        t.reuse_delay = 10_000;
+        world.data.item_data.insert_for_test(t);
+    }
+    park_collar(&mut world, collar);
+    let pet_oid = summon_pet(&mut world, OWNER).unwrap();
+    put_food_in_pet(&mut world, 2);
+    world
+        .objects
+        .get_component_mut::<PetOf>(&pet_oid)
+        .unwrap()
+        .fed = 50;
+    let food_oid = world
+        .objects
+        .get_component::<PetInventory>(&OWNER)
+        .unwrap()
+        .0
+        .items()[0]
+        .object_id;
+    let body = food_oid.to_le_bytes().to_vec();
+
+    crate::game_loop::servitor::handle_pet_use_item(&mut world, CID, &body);
+    assert_eq!(fed(&world, pet_oid), 150);
+    assert!(crate::game_loop::items::item_reuse::remaining_ms(&world, pet_oid, food_oid) > 0);
+    assert_eq!(
+        crate::game_loop::items::item_reuse::remaining_ms(&world, OWNER, food_oid),
+        0
+    );
+
+    world.tick += 20; // past the item flood protector
+    crate::game_loop::servitor::handle_pet_use_item(&mut world, CID, &body);
+    assert_eq!(fed(&world, pet_oid), 150, "still cooling down");
+}

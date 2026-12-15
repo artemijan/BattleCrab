@@ -102,6 +102,53 @@ impl PlayerData {
         }
     }
 
+    /// Java `restoreItemReuse`: each row re-arms the stamp of the first item of
+    /// its id in the inventory, else the warehouse, when the item still has a
+    /// reuse and more than 10 ms are left. The group packets Java means to send
+    /// here go out at enter-world instead (F135).
+    pub fn restore_item_reuses(
+        &mut self,
+        data: &crate::data::GameData,
+        c: &CharData,
+        now_tick: u64,
+        now_wallclock_ms: i64,
+    ) {
+        for r in &c.item_reuses {
+            let item = c
+                .items
+                .iter()
+                .find(|i| i.item_id == r.item_id && (i.loc == "INVENTORY" || i.loc == "PAPERDOLL"))
+                .or_else(|| {
+                    c.items
+                        .iter()
+                        .find(|i| i.item_id == r.item_id && i.loc == "WAREHOUSE")
+                });
+            let Some(item) = item else {
+                continue;
+            };
+            let Some(t) = data
+                .item_data
+                .get(item.item_id)
+                .filter(|t| t.reuse_delay > 0)
+            else {
+                continue;
+            };
+            let remaining_ms = r.systime_ms - now_wallclock_ms;
+            if remaining_ms <= 10 {
+                continue;
+            }
+            self.item_reuses.0.insert(
+                item.object_id,
+                components::skills::ItemReuse {
+                    item_id: item.item_id,
+                    until_tick: now_tick + crate::scheduler::ms_to_ticks(remaining_ms),
+                    total_ms: r.reuse_delay,
+                    group: t.shared_reuse_group,
+                },
+            );
+        }
+    }
+
     /// Java `restoreEffects` (buff half), staging step: carry the loaded buff
     /// rows on the bundle so enter-world can re-apply them after the character
     /// spawns. No time arithmetic happens here — unlike a cooldown, a buff's
@@ -145,7 +192,7 @@ impl PlayerData {
                     ClientPos::default(),
                     self.buffs,
                     self.stat_modifiers,
-                    self.reuses,
+                    (self.reuses, self.item_reuses),
                     components::space::ZoneFlags::default(),
                     components::stats::ExpertisePenalty::default(),
                     components::combat::PvpState::default(),
@@ -582,16 +629,15 @@ impl Player {
             .map(|sc| {
                 let mut sc = *sc;
                 if sc.kind == shortcut::ShortcutType::Item {
-                    let is_etc = c
+                    // `item.getEtcItem().getSharedReuseGroup()`, etc items only.
+                    if let Some(t) = c
                         .items
                         .iter()
                         .find(|i| i.object_id == sc.id)
                         .and_then(|i| data.item_data.get(i.item_id))
-                        .is_some_and(|t| t.kind == crate::data::item_data::kinds::ItemKind::Etc);
-                    if is_etc {
-                        // `shared_reuse_group` template default (never set in
-                        // this dist's item XMLs).
-                        sc.shared_reuse_group = 0;
+                        .filter(|t| t.kind == crate::data::item_data::kinds::ItemKind::Etc)
+                    {
+                        sc.shared_reuse_group = t.shared_reuse_group;
                     }
                 }
                 sc
@@ -674,6 +720,7 @@ impl Player {
             // Filled by the select path via `restore_reuses` (needs the game
             // tick); empty here keeps the many test callers unchanged.
             reuses: Reuses::default(),
+            item_reuses: Default::default(),
             // Likewise filled by the select path, via `restore_buffs`.
             pending_buffs: Vec::new(),
             illegal_skills,

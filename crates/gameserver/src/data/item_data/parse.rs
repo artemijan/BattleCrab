@@ -422,6 +422,14 @@ fn make_template(
             .and_then(|v| v.parse::<i32>().ok())
             .unwrap_or(0)
             .saturating_mul(1000),
+        reuse_delay: attrs
+            .get("reuse_delay")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0),
+        shared_reuse_group: attrs
+            .get("shared_reuse_group")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0),
         enchant_options: Default::default(),
         is_appearanceable: attrs
             .get("isAppearanceable")

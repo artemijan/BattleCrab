@@ -74,7 +74,7 @@ pub use types::command::DbCommand;
 pub use types::event::DbEvent;
 pub use types::rows::{
     BirthdayDay, BirthdayMatch, CharDetailRow, ClanHallBidRow, ClanHallRow, CommissionItemRow,
-    CursedWeaponRow, CustomMailRow, GroundItemRow, HeroRow, MailRow, ManorProcureRow,
+    CursedWeaponRow, CustomMailRow, GroundItemRow, HeroRow, ItemReuseRow, MailRow, ManorProcureRow,
     ManorProductionRow, OlympiadEomRow, OlympiadNobleRow, PetRow, ResidenceFunctionRow,
     SiegeClanRow, SkillBuffRow, SkillReuseRow, SummonRow,
 };

@@ -156,6 +156,7 @@ async fn char_data_of(
         let quests = load_quests(db, object_id).await;
         let skill_reuses = load_skill_reuses(db, object_id, active_index).await;
         let skill_buffs = load_skill_buffs(db, object_id, active_index).await;
+        let item_reuses = load_item_reuses(db, object_id).await;
         let (rec_have, rec_left) = load_reco_bonus(db, object_id).await;
         CharData {
             object_id,
@@ -244,6 +245,7 @@ async fn char_data_of(
             quests,
             skill_reuses,
             skill_buffs,
+            item_reuses,
         }
     }
 }
@@ -425,6 +427,24 @@ async fn load_pets(db: &DatabaseConnection, owner_id: i32) -> Vec<PetRow> {
 /// dropped here; the survivors carry the absolute `systime` and the game side
 /// converts it to a game tick when the character enters the world. Buff rows
 /// (restore_type 0) are loaded separately by [`load_skill_buffs`].
+/// A character's `character_item_reuse_save` rows (Java `restoreItemReuse`'s
+/// query). Expired rows are dropped on restore, not here.
+async fn load_item_reuses(db: &DatabaseConnection, owner_id: i32) -> Vec<crate::db::ItemReuseRow> {
+    entity::character_item_reuse_save::Entity::find()
+        .filter(entity::character_item_reuse_save::Column::CharId.eq(owner_id))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|row| crate::db::ItemReuseRow {
+            item_id: row.item_id,
+            item_object_id: row.item_obj_id,
+            reuse_delay: row.reuse_delay,
+            systime_ms: row.systime,
+        })
+        .collect()
+}
+
 async fn load_skill_reuses(
     db: &DatabaseConnection,
     owner_id: i32,

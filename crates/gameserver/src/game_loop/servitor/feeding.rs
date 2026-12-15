@@ -483,6 +483,29 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
         return;
     }
 
+    // `player.isAlikeDead() || pet.isDead()`.
+    if crate::game_loop::helpers::is_alike_dead(world, owner)
+        || crate::game_loop::helpers::is_dead(world, pet_oid)
+    {
+        notify_owner(
+            world,
+            owner,
+            sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS,
+            &[crate::network::server_packets::SmParam::ItemName(item_id)],
+        );
+        return;
+    }
+    // The pet's own stamp: a use still cooling down is dropped silently.
+    let reuse = world
+        .data
+        .item_data
+        .get(item_id)
+        .map_or(0, |t| t.reuse_delay);
+    if reuse > 0 && crate::game_loop::items::item_reuse::remaining_ms(world, pet_oid, object_id) > 0
+    {
+        return;
+    }
+
     // `if (!item.isEquipped() && !item.getTemplate().checkCondition(pet, pet,
     // true))` — evaluated against the **pet**, which is what makes
     // `categoryType="STRIDER"` on a saddle mean the wearer and not the owner.
@@ -518,6 +541,23 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
         return;
     }
 
+    // The handler, as Java's `useItem` dispatches it for a pet. Only `PetFood`
+    // is ported for pets: `ItemSkills` and `Elixir` (pet potions and scrolls)
+    // come with R12h. The player-only shot handlers answer "cannot carry", and
+    // an item with no handler "cannot use".
+    use crate::data::item_data::kinds::ItemHandler;
+    match template.as_ref().map(|t| t.handler) {
+        Some(ItemHandler::PetFood) => {}
+        Some(ItemHandler::None) | None | Some(ItemHandler::ItemSkills) => {
+            notify_owner(world, owner, sm_ids::THIS_PET_CANNOT_USE_THIS_ITEM, &[]);
+            return;
+        }
+        Some(_) => {
+            notify_owner(world, owner, sm_ids::YOUR_PET_CANNOT_CARRY_THIS_ITEM, &[]);
+            return;
+        }
+    }
+
     // `if (playable.isPet() && !canEatFoodId(item.getId()))` → refuse.
     let eats = npc_template_id(world, pet_oid)
         .and_then(|id| world.data.pet_data.get(id))
@@ -542,6 +582,18 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
             owner,
             sm_ids::YOUR_PET_ATE_A_LITTLE_BUT_IS_STILL_HUNGRY,
             &[],
+        );
+    }
+    // Fixed (F134): Java stamps the owner, while the check above reads the
+    // pet, so a pet's item reuse never held. The stamp goes on the pet.
+    if reuse > 0 {
+        crate::game_loop::items::item_reuse::stamp(
+            world,
+            pet_oid,
+            object_id,
+            item_id,
+            reuse,
+            i64::from(reuse),
         );
     }
     send_pet_item_list(world, owner);

@@ -2,6 +2,7 @@
 //! restart/logout, the login-link handshake, character-list load and kick.
 
 use super::henna_rows;
+use super::item_reuses_to_save;
 use super::packets_handled;
 use super::reuses_to_save;
 use super::store_and_remove_player;
@@ -325,6 +326,7 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
                     // component) would silently drop every buff of anyone who
                     // disconnects between char-select and enter-world.
                     skill_buffs: b.pending_buffs.clone(),
+                    item_reuses: item_reuses_to_save(world, Some(&b.item_reuses)),
                 }),
             });
         }

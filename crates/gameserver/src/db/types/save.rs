@@ -243,6 +243,9 @@ pub struct PlayerSaveData {
     /// Active buffs (`Buffs` component) as `character_skills_save` rows —
     /// empty when `StoreSkillCooltime` is off. See [`SkillBuffRow`].
     pub skill_buffs: Vec<SkillBuffRow>,
+    /// Live item stamps (`ItemReuses`) as `character_item_reuse_save` rows
+    /// (Java `storeItemReuseDelay`, not gated by `StoreSkillCooltime`).
+    pub item_reuses: Vec<super::rows::ItemReuseRow>,
     /// `character_variables` rows (`PlayerVariables` component) as `(var, val)`.
     pub variables: Vec<(String, String)>,
     /// Every `pets` row this character owns (`PlayerPets` component), including
